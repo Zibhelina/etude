@@ -1,6 +1,7 @@
 // Stats charts (Etude 3): plain bars, the recall gauge with its target notch, stacked share bars and the heatmap.
 // Ink bars are the quiet ones; the bar that matters (today, your usual hours) is the highlight colour.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { cssZoom } from "@/lib/pane-zoom";
 import { cn } from "@/lib/utils";
 
 /** Parse "YYYY-MM-DD" as a local calendar date. */
@@ -178,8 +179,9 @@ export function StackBar({ parts, big, label }: { parts: Part[]; big?: boolean; 
                 style={{ flex: p.value, background: p.color }}
                 onClick={p.onPick}
                 onPointerEnter={(e) => {
+                  const z = cssZoom(ref.current!) || 1;
                   const box = ref.current!.getBoundingClientRect(), r = (e.target as HTMLElement).getBoundingClientRect();
-                  setTip({ x: r.left - box.left + r.width / 2, y: 0, lines: [`${p.value.toLocaleString("en-US")} ${p.label.toLowerCase()}`, `${Math.round((p.value / total) * 100)}%`] });
+                  setTip({ x: (r.left - box.left + r.width / 2) / z, y: 0, lines: [`${p.value.toLocaleString("en-US")} ${p.label.toLowerCase()}`, `${Math.round((p.value / total) * 100)}%`] });
                 }}
               />
             ) : null,

@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { api } from "@/lib/api";
 import { EtudeImg } from "@/lib/local-url";
+import { cssZoom } from "@/lib/pane-zoom";
 import { cn } from "@/lib/utils";
 
 export interface OcclusionBox {
@@ -205,8 +206,9 @@ export function OcclusionEditor({ image, boxes: propBoxes, mode, onChange, onPen
     return { x: clamp01((e.clientX - r.left) / r.width), y: clamp01((e.clientY - r.top) / r.height) };
   };
   const wrapPt = (e: { clientX: number; clientY: number }) => {
+    const z = cssZoom(wrap.current!) || 1;
     const r = wrap.current!.getBoundingClientRect();
-    return { x: e.clientX - r.left, y: e.clientY - r.top };
+    return { x: (e.clientX - r.left) / z, y: (e.clientY - r.top) / z };
   };
   const startPinch = () => {
     const [a, b] = [...pointers.current.values()];
@@ -268,7 +270,8 @@ export function OcclusionEditor({ image, boxes: propBoxes, mode, onChange, onPen
     }
     if (d.id !== e.pointerId) return;
     if (d.kind === "pan") {
-      setView(fit({ z: view.z, tx: d.tx + (e.clientX - d.cx), ty: d.ty + (e.clientY - d.cy) }));
+      const z = cssZoom(wrap.current!) || 1;
+      setView(fit({ z: view.z, tx: d.tx + (e.clientX - d.cx) / z, ty: d.ty + (e.clientY - d.cy) / z }));
       return;
     }
     const p = norm(e);
@@ -303,8 +306,9 @@ export function OcclusionEditor({ image, boxes: propBoxes, mode, onChange, onPen
       const rest = [...pointers.current.entries()][0];
       drag.current = rest ? { kind: "pan", cx: e.clientX, cy: e.clientY, tx: view.tx, ty: view.ty, id: rest[0] } : null;
       if (rest) {
+        const z = cssZoom(wrap.current!) || 1;
         const r = wrap.current!.getBoundingClientRect();
-        drag.current = { kind: "pan", cx: rest[1].x + r.left, cy: rest[1].y + r.top, tx: view.tx, ty: view.ty, id: rest[0] };
+        drag.current = { kind: "pan", cx: rest[1].x * z + r.left, cy: rest[1].y * z + r.top, tx: view.tx, ty: view.ty, id: rest[0] };
       }
       return;
     }
@@ -329,11 +333,12 @@ export function OcclusionEditor({ image, boxes: propBoxes, mode, onChange, onPen
   const onWheel = useCallback((e: WheelEvent) => {
     if (!image) return;
     const r = wrap.current!.getBoundingClientRect();
+    const wz = cssZoom(wrap.current!) || 1;
     if (e.ctrlKey || e.metaKey) {
       e.preventDefault();
       setView((v) => {
         const z = Math.min(MAX_Z, Math.max(1, v.z * Math.exp(-e.deltaY * 0.0025)));
-        const px = e.clientX - r.left, py = e.clientY - r.top;
+        const px = (e.clientX - r.left) / wz, py = (e.clientY - r.top) / wz;
         return fitWith({ z, tx: px - (px - v.tx) * (z / v.z), ty: py - (py - v.ty) * (z / v.z) });
       });
     } else if (view.z > 1.001) {

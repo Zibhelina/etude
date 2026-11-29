@@ -2,6 +2,7 @@
 // bottom edge for the height (taller content scrolls inside). Both are kept on the block; double-click an edge
 // to go back to automatic. Sizes are px; the width never goes past the page column.
 import { useRef, useState } from "react";
+import { cssZoom } from "@/lib/pane-zoom";
 import { cn } from "@/lib/utils";
 
 export const RESIZE_ATTRS = {
@@ -25,21 +26,22 @@ export function useResizable(attrs: { width?: number | null; height?: number | n
     e.stopPropagation();
     const el = box.current;
     if (!el) return;
-    const column = (el.parentElement?.getBoundingClientRect().width ?? 720) || 720;
+    const z = cssZoom(el) || 1;
+    const column = ((el.parentElement?.getBoundingClientRect().width ?? 720 * z) / z) || 720;
     const r = el.getBoundingClientRect();
     const frameH = el.querySelector<HTMLElement>(".note-cards-frame")?.getBoundingClientRect().height ?? r.height;
     const x0 = e.clientX;
     const y0 = e.clientY;
-    const w0 = r.width;
-    const h0 = frameH;
+    const w0 = r.width / z;
+    const h0 = frameH / z;
     let next: { width?: number | null; height?: number | null } = {};
     document.body.classList.add(edge === "bottom" ? "note-resizing-y" : "note-resizing-x");
     const move = (ev: PointerEvent) => {
       if (edge === "bottom") {
-        next = { height: Math.round(Math.max(MIN_H, Math.min(2000, h0 + ev.clientY - y0))) };
+        next = { height: Math.round(Math.max(MIN_H, Math.min(2000, h0 + (ev.clientY - y0) / z))) };
       } else {
         // Centred, so each side moves by the drag and the width changes by twice that.
-        const d = (edge === "right" ? ev.clientX - x0 : x0 - ev.clientX) * 2;
+        const d = ((edge === "right" ? ev.clientX - x0 : x0 - ev.clientX) / z) * 2;
         const w = Math.round(Math.max(MIN_W, Math.min(column, w0 + d)));
         next = { width: w >= column - 4 ? null : w };
       }

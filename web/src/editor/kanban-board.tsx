@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { KANBAN_COLORS, type KanbanBoard, type KanbanCard, type KanbanColor, type KanbanColumn, type KanbanLabel, type NoteDoc } from "@/lib/api";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { playSound } from "@/lib/sounds";
+import { cssZoom } from "@/lib/pane-zoom";
 import { cn } from "@/lib/utils";
 import { NoteEditor } from "./note-editor";
 import type { NoteLinkOptions } from "./note-link";
@@ -314,8 +315,9 @@ export function KanbanView({ boardId, boardTitle, board, onChange, links, compac
       const a = m.get((el.dataset.kc ? "c:" + el.dataset.kc : "l:" + el.dataset.kcol)!);
       if (!a) return;
       const b = el.getBoundingClientRect();
-      const dx = a.left - b.left;
-      const dy = a.top - b.top;
+      const z = cssZoom(el) || 1;
+      const dx = (a.left - b.left) / z;
+      const dy = (a.top - b.top) / z;
       if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], { duration: 200, easing: "cubic-bezier(.2,.8,.2,1)" });
     });
   });
@@ -420,14 +422,16 @@ export function KanbanView({ boardId, boardTitle, board, onChange, links, compac
   const begin = () => {
     const L = live.current!;
     const r = L.el.getBoundingClientRect();
+    const z = cssZoom(L.el) || 1;
     L.offX = L.x0 - r.left;
     L.offY = L.y0 - r.top;
     const g = L.el.cloneNode(true) as HTMLElement;
     g.classList.add("kb-ghost");
     g.removeAttribute("data-kc");
     g.removeAttribute("data-kcol");
-    g.style.width = `${r.width}px`;
-    if (L.kind === "col") g.style.height = `${r.height}px`;
+    g.style.width = `${r.width / z}px`;
+    if (L.kind === "col") g.style.height = `${r.height / z}px`;
+    if (z !== 1) g.style.zoom = String(z);
     // The ghost lives on the body so nothing clips it; it keeps the board's colours through the class it copies.
     const host = document.createElement("div");
     host.className = "kb-ghost-host";

@@ -4,6 +4,7 @@ import { Excalidraw, MainMenu } from "@excalidraw/excalidraw";
 import "@excalidraw/excalidraw/index.css";
 import type { BoardChange } from "./canvas-board";
 import { presenceLabel, presenceStore, reportPresence } from "@/lib/presence";
+import { cssZoom } from "@/lib/pane-zoom";
 import type { SharePerson } from "@/lib/share";
 
 /** Excalidraw's default white (or nothing) means "the page's background": the board stays see-through. */
@@ -26,6 +27,30 @@ export default function CanvasExcalidraw({ initial, theme, name, embedded, readO
   // The style button listens here, so a new colour re-renders the button and never Excalidraw.
   const feed = useRef<StyleFeed>({});
   const api = useRef<any>(null);
+  const host = useRef<HTMLSpanElement>(null);
+  // Excalidraw's detectScroll only listens on window, not on a split pane's own scroll box (.note-pane-box).
+  // Refreshing its cached offsetLeft/offsetTop on any ancestor scroll, resize or pointer entry keeps pointer hits aligned.
+  useEffect(() => {
+    const board = host.current?.parentElement;
+    if (!board) return;
+    let raf = 0;
+    const sync = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => api.current?.refresh?.());
+    };
+    const ro = new ResizeObserver(sync);
+    ro.observe(board);
+    window.addEventListener("scroll", sync, true);
+    window.addEventListener("resize", sync);
+    board.addEventListener("pointerenter", sync);
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+      window.removeEventListener("scroll", sync, true);
+      window.removeEventListener("resize", sync);
+      board.removeEventListener("pointerenter", sync);
+    };
+  }, []);
   // Others on this canvas: their pointer, name and color, as Excalidraw draws collaborators.
   useEffect(() => {
     if (!presenceNote) return;
@@ -41,6 +66,7 @@ export default function CanvasExcalidraw({ initial, theme, name, embedded, readO
   }, [presenceNote]);
   return (
     <>
+      <span ref={host} hidden />
       <Excalidraw
         initialData={{ elements: initial.elements as any, appState: { ...initial.appState, viewBackgroundColor: pageBg(initial.appState.viewBackgroundColor), theme } as any, files: initial.files as any, scrollToContent: true }}
         theme={theme}
@@ -108,11 +134,12 @@ function StyleButton({ feed, dark }: { feed: StyleFeed; dark: boolean }) {
         const tools = board.querySelector(".App-menu_top .App-toolbar")?.getBoundingClientRect();
         if (!menu || !menu.width) return setAt(null);
         const b = board.getBoundingClientRect();
-        board.style.setProperty("--exc-board-h", `${Math.round(b.height)}px`);
-        const fits = !tools || menu.right + 8 + menu.width + 8 <= tools.left;
+        const z = cssZoom(board) || 1;
+        board.style.setProperty("--exc-board-h", `${Math.round(b.height / z)}px`);
+        const fits = !tools || menu.right + 8 * z + menu.width + 8 * z <= tools.left;
         const next = fits
-          ? { x: Math.round(menu.right + 8 - b.left), y: Math.round(menu.top - b.top), below: false }
-          : { x: Math.round(menu.left - b.left), y: Math.round(menu.bottom + 8 - b.top), below: true };
+          ? { x: Math.round((menu.right - b.left) / z + 8), y: Math.round((menu.top - b.top) / z), below: false }
+          : { x: Math.round((menu.left - b.left) / z), y: Math.round((menu.bottom - b.top) / z + 8), below: true };
         setAt((o) => (o && o.x === next.x && o.y === next.y && o.below === next.below ? o : next));
       });
     };

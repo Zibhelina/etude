@@ -10,6 +10,7 @@ import { NoteEditor } from "@/editor/note-editor";
 import { apiToken } from "@/lib/transport";
 import { EtudeImg, useEtudeSrc } from "@/lib/local-url";
 import { navigate, withBase } from "@/lib/router";
+import { cssZoom } from "@/lib/pane-zoom";
 import type { NoteDoc } from "@/lib/api";
 import { chartSpec, isLocalPath, PALETTE, richSegments, type Seg } from "@/lib/agent-rich";
 
@@ -518,7 +519,8 @@ function Chart({ body }: { body: string }) {
     }
     const pick = (e: React.PointerEvent<SVGSVGElement>) => {
       if (scatter || !n) return;
-      const px = e.clientX - e.currentTarget.getBoundingClientRect().left;
+      const z = cssZoom(e.currentTarget) || 1;
+      const px = (e.clientX - e.currentTarget.getBoundingClientRect().left) / z;
       const i = type === "bar" ? Math.floor((px - left) / band) : Math.round(((px - left) / pw) * (n - 1));
       setHover(i >= 0 && i < n ? i : null);
     };

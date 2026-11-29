@@ -1,5 +1,6 @@
 // The Stats line charts: the forgetting curve, a measured card's runs, and the small labelled histogram.
 import { useState } from "react";
+import { cssZoom } from "@/lib/pane-zoom";
 import { cn } from "@/lib/utils";
 import { ChartTip, recallFill, useWidth } from "@/components/stats-charts";
 
@@ -43,7 +44,7 @@ export function ForgettingCurve({ curve, target, height = 210, maxT = 60 }: { cu
   const p30 = pts.find((p) => p.days === 30);
   const hp = hover != null ? pts[hover] : null;
   const onMove = (e: React.PointerEvent<SVGSVGElement>) => {
-    const px = e.clientX - e.currentTarget.getBoundingClientRect().left;
+    const px = (e.clientX - e.currentTarget.getBoundingClientRect().left) / (cssZoom(e.currentTarget) || 1);
     let best = 0;
     for (let i = 1; i < pts.length; i++) if (Math.abs(X(pts[i].days) - px) < Math.abs(X(pts[best].days) - px)) best = i;
     setHover(best);

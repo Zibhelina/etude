@@ -14,7 +14,7 @@ import { pageScheme, THEME_EVENT, useScheme } from "@/lib/theme";
 import { AnyCodeEditor } from "@/components/live-editor";
 import { RESIZE_ATTRS, useResizable } from "./note-resize";
 import { cn } from "@/lib/utils";
-import { useOwnZoom, zoomKey, type Anchor } from "@/lib/pane-zoom";
+import { cssZoom, useOwnZoom, zoomKey, type Anchor } from "@/lib/pane-zoom";
 import { connectMidi, subscribeMidi } from "@/lib/midi";
 
 declare module "@tiptap/core" {
@@ -782,8 +782,9 @@ export function PdfDocument({ url, name, className, controls }: { url: string | 
     const el = p && s?.querySelector<HTMLElement>(`[data-page="${p.n}"]`);
     if (!p || !s || !el) return;
     const b = el.getBoundingClientRect();
-    s.scrollTop += b.top + p.fy * b.height - p.y;
-    s.scrollLeft += b.left + p.fx * b.width - p.x;
+    const z = cssZoom(s) || 1;
+    s.scrollTop += (b.top + p.fy * b.height - p.y) / z;
+    s.scrollLeft += (b.left + p.fx * b.width - p.x) / z;
   };
   const inPane = useOwnZoom((by) => {
     if (typeof by !== "object") return by === 0 ? setZoom(1) : zoomBy(by * 0.25);

@@ -112,57 +112,123 @@ const stampsDiffer = (a: FolderStamps | null, b: FolderStamps) => !a || a.roots 
 type SaveState = "saved" | "saving" | "error";
 
 type SavePatch = { title?: string; pageTitle?: string | null; doc?: NoteDoc; scene?: CanvasScene; content?: string; board?: KanbanBoard };
+type QueuedSave = { id: string; patch: SavePatch; tries?: number };
 /** A page's body edits carry the `updated` they started from; when someone else saved in between, `conflict` merges and saves instead. */
 type SaveHooks = {
-  base?(): string | undefined;
+  base?(target: string): string | undefined;
   conflict?(target: string, p: SavePatch): Promise<Note | null>;
   /** The same for a file on this computer: the time on disk its text was read at, and what to do when the disk has moved on. */
-  fileBase?(): string | undefined;
+  fileBase?(target: string): string | undefined;
   fileConflict?(target: string, p: SavePatch): Promise<Note | null>;
 };
 
-/** Keeps a page's edits and writes them a moment after the last one, or at once on flush. */
+const isRetryableSaveError = (e: unknown) => !(e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 409 && e.status !== 429);
+
+/** Keeps a page's edits and writes them a moment after the last one, or at once on flush. Only one write runs at a time so slow saves never collide with themselves. */
 function useSaver(id: string | null, onSaved: (n: Note, sent: SavePatch) => void, hooks?: React.MutableRefObject<SaveHooks>) {
-  const pending = useRef<SavePatch | null>(null);
+  const pending = useRef<QueuedSave | null>(null);
+  const handover = useRef<QueuedSave[]>([]);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const inFlight = useRef(false);
+  const inFlight = useRef<Promise<void> | null>(null);
+  const activeTarget = useRef<string | null>(null);
   const [state, setState] = useState<SaveState>("saved");
   const idRef = useRef(id);
   const saved = useRef(onSaved);
   saved.current = onSaved;
+  const pushHandover = (job: QueuedSave) => {
+    const i = handover.current.findIndex((x) => x.id === job.id);
+    if (i >= 0) handover.current[i] = { id: job.id, patch: { ...handover.current[i].patch, ...job.patch }, tries: 0 };
+    else handover.current.push(job);
+  };
   const flush = useCallback(async () => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
-    const p = pending.current;
-    const target = idRef.current;
-    if (!p || !target) return;
-    pending.current = null;
-    inFlight.current = true;
-    setState("saving");
-    try {
-      const base = p.doc !== undefined ? hooks?.current.base?.() : p.content !== undefined ? hooks?.current.fileBase?.() : undefined;
-      let n: Note | null;
-      try {
-        n = await api.updateNote(target, base ? { ...p, base } : p);
-      } catch (e) {
-        const settle = p.doc !== undefined ? hooks?.current.conflict : p.content !== undefined ? hooks?.current.fileConflict : undefined;
-        if (!(e instanceof ApiError && e.status === 409 && settle)) throw e;
-        n = await settle(target, p);
+    if (inFlight.current) return inFlight.current;
+    if (!handover.current.length && !pending.current) return;
+    let stopPending = false;
+    const nextJob = (): QueuedSave | null => {
+      if (handover.current.length) return handover.current.shift()!;
+      if (!stopPending && pending.current && !timer.current) {
+        const j = pending.current;
+        pending.current = null;
+        return j;
       }
-      inFlight.current = false;
-      setState(pending.current ? "saving" : "saved");
-      if (n) saved.current(n, p);
-    } catch (e) {
-      inFlight.current = false;
-      pending.current = { ...p, ...(pending.current ?? {}) };
-      setState("error");
-      toast.error(`Couldn't save the page: ${(e as Error).message}`);
-    }
+      return null;
+    };
+    const absorb = (target: string, p: SavePatch) => {
+      for (let i = 0; i < handover.current.length; ) {
+        if (handover.current[i].id === target) Object.assign(p, handover.current.splice(i, 1)[0].patch);
+        else i++;
+      }
+      if (pending.current?.id === target) {
+        Object.assign(p, pending.current.patch);
+        pending.current = null;
+        if (timer.current) {
+          clearTimeout(timer.current);
+          timer.current = null;
+        }
+      }
+    };
+    let run: Promise<void> | null = null;
+    run = (async () => {
+      const failed: QueuedSave[] = [];
+      let activeErr = false;
+      try {
+        let job: QueuedSave | null;
+        while ((job = nextJob())) {
+          const { id: target, patch: p } = job;
+          activeTarget.current = target;
+          if (target === idRef.current) setState("saving");
+          try {
+            const base = p.doc !== undefined ? hooks?.current.base?.(target) : p.content !== undefined ? hooks?.current.fileBase?.(target) : undefined;
+            let n: Note | null;
+            try {
+              n = await api.updateNote(target, base ? { ...p, base } : p);
+            } catch (e) {
+              const settle = p.doc !== undefined ? hooks?.current.conflict : p.content !== undefined ? hooks?.current.fileConflict : undefined;
+              if (!(e instanceof ApiError && e.status === 409 && settle)) throw e;
+              absorb(target, p);
+              n = await settle(target, p);
+            }
+            if (n) saved.current(n, p);
+          } catch (e) {
+            toast.error(`Couldn't save the page: ${(e as Error).message}`);
+            if (target === idRef.current) {
+              pending.current = { id: target, patch: { ...p, ...(pending.current?.id === target ? pending.current.patch : {}) } };
+              stopPending = true;
+              activeErr = true;
+              setState("error");
+            } else {
+              const tries = (job.tries ?? 0) + 1;
+              if (isRetryableSaveError(e) && tries < 3) failed.push({ id: target, patch: p, tries });
+            }
+          }
+        }
+        // Re-queue retryable background failures without wedging the active page; coalesce behind any newer edits.
+        for (const f of failed) {
+          const i = handover.current.findIndex((x) => x.id === f.id);
+          if (i >= 0) handover.current[i] = { id: f.id, patch: { ...f.patch, ...handover.current[i].patch }, tries: f.tries };
+          else handover.current.push(f);
+        }
+        if (!activeErr) setState(pending.current || handover.current.length ? "saving" : "saved");
+      } finally {
+        activeTarget.current = null;
+        if (inFlight.current === run) inFlight.current = null;
+      }
+    })();
+    inFlight.current = run;
+    return run;
   }, []);
-  // Switching pages: write what's left of the old one first.
+  // Switching pages: hand off what's left of the old one before moving to the new id.
   useEffect(() => {
-    if (idRef.current !== id) void flush();
-    idRef.current = id;
+    if (idRef.current !== id) {
+      if (pending.current) {
+        pushHandover(pending.current);
+        pending.current = null;
+      }
+      idRef.current = id;
+      void flush();
+    }
   }, [id, flush]);
   useEffect(() => {
     const h = () => void flush();
@@ -176,7 +242,9 @@ function useSaver(id: string | null, onSaved: (n: Note, sent: SavePatch) => void
   }, [flush]);
   const queue = useCallback(
     (patch: SavePatch) => {
-      pending.current = { ...pending.current, ...patch };
+      const target = idRef.current;
+      if (!target) return;
+      pending.current = pending.current?.id === target ? { id: target, patch: { ...pending.current.patch, ...patch } } : { id: target, patch };
       setState("saving");
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => void flush(), SAVE_MS);
@@ -184,14 +252,22 @@ function useSaver(id: string | null, onSaved: (n: Note, sent: SavePatch) => void
     [flush],
   );
   /** Edits typed and not yet written, or a write on its way. */
-  const busy = useCallback(() => !!pending.current || !!timer.current || inFlight.current, []);
+  const busy = useCallback(() => !!pending.current || handover.current.length > 0 || !!timer.current || !!inFlight.current, []);
+  const has = useCallback((target: string) => activeTarget.current === target || pending.current?.id === target || handover.current.some((x) => x.id === target), []);
   // A new build of the app waits for this page's edits to be written before the window reloads.
   useEffect(() => holdReload(busy), [busy]);
   /** Swap what's waiting to be written (after a merge put a newer page in the editor). */
-  const repending = useCallback((patch: SavePatch) => {
-    if (pending.current) pending.current = { ...pending.current, ...patch };
+  const repending = useCallback((patch: SavePatch, target?: string) => {
+    if (pending.current && (!target || pending.current.id === target)) {
+      pending.current = { ...pending.current, patch: { ...pending.current.patch, ...patch } };
+    }
+    if (target) {
+      for (let i = 0; i < handover.current.length; i++) {
+        if (handover.current[i].id === target) handover.current[i] = { ...handover.current[i], patch: { ...handover.current[i].patch, ...patch } };
+      }
+    }
   }, []);
-  return { queue, flush, state, busy, repending };
+  return { queue, flush, state, busy, has, repending };
 }
 
 // ---------------------------------------------------------------- the tree
@@ -1892,18 +1968,39 @@ function NotePane({ pane, noteId, ctx, focused, zoom, strip, plus }: {
   useEffect(() => {
     if (note?.local && typeof note.content === "string") fileText.current = { id: note.id, text: note.content.replace(/\r\n/g, "\n") };
   }, [note]);
+  const noteIdRef = useRef(noteId);
+  noteIdRef.current = noteId;
+  // Per-target snapshots kept while a note is active or still draining in handover, so conflict merges after a page switch keep their own base.
+  const bases = useRef(new Map<string, { updated: string; doc?: NoteDoc; text?: string }>());
   const edRef = useRef<NoteEditorHandle | null>(null);
   const hooks = useRef<SaveHooks>({});
   const saver = useSaver(
     noteId,
     (n, sent) => {
-      if (base.current?.id === n.id) base.current = { id: n.id, updated: n.updated, doc: sent.doc ?? base.current.doc };
+      const prev = bases.current.get(n.id);
+      bases.current.set(n.id, {
+        updated: n.updated,
+        doc: n.kind === "page" ? (n.doc ?? sent.doc ?? prev?.doc) : prev?.doc,
+        text: typeof n.content === "string" ? n.content.replace(/\r\n/g, "\n") : prev?.text,
+      });
+      if (base.current?.id === n.id) base.current = { id: n.id, updated: n.updated, doc: n.doc ?? sent.doc ?? base.current.doc };
       if (stamp.current?.id === n.id) stamp.current = { id: n.id, updated: n.updated };
       if (fileText.current?.id === n.id && typeof n.content === "string") fileText.current = { id: n.id, text: n.content.replace(/\r\n/g, "\n") };
       ctx.patchRow(n.id, { title: n.title, updated: n.updated });
     },
     hooks,
   );
+  useEffect(() => {
+    if (!note) return;
+    if (!saver.has(note.id)) {
+      bases.current.set(note.id, {
+        updated: note.updated,
+        doc: note.kind === "page" ? note.doc : undefined,
+        text: note.local && typeof note.content === "string" ? note.content.replace(/\r\n/g, "\n") : undefined,
+      });
+    }
+    for (const k of bases.current.keys()) if (k !== note.id && !saver.has(k)) bases.current.delete(k);
+  }, [note, saver.has]);
   /** Puts the newest saved page in the editor with this pane's unsaved edits merged in. Returns the body to write, or null when nothing of ours is left to save. */
   const takeTheirs = useCallback((latest: Note): NoteDoc | null => {
     const ed = edRef.current;
@@ -1915,17 +2012,37 @@ function NotePane({ pane, noteId, ctx, focused, zoom, strip, plus }: {
     const merged = doc as NoteDoc;
     if (JSON.stringify(merged) !== JSON.stringify(mine)) ed.replace(merged);
     base.current = { id: latest.id, updated: latest.updated, doc: theirs };
+    bases.current.set(latest.id, { updated: latest.updated, doc: theirs });
     if (conflicts) toast("This page changed somewhere else too. Both versions are kept where they differ.");
     return JSON.stringify(merged) === JSON.stringify(theirs) ? null : merged;
   }, []);
   hooks.current = {
-    base: () => (base.current && base.current.id === noteId ? base.current.updated : undefined),
+    base: (target) => bases.current.get(target)?.updated ?? (base.current?.id === target ? base.current.updated : undefined),
     conflict: async (target, p) => {
       for (let i = 0; i < 3; i++) {
         const latest = await api.note(target);
-        const doc = takeTheirs(latest);
-        if (!doc) return latest;
-        saver.repending({ doc });
+        const isActive = target === noteIdRef.current && !!edRef.current && base.current?.id === target;
+        let doc: NoteDoc | null;
+        if (isActive) {
+          doc = takeTheirs(latest);
+        } else if (p.doc !== undefined) {
+          const norm = (d: NoteDoc) => edRef.current?.normalize(d) ?? d;
+          const from = norm(bases.current.get(target)?.doc ?? latest.doc);
+          const theirs = norm(latest.doc);
+          const { doc: merged } = mergeDocs(from as any, norm(p.doc) as any, theirs as any);
+          bases.current.set(target, { updated: latest.updated, doc: theirs });
+          doc = JSON.stringify(merged) === JSON.stringify(theirs) ? null : (merged as NoteDoc);
+        } else {
+          doc = null;
+        }
+        if (!doc) {
+          p.doc = latest.doc;
+          const { doc: _drop, ...rest } = p;
+          if (Object.keys(rest).length) return await api.updateNote(target, rest);
+          return latest;
+        }
+        p.doc = doc;
+        saver.repending({ doc }, target);
         try {
           return await api.updateNote(target, { ...p, doc, base: latest.updated });
         } catch (e) {
@@ -1934,7 +2051,7 @@ function NotePane({ pane, noteId, ctx, focused, zoom, strip, plus }: {
       }
       throw new Error("the page keeps changing somewhere else; try again in a moment");
     },
-    fileBase: () => (isFsId(noteId) && stamp.current?.id === noteId ? stamp.current.updated : undefined),
+    fileBase: (target) => (isFsId(target) ? (bases.current.get(target)?.updated ?? (stamp.current?.id === target ? stamp.current.updated : undefined)) : undefined),
     // Another program wrote the file while it was being edited here. What was typed and what was written are put
     // together line by line (where both changed the same lines, both stay), shown in the editor, and saved.
     fileConflict: async (target, p) => {
@@ -1943,15 +2060,19 @@ function NotePane({ pane, noteId, ctx, focused, zoom, strip, plus }: {
       for (let i = 0; i < 3; i++) {
         const latest = await api.note(target);
         const theirs = lf(latest.content ?? "");
-        const from = fileText.current?.id === target ? fileText.current.text : theirs;
+        const from = bases.current.get(target)?.text ?? (fileText.current?.id === target ? fileText.current.text : theirs);
         const { result, conflicts } = merge3(from.split("\n"), mine.split("\n"), theirs.split("\n"));
         mine = result.join("\n");
-        fileText.current = { id: target, text: theirs };
-        stamp.current = { id: target, updated: latest.updated };
+        bases.current.set(target, { updated: latest.updated, text: theirs });
+        const isActive = target === noteIdRef.current;
+        if (isActive) {
+          fileText.current = { id: target, text: theirs };
+          stamp.current = { id: target, updated: latest.updated };
+        }
         // A later try writes the text put together, never the one from before.
         p.content = mine;
-        saver.repending({ content: mine });
-        setNote({ ...latest, content: mine });
+        saver.repending({ content: mine }, target);
+        if (isActive) setNote({ ...latest, content: mine });
         if (i === 0) toast(conflicts ? "This file changed on disk while you were typing. Both versions are kept where they differ." : "This file changed on disk while you were typing. The two sets of changes were put together.");
         if (mine === theirs) return latest;
         try {

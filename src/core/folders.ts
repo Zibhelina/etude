@@ -1223,7 +1223,14 @@ function writeWhole(path: string, text: string, st: fs.Stats) {
   try {
     fs.renameSync(tmp, real);
   } catch (e) {
-    fs.rmSync(tmp, { force: true });
+    try {
+      fs.rmSync(tmp, { force: true });
+    } catch {}
+    const code = (e as NodeJS.ErrnoException)?.code;
+    // Network mounts (e.g. macOS WebDAV) can refuse rename-over-existing; fall back to writing in place.
+    if (code === "EINVAL" || code === "EXDEV" || code === "EPERM" || code === "EACCES" || code === "ENOTSUP" || code === "EOPNOTSUPP" || code === "EBUSY") {
+      return fs.writeFileSync(real, text);
+    }
     throw e;
   }
 }

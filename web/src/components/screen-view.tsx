@@ -12,6 +12,7 @@ import { DeckPage } from "@/pages/deck";
 import { BrowsePage } from "@/pages/browse";
 import { TypesPage } from "@/pages/types";
 import { StatsPage } from "@/pages/stats";
+import { AgendaPage } from "@/pages/agenda";
 import { SettingsPage } from "@/pages/settings";
 import { MarketPage } from "@/pages/market";
 import { MorePage } from "@/pages/more";
@@ -40,6 +41,7 @@ function page(route: string): React.ReactNode {
   if (path === "/browse") return <BrowsePage key="browse" initialQuery={q ?? ""} openItem={params.get("item")} />;
   if (path.startsWith("/types")) return <TypesPage key="types" id={path.split("/")[2] ? decodeURIComponent(path.split("/")[2]) : null} />;
   if (path === "/stats") return <StatsPage key={`st|${deck}`} deck={deck} />;
+  if (path === "/agenda") return <AgendaPage key="agenda" />;
   if (path === "/settings") return <SettingsPage key="settings" />;
   if (path === "/market") return <MarketPage key="market" />;
   if (path === "/more") return <MorePage key="more" />;

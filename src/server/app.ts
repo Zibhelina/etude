@@ -660,6 +660,7 @@ export function createApp(etude: Etude, opts: AppOptions = {}) {
   app.get("/api/stats", (c) => c.json(etude.stats(scopeOf(c), Number(c.req.query("days") ?? 30) || 30)));
   app.get("/api/stats/skills", (c) => c.json(etude.learnerSummary(c.req.query("deck") ?? "")));
   app.get("/api/stats/concepts", (c) => c.json(etude.conceptMap(c.req.query("deck") ?? "")));
+  app.get("/api/agenda", (c) => c.json(etude.agenda({ past: c.req.query("past") === "1" })));
   app.get("/api/tags", (c) => c.json(etude.listTags()));
   app.put("/api/tags", async (c) => {
     const b = await body(c);

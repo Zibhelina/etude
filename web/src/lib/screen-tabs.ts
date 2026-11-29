@@ -63,6 +63,7 @@ const NAMES: Record<string, string> = {
   "/archive": "Archive",
   "/browse": "Browse",
   "/stats": "Stats",
+  "/agenda": "Agenda",
   "/settings": "Settings",
   "/market": "Market",
   "/types": "Card types",

@@ -364,7 +364,7 @@ These work on every command, before or after the command words.
   - [`view sidebar`](#view-sidebar) The app's sidebar: open wide, folded to its icons (rail), or hidden (none).
   - [`view pages`](#view-pages) Show or hide Notes' page tree under the Notes row in the sidebar.
   - [`view panel`](#view-panel) Open or close the Ask side panel.
-  - [`view go`](#view-go) Go to another screen of the app: notes, library, study (with ?deck=…), browse, stats, market, settings, or any path.
+  - [`view go`](#view-go) Go to another screen of the app: notes, library, study (with ?deck=…), browse, stats, agenda, market, settings, or any path.
 - **type**: Card types: fields, template (HTML/CSS/JS), prepare script and grader (`etude type` alone runs `list`)
   - [`type list`](#type-list) Card types with their grader, item count and whether they are shipped, edited or custom.
   - [`type decks`](#type-decks) Where a type is used: each deck holding its items (archived ones left out), with item and card counts, most cards first.
@@ -410,6 +410,8 @@ These work on every command, before or after the command words.
   - [`stats concepts`](#stats-concepts) Concepts in a deck from `concept::` and `needs::` tags: what each needs, how many of its cards are mastered, and whether it's locked.
   - [`stats tags`](#stats-tags) Predicted recall per tag (with parent tags), weakest first.
   - [`stats weak`](#stats-weak) Cards most likely forgotten or most often lapsed: candidates for rewording, splitting or suspending.
+- **agenda**: What's coming and what's late: exam deadlines and kanban due dates (`etude agenda` alone runs `list`)
+  - [`agenda list`](#agenda-list) Exam deadlines of active decks and due kanban cards, by day, late tasks included.
 - **activity**: Your own activity in the app (time and typing per page, file, chat and screen), for Stats. Off unless you turn it on (`etude activity` alone runs `status`)
   - [`activity status`](#activity-status) Whether Activity is on, how long it's kept, and how much is recorded.
   - [`activity on`](#activity-on) Start recording your activity on this device.
@@ -4422,7 +4424,7 @@ etude view panel open
 
 <a id="view-go"></a>
 
-Go to another screen of the app: notes, library, study (with ?deck=…), browse, stats, market, settings, or any path.
+Go to another screen of the app: notes, library, study (with ?deck=…), browse, stats, agenda, market, settings, or any path.
 
 ```
 etude view go <route>
@@ -5524,6 +5526,36 @@ Output: { total, rows: [card rows as in `card list`] }
 
 ```sh
 etude stats weak --deck "Networks" --lapses 3
+```
+
+## agenda
+
+What's coming and what's late: exam deadlines and kanban due dates.
+
+### etude agenda list
+
+<a id="agenda-list"></a>
+
+Exam deadlines of active decks and due kanban cards, by day, late tasks included.
+
+An exam is a deck's `deadline` (its own, its preset's or inherited); a subdeck on the same deadline as its parent is listed once, on the parent. A task is a kanban card with a due day, outside done columns, on a board that isn't archived. Boards kept as files in folders on disk aren't included. Days are local.
+
+```
+etude agenda list [flags]
+```
+
+*read-only*
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--past` | boolean | Also list exams that have passed. |
+| `--kind <exam\|task>` | string | Only exams, or only tasks. |
+
+Output: { today, items: [{ kind: exam, date, at, title, deck, cards, unseen } | { kind: task, date, title, noteId, board, column, cardId }] }, sorted by date then title
+
+```sh
+etude agenda
+etude agenda list --kind exam --past
 ```
 
 ## activity

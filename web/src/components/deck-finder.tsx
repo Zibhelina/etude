@@ -225,6 +225,7 @@ function commands(pluginCommands: PluginCommand[] = []): Command[] {
     { id: "go-notes", label: "Go to Notebook", also: "notes pages", hint: "Screen", run: go("/notes") },
     { id: "go-browse", label: "Go to Browse", also: "cards search", hint: "Screen", run: go("/browse") },
     { id: "go-stats", label: "Go to Stats", also: "statistics charts", hint: "Screen", run: go("/stats") },
+    { id: "go-agenda", label: "Go to Agenda", also: "calendar exams deadlines due tasks", hint: "Screen", run: go("/agenda") },
     { id: "go-market", label: "Go to Market", also: "shop store", hint: "Screen", run: go("/market") },
     { id: "go-settings", label: "Go to Settings", also: "preferences options", hint: "Screen", run: go("/settings") },
   ];

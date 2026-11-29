@@ -12,6 +12,7 @@ import "./type.ts";
 import "./scheduler.ts";
 import "./study.ts";
 import "./stats.ts";
+import "./agenda.ts";
 import "./activity.ts";
 import "./settings.ts";
 import "./sync.ts";

@@ -15,6 +15,7 @@ import { DeckPage } from "@/pages/deck";
 import { BrowsePage } from "@/pages/browse";
 import { TypesPage } from "@/pages/types";
 import { StatsPage } from "@/pages/stats";
+import { AgendaPage } from "@/pages/agenda";
 import { SettingsPage } from "@/pages/settings";
 import { EmbedStudy } from "@/pages/embed";
 import { MarketPage } from "@/pages/market";
@@ -76,7 +77,7 @@ function useOnboarding(skip: boolean) {
 
 const COLLAPSED_KEY = "etude.sidebar.collapsed";
 /** Pages that only show the collection, so a sync that brought changes can reload them safely. */
-const RELOAD_ON_SYNC = new Set(["/", "/archive", "/deck", "/home", "/stats", "/more"]);
+const RELOAD_ON_SYNC = new Set(["/", "/archive", "/deck", "/home", "/stats", "/agenda", "/more"]);
 
 const typing = (t: EventTarget | null) => {
   const el = t as HTMLElement | null;
@@ -372,6 +373,7 @@ export function App() {
   else if (path === "/browse") page = <BrowsePage initialQuery={params.get("q") ?? ""} openItem={params.get("item")} />;
   else if (path.startsWith("/types")) page = <TypesPage id={path.split("/")[2] ? decodeURIComponent(path.split("/")[2]) : null} />;
   else if (path === "/stats") page = <StatsPage deck={params.get("deck") ?? undefined} />;
+  else if (path === "/agenda") page = <AgendaPage />;
   else if (path === "/settings") page = <SettingsPage />;
   else if (path === "/market") page = <MarketPage />;
   else if (path === "/course") page = <CoursePage key={params.get("id")} id={params.get("id") ?? ""} />;

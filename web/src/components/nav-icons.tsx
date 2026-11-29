@@ -88,6 +88,15 @@ export const SettingsIcon = (p: P) => (
   </Glyph>
 );
 
+/** A calendar page with two days marked. */
+export const AgendaIcon = (p: P) => (
+  <Glyph {...p}>
+    <rect x="3.5" y="5" width="17" height="15" rx="2.5" />
+    <path d="M3.5 10h17M8 3v4M16 3v4" />
+    <path d="M8 14.5h2M14 14.5h2" />
+  </Glyph>
+);
+
 /** Two speech bubbles, the front one with a spark: talking to an agent. */
 export const AgentsIcon = (p: P) => (
   <Glyph {...p}>
@@ -111,6 +120,7 @@ export function screenIcon(route: string, className?: string) {
   const I =
     path === "/browse" ? BrowseIcon
     : path === "/stats" ? StatsIcon
+    : path === "/agenda" ? AgendaIcon
     : path === "/archive" ? ArchiveIcon
     : path.startsWith("/types") ? TypesIcon
     : path === "/market" ? MarketIcon

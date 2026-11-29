@@ -468,6 +468,14 @@ export interface ItemDetail {
   attempts: { id: number; card_id: number; ts: string; answer: unknown; grade: Grade; practice: number }[];
 }
 
+export type AgendaItem =
+  | { kind: "exam"; /** Local day, YYYY-MM-DD. */ date: string; at: string; title: string; deck: string; cards: number; unseen: number }
+  | { kind: "task"; date: string; title: string; noteId: string; board: string; column: string; cardId: string };
+export interface Agenda {
+  today: string;
+  items: AgendaItem[];
+}
+
 export interface Stats {
   cards: { total: number; new: number; learning: number; review: number; mature: number };
   /** Pass rate on review-state cards over the requested window. */
@@ -905,6 +913,7 @@ export const api = {
   reschedule: (s: { deck?: string; query?: string }) => call<{ rescheduled: number }>("POST", "/api/reschedule", s),
   optimizeWeights: (deck: string) => call<OptimizeResult>("POST", "/api/optimize", { deck }),
 
+  agenda: (past = false) => call<Agenda>("GET", `/api/agenda${qs({ past: past ? 1 : undefined })}`),
   stats: (s: Scope, days = 30) => call<Stats>("GET", `/api/stats${qs({ deck: s.deck, q: s.q, days })}`),
   skills: (deck: string) => call<LearnerSummary>("GET", `/api/stats/skills${qs({ deck })}`),
   concepts: (deck: string) => call<ConceptMap>("GET", `/api/stats/concepts${qs({ deck })}`),

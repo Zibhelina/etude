@@ -7,7 +7,7 @@ import { SidebarIcon } from "@/components/sidebar-icon";
 import { Wordmark } from "@/components/logo";
 import { SidebarUpdate } from "@/components/update-bar";
 import { ACCOUNT_EVENT } from "@/components/settings-account";
-import { AgentsIcon, ArchiveIcon, BrowseIcon, LibraryIcon, NotesIcon, MarketIcon, SettingsIcon, StatsIcon, TypesIcon } from "@/components/nav-icons";
+import { AgendaIcon, AgentsIcon, ArchiveIcon, BrowseIcon, LibraryIcon, NotesIcon, MarketIcon, SettingsIcon, StatsIcon, TypesIcon } from "@/components/nav-icons";
 import { openScreen, type ScreenOpen } from "@/lib/screen-tabs";
 import { account } from "@/lib/account";
 import { useMyName } from "@/lib/avatar";
@@ -30,6 +30,7 @@ export const NAV_GROUPS: { label: string; items: Item[] }[] = [
       { to: "/agents", label: "Agents", icon: AgentsIcon, match: (p) => p === "/agents" },
       { to: "/browse", label: "Browse", icon: BrowseIcon, match: (p) => p === "/browse" },
       { to: "/stats", label: "Stats", icon: StatsIcon, match: (p) => p === "/stats" },
+      { to: "/agenda", label: "Agenda", icon: AgendaIcon, match: (p) => p === "/agenda" },
       { to: "/archive", label: "Archive", icon: ArchiveIcon, match: (p) => p === "/archive" },
     ],
   },

@@ -428,6 +428,14 @@ export class Notes {
     return out;
   }
 
+  /** Every kanban board that's neither archived nor under an archived note, with its board as stored (unchecked). */
+  liveBoards(): { id: string; title: string; scene: string | null }[] {
+    return this.db.all<{ id: string; title: string; scene: string | null }>(
+      `WITH RECURSIVE gone(id) AS (SELECT id FROM notes WHERE archived = 1 UNION SELECT n.id FROM notes n JOIN gone g ON n.parent_id = g.id)
+       SELECT id, title, scene FROM notes WHERE kind = 'kanban' AND id NOT IN (SELECT id FROM gone)`,
+    );
+  }
+
   get(id: string): Note {
     const r = this.db.get(
       "SELECT n.*, (SELECT COUNT(*) FROM notes c WHERE c.parent_id = n.id AND c.archived = 0) AS children FROM notes n WHERE n.id = ?",

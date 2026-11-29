@@ -3,6 +3,7 @@
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { Notes } from "./notes.ts";
 import { Folders } from "./folders.ts";
+import { buildAgenda, type Agenda } from "./agenda.ts";
 import { FolderFiles } from "./sync/folder-files.ts";
 import { installShareGuard } from "./share/local.ts";
 import { createHash, randomUUID } from "node:crypto";
@@ -4181,6 +4182,34 @@ export class Etude {
       const counts = cards ? this.counts({ deck: d.name }, (src ??= this.queueSource())) : { new: 0, learning: 0, learningSoon: 0, review: 0, doneToday: 0, nextDue: null, locked: 0, credited: 0 };
       const cfg = this.configFor(d.name);
       return { ...this.deckFromRow(d), depth: deckParts(d.name).length - 1, cards, unseen, ...counts, deadline: cfg.deadline ?? null, mode: cfg.mode, home: this.resolveDeckHome(d.name).kind, at: iso(t) };
+    });
+  }
+
+  /**
+   * What's coming and what's late: the exam deadlines of active decks and the open kanban cards with a due day
+   * (src/core/agenda.ts). Read-only, and without the study queues the deck tree counts.
+   */
+  agenda(opts: { past?: boolean } = {}): Agenda {
+    const decks = this.orderedDecks();
+    const totals = new Map(
+      this.db
+        .all("SELECT i.deck_id, COUNT(*) AS cards, SUM(c.state = 0) AS new FROM cards c JOIN items i ON i.id = c.item_id WHERE i.archived = 0 GROUP BY i.deck_id")
+        .map((r) => [r.deck_id, r]),
+    );
+    return buildAgenda({
+      now: now(),
+      past: opts.past,
+      boards: this.notes.liveBoards(),
+      decks: decks.map((d) => {
+        let cards = 0, unseen = 0;
+        for (const o of decks) if (o.name === d.name || o.name.startsWith(d.name + "::")) {
+          cards += Number(totals.get(o.id)?.cards ?? 0);
+          unseen += Number(totals.get(o.id)?.new ?? 0);
+        }
+        const deadline = this.configFor(d.name).deadline;
+        const own = parse<Partial<PresetConfig>>(d.config, {}).deadline !== undefined || deadline !== this.configFor(d.name, { excludeOwn: true, excludePreset: true }).deadline;
+        return { name: d.name as string, cards, unseen, deadline, own };
+      }),
     });
   }
 

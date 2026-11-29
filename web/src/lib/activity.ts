@@ -23,7 +23,7 @@ const HOUR = 3_600_000;
 const MAX_PENDING = 400;
 const CHANGED_KEY = "etude.activity.changed";
 
-const SCREENS = new Set(["decks", "deck", "study", "browse", "stats", "market", "settings", "notes", "types", "watch", "archive", "more"]);
+const SCREENS = new Set(["decks", "deck", "study", "browse", "stats", "agenda", "market", "settings", "notes", "types", "watch", "archive", "more"]);
 const NOTE_KINDS = new Set<ActivityKind>(["page", "file", "pdf", "canvas", "kanban", "web"]);
 /** The same check the core makes; anything else isn't sent, so one odd tab can't spoil a batch. */
 const ID_RE = /^[\w.:-]{1,200}$/;

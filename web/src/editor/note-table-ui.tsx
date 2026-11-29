@@ -54,27 +54,50 @@ export function TableControls({ editor }: { editor: Editor }) {
   const menuBox = useRef<HTMLDivElement>(null);
   const hoverRef = useRef(hover);
   hoverRef.current = hover;
+  const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clearHide = useCallback(() => {
+    if (hideTimer.current) {
+      clearTimeout(hideTimer.current);
+      hideTimer.current = null;
+    }
+  }, []);
+  const scheduleHide = useCallback(() => {
+    clearHide();
+    hideTimer.current = setTimeout(() => {
+      hideTimer.current = null;
+      if (!drag && !menu) setHover(null);
+    }, 260);
+  }, [clearHide, drag, menu]);
 
   // Which table, row and column the mouse is over.
   useEffect(() => {
     const root = editor.view.dom.parentElement;
     if (!root) return;
-    let timer: ReturnType<typeof setTimeout> | null = null;
     const move = (e: MouseEvent) => {
       if (drag || menu) return;
       const t = e.target as HTMLElement;
       if (t.closest?.(".note-tbl-ui")) {
-        if (timer) clearTimeout(timer);
+        clearHide();
         return;
       }
       const wrap = t.closest?.(".tableWrapper") as HTMLElement | null;
       const el = wrap?.querySelector("table") as HTMLTableElement | null;
       if (!wrap || !el) {
-        if (timer) clearTimeout(timer);
-        timer = setTimeout(() => setHover(null), 220);
+        // Keep the active table alive while crossing the small gap to its + bars or grips.
+        const cur = hoverRef.current;
+        if (cur?.el.isConnected) {
+          const tb = cur.el.getBoundingClientRect();
+          const wb = cur.wrap.getBoundingClientRect();
+          const r = Math.min(tb.right, wb.right);
+          if (e.clientX >= tb.left - 24 && e.clientX <= r + 32 && e.clientY >= tb.top - 24 && e.clientY <= tb.bottom + 32) {
+            clearHide();
+            return;
+          }
+        }
+        scheduleHide();
         return;
       }
-      if (timer) clearTimeout(timer);
+      clearHide();
       const pos = tablePos(editor, el);
       if (pos === null) return;
       const rows = [...el.rows];
@@ -94,18 +117,20 @@ export function TableControls({ editor }: { editor: Editor }) {
       setHover({ pos, el, wrap, row, col, rows: rows.length, cols: cells.length });
     };
     const leave = (e: MouseEvent) => {
-      if ((e.relatedTarget as HTMLElement | null)?.closest?.(".note-tbl-ui")) return;
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(() => !drag && !menu && setHover(null), 220);
+      if ((e.relatedTarget as HTMLElement | null)?.closest?.(".note-tbl-ui")) {
+        clearHide();
+        return;
+      }
+      scheduleHide();
     };
     root.addEventListener("mousemove", move);
     root.addEventListener("mouseleave", leave);
     return () => {
       root.removeEventListener("mousemove", move);
       root.removeEventListener("mouseleave", leave);
-      if (timer) clearTimeout(timer);
+      clearHide();
     };
-  }, [editor, drag, menu]);
+  }, [editor, drag, menu, clearHide, scheduleHide]);
 
   // Redraw on edits and scroll (the table moves).
   useEffect(() => {
@@ -135,18 +160,30 @@ export function TableControls({ editor }: { editor: Editor }) {
   const addRow = useCallback(() => {
     const h = hoverRef.current;
     if (!h) return;
-    focusCell(editor, h.pos, h.rows - 1, 0);
+    const before = editor.state.doc.nodeAt(h.pos);
+    const lastRow = before ? TableMap.get(before).height - 1 : h.rows - 1;
+    focusCell(editor, h.pos, lastRow, 0);
     editor.chain().focus().addRowAfter().run();
     const table = editor.state.doc.nodeAt(h.pos);
-    if (table) focusCell(editor, h.pos, TableMap.get(table).height - 1, 0);
+    if (table) {
+      const m = TableMap.get(table);
+      focusCell(editor, h.pos, m.height - 1, 0);
+      setHover((cur) => (cur && cur.pos === h.pos ? { ...cur, rows: m.height, cols: m.width } : cur));
+    }
   }, [editor]);
   const addCol = useCallback(() => {
     const h = hoverRef.current;
     if (!h) return;
-    focusCell(editor, h.pos, 0, h.cols - 1);
+    const before = editor.state.doc.nodeAt(h.pos);
+    const lastCol = before ? TableMap.get(before).width - 1 : h.cols - 1;
+    focusCell(editor, h.pos, 0, lastCol);
     editor.chain().focus().addColumnAfter().run();
     const table = editor.state.doc.nodeAt(h.pos);
-    if (table) focusCell(editor, h.pos, 0, TableMap.get(table).width - 1);
+    if (table) {
+      const m = TableMap.get(table);
+      focusCell(editor, h.pos, 0, m.width - 1);
+      setHover((cur) => (cur && cur.pos === h.pos ? { ...cur, rows: m.height, cols: m.width } : cur));
+    }
   }, [editor]);
 
   // Dragging a row or column grip: follow the pointer, then move it.
@@ -219,7 +256,16 @@ export function TableControls({ editor }: { editor: Editor }) {
   };
   const at = (m: Menu, r: number, c: number) => focusCell(editor, m.pos, r, c);
   return createPortal(
-    <div className="note-tbl-ui">
+    <div
+      className="note-tbl-ui"
+      onMouseEnter={clearHide}
+      onMouseMove={clearHide}
+      onMouseLeave={(e) => {
+        const rel = e.relatedTarget as HTMLElement | null;
+        if (rel?.closest?.(".note-tbl-ui") || (hoverRef.current?.wrap && rel && hoverRef.current.wrap.contains(rel))) return;
+        scheduleHide();
+      }}
+    >
       {rb && (
         <button type="button" className={cn("note-tbl-grip is-row", drag?.kind === "row" && "is-drag")} style={{ left: tb.left - 9, top: rb.top + rb.height / 2 - 12 }} onMouseDown={stop} onPointerDown={startDrag("row", hover.row)} title="Drag to move the row · click for options" aria-label={`Row ${hover.row + 1} options`}>
           <svg viewBox="0 0 10 16" width="8" height="14" aria-hidden="true"><g fill="currentColor"><circle cx="2.5" cy="3" r="1.4" /><circle cx="7.5" cy="3" r="1.4" /><circle cx="2.5" cy="8" r="1.4" /><circle cx="7.5" cy="8" r="1.4" /><circle cx="2.5" cy="13" r="1.4" /><circle cx="7.5" cy="13" r="1.4" /></g></svg>

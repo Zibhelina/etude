@@ -152,8 +152,8 @@ test("the page's groups", () => {
 
 test("API and CLI", async (t) => {
   const home = mkdtempSync(join(tmpdir(), "etude-agenda-"));
-  t.after(() => rmSync(home, { recursive: true, force: true }));
   const e = await setup(t, at(2026, 12, 1), join(home, "etude.db"));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
   card(e, "a", "Past");
   deadline(e, "Past", at(2026, 11, 1));
   card(e, "b", "Next");

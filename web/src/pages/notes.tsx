@@ -2521,19 +2521,22 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
   const diskNeed = useRef<string[]>([]);
   const diskStamps = useRef<FolderStamps | null>(null);
   const heldSeen = useRef(new Set<string>());
-  const reloadDisk = useCallback(async () => {
+  const reloadDisk = useCallback(async (extra: string[] = []) => {
     // The web edition and the phone apps have no disk to open.
     if (isLocal()) return;
-    const r = await api.folderEntries(diskNeed.current);
+    const want = extra.length ? [...new Set([...diskNeed.current, ...extra])].sort() : diskNeed.current;
+    const r = await api.folderEntries(want);
     diskStamps.current = r.stamps;
     setDiskOk(r.available);
     setDisk({ roots: r.roots, dirs: Object.fromEntries(Object.entries(r.dirs).filter((e): e is [string, NoteSummary[]] => !!e[1])) });
     void reloadMarked().catch(() => {});
   }, [reloadMarked]);
-  const reload = useCallback(async () => {
-    const [notes] = await Promise.all([api.notes(), reloadDisk().catch(() => {})]);
+  const reloadFor = useCallback(async (target?: string) => {
+    const dirs = target && isFsId(target) ? fsAncestors(target) : [];
+    const [notes] = await Promise.all([api.notes(), reloadDisk(dirs).catch(() => {})]);
     setList(notes);
   }, [reloadDisk]);
+  const reload = useCallback(() => reloadFor(), [reloadFor]);
   // The first time Notes opens on a collection it gets the tutorial (once: archived or deleted, it stays gone).
   const seeded = useRef<{ root: string; start: string | null } | null>(null);
   useEffect(() => {
@@ -2847,7 +2850,8 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
       if (!diskStamps.current) return false;
       if (!d.roots.some((r) => r.id === x.split("/")[0])) return true;
       const parent = fsParent(x);
-      return !!parent && !!d.dirs[parent];
+      const kids = parent ? d.dirs[parent] : undefined;
+      return !!kids && !kids.some((n) => n.id === x);
     };
     setLayout((l) => prune(l, (x) => ids.has(x) || isStartTab(x) || (isScreenTab(x) && screenTabs.has(x)) || (isChatTab(x) && dock.has(chatKey(x))) || (isWebTab(x) && webTabs.has(x)) || (isFsId(x) && !diskGone(x))));
   }, [list]);
@@ -2955,13 +2959,13 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
       d.handled = true;
       const chat = dockState().chats.find((c) => c.conv && c.conv === d.conv);
       const beside = chat ? panes(layoutRef.current.root).find((p) => p.tabs.includes(chatTabId(chat.key)))?.id : undefined;
-      void reload()
+      void reloadFor(d.note)
         .catch(() => {})
         .then(() => openSideRef.current(d.note, d.side, beside));
     };
     window.addEventListener(OPEN_NOTE_EVENT, h);
     return () => window.removeEventListener(OPEN_NOTE_EVENT, h);
-  }, [reload]);
+  }, [reloadFor]);
 
   // Web links (desktop app): a link clicked in Etude opens as a web tab beside where it was clicked: in the pane next
   // to it, or in a new one on its right when it's alone; from the side panel, in the focused pane. A page's own
@@ -4069,7 +4073,8 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
           if (!sideLayout(t, c.where, pane)) throw new Error(count(layoutRef.current.root) >= MAX_PANES ? "up to four panes side by side" : "it can't split there");
           return void setLayout(() => sideLayout(t, c.where as Side, pane)!);
         }
-        if (!isChatTab(c.note) && !isStartTab(c.note) && !isWebTab(c.note) && !byIdRef.current.has(c.note)) await reload().catch(() => {});
+        if (!isChatTab(c.note) && !isStartTab(c.note) && !isWebTab(c.note) && !byIdRef.current.has(c.note))
+          await reloadFor(c.note).catch(() => {});
         if (c.where === "tab" || c.where === "replace") {
           const pane = beside ?? layoutRef.current.focus;
           pickIn(pane, c.note, c.where === "tab" ? "new" : "replace");

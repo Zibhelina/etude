@@ -7,7 +7,8 @@ import { FileText, Loader2, PanelRight, Pause, Play, X } from "lucide-react";
 import { Markdown } from "@/components/markdown";
 import { HtmlFrame, PdfDocument } from "@/editor/note-embed";
 import { NoteEditor } from "@/editor/note-editor";
-import { apiToken } from "@/lib/transport";
+import { apiToken, etudeFetch } from "@/lib/transport";
+import { safeDecodeURIComponent, safeJsonParse } from "@/lib/http";
 import { EtudeImg, useEtudeSrc } from "@/lib/local-url";
 import { navigate, withBase } from "@/lib/router";
 import { cssZoom } from "@/lib/pane-zoom";
@@ -53,7 +54,7 @@ function mediaKind(src: string): MediaKind {
   return /^(https?:|data:image\/)/.test(src) ? "image" : "file";
 }
 
-const fileName = (src: string) => decodeURIComponent(src.split(/[?#]/)[0].split("/").pop() || src);
+const fileName = (src: string) => safeDecodeURIComponent(src.split(/[?#]/)[0].split("/").pop() || src);
 
 /** Markdown inside a reply: pictures written as local paths load through the chat. */
 function localImages(text: string, host: RichHost): string {
@@ -246,7 +247,7 @@ function FileWidget({ src, height, bare = false }: { src: string; height?: numbe
   const [err, setErr] = useState(false);
   useEffect(() => {
     let on = true;
-    fetch(src)
+    etudeFetch(src)
       .then((r) => (r.ok ? r.text() : Promise.reject(new Error(String(r.status)))))
       .then((t) => on && setHtml(t))
       .catch(() => on && setErr(true));
@@ -262,6 +263,8 @@ function FileWidget({ src, height, bare = false }: { src: string; height?: numbe
 /** A page from somewhere else (or Etude's own /embed). It can size itself and send a summary the way Lotus widgets do. */
 function UrlWidget({ url, height, bare = false }: { url: string; height?: number; bare?: boolean }) {
   const send = useSend();
+  const sendRef = useRef(send);
+  sendRef.current = send;
   const frame = useRef<HTMLIFrameElement>(null);
   const [h, setH] = useState(height ?? 360);
   const own = url.startsWith("/");
@@ -270,12 +273,12 @@ function UrlWidget({ url, height, bare = false }: { url: string; height?: number
       if (e.source !== frame.current?.contentWindow) return;
       const d = e.data;
       if (d?.lotus === 1 && d.type === "resize" && typeof d.height === "number") setH(Math.max(80, Math.min(1400, d.height)));
-      else if (d?.lotus === 1 && d.type === "submit" && typeof d.text === "string") send(d.text);
+      else if (d?.lotus === 1 && d.type === "submit" && typeof d.text === "string") sendRef.current(d.text);
       else if (d?.etudeEmbed === 1 && typeof d.height === "number") setH(Math.max(80, Math.min(1400, d.height)));
     };
     window.addEventListener("message", on);
     return () => window.removeEventListener("message", on);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []);
   // Only Etude's own /embed route runs as the app (normalized via URL to stop /embed/../settings traversal).
   // External URLs must be http(s) and must never share the app's origin when allow-same-origin is granted.
   let safeUrl: string | null = null;
@@ -612,12 +615,12 @@ function OpenNote({ seg }: { seg: Extract<Seg, { kind: "open" }> }) {
   }, [seg.note, seg.side, host.conv]);
   useEffect(() => {
     const key = `${host.conv}|${seg.note}|${seg.side}`;
-    let done: string[] = [];
-    try {
-      done = JSON.parse(localStorage.getItem(OPENED_KEY) ?? "[]");
-    } catch {}
+    const parsed = safeJsonParse<unknown>(localStorage.getItem(OPENED_KEY));
+    const done = Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string") : [];
     if (done.includes(key)) return;
-    localStorage.setItem(OPENED_KEY, JSON.stringify([...done, key].slice(-200)));
+    try {
+      localStorage.setItem(OPENED_KEY, JSON.stringify([...done, key].slice(-200)));
+    } catch {}
     open();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const where = seg.side === "left" ? "on the left" : seg.side === "top" ? "above" : seg.side === "bottom" ? "below" : "on the right";

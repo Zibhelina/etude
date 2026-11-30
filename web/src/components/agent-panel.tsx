@@ -17,7 +17,8 @@ import { agentApi, agentKeptSession, DATA_EVENT, type AgentEvent, type Assistant
 import { appPath, navigate } from "@/lib/router";
 import { inAskPanel, tabShortcut } from "@/lib/tab-keys";
 import { EtudeImg, useEtudeSrc } from "@/lib/local-url";
-import { refreshTheme } from "@/lib/theme";
+import { refreshTheme, THEME_EVENT } from "@/lib/theme";
+import { safeDecodeURIComponent } from "@/lib/http";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { isNativeApp } from "@/lib/platform";
@@ -31,7 +32,6 @@ import { currentView, look } from "@/lib/screen";
 import { asksAiConsent, consentProvider, useAiConsent } from "@/components/ai-consent";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { ChatSidebar } from "@/components/chat-sidebar";
-import { setNotesView, showNotesChats, useNotesPagesOpen, useNotesView } from "@/lib/sidebar-slot";
 import { announceChat, CHAT_CHANGED_EVENT, CHAT_REQUEST_EVENT, takeChatRequest, type ChatChange, dock, dockNode, notebookSide, panelSide, registerPanel, useDock, type DockedChat } from "@/lib/agent-dock";
 
 // In the iOS app a file input with no accept list offers "Take Video", which needs the microphone; the
@@ -185,7 +185,13 @@ function useVisualViewport(enabled: boolean) {
 /** Black or white, whichever reads better on a theme colour (light pinks on dark themes need black). */
 function useReadableOn(cssVar: string) {
   const [color, setColor] = useState<string | undefined>(undefined);
+  const [rev, setRev] = useState(0);
   const theme = typeof document !== "undefined" ? document.documentElement.dataset.theme : "";
+  useEffect(() => {
+    const onTheme = () => setRev((n) => n + 1);
+    window.addEventListener(THEME_EVENT, onTheme);
+    return () => window.removeEventListener(THEME_EVENT, onTheme);
+  }, []);
   useLayoutEffect(() => {
     const probe = document.createElement("div");
     probe.style.cssText = `position:absolute;visibility:hidden;background:var(${cssVar})`;
@@ -200,30 +206,8 @@ function useReadableOn(cssVar: string) {
       setColor(1.05 / (L + 0.05) >= (L + 0.05) / 0.05 ? "#fff" : "oklch(0.16 0 0)");
     }
     probe.remove();
-  }, [theme, cssVar]);
+  }, [theme, rev, cssVar]);
   return color;
-}
-
-/** Quiet 28 px header button. */
-function HeaderButton({ label, tip, onClick, disabled, children, ...rest }: { label: string; tip?: React.ReactNode; onClick?(): void; disabled?: boolean; children: React.ReactNode } & Omit<React.ComponentProps<"button">, "onClick">) {
-  const btn = (
-    <button
-      type="button"
-      aria-label={label}
-      disabled={disabled}
-      onClick={onClick}
-      {...rest}
-      className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors outline-ring hover:bg-accent/70 hover:text-foreground focus-visible:outline-2 disabled:pointer-events-none disabled:opacity-40 pointer-coarse:size-9 [&_svg]:size-4"
-    >
-      {children}
-    </button>
-  );
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>{btn}</TooltipTrigger>
-      <TooltipContent>{tip ?? label}</TooltipContent>
-    </Tooltip>
-  );
 }
 
 
@@ -369,9 +353,15 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
   const liveRef = useRef(live);
   liveRef.current = live;
   const mounted = useRef(true);
+  /** Abort controller for the currently streaming `deliver()` SSE request. */
+  const sendCtl = useRef<AbortController | null>(null);
   useEffect(() => {
     mounted.current = true;
-    return () => void (mounted.current = false);
+    return () => {
+      mounted.current = false;
+      sendCtl.current?.abort();
+      sendCtl.current = null;
+    };
   }, []);
   // A turn that went on without this window (it reloaded, or lost the stream): followed from its start.
   const [resume, setResume] = useState<{ conv: string; turn: string } | null>(null);
@@ -406,6 +396,8 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
     if (!s || s.conv === to) return;
     s.detached = true;
     sending.current = null;
+    sendCtl.current?.abort();
+    sendCtl.current = null;
     setLive((l) => (l && (l.turnId === s.turnId || !l.turnId) ? null : l));
   };
 
@@ -517,8 +509,9 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
     const state: Live = { turnId: resume.turn, user: null, items: [], changed: false, error: null, conv: resume.conv };
     setLive({ ...state });
     stick.current = true;
-    const handle = turnEvents(state, true);
+    const { onEvent: handle, cancelRefresh } = turnEvents(state, true);
     let ended = false;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
     void (async () => {
       let found = false;
       try {
@@ -530,14 +523,16 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
           },
           ctl.signal,
         );
-      } catch {}
-      if (ctl.signal.aborted || ended) return;
+      } catch {} finally {
+        cancelRefresh();
+      }
+      if (ctl.signal.aborted || ended || !mounted.current) return;
       // Over before it could be followed, or the stream broke: read what's saved, and follow again if it's still going.
       const c = await savedAfterBreak(resume.conv, state, ctl.signal);
-      if (ctl.signal.aborted) return;
+      if (ctl.signal.aborted || !mounted.current) return;
       if (c?.running) {
         const turn = c.running;
-        setTimeout(() => !ctl.signal.aborted && setResume({ conv: resume.conv, turn }), found ? 300 : 1500);
+        retryTimer = setTimeout(() => !ctl.signal.aborted && mounted.current && setResume({ conv: resume.conv, turn }), found ? 300 : 1500);
         return;
       }
       ended = true;
@@ -547,7 +542,9 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
     })();
     return () => {
       ctl.abort();
-      if (!ended) setLive((l) => (l?.turnId === state.turnId && !l.user ? null : l));
+      if (retryTimer) clearTimeout(retryTimer);
+      cancelRefresh();
+      if (!ended && mounted.current) setLive((l) => (l?.turnId === state.turnId && !l.user ? null : l));
     };
   }, [resume]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -731,7 +728,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
    * redraws: it doesn't navigate or refresh the page again.
    */
   const turnEvents = (state: Live, resumed = false) => {
-    const bump = () => !state.detached && setLive({ ...state, items: [...state.items] });
+    const bump = () => mounted.current && !state.detached && setLive({ ...state, items: [...state.items] });
     const mine = (c: Conversation | null) => !!c && !state.detached && (!state.conv || c.id === state.conv);
     // Writes mid-turn refresh the page shortly after, unless the agent navigates first.
     let pendingRefresh: ReturnType<typeof setTimeout> | null = null;
@@ -740,6 +737,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
       pendingRefresh = null;
     };
     const onEvent = (e: AgentEvent, replay = false) => {
+      if (!mounted.current) return;
       switch (e.type) {
         case "start":
           state.turnId = e.turnId;
@@ -783,7 +781,10 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
           if (replay) break;
           refreshTheme();
           cancelRefresh();
-          pendingRefresh = setTimeout(() => refreshPage(onChanged, false), 700);
+          pendingRefresh = setTimeout(() => {
+            pendingRefresh = null;
+            if (mounted.current && !state.detached) void refreshPage(onChanged, false);
+          }, 700);
           break;
         case "error":
           state.error = e.error;
@@ -817,6 +818,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
           }
           return;
         case "done":
+          cancelRefresh();
           if (state.detached) {
             if (state.changed) refreshPage(onChanged, true);
             loadList();
@@ -824,7 +826,6 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
           }
           setConv((c) => (c && mine(c) ? { ...c, messages: [...c.messages.filter((m) => m.id !== e.message.id && m.id !== state.user?.id), ...(state.user ? [state.user] : []), e.message] } : c));
           setLive(null);
-          cancelRefresh();
           if (state.changed) {
             refreshTheme();
             refreshPage(onChanged, true);
@@ -834,7 +835,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
       }
       bump();
     };
-    return onEvent;
+    return { onEvent, cancelRefresh };
   };
 
   const send = async () => {
@@ -850,24 +851,41 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
     try {
       id = await ensureConv(true);
     } catch (e) {
-      toast.error((e as Error).message);
+      if (mounted.current) toast.error((e as Error).message);
       return;
     }
+    if (!mounted.current) return;
     setText("");
     setAtts([]);
     stick.current = true;
     const state: Live = { turnId: null, user: null, items: [], changed: false, error: null, conv: id };
     setLive({ ...state });
     sending.current = state;
-    const handle = turnEvents(state);
+    sendCtl.current?.abort();
+    const ctl = new AbortController();
+    sendCtl.current = ctl;
+    const { onEvent: handle, cancelRefresh } = turnEvents(state);
     let ended = false;
     const onEvent = (e: AgentEvent) => {
       if (e.type === "done") ended = true;
       handle(e);
     };
     try {
-      await agentApi.send(id, { text: msg, attachments: done.map((a) => a.id), model: profile.brain.kind === "model" ? model : null, ...(profile.brain.kind === "model" ? (picks.effort ? { effort: picks.effort } : {}) : Object.keys(picks).length ? { controls: picks } : {}), page: appPath() + location.search, view: currentView() }, onEvent);
+      await agentApi.send(
+        id,
+        {
+          text: msg,
+          attachments: done.map((a) => a.id),
+          model: profile.brain.kind === "model" ? model : null,
+          ...(profile.brain.kind === "model" ? (picks.effort ? { effort: picks.effort } : {}) : Object.keys(picks).length ? { controls: picks } : {}),
+          page: appPath() + location.search,
+          view: currentView(),
+        },
+        onEvent,
+        ctl.signal,
+      );
     } catch (e) {
+      if (ctl.signal.aborted || !mounted.current) return;
       // Before the turn began, the message never went. After that, the stream broke under a turn that had started.
       if (!state.turnId && state.detached) {
         toast.error("The assistant couldn't start", { description: (e as Error).message });
@@ -887,11 +905,15 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
         toast.error("The assistant couldn't start", { description: (e as Error).message });
         return;
       }
+    } finally {
+      cancelRefresh();
+      if (sendCtl.current === ctl) sendCtl.current = null;
+      if (sending.current === state) sending.current = null;
     }
-    if (sending.current === state) sending.current = null;
-    if (ended || state.detached) return;
+    if (ended || state.detached || ctl.signal.aborted || !mounted.current) return;
     // The stream ended without `done` (the server went away, the connection dropped): take what the server saved, and follow the turn if it's still going.
-    const c = await savedAfterBreak(id, state);
+    const c = await savedAfterBreak(id, state, ctl.signal);
+    if (!mounted.current || state.detached || ctl.signal.aborted) return;
     setLive(null);
     if (c) setConv(c);
     if (c?.running) setResume({ conv: id, turn: c.running });
@@ -905,7 +927,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
   const savedAfterBreak = async (id: string, state: Live, signal?: AbortSignal) => {
     for (let i = 0; i < 200 && mounted.current && !signal?.aborted; i++) {
       const c = await agentApi.get(id).catch(() => null);
-      if (c || signal?.aborted) return c;
+      if (c || signal?.aborted || !mounted.current) return c;
       if (i === 1) {
         state.lost = true;
         setLive((l) => (l && l.turnId === state.turnId ? { ...l, lost: true } : l));
@@ -979,13 +1001,15 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
   const empty = !messages.length && !live;
   const canSend = (!!text.trim() || atts.length > 0) && ready && !notConfigured && !unavailable;
 
-  const suggest = (t: string) => {
-    if (busy) return;
-    setText(t);
-    pendingSend.current = true;
-  };
   // A suggestion fills the composer, then sends on the next render (so `send` sees the text).
   const pendingSend = useRef(false);
+  const busyRef = useRef(busy);
+  busyRef.current = busy;
+  const suggest = useCallback((t: string) => {
+    if (busyRef.current) return;
+    setText(t);
+    pendingSend.current = true;
+  }, []);
   useEffect(() => {
     if (pendingSend.current && text) {
       pendingSend.current = false;
@@ -1060,7 +1084,7 @@ export function DockHost({ onChanged }: { onChanged(final: boolean): void }) {
     <>
       {d.chats.map((c) =>
         createPortal(
-          <ChatTab tab={c} active={!!d.shown[c.key]} ask={false} phone={false} docked slot={d.slots[c.key] ?? null} onClose={noop} onChanged={onChanged} onMeta={dock.setMeta} onConv={onConv} onPick={never} onDeleted={noop} onOpenNew={onOpenNew} />,
+          <ChatTab tab={c} active={!!d.shown[c.key]} ask={false} phone={false} docked onClose={noop} onChanged={onChanged} onMeta={dock.setMeta} onConv={onConv} onPick={never} onDeleted={noop} onOpenNew={onOpenNew} />,
           dockNode(c.key),
           c.key,
         ),
@@ -1091,7 +1115,6 @@ export function AgentPanel({ width, setWidth, onClose, onChanged, onProfile }: {
   const [unread, setUnread] = useState<Record<string, boolean>>({});
   const profiles = useAgentProfiles();
   const strip = useRef<HTMLDivElement>(null);
-  const [slot, setSlot] = useState<HTMLElement | null>(null);
   const activeRef = useRef(active);
   activeRef.current = active;
 
@@ -1243,19 +1266,26 @@ export function AgentPanel({ width, setWidth, onClose, onChanged, onProfile }: {
 
   // Desktop resize from the left edge, as far as a bar between two Notebook pages goes; a double click
   // puts it back to its usual width.
+  const resizeCleanupRef = useRef<(() => void) | null>(null);
+  useEffect(() => () => resizeCleanupRef.current?.(), []);
   const startResize = (e: React.PointerEvent) => {
     e.preventDefault();
+    resizeCleanupRef.current?.();
     const x0 = e.clientX;
     const w0 = shown;
     const move = (ev: PointerEvent) => setWidth(panelWidth(w0 + (x0 - ev.clientX), room));
     const up = () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
       document.body.style.cursor = "";
+      if (resizeCleanupRef.current === up) resizeCleanupRef.current = null;
     };
+    resizeCleanupRef.current = up;
     document.body.style.cursor = "col-resize";
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
   };
 
   const vv = useVisualViewport(phone);
@@ -1326,7 +1356,6 @@ export function AgentPanel({ width, setWidth, onClose, onChanged, onProfile }: {
             <TooltipContent>New tab, blank chat <span className="opacity-60">Alt+T</span></TooltipContent>
           </Tooltip>
         </div>
-        <span ref={setSlot} className="contents" />
         {!phone && (
           <RoundButton label="Close" tip={<>Close <span className="opacity-60">Esc</span></>} onClick={onClose}>
             <ChevronsRight />
@@ -1334,7 +1363,7 @@ export function AgentPanel({ width, setWidth, onClose, onChanged, onProfile }: {
         )}
       </div>
       {tabs.map((t) => (
-        <ChatTab key={t.key} tab={t} active={t.key === active} ask={askTab.current === t.key} phone={phone} slot={slot} onClose={onClose} onChanged={onChanged} onMeta={onMeta} onConv={onConv} onPick={onPick} onDeleted={onDeleted} onOpenNew={openInTab} />
+        <ChatTab key={t.key} tab={t} active={t.key === active} ask={askTab.current === t.key} phone={phone} onClose={onClose} onChanged={onChanged} onMeta={onMeta} onConv={onConv} onPick={onPick} onDeleted={onDeleted} onOpenNew={openInTab} />
       ))}
     </div>
   );
@@ -1358,7 +1387,7 @@ function useChatSidebar(): [boolean, (open: boolean) => void] {
 }
 
 /** One tab of the panel: a chat of its own, which keeps working while another tab is in front. */
-function ChatTab({ tab, active, ask, phone, slot, docked = false, onClose, onChanged, onMeta, onConv, onPick, onDeleted, onOpenNew }: {
+function ChatTab({ tab, active, ask, phone, docked = false, onClose, onChanged, onMeta, onConv, onPick, onDeleted, onOpenNew }: {
   tab: PanelTab;
   active: boolean;
   /** Open among the Notebook's pages instead of in the panel: it's always drawn, its pane decides if it's seen. */
@@ -1366,8 +1395,6 @@ function ChatTab({ tab, active, ask, phone, slot, docked = false, onClose, onCha
   /** Made for something another screen asked: it takes that as its first message. */
   ask: boolean;
   phone: boolean;
-  /** A spot in the row of tabs the tab in front can put a button in (nothing goes there now). */
-  slot: HTMLElement | null;
   onClose(): void;
   onChanged(final: boolean): void;
   onMeta(key: string, meta: TabMeta): void;
@@ -1421,8 +1448,6 @@ function ChatTab({ tab, active, ask, phone, slot, docked = false, onClose, onCha
     window.addEventListener(CHAT_REQUEST_EVENT, h);
     return () => window.removeEventListener(CHAT_REQUEST_EVENT, h);
   }, [docked, tab.key]); // eslint-disable-line react-hooks/exhaustive-deps
-  const notesView = useNotesView();
-  const notesPages = useNotesPagesOpen();
   const [dragging, setDragging] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
@@ -1453,7 +1478,7 @@ function ChatTab({ tab, active, ask, phone, slot, docked = false, onClose, onCha
     };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
-  }, [active, side, docked, notesView, notesPages]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [active, side, docked]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <ProfileContext.Provider value={profile}>
@@ -1807,36 +1832,6 @@ export function Composer({ chat, phone, compact = false, below = false, onDelete
 
 export function openAiSettings() {
   navigate("/settings#ai");
-}
-
-function TitleField({ title, onDone }: { title: string; onDone(t: string | null): void }) {
-  const [draft, setDraft] = useState(title);
-  const done = useRef(false);
-  const finish = (t: string | null) => {
-    if (done.current) return;
-    done.current = true;
-    onDone(t);
-  };
-  return (
-    <input
-      autoFocus
-      value={draft}
-      maxLength={80}
-      aria-label="Conversation title"
-      onChange={(e) => setDraft(e.target.value)}
-      onFocus={(e) => e.currentTarget.select()}
-      onBlur={() => finish(draft)}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") e.currentTarget.blur();
-        if (e.key === "Escape") {
-          e.preventDefault();
-          e.stopPropagation();
-          finish(null);
-        }
-      }}
-      className="h-7 min-w-0 flex-1 rounded-md border bg-transparent px-2 text-sm font-medium outline-none focus:border-foreground/30"
-    />
-  );
 }
 
 type Idea = { label: string; say?: string; file?: boolean; hot?: boolean };
@@ -2324,7 +2319,7 @@ function pageLabel(path: string): { verb: string; name: string } {
   if (u.pathname === "/deck" && deck) return { verb: "Opened", name: leaf(deck) };
   if ((u.pathname === "/study" || u.pathname === "/watch") && deck) return { verb: "Started practice:", name: leaf(deck) };
   if (u.pathname === "/browse") return { verb: "Opened", name: u.searchParams.get("q") ? `Browse: ${u.searchParams.get("q")}` : "Browse" };
-  if (u.pathname.startsWith("/types/")) return { verb: "Opened card type", name: decodeURIComponent(u.pathname.slice(7)) };
+  if (u.pathname.startsWith("/types/")) return { verb: "Opened card type", name: safeDecodeURIComponent(u.pathname.slice(7)) };
   const pages: Record<string, string> = { "/": "Decks", "/types": "Card types", "/market": "Market", "/stats": "Stats", "/settings": "Settings", "/study": "Practice" };
   return { verb: "Opened", name: pages[u.pathname] ?? "a page" };
 }

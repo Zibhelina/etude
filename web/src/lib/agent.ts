@@ -1,5 +1,6 @@
 // Client for the in-app assistant: conversations, attachments, and the streamed turn.
 import { apiToken, etudeFetch } from "./transport";
+import { safeJsonParse } from "./http";
 
 export interface Attachment {
   id: string;
@@ -143,71 +144,78 @@ function headers(json = true): Record<string, string> {
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   const res = await etudeFetch(path, { method, headers: headers(body !== undefined || method !== "GET"), body: body !== undefined ? JSON.stringify(body) : method !== "GET" ? "{}" : undefined });
   const text = await res.text();
-  const data = text ? JSON.parse(text) : null;
-  if (!res.ok) throw Object.assign(new Error(data?.error ?? res.statusText), data?.code ? { code: data.code } : {});
+  const data = safeJsonParse<T & { error?: string; code?: string }>(text);
+  if (!res.ok) throw Object.assign(new Error(data?.error ?? (res.statusText || `HTTP ${res.status}`)), data?.code ? { code: data.code } : {});
   return data as T;
 }
+
+const enc = encodeURIComponent;
 
 export const agentApi = {
   models: (force = false) => call<{ configured: boolean; default: string | null; groups: ModelGroup[] }>("GET", `/api/agent/models${force ? "?force=1" : ""}`),
   list: () => call<{ conversations: Conversation[]; running: string[]; background?: string[] }>("GET", "/api/agent/conversations"),
-  get: (id: string) => call<Conversation & { messages: Message[]; running: string | null; tasks?: BackgroundTask[] }>("GET", `/api/agent/conversations/${id}`),
+  get: (id: string) => call<Conversation & { messages: Message[]; running: string | null; tasks?: BackgroundTask[] }>("GET", `/api/agent/conversations/${enc(id)}`),
   create: (model: string | null, profile?: string | null) => call<Conversation>("POST", "/api/agent/conversations", { model, ...(profile ? { profile } : {}) }),
   /** `agentSession`: the chat's session in the agent's own history (Hermes), deleted with it or why not. */
-  remove: (id: string) => call<{ deleted: string; agentSession?: { id: string; deleted: boolean; error?: string } }>("DELETE", `/api/agent/conversations/${id}`),
-  setModel: (id: string, model: string) => call<Conversation>("PATCH", `/api/agent/conversations/${id}`, { model }),
-  pin: (id: string, pinned: boolean) => call<Conversation>("PATCH", `/api/agent/conversations/${id}`, { pinned }),
-  search: (q: string) => call<{ results: { id: string; snippet: string; role: "title" | "user" | "assistant" }[] }>("GET", `/api/agent/conversations/search?q=${encodeURIComponent(q)}`),
-  rename: (id: string, title: string) => call<Conversation>("PATCH", `/api/agent/conversations/${id}`, { title }),
-  controls: (conv: string | null, profile: string, warm = false, harness?: string) => call<ChatControls>("GET", `/api/agent/controls?${conv ? `conv=${conv}` : `profile=${encodeURIComponent(profile)}`}${warm ? "&warm=1" : ""}${harness ? `&harness=${encodeURIComponent(harness)}` : ""}`),
-  refreshControls: (conv: string | null, profile: string) => call<ChatControls>("POST", `/api/agent/controls/refresh?${conv ? `conv=${conv}` : `profile=${encodeURIComponent(profile)}`}`),
-  setControl: (conv: string, id: string, value: string, confirmed = false) => call<ChatControls>("PUT", `/api/agent/conversations/${conv}/controls/${encodeURIComponent(id)}`, { value, ...(confirmed ? { confirmed } : {}) }),
-  confirm: (turn: string, callId: string, allow: boolean, optionId?: string) => call("POST", `/api/agent/turns/${turn}/confirm`, { callId, allow, ...(optionId ? { optionId } : {}) }),
-  look: (turn: string, callId: string, r: { text?: string; image?: string; width?: number; height?: number; error?: string }) => call("POST", `/api/agent/turns/${turn}/look`, { callId, ...r }),
-  stop: (turn: string) => call("POST", `/api/agent/turns/${turn}/stop`, {}),
+  remove: (id: string) => call<{ deleted: string; agentSession?: { id: string; deleted: boolean; error?: string } }>("DELETE", `/api/agent/conversations/${enc(id)}`),
+  setModel: (id: string, model: string) => call<Conversation>("PATCH", `/api/agent/conversations/${enc(id)}`, { model }),
+  pin: (id: string, pinned: boolean) => call<Conversation>("PATCH", `/api/agent/conversations/${enc(id)}`, { pinned }),
+  search: (q: string) => call<{ results: { id: string; snippet: string; role: "title" | "user" | "assistant" }[] }>("GET", `/api/agent/conversations/search?q=${enc(q)}`),
+  rename: (id: string, title: string) => call<Conversation>("PATCH", `/api/agent/conversations/${enc(id)}`, { title }),
+  controls: (conv: string | null, profile: string, warm = false, harness?: string) => call<ChatControls>("GET", `/api/agent/controls?${conv ? `conv=${enc(conv)}` : `profile=${enc(profile)}`}${warm ? "&warm=1" : ""}${harness ? `&harness=${enc(harness)}` : ""}`),
+  refreshControls: (conv: string | null, profile: string) => call<ChatControls>("POST", `/api/agent/controls/refresh?${conv ? `conv=${enc(conv)}` : `profile=${enc(profile)}`}`),
+  setControl: (conv: string, id: string, value: string, confirmed = false) => call<ChatControls>("PUT", `/api/agent/conversations/${enc(conv)}/controls/${enc(id)}`, { value, ...(confirmed ? { confirmed } : {}) }),
+  confirm: (turn: string, callId: string, allow: boolean, optionId?: string) => call("POST", `/api/agent/turns/${enc(turn)}/confirm`, { callId, allow, ...(optionId ? { optionId } : {}) }),
+  look: (turn: string, callId: string, r: { text?: string; image?: string; width?: number; height?: number; error?: string }) => call("POST", `/api/agent/turns/${enc(turn)}/look`, { callId, ...r }),
+  stop: (turn: string) => call("POST", `/api/agent/turns/${enc(turn)}/stop`, {}),
   /** Words for the reply being written; `steered` is false when its agent can't take them mid-reply. */
-  steer: (turn: string, text: string, attachments: string[] = []) => call<{ steered: boolean }>("POST", `/api/agent/turns/${turn}/steer`, { text, attachments }),
+  steer: (turn: string, text: string, attachments: string[] = []) => call<{ steered: boolean }>("POST", `/api/agent/turns/${enc(turn)}/steer`, { text, attachments }),
   permission: () => call<{ permission: Permission }>("GET", "/api/agent/permission"),
   setPermission: (permission: Permission) => call<{ permission: Permission }>("PUT", "/api/agent/permission", { permission }),
-  undo: (id: string, messageId: number) => call<{ restored: string; undone: number[] }>("POST", `/api/agent/conversations/${id}/undo`, { messageId }),
-  attachmentUrl: (conv: string, id: string) => `/api/agent/conversations/${conv}/attachments/${id}${apiToken() ? `?token=${encodeURIComponent(apiToken()!)}` : ""}`,
+  undo: (id: string, messageId: number) => call<{ restored: string; undone: number[] }>("POST", `/api/agent/conversations/${enc(id)}/undo`, { messageId }),
+  attachmentUrl: (conv: string, id: string) => `/api/agent/conversations/${enc(conv)}/attachments/${enc(id)}${apiToken() ? `?token=${enc(apiToken()!)}` : ""}`,
   async upload(conv: string, file: File): Promise<Attachment> {
-    const res = await etudeFetch(`/api/agent/conversations/${conv}/attachments?name=${encodeURIComponent(file.name || "pasted.png")}`, {
+    const res = await etudeFetch(`/api/agent/conversations/${enc(conv)}/attachments?name=${enc(file.name || "pasted.png")}`, {
       method: "POST",
       headers: { ...headers(false), "Content-Type": "application/octet-stream" },
       body: file,
     });
-    const data = await res.json().catch(() => null);
-    if (!res.ok) throw new Error(data?.error ?? res.statusText);
+    const data = safeJsonParse<Attachment & { error?: string }>(await res.text());
+    if (!res.ok) throw new Error(data?.error ?? (res.statusText || `HTTP ${res.status}`));
     return data as Attachment;
   },
   /** Posts a message and calls `on` for every streamed event. Resolves when the stream ends. */
-  async send(conv: string, body: { text: string; attachments: string[]; model?: string | null; effort?: string; controls?: Record<string, string>; page?: string; view?: { lines: string[]; selection?: string } }, on: (e: AgentEvent) => void): Promise<void> {
-    const res = await etudeFetch(`/api/agent/conversations/${conv}/messages`, { method: "POST", headers: headers(), body: JSON.stringify(body) });
+  async send(
+    conv: string,
+    body: { text: string; attachments: string[]; model?: string | null; effort?: string; controls?: Record<string, string>; page?: string; view?: { lines: string[]; selection?: string } },
+    on: (e: AgentEvent) => void,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    const res = await etudeFetch(`/api/agent/conversations/${enc(conv)}/messages`, { method: "POST", headers: headers(), body: JSON.stringify(body), signal });
     if (!res.ok || !res.body) {
-      const data = await res.json().catch(() => null);
+      const data = safeJsonParse<{ error?: string; code?: string; provider?: string }>(await res.text());
       // `ai_consent` (the iPhone app): nothing was sent; `provider` is who the person has to agree to first.
-      throw Object.assign(new Error(data?.error ?? res.statusText), data?.code ? { code: data.code, provider: data.provider } : {});
+      throw Object.assign(new Error(data?.error ?? (res.statusText || `HTTP ${res.status}`)), data?.code ? { code: data.code, provider: data.provider } : {});
     }
-    await readEvents(res.body, on);
+    await readEvents(res.body, on, signal);
   },
   /**
    * Picks up a turn that's still running (the window reloaded mid-reply): `on` gets what it did so far with `replay`
    * true, then the rest live. False when the turn is already over.
    */
   async follow(turn: string, on: (e: AgentEvent, replay: boolean) => void, signal?: AbortSignal): Promise<boolean> {
-    const res = await etudeFetch(`/api/agent/turns/${turn}/events`, { headers: headers(false), signal });
+    const res = await etudeFetch(`/api/agent/turns/${enc(turn)}/events`, { headers: headers(false), signal });
     if (res.status === 404) return false;
     if (!res.ok || !res.body) {
-      const data = await res.json().catch(() => null);
-      throw new Error(data?.error ?? res.statusText);
+      const data = safeJsonParse<{ error?: string }>(await res.text());
+      throw new Error(data?.error ?? (res.statusText || `HTTP ${res.status}`));
     }
     await readEvents(res.body, (e) => on(e, !!(e as { replay?: boolean }).replay), signal);
     return true;
   },
   /** Streams live updates to a conversation's background processes until aborted. */
   async watchTasks(convId: string, on: (tasks: BackgroundTask[]) => void, signal?: AbortSignal): Promise<void> {
-    const res = await etudeFetch(`/api/agent/conversations/${convId}/tasks/events`, { headers: headers(false), signal });
+    const res = await etudeFetch(`/api/agent/conversations/${enc(convId)}/tasks/events`, { headers: headers(false), signal });
     if (!res.ok || !res.body) return;
     await readEvents(
       res.body,
@@ -224,29 +232,45 @@ async function readEvents(body: ReadableStream<Uint8Array>, on: (e: AgentEvent) 
   const reader = body.getReader();
   const dec = new TextDecoder();
   let buf = "";
-  for (;;) {
-    if (signal?.aborted) {
-      void reader.cancel().catch(() => {});
-      return;
+  const emitBlock = (block: string) => {
+    const data = block
+      .split(/\r?\n/)
+      .filter((l) => l.startsWith("data:"))
+      .map((l) => l.slice(5).trimStart())
+      .join("\n");
+    if (!data || signal?.aborted) return;
+    const parsed = safeJsonParse<AgentEvent>(data);
+    if (parsed) on(parsed);
+  };
+  const drain = () => {
+    for (;;) {
+      const match = /\r?\n\r?\n/.exec(buf);
+      if (!match) break;
+      const block = buf.slice(0, match.index);
+      buf = buf.slice(match.index + match[0].length);
+      emitBlock(block);
     }
-    const { value, done } = await reader.read();
-    if (done) break;
-    buf += dec.decode(value, { stream: true });
-    let cut: number;
-    while ((cut = buf.indexOf("\n\n")) >= 0) {
-      const block = buf.slice(0, cut);
-      buf = buf.slice(cut + 2);
-      const data = block
-        .split("\n")
-        .filter((l) => l.startsWith("data:"))
-        .map((l) => l.slice(5).trimStart())
-        .join("\n");
-      if (data && !signal?.aborted) {
-        try {
-          on(JSON.parse(data));
-        } catch {}
+  };
+  try {
+    for (;;) {
+      if (signal?.aborted) {
+        void reader.cancel().catch(() => {});
+        return;
       }
+      const { value, done } = await reader.read();
+      if (done) {
+        buf += dec.decode();
+        drain();
+        if (buf.trim()) emitBlock(buf);
+        break;
+      }
+      buf += dec.decode(value, { stream: true });
+      drain();
     }
+  } finally {
+    try {
+      reader.releaseLock();
+    } catch {}
   }
 }
 

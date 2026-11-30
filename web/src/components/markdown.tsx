@@ -1,10 +1,26 @@
 import { useEffect, useMemo, useRef } from "react";
 import DOMPurify from "dompurify";
+import katex from "katex";
 import { highlightBlocks } from "@/editor/highlight";
+import type { PseudoMathRender } from "@/editor/pseudocode";
 import "katex/dist/katex.min.css";
 import { renderMarkdown as render } from "@/lib/render-markdown";
 import { cn } from "@/lib/utils";
 import { loadLocalMedia, parkLocalMedia } from "@/lib/local-url";
+
+const renderPseudoMath: PseudoMathRender = (latex) => {
+  try {
+    return {
+      html: katex.renderToString(latex, { displayMode: false, throwOnError: true, strict: "ignore", trust: false, maxSize: 50, maxExpand: 500 }),
+      error: null,
+    };
+  } catch (e) {
+    return {
+      html: katex.renderToString(latex, { displayMode: false, throwOnError: false, strict: "ignore", trust: false }),
+      error: (e as Error).message.replace(/^KaTeX parse error: /, ""),
+    };
+  }
+};
 
 /** Markdown with KaTeX math, sanitized, for app-side text (feedback, previews). Card bodies render inside their own frame. */
 export function renderMarkdown(text: string): string {
@@ -16,7 +32,7 @@ export function Markdown({ children, className, decorate }: { children: string; 
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!ref.current) return;
-    void highlightBlocks(ref.current);
+    void highlightBlocks(ref.current, { renderMath: renderPseudoMath });
     loadLocalMedia(ref.current);
     decorate?.(ref.current);
   }, [html, decorate]);

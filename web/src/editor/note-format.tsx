@@ -8,6 +8,7 @@ import type { ChainedCommands } from "@tiptap/core";
 import { turnBlock } from "./note-list-turn";
 import { setToggleAt, turnLineToToggle, untoggle } from "./note-toggle";
 import { toggleLevel, type ToggleLevel } from "./toggle-turn.ts";
+import { isPseudocode } from "./pseudocode";
 import type { TurnKind } from "./list-turn";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { AlignCenter, AlignJustify, AlignLeft, AlignRight, ChevronDown, Columns2, Copy, Trash2 } from "lucide-react";
@@ -161,7 +162,8 @@ const TURN_INTO: { id: string; label: string; glyph: string; kind: TurnKind; cmd
   { id: "ol", label: "Numbered list", glyph: "1.", kind: "orderedList", cmd: (c) => c.toggleOrderedList(), on: (n) => n.type.name === "orderedList" },
   { id: "todo", label: "To-do list", glyph: "☐", kind: "taskList", cmd: (c) => c.toggleTaskList(), on: (n) => n.type.name === "taskList" },
   { id: "quote", label: "Quote", glyph: "❝", kind: "text", cmd: (c) => c.toggleBlockquote(), then: (c) => c.toggleBlockquote(), on: (n) => n.type.name === "blockquote" },
-  { id: "code", label: "Code", glyph: "</>", kind: "text", cmd: (c) => c.toggleCodeBlock(), then: (c) => c.toggleCodeBlock(), on: (n) => n.type.name === "codeBlock" },
+  { id: "code", label: "Code", glyph: "</>", kind: "text", cmd: (c) => c.toggleCodeBlock(), then: (c) => c.toggleCodeBlock(), on: (n) => n.type.name === "codeBlock" && !isPseudocode(n.attrs.language) },
+  { id: "pseudocode", label: "Pseudocode", glyph: "ƒ", kind: "text", cmd: (c) => c.setCodeBlock({ language: "pseudocode" }), then: (c) => c.setCodeBlock({ language: "pseudocode" }), on: (n) => n.type.name === "codeBlock" && isPseudocode(n.attrs.language) },
   { id: "toggle", label: "Toggle", glyph: "▸", kind: "text", cmd: (c) => c, toggle: null, on: (n) => n.type.name === "details" && !toggleLevel(n) },
   ...([1, 2, 3] as const).map((level) => ({ id: `th${level}`, label: `Toggle heading ${level}`, glyph: `▸H${level}`, kind: "text" as const, cmd: (c: ChainedCommands) => c, toggle: level, on: (n: PMNode) => n.type.name === "details" && toggleLevel(n) === level })),
 ];

@@ -47,9 +47,12 @@ async function insertImages(editor: Editor, files: File[], pos?: number) {
     }
   }
 }
-import { Bold, Check, Code, Italic, Link2, Loader2, Play, Square, Strikethrough, Underline, X } from "lucide-react";
+import { Bold, Check, Code, Eye, Italic, Link2, Loader2, Pencil, Play, Square, Strikethrough, Underline, X } from "lucide-react";
+import { TextSelection } from "@tiptap/pm/state";
+import katex from "katex";
 import { runCode, runLanguage } from "./note-run";
 import { NoteCodeHighlight } from "./note-code-highlight";
+import { canonicalLanguage, isPseudocode, renderPseudocodeHtml, renderPseudocodeLineHtml, tokenizePseudocodeLine, type PseudoMathRender } from "./pseudocode";
 import { NoteStyle } from "./note-style";
 import { BlockHandle } from "./note-handle";
 import { BlockSelection } from "./note-blocksel";
@@ -62,15 +65,81 @@ import { dropEmptyText } from "../../../src/core/doc-clean.ts";
 import type { NoteDoc } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
+const renderPseudoMath: PseudoMathRender = (latex) => {
+  try {
+    return {
+      html: katex.renderToString(latex, { displayMode: false, throwOnError: true, strict: "ignore", trust: false, maxSize: 50, maxExpand: 500 }),
+      error: null,
+    };
+  } catch (e) {
+    return {
+      html: katex.renderToString(latex, { displayMode: false, throwOnError: false, strict: "ignore", trust: false }),
+      error: (e as Error).message.replace(/^KaTeX parse error: /, ""),
+    };
+  }
+};
+
 /** A code block with its language shown in the corner; click it to change. JavaScript and Python blocks get a
- * Run button (or Ctrl/⌘+Enter inside the block) and show what the code printed under it. The output isn't
- * saved with the page: it's there until you run again, clear it or leave. */
+ * Run button (or Ctrl/⌘+Enter inside the block) and show what the code printed under it. Pseudocode blocks
+ * render numbered lines with inline KaTeX math ($...$) when unfocused and edit cleanly in place when focused. */
 function CodeBlockView({ node, updateAttributes, editor, getPos }: NodeViewProps) {
   const [edit, setEdit] = useState(false);
   const lang = String(node.attrs.language ?? "");
-  const runs = runLanguage(lang);
+  const pseudo = isPseudocode(lang);
+  const runs = pseudo ? null : runLanguage(lang);
   const run = useCodeRun();
   const code = node.textContent;
+  const lines = useMemo(() => code.split("\n"), [code]);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const viewRef = useRef<HTMLDivElement>(null);
+  const nodeRef = useRef(node);
+  nodeRef.current = node;
+
+  const inspectSelection = () => {
+    if (!pseudo || !editor.isEditable || typeof getPos !== "function") return { inside: false, line: 0 };
+    const pos = getPos();
+    if (typeof pos !== "number") return { inside: false, line: 0 };
+    const cur = editor.state.doc.nodeAt(pos);
+    if (!cur || cur.type.name !== "codeBlock") return { inside: false, line: 0 };
+    const { from, to } = editor.state.selection;
+    const start = pos + 1;
+    const end = pos + cur.nodeSize - 1;
+    if (from < start || to > end || !editor.isFocused) return { inside: false, line: 0 };
+    const before = cur.textContent.slice(0, Math.max(0, from - start));
+    return { inside: true, line: before.split("\n").length - 1 };
+  };
+
+  const [pseudoEditing, setPseudoEditing] = useState(() => inspectSelection().inside);
+  const [activeLine, setActiveLine] = useState(() => inspectSelection().line);
+
+  useEffect(() => {
+    if (!pseudo) {
+      setPseudoEditing(false);
+      return;
+    }
+    const sync = () => {
+      const s = inspectSelection();
+      setPseudoEditing(s.inside);
+      if (s.inside) setActiveLine(s.line);
+    };
+    const onBlur = () => {
+      requestAnimationFrame(() => {
+        if (!editor.isFocused && !wrapRef.current?.contains(document.activeElement)) setPseudoEditing(false);
+      });
+    };
+    sync();
+    editor.on("selectionUpdate", sync);
+    editor.on("focus", sync);
+    editor.on("blur", onBlur);
+    editor.on("transaction", sync);
+    return () => {
+      editor.off("selectionUpdate", sync);
+      editor.off("focus", sync);
+      editor.off("blur", onBlur);
+      editor.off("transaction", sync);
+    };
+  }, [pseudo, editor, getPos]);
+
   // Ctrl/⌘+Enter in this block runs it (the editor sends the event to the block holding the cursor).
   useEffect(() => {
     if (!runs) return;
@@ -82,8 +151,57 @@ function CodeBlockView({ node, updateAttributes, editor, getPos }: NodeViewProps
     editor.view.dom.addEventListener("etude:run-code", on);
     return () => editor.view.dom.removeEventListener("etude:run-code", on);
   }, [runs, editor, getPos, node, run]);
+
+  const rendered = useMemo(
+    () => (pseudo && !pseudoEditing ? renderPseudocodeHtml(code, renderPseudoMath) : null),
+    [pseudo, pseudoEditing, code],
+  );
+
+  const liveLine = useMemo(() => {
+    if (!pseudo || !pseudoEditing) return null;
+    const idx = Math.min(Math.max(0, activeLine), lines.length - 1);
+    const toks = tokenizePseudocodeLine(lines[idx] ?? "");
+    if (!toks.some((t) => t.kind === "math")) return null;
+    return { index: idx, ...renderPseudocodeLineHtml(toks, renderPseudoMath) };
+  }, [pseudo, pseudoEditing, activeLine, lines]);
+
+  const openAtLine = (lineIdx: number) => {
+    if (!editor.isEditable || typeof getPos !== "function") return;
+    const pos = getPos();
+    if (typeof pos !== "number") return;
+    const cur = editor.state.doc.nodeAt(pos) ?? nodeRef.current;
+    const ls = cur.textContent.split("\n");
+    const target = Math.min(Math.max(0, lineIdx), ls.length - 1);
+    let offset = 0;
+    for (let k = 0; k < target; k++) offset += ls[k].length + 1;
+    offset += ls[target].length;
+    setActiveLine(target);
+    setPseudoEditing(true);
+    requestAnimationFrame(() => {
+      editor.chain().focus().setTextSelection(pos + 1 + offset).run();
+    });
+  };
+
+  const exitPseudo = () => {
+    setPseudoEditing(false);
+    if (typeof getPos !== "function") return void editor.commands.blur();
+    const pos = getPos();
+    if (typeof pos !== "number") return void editor.commands.blur();
+    const cur = editor.state.doc.nodeAt(pos) ?? nodeRef.current;
+    const after = pos + cur.nodeSize;
+    if (after < editor.state.doc.content.size) {
+      const sel = TextSelection.near(editor.state.doc.resolve(after), 1);
+      if (sel.from >= after) {
+        editor.view.dispatch(editor.state.tr.setSelection(sel));
+        editor.view.focus();
+        return;
+      }
+    }
+    editor.commands.blur();
+  };
+
   return (
-    <NodeViewWrapper as="div" className={cn("note-code", runs && "is-runnable")}>
+    <NodeViewWrapper ref={wrapRef} as="div" className={cn("note-code", runs && "is-runnable", pseudo && "is-pseudo", pseudo && !pseudoEditing && "is-preview")}>
       <div className="note-code-lang" contentEditable={false}>
         {edit ? (
           <input
@@ -92,7 +210,7 @@ function CodeBlockView({ node, updateAttributes, editor, getPos }: NodeViewProps
             placeholder="language"
             aria-label="Code language"
             onBlur={(e) => {
-              updateAttributes({ language: e.currentTarget.value.trim().toLowerCase() || null });
+              updateAttributes({ language: canonicalLanguage(e.currentTarget.value) });
               setEdit(false);
             }}
             onKeyDown={(e) => {
@@ -119,9 +237,66 @@ function CodeBlockView({ node, updateAttributes, editor, getPos }: NodeViewProps
           )}
         </div>
       )}
-      <pre>
-        <NodeViewContent<"code"> as="code" />
-      </pre>
+      {pseudo && editor.isEditable && (
+        <div className="note-code-run note-pseudo-actions" contentEditable={false}>
+          {pseudoEditing ? (
+            <button type="button" className="note-run-btn" onMouseDown={(e) => e.preventDefault()} onClick={exitPseudo} title={`Render pseudocode (Esc / ${MOD}+Enter)`}>
+              <Eye className="size-3" /> Preview
+            </button>
+          ) : (
+            <button type="button" className="note-run-btn note-pseudo-edit-btn" onMouseDown={(e) => e.preventDefault()} onClick={() => openAtLine(0)} title="Edit pseudocode">
+              <Pencil className="size-3" /> Edit
+            </button>
+          )}
+        </div>
+      )}
+      {pseudo && !pseudoEditing && (
+        <div
+          ref={viewRef}
+          className={cn("note-pseudo-view", !code && "is-empty")}
+          contentEditable={false}
+          onClick={(e) => {
+            const sel = window.getSelection();
+            if (sel && !sel.isCollapsed && viewRef.current?.contains(sel.anchorNode)) return;
+            const row = (e.target as HTMLElement | null)?.closest<HTMLElement>("[data-line]");
+            openAtLine(row ? Number(row.dataset.line) : lines.length - 1);
+          }}
+        >
+          {code ? (
+            <div className="note-pseudo-rows" dangerouslySetInnerHTML={{ __html: rendered?.html ?? "" }} />
+          ) : (
+            <div className="note-pseudo-rows">
+              <div className="note-pseudo-row" data-line="0">
+                <span className="note-pseudo-ln" aria-hidden="true">1</span>
+                <span className="note-pseudo-code note-pseudo-placeholder">Write pseudocode with $math$…</span>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+      {pseudo ? (
+        <div className="note-pseudo-edit-wrap">
+          <div className="note-pseudo-gutter" contentEditable={false} aria-hidden="true">
+            {lines.map((_, i) => (
+              <div key={i} className={i === activeLine && pseudoEditing ? "is-active" : undefined}>{i + 1}</div>
+            ))}
+          </div>
+          <pre>
+            <NodeViewContent<"code"> as="code" />
+          </pre>
+        </div>
+      ) : (
+        <pre>
+          <NodeViewContent<"code"> as="code" />
+        </pre>
+      )}
+      {liveLine && (
+        <div className="note-pseudo-live" contentEditable={false} aria-live="polite">
+          <span className="note-pseudo-ln" aria-hidden="true">{liveLine.index + 1}</span>
+          <span className="note-pseudo-code" dangerouslySetInnerHTML={{ __html: liveLine.html }} />
+          {liveLine.error && <span className="note-pseudo-live-err">{liveLine.error}</span>}
+        </div>
+      )}
       {runs && <RunOutput state={run.state} onClear={run.clear} />}
     </NodeViewWrapper>
   );
@@ -452,6 +627,59 @@ export function NoteEditor({ doc, onChange, editorRef, onEscapeUp, links, page, 
           if ($from.parent.type.name === "codeBlock" && runLanguage($from.parent.attrs.language)) {
             view.dom.dispatchEvent(new CustomEvent("etude:run-code", { detail: $from.pos }));
             return true;
+          }
+          if ($from.parent.type.name === "codeBlock" && isPseudocode($from.parent.attrs.language)) {
+            const after = $from.after();
+            if (after < view.state.doc.content.size) {
+              const sel = TextSelection.near(view.state.doc.resolve(after), 1);
+              if (sel.from >= after) {
+                view.dispatch(view.state.tr.setSelection(sel));
+                return true;
+              }
+            }
+            (view.dom as HTMLElement).blur();
+            return true;
+          }
+        }
+        if (e.key === "Escape") {
+          const { $from } = view.state.selection;
+          if ($from.parent.type.name === "codeBlock" && isPseudocode($from.parent.attrs.language)) {
+            const after = $from.after();
+            if (after < view.state.doc.content.size) {
+              const sel = TextSelection.near(view.state.doc.resolve(after), 1);
+              if (sel.from >= after) {
+                view.dispatch(view.state.tr.setSelection(sel));
+                return true;
+              }
+            }
+            (view.dom as HTMLElement).blur();
+            return true;
+          }
+        }
+        if (e.key === "ArrowDown" && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey && view.state.selection.empty) {
+          const { $from } = view.state.selection;
+          if ($from.depth === 1 && view.endOfTextblock("down")) {
+            const afterPos = $from.after(1);
+            const next = view.state.doc.nodeAt(afterPos);
+            if (next?.type.name === "codeBlock" && isPseudocode(next.attrs.language)) {
+              e.preventDefault();
+              view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, afterPos + 1)).scrollIntoView());
+              return true;
+            }
+          }
+        }
+        if (e.key === "ArrowUp" && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey && view.state.selection.empty) {
+          const { $from } = view.state.selection;
+          if ($from.depth === 1 && view.endOfTextblock("up")) {
+            const beforePos = $from.before(1);
+            if (beforePos > 0) {
+              const prev = view.state.doc.resolve(beforePos).nodeBefore;
+              if (prev?.type.name === "codeBlock" && isPseudocode(prev.attrs.language)) {
+                e.preventDefault();
+                view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, beforePos - 1)).scrollIntoView());
+                return true;
+              }
+            }
           }
         }
         if (e.key === "ArrowUp" && view.state.selection.from <= 1 && up.current) {

@@ -8,6 +8,7 @@ import type { Node as PMNode } from "@tiptap/pm/model";
 import { classHighlighter, highlightCode } from "@lezer/highlight";
 import type { LanguageSupport } from "@codemirror/language";
 import { loadLanguage } from "./highlight";
+import { isPseudocode, pseudoTokenClass, tokenizePseudocodeLine } from "./pseudocode";
 
 const key = new PluginKey<DecorationSet>("noteCodeHighlight");
 const ready = new Map<string, LanguageSupport | null>();
@@ -18,6 +19,19 @@ function decorate(doc: PMNode, request: (lang: string) => void): DecorationSet {
     if (node.type.name !== "codeBlock") return;
     const lang = String(node.attrs.language ?? "").toLowerCase();
     if (!lang) return false;
+    if (isPseudocode(lang)) {
+      const lines = node.textContent.split("\n");
+      let at = pos + 1;
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        for (const tok of tokenizePseudocodeLine(line)) {
+          const cls = pseudoTokenClass(tok);
+          if (cls && tok.to > tok.from) decos.push(Decoration.inline(at + tok.from, at + tok.to, { class: cls }));
+        }
+        at += line.length + 1;
+      }
+      return false;
+    }
     if (!ready.has(lang)) {
       request(lang);
       return false;

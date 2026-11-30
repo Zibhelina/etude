@@ -4,6 +4,7 @@
 import { LanguageDescription, type LanguageSupport } from "@codemirror/language";
 import { languages } from "@codemirror/language-data";
 import { classHighlighter, highlightCode } from "@lezer/highlight";
+import { isPseudocode, renderPseudocodeHtml, renderPseudocodeLineHtml, tokenizePseudocodeLine, type PseudoMathRender } from "./pseudocode";
 
 const ALIASES: Record<string, string> = {
   py: "python", js: "javascript", ts: "typescript", sh: "shell", bash: "shell", zsh: "shell", console: "shell",
@@ -33,6 +34,7 @@ export function loadLanguage(name: string): Promise<LanguageSupport | null> {
 
 /** The display name for a language id ("py" → "Python"), or the id itself when unknown. */
 export function languageName(name: string): string {
+  if (isPseudocode(name)) return "Pseudocode";
   return findLanguage(name)?.name ?? name;
 }
 
@@ -40,6 +42,12 @@ const esc = (s: string) => s.replace(/[&<>]/g, (c) => (c === "&" ? "&amp;" : c =
 
 /** Highlighted HTML for `code` (no surrounding <pre>). Unknown languages come back escaped. */
 export async function highlight(code: string, language: string): Promise<string> {
+  if (isPseudocode(language)) {
+    return code
+      .split("\n")
+      .map((line) => renderPseudocodeLineHtml(tokenizePseudocodeLine(line)).html)
+      .join("\n");
+  }
   const support = await loadLanguage(language);
   if (!support) return esc(code);
   const tree = support.language.parser.parse(code);
@@ -59,13 +67,24 @@ export async function highlight(code: string, language: string): Promise<string>
 }
 
 /** Highlights every `pre > code.language-*` under `root` that hasn't been highlighted yet. */
-export async function highlightBlocks(root: ParentNode): Promise<void> {
+export async function highlightBlocks(root: ParentNode, opts?: { renderMath?: PseudoMathRender }): Promise<void> {
   const blocks = [...root.querySelectorAll<HTMLElement>("pre > code[class*='language-']:not([data-hl])")];
   await Promise.all(
     blocks.map(async (el) => {
       el.dataset.hl = "1";
       const lang = /language-([\w#+.-]+)/.exec(el.className)?.[1] ?? "";
-      const html = await highlight(el.textContent ?? "", lang);
+      const raw = el.textContent ?? "";
+      if (isPseudocode(lang)) {
+        const rendered = renderPseudocodeHtml(raw.replace(/\n$/, ""), opts?.renderMath);
+        el.innerHTML = rendered.html;
+        el.classList.add("note-pseudo-static");
+        if (el.parentElement) {
+          el.parentElement.classList.add("note-pseudo-pre");
+          if (!el.parentElement.dataset.lang) el.parentElement.dataset.lang = "Pseudocode";
+        }
+        return;
+      }
+      const html = await highlight(raw, lang);
       el.innerHTML = html;
       const name = languageName(lang);
       if (name && el.parentElement && !el.parentElement.dataset.lang) el.parentElement.dataset.lang = name;

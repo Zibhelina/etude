@@ -1418,6 +1418,35 @@ body.sb-dragging, body.sb-dragging * { cursor: col-resize !important; user-selec
 .note-code-lang button { padding: 2px 6px; border-radius: 5px; }
 .note-code-lang button:hover { background: color-mix(in oklab, var(--foreground) 7%, transparent); color: var(--foreground); }
 .note-code-lang input { width: 9rem; padding: 2px 6px; border-radius: 5px; border: 1px solid var(--border); background: var(--background); color: var(--foreground); font: inherit; outline: none; }
+/* Notes: pseudocode blocks (numbered lines + inline KaTeX math) */
+.note-code.is-pseudo .note-pseudo-edit-wrap { display: flex; align-items: stretch; background: var(--muted); border-radius: 10px; padding-top: 2.3em; padding-bottom: 0.85em; overflow: hidden; }
+.note-code.is-pseudo:has(.note-pseudo-live) .note-pseudo-edit-wrap { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.note-code.is-pseudo.is-preview > .note-pseudo-edit-wrap { position: absolute; top: 0; left: 0; width: 100%; height: 1px; padding: 0; opacity: 0; pointer-events: none; overflow: hidden; }
+.note-pseudo-gutter { flex-shrink: 0; min-width: 2.6em; padding: 0 0.7em 0 0.65em; text-align: right; font-family: var(--font-mono); font-size: 0.86em; line-height: 1.6; font-variant-numeric: tabular-nums; user-select: none; color: color-mix(in oklab, var(--muted-foreground) 72%, transparent); border-right: 1px solid color-mix(in oklab, var(--border) 65%, transparent); }
+.note-pseudo-gutter .is-active { color: var(--foreground); font-weight: 600; }
+.note-code.is-pseudo .note-pseudo-edit-wrap pre { flex: 1; min-width: 0; margin: 0; background: transparent; border-radius: 0; padding: 0 1.1em 0 0.85em; }
+.note-pseudo-view { background: var(--muted); border-radius: 10px; padding: 2.3em 0 0.85em; overflow-x: auto; cursor: text; }
+.note-pseudo-rows { display: table; width: 100%; border-collapse: collapse; }
+.note-pseudo-row { display: table-row; }
+.note-pseudo-view .note-pseudo-row:hover > .note-pseudo-code { background: color-mix(in oklab, var(--foreground) 3%, transparent); }
+.note-pseudo-ln { display: table-cell; width: 1%; min-width: 2.6em; padding: 0.12em 0.7em 0.12em 0.65em; text-align: right; vertical-align: baseline; font-family: var(--font-mono); font-size: 0.86em; line-height: 1.72; font-variant-numeric: tabular-nums; user-select: none; color: color-mix(in oklab, var(--muted-foreground) 72%, transparent); border-right: 1px solid color-mix(in oklab, var(--border) 65%, transparent); position: sticky; left: 0; background: var(--muted); }
+.note-pseudo-code { display: table-cell; padding: 0.12em 1.1em 0.12em 0.85em; vertical-align: baseline; font-family: var(--font-mono); font-size: 0.86em; line-height: 1.72; white-space: pre; color: var(--foreground); }
+.note-pseudo-placeholder { color: color-mix(in oklab, var(--muted-foreground) 65%, transparent); font-style: italic; }
+.note-pseudo-kw { font-weight: 620; }
+.note-pseudo-math { display: inline; }
+.note-pseudo-math .katex { font-size: 1.08em; line-height: 1.2; }
+.note-pseudo-math.is-comment { opacity: 0.85; color: var(--code-comment); }
+.note-pseudo-math.is-error { text-decoration: underline wavy var(--danger); }
+.note-pseudo-math-src { color: color-mix(in oklab, var(--easy) 82%, var(--foreground)); }
+.note-pseudo-math-src.tok-comment { color: var(--code-comment); }
+.note-pseudo-edit-btn { opacity: 0; transition: opacity 120ms, background 120ms, color 120ms; }
+.note-code.is-pseudo:hover .note-pseudo-edit-btn, .note-code.is-pseudo:focus-within .note-pseudo-edit-btn { opacity: 1; }
+.note-pseudo-live { display: flex; align-items: baseline; background: color-mix(in oklab, var(--muted) 88%, var(--background)); border-top: 1px solid color-mix(in oklab, var(--border) 75%, transparent); border-bottom-left-radius: 10px; border-bottom-right-radius: 10px; padding: 0.35em 0; overflow-x: auto; }
+.note-pseudo-live .note-pseudo-ln { display: block; flex-shrink: 0; width: auto; position: static; background: transparent; padding-top: 0; padding-bottom: 0; }
+.note-pseudo-live .note-pseudo-code { display: block; flex: 1; padding-top: 0; padding-bottom: 0; }
+.note-pseudo-live-err { flex-shrink: 0; padding: 0 12px 0 8px; font: 500 11.5px var(--font-sans); color: var(--danger); }
+.prose-etude pre.note-pseudo-pre { padding: 2em 0 0.75em; overflow-x: auto; }
+.prose-etude pre.note-pseudo-pre > code.note-pseudo-static { display: table; width: 100%; border-collapse: collapse; white-space: normal; padding: 0; background: none; }
 .note-prose p.is-empty::before, .note-prose h1.is-empty::before, .note-prose h2.is-empty::before, .note-prose h3.is-empty::before { content: attr(data-placeholder); float: left; height: 0; pointer-events: none; color: color-mix(in oklab, var(--muted-foreground) 55%, transparent); }
 .note-prose p.is-empty:not(.has-focus)::before { content: none; }
 .note-prose:has(> p.is-empty:only-child) > p.is-empty::before { content: attr(data-placeholder); }

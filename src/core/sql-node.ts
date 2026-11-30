@@ -1,7 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
-import type { SqlConnection } from "./sql.ts";
+import type { SqlConnection } from "./sql-types.ts";
 
 export function openNode(path: string): SqlConnection {
   if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });

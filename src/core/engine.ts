@@ -6,11 +6,13 @@ import { Folders } from "./folders.ts";
 import { buildAgenda, type Agenda } from "./agenda.ts";
 import { FolderFiles } from "./sync/folder-files.ts";
 import { installShareGuard } from "./share/local.ts";
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { homedir } from "node:os";
 import { basename, dirname, extname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Db, type Row } from "./db.ts";
+import { EtudeError, deckIcon } from "./errors.ts";
+export { EtudeError, deckIcon } from "./errors.ts";
 import {
   DEFAULT_PRESET,
   type CardRow,
@@ -105,14 +107,6 @@ function keepPrivate(files: string[], dirs: string[]) {
   }
 }
 
-export class EtudeError extends Error {
-  status: number;
-  constructor(message: string, status = 400) {
-    super(message);
-    this.status = status;
-  }
-}
-
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 export const BUILTIN_TYPES_DIR = join(ROOT, "types");
 export const BUILTIN_SCHEDULERS_DIR = join(ROOT, "schedulers");
@@ -129,23 +123,6 @@ const json = (v: unknown) => JSON.stringify(v ?? null);
 
 export const normDeck = (name: string) => deckParts(name).join("::");
 export const normTag = (t: string) => t.trim().replace(/\s+/g, "-").split("::").filter(Boolean).join("::");
-
-/**
- * A deck icon as stored: `art:<id>`, `emoji:<emoji>`, `media:files/<sha256>.<ext>` (an image in the collection's media),
- * `none` (no badge at all), or null (the default: the count rings). Empty or "default" clears it to null.
- */
-export function deckIcon(v: unknown): string | null {
-  if (v === null || v === undefined) return null;
-  const s = String(v).trim();
-  if (!s || s === "default") return null;
-  if (s === "none") return "none";
-  if (/^art:[a-z0-9][a-z0-9-]{0,39}$/.test(s)) return s;
-  if (/^media:files\/[0-9a-f]{64}\.(?:png|jpg|gif|webp|avif|svg|bmp)$/.test(s)) return s;
-  const m = /^emoji:(.+)$/su.exec(s);
-  // One emoji, which can be several code points (flags, skin tones, joined sequences).
-  if (m && [...m[1]].length <= 12 && /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(m[1]) && !/[\s\p{L}\p{N}]/u.test(m[1].replace(/[\u{1F1E6}-\u{1F1FF}]/gu, ""))) return `emoji:${m[1]}`;
-  throw new EtudeError(`deck icon must be default, none, art:<id>, emoji:<emoji> or media:files/<image>, got "${s.slice(0, 40)}"`);
-}
 
 export interface Settings {
   ai: AiSettings;
@@ -535,8 +512,15 @@ export class Etude {
   }
 
   close() {
-    for (const fn of this.closing.splice(0)) fn();
-    this.db.close();
+    try {
+      for (const fn of this.closing.splice(0)) {
+        try {
+          fn();
+        } catch {}
+      }
+    } finally {
+      this.db.close();
+    }
   }
   private closing: (() => void)[] = [];
   /** Runs `fn` when the collection closes, before the database does (background work that should stop). */
@@ -551,6 +535,7 @@ export class Etude {
   invalidateCaches(scope?: { items: Iterable<string> }) {
     this.deckTrees.clear();
     this.typeCache.clear();
+    this.facesKnown.clear();
     this.leftovers = null;
     this.schedulerCache.clear();
     this.reindexItems(scope ? { ids: scope.items } : {});
@@ -706,12 +691,19 @@ export class Etude {
     const used = this.mediaInUse(files);
     if (!used) return [];
     const recent = Date.now() - 3600_000;
-    return files
-      .filter((f) => !used(f))
-      .map((f) => ({ f, stat: statSync(join(this.mediaDir, f)) }))
-      .filter(({ stat }) => stat.mtimeMs < recent)
-      .map(({ f, stat }) => ({ path: f.split("\\").join("/"), bytes: stat.size }))
-      .sort((a, b) => a.path.localeCompare(b.path));
+    const out: { path: string; bytes: number }[] = [];
+    for (const f of files) {
+      if (used(f)) continue;
+      let stat: ReturnType<typeof statSync>;
+      try {
+        stat = statSync(join(this.mediaDir, f));
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException)?.code === "ENOENT") continue;
+        throw e;
+      }
+      if (stat.mtimeMs < recent) out.push({ path: f.split("\\").join("/"), bytes: stat.size });
+    }
+    return out.sort((a, b) => a.path.localeCompare(b.path));
   }
 
   /**
@@ -1187,7 +1179,15 @@ export class Etude {
     const def = (s.ai.agents ?? []).find((a) => a.id === (p.brain as { agent: string }).agent);
     const copy = def && !(s.ai.agents ?? []).some((a) => a.id === nid);
     if (copy) this.updateSettings({ ai: { ...s.ai, agents: [...(s.ai.agents ?? []), { ...def, id: nid, name: n }] } });
-    return this.addAgentProfile({ ...p, id: nid, name: n, brain: { ...p.brain, agent: copy ? nid : p.brain.agent } });
+    try {
+      return this.addAgentProfile({ ...p, id: nid, name: n, brain: { ...p.brain, agent: copy ? nid : p.brain.agent } });
+    } catch (e) {
+      if (copy) {
+        const cur = this.settings();
+        this.updateSettings({ ai: { ...cur.ai, agents: (cur.ai.agents ?? []).filter((a) => a.id !== nid) } });
+      }
+      throw e;
+    }
   }
 
   /**
@@ -2420,6 +2420,7 @@ export class Etude {
   /** Renames a tag and every tag below it. */
   renameTag(from: string, to: string) {
     const src = normTag(from), dst = normTag(to);
+    if (!src || !dst) throw new EtudeError("tag names can't be empty");
     this.db.tx(() => {
       const rows = this.db.all("SELECT item_id, tag FROM item_tags WHERE tag = ? OR tag LIKE ? ESCAPE '\\'", src, src.replace(/[\\%_]/g, "\\$&") + "::%");
       for (const r of rows) {
@@ -3561,7 +3562,19 @@ export class Etude {
     let answerText: string | null = null;
     let answerImage: string | null = null;
     if (typeof answer === "string") answerText = answer;
-    else if (answer && typeof answer === "object" && typeof (answer as any).image === "string") answerImage = (answer as any).image;
+    else if (answer && typeof answer === "object" && typeof (answer as any).image === "string") {
+      const img = (answer as any).image as string;
+      if (img.startsWith("data:image/")) answerImage = img;
+      else if (img.startsWith("media:")) {
+        const rel = img.slice(6);
+        if (!/^answers\/[A-Za-z0-9_-]+\.png$/.test(rel) || !this.readMediaFile(rel)) {
+          throw new EtudeError("invalid answer media reference");
+        }
+        answerImage = (this.loadAnswer({ image: img }) as { image?: string }).image ?? null;
+      } else if (img) {
+        throw new EtudeError("answer image must be a data:image/ URL or a stored answer reference");
+      }
+    }
     else if (answer != null) answerText = JSON.stringify(answer);
     return { card, instructions, answerText, answerImage, ...(prep.retry?.when ? { retryWhen: prep.retry.when } : {}) };
   }
@@ -3635,40 +3648,39 @@ export class Etude {
       return out ?? {};
     };
     try {
-      if (g.kind === "self" || prep.selfGraded) grade = { score: null, verdict: "ungraded", suggested: null, grader: { kind: "self" } };
-      else if (g.kind === "script" || (g.kind === "hybrid" && !scriptedDeferred())) {
-        const out = scripted();
-        if (out.retry != null) {
-          if (typeof out.retry !== "string" || !out.retry.trim() || out.retry.length > 600) throw new EtudeError(`${def.id}/grade: retry must be a hint of up to 600 characters`);
-          grade = { score: null, verdict: "ungraded", suggested: null, grader: { kind: "script", ms: Date.now() - t0 }, retry: { hint: retryHint(out.retry, prep.retry) } };
-        } else {
-          const score = out.score == null ? null : Math.max(0, Math.min(1, Number(out.score)));
-          grade = { score, verdict: this.verdictOf(score), feedback: out.feedback, details: out.details, suggested: sched.suggestRating(score, cfg), grader: { kind: "script", ms: Date.now() - t0 } };
-        }
-      } else if (opts.noAi) {
-        grade = { score: null, verdict: "ungraded", suggested: null, grader: { kind: "ai" } };
+      if (g.kind === "self" || prep.selfGraded) {
+        grade = { score: null, verdict: "ungraded", suggested: null, grader: { kind: "self" } };
       } else {
-        const ctx = this.gradingContext(c, prep, answer);
-        const v = await aiVerdict(this.settings().ai, ctx, this.aiRun({ vision: !!(g as { vision?: boolean }).vision }));
-        grade = {
-          score: v.retry ? null : v.score,
-          verdict: v.verdict,
-          feedback: v.feedback,
-          confidence: v.confidence,
-          suggested: v.retry ? null : v.verdict === "correct" ? 3 : v.verdict === "partial" ? 2 : 1,
-          grader: { kind: "ai", model: v.model, ms: v.ms, cost: v.cost },
-          ...(v.retry ? { retry: { hint: retryHint(v.retry.hint, prep.retry) } } : {}),
-        };
+        const scriptOut = g.kind === "script" || g.kind === "hybrid" ? scripted() : null;
+        const deferred = g.kind === "hybrid" && scriptOut !== null && (scriptOut.defer === true || (scriptOut.score == null && scriptOut.retry == null));
+        if (scriptOut !== null && !deferred) {
+          if (scriptOut.retry != null) {
+            if (typeof scriptOut.retry !== "string" || !scriptOut.retry.trim() || scriptOut.retry.length > 600) throw new EtudeError(`${def.id}/grade: retry must be a hint of up to 600 characters`);
+            grade = { score: null, verdict: "ungraded", suggested: null, grader: { kind: "script", ms: Date.now() - t0 }, retry: { hint: retryHint(scriptOut.retry, prep.retry) } };
+          } else {
+            const score = scriptOut.score == null ? null : Math.max(0, Math.min(1, Number(scriptOut.score)));
+            grade = { score, verdict: this.verdictOf(score), feedback: scriptOut.feedback, details: scriptOut.details, suggested: sched.suggestRating(score, cfg), grader: { kind: "script", ms: Date.now() - t0 } };
+          }
+        } else if (opts.noAi) {
+          grade = { score: null, verdict: "ungraded", suggested: null, grader: { kind: "ai" } };
+        } else {
+          const ctx = this.gradingContext(c, prep, answer);
+          const v = await aiVerdict(this.settings().ai, ctx, this.aiRun({ vision: !!(g as { vision?: boolean }).vision }));
+          grade = {
+            score: v.retry ? null : v.score,
+            verdict: v.verdict,
+            feedback: v.feedback,
+            confidence: v.confidence,
+            suggested: v.retry ? null : v.verdict === "correct" ? 3 : v.verdict === "partial" ? 2 : 1,
+            grader: { kind: "ai", model: v.model, ms: v.ms, cost: v.cost },
+            ...(v.retry ? { retry: { hint: retryHint(v.retry.hint, prep.retry) } } : {}),
+          };
+        }
       }
     } catch (e) {
       if (!(e instanceof ScriptError || e instanceof AiError || e instanceof EtudeError)) throw e;
       // Grading failed: let the learner rate themselves rather than lose the answer.
       grade = { score: null, verdict: "ungraded", suggested: null, grader: { kind: g.kind, error: (e as Error).message } };
-    }
-    function scriptedDeferred() {
-      if (g.kind !== "hybrid") return false;
-      const out = scripted();
-      return out.defer === true || (out.score == null && out.retry == null);
     }
     if (prep.adaptive) {
       grade.adaptive = prep.adaptive;
@@ -3680,23 +3692,41 @@ export class Etude {
 
   /** Drawings go to disk next to the database, not into it. */
   private storeAnswer(answer: unknown, cardId: number): unknown {
-    if (answer && typeof answer === "object" && typeof (answer as any).image === "string" && (answer as any).image.startsWith("data:image/png;base64,")) {
-      const b64 = (answer as any).image.slice("data:image/png;base64,".length);
-      const buf = Buffer.from(b64, "base64");
-      if (buf.length > 8 * 1024 * 1024) throw new EtudeError("drawing is too large");
-      if (buf.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a") throw new EtudeError("drawing is not a PNG");
-      mkdirSync(join(this.mediaDir, "answers"), { recursive: true });
-      const name = `answers/${cardId}-${Date.now()}.png`;
-      writeFileSync(join(this.mediaDir, name), buf);
-      return { ...(answer as object), image: `media:${name}` };
+    if (answer && typeof answer === "object" && typeof (answer as any).image === "string") {
+      const img = (answer as any).image as string;
+      if (img.startsWith("data:image/png;base64,")) {
+        const b64 = img.slice("data:image/png;base64,".length);
+        const buf = Buffer.from(b64, "base64");
+        if (buf.length > 8 * 1024 * 1024) throw new EtudeError("drawing is too large");
+        if (buf.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a") throw new EtudeError("drawing is not a PNG");
+        mkdirSync(join(this.mediaDir, "answers"), { recursive: true });
+        const name = `answers/${cardId}-${Date.now()}-${randomBytes(4).toString("hex")}.png`;
+        writeFileSync(join(this.mediaDir, name), buf);
+        return { ...(answer as object), image: `media:${name}` };
+      }
+      if (img.startsWith("media:")) {
+        const rel = img.slice(6);
+        if (!/^answers\/[A-Za-z0-9_-]+\.png$/.test(rel) || !this.readMediaFile(rel)) {
+          throw new EtudeError("invalid answer media reference");
+        }
+        return answer;
+      }
+      if (img && !img.startsWith("data:image/")) {
+        throw new EtudeError("answer image must be a data:image/ URL or a stored answer reference");
+      }
     }
     return answer;
   }
 
   private loadAnswer(stored: unknown): unknown {
     if (stored && typeof stored === "object" && typeof (stored as any).image === "string" && (stored as any).image.startsWith("media:")) {
-      const buf = readFileSync(join(this.mediaDir, (stored as any).image.slice(6)));
-      return { ...(stored as object), image: "data:image/png;base64," + buf.toString("base64") };
+      const rel = (stored as any).image.slice(6);
+      const buf = /^answers\/[A-Za-z0-9_-]+\.png$/.test(rel) ? this.readMediaFile(rel) : null;
+      if (!buf) {
+        const { image: _image, ...rest } = stored as Record<string, unknown>;
+        return rest;
+      }
+      return { ...(stored as object), image: "data:image/png;base64," + Buffer.from(buf).toString("base64") };
     }
     return stored;
   }
@@ -4996,7 +5026,11 @@ export class Etude {
     for (const [id, rec] of Object.entries(installed)) {
       if (!id.startsWith("paid-") || rec?.kind !== "deck") continue;
       if (Array.isArray(rec.items)) for (const x of rec.items) items.add(String(x));
-      else for (const top of rec.ids ?? []) for (const r of this.db.all("SELECT i.id FROM items i JOIN decks d ON d.id = i.deck_id WHERE d.name = ? OR d.name LIKE ?", top, `${top}::%`)) items.add(r.id as string);
+      else
+        for (const top of rec.ids ?? []) {
+          const escaped = String(top).replace(/[\\%_]/g, "\\$&");
+          for (const r of this.db.all("SELECT i.id FROM items i JOIN decks d ON d.id = i.deck_id WHERE d.name = ? OR d.name LIKE ? ESCAPE '\\'", top, `${escaped}::%`)) items.add(r.id as string);
+        }
       for (const t of rec.types ?? []) types.add(String(t));
     }
     // A type the person also uses for their own items stays exportable.

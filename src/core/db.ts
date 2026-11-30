@@ -232,14 +232,16 @@ export class Db {
   /** Runs `fn` in a transaction; nested calls join the outer one. */
   tx<T>(fn: () => T): T {
     if (this.depth > 0) return fn();
-    this.depth++;
     this.sql.exec("BEGIN IMMEDIATE");
+    this.depth++;
     try {
       const out = fn();
       this.sql.exec("COMMIT");
       return out;
     } catch (e) {
-      this.sql.exec("ROLLBACK");
+      try {
+        this.sql.exec("ROLLBACK");
+      } catch {}
       throw e;
     } finally {
       this.depth--;

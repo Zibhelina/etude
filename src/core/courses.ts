@@ -2,9 +2,10 @@
 // stored per collection, served inside a sandboxed iframe with live Etude theme variables and
 // collection-backed progress persistence.
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, statSync } from "node:fs";
-import { basename, extname, join, resolve } from "node:path";
-import { EtudeError, type Etude } from "./engine.ts";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { basename, extname, join, resolve, sep } from "node:path";
+import { EtudeError } from "./errors.ts";
+import type { Etude } from "./engine.ts";
 import type { Db } from "./db.ts";
 
 export const COURSE_ID = /^[a-z0-9][a-z0-9-]{1,63}$/;
@@ -226,8 +227,18 @@ export function loadCourseSource(
       }
     }
     const htmlName = typeof cfg?.output === "string" ? cfg.output : "index.html";
-    const htmlPath = join(p, htmlName);
+    const root = resolve(p);
+    const htmlPath = resolve(root, htmlName);
+    const insideDir = (target: string, base: string) => target.startsWith(base.endsWith(sep) ? base : base + sep);
+    if (!insideDir(htmlPath, root)) throw new EtudeError(`course.json output "${htmlName}" must stay inside the course folder`, 400);
     if (!existsSync(htmlPath)) throw new EtudeError(`no ${htmlName} in ${source} (build it first, e.g. with course-kit build)`, 400);
+    try {
+      if (!insideDir(realpathSync(htmlPath), realpathSync(root))) {
+        throw new EtudeError(`course.json output "${htmlName}" must stay inside the course folder`, 400);
+      }
+    } catch (e) {
+      if (e instanceof EtudeError) throw e;
+    }
     const html = readFileSync(htmlPath, "utf8");
     return packageFromHtml(html, {
       id: overrides.id ?? cfg?.id,

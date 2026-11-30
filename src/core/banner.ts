@@ -42,7 +42,8 @@ export function normalizeBanner(v: unknown): Banner | null {
     const s = v.trim();
     if (!s || s === "match" || s === "auto" || s === "none" || s === "null") return null;
     if (s.startsWith("image:")) {
-      const m = /^image:(?:media:)?(.+?)(?::(-?\d+(?:\.\d+)?))?$/.exec(s)!;
+      const m = /^image:(?:media:)?(.+?)(?::(-?\d+(?:\.\d+)?))?$/.exec(s);
+      if (!m) return fail("image must be a picture in the collection's media, files/<sha256>.<ext>");
       return normalizeBanner({ kind: "image", media: m[1], y: m[2] === undefined ? 50 : Number(m[2]) });
     }
     return normalizeBanner({ kind: "preset", id: s.replace(/^preset:/, "") });

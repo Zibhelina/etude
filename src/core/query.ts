@@ -45,8 +45,13 @@ function tokenize(q: string): Token[] {
 }
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
-const entity = (m: string, e: string) =>
-  e[0] === "#" ? String.fromCodePoint(e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : Number(e.slice(1))) : ENTITIES[e.toLowerCase()] ?? m;
+const entity = (m: string, e: string) => {
+  if (e[0] === "#") {
+    const cp = e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : Number(e.slice(1));
+    return Number.isInteger(cp) && cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : m;
+  }
+  return ENTITIES[e.toLowerCase()] ?? m;
+};
 
 /** Text without HTML: real tags dropped (block tags become spaces; a bare < or > is text), entities decoded. */
 export function stripHtml(text: string): string {

@@ -5,7 +5,7 @@
  * committed write: a file under Node (so the test suite can run the whole core on this driver),
  * OPFS in a browser (added with the browser storage layer).
  */
-import type { SqlConnection, SqlRunResult, SqlStatement, SqlValue } from "./sql.ts";
+import type { SqlConnection, SqlRunResult, SqlStatement, SqlValue } from "./sql-types.ts";
 
 type Sqlite3 = any;
 
@@ -18,7 +18,12 @@ let loaded: Sqlite3 | null = null;
 /** Loads the WebAssembly module once per process (about 40 ms). */
 export function loadSqliteWasm(): Promise<Sqlite3> {
   if (!sqlite3) {
-    sqlite3 = import("@sqlite.org/sqlite-wasm").then(async (m: any) => (loaded = await m.default({ print: () => {}, printErr: () => {} })));
+    sqlite3 = import("@sqlite.org/sqlite-wasm")
+      .then(async (m: any) => (loaded = await m.default({ print: () => {}, printErr: () => {} })))
+      .catch((err) => {
+        sqlite3 = null;
+        throw err;
+      });
   }
   return sqlite3;
 }

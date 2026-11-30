@@ -8,7 +8,7 @@ export { isTextFile, TEXT_FILE_EXTENSIONS } from "./text-files.ts";
 import type { Db } from "./db.ts";
 import { ensureNotesSchema } from "./notes-schema.ts";
 export { NOTES_SCHEMA } from "./notes-schema.ts";
-import { EtudeError, deckIcon } from "./engine.ts";
+import { EtudeError, deckIcon } from "./errors.ts";
 import { docLinks, markdownToDoc, resolveLinks, frontMatter } from "./notes-md.ts";
 import { BANNER_PRESETS } from "./banner.ts";
 import { dropEmptyText } from "./doc-clean.ts";
@@ -196,7 +196,8 @@ export function normalizeLook(v: unknown): NoteLook {
   if (c != null && c !== "" && c !== "none") {
     if (typeof c === "string") {
       if (c.startsWith("image:")) {
-        const m = /^image:(?:media:)?(.+?)(?::(-?\d+(?:\.\d+)?))?$/.exec(c)!;
+        const m = /^image:(?:media:)?(.+?)(?::(-?\d+(?:\.\d+)?))?$/.exec(c);
+        if (!m) throw new EtudeError("a cover image is a picture in the collection's media, files/<sha256>.<ext>");
         out.cover = normalizeLook({ cover: { kind: "image", media: m[1], y: m[2] === undefined ? 50 : Number(m[2]) } }).cover;
       } else out.cover = normalizeLook({ cover: { kind: "preset", id: c.replace(/^preset:/, "") } }).cover;
     } else if (typeof c === "object" && !Array.isArray(c)) {
@@ -1000,7 +1001,7 @@ export class Notes {
       const file = kind === "pdf" ? checkPdfFile(r.file) : null;
       const text = content !== null ? content : scene ? sceneText(scene) : board ? boardText(board, docText) : docText(doc as DocNode);
       const stamp = (v: unknown) => (typeof v === "string" && v ? v : now());
-      cols = { kind, parent_id: typeof r.parent_id === "string" ? r.parent_id : null, title: cleanTitle(r.title), icon: cleanIcon(r.icon), look: lookJson(typeof r.look === "string" ? JSON.parse(r.look) : r.look), doc: JSON.stringify(doc), scene: scene ? JSON.stringify(scene) : board ? JSON.stringify(board) : null, file, text, position: Math.trunc(Number(r.position)) || 0, archived: r.archived ? 1 : 0, created: stamp(r.created), updated: stamp(r.updated), pinned: typeof r.pinned === "string" ? r.pinned : null };
+      cols = { kind, parent_id: typeof r.parent_id === "string" ? r.parent_id : null, title: cleanTitle(r.title), icon: cleanIcon(r.icon), look: lookJson(typeof r.look === "string" ? (r.look.trim() ? JSON.parse(r.look) : {}) : r.look), doc: JSON.stringify(doc), scene: scene ? JSON.stringify(scene) : board ? JSON.stringify(board) : null, file, text, position: Math.trunc(Number(r.position)) || 0, archived: r.archived ? 1 : 0, created: stamp(r.created), updated: stamp(r.updated), pinned: typeof r.pinned === "string" ? r.pinned : null };
       links = board ? boardDocs(board) : (doc as DocNode);
     } catch {
       return false;

@@ -3,7 +3,7 @@
 // the blocks around it.
 import type { DocNode, NoteSummary } from "./notes.ts";
 import { docToMarkdown, markdownToDoc, type MdContext } from "./notes-md.ts";
-import { EtudeError } from "./engine.ts";
+import { EtudeError } from "./errors.ts";
 
 // ---------------------------------------------------------------- paths and the tree
 

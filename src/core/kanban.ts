@@ -2,7 +2,7 @@
 // is a small page: its body is a document like any page's, so it can hold to-dos, equations, code, a canvas or
 // study cards. Pages show a board through a portal (the kanbanEmbed block); the board itself lives here.
 import { randomUUID } from "node:crypto";
-import { EtudeError } from "./engine.ts";
+import { EtudeError } from "./errors.ts";
 import type { DocNode } from "./notes.ts";
 
 export const KANBAN_COLORS = ["grey", "red", "orange", "gold", "green", "teal", "blue", "purple", "pink"] as const;

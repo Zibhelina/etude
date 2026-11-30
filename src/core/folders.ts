@@ -9,7 +9,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import type { Db } from "./db.ts";
-import { EtudeError } from "./engine.ts";
+import { EtudeError } from "./errors.ts";
 import { checkDoc, checkScene, docText, emptyScene, normalizeLook, type CanvasScene, type DocNode, type Note, type NoteLook, type NoteSummary } from "./notes.ts";
 import { boardText, checkBoard, emptyBoard, type KanbanBoard } from "./kanban.ts";
 import { isTextFile } from "./text-files.ts";
@@ -231,6 +231,12 @@ export class Folders {
   afterMove: ((from: string, to: string | null) => void) | null = null;
   private names = new Map<string, { at: number; files: string[]; partial: boolean; building?: Promise<void>; drop?: ReturnType<typeof setTimeout> }>();
 
+  private dropNames(folderId: string) {
+    const c = this.names.get(folderId);
+    if (c?.drop) clearTimeout(c.drop);
+    this.names.delete(folderId);
+  }
+
   constructor(db: Db, opts: { mediaDir: string }) {
     this.db = db;
     this.mediaDir = opts.mediaDir;
@@ -284,6 +290,7 @@ export class Folders {
     const same = all.find((f) => !f.elsewhere && f.path === p);
     if (same) throw new EtudeError(`${p} is already open as "${same.name}"`, 409);
     const base = (opts.name ?? "").trim() || basename(p) || p;
+    if (/[/\\\0]/.test(base)) throw new EtudeError("a folder's name can't contain /");
     let name = base;
     for (let i = 2; all.some((f) => f.name.toLowerCase() === name.toLowerCase()); i++) name = `${base} ${i}`;
     const trash = this.cleanTrash(opts.trash);
@@ -304,12 +311,13 @@ export class Folders {
     if (patch.name !== undefined) {
       const name = String(patch.name).trim();
       if (!name) throw new EtudeError("give a name");
+      if (/[/\\\0]/.test(name)) throw new EtudeError("a folder's name can't contain /");
       if (this.list().some((x) => x.id !== f.id && x.name.toLowerCase() === name.toLowerCase())) throw new EtudeError(`another folder is already called "${name}"`, 409);
       this.db.run("UPDATE local_folders SET name = ? WHERE id = ?", name, f.id);
     }
     if (patch.trash !== undefined) this.db.run("UPDATE local_folders SET trash = ? WHERE id = ?", this.cleanTrash(patch.trash), f.id);
     if (patch.hidden !== undefined) this.db.run("UPDATE local_folders SET hidden = ? WHERE id = ?", patch.hidden ? 1 : 0, f.id);
-    this.names.delete(f.id);
+    this.dropNames(f.id);
     return this.folder(f.id);
   }
 
@@ -322,7 +330,7 @@ export class Folders {
       this.db.run("DELETE FROM local_marks WHERE id = ? OR id LIKE ? ESCAPE '\\'", fsId(f.id), likePrefix(fsId(f.id) + "/"));
       this.db.run("DELETE FROM local_order WHERE dir = ? OR dir LIKE ? ESCAPE '\\'", fsId(f.id), likePrefix(fsId(f.id) + "/"));
     });
-    this.names.delete(f.id);
+    this.dropNames(f.id);
     return f;
   }
 
@@ -738,7 +746,7 @@ export class Folders {
       if (input.content !== undefined && input.content !== null && typeof input.content !== "string") throw new EtudeError("a file's text is a string");
       fs.writeFileSync(target, (input.content as string | undefined) ?? "", { flag: "wx" });
     }
-    this.names.delete(folder.id);
+    this.dropNames(folder.id);
     return this.get(fsId(folder.id, rel ? `${rel}/${name}` : name));
   }
 
@@ -817,8 +825,8 @@ export class Folders {
       throw new EtudeError(`couldn't move it: ${reason(e)}`);
     }
     this.remark(id, next);
-    this.names.delete(from.folder.id);
-    this.names.delete(to.folder.id);
+    this.dropNames(from.folder.id);
+    this.dropNames(to.folder.id);
     return this.get(next);
   }
 
@@ -869,7 +877,7 @@ export class Folders {
       throw new EtudeError(`couldn't move it to the trash: ${reason(e)}`);
     }
     this.remark(id, null);
-    this.names.delete(folder.id);
+    this.dropNames(folder.id);
     return { ids: [id], archived: true, trashed: `${folder.trash}/${name}` };
   }
 
@@ -884,7 +892,7 @@ export class Folders {
     if (fs.existsSync(full)) throw new EtudeError(`something else is at ${rel} now`, 409);
     fs.mkdirSync(dirname(full), { recursive: true });
     fs.renameSync(from.full, full);
-    this.names.delete(folder.id);
+    this.dropNames(folder.id);
     return this.summary(id);
   }
 
@@ -1101,7 +1109,7 @@ export class Folders {
       // ripgrep takes a few hundred patterns at once; a file that has several is still listed once.
       let listed = true;
       for (let i = 0; i < want.length && listed; i += 200) {
-        const args = ["-l", "-F", "--no-ignore", "--no-messages", ...(folder.hidden ? ["--hidden"] : []), ...HEAVY.flatMap((h) => ["-g", `!${h}`]), "-g", `!/${trashTop}`, "-g", `*${PAGE_EXT}`, ...want.slice(i, i + 200).flatMap((n) => ["-e", n]), "."];
+        const args = ["-l", "-F", "--no-ignore", "--no-messages", ...(folder.hidden ? ["--hidden", "-g", "!.git"] : []), ...HEAVY.flatMap((h) => ["-g", `!${h}`]), "-g", `!/${trashTop}`, "-g", `*${PAGE_EXT}`, ...want.slice(i, i + 200).flatMap((n) => ["-e", n]), "."];
         const r = await stream("rg", args, { cwd: folder.path, ms: 30_000, split: "\n" }, (line) => {
           const rel = line.trim().split(sep).join("/").replace(/^\.\//, "");
           if (rel) found.push(rel);
@@ -1393,7 +1401,7 @@ function snippetOf(rel: string, line: string): string {
 /** Markdown and text files with the words in them, one line each. ripgrep when it's there; else the Markdown files are read, for a moment at most. */
 async function grep(folder: LocalFolder, query: string, limit: number): Promise<{ rel: string; line: string }[]> {
   const trashTop = folder.trash.split("/")[0];
-  const args = ["--json", "-i", "-F", "--max-count", "1", "--max-columns", "400", "--max-filesize", "2M", "--no-ignore", "--no-messages", ...HEAVY.flatMap((h) => ["-g", `!${h}`]), "-g", `!/${trashTop}`, "-g", "*.{md,markdown,txt,org,tex,rst,etude}", "-e", query, "."];
+  const args = ["--json", "-i", "-F", "--max-count", "1", "--max-columns", "400", "--max-filesize", "2M", "--no-ignore", "--no-messages", ...(folder.hidden ? ["--hidden", "-g", "!.git"] : []), ...HEAVY.flatMap((h) => ["-g", `!${h}`]), "-g", `!/${trashTop}`, "-g", "*.{md,markdown,txt,org,tex,rst,etude}", "-e", query, "."];
   const out: { rel: string; line: string }[] = [];
   const r = await stream("rg", args, { cwd: folder.path, ms: 4000, split: "\n" }, (row) => {
     if (!row.startsWith('{"type":"match"')) return;

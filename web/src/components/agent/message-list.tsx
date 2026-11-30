@@ -1,0 +1,704 @@
+// Leaf message/turn display components for Ask Etude: conversation messages, live streaming view,
+// folded work rows, tool groups/rows, navigation rows, confirmation/permission cards,
+// background tasks bar, empty state, attachment chips, and the model picker.
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { Ban, Check, ChevronDown, ChevronRight, CornerDownRight, FileText, ImageIcon, Loader2, Package, RotateCcw, X } from "lucide-react";
+import { PickerSearch, ThoughtRow } from "@/components/agent-controls";
+import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Command, CommandEmpty, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
+import { citations, RichBlock, RichContext, RichMarkdown, SourceList, Zoom, richSegments } from "@/components/agent-rich";
+import { EPSILON_PATH, Logo } from "@/components/logo";
+import { useMinimiFace } from "@/lib/minimi-face";
+import { agentApi, type AssistantContent, type Attachment, type BackgroundTask, type Item, type Message, type ModelGroup, type ToolItem, type UserContent } from "@/lib/agent";
+import { navigate } from "@/lib/router";
+import { EtudeImg } from "@/lib/local-url";
+import { THEME_EVENT } from "@/lib/theme";
+import { api } from "@/lib/api";
+import { cn } from "@/lib/utils";
+import { useFunMode } from "@/lib/fun";
+import { mediaUrl, type ProfileView } from "@/lib/agent-profiles";
+import { AgentAvatar } from "@/components/agent-avatar";
+import {
+  blocks,
+  fmtBytes,
+  formatElapsed,
+  modelLabel,
+  pageLabel,
+  previewList,
+  splitEmphasis,
+  toolLabel,
+  toolVerb,
+  undoSummary,
+  type Block,
+  type Live,
+} from "./helpers";
+
+/** Black or white, whichever reads better on a theme colour (light pinks on dark themes need black). */
+export function useReadableOn(cssVar: string) {
+  const [color, setColor] = useState<string | undefined>(undefined);
+  const [rev, setRev] = useState(0);
+  const theme = typeof document !== "undefined" ? document.documentElement.dataset.theme : "";
+  useEffect(() => {
+    const onTheme = () => setRev((n) => n + 1);
+    window.addEventListener(THEME_EVENT, onTheme);
+    return () => window.removeEventListener(THEME_EVENT, onTheme);
+  }, []);
+  useLayoutEffect(() => {
+    const probe = document.createElement("div");
+    probe.style.cssText = `position:absolute;visibility:hidden;background:var(${cssVar})`;
+    document.body.appendChild(probe);
+    const ctx = document.createElement("canvas").getContext("2d");
+    if (ctx) {
+      ctx.fillStyle = getComputedStyle(probe).backgroundColor;
+      ctx.fillRect(0, 0, 1, 1);
+      const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+      const lin = (v: number) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+      const L = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+      setColor(1.05 / (L + 0.05) >= (L + 0.05) / 0.05 ? "#fff" : "oklch(0.16 0 0)");
+    }
+    probe.remove();
+  }, [theme, rev, cssVar]);
+  return color;
+}
+
+/** The agent profile the open chat is with. */
+export const ProfileContext = createContext<ProfileView | null>(null);
+/** In Minimi's mini chat and the side panel, replies and your messages sit in balloons. */
+export const BubbleContext = createContext(false);
+/** In the side panel his replies carry his face at the bottom left; the mini chat sits beside Minimi himself. */
+export const FaceContext = createContext(false);
+/** In the side panel only your messages sit in balloons; replies are plain text on the page, so long ones read like a document. */
+export const YouContext = createContext(false);
+
+/** Who's talking: the chat's profile picture (Minimi's face in Fun mode), otherwise the ε on an ink disc. */
+function Avatar({ size = 34 }: { size?: number }) {
+  const fun = useFunMode();
+  const minimiFace = useMinimiFace();
+  const profile = useContext(ProfileContext);
+  if (profile) return <AgentAvatar profile={profile} size={size} />;
+  return fun ? (
+    <img src={minimiFace} alt="" data-agent-avatar className="shrink-0 rounded-full bg-card object-cover shadow-[inset_0_0_0_1px_var(--border),0_2px_6px_rgb(0_0_0/0.06)]" style={{ width: size, height: size, objectPosition: "50% 20%" }} />
+  ) : (
+    <span data-agent-avatar className="grid shrink-0 place-items-center rounded-full bg-foreground" style={{ width: size, height: size }}>
+      <svg viewBox="0 0 24 24" aria-hidden="true" style={{ width: size * 0.56, height: size * 0.56 }}>
+        <path d={EPSILON_PATH} className="fill-background" transform="translate(2.324 21.144) scale(0.04253 -0.04253)" />
+      </svg>
+    </span>
+  );
+}
+
+/** Minimi's balloons with his face beside the last one; undo and the model line go under, in the balloon column. */
+function Said({ children, below }: { children: React.ReactNode; below?: React.ReactNode }) {
+  if (!useContext(FaceContext)) return <>{children}{below}</>;
+  return (
+    <>
+      <div className="flex items-end gap-2" data-agent-said>
+        <Avatar />
+        <div className="flex min-w-0 flex-1 flex-col gap-2">{children}</div>
+      </div>
+      {below && <div className="pl-[42px]">{below}</div>}
+    </>
+  );
+}
+
+/** Compact live bar above the composer whenever the external agent has background processes still running. */
+export function BackgroundTasksBar({ tasks }: { tasks: BackgroundTask[] }) {
+  const [open, setOpen] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const oldest = Math.min(...tasks.map((t) => t.startedAt));
+  const single = tasks.length === 1 ? tasks[0] : null;
+  return (
+    <div data-agent-bg-tasks className="mb-2 overflow-hidden rounded-2xl border border-border/80 bg-card/85 text-[12.5px] text-muted-foreground shadow-xs backdrop-blur-sm">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        className="flex w-full items-center gap-2 px-3 py-1.5 text-left transition-colors hover:bg-accent/50"
+      >
+        <Loader2 className="size-3.5 shrink-0 animate-spin text-primary" aria-hidden />
+        <span className="shrink-0 font-medium text-foreground/90">
+          {single ? "Running in background" : `${tasks.length} background processes`}
+        </span>
+        {single && (
+          <>
+            <span aria-hidden className="opacity-45">·</span>
+            <span className="min-w-0 flex-1 truncate text-muted-foreground">{single.title}</span>
+          </>
+        )}
+        {!single && <span className="min-w-0 flex-1" />}
+        <span className="shrink-0 tabular-nums text-[11.5px] opacity-75">{formatElapsed(oldest, now)}</span>
+        <ChevronDown className={cn("size-3.5 shrink-0 opacity-60 transition-transform", open && "rotate-180")} aria-hidden />
+      </button>
+      {open && (
+        <div className="flex flex-col gap-1.5 border-t border-border/60 px-3 py-2">
+          {tasks.map((t) => (
+            <div key={t.id} className="flex items-start gap-2 text-[12px]">
+              <Loader2 className="mt-0.5 size-3 shrink-0 animate-spin text-primary/80" aria-hidden />
+              <span className="min-w-0 flex-1 break-words text-foreground/85">
+                {t.kind === "subagent" && <span className="mr-1.5 rounded bg-muted px-1.5 py-0.5 text-[10.5px] font-medium text-muted-foreground">Subagent</span>}
+                {t.title}
+              </span>
+              <span className="shrink-0 tabular-nums text-[11px] opacity-70">{formatElapsed(t.startedAt, now)}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+type Idea = { label: string; say?: string; file?: boolean; hot?: boolean };
+
+/** What's due today across the study decks (top level, Watch decks left out), and the deck carrying most of it. */
+function useToday() {
+  const [t, setT] = useState<{ due: number; decks: number; top: string | null } | null>(null);
+  useEffect(() => {
+    let live = true;
+    api
+      .decks()
+      .then((all) => {
+        if (!live) return;
+        const open = all.filter((d) => !d.archived);
+        const names = new Set(open.map((d) => d.name));
+        const study = open.filter((d) => d.mode !== "watch" && !names.has(d.name.split("::").slice(0, -1).join("::")));
+        const work = (d: (typeof study)[number]) => d.new + d.learning + d.review;
+        const top = [...study].sort((a, b) => work(b) - work(a))[0];
+        setT({ due: study.reduce((a, d) => a + work(d), 0), decks: study.length, top: top && work(top) > 0 ? top.name : null });
+      })
+      .catch(() => live && setT({ due: 0, decks: 0, top: null }));
+    return () => {
+      live = false;
+    };
+  }, []);
+  return t;
+}
+
+/**
+ * Before the first message. An agent with a banner shows just that, in the middle, its edges fading into the page.
+ * Otherwise, bottom-anchored above the composer: who you're talking to, a question, today's line and up to
+ * three things to ask, as plain lines.
+ */
+export function EmptyState({ onPick, onFile }: { onPick(t: string): void; onFile(): void }) {
+  const profile = useContext(ProfileContext);
+  const t = useToday();
+  if (profile?.banner && profile.available)
+    return (
+      <div className="agent-rise my-auto w-full py-3" data-agent-empty>
+        <EtudeImg src={mediaUrl(profile.banner)} alt={profile.name} draggable={false} data-agent-banner={profile.id} className="agent-banner" />
+      </div>
+    );
+  const due = t?.due ?? 0;
+  const n = due.toLocaleString();
+  const line =
+    profile && !profile.available ? (
+      <>{profile.note}. Pick someone else above, or open Etude on that computer.</>
+    ) : !t ? null : !t.decks ? (
+      <>No decks yet. Give me a file and I’ll make your first one.</>
+    ) : due ? (
+      <>
+        <b className="font-semibold text-foreground">{n} card{due === 1 ? "" : "s"}</b> waiting{t.top ? <>, most from {t.top}</> : null}
+      </>
+    ) : (
+      <>All done for today.</>
+    );
+  const ideas: Idea[] = [
+    ...(due ? [{ label: `Plan my due card${due === 1 ? "" : "s"}`, say: "Plan my review for today. What's due, and where should I start?", hot: true }] : []),
+    ...(t?.top ? [{ label: `Quiz me on ${t.top}`, say: `Quiz me on ${t.top}: pick a few cards I keep missing and ask me one at a time.` }] : []),
+    { label: "Make a deck from a file", file: true },
+    { label: "Organize my decks" },
+    { label: "Make a card type", say: "Help me make a new card type." },
+  ].slice(0, 3);
+  return (
+    <div className="agent-rise mt-auto flex flex-col items-start pb-4" data-agent-empty>
+      {profile ? <AgentAvatar profile={profile} size={40} /> : <Logo className="-ml-1.5 size-10" />}
+      <p className="agent-empty-title mt-3.5 text-[22px] leading-tight">{t && !due && t.decks ? "What should we make?" : "What are we practicing?"}</p>
+      {line && <p className="mt-1.5 text-[14px] leading-snug text-muted-foreground" data-agent-bubble>{line}</p>}
+      <div className="mt-4 flex flex-col items-start">
+        {ideas.map(({ label, say, file, hot }) => (
+          <button
+            key={label}
+            type="button"
+            data-suggestion
+            onClick={() => (file ? onFile() : onPick(say ?? label))}
+            className={cn("max-w-full truncate rounded-md py-1.5 text-left text-[14.5px] text-foreground/75 transition-colors outline-ring hover:text-foreground focus-visible:outline-2 pointer-coarse:py-2.5", hot && "font-medium text-primary hover:text-primary")}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function AttachmentChip({ a, conv, onRemove }: { a: Attachment | { uploading: string; key: string }; conv?: string; onRemove?(): void }) {
+  const [zoom, setZoom] = useState(false);
+  if ("uploading" in a)
+    return (
+      <span className="flex h-7 max-w-full items-center gap-1.5 rounded-lg border bg-background px-2 text-xs text-muted-foreground">
+        <Loader2 className="size-3 animate-spin" />
+        <span className="truncate">{a.uploading}</span>
+      </span>
+    );
+  const Icon = a.kind === "image" ? ImageIcon : a.kind === "anki" ? Package : FileText;
+  const src = conv ? agentApi.attachmentUrl(conv, a.id) : null;
+  // A picture shows itself: a thumbnail that opens full size, before sending and after.
+  if (a.kind === "image" && src)
+    return (
+      <span data-agent-att="image" className="relative block size-16 shrink-0" title={a.name}>
+        <button type="button" onClick={() => setZoom(true)} aria-label={`Preview ${a.name}`} className="block size-full cursor-zoom-in overflow-hidden rounded-xl border bg-background outline-ring focus-visible:outline-2">
+          <EtudeImg src={src} alt="" className="size-full object-cover" />
+        </button>
+        {onRemove && (
+          <button type="button" onClick={onRemove} aria-label={`Remove ${a.name}`} className="absolute -top-1.5 -right-1.5 grid size-5 place-items-center rounded-full border bg-card text-muted-foreground hover:text-foreground pointer-coarse:size-6">
+            <X className="size-3" />
+          </button>
+        )}
+        {zoom && <Zoom src={src} alt={a.name} onClose={() => setZoom(false)} />}
+      </span>
+    );
+  return (
+    <span className="flex h-7 max-w-full items-center gap-1.5 rounded-lg border bg-background pr-1 pl-2 text-xs" title={a.name}>
+      <Icon className="size-3.5 text-muted-foreground" />
+      {a.kind === "pdf" && src ? (
+        <a href={src} target="_blank" rel="noopener noreferrer" className="max-w-40 truncate hover:underline">{a.name}</a>
+      ) : (
+        <span className="max-w-40 truncate">{a.name}</span>
+      )}
+      <span className="text-muted-foreground">{a.pages ? `${a.pages} p` : fmtBytes(a.bytes)}</span>
+      {onRemove ? (
+        <button onClick={onRemove} aria-label={`Remove ${a.name}`} className="rounded p-0.5 text-muted-foreground hover:text-foreground">
+          <X className="size-3" />
+        </button>
+      ) : (
+        <span className="w-1" />
+      )}
+    </span>
+  );
+}
+
+export function MessageView({ m, conv, last, onUndo }: { m: Message; conv: string; last?: boolean; groups?: ModelGroup[]; onUndo?(): void }) {
+  const bubble = useContext(BubbleContext);
+  const you = useContext(YouContext) || bubble;
+  if (m.role === "user") {
+    const c = m.content as UserContent;
+    return (
+      <div className="agent-rise flex flex-col items-end gap-1.5" data-agent-user>
+        {c.attachments?.length > 0 && (
+          <div className="flex flex-wrap justify-end gap-1.5">
+            {c.attachments.map((a) => (
+              <AttachmentChip key={a.id} a={a} conv={conv} />
+            ))}
+          </div>
+        )}
+        {c.text && <div className={cn("max-w-[85%] rounded-2xl px-3.5 py-2 text-sm leading-normal whitespace-pre-wrap [overflow-wrap:anywhere]", you ? "mchat-you rounded-[18px] px-[14px] py-[9px] text-[14.5px] leading-[1.42]" : "bg-[color-mix(in_oklab,var(--background),var(--foreground)_8%)]")}>{c.text}</div>}
+      </div>
+    );
+  }
+  const c = m.content as AssistantContent;
+  const host = useContext(RichContext);
+  const mine = useMemo(() => ({ ...host, conv, message: m.id }), [host, conv, m.id]);
+  const undoLabel = c.changes?.length ? `Undo: ${undoSummary(c.changes)}` : "Undo these changes";
+  const undo = c.changed && !m.undone && m.canUndo;
+  return (
+    <RichContext.Provider value={mine}>
+    <div className={cn("group/reply agent-rise flex flex-col", bubble ? "gap-2.5" : "gap-1.5")} data-agent-reply>
+      <Said
+        below={(undo || (c.changed && m.undone)) && (
+        <div
+          className={cn(
+            "-ml-1.5 flex min-h-6 min-w-0 flex-wrap items-center gap-x-1 text-xs text-muted-foreground transition-opacity",
+            bubble && "mchat-b ml-0 w-fit max-w-[88%] self-start px-1 py-0.5",
+            // Hover-only on desktop, except the last reply's undo stays visible; always shown on touch.
+            !last && "opacity-0 group-focus-within/reply:opacity-100 group-hover/reply:opacity-100 pointer-coarse:opacity-100",
+          )}
+        >
+          {undo ? (
+            <button type="button" onClick={onUndo} title={undoLabel} className="flex h-6 max-w-full min-w-0 items-center gap-1.5 rounded-md px-1.5 transition-colors outline-ring hover:bg-accent/70 hover:text-foreground focus-visible:outline-2">
+              <RotateCcw className="size-3 shrink-0" />
+              <span className="truncate">{undoLabel}</span>
+            </button>
+          ) : c.changed && m.undone ? (
+            <span className="px-1.5">Undone{c.changes?.length ? `: ${c.changes.join(", ")}` : ""}</span>
+          ) : null}
+        </div>
+      )}
+      >
+        <Items items={c.items} />
+        <SourceList items={citations(c.items.flatMap((i) => (i.type === "text" ? [i.text] : [])))} />
+        {c.error && <div className={cn("rounded-[10px] border border-destructive/40 px-3 py-2 text-[13px] text-destructive", bubble && "max-w-[88%] self-start bg-card")}>{c.error}</div>}
+        {c.stopped && <div className={cn("text-[13px] text-muted-foreground", bubble && "mchat-b self-start px-3 py-1.5")}>Stopped.</div>}
+        {c.cut && <div data-agent-cut className={cn("text-[13px] text-muted-foreground", bubble && "mchat-b self-start px-3 py-1.5")}>Etude restarted before this reply finished.</div>}
+      </Said>
+    </div>
+    </RichContext.Provider>
+  );
+}
+
+export function LiveView({ live, onAnswer }: { live: Live; onAnswer(item: ToolItem, allow: boolean, optionId?: string): void }) {
+  const bubble = useContext(BubbleContext);
+  const waiting = live.items.some((i) => i.type === "tool" && i.status === "waiting");
+  const running = live.items.some((i) => i.type === "tool" && i.status === "running" && !i.lookup);
+  const lastIsText = live.items[live.items.length - 1]?.type === "text";
+  return (
+    <div className={cn("agent-rise flex flex-col", bubble ? "gap-2.5" : "gap-1.5")}>
+      <Said>
+        <Items items={live.items} onAnswer={onAnswer} live />
+      {live.error && <div className={cn("rounded-[10px] border border-destructive/40 px-3 py-2 text-[13px] text-destructive", bubble && "max-w-[88%] self-start bg-card")}>{live.error}</div>}
+      {live.lost && <div data-agent-lost className={cn("text-[13px] text-muted-foreground", bubble && "mchat-b self-start px-3 py-1.5")}>Etude isn't answering. Waiting for it to come back…</div>}
+      {!live.lost && !waiting && !running && !lastIsText && (
+        <div data-mbub={bubble ? "" : undefined} className={cn("flex h-7 items-center gap-2 text-[13px] text-muted-foreground", bubble && "mchat-b h-9 self-start px-3.5")}>
+          <Loader2 className="size-3.5 animate-spin" />
+          {live.items.some((i) => i.type !== "text") ? "Working…" : "Thinking…"}
+        </div>
+      )}
+      </Said>
+    </div>
+  );
+}
+
+export function Items({ items, onAnswer, live = false }: { items: Item[]; onAnswer?(item: ToolItem, allow: boolean, optionId?: string): void; live?: boolean }) {
+  const bubble = useContext(BubbleContext);
+  const you = useContext(YouContext) || bubble;
+  const rich = useContext(RichContext);
+  const all = blocks(items, live && !!onAnswer);
+  // A finished reply folds its work (thoughts, tool calls, the text said along the way) into one row above the
+  // answer. The answer is all the text after the last step: a steer the turn answered after it had already
+  // replied leaves two answers with a thought between them, and both stay out.
+  let cut = all.length;
+  while (cut > 0 && (all[cut - 1].kind === "text" || all[cut - 1].kind === "thought" || all[cut - 1].kind === "steer")) cut--;
+  while (cut < all.length && all[cut].kind !== "text") cut++;
+  const tail = all.slice(cut);
+  const work = cut < all.length ? [...all.slice(0, cut), ...tail.filter((b) => b.kind === "thought")].filter((b) => b.kind !== "steer") : [];
+  const fold = !live && work.some((b) => b.kind === "tools") || !live && work.filter((b) => b.kind === "thought").length > 1;
+  const render = (b: Block) =>
+        b.kind === "thought" ? (
+          <ThoughtRow key={b.key} text={b.text} ms={b.ms} live={live && b.last} />
+        ) : b.kind === "text" ? (
+          // Text in balloons; a widget, chart, picture or voice note the reply shows stands between them.
+          richSegments(b.text, live).map((seg, k) =>
+            seg.kind !== "md" ? (
+              <div key={`${b.key}.${k}`} data-agent-rich={seg.kind} className={cn("achat-rich", seg.kind === "sticker" || seg.kind === "media" ? "self-start" : "self-stretch")}>
+                <RichBlock seg={seg} />
+              </div>
+            ) : bubble ? (
+              <div key={`${b.key}.${k}`} data-mbub className="mchat-b max-w-[88%] self-start px-[14px] py-[3px]">
+                <RichMarkdown className="agent-prose text-[14.5px]" text={seg.text} />
+              </div>
+            ) : (
+              <RichMarkdown key={`${b.key}.${k}`} className="agent-prose" text={seg.text} />
+            ),
+          )
+        ) : b.kind === "steer" ? (
+          // What the user sent mid-reply, where it landed: their own balloon, on their side.
+          <div key={b.key} className="flex max-w-full flex-col items-end gap-1.5 self-end">
+            {b.attachments?.length ? (
+              <div data-agent-steer-files className="flex flex-wrap justify-end gap-1.5">
+                {b.attachments.map((a) => (
+                  <AttachmentChip key={a.id} a={a} conv={rich.conv || undefined} />
+                ))}
+              </div>
+            ) : null}
+            {b.text && (
+              <div data-agent-steer className={cn("max-w-[85%] rounded-2xl px-3.5 py-2 text-sm leading-normal whitespace-pre-wrap [overflow-wrap:anywhere]", you ? "mchat-you rounded-[18px] px-[14px] py-[9px] text-[14.5px] leading-[1.42]" : "bg-[color-mix(in_oklab,var(--background),var(--foreground)_8%)]")}>
+                {b.text}
+              </div>
+            )}
+          </div>
+        ) : b.kind === "ui" ? (
+          bubble ? (
+            <div key={b.key} data-mbub className="mchat-b max-w-[88%] self-start px-3 py-1">
+              <NavRow path={b.item.path!} />
+            </div>
+          ) : (
+            <NavRow key={b.key} path={b.item.path!} />
+          )
+        ) : b.kind === "confirm" ? (
+          bubble ? (
+            <div key={b.key} data-mbub className="mchat-b self-stretch">
+              {b.item.options ? <PermissionCard item={b.item} onAnswer={onAnswer!} /> : <ConfirmCard item={b.item} onAnswer={onAnswer!} />}
+            </div>
+          ) : (
+            b.item.options ? <PermissionCard key={b.key} item={b.item} onAnswer={onAnswer!} /> : <ConfirmCard key={b.key} item={b.item} onAnswer={onAnswer!} />
+          )
+        ) : bubble ? (
+          <div key={b.key} data-mbub className="mchat-b max-w-[88%] self-start px-3 py-1">
+            <ToolGroup tools={b.tools} live={live} />
+          </div>
+        ) : (
+          <ToolGroup key={b.key} tools={b.tools} live={live} />
+        );
+  if (!fold) return <>{all.map(render)}</>;
+  return (
+    <>
+      {all.slice(0, cut).filter((b) => b.kind === "steer").map(render)}
+      <WorkFold blocks={work} render={render} />
+      {tail.filter((b) => b.kind !== "thought").map(render)}
+    </>
+  );
+}
+
+/** The work behind a finished answer, folded: one row that opens to every thought and step. */
+export function WorkFold({ blocks: work, render }: { blocks: Block[]; render(b: Block): React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const bubble = useContext(BubbleContext);
+  const tools = work.flatMap((b) => (b.kind === "tools" ? b.tools : b.kind === "confirm" ? [b.item] : []));
+  const thoughts = work.filter((b) => b.kind === "thought");
+  const ms = thoughts.reduce((n, b) => n + (b.kind === "thought" ? b.ms : 0), 0);
+  const parts = [tools.length ? `${tools.length} ${tools.length === 1 ? "step" : "steps"}` : `${thoughts.length} thoughts`];
+  const row = (
+    <RowShell onClick={() => setOpen((o) => !o)} expanded={open}>
+      <span className="truncate" data-agent-work>
+        Worked · {parts.join(" · ")}
+        {ms >= 1000 && !tools.length ? ` · ${Math.round(ms / 1000)}s` : null}
+      </span>
+      <Chevron open={open} />
+    </RowShell>
+  );
+  return (
+    <div className="flex flex-col">
+      {bubble ? <div data-mbub className="mchat-b max-w-[88%] self-start px-3 py-1">{row}</div> : row}
+      {open && <div className="mt-0.5 ml-[0.45rem] flex flex-col gap-1.5 border-l pl-2.5">{work.map(render)}</div>}
+    </div>
+  );
+}
+
+/** One leading-icon row: the shape tool groups and navigation rows share. */
+function RowShell({ icon, children, trailing, onClick, expanded }: { icon?: React.ReactNode; children: React.ReactNode; trailing?: React.ReactNode; onClick?(): void; expanded?: boolean }) {
+  const inner = (
+    <>
+      {icon && <span className="flex size-4 shrink-0 items-center justify-center">{icon}</span>}
+      <span className="flex min-w-0 flex-1 items-center gap-1.5">{children}</span>
+      {trailing}
+    </>
+  );
+  const cls = "-ml-1.5 flex h-7 w-[calc(100%+0.375rem)] min-w-0 items-center gap-2 rounded-md px-1.5 text-left text-[13px] text-muted-foreground";
+  return onClick ? (
+    <button type="button" onClick={onClick} aria-expanded={expanded} className={cn(cls, "transition-colors hover:bg-accent/60 hover:text-foreground")}>
+      {inner}
+    </button>
+  ) : (
+    <div className={cls}>{inner}</div>
+  );
+}
+
+const Chevron = ({ open }: { open: boolean }) => <ChevronRight className={cn("size-3.5 shrink-0 transition-transform duration-150", open && "rotate-90")} />;
+
+export function ToolGroup({ tools, live }: { tools: ToolItem[]; live: boolean }) {
+  const [open, setOpen] = useState(false);
+  const current = tools.find((t) => t.status === "running");
+  if (current && live) {
+    return (
+      <RowShell icon={<Loader2 className="size-3.5 animate-spin" />}>
+        <span className="shrink-0">{toolVerb(current, true)}</span>
+        <code className="min-w-0 truncate font-mono text-xs text-foreground/75">{toolLabel(current)}</code>
+        <span className="shrink-0">…</span>
+      </RowShell>
+    );
+  }
+  if (tools.length === 1) return <ToolRow item={tools[0]} />;
+  const failed = tools.filter((t) => t.status === "error").length;
+  const denied = tools.filter((t) => t.status === "denied").length;
+  const icon = failed ? <X className="size-3.5 text-destructive" /> : <Check className="size-3.5" />;
+  return (
+    <div>
+      <RowShell icon={icon} onClick={() => setOpen((o) => !o)} expanded={open} trailing={<Chevron open={open} />}>
+        <span className="truncate">
+          {tools.length} steps
+          {failed ? <span className="text-destructive"> · {failed} failed</span> : null}
+          {denied ? ` · ${denied} not run` : null}
+        </span>
+      </RowShell>
+      {open && (
+        <div className="mt-0.5 ml-[0.45rem] flex flex-col border-l pl-2.5">
+          {tools.map((t) => (
+            <ToolRow key={t.id} item={t} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function ToolRow({ item }: { item: ToolItem }) {
+  const [open, setOpen] = useState(false);
+  const Icon = item.status === "running" ? Loader2 : item.status === "denied" ? Ban : item.status === "error" ? X : Check;
+  const icon = <Icon className={cn("size-3.5", item.status === "running" && "animate-spin", item.status === "error" && "text-destructive")} />;
+  const body = (
+    <>
+      <span className="shrink-0">{toolVerb(item)}</span>
+      <code className="min-w-0 truncate font-mono text-xs text-foreground/75">{toolLabel(item)}</code>
+    </>
+  );
+  if (!item.output) return <RowShell icon={icon}>{body}</RowShell>;
+  return (
+    <div>
+      <RowShell icon={icon} onClick={() => setOpen((o) => !o)} expanded={open} trailing={<Chevron open={open} />}>
+        {body}
+      </RowShell>
+      {open && <pre className="mt-1 mb-1 max-h-64 overflow-auto rounded-[10px] border bg-[color-mix(in_oklab,var(--background),var(--foreground)_3.5%)] px-2.5 py-2 font-mono text-[11.5px] whitespace-pre-wrap">{item.output}</pre>}
+    </div>
+  );
+}
+
+export function NavRow({ path }: { path: string }) {
+  const { verb, name } = pageLabel(path);
+  return (
+    <RowShell icon={<CornerDownRight className="size-3.5" />}>
+      <span className="shrink-0">{verb}</span>
+      <button type="button" onClick={() => navigate(path)} className="min-w-0 truncate font-medium text-foreground underline-offset-2 hover:underline">
+        {name}
+      </button>
+    </RowShell>
+  );
+}
+
+/** The target's name in bold, where it appears in the sentence. */
+function emphasize(text: string, target?: string) {
+  const parts = splitEmphasis(text, target);
+  if (!parts) return text;
+  return (
+    <>
+      {parts[0]}
+      <strong className="font-semibold">{parts[1]}</strong>
+      {parts[2]}
+    </>
+  );
+}
+
+/** Black or white text, whichever reads better on the theme's --destructive (light reds on dark themes need black). */
+function useDangerText() {
+  return useReadableOn("--destructive");
+}
+
+export function ConfirmCard({ item, onAnswer }: { item: ToolItem; onAnswer(item: ToolItem, allow: boolean): void }) {
+  const [sent, setSent] = useState(false);
+  const dangerText = useDangerText();
+  const [open, setOpen] = useState(true);
+  const label = item.label.replace(/^etude /, "").replace(/ --yes\b/, "");
+  const summary = item.summary ?? `Runs etude ${label}.`;
+  const affected = previewList(item.preview);
+  const bubble = useContext(BubbleContext);
+  return (
+    <div className={cn("agent-rise p-3.5", !bubble && "rounded-[14px] border border-foreground/20 bg-[color-mix(in_oklab,var(--background),var(--foreground)_3.5%)]")} role="alertdialog" aria-label="Confirm" aria-describedby={`cf-${item.id}`}>
+      <p id={`cf-${item.id}`} className="text-sm leading-snug text-pretty text-foreground">
+        {emphasize(summary.replace(/(\d) /g, "$1\u00a0").replace(/, (\d)/g, ",\u00a0$1"), item.target)}
+      </p>
+      <p className="mt-1 text-[13px] text-foreground/75">You can undo this afterwards.</p>
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="mt-2.5 -ml-0.5 flex items-center gap-1 rounded-sm px-0.5 text-[13px] text-foreground/75 hover:text-foreground">
+        <Chevron open={open} />
+        Details
+      </button>
+      {open && (
+        <div className="mt-1.5 flex flex-col gap-1.5">
+          {affected ? (
+            <div className="rounded-lg bg-muted px-2.5 py-1.5 text-xs">
+              <div className="text-foreground/80">{affected.label}</div>
+              <ul className="mt-0.5 flex max-h-40 flex-col overflow-auto">
+                {affected.names.map((n) => (
+                  <li key={n} className="truncate text-foreground" title={n}>
+                    {n.split("::").join(" › ")}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : (
+            item.preview && <pre className="max-h-40 overflow-auto rounded-lg bg-muted px-2 py-1.5 font-mono text-[11px] break-words whitespace-pre-wrap text-foreground/80">{item.preview}</pre>
+          )}
+          <code className="block rounded-lg bg-muted px-2.5 py-1.5 font-mono text-[11.5px] break-all text-foreground/90">{label}</code>
+        </div>
+      )}
+      <div className="mt-3 flex justify-end gap-2">
+        <Button size="sm" variant="ghost" className="rounded-lg" disabled={sent} onClick={() => (setSent(true), onAnswer(item, false))}>
+          Cancel
+        </Button>
+        <Button size="sm" variant="destructive" disabled={sent} className="rounded-lg bg-destructive hover:bg-destructive/90 dark:bg-destructive" style={{ color: dangerText }} onClick={() => (setSent(true), onAnswer(item, true))}>
+          {item.action ?? "Run"}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** An external agent asking before a step: what it wants to do, and its own options as buttons. */
+export function PermissionCard({ item, onAnswer }: { item: ToolItem; onAnswer(item: ToolItem, allow: boolean, optionId?: string): void }) {
+  const [sent, setSent] = useState(false);
+  const [open, setOpen] = useState(false);
+  const bubble = useContext(BubbleContext);
+  const options = item.options ?? [];
+  const pick = (o: { id: string; kind: string }) => (setSent(true), onAnswer(item, o.kind.startsWith("allow"), o.id));
+  return (
+    <div className={cn("agent-rise p-3.5", !bubble && "rounded-[14px] border border-foreground/20 bg-[color-mix(in_oklab,var(--background),var(--foreground)_3.5%)]")} role="alertdialog" aria-label="Permission" aria-describedby={`pm-${item.id}`} data-agent-permission>
+      <p id={`pm-${item.id}`} className="text-sm leading-snug text-pretty text-foreground">
+        {emphasize(item.summary ?? `Run ${item.label}?`, item.target)}
+      </p>
+      {item.preview && (
+        <>
+          <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="mt-2.5 -ml-0.5 flex items-center gap-1 rounded-sm px-0.5 text-[13px] text-foreground/75 hover:text-foreground">
+            <Chevron open={open} />
+            Details
+          </button>
+          {open && <pre className="mt-1.5 max-h-40 overflow-auto rounded-lg bg-muted px-2 py-1.5 font-mono text-[11px] break-words whitespace-pre-wrap text-foreground/80">{item.preview}</pre>}
+        </>
+      )}
+      <div className="mt-3 flex flex-wrap justify-end gap-2">
+        {options.map((o) => (
+          <Button key={o.id} size="sm" variant={o.kind.startsWith("allow") ? (o.kind === "allow_once" ? "default" : "outline") : "ghost"} className="rounded-lg" disabled={sent} onClick={() => pick(o)}>
+            {o.name}
+          </Button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function ModelPicker({ models, value, onPick, side = "top", className, placeholder, onReload }: { models: { groups: ModelGroup[]; default: string | null } | null; value: string | null; onPick(ref: string): void; side?: "top" | "bottom"; className?: string; placeholder?: string; /** Fetches the providers' model lists again. */ onReload?: () => Promise<unknown> }) {
+  const [open, setOpen] = useState(false);
+  const groups = models?.groups ?? [];
+  const label = useMemo(() => (placeholder && !value && !models?.default ? placeholder : modelLabel(value ?? models?.default ?? null, groups)), [value, models, placeholder]);
+  if (!models) return null;
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          aria-label="Model"
+          className={cn("group/model flex h-7 max-w-[12rem] min-w-0 items-center gap-0.5 rounded-md px-2 text-[13px] text-foreground/80 transition-colors outline-ring hover:bg-accent/70 hover:text-foreground focus-visible:outline-2 data-[state=open]:text-foreground pointer-coarse:h-9", className)}
+        >
+          <span className="truncate">{label}</span>
+          <ChevronDown className="size-3.5 shrink-0 opacity-80 transition-opacity group-hover/model:opacity-100 group-focus-visible/model:opacity-100 group-data-[state=open]/model:opacity-100 pointer-coarse:opacity-100" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align={side === "top" ? "end" : "start"} side={side} sideOffset={8} className="w-[min(20rem,calc(100vw-1.5rem))] overflow-hidden rounded-xl p-0">
+        <Command filter={(v, s) => (v.toLowerCase().includes(s.toLowerCase()) ? 1 : 0)}>
+          <PickerSearch placeholder="Search models…" onReload={onReload} />
+          <CommandList className="max-h-72">
+            <CommandEmpty>No model found.</CommandEmpty>
+            {groups.map((g) => (
+              <CommandGroup key={g.provider} heading={g.label}>
+                {g.error && <div className="px-2 py-1 text-[11px] text-destructive">{g.error}</div>}
+                {g.models.map((m) => (
+                  <CommandItem
+                    key={m.ref}
+                    value={`${m.name} ${m.ref}`}
+                    onSelect={() => {
+                      onPick(m.ref);
+                      setOpen(false);
+                    }}
+                  >
+                    <span className={cn("min-w-0 flex-1 truncate", m.ref === value && "text-highlight")}>{m.name}</span>
+                    {m.ref === value && <Check className="size-3.5 text-highlight" />}
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            ))}
+          </CommandList>
+        </Command>
+      </PopoverContent>
+    </Popover>
+  );
+}

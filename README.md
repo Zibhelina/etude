@@ -2,9 +2,9 @@
 
 [![Mentioned in Awesome FSRS](https://awesome.re/mentioned-badge.svg)](https://github.com/open-spaced-repetition/awesome-fsrs#etude)
 
-**Flashcards that can be anything a web page can be.**
+**Programmable flashcards, a local-first Notebook, interactive Courses and built-in AI agents — in one app.**
 
-Etude is a self-hosted spaced-repetition app where every card type is a small program. A card can give you fresh numbers to compute on every review, ask you to drag events onto a timeline, play a chord on a piano, find the checkmate on a real board, write a proof that renders as you type, or draw a diagram that a vision model grades. Open answers are graded by AI, which tells you exactly what you missed. Scheduling is FSRS-6, with exam deadlines that make sure everything gets reviewed before the day. And every action in the app is also a CLI command with JSON output, so an AI agent can build your decks, quiz you in a chat and find your weak spots.
+Etude is a self-hosted spaced-repetition and study app where every card type is a small program. A card can generate fresh numbers to compute on every review, ask you to drag events onto a timeline, play a chord on a piano, find checkmate on a real board, write a proof that renders as you type, or draw a diagram that a vision model grades. Next to your decks sits a full Notebook — rich block pages with math, runnable code and pseudocode, Excalidraw canvases, Kanban boards, PDFs and folders opened straight from disk — alongside sandboxed Courses, an Agenda for deadlines and end-to-end encrypted Sync and shared folders. Scheduling runs on FSRS-6 (or pluggable schedulers), and every action in the app is also a CLI command with JSON output or an MCP tool, so any AI agent can build decks, edit notes, quiz you and track weak spots.
 
 ![Decks](docs/screenshots/decks.png)
 
@@ -16,7 +16,7 @@ Etude is a self-hosted spaced-repetition app where every card type is a small pr
 
 ## Why another flashcard app
 
-Classic flashcards test recognition: you see the front, think of the back, flip the card and judge yourself. That works for vocabulary. It works badly for most of what people actually study, where the skill is doing something: computing, deriving, tracing an algorithm, explaining why. Etude keeps what makes spaced repetition work and changes what a card is.
+Classic flashcards test recognition: you see the front, think of the back, flip the card and judge yourself. That works for vocabulary. It works badly for most of what people actually study, where the skill is doing something: computing, deriving, tracing an algorithm, explaining why. Etude keeps what makes spaced repetition work, changes what a card is, and puts your notes, deadlines and practice in the same place.
 
 | | Classic flashcard apps | Etude |
 |---|---|---|
@@ -25,23 +25,24 @@ Classic flashcards test recognition: you see the front, think of the back, flip 
 | Calculation practice | Same numbers every time, so you end up memorizing the answer | A generator makes a new variant every review |
 | Open answers | You compare with the back | An AI verdict plus a few sentences on what was missing |
 | Math answers | Shown, never checked | Typed with live rendering, graded by equivalence (`x(x+1)` = `x^2+x`) |
-| Exam dates | Intervals ignore them | A deadline pulls every card in before the exam |
-| Automation | Add-ons, or editing the database | Every action is a CLI command with JSON output |
+| Notes and courses | A separate app | Built-in Notebook (pages, canvases, Kanban, PDFs, disk folders) and Courses |
+| Exam dates | Intervals ignore them | Deadlines pull every card in before the exam and show up in Agenda |
+| Automation | Add-ons, or editing the database | 364 CLI commands with JSON output, plus `etude mcp` and in-app agents |
 
 ## With AI or without it
 
-AI is optional. Etude doesn't need an account, a key or an internet connection, and nothing is sent anywhere until you turn AI on.
+AI is optional. Etude doesn't need an account, a key or an internet connection, and nothing is sent anywhere until you turn AI or Sync on.
 
-**Without AI**, Etude is a flashcard app you fully control. Your collection is one SQLite file on your own machine. Most card types are checked by scripts, not by a model: numbers with a tolerance, math by equivalence, code against tests, chess moves against the engine's list, chords by their notes, or you rate yourself as in any flashcard app. Every card type, theme and scheduling setting is yours to edit.
+**Without AI**, Etude is a local-first flashcard and notes app you fully control. Your collection is one SQLite file on your own machine, and local folders stay as plain files on disk. Most card types are checked by scripts, not by a model: numbers with a tolerance, math by equivalence, code against tests, chess moves against the engine's list, chords by their notes, or you rate yourself as in any flashcard app. Every card type, theme and scheduling setting is yours to edit.
 
 **With AI**, Etude goes further:
 
 - **Feedback on your answers.** Explanations, proofs and drawings get a verdict and a few sentences on what was missing and how to fix it.
-- **Cards made from what you need to study.** Hand an agent your lecture notes, slides or a textbook chapter. It writes the cards as a pack, checks them and imports them.
-- **An assistant that manages your collection.** Through the CLI an agent can reorganize decks, reword or split cards you keep failing, set an exam deadline and reschedule around it.
-- **Knowing what to review next.** An agent can read your statistics, tell you which topics are slipping and quiz you on them in a chat.
+- **Ask Etude and your own agents.** Open the in-app Ask panel to build decks from lecture notes or PDFs, reorganize trees, edit Notebook pages, or run custom agents over the Agent Client Protocol (Hermes, Antigravity, Claude Code, Codex, Gemini CLI or any command).
+- **MCP and CLI automation.** Point Claude Code, Codex, Cursor or any MCP client at `etude mcp`, or hand an agent the bundled [skill](skill/SKILL.md) to work through the CLI directly.
+- **Knowing what to review next.** An agent can read `etude stats weak`, tell you which topics are slipping and quiz you right inside a chat with live interactive flashcards.
 
-The first one is built into the app: sign in with your ChatGPT plan or add an API key in Settings. The rest work with any agent that can run commands, using the bundled [skill](skill/SKILL.md).
+AI grading works with Etude's hosted AI option, your ChatGPT Plus or Pro plan, OpenRouter, or any OpenAI-compatible endpoint (including a local llama.cpp or Ollama server).
 
 ## What a card can be
 
@@ -88,7 +89,7 @@ etude pack import examples/showcase.pack.json
 
 ## Decks from the Market
 
-Whole decks are built the same way, and the [Market](https://github.com/Zibhelina/etude-market) installs them in one click. These are some of the first ones:
+Whole decks, card types, themes, courses and plugins can be shared and installed in one click through the [Market](https://github.com/Zibhelina/etude-market). These are some of the first decks:
 
 <table>
 <tr>
@@ -107,48 +108,66 @@ Whole decks are built the same way, and the [Market](https://github.com/Zibhelin
 </tr>
 </table>
 
-The Market also has a Morse code deck, the Showcase, single card types and 22 themes, including Catppuccin, Gruvbox, Nord, Tokyo Night, Rosé Pine and Dracula.
+The Market also carries Morse code, the Showcase, single card types, courses, plugins and community themes including Catppuccin, Gruvbox, Nord, Tokyo Night, Rosé Pine and Dracula.
 
+## Notebook, local folders, Courses and Agenda
+
+Etude includes a full workspace alongside your decks so notes, boards, PDFs and exercises live next to the cards they produce.
+
+- **Rich block pages.** Edit with `/` commands and Markdown shortcuts: headings, to-dos, callouts, toggles, tables, multi-column layouts, `$math$` and `$$` equations (KaTeX), syntax-highlighted code blocks, **Pseudocode mode** (numbered lines with inline KaTeX math), runnable Python (Pyodide) and JavaScript blocks, live sandboxed HTML widgets, embedded flashcards (`/cards`, `/create-card`), `[[wiki links]]`, backlinks and an interactive note graph.
+- **Canvases, Kanban boards, PDFs and files.** Draw on Excalidraw canvases (standalone or embedded), organize tasks on Kanban boards with card sheets, due dates, labels and column limits (exportable to Obsidian Kanban Markdown), read PDFs with chapter outlines and thumbnails, edit plain code/text files (with optional Vim bindings), and embed live web files, canvases or boards inside any page with `/portal`.
+- **Tabs, split panes and zoom.** Open notes, chats and desktop screens (Library, Browse, Stats, Market, Settings, Study, Courses) as tabs, organize them into colored tab groups, split up to four panes side by side, and zoom panes independently.
+- **Local folders on disk.** Open any existing folder (such as an Obsidian vault) in place without copying or importing. Markdown, code, PDFs and HTML stay in their native formats on disk, native Etude pages save as `.etude` files beside them, outside edits merge live, and Sync can carry local folders across devices. See [docs/folders.md](docs/folders.md).
+- **Courses.** Import standalone HTML or Course Kit (`course/1`) packages into your Library alongside decks, run them in a sandboxed viewer with live theme sync and saved local progress, and manage them with `etude course`.
+- **Agenda.** View all deck exam deadlines and Kanban card due dates together in one place (or via `etude agenda list`).
+- **Built-in Notebook tutorial.** Fresh collections include a guided Notes showcase folder (re-addable anytime with `etude note tutorial`).
+
+## Sync and shared notes
+
+- **End-to-end encrypted Sync.** Keep your decks, review history, media, Notebook and chosen local folders in sync across desktop, the web edition ([etude.study/app](https://etude.study/app/)) and mobile devices — either through Etude Sync or your own shared folder. Events are encrypted on your device before leaving it. See [docs/sync.md](docs/sync.md) and [docs/account.md](docs/account.md).
+- **Shared Notebook folders.** Share any Notebook folder or page by email with **Can edit** or **Can view** permissions. Changes merge block by block within seconds, live cursors and presence show who is on the page, removing someone rotates the folder key, and the server only ever holds ciphertext. See [docs/sharing.md](docs/sharing.md).
+
+## Ask Etude, external agents and MCP
+
+- **In-app Ask panel.** Press `Ctrl+J` (`⌘+J` on Mac) or click the corner launcher to chat with Minimi or your own agent profiles. Agents can run Etude commands, attach images/PDFs/Anki packages, stream rich replies (interactive HTML widgets, charts, inline reviewable flashcards and side-by-side layouts), accept mid-turn **Steer** instructions, and take automatic collection snapshots so any reply that changed data can be undone in one click. Destructive actions wait for your confirmation according to your permission level (`ask`, `dangerous` or `allow`).
+- **Bring your own computer agent (ACP).** Connect Hermes, Antigravity (`agy acp`), Claude Code, Codex, Gemini CLI or any custom Agent Client Protocol command directly inside Ask, complete with live tool steps, permission prompts and background-task tracking. See [docs/agent.md](docs/agent.md).
+- **MCP server.** Run `etude mcp` (for example `claude mcp add etude -- etude mcp`) to expose your collection, decks and Notebook directly to external MCP clients — even while the Etude desktop app is open. See [docs/mcp.md](docs/mcp.md).
+
+## Plugins
+
+Plugins extend Etude on desktop and web (mobile stays plugin-free). Every plugin runs inside a sandboxed iframe (`sandbox="allow-scripts"`) with a strict Content-Security-Policy and explicit, revocable permissions, managed through Settings → Plugins or `etude plugin`. Pomodoro ships as a bundled starter plugin. See [docs/plugins.md](docs/plugins.md).
 
 ## What you can do with it
 
-- **Prepare for an exam.** Put the course in a deck, set the exam date as its deadline and study every day. No card is scheduled after the deadline, and cards you already know still get one last look before it. The Stats page forecasts how many reviews are left each day until then.
+- **Prepare for an exam.** Put the course in a deck, set the exam date as its deadline and study every day. No card is scheduled after the deadline, cards you already know still get one last look before it, and Agenda plus Stats forecast what's left until exam day.
 - **Practise calculations instead of memorizing answers.** A numeric item can carry a generator, so "the transmission delay of an L-byte packet on an R Mbps link" comes back with different numbers every time. The seed is stored with each review, so any variant can be reproduced.
 - **Explain things in your own words.** Free-answer cards are graded against a reference answer and a rubric. You get a verdict and two to four sentences on what was missing and how to fix it, in the language of the card.
-- **Write math and code the way you would on paper.** Answer fields are live Markdown editors, like Obsidian: `$math$`, code blocks and formatting render as you type, so a derivation can be the answer. Code cards have a real editor with highlighting for about 140 languages, and JavaScript answers run against hidden tests in a sandbox.
+- **Write math and code the way you would on paper.** Answer fields are live Markdown editors: `$math$`, code blocks and formatting render as you type, so a derivation can be the answer. Code cards have a real editor with highlighting for about 140 languages, and JavaScript answers run against hidden tests in a sandbox.
 - **Draw your answer.** Write kanji or hanzi by hand, sketch a graph, a circuit or a molecule, and a vision model grades it.
-- **Learn skills that aren't text.** Music, chess, algorithms and history become cards you play, move, tap and drag, as in the gallery above. If the skill you want isn't there, a card type is a web page, so you can build it.
-- **Let an agent make your cards.** Give an agent your notes and the bundled [skill](skill/SKILL.md). It writes a pack, validates it with `etude pack check`, imports it, and later reads `etude stats weak` to see which topics you keep failing.
-- **Train a skill you measure.** Put a deck on the `drill` scheduler and a card comes back as often as you want, with no rating buttons. A typing test keeps your WPM and accuracy from every run, and Stats charts them over time.
-- **Get quizzed in a chat.** An agent can run a study session without the web app: `etude study next` returns the card and how to answer it, and `etude study answer` grades and schedules it.
-- **Study in the browser, on any device.** [etude.study/app](https://etude.study/app/) is the whole app with nothing to install, and it works offline. Or run Etude on your computer and open it from your phone or tablet; the layout is made for phones too. A compact study view at `/embed` fits inside other apps.
+- **Learn skills that aren't text.** Music (including Web MIDI keyboards), chess, algorithms and history become cards you play, move, tap and drag, as in the gallery above. If the skill you want isn't there, a card type is a web page, so you can build it.
+- **Keep notes and cards together.** Take lecture notes in Notebook or your existing Obsidian folder, embed live review cards right inside the page, and ask an agent to turn weak concepts into new cards.
+- **Train a skill you measure.** Put a deck on the `drill` scheduler and a card comes back as often as you want, with no rating buttons. Adaptive drills track target success rates, and Stats charts the metrics from every run over time.
+- **Gate advanced cards behind prerequisites.** Tag cards with `concept::` and `needs::` so new material unlocks automatically once its foundation is mastered.
+- **Study in the browser, on any device.** [etude.study/app](https://etude.study/app/) runs the full engine in WebAssembly with nothing to install and works offline. Or run Etude on your computer and open it from your phone or tablet, or point the desktop app at another machine's Etude in remote mode. A compact study view at `/embed` fits inside other apps.
 
 ## Features
 
-- **Programmable card types.** Twelve built-in types ship as editable files: basic, typed answer, cloze, numeric, multiple choice, match, order, free answer, math, code, drawing and image occlusion. Custom types are written the same way and edited in the app with a live preview.
-- **Four kinds of grader.** `self` (you rate), `script` (checked by code, with partial credit), `ai` (a decision model plus feedback) and `hybrid` (a script that hands the cases it can't decide to the AI). Grading instructions cascade from the item's rubric through its tags, decks and type.
-- **AI providers you choose.** Sign in with ChatGPT to grade with your Plus or Pro plan, or use an API key. The API defaults use OpenRouter: `liquid/d1-ultra` for the verdict, a fast chat model for feedback and a vision model for drawings. Any OpenAI-compatible endpoint works, including a local llama.cpp or Ollama server. AI stays off until you add a key.
-- **FSRS-6 scheduling** with learning steps, fuzz, per-deck daily limits, new and review ordering, sibling burying, a suggested rating from the grade, undo, and replaying history after a settings change. **Optimize** fits the FSRS weights to your own review history, as in Anki.
-- **Pluggable schedulers.** Each deck picks FSRS, `drill` (for skills you measure), `leitner` (classic boxes) or a `schedule.js` of your own.
-- **Practice ahead** when nothing is due, **bury** or **suspend** a card or its whole note with one key, and **undo** even after you've moved on to the next card.
-- **Settings that inherit down the deck tree.** A preset on `Physics` applies to `Physics::Waves` unless that deck overrides it.
-- **Exam deadlines** per deck.
-- **A deck tree you can rearrange.** Drag a deck anywhere: onto another deck to put it inside, between rows to reorder it, or out to the top level. Each row shows its total cards next to New, Learn and Due.
-- **Card types in folders**, and card types can ship their own files (3D models, maps, data) once instead of in every card.
-- **Edit for me.** Describe a change to a card and AI proposes the new fields for you to accept. A card type can also hide the verdict after an answer, for cards where Correct means nothing, like a typing test.
-- **A search language** for Browse, filtered study sessions and the CLI.
-- **Packs.** One JSON file carries decks, presets, tags, card types and items. Import is idempotent and keeps review history.
-- **Statistics:** recall now against your target, true retention, streaks, a forgetting curve for what happens if you stop today, memory strength, a 24-hour study clock, the forecast up to a deadline and recall per tag. Each scheduler gets its own numbers.
-- **Themes:** six built in (four dark, two light), or your own with CSS variables and extra CSS.
-- **A complete CLI** with more than 140 commands, stable JSON output, a machine-readable catalog (`etude commands`) and a dry run on most commands that change data.
-- **Updates from GitHub in one click.** When there are new commits an Update Etude button appears at the bottom of the sidebar and updates the app in place (Settings → About shows the version and checks on demand); `etude update` does the same from a terminal.
-- **Import from Anki.** `.apkg` and `.colpkg` files bring their notetypes, decks, tags, media and review history across; see [docs/anki.md](docs/anki.md).
-- **Ask Etude, an assistant in the app.** The round button in the corner opens a chat that runs Etude's own commands for you: a deck from your notes or a PDF, a reorganized tree, a new theme. Deletes wait for your OK and every change can be undone. See [docs/agent.md](docs/agent.md).
-- **A market for themes, decks and card types.** The Market tab installs what other people shared from [etude-market](https://github.com/Zibhelina/etude-market), and Publish shares yours as a pull request; see [docs/market.md](docs/market.md).
+- **Programmable card types.** Twelve built-in types ship as editable files: basic, typed answer, cloze, numeric, multiple choice, match, order, free answer, math, code, drawing and image occlusion. Custom types are written the same way, organized in folders, can bundle shared assets (3D models, maps, data), and edit in the app with a live preview.
+- **Four kinds of grader.** `self` (you rate), `script` (checked by code, with partial credit and optional retry hints), `ai` (a decision model plus feedback) and `hybrid` (a script that hands the cases it can't decide to the AI). Grading instructions cascade from the item's rubric through its tags, decks and type.
+- **AI providers you choose.** Use Etude's hosted AI option, sign in with your ChatGPT Plus or Pro plan, or add an API key. The API defaults use OpenRouter (`liquid/d1-ultra` for verdicts, a fast chat model for feedback and a vision model for drawings), and any OpenAI-compatible endpoint works, including local llama.cpp or Ollama. AI stays off until you enable it.
+- **FSRS-6 scheduling & pluggable schedulers.** Learning steps, fuzz, per-deck daily limits, new and review ordering, sibling burying, suggested ratings, exam deadlines, practice ahead, undo, history replay and built-in **FSRS Optimize**. Swap FSRS per deck for `drill`, `leitner`, or your own `schedule.js`, plus adaptive drills and prerequisite gating (`concept::` / `needs::`).
+- **Deck tree, Deck Homes and Search.** Drag decks to nest or reorder, inherit presets down the tree, attach custom Deck Home pages, and query anything with the unified search language across Browse, filtered study and CLI.
+- **Notebook, Local Folders, Courses and Agenda.** Rich pages, Excalidraw canvases, Kanban boards, PDFs, plain code/Markdown files, live portals, disk folders, Course Kit packages and unified deadline views.
+- **End-to-end encrypted Sync and Shared Spaces.** Offline-first sync (Etude Sync or folder sync) plus live collaborative shared Notebook folders.
+- **Ask Etude, external ACP agents and MCP.** Customizable agent profiles, model or local-agent brains, mid-turn steering, rich interactive replies, collection undo snapshots and `etude mcp`.
+- **Sandboxed Plugins.** Desktop and web extensions with explicit permissions and bundled Pomodoro.
+- **Statistics and opt-in Activity.** Recall now against target, true retention, streaks, forgetting curve, memory strength, 24-hour study clock, exam forecast, recall per tag, per-scheduler metrics and optional local-only Activity time/typing stats (`etude activity`, off by default and never synced).
+- **Themes and zoom.** Nine built-in themes (`system`, `snow`, `night`, `midnight`, `graphite`, `dusk`, `contrast`, `daylight`, `paper`), nine preset accent colors (plus custom hex), custom CSS themes and global plus per-pane zoom.
+- **Complete CLI and Packs.** 364 CLI commands with stable JSON output, machine-readable `etude commands` catalog, `--dry-run` on 118 write commands, idempotent JSON Packs, Anki `.apkg`/`.colpkg` import ([docs/anki.md](docs/anki.md)), one-click GitHub updates (`etude update`) and the [Market](docs/market.md).
 
 ## Quick start
 
-**In the browser**, with nothing to install: open [etude.study/app](https://etude.study/app/). Your collection stays in that browser, works offline, and Settings → Data downloads a backup of it. Etude Sync keeps it the same as on your other devices.
+**In the browser**, with nothing to install: open [etude.study/app](https://etude.study/app/). Your collection runs locally in WebAssembly, works offline, and Settings → Data downloads a backup of it. Etude Sync keeps it in step with your other devices.
 
 **The app**, with everything inside, from [etude.study/download](https://etude.study/download.html) or the [latest release](https://github.com/Zibhelina/etude/releases/latest): Mac ([Apple Silicon](https://github.com/Zibhelina/etude/releases/latest/download/Etude-mac-apple-silicon.dmg), [Intel](https://github.com/Zibhelina/etude/releases/latest/download/Etude-mac-intel.dmg)), [Windows](https://github.com/Zibhelina/etude/releases/latest/download/Etude-windows-setup.exe), Linux ([.deb](https://github.com/Zibhelina/etude/releases/latest/download/Etude-linux-amd64.deb), [.rpm](https://github.com/Zibhelina/etude/releases/latest/download/Etude-linux-x86_64.rpm), [AppImage](https://github.com/Zibhelina/etude/releases/latest/download/Etude-linux-x86_64.AppImage)). Windows and the AppImage update themselves.
 
@@ -164,9 +183,9 @@ npm start            # same as: node src/cli/main.ts serve
 
 Open http://127.0.0.1:4610. Your collection lives in `~/.etude/etude.db`.
 
-Paste an image, audio or video file into a card field and Etude copies it into its own media folder, normally `~/.etude/media`. Pasted local file paths and `file://` URLs are copied too; the card uses the copy even after the original is moved or deleted. Settings → Data shows the folder, and `etude media add ./picture.png` imports a file from the terminal. When Etude runs on another computer, paste the file itself; local paths refer to the computer running Etude. Back up the media folder along with the database. Settings → Clean up (or `etude media prune`) deletes media files nothing names any more, and cards on faces their type no longer makes.
+Paste an image, audio or video file into a card field or Notebook page and Etude copies it into its own media folder, normally `~/.etude/media`. Pasted local file paths and `file://` URLs are copied too; the card uses the copy even after the original is moved or deleted. Settings → Data shows the folder, and `etude media add ./picture.png` imports a file from the terminal. Back up the media folder along with the database. Settings → Clean up (or `etude media prune`) removes unreferenced media files and leftover cards on faces their type no longer produces.
 
-To see what cards can be, import the showcase: one card for each of the 32 card types. It opens in Watch mode, a tour where each card can show an example answer, graded, so you see how it works without answering anything:
+To see what cards can be, import the showcase: one card for each of the 32 card types (12 built-in + 20 showcase types). It opens in Watch mode, a tour where each card can show a graded example answer so you see how it works right away:
 
 ```sh
 node src/cli/main.ts pack import examples/showcase.pack.json
@@ -174,19 +193,19 @@ node src/cli/main.ts pack import examples/showcase.pack.json
 
 `npm link` puts the `etude` command on your path, so `etude serve` and `etude pack import file.json` work from anywhere.
 
-`npm run desktop` opens the same app in its own window instead of a browser tab (Electron, installed into `desktop/` the first time). It runs the engine from this folder, or uses the one `etude serve` is already running for the same collection.
+`npm run desktop` opens the same app in its own window instead of a browser tab (Electron, installed into `desktop/` the first time). It runs the engine from this folder, attaches to an existing `etude serve` for the same collection, or connects to a remote Etude instance via `ETUDE_REMOTE` / `desktop.json`.
 
 ### Turn on AI grading
 
-**With your ChatGPT plan.** If you have ChatGPT Plus or Pro, open Settings → AI grading and click **Continue with ChatGPT**. Sign in in the browser and grading uses your plan's included usage, with no API key. You can cap how much Etude may use, or disconnect it, in ChatGPT's settings. Sign in from a browser on the computer that runs Etude (or run `etude settings chatgpt login` there); after that, grading works from any device.
+**With your ChatGPT plan.** If you have ChatGPT Plus or Pro, open Settings → AI and click **Continue with ChatGPT**. Sign in in the browser and grading uses your plan's included usage, with no API key (or run `etude settings chatgpt login` from a terminal on the machine running Etude).
 
-**With an API key.** Paste it in Settings → AI grading → API keys (or on the first-run setup screen). It is saved to `~/.etude/.env`, readable only by you, and used right away. From a terminal, pipe it in so it stays out of your shell history:
+**With an API key.** Paste it in Settings → AI → API keys (or during first-run setup). Keys save to `~/.etude/.env` (mode `600`, never stored in the database). From a terminal, pipe it in so it stays out of shell history:
 
 ```sh
 printf %s "$OPENROUTER_KEY" | etude settings key set OPENROUTER_API_KEY
 ```
 
-Settings → AI grading has presets for OpenRouter, OpenAI and a local server, plus a button that grades a sample answer to test the setup. [SECURITY.md](SECURITY.md) lists exactly what is sent to the provider.
+**With Etude AI or a local server.** Settings → AI also supports Etude's hosted AI credits as well as presets for OpenRouter, OpenAI and local OpenAI-compatible servers, with a button that grades a sample answer to verify the setup. [SECURITY.md](SECURITY.md) lists exactly what is sent to the provider.
 
 ### Use it from your phone
 
@@ -204,10 +223,11 @@ Open `http://<your-computer>:4610/?token=<token>` on the phone and add it to the
 |---|---|
 | `~/.etude/.env` | API keys, one per line, e.g. `OPENROUTER_API_KEY=...`. Read at startup, and written by Settings or `etude settings key set`. Keys are never stored in the database or shown in the app. |
 | `--db PATH` or `ETUDE_DB` | Collection file. Default `~/.etude/etude.db`. Pasted media, imports and drawings are saved in a `media/` folder next to it. |
-| `ETUDE_HOME` | Where `.env` and the default database live. Default `~/.etude`. |
+| `ETUDE_HOME` | Where `.env`, snapshots and the default database live. Default `~/.etude`. |
 | `--port` or `ETUDE_PORT` | Default 4610. |
 | `--host` or `ETUDE_HOST` | Default `127.0.0.1`. Any other address requires a token. |
 | `--token` or `ETUDE_TOKEN` | Every `/api` request must then send `Authorization: Bearer <token>` or `?token=<token>`. |
+| `ETUDE_SQL` | Set to `wasm` to run Node against SQLite WebAssembly instead of `node:sqlite`. |
 
 AI providers, the feedback language, when feedback is written automatically, the hour a new study day starts and the learn-ahead limit are set on the Settings page or with `etude settings`.
 
@@ -241,7 +261,7 @@ A pack is one JSON file. Every key except `etude` is optional, and decks named b
 }
 ```
 
-Import it from the Decks page, Settings → Data, or a terminal:
+Import it from the Library page, Settings → Data, or a terminal:
 
 ```sh
 etude pack check networks.pack.json            # validate every item, including generated variants
@@ -299,39 +319,52 @@ etude <group> <verb> [args] [flags]
   deck      the tree, settings inheritance, presets, descriptions and grading instructions
   preset    named settings shared by several decks
   item      the content behind one or more cards
-  card      per-card scheduling: suspend, bury, reset, due dates
+  card      per-card scheduling: suspend, bury, reset, due dates, reschedule
   media     copy images, audio and video into the collection's media folder
   tag       hierarchical labels, with grading instructions
-  type      card types: fields, template, prepare script and grader
+  type      card types: fields, template, prepare script, assets and grader
   scheduler who decides when a card comes back: FSRS, a drill, Leitner boxes or your own script
   study     the queue, presenting a card, submitting answers, ratings, undo
   stats     overview, forecast, recall per tag, weak cards
+  agenda    unified view of deck exam deadlines and Kanban due dates
+  note      Notebook pages, folders, blocks, canvases, Kanban boards, PDFs and tutorial
+  folder    open, browse, edit, patch and sync local folders on disk
+  course    import, inspect, export and manage standalone or Course Kit packages
+  plugin    install, check, enable and manage sandboxed plugins and permissions
+  sync      end-to-end encrypted cross-device Sync (cloud or shared folder)
+  share     encrypted shared Notebook folders, invites, roles and presence
+  account   Etude account sign-in, passkeys, two-step auth, devices and data export
+  agent     Ask Etude conversations, prompts, models and undo snapshots
+  agents    agent profiles, brains (model or external ACP), permissions and defaults
+  view      control tabs, panes, tab groups, sidebar, zoom and active screen in the open app
+  activity  opt-in local-only time and typing statistics
   settings  AI providers and models, day start, learn-ahead, ChatGPT sign-in
   theme     app colors and custom CSS
   pack      import, export, check, new
   anki      import an .apkg or .colpkg collection
-  market    browse, install and publish themes, decks and card types
+  market    browse, install and publish themes, decks, card types, courses and plugins
   db        backups, integrity, schema version
 
+  mcp       expose your collection and Notebook over Model Context Protocol (stdio)
   serve     run the web app and HTTP API
   update    update this copy from GitHub
   search    find cards with the search language
   commands  every command as JSON: args, flags, defaults, examples, whether it writes
 ```
 
-Output is JSON on stdout. Errors are `{"error", "code"}` on stderr with a distinct exit code for each kind. Most commands that change data accept `--dry-run`. [docs/cli.md](docs/cli.md) has recipes (build a deck from notes, quiz someone in a chat, set an exam deadline, find and suspend leeches) and the full reference.
+Etude ships **364 CLI commands** with JSON output on stdout, structured `{"error", "code"}` errors on stderr with distinct exit codes, and `--dry-run` on 118 write commands (check `etude commands` for per-command flags). [docs/cli.md](docs/cli.md) has recipes and the full reference.
 
 Agents that use Etude should read [skill/SKILL.md](skill/SKILL.md). It can be dropped into an agent's skills folder as is.
 
-Notes work by path as well as id (`etude note read "Fall 2026/CMPT 307/Week 1"`), and everything you can do to a note in the app has a command: `note patch` (find-and-replace on a page's Markdown or a file's text, touching only what changes), `note append` (under a heading, at a block or line), `note block` (any block as the editor's JSON: columns, toggles, colours, portals), `note canvas add|edit|delete` (shapes, text, arrows between shapes, pictures), plus `note kanban`, `move`, `portal`, `pin` and `archive`. [skill/references/notes.md](skill/references/notes.md) has the details.
+Notes work by path as well as id (`etude note read "Fall 2026/CMPT 307/Week 1"`), and everything you can do to a note in the app has a command: `note patch` (find-and-replace on a page's Markdown or a file's text, touching only what changes), `note append` (under a heading, at a block or line), `note block` (any block as the editor's JSON: columns, toggles, colours, portals), `note canvas add|edit|delete` (shapes, text, arrows between shapes, pictures), plus `note kanban`, `folder`, `view`, `share` and `sync`. [skill/references/notes.md](skill/references/notes.md) has the Notebook reference.
 
-For agents that speak MCP (Claude Code, Codex, Claude Desktop, Cursor and others), `etude mcp` serves your collection as tools: `claude mcp add etude -- etude mcp`. The app can stay open, and a page open in it takes the change live. [docs/mcp.md](docs/mcp.md) has the setup for each agent and the tool list.
+For agents that speak MCP (Claude Code, Codex, Claude Desktop, Cursor and others), `etude mcp` serves your collection as tools: `claude mcp add etude -- etude mcp`. The app can stay open, and a page open in it takes changes live. [docs/mcp.md](docs/mcp.md) has the setup for each agent and the tool list.
 
 ## Architecture
 
 ### The model
 
-Etude keeps three questions apart: **what** you practice (an item), **how** you answer it and get marked (its card type and grader), and **when** it comes back (the deck's scheduler). Each one can be swapped without touching the others, so a map card can run on FSRS and a typing test can run on a daily drill.
+Etude keeps three questions apart: **what** you practice (an item), **how** you answer it and get marked (its card type and grader), and **when** it comes back (the deck's scheduler). Each one can be swapped without touching the others, so a 3D anatomy card can run on FSRS and a typing test can run on a daily drill.
 
 ```mermaid
 flowchart TD
@@ -360,32 +393,38 @@ flowchart TD
 | **Review** | An attempt once a rating is applied and the scheduler has moved the card. History, Stats and the FSRS optimizer read these. |
 | **Scheduler** | Decides when a card comes back. One per deck, inherited by subdecks. `fsrs` (default) predicts when you'd forget. `drill` asks for no rating and brings the card back N times a day, charting the type's metrics. `leitner` is the classic boxes. Your own is a folder with `scheduler.json` and `schedule.js`. |
 | **Pack** | One JSON file of types, schedulers, decks and items. Items match by `id`, so re-importing an edited pack updates content and keeps history. |
-| **Market** | A Git repository of decks, card types and themes, installable from the app or the CLI. |
+| **Market** | A Git repository of decks, card types, themes, courses and plugins, installable from the app or the CLI. |
 
-Everything above is reachable from the web app, the HTTP API and the `etude` CLI, and Ask Etude (the in-app agent) uses that same CLI as its tools. The full references are [docs/types.md](docs/types.md), [docs/schedulers.md](docs/schedulers.md) and [docs/packs.md](docs/packs.md).
+Everything above is reachable from the web app, the HTTP API, the `etude` CLI and `etude mcp`, and Ask Etude uses that same engine and CLI as its tools. Deeper references live in [docs/types.md](docs/types.md), [docs/schedulers.md](docs/schedulers.md), [docs/packs.md](docs/packs.md), [docs/folders.md](docs/folders.md), [docs/sync.md](docs/sync.md), [docs/sharing.md](docs/sharing.md), [docs/agent.md](docs/agent.md), [docs/mcp.md](docs/mcp.md) and [docs/plugins.md](docs/plugins.md).
 
 ### The code
 
 ```
-src/core/     the engine, no HTTP: data model and SQLite store (node:sqlite), FSRS scheduler,
-              search compiler, QuickJS sandbox for user scripts, AI grading, packs
-src/server/   Hono HTTP API, card frame documents, static files for the web app
-src/cli/      the etude command
-runtime/      runtime.js and card.css, loaded inside every card frame
-types/        the built-in card types, one folder each
-web/          React, Tailwind and shadcn/ui app (Vite)
-desktop/      the desktop app: an Electron window around the engine (npm run desktop)
-examples/     showcase.pack.json (built from examples/showcase/ with `node examples/showcase/build.ts`)
-skill/        the agent skill for using Etude
-docs/         packs, card types and the CLI reference
-test/         node:test suites
+src/core/     the engine, no HTTP: SQLite store (node:sqlite or WASM), FSRS and pluggable
+              schedulers, search compiler, QuickJS sandbox, AI grading, Notebook, local
+              folders, Sync, shared spaces, plugins, courses, Ask/ACP agents and packs
+src/server/   Hono HTTP API, strict CSRF/CSP middleware, card/plugin/course frame documents,
+              static assets for the web app
+src/cli/      the etude CLI (364 commands) and stdio MCP server
+src/browser/  serverless WebAssembly build (SQLite WASM + worker running the same Hono API
+              for etude.study/app and mobile shells)
+runtime/      runtime.js, mathexpr.js and card.css loaded inside every card frame
+types/        the 12 built-in card types, one folder each
+schedulers/   built-in script schedulers (drill, leitner)
+web/          React, Tailwind and Vite app (Library, Study, Notebook, Ask, Market, Stats)
+desktop/      the Electron desktop app around the engine (npm run desktop)
+site/         public website and legal docs (etude.study)
+examples/     showcase.pack.json (built from examples/showcase/), Notes tutorial, sample plugins
+skill/        the agent skill and Notebook/authoring references
+docs/         packs, card types, schedulers, folders, sync, sharing, agents, MCP, plugins, CLI
+test/         node:test unit suites and Playwright E2E scripts
 ```
 
-The web app and the CLI are thin layers over one engine class, so they can't drift apart.
+The desktop app, web edition, CLI and MCP server all run over the same core engine, so behavior stays aligned across every surface.
 
 ## Security
 
-Card code runs in sandboxed iframes with an opaque origin, user scripts run in QuickJS on the server, and the server only listens on localhost unless you set a token. [SECURITY.md](SECURITY.md) explains the trust model, what AI grading sends and how to report a vulnerability.
+Card, course and plugin code runs in sandboxed iframes with opaque origins and strict Content-Security-Policy headers, user scripts run in QuickJS inside a WebAssembly sandbox, mutating local API routes enforce strict JSON MIME and same-origin checks, and the server only listens on localhost unless you set a token. [SECURITY.md](SECURITY.md) explains the trust model, what AI grading sends and how to report a vulnerability.
 
 ## Support
 

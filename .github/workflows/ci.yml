@@ -38,3 +38,6 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
         run: npm --prefix desktop ci && npm --prefix desktop run typecheck
       - run: npm run build
+      - name: Browser build
+        if: matrix.os == 'ubuntu-latest'
+        run: npm run build:browser

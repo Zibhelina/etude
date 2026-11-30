@@ -12,7 +12,7 @@ export default defineConfig({
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   server: {
     port: 4611,
-    proxy: { "/api": api, "/frame": api, "/runtime": api, "/media": api },
+    proxy: { "/api": api, "/frame": api, "/runtime": api, "/media": api, "/type-assets": api },
   },
   build: { outDir: "dist", emptyOutDir: true, chunkSizeWarningLimit: 1500 },
 });

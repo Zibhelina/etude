@@ -49,7 +49,7 @@
     "start": "node src/cli/main.ts serve",
     "desktop": "npm --prefix desktop install --no-audit --no-fund --loglevel=error && npm --prefix desktop start",
     "test": "node --test \"test/**/*.test.ts\"",
-    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p web/tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p web/tsconfig.json && tsc --noEmit -p src/browser/tsconfig.json",
     "prepack": "npm run build",
     "site": "node site/build.ts",
     "site:serve": "node site/tools/serve.mjs",

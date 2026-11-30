@@ -1,7 +1,8 @@
-// Notes' sidebar shows Pages or Chats: a chat tab in front switches it to Chats, a page back to Pages; picking a chat
-// there changes the chat in front; another chat opens beside as a new tab; the chat's own button flips the view; a
-// rename there reaches the open chat. Through the real UI: `etude serve` on a scratch collection, driven in Chromium.
-// Not part of `npm test`. From an etude2 worktree:
+// Chats open as Notebook tabs alongside the Pages tree: the app sidebar keeps showing Pages and screens while each
+// chat tab has its own collapsible chat sidebar; picking a chat switches the chat in front, another chat opens in a
+// new Notebook tab, renaming updates the tab title, toggling hides/shows the chat sidebar, New chat blanks the tab,
+// and clicking Agents in the sidebar brings the chat tab back into focus. Through the real UI: `etude serve` on a
+// scratch collection, driven in Chromium. Not part of `npm test`. From an etude2 worktree:
 //   npm run build && node test/e2e/notes-chats.ts [<screenshot dir>]   (WEB=<dir> serves another build)
 import { spawn } from "node:child_process";
 import { mkdtempSync, mkdirSync } from "node:fs";
@@ -27,7 +28,7 @@ const ids: Record<string, string> = {};
 let pageId = "";
 {
   const e = await Etude.open(db, { home: scratch });
-  pageId = (e as any).createNote ? (e as any).createNote({ title: "Lecture notes", body: "hello" }).id : "";
+  pageId = e.notes.create({ title: "Lecture notes" }).id;
   const a = agentFor(e);
   const store = (a as any).store;
   for (const [title, said] of [["Triangle rasterization", "how do I fill a triangle"], ["Keypad lock", "which lock fits 54 mm"]]) {
@@ -59,37 +60,43 @@ try {
   await panel.waitFor();
   const sb = page.locator("[data-notes-slot]");
   await sb.waitFor();
-  const view = () => page.locator("[data-notes-view][aria-selected=true]").getAttribute("data-notes-view");
 
-  // Open the panel's chat as a Notebook page: the sidebar turns to Chats, and the chat has no column of its own.
+  // Open the panel's chat as a Notebook page: the app sidebar keeps showing Pages and screens,
+  // and the chat tab has its own collapsible chat sidebar (closed at first).
   await panel.locator("[data-chat-tab]").first().click({ button: "right" });
   await page.getByRole("menuitem", { name: "Open as a page" }).click();
-  await page.locator(".note-chat-page").waitFor();
+  const chatPage = page.locator(".note-chat-page");
+  await chatPage.waitFor();
   await sleep(400);
-  assert.equal(await view(), "chats");
-  assert.equal(await page.locator(".note-chat-page [data-chat-sidebar]").count(), 0, "no second column");
-  const list = sb.locator("[data-chat-sidebar]");
+  assert.ok((await page.locator("[data-shell-sidebar] .sb-item").count()) > 3, "app sidebar keeps Library, Notebook, Agents…");
+  assert.equal(await sb.locator("[role=tree]").count(), 1, "app sidebar keeps the Pages tree");
+  assert.equal(await sb.locator("[data-chat-sidebar]").count(), 0, "no embedded chat list inside the Pages slot");
+  const list = chatPage.locator("[data-chat-sidebar]");
+  assert.equal(await list.count(), 0, "chat sidebar starts closed");
+  await chatPage.locator("[data-chat-sidebar-toggle]").click();
   await list.waitFor();
-  // On Chats the sidebar is only the chats: Library and the rest are gone, the switch is at the top.
-  assert.equal(await page.locator("[data-shell-sidebar] .sb-item").count(), 0, "no Library, Notebook… on Chats");
   await page.screenshot({ path: join(SHOTS, "1-chats.png") });
 
-  // Pick a chat in the sidebar: the chat in front shows it.
+  // Pick a chat in the chat sidebar: the chat in front shows it.
   await list.locator(`[data-chat-row="${ids["Keypad lock"]}"] .csb-row-main`).click();
-  await page.locator(".note-chat-page").getByText("which lock fits 54 mm").first().waitFor();
+  await chatPage.getByText("which lock fits 54 mm").first().waitFor();
   assert.ok((await list.locator(`[data-chat-row="${ids["Keypad lock"]}"]`).getAttribute("class"))!.includes("is-on"));
-  const tabsBefore = await page.locator(".note-chat-page .note-tab, .note-tabs [data-tab]").count();
+  const tabsBefore = await page.locator(".note-tabs [data-tab]").count();
 
   // Another in a new tab, from the row's menu.
   const row = list.locator(`[data-chat-row="${ids["Triangle rasterization"]}"]`);
   await row.hover();
   await row.locator(".csb-row-more").click();
   await page.getByRole("menuitem", { name: "Open in a new tab" }).click();
-  await page.locator(".note-chat-page").getByText("how do I fill a triangle").first().waitFor();
+  await chatPage.getByText("how do I fill a triangle").first().waitFor();
+  assert.equal(await page.locator(".note-tabs [data-tab]").count(), tabsBefore + 1, "opened in a new Notebook tab");
   assert.ok((await list.locator(`[data-chat-row="${ids["Triangle rasterization"]}"]`).getAttribute("class"))!.includes("is-on"));
-  // Picking the first again brings its tab forward (no third tab).
-  await list.locator(`[data-chat-row="${ids["Keypad lock"]}"] .csb-row-main`).click();
-  await page.locator(".note-chat-page").getByText("which lock fits 54 mm").first().waitFor();
+
+  // Switching back to the first chat's tab brings it forward without opening a third chat tab.
+  await page.locator(".note-tabs .note-tab", { hasText: "Keypad lock" }).click();
+  await chatPage.getByText("which lock fits 54 mm").first().waitFor();
+  assert.equal(await page.locator(".note-tabs [data-tab]").count(), tabsBefore + 1);
+  assert.ok((await list.locator(`[data-chat-row="${ids["Keypad lock"]}"]`).getAttribute("class"))!.includes("is-on"));
 
   // Rename in the sidebar: the open chat's tab follows.
   await list.locator(`[data-chat-row="${ids["Keypad lock"]}"] .csb-row-main`).dblclick();
@@ -97,20 +104,25 @@ try {
   await list.getByLabel("Chat name").press("Enter");
   await page.locator(".note-topbar").getByText("Door lock").first().waitFor({ timeout: 5000 });
 
-  // The chat's own button flips the sidebar to Pages and back.
-  await page.locator(".note-chat-page [data-chat-sidebar-toggle]").click();
-  await sleep(200);
-  assert.equal(await view(), "pages");
-  assert.ok((await page.locator("[data-shell-sidebar] .sb-item").count()) > 3, "the usual rows are back on Pages");
-  await page.screenshot({ path: join(SHOTS, "2-pages.png") });
-  await page.locator(".note-chat-page [data-chat-sidebar-toggle]").click();
-  await sleep(200);
-  assert.equal(await view(), "chats");
+  // The chat's own sidebar button collapses and reopens the chat list while the app sidebar stays intact.
+  await list.getByRole("button", { name: "Close the sidebar" }).click();
+  await list.waitFor({ state: "detached" });
+  assert.ok((await page.locator("[data-shell-sidebar] .sb-item").count()) > 3, "app sidebar rows remain visible");
+  await page.screenshot({ path: join(SHOTS, "2-collapsed.png") });
+  await chatPage.locator("[data-chat-sidebar-toggle]").click();
+  await list.waitFor();
 
   // New chat from the sidebar: the chat in front becomes a blank one.
   await list.getByRole("button", { name: "New chat", exact: true }).click();
   await sleep(500);
   assert.equal(await list.locator(".csb-row.is-on[data-chat-row]").count(), 0);
+
+  // From a regular Notebook page, clicking Agents in the sidebar brings the chat tab back to the front.
+  await sb.locator(`[data-note-row="${pageId}"]`).first().click();
+  await page.locator("[data-pane] .note-title").first().waitFor();
+  await page.getByRole("button", { name: "Agents", exact: true }).first().click();
+  await chatPage.waitFor();
+
   assert.deepEqual(errors, []);
   console.log("ok", SHOTS, tabsBefore);
 } catch (e) {

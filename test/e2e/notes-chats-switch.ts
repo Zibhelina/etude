@@ -59,17 +59,15 @@ try {
   await page.getByText("Skip", { exact: true }).click({ timeout: 4000 }).catch(() => {});
   const panel = page.locator("[data-agent-panel]");
   await panel.waitFor();
-  const sb = page.locator("[data-notes-slot]");
-  await sb.waitFor();
-  const view = () => page.locator("[data-notes-view][aria-selected=true]").getAttribute("data-notes-view");
 
   await panel.locator("[data-chat-tab]").first().click({ button: "right" });
   await page.getByRole("menuitem", { name: "Open as a page" }).click();
   const chatPage = page.locator(".note-chat-page");
   await chatPage.waitFor();
-  const list = sb.locator("[data-chat-sidebar]");
+  await chatPage.locator("[data-chat-sidebar-toggle]").click();
+  const list = chatPage.locator("[data-chat-sidebar]");
   await list.waitFor();
-  const shows = (t: string) => chatPage.getByText(t).count();
+  const shows = (t: string) => chatPage.locator("[data-agent-scroll]").getByText(t).count();
 
   // A reply on its way in the chat in front.
   const box = chatPage.locator("textarea").first();

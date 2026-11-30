@@ -157,13 +157,17 @@ try {
   assert.equal(await panel.locator("[role=tab]").count(), 2);
   await panel.locator("[role=tab]").nth(1).click();
   await panel.locator("[data-agent-tab=on] .achat-picture img").waitFor();
-  // Closing a tab leaves the chat in the history.
+  // Closing a tab leaves the chat in the collapsible chat sidebar.
   await panel.locator("[data-agent-tab=on]").waitFor();
   await panel.locator(".achat-tab.is-on button[aria-label^=Close]").click();
   assert.equal(await panel.locator("[role=tab]").count(), 1);
-  await panel.locator("button[aria-label=History]").click();
-  assert.equal(await page.locator("[data-agent-history] li").count(), 2);
-  await page.keyboard.press("Escape");
+  await on.locator("[data-chat-sidebar-toggle]").click();
+  const side = on.locator("[data-chat-sidebar]");
+  await side.waitFor();
+  await side.locator("[data-chat-row]").nth(1).waitFor();
+  assert.equal(await side.locator("[data-chat-row]").count(), 2);
+  await side.locator("button[aria-label='Close the sidebar']").click();
+  await side.waitFor({ state: "detached" });
 
   // A narrow panel.
   await page.evaluate(() => localStorage.setItem("etude.agent.width", "340"));

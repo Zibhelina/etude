@@ -16,8 +16,6 @@ import {
   Folder,
   Key,
   Loader2,
-  CalendarClock,
-  CalendarDays,
   MessageCircle,
   NotebookText,
   Server,
@@ -39,12 +37,10 @@ import { asksAiConsent, useAiConsent, WHAT_IS_SENT } from "@/components/ai-conse
 import { useImportPicker } from "@/pages/decks";
 import { announceDataChange } from "@/components/agent-panel";
 import { api, ApiError } from "@/lib/api";
-import { account, openOutside, openOutsideAsync, type SyncTier } from "@/lib/account";
+import { account, openOutside } from "@/lib/account";
 import { jsonFetch } from "@/lib/http";
 import { chatGptSignInHere, saveApiKey, serverless } from "@/lib/native";
 import { canShowPurchases, isNativeApp } from "@/lib/platform";
-import { canBuyInApp, inAppProductIds } from "@/lib/storekit";
-import { AppStorePlans } from "@/components/app-store-plans";
 import { navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
 import { NATIVE_COPY } from "@/lib/native-copy";
@@ -802,9 +798,14 @@ function SyncStep({ level, onDone }: { level: OnboardingLevel; onDone(o: SyncOut
         const s = await account.status().then((a) => a.server).catch(() => DEFAULT_SYNC_SERVER);
         body = { server: s || DEFAULT_SYNC_SERVER };
       }
-      // Only the destination is chosen here; signing in and starting (with or without a password) are in Settings → Sync.
+      // Only the destination is chosen here; subscriptions and starting Sync live in Settings → Sync.
       const st = await postJson<{ kind: string | null; signedIn: boolean; unlocked: boolean }>("/api/sync/setup", body);
-      if (st.kind === "cloud") return setCloud(st.signedIn ? "plan" : "email");
+      if (st.kind === "cloud") {
+        if (!st.signedIn) return setCloud("email");
+        const a = await account.status().catch(() => null);
+        const active = !!a?.me?.sync.active || !a?.offering?.billing;
+        return onDone({ choice: "cloud", next: active ? "finish in Settings" : "free plan · upgrade in Settings" });
+      }
       onDone({ choice, next: !st.unlocked ? "finish in Settings" : null });
     } catch (e) {
       setError((e as Error).message);
@@ -822,8 +823,8 @@ function SyncStep({ level, onDone }: { level: OnboardingLevel; onDone(o: SyncOut
         <Option
           kind="radio"
           icon={CloudLock}
-          title="Etude Sync"
-          hint={canShowPurchases() ? "Encrypted, works everywhere. Plans from US$5/month or US$40/year." : "Encrypted, works everywhere."}
+          title="Etude account & Sync"
+          hint={canShowPurchases() ? "Free account (1,000 AI credits). Subscribe for encrypted Sync anytime in Settings." : "Free account included. Turn on encrypted Sync anytime in Settings."}
           selected={choice === "cloud"}
           onClick={() => setChoice("cloud")}
         />
@@ -863,21 +864,16 @@ function SyncStep({ level, onDone }: { level: OnboardingLevel; onDone(o: SyncOut
   );
 }
 
-type CloudStage = "email" | "code" | "plan" | "waiting";
+type CloudStage = "email" | "code";
 
-/** Etude Sync inside the setup: email code, then the plan and checkout on etude.study, then back here. */
+/** Etude account sign-in inside setup: email code (and 2FA if enabled). Users stay on the Free plan by default and subscribe in Settings. */
 function CloudSignup({ stage, onStage, onDone }: { stage: CloudStage; onStage(s: CloudStage | null, back?: boolean): void; onDone(next: string | null): void }) {
   const morph = useMorph();
   const backer = useContext(BackCtx);
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
-  const [tier, setTier] = useState<SyncTier>("basic");
-  const [plan, setPlan] = useState<"monthly" | "yearly">("yearly");
-  const [checkoutUrl, setCheckoutUrl] = useState<string | null>(null);
-  const [blocked, setBlocked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [appleProducts, setAppleProducts] = useState<string[] | null>(null);
   // Two-step sign-in: after the email code, the authenticator code (or a recovery code).
   const [second, setSecondRaw] = useState<string[] | null>(null);
   const setSecond = (m: string[] | null, back = false) => {
@@ -904,7 +900,6 @@ function CloudSignup({ stage, onStage, onDone }: { stage: CloudStage; onStage(s:
       setError(null);
       if (stage === "code" && second) setSecond(null, true);
       else if (stage === "code") onStage("email", true);
-      else if (stage === "waiting") onStage("plan", true);
       else onStage(null, true);
       return true;
     };
@@ -913,56 +908,18 @@ function CloudSignup({ stage, onStage, onDone }: { stage: CloudStage; onStage(s:
     };
   });
 
-  /** Signed in: subscribe if this server charges and the account has no Sync yet, otherwise go on to starting Sync. */
+  /** Signed in: leave users on the Free plan by default; subscriptions live in Settings → Sync. */
   const afterSignIn = async () => {
     window.dispatchEvent(new Event(ACCOUNT_EVENT));
-    const a = await account.status();
-    if (a.me?.sync.active || !a.offering?.billing) return onDone("finish in Settings");
-    // Native apps can't point at an outside purchase (App Store 3.1.1/3.1.3): just say Sync isn't on for this account.
-    if (!canShowPurchases()) {
-      // The store apps sell Sync through the App Store or Google Play; without the plugin they only say it isn't on.
-      if (canBuyInApp() && inAppProductIds(a.offering).length) {
-        setAppleProducts(inAppProductIds(a.offering));
-        return onStage("plan");
-      }
-      return onDone("not active");
-    }
-    onStage("plan");
+    const a = await account.status().catch(() => null);
+    if (a?.me?.sync.active || !a?.offering?.billing) return onDone("finish in Settings");
+    onDone("free plan · upgrade in Settings");
   };
-
-  // While the checkout is open in the browser, look for the subscription to land.
-  const onDoneRef = useRef(onDone);
-  onDoneRef.current = onDone;
-  useEffect(() => {
-    if (stage !== "waiting") return;
-    let alive = true;
-    let inFlight = false;
-    const t = window.setInterval(async () => {
-      if (!alive || inFlight) return;
-      inFlight = true;
-      try {
-        const a = await account.status().catch(() => null);
-        if (!alive) return;
-        if (a?.me?.sync.active) {
-          alive = false;
-          window.clearInterval(t);
-          window.dispatchEvent(new Event(ACCOUNT_EVENT));
-          onDoneRef.current("finish in Settings");
-        }
-      } finally {
-        inFlight = false;
-      }
-    }, 3000);
-    return () => {
-      alive = false;
-      window.clearInterval(t);
-    };
-  }, [stage]);
 
   if (stage === "email")
     return (
       <>
-        <Title eyebrow="Etude Sync" lead="We'll email you a code. No password to remember.">Sign in to Etude Sync</Title>
+        <Title eyebrow="Etude account" lead="We'll email you a code. No password to remember — starts on the Free plan.">Sign in to Etude</Title>
         <form id="ob-email" className="mt-5" onSubmit={(e) => (e.preventDefault(), void run(async () => {
           if (!email.trim()) throw new Error("Enter your email address.");
           await postJson("/api/sync/signin", { email: email.trim() });
@@ -982,7 +939,7 @@ function CloudSignup({ stage, onStage, onDone }: { stage: CloudStage; onStage(s:
     const recovery = useRecovery || !hasApp;
     return (
       <>
-        <Title eyebrow="Etude Sync" lead={recovery ? "Two-step sign-in is on for this account. Enter one of the recovery codes you saved; each one works once." : "Two-step sign-in is on for this account. Enter the code your authenticator app shows for Etude."}>One more step</Title>
+        <Title eyebrow="Etude account" lead={recovery ? "Two-step sign-in is on for this account. Enter one of the recovery codes you saved; each one works once." : "Two-step sign-in is on for this account. Enter the code your authenticator app shows for Etude."}>One more step</Title>
         <form id="ob-second" className="mt-5" onSubmit={(e) => (e.preventDefault(), void run(async () => {
           const v = secondValue.trim();
           if (!v) throw new Error(recovery ? "Enter a recovery code." : "Enter the code from the app.");
@@ -1005,111 +962,21 @@ function CloudSignup({ stage, onStage, onDone }: { stage: CloudStage; onStage(s:
     );
   }
 
-  if (stage === "code")
-    return (
-      <>
-        <Title eyebrow="Etude Sync" lead={<>Sent to <span className="text-foreground">{email.trim()}</span>. It works for 15 minutes.</>}>Enter the code</Title>
-        <form id="ob-code" className="mt-5" onSubmit={(e) => (e.preventDefault(), void run(async () => {
-          if (!code.trim()) throw new Error("Enter the code from the email.");
-          const r = await postJson<{ secondStep?: { methods: string[] } }>("/api/sync/verify", { code: code.trim() });
-          if (r?.secondStep) return void (setSecond(r.secondStep.methods), setCode(""));
-          await afterSignIn();
-        }))}>
-          <Input autoFocus inputMode="numeric" autoComplete="one-time-code" spellCheck={false} value={code} onChange={(e) => setCode(e.target.value)} placeholder="6-digit code" aria-label="Sign-in code" className={cn(fieldClass, "text-center font-mono text-[18px] tracking-[0.35em] placeholder:font-sans placeholder:text-[15px] placeholder:tracking-normal md:text-[18px]")} />
-        </form>
-        {error && <Problem>{error}</Problem>}
-        <Foot ghost={<Ghost onClick={() => void run(async () => void (await postJson("/api/sync/signin", { email: email.trim() })))}>Send again</Ghost>}>
-          <Primary form="ob-code" busy={busy} disabled={!code.trim()}>Verify</Primary>
-        </Foot>
-      </>
-    );
-
-  // The store apps have no plan page: an account that already has Sync goes on, any other gets "not active".
-  if (stage === "plan" && !canShowPurchases() && appleProducts)
-    return (
-      <>
-        <Title eyebrow="Etude Sync" lead="Encrypted storage (2 GB, 20 GB, or 100 GB) plus monthly Etude AI credits. Cancel anytime.">Pick a plan</Title>
-        <div className="mt-5">
-          <AppStorePlans productIds={appleProducts} onActive={() => { window.dispatchEvent(new Event(ACCOUNT_EVENT)); onDone("finish in Settings"); }} />
-        </div>
-        <Foot ghost={<Ghost onClick={() => onDone("not active")}>Not now</Ghost>} />
-      </>
-    );
-  if (stage === "plan" && !canShowPurchases()) return <NativePlanGate onCheck={() => void run(afterSignIn)} error={error} />;
-
-  if (stage === "plan") {
-    const tiers: { id: SyncTier; title: string; quota: string; credits: string; monthly: number; yearly: number }[] = [
-      { id: "basic", title: "Basic", quota: "2 GB", credits: "5,000 AI credits/mo", monthly: 5, yearly: 40 },
-      { id: "plus", title: "Plus", quota: "20 GB", credits: "20,000 AI credits/mo", monthly: 10, yearly: 80 },
-      { id: "max", title: "Max", quota: "100 GB", credits: "60,000 AI credits/mo", monthly: 20, yearly: 160 },
-    ];
-    return (
-      <>
-        <Title eyebrow="Etude Sync" lead="Encrypted storage plus monthly Etude AI credits. Cancel anytime.">Pick a plan</Title>
-        <div className="mt-4 inline-flex rounded-lg border bg-muted/40 p-0.5 text-xs" role="radiogroup" aria-label="Billing interval">
-          <button type="button" role="radio" aria-checked={plan === "yearly"} onClick={() => setPlan("yearly")} className={cn("rounded-md px-3 py-1.5 font-medium transition-colors", plan === "yearly" ? "bg-background text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground")}>
-            Yearly · save 33%
-          </button>
-          <button type="button" role="radio" aria-checked={plan === "monthly"} onClick={() => setPlan("monthly")} className={cn("rounded-md px-3 py-1.5 font-medium transition-colors", plan === "monthly" ? "bg-background text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground")}>
-            Monthly
-          </button>
-        </div>
-        <Options role="radiogroup">
-          {tiers.map((t) => {
-            const price = plan === "yearly" ? `US$${t.yearly}/yr` : `US$${t.monthly}/mo`;
-            const hint = plan === "yearly" ? `${t.quota} · ${t.credits} · US$${(t.yearly / 12).toFixed(2)}/mo` : `${t.quota} · ${t.credits}`;
-            return <Option key={t.id} kind="radio" icon={plan === "yearly" ? CalendarDays : CalendarClock} title={`${t.title} · ${price}`} hint={hint} selected={tier === t.id} onClick={() => setTier(t.id)} />;
-          })}
-        </Options>
-        <Note>Checkout opens in Polar (our payment provider). Come back here when it's done.</Note>
-        {error && <Problem>{error}</Problem>}
-        <Foot ghost={<Ghost onClick={() => onDone("subscribe later")}>Later</Ghost>}>
-          <Primary busy={busy} onClick={() => void run(async () => {
-            const { url, opened } = await openOutsideAsync(async () => (await account.checkout(plan, tier)).url);
-            setCheckoutUrl(url);
-            setBlocked(!opened);
-            onStage("waiting");
-          })}>Subscribe</Primary>
-        </Foot>
-      </>
-    );
-  }
-
   return (
     <>
-      <Title eyebrow="Etude Sync" lead={blocked ? "Your browser blocked the checkout tab. Open it below to finish payment." : "Finish the payment in the browser. This page moves on by itself once Sync is active."}>Waiting for the payment</Title>
-      <div className="mt-6 flex flex-wrap items-center gap-3 text-[14px] text-muted-foreground">
-        <Loader2 className="size-4 animate-spin" /> Checking every few seconds…
-        {checkoutUrl && (
-          <a href={checkoutUrl} target="_blank" rel="noopener noreferrer" data-checkout-link className="inline-flex items-center gap-1.5 font-medium text-foreground underline underline-offset-4 hover:opacity-80">
-            Open checkout
-          </a>
-        )}
-      </div>
+      <Title eyebrow="Etude account" lead={<>Sent to <span className="text-foreground">{email.trim()}</span>. It works for 15 minutes.</>}>Enter the code</Title>
+      <form id="ob-code" className="mt-5" onSubmit={(e) => (e.preventDefault(), void run(async () => {
+        if (!code.trim()) throw new Error("Enter the code from the email.");
+        const r = await postJson<{ secondStep?: { methods: string[] } }>("/api/sync/verify", { code: code.trim() });
+        if (r?.secondStep) return void (setSecond(r.secondStep.methods), setCode(""));
+        await afterSignIn();
+      }))}>
+        <Input autoFocus inputMode="numeric" autoComplete="one-time-code" spellCheck={false} value={code} onChange={(e) => setCode(e.target.value)} placeholder="6-digit code" aria-label="Sign-in code" className={cn(fieldClass, "text-center font-mono text-[18px] tracking-[0.35em] placeholder:font-sans placeholder:text-[15px] placeholder:tracking-normal md:text-[18px]")} />
+      </form>
       {error && <Problem>{error}</Problem>}
-      <Foot ghost={<Ghost onClick={() => (setBlocked(false), onStage("plan", true))}>Back to plans</Ghost>}>
-        <Primary onClick={() => void run(async () => {
-          const a = await account.status();
-          if (a.me?.sync.active) onDone("finish in Settings");
-          else throw new Error("Sync isn't active yet. If you paid, give it a few seconds.");
-        })} busy={busy}>I've paid</Primary>
+      <Foot ghost={<Ghost onClick={() => void run(async () => void (await postJson("/api/sync/signin", { email: email.trim() })))}>Send again</Ghost>}>
+        <Primary form="ob-code" busy={busy} disabled={!code.trim()}>Verify</Primary>
       </Foot>
-    </>
-  );
-}
-
-function NativePlanGate({ onCheck, error }: { onCheck(): void; error: string | null }) {
-  const checked = useRef(false);
-  useEffect(() => {
-    if (checked.current) return;
-    checked.current = true;
-    onCheck();
-  }, [onCheck]);
-  return (
-    <>
-      <Title eyebrow="Etude Sync">Etude Sync</Title>
-      {error ? <Problem>{error}</Problem> : <div className="mt-6 flex items-center gap-3 text-[14px] text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Checking your account…</div>}
-      <Foot />
     </>
   );
 }

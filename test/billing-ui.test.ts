@@ -24,16 +24,16 @@ test("Manage subscription: only a website (Polar) subscription has a portal", ()
   // A server from before App Store support sends no source; everything there was Polar.
   assert.equal(hasWebPortal({ status: "active" }), true);
   assert.equal(hasWebPortal(null), false);
-  assert.match(sync, /purchases && hasWebPortal\(b\) &&/);
+  assert.match(sync, /purchases && hasWebPortal\(b\)/);
   assert.equal(storeSource({ source: "manual" }), null);
   assert.match(storeSource({ source: "apple" }) ?? "", /Apple account/);
 });
 
-test("Checkout flow: opens tab synchronously via openOutsideAsync and renders a fallback checkout link", () => {
+test("Checkout flow: opens tab synchronously via openOutsideAsync in Settings and keeps subscriptions out of onboarding", () => {
   const onboarding = readFileSync(new URL("../web/src/components/onboarding.tsx", import.meta.url), "utf8");
   assert.match(sync, /openOutsideAsync\(/);
   assert.match(sync, /data-checkout-link/);
   assert.match(sync, /canShowPurchases\(\)[\s\S]{0,200}US\$5\/month or US\$40\/year/);
-  assert.match(onboarding, /openOutsideAsync\(/);
-  assert.match(onboarding, /data-checkout-link/);
+  assert.doesNotMatch(onboarding, /account\.checkout\(/);
+  assert.doesNotMatch(onboarding, /AppStorePlans/);
 });

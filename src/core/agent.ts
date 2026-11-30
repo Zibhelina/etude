@@ -18,13 +18,64 @@ import type { Etude } from "./engine.ts";
 import { personaPrompt } from "./minimi.ts";
 import { acpAvailable, type AcpAgentDef } from "./acp-agents.ts";
 import { harnessesOf, HERMES_PROFILE, MINIMI_PROFILE_ID, viaOf, type AgentProfile, type ExternalVia } from "./agent-profiles.ts";
-import type { AcpBackgroundTask, AcpConfigOption, AcpConnection, AcpPermissionOutcome, AcpPermissionRequest, AcpPool } from "./acp.ts";
+import type { AcpConfigOption, AcpConnection, AcpPermissionOutcome, AcpPermissionRequest, AcpPool } from "./acp.ts";
 import { keepShown, localPath, showGuide, shownRefs, SHOW_MIME } from "./agent-show.ts";
+import {
+  AgentError,
+  AGENT_PERMISSIONS,
+  type AgentEvent,
+  type AgentItem,
+  type AgentMessage,
+  type AgentPermission,
+  type AssistantContent,
+  type AttachmentMeta,
+  type BackgroundTask,
+  type ChatControls,
+  type ContextUse,
+  type Conversation,
+  type LookResult,
+  type ModelGroup,
+  type ScreenView,
+  type SendInput,
+  type UserContent,
+} from "./agent-types.ts";
+export { AgentError, AGENT_PERMISSIONS } from "./agent-types.ts";
+export type {
+  AgentEvent,
+  AgentItem,
+  AgentMessage,
+  AgentPermission,
+  AssistantContent,
+  AttachmentMeta,
+  BackgroundTask,
+  ChatControls,
+  ContextUse,
+  Conversation,
+  LookResult,
+  ModelChoice,
+  ModelGroup,
+  ScreenView,
+  SendInput,
+  UserContent,
+} from "./agent-types.ts";
+import {
+  acpDangerous,
+  changeLabel,
+  commandLine,
+  consequence,
+  formatTranscript,
+  lastPart,
+  packDeck,
+  permissionText,
+  splitArgs,
+  steerNote,
+  truncate,
+} from "./agent-labels.ts";
+export { acpDangerous, changeLabel, cleanView, commandLine, consequence, packDeck } from "./agent-labels.ts";
+import { changedSinceSnapshot, createSnapshot, restoreSnapshot } from "./agent-snapshots.ts";
 
 export const AGENT_MAX_TOOL_CALLS = 25;
 export const AGENT_MAX_ATTACHMENT_BYTES = 50 * 1024 * 1024;
-const KEEP_SNAPSHOTS = 10;
-const OUTPUT_LIMIT = 6000;
 const CHUNK = 12000;
 /** Characters of attached text put straight into the user's message. */
 const INLINE_BUDGET = 24000;
@@ -33,167 +84,6 @@ const OPENROUTER_CHAT = "https://openrouter.ai/api/v1/chat/completions";
 /** Commands the agent may never run: they restart or replace things, or touch credentials (sign-in steps, two-step sign-in). */
 // `media prune` deletes files, which an undo (a database snapshot) can't bring back.
 export const AGENT_DENY = ["serve", "update", "mcp", "settings chatgpt login", "settings chatgpt logout", "settings chatgpt import", "settings key set", "settings key unset", "db restore", "market publish", "sync unlock", "sync verify", "sync second-factor", "sync protect", "sync unprotect", "account second-factor", "account authenticator", "account authenticator-confirm", "account authenticator-remove", "account two-factor-on", "account two-factor-off", "account recovery-codes", "media prune", "agent"];
-
-export class AgentError extends Error {
-  status: number;
-  /** "ai_consent": the message would go to `provider`, which the person hasn't agreed to (the iPhone app). */
-  code?: string;
-  provider?: string;
-  constructor(message: string, status = 400) {
-    super(message);
-    this.status = status;
-  }
-}
-
-// ------------------------------------------------------------------ types
-
-export interface AttachmentMeta {
-  id: string;
-  name: string;
-  kind: "image" | "pdf" | "text" | "anki" | "file";
-  mime: string;
-  bytes: number;
-  pages?: number;
-  path: string;
-  /** For images: the media URL in the collection. */
-  url?: string;
-}
-
-export type AgentItem =
-  | { type: "text"; text: string }
-  | {
-      type: "tool";
-      id: string;
-      tool: string;
-      /** `etude …` command line, or the tool's arguments for the other tools. */
-      label: string;
-      argv?: string[];
-      status: "running" | "done" | "error" | "denied" | "waiting";
-      exit?: number;
-      output?: string;
-      writes?: boolean;
-      preview?: string;
-      /** Confirmations: the consequence in plain words, and the name of the action ("Delete deck"). */
-      summary?: string;
-      action?: string;
-      /** The name in the summary to set off (the deck, theme or type). */
-      target?: string;
-      /** Successful writes: a few words on what changed ("created deck Week 3"), for the Undo button. */
-      change?: string;
-      /** A look-up (help); the panel doesn't list it. */
-      lookup?: boolean;
-      /** An external agent asking permission: its own choices, shown as buttons. */
-      options?: { id: string; name: string; kind: string }[];
-      /** The option the user picked. */
-      chose?: string;
-    }
-  | { type: "ui"; action: string; path?: string }
-  /** Words (and files) the user sent while the reply was being written (Steer), where they landed in it. */
-  | { type: "steer"; text: string; attachments?: Omit<AttachmentMeta, "path">[] }
-  /** What the model thought before answering or between steps, when it shares that; `ms` is how long it took. */
-  | { type: "thought"; text: string; ms: number };
-
-/** How full the context window is: tokens held, and the window's size when the agent says it. */
-export interface ContextUse {
-  used: number;
-  size: number | null;
-}
-
-/** A chat's pickers besides who it's with: the model, the reasoning effort, the speed. */
-export interface ChatControls {
-  controls: AcpConfigOption[];
-  usage?: ContextUse;
-  /** False when these are what the agent offered last time, not this chat's open session. */
-  live: boolean;
-}
-
-export interface UserContent {
-  text: string;
-  attachments: Omit<AttachmentMeta, "path">[];
-}
-
-export interface AssistantContent {
-  text: string;
-  items: AgentItem[];
-  /** The model-level messages this turn produced (tool calls and their results), replayed on later turns. */
-  llm: LlmMessage[];
-  model: string;
-  ms: number;
-  error?: string;
-  stopped?: boolean;
-  /** The server closed (a restart, an update) before the reply finished: this is as far as it got. */
-  cut?: boolean;
-  changed: boolean;
-  /** What this reply changed, in a few words each. */
-  changes?: string[];
-  /** The model ref the reply used (`chatgpt:gpt-6.1-sol`), for showing its display name. */
-  modelRef?: string;
-  /** The context window after this reply. */
-  usage?: ContextUse;
-  /** Files on this computer the reply showed, as written → the copy kept with the chat (agent-show.ts). */
-  shown?: Record<string, string>;
-}
-
-export interface AgentMessage {
-  id: number;
-  conversationId: string;
-  role: "user" | "assistant";
-  content: UserContent | AssistantContent;
-  created: string;
-  snapshot: string | null;
-  undone: boolean;
-  canUndo: boolean;
-}
-
-export interface Conversation {
-  id: string;
-  title: string;
-  /** False once the user named it; auto titles stop then. */
-  autoTitle: boolean;
-  model: string | null;
-  created: string;
-  updated: string;
-  /** The external agent's session id (ACP), when an agent answered in this chat. */
-  acpSession?: string;
-  /** Pinned to the top of the chat list. */
-  pinned?: boolean;
-  /** The agent profile the chat is with. Chats from before profiles are Minimi's. */
-  profile: string;
-}
-
-export type BackgroundTask = AcpBackgroundTask;
-
-export type AgentEvent =
-  | { type: "steer"; text: string; attachments?: Omit<AttachmentMeta, "path">[] }
-  | { type: "start"; turnId: string; conversation: Conversation; userMessage: AgentMessage }
-  | { type: "text"; delta: string }
-  | { type: "tool_start"; item: AgentItem & { type: "tool" } }
-  | { type: "tool_end"; item: AgentItem & { type: "tool" } }
-  | { type: "confirm"; item: AgentItem & { type: "tool" } }
-  | { type: "ui"; action: string; path?: string }
-  | { type: "changed" }
-  | { type: "title"; conversation: Conversation }
-  | { type: "done"; message: AgentMessage }
-  | { type: "error"; error: string }
-  | { type: "thought"; delta: string; ms: number }
-  | { type: "usage"; usage: ContextUse }
-  | { type: "controls"; controls: ChatControls }
-  | { type: "tasks"; tasks: BackgroundTask[] }
-  /** The model asked to see the screen: the app answers with POST /api/agent/turns/:turn/look. */
-  | { type: "look"; id: string; mode: "text" | "image" };
-
-export interface ModelChoice {
-  ref: string;
-  name: string;
-  vision?: boolean;
-}
-
-export interface ModelGroup {
-  provider: "etude" | "chatgpt" | "openrouter" | "custom" | "agent";
-  label: string;
-  models: ModelChoice[];
-  error?: string;
-}
 
 // ------------------------------------------------------------------ store
 
@@ -313,49 +203,10 @@ const ROUTES = ["/", "/deck", "/browse", "/types", "/market", "/stats", "/agenda
 const SCREEN_TOOLS = new Set(["read_screen", "screenshot"]);
 /** How long the app gets to answer a look before the tool gives up. */
 const LOOK_TIMEOUT_MS = 12_000;
-const VIEW_LINES = 24;
 /** A screenshot is a JPEG data URL; past this it's refused (about 3 MB). */
 const MAX_SHOT_CHARS = 4_000_000;
 const SHOT_NOTE = "(The screenshot of the Etude window you asked for.)";
-const VIEW_LINE_CHARS = 400;
-const SELECTION_CHARS = 2000;
 const SCREEN_TEXT_CHARS = 12_000;
-
-/** What the app says is on screen, sent with every message: the route, a few lines about what's open, the selected text. */
-export interface ScreenView {
-  path?: string;
-  lines?: string[];
-  selection?: string;
-}
-
-/** The app's answer to a look: the visible text, or a picture of the window. */
-export interface LookResult {
-  text?: string;
-  image?: string;
-  width?: number;
-  height?: number;
-  error?: string;
-}
-
-/** A view from the app, cut to size: it goes into the prompt on every turn. */
-export function cleanView(v: unknown): ScreenView | undefined {
-  if (!v || typeof v !== "object") return undefined;
-  const o = v as Record<string, unknown>;
-  const out: ScreenView = {};
-  if (typeof o.path === "string") out.path = o.path.slice(0, 500);
-  if (Array.isArray(o.lines)) out.lines = o.lines.filter((l) => typeof l === "string" && l.trim()).slice(0, VIEW_LINES).map((l) => (l as string).replace(/\s+/g, " ").trim().slice(0, VIEW_LINE_CHARS));
-  if (typeof o.selection === "string" && o.selection.trim()) out.selection = o.selection.trim().slice(0, SELECTION_CHARS);
-  return out;
-}
-
-function quote(a: string) {
-  return /^[\w@%+=:,./-]+$/.test(a) ? a : `"${a.replace(/(["\\$`])/g, "\\$1")}"`;
-}
-export const commandLine = (argv: string[]) => ["etude", ...argv.map(quote)].join(" ");
-
-function truncate(s: string, n = OUTPUT_LIMIT) {
-  return s.length > n ? `${s.slice(0, n)}\n… (${s.length - n} more characters cut)` : s;
-}
 
 // --------------------------------------------------------- attachments
 
@@ -386,40 +237,6 @@ interface PendingConfirm {
   resolve(allow: boolean, optionId?: string): void;
 }
 
-/** How much the assistant asks before it acts: before every change, only before what could do harm, or never. */
-export type AgentPermission = "ask" | "dangerous" | "allow";
-export const AGENT_PERMISSIONS: AgentPermission[] = ["ask", "dangerous", "allow"];
-
-/** Kinds of step an external agent may ask about that don't count as dangerous: looking, and editing files. */
-const ACP_SAFE_KINDS = new Set(["read", "search", "fetch", "think", "edit", "move", "switch_mode"]);
-/** Files worth a question even when edits go through: keys, secrets, a repository's insides. */
-const SENSITIVE_PATH = /(^|[\\/])(\.git|\.ssh|\.gnupg|\.aws)([\\/]|$)|(^|[\\/])(\.env(\.[\w.-]+)?|id_rsa|id_ed25519|credentials(\.json)?|\.netrc)$/i;
-
-/** True when an external agent's request is for something that could do harm: a command, a delete, an unknown step, or an edit to a sensitive file. */
-/** The words a permission request carries: its text content, else its title. */
-function permissionText(req: AcpPermissionRequest): string {
-  const parts = (req.toolCall?.content ?? []).map((c: any) => (c?.type === "content" ? c.content?.text : c?.text)).filter((t): t is string => typeof t === "string" && !!t.trim());
-  return (parts.join("\n\n") || String(req.toolCall?.title ?? "")).trim();
-}
-
-export function acpDangerous(toolCall: AcpPermissionRequest["toolCall"] | undefined): boolean {
-  const kind = String(toolCall?.kind ?? "");
-  if (!ACP_SAFE_KINDS.has(kind)) return true;
-  const tc = (toolCall ?? {}) as any;
-  const raw = tc.rawInput && typeof tc.rawInput === "object" ? tc.rawInput : {};
-  const paths: string[] = [
-    ...(Array.isArray(tc.locations) ? tc.locations.map((l: any) => l?.path) : []),
-    ...(Array.isArray(tc.content) ? tc.content.map((c: any) => c?.path) : []),
-    raw.path,
-    raw.file_path,
-    raw.destination,
-  ].filter((x): x is string => typeof x === "string");
-  return paths.some((x) => SENSITIVE_PATH.test(x));
-}
-
-/** How words sent mid-reply reach a model that Etude runs itself. */
-const steerNote = (words: string[]) => `(The user sent this while you were working. It has the same weight as their request: adjust what you're doing.)${words.length ? `\n${words.join("\n")}` : ""}`;
-
 interface Turn {
   id: string;
   /** Hands words to the turn while it runs; false when they couldn't be taken. Unset until the turn can take them. */
@@ -442,22 +259,6 @@ interface TurnStream {
   log: AgentEvent[];
   subs: Set<(e: AgentEvent) => void>;
   over: boolean;
-}
-
-export interface SendInput {
-  text: string;
-  attachments?: string[];
-  model?: string | null;
-  /** Context from the app: the page the user is on. */
-  page?: string;
-  /** What's open on that page (tabs, the card, the selection). Set only by the app, so the screen tools exist only then. */
-  view?: ScreenView;
-  /** Picks made before the chat's session existed (an external agent's model, effort, speed): set before the message goes. */
-  controls?: Record<string, string>;
-  /** Reasoning effort for this message, for a chat with a model. */
-  effort?: AgentEffort;
-  /** Approve every confirmation without asking (CLI --yes). */
-  autoConfirm?: boolean | "deny";
 }
 
 const agents = new WeakMap<Etude, Agent>();
@@ -1139,16 +940,7 @@ export class Agent {
   // ------------------------------------------------------------ snapshots
 
   private snapshot(convId: string): string {
-    mkdirSync(this.snapshotDir, { recursive: true });
-    const file = join(this.snapshotDir, `${new Date().toISOString().replace(/[:.]/g, "-")}-${convId}-${randomUUID().slice(0, 4)}.db`);
-    const sql = this.etude.db.sql;
-    if (sql.serialize) writeFileSync(file, sql.serialize());
-    else sql.exec(`VACUUM INTO '${file.replace(/'/g, "''")}'`);
-    const all = readdirSync(this.snapshotDir)
-      .filter((f) => f.endsWith(".db"))
-      .sort();
-    for (const f of all.slice(0, Math.max(0, all.length - KEEP_SNAPSHOTS))) rmSync(join(this.snapshotDir, f), { force: true });
-    return file;
+    return createSnapshot(this.etude.db.sql, this.snapshotDir, convId);
   }
 
   /**
@@ -1157,81 +949,12 @@ export class Agent {
    * query-planner statistics (sqlite_stat1) while only reading.
    */
   changedSince(file: string): boolean {
-    if (!existsSync(file)) return true;
-    const db = this.etude.db.sql;
-    if (db.attachImage) db.attachImage("snapcmp", new Uint8Array(readFileSync(file)));
-    else db.exec(`ATTACH DATABASE '${file.replace(/'/g, "''")}' AS snapcmp`);
-    try {
-      const names = (s: string) => (db.prepare(`SELECT name FROM ${s}.sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'agent_%' AND name NOT LIKE 'sync_%'`).all() as { name: string }[]).map((r) => r.name);
-      const main = names("main");
-      const snap = new Set(names("snapcmp"));
-      if (main.length !== snap.size || main.some((t) => !snap.has(t))) return true;
-      for (const t of main) {
-        const cols = (s: string) => (db.prepare(`PRAGMA ${s}.table_info("${t}")`).all() as { name: string }[]).map((c) => `"${c.name}"`).join(", ");
-        const c = cols("main");
-        if (c !== cols("snapcmp")) return true;
-        const q = `SELECT EXISTS (SELECT ${c} FROM main."${t}" EXCEPT SELECT ${c} FROM snapcmp."${t}") OR EXISTS (SELECT ${c} FROM snapcmp."${t}" EXCEPT SELECT ${c} FROM main."${t}") AS d`;
-        if ((db.prepare(q).get() as { d: number }).d) return true;
-      }
-      return false;
-    } finally {
-      db.exec("DETACH DATABASE snapcmp");
-    }
+    return changedSinceSnapshot(this.etude.db.sql, file);
   }
 
   /** Copies every table back from a snapshot, on the open connection. */
   private restore(file: string) {
-    const sync = this.etude.db.get("SELECT 1 FROM sqlite_master WHERE name='sync_meta'");
-    if (sync) {
-      const raw = this.etude.db.get("SELECT value FROM sync_meta WHERE key='config'")?.value;
-      let enabled = false;
-      if (raw) {
-        try {
-          enabled = JSON.parse(String(raw))?.enabled === true;
-        } catch {}
-      }
-      if (enabled) throw new AgentError("Snapshot undo is unavailable in a synced collection. Edit the affected items to reverse the change.", 409);
-    }
-    const db = this.etude.db.sql;
-    if (db.attachImage) db.attachImage("snap", new Uint8Array(readFileSync(file)));
-    else db.exec(`ATTACH DATABASE '${file.replace(/'/g, "''")}' AS snap`);
-    try {
-      const mainTables = (db.prepare("SELECT name FROM main.sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all() as { name: string }[]).map((r) => r.name);
-      const snapTables = new Set((db.prepare("SELECT name FROM snap.sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all() as { name: string }[]).map((r) => r.name));
-      db.exec("PRAGMA foreign_keys = OFF");
-      let inTx = false;
-      try {
-        db.exec("BEGIN IMMEDIATE");
-        inTx = true;
-        for (const t of mainTables) {
-          if (t.startsWith("agent_") || t.startsWith("sync_")) continue;
-          db.exec(`DELETE FROM main."${t}"`);
-          if (!snapTables.has(t)) continue;
-          const cols = (db.prepare(`PRAGMA snap.table_info("${t}")`).all() as { name: string }[]).map((c) => `"${c.name}"`);
-          const mainCols = new Set((db.prepare(`PRAGMA main.table_info("${t}")`).all() as { name: string }[]).map((c) => `"${c.name}"`));
-          const shared = cols.filter((c) => mainCols.has(c)).join(", ");
-          db.exec(`INSERT INTO main."${t}" (${shared}) SELECT ${shared} FROM snap."${t}"`);
-        }
-        db.exec("COMMIT");
-        inTx = false;
-      } catch (e) {
-        if (inTx) {
-          try {
-            db.exec("ROLLBACK");
-          } catch {}
-        }
-        throw e;
-      } finally {
-        try {
-          db.exec("PRAGMA foreign_keys = ON");
-        } catch {}
-      }
-    } finally {
-      try {
-        db.exec("DETACH DATABASE snap");
-      } catch {}
-    }
-    this.etude.invalidateCaches();
+    restoreSnapshot(this.etude.db, file, () => this.etude.invalidateCaches());
   }
 
   /** Puts the collection back as it was before an assistant turn. Later turns' changes go too. */
@@ -1872,18 +1595,7 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
 
   /** The chat so far as text for an agent that starts a new session in it: the newest messages, up to about 60k characters. */
   private transcript(earlier: LlmMessage[], who: string): string {
-    const lines: string[] = [];
-    let size = 0;
-    for (let i = earlier.length - 1; i >= 0; i--) {
-      const m = earlier[i];
-      if ((m.role !== "user" && m.role !== "assistant") || typeof m.content !== "string" || !m.content.trim()) continue;
-      const line = `${m.role === "user" ? "User" : who}: ${m.content.trim()}`;
-      if (size + line.length > 60_000 && lines.length) break;
-      lines.unshift(line.length > 60_000 ? line.slice(0, 60_000) + " …" : line);
-      size += line.length;
-    }
-    if (!lines.length) return "";
-    return `<earlier-in-this-chat>\nThis chat already has messages from before this session (with you as ${who}, possibly in another harness or model). Here they are, oldest first, so you can continue from them:\n\n${lines.join("\n\n")}\n</earlier-in-this-chat>`;
+    return formatTranscript(earlier, who);
   }
 
   /** One turn with an external agent over ACP. Text and tool steps stream into `items`; writes it makes through `etude mcp` mark the reply as changed. */
@@ -2591,14 +2303,6 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
   }
 }
 
-function splitArgs(s: string): string[] {
-  const out: string[] = [];
-  const re = /"((?:\\.|[^"\\])*)"|'([^']*)'|(\S+)/g;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(s))) out.push(m[1] !== undefined ? m[1].replace(/\\(.)/g, "$1") : (m[2] ?? m[3]));
-  return out;
-}
-
 /** The catalog search behind etude_help. */
 export async function helpText(query: string): Promise<string> {
   const { COMMANDS, GROUPS, flagsOf } = await import("../cli/registry.ts");
@@ -2650,173 +2354,4 @@ export async function helpText(query: string): Promise<string> {
 
 export function copyAttachment(src: string, dest: string) {
   copyFileSync(src, dest);
-}
-
-// ------------------------------------------------------------ plain words
-
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const positional = (argv: string[], words: number, i = 0) => argv.slice(words).filter((a) => !a.startsWith("-"))[i];
-const lastPart = (deck: string) => deck.split("::").pop() ?? deck;
-const short = (s: string, n = 40) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
-
-/** Items, cards and reviews in a set of items (`where` filters `items i`). */
-function itemCounts(e: Etude, where: string, ...params: (string | number)[]) {
-  const ids = (e.db.all(`SELECT i.id FROM items i WHERE ${where}`, ...params) as { id: string }[]).map((r) => r.id);
-  if (!ids.length) return { items: 0, cards: 0, reviews: 0 };
-  const ph = ids.map(() => "?").join(",");
-  const cards = (e.db.get(`SELECT COUNT(*) AS n FROM cards WHERE item_id IN (${ph})`, ...ids) as { n: number }).n;
-  const reviews = (e.db.get(`SELECT COUNT(*) AS n FROM reviews r JOIN cards c ON c.id = r.card_id WHERE c.item_id IN (${ph})`, ...ids) as { n: number }).n;
-  return { items: ids.length, cards, reviews };
-}
-
-/** The consequence of a destructive command in plain words, and a name for its button. */
-export function consequence(e: Etude, name: string, argv: string[], dry: any, failure: string | null): { summary: string; action: string; target?: string } {
-  const words = name.split(" ").length;
-  const arg = positional(argv, words) ?? "";
-  try {
-    if (failure) {
-      let msg = failure;
-      try {
-        msg = JSON.parse(failure).error ?? failure;
-      } catch {}
-      return { summary: `This will fail: ${String(msg).replace(/^error:\s*/i, "")}`, action: "Run anyway" };
-    }
-    switch (name) {
-      case "deck delete": {
-        const deleted: string[] = Array.isArray(dry?.deleted) ? dry.deleted : [arg];
-        const deck = deleted[0] ?? arg;
-        const like = deck.replace(/[\\%_]/g, "\\$&") + "::%";
-        const c = itemCounts(e, "i.deck_id IN (SELECT id FROM decks WHERE name = ? OR name LIKE ? ESCAPE '\\')", deck, like);
-        const subs = Math.max(0, deleted.length - 1);
-        return { summary: `Deletes deck ${deck}: ${plural(c.cards, "card")}, ${plural(subs, "subdeck")}, ${plural(c.reviews, "review")}.`, action: "Delete deck", target: deck };
-      }
-      case "item delete": {
-        const ids: string[] = Array.isArray(dry?.ids) ? dry.ids : [];
-        if (!ids.length) return { summary: "Deletes nothing: no item matches.", action: "Delete items" };
-        const c = itemCounts(e, `i.id IN (${ids.map(() => "?").join(",")})`, ...ids);
-        return {
-          summary: `Deletes ${plural(ids.length, "item")} for good, with ${plural(c.cards, "card")} and ${plural(c.reviews, "review")} of history.`,
-          action: ids.length === 1 ? "Delete item" : `Delete ${ids.length} items`,
-        };
-      }
-      case "theme delete": {
-        const t = e.listThemes().find((x) => x.id === arg);
-        return { summary: `Deletes the custom theme ${t?.name ?? arg}${t?.selected ? ". It's in use, so the app goes back to System" : ""}.`, action: "Delete theme", target: t?.name ?? arg };
-      }
-      case "type delete": {
-        let n = arg;
-        try {
-          n = e.type(arg).name;
-        } catch {}
-        if (argv.includes("--items")) {
-          const u = e.typeUsage(arg);
-          if (u.items)
-            return {
-              summary: `Deletes the card type ${n} and its ${plural(u.items, "item")}${u.archived ? ` (${u.archived} archived)` : ""}, with ${plural(u.cards, "card")} and ${plural(u.reviews, "review")} of history.`,
-              action: "Delete type and items",
-              target: n,
-            };
-        }
-        return { summary: `Deletes the card type ${n}. No items use it.`, action: "Delete type", target: n };
-      }
-      case "type reset":
-        return { summary: `Puts the built-in type ${arg} back to the shipped version; your edits to it are lost.`, action: "Reset type" };
-      case "type folder delete": {
-        const moved = Array.isArray(dry?.moved) ? dry.moved.length : 0;
-        return { summary: `Deletes the folder ${arg}${moved ? `; its ${plural(moved, "type")} move up a level` : ""}. Types aren't deleted.`, action: "Delete folder" };
-      }
-      case "preset delete":
-        return { summary: `Deletes the preset ${arg}. No deck uses it.`, action: "Delete preset" };
-      case "scheduler delete":
-        return { summary: `Deletes the scheduler ${arg}. No deck or preset uses it.`, action: "Delete scheduler" };
-      case "scheduler reset":
-        return { summary: `Puts the built-in scheduler ${arg} back to the shipped version; your edits to it are lost.`, action: "Reset scheduler" };
-      case "card prune": {
-        const n = Number(dry?.cards ?? 0);
-        if (!n) return { summary: "Deletes nothing: no card is on a face its type no longer makes.", action: "Delete cards" };
-        return { summary: `Deletes ${plural(n, "card")} on faces their types no longer make, with ${plural(Number(dry?.reviews ?? 0), "review")} of history.`, action: n === 1 ? "Delete card" : `Delete ${n} cards` };
-      }
-    }
-  } catch {}
-  const verb = name.split(" ").pop() ?? "run";
-  return { summary: `Runs etude ${name}${arg ? ` on ${arg}` : ""}.`, action: verb[0].toUpperCase() + verb.slice(1) };
-}
-
-/** A few words on what a successful write changed, for "Undo: …". */
-export function changeLabel(name: string, argv: string[], out: any, stdin = ""): string | null {
-  const words = name.split(" ").length;
-  const a0 = positional(argv, words, 0) ?? "";
-  const flag = (f: string) => {
-    const i = argv.indexOf(`--${f}`);
-    return i >= 0 ? argv[i + 1] : undefined;
-  };
-  switch (name) {
-    case "theme set":
-    case "theme create":
-    case "theme edit":
-    case "theme import":
-      return "theme change";
-    case "market install": {
-      const kind = out?.entry?.kind;
-      const n = short(out?.entry?.name ?? a0);
-      return kind === "theme" ? "theme change" : kind === "deck" ? `installed deck ${n}` : kind === "type" ? `installed type ${n}` : `installed ${n}`;
-    }
-    case "deck create":
-      return `created deck ${short(lastPart(a0))}`;
-    case "deck rename":
-      return `renamed ${short(lastPart(a0))}`;
-    case "deck move":
-      return `moved ${short(lastPart(a0))}`;
-    case "deck delete":
-      return `deleted deck ${short(lastPart(a0))}`;
-    case "deck archive":
-      return `archived ${short(lastPart(a0))}`;
-    case "deck unarchive":
-      return `unarchived ${short(lastPart(a0))}`;
-    case "pack import":
-    case "anki import": {
-      const reports: any[] = Array.isArray(out) ? out : out ? [out] : [];
-      const created = reports.reduce((n, r) => n + (r?.items?.created ?? 0), 0);
-      const updated = reports.reduce((n, r) => n + (r?.items?.updated ?? 0), 0);
-      const deck = packDeck(stdin);
-      if (deck && created && !updated) return `added ${plural(created, "card")} to ${short(lastPart(deck))}`;
-      if (created && !updated) return `created ${plural(created, "card")}`;
-      if (updated && !created) return `updated ${plural(updated, "card")}`;
-      return created || updated ? `added ${created}, updated ${updated} cards` : "imported a pack";
-    }
-    case "item add":
-      return `added a card${flag("deck") ? ` to ${short(lastPart(flag("deck")!))}` : ""}`;
-    case "item edit":
-      return `edited a card`;
-    case "item move":
-      return `moved ${plural(out?.count ?? 0, "item")}`;
-    case "item delete":
-      return `deleted ${plural(out?.count ?? 0, "item")}`;
-    case "item tag":
-      return `tagged ${plural(out?.count ?? 0, "item")}`;
-    case "item untag":
-      return `untagged ${plural(out?.count ?? 0, "item")}`;
-    case "tag rename":
-      return `renamed tag ${short(a0, 24)}`;
-    case "media add":
-      return "added media";
-  }
-  const [g, v] = name.split(" ");
-  return v ? `${v} ${g}` : name;
-}
-
-/** The deck a pack's items go to: the one deck, or the deepest deck they share. Empty when none. */
-export function packDeck(stdin: string): string {
-  try {
-    const pack = stdin ? JSON.parse(stdin) : null;
-    const names: string[] = [...new Set<string>((pack?.items ?? []).map((i: any) => String(i?.deck ?? "")).filter(Boolean))];
-    if (names.length === 1) return names[0];
-    if (!names.length) return "";
-    const parts = names.map((n) => n.split("::"));
-    const common: string[] = [];
-    for (let k = 0; parts.every((p) => p[k] !== undefined && p[k] === parts[0][k]); k++) common.push(parts[0][k]);
-    return common.join("::");
-  } catch {
-    return "";
-  }
 }

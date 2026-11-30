@@ -1,14 +1,13 @@
 // The engine: one object that owns the database and every operation on it.
 // The HTTP server and the CLI are thin layers over this class.
-import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, readFileSync } from "node:fs";
 import { Notes } from "./notes.ts";
 import { Folders } from "./folders.ts";
 import { buildAgenda, type Agenda } from "./agenda.ts";
 import { FolderFiles } from "./sync/folder-files.ts";
 import { installShareGuard } from "./share/local.ts";
-import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { homedir } from "node:os";
-import { basename, dirname, extname, join, relative, resolve, sep } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Db, type Row } from "./db.ts";
 import { EtudeError, deckIcon } from "./errors.ts";
@@ -19,7 +18,6 @@ import {
   type CardTypeDef,
   type Deck,
   type DeckHomeSpec,
-  type MetricSpec,
   type SchedulerDef,
   type Grade,
   type AdaptiveChoice,
@@ -74,17 +72,42 @@ import {
   type ChatGptStatus,
 } from "./chatgpt.ts";
 import { ACCENTS, BUILTIN_THEMES, DEFAULT_THEME, isAccent, MAX_CUSTOM_THEMES, ThemeError, builtinTheme, normalizeTheme, type Theme } from "./themes.ts";
-import { openPackage } from "./anki/package.ts";
-import { readCollection } from "./anki/collection.ts";
-import { convertCollection, type PlannedCard } from "./anki/convert.ts";
-import { collectFileNames, MAX_MEDIA_BYTES, mediaType } from "./media.ts";
-import { decodeAssets, hashBytes, type AssetInfo } from "./assets.ts";
-import { imagePixels, normalizeBoxes, OcclusionError } from "./occlusion.ts";
+import type { AssetInfo } from "./assets.ts";
 import { DEFAULT_PRIVACY, type Privacy } from "./telemetry.ts";
-import { mediaDeleted, muted } from "./sync/log.ts";
+import { muted } from "./sync/log.ts";
 import { MINIMI_FACE_DEFAULT, MINIMI_FACES, MINIMI_MAX, type MinimiFace } from "./minimi.ts";
 import { AvatarError, normalizeAvatar, type Avatar } from "./avatar.ts";
 import { BannerError, normalizeBanner, type Banner } from "./banner.ts";
+import {
+  addOcclusion as addOcclusionMedia,
+  deleteUnusedMedia as deleteUnusedMediaFiles,
+  importMedia as importMediaFile,
+  loadAnswerMedia,
+  mediaInUse as findMediaInUse,
+  readMediaFile as readStoredMediaFile,
+  storeAnswerMedia,
+  storeMedia as storeMediaFile,
+  unusedMedia as findUnusedMedia,
+  type MediaHost,
+} from "./engine-media.ts";
+import { archiveSummary as computeArchiveSummary, computeStats, type StatsHost } from "./engine-stats.ts";
+import {
+  assetsChanged,
+  assetsDiffer as typeAssetsDiffer,
+  exportPack as exportCollectionPack,
+  importAnki as importAnkiPackage,
+  importPack as importCollectionPack,
+  paidContent as computePaidContent,
+  splitAssets,
+  typeAsset as readTypeAsset,
+  typeAssetData as readTypeAssetData,
+  typeAssets as listTypeAssets,
+  unchangedDelta as unchangedAssetDelta,
+  writeAssets as writeTypeAssets,
+  type AssetDelta,
+  type PackHost,
+} from "./engine-packs.ts";
+export type { AssetDelta } from "./engine-packs.ts";
 
 /** The card columns a canonical replay computes; the rest of a card comes from its registers. */
 const REPLAY_FIELDS = ["state", "due", "stability", "difficulty", "elapsed_days", "scheduled_days", "reps", "lapses", "learning_steps", "last_review", "sched_state"];
@@ -473,6 +496,9 @@ export class Etude {
     return this.folderSyncStore!;
   }
   private readonly prereqs: Prereqs;
+  private readonly mediaHost: MediaHost;
+  private readonly statsHost: StatsHost;
+  private readonly packHost: PackHost;
 
   private constructor(db: Db, mediaDir: string, path: string, home: string) {
     this.db = db;
@@ -494,6 +520,46 @@ export class Etude {
       configFor: (deck) => this.configFor(deck),
       deckExists: (name) => !!db.get("SELECT 1 FROM decks WHERE name = ?", name),
     });
+    this.mediaHost = {
+      db,
+      mediaDir,
+      upsertItem: (input) => this.upsertItem(input),
+      mediaMentions: (needles, look) => this.folders.mediaMentions(needles, look),
+    };
+    this.statsHost = {
+      db,
+      dayStartHour: () => this.settings().dayStartHour,
+      dayStart: (at, hour) => this.dayStart(at, hour),
+      nextDayStart: (at, hour) => this.nextDayStart(at, hour),
+      orderedDecks: (includeArchived) => this.orderedDecks(includeArchived),
+      deckFromRow: (r) => this.deckFromRow(r),
+      configFor: (deck) => this.configFor(deck),
+      cardConfig: (deck, type) => this.cardConfig(deck, type),
+      scriptFor: (cfg) => this.scriptFor(cfg),
+      dueByDay: (deck, type, cache) => this.dueByDay(deck, type, cache),
+      type: (id) => this.type(id),
+      titleOf: (typeId, fields, opts) => this.titleOf(typeId, fields, opts),
+      scopeWhere: (scope) => this.scopeWhere(scope),
+    };
+    this.packHost = {
+      db,
+      mediaDir,
+      storeMedia: (name, data, opts) => this.storeMedia(name, data, opts),
+      saveScheduler: (def) => this.saveScheduler(def),
+      savePreset: (p) => this.savePreset(p),
+      preset: (id) => this.preset(id),
+      saveType: (def) => this.saveType(def),
+      saveTypeReport: (def) => this.saveTypeReport(def),
+      typeWithAssets: (id) => this.typeWithAssets(id),
+      typeSchedulerLayer: (typeId) => this.typeSchedulerLayer(typeId),
+      ensureDeck: (name) => this.ensureDeck(name),
+      deckRow: (nameOrId) => this.deckRow(nameOrId),
+      deckFromRow: (r) => this.deckFromRow(r),
+      updateDeck: (nameOrId, patch) => this.updateDeck(nameOrId, patch),
+      setTagMeta: (tag, meta) => this.setTagMeta(tag, meta),
+      upsertItem: (input, opts) => this.upsertItem(input, opts),
+      scopeWhere: (scope) => this.scopeWhere(scope),
+    };
   }
 
   static async open(path: string, opts: { builtinTypesDir?: string; builtinSchedulersDir?: string; home?: string; requireAiConsent?: boolean } = {}): Promise<Etude> {
@@ -581,33 +647,12 @@ export class Etude {
 
   /** A media file's bytes ("files/<sha>.<ext>"), or null when it isn't here or the path leaves the media folder. */
   readMediaFile(file: string): Uint8Array | null {
-    const full = resolve(this.mediaDir, file);
-    if (!full.startsWith(resolve(this.mediaDir) + sep) || !existsSync(full)) return null;
-    return readFileSync(full);
+    return readStoredMediaFile(this.mediaDir, file);
   }
 
   /** Copies media into the collection. Identical content shares one file. */
   storeMedia(name: string, data: Uint8Array, opts: { dryRun?: boolean } = {}) {
-    if (typeof name !== "string" || !name.trim()) throw new EtudeError("a media filename is required");
-    const type = mediaType(name);
-    if (!type) throw new EtudeError("unsupported media type; choose an image, audio, video or PDF file");
-    if (!data.byteLength) throw new EtudeError("the media file is empty");
-    if (data.byteLength > MAX_MEDIA_BYTES) throw new EtudeError("media files must be 100 MiB or smaller");
-    const hash = createHash("sha256").update(data).digest("hex");
-    const file = `files/${hash}${type.extension}`;
-    const path = join(this.mediaDir, file);
-    const created = !existsSync(path);
-    if (created && !opts.dryRun) {
-      mkdirSync(dirname(path), { recursive: true });
-      const temp = join(dirname(path), `.${hash}-${randomUUID()}.tmp`);
-      try {
-        writeFileSync(temp, data, { flag: "wx" });
-        renameSync(temp, path);
-      } finally {
-        rmSync(temp, { force: true });
-      }
-    }
-    return { name: basename(name), file, path, url: `/media/${file}`, mime: type.mime, kind: type.kind, bytes: data.byteLength, created, dryRun: !!opts.dryRun };
+    return storeMediaFile(this.mediaDir, name, data, opts);
   }
 
   /**
@@ -616,63 +661,12 @@ export class Etude {
    * existing `/media/...` URL. Dry runs store nothing.
    */
   addOcclusion(input: { image: string; boxes: unknown[]; deck: string; id?: string; px?: boolean; mode?: string; header?: string; extra?: string; tags?: string[]; source?: string; upsert?: boolean }, opts: { dryRun?: boolean } = {}) {
-    if (!input || typeof input !== "object") throw new EtudeError("expected an object");
-    if (typeof input.deck !== "string" || !input.deck.trim()) throw new EtudeError("a deck is required");
-    if (!Array.isArray(input.boxes) || !input.boxes.length) throw new EtudeError("at least one box is required");
-    if (input.mode !== undefined && input.mode !== "hide-all" && input.mode !== "hide-one") throw new EtudeError('mode must be "hide-all" or "hide-one"');
-    const image = String(input.image ?? "").trim();
-    if (!image) throw new EtudeError("an image is required");
-    let url: string;
-    let bytes: Buffer;
-    let media: ReturnType<Etude["storeMedia"]> | null = null;
-    if (image.startsWith("/media/")) {
-      const full = resolve(this.mediaDir, image.slice("/media/".length));
-      if (!full.startsWith(resolve(this.mediaDir) + sep) || !existsSync(full)) throw new EtudeError(`no media file at ${image}`, 404);
-      url = image;
-      bytes = readFileSync(full);
-    } else {
-      const local = this.readLocalMedia(image);
-      if (mediaType(local.path)?.kind !== "image") throw new EtudeError("the occlusion image must be an image file");
-      media = this.storeMedia(basename(local.path), local.data, opts);
-      url = media.url;
-      bytes = local.data;
-    }
-    let boxes;
-    try {
-      boxes = normalizeBoxes(input.boxes, input.px ? { px: imagePixels(bytes, image) } : {});
-    } catch (e) {
-      if (e instanceof OcclusionError) throw new EtudeError(e.message);
-      throw e;
-    }
-    const fields: Record<string, unknown> = { image: url, boxes };
-    if (input.mode && input.mode !== "hide-all") fields.mode = input.mode;
-    if (input.header) fields.header = input.header;
-    if (input.extra) fields.extra = input.extra;
-    const id = input.id || `${deckParts(input.deck).map((p) => p.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")).filter(Boolean).join(".") || "occlusion"}.io-${createHash("sha256").update(url).digest("hex").slice(0, 8)}`;
-    const item = { id, type: "occlusion", deck: input.deck, fields, tags: input.tags ?? [], source: input.source ?? "" };
-    let result: "created" | "updated" | "unchanged" = "created";
-    let cards: { face: string; label: string }[] = [];
-    const run = () => {
-      const exists = !!this.db.get("SELECT 1 FROM items WHERE id = ?", id);
-      result = this.upsertItem(item);
-      if (exists && result === "updated" && !input.upsert) throw new EtudeError(`item "${id}" already exists with different content; pass upsert to update it`, 409);
-      cards = this.db.all<{ face: string }>("SELECT face FROM cards WHERE item_id = ? ORDER BY id", id).map((c) => ({ face: c.face, label: boxes.filter((b) => (b.group || b.id) === c.face).map((b) => b.label).filter(Boolean).join(" / ") }));
-    };
-    try {
-      this.db.tx(() => {
-        run();
-        if (opts.dryRun) throw new DryRun();
-      });
-    } catch (e) {
-      if (!(e instanceof DryRun)) throw e;
-    }
-    return { result, id, image: url, media: media ? { file: media.file, bytes: media.bytes, created: media.created } : null, boxes, cards, selfGraded: cards.filter((c) => !c.label).map((c) => c.face), dryRun: !!opts.dryRun };
+    return addOcclusionMedia(this.mediaHost, input, opts);
   }
 
   /** Imports a local file or file URL; the source is left intact. */
   importMedia(input: string, opts: { dryRun?: boolean } = {}) {
-    const { path, data } = this.readLocalMedia(input);
-    return this.storeMedia(basename(path), data, opts);
+    return importMediaFile(this.mediaDir, input, opts);
   }
 
   /**
@@ -682,28 +676,7 @@ export class Etude {
    * files changed in the last hour (a paste whose card isn't saved yet) are always kept.
    */
   unusedMedia(): { path: string; bytes: number }[] {
-    if (!existsSync(this.mediaDir)) return [];
-    const files = readdirSync(this.mediaDir, { recursive: true, withFileTypes: true })
-      .filter((d) => d.isFile())
-      .map((d) => relative(this.mediaDir, join(d.parentPath, d.name)))
-      .filter((rel) => !rel.split(/[\\/]/).some((part) => part.startsWith(".")) && extname(rel).length > 1 && !basename(rel).startsWith("_"));
-    if (!files.length) return [];
-    const used = this.mediaInUse(files);
-    if (!used) return [];
-    const recent = Date.now() - 3600_000;
-    const out: { path: string; bytes: number }[] = [];
-    for (const f of files) {
-      if (used(f)) continue;
-      let stat: ReturnType<typeof statSync>;
-      try {
-        stat = statSync(join(this.mediaDir, f));
-      } catch (e) {
-        if ((e as NodeJS.ErrnoException)?.code === "ENOENT") continue;
-        throw e;
-      }
-      if (stat.mtimeMs < recent) out.push({ path: f.split("\\").join("/"), bytes: stat.size });
-    }
-    return out.sort((a, b) => a.path.localeCompare(b.path));
+    return findUnusedMedia(this.mediaHost);
   }
 
   /**
@@ -712,53 +685,7 @@ export class Etude {
    * folders can't be read (a drive not plugged in): its pages are unknown, so nothing may count as unused.
    */
   mediaInUse(files: string[]): ((file: string) => boolean) | null {
-    const exts = new Set(files.map((f) => extname(f).slice(1).toLowerCase()).filter(Boolean));
-    const named = new Set<string>();
-    // A file in a folder of its own also counts when something names that folder, one above it, or a file in it: the
-    // literal path after `media/`, up to where a template or script goes on building it (`img/${piece}.webp`), gives
-    // the folder. Not `files/` or `anki/`, where every page or card names its files one by one.
-    const FLAT = new Set(["files", "anki"]);
-    const above = (file: string) => {
-      const parts = file.split(/[\\/]/).slice(0, -1);
-      if (!parts.length || FLAT.has(parts[0])) return [];
-      return parts.map((_, i) => parts.slice(0, i + 1).join("/"));
-    };
-    const deep = files.some((f) => above(f).length);
-    const namedFolders = new Set<string>();
-    const PATH = /media\/([^"'`<>()\s$\\{}|?#*]+)/g;
-    const look = (text: string) => {
-      collectFileNames(text, exts, named);
-      if (!deep || !text.includes("media/")) return;
-      for (const m of text.matchAll(PATH)) {
-        let p = m[1];
-        try { p = decodeURIComponent(p); } catch {}
-        const folder = p.slice(0, p.lastIndexOf("/") + 1).replace(/\/+$/, "");
-        if (folder && !FLAT.has(folder.split("/")[0])) namedFolders.add(folder);
-      }
-    };
-    const tables = this.db.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").map((t) => t.name);
-    // Sync's own tables are most of a synced collection and say nothing new: its registers hold the same values
-    // as the rows above, its events are the change history, and its media copies are encrypted; its lists of
-    // media files (hashes on disk, the version last in step, the keys a sync still has to look at) name every
-    // file it knows. The names of the media files it keeps still count.
-    const skip = new Set(["sync_registers", "sync_events", "sync_media_hashes", "sync_media_seen", "sync_dirty", "sync_blobs.bytes"]);
-    for (const t of tables) {
-      if (skip.has(t)) continue;
-      const cols = this.db.all<{ name: string }>(`SELECT name FROM pragma_table_info(?)`, t).map((c) => c.name).filter((c) => !skip.has(`${t}.${c}`));
-      if (!cols.length) continue;
-      const list = cols.map((c) => `"${c.replace(/"/g, '""')}"`).join(", ");
-      for (const row of this.db.sql.prepare(`SELECT ${list} FROM "${t.replace(/"/g, '""')}"`).all() as Record<string, unknown>[])
-        for (const v of Object.values(row)) {
-          if (typeof v === "string") look(v);
-          else if (v instanceof Uint8Array) look(Buffer.from(v).toString("latin1"));
-        }
-    }
-    // Pages, Markdown and web files in the folders the Notebook opens show the collection's media too, by its URLs
-    // (`/media/<top folder or file>/…`, maybe URL-encoded).
-    const tops = [...new Set(files.map((f) => f.split(/[\\/]/)[0]))];
-    const needles = tops.length > 200 ? ["/media/"] : [...new Set(tops.flatMap((t) => [`/media/${t}`, `/media/${encodeURIComponent(t)}`]))];
-    if (!this.folders.mediaMentions(needles, look)) return null;
-    return (file) => named.has(basename(file).toLowerCase()) || above(file).some((d) => namedFolders.has(d));
+    return findMediaInUse(this.mediaHost, files);
   }
 
   /**
@@ -767,34 +694,7 @@ export class Etude {
    * still use it (then it comes back here).
    */
   deleteUnusedMedia(): { files: number; bytes: number } {
-    const doomed = this.unusedMedia();
-    for (const f of doomed) rmSync(join(this.mediaDir, f.path), { force: true });
-    // The files go first: a deletion recorded for a file still on disk would read as this device adding it again.
-    if (doomed.length) mediaDeleted(this.db, doomed.map((f) => f.path));
-    return { files: doomed.length, bytes: doomed.reduce((n, f) => n + f.bytes, 0) };
-  }
-
-  private readLocalMedia(input: string): { path: string; data: Buffer } {
-    if (typeof input !== "string" || !input.trim()) throw new EtudeError("a media file path is required");
-    let path = input.trim();
-    if (path.startsWith("file:")) {
-      try { path = fileURLToPath(path); } catch { throw new EtudeError("invalid local file URL"); }
-    }
-    if (path.startsWith("~/")) path = join(homedir(), path.slice(2));
-    path = resolve(path);
-    if (!mediaType(path)) throw new EtudeError("unsupported media type; choose an image, audio, video or PDF file");
-    let data: Buffer;
-    try {
-      const stat = statSync(path);
-      if (!stat.isFile()) throw new EtudeError("the media path must point to a file");
-      if (stat.size > MAX_MEDIA_BYTES) throw new EtudeError("media files must be 100 MiB or smaller");
-      data = readFileSync(path);
-    } catch (e) {
-      if (e instanceof EtudeError) throw e;
-      const code = (e as NodeJS.ErrnoException).code;
-      throw new EtudeError(code === "ENOENT" ? `media file not found: ${path}` : `couldn't read media file: ${path}`, code === "ENOENT" ? 404 : 400);
-    }
-    return { path, data };
+    return deleteUnusedMediaFiles(this.mediaHost);
   }
 
   // ---------------------------------------------------------------- settings
@@ -1892,17 +1792,17 @@ export class Etude {
 
   /** A type's asset files: name, size and content hash (never the bytes). */
   typeAssets(id: string): AssetInfo[] {
-    return this.db.all("SELECT name, size, hash FROM type_assets WHERE type_id = ? ORDER BY name", id).map((r) => ({ name: r.name, size: r.size, hash: r.hash }));
+    return listTypeAssets(this.db, id);
   }
 
   /** One asset's bytes, or undefined. */
   typeAsset(id: string, name: string): { bytes: Uint8Array; hash: string; size: number } | undefined {
-    return this.db.get("SELECT bytes, hash, size FROM type_assets WHERE type_id = ? AND name = ?", id, name) as any;
+    return readTypeAsset(this.db, id, name);
   }
 
   /** The type's assets in their JSON form, `{ name: base64 }`. */
   typeAssetData(id: string): Record<string, string> {
-    return Object.fromEntries(this.db.all("SELECT name, bytes FROM type_assets WHERE type_id = ? ORDER BY name", id).map((r) => [r.name, Buffer.from(r.bytes).toString("base64")]));
+    return readTypeAssetData(this.db, id);
   }
 
   /** The stored definition plus its assets as base64, the way packs, exports and the market carry it. */
@@ -1913,47 +1813,16 @@ export class Etude {
   }
 
   private assetsDiffer(id: string, assets: Record<string, string>): boolean {
-    const stored = new Map(this.db.all("SELECT name, hash FROM type_assets WHERE type_id = ?", id).map((r) => [r.name as string, r.hash as string]));
-    const names = Object.keys(assets);
-    if (names.length !== stored.size) return true;
-    return names.some((n) => stored.get(n) !== hashBytes(Buffer.from(assets[n], "base64")));
+    return typeAssetsDiffer(this.db, id, assets);
   }
 
   private unchangedDelta(id: string): AssetDelta {
-    const rows = this.typeAssets(id);
-    return { files: rows.length, bytes: rows.reduce((n, r) => n + r.size, 0), created: 0, updated: 0, unchanged: rows.length, removed: 0 };
+    return unchangedAssetDelta(this.db, id);
   }
 
   /** Replaces a type's asset set with `assets`. */
   private writeAssets(id: string, assets: Record<string, string>): AssetDelta {
-    const stored = new Map(this.db.all("SELECT name, hash FROM type_assets WHERE type_id = ?", id).map((r) => [r.name as string, r.hash as string]));
-    const delta: AssetDelta = { files: 0, bytes: 0, created: 0, updated: 0, unchanged: 0, removed: 0 };
-    for (const [name, bytes] of decodeAssets(assets)) {
-      const hash = hashBytes(bytes);
-      delta.files++;
-      delta.bytes += bytes.length;
-      const prev = stored.get(name);
-      stored.delete(name);
-      if (prev === hash) {
-        delta.unchanged++;
-        continue;
-      }
-      this.db.run(
-        "INSERT INTO type_assets (type_id, name, hash, size, bytes) VALUES (?, ?, ?, ?, ?) ON CONFLICT(type_id, name) DO UPDATE SET hash = excluded.hash, size = excluded.size, bytes = excluded.bytes",
-        id,
-        name,
-        hash,
-        bytes.length,
-        bytes,
-      );
-      if (prev === undefined) delta.created++;
-      else delta.updated++;
-    }
-    for (const name of stored.keys()) {
-      this.db.run("DELETE FROM type_assets WHERE type_id = ? AND name = ?", id, name);
-      delta.removed++;
-    }
-    return delta;
+    return writeTypeAssets(this.db, id, assets);
   }
 
   /** Restores a built-in type that was edited back to the shipped version. */
@@ -3692,43 +3561,11 @@ export class Etude {
 
   /** Drawings go to disk next to the database, not into it. */
   private storeAnswer(answer: unknown, cardId: number): unknown {
-    if (answer && typeof answer === "object" && typeof (answer as any).image === "string") {
-      const img = (answer as any).image as string;
-      if (img.startsWith("data:image/png;base64,")) {
-        const b64 = img.slice("data:image/png;base64,".length);
-        const buf = Buffer.from(b64, "base64");
-        if (buf.length > 8 * 1024 * 1024) throw new EtudeError("drawing is too large");
-        if (buf.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a") throw new EtudeError("drawing is not a PNG");
-        mkdirSync(join(this.mediaDir, "answers"), { recursive: true });
-        const name = `answers/${cardId}-${Date.now()}-${randomBytes(4).toString("hex")}.png`;
-        writeFileSync(join(this.mediaDir, name), buf);
-        return { ...(answer as object), image: `media:${name}` };
-      }
-      if (img.startsWith("media:")) {
-        const rel = img.slice(6);
-        if (!/^answers\/[A-Za-z0-9_-]+\.png$/.test(rel) || !this.readMediaFile(rel)) {
-          throw new EtudeError("invalid answer media reference");
-        }
-        return answer;
-      }
-      if (img && !img.startsWith("data:image/")) {
-        throw new EtudeError("answer image must be a data:image/ URL or a stored answer reference");
-      }
-    }
-    return answer;
+    return storeAnswerMedia(this.mediaDir, answer, cardId);
   }
 
   private loadAnswer(stored: unknown): unknown {
-    if (stored && typeof stored === "object" && typeof (stored as any).image === "string" && (stored as any).image.startsWith("media:")) {
-      const rel = (stored as any).image.slice(6);
-      const buf = /^answers\/[A-Za-z0-9_-]+\.png$/.test(rel) ? this.readMediaFile(rel) : null;
-      if (!buf) {
-        const { image: _image, ...rest } = stored as Record<string, unknown>;
-        return rest;
-      }
-      return { ...(stored as object), image: "data:image/png;base64," + Buffer.from(buf).toString("base64") };
-    }
-    return stored;
+    return loadAnswerMedia(this.mediaDir, stored);
   }
 
   /** Writes AI feedback for an attempt (on demand, or right after an AI verdict). */
@@ -4250,69 +4087,7 @@ export class Etude {
    * review to some weeks ahead (`curve`, days relative to now, negative in the past).
    */
   archiveSummary() {
-    const t = now();
-    const rows = this.orderedDecks(true);
-    const archived = rows.filter((r) => r.archived);
-    const names = new Set(archived.map((r) => r.name as string));
-    const roots = archived.filter((r) => !names.has(deckParts(r.name).slice(0, -1).join("::")));
-    const cfgs = new Map<string, PresetConfig>();
-    const cfgOf = (deck: string, type: string) => {
-      const key = `${deck}\0${type}`;
-      if (!cfgs.has(key)) cfgs.set(key, this.cardConfig(deck, type));
-      return cfgs.get(key)!;
-    };
-    const engines = new Map<PresetConfig, ReturnType<typeof sched.engine>>();
-    const engOf = (cfg: PresetConfig) => {
-      if (!engines.has(cfg)) engines.set(cfg, sched.engine(cfg));
-      return engines.get(cfg)!;
-    };
-    const DAY = 86400_000;
-    const tomorrow = this.nextDayStart(t);
-    const byDay = new Map<string, boolean>();
-    return roots.map((r) => {
-      const like = r.name.replace(/[\\%_]/g, "\\$&") + "::%";
-      const cards = this.db.all<CardRow & { deck: string; type: string }>(
-        "SELECT c.*, d.name AS deck, i.type FROM cards c JOIN items i ON i.id = c.item_id JOIN decks d ON d.id = i.deck_id WHERE i.archived = 0 AND (d.name = ? OR d.name LIKE ? ESCAPE '\\')",
-        r.name,
-        like,
-      );
-      const studied: { at: number; f: ReturnType<typeof sched.toFsrs>; e: ReturnType<typeof sched.engine> }[] = [];
-      let last = 0, due = 0;
-      for (const c of cards) {
-        if (c.state === 0 || !c.last_review) continue;
-        const at = new Date(c.last_review).getTime();
-        last = Math.max(last, at);
-        // Due today by the queue's rule: a review card on its day, a learning card at its time.
-        if ((c.state === 2 && this.dueByDay(c.deck, c.type, byDay) ? new Date(c.due) < tomorrow : new Date(c.due) <= t) && !c.suspended) due++;
-        const cfg = cfgOf(c.deck, c.type);
-        if (this.scriptFor(cfg)) continue;
-        studied.push({ at, f: sched.toFsrs(c), e: engOf(cfg) });
-      }
-      const recallAt = (ms: number) => {
-        let sum = 0;
-        for (const s of studied) sum += ms <= s.at ? 1 : (s.e.get_retrievability(s.f, new Date(ms), false) as number);
-        return sum / studied.length;
-      };
-      const since = last ? Math.max(0, (t.getTime() - last) / DAY) : 0;
-      const ahead = Math.max(14, Math.round(since * 1.2));
-      const curve = studied.length
-        ? Array.from({ length: 25 }, (_, i) => -since + ((since + ahead) * i) / 24).map((days) => ({ days: Math.round(days * 100) / 100, recall: recallAt(t.getTime() + days * DAY) }))
-        : [];
-      const subdecks = archived
-        .filter((o) => deckParts(o.name).length === deckParts(r.name).length + 1 && o.name.startsWith(r.name + "::"))
-        .map((o) => ({ name: o.name as string, cards: cards.filter((c) => c.deck === o.name || c.deck.startsWith(o.name + "::")).length }));
-      return {
-        ...this.deckFromRow(r),
-        cards: cards.length,
-        studied: studied.length,
-        recall: studied.length ? recallAt(t.getTime()) : null,
-        lastReview: last ? new Date(last).toISOString() : null,
-        due,
-        subdecks,
-        curve,
-        at: iso(t),
-      };
-    });
+    return computeArchiveSummary(this.statsHost);
   }
 
   /**
@@ -4320,560 +4095,14 @@ export class Etude {
    * verdicts); true retention always looks at the last 30 days; the forecast covers 30 days.
    */
   stats(scope: StudyScope = {}, days = 30) {
-    days = Math.max(1, Math.min(3660, Math.floor(Number(days) || 30)));
-    const { where, params, cfg } = this.scopeWhere(scope);
-    const from = "FROM cards c JOIN items i ON i.id = c.item_id JOIN decks d ON d.id = i.deck_id";
-    const t = now();
-    const today = this.dayStart(t);
-    // Each deck's scheduler decides what its numbers mean: FSRS has a memory model, a rated script
-    // (Leitner) has ratings and due dates, a drill has neither and is measured by its results.
-    const cfgs = new Map<string, PresetConfig>();
-    const cfgOf = (deck: string) => {
-      if (!cfgs.has(deck)) cfgs.set(deck, this.configFor(deck));
-      return cfgs.get(deck)!;
-    };
-    // A card's type can pick the scheduler when its deck doesn't, so the kind goes by deck and type.
-    const kinds = new Map<string, { kind: "fsrs" | "rated" | "drill"; def: SchedulerDef | null }>();
-    const kindOf = (deck: string, type: string) => {
-      const key = `${deck}\0${type}`;
-      if (!kinds.has(key)) {
-        const def = this.scriptFor(this.cardConfig(deck, type));
-        kinds.set(key, { kind: !def ? "fsrs" : def.ratings === false ? "drill" : "rated", def });
-      }
-      return kinds.get(key)!;
-    };
-    const onScript = (deck: string, type: string) => kindOf(deck, type).kind !== "fsrs";
-    const metricTypes = new Map<string, boolean>();
-    const hasMetrics = (type: string) => {
-      if (!metricTypes.has(type)) metricTypes.set(type, !!this.typeMetrics(type));
-      return metricTypes.get(type)!;
-    };
-    const everything = this.db.all<CardRow & { deck: string; tags: string; item_id: string; type: string }>(`SELECT c.*, d.name AS deck, i.tags, i.type ${from} WHERE ${where}`, ...params);
-    const all = everything.filter((c) => !onScript(c.deck, c.type));
-    // Card states and maturity are FSRS's; a script scheduler's cards are counted in `schedulers`.
-    const states = { total: all.length, new: 0, learning: 0, review: 0, mature: 0 };
-    for (const c of all) {
-      if (c.state === 0) states.new++;
-      else if (c.state === 1 || c.state === 3) states.learning++;
-      else if (c.state === 2) {
-        states.review++;
-        if (c.stability >= 21) states.mature++;
-      }
-    }
-    // Read once: settings come from the database, and this runs for every review.
-    const dayHour = this.settings().dayStartHour;
-    const dayKey = (ts: string | Date) => {
-      const ds = this.dayStart(new Date(ts), dayHour);
-      return `${ds.getFullYear()}-${String(ds.getMonth() + 1).padStart(2, "0")}-${String(ds.getDate()).padStart(2, "0")}`;
-    };
-    // Calendar days can be 23 or 25 hours long, so step by date, not by 24 h.
-    const dayAt = (offset: number) => {
-      const d = new Date(today);
-      d.setDate(d.getDate() + offset);
-      return d;
-    };
-    const since = dayAt(-(days - 1));
-    const since30 = dayAt(-29);
-    const rvFrom = `FROM reviews r JOIN cards c ON c.id = r.card_id JOIN items i ON i.id = c.item_id JOIN decks d ON d.id = i.deck_id`;
-    const windowStart = since < since30 ? since : since30;
-    const rv = this.db.all(`SELECT r.ts, r.rating, r.state, r.duration_ms, d.name AS deck, i.type ${rvFrom} WHERE r.ts >= ? AND r.practice = 0 AND ${where}`, iso(windowStart), ...params);
-    // Pass rates only count rated reviews; a drill's answers (rating 0) are runs, measured in its own metrics.
-    // Retention is FSRS's: a script scheduler's pass rate is reported per scheduler.
-    const byDay = new Map<string, { reviews: number; again: number; runs: number; ms: number }>();
-    const ratings = { again: 0, hard: 0, good: 0, easy: 0 };
-    const RN = ["", "again", "hard", "good", "easy"] as const;
-    const todayStats = { reviews: 0, again: 0, ms: 0, new: 0 };
-    let reviewed = 0, passed = 0, reviewed30 = 0, passed30 = 0;
-    const sinceIso = iso(since), since30Iso = iso(since30), todayIso = iso(today);
-    const todayRuns = { runs: 0 };
-    for (const r of rv) {
-      const fsrs = kindOf(r.deck, r.type).kind === "fsrs";
-      const run = r.rating === 0;
-      if (fsrs && r.ts >= since30Iso && r.state === 2 && r.rating >= 1) {
-        reviewed30++;
-        if (r.rating > 1) passed30++;
-      }
-      if (r.ts >= todayIso) {
-        if (run) todayRuns.runs++;
-        else todayStats.reviews++;
-        if (r.rating === 1) todayStats.again++;
-        if (r.state === 0 && r.rating >= 1) todayStats.new++;
-        todayStats.ms += r.duration_ms ?? 0;
-      }
-      if (r.ts < sinceIso) continue;
-      const k = dayKey(r.ts);
-      const e = byDay.get(k) ?? { reviews: 0, again: 0, runs: 0, ms: 0 };
-      if (run) e.runs++;
-      else e.reviews++;
-      if (r.rating === 1) e.again++;
-      e.ms += r.duration_ms ?? 0;
-      byDay.set(k, e);
-      if (r.rating >= 1 && r.rating <= 4) ratings[RN[r.rating] as keyof typeof ratings]++;
-      if (fsrs && r.state === 2 && r.rating >= 1) {
-        reviewed++;
-        if (r.rating > 1) passed++;
-      }
-    }
-    // Consecutive study days ending today (or yesterday, if today has nothing yet).
-    let streak = 0;
-    for (let i = byDay.has(dayKey(today)) ? 0 : -1; byDay.has(dayKey(dayAt(i))); i--) streak++;
-
-    // Grading verdicts from answered attempts (practice included: a verdict is a verdict).
-    const verdicts = { correct: 0, partial: 0, incorrect: 0, ungraded: 0 };
-    const at = this.db.all(`SELECT a.grade FROM attempts a JOIN cards c ON c.id = a.card_id JOIN items i ON i.id = c.item_id JOIN decks d ON d.id = i.deck_id WHERE a.ts >= ? AND ${where}`, sinceIso, ...params);
-    for (const a of at) {
-      const v = parse<Grade>(a.grade, {} as Grade).verdict;
-      if (v && v in verdicts) verdicts[v as keyof typeof verdicts]++;
-    }
-
-    // Forecast: cards land on their study day, overdue ones (due on an earlier day) on today, as the queue
-    // counts them. A drill is always ready by design, so it stays out:
-    // it's counted as `ready` in its scheduler's summary instead.
-    const forecast: { day: string; due: number }[] = [];
-    const dueRows = everything.filter((c) => c.state !== 0 && kindOf(c.deck, c.type).kind !== "drill");
-    const bounds = Array.from({ length: 31 }, (_, i) => dayAt(i).getTime());
-    const buckets = new Array(30).fill(0);
-    let overdue = 0;
-    const dueByDeck = new Map<string, number>();
-    for (const r of dueRows) {
-      const ms = new Date(r.due).getTime();
-      if (ms < bounds[0]) overdue++;
-      if (ms < bounds[1]) {
-        buckets[0]++;
-        dueByDeck.set(r.deck, (dueByDeck.get(r.deck) ?? 0) + 1);
-      }
-      else for (let i = 1; i < 30; i++) if (ms < bounds[i + 1]) { buckets[i]++; break; }
-    }
-    // Per deck, each deck's own cards only (not its subdecks): a client adds subtrees up itself.
-    const perDeck = new Map<string, { deck: string; cards: number; new: number; learning: number; review: number; mature: number; seen: number; recall: number | null; due: number; scripted: number }>();
-    const deckRow = (deck: string) => {
-      let e = perDeck.get(deck);
-      if (!e) perDeck.set(deck, (e = { deck, cards: 0, new: 0, learning: 0, review: 0, mature: 0, seen: 0, recall: null, due: dueByDeck.get(deck) ?? 0, scripted: 0 }));
-      return e;
-    };
-    for (const c of everything) if (onScript(c.deck, c.type)) deckRow(c.deck).scripted++;
-    for (let i = 0; i < 30; i++) forecast.push({ day: dayKey(dayAt(i)), due: buckets[i] });
-
-    // Predicted recall now, with each card's own deck settings (weights can differ per deck).
-    // Recall, stability and the forgetting curve are FSRS's predictions; cards on another scheduler have none.
-    const byTag = new Map<string, { n: number; r: number }>();
-    const tree = new Map<string, { cards: number; seen: number; r: number; direct: boolean }>();
-    let rSum = 0, seenN = 0;
-    for (const c of all) {
-      const r = c.state === 0 ? null : (sched.retrievability(c, t, cfgOf(c.deck)) ?? 0);
-      if (r != null) {
-        rSum += r;
-        seenN++;
-      }
-      const dr = deckRow(c.deck);
-      dr.cards++;
-      if (c.state === 0) dr.new++;
-      else if (c.state === 1 || c.state === 3) dr.learning++;
-      else if (c.state === 2) {
-        dr.review++;
-        if (c.stability >= 21) dr.mature++;
-      }
-      if (r != null) {
-        dr.seen++;
-        dr.recall = (dr.recall ?? 0) + r;
-      }
-      const tags = parse<string[]>(c.tags, []);
-      const credited = new Set<string>();
-      for (const tag of tags) {
-        if (r != null) {
-          const e = byTag.get(tag) ?? { n: 0, r: 0 };
-          e.n++;
-          e.r += r;
-          byTag.set(tag, e);
-        }
-        const parts = tag.split("::");
-        for (let i = 1; i <= parts.length; i++) {
-          const key = parts.slice(0, i).join("::");
-          const node = tree.get(key) ?? { cards: 0, seen: 0, r: 0, direct: false };
-          if (i === parts.length) node.direct = true;
-          // A card tagged a::b and a::c counts once under a.
-          if (!credited.has(key)) {
-            credited.add(key);
-            node.cards++;
-            if (r != null) {
-              node.seen++;
-              node.r += r;
-            }
-          }
-          tree.set(key, node);
-        }
-      }
-    }
-    const tagTree = [...tree.entries()]
-      .map(([tag, v]) => ({ tag, depth: tag.split("::").length - 1, direct: v.direct, cards: v.cards, seen: v.seen, recall: v.seen ? v.r / v.seen : null }))
-      .sort((a, b) => a.tag.localeCompare(b.tag));
-
-    // Memory: how strong the studied cards are now, and how recall would fall with no more reviews.
-    const STAB = [1, 3, 7, 21, 60, 180, Infinity];
-    const stability = STAB.map((upTo) => ({ upTo: Number.isFinite(upTo) ? upTo : null, cards: 0 }));
-    const recallBins = new Array(10).fill(0);
-    const difficulty = new Array(10).fill(0);
-    const seenCards = all.filter((c) => c.state !== 0 && c.last_review);
-    // One FSRS instance per deck: building one per card would dominate the cost on big collections.
-    const engines = new Map<string, ReturnType<typeof sched.engine>>();
-    const engOf = (deck: string) => {
-      if (!engines.has(deck)) engines.set(deck, sched.engine(cfgOf(deck)));
-      return engines.get(deck)!;
-    };
-    const fsrsCards = seenCards.map((c) => ({ deck: c.deck, card: sched.toFsrs(c) }));
-    for (const c of seenCards) {
-      stability[STAB.findIndex((u) => c.stability < u)].cards++;
-      const r = sched.retrievability(c, t, cfgOf(c.deck)) ?? 0;
-      recallBins[Math.min(9, Math.floor(r * 10))]++;
-      if (c.difficulty > 0) difficulty[Math.min(9, Math.max(0, Math.floor(c.difficulty) - 1))]++;
-    }
-    const CURVE = [0, 1, 2, 3, 4, 5, 6, 7, 9, 11, 13, 15, 18, 21, 25, 30, 35, 40, 45, 50, 60, 70, 80, 90];
-    const curve = seenCards.length
-      ? CURVE.map((d) => {
-          const at = new Date(t.getTime() + d * 86400_000);
-          let sum = 0;
-          for (const f of fsrsCards) sum += engOf(f.deck).get_retrievability(f.card, at, false) as number;
-          return { days: d, recall: sum / seenCards.length };
-        })
-      : [];
-
-    // When the learner studies: reviews and pass rate per hour of the day, over the window.
-    // `reviews` counts every answer; the pass rate is over `rated` ones (a drill run has no rating).
-    const hours = Array.from({ length: 24 }, (_, h) => ({ hour: h, reviews: 0, rated: 0, passed: 0 }));
-    // Weekly pass rate on review cards and weekly volume, oldest first.
-    const weekCount = Math.ceil(days / 7);
-    const weeks = Array.from({ length: weekCount }, () => ({ reviews: 0, reviewed: 0, passed: 0, ms: 0 }));
-    const weekMs = 7 * 86400_000;
-    const end = dayAt(1).getTime();
-    for (const r of rv) {
-      if (r.ts < sinceIso) continue;
-      const at = new Date(r.ts);
-      const h = hours[at.getHours()];
-      h.reviews++;
-      if (r.rating >= 1) {
-        h.rated++;
-        if (r.rating > 1) h.passed++;
-      }
-      const w = weekCount - 1 - Math.floor((end - 1 - at.getTime()) / weekMs);
-      if (w < 0 || w >= weekCount) continue;
-      weeks[w].reviews++;
-      weeks[w].ms += r.duration_ms ?? 0;
-      if (kindOf(r.deck, r.type).kind === "fsrs" && r.state === 2 && r.rating >= 1) {
-        weeks[w].reviewed++;
-        if (r.rating > 1) weeks[w].passed++;
-      }
-    }
-    // Longest run of consecutive study days inside the window.
-    let bestStreak = 0;
-    for (let i = -(days - 1), run = 0; i <= 0; i++) {
-      run = byDay.has(dayKey(dayAt(i))) ? run + 1 : 0;
-      bestStreak = Math.max(bestStreak, run);
-    }
-
-    const schedulers = this.schedulerSummary(everything, rv, kindOf, t, sinceIso, dayAt(1));
-
-    return {
-      /** FSRS cards by state (a script scheduler's cards are in `schedulers`). */
-      cards: states,
-      /** Pass rate on review-state cards over the whole window. */
-      retention: reviewed ? passed / reviewed : null,
-      /** Pass rate on review-state cards over the last 30 days. */
-      trueRetention: { days: 30, reviewed: reviewed30, passed: passed30, rate: reviewed30 ? passed30 / reviewed30 : null },
-      recall: seenN ? rSum / seenN : null,
-      days: [...byDay.entries()].sort().map(([day, v]) => ({ day, ...v })),
-      forecast,
-      overdue,
-      tags: [...byTag.entries()].map(([tag, v]) => ({ tag, cards: v.n, recall: v.r / v.n })).sort((a, b) => a.tag.localeCompare(b.tag)),
-      /** Every tag with its ancestors: a card under a::b also counts toward a. */
-      tagTree,
-      /** One row per deck with cards in scope, its own cards only: FSRS states, mean recall over seen cards,
-       *  cards due before tomorrow, and how many cards follow a script scheduler instead. */
-      decks: [...perDeck.values()].map((d) => ({ ...d, recall: d.seen ? d.recall! / d.seen : null })).sort((a, b) => a.deck.localeCompare(b.deck)),
-      today: { ...todayStats, ...todayRuns, day: dayKey(today) },
-      ratings,
-      verdicts,
-      streak,
-      bestStreak,
-      /** Studied cards by stability (days; `upTo` is the exclusive upper bound, null = no bound). */
-      stability,
-      /** Studied cards by predicted recall now, in tenths: [0-10%, 10-20%, ...]. */
-      recallBins,
-      /** Studied cards by FSRS difficulty 1..10, one bucket per point. */
-      difficulty,
-      /** Mean predicted recall of the studied cards if nothing were reviewed for `days` more days. */
-      curve,
-      desiredRetention: cfg.desiredRetention,
-      hours,
-      /** Weekly volume and pass rate on review cards, oldest week first; the last week ends today. */
-      weeks: weeks.map((w) => ({ ...w, rate: w.reviewed ? w.passed / w.reviewed : null })),
-      window: { days, from: dayKey(since), to: dayKey(today) },
-      deadline: scope.deck ? (cfg.deadline ?? null) : null,
-      deadlineMargin: cfg.deadlineMargin,
-      /** The scope's own scheduler (a deck's, or the one all its cards follow), or null for "all decks". */
-      scheduler: scope.deck ? (schedulers.length === 1 ? schedulers[0].id : cfg.scheduler) : null,
-      /** Every scheduler with cards in scope, FSRS first: how many cards, what's due, and what its state says. */
-      schedulers,
-      /** Cards whose results are measurements: every graded attempt's numbers over time. */
-      // Measured cards: drills, and any card whose type declares metrics. A rated script's cards (Leitner)
-      // are reviews like FSRS's, not measurements, so they don't get a chart each.
-      practice: this.practiceStats(everything.filter((c) => kindOf(c.deck, c.type).kind === "drill" || hasMetrics(c.type)), sinceIso),
-    };
-  }
-
-  /**
-   * One row per scheduler in scope. A rated script gets its pass rate and due cards; a drill gets how
-   * many cards are ready now; a scheduler that declares `stats.groupBy` gets its cards counted by that
-   * value of their state (Leitner: cards per box).
-   */
-  private schedulerSummary(
-    cards: (CardRow & { deck: string; type: string })[],
-    rv: Row[],
-    kindOf: (deck: string, type: string) => { kind: "fsrs" | "rated" | "drill"; def: SchedulerDef | null },
-    t: Date,
-    sinceIso: string,
-    tomorrow: Date,
-  ) {
-    type Summary = {
-      id: string;
-      name: string;
-      kind: "fsrs" | "rated" | "drill";
-      decks: string[];
-      cards: number;
-      new: number;
-      /** Rated: due before tomorrow starts (overdue included). Drill: ready today, by the same rule as the queue. */
-      due: number;
-      answers: number;
-      rated: number;
-      passed: number;
-      passRate: number | null;
-      groups: { label: string; bins: { key: string; cards: number }[]; other: number } | null;
-    };
-    const out = new Map<string, Summary & { values: Map<string, number>; deckSet: Set<string>; def: SchedulerDef | null }>();
-    const idOf = (deck: string, type: string) => kindOf(deck, type).def?.id ?? FSRS;
-    const pick = (obj: unknown, path: string): unknown => {
-      let v: any = obj;
-      for (const k of path.split(".")) v = v == null ? undefined : v[k];
-      return v;
-    };
-    const nowMs = t.getTime(), tomorrowMs = tomorrow.getTime();
-    for (const c of cards) {
-      const { kind, def } = kindOf(c.deck, c.type);
-      const id = idOf(c.deck, c.type);
-      let e = out.get(id);
-      if (!e) {
-        e = { id, name: def?.name ?? "FSRS", kind, decks: [], cards: 0, new: 0, due: 0, answers: 0, rated: 0, passed: 0, passRate: null, groups: null, values: new Map(), deckSet: new Set(), def };
-        out.set(id, e);
-      }
-      e.cards++;
-      e.deckSet.add(c.deck);
-      const due = new Date(c.due).getTime();
-      if (c.state === 0) e.new++;
-      // The queue's rule: a review-state card is due on its study day, a learning one at its time.
-      else if (c.state === 2 && kind !== "drill" ? due < tomorrowMs : due <= nowMs) e.due++;
-      if (def?.stats && c.state !== 0) {
-        const v = pick(parse(c.sched_state ?? null, null), def.stats.groupBy);
-        const key = v == null || typeof v === "object" ? "" : String(v);
-        e.values.set(key, (e.values.get(key) ?? 0) + 1);
-      }
-    }
-    for (const r of rv) {
-      if (r.ts < sinceIso) continue;
-      const e = out.get(idOf(r.deck, r.type));
-      if (!e) continue;
-      e.answers++;
-      if (r.rating >= 1) {
-        e.rated++;
-        if (r.rating > 1) e.passed++;
-      }
-    }
-    return [...out.values()]
-      .sort((a, b) => (a.id === FSRS ? -1 : b.id === FSRS ? 1 : b.cards - a.cards))
-      .map(({ values, deckSet, def, ...e }) => {
-        let groups: Summary["groups"] = null;
-        if (def?.stats) {
-          const other = values.get("") ?? 0;
-          values.delete("");
-          const keys = [...values.keys()];
-          const numeric = keys.length > 0 && keys.every((k) => /^-?\d+$/.test(k));
-          let bins: { key: string; cards: number }[];
-          if (numeric) {
-            // Whole numbers (boxes, levels) get every step between the lowest and highest, empty ones too.
-            const ns = keys.map(Number);
-            const lo = Math.min(...ns), hi = Math.max(...ns);
-            bins = hi - lo <= 60 ? Array.from({ length: hi - lo + 1 }, (_, i) => ({ key: String(lo + i), cards: values.get(String(lo + i)) ?? 0 })) : ns.sort((a, b) => a - b).map((n) => ({ key: String(n), cards: values.get(String(n))! }));
-          } else bins = keys.sort((a, b) => a.localeCompare(b)).map((k) => ({ key: k, cards: values.get(k)! }));
-          groups = { label: def.stats.label ?? def.stats.groupBy, bins, other };
-        }
-        return { ...e, decks: [...deckSet].sort(), passRate: e.rated ? e.passed / e.rated : null, groups };
-      });
-  }
-
-  /** The metrics a type declares, or null when it declares none. */
-  private typeMetrics(typeId: string): MetricSpec[] | null {
-    try {
-      const m = this.type(typeId).metrics;
-      return m?.length ? m : null;
-    } catch {
-      return null;
-    }
-  }
-
-  /**
-   * Per-card time series of the grader's numbers: what a drill is for. Each point is one graded
-   * attempt (practice ones too: a result is a result). Metrics come from the type's `metrics`, or else
-   * every top-level number the grader put in `details`, plus the score.
-   */
-  private practiceStats(cards: (CardRow & { deck: string; item_id: string; type: string })[], sinceIso: string) {
-    const out: {
-      cardId: number;
-      itemId: string;
-      deck: string;
-      type: string;
-      title: string;
-      scheduler: string;
-      sessions: number;
-      metrics: { key: string; label: string; unit: string; better: "higher" | "lower"; digits: number; first: number | null; last: number | null; best: number | null; mean: number | null; points: { at: string; value: number }[] }[];
-      days: { day: string; sessions: number }[];
-    }[] = [];
-    const pick = (obj: unknown, path: string): number | null => {
-      let v: any = obj;
-      for (const k of path.split(".")) v = v == null ? undefined : v[k];
-      const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN;
-      return Number.isFinite(n) ? n : null;
-    };
-    for (const c of cards.slice(0, 60)) {
-      const attempts = this.db.all<{ ts: string; grade: string }>("SELECT ts, grade FROM attempts WHERE card_id = ? AND ts >= ? ORDER BY ts", c.id, sinceIso);
-      if (!attempts.length) continue;
-      const grades = attempts.map((a) => ({ at: a.ts, g: parse<Grade>(a.grade, {} as Grade) })).filter((x) => x.g && x.g.verdict !== "ungraded");
-      if (!grades.length) continue;
-      let specs = this.typeMetrics(c.type);
-      if (!specs) {
-        const keys = new Set<string>();
-        for (const { g } of grades) if (g.details && typeof g.details === "object" && !Array.isArray(g.details)) for (const [k, v] of Object.entries(g.details)) if (typeof v === "number") keys.add(k);
-        specs = [...keys].slice(0, 6).map((key) => ({ key }));
-        specs.push({ key: "score", label: "Score", unit: "%" });
-      }
-      const metrics = specs.map((m) => {
-        const points = grades
-          .map(({ at, g }) => ({ at, value: m.key === "score" ? (g.score == null ? null : g.score * (m.unit === "%" ? 100 : 1)) : pick(g.details, m.key) }))
-          .filter((p): p is { at: string; value: number } => p.value != null);
-        const vals = points.map((p) => p.value);
-        const better = m.better ?? "higher";
-        return {
-          key: m.key,
-          label: m.label ?? m.key,
-          unit: m.unit ?? "",
-          better,
-          digits: m.digits ?? (vals.some((v) => !Number.isInteger(v)) ? 1 : 0),
-          first: vals.length ? vals[0] : null,
-          last: vals.length ? vals[vals.length - 1] : null,
-          best: vals.length ? (better === "lower" ? Math.min(...vals) : Math.max(...vals)) : null,
-          mean: vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null,
-          points,
-        };
-      }).filter((m) => m.points.length);
-      const byDay = new Map<string, number>();
-      for (const { at } of grades) {
-        const ds = this.dayStart(new Date(at));
-        const k = `${ds.getFullYear()}-${String(ds.getMonth() + 1).padStart(2, "0")}-${String(ds.getDate()).padStart(2, "0")}`;
-        byDay.set(k, (byDay.get(k) ?? 0) + 1);
-      }
-      out.push({
-        cardId: c.id,
-        itemId: c.item_id,
-        deck: c.deck,
-        type: c.type,
-        title: this.titleOf(c.type, parse<Record<string, unknown>>(this.db.get<{ fields: string }>("SELECT fields FROM items WHERE id = ?", c.item_id)?.fields, {}), { private: true }),
-        scheduler: this.cardConfig(c.deck, c.type).scheduler,
-        sessions: grades.length,
-        metrics,
-        days: [...byDay.entries()].sort().map(([day, sessions]) => ({ day, sessions })),
-      });
-    }
-    return out.sort((a, b) => b.sessions - a.sessions);
+    return computeStats(this.statsHost, scope, days);
   }
 
   // ------------------------------------------------------------- packs
 
-  /**
-   * A pack can carry its own images: a field whose whole value is a base64 `data:` URL of a media
-   * type is copied into the collection's media and replaced by its `/media/...` URL.
-   */
-  private unpackMedia(fields: Record<string, unknown>, dryRun: boolean): Record<string, unknown> {
-    let out = fields;
-    for (const [k, v] of Object.entries(fields)) {
-      const m = typeof v === "string" ? /^data:([\w.+-]+\/[\w.+-]+);base64,([A-Za-z0-9+/=\s]+)$/.exec(v) : null;
-      if (!m) continue;
-      const ext = Object.entries({ "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif", "image/svg+xml": "svg", "image/avif": "avif", "audio/mpeg": "mp3", "audio/ogg": "ogg", "audio/wav": "wav", "video/mp4": "mp4", "video/webm": "webm" }).find(([mime]) => mime === m[1])?.[1];
-      if (!ext) continue;
-      if (out === fields) out = { ...fields };
-      out[k] = this.storeMedia(`${k}.${ext}`, Buffer.from(m[2], "base64"), { dryRun }).url;
-    }
-    return out;
-  }
-
   /** `ids` imports some of the pack's items under another id (pack id → id here); the Market uses it for ids Sync deleted. */
   importPack(pack: any, opts: { dryRun?: boolean; ids?: Record<string, string> } = {}) {
-    if (!pack || pack.etude !== "pack/1") throw new EtudeError('not an Etude pack (expected "etude": "pack/1")');
-    const idOf = (id: string) => (opts.ids && typeof id === "string" && Object.hasOwn(opts.ids, id) ? opts.ids[id] : id);
-    const report = {
-      presets: 0,
-      decks: 0,
-      schedulers: { created: 0, updated: 0, unchanged: 0 },
-      types: { created: 0, updated: 0, unchanged: 0 },
-      /** Asset files the pack's types carry, and what importing did with them. */
-      assets: { files: 0, bytes: 0, created: 0, updated: 0, unchanged: 0, removed: 0 } as AssetDelta,
-      items: { created: 0, updated: 0, unchanged: 0 },
-      tags: 0,
-      errors: [] as string[],
-    };
-    const run = () => {
-      // Schedulers first: presets and decks may name them.
-      for (const sc of pack.schedulers ?? []) report.schedulers[this.saveScheduler(sc).result]++;
-      for (const p of pack.presets ?? []) {
-        this.savePreset({ id: p.id, name: p.name ?? p.id, config: p.config ?? {} });
-        report.presets++;
-      }
-      for (const t of pack.types ?? []) {
-        const r = this.saveTypeReport(t);
-        report.types[r.result]++;
-        if (r.assets) for (const k of Object.keys(report.assets) as (keyof AssetDelta)[]) report.assets[k] += r.assets[k];
-      }
-      for (const d of pack.decks ?? []) {
-        this.ensureDeck(d.name);
-        const patch: any = {};
-        if (d.preset !== undefined) patch.presetId = d.preset;
-        if (d.config !== undefined) patch.config = d.config;
-        if (d.description !== undefined) patch.description = d.description;
-        if (d.instructions !== undefined) patch.instructions = d.instructions;
-        this.updateDeck(d.name, patch);
-        report.decks++;
-      }
-      for (const t of pack.tags ?? []) {
-        this.setTagMeta(t.name, t);
-        report.tags++;
-      }
-      const base = (this.db.get("SELECT COALESCE(MAX(ord), 0) AS n FROM items")!.n as number) + 1;
-      (pack.items ?? []).forEach((it: any, i: number) => {
-        try {
-          const fields = this.unpackMedia(it.fields ?? {}, !!opts.dryRun);
-          const r = this.upsertItem({ id: idOf(it.id), type: it.type, deck: it.deck, fields, tags: it.tags ?? [], source: it.source ?? "", notes: it.notes ?? "", archived: !!it.archived }, { ord: base + i });
-          report.items[r]++;
-        } catch (e) {
-          report.errors.push(`${it?.id ?? `item #${i}`}: ${(e as Error).message}`);
-        }
-      });
-      if (report.errors.length) throw new EtudeError(`import failed:\n${report.errors.join("\n")}`);
-    };
-    try {
-      this.db.tx(() => {
-        run();
-        if (opts.dryRun) throw new DryRun();
-      });
-    } catch (e) {
-      if (!(e instanceof DryRun)) throw e;
-    }
-    return report;
+    return importCollectionPack(this.packHost, pack, opts);
   }
 
   /**
@@ -4882,136 +4111,7 @@ export class Etude {
    * have history keep their scheduling.
    */
   importAnki(source: string | Buffer, opts: { dryRun?: boolean; scheduling?: boolean; deckPrefix?: string } = {}) {
-    const buf = typeof source === "string" ? readFileSync(source) : source;
-    if (!buf?.length) throw new EtudeError("the Anki package is empty");
-    let pkg;
-    try {
-      pkg = openPackage(buf);
-    } catch (e) {
-      throw new EtudeError(`not an Anki package: ${(e as Error).message}`);
-    }
-    const collection = readCollection(pkg.collection);
-    const scheduling = opts.scheduling !== false;
-    const prefix = opts.deckPrefix?.trim();
-    if (prefix && !/^[\w .:&/-]+$/.test(prefix)) throw new EtudeError(`invalid deck prefix "${prefix}"`);
-    const plan = convertCollection(collection, { deckPrefix: prefix || undefined, scheduling, media: pkg.media });
-
-    const report = {
-      format: pkg.format,
-      dryRun: !!opts.dryRun,
-      scheduling,
-      types: { created: 0, updated: 0, unchanged: 0 },
-      presets: { created: 0, updated: 0, unchanged: 0 },
-      decks: 0,
-      items: { created: 0, updated: 0, unchanged: 0 },
-      cards: 0,
-      reviews: 0,
-      /** What the package held, before de-duplication (useful in a dry run). */
-      read: { notes: plan.notes, cards: plan.cardsRead, reviews: plan.reviewsRead },
-      media: { files: plan.media.length, bytes: 0 },
-      skipped: plan.skipped,
-    };
-
-    const cardsByItem = new Map<string, PlannedCard[]>();
-    for (const c of plan.cards) {
-      const list = cardsByItem.get(c.itemId) ?? [];
-      list.push(c);
-      cardsByItem.set(c.itemId, list);
-    }
-
-    const run = () => {
-      for (const p of plan.presets) {
-        const existed = this.db.get<{ name: string; config: string }>("SELECT name, config FROM presets WHERE id = ?", p.id);
-        if (existed && existed.name === p.name && canonical(existed.config) === canonical(p.config)) {
-          report.presets.unchanged++;
-          continue;
-        }
-        this.savePreset({ id: p.id, name: p.name, config: p.config });
-        if (existed) report.presets.updated++;
-        else report.presets.created++;
-      }
-      for (const t of plan.types) {
-        const existed = this.db.get("SELECT def FROM types WHERE id = ?", t.id);
-        const saved = this.saveType(t);
-        if (!existed) report.types.created++;
-        else if (existed.def === json(saved)) report.types.unchanged++;
-        else report.types.updated++;
-      }
-      for (const d of plan.decks) {
-        this.ensureDeck(d.name);
-        const patch: { presetId?: string; description?: string } = {};
-        if (d.presetId) patch.presetId = d.presetId;
-        if (d.description) patch.description = d.description;
-        this.updateDeck(d.name, patch);
-        report.decks++;
-      }
-      plan.items.forEach((it, i) => {
-        const r = this.upsertItem({ id: it.id, type: it.type, deck: it.deck, fields: it.fields, tags: it.tags, source: it.source }, { ord: i + 1 });
-        report.items[r]++;
-        for (const card of cardsByItem.get(it.id) ?? []) {
-          const row = this.db.get<{ id: number; reviewed: number }>(
-            "SELECT id, (SELECT COUNT(*) FROM reviews WHERE card_id = cards.id) AS reviewed FROM cards WHERE item_id = ? AND face = ?",
-            it.id,
-            card.face,
-          );
-          // A face the note no longer qualifies for (an unused cloze, an unfilled optional reverse).
-          if (!row) continue;
-          report.cards++;
-          // Already studied here: keep the learner's progress rather than Anki's old state.
-          if (row.reviewed > 0) continue;
-          this.db.run(
-            "UPDATE cards SET state = ?, due = ?, stability = ?, difficulty = ?, elapsed_days = ?, scheduled_days = ?, reps = ?, lapses = ?, learning_steps = ?, last_review = ?, suspended = ?, buried_until = ? WHERE id = ?",
-            card.state,
-            card.due,
-            card.stability,
-            card.difficulty,
-            card.elapsedDays,
-            card.scheduledDays,
-            card.reps,
-            card.lapses,
-            card.learningSteps,
-            card.lastReview,
-            Number(card.suspended),
-            card.buriedUntil,
-            row.id,
-          );
-          for (const rev of card.reviews) {
-            const res = this.db.run(
-              "INSERT INTO reviews (card_id, ts, rating, state, card_before, due_after, duration_ms, practice) SELECT ?, ?, ?, ?, ?, ?, ?, 0 WHERE NOT EXISTS (SELECT 1 FROM reviews WHERE card_id = ? AND ts = ?)",
-              row.id,
-              rev.ts,
-              rev.rating,
-              rev.stateBefore,
-              rev.cardBefore,
-              rev.dueAfter,
-              rev.durationMs,
-              row.id,
-              rev.ts,
-            );
-            report.reviews += Number(res.changes);
-          }
-        }
-      });
-    };
-
-    try {
-      this.db.tx(() => {
-        run();
-        if (opts.dryRun) throw new DryRun();
-      });
-    } catch (e) {
-      if (!(e instanceof DryRun)) throw e;
-    }
-    // Files aren't part of the transaction, so a dry run writes none.
-    if (!opts.dryRun) {
-      mkdirSync(join(this.mediaDir, "anki"), { recursive: true });
-      for (const m of plan.media) {
-        const data = m.load();
-        writeFileSync(join(this.mediaDir, m.target), data);
-        report.media.bytes += data.length;
-      }
-    }
-    return report;
+    return importAnkiPackage(this.packHost, source, opts);
   }
 
   /**
@@ -5020,96 +4120,12 @@ export class Etude {
    * devices through Sync. Records from before item ids were kept fall back to the decks they installed.
    */
   paidContent(): { items: Set<string>; types: Set<string> } {
-    const installed = this.db.setting<{ installed?: Record<string, any> }>("market", {}).installed ?? {};
-    const items = new Set<string>();
-    const types = new Set<string>();
-    for (const [id, rec] of Object.entries(installed)) {
-      if (!id.startsWith("paid-") || rec?.kind !== "deck") continue;
-      if (Array.isArray(rec.items)) for (const x of rec.items) items.add(String(x));
-      else
-        for (const top of rec.ids ?? []) {
-          const escaped = String(top).replace(/[\\%_]/g, "\\$&");
-          for (const r of this.db.all("SELECT i.id FROM items i JOIN decks d ON d.id = i.deck_id WHERE d.name = ? OR d.name LIKE ? ESCAPE '\\'", top, `${escaped}::%`)) items.add(r.id as string);
-        }
-      for (const t of rec.types ?? []) types.add(String(t));
-    }
-    // A type the person also uses for their own items stays exportable.
-    for (const t of [...types]) if (this.db.all("SELECT id FROM items WHERE type = ?", t).some((r) => !items.has(r.id as string))) types.delete(t);
-    return { items, types };
+    return computePaidContent(this.db);
   }
 
   exportPack(scope: StudyScope & { name?: string } = {}) {
-    const { where, params } = this.scopeWhere(scope);
-    const paid = this.paidContent();
-    const all = this.db.all(
-      `SELECT DISTINCT i.*, d.name AS deck FROM cards c JOIN items i ON i.id = c.item_id JOIN decks d ON d.id = i.deck_id WHERE ${where.replace("c.suspended = 0", "1")} ORDER BY i.ord`,
-      ...params,
-    );
-    const items = all.filter((i) => !paid.items.has(i.id));
-    const withheld = all.length - items.length;
-    const deckNames = new Set<string>();
-    for (const it of items) {
-      const p = deckParts(it.deck);
-      for (let i = 1; i <= p.length; i++) deckNames.add(p.slice(0, i).join("::"));
-    }
-    const decks = [...deckNames].sort().map((n) => this.deckFromRow(this.deckRow(n)));
-    const presetIds = new Set(decks.map((d) => d.presetId).filter(Boolean) as string[]);
-    const typeIds = new Set(items.map((i) => i.type));
-    const custom = this.db.all("SELECT id FROM types WHERE builtin = 0").filter((t) => typeIds.has(t.id) && !paid.types.has(t.id)).map((t) => this.typeWithAssets(t.id));
-    // Script schedulers the exported decks, presets or types use, unless they ship with Etude unchanged.
-    const schedulerIds = new Set(
-      [...decks.map((d) => d.config.scheduler), ...[...presetIds].map((id) => this.preset(id).config.scheduler), ...[...typeIds].map((id) => this.typeSchedulerLayer(id)?.scheduler)].filter(
-        (x): x is string => !!x && x !== FSRS,
-      ),
-    );
-    const schedulers = this.db.all("SELECT id, def FROM schedulers WHERE builtin = 0").filter((r) => schedulerIds.has(r.id)).map((r) => parse(r.def, {}));
-    const tagSet = new Set(items.flatMap((i) => parse<string[]>(i.tags, [])));
-    const tags = this.db.all("SELECT * FROM tag_meta").filter((t) => tagSet.has(t.tag) && (t.instructions || t.description));
-    return {
-      etude: "pack/1",
-      name: scope.name ?? scope.deck ?? "Etude export",
-      exported: iso(),
-      presets: [...presetIds].map((id) => this.preset(id)),
-      decks: decks.map((d) => ({ name: d.name, ...(d.presetId ? { preset: d.presetId } : {}), ...(Object.keys(d.config).length ? { config: d.config } : {}), description: d.description, instructions: d.instructions })),
-      tags: tags.map((t) => ({ name: t.tag, instructions: t.instructions, description: t.description })),
-      ...(schedulers.length ? { schedulers } : {}),
-      types: custom,
-      // Items of decks bought on the Market are left out; the count says so.
-      ...(withheld ? { meta: { withheld: { paidItems: withheld } } } : {}),
-      items: items.map((i) => ({ id: i.id, type: i.type, deck: i.deck, tags: parse(i.tags, []), fields: parse(i.fields, {}), source: i.source, notes: i.notes, ...(i.archived ? { archived: true } : {}) })),
-    };
+    return exportCollectionPack(this.packHost, scope);
   }
-}
-
-class DryRun extends Error {}
-
-/** What saving a type's assets did. `files`/`bytes` describe the set that was saved. */
-export interface AssetDelta {
-  files: number;
-  bytes: number;
-  created: number;
-  updated: number;
-  unchanged: number;
-  removed: number;
-}
-
-const assetsChanged = (d: AssetDelta | null) => !!d && d.created + d.updated + d.removed > 0;
-
-/** A loaded type split into the definition that's stored as JSON and its assets. */
-function splitAssets(t: CardTypeDef): { def: CardTypeDef; assets?: Record<string, string> } {
-  const { assets, ...def } = t;
-  return { def, assets };
-}
-
-/** JSON with sorted keys, so two encodings of the same settings compare equal. */
-function canonical(value: unknown): string {
-  const parsed = typeof value === "string" ? JSON.parse(value) : value;
-  const walk = (v: any): any => {
-    if (Array.isArray(v)) return v.map(walk);
-    if (v && typeof v === "object") return Object.fromEntries(Object.keys(v).sort().map((k) => [k, walk(v[k])]));
-    return v;
-  };
-  return JSON.stringify(walk(parsed ?? {}));
 }
 
 export { DEFAULT_PRESET };

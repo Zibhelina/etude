@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.4.0
+
+- **Etude AI & Sync plans:** added the hosted Etude AI provider, tiered Sync storage plans, and prepaid AI credit packs.
+- **Agenda:** view all deck exam deadlines and Kanban card due dates together in one read-only Agenda view (page, API, and `etude agenda list`).
+- **Notebook Pseudocode mode:** code blocks now support a Pseudocode mode (`/pseudocode` or language picker) with numbered lines, inline KaTeX math (`$...$`), click-to-edit lines, and keyboard navigation.
+- **Notebook reliability & polish:** serialized autosaves with automatic background retries to eliminate self-409 duplicates and stuck "Saving…" states, fixed Excalidraw/resize/embed/Kanban/occlusion coordinates under pane zoom, kept table row/column controls steady across hover gaps, preloaded ancestor directories when opening disk notes, scoped split-pane `/image` inserts to the active editor, gated read-only shared notes across editors/Kanban, and improved PDF memory cleanup and resize performance.
+- **Security & stability hardening:** enforced strict JSON MIME and same-origin (`Origin: null`) checks on local mutating APIs, moved plugin and course Content-Security-Policy enforcement into HTTP headers, tightened `agent-guard`/MCP file-access rules and manifest hashing (`pluginHash`/`courseHash`), fixed SQLite transaction recovery on `SQLITE_BUSY`, empty Sync snapshot rejection, shared-folder missing-key cursor handling, 2FA re-auth loops, card preference promise cycles, Market comment/block requests, serverless Courses, and browser-worker SSE cancellation.
+- **Desktop updater:** initialized the desktop updater before boot, checked releases in link/system mode, and opened update downloads externally.
+
 ## 3.3.0
 
 - **Courses:** import standalone HTML or Course Kit packages (`course/1`) into your Library alongside decks, run them in a sandboxed viewer with live Etude theme and accent sync, save progress locally per collection, publish and install courses on the Market, and manage them with `etude course`. Embedded HTML blocks in Notebook pages now receive live theme updates without reloading.

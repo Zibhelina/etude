@@ -20,6 +20,18 @@ function makeDir(t: TestContext, prefix = "etude-hardening-") {
   return dir;
 }
 
+async function openTestEtude(t: TestContext, prefix = "etude-hardening-") {
+  const dir = mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), prefix));
+  const e = await Etude.open(join(dir, "etude.db"), { home: dir });
+  t.after(() => {
+    try {
+      e.close();
+    } catch {}
+    rmSync(dir, { recursive: true, force: true });
+  });
+  return { dir, e };
+}
+
 test("Db.tx recovers cleanly after BEGIN IMMEDIATE failure and does not mask errors on failed ROLLBACK", async () => {
   const db = await Db.open(":memory:");
   try {
@@ -67,9 +79,7 @@ test("Db.tx recovers cleanly after BEGIN IMMEDIATE failure and does not mask err
 });
 
 test("storeAnswer and loadAnswer block media path traversal, handle missing files gracefully, and avoid filename collisions", async (t) => {
-  const dir = makeDir(t);
-  const e = await Etude.open(join(dir, "etude.db"), { home: dir });
-  t.after(() => e.close());
+  const { dir, e } = await openTestEtude(t);
   e.upsertItem({ id: "draw.1", type: "basic", deck: "Draw", fields: { front: "Sketch", back: "Box" } });
   const cardId = e.item("draw.1").cards[0].id;
 
@@ -112,9 +122,7 @@ test("storeAnswer and loadAnswer block media path traversal, handle missing file
 });
 
 test("Agent.attachment rejects convId traversal and Agent.shownFile rejects raw substring matches", async (t) => {
-  const dir = makeDir(t);
-  const e = await Etude.open(join(dir, "etude.db"), { home: dir });
-  t.after(() => e.close());
+  const { dir, e } = await openTestEtude(t);
   const a = agentFor(e);
   const conv = a.createConversation();
 
@@ -164,9 +172,7 @@ test("normalizeLook and normalizeBanner reject bare 'image:' cleanly and writeFr
   assert.throws(() => normalizeBanner("image:"), (err: unknown) => err instanceof BannerError);
   assert.throws(() => normalizeBanner("image:media:"), (err: unknown) => err instanceof BannerError);
 
-  const dir = makeDir(t);
-  const e = await Etude.open(join(dir, "etude.db"), { home: dir });
-  t.after(() => e.close());
+  const { e } = await openTestEtude(t);
   const ok = e.notes.writeFromSync("sync-note-1", {
     kind: "page",
     title: "Synced",
@@ -178,9 +184,7 @@ test("normalizeLook and normalizeBanner reject bare 'image:' cleanly and writeFr
 });
 
 test("renameTag rejects empty normalized source or target tags", async (t) => {
-  const dir = makeDir(t);
-  const e = await Etude.open(join(dir, "etude.db"), { home: dir });
-  t.after(() => e.close());
+  const { e } = await openTestEtude(t);
   assert.throws(() => e.renameTag("", "valid"), (err: unknown) => err instanceof EtudeError);
   assert.throws(() => e.renameTag("   ", "valid"), (err: unknown) => err instanceof EtudeError);
   assert.throws(() => e.renameTag("::", "valid"), (err: unknown) => err instanceof EtudeError);
@@ -207,8 +211,7 @@ test("loadCourseSource rejects course.json output paths that escape the course f
 });
 
 test("Etude.close runs all closing hooks and closes the database even if a hook throws", async (t) => {
-  const dir = makeDir(t);
-  const e = await Etude.open(join(dir, "etude.db"), { home: dir });
+  const { e } = await openTestEtude(t);
   const ran: string[] = [];
   e.onClose(() => {
     ran.push("first");
@@ -225,9 +228,7 @@ test("Etude.close runs all closing hooks and closes the database even if a hook 
 });
 
 test("paidContent escapes LIKE wildcards and folders reject slashes in display names", async (t) => {
-  const dir = makeDir(t);
-  const e = await Etude.open(join(dir, "etude.db"), { home: dir });
-  t.after(() => e.close());
+  const { dir, e } = await openTestEtude(t);
 
   // Deck name with `_` must not wildcard-match another deck in paidContent().
   e.upsertItem({ id: "i.paid", type: "basic", deck: "A_B::Sub", fields: { front: "p", back: "1" } });
@@ -281,9 +282,7 @@ test("aiVerdict wraps invalid LLM JSON as AiError and guards NaN decision probab
 });
 
 test("duplicateAgentProfile rolls back added ai.agents entry if addAgentProfile fails", async (t) => {
-  const dir = makeDir(t);
-  const e = await Etude.open(join(dir, "etude.db"), { home: dir });
-  t.after(() => e.close());
+  const { e } = await openTestEtude(t);
   e.updateSettings({ ai: { ...e.settings().ai, agents: [{ id: "orig", name: "Orig", command: "echo", args: [] }] } });
   e.addAgentProfile({ id: "p-orig", name: "Orig", brain: { kind: "external", agent: "orig" } });
   const beforeIds = (e.settings().ai.agents ?? []).map((a) => a.id);

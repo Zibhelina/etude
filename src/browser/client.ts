@@ -13,8 +13,24 @@ const LOCK = "etude-collection";
 export function startCore(opts: { native?: NativeHandler; platform?: "ios" | "android" | "web" } = {}) {
   let worker: Worker | null = null;
   let n = 0;
-  type Pending = { resolve: (v: any) => void; reject: (e: Error) => void; stream?: ReadableStreamDefaultController<Uint8Array> };
+  type Pending = {
+    resolve: (v: any) => void;
+    reject: (e: Error) => void;
+    stream?: ReadableStreamDefaultController<Uint8Array>;
+    closed?: boolean;
+    cleanup?: () => void;
+  };
   const pending = new Map<number, Pending>();
+  const abortError = (signal?: AbortSignal) =>
+    signal?.reason instanceof Error ? signal.reason : new DOMException("The operation was aborted.", "AbortError");
+  const cancel = (id: number, w: Worker | null = worker) => {
+    const p = pending.get(id);
+    if (!p) return;
+    p.closed = true;
+    p.cleanup?.();
+    pending.delete(id);
+    w?.postMessage({ cancel: id });
+  };
   const onmessage = (ev: MessageEvent) => {
     const d = ev.data;
     if (d?.native) {
@@ -29,20 +45,48 @@ export function startCore(opts: { native?: NativeHandler; platform?: "ios" | "an
     }
     const p = pending.get(d.id);
     if (!p) return;
-    if (d.chunk) return p.stream?.enqueue(new Uint8Array(d.chunk));
+    if (d.chunk) {
+      if (!p.closed && p.stream) {
+        try {
+          p.stream.enqueue(new Uint8Array(d.chunk));
+        } catch {
+          cancel(d.id, ev.target as Worker);
+        }
+      }
+      return;
+    }
     if (d.end) {
-      p.stream?.close();
+      if (!p.closed && p.stream) {
+        p.closed = true;
+        try {
+          p.stream.close();
+        } catch {}
+      }
+      p.cleanup?.();
       return pending.delete(d.id);
     }
     if (!d.ok) {
+      p.cleanup?.();
       pending.delete(d.id);
+      if (p.stream && !p.closed) {
+        p.closed = true;
+        try {
+          p.stream.error(new Error(d.error));
+        } catch {}
+        return;
+      }
       return p.reject(new Error(d.error));
     }
     if (d.value?.stream) {
       // Keep the entry: chunks follow. Hand back a streaming Response now.
-      const body = new ReadableStream<Uint8Array>({ start: (c) => void (p.stream = c) });
+      const w = ev.target as Worker;
+      const body = new ReadableStream<Uint8Array>({
+        start: (c) => void (p.stream = c),
+        cancel: () => cancel(d.id, w),
+      });
       return p.resolve(new Response(body, { status: d.value.status, headers: d.value.headers }));
     }
+    p.cleanup?.();
     pending.delete(d.id);
     p.resolve(d.value);
   };
@@ -70,12 +114,31 @@ export function startCore(opts: { native?: NativeHandler; platform?: "ios" | "an
     return worker;
   });
 
-  const send = async <T>(msg: Record<string, unknown>, transfer: Transferable[] = []) => {
+  const send = async <T>(msg: Record<string, unknown>, transfer: Transferable[] = [], signal?: AbortSignal) => {
+    if (signal?.aborted) throw abortError(signal);
     const w = await started;
+    if (signal?.aborted) throw abortError(signal);
     if (worker !== w) return new Promise<T>(() => {}); // this tab let go; the page is covered
     const id = ++n;
     return new Promise<T>((resolve, reject) => {
-      pending.set(id, { resolve, reject });
+      const entry: Pending = { resolve, reject };
+      if (signal) {
+        const onAbort = () => {
+          const err = abortError(signal);
+          const hadStream = !!entry.stream;
+          if (entry.stream && !entry.closed) {
+            entry.closed = true;
+            try {
+              entry.stream.error(err);
+            } catch {}
+          }
+          cancel(id, w);
+          if (!hadStream) reject(err);
+        };
+        signal.addEventListener("abort", onAbort, { once: true });
+        entry.cleanup = () => signal.removeEventListener("abort", onAbort);
+      }
+      pending.set(id, entry);
       w.postMessage({ id, ...msg }, transfer);
     });
   };
@@ -87,9 +150,11 @@ export function startCore(opts: { native?: NativeHandler; platform?: "ios" | "an
       return send<T>({ method, args });
     },
     async fetch(input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
+      const signal = init.signal ?? (input instanceof Request ? input.signal : undefined);
+      if (signal?.aborted) throw abortError(signal);
       const req = new Request(new URL(String(input instanceof Request ? input.url : input), location.href), init);
       const body = req.method === "GET" || req.method === "HEAD" ? null : await req.arrayBuffer();
-      const out = await send<any>({ http: { method: req.method, url: req.url, headers: Object.fromEntries(req.headers.entries()), body } }, body ? [body] : []);
+      const out = await send<any>({ http: { method: req.method, url: req.url, headers: Object.fromEntries(req.headers.entries()), body } }, body ? [body] : [], signal ?? undefined);
       if (out instanceof Response) return out;
       const status = out.status;
       return new Response(status === 204 || status === 304 ? null : out.body, { status, headers: out.headers });

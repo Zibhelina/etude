@@ -1,17 +1,11 @@
 // /api/account/*: the app's view of the Etude account. Each route maps to one AccountClient call.
-import type { Context, Hono } from "hono";
+import type { Hono } from "hono";
 import type { Etude } from "../core/engine.ts";
 import { accountFor, AccountError } from "../core/account.ts";
+import { body } from "./http.ts";
 
 export function accountRoutes(app: Hono, e: Etude) {
   const a = accountFor(e);
-  const body = async (c: Context): Promise<any> => {
-    try {
-      return await c.req.json();
-    } catch {
-      return {};
-    }
-  };
   const need = (v: unknown, what: string) => {
     if (typeof v !== "string" || !v.trim()) throw new AccountError(`${what} is required`, 400, "invalid");
     return v;
@@ -64,13 +58,13 @@ export function accountRoutes(app: Hono, e: Etude) {
 
   app.get("/api/account/billing", async (c) => c.json(await a.billing()));
   app.post("/api/account/billing/checkout", async (c) => {
-    const b = await body(c).catch(() => ({}));
+    const b = await body(c);
     const plan = b?.plan === "yearly" ? "yearly" : "monthly";
     const tier = b?.tier === "plus" || b?.tier === "max" ? b.tier : "basic";
     return c.json(await a.syncCheckout(plan, tier));
   });
   app.post("/api/account/billing/credits/checkout", async (c) => {
-    const pack = (await body(c).catch(() => ({})))?.pack;
+    const pack = (await body(c))?.pack;
     if (pack !== "pack_10k" && pack !== "pack_50k") throw new AccountError("pack must be pack_10k or pack_50k", 400, "invalid");
     return c.json(await a.creditsCheckout(pack));
   });

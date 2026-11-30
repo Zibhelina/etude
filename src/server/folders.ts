@@ -29,7 +29,7 @@ function sendRaw(c: Context, r: { path: string; size: number; mime: string; name
   if (range && r.size > 0 && (range[1] || range[2])) {
     let start = range[1] ? Number(range[1]) : Math.max(0, r.size - Number(range[2]));
     let end = range[1] && range[2] ? Number(range[2]) : r.size - 1;
-    if (!(start >= 0 && start < r.size)) return c.body(null, 416, { ...headers, "Content-Range": `bytes */${r.size}` });
+    if (!(start >= 0 && start < r.size && end >= start)) return c.body(null, 416, { ...headers, "Content-Range": `bytes */${r.size}` });
     end = Math.min(end, r.size - 1, start + CHUNK - 1);
     const buf = new Uint8Array(end - start + 1);
     const fd = fs.openSync(r.path, "r");
@@ -43,6 +43,7 @@ function sendRaw(c: Context, r: { path: string; size: number; mime: string; name
     } finally {
       fs.closeSync(fd);
     }
+    if (got === 0) return c.body(null, 416, { ...headers, "Content-Range": `bytes */${r.size}` });
     start = Math.min(start, r.size - 1);
     return c.body(buf.subarray(0, got), 206, { ...headers, "Content-Range": `bytes ${start}-${start + got - 1}/${r.size}`, "Content-Length": String(got) });
   }
@@ -181,7 +182,7 @@ export function folderRoutes(app: Hono, etude: Etude, body: <T = any>(c: Context
   app.post("/api/notes/:id/pin", async (c, next) => {
     const id = fsParam(c);
     if (!id) return next();
-    const b = await c.req.json().catch(() => ({}));
+    const b = await body(c);
     return c.json(F().pin(id, b.pinned !== false));
   });
   app.post("/api/notes/:id/opened", (c, next) => {

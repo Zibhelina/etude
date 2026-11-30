@@ -7,7 +7,7 @@ import "./shims/globals.ts";
 import { allReady, existsSync, filesUnder, flush, mkdirSync, mountOpfs, readFileSync, ready as readyFiles, rmSync, takeMissed, writeFileSync } from "./shims/vfs.ts";
 import { zipSync, type Zippable } from "fflate";
 import { Buffer } from "buffer";
-import { localFrame, localPluginFrame } from "./frame-local.ts";
+import { localCourseFrame, localFrame, localPluginFrame } from "./frame-local.ts";
 import { readBackup } from "./backup-zip.ts";
 import { keyNameProblem } from "../core/env-names.ts";
 
@@ -167,42 +167,65 @@ async function installNativeHost() {
 }
 
 
-async function http(id: number, r: { method: string; url: string; headers: Record<string, string>; body: ArrayBuffer | null }) {
+/** Active HTTP requests by message id, aborted when the page cancels a fetch or SSE stream. */
+const inflight = new Map<number, AbortController>();
+
+async function http(id: number, r: { method: string; url: string; headers: Record<string, string>; body: ArrayBuffer | null }, signal: AbortSignal) {
   // Media files get their size and time after opening. A change waits for all of them, so it never runs twice. A
   // read goes now: a media file it serves is readied first, and one that met a file not ready yet is asked again.
   const read = r.method === "GET" || r.method === "HEAD";
   const path = new URL(r.url).pathname;
   if (!read) await allReady();
   else if (path.startsWith("/media/")) await readyFiles([`${DATA}/media/${decodeURIComponent(path.slice("/media/".length))}`]);
+  if (signal.aborted) return;
   let res: Response;
   for (let attempt = 1; ; attempt++) {
     takeMissed();
-    res = await app!.fetch(new Request(r.url, { method: r.method, headers: r.headers, body: r.body && !read ? r.body : undefined }));
+    res = await app!.fetch(new Request(r.url, { method: r.method, headers: r.headers, body: r.body && !read ? r.body : undefined, signal }));
     const missed = takeMissed();
-    if (!read || !missed.length || res.status < 500 || attempt >= 3) break;
+    if (signal.aborted || !read || !missed.length || res.status < 500 || attempt >= 3) break;
     // The files it met, then (a read over many, like the cleanup report) all of them.
     await (attempt === 1 ? readyFiles(missed) : allReady());
+    if (signal.aborted) return;
+  }
+  if (signal.aborted) {
+    await res.body?.cancel().catch(() => {});
+    return;
   }
   const headers = Object.fromEntries(res.headers.entries());
   if ((headers["content-type"] ?? "").includes("text/event-stream") && res.body) {
     post({ id, ok: true, value: { status: res.status, headers, stream: true } });
     const reader = res.body.getReader();
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      post({ id, chunk: value });
+    const onAbort = () => void reader.cancel().catch(() => {});
+    signal.addEventListener("abort", onAbort, { once: true });
+    try {
+      for (;;) {
+        if (signal.aborted) break;
+        const { done, value } = await reader.read();
+        if (done || signal.aborted) break;
+        post({ id, chunk: value });
+      }
+    } finally {
+      signal.removeEventListener("abort", onAbort);
+      await reader.cancel().catch(() => {});
+      reader.releaseLock();
     }
+    if (signal.aborted) return;
     await flush();
     post({ id, end: true });
     return;
   }
   let body = await res.arrayBuffer();
-  // Card, deck-home and plugin frames: make them self-contained (see frame-local.ts).
+  if (signal.aborted) return;
+  // Card, deck-home, plugin and course frames: make them self-contained (see frame-local.ts).
   if (res.ok && r.method === "GET" && (path.startsWith("/frame/") || path.startsWith("/frame-home/"))) {
     body = new TextEncoder().encode(localFrame(new TextDecoder().decode(body))).buffer as ArrayBuffer;
     delete headers["content-length"];
   } else if (res.ok && r.method === "GET" && path.startsWith("/frame-plugin/")) {
     body = new TextEncoder().encode(localPluginFrame(new TextDecoder().decode(body))).buffer as ArrayBuffer;
+    delete headers["content-length"];
+  } else if (res.ok && r.method === "GET" && path.startsWith("/frame-course/")) {
+    body = new TextEncoder().encode(localCourseFrame(new TextDecoder().decode(body))).buffer as ArrayBuffer;
     delete headers["content-length"];
   } else if (res.ok && r.method === "POST" && path === "/api/frame") {
     const j = JSON.parse(new TextDecoder().decode(body));
@@ -214,10 +237,19 @@ async function http(id: number, r: { method: string; url: string; headers: Recor
   // would otherwise hold every page until all of them were written.
   if (r.method === "GET" || r.method === "HEAD") flush().catch(() => {}); // a write that fails shows at the next change
   else await flush();
+  if (signal.aborted) return;
   post({ id, ok: true, value: { status: res.status, headers, body } }, [body]);
 }
 
 async function handle(ev: MessageEvent) {
+  if (typeof ev.data?.cancel === "number") {
+    const ac = inflight.get(ev.data.cancel);
+    if (ac) {
+      inflight.delete(ev.data.cancel);
+      ac.abort();
+    }
+    return;
+  }
   if (ev.data?.nativeReply) {
     const w = nat.waits.get(ev.data.nativeReply);
     nat.waits.delete(ev.data.nativeReply);
@@ -237,12 +269,17 @@ async function handle(ev: MessageEvent) {
   const { id, method } = ev.data ?? {};
   // How many times the entry and this module ran in this worker (once each; see worker.ts).
   if (method === "_evals") return post({ id, ok: true, value: { ...counts } });
+  const ac = ev.data?.http ? new AbortController() : null;
+  if (ac) inflight.set(id, ac);
   try {
     const info = await ready;
     await nat.ready;
     await telemetryStarted;
     await hostReady;
-    if (ev.data?.http) return await http(id, ev.data.http);
+    if (ev.data?.http) {
+      if (ac!.signal.aborted) return;
+      return await http(id, ev.data.http, ac!.signal);
+    }
     const args: unknown[] = (ev.data?.args ?? []).map(revive);
     let value: unknown;
     if (method === "_boot") value = info;
@@ -261,7 +298,10 @@ async function handle(ev: MessageEvent) {
     if (method !== "_flush") await flush();
     post({ id, ok: true, value });
   } catch (e) {
+    if (ac?.signal.aborted) return;
     post({ id, ok: false, error: e instanceof Error ? `${e.name}: ${e.message}` : String(e) });
+  } finally {
+    if (ac) inflight.delete(id);
   }
 }
 

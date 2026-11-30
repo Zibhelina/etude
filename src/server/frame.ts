@@ -263,6 +263,31 @@ ${esc(mainJs)}
 </html>`;
 }
 
+/** First match of `re` in `html` that is not inside an HTML comment (`<!-- ... -->`). */
+function matchOutsideComments(html: string, re: RegExp): RegExpExecArray | null {
+  const comments: [number, number][] = [];
+  for (const m of html.matchAll(/<!--[\s\S]*?(?:-->|$)/g)) {
+    comments.push([m.index, m.index + m[0].length]);
+  }
+  const flags = re.flags.includes("g") ? re.flags : re.flags + "g";
+  const globalRe = new RegExp(re.source, flags);
+  for (let m = globalRe.exec(html); m; m = globalRe.exec(html)) {
+    const idx = m.index;
+    if (!comments.some(([s, e]) => idx >= s && idx < e)) return m;
+  }
+  return null;
+}
+
+/** Inserts `headInject` into a real `<head>` only when no script or raw-text element precedes it outside comments. */
+function injectIntoHead(cleaned: string, headInject: string): string {
+  const headMatch = matchOutsideComments(cleaned, /<head\b[^>]*>/i);
+  const earlyTag = matchOutsideComments(cleaned, /<(?:script|style|title|textarea|noscript|xmp|iframe|noembed|noframes|plaintext|template|svg|math)\b/i);
+  if (headMatch && (!earlyTag || headMatch.index < earlyTag.index)) {
+    return cleaned.slice(0, headMatch.index + headMatch[0].length) + "\n" + headInject + cleaned.slice(headMatch.index + headMatch[0].length);
+  }
+  return `<!doctype html><html><head><meta charset="utf-8">${headInject}</head><body>${cleaned}</body></html>`;
+}
+
 /** Sandboxed UI view iframe for one of a plugin's HTML views (floating panel, sidebar, tab). */
 export function pluginViewFrame(pluginId: string, viewId: string, viewHtml: string, granted: string[]): string {
   const bridge = pluginBridgeScript(pluginId, "view", viewId);
@@ -271,12 +296,7 @@ export function pluginViewFrame(pluginId: string, viewId: string, viewHtml: stri
     .replace(/<meta[^>]+http-equiv\s*=\s*["']?content-security-policy["']?[^>]*>/gi, "")
     .replace(/<base\b[^>]*>/gi, "");
   const headInject = `<meta http-equiv="Content-Security-Policy" content="${pluginCsp(granted)}">\n<script>${esc(bridge)}</script>\n`;
-  const headMatch = /<head\b[^>]*>/i.exec(cleaned);
-  const scriptMatch = /<script\b/i.exec(cleaned);
-  if (headMatch && (!scriptMatch || headMatch.index < scriptMatch.index)) {
-    return cleaned.slice(0, headMatch.index + headMatch[0].length) + "\n" + headInject + cleaned.slice(headMatch.index + headMatch[0].length);
-  }
-  return `<!doctype html><html><head><meta charset="utf-8">${headInject}</head><body>${cleaned}</body></html>`;
+  return injectIntoHead(cleaned, headInject);
 }
 
 // ------------------------------------------------------------------ course frames
@@ -383,10 +403,5 @@ export function courseFrame(courseId: string, courseHtml: string, baseOrigin?: s
     .replace(/<meta[^>]+http-equiv\s*=\s*["']?content-security-policy["']?[^>]*>/gi, "")
     .replace(/<base\b[^>]*>/gi, "");
   const headInject = `<meta http-equiv="Content-Security-Policy" content="${courseCsp(baseOrigin)}">\n<style id="etude-host-theme"></style>\n<script>${esc(bridge)}</script>\n`;
-  const headMatch = /<head\b[^>]*>/i.exec(cleaned);
-  const scriptMatch = /<script\b/i.exec(cleaned);
-  if (headMatch && (!scriptMatch || headMatch.index < scriptMatch.index)) {
-    return cleaned.slice(0, headMatch.index + headMatch[0].length) + "\n" + headInject + cleaned.slice(headMatch.index + headMatch[0].length);
-  }
-  return `<!doctype html><html><head><meta charset="utf-8">${headInject}</head><body>${cleaned}</body></html>`;
+  return injectIntoHead(cleaned, headInject);
 }

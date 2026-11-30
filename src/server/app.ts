@@ -15,12 +15,13 @@ import { DEFAULT_SETTINGS, Etude, EtudeError, type StudyScope } from "../core/en
 import { HARNESS_PRESETS, type HarnessPresetId } from "../core/agent-profiles.ts";
 import { isFsId } from "../core/folders.ts";
 import { folderRoutes } from "./folders.ts";
+import { body, mimeEssence, readBody } from "./http.ts";
 import { ScriptError } from "../core/sandbox.ts";
 import { chatProviderKeyEnv } from "../core/ai.ts";
 import { chatGptNativeHost, readChatGptHostId } from "../core/chatgpt.ts";
 import { DEFAULT_PRESET, type Rating } from "../core/model.ts";
 import { MAX_MEDIA_BYTES, mediaType } from "../core/media.ts";
-import { cardFrame, courseFrame, deckHomeFrame, pluginControllerFrame, pluginViewFrame } from "./frame.ts";
+import { cardFrame, courseCsp, courseFrame, deckHomeFrame, pluginControllerFrame, pluginCsp, pluginViewFrame } from "./frame.ts";
 import { bundledPlugin, bundledPlugins, describePermission, pluginsFor, type PluginPackage } from "../core/plugins.ts";
 import { coursesFor, packageFromHtml, type CoursePackage } from "../core/courses.ts";
 import { runFrameHtml } from "../core/run-frame.ts";
@@ -31,7 +32,7 @@ import { streamSSE } from "hono/streaming";
 import { applyUpdate, updateStatus, UpdateError } from "../core/update.ts";
 import { isEventName, telemetryAllowed, telemetryFor, usageEventFor } from "../core/telemetry.ts";
 import { activityFor } from "../core/activity.ts";
-import { buildSubmission, fetchPaidMedia, fetchComingSoon, fetchComingSoonAsset, fetchMarketMedia, fetchCover, fetchEntry, fetchIndex, ghStatus, installEntry, installState, installedEntries, manualPublishUrl, marketSettings, publishFile, summarize, entryPath, entryJson, forgetInstall, type MarketKind } from "../core/market.ts";
+import { buildSubmission, fetchPaidMedia, fetchComingSoon, fetchComingSoonAsset, fetchMarketMedia, fetchCover, fetchEntry, fetchIndex, ghStatus, installEntry, installState, installedEntries, manualPublishUrl, marketSettings, publishFileAsync, summarize, entryPath, entryJson, forgetInstall, type MarketKind } from "../core/market.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const require = createRequire(import.meta.url);
@@ -148,31 +149,9 @@ export function hostAllowed(hostHeader: string, extra: Set<string> = new Set()):
 
 /** Largest .apkg upload accepted. */
 const MAX_ANKI_UPLOAD = 2 * 1024 ** 3;
-
-/** The request body as bytes, refusing it as soon as it passes `max` (Content-Length is checked first). */
-async function readBody(c: Context, max: number, message: string): Promise<Buffer> {
-  const declared = Number(c.req.header("content-length") ?? NaN);
-  if (declared > max) throw new EtudeError(message, 413);
-  const reader = c.req.raw.body?.getReader();
-  if (!reader) return Buffer.alloc(0);
-  const chunks: Uint8Array[] = [];
-  let bytes = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      bytes += value.byteLength;
-      if (bytes > max) {
-        await reader.cancel();
-        throw new EtudeError(message, 413);
-      }
-      chunks.push(value);
-    }
-  } finally {
-    reader.releaseLock();
-  }
-  return Buffer.concat(chunks);
-}
+/** Per-range and whole-file caps for agent-shown files, matching `folders.ts`. */
+const SHOWN_RANGE_CHUNK = 8 * 1024 * 1024;
+const SHOWN_MAX_WHOLE = 256 * 1024 * 1024;
 
 export function createApp(etude: Etude, opts: AppOptions = {}) {
   const app = new Hono();
@@ -230,12 +209,16 @@ export function createApp(etude: Etude, opts: AppOptions = {}) {
       if (auth !== `Bearer ${opts.token}` && q !== opts.token) return c.json({ error: "unauthorized" }, 401);
     }
     if (c.req.method !== "GET" && c.req.method !== "HEAD") {
-      const ct = c.req.header("content-type") ?? "";
+      const essence = mimeEssence(c.req.header("content-type"));
       // Package and media uploads send bytes; other mutations must be JSON.
-      const binary = c.req.method === "POST" && (["/api/anki/import", "/api/media"].includes(c.req.path) || /^\/api\/agent\/conversations\/[\w-]+\/attachments$/.test(c.req.path)) && ct.includes("application/octet-stream");
-      if (!ct.includes("application/json") && !binary) return c.json({ error: "expected application/json" }, 415);
-      const origin = c.req.header("origin");
-      if (origin && origin !== "null") {
+      const binary =
+        c.req.method === "POST" &&
+        (["/api/anki/import", "/api/media"].includes(c.req.path) || /^\/api\/agent\/conversations\/[\w-]+\/attachments$/.test(c.req.path)) &&
+        essence === "application/octet-stream";
+      if (essence !== "application/json" && !binary) return c.json({ error: "expected application/json" }, 415);
+      const origin = c.req.header("origin")?.trim();
+      if (origin?.toLowerCase() === "null") return c.json({ error: "cross-origin write refused" }, 403);
+      if (origin) {
         const host = c.req.header("host");
         try {
           const o = new URL(origin);
@@ -262,13 +245,6 @@ export function createApp(etude: Etude, opts: AppOptions = {}) {
     }
   });
 
-  const body = async <T = any>(c: Context): Promise<T> => {
-    try {
-      return (await c.req.json()) as T;
-    } catch {
-      throw new EtudeError("request body must be JSON");
-    }
-  };
   const scopeOf = (c: Context): StudyScope => ({ deck: c.req.query("deck") || undefined, query: c.req.query("q") || undefined, ahead: c.req.query("ahead") === "1" || undefined, placement: c.req.query("placement") || undefined });
 
   syncRoutes(app, etude);
@@ -276,27 +252,11 @@ export function createApp(etude: Etude, opts: AppOptions = {}) {
   accountRoutes(app as any, etude);
 
   app.post("/api/media", async (c) => {
-    if (!c.req.header("content-type")?.includes("application/octet-stream")) return c.json({ error: "expected application/octet-stream" }, 415);
+    if (mimeEssence(c.req.header("content-type")) !== "application/octet-stream") return c.json({ error: "expected application/octet-stream" }, 415);
     const name = c.req.query("name") ?? "";
     if (!mediaType(name)) throw new EtudeError("unsupported media type; choose an image, audio, video or PDF file");
-    const reader = c.req.raw.body?.getReader();
-    const chunks: Uint8Array[] = [];
-    let bytes = 0;
-    if (reader) {
-      try {
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          bytes += value.byteLength;
-          if (bytes > MAX_MEDIA_BYTES) {
-            await reader.cancel();
-            throw new EtudeError("media files must be 100 MiB or smaller", 413);
-          }
-          chunks.push(value);
-        }
-      } finally { reader.releaseLock(); }
-    }
-    return c.json(etude.storeMedia(name, Buffer.concat(chunks)));
+    const data = await readBody(c.req.raw, MAX_MEDIA_BYTES, "media files must be 100 MiB or smaller");
+    return c.json(etude.storeMedia(name, data));
   });
   app.post("/api/media/import", async (c) => c.json(etude.importMedia((await body(c)).path)));
 
@@ -349,7 +309,7 @@ export function createApp(etude: Etude, opts: AppOptions = {}) {
     }
   });
   app.put("/api/view/state", async (c) => {
-    const b = (await c.req.json()) as { route?: unknown; panes?: unknown; applied?: unknown; shell?: unknown; failed?: unknown };
+    const b = await body<{ route?: unknown; panes?: unknown; applied?: unknown; shell?: unknown; failed?: unknown }>(c);
     if (!Array.isArray(b.panes)) return c.json({ error: "panes is a list" }, 400);
     const f = b.failed as { seq?: unknown; error?: unknown } | undefined;
     writeViewState(viewDir(etude.home, etude.path), {
@@ -413,7 +373,7 @@ export function createApp(etude: Etude, opts: AppOptions = {}) {
   });
   // The Notes tutorial: { ifNew: true } when Notes opens (added once per collection), {} from the menu (a fresh copy).
   app.post("/api/notes/tutorial", async (c) => {
-    const b = await c.req.json().catch(() => ({}));
+    const b = await body(c);
     const { addNotesTutorial } = await import("../core/notes-tutorial.ts");
     return c.json(await addNotesTutorial(etude, { ifNew: b?.ifNew === true }));
   });
@@ -464,7 +424,7 @@ export function createApp(etude: Etude, opts: AppOptions = {}) {
     return c.json(etude.notes.portal(c.req.param("id"), String(b.note ?? ""), { at: b.at, height: b.height }));
   });
   app.post("/api/notes/:id/pin", async (c) => {
-    const b = await c.req.json().catch(() => ({}));
+    const b = await body(c);
     return c.json(b.pinned === false ? etude.notes.unpin(c.req.param("id")) : etude.notes.pin(c.req.param("id")));
   });
   // The app tells the server when it opens a note (not on every read), for the start page's Jump back in.
@@ -675,7 +635,7 @@ export function createApp(etude: Etude, opts: AppOptions = {}) {
   app.post("/api/import", async (c) => c.json(etude.importPack(await body(c), { dryRun: c.req.query("dryRun") === "1" })));
   // The package arrives as the raw body; flags are query parameters.
   app.post("/api/anki/import", async (c) => {
-    const data = await readBody(c, MAX_ANKI_UPLOAD, "Anki packages must be 2 GiB or smaller");
+    const data = await readBody(c.req.raw, MAX_ANKI_UPLOAD, "Anki packages must be 2 GiB or smaller");
     if (!data.length) throw new EtudeError("the Anki package is empty");
     return c.json(
       etude.importAnki(data, {
@@ -931,26 +891,8 @@ export function createApp(etude: Etude, opts: AppOptions = {}) {
   app.post("/api/agent/conversations/:id/attachments", async (c) => {
     const id = c.req.param("id");
     const name = c.req.query("name") ?? "file";
-    const reader = c.req.raw.body?.getReader();
-    const chunks: Uint8Array[] = [];
-    let bytes = 0;
-    if (reader) {
-      try {
-        for (;;) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          bytes += value.byteLength;
-          if (bytes > AGENT_MAX_ATTACHMENT_BYTES) {
-            await reader.cancel();
-            throw new AgentError("attachments must be 50 MB or smaller", 413);
-          }
-          chunks.push(value);
-        }
-      } finally {
-        reader.releaseLock();
-      }
-    }
-    const meta = agent.addAttachment(id, name, Buffer.concat(chunks));
+    const data = await readBody(c.req.raw, AGENT_MAX_ATTACHMENT_BYTES, "attachments must be 50 MB or smaller");
+    const meta = agent.addAttachment(id, name, data);
     return c.json(await agent.prepareAttachment(id, meta.id));
   });
   app.get("/api/agent/conversations/:id/attachments/:att", (c) => {
@@ -967,17 +909,25 @@ export function createApp(etude: Etude, opts: AppOptions = {}) {
     const range = /^bytes=(\d*)-(\d*)$/.exec(c.req.header("range") ?? "");
     if (range && (range[1] || range[2]) && size > 0) {
       const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
-      const end = range[1] && range[2] ? Math.min(size - 1, Number(range[2])) : size - 1;
-      if (start > end || start >= size) return c.body(null, 416, { "Content-Range": `bytes */${size}` });
-      const buf = Buffer.alloc(end - start + 1);
+      const rawEnd = range[1] && range[2] ? Number(range[2]) : size - 1;
+      if (!(start >= 0 && start < size && rawEnd >= start)) return c.body(null, 416, { "Content-Range": `bytes */${size}` });
+      const end = Math.min(rawEnd, size - 1, start + SHOWN_RANGE_CHUNK - 1);
+      const buf = new Uint8Array(end - start + 1);
       const fd = openSync(m.path, "r");
+      let got = 0;
       try {
-        readSync(fd, buf, 0, buf.length, start);
+        while (got < buf.length) {
+          const n = readSync(fd, buf, got, buf.length - got, start + got);
+          if (!n) break;
+          got += n;
+        }
       } finally {
         closeSync(fd);
       }
-      return c.body(buf, 206, { ...headers, "Content-Range": `bytes ${start}-${end}/${size}` });
+      if (got === 0) return c.body(null, 416, { "Content-Range": `bytes */${size}` });
+      return c.body(buf.subarray(0, got), 206, { ...headers, "Content-Range": `bytes ${start}-${start + got - 1}/${size}`, "Content-Length": String(got) });
     }
+    if (size > SHOWN_MAX_WHOLE) throw new EtudeError("that file is too big to open here", 413);
     return c.body(readFileSync(m.path), 200, headers);
   });
   app.post("/api/agent/conversations/:id/messages", async (c) => {
@@ -1057,6 +1007,7 @@ export function createApp(etude: Etude, opts: AppOptions = {}) {
           // A ping every 15 s; a turn that died without `done` ends the stream on the second quiet one.
           const woke = await new Promise<boolean>((r) => {
             const t = setTimeout(() => r(false), 15_000);
+            t.unref?.();
             wake = () => (clearTimeout(t), r(true));
           });
           wake = null;
@@ -1188,7 +1139,7 @@ export function createApp(etude: Etude, opts: AppOptions = {}) {
     const preview = { path: entryPath(file.kind, file.id), bytes: Buffer.byteLength(entryJson(file)), entry: { ...file, content: undefined }, summary: summarize(file), manualUrl: manualPublishUrl(repo, file), repo };
     if (b.dryRun) return c.json({ dryRun: true, ...preview, ...(b.full ? { file } : {}) });
     if (!gh?.ok) return c.json({ error: gh?.reason ?? "gh isn't available", ...preview }, 424);
-    return c.json({ ...publishFile(file, { repo }), ...preview });
+    return c.json({ ...(await publishFileAsync(file, { repo })), ...preview });
   });
 
   // --------------------------------------------- card frames and runtime
@@ -1281,7 +1232,10 @@ export function createApp(etude: Etude, opts: AppOptions = {}) {
     if (!pkg || !pkg.enabled) return c.text("plugin not enabled", 404);
     const mainJs = pkg.files[pkg.manifest.main];
     if (typeof mainJs !== "string") return c.text("plugin entry missing", 404);
-    return c.body(pluginControllerFrame(pkg.manifest.id, mainJs, pkg.granted), 200, FRAME_HEADERS);
+    return c.body(pluginControllerFrame(pkg.manifest.id, mainJs, pkg.granted), 200, {
+      ...FRAME_HEADERS,
+      "Content-Security-Policy": `sandbox allow-scripts; ${pluginCsp(pkg.granted)}`,
+    });
   });
   app.get("/frame-plugin/:id/view/:view", (c) => {
     const pkg = plugins.packageOf(c.req.param("id"));
@@ -1289,7 +1243,10 @@ export function createApp(etude: Etude, opts: AppOptions = {}) {
     const viewId = c.req.param("view");
     const rel = pkg.manifest.views?.[viewId];
     if (!rel || typeof pkg.files[rel] !== "string") return c.text("plugin view not found", 404);
-    return c.body(pluginViewFrame(pkg.manifest.id, viewId, pkg.files[rel], pkg.granted), 200, FRAME_HEADERS);
+    return c.body(pluginViewFrame(pkg.manifest.id, viewId, pkg.files[rel], pkg.granted), 200, {
+      ...FRAME_HEADERS,
+      "Content-Security-Policy": `sandbox allow-scripts; ${pluginCsp(pkg.granted)}`,
+    });
   });
 
   // ------------------------------------------------------------- courses
@@ -1343,7 +1300,10 @@ export function createApp(etude: Etude, opts: AppOptions = {}) {
     if (!pkg) return c.text("course not found", 404);
     courses.touchOpened(id);
     const origin = new URL(publicBase(c)).origin;
-    return c.body(courseFrame(pkg.manifest.id, pkg.html, origin), 200, FRAME_HEADERS);
+    return c.body(courseFrame(pkg.manifest.id, pkg.html, origin), 200, {
+      ...FRAME_HEADERS,
+      "Content-Security-Policy": `sandbox allow-scripts allow-pointer-lock; ${courseCsp(origin)}`,
+    });
   });
   // Unsaved previews (type editor, Market) as a served document: a srcdoc frame would inherit the
   // app page's Content-Security-Policy, which doesn't allow a card's inline scripts.

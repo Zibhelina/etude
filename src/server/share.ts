@@ -1,19 +1,13 @@
 // /api/share/*: sharing Notebook folders and pages with other Etude accounts (docs/sharing.md). Each route maps to
 // one ShareClient call; the client does the crypto and the syncing.
-import type { Context, Hono } from "hono";
+import type { Hono } from "hono";
 import type { Etude } from "../core/engine.ts";
 import { EtudeError } from "../core/engine.ts";
 import { shareFor } from "../core/share/client.ts";
+import { body } from "./http.ts";
 
 export function shareRoutes(app: Hono, e: Etude) {
   const s = shareFor(e);
-  const body = async (c: Context): Promise<any> => {
-    try {
-      return await c.req.json();
-    } catch {
-      return {};
-    }
-  };
   const need = (v: unknown, what: string) => {
     if (typeof v !== "string" || !v.trim()) throw new EtudeError(`${what} is required`);
     return v.trim();

@@ -25,9 +25,24 @@ export function localFrame(html: string): string {
   return out;
 }
 
+/** Stamps the serverless page nonce onto `<script>` tags while skipping HTML comments and script bodies. */
+function stampScriptNonces(html: string): string {
+  return html.replace(
+    /(<!--[\s\S]*?(?:-->|$))|<script(\s[^>]*)?>([\s\S]*?(?:<\/script\s*>|$))/gi,
+    (whole, comment, attrs = "", rest = "") => {
+      if (comment) return comment;
+      if (/\bnonce\s*=/i.test(attrs)) return whole;
+      return `<script ${FRAME_NONCE}${attrs}>${rest}`;
+    },
+  );
+}
+
 /** Stamps the serverless page nonce onto inline scripts inside a sandboxed plugin frame. */
 export function localPluginFrame(html: string): string {
-  return html.replace(/<script(\s[^>]*)?>/gi, (tag, attrs = "") =>
-    /\bnonce=/i.test(attrs) ? tag : `<script ${FRAME_NONCE}${attrs}>`,
-  );
+  return stampScriptNonces(html);
+}
+
+/** Stamps the serverless page nonce onto inline scripts inside a sandboxed course frame. */
+export function localCourseFrame(html: string): string {
+  return stampScriptNonces(html);
 }

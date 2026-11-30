@@ -137,6 +137,7 @@ export interface AiVerdict {
   model: string;
   ms: number;
   cost?: number;
+  credits?: number;
   retry?: { hint: string };
 }
 
@@ -297,6 +298,7 @@ async function decide(p: DecisionProvider, ctx: GradingContext, opts: AiRunOptio
     model: reply.model ?? p.model ?? (p.kind === "etude-cloud" ? "etude-ai" : "decision"),
     ms: Date.now() - t0,
     cost: reply.usage?.cost ?? (reply.etudeCredits?.charged != null ? reply.etudeCredits.charged * 0.0001 : undefined),
+    ...(p.kind === "etude-cloud" && typeof reply.etudeCredits?.charged === "number" ? { credits: reply.etudeCredits.charged } : {}),
   };
 }
 
@@ -319,7 +321,7 @@ async function chat(p: ChatProvider, system: string, user: string, image: string
         timeoutMs: p.timeoutMs ?? 60_000,
         endpoints: p.baseUrl ? { responses: p.baseUrl } : undefined,
       });
-      return { text: out.text, model: out.model, ms: out.ms, cost: undefined };
+      return { text: out.text, model: out.model, ms: out.ms, cost: undefined, credits: undefined };
     } catch (e) {
       // The engine treats AiError as "grading failed, let the learner self-rate"; keep that path.
       throw new AiError((e as Error).message);
@@ -355,6 +357,7 @@ async function chat(p: ChatProvider, system: string, user: string, image: string
       model: reply.model ?? p.model ?? DEFAULT_ETUDE_AI_CHAT_MODEL,
       ms: Date.now() - t0,
       cost: (reply.usage?.cost as number | undefined) ?? (reply.etudeCredits?.charged != null ? reply.etudeCredits.charged * 0.0001 : undefined),
+      credits: typeof reply.etudeCredits?.charged === "number" ? reply.etudeCredits.charged : undefined,
     };
   }
   const reply = await post(
@@ -374,7 +377,7 @@ async function chat(p: ChatProvider, system: string, user: string, image: string
   );
   const text: string = reply?.choices?.[0]?.message?.content ?? "";
   if (!text.trim()) throw new AiError("language model returned no text");
-  return { text: text.trim(), model: reply.model ?? p.model, ms: Date.now() - t0, cost: reply.usage?.cost as number | undefined };
+  return { text: text.trim(), model: reply.model ?? p.model, ms: Date.now() - t0, cost: reply.usage?.cost as number | undefined, credits: undefined };
 }
 
 function parseJson(text: string): any {
@@ -402,11 +405,11 @@ For "feedback": ${FEEDBACK_STYLE(lang)}${retry}`;
   const j = parseJson(out.text);
   if (ctx.retryWhen && j.verdict === "retry") {
     if (typeof j.hint !== "string" || !j.hint.trim() || j.hint.length > 600) throw new AiError("language model returned an invalid retry hint");
-    return { verdict: "ungraded", score: 0, retry: { hint: j.hint.trim() }, model: out.model, ms: out.ms, cost: out.cost };
+    return { verdict: "ungraded", score: 0, retry: { hint: j.hint.trim() }, model: out.model, ms: out.ms, cost: out.cost, ...(out.credits != null ? { credits: out.credits } : {}) };
   }
   const verdict: Verdict = ["correct", "partial", "incorrect"].includes(j.verdict) ? j.verdict : "incorrect";
   const score = Number.isFinite(Number(j.score)) ? Math.max(0, Math.min(1, Number(j.score))) : verdict === "correct" ? 1 : verdict === "partial" ? 0.5 : 0;
-  return { verdict, score, feedback: String(j.feedback ?? "").trim() || undefined, model: out.model, ms: out.ms, cost: out.cost };
+  return { verdict, score, feedback: String(j.feedback ?? "").trim() || undefined, model: out.model, ms: out.ms, cost: out.cost, ...(out.credits != null ? { credits: out.credits } : {}) };
 }
 
 export interface AiRunOptions {
@@ -445,14 +448,14 @@ export async function aiVerdict(settings: AiSettings, ctx: GradingContext, opts:
   return judgeWithLlm(settings.feedback, ctx, settings.language, opts);
 }
 
-export async function aiFeedback(settings: AiSettings, ctx: GradingContext, opts: AiRunOptions = {}): Promise<{ feedback: string; model: string; ms: number; cost?: number }> {
+export async function aiFeedback(settings: AiSettings, ctx: GradingContext, opts: AiRunOptions = {}): Promise<{ feedback: string; model: string; ms: number; cost?: number; credits?: number }> {
   const p = ctx.answerImage
     ? (settings.vision ?? (settings.feedback?.vision !== false && (settings.feedback?.kind === "etude-cloud" || settings.feedback?.vision) ? settings.feedback : null))
     : settings.feedback;
   if (!p) throw new AiError("no feedback model configured");
   const verdictLine = ctx.verdict && ctx.verdict !== "ungraded" ? `\n\n## Grade already given\n${ctx.verdict}${ctx.score != null ? ` (score ${ctx.score.toFixed(2)})` : ""}. Your feedback must agree with this grade.` : "";
   const out = await chat(p, FEEDBACK_STYLE(settings.language), contextText(ctx) + verdictLine, ctx.answerImage, false, opts, ctx.answerImage ? "drawing" : "feedback");
-  return { feedback: out.text, model: out.model, ms: out.ms, cost: out.cost };
+  return { feedback: out.text, model: out.model, ms: out.ms, cost: out.cost, ...(out.credits != null ? { credits: out.credits } : {}) };
 }
 
 /** Proposes field changes using the configured language model. */

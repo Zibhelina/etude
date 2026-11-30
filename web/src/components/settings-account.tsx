@@ -2,7 +2,7 @@
 // on) or passkey; then passkeys, two-step sign-in, devices, email, data export and deletion. Selling lives in the Market.
 import { useCallback, useEffect, useId, useState } from "react";
 import type { ReactNode } from "react";
-import { Check, CircleAlert, Copy, Fingerprint, KeyRound, Laptop, Loader2, LogOut, Mail, ShieldCheck, Smartphone, Trash2 } from "lucide-react";
+import { Check, CircleAlert, Copy, ExternalLink, Fingerprint, KeyRound, Laptop, Loader2, LogOut, Mail, ShieldCheck, Smartphone, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -11,9 +11,12 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Block, Field, Section } from "@/components/settings-ui";
 import { download } from "@/components/type-editor/starter";
-import { account, AccountApiError, createPasskey, getPasskey, passkeysHere, type AccountStatus, type Device, type Passkey, type SecondStepInput, type TwoFactor } from "@/lib/account";
+import { account, AccountApiError, createPasskey, getPasskey, openOutsideAsync, passkeysHere, walletQuota, type AccountStatus, type Device, type Passkey, type SecondStepInput, type TwoFactor } from "@/lib/account";
+import { hasWebPortal, storeSource } from "@/lib/billing-ui";
 import { relative } from "@/lib/api";
-import { isNativeApp } from "@/lib/platform";
+import { canShowPurchases, isNativeApp } from "@/lib/platform";
+import { canBuyInApp, inAppProductIds, storeSource as thisStore } from "@/lib/storekit";
+import { AppStoreManage } from "@/components/app-store-plans";
 import { NATIVE_COPY } from "@/lib/native-copy";
 import { navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
@@ -40,6 +43,9 @@ export function AccountSection() {
   }, []);
   useEffect(() => {
     void load();
+    const h = () => void load();
+    window.addEventListener(ACCOUNT_EVENT, h);
+    return () => window.removeEventListener(ACCOUNT_EVENT, h);
   }, [load]);
   const changed = useCallback(async () => {
     await load();
@@ -85,6 +91,7 @@ export function AccountSection() {
       {st && signedIn && (
         <>
           <Profile st={st} onChanged={changed} guarded={guarded} />
+          {(st.offering?.billing || st.ai?.wallet || st.me?.ai) && <SubscriptionBlock st={st} onChanged={changed} />}
           <Passkeys rpId={st.offering?.passkeys.rpId} guarded={guarded} />
           <TwoStep email={st.me!.email} guarded={guarded} />
           <Devices guarded={guarded} onSelfRevoked={changed} />
@@ -286,6 +293,75 @@ function Profile({ st, onChanged, guarded }: { st: AccountStatus; onChanged(): P
           )}
         </div>
       )}
+    </Block>
+  );
+}
+
+const PLAN_NAMES: Record<string, string> = { free: "Free", basic: "Basic", plus: "Plus", max: "Max" };
+
+function SubscriptionBlock({ st, onChanged }: { st: AccountStatus; onChanged(): Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  const b = st.billing;
+  const active = !!st.me?.sync.active;
+  const reason = st.me?.sync.reason ?? "none";
+  const planId = st.vault?.plan ?? b?.plan ?? st.me?.sync.plan ?? (active ? "basic" : "free");
+  const planName = PLAN_NAMES[planId] ?? planId;
+  const quotaGb = Math.round((st.vault?.quotaBytes ?? b?.quotaBytes ?? st.me?.sync.quotaBytes ?? 0) / 1024 ** 3);
+  const wallet = st.ai?.wallet ?? st.me?.ai ?? null;
+  const purchases = canShowPurchases();
+  const appStore = !!st.offering?.billing && !purchases && canBuyInApp() && !!inAppProductIds(st.offering).length;
+  const webPortal = !!st.offering?.billing && purchases && hasWebPortal(b);
+  const when = b?.expires ? (reason === "active" ? `Renews ${date(b.expires)}` : reason === "canceled_until_end" ? `Ends ${date(b.expires)}` : "") : "";
+
+  const openPortal = async () => {
+    setBusy(true);
+    try {
+      await openOutsideAsync(async () => (await account.portal()).url);
+      const onReturn = () => {
+        window.removeEventListener("focus", onReturn);
+        void onChanged();
+      };
+      window.addEventListener("focus", onReturn);
+    } catch (e) {
+      toast.error("Couldn't open the billing portal", { description: msg(e) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Block
+      title="Plan and AI credits"
+      description={
+        active
+          ? `${planName}${quotaGb ? ` (${quotaGb} GB)` : ""}${when ? ` · ${when}` : ""}`
+          : "Free plan (no Sync). Upgrade in Settings → Sync for encrypted multi-device sync and monthly AI credits."
+      }
+      aside={
+        webPortal ? (
+          <Button variant="outline" size="sm" className="phone:h-10 gap-1.5 h-8" disabled={busy} onClick={() => void openPortal()}>
+            {busy ? <Loader2 className="size-4 animate-spin" /> : <ExternalLink className="size-4" />} Change or manage plan
+          </Button>
+        ) : appStore && active && b?.source === thisStore() ? (
+          <AppStoreManage onChanged={onChanged} />
+        ) : !active && purchases ? (
+          <Button variant="outline" size="sm" className="phone:h-10 h-8" asChild>
+            <a href="#sync">Choose a plan</a>
+          </Button>
+        ) : undefined
+      }
+      stackAside
+    >
+      {wallet && (
+        <p className="text-sm tabular-nums">
+          <span className="font-medium">{(wallet.totalRemaining ?? 0).toLocaleString()} AI credits left</span>{" "}
+          <span className="text-xs text-muted-foreground">
+            ({(wallet.monthlyRemaining ?? 0).toLocaleString()} of {walletQuota(wallet).toLocaleString()} monthly
+            {(wallet.purchasedBalance ?? 0) > 0 ? ` + ${(wallet.purchasedBalance ?? 0).toLocaleString()} prepaid` : ""})
+          </span>
+        </p>
+      )}
+      {purchases && active && storeSource(b) && <p className="text-xs text-muted-foreground">{storeSource(b)}</p>}
     </Block>
   );
 }

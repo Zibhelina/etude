@@ -121,12 +121,14 @@ describe("hosted Etude AI & tiered Sync plans", () => {
       assert.equal(v.verdict, "correct");
       assert.equal(v.score, 1);
       assert.equal(v.cost, 0.0001);
+      assert.equal(v.credits, 1);
       assert.equal(mock.seen[0].headers.authorization, "Bearer tok_test_123");
       assert.equal(mock.seen[0].headers["x-etude-device-key"], "dev_abc");
 
       // Feedback via /v1/ai/chat/completions with purpose: "feedback"
       const fb = await aiFeedback(ai, { ...sampleCtx(), verdict: "incorrect", score: 0 }, { home: dir });
       assert.equal(fb.feedback, "Spot on!");
+      assert.equal(fb.credits, 3);
       assert.equal(mock.seen[1].body.purpose, "feedback");
 
       // Drawing via /v1/ai/chat/completions with purpose: "drawing"

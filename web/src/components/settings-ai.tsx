@@ -8,7 +8,7 @@ import { Markdown } from "@/components/markdown";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
-import { account, openOutsideAsync, type AccountStatus, type CreditPackId } from "@/lib/account";
+import { account, chatModelsOf, openOutsideAsync, walletWarning80, type AccountStatus, type CreditPackId } from "@/lib/account";
 import { chatGptSignInHere, saveApiKey, serverless } from "@/lib/native";
 import { canShowPurchases } from "@/lib/platform";
 import { canBuyInApp, inAppCreditPackIds, STOREKIT_EVENT } from "@/lib/storekit";
@@ -303,7 +303,7 @@ function EtudeAiBlock({ provider, onChange }: { provider: EtudeCloudProvider; on
   }, [load]);
 
   const wallet = st?.ai?.wallet ?? st?.me?.ai ?? null;
-  const models = st?.ai?.models?.chat ?? st?.offering?.ai?.models?.chat ?? [];
+  const models = chatModelsOf(st?.ai?.models?.chat ?? st?.offering?.ai?.models?.chat);
   const purchases = canShowPurchases();
   const storePacks = inAppCreditPackIds(st?.offering);
   const webPacks = st?.offering?.catalog?.creditPacks ?? [
@@ -346,7 +346,7 @@ function EtudeAiBlock({ provider, onChange }: { provider: EtudeCloudProvider; on
               </span>
             )}
           </div>
-          {wallet?.warning80 && (
+          {walletWarning80(wallet) && (
             <p className="text-xs text-warning" role="status">
               You've used over 80% of your monthly AI credits. When credits run out, cards fall back to self-rating until renewal or top-up.
             </p>
@@ -481,7 +481,11 @@ function TestBlock({ ai, saved }: { ai: AiSettings; saved: SettingsResponse }) {
     setError(null);
     setResult(null);
     try {
-      setResult(await api.testAi());
+      const res: TestResult = await api.testAi();
+      setResult(res);
+      if (res?.verdict?.credits != null || res?.feedback?.credits != null) {
+        window.dispatchEvent(new Event(ACCOUNT_EVENT));
+      }
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -490,8 +494,10 @@ function TestBlock({ ai, saved }: { ai: AiSettings; saved: SettingsResponse }) {
   };
   const v = result?.verdict;
   const f = result?.feedback;
+  const credits = (v?.credits ?? 0) + (f?.credits ?? 0);
+  const hasCredits = v?.credits != null || f?.credits != null;
   const cost = (v?.cost ?? 0) + (f?.cost ?? 0);
-  const hasCost = v?.cost != null || f?.cost != null;
+  const hasCost = !hasCredits && (v?.cost != null || f?.cost != null);
   const sameError = !!result?.verdictError && result.verdictError === result.feedbackError;
   return (
     <Block
@@ -525,7 +531,7 @@ function TestBlock({ ai, saved }: { ai: AiSettings; saved: SettingsResponse }) {
                   <span className={cn("text-base font-medium capitalize", v.verdict === "correct" ? "text-success" : v.verdict === "partial" ? "text-warning" : "text-danger")}>{v.verdict}</span>
                   <span className="tabular text-sm text-muted-foreground">score {v.score.toFixed(2)}{v.confidence != null ? `, confidence ${v.confidence.toFixed(2)}` : ""}</span>
                 </div>
-                <Meta model={v.model} ms={v.ms} cost={v.cost} />
+                <Meta model={v.model} ms={v.ms} cost={v.cost} credits={v.credits} />
               </>
             )}
           </TestPart>
@@ -533,10 +539,11 @@ function TestBlock({ ai, saved }: { ai: AiSettings; saved: SettingsResponse }) {
             {f && (
               <>
                 <Markdown className="text-sm">{f.feedback}</Markdown>
-                <Meta model={f.model} ms={f.ms} cost={f.cost} />
+                <Meta model={f.model} ms={f.ms} cost={f.cost} credits={f.credits} />
               </>
             )}
           </TestPart>
+          {hasCredits && <p className="text-xs text-muted-foreground sm:col-span-2">This test used <span className="tabular text-foreground/85">{fmtCredits(credits)}</span> in total.</p>}
           {hasCost && <p className="text-xs text-muted-foreground sm:col-span-2">This test cost <span className="tabular text-foreground/85">{fmtCost(cost)}</span> in total, as reported by the providers.</p>}
         </div>
       )}
@@ -556,14 +563,19 @@ function TestPart({ title, error, children }: { title: string; error?: string; c
   );
 }
 
-function Meta({ model, ms, cost }: { model: string; ms: number; cost?: number }) {
+function Meta({ model, ms, cost, credits }: { model: string; ms: number; cost?: number; credits?: number }) {
   return (
     <dl className="mt-auto grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 border-t pt-2.5 text-xs">
       <dt className="text-muted-foreground">Model</dt>
       <dd className="min-w-0 break-all font-mono text-foreground/85">{model}</dd>
       <dt className="text-muted-foreground">Time</dt>
       <dd className="tabular text-foreground/85">{fmtMs(ms)}</dd>
-      {cost != null && (
+      {credits != null ? (
+        <>
+          <dt className="text-muted-foreground">Cost</dt>
+          <dd className="tabular text-foreground/85">{fmtCredits(credits)}</dd>
+        </>
+      ) : cost != null && (
         <>
           <dt className="text-muted-foreground">Cost</dt>
           <dd className="tabular text-foreground/85">{fmtCost(cost)}</dd>
@@ -572,6 +584,8 @@ function Meta({ model, ms, cost }: { model: string; ms: number; cost?: number })
     </dl>
   );
 }
+
+const fmtCredits = (n: number) => `${n.toLocaleString()} ${n === 1 ? "credit" : "credits"}`;
 
 // Two significant digits, written out: $0.0000057 reads better than 5.7e-6.
 const fmtCost = (c: number) => (c <= 0 ? "$0" : `$${c.toFixed(Math.min(10, Math.max(2, 1 - Math.floor(Math.log10(c)))))}`);

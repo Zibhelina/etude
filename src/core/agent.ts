@@ -619,7 +619,11 @@ export class Agent {
           groups.push({
             provider: "etude",
             label: "Etude AI",
-            models: aiSt.models.chat.map((m: any) => ({ ref: `etude:${m.id}`, name: m.name ?? m.id, vision: m.vision !== false })),
+            models: aiSt.models.chat.map((m: any) =>
+              typeof m === "string"
+                ? { ref: `etude:${m}`, name: m, vision: true }
+                : { ref: `etude:${m.id}`, name: m.name ?? m.id, vision: m.vision !== false },
+            ),
           });
         }
       } catch {

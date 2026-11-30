@@ -56,16 +56,19 @@ export interface PlanCatalog {
 
 export interface AiWallet {
   plan: "free" | SyncTier;
-  monthlyQuota: number;
+  monthlyTotal?: number;
+  monthlyQuota?: number;
   monthlyUsed: number;
   monthlyRemaining: number;
   purchasedBalance: number;
   totalRemaining: number;
-  periodStart: string;
-  periodEnd: string;
-  warning80: boolean;
-  welcomeClaimed: boolean;
-  welcomeCredits: number;
+  periodStart?: string;
+  periodEnd?: string;
+  resetsAt?: string;
+  warning80?: boolean;
+  welcomeClaimed?: boolean;
+  welcomeGranted?: boolean;
+  welcomeCredits?: number;
 }
 
 export interface AiChatModel {
@@ -74,12 +77,22 @@ export interface AiChatModel {
   vision?: boolean;
 }
 
+export const walletQuota = (w: AiWallet) => w.monthlyTotal ?? w.monthlyQuota ?? 0;
+export const walletWarning80 = (w: AiWallet | null | undefined) => {
+  if (!w) return false;
+  if (typeof w.warning80 === "boolean") return w.warning80;
+  const q = walletQuota(w);
+  return q > 0 && w.monthlyUsed >= q * 0.8;
+};
+export const chatModelsOf = (list: (string | AiChatModel)[] | undefined): AiChatModel[] =>
+  (list ?? []).flatMap((m) => (typeof m === "string" ? (m ? [{ id: m, name: m }] : []) : m?.id ? [{ id: m.id, name: m.name || m.id, vision: m.vision }] : []));
+
 export interface AiStatus {
   enabled: boolean;
   creditUnitUsd: number;
   autoFeedbackPolicy: "wrong_or_partial";
   wallet: AiWallet;
-  models: { decision: string; feedback: string; chat: AiChatModel[] };
+  models: { decision: string; feedback: string; chat: (string | AiChatModel)[] };
 }
 
 export interface Offering {
@@ -88,7 +101,7 @@ export interface Offering {
   quotaBytes: number;
   passkeys: { rpId: string };
   catalog?: PlanCatalog;
-  ai?: { enabled: boolean; creditUnitUsd: number; autoFeedbackPolicy?: string; models?: { decision: string; feedback: string; chat: AiChatModel[] } };
+  ai?: { enabled: boolean; creditUnitUsd: number; autoFeedbackPolicy?: string; models?: { decision: string; feedback: string; chat: (string | AiChatModel)[] } };
   /** App Store product ids for Sync, when the server takes App Store purchases. */
   appleProducts?: string[];
   appleProductTiers?: Record<string, { tier: SyncTier; interval: "monthly" | "yearly" }>;

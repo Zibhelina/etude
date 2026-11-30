@@ -86,9 +86,9 @@ export interface SettingsResponse extends SettingsDraft {
 }
 
 export interface TestResult {
-  verdict?: { verdict: string; score: number; confidence?: number; model: string; ms: number; cost?: number };
+  verdict?: { verdict: string; score: number; confidence?: number; model: string; ms: number; cost?: number; credits?: number };
   verdictError?: string;
-  feedback?: { feedback: string; model: string; ms: number; cost?: number };
+  feedback?: { feedback: string; model: string; ms: number; cost?: number; credits?: number };
   feedbackError?: string;
 }
 

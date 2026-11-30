@@ -16,7 +16,7 @@ import { isLocal } from "@/lib/transport";
 import { shareStatus } from "@/lib/sync";
 import { cn } from "@/lib/utils";
 import { ACCOUNT_EVENT, SecondStep } from "@/components/settings-account";
-import { account, AccountApiError, bytes, openOutsideAsync, type AccountStatus, type CreditPackId, type SyncTier } from "@/lib/account";
+import { account, AccountApiError, bytes, openOutsideAsync, walletQuota, walletWarning80, type AccountStatus, type CreditPackId, type SyncTier } from "@/lib/account";
 import { hasWebPortal, storageNote, storeSource } from "@/lib/billing-ui";
 import { canShowPurchases, desktopApp, isNativeApp, storeSafeMessage } from "@/lib/platform";
 import { NATIVE_COPY } from "@/lib/native-copy";
@@ -876,7 +876,7 @@ export function SyncSection() {
                   <span className="text-muted-foreground">Never</span>
                 )}
               </dd>
-              {cloud && acct?.signedIn && acct.me && <PlanRows st={acct} />}
+              {cloud && acct?.signedIn && acct.me && <PlanRows st={acct} onChanged={loadAccount} />}
               {status.email && (
                 <>
                   <dt className="text-muted-foreground">Account</dt>
@@ -1067,8 +1067,9 @@ function tiersFrom(st: AccountStatus) {
 }
 
 /** Plan, storage and AI credits, as rows of the Sync card. */
-function PlanRows({ st }: { st: AccountStatus }) {
+function PlanRows({ st, onChanged }: { st: AccountStatus; onChanged(): Promise<void> }) {
   const [buyingPack, setBuyingPack] = useState<CreditPackId | null>(null);
+  const [openingPortal, setOpeningPortal] = useState(false);
   const b = st.billing;
   const active = !!st.me?.sync.active;
   const reason = st.me?.sync.reason ?? "none";
@@ -1081,12 +1082,28 @@ function PlanRows({ st }: { st: AccountStatus }) {
   const warning80 = !!st.vault?.warning80 || (used != null && quota > 0 && used / quota >= 0.8);
   const wallet = st.ai?.wallet ?? st.me?.ai ?? null;
   const purchases = canShowPurchases();
+  const canPortal = !!st.offering?.billing && purchases && hasWebPortal(b);
   const storePacks = inAppCreditPackIds(st.offering);
   const when = b?.expires ? (reason === "active" ? `Renews ${date(b.expires)}` : reason === "canceled_until_end" ? `Ends ${date(b.expires)}` : reason === "grace" ? `Syncing until ${date(b.graceUntil)}` : reason === "expired" || reason === "revoked" ? date(b.expires) : "") : "";
   const webPacks = st.offering?.catalog?.creditPacks ?? [
     { id: "pack_10k" as const, name: "10,000 credits", credits: 10_000, webPrice: 500, storePrice: 699 },
     { id: "pack_50k" as const, name: "50,000 credits", credits: 50_000, webPrice: 2000, storePrice: 2499 },
   ];
+  const openPortal = async () => {
+    setOpeningPortal(true);
+    try {
+      await openOutsideAsync(async () => (await account.portal()).url);
+      const onReturn = () => {
+        window.removeEventListener("focus", onReturn);
+        void onChanged();
+      };
+      window.addEventListener("focus", onReturn);
+    } catch (e) {
+      toast.error("Couldn't open the billing portal", { description: errorMessage(e) });
+    } finally {
+      setOpeningPortal(false);
+    }
+  };
   const buyWebPack = async (pack: CreditPackId) => {
     setBuyingPack(pack);
     try {
@@ -1104,6 +1121,14 @@ function PlanRows({ st }: { st: AccountStatus }) {
         {active && reason !== "billing_off" ? `${tierName} · ` : ""}
         {(!purchases && NATIVE_REASON[reason]) || REASON[reason] || reason}
         {when && <span className="text-muted-foreground"> · {when}</span>}
+        {canPortal && (
+          <>
+            {" · "}
+            <button type="button" className="text-xs text-foreground underline underline-offset-2 hover:opacity-80 disabled:opacity-50" disabled={openingPortal} onClick={() => void openPortal()}>
+              {openingPortal ? "Opening…" : "Change plan"}
+            </button>
+          </>
+        )}
         {purchases && active && storeSource(b) && <span className="block text-xs text-muted-foreground" data-store-source={b!.source}>{storeSource(b)}</span>}
       </dd>
       <dt className="text-muted-foreground">Storage</dt>
@@ -1133,13 +1158,13 @@ function PlanRows({ st }: { st: AccountStatus }) {
           <dt className="text-muted-foreground">AI credits</dt>
           <dd className="flex flex-col gap-2">
             <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 tabular-nums">
-              <span className="font-medium text-foreground">{wallet.totalRemaining.toLocaleString()} left</span>
+              <span className="font-medium text-foreground">{(wallet.totalRemaining ?? 0).toLocaleString()} left</span>
               <span className="text-xs text-muted-foreground">
-                {wallet.monthlyRemaining.toLocaleString()} of {wallet.monthlyQuota.toLocaleString()} monthly
-                {wallet.purchasedBalance > 0 ? ` + ${wallet.purchasedBalance.toLocaleString()} prepaid` : ""}
+                {(wallet.monthlyRemaining ?? 0).toLocaleString()} of {walletQuota(wallet).toLocaleString()} monthly
+                {(wallet.purchasedBalance ?? 0) > 0 ? ` + ${(wallet.purchasedBalance ?? 0).toLocaleString()} prepaid` : ""}
               </span>
             </div>
-            {wallet.warning80 && (
+            {walletWarning80(wallet) && (
               <span className="text-xs text-warning">Over 80% of monthly AI credits used.</span>
             )}
             {purchases && (
@@ -1162,7 +1187,7 @@ function PlanRows({ st }: { st: AccountStatus }) {
   );
 }
 
-/** "Manage subscription": the website portal for a Polar subscription, the store's own sheet in the phone apps. */
+/** "Change or manage plan": the website portal for a Polar subscription, the store's own sheet in the phone apps. */
 function ManagePlan({ st, onChanged }: { st: AccountStatus; onChanged(): Promise<void> }) {
   const [busy, setBusy] = useState(false);
   const b = st.billing;
@@ -1170,7 +1195,7 @@ function ManagePlan({ st, onChanged }: { st: AccountStatus; onChanged(): Promise
   const active = !!st.me?.sync.active;
   const appStore = !!st.offering?.billing && !purchases && canBuyInApp() && !!inAppProductIds(st.offering).length;
   if (appStore && active && b?.source === thisStore()) return <AppStoreManage onChanged={onChanged} />;
-  if (!(st.offering?.billing && purchases && hasWebPortal(b) && true)) return null;
+  if (!(st.offering?.billing && purchases && hasWebPortal(b))) return null;
   return (
     <Button
       variant="outline"
@@ -1181,6 +1206,11 @@ function ManagePlan({ st, onChanged }: { st: AccountStatus; onChanged(): Promise
         setBusy(true);
         try {
           await openOutsideAsync(async () => (await account.portal()).url);
+          const onReturn = () => {
+            window.removeEventListener("focus", onReturn);
+            void onChanged();
+          };
+          window.addEventListener("focus", onReturn);
         } catch (e) {
           toast.error("Couldn't open the page", { description: errorMessage(e) });
         } finally {
@@ -1188,7 +1218,7 @@ function ManagePlan({ st, onChanged }: { st: AccountStatus; onChanged(): Promise
         }
       }}
     >
-      {busy ? <Loader2 className="size-4 animate-spin" /> : <ExternalLink className="size-4" />} Manage subscription
+      {busy ? <Loader2 className="size-4 animate-spin" /> : <ExternalLink className="size-4" />} Change or manage plan
     </Button>
   );
 }

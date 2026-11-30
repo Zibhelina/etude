@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.4.1
+
+- **Study tab scroll:** keep the bottom action bar pinned inside desktop Notebook Study tabs while scrolling tall cards and retry banners, routing programmatic scrolling, glide transitions, and leaving-card positioning through the tab container.
+- **Hosted Etude AI & Sync plans polish:** display hosted AI test cost in credits (not USD) and refresh the balance immediately after running a test; align `monthlyTotal`/`monthlyQuota` wallet fields and string/object `models.chat` across Settings and Ask Etude; add a **Plan and AI credits** card in Settings → Account and an inline **Change plan** control in Settings → Sync.
+- **Onboarding:** remove subscription plan selection and checkout from first-run onboarding so new accounts start on the Free plan by default and can subscribe anytime in Settings.
+
 ## 3.4.0
 
 - **Etude AI & Sync plans:** added the hosted Etude AI provider, tiered Sync storage plans, and prepaid AI credit packs.

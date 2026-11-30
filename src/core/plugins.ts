@@ -13,6 +13,7 @@ import { dirname, join, normalize, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { EtudeError, type Etude } from "./engine.ts";
 import type { Db } from "./db.ts";
+import { canonicalJson } from "./util.ts";
 
 export const PLUGIN_ID = /^[a-z0-9][a-z0-9-]{1,63}$/;
 export const MAX_PLUGIN_FILES = 64;
@@ -130,7 +131,7 @@ export interface PluginEventRow {
 /** Deterministic SHA-256 over the manifest and sorted file contents, for Market hash pinning. */
 export function pluginHash(pkg: PluginPackage): string {
   const h = createHash("sha256");
-  const sortedManifest = JSON.stringify(pkg.manifest, Object.keys(pkg.manifest).sort());
+  const sortedManifest = canonicalJson(pkg.manifest);
   h.update("manifest\0");
   h.update(sortedManifest);
   h.update("\0");
@@ -350,6 +351,15 @@ CREATE INDEX IF NOT EXISTS plugin_events_plugin ON plugin_events(plugin_id, id);
 `);
 }
 
+// Legacy Market hash for pomodoro v1.0.0 computed before pluginHash() preserved nested manifest keys.
+const LEGACY_MARKET_POMODORO_OLD_HASH = "71b2d2ab4450385a45d9045e3101ae4e078dc2ca4b9ed118340cd4101277cf63";
+const LEGACY_MARKET_POMODORO_NEW_HASH = "c85fe2aea71b805628f34fb9643d32e4561bee14ec7bbee537133ce80c58b610";
+
+/** True when `expected` matches `actual`, or matches the pinned pre-canonical Market hash for untampered pomodoro v1.0.0. */
+export function matchesMarketPluginHash(actual: string, expected: string): boolean {
+  return actual === expected || (expected === LEGACY_MARKET_POMODORO_OLD_HASH && actual === LEGACY_MARKET_POMODORO_NEW_HASH);
+}
+
 export class PluginStore {
   readonly db: Db;
   constructor(db: Db) {
@@ -412,8 +422,12 @@ export class PluginStore {
     const errors = checkPlugin(pkg);
     if (errors.length) throw new EtudeError(`invalid plugin: ${errors.join("; ")}`, 400);
     const hash = pluginHash(pkg);
-    if (opts.expectedHash && opts.expectedHash !== hash) {
-      throw new EtudeError(`plugin "${pkg.manifest.id}" hash mismatch: expected ${opts.expectedHash.slice(0, 12)}, got ${hash.slice(0, 12)}`, 400);
+    const hashMatches =
+      !opts.expectedHash ||
+      opts.expectedHash === hash ||
+      (opts.source === "market" && matchesMarketPluginHash(hash, opts.expectedHash));
+    if (!hashMatches) {
+      throw new EtudeError(`plugin "${pkg.manifest.id}" hash mismatch: expected ${opts.expectedHash!.slice(0, 12)}, got ${hash.slice(0, 12)}`, 400);
     }
     const existing = this.db.get("SELECT * FROM plugins WHERE id = ?", pkg.manifest.id);
     const now = new Date().toISOString();

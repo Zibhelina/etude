@@ -23,6 +23,25 @@ export function hashString(s: string): number {
   return h >>> 0;
 }
 
+/** Deterministic JSON string with keys sorted lexicographically at every nesting level (handles own `__proto__` and `.toJSON()`). */
+export function canonicalJson(value: unknown): string {
+  const ser = (v: unknown): string | undefined => {
+    if (v && typeof v === "object" && typeof (v as { toJSON?: unknown }).toJSON === "function") {
+      v = (v as { toJSON(): unknown }).toJSON();
+    }
+    if (v === null || typeof v !== "object") return JSON.stringify(v);
+    if (Array.isArray(v)) return `[${Array.from(v, (el) => ser(el) ?? "null").join(",")}]`;
+    const o = v as Record<string, unknown>;
+    const parts: string[] = [];
+    for (const k of Object.keys(o).sort()) {
+      const s = ser(o[k]);
+      if (s !== undefined) parts.push(`${JSON.stringify(k)}:${s}`);
+    }
+    return `{${parts.join(",")}}`;
+  };
+  return ser(value) as string;
+}
+
 /** Two piles in one order that finishes both together, given how many of each were done already. Ties go to `a`. */
 export function interleave<T>(a: T[], b: T[], doneA = 0, doneB = 0): T[] {
   const out: T[] = [];

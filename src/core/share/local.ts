@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import type { Db } from "../db.ts";
 import { EtudeError } from "../errors.ts";
 import type { DocNode, NoteKind, NoteLook, NoteShare, Notes } from "../notes.ts";
+import { canonicalJson } from "../util.ts";
 
 export const SHARE_SCHEMA = `
 CREATE TABLE IF NOT EXISTS share_spaces (
@@ -153,14 +154,7 @@ export function stateOf(r: any, rootId: string): NoteState {
 
 /** JSON with object keys sorted, so two devices hash the same state the same way. */
 export function canonical(v: unknown): string {
-  if (v === null || typeof v !== "object") return JSON.stringify(v) ?? "null";
-  if (Array.isArray(v)) return `[${v.map(canonical).join(",")}]`;
-  const o = v as Record<string, unknown>;
-  return `{${Object.keys(o)
-    .filter((k) => o[k] !== undefined)
-    .sort()
-    .map((k) => `${JSON.stringify(k)}:${canonical(o[k])}`)
-    .join(",")}}`;
+  return canonicalJson(v) ?? "null";
 }
 
 export function stateHash(s: NoteState): string {

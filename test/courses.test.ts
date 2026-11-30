@@ -167,4 +167,71 @@ describe("courses: core store, plain HTML & Course Kit, Market, API and CLI", ()
       tmp.cleanup();
     }
   });
+
+  it("hashes nested manifest.lessons fields and rejects tampered outlines on install", async () => {
+    const tmp = makeTemp();
+    try {
+      const e = await Etude.open(join(tmp.dir, "etude.db"), { home: tmp.dir });
+      const store = coursesFor(e);
+
+      const base = packageFromHtml(SAMPLE_HTML, { id: "nested-hash-course", author: "Ada" });
+      base.manifest.lessons = [
+        { id: "l1", title: "Intro", unit: "Unit 1", minutes: 5 },
+        { id: "l2", title: "Practice", unit: "Unit 1", minutes: 10 },
+      ];
+      const baseHash = courseHash(base);
+
+      // Reordering keys inside nested lesson objects yields the identical canonical hash
+      const reordered = {
+        ...base,
+        manifest: {
+          ...base.manifest,
+          lessons: [
+            { minutes: 5, unit: "Unit 1", title: "Intro", id: "l1" },
+            { unit: "Unit 1", minutes: 10, id: "l2", title: "Practice" },
+          ],
+        },
+      };
+      assert.equal(courseHash(reordered), baseHash);
+
+      // Modifying nested title, unit, or minutes each changes courseHash() and fails expectedHash
+      const variants = [
+        {
+          label: "title",
+          lessons: [
+            { id: "l1", title: "Intro (tampered)", unit: "Unit 1", minutes: 5 },
+            { id: "l2", title: "Practice", unit: "Unit 1", minutes: 10 },
+          ],
+        },
+        {
+          label: "unit",
+          lessons: [
+            { id: "l1", title: "Intro", unit: "Unit 99", minutes: 5 },
+            { id: "l2", title: "Practice", unit: "Unit 1", minutes: 10 },
+          ],
+        },
+        {
+          label: "minutes",
+          lessons: [
+            { id: "l1", title: "Intro", unit: "Unit 1", minutes: 99 },
+            { id: "l2", title: "Practice", unit: "Unit 1", minutes: 10 },
+          ],
+        },
+      ];
+
+      for (const v of variants) {
+        const tampered = { ...base, manifest: { ...base.manifest, lessons: v.lessons } };
+        assert.notEqual(courseHash(tampered), baseHash, `changing lesson.${v.label} must change courseHash`);
+        assert.throws(() => store.install(tampered, { expectedHash: baseHash }), /hash mismatch/);
+      }
+
+      const ok = store.install(base, { expectedHash: baseHash });
+      assert.equal(ok.status, "installed");
+      assert.equal(ok.course.hash, baseHash);
+
+      e.close();
+    } finally {
+      tmp.cleanup();
+    }
+  });
 });

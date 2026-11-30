@@ -14,7 +14,7 @@ import { BUILTIN_THEMES, THEME_ID, ThemeError, freeThemeId, normalizeTheme, type
 import { ITEM_ID, validateType } from "./types.ts";
 import type { CardTypeDef } from "./model.ts";
 import { deletedKeys } from "./sync/log.ts";
-import { checkPlugin, loadPluginDir, pluginHash, pluginsFor, type PluginPackage } from "./plugins.ts";
+import { checkPlugin, loadPluginDir, matchesMarketPluginHash, pluginHash, pluginsFor, type PluginPackage } from "./plugins.ts";
 import { checkCourse, courseHash, coursesFor, loadCourseSource, type CoursePackage } from "./courses.ts";
 
 export const MARKET_REPO = "Zibhelina/etude-market";
@@ -196,7 +196,7 @@ export function checkEntry(file: any): string[] {
     else if (c.manifest.id !== file.id) errors.push(`plugin manifest.id "${c.manifest.id}" must match entry id "${file.id}"`);
     if (c.hash !== undefined && typeof c.hash === "string" && pe.length === 0) {
       const actual = pluginHash(c as PluginPackage);
-      if (c.hash !== actual) errors.push(`plugin hash mismatch (manifest/files changed since hash was computed)`);
+      if (!matchesMarketPluginHash(actual, c.hash)) errors.push(`plugin hash mismatch (manifest/files changed since hash was computed)`);
     }
   } else if (file.kind === "course") {
     const ce = checkCourse(c);

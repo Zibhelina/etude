@@ -7,6 +7,7 @@ import { basename, extname, join, resolve, sep } from "node:path";
 import { EtudeError } from "./errors.ts";
 import type { Etude } from "./engine.ts";
 import type { Db } from "./db.ts";
+import { canonicalJson } from "./util.ts";
 
 export const COURSE_ID = /^[a-z0-9][a-z0-9-]{1,63}$/;
 export const MAX_COURSE_BYTES = 16 * 1024 * 1024;
@@ -75,7 +76,7 @@ const slugify = (s: string) =>
 /** Deterministic SHA-256 over manifest + HTML, for Market integrity & update checks. */
 export function courseHash(pkg: CoursePackage): string {
   const h = createHash("sha256");
-  const sortedManifest = JSON.stringify(pkg.manifest, Object.keys(pkg.manifest).sort());
+  const sortedManifest = canonicalJson(pkg.manifest);
   h.update("manifest\0");
   h.update(sortedManifest);
   h.update("\0html\0");

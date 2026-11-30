@@ -134,6 +134,84 @@ describe("plugins core, sandbox, permissions, and bundled Pomodoro", () => {
     }
   });
 
+  it("hashes nested manifest.views keys, rejects view tampering, and keeps Pomodoro Market migration pinned", async () => {
+    const tmp = makeTemp();
+    try {
+      const e = await Etude.open(join(tmp.dir, "etude.db"), { home: tmp.dir });
+      const store = pluginsFor(e);
+
+      const base: PluginPackage = {
+        manifest: {
+          etude: "plugin/1",
+          id: "view-hash-test",
+          name: "View Hash Test",
+          version: "1.0.0",
+          author: "Tester",
+          description: "Checks nested manifest.views hashing",
+          main: "main.js",
+          views: { panel: "panel.html", extra: "extra.html" },
+          permissions: ["ui.floating"],
+          platforms: ["desktop", "web"],
+        },
+        files: {
+          "main.js": "void 0;",
+          "panel.html": "<p>panel</p>",
+          "extra.html": "<p>extra</p>",
+          "alt.html": "<p>alt</p>",
+        },
+      };
+      const baseHash = pluginHash(base);
+
+      // Reordering nested keys produces the same canonical hash
+      const reordered: PluginPackage = {
+        ...base,
+        manifest: { ...base.manifest, views: { extra: "extra.html", panel: "panel.html" } },
+      };
+      assert.equal(pluginHash(reordered), baseHash);
+
+      // Changing a nested views target must change pluginHash() and fail expectedHash on install
+      const tamperedView: PluginPackage = {
+        ...base,
+        manifest: { ...base.manifest, views: { panel: "alt.html", extra: "extra.html" } },
+      };
+      assert.notEqual(pluginHash(tamperedView), baseHash);
+      assert.throws(() => store.install(tamperedView, { expectedHash: baseHash }), /hash mismatch/);
+
+      // Bundled Pomodoro v1.0.0 keeps Market compatibility for its legacy pre-fix hash
+      const pomo = bundledPlugin("pomodoro");
+      assert.ok(pomo);
+      const legacyHash = "71b2d2ab4450385a45d9045e3101ae4e078dc2ca4b9ed118340cd4101277cf63";
+      const canonicalHash = "c85fe2aea71b805628f34fb9643d32e4561bee14ec7bbee537133ce80c58b610";
+      assert.equal(pluginHash(pomo), canonicalHash);
+
+      // Non-market installs do not accept the legacy hash
+      assert.throws(() => store.install(pomo, { source: "local", expectedHash: legacyHash }), /hash mismatch/);
+
+      // Tampering with Pomodoro's views changes the hash so even the pinned Market pair rejects it
+      const tamperedPomo: PluginPackage = {
+        manifest: { ...pomo.manifest, views: { timer: "alt.html" } },
+        files: { ...pomo.files, "alt.html": "<p>tampered</p>" },
+      };
+      assert.notEqual(pluginHash(tamperedPomo), canonicalHash);
+      assert.throws(() => store.install(tamperedPomo, { source: "market", expectedHash: legacyHash }), /hash mismatch/);
+
+      // Tampering via an own "__proto__" key from parsed JSON also changes the hash and is rejected
+      const protoManifest = JSON.parse(JSON.stringify(pomo.manifest).replace(/\}$/, ',"__proto__":{"injected":true}}'));
+      const protoTampered: PluginPackage = { manifest: protoManifest, files: pomo.files };
+      assert.notEqual(pluginHash(protoTampered), canonicalHash);
+      assert.throws(() => store.install(protoTampered, { source: "market", expectedHash: legacyHash }), /hash mismatch/);
+
+      // Untampered Pomodoro from Market with the legacy hash installs cleanly and stores the canonical hash
+      const res = store.install(pomo, { source: "market", expectedHash: legacyHash, enable: true });
+      assert.equal(res.status, "installed");
+      assert.equal(res.plugin.hash, canonicalHash);
+
+      e.close();
+    } finally {
+      tmp.cleanup();
+    }
+  });
+
   it("enforces strict CSP with connect-src 'none' unless net:<host> is granted", () => {
     assert.deepEqual(netConnectOrigins(["storage", "notify"]), []);
     assert.ok(pluginCsp(["storage"]).includes("connect-src 'none'"));

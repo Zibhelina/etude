@@ -154,11 +154,20 @@ export function settingsRoutes(app: Hono, etude: Etude) {
 
   // ------------------------------------------------------- ChatGPT plan
   // The sign-in listener runs here, so its 127.0.0.1 callback only reaches a browser on this machine.
-  let login: { url: string; started: number; opened?: boolean; error?: string } | null = null;
+  let login: { url: string; started: number; opened?: boolean; error?: string; cancel?: () => void } | null = null;
   let models: { at: number; rows: { slug: string; displayName: string }[] } | null = null;
   const loginState = () => (login ? (login.error ? { state: "error", error: login.error } : { state: "pending", url: login.url }) : null);
   const requestHost = (c: Context) => (c.req.header("x-forwarded-host") ?? c.req.header("host") ?? "").split(",")[0].trim();
   const localBrowser = (c: Context) => /^(localhost|127\.\d+\.\d+\.\d+|\[?::1\]?)$/i.test(requestHost(c).replace(/:\d+$/, ""));
+  const cancelActiveLogin = () => {
+    const prev = login;
+    login = null;
+    try {
+      prev?.cancel?.();
+    } catch {
+      // Best-effort shutdown of the loopback listener.
+    }
+  };
 
   app.post("/api/chatgpt/login", async (c) => {
     const host = requestHost(c);
@@ -172,11 +181,18 @@ export function settingsRoutes(app: Hono, etude: Etude) {
         message:
           "Sign-in finishes on 127.0.0.1, which this browser can't reach. Run `etude settings chatgpt login` on the machine running Etude; if that machine has no browser, sign in here and run `etude settings chatgpt import <file>` there with the copied ~/.etude/chatgpt.json.",
       });
+    const b = await body(c).catch(() => ({}));
+    if (b.restart) cancelActiveLogin();
     if (login && !login.error) return c.json({ pending: true, url: login.url, host, opened: login.opened });
     const session = await etude.chatgptLogin().catch((e) => {
       throw new EtudeError(`couldn't start ChatGPT sign-in: ${(e as Error).message}`, 502);
     });
-    const current: { url: string; started: number; opened?: boolean; error?: string } = { url: session.url, started: Date.now(), opened: session.opened };
+    const current: { url: string; started: number; opened?: boolean; error?: string; cancel?: () => void } = {
+      url: session.url,
+      started: Date.now(),
+      opened: session.opened,
+      cancel: session.cancel,
+    };
     login = current;
     session.wait.then(
       () => {
@@ -187,6 +203,11 @@ export function settingsRoutes(app: Hono, etude: Etude) {
       },
     );
     return c.json({ pending: true, url: session.url, host, opened: session.opened });
+  });
+
+  app.post("/api/chatgpt/cancel", (c) => {
+    cancelActiveLogin();
+    return c.json({ cancelled: true, ...etude.chatgptStatus(), login: loginState() });
   });
 
   app.get("/api/chatgpt/status", async (c) => {
@@ -204,7 +225,7 @@ export function settingsRoutes(app: Hono, etude: Etude) {
   });
 
   app.post("/api/chatgpt/logout", async (c) => {
-    login = null;
+    cancelActiveLogin();
     models = null;
     return c.json({ ...(await etude.chatgptLogout()), ...etude.chatgptStatus() });
   });

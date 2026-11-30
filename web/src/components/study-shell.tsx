@@ -4,6 +4,7 @@
 import { forwardRef, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, Loader2, Plus, SendHorizontal } from "lucide-react";
 import { Markdown } from "@/components/markdown";
+import { ChatGptReauthNotice, isChatGptReauthError } from "@/components/settings-chatgpt";
 import { humanInterval, RATING_LABEL, type Rating, type StudyCard } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import type { CardFrameHandle, CardResult, DockField } from "@/components/card-frame";
@@ -221,8 +222,14 @@ export function Thread({ msgs, fun }: { msgs: ChatMsg[]; fun: boolean }) {
           <div key={i} className={cn("st-rise", fun ? "st-npc" : "")}>
             {fun && <img src={faceSrc(minimiFaceId())} alt="" />}
             {fun && <div className="st-who st-mini m-0">Minimi</div>}
-            <div className={cn("st-msg", m.error && "text-danger")}>
-              {m.typing && !m.text ? <span className="st-dots" aria-label="Writing"><i /><i /><i /></span> : <Markdown className="prose-etude">{m.text}</Markdown>}
+            <div className={cn("st-msg", m.error && !isChatGptReauthError(m.text) && "text-danger")}>
+              {m.typing && !m.text ? (
+                <span className="st-dots" aria-label="Writing"><i /><i /><i /></span>
+              ) : m.error && isChatGptReauthError(m.text) ? (
+                <ChatGptReauthNotice message={m.text.replace(/^Couldn't answer:\s*/i, "")} />
+              ) : (
+                <Markdown className="prose-etude">{m.text}</Markdown>
+              )}
             </div>
           </div>
         ),

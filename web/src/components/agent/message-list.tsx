@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 import { useFunMode } from "@/lib/fun";
 import { mediaUrl, type ProfileView } from "@/lib/agent-profiles";
 import { AgentAvatar } from "@/components/agent-avatar";
+import { ChatGptReauthNotice, isChatGptReauthError } from "@/components/settings-chatgpt";
 import {
   blocks,
   fmtBytes,
@@ -330,7 +331,12 @@ export function MessageView({ m, conv, last, onUndo }: { m: Message; conv: strin
       >
         <Items items={c.items} />
         <SourceList items={citations(c.items.flatMap((i) => (i.type === "text" ? [i.text] : [])))} />
-        {c.error && <div className={cn("rounded-[10px] border border-destructive/40 px-3 py-2 text-[13px] text-destructive", bubble && "max-w-[88%] self-start bg-card")}>{c.error}</div>}
+        {c.error &&
+          (isChatGptReauthError(c.error) ? (
+            <ChatGptReauthNotice message={c.error} bubble={bubble} />
+          ) : (
+            <div className={cn("rounded-[10px] border border-destructive/40 px-3 py-2 text-[13px] text-destructive", bubble && "max-w-[88%] self-start bg-card")}>{c.error}</div>
+          ))}
         {c.stopped && <div className={cn("text-[13px] text-muted-foreground", bubble && "mchat-b self-start px-3 py-1.5")}>Stopped.</div>}
         {c.cut && <div data-agent-cut className={cn("text-[13px] text-muted-foreground", bubble && "mchat-b self-start px-3 py-1.5")}>Etude restarted before this reply finished.</div>}
       </Said>
@@ -348,7 +354,12 @@ export function LiveView({ live, onAnswer }: { live: Live; onAnswer(item: ToolIt
     <div className={cn("agent-rise flex flex-col", bubble ? "gap-2.5" : "gap-1.5")}>
       <Said>
         <Items items={live.items} onAnswer={onAnswer} live />
-      {live.error && <div className={cn("rounded-[10px] border border-destructive/40 px-3 py-2 text-[13px] text-destructive", bubble && "max-w-[88%] self-start bg-card")}>{live.error}</div>}
+      {live.error &&
+        (isChatGptReauthError(live.error) ? (
+          <ChatGptReauthNotice message={live.error} bubble={bubble} />
+        ) : (
+          <div className={cn("rounded-[10px] border border-destructive/40 px-3 py-2 text-[13px] text-destructive", bubble && "max-w-[88%] self-start bg-card")}>{live.error}</div>
+        ))}
       {live.lost && <div data-agent-lost className={cn("text-[13px] text-muted-foreground", bubble && "mchat-b self-start px-3 py-1.5")}>Etude isn't answering. Waiting for it to come back…</div>}
       {!live.lost && !waiting && !running && !lastIsText && (
         <div data-mbub={bubble ? "" : undefined} className={cn("flex h-7 items-center gap-2 text-[13px] text-muted-foreground", bubble && "mchat-b h-9 self-start px-3.5")}>

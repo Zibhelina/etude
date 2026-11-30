@@ -283,7 +283,12 @@ function keyResult(fn: () => { name: string; set: boolean; path: string }) {
 // --------------------------------------------------------- ChatGPT plan
 
 const statusView = (home: string) => ({ ...chatGptStatus(home), hostId: readChatGptHostId(home) });
-const chatgptError = (e: unknown) => (e instanceof ChatGptError ? new CliError(e.message, "external") : e);
+const CLI_REAUTH_CODES = new Set(["reauth_required", "not_signed_in", "http_401", "subscription_sharing_invalid_user"]);
+const chatgptError = (e: unknown) => {
+  if (!(e instanceof ChatGptError)) return e;
+  const hint = CLI_REAUTH_CODES.has(e.code) ? " (run `etude settings chatgpt login`)" : "";
+  return new CliError(`${e.message}${hint}`, "external");
+};
 
 command({
   name: "settings chatgpt login",

@@ -15,6 +15,7 @@ import {
   chatGptResponses,
   chatGptStatus,
   clearChatGptCaches,
+  failureMessage,
   getChatGptCredentials,
   importChatGptCredentials,
   listChatGptModels,
@@ -780,6 +781,65 @@ test("phone apps: the login route opens the app's sheet instead of sending the p
     await new Promise((r) => setTimeout(r, 20));
     const after = (await (await app.request("/api/chatgpt/status")).json()) as any;
     assert.equal(after.login.state, "error");
+  } finally {
+    setChatGptNativeHost(null);
+    e.close();
+  }
+});
+
+test("reauth and not-signed-in errors avoid raw CLI commands in UI-facing messages", async () => {
+  const home = tempHome();
+  await assert.rejects(
+    getChatGptCredentials(home),
+    (e: unknown) => e instanceof ChatGptError && e.code === "not_signed_in" && !/etude settings chatgpt/.test(e.message),
+  );
+  saveChatGptCredentials(home, {
+    email: "a@b.c",
+    issuer: "https://auth.openai.com",
+    subject: "sub",
+    client_id: "cid",
+    ext_agent_host_id: "urn:uuid:00000000-0000-0000-0000-000000000000",
+    id_token: null,
+    access_token: null,
+    refresh_token: null,
+    token_type: "Bearer",
+    expires_in: 3600,
+    scopes: [],
+    saved_at: new Date().toISOString(),
+    earliest_refresh_at: null,
+    plan_type: null,
+    needs_reauth: true,
+  });
+  await assert.rejects(
+    getChatGptCredentials(home),
+    (e: unknown) => e instanceof ChatGptError && e.code === "reauth_required" && !/etude settings chatgpt/.test(e.message),
+  );
+  assert.doesNotMatch(failureMessage({ status: 401 }), /etude settings chatgpt/);
+  assert.doesNotMatch(failureMessage({ code: "subscription_sharing_invalid_user" }), /etude settings chatgpt/);
+});
+
+test("POST /api/chatgpt/cancel and login { restart: true } cleanly cancel an in-flight sign-in", async () => {
+  const home = tempHome();
+  const n = fakeNativeHost();
+  setChatGptNativeHost(n.host);
+  const e = await Etude.open(":memory:", { home });
+  try {
+    const app = createApp(e);
+    const first = (await (await app.request("/api/chatgpt/login", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" })).json()) as any;
+    assert.equal(first.pending, true);
+    assert.equal(n.opened.length, 1);
+
+    const restart = (await (await app.request("/api/chatgpt/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ restart: true }) })).json()) as any;
+    assert.equal(restart.pending, true);
+    assert.equal(n.opened.length, 2);
+    assert.notEqual(restart.url, first.url);
+
+    const cancelRes = await app.request("/api/chatgpt/cancel", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+    assert.equal(cancelRes.status, 200);
+    const cancelled = (await cancelRes.json()) as any;
+    assert.equal(cancelled.cancelled, true);
+    assert.equal(cancelled.login, null);
+    assert.ok(n.log.includes("finish"));
   } finally {
     setChatGptNativeHost(null);
     e.close();

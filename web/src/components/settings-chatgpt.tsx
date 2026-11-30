@@ -5,12 +5,21 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { api } from "@/lib/api";
-import { inNativeShell } from "@/lib/native";
+import { chatGptSignInHere, inNativeShell } from "@/lib/native";
 import { NATIVE_COPY } from "@/lib/native-copy";
+import { navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
 import { Block, CopyValue, Field, NumberField } from "@/components/settings-ui";
 import { CHATGPT_DEFAULT_MODEL, type ChatGptProvider } from "@/components/settings-model";
 import { useAiConsent } from "@/components/ai-consent";
+
+/** True when an error string from Ask or AI grading means the user's ChatGPT sign-in expired or needs renewing. */
+export function isChatGptReauthError(message: string | null | undefined): boolean {
+  if (!message) return false;
+  return /your chatgpt sign-in (?:expired|has expired|is no longer valid)|not signed in to chatgpt|chatgpt (?:couldn't validate|rejected) this sign-in|sign in again with `etude settings chatgpt login`/i.test(
+    message,
+  );
+}
 
 export interface ChatGptStatus {
   signedIn: boolean;
@@ -41,7 +50,7 @@ const ms = (s: number) => (Number.isNaN(s) ? NaN : Math.round(s * 1000));
 /** The sign-in flow on its own, shared by Settings and first-run setup. */
 export function useChatGptSignIn() {
   const [status, setStatus] = useState<ChatGptStatus | null>(null);
-  const [busy, setBusy] = useState<"login" | "logout" | null>(null);
+  const [busy, setBusy] = useState<"login" | "logout" | "cancel" | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [remote, setRemote] = useState<{ message: string; cli: string } | null>(null);
   const [waitingUrl, setWaitingUrl] = useState<string | null>(null);
@@ -59,6 +68,8 @@ export function useChatGptSignIn() {
       const s = (await api.chatgptStatus()) as ChatGptStatus;
       if (!mounted.current) return null;
       setStatus(s);
+      if (s.login?.state === "pending") setWaitingUrl(s.login.url);
+      else if (s.signedIn || s.login === null) setWaitingUrl(null);
       if (s.signedIn && !wasSignedIn.current) {
         wasSignedIn.current = true;
         try {
@@ -109,6 +120,7 @@ export function useChatGptSignIn() {
   }, [waitingUrl, status?.login?.state, refresh]);
 
   const start = async () => {
+    const restart = !!waitingUrl || status?.login?.state === "pending";
     // Opened synchronously inside the click, or the browser blocks it. The phone apps open their own sheet.
     const win = inNativeShell() ? null : window.open("", "etude-chatgpt-signin");
     if (win) win.opener = null;
@@ -116,7 +128,7 @@ export function useChatGptSignIn() {
     setFailure(null);
     setRemote(null);
     try {
-      const r = (await api.chatgptLogin()) as LoginReply;
+      const r = (await api.chatgptLogin(restart ? { restart: true } : undefined)) as LoginReply;
       if (r.remote) {
         win?.close();
         // In the phone apps this means the app's own sign-in didn't load (see NATIVE_COPY); no CLI there.
@@ -139,11 +151,12 @@ export function useChatGptSignIn() {
     }
   };
 
-  const signOut = async () => {
-    setBusy("logout");
+  const cancel = async () => {
+    setBusy("cancel");
     setFailure(null);
     try {
-      await api.chatgptLogout();
+      await api.chatgptCancel();
+      setWaitingUrl(null);
       await refresh();
     } catch (e) {
       setFailure((e as Error).message);
@@ -152,11 +165,97 @@ export function useChatGptSignIn() {
     }
   };
 
-  return { status, busy, failure, remote, waitingUrl, start, signOut, refresh };
+  const signOut = async () => {
+    setBusy("logout");
+    setFailure(null);
+    try {
+      await api.chatgptLogout();
+      setWaitingUrl(null);
+      await refresh();
+    } catch (e) {
+      setFailure((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return { status, busy, failure, remote, waitingUrl, start, cancel, signOut, refresh };
+}
+
+/** Inline prompt shown in Ask or Study when a ChatGPT session expires, so the user can sign in right there. */
+export function ChatGptReauthNotice({ message, bubble }: { message?: string; bubble?: boolean }) {
+  const { status, busy, failure, remote, waitingUrl, start: signIn, cancel } = useChatGptSignIn();
+  const consent = useAiConsent();
+  const canSignIn = chatGptSignInHere();
+  const signedIn = !!status?.signedIn;
+  const start = () => consent.confirm(["chatgpt"], () => void signIn());
+  const cleanText =
+    !message || /`etude settings chatgpt login`/i.test(message)
+      ? "Your ChatGPT sign-in expired. Sign in again to continue."
+      : message;
+
+  return (
+    <div
+      data-chatgpt-reauth
+      className={cn(
+        "flex flex-col gap-2.5 rounded-[10px] border px-3.5 py-2.5 text-[13px]",
+        signedIn ? "border-success/40 bg-success/[0.05] text-foreground" : "border-warning/40 bg-warning/[0.05] text-foreground",
+        bubble && "max-w-[88%] self-start bg-card",
+      )}
+    >
+      {signedIn ? (
+        <div className="flex items-center gap-2">
+          <CircleCheck className="size-4 shrink-0 text-success" />
+          <span>Signed in to ChatGPT{status?.email ? ` (${status.email})` : ""}. You can try again now.</span>
+        </div>
+      ) : (
+        <>
+          <div className="flex items-start gap-2">
+            <CircleAlert className="mt-0.5 size-4 shrink-0 text-warning" />
+            <p className="leading-relaxed">{cleanText}</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {canSignIn ? (
+              <>
+                <Button
+                  size="sm"
+                  className="h-8 gap-1.5 bg-foreground px-3 text-background shadow-none hover:bg-foreground/85 active:shadow-none"
+                  onClick={start}
+                  disabled={busy !== null}
+                >
+                  {busy === "login" || waitingUrl ? <Loader2 className="size-3.5 animate-spin" /> : null}
+                  {waitingUrl ? "Reopen sign-in" : "Sign in with ChatGPT"}
+                </Button>
+                {waitingUrl && (
+                  <>
+                    <Button size="sm" variant="ghost" className="h-8 px-2.5" onClick={cancel} disabled={busy !== null}>
+                      Cancel
+                    </Button>
+                    {!inNativeShell() && (
+                      <a href={waitingUrl} target="_blank" rel="noreferrer" className="text-xs underline underline-offset-4 hover:opacity-80">
+                        Open sign-in page
+                      </a>
+                    )}
+                  </>
+                )}
+              </>
+            ) : (
+              <Button size="sm" variant="outline" className="h-8" onClick={() => navigate("/settings#ai")}>
+                Open AI settings
+              </Button>
+            )}
+          </div>
+          {remote && <p className="text-xs leading-relaxed text-warning">{remote.message}</p>}
+          {failure && <p className="text-xs leading-relaxed text-destructive">{failure}</p>}
+        </>
+      )}
+      {consent.dialog}
+    </div>
+  );
 }
 
 export function ChatGptBlock({ provider, error, onChange }: { provider: ChatGptProvider; error?: string; onChange(patch: Partial<ChatGptProvider>): void }) {
-  const { status, busy, failure, remote, waitingUrl, start: signIn, signOut } = useChatGptSignIn();
+  const { status, busy, failure, remote, waitingUrl, start: signIn, cancel, signOut } = useChatGptSignIn();
   // Grading with the plan sends cards and answers to OpenAI: in the iPhone app the person agrees first.
   const consent = useAiConsent();
   const start = () => consent.confirm(["chatgpt"], () => void signIn());
@@ -218,7 +317,7 @@ export function ChatGptBlock({ provider, error, onChange }: { provider: ChatGptP
             <Field
               label="Model"
               error={error}
-              hint={status.models.length || inNativeShell() ? "From your account's model list. Save to apply." : `Save to apply. Run \`etude settings chatgpt models\` to list what your plan offers.`}
+              hint={status.models.length || inNativeShell() ? "From your account's model list. Save to apply." : "Save to apply."}
             >
               <Select value={currentModel} onValueChange={(v) => onChange({ model: v })}>
                 <SelectTrigger className="phone:h-10 w-full h-9">
@@ -257,11 +356,16 @@ export function ChatGptBlock({ provider, error, onChange }: { provider: ChatGptP
             <Button
               className="h-10 gap-2 bg-foreground px-4 text-background shadow-none hover:bg-foreground/85 active:shadow-none"
               onClick={start}
-              disabled={busy !== null || !!waitingUrl}
+              disabled={busy !== null}
             >
               {busy === "login" || waitingUrl ? <Loader2 className="size-4 animate-spin" /> : null}
-              Continue with ChatGPT
+              {waitingUrl ? "Reopen sign-in" : status?.needsReauth ? "Sign in again with ChatGPT" : "Continue with ChatGPT"}
             </Button>
+            {waitingUrl && (
+              <Button size="sm" variant="ghost" className="h-9" onClick={cancel} disabled={busy !== null}>
+                Cancel
+              </Button>
+            )}
             {waitingUrl && inNativeShell() && <span className="text-xs text-muted-foreground">Finish signing in on the ChatGPT page.</span>}
             {waitingUrl && !inNativeShell() && (
               <a href={waitingUrl} target="_blank" rel="noreferrer" className="text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground">
@@ -269,7 +373,12 @@ export function ChatGptBlock({ provider, error, onChange }: { provider: ChatGptP
               </a>
             )}
           </div>
-          {status?.needsReauth && !waitingUrl && <p className="text-xs text-muted-foreground">Your previous sign-in expired. Continue above to renew it.</p>}
+          {status?.needsReauth && !waitingUrl && (
+            <div className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/[0.04] px-3 py-2 text-xs leading-relaxed text-foreground">
+              <CircleAlert className="mt-0.5 size-3.5 shrink-0 text-warning" />
+              <span>Your ChatGPT sign-in expired. Click above to renew it.</span>
+            </div>
+          )}
           {remote && (
             <div className="flex flex-col gap-3 rounded-lg border border-warning/40 bg-warning/[0.04] px-3.5 py-3">
               <div className="flex gap-2.5 text-sm">
@@ -285,14 +394,9 @@ export function ChatGptBlock({ provider, error, onChange }: { provider: ChatGptP
               <p className="break-words text-destructive">{failure}</p>
             </div>
           )}
-          {inNativeShell() ? (
-            <p className="text-xs leading-relaxed text-muted-foreground">Sign-in opens auth.openai.com and comes back to Etude. Your sign-in stays on this device.</p>
-          ) : (
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              Sign-in opens auth.openai.com and returns to a callback on 127.0.0.1, so the browser must be on this machine. On a phone or another computer, run{" "}
-              <code className="font-mono text-foreground/90">etude settings chatgpt login</code> where Etude runs.
-            </p>
-          )}
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            Sign-in opens auth.openai.com{inNativeShell() ? " and comes back to Etude" : " in your browser and comes back to Etude"}. Your sign-in stays on this device.
+          </p>
         </div>
       )}
       {consent.dialog}

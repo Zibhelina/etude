@@ -39,7 +39,7 @@ import { announceDataChange } from "@/components/agent-panel";
 import { api, ApiError } from "@/lib/api";
 import { account, openOutside } from "@/lib/account";
 import { jsonFetch } from "@/lib/http";
-import { chatGptSignInHere, saveApiKey, serverless } from "@/lib/native";
+import { chatGptSignInHere, inNativeShell, saveApiKey, serverless } from "@/lib/native";
 import { canShowPurchases, isNativeApp } from "@/lib/platform";
 import { navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
@@ -504,7 +504,7 @@ function Verdict({ result }: { result: { ok: true; ms: number } | { ok: false; e
 }
 
 function ChatGptSetup({ apply, onDone }: { apply: Apply; onDone(o: AiOutcome): void }) {
-  const { status, busy, failure, remote, waitingUrl, start: signIn } = useChatGptSignIn();
+  const { status, busy, failure, remote, waitingUrl, start: signIn, cancel } = useChatGptSignIn();
   // In the iPhone app the button is the agreement: it records the OK for ChatGPT, then signs in. No dialog here.
   const consent = useAiConsent();
   const toAgree = consent.missing(["chatgpt"]).length > 0 || consent.agreed === null;
@@ -548,9 +548,23 @@ function ChatGptSetup({ apply, onDone }: { apply: Apply; onDone(o: AiOutcome): v
       )}
       {failure && <Problem>{failure}</Problem>}
       {waitingUrl && !signedIn && (
-        <a href={waitingUrl} target="_blank" rel="noreferrer" className="mt-3 self-start text-[13px] text-muted-foreground underline underline-offset-4 hover:text-foreground">
-          Waiting for the browser · open the sign-in page
-        </a>
+        <div className="mt-3 flex flex-wrap items-center gap-3 text-[13px]">
+          {inNativeShell() ? (
+            <span className="text-muted-foreground">Finish signing in on the ChatGPT page.</span>
+          ) : (
+            <a href={waitingUrl} target="_blank" rel="noreferrer" className="text-muted-foreground underline underline-offset-4 hover:text-foreground">
+              Waiting for the browser · open the sign-in page
+            </a>
+          )}
+          <button
+            type="button"
+            onClick={() => void cancel()}
+            disabled={busy !== null}
+            className="text-foreground/80 underline underline-offset-4 hover:text-foreground disabled:opacity-50"
+          >
+            Cancel
+          </button>
+        </div>
       )}
       <Note>Grading counts toward your ChatGPT usage, like any chat. Free ChatGPT accounts don't work.</Note>
       {consent.asks && <AgreeNote ids={["chatgpt"]} agreed={!toAgree} />}

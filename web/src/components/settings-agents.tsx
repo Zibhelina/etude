@@ -1250,7 +1250,7 @@ function ProvidersCard({ saved, models, onChanged }: { saved: SettingsResponse; 
 }
 
 function ChatGptRow({ onChanged }: { onChanged(): void }) {
-  const { status, busy, failure, remote, waitingUrl, start, signOut } = useChatGptSignIn();
+  const { status, busy, failure, remote, waitingUrl, start, cancel, signOut } = useChatGptSignIn();
   const signedIn = !!status?.signedIn;
   const was = useRef<boolean | null>(null);
   useEffect(() => {
@@ -1269,10 +1269,24 @@ function ChatGptRow({ onChanged }: { onChanged(): void }) {
             Sign out
           </Button>
         ) : (
-          <Button size="sm" variant="outline" className="phone:h-10 h-8" onClick={start} disabled={busy !== null || !!waitingUrl} data-provider-chatgpt>
-            {busy === "login" || waitingUrl ? <Loader2 className="size-4 animate-spin" /> : null}
-            Sign in
-          </Button>
+          <div className="flex items-center gap-2">
+            {waitingUrl && (
+              <Button size="sm" variant="ghost" className="phone:h-10 h-8" onClick={cancel} disabled={busy !== null}>
+                Cancel
+              </Button>
+            )}
+            <Button
+              size="sm"
+              variant="outline"
+              className="phone:h-10 h-8"
+              onClick={start}
+              disabled={busy !== null}
+              data-provider-chatgpt
+            >
+              {busy === "login" || waitingUrl ? <Loader2 className="size-4 animate-spin" /> : null}
+              {waitingUrl ? "Reopen sign-in" : status?.needsReauth ? "Sign in again" : "Sign in"}
+            </Button>
+          </div>
         )
       }
     >
@@ -1282,6 +1296,9 @@ function ChatGptRow({ onChanged }: { onChanged(): void }) {
           <span className="min-w-0 truncate">{status.email ?? "Signed in"}</span>
           {status.plan !== "enabled" && <span className="text-xs text-warning">· plan usage not granted</span>}
         </div>
+      )}
+      {!signedIn && status?.needsReauth && !waitingUrl && (
+        <p className="text-[13px] text-warning">Your ChatGPT sign-in expired. Sign in again to keep using your plan.</p>
       )}
       {waitingUrl && <p className="text-[13px] text-muted-foreground">Finish signing in in the browser window that opened.</p>}
       {remote && (

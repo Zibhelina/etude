@@ -7,6 +7,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { CardFrame, type CardFrameHandle, type CardResult, type DockField } from "@/components/card-frame";
 import { AnswerRetry } from "@/components/answer-retry";
+import { ChatGptReauthNotice, isChatGptReauthError } from "@/components/settings-chatgpt";
 import { api, relative, type Counts, type LearnerSummary, type Rating, type Scope, type StudyCard } from "@/lib/api";
 import { agentApi } from "@/lib/agent";
 import { cn } from "@/lib/utils";
@@ -243,7 +244,16 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
       setPhase("result");
       if (r.grade.feedback && card.showVerdict !== false) setFeedback({ text: r.grade.feedback });
       else if (r.wantsFeedback && r.attemptId !== null) askFeedback(r.attemptId);
-      if (r.grade.grader.error) toast.warning("Couldn't grade automatically", { description: r.grade.grader.error.slice(0, 200) });
+      if (r.grade.grader.error) {
+        if (isChatGptReauthError(r.grade.grader.error)) {
+          toast.warning("ChatGPT sign-in expired", {
+            description: "Sign in again to keep grading with your ChatGPT plan.",
+            action: { label: "Sign in", onClick: () => navigate("/settings#ai") },
+          });
+        } else {
+          toast.warning("Couldn't grade automatically", { description: r.grade.grader.error.slice(0, 200) });
+        }
+      }
     } catch (e) {
       toast.error((e as Error).message);
       flipPending.current = false;
@@ -880,7 +890,12 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
                   <div className="st-rise flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" /> {fun ? "Minimi is writing…" : "Writing feedback…"}</div>
                 )}
                 {feedback?.text && <Feedback ref={fbRef} text={feedback.text} fun={fun} />}
-                {feedback?.error && <div className="text-sm text-danger">Feedback failed: {feedback.error}</div>}
+                {feedback?.error &&
+                  (isChatGptReauthError(feedback.error) ? (
+                    <ChatGptReauthNotice message={feedback.error} />
+                  ) : (
+                    <div className="text-sm text-danger">Feedback failed: {feedback.error}</div>
+                  ))}
                 {hasAsk && <Thread msgs={chat} fun={fun} />}
                 {(!feedback && attemptId && card.showVerdict !== false) || card.generated || card.source ? (
                   <div className="st-rise flex flex-wrap items-center gap-2">

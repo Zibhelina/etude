@@ -531,13 +531,13 @@ async function doRefresh(home: string, ep: ChatGptEndpoints): Promise<ChatGptCre
 }
 
 function reauthError() {
-  return new ChatGptError("your ChatGPT sign-in has expired; sign in again with `etude settings chatgpt login`", "reauth_required");
+  return new ChatGptError("Your ChatGPT sign-in expired. Sign in again to keep using your ChatGPT plan.", "reauth_required");
 }
 
 /** The stored credentials, refreshed first when they are near expiry. */
 export async function getChatGptCredentials(home: string, endpoints: Partial<ChatGptEndpoints> = {}): Promise<ChatGptCredentials> {
   const c = readChatGptCredentials(home);
-  if (!c) throw new ChatGptError("not signed in to ChatGPT; run `etude settings chatgpt login`", "not_signed_in");
+  if (!c) throw new ChatGptError("You're not signed in to ChatGPT yet. Sign in to use your ChatGPT plan.", "not_signed_in");
   if (c.needs_reauth || !c.refresh_token) throw reauthError();
   if (needsRefresh(c)) return refreshChatGpt(home, endpoints);
   return c;
@@ -926,14 +926,14 @@ export function failureMessage(e: { code?: string; status?: number; detail?: str
     case "subscription_sharing_route_not_supported":
       return "ChatGPT plan usage doesn't allow this endpoint. Etude grades through the Responses API only.";
     case "subscription_sharing_invalid_user":
-      return "ChatGPT couldn't validate this sign-in. Sign in again with `etude settings chatgpt login`.";
+      return "ChatGPT couldn't validate this sign-in. Sign in again to refresh it.";
     case "chatpass_v2_scope_not_authorized":
     case "chatpass_v2_invalid_authorization_context":
       return "This sign-in isn't allowed to use the ChatGPT plan. Sign out and sign in again, allowing plan access.";
     default:
       break;
   }
-  if (e.status === 401) return "ChatGPT rejected this sign-in. Sign in again with `etude settings chatgpt login`.";
+  if (e.status === 401) return "Your ChatGPT sign-in is no longer valid. Sign in again to refresh it.";
   if (e.status === 403) return `ChatGPT plan usage is blocked for this account${detail ? `: ${detail}` : "."}`;
   if (e.status === 429) return `ChatGPT is rate limiting requests${detail ? `: ${detail}` : "."} Try again shortly.`;
   if (e.status === 503) return "ChatGPT plan usage is unavailable right now. Try again in a moment.";

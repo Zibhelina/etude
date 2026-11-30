@@ -7,7 +7,7 @@ import { isAbsolute, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { CommandSpec } from "../cli/registry.ts";
 
-/** Settings keys the agent may set or reset. Everything else (provider URLs, key env names, the Market catalog, themes) is the user's to change. */
+/** Settings keys the agent may set or reset. Everything else (provider URLs, key env names, the Market catalog, raw themes array — use `etude theme` commands for custom themes) is the user's to change. */
 export const AGENT_SETTINGS = [
   "dayStartHour",
   "learnAheadMinutes",
@@ -75,8 +75,12 @@ export const SHARE_USER_ONLY = new Set(["share create", "share invite", "share r
 /** Sync configuration and credentials belong to the user alone (`sync status` and `sync now` stay allowed). */
 export const SYNC_USER_ONLY = new Set(["sync setup", "sync signin", "sync verify", "sync second-factor", "sync unlock", "sync protect", "sync unprotect", "sync off"]);
 
+/** AI provider consent belongs to the user alone (`settings consent list` stays allowed). */
+export const CONSENT_USER_ONLY = new Set(["settings consent agree", "settings consent withdraw"]);
+
 /** Commands that write files somewhere even without an output flag. */
 const DEFAULT_WRITERS: Record<string, (values: Record<string, any>) => boolean> = {
+  "db backup": () => true,
   "type new": () => true,
   "type-export": () => true,
   "type export": (v) => !v.json,
@@ -86,18 +90,33 @@ const DEFAULT_WRITERS: Record<string, (values: Record<string, any>) => boolean> 
 
 /** Flags and arguments that name a file to read. */
 const READ_FLAGS = new Set(["file", "from", "boxes", "attach", "pdf"]);
-const READ_ARGS = new Set(["file", "files", "source", "image", "dir", "paths"]);
+const READ_ARGS = new Set(["file", "files", "source", "image", "dir", "paths", "path", "backup"]);
+/** Commands whose `path` arg is an internal `::` folder name rather than a filesystem path. */
+const NON_DISK_PATH_ARG = new Set(["type folder create", "type folder delete"]);
 /** Flags and arguments that name a file or folder to write. */
-const WRITE_FLAGS = new Set(["out"]);
+const WRITE_FLAGS = new Set(["out", "output"]);
 const WRITE_ARGS = new Set(["dest"]);
 /** Commands whose `file` argument is an output. */
 const WRITE_FILE_ARG = new Set(["pack new"]);
 const COVER_PRESETS = new Set(["sky", "teal", "plum", "mustard", "brick", "moss", "rose", "night", "dawn", "sea", "paper", "ink", "none", ""]);
 
+/** True when `v` is a safe collection `/media/<rel>` URL with no traversal segments. */
+function isSafeMediaUrl(v: string): boolean {
+  if (!v.startsWith("/media/") || v.includes("\\") || v.includes("\0")) return false;
+  let rel = v.slice("/media/".length);
+  try {
+    rel = decodeURIComponent(rel);
+  } catch {
+    return false;
+  }
+  if (!rel || rel.includes("\\") || rel.includes("\0")) return false;
+  return rel.split("/").every((s) => s !== "" && s !== "." && s !== "..");
+}
+
 /** True when a value names something on disk (as opposed to stdin, a /media URL, inline JSON or a stored id). */
 function pathLike(v: string): boolean {
   if (v === "-" || v === "") return false;
-  if (v.startsWith("/media/")) return false;
+  if (isSafeMediaUrl(v)) return false;
   if (/^\s*[[{]/.test(v)) return false;
   if (v.startsWith("file:")) return true;
   if (/^[a-z]+:\/\//i.test(v)) return false;
@@ -141,6 +160,7 @@ function sharedUserOnlyRefusal(name: string): string | null {
   if (PLUGIN_USER_ONLY.has(name)) return `the assistant can't install, enable, disable, uninstall or change permissions for plugins (\`etude ${name}\`): that's the user's choice, in Settings → Plugins or with the etude CLI.`;
   if (SHARE_USER_ONLY.has(name)) return `the assistant can't share notes, invite people or change share membership (\`etude ${name}\`). ${user}`;
   if (SYNC_USER_ONLY.has(name)) return `the assistant can't change Sync settings or credentials (\`etude ${name}\`). ${user}`;
+  if (CONSENT_USER_ONLY.has(name)) return `the assistant can't agree to or withdraw AI provider consent (\`etude ${name}\`): only the user can, in Settings → AI grading or with the etude CLI.`;
   if (name.startsWith("folder sync ") && name !== "folder sync list") return `the assistant can't choose which folders Sync carries to other devices (\`etude ${name}\`). ${user}`;
   if (name.startsWith("account ") && !AGENT_ACCOUNT_READS.has(name)) return `the assistant can't change the Etude account, buy, sell or sign in. ${user}`;
   if (AGENT_MARKET_SOCIAL_WRITES.has(name)) return `the assistant can't vote, comment, report or block on the Market in your name. ${user}`;
@@ -213,7 +233,7 @@ export function agentRefusal({ cmd, values, named, extra = [], attachmentDir }: 
     // is told to copy text from (--content-file) is still checked below.
     if (folder) continue;
     if (WRITE_ARGS.has(k) || (k === "file" && WRITE_FILE_ARG.has(name))) writes.push(...list);
-    else if (READ_ARGS.has(k)) reads.push(...list);
+    else if (READ_ARGS.has(k) && !(k === "path" && NON_DISK_PATH_ARG.has(name))) reads.push(...list);
   }
   // `settings avatar set photo:<path>` and `settings banner set image:<path>` import local image files.
   if (name === "settings avatar set" && typeof named.value === "string") {

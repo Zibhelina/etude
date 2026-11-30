@@ -443,8 +443,12 @@ command({
         }
         if (refused) return { text: `Not allowed: ${refused}`, isError: true };
       }
-      const isDry = !!parsed?.values["dry-run"];
-      if (readOnly && cmd?.writes && !isDry && !isHelp) return { text: `\`etude ${cmd.name}\` writes, and this server is read-only`, isError: true };
+      const isDry = !!cmd?.dryRun && !!parsed?.values["dry-run"];
+      const writesFile = !!(
+        (parsed && (parsed.values.out || parsed.values.output)) ||
+        (!parsed && inv.argv.some((a) => a === "-o" || a === "--out" || a === "--output" || a.startsWith("--out=") || a.startsWith("--output=")))
+      );
+      if (readOnly && (cmd?.writes || writesFile) && !isDry && !isHelp) return { text: `\`etude ${cmd?.name ?? inv.argv.join(" ")}\` writes, and this server is read-only`, isError: true };
       const r = await exec(inv.argv, inv.stdin ?? "");
       const text = (r.out || "").trim() + (r.code !== 0 ? (r.out ? "\n" : "") + (r.err || `exit ${r.code}`).trim() : "");
       return { text: text || "(done)", isError: r.code !== 0 };
@@ -494,12 +498,15 @@ command({
         while ((i = buf.indexOf("\n")) >= 0) {
           const line = buf.slice(0, i).trim();
           buf = buf.slice(i + 1);
-          if (line) chain = chain.then(async () => {
-            await handle(line);
-          });
+          if (line)
+            chain = chain
+              .then(async () => {
+                await handle(line);
+              })
+              .catch(() => {});
         }
       });
-      process.stdin.on("end", () => chain.then(() => done()));
+      process.stdin.on("end", () => void chain.finally(() => done()));
     });
     return undefined;
   },

@@ -92,6 +92,7 @@ command({
     { name: "out", type: "string", short: "o", description: "Write the package to this file instead of stdout.", placeholder: "FILE" },
     { name: "force", type: "boolean", description: "Overwrite an existing --out file." },
   ],
+  writes: true,
   examples: ["etude course export intro-networking -o intro-networking.course.json"],
   output: "{ manifest, html } or { written, id, bytes } with --out",
   run(ctx) {

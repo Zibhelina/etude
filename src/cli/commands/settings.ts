@@ -235,6 +235,7 @@ command({
   examples: ["etude settings consent withdraw openrouter.ai"],
   output: "{ required, providers: [{ id, name, for, ready, agreed }], agreed }",
   run(ctx) {
+    if (ctx.agent || ctx.mcp) throw new CliError("the assistant can't withdraw your AI provider consent: only the user can, in Settings → AI grading or with the etude CLI.", "validation");
     ctx.e.withdrawAiConsent(ctx.args.provider);
     return consentView(ctx.e);
   },

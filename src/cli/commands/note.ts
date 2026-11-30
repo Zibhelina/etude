@@ -675,6 +675,7 @@ command({
     { name: "format", type: "string", values: ["md", "html"], default: "md", description: "md or html (a canvas is always .excalidraw)." },
     { name: "output", short: "o", type: "string", description: "Write to this file instead of stdout.", placeholder: "PATH" },
   ],
+  writes: true,
   output: "the page's text (or { file } with -o)",
   async run(ctx) {
     const { docToHtml, docToMarkdown } = await import("../../core/notes-md.ts");

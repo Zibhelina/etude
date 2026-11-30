@@ -80,6 +80,7 @@ command({
     { name: "name", type: "string", description: "Display name." },
     { name: "author", type: "string", description: "Author name." },
   ],
+  writes: true,
   examples: ["etude plugin new my-timer --dir ./my-timer"],
   output: "{ dir, files }",
   run(ctx) {

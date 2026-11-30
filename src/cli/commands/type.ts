@@ -516,6 +516,7 @@ command({
     { name: "base", type: "string", description: "Server URL the frame loads its runtime from.", default: "http://127.0.0.1:4610/" },
     { name: "out", type: "string", short: "o", description: "Write the HTML to a file instead of stdout.", placeholder: "FILE" },
   ],
+  writes: true,
   examples: ["etude type frame numeric -o numeric.html"],
   output: "the HTML, or { written } with --out",
   async run(ctx) {

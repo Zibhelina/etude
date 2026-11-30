@@ -53,10 +53,14 @@ async function readSse(body: ReadableStream<Uint8Array>, on: (data: any) => bool
   const reader = body.getReader();
   const abort = () => reader.cancel().catch(() => {});
   signal?.addEventListener("abort", abort, { once: true });
+  let doneReading = false;
   try {
     for (;;) {
       const { value, done } = await reader.read();
-      if (done) break;
+      if (done) {
+        doneReading = true;
+        break;
+      }
       buffer += decoder.decode(value, { stream: true });
       let cut: number;
       while ((cut = buffer.search(/\r?\n\r?\n/)) >= 0) {
@@ -78,6 +82,10 @@ async function readSse(body: ReadableStream<Uint8Array>, on: (data: any) => bool
     }
   } finally {
     signal?.removeEventListener("abort", abort);
+    if (!doneReading) await reader.cancel().catch(() => {});
+    try {
+      reader.releaseLock();
+    } catch {}
     if (signal?.aborted) throw new AiError("stopped");
   }
 }
@@ -131,15 +139,25 @@ async function responsesTurn(req: LlmRequest, p: Extract<ChatProvider, { kind: "
   // the native HTTP like grading does. That answer arrives whole, so the reply shows up at once.
   const viaNative = (b: unknown): Promise<Response> => {
     const call = chatGptFetch(ep.responses, { method: "POST", headers, body: JSON.stringify(b), timeoutMs: p.timeoutMs ?? 180_000 });
-    const stop = req.signal
-      ? new Promise<never>((_, reject) => {
-          if (req.signal!.aborted) reject(new Error("stopped"));
-          req.signal!.addEventListener("abort", () => reject(new Error("stopped")), { once: true });
-        })
-      : null;
-    return (stop ? Promise.race([call, stop]) : call).catch((e) => {
-      throw aborted(e, req.signal);
+    if (!req.signal) {
+      return call.catch((e) => {
+        throw aborted(e, req.signal);
+      });
+    }
+    let onAbort: (() => void) | null = null;
+    const stop = new Promise<never>((_, reject) => {
+      onAbort = () => reject(new Error("stopped"));
+      if (req.signal!.aborted) onAbort();
+      else req.signal!.addEventListener("abort", onAbort, { once: true });
     });
+    return Promise.race([call, stop])
+      .finally(() => {
+        if (onAbort) req.signal!.removeEventListener("abort", onAbort);
+        call.catch(() => {});
+      })
+      .catch((e) => {
+        throw aborted(e, req.signal);
+      });
   };
   const post = (b: unknown) =>
     chatGptNativeHost()

@@ -199,7 +199,9 @@ async function postHostedAi(path: string, body: unknown, timeoutMs: number, opts
   }).catch((e) => {
     throw new AiError(e?.name === "TimeoutError" ? `timed out after ${timeoutMs} ms` : String(e?.message ?? e));
   });
-  const text = await res.text();
+  const text = await res.text().catch((e) => {
+    throw new AiError(e?.name === "TimeoutError" ? `timed out after ${timeoutMs} ms` : String(e?.message ?? e));
+  });
   if (!res.ok) throw hostedAiError(res.status, text);
   try {
     return JSON.parse(text);
@@ -227,7 +229,9 @@ async function post(url: string, body: unknown, apiKeyEnv: string | undefined, t
   }).catch((e) => {
     throw new AiError(e?.name === "TimeoutError" ? `timed out after ${timeoutMs} ms` : String(e?.message ?? e));
   });
-  const text = await res.text();
+  const text = await res.text().catch((e) => {
+    throw new AiError(e?.name === "TimeoutError" ? `timed out after ${timeoutMs} ms` : String(e?.message ?? e));
+  });
   if (!res.ok) throw new AiError(`HTTP ${res.status}: ${text.slice(0, 300)}`);
   try {
     return JSON.parse(text);
@@ -279,11 +283,16 @@ async function decide(p: DecisionProvider, ctx: GradingContext, opts: AiRunOptio
         );
   const a = reply?.answers?.verdict;
   if (!a || a.type !== "score") throw new AiError(`decision model gave no verdict: ${JSON.stringify(reply).slice(0, 200)}`);
-  const probs = [0, 1, 2].map((i) => Number(a.probabilities?.[String(i)] ?? 0));
+  const probs = [0, 1, 2].map((i) => {
+    const n = Number(a.probabilities?.[String(i)] ?? 0);
+    return Number.isFinite(n) ? n : 0;
+  });
   const best = probs.indexOf(Math.max(...probs));
+  const rawScore = Number(a.score);
+  const score = Number.isFinite(rawScore) ? Math.max(0, Math.min(1, rawScore / 2)) : best / 2;
   return {
-    verdict: LEVELS[best].verdict,
-    score: Math.max(0, Math.min(1, Number(a.score) / 2)),
+    verdict: LEVELS[best >= 0 ? best : 0].verdict,
+    score,
     confidence: a.confidence,
     model: reply.model ?? p.model ?? (p.kind === "etude-cloud" ? "etude-ai" : "decision"),
     ms: Date.now() - t0,
@@ -371,7 +380,11 @@ async function chat(p: ChatProvider, system: string, user: string, image: string
 function parseJson(text: string): any {
   const m = /\{[\s\S]*\}/.exec(text);
   if (!m) throw new AiError(`expected JSON, got: ${text.slice(0, 200)}`);
-  return JSON.parse(m[0]);
+  try {
+    return JSON.parse(m[0]);
+  } catch {
+    throw new AiError(`bad JSON from model: ${text.slice(0, 200)}`);
+  }
 }
 
 /** Verdict and feedback in one call from a chat model; used for images and when no decision model is set. */

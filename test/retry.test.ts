@@ -47,7 +47,7 @@ async function setup(t: TestContext) {
     rmSync(home, { recursive: true, force: true });
   });
   e.saveType(TERM);
-  e.updateSettings({ ai: { ...e.settings().ai, feedback: { kind: "openai-chat", model: "retry-test", url: "http://provider.test/chat" }, autoFeedback: "always" } });
+  e.updateSettings({ ai: { ...e.settings().ai, decision: null, feedback: { kind: "openai-chat", model: "retry-test", url: "http://provider.test/chat" }, autoFeedback: "always" } });
   e.upsertItem({ id: "w.cafe", type: "term", deck: "Words", tags: ["food"], source: "test", notes: "Keep this", fields: { term: "café", meaning: "a small place that serves coffee" } });
   const cardId = e.item("w.cafe").cards.find((c) => c.face === "recall")!.id;
   e.rate(cardId, 3);

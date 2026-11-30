@@ -669,28 +669,45 @@ function killGroup(child: ChildProcess, signal: NodeJS.Signals) {
 // ------------------------------------------------------------- every running agent, for shutdown
 
 const running = new Set<AcpConnection>();
-let hooked = false;
+let exitHooked = false;
+const sigHandlers = new Map<NodeJS.Signals, { fn: () => void; hadOthers: boolean }>();
 
 function track(c: AcpConnection) {
   running.add(c);
-  if (hooked) return;
-  hooked = true;
-  // On exit only synchronous work runs: signal each group once.
-  process.on("exit", () => {
-    for (const r of running) r.close();
-  });
-  for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
-    // Listening replaces Node's default (exit), so exit ourselves unless someone else handles it.
-    const others = process.listenerCount(sig);
-    process.once(sig, () => {
-      for (const r of [...running]) r.close();
-      if (others === 0 && process.listenerCount(sig) === 0) process.exit(128 + ({ SIGHUP: 1, SIGINT: 2, SIGTERM: 15 } as const)[sig]);
+  if (!exitHooked) {
+    exitHooked = true;
+    // On exit only synchronous work runs: signal each group once.
+    process.on("exit", () => {
+      for (const r of running) r.close();
     });
+  }
+  if (sigHandlers.size) return;
+  for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
+    // Listening replaces Node's default (exit), so exit ourselves only if no other handler exists.
+    const hadOthers = process.listenerCount(sig) > 0;
+    const fn = () => {
+      process.off(sig, fn);
+      sigHandlers.delete(sig);
+      for (const r of [...running]) {
+        try {
+          r.close();
+        } catch {}
+      }
+      if (!hadOthers && process.listenerCount(sig) === 0) {
+        process.exit(128 + ({ SIGHUP: 1, SIGINT: 2, SIGTERM: 15 } as const)[sig]);
+      }
+    };
+    sigHandlers.set(sig, { fn, hadOthers });
+    process.on(sig, fn);
   }
 }
 
 function untrack(c: AcpConnection) {
   running.delete(c);
+  if (running.size === 0 && sigHandlers.size) {
+    for (const [sig, { fn }] of sigHandlers) process.off(sig, fn);
+    sigHandlers.clear();
+  }
 }
 
 /** Agents running now, for tests. */

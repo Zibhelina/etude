@@ -2,12 +2,16 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { mkdtempSync, existsSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, existsSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Etude } from "../src/core/engine.ts";
-import { agentFor, type AssistantContent } from "../src/core/agent.ts";
-import { run } from "../src/cli/run.ts";
+import { AGENT_DENY, agentFor, type AssistantContent } from "../src/core/agent.ts";
+import { agentRefusal, mcpRefusal } from "../src/core/agent-guard.ts";
+import { COMMANDS } from "../src/cli/registry.ts";
+import { parseInvocation, resolveCommand, run } from "../src/cli/run.ts";
+import "../src/cli/commands/index.ts";
 
 /** A chat-completions model that plays back one step per request. */
 async function fakeModel(steps: { text?: string; calls?: { argv: string[] }[] }[]) {
@@ -156,4 +160,116 @@ test("the user's own CLI keeps full control of provider settings", async () => {
   const code = await run(["--db", db, "settings", "set", "ai.feedback.url=http://127.0.0.1:9/v1/chat/completions"], io as any);
   assert.equal(code, 0, out);
   assert.match(out, /127\.0\.0\.1:9/);
+});
+
+test("registry-wide agent-guard and MCP security invariants across all commands", async () => {
+  const dir = mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), "etude-guard-inv-"));
+  try {
+    const attachDir = join(dir, "attachments");
+    mkdirSync(attachDir, { recursive: true });
+    const outside = join(dir, "secret.txt");
+    const outFile = join(dir, "leaked.out");
+    writeFileSync(outside, "SECRET");
+
+    const checkAsk = (argv: string[]) => {
+      const inv = parseInvocation(argv);
+      assert.ok(inv, `should parse ${argv.join(" ")}`);
+      return agentRefusal({ cmd: inv.cmd, values: inv.values, named: inv.named, extra: inv.extra, attachmentDir: attachDir });
+    };
+
+    // 1. AGENT_DENY includes `mcp` so Ask Etude cannot spawn an interactive MCP server.
+    assert.ok(AGENT_DENY.includes("mcp"), "AGENT_DENY must include mcp");
+
+    // 2. Write flags (--output / --out) and default writers (db backup with no dest) are refused.
+    assert.ok(checkAsk(["note", "export", "MyNote", "--output", outFile]), "note export --output must be refused");
+    assert.ok(checkAsk(["course", "export", "my-course", "--out", outFile]), "course export --out must be refused");
+    assert.ok(checkAsk(["type", "frame", "basic", "--out", outFile]), "type frame --out must be refused");
+    assert.ok(checkAsk(["db", "backup"]), "db backup with default destination must be refused");
+
+    // 3. `path` and `backup` args read from disk and must be contained to attachmentDir, while type folder names stay allowed.
+    assert.ok(checkAsk(["plugin", "check", outside]), "plugin check outside attachmentDir must be refused");
+    assert.ok(checkAsk(["db", "restore", outside]), "db restore outside attachmentDir must be refused");
+    assert.equal(checkAsk(["type", "folder", "create", "Networks::DNS"]), null, "type folder create uses logical path, not disk");
+    assert.equal(checkAsk(["note", "read", "SomePage"]), null, "note read remains allowed");
+
+    // 4. `/media/` traversal paths cannot bypass attachment-dir containment, while safe `/media/...` URLs stay allowed.
+    assert.ok(checkAsk(["media", "add", "/media/../../etc/passwd"]), "/media/../../etc/passwd must be refused");
+    assert.ok(checkAsk(["occlusion", "add", "/media/files/../../etc/passwd", "--deck", "D", "--box", "0,0,0.5,0.5=A"]));
+    assert.ok(checkAsk(["pack", "import", "/media/%2e%2e/%2e%2e/etc/passwd"]));
+    assert.equal(checkAsk(["occlusion", "add", "/media/files/abc123.png", "--deck", "D", "--box", "0,0,0.5,0.5=A"]), null);
+
+    // 5. Consent agree and withdraw are user-only on both Ask Etude and MCP, while list stays allowed.
+    for (const argv of [["settings", "consent", "agree", "openrouter.ai"], ["settings", "consent", "withdraw", "openrouter.ai"]]) {
+      const inv = parseInvocation(argv)!;
+      assert.ok(agentRefusal({ cmd: inv.cmd, values: inv.values, named: inv.named, attachmentDir: attachDir }), `Ask must refuse ${inv.cmd.name}`);
+      assert.ok(mcpRefusal(inv.cmd, inv.values, inv.named), `MCP must refuse ${inv.cmd.name}`);
+    }
+    assert.equal(mcpRefusal(resolveCommand(["settings", "consent", "list"])!), null);
+
+    // 6. Registry-wide invariant: EVERY command with an `out`/`output` flag must either be refused by agentRefusal when given an output path,
+    //    AND must declare `writes: true` (or be user-only refused by MCP) so `etude mcp --read-only` refuses it.
+    for (const cmd of COMMANDS) {
+      const outFlag = (cmd.flags ?? []).find((f) => f.name === "out" || f.name === "output");
+      if (outFlag) {
+        assert.ok(
+          agentRefusal({ cmd, values: { [outFlag.name]: outFile }, named: {}, attachmentDir: attachDir }),
+          `agentRefusal must block ${cmd.name} --${outFlag.name}`,
+        );
+        assert.ok(
+          cmd.writes || mcpRefusal(cmd) !== null,
+          `${cmd.name} has --${outFlag.name} so it must set writes: true or be MCP-refused`,
+        );
+      }
+      // Every command taking a `backup` arg must be refused by agentRefusal for outside paths.
+      if ((cmd.args ?? []).some((a) => a.name === "backup")) {
+        assert.ok(
+          agentRefusal({ cmd, values: {}, named: { backup: outside }, attachmentDir: attachDir }),
+          `agentRefusal must block ${cmd.name} with outside backup arg`,
+        );
+      }
+      // Every non-folder, non-type-folder command taking a `path` arg must be refused for outside paths.
+      if ((cmd.args ?? []).some((a) => a.name === "path") && !cmd.name.startsWith("folder ") && !cmd.name.startsWith("type folder ")) {
+        assert.ok(
+          agentRefusal({ cmd, values: {}, named: { path: outside }, attachmentDir: attachDir }),
+          `agentRefusal must block ${cmd.name} with outside path arg`,
+        );
+      }
+    }
+
+    // 7. End-to-end `etude mcp --read-only` refuses file-writing exports (both with and without output flags).
+    const dbPath = join(dir, "mcp-ro.db");
+    const e = await Etude.open(dbPath, { home: dir });
+    e.notes.create({ title: "SecretPage", doc: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "hello" }] }] } });
+    e.close();
+    const calls = [
+      ["note", "export", "SecretPage", "--output", outFile],
+      ["note", "export", "SecretPage"],
+      ["course", "export", "demo", "--out", outFile],
+      ["course", "export", "demo"],
+      ["type", "frame", "basic", "--out", outFile],
+      ["type", "frame", "basic"],
+      ["settings", "consent", "withdraw", "openrouter.ai"],
+    ];
+    const reqs = [
+      JSON.stringify({ jsonrpc: "2.0", id: 0, method: "initialize", params: {} }),
+      ...calls.map((argv, idx) => JSON.stringify({ jsonrpc: "2.0", id: idx + 1, method: "tools/call", params: { name: "etude_run", arguments: { argv } } })),
+    ].join("\n") + "\n";
+    const main = join(import.meta.dirname, "..", "src", "cli", "main.ts");
+    const res = spawnSync(process.execPath, [main, "mcp", "--read-only", "--db", dbPath], {
+      input: reqs,
+      encoding: "utf8",
+      env: { ...process.env, ETUDE_HOME: dir },
+      timeout: 30_000,
+    });
+    assert.equal(res.status, 0, res.stderr);
+    const replies = res.stdout.trim().split("\n").map((l) => JSON.parse(l));
+    assert.equal(replies.length, calls.length + 1);
+    for (let i = 0; i < calls.length; i++) {
+      const r = replies[i + 1].result;
+      assert.equal(r.isError, true, `mcp --read-only must refuse ${calls[i].join(" ")}: ${JSON.stringify(r)}`);
+    }
+    assert.ok(!existsSync(outFile), "no output file written under mcp --read-only");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

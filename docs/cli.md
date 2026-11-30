@@ -3047,7 +3047,7 @@ A page as Markdown (with [[links]]) or as a standalone HTML file; a canvas as a 
 etude note export <note> [flags]
 ```
 
-*read-only*
+*writes*
 
 | Argument | Description |
 | --- | --- |
@@ -4942,7 +4942,7 @@ Runtime and KaTeX assets load from --base, so open the file while `etude serve` 
 etude type frame [id] [flags]
 ```
 
-*read-only*
+*writes*
 
 | Argument | Description |
 | --- | --- |
@@ -8527,7 +8527,7 @@ Export an installed course as a course/1 JSON package.
 etude course export <id> [flags]
 ```
 
-*read-only*
+*writes*
 
 | Argument | Description |
 | --- | --- |
@@ -8668,7 +8668,7 @@ Create a starter plugin folder with plugin.json, main.js and a floating view.
 etude plugin new <id> [flags]
 ```
 
-*read-only*
+*writes*
 
 | Argument | Description |
 | --- | --- |

@@ -4,7 +4,7 @@
 // so restoring a snapshot never rewinds the chat itself.
 import type { SqlConnection } from "./sql.ts";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { basename, delimiter, dirname, extname, join } from "node:path";
+import { basename, delimiter, dirname, extname, join, resolve, sep } from "node:path";
 import { homedir } from "node:os";
 import { pathToFileURL } from "node:url";
 import { randomUUID } from "node:crypto";
@@ -19,7 +19,7 @@ import { personaPrompt } from "./minimi.ts";
 import { acpAvailable, type AcpAgentDef } from "./acp-agents.ts";
 import { harnessesOf, HERMES_PROFILE, MINIMI_PROFILE_ID, viaOf, type AgentProfile, type ExternalVia } from "./agent-profiles.ts";
 import type { AcpBackgroundTask, AcpConfigOption, AcpConnection, AcpPermissionOutcome, AcpPermissionRequest, AcpPool } from "./acp.ts";
-import { keepShown, localPath, showGuide, SHOW_MIME } from "./agent-show.ts";
+import { keepShown, localPath, showGuide, shownRefs, SHOW_MIME } from "./agent-show.ts";
 
 export const AGENT_MAX_TOOL_CALLS = 25;
 export const AGENT_MAX_ATTACHMENT_BYTES = 50 * 1024 * 1024;
@@ -32,7 +32,7 @@ const OPENROUTER_CHAT = "https://openrouter.ai/api/v1/chat/completions";
 
 /** Commands the agent may never run: they restart or replace things, or touch credentials (sign-in steps, two-step sign-in). */
 // `media prune` deletes files, which an undo (a database snapshot) can't bring back.
-export const AGENT_DENY = ["serve", "update", "settings chatgpt login", "settings chatgpt logout", "settings chatgpt import", "settings key set", "settings key unset", "db restore", "market publish", "sync unlock", "sync verify", "sync second-factor", "sync protect", "sync unprotect", "account second-factor", "account authenticator", "account authenticator-confirm", "account authenticator-remove", "account two-factor-on", "account two-factor-off", "account recovery-codes", "media prune", "agent"];
+export const AGENT_DENY = ["serve", "update", "mcp", "settings chatgpt login", "settings chatgpt logout", "settings chatgpt import", "settings key set", "settings key unset", "db restore", "market publish", "sync unlock", "sync verify", "sync second-factor", "sync protect", "sync unprotect", "account second-factor", "account authenticator", "account authenticator-confirm", "account authenticator-remove", "account two-factor-on", "account two-factor-off", "account recovery-codes", "media prune", "agent"];
 
 export class AgentError extends Error {
   status: number;
@@ -479,10 +479,13 @@ export class Agent {
   readonly snapshotDir: string;
   readonly attachmentDir: string;
   private turns = new Map<string, Turn>();
+  /** Conversations currently preparing a turn (before `turns.set`), so concurrent `send()` calls can't race. */
+  private starting = new Set<string>();
   /** Every running turn's events so far, so a window that reloads mid-reply can pick it up again. */
   private streams = new Map<string, TurnStream>();
   private modelCache: { at: number; groups: ModelGroup[] } | null = null;
   private acp: AcpPool | null = null;
+  private acpLoading: Promise<AcpPool> | null = null;
   private hermesTasksMod: typeof import("./hermes-tasks.ts") | null = null;
   /** Subscribers watching background tasks for a conversation, keyed by convId. */
   private taskSubs = new Map<string, Set<(tasks: BackgroundTask[]) => void>>();
@@ -805,8 +808,7 @@ export class Agent {
     const ai = this.etude.settings().ai;
     const fb = ai.feedback;
     // External agents aren't models to pick: they're the brains of agent profiles (settings.agentProfiles).
-    const agents: ModelGroup[] = [];
-    if (!force && this.modelCache && Date.now() - this.modelCache.at < 10 * 60_000) return { configured: this.configured(), default: this.defaultChatModel() ?? this.feedbackRef(), groups: [...this.modelCache.groups, ...agents] };
+    if (!force && this.modelCache && Date.now() - this.modelCache.at < 10 * 60_000) return { configured: this.configured(), default: this.defaultChatModel() ?? this.feedbackRef(), groups: [...this.modelCache.groups] };
     const groups: ModelGroup[] = [];
     const acct = accountFor(this.etude);
     if (acct.token() || fb?.kind === "etude-cloud") {
@@ -830,7 +832,7 @@ export class Agent {
     if (st.signedIn) {
       const g: ModelGroup = { provider: "chatgpt", label: "ChatGPT", models: [] };
       try {
-        g.models = (await listChatGptModels(this.etude.home, fb?.kind === "chatgpt" && fb.baseUrl ? {} : {})).map((m) => ({ ref: `chatgpt:${m.slug}`, name: m.displayName, vision: true }));
+        g.models = (await listChatGptModels(this.etude.home)).map((m) => ({ ref: `chatgpt:${m.slug}`, name: m.displayName, vision: true }));
       } catch (e) {
         g.error = (e as Error).message;
         if (fb?.kind === "chatgpt") g.models = [{ ref: `chatgpt:${fb.model}`, name: fb.model, vision: true }];
@@ -853,7 +855,7 @@ export class Agent {
     }
     if (fb?.kind === "openai-chat" && !/openrouter\.ai/.test(fb.url)) groups.push({ provider: "custom", label: new URL(fb.url).host, models: [{ ref: `custom:${fb.model}`, name: fb.model, vision: !!fb.vision }] });
     this.modelCache = { at: Date.now(), groups };
-    return { configured: this.configured(), default: this.defaultChatModel() ?? this.feedbackRef(), groups: [...groups, ...agents] };
+    return { configured: this.configured(), default: this.defaultChatModel() ?? this.feedbackRef(), groups };
   }
 
   private agentDefs(): AcpAgentDef[] {
@@ -866,14 +868,22 @@ export class Agent {
     return (info?.title && info.title.trim()) || def.name;
   }
 
-  private async pool(): Promise<AcpPool> {
-    if (this.acp) return this.acp;
-    const { AcpPool } = await import("./acp.ts");
-    const pool = new AcpPool();
-    pool.onBackgroundTasks((agentId, sessionId, tasks) => this.emitBackgroundTasks(agentId, sessionId, tasks));
-    this.acp = pool;
-    this.etude.onClose(() => pool.closeAll());
-    return pool;
+  private pool(): Promise<AcpPool> {
+    if (this.acp) return Promise.resolve(this.acp);
+    if (!this.acpLoading) {
+      this.acpLoading = import("./acp.ts")
+        .then(({ AcpPool }) => {
+          const pool = new AcpPool();
+          pool.onBackgroundTasks((agentId, sessionId, tasks) => this.emitBackgroundTasks(agentId, sessionId, tasks));
+          this.acp = pool;
+          this.etude.onClose(() => pool.closeAll());
+          return pool;
+        })
+        .finally(() => {
+          this.acpLoading = null;
+        });
+    }
+    return this.acpLoading;
   }
 
   /** Background processes currently running for a conversation's external agent session. */
@@ -906,18 +916,33 @@ export class Agent {
         on(tasks);
       } catch {}
     };
-    send(this.backgroundTasks(convId), true);
+    const safeTasks = (): BackgroundTask[] => {
+      try {
+        return this.backgroundTasks(convId);
+      } catch {
+        return [];
+      }
+    };
+    send(safeTasks(), true);
     // Hermes keeps async subagents and background shell processes in its own state.db / processes.json
-    // rather than leaving ACP tool calls open, so poll lightly while a client is watching this chat.
-    if (acpAvailable() && !this.taskPollers.has(convId)) {
-      let prev = JSON.stringify(this.backgroundTasks(convId));
+    // rather than leaving ACP tool calls open, so poll lightly while a client is watching an external-agent chat.
+    const isExternal = (() => {
+      try {
+        const conv = this.conversation(convId);
+        return this.profileOf(conv.profile).brain.kind === "external";
+      } catch {
+        return false;
+      }
+    })();
+    if (isExternal && acpAvailable() && !this.taskPollers.has(convId)) {
+      let prev = JSON.stringify(safeTasks());
       const timer = setInterval(() => {
         if (!this.taskSubs.has(convId)) {
           clearInterval(timer);
           this.taskPollers.delete(convId);
           return;
         }
-        const cur = this.backgroundTasks(convId);
+        const cur = safeTasks();
         const json = JSON.stringify(cur);
         if (json === prev) return;
         prev = json;
@@ -1025,10 +1050,12 @@ export class Agent {
   }
 
   attachment(convId: string, id: string): AttachmentMeta {
-    if (!/^a[\w-]+$/.test(id)) throw new AgentError(`no attachment "${id}"`, 404);
-    const f = join(this.attachmentDir, convId, `${id}.json`);
-    if (!existsSync(f)) throw new AgentError(`no attachment "${id}"`, 404);
-    return JSON.parse(readFileSync(f, "utf8"));
+    if (!/^[A-Za-z0-9_-]+$/.test(convId) || !/^a[\w-]+$/.test(id)) throw new AgentError(`no attachment "${id}"`, 404);
+    this.conversation(convId);
+    const root = resolve(this.attachmentDir);
+    const metaPath = resolve(root, convId, `${id}.json`);
+    if (!metaPath.startsWith(root.endsWith(sep) ? root : root + sep) || !existsSync(metaPath)) throw new AgentError(`no attachment "${id}"`, 404);
+    return JSON.parse(readFileSync(metaPath, "utf8"));
   }
 
   attachmentFile(convId: string, id: string): string {
@@ -1052,16 +1079,34 @@ export class Agent {
     const p = localPath(raw);
     const mime = p ? SHOW_MIME[extname(p).toLowerCase()] : undefined;
     if (!p || !mime) throw none();
-    const needle = JSON.stringify(raw).slice(1, -1);
-    const rows = this.store.all(`SELECT id, content FROM agent_messages WHERE conversation_id = ? AND role = 'assistant' AND instr(content, ?) > 0 ORDER BY id DESC`, convId, needle) as { id: number; content: string }[];
-    const pick = messageId ? rows.filter((r) => r.id === messageId) : rows;
-    for (const r of pick) {
-      const name = (JSON.parse(r.content) as AssistantContent).shown?.[raw];
+    const rows = (
+      messageId
+        ? this.store.all(`SELECT id, content FROM agent_messages WHERE conversation_id = ? AND role = 'assistant' AND id = ?`, convId, messageId)
+        : this.store.all(`SELECT id, content FROM agent_messages WHERE conversation_id = ? AND role = 'assistant' ORDER BY id DESC`, convId)
+    ) as { id: number; content: string }[];
+    let matchedSaved = false;
+    for (const r of rows) {
+      let parsed: AssistantContent;
+      try {
+        parsed = JSON.parse(r.content) as AssistantContent;
+      } catch {
+        continue;
+      }
+      const name = parsed.shown?.[raw];
       if (name && /^[\w.-]+$/.test(name) && existsSync(join(this.shownDir(convId), name))) return { path: join(this.shownDir(convId), name), mime };
+      const texts = [
+        ...(typeof parsed.text === "string" ? [parsed.text] : []),
+        ...(Array.isArray(parsed.items) ? parsed.items.filter((i): i is { type: "text"; text: string } => i?.type === "text" && typeof i.text === "string").map((i) => i.text) : []),
+      ];
+      if (texts.some((t) => shownRefs(t).some((ref) => ref === raw || localPath(ref) === p))) matchedSaved = true;
     }
     if (this.profileOf(conv.profile).brain.kind !== "external") throw none();
-    const live = [...this.turns.values()].some((t) => t.conversationId === convId && (t.items ?? []).some((i) => i.type === "text" && i.text.includes(raw)));
-    if (!live && !rows.length) throw none();
+    const live = [...this.turns.values()].some(
+      (t) =>
+        t.conversationId === convId &&
+        (t.items ?? []).some((i) => i.type === "text" && shownRefs(i.text).some((ref) => ref === raw || localPath(ref) === p)),
+    );
+    if (!live && !matchedSaved) throw none();
     if (!existsSync(p) || !statSync(p).isFile()) throw new AgentError("that file isn't there anymore", 404);
     return { path: p, mime };
   }
@@ -1137,7 +1182,16 @@ export class Agent {
   /** Copies every table back from a snapshot, on the open connection. */
   private restore(file: string) {
     const sync = this.etude.db.get("SELECT 1 FROM sqlite_master WHERE name='sync_meta'");
-    if (sync && this.etude.db.get("SELECT value FROM sync_meta WHERE key='config'")?.value) throw new AgentError("Snapshot undo is unavailable in a synced collection. Edit the affected items to reverse the change.",409);
+    if (sync) {
+      const raw = this.etude.db.get("SELECT value FROM sync_meta WHERE key='config'")?.value;
+      let enabled = false;
+      if (raw) {
+        try {
+          enabled = JSON.parse(String(raw))?.enabled === true;
+        } catch {}
+      }
+      if (enabled) throw new AgentError("Snapshot undo is unavailable in a synced collection. Edit the affected items to reverse the change.", 409);
+    }
     const db = this.etude.db.sql;
     if (db.attachImage) db.attachImage("snap", new Uint8Array(readFileSync(file)));
     else db.exec(`ATTACH DATABASE '${file.replace(/'/g, "''")}' AS snap`);
@@ -1145,8 +1199,10 @@ export class Agent {
       const mainTables = (db.prepare("SELECT name FROM main.sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all() as { name: string }[]).map((r) => r.name);
       const snapTables = new Set((db.prepare("SELECT name FROM snap.sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all() as { name: string }[]).map((r) => r.name));
       db.exec("PRAGMA foreign_keys = OFF");
-      db.exec("BEGIN IMMEDIATE");
+      let inTx = false;
       try {
+        db.exec("BEGIN IMMEDIATE");
+        inTx = true;
         for (const t of mainTables) {
           if (t.startsWith("agent_") || t.startsWith("sync_")) continue;
           db.exec(`DELETE FROM main."${t}"`);
@@ -1157,14 +1213,23 @@ export class Agent {
           db.exec(`INSERT INTO main."${t}" (${shared}) SELECT ${shared} FROM snap."${t}"`);
         }
         db.exec("COMMIT");
+        inTx = false;
       } catch (e) {
-        db.exec("ROLLBACK");
+        if (inTx) {
+          try {
+            db.exec("ROLLBACK");
+          } catch {}
+        }
         throw e;
       } finally {
-        db.exec("PRAGMA foreign_keys = ON");
+        try {
+          db.exec("PRAGMA foreign_keys = ON");
+        } catch {}
       }
     } finally {
-      db.exec("DETACH DATABASE snap");
+      try {
+        db.exec("DETACH DATABASE snap");
+      } catch {}
     }
     this.etude.invalidateCaches();
   }
@@ -1179,7 +1244,7 @@ export class Agent {
     if (row.undone) throw new AgentError("those changes were already undone", 409);
     if (!row.snapshot) throw new AgentError("that reply didn't change anything", 409);
     if (!existsSync(row.snapshot)) throw new AgentError("that snapshot is gone (only the last 10 are kept)", 410);
-    if ([...this.turns.values()].length) throw new AgentError("wait for the agent to finish (or stop it) before undoing", 409);
+    if ([...this.turns.values()].length || this.starting.size) throw new AgentError("wait for the agent to finish (or stop it) before undoing", 409);
     this.restore(row.snapshot);
     const later = this.store.all("SELECT id FROM agent_messages WHERE role = 'assistant' AND snapshot IS NOT NULL AND undone = 0 AND id >= ?", row.id).map((r) => r.id as number);
     for (const id of later) this.store.run("UPDATE agent_messages SET undone = 1 WHERE id = ?", id);
@@ -1215,6 +1280,14 @@ export class Agent {
     return !!s && !s.over && this.turns.has(turnId);
   }
 
+  private finishStream(turnId: string) {
+    const s = this.streams.get(turnId);
+    if (!s || s.over) return;
+    s.over = true;
+    s.subs.clear();
+    setTimeout(() => this.streams.delete(turnId), 60_000).unref?.();
+  }
+
   /** Records a turn's events as they go out, so `follow` can replay them. */
   private recordTurn(turnId: string, emit: (e: AgentEvent) => void): (e: AgentEvent) => void {
     const s: TurnStream = { log: [], subs: new Set(), over: false };
@@ -1229,11 +1302,7 @@ export class Agent {
           f(e);
         } catch {}
       emit(e);
-      if (e.type === "done") {
-        s.over = true;
-        s.subs.clear();
-        setTimeout(() => this.streams.delete(turnId), 60_000).unref?.();
-      }
+      if (e.type === "done") this.finishStream(turnId);
     };
   }
 
@@ -1338,12 +1407,19 @@ export class Agent {
 
   /** Market theme ids, from the market index when it answers quickly (cached for a minute). */
   private async marketThemes(): Promise<string[]> {
+    let timer: ReturnType<typeof setTimeout> | null = null;
     try {
       const { fetchIndex, marketSettings } = await import("./market.ts");
-      const idx = await Promise.race([fetchIndex(marketSettings(this.etude).url), new Promise<null>((r) => setTimeout(() => r(null), 1500))]);
+      const timeout = new Promise<null>((r) => {
+        timer = setTimeout(() => r(null), 1500);
+        timer.unref?.();
+      });
+      const idx = await Promise.race([fetchIndex(marketSettings(this.etude).url), timeout]);
       return idx ? idx.entries.filter((x) => x.kind === "theme").map((x) => x.id) : [];
     } catch {
       return [];
+    } finally {
+      if (timer) clearTimeout(timer);
     }
   }
 
@@ -1515,217 +1591,268 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
   /** Runs one user turn to the end. Events go to `emit`; the returned promise resolves with the saved reply. */
   async send(convId: string, input: SendInput, emit: (e: AgentEvent) => void = () => {}): Promise<AgentMessage> {
     const conv = this.conversation(convId);
-    if (this.runningTurn(convId)) throw new AgentError("the agent is still working on this conversation", 409);
-    const text = String(input.text ?? "").trim();
-    if (!text && !input.attachments?.length) throw new AgentError("write a message");
-    const atts = (input.attachments ?? []).map((id) => this.attachment(convId, id));
-    for (const a of atts) if (a.kind === "pdf" && a.pages === undefined) await this.prepareAttachment(convId, a.id);
-    const metas = (input.attachments ?? []).map((id) => this.publicMeta(this.attachment(convId, id)));
-    const harnessPick = input.controls?.harness;
-    const { profile, pick, model, agentDef, provider } = this.brainFor(conv, harnessPick ? `agent:${harnessPick}` : input.model);
-    // In the iPhone app, nothing goes to a provider the person hasn't agreed to: not the message, not the title.
-    const need = this.consentFor(provider);
-    if (need) throw Object.assign(new AgentError(need.message, 409), { code: "ai_consent", provider: need.provider });
-    if (pick && pick !== conv.model) this.setConversationModel(convId, pick);
-    if (agentDef && model !== conv.model) this.store.run("UPDATE agent_conversations SET model = ? WHERE id = ?", model, convId);
-
-    const history = this.history(convId);
-    const userContent: UserContent = { text, attachments: metas };
-    const t = now();
-    const uid = Number(this.store.run("INSERT INTO agent_messages (conversation_id, role, content, created) VALUES (?, 'user', ?, ?)", convId, JSON.stringify(userContent), t).lastInsertRowid);
-    if (!conv.title) this.store.run("UPDATE agent_conversations SET title = ? WHERE id = ?", (text || metas[0]?.name || "New chat").replace(/\s+/g, " ").slice(0, 60), convId);
-    this.store.run("UPDATE agent_conversations SET updated = ? WHERE id = ?", t, convId);
-
-    const turn: Turn = { id: randomUUID().slice(0, 12), conversationId: convId, abort: new AbortController(), pending: new Map(), looks: new Map() };
-    this.turns.set(turn.id, turn);
-    emit = this.recordTurn(turn.id, emit);
-    emit({ type: "start", turnId: turn.id, conversation: this.conv(this.store.get("SELECT * FROM agent_conversations WHERE id = ?", convId)), userMessage: this.message(this.store.get("SELECT * FROM agent_messages WHERE id = ?", uid)) });
-
-    const images = !provider || provider.vision === false ? [] : atts.filter((a) => a.kind === "image").map((a) => `data:${a.mime};base64,${readFileSync(a.path).toString("base64")}`);
-    const messages: LlmMessage[] = [...history, { role: "user", content: this.userText(userContent, convId), ...(images.length ? { images } : {}) }];
-    const startLen = messages.length;
-    const items: AgentItem[] = [];
-    turn.items = items;
-    let snapshot: string | null = null;
-    let changed = false;
-    let modelName = "";
-    let finalText = "";
-    let error: string | undefined;
-    let stopped = false;
-    let usage: ContextUse | undefined;
-    const t0 = Date.now();
-    let calls = 0;
-    // The screen tools need the app to answer them, so they exist only for a message the app sent (it sends the view).
-    const screen = !!input.view;
-    const tools = screen ? [...TOOLS, ...SCREEN_SPECS.filter((t) => t.name !== "screenshot" || provider?.vision !== false)] : TOOLS;
-    const system = provider ? await this.systemPrompt(input.page, provider.model ?? DEFAULT_ETUDE_AI_CHAT_MODEL, profile, input.view, screen) : "";
-    const effort: AgentEffort = (EFFORTS.includes(input.effort as AgentEffort) ? input.effort : undefined) ?? (profile.brain.kind === "model" ? profile.brain.effort : undefined) ?? this.etude.settings().ai.agent?.effort ?? "low";
-    const changes: string[] = [];
-    // Steer, for a model Etude runs itself: the words wait here and go in after the step that's running.
-    const steers: { words: string; atts: AttachmentMeta[] }[] = [];
-    // What was steered, as the next user message: the words, the files listed (small ones inline), pictures as pictures.
-    const steerMessage = (): LlmMessage => {
-      const list = steers.splice(0);
-      const atts = list.flatMap((x) => x.atts);
-      const pics = provider?.vision === false ? [] : atts.filter((a) => a.kind === "image").map((a) => `data:${a.mime};base64,${readFileSync(a.path).toString("base64")}`);
-      const content = this.userText({ text: steerNote(list.map((x) => x.words).filter(Boolean)), attachments: atts.map((a) => this.publicMeta(a)) }, convId);
-      return { role: "user", content, ...(pics.length ? { images: pics } : {}) };
-    };
-    let cutText = false;
-    if (provider)
-      turn.onSteer = async (words, atts) => {
-        steers.push({ words, atts });
-        const shown = atts.map((a) => this.publicMeta(a));
-        items.push({ type: "steer", text: words, ...(shown.length ? { attachments: shown } : {}) });
-        cutText = true;
-        emit({ type: "steer", text: words, ...(shown.length ? { attachments: shown } : {}) });
-        return true;
-      };
-    // Retitle from the whole conversation after the 2nd and 4th message, alongside the turn.
-    const userCount = (this.store.get("SELECT COUNT(*) AS n FROM agent_messages WHERE conversation_id = ? AND role = 'user'", convId)?.n ?? 0) as number;
-    const titleText = [text, ...atts.map((a) => `[attached ${a.name}${a.kind === "text" ? `: ${readFileSync(a.path, "utf8").slice(0, 400)}` : ""}]`)].join("\n");
-    const titling = provider && conv.autoTitle && (userCount === 2 || userCount === 4) ? this.retitle(convId, provider, [...history, { role: "user", content: titleText }], emit) : null;
-
-    // The reply is saved once: when the turn ends, or as far as it got when the collection closes under it.
-    let cut = false;
-    let kept: AgentMessage | null = null;
-    const save = (): AgentMessage => {
-      if (kept) return kept;
-      for (const it of items) if (it.type === "tool" && (it.status === "running" || it.status === "waiting")) it.status = cut ? "denied" : "error";
-
-      // An agent on this computer can point at files (a picture it made, a voice note): the chat keeps a copy.
-      const said = items.filter((i) => i.type === "text").map((i) => (i as { text: string }).text).join("\n\n");
-      const shown = agentDef ? keepShown(said, this.shownDir(convId)) : {};
-      const content: AssistantContent = {
-        text: finalText || said,
-        items,
-        // Screenshots aren't kept: a later turn hears that one was taken, not the picture. A cut reply's steps may be
-        // half done (a call with no result), so later turns hear only its words.
-        llm: cut ? [] : messages.slice(startLen).map((m) => (m.role === "tool" ? { ...m, content: truncate(m.content, 2000) } : m.role === "user" && m.images?.length ? { role: "user" as const, content: `${SHOT_NOTE} (not kept after this reply)` } : m)),
-        model: modelName || (provider && "model" in provider && provider.model ? provider.model : ""),
-        ms: Date.now() - t0,
-        changed: changed && !!snapshot,
-        modelRef: model ?? this.feedbackRef() ?? undefined,
-        ...(changes.length ? { changes } : {}),
-        ...(error ? { error } : {}),
-        ...(stopped ? { stopped: true } : {}),
-        ...(cut ? { cut: true } : {}),
-        ...(Object.keys(shown).length ? { shown } : {}),
-        ...(usage ? { usage } : {}),
-      };
-      const aid = Number(
-        this.store.run("INSERT INTO agent_messages (conversation_id, role, content, created, snapshot) VALUES (?, 'assistant', ?, ?, ?)", convId, JSON.stringify(content), now(), changed ? snapshot : null)
-          .lastInsertRowid,
-      );
-      this.store.run("UPDATE agent_conversations SET updated = ? WHERE id = ?", now(), convId);
-      return (kept = this.message(this.store.get("SELECT * FROM agent_messages WHERE id = ?", aid)));
-    };
-    turn.cut = () => {
-      if (kept) return;
-      cut = true;
-      save();
-    };
-
+    if (this.runningTurn(convId) || this.starting.has(convId)) throw new AgentError("the agent is still working on this conversation", 409);
+    // Reserve the conversation synchronously before any `await` (e.g. PDF preparation) so concurrent turns can't race.
+    this.starting.add(convId);
+    let text: string;
+    let atts: AttachmentMeta[];
+    let metas: Omit<AttachmentMeta, "path">[];
+    let profile: AgentProfile;
+    let model: string | null;
+    let agentDef: AcpAgentDef | null;
+    let provider: ChatProvider | null;
+    let history: LlmMessage[];
+    let userContent: UserContent;
+    let uid: number;
+    let turn: Turn;
     try {
-      if (agentDef) {
-        const r = await this.runAcp(agentDef, convId, history, input, atts, turn, items, emit, profile, () => {
-          if (!snapshot) snapshot = this.snapshot(convId);
-          return snapshot;
-        }, () => snapshot, () => {
-          changed = true;
-          emit({ type: "changed" });
-        });
-        modelName = r.name;
-        finalText = r.text;
-        usage = r.usage;
-        if (r.stopped) stopped = true;
-        if (r.error) error = r.error;
-      }
-      for (let round = 0; provider && round < AGENT_MAX_TOOL_CALLS + 2; round++) {
-        let textItem: { type: "text"; text: string } | null = null;
-        const res = await llmTurn({
-          provider,
-          home: this.etude.home,
-          system,
-          messages,
-          tools: calls >= AGENT_MAX_TOOL_CALLS ? [] : tools,
-          signal: turn.abort.signal,
-          effort,
-          onText: (d) => {
-            if (!textItem || cutText) {
-              textItem = { type: "text", text: "" };
-              items.push(textItem);
-              cutText = false;
-            }
-            textItem.text += d;
-            emit({ type: "text", delta: d });
-          },
-        });
-        modelName = res.model;
-        if (res.tokens) {
-          usage = { used: res.tokens, size: null };
-          emit({ type: "usage", usage });
-        }
-        if (process.env.ETUDE_AGENT_TRACE) process.stderr.write(`[agent] step ${round + 1}: ${res.ms} ms, ${res.toolCalls.length} call(s), ${res.text.length} chars\n`);
-        if (res.text && !textItem) items.push({ type: "text", text: res.text });
-        if (!res.toolCalls.length) {
-          // Words that came while the answer was being written: it isn't the last word yet.
-          if (steers.length) {
-            messages.push({ role: "assistant", content: res.text }, steerMessage());
-            continue;
-          }
-          finalText = res.text;
-          break;
-        }
-        messages.push({ role: "assistant", content: res.text, toolCalls: res.toolCalls });
-        // Calls in one step run together when none of them writes or asks the user; otherwise in order.
-        const shots: string[] = [];
-        const runOne = async (call: ToolCall): Promise<string> => {
-          if (turn.abort.signal.aborted) throw new AiError("stopped");
-          calls++;
-          if (calls > AGENT_MAX_TOOL_CALLS) return `Tool-call limit (${AGENT_MAX_TOOL_CALLS}) reached for this message. Stop and tell the user what is done and what is left.`;
-          const r = await this.execute(call, convId, turn, input, items, emit, () => {
+      text = String(input.text ?? "").trim();
+      if (!text && !input.attachments?.length) throw new AgentError("write a message");
+      atts = (input.attachments ?? []).map((id) => this.attachment(convId, id));
+      for (const a of atts) if (a.kind === "pdf" && a.pages === undefined) await this.prepareAttachment(convId, a.id);
+      metas = (input.attachments ?? []).map((id) => this.publicMeta(this.attachment(convId, id)));
+      const harnessPick = input.controls?.harness;
+      const brain = this.brainFor(conv, harnessPick ? `agent:${harnessPick}` : input.model);
+      profile = brain.profile;
+      model = brain.model;
+      agentDef = brain.agentDef;
+      provider = brain.provider;
+      const pick = brain.pick;
+      // In the iPhone app, nothing goes to a provider the person hasn't agreed to: not the message, not the title.
+      const need = this.consentFor(provider);
+      if (need) throw Object.assign(new AgentError(need.message, 409), { code: "ai_consent", provider: need.provider });
+      if (pick && pick !== conv.model) this.setConversationModel(convId, pick);
+      if (agentDef && model !== conv.model) this.store.run("UPDATE agent_conversations SET model = ? WHERE id = ?", model, convId);
+
+      history = this.history(convId);
+      userContent = { text, attachments: metas };
+      const t = now();
+      uid = Number(this.store.run("INSERT INTO agent_messages (conversation_id, role, content, created) VALUES (?, 'user', ?, ?)", convId, JSON.stringify(userContent), t).lastInsertRowid);
+      if (!conv.title) this.store.run("UPDATE agent_conversations SET title = ? WHERE id = ?", (text || metas[0]?.name || "New chat").replace(/\s+/g, " ").slice(0, 60), convId);
+      this.store.run("UPDATE agent_conversations SET updated = ? WHERE id = ?", t, convId);
+
+      turn = { id: randomUUID().slice(0, 12), conversationId: convId, abort: new AbortController(), pending: new Map(), looks: new Map() };
+      this.turns.set(turn.id, turn);
+    } finally {
+      this.starting.delete(convId);
+    }
+    emit = this.recordTurn(turn.id, emit);
+    try {
+      emit({ type: "start", turnId: turn.id, conversation: this.conv(this.store.get("SELECT * FROM agent_conversations WHERE id = ?", convId)), userMessage: this.message(this.store.get("SELECT * FROM agent_messages WHERE id = ?", uid)) });
+
+      const images = !provider || provider.vision === false ? [] : atts.filter((a) => a.kind === "image").map((a) => `data:${a.mime};base64,${readFileSync(a.path).toString("base64")}`);
+      const messages: LlmMessage[] = [...history, { role: "user", content: this.userText(userContent, convId), ...(images.length ? { images } : {}) }];
+      const startLen = messages.length;
+      const items: AgentItem[] = [];
+      turn.items = items;
+      let snapshot: string | null = null;
+      let changed = false;
+      let modelName = "";
+      let finalText = "";
+      let error: string | undefined;
+      let stopped = false;
+      let usage: ContextUse | undefined;
+      const t0 = Date.now();
+      let calls = 0;
+      // The screen tools need the app to answer them, so they exist only for a message the app sent (it sends the view).
+      const screen = !!input.view;
+      const tools = screen ? [...TOOLS, ...SCREEN_SPECS.filter((t) => t.name !== "screenshot" || provider?.vision !== false)] : TOOLS;
+      const system = provider ? await this.systemPrompt(input.page, provider.model ?? DEFAULT_ETUDE_AI_CHAT_MODEL, profile, input.view, screen) : "";
+      const effort: AgentEffort = (EFFORTS.includes(input.effort as AgentEffort) ? input.effort : undefined) ?? (profile.brain.kind === "model" ? profile.brain.effort : undefined) ?? this.etude.settings().ai.agent?.effort ?? "low";
+      const changes: string[] = [];
+      // Steer, for a model Etude runs itself: the words wait here and go in after the step that's running.
+      const steers: { words: string; atts: AttachmentMeta[] }[] = [];
+      // What was steered, as the next user message: the words, the files listed (small ones inline), pictures as pictures.
+      const steerMessage = (): LlmMessage => {
+        const list = steers.splice(0);
+        const atts = list.flatMap((x) => x.atts);
+        const pics = provider?.vision === false ? [] : atts.filter((a) => a.kind === "image").map((a) => `data:${a.mime};base64,${readFileSync(a.path).toString("base64")}`);
+        const content = this.userText({ text: steerNote(list.map((x) => x.words).filter(Boolean)), attachments: atts.map((a) => this.publicMeta(a)) }, convId);
+        return { role: "user", content, ...(pics.length ? { images: pics } : {}) };
+      };
+      let cutText = false;
+      if (provider)
+        turn.onSteer = async (words, atts) => {
+          steers.push({ words, atts });
+          const shown = atts.map((a) => this.publicMeta(a));
+          items.push({ type: "steer", text: words, ...(shown.length ? { attachments: shown } : {}) });
+          cutText = true;
+          emit({ type: "steer", text: words, ...(shown.length ? { attachments: shown } : {}) });
+          return true;
+        };
+      // Retitle from the whole conversation after the 2nd and 4th message, alongside the turn.
+      const userCount = (this.store.get("SELECT COUNT(*) AS n FROM agent_messages WHERE conversation_id = ? AND role = 'user'", convId)?.n ?? 0) as number;
+      const titleText = [text, ...atts.map((a) => `[attached ${a.name}${a.kind === "text" ? `: ${readFileSync(a.path, "utf8").slice(0, 400)}` : ""}]`)].join("\n");
+      const titling = provider && conv.autoTitle && (userCount === 2 || userCount === 4) ? this.retitle(convId, provider, [...history, { role: "user", content: titleText }], emit) : null;
+
+      // The reply is saved once: when the turn ends, or as far as it got when the collection closes under it.
+      let cut = false;
+      let kept: AgentMessage | null = null;
+      const save = (): AgentMessage => {
+        if (kept) return kept;
+        for (const it of items) if (it.type === "tool" && (it.status === "running" || it.status === "waiting")) it.status = cut ? "denied" : "error";
+
+        // An agent on this computer can point at files (a picture it made, a voice note): the chat keeps a copy.
+        const said = items.filter((i) => i.type === "text").map((i) => (i as { text: string }).text).join("\n\n");
+        const shown = agentDef ? keepShown(said, this.shownDir(convId)) : {};
+        const content: AssistantContent = {
+          text: finalText || said,
+          items,
+          // Screenshots aren't kept: a later turn hears that one was taken, not the picture. Steered messages with
+          // images drop raw image data too, while preserving the user's steered text. A cut reply's steps may be
+          // half done (a call with no result), so later turns hear only its words.
+          llm: cut
+            ? []
+            : messages.slice(startLen).map((m) => {
+                if (m.role === "tool") return { ...m, content: truncate(m.content, 2000) };
+                if (m.role === "user" && m.images?.length) {
+                  return m.content === SHOT_NOTE
+                    ? { role: "user" as const, content: `${SHOT_NOTE} (not kept after this reply)` }
+                    : { role: "user" as const, content: m.content };
+                }
+                return m;
+              }),
+          model: modelName || (provider && "model" in provider && provider.model ? provider.model : ""),
+          ms: Date.now() - t0,
+          changed: changed && !!snapshot,
+          modelRef: model ?? this.feedbackRef() ?? undefined,
+          ...(changes.length ? { changes } : {}),
+          ...(error ? { error } : {}),
+          ...(stopped ? { stopped: true } : {}),
+          ...(cut ? { cut: true } : {}),
+          ...(Object.keys(shown).length ? { shown } : {}),
+          ...(usage ? { usage } : {}),
+        };
+        const aid = Number(
+          this.store.run("INSERT INTO agent_messages (conversation_id, role, content, created, snapshot) VALUES (?, 'assistant', ?, ?, ?)", convId, JSON.stringify(content), now(), changed ? snapshot : null)
+            .lastInsertRowid,
+        );
+        this.store.run("UPDATE agent_conversations SET updated = ? WHERE id = ?", now(), convId);
+        return (kept = this.message(this.store.get("SELECT * FROM agent_messages WHERE id = ?", aid)));
+      };
+      turn.cut = () => {
+        if (kept) return;
+        cut = true;
+        save();
+      };
+
+      try {
+        if (agentDef) {
+          const r = await this.runAcp(agentDef, convId, history, input, atts, turn, items, emit, profile, () => {
             if (!snapshot) snapshot = this.snapshot(convId);
-          });
-          if (r.image) shots.push(r.image);
-          if (r.change && !changes.includes(r.change)) changes.push(r.change);
-          if (r.wrote) {
+            return snapshot;
+          }, () => snapshot, () => {
             changed = true;
             emit({ type: "changed" });
-          }
-          return r.output;
-        };
-        // A step that is the reply plus only ui calls (open the deck) ends the turn: there's nothing left for the model to read.
-        const uiOnly = res.text.trim().length > 0 && res.toolCalls.every((c) => c.name === "ui");
-        const readOnly = await Promise.all(res.toolCalls.map((c) => this.isReadOnly(c)));
-        let outputs: string[];
-        if (res.toolCalls.length > 1 && readOnly.every(Boolean)) outputs = await Promise.all(res.toolCalls.map(runOne));
-        else {
-          outputs = [];
-          for (const call of res.toolCalls) outputs.push(await runOne(call));
+          });
+          modelName = r.name;
+          finalText = r.text;
+          usage = r.usage;
+          if (r.stopped) stopped = true;
+          if (r.error) error = r.error;
         }
-        res.toolCalls.forEach((call, i) => messages.push({ role: "tool", toolCallId: call.id, name: call.name, content: outputs[i] }));
-        // Tool results are text, so a screenshot reaches the model as a picture in the next message.
-        if (shots.length) messages.push({ role: "user", content: SHOT_NOTE, images: shots });
-        const steered = steers.length > 0;
-        if (steered) messages.push(steerMessage());
-        if (uiOnly && !steered && outputs.every((o) => o === "ok")) {
-          finalText = res.text;
-          break;
+        for (let round = 0; provider && round < AGENT_MAX_TOOL_CALLS + 2; round++) {
+          let textItem: { type: "text"; text: string } | null = null;
+          const res = await llmTurn({
+            provider,
+            home: this.etude.home,
+            system,
+            messages,
+            tools: calls >= AGENT_MAX_TOOL_CALLS ? [] : tools,
+            signal: turn.abort.signal,
+            effort,
+            onText: (d) => {
+              if (!textItem || cutText) {
+                textItem = { type: "text", text: "" };
+                items.push(textItem);
+                cutText = false;
+              }
+              textItem.text += d;
+              emit({ type: "text", delta: d });
+            },
+          });
+          modelName = res.model;
+          if (res.tokens) {
+            usage = { used: res.tokens, size: null };
+            emit({ type: "usage", usage });
+          }
+          if (process.env.ETUDE_AGENT_TRACE) process.stderr.write(`[agent] step ${round + 1}: ${res.ms} ms, ${res.toolCalls.length} call(s), ${res.text.length} chars\n`);
+          if (res.text && !textItem) items.push({ type: "text", text: res.text });
+          if (!res.toolCalls.length) {
+            // Words that came while the answer was being written: it isn't the last word yet.
+            if (steers.length) {
+              messages.push({ role: "assistant", content: res.text }, steerMessage());
+              continue;
+            }
+            finalText = res.text;
+            break;
+          }
+          messages.push({ role: "assistant", content: res.text, toolCalls: res.toolCalls });
+          // Calls in one step run together when none of them writes or asks the user; otherwise in order.
+          const shots: string[] = [];
+          const runOne = async (call: ToolCall): Promise<string> => {
+            if (turn.abort.signal.aborted) throw new AiError("stopped");
+            calls++;
+            if (calls > AGENT_MAX_TOOL_CALLS) return `Tool-call limit (${AGENT_MAX_TOOL_CALLS}) reached for this message. Stop and tell the user what is done and what is left.`;
+            const r = await this.execute(call, convId, turn, input, items, emit, () => {
+              if (!snapshot) snapshot = this.snapshot(convId);
+            });
+            if (r.image) shots.push(r.image);
+            if (r.change && !changes.includes(r.change)) changes.push(r.change);
+            if (r.wrote) {
+              changed = true;
+              emit({ type: "changed" });
+            }
+            return r.output;
+          };
+          // A step that is the reply plus only ui calls (open the deck) ends the turn: there's nothing left for the model to read.
+          const uiOnly = res.text.trim().length > 0 && res.toolCalls.every((c) => c.name === "ui");
+          const readOnly = await Promise.all(res.toolCalls.map((c) => this.isReadOnly(c)));
+          let outputs: string[];
+          if (res.toolCalls.length > 1 && readOnly.every(Boolean)) outputs = await Promise.all(res.toolCalls.map(runOne));
+          else {
+            outputs = [];
+            for (const call of res.toolCalls) outputs.push(await runOne(call));
+          }
+          res.toolCalls.forEach((call, i) => messages.push({ role: "tool", toolCallId: call.id, name: call.name, content: outputs[i] }));
+          // Tool results are text, so a screenshot reaches the model as a picture in the next message.
+          if (shots.length) messages.push({ role: "user", content: SHOT_NOTE, images: shots });
+          const steered = steers.length > 0;
+          if (steered) messages.push(steerMessage());
+          if (uiOnly && !steered && outputs.every((o) => o === "ok")) {
+            finalText = res.text;
+            break;
+          }
+        }
+      } catch (e) {
+        if (turn.abort.signal.aborted) stopped = true;
+        else error = (e as Error).message;
+      } finally {
+        this.turns.delete(turn.id);
+      }
+      const saved = save();
+      // A title still being written gets a few more seconds, so it reaches this stream.
+      if (titling) {
+        let titleTimer: ReturnType<typeof setTimeout> | null = null;
+        try {
+          await Promise.race([
+            titling,
+            new Promise((r) => {
+              titleTimer = setTimeout(r, 4000);
+              titleTimer.unref?.();
+            }),
+          ]);
+        } finally {
+          if (titleTimer) clearTimeout(titleTimer);
         }
       }
-    } catch (e) {
-      if (turn.abort.signal.aborted) stopped = true;
-      else error = (e as Error).message;
+      if (error) emit({ type: "error", error });
+      emit({ type: "done", message: saved });
+      return saved;
     } finally {
       this.turns.delete(turn.id);
+      this.finishStream(turn.id);
     }
-    const saved = save();
-    // A title still being written gets a few more seconds, so it reaches this stream.
-    if (titling) await Promise.race([titling, new Promise((r) => setTimeout(r, 4000))]);
-    if (error) emit({ type: "error", error });
-    emit({ type: "done", message: saved });
-    return saved;
   }
 
   // ------------------------------------------------------------ external agents (ACP)
@@ -1878,7 +2005,9 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
     };
 
     let sentMedia = 0;
+    let settled = false;
     const onUpdate = (u: any) => {
+      if (settled) return;
       switch (u.sessionUpdate) {
         case "agent_message_chunk": {
           // A picture or sound the agent sent as data is saved with the chat and shown like a file it named.
@@ -1965,7 +2094,7 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
     };
 
     const onPermission = async (req: AcpPermissionRequest): Promise<AcpPermissionOutcome> => {
-      if (signal.aborted) return { outcome: "cancelled" };
+      if (settled || signal.aborted) return { outcome: "cancelled" };
       const options = (req.options ?? []).map((o) => ({ id: String(o.optionId), name: String(o.name ?? o.optionId), kind: String(o.kind ?? "") }));
       const allowOpt = options.find((o) => o.kind === "allow_once") ?? options.find((o) => o.kind.startsWith("allow"));
       const rejectOpt = options.find((o) => o.kind === "reject_once") ?? options.find((o) => o.kind.startsWith("reject"));
@@ -1987,6 +2116,7 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
       emit({ type: "confirm", item: { ...it } });
       const choice = await new Promise<{ allow: boolean; optionId?: string }>((resolve) => turn.pending.set(it.id, { item: it, resolve: (allow, optionId) => resolve({ allow, optionId }) }));
       turn.pending.delete(it.id);
+      if (settled) return { outcome: "cancelled" };
       const picked = choice.optionId ? options.find((o) => o.id === choice.optionId) : choice.allow ? allowOpt : rejectOpt;
       const allowed = !signal.aborted && !!picked && picked.kind.startsWith("allow");
       delete it.options;
@@ -2018,20 +2148,28 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
     };
     // Stop: tell the agent, then give it a little while to wind down before the reply is saved.
     let cancelled = false;
+    let woundTimer: ReturnType<typeof setTimeout> | null = null;
     const wound = new Promise<{ stopReason: string }>((resolve) => {
       turn.onStop = () => {
         cancelled = true;
         conn.cancel(sid);
-        setTimeout(() => resolve({ stopReason: "cancelled" }), 8000).unref?.();
+        if (!woundTimer) {
+          woundTimer = setTimeout(() => resolve({ stopReason: "cancelled" }), 8000);
+          woundTimer.unref?.();
+        }
       };
     });
+    const promptRun = conn.prompt(sid, prompt, { onUpdate, onPermission });
     let r: { stopReason: string };
     try {
-      r = await Promise.race([conn.prompt(sid, prompt, { onUpdate, onPermission }), wound]);
+      r = await Promise.race([promptRun, wound]);
     } catch (e) {
       if (cancelled) return { text: text.trimStart(), name, stopped: true };
       throw e;
     } finally {
+      settled = true;
+      if (woundTimer) clearTimeout(woundTimer);
+      promptRun.catch(() => {});
       checkWrites();
     }
     for (const it of tools.values()) if (it.status === "running" || it.status === "waiting") it.status = cancelled ? "denied" : "done";

@@ -748,7 +748,12 @@ export async function beginChatGptLogin(opts: ChatGptLoginOptions): Promise<Chat
       res.writeHead(status, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
       res.end(body);
     };
-    const url = new URL(req.url ?? "/", "http://127.0.0.1");
+    let url: URL;
+    try {
+      url = new URL(req.url ?? "/", "http://127.0.0.1");
+    } catch {
+      return reply(400, "bad request");
+    }
     if (url.pathname !== "/auth/callback") return reply(404, "not found");
     if (shot.settled()) return reply(409, errorPage("This sign-in already finished."));
     try {
@@ -768,7 +773,9 @@ export async function beginChatGptLogin(opts: ChatGptLoginOptions): Promise<Chat
       res();
     });
   }).catch((e) => {
-    throw new ChatGptError(`couldn't listen for the sign-in callback on 127.0.0.1: ${(e as Error).message}`, "listen_failed");
+    const err = new ChatGptError(`couldn't listen for the sign-in callback on 127.0.0.1: ${(e as Error).message}`, "listen_failed");
+    shot.fail(err);
+    throw err;
   });
   const port = (server.address() as AddressInfo).port;
   redirectUri = `http://127.0.0.1:${port}/auth/callback`;
@@ -799,7 +806,9 @@ async function beginNativeLogin(opts: ChatGptLoginOptions, host: ChatGptNativeHo
   const a = newAttempt(opts);
   const shot = oneShot(opts.timeoutMs ?? 10 * 60 * 1000, () => void host.login.finish().catch(() => {}));
   const { port } = await host.login.listen(opts.port ?? CHATGPT_LOOPBACK_PORT).catch((e) => {
-    throw new ChatGptError(`couldn't listen for the sign-in callback on 127.0.0.1: ${(e as Error).message}`, "listen_failed");
+    const err = new ChatGptError(`couldn't listen for the sign-in callback on 127.0.0.1: ${(e as Error).message}`, "listen_failed");
+    shot.fail(err);
+    throw err;
   });
   const redirectUri = `http://127.0.0.1:${port}/auth/callback`;
   const url = attemptUrl(a, redirectUri);

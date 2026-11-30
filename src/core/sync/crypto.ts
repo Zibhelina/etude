@@ -113,8 +113,19 @@ export async function wrapWithPassword(vk: Uint8Array, password: string, params:
   const salt = randomBytes(16);
   return wrapWith(await argon2Key(password, salt, params), vk, "password", { name: "argon2id", ...params, salt: toB64(salt) });
 }
+/** Safe upper/lower bounds for server-supplied Argon2id parameters when unwrapping a vault key. */
+const ARGON2_BOUNDS = { minM: 8, maxM: 256 * 1024, minT: 1, maxT: 16, minP: 1, maxP: 8 } as const;
+
 export async function unwrapWithPassword(w: Wrap, password: string): Promise<Uint8Array> {
   if (w.kdf.name !== "argon2id") throw new Error("not a password wrap");
+  const { m, t, p } = w.kdf;
+  if (
+    !Number.isInteger(m) || m < ARGON2_BOUNDS.minM || m > ARGON2_BOUNDS.maxM ||
+    !Number.isInteger(t) || t < ARGON2_BOUNDS.minT || t > ARGON2_BOUNDS.maxT ||
+    !Number.isInteger(p) || p < ARGON2_BOUNDS.minP || p > ARGON2_BOUNDS.maxP
+  ) {
+    throw new Error("argon2id parameters out of allowed bounds");
+  }
   return unwrapWith(await argon2Key(password, fromB64(w.kdf.salt), w.kdf), w, "password");
 }
 

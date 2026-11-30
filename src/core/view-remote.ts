@@ -2,8 +2,8 @@
 // `etude mcp`, an agent in Ask). The open app writes its panes to a small state file and reads commands from a
 // queue beside it; both live in the Etude home, one folder per collection. Files, so a CLI run or an MCP call
 // needs no port or token, and the app's server just relays them to the page.
-import { createHash } from "node:crypto";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { createHash, randomBytes } from "node:crypto";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 export type ViewSide = "left" | "right" | "top" | "bottom";
@@ -111,8 +111,14 @@ export function readViewState(dir: string): (ViewState & { live: boolean }) | nu
 
 export function writeViewState(dir: string, s: Omit<ViewState, "at">): void {
   const f = join(dir, "state.json");
-  writeFileSync(f + ".tmp", JSON.stringify({ ...s, at: new Date().toISOString() }), { mode: 0o600 });
-  renameSync(f + ".tmp", f);
+  const tmp = `${f}.${randomBytes(6).toString("hex")}.tmp`;
+  try {
+    writeFileSync(tmp, JSON.stringify({ ...s, at: new Date().toISOString() }), { mode: 0o600 });
+    renameSync(tmp, f);
+  } catch (e) {
+    rmSync(tmp, { force: true });
+    throw e;
+  }
 }
 
 type Queued = ViewCommand & { seq: number; at: string };

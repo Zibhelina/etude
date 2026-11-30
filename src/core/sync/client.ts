@@ -116,7 +116,7 @@ export class SyncClient {
   private config() {return this.meta<Config|null>("config",null);}
   private secretFile() { const dev=this.e.db.get("SELECT device FROM sync_control WHERE id=1")!.device;return join(this.e.home,"sync",dev+".json"); }
   private secrets():Secrets {if(!this.initialized())return {};const f=this.secretFile();return existsSync(f)?JSON.parse(readFileSync(f,"utf8")):{};}
-  private saveSecrets(s:Secrets) {const f=this.secretFile();mkdirSync(dirname(f),{recursive:true,mode:0o700});writeFileSync(f+".tmp",JSON.stringify(s),{mode:0o600});chmodSync(f+".tmp",0o600);renameSync(f+".tmp",f);}
+  private saveSecrets(s:Secrets) {const f=this.secretFile();mkdirSync(dirname(f),{recursive:true,mode:0o700});const tmp=`${f}.${toHex(randomBytes(6))}.tmp`;try{writeFileSync(tmp,JSON.stringify(s),{mode:0o600});try{chmodSync(tmp,0o600);}catch{}renameSync(tmp,f);}catch(e){rmSync(tmp,{force:true});throw e;}}
   /** This device's token: Sync's own sign-in, or the Etude account's when it is signed in to the same server. */
   private token() {const c=this.config();return this.secrets().token ?? (c?.kind==="cloud" ? accountFor(this.e).tokenFor(c.server) : undefined);}
   private shared() {return !this.secrets().token && !!this.token();}
@@ -183,7 +183,7 @@ export class SyncClient {
     const previous=this.token();
     let r:any;
     try { r=await new CloudTransport(c.server!,previous??"").json("/v1/auth/second-factor",secondStepBody(p.ticket,input)); }
-    catch(e) { if(["ticket_expired","too_many_attempts"].includes((e as any).code))this.dropPendingSecond();throw e; }
+    catch(e) { if(["ticket_expired","too_many_attempts"].includes((e as any)?.code))this.dropPendingSecond();throw e; }
     this.dropPendingSecond();
     return this.signedInWith(c,previous,r);
   }
@@ -257,7 +257,7 @@ export class SyncClient {
     if(o.waitMedia)return this.now({quiet:o.quiet}).then(async()=>{await this.mediaSettled();await this.snapshotting;if(this.mediaError)throw new Error(this.mediaError);return this.status();});
     if(this.active)return this.active;
     this.busy=true;
-    this.active=this.run(!!o.quiet).then(()=>(this.error=null,this.meter.progress=null,{...this.status(),busy:false})).catch(e=>{this.error=e.message;throw e;}).finally(()=>{this.busy=false;this.active=null;this.meter.progress=null;});
+    this.active=this.run(!!o.quiet).then(()=>(this.error=null,this.meter.progress=null,{...this.status(),busy:false})).catch(e=>{this.error=(e as Error)?.message??String(e);throw e;}).finally(()=>{this.busy=false;this.active=null;this.meter.progress=null;});
     return this.active;
   }
   async auto(o:{pendingOnly?:boolean}={}) {const st=this.status();if(!st.configured||!st.unlocked)return;if(o.pendingOnly&&!st.pending)return;try{await this.now({quiet:true});}catch(e){if(offline(e))this.error=null;}}
@@ -337,7 +337,7 @@ export class SyncClient {
       catch(e) {
         if(offline(e))throw e;
         // A newer snapshot replaced this one while its parts downloaded: take the new one, once.
-        if(attempt===0&&(e as any).code==="not_found")continue;
+        if(attempt===0&&(e as any)?.code==="not_found")continue;
         this.set("snapshot_error",(e as Error)?.message??String(e));
         return null;
       }
@@ -347,9 +347,10 @@ export class SyncClient {
     const db=this.e.db;
     let found;
     // A server without snapshots doesn't have the route.
-    try {found=await t.snapshot!();} catch(e) {if((e as any).code==="not_found")return null;throw e;}
+    try {found=await t.snapshot!();} catch(e) {if((e as any)?.code==="not_found")return null;throw e;}
     if(!found)return null;
     const p=found.pointer,ref={id:p.id,seq:p.seq};
+    if(!Array.isArray(p.parts)||p.parts.length===0)throw new Error("snapshot pointer has no parts");
     const resume=this.meta<{id:string;done:number}|null>("snapshot_progress",null);
     const from=resume?.id===p.id?resume.done:0;
     this.step("snapshot",p.size);
@@ -390,7 +391,7 @@ export class SyncClient {
     try {found=await t.snapshot!();}
     // A server without snapshots (the route isn't there): ask again only after as many events again.
     // A server without snapshots (the route isn't there): asked again tomorrow.
-    catch(e) {if((e as any).code==="not_found"){this.set("snapshot",{seq:Number(this.meta("cursor","0"))});this.set("snapshot_checked",Date.now());return;}throw e;}
+    catch(e) {if((e as any)?.code==="not_found"){this.set("snapshot",{seq:Number(this.meta("cursor","0"))});this.set("snapshot_checked",Date.now());return;}throw e;}
     const there=found?.pointer.seq??0;this.set("snapshot",{seq:there});this.set("snapshot_checked",Date.now());
     // Read in one go, with nothing waiting to be sent: the registers then hold exactly the events up to the cursor
     // and this device's own, which are on the server too.
@@ -412,7 +413,7 @@ export class SyncClient {
       if(offline(e))throw e;
       for(const name of names)await t.deleteBlob?.(name).catch(()=>{});
       this.set("snapshot_uploads",[]);
-      if(["etag_mismatch","not_newer"].includes((e as any).code))return;
+      if(["etag_mismatch","not_newer"].includes((e as any)?.code))return;
       throw e;
     }
   }
@@ -512,7 +513,8 @@ export class SyncClient {
         const p=join(dir,d.name),relative=prefix+d.name;
         // Never a media file: a download in progress, or one a closed app left behind.
         if(d.name.startsWith(PARTIAL)){try{if(Date.now()-statSync(p).mtimeMs>PARTIAL_STALE_MS)rmSync(p,{force:true});}catch{}continue;}
-        if(d.isSymbolicLink()?statSync(p).isDirectory():d.isDirectory())list(p,relative+"/");else if(safeMediaPath(relative))files.push([p,relative]);
+        if(d.isSymbolicLink())continue;
+        if(d.isDirectory())list(p,relative+"/");else if(d.isFile()&&safeMediaPath(relative))files.push([p,relative]);
       }
     };
     list(this.e.mediaDir);

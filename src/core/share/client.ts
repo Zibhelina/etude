@@ -200,9 +200,12 @@ export class ShareClient {
   private presenceCache = new Map<string, { at: number; list: Promise<Presence[]> }>();
   /** Spaces where someone else was last seen on the note open here, until when (they sync every second meanwhile). */
   private together = new Map<string, number>();
+  /** Serializes read-modify-write updates to the secrets file so concurrent unwraps never clobber each other. */
+  private secretLock: Promise<void> = Promise.resolve();
   constructor(e: Etude) {
     this.e = e;
     this.transport = new CloudShareTransport(e);
+    e.onClose(() => this.stopBeat());
   }
 
   private get db() {
@@ -248,14 +251,33 @@ export class ShareClient {
       return {};
     }
   }
-  private async saveSecrets(s: Secrets) {
+  private async saveSecretsNow(s: Secrets) {
     const f = await this.secretFile();
     mkdirSync(dirname(f), { recursive: true, mode: 0o700 });
-    writeFileSync(f + ".tmp", JSON.stringify(s), { mode: 0o600 });
+    const tmp = `${f}.${toHex(randomBytes(6))}.tmp`;
     try {
-      chmodSync(f + ".tmp", 0o600);
-    } catch {}
-    renameSync(f + ".tmp", f);
+      writeFileSync(tmp, JSON.stringify(s), { mode: 0o600 });
+      try {
+        chmodSync(tmp, 0o600);
+      } catch {}
+      renameSync(tmp, f);
+    } catch (e) {
+      rmSync(tmp, { force: true });
+      throw e;
+    }
+  }
+  private withSecrets<T>(fn: (sec: Secrets) => Promise<{ next?: Secrets; out: T }> | { next?: Secrets; out: T }): Promise<T> {
+    const run = this.secretLock.then(async () => {
+      const sec = await this.secrets();
+      const res = await fn(sec);
+      if (res.next) await this.saveSecretsNow(res.next);
+      return res.out;
+    });
+    this.secretLock = run.then(
+      () => {},
+      () => {},
+    );
+    return run;
   }
 
   /**
@@ -266,14 +288,14 @@ export class ShareClient {
     const a = this.account();
     const deviceId = await a.deviceId();
     const slot = `${a.server()}|${deviceId}`;
-    let sec = await this.secrets();
-    if (sec.device?.slot !== slot) {
+    const device = await this.withSecrets(async (sec) => {
+      if (sec.device?.slot === slot) return { out: sec.device };
       const made = await generateIdentity();
       // Kept before the server hears of it, so a crash in between can't leave the server with a key nobody holds.
-      sec = { ...sec, device: { slot, ...made } };
-      await this.saveSecrets(sec);
-    }
-    const { publicKey, privateKey } = sec.device!;
+      const nextDevice = { slot, ...made };
+      return { next: { ...sec, device: nextDevice }, out: nextDevice };
+    });
+    const { publicKey, privateKey } = device;
     if (this.identityOn !== slot) {
       const found = await this.transport.getIdentity();
       if (found?.publicKey !== publicKey) await this.transport.putIdentity({ publicKey });
@@ -294,15 +316,18 @@ export class ShareClient {
     await this.keepKey(spaceId, epoch, key);
     return key;
   }
-  private async keepKey(spaceId: string, epoch: number, key: Uint8Array) {
-    const sec = await this.secrets();
-    await this.saveSecrets({ ...sec, keys: { ...sec.keys, [spaceId]: { ...sec.keys?.[spaceId], [String(epoch)]: toB64(key) } } });
+  private keepKey(spaceId: string, epoch: number, key: Uint8Array) {
+    return this.withSecrets((sec) => ({
+      next: { ...sec, keys: { ...sec.keys, [spaceId]: { ...sec.keys?.[spaceId], [String(epoch)]: toB64(key) } } },
+      out: undefined,
+    }));
   }
-  private async forgetKeys(spaceId: string) {
-    const sec = await this.secrets();
-    if (!sec.keys?.[spaceId]) return;
-    const { [spaceId]: _, ...rest } = sec.keys;
-    await this.saveSecrets({ ...sec, keys: rest });
+  private forgetKeys(spaceId: string) {
+    return this.withSecrets((sec) => {
+      if (!sec.keys?.[spaceId]) return { out: undefined };
+      const { [spaceId]: _, ...rest } = sec.keys;
+      return { next: { ...sec, keys: rest }, out: undefined };
+    });
   }
   private keyCache = new Map<string, SyncKeys>();
   private async keys(spaceId: string, epoch: number, wraps?: Record<string, string>): Promise<SyncKeys | null> {
@@ -753,9 +778,16 @@ export class ShareClient {
           throw new KeyWaiting();
         }
         const ev = await decryptEvent<ShareEvent>(keys, raw.id, raw.ciphertext);
-        if (ev?.op === "put" && !ev.state && ev.stateBlob && typeof ev.stateBlob.blob === "string" && /^[0-9a-f]{64}$/.test(ev.stateBlob.blob)) {
-          const bk = await this.keys(r.id, ev.stateBlob.epoch, await wrapsOf());
-          if (bk) ev.state = JSON.parse(new TextDecoder().decode(await decryptBlob(bk, await this.transport.getBlob(r.id, ev.stateBlob.blob), ev.stateBlob.blob)));
+        if (ev?.op === "put" && !ev.state && ev.stateBlob && typeof ev.stateBlob.blob === "string" && /^[0-9a-f]{64}$/.test(ev.stateBlob.blob) && Number.isInteger(ev.stateBlob.epoch) && ev.stateBlob.epoch >= 2) {
+          let bk = await this.keys(r.id, ev.stateBlob.epoch);
+          if (!bk) bk = await this.keys(r.id, ev.stateBlob.epoch, await wrapsOf());
+          if (!bk) {
+            // Hold cursor before this event until the blob's epoch key arrives instead of silently skipping the note update.
+            if (events.length) await this.apply(r, events);
+            this.db.run("UPDATE share_spaces SET cursor = ? WHERE id = ?", raw.seq - 1, r.id);
+            throw new KeyWaiting();
+          }
+          ev.state = JSON.parse(new TextDecoder().decode(await decryptBlob(bk, await this.transport.getBlob(r.id, ev.stateBlob.blob), ev.stateBlob.blob)));
         }
         if (ev?.v !== 1 || typeof ev.note !== "string" || !NOTE_ID.test(ev.note) || (ev.op !== "put" && ev.op !== "delete") || (ev.op === "put" && !ev.state)) continue;
         events.push({ seq: raw.seq, ev, author: raw.author ?? null, at: raw.at ?? null });
@@ -849,9 +881,9 @@ export class ShareClient {
           // Who changed it last, for "Edited by …": a note that changed from a remote event only.
           if (author && this.row(ev.note)) this.setAuthor(r.id, ev.note, { email: author, name: names.get(author.toLowerCase()) ?? null, at: at ?? isoNow(), self: author.toLowerCase() === me });
         } catch (err) {
-          // A state this version can't take (or a member's broken one) is skipped, so it can't stall the whole space.
-          if (!(err instanceof EtudeError)) throw err;
-          skipped = err.message;
+          if (err instanceof KeyWaiting) throw err;
+          // A state this version can't take (or a member's malformed event) is skipped so it can't stall the space cursor.
+          skipped = err instanceof Error ? err.message : String(err);
         }
       // Notes that came before their parent sit under the root until it's here.
       for (const s of this.db.all<StateRow>("SELECT note_id, hash, base, seq FROM share_state WHERE space_id = ?", r.id)) {

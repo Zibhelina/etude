@@ -9,7 +9,8 @@
 // phone apps call startTelemetry(). The `etude` command, agents and tests never do, and ETUDE_TELEMETRY=0 turns it
 // off everywhere. The queue lives in $ETUDE_HOME/telemetry-queue.json; anything older than 7 days is dropped.
 // etude-cloud has the same EVENT_NAMES and scrub() (src/lib/telemetry.ts) and scrubs again.
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import os from "node:os";
 import type { Etude } from "./engine.ts";
@@ -194,8 +195,16 @@ export class Telemetry {
   private q: Queue | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private sending: Promise<unknown> | null = null;
+  private closeHooked = false;
   constructor(e: Etude) {
     this.e = e;
+  }
+
+  /** Registers the DB close hook once so timers always stop when the collection closes. */
+  hookClose() {
+    if (this.closeHooked) return;
+    this.closeHooked = true;
+    this.e.onClose(() => this.stop());
   }
 
   /** Sending is on for this process: the app started it, and the environment allows it. */
@@ -208,6 +217,13 @@ export class Telemetry {
   prefs(): Privacy {
     const p = (this.e.settings() as { privacy?: Partial<Privacy> }).privacy ?? {};
     return { errorReports: p.errorReports ?? DEFAULT_PRIVACY.errorReports, usageStats: p.usageStats ?? DEFAULT_PRIVACY.usageStats };
+  }
+  private safePrefs(): Privacy | null {
+    try {
+      return this.prefs();
+    } catch {
+      return null;
+    }
   }
 
   private get file() {
@@ -226,12 +242,19 @@ export class Telemetry {
   }
   private save() {
     if (!this.q) return;
+    let tmp: string | null = null;
     try {
       mkdirSync(this.e.home, { recursive: true });
-      const tmp = this.file + ".tmp";
+      tmp = `${this.file}.${randomBytes(6).toString("hex")}.tmp`;
       writeFileSync(tmp, JSON.stringify(this.q));
       renameSync(tmp, this.file);
-    } catch {}
+    } catch {
+      if (tmp) {
+        try {
+          rmSync(tmp, { force: true });
+        } catch {}
+      }
+    }
   }
 
   /** Queues an error report (scrubbed here, before it is stored or sent). False when reports are off. */
@@ -273,7 +296,8 @@ export class Telemetry {
 
   /** After the Privacy toggles change: drops what is queued for anything now off, at once. */
   applyPrefs() {
-    const p = this.prefs();
+    const p = this.safePrefs();
+    if (!p) return;
     const q = this.load();
     let changed = false;
     if (!p.errorReports && q.errors.length) (q.errors = []), (changed = true);
@@ -295,7 +319,11 @@ export class Telemetry {
     if (this.timer) clearTimeout(this.timer);
     this.timer = setTimeout(() => {
       this.timer = null;
-      void this.flush().finally(() => this.host && this.schedule(FLUSH_EVERY_MS));
+      void this.flush()
+        .catch(() => {})
+        .finally(() => {
+          if (this.host) this.schedule(FLUSH_EVERY_MS);
+        });
     }, ms);
     (this.timer as { unref?: () => void }).unref?.();
   }
@@ -320,6 +348,8 @@ export class Telemetry {
 
   private async flushNow(): Promise<{ sentErrors: number; sentCounters: number }> {
     const out = { sentErrors: 0, sentCounters: 0 };
+    const p = this.safePrefs();
+    if (!p) return out;
     const q = this.load();
     const now = this.now();
     // Older than 7 days: dropped unsent.
@@ -330,7 +360,6 @@ export class Telemetry {
     this.applyPrefs();
     if (JSON.stringify(q) !== before) this.save();
     if (!this.active) return out;
-    const p = this.prefs();
     const fetchImpl: FetchLike = this.host!.fetch ?? ((url, init) => fetch(url, init));
     const base = (this.host!.server ?? process.env.ETUDE_TELEMETRY_URL ?? TELEMETRY_SERVER).replace(/\/+$/, "");
     const post = async (path: string, body: unknown): Promise<"done" | "retry"> => {
@@ -349,6 +378,7 @@ export class Telemetry {
       }
       for (const list of groups.values()) {
         for (let i = 0; i < list.length; i += 20) {
+          if (!this.active) return out;
           const chunk = list.slice(i, i + 20);
           const r = await post("/v1/telemetry/errors", { version: chunk[0].version, platform: chunk[0].platform, os: chunk[0].os, errors: chunk.map(({ kind, message, stack, fingerprint, count }) => ({ kind, message, stack, fingerprint, count })) });
           if (r === "retry") break;
@@ -360,7 +390,9 @@ export class Telemetry {
         }
       }
     }
-    if (this.prefs().usageStats && Object.keys(q.counters).length) {
+    if (!this.active) return out;
+    const afterPrefs = this.safePrefs();
+    if (afterPrefs?.usageStats && Object.keys(q.counters).length) {
       const groups = new Map<string, { day: string; name: string; count: number; key: string }[]>();
       for (const [key, count] of Object.entries(q.counters)) {
         const [day, name, v, platform] = key.split("|");
@@ -370,6 +402,7 @@ export class Telemetry {
       for (const [g, list] of groups) {
         const [v, platform] = g.split("|");
         for (let i = 0; i < list.length; i += 100) {
+          if (!this.active) return out;
           const chunk = list.slice(i, i + 100);
           const r = await post("/v1/telemetry/events", { version: v, platform, counters: chunk.map(({ day, name, count }) => ({ day, name, count })) });
           if (r === "retry") break;
@@ -400,6 +433,7 @@ export function telemetryFor(e: Etude): Telemetry {
 export function startTelemetry(e: Etude, host: Partial<TelemetryHost> = {}): Telemetry {
   const t = telemetryFor(e);
   t.host = { platform: host.platform ?? nodePlatform(), os: host.os ?? nodeOs(), ...host } as TelemetryHost;
+  t.hookClose();
   if (t.active) {
     const p = t.pending();
     if (p.errors || p.counters) t.kick();

@@ -274,8 +274,18 @@ function buildWeb(root: string) {
   run("build", process.execPath, [vite, "build", "--config", join(web, "vite.config.ts"), "--outDir", next, "--emptyOutDir"], root);
   run("build", process.execPath, [vite, "build", "--config", join(web, "vite.kit.config.ts")], root, { ...toolEnv(), ETUDE_KIT_OUT: join(next, "kit") });
   rmSync(prev, { recursive: true, force: true });
-  if (existsSync(dist)) renameSync(dist, prev);
-  renameSync(next, dist);
+  const hadDist = existsSync(dist);
+  if (hadDist) renameSync(dist, prev);
+  try {
+    renameSync(next, dist);
+  } catch (e) {
+    if (hadDist && !existsSync(dist) && existsSync(prev)) {
+      try {
+        renameSync(prev, dist);
+      } catch {}
+    }
+    throw e;
+  }
   rmSync(prev, { recursive: true, force: true });
 }
 

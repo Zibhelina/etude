@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync, readdirSync, renameSync, rmSync } from "node:fs";
 import { join, dirname } from "node:path";
 import type { VaultKeys } from "./crypto.ts";
@@ -51,9 +52,14 @@ export class FolderTransport implements Transport {
       if (!VALID.test(e.id)) throw new Error("invalid event id");
       const file=join(dir,eventFile(e.id));
       if (existsSync(file) || (process.platform!=="win32" && existsSync(join(dir,e.id+".json")))) continue;
-      const temp=file+".tmp";
-      writeFileSync(temp,JSON.stringify(e),{mode:0o600});
-      renameSync(temp,file);
+      const temp=`${file}.${randomBytes(6).toString("hex")}.tmp`;
+      try {
+        writeFileSync(temp,JSON.stringify(e),{mode:0o600});
+        renameSync(temp,file);
+      } catch(err) {
+        rmSync(temp,{force:true});
+        throw err;
+      }
     }
   }
   /**
@@ -73,12 +79,26 @@ export class FolderTransport implements Transport {
     const file=this.blob(name);
     mkdirSync(dirname(file),{recursive:true});
     if (existsSync(file)) return;
-    writeFileSync(file+".tmp",bytes);
-    renameSync(file+".tmp",file);
+    const temp=`${file}.${randomBytes(6).toString("hex")}.tmp`;
+    try {
+      writeFileSync(temp,bytes);
+      renameSync(temp,file);
+    } catch(err) {
+      rmSync(temp,{force:true});
+      throw err;
+    }
   }
   private blob(name:string) { if (!/^[a-f0-9]{64}$/.test(name)) throw new Error("invalid blob name"); return join(this.folder,"blobs",name); }
   async getBlob(name:string) { return new Uint8Array(readFileSync(this.blob(name))); }
   async deleteBlob(name:string) { rmSync(this.blob(name),{force:true}); }
+}
+function sleep(ms:number,signal?:AbortSignal): Promise<void> {
+  if (signal?.aborted) return Promise.reject(signal.reason ?? new DOMException("The operation was aborted.","AbortError"));
+  return new Promise<void>((resolve,reject)=>{
+    const onAbort=()=>{clearTimeout(timer);reject(signal!.reason ?? new DOMException("The operation was aborted.","AbortError"));};
+    const timer=setTimeout(()=>{signal?.removeEventListener("abort",onAbort);resolve();},ms);
+    signal?.addEventListener("abort",onAbort,{once:true});
+  });
 }
 export class CloudTransport implements Transport {
   readonly server:string;
@@ -98,7 +118,7 @@ export class CloudTransport implements Transport {
       // The server limits requests per client address; wait as long as it says, with jitter so parallel transfers spread out.
       await res.body?.cancel();
       const wait=Math.min(60,Number(res.headers.get("retry-after"))||1);
-      await new Promise(r=>setTimeout(r,wait*1000+Math.random()*1000));
+      await sleep(wait*1000+Math.random()*1000,opts.signal??undefined);
     }
     if (!res.ok) {
       const body:any=await res.json().catch(()=>null);
@@ -109,7 +129,7 @@ export class CloudTransport implements Transport {
   async json(path:string,body:unknown) { return (await this.request(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})).json(); }
   async keys() {
     try { const r=await this.request("/v1/vault/keys");return {keys:await r.json() as VaultKeys,etag:r.headers.get("etag")!}; }
-    catch(e) { if ((e as any).code === "no_keys") return null;throw e; }
+    catch(e) { if ((e as any)?.code === "no_keys") return null;throw e; }
   }
   async putKeys(keys:VaultKeys,etag?:string) { await this.request("/v1/vault/keys",{method:"PUT",headers:{"Content-Type":"application/json",...(etag?{"If-Match":etag}:{})},body:JSON.stringify(keys)}); }
   /** Sync without a password: the server keeps the vault key and hands it to a device that signed in recently. */
@@ -125,7 +145,7 @@ export class CloudTransport implements Transport {
   async usage() { try { const r:any=await (await this.request("/v1/vault")).json();return r.usedBytes||null; } catch { return null; } }
   async snapshot() {
     try { const r=await this.request("/v1/vault/snapshot");return {pointer:await r.json() as SnapshotPointer,etag:r.headers.get("etag")!}; }
-    catch(e) { if ((e as any).code === "no_snapshot") return null;throw e; }
+    catch(e) { if ((e as any)?.code === "no_snapshot") return null;throw e; }
   }
   async putSnapshot(s:{id:string;seq:number;parts:string[]},etag?:string) { const r=await this.request("/v1/vault/snapshot",{method:"PUT",headers:{"Content-Type":"application/json",...(etag?{"If-Match":etag}:{})},body:JSON.stringify(s)});return r.headers.get("etag")!; }
   async deleteBlob(name:string) { await this.request("/v1/blobs/"+name,{method:"DELETE"}); }

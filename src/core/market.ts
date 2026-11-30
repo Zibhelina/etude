@@ -320,7 +320,9 @@ export async function fetchMarketMedia(url: string, path: string): Promise<{ bod
     if (!existsSync(p)) throw new MarketError(`the market has no ${path}`, 404);
     body = readFileSync(p);
   } else {
-    const res = await fetch(`${url.replace(/\/+$/, "")}/${path}`, { signal: AbortSignal.timeout(20_000) });
+    const res = await fetch(`${url.replace(/\/+$/, "")}/${path}`, { signal: AbortSignal.timeout(20_000) }).catch((e) => {
+      throw new MarketError(`couldn't reach the market (${(e as Error).message})`, 502);
+    });
     if (!res.ok) throw new MarketError(`the market answered ${res.status} for ${path}`, res.status === 404 ? 404 : 502);
     if (Number(res.headers.get("content-length")) > MAX_MEDIA_BYTES) throw new MarketError("media is too large");
     body = Buffer.from(await res.arrayBuffer());
@@ -898,11 +900,7 @@ export function ghStatus(gh: Gh = ghRunner()): { ok: boolean; login?: string; re
   }
 }
 
-/**
- * Opens a pull request adding (or updating) the entry file. Uses the signed-in `gh`: forks the
- * market repository when you can't push to it, commits the file on a new branch, opens the PR.
- */
-export function publishFile(file: MarketFile, opts: { repo?: string; gh?: Gh } = {}) {
+function publishSetup(opts: { repo?: string; gh?: Gh }) {
   const repo = opts.repo ?? MARKET_REPO;
   const gh = opts.gh ?? ghRunner();
   const status = ghStatus(gh);
@@ -916,16 +914,12 @@ export function publishFile(file: MarketFile, opts: { repo?: string; gh?: Gh } =
   if (!canPush) {
     gh(["api", "-X", "POST", `repos/${repo}/forks`, "--input", "-"], { default_branch_only: true });
     target = `${login}/${name}`;
-    // A fresh fork takes a moment to exist; an old one may be behind.
-    for (let i = 0; i < 10; i++) {
-      try {
-        gh(["api", "-X", "POST", `repos/${target}/merge-upstream`, "--input", "-"], { branch: base });
-        break;
-      } catch {
-        execFileSync("sleep", ["2"]);
-      }
-    }
   }
+  return { repo, gh, login, owner, base, canPush, target };
+}
+
+function publishCommitAndPr(file: MarketFile, ctx: ReturnType<typeof publishSetup>) {
+  const { repo, gh, login, owner, base, canPush, target } = ctx;
   const head = gh(["api", `repos/${repo}/git/ref/heads/${base}`]);
   const branch = `${file.kind}-${file.id}-${Date.now().toString(36)}`;
   gh(["api", "-X", "POST", `repos/${target}/git/refs`, "--input", "-"], { ref: `refs/heads/${branch}`, sha: head.object.sha });
@@ -959,6 +953,46 @@ export function publishFile(file: MarketFile, opts: { repo?: string; gh?: Gh } =
     maintainer_can_modify: true,
   });
   return { url: pr.html_url as string, number: pr.number as number, branch, repo, fork: canPush ? null : target, path, updated: !!sha, login, owner };
+}
+
+/**
+ * Opens a pull request adding (or updating) the entry file without blocking the event loop while waiting
+ * for a newly created fork to become ready.
+ */
+export async function publishFileAsync(file: MarketFile, opts: { repo?: string; gh?: Gh } = {}) {
+  const ctx = publishSetup(opts);
+  if (!ctx.canPush) {
+    // A fresh fork takes a moment to exist; an old one may be behind.
+    for (let i = 0; i < 10; i++) {
+      try {
+        ctx.gh(["api", "-X", "POST", `repos/${ctx.target}/merge-upstream`, "--input", "-"], { branch: ctx.base });
+        break;
+      } catch {
+        await new Promise((r) => setTimeout(r, 2000));
+      }
+    }
+  }
+  return publishCommitAndPr(file, ctx);
+}
+
+/**
+ * Opens a pull request adding (or updating) the entry file. Uses the signed-in `gh`: forks the
+ * market repository when you can't push to it, commits the file on a new branch, opens the PR.
+ */
+export function publishFile(file: MarketFile, opts: { repo?: string; gh?: Gh } = {}) {
+  const ctx = publishSetup(opts);
+  if (!ctx.canPush) {
+    // A fresh fork takes a moment to exist; an old one may be behind.
+    for (let i = 0; i < 10; i++) {
+      try {
+        ctx.gh(["api", "-X", "POST", `repos/${ctx.target}/merge-upstream`, "--input", "-"], { branch: ctx.base });
+        break;
+      } catch {
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2000);
+      }
+    }
+  }
+  return publishCommitAndPr(file, ctx);
 }
 
 // ------------------------------------------------------------------ index (for the market repository)

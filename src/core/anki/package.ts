@@ -27,6 +27,7 @@ export function readZip(buf: Buffer): Map<string, ZipEntry> {
   let p = buf.readUInt32LE(eocd + 16);
   const out = new Map<string, ZipEntry>();
   for (let n = 0; n < count; n++) {
+    if (p < 0 || p + 46 > buf.length) throw new AnkiFormatError("corrupt zip directory");
     if (buf.readUInt32LE(p) !== 0x02014b50) throw new AnkiFormatError("corrupt zip directory");
     const method = buf.readUInt16LE(p + 10);
     const compressedSize = buf.readUInt32LE(p + 20);
@@ -35,9 +36,11 @@ export function readZip(buf: Buffer): Map<string, ZipEntry> {
     const extraLen = buf.readUInt16LE(p + 30);
     const commentLen = buf.readUInt16LE(p + 32);
     const offset = buf.readUInt32LE(p + 42);
+    const entryEnd = p + 46 + nameLen + extraLen + commentLen;
+    if (entryEnd > buf.length || offset >= buf.length) throw new AnkiFormatError("corrupt zip directory");
     const name = buf.toString("utf8", p + 46, p + 46 + nameLen);
     out.set(name, { name, method, compressedSize, size, offset });
-    p += 46 + nameLen + extraLen + commentLen;
+    p = entryEnd;
   }
   return out;
 }
@@ -66,8 +69,13 @@ function decompress(name: string, max: number, f: () => Buffer): Buffer {
 }
 
 export function zipData(buf: Buffer, e: ZipEntry, max = ANKI_LIMITS.collection): Buffer {
-  if (buf.readUInt32LE(e.offset) !== 0x04034b50) throw new AnkiFormatError(`corrupt zip entry ${e.name}`);
+  if (e.offset < 0 || e.offset + 30 > buf.length || buf.readUInt32LE(e.offset) !== 0x04034b50) {
+    throw new AnkiFormatError(`corrupt zip entry ${e.name}`);
+  }
   const start = e.offset + 30 + buf.readUInt16LE(e.offset + 26) + buf.readUInt16LE(e.offset + 28);
+  if (start > buf.length || start + e.compressedSize > buf.length) {
+    throw new AnkiFormatError(`corrupt zip entry ${e.name}`);
+  }
   const raw = buf.subarray(start, start + e.compressedSize);
   if (e.method === 0) {
     if (raw.length > max) throw new AnkiFormatError(`${e.name} is larger than ${Math.round(max / 1024 ** 2)} MiB; refusing it`);
@@ -105,13 +113,16 @@ export function readProto(buf: Buffer | Uint8Array | null | undefined): Map<numb
       const big = varint();
       v = big <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(big) : big;
     } else if (wire === 1) {
+      if (p + 8 > b.length) throw new AnkiFormatError("truncated protobuf");
       v = b.readDoubleLE(p);
       p += 8;
     } else if (wire === 2) {
       const len = Number(varint());
+      if (len < 0 || p + len > b.length) throw new AnkiFormatError("truncated protobuf");
       v = b.subarray(p, p + len);
       p += len;
     } else if (wire === 5) {
+      if (p + 4 > b.length) throw new AnkiFormatError("truncated protobuf");
       v = b.readFloatLE(p);
       p += 4;
     } else throw new AnkiFormatError(`unsupported protobuf wire type ${wire}`);
@@ -180,8 +191,14 @@ export function openPackage(buf: Buffer): AnkiPackage {
       return data;
     };
     if (raw.length && raw.toString("utf8").trimStart().startsWith("{")) {
-      const map = JSON.parse(raw.toString("utf8")) as Record<string, string>;
-      for (const [k, name] of Object.entries(map)) if (entry(k)) media.set(name, load(k));
+      let map: unknown;
+      try {
+        map = JSON.parse(raw.toString("utf8"));
+      } catch (e) {
+        throw new AnkiFormatError(`corrupt media index: ${(e as Error).message}`);
+      }
+      if (!map || typeof map !== "object" || Array.isArray(map)) throw new AnkiFormatError("corrupt media index");
+      for (const [k, name] of Object.entries(map as Record<string, unknown>)) if (typeof name === "string" && name && entry(k)) media.set(name, load(k));
     } else {
       // MediaEntries { repeated MediaEntry entries = 1 { name = 1; size = 2; sha1 = 3 } }; the i-th is zip entry "i".
       (readProto(raw).get(1) ?? []).forEach((v, i) => {

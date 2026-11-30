@@ -3,7 +3,7 @@
 // an agent, the browser worker) gets the guard even when the share client never starts.
 import { createHash } from "node:crypto";
 import type { Db } from "../db.ts";
-import { EtudeError } from "../engine.ts";
+import { EtudeError } from "../errors.ts";
 import type { DocNode, NoteKind, NoteLook, NoteShare, Notes } from "../notes.ts";
 
 export const SHARE_SCHEMA = `

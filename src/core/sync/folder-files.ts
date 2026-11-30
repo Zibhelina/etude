@@ -23,7 +23,7 @@ import fs from "node:fs";
 import os from "node:os";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import type { Db } from "../db.ts";
-import { EtudeError } from "../engine.ts";
+import { EtudeError } from "../errors.ts";
 import { freeName, fsId, HEAVY, parseFsId, type Folders, type LocalFolder } from "../folders.ts";
 import { randomBytes, sha256Hex } from "./crypto.ts";
 import { localEvent, rowFor } from "./log.ts";
@@ -615,7 +615,15 @@ export class FolderFiles {
     // unless another device changed something in it or a go-ahead is waiting.
     const sig = this.signature(syncId);
     const was = this.seen.get(syncId);
-    if (was && was.took >= 250 && !row.go && was.sig === sig && Date.now() - was.at < was.took * 20) return { ...(row.last ? (JSON.parse(row.last) as PassReport) : report), at: report.at };
+    if (was && was.took >= 250 && !row.go && was.sig === sig && Date.now() - was.at < was.took * 20) {
+      let prev: PassReport = report;
+      if (row.last) {
+        try {
+          prev = JSON.parse(row.last) as PassReport;
+        } catch {}
+      }
+      return { ...prev, at: report.at };
+    }
     this.looked = true;
     const t0 = Date.now();
     const scan = this.scan(folder, root);
@@ -890,7 +898,11 @@ export class FolderFiles {
           continue;
         }
         if (!write(c.rel, theirs)) {
-          fs.renameSync(abs(copy), abs(c.rel));
+          try {
+            fs.renameSync(abs(copy), abs(c.rel));
+          } catch (e) {
+            report.skipped.push(`${c.rel}: couldn't restore local copy from "${basename(copy)}" (${String((e as { code?: string })?.code ?? (e as Error).message)})`);
+          }
           continue;
         }
         settle(c.rel, c.theirs);

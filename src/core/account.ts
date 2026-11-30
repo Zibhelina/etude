@@ -1,7 +1,7 @@
 // The Etude account on an etude-cloud server: sign-in, devices, passkeys, email, export, deletion,
 // the Sync subscription, and the paid Market (catalog, library, selling, review).
 // The device token is kept per install in $ETUDE_HOME/account.json (0600); the collection never holds it.
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { EtudeError, type Etude } from "./engine.ts";
@@ -112,12 +112,17 @@ export class AccountClient {
     // A sign-in, a sign-out or a new server: an answer already on its way describes the account before it.
     this.statusing = null;
     mkdirSync(this.e.home, { recursive: true, mode: 0o700 });
-    const tmp = this.file + ".tmp";
-    writeFileSync(tmp, JSON.stringify(s), { mode: 0o600 });
+    const tmp = `${this.file}.${randomBytes(6).toString("hex")}.tmp`;
     try {
-      chmodSync(tmp, 0o600);
-    } catch {}
-    renameSync(tmp, this.file);
+      writeFileSync(tmp, JSON.stringify(s), { mode: 0o600 });
+      try {
+        chmodSync(tmp, 0o600);
+      } catch {}
+      renameSync(tmp, this.file);
+    } catch (e) {
+      rmSync(tmp, { force: true });
+      throw e;
+    }
   }
 
   /** Stable per-install key for hosted AI welcome-credit anti-abuse (never contains personal info). */

@@ -1,6 +1,7 @@
 // API keys in $ETUDE_HOME/.env: one NAME=value per line, readable by the owner only. A key is written
 // here and put in the environment, and never read back out.
-import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { keyNameProblem } from "./env-names.ts";
 
@@ -33,10 +34,15 @@ export function setEnvKey(home: string, name: string, value: string | null, env:
   while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
   if (line) lines.push(line);
   mkdirSync(home, { recursive: true, mode: 0o700 });
-  const tmp = `${path}.tmp-${process.pid}`;
-  writeFileSync(tmp, lines.length ? lines.join("\n") + "\n" : "", { mode: 0o600 });
-  chmodSync(tmp, 0o600);
-  renameSync(tmp, path);
+  const tmp = `${path}.${randomBytes(6).toString("hex")}.tmp`;
+  try {
+    writeFileSync(tmp, lines.length ? lines.join("\n") + "\n" : "", { mode: 0o600 });
+    chmodSync(tmp, 0o600);
+    renameSync(tmp, path);
+  } catch (e) {
+    rmSync(tmp, { force: true });
+    throw e;
+  }
   if (v) env[name] = v;
   else delete env[name];
   return { name, set: !!v, path };

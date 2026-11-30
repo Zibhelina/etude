@@ -1,0 +1,288 @@
+// Collection CRUD routes: notes, decks, presets, types, type folders, items, cards, schedulers, tags, and occlusion.
+// Mounted AFTER folderRoutes so fs:* note ids are intercepted there first.
+import type { Hono } from "hono";
+import { EtudeError, type Etude } from "../core/engine.ts";
+import { isFsId } from "../core/folders.ts";
+import { body } from "./http.ts";
+
+export function collectionRoutes(app: Hono, etude: Etude) {
+  // ----------------------------------------------------------- occlusion
+  app.post("/api/occlusion", async (c) => {
+    const b = await body(c);
+    return c.json(etude.addOcclusion(b, { dryRun: !!b.dryRun || c.req.query("dryRun") === "1" }));
+  });
+
+  // --------------------------------------------------------------- notes
+  app.get("/api/notes", (c) => c.json(etude.notes.list({ archived: c.req.query("archived") === "1" })));
+  app.get("/api/notes/graph", (c) => c.json(etude.notes.graph()));
+  app.get("/api/notes/tree-stamp", (c) => c.json({ stamp: etude.notes.treeStamp() }, 200, { "Cache-Control": "no-store" }));
+  // Pins, Jump back in and search take in the files of folders open on this computer, beside the collection's notes.
+  app.get("/api/notes/pinned", (c) => c.json([...etude.notes.pinnedList(), ...etude.folders.marked("pinned")].sort((a, b) => String(a.pinned).localeCompare(String(b.pinned)))));
+  app.get("/api/notes/recent", (c) => {
+    const limit = Number(c.req.query("limit") ?? 10) || 10;
+    return c.json([...etude.notes.recent(limit), ...etude.folders.marked("opened", limit)].sort((a, b) => String(b.opened).localeCompare(String(a.opened))).slice(0, Math.max(1, Math.min(200, limit))));
+  });
+  app.get("/api/notes/previews", (c) => {
+    const ids = String(c.req.query("ids") ?? "").split(",").filter(Boolean);
+    return c.json([...etude.notes.previews(ids.filter((i) => !isFsId(i))), ...etude.folders.previews(ids.filter(isFsId))]);
+  });
+  app.get("/api/notes/search", async (c) => {
+    const q = c.req.query("q") ?? "";
+    const limit = Number(c.req.query("limit") ?? 20) || 20;
+    const own = etude.notes.search(q, limit);
+    return c.json([...own, ...(await etude.folders.search(q, Math.max(5, limit - Math.min(own.length, Math.floor(limit / 2)))))].slice(0, Math.max(limit, own.length)));
+  });
+  app.post("/api/notes", async (c) => {
+    const b = await body(c);
+    // Made inside a folder on this computer: a file or folder on disk.
+    if (isFsId(b.parentId)) return c.json(etude.folders.create(b.parentId, { title: b.title, kind: b.kind, content: b.content, doc: b.doc, scene: b.scene, board: b.board, template: b.template, icon: b.icon, look: b.look, unique: !b.title || b.unique === true || b.title === "New folder" }));
+    return c.json(etude.notes.create({ title: b.title, parentId: b.parentId ?? null, doc: b.doc, icon: b.icon, look: b.look, after: b.after ?? null, kind: b.kind, scene: b.scene, file: b.file, content: b.content, board: b.board, template: b.template }));
+  });
+  // A .excalidraw file as a canvas (its inline pictures go into the media).
+  app.post("/api/notes/import-excalidraw", async (c) => {
+    const b = await body(c);
+    const { sceneFromExcalidraw } = await import("../core/notes.ts");
+    if (typeof b.data !== "string" || b.data.length > 60 * 1024 * 1024) throw new EtudeError("give the drawing as data (the .excalidraw file's text, 60 MB at most)", b.data ? 413 : 400);
+    let raw: unknown;
+    try {
+      raw = JSON.parse(b.data);
+    } catch {
+      throw new EtudeError("that file isn't an Excalidraw drawing (not JSON)");
+    }
+    const scene = sceneFromExcalidraw(raw, (name, data) => etude.storeMedia(name, data));
+    const title = String(b.title ?? "").replace(/\.excalidraw(\.json)?$/i, "") || "Canvas";
+    return c.json(etude.notes.create({ title, parentId: b.parentId ?? null, kind: "canvas", scene }));
+  });
+  app.post("/api/notes/import", async (c) => {
+    const b = await body(c);
+    const files = Array.isArray(b.files) ? b.files.map((f: any) => ({ path: String(f?.path ?? ""), text: String(f?.text ?? "") })) : [];
+    if (files.reduce((n: number, f: { text: string }) => n + f.text.length, 0) > 50 * 1024 * 1024) throw new EtudeError("that's too much markdown at once (50 MB at most)", 413);
+    const media = b.media && typeof b.media === "object" ? Object.fromEntries(Object.entries(b.media).filter(([, v]) => typeof v === "string" && /^\/media\/files\/[0-9a-f]{64}\.[a-z0-9]+$/.test(v as string))) as Record<string, string> : {};
+    const pdfs = Array.isArray(b.pdfs) ? b.pdfs.filter((f: any) => typeof f?.path === "string" && typeof f?.file === "string").map((f: any) => ({ path: String(f.path), file: String(f.file) })) : [];
+    return c.json(etude.notes.importMarkdown(files, { parentId: b.parentId ?? null, media, pdfs }));
+  });
+  // The Notes tutorial: { ifNew: true } when Notes opens (added once per collection), {} from the menu (a fresh copy).
+  app.post("/api/notes/tutorial", async (c) => {
+    const b = await body(c);
+    const { addNotesTutorial } = await import("../core/notes-tutorial.ts");
+    return c.json(await addNotesTutorial(etude, { ifNew: b?.ifNew === true }));
+  });
+  app.get("/api/notes/:id", (c) => c.json(etude.notes.get(c.req.param("id"))));
+  // When the page last changed, so an open editor can notice a save made somewhere else without reading the whole page.
+  app.get("/api/notes/:id/stamp", (c) => c.json({ updated: etude.notes.get(c.req.param("id")).updated }));
+  app.get("/api/notes/:id/backlinks", (c) => c.json(etude.notes.backlinks(c.req.param("id"))));
+  app.get("/api/notes/:id/export", async (c) => {
+    const { docToHtml, docToMarkdown } = await import("../core/notes-md.ts");
+    const n = etude.notes.get(c.req.param("id"));
+    const html = c.req.query("format") === "html";
+    const name = (n.title.trim() || "Untitled").replace(/[\\/:*?"<>|]+/g, " ").trim();
+    if (n.kind === "pdf") {
+      const data = n.file ? etude.readMediaFile(n.file) : null;
+      if (!data) throw new EtudeError("this PDF's file is missing from the media", 404);
+      return new Response(new Uint8Array(data), { headers: { "content-type": "application/pdf", "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(name.replace(/\.pdf$/i, ""))}.pdf` } });
+    }
+    // A web file downloads as the HTML page it is.
+    if (n.kind === "web") {
+      return new Response(n.content ?? "", { headers: { "content-type": "text/html; charset=utf-8", "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(name.replace(/\.html?$/i, ""))}.html` } });
+    }
+    // A file downloads as itself, under its own name (it already has its extension).
+    if (n.kind === "file") {
+      const file = (n.title.trim() || "untitled.txt").replace(/[\\/:*?"<>|]+/g, " ").trim();
+      return new Response(n.content ?? "", { headers: { "content-type": "text/plain; charset=utf-8", "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(file)}` } });
+    }
+    // A board downloads as Markdown that Obsidian's Kanban plugin opens.
+    if (n.kind === "kanban") {
+      const { boardToMarkdown } = await import("../core/kanban.ts");
+      return new Response(boardToMarkdown(n.board!, (d) => docToMarkdown(d)), { headers: { "content-type": "text/markdown; charset=utf-8", "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(name)}.md` } });
+    }
+    if (n.kind === "canvas") {
+      const { sceneToExcalidraw } = await import("../core/notes.ts");
+      return new Response(JSON.stringify(sceneToExcalidraw(n.scene!, (m) => etude.readMediaFile(m)), null, 2), {
+        headers: { "content-type": "application/json; charset=utf-8", "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(name)}.excalidraw` },
+      });
+    }
+    return new Response(html ? docToHtml(n.doc, n.title) : docToMarkdown(n.doc, n.title), {
+      headers: { "content-type": html ? "text/html; charset=utf-8" : "text/markdown; charset=utf-8", "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(name)}.${html ? "html" : "md"}` },
+    });
+  });
+  app.patch("/api/notes/:id", async (c) => {
+    const b = await body(c);
+    return c.json(etude.notes.update(c.req.param("id"), { title: b.title, doc: b.doc, icon: b.icon, look: b.look, kind: b.kind, scene: b.scene, content: b.content, board: b.board, base: b.base }));
+  });
+  app.post("/api/notes/:id/portal", async (c) => {
+    const b = await body(c);
+    return c.json(etude.notes.portal(c.req.param("id"), String(b.note ?? ""), { at: b.at, height: b.height }));
+  });
+  app.post("/api/notes/:id/pin", async (c) => {
+    const b = await body(c);
+    return c.json(b.pinned === false ? etude.notes.unpin(c.req.param("id")) : etude.notes.pin(c.req.param("id")));
+  });
+  // The app tells the server when it opens a note (not on every read), for the start page's Jump back in.
+  app.post("/api/notes/:id/opened", (c) => c.json(etude.notes.markOpened(c.req.param("id"))));
+  app.post("/api/notes/:id/move", async (c) => {
+    const b = await body(c);
+    const index = b.index === undefined || b.index === null ? undefined : Number(b.index);
+    return c.json(etude.notes.move(c.req.param("id"), b.parentId ?? null, index));
+  });
+  app.post("/api/notes/:id/archive", async (c) => {
+    const b = await body(c);
+    if (typeof b.archived !== "boolean") throw new EtudeError("archived must be a boolean");
+    return c.json(etude.notes.setArchived(c.req.param("id"), b.archived));
+  });
+  app.delete("/api/notes/:id", (c) => c.json(etude.notes.delete(c.req.param("id"))));
+
+  // --------------------------------------------------------------- decks
+  app.get("/api/decks", (c) => c.json(etude.deckTree({ archived: c.req.query("archived") === "1" })));
+  app.get("/api/decks/archive", (c) => c.json(etude.archiveSummary()));
+  app.post("/api/decks", async (c) => {
+    const b = await body(c);
+    etude.ensureDeck(String(b.name ?? ""));
+    return c.json(etude.deck(String(b.name)));
+  });
+  app.post("/api/decks/order", async (c) => {
+    const b = await body(c);
+    return c.json({ order: etude.reorderDecks(String(b.parent ?? ""), Array.isArray(b.order) ? b.order.map(String) : []) });
+  });
+  app.post("/api/decks/move", async (c) => {
+    const b = await body(c);
+    const index = b.index === undefined || b.index === null ? undefined : Number(b.index);
+    return c.json(etude.moveDeck(String(b.name ?? ""), String(b.parent ?? ""), index));
+  });
+  app.get("/api/deck", (c) => {
+    const name = c.req.query("name") ?? "";
+    return c.json({ ...etude.deck(name), typeSchedulers: etude.typeSchedulers(name) });
+  });
+  app.get("/api/deck/usage", (c) => c.json(etude.deckUsage(c.req.query("name") ?? "")));
+  app.post("/api/deck/archive", async (c) => {
+    const b = await body(c);
+    if (typeof b.archived !== "boolean") throw new EtudeError("archived must be a boolean");
+    return c.json(etude.setDeckArchived(c.req.query("name") ?? "", b.archived, { subdecks: b.subdecks === true }));
+  });
+  app.get("/api/deck/faces", (c) => c.json(etude.deckFaces(c.req.query("name") ?? "")));
+  app.patch("/api/deck", async (c) => c.json(etude.updateDeck(c.req.query("name") ?? "", await body(c))));
+  app.delete("/api/deck", async (c) => {
+    const b = await body(c);
+    etude.deleteDeck(c.req.query("name") ?? "", { items: b.items === true });
+    return c.json({ ok: true });
+  });
+
+  // ------------------------------------------------------------- presets
+  app.get("/api/presets", (c) => c.json(etude.listPresets()));
+  app.put("/api/presets/:id", async (c) => c.json(etude.savePreset({ ...(await body(c)), id: c.req.param("id") })));
+  app.delete("/api/presets/:id", (c) => {
+    etude.deletePreset(c.req.param("id"));
+    return c.json({ ok: true });
+  });
+
+  // --------------------------------------------------------------- types
+  app.get("/api/types", (c) => c.json(etude.listTypes()));
+  // The definition without asset bytes; `assetFiles` lists them (name, size, hash).
+  app.get("/api/types/:id", (c) => c.json({ ...etude.type(c.req.param("id")), assetFiles: etude.typeAssets(c.req.param("id")) }));
+  app.put("/api/types/:id", async (c) => {
+    const r = etude.saveTypeReport({ ...(await body(c)), id: c.req.param("id") });
+    return c.json({ ...r.type, leftover: r.leftover });
+  });
+  // What a type's cards saved for themselves (etude.setPref): read when a card opens, written by the card frame.
+  app.get("/api/types/:id/prefs", (c) => c.json(etude.typePrefs(c.req.param("id"))));
+  app.put("/api/types/:id/prefs", async (c) => {
+    const b = await body(c);
+    return c.json(etude.setTypePref(c.req.param("id"), b.key, b.value ?? null));
+  });
+  app.delete("/api/types/:id/prefs", (c) => c.json(etude.resetTypePrefs(c.req.param("id"))));
+  app.get("/api/types/:id/leftover", (c) => c.json(etude.leftoverReport({ type: c.req.param("id") })));
+  app.get("/api/types/:id/usage", (c) => c.json(etude.typeUsage(c.req.param("id"))));
+  app.get("/api/types/:id/decks", (c) => c.json(etude.typeDecks(c.req.param("id"))));
+  app.delete("/api/types/:id", async (c) => {
+    const r = etude.deleteType(c.req.param("id"), { items: !!(await body(c)).items });
+    return c.json({ ok: true, ...r });
+  });
+  app.post("/api/types/:id/reset", (c) => {
+    etude.resetType(c.req.param("id"));
+    return c.json(etude.type(c.req.param("id")));
+  });
+  app.get("/api/type-folders", (c) => c.json(etude.listTypeFolders()));
+  app.post("/api/type-folders", async (c) => c.json({ path: etude.createTypeFolder((await body(c)).path ?? "") }));
+  app.post("/api/type-folders/rename", async (c) => {
+    const b = await body(c);
+    return c.json(etude.renameTypeFolder(b.from ?? "", b.to ?? ""));
+  });
+  app.post("/api/type-folders/delete", async (c) => c.json(etude.deleteTypeFolder((await body(c)).path ?? "")));
+  app.post("/api/types/:id/move", async (c) => c.json({ id: c.req.param("id"), folder: etude.moveType(c.req.param("id"), (await body(c)).folder ?? "") }));
+  app.post("/api/types-preview", async (c) => {
+    const b = await body(c);
+    return c.json(await etude.previewType(b.def, b.fields ?? {}, { seed: b.seed, face: b.face, answer: b.answer }));
+  });
+
+  // --------------------------------------------------------------- items
+  app.get("/api/items", (c) =>
+    c.json(etude.search(c.req.query("q") ?? "", { limit: Math.min(Number(c.req.query("limit") ?? 100), 1000), offset: Number(c.req.query("offset") ?? 0), order: c.req.query("order"), reverse: c.req.query("reverse") === "1" })),
+  );
+  app.get("/api/items/:id", (c) => c.json(etude.item(c.req.param("id"))));
+  app.put("/api/items/:id", async (c) => {
+    const b = await body(c);
+    const result = etude.upsertItem({ ...b, id: c.req.param("id") });
+    return c.json({ result, item: etude.item(c.req.param("id")) });
+  });
+  app.post("/api/items/:id/preview", async (c) => {
+    const b = await body(c);
+    return c.json(etude.prepare(c.req.param("id"), b.face ?? "main", Number(b.seed ?? 1)));
+  });
+  app.post("/api/items/:id/ai-edit", async (c) => {
+    const b = await body(c);
+    return c.json(await etude.suggestItemEdit(c.req.param("id"), b.instruction, { fields: b.fields }));
+  });
+  app.post("/api/items-bulk", async (c) => {
+    const b = await body(c);
+    const ids: string[] = b.ids ?? [];
+    switch (b.action) {
+      case "archive": etude.setArchived(ids, true); break;
+      case "unarchive": etude.setArchived(ids, false); break;
+      case "move": etude.moveItems(ids, String(b.deck)); break;
+      case "tag": etude.tagItems(ids, b.add ?? [], b.remove ?? []); break;
+      case "delete": etude.deleteItems(ids); break;
+      default: throw new EtudeError(`unknown action ${b.action}`);
+    }
+    return c.json({ ok: true, count: ids.length });
+  });
+  app.post("/api/cards-bulk", async (c) => {
+    const b = await body(c);
+    let ids: number[] = (b.cardIds ?? []).map(Number);
+    switch (b.action) {
+      case "suspend": ids = etude.setSuspended(ids, true); break;
+      case "suspend-note": ids = etude.setSuspended(etude.noteCards(ids), true); break;
+      case "unsuspend": etude.setSuspended(ids, false); break;
+      case "reset": etude.resetCards(ids); break;
+      case "bury": ids = etude.setBuried(ids, undefined, { preserveExisting: true }); break;
+      case "bury-note": ids = etude.setBuried(etude.noteCards(ids), undefined, { preserveExisting: true }); break;
+      case "unbury": etude.setBuried(ids, null); break;
+      default: throw new EtudeError(`unknown action ${b.action}`);
+    }
+    return c.json({ ok: true, count: ids.length, cardIds: ids });
+  });
+
+  // ---------------------------------------------------------- schedulers
+  app.get("/api/schedulers", (c) => c.json(etude.listSchedulers()));
+  app.get("/api/schedulers/:id", (c) => c.json(etude.scheduler(c.req.param("id"))));
+  app.put("/api/schedulers/:id", async (c) => c.json(etude.saveScheduler({ ...(await body(c)), id: c.req.param("id") })));
+  app.delete("/api/schedulers/:id", (c) => {
+    etude.deleteScheduler(c.req.param("id"));
+    return c.json({ deleted: c.req.param("id") });
+  });
+  app.post("/api/schedulers/:id/reset", (c) => {
+    etude.resetScheduler(c.req.param("id"));
+    return c.json({ reset: c.req.param("id") });
+  });
+
+  // ---------------------------------------------------------------- tags
+  app.get("/api/tags", (c) => c.json(etude.listTags()));
+  app.put("/api/tags", async (c) => {
+    const b = await body(c);
+    etude.setTagMeta(String(b.tag), b);
+    return c.json({ ok: true });
+  });
+  app.post("/api/tags/rename", async (c) => {
+    const b = await body(c);
+    etude.renameTag(String(b.from), String(b.to));
+    return c.json({ ok: true });
+  });
+}

@@ -1,0 +1,280 @@
+// Agent routes: models, conversations, profiles, harnesses, controls, attachments, shown files, SSE turns, and permissions.
+import type { Hono } from "hono";
+import { streamSSE } from "hono/streaming";
+import { closeSync, openSync, readFileSync, readSync, statSync } from "node:fs";
+import { EtudeError, type Etude } from "../core/engine.ts";
+import { HARNESS_PRESETS, type HarnessPresetId } from "../core/agent-profiles.ts";
+import { agentFor, AgentError, AGENT_MAX_ATTACHMENT_BYTES, cleanView, type AgentEvent } from "../core/agent.ts";
+import { body, readBody } from "./http.ts";
+import { sendFile } from "./route-ctx.ts";
+
+/** Per-range and whole-file caps for agent-shown files, matching `folders.ts`. */
+const SHOWN_RANGE_CHUNK = 8 * 1024 * 1024;
+const SHOWN_MAX_WHOLE = 256 * 1024 * 1024;
+
+export function agentRoutes(app: Hono, etude: Etude) {
+  const agent = agentFor(etude);
+
+  app.get("/api/agent/models", async (c) => c.json(await agent.models(c.req.query("force") === "1")));
+  app.get("/api/agent/conversations/search", (c) => c.json({ results: agent.searchConversations(c.req.query("q") ?? "") }));
+  app.get("/api/agent/conversations", (c) => {
+    const conversations = agent.listConversations();
+    return c.json({
+      conversations,
+      running: conversations.filter((x) => agent.runningTurn(x.id)).map((x) => x.id),
+      background: conversations.filter((x) => agent.backgroundTasks(x.id).length > 0).map((x) => x.id),
+    });
+  });
+  app.post("/api/agent/conversations", async (c) => {
+    const b = await body(c);
+    return c.json(agent.createConversation(b.model ?? null, typeof b.profile === "string" ? b.profile : null));
+  });
+  // Agent profiles (who you talk to). The server is the user's own app; the assistant goes through the CLI guard.
+  app.get("/api/agent/profiles", async (c) => c.json(agent.profiles()));
+  app.post("/api/agent/profiles", async (c) => {
+    const b = await body(c);
+    const p = b.duplicate ? etude.duplicateAgentProfile(String(b.duplicate), b.name) : etude.addAgentProfile(b, { makeDefault: !!b.makeDefault });
+    return c.json({ ...(agent.profiles()), created: p.id });
+  });
+  app.patch("/api/agent/profiles/:id", async (c) => {
+    etude.editAgentProfile(c.req.param("id"), await body(c));
+    return c.json(agent.profiles());
+  });
+  app.delete("/api/agent/profiles/:id", async (c) => {
+    etude.removeAgentProfile(c.req.param("id"));
+    return c.json(agent.profiles());
+  });
+  app.post("/api/agent/profiles/:id/default", async (c) => {
+    etude.setDefaultAgentProfile(c.req.param("id"));
+    return c.json(agent.profiles());
+  });
+  // The brain picked on an agent's card; Hermes and other agents get the card's own entry in this device's ai.agents.
+  app.put("/api/agent/profiles/:id/brain", async (c) => {
+    etude.setAgentBrain(c.req.param("id"), await body(c));
+    return c.json(agent.profiles());
+  });
+  // Harnesses an external profile can switch between in the chat message box (Hermes, Antigravity, Claude Code, Codex, Gemini CLI).
+  app.put("/api/agent/profiles/:id/harnesses", async (c) => {
+    const b = await body(c);
+    if (typeof b.default === "string" && (HARNESS_PRESETS as readonly string[]).includes(b.default)) {
+      etude.setDefaultAgentHarness(c.req.param("id"), b.default as HarnessPresetId, { hermesProfile: typeof b.hermesProfile === "string" ? b.hermesProfile : undefined });
+    } else if (typeof b.toggle === "string" && (HARNESS_PRESETS as readonly string[]).includes(b.toggle)) {
+      etude.toggleAgentHarness(c.req.param("id"), b.toggle as HarnessPresetId, { enabled: !!b.enabled, hermesProfile: typeof b.hermesProfile === "string" ? b.hermesProfile : undefined });
+    } else if (Array.isArray(b.harnesses)) {
+      etude.setAgentHarnesses(c.req.param("id"), b.harnesses);
+    } else {
+      throw new EtudeError(`give { toggle: '${HARNESS_PRESETS.join("'|'")}', enabled }, { default: '...' } or { harnesses: [...] }`, 400);
+    }
+    return c.json(agent.profiles());
+  });
+  app.get("/api/agent/hermes", (c) => c.json(agent.hermes()));
+  app.get("/api/agent/conversations/:id", (c) => {
+    const id = c.req.param("id");
+    return c.json({ ...agent.conversation(id), running: agent.runningTurn(id), tasks: agent.backgroundTasks(id) });
+  });
+  app.get("/api/agent/conversations/:id/tasks", (c) => {
+    const id = c.req.param("id");
+    agent.conversation(id);
+    return c.json({ tasks: agent.backgroundTasks(id) });
+  });
+  app.get("/api/agent/conversations/:id/tasks/events", (c) => {
+    const id = c.req.param("id");
+    agent.conversation(id);
+    return streamSSE(c, async (sse) => {
+      const queue: unknown[] = [];
+      let wake: (() => void) | null = null;
+      let gone = false;
+      const stop = agent.followTasks(id, (tasks) => {
+        queue.push({ type: "tasks", tasks });
+        wake?.();
+      });
+      sse.onAbort(() => {
+        gone = true;
+        wake?.();
+      });
+      try {
+        while (!gone) {
+          while (queue.length && !gone) {
+            const ev = queue.shift()!;
+            await sse.writeSSE({ event: "tasks", data: JSON.stringify(ev) });
+          }
+          if (gone) break;
+          const woke = await new Promise<boolean>((r) => {
+            const t = setTimeout(() => r(false), 25_000);
+            t.unref?.();
+            wake = () => (clearTimeout(t), r(true));
+          });
+          wake = null;
+          if (!woke && !gone) await sse.write(": ping\n\n");
+        }
+      } catch {
+        // Window closed.
+      } finally {
+        stop();
+      }
+    });
+  });
+  app.delete("/api/agent/conversations/:id", async (c) => c.json(await agent.deleteConversation(c.req.param("id"))));
+  app.patch("/api/agent/conversations/:id", async (c) => {
+    const b = await body(c);
+    if (typeof b.model === "string") agent.setConversationModel(c.req.param("id"), b.model);
+    if (typeof b.title === "string") agent.renameConversation(c.req.param("id"), b.title);
+    if (typeof b.pinned === "boolean") agent.pinConversation(c.req.param("id"), b.pinned);
+    return c.json(agent.conversation(c.req.param("id")));
+  });
+  // A chat's pickers besides who it's with (model, effort, speed) and how full its context is. `warm=1` may start the agent to ask.
+  app.post("/api/agent/controls/refresh", async (c) => c.json(await agent.refreshControls(c.req.query("conv") || null, c.req.query("profile") || null)));
+  app.get("/api/agent/controls", async (c) => c.json(await agent.controls(c.req.query("conv") || null, c.req.query("profile") || null, c.req.query("warm") === "1", c.req.query("harness") || null)));
+  app.put("/api/agent/conversations/:id/controls/:control", async (c) => {
+    const b = await body(c);
+    return c.json(await agent.setControl(c.req.param("id"), c.req.param("control"), String(b.value ?? ""), b.confirmed === true));
+  });
+  app.post("/api/agent/conversations/:id/attachments", async (c) => {
+    const id = c.req.param("id");
+    const name = c.req.query("name") ?? "file";
+    const data = await readBody(c.req.raw, AGENT_MAX_ATTACHMENT_BYTES, "attachments must be 50 MB or smaller");
+    const meta = agent.addAttachment(id, name, data);
+    return c.json(await agent.prepareAttachment(id, meta.id));
+  });
+  app.get("/api/agent/conversations/:id/attachments/:att", (c) => {
+    const m = agent.attachment(c.req.param("id"), c.req.param("att"));
+    return sendFile(c, m.path, { mime: m.mime, headers: { "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "sandbox" } });
+  });
+  // A file on this computer that a reply pointed at. Served as data only: `sandbox` keeps an SVG or anything
+  // else opened on its own from running as the app.
+  app.get("/api/agent/conversations/:id/shown", (c) => {
+    const m = agent.shownFile(c.req.param("id"), c.req.query("path") ?? "", Number(c.req.query("m")) || undefined);
+    const size = statSync(m.path).size;
+    const headers: Record<string, string> = { "Content-Type": m.mime, "Cache-Control": "private, max-age=3600", "Content-Security-Policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'", "X-Content-Type-Options": "nosniff", "Accept-Ranges": "bytes" };
+    // Audio and video ask for ranges to seek.
+    const range = /^bytes=(\d*)-(\d*)$/.exec(c.req.header("range") ?? "");
+    if (range && (range[1] || range[2]) && size > 0) {
+      const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
+      const rawEnd = range[1] && range[2] ? Number(range[2]) : size - 1;
+      if (!(start >= 0 && start < size && rawEnd >= start)) return c.body(null, 416, { "Content-Range": `bytes */${size}` });
+      const end = Math.min(rawEnd, size - 1, start + SHOWN_RANGE_CHUNK - 1);
+      const buf = new Uint8Array(end - start + 1);
+      const fd = openSync(m.path, "r");
+      let got = 0;
+      try {
+        while (got < buf.length) {
+          const n = readSync(fd, buf, got, buf.length - got, start + got);
+          if (!n) break;
+          got += n;
+        }
+      } finally {
+        closeSync(fd);
+      }
+      if (got === 0) return c.body(null, 416, { "Content-Range": `bytes */${size}` });
+      return c.body(buf.subarray(0, got), 206, { ...headers, "Content-Range": `bytes ${start}-${start + got - 1}/${size}`, "Content-Length": String(got) });
+    }
+    if (size > SHOWN_MAX_WHOLE) throw new EtudeError("that file is too big to open here", 413);
+    return c.body(readFileSync(m.path), 200, headers);
+  });
+  app.post("/api/agent/conversations/:id/messages", async (c) => {
+    const id = c.req.param("id");
+    const b = await body(c);
+    agent.conversation(id);
+    if (agent.runningTurn(id)) throw new AgentError("the agent is still working on this conversation", 409);
+    // The iPhone app: a provider not agreed to yet gets nothing; the app asks and sends the same message again.
+    const need = agent.consentNeeded(id, typeof b.model === "string" ? b.model : null);
+    if (need) return c.json({ error: need.message, code: "ai_consent", provider: need.provider }, 409);
+    return streamSSE(c, async (sse) => {
+      const queue: AgentEvent[] = [];
+      let wake: (() => void) | null = null;
+      let finished = false;
+      const push = (e: AgentEvent) => {
+        queue.push(e);
+        wake?.();
+      };
+      const turn = agent
+        .send(id, { text: String(b.text ?? ""), attachments: Array.isArray(b.attachments) ? b.attachments.map(String) : [], model: b.model ?? undefined, effort: typeof b.effort === "string" ? b.effort : undefined, controls: b.controls && typeof b.controls === "object" ? Object.fromEntries(Object.entries(b.controls).filter(([, v]) => typeof v === "string").slice(0, 8)) as Record<string, string> : undefined, page: typeof b.page === "string" ? b.page : undefined, view: cleanView(b.view) }, push)
+        .catch((e) => push({ type: "error", error: (e as Error).message }))
+        .finally(() => {
+          finished = true;
+          wake?.();
+        });
+      // A closed tab doesn't stop the turn; the reply is saved and shows up when the panel reloads.
+      sse.onAbort(() => {});
+      while (!finished || queue.length) {
+        if (!queue.length) await new Promise<void>((r) => (wake = r));
+        wake = null;
+        while (queue.length) {
+          const e = queue.shift()!;
+          await sse.writeSSE({ event: e.type, data: JSON.stringify(e) }).catch(() => {});
+        }
+      }
+      await turn;
+    });
+  });
+  app.post("/api/agent/turns/:turn/confirm", async (c) => {
+    const b = await body(c);
+    if (!agent.confirm(c.req.param("turn"), String(b.callId ?? ""), !!b.allow, typeof b.optionId === "string" ? b.optionId : undefined)) throw new AgentError("nothing is waiting for that confirmation", 404);
+    return c.json({ ok: true });
+  });
+  // The app's answer when the model asked to see the screen (read_screen, screenshot).
+  app.post("/api/agent/turns/:turn/look", async (c) => {
+    const b = await body(c);
+    const r = { text: typeof b.text === "string" ? b.text : undefined, image: typeof b.image === "string" ? b.image : undefined, width: Number(b.width) || undefined, height: Number(b.height) || undefined, error: typeof b.error === "string" ? b.error.slice(0, 300) : undefined };
+    if (!agent.look(c.req.param("turn"), String(b.callId ?? ""), r)) throw new AgentError("nothing is waiting for that look", 404);
+    return c.json({ ok: true });
+  });
+  app.post("/api/agent/turns/:turn/stop", (c) => c.json({ stopped: agent.stop(c.req.param("turn")) }));
+  // A turn that's still going, from another connection (the window reloaded): what it did so far, then the rest live.
+  app.get("/api/agent/turns/:turn/events", (c) => {
+    const id = c.req.param("turn");
+    const queue: { e: AgentEvent; replay: boolean }[] = [];
+    let wake: (() => void) | null = null;
+    const stopFollowing = agent.follow(id, (e, replay) => {
+      queue.push({ e, replay });
+      wake?.();
+    });
+    if (!stopFollowing) throw new AgentError("that turn is over", 404);
+    return streamSSE(c, async (sse) => {
+      let gone = false;
+      sse.onAbort(() => {
+        gone = true;
+        wake?.();
+      });
+      let idle = 0;
+      try {
+        for (;;) {
+          while (queue.length) {
+            const { e, replay } = queue.shift()!;
+            await sse.writeSSE({ event: e.type, data: JSON.stringify(replay ? { ...e, replay } : e) });
+            if (e.type === "done") return;
+          }
+          if (gone) return;
+          // A ping every 15 s; a turn that died without `done` ends the stream on the second quiet one.
+          const woke = await new Promise<boolean>((r) => {
+            const t = setTimeout(() => r(false), 15_000);
+            t.unref?.();
+            wake = () => (clearTimeout(t), r(true));
+          });
+          wake = null;
+          if (woke) idle = 0;
+          else {
+            await sse.write(": ping\n\n");
+            if (!agent.turnOpen(id) && ++idle >= 2) return;
+          }
+        }
+      } catch {
+        // The window went away.
+      } finally {
+        stopFollowing();
+      }
+    });
+  });
+  // Steer: words for the reply being written; the model reads them after the step it's on.
+  app.post("/api/agent/turns/:turn/steer", async (c) => {
+    const b = await body(c);
+    return c.json({ steered: await agent.steer(c.req.param("turn"), String(b.text ?? ""), Array.isArray(b.attachments) ? b.attachments.map(String) : []) });
+  });
+  // How much Ask asks before acting: ask (every change), dangerous (only what could do harm), allow (never).
+  app.get("/api/agent/permission", (c) => c.json({ permission: agent.permission() }));
+  app.put("/api/agent/permission", async (c) => c.json({ permission: agent.setPermission(String((await body(c)).permission ?? "")) }));
+  app.post("/api/agent/conversations/:id/undo", async (c) => {
+    const b = await body(c);
+    return c.json(agent.undo(c.req.param("id"), b.messageId ? Number(b.messageId) : undefined));
+  });
+}

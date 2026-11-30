@@ -1,0 +1,71 @@
+// Study, watch, reschedule, optimize, stats, agenda, and activity routes.
+import type { Hono } from "hono";
+import { EtudeError, type Etude } from "../core/engine.ts";
+import type { Rating } from "../core/model.ts";
+import { agentFor } from "../core/agent.ts";
+import { activityFor } from "../core/activity.ts";
+import { body } from "./http.ts";
+import { scopeOf } from "./route-ctx.ts";
+
+export function studyRoutes(app: Hono, etude: Etude) {
+  // --------------------------------------------------------------- study
+  app.get("/api/decks/:name/home", (c) => c.json(etude.deckHome(decodeURIComponent(c.req.param("name"))), 200, { "Cache-Control": "no-store" }));
+  app.get("/api/study/counts", (c) => c.json(etude.counts(scopeOf(c))));
+  app.get("/api/study/next", (c) => c.json(etude.next(scopeOf(c), { exclude: c.req.query("exclude") ? Number(c.req.query("exclude")) : undefined })));
+  app.get("/api/study/card/:cardId", (c) => c.json(etude.present(Number(c.req.param("cardId")), c.req.query("seed") ? Number(c.req.query("seed")) : undefined)));
+  app.post("/api/study/submit", async (c) => {
+    const b = await body(c);
+    return c.json(await etude.submit(Number(b.cardId), Number(b.seed), b.answer ?? null, { practice: !!b.practice, asOf: typeof b.asOf === "string" ? b.asOf : undefined, placement: typeof b.placement === "string" ? b.placement : !!b.placement }));
+  });
+  app.post("/api/study/record", async (c) => {
+    const b = await body(c);
+    const cardId = Number(b.cardId);
+    const seed = Number(b.seed);
+    if (!Number.isInteger(cardId) || cardId <= 0) throw new EtudeError("cardId must be a positive integer");
+    if (!Number.isInteger(seed)) throw new EtudeError("seed must be an integer");
+    const durationMs = typeof b.durationMs === "number" && Number.isFinite(b.durationMs) ? Math.max(0, Math.round(b.durationMs)) : undefined;
+    return c.json(await etude.recordRun(cardId, seed, b.answer ?? null, { durationMs, practice: !!b.practice, asOf: typeof b.asOf === "string" ? b.asOf : undefined }));
+  });
+  app.post("/api/study/feedback", async (c) => c.json(await etude.feedback(Number((await body(c)).attemptId))));
+  app.post("/api/study/rate", async (c) => {
+    const b = await body(c);
+    return c.json(etude.rate(Number(b.cardId), Number(b.rating ?? 0) as Rating | 0, { attemptId: b.attemptId ? Number(b.attemptId) : undefined, durationMs: b.durationMs, practice: !!b.practice }));
+  });
+  app.post("/api/study/undo", (c) => c.json(etude.undo()));
+
+  // ------------------------------------------- watch, reschedule, weights
+  app.get("/api/watch/list", (c) => c.json({ cards: etude.watchList(scopeOf(c)) }));
+  app.get("/api/watch/card/:cardId", (c) => c.json(etude.watchCard(Number(c.req.param("cardId")), c.req.query("seed") ? Number(c.req.query("seed")) : undefined)));
+  app.post("/api/watch/grade", async (c) => {
+    const b = await body(c);
+    return c.json(await etude.watchGrade(Number(b.cardId), Number(b.seed), b.answer, { ai: !!b.ai }));
+  });
+  app.post("/api/reschedule", async (c) => c.json(etude.reschedule(await body(c))));
+  app.post("/api/optimize", async (c) => {
+    const b = await body(c);
+    const target = b.preset ? { preset: String(b.preset) } : { deck: String(b.deck ?? "") };
+    return c.json(await etude.optimizeWeights(target, { apply: !!b.apply, reschedule: !!b.reschedule }));
+  });
+
+  // ------------------------------------------------------- stats, agenda
+  app.get("/api/stats", (c) => c.json(etude.stats(scopeOf(c), Number(c.req.query("days") ?? 30) || 30)));
+  app.get("/api/stats/skills", (c) => c.json(etude.learnerSummary(c.req.query("deck") ?? "")));
+  app.get("/api/stats/concepts", (c) => c.json(etude.conceptMap(c.req.query("deck") ?? "")));
+  app.get("/api/agenda", (c) => c.json(etude.agenda({ past: c.req.query("past") === "1" })));
+
+  // ------------------------------------------------------------ activity
+  // Your own activity, for Stats (Settings → Privacy → Activity; src/core/activity.ts): off unless turned on, kept in
+  // this collection on this device, never synced or sent. Recording is refused while it's off.
+  const chatTitle = () => {
+    let map: Map<string, string> | null = null;
+    return (id: string) => {
+      map ??= new Map(agentFor(etude).listConversations().map((x) => [x.id, x.title ?? ""]));
+      return map.has(id) ? map.get(id)! : null;
+    };
+  };
+  app.get("/api/activity", (c) => c.json(activityFor(etude).status(), 200, { "Cache-Control": "no-store" }));
+  app.patch("/api/activity", async (c) => c.json(activityFor(etude).setPrefs(await body(c))));
+  app.post("/api/activity", async (c) => c.json(activityFor(etude).record(await body(c))));
+  app.delete("/api/activity", (c) => c.json(activityFor(etude).clear()));
+  app.get("/api/activity/summary", (c) => c.json(activityFor(etude).summary(Number(c.req.query("days") ?? 30) || 30, { chatTitle: chatTitle() }), 200, { "Cache-Control": "no-store" }));
+}

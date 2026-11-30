@@ -1,0 +1,190 @@
+// Sandboxed card/plugin/course frames, preview docs, runtime/vendor/type-asset/media serving, and SPA fallback.
+// Mounted LAST so the SPA catch-all `*` route never shadows any API or asset route.
+import type { Hono } from "hono";
+import { existsSync, statSync } from "node:fs";
+import { dirname, join, normalize, resolve, sep } from "node:path";
+import { createRequire } from "node:module";
+import { EtudeError } from "../core/engine.ts";
+import { mediaType } from "../core/media.ts";
+import { ASSET_NAME, assetMime } from "../core/assets.ts";
+import { pluginsFor } from "../core/plugins.ts";
+import { coursesFor } from "../core/courses.ts";
+import { runFrameHtml } from "../core/run-frame.ts";
+import { cardFrame, courseCsp, courseFrame, deckHomeFrame, pluginControllerFrame, pluginCsp, pluginViewFrame } from "./frame.ts";
+import { pyodideFile } from "./pyodide.ts";
+import { body } from "./http.ts";
+import { FRAME_HEADERS, publicBase, ROOT, sendFile, type RouteContext } from "./route-ctx.ts";
+
+const require = createRequire(import.meta.url);
+
+/** Third-party files the card runtime imports, served from node_modules so nothing is vendored. */
+function vendorPath(name: string): string | null {
+  const katexDist = dirname(require.resolve("katex/package.json")) + "/dist";
+  if (name === "marked.js") return join(dirname(require.resolve("marked/package.json")), "lib", "marked.esm.js");
+  if (name === "katex.js") return join(katexDist, "katex.mjs");
+  if (name === "katex.css") return join(katexDist, "katex.min.css");
+  if (name.startsWith("fonts/") && /^fonts\/[\w.-]+$/.test(name)) return join(katexDist, name);
+  return null;
+}
+
+function withAppCsp(res: Response, path: string, appCsp: string): Response {
+  if (path.endsWith(".html")) res.headers.set("Content-Security-Policy", appCsp);
+  return res;
+}
+
+export function frameRoutes(app: Hono, ctx: RouteContext) {
+  const { etude, opts, appCsp } = ctx;
+  const plugins = pluginsFor(etude);
+  const courses = coursesFor(etude);
+
+  // --------------------------------------------- card frames and runtime
+  const frameAssets = (id: string) => ({ type: id, files: etude.typeAssets(id) });
+  // Runs code from a note's code blocks (src/core/run-frame.ts): sandboxed, no access to the app.
+  app.get("/frame/run", (c) => c.body(runFrameHtml(publicBase(c)), 200, FRAME_HEADERS));
+  app.get("/frame/:type", (c) => {
+    const def = etude.type(c.req.param("type"));
+    const base = publicBase(c);
+    return c.body(cardFrame(def, base, frameAssets(def.id)), 200, FRAME_HEADERS);
+  });
+  app.get("/frame-home/:name", (c) => {
+    const deckName = decodeURIComponent(c.req.param("name"));
+    const tpl = etude.deckHomeTemplate(deckName);
+    if (!tpl) return c.text("this deck has no custom home", 404);
+    const base = publicBase(c);
+    return c.body(deckHomeFrame(tpl.template, base, tpl.typeId ? frameAssets(tpl.typeId) : undefined), 200, FRAME_HEADERS);
+  });
+  app.get("/frame-plugin/:id/main", (c) => {
+    const pkg = plugins.packageOf(c.req.param("id"));
+    if (!pkg || !pkg.enabled) return c.text("plugin not enabled", 404);
+    const mainJs = pkg.files[pkg.manifest.main];
+    if (typeof mainJs !== "string") return c.text("plugin entry missing", 404);
+    return c.body(pluginControllerFrame(pkg.manifest.id, mainJs, pkg.granted), 200, {
+      ...FRAME_HEADERS,
+      "Content-Security-Policy": `sandbox allow-scripts; ${pluginCsp(pkg.granted)}`,
+    });
+  });
+  app.get("/frame-plugin/:id/view/:view", (c) => {
+    const pkg = plugins.packageOf(c.req.param("id"));
+    if (!pkg || !pkg.enabled) return c.text("plugin not enabled", 404);
+    const viewId = c.req.param("view");
+    const rel = pkg.manifest.views?.[viewId];
+    if (!rel || typeof pkg.files[rel] !== "string") return c.text("plugin view not found", 404);
+    return c.body(pluginViewFrame(pkg.manifest.id, viewId, pkg.files[rel], pkg.granted), 200, {
+      ...FRAME_HEADERS,
+      "Content-Security-Policy": `sandbox allow-scripts; ${pluginCsp(pkg.granted)}`,
+    });
+  });
+  app.get("/frame-course/:id", (c) => {
+    const id = c.req.param("id");
+    const pkg = courses.packageOf(id);
+    if (!pkg) return c.text("course not found", 404);
+    courses.touchOpened(id);
+    const origin = new URL(publicBase(c)).origin;
+    return c.body(courseFrame(pkg.manifest.id, pkg.html, origin), 200, {
+      ...FRAME_HEADERS,
+      "Content-Security-Policy": `sandbox allow-scripts allow-pointer-lock; ${courseCsp(origin)}`,
+    });
+  });
+
+  // Unsaved previews (type editor, Market) as a served document: a srcdoc frame would inherit the
+  // app page's Content-Security-Policy, which doesn't allow a card's inline scripts.
+  const docs = new Map<string, string>();
+  app.post("/api/frame-doc", async (c) => {
+    const b = await body(c);
+    if (typeof b.html !== "string" || b.html.length > 8 * 1024 * 1024) throw new EtudeError("html must be text under 8 MiB");
+    const id = globalThis.crypto.randomUUID();
+    docs.set(id, b.html);
+    while (docs.size > 64) docs.delete(docs.keys().next().value!);
+    return c.json({ url: `/frame-doc/${id}` });
+  });
+  app.get("/frame-doc/:id", (c) => {
+    const html = docs.get(c.req.param("id"));
+    return html === undefined ? c.text("not found", 404) : c.body(html, 200, FRAME_HEADERS);
+  });
+  // The type editor previews unsaved code: it posts the definition and gets a frame back.
+  app.post("/api/frame", async (c) => {
+    const b = await body(c);
+    const base = publicBase(c);
+    // An unsaved edit of a stored type still reaches the stored assets.
+    const id = typeof b.def?.id === "string" ? b.def.id : "";
+    return c.json({ html: cardFrame(b.def, base, frameAssets(id)) });
+  });
+
+  // ----------------------------------------- runtime, type assets, media
+  // Python for code blocks. Pyodide's own files come with Etude; packages (numpy, matplotlib…) are fetched the
+  // first time a block imports them, checked against Pyodide's list of hashes, and kept in $ETUDE_HOME.
+  // pdf.js's fonts, character maps and decoders, for PDFs in Notes (the app loads pdf.js itself).
+  app.get("/runtime/pdfjs/:dir/:file", (c) => {
+    const dir = c.req.param("dir");
+    const f = c.req.param("file");
+    if (!["standard_fonts", "cmaps", "wasm"].includes(dir) || !/^[\w.-]+$/.test(f)) return c.text("not found", 404);
+    let root: string;
+    try {
+      root = dirname(require.resolve("pdfjs-dist/package.json"));
+    } catch {
+      return c.text("not found", 404);
+    }
+    return sendFile(c, join(root, dir, f), { cache: "public, max-age=604800" });
+  });
+  app.get("/runtime/pyodide/:file", async (c) => {
+    const f = await pyodideFile(c.req.param("file"), etude.home);
+    if (!f) return c.text("not found", 404, { "Access-Control-Allow-Origin": "*" });
+    return sendFile(c, f, { cors: true, cache: "public, max-age=604800" });
+  });
+  app.get("/runtime/vendor/*", (c) => {
+    const name = c.req.path.slice("/runtime/vendor/".length);
+    const p = vendorPath(name);
+    return p ? sendFile(c, p, { cors: true, cache: "public, max-age=86400" }) : c.text("not found", 404);
+  });
+  // The editor kit is built with the web app (web/dist/kit) and loaded by card frames on demand.
+  app.get("/runtime/kit/:file", (c) => {
+    const f = c.req.param("file");
+    if (!/^[\w.-]+\.js$/.test(f) || !opts.kitDir) return c.text("not found", 404);
+    return sendFile(c, join(opts.kitDir, f), { cors: true, cache: f === "kit.js" ? "no-cache" : "public, max-age=31536000, immutable" });
+  });
+  app.get("/runtime/:file", (c) => {
+    const f = c.req.param("file");
+    if (!/^[\w.-]+$/.test(f)) return c.text("not found", 404);
+    return sendFile(c, join(ROOT, "runtime", f), { cors: true });
+  });
+  // A type's asset files. `?h=` is the content hash `etude.asset()` puts in the URL: when it matches,
+  // the file can be cached for good, and a changed asset gets a new URL.
+  app.get("/type-assets/:type/:name", (c) => {
+    const name = c.req.param("name");
+    const asset = ASSET_NAME.test(name) ? etude.typeAsset(c.req.param("type"), name) : undefined;
+    const headers: Record<string, string> = {
+      "Access-Control-Allow-Origin": "*",
+      "Content-Security-Policy": "default-src 'none'; sandbox",
+      "X-Content-Type-Options": "nosniff",
+    };
+    if (!asset) return c.text("not found", 404, headers);
+    headers["Content-Type"] = assetMime(name);
+    headers["Cache-Control"] = c.req.query("h") === asset.hash ? "public, max-age=31536000, immutable" : "no-cache";
+    headers["ETag"] = `"${asset.hash}"`;
+    if (c.req.header("if-none-match") === headers.ETag) return c.body(null, 304, headers);
+    return c.body(new Uint8Array(asset.bytes), 200, headers);
+  });
+  app.get("/media/*", (c) => {
+    const rel = normalize(c.req.path.slice("/media/".length));
+    const full = resolve(etude.mediaDir, rel);
+    if (!full.startsWith(resolve(etude.mediaDir) + sep)) return c.text("not found", 404);
+    c.header("Content-Security-Policy", "default-src 'none'; sandbox");
+    c.header("X-Content-Type-Options", "nosniff");
+    // A file that isn't here may still be on its way from another device: never keep the miss.
+    if (!existsSync(full) || !statSync(full).isFile()) return c.text("not found", 404, { "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" });
+    // Card frames have an opaque origin, and @font-face needs CORS even for same-origin paths.
+    return sendFile(c, full, { cors: true, mime: mediaType(full)?.mime, cache: rel.startsWith(`files${sep}`) ? "public, max-age=31536000, immutable" : undefined });
+  });
+
+  // ----------------------------------------------------------- web app
+  if (opts.webDist) {
+    const dist = opts.webDist;
+    app.get("*", (c) => {
+      const rel = normalize(c.req.path).replace(/^[\\/]+/, "");
+      const full = resolve(dist, rel);
+      if (rel && full.startsWith(resolve(dist) + sep) && existsSync(full) && statSync(full).isFile())
+        return withAppCsp(sendFile(c, full, { cache: rel.startsWith("assets/") ? "public, max-age=31536000, immutable" : "no-cache" }), full, appCsp);
+      return withAppCsp(sendFile(c, join(dist, "index.html")), "index.html", appCsp);
+    });
+  }
+}

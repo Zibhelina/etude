@@ -11,6 +11,7 @@ import type { InlineContext, MarkdownConfig } from "@lezer/markdown";
 import type { SyntaxNodeRef } from "@lezer/common";
 import { createMarkdownEditor, mdNodes, type Katex, type MdBuild } from "./markdown-editor";
 import { loadVim, replaceKeymap, saveOf, type FileEditorHandle } from "./file-editor";
+import { safeDecodeURIComponent } from "@/lib/http";
 
 export interface MarkdownFileOptions {
   value: string;
@@ -205,7 +206,7 @@ class HtmlWidget extends WidgetType {
     for (const a of el.querySelectorAll("a[href]")) {
       const href = a.getAttribute("href") ?? "";
       a.removeAttribute("href");
-      if (href.startsWith(WIKI_HREF)) a.setAttribute("data-md-wiki", decodeURIComponent(href.slice(WIKI_HREF.length)));
+      if (href.startsWith(WIKI_HREF)) a.setAttribute("data-md-wiki", safeDecodeURIComponent(href.slice(WIKI_HREF.length)));
       else a.setAttribute("data-md-href", href);
       a.classList.add("cm-md-link");
     }
@@ -669,33 +670,41 @@ export function createMarkdownFileEditor(parent: HTMLElement, opts: MarkdownFile
   });
   const view = h.view;
   saveOf.set(view, save);
+  let destroyed = false;
   let vimOn = false;
   const handle: FileEditorHandle = {
     view,
     value: h.value,
-    set: h.set,
-    focus: h.focus,
+    set: (v) => !destroyed && h.set(v),
+    focus: () => !destroyed && h.focus(),
     setName() {},
     async setVim(on) {
       vimOn = on;
+      if (destroyed) return;
       if (!on) {
         view.dispatch({ effects: vimC.reconfigure([]) });
         return opts.onVimMode?.(null);
       }
       const m = await loadVim();
-      if (!vimOn) return;
+      if (destroyed || !vimOn) return;
       view.dispatch({ effects: vimC.reconfigure(m.vim({ status: false })) });
       const cm = m.getCM(view) as any;
       if (cm && !cm.__etudeMode) {
         cm.__etudeMode = true;
-        cm.on("vim-mode-change", (e: { mode: string; subMode?: string }) => opts.onVimMode?.(vimOn ? (e.subMode === "linewise" ? `${e.mode} line` : e.subMode === "blockwise" ? `${e.mode} block` : e.mode) : null));
+        cm.on("vim-mode-change", (e: { mode: string; subMode?: string }) => {
+          if (destroyed) return;
+          opts.onVimMode?.(vimOn ? (e.subMode === "linewise" ? `${e.mode} line` : e.subMode === "blockwise" ? `${e.mode} block` : e.mode) : null);
+        });
       }
-      opts.onVimMode?.("normal");
+      if (!destroyed) opts.onVimMode?.("normal");
     },
     // Prose always wraps.
     setWrap() {},
-    destroy: h.destroy,
+    destroy: () => {
+      destroyed = true;
+      h.destroy();
+    },
   };
-  if (opts.vim) void handle.setVim(true);
+  if (opts.vim) void handle.setVim(true).catch(() => {});
   return handle;
 }

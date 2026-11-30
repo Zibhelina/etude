@@ -25,6 +25,11 @@ import type {} from "./note-kanban";
 import type {} from "./note-style";
 import type {} from "./note-embed";
 
+export interface NoteImagesDetail {
+  editor: Editor;
+  files: File[];
+}
+
 export interface SlashItem {
   id: string;
   title: string;
@@ -63,7 +68,7 @@ export const SLASH_ITEMS: SlashItem[] = [
       input.type = "file";
       input.accept = "image/*";
       input.multiple = true;
-      input.onchange = () => input.files && window.dispatchEvent(new CustomEvent("etude:note-images", { detail: [...input.files] }));
+      input.onchange = () => input.files && window.dispatchEvent(new CustomEvent<NoteImagesDetail>("etude:note-images", { detail: { editor: e, files: [...input.files] } }));
       input.click();
     } },
   { id: "run", title: "Runnable code", hint: "Python or JavaScript you can run here", glyph: "▶", keys: ["run", "python", "py", "javascript", "js", "repl", "execute"], run: (e, r) => e.chain().focus().deleteRange(r).setCodeBlock({ language: "python" }).run() },

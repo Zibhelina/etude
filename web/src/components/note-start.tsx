@@ -17,6 +17,7 @@ import { Preview as CanvasPreview } from "@/editor/note-canvas";
 import { pdfFirstPage } from "@/editor/note-embed";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { openDeckFinder } from "@/components/deck-finder";
+import { buildCrumbs, display } from "@/pages/notes/helpers";
 import "./note-start.css";
 
 // ---------------------------------------------------------------- the tab itself
@@ -53,8 +54,6 @@ export function startShortcut(e: KeyboardEvent): "page" | "canvas" | "file" | nu
 
 // ---------------------------------------------------------------- helpers
 
-const display = (n: { title: string; kind?: string }) =>
-  n.title.trim() || (n.kind === "folder" ? "New folder" : n.kind === "canvas" ? "Untitled canvas" : n.kind === "pdf" ? "Untitled PDF" : n.kind === "file" ? "untitled.txt" : n.kind === "web" ? "Untitled web file" : n.kind === "kanban" ? "Untitled board" : "Untitled");
 const fallbackIcon = (n: { kind?: string }) => (n.kind === "canvas" ? "🎨" : n.kind === "pdf" ? "📕" : "📄");
 
 function ago(iso: string | null | undefined): string {
@@ -368,18 +367,17 @@ export function NoteStart({ bar, list, phone, onOpen, onCreate, onPin, actions }
     if (!phone) box.current?.focus({ preventScroll: true });
   }, [phone]);
   const by = useMemo(() => new Map(list.map((n) => [n.id, n])), [list]);
-  const pathOf = (n: NoteSummary) => {
-    const out: string[] = [];
-    for (let p = n.parentId ? by.get(n.parentId) : undefined; p; p = p.parentId ? by.get(p.parentId) : undefined) out.unshift(display(p));
-    return out.join(" › ");
-  };
+  const pathOf = (n: NoteSummary) => buildCrumbs(by, n.parentId).map(display).join(" › ");
 
   const query = q.trim();
   const hits = useMemo(() => {
     if (!query) return [];
     const ql = query.toLowerCase();
     return list
-      .map((n) => ({ n, path: pathOf(n), ...score(n, ql, pathOf(n)) }))
+      .map((n) => {
+        const path = pathOf(n);
+        return { n, path, ...score(n, ql, path) };
+      })
       .filter((h) => h.score >= 0)
       .sort((a, b) => b.score - a.score || display(a.n).localeCompare(display(b.n)))
       .slice(0, 8);

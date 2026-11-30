@@ -8,6 +8,7 @@ import Suggestion, { type SuggestionProps } from "@tiptap/suggestion";
 import { PluginKey } from "@tiptap/pm/state";
 import { createRoot, type Root } from "react-dom/client";
 import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
 export interface PageRef {
@@ -35,8 +36,9 @@ declare module "@tiptap/core" {
   }
 }
 
-function LinkView({ node, extension }: NodeViewProps) {
+function LinkView({ node, extension, editor }: NodeViewProps) {
   const opts = extension.options as NoteLinkOptions;
+  const editable = editor.isEditable;
   const id = node.attrs.id as string | null;
   const current = id ? opts.titleOf(id) : null;
   const label = (node.attrs.label as string | null) || current || (node.attrs.title as string);
@@ -45,7 +47,7 @@ function LinkView({ node, extension }: NodeViewProps) {
   const onDisk = !!id && id.startsWith("fs:");
   const missing = !id || (current === null && !onDisk);
   return (
-    <NodeViewWrapper as="span" className={cn("note-link", missing && "is-missing")} data-note-link="" title={missing ? `No page called “${node.attrs.title}” yet: click to make it` : undefined}>
+    <NodeViewWrapper as="span" className={cn("note-link", missing && "is-missing")} data-note-link="" title={missing ? (editable ? `No page called “${node.attrs.title}” yet: click to make it` : `No page called “${node.attrs.title}”`) : undefined}>
       <span
         role="link"
         tabIndex={-1}
@@ -54,7 +56,12 @@ function LinkView({ node, extension }: NodeViewProps) {
           if (e.button !== 0 || e.altKey || e.shiftKey) return;
           e.preventDefault();
           if (id && !missing) opts.open(id);
-          else void opts.create(String(node.attrs.title)).then((p) => opts.open(p.id));
+          else if (editor.isEditable) {
+            void opts
+              .create(String(node.attrs.title))
+              .then((p) => opts.open(p.id))
+              .catch((err) => toast.error(`Couldn't create page: ${(err as Error).message}`));
+          }
         }}
       >
         {label}
@@ -177,17 +184,21 @@ export const NoteLink = Node.create<NoteLinkOptions>({
           const after = editor.state.doc.textBetween(range.to, Math.min(range.to + 2, editor.state.doc.content.size));
           const r = after === "]]" ? { from: range.from, to: range.to + 2 } : range;
           if (props.kind === "page") editor.chain().focus().deleteRange(r).insertNoteLink({ id: props.page.id, title: props.page.title }).run();
-          else {
+          else if (editor.isEditable) {
             editor.chain().focus().deleteRange(r).insertNoteLink({ id: null, title: props.title }).run();
-            void opts.create(props.title).then((p) => {
-              // Point the link we just wrote at the new page.
-              const { state } = editor;
-              let tr = state.tr;
-              state.doc.descendants((n, pos) => {
-                if (n.type.name === "noteLink" && !n.attrs.id && n.attrs.title === props.title) tr = tr.setNodeMarkup(pos, undefined, { ...n.attrs, id: p.id });
-              });
-              editor.view.dispatch(tr);
-            });
+            void opts
+              .create(props.title)
+              .then((p) => {
+                if (editor.isDestroyed) return;
+                // Point the link we just wrote at the new page.
+                const { state } = editor;
+                let tr = state.tr;
+                state.doc.descendants((n, pos) => {
+                  if (n.type.name === "noteLink" && !n.attrs.id && n.attrs.title === props.title) tr = tr.setNodeMarkup(pos, undefined, { ...n.attrs, id: p.id });
+                });
+                if (tr.docChanged) editor.view.dispatch(tr);
+              })
+              .catch((err) => toast.error(`Couldn't create page: ${(err as Error).message}`));
           }
         },
         render: () => {

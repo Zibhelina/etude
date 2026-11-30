@@ -2,7 +2,7 @@
 // own and inside a page's portal (compact). A card opens as a sheet over the board, and its body is a real page
 // (the Notebook's editor), so it can hold to-dos (they show as n/m on the card), equations, code, canvases or
 // study cards. The board is plain data (KanbanBoard); whoever shows it keeps it and saves it.
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AlignLeft, Archive, CalendarDays, Check, CheckSquare, Layers, MoreHorizontal, Plus, X } from "lucide-react";
 import { toast } from "sonner";
@@ -11,22 +11,22 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { playSound } from "@/lib/sounds";
 import { cssZoom } from "@/lib/pane-zoom";
 import { cn } from "@/lib/utils";
-import { NoteEditor } from "./note-editor";
 import type { NoteLinkOptions } from "./note-link";
+import { KANBAN_CHANGED, kanbanChanged, latestBoard } from "./kanban-events";
+
+export { KANBAN_CHANGED, kanbanChanged, latestBoard };
+
+export type CardEditorProps = {
+  doc: NoteDoc;
+  onChange(doc: NoteDoc): void;
+  links: NoteLinkOptions;
+  page: { id: string; title: string };
+  editable?: boolean;
+};
 
 export const kanbanId = () => (crypto.randomUUID?.() ?? Math.random().toString(36).slice(2) + Date.now().toString(36)).replace(/-/g, "").slice(0, 8);
 const nowIso = () => new Date().toISOString();
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-/** Sent with { id, board, from } whenever a board changes in this window, so every place showing it follows. */
-export const KANBAN_CHANGED = "etude:kanban-changed";
-const LATEST = new Map<string, KanbanBoard>();
-/** The newest version of a board this window has seen (a view opened again starts from it, not from an older copy). */
-export const latestBoard = (id: string): KanbanBoard | undefined => LATEST.get(id);
-export const kanbanChanged = (id: string, board: KanbanBoard, from: string) => {
-  LATEST.set(id, board);
-  window.dispatchEvent(new CustomEvent(KANBAN_CHANGED, { detail: { id, board, from } }));
-};
 
 export const COLOR_NAME: Record<KanbanColor, string> = { grey: "Grey", red: "Red", orange: "Orange", gold: "Gold", green: "Green", teal: "Teal", blue: "Blue", purple: "Purple", pink: "Pink" };
 export const colorVar = (c: KanbanColor | null | undefined) => `var(--kb-${c ?? "grey"})`;
@@ -78,7 +78,8 @@ function placed(b: KanbanBoard, id: string, col: string, index: number): KanbanB
 }
 function placedCol(b: KanbanBoard, id: string, index: number): KanbanBoard {
   const n = clone(b);
-  const c = n.columns.find((x) => x.id === id)!;
+  const c = n.columns.find((x) => x.id === id);
+  if (!c) return n;
   n.columns = n.columns.filter((x) => x.id !== id);
   n.columns.splice(Math.max(0, Math.min(index, n.columns.length)), 0, c);
   return n;
@@ -271,15 +272,17 @@ export interface KanbanViewProps {
   startAdding?: boolean;
   /** Shared with you as view only: cards open to read, nothing moves or changes. */
   readOnly?: boolean;
+  /** Renders the rich NoteEditor inside an open CardSheet (injected to avoid a module cycle). */
+  renderEditor?(props: CardEditorProps): ReactNode;
 }
 
 type Drag = { kind: "card" | "col"; id: string; from: string | null; to: string | null; index: number; done: boolean };
 
-export function KanbanView({ boardId, boardTitle, board, onChange, links, compact, filter, startAdding, readOnly }: KanbanViewProps) {
+export function KanbanView({ boardId, boardTitle, board, onChange, links, compact, filter, startAdding, readOnly, renderEditor }: KanbanViewProps) {
   const root = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
-  const [adding, setAdding] = useState<string | null>(startAdding && board.columns[0] ? board.columns[0].id : null);
+  const [adding, setAdding] = useState<string | null>(!readOnly && startAdding && board.columns[0] ? board.columns[0].id : null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [stamp, setStamp] = useState<string | null>(null);
@@ -288,6 +291,12 @@ export function KanbanView({ boardId, boardTitle, board, onChange, links, compac
   const change = useRef(onChange);
   // View only: nothing a click does here reaches the board (the card sheet included).
   change.current = readOnly ? () => {} : onChange;
+  useEffect(() => {
+    if (readOnly) {
+      setAdding(null);
+      setRenaming(null);
+    }
+  }, [readOnly]);
   const labels = useMemo(() => new Map(board.labels.map((l) => [l.id, l])), [board.labels]);
   const filtering = !noFilter(filter);
 
@@ -359,7 +368,8 @@ export function KanbanView({ boardId, boardTitle, board, onChange, links, compac
         }
       }
       // Index among every card of the column (hidden ones too), without the dragged one.
-      const col = boardRef.current.columns.find((c) => c.id === colId)!;
+      const col = boardRef.current.columns.find((c) => c.id === colId);
+      if (!col) return;
       const without = col.cards.filter((k) => k !== d.id);
       const realIndex = index >= cards.length ? without.length : without.indexOf(cards[index].dataset.kc!);
       if (d.to === colId && d.index === realIndex) return;
@@ -453,7 +463,8 @@ export function KanbanView({ boardId, boardTitle, board, onChange, links, compac
     L.raf = requestAnimationFrame(tick);
   };
 
-  const finish = (cancel = false) => {
+  const dropAnim = useRef<{ timer: number; host: HTMLElement } | null>(null);
+  const finish = (cancel = false, silent = false) => {
     const L = live.current;
     live.current = null;
     if (!L) return;
@@ -465,26 +476,28 @@ export function KanbanView({ boardId, boardTitle, board, onChange, links, compac
     const d = dragRef.current;
     const host = L.ghost;
     const end = () => {
+      if (dropAnim.current?.host === host) dropAnim.current = null;
       host?.remove();
       dragRef.current = null;
+      if (silent) return;
       if (!d || cancel || d.to === null) return setDrag(null);
       const was = d.kind === "card" ? colOfCard(boardRef.current, d.id) : null;
       const next = d.kind === "card" ? placed(boardRef.current, d.id, d.to, d.index) : placedCol(boardRef.current, d.id, d.index);
       if (d.kind === "card") {
-        const nowCol = next.columns.find((c) => c.id === d.to)!;
-        if (nowCol.done && !was?.done) {
+        const nowCol = next.columns.find((c) => c.id === d.to);
+        if (nowCol?.done && !was?.done) {
           setStamp(d.id);
           playSound("tick");
           setTimeout(() => setStamp((s) => (s === d.id ? null : s)), 900);
         }
-        next.cards[d.id] = { ...next.cards[d.id], updated: nowIso() };
+        if (next.cards[d.id]) next.cards[d.id] = { ...next.cards[d.id], updated: nowIso() };
       }
       setDrag(null);
       change.current(next);
       if (L.touch === false && document.activeElement?.closest?.("[data-kc]")) requestAnimationFrame(() => root.current?.querySelector<HTMLElement>(`[data-kc="${d.id}"]`)?.focus({ preventScroll: true }));
     };
     const target = d && root.current?.querySelector<HTMLElement>(d.kind === "card" ? `[data-kc="${d.id}"]` : `[data-kcol="${d.id}"]`);
-    if (!host || !target || reduced() || cancel) return end();
+    if (!host || !target || reduced() || cancel || silent) return end();
     const t = target.getBoundingClientRect();
     const g = host.firstElementChild as HTMLElement;
     g.getAnimations().forEach((a) => a.cancel());
@@ -492,8 +505,11 @@ export function KanbanView({ boardId, boardTitle, board, onChange, links, compac
     host.style.transform = `translate(${t.left}px, ${t.top}px)`;
     g.style.transition = "transform 170ms cubic-bezier(.2,.8,.2,1)";
     g.style.transform = "none";
-    setTimeout(end, 175);
+    const timer = window.setTimeout(end, 175);
+    dropAnim.current = { timer, host };
   };
+  const finishRef = useRef(finish);
+  finishRef.current = finish;
 
   useEffect(() => {
     const move = (e: PointerEvent) => {
@@ -514,10 +530,10 @@ export function KanbanView({ boardId, boardTitle, board, onChange, links, compac
       place();
       hitTest();
     };
-    const up = () => finish();
-    const cancel = () => finish(true);
+    const up = () => finishRef.current();
+    const cancel = () => finishRef.current(true);
     const touch = (e: TouchEvent) => live.current?.started && e.preventDefault();
-    const key = (e: KeyboardEvent) => e.key === "Escape" && live.current?.started && (e.preventDefault(), finish(true));
+    const key = (e: KeyboardEvent) => e.key === "Escape" && live.current?.started && (e.preventDefault(), finishRef.current(true));
     window.addEventListener("pointermove", move, { passive: false });
     window.addEventListener("pointerup", up);
     window.addEventListener("pointercancel", cancel);
@@ -529,6 +545,13 @@ export function KanbanView({ boardId, boardTitle, board, onChange, links, compac
       window.removeEventListener("pointercancel", cancel);
       window.removeEventListener("touchmove", touch);
       window.removeEventListener("keydown", key, true);
+      finishRef.current(true, true);
+      if (dropAnim.current) {
+        clearTimeout(dropAnim.current.timer);
+        dropAnim.current.host.remove();
+        dropAnim.current = null;
+      }
+      document.body.classList.remove("kb-dragging");
     };
   }, [hitTest]);
 
@@ -565,7 +588,8 @@ export function KanbanView({ boardId, boardTitle, board, onChange, links, compac
     requestAnimationFrame(() => root.current && (root.current.scrollLeft = root.current.scrollWidth));
   };
   const archiveColumn = (id: string) => {
-    const col = board.columns.find((c) => c.id === id)!;
+    const col = board.columns.find((c) => c.id === id);
+    if (!col) return;
     const prev = board;
     commit({ ...board, columns: board.columns.filter((c) => c.id !== id), archived: [...col.cards, ...board.archived] });
     toast(`Archived “${col.name || "Untitled"}” with its ${col.cards.length} card${col.cards.length === 1 ? "" : "s"}`, { action: { label: "Undo", onClick: () => change.current(prev) } });
@@ -591,7 +615,7 @@ export function KanbanView({ boardId, boardTitle, board, onChange, links, compac
     const list = vis(cols[ci]);
     const i = list.indexOf(id);
     if (e.ctrlKey || e.metaKey) {
-      if (filtering) return;
+      if (filtering || readOnly) return;
       const all = cols[ci].cards;
       const ai = all.indexOf(id);
       let next: KanbanBoard | null = null;
@@ -647,9 +671,9 @@ export function KanbanView({ boardId, boardTitle, board, onChange, links, compac
           const isPh = drag?.kind === "col" && drag.id === col.id && drag.to !== null;
           return (
             <section key={col.id} className={cn("kb-col", isPh && "is-ph")} data-kcol={col.id} style={{ ["--kc" as any]: colorVar(col.color) }}>
-              <header className="kb-colhead" onDoubleClick={(e) => !(e.target as HTMLElement).closest("button") && setRenaming(col.id)}>
+              <header className="kb-colhead" onDoubleClick={(e) => !readOnly && !(e.target as HTMLElement).closest("button") && setRenaming(col.id)}>
                 <span className="kb-dot" />
-                {renaming === col.id ? (
+                {!readOnly && renaming === col.id ? (
                   <input
                     className="kb-colname-in"
                     defaultValue={col.name}
@@ -672,7 +696,7 @@ export function KanbanView({ boardId, boardTitle, board, onChange, links, compac
                 <span className={cn("kb-count", col.limit && n > col.limit && "is-over")} title={col.limit ? `Limit ${col.limit}` : undefined}>{col.limit ? `${n}/${col.limit}` : n}</span>
                 {col.done && <span className="kb-donemark" title="Cards here count as done"><Check /></span>}
                 <span className="flex-1" />
-                <ColumnMenu col={col} onPatch={(p) => patchCol(col.id, p)} onSort={() => sortColumn(col.id)} onArchive={() => archiveColumn(col.id)} onRename={() => setRenaming(col.id)} />
+                {!readOnly && <ColumnMenu col={col} onPatch={(p) => patchCol(col.id, p)} onSort={() => sortColumn(col.id)} onArchive={() => archiveColumn(col.id)} onRename={() => setRenaming(col.id)} />}
               </header>
               <div className="kb-list">
                 {col.cards.map((k) => {
@@ -681,17 +705,17 @@ export function KanbanView({ boardId, boardTitle, board, onChange, links, compac
                   return <CardFace key={k} card={card} labels={labels} done={col.done} ph={drag?.kind === "card" && drag.id === k && drag.to !== null} hidden={!matches(shown, card, filter, col.done)} stamp={stamp === k} onOpen={() => openCard(k)} />;
                 })}
               </div>
-              {adding === col.id ? (
+              {!readOnly && (adding === col.id ? (
                 <AddCard onAdd={(t) => addCard(col.id, t)} onClose={() => setAdding((a) => (a === col.id ? null : a))} />
               ) : (
                 <button type="button" className="kb-add" onClick={() => setAdding(col.id)}>
                   <Plus className="size-4" /> Add card
                 </button>
-              )}
+              ))}
             </section>
           );
         })}
-        <AddColumn onAdd={addColumn} />
+        {!readOnly && <AddColumn onAdd={addColumn} />}
       </div>
       {open && board.cards[open] && (
         <CardSheet
@@ -701,6 +725,8 @@ export function KanbanView({ boardId, boardTitle, board, onChange, links, compac
           boardTitle={boardTitle}
           cardId={open}
           links={links}
+          readOnly={readOnly}
+          renderEditor={renderEditor}
           onChange={commit}
           onClose={() => {
             const id = open;
@@ -716,15 +742,17 @@ export function KanbanView({ boardId, boardTitle, board, onChange, links, compac
 
 // ---------------------------------------------------------------- the card, open
 
-function LabelPicker({ board, card, onBoard }: { board: KanbanBoard; card: KanbanCard; onBoard(b: KanbanBoard): void }) {
+function LabelPicker({ board, card, onBoard, readOnly }: { board: KanbanBoard; card: KanbanCard; onBoard(b: KanbanBoard): void; readOnly?: boolean }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [col, setCol] = useState<KanbanColor>(KANBAN_COLORS[(board.labels.length + 1) % KANBAN_COLORS.length]);
   const toggle = (id: string) => {
+    if (readOnly) return;
     const has = card.labels.includes(id);
     onBoard({ ...board, cards: { ...board.cards, [card.id]: { ...card, labels: has ? card.labels.filter((l) => l !== id) : [...card.labels, id], updated: nowIso() } } });
   };
   const create = () => {
+    if (readOnly) return;
     const n = name.trim();
     if (!n) return;
     const l: KanbanLabel = { id: kanbanId(), name: n, color: col };
@@ -733,17 +761,18 @@ function LabelPicker({ board, card, onBoard }: { board: KanbanBoard; card: Kanba
     setCol(KANBAN_COLORS[(board.labels.length + 2) % KANBAN_COLORS.length]);
   };
   const remove = (id: string) => {
+    if (readOnly) return;
     const cards = Object.fromEntries(Object.entries(board.cards).map(([k, c]) => [k, c.labels.includes(id) ? { ...c, labels: c.labels.filter((x) => x !== id) } : c]));
     onBoard({ ...board, labels: board.labels.filter((l) => l.id !== id), cards });
   };
   return (
     <div className="kb-lrow">
       {board.labels.map((l) => (
-        <button key={l.id} type="button" className={cn("kb-chip", card.labels.includes(l.id) && "is-on")} style={{ ["--kc" as any]: colorVar(l.color) }} onClick={() => toggle(l.id)}>
+        <button key={l.id} type="button" disabled={readOnly} className={cn("kb-chip", card.labels.includes(l.id) && "is-on")} style={{ ["--kc" as any]: colorVar(l.color) }} onClick={() => toggle(l.id)}>
           {l.name || COLOR_NAME[l.color]}
         </button>
       ))}
-      <Popover open={open} onOpenChange={setOpen}>
+      {!readOnly && <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <button type="button" className="kb-chip is-add" aria-label="Labels"><Plus className="size-3.5" />{board.labels.length ? "" : " Label"}</button>
         </PopoverTrigger>
@@ -778,12 +807,12 @@ function LabelPicker({ board, card, onBoard }: { board: KanbanBoard; card: Kanba
             </>
           )}
         </PopoverContent>
-      </Popover>
+      </Popover>}
     </div>
   );
 }
 
-function CardSheet({ board, boardId, boardTitle, cardId, links, onChange, onClose }: { board: KanbanBoard; boardId: string; boardTitle: string; cardId: string; links: NoteLinkOptions; onChange(b: KanbanBoard): void; onClose(): void }) {
+function CardSheet({ board, boardId, boardTitle, cardId, links, readOnly, renderEditor, onChange, onClose }: { board: KanbanBoard; boardId: string; boardTitle: string; cardId: string; links: NoteLinkOptions; readOnly?: boolean; renderEditor?(props: CardEditorProps): ReactNode; onChange(b: KanbanBoard): void; onClose(): void }) {
   const card = board.cards[cardId];
   const col = colOfCard(board, cardId);
   const [title, setTitle] = useState(card.title);
@@ -791,13 +820,14 @@ function CardSheet({ board, boardId, boardTitle, cardId, links, onChange, onClos
   const boardRef = useRef(board);
   boardRef.current = board;
   const change = useRef(onChange);
-  change.current = onChange;
+  change.current = readOnly ? () => {} : onChange;
   const patch = useCallback((p: Partial<KanbanCard>) => {
+    if (readOnly) return;
     const b = boardRef.current;
     const c = b.cards[cardId];
     if (!c) return;
     change.current({ ...b, cards: { ...b.cards, [cardId]: { ...c, ...p, updated: nowIso() } } });
-  }, [cardId]);
+  }, [cardId, readOnly]);
   useLayoutEffect(() => {
     const el = titleRef.current;
     if (!el) return;
@@ -805,7 +835,7 @@ function CardSheet({ board, boardId, boardTitle, cardId, links, onChange, onClos
     el.style.height = `${el.scrollHeight}px`;
   }, [title]);
   useEffect(() => {
-    if (!card.title) titleRef.current?.focus();
+    if (!card.title && !readOnly) titleRef.current?.focus();
     // Esc closes the card, unless a menu is open over it (the slash menu, a label or colour menu): that closes first.
     const key = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
@@ -816,8 +846,9 @@ function CardSheet({ board, boardId, boardTitle, cardId, links, onChange, onClos
     };
     window.addEventListener("keydown", key, true);
     return () => window.removeEventListener("keydown", key, true);
-  }, []);
+  }, [readOnly]);
   const saveTitle = () => {
+    if (readOnly) return;
     const t = title.replace(/\s+/g, " ").trim();
     if (t !== card.title) patch({ title: t });
   };
@@ -830,13 +861,17 @@ function CardSheet({ board, boardId, boardTitle, cardId, links, onChange, onClos
   const d = dueInfo(card.due, !!col?.done);
   const t = todosOf(card.doc);
   const moveTo = (id: string) => {
+    if (readOnly) return;
     const b = boardRef.current;
-    const to = b.columns.find((c) => c.id === id)!;
+    const to = b.columns.find((c) => c.id === id);
+    if (!to) return;
     const next = placed(b, cardId, id, to.cards.filter((k) => k !== cardId).length);
-    change.current({ ...next, cards: { ...next.cards, [cardId]: { ...next.cards[cardId], updated: nowIso() } } });
+    if (next.cards[cardId]) next.cards[cardId] = { ...next.cards[cardId], updated: nowIso() };
+    change.current(next);
     if (to.done && !col?.done) playSound("tick");
   };
   const archive = () => {
+    if (readOnly) return;
     const prev = boardRef.current;
     const b = clone(prev);
     for (const c of b.columns) c.cards = c.cards.filter((k) => k !== cardId);
@@ -855,11 +890,12 @@ function CardSheet({ board, boardId, boardTitle, cardId, links, onChange, onClos
           <textarea
             ref={titleRef}
             className="kb-sheet-title"
+            readOnly={readOnly}
             value={title}
             rows={1}
             placeholder="Card title"
             spellCheck={false}
-            onChange={(e) => setTitle(e.target.value)}
+            onChange={(e) => !readOnly && setTitle(e.target.value)}
             onBlur={saveTitle}
             onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), saveTitle(), (e.currentTarget as HTMLTextAreaElement).blur())}
           />
@@ -867,7 +903,7 @@ function CardSheet({ board, boardId, boardTitle, cardId, links, onChange, onClos
         </div>
         <div className="kb-sheet-sub">
           in
-          <select value={col?.id ?? ""} onChange={(e) => moveTo(e.target.value)} aria-label="Column">
+          <select disabled={readOnly} value={col?.id ?? ""} onChange={(e) => moveTo(e.target.value)} aria-label="Column">
             {!col && <option value="">Archive</option>}
             {board.columns.map((c) => (
               <option key={c.id} value={c.id}>{c.name || "Untitled"}</option>
@@ -878,18 +914,18 @@ function CardSheet({ board, boardId, boardTitle, cardId, links, onChange, onClos
         <div className="kb-sheet-body">
           <div className="kb-props">
             <span className="kb-prop">Labels</span>
-            <LabelPicker board={board} card={card} onBoard={(b) => change.current(b)} />
+            <LabelPicker board={board} card={card} readOnly={readOnly} onBoard={(b) => change.current(b)} />
             <span className="kb-prop">Due</span>
             <div className="kb-due-row">
-              <input type="date" value={card.due ?? ""} onChange={(e) => patch({ due: e.target.value || null })} aria-label="Due date" />
+              <input type="date" disabled={readOnly} value={card.due ?? ""} onChange={(e) => patch({ due: e.target.value || null })} aria-label="Due date" />
               {d && (d.tone || col?.done) && <span className={cn("kb-badge kb-due", d.tone && `is-${d.tone}`)}>{col?.done ? "Done" : d.tone === "late" ? "Late" : d.text}</span>}
-              {card.due && <button type="button" className="kb-link" onClick={() => patch({ due: null })}>Clear</button>}
+              {!readOnly && card.due && <button type="button" className="kb-link" onClick={() => patch({ due: null })}>Clear</button>}
             </div>
             <span className="kb-prop">Cover</span>
             <div className="kb-swatches">
-              <button type="button" aria-label="No cover" title="None" className={cn("kb-swatch is-none", !card.cover && "is-on")} onClick={() => patch({ cover: null })} />
+              <button type="button" disabled={readOnly} aria-label="No cover" title="None" className={cn("kb-swatch is-none", !card.cover && "is-on")} onClick={() => patch({ cover: null })} />
               {KANBAN_COLORS.map((c) => (
-                <button key={c} type="button" aria-label={COLOR_NAME[c]} title={COLOR_NAME[c]} className={cn("kb-swatch", card.cover === c && "is-on")} style={{ ["--kc" as any]: colorVar(c) }} onClick={() => patch({ cover: c })} />
+                <button key={c} type="button" disabled={readOnly} aria-label={COLOR_NAME[c]} title={COLOR_NAME[c]} className={cn("kb-swatch", card.cover === c && "is-on")} style={{ ["--kc" as any]: colorVar(c) }} onClick={() => patch({ cover: c })} />
               ))}
             </div>
           </div>
@@ -900,11 +936,11 @@ function CardSheet({ board, boardId, boardTitle, cardId, links, onChange, onClos
             </div>
           )}
           <div className="kb-sheet-page note-body">
-            <NoteEditor doc={card.doc} onChange={onDoc} links={links} page={page} />
+            {renderEditor?.({ doc: card.doc, onChange: onDoc, links, page, editable: !readOnly })}
           </div>
         </div>
         <div className="kb-sheet-foot">
-          <button type="button" className="kb-btn is-ghost" onClick={archive}><Archive className="size-4" /> Archive</button>
+          {!readOnly && <button type="button" className="kb-btn is-ghost" onClick={archive}><Archive className="size-4" /> Archive</button>}
           <span className="flex-1" />
           <span className="kb-key">To-dos ([] or /to-do) show as n/m on the card · Esc to close</span>
         </div>

@@ -26,20 +26,28 @@ function render(latex: string, display: boolean): { html: string; error: string 
 }
 
 function MathView({ node, updateAttributes, selected, editor, getPos, deleteNode }: NodeViewProps) {
+  const editable = editor.isEditable;
   const block = node.type.name === "mathBlock";
   const latex = String(node.attrs.latex ?? "");
-  const [editing, setEditing] = useState(!latex);
+  const [editing, setEditing] = useState(() => editable && !latex);
   const [draft, setDraft] = useState(latex);
   const box = useRef<HTMLTextAreaElement>(null);
   useEffect(() => setDraft(latex), [latex]);
   useEffect(() => {
-    if (editing) requestAnimationFrame(() => {
+    if (!editable) setEditing(false);
+  }, [editable]);
+  useEffect(() => {
+    if (editing && editable) requestAnimationFrame(() => {
       box.current?.focus();
       box.current?.setSelectionRange(box.current.value.length, box.current.value.length);
     });
-  }, [editing]);
-  const shown = useMemo(() => render(editing ? draft : latex, block), [editing, draft, latex, block]);
+  }, [editing, editable]);
+  const shown = useMemo(() => render(editing && editable ? draft : latex, block), [editing, editable, draft, latex, block]);
   const done = (move: "after" | "stay" = "after") => {
+    if (!editor.isEditable) {
+      setEditing(false);
+      return;
+    }
     if (!draft.trim()) {
       deleteNode();
       editor.commands.focus();
@@ -58,12 +66,13 @@ function MathView({ node, updateAttributes, selected, editor, getPos, deleteNode
         className={cn("note-math-out", shown.error && editing && "has-error")}
         contentEditable={false}
         onMouseDown={(e) => {
+          if (!editor.isEditable) return;
           e.preventDefault();
           setEditing(true);
         }}
         dangerouslySetInnerHTML={{ __html: shown.html }}
       />
-      {editing && (
+      {editing && editable && (
         <span className="note-math-edit" contentEditable={false}>
           <textarea
             ref={box}

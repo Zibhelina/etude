@@ -364,6 +364,8 @@ export const BlockHandle = Extension.create({
             if (shown && !matchMedia("(prefers-reduced-motion: reduce)").matches) el.animate([{ opacity: 0.4 }, { opacity: 1 }], { duration: 90, easing: "ease-out" });
           };
           const hide = () => {
+            if (hideTimer) clearTimeout(hideTimer);
+            hideTimer = null;
             el.classList.remove("is-on");
             at = null;
             placeCol(null);
@@ -399,10 +401,11 @@ export const BlockHandle = Extension.create({
             pressing = true;
             window.addEventListener("mouseup", () => (pressing = false), { once: true });
           };
+          const validPos = (pos: number) => pos >= 0 && pos <= view.state.doc.content.size && !!view.state.doc.nodeAt(pos);
           grip.addEventListener("mousedown", (e) => (e.stopPropagation(), press()));
           grip.addEventListener("click", (e) => {
             e.preventDefault();
-            if (!at) return;
+            if (!at || !validPos(at.pos)) return;
             // Shift+click: select every block from the cursor's to this one.
             if (e.shiftKey) {
               extendTo(view, at.pos);
@@ -414,7 +417,7 @@ export const BlockHandle = Extension.create({
             window.dispatchEvent(new CustomEvent<BlockMenuDetail>(BLOCK_MENU_EVENT, { detail: { pos: at.pos, rect: grip.getBoundingClientRect(), view } }));
           });
           grip.addEventListener("dragstart", (e) => {
-            if (!at || !e.dataTransfer) return;
+            if (!at || !e.dataTransfer || !validPos(at.pos)) return;
             // One of several selected blocks: they all go, and the selection stays as it is.
             const g = groupAt(view.state, at.pos);
             if (g) {
@@ -454,7 +457,7 @@ export const BlockHandle = Extension.create({
           });
           colGrip.addEventListener("mousedown", (e) => (e.stopPropagation(), press()));
           colGrip.addEventListener("dragstart", (e) => {
-            if (!col || !e.dataTransfer) return;
+            if (!col || !e.dataTransfer || !validPos(col.pos)) return;
             const node = view.state.doc.nodeAt(col.pos);
             if (!node) return;
             dragFrom = col.pos;
@@ -540,6 +543,8 @@ export const BlockHandle = Extension.create({
           host.addEventListener("dragstart", onDragStart, true);
           return {
             destroy() {
+              if (hideTimer) clearTimeout(hideTimer);
+              hideTimer = null;
               stopScroll?.();
               host.removeEventListener("dragstart", onDragStart, true);
               zone.removeEventListener("mousemove", onMove);

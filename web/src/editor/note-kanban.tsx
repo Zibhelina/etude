@@ -3,13 +3,14 @@
 // the board on its own. Edits save to the board, so they show wherever it is.
 import { Node, mergeAttributes } from "@tiptap/core";
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { ArrowUpRight, Folder, KanbanSquare } from "lucide-react";
 import { api, type KanbanBoard, type Note, type NoteSummary } from "@/lib/api";
 import { navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
-import { KANBAN_CHANGED, KanbanView, kanbanChanged } from "./kanban-board";
+import { KanbanView, type CardEditorProps } from "./kanban-board";
+import { KANBAN_CHANGED, kanbanChanged } from "./kanban-events";
 import type { NoteLinkOptions } from "./note-link";
 
 declare module "@tiptap/core" {
@@ -23,6 +24,8 @@ export interface KanbanEmbedOptions {
   page(): { id: string; title: string } | null;
   /** Where [[links]] on a card's page find and open pages. */
   links(): NoteLinkOptions | null;
+  /** Renders the NoteEditor inside an open card sheet (injected to break the kanban-board → note-editor cycle). */
+  renderEditor?(props: CardEditorProps): ReactNode;
 }
 
 const SAVE_MS = 500;
@@ -51,18 +54,30 @@ function Setup({ pageId, onMade, onPick, onCancel }: { pageId: string | null; on
   const folders = useMemo(() => (list ?? []).filter((n) => n.kind === "folder" && !n.archived), [list]);
   const depth = (n: NoteSummary) => {
     let d = 0;
-    for (let p = n.parentId ? by.get(n.parentId) : undefined; p; p = p.parentId ? by.get(p.parentId) : undefined) d++;
+    const seen = new Set<string>();
+    for (let p = n.parentId ? by.get(n.parentId) : undefined; p && !seen.has(p.id); p = p.parentId ? by.get(p.parentId) : undefined) {
+      seen.add(p.id);
+      d++;
+    }
     return d;
   };
   const pathOf = (id: string | null) => {
     const out: string[] = [];
-    for (let p = id ? by.get(id) : undefined; p; p = p.parentId ? by.get(p.parentId) : undefined) out.unshift(display(p));
+    const seen = new Set<string>();
+    for (let p = id ? by.get(id) : undefined; p && !seen.has(p.id); p = p.parentId ? by.get(p.parentId) : undefined) {
+      seen.add(p.id);
+      out.unshift(display(p));
+    }
     return out.length ? out.join(" / ") : "Notebook";
   };
   // The page's own folder by default.
   const pageFolder = useMemo(() => {
     const page = pageId ? by.get(pageId) : undefined;
-    for (let p = page?.parentId ? by.get(page.parentId) : undefined; p; p = p.parentId ? by.get(p.parentId) : undefined) if (p.kind === "folder") return p.id;
+    const seen = new Set<string>();
+    for (let p = page?.parentId ? by.get(page.parentId) : undefined; p && !seen.has(p.id); p = p.parentId ? by.get(p.parentId) : undefined) {
+      seen.add(p.id);
+      if (p.kind === "folder") return p.id;
+    }
     return null;
   }, [by, pageId]);
   const where = folder === undefined ? pageFolder : folder;
@@ -207,7 +222,8 @@ export function useBoardNote(id: string | null) {
   return { note, change, flush, me: me.current };
 }
 
-function KanbanBlock({ node, updateAttributes, deleteNode, selected, extension }: NodeViewProps) {
+function KanbanBlock({ node, updateAttributes, deleteNode, selected, extension, editor }: NodeViewProps) {
+  const editable = editor.isEditable;
   const id = (node.attrs.id as string | null) || null;
   const opts = extension.options as KanbanEmbedOptions;
   const { note, change, flush } = useBoardNote(id);
@@ -215,28 +231,39 @@ function KanbanBlock({ node, updateAttributes, deleteNode, selected, extension }
   const [path, setPath] = useState("");
   useEffect(() => {
     if (!note || note === "missing") return;
+    let live = true;
     api.notes().then((l) => {
+      if (!live) return;
       const by = new Map(l.map((n) => [n.id, n]));
       const out: string[] = [];
-      for (let p = note.parentId ? by.get(note.parentId) : undefined; p; p = p.parentId ? by.get(p.parentId) : undefined) out.unshift(display(p));
+      const seen = new Set<string>();
+      for (let p = note.parentId ? by.get(note.parentId) : undefined; p && !seen.has(p.id); p = p.parentId ? by.get(p.parentId) : undefined) {
+        seen.add(p.id);
+        out.unshift(display(p));
+      }
       setPath(out.join(" / ") || "Notebook");
     }).catch(() => {});
+    return () => void (live = false);
   }, [note && note !== "missing" ? note.parentId : null]);
   // The board's name follows a rename, in the block too (exports and links use it).
   useEffect(() => {
-    if (note && note !== "missing" && note.title !== node.attrs.title) updateAttributes({ title: note.title });
-  }, [note && note !== "missing" ? note.title : null]);
+    if (editable && note && note !== "missing" && note.title !== node.attrs.title) updateAttributes({ title: note.title });
+  }, [editable, note && note !== "missing" ? note.title : null]);
   const title = note && note !== "missing" ? note.title.trim() || "Untitled board" : (node.attrs.title as string) || "Board";
   const links = opts.links() ?? noLinks;
   return (
     <NodeViewWrapper className={cn("kb-embed", selected && "is-on")}>
       {!id ? (
-        <Setup
-          pageId={opts.page()?.id ?? null}
-          onMade={(n) => (setFresh(true), updateAttributes({ id: n.id, title: n.title }))}
-          onPick={(n) => updateAttributes({ id: n.id, title: n.title })}
-          onCancel={() => deleteNode()}
-        />
+        editable ? (
+          <Setup
+            pageId={opts.page()?.id ?? null}
+            onMade={(n) => (setFresh(true), updateAttributes({ id: n.id, title: n.title }))}
+            onPick={(n) => updateAttributes({ id: n.id, title: n.title })}
+            onCancel={() => deleteNode()}
+          />
+        ) : (
+          <div className="kb-embed-empty" contentEditable={false}>Empty board.</div>
+        )
       ) : note === "missing" ? (
         <div className="kb-embed-empty" contentEditable={false}>This board was archived or deleted.</div>
       ) : note === null ? (
@@ -252,7 +279,7 @@ function KanbanBlock({ node, updateAttributes, deleteNode, selected, extension }
               <ArrowUpRight className="size-4" /> Open
             </button>
           </div>
-          <KanbanView boardId={note.id} boardTitle={title} board={note.board!} onChange={change} links={links} compact startAdding={fresh} />
+          <KanbanView boardId={note.id} boardTitle={title} board={note.board!} onChange={change} links={links} compact startAdding={editable && fresh} readOnly={!editable} renderEditor={opts.renderEditor} />
         </div>
       )}
     </NodeViewWrapper>

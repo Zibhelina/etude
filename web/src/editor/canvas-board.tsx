@@ -22,14 +22,25 @@ type Lib = typeof import("@excalidraw/excalidraw");
 let lib: Promise<Lib> | null = null;
 /** The Excalidraw module, loaded once (its stylesheet with it). */
 export function loadExcalidraw(): Promise<Lib> {
-  return (lib ??= Promise.all([import("@excalidraw/excalidraw"), import("@excalidraw/excalidraw/index.css")]).then(([m]) => m));
+  return (lib ??= Promise.all([import("@excalidraw/excalidraw"), import("@excalidraw/excalidraw/index.css")])
+    .then(([m]) => m)
+    .catch((err) => {
+      lib = null;
+      throw err;
+    }));
 }
 
 // Loaded by hand, not React.lazy: inside an editor block (a Tiptap node view portal) a lazy boundary could stay
 // on its fallback for good when the page re-rendered while the chunk arrived.
 type BoardType = typeof import("./canvas-excalidraw").default;
 let boardMod: Promise<BoardType> | null = null;
-const loadBoard = () => (boardMod ??= import("./canvas-excalidraw").then((m) => m.default));
+const loadBoard = () =>
+  (boardMod ??= import("./canvas-excalidraw")
+    .then((m) => m.default)
+    .catch((err) => {
+      boardMod = null;
+      throw err;
+    }));
 
 /** A media file as a data: URL (what Excalidraw wants for pictures). */
 async function dataUrlOf(media: string): Promise<string | null> {
@@ -133,9 +144,9 @@ export function CanvasBoard(props: CanvasBoardProps) {
   const [Board, setBoard] = useState<BoardType | null>(null);
   useEffect(() => {
     let live = true;
-    void loadExcalidraw();
-    loadBoard().then((B) => live && setBoard(() => B));
-    sceneForBoard(props.scene).then((d) => live && setData(d));
+    void loadExcalidraw().catch(() => {});
+    loadBoard().then((B) => live && setBoard(() => B), () => {});
+    sceneForBoard(props.scene).then((d) => live && setData(d), () => {});
     return () => void (live = false);
     // The scene is only read once: after that Excalidraw owns it and reports changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps

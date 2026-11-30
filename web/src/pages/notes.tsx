@@ -8,6 +8,8 @@ import { Archive, ArrowUpRight, Check, Code2, SquareKanban, RotateCw, ChevronRig
 import katex from "katex";
 import type { NoteLinkOptions, PageRef } from "@/editor/note-link";
 import { etudeFetch, isLocal } from "@/lib/transport";
+import { jsonFetch } from "@/lib/http";
+import { NoteSaver, type SaveHooks as SaverHooks, type SaveState } from "@/lib/note-saver";
 import { api, ApiError, isFsId, type FolderStamps, type ViewTarget, type ViewCommand, type CanvasScene, type KanbanBoard, type Note, type NoteDoc, type NoteLook, type NoteSummary } from "@/lib/api";
 import { BANNER_PRESETS } from "@/lib/banner";
 import { EMOJI_SUGGESTIONS } from "@/lib/deck-icons";
@@ -26,7 +28,7 @@ import { ArchivedList, KANBAN_CHANGED, KanbanView, kanbanChanged, latestBoard, t
 import { HtmlFrame, PdfDocument, uploadPdf } from "@/editor/note-embed";
 import { webChanged } from "@/editor/note-portal";
 import { AnyCodeEditor } from "@/components/live-editor";
-import { createFileEditor, fileLanguage, wrapsByDefault, type FileEditorHandle } from "@/editor/file-editor";
+import { createFileEditor, fileLanguage, type FileEditorHandle } from "@/editor/file-editor";
 import { createMarkdownFileEditor } from "@/editor/markdown-file";
 import { renderMarkdown } from "@/components/markdown";
 import { copyPath, diskPath, FolderSyncDialog, fsAncestors, fsParent, LocalMediaView, LocalOtherView, OpenFolderDialog } from "@/components/local-files";
@@ -42,7 +44,7 @@ import { EditedBy, PresenceDots, ShareBits, ShareCtx, ShareDialog, ShareInvites,
 import { openPresence, usePresencePoll } from "@/lib/presence";
 import { shareApi } from "@/lib/share";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu";
-import { registerNotesActions, setNotesPagesOpen, setNotesView, useNotesSlot, useNotesView } from "@/lib/sidebar-slot";
+import { registerNotesActions, setNotesPagesOpen, setNotesView, useNotesSlot } from "@/lib/sidebar-slot";
 import { NoteStart, StartTabIcon, isStartTab, newStartTab, startShortcut } from "@/components/note-start";
 import { reportView, setViewHandler } from "@/lib/view-remote";
 import { OPEN_NOTE_EVENT, type OpenNoteDetail } from "@/components/agent-rich";
@@ -57,216 +59,100 @@ import { useNoteTreeDrag, type Placement } from "@/components/note-tree-drag";
 import { useScreenLines } from "@/lib/screen";
 import { inAskPanel, tabShortcut } from "@/lib/tab-keys";
 import { WEB_HOME, WebLayer, WebPage, WebTabIcon, canWebTabs, focusAddress, isWebTab, linksInTabs, useWebSettings, useWebTabs, webBridge, webTabOfGuest, webTabs, webTitle } from "@/lib/web-tabs";
-import { activate, canSplitTo, dropPage, closeTab as closeLayoutTab, count, editGroup, findPane, focus as focusLayout, focusedPane, GROUP_COLORS, groupOf, isGroupColor, groupTabs, groupTint, isPinned, MAX_PANES, moveGroup, moveTab, newGroupId, nextZoom, normalizeLayout, openIn, openSplit, panes, paneZoom, pinTab, prune, rects, renameTab, setPaneZoom, setRatio, setTabIcon, single, tabToEnd, ungroup, ungroupTab, type GroupColor, type Layout, type LayoutNode, type PaneNode, type Rect, type Side, type TabDrop, type TabGroup } from "@/lib/note-layout";
+import { activate, dropPage, closeTab as closeLayoutTab, count, editGroup, findPane, focus as focusLayout, focusedPane, GROUP_COLORS, groupOf, isGroupColor, groupTabs, groupTint, isPinned, MAX_PANES, moveGroup, moveTab, newGroupId, nextZoom, openIn, openSplit, panes, paneZoom, pinTab, prune, rects, renameTab, setPaneZoom, setRatio, setTabIcon, tabToEnd, ungroup, ungroupTab, type GroupColor, type Layout, type LayoutNode, type PaneNode, type Rect, type Side, type TabDrop, type TabGroup } from "@/lib/note-layout";
 import { anchorAt, keepAnchor, ownZoom, PaneIdCtx, wheelFactor, zoomKey, type ZoomBy } from "@/lib/pane-zoom";
-import { canOpenWindows, isExtraWindow, openNewWindow, windowStore } from "@/lib/window-store";
+import { canOpenWindows, openNewWindow, windowStore } from "@/lib/window-store";
+import {
+  buildCrumbs,
+  buildTree,
+  diskRows,
+  display,
+  fallbackIcon,
+  GROUP_DRAG,
+  hitTabDrop,
+  isFile,
+  isFolder,
+  isKanban,
+  isMarkdownFile,
+  isWeb,
+  kindTag,
+  LAYOUT_KEY,
+  loadLayout,
+  loadOpenSet,
+  OPEN_KEY,
+  saveSource,
+  saveWrap,
+  sourceOf,
+  stampsDiffer,
+  wrapOf,
+  type Disk,
+  type PanelDrop,
+  type TabDragView,
+  type Tree,
+} from "./notes/helpers";
 
-const OPEN_KEY = "etude.notes.open";
-const TABS_KEY = "etude.notes.tabs";
 /** The open-page tabs, when two or more are open. They sit in the page's top bar, where the path would be. */
 const NoteTabsCtx = createContext<React.ReactNode>(null);
 /** The + that shows when you hover the top bar: a new page in a new tab. */
 const NotePlusCtx = createContext<React.ReactNode>(null);
 const SAVE_MS = 600;
 
-type Tree = Map<string | null, NoteSummary[]>;
-function treeOf(list: NoteSummary[]): Tree {
-  const t: Tree = new Map();
-  const ids = new Set(list.map((n) => n.id));
-  for (const n of list) {
-    const p = n.parentId && ids.has(n.parentId) ? n.parentId : null;
-    if (!t.has(p)) t.set(p, []);
-    t.get(p)!.push(n);
-  }
-  return t;
-}
-const display = (n: { title: string; kind?: string }) => n.title.trim() || (n.kind === "folder" ? "New folder" : n.kind === "canvas" ? "Untitled canvas" : n.kind === "pdf" ? "Untitled PDF" : n.kind === "file" ? "untitled.txt" : n.kind === "web" ? "Untitled web file" : n.kind === "kanban" ? "Untitled board" : "Untitled");
-/** A note's glyph when it has no icon of its own. */
-const fallbackIcon = (n: { kind?: string }) => (n.kind === "canvas" ? "🎨" : n.kind === "pdf" ? "📕" : n.kind === "web" ? "◈" : n.kind === "kanban" ? "▥" : "📄");
-const isFolder = (n: { kind?: string } | null | undefined) => n?.kind === "folder";
-const isFile = (n: { kind?: string } | null | undefined) => n?.kind === "file";
-/** The small grey tag after a name that isn't a plain page, as Obsidian marks PDF and CANVAS. A file's name already ends in its extension. */
-const kindTag = (n: { kind?: string }): string | null => (n.kind === "pdf" ? "PDF" : n.kind === "canvas" ? "CANVAS" : n.kind === "web" ? "WEB" : n.kind === "kanban" ? "KANBAN" : null);
-const isWeb = (n: { kind?: string } | null | undefined) => n?.kind === "web";
-const isKanban = (n: { kind?: string } | null | undefined) => n?.kind === "kanban";
-/** A Markdown file (in the collection or on disk): it opens in the live editor, not the code one. */
-const isMarkdownFile = (n: { title: string; local?: NoteSummary["local"] }) => /\.(md|markdown)$/i.test(n.local?.name ?? n.title);
-/** Folders on this computer as the tree's rows: each open folder, then what's inside every folder that was listed. */
-type Disk = { roots: NoteSummary[]; dirs: Record<string, NoteSummary[]> };
-function diskRows(d: Disk): NoteSummary[] {
-  const out: NoteSummary[] = [];
-  const walk = (rows: NoteSummary[]) => {
-    for (const r of rows) {
-      out.push(r);
-      const kids = d.dirs[r.id];
-      if (kids) walk(kids);
-    }
-  };
-  walk(d.roots);
-  return out;
-}
-const stampsDiffer = (a: FolderStamps | null, b: FolderStamps) => !a || a.roots !== b.roots || (a.synced ?? "") !== (b.synced ?? "") || (a.order ?? "") !== (b.order ?? "") || Object.keys(b.dirs).some((k) => a.dirs[k] !== b.dirs[k]);
-
 // ---------------------------------------------------------------- saving
 
-type SaveState = "saved" | "saving" | "error";
-
 type SavePatch = { title?: string; pageTitle?: string | null; doc?: NoteDoc; scene?: CanvasScene; content?: string; board?: KanbanBoard };
-type QueuedSave = { id: string; patch: SavePatch; tries?: number };
-/** A page's body edits carry the `updated` they started from; when someone else saved in between, `conflict` merges and saves instead. */
-type SaveHooks = {
-  base?(target: string): string | undefined;
-  conflict?(target: string, p: SavePatch): Promise<Note | null>;
-  /** The same for a file on this computer: the time on disk its text was read at, and what to do when the disk has moved on. */
-  fileBase?(target: string): string | undefined;
-  fileConflict?(target: string, p: SavePatch): Promise<Note | null>;
-};
-
-const isRetryableSaveError = (e: unknown) => !(e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 409 && e.status !== 429);
+type SaveHooks = SaverHooks<Note, SavePatch>;
 
 /** Keeps a page's edits and writes them a moment after the last one, or at once on flush. Only one write runs at a time so slow saves never collide with themselves. */
 function useSaver(id: string | null, onSaved: (n: Note, sent: SavePatch) => void, hooks?: React.MutableRefObject<SaveHooks>) {
-  const pending = useRef<QueuedSave | null>(null);
-  const handover = useRef<QueuedSave[]>([]);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const inFlight = useRef<Promise<void> | null>(null);
-  const activeTarget = useRef<string | null>(null);
   const [state, setState] = useState<SaveState>("saved");
-  const idRef = useRef(id);
   const saved = useRef(onSaved);
   saved.current = onSaved;
-  const pushHandover = (job: QueuedSave) => {
-    const i = handover.current.findIndex((x) => x.id === job.id);
-    if (i >= 0) handover.current[i] = { id: job.id, patch: { ...handover.current[i].patch, ...job.patch }, tries: 0 };
-    else handover.current.push(job);
-  };
-  const flush = useCallback(async () => {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = null;
-    if (inFlight.current) return inFlight.current;
-    if (!handover.current.length && !pending.current) return;
-    let stopPending = false;
-    const nextJob = (): QueuedSave | null => {
-      if (handover.current.length) return handover.current.shift()!;
-      if (!stopPending && pending.current && !timer.current) {
-        const j = pending.current;
-        pending.current = null;
-        return j;
-      }
-      return null;
-    };
-    const absorb = (target: string, p: SavePatch) => {
-      for (let i = 0; i < handover.current.length; ) {
-        if (handover.current[i].id === target) Object.assign(p, handover.current.splice(i, 1)[0].patch);
-        else i++;
-      }
-      if (pending.current?.id === target) {
-        Object.assign(p, pending.current.patch);
-        pending.current = null;
-        if (timer.current) {
-          clearTimeout(timer.current);
-          timer.current = null;
+  const saverRef = useRef<NoteSaver<Note, SavePatch> | null>(null);
+  if (!saverRef.current) {
+    saverRef.current = new NoteSaver<Note, SavePatch>({
+      debounceMs: SAVE_MS,
+      save: async (target, patch, opts) => {
+        // Use keepalive on unload/hide when payload fits safely under the browser 64 KiB keepalive cap.
+        if (opts?.keepalive && new TextEncoder().encode(JSON.stringify(patch)).byteLength < 56_000) {
+          const { res, data } = await jsonFetch<Note & { error?: string }>("PATCH", `/api/notes/${encodeURIComponent(target)}`, patch, { keepalive: true });
+          if (!res.ok) throw new ApiError(data?.error ?? res.statusText, res.status);
+          return data as Note;
         }
-      }
-    };
-    let run: Promise<void> | null = null;
-    run = (async () => {
-      const failed: QueuedSave[] = [];
-      let activeErr = false;
-      try {
-        let job: QueuedSave | null;
-        while ((job = nextJob())) {
-          const { id: target, patch: p } = job;
-          activeTarget.current = target;
-          if (target === idRef.current) setState("saving");
-          try {
-            const base = p.doc !== undefined ? hooks?.current.base?.(target) : p.content !== undefined ? hooks?.current.fileBase?.(target) : undefined;
-            let n: Note | null;
-            try {
-              n = await api.updateNote(target, base ? { ...p, base } : p);
-            } catch (e) {
-              const settle = p.doc !== undefined ? hooks?.current.conflict : p.content !== undefined ? hooks?.current.fileConflict : undefined;
-              if (!(e instanceof ApiError && e.status === 409 && settle)) throw e;
-              absorb(target, p);
-              n = await settle(target, p);
-            }
-            if (n) saved.current(n, p);
-          } catch (e) {
-            toast.error(`Couldn't save the page: ${(e as Error).message}`);
-            if (target === idRef.current) {
-              pending.current = { id: target, patch: { ...p, ...(pending.current?.id === target ? pending.current.patch : {}) } };
-              stopPending = true;
-              activeErr = true;
-              setState("error");
-            } else {
-              const tries = (job.tries ?? 0) + 1;
-              if (isRetryableSaveError(e) && tries < 3) failed.push({ id: target, patch: p, tries });
-            }
-          }
-        }
-        // Re-queue retryable background failures without wedging the active page; coalesce behind any newer edits.
-        for (const f of failed) {
-          const i = handover.current.findIndex((x) => x.id === f.id);
-          if (i >= 0) handover.current[i] = { id: f.id, patch: { ...f.patch, ...handover.current[i].patch }, tries: f.tries };
-          else handover.current.push(f);
-        }
-        if (!activeErr) setState(pending.current || handover.current.length ? "saving" : "saved");
-      } finally {
-        activeTarget.current = null;
-        if (inFlight.current === run) inFlight.current = null;
-      }
-    })();
-    inFlight.current = run;
-    return run;
-  }, []);
+        return api.updateNote(target, patch);
+      },
+      onSaved: (n, sent) => saved.current(n, sent),
+      onError: (e) => toast.error(`Couldn't save the page: ${(e as Error).message}`),
+      onStateChange: setState,
+      getHooks: () => hooks?.current,
+    });
+    saverRef.current.setTarget(id);
+  }
+  const saver = saverRef.current;
   // Switching pages: hand off what's left of the old one before moving to the new id.
   useEffect(() => {
-    if (idRef.current !== id) {
-      if (pending.current) {
-        pushHandover(pending.current);
-        pending.current = null;
-      }
-      idRef.current = id;
-      void flush();
-    }
-  }, [id, flush]);
+    saver.setTarget(id);
+  }, [id, saver]);
   useEffect(() => {
-    const h = () => void flush();
-    window.addEventListener("pagehide", h);
-    document.addEventListener("visibilitychange", h);
-    return () => {
-      window.removeEventListener("pagehide", h);
-      document.removeEventListener("visibilitychange", h);
-      void flush();
+    saver.revive();
+    const onPageHide = () => void saver.flush({ keepalive: true });
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") void saver.flush({ keepalive: true });
     };
-  }, [flush]);
-  const queue = useCallback(
-    (patch: SavePatch) => {
-      const target = idRef.current;
-      if (!target) return;
-      pending.current = pending.current?.id === target ? { id: target, patch: { ...pending.current.patch, ...patch } } : { id: target, patch };
-      setState("saving");
-      if (timer.current) clearTimeout(timer.current);
-      timer.current = setTimeout(() => void flush(), SAVE_MS);
-    },
-    [flush],
-  );
-  /** Edits typed and not yet written, or a write on its way. */
-  const busy = useCallback(() => !!pending.current || handover.current.length > 0 || !!timer.current || !!inFlight.current, []);
-  const has = useCallback((target: string) => activeTarget.current === target || pending.current?.id === target || handover.current.some((x) => x.id === target), []);
+    window.addEventListener("pagehide", onPageHide);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("pagehide", onPageHide);
+      document.removeEventListener("visibilitychange", onVisibility);
+      void saver.dispose();
+    };
+  }, [saver]);
+  const queue = useCallback((patch: SavePatch) => saver.queue(patch), [saver]);
+  const flush = useCallback(() => saver.flush(), [saver]);
+  const busy = useCallback(() => saver.busy(), [saver]);
+  const has = useCallback((target: string) => saver.has(target), [saver]);
+  const repending = useCallback((patch: SavePatch, target?: string) => saver.repending(patch, target), [saver]);
   // A new build of the app waits for this page's edits to be written before the window reloads.
   useEffect(() => holdReload(busy), [busy]);
-  /** Swap what's waiting to be written (after a merge put a newer page in the editor). */
-  const repending = useCallback((patch: SavePatch, target?: string) => {
-    if (pending.current && (!target || pending.current.id === target)) {
-      pending.current = { ...pending.current, patch: { ...pending.current.patch, ...patch } };
-    }
-    if (target) {
-      for (let i = 0; i < handover.current.length; i++) {
-        if (handover.current[i].id === target) handover.current[i] = { ...handover.current[i], patch: { ...handover.current[i].patch, ...patch } };
-      }
-    }
-  }, []);
   return { queue, flush, state, busy, has, repending };
 }
 
@@ -547,25 +433,42 @@ function CoverPicker({ onPick, onUpload, onRemove, hasCover }: { onPick(id: stri
 
 /** Drag the cover picture up or down to frame it; it saves when you let go. */
 function useCoverDrag(cover: NoteLook["cover"], onY: (y: number, done: boolean) => void) {
+  const cleanupRef = useRef<(() => void) | null>(null);
+  useEffect(() => () => cleanupRef.current?.(), []);
   return (e: React.PointerEvent<HTMLDivElement>) => {
     if (cover?.kind !== "image" || e.button !== 0) return;
     const el = e.currentTarget;
     const h = el.getBoundingClientRect().height;
+    if (h <= 0) return;
+    cleanupRef.current?.();
     const y0 = e.clientY;
     const start = cover.y;
-    el.setPointerCapture(e.pointerId);
+    try {
+      el.setPointerCapture(e.pointerId);
+    } catch {}
     let y = start;
+    const detach = () => {
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", up);
+      el.removeEventListener("pointercancel", cancel);
+      if (cleanupRef.current === detach) cleanupRef.current = null;
+    };
     const move = (ev: PointerEvent) => {
       y = Math.max(0, Math.min(100, start - ((ev.clientY - y0) / h) * 100));
       onY(y, false);
     };
     const up = () => {
-      el.removeEventListener("pointermove", move);
-      el.removeEventListener("pointerup", up);
+      detach();
       onY(y, true);
     };
+    const cancel = () => {
+      detach();
+      onY(start, false);
+    };
+    cleanupRef.current = detach;
     el.addEventListener("pointermove", move);
     el.addEventListener("pointerup", up);
+    el.addEventListener("pointercancel", cancel);
   };
 }
 
@@ -630,12 +533,7 @@ function PageView({ note, tree, all, onTitle, onPageTitle, onDoc, saveState, onP
     setT(note.title);
     onPageTitle(note.title);
   };
-  const crumbs = useMemo(() => {
-    const by = new Map(all.map((n) => [n.id, n]));
-    const out: NoteSummary[] = [];
-    for (let p = note.parentId ? by.get(note.parentId) : undefined; p; p = p.parentId ? by.get(p.parentId) : undefined) out.unshift(p);
-    return out;
-  }, [all, note.parentId]);
+  const crumbs = useMemo(() => buildCrumbs(all, note.parentId), [all, note.parentId]);
   const kids = tree.get(note.id) ?? [];
   const [icon, setIcon] = useState(note.icon);
   const [look, setLook] = useState<NoteLook>(note.look ?? {});
@@ -949,12 +847,7 @@ function CanvasView({ note, all, onScene, saveState, onPick }: {
   const t = note.title;
   const xapi = useRef<any>(null);
   const dark = useScheme() === "dark";
-  const crumbs = useMemo(() => {
-    const by = new Map(all.map((n) => [n.id, n]));
-    const out: NoteSummary[] = [];
-    for (let p = note.parentId ? by.get(note.parentId) : undefined; p; p = p.parentId ? by.get(p.parentId) : undefined) out.unshift(p);
-    return out;
-  }, [all, note.parentId]);
+  const crumbs = useMemo(() => buildCrumbs(all, note.parentId), [all, note.parentId]);
   const strip = useContext(NoteTabsCtx);
   const plus = useContext(NotePlusCtx);
   const ro = useReadOnly(note);
@@ -1018,12 +911,7 @@ function KanbanNoteView({ note, all, saveState, onPick, onTitle, onPageTitle, on
   const [filter, setFilter] = useState<KanbanFilter>({ q: "", labels: new Set(), due: false });
   const me = useRef(Math.random().toString(36).slice(2));
   const titleRef = useRef<HTMLInputElement>(null);
-  const crumbs = useMemo(() => {
-    const by = new Map(all.map((n) => [n.id, n]));
-    const out: NoteSummary[] = [];
-    for (let p = note.parentId ? by.get(note.parentId) : undefined; p; p = p.parentId ? by.get(p.parentId) : undefined) out.unshift(p);
-    return out;
-  }, [all, note.parentId]);
+  const crumbs = useMemo(() => buildCrumbs(all, note.parentId), [all, note.parentId]);
   useEffect(() => {
     if (!onDisk) setT(note.title);
     else if (document.activeElement !== titleRef.current) setT(note.local?.pageTitle ?? "");
@@ -1150,7 +1038,7 @@ function KanbanNoteView({ note, all, saveState, onPick, onTitle, onPageTitle, on
           <button type="button" className={cn("kb-chip", filter.due && "is-on")} style={{ ["--kc" as any]: "var(--kb-red)" }} onClick={() => setFilter((f) => ({ ...f, due: !f.due }))}>Due soon</button>
         </div>
       </div>
-      <KanbanView boardId={note.id} boardTitle={t} board={board} onChange={change} links={links} filter={filter} startAdding={!ro && !Object.keys(board.cards).length && !!note.title} readOnly={ro} />
+      <KanbanView boardId={note.id} boardTitle={t} board={board} onChange={change} links={links} filter={filter} startAdding={!ro && !Object.keys(board.cards).length && !!note.title} readOnly={ro} renderEditor={(p) => <NoteEditor {...p} />} />
     </article>
   );
 }
@@ -1161,12 +1049,7 @@ function KanbanNoteView({ note, all, saveState, onPick, onTitle, onPageTitle, on
 function PdfNoteView({ note, all, onPick }: { note: Note; all: NoteSummary[]; onPick(id: string): void }) {
   const url = useEtudeSrc(note.src ?? (note.file ? `/media/${note.file}` : null));
   const [ctl, setCtl] = useState<HTMLSpanElement | null>(null);
-  const crumbs = useMemo(() => {
-    const by = new Map(all.map((n) => [n.id, n]));
-    const out: NoteSummary[] = [];
-    for (let p = note.parentId ? by.get(note.parentId) : undefined; p; p = p.parentId ? by.get(p.parentId) : undefined) out.unshift(p);
-    return out;
-  }, [all, note.parentId]);
+  const crumbs = useMemo(() => buildCrumbs(all, note.parentId), [all, note.parentId]);
   const strip = useContext(NoteTabsCtx);
   const plus = useContext(NotePlusCtx);
   return (
@@ -1206,42 +1089,6 @@ function PdfNoteView({ note, all, onPick }: { note: Note; all: NoteSummary[]; on
 }
 
 // ---------------------------------------------------------------- a file
-
-const WRAP_KEY = "etude.notes.wrap";
-/** Per-file wrap choice; files without one wrap when they read like prose (.tex, .txt). */
-function wrapOf(id: string, name: string): boolean {
-  try {
-    const v = (JSON.parse(localStorage.getItem(WRAP_KEY) ?? "{}") as Record<string, boolean>)[id];
-    if (typeof v === "boolean") return v;
-  } catch {}
-  // Phones wrap everything by default: sideways scrolling on a narrow screen loses the line.
-  return wrapsByDefault(name) || matchMedia("(max-width: 767px)").matches;
-}
-function saveWrap(id: string, on: boolean) {
-  try {
-    const m = JSON.parse(localStorage.getItem(WRAP_KEY) ?? "{}") as Record<string, boolean>;
-    m[id] = on;
-    localStorage.setItem(WRAP_KEY, JSON.stringify(m));
-  } catch {}
-}
-
-const SOURCE_KEY = "etude.notes.mdSource";
-/** Markdown files shown as their raw text instead of the live preview (a choice per file). */
-function sourceOf(id: string): boolean {
-  try {
-    return (JSON.parse(localStorage.getItem(SOURCE_KEY) ?? "{}") as Record<string, boolean>)[id] === true;
-  } catch {
-    return false;
-  }
-}
-function saveSource(id: string, on: boolean) {
-  try {
-    const m = JSON.parse(localStorage.getItem(SOURCE_KEY) ?? "{}") as Record<string, boolean>;
-    if (on) m[id] = true;
-    else delete m[id];
-    localStorage.setItem(SOURCE_KEY, JSON.stringify(m));
-  } catch {}
-}
 
 /** A link in a Markdown file that was clicked: a [[name]], or the address or path of a [text](link). */
 type FileLink = { kind: "wiki" | "href"; target: string };
@@ -1285,12 +1132,7 @@ function FileView({ note, all, onTitle, onContent, saveState, onPick, onSave, on
   titleRef.current = mdExt ? t.slice(0, -mdExt.length) : t;
   const extRef = useRef(mdExt);
   extRef.current = mdExt;
-  const crumbs = useMemo(() => {
-    const by = new Map(all.map((n) => [n.id, n]));
-    const out: NoteSummary[] = [];
-    for (let p = note.parentId ? by.get(note.parentId) : undefined; p; p = p.parentId ? by.get(p.parentId) : undefined) out.unshift(p);
-    return out;
-  }, [all, note.parentId]);
+  const crumbs = useMemo(() => buildCrumbs(all, note.parentId), [all, note.parentId]);
   const strip = useContext(NoteTabsCtx);
   const plus = useContext(NotePlusCtx);
   const ro = useReadOnly(note) || !!note.local?.locked;
@@ -1446,12 +1288,7 @@ function WebNoteView({ note, all, saveState, onPick, onContent, onBack }: {
   const [shown, setShown] = useState(html);
   const [code, setCode] = useState(() => localStorage.getItem("etude.web.code") === "1");
   const [run, setRun] = useState(0);
-  const crumbs = useMemo(() => {
-    const by = new Map(all.map((n) => [n.id, n]));
-    const out: NoteSummary[] = [];
-    for (let p = note.parentId ? by.get(note.parentId) : undefined; p; p = p.parentId ? by.get(p.parentId) : undefined) out.unshift(p);
-    return out;
-  }, [all, note.parentId]);
+  const crumbs = useMemo(() => buildCrumbs(all, note.parentId), [all, note.parentId]);
   const strip = useContext(NoteTabsCtx);
   const plus = useContext(NotePlusCtx);
   // It follows the code after a short pause, so it doesn't restart on every key.
@@ -2173,11 +2010,7 @@ function NotePane({ pane, noteId, ctx, focused, zoom, strip, plus }: {
       pages: (q: string): PageRef[] => {
         const all = ctx.listRef.current ?? [];
         const by = new Map(all.map((n) => [n.id, n]));
-        const path = (n: NoteSummary) => {
-          const out: string[] = [];
-          for (let p = n.parentId ? by.get(n.parentId) : undefined; p; p = p.parentId ? by.get(p.parentId) : undefined) out.unshift(display(p));
-          return out.join(" › ");
-        };
+        const path = (n: NoteSummary) => buildCrumbs(by, n.parentId).map(display).join(" › ");
         const ql = q.toLowerCase();
         const hits = ql
           ? all.filter((n) => n.title.toLowerCase().includes(ql)).sort((a, b) => Number(!a.title.toLowerCase().startsWith(ql)) - Number(!b.title.toLowerCase().startsWith(ql)) || a.title.length - b.title.length)
@@ -2489,111 +2322,10 @@ function ChatPage({ id, strip, plus, onFocus }: { id: string; strip: React.React
   );
 }
 
-// ---------------------------------------------------------------- dragging tabs
-
-/** Where a dragged chat can also go: back to the side panel. */
-type PanelDrop = "panel";
-type TabDragView = { pane: string; note: string; label: string; x: number; y: number; drop: TabDrop | PanelDrop | null; zone: Rect | null; line: Rect | null; /** The colour of the group it would join. */ tint?: string; /** That group, to light its label. */ into?: string };
-/** What's dragged when it's a whole group: its label stands for it. */
-const GROUP_DRAG = "group:";
-
-/** The part of a pane you can see, in viewport pixels: its own box when split (it scrolls inside), the window otherwise. */
-function visibleRect(el: Element): Rect {
-  const r = (el.closest(".is-multi .note-pane-box") ?? el).getBoundingClientRect();
-  const top = Math.max(r.top, 0);
-  const bottom = Math.min(r.bottom, window.innerHeight);
-  return { x: r.left, y: top, w: r.width, h: Math.max(0, bottom - top) };
-}
-
-/** Where a tab dragged from `from` would land under the pointer, and what to draw for it. */
-function hitTabDrop(l: Layout, from: string | null, note: string, x: number, y: number): Pick<TabDragView, "drop" | "zone" | "line" | "tint" | "into"> {
-  const none = { drop: null, zone: null, line: null };
-  const el = document.elementFromPoint(x, y);
-  // A chat's tab over the side panel: it goes back there.
-  const sidePanel = from && isChatTab(note) ? el?.closest<HTMLElement>("[data-agent-panel]") : null;
-  if (sidePanel) {
-    const r = sidePanel.getBoundingClientRect();
-    return { drop: "panel", zone: { x: r.left + 6, y: r.top + 6, w: r.width - 12, h: r.height - 12 }, line: null };
-  }
-  const paneEl = el?.closest<HTMLElement>("[data-pane]");
-  const pid = paneEl?.dataset.pane;
-  if (!paneEl || !pid || !findPane(l.root, pid)) return none;
-  // Over a pane's top bar: among its tabs, before the one whose middle is right of the pointer.
-  const bar = el!.closest(".note-topbar");
-  if (bar && paneEl.contains(bar)) {
-    // A whole group being dragged: its own tabs don't count as places to land.
-    const whole = note.startsWith(GROUP_DRAG) ? note.slice(GROUP_DRAG.length) : null;
-    const tabs = [...paneEl.querySelectorAll<HTMLElement>(".note-tab[data-tab]")].filter((t) => t.dataset.tab !== note && !(whole && t.dataset.inGroup === whole));
-    const groups = findPane(l.root, pid)?.groups ?? [];
-    // What a tab can land in front of: the tabs in view, and the label of a folded group (standing for its
-    // hidden tabs), in the order they sit.
-    const spots = [...paneEl.querySelectorAll<HTMLElement>(".note-tab[data-tab], .note-tab-group.is-folded[data-tab-group]")]
-      .map((el) => ({ el, tab: el.dataset.tab ?? groups.find((g) => g.id === el.dataset.tabGroup && g.id !== whole)?.tabs.find((t) => t !== note) }))
-      .filter((sp): sp is { el: HTMLElement; tab: string } => !!sp.tab && sp.tab !== note && !(whole && sp.el.dataset.inGroup === whole));
-    const nextSpot = spots.find((sp) => {
-      const r = sp.el.getBoundingClientRect();
-      return r.left + r.width / 2 > x;
-    });
-    const next = nextSpot ? { dataset: { tab: nextSpot.tab } } : undefined;
-    const br = bar.getBoundingClientRect();
-    const ref = nextSpot?.el ?? spots[spots.length - 1]?.el;
-    const lx = ref ? (nextSpot ? ref.getBoundingClientRect().left - 2 : ref.getBoundingClientRect().right + 1) : br.left + 16;
-    const line = { x: lx, y: br.top + 8, w: 2, h: br.height - 16 };
-    if (whole) return { drop: { pane: pid, before: next?.dataset.tab ?? null }, zone: null, line };
-    // On a group's label: it joins, after the group's last tab (the only way into a folded one).
-    const chip = el!.closest<HTMLElement>("[data-tab-group]");
-    const onChip = chip && paneEl.contains(chip) ? groups.find((g) => g.id === chip.dataset.tabGroup) : undefined;
-    if (onChip) {
-      const cr = chip!.getBoundingClientRect();
-      const last = onChip.collapsed ? null : paneEl.querySelector<HTMLElement>(`.note-tab[data-tab="${CSS.escape(onChip.tabs.filter((t) => t !== note).at(-1) ?? "")}"]`);
-      return { drop: { pane: pid, before: null, group: onChip.id }, zone: null, line: { ...line, x: (last?.getBoundingClientRect().right ?? cr.right) + 1 }, tint: groupTint(onChip.color), into: onChip.id };
-    }
-    // On a tab: it lands beside it, in that tab's group (or in none).
-    const over = tabs.find((t) => {
-      const r = t.getBoundingClientRect();
-      return x >= r.left && x <= r.right;
-    });
-    // Beside a folded group's label (not on it): it lands next to the group, outside it.
-    if (!over) return { drop: { pane: pid, before: next?.dataset.tab ?? null, ...(nextSpot && !nextSpot.el.dataset.tab ? { group: null } : {}) }, zone: null, line };
-    const g = groups.find((x) => x.id === over.dataset.inGroup);
-    return { drop: { pane: pid, before: next?.dataset.tab ?? null, group: g?.id ?? null }, zone: null, line, ...(g ? { tint: groupTint(g.color), into: g.id } : {}) };
-  }
-  // Over the page: near an edge splits that side; the middle of another pane joins its tabs.
-  const R = visibleRect(paneEl);
-  if (R.w < 40 || R.h < 40) return none;
-  const fx = (x - R.x) / R.w;
-  const fy = (y - R.y) / R.h;
-  const edges: [Side, number][] = [["left", fx], ["right", 1 - fx], ["top", fy], ["bottom", 1 - fy]];
-  const [side, d] = edges.reduce((a, b) => (b[1] < a[1] ? b : a));
-  const inset = (z: Rect): Rect => ({ x: z.x + 6, y: z.y + 6, w: z.w - 12, h: z.h - 12 });
-  // A page from the sidebar that's already open somewhere drags like that tab.
-  const owner = from ?? panes(l.root).find((p) => p.tabs.includes(note))?.id ?? null;
-  const splittable = owner ? canSplitTo(l, owner, note, pid) : count(l.root) < MAX_PANES;
-  if (d < 0.32 && splittable) {
-    const zone = side === "left" ? { ...R, w: R.w / 2 } : side === "right" ? { ...R, x: R.x + R.w / 2, w: R.w / 2 } : side === "top" ? { ...R, h: R.h / 2 } : { ...R, y: R.y + R.h / 2, h: R.h / 2 };
-    return { drop: { pane: pid, side }, zone: inset(zone), line: null };
-  }
-  if (pid !== owner) return { drop: { pane: pid, before: null }, zone: inset(R), line: null };
-  return none;
-}
-
 // ---------------------------------------------------------------- the screen
 
-const LAYOUT_KEY = "etude.notes.layout";
 /** The page whose place in the tree was last shown; kept outside the screen so coming back doesn't unfold it again. */
 let revealedPage: string | null = null;
-function loadLayout(): Layout {
-  try {
-    const v = normalizeLayout(JSON.parse(windowStore.get(LAYOUT_KEY) ?? "null"));
-    if (v) return v;
-  } catch {}
-  // Before split view the tabs were one list.
-  try {
-    const old = isExtraWindow() ? [] : JSON.parse(localStorage.getItem(TABS_KEY) ?? "[]");
-    if (Array.isArray(old)) return single(old.filter((x) => typeof x === "string"));
-  } catch {}
-  return single([]);
-}
 
 export function NotesPage({ id, route = null, active = true }: { id: string | null; /** A screen's route (Library, Browse…) the window's address is on, shown in a tab. */ route?: string | null; active?: boolean }) {
   const routeRef = useRef(route);
@@ -2612,10 +2344,10 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
   // Starting or stopping Sync for a folder on this computer.
   const [syncAsk, setSyncAsk] = useState<{ kind: "on" | "off"; id: string; name: string } | null>(null);
   const list = useMemo(() => (dbList ? [...dbList, ...diskRows(disk)] : null), [dbList, disk]);
-  const [open, setOpenSet] = useState<Set<string>>(() => new Set(JSON.parse(localStorage.getItem(OPEN_KEY) ?? "[]")));
+  const [open, setOpenSet] = useState<Set<string>>(loadOpenSet);
   const openRef = useRef(open);
   openRef.current = open;
-  const tree = useMemo(() => treeOf(list ?? []), [list]);
+  const tree = useMemo(() => buildTree(list ?? []), [list]);
   const [renaming, setRenaming] = useState<string | null>(null);
   // New file asks for its name first: undefined = closed, otherwise the parent it goes in.
   const [newFileIn, setNewFileIn] = useState<string | null | undefined>(undefined);
@@ -3005,8 +2737,7 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
     const by = new Map(list.map((n) => [n.id, n]));
     if (!by.has(current)) return;
     revealedPage = current;
-    const up: string[] = [];
-    for (let p = by.get(current)?.parentId; p; p = by.get(p)?.parentId ?? null) up.push(p);
+    const up = buildCrumbs(by, by.get(current)?.parentId).map((p) => p.id);
     if (up.some((u) => !open.has(u))) for (const u of up) setOpen(u, true);
   }, [current, list]);
 
@@ -3224,12 +2955,30 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
     closeTabIn(pane, tid);
     chatToPanel(chat);
   };
+  const tabDragCleanupRef = useRef<(() => void) | null>(null);
+  const splitResizeCleanupRef = useRef<(() => void) | null>(null);
+  useEffect(
+    () => () => {
+      tabDragCleanupRef.current?.();
+      splitResizeCleanupRef.current?.();
+    },
+    [],
+  );
   /** Follows the pointer with a tab (one of a pane's, or a chat's from the side panel) until it's dropped. */
   const runTabDrag = (pane: string | null, note: string, label: string, e: { clientX: number; clientY: number }, apply: (drop: TabDrop | PanelDrop) => void) => {
+    tabDragCleanupRef.current?.();
     const sx = e.clientX;
     const sy = e.clientY;
     let on = false;
     let hit: Pick<TabDragView, "drop" | "zone" | "line" | "tint" | "into"> = { drop: null, zone: null, line: null };
+    const detach = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", cancel);
+      window.removeEventListener("keydown", key, true);
+      document.body.classList.remove("note-tab-dragging");
+      if (tabDragCleanupRef.current === detach) tabDragCleanupRef.current = null;
+    };
     const move = (ev: PointerEvent) => {
       if (!on) {
         if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 5) return;
@@ -3240,11 +2989,7 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
       setTabDrag({ pane: pane ?? "", note, label, x: ev.clientX, y: ev.clientY, tint: undefined, into: undefined, ...hit });
     };
     const end = (ok: boolean) => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
-      window.removeEventListener("pointercancel", cancel);
-      window.removeEventListener("keydown", key, true);
-      document.body.classList.remove("note-tab-dragging");
+      detach();
       setTabDrag(null);
       if (!on) return;
       dragEnded.current = performance.now();
@@ -3259,6 +3004,7 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
       ev.stopPropagation();
       end(false);
     };
+    tabDragCleanupRef.current = detach;
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
     window.addEventListener("pointercancel", cancel);
@@ -3307,9 +3053,12 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
   const startResize = (bar: { path: string; dir: "row" | "col"; x: number; y: number; w: number; h: number }, e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 || !area.current) return;
     e.preventDefault();
+    splitResizeCleanupRef.current?.();
     const C = area.current.getBoundingClientRect();
     const el = e.currentTarget;
-    el.setPointerCapture(e.pointerId);
+    try {
+      el.setPointerCapture(e.pointerId);
+    } catch {}
     el.dataset.on = "";
     document.body.classList.add("note-split-resizing", bar.dir === "row" ? "is-row" : "is-col");
     const size = bar.dir === "row" ? bar.w * C.width : bar.h * C.height;
@@ -3325,7 +3074,9 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
       el.removeEventListener("pointercancel", up);
       delete el.dataset.on;
       document.body.classList.remove("note-split-resizing", "is-row", "is-col");
+      if (splitResizeCleanupRef.current === up) splitResizeCleanupRef.current = null;
     };
+    splitResizeCleanupRef.current = up;
     el.addEventListener("pointermove", move);
     el.addEventListener("pointerup", up);
     el.addEventListener("pointercancel", up);
@@ -3520,10 +3271,7 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
   /** The picked pages without the ones inside another picked page (those go along with their parent), in tree order. */
   const outermost = useCallback((): string[] => {
     const by = new Map((listRef.current ?? []).map((n) => [n.id, n]));
-    const inPicked = (id: string) => {
-      for (let p = by.get(id)?.parentId ?? null; p; p = by.get(p)?.parentId ?? null) if (picked.has(p)) return true;
-      return false;
-    };
+    const inPicked = (id: string) => buildCrumbs(by, by.get(id)?.parentId).some((p) => picked.has(p.id));
     return (listRef.current ?? []).filter((n) => picked.has(n.id) && !inPicked(n.id)).map((n) => n.id);
   }, [picked]);
   const pickedRef = useRef(outermost);
@@ -4069,32 +3817,8 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
     pick(pid, tab);
     navigate(`/notes?id=${encodeURIComponent(pid)}`);
   };
-  // The chats, in the same sidebar: the chat in front of the focused pane, and opening one the way a page opens.
-  const dockNow = useDock();
-  const frontTab = findPane(layout.root, layout.focus)?.active ?? null;
-  const frontChat = isChatTab(frontTab) ? chatKey(frontTab) : null;
-  const frontConv = frontChat ? (dockNow.chats.find((c) => c.key === frontChat)?.conv ?? null) : null;
   // The sidebar always shows the pages now; the chats live on the Agents screen and in each chat's own list.
   useEffect(() => setNotesView("pages"), []);
-  /** A chat in a tab: the tab that has it comes forward, else the chat in front changes to it, else a new tab. */
-  const openChat = (conv: string | null, how: "here" | "new" = "here", withProfile?: string) => {
-    if (!active) navigate("/notes");
-    const l = layoutRef.current;
-    if (conv) {
-      const key = dockState().chats.find((c) => c.conv === conv)?.key;
-      const owner = key && panes(l.root).find((p) => p.tabs.includes(chatTabId(key)));
-      if (key && owner) return setLayout((x) => focusLayout(activate(x, owner.id, chatTabId(key)), owner.id));
-    }
-    const front = findPane(l.root, l.focus)?.active;
-    if (how === "here" && isChatTab(front)) {
-      requestChat(chatKey(front), withProfile ? { with: withProfile } : { open: conv });
-      return;
-    }
-    const key = Math.random().toString(36).slice(2, 9);
-    dock.add({ key, conv });
-    if (withProfile) requestChat(key, { with: withProfile });
-    setLayout((x) => focusLayout(openIn(x, x.focus, chatTabId(key), "new"), x.focus));
-  };
   // The sidebar's screens: a plain click goes there in the tab in front; Ctrl/⌘-click, a middle click or its menu
   // open it in a new tab or in a pane to the side. Agents opens a fresh blank chat tab.
   const openScreenRef = useRef<(route: string, how: ScreenOpen) => void>(() => {});

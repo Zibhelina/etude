@@ -89,7 +89,10 @@ export const NoteFind = Extension.create({
 });
 
 const findState = (s: EditorState) => key.getState(s)!;
-const setFind = (editor: Editor, meta: FindMeta) => editor.view.dispatch(editor.state.tr.setMeta(key, meta).setMeta("addToHistory", false));
+const setFind = (editor: Editor, meta: FindMeta) => {
+  if (editor.isDestroyed) return;
+  editor.view.dispatch(editor.state.tr.setMeta(key, meta).setMeta("addToHistory", false));
+};
 
 /** The match swapped for `text`, keeping the formatting its first letter had. */
 function replaceHit(editor: Editor, tr: import("@tiptap/pm/state").Transaction, h: Hit, text: string) {
@@ -155,7 +158,7 @@ export function FindBar({ editor, dock, mode, ask, onClose }: {
   useEffect(() => void (lastQuery = query), [query]);
   useEffect(() => void (lastReplacement = replacement), [replacement]);
 
-  const show = () => requestAnimationFrame(() => editor.view.dom.querySelector(".note-find-hit.is-current")?.scrollIntoView({ block: "center" }));
+  const show = () => requestAnimationFrame(() => !editor.isDestroyed && editor.view.dom.querySelector(".note-find-hit.is-current")?.scrollIntoView({ block: "center" }));
   const go = (step: number) => {
     if (!s.hits.length) return;
     setFind(editor, { index: s.index + step });

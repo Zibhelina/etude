@@ -28,7 +28,7 @@ import { Details, DetailsContent } from "@tiptap/extension-details";
 import { NoteDetailsSummary, ToggleTurn } from "./note-toggle";
 import FileHandler from "@tiptap/extension-file-handler";
 import { api } from "@/lib/api";
-import { localBlobUrl, ownPath } from "@/lib/local-url";
+import { acquireBlobUrl, ownPath } from "@/lib/local-url";
 import { isLocal } from "@/lib/transport";
 import { toast } from "sonner";
 
@@ -37,8 +37,10 @@ const IMAGE_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp", "imag
 /** Stores pasted or dropped pictures in the collection's media and puts them in the page. */
 async function insertImages(editor: Editor, files: File[], pos?: number) {
   for (const f of files) {
+    if (editor.isDestroyed) return;
     try {
       const m = await api.uploadMedia(f);
+      if (editor.isDestroyed) return;
       const node = { type: "image", attrs: { src: m.url, alt: f.name.replace(/\.[^.]+$/, "") } };
       if (pos === undefined) editor.chain().focus().insertContent(node).run();
       else editor.chain().focus().insertContentAt(pos, node).run();
@@ -59,7 +61,7 @@ import { BlockSelection } from "./note-blocksel";
 import { AlignButton, BlockMenu, StyleButton } from "./note-format";
 import { TableControls } from "./note-table-ui";
 import { NotePresence } from "./note-presence";
-import { SlashCommand } from "./slash-menu";
+import { SlashCommand, type NoteImagesDetail } from "./slash-menu";
 import { languageName } from "./highlight";
 import { dropEmptyText } from "../../../src/core/doc-clean.ts";
 import type { NoteDoc } from "@/lib/api";
@@ -150,7 +152,7 @@ function CodeBlockView({ node, updateAttributes, editor, getPos }: NodeViewProps
     };
     editor.view.dom.addEventListener("etude:run-code", on);
     return () => editor.view.dom.removeEventListener("etude:run-code", on);
-  }, [runs, editor, getPos, node, run]);
+  }, [runs, editor, getPos, node, run.start]);
 
   const rendered = useMemo(
     () => (pseudo && !pseudoEditing ? renderPseudocodeHtml(code, renderPseudoMath) : null),
@@ -221,7 +223,7 @@ function CodeBlockView({ node, updateAttributes, editor, getPos }: NodeViewProps
             }}
           />
         ) : (
-          <button type="button" onClick={() => setEdit(true)}>{lang ? languageName(lang) : "Plain text"}</button>
+          <button type="button" onClick={() => editor.isEditable && setEdit(true)}>{lang ? languageName(lang) : "Plain text"}</button>
         )}
       </div>
       {runs && (
@@ -342,7 +344,7 @@ function useCodeRun() {
     [],
   );
   useEffect(() => () => stopRef.current?.(), []);
-  return { state, ...api };
+  return useMemo(() => ({ state, ...api }), [state, api]);
 }
 
 function RunOutput({ state, onClear }: { state: RunState; onClear(): void }) {
@@ -377,20 +379,32 @@ function RunOutput({ state, onClear }: { state: RunState; onClear(): void }) {
 function imageView({ node }: { node: { type: unknown; attrs: Record<string, any> } }) {
   const img = document.createElement("img");
   let shown: string | null = null;
+  let held: { release: () => void } | null = null;
+  const release = () => {
+    held?.release();
+    held = null;
+  };
   const set = (attrs: Record<string, any>) => {
     for (const k of ["alt", "title", "width", "height"]) attrs[k] == null ? img.removeAttribute(k) : img.setAttribute(k, String(attrs[k]));
     const src = (attrs.src as string | null) ?? null;
     if (src === shown) return;
     shown = src;
+    release();
     const own = isLocal() ? ownPath(src) : null;
     if (!own) return void (src ? img.setAttribute("src", src) : img.removeAttribute("src"));
     img.removeAttribute("src");
-    localBlobUrl(own).then((u) => shown === src && img.setAttribute("src", u), () => {});
+    const handle = acquireBlobUrl(own);
+    held = handle;
+    handle.promise.then((u) => shown === src && img.setAttribute("src", u), () => {});
   };
   set(node.attrs);
   return {
     dom: img,
     update: (n: { type: unknown; attrs: Record<string, any> }) => n.type === node.type && (set(n.attrs), true),
+    destroy: () => {
+      shown = null;
+      release();
+    },
   };
 }
 
@@ -560,7 +574,11 @@ export function NoteEditor({ doc, onChange, editorRef, onEscapeUp, links, page, 
       NoteCard.configure({ page: () => pageRef.current ?? null }),
       CanvasEmbed.configure({ page: () => pageRef.current ?? null }),
       Portal.configure({ page: () => pageRef.current ?? null }),
-      KanbanEmbed.configure({ page: () => pageRef.current ?? null, links: () => linkRef.current ?? null }),
+      KanbanEmbed.configure({
+        page: () => pageRef.current ?? null,
+        links: () => linkRef.current ?? null,
+        renderEditor: (p) => <NoteEditor {...p} />,
+      }),
       ...NoteEmbeds,
       NoteFind,
       Callout,
@@ -694,9 +712,14 @@ export function NoteEditor({ doc, onChange, editorRef, onEscapeUp, links, page, 
       change.current(e.getJSON() as NoteDoc);
     },
   });
-  // "/" → Image picks files outside the editor; they come back here.
+  // "/" → Image picks files outside the editor; only the editor that opened the picker inserts them.
   useEffect(() => {
-    const h = (ev: Event) => editor && void insertImages(editor, (ev as CustomEvent<File[]>).detail);
+    if (!editor) return;
+    const h = (ev: Event) => {
+      const detail = (ev as CustomEvent<NoteImagesDetail>).detail;
+      if (!detail || detail.editor !== editor || !editor.isEditable || editor.isDestroyed) return;
+      void insertImages(editor, detail.files);
+    };
     window.addEventListener("etude:note-images", h);
     return () => window.removeEventListener("etude:note-images", h);
   }, [editor]);

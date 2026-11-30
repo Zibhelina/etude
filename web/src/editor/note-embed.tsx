@@ -110,7 +110,7 @@ function useFrameDoc(html: string, key: number, head = "") {
       live = false;
       clearTimeout(t);
     };
-  }, [html, key]);
+  }, [html, key, head]);
   return url;
 }
 
@@ -302,23 +302,27 @@ export function WidgetFrame({ room, html, run, height, title }: { room: WidgetRo
   );
 }
 
-function HtmlView({ node, updateAttributes, deleteNode, selected }: NodeViewProps) {
+function HtmlView({ node, updateAttributes, deleteNode, selected, editor }: NodeViewProps) {
+  const editable = editor.isEditable;
   const saved = String(node.attrs.html ?? "");
-  const [editing, setEditing] = useState(!saved.trim());
+  const [editing, setEditing] = useState(() => editable && !saved.trim());
   const [draft, setDraft] = useState(saved || STARTER);
   const [shown, setShown] = useState(saved || STARTER);
   const [run, setRun] = useState(0);
-  const rs = useResizable(node.attrs, (a) => updateAttributes(a));
+  const rs = useResizable(node.attrs, (a) => editable && updateAttributes(a));
   const room = useWidgetRoom(rs.box, `${shown}${run}`, editing);
+  useEffect(() => {
+    if (!editable) setEditing(false);
+  }, [editable]);
   // While editing, the preview follows the code after a short pause; the page keeps it once you stop typing.
   useEffect(() => {
-    if (draft === shown) return;
+    if (!editable || draft === shown) return;
     const t = setTimeout(() => {
       setShown(draft);
       updateAttributes({ html: draft });
     }, 450);
     return () => clearTimeout(t);
-  }, [draft, shown, updateAttributes]);
+  }, [editable, draft, shown, updateAttributes]);
   useEffect(() => {
     if (saved && saved !== shown && !editing) (setShown(saved), setDraft(saved));
   }, [saved]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -334,17 +338,17 @@ function HtmlView({ node, updateAttributes, deleteNode, selected }: NodeViewProp
             <RotateCw className="size-3.5" />
           </button>
           <FullButton room={room} />
-          <button type="button" onClick={() => setEditing((x) => !x)} className="note-cards-btn">{editing ? "Done" : "Edit"}</button>
-          <button type="button" onClick={() => deleteNode()} className="note-cards-btn" title="Remove">✕</button>
+          {editable && <button type="button" onClick={() => setEditing((x) => !x)} className="note-cards-btn">{editing ? "Done" : "Edit"}</button>}
+          {editable && <button type="button" onClick={() => deleteNode()} className="note-cards-btn" title="Remove">✕</button>}
         </span>
       </div>
-      {editing && (
+      {editing && editable && (
         <div className="note-embed-code" contentEditable={false} onKeyDown={(e) => e.stopPropagation()} onPaste={(e) => e.stopPropagation()}>
           <AnyCodeEditor value={draft} onChange={setDraft} language="html" minLines={8} className="px-1 py-1" />
         </div>
       )}
       <WidgetFrame room={room} html={shown} run={run} height={rs.height} title="HTML block" />
-      {rs.handles}
+      {editable && rs.handles}
     </NodeViewWrapper>
   );
 }
@@ -427,35 +431,40 @@ async function upload(f: File, want: "video" | "document"): Promise<{ url: strin
   }
 }
 
-function VideoView({ node, updateAttributes, deleteNode, selected }: NodeViewProps) {
+function VideoView({ node, updateAttributes, deleteNode, selected, editor }: NodeViewProps) {
+  const editable = editor.isEditable;
   const src = (node.attrs.src as string | null) ?? null;
   const player = src ? videoPlayer(src) : null;
   const file = src && !player && /^\/media\/files\//.test(src) ? src : null;
   const local = useEtudeSrc(file);
   // Only the width: a video keeps its own shape.
-  const rs = useResizable(node.attrs, (a) => a.width !== undefined && updateAttributes({ width: a.width }));
+  const rs = useResizable(node.attrs, (a) => editable && a.width !== undefined && updateAttributes({ width: a.width }));
   return (
     <NodeViewWrapper ref={rs.box} className={cn("note-embed note-video-box", selected && "is-on", rs.resizing && "is-resizing")} style={{ width: rs.width ?? undefined }} data-drag-handle="">
       {!src ? (
         <>
           <div className="note-embed-head" contentEditable={false}>
             <span className="flex items-center gap-2"><Film className="size-3.5" /> Video</span>
-            <button type="button" onClick={() => deleteNode()} className="note-cards-btn" title="Remove">✕</button>
+            {editable && <button type="button" onClick={() => deleteNode()} className="note-cards-btn" title="Remove">✕</button>}
           </div>
-          <Pick
-            accept="video/*"
-            kind="video"
-            hint="Drop a video file, or click to pick one"
-            onFile={async (f) => {
-              const m = await upload(f, "video");
-              if (m) updateAttributes({ src: m.url });
-            }}
-            onUrl={(u) => {
-              if (!videoPlayer(u)) return false;
-              updateAttributes({ src: u.trim() });
-              return true;
-            }}
-          />
+          {editable ? (
+            <Pick
+              accept="video/*"
+              kind="video"
+              hint="Drop a video file, or click to pick one"
+              onFile={async (f) => {
+                const m = await upload(f, "video");
+                if (m && editor.isEditable && !editor.isDestroyed) updateAttributes({ src: m.url });
+              }}
+              onUrl={(u) => {
+                if (!videoPlayer(u)) return false;
+                updateAttributes({ src: u.trim() });
+                return true;
+              }}
+            />
+          ) : (
+            <div className="px-4 py-3 text-[13px] text-muted-foreground" contentEditable={false}>No video.</div>
+          )}
         </>
       ) : player ? (
         <div className="note-yt" contentEditable={false}>
@@ -464,7 +473,7 @@ function VideoView({ node, updateAttributes, deleteNode, selected }: NodeViewPro
       ) : (
         <video src={local} controls preload="metadata" className="note-video" contentEditable={false} />
       )}
-      {src && rs.handles}
+      {editable && src && rs.handles}
     </NodeViewWrapper>
   );
 }
@@ -474,17 +483,29 @@ function VideoView({ node, updateAttributes, deleteNode, selected }: NodeViewPro
 type Pdfjs = typeof import("pdfjs-dist");
 let pdfjsPromise: Promise<Pdfjs> | null = null;
 function loadPdfjs(): Promise<Pdfjs> {
-  return (pdfjsPromise ??= Promise.all([import("pdfjs-dist"), import("pdfjs-dist/build/pdf.worker.min.mjs?url")]).then(([p, w]) => {
-    p.GlobalWorkerOptions.workerSrc = w.default;
-    return p;
-  }));
+  return (pdfjsPromise ??= Promise.all([import("pdfjs-dist"), import("pdfjs-dist/build/pdf.worker.min.mjs?url")])
+    .then(([p, w]) => {
+      p.GlobalWorkerOptions.workerSrc = w.default;
+      return p;
+    })
+    .catch((err) => {
+      pdfjsPromise = null;
+      throw err;
+    }));
+}
+
+/** Destroy a pdf.js document/task cleanly across pdfjs-dist versions (v6 puts destroy() on loadingTask). */
+function destroyPdf(doc?: any, task?: { destroy?(): Promise<void> } | null) {
+  const p = task?.destroy?.() ?? doc?.loadingTask?.destroy?.() ?? doc?.destroy?.();
+  void Promise.resolve(p).catch(() => {});
 }
 
 /** A PDF's first page drawn into a canvas `width` CSS pixels wide (the start page's cards). */
 export async function pdfFirstPage(url: string, width: number): Promise<HTMLCanvasElement> {
   const pdfjs = await loadPdfjs();
   const origin = location.origin;
-  const doc: any = await pdfjs.getDocument({ url, isEvalSupported: false, standardFontDataUrl: `${origin}/runtime/pdfjs/standard_fonts/`, cMapUrl: `${origin}/runtime/pdfjs/cmaps/`, cMapPacked: true, wasmUrl: `${origin}/runtime/pdfjs/wasm/` } as any).promise;
+  const task = pdfjs.getDocument({ url, isEvalSupported: false, standardFontDataUrl: `${origin}/runtime/pdfjs/standard_fonts/`, cMapUrl: `${origin}/runtime/pdfjs/cmaps/`, cMapPacked: true, wasmUrl: `${origin}/runtime/pdfjs/wasm/` } as any);
+  const doc: any = await task.promise;
   try {
     const page = await doc.getPage(1);
     const vp = page.getViewport({ scale: width / page.getViewport({ scale: 1 }).width });
@@ -495,28 +516,35 @@ export async function pdfFirstPage(url: string, width: number): Promise<HTMLCanv
     await page.render({ canvas: c, viewport: vp, transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined }).promise;
     return c;
   } finally {
-    void doc.destroy?.();
+    destroyPdf(doc, task);
   }
 }
 
 function PdfPage({ doc, n, scale, pdfjs, ratio, base = 612 }: { doc: any; n: number; scale: number; pdfjs: Pdfjs; ratio: number; base?: number }) {
   const box = useRef<HTMLDivElement>(null);
-  const [seen, setSeen] = useState(false);
+  const [visible, setVisible] = useState(false);
+  const rendered = useRef<{ doc: any; n: number; scale: number } | null>(null);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   useEffect(() => {
     const el = box.current;
     if (!el) return;
-    const io = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && setSeen(true), { rootMargin: "600px 0px" });
+    const io = new IntersectionObserver((es) => setVisible(es.some((e) => e.isIntersecting)), { rootMargin: "600px 0px" });
     io.observe(el);
     return () => io.disconnect();
   }, []);
   useEffect(() => {
-    if (!seen || !box.current) return;
+    if (!visible || !box.current) return;
+    if (rendered.current && rendered.current.doc === doc && rendered.current.n === n && rendered.current.scale === scale) return;
     let live = true;
     let task: any = null;
     let text: any = null;
     void (async () => {
-      const page = await doc.getPage(n);
+      let page: any;
+      try {
+        page = await doc.getPage(n);
+      } catch {
+        return;
+      }
       if (!live) return;
       const vp = page.getViewport({ scale });
       setSize({ w: vp.width, h: vp.height });
@@ -537,6 +565,7 @@ function PdfPage({ doc, n, scale, pdfjs, ratio, base = 612 }: { doc: any; n: num
       layer.className = "textLayer";
       layer.style.setProperty("--total-scale-factor", String(scale));
       box.current.replaceChildren(canvas, layer);
+      rendered.current = { doc, n, scale };
       text = new pdfjs.TextLayer({ textContentSource: page.streamTextContent(), container: layer, viewport: vp });
       await text.render().catch(() => {});
     })();
@@ -545,17 +574,18 @@ function PdfPage({ doc, n, scale, pdfjs, ratio, base = 612 }: { doc: any; n: num
       task?.cancel?.();
       text?.cancel?.();
     };
-  }, [seen, doc, n, scale, pdfjs]);
+  }, [visible, doc, n, scale, pdfjs]);
   const w = size?.w ?? Math.round(scale * base);
   const h = size?.h ?? Math.round(w * ratio);
   return <div ref={box} className="note-pdf-page" style={{ width: w, height: h }} data-page={n} />;
 }
 
-function PdfView({ node, updateAttributes, deleteNode, selected }: NodeViewProps) {
+function PdfView({ node, updateAttributes, deleteNode, selected, editor }: NodeViewProps) {
+  const editable = editor.isEditable;
   const src = (node.attrs.src as string | null) ?? null;
   const name = String(node.attrs.name ?? "Document.pdf");
   const url = useEtudeSrc(src);
-  const rs = useResizable(node.attrs, (a) => updateAttributes(a));
+  const rs = useResizable(node.attrs, (a) => editable && updateAttributes(a));
   const scroller = useRef<HTMLDivElement>(null);
   const [pdf, setPdf] = useState<{ doc: any; pdfjs: Pdfjs; base: number; ratio: number } | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -572,20 +602,30 @@ function PdfView({ node, updateAttributes, deleteNode, selected }: NodeViewProps
   useEffect(() => {
     if (!url) return;
     let live = true;
+    let task: { promise: Promise<any>; destroy(): Promise<void> } | null = null;
     let doc: any = null;
+    setPdf(null);
     setErr(null);
     void loadPdfjs()
       .then(async (pdfjs) => {
+        if (!live) return;
         const origin = location.origin;
-        doc = await pdfjs.getDocument({ url, isEvalSupported: false, standardFontDataUrl: `${origin}/runtime/pdfjs/standard_fonts/`, cMapUrl: `${origin}/runtime/pdfjs/cmaps/`, cMapPacked: true, wasmUrl: `${origin}/runtime/pdfjs/wasm/` } as any).promise;
-        const p1 = await doc.getPage(1);
+        task = pdfjs.getDocument({ url, isEvalSupported: false, standardFontDataUrl: `${origin}/runtime/pdfjs/standard_fonts/`, cMapUrl: `${origin}/runtime/pdfjs/cmaps/`, cMapPacked: true, wasmUrl: `${origin}/runtime/pdfjs/wasm/` } as any);
+        const d: any = await task.promise;
+        if (!live) {
+          destroyPdf(d, task);
+          return;
+        }
+        doc = d;
+        const p1 = await d.getPage(1);
+        if (!live) return;
         const vp = p1.getViewport({ scale: 1 });
-        if (live) setPdf({ doc, pdfjs, base: vp.width, ratio: vp.height / vp.width });
+        setPdf({ doc: d, pdfjs, base: vp.width, ratio: vp.height / vp.width });
       })
       .catch((e) => live && setErr(String(e?.message ?? e)));
     return () => {
       live = false;
-      void doc?.destroy?.();
+      destroyPdf(doc, task);
     };
   }, [url]);
   const scale = pdf ? Math.max(0.3, ((width - 24) / pdf.base) * zoom) : 1;
@@ -607,19 +647,23 @@ function PdfView({ node, updateAttributes, deleteNode, selected }: NodeViewProps
               {url && <a href={url} download={name} className="note-cards-btn flex items-center" title="Download"><Download className="size-3.5" /></a>}
             </>
           )}
-          <button type="button" onClick={() => deleteNode()} className="note-cards-btn" title="Remove">✕</button>
+          {editable && <button type="button" onClick={() => deleteNode()} className="note-cards-btn" title="Remove">✕</button>}
         </span>
       </div>
       {!src ? (
-        <Pick
-          accept="application/pdf,.pdf"
-          kind="document"
-          hint="Drop a PDF, or click to pick one"
-          onFile={async (f) => {
-            const m = await upload(f, "document");
-            if (m) updateAttributes({ src: m.url, name: m.name });
-          }}
-        />
+        editable ? (
+          <Pick
+            accept="application/pdf,.pdf"
+            kind="document"
+            hint="Drop a PDF, or click to pick one"
+            onFile={async (f) => {
+              const m = await upload(f, "document");
+              if (m && editor.isEditable && !editor.isDestroyed) updateAttributes({ src: m.url, name: m.name });
+            }}
+          />
+        ) : (
+          <div className="px-4 py-3 text-[13px] text-muted-foreground" contentEditable={false}>No PDF.</div>
+        )
       ) : err ? (
         <div className="px-4 py-3 text-[13px] text-[var(--danger)]">Couldn't open this PDF: {err}</div>
       ) : (
@@ -635,10 +679,10 @@ function PdfView({ node, updateAttributes, deleteNode, selected }: NodeViewProps
             for (const k of kids) if (k.offsetTop + k.offsetHeight > mid) return setAt(Number(k.dataset.page));
           }}
         >
-          {pdf ? pages.map((n) => <PdfPage key={`${n}-${scale.toFixed(3)}`} doc={pdf.doc} n={n} scale={scale} pdfjs={pdf.pdfjs} ratio={pdf.ratio} base={pdf.base} />) : <div className="px-4 py-3 text-[13px] text-muted-foreground">Opening…</div>}
+          {pdf ? pages.map((n) => <PdfPage key={n} doc={pdf.doc} n={n} scale={scale} pdfjs={pdf.pdfjs} ratio={pdf.ratio} base={pdf.base} />) : <div className="px-4 py-3 text-[13px] text-muted-foreground">Opening…</div>}
         </div>
       )}
-      {src && rs.handles}
+      {editable && src && rs.handles}
     </NodeViewWrapper>
   );
 }
@@ -684,7 +728,12 @@ function PdfThumb({ doc, n, base, ratio, on, onPick }: { doc: any; n: number; ba
     let live = true;
     let task: any = null;
     void (async () => {
-      const page = await doc.getPage(n);
+      let page: any;
+      try {
+        page = await doc.getPage(n);
+      } catch {
+        return;
+      }
       if (!live) return;
       const vp = page.getViewport({ scale: W / base });
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -742,25 +791,33 @@ export function PdfDocument({ url, name, className, controls }: { url: string | 
   useEffect(() => {
     if (!url) return;
     let live = true;
+    let task: { promise: Promise<any>; destroy(): Promise<void> } | null = null;
     let doc: any = null;
     setErr(null);
     setPdf(null);
     setToc([]);
     void loadPdfjs()
       .then(async (pdfjs) => {
-        const origin = location.origin;
-        doc = await pdfjs.getDocument({ url, isEvalSupported: false, standardFontDataUrl: `${origin}/runtime/pdfjs/standard_fonts/`, cMapUrl: `${origin}/runtime/pdfjs/cmaps/`, cMapPacked: true, wasmUrl: `${origin}/runtime/pdfjs/wasm/` } as any).promise;
-        const p1 = await doc.getPage(1);
-        const vp = p1.getViewport({ scale: 1 });
         if (!live) return;
-        setPdf({ doc, pdfjs, base: vp.width, ratio: vp.height / vp.width });
-        const t = await outlineOf(doc);
+        const origin = location.origin;
+        task = pdfjs.getDocument({ url, isEvalSupported: false, standardFontDataUrl: `${origin}/runtime/pdfjs/standard_fonts/`, cMapUrl: `${origin}/runtime/pdfjs/cmaps/`, cMapPacked: true, wasmUrl: `${origin}/runtime/pdfjs/wasm/` } as any);
+        const d: any = await task.promise;
+        if (!live) {
+          destroyPdf(d, task);
+          return;
+        }
+        doc = d;
+        const p1 = await d.getPage(1);
+        if (!live) return;
+        const vp = p1.getViewport({ scale: 1 });
+        setPdf({ doc: d, pdfjs, base: vp.width, ratio: vp.height / vp.width });
+        const t = await outlineOf(d);
         if (live) (setToc(t), setView(t.length ? "toc" : "pages"));
       })
       .catch((e) => live && setErr(String(e?.message ?? e)));
     return () => {
       live = false;
-      void doc?.destroy?.();
+      destroyPdf(doc, task);
     };
   }, [url]);
   const zoomBy = (d: number) => setZoom((z) => Math.min(3, Math.max(0.5, +(z + d).toFixed(2))));
@@ -908,7 +965,7 @@ export function PdfDocument({ url, name, className, controls }: { url: string | 
         {err ? (
           <div className="px-6 py-5 text-[14px] text-[var(--danger)]">Couldn't open this PDF: {err}</div>
         ) : pdf ? (
-          pages.map((n) => <PdfPage key={`${n}-${scale.toFixed(3)}`} doc={pdf.doc} n={n} scale={scale} pdfjs={pdf.pdfjs} ratio={pdf.ratio} base={pdf.base} />)
+          pages.map((n) => <PdfPage key={n} doc={pdf.doc} n={n} scale={scale} pdfjs={pdf.pdfjs} ratio={pdf.ratio} base={pdf.base} />)
         ) : (
           <div className="px-6 py-5 text-[14px] text-muted-foreground">Opening…</div>
         )}

@@ -80,14 +80,19 @@ let vimModule: Promise<typeof import("@replit/codemirror-vim")> | null = null;
 /** What :w saves: the editor the command was typed in. */
 export const saveOf = new WeakMap<EditorView, () => void>();
 export function loadVim() {
-  vimModule ??= import("@replit/codemirror-vim").then((m) => {
-    // :w saves now (it saves on its own anyway); :wq and :x save too. Nothing to quit in a browser tab.
-    const write = (cm: any) => saveOf.get(cm.cm6)?.();
-    m.Vim.defineEx("write", "w", write);
-    m.Vim.defineEx("wq", "wq", write);
-    m.Vim.defineEx("xit", "x", write);
-    return m;
-  });
+  vimModule ??= import("@replit/codemirror-vim")
+    .then((m) => {
+      // :w saves now (it saves on its own anyway); :wq and :x save too. Nothing to quit in a browser tab.
+      const write = (cm: any) => saveOf.get(cm.cm6)?.();
+      m.Vim.defineEx("write", "w", write);
+      m.Vim.defineEx("wq", "wq", write);
+      m.Vim.defineEx("xit", "x", write);
+      return m;
+    })
+    .catch((err) => {
+      vimModule = null;
+      throw err;
+    });
   return vimModule;
 }
 
@@ -194,15 +199,17 @@ export function createFileEditor(parent: HTMLElement, opts: FileEditorOptions): 
     }),
   });
   saveOf.set(view, save);
+  let destroyed = false;
   let langName = "";
   const setLanguage = (name: string) => {
+    if (destroyed) return;
     const desc = fileLanguage(name);
     const key = desc?.name ?? "";
     if (key === langName) return;
     langName = key;
     if (!desc) return view.dispatch({ effects: lang.reconfigure([]) });
     desc.load().then(
-      (support: LanguageSupport) => langName === key && view.dispatch({ effects: lang.reconfigure(support) }),
+      (support: LanguageSupport) => !destroyed && langName === key && view.dispatch({ effects: lang.reconfigure(support) }),
       () => {},
     );
   };
@@ -212,35 +219,45 @@ export function createFileEditor(parent: HTMLElement, opts: FileEditorOptions): 
     view,
     value: () => view.state.doc.toString(),
     set(value) {
+      if (destroyed) return;
       view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: value } });
     },
-    focus: () => view.focus(),
+    focus: () => !destroyed && view.focus(),
     setName(name) {
+      if (destroyed) return;
       setLanguage(name);
       view.dispatch({ effects: indent.reconfigure(indentExt(name)) });
     },
     async setVim(on) {
       vimOn = on;
+      if (destroyed) return;
       if (!on) {
         view.dispatch({ effects: vimC.reconfigure([]) });
         return opts.onVimMode?.(null);
       }
       const m = await loadVim();
-      if (!vimOn) return;
+      if (destroyed || !vimOn) return;
       // Vim's own panel only opens for the : and / prompts; the mode goes to the file's status line.
       view.dispatch({ effects: vimC.reconfigure(m.vim({ status: false })) });
       const cm = m.getCM(view) as any;
       if (cm && !cm.__etudeMode) {
         cm.__etudeMode = true;
-        cm.on("vim-mode-change", (e: { mode: string; subMode?: string }) => opts.onVimMode?.(vimOn ? (e.subMode === "linewise" ? `${e.mode} line` : e.subMode === "blockwise" ? `${e.mode} block` : e.mode) : null));
+        cm.on("vim-mode-change", (e: { mode: string; subMode?: string }) => {
+          if (destroyed) return;
+          opts.onVimMode?.(vimOn ? (e.subMode === "linewise" ? `${e.mode} line` : e.subMode === "blockwise" ? `${e.mode} block` : e.mode) : null);
+        });
       }
-      opts.onVimMode?.("normal");
+      if (!destroyed) opts.onVimMode?.("normal");
     },
     setWrap(on) {
+      if (destroyed) return;
       view.dispatch({ effects: wrapC.reconfigure(on ? [EditorView.lineWrapping, hangingIndent] : []) });
     },
-    destroy: () => view.destroy(),
+    destroy: () => {
+      destroyed = true;
+      view.destroy();
+    },
   };
-  if (opts.vim) void handle.setVim(true);
+  if (opts.vim) void handle.setVim(true).catch(() => {});
   return handle;
 }

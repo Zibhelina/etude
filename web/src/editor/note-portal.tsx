@@ -54,9 +54,14 @@ function Picker({ onPick, onNew, onCancel }: { onPick(n: NoteSummary): void; onN
 /** A web file's HTML, kept current: it reloads when it's saved anywhere in this window, or the window comes back. */
 export function useWebNote(id: string | null) {
   const [note, setNote] = useState<Note | null | "missing">(null);
+  const seqRef = useRef(0);
   const load = useCallback(() => {
+    const seq = ++seqRef.current;
     if (!id) return setNote(null);
-    api.note(id).then((n) => setNote(n.kind === "web" && !n.archived ? n : "missing")).catch(() => setNote("missing"));
+    api
+      .note(id)
+      .then((n) => seq === seqRef.current && setNote(n.kind === "web" && !n.archived ? n : "missing"))
+      .catch(() => seq === seqRef.current && setNote("missing"));
   }, [id]);
   useEffect(() => {
     load();
@@ -66,6 +71,7 @@ export function useWebNote(id: string | null) {
     window.addEventListener("focus", back);
     document.addEventListener("visibilitychange", back);
     return () => {
+      seqRef.current++;
       window.removeEventListener(WEB_CHANGED, changed);
       window.removeEventListener("focus", back);
       document.removeEventListener("visibilitychange", back);
@@ -74,16 +80,23 @@ export function useWebNote(id: string | null) {
   return [note, setNote] as const;
 }
 
-function PortalView({ node, updateAttributes, deleteNode, selected, extension }: NodeViewProps) {
+function PortalView({ node, updateAttributes, deleteNode, selected, extension, editor }: NodeViewProps) {
+  const editable = editor.isEditable;
   const { id, bare } = node.attrs as { id: string | null; bare: boolean };
   const [note, setNote] = useWebNote(id);
   const [editing, setEditing] = useState(false);
+  const editingRef = useRef(editing);
+  editingRef.current = editing;
   const [draft, setDraft] = useState<string | null>(null);
   const [run, setRun] = useState(0);
-  const rs = useResizable(node.attrs, (a) => updateAttributes(a));
+  const rs = useResizable(node.attrs, (a) => editable && updateAttributes(a));
   const room = useWidgetRoom(rs.box, `${id}${run}`, editing);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pending = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!editable) setEditing(false);
+  }, [editable]);
 
   const flush = useCallback(async () => {
     if (timer.current) clearTimeout(timer.current);
@@ -102,6 +115,7 @@ function PortalView({ node, updateAttributes, deleteNode, selected, extension }:
   useEffect(() => () => void flush(), [flush]);
 
   const edit = (html: string) => {
+    if (!editor.isEditable) return;
     setDraft(html);
     pending.current = html;
     if (timer.current) clearTimeout(timer.current);
@@ -110,10 +124,11 @@ function PortalView({ node, updateAttributes, deleteNode, selected, extension }:
 
   // Keep the block's title in step with the web file's, for search, export and the start page.
   useEffect(() => {
-    if (note && note !== "missing" && note.title !== node.attrs.title) updateAttributes({ title: note.title });
-  }, [note]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (editable && note && note !== "missing" && note.title !== node.attrs.title) updateAttributes({ title: note.title });
+  }, [note, editable]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const makeNew = async () => {
+    if (!editor.isEditable) return;
     const page = (extension.options as PortalOptions).page();
     try {
       const n = await api.createNote({ kind: "web", title: page?.title ? `${page.title} · web` : "Web file", parentId: page?.id ?? null });
@@ -132,7 +147,11 @@ function PortalView({ node, updateAttributes, deleteNode, selected, extension }:
   return (
     <NodeViewWrapper ref={rs.box} className={cn("note-embed note-html note-portal", bare && !editing && "is-bare", selected && "is-on", editing && "is-editing", rs.resizing && "is-resizing", room.overlay && "is-full")} style={{ width: rs.width ?? undefined, zoom: room.zoom }} data-drag-handle="">
       {!id ? (
-        <Picker onNew={() => void makeNew()} onPick={(n) => updateAttributes({ id: n.id, title: n.title })} onCancel={() => deleteNode()} />
+        editable ? (
+          <Picker onNew={() => void makeNew()} onPick={(n) => updateAttributes({ id: n.id, title: n.title })} onCancel={() => deleteNode()} />
+        ) : (
+          <div className="note-canvas-empty" contentEditable={false}>Empty portal.</div>
+        )
       ) : note === "missing" ? (
         <div className="note-canvas-empty" contentEditable={false}>This web file was archived or deleted.</div>
       ) : note === null ? (
@@ -145,20 +164,40 @@ function PortalView({ node, updateAttributes, deleteNode, selected, extension }:
               <span className="truncate">{title}</span>
             </button>
             <span className="flex shrink-0 items-center gap-0.5">
-              <button type="button" onClick={() => updateAttributes({ bare: !bare })} className="note-cards-btn" title={bare ? "Show it in a card" : "Blend it into the page (no card)"} aria-label={bare ? "Show card" : "Hide card"}>
-                {bare ? <Square className="size-3.5" /> : <SquareDashed className="size-3.5" />}
-              </button>
+              {editable && (
+                <button type="button" onClick={() => updateAttributes({ bare: !bare })} className="note-cards-btn" title={bare ? "Show it in a card" : "Blend it into the page (no card)"} aria-label={bare ? "Show card" : "Hide card"}>
+                  {bare ? <Square className="size-3.5" /> : <SquareDashed className="size-3.5" />}
+                </button>
+              )}
               <button type="button" onClick={() => setRun((r) => r + 1)} className="note-cards-btn" title="Run it again from the start" aria-label="Run again">
                 <RotateCw className="size-3.5" />
               </button>
               <FullButton room={room} />
-              <button type="button" onClick={() => (editing ? (void flush(), setEditing(false), setDraft(null)) : (setDraft(note.content ?? ""), setEditing(true)))} className="note-cards-btn">{editing ? "Done" : "Edit"}</button>
+              {editable && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (editing) {
+                      setEditing(false);
+                      void flush().then(() => {
+                        if (!editingRef.current && pending.current === null) setDraft(null);
+                      });
+                    } else {
+                      setDraft(note.content ?? "");
+                      setEditing(true);
+                    }
+                  }}
+                  className="note-cards-btn"
+                >
+                  {editing ? "Done" : "Edit"}
+                </button>
+              )}
               <button type="button" onClick={() => void flush().then(() => navigate(`/notes?id=${encodeURIComponent(note.id)}`))} className="note-cards-btn" title={`Open ${title}`} aria-label={`Open ${title}`}>
                 <ArrowUpRight className="size-3.5" />
               </button>
             </span>
           </div>
-          {editing && (
+          {editing && editable && (
             <div className="note-embed-code" contentEditable={false} onKeyDown={(e) => e.stopPropagation()} onPaste={(e) => e.stopPropagation()}>
               <AnyCodeEditor value={html} onChange={edit} language="html" minLines={8} className="px-1 py-1" />
             </div>
@@ -166,7 +205,7 @@ function PortalView({ node, updateAttributes, deleteNode, selected, extension }:
           <WidgetFrame room={room} html={html} run={run} height={rs.height} title={title} />
         </>
       )}
-      {rs.handles}
+      {editable && rs.handles}
     </NodeViewWrapper>
   );
 }

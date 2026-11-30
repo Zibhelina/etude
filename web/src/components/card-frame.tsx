@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { api, type Grade } from "@/lib/api";
 import { pageScheme, THEME_EVENT, useScheme } from "@/lib/theme";
 import { etudeFetch, isLocal } from "@/lib/transport";
+import { safeDecodeURIComponent } from "@/lib/http";
 import { MEDIA_EVENT, MEDIA_STATE_EVENT, mediaPending } from "@/lib/sync";
 import { useFieldOnScreen } from "@/lib/field-on-screen";
 import { connectMidi, subscribeMidi } from "@/lib/midi";
@@ -110,7 +111,7 @@ interface Props {
 const prefCache = new Map<string, Promise<Record<string, unknown>>>();
 const typeOfSrc = (src?: string) => {
   const m = src?.match(/^\/frame\/([^/?#]+)/);
-  return m ? decodeURIComponent(m[1]) : null;
+  return m ? safeDecodeURIComponent(m[1]) : null;
 };
 /** Drops a type's cached preferences, e.g. after they were reset in Settings. */
 export function forgetTypePrefs(type: string) {
@@ -287,7 +288,9 @@ export const CardFrame = forwardRef<CardFrameHandle, Props>(function CardFrame(p
       const p = latest.current;
       switch (msg.type) {
         case "loaded":
-          prefsFor(typeOfSrc(p.src)).then((prefs) => post({ type: "init", view: p.view, mode: p.mode ?? "answer", answer: p.answer ?? null, result: p.result ?? null, progress: p.progress ?? null, theme: theme(), screen: { height: screenHeight() }, prefs, morphFrom: p.morphFrom ?? null, mediaPending: mediaPending(), focus: p.autoFocus !== false, dock: p.dock === true }));
+          prefsFor(typeOfSrc(p.src))
+            .catch(() => ({}))
+            .then((prefs) => post({ type: "init", view: p.view, mode: p.mode ?? "answer", answer: p.answer ?? null, result: p.result ?? null, progress: p.progress ?? null, theme: theme(), screen: { height: screenHeight() }, prefs, morphFrom: p.morphFrom ?? null, mediaPending: mediaPending(), focus: p.autoFocus !== false, dock: p.dock === true }));
           break;
         case "record": {
           const req = msg.req;
@@ -305,7 +308,11 @@ export const CardFrame = forwardRef<CardFrameHandle, Props>(function CardFrame(p
           const type = typeOfSrc(p.src);
           if (!type || typeof msg.key !== "string") break;
           const saved = api.setTypePref(type, msg.key, msg.value ?? null);
-          prefCache.set(type, saved.catch(() => prefsFor(type)));
+          const next = saved.catch(() => {
+            if (prefCache.get(type) === next) prefCache.delete(type);
+            return prefsFor(type);
+          });
+          prefCache.set(type, next);
           saved.catch((e) => p.onError?.(`couldn't save the card's preference: ${e?.message ?? e}`));
           break;
         }
@@ -392,7 +399,7 @@ export const CardFrame = forwardRef<CardFrameHandle, Props>(function CardFrame(p
           // A card reads its own type's assets, not another type's (an unsaved preview has no type to hold it to).
           const assetType = /^\/type-assets\/([^/?#]+)\//.exec(path)?.[1];
           const own = typeOfSrc(p.src);
-          if (assetType && own && decodeURIComponent(assetType) !== own) {
+          if (assetType && own && safeDecodeURIComponent(assetType) !== own) {
             post({ type: "bytes", req, error: "not allowed" });
             break;
           }

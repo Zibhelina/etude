@@ -33,8 +33,9 @@ export function Markdown({ children, className, decorate }: { children: string; 
   useEffect(() => {
     if (!ref.current) return;
     void highlightBlocks(ref.current, { renderMath: renderPseudoMath });
-    loadLocalMedia(ref.current);
+    const releaseMedia = loadLocalMedia(ref.current);
     decorate?.(ref.current);
+    return releaseMedia;
   }, [html, decorate]);
   return <div ref={ref} className={cn("prose-etude", className)} dangerouslySetInnerHTML={{ __html: html }} />;
 }

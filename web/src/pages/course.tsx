@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { api, type CourseProgressInfo, type InstalledCourseInfo } from "@/lib/api";
 import { navigate } from "@/lib/router";
 import { pageScheme, THEME_EVENT } from "@/lib/theme";
+import { etudeFetch, isLocal } from "@/lib/transport";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -51,12 +52,19 @@ function collectThemeVars(): { vars: Record<string, string>; colorScheme: "dark"
   return { vars, colorScheme: pageScheme() };
 }
 
+function applyCourseNonce(html: string): string {
+  const nonce = (window as unknown as { __etudeFrameNonce?: string }).__etudeFrameNonce ?? "";
+  return html.replaceAll("%ETUDE_NONCE%", nonce);
+}
+
 export function CoursePage({ id }: { id: string }) {
   const [course, setCourse] = useState<InstalledCourseInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [run, setRun] = useState(0);
   const [removing, setRemoving] = useState(false);
   const [busy, setBusy] = useState(false);
+  const local = isLocal();
+  const [localHtml, setLocalHtml] = useState<string | null>(null);
   const frameRef = useRef<HTMLIFrameElement>(null);
   const courseRef = useRef<InstalledCourseInfo | null>(null);
   courseRef.current = course;
@@ -78,6 +86,30 @@ export function CoursePage({ id }: { id: string }) {
       live = false;
     };
   }, [id]);
+
+  // Serverless mode: fetch the course HTML from the local worker and render via srcDoc with the page's CSP nonce.
+  useEffect(() => {
+    if (!local || !course) {
+      setLocalHtml(null);
+      return;
+    }
+    let live = true;
+    setLocalHtml(null);
+    etudeFetch(`/frame-course/${encodeURIComponent(course.id)}`)
+      .then(async (r) => {
+        if (!r.ok) throw new Error((await r.text()) || `HTTP ${r.status}`);
+        return r.text();
+      })
+      .then((html) => {
+        if (live) setLocalHtml(applyCourseNonce(html));
+      })
+      .catch((e) => {
+        if (live) setError((e as Error).message || "Couldn't load course.");
+      });
+    return () => {
+      live = false;
+    };
+  }, [local, course?.id, course?.hash, run]);
 
   const pushTheme = useCallback(() => {
     const win = frameRef.current?.contentWindow;
@@ -271,11 +303,12 @@ export function CoursePage({ id }: { id: string }) {
         )}
       </header>
       <div className="relative min-h-0 flex-1">
-        {course ? (
+        {course && (!local || localHtml !== null) ? (
           <iframe
             key={`${course.id}:${course.hash}:${run}`}
             ref={frameRef}
-            src={api.courseFrameUrl(course.id)}
+            src={local ? undefined : api.courseFrameUrl(course.id)}
+            srcDoc={local ? (localHtml ?? undefined) : undefined}
             title={course.manifest.name}
             sandbox="allow-scripts allow-pointer-lock"
             onLoad={pushTheme}

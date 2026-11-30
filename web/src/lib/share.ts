@@ -1,6 +1,6 @@
 // Client for /api/share/*: shared folders and pages in the Notebook (docs/sharing.md).
 // The local server does the crypto and the syncing; this only asks it and says what went wrong in plain words.
-import { etudeFetch } from "./transport";
+import { jsonFetch } from "./http";
 
 export type ShareRole = "owner" | "edit" | "view";
 
@@ -97,22 +97,14 @@ export class ShareError extends Error {
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   let res: Response;
+  let data: any;
   try {
-    res = await etudeFetch(path, {
-      method,
-      headers: method !== "GET" ? { "Content-Type": "application/json" } : undefined,
-      body: method !== "GET" ? JSON.stringify(body ?? {}) : undefined,
-    });
+    ({ res, data } = await jsonFetch<any>(method, path, body));
   } catch {
     throw new ShareError("offline", 0, "offline");
   }
-  const text = await res.text();
-  let data: any = null;
-  try {
-    data = text ? JSON.parse(text) : null;
-  } catch {}
   if (!res.ok) {
-    const message = typeof data?.error === "string" ? data.error : data?.error?.message ?? res.statusText ?? "The request failed.";
+    const message = typeof data?.error === "string" ? data.error : data?.error?.message ?? (res.statusText || "The request failed.");
     const code = data?.code ?? data?.error?.code;
     throw new ShareError(message, res.status, typeof code === "string" ? code : undefined);
   }

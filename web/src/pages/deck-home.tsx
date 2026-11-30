@@ -12,6 +12,7 @@ import { api, type DeckHomeData, type DeckHomeSubdeck } from "@/lib/api";
 import { navigate } from "@/lib/router";
 import { pageScheme, THEME_EVENT, useScheme } from "@/lib/theme";
 import { etudeFetch, isLocal } from "@/lib/transport";
+import { safeDecodeURIComponent } from "@/lib/http";
 import { cn } from "@/lib/utils";
 
 const enc = encodeURIComponent;
@@ -163,7 +164,7 @@ function DeckHomeFrame({
           }
           const assetType = /^\/type-assets\/([^/?#]+)\//.exec(path)?.[1];
           const own = cur.data.deck.typeId;
-          if (assetType && own && decodeURIComponent(assetType) !== own) {
+          if (assetType && own && safeDecodeURIComponent(assetType) !== own) {
             post({ type: "bytes", req, error: "not allowed" });
             break;
           }

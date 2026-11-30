@@ -282,8 +282,8 @@ export function PluginHost() {
             setFloating((prev) => {
               const cur = prev[pluginId];
               if (!cur) return prev;
-              const width = opts.width !== undefined ? clamp(Math.round(Number(opts.width)), 120, 640) : cur.width;
-              const height = opts.height !== undefined ? clamp(Math.round(Number(opts.height)), 40, 640) : cur.height;
+              const width = typeof opts.width === "number" && Number.isFinite(opts.width) ? clamp(Math.round(opts.width), 120, 640) : cur.width;
+              const height = typeof opts.height === "number" && Number.isFinite(opts.height) ? clamp(Math.round(opts.height), 40, 640) : cur.height;
               return { ...prev, [pluginId]: { ...cur, width, height } };
             });
             return reply(true, true);
@@ -478,10 +478,13 @@ function FloatingPanel({
 }) {
   const frameProps = usePluginFrameSrc(`/frame-plugin/${encodeURIComponent(panel.pluginId)}/view/${encodeURIComponent(panel.view)}`);
   const [dragging, setDragging] = useState(false);
+  const dragCleanup = useRef<(() => void) | null>(null);
+  useEffect(() => () => dragCleanup.current?.(), []);
 
   const startDrag = (e: React.PointerEvent) => {
     if ((e.target as HTMLElement).closest("button")) return;
     e.preventDefault();
+    dragCleanup.current?.();
     const ox = e.clientX - panel.x;
     const oy = e.clientY - panel.y;
     setDragging(true);
@@ -490,13 +493,20 @@ function FloatingPanel({
       const ny = clamp(ev.clientY - oy, 8, Math.max(8, window.innerHeight - panel.height - 40));
       onMove(nx, ny);
     };
-    const onUp = () => {
-      setDragging(false);
+    const cleanup = () => {
       window.removeEventListener("pointermove", onMoveEvt);
-      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointerup", onEnd);
+      window.removeEventListener("pointercancel", onEnd);
+      if (dragCleanup.current === cleanup) dragCleanup.current = null;
     };
+    const onEnd = () => {
+      cleanup();
+      setDragging(false);
+    };
+    dragCleanup.current = cleanup;
     window.addEventListener("pointermove", onMoveEvt);
-    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointerup", onEnd);
+    window.addEventListener("pointercancel", onEnd);
   };
 
   return createPortal(

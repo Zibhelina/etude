@@ -28,7 +28,7 @@ export const ACCOUNT_EVENT = "etude:account";
 export function AccountSection() {
   const [st, setSt] = useState<AccountStatus | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [reauth, setReauth] = useState<null | { why: string; retry: () => Promise<void> }>(null);
+  const [reauth, setReauth] = useState<null | { why: string; retry: () => Promise<void>; onError?: (e: unknown) => void }>(null);
 
   const load = useCallback(async () => {
     try {
@@ -48,11 +48,12 @@ export function AccountSection() {
 
   /** Runs an action that may need a fresh sign-in; asks for one and retries. */
   const guarded = useCallback(
-    async (why: string, fn: () => Promise<void>) => {
+    async (why: string, fn: () => Promise<void>, onError?: (e: unknown) => void) => {
       try {
         await fn();
       } catch (e) {
-        if (needsReauth(e)) setReauth({ why, retry: fn });
+        if (needsReauth(e)) setReauth({ why, retry: fn, onError });
+        else if (onError) onError(e);
         else toast.error("That didn't work", { description: msg(e) });
       }
     },
@@ -100,7 +101,7 @@ export function AccountSection() {
           onConfirmed={async () => {
             const r = reauth;
             setReauth(null);
-            await guarded(r.why, r.retry);
+            await guarded(r.why, r.retry, r.onError);
           }}
         />
       )}
@@ -213,7 +214,7 @@ function SignIn({ st, onDone }: { st: AccountStatus; onDone(): Promise<void> }) 
 }
 
 // ── signed in ───────────────────────────────────────────────────
-type Guarded = (why: string, fn: () => Promise<void>) => Promise<void>;
+type Guarded = (why: string, fn: () => Promise<void>, onError?: (e: unknown) => void) => Promise<void>;
 
 function Profile({ st, onChanged, guarded }: { st: AccountStatus; onChanged(): Promise<void>; guarded: Guarded }) {
   const [changing, setChanging] = useState(false);
@@ -593,28 +594,35 @@ function TwoStep({ email, guarded }: { email: string; guarded: Guarded }) {
   const start = () => guarded(tf?.enabled ? "replace the authenticator" : "turn on two-step sign-in", async () => (setCode(""), setSetup(await account.authenticatorStart())));
   const confirm = async () => {
     if (busy || !code.trim()) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await account.authenticatorConfirm(code);
-      if (tf?.enabled) {
-        toast.success("Authenticator replaced");
-        setSetup(null);
-        await load();
-        return;
-      }
-      await guarded("turn on two-step sign-in", async () => {
+    const submittedCode = code;
+    const replacing = !!tf?.enabled;
+    const why = replacing ? "replace the authenticator" : "turn on two-step sign-in";
+    // Pass the raw confirmation action (not a needsReauth-catching wrapper) to guarded()
+    // so a 403 re-auth error opens ReauthDialog and unwinds busy cleanly instead of recursing.
+    let confirmed = false;
+    const runConfirm = async () => {
+      setBusy(true);
+      setError(null);
+      try {
+        if (!confirmed) {
+          await account.authenticatorConfirm(submittedCode);
+          confirmed = true;
+        }
+        if (replacing) {
+          toast.success("Authenticator replaced");
+          setSetup(null);
+          await load();
+          return;
+        }
         const r = await account.setTwoFactor(true);
         setSetup(null);
         setTf(r);
         setCodes(r.recoveryCodes);
-      });
-    } catch (e) {
-      if (needsReauth(e)) await guarded("turn on two-step sign-in", confirm);
-      else setError(msg(e));
-    } finally {
-      setBusy(false);
-    }
+      } finally {
+        setBusy(false);
+      }
+    };
+    await guarded(why, runConfirm, (e) => setError(msg(e)));
   };
 
   if (unavailable) return null;

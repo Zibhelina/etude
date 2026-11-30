@@ -11,7 +11,8 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Block, Field, Section } from "@/components/settings-ui";
 import { relative } from "@/lib/api";
-import { etudeFetch } from "@/lib/transport";
+import { jsonFetch } from "@/lib/http";
+import { isLocal } from "@/lib/transport";
 import { shareStatus } from "@/lib/sync";
 import { cn } from "@/lib/utils";
 import { ACCOUNT_EVENT, SecondStep } from "@/components/settings-account";
@@ -68,20 +69,7 @@ const errorMessage = (e: unknown) => (e instanceof Error ? storeSafeMessage(e.me
 const date = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : "");
 
 async function callSync<T>(method: "GET" | "POST", path: string, body?: Record<string, unknown>): Promise<T> {
-  const res = await etudeFetch(path, {
-    method,
-    headers: body ? { "Content-Type": "application/json" } : undefined,
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  const text = await res.text();
-  let data: unknown = null;
-  if (text) {
-    try {
-      data = JSON.parse(text);
-    } catch {
-      data = null;
-    }
-  }
+  const { res, data } = await jsonFetch<unknown>(method, path, body);
   if (!res.ok) {
     const err = (data as { error?: unknown } | null)?.error;
     const nested = err && typeof err === "object" ? (err as { message?: unknown }).message : undefined;
@@ -128,6 +116,8 @@ export function SyncSection() {
   const seeded = useRef(false);
   const suggested = useRef<string | null>(null);
   const seenPlan = useRef(false);
+  const copyTimer = useRef<number | null>(null);
+  useEffect(() => () => { if (copyTimer.current !== null) window.clearTimeout(copyTimer.current); }, []);
 
   const load = useCallback(async (quiet = false) => {
     if (!quiet) setLoading(true);
@@ -186,8 +176,19 @@ export function SyncSection() {
   const [started, setStarted] = useState(false);
   useEffect(() => {
     if (!status?.busy && !mediaActive && !started && busy !== "now") return;
-    const t = window.setInterval(() => void load(true), 1000);
-    return () => window.clearInterval(t);
+    let alive = true;
+    let inFlight = false;
+    const t = window.setInterval(() => {
+      if (!alive || inFlight) return;
+      inFlight = true;
+      void load(true).finally(() => {
+        inFlight = false;
+      });
+    }, 1000);
+    return () => {
+      alive = false;
+      window.clearInterval(t);
+    };
   }, [status?.busy, mediaActive, started, busy, load]);
 
   // Storage used changes with each sync.
@@ -430,7 +431,11 @@ export function SyncSection() {
     try {
       await navigator.clipboard.writeText(recoveryKey);
       setCopied(true);
-      window.setTimeout(() => setCopied(false), 1500);
+      if (copyTimer.current !== null) window.clearTimeout(copyTimer.current);
+      copyTimer.current = window.setTimeout(() => {
+        copyTimer.current = null;
+        setCopied(false);
+      }, 1500);
     } catch {
       toast.error("Couldn't copy", { description: "The browser blocked clipboard access." });
     }
@@ -501,8 +506,12 @@ export function SyncSection() {
   // Before sign-in it shows unless the server is known not to charge (or a folder is the choice).
   const folderSetup = status?.kind === "folder" || (!status?.configured && !!folder.trim());
   // Once the plan step was part of this setup it stays in the bar (as done) until the end.
-  const showPlan = !folderSetup && (seenPlan.current || flow === "plan" || !acctLoaded || (billingOn && !planActive));
-  if (showPlan && flow !== "ready") seenPlan.current = true;
+  // Only latch once account status has loaded and billing actually applies so self-hosted or active accounts don't stick.
+  const needsBillingStep = !folderSetup && acctLoaded && billingOn && !planActive;
+  const showPlan = !folderSetup && (seenPlan.current || flow === "plan" || !acctLoaded || needsBillingStep);
+  useEffect(() => {
+    if ((needsBillingStep || flow === "plan") && flow !== "ready") seenPlan.current = true;
+  }, [needsBillingStep, flow]);
   const steps: Flow[] = showPlan ? ["email", "plan", "password"] : ["email", "password"];
 
   const afterPlan = useCallback(() => {
@@ -563,11 +572,11 @@ export function SyncSection() {
               )}
               {!status.configured && (
                 <details className="group text-sm" open={advanced} onToggle={(e) => setAdvanced((e.target as HTMLDetailsElement).open)}>
-                  <summary className="cursor-pointer select-none text-muted-foreground hover:text-foreground">Your own server{!(globalThis as any).__etudeLocal && !isNativeApp() ? " or a folder" : ""}</summary>
+                  <summary className="cursor-pointer select-none text-muted-foreground hover:text-foreground">Your own server{!isLocal() && !isNativeApp() ? " or a folder" : ""}</summary>
                   <div className="mt-3 flex flex-col gap-4">
                     <p className="text-muted-foreground">{isNativeApp() ? NATIVE_COPY.syncSetup : "Etude syncs through a server, or through a folder on this computer in the desktop app."}</p>
                     <TextInput label="Server" value={server} onChange={setServer} placeholder={DEFAULT_SERVER} mono autoComplete="url" hint="Leave it as it is to use Etude Sync." />
-                    {!(globalThis as any).__etudeLocal && !isNativeApp() && <TextInput label="Folder (optional)" value={folder} onChange={setFolder} placeholder="/home/you/Etude" mono autoComplete="off" hint="Desktop app only. Syncs through this folder instead of a server." action={<ChooseFolder onPick={setFolder} />} />}
+                    {!isLocal() && !isNativeApp() && <TextInput label="Folder (optional)" value={folder} onChange={setFolder} placeholder="/home/you/Etude" mono autoComplete="off" hint="Desktop app only. Syncs through this folder instead of a server." action={<ChooseFolder onPick={setFolder} />} />}
                   </div>
                 </details>
               )}
@@ -1213,17 +1222,28 @@ function PlanChooser({ st, onActive, onRefresh }: { st: AccountStatus; onActive(
   // While the checkout is open in the browser, look for the subscription every few seconds and on return.
   useEffect(() => {
     if (!waiting) return;
+    let alive = true;
+    let inFlight = false;
     const check = async () => {
-      const a = await account.status().catch(() => null);
-      if (a?.me?.sync.active) {
-        setWaiting(false);
-        toast.success("Sync is active");
-        onActive();
+      if (!alive || inFlight) return;
+      inFlight = true;
+      try {
+        const a = await account.status().catch(() => null);
+        if (!alive) return;
+        if (a?.me?.sync.active) {
+          alive = false;
+          setWaiting(false);
+          toast.success("Sync is active");
+          onActive();
+        }
+      } finally {
+        inFlight = false;
       }
     };
     const t = window.setInterval(() => void check(), 3000);
     window.addEventListener("focus", check);
     return () => {
+      alive = false;
       window.clearInterval(t);
       window.removeEventListener("focus", check);
     };

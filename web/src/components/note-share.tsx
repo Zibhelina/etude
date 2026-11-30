@@ -412,18 +412,33 @@ export function ShareDialog({ noteId, noteTitle, status, onClose, onChanged }: {
   const [activity, setActivity] = useState<ShareActivity | null>(null);
   const now = useNow();
   const ctx = useContext(ShareCtx);
+  const loadSeq = useRef(0);
   const load = useCallback(async (id: string) => {
+    const seq = ++loadSeq.current;
     try {
       const r = await shareApi.forNote(id);
+      if (loadSeq.current !== seq) return;
       setSpace(r.space);
-      if (r.space && r.space.status === "active") shareApi.activity(r.space.id).then(setActivity, () => setActivity(null));
-      else setActivity(null);
+      if (r.space && r.space.status === "active") {
+        shareApi.activity(r.space.id).then(
+          (a) => {
+            if (loadSeq.current === seq) setActivity(a);
+          },
+          () => {
+            if (loadSeq.current === seq) setActivity(null);
+          },
+        );
+      } else {
+        setActivity(null);
+      }
     } catch (e) {
+      if (loadSeq.current !== seq) return;
       setSpace(null);
       setError(shareMessage(e));
     }
   }, []);
   useEffect(() => {
+    loadSeq.current++;
     if (!noteId) return;
     setSpace(undefined);
     setActivity(null);
@@ -432,7 +447,10 @@ export function ShareDialog({ noteId, noteTitle, status, onClose, onChanged }: {
     setError(null);
     setConfirm(null);
     if (status?.signedIn !== false) void load(noteId);
-  }, [noteId]); // eslint-disable-line react-hooks/exhaustive-deps
+    return () => {
+      loadSeq.current++;
+    };
+  }, [noteId, load]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const myRole: ShareRole = space ? space.role : "owner";
   const removed = space?.status === "removed";

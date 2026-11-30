@@ -245,9 +245,12 @@ function NotesMenu({ pagesOpen, children }: { pagesOpen: boolean; children: Reac
 function ResizeGrip({ collapsed, width, onToggle, onDrag }: { collapsed: boolean; width: number; onToggle(): void; onDrag(w: number | null): void }) {
   const [hot, setHot] = useState(false);
   const live = useRef<number | null>(null);
+  const dragCleanup = useRef<(() => void) | null>(null);
+  useEffect(() => () => dragCleanup.current?.(), []);
   const down = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
     e.preventDefault();
+    dragCleanup.current?.();
     const el = e.currentTarget;
     el.setPointerCapture(e.pointerId);
     const x0 = e.clientX;
@@ -262,14 +265,18 @@ function ResizeGrip({ collapsed, width, onToggle, onDrag }: { collapsed: boolean
       live.current = w;
       onDrag(w < SB_FOLD ? SB_RAIL : Math.max(SB_MIN, w));
     };
-    const up = () => {
+    const cleanup = () => {
       el.removeEventListener("pointermove", move);
       el.removeEventListener("pointerup", up);
-      el.removeEventListener("pointercancel", up);
+      el.removeEventListener("pointercancel", cancel);
       document.body.classList.remove("sb-dragging");
-      setHot(false);
-      const w = live.current;
       live.current = null;
+      if (dragCleanup.current === cleanup) dragCleanup.current = null;
+    };
+    const up = () => {
+      const w = live.current;
+      cleanup();
+      setHot(false);
       onDrag(null);
       if (!moved || w === null) return;
       if (w < SB_FOLD) {
@@ -279,9 +286,15 @@ function ResizeGrip({ collapsed, width, onToggle, onDrag }: { collapsed: boolean
         if (collapsed) onToggle();
       }
     };
+    const cancel = () => {
+      cleanup();
+      setHot(false);
+      onDrag(null);
+    };
+    dragCleanup.current = cleanup;
     el.addEventListener("pointermove", move);
     el.addEventListener("pointerup", up);
-    el.addEventListener("pointercancel", up);
+    el.addEventListener("pointercancel", cancel);
   };
   return (
     <div

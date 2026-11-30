@@ -6,6 +6,7 @@ import { MyAvatar } from "@/components/avatar";
 import { ProfileHeader } from "@/components/profile-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
+import { safeDecodeURIComponent } from "@/lib/http";
 import { UpdateSettingsRow } from "@/components/update-bar";
 import { Logo, Wordmark } from "@/components/logo";
 import { cn } from "@/lib/utils";
@@ -196,7 +197,7 @@ export function SettingsPage() {
   const rootRef = useRef<HTMLDivElement>(null);
   const mode = useMode(rootRef);
   const { hash } = useLocation();
-  const initial = decodeURIComponent(hash.slice(1));
+  const initial = safeDecodeURIComponent(hash.slice(1));
   const initialGroup: GroupId | null = isGroup(initial) ? initial : ANCHOR_GROUP[initial] ?? null;
   // The section shown in split and phone mode (null on a phone: the list), and the one under the TOC on desktop.
   const [active, setActive] = useState<GroupId | null>(initialGroup);
@@ -257,26 +258,6 @@ export function SettingsPage() {
   }, [draft, dirty, invalid]);
 
   useEffect(() => {
-    const h = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
-        e.preventDefault();
-        save();
-        return;
-      }
-      const t = e.target as HTMLElement | null;
-      const typing = !!t?.closest?.("input, textarea, select, [contenteditable=true], [role=dialog]");
-      if (e.key === "/" && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
-        e.preventDefault();
-        searchRef.current?.focus();
-      } else if (e.key === "Escape" && !typing && mode === "phone" && active) {
-        backToList();
-      }
-    };
-    window.addEventListener("keydown", h);
-    return () => window.removeEventListener("keydown", h);
-  });
-
-  useEffect(() => {
     if (!dirty) return;
     const h = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener("beforeunload", h);
@@ -291,7 +272,7 @@ export function SettingsPage() {
   // A phone opens a section as a new history entry, so the system back gesture returns to the list.
   useEffect(() => {
     const h = () => {
-      const id = decodeURIComponent(location.hash.slice(1));
+      const id = safeDecodeURIComponent(location.hash.slice(1));
       const g = isGroup(id) ? id : ANCHOR_GROUP[id] ?? null;
       setActive((cur) => (mode === "phone" ? g : g ?? cur));
     };
@@ -314,6 +295,28 @@ export function SettingsPage() {
       setActive(null);
     }
   };
+
+  const keyHandlerRef = useRef<(e: KeyboardEvent) => void>(() => {});
+  keyHandlerRef.current = (e: KeyboardEvent) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+      e.preventDefault();
+      void save();
+      return;
+    }
+    const t = e.target as HTMLElement | null;
+    const typing = !!t?.closest?.("input, textarea, select, [contenteditable=true], [role=dialog]");
+    if (e.key === "/" && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      e.preventDefault();
+      searchRef.current?.focus();
+    } else if (e.key === "Escape" && !typing && mode === "phone" && active) {
+      backToList();
+    }
+  };
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => keyHandlerRef.current(e);
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, []);
 
   const open = (g: GroupId) => {
     setQ("");

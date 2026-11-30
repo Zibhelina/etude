@@ -38,6 +38,7 @@ import { usePhone } from "@/lib/phone";
 import { Onboarding, ONBOARDING_EVENT } from "@/components/onboarding";
 import { AiConsentAtLaunch } from "@/components/ai-consent";
 import { api } from "@/lib/api";
+import { safeDecodeURIComponent } from "@/lib/http";
 import { loadAvatar } from "@/lib/avatar";
 import { AvatarDialogHost } from "@/components/avatar";
 import { DeckFinder } from "@/components/deck-finder";
@@ -62,7 +63,7 @@ function useOnboarding(skip: boolean) {
     api
       .onboarding()
       .then((o) => live && (o.show && setOpen(true), setChecked(true)))
-      .catch(() => {});
+      .catch(() => live && setChecked(true));
     return () => {
       live = false;
     };
@@ -371,7 +372,7 @@ export function App() {
   } else if (path === "/deck") page = <DeckPage key={params.get("name")} name={params.get("name") ?? ""} />;
   else if (path === "/home") page = <DeckHomePage key={params.get("deck")} name={params.get("deck") ?? ""} />;
   else if (path === "/browse") page = <BrowsePage initialQuery={params.get("q") ?? ""} openItem={params.get("item")} />;
-  else if (path.startsWith("/types")) page = <TypesPage id={path.split("/")[2] ? decodeURIComponent(path.split("/")[2]) : null} />;
+  else if (path.startsWith("/types")) page = <TypesPage id={path.split("/")[2] ? safeDecodeURIComponent(path.split("/")[2]) : null} />;
   else if (path === "/stats") page = <StatsPage deck={params.get("deck") ?? undefined} />;
   else if (path === "/agenda") page = <AgendaPage />;
   else if (path === "/settings") page = <SettingsPage />;

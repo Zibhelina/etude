@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import { useLongPress } from "@/lib/phone";
 import { childrenOf, clashes, leafOf, moveDeck, MoveDeckDialog, parentOf } from "@/components/move-deck";
 import { ActionSheet, PhoneIconButton, PhoneTitle, type SheetAction } from "@/components/phone-shell";
-import { DeckCounts, NewDeckDialog, todayKicker, useImportPicker, useLibrary } from "@/pages/decks";
+import { DeckCounts, NewDeckDialog, todayKicker, useImportPicker, useLibrary } from "@/pages/deck-helpers";
 import { DeckMenu, type DeckMenuEntry, useDeckActions } from "@/components/deck-actions";
 import { ArchiveLink, useArchiveCount } from "@/components/archive-link";
 import { ChangeIconDialog, DeckBadge } from "@/components/deck-icon";
@@ -105,10 +105,12 @@ export function DeckList({ decks, parent, label, aside, onChanged }: { decks: De
   const [editing, setEditing] = useState(false);
   const [drag, setDrag] = useState<{ name: string; dy: number; to: number } | null>(null);
   const rows = useRef(new Map<string, HTMLDivElement>());
+  const dragCleanup = useRef<(() => void) | null>(null);
   const deckActions = useDeckActions(onChanged);
   const names = new Set(decks.map((d) => d.name));
   const kids = parent ? decks.filter((d) => parentOf(d.name) === parent) : decks.filter((d) => !names.has(parentOf(d.name)));
   useEffect(() => { if (!kids.length) setEditing(false); }, [kids.length]);
+  useEffect(() => () => dragCleanup.current?.(), []);
   if (!kids.length) return null;
   const place = (name: string, to: string, index: number | undefined) => moveDeck(decks, name, to, index, () => onChanged());
 
@@ -153,6 +155,7 @@ export function DeckList({ decks, parent, label, aside, onChanged }: { decks: De
   // Edit: drag a row by its handle; the others make room, and letting go puts it there (with Undo).
   const startDrag = (name: string, e: React.PointerEvent) => {
     e.preventDefault();
+    dragCleanup.current?.();
     const grip = e.currentTarget as HTMLElement;
     grip.setPointerCapture(e.pointerId);
     const y0 = e.clientY;
@@ -166,16 +169,25 @@ export function DeckList({ decks, parent, label, aside, onChanged }: { decks: De
       to = mids.filter((m, i) => i !== from && m < y).length;
       setDrag({ name, dy, to });
     };
-    const end = () => {
+    const cleanup = () => {
       grip.removeEventListener("pointermove", move);
       grip.removeEventListener("pointerup", end);
-      grip.removeEventListener("pointercancel", end);
+      grip.removeEventListener("pointercancel", cancel);
+      if (dragCleanup.current === cleanup) dragCleanup.current = null;
+    };
+    const end = () => {
+      cleanup();
       setDrag(null);
       if (to !== from) place(name, parent, to);
     };
+    const cancel = () => {
+      cleanup();
+      setDrag(null);
+    };
+    dragCleanup.current = cleanup;
     grip.addEventListener("pointermove", move);
     grip.addEventListener("pointerup", end);
-    grip.addEventListener("pointercancel", end);
+    grip.addEventListener("pointercancel", cancel);
     setDrag({ name, dy: 0, to: from });
     void h;
   };

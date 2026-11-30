@@ -46,10 +46,18 @@ export function useChatGptSignIn() {
   const [remote, setRemote] = useState<{ message: string; cli: string } | null>(null);
   const [waitingUrl, setWaitingUrl] = useState<string | null>(null);
   const wasSignedIn = useRef(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   const refresh = useCallback(async () => {
     try {
       const s = (await api.chatgptStatus()) as ChatGptStatus;
+      if (!mounted.current) return null;
       setStatus(s);
       if (s.signedIn && !wasSignedIn.current) {
         wasSignedIn.current = true;
@@ -65,28 +73,39 @@ export function useChatGptSignIn() {
       if (!s.signedIn) wasSignedIn.current = false;
       return s;
     } catch (e) {
-      setFailure((e as Error).message);
+      if (mounted.current) setFailure((e as Error).message);
       return null;
     }
   }, []);
 
   useEffect(() => {
-    refresh();
+    void refresh();
   }, [refresh]);
 
   // While a sign-in is open, follow its status until the credentials land or it errors.
   useEffect(() => {
     if (!waitingUrl && status?.login?.state !== "pending") return;
+    let alive = true;
+    let inFlight = false;
     const t = setInterval(async () => {
-      const s = await refresh();
-      if (!s) return;
-      if (s.signedIn) setWaitingUrl(null);
-      else if (s.login?.state === "error") {
-        setWaitingUrl(null);
-        setFailure(s.login.error);
+      if (!alive || inFlight) return;
+      inFlight = true;
+      try {
+        const s = await refresh();
+        if (!alive || !s) return;
+        if (s.signedIn) setWaitingUrl(null);
+        else if (s.login?.state === "error") {
+          setWaitingUrl(null);
+          setFailure(s.login.error);
+        }
+      } finally {
+        inFlight = false;
       }
     }, 2000);
-    return () => clearInterval(t);
+    return () => {
+      alive = false;
+      clearInterval(t);
+    };
   }, [waitingUrl, status?.login?.state, refresh]);
 
   const start = async () => {

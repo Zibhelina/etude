@@ -144,6 +144,7 @@ function NoteGraphView({ onClose }: { onClose(): void }) {
   // On a phone the settings sheet covers the bottom; the graph fits into what's left above it.
   live.current = { q: q.trim().toLowerCase(), st, shown, groups, legend, sheet: panel && narrow };
   const kick = useRef<() => void>(() => {});
+  const redraw = useRef<() => void>(() => {});
 
   const close = () => {
     setClosing(true);
@@ -190,6 +191,8 @@ function NoteGraphView({ onClose }: { onClose(): void }) {
 
   // Changing a force, a filter or the timelapse step wakes the simulation up.
   useEffect(() => kick.current(), [st.repel, st.length, st.tree, st.ghosts, shown]);
+  // Visual-only changes (search, labels, arrows, colors, dot size, mobile sheet) redraw once even when settled.
+  useEffect(() => redraw.current(), [q, st, shown, groups, legend, panel, narrow]);
 
   useEffect(() => {
     const cv = canvas.current;
@@ -243,7 +246,15 @@ function NoteGraphView({ onClose }: { onClose(): void }) {
     };
     fit();
     cam.k = Math.max(0.35, Math.min(1.6, Math.min(W, H) / (spread * 2.6 + 80)));
-    const ro = new ResizeObserver(() => fit());
+    let raf = 0;
+    let disposed = false;
+    const wake = () => {
+      if (!disposed && !raf) raf = requestAnimationFrame(frame);
+    };
+    const ro = new ResizeObserver(() => {
+      fit();
+      wake();
+    });
     ro.observe(box);
     const toWorld = (sx: number, sy: number) => ({ x: (sx - W / 2) / cam.k + cam.x, y: (sy - H / 2) / cam.k + cam.y });
 
@@ -252,10 +263,14 @@ function NoteGraphView({ onClose }: { onClose(): void }) {
     let touched = false; // once you pan or zoom, the camera stops following the cloud
     kick.current = () => {
       alpha = Math.max(alpha, 0.5);
+      wake();
     };
-    const autoFit = (ease: number) => {
+    redraw.current = () => {
+      wake();
+    };
+    const autoFit = (ease: number): boolean => {
       const vis = all.filter(visible);
-      if (!vis.length || !W) return;
+      if (!vis.length || !W) return false;
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
       for (const p of vis) {
         x0 = Math.min(x0, p.x - p.r); x1 = Math.max(x1, p.x + p.r);
@@ -263,9 +278,21 @@ function NoteGraphView({ onClose }: { onClose(): void }) {
       }
       const hidden = live.current.sheet ? Math.min(H * 0.62, 480) : 0;
       const k = Math.max(0.2, Math.min(2.2, Math.min((W - 120) / Math.max(1, x1 - x0), (H - hidden - 100) / Math.max(1, y1 - y0))));
-      cam.k += (k - cam.k) * ease;
-      cam.x += ((x0 + x1) / 2 - cam.x) * ease;
-      cam.y += ((y0 + y1) / 2 + hidden / 2 / cam.k - cam.y) * ease;
+      const tx = (x0 + x1) / 2;
+      const ty = (y0 + y1) / 2 + hidden / 2 / cam.k;
+      const dk = k - cam.k;
+      const dx = tx - cam.x;
+      const dy = ty - cam.y;
+      if (Math.abs(dk) < 0.001 && Math.abs(dx) < 0.2 && Math.abs(dy) < 0.2) {
+        cam.k = k;
+        cam.x = tx;
+        cam.y = ty;
+        return false;
+      }
+      cam.k += dk * ease;
+      cam.x += dx * ease;
+      cam.y += dy * ease;
+      return true;
     };
     const tick = () => {
       const { repel, length } = live.current.st;
@@ -390,6 +417,7 @@ function NoteGraphView({ onClose }: { onClose(): void }) {
         p.fixed = true;
         alpha = Math.max(alpha, 0.3);
       }
+      wake();
     };
     const move = (e: PointerEvent) => {
       const { sx, sy } = local(e);
@@ -398,6 +426,7 @@ function NoteGraphView({ onClose }: { onClose(): void }) {
         if (p !== hover) {
           hover = p;
           cv.style.cursor = p ? (p.kind === "ghost" ? "default" : "pointer") : "grab";
+          wake();
         }
         return;
       }
@@ -412,6 +441,7 @@ function NoteGraphView({ onClose }: { onClose(): void }) {
         cam.y = drag.cy - (sy - drag.sy) / cam.k;
         cv.style.cursor = "grabbing";
       }
+      wake();
     };
     const up = () => {
       if (!drag) return;
@@ -425,6 +455,13 @@ function NoteGraphView({ onClose }: { onClose(): void }) {
           close();
         }
       }
+      wake();
+    };
+    const leave = () => {
+      if (!drag && hover) {
+        hover = null;
+        wake();
+      }
     };
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
@@ -435,21 +472,19 @@ function NoteGraphView({ onClose }: { onClose(): void }) {
       const after = toWorld(sx, sy);
       cam.x += before.x - after.x;
       cam.y += before.y - after.y;
+      wake();
     };
     cv.addEventListener("pointerdown", down);
     cv.addEventListener("pointermove", move);
     cv.addEventListener("pointerup", up);
     cv.addEventListener("pointercancel", up);
-    cv.addEventListener("pointerleave", () => {
-      if (!drag) hover = null;
-    });
+    cv.addEventListener("pointerleave", leave);
     cv.addEventListener("wheel", wheel, { passive: false });
     cv.style.cursor = "grab";
 
     // ---- drawing
     let glow = 0; // eases the hover highlight in and out
     let focus: P | null = null;
-    let raf = 0;
     const arrow = (l: L, rb: number) => {
       const dx = l.b.x - l.a.x, dy = l.b.y - l.a.y;
       const d = Math.hypot(dx, dy);
@@ -465,18 +500,27 @@ function NoteGraphView({ onClose }: { onClose(): void }) {
       ctx.fill();
     };
     const frame = () => {
+      raf = 0;
       const { st, q, groups: grp, legend: leg } = live.current;
       const colorOf = new Map(leg.map((g) => [g.name, g.color]));
-      if (!reduce || alpha > 0.03) tick();
-      if (!touched && !drag) autoFit(0.08);
+      const simulating = alpha > 0.03;
+      if (simulating) tick();
+      const camMoving = !touched && !drag ? autoFit(0.08) : false;
+      let bornAnimating = false;
       for (const p of all) {
         p.group = grp.get(p.id) ?? null;
-        if (p.born < 1) p.born = reduce ? 1 : Math.min(1, p.born + 0.07);
+        if (p.born < 1) {
+          p.born = reduce ? 1 : Math.min(1, p.born + 0.07);
+          if (p.born < 1) bornAnimating = true;
+        }
       }
       const target = hover ?? (drag?.p ?? null);
       if (target) focus = target;
-      glow += ((target ? 1 : 0) - glow) * 0.2;
+      const goal = target ? 1 : 0;
+      glow += (goal - glow) * 0.2;
+      if (Math.abs(goal - glow) < 0.01) glow = goal;
       if (glow < 0.01) focus = null;
+      const glowAnimating = glow !== goal;
       const hit = (p: P) => !q || p.title.toLowerCase().includes(q);
       const near = focus ? nbrs.get(focus.id) ?? new Set<string>() : null;
       const lit = (p: P) => !focus || p === focus || near!.has(p.id);
@@ -575,12 +619,24 @@ function NoteGraphView({ onClose }: { onClose(): void }) {
         }
       }
       ctx.restore();
-      raf = requestAnimationFrame(frame);
+      // Pause animation once simulation, camera auto-fit, pop-ins, and hover glow settle.
+      if (!disposed && (simulating || camMoving || bornAnimating || glowAnimating || drag)) {
+        raf = requestAnimationFrame(frame);
+      }
     };
-    raf = requestAnimationFrame(frame);
+    wake();
     return () => {
+      disposed = true;
       cancelAnimationFrame(raf);
       ro.disconnect();
+      cv.removeEventListener("pointerdown", down);
+      cv.removeEventListener("pointermove", move);
+      cv.removeEventListener("pointerup", up);
+      cv.removeEventListener("pointercancel", up);
+      cv.removeEventListener("pointerleave", leave);
+      cv.removeEventListener("wheel", wheel);
+      kick.current = () => {};
+      redraw.current = () => {};
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data]);

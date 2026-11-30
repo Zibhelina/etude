@@ -1,7 +1,8 @@
 // Agent profiles in the app: who you talk to in Ask (src/core/agent-profiles.ts). One shared copy of the list,
 // kept in step after every change; a localStorage copy avoids a flash of Minimi before the list loads.
 import { useEffect, useState } from "react";
-import { etudeFetch } from "./transport";
+import { ApiError } from "./api";
+import { jsonFetch, safeJsonParse } from "./http";
 import { HARNESS_PRESETS, MINIMI_PROFILE, MINIMI_PROFILE_ID, type AgentProfile, type BrainPick, type ExternalVia, type HarnessPresetId } from "../../../src/core/agent-profiles.ts";
 
 export { HARNESS_PRESETS, MINIMI_PROFILE_ID, type AgentBrain, type AgentProfile, type BrainPick, type ExternalVia, type HarnessPresetId } from "../../../src/core/agent-profiles.ts";
@@ -19,7 +20,7 @@ const FALLBACK: ProfilesState = { default: MINIMI_PROFILE_ID, profiles: [{ ...MI
 
 let state: ProfilesState = (() => {
   try {
-    const v = JSON.parse(localStorage.getItem(KEY) ?? "null");
+    const v = safeJsonParse<ProfilesState>(localStorage.getItem(KEY));
     return v && Array.isArray(v.profiles) && v.profiles.length ? v : FALLBACK;
   } catch {
     return FALLBACK;
@@ -36,10 +37,12 @@ function set(next: ProfilesState) {
 }
 
 async function call(method: string, path: string, body?: unknown): Promise<ProfilesState & { created?: string }> {
-  const res = await etudeFetch(path, { method, headers: { "Content-Type": "application/json" }, body: method === "GET" ? undefined : JSON.stringify(body ?? {}) });
-  const text = await res.text();
-  const data = text ? JSON.parse(text) : null;
-  if (!res.ok) throw new Error(data?.error ?? res.statusText);
+  const { res, data } = await jsonFetch<any>(method, path, body);
+  if (!res.ok) {
+    const message = typeof data?.error === "string" ? data.error : data?.error?.message ?? (res.statusText || `Request failed (${res.status})`);
+    throw new ApiError(message, res.status);
+  }
+  if (!data || !Array.isArray(data.profiles)) throw new ApiError("Invalid agent profiles response.", res.status);
   set({ default: data.default, profiles: data.profiles });
   return data;
 }
@@ -62,9 +65,9 @@ export const profilesApi = {
   /** Whether Hermes and the built-in ACP adapters are on this computer, plus Hermes profiles. */
   hermes: async (): Promise<{ installed: boolean; available: boolean; profiles: string[]; presets?: Partial<Record<HarnessPresetId, boolean>> }> => {
     try {
-      const res = await etudeFetch("/api/agent/hermes");
-      if (!res.ok) throw new Error(res.statusText);
-      return await res.json();
+      const { res, data } = await jsonFetch<{ installed: boolean; available: boolean; profiles: string[]; presets?: Partial<Record<HarnessPresetId, boolean>> }>("GET", "/api/agent/hermes");
+      if (!res.ok || !data) throw new ApiError(res.statusText || `Request failed (${res.status})`, res.status);
+      return data;
     } catch {
       return { installed: false, available: false, profiles: [] };
     }
@@ -76,18 +79,32 @@ export const profilesNow = () => state;
 export const profileFrom = (s: ProfilesState, id: string | null | undefined): ProfileView => s.profiles.find((p) => p.id === (id ?? s.default)) ?? s.profiles[0] ?? FALLBACK.profiles[0];
 
 let loading: Promise<unknown> | null = null;
+let focusSubscribers = 0;
+let focusInflight: Promise<unknown> | null = null;
+const refreshOnFocus = () => {
+  if (focusInflight) return;
+  focusInflight = profilesApi
+    .load()
+    .catch(() => {})
+    .finally(() => {
+      focusInflight = null;
+    });
+};
+
 export function useAgentProfiles(): ProfilesState {
   const [s, setS] = useState(state);
   useEffect(() => {
     const h = () => setS(state);
     window.addEventListener(EVENT, h);
-    // Once per page load, and again when the window comes back (another device may have changed them).
+    setS((cur) => (cur === state ? cur : state));
+    // Once per page load, and once per window focus across all mounted subscribers.
     loading ??= profilesApi.load().catch(() => {});
-    const again = () => void profilesApi.load().catch(() => {});
-    window.addEventListener("focus", again);
+    if (focusSubscribers === 0) window.addEventListener("focus", refreshOnFocus);
+    focusSubscribers++;
     return () => {
       window.removeEventListener(EVENT, h);
-      window.removeEventListener("focus", again);
+      focusSubscribers--;
+      if (focusSubscribers === 0) window.removeEventListener("focus", refreshOnFocus);
     };
   }, []);
   return s;

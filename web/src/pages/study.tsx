@@ -168,7 +168,7 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
     } catch (e) {
       toast.error((e as Error).message);
     }
-  }, [scope.deck, scope.q, scope.ahead]);
+  }, [scope.deck, scope.q, scope.ahead, scope.placement]);
 
   useEffect(() => {
     if (!startCard) {
@@ -405,12 +405,21 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
 
   /** Same card, a new random variant, as practice: logged but doesn't move the schedule. */
   const anotherVariant = useCallback(async () => {
-    if (!card) return;
-    const c = await api.card(card.cardId);
-    setCard(c);
-    resetCard();
-    setPractice(true);
-    setPhase("answer");
+    if (!card || busy.current) return;
+    busy.current = true;
+    try {
+      const c = await api.card(card.cardId);
+      setCard(c);
+      resetCard();
+      setReady(true);
+      setPractice(true);
+      setPhase("answer");
+      shownAt.current = Date.now();
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      busy.current = false;
+    }
   }, [card]);
 
   /** Bury or suspend the card or its whole note, then move on without rating. Undo restores only what this changed. */
@@ -523,13 +532,15 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
     window.addEventListener("resize", onResize);
     if (!nudged && !reducedMotion()) {
       nudged = true;
+      let t2: number | undefined;
       const t1 = window.setTimeout(() => {
         quiet.current = Date.now() + 1600;
         window.scrollTo({ top: Math.min(120, chatTop()), behavior: "smooth" });
-        window.setTimeout(() => window.scrollTo({ top: 0, behavior: "smooth" }), 650);
+        t2 = window.setTimeout(() => window.scrollTo({ top: 0, behavior: "smooth" }), 650);
       }, 700);
       return () => {
         window.clearTimeout(t1);
+        if (t2 !== undefined) window.clearTimeout(t2);
         window.removeEventListener("scroll", onScroll);
         window.removeEventListener("resize", onResize);
       };

@@ -58,13 +58,30 @@ export function storeSafeMessage(message: string, code?: string | null, native =
 export type DesktopUpdateState = { mode: "self" | "link" | "system" | "none"; version: string; latest: string | null; ready: boolean; percent: number | null; checked: string | null; error?: string };
 export type DesktopCommandState = { path: string | null; ours: boolean; canInstall: boolean; note: string; error?: string };
 
+export type DesktopTelemetry = {
+  pending(): Promise<{ kind: string; message: string; stack?: string }[]>;
+};
+
+export type DesktopWebBridge = {
+  partition: string;
+  takeLinks(on: boolean): Promise<void>;
+  /** Whether pages show their light or dark look ("system": what the computer says). */
+  scheme(s: "light" | "dark" | "system"): Promise<void>;
+  onOpen(callback: (d: { url: string; guest: number | null; background?: boolean }) => void): () => void;
+  onKey(callback: (d: { key: string; code: string; ctrl: boolean; meta: boolean; alt: boolean; shift: boolean; guest: number }) => void): () => void;
+  outside(url: string): Promise<void>;
+};
+
 /** What the desktop app lets the page ask for (desktop/preload.cjs); undefined in browsers and the phone apps. */
 export type DesktopBridge = {
   platform: string;
   pickFolder(): Promise<string | null>;
   showLogs(): Promise<void>;
+  newWindow?(path: string): Promise<void>;
+  retry?(): Promise<void>;
   updates: { status(check?: boolean): Promise<DesktopUpdateState>; restart(): Promise<void>; onChange(callback: (s: DesktopUpdateState) => void): () => void };
-  web?: { outside(url: string): Promise<void> };
+  telemetry?: DesktopTelemetry;
+  web?: DesktopWebBridge;
   command: { status(): Promise<DesktopCommandState>; install(): Promise<DesktopCommandState> };
   zoom?: { get(): Promise<number>; set(factor: number): Promise<number>; onChange(callback: (factor: number) => void): () => void };
 };

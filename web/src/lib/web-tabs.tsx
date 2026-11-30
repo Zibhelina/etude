@@ -2,9 +2,9 @@
 // "www:" + a key; its address, title and icon live here, so the tab keeps its id while the page moves around.
 // The pages themselves are <webview>s in one layer over the Notebook, each placed over its tab's box: a webview
 // that's moved in the page reloads, so they never move, and a page left in a background tab keeps where it was.
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ArrowLeft, ArrowRight, ArrowUpRight, Globe, Loader2, RotateCw, X } from "lucide-react";
-import { desktopApp } from "@/lib/platform";
+import { desktopApp, type DesktopWebBridge } from "@/lib/platform";
 import { THEME_EVENT, currentTheme } from "@/lib/theme";
 import { SEARCH_ENGINES, addressOf, type SearchEngine } from "@/lib/web-address";
 export { SEARCH_ENGINES, type SearchEngine };
@@ -17,16 +17,8 @@ export const WEB_HOME = "https://www.google.com/";
 export const isWebTab = (id: string | null | undefined): id is string => typeof id === "string" && id.startsWith(WEB_PREFIX);
 
 /** What the desktop app's bridge offers for web tabs (desktop/preload.cjs); absent in browsers and the phone apps. */
-export type WebBridge = {
-  partition: string;
-  takeLinks(on: boolean): Promise<void>;
-  /** Whether pages show their light or dark look ("system": what the computer says). */
-  scheme(s: "light" | "dark" | "system"): Promise<void>;
-  onOpen(cb: (d: { url: string; guest: number | null; background?: boolean }) => void): () => void;
-  onKey(cb: (d: { key: string; code: string; ctrl: boolean; meta: boolean; alt: boolean; shift: boolean; guest: number }) => void): () => void;
-  outside(url: string): Promise<void>;
-};
-export const webBridge = (): WebBridge | undefined => (desktopApp() as { web?: WebBridge } | undefined)?.web;
+export type WebBridge = DesktopWebBridge;
+export const webBridge = (): WebBridge | undefined => desktopApp()?.web;
 /** Web tabs exist only where there's a real browser to put in them: the desktop app. */
 export const canWebTabs = () => !!webBridge();
 
@@ -204,6 +196,11 @@ export function WebLayer({ open }: { open: string[] }) {
   const [host, setHost] = useState<HTMLDivElement | null>(null);
   const all = useWebTabs();
   const ids = open.filter((id) => all[id]?.url);
+  const hasIds = ids.length > 0;
+  const setLayerRef = useCallback((el: HTMLDivElement | null) => {
+    layer.current = el;
+    setHost(el);
+  }, []);
   // Presses outside the pages (a tab dragged over one, a split's edge pulled across one) shouldn't be caught by a page.
   useEffect(() => {
     const el = layer.current;
@@ -213,11 +210,16 @@ export function WebLayer({ open }: { open: string[] }) {
     const evs: [string, () => void][] = [["pointerdown", on], ["dragstart", on], ["pointerup", off], ["pointercancel", off], ["dragend", off], ["drop", off]];
     for (const [e, f] of evs) document.addEventListener(e, f, true);
     return () => evs.forEach(([e, f]) => document.removeEventListener(e, f, true));
-  }, []);
-  // Every frame, each page sits over its tab's box (clipped to its pane), or hides.
+  }, [host]);
+  // Every frame while web tabs exist, each page sits over its tab's box (clipped to its pane), or hides.
   useEffect(() => {
+    if (!host || !hasIds || views.size === 0) return;
     let raf = 0;
     const place = () => {
+      if (views.size === 0) {
+        raf = 0;
+        return;
+      }
       for (const [id, v] of views) {
         const s = slots.get(id);
         const r = s?.el.isConnected ? s.el.getBoundingClientRect() : null;
@@ -237,9 +239,9 @@ export function WebLayer({ open }: { open: string[] }) {
     };
     raf = requestAnimationFrame(place);
     return () => cancelAnimationFrame(raf);
-  }, []);
+  }, [host, hasIds]);
   return (
-    <div ref={(el) => ((layer.current = el), setHost(el))} className="web-layer">
+    <div ref={setLayerRef} className="web-layer">
       {host && ids.map((id) => <WebFrame key={id} id={id} host={host} />)}
     </div>
   );

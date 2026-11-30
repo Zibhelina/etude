@@ -935,22 +935,33 @@ function PublishDialog({ repo, onClose }: { repo: string; onClose(): void }) {
   const [done, setDone] = useState<PublishResult | null>(null);
 
   useEffect(() => {
-    api.publishStatus().then(setGh).catch(() => setGh({ ok: false, reason: "couldn't check gh" }));
+    let live = true;
+    api.publishStatus().then((s) => live && setGh(s)).catch(() => live && setGh({ ok: false, reason: "couldn't check gh" }));
     Promise.all([
       api.themes(),
       api.decks(),
       api.types(),
       api.plugins().catch(() => ({ plugins: [], bundled: [] })),
       api.courses().catch(() => ({ courses: [] })),
-    ]).then(([t, d, ty, pl, co]) => {
-      setOptions({
-        theme: t.themes.filter((x) => !x.builtin).map((x) => ({ value: x.id, label: x.name })),
-        deck: d.filter((x) => x.cards > 0).map((x) => ({ value: x.name, label: `${"  ".repeat(x.depth)}${x.name.split("::").pop()}` })),
-        type: ty.filter((x) => !x.builtin).map((x) => ({ value: x.id, label: `${x.name} (${x.id})` })),
-        plugin: pl.plugins.map((x) => ({ value: x.id, label: `${x.manifest.name} (${x.id})` })),
-        course: co.courses.map((x) => ({ value: x.id, label: `${x.manifest.name} (${x.id})` })),
+    ])
+      .then(([t, d, ty, pl, co]) => {
+        if (!live) return;
+        setOptions({
+          theme: t.themes.filter((x) => !x.builtin).map((x) => ({ value: x.id, label: x.name })),
+          deck: d.filter((x) => x.cards > 0).map((x) => ({ value: x.name, label: `${"  ".repeat(x.depth)}${x.name.split("::").pop()}` })),
+          type: ty.filter((x) => !x.builtin).map((x) => ({ value: x.id, label: `${x.name} (${x.id})` })),
+          plugin: pl.plugins.map((x) => ({ value: x.id, label: `${x.manifest.name} (${x.id})` })),
+          course: co.courses.map((x) => ({ value: x.id, label: `${x.manifest.name} (${x.id})` })),
+        });
+      })
+      .catch((e) => {
+        if (!live) return;
+        setOptions({ theme: [], deck: [], type: [], plugin: [], course: [] });
+        setProblem((e as Error).message || "Couldn't load items to publish.");
       });
-    });
+    return () => {
+      live = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -997,8 +1008,13 @@ function PublishDialog({ repo, onClose }: { repo: string; onClose(): void }) {
   };
 
   const saveFile = async () => {
-    const r = await api.publish({ ...input(), dryRun: true, full: true });
-    if (r.file) download(`${r.file.id}.json`, r.file);
+    try {
+      const r = await api.publish({ ...input(), dryRun: true, full: true });
+      if (r.file) download(`${r.file.id}.json`, r.file);
+    } catch (e) {
+      const msg = e instanceof ApiError ? e.message : String(e);
+      toast.error("Couldn't build the file", { description: msg });
+    }
   };
 
   const list = options?.[kind] ?? [];

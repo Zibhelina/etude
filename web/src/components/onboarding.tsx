@@ -38,13 +38,13 @@ import { aiProviderName, aiProvidersOf, presetAi, type AiSettings, type Onboardi
 import { asksAiConsent, useAiConsent, WHAT_IS_SENT } from "@/components/ai-consent";
 import { useImportPicker } from "@/pages/decks";
 import { announceDataChange } from "@/components/agent-panel";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { account, openOutside, openOutsideAsync, type SyncTier } from "@/lib/account";
+import { jsonFetch } from "@/lib/http";
 import { chatGptSignInHere, saveApiKey, serverless } from "@/lib/native";
 import { canShowPurchases, isNativeApp } from "@/lib/platform";
 import { canBuyInApp, inAppProductIds } from "@/lib/storekit";
 import { AppStorePlans } from "@/components/app-store-plans";
-import { etudeFetch } from "@/lib/transport";
 import { navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
 import { NATIVE_COPY } from "@/lib/native-copy";
@@ -87,10 +87,11 @@ function pickPath(ticked: Set<Account>): Account {
 }
 
 async function postJson<T>(path: string, body: Record<string, unknown>): Promise<T> {
-  const res = await etudeFetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  const text = await res.text();
-  const data = text ? JSON.parse(text) : null;
-  if (!res.ok) throw new Error(typeof data?.error === "string" ? data.error : data?.error?.message ?? res.statusText);
+  const { res, data } = await jsonFetch<any>("POST", path, body);
+  if (!res.ok) {
+    const message = typeof data?.error === "string" ? data.error : data?.error?.message ?? (res.statusText || `Request failed (${res.status})`);
+    throw new ApiError(message, res.status);
+  }
   return data as T;
 }
 
@@ -225,36 +226,38 @@ export function Onboarding({ onFinish }: { onFinish(): void }) {
   };
 
   // Keys: Enter presses the main button, 1–5 pick an answer, Escape goes back.
-  useEffect(() => {
-    const h = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
-      const t = e.target as HTMLElement | null;
-      if (document.querySelector("[role=dialog]") || t?.closest?.("[role=dialog]")) return;
-      const field = !!t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable);
-      if (e.key === "Enter" && !e.shiftKey) {
-        if (t?.tagName === "TEXTAREA" || t?.closest?.("a, header, [data-ob-foot]")) return;
-        if (field && t?.closest?.("form")) return; // the form submits itself
-        if (t?.tagName === "BUTTON" && !t.closest("[data-ob-tile]") && !t.hasAttribute("data-ob-opt") && !field) return;
-        const b = document.querySelector<HTMLButtonElement>("[data-ob-foot] [data-ob-primary]");
-        if (b && !b.disabled) {
-          e.preventDefault();
-          b.click();
-        }
-        return;
-      }
-      if (field) return;
-      if (/^[1-5]$/.test(e.key)) {
-        const opts = col.current?.querySelectorAll<HTMLButtonElement>("[data-ob-opt]:not(:disabled)");
-        const b = opts?.[+e.key - 1];
-        if (b) (e.preventDefault(), b.click(), b.focus());
-      } else if (e.key === "Escape" && step !== "welcome" && step !== "done") {
+  const keyHandlerRef = useRef<(e: KeyboardEvent) => void>(() => {});
+  keyHandlerRef.current = (e: KeyboardEvent) => {
+    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+    const t = e.target as HTMLElement | null;
+    if (document.querySelector("[role=dialog]") || t?.closest?.("[role=dialog]")) return;
+    const field = !!t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable);
+    if (e.key === "Enter" && !e.shiftKey) {
+      if (t?.tagName === "TEXTAREA" || t?.closest?.("a, header, [data-ob-foot]")) return;
+      if (field && t?.closest?.("form")) return; // the form submits itself
+      if (t?.tagName === "BUTTON" && !t.closest("[data-ob-tile]") && !t.hasAttribute("data-ob-opt") && !field) return;
+      const b = document.querySelector<HTMLButtonElement>("[data-ob-foot] [data-ob-primary]");
+      if (b && !b.disabled) {
         e.preventDefault();
-        back();
+        b.click();
       }
-    };
+      return;
+    }
+    if (field) return;
+    if (/^[1-5]$/.test(e.key)) {
+      const opts = col.current?.querySelectorAll<HTMLButtonElement>("[data-ob-opt]:not(:disabled)");
+      const b = opts?.[+e.key - 1];
+      if (b) (e.preventDefault(), b.click(), b.focus());
+    } else if (e.key === "Escape" && step !== "welcome" && step !== "done") {
+      e.preventDefault();
+      back();
+    }
+  };
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => keyHandlerRef.current(e);
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
-  });
+  }, []);
 
   const fun = useFunMode();
 
@@ -928,18 +931,33 @@ function CloudSignup({ stage, onStage, onDone }: { stage: CloudStage; onStage(s:
   };
 
   // While the checkout is open in the browser, look for the subscription to land.
+  const onDoneRef = useRef(onDone);
+  onDoneRef.current = onDone;
   useEffect(() => {
     if (stage !== "waiting") return;
+    let alive = true;
+    let inFlight = false;
     const t = window.setInterval(async () => {
-      const a = await account.status().catch(() => null);
-      if (a?.me?.sync.active) {
-        window.clearInterval(t);
-        window.dispatchEvent(new Event(ACCOUNT_EVENT));
-        onDone("finish in Settings");
+      if (!alive || inFlight) return;
+      inFlight = true;
+      try {
+        const a = await account.status().catch(() => null);
+        if (!alive) return;
+        if (a?.me?.sync.active) {
+          alive = false;
+          window.clearInterval(t);
+          window.dispatchEvent(new Event(ACCOUNT_EVENT));
+          onDoneRef.current("finish in Settings");
+        }
+      } finally {
+        inFlight = false;
       }
     }, 3000);
-    return () => window.clearInterval(t);
-  }, [stage, onDone]);
+    return () => {
+      alive = false;
+      window.clearInterval(t);
+    };
+  }, [stage]);
 
   if (stage === "email")
     return (

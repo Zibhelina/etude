@@ -190,6 +190,14 @@ export function MinimiCorner({ onOpen, shortcut, rightOffset = "0px", talking = 
     if (pos) setPos({ x: right - W * z, y: bottom - H * z });
     setSize(z);
   };
+  const resizeToRef = useRef(resizeTo);
+  resizeToRef.current = resizeTo;
+  const gripCleanup = useRef<(() => void) | null>(null);
+  const dragCleanup = useRef<(() => void) | null>(null);
+  useEffect(() => () => {
+    gripCleanup.current?.();
+    dragCleanup.current?.();
+  }, []);
   useEffect(() => {
     if (!resizing) return;
     const key = (e: KeyboardEvent) => {
@@ -198,17 +206,17 @@ export function MinimiCorner({ onOpen, shortcut, rightOffset = "0px", talking = 
         stopResize();
       } else if (e.key === "+" || e.key === "=" || e.key === "ArrowUp") {
         e.preventDefault();
-        resizeTo(sizeRef.current + 0.1);
+        resizeToRef.current(sizeRef.current + 0.1);
       } else if (e.key === "-" || e.key === "ArrowDown") {
         e.preventDefault();
-        resizeTo(sizeRef.current - 0.1);
+        resizeToRef.current(sizeRef.current - 0.1);
       }
     };
     const away = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && stopResize();
     // Scrolling over him resizes him; not passive, so the page behind doesn't scroll too.
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
-      resizeTo(sizeRef.current * (e.deltaY < 0 ? 1.06 : 1 / 1.06));
+      resizeToRef.current(sizeRef.current * (e.deltaY < 0 ? 1.06 : 1 / 1.06));
     };
     const el = ref.current;
     addEventListener("keydown", key, true);
@@ -219,11 +227,12 @@ export function MinimiCorner({ onOpen, shortcut, rightOffset = "0px", talking = 
       removeEventListener("pointerdown", away, true);
       el?.removeEventListener("wheel", wheel);
     };
-  });
+  }, [resizing, stopResize]);
   const onGripDown = (e: React.PointerEvent<HTMLSpanElement>) => {
     e.preventDefault();
     e.stopPropagation();
     if (e.button > 0) return;
+    gripCleanup.current?.();
     const el = ref.current!;
     const right = el.offsetLeft + el.offsetWidth, bottom = el.offsetTop + el.offsetHeight;
     const z0 = sizeRef.current, sx = e.clientX, sy = e.clientY;
@@ -236,22 +245,33 @@ export function MinimiCorner({ onOpen, shortcut, rightOffset = "0px", talking = 
       if (pos) setPos({ x: right - W * z, y: bottom - H * z });
       setSize(z);
     };
-    const up = () => {
+    const cleanup = () => {
       removeEventListener("pointermove", move);
       removeEventListener("pointerup", up);
-      removeEventListener("pointercancel", up);
+      removeEventListener("pointercancel", cancel);
       document.body.classList.remove("minimi-resizing");
+      if (gripCleanup.current === cleanup) gripCleanup.current = null;
+    };
+    const up = () => {
+      cleanup();
       setGrip(false);
       saveSize(sizeRef.current);
     };
+    const cancel = () => {
+      cleanup();
+      setGrip(false);
+      saveSize(sizeRef.current);
+    };
+    gripCleanup.current = cleanup;
     addEventListener("pointermove", move);
     addEventListener("pointerup", up);
-    addEventListener("pointercancel", up);
+    addEventListener("pointercancel", cancel);
   };
 
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     lastPointer.current = e.pointerType;
     if (e.button > 0 || resizing) return;
+    dragCleanup.current?.();
     // Hold-for-faces is a touch gesture (phone, iPad); with a mouse a press is a click or a drag.
     if (e.pointerType !== "mouse" && !body) faces.onPointerDown(e);
     const el = ref.current!;
@@ -271,11 +291,15 @@ export function MinimiCorner({ onOpen, shortcut, rightOffset = "0px", talking = 
       setDrag({ near: Math.hypot(x - home.x, y - home.y) < 44 });
       document.body.classList.add("minimi-dragging");
     };
-    const up = (ev: PointerEvent) => {
+    const cleanup = () => {
       removeEventListener("pointermove", move);
       removeEventListener("pointerup", up);
-      removeEventListener("pointercancel", up);
+      removeEventListener("pointercancel", cancel);
       document.body.classList.remove("minimi-dragging");
+      if (dragCleanup.current === cleanup) dragCleanup.current = null;
+    };
+    const up = (ev: PointerEvent) => {
+      cleanup();
       if (!moved) return;
       const [w, h] = room();
       const x = Math.min(w, Math.max(0, r.left + ev.clientX - sx)), y = Math.min(h, Math.max(0, r.top + ev.clientY - sy));
@@ -294,9 +318,14 @@ export function MinimiCorner({ onOpen, shortcut, rightOffset = "0px", talking = 
       addEventListener("click", kill, { capture: true, once: true });
       setTimeout(() => removeEventListener("click", kill, { capture: true }), 60);
     };
+    const cancel = () => {
+      cleanup();
+      if (moved) setDrag(null);
+    };
+    dragCleanup.current = cleanup;
     addEventListener("pointermove", move);
     addEventListener("pointerup", up);
-    addEventListener("pointercancel", up);
+    addEventListener("pointercancel", cancel);
   };
 
   const bw = W * size, bh = H * size;

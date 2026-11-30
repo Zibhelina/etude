@@ -1,10 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ArrowUpLeft, ArrowUpToLine, BarChart3, CalendarClock, ChevronRight, FastForward, FolderInput, GripVertical, Pencil, Play, Plus, Search, SlidersHorizontal, Smile, Upload, X, Eye } from "lucide-react";
+import { ArrowUpLeft, ArrowUpToLine, BarChart3, CalendarClock, ChevronRight, FastForward, FolderInput, GripVertical, Pencil, Play, Plus, Search, SlidersHorizontal, Smile, Upload, Eye } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { api, relative, type DeckNode, type InstalledCourseInfo, type Stats } from "@/lib/api";
+import { relative, type DeckNode } from "@/lib/api";
+import { safeJsonParse } from "@/lib/http";
 import { CoursesSection } from "@/components/library-courses";
 import { navigate } from "@/lib/router";
 import { cssZoom } from "@/lib/pane-zoom";
@@ -12,15 +11,16 @@ import { cn } from "@/lib/utils";
 import { EmptyState, Page } from "@/components/page";
 import { childrenOf, clashes, leafOf, moveDeck, MoveDeckDialog, parentOf } from "@/components/move-deck";
 import { usePhone } from "@/lib/phone";
-import { isIOSApp } from "@/lib/platform";
 import { PhoneDecks } from "@/components/phone-decks";
 import { DeckContextMenu, type DeckMenuEntry, useDeckActions } from "@/components/deck-actions";
-import { Mark } from "@/components/phone-shell";
 import { ChangeIconDialog, DeckBadge } from "@/components/deck-icon";
 import { DonePanel, SessionCard, StreakCelebration, useMilestone } from "@/components/library-session";
 import { ArchivePage } from "@/pages/archive";
 import { ArchiveLink, useArchiveCount } from "@/components/archive-link";
 import { FINDER_KEY, openDeckFinder } from "@/components/deck-finder";
+import { DeckCounts, ImportButton, NewDeckDialog, todayKicker, useImportPicker, useLibrary } from "@/pages/deck-helpers";
+
+export { DeckCounts, ImportButton, NewDeckDialog, todayKicker, useImportPicker, useLibrary } from "@/pages/deck-helpers";
 
 /** Where a dragged deck would land: between rows (`line`) or inside a deck (`into`). */
 type Drop = { kind: "line" | "into"; parent: string; index: number | undefined; y: number; depth: number };
@@ -41,58 +41,17 @@ export function DecksPage({ archived = false }: { archived?: boolean }) {
   return phone ? <PhoneDecks /> : <DesktopDecks />;
 }
 
-/** The decks, courses and today's numbers, reloaded when the window comes back into focus. */
-export function useLibrary() {
-  const [decks, setDecks] = useState<DeckNode[] | null>(null);
-  const [courses, setCourses] = useState<InstalledCourseInfo[]>([]);
-  const [stats, setStats] = useState<Stats | null>(null);
-  const reload = () =>
-    Promise.all([
-      api.decks().then((all) => setDecks(all.filter((d) => !d.archived))),
-      api.courses().then((r) => setCourses(r.courses)).catch(() => {}),
-      api.stats({}, 14).then(setStats).catch(() => {}),
-    ]).catch((e) => toast.error((e as Error).message));
-  useEffect(() => {
-    reload();
-    const onFocus = () => reload();
-    window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
-  }, []);
-  return { decks, courses, stats, reload };
-}
-
-/** The date over the title, like "Thursday, Nov 5". */
-export const todayKicker = () => new Date().toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
-
-/** New, learning and due as marks with numbers, then a quiet note (subdecks, cards, or nothing due). */
-export function DeckCounts({ d, note, className }: { d: DeckNode; note?: string; className?: string }) {
-  const watch = d.mode === "watch";
-  const items = watch
-    ? []
-    : [
-        { v: d.new, kind: "new" as const, cls: "text-new", label: "new" },
-        { v: d.learning, kind: "learn" as const, cls: "text-learn", label: "learning" },
-        { v: d.review, kind: "due" as const, cls: "text-review", label: "due" },
-      ].filter((i) => i.v);
-  const lead = watch ? `tour · ${plural(d.cards, "card")}` : !items.length ? (d.cards ? "Nothing due" : "Empty") : null;
-  return (
-    <span className={cn("flex min-w-0 items-center gap-x-3 overflow-hidden text-[13px] whitespace-nowrap text-muted-foreground tabular", className)}>
-      {items.map((i) => (
-        <span key={i.kind} className={cn("inline-flex items-center gap-1 font-semibold", i.cls)} aria-label={`${i.v} ${i.label}`}>
-          <Mark kind={i.kind} />
-          {i.v.toLocaleString()}
-        </span>
-      ))}
-      {lead && <span>{lead}</span>}
-      {note && <span className="inline-flex min-w-0 items-center gap-3 truncate"><span aria-hidden className="text-muted-foreground/50">·</span>{note}</span>}
-    </span>
-  );
-}
-
 function DesktopDecks() {
   const archived = useArchiveCount();
   const { decks, courses, stats, reload } = useLibrary();
-  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set(JSON.parse(localStorage.getItem("etude.collapsed") ?? "[]")));
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => {
+    try {
+      const parsed = safeJsonParse<unknown>(localStorage.getItem("etude.collapsed"));
+      return new Set(Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string") : []);
+    } catch {
+      return new Set();
+    }
+  });
   const [creating, setCreating] = useState(false);
   const [iconFor, setIconFor] = useState<DeckNode | null>(null);
   const deckActions = useDeckActions(reload);
@@ -183,9 +142,13 @@ function DesktopDecks() {
   };
   const blocked = (name: string, drop: Drop) => drop.parent !== parentOf(name) && clashes(all, name, drop.parent);
 
+  const dragCleanup = useRef<(() => void) | null>(null);
+  useEffect(() => () => dragCleanup.current?.(), []);
+
   const startDrag = (name: string, e: React.PointerEvent) => {
     if (e.button !== 0) return;
     e.preventDefault();
+    dragCleanup.current?.();
     const y0 = e.clientY;
     const grip = e.currentTarget as HTMLElement;
     grip.setPointerCapture(e.pointerId);
@@ -209,20 +172,29 @@ function DesktopDecks() {
       const v = lastY < edge ? -Math.ceil((edge - lastY) / 4) : lastY > h - edge ? Math.ceil((lastY - (h - edge)) / 4) : 0;
       if (v) { scrollBy(0, v); update(lastY); }
     }, 16);
-    const end = () => {
+    const cleanup = () => {
       clearInterval(auto);
       grip.removeEventListener("pointermove", move);
       grip.removeEventListener("pointerup", end);
-      grip.removeEventListener("pointercancel", end);
+      grip.removeEventListener("pointercancel", cancel);
       document.body.style.userSelect = "";
       expandTimer.current = null;
+      if (dragCleanup.current === cleanup) dragCleanup.current = null;
+    };
+    const end = () => {
+      cleanup();
       setDrag(null);
       if (drop && !isNoop(name, drop) && !blocked(name, drop)) place(name, drop.parent, drop.index);
       else if (drop && blocked(name, drop)) toast.error(`${drop.parent ? leafOf(drop.parent) : "The top level"} already has a deck called ${leafOf(name)}`);
     };
+    const cancel = () => {
+      cleanup();
+      setDrag(null);
+    };
+    dragCleanup.current = cleanup;
     grip.addEventListener("pointermove", move);
     grip.addEventListener("pointerup", end);
-    grip.addEventListener("pointercancel", end);
+    grip.addEventListener("pointercancel", cancel);
     setDrag({ name, x: e.clientX, y: y0, drop: null });
   };
   const keyMove = (name: string, e: React.KeyboardEvent) => {
@@ -480,86 +452,4 @@ function LibraryHeader({ onImport, onNew, hasDecks }: { onImport(): void; onNew(
       </div>
     </header>
   );
-}
-
-export function NewDeckDialog({ open, onOpenChange, onDone }: { open: boolean; onOpenChange(o: boolean): void; onDone(): void }) {
-  const [name, setName] = useState("");
-  const create = async () => {
-    if (!name.trim()) return;
-    try {
-      await api.createDeck(name.trim());
-      onOpenChange(false);
-      setName("");
-      onDone();
-    } catch (e) {
-      toast.error((e as Error).message);
-    }
-  };
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>New deck</DialogTitle>
-          <DialogDescription>Use :: for subdecks, like Course::Week 1. You can pick an icon for it from its menu afterwards.</DialogDescription>
-        </DialogHeader>
-        <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && create()} placeholder="Deck name" aria-label="Deck name" />
-        <DialogFooter>
-          <Button onClick={create} disabled={!name.trim()}>Create</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-export function ImportButton({ onDone, phone }: { onDone(): void; phone?: boolean }) {
-  const pick = useImportPicker(onDone);
-  if (phone)
-    return (
-      <button onClick={pick} className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl border bg-card text-[15px] active:bg-accent"><Upload className="size-4" />Import a file</button>
-    );
-  return (
-    <Button variant="outline" size="sm" className="gap-1.5" onClick={pick}><Upload className="size-4" />Import</Button>
-  );
-}
-
-/** Opens a file picker and imports every pack or Anki file chosen, with a toast per file. */
-export function useImportPicker(onDone: () => void) {
-  const pick = () => {
-    const input = document.createElement("input");
-    input.type = "file";
-    // iOS Safari and WKWebView grey out .apkg/.colpkg when accept lists unknown extensions, so leave accept open on iOS.
-    const ios = isIOSApp() || (typeof navigator !== "undefined" && (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)));
-    if (!ios) input.accept = ".json,.apkg,.colpkg,.html,.htm,application/json,text/html";
-    input.multiple = true;
-    input.onchange = async () => {
-      for (const f of Array.from(input.files ?? [])) {
-        try {
-          if (/\.(apkg|colpkg)$/i.test(f.name)) {
-            const r = await api.importAnki(f);
-            const media = r.media.files ? ` · ${r.media.files} media` : "";
-            const skipped = r.skipped.length ? ` · ${r.skipped.length} skipped` : "";
-            toast.success(`Imported ${f.name}`, { description: `${r.items.created} new, ${r.items.updated} updated, ${r.items.unchanged} unchanged · ${r.cards} cards · ${r.reviews} reviews${media}${skipped}` });
-          } else if (/\.(html|htm)$/i.test(f.name)) {
-            const r = await api.importCourse({ html: await f.text(), filename: f.name });
-            toast.success(`${r.status === "updated" ? "Updated" : "Imported"} course ${r.course.manifest.name}`);
-          } else {
-            const parsed = JSON.parse(await f.text());
-            if ((parsed?.manifest?.etude === "course/1" && typeof parsed?.html === "string") || (parsed?.etudeMarket === 1 && parsed?.kind === "course")) {
-              const r = await api.importCourse(parsed);
-              toast.success(`${r.status === "updated" ? "Updated" : "Imported"} course ${r.course.manifest.name}`);
-            } else {
-              const r = await api.importPack(parsed);
-              const assets = r.assets?.created + r.assets?.updated ? ` · ${r.assets.created + r.assets.updated} asset files` : "";
-              toast.success(`Imported ${f.name}`, { description: `${r.items.created} new, ${r.items.updated} updated, ${r.items.unchanged} unchanged${assets}` });
-            }
-          }
-        } catch (e) {
-          toast.error(`Couldn't import ${f.name}`, { description: (e as Error).message.slice(0, 400) });
-        }
-      }
-      onDone();
-    };
-    input.click();
-  };
-  return pick;
 }

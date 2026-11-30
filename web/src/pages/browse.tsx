@@ -200,9 +200,10 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
   useEffect(() => {
     const m = matchMedia(TABLET);
     const h = () => setTablet(!phone && m.matches);
+    h();
     m.addEventListener("change", h);
     return () => m.removeEventListener("change", h);
-  }, []);
+  }, [phone]);
 
   const [query, setQuery] = useState(initialQuery);
   const [chips, setChips] = useState<Set<string>>(new Set());
@@ -230,18 +231,23 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
   const listRef = useRef<HTMLDivElement>(null);
   // The card drawer's width: dragged by its left edge, remembered per device size, double-click resets.
   const drawerRef = useRef<HTMLElement>(null);
-  const pageRef = useRef<HTMLDivElement>(null);
+  const pageRef = useRef<HTMLDivElement | null>(null);
+  const [pageEl, setPageEl] = useState<HTMLDivElement | null>(null);
+  const setPageNode = useCallback((el: HTMLDivElement | null) => {
+    pageRef.current = el;
+    setPageEl(el);
+  }, []);
   const wKey = () => `etude.browse.drawer.${tablet ? "tablet" : "desktop"}`;
   const [pageW, setPageW] = useState(0);
   const [savedW, setSavedW] = useState<number | null>(() => Number(localStorage.getItem(`etude.browse.drawer.${matchMedia(TABLET).matches ? "tablet" : "desktop"}`)) || null);
   useEffect(() => setSavedW(Number(localStorage.getItem(wKey())) || null), [tablet]);
   useEffect(() => {
-    const el = pageRef.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => setPageW(el.clientWidth));
-    ro.observe(el);
+    if (!pageEl) return;
+    setPageW(pageEl.clientWidth);
+    const ro = new ResizeObserver(() => setPageW(pageEl.clientWidth));
+    ro.observe(pageEl);
     return () => ro.disconnect();
-  });
+  }, [pageEl]);
   const minW = 420, maxW = Math.max(minW, pageW - (tablet ? 220 : 320));
   const defW = Math.round(pageW * (tablet ? 0.66 : 0.6));
   const drawerW = Math.min(maxW, Math.max(minW, savedW ?? defW));
@@ -249,23 +255,34 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
     setSavedW(w == null ? null : Math.min(maxW, Math.max(minW, w)));
     try { w == null ? localStorage.removeItem(wKey()) : localStorage.setItem(wKey(), String(Math.round(Math.min(maxW, Math.max(minW, w))))); } catch {}
   };
+  const resizeCleanup = useRef<(() => void) | null>(null);
+  useEffect(() => () => resizeCleanup.current?.(), []);
   const startResize = (e: React.PointerEvent) => {
     if (e.button > 0) return;
     e.preventDefault();
+    resizeCleanup.current?.();
     const right = pageRef.current!.getBoundingClientRect().right;
     let w = drawerW;
     document.body.classList.add("browse-resizing");
     const move = (ev: PointerEvent) => { w = Math.min(maxW, Math.max(minW, right - ev.clientX)); setSavedW(w); };
-    const up = () => {
+    const cleanup = () => {
       removeEventListener("pointermove", move);
       removeEventListener("pointerup", up);
-      removeEventListener("pointercancel", up);
+      removeEventListener("pointercancel", cancel);
       document.body.classList.remove("browse-resizing");
+      if (resizeCleanup.current === cleanup) resizeCleanup.current = null;
+    };
+    const up = () => {
+      cleanup();
       setDrawerW(w);
     };
+    const cancel = () => {
+      cleanup();
+    };
+    resizeCleanup.current = cleanup;
     addEventListener("pointermove", move);
     addEventListener("pointerup", up);
-    addEventListener("pointercancel", up);
+    addEventListener("pointercancel", cancel);
   };
 
   const fullQuery = useMemo(() => {
@@ -275,24 +292,31 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
   }, [query, chips, deckF, typeF]);
   const filtered = chips.size > 0 || !!deckF || !!typeF;
 
+  const runSeq = useRef(0);
   const run = useCallback(async (q = fullQuery, limit = PAGE) => {
+    const seq = ++runSeq.current;
     try {
       const r = await api.search(q, { limit, order, reverse });
+      if (runSeq.current !== seq) return;
       setRows(r.rows);
       setTotal(r.total);
       setError(null);
     } catch (e) {
+      if (runSeq.current !== seq) return;
       setError((e as Error).message);
     } finally {
-      setLoaded(true);
+      if (runSeq.current === seq) setLoaded(true);
     }
   }, [fullQuery, order, reverse]);
   const refresh = () => run(fullQuery, Math.max(PAGE, rows.length));
 
   useEffect(() => {
-    const t = setTimeout(() => run(fullQuery), 180);
-    return () => clearTimeout(t);
-  }, [fullQuery, order, reverse]);
+    const t = setTimeout(() => void run(fullQuery), 180);
+    return () => {
+      clearTimeout(t);
+      runSeq.current++;
+    };
+  }, [fullQuery, order, reverse, run]);
 
   useEffect(() => {
     const p = new URLSearchParams();
@@ -302,13 +326,13 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
     if (appPath() + location.search !== url) history.replaceState(null, "", withBase(url));
   }, [query, selected]);
 
-  const reloadMeta = () => {
-    api.decks().then(setDecks);
-    api.tags().then((t) => setTags(t.map((x) => x.tag)));
-    api.types().then(setTypes);
+  const reloadMeta = useCallback(() => {
+    api.decks().then(setDecks).catch(() => {});
+    api.tags().then((t) => setTags(t.map((x) => x.tag))).catch(() => {});
+    api.types().then(setTypes).catch(() => {});
     api.search("", { limit: 1 }).then((r) => setLibrary(r.total)).catch(() => {});
-  };
-  useEffect(reloadMeta, []);
+  }, []);
+  useEffect(() => reloadMeta(), [reloadMeta]);
   const changed = () => { refresh(); reloadMeta(); };
   const importFile = useImportPicker(changed);
 
@@ -656,7 +680,7 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
   };
   const iconOf = (deck: string) => decks.find((d) => d.name === deck.split("::")[0])?.icon ?? null;
   return (
-    <div ref={pageRef} className={cn(H, "relative flex min-w-0")}>
+    <div ref={setPageNode} className={cn(H, "relative flex min-w-0")}>
       <section className={cn("flex min-h-0 min-w-0 flex-1 flex-col [&>*]:shrink-0", tablet ? "px-7 pt-6" : "px-11 pt-[30px]")}>
         {header}{search}{chipRow(false)}{toolbar}
         <div ref={listRef} className={cn("browse-tw -mx-2 mt-1.5 min-h-0 flex-1 shrink! overflow-auto pb-28")}>

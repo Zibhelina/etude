@@ -593,20 +593,26 @@ function CustomStudy({ deck, tags, disabled, phone, adaptive }: { deck: string; 
       setErr(null);
       return;
     }
+    let live = true;
     const t = setTimeout(() => {
       api
         .search(`deck:"${deck}" (${q})`, { limit: 1 })
         .then((r) => {
+          if (!live) return;
           setCount(r.total);
           setErr(null);
         })
         .catch((e) => {
+          if (!live) return;
           setCount(null);
           setErr((e as Error).message.replace(/^search: /, ""));
         });
     }, 200);
-    return () => clearTimeout(t);
-  }, [q, open]);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [q, open, deck]);
 
   // Group tags by their first segment so long tag lists stay navigable.
   const groups = useMemo(() => {

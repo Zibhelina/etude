@@ -61,7 +61,7 @@ test("a card type's own script failing answers 422 with its message and isn't se
 test("a card frame asks the app only for its own type's assets (the app checks; this keeps it in place)", () => {
   const frame = read("web/src/components/card-frame.tsx");
   assert.match(frame, /const assetType = \/\^\\\/type-assets\\\/\(\[\^\/\?#\]\+\)\\\/\/\.exec\(path\)\?\.\[1\];/);
-  assert.match(frame, /if \(assetType && own && decodeURIComponent\(assetType\) !== own\)/);
+  assert.match(frame, /if \(assetType && own && safeDecodeURIComponent\(assetType\) !== own\)/);
 });
 
 test("desktop: a card frame can't navigate itself off Etude's pages", () => {

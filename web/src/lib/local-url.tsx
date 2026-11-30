@@ -22,20 +22,69 @@ export function ownPath(url: string | null | undefined): string | null {
   }
 }
 
-const blobs = new Map<string, Promise<string>>();
+const MAX_BLOBS = 150;
+interface BlobEntry {
+  promise: Promise<string>;
+  url: string | null;
+  refs: number;
+}
+const blobs = new Map<string, BlobEntry>();
+
+function touchBlob(path: string, entry: BlobEntry) {
+  blobs.delete(path);
+  blobs.set(path, entry);
+}
+
+function evictBlobs() {
+  if (blobs.size <= MAX_BLOBS) return;
+  for (const [k, entry] of blobs) {
+    if (blobs.size <= MAX_BLOBS) break;
+    // Skip active or still-loading entries so live <img>/<video> elements aren't revoked mid-display.
+    if (entry.refs > 0 || entry.url === null) continue;
+    blobs.delete(k);
+    URL.revokeObjectURL(entry.url);
+  }
+}
 
 /** A blob: URL with the resource's bytes, fetched from the core once per path. */
 export function localBlobUrl(path: string): Promise<string> {
-  let p = blobs.get(path);
-  if (!p) {
-    p = etudeFetch(path).then(async (r) => {
-      if (!r.ok) throw new Error(`${path}: ${r.status}`);
-      return URL.createObjectURL(await r.blob());
-    });
-    p.catch(() => blobs.delete(path));
-    blobs.set(path, p);
+  const existing = blobs.get(path);
+  if (existing) {
+    touchBlob(path, existing);
+    return existing.promise;
   }
-  return p;
+  const entry: BlobEntry = { promise: null!, url: null, refs: 0 };
+  entry.promise = etudeFetch(path).then(async (r) => {
+    if (!r.ok) throw new Error(`${path}: ${r.status}`);
+    const u = URL.createObjectURL(await r.blob());
+    entry.url = u;
+    evictBlobs();
+    return u;
+  });
+  entry.promise.catch(() => {
+    if (blobs.get(path) === entry) blobs.delete(path);
+  });
+  blobs.set(path, entry);
+  evictBlobs();
+  return entry.promise;
+}
+
+export function acquireBlobUrl(path: string): { promise: Promise<string>; release: () => void } {
+  const promise = localBlobUrl(path);
+  const entry = blobs.get(path);
+  if (entry) entry.refs++;
+  let released = false;
+  return {
+    promise,
+    release: () => {
+      if (released) return;
+      released = true;
+      if (entry) {
+        entry.refs = Math.max(0, entry.refs - 1);
+        if (entry.refs === 0) evictBlobs();
+      }
+    },
+  };
 }
 
 /** Counts media files arriving from another device (MEDIA_EVENT), so a missing image can ask again. */
@@ -76,12 +125,14 @@ function useEtudeMedia(url: string | null | undefined): { src: string | undefine
   useEffect(() => {
     if (!path) return;
     let live = true;
-    localBlobUrl(path).then(
+    const handle = acquireBlobUrl(path);
+    handle.promise.then(
       (u) => live && (setSrc({ path, url: u }), setMissing(false)),
       () => live && (setSrc(null), setMissing(true)),
     );
     return () => {
       live = false;
+      handle.release();
     };
   }, [path, missing ? arrivals : 0]);
   if (!path) return { src: url ?? undefined, missing: false };
@@ -94,13 +145,21 @@ export function parkLocalMedia(html: string): string {
   return html.replace(/(<(?:img|video|audio|source)\b[^>]*?\s)src=("|')([^"']*)\2/gi, (m, head: string, q: string, url: string) => (ownPath(url) ? `${head}data-etude-src=${q}${url}${q}` : m));
 }
 
-/** Gives every [data-etude-src] element under `root` its blob: URL. */
-export function loadLocalMedia(root: HTMLElement) {
+/** Gives every [data-etude-src] element under `root` its blob: URL and returns a cleanup that releases their refcounts. */
+export function loadLocalMedia(root: HTMLElement): () => void {
+  let live = true;
+  const handles: { release: () => void }[] = [];
   root.querySelectorAll<HTMLElement>("[data-etude-src]").forEach((el) => {
     const path = ownPath(el.getAttribute("data-etude-src"));
     if (!path) return;
-    localBlobUrl(path).then((u) => el.setAttribute("src", u), () => {});
+    const handle = acquireBlobUrl(path);
+    handles.push(handle);
+    handle.promise.then((u) => live && el.setAttribute("src", u), () => {});
   });
+  return () => {
+    live = false;
+    for (const h of handles) h.release();
+  };
 }
 
 /**
@@ -131,11 +190,15 @@ export function EtudeImg({ src, onError, ...rest }: ComponentProps<"img">) {
   // A collection image that isn't here yet says it's on its way while media files sync, and is drawn again when they arrive.
   const arrivals = useMediaArrivals();
   const pending = useMediaPending();
-  const [failedAt, setFailedAt] = useState<number | null>(null);
+  const [failed, setFailed] = useState<{ src: string | undefined; at: number } | null>(null);
+  const failedAt = failed && failed.src === src ? failed.at : null;
+  useEffect(() => {
+    setFailed(null);
+  }, [src]);
   const media = useEtudeMedia(src);
   const collection = /^\/media\//.test(ownPath(src) ?? "");
   if (collection && pending && (media.missing || failedAt === arrivals)) return <ImageOnItsWay className={rest.className} width={rest.width} height={rest.height} />;
-  return <img {...rest} key={failedAt === null ? "first" : arrivals} src={media.src} onError={(e) => (setFailedAt(arrivals), onError?.(e))} />;
+  return <img {...rest} key={failedAt === null ? "first" : arrivals} src={media.src} onError={(e) => (setFailed({ src, at: arrivals }), onError?.(e))} />;
 }
 
 function ImageOnItsWay({ className, width, height }: { className?: string; width?: number | string; height?: number | string }) {

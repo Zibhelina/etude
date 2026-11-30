@@ -1,5 +1,7 @@
 // Typed client for the Etude API.
-import { apiToken, etudeFetch } from "./transport";
+import { jsonFetch } from "./http";
+import { withBase } from "./router";
+import { apiToken } from "./transport";
 import type { NoteShare } from "./share";
 
 export type Rating = 1 | 2 | 3 | 4;
@@ -304,7 +306,7 @@ export interface StudyCard {
   grader: string;
   showVerdict: boolean;
   /** The card fills one screen, like a game (the type's `fitScreen`): study shows it in focus mode. */
-  fitScreen?: boolean;
+  fitScreen: boolean;
   generated: boolean;
   title: string;
   /** Adaptive decks: when the learner estimates were taken; sent back on submit. */
@@ -583,19 +585,11 @@ export type ViewCommand =
 export type ViewShell = { sidebar: "open" | "rail" | "none"; pages: boolean; panel: boolean };
 
 async function call<T>(method: string, path: string, body?: unknown, raw?: Blob): Promise<T> {
-  // The server takes changes only as JSON (or bytes for uploads), so a change without a body sends {}.
-  const json = raw || body !== undefined || method === "GET" || method === "HEAD" ? body : {};
-  const headers: Record<string, string> = {};
-  if (raw) headers["Content-Type"] = "application/octet-stream";
-  else if (json !== undefined) headers["Content-Type"] = "application/json";
-  const res = await etudeFetch(path, {
-    method,
-    headers,
-    body: raw ?? (json !== undefined ? JSON.stringify(json) : undefined),
-  });
-  const text = await res.text();
-  const data = text ? JSON.parse(text) : null;
-  if (!res.ok) throw new ApiError(data?.error ?? res.statusText, res.status);
+  const { res, data } = await jsonFetch<any>(method, path, body, raw ? { raw } : undefined);
+  if (!res.ok) {
+    const message = typeof data?.error === "string" ? data.error : data?.error?.message ?? (res.statusText || `Request failed (${res.status})`);
+    throw new ApiError(message, res.status);
+  }
   return data as T;
 }
 
@@ -658,17 +652,10 @@ export interface OptimizeResult {
   after: { logLoss: number; rmse: number };
   better: boolean;
   applied: boolean;
+  rescheduled?: number;
 }
 
 /** Notes (beta): a page in the notes tree. */
-/** A canvas's drawing: Excalidraw's elements, with pictures named by their media file. */
-export interface CanvasScene {
-  type: "excalidraw";
-  version: 2;
-  elements: Record<string, any>[];
-  appState: { viewBackgroundColor?: string; gridSize?: number | null; gridModeEnabled?: boolean };
-  files: Record<string, { mimeType: string; media: string; created?: number }>;
-}
 /** A canvas's drawing: Excalidraw's elements, with pictures named by their media file. */
 export interface CanvasScene {
   type: "excalidraw";
@@ -1008,7 +995,7 @@ export const api = {
     body: { state?: Record<string, unknown>; doneCount?: number; totalCount?: number; minsLeft?: number | null; currentId?: string | null; currentTitle?: string | null },
   ) => call<CourseProgressInfo>("PUT", `/api/courses/${encodeURIComponent(id)}/progress`, body),
   resetCourseProgress: (id: string) => call<{ reset: string }>("DELETE", `/api/courses/${encodeURIComponent(id)}/progress`),
-  courseFrameUrl: (id: string) => `/frame-course/${encodeURIComponent(id)}${apiToken() ? `?token=${encodeURIComponent(apiToken()!)}` : ""}`,
+  courseFrameUrl: (id: string) => withBase(`/frame-course/${encodeURIComponent(id)}${apiToken() ? `?token=${encodeURIComponent(apiToken()!)}` : ""}`),
 };
 
 export interface UpdateCommit {

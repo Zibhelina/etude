@@ -10,7 +10,7 @@ import { Markdown } from "@/components/markdown";
 import { api, humanInterval, RATING_LABEL, type Counts, type Rating, type Scope, type StudyCard } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
-type Phase = "loading" | "answer" | "grading" | "result" | "done";
+type Phase = "loading" | "answer" | "grading" | "result" | "done" | "error";
 interface Done {
   itemId: string;
   title: string;
@@ -80,6 +80,7 @@ export function EmbedStudy({ scope, limit, cardId, title }: { scope: Scope; limi
   const [card, setCard] = useState<StudyCard | null>(null);
   const [counts, setCounts] = useState<Counts | null>(null);
   const [phase, setPhase] = useState<Phase>("loading");
+  const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<CardResult | null>(null);
   const [retry, setRetry] = useState<{ hint: string; count: number } | null>(null);
   const [attemptId, setAttemptId] = useState<number | null>(null);
@@ -101,32 +102,54 @@ export function EmbedStudy({ scope, limit, cardId, title }: { scope: Scope; limi
     setAttemptId(null);
     setFeedback(null);
     setReady(true);
+    setError(null);
   };
 
   const load = useCallback(async (exclude?: number, count = 0) => {
     setPhase("loading");
     reset();
-    if (count >= limit) {
-      setCounts(await api.counts(scope));
-      setPhase("done");
-      return;
+    try {
+      if (count >= limit) {
+        setCounts(await api.counts(scope));
+        setPhase("done");
+        return;
+      }
+      const r = await api.next(scope, exclude);
+      setCounts(r.counts);
+      setCard(r.card);
+      setPhase(r.card ? "answer" : "done");
+      shownAt.current = Date.now();
+    } catch (e) {
+      setError((e as Error).message || "Couldn't load cards.");
+      setPhase("error");
     }
-    const r = await api.next(scope, exclude);
-    setCounts(r.counts);
-    setCard(r.card);
-    setPhase(r.card ? "answer" : "done");
-    shownAt.current = Date.now();
-  }, [scope.deck, scope.q, limit]);
+  }, [scope.deck, scope.q, scope.ahead, scope.placement, limit]);
 
   useEffect(() => {
+    let live = true;
     if (cardId) {
-      Promise.all([api.card(cardId), api.counts(scope)]).then(([c, cnt]) => {
-        setCard(c);
-        setCounts(cnt);
-        setPhase("answer");
-      });
-    } else load();
-  }, [round]);
+      setPhase("loading");
+      reset();
+      Promise.all([api.card(cardId), api.counts(scope)])
+        .then(([c, cnt]) => {
+          if (!live) return;
+          setCard(c);
+          setCounts(cnt);
+          setPhase("answer");
+          shownAt.current = Date.now();
+        })
+        .catch((e) => {
+          if (!live) return;
+          setError((e as Error).message || "Couldn't load card.");
+          setPhase("error");
+        });
+    } else {
+      void load();
+    }
+    return () => {
+      live = false;
+    };
+  }, [round, cardId, load]);
 
   useEffect(() => {
     if (card) {
@@ -147,6 +170,7 @@ export function EmbedStudy({ scope, limit, cardId, title }: { scope: Scope; limi
   const onSubmit = useCallback(async (answer: unknown) => {
     if (!card || busy.current) return;
     busy.current = true;
+    setError(null);
     setPhase("grading");
     try {
       const r = await api.submit(card, answer);
@@ -163,7 +187,8 @@ export function EmbedStudy({ scope, limit, cardId, title }: { scope: Scope; limi
       setPhase("result");
       if (r.grade.feedback && card.showVerdict !== false) setFeedback({ text: r.grade.feedback });
       else if (r.wantsFeedback && r.attemptId !== null) askFeedback(r.attemptId);
-    } catch {
+    } catch (e) {
+      setError((e as Error).message || "Couldn't grade answer.");
       setPhase("answer");
     } finally {
       busy.current = false;
@@ -179,6 +204,7 @@ export function EmbedStudy({ scope, limit, cardId, title }: { scope: Scope; limi
   const rate = useCallback(async (rating: Rating | 0) => {
     if (!card || phase !== "result" || busy.current) return;
     busy.current = true;
+    setError(null);
     try {
       await api.rate(card.cardId, rating, { attemptId: attemptId ?? undefined, durationMs: Date.now() - shownAt.current });
       const next = [...done, { itemId: card.itemId, title: titleRef.current || card.itemId, rating, verdict: result?.grade.verdict }];
@@ -187,10 +213,12 @@ export function EmbedStudy({ scope, limit, cardId, title }: { scope: Scope; limi
         setPhase("done");
         setCounts(await api.counts(scope));
       } else await load(card.cardId, next.length - doneBefore.current);
+    } catch (e) {
+      setError((e as Error).message || "Couldn't save rating.");
     } finally {
       busy.current = false;
     }
-  }, [card, phase, attemptId, done, result, load, cardId]);
+  }, [card, phase, attemptId, done, result, load, cardId, scope]);
 
   const onKey = useCallback((key: string) => {
     if (phase === "answer" && (key === "Mod+Enter" || ((key === " " || key === "Enter") && card?.grader === "self"))) check();
@@ -246,7 +274,16 @@ export function EmbedStudy({ scope, limit, cardId, title }: { scope: Scope; limi
 
       {phase === "loading" && !card && <div className="flex justify-center py-8 text-muted-foreground"><Loader2 className="size-5 animate-spin" /></div>}
 
-      {phase === "done" ? (
+      {phase === "error" ? (
+        <div role="alert" className="flex flex-col gap-3 rounded-xl border border-destructive/40 p-4 text-sm">
+          <div className="text-destructive">{error ?? "Something went wrong."}</div>
+          <div>
+            <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setRound((r) => r + 1)}>
+              <RotateCcw className="size-4" /> Try again
+            </Button>
+          </div>
+        </div>
+      ) : phase === "done" ? (
         <div className="flex flex-col gap-3 rounded-xl border p-4">
           <div className="font-medium">{done.length ? `Done: ${done.length} card${done.length === 1 ? "" : "s"}` : "Nothing due right now"}</div>
           {done.length > 0 && (
@@ -306,6 +343,7 @@ export function EmbedStudy({ scope, limit, cardId, title }: { scope: Scope; limi
               )}
             </div>
           )}
+          {error && <div role="alert" className="rounded-lg border border-destructive/40 px-3 py-2 text-xs text-destructive">{error}</div>}
           <div className="flex gap-2">
             {phase !== "result" ? (
               <Button className="h-10 w-full sm:w-auto sm:min-w-40" disabled={phase === "grading" || (!ready && card.grader !== "self")} onClick={check}>

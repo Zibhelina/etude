@@ -2,26 +2,18 @@
 // Keys: `<kind>/<id>` for free catalog entries, `paid/<listing>` for paid decks.
 // Reading is public; voting, commenting, reporting and blocking need a signed-in account.
 import { useCallback, useEffect, useState } from "react";
-import { etudeFetch } from "./transport";
+import { jsonFetch } from "./http";
 
 export interface EntryCounts { likes: number; dislikes: number; downloads: number; comments: number }
 export interface EntryStats extends EntryCounts { myVote: -1 | 0 | 1 }
 export interface MarketComment { id: string; author: string; authorId: string; body: string; mine: boolean; created: string; edited: string | null }
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const res = await etudeFetch(path, {
-    method,
-    headers: body !== undefined ? { "Content-Type": "application/json" } : undefined,
-    body: body !== undefined ? JSON.stringify(body) : method !== "GET" ? "{}" : undefined,
-  });
-  const text = await res.text();
-  let data: any = null;
-  try {
-    data = text ? JSON.parse(text) : null;
-  } catch {
-    data = null;
+  const { res, data } = await jsonFetch<any>(method, path, body);
+  if (!res.ok) {
+    const message = typeof data?.error === "string" ? data.error : data?.error?.message ?? (res.statusText || "The request failed.");
+    throw Object.assign(new Error(message), { status: res.status });
   }
-  if (!res.ok) throw Object.assign(new Error(typeof data?.error === "string" ? data.error : data?.error?.message ?? "The request failed."), { status: res.status });
   return data as T;
 }
 

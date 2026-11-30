@@ -6,13 +6,15 @@
 
 Etude is a self-hosted spaced-repetition and study app where every card type is a small program. A card can generate fresh numbers to compute on every review, ask you to drag events onto a timeline, play a chord on a piano, find checkmate on a real board, write a proof that renders as you type, or draw a diagram that a vision model grades. Next to your decks sits a full Notebook — rich block pages with math, runnable code and pseudocode, Excalidraw canvases, Kanban boards, PDFs and folders opened straight from disk — alongside sandboxed Courses, an Agenda for deadlines and end-to-end encrypted Sync and shared folders. Scheduling runs on FSRS-6 (or pluggable schedulers), and every action in the app is also a CLI command with JSON output or an MCP tool, so any AI agent can build decks, edit notes, quiz you and track weak spots.
 
-![Decks](docs/screenshots/decks.png)
+![Library: today's session, decks with exam deadlines and the Notebook sidebar](docs/screenshots/decks.png)
+
+![Notebook: rich block pages with inline KaTeX math, numbered Pseudocode blocks and callouts](docs/screenshots/notebook.png)
 
 ![A proof by induction graded by AI, with feedback](docs/screenshots/study-feedback.png)
 
 ![Browse: search, preview and edit, with a chess card open](docs/screenshots/browse.png)
 
-![Stats: recall now, true retention, streak, and what you'd forget if you stopped today](docs/screenshots/stats.png)
+![Stats: recall now, true retention, streak and review activity](docs/screenshots/stats.png)
 
 ## Why another flashcard app
 
@@ -89,7 +91,11 @@ etude pack import examples/showcase.pack.json
 
 ## Decks from the Market
 
-Whole decks, card types, themes, courses and plugins can be shared and installed in one click through the [Market](https://github.com/Zibhelina/etude-market). These are some of the first decks:
+Whole decks, card types, themes, courses and plugins can be shared and installed in one click through the [Market](https://github.com/Zibhelina/etude-market).
+
+![Market: discover decks, courses, card types, themes and plugins](docs/screenshots/market.png)
+
+These are some of the first decks:
 
 <table>
 <tr>
@@ -113,6 +119,8 @@ The Market also carries Morse code, the Showcase, single card types, courses, pl
 ## Notebook, local folders, Courses and Agenda
 
 Etude includes a full workspace alongside your decks so notes, boards, PDFs and exercises live next to the cards they produce.
+
+![Kanban board in Notebook with card covers, labels, due dates, checklists and column limits](docs/screenshots/kanban.png)
 
 - **Rich block pages.** Edit with `/` commands and Markdown shortcuts: headings, to-dos, callouts, toggles, tables, multi-column layouts, `$math$` and `$$` equations (KaTeX), syntax-highlighted code blocks, **Pseudocode mode** (numbered lines with inline KaTeX math), runnable Python (Pyodide) and JavaScript blocks, live sandboxed HTML widgets, embedded flashcards (`/cards`, `/create-card`), `[[wiki links]]`, backlinks and an interactive note graph.
 - **Canvases, Kanban boards, PDFs and files.** Draw on Excalidraw canvases (standalone or embedded), organize tasks on Kanban boards with card sheets, due dates, labels and column limits (exportable to Obsidian Kanban Markdown), read PDFs with chapter outlines and thumbnails, edit plain code/text files (with optional Vim bindings), and embed live web files, canvases or boards inside any page with `/portal`.

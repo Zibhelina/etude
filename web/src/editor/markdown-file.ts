@@ -587,7 +587,7 @@ const pageTheme = EditorView.theme({
   ".cm-md-math-preview": { margin: `0 ${GUTTER}` },
   ".cm-panels-top": { borderBottom: "1px solid color-mix(in oklab, var(--border) 70%, transparent)", background: "var(--background)" },
   ".cm-fat-cursor": { background: "color-mix(in oklab, var(--foreground) 70%, transparent) !important", color: "var(--background) !important" },
-  "&:not(.cm-focused) .cm-fat-cursor": { background: "none !important", outline: "1px solid color-mix(in oklab, var(--foreground) 55%, transparent)", color: "transparent !important" },
+  "&:not(.cm-focused) .cm-fat-cursor": { display: "none !important", background: "none !important", outline: "none !important" },
 });
 
 /** Ctrl/⌘+B, I, E: the marks go around the selection, or come off when they're already there. Nothing selected: an empty pair to type in. */

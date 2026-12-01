@@ -111,7 +111,7 @@ const fileTheme = EditorView.theme({
   ".cm-searchMatch-selected": { backgroundColor: "color-mix(in oklab, var(--warning) 50%, transparent)" },
   // Vim: a block cursor in the theme's colour, and the mode line at the bottom.
   ".cm-fat-cursor": { background: "color-mix(in oklab, var(--foreground) 70%, transparent) !important", color: "var(--background) !important" },
-  "&:not(.cm-focused) .cm-fat-cursor": { background: "none !important", outline: "1px solid color-mix(in oklab, var(--foreground) 55%, transparent)", color: "transparent !important" },
+  "&:not(.cm-focused) .cm-fat-cursor": { display: "none !important", background: "none !important", outline: "none !important" },
 });
 
 /** While text is selected the active-line band steps aside, so it doesn't hide the selection under it. */

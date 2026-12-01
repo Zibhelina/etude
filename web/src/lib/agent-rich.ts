@@ -247,20 +247,63 @@ export function localFileLinks(text: string, folders: readonly FolderRoot[]): st
 
 // ------------------------------------------------------------------ charts
 
-type Series = { name: string; data: number[] };
+export type Series = {
+  name: string;
+  data: number[];
+  color?: string;
+  type?: "bar" | "line" | "area";
+};
+export interface ChartAnnotation {
+  x: number | string;
+  label: string;
+  series?: number;
+}
+export interface ChartTarget {
+  value: number;
+  label?: string;
+}
 export interface ChartSpec {
-  type: "line" | "bar" | "area" | "pie" | "donut" | "scatter";
+  type: "line" | "bar" | "hbar" | "area" | "pie" | "donut" | "scatter";
   title?: string;
+  subtitle?: string;
   /** "card" puts it in a card; by default it sits on the chat. */
   frame?: "card" | "none";
   x: string[];
   series: Series[];
-  points?: { name: string; data: [number, number][] }[];
+  points?: { name: string; color?: string; data: [number, number][] }[];
   unit: string;
   stacked: boolean;
+  smooth: boolean;
+  values: boolean;
+  annotations?: ChartAnnotation[];
+  target?: ChartTarget;
 }
 
 export const PALETTE = ["var(--highlight)", "var(--nc-blue)", "var(--nc-orange)", "var(--nc-purple)", "var(--nc-green)", "var(--nc-pink)", "var(--nc-yellow)", "var(--nc-red)", "var(--nc-brown)", "var(--nc-gray)"];
+const NAMED_COLORS: Record<string, string> = {
+  green: "var(--highlight)",
+  primary: "var(--highlight)",
+  blue: "var(--nc-blue)",
+  amber: "var(--nc-orange)",
+  orange: "var(--nc-orange)",
+  purple: "var(--nc-purple)",
+  pink: "var(--nc-pink)",
+  yellow: "var(--nc-yellow)",
+  red: "var(--nc-red)",
+  brown: "var(--nc-brown)",
+  gray: "var(--nc-gray)",
+  teal: "#14b8a6",
+  cyan: "#06b6d4",
+};
+function chartColor(v: unknown): string | undefined {
+  if (typeof v !== "string") return undefined;
+  const s = v.trim();
+  if (!s) return undefined;
+  const named = NAMED_COLORS[s.toLowerCase()];
+  if (named) return named;
+  if (/^(#[0-9a-f]{3,8}|(rgb|rgba|hsl|hsla|oklch)\([^;{}]+\)|var\(--[a-z0-9-]+\))$/i.test(s)) return s;
+  return undefined;
+}
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : Number.isFinite(Number(v)) && v !== null && v !== "" ? Number(v) : NaN);
 
 /** The forms a chart can be written in, as one. Null when there's nothing to draw. */
@@ -272,13 +315,15 @@ export function chartSpec(body: string): ChartSpec | null {
     return null;
   }
   if (!j || typeof j !== "object") return null;
-  const type = ["line", "bar", "area", "pie", "donut", "scatter"].includes(j.type) ? j.type : "bar";
+  const type = ["line", "bar", "hbar", "area", "pie", "donut", "scatter"].includes(j.type) ? j.type : "bar";
   let x: string[] = (j.x ?? j.labels ?? j.categories ?? []).map(String);
   let series: Series[] = [];
-  const points: ChartSpec["points"] = [];
-  const raw = Array.isArray(j.series) ? j.series : j.data !== undefined ? [{ name: j.name ?? "", data: j.data }] : j.y !== undefined ? [{ name: j.name ?? "", data: j.y }] : j.values !== undefined ? [{ name: j.name ?? "", data: j.values }] : [];
+  const points: NonNullable<ChartSpec["points"]> = [];
+  const raw = Array.isArray(j.series) ? j.series : j.data !== undefined ? [{ name: j.name ?? "", data: j.data, color: j.color }] : j.y !== undefined ? [{ name: j.name ?? "", data: j.y, color: j.color }] : j.values !== undefined ? [{ name: j.name ?? "", data: j.values, color: j.color }] : [];
   for (const s of raw) {
     const name = String(s?.name ?? "");
+    const color = chartColor(s?.color);
+    const sType = s?.type === "bar" || s?.type === "line" || s?.type === "area" ? s.type : undefined;
     let d = s?.data ?? s?.values ?? s;
     if (d && !Array.isArray(d) && typeof d === "object") {
       // {"A": 1, "B": 2}
@@ -286,25 +331,47 @@ export function chartSpec(body: string): ChartSpec | null {
       d = Object.values(d);
     }
     if (!Array.isArray(d)) continue;
+    const mk = (vals: number[]): Series => ({ name, data: vals, ...(color ? { color } : {}), ...(sType ? { type: sType } : {}) });
     if (d.length && d.every((p: unknown) => Array.isArray(p) && p.length >= 2)) {
-      if (type === "scatter") points.push({ name, data: d.map((p: unknown[]) => [num(p[0]), num(p[1])] as [number, number]).filter((p: number[]) => !Number.isNaN(p[0]) && !Number.isNaN(p[1])) });
+      if (type === "scatter") points.push({ name, ...(color ? { color } : {}), data: d.map((p: unknown[]) => [num(p[0]), num(p[1])] as [number, number]).filter((p: number[]) => !Number.isNaN(p[0]) && !Number.isNaN(p[1])) });
       else {
         if (!x.length) x = d.map((p: unknown[]) => String(p[0]));
-        series.push({ name, data: d.map((p: unknown[]) => num(p[1])) });
+        series.push(mk(d.map((p: unknown[]) => num(p[1]))));
       }
     } else if (d.length && d.every((p: unknown) => p && typeof p === "object" && !Array.isArray(p))) {
       // [{label, value}] or [{x, y}]
-      if (type === "scatter") points.push({ name, data: d.map((p: any) => [num(p.x), num(p.y)] as [number, number]).filter((p: number[]) => !Number.isNaN(p[0]) && !Number.isNaN(p[1])) });
+      if (type === "scatter") points.push({ name, ...(color ? { color } : {}), data: d.map((p: any) => [num(p.x), num(p.y)] as [number, number]).filter((p: number[]) => !Number.isNaN(p[0]) && !Number.isNaN(p[1])) });
       else {
         if (!x.length) x = d.map((p: any) => String(p.label ?? p.name ?? p.x ?? ""));
-        series.push({ name, data: d.map((p: any) => num(p.value ?? p.y)) });
+        series.push(mk(d.map((p: any) => num(p.value ?? p.y))));
       }
-    } else series.push({ name, data: d.map(num) });
+    } else series.push(mk(d.map(num)));
   }
   series = series.filter((s) => s.data.some((v) => !Number.isNaN(v)));
   if (type === "scatter" ? !points.some((p) => p.data.length) : !series.length) return null;
   const n = Math.max(0, ...series.map((s) => s.data.length));
   if (x.length < n) x = [...x, ...Array.from({ length: n - x.length }, (_, i) => String(x.length + i + 1))];
   const frame = j.frame === "card" || j.frame === "none" ? j.frame : undefined;
-  return { frame, type, title: typeof j.title === "string" ? j.title : undefined, x, series, points, unit: typeof j.unit === "string" ? j.unit : "", stacked: !!j.stacked };
+  const rawAnn = Array.isArray(j.annotations) ? j.annotations : [];
+  const annotations: ChartAnnotation[] = rawAnn
+    .filter((a: any) => a && typeof a === "object" && (typeof a.x === "number" || typeof a.x === "string") && typeof a.label === "string" && a.label.trim())
+    .map((a: any) => ({ x: a.x, label: a.label.trim(), ...(typeof a.series === "number" ? { series: a.series } : {}) }));
+  const rawTarget = j.target ?? j.reference;
+  const tv = typeof rawTarget === "number" ? rawTarget : rawTarget && typeof rawTarget === "object" ? num(rawTarget.value) : NaN;
+  const target: ChartTarget | undefined = Number.isFinite(tv) ? { value: tv, ...(typeof rawTarget?.label === "string" && rawTarget.label.trim() ? { label: rawTarget.label.trim() } : {}) } : undefined;
+  return {
+    frame,
+    type,
+    title: typeof j.title === "string" ? j.title : undefined,
+    subtitle: typeof j.subtitle === "string" && j.subtitle.trim() ? j.subtitle.trim() : undefined,
+    x,
+    series,
+    points,
+    unit: typeof j.unit === "string" ? j.unit : "",
+    stacked: !!j.stacked,
+    smooth: j.smooth !== false,
+    values: !!j.values,
+    ...(annotations.length ? { annotations } : {}),
+    ...(target ? { target } : {}),
+  };
 }

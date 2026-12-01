@@ -97,6 +97,16 @@ test("charts come in several shapes and end up as one", () => {
   const pairs = chartSpec('{"type":"bar","data":[{"label":"a","value":2},{"label":"b","value":5}]}')!;
   assert.deepEqual([pairs.x, pairs.series[0].data], [["a", "b"], [2, 5]]);
   assert.equal(chartSpec('{"type":"scatter","series":[{"name":"p","data":[[1,2],[3,4]]}]}')!.points![0].data.length, 2);
+  const rich = chartSpec('{"type":"hbar","title":"Top","subtitle":"119 total","x":["A","B"],"series":[{"name":"S","data":[10,5],"color":"blue","type":"bar"},{"name":"L","data":[2,4],"color":"#22c55e","type":"line"}],"smooth":false,"values":true,"annotations":[{"x":"A","label":"peak"}],"target":{"value":8,"label":"goal"}}')!;
+  assert.equal(rich.type, "hbar");
+  assert.equal(rich.subtitle, "119 total");
+  assert.equal(rich.smooth, false);
+  assert.equal(rich.values, true);
+  assert.equal(rich.series[0].color, "var(--nc-blue)");
+  assert.equal(rich.series[1].color, "#22c55e");
+  assert.equal(rich.series[1].type, "line");
+  assert.deepEqual(rich.annotations, [{ x: "A", label: "peak" }]);
+  assert.deepEqual(rich.target, { value: 8, label: "goal" });
   assert.equal(chartSpec("not json"), null);
   assert.equal(chartSpec('{"type":"bar","series":[]}'), null);
 });

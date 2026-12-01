@@ -177,6 +177,74 @@ export function isLocalPath(src: string): boolean {
   return src.startsWith("~/") || src.startsWith("file://") || /^[A-Za-z]:[\\/]/.test(src) || (src.startsWith("/") && !src.startsWith("//") && !OWN.test(src));
 }
 
+export interface FolderRoot {
+  id: string;
+  path: string;
+}
+
+function normPath(p: string): string {
+  return p.replace(/\\/g, "/").replace(/\/+$/, "");
+}
+
+/** Decodes a `file://` URL to a normalized filesystem path (without #fragment or ?query), or null if invalid. */
+function fileUrlToPath(raw: string): string | null {
+  if (!/^file:\/\//i.test(raw)) return null;
+  let rest = raw.replace(/^file:\/\//i, "").split(/[?#]/)[0];
+  if (/^localhost\//i.test(rest)) rest = rest.slice("localhost".length);
+  if (/^\/[A-Za-z]:\//.test(rest)) rest = rest.slice(1);
+  try {
+    rest = decodeURIComponent(rest);
+  } catch {
+    return null;
+  }
+  const normalized = normPath(rest);
+  if (!normalized || normalized.split("/").includes("..")) return null;
+  return normalized;
+}
+
+/** Resolves a `file://` URL against opened local folders into a Notebook `fs:<folder>/<rel>` note id, or null. */
+export function localFileNoteId(raw: string, folders: readonly FolderRoot[]): string | null {
+  const target = fileUrlToPath(raw);
+  if (!target || !folders.length) return null;
+  const win = /^[A-Za-z]:\//.test(target);
+  const cmpTarget = win ? target.toLowerCase() : target;
+  const ordered = [...folders]
+    .filter((f) => f.id && f.path)
+    .map((f) => ({ id: f.id, root: normPath(f.path) }))
+    .sort((a, b) => b.root.length - a.root.length);
+  for (const f of ordered) {
+    const cmpRoot = win ? f.root.toLowerCase() : f.root;
+    if (cmpTarget.startsWith(cmpRoot + "/")) {
+      const rel = target.slice(f.root.length + 1);
+      if (rel) return `fs:${f.id}/${rel}`;
+    }
+  }
+  return null;
+}
+
+const CODE_SPAN = /(^|\n)(`{3,}|~{3,})[^\n]*\n[\s\S]*?(\n\2[ \t]*(?=\n|$)|$)|(?<!`)(`+)(?!`)[^\n]*?(?<!`)\4(?!`)/g;
+const FILE_LINK = /(!?\[[^\]]*\]\()<?(file:\/\/[^)\s>]+)>?((?:\s+"[^"]*")?\))/gi;
+
+/** Rewrites Markdown `[label](file://...)` links pointing inside an opened local folder to `/notes?id=fs:...` links.
+ *  Code spans/fences, image links (`![...](...)`), and paths outside opened folders are left untouched. */
+export function localFileLinks(text: string, folders: readonly FolderRoot[]): string {
+  if (!folders.length || !/file:\/\//i.test(text)) return text;
+  const rewrite = (chunk: string) =>
+    chunk.replace(FILE_LINK, (all, open: string, href: string, close: string) => {
+      if (open.startsWith("!")) return all;
+      const id = localFileNoteId(href, folders);
+      return id ? `${open}/notes?id=${encodeURIComponent(id)}${close}` : all;
+    });
+  let out = "";
+  let last = 0;
+  for (const m of text.matchAll(CODE_SPAN)) {
+    const idx = m.index ?? 0;
+    out += rewrite(text.slice(last, idx)) + m[0];
+    last = idx + m[0].length;
+  }
+  return out + rewrite(text.slice(last));
+}
+
 // ------------------------------------------------------------------ charts
 
 type Series = { name: string; data: number[] };

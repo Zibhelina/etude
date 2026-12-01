@@ -27,7 +27,7 @@ export function renderMarkdown(text: string): string {
   return render(text, DOMPurify);
 }
 
-export function Markdown({ children, className, decorate }: { children: string; className?: string; decorate?(el: HTMLElement): void }) {
+export function Markdown({ children, className, decorate, onClick }: { children: string; className?: string; decorate?(el: HTMLElement): void; onClick?: React.MouseEventHandler<HTMLDivElement> }) {
   const html = useMemo(() => parkLocalMedia(renderMarkdown(children ?? "")), [children]);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -37,5 +37,5 @@ export function Markdown({ children, className, decorate }: { children: string; 
     decorate?.(ref.current);
     return releaseMedia;
   }, [html, decorate]);
-  return <div ref={ref} className={cn("prose-etude", className)} dangerouslySetInnerHTML={{ __html: html }} />;
+  return <div ref={ref} onClick={onClick} className={cn("prose-etude", className)} dangerouslySetInnerHTML={{ __html: html }} />;
 }

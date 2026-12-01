@@ -1199,10 +1199,33 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
     if (next) setLayout(() => next);
   };
 
-  // A reply that opens a note beside its chat (::open{note side}): in a pane next to that chat's, or next to the
-  // focused pane when the chat is in the side panel.
+  // A reply that opens a note beside its chat (::open{note side} or clicking a linked file/note in a reply):
+  // split mode opens a dedicated pane; tab mode activates the note if already open, else opens a tab in the
+  // adjacent pane (or splits right when alone).
   const openSideRef = useRef(openSide);
   openSideRef.current = openSide;
+  const openTabBesideRef = useRef<(pid: string, beside?: string) => void>(() => {});
+  openTabBesideRef.current = (pid, beside) => {
+    const l = layoutRef.current;
+    const ps = panes(l.root);
+    const show = () => !activeRef.current && navigate(`/notes?id=${encodeURIComponent(pid)}`);
+    const owner = ps.find((p) => p.tabs.includes(pid));
+    if (owner) {
+      setLayout((x) => focusLayout(activate(x, owner.id, pid), owner.id));
+      return show();
+    }
+    const src = beside && findPane(l.root, beside) ? beside : null;
+    const boxes = rects(l.root).panes;
+    const me = boxes.find((r) => r.id === src);
+    const others = boxes.filter((r) => r.id !== src);
+    if (!src) pickIn(l.focus, pid, "new");
+    else if (others.length && me) {
+      const d = (r: Rect) => Math.hypot(r.x + r.w / 2 - (me.x + me.w / 2), r.y + r.h / 2 - (me.y + me.h / 2)) - (r.x >= me.x + me.w - 0.01 ? 10 : 0);
+      pickIn(others.reduce((a, b) => (d(b) < d(a) ? b : a)).id, pid, "new");
+    } else if (openSplit(l, src, pid, "right")) void flushAll().then(() => setLayout((x) => openSplit(x, src, pid, "right") ?? openIn(x, src, pid, "new")));
+    else pickIn(src, pid, "new");
+    show();
+  };
   useEffect(() => {
     const h = (e: Event) => {
       const d = (e as CustomEvent<OpenNoteDetail>).detail;
@@ -1212,7 +1235,7 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
       const beside = chat ? panes(layoutRef.current.root).find((p) => p.tabs.includes(chatTabId(chat.key)))?.id : undefined;
       void reloadFor(d.note)
         .catch(() => {})
-        .then(() => openSideRef.current(d.note, d.side, beside));
+        .then(() => (d.mode === "tab" ? openTabBesideRef.current(d.note, beside) : openSideRef.current(d.note, d.side, beside)));
     };
     window.addEventListener(OPEN_NOTE_EVENT, h);
     return () => window.removeEventListener(OPEN_NOTE_EVENT, h);

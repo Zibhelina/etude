@@ -12,8 +12,8 @@ import { safeDecodeURIComponent, safeJsonParse } from "@/lib/http";
 import { EtudeImg, useEtudeSrc } from "@/lib/local-url";
 import { navigate, withBase } from "@/lib/router";
 import { cssZoom } from "@/lib/pane-zoom";
-import type { NoteDoc } from "@/lib/api";
-import { chartSpec, isLocalPath, PALETTE, richSegments, type Seg } from "@/lib/agent-rich";
+import { api, type LocalFolder, type NoteDoc } from "@/lib/api";
+import { chartSpec, isLocalPath, localFileLinks, PALETTE, richSegments, type Seg } from "@/lib/agent-rich";
 
 export { richSegments };
 import { cn } from "@/lib/utils";
@@ -76,8 +76,8 @@ export function Zoom({ src, alt, onClose }: { src: string; alt: string; onClose(
   }, [onClose]);
   // On the page itself: the chat panel slides with a transform, which would pin a fixed layer inside it.
   return createPortal(
-    <div role="dialog" data-state="open" aria-label={alt || "Picture"} className="fixed inset-0 z-[80] grid place-items-center bg-black/80 p-6" onClick={(e) => (e.stopPropagation(), onClose())}>
-      <EtudeImg src={src} alt={alt} className="max-h-full max-w-full rounded-lg object-contain" />
+    <div role="dialog" data-state="open" aria-label={alt || "Picture"} className="fixed inset-0 z-[80] flex items-center justify-center overflow-hidden bg-black/80 p-6" onClick={(e) => (e.stopPropagation(), onClose())}>
+      <EtudeImg src={src} alt={alt} className="max-h-[calc(100dvh-3rem)] max-w-[calc(100vw-3rem)] min-h-0 min-w-0 rounded-lg object-contain" />
       <button type="button" aria-label="Close" className="absolute top-4 right-4 grid size-9 place-items-center rounded-full bg-white/10 text-white hover:bg-white/20">
         <X className="size-4" />
       </button>
@@ -601,7 +601,7 @@ export function RichBlock({ seg }: { seg: Exclude<Seg, { kind: "md" }> }) {
 }
 
 export const OPEN_NOTE_EVENT = "etude:open-note";
-export type OpenNoteDetail = { note: string; side: "left" | "right" | "top" | "bottom"; conv: string; handled?: boolean };
+export type OpenNoteDetail = { note: string; side: "left" | "right" | "top" | "bottom"; conv: string; mode?: "split" | "tab"; handled?: boolean };
 const OPENED_KEY = "etude.agent.opened";
 
 /** A note the reply opens beside the chat (`::open{note side}`): it opens once, when the reply first shows,
@@ -666,10 +666,64 @@ function Row({ seg }: { seg: Extract<Seg, { kind: "row" }> }) {
   );
 }
 
+let folderCache: { folders: LocalFolder[]; at: number } | null = null;
+let folderFlight: Promise<LocalFolder[]> | null = null;
+
+function loadLocalFolders(): Promise<LocalFolder[]> {
+  if (folderCache && Date.now() - folderCache.at < 10_000) return Promise.resolve(folderCache.folders);
+  if (folderFlight) return folderFlight;
+  folderFlight = api
+    .folders()
+    .then((r) => {
+      const folders = r.available && Array.isArray(r.folders) ? r.folders.filter((f) => !f.missing && !f.elsewhere) : [];
+      folderCache = { folders, at: Date.now() };
+      return folders;
+    })
+    .catch(() => folderCache?.folders ?? [])
+    .finally(() => {
+      folderFlight = null;
+    });
+  return folderFlight;
+}
+
 /** A run of the reply's Markdown. */
 export function RichMarkdown({ text, className }: { text: string; className?: string }) {
   const host = useContext(RichContext);
-  return <Markdown className={className} decorate={markCitations}>{localImages(text, host)}</Markdown>;
+  const hasFileLink = /file:\/\//i.test(text);
+  const [folders, setFolders] = useState<LocalFolder[]>(() => (hasFileLink && folderCache ? folderCache.folders : []));
+  useEffect(() => {
+    if (!hasFileLink) return;
+    let alive = true;
+    void loadLocalFolders().then((f) => {
+      if (alive) setFolders(f);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [hasFileLink]);
+  const body = useMemo(() => localFileLinks(localImages(text, host), folders), [text, host, folders]);
+  const onClick = useCallback(
+    (e: React.MouseEvent<HTMLDivElement>) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = (e.target as Element | null)?.closest?.<HTMLAnchorElement>("a[href]");
+      if (!a) return;
+      const raw = a.getAttribute("href") ?? "";
+      if (!raw.startsWith("/notes?")) return;
+      let id: string | null = null;
+      try {
+        id = new URL(a.href, window.location.href).searchParams.get("id");
+      } catch {
+        return;
+      }
+      if (!id) return;
+      e.preventDefault();
+      const detail: OpenNoteDetail = { note: id, side: "right", conv: host.conv, mode: "tab" };
+      window.dispatchEvent(new CustomEvent(OPEN_NOTE_EVENT, { detail }));
+      if (!detail.handled) navigate(`/notes?id=${encodeURIComponent(id)}`);
+    },
+    [host.conv],
+  );
+  return <Markdown className={className} decorate={markCitations} onClick={onClick}>{body}</Markdown>;
 }
 
 /** A link whose text is just a number, [1](url "title"), is a citation: a small numbered chip. */

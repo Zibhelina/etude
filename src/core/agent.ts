@@ -860,7 +860,14 @@ export class Agent {
     const root = resolve(this.attachmentDir);
     const metaPath = resolve(root, convId, `${id}.json`);
     if (!metaPath.startsWith(root.endsWith(sep) ? root : root + sep) || !existsSync(metaPath)) throw new AgentError(`no attachment "${id}"`, 404);
-    return JSON.parse(readFileSync(metaPath, "utf8"));
+    const meta = JSON.parse(readFileSync(metaPath, "utf8")) as AttachmentMeta;
+    // Attachments can sync or move across machines with different home paths; fall back to the sibling file next to <id>.json.
+    if (!meta.path || !existsSync(meta.path)) {
+      const file = (meta.path ? meta.path.split(/[\\/]/).pop() : "") || `${meta.id}-${meta.name}`;
+      const sibling = join(dirname(metaPath), basename(file));
+      if (existsSync(sibling)) meta.path = sibling;
+    }
+    return meta;
   }
 
   attachmentFile(convId: string, id: string): string {

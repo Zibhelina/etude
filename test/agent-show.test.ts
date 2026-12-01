@@ -9,7 +9,7 @@ import { agentFor, type AgentEvent, type AssistantContent } from "../src/core/ag
 import { runningAgents } from "../src/core/acp.ts";
 import { createApp } from "../src/server/app.ts";
 import { keepShown, localPath, shownRefs } from "../src/core/agent-show.ts";
-import { chartSpec, isLocalPath, richSegments } from "../web/src/lib/agent-rich.ts";
+import { chartSpec, isLocalPath, localFileLinks, localFileNoteId, richSegments } from "../web/src/lib/agent-rich.ts";
 
 afterEach(() => {
   for (const c of runningAgents()) c.close();
@@ -108,6 +108,35 @@ test("what counts as a file on this computer", () => {
   assert.deepEqual(shownRefs('MEDIA:/tmp/a.png\n![x](/tmp/b.jpg) ::sticker{file="/tmp/c.webp"} {"file": "/tmp/d.html"} MEDIA:/etc/passwd\n![y](https://x.test/e.png)'), ["/tmp/a.png", "/tmp/b.jpg", "/tmp/c.webp", "/tmp/d.html"]);
 });
 
+test("file:// links inside opened local folders rewrite to Notebook note links", () => {
+  const folders = [
+    { id: "f1", path: "/home/alice/vault" },
+    { id: "f2", path: "/home/alice/vault/nested" },
+    { id: "w1", path: "C:/Users/Alice/Docs" },
+  ];
+  assert.equal(localFileNoteId("file:///home/alice/vault/notes/guide.md#L10-L20", folders), "fs:f1/notes/guide.md");
+  assert.equal(localFileNoteId("file:///home/alice/vault/nested/spec.py", folders), "fs:f2/spec.py");
+  assert.equal(localFileNoteId("file:///home/alice/vault/My%20Note.md", folders), "fs:f1/My Note.md");
+  assert.equal(localFileNoteId("file:///C:/Users/Alice/Docs/plan.md", folders), "fs:w1/plan.md");
+  assert.equal(localFileNoteId("file:///home/alice/vault2/other.md", folders), null);
+  assert.equal(localFileNoteId("file:///home/alice/vault/../secret.txt", folders), null);
+  assert.equal(localFileNoteId("file:///etc/passwd", folders), null);
+
+  const md = [
+    "See [guide.md](file:///home/alice/vault/notes/guide.md#L5) and [outside](file:///etc/hosts).",
+    "Code `inline [x](file:///home/alice/vault/a.md)` and ![pic](file:///home/alice/vault/pic.png).",
+    "```md",
+    "[fenced](file:///home/alice/vault/b.md)",
+    "```",
+  ].join("\n");
+  const out = localFileLinks(md, folders);
+  assert.match(out, /\[guide\.md\]\(\/notes\?id=fs%3Af1%2Fnotes%2Fguide\.md\)/);
+  assert.match(out, /\[outside\]\(file:\/\/\/etc\/hosts\)/);
+  assert.match(out, /`inline \[x\]\(file:\/\/\/home\/alice\/vault\/a\.md\)`/);
+  assert.match(out, /!\[pic\]\(file:\/\/\/home\/alice\/vault\/pic\.png\)/);
+  assert.match(out, /\[fenced\]\(file:\/\/\/home\/alice\/vault\/b\.md\)/);
+});
+
 test("an agent on this computer shows a file; the chat keeps its own copy", async () => {
   const { dir, e, a } = await setup();
   const pic = join(dir, "made.png");
@@ -140,6 +169,22 @@ test("an agent on this computer shows a file; the chat keeps its own copy", asyn
   assert.equal((await app.request(`/api/agent/conversations/${conv.id}/shown?path=${encodeURIComponent("/etc/passwd")}`)).status, 404);
   const other = a.createConversation(null, "p-fake");
   assert.equal((await app.request(`/api/agent/conversations/${other.id}/shown?path=${encodeURIComponent(pic)}`)).status, 404);
+  a.closeAgents();
+  e.close();
+});
+
+test("synced attachments resolve to their sibling file when meta.path came from another machine", async () => {
+  const { a, e } = await setup();
+  const conv = a.createConversation(null, "p-fake");
+  const added = a.addAttachment(conv.id, "shot.png", PNG);
+  const metaFile = join(a.attachmentDir, conv.id, `${added.id}.json`);
+  const meta = JSON.parse(readFileSync(metaFile, "utf8"));
+  meta.path = `/Users/someone-else/.etude/agent-attachments/${conv.id}/${added.id}-shot.png`;
+  writeFileSync(metaFile, JSON.stringify(meta));
+  const res = await createApp(e).request(`/api/agent/conversations/${conv.id}/attachments/${added.id}`);
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get("content-type"), "image/png");
+  assert.deepEqual(Buffer.from(await res.arrayBuffer()), PNG);
   a.closeAgents();
   e.close();
 });

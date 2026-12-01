@@ -6,7 +6,7 @@ import { AccountError } from "../account.ts";
 import { retryTransient } from "../net-retry.ts";
 
 export type WireEvent = {id:string;ciphertext:string};
-const toB64Url=(b:Uint8Array)=>btoa(String.fromCharCode(...b)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+const toB64Url=(b:Uint8Array)=>btoa(Array.from(b,x=>String.fromCharCode(x)).join("")).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
 const fromB64Url=(s:string)=>Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/")),(c)=>c.charCodeAt(0));
 
 export interface Transport {

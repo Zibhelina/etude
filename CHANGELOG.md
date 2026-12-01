@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.4.2
+
+- **ChatGPT sign-in UX:** replace terminal-command auth errors in the UI with a clear re-authentication prompt and inline **Sign in with ChatGPT** button across Ask, Study, Settings, and Onboarding, plus **Cancel** and **Reopen sign-in** controls (`POST /api/chatgpt/cancel` and `restart` support) for in-flight sign-ins. CLI commands keep their terminal hint.
+
 ## 3.4.1
 
 - **Study tab scroll:** keep the bottom action bar pinned inside desktop Notebook Study tabs while scrolling tall cards and retry banners, routing programmatic scrolling, glide transitions, and leaving-card positioning through the tab container.

@@ -7,7 +7,7 @@ import { changePassword as rewrapPassword, createVault, decryptBlob, decryptEven
 import { CloudTransport, FolderTransport, type Transport } from "./transport.ts";
 import { projectChanges, projectionPending } from "./project.ts";
 import { finishSnapshot, mergeSnapshotPart, PART_REGISTERS, snapshotParts } from "./snapshot.ts";
-import { accountFor, secondStepBody, secondStepFrom, signInCode, type PendingSecondStep } from "../account.ts";
+import { accountFor, DEFAULT_CLOUD, secondStepBody, secondStepFrom, signInCode, type PendingSecondStep } from "../account.ts";
 
 /** Most ciphertext characters sent in one push. */
 const PUSH_BATCH_BYTES=6*1024*1024;
@@ -82,6 +82,8 @@ class Stopped extends Error { constructor() { super("media sync stopped"); } }
 
 /** mode: "password" = end-to-end, only this person's devices open the vault key; "server" = the server keeps it (no password).
  * keepsKeys: the server can keep vault keys, so Sync can start without a password. */
+/** Etude's own Sync server always keeps keys, so that needs no asking (a device set up before it did kept a stale "no"). */
+const keepsKeysAlways=(server?:string)=>server?.replace(/\/+$/,"")===DEFAULT_CLOUD;
 type Config = { kind:"cloud"|"folder";server?:string;folder?:string;email?:string;enabled:boolean;hasKeys?:boolean;mode?:"password"|"server"|null;keepsKeys?:boolean;lastSync?:string };
 /** pendingSecond: an email sign-in waiting for its second step (two-step sign-in), kept beside the token, short-lived. */
 type Secrets = { token?:string;vk?:string;pendingSecond?:PendingSecondStep };
@@ -125,7 +127,7 @@ export class SyncClient {
   private moved(n:number,m=this.meter) {m.moved(n);}
   /** Bytes the unsent events take on the wire: base64 of the encrypted body. */
   private unsentBytes() {return this.e.db.get("SELECT coalesce(sum(coalesce(length(ciphertext),(length(CAST(body AS BLOB))+29+2)/3*4)),0) n FROM sync_events WHERE sent=0")!.n as number;}
-  status() {const cfg=this.config();const sec=this.secrets();return {configured:!!cfg?.enabled,kind:cfg?.kind??null,server:cfg?.server,folder:cfg?.folder,email:cfg?.email ?? (this.shared()?accountFor(this.e).email():undefined),signedIn:!!this.token(),account:this.shared(),unlocked:!!sec.vk,hasKeys:cfg?.kind==="folder" ? existsSync(join(cfg.folder!,"keys.json")) : !!cfg?.hasKeys,mode:cfg?.kind==="folder" ? "password" : cfg?.mode ?? (cfg?.hasKeys ? "password" : null),passwordOptional:cfg?.kind==="cloud" && !!cfg.keepsKeys,lastSync:cfg?.lastSync??null,busy:this.busy,error:this.error,progress:this.busy?this.meter.view():null,received:this.received,
+  status() {const cfg=this.config();const sec=this.secrets();return {configured:!!cfg?.enabled,kind:cfg?.kind??null,server:cfg?.server,folder:cfg?.folder,email:cfg?.email ?? (this.shared()?accountFor(this.e).email():undefined),signedIn:!!this.token(),account:this.shared(),unlocked:!!sec.vk,hasKeys:cfg?.kind==="folder" ? existsSync(join(cfg.folder!,"keys.json")) : !!cfg?.hasKeys,mode:cfg?.kind==="folder" ? "password" : cfg?.mode ?? (cfg?.hasKeys ? "password" : null),passwordOptional:cfg?.kind==="cloud" && (!!cfg.keepsKeys || keepsKeysAlways(cfg.server)),lastSync:cfg?.lastSync??null,busy:this.busy,error:this.error,progress:this.busy?this.meter.view():null,received:this.received,
     media:{active:!!this.mediaTask,progress:this.mediaTask?this.mediaMeter.view():null,error:this.mediaError,received:this.mediaReceived},pending:this.initialized()?this.e.db.get("SELECT (SELECT count(*) FROM sync_outbox)+(SELECT count(*) FROM sync_events WHERE sent=0) AS n")!.n:0};}
   setup(input:{server?:string;folder?:string}) {
     if(this.busy)throw new Error("wait for sync to finish");

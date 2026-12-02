@@ -181,12 +181,12 @@ export function SyncPlansPage({ open, onOpenChange, offering, tiers, current, su
               <X className="size-[18px]" />
             </DialogPrimitive.Close>
             <button type="button" className="text-sm text-muted-foreground disabled:opacity-50" disabled={!!busy} onClick={() => void doRestore()} data-restore>
-              {busy === "restore" ? "Restoring…" : "Restore"}
+              {busy === "restore" ? "Restoring…" : "Restore Purchases"}
             </button>
           </div>
 
           <div className="flex flex-col gap-1.5 px-5 pt-3 text-center">
-            <DialogPrimitive.Title className="score-serif score-display text-[2.125rem] leading-[1.1]">Get more out of Etude</DialogPrimitive.Title>
+            <DialogPrimitive.Title className="score-serif score-display text-[34px] leading-[1.1]">Get more out of Etude</DialogPrimitive.Title>
             <DialogPrimitive.Description className="text-[15px] text-muted-foreground">
               {current ? "Swipe to compare. You can change any time." : "Encrypted sync on every device, plus monthly AI credits."}
             </DialogPrimitive.Description>
@@ -245,17 +245,17 @@ export function SyncPlansPage({ open, onOpenChange, offering, tiers, current, su
                     </div>
                     <p className="min-h-10 text-sm font-medium text-muted-foreground">{c.tag}</p>
                     <div className="mt-1.5 flex items-baseline gap-1.5">
-                      <span className="whitespace-nowrap text-[1.875rem] font-semibold tracking-tight tabular-nums">{c.product!.displayPrice}</span>
+                      <span className="whitespace-nowrap text-[30px] font-semibold tracking-tight tabular-nums">{c.product!.displayPrice}</span>
                       <span className="text-[15px] text-muted-foreground">{period === "yearly" ? "/ year" : "/ month"}</span>
                     </div>
                     <span className="text-[13px] text-muted-foreground">{period === "yearly" ? "Billed once a year" : "Billed every month"}</span>
                     <div className="mt-4 grid grid-cols-2 gap-2.5 border-t pt-4">
                       <div className="flex flex-col">
-                        <span className="score-serif whitespace-nowrap text-[1.875rem] leading-[1.1]">{c.quotaLabel}</span>
+                        <span className="score-serif whitespace-nowrap text-[30px] leading-[1.1]">{c.quotaLabel}</span>
                         <span className="text-[13px] text-muted-foreground">encrypted storage</span>
                       </div>
                       <div className="flex flex-col">
-                        <span className="score-serif whitespace-nowrap text-[1.875rem] leading-[1.1]">{c.monthlyCredits.toLocaleString("en-US")}</span>
+                        <span className="score-serif whitespace-nowrap text-[30px] leading-[1.1]">{c.monthlyCredits.toLocaleString("en-US")}</span>
                         <span className="text-[13px] text-muted-foreground">AI credits a month</span>
                       </div>
                     </div>

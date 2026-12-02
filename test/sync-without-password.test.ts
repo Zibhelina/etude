@@ -205,6 +205,19 @@ test("CLI: `sync unlock` with no stdin starts without a password; `sync unprotec
   assert.equal((await cli(["sync", "unprotect", "--yes"])).json.status.mode, "server");
 });
 
+test("Etude's own Sync server always offers Sync without a password, even on a device set up before it did", async (t) => {
+  const dir = mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), "sync-default-keeps-"));
+  const e = await Etude.open(join(dir, "a.db"), { home: join(dir, "a") });
+  const other = await Etude.open(join(dir, "b.db"), { home: join(dir, "b") });
+  t.after(() => (e.close(), other.close(), rmSync(dir, { recursive: true, force: true })));
+  const s = syncFor(e);
+  s.setup({ server: "https://sync.etude.study/" });
+  assert.equal(s.status().passwordOptional, true);
+  const o = syncFor(other);
+  o.setup({ server: "https://sync.example.test" });
+  assert.equal(o.status().passwordOptional, false, "another server says so itself, at setup");
+});
+
 test("the in-app assistant can't add, change or remove the Sync password", () => {
   assert.ok(AGENT_DENY.includes("sync protect") && AGENT_DENY.includes("sync unprotect") && AGENT_DENY.includes("sync password"));
 });

@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { fmtDate, fmtDateTime, fmtNumber } from "@/lib/i18n";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Block, Field, Section } from "@/components/settings-ui";
@@ -67,7 +68,7 @@ type UnlockResponse = { recoveryKey?: string; status: SyncStatus };
 type Stage = "setup" | "signin" | "code" | "unlock" | "recovery" | "ready";
 
 const errorMessage = (e: unknown) => (e instanceof Error ? storeSafeMessage(e.message, (e as { code?: string }).code) : "The request failed.");
-const date = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : "");
+const date = (iso: string | null | undefined) => (iso ? fmtDate(iso, { year: "numeric", month: "short", day: "numeric" }) : "");
 
 async function callSync<T>(method: "GET" | "POST", path: string, body?: Record<string, unknown>): Promise<T> {
   const { res, data } = await jsonFetch<unknown>(method, path, body);
@@ -967,7 +968,7 @@ export function SyncSection() {
                 {status.lastSync ? (
                   <>
                     <time dateTime={status.lastSync}>{relative(status.lastSync)}</time>
-                    <span className="text-muted-foreground"> · {new Date(status.lastSync).toLocaleString()}</span>
+                    <span className="text-muted-foreground"> · {fmtDateTime(status.lastSync)}</span>
                   </>
                 ) : (
                   <span className="text-muted-foreground">Never</span>
@@ -1355,10 +1356,10 @@ function PlanRows({ st, onChanged }: { st: AccountStatus; onChanged(): Promise<v
           <dt className="text-muted-foreground">AI credits</dt>
           <dd className="flex flex-col gap-2">
             <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 tabular-nums">
-              <span className="font-medium text-foreground">{(wallet.totalRemaining ?? 0).toLocaleString()} left</span>
+              <span className="font-medium text-foreground">{fmtNumber(wallet.totalRemaining ?? 0)} left</span>
               <span className="text-xs text-muted-foreground">
-                {(wallet.monthlyRemaining ?? 0).toLocaleString()} of {walletQuota(wallet).toLocaleString()} monthly
-                {(wallet.purchasedBalance ?? 0) > 0 ? ` + ${(wallet.purchasedBalance ?? 0).toLocaleString()} prepaid` : ""}
+                {fmtNumber(wallet.monthlyRemaining ?? 0)} of {fmtNumber(walletQuota(wallet))} monthly
+                {(wallet.purchasedBalance ?? 0) > 0 ? ` + ${fmtNumber(wallet.purchasedBalance ?? 0)} prepaid` : ""}
               </span>
             </div>
             {walletQuota(wallet) > 0 && (
@@ -1374,7 +1375,7 @@ function PlanRows({ st, onChanged }: { st: AccountStatus; onChanged(): Promise<v
                 {webPacks.map((p) => (
                   <Button key={p.id} variant="outline" size="sm" className="h-7 px-2.5 text-xs gap-1" disabled={buyingPack !== null} onClick={() => void buyWebPack(p.id)}>
                     {buyingPack === p.id ? <Loader2 className="size-3 animate-spin" /> : null}
-                    +{p.credits.toLocaleString()} · US${(p.webPrice / 100).toFixed(0)}
+                    +{fmtNumber(p.credits)} · US${(p.webPrice / 100).toFixed(0)}
                   </Button>
                 ))}
               </div>
@@ -1616,7 +1617,7 @@ function PlanChooser({ st, onActive, onRefresh }: { st: AccountStatus; onActive(
                 <span className="text-lg font-semibold tabular-nums">{fmtUsd(priceCents)}</span>
                 <span className="text-xs text-muted-foreground">{plan === "yearly" ? "/ year" : "/ month"}</span>
               </span>
-              <span className="text-xs text-foreground/85">{t.quotaLabel} encrypted · {t.monthlyCredits.toLocaleString()} AI credits/mo</span>
+              <span className="text-xs text-foreground/85">{t.quotaLabel} encrypted · {fmtNumber(t.monthlyCredits)} AI credits/mo</span>
               <span className="text-[11px] text-muted-foreground">{perMonth}</span>
             </button>
           );
@@ -1674,7 +1675,7 @@ function ProgressRow({ p, label = "Sync progress", media = false }: { p: SyncPro
   // The download total is the server's estimate, so it never claims 100% before the step ends.
   const pct = p.total ? Math.min(p.step === "download" ? 99 : 100, Math.floor((p.done / p.total) * 100)) : null;
   const detail = p.step === "check"
-    ? `${p.done.toLocaleString()} of ${(p.total ?? 0).toLocaleString()} files`
+    ? `${fmtNumber(p.done)} of ${fmtNumber(p.total ?? 0)} files`
     : transfer
       ? p.total ? `${bytes(p.done)} of ${p.step === "download" ? "about " : ""}${bytes(p.total)}` : bytes(p.done)
       : "";

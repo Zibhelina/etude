@@ -1,0 +1,288 @@
+import assert from "node:assert/strict";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
+import {
+  PLANNED_LOCALES,
+  PSEUDO_LOCALE,
+  createTranslator,
+  extractVariables,
+  formatCurrency,
+  formatDate,
+  formatHour,
+  formatMessage,
+  formatNumber,
+  formatPercent,
+  formatTime,
+  pickCardStrings,
+  pseudolocalize,
+  requiredPluralCategories,
+  resolveLocale,
+  resolvePreference,
+  translateError,
+  type MessageCatalog,
+  type MessageValue,
+} from "../src/i18n/index.ts";
+import { createDesktopI18n } from "../desktop/i18n.ts";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const LOCALES_DIR = join(ROOT, "i18n", "locales");
+const RULES_PATH = join(ROOT, "i18n", "rules.json");
+
+function readJson<T>(path: string): T {
+  return JSON.parse(readFileSync(path, "utf8")) as T;
+}
+
+function allTemplates(entry: MessageValue): string[] {
+  if (typeof entry === "string") return [entry];
+  return Object.values(entry).filter((v): v is string => typeof v === "string");
+}
+
+function collectFiles(dir: string, out: string[] = []): string[] {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) collectFiles(full, out);
+    else if (entry.name.endsWith(".ts") || entry.name.endsWith(".tsx")) out.push(full);
+  }
+  return out;
+}
+
+describe("i18n locale resolution", () => {
+  it("maps regional and script variants to the closest planned locale", () => {
+    const all = PLANNED_LOCALES;
+    assert.equal(resolveLocale("es-MX", all), "es");
+    assert.equal(resolveLocale("es-419", all), "es");
+    assert.equal(resolveLocale("es-ES", all), "es");
+    assert.equal(resolveLocale("zh-HK", all), "zh-TW");
+    assert.equal(resolveLocale("zh-MO", all), "zh-TW");
+    assert.equal(resolveLocale("zh-Hant", all), "zh-TW");
+    assert.equal(resolveLocale("zh-Hant-TW", all), "zh-TW");
+    assert.equal(resolveLocale("zh-Hans", all), "zh-CN");
+    assert.equal(resolveLocale("zh-SG", all), "zh-CN");
+    assert.equal(resolveLocale("zh", all), "zh-CN");
+    assert.equal(resolveLocale("pt-PT", all), "pt-BR");
+    assert.equal(resolveLocale("pt_BR", all), "pt-BR");
+    assert.equal(resolveLocale("fr-CA", all), "fr");
+    assert.equal(resolveLocale("de-CH", all), "de");
+    assert.equal(resolveLocale("ja-JP", all), "ja");
+    assert.equal(resolveLocale("ko-KR", all), "ko");
+    assert.equal(resolveLocale("sv-SE", all), "en");
+  });
+
+  it("picks the first matching language from a preference list and falls back to en", () => {
+    assert.equal(resolveLocale(["sv-SE", "pt-PT", "es-MX"], ["en", "pt-BR", "es"]), "pt-BR");
+    assert.equal(resolveLocale(["sv-SE", "nb-NO"], ["en", "pt-BR"]), "en");
+    assert.equal(resolveLocale(undefined, ["en", "pt-BR"]), "en");
+  });
+
+  it("gates en-XA behind includePseudo", () => {
+    assert.equal(resolvePreference(PSEUDO_LOCALE, ["en-US"], ["en"], false), "en");
+    assert.equal(resolvePreference(PSEUDO_LOCALE, ["en-US"], ["en"], true), PSEUDO_LOCALE);
+    assert.equal(resolvePreference("auto", ["pt-BR"], ["en", "pt-BR"], false), "pt-BR");
+  });
+});
+
+describe("i18n message formatting and plurals", () => {
+  it("interpolates variables and selects plural categories across scripts", () => {
+    const enEntry: MessageValue = { one: "{count} card", other: "{count} cards" };
+    assert.equal(formatMessage(enEntry, "en", { count: 1 }), "1 card");
+    assert.equal(formatMessage(enEntry, "en", { count: 0 }), "0 cards");
+    assert.equal(formatMessage(enEntry, "en", { count: 5 }), "5 cards");
+
+    const jaEntry: MessageValue = { other: "{count}枚のカード" };
+    assert.equal(formatMessage(jaEntry, "ja", { count: 1 }), "1枚のカード");
+    assert.equal(formatMessage(jaEntry, "ja", { count: 12 }), "12枚のカード");
+    assert.deepEqual(requiredPluralCategories("ja"), ["other"]);
+    assert.deepEqual(requiredPluralCategories("ko"), ["other"]);
+    assert.deepEqual(requiredPluralCategories("zh-CN"), ["other"]);
+    assert.deepEqual(requiredPluralCategories("zh-TW"), ["other"]);
+
+    const withZero: MessageValue = { zero: "No cards", one: "1 card", other: "{count} cards" };
+    assert.equal(formatMessage(withZero, "en", { count: 0 }), "No cards");
+  });
+
+  it("falls back to source catalog when a key is missing in the active locale", () => {
+    const en: MessageCatalog = { "a.one": "Hello {name}", "a.two": "Fallback" };
+    const pt: MessageCatalog = { "a.one": "Olá {name}" };
+    const t = createTranslator({ locale: "pt-BR", catalog: pt, fallbackCatalog: en });
+    assert.equal(t("a.one", { name: "Ana" }), "Olá Ana");
+    assert.equal(t("a.two"), "Fallback");
+  });
+
+  it("pseudolocalizes with brackets, accents and length padding while preserving placeholders and tags", () => {
+    const out = pseudolocalize("Show {count} <b>cards</b>");
+    assert.ok(out.startsWith("[") && out.endsWith("]"), `expected brackets: ${out}`);
+    assert.ok(out.includes("{count}"), `placeholder corrupted: ${out}`);
+    assert.ok(out.includes("<b>") && out.includes("</b>"), `HTML tags corrupted: ${out}`);
+    assert.ok(out.includes("~"), `expected padding tildes: ${out}`);
+
+    const t = createTranslator({ locale: PSEUDO_LOCALE, catalog: {}, fallbackCatalog: { k: "Hello {name}" } });
+    const rendered = t("k", { name: "Victor" });
+    assert.ok(rendered.startsWith("[") && rendered.endsWith("]"));
+    assert.ok(rendered.includes("Victor"), `interpolated value should not be accented: ${rendered}`);
+  });
+
+  it("picks and pseudolocalizes card-prefixed strings for sandboxed frames", () => {
+    const en: MessageCatalog = { "card.pen": "Pen", "other.x": "Other" };
+    const picked = pickCardStrings(PSEUDO_LOCALE, {}, en, "card.");
+    assert.deepEqual(Object.keys(picked), ["card.pen"]);
+    assert.ok(typeof picked["card.pen"] === "string" && picked["card.pen"].startsWith("["));
+  });
+
+  it("translates known error codes and falls back to original message", () => {
+    const en = readJson<MessageCatalog>(join(LOCALES_DIR, "en.json"));
+    const t = createTranslator({ locale: "en", catalog: en });
+    assert.equal(translateError(t, "raw", "unauthorized"), "Sign in to continue.");
+    assert.equal(translateError(t, "Custom server error", "unknown_code"), "Custom server error");
+    assert.equal(translateError(t, "Plain error"), "Plain error");
+  });
+});
+
+describe("i18n formatters", () => {
+  it("formats numbers, dates, times, currency and hours in the requested locale without crashing on en-XA", () => {
+    assert.equal(formatNumber("en", 1234), "1,234");
+    assert.equal(formatNumber("pt-BR", 1234), "1.234");
+    assert.equal(formatNumber("en-XA", 1234), "1,234");
+    assert.ok(formatPercent("en", 0.85).includes("85"));
+    assert.ok(formatCurrency("en", 5, "usd").includes("5"));
+    assert.ok(formatDate("pt-BR", "2026-12-02T12:00:00Z", { year: "numeric" }).includes("2026"));
+    assert.ok(formatTime("en", "2026-12-02T15:30:00Z").length > 0);
+    assert.ok(formatHour("en", 0).length > 0);
+    assert.ok(formatHour("pt-BR", 14).length > 0);
+  });
+});
+
+describe("desktop i18n helper", () => {
+  it("loads i18n/locales/en.json and supports switching to en-XA", () => {
+    const d = createDesktopI18n({ root: ROOT, systemLocales: () => ["en-US"], allowPseudo: true });
+    assert.equal(d.locale(), "en");
+    assert.equal(d.t("desktop.menu.file"), "File");
+    d.setPref(PSEUDO_LOCALE);
+    assert.equal(d.locale(), PSEUDO_LOCALE);
+    assert.equal(d.langAttr(), "en");
+    assert.ok(d.t("desktop.menu.file").startsWith("["));
+  });
+});
+
+describe("i18n catalog integrity", () => {
+  const en = readJson<MessageCatalog>(join(LOCALES_DIR, "en.json"));
+  const context = readJson<Record<string, { description?: string; kind?: string; maxChars?: number; vars?: Record<string, string> }>>(
+    join(LOCALES_DIR, "en.context.json"),
+  );
+  const rules = readJson<{
+    keepExact: string[];
+    forbiddenByLocale: Record<string, { whenSourceContains: string; forbid: string; reason: string }[]>;
+  }>(RULES_PATH);
+
+  const enKeys = Object.keys(en);
+
+  it("en.json has matching context entries in en.context.json", () => {
+    assert.ok(enKeys.length > 0, "en.json should not be empty");
+    const missingCtx = enKeys.filter((k) => !(k in context));
+    assert.deepEqual(missingCtx, [], `keys missing from en.context.json: ${missingCtx.join(", ")}`);
+    const extraCtx = Object.keys(context).filter((k) => !(k in en));
+    assert.deepEqual(extraCtx, [], `orphan keys in en.context.json: ${extraCtx.join(", ")}`);
+    for (const key of enKeys) {
+      const c = context[key];
+      assert.ok(c.description && c.description.trim().length > 0, `context.${key} needs a non-empty description`);
+      assert.ok(c.kind && c.kind.trim().length > 0, `context.${key} needs a kind`);
+      if (c.maxChars !== undefined) {
+        assert.ok(typeof c.maxChars === "number" && c.maxChars > 0, `context.${key}.maxChars must be positive`);
+      }
+      const vars = new Set(allTemplates(en[key]).flatMap(extractVariables));
+      for (const v of vars) {
+        assert.ok(c.vars && v in c.vars, `context.${key}.vars must document {${v}}`);
+      }
+    }
+  });
+
+  it("validates every translated locale file against en.json, placeholders, plurals and rules", () => {
+    const localeFiles = readdirSync(LOCALES_DIR).filter(
+      (f) => f.endsWith(".json") && f !== "en.json" && f !== "en.context.json" && !f.endsWith(".pending.json") && !f.endsWith(".review.json"),
+    );
+
+    for (const file of localeFiles) {
+      const locale = file.replace(/\.json$/, "");
+      const catalog = readJson<MessageCatalog>(join(LOCALES_DIR, file));
+      const pendingPath = join(LOCALES_DIR, `${locale}.pending.json`);
+      const pending = new Set<string>(existsSync(pendingPath) ? readJson<string[]>(pendingPath) : []);
+
+      // 1. No missing keys (unless listed in <locale>.pending.json)
+      const missing = enKeys.filter((k) => !(k in catalog) && !pending.has(k));
+      assert.deepEqual(missing, [], `${file} is missing keys: ${missing.join(", ")}`);
+
+      // 2. No extra keys not in en.json
+      const extra = Object.keys(catalog).filter((k) => !(k in en));
+      assert.deepEqual(extra, [], `${file} has unknown keys not in en.json: ${extra.join(", ")}`);
+
+      const requiredCats = requiredPluralCategories(locale);
+      const localeRules = rules.forbiddenByLocale[locale] ?? [];
+
+      for (const [key, value] of Object.entries(catalog)) {
+        const source = en[key];
+        const sourceVars = new Set(allTemplates(source).flatMap(extractVariables));
+        const sourceIsPlural = typeof source === "object";
+
+        if (sourceIsPlural) {
+          assert.equal(typeof value, "object", `${file}:${key} must be a plural object`);
+          const forms = value as Record<string, string>;
+          for (const cat of requiredCats) {
+            assert.equal(typeof forms[cat], "string", `${file}:${key} missing required plural category "${cat}" for ${locale}`);
+          }
+          for (const [cat, tpl] of Object.entries(forms)) {
+            assert.equal(typeof tpl, "string", `${file}:${key}.${cat} must be a string`);
+            const gotVars = new Set(extractVariables(tpl));
+            for (const v of gotVars) {
+              assert.ok(sourceVars.has(v), `${file}:${key}.${cat} has unexpected variable {${v}}`);
+            }
+            // Required non-count vars should appear in every form; count may be omitted in `zero` or `one` ("1 card")
+            for (const v of sourceVars) {
+              if (v === "count" && (cat === "zero" || cat === "one")) continue;
+              assert.ok(gotVars.has(v), `${file}:${key}.${cat} missing variable {${v}}`);
+            }
+          }
+        } else {
+          assert.equal(typeof value, "string", `${file}:${key} must be a string`);
+          const gotVars = extractVariables(value as string);
+          assert.deepEqual(gotVars, [...sourceVars].sort(), `${file}:${key} variables mismatch`);
+        }
+
+        const srcTexts = allTemplates(source);
+        const dstTexts = allTemplates(value);
+
+        // Keep untouchable product names verbatim whenever present in source
+        for (const term of rules.keepExact) {
+          if (srcTexts.some((s) => s.includes(term))) {
+            assert.ok(
+              dstTexts.some((d) => d.includes(term)),
+              `${file}:${key} must keep product term "${term}" verbatim`,
+            );
+          }
+        }
+
+        // Locale-specific forbidden translation checks
+        for (const rule of localeRules) {
+          const srcRe = new RegExp(rule.whenSourceContains);
+          const forbidRe = new RegExp(rule.forbid, "i");
+          if (srcTexts.some((s) => srcRe.test(s))) {
+            for (const d of dstTexts) {
+              assert.ok(!forbidRe.test(d), `${file}:${key} violates rule (${rule.reason}): "${d}"`);
+            }
+          }
+        }
+      }
+    }
+  });
+
+  it("web/src uses locale-aware helpers instead of raw toLocale* calls", () => {
+    const webSrc = join(ROOT, "web", "src");
+    const offenders: string[] = [];
+    const re = /\.(toLocaleString|toLocaleDateString|toLocaleTimeString)\s*\(/;
+    for (const file of collectFiles(webSrc)) {
+      const content = readFileSync(file, "utf8");
+      if (re.test(content)) offenders.push(file.slice(ROOT.length + 1));
+    }
+    assert.deepEqual(offenders, [], `raw toLocale* calls found in web/src: ${offenders.join(", ")}`);
+  });
+});

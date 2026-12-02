@@ -8,6 +8,7 @@ import { createPortal } from "react-dom";
 import { Pause, Play, Search, Settings2, X } from "lucide-react";
 import { api, type NoteGraph } from "@/lib/api";
 import { navigate } from "@/lib/router";
+import { fmtDate } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export const NOTE_GRAPH_EVENT = "etude:note-graph";
@@ -645,7 +646,7 @@ function NoteGraphView({ onClose }: { onClose(): void }) {
   const linkCount = data?.links.filter((l) => l.kind === "link").length ?? 0;
   const hasGhosts = !!data?.nodes.some((d) => d.kind === "ghost");
   const lapse = shown !== null;
-  const lapseDate = lapse && shown! > 0 ? new Date(timeline.dates[shown! - 1]).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : null;
+  const lapseDate = lapse && shown! > 0 ? fmtDate(timeline.dates[shown! - 1], { day: "numeric", month: "short", year: "numeric" }) : null;
 
   return (
     <div className="note-graph fixed inset-0 z-[80] flex items-stretch justify-center" data-closing={closing || undefined} role="dialog" aria-modal aria-label="Graph of your notes">

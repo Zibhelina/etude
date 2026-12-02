@@ -18,6 +18,7 @@ import { PhoneBrowseNav } from "@/components/phone-shell";
 import { cn } from "@/lib/utils";
 import { track } from "@/lib/telemetry";
 import { useScreenLines } from "@/lib/screen";
+import { fmtDateTime, fmtNumber } from "@/lib/i18n";
 
 const PAGE = 200;
 /** iPad widths, landscape included, and narrower desktop windows (phones have their own Browse). */
@@ -172,7 +173,7 @@ function TableRow({ r, typeName, icon, words, active, checked, selecting, dirty,
       {cols.has("every") && <td className={cn(td, "text-right text-[13.5px] text-muted-foreground tabular")}>{r.interval != null && r.interval > 0 ? daysWords(r.interval) : none}</td>}
       <td className={cn(td, "text-right text-[13.5px] tabular")}>{R != null && r.state !== 0 ? <span className={cn("font-semibold", R < 0.85 ? "text-hard" : "text-foreground")}>{Math.round(R * 100)}%</span> : none}</td>
       {cols.has("missed") && <td className={cn(td, "text-right text-[13.5px] tabular", r.lapses >= 2 ? "font-semibold text-learn" : r.lapses ? "text-foreground" : "text-muted-foreground/50")}>{r.lapses}</td>}
-      {cols.has("edited") && <td className={cn(td, "text-right text-[13px] text-muted-foreground tabular")} title={new Date(r.updated).toLocaleString()}>{r.updated ? relative(r.updated) : ""}</td>}
+      {cols.has("edited") && <td className={cn(td, "text-right text-[13px] text-muted-foreground tabular")} title={fmtDateTime(r.updated)}>{r.updated ? relative(r.updated) : ""}</td>}
     </tr>
   );
 }
@@ -521,7 +522,7 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
   const count = error
     ? <span className="min-w-0 truncate text-destructive">{error}</span>
     : !loaded ? <span className="min-w-0" />
-    : <span className="tabular page-fade min-w-0 truncate whitespace-nowrap">{library != null && total !== library ? `${total.toLocaleString("en-US")} of ${library.toLocaleString("en-US")}` : `${total.toLocaleString("en-US")} card${total === 1 ? "" : "s"}`}</span>;
+    : <span className="tabular page-fade min-w-0 truncate whitespace-nowrap">{library != null && total !== library ? `${fmtNumber(total)} of ${fmtNumber(library)}` : `${fmtNumber(total)} card${total === 1 ? "" : "s"}`}</span>;
   const orderLabel = (ORDERS.find(([v]) => v === order)?.[1] ?? COLS.find(([, , o]) => o === order)?.[1] ?? "Sorted") + (reverse ? " ↑" : "");
   const toolbar = selecting && checked.size > 0 && !phone ? (
     bulkBar()

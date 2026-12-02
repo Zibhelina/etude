@@ -65,4 +65,16 @@ contextBridge.exposeInMainWorld("etudeDesktop", {
       return () => ipcRenderer.off("etude:zoom", listener);
     },
   },
+  locale: {
+    /** Saved preference ("auto" or locale code) and the OS locale. */
+    get: () => ipcRenderer.invoke("etude:locale-get"),
+    /** Saves the locale preference, rebuilds desktop menus, and notifies other windows. */
+    set: (pref) => ipcRenderer.invoke("etude:locale-set", String(pref)),
+    /** Calls back when another window changes the locale preference. */
+    onChange: (callback) => {
+      const listener = (_event, state) => callback(state);
+      ipcRenderer.on("etude:locale", listener);
+      return () => ipcRenderer.off("etude:locale", listener);
+    },
+  },
 });

@@ -9,6 +9,7 @@ import { pathToFileURL } from "node:url";
 import { commandState, installCommand, refreshAppImageCommand } from "./command.ts";
 import { Engine } from "./engine.ts";
 import { probeAt, remoteOrigin } from "./find.ts";
+import { createDesktopI18n, type DesktopI18n } from "./i18n.ts";
 import { offerAppMenuEntry, offerApplicationsFolder, remoteSetting } from "./integrate.ts";
 import { log, logDir, logEngine } from "./log.ts";
 import { loginShellEnv } from "./shell-env.ts";
@@ -43,6 +44,12 @@ const clampZoom = (v: unknown) => {
   return Number.isFinite(n) ? Math.round(Math.min(2, Math.max(0.5, n)) * 100) / 100 : 1;
 };
 let zoomFactor = 1;
+let i18n: DesktopI18n = createDesktopI18n({
+  root: ROOT,
+  systemLocales: () => ["en"],
+  allowPseudo: !app.isPackaged,
+});
+const dt = (key: string, params?: Record<string, string | number | boolean | null | undefined>) => i18n.t(key, params);
 let booting = false;
 let lastCrash = 0;
 let watching: NodeJS.Timeout | null = null;
@@ -63,6 +70,16 @@ else {
   app.setAboutPanelOptions({ applicationName: "Etude", applicationVersion: VERSION, website: "https://etude.study" });
   app.whenReady().then(async () => {
     log(`Etude ${VERSION} starting (Electron ${process.versions.electron}, ${process.platform})`);
+    const initialState = loadState();
+    i18n = createDesktopI18n({
+      root: ROOT,
+      systemLocales: () => {
+        const list = typeof app.getPreferredSystemLanguages === "function" ? app.getPreferredSystemLanguages() : [];
+        return list.length ? list : [app.getLocale()];
+      },
+      allowPseudo: !app.isPackaged,
+      initialPref: initialState.locale,
+    });
     protect();
     answer();
     Menu.setApplicationMenu(menu());
@@ -107,7 +124,7 @@ async function boot(path = "/") {
     await win?.loadURL(engine.url(path));
   } catch (e) {
     log(`couldn't start: ${(e as Error).message}`);
-    showError("Etude couldn't start.", (e as Error).message);
+    showError(dt("desktop.page.couldNotStartTitle"), (e as Error).message);
   } finally {
     booting = false;
   }
@@ -158,7 +175,7 @@ function stopped(code: number) {
     lastCrash = Date.now();
     return void boot(path);
   }
-  showError("Etude stopped.", `It stopped twice in a minute (exit code ${code}). The logs say why.`);
+  showError(dt("desktop.page.stoppedTitle"), dt("desktop.page.stoppedTwiceDetail", { code }));
 }
 
 /** An engine started in a terminal (or on another computer) can stop at any time; show it instead of a page that no longer answers. */
@@ -169,8 +186,8 @@ function watch(e: Engine) {
     // Another computer gets a few tries: a network that blinks shouldn't close the window.
     if (e.remote && ++misses < 3) return;
     stopEngine();
-    if (e.remote) showError(`${new URL(e.origin).hostname.split(".")[0]} doesn't answer.`, `This window was showing the Etude at ${e.origin}. Try again opens it again when it answers, or this computer's own collection while it doesn't.`);
-    else showError("The Etude engine stopped.", "This window was using the engine started in a terminal (etude serve), which stopped. Try again starts one here.");
+    if (e.remote) showError(dt("desktop.page.remoteNotAnsweringTitle", { host: new URL(e.origin).hostname.split(".")[0] }), dt("desktop.page.remoteNotAnsweringDetail", { origin: e.origin }));
+    else showError(dt("desktop.page.terminalEngineStoppedTitle"), dt("desktop.page.terminalEngineStoppedDetail"));
   }, 5000);
 }
 
@@ -191,6 +208,7 @@ interface WindowState {
   maximized?: boolean;
   bg?: string;
   zoom?: number;
+  locale?: string;
 }
 
 const statePath = () => join(app.getPath("userData"), "window.json");
@@ -206,6 +224,7 @@ function loadState(): WindowState {
       maximized: !!s.maximized,
       bg: /^#[0-9a-f]{6}$/i.test(s.bg) ? s.bg : undefined,
       zoom: typeof s.zoom === "number" && Number.isFinite(s.zoom) ? clampZoom(s.zoom) : undefined,
+      locale: typeof s.locale === "string" ? s.locale : undefined,
     };
   } catch {
     return { width: 1180, height: 800 };
@@ -215,7 +234,8 @@ function loadState(): WindowState {
 function saveState(w: BrowserWindow) {
   if (w !== win) return;
   try {
-    writeFileSync(statePath(), JSON.stringify({ ...w.getNormalBounds(), maximized: w.isMaximized(), bg, ...(zoomFactor !== 1 ? { zoom: zoomFactor } : {}) }));
+    const locale = i18n.pref();
+    writeFileSync(statePath(), JSON.stringify({ ...w.getNormalBounds(), maximized: w.isMaximized(), bg, ...(zoomFactor !== 1 ? { zoom: zoomFactor } : {}), ...(locale !== "auto" ? { locale } : {}) }));
   } catch {}
 }
 
@@ -330,7 +350,14 @@ function createWindow(extraPath?: string) {
 }
 
 function showPage(name: string, params: Record<string, string> = {}, w: BrowserWindow | null = win) {
-  void w?.loadURL(PAGES + name + "?" + new URLSearchParams({ bg, ...params })).catch(() => {});
+  const base: Record<string, string> = {
+    bg,
+    lang: i18n.langAttr(),
+    ...(name === "starting.html" ? { starting: dt("desktop.page.starting") } : {}),
+    ...(name === "error.html" ? { retry: dt("desktop.page.tryAgain"), logs: dt("desktop.page.showLogs") } : {}),
+    ...params,
+  };
+  void w?.loadURL(PAGES + name + "?" + new URLSearchParams(base)).catch(() => {});
 }
 
 /** In every window: none of them can show Etude without the engine. */
@@ -423,12 +450,24 @@ function answer() {
     applyZoomFactor(clampZoom(factor));
     return zoomFactor;
   });
+  ipcMain.handle("etude:locale-get", (e) => {
+    if (!fromWindow(e)) return { pref: "auto", system: "en" };
+    return { pref: i18n.pref(), system: app.getLocale() };
+  });
+  ipcMain.handle("etude:locale-set", (e, next: unknown) => {
+    if (!fromWindow(e)) return { pref: i18n.pref(), locale: i18n.locale() };
+    const updated = i18n.setPref(typeof next === "string" ? next : "auto");
+    Menu.setApplicationMenu(menu());
+    if (win && !win.isDestroyed()) saveState(win);
+    for (const w of allWindows()) w.webContents.send("etude:locale", updated);
+    return updated;
+  });
   ipcMain.handle("etude:pick-folder", async (e) => {
     const w = fromWindow(e);
     if (!w) return null;
     // A folder picked here is this computer's, and the collection is on the other one.
     if (engine?.remote) {
-      await dialog.showMessageBox(w, { type: "info", message: "Folders open on the computer the collection is on.", detail: `This window shows the Etude at ${engine.origin}. Open the folder there, or type its path on that computer.` });
+      await dialog.showMessageBox(w, { type: "info", message: dt("desktop.dialog.remoteFolderTitle"), detail: dt("desktop.dialog.remoteFolderDetail", { origin: engine.origin }) });
       return null;
     }
     const r = await dialog.showOpenDialog(w, { properties: ["openDirectory", "createDirectory"] });
@@ -470,19 +509,19 @@ async function zoom(by: 1 | -1 | 0, whole = false) {
 }
 
 function menu(): Menu {
-  const settings: MenuItemConstructorOptions = { label: isMac ? "Settings…" : "Settings", accelerator: "CmdOrCtrl+,", click: () => go("/settings") };
+  const settings: MenuItemConstructorOptions = { label: isMac ? dt("desktop.menu.settingsMac") : dt("desktop.menu.settings"), accelerator: "CmdOrCtrl+,", click: () => go("/settings") };
   const template: MenuItemConstructorOptions[] = [
     ...(isMac
       ? [{ label: "Etude", submenu: [{ role: "about" }, { type: "separator" }, settings, { type: "separator" }, { role: "services" }, { type: "separator" }, { role: "hide" }, { role: "hideOthers" }, { role: "unhide" }, { type: "separator" }, { role: "quit" }] } as MenuItemConstructorOptions]
       : []),
     {
-      label: "File",
+      label: dt("desktop.menu.file"),
       submenu: [
         // The Notebook starts empty in it (a New tab); other screens open as they are.
-        { label: "New Window", accelerator: "CmdOrCtrl+Shift+N", click: () => openWindow(currentPath(front()).startsWith("/notes") ? "/notes" : currentPath(front()).split("?")[0]) },
+        { label: dt("desktop.menu.newWindow"), accelerator: "CmdOrCtrl+Shift+N", click: () => openWindow(currentPath(front()).startsWith("/notes") ? "/notes" : currentPath(front()).split("?")[0]) },
         { type: "separator" },
-        { label: "Open in Browser", accelerator: "CmdOrCtrl+Shift+O", click: () => engine && void shell.openExternal(engine.url(currentPath(front()))) },
-        { label: "Show Collection Folder", enabled: !engine?.remote, click: () => engine && !engine.remote && shell.showItemInFolder(engine.collection) },
+        { label: dt("desktop.menu.openInBrowser"), accelerator: "CmdOrCtrl+Shift+O", click: () => engine && void shell.openExternal(engine.url(currentPath(front()))) },
+        { label: dt("desktop.menu.showCollectionFolder"), enabled: !engine?.remote, click: () => engine && !engine.remote && shell.showItemInFolder(engine.collection) },
         ...(isMac ? [] : ([{ type: "separator" }, settings] as MenuItemConstructorOptions[])),
         { type: "separator" },
         isMac ? { role: "close" } : { role: "quit" },
@@ -490,24 +529,24 @@ function menu(): Menu {
     },
     { role: "editMenu" },
     {
-      label: "View",
+      label: dt("desktop.menu.view"),
       submenu: [
         // With a web tab's page in front (it has the keyboard), these act on the page.
-        { label: "Reload", accelerator: "CmdOrCtrl+R", click: () => (focusedWebTab() ? focusedWebTab()!.reload() : reload()) },
-        { label: "Back", accelerator: isMac ? "Cmd+[" : "Alt+Left", click: () => (focusedWebTab() ?? front()?.webContents)?.navigationHistory.goBack() },
-        { label: "Forward", accelerator: isMac ? "Cmd+]" : "Alt+Right", click: () => (focusedWebTab() ?? front()?.webContents)?.navigationHistory.goForward() },
+        { label: dt("desktop.menu.reload"), accelerator: "CmdOrCtrl+R", click: () => (focusedWebTab() ? focusedWebTab()!.reload() : reload()) },
+        { label: dt("desktop.menu.back"), accelerator: isMac ? "Cmd+[" : "Alt+Left", click: () => (focusedWebTab() ?? front()?.webContents)?.navigationHistory.goBack() },
+        { label: dt("desktop.menu.forward"), accelerator: isMac ? "Cmd+]" : "Alt+Right", click: () => (focusedWebTab() ?? front()?.webContents)?.navigationHistory.goForward() },
         { type: "separator" },
         // In the Notebook these zoom the pane you're in; elsewhere (and with the App items) the whole window.
-        { label: "Actual Size", accelerator: "CmdOrCtrl+0", click: () => void zoom(0) },
-        { label: "Zoom In", accelerator: "CmdOrCtrl+Plus", click: () => void zoom(1) },
-        { label: "Zoom In", accelerator: "CmdOrCtrl+=", visible: false, click: () => void zoom(1) },
-        { label: "Zoom Out", accelerator: "CmdOrCtrl+-", click: () => void zoom(-1) },
+        { label: dt("desktop.menu.actualSize"), accelerator: "CmdOrCtrl+0", click: () => void zoom(0) },
+        { label: dt("desktop.menu.zoomIn"), accelerator: "CmdOrCtrl+Plus", click: () => void zoom(1) },
+        { label: dt("desktop.menu.zoomIn"), accelerator: "CmdOrCtrl+=", visible: false, click: () => void zoom(1) },
+        { label: dt("desktop.menu.zoomOut"), accelerator: "CmdOrCtrl+-", click: () => void zoom(-1) },
         {
-          label: "Zoom the Whole App",
+          label: dt("desktop.menu.zoomWholeApp"),
           submenu: [
-            { label: "Actual Size", accelerator: "CmdOrCtrl+Alt+0", click: () => void zoom(0, true) },
-            { label: "Zoom In", accelerator: "CmdOrCtrl+Alt+=", click: () => void zoom(1, true) },
-            { label: "Zoom Out", accelerator: "CmdOrCtrl+Alt+-", click: () => void zoom(-1, true) },
+            { label: dt("desktop.menu.actualSize"), accelerator: "CmdOrCtrl+Alt+0", click: () => void zoom(0, true) },
+            { label: dt("desktop.menu.zoomIn"), accelerator: "CmdOrCtrl+Alt+=", click: () => void zoom(1, true) },
+            { label: dt("desktop.menu.zoomOut"), accelerator: "CmdOrCtrl+Alt+-", click: () => void zoom(-1, true) },
           ],
         },
         { type: "separator" },
@@ -520,10 +559,10 @@ function menu(): Menu {
     {
       role: "help",
       submenu: [
-        { label: "Etude Website", click: () => void shell.openExternal("https://etude.study") },
-        { label: "Report a Problem", click: () => void shell.openExternal("https://github.com/Zibhelina/etude/issues") },
+        { label: dt("desktop.menu.website"), click: () => void shell.openExternal("https://etude.study") },
+        { label: dt("desktop.menu.reportProblem"), click: () => void shell.openExternal("https://github.com/Zibhelina/etude/issues") },
         { type: "separator" },
-        { label: "Show Logs", click: () => void shell.openPath(logDir()) },
+        { label: dt("desktop.menu.showLogs"), click: () => void shell.openPath(logDir()) },
         ...(isMac ? [] : ([{ type: "separator" }, { role: "about" }] as MenuItemConstructorOptions[])),
       ],
     },

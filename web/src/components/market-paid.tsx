@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { fmtDate, fmtNumber } from "@/lib/i18n";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { CoverGallery, MediaGallery } from "@/components/market-gallery";
@@ -197,7 +198,7 @@ export function PaidDetail({ entry, signedIn, menu, notice, onBack, onChanged }:
   const info: InfoCell[] = [
     ...socialCells(stats),
     AGE_CELL,
-    { label: n === 1 ? "Card" : "Cards", value: n.toLocaleString("en-US") },
+    { label: n === 1 ? "Card" : "Cards", value: fmtNumber(n) },
     { label: "Updates", value: "Included" },
     { label: "Size", value: bytes(entry.bytes) },
     ...(entry.updated ? [{ label: "Updated", value: niceDate(entry.updated) }] : []),
@@ -509,7 +510,7 @@ export function SellingView() {
                 <tbody>
                   {state.sales.sales.map((s) => (
                     <tr key={s.order} className="border-t">
-                      <td className="px-3 py-2 text-muted-foreground">{new Date(s.at).toLocaleDateString()}</td>
+                      <td className="px-3 py-2 text-muted-foreground">{fmtDate(s.at)}</td>
                       <td className="max-w-40 truncate px-3 py-2">{state.listings.find((l) => l.id === s.listing)?.name ?? s.listing}</td>
                       <td className="px-3 py-2 text-right tabular-nums">{money(s.amount, s.currency)}</td>
                       <td className="px-3 py-2 text-right tabular-nums">{money(s.earnings, s.currency)}</td>

@@ -6,6 +6,7 @@ import type { DeckNode, Stats } from "@/lib/api";
 import { navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
 import { useFunMode } from "@/lib/fun";
+import { fmtNumber } from "@/lib/i18n";
 import { Mark } from "@/components/phone-shell";
 import { DeckIcon } from "@/components/deck-icon";
 import { hasPicture } from "@/lib/deck-icons";
@@ -15,7 +16,7 @@ import { holidayArt } from "@/lib/holiday";
 import { HolidayTrim } from "@/components/holiday";
 
 const work = (d: DeckNode) => d.new + d.learning + d.review;
-const plural = (n: number, w: string) => `${n.toLocaleString()} ${w}${n === 1 ? "" : "s"}`;
+const plural = (n: number, w: string) => `${fmtNumber(n)} ${w}${n === 1 ? "" : "s"}`;
 
 /**
  * Seconds per card for the time estimate, from recent days of mostly rated answers (a drill's runs can
@@ -64,8 +65,8 @@ function SessionRingsCard({ decks, stats }: { decks: DeckNode[]; stats: Stats | 
         <div className="score-kicker font-semibold">Today’s session</div>
         <div className="mt-3 flex items-baseline justify-between gap-3">
           <div className="flex min-w-0 items-baseline gap-2">
-            <span className="lib-title text-[2.9rem] leading-[0.9] font-semibold tabular">{done.toLocaleString()}</span>
-            <span className="truncate text-[16px] text-muted-foreground">of {total.toLocaleString()} done</span>
+            <span className="lib-title text-[2.9rem] leading-[0.9] font-semibold tabular">{fmtNumber(done)}</span>
+            <span className="truncate text-[16px] text-muted-foreground">of {fmtNumber(total)} done</span>
           </div>
           <span className="shrink-0 text-[14px] text-muted-foreground tabular">{pct}%</span>
         </div>
@@ -75,10 +76,10 @@ function SessionRingsCard({ decks, stats }: { decks: DeckNode[]; stats: Stats | 
         <div className="mt-5 flex items-center gap-4">
           <SessionRings n={t.n} l={t.l} r={t.r} className="size-[4.75rem]" />
           <div className="min-w-0 flex-1">
-            <div className="text-[16px] font-semibold"><span className="tabular">{due.toLocaleString()}</span> left <span className="font-medium text-muted-foreground">· {minutes(due * perCard(stats))}</span></div>
+            <div className="text-[16px] font-semibold"><span className="tabular">{fmtNumber(due)}</span> left <span className="font-medium text-muted-foreground">· {minutes(due * perCard(stats))}</span></div>
             <div className="mt-1.5 grid w-max grid-cols-[auto_auto_auto] items-center gap-x-1.5 gap-y-[3px] text-[13.5px] font-semibold tabular">
               {([["new", t.n, "text-new", "new"], ["learn", t.l, "text-learn", "learning"], ["due", t.r, "text-review", "due"]] as const).filter(([, v]) => v > 0).map(([k, v, c, label]) => (
-                <span key={k} className={cn("contents", c)}><Mark kind={k} /><span className="text-right">{v.toLocaleString()}</span><span className="font-medium text-muted-foreground">{label}</span></span>
+                <span key={k} className={cn("contents", c)}><Mark kind={k} /><span className="text-right">{fmtNumber(v)}</span><span className="font-medium text-muted-foreground">{label}</span></span>
               ))}
             </div>
           </div>
@@ -133,13 +134,13 @@ function SessionBars({ decks, stats }: { decks: DeckNode[]; stats: Stats | null 
         <div className="min-w-0">
           <div className="score-kicker font-semibold">Today’s session</div>
           <div className="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <span className="lib-title text-[3.4rem] leading-[0.9] font-semibold tabular sm:text-[3.6rem]">{due.toLocaleString()}</span>
+            <span className="lib-title text-[3.4rem] leading-[0.9] font-semibold tabular sm:text-[3.6rem]">{fmtNumber(due)}</span>
             <span className="text-[16px] text-muted-foreground">card{due === 1 ? "" : "s"} · {minutes(due * perCard(stats))}</span>
           </div>
           <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[13.5px] font-semibold tabular">
-            {t.n > 0 && <span className="inline-flex items-center gap-1.5 text-new"><Mark kind="new" />{t.n.toLocaleString()} new</span>}
-            {t.l > 0 && <span className="inline-flex items-center gap-1.5 text-learn"><Mark kind="learn" />{t.l.toLocaleString()} learning</span>}
-            {t.r > 0 && <span className="inline-flex items-center gap-1.5 text-review"><Mark kind="due" />{t.r.toLocaleString()} due</span>}
+            {t.n > 0 && <span className="inline-flex items-center gap-1.5 text-new"><Mark kind="new" />{fmtNumber(t.n)} new</span>}
+            {t.l > 0 && <span className="inline-flex items-center gap-1.5 text-learn"><Mark kind="learn" />{fmtNumber(t.l)} learning</span>}
+            {t.r > 0 && <span className="inline-flex items-center gap-1.5 text-review"><Mark kind="due" />{fmtNumber(t.r)} due</span>}
           </div>
         </div>
         <div className="mt-7 min-w-0 @min-[36rem]:mt-0 @3xl:mt-7">
@@ -283,7 +284,7 @@ export function DonePanel({ decks, stats, phone }: { decks: DeckNode[]; stats: S
         <button onClick={() => navigate("/study?ahead=1")} className={cn("lib-dotted inline-flex h-11 items-center justify-center gap-2 rounded-xl px-5 text-[15px] font-semibold", phone && "w-full")}>
           <FastForward className="size-4" />Practice ahead
         </button>
-        {tomorrow != null && <span className={cn("text-[14.5px] text-muted-foreground tabular", phone ? "text-[13.5px]" : "ml-auto")}><b className="font-semibold text-foreground">{tomorrow.toLocaleString()}</b> due tomorrow</span>}
+        {tomorrow != null && <span className={cn("text-[14.5px] text-muted-foreground tabular", phone ? "text-[13.5px]" : "ml-auto")}><b className="font-semibold text-foreground">{fmtNumber(tomorrow)}</b> due tomorrow</span>}
       </div>
     </section>
   );

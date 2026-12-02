@@ -13,6 +13,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Field, Page } from "@/components/page";
+import { fmtNumber } from "@/lib/i18n";
 import { ThemeMiniature, ThemeSwatches } from "@/components/settings-theme-preview";
 import { CardPreview } from "@/components/card-preview";
 import { download } from "@/components/type-editor/starter";
@@ -40,7 +41,7 @@ import { TitledCover } from "@/components/market-titled";
 const KIND_LABEL: Record<MarketKind, string> = { theme: "Theme", deck: "Deck", type: "Card type", plugin: "Plugin", course: "Course" };
 const KIND_ICON: Record<MarketKind, React.ComponentType<{ className?: string }>> = { theme: Palette, deck: Layers, type: Blocks, plugin: Puzzle, course: GraduationCap };
 const GRADER_WORD: Record<string, string> = { self: "self-rated", script: "checked by script", ai: "AI-graded", hybrid: "script + AI" };
-const plural = (n: number, w: string) => `${n.toLocaleString("en-US")} ${w}${n === 1 ? "" : "s"}`;
+const plural = (n: number, w: string) => `${fmtNumber(n)} ${w}${n === 1 ? "" : "s"}`;
 const kb = (b: number) => (b < 1e6 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1e6).toFixed(1)} MB`);
 /** The shelves' order: these first, the rest after, what you already have last. */
 const FEATURED = ["piano-hero", "kanji-mage", "countries-of-the-world", "chess", "typing-test", "anatomy-3d", "flippy-bit", "periodic-table", "piano", "logic-puzzles", "geometry-puzzles", "etude-showcase", "morse-code-letters"];
@@ -799,8 +800,8 @@ function EntryDetail({ entry, all, repo, inUse, trying, signedIn, menu, notice, 
   // The numbers row, App Store style: what people think first, then what you get, then the file facts.
   const info: InfoCell[] = [...socialCells(stats), AGE_CELL];
   // Parts and card types have their own sections below, so the row only counts the cards.
-  if (entry.kind === "deck") info.push({ label: s.items === 1 ? "Card" : "Cards", value: Number(s.items).toLocaleString("en-US") });
-  if (entry.kind === "course" && Number(s.course?.lessons ?? 0) > 0) info.push({ label: s.course.lessons === 1 ? "Lesson" : "Lessons", value: Number(s.course.lessons).toLocaleString("en-US") });
+  if (entry.kind === "deck") info.push({ label: s.items === 1 ? "Card" : "Cards", value: fmtNumber(Number(s.items)) });
+  if (entry.kind === "course" && Number(s.course?.lessons ?? 0) > 0) info.push({ label: s.course.lessons === 1 ? "Lesson" : "Lessons", value: fmtNumber(Number(s.course.lessons)) });
   if (entry.kind === "type") info.push({ label: "Checks", value: (s.types as any[]).map((t) => GRADER_WORD[t.grader] ?? t.grader).join(", ") });
   if (entry.kind === "theme") info.push({ label: "Look", value: s.theme.scheme === "light" ? "Light" : "Dark" });
   info.push({ label: "Size", value: kb(entry.bytes) });

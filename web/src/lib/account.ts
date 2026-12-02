@@ -1,6 +1,7 @@
 // Client for /api/account/*: the Etude account, Sync plan, purchased decks and selling.
 import { jsonFetch } from "./http";
 import { desktopApp, isNativeApp, storeSafeMessage } from "./platform";
+import { fmtCurrency } from "./i18n";
 
 export class AccountApiError extends Error {
   status: number;
@@ -284,7 +285,7 @@ export const account = {
   reject: (id: string, notes: string) => call<Listing>("POST", `/api/account/review/${encodeURIComponent(id)}/reject`, { notes }),
 };
 
-export const money = (cents: number, currency = "usd") => new Intl.NumberFormat("en-US", { style: "currency", currency: currency.toUpperCase() }).format(cents / 100);
+export const money = (cents: number, currency = "usd") => fmtCurrency(cents / 100, currency);
 export const bytes = (b: number) => (b < 1024 ** 2 ? `${Math.max(0, Math.round(b / 1024))} KB` : b < 1024 ** 3 ? `${(b / 1024 ** 2).toFixed(1)} MB` : `${(b / 1024 ** 3).toFixed(2)} GB`);
 
 /** Opens a page outside Etude (checkout, billing, Stripe onboarding) in the browser. */

@@ -3,6 +3,7 @@
 // Reading is public; voting, commenting, reporting and blocking need a signed-in account.
 import { useCallback, useEffect, useState } from "react";
 import { jsonFetch } from "./http";
+import { fmtDate } from "./i18n";
 
 export interface EntryCounts { likes: number; dislikes: number; downloads: number; comments: number }
 export interface EntryStats extends EntryCounts { myVote: -1 | 0 | 1 }
@@ -60,5 +61,5 @@ export function ago(iso: string): string {
   if (s < 3600) return `${Math.floor(s / 60)} min ago`;
   if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
   if (s < 86400 * 30) return `${Math.floor(s / 86400)} d ago`;
-  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  return fmtDate(iso, { month: "short", day: "numeric", year: "numeric" });
 }

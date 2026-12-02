@@ -8,8 +8,9 @@ import { api, type CleanupReport } from "@/lib/api";
 import { navigate } from "@/lib/router";
 import { serverless } from "@/lib/native";
 import { Block, Section } from "@/components/settings-ui";
+import { fmtNumber } from "@/lib/i18n";
 
-const count = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+const count = (n: number, one: string, many = `${one}s`) => `${fmtNumber(n)} ${n === 1 ? one : many}`;
 const size = (n: number) => (n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${(n / 1024).toFixed(0)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
 
 /** Leftover cards to delete: every one, or one type's face. */

@@ -6,6 +6,7 @@ import { Ban, Check, ChevronDown, ChevronRight, CornerDownRight, FileText, Image
 import { PickerSearch, ThoughtRow } from "@/components/agent-controls";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { fmtNumber } from "@/lib/i18n";
 import { Command, CommandEmpty, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
 import { citations, RichBlock, RichContext, RichMarkdown, SourceList, Zoom, richSegments } from "@/components/agent-rich";
 import { EPSILON_PATH, Logo } from "@/components/logo";
@@ -194,7 +195,7 @@ export function EmptyState({ onPick, onFile }: { onPick(t: string): void; onFile
       </div>
     );
   const due = t?.due ?? 0;
-  const n = due.toLocaleString();
+  const n = fmtNumber(due);
   const line =
     profile && !profile.available ? (
       <>{profile.note}. Pick someone else above, or open Etude on that computer.</>

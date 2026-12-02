@@ -6,6 +6,7 @@
 // save, ChatGPT sign-in, the test and an Ask message (agent-panel.tsx), and Settings → AI grading, are the fallback.
 // Everywhere else nothing here shows and every action runs at once.
 import { useCallback, useEffect, useRef, useState } from "react";
+import { fmtDate } from "@/lib/i18n";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -20,7 +21,7 @@ export const asksAiConsent = () => isIOSApp();
 
 const CHANGED = "etude:ai-consent";
 const names = (ids: string[]) => ids.map(aiProviderName).join(" and ");
-const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+const day = (iso: string) => fmtDate(iso, { month: "short", day: "numeric", year: "numeric" });
 
 /** What Etude sends a provider, grading and Ask alike. */
 export const WHAT_IS_SENT = "your cards and answers, your messages to the assistant and what it reads in Etude (open pages, the card on screen, selected text, pictures of the screen)";

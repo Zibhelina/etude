@@ -6,6 +6,7 @@ import { Check, CircleAlert, Copy, ExternalLink, Fingerprint, KeyRound, Laptop, 
 import { toast } from "sonner";
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { fmtDate, fmtNumber } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -23,7 +24,7 @@ import { cn } from "@/lib/utils";
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : "The request failed.");
 const needsReauth = (e: unknown) => e instanceof AccountApiError && e.status === 403 && /sign in again/i.test(e.message);
-const date = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : "");
+const date = (iso: string | null | undefined) => (iso ? fmtDate(iso, { year: "numeric", month: "short", day: "numeric" }) : "");
 
 /** Fired after sign-in changes so Settings → Sync can pick up the shared device. */
 export const ACCOUNT_EVENT = "etude:account";
@@ -354,10 +355,10 @@ function SubscriptionBlock({ st, onChanged }: { st: AccountStatus; onChanged(): 
     >
       {wallet && (
         <p className="text-sm tabular-nums">
-          <span className="font-medium">{(wallet.totalRemaining ?? 0).toLocaleString()} AI credits left</span>{" "}
+          <span className="font-medium">{fmtNumber(wallet.totalRemaining ?? 0)} AI credits left</span>{" "}
           <span className="text-xs text-muted-foreground">
-            ({(wallet.monthlyRemaining ?? 0).toLocaleString()} of {walletQuota(wallet).toLocaleString()} monthly
-            {(wallet.purchasedBalance ?? 0) > 0 ? ` + ${(wallet.purchasedBalance ?? 0).toLocaleString()} prepaid` : ""})
+            ({fmtNumber(wallet.monthlyRemaining ?? 0)} of {fmtNumber(walletQuota(wallet))} monthly
+            {(wallet.purchasedBalance ?? 0) > 0 ? ` + ${fmtNumber(wallet.purchasedBalance ?? 0)} prepaid` : ""})
           </span>
         </p>
       )}

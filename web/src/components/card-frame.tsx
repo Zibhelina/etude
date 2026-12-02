@@ -4,6 +4,7 @@ import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useSta
 import { cn } from "@/lib/utils";
 import { api, type Grade } from "@/lib/api";
 import { pageScheme, THEME_EVENT, useScheme } from "@/lib/theme";
+import { cardStrings, I18N_EVENT } from "@/lib/i18n";
 import { etudeFetch, isLocal } from "@/lib/transport";
 import { safeDecodeURIComponent } from "@/lib/http";
 import { MEDIA_EVENT, MEDIA_STATE_EVENT, mediaPending } from "@/lib/sync";
@@ -290,7 +291,10 @@ export const CardFrame = forwardRef<CardFrameHandle, Props>(function CardFrame(p
         case "loaded":
           prefsFor(typeOfSrc(p.src))
             .catch(() => ({}))
-            .then((prefs) => post({ type: "init", view: p.view, mode: p.mode ?? "answer", answer: p.answer ?? null, result: p.result ?? null, progress: p.progress ?? null, theme: theme(), screen: { height: screenHeight() }, prefs, morphFrom: p.morphFrom ?? null, mediaPending: mediaPending(), focus: p.autoFocus !== false, dock: p.dock === true }));
+            .then((prefs) => {
+              const i18n = cardStrings();
+              post({ type: "init", view: p.view, mode: p.mode ?? "answer", answer: p.answer ?? null, result: p.result ?? null, progress: p.progress ?? null, theme: theme(), locale: i18n.locale, strings: i18n.strings, screen: { height: screenHeight() }, prefs, morphFrom: p.morphFrom ?? null, mediaPending: mediaPending(), focus: p.autoFocus !== false, dock: p.dock === true });
+            });
           break;
         case "record": {
           const req = msg.req;
@@ -429,6 +433,14 @@ export const CardFrame = forwardRef<CardFrameHandle, Props>(function CardFrame(p
     const onTheme = () => post({ type: "theme", theme: theme() });
     window.addEventListener(THEME_EVENT, onTheme);
     return () => window.removeEventListener(THEME_EVENT, onTheme);
+  }, [post]);
+  useEffect(() => {
+    const onLocale = () => {
+      const i18n = cardStrings();
+      post({ type: "locale", locale: i18n.locale, strings: i18n.strings });
+    };
+    window.addEventListener(I18N_EVENT, onLocale);
+    return () => window.removeEventListener(I18N_EVENT, onLocale);
   }, [post]);
   // Media files from another device arrived: the card asks again for the images and sounds it lacked. While
   // files are on their way, a missing image shows that instead of a broken one.

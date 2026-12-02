@@ -41,7 +41,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM ?? 
 let failed = false;
 try {
   const open = async () => {
-    const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 }, colorScheme: "dark" });
+    const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 }, colorScheme: "dark" , locale: "en-US"});
     const p = await ctx.newPage();
     await p.goto(`${base}/notes?id=${ids.a}`);
     await p.getByText("Skip", { exact: true }).click({ timeout: 2500 }).catch(() => {});

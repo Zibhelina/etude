@@ -75,7 +75,7 @@ try {
   await A.api("POST", "/api/notes", { title: "Private", doc: { type: "doc", content: [] } });
   console.log("ok  two devices signed in; Study Group folder with a page and a kanban");
 
-  const ctxA = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: "dark" });
+  const ctxA = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: "dark" , locale: "en-US"});
   const pa = await ctxA.newPage();
   await pa.goto(A.base + "/notes");
   await pa.getByText("Study Group", { exact: true }).first().click({ button: "right" });
@@ -86,7 +86,7 @@ try {
   await pa.keyboard.press("Escape");
   console.log("ok  Alice shares Study Group with bob@example.com from the UI");
 
-  const ctxB = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: "light" });
+  const ctxB = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: "light" , locale: "en-US"});
   const pb = await ctxB.newPage();
   await pb.goto(B.base + "/notes");
   const accept = pb.getByRole("button", { name: "Accept" });
@@ -155,7 +155,7 @@ try {
   await pa.screenshot({ path: join(SHOTS, "03-alice-1440-dark-dialog-online.png") });
 
   // Light, and 820 wide.
-  const ctxL = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: "light" });
+  const ctxL = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: "light" , locale: "en-US"});
   const pl = await ctxL.newPage();
   await pl.goto(A.base + "/notes?id=" + agora.id);
   await pl.locator(".ProseMirror").first().waitFor();

@@ -6,6 +6,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { SidebarIcon } from "@/components/sidebar-icon";
 import { Wordmark } from "@/components/logo";
 import { SidebarUpdate } from "@/components/update-bar";
+import { fmtDate } from "@/lib/i18n";
 import { ACCOUNT_EVENT } from "@/components/settings-account";
 import { AgendaIcon, AgentsIcon, ArchiveIcon, BrowseIcon, LibraryIcon, NotesIcon, MarketIcon, SettingsIcon, StatsIcon, TypesIcon } from "@/components/nav-icons";
 import { openScreen, type ScreenOpen } from "@/lib/screen-tabs";
@@ -394,7 +395,7 @@ function ago(iso: string) {
   if (s < 60) return "Synced just now";
   if (s < 3600) return `Synced ${Math.floor(s / 60)} min ago`;
   if (s < 86400) return `Synced ${Math.floor(s / 3600)} h ago`;
-  return `Synced ${new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`;
+  return `Synced ${fmtDate(iso, { month: "short", day: "numeric" })}`;
 }
 
 function describe(sync: SyncState | null, name: string | null) {

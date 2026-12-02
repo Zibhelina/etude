@@ -19,6 +19,7 @@ import { ArchivePage } from "@/pages/archive";
 import { ArchiveLink, useArchiveCount } from "@/components/archive-link";
 import { FINDER_KEY, openDeckFinder } from "@/components/deck-finder";
 import { DeckCounts, ImportButton, NewDeckDialog, todayKicker, useImportPicker, useLibrary } from "@/pages/deck-helpers";
+import { fmtNumber } from "@/lib/i18n";
 
 export { DeckCounts, ImportButton, NewDeckDialog, todayKicker, useImportPicker, useLibrary } from "@/pages/deck-helpers";
 
@@ -27,7 +28,7 @@ type Drop = { kind: "line" | "into"; parent: string; index: number | undefined; 
 
 const enc = encodeURIComponent;
 const work = (d: DeckNode) => d.new + d.learning + d.review;
-const plural = (n: number, w: string) => `${n.toLocaleString()} ${w}${n === 1 ? "" : "s"}`;
+const plural = (n: number, w: string) => `${fmtNumber(n)} ${w}${n === 1 ? "" : "s"}`;
 const ROW_INDENT = 20;
 
 function ancestorsOf(name: string) {

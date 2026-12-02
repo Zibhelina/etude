@@ -8,6 +8,7 @@ import { navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
 import { useAvatar } from "@/lib/avatar";
 import { isPhone } from "@/lib/device";
+import { fmtDateTime } from "@/lib/i18n";
 import { ago, looksLikeEmail, personName, shareApi, shareMessage, ShareError, type LocalSpace, type NoteShare, type ShareActivity, type ShareInvite, type ShareMember, type SharePerson, type ShareRole, type ShareStatus } from "@/lib/share";
 import { inkOn, peopleIn, presenceLabel } from "@/lib/presence";
 import { AvatarPic } from "@/components/avatar";
@@ -204,7 +205,7 @@ export function EditedBy({ note }: { note: { id: string; share?: NoteShare } }) 
   if (!le || le.you) return null;
   const who = personName({ name: le.name, email: le.email });
   const when = ago(le.at, now);
-  return <span className="note-edited-by" title={new Date(le.at).toLocaleString()}><span className="note-edited-by-lead">Edited by </span>{who} · {when === "now" ? "just now" : when}</span>;
+  return <span className="note-edited-by" title={fmtDateTime(le.at)}><span className="note-edited-by-lead">Edited by </span>{who} · {when === "now" ? "just now" : when}</span>;
 }
 
 // ---------------------------------------------------------------- invites to you

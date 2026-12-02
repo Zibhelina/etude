@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { cssZoom } from "@/lib/pane-zoom";
 import { cn } from "@/lib/utils";
+import { fmtDate, fmtNumber } from "@/lib/i18n";
 
 /** Parse "YYYY-MM-DD" as a local calendar date. */
 export const parseDay = (s: string) => {
@@ -10,7 +11,7 @@ export const parseDay = (s: string) => {
   return new Date(y, m - 1, d);
 };
 export const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-export const fmtDay = (s: string, opts: Intl.DateTimeFormatOptions = { weekday: "short", month: "short", day: "numeric" }) => parseDay(s).toLocaleDateString("en-US", opts);
+export const fmtDay = (s: string, opts: Intl.DateTimeFormatOptions = { weekday: "short", month: "short", day: "numeric" }) => fmtDate(parseDay(s), opts);
 export const fmtDuration = (ms: number) => {
   const m = Math.round(ms / 60000);
   if (m < 1) return ms > 0 ? "<1 min" : "0 min";
@@ -181,7 +182,7 @@ export function StackBar({ parts, big, label }: { parts: Part[]; big?: boolean; 
                 onPointerEnter={(e) => {
                   const z = cssZoom(ref.current!) || 1;
                   const box = ref.current!.getBoundingClientRect(), r = (e.target as HTMLElement).getBoundingClientRect();
-                  setTip({ x: (r.left - box.left + r.width / 2) / z, y: 0, lines: [`${p.value.toLocaleString("en-US")} ${p.label.toLowerCase()}`, `${Math.round((p.value / total) * 100)}%`] });
+                  setTip({ x: (r.left - box.left + r.width / 2) / z, y: 0, lines: [`${fmtNumber(p.value)} ${p.label.toLowerCase()}`, `${Math.round((p.value / total) * 100)}%`] });
                 }}
               />
             ) : null,
@@ -202,7 +203,7 @@ export function Keys({ parts, show = "count" }: { parts: Part[]; show?: "count" 
         return (
           <Tag key={p.key} {...(p.onPick ? { type: "button" as const, onClick: p.onPick } : {})} title={p.hint} className={cn("inline-flex items-center gap-1.5 text-left", p.onPick && "hover:text-foreground", !p.value && "opacity-50")}>
             <i className="inline-block size-2.5 shrink-0 rounded-[3px] max-md:size-3" style={{ background: p.color }} />
-            {p.label} <b className="tabular font-semibold text-foreground">{show === "share" ? `${Math.round((p.value / total) * 100)}%` : p.value.toLocaleString("en-US")}</b>
+            {p.label} <b className="tabular font-semibold text-foreground">{show === "share" ? `${Math.round((p.value / total) * 100)}%` : fmtNumber(p.value)}</b>
           </Tag>
         );
       })}
@@ -247,7 +248,7 @@ export function Heatmap({ days, weeks: maxWeeks, today, phone }: { days: { day: 
       if (r === 0 && d.getMonth() !== lastM) {
         lastM = d.getMonth();
         if (c < cols - 1 && c - lastC >= 3) {
-          months.push(<text key={`m${c}`} x={x} y={10}>{d.toLocaleDateString("en-US", { month: "short" })}</text>);
+          months.push(<text key={`m${c}`} x={x} y={10}>{fmtDate(d, { month: "short" })}</text>);
           lastC = c;
         }
       }

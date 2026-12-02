@@ -22,7 +22,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const port = await new Promise<number>((r) => { const s = createServer().listen(0, "127.0.0.1", () => { const p = (s.address() as any).port; s.close(() => r(p)); }); });
 
 const db = join(scratch, "etude.db");
-const env = { ...process.env, ETUDE_HOME: scratch, ETUDE_PORT: String(port), XDG_CONFIG_HOME: join(scratch, "config") } as Record<string, string>;
+const env = { ...process.env, ETUDE_HOME: scratch, ETUDE_PORT: String(port), XDG_CONFIG_HOME: join(scratch, "config"), LANG: "en_US.UTF-8", LC_ALL: "en_US.UTF-8" } as Record<string, string>;
 delete env.ETUDE_DB;
 const cli = async (...argv: string[]) => {
   let out = "", err = "";

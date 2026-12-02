@@ -14,9 +14,10 @@ import { hasPicture } from "@/lib/deck-icons";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { fmtDate as formatDate, fmtNumber } from "@/lib/i18n";
 
 const enc = encodeURIComponent;
-const n = (x: number) => x.toLocaleString();
+const n = (x: number) => fmtNumber(x);
 const cardsTxt = (x: number) => `${n(x)} card${x === 1 ? "" : "s"}`;
 const pct = (r: number) => `${Math.round(r * 100)}%`;
 const DAY = 86400_000;
@@ -30,7 +31,7 @@ function ago(iso: string | null) {
 function wait(days: number) {
   return days < 14 ? `${Math.max(1, Math.round(days))} days` : days < 60 ? `${Math.round(days / 7)} weeks` : days < 365 ? `${Math.round(days / 30)} months` : `${Math.round(days / 36.5) / 10} years`;
 }
-const fmtDate = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", ...(new Date(iso).getFullYear() !== new Date().getFullYear() ? { year: "numeric" } : {}) });
+const fmtDate = (iso: string) => formatDate(iso, { month: "short", day: "numeric", ...(new Date(iso).getFullYear() !== new Date().getFullYear() ? { year: "numeric" } : {}) });
 
 type Sort = "recent" | "oldest" | "name" | "size" | "weak";
 const SORTS: [Sort, string][] = [["recent", "Studied most recently"], ["oldest", "Away the longest"], ["name", "Name"], ["size", "Most cards"], ["weak", "Least remembered"]];

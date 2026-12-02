@@ -38,7 +38,7 @@ const launch = (remote: string) =>
   _electron.launch({
     executablePath: join(WT, "desktop/node_modules/electron/dist/electron"),
     args: ["--ozone-platform=headless", join(WT, "desktop")],
-    env: Object.fromEntries(Object.entries({ ...process.env, ETUDE_HOME: here, ETUDE_PORT: String(port + 1), ETUDE_REMOTE: remote, XDG_CONFIG_HOME: join(here, "config") }).filter(([k]) => k !== "ETUDE_DB")),
+    env: Object.fromEntries(Object.entries({ ...process.env, ETUDE_HOME: here, ETUDE_PORT: String(port + 1), ETUDE_REMOTE: remote, XDG_CONFIG_HOME: join(here, "config"), LANG: "en_US.UTF-8", LC_ALL: "en_US.UTF-8" }).filter(([k]) => k !== "ETUDE_DB")),
     cwd: join(WT, "desktop"),
   });
 // The engine this app starts has a password, which the page keeps (lib/transport.ts).

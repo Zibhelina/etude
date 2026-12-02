@@ -5,6 +5,7 @@ import { Check, ChevronDown, Copy, Download, Loader2, Minus, MoreHorizontal, Pai
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
 import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -22,6 +23,7 @@ import { useMinimiFace } from "@/lib/minimi-face";
 import { setFunMode, useFunMode } from "@/lib/fun";
 import { playSound, setSounds, useSounds } from "@/lib/sounds";
 import { APP_ZOOM_MAX, APP_ZOOM_MIN, APP_ZOOM_PRESETS, stepAppZoom, useAppZoom } from "@/lib/app-zoom";
+import { PSEUDO_LOCALE, fmtNumber, useI18n, type LocalePreference } from "@/lib/i18n";
 import { setMinimiHidden, useMinimiHidden } from "@/lib/minimi-hidden";
 import { ThemeMiniature, ThemeSample, ThemeSwatches } from "@/components/settings-theme-preview";
 import { api } from "@/lib/api";
@@ -217,6 +219,7 @@ export function AppearanceSection() {
       {!editing && <HolidayBlock />}
       {!editing && <PersonalityBlock />}
       {!editing && <SoundsBlock />}
+      {!editing && <LanguageBlock />}
       {!editing && <ZoomBlock />}
 
       {themes && !editing && (
@@ -485,6 +488,34 @@ function SoundsBlock() {
       title="Sounds"
       description="A little pop when you tick a to-do in a Notebook page, and a chime when the whole list is done."
       aside={<BigSwitch id="sounds" checked={on} onCheckedChange={flip} aria-label="Sounds" />}
+    />
+  );
+}
+
+/** Device-local interface language picker (Automatic follows system/browser locale). */
+function LanguageBlock() {
+  const { pref, systemLocale, setLocalePref, availableLocales, showPseudo, localeName, t } = useI18n();
+  const autoLabel = t("settings.language.auto", { language: localeName(systemLocale) });
+  return (
+    <Block
+      title={t("settings.language.title")}
+      description={t("settings.language.description")}
+      aside={
+        <Select value={pref} onValueChange={(v) => setLocalePref(v as LocalePreference)}>
+          <SelectTrigger aria-label={t("settings.language.ariaLabel")} className="w-[220px] max-w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent align="end">
+            <SelectItem value="auto">{autoLabel}</SelectItem>
+            {availableLocales.map((l) => (
+              <SelectItem key={l.id} value={l.id}>
+                {l.nativeName}
+              </SelectItem>
+            ))}
+            {showPseudo && <SelectItem value={PSEUDO_LOCALE}>{t("settings.language.pseudo")}</SelectItem>}
+          </SelectContent>
+        </Select>
+      }
     />
   );
 }
@@ -858,7 +889,7 @@ function ThemeEditor({ editing, takenIds, restore, onCancel, onSaved }: {
                   Applies to the app, not inside cards (cards get the variables). <code className="font-mono">@import</code> and <code className="font-mono">url()</code> pointing at other sites are removed; <code className="font-mono">data:</code> URLs are fine.
                 </p>
                 <span className={cn("tabular shrink-0", tooBig ? "text-destructive" : "text-muted-foreground")}>
-                  {css.length.toLocaleString()} / {MAX_THEME_CSS.toLocaleString()}
+                  {fmtNumber(css.length)} / {fmtNumber(MAX_THEME_CSS)}
                 </span>
               </div>
               {sanitized.error && <p className="text-xs text-destructive">{sanitized.error}</p>}

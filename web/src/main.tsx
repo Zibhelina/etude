@@ -5,6 +5,7 @@ import "./agent-type.css";
 import { App } from "./App";
 import { startThemeSync } from "@/lib/theme";
 import { startAppZoom } from "@/lib/app-zoom";
+import { I18nProvider, startI18n } from "@/lib/i18n";
 import { startStoreKit } from "@/lib/storekit";
 import { startViewRemote } from "@/lib/view-remote";
 import { startTelemetry } from "@/lib/telemetry";
@@ -21,6 +22,8 @@ applyDevice();
 startThemeSync();
 // Device-local global zoom level (Settings → Appearance → Zoom).
 startAppZoom();
+// Interface language (Settings → Appearance → Language), updates <html lang> and Electron menus.
+startI18n();
 // The scrollbar that only shows while something scrolls.
 startScrollbars();
 // iOS app: App Store transactions still waiting for the Sync server, and new ones as they come.
@@ -36,7 +39,9 @@ startLiveReload();
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <ErrorBoundary>
-      <App />
+      <I18nProvider>
+        <App />
+      </I18nProvider>
     </ErrorBoundary>
   </StrictMode>,
 );

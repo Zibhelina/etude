@@ -11,6 +11,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { playSound } from "@/lib/sounds";
 import { cssZoom } from "@/lib/pane-zoom";
 import { cn } from "@/lib/utils";
+import { fmtDate } from "@/lib/i18n";
 import type { NoteLinkOptions } from "./note-link";
 import { KANBAN_CHANGED, kanbanChanged, latestBoard } from "./kanban-events";
 
@@ -43,7 +44,7 @@ export function dueInfo(due: string | null, done: boolean): { text: string; tone
   const [y, m, d] = due.split("-").map(Number);
   const day = new Date(y, m - 1, d);
   const diff = Math.round((day.getTime() - today().getTime()) / 864e5);
-  const text = diff === 0 ? "Today" : diff === 1 ? "Tomorrow" : diff === -1 ? "Yesterday" : day.toLocaleDateString(undefined, { month: "short", day: "numeric", ...(day.getFullYear() !== today().getFullYear() ? { year: "numeric" } : {}) });
+  const text = diff === 0 ? "Today" : diff === 1 ? "Tomorrow" : diff === -1 ? "Yesterday" : fmtDate(day, { month: "short", day: "numeric", ...(day.getFullYear() !== today().getFullYear() ? { year: "numeric" } : {}) });
   return { text, tone: done ? "ok" : diff < 0 ? "late" : diff <= 1 ? "soon" : "" };
 }
 /** The to-dos on a card's page: how many, how many ticked. */

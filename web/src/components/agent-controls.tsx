@@ -6,6 +6,7 @@ import { Check, ChevronDown, ChevronRight, Pencil, RotateCw, Settings2, Shield, 
 import { toast } from "sonner";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { fmtDate, fmtTime } from "@/lib/i18n";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { permissionStore, type ChatControl, type ContextUse, type Permission } from "@/lib/agent";
 import { cn } from "@/lib/utils";
@@ -182,7 +183,7 @@ export interface SessionFacts {
   served: string;
 }
 
-const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+const clock = (iso: string) => fmtTime(iso, { hour: "2-digit", minute: "2-digit" });
 function span(ms: number): string {
   const m = Math.round(ms / 60000);
   if (ms < 60000) return `${Math.max(1, Math.round(ms / 1000))} s`;
@@ -191,7 +192,7 @@ function span(ms: number): string {
 function since(iso: string): string {
   const d = new Date(iso);
   const days = Math.floor((Date.now() - d.getTime()) / 86400000);
-  return days < 1 && d.getDate() === new Date().getDate() ? `${clock(iso)} · ${span(Date.now() - d.getTime())} ago` : d.toLocaleDateString([], { month: "short", day: "numeric" }) + `, ${clock(iso)}`;
+  return days < 1 && d.getDate() === new Date().getDate() ? `${clock(iso)} · ${span(Date.now() - d.getTime())} ago` : fmtDate(d, { month: "short", day: "numeric" }) + `, ${clock(iso)}`;
 }
 
 function Row({ k, children }: { k: string; children: React.ReactNode }) {

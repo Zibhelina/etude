@@ -8,6 +8,7 @@ import "katex/dist/katex.min.css";
 import { Code2, SquareKanban, FileCode2, FilePlus2, FileText, Folder, FolderInput, FolderPlus, Globe, PenTool, Pin, Plus, Search } from "lucide-react";
 import { api, type NoteDoc, type NotePreview, type NoteSummary } from "@/lib/api";
 import { useEtudeSrc } from "@/lib/local-url";
+import { fmtDate } from "@/lib/i18n";
 import { useScheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { highlight } from "@/editor/highlight";
@@ -68,7 +69,7 @@ function ago(iso: string | null | undefined): string {
   const d = Math.round(h / 24);
   if (d === 1) return "yesterday";
   if (d < 30) return `${d} days ago`;
-  return new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric", year: new Date(t).getFullYear() === new Date().getFullYear() ? undefined : "numeric" });
+  return fmtDate(t, { month: "short", day: "numeric", year: new Date(t).getFullYear() === new Date().getFullYear() ? undefined : "numeric" });
 }
 
 function KindIcon({ n, size = 18 }: { n: NoteSummary; size?: number }) {
@@ -515,7 +516,7 @@ export function NoteStart({ bar, list, phone, onOpen, onCreate, onPin, actions }
         <div className="ns-in">
           <div className="ns-hero">
             <h1 className="ns-title lib-title">Notebook</h1>
-            <p className="ns-date">{new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</p>
+            <p className="ns-date">{fmtDate(new Date(), { weekday: "long", month: "long", day: "numeric" })}</p>
           </div>
           <label className={cn("ns-search", query && "is-typed")}>
             <Search className="size-5 shrink-0 text-muted-foreground" aria-hidden />

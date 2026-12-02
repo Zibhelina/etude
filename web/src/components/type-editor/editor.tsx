@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { fmtNumber } from "@/lib/i18n";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -27,7 +28,7 @@ import { BLANK_SAMPLE, clearPending, download, exportShape, fieldDefaults, GRADE
 type Grader = CardType["grader"] & { code?: string; vision?: boolean; instructions?: string };
 
 const same = (a: CardType, b: CardType) => JSON.stringify(exportShape(a)) === JSON.stringify(exportShape(b));
-const count = (n: number, one: string) => `${n.toLocaleString()} ${one}${n === 1 ? "" : "s"}`;
+const count = (n: number, one: string) => `${fmtNumber(n)} ${one}${n === 1 ? "" : "s"}`;
 
 export function TypeEditor({ id }: { id: string }) {
   const [saved, setSaved] = useState<CardType | null>(null);
@@ -464,7 +465,7 @@ export function TypeEditor({ id }: { id: string }) {
                 <div className="flex flex-col gap-3 rounded-lg border px-3.5 py-3 text-sm sm:flex-row sm:items-center">
                   <span className="min-w-0 flex-1 text-muted-foreground">
                     {cardCount(leftover.cards)} {leftover.cards === 1 ? "is" : "are"} on {leftover.faces.length === 1 ? "a face" : "faces"} this type no longer makes ({leftover.faces.map((f) => f.face).join(", ")})
-                    {leftover.reviews ? `, with ${leftover.reviews.toLocaleString()} review${leftover.reviews === 1 ? "" : "s"} of history` : ""}. {leftover.cards === 1 ? "It still comes" : "They still come"} up in study unless suspended.
+                    {leftover.reviews ? `, with ${fmtNumber(leftover.reviews)} review${leftover.reviews === 1 ? "" : "s"} of history` : ""}. {leftover.cards === 1 ? "It still comes" : "They still come"} up in study unless suspended.
                   </span>
                   <div className="flex shrink-0 gap-1.5 self-start sm:self-auto">
                     <Button variant="ghost" size="sm" onClick={() => go(`/browse?q=${encodeURIComponent(`is:leftover type:${id}`)}`)}>View</Button>
@@ -694,8 +695,8 @@ export function TypeEditor({ id }: { id: string }) {
             <AlertDialogTitle>Delete {cardCount(askPrune?.cards ?? 0)} this type no longer makes?</AlertDialogTitle>
             <AlertDialogDescription>
               {askPrune?.cards === 1
-                ? `It's on a face you removed, or that the faces script no longer returns for its item. ${askPrune.reviews ? `Its ${askPrune.reviews.toLocaleString()} review${askPrune.reviews === 1 ? "" : "s"} of history go with it.` : "It has no review history."} Kept, it still comes up in study unless suspended, and Settings → Clean up can delete it later.`
-                : `They're on faces you removed, or that the faces script no longer returns for their items. ${askPrune?.reviews ? `Their ${askPrune.reviews.toLocaleString()} review${askPrune.reviews === 1 ? "" : "s"} of history go with them.` : "None of them has review history."} Kept, they still come up in study unless suspended, and Settings → Clean up can delete them later.`}
+                ? `It's on a face you removed, or that the faces script no longer returns for its item. ${askPrune.reviews ? `Its ${fmtNumber(askPrune.reviews)} review${askPrune.reviews === 1 ? "" : "s"} of history go with it.` : "It has no review history."} Kept, it still comes up in study unless suspended, and Settings → Clean up can delete it later.`
+                : `They're on faces you removed, or that the faces script no longer returns for their items. ${askPrune?.reviews ? `Their ${fmtNumber(askPrune.reviews)} review${askPrune.reviews === 1 ? "" : "s"} of history go with them.` : "None of them has review history."} Kept, they still come up in study unless suspended, and Settings → Clean up can delete them later.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -733,7 +734,7 @@ export function TypeEditor({ id }: { id: string }) {
                   <Button variant="outline" size="sm" onClick={() => viewItems(`type:${id}`)}>{usage.archived ? `View ${count(usage.items - usage.archived, "active item")}` : "View them"}</Button>
                 )}
                 {usage.archived > 0 && (
-                  <Button variant="outline" size="sm" onClick={() => viewItems(`type:${id} is:archived`)}>{usage.items > usage.archived ? `View ${usage.archived.toLocaleString()} archived` : "View them"}</Button>
+                  <Button variant="outline" size="sm" onClick={() => viewItems(`type:${id} is:archived`)}>{usage.items > usage.archived ? `View ${fmtNumber(usage.archived)} archived` : "View them"}</Button>
                 )}
               </div>
             )}
@@ -796,7 +797,7 @@ function AssetList({ files }: { files: { name: string; size: number }[] }) {
   );
 }
 
-const cardCount = (n: number) => `${n.toLocaleString()} card${n === 1 ? "" : "s"}`;
+const cardCount = (n: number) => `${fmtNumber(n)} card${n === 1 ? "" : "s"}`;
 
 // What the type's cards saved for themselves with etude.setPref (a game's chosen character, a sound switch).
 function SavedPrefs({ typeId }: { typeId: string }) {

@@ -11,11 +11,12 @@ import { api, type Agenda, type AgendaItem } from "@/lib/api";
 import { usePhone } from "@/lib/phone";
 import { navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
+import { currentLocale, fmtNumber, fmtTime } from "@/lib/i18n";
 
 type Filter = "all" | "exam" | "task";
 const FILTERS: [Filter, string][] = [["all", "All"], ["exam", "Exams"], ["task", "Tasks"]];
-const plural = (n: number, w: string) => `${n.toLocaleString("en-US")} ${w}${n === 1 ? "" : "s"}`;
-const time = (iso: string) => new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+const plural = (n: number, w: string) => `${fmtNumber(n)} ${w}${n === 1 ? "" : "s"}`;
+const time = (iso: string) => fmtTime(iso, { hour: "numeric", minute: "2-digit" });
 
 export function AgendaPage() {
   const phone = usePhone();
@@ -84,7 +85,7 @@ export function AgendaPage() {
           {groups.map((g) => (
             <Section key={g.id} title={g.title} tone={g.id === "overdue" ? "danger" : undefined} divided>
               {g.items.map((i) => (
-                <Row key={i.kind === "exam" ? `exam:${i.deck}` : `task:${i.noteId}:${i.cardId}`} item={i} day={agendaDay(i.date, agenda.today)} onClick={open(i)} />
+                <Row key={i.kind === "exam" ? `exam:${i.deck}` : `task:${i.noteId}:${i.cardId}`} item={i} day={agendaDay(i.date, agenda.today, currentLocale())} onClick={open(i)} />
               ))}
             </Section>
           ))}
@@ -95,7 +96,7 @@ export function AgendaPage() {
 }
 
 function Row({ item, day, onClick }: { item: AgendaItem; day: string; onClick?: () => void }) {
-  const detail = item.kind === "exam" ? `${time(item.at)} · ${plural(item.cards, "card")}, ${item.unseen.toLocaleString("en-US")} new` : `${item.board} · ${item.column}`;
+  const detail = item.kind === "exam" ? `${time(item.at)} · ${plural(item.cards, "card")}, ${fmtNumber(item.unseen)} new` : `${item.board} · ${item.column}`;
   const Tag = onClick ? "button" : "div";
   return (
     <Tag

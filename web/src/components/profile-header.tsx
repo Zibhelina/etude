@@ -6,6 +6,7 @@ import { Camera, Check, Image as ImageIcon, Pencil, X } from "lucide-react";
 import { toast } from "sonner";
 import { AvatarPic } from "@/components/avatar";
 import { Button } from "@/components/ui/button";
+import { fmtDate } from "@/lib/i18n";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { openAvatarDialog, saveName, useAvatar, useMyName, type Avatar } from "@/lib/avatar";
 import { BANNER_PRESETS, readBannerImage, sameBanner, saveBanner, uploadBannerImage, useBanner, type Banner } from "@/lib/banner";
@@ -173,7 +174,7 @@ function syncedAgo(iso: string, now: number) {
   if (m < 60) return `Synced ${m} min ago`;
   const h = Math.round(m / 60);
   if (h < 24) return `Synced ${h} h ago`;
-  return `Synced ${new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`;
+  return `Synced ${fmtDate(iso, { month: "short", day: "numeric" })}`;
 }
 
 /** Scrolls to the account's sign-in form and puts the cursor in its email field. */

@@ -6,6 +6,7 @@ import { ChevronLeft, Eye, EyeOff, Flag, Link2, MoreHorizontal } from "lucide-re
 import { toast } from "sonner";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { openMail } from "@/lib/account";
+import { fmtDate } from "@/lib/i18n";
 import { CONTACT_EMAIL, entryLink, reportMail } from "@/lib/contact";
 
 /** One fact under the action: a value over its label, like the App Store's ratings / age / size row. */
@@ -104,5 +105,5 @@ export function paragraphs(text: string): string[] {
 
 export function niceDate(iso: string): string {
   const d = new Date(`${iso.slice(0, 10)}T12:00:00`);
-  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  return Number.isNaN(d.getTime()) ? iso : fmtDate(d, { month: "short", day: "numeric", year: "numeric" });
 }

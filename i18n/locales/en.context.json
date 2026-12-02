@@ -1,0 +1,222 @@
+{
+  "settings.language.title": {
+    "description": "Settings -> Appearance block title for choosing the app interface language.",
+    "kind": "heading",
+    "maxChars": 24
+  },
+  "settings.language.description": {
+    "description": "Helper sentence under the Language block title in Settings -> Appearance.",
+    "kind": "sentence"
+  },
+  "settings.language.auto": {
+    "description": "Option in the language picker that follows the OS/browser locale, showing the currently resolved language.",
+    "kind": "label",
+    "vars": {
+      "language": "Native name of the detected language, e.g. English or Português (Brasil)"
+    }
+  },
+  "settings.language.autoShort": {
+    "description": "Short label for the Automatic language option when no detected language name is appended.",
+    "kind": "label",
+    "maxChars": 20
+  },
+  "settings.language.pseudo": {
+    "description": "Dev-only option in the language picker to enable en-XA pseudolocalization.",
+    "kind": "label"
+  },
+  "settings.language.ariaLabel": {
+    "description": "Accessible label for the interface language select dropdown.",
+    "kind": "aria"
+  },
+  "desktop.menu.settings": {
+    "description": "Desktop File menu item opening Settings on Windows/Linux.",
+    "kind": "menu",
+    "maxChars": 20
+  },
+  "desktop.menu.settingsMac": {
+    "description": "Desktop application menu item opening Settings on macOS (includes ellipsis).",
+    "kind": "menu",
+    "maxChars": 20
+  },
+  "desktop.menu.file": {
+    "description": "Desktop top-level File menu.",
+    "kind": "menu",
+    "maxChars": 16
+  },
+  "desktop.menu.newWindow": {
+    "description": "Desktop File menu item that opens a new Etude window.",
+    "kind": "menu",
+    "maxChars": 24
+  },
+  "desktop.menu.openInBrowser": {
+    "description": "Desktop File menu item that opens the current screen in the system browser.",
+    "kind": "menu",
+    "maxChars": 28
+  },
+  "desktop.menu.showCollectionFolder": {
+    "description": "Desktop File menu item that reveals the local collection folder in the OS file manager.",
+    "kind": "menu",
+    "maxChars": 32
+  },
+  "desktop.menu.view": {
+    "description": "Desktop top-level View menu.",
+    "kind": "menu",
+    "maxChars": 16
+  },
+  "desktop.menu.reload": {
+    "description": "Desktop View menu item that reloads the current window or web tab.",
+    "kind": "menu",
+    "maxChars": 20
+  },
+  "desktop.menu.back": {
+    "description": "Desktop View menu item to navigate back.",
+    "kind": "menu",
+    "maxChars": 16
+  },
+  "desktop.menu.forward": {
+    "description": "Desktop View menu item to navigate forward.",
+    "kind": "menu",
+    "maxChars": 16
+  },
+  "desktop.menu.actualSize": {
+    "description": "Desktop View menu item resetting zoom to 100%.",
+    "kind": "menu",
+    "maxChars": 20
+  },
+  "desktop.menu.zoomIn": {
+    "description": "Desktop View menu item increasing zoom.",
+    "kind": "menu",
+    "maxChars": 20
+  },
+  "desktop.menu.zoomOut": {
+    "description": "Desktop View menu item decreasing zoom.",
+    "kind": "menu",
+    "maxChars": 20
+  },
+  "desktop.menu.zoomWholeApp": {
+    "description": "Desktop View submenu controlling global app zoom.",
+    "kind": "menu",
+    "maxChars": 28
+  },
+  "desktop.menu.website": {
+    "description": "Desktop Help menu item opening etude.study.",
+    "kind": "menu",
+    "maxChars": 24
+  },
+  "desktop.menu.reportProblem": {
+    "description": "Desktop Help menu item opening the GitHub issues page.",
+    "kind": "menu",
+    "maxChars": 28
+  },
+  "desktop.menu.showLogs": {
+    "description": "Desktop Help menu item opening the logs directory.",
+    "kind": "menu",
+    "maxChars": 24
+  },
+  "desktop.page.starting": {
+    "description": "Splash status shown in desktop/pages/starting.html while the local engine boots.",
+    "kind": "sentence"
+  },
+  "desktop.page.stoppedTitle": {
+    "description": "Headline on desktop/pages/error.html when the local engine stops unexpectedly.",
+    "kind": "heading"
+  },
+  "desktop.page.couldNotStartTitle": {
+    "description": "Headline on desktop/pages/error.html when the engine fails to boot.",
+    "kind": "heading"
+  },
+  "desktop.page.stoppedTwiceDetail": {
+    "description": "Detail text on desktop/pages/error.html after repeated engine crashes.",
+    "kind": "sentence",
+    "vars": {
+      "code": "Process exit code number"
+    }
+  },
+  "desktop.page.remoteNotAnsweringTitle": {
+    "description": "Headline on desktop/pages/error.html when a remote Etude server stops answering.",
+    "kind": "heading",
+    "vars": {
+      "host": "Short hostname of the remote machine"
+    }
+  },
+  "desktop.page.remoteNotAnsweringDetail": {
+    "description": "Detail text explaining how to recover when a remote Etude server stops answering.",
+    "kind": "sentence",
+    "vars": {
+      "origin": "Origin URL of the remote Etude server"
+    }
+  },
+  "desktop.page.terminalEngineStoppedTitle": {
+    "description": "Headline on desktop/pages/error.html when an externally started `etude serve` process stops.",
+    "kind": "heading"
+  },
+  "desktop.page.terminalEngineStoppedDetail": {
+    "description": "Detail text explaining that clicking Try again starts the desktop app's own engine.",
+    "kind": "sentence"
+  },
+  "desktop.page.tryAgain": {
+    "description": "Primary action button on desktop/pages/error.html.",
+    "kind": "button",
+    "maxChars": 20
+  },
+  "desktop.page.showLogs": {
+    "description": "Secondary action button on desktop/pages/error.html.",
+    "kind": "button",
+    "maxChars": 20
+  },
+  "desktop.dialog.remoteFolderTitle": {
+    "description": "Info dialog message when trying to pick a local folder while connected to a remote Etude instance.",
+    "kind": "heading"
+  },
+  "desktop.dialog.remoteFolderDetail": {
+    "description": "Info dialog detail explaining where the folder must be opened.",
+    "kind": "sentence",
+    "vars": {
+      "origin": "Origin URL of the remote Etude server"
+    }
+  },
+  "error.syncRequired": {
+    "description": "User-facing error when Sync is not active on the account.",
+    "kind": "sentence"
+  },
+  "error.noSubscription": {
+    "description": "User-facing error when the account has no active Sync plan.",
+    "kind": "sentence"
+  },
+  "error.alreadySubscribed": {
+    "description": "User-facing error when Sync is already active on the account.",
+    "kind": "sentence"
+  },
+  "error.notOwned": {
+    "description": "User-facing error when trying to download a paid deck not owned by the account.",
+    "kind": "sentence"
+  },
+  "error.unauthorized": {
+    "description": "User-facing error when an action requires signing in.",
+    "kind": "sentence"
+  },
+  "error.forbidden": {
+    "description": "User-facing error when the signed-in user lacks permission for an action.",
+    "kind": "sentence"
+  },
+  "error.notFound": {
+    "description": "User-facing error when a requested resource cannot be found.",
+    "kind": "sentence"
+  },
+  "error.conflict": {
+    "description": "User-facing error when a resource was modified concurrently elsewhere.",
+    "kind": "sentence"
+  },
+  "error.rateLimited": {
+    "description": "User-facing error when a rate limit is hit.",
+    "kind": "sentence"
+  },
+  "error.invalidCode": {
+    "description": "User-facing error when a sign-in or 2FA verification code is rejected.",
+    "kind": "sentence"
+  },
+  "error.network": {
+    "description": "User-facing error when a network request fails to reach the server.",
+    "kind": "sentence"
+  }
+}

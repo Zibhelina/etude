@@ -1,6 +1,7 @@
 // Client for /api/share/*: shared folders and pages in the Notebook (docs/sharing.md).
 // The local server does the crypto and the syncing; this only asks it and says what went wrong in plain words.
 import { jsonFetch } from "./http";
+import { fmtDate } from "./i18n";
 
 export type ShareRole = "owner" | "edit" | "view";
 
@@ -176,7 +177,7 @@ export function ago(at: string | number | null | undefined, now = Date.now()): s
   if (s < 3600) return `${Math.max(1, Math.round(s / 60))} min ago`;
   if (s < 86400) return `${Math.round(s / 3600)} h ago`;
   const d = Math.round(s / 86400);
-  return d === 1 ? "yesterday" : d < 60 ? `${d} days ago` : new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  return d === 1 ? "yesterday" : d < 60 ? `${d} days ago` : fmtDate(t, { month: "short", day: "numeric", year: "numeric" });
 }
 
 /** A rough email check, enough to catch a typo before asking the server. */

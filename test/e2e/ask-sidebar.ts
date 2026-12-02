@@ -57,7 +57,7 @@ for (let i = 0; i < 100; i++) { if (await fetch(base + "/api/agent/profiles").th
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM ?? "/usr/sbin/chromium" });
 let failed = false;
 try {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, colorScheme: "dark" });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, colorScheme: "dark" , locale: "en-US"});
   const errors: string[] = [];
   page.on("pageerror", (e: Error) => errors.push(e.message));
   await page.addInitScript(() => {

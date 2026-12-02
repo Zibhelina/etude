@@ -13,6 +13,7 @@ import { BulkBar, CheckBox, groupItems, ItemEditor, ItemRow, NewItemDialog, Orde
 import { DeckOptions, formatDeadline, type DeckFull } from "@/components/deck-options";
 import { api, type DeckNode, type LearnerSummary, type Preset, type SearchRow, type TypeSummary } from "@/lib/api";
 import { etudeDownload } from "@/lib/local-url";
+import { fmtNumber } from "@/lib/i18n";
 import { navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
 import { Block, Breadcrumb, EmptyState, LinkRow, Page, Section } from "@/components/page";
@@ -488,7 +489,7 @@ function Header({ deck, node, work, tags, onRenamed, onAddCards, onChanged, phon
               <CustomStudy deck={deck.name} tags={tags} disabled={!node?.cards} phone={phone} adaptive={deck.resolved.adaptiveChallenge || deck.resolved.adaptivePace} />
               {work || !node?.cards ? (
                 <Button size="lg" className={cn("flex-1 gap-2 px-6 sm:flex-none", phone && "h-[3.25rem] rounded-xl text-[16px] font-semibold shadow-[0_3px_0_var(--primary-edge)] pointer-coarse:h-[3.25rem]")} disabled={!work} onClick={() => navigate(`/study?deck=${enc(deck.name)}`)}>
-                  <Play className="size-4 fill-current" />{phone && work ? `Study · ${work.toLocaleString()}` : "Practice"}
+                  <Play className="size-4 fill-current" />{phone && work ? `Study · ${fmtNumber(work)}` : "Practice"}
                 </Button>
               ) : (
                 <Button size="lg" className={cn("flex-1 gap-2 px-6 sm:flex-none", phone && "h-[3.25rem] rounded-xl text-[16px] font-semibold shadow-[0_3px_0_var(--primary-edge)] pointer-coarse:h-[3.25rem]")} title="Nothing due right now: review early. FSRS counts an early review for less." onClick={() => navigate(`/study?deck=${enc(deck.name)}&ahead=1`)}>
@@ -500,7 +501,7 @@ function Header({ deck, node, work, tags, onRenamed, onAddCards, onChanged, phon
         </div>
       </div>
 
-      {phone && <p className="mt-3 text-center text-[13.5px] text-muted-foreground tabular">{(node?.cards ?? 0).toLocaleString()} card{node?.cards === 1 ? "" : "s"}{subdecks ? ` · ${subdecks} subdeck${subdecks === 1 ? "" : "s"}` : ""}{node?.doneToday ? ` · ${node.doneToday} done today` : ""}</p>}
+      {phone && <p className="mt-3 text-center text-[13.5px] text-muted-foreground tabular">{fmtNumber(node?.cards ?? 0)} card{node?.cards === 1 ? "" : "s"}{subdecks ? ` · ${subdecks} subdeck${subdecks === 1 ? "" : "s"}` : ""}{node?.doneToday ? ` · ${node.doneToday} done today` : ""}</p>}
       {!deck.archived && deadline && <Countdown deadline={deadline} margin={deck.resolved.deadlineMargin} />}
       {!deck.archived && deck.resolved.mode !== "watch" && (deck.resolved.adaptiveChallenge || deck.resolved.adaptivePace) && <AdaptiveSummary deck={deck.name} hasNew={(node?.new ?? 0) > 0} />}
       {node && node.cards === 0 && onAddCards && (
@@ -699,7 +700,7 @@ function Subdecks({ parent, decks }: { parent: string; decks: DeckNode[] }) {
           <div key={d.id} className="lib-row flex min-h-[3.4rem] items-center gap-3 rounded-xl py-1.5 pr-2.5" style={{ paddingLeft: 12 + depth * 20 }}>
             <button onClick={() => navigate(`/deck?name=${enc(d.name)}`)} className="min-w-0 flex-1 text-left">
               <span className="block truncate text-[15px] font-medium hover:underline">{leafOf(d.name)}</span>
-              <DeckCounts d={d} note={kids ? `${kids} subdeck${kids === 1 ? "" : "s"}` : `${d.cards.toLocaleString()} card${d.cards === 1 ? "" : "s"}`} className="mt-0.5" />
+              <DeckCounts d={d} note={kids ? `${kids} subdeck${kids === 1 ? "" : "s"}` : `${fmtNumber(d.cards)} card${d.cards === 1 ? "" : "s"}`} className="mt-0.5" />
             </button>
             {!d.archived && d.cards > 0 && (
               <button

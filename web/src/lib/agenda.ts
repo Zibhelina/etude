@@ -27,8 +27,9 @@ export function groupAgenda<T extends { kind: "exam" | "task"; date: string; at?
 }
 
 /** "Thu 3 Dec", with the year when it isn't today's. */
-export function agendaDay(date: string, today: string): string {
+export function agendaDay(date: string, today: string, locale = "en-US"): string {
   const d = local(date);
-  const part = (o: Intl.DateTimeFormatOptions) => d.toLocaleDateString("en-US", o);
+  const tag = locale === "en-XA" ? "en-US" : locale;
+  const part = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(tag, o).format(d);
   return `${part({ weekday: "short" })} ${d.getDate()} ${part({ month: "short" })}${date.slice(0, 4) === today.slice(0, 4) ? "" : ` ${d.getFullYear()}`}`;
 }

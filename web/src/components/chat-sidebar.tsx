@@ -8,6 +8,7 @@ import { agentApi, agentKeptSession, DATA_EVENT, type Conversation } from "@/lib
 import { announceChat, CHAT_CHANGED_EVENT } from "@/lib/agent-dock";
 import { profileFrom, useAgentProfiles, type ProfileView } from "@/lib/agent-profiles";
 import { cn } from "@/lib/utils";
+import { fmtDate } from "@/lib/i18n";
 
 type Hit = { id: string; snippet: string; role: "title" | "user" | "assistant" };
 
@@ -20,7 +21,7 @@ function when(iso: string, now: Date): string {
   if (days === 1) return "Yesterday";
   if (days < 7) return "Previous 7 days";
   if (days < 30) return "Previous 30 days";
-  return d.toLocaleDateString(undefined, { month: "long", ...(d.getFullYear() !== now.getFullYear() ? { year: "numeric" } : {}) });
+  return fmtDate(d, { month: "long", ...(d.getFullYear() !== now.getFullYear() ? { year: "numeric" } : {}) });
 }
 
 /** The words that matched, in the foreground; the rest stays quiet. */

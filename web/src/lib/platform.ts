@@ -84,5 +84,10 @@ export type DesktopBridge = {
   web?: DesktopWebBridge;
   command: { status(): Promise<DesktopCommandState>; install(): Promise<DesktopCommandState> };
   zoom?: { get(): Promise<number>; set(factor: number): Promise<number>; onChange(callback: (factor: number) => void): () => void };
+  locale?: {
+    get(): Promise<{ pref: string; system: string }>;
+    set(pref: string): Promise<{ pref: string; locale: string }>;
+    onChange(callback: (state: { pref: string; locale: string }) => void): () => void;
+  };
 };
 export const desktopApp = (): DesktopBridge | undefined => (globalThis as { etudeDesktop?: DesktopBridge }).etudeDesktop;

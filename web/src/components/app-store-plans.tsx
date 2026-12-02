@@ -8,6 +8,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Check, Loader2, X } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { toast } from "sonner";
+import { fmtNumber } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { storePlan } from "@/lib/billing-ui";
@@ -256,7 +257,7 @@ export function SyncPlansPage({ open, onOpenChange, offering, tiers, current, su
                         <span className="text-[13px] text-muted-foreground">encrypted storage</span>
                       </div>
                       <div className="flex flex-col">
-                        <span className="score-serif whitespace-nowrap text-[30px] leading-[1.1]">{c.monthlyCredits.toLocaleString("en-US")}</span>
+                        <span className="score-serif whitespace-nowrap text-[30px] leading-[1.1]">{fmtNumber(c.monthlyCredits)}</span>
                         <span className="text-[13px] text-muted-foreground">AI credits a month</span>
                       </div>
                     </div>
@@ -377,7 +378,7 @@ export function AppStoreCreditPacks({ packs, onBought }: { packs: { productId: s
     try {
       const r = await buyCreditPack(productId);
       if (r.status === "purchased") {
-        toast.success(r.credits ? `Added ${r.credits.toLocaleString("en-US")} AI credits` : "Credits added");
+        toast.success(r.credits ? `Added ${fmtNumber(r.credits)} AI credits` : "Credits added");
         setOpen(false);
         await onBought();
       } else if (r.status === "pending") {
@@ -434,7 +435,7 @@ export function AppStoreCreditPacks({ packs, onBought }: { packs: { productId: s
                   className="flex items-center gap-4 rounded-3xl border bg-card px-5 py-4 text-left transition-colors hover:border-foreground/30 disabled:opacity-60"
                 >
                   <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="score-serif text-[30px] leading-[1.1] tabular-nums">{size(p.id) ? size(p.id).toLocaleString("en-US") : p.displayName}</span>
+                    <span className="score-serif text-[30px] leading-[1.1] tabular-nums">{size(p.id) ? fmtNumber(size(p.id)) : p.displayName}</span>
                     <span className="text-[13px] text-muted-foreground">AI credits, one-time</span>
                   </span>
                   <span className={cn("inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-[15px] font-semibold tabular-nums", BRAND_BUTTON)}>

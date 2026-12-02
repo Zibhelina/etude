@@ -8,6 +8,7 @@ import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { fmtDateTime, fmtNumber } from "@/lib/i18n";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -90,7 +91,7 @@ function toLocalInput(iso: string | null | undefined): string {
 }
 
 export function formatDeadline(iso: string): string {
-  return new Date(iso).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  return fmtDateTime(iso, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 }
 
 export function DeckOptions({ deck, decks, presets, onChanged }: { deck: DeckFull; decks: DeckNode[]; presets: Preset[]; onChanged(): Promise<void> | void }) {
@@ -273,7 +274,7 @@ export function DeckOptions({ deck, decks, presets, onChanged }: { deck: DeckFul
         dirty={"newPerFace" in draft && !same((draft.newPerFace ?? {})[f.face], deck.resolved.newPerFace?.[f.face])}
         help={
           <>
-            {f.types.map((t) => t.name).join(", ")} · {f.new.toLocaleString()} new (<a href={browse} target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-foreground">view</a>).
+            {f.types.map((t) => t.name).join(", ")} · {fmtNumber(f.new)} new (<a href={browse} target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-foreground">view</a>).
             Empty: they share the limit above.
           </>
         }
@@ -703,7 +704,7 @@ function TypeSchedulers({ deck, schedulers, unset, onPin }: { deck: DeckFull; sc
   const list = deck.typeSchedulers.map((t, i) => (
     <span key={t.type}>
       {i > 0 && (i === deck.typeSchedulers.length - 1 ? " and " : ", ")}
-      {t.name}, {t.cards.toLocaleString()} card{t.cards === 1 ? "" : "s"} on {nameOf(t.scheduler)}
+      {t.name}, {fmtNumber(t.cards)} card{t.cards === 1 ? "" : "s"} on {nameOf(t.scheduler)}
     </span>
   ));
   const pin = async () => {
@@ -972,7 +973,7 @@ function OptimizeReport({ result, onUse }: { result: OptimizeResult; onUse(): vo
   return (
     <div className="mt-3 rounded-lg bg-background/60 px-3.5 py-3 text-[13px] leading-relaxed ring-1 ring-border">
       <p>
-        {result.reviews.toLocaleString()} reviews of {result.cards.toLocaleString()} cards in {result.decks.length === 1 ? "1 deck" : `${result.decks.length} decks`}.
+        {fmtNumber(result.reviews)} reviews of {fmtNumber(result.cards)} cards in {result.decks.length === 1 ? "1 deck" : `${result.decks.length} decks`}.
       </p>
       <p className="mt-1 text-muted-foreground">
         Log loss {result.before.logLoss.toFixed(3)} → <span className="text-foreground">{result.after.logLoss.toFixed(3)}</span> · RMSE {pct(result.before.rmse)} → <span className="text-foreground">{pct(result.after.rmse)}</span>

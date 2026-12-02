@@ -13,6 +13,7 @@ import { api, type ActivityKind, type ActivitySummary, type ConceptMap, type Dec
 import { navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
 import { useFunMode } from "@/lib/fun";
+import { fmtDate, fmtDateTime, fmtNumber } from "@/lib/i18n";
 import { useNarrow } from "@/lib/device";
 import { track } from "@/lib/telemetry";
 import { useMinimiFace } from "@/lib/minimi-face";
@@ -20,7 +21,7 @@ import { useMinimiFace } from "@/lib/minimi-face";
 /** The engine window: ratings, verdicts and the heatmap cover this many weeks. */
 const WEEKS = 26;
 const pct = (v: number | null | undefined, digits = 0) => (v == null ? "—" : `${(v * 100).toFixed(digits)}%`);
-const num = (n: number) => Math.round(n).toLocaleString("en-US");
+const num = (n: number) => fmtNumber(Math.round(n));
 const plural = (n: number, w: string) => `${num(n)} ${w}${n === 1 ? "" : "s"}`;
 /** Deck names often start with an ordering number ("3 Find it on the table"); the page shows the words. */
 const shortName = (deck: string) => deck.split("::").pop()!.replace(/^\d+\s+/, "") || deck.split("::").pop()!;
@@ -72,7 +73,7 @@ function Header({ deck, decks, hideScope }: { deck?: string; decks: DeckNode[]; 
   return (
     <header className="mb-[26px] flex flex-wrap items-end gap-3.5 max-md:mb-[18px] max-md:px-1.5">
       <div>
-        <div className="text-xs font-bold tracking-[.13em] text-muted-foreground uppercase">{new Date().toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" })}</div>
+        <div className="text-xs font-bold tracking-[.13em] text-muted-foreground uppercase">{fmtDate(new Date(), { weekday: "long", month: "short", day: "numeric" })}</div>
         <h1 className="stats-serif mt-1.5 text-[32px] leading-[1.1] font-semibold tracking-[-.01em]">Stats</h1>
       </div>
       <div className="flex-1" />
@@ -574,16 +575,16 @@ function ForecastSection({ stats: s, deck }: { stats: Stats; d?: D; deck?: strin
   const labels = shown.map((x, i) => {
     const day = parseDay(x.day);
     if (i === 0) return "Today";
-    if (n > 14) return i % 7 === 0 ? day.toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "";
-    if (narrow) return i % 2 === 0 ? day.toLocaleDateString("en-US", { weekday: "narrow" }) : "";
-    return i === 1 ? "Tmrw" : day.toLocaleDateString("en-US", { weekday: "short" });
+    if (n > 14) return i % 7 === 0 ? fmtDate(day, { month: "short", day: "numeric" }) : "";
+    if (narrow) return i % 2 === 0 ? fmtDate(day, { weekday: "narrow" }) : "";
+    return i === 1 ? "Tmrw" : fmtDate(day, { weekday: "short" });
   });
   const bd = parseDay(f[bi]?.day ?? f[0].day);
   return (
     <Section
       q="What's coming?"
       aside={<Seg<14 | 30> label="Forecast range" value={range} onChange={setRange} options={[[14, phone ? "Week" : "2 weeks"], [30, "30 days"]]} />}
-      a={total ? <><b>{num(f[1]?.due ?? 0)}</b> tomorrow and <b>{num(rest)}</b> more in the six days after.{bi > 1 && f[bi].due > 0 ? ` ${bd.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}, is the busy one.` : ""}</> : <>Nothing is scheduled in the next 30 days.</>}
+      a={total ? <><b>{num(f[1]?.due ?? 0)}</b> tomorrow and <b>{num(rest)}</b> more in the six days after.{bi > 1 && f[bi].due > 0 ? ` ${fmtDate(bd, { weekday: "short", month: "short", day: "numeric" })}, is the busy one.` : ""}</> : <>Nothing is scheduled in the next 30 days.</>}
     >
       {total > 0 ? (
         <Bars
@@ -607,7 +608,7 @@ function ForecastSection({ stats: s, deck }: { stats: Stats; d?: D; deck?: strin
           {s.overdue > 0 && <>Today includes {plural(s.overdue, "overdue card")}. </>}
           {s.deadline && (
             <>
-              Exam {new Date(s.deadline).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
+              Exam {fmtDateTime(s.deadline, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
               {new Date(s.deadline) < new Date() ? " (passed)" : after ? " (after this window)" : ""}, last reviews at least {s.deadlineMargin} h before.{" "}
             </>
           )}

@@ -19,6 +19,7 @@ import { navigate, useLocation } from "@/lib/router";
 import { cn } from "@/lib/utils";
 import { useHScroll } from "@/lib/hscroll";
 import { PhoneBrowseNav } from "@/components/phone-shell";
+import { fmtNumber } from "@/lib/i18n";
 
 /** `/types` is the gallery, `/types/<id>` a type's page, `/types/<id>?edit=1` its editor. */
 export function TypesPage({ id }: { id: string | null }) {
@@ -48,7 +49,7 @@ type Group = { key: string; title: string; sub?: string; folder?: string; types:
 type DragProps = { draggable: boolean; onDragStart(e: React.DragEvent): void; onDragEnd(): void };
 type DropProps = { onDragOver(e: React.DragEvent): void; onDragLeave(e: React.DragEvent): void; onDrop(e: React.DragEvent): void };
 
-const fmtN = (n: number) => n.toLocaleString("en-US");
+const fmtN = (n: number) => fmtNumber(n);
 const plural = (n: number, one: string, many = one + "s") => `${fmtN(n)} ${n === 1 ? one : many}`;
 const byUse = (a: TypeSummary, b: TypeSummary) => b.items - a.items || a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
 // Yours first, then the built-ins: the ones you made are what you came for.

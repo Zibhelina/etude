@@ -6,6 +6,7 @@ import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { api, type ActivityStatus } from "@/lib/api";
+import { fmtDate } from "@/lib/i18n";
 import { activityChanged } from "@/lib/activity";
 import { cn } from "@/lib/utils";
 import { BigSwitch, Block, Section } from "@/components/settings-ui";
@@ -119,7 +120,7 @@ export function ActivitySection() {
       {s && (s.on || s.rows > 0) && (
         <Block
           title="Keep it for"
-          description={s.rows ? `Recorded since ${new Date(s.since!).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}. Older days are dropped.` : "Older days are dropped."}
+          description={s.rows ? `Recorded since ${fmtDate(s.since!, { month: "short", day: "numeric", year: "numeric" })}. Older days are dropped.` : "Older days are dropped."}
           stackAside
           aside={
             <span className="inline-flex flex-wrap gap-0.5 rounded-[9px] bg-[var(--stats-track,var(--muted))] p-[3px]" role="radiogroup" aria-label="Keep activity for">

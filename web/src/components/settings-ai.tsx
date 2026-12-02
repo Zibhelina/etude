@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Markdown } from "@/components/markdown";
 import { toast } from "sonner";
+import { fmtNumber } from "@/lib/i18n";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
 import { account, chatModelsOf, openOutsideAsync, walletWarning80, type AccountStatus, type CreditPackId } from "@/lib/account";
@@ -341,8 +342,8 @@ function EtudeAiBlock({ provider, onChange }: { provider: EtudeCloudProvider; on
             <span className="font-medium">{st.email}</span>
             {wallet && (
               <span className="tabular-nums text-muted-foreground" data-ai-credits={wallet.totalRemaining}>
-                · <strong className="text-foreground">{wallet.totalRemaining.toLocaleString()}</strong> credits left
-                {wallet.purchasedBalance > 0 ? ` (${wallet.monthlyRemaining.toLocaleString()} monthly + ${wallet.purchasedBalance.toLocaleString()} prepaid)` : ""}
+                · <strong className="text-foreground">{fmtNumber(wallet.totalRemaining)}</strong> credits left
+                {wallet.purchasedBalance > 0 ? ` (${fmtNumber(wallet.monthlyRemaining)} monthly + ${fmtNumber(wallet.purchasedBalance)} prepaid)` : ""}
               </span>
             )}
           </div>
@@ -369,7 +370,7 @@ function EtudeAiBlock({ provider, onChange }: { provider: EtudeCloudProvider; on
               {webPacks.map((p) => (
                 <Button key={p.id} variant="outline" size="sm" className="phone:h-10 h-8 gap-1.5" disabled={buying !== null} onClick={() => void buyWebPack(p.id)}>
                   {buying === p.id ? <Loader2 className="size-3.5 animate-spin" /> : <ExternalLink className="size-3.5" />}
-                  Buy {p.credits.toLocaleString()} credits · US${(p.webPrice / 100).toFixed(0)}
+                  Buy {fmtNumber(p.credits)} credits · US${(p.webPrice / 100).toFixed(0)}
                 </Button>
               ))}
             </div>
@@ -585,7 +586,7 @@ function Meta({ model, ms, cost, credits }: { model: string; ms: number; cost?: 
   );
 }
 
-const fmtCredits = (n: number) => `${n.toLocaleString()} ${n === 1 ? "credit" : "credits"}`;
+const fmtCredits = (n: number) => `${fmtNumber(n)} ${n === 1 ? "credit" : "credits"}`;
 
 // Two significant digits, written out: $0.0000057 reads better than 5.7e-6.
 const fmtCost = (c: number) => (c <= 0 ? "$0" : `$${c.toFixed(Math.min(10, Math.max(2, 1 - Math.floor(Math.log10(c)))))}`);

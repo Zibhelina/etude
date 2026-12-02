@@ -57,6 +57,46 @@ function escapeHtml(s) {
   return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 }
 
+function formatCardString(entry, locale, params) {
+  let template;
+  if (typeof entry === "string") template = entry;
+  else if (entry && typeof entry === "object") {
+    const n = typeof params?.count === "number" ? params.count : typeof params?.n === "number" ? params.n : 0;
+    if (n === 0 && typeof entry.zero === "string") template = entry.zero;
+    else {
+      const tag = locale === "en-XA" ? "en" : (locale || "en");
+      let cat = "other";
+      try { cat = new Intl.PluralRules(tag).select(n); } catch {}
+      template = entry[cat] ?? entry.other ?? Object.values(entry).find((v) => typeof v === "string") ?? "";
+    }
+  } else return null;
+  if (!params) return template;
+  return template.replace(/\{([A-Za-z0-9_]+)\}/g, (whole, name) => (name in params ? String(params[name] ?? "") : whole));
+}
+
+function applyCardI18n(root, translate) {
+  if (!root || typeof translate !== "function") return;
+  for (const el of root.querySelectorAll("[data-i18n]")) {
+    const key = el.getAttribute("data-i18n");
+    if (!key) continue;
+    const translated = translate(key, el.dataset.i18nFallback ?? el.textContent ?? "");
+    if (translated != null) el.textContent = translated;
+  }
+  const attrs = [
+    ["data-i18n-title", "title"],
+    ["data-i18n-aria-label", "aria-label"],
+    ["data-i18n-placeholder", "placeholder"],
+  ];
+  for (const [dataAttr, targetAttr] of attrs) {
+    for (const el of root.querySelectorAll(`[${dataAttr}]`)) {
+      const key = el.getAttribute(dataAttr);
+      if (!key) continue;
+      const translated = translate(key, el.getAttribute(targetAttr) ?? "");
+      if (translated != null) el.setAttribute(targetAttr, translated);
+    }
+  }
+}
+
 /** `{{md:field}}` renders markdown, `{{field}}` inserts escaped text, `{{#field}}…{{/field}}` keeps a block only when the field is set. */
 function expand(template, data) {
   const get = (path) => path.split(".").reduce((o, k) => (o == null ? o : o[k]), data);
@@ -83,6 +123,8 @@ function createApi(init, assets = { type: "", files: {} }) {
   const pendingMidi = new Map();
   let midiSeq = 0;
   let midiInputs = [];
+  let currentLocale = typeof init.locale === "string" && init.locale ? init.locale : "en";
+  let cardStrings = init.strings && typeof init.strings === "object" ? init.strings : {};
   const pendingRecords = new Map();
   let recordSeq = 0;
   let submitted = false;
@@ -92,6 +134,26 @@ function createApi(init, assets = { type: "", files: {} }) {
     mode: init.mode ?? "answer", // "answer" | "result" | "preview"
     answer: init.answer ?? null,
     result: init.result ?? null,
+    get locale() {
+      return currentLocale;
+    },
+    t(key, fallbackOrParams, maybeParams) {
+      const hasFallback = typeof fallbackOrParams === "string";
+      const fallback = hasFallback ? fallbackOrParams : key;
+      const params = hasFallback ? maybeParams : fallbackOrParams;
+      const entry = cardStrings?.[key];
+      if (entry !== undefined) {
+        const formatted = formatCardString(entry, currentLocale, params);
+        if (formatted != null) return formatted;
+      }
+      return formatCardString(fallback, currentLocale, params) ?? fallback;
+    },
+    _locale(locale, strings) {
+      if (typeof locale === "string" && locale) currentLocale = locale;
+      if (strings && typeof strings === "object") cardStrings = strings;
+      document.documentElement.lang = currentLocale === "en-XA" ? "en" : currentLocale;
+      applyCardI18n(api.root, api.t);
+    },
     /** Scheduler-computed progress for this card (`cards.sched_state`), replayed from its attempt log. */
     progress: init.progress ?? null,
     /** Called whenever `etude.record()` updates `etude.progress`. */
@@ -675,6 +737,7 @@ export function boot(main, templateHtml, assets) {
     if (msg.type === "init") {
       mediaPending = !!msg.mediaPending;
       applyTheme(msg.theme);
+      document.documentElement.lang = msg.locale === "en-XA" ? "en" : (msg.locale || "en");
       document.body.dataset.mode = msg.mode ?? "answer";
       const split = splitResultBlocks(templateHtml);
       blocks = split.blocks;
@@ -689,6 +752,7 @@ export function boot(main, templateHtml, assets) {
         el.setAttribute("data-autofocus", "");
       }
       api.root.replaceChildren(tpl.content);
+      applyCardI18n(api.root, api.t);
       watchCodeBlocks(api.root);
       const showResult = api._result;
       api._result = (result, opts = {}) => {
@@ -697,6 +761,7 @@ export function boot(main, templateHtml, assets) {
         const before = opts.morph !== false && api.morph !== false && !motionReduced() ? morphLeaves(api.root) : null;
         if (result?.preview) document.body.dataset.preview = "1";
         fillResultSlots({ ...api.view, ...(result?.key ?? {}), grade: result?.grade });
+        applyCardI18n(api.root, api.t);
         showResult(result);
         if (before && api.morph !== false) {
           const m = morph(before, api.root);
@@ -704,7 +769,10 @@ export function boot(main, templateHtml, assets) {
         }
       };
       if (msg.result?.preview) document.body.dataset.preview = "1";
-      if (msg.result) fillResultSlots({ ...api.view, ...(msg.result.key ?? {}), grade: msg.result.grade });
+      if (msg.result) {
+        fillResultSlots({ ...api.view, ...(msg.result.key ?? {}), grade: msg.result.grade });
+        applyCardI18n(api.root, api.t);
+      }
       if (msg.dock && api.mode === "answer") dock = installDock(api, send);
       try {
         await main(api);
@@ -725,6 +793,7 @@ export function boot(main, templateHtml, assets) {
     else if (msg.type === "result") api?._result(msg.result, { morph: msg.morph });
     else if (msg.type === "snapshot") send("snapshot", { req: msg.req, leaves: api && api.morph !== false && !motionReduced() ? serializeLeaves(morphLeaves(api.root)) : null });
     else if (msg.type === "theme") applyTheme(msg.theme);
+    else if (msg.type === "locale") api?._locale(msg.locale, msg.strings);
     else if (msg.type === "screen") api?._screen(msg.height);
     else if (msg.type === "focus") {
       if (!dock?.docked) focusCard(api?.root);

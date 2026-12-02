@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Markdown } from "@/components/markdown";
 import { RATING_LABEL, type ItemDetail } from "@/lib/api";
 import { EtudeImg } from "@/lib/local-url";
+import { fmtDateTime } from "@/lib/i18n";
 import { useNarrow } from "@/lib/device";
 import { cn } from "@/lib/utils";
 
@@ -229,7 +230,7 @@ export function HistoryPanel({ item }: { item: ItemDetail }) {
     ...item.attempts.map((a) => ({ kind: "attempt" as const, ts: a.ts, a })),
   ].sort((x, y) => y.ts.localeCompare(x.ts));
   const ago = (ts: string) => agoWords((now - new Date(ts).getTime()) / DAY);
-  const at = (ts: string) => new Date(ts).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  const at = (ts: string) => fmtDateTime(ts, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
   return (
     <div className="flex flex-col pb-6">
       {events.map((e, i) =>

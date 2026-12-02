@@ -10,8 +10,9 @@ import { Mark } from "@/components/phone-shell";
 import { api, type DeckNode, type InstalledCourseInfo, type Stats } from "@/lib/api";
 import { isIOSApp } from "@/lib/platform";
 import { cn } from "@/lib/utils";
+import { fmtDate, fmtNumber } from "@/lib/i18n";
 
-const plural = (n: number, w: string) => `${n.toLocaleString()} ${w}${n === 1 ? "" : "s"}`;
+const plural = (n: number, w: string) => `${fmtNumber(n)} ${w}${n === 1 ? "" : "s"}`;
 
 /** The decks, courses and today's numbers, reloaded when the window comes back into focus. */
 export function useLibrary() {
@@ -34,7 +35,7 @@ export function useLibrary() {
 }
 
 /** The date over the title, like "Thursday, Nov 5". */
-export const todayKicker = () => new Date().toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
+export const todayKicker = () => fmtDate(new Date(), { weekday: "long", month: "short", day: "numeric" });
 
 /** New, learning and due as marks with numbers, then a quiet note (subdecks, cards, or nothing due). */
 export function DeckCounts({ d, note, className }: { d: DeckNode; note?: string; className?: string }) {
@@ -52,7 +53,7 @@ export function DeckCounts({ d, note, className }: { d: DeckNode; note?: string;
       {items.map((i) => (
         <span key={i.kind} className={cn("inline-flex items-center gap-1 font-semibold", i.cls)} aria-label={`${i.v} ${i.label}`}>
           <Mark kind={i.kind} />
-          {i.v.toLocaleString()}
+          {fmtNumber(i.v)}
         </span>
       ))}
       {lead && <span>{lead}</span>}

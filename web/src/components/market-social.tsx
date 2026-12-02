@@ -8,6 +8,7 @@ import { Download, Flag, Loader2, MessageCircle, MoreHorizontal, Pencil, ThumbsD
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { fmtDateTime } from "@/lib/i18n";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ago, compact, social, type EntryCounts, type EntryStats, type MarketComment } from "@/lib/market-social";
@@ -237,7 +238,7 @@ function CommentList({ k, signedIn, onCount }: CommentsProps) {
               <div className="mk-c-main">
                 <div className="mk-c-head">
                   <b>{c.author}{c.mine && <em> · you</em>}</b>
-                  <time dateTime={c.created} title={new Date(c.created).toLocaleString()}>{ago(c.created)}{c.edited && " · edited"}</time>
+                  <time dateTime={c.created} title={fmtDateTime(c.created)}>{ago(c.created)}{c.edited && " · edited"}</time>
                   <CommentMenu c={c} signedIn={signedIn} onEdit={() => setEditing(c.id)} onDelete={() => void remove(c)} onReport={() => (signedIn ? setReporting(c) : signIn())} onBlock={() => (signedIn ? void block(c) : signIn())} />
                 </div>
                 {editing === c.id ? (

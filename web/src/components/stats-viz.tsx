@@ -3,6 +3,7 @@ import { useState } from "react";
 import { cssZoom } from "@/lib/pane-zoom";
 import { cn } from "@/lib/utils";
 import { ChartTip, recallFill, useWidth } from "@/components/stats-charts";
+import { fmtDate } from "@/lib/i18n";
 
 const spanWord = (t: number) => (t < 1 ? "today" : t < 1.5 ? "tomorrow" : t < 14 ? `${Math.round(t)} days` : t < 60 ? `${Math.round(t / 7)} weeks` : `${Math.round(t / 30)} months`);
 
@@ -145,7 +146,7 @@ export function ProgressChart({ points, better, unit, digits, height = 220 }: { 
     return s.reduce((a, b) => a + b, 0) / s.length;
   });
   const fmt = (v: number) => `${v.toFixed(digits)}${unit === "%" ? "%" : unit ? ` ${unit}` : ""}`;
-  const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const day = (iso: string) => fmtDate(iso, { month: "short", day: "numeric" });
   const tickDigits = step < 1 ? 1 : 0;
   return (
     <div ref={ref} className="stats-chart w-full">

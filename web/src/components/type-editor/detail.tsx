@@ -6,6 +6,7 @@ import { javascript } from "@codemirror/lang-javascript";
 import { html as htmlLang } from "@codemirror/lang-html";
 import { css as cssLang } from "@codemirror/lang-css";
 import { json as jsonLang } from "@codemirror/lang-json";
+import { fmtNumber } from "@/lib/i18n";
 import { oneDarkHighlightStyle } from "@codemirror/theme-one-dark";
 import { defaultHighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { EditorView } from "@codemirror/view";
@@ -26,7 +27,7 @@ import { loadSample, type Sample } from "./type-card";
 import { MoveDialog, leaf, type MoveTarget } from "./folders";
 import { NewTypeDialog } from "./dialogs";
 
-const fmtN = (n: number) => n.toLocaleString("en-US");
+const fmtN = (n: number) => fmtNumber(n);
 const plural = (n: number, one: string, many = one + "s") => `${fmtN(n)} ${n === 1 ? one : many}`;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const fmtDay = (iso: string) => {

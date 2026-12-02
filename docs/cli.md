@@ -447,6 +447,7 @@ These work on every command, before or after the command words.
   - [`sync second-factor`](#sync-second-factor) Finish a Sync sign-in with two-step sign-in on: the authenticator code, or a recovery code.
   - [`sync unlock`](#sync-unlock) Unlock the vault, or create one (with a Sync password: returns its recovery key once).
   - [`sync protect`](#sync-protect) Add a Sync password: the vault becomes end-to-end and the server forgets its key.
+  - [`sync password`](#sync-password) Change the Sync password.
   - [`sync unprotect`](#sync-unprotect) Remove the Sync password: the server keeps the vault key, so it's no longer end-to-end.
   - [`sync now`](#sync-now) Push pending encrypted changes and merge remote changes.
   - [`sync off`](#sync-off) Sign out and remove this device's saved Sync key; keep local content.
@@ -6270,6 +6271,31 @@ Output: { status, recoveryKey }
 
 ```sh
 etude sync protect < password-file
+```
+
+### etude sync password
+
+<a id="sync-password"></a>
+
+Change the Sync password.
+
+Reads two lines from stdin: the current Sync password (with --recovery, the recovery key instead) and the new one, 8 or more characters. The vault key is wrapped again with the new password; the recovery key, the other devices and what's already synced stay as they are, and nothing is encrypted again. Devices that are already unlocked keep syncing; new devices need the new password. On a Sync server, needs a sign-in within the last 10 minutes.
+
+```
+etude sync password [flags]
+```
+
+*writes*
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--recovery` | boolean | The first line is the recovery key instead of the current password. |
+
+Output: { status }
+
+```sh
+etude sync password < current-and-new
+etude sync password --recovery < recovery-key-and-new
 ```
 
 ### etude sync unprotect

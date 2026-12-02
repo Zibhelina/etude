@@ -21,7 +21,7 @@ import { hasWebPortal, storageNote, storeSource } from "@/lib/billing-ui";
 import { canShowPurchases, desktopApp, isNativeApp, storeSafeMessage } from "@/lib/platform";
 import { NATIVE_COPY } from "@/lib/native-copy";
 import { canBuyInApp, inAppCreditPackIds, inAppProductIds, storeSource as thisStore, STOREKIT_EVENT } from "@/lib/storekit";
-import { AppStoreCreditPacks, AppStoreManage, AppStorePlans } from "@/components/app-store-plans";
+import { AppStoreCreditPacks, AppStoreManage, SyncPlansPage } from "@/components/app-store-plans";
 
 const DEFAULT_SERVER = "https://sync.etude.study";
 
@@ -1194,7 +1194,7 @@ function ManagePlan({ st, onChanged }: { st: AccountStatus; onChanged(): Promise
   const purchases = canShowPurchases();
   const active = !!st.me?.sync.active;
   const appStore = !!st.offering?.billing && !purchases && canBuyInApp() && !!inAppProductIds(st.offering).length;
-  if (appStore && active && b?.source === thisStore()) return <AppStoreManage onChanged={onChanged} />;
+  if (appStore && active && b?.source === thisStore()) return <ChangeStorePlan st={st} onChanged={onChanged} />;
   if (!(st.offering?.billing && purchases && hasWebPortal(b))) return null;
   return (
     <Button
@@ -1220,6 +1220,40 @@ function ManagePlan({ st, onChanged }: { st: AccountStatus; onChanged(): Promise
     >
       {busy ? <Loader2 className="size-4 animate-spin" /> : <ExternalLink className="size-4" />} Change or manage plan
     </Button>
+  );
+}
+
+/** In the store apps, for a subscription from this store: Change plan opens the plans page; the rest is the store's own sheet. */
+function ChangeStorePlan({ st, onChanged }: { st: AccountStatus; onChanged(): Promise<void> }) {
+  const [open, setOpen] = useState(false);
+  const plan = st.vault?.plan ?? st.billing?.plan ?? st.me?.sync.plan;
+  const current: SyncTier = plan === "plus" || plan === "max" ? plan : "basic";
+  return (
+    <>
+      <Button size="sm" className="phone:h-10 h-8" onClick={() => setOpen(true)} data-change-plan>
+        Change plan
+      </Button>
+      <AppStoreManage onChanged={onChanged} />
+      <SyncPlansPage open={open} onOpenChange={setOpen} offering={st.offering} tiers={tiersFrom(st)} current={current} suggested={current} onActive={onChanged} />
+    </>
+  );
+}
+
+/** In the store apps, before Sync: what it is and one button; the plans are on their own page. */
+function StorePlansEntry({ st, tiers, suggested, onActive }: { st: AccountStatus; tiers: ReturnType<typeof tiersFrom>; suggested: SyncTier; onActive(): void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="flex flex-col gap-3" data-store-plans>
+      <p className="text-sm text-muted-foreground">
+        Your collection on every device, end-to-end encrypted, with monthly AI credits for grading, feedback and Ask Etude. {tiers.map((t) => `${t.name}: ${t.quotaLabel}`).join(", ")}.
+      </p>
+      <div>
+        <Button className="h-[52px] rounded-full px-7 text-base font-semibold" onClick={() => setOpen(true)} data-see-plans>
+          See plans
+        </Button>
+      </div>
+      <SyncPlansPage open={open} onOpenChange={setOpen} offering={st.offering} tiers={tiers} current={null} suggested={suggested} onActive={onActive} />
+    </div>
   );
 }
 
@@ -1279,7 +1313,7 @@ function PlanChooser({ st, onActive, onRefresh }: { st: AccountStatus; onActive(
     };
   }, [waiting, onActive]);
 
-  if (appStore) return <AppStorePlans productIds={storeIds} onActive={onActive} />;
+  if (appStore) return <StorePlansEntry st={st} tiers={tiers} suggested={suggestedTier} onActive={onActive} />;
   if (!purchases)
     return (
       <div className="flex flex-col gap-3">

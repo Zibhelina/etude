@@ -260,7 +260,12 @@ test("changing the Sync password: the current one or the recovery key proves it;
 
 test("changing the Sync password of a shared folder vault, and from the CLI", async (t) => {
   const dir = mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), "sync-chpw-folder-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  // One cleanup: close the collection, then remove the folder (Windows can't delete open files).
+  let other: Etude | null = null;
+  t.after(() => {
+    other?.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
   const env = { ...process.env, ETUDE_HOME: join(dir, "home"), ETUDE_TELEMETRY: "0" };
   const cli = async (argv: string[], stdin = "") => {
     let out = "";
@@ -277,8 +282,7 @@ test("changing the Sync password of a shared folder vault, and from the CLI", as
   const viaRecovery = await cli(["sync", "password", "--recovery"], `${made.json.recoveryKey}\nanother long one\n`);
   assert.equal(viaRecovery.code, 0, viaRecovery.err);
 
-  const other = await Etude.open(join(dir, "other.db"), { home: join(dir, "other") });
-  t.after(() => other.close());
+  other = await Etude.open(join(dir, "other.db"), { home: join(dir, "other") });
   const s = syncFor(other);
   s.setup({ folder: join(dir, "shared") });
   await assert.rejects(s.unlock({ password: "staple battery horse" }));

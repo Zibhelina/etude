@@ -96,6 +96,7 @@ test("presets come from Anki deck configs", async () => {
   assert.equal(preset.config.maximumInterval, 365);
   assert.equal(preset.config.desiredRetention, 0.85);
   assert.equal(preset.config.burySiblings, false);
+  assert.equal(preset.config.buryReviewSiblings, false);
   // Decks on that config use it.
   assert.equal(e.deck("Geo::Capitals").presetId, "anki-exam-cram");
   assert.equal(e.deck("Geo::Capitals").resolved.learningSteps.length, 3);

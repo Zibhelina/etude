@@ -198,8 +198,10 @@ export interface PresetConfig {
   autoRate: { good: number; hard: number };
   /** After grading, apply the suggested rating without waiting for confirmation. */
   autoApply: boolean;
-  /** Hide a card's siblings (other faces of the same item) until tomorrow once one is reviewed. */
+  /** Once a card is reviewed, hide its new siblings (other faces of the same item) until tomorrow. */
   burySiblings: boolean;
+  /** The same for siblings in review. */
+  buryReviewSiblings: boolean;
   /** "watch": a tour deck. Every card is shown once with an example answer and nothing is scheduled. */
   mode: "study" | "watch";
   /** Own deck home ("queue" default, "catalog", `{ type }`, or custom template). Never inherited from parent decks. */
@@ -264,6 +266,7 @@ export const DEFAULT_PRESET: PresetConfig = {
   autoRate: { good: 0.95, hard: 0.5 },
   autoApply: false,
   burySiblings: true,
+  buryReviewSiblings: false,
   mode: "study",
   scheduler: "fsrs",
   schedulerOptions: {},

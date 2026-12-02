@@ -42,7 +42,8 @@ const LABELS: Record<Key, string> = {
   deadlineMargin: "Deadline margin",
   autoRate: "Auto-rating thresholds",
   autoApply: "Apply suggested rating",
-  burySiblings: "Bury siblings",
+  burySiblings: "Bury new siblings",
+  buryReviewSiblings: "Bury review siblings",
   mode: "Mode",
   home: "Deck home",
   scheduler: "Schedule with",
@@ -490,7 +491,8 @@ export function DeckOptions({ deck, decks, presets, onChanged }: { deck: DeckFul
           <ChoiceSelect value={value("mode")} onChange={(v) => set("mode", v as PresetConfig["mode"])} options={[["study", "Study"], ["watch", "Watch (a tour)"]]} ariaLabel="Mode" />,
           "Watch makes the deck a tour: every card can show an example answer, nothing is scheduled, and its cards stay out of study sessions.",
         )}
-        {row("burySiblings", <Switch checked={value("burySiblings")} onCheckedChange={(v) => set("burySiblings", v)} aria-label="Bury siblings" />, "After you study one face of an item, hide its other new faces until tomorrow.", { inline: true })}
+        {row("burySiblings", <Switch checked={value("burySiblings")} onCheckedChange={(v) => set("burySiblings", v)} aria-label="Bury new siblings" />, "After you study one face of an item, hide its other new faces until tomorrow.", { inline: true })}
+        {row("buryReviewSiblings", <Switch checked={value("buryReviewSiblings")} onCheckedChange={(v) => set("buryReviewSiblings", v)} aria-label="Bury review siblings" />, "The same for its faces due for review.", { inline: true })}
       </Group>
 
       <Group title="Adaptive" description="Fit the work to how you're doing. Off: the deck works as built.">

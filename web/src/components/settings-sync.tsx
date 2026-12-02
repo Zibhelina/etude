@@ -7,6 +7,7 @@ import { Check, CircleAlert, Copy, ExternalLink, Loader2, LogOut, RefreshCw } fr
 import { toast } from "sonner";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Block, Field, Section } from "@/components/settings-ui";
@@ -1070,6 +1071,7 @@ function tiersFrom(st: AccountStatus) {
 function PlanRows({ st, onChanged }: { st: AccountStatus; onChanged(): Promise<void> }) {
   const [buyingPack, setBuyingPack] = useState<CreditPackId | null>(null);
   const [openingPortal, setOpeningPortal] = useState(false);
+  const [choosing, setChoosing] = useState(false);
   const b = st.billing;
   const active = !!st.me?.sync.active;
   const reason = st.me?.sync.reason ?? "none";
@@ -1127,6 +1129,31 @@ function PlanRows({ st, onChanged }: { st: AccountStatus; onChanged(): Promise<v
             <button type="button" className="text-xs text-foreground underline underline-offset-2 hover:opacity-80 disabled:opacity-50" disabled={openingPortal} onClick={() => void openPortal()}>
               {openingPortal ? "Opening…" : "Change plan"}
             </button>
+          </>
+        )}
+        {/* Sync turned on without a website subscription (by hand, or by a test plan): no portal, so the plans themselves. */}
+        {!canPortal && purchases && active && !!st.offering?.billing && !storeSource(b) && (
+          <>
+            {" · "}
+            <button type="button" className="text-xs text-foreground underline underline-offset-2 hover:opacity-80" onClick={() => setChoosing(true)} data-change-plan>
+              Change plan
+            </button>
+            <Dialog open={choosing} onOpenChange={setChoosing}>
+              <DialogContent className="sm:max-w-2xl">
+                <DialogHeader>
+                  <DialogTitle>Change plan</DialogTitle>
+                  <DialogDescription>Sync on this account isn't billed through a subscription yet. Pick a plan to subscribe; the checkout opens in your browser.</DialogDescription>
+                </DialogHeader>
+                <PlanChooser
+                  st={st}
+                  onActive={() => {
+                    setChoosing(false);
+                    void onChanged();
+                  }}
+                  onRefresh={onChanged}
+                />
+              </DialogContent>
+            </Dialog>
           </>
         )}
         {purchases && active && storeSource(b) && <span className="block text-xs text-muted-foreground" data-store-source={b!.source}>{storeSource(b)}</span>}

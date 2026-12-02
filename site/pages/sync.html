@@ -1,12 +1,12 @@
 <!--
 title: Etude Sync
-description: Etude Sync keeps your collection the same on your phone and your computers. End-to-end encrypted plans with 2 GB, 20 GB, or 100 GB plus monthly Etude AI credits, starting at US$5/month or US$40/year. Self-hosting is free.
+description: Etude Sync keeps your collection the same on your phone and your computers. Encrypted plans, end-to-end with a Sync password, with 2 GB, 20 GB, or 100 GB plus monthly Etude AI credits, starting at US$5/month or US$40/year. Self-hosting is free.
 -->
 <section class="pg-hero">
   <div class="wrap">
     <p class="opus fade-up">Sync <span>one collection, every device</span></p>
     <h1 class="fade-up" style="animation-delay:.1s">Practice on your phone. Pick up on your&nbsp;desk.</h1>
-    <p class="lede fade-up" style="animation-delay:.2s">Etude Sync keeps your decks, cards, reviews and media the same on every device you use. It's end-to-end encrypted: your collection is locked on your device before it leaves, and only your devices hold the key.</p>
+    <p class="lede fade-up" style="animation-delay:.2s">Etude Sync keeps your decks, cards, reviews and media the same on every device you use. With a Sync password it's end-to-end encrypted: your collection is locked on your device before it leaves, and only your devices hold the key.</p>
     <div class="hero-cta fade-up" style="animation-delay:.3s">
       <a class="btn btn-primary btn-lg" href="#plans">See the plans</a>
       <a class="textlink" href="#self-host">Or run your own server for free <span aria-hidden="true">→</span></a>
@@ -39,6 +39,7 @@ description: Etude Sync keeps your collection the same on your phone and your co
       <p>When you set up Sync, your device makes a random key. Everything that leaves the device is locked with it first: card text, answers, reviews, images, even deck names. Our server only ever receives the locked copy.</p>
       <p>The key itself never reaches us. To let your other devices open it, Etude locks the key again with your <b>Sync password</b>, and once more with a <b>recovery key</b> that you write down. A new phone downloads the locked key and opens it with your password. We don't have the password, so we can't open it, and neither can anyone who breaks into the server or asks us for your data.</p>
       <p>Signing in to your account (with a link sent to your email, or a passkey) only proves who you are. Unlocking your collection is a separate step that happens on your device.</p>
+      <p><b>Or sync without a password.</b> If you'd rather not keep one, the server can keep the key for you, locked with a key only it holds, and hand it to your devices after you sign in. Everything still travels and rests encrypted, but it's no longer end-to-end: we could read your collection, and so could anyone who gets into your email. You can add a password later in Settings → Sync, and the server's copy of the key is deleted in the same step.</p>
       <p class="fineprint">What the server does see: your email address, how much you store, and when your devices upload. The details are in the <a href="privacy">Privacy Policy</a>. The scheme is AES-256-GCM, with the password stretched by Argon2id.</p>
     </div>
   </div>
@@ -108,7 +109,7 @@ description: Etude Sync keeps your collection the same on your phone and your co
     <div class="faq">
       <details>
         <summary>What if I forget my Sync password?</summary>
-        <p>Use your recovery key. Etude shows it once, when you set up Sync, and asks you to save it: on paper, in a password manager, anywhere safe. With the recovery key you can open your collection on a new device and choose a new password. We can't reset either for you, because we never have them. If you lose both, the copy on our server can't be opened by anyone, but the collections on your devices are untouched and you can set Sync up again from one of them.</p>
+        <p>Use your recovery key. Etude shows it once, when you set up Sync, and asks you to save it: on paper, in a password manager, anywhere safe. With the recovery key you can open your collection on a new device and choose a new password in Settings → Sync. We can't reset either for you, because we never have them. If you lose both, the copy on our server can't be opened by anyone, but the collections on your devices are untouched and you can set Sync up again from one of them.</p>
       </details>
       <details>
         <summary>What happens if I cancel?</summary>

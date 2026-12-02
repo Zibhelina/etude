@@ -1,7 +1,7 @@
 ---
 title: Terms of Service
 description: The terms for Etude's online services: accounts, Sync and the paid Market.
-last-updated: 2026-11-27
+last-updated: 2026-12-02
 ---
 
 # Terms of Service
@@ -27,8 +27,9 @@ You need to be at least 13 years old. If you're under the age of majority where 
 
 Etude Sync keeps your collection in step across your devices.
 
-- **End-to-end encryption.** Your collection is encrypted on your device before it's uploaded, with a key that we never receive. We store data we can't read.
-- **Your Sync password and recovery key are your responsibility.** We can't reset them, and we can't recover your synced data without one of them. If you lose both, the copy on our server is unreadable for good. The copies on your devices are not affected.
+- **With a Sync password, end-to-end encryption.** Your collection is encrypted on your device before it's uploaded, with a key that we never receive. We store data we can't read.
+- **Without a Sync password, we keep the key.** If you choose to sync without a password, our server keeps your collection's key, itself encrypted with a key only the server holds, and gives it to your devices after you sign in. Your collection is still encrypted on your device and stored encrypted, but it isn't end-to-end: Etude could read it, we could be required to hand it over in response to a valid legal demand, and anyone who takes over your email account could sign in and see it. You can add or remove the password at any time in Settings → Sync.
+- **Your Sync password and recovery key are your responsibility.** We can't reset them, and we can't recover your synced data without one of them. If you lose both, the copy on our server is unreadable for good. The copies on your devices are not affected. You can change the password in Settings → Sync with the current one or the recovery key.
 - **Plans and price.** On the website, Etude Sync is offered in three tiers, each with encrypted storage and monthly Etude AI credits: **Basic** (US$5/month or US$40/year; 2 GB, 5,000 credits/month), **Plus** (US$10/month or US$80/year; 20 GB, 20,000 credits/month), and **Max** (US$20/month or US$160/year; 100 GB, 60,000 credits/month), plus any tax. In the iPhone and iPad app, the price is the one the App Store shows you before you subscribe, and in the Android app the one Google Play shows you. Prices can change; we'll tell you by email at least 30 days before a change affects your renewal.
 - **Prepaid AI credit packs.** Any signed-in account (free or paid) can also buy one-time prepaid AI credit packs: **10,000 credits** (US$5 on the website) or **50,000 credits** (US$20 on the website), or at the localized price shown by the App Store or Google Play. Prepaid credits do not expire and are used after your monthly credit quota.
 - **Bought on the website, payments are handled by Polar** (Polar Software Inc.), which acts as the merchant of record: Polar sells you the subscription, charges your card, collects tax and issues your receipt, under its own terms and privacy policy. Etude never sees your card number.
@@ -69,7 +70,7 @@ We may remove content or suspend accounts that break these rules. Where it's rea
 
 ## 6. Your content
 
-Your decks, cards, reviews and media are yours. Because Sync is end-to-end encrypted, we can't read them and claim no rights to them.
+Your decks, cards, reviews and media are yours, and we claim no rights to them. With a Sync password, Sync is end-to-end encrypted and we can't read them.
 
 For decks you publish to the Market, you grant Etude a worldwide, non-exclusive license to host, copy, display, review and distribute them to users for as long as they're listed (and, for paid decks, to buyers who already bought them, after that). Creator Terms say more.
 

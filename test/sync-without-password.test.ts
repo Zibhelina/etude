@@ -205,6 +205,69 @@ test("CLI: `sync unlock` with no stdin starts without a password; `sync unprotec
   assert.equal((await cli(["sync", "unprotect", "--yes"])).json.status.mode, "server");
 });
 
-test("the in-app assistant can't add or remove the Sync password", () => {
-  assert.ok(AGENT_DENY.includes("sync protect") && AGENT_DENY.includes("sync unprotect"));
+test("the in-app assistant can't add, change or remove the Sync password", () => {
+  assert.ok(AGENT_DENY.includes("sync protect") && AGENT_DENY.includes("sync unprotect") && AGENT_DENY.includes("sync password"));
+});
+
+test("changing the Sync password: the current one or the recovery key proves it; new devices need the new one, the recovery key keeps working", async (t) => {
+  const dir = mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), "sync-chpw-"));
+  const c = cloud({ keepsKeys: false });
+  const url = await c.start();
+  const track = cleanup(t, dir, c);
+  const laptop = await device(dir, "laptop", url);
+  track(laptop.e);
+  const made = await laptop.s.unlock({ password: "correct horse battery" });
+  const recoveryKey = made.recoveryKey!;
+  laptop.e.importPack(pack("Physics"));
+  await laptop.s.now();
+  const recoverySlot = JSON.stringify(c.keys?.recovery);
+
+  await assert.rejects(laptop.s.changePassword({ current: "nope nope nope", password: "staple battery horse" }), /current Sync password is wrong/);
+  await assert.rejects(laptop.s.changePassword({ current: "correct horse battery", password: "short" }), /at least 8 characters/);
+  await assert.rejects(laptop.s.changePassword({ password: "staple battery horse" }), /current Sync password or the recovery key/);
+  const changed = await laptop.s.changePassword({ current: "correct horse battery", password: "staple battery horse" });
+  assert.equal(changed.status.mode, "password");
+  assert.equal(JSON.stringify(c.keys?.recovery), recoverySlot, "the recovery key is the same");
+
+  const tablet = await device(dir, "tablet", url);
+  track(tablet.e);
+  await assert.rejects(tablet.s.unlock({ password: "correct horse battery" }), "the old password no longer opens the vault");
+  assert.equal((await tablet.s.unlock({ password: "staple battery horse" })).status.unlocked, true);
+  await tablet.s.now();
+  assert.ok(tablet.e.db.get("SELECT 1 FROM decks WHERE name = 'Physics'"), "the collection opens with the new password");
+
+  await assert.rejects(tablet.s.changePassword({ recovery: "0000-0000", password: "another long one" }), /recovery key doesn't open this vault/);
+  await tablet.s.changePassword({ recovery: recoveryKey, password: "another long one" });
+  const phone = await device(dir, "phone", url);
+  track(phone.e);
+  assert.equal((await phone.s.unlock({ password: "another long one" })).status.unlocked, true, "forgot it: the recovery key sets a new one");
+  await laptop.s.now();
+  assert.equal(laptop.s.status().unlocked, true, "a device already unlocked keeps syncing");
+});
+
+test("changing the Sync password of a shared folder vault, and from the CLI", async (t) => {
+  const dir = mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), "sync-chpw-folder-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const env = { ...process.env, ETUDE_HOME: join(dir, "home"), ETUDE_TELEMETRY: "0" };
+  const cli = async (argv: string[], stdin = "") => {
+    let out = "";
+    let err = "";
+    const code = await run(argv, { stdout: (s: string) => (out += s), stderr: (s: string) => (err += s), stdin: () => stdin, isTTY: false, env });
+    return { code, json: out ? JSON.parse(out) : null, err };
+  };
+  assert.equal((await cli(["sync", "setup", "--folder", join(dir, "shared")])).code, 0);
+  const made = await cli(["sync", "unlock"], "correct horse battery\n");
+  assert.equal(made.code, 0, made.err);
+  assert.notEqual((await cli(["sync", "password"], "correct horse battery\n")).code, 0, "needs both lines");
+  const changed = await cli(["sync", "password"], "correct horse battery\nstaple battery horse\n");
+  assert.equal(changed.code, 0, changed.err);
+  const viaRecovery = await cli(["sync", "password", "--recovery"], `${made.json.recoveryKey}\nanother long one\n`);
+  assert.equal(viaRecovery.code, 0, viaRecovery.err);
+
+  const other = await Etude.open(join(dir, "other.db"), { home: join(dir, "other") });
+  t.after(() => other.close());
+  const s = syncFor(other);
+  s.setup({ folder: join(dir, "shared") });
+  await assert.rejects(s.unlock({ password: "staple battery horse" }));
+  assert.equal((await s.unlock({ password: "another long one" })).status.unlocked, true);
 });

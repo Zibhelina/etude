@@ -13,6 +13,7 @@ export function syncRoutes(app:Hono,e:Etude) {
   app.post("/api/sync/unlock",async c=>c.json(await s.unlock(await body(c))));
   app.post("/api/sync/protect",async c=>c.json(await s.protect((await body(c)).password)));
   app.post("/api/sync/unprotect",async c=>c.json(await s.unprotect()));
+  app.post("/api/sync/password",async c=>{const b=await body(c);const str=(v:unknown)=>typeof v==="string"&&v?v:undefined;return c.json(await s.changePassword({current:str(b.current),recovery:str(b.recovery),password:typeof b.password==="string"?b.password:""}));});
   app.post("/api/sync/auto",async c=>{const b=await body(c);await s.auto({pendingOnly:!!b?.pendingOnly});
     // Bought decks refunded or disputed get locked here too (at most every 30 minutes), not only when the Market opens.
     void accountFor(e).reconcilePurchases().catch(()=>{});

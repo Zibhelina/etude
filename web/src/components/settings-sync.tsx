@@ -89,7 +89,7 @@ export function SyncSection() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   // Set when the server asks for a fresh sign-in, with what it was for.
-  const [reauth, setReauth] = useState<false | "unlock" | "protect" | "unprotect">(false);
+  const [reauth, setReauth] = useState<false | "unlock" | "protect" | "unprotect" | "password">(false);
 
   const [server, setServer] = useState(DEFAULT_SERVER);
   const [folder, setFolder] = useState("");
@@ -110,6 +110,9 @@ export function SyncSection() {
   const [withPassword, setWithPassword] = useState(false);
   // Ready: the form that adds a Sync password, and the dialog that removes it.
   const [protecting, setProtecting] = useState(false);
+  const [changingPassword, setChangingPassword] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [withRecovery, setWithRecovery] = useState(false);
   const [confirmUnprotect, setConfirmUnprotect] = useState(false);
   const [recoveryFor, setRecoveryFor] = useState<"setup" | "protect">("setup");
   const [advanced, setAdvanced] = useState(false);
@@ -218,7 +221,7 @@ export function SyncSection() {
     try {
       return await fn();
     } catch (e) {
-      if ((name === "unlock" || name === "protect" || name === "unprotect") && e instanceof AccountApiError && e.code === "reauth_required") {
+      if ((name === "unlock" || name === "protect" || name === "unprotect" || name === "password") && e instanceof AccountApiError && e.code === "reauth_required") {
         setReauth(name);
         setCodeSent(false);
         setEmail(status?.email ?? acct?.email ?? "");
@@ -373,6 +376,33 @@ export function SyncSection() {
     }
   };
 
+  /** Changes the Sync password: the current one (or the recovery key) proves it, and the vault key is wrapped again. */
+  const changePassword = async () => {
+    if (busy) return;
+    if (!currentPassword) {
+      setError(withRecovery ? "Enter your recovery key." : "Enter your current Sync password.");
+      return;
+    }
+    if (password.length < 8) {
+      setError("Use at least 8 characters for the new password.");
+      return;
+    }
+    if (password !== confirm) {
+      setError("The new passwords don't match.");
+      return;
+    }
+    const r = await withBusy("password", () => callSync<UnlockResponse>("POST", "/api/sync/password", withRecovery ? { recovery: currentPassword, password } : { current: currentPassword, password }));
+    // Kept on failure, so signing in again (or fixing a typo) doesn't mean typing it all again.
+    if (!r) return;
+    setCurrentPassword("");
+    setPassword("");
+    setConfirm("");
+    setWithRecovery(false);
+    setChangingPassword(false);
+    setStatus(r.status);
+    toast.success("Sync password changed", { description: "New devices need the new password. Your recovery key still works." });
+  };
+
   /** Removes the Sync password: the server keeps the vault key again. */
   const unprotect = async () => {
     if (busy) return;
@@ -469,7 +499,7 @@ export function SyncSection() {
   const noPasswordStart = newVault && !!status?.passwordOptional && !withPassword;
   const endToEnd = status?.mode === "password";
   // While signing in again to add or remove the password, the setup steps don't apply.
-  const changing = reauth === "protect" || reauth === "unprotect";
+  const changing = reauth === "protect" || reauth === "unprotect" || reauth === "password";
   const syncing = !!status && (status.busy || busy === "now");
   // One notice: this form's own error first, then the last sync run's. None while a new run is going.
   // A run that failed for want of a plan says so until the next run; once the plan is active that's stale.
@@ -558,7 +588,7 @@ export function SyncSection() {
                 title={reauth ? "Confirm it's you" : "Turn on Etude Sync"}
                 lead={
                   changing
-                    ? `Sign in again to ${reauth === "protect" ? "add" : "remove"} the Sync password.`
+                    ? `Sign in again to ${reauth === "protect" ? "add" : reauth === "password" ? "change" : "remove"} the Sync password.`
                     : reauth
                       ? (serverVault ? "Sign in again to start syncing on this device." : "Sign in again before unlocking sync. Then enter your sync password or recovery key.")
                       : status.configured && status.kind === "cloud" && status.server && status.server !== DEFAULT_SERVER
@@ -852,7 +882,7 @@ export function SyncSection() {
               <span className={cn("size-2 shrink-0 rounded-full", syncing ? "animate-pulse bg-highlight" : problem || (cloud && billingOn && acct && !planActive) ? "bg-destructive" : "bg-success")} />
               <h3 className="text-[15px] font-semibold">{cloud && billingOn && acct && !planActive ? "Sync is off for this account" : stateLabel}</h3>
             </div>
-            {problem && !protecting && <Notice>{problem}</Notice>}
+            {problem && !protecting && !changingPassword && <Notice>{problem}</Notice>}
             {syncing && status.progress && <ProgressRow p={status.progress} />}
             {!syncing && status.media?.active && (
               <div className="flex flex-col gap-1.5" data-sync-media="active">
@@ -906,6 +936,20 @@ export function SyncSection() {
                         {endToEnd ? "Remove the Sync password" : "Add a Sync password"}
                       </button>
                     )}
+                    {endToEnd && !protecting && !changingPassword && (
+                      <button
+                        type="button"
+                        className="mt-1 block text-xs underline underline-offset-2 hover:text-foreground disabled:opacity-60"
+                        disabled={!!busy || status.busy}
+                        onClick={() => {
+                          setChangingPassword(true);
+                          setError(null);
+                        }}
+                        data-change-sync-password
+                      >
+                        Change the Sync password
+                      </button>
+                    )}
                   </dd>
                 </>
               )}
@@ -919,6 +963,66 @@ export function SyncSection() {
               )}
             </dl>
             {cloud && billingOn && acct && !planActive && <PlanChooser st={acct} onActive={afterPlan} onRefresh={loadAccount} />}
+            {changingPassword && (
+              <form
+                className="flex flex-col gap-4 border-t pt-4"
+                data-sync-step="password"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void changePassword();
+                }}
+              >
+                <StepTitle title="Change the Sync password" lead="Devices that are already syncing keep going. New devices will need the new password, and your recovery key keeps working." />
+                <div className="flex flex-col gap-1.5">
+                  <TextInput
+                    label={withRecovery ? "Recovery key" : "Current Sync password"}
+                    type={withRecovery ? "text" : "password"}
+                    mono={withRecovery}
+                    value={currentPassword}
+                    onChange={setCurrentPassword}
+                    autoComplete={withRecovery ? "off" : "current-password"}
+                    placeholder={withRecovery ? "Your recovery key" : undefined}
+                  />
+                  <button
+                    type="button"
+                    className="self-start text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
+                    onClick={() => {
+                      setWithRecovery(!withRecovery);
+                      setCurrentPassword("");
+                      setError(null);
+                    }}
+                  >
+                    {withRecovery ? "Use the current password instead" : "Forgot it? Use the recovery key"}
+                  </button>
+                </div>
+                <TextInput label="New Sync password" type="password" value={password} onChange={setPassword} autoComplete="new-password" hint="At least 8 characters." />
+                <TextInput label="Confirm new password" type="password" value={confirm} onChange={setConfirm} autoComplete="new-password" />
+                {error && <Notice>{storeSafeMessage(error)}</Notice>}
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button type="submit" size="sm" className="phone:h-10 gap-1.5 h-8" disabled={!!busy}>
+                    {busy === "password" && <Loader2 className="size-4 animate-spin" />}
+                    Change password
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="phone:h-10 h-8"
+                    disabled={!!busy}
+                    onClick={() => {
+                      setChangingPassword(false);
+                      setCurrentPassword("");
+                      setPassword("");
+                      setConfirm("");
+                      setWithRecovery(false);
+                      setError(null);
+                    }}
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              </form>
+            )}
             {protecting && (
               <form
                 className="flex flex-col gap-4 border-t pt-4"

@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { dirname, join, resolve, sep } from "node:path";
 import type { Etude } from "../engine.ts";
 import { bootstrap, drain, install, localEvent, receive, rowFor, rows, type Change } from "./log.ts";
-import { createVault, decryptBlob, decryptEvent, decryptSnapshotPart, encryptBlob, encryptEvent, encryptSnapshotPart, fromB64, generateVaultKey, protectVault, randomBytes, sha256Hex, syncKeys, toB64, unwrapWithPassword, unwrapWithRecovery, type SyncKeys } from "./crypto.ts";
+import { changePassword as rewrapPassword, createVault, decryptBlob, decryptEvent, decryptSnapshotPart, encryptBlob, encryptEvent, encryptSnapshotPart, fromB64, generateVaultKey, protectVault, randomBytes, sha256Hex, syncKeys, toB64, unwrapWithPassword, unwrapWithRecovery, type SyncKeys } from "./crypto.ts";
 import { CloudTransport, FolderTransport, type Transport } from "./transport.ts";
 import { projectChanges, projectionPending } from "./project.ts";
 import { finishSnapshot, mergeSnapshotPart, PART_REGISTERS, snapshotParts } from "./snapshot.ts";
@@ -245,6 +245,26 @@ export class SyncClient {
     if(!(await transport.keepsKeys()))throw new Error("this server can't keep vault keys, so Sync here needs a password");
     await transport.putServerKey(vk,found.etag);
     this.set("config",{...this.config(),mode:"server"});
+    return {status:this.status()};
+  }
+  /**
+   * Changes the Sync password. The current password (or the recovery key) proves it; the vault key is wrapped again
+   * with the new one, so the recovery key, the other devices and everything already synced stay as they are.
+   */
+  async changePassword(input:{current?:string;recovery?:string;password:string}) {
+    if(!input.password || input.password.length<8)throw new Error("use at least 8 characters for the new Sync password");
+    const transport=this.transport();const found=await transport.keys();
+    if(!found)throw new Error("this vault has no keys yet; start Sync first");
+    if(found.keys.server || !found.keys.password)throw new Error("this vault has no Sync password to change; add one instead");
+    let vk:Uint8Array;
+    if(input.recovery) {
+      if(!found.keys.recovery)throw new Error("this vault has no recovery key");
+      vk=await unwrapWithRecovery(found.keys.recovery,input.recovery).catch(()=>{throw new Error("that recovery key doesn't open this vault");});
+    } else if(input.current) vk=await unwrapWithPassword(found.keys.password,input.current).catch(()=>{throw new Error("the current Sync password is wrong");});
+    else throw new Error("enter the current Sync password or the recovery key");
+    const old=this.meta<string|null>("vault",null);
+    if(old && old!==(await sha256Hex(vk)))throw new Error("this collection belongs to another vault");
+    await transport.putKeys(await rewrapPassword(found.keys,vk,input.password),found.etag);
     return {status:this.status()};
   }
   async off() {if(this.active)await this.active.catch(()=>{});await this.stopMedia();const c=this.config();if(c?.kind==="cloud" && this.secrets().token && accountFor(this.e).token()!==this.secrets().token) { try { await (this.transport() as CloudTransport).json("/v1/auth/logout",{}); } catch { this.error="Signed out locally. This device could not be revoked on the server while offline."; } } if(c)this.set("config",{...c,enabled:false});if(this.initialized())rmSync(this.secretFile(),{force:true});return this.status();}

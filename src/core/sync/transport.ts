@@ -41,9 +41,13 @@ export class FolderTransport implements Transport {
     const file=join(this.folder,"keys.json");
     return existsSync(file) ? {keys:JSON.parse(readFileSync(file,"utf8")),etag:"1"} : null;
   }
+  /** A new vault's keys are written once (wx); with the etag from keys(), they replace the old ones in one rename (a new password). */
   async putKeys(keys:VaultKeys,etag?:string) {
-    if (etag) throw new Error("folder password rotation is not available");
-    writeFileSync(join(this.folder,"keys.json"),JSON.stringify(keys),{flag:"wx",mode:0o600});
+    const file=join(this.folder,"keys.json");
+    if (!etag) return writeFileSync(file,JSON.stringify(keys),{flag:"wx",mode:0o600});
+    const tmp=`${file}.${this.device}.tmp`;
+    writeFileSync(tmp,JSON.stringify(keys),{mode:0o600});
+    renameSync(tmp,file);
   }
   async push(events:WireEvent[]) {
     const dir=join(this.folder,"events",this.device);

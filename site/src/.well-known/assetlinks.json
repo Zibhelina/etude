@@ -4,7 +4,7 @@
     "target": {
       "namespace": "android_app",
       "package_name": "study.etude.app",
-      "sha256_cert_fingerprints": ["SHA256_FINGERPRINT"]
+      "sha256_cert_fingerprints": ["61:15:1D:ED:78:C5:83:D0:B4:E5:DF:8B:FE:83:3B:DC:A6:26:04:95:01:9D:8C:36:04:76:C7:25:2A:FD:8A:07"]
     }
   }
 ]

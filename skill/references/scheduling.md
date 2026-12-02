@@ -39,7 +39,8 @@ etude deck show "Networks::Week 1"   # resolved, inherited, presetBase, own conf
 | `deadlineMargin` | 12 | hours before the deadline that nothing may be due after |
 | `autoRate.good` / `autoRate.hard` | 0.95 / 0.5 | score thresholds for the suggested rating |
 | `autoApply` | false | the app applies the suggested rating without asking |
-| `burySiblings` | true | other faces of the same item wait until tomorrow |
+| `burySiblings` | true | once a card is reviewed, the item's other new faces wait until tomorrow |
+| `buryReviewSiblings` | false | the same for its faces due for review |
 | `enableFuzz`, `enableShortTerm`, `weights` | | FSRS-6 options |
 | `adaptiveChallenge` | false | card types get a `learner` argument and pick variants by goal: clearest when new, usual difficulty when FSRS measures memory and for placement probes and quick checks on any scheduler |
 | `adaptivePace` | false | each day's new-card limit follows how well last week's young cards held (against `desiredRetention`; on a scheduler without a memory model, against `targetSuccess`) and the study time; placement probes and quick checks aren't new cards and don't count |

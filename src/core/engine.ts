@@ -3698,9 +3698,11 @@ export class Etude {
         );
       }
       if (!opts.practice) {
-        if (cfg.burySiblings) {
+        // Learning siblings are never buried: their steps are under a day (a longer step makes the card a review).
+        const states = [cfg.burySiblings && 0, cfg.buryReviewSiblings && 2].filter((s) => s !== false);
+        if (states.length) {
           const tomorrow = new Date(this.dayStart(t).getTime() + 86400_000);
-          this.db.run("UPDATE cards SET buried_until = ? WHERE item_id = ? AND id != ? AND state = 0", iso(tomorrow), c.item_id, cardId);
+          this.db.run(`UPDATE cards SET buried_until = ? WHERE item_id = ? AND id != ? AND state IN (${states.join(", ")})`, iso(tomorrow), c.item_id, cardId);
         }
       }
       const rid = Number(

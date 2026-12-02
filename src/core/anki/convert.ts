@@ -515,7 +515,8 @@ function presetConfig(cfg: AnkiDeckConfig | undefined): Partial<PresetConfig> {
     newPerDay: cfg.newPerDay,
     reviewsPerDay: cfg.reviewsPerDay,
     maximumInterval: cfg.maximumInterval,
-    burySiblings: cfg.buryNew || cfg.buryReviews,
+    burySiblings: cfg.buryNew,
+    buryReviewSiblings: cfg.buryReviews,
   };
   if (out.learningSteps && !out.learningSteps.length) delete out.learningSteps;
   if (out.relearningSteps && !out.relearningSteps.length) delete out.relearningSteps;

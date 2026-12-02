@@ -41,6 +41,7 @@ export interface PresetConfig {
   autoRate: { good: number; hard: number };
   autoApply: boolean;
   burySiblings: boolean;
+  buryReviewSiblings: boolean;
   /** "watch": a tour deck, shown card by card with example answers and never scheduled. */
   mode: "study" | "watch";
   /** Own deck home ("queue" default, "catalog", `{ type }`, or custom template). Never inherited from parent decks. */

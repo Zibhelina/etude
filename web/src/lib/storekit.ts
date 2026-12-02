@@ -11,6 +11,7 @@
 // `transaction` event and the unfinished list, and go the same way.
 import { account, AccountApiError, type AiWallet, type CreditPackId, type Offering } from "./account";
 import { isAndroidApp, isIOSApp } from "./platform";
+import { storeCreditPacks } from "./billing-ui";
 
 export interface StoreProduct {
   id: string;
@@ -81,8 +82,7 @@ export function inAppProductIds(o: Offering | null | undefined): string[] {
 export function inAppCreditPackIds(o: Offering | null | undefined): { productId: string; pack: CreditPackId }[] {
   const src = storeSource();
   const map = src === "apple" ? o?.appleCreditPacks : src === "google" ? o?.googleCreditPacks : undefined;
-  if (!map) return [];
-  return Object.entries(map).map(([productId, pack]) => ({ productId, pack }));
+  return storeCreditPacks(map);
 }
 
 /** Fired after the server accepted an App Store transaction, so account views can refresh. */

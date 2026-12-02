@@ -10,6 +10,7 @@ import { Dialog as DialogPrimitive } from "radix-ui";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { storePlan } from "@/lib/billing-ui";
 import { openOutside } from "@/lib/account";
 import { buy, buyCreditPack, inAppProductIds, loadProducts, manageSubscriptions, periodLabel, restore, storeSource, unavailableHere, type StoreProduct } from "@/lib/storekit";
 import type { CreditPackId, Offering, SyncTier } from "@/lib/account";
@@ -45,13 +46,8 @@ const TIER_COPY: Record<SyncTier, { tag: string; features: string[] }> = {
   max: { tag: "For big libraries and heavy AI use", features: ["Everything in Plus", "The most storage and AI credits"] },
 };
 
-/** Which tier and billing period a store product sells, from the server's map, else from its id. */
-export function productPlan(o: Offering | null | undefined, id: string): { tier: SyncTier; interval: "monthly" | "yearly" } {
-  const basePlan = id.includes(":") ? id.slice(id.indexOf(":") + 1) : id;
-  const known = storeSource() === "google" ? o?.googleBasePlanTiers?.[basePlan] ?? o?.googleBasePlanTiers?.[id] : o?.appleProductTiers?.[id];
-  if (known) return known;
-  return { tier: /max/.test(basePlan) ? "max" : /plus/.test(basePlan) ? "plus" : "basic", interval: /year/.test(basePlan) ? "yearly" : "monthly" };
-}
+/** Which tier and billing period a store product sells, from the server's map for this store. */
+export const productPlan = (o: Offering | null | undefined, id: string) => storePlan(storeSource() === "google" ? o?.googleBasePlanTiers : o?.appleProductTiers, id);
 
 /**
  * The plans page of the store apps: one card per tier in a row you swipe through, the billing period

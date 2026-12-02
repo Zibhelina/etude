@@ -21,7 +21,7 @@ import { hasWebPortal, storageNote, storeSource } from "@/lib/billing-ui";
 import { canShowPurchases, desktopApp, isNativeApp, storeSafeMessage } from "@/lib/platform";
 import { NATIVE_COPY } from "@/lib/native-copy";
 import { canBuyInApp, inAppCreditPackIds, inAppProductIds, storeSource as thisStore, STOREKIT_EVENT } from "@/lib/storekit";
-import { AppStoreCreditPacks, AppStoreManage, SyncPlansPage } from "@/components/app-store-plans";
+import { AppStoreCreditPacks, AppStoreManage, BRAND_BUTTON, SyncPlansPage } from "@/components/app-store-plans";
 
 const DEFAULT_SERVER = "https://sync.etude.study";
 
@@ -1164,6 +1164,11 @@ function PlanRows({ st, onChanged }: { st: AccountStatus; onChanged(): Promise<v
                 {(wallet.purchasedBalance ?? 0) > 0 ? ` + ${(wallet.purchasedBalance ?? 0).toLocaleString()} prepaid` : ""}
               </span>
             </div>
+            {walletQuota(wallet) > 0 && (
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-foreground/10 sm:max-w-56" role="meter" aria-label="Monthly AI credits left" aria-valuemin={0} aria-valuemax={walletQuota(wallet)} aria-valuenow={wallet.monthlyRemaining ?? 0}>
+                <div className={cn("h-full rounded-full", walletWarning80(wallet) ? "bg-warning" : "bg-highlight")} style={{ width: `${Math.min(100, ((wallet.monthlyRemaining ?? 0) / walletQuota(wallet)) * 100)}%` }} />
+              </div>
+            )}
             {walletWarning80(wallet) && (
               <span className="text-xs text-warning">Over 80% of monthly AI credits used.</span>
             )}
@@ -1230,7 +1235,7 @@ function ChangeStorePlan({ st, onChanged }: { st: AccountStatus; onChanged(): Pr
   const current: SyncTier = plan === "plus" || plan === "max" ? plan : "basic";
   return (
     <>
-      <Button size="sm" className="phone:h-10 h-8" onClick={() => setOpen(true)} data-change-plan>
+      <Button size="sm" className={cn("phone:h-10 h-8", BRAND_BUTTON)} onClick={() => setOpen(true)} data-change-plan>
         Change plan
       </Button>
       <AppStoreManage onChanged={onChanged} />
@@ -1248,7 +1253,7 @@ function StorePlansEntry({ st, tiers, suggested, onActive }: { st: AccountStatus
         Your collection on every device, end-to-end encrypted, with monthly AI credits for grading, feedback and Ask Etude. {tiers.map((t) => `${t.name}: ${t.quotaLabel}`).join(", ")}.
       </p>
       <div>
-        <Button className="h-[52px] rounded-full px-7 text-base font-semibold" onClick={() => setOpen(true)} data-see-plans>
+        <Button className={cn("h-[52px] rounded-full px-7 text-base font-semibold", BRAND_BUTTON)} onClick={() => setOpen(true)} data-see-plans>
           See plans
         </Button>
       </div>

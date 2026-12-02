@@ -7,6 +7,7 @@ import { Check, CircleAlert, Copy, ExternalLink, Loader2, LogOut, RefreshCw } fr
 import { toast } from "sonner";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Block, Field, Section } from "@/components/settings-ui";
@@ -21,7 +22,7 @@ import { hasWebPortal, storageNote, storeSource } from "@/lib/billing-ui";
 import { canShowPurchases, desktopApp, isNativeApp, storeSafeMessage } from "@/lib/platform";
 import { NATIVE_COPY } from "@/lib/native-copy";
 import { canBuyInApp, inAppCreditPackIds, inAppProductIds, storeSource as thisStore, STOREKIT_EVENT } from "@/lib/storekit";
-import { AppStoreCreditPacks, AppStoreManage, AppStorePlans } from "@/components/app-store-plans";
+import { AppStoreCreditPacks, AppStoreManage, BRAND_BUTTON, SyncPlansPage } from "@/components/app-store-plans";
 
 const DEFAULT_SERVER = "https://sync.etude.study";
 
@@ -1070,6 +1071,7 @@ function tiersFrom(st: AccountStatus) {
 function PlanRows({ st, onChanged }: { st: AccountStatus; onChanged(): Promise<void> }) {
   const [buyingPack, setBuyingPack] = useState<CreditPackId | null>(null);
   const [openingPortal, setOpeningPortal] = useState(false);
+  const [choosing, setChoosing] = useState(false);
   const b = st.billing;
   const active = !!st.me?.sync.active;
   const reason = st.me?.sync.reason ?? "none";
@@ -1129,6 +1131,31 @@ function PlanRows({ st, onChanged }: { st: AccountStatus; onChanged(): Promise<v
             </button>
           </>
         )}
+        {/* Sync turned on without a website subscription (by hand, or by a test plan): no portal, so the plans themselves. */}
+        {!canPortal && purchases && active && !!st.offering?.billing && !storeSource(b) && (
+          <>
+            {" · "}
+            <button type="button" className="text-xs text-foreground underline underline-offset-2 hover:opacity-80" onClick={() => setChoosing(true)} data-change-plan>
+              Change plan
+            </button>
+            <Dialog open={choosing} onOpenChange={setChoosing}>
+              <DialogContent className="sm:max-w-2xl">
+                <DialogHeader>
+                  <DialogTitle>Change plan</DialogTitle>
+                  <DialogDescription>Sync on this account isn't billed through a subscription yet. Pick a plan to subscribe; the checkout opens in your browser.</DialogDescription>
+                </DialogHeader>
+                <PlanChooser
+                  st={st}
+                  onActive={() => {
+                    setChoosing(false);
+                    void onChanged();
+                  }}
+                  onRefresh={onChanged}
+                />
+              </DialogContent>
+            </Dialog>
+          </>
+        )}
         {purchases && active && storeSource(b) && <span className="block text-xs text-muted-foreground" data-store-source={b!.source}>{storeSource(b)}</span>}
       </dd>
       <dt className="text-muted-foreground">Storage</dt>
@@ -1164,6 +1191,11 @@ function PlanRows({ st, onChanged }: { st: AccountStatus; onChanged(): Promise<v
                 {(wallet.purchasedBalance ?? 0) > 0 ? ` + ${(wallet.purchasedBalance ?? 0).toLocaleString()} prepaid` : ""}
               </span>
             </div>
+            {walletQuota(wallet) > 0 && (
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-foreground/10 sm:max-w-56" role="meter" aria-label="Monthly AI credits left" aria-valuemin={0} aria-valuemax={walletQuota(wallet)} aria-valuenow={wallet.monthlyRemaining ?? 0}>
+                <div className={cn("h-full rounded-full", walletWarning80(wallet) ? "bg-warning" : "bg-highlight")} style={{ width: `${Math.min(100, ((wallet.monthlyRemaining ?? 0) / walletQuota(wallet)) * 100)}%` }} />
+              </div>
+            )}
             {walletWarning80(wallet) && (
               <span className="text-xs text-warning">Over 80% of monthly AI credits used.</span>
             )}
@@ -1194,7 +1226,7 @@ function ManagePlan({ st, onChanged }: { st: AccountStatus; onChanged(): Promise
   const purchases = canShowPurchases();
   const active = !!st.me?.sync.active;
   const appStore = !!st.offering?.billing && !purchases && canBuyInApp() && !!inAppProductIds(st.offering).length;
-  if (appStore && active && b?.source === thisStore()) return <AppStoreManage onChanged={onChanged} />;
+  if (appStore && active && b?.source === thisStore()) return <ChangeStorePlan st={st} onChanged={onChanged} />;
   if (!(st.offering?.billing && purchases && hasWebPortal(b))) return null;
   return (
     <Button
@@ -1220,6 +1252,40 @@ function ManagePlan({ st, onChanged }: { st: AccountStatus; onChanged(): Promise
     >
       {busy ? <Loader2 className="size-4 animate-spin" /> : <ExternalLink className="size-4" />} Change or manage plan
     </Button>
+  );
+}
+
+/** In the store apps, for a subscription from this store: Change plan opens the plans page; the rest is the store's own sheet. */
+function ChangeStorePlan({ st, onChanged }: { st: AccountStatus; onChanged(): Promise<void> }) {
+  const [open, setOpen] = useState(false);
+  const plan = st.vault?.plan ?? st.billing?.plan ?? st.me?.sync.plan;
+  const current: SyncTier = plan === "plus" || plan === "max" ? plan : "basic";
+  return (
+    <>
+      <Button size="sm" className={cn("phone:h-10 h-8", BRAND_BUTTON)} onClick={() => setOpen(true)} data-change-plan>
+        Change plan
+      </Button>
+      <AppStoreManage onChanged={onChanged} />
+      <SyncPlansPage open={open} onOpenChange={setOpen} offering={st.offering} tiers={tiersFrom(st)} current={current} suggested={current} onActive={onChanged} />
+    </>
+  );
+}
+
+/** In the store apps, before Sync: what it is and one button; the plans are on their own page. */
+function StorePlansEntry({ st, tiers, suggested, onActive }: { st: AccountStatus; tiers: ReturnType<typeof tiersFrom>; suggested: SyncTier; onActive(): void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="flex flex-col gap-3" data-store-plans>
+      <p className="text-sm text-muted-foreground">
+        Your collection on every device, end-to-end encrypted, with monthly AI credits for grading, feedback and Ask Etude. {tiers.map((t) => `${t.name}: ${t.quotaLabel}`).join(", ")}.
+      </p>
+      <div>
+        <Button className={cn("h-[52px] rounded-full px-7 text-base font-semibold", BRAND_BUTTON)} onClick={() => setOpen(true)} data-see-plans>
+          See plans
+        </Button>
+      </div>
+      <SyncPlansPage open={open} onOpenChange={setOpen} offering={st.offering} tiers={tiers} current={null} suggested={suggested} onActive={onActive} />
+    </div>
   );
 }
 
@@ -1279,7 +1345,7 @@ function PlanChooser({ st, onActive, onRefresh }: { st: AccountStatus; onActive(
     };
   }, [waiting, onActive]);
 
-  if (appStore) return <AppStorePlans productIds={storeIds} onActive={onActive} />;
+  if (appStore) return <StorePlansEntry st={st} tiers={tiers} suggested={suggestedTier} onActive={onActive} />;
   if (!purchases)
     return (
       <div className="flex flex-col gap-3">

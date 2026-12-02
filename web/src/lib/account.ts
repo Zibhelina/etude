@@ -104,12 +104,14 @@ export interface Offering {
   ai?: { enabled: boolean; creditUnitUsd: number; autoFeedbackPolicy?: string; models?: { decision: string; feedback: string; chat: (string | AiChatModel)[] } };
   /** App Store product ids for Sync, when the server takes App Store purchases. */
   appleProducts?: string[];
-  appleProductTiers?: Record<string, { tier: SyncTier; interval: "monthly" | "yearly" }>;
-  appleCreditPacks?: Record<string, CreditPackId>;
+  /** Product id → tier. The server sends the bare tier ("plus"); older builds read an object. */
+  appleProductTiers?: Record<string, SyncTier | { tier: SyncTier; interval: "monthly" | "yearly" }>;
+  /** Pack → product id, as the server sends it ({ pack_10k: "study.etude.credits.10k" }). */
+  appleCreditPacks?: Record<string, string>;
   /** Google Play subscription and base plans for Sync, when the server takes Google Play purchases. */
   googleProducts?: { productIds: string[]; basePlans: string[] };
-  googleBasePlanTiers?: Record<string, { tier: SyncTier; interval: "monthly" | "yearly" }>;
-  googleCreditPacks?: Record<string, CreditPackId>;
+  googleBasePlanTiers?: Record<string, SyncTier | { tier: SyncTier; interval: "monthly" | "yearly" }>;
+  googleCreditPacks?: Record<string, string>;
   marketRules?: { minPrice: number; feeBps: number; currency: string; buyerCountries: string[]; immediateAccess?: { version: string; text: string } };
 }
 

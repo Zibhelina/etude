@@ -37,3 +37,21 @@ test("Checkout flow: opens tab synchronously via openOutsideAsync in Settings an
   assert.doesNotMatch(onboarding, /account\.checkout\(/);
   assert.doesNotMatch(onboarding, /AppStorePlans/);
 });
+
+test("Store plans: read the server's tier and credit-pack maps as it sends them", async () => {
+  const { storePlan, storeCreditPacks } = await import("../web/src/lib/billing-ui.ts");
+  const apple = { "study.etude.sync.monthly": "basic", "study.etude.sync.yearly": "basic", "study.etude.sync.plus.yearly": "plus", "study.etude.sync.max.monthly": "max" } as const;
+  assert.deepEqual(storePlan(apple, "study.etude.sync.yearly"), { tier: "basic", interval: "yearly" });
+  assert.deepEqual(storePlan(apple, "study.etude.sync.plus.yearly"), { tier: "plus", interval: "yearly" });
+  assert.deepEqual(storePlan(apple, "study.etude.sync.max.monthly"), { tier: "max", interval: "monthly" });
+  const google = { monthly: "basic", "plus-yearly": "plus", "max-monthly": "max" } as const;
+  assert.deepEqual(storePlan(google, "etude_sync:plus-yearly"), { tier: "plus", interval: "yearly" });
+  assert.deepEqual(storePlan(google, "etude_sync:monthly"), { tier: "basic", interval: "monthly" });
+  assert.deepEqual(storePlan({ x: { tier: "max", interval: "yearly" } }, "x"), { tier: "max", interval: "yearly" });
+  assert.deepEqual(storePlan(undefined, "study.etude.sync.plus.monthly"), { tier: "plus", interval: "monthly" });
+  assert.deepEqual(storeCreditPacks({ pack_10k: "study.etude.credits.10k", pack_50k: "study.etude.credits.50k" }), [
+    { productId: "study.etude.credits.10k", pack: "pack_10k" },
+    { productId: "study.etude.credits.50k", pack: "pack_50k" },
+  ]);
+  assert.deepEqual(storeCreditPacks({ "etude_credits_10k": "pack_10k" }), [{ productId: "etude_credits_10k", pack: "pack_10k" }]);
+});

@@ -1,14 +1,14 @@
 ---
 title: Privacy Policy
 description: What the Etude app, the website and Etude's server collect, who processes it, how long it's kept and how to delete it.
-last-updated: 2026-11-27
+last-updated: 2026-12-02
 ---
 
 # Privacy Policy
 
 Etude is run by João Henrique Costa Araujo, a sole proprietor in British Columbia, Canada ("Etude", "we"). He is the person responsible for your personal information. Contact: hello@etude.study.
 
-The short version: the app works without an account. It sends us anonymous error reports when something breaks, unless you turn them off, and anonymous counts of which features you use only if you turn them on; neither carries your cards or anything that identifies you. If you use Sync, your collection is encrypted on your device and we can't read it. We keep the minimum needed to run accounts and payments, and we don't sell data, show ads or use outside analytics services. The website has no analytics at all.
+The short version: the app works without an account. It sends us anonymous error reports when something breaks, unless you turn them off, and anonymous counts of which features you use only if you turn them on; neither carries your cards or anything that identifies you. If you use Sync with a Sync password, your collection is encrypted on your device and we can't read it; without one, it's still encrypted, but we keep the key, so we could. We keep the minimum needed to run accounts and payments, and we don't sell data, show ads or use outside analytics services. The website has no analytics at all.
 
 ## 1. The app
 
@@ -27,7 +27,7 @@ The Etude app stores your collection (decks, cards, reviews, media, settings) on
 | you turned on **Share usage stats** (off unless you do) | our server (sync.etude.study) | anonymous daily feature counts (below) |
 | you use an account, Sync or the paid Market | our server (sync.etude.study) | see sections 3 to 5 |
 
-**AI providers.** AI features are off until you choose a provider. You can bring your own provider — OpenRouter, OpenAI (through an API key or your ChatGPT sign-in), or any compatible server, including one on your own computer — in which case content goes straight from your device to that provider under your own account and Etude never receives it. Alternatively, you can choose **Etude AI (hosted)** using your Etude account credits: in that case, the card, your answer, or your Ask Etude message passes through our server (sync.etude.study) to OpenRouter so we can meter credits and forward the response. Unlike end-to-end encrypted Sync, hosted AI requests are decrypted in memory on our server during transit; we do not store your prompts, cards, or answers, and keep only the credit usage ledger (account id, timestamp, purpose, model id, and credits charged). OpenRouter passes each request on to the company that runs the model you picked. That provider's privacy policy applies.
+**AI providers.** AI features are off until you choose a provider. You can bring your own provider — OpenRouter, OpenAI (through an API key or your ChatGPT sign-in), or any compatible server, including one on your own computer — in which case content goes straight from your device to that provider under your own account and Etude never receives it. Alternatively, you can choose **Etude AI (hosted)** using your Etude account credits: in that case, the card, your answer, or your Ask Etude message passes through our server (sync.etude.study) to OpenRouter so we can meter credits and forward the response. Unlike Sync with a Sync password, hosted AI requests are decrypted in memory on our server during transit; we do not store your prompts, cards, or answers, and keep only the credit usage ledger (account id, timestamp, purpose, model id, and credits charged). OpenRouter passes each request on to the company that runs the model you picked. That provider's privacy policy applies.
 
 **Error reports and usage counts.** Both are anonymous and go to our own server (sync.etude.study, hosted by DigitalOcean in Toronto), even if your Sync uses a server of your own. They're never linked to your Etude account, and they carry no device or install id.
 
@@ -67,7 +67,9 @@ An account is optional. You need one only for Sync and the paid Market.
 | Creators: Stripe connected-account id, country, whether the account can sell | to send your buyers' payments to your Stripe account | while you sell, then 6 years for tax |
 | Emails you send to hello@etude.study | to answer you | as long as needed to help you |
 
-**What we can't see.** Sync encrypts your collection on your device with a key that only your devices hold. That key is protected by your Sync password, your recovery key or your passkey, and we never receive any of them. The server stores only ciphertext. We cannot read your decks, cards, answers, reviews, media or deck names, and we can't hand them to anyone, including in response to a legal demand. What the server can see is how much you store, how many changes you upload and when.
+**What we can't see, with a Sync password.** Sync encrypts your collection on your device with a key that only your devices hold. That key is protected by your Sync password, your recovery key or your passkey, and we never receive any of them. The server stores only ciphertext. We cannot read your decks, cards, answers, reviews, media or deck names, and we can't hand them to anyone, including in response to a legal demand. What the server can see is how much you store, how many changes you upload and when.
+
+**Without a Sync password.** If you choose to sync without a password, the server keeps your collection's key, wrapped with a key only the server holds, and gives it to your devices after you sign in. Your collection is still encrypted on your device and stored as ciphertext, but this isn't end-to-end: Etude could read it, a valid legal demand could require us to hand it over readable, and anyone who takes over your email account could sign in and see it. You can add a Sync password at any time in Settings → Sync; the server's copy of the key is deleted in the same step.
 
 **Payments.** Card details go to Polar (Sync and decks sold by Etude) or Stripe (decks sold by creators) directly. We never see or store your card number. In the Android app, Google Play sells Sync and handles the payment under [Google's privacy policy](https://policies.google.com/privacy). In the iPhone and iPad app, Apple sells Sync and handles the payment under [its own privacy policy](https://www.apple.com/legal/privacy/); from Apple's signed record of each purchase we keep only what's listed above, and we never get your card, your name or your Apple Account. On the website, Polar is the merchant of record for Sync, so it also processes your name, address and payment data as an independent controller under [its own privacy policy](https://polar.sh/legal/privacy).
 
@@ -104,7 +106,7 @@ If you're in Canada, you can also complain to the Office of the Privacy Commissi
 
 ## 7. Security
 
-Sync data is end-to-end encrypted. Sign-in links and device tokens are stored only as hashes, and a device's sign-in expires after 90 days without use. Connections to our server use HTTPS. Access to the server is limited to Etude's operator. If a breach puts your information at real risk, we'll tell you and the authorities the law requires us to tell.
+Sync data is end-to-end encrypted when you use a Sync password; without one, it's encrypted with a key the server keeps (section 3). Sign-in links and device tokens are stored only as hashes, and a device's sign-in expires after 90 days without use. Connections to our server use HTTPS. Access to the server is limited to Etude's operator. If a breach puts your information at real risk, we'll tell you and the authorities the law requires us to tell.
 
 ## 8. Children
 

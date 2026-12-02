@@ -110,6 +110,8 @@ export function SyncSection() {
   const [withPassword, setWithPassword] = useState(false);
   // Ready: the form that adds a Sync password, and the dialog that removes it.
   const [protecting, setProtecting] = useState(false);
+  // Signed in to the Etude account but Sync not set up here: one button, unless they asked for another email.
+  const [otherEmail, setOtherEmail] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
   const [withRecovery, setWithRecovery] = useState(false);
@@ -277,6 +279,16 @@ export function SyncSection() {
   };
 
   /** The first step in one go: connect to the server (or folder), then send the code. */
+  /** Sync with the account already signed in on this device: same server, same sign-in, no email code. */
+  const startWithAccount = async () => {
+    if (busy || !acct?.signedIn) return;
+    const s = await withBusy("setup", () => callSync<SyncStatus>("POST", "/api/sync/setup", { server: acct.server }));
+    if (s) {
+      setStatus(s);
+      await loadAccount();
+    }
+  };
+
   const start = async () => {
     if (busy || !status) return;
     if (!status.configured) {
@@ -576,7 +588,26 @@ export function SyncSection() {
         <Block>
           {!changing && <StepBar steps={steps} current={flow === "loading" ? "plan" : flow} passwordLabel={serverVault || (newVault && status.passwordOptional) ? "Start" : "Password"} />}
 
-          {flow === "email" && stage !== "code" && (
+          {flow === "email" && stage === "setup" && !reauth && !otherEmail && !folder.trim() && acct?.signedIn && acct.email && (
+            <div className="flex flex-col gap-4" data-sync-step="account">
+              <StepTitle
+                title="Turn on Etude Sync"
+                lead={<>Signed in as <span className="text-foreground/90">{acct.email}</span>. Sync uses the same account, so there's no code to wait for.</>}
+              />
+              {problem && <Notice>{problem}</Notice>}
+              <div className="flex flex-wrap items-center gap-2">
+                <Button type="button" size="sm" className="phone:h-10 gap-1.5 h-8" disabled={!!busy} onClick={() => void startWithAccount()} data-sync-with-account>
+                  {busy === "setup" && <Loader2 className="size-4 animate-spin" />}
+                  Turn on Sync
+                </Button>
+                <Button type="button" variant="ghost" size="sm" className="phone:h-10 h-8" disabled={!!busy} onClick={() => setOtherEmail(true)}>
+                  Use another email
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {flow === "email" && stage !== "code" && !(stage === "setup" && !reauth && !otherEmail && !folder.trim() && acct?.signedIn && acct.email) && (
             <form
               className="flex flex-col gap-4"
               onSubmit={(e) => {

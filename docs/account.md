@@ -1,6 +1,6 @@
 # Etude account and the paid Market
 
-The account is optional. Etude works fully offline without one. An account gives three things: Etude Sync (encrypted sync between devices, US$5/month or US$40/year, 1 GB), purchased decks from the paid Market, and selling decks on it.
+The account is optional. Etude works fully offline without one. An account gives three things: Etude Sync (encrypted sync between devices, with monthly Etude AI credits: Basic US$5/month or US$40/year with 2 GB and 5,000 credits, Plus US$10/month or US$80/year with 20 GB and 20,000 credits, Max US$20/month or US$160/year with 100 GB and 60,000 credits; prices on the website, the App Store and Google Play show their own), purchased decks from the paid Market, and selling decks on it.
 
 The app talks to an etude-cloud server. The default is `https://sync.etude.study`. Change it in Settings → Account → Server, with `etude account server <url>`, or with `$ETUDE_CLOUD_URL` (the saved choice wins). The account token lives in `<ETUDE_HOME>/account.json` (mode 600) and never reaches the web page; the UI goes through `/api/account/*` on the local server, which forwards to the cloud.
 
@@ -13,7 +13,7 @@ The app talks to an etude-cloud server. The default is `https://sync.etude.study
 - Export my data: the server's JSON export.
 - Delete account: type the email to confirm, then confirm a fresh sign-in if the last one is older than 10 minutes. The server deletes devices, passkeys, the Sync vault and entitlements; orders stay anonymized for tax. The local collection stays.
 
-The Sync plan is in Settings → Sync, at the top while signed in to the account (not for folder sync): plan, renewal or end date, storage used of 1 GB. "Subscribe on etude.study" and "Manage subscription" open the website (Polar checkout and portal).
+The Sync plan is in Settings → Sync, at the top while signed in to the account (not for folder sync): plan (Basic, Plus or Max), renewal or end date, storage used of the plan's quota (2, 20 or 100 GB) and the AI credit balance. "Subscribe on etude.study" and "Manage subscription" open the website (Polar checkout and portal).
 
 Signing in to the account also signs Sync in when Sync uses the same server, so Sync only needs the vault password afterwards.
 

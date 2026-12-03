@@ -38,3 +38,5 @@ Os avisos de perda de acesso, saída e interrupção de compartilhamento foram c
 Nas estatísticas com dados de exemplo, o gráfico de intervalos foi conferido no desktop e no shell de celular: seus rótulos agora quebram em linhas para mostrar semanas e meses sem cortes. Também foram conferidos o filtro de etiquetas e as contagens por agendador.
 
 O resumo acessível do calendário de atividade foi verificado no DOM em desktop e celular, com números de semanas, respostas e dias; a conferência com leitor de tela permanece pendente. Os tempos relativos foram verificados no navegador com exemplos de dias, meses e anos.
+
+Os botões de avaliação e a conclusão de uma sessão foram conferidos em desktop e no shell de celular, em inglês e português, com intervalos de meses e anos simulados. Ainda falta verificar os intervalos no editor e no estudo incorporado.

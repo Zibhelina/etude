@@ -17,7 +17,7 @@
   },
   "study.done.nextCardBack": {
     "review": true,
-    "reason": "Conferir na interface se “volta {when}” combina com todos os tempos relativos."
+    "reason": "A frase foi conferida em desktop e celular com intervalo de um ano simulado; verificar também os demais valores em sessões reais."
   },
   "study.embed.summaryFinished": {
     "review": true,
@@ -317,11 +317,11 @@
   },
   "time.interval.months": {
     "review": true,
-    "reason": "Conferir se os rótulos de meses por extenso cabem nas tabelas e nos botões de agendamento."
+    "reason": "Os botões de avaliação foram conferidos em desktop e celular com meses simulados; verificar também os intervalos no editor e no estudo incorporado."
   },
   "time.interval.years": {
     "review": true,
-    "reason": "Conferir se os rótulos de anos por extenso cabem nas tabelas e nos botões de agendamento."
+    "reason": "Os botões de avaliação e a conclusão foram conferidos em desktop e celular com anos simulados; verificar também os intervalos no editor e no estudo incorporado."
   },
   "agent.permission.externalNote": {
     "review": true,

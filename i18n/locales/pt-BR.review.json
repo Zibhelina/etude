@@ -670,5 +670,21 @@
   "notes.tutorial.addedDesc": {
     "review": true,
     "reason": "O nome e o caminho Notes::Notes showcase foram preservados literalmente; conferir no tutorial."
+  },
+  "notes.share.confirmStopDesc": {
+    "review": true,
+    "reason": "Conferir que o aviso distingue a cópia privada do proprietário das cópias que deixam de atualizar."
+  },
+  "notes.share.confirmLeaveDesc": {
+    "review": true,
+    "reason": "Conferir que a cópia local permanece privada e deixa de atualizar ao sair."
+  },
+  "notes.folder.descLocal": {
+    "review": true,
+    "reason": "Conferir o aviso de que alterações feitas em pastas locais mudam os arquivos no disco."
+  },
+  "notes.graph.noTagsYet": {
+    "review": true,
+    "reason": "A etiqueta de exemplo #something foi mantida literal; conferir a clareza para quem usa pt-BR."
   }
 }

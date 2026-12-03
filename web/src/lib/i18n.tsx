@@ -37,6 +37,7 @@ const KEY = "etude.locale";
 export const I18N_EVENT = "etude:locale";
 
 const IS_DEV = Boolean(import.meta.env?.DEV);
+let allowPseudo = IS_DEV;
 
 const enCatalog = enCatalogJson as MessageCatalog;
 const loadedCatalogs = new Map<string, MessageCatalog>([[SOURCE_LOCALE, enCatalog]]);
@@ -68,7 +69,7 @@ function queryOverride(): LocalePreference | null {
     if (typeof location === "undefined") return null;
     const raw = new URLSearchParams(location.search).get("lang") ?? new URLSearchParams(location.search).get("locale");
     if (!raw) return null;
-    if (isLocalePreference(raw, IS_DEV)) return raw;
+    if (isLocalePreference(raw, allowPseudo)) return raw;
   } catch {}
   return null;
 }
@@ -79,13 +80,13 @@ function readStoredPref(): LocalePreference {
   try {
     if (typeof localStorage === "undefined") return "auto";
     const raw = localStorage.getItem(KEY);
-    if (raw && isLocalePreference(raw, IS_DEV)) return raw;
+    if (raw && isLocalePreference(raw, allowPseudo)) return raw;
   } catch {}
   return "auto";
 }
 
 function allowedLocales(): readonly string[] {
-  return IS_DEV ? [...APPROVED_LOCALES, PSEUDO_LOCALE] : APPROVED_LOCALES;
+  return allowPseudo ? [...APPROVED_LOCALES, PSEUDO_LOCALE] : APPROVED_LOCALES;
 }
 
 interface Snapshot {
@@ -97,7 +98,7 @@ interface Snapshot {
 
 let pref: LocalePreference = readStoredPref();
 let systemTags: readonly string[] = systemLanguages();
-let activeLocale: LocaleId = resolvePreference(pref, systemTags, APPROVED_LOCALES, IS_DEV);
+let activeLocale: LocaleId = resolvePreference(pref, systemTags, APPROVED_LOCALES, allowPseudo);
 let version = 0;
 let snapshot: Snapshot = {
   pref,
@@ -171,7 +172,7 @@ export function availableLocales(): readonly LocaleInfo[] {
 }
 
 export function showPseudoOption(): boolean {
-  return IS_DEV;
+  return allowPseudo;
 }
 
 export function t(key: string, params?: TranslateParams): string {
@@ -190,7 +191,6 @@ export function setLocalePref(
   next: LocalePreference,
   opts: { persist?: boolean; notifyDesktop?: boolean } = {},
 ): LocaleId {
-  const allowPseudo = IS_DEV;
   const clean: LocalePreference = isLocalePreference(next, allowPseudo) ? next : "auto";
   pref = clean;
   activeLocale = resolvePreference(pref, systemTags, APPROVED_LOCALES, allowPseudo);
@@ -221,33 +221,27 @@ export function startI18n() {
 
   const bridge = desktopApp()?.locale;
   if (bridge) {
-    const stored = queryOverride() ?? (() => {
-      try {
-        const raw = localStorage.getItem(KEY);
-        return raw && isLocalePreference(raw, IS_DEV) ? raw : null;
-      } catch {
-        return null;
-      }
-    })();
-    if (stored) {
-      void bridge.set(stored).catch(() => {});
-    } else {
-      void bridge.get().then((res) => {
-        if (res?.system) systemTags = [res.system, ...systemLanguages()];
-        if (res?.pref && isLocalePreference(res.pref, IS_DEV) && res.pref !== pref) {
-          setLocalePref(res.pref, { notifyDesktop: false });
-        } else {
-          const resolved = resolvePreference(pref, systemTags, APPROVED_LOCALES, IS_DEV);
-          if (resolved !== activeLocale) {
-            activeLocale = resolved;
-            emit();
-            void ensureCatalog(activeLocale);
-          }
+    void bridge.get().then((res) => {
+      allowPseudo = IS_DEV || res?.allowPseudo === true;
+      if (res?.system) systemTags = [res.system, ...systemLanguages()];
+      const stored = queryOverride() ?? (() => {
+        try {
+          const raw = localStorage.getItem(KEY);
+          return raw && isLocalePreference(raw, allowPseudo) ? raw : null;
+        } catch {
+          return null;
         }
-      }).catch(() => {});
-    }
+      })();
+      if (stored) {
+        setLocalePref(stored);
+      } else if (res?.pref && isLocalePreference(res.pref, allowPseudo)) {
+        setLocalePref(res.pref, { notifyDesktop: false });
+      } else {
+        setLocalePref(pref, { persist: false, notifyDesktop: false });
+      }
+    }).catch(() => {});
     bridge.onChange((d) => {
-      if (d?.pref && isLocalePreference(d.pref, IS_DEV) && d.pref !== pref) {
+      if (d?.pref && isLocalePreference(d.pref, allowPseudo) && d.pref !== pref) {
         setLocalePref(d.pref, { notifyDesktop: false });
       }
     });
@@ -262,7 +256,7 @@ export function startI18n() {
   window.addEventListener("languagechange", () => {
     systemTags = systemLanguages();
     if (pref === "auto") {
-      const next = resolvePreference("auto", systemTags, APPROVED_LOCALES, IS_DEV);
+      const next = resolvePreference("auto", systemTags, APPROVED_LOCALES, allowPseudo);
       if (next !== activeLocale) {
         activeLocale = next;
         emit();
@@ -303,7 +297,7 @@ export function useI18n() {
     setLocalePref,
     t,
     availableLocales: availableLocales(),
-    showPseudo: IS_DEV,
+    showPseudo: allowPseudo,
     localeName: (id: string) => localeInfo(id)?.nativeName ?? id,
     fmtNumber,
     fmtPercent,

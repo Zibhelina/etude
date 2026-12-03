@@ -453,7 +453,7 @@ function answer() {
   });
   ipcMain.handle("etude:locale-get", (e) => {
     if (!fromWindow(e)) return { pref: "auto", system: "en" };
-    return { pref: i18n.pref(), system: app.getLocale() };
+    return { pref: i18n.pref(), system: app.getLocale(), allowPseudo: !app.isPackaged };
   });
   ipcMain.handle("etude:locale-set", (e, next: unknown) => {
     if (!fromWindow(e)) return { pref: i18n.pref(), locale: i18n.locale() };

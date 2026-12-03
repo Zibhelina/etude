@@ -44,6 +44,9 @@ try {
   });
   const english = await snapshot();
   await page.evaluate(() => (window as any).etudeDesktop.locale.set("en-XA"));
+  await page.waitForFunction(() => document.documentElement.dataset.pseudo === "1");
+  await page.reload();
+  await page.waitForFunction(() => document.documentElement.dataset.pseudo === "1");
   const pseudo = await snapshot();
   for (const role of ["editmenu", "undo", "redo", "cut", "copy", "paste", "selectall", "windowmenu", "minimize", "close", "quit", "togglefullscreen", "toggledevtools", "help", "about"]) {
     const items = pseudo.filter((item: any) => item.role === role);
@@ -52,6 +55,7 @@ try {
   }
   assert.deepEqual(pseudo.map((x: any) => [x.role, x.accelerator]), english.map((x: any) => [x.role, x.accelerator]), "native roles and keyboard shortcuts stay intact");
   await page.evaluate(() => (window as any).etudeDesktop.locale.set("en"));
+  await page.waitForFunction(() => !document.documentElement.dataset.pseudo);
   assert.deepEqual(await snapshot(), english, "switching back restores the English native menus");
   console.log("ok: native desktop roles localize without changing their actions or shortcuts");
 } finally { await app.close(); }

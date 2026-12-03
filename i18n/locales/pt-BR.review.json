@@ -430,5 +430,21 @@
   "settings.ai.field.apiKeyVarEmptyHint": {
     "review": true,
     "reason": "Confirmar a explicação do cabeçalho Authorization quando não há variável de chave."
+  },
+  "settings.data.backup.description": {
+    "review": true,
+    "reason": "Revisar os dados incluídos no backup e a exclusão das chaves de API."
+  },
+  "settings.data.mediaFolderHint": {
+    "review": true,
+    "reason": "Conferir a orientação de backup da pasta de mídia e o comportamento dos arquivos originais."
+  },
+  "settings.privacy.activity.trackDescription": {
+    "review": true,
+    "reason": "Conferir os critérios de registro de atividade e a janela de dois minutos."
+  },
+  "settings.privacy.hiddenAuthors.descriptionSome": {
+    "review": true,
+    "reason": "Conferir que o texto distingue publicações de autores ocultos do conteúdo já instalado."
   }
 }

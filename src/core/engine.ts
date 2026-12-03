@@ -4,6 +4,7 @@ import { chmodSync, existsSync, readFileSync } from "node:fs";
 import { Notes } from "./notes.ts";
 import { Folders } from "./folders.ts";
 import { buildAgenda, type Agenda } from "./agenda.ts";
+import { agendaToIcs } from "./ics.ts";
 import { FolderFiles } from "./sync/folder-files.ts";
 import { installShareGuard } from "./share/local.ts";
 import { homedir } from "node:os";
@@ -4080,6 +4081,14 @@ export class Etude {
         return { name: d.name as string, cards, unseen, deadline, own };
       }),
     });
+  }
+
+  /** The agenda as an iCalendar file (src/core/ics.ts), listing what `agenda` lists. */
+  agendaIcs(opts: { past?: boolean; kind?: "exam" | "task" } = {}): string {
+    const items = this.agenda({ past: opts.past }).items.filter((i) => !opts.kind || i.kind === opts.kind);
+    // A synced deck's id is the same on every device; otherwise the local one.
+    const ids = new Map(this.orderedDecks().map((d) => [d.name as string, String(d.sync_id ?? d.id)]));
+    return agendaToIcs(items, { now: now(), deckId: (name) => ids.get(name) ?? name });
   }
 
   /**

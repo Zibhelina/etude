@@ -586,5 +586,17 @@
   "notes.editor.canvas.missing": {
     "review": true,
     "reason": "Conferir a distinção entre canvas arquivado e excluído na visualização incorporada."
+  },
+  "notes.editor.format.alignCycle": {
+    "review": true,
+    "reason": "Conferir o encaixe dos rótulos de alinhamento atuais e seguintes no controle."
+  },
+  "notes.editor.icon.dropHint": {
+    "review": true,
+    "reason": "Verificar a leitura da instrução de arrastar junto ao botão de escolha de imagem."
+  },
+  "notes.editor.kanban.archivedColumnToast": {
+    "review": true,
+    "reason": "Conferir a contagem de cards arquivados junto com a coluna."
   }
 }

@@ -80,6 +80,41 @@ try {
   assert.match(apiErrors[0]?.message ?? "", /^\[/, "known API errors are localized");
   assert.deepEqual(apiErrors[1], { message: "A specific server error", code: "custom_error", status: 401 });
   await page.unroute("**/api/settings");
+  const agentFailures = [
+    { error: { message: "Session expired.", code: "unauthorized" } },
+    { error: "A specific upload failure", code: "custom_upload" },
+    { error: "Consent needed", code: "ai_consent", provider: "Example AI" },
+    { error: "Session expired.", code: "unauthorized" },
+  ];
+  await page.route("**/api/agent/**", (route: any) => {
+    const url = route.request().url();
+    const index = url.endsWith("/api/agent/models") ? 0 : url.includes("/conversations/test/attachments") ? 1 : url.endsWith("/conversations/test/messages") ? 2 : url.endsWith("/turns/test/events") ? 3 : -1;
+    return index < 0 ? route.continue() : route.fulfill({ status: 401, json: agentFailures[index] });
+  });
+  const agentErrors = await page.evaluate(async () => {
+    const path = "/src/lib/agent.ts";
+    const { agentApi } = await import(path);
+    const capture = async (fn: () => Promise<unknown>) => { try { await fn(); return null; } catch (e: any) { return { message: e.message, code: e.code, provider: e.provider }; } };
+    return [
+      await capture(() => agentApi.models()),
+      await capture(() => agentApi.upload("test", new File(["x"], "test.txt"))),
+      await capture(() => agentApi.send("test", { text: "test", attachments: [] }, () => {})),
+      await capture(() => agentApi.follow("test", () => {})),
+    ];
+  });
+  assert.match(agentErrors[0]?.message ?? "", /^\[/, "known agent API error is localized");
+  assert.equal(agentErrors[0]?.code, "unauthorized");
+  assert.deepEqual(agentErrors[1], { message: "A specific upload failure", code: "custom_upload", provider: undefined });
+  assert.deepEqual(agentErrors[2], { message: "Consent needed", code: "ai_consent", provider: "Example AI" });
+  assert.match(agentErrors[3]?.message ?? "", /^\[/, "stream reconnection errors are localized");
+  await page.unroute("**/api/agent/**");
+  const keyStorageError = await page.evaluate(async () => {
+    const path = "/src/lib/native.ts";
+    try { await (await import(path)).saveLocalKey("UNUSED_TEST_KEY", ""); return ""; }
+    catch (e: any) { return e.message as string; }
+  });
+  assert.match(keyStorageError, /^\[/, "desktop key-storage error is localized");
+  assert.ok(keyStorageError.includes("~/.etude/.env"), "the storage path remains unchanged");
   const search = page.locator('input[type="search"]').filter({ visible: true }).first();
   await search.fill("privacy");
   await page.locator("[data-settings-results] button").first().waitFor();
@@ -165,6 +200,12 @@ try {
     try { await api.settings(); return null; } catch (e: any) { return { message: e.message, code: e.code }; }
   });
   assert.deepEqual(originalApiError, { message: "Your session expired; sign in again.", code: "unauthorized" });
+  await englishPage.route("**/api/agent/models", (route: any) => route.fulfill({ status: 401, json: { error: "Session expired.", code: "unauthorized" } }));
+  const originalAgentError = await englishPage.evaluate(async () => {
+    const path = "/src/lib/agent.ts";
+    try { await (await import(path)).agentApi.models(); return null; } catch (e: any) { return { message: e.message, code: e.code }; }
+  });
+  assert.deepEqual(originalAgentError, { message: "Session expired.", code: "unauthorized" });
   await englishContext.close();
 
   const prodContext = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "en-US" });

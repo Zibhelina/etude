@@ -1,6 +1,7 @@
 // Client for the in-app assistant: conversations, attachments, and the streamed turn.
 import { apiToken, etudeFetch } from "./transport";
 import { safeJsonParse } from "./http";
+import { translateApiError } from "./i18n";
 
 export interface Attachment {
   id: string;
@@ -135,11 +136,21 @@ function headers(json = true): Record<string, string> {
   return json ? { "Content-Type": "application/json" } : {};
 }
 
+type AgentErrorData = { error?: string | { message?: string; code?: string }; code?: string; provider?: string };
+
+/** Keep agent-specific metadata while translating only recognized backend codes. */
+function agentHttpError(res: Response, data: AgentErrorData | null): Error {
+  const nested = typeof data?.error === "object" && data.error !== null ? data.error : undefined;
+  const message = typeof data?.error === "string" ? data.error : nested?.message ?? (res.statusText || `HTTP ${res.status}`);
+  const code = typeof data?.code === "string" ? data.code : typeof nested?.code === "string" ? nested.code : undefined;
+  return Object.assign(new Error(translateApiError(message, code)), code ? { code } : {}, data?.provider ? { provider: data.provider } : {});
+}
+
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   const res = await etudeFetch(path, { method, headers: headers(body !== undefined || method !== "GET"), body: body !== undefined ? JSON.stringify(body) : method !== "GET" ? "{}" : undefined });
   const text = await res.text();
-  const data = safeJsonParse<T & { error?: string; code?: string }>(text);
-  if (!res.ok) throw Object.assign(new Error(data?.error ?? (res.statusText || `HTTP ${res.status}`)), data?.code ? { code: data.code } : {});
+  const data = safeJsonParse<T & AgentErrorData>(text);
+  if (!res.ok) throw agentHttpError(res, data);
   return data as T;
 }
 
@@ -174,8 +185,8 @@ export const agentApi = {
       headers: { ...headers(false), "Content-Type": "application/octet-stream" },
       body: file,
     });
-    const data = safeJsonParse<Attachment & { error?: string }>(await res.text());
-    if (!res.ok) throw new Error(data?.error ?? (res.statusText || `HTTP ${res.status}`));
+    const data = safeJsonParse<Attachment & AgentErrorData>(await res.text());
+    if (!res.ok) throw agentHttpError(res, data);
     return data as Attachment;
   },
   /** Posts a message and calls `on` for every streamed event. Resolves when the stream ends. */
@@ -187,9 +198,9 @@ export const agentApi = {
   ): Promise<void> {
     const res = await etudeFetch(`/api/agent/conversations/${enc(conv)}/messages`, { method: "POST", headers: headers(), body: JSON.stringify(body), signal });
     if (!res.ok || !res.body) {
-      const data = safeJsonParse<{ error?: string; code?: string; provider?: string }>(await res.text());
+      const data = safeJsonParse<AgentErrorData>(await res.text());
       // `ai_consent` (the iPhone app): nothing was sent; `provider` is who the person has to agree to first.
-      throw Object.assign(new Error(data?.error ?? (res.statusText || `HTTP ${res.status}`)), data?.code ? { code: data.code, provider: data.provider } : {});
+      throw agentHttpError(res, data);
     }
     await readEvents(res.body, on, signal);
   },
@@ -201,8 +212,8 @@ export const agentApi = {
     const res = await etudeFetch(`/api/agent/turns/${enc(turn)}/events`, { headers: headers(false), signal });
     if (res.status === 404) return false;
     if (!res.ok || !res.body) {
-      const data = safeJsonParse<{ error?: string }>(await res.text());
-      throw new Error(data?.error ?? (res.statusText || `HTTP ${res.status}`));
+      const data = safeJsonParse<AgentErrorData>(await res.text());
+      throw agentHttpError(res, data);
     }
     await readEvents(res.body, (e) => on(e, !!(e as { replay?: boolean }).replay), signal);
     return true;

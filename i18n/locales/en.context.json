@@ -26643,5 +26643,12 @@
     "description": "Choice in the model reasoning-effort picker in the Ask agent composer; the value sent to the model stays unchanged.",
     "kind": "menu",
     "vars": {}
+  },
+  "settings.apiKey.desktopStorageError": {
+    "description": "Error shown when attempting to use the browser or mobile key-storage bridge in a desktop environment.",
+    "kind": "error",
+    "vars": {
+      "path": "The literal ~/.etude/.env file path; do not translate."
+    }
   }
 }

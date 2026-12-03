@@ -3,6 +3,7 @@
 // (self-update, the ChatGPT sign-in callback on 127.0.0.1, publishing with `gh`) is hidden there.
 import { isLocal } from "@/lib/transport";
 import { api } from "@/lib/api";
+import { t } from "@/lib/i18n";
 
 type CapacitorGlobal = { isNativePlatform?: () => boolean; getPlatform?: () => string; isPluginAvailable?: (name: string) => boolean };
 const cap = (): CapacitorGlobal | undefined => (globalThis as { Capacitor?: CapacitorGlobal }).Capacitor;
@@ -29,7 +30,7 @@ export const localCore = (): { call<T = unknown>(method: string, ...args: unknow
 /** Stores an API key in the app's private storage (the serverless counterpart of ~/.etude/.env). Empty removes it. */
 export async function saveLocalKey(name: string, value: string): Promise<void> {
   const core = localCore();
-  if (!core) throw new Error("keys are set in ~/.etude/.env on the desktop");
+  if (!core) throw new Error(t("settings.apiKey.desktopStorageError", { path: "~/.etude/.env" }));
   await core.call("_setEnv", name, value.trim() || null);
 }
 

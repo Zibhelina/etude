@@ -750,5 +750,21 @@
   "editor.grader.hybrid.text": {
     "review": true,
     "reason": "Confirmar que o texto descreve corretamente o recurso à IA quando o script não decide."
+  },
+  "editor.preview.frontFlip": {
+    "review": true,
+    "reason": "O texto tem 25 caracteres para uma orientação de 24; conferir espaço na tela."
+  },
+  "editor.occlusion.unlabeledHint": {
+    "review": true,
+    "reason": "Conferir na interface a explicação dos cards de oclusão sem rótulo e da autoavaliação."
+  },
+  "editor.occlusion.groupTip": {
+    "review": true,
+    "reason": "Confirmar na interface se áreas agrupadas ficam claras como uma pergunta em um card."
+  },
+  "editor.reference.item.escape": {
+    "review": true,
+    "reason": "Conferir a terminologia técnica da referência de templates com quem desenvolve cards."
   }
 }

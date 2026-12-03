@@ -78,6 +78,22 @@ try {
   const firstRow = page.locator(".browse-tw tbody tr").first();
   await firstRow.waitFor();
   assert.match(await firstRow.innerText(), /åĝö/, "relative dates use the active locale");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(250);
+  const cardColumn = await firstRow.locator("td").nth(1).boundingBox();
+  assert.ok(cardColumn && cardColumn.width >= 110, "card titles have room in a narrow window");
+  assert.ok(await page.locator("[data-browse-count]").evaluate((el: HTMLElement) => el.scrollWidth <= el.clientWidth), "card count is not truncated in a narrow window");
+  const narrowContext = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "en-US" });
+  const narrowPage = await narrowContext.newPage();
+  await narrowPage.goto(`${dev}/types?lang=en-XA`, { waitUntil: "domcontentloaded" });
+  await narrowPage.waitForTimeout(1000);
+  await narrowPage.goto(`${dev}/types?lang=en-XA`, { waitUntil: "domcontentloaded" });
+  const bubble = narrowPage.locator(".types-bubble");
+  await bubble.waitFor();
+  const bubbleBox = await bubble.boundingBox();
+  assert.ok(bubbleBox && bubbleBox.x + bubbleBox.width <= 390, "the expanded helper fits a narrow window");
+  assert.ok(await bubble.evaluate((el: HTMLElement) => el.scrollWidth <= el.clientWidth), "helper text does not overflow its bubble");
+  await narrowContext.close();
 
   const prodContext = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "en-US" });
   const prodPage = await prodContext.newPage();

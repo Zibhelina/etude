@@ -427,7 +427,7 @@ function MinimiLine({ types, onDescribe }: { types: TypeSummary[]; onDescribe():
   return (
     <div className="mt-6 flex items-start gap-3">
       <img src={faceSrc(minimiFaceId())} alt="Minimi" className="size-12 shrink-0 rounded-full object-cover" />
-      <p className="types-bubble relative max-w-[40rem] rounded-2xl bg-muted px-4 py-2.5 text-[15.5px] leading-snug">
+      <p className="types-bubble relative min-w-0 max-w-[40rem] flex-1 break-words rounded-2xl bg-muted px-4 py-2.5 text-[15.5px] leading-snug">
         {mine.length
           ? top.length === 2
             ? renderRich(tr, "editor.types.minimiMineMostlyTwo", { first: top[0], second: top[1] }, { count: <b>{fmtNumber(mine.length)}</b>, action })

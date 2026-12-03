@@ -526,14 +526,14 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
   const count = error
     ? <span className="min-w-0 truncate text-destructive">{error}</span>
     : !loaded ? <span className="min-w-0" />
-    : <span className="tabular page-fade min-w-0 truncate whitespace-nowrap">{library != null && total !== library ? t("editor.browse.countOfTotal", { count: fmtNumber(total), total: fmtNumber(library) }) : t("editor.common.cardCount", { count: total, n: fmtNumber(total) })}</span>;
+    : <span data-browse-count className={cn("tabular page-fade min-w-0", tiny ? "w-full break-words" : "truncate whitespace-nowrap")}>{library != null && total !== library ? t("editor.browse.countOfTotal", { count: fmtNumber(total), total: fmtNumber(library) }) : t("editor.common.cardCount", { count: total, n: fmtNumber(total) })}</span>;
   const matchedOrder = ORDERS.find(([v]) => v === order);
   const matchedCol = COLS.find(([, , o]) => o === order);
   const orderLabel = (matchedOrder ? t(`editor.order.${matchedOrder[0]}`) : matchedCol ? t(matchedCol[1]) : t("editor.browse.sorted")) + (reverse ? " ↑" : "");
   const toolbar = selecting && checked.size > 0 && !phone ? (
     bulkBar()
   ) : (
-    <div className="mt-2.5 flex min-h-10 items-center gap-2.5 text-[13px] text-muted-foreground">
+    <div className={cn("mt-2.5 flex min-h-10 items-center gap-2.5 text-[13px] text-muted-foreground", tiny && "flex-wrap")}>
       {selecting && <Box on={allChecked} label={t("editor.browse.selectAll")} onClick={() => setChecked(allChecked ? new Set() : new Set(items.map((r) => r.itemId)))} />}
       {count}
       <div className="flex-1" />
@@ -680,7 +680,7 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
   // Desktop and iPad: the table fills the page; a picked card opens in a drawer on the right.
   const hidden = tiny ? TINY_HIDDEN : narrowCols ? NARROW_HIDDEN : tablet ? TABLET_HIDDEN : null;
   const cols = new Set<ColKey>(COLS.map(([k]) => k).filter((k) => !hidden?.has(k)));
-  const W: Partial<Record<ColKey, number>> = tablet ? { type: 92, next: 112, every: 74, recall: 70, missed: 66 } : { deck: 168, type: 104, next: 122, every: 78, recall: 72, missed: 70, edited: 100 };
+  const W: Partial<Record<ColKey, number>> = tiny ? { next: 82, recall: 60 } : tablet ? { type: 92, next: 112, every: 74, recall: 70, missed: 66 } : { deck: 168, type: 104, next: 122, every: 78, recall: 72, missed: 70, edited: 100 };
   const sortBy = (o: string) => {
     if (order === o) setReverse((v) => !v);
     else { setOrder(o); setReverse(false); }
@@ -688,7 +688,7 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
   const iconOf = (deck: string) => decks.find((d) => d.name === deck.split("::")[0])?.icon ?? null;
   return (
     <div ref={setPageNode} className={cn(H, "relative flex min-w-0")}>
-      <section className={cn("flex min-h-0 min-w-0 flex-1 flex-col [&>*]:shrink-0", tablet ? "px-7 pt-6" : "px-11 pt-[30px]")}>
+      <section className={cn("flex min-h-0 min-w-0 flex-1 flex-col [&>*]:shrink-0", tiny ? "px-4 pt-6" : tablet ? "px-7 pt-6" : "px-11 pt-[30px]")}>
         {header}{search}{chipRow(false)}{toolbar}
         <div ref={listRef} className={cn("browse-tw -mx-2 mt-1.5 min-h-0 flex-1 shrink! overflow-auto pb-28")}>
           <table className="w-full table-fixed border-separate border-spacing-0">

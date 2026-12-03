@@ -99,7 +99,7 @@
   "card.math.howToType": "How to type math",
   "card.math.or": "or",
   "card.math.stuck": "I’m stuck, show me the solution",
-  "card.math.readsAs": "reads as",
+  "card.math.readsAs": "reads as {expression}",
   "card.math.cantRead": "Can't read this yet: {error}",
   "card.math.youWrote": "You wrote {answer}",
   "card.math.noAnswer": "You didn’t answer",

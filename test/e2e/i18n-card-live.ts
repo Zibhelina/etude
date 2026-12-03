@@ -61,6 +61,16 @@ try {
       await input.fill(card.type === "math" ? "x+1" : "hello");
     }
     if (card.type === "math") {
+      const preview = frame.locator(".mx-preview");
+      assert.match(await preview.textContent() ?? "", /^\[/, "math preview uses a complete pseudolocalized message");
+      assert.ok(await preview.locator(".katex").count(), "the preview retains the rendered expression");
+      await page.locator("iframe").first().evaluate((iframe: HTMLIFrameElement) => iframe.contentWindow!.postMessage({ etude: 1, type: "locale", locale: "pt-BR", strings: { "card.math.readsAs": "{expression} interpretado" } }, "*"));
+      await preview.filter({ hasText: /interpretado$/ }).waitFor();
+      assert.ok(await preview.locator(".katex").count(), "the rendered expression survives reordering");
+      await page.evaluate(async () => { const path = "/src/lib/i18n.tsx"; (await import(path)).setLocalePref("en"); });
+      await preview.filter({ hasText: /^reads as/ }).waitFor();
+      await page.evaluate(async () => { const path = "/src/lib/i18n.tsx"; (await import(path)).setLocalePref("en-XA"); });
+      await preview.filter({ hasText: /^\[/ }).waitFor();
       await frame.locator(".mx-q").click();
       const help = frame.locator(".mx-help");
       await help.waitFor({ state: "visible" });

@@ -30,13 +30,16 @@ const render = () => {
     etude.setReady(false);
     return;
   }
-  const readsAs = `<span class="mx-reads" data-i18n="card.math.readsAs">${etude.escape(etude.t("card.math.readsAs", "reads as"))}</span>`;
+  const showPreview = (expression) => {
+    const text = etude.escape(etude.t("card.math.readsAs", "reads as {expression}", { expression: "\u0000" }));
+    preview.innerHTML = `<span class="mx-reads" data-i18n-slots="card.math.readsAs" data-i18n-fallback="reads as {expression}">${text.replace("\u0000", `<span class="mx-expression" data-i18n-slot="expression">${etude.tex(expression)}</span>`)}</span>`;
+  };
   try {
-    preview.innerHTML = `${readsAs}${etude.tex(math.toLatex(math.parse(src)))}`;
+    showPreview(math.toLatex(math.parse(src)));
     etude.setReady(true);
   } catch (e) {
     // Mid-typing ("\frac{1}{") or something the checker can't read: show what KaTeX makes of it.
-    preview.innerHTML = `${readsAs}${etude.tex(src)}`;
+    showPreview(src);
     preview.classList.add("is-unread");
     note.classList.add("is-error");
     note.dataset.i18n = "card.math.cantRead";

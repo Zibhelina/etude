@@ -432,9 +432,11 @@
     "maxChars": 40
   },
   "card.math.readsAs": {
-    "description": "Small label preceding the live typeset preview of what the learner typed in a Math card.",
-    "kind": "label",
-    "maxChars": 18
+    "description": "Math card preview identifying how the typed answer is interpreted. The placeholder is the rendered math expression and can be reordered.",
+    "kind": "sentence",
+    "vars": {
+      "expression": "Rendered mathematical expression"
+    }
   },
   "card.math.cantRead": {
     "description": "Inline parse warning under the Math card input when the expression cannot be parsed yet.",

@@ -29,7 +29,8 @@
 .mx-preview:empty { min-height: 0; }
 .mx-preview .katex { color: var(--foreground); }
 .mx-preview.is-unread .katex { opacity: 0.55; }
-.mx-reads { flex: none; font-size: 0.78rem; letter-spacing: 0.02em; }
+.mx-reads { display: contents; font-size: 0.78rem; letter-spacing: 0.02em; }
+.mx-expression { font-size: 1.1rem; letter-spacing: normal; }
 .mx-note { font-size: 0.82rem; color: var(--muted-foreground); padding: 0 16px; }
 .mx-note:empty { display: none; }
 .mx-note.is-error { color: var(--warning); }

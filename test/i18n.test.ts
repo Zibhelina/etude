@@ -39,11 +39,11 @@ function allTemplates(entry: MessageValue): string[] {
   return Object.values(entry).filter((v): v is string => typeof v === "string");
 }
 
-function collectFiles(dir: string, out: string[] = []): string[] {
+function collectFiles(dir: string, out: string[] = [], extensions = [".ts", ".tsx"]): string[] {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const full = join(dir, entry.name);
-    if (entry.isDirectory()) collectFiles(full, out);
-    else if (entry.name.endsWith(".ts") || entry.name.endsWith(".tsx")) out.push(full);
+    if (entry.isDirectory()) collectFiles(full, out, extensions);
+    else if (extensions.some((ext) => entry.name.endsWith(ext))) out.push(full);
   }
   return out;
 }
@@ -208,11 +208,23 @@ describe("i18n catalog integrity", () => {
     assert.deepEqual(missing, []);
   });
 
-  it("includes literal Notes and Settings keys referenced in web source", () => {
+  it("includes literal translation keys referenced in web source", () => {
     const missing: string[] = [];
     for (const file of collectFiles(join(ROOT, "web", "src"))) {
       const source = readFileSync(file, "utf8");
-      for (const match of source.matchAll(/\b(?:t|tr|translate)\(\s*["']((?:notes|settings)\.[A-Za-z0-9._]+)["']/g)) {
+      for (const match of source.matchAll(/\b(?:t|tr|translate)\(\s*["']([a-z][A-Za-z0-9_]*(?:\.[A-Za-z0-9_]+)+)["']/g)) {
+        if (!(match[1] in en)) missing.push(`${file}: ${match[1]}`);
+      }
+    }
+    assert.deepEqual(missing, []);
+  });
+
+  it("includes literal translation keys used by built-in card scripts and templates", () => {
+    const missing: string[] = [];
+    for (const file of collectFiles(join(ROOT, "types"), [], [".js", ".html"])) {
+      const source = readFileSync(file, "utf8");
+      const keys = /(?:data-i18n(?:-slots|-title|-aria-label|-placeholder)?\s*=\s*["']|\betude\.t\(\s*["'])(card\.[\w.]+)/g;
+      for (const match of source.matchAll(keys)) {
         if (!(match[1] in en)) missing.push(`${file}: ${match[1]}`);
       }
     }

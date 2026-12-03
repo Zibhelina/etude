@@ -56,7 +56,7 @@ export function AgentSwitcher({ current, onPick, disabled, className, compact, a
         <button
           type="button"
           disabled={disabled}
-          aria-label={`Talking to ${current.name}. Change who you talk to`}
+          aria-label={t("agent.switcher.changeAria", { name: current.name })}
           data-agent-switcher
           data-bare={avatar ? undefined : ""}
           className={cn("mchat-round flex h-9 max-w-[11rem] min-w-0 shrink-0 items-center gap-1.5 rounded-full pr-2.5 text-sm font-semibold transition-colors outline-ring focus-visible:outline-2 disabled:opacity-60 data-[state=open]:bg-accent", avatar ? "pl-1" : "pl-3", className)}

@@ -87,6 +87,12 @@ try {
   assert.match(await bannerError.innerText(), /\[Çĥööšé å þîçţûŕé/);
   await page.keyboard.press("Escape");
 
+  await page.keyboard.press("Control+j");
+  const switcher = page.locator("[data-minimi-chat] [data-agent-switcher]").first();
+  await switcher.waitFor();
+  assert.match(await switcher.getAttribute("aria-label") ?? "", /^\[/, "agent switcher is accessible in the active locale");
+  await page.keyboard.press("Escape");
+
   // The sample collection includes a built-in Basic card; its type label must
   // be localized without changing identifiers for custom or edited types.
   await page.goto(`${dev}/study?lang=en-XA`, { waitUntil: "domcontentloaded" });

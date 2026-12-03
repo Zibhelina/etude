@@ -26487,5 +26487,12 @@
   "desktop.menu.role.quitMac": {
     "description": "Native desktop menu command or menu label: Quit Etude. Keep system keyboard shortcuts unchanged.",
     "kind": "label"
+  },
+  "agent.switcher.changeAria": {
+    "description": "Accessible label for the button that opens the agent profile switcher in the chat header.",
+    "kind": "aria-label",
+    "vars": {
+      "name": "The current agent profile name, which may be user-created."
+    }
   }
 }

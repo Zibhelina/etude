@@ -4,8 +4,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
-import { FACE_NAMES, FACES, faceSrc, setMinimiFace, useMinimiFaceId, type FaceId } from "@/lib/minimi-face";
+import { FACES, faceSrc, setMinimiFace, useMinimiFaceId, type FaceId } from "@/lib/minimi-face";
 import { cn } from "@/lib/utils";
+import { t, useI18n } from "@/lib/i18n";
 
 const HOLD_MS = 420;
 const FACE = 44;
@@ -78,7 +79,7 @@ export function useMinimiFaces() {
   const pick = (i: number) => {
     const id = FACES[i];
     close();
-    setMinimiFace(id)?.catch((e: Error) => toast.error("Couldn't save his face", { description: e.message }));
+    setMinimiFace(id)?.catch((e: Error) => toast.error(t("agent.minimi.faceSaveError"), { description: e.message }));
   };
   const hit = (x: number, y: number) => {
     let best: number | null = null, bd = FACE * 0.8;
@@ -143,6 +144,7 @@ export function useMinimiFaces() {
 }
 
 function Fan({ st, pos, hot, onPick, onClose }: { st: NonNullable<State>; pos: [number, number][]; hot: number | null; onPick(i: number): void; onClose(): void }) {
+  const { t } = useI18n();
   const cur = useMinimiFaceId();
   const [out, setOut] = useState(false);
   const open = st.phase === "open";
@@ -166,7 +168,7 @@ function Fan({ st, pos, hot, onPick, onClose }: { st: NonNullable<State>; pos: [
       {open && (
         <>
           <img src={faceSrc(cur)} alt="" draggable={false} className="mf-me" style={{ left: a.x - a.r, top: a.y - a.r, width: a.r * 2, height: a.r * 2 }} />
-          <div role="listbox" aria-label="Minimi's face" className="contents">
+          <div role="listbox" aria-label={t("agent.minimi.facePickerAria")} className="contents">
             {FACES.map((id: FaceId, i) => {
               const [x, y] = pos[i];
               return (
@@ -175,7 +177,7 @@ function Fan({ st, pos, hot, onPick, onClose }: { st: NonNullable<State>; pos: [
                   type="button"
                   role="option"
                   aria-selected={id === cur}
-                  aria-label={FACE_NAMES[id]}
+                  aria-label={t(`agent.minimi.face.${id}`)}
                   autoFocus={id === cur && !st.held}
                   onClick={() => onPick(i)}
                   className={cn("mf-face", id === cur && "is-on", hot === i && "is-hot")}
@@ -193,7 +195,7 @@ function Fan({ st, pos, hot, onPick, onClose }: { st: NonNullable<State>; pos: [
             })}
           </div>
           {hot !== null && (
-            <div className="mf-cap" style={{ left: pos[hot][0], top: pos[hot][1] - FACE / 2 - 34 }}>{FACE_NAMES[FACES[hot]]}</div>
+            <div className="mf-cap" style={{ left: pos[hot][0], top: pos[hot][1] - FACE / 2 - 34 }}>{t(`agent.minimi.face.${FACES[hot]}`)}</div>
           )}
         </>
       )}

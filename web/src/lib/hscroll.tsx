@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n";
 
 const smooth = (): ScrollBehavior => (matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth");
 
@@ -155,14 +156,16 @@ export function useHScroll<T extends HTMLElement>(ref: RefObject<T | null>, opts
 }
 
 /** The two round arrows over a row's edges. Put them inside a `relative` box that also holds the row. */
-export function HArrows({ edge, page, label = "more", className }: { edge: { start: boolean; end: boolean }; page(d: 1 | -1): void; label?: string; className?: string }) {
+export function HArrows({ edge, page, label, className }: { edge: { start: boolean; end: boolean }; page(d: 1 | -1): void; label?: string; className?: string }) {
+  const { t } = useI18n();
   if (edge.start && edge.end) return null;
+  const target = label ?? t("shell.hscroll.defaultLabel");
   return (
     <>
-      <button type="button" className={cn("hs-arrow left", edge.start && "gone", className)} aria-label={`Previous ${label}`} tabIndex={-1} onClick={() => page(-1)} data-hs-prev>
+      <button type="button" className={cn("hs-arrow left", edge.start && "gone", className)} aria-label={t("shell.hscroll.previousAria", { label: target })} tabIndex={-1} onClick={() => page(-1)} data-hs-prev>
         <ChevronLeft className="size-5" />
       </button>
-      <button type="button" className={cn("hs-arrow right", edge.end && "gone", className)} aria-label={`Next ${label}`} tabIndex={-1} onClick={() => page(1)} data-hs-next>
+      <button type="button" className={cn("hs-arrow right", edge.end && "gone", className)} aria-label={t("shell.hscroll.nextAria", { label: target })} tabIndex={-1} onClick={() => page(1)} data-hs-next>
         <ChevronRight className="size-5" />
       </button>
     </>

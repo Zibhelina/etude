@@ -8,6 +8,7 @@ import gum from "@/assets/minimi/squish/gum.webp";
 import snap from "@/assets/minimi/squish/snap.webp";
 import tall from "@/assets/minimi/squish/tall.webp";
 import { useFunMode } from "@/lib/fun";
+import { useI18n } from "@/lib/i18n";
 
 const MIN_W = 280;
 const MIN_H = 340;
@@ -84,15 +85,16 @@ function Head({ w, h, pose }: { w: number; h: number; pose: Pose }) {
 }
 
 export function TooSmall({ pose, w, h }: { pose: Pose; w: number; h: number }) {
+  const { t } = useI18n();
   const fun = useFunMode();
-  const line = pose === "snap" ? "You broke his glasses." : pose === "tall" ? "A little wider, please." : "It's getting tight in here.";
+  const line = pose === "snap" ? t("shell.tooSmall.snap") : pose === "tall" ? t("shell.tooSmall.tall") : t("shell.tooSmall.gum");
   return (
     <div className="too-small fixed inset-0 z-[200] overflow-hidden bg-background" role="alert">
       {fun && <Head w={w} h={h} pose={pose} />}
       <div className={fun ? "absolute inset-x-0 bottom-2 flex justify-center px-2" : "grid h-full place-items-center p-3"}>
         <div className="max-w-[calc(100%-1rem)] rounded-2xl bg-background/85 px-3 py-1.5 text-center shadow-sm backdrop-blur-md">
           <p className="browse-serif text-[14px] leading-tight text-foreground">{line}</p>
-          {(!fun || h >= 260) && <p className="text-balance text-[11px] leading-tight text-muted-foreground">Make the window bigger to keep studying.</p>}
+          {(!fun || h >= 260) && <p className="text-balance text-[11px] leading-tight text-muted-foreground">{t("shell.tooSmall.help")}</p>}
         </div>
       </div>
     </div>

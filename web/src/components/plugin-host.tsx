@@ -15,6 +15,7 @@ import {
   PLUGIN_REVIEW_EVENT,
   PLUGINS_EVENT,
 } from "@/lib/plugins";
+import { useI18n } from "@/lib/i18n";
 
 interface FloatingState {
   pluginId: string;
@@ -448,12 +449,13 @@ export function PluginHost() {
 }
 
 function PluginControllerIframe({ plugin, onRef }: { plugin: InstalledPluginInfo; onRef(el: HTMLIFrameElement | null): void }) {
+  const { t } = useI18n();
   const frameProps = usePluginFrameSrc(`/frame-plugin/${encodeURIComponent(plugin.id)}/main`);
   if (!frameProps.src && !frameProps.srcDoc) return null;
   return (
     <iframe
       ref={onRef}
-      title={`Plugin ${plugin.manifest.name}`}
+      title={t("shell.plugin.controllerTitle", { name: plugin.manifest.name })}
       sandbox="allow-scripts"
       aria-hidden="true"
       tabIndex={-1}
@@ -476,6 +478,7 @@ function FloatingPanel({
   onMove(x: number, y: number): void;
   onFrameRef(el: HTMLIFrameElement | null): void;
 }) {
+  const { t } = useI18n();
   const frameProps = usePluginFrameSrc(`/frame-plugin/${encodeURIComponent(panel.pluginId)}/view/${encodeURIComponent(panel.view)}`);
   const [dragging, setDragging] = useState(false);
   const dragCleanup = useRef<(() => void) | null>(null);
@@ -525,7 +528,7 @@ function FloatingPanel({
         <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-foreground/90">{panel.title}</span>
         <button
           type="button"
-          aria-label={`Close ${panel.title}`}
+          aria-label={t("shell.plugin.closeFloatingAria", { title: panel.title })}
           onClick={onClose}
           className="grid size-5 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
         >
@@ -535,7 +538,7 @@ function FloatingPanel({
       {(frameProps.src || frameProps.srcDoc) && (
         <iframe
           ref={onFrameRef}
-          title={`${plugin.manifest.name}: ${panel.title}`}
+          title={t("shell.plugin.viewTitle", { plugin: plugin.manifest.name, title: panel.title })}
           sandbox="allow-scripts"
           style={{ width: panel.width, height: panel.height, display: "block", border: 0, pointerEvents: dragging ? "none" : "auto" }}
           {...frameProps}

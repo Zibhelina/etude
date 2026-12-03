@@ -6,7 +6,7 @@ import { Check, ChevronDown, ChevronRight, Pencil, RotateCw, Settings2, Shield, 
 import { toast } from "sonner";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
-import { fmtDate, fmtTime } from "@/lib/i18n";
+import { fmtDate, fmtNumber, fmtTime, t, useI18n } from "@/lib/i18n";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { permissionStore, type ChatControl, type ContextUse, type Permission } from "@/lib/agent";
 import { cn } from "@/lib/utils";
@@ -24,6 +24,7 @@ const short = (name: string) => split(name).label.split("/").pop() || name;
 
 /** The search row of a long picker, with a button that asks for the list again (new models show up without a restart). */
 export function PickerSearch({ placeholder, onReload }: { placeholder: string; onReload?: () => Promise<unknown> }) {
+  const { t } = useI18n();
   const [busy, setBusy] = useState(false);
   return (
     <div className="relative">
@@ -33,7 +34,7 @@ export function PickerSearch({ placeholder, onReload }: { placeholder: string; o
           <TooltipTrigger asChild>
             <button
               type="button"
-              aria-label="Reload the list"
+              aria-label={t("agent.picker.reloadAria")}
               data-picker-reload
               disabled={busy}
               onClick={async () => {
@@ -41,7 +42,7 @@ export function PickerSearch({ placeholder, onReload }: { placeholder: string; o
                 try {
                   await onReload();
                 } catch (e) {
-                  toast.error("Couldn't reload the list", { description: (e as Error).message });
+                  toast.error(t("agent.picker.reloadFailed"), { description: (e as Error).message });
                 } finally {
                   setBusy(false);
                 }
@@ -51,7 +52,7 @@ export function PickerSearch({ placeholder, onReload }: { placeholder: string; o
               <RotateCw className={cn("size-3.5", busy && "animate-spin")} />
             </button>
           </TooltipTrigger>
-          <TooltipContent>Reload the list</TooltipContent>
+          <TooltipContent>{t("agent.picker.reloadAria")}</TooltipContent>
         </Tooltip>
       )}
     </div>
@@ -62,6 +63,7 @@ const tokens = (n: number) => (n >= 1e6 ? `${+(n / 1e6).toFixed(n % 1e6 ? 1 : 0)
 
 /** One picker as a pill: its current value, and a menu of the rest (searchable and grouped when it's long). */
 export function ControlPicker({ control, onPick, disabled, label, onReload }: { control: ChatControl; onPick(value: string): void; disabled?: boolean; label?: string; /** Asks the agent for its choices again (the model list). */ onReload?: () => Promise<unknown> }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const current = control.options.find((o) => o.value === control.currentValue);
   const groups = useMemo(() => {
@@ -78,16 +80,16 @@ export function ControlPicker({ control, onPick, disabled, label, onReload }: { 
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button type="button" disabled={disabled} aria-label={`${control.name}: ${current ? short(current.name) : control.currentValue}`} data-agent-control={control.id} className={PILL}>
+        <button type="button" disabled={disabled} aria-label={t("agent.control.pickerAria", { name: control.name, value: current ? short(current.name) : control.currentValue })} data-agent-control={control.id} className={PILL}>
           <span className="truncate">{label ?? (current ? short(current.name) : control.currentValue || control.name)}</span>
           <ChevronDown className="achat-pill-chev" />
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" side="top" sideOffset={10} className={cn("overflow-hidden rounded-[14px] p-0", long ? "w-[min(21rem,calc(100vw-1.5rem))]" : "w-52")} data-agent-control-list={control.id}>
         <Command filter={(v, s) => (v.toLowerCase().includes(s.toLowerCase()) ? 1 : 0)}>
-          {(long || onReload) && <PickerSearch placeholder={`Search ${control.name.toLowerCase()}…`} onReload={onReload} />}
+          {(long || onReload) && <PickerSearch placeholder={t("agent.control.searchPlaceholder", { name: control.name.toLowerCase() })} onReload={onReload} />}
           <CommandList className="max-h-80">
-            <CommandEmpty>Nothing by that name.</CommandEmpty>
+            <CommandEmpty>{t("agent.control.empty")}</CommandEmpty>
             {groups.map(([group, rows], gi) => (
               <CommandGroup key={group || gi} heading={group || (gi === 0 ? control.name : undefined)}>
                 {rows.map((o) => {
@@ -115,18 +117,19 @@ export function ControlPicker({ control, onPick, disabled, label, onReload }: { 
   );
 }
 
-const PERMISSIONS: { value: Permission; name: string; says: string; Icon: typeof Shield }[] = [
-  { value: "ask", name: "Ask for everything", says: "Every change waits for your yes.", Icon: ShieldQuestion },
-  { value: "dangerous", name: "Only dangerous", says: "Asks before deletes, commands and sensitive files.", Icon: Shield },
-  { value: "allow", name: "Allow everything", says: "Nothing is asked.", Icon: ShieldOff },
+const PERMISSIONS: { value: Permission; nameKey: string; saysKey: string; hintKey: string; Icon: typeof Shield }[] = [
+  { value: "ask", nameKey: "agent.permission.ask.name", saysKey: "agent.permission.ask.desc", hintKey: "agent.permission.ask.hint", Icon: ShieldQuestion },
+  { value: "dangerous", nameKey: "agent.permission.dangerous.name", saysKey: "agent.permission.dangerous.desc", hintKey: "agent.permission.dangerous.hint", Icon: Shield },
+  { value: "allow", nameKey: "agent.permission.allow.name", saysKey: "agent.permission.allow.desc", hintKey: "agent.permission.allow.hint", Icon: ShieldOff },
 ];
 
 /** How much Ask asks before it acts, as a shield in the message box. One pick for every chat; it can change mid-reply. */
 export function PermissionPicker({ external }: { /** The name of the external agent the chat is with, which decides for itself what needs a yes. */ external?: string }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const value = useSyncExternalStore(permissionStore.subscribe, permissionStore.get);
   const current = PERMISSIONS.find((p) => p.value === value) ?? PERMISSIONS[1];
-  const hint = `Permissions: ${current.name.toLowerCase()}`;
+  const hint = t(current.hintKey);
   return (
     <Popover open={open} onOpenChange={(o) => (setOpen(o), o && permissionStore.refresh())}>
       <Tooltip>
@@ -140,7 +143,7 @@ export function PermissionPicker({ external }: { /** The name of the external ag
         <TooltipContent>{hint}</TooltipContent>
       </Tooltip>
       <PopoverContent align="end" side="top" sideOffset={10} className="w-[min(18.5rem,calc(100vw-1.5rem))] rounded-[16px] p-2" data-agent-permission-list>
-        <div role="radiogroup" aria-label="Permissions" className="flex flex-col">
+        <div role="radiogroup" aria-label={t("agent.permission.groupAria")} className="flex flex-col">
           {PERMISSIONS.map((p) => {
             const on = p.value === value;
             return (
@@ -152,21 +155,21 @@ export function PermissionPicker({ external }: { /** The name of the external ag
                 data-permission={p.value}
                 onClick={() => {
                   setOpen(false);
-                  if (!on) permissionStore.set(p.value).catch((e) => toast.error("Couldn't change permissions", { description: (e as Error).message }));
+                  if (!on) permissionStore.set(p.value).catch((e) => toast.error(t("agent.permission.changeFailed"), { description: (e as Error).message }));
                 }}
                 className="flex items-start gap-2.5 rounded-[10px] px-2.5 py-2 text-left transition-colors outline-ring hover:bg-accent focus-visible:outline-2"
               >
                 <p.Icon className={cn("mt-0.5 size-4 shrink-0", on ? "text-highlight" : "text-muted-foreground")} strokeWidth={2} />
                 <span className="min-w-0 flex-1">
-                  <span className={cn("block text-[13px] font-medium", on && "font-semibold text-highlight")}>{p.name}</span>
-                  <span className="block text-[12px] leading-snug text-muted-foreground">{p.says}</span>
+                  <span className={cn("block text-[13px] font-medium", on && "font-semibold text-highlight")}>{t(p.nameKey)}</span>
+                  <span className="block text-[12px] leading-snug text-muted-foreground">{t(p.saysKey)}</span>
                 </span>
                 {on && <Check className="mt-0.5 size-3.5 shrink-0 text-highlight" />}
               </button>
             );
           })}
         </div>
-        {external && <p className="px-2.5 pt-1.5 pb-1 text-[11.5px] leading-snug text-muted-foreground">{external} decides what needs a yes (file edits, risky commands). This sets which of those reach you.</p>}
+        {external && <p className="px-2.5 pt-1.5 pb-1 text-[11.5px] leading-snug text-muted-foreground">{t("agent.permission.externalNote", { name: external })}</p>}
       </PopoverContent>
     </Popover>
   );
@@ -186,13 +189,20 @@ export interface SessionFacts {
 const clock = (iso: string) => fmtTime(iso, { hour: "2-digit", minute: "2-digit" });
 function span(ms: number): string {
   const m = Math.round(ms / 60000);
-  if (ms < 60000) return `${Math.max(1, Math.round(ms / 1000))} s`;
-  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`;
+  if (ms < 60000) {
+    const s = Math.max(1, Math.round(ms / 1000));
+    return t("agent.time.seconds", { count: s, n: fmtNumber(s) });
+  }
+  return m < 60
+    ? t("agent.time.minutes", { count: m, n: fmtNumber(m) })
+    : t("agent.time.hoursMinutes", { hours: fmtNumber(Math.floor(m / 60)), minutes: fmtNumber(m % 60) });
 }
 function since(iso: string): string {
   const d = new Date(iso);
   const days = Math.floor((Date.now() - d.getTime()) / 86400000);
-  return days < 1 && d.getDate() === new Date().getDate() ? `${clock(iso)} · ${span(Date.now() - d.getTime())} ago` : fmtDate(d, { month: "short", day: "numeric" }) + `, ${clock(iso)}`;
+  return days < 1 && d.getDate() === new Date().getDate()
+    ? t("agent.time.todayAgo", { time: clock(iso), elapsed: span(Date.now() - d.getTime()) })
+    : fmtDate(d, { month: "short", day: "numeric" }) + `, ${clock(iso)}`;
 }
 
 function Row({ k, children }: { k: string; children: React.ReactNode }) {
@@ -216,6 +226,7 @@ export function ContextRing({ usage, facts, extra, onPick, onRename, onDelete, o
   onSettings(): void;
   busy: boolean;
 }) {
+  const { t, fmtNumber } = useI18n();
   const [open, setOpen] = useState(false);
   const [naming, setNaming] = useState<string | null>(null);
   const frac = usage?.size ? Math.min(1, usage.used / usage.size) : null;
@@ -224,7 +235,11 @@ export function ContextRing({ usage, facts, extra, onPick, onRename, onDelete, o
   const tone = frac == null ? "var(--muted-foreground)" : frac >= 0.9 ? "var(--danger, #d44c47)" : frac >= 0.7 ? "var(--nc-orange)" : "var(--highlight)";
   const R = 8;
   const C = 2 * Math.PI * R;
-  const hint = usage ? (pct != null ? `${pct}% of the context window` : `${tokens(usage.used)} tokens in context`) : "This chat";
+  const hint = usage
+    ? pct != null
+      ? t("agent.context.pctHint", { pct: fmtNumber(pct) })
+      : t("agent.context.tokensHint", { count: usage.used, tokens: tokens(usage.used) })
+    : t("agent.context.thisChat");
   return (
     <Popover open={open} onOpenChange={(o) => (setOpen(o), setNaming(null))}>
       <Tooltip>
@@ -241,10 +256,10 @@ export function ContextRing({ usage, facts, extra, onPick, onRename, onDelete, o
         <TooltipContent>{hint}</TooltipContent>
       </Tooltip>
       <PopoverContent align="end" side="top" sideOffset={10} className="w-[min(19rem,calc(100vw-1.5rem))] rounded-[16px] p-3.5" data-agent-session>
-        <h4 className="achat-h">Context</h4>
+        <h4 className="achat-h">{t("agent.context.heading")}</h4>
         {usage ? (
           <>
-            <Row k={usage.size ? `${tokens(usage.used)} of ${tokens(usage.size)} tokens` : "In the window"}>{pct != null ? `${pct}%` : `${tokens(usage.used)} tokens`}</Row>
+            <Row k={usage.size ? t("agent.context.usedOfTotal", { used: tokens(usage.used), total: tokens(usage.size) }) : t("agent.context.inWindow")}>{pct != null ? `${pct}%` : t("agent.context.tokensCount", { count: usage.used, tokens: tokens(usage.used) })}</Row>
             {frac != null && (
               <div className="mt-1.5 mb-1 h-2 overflow-hidden rounded-full bg-[color-mix(in_oklab,var(--muted-foreground)_22%,transparent)]">
                 <div className="h-full rounded-full" style={{ width: `${Math.max(1.5, frac * 100)}%`, background: tone }} />
@@ -252,19 +267,19 @@ export function ContextRing({ usage, facts, extra, onPick, onRename, onDelete, o
             )}
           </>
         ) : (
-          <p className="text-[13px] text-muted-foreground">Shows after the first reply.</p>
+          <p className="text-[13px] text-muted-foreground">{t("agent.context.afterFirstReply")}</p>
         )}
 
-        <h4 className="achat-h mt-4">Session</h4>
+        <h4 className="achat-h mt-4">{t("agent.session.heading")}</h4>
         {facts.started ? (
           <>
-            <Row k="Started">{since(facts.started)}</Row>
-            <Row k="Working time">{facts.workedMs ? span(facts.workedMs) : "–"}</Row>
-            <Row k="Replies · tool calls">{facts.turns} · {facts.tools}</Row>
-            {facts.served && <Row k="Answered by">{facts.served}</Row>}
+            <Row k={t("agent.session.started")}>{since(facts.started)}</Row>
+            <Row k={t("agent.session.workingTime")}>{facts.workedMs ? span(facts.workedMs) : "–"}</Row>
+            <Row k={t("agent.session.repliesTools")}>{fmtNumber(facts.turns)} · {fmtNumber(facts.tools)}</Row>
+            {facts.served && <Row k={t("agent.session.answeredBy")}>{facts.served}</Row>}
           </>
         ) : (
-          <p className="text-[13px] text-muted-foreground">Nothing sent yet.</p>
+          <p className="text-[13px] text-muted-foreground">{t("agent.session.nothingSent")}</p>
         )}
 
         {extra.map((c) => (
@@ -285,7 +300,7 @@ export function ContextRing({ usage, facts, extra, onPick, onRename, onDelete, o
             <input
               autoFocus
               value={naming}
-              aria-label="Chat name"
+              aria-label={t("agent.chatNameAria")}
               onChange={(e) => setNaming(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter") (onRename?.(naming), setNaming(null));
@@ -296,14 +311,14 @@ export function ContextRing({ usage, facts, extra, onPick, onRename, onDelete, o
             />
           ) : (
             <button type="button" disabled={!onRename || busy} onClick={() => setNaming(facts.title)} className="achat-act">
-              <Pencil /> Rename chat
+              <Pencil /> {t("agent.session.renameChat")}
             </button>
           )}
           <button type="button" disabled={!onDelete || busy} onClick={() => (setOpen(false), onDelete?.())} className="achat-act">
-            <Trash2 /> Delete chat
+            <Trash2 /> {t("agent.session.deleteChat")}
           </button>
           <button type="button" onClick={() => (setOpen(false), onSettings())} className="achat-act">
-            <Settings2 /> AI settings
+            <Settings2 /> {t("agent.session.aiSettings")}
           </button>
         </div>
       </PopoverContent>
@@ -313,12 +328,18 @@ export function ContextRing({ usage, facts, extra, onPick, onRename, onDelete, o
 
 /** What the model thought before a step: one quiet word until asked for, then its text under it. */
 export function ThoughtRow({ text, ms, live }: { text: string; ms: number; live: boolean }) {
+  const { t, fmtNumber } = useI18n();
   const [open, setOpen] = useState(false);
   const secs = Math.max(1, Math.round(ms / 1000));
+  const thoughtTitle = live
+    ? undefined
+    : secs < 60
+      ? t("agent.thought.forSeconds", { count: secs, seconds: fmtNumber(secs) })
+      : t("agent.thought.forMinutesSeconds", { minutes: fmtNumber(Math.floor(secs / 60)), seconds: fmtNumber(secs % 60) });
   return (
     <div data-agent-thought className="achat-thought-row">
-      <button type="button" aria-expanded={open} title={live ? undefined : `Thought for ${secs < 60 ? `${secs}s` : `${Math.floor(secs / 60)}m ${secs % 60}s`}`} onClick={() => setOpen((o) => !o)} className={cn("achat-thought-toggle outline-ring focus-visible:outline-2", live && "animate-pulse")}>
-        {live ? "Thinking" : "Thought"}
+      <button type="button" aria-expanded={open} title={thoughtTitle} onClick={() => setOpen((o) => !o)} className={cn("achat-thought-toggle outline-ring focus-visible:outline-2", live && "animate-pulse")}>
+        {live ? t("agent.thought.thinking") : t("agent.thought.thought")}
         <ChevronRight className={cn("size-3 transition-transform duration-150", open && "rotate-90")} />
       </button>
       {open && <div className="achat-thought">{text.trim()}</div>}

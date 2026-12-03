@@ -6,7 +6,7 @@ import { Ban, Check, ChevronDown, ChevronRight, CornerDownRight, FileText, Image
 import { PickerSearch, ThoughtRow } from "@/components/agent-controls";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { fmtNumber } from "@/lib/i18n";
+import { useI18n } from "@/lib/i18n";
 import { Command, CommandEmpty, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
 import { citations, RichBlock, RichContext, RichMarkdown, SourceList, Zoom, richSegments } from "@/components/agent-rich";
 import { EPSILON_PATH, Logo } from "@/components/logo";
@@ -106,6 +106,7 @@ function Said({ children, below }: { children: React.ReactNode; below?: React.Re
 
 /** Compact live bar above the composer whenever the external agent has background processes still running. */
 export function BackgroundTasksBar({ tasks }: { tasks: BackgroundTask[] }) {
+  const { t, fmtNumber } = useI18n();
   const [open, setOpen] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -124,7 +125,7 @@ export function BackgroundTasksBar({ tasks }: { tasks: BackgroundTask[] }) {
       >
         <Loader2 className="size-3.5 shrink-0 animate-spin text-primary" aria-hidden />
         <span className="shrink-0 font-medium text-foreground/90">
-          {single ? "Running in background" : `${tasks.length} background processes`}
+          {single ? t("agent.bgTasks.running") : t("agent.bgTasks.count", { count: tasks.length, n: fmtNumber(tasks.length) })}
         </span>
         {single && (
           <>
@@ -138,14 +139,14 @@ export function BackgroundTasksBar({ tasks }: { tasks: BackgroundTask[] }) {
       </button>
       {open && (
         <div className="flex flex-col gap-1.5 border-t border-border/60 px-3 py-2">
-          {tasks.map((t) => (
-            <div key={t.id} className="flex items-start gap-2 text-[12px]">
+          {tasks.map((task) => (
+            <div key={task.id} className="flex items-start gap-2 text-[12px]">
               <Loader2 className="mt-0.5 size-3 shrink-0 animate-spin text-primary/80" aria-hidden />
               <span className="min-w-0 flex-1 break-words text-foreground/85">
-                {t.kind === "subagent" && <span className="mr-1.5 rounded bg-muted px-1.5 py-0.5 text-[10.5px] font-medium text-muted-foreground">Subagent</span>}
-                {t.title}
+                {task.kind === "subagent" && <span className="mr-1.5 rounded bg-muted px-1.5 py-0.5 text-[10.5px] font-medium text-muted-foreground">{t("agent.bgTasks.subagent")}</span>}
+                {task.title}
               </span>
-              <span className="shrink-0 tabular-nums text-[11px] opacity-70">{formatElapsed(t.startedAt, now)}</span>
+              <span className="shrink-0 tabular-nums text-[11px] opacity-70">{formatElapsed(task.startedAt, now)}</span>
             </div>
           ))}
         </div>
@@ -186,39 +187,53 @@ function useToday() {
  * three things to ask, as plain lines.
  */
 export function EmptyState({ onPick, onFile }: { onPick(t: string): void; onFile(): void }) {
+  const { t, fmtNumber } = useI18n();
   const profile = useContext(ProfileContext);
-  const t = useToday();
+  const today = useToday();
   if (profile?.banner && profile.available)
     return (
       <div className="agent-rise my-auto w-full py-3" data-agent-empty>
         <EtudeImg src={mediaUrl(profile.banner)} alt={profile.name} draggable={false} data-agent-banner={profile.id} className="agent-banner" />
       </div>
     );
-  const due = t?.due ?? 0;
+  const due = today?.due ?? 0;
   const n = fmtNumber(due);
+  const dueLine = (() => {
+    const cardsText = t("agent.empty.cardsCount", { count: due, n });
+    const tpl = today?.top
+      ? t("agent.empty.dueWaitingFrom", { count: due, cards: "\0", deck: today.top })
+      : t("agent.empty.dueWaiting", { count: due, cards: "\0" });
+    const idx = tpl.indexOf("\0");
+    if (idx < 0) return tpl;
+    return (
+      <>
+        {tpl.slice(0, idx)}
+        <b className="font-semibold text-foreground">{cardsText}</b>
+        {tpl.slice(idx + 1)}
+      </>
+    );
+  })();
   const line =
     profile && !profile.available ? (
-      <>{profile.note}. Pick someone else above, or open Etude on that computer.</>
-    ) : !t ? null : !t.decks ? (
-      <>No decks yet. Give me a file and I’ll make your first one.</>
+      <>{t("agent.profileUnavailable", { note: profile.note ?? "" })}</>
+    ) : !today ? null : !today.decks ? (
+      <>{t("agent.empty.noDecks")}</>
     ) : due ? (
-      <>
-        <b className="font-semibold text-foreground">{n} card{due === 1 ? "" : "s"}</b> waiting{t.top ? <>, most from {t.top}</> : null}
-      </>
+      dueLine
     ) : (
-      <>All done for today.</>
+      <>{t("agent.empty.allDone")}</>
     );
   const ideas: Idea[] = [
-    ...(due ? [{ label: `Plan my due card${due === 1 ? "" : "s"}`, say: "Plan my review for today. What's due, and where should I start?", hot: true }] : []),
-    ...(t?.top ? [{ label: `Quiz me on ${t.top}`, say: `Quiz me on ${t.top}: pick a few cards I keep missing and ask me one at a time.` }] : []),
-    { label: "Make a deck from a file", file: true },
-    { label: "Organize my decks" },
-    { label: "Make a card type", say: "Help me make a new card type." },
+    ...(due ? [{ label: t("agent.empty.idea.planDue", { count: due }), say: t("agent.empty.idea.planDuePrompt"), hot: true }] : []),
+    ...(today?.top ? [{ label: t("agent.empty.idea.quizMe", { deck: today.top }), say: t("agent.empty.idea.quizMePrompt", { deck: today.top }) }] : []),
+    { label: t("agent.empty.idea.makeDeckFromFile"), file: true },
+    { label: t("agent.empty.idea.organizeDecks") },
+    { label: t("agent.empty.idea.makeCardType"), say: t("agent.empty.idea.makeCardTypePrompt") },
   ].slice(0, 3);
   return (
     <div className="agent-rise mt-auto flex flex-col items-start pb-4" data-agent-empty>
       {profile ? <AgentAvatar profile={profile} size={40} /> : <Logo className="-ml-1.5 size-10" />}
-      <p className="agent-empty-title mt-3.5 text-[22px] leading-tight">{t && !due && t.decks ? "What should we make?" : "What are we practicing?"}</p>
+      <p className="agent-empty-title mt-3.5 text-[22px] leading-tight">{today && !due && today.decks ? t("agent.empty.titleMake") : t("agent.empty.titlePractice")}</p>
       {line && <p className="mt-1.5 text-[14px] leading-snug text-muted-foreground" data-agent-bubble>{line}</p>}
       <div className="mt-4 flex flex-col items-start">
         {ideas.map(({ label, say, file, hot }) => (
@@ -238,6 +253,7 @@ export function EmptyState({ onPick, onFile }: { onPick(t: string): void; onFile
 }
 
 export function AttachmentChip({ a, conv, onRemove }: { a: Attachment | { uploading: string; key: string }; conv?: string; onRemove?(): void }) {
+  const { t, fmtNumber } = useI18n();
   const [zoom, setZoom] = useState(false);
   if ("uploading" in a)
     return (
@@ -252,11 +268,11 @@ export function AttachmentChip({ a, conv, onRemove }: { a: Attachment | { upload
   if (a.kind === "image" && src)
     return (
       <span data-agent-att="image" className="relative block size-16 shrink-0" title={a.name}>
-        <button type="button" onClick={() => setZoom(true)} aria-label={`Preview ${a.name}`} className="block size-full cursor-zoom-in overflow-hidden rounded-xl border bg-background outline-ring focus-visible:outline-2">
+        <button type="button" onClick={() => setZoom(true)} aria-label={t("agent.attach.previewAria", { name: a.name })} className="block size-full cursor-zoom-in overflow-hidden rounded-xl border bg-background outline-ring focus-visible:outline-2">
           <EtudeImg src={src} alt="" className="size-full object-cover" />
         </button>
         {onRemove && (
-          <button type="button" onClick={onRemove} aria-label={`Remove ${a.name}`} className="absolute -top-1.5 -right-1.5 grid size-5 place-items-center rounded-full border bg-card text-muted-foreground hover:text-foreground pointer-coarse:size-6">
+          <button type="button" onClick={onRemove} aria-label={t("agent.attach.removeAria", { name: a.name })} className="absolute -top-1.5 -right-1.5 grid size-5 place-items-center rounded-full border bg-card text-muted-foreground hover:text-foreground pointer-coarse:size-6">
             <X className="size-3" />
           </button>
         )}
@@ -271,9 +287,9 @@ export function AttachmentChip({ a, conv, onRemove }: { a: Attachment | { upload
       ) : (
         <span className="max-w-40 truncate">{a.name}</span>
       )}
-      <span className="text-muted-foreground">{a.pages ? `${a.pages} p` : fmtBytes(a.bytes)}</span>
+      <span className="text-muted-foreground">{a.pages ? t("agent.attach.pagesShort", { count: a.pages, n: fmtNumber(a.pages) }) : fmtBytes(a.bytes)}</span>
       {onRemove ? (
-        <button onClick={onRemove} aria-label={`Remove ${a.name}`} className="rounded p-0.5 text-muted-foreground hover:text-foreground">
+        <button onClick={onRemove} aria-label={t("agent.attach.removeAria", { name: a.name })} className="rounded p-0.5 text-muted-foreground hover:text-foreground">
           <X className="size-3" />
         </button>
       ) : (
@@ -284,6 +300,7 @@ export function AttachmentChip({ a, conv, onRemove }: { a: Attachment | { upload
 }
 
 export function MessageView({ m, conv, last, onUndo }: { m: Message; conv: string; last?: boolean; groups?: ModelGroup[]; onUndo?(): void }) {
+  const { t } = useI18n();
   const bubble = useContext(BubbleContext);
   const you = useContext(YouContext) || bubble;
   if (m.role === "user") {
@@ -304,7 +321,7 @@ export function MessageView({ m, conv, last, onUndo }: { m: Message; conv: strin
   const c = m.content as AssistantContent;
   const host = useContext(RichContext);
   const mine = useMemo(() => ({ ...host, conv, message: m.id }), [host, conv, m.id]);
-  const undoLabel = c.changes?.length ? `Undo: ${undoSummary(c.changes)}` : "Undo these changes";
+  const undoLabel = c.changes?.length ? t("agent.undo.summary", { summary: undoSummary(c.changes) }) : t("agent.undo.theseChanges");
   const undo = c.changed && !m.undone && m.canUndo;
   return (
     <RichContext.Provider value={mine}>
@@ -325,7 +342,7 @@ export function MessageView({ m, conv, last, onUndo }: { m: Message; conv: strin
               <span className="truncate">{undoLabel}</span>
             </button>
           ) : c.changed && m.undone ? (
-            <span className="px-1.5">Undone{c.changes?.length ? `: ${c.changes.join(", ")}` : ""}</span>
+            <span className="px-1.5">{c.changes?.length ? t("agent.undo.undoneWithList", { list: c.changes.join(", ") }) : t("agent.undo.undone")}</span>
           ) : null}
         </div>
       )}
@@ -338,8 +355,8 @@ export function MessageView({ m, conv, last, onUndo }: { m: Message; conv: strin
           ) : (
             <div className={cn("rounded-[10px] border border-destructive/40 px-3 py-2 text-[13px] text-destructive", bubble && "max-w-[88%] self-start bg-card")}>{c.error}</div>
           ))}
-        {c.stopped && <div className={cn("text-[13px] text-muted-foreground", bubble && "mchat-b self-start px-3 py-1.5")}>Stopped.</div>}
-        {c.cut && <div data-agent-cut className={cn("text-[13px] text-muted-foreground", bubble && "mchat-b self-start px-3 py-1.5")}>Etude restarted before this reply finished.</div>}
+        {c.stopped && <div className={cn("text-[13px] text-muted-foreground", bubble && "mchat-b self-start px-3 py-1.5")}>{t("agent.status.stopped")}</div>}
+        {c.cut && <div data-agent-cut className={cn("text-[13px] text-muted-foreground", bubble && "mchat-b self-start px-3 py-1.5")}>{t("agent.status.cut")}</div>}
       </Said>
     </div>
     </RichContext.Provider>
@@ -347,6 +364,7 @@ export function MessageView({ m, conv, last, onUndo }: { m: Message; conv: strin
 }
 
 export function LiveView({ live, onAnswer }: { live: Live; onAnswer(item: ToolItem, allow: boolean, optionId?: string): void }) {
+  const { t } = useI18n();
   const bubble = useContext(BubbleContext);
   const waiting = live.items.some((i) => i.type === "tool" && i.status === "waiting");
   const running = live.items.some((i) => i.type === "tool" && i.status === "running" && !i.lookup);
@@ -361,11 +379,11 @@ export function LiveView({ live, onAnswer }: { live: Live; onAnswer(item: ToolIt
         ) : (
           <div className={cn("rounded-[10px] border border-destructive/40 px-3 py-2 text-[13px] text-destructive", bubble && "max-w-[88%] self-start bg-card")}>{live.error}</div>
         ))}
-      {live.lost && <div data-agent-lost className={cn("text-[13px] text-muted-foreground", bubble && "mchat-b self-start px-3 py-1.5")}>Etude isn't answering. Waiting for it to come back…</div>}
+      {live.lost && <div data-agent-lost className={cn("text-[13px] text-muted-foreground", bubble && "mchat-b self-start px-3 py-1.5")}>{t("agent.status.lost")}</div>}
       {!live.lost && !waiting && !running && !lastIsText && (
         <div data-mbub={bubble ? "" : undefined} className={cn("flex h-7 items-center gap-2 text-[13px] text-muted-foreground", bubble && "mchat-b h-9 self-start px-3.5")}>
           <Loader2 className="size-3.5 animate-spin" />
-          {live.items.some((i) => i.type !== "text") ? "Working…" : "Thinking…"}
+          {live.items.some((i) => i.type !== "text") ? t("agent.status.working") : t("agent.status.thinking")}
         </div>
       )}
       </Said>
@@ -456,17 +474,21 @@ export function Items({ items, onAnswer, live = false }: { items: Item[]; onAnsw
 
 /** The work behind a finished answer, folded: one row that opens to every thought and step. */
 export function WorkFold({ blocks: work, render }: { blocks: Block[]; render(b: Block): React.ReactNode }) {
+  const { t, fmtNumber } = useI18n();
   const [open, setOpen] = useState(false);
   const bubble = useContext(BubbleContext);
   const tools = work.flatMap((b) => (b.kind === "tools" ? b.tools : b.kind === "confirm" ? [b.item] : []));
   const thoughts = work.filter((b) => b.kind === "thought");
   const ms = thoughts.reduce((n, b) => n + (b.kind === "thought" ? b.ms : 0), 0);
-  const parts = [tools.length ? `${tools.length} ${tools.length === 1 ? "step" : "steps"}` : `${thoughts.length} thoughts`];
+  const summary = tools.length
+    ? t("agent.work.workedSteps", { count: tools.length, n: fmtNumber(tools.length) })
+    : ms >= 1000
+      ? t("agent.work.workedThoughtsSeconds", { count: thoughts.length, n: fmtNumber(thoughts.length), seconds: fmtNumber(Math.round(ms / 1000)) })
+      : t("agent.work.workedThoughts", { count: thoughts.length, n: fmtNumber(thoughts.length) });
   const row = (
     <RowShell onClick={() => setOpen((o) => !o)} expanded={open}>
       <span className="truncate" data-agent-work>
-        Worked · {parts.join(" · ")}
-        {ms >= 1000 && !tools.length ? ` · ${Math.round(ms / 1000)}s` : null}
+        {summary}
       </span>
       <Chevron open={open} />
     </RowShell>
@@ -501,6 +523,7 @@ function RowShell({ icon, children, trailing, onClick, expanded }: { icon?: Reac
 const Chevron = ({ open }: { open: boolean }) => <ChevronRight className={cn("size-3.5 shrink-0 transition-transform duration-150", open && "rotate-90")} />;
 
 export function ToolGroup({ tools, live }: { tools: ToolItem[]; live: boolean }) {
+  const { t, fmtNumber } = useI18n();
   const [open, setOpen] = useState(false);
   const current = tools.find((t) => t.status === "running");
   if (current && live) {
@@ -520,15 +543,15 @@ export function ToolGroup({ tools, live }: { tools: ToolItem[]; live: boolean })
     <div>
       <RowShell icon={icon} onClick={() => setOpen((o) => !o)} expanded={open} trailing={<Chevron open={open} />}>
         <span className="truncate">
-          {tools.length} steps
-          {failed ? <span className="text-destructive"> · {failed} failed</span> : null}
-          {denied ? ` · ${denied} not run` : null}
+          {t("agent.tools.steps", { count: tools.length, n: fmtNumber(tools.length) })}
+          {failed ? <span className="text-destructive"> · {t("agent.tools.failed", { count: failed, n: fmtNumber(failed) })}</span> : null}
+          {denied ? ` · ${t("agent.tools.notRun", { count: denied, n: fmtNumber(denied) })}` : null}
         </span>
       </RowShell>
       {open && (
         <div className="mt-0.5 ml-[0.45rem] flex flex-col border-l pl-2.5">
-          {tools.map((t) => (
-            <ToolRow key={t.id} item={t} />
+          {tools.map((tool) => (
+            <ToolRow key={tool.id} item={tool} />
           ))}
         </div>
       )}
@@ -537,6 +560,7 @@ export function ToolGroup({ tools, live }: { tools: ToolItem[]; live: boolean })
 }
 
 export function ToolRow({ item }: { item: ToolItem }) {
+  useI18n();
   const [open, setOpen] = useState(false);
   const Icon = item.status === "running" ? Loader2 : item.status === "denied" ? Ban : item.status === "error" ? X : Check;
   const icon = <Icon className={cn("size-3.5", item.status === "running" && "animate-spin", item.status === "error" && "text-destructive")} />;
@@ -558,6 +582,7 @@ export function ToolRow({ item }: { item: ToolItem }) {
 }
 
 export function NavRow({ path }: { path: string }) {
+  useI18n();
   const { verb, name } = pageLabel(path);
   return (
     <RowShell icon={<CornerDownRight className="size-3.5" />}>
@@ -588,22 +613,23 @@ function useDangerText() {
 }
 
 export function ConfirmCard({ item, onAnswer }: { item: ToolItem; onAnswer(item: ToolItem, allow: boolean): void }) {
+  const { t } = useI18n();
   const [sent, setSent] = useState(false);
   const dangerText = useDangerText();
   const [open, setOpen] = useState(true);
   const label = item.label.replace(/^etude /, "").replace(/ --yes\b/, "");
-  const summary = item.summary ?? `Runs etude ${label}.`;
+  const summary = item.summary ?? t("agent.confirm.runsFallback", { command: label });
   const affected = previewList(item.preview);
   const bubble = useContext(BubbleContext);
   return (
-    <div className={cn("agent-rise p-3.5", !bubble && "rounded-[14px] border border-foreground/20 bg-[color-mix(in_oklab,var(--background),var(--foreground)_3.5%)]")} role="alertdialog" aria-label="Confirm" aria-describedby={`cf-${item.id}`}>
+    <div className={cn("agent-rise p-3.5", !bubble && "rounded-[14px] border border-foreground/20 bg-[color-mix(in_oklab,var(--background),var(--foreground)_3.5%)]")} role="alertdialog" aria-label={t("agent.confirm.ariaLabel")} aria-describedby={`cf-${item.id}`}>
       <p id={`cf-${item.id}`} className="text-sm leading-snug text-pretty text-foreground">
         {emphasize(summary.replace(/(\d) /g, "$1\u00a0").replace(/, (\d)/g, ",\u00a0$1"), item.target)}
       </p>
-      <p className="mt-1 text-[13px] text-foreground/75">You can undo this afterwards.</p>
+      <p className="mt-1 text-[13px] text-foreground/75">{t("agent.confirm.canUndo")}</p>
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="mt-2.5 -ml-0.5 flex items-center gap-1 rounded-sm px-0.5 text-[13px] text-foreground/75 hover:text-foreground">
         <Chevron open={open} />
-        Details
+        {t("agent.confirm.details")}
       </button>
       {open && (
         <div className="mt-1.5 flex flex-col gap-1.5">
@@ -626,10 +652,10 @@ export function ConfirmCard({ item, onAnswer }: { item: ToolItem; onAnswer(item:
       )}
       <div className="mt-3 flex justify-end gap-2">
         <Button size="sm" variant="ghost" className="rounded-lg" disabled={sent} onClick={() => (setSent(true), onAnswer(item, false))}>
-          Cancel
+          {t("agent.confirm.cancel")}
         </Button>
         <Button size="sm" variant="destructive" disabled={sent} className="rounded-lg bg-destructive hover:bg-destructive/90 dark:bg-destructive" style={{ color: dangerText }} onClick={() => (setSent(true), onAnswer(item, true))}>
-          {item.action ?? "Run"}
+          {item.action ?? t("agent.confirm.run")}
         </Button>
       </div>
     </div>
@@ -638,21 +664,22 @@ export function ConfirmCard({ item, onAnswer }: { item: ToolItem; onAnswer(item:
 
 /** An external agent asking before a step: what it wants to do, and its own options as buttons. */
 export function PermissionCard({ item, onAnswer }: { item: ToolItem; onAnswer(item: ToolItem, allow: boolean, optionId?: string): void }) {
+  const { t } = useI18n();
   const [sent, setSent] = useState(false);
   const [open, setOpen] = useState(false);
   const bubble = useContext(BubbleContext);
   const options = item.options ?? [];
   const pick = (o: { id: string; kind: string }) => (setSent(true), onAnswer(item, o.kind.startsWith("allow"), o.id));
   return (
-    <div className={cn("agent-rise p-3.5", !bubble && "rounded-[14px] border border-foreground/20 bg-[color-mix(in_oklab,var(--background),var(--foreground)_3.5%)]")} role="alertdialog" aria-label="Permission" aria-describedby={`pm-${item.id}`} data-agent-permission>
+    <div className={cn("agent-rise p-3.5", !bubble && "rounded-[14px] border border-foreground/20 bg-[color-mix(in_oklab,var(--background),var(--foreground)_3.5%)]")} role="alertdialog" aria-label={t("agent.permission.cardAria")} aria-describedby={`pm-${item.id}`} data-agent-permission>
       <p id={`pm-${item.id}`} className="text-sm leading-snug text-pretty text-foreground">
-        {emphasize(item.summary ?? `Run ${item.label}?`, item.target)}
+        {emphasize(item.summary ?? t("agent.permission.runFallback", { label: item.label }), item.target)}
       </p>
       {item.preview && (
         <>
           <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="mt-2.5 -ml-0.5 flex items-center gap-1 rounded-sm px-0.5 text-[13px] text-foreground/75 hover:text-foreground">
             <Chevron open={open} />
-            Details
+            {t("agent.confirm.details")}
           </button>
           {open && <pre className="mt-1.5 max-h-40 overflow-auto rounded-lg bg-muted px-2 py-1.5 font-mono text-[11px] break-words whitespace-pre-wrap text-foreground/80">{item.preview}</pre>}
         </>
@@ -669,16 +696,17 @@ export function PermissionCard({ item, onAnswer }: { item: ToolItem; onAnswer(it
 }
 
 export function ModelPicker({ models, value, onPick, side = "top", className, placeholder, onReload }: { models: { groups: ModelGroup[]; default: string | null } | null; value: string | null; onPick(ref: string): void; side?: "top" | "bottom"; className?: string; placeholder?: string; /** Fetches the providers' model lists again. */ onReload?: () => Promise<unknown> }) {
+  const { t, locale } = useI18n();
   const [open, setOpen] = useState(false);
   const groups = models?.groups ?? [];
-  const label = useMemo(() => (placeholder && !value && !models?.default ? placeholder : modelLabel(value ?? models?.default ?? null, groups)), [value, models, placeholder]);
+  const label = useMemo(() => (placeholder && !value && !models?.default ? placeholder : modelLabel(value ?? models?.default ?? null, groups)), [value, models, placeholder, locale]);
   if (!models) return null;
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button
           type="button"
-          aria-label="Model"
+          aria-label={t("agent.model.ariaLabel")}
           className={cn("group/model flex h-7 max-w-[12rem] min-w-0 items-center gap-0.5 rounded-md px-2 text-[13px] text-foreground/80 transition-colors outline-ring hover:bg-accent/70 hover:text-foreground focus-visible:outline-2 data-[state=open]:text-foreground pointer-coarse:h-9", className)}
         >
           <span className="truncate">{label}</span>
@@ -687,9 +715,9 @@ export function ModelPicker({ models, value, onPick, side = "top", className, pl
       </PopoverTrigger>
       <PopoverContent align={side === "top" ? "end" : "start"} side={side} sideOffset={8} className="w-[min(20rem,calc(100vw-1.5rem))] overflow-hidden rounded-xl p-0">
         <Command filter={(v, s) => (v.toLowerCase().includes(s.toLowerCase()) ? 1 : 0)}>
-          <PickerSearch placeholder="Search models…" onReload={onReload} />
+          <PickerSearch placeholder={t("agent.model.searchPlaceholder")} onReload={onReload} />
           <CommandList className="max-h-72">
-            <CommandEmpty>No model found.</CommandEmpty>
+            <CommandEmpty>{t("agent.model.empty")}</CommandEmpty>
             {groups.map((g) => (
               <CommandGroup key={g.provider} heading={g.label}>
                 {g.error && <div className="px-2 py-1 text-[11px] text-destructive">{g.error}</div>}

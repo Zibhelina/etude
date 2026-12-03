@@ -9,13 +9,14 @@ import { useMinimiFaces } from "@/components/minimi-faces";
 import { useMinimiFace } from "@/lib/minimi-face";
 import { navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n";
 
 // Browse and Card types open from the Library's magnifier, so they light the Library tab. "You" is your picture alone.
 const TABS = [
-  { to: "/", label: "Library", icon: LibraryIcon, match: (p: string) => p === "/" || p === "/deck" || p === "/archive" || p === "/browse" || p.startsWith("/types") },
-  { to: "/stats", label: "Stats", icon: StatsIcon, match: (p: string) => p === "/stats" },
+  { to: "/", label: "Library", labelKey: "shell.nav.library", icon: LibraryIcon, match: (p: string) => p === "/" || p === "/deck" || p === "/archive" || p === "/browse" || p.startsWith("/types") },
+  { to: "/stats", label: "Stats", labelKey: "shell.nav.stats", icon: StatsIcon, match: (p: string) => p === "/stats" },
   { to: "/market", label: "Market", icon: MarketIcon, match: (p: string) => p === "/market" },
-  { to: "/settings", label: "You", icon: null, match: (p: string) => p === "/settings" || p === "/more" },
+  { to: "/settings", label: "You", labelKey: "shell.nav.you", icon: null, match: (p: string) => p === "/settings" || p === "/more" },
 ];
 
 /**
@@ -24,50 +25,52 @@ const TABS = [
  * just above the island and stays solid behind it, so nothing scrolling underneath shows through the gaps.
  */
 export function PhoneTabBar({ path, updateDot, fun, onAsk }: { path: string; updateDot: boolean; fun?: boolean; onAsk(): void }) {
+  const { t } = useI18n();
   const face = useMinimiFace();
   const faces = useMinimiFaces();
   return (
-    <nav aria-label="Main" data-shell-tabs className="score-island pointer-events-none fixed inset-x-0 bottom-0 z-20 desktop:hidden">
+    <nav aria-label={t("shell.nav.mainAria")} data-shell-tabs className="score-island pointer-events-none fixed inset-x-0 bottom-0 z-20 desktop:hidden">
       <div className="pointer-events-auto mx-auto flex max-w-md items-center gap-2.5 px-4 pt-2.5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] max-[359px]:gap-2 max-[359px]:px-3">
         <div className="score-capsule flex min-w-0 flex-1 items-center rounded-full border p-[5px]">
-          {TABS.map((t) => {
-            const on = t.match(path);
-            if (!t.icon)
+          {TABS.map((tab) => {
+            const on = tab.match(path);
+            if (!tab.icon)
               return (
                 <button
-                  key={t.to}
-                  onClick={() => navigate(t.to)}
+                  key={tab.to}
+                  onClick={() => navigate(tab.to)}
                   aria-current={on ? "page" : undefined}
-                  aria-label="You and settings"
+                  aria-label={t("shell.phone.youAndSettingsAria")}
                   data-tab-you
                   className="score-tab relative flex h-[52px] min-w-0 flex-1 items-center justify-center rounded-full active:scale-95 motion-reduce:transition-none"
                 >
                   <span className={cn("relative block size-10 shrink-0 rounded-full transition-shadow duration-200", on ? "shadow-[0_0_0_2px_var(--background),0_0_0_4px_var(--foreground)]" : "shadow-[0_0_0_1.5px_color-mix(in_oklab,var(--foreground)_14%,transparent)]")}>
                     <MyAvatar size={40} />
-                    {updateDot && <span data-update-dot aria-label="Update available" className="absolute top-0 right-0 size-2.5 rounded-full bg-highlight ring-2 ring-card" />}
+                    {updateDot && <span data-update-dot aria-label={t("shell.update.availableAria")} className="absolute top-0 right-0 size-2.5 rounded-full bg-highlight ring-2 ring-card" />}
                   </span>
                 </button>
               );
+            const tabLabel = tab.labelKey ? t(tab.labelKey) : tab.label;
             return (
               <button
-                key={t.to}
-                onClick={() => navigate(t.to)}
+                key={tab.to}
+                onClick={() => navigate(tab.to)}
                 aria-current={on ? "page" : undefined}
-                aria-label={t.label}
+                aria-label={tabLabel}
                 className={cn(
                   "score-tab relative flex h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-[10.5px] font-[650] text-muted-foreground transition-[background-color,color,box-shadow] duration-200 active:scale-95 motion-reduce:transition-none",
                   on && "is-on text-foreground",
                 )}
               >
                 <span className="relative">
-                  <t.icon className="size-[22px]" />
+                  <tab.icon className="size-[22px]" />
                 </span>
-                <span className="max-w-full truncate leading-tight">{t.label}</span>
+                <span className="max-w-full truncate leading-tight">{tabLabel}</span>
               </button>
             );
           })}
         </div>
-        <button onClick={onAsk} {...(fun ? { onPointerDown: faces.onPointerDown, onContextMenu: faces.onContextMenu } : {})} aria-label={fun ? "Ask Minimi · hold to change his face" : "Ask Etude"} data-agent-launcher className="score-capsule touch-none select-none [-webkit-touch-callout:none] flex size-[58px] shrink-0 items-center justify-center overflow-hidden rounded-full border transition-transform active:scale-95">
+        <button onClick={onAsk} {...(fun ? { onPointerDown: faces.onPointerDown, onContextMenu: faces.onContextMenu } : {})} aria-label={fun ? t("shell.phone.askMinimiAria") : t("shell.phone.askEtudeAria")} data-agent-launcher className="score-capsule touch-none select-none [-webkit-touch-callout:none] flex size-[58px] shrink-0 items-center justify-center overflow-hidden rounded-full border transition-transform active:scale-95">
           {fun ? <img src={face} alt="" className="size-full object-cover" draggable={false} /> : <Logo className="size-[28px]" />}
         </button>
         {faces.node}
@@ -89,6 +92,7 @@ export function PhoneTitle({ title, kicker, sub, back, actions, className }: {
   actions?: React.ReactNode;
   className?: string;
 }) {
+  const { t } = useI18n();
   const ref = useRef<HTMLDivElement>(null);
   const [folded, setFolded] = useState(false);
   useEffect(() => {
@@ -103,7 +107,7 @@ export function PhoneTitle({ title, kicker, sub, back, actions, className }: {
       <div aria-hidden={!folded} className={cn("score-fold fixed inset-x-0 top-0 z-20 flex h-[calc(3rem+env(safe-area-inset-top))] items-end transition-opacity duration-200 desktop:hidden", folded ? "opacity-100" : "pointer-events-none opacity-0")}>
         <div className="flex h-12 w-full items-center gap-1 px-2">
           {back ? (
-            <button onClick={back.onClick} className="flex h-10 min-w-10 items-center justify-center rounded-full text-muted-foreground" aria-label={`Back to ${back.label}`}><ChevronLeftIcon /></button>
+            <button onClick={back.onClick} className="flex h-10 min-w-10 items-center justify-center rounded-full text-muted-foreground" aria-label={t("shell.phone.backToAria", { label: back.label })}><ChevronLeftIcon /></button>
           ) : <span className="w-3" />}
           <div className="score-serif min-w-0 flex-1 truncate text-[1.15rem]">{title}</div>
           {actions && <div className="flex shrink-0 items-center">{actions}</div>}
@@ -153,6 +157,7 @@ export type SheetAction = { label: React.ReactNode; icon?: React.ComponentType<{
  * Rows are grouped; each group is its own rounded block.
  */
 export function ActionSheet({ open, onClose, title, description, groups }: { open: boolean; onClose(): void; title?: React.ReactNode; description?: React.ReactNode; groups: SheetAction[][] }) {
+  const { t } = useI18n();
   const [drag, setDrag] = useState(0);
   const start = useRef<number | null>(null);
   useEffect(() => {
@@ -164,7 +169,7 @@ export function ActionSheet({ open, onClose, title, description, groups }: { ope
   }, [open, onClose]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label={typeof title === "string" ? title : "Actions"}>
+    <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label={typeof title === "string" ? title : t("shell.phone.actionsAria")}>
       <div className="score-scrim absolute inset-0" onClick={onClose} />
       <div
         className="score-sheet absolute inset-x-0 bottom-0 rounded-t-[1.75rem] border-t bg-card px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]"
@@ -209,17 +214,18 @@ export function ActionSheet({ open, onClose, title, description, groups }: { ope
  * new = an open ring, learning = a half-filled ring, due = a filled dot. Zeros drop out.
  */
 export function Tally({ n, l, r, className, size = "sm" }: { n: number; l: number; r: number; className?: string; size?: "sm" | "lg" }) {
+  const { t, fmtNumber } = useI18n();
   const items = [
-    { v: n, cls: "score-ink-new", mark: "new", label: "new" },
-    { v: l, cls: "score-ink-learn", mark: "learn", label: "learning" },
-    { v: r, cls: "score-ink-review", mark: "due", label: "due" },
+    { v: n, cls: "score-ink-new", mark: "new", key: "shell.tally.new" },
+    { v: l, cls: "score-ink-learn", mark: "learn", key: "shell.tally.learning" },
+    { v: r, cls: "score-ink-review", mark: "due", key: "shell.tally.due" },
   ];
   return (
-    <span className={cn("inline-flex items-center tabular", size === "lg" ? "gap-4 text-[15px]" : "gap-2.5 text-[13px]", className)} aria-label={items.map((i) => `${i.v} ${i.label}`).join(", ")}>
+    <span className={cn("inline-flex items-center tabular", size === "lg" ? "gap-4 text-[15px]" : "gap-2.5 text-[13px]", className)} aria-label={items.map((i) => t(i.key, { count: i.v, n: fmtNumber(i.v) })).join(", ")}>
       {items.filter((i) => i.v).map((i) => (
         <span key={i.mark} className={cn("inline-flex items-center gap-1", i.cls)}>
           <Mark kind={i.mark as "new" | "learn" | "due"} />
-          {i.v}
+          {fmtNumber(i.v)}
         </span>
       ))}
     </span>
@@ -241,14 +247,15 @@ export function Mark({ kind, className }: { kind: "new" | "learn" | "due"; class
  * then Cards | Card types to switch between the two.
  */
 export function PhoneBrowseNav({ current }: { current: "cards" | "types" }) {
-  const tabs = [["cards", "Cards", "/browse"], ["types", "Card types", "/types"]] as const;
+  const { t } = useI18n();
+  const tabs = [["cards", t("shell.phone.browseTabCards"), "/browse"], ["types", t("shell.nav.cardTypes"), "/types"]] as const;
   return (
     <div className="desktop:hidden" data-browse-nav>
       <button onClick={() => navigate("/")} className="-ml-2 flex h-10 items-center gap-0.5 rounded-full pr-2 text-[15px] font-semibold text-muted-foreground active:text-foreground">
         <ChevronLeftIcon />
-        Library
+        {t("shell.nav.library")}
       </button>
-      <div role="tablist" aria-label="Browse" className="mt-2 mb-4 flex rounded-xl bg-secondary p-[3px]">
+      <div role="tablist" aria-label={t("shell.nav.browse")} className="mt-2 mb-4 flex rounded-xl bg-secondary p-[3px]">
         {tabs.map(([k, label, to]) => (
           <button
             key={k}

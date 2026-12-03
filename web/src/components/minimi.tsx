@@ -20,6 +20,7 @@ import { useHoliday, useHolidayArt } from "@/lib/holiday";
 import { MinimiClips, ProfileClips, clipsOk } from "@/components/minimi-clips";
 import { EtudeImg } from "@/lib/local-url";
 import { mediaUrl, type ProfileView } from "@/lib/agent-profiles";
+import { useI18n } from "@/lib/i18n";
 
 const W = 84;
 const H = 124;
@@ -76,6 +77,7 @@ export function placeMinimiAt(px: number, py: number) {
 let appear = false;
 
 export function MinimiCorner({ onOpen, shortcut, rightOffset = "0px", talking = false, profile }: { onOpen(): void; shortcut: string; rightOffset?: string; talking?: boolean; profile?: ProfileView }) {
+  const { t } = useI18n();
   // Minimi's own body (faces, holiday clips), or another profile's picture.
   const body = profile?.body && profile.body !== "minimi" ? profile.body : null;
   const name = body ? profile!.name : "Minimi";
@@ -108,9 +110,9 @@ export function MinimiCorner({ onOpen, shortcut, rightOffset = "0px", talking = 
     setLeaving(true);
     setTimeout(() => {
       setMinimiHidden(true);
-      toast(body ? `${name} stepped away` : "Minimi went to take a nap", {
-        description: "Right-click an empty spot to call him back.",
-        action: { label: "Undo", onClick: () => setMinimiHidden(false) },
+      toast(body ? t("agent.minimi.steppedAway", { name }) : t("agent.minimi.tookNap"), {
+        description: t("agent.minimi.callBackHint"),
+        action: { label: t("agent.action.undo"), onClick: () => setMinimiHidden(false) },
       });
     }, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 200);
   };
@@ -342,12 +344,12 @@ export function MinimiCorner({ onOpen, shortcut, rightOffset = "0px", talking = 
       style={{ ...(pos ? { left: pos.x, top: pos.y } : { right: `calc(${MARGIN}px + ${rightOffset})`, bottom: MARGIN }), width: bw, height: bh, ["--minimi-s" as string]: size }}
     >
       <div role="tooltip" style={tipBelow ? undefined : { bottom: bh + 4 }} className={cn("minimi-tip pointer-events-none absolute right-0 rounded-xl bg-card px-3 py-2 text-[13.5px] leading-snug whitespace-nowrap text-foreground shadow-[0_1px_2px_rgb(0_0_0/0.08),0_8px_22px_rgb(0_0_0/0.10)] ring-1 ring-border", tipBelow ? "top-[calc(100%+6px)]" : "rounded-br-sm")}>
-        Hm?
+        {t("agent.minimi.tooltip.hm")}
         <br />
-        <b className="font-semibold">Ask me</b> <kbd className="ml-1 rounded-[5px] bg-muted px-1.5 py-px text-muted-foreground">{shortcut}</kbd>
-        <span className="mt-0.5 block text-[11.5px] text-muted-foreground/70">or drag me</span>
+        <b className="font-semibold">{t("agent.minimi.tooltip.askMe")}</b> <kbd className="ml-1 rounded-[5px] bg-muted px-1.5 py-px text-muted-foreground">{shortcut}</kbd>
+        <span className="mt-0.5 block text-[11.5px] text-muted-foreground/70">{t("agent.minimi.tooltip.orDragMe")}</span>
       </div>
-      <button type="button" onClick={() => !resizing && onOpen()} aria-label={`Ask ${name} · ${shortcut}`} aria-expanded={talking} data-agent-launcher data-agent-body={body ? profile!.id : "minimi"} className="minimi-btn relative block size-full rounded-2xl outline-ring focus-visible:outline-2">
+      <button type="button" onClick={() => !resizing && onOpen()} aria-label={t("agent.launcher.askWithShortcutAria", { name, shortcut })} aria-expanded={talking} data-agent-launcher data-agent-body={body ? profile!.id : "minimi"} className="minimi-btn relative block size-full rounded-2xl outline-ring focus-visible:outline-2">
         {body && profile?.clips && clips ? (
           <ProfileClips clips={profile.clips} poster={body} attention={hover || !!drag || talking || !!menu || resizing} />
         ) : body ? (
@@ -365,7 +367,7 @@ export function MinimiCorner({ onOpen, shortcut, rightOffset = "0px", talking = 
       {resizing && (
         <>
           <span aria-hidden className="minimi-frame pointer-events-none absolute inset-0 rounded-xl" />
-          <span role="slider" aria-label={`${name}'s size`} aria-valuemin={MIN_S * 100} aria-valuemax={MAX_S * 100} aria-valuenow={Math.round(size * 100)} tabIndex={-1} onPointerDown={onGripDown} className="minimi-grip absolute" />
+          <span role="slider" aria-label={t("agent.minimi.sizeSliderAria", { name })} aria-valuemin={MIN_S * 100} aria-valuemax={MAX_S * 100} aria-valuenow={Math.round(size * 100)} tabIndex={-1} onPointerDown={onGripDown} className="minimi-grip absolute" />
           <span className="minimi-size pointer-events-none absolute left-1/2 rounded-full bg-popover px-2 py-0.5 text-[11.5px] font-medium whitespace-nowrap text-popover-foreground tabular-nums shadow-sm ring-1 ring-border">{Math.round(size * 100)}%</span>
         </>
       )}
@@ -376,10 +378,10 @@ export function MinimiCorner({ onOpen, shortcut, rightOffset = "0px", talking = 
           y={menu.y}
           onClose={() => setMenu(null)}
           items={[
-            { label: "Resize", onSelect: () => setResizing(true) },
-            ...(Math.abs(size - 1) > 0.005 ? [{ label: "Original size", onSelect: () => (resizeTo(1), saveSize(1), stopResize()) }] : []),
+            { label: t("agent.minimi.menu.resize"), onSelect: () => setResizing(true) },
+            ...(Math.abs(size - 1) > 0.005 ? [{ label: t("agent.minimi.menu.originalSize"), onSelect: () => (resizeTo(1), saveSize(1), stopResize()) }] : []),
             "sep" as const,
-            { label: `Hide ${name}`, onSelect: hide },
+            { label: t("agent.minimi.menu.hide", { name }), onSelect: hide },
           ]}
         />
       )}

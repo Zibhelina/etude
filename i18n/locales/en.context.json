@@ -15064,5 +15064,2165 @@
     "description": "Graded attempt verdict label in the History timeline: Ungraded.",
     "kind": "badge",
     "maxChars": 14
+  },
+  "shell.study.searchTitle": {
+    "description": "Page/session title when studying or watching cards filtered by a search query.",
+    "kind": "heading",
+    "vars": {
+      "query": "The user's search query string"
+    }
+  },
+  "shell.study.allCards": {
+    "description": "Fallback session title when studying or watching across all decks without a filter.",
+    "kind": "heading",
+    "maxChars": 24
+  },
+  "shell.nav.mainAria": {
+    "description": "Accessible landmark label for the primary navigation sidebar and phone tab bar.",
+    "kind": "aria"
+  },
+  "shell.nav.group.study": {
+    "description": "Sidebar section heading grouping Study screens (Library, Notebook, Agents, Browse, Stats, Agenda, Archive).",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "shell.nav.group.make": {
+    "description": "Sidebar section heading grouping creation/sharing screens (Card types, Market).",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "shell.nav.library": {
+    "description": "Primary navigation item for the Library (decks list) in desktop sidebar and phone tab bar.",
+    "kind": "tab",
+    "maxChars": 16
+  },
+  "shell.nav.notebook": {
+    "description": "Primary navigation item for the Notebook (Etude Notes) in the desktop sidebar.",
+    "kind": "tab",
+    "maxChars": 16
+  },
+  "shell.nav.agents": {
+    "description": "Primary navigation item for Agents in the desktop sidebar, and section heading in the chat sidebar.",
+    "kind": "tab",
+    "maxChars": 16
+  },
+  "shell.nav.browse": {
+    "description": "Primary navigation item for Browse (card browser/search) in the sidebar and phone browse tablist aria-label.",
+    "kind": "tab",
+    "maxChars": 16
+  },
+  "shell.nav.stats": {
+    "description": "Primary navigation item for Stats in the desktop sidebar and phone tab bar.",
+    "kind": "tab",
+    "maxChars": 16
+  },
+  "shell.nav.agenda": {
+    "description": "Primary navigation item for Agenda (upcoming review schedule) in the desktop sidebar.",
+    "kind": "tab",
+    "maxChars": 16
+  },
+  "shell.nav.archive": {
+    "description": "Primary navigation item for Archive (archived decks) in the desktop sidebar.",
+    "kind": "tab",
+    "maxChars": 16
+  },
+  "shell.nav.cardTypes": {
+    "description": "Navigation item and tab label for Card types (templates/code for cards).",
+    "kind": "tab",
+    "maxChars": 18
+  },
+  "shell.nav.settings": {
+    "description": "Navigation item label for Settings.",
+    "kind": "tab",
+    "maxChars": 16
+  },
+  "shell.nav.you": {
+    "description": "Short label for the profile/settings tab in the phone navigation bar.",
+    "kind": "tab",
+    "maxChars": 12
+  },
+  "shell.sidebar.homeAria": {
+    "description": "Accessible label for the Etude wordmark button at the top of the sidebar that navigates to Library.",
+    "kind": "aria"
+  },
+  "shell.sidebar.show": {
+    "description": "Tooltip and accessible label for the button that expands the collapsed icon rail into the full sidebar.",
+    "kind": "tooltip",
+    "maxChars": 24
+  },
+  "shell.sidebar.fold": {
+    "description": "Tooltip and accessible label for the button that folds the sidebar into a compact icon rail.",
+    "kind": "tooltip",
+    "maxChars": 24
+  },
+  "shell.sidebar.beta": {
+    "description": "Small badge shown beside navigation items that are in beta.",
+    "kind": "badge",
+    "maxChars": 8
+  },
+  "shell.sidebar.showEdgeAria": {
+    "description": "Accessible label for the thin left-edge strip shown when the sidebar is completely hidden.",
+    "kind": "aria",
+    "vars": {
+      "shortcut": "Keyboard shortcut string such as ⌘< or Ctrl+<"
+    }
+  },
+  "shell.sidebar.showEdgeTitle": {
+    "description": "Hover tooltip for the thin left-edge strip that restores the hidden sidebar.",
+    "kind": "tooltip",
+    "vars": {
+      "shortcut": "Keyboard shortcut string such as ⌘< or Ctrl+<"
+    }
+  },
+  "shell.sidebar.resizeAria": {
+    "description": "Accessible label for the draggable separator on the sidebar's right edge.",
+    "kind": "aria"
+  },
+  "shell.sidebar.resizeTitle": {
+    "description": "Hover tooltip on the sidebar resize handle explaining dragging and double-clicking to reset width.",
+    "kind": "tooltip"
+  },
+  "shell.sidebar.settingsProfile": {
+    "description": "Tooltip and accessible label on the sidebar bottom profile button opening Settings.",
+    "kind": "tooltip",
+    "vars": {
+      "label": "Account name and optional Sync status joined by a middle dot, e.g. Alice · Sync on"
+    }
+  },
+  "shell.sidebar.menu.openHere": {
+    "description": "Context menu item on a sidebar screen button to open that screen in the current tab.",
+    "kind": "menu",
+    "maxChars": 24
+  },
+  "shell.sidebar.menu.openNewTab": {
+    "description": "Context menu item to open a screen, link, or chat in a new tab.",
+    "kind": "menu",
+    "maxChars": 28
+  },
+  "shell.sidebar.menu.openToSide": {
+    "description": "Context menu item on a sidebar screen button to open that screen in a split pane to the side.",
+    "kind": "menu",
+    "maxChars": 28
+  },
+  "shell.sidebar.menu.modClickMac": {
+    "description": "Right-aligned shortcut hint next to 'Open in a new tab' on macOS.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "shell.sidebar.menu.modClick": {
+    "description": "Right-aligned shortcut hint next to 'Open in a new tab' on Windows/Linux.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "shell.sidebar.menu.modShiftClickMac": {
+    "description": "Right-aligned shortcut hint next to 'Open to the side' on macOS.",
+    "kind": "label",
+    "maxChars": 18
+  },
+  "shell.sidebar.menu.modShiftClick": {
+    "description": "Right-aligned shortcut hint next to 'Open to the side' on Windows/Linux.",
+    "kind": "label",
+    "maxChars": 20
+  },
+  "shell.sidebar.notes.newPage": {
+    "description": "Context menu item on Notebook / page background to create a new note page.",
+    "kind": "menu",
+    "maxChars": 24
+  },
+  "shell.sidebar.notes.newCanvas": {
+    "description": "Context menu item on Notebook to create a new drawing canvas.",
+    "kind": "menu",
+    "maxChars": 24
+  },
+  "shell.sidebar.notes.newWebFile": {
+    "description": "Context menu item on Notebook to create a new HTML/web file.",
+    "kind": "menu",
+    "maxChars": 24
+  },
+  "shell.sidebar.notes.newKanban": {
+    "description": "Context menu item on Notebook to create a new kanban board.",
+    "kind": "menu",
+    "maxChars": 24
+  },
+  "shell.sidebar.notes.newFile": {
+    "description": "Context menu item on Notebook to create a new plain/code file.",
+    "kind": "menu",
+    "maxChars": 24
+  },
+  "shell.sidebar.notes.newFolder": {
+    "description": "Context menu item on Notebook to create a new folder.",
+    "kind": "menu",
+    "maxChars": 24
+  },
+  "shell.sidebar.notes.addPdf": {
+    "description": "Context menu item on Notebook to attach/add a PDF file.",
+    "kind": "menu",
+    "maxChars": 24
+  },
+  "shell.sidebar.notes.importMd": {
+    "description": "Context menu item on Notebook to import Markdown or source code files.",
+    "kind": "menu",
+    "maxChars": 40
+  },
+  "shell.sidebar.notes.importVault": {
+    "description": "Context menu item on Notebook to import a local folder such as an Obsidian vault.",
+    "kind": "menu",
+    "maxChars": 44
+  },
+  "shell.sidebar.notes.openFolder": {
+    "description": "Context menu item on Notebook to open/link a folder on this computer.",
+    "kind": "menu",
+    "maxChars": 44
+  },
+  "shell.sidebar.notes.hidePages": {
+    "description": "Context menu item on Notebook to collapse/hide the page tree in the sidebar.",
+    "kind": "menu",
+    "maxChars": 24
+  },
+  "shell.sidebar.notes.showPages": {
+    "description": "Context menu item on Notebook to expand/show the page tree in the sidebar.",
+    "kind": "menu",
+    "maxChars": 24
+  },
+  "shell.sidebar.notes.foldAll": {
+    "description": "Context menu item on Notebook to collapse all nested pages in the tree.",
+    "kind": "menu",
+    "maxChars": 28
+  },
+  "shell.sidebar.notes.viewGraph": {
+    "description": "Context menu item on Notebook to open the note link graph view.",
+    "kind": "menu",
+    "maxChars": 24
+  },
+  "shell.sidebar.notes.tutorial": {
+    "description": "Context menu item on Notebook to open the Notes tutorial.",
+    "kind": "menu",
+    "maxChars": 24
+  },
+  "shell.sync.synced": {
+    "description": "Fallback last-sync timestamp label in the sidebar profile tooltip when the elapsed time is invalid.",
+    "kind": "status"
+  },
+  "shell.sync.syncedJustNow": {
+    "description": "Last-sync timestamp label in the sidebar profile tooltip when synced under 1 minute ago.",
+    "kind": "status"
+  },
+  "shell.sync.syncedMinAgo": {
+    "description": "Last-sync timestamp label in the sidebar profile tooltip when synced N minutes ago.",
+    "kind": "status",
+    "vars": {
+      "n": "Formatted integer number of minutes ago"
+    }
+  },
+  "shell.sync.syncedHoursAgo": {
+    "description": "Last-sync timestamp label in the sidebar profile tooltip when synced N hours ago.",
+    "kind": "status",
+    "vars": {
+      "n": "Formatted integer number of hours ago"
+    }
+  },
+  "shell.sync.syncedOnDate": {
+    "description": "Last-sync timestamp label in the sidebar profile tooltip when synced on an earlier date.",
+    "kind": "status",
+    "vars": {
+      "date": "Locale-formatted short month and day, e.g. Nov 14"
+    }
+  },
+  "shell.sync.off": {
+    "description": "Short sync status line under the user name in the sidebar when Sync is not configured.",
+    "kind": "status",
+    "maxChars": 24
+  },
+  "shell.sync.needsLook": {
+    "description": "Short warning sync status line in the sidebar when Sync encountered an error.",
+    "kind": "status",
+    "maxChars": 24
+  },
+  "shell.sync.signedOut": {
+    "description": "Short warning sync status line in the sidebar when cloud Sync is configured but signed out.",
+    "kind": "status",
+    "maxChars": 24
+  },
+  "shell.sync.locked": {
+    "description": "Short warning sync status line in the sidebar when encrypted Sync is locked.",
+    "kind": "status",
+    "maxChars": 24
+  },
+  "shell.sync.syncing": {
+    "description": "Short sync status line in the sidebar while Sync is actively running.",
+    "kind": "status",
+    "maxChars": 20
+  },
+  "shell.sync.on": {
+    "description": "Short sync status line in the sidebar when Sync is active and healthy.",
+    "kind": "status",
+    "maxChars": 20
+  },
+  "shell.sync.thisDevice": {
+    "description": "Default profile name shown in the sidebar when using local folder Sync without an account name.",
+    "kind": "label",
+    "maxChars": 20
+  },
+  "shell.sync.signIn": {
+    "description": "Default profile call-to-action shown in the sidebar when the user is not signed in.",
+    "kind": "label",
+    "maxChars": 20
+  },
+  "shell.phone.youAndSettingsAria": {
+    "description": "Accessible label for the user avatar tab in the phone bottom tab bar.",
+    "kind": "aria"
+  },
+  "shell.phone.askMinimiAria": {
+    "description": "Accessible label for the floating Minimi Ask button on phones when Fun mode is enabled.",
+    "kind": "aria"
+  },
+  "shell.phone.askEtudeAria": {
+    "description": "Accessible label for the floating Ask Etude button on phones when Fun mode is off.",
+    "kind": "aria"
+  },
+  "shell.phone.backToAria": {
+    "description": "Accessible label for the folded top-bar back button on phone pages.",
+    "kind": "aria",
+    "vars": {
+      "label": "Name of the previous screen to go back to"
+    }
+  },
+  "shell.phone.actionsAria": {
+    "description": "Fallback accessible dialog label for the phone bottom ActionSheet when no string title is provided.",
+    "kind": "aria"
+  },
+  "shell.phone.browseTabCards": {
+    "description": "Segmented tab label for browsing Cards in the phone Browse/Card types switcher.",
+    "kind": "tab",
+    "maxChars": 16
+  },
+  "shell.tally.new": {
+    "description": "Screen-reader count for new cards in the phone deck Tally badge.",
+    "kind": "aria",
+    "vars": {
+      "n": "Formatted number of new cards"
+    }
+  },
+  "shell.tally.learning": {
+    "description": "Screen-reader count for learning cards in the phone deck Tally badge.",
+    "kind": "aria",
+    "vars": {
+      "n": "Formatted number of cards currently in learning"
+    }
+  },
+  "shell.tally.due": {
+    "description": "Screen-reader count for due review cards in the phone deck Tally badge.",
+    "kind": "aria",
+    "vars": {
+      "n": "Formatted number of due review cards"
+    }
+  },
+  "shell.more.title": {
+    "description": "Page title for the phone More screen.",
+    "kind": "heading",
+    "maxChars": 16
+  },
+  "shell.more.cardTypesSub": {
+    "description": "Subtitle under Card types on the phone More screen.",
+    "kind": "sentence"
+  },
+  "shell.more.marketSub": {
+    "description": "Subtitle under Market on the phone More screen.",
+    "kind": "sentence"
+  },
+  "shell.more.updateReady": {
+    "description": "Subtitle under Settings on the phone More screen when an Etude update is available.",
+    "kind": "sentence"
+  },
+  "shell.more.settingsSub": {
+    "description": "Default subtitle under Settings on the phone More screen.",
+    "kind": "sentence"
+  },
+  "shell.more.importHeading": {
+    "description": "Section kicker above the Import button on the phone More screen.",
+    "kind": "heading",
+    "maxChars": 24
+  },
+  "shell.more.importHelp": {
+    "description": "Helper sentence below the Import button listing supported file extensions.",
+    "kind": "sentence"
+  },
+  "shell.more.updateGit": {
+    "description": "Banner button text on the phone More screen when a git install has new commits.",
+    "kind": "button",
+    "vars": {
+      "n": "Formatted number of new commits available"
+    }
+  },
+  "shell.more.version": {
+    "description": "App version line at the bottom of the phone More screen.",
+    "kind": "label",
+    "vars": {
+      "version": "Version string, e.g. 2.5.1"
+    }
+  },
+  "shell.more.tagline": {
+    "description": "Etude tagline shown at the bottom of the phone More screen when no version number is loaded.",
+    "kind": "sentence"
+  },
+  "shell.context.newWindow": {
+    "description": "Right-click context menu item to open another Etude desktop window.",
+    "kind": "menu",
+    "maxChars": 24
+  },
+  "shell.context.cut": {
+    "description": "Right-click context menu item to cut selected text.",
+    "kind": "menu",
+    "maxChars": 16
+  },
+  "shell.context.copy": {
+    "description": "Right-click context menu item to copy selected text.",
+    "kind": "menu",
+    "maxChars": 16
+  },
+  "shell.context.paste": {
+    "description": "Right-click context menu item to paste from clipboard.",
+    "kind": "menu",
+    "maxChars": 16
+  },
+  "shell.context.pastePlain": {
+    "description": "Right-click context menu item in the Note editor to paste clipboard content without formatting.",
+    "kind": "menu",
+    "maxChars": 28
+  },
+  "shell.context.selectAll": {
+    "description": "Right-click context menu item to select all text in the current editor or field.",
+    "kind": "menu",
+    "maxChars": 20
+  },
+  "shell.context.bold": {
+    "description": "Right-click context menu item in the Note editor to toggle bold formatting.",
+    "kind": "menu",
+    "maxChars": 16
+  },
+  "shell.context.italic": {
+    "description": "Right-click context menu item in the Note editor to toggle italic formatting.",
+    "kind": "menu",
+    "maxChars": 16
+  },
+  "shell.context.blockOptions": {
+    "description": "Right-click context menu item in the Note editor to open options for the clicked block.",
+    "kind": "menu",
+    "maxChars": 24
+  },
+  "shell.context.duplicateBlock": {
+    "description": "Right-click context menu item in the Note editor to duplicate the clicked block.",
+    "kind": "menu",
+    "maxChars": 24
+  },
+  "shell.context.deleteBlock": {
+    "description": "Right-click context menu item in the Note editor to delete the clicked block.",
+    "kind": "menu",
+    "maxChars": 24
+  },
+  "shell.context.openLink": {
+    "description": "Right-click context menu item on a hyperlink to open it.",
+    "kind": "menu",
+    "maxChars": 24
+  },
+  "shell.context.copyLinkAddress": {
+    "description": "Right-click context menu item on a hyperlink to copy its URL.",
+    "kind": "menu",
+    "maxChars": 28
+  },
+  "shell.context.openPictureNewTab": {
+    "description": "Right-click context menu item on an image to open the image URL in a new tab.",
+    "kind": "menu",
+    "maxChars": 32
+  },
+  "shell.context.copyPictureAddress": {
+    "description": "Right-click context menu item on an image to copy its source URL.",
+    "kind": "menu",
+    "maxChars": 28
+  },
+  "shell.context.back": {
+    "description": "Right-click context menu item to navigate back in browser/app history.",
+    "kind": "menu",
+    "maxChars": 16
+  },
+  "shell.context.forward": {
+    "description": "Right-click context menu item to navigate forward in browser/app history.",
+    "kind": "menu",
+    "maxChars": 16
+  },
+  "shell.context.reload": {
+    "description": "Right-click context menu item to reload the current page.",
+    "kind": "menu",
+    "maxChars": 16
+  },
+  "shell.context.findPage": {
+    "description": "Right-click context menu item in Notebook to open the quick page finder.",
+    "kind": "menu",
+    "maxChars": 24
+  },
+  "shell.context.findDeck": {
+    "description": "Right-click context menu item outside Notebook to open the quick deck finder.",
+    "kind": "menu",
+    "maxChars": 24
+  },
+  "shell.context.openNotebook": {
+    "description": "Right-click context menu item to navigate to the Notebook screen.",
+    "kind": "menu",
+    "maxChars": 28
+  },
+  "shell.context.openSidebar": {
+    "description": "Right-click context menu item to expand the sidebar.",
+    "kind": "menu",
+    "maxChars": 28
+  },
+  "shell.context.foldSidebarToIcons": {
+    "description": "Right-click context menu item to collapse the sidebar to its icon rail.",
+    "kind": "menu",
+    "maxChars": 32
+  },
+  "shell.context.hideSidebar": {
+    "description": "Right-click context menu item to hide the sidebar completely.",
+    "kind": "menu",
+    "maxChars": 28
+  },
+  "shell.context.showAgent": {
+    "description": "Right-click context menu item on an empty page area to bring back a hidden corner agent/mascot.",
+    "kind": "menu",
+    "vars": {
+      "name": "Agent or mascot name, e.g. Minimi"
+    }
+  },
+  "shell.context.showAskButton": {
+    "description": "Right-click context menu item on an empty page area to restore the hidden round Ask button.",
+    "kind": "menu",
+    "maxChars": 28
+  },
+  "shell.update.availableAria": {
+    "description": "Accessible label for the accent indicator dot showing an app update is available.",
+    "kind": "aria"
+  },
+  "shell.update.availableCount": {
+    "description": "Update headline for git installs showing how many updates are available.",
+    "kind": "status",
+    "vars": {
+      "n": "Formatted number of available updates/commits"
+    }
+  },
+  "shell.update.versionReady": {
+    "description": "Update headline when a desktop self-update has finished downloading and is ready to install on restart.",
+    "kind": "status",
+    "vars": {
+      "version": "New Etude version number, e.g. 2.5.1"
+    }
+  },
+  "shell.update.versionOut": {
+    "description": "Update headline when a newer release of Etude is available to download.",
+    "kind": "status",
+    "vars": {
+      "version": "New Etude version number, e.g. 2.5.1"
+    }
+  },
+  "shell.update.checkFailed": {
+    "description": "Error toast title when manually checking for updates fails.",
+    "kind": "toast"
+  },
+  "shell.update.alreadyUpToDate": {
+    "description": "Success toast when applying an update finds the installation is already current.",
+    "kind": "toast"
+  },
+  "shell.update.updatedTo": {
+    "description": "Success toast title after updating a git install that requires a manual restart.",
+    "kind": "toast",
+    "vars": {
+      "version": "Commit hash or version identifier updated to"
+    }
+  },
+  "shell.update.restartToRun": {
+    "description": "Toast description telling the user to restart Etude after an update finishes.",
+    "kind": "toast"
+  },
+  "shell.update.notBackYet": {
+    "description": "Error toast title when the local server did not come back within the timeout after restarting for an update.",
+    "kind": "toast"
+  },
+  "shell.update.notBackYetDesc": {
+    "description": "Toast description advising the user to reload the page shortly after an update.",
+    "kind": "toast"
+  },
+  "shell.update.failed": {
+    "description": "Error toast title when applying an update fails.",
+    "kind": "toast"
+  },
+  "shell.update.desktopSelfDetail": {
+    "description": "Update popover explanation for a downloaded desktop self-update.",
+    "kind": "sentence"
+  },
+  "shell.update.desktopSystemDetail": {
+    "description": "Update popover explanation when Etude is managed by a system package manager (mentions Arch command).",
+    "kind": "sentence"
+  },
+  "shell.update.desktopLinkDetail": {
+    "description": "Update popover explanation for manually downloading a desktop installer.",
+    "kind": "sentence"
+  },
+  "shell.update.restartNow": {
+    "description": "Button in the desktop update popover that restarts Etude to apply the downloaded update.",
+    "kind": "button",
+    "maxChars": 20
+  },
+  "shell.update.download": {
+    "description": "Button in the desktop update popover opening the download page.",
+    "kind": "button",
+    "maxChars": 18
+  },
+  "shell.update.packageDetail": {
+    "description": "Update popover explanation for non-git self-hosted builds that cannot self-update.",
+    "kind": "sentence"
+  },
+  "shell.update.openReleases": {
+    "description": "Button opening the GitHub releases page for a packaged install.",
+    "kind": "button",
+    "maxChars": 22
+  },
+  "shell.update.gitCommitsHeader": {
+    "description": "Header inside the git update popover showing how many new commits exist on the upstream branch.",
+    "kind": "heading",
+    "vars": {
+      "n": "Formatted number of incoming commits",
+      "upstream": "Git upstream ref name, e.g. origin/main"
+    }
+  },
+  "shell.update.gitCommitsDetail": {
+    "description": "Subtext inside the git update popover explaining what clicking Update will do.",
+    "kind": "sentence",
+    "vars": {
+      "version": "Current version and commit hash string"
+    }
+  },
+  "shell.update.andMore": {
+    "description": "Overflow item at the end of the incoming commits list when more commits exist than displayed.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted count of additional hidden commits"
+    }
+  },
+  "shell.update.gitKeptCanRestart": {
+    "description": "Footer note in the git update popover when local changes will be preserved and Etude restarts automatically.",
+    "kind": "sentence",
+    "vars": {
+      "n": "Formatted number of local changes (used in plural forms)"
+    }
+  },
+  "shell.update.gitKeptRestartAfter": {
+    "description": "Footer note in the git update popover when local changes will be preserved and the user must restart manually.",
+    "kind": "sentence",
+    "vars": {
+      "n": "Formatted number of local changes (used in plural forms)"
+    }
+  },
+  "shell.update.gitTakesMinute": {
+    "description": "Footer note in the git update popover estimating duration when Etude restarts automatically.",
+    "kind": "sentence"
+  },
+  "shell.update.gitRestartAfter": {
+    "description": "Footer note in the git update popover when the user must restart Etude manually after updating.",
+    "kind": "sentence"
+  },
+  "shell.update.updateButton": {
+    "description": "Primary action button in the git update popover to start updating.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "shell.update.updating": {
+    "description": "Busy status label while an update is being applied.",
+    "kind": "status",
+    "maxChars": 18
+  },
+  "shell.update.restarting": {
+    "description": "Busy status label while Etude is restarting after an update.",
+    "kind": "status",
+    "maxChars": 18
+  },
+  "shell.update.updateEtude": {
+    "description": "Sidebar button label when a git update is available.",
+    "kind": "button",
+    "maxChars": 20
+  },
+  "shell.update.gitAvailableAria": {
+    "description": "Accessible label for the sidebar update button on git installs.",
+    "kind": "aria",
+    "vars": {
+      "n": "Formatted number of new commits available"
+    }
+  },
+  "shell.update.newCount": {
+    "description": "Suffix in the collapsed sidebar update tooltip showing how many new commits are available.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted number of new commits"
+    }
+  },
+  "shell.update.checking": {
+    "description": "Status text in Settings -> About before the initial update check completes.",
+    "kind": "status",
+    "maxChars": 18
+  },
+  "shell.update.downloadingDesktop": {
+    "description": "Progress status text in Settings -> About while a desktop self-update downloads.",
+    "kind": "status",
+    "vars": {
+      "version": "Version string being downloaded",
+      "percent": "Formatted download completion percentage (0-100)"
+    }
+  },
+  "shell.update.checkError": {
+    "description": "Error status line in Settings -> About when the update check returned an error.",
+    "kind": "status",
+    "vars": {
+      "error": "Error message from the update check"
+    }
+  },
+  "shell.update.upToDate": {
+    "description": "Status label in Settings -> About when no update is available.",
+    "kind": "status",
+    "maxChars": 20
+  },
+  "shell.update.checkedAgo": {
+    "description": "Relative timestamp next to 'Up to date' in Settings -> About.",
+    "kind": "status",
+    "vars": {
+      "when": "Relative time string such as '5m ago' or 'just now'"
+    }
+  },
+  "shell.update.reviewButton": {
+    "description": "Button in Settings -> About opening the update details popover.",
+    "kind": "button",
+    "maxChars": 22
+  },
+  "shell.update.checkButton": {
+    "description": "Button in Settings -> About to manually check for updates.",
+    "kind": "button",
+    "maxChars": 24
+  },
+  "shell.tooSmall.snap": {
+    "description": "Playful message shown when the window is extremely wide and short, stretching Minimi's glasses until they snap.",
+    "kind": "sentence"
+  },
+  "shell.tooSmall.tall": {
+    "description": "Playful message shown when the window is too narrow to fit the app.",
+    "kind": "sentence"
+  },
+  "shell.tooSmall.gum": {
+    "description": "Playful message shown when the window is too small/short to fit the app.",
+    "kind": "sentence"
+  },
+  "shell.tooSmall.help": {
+    "description": "Secondary instruction below the too-small window message.",
+    "kind": "sentence"
+  },
+  "shell.errorBoundary.title": {
+    "description": "Heading on the fallback crash recovery page when a React screen throws an error.",
+    "kind": "heading"
+  },
+  "shell.errorBoundary.body": {
+    "description": "Reassuring explanation on the fallback crash recovery page.",
+    "kind": "sentence"
+  },
+  "shell.errorBoundary.backToDecks": {
+    "description": "Secondary button on the crash recovery page returning to the Decks list.",
+    "kind": "button",
+    "maxChars": 22
+  },
+  "shell.errorBoundary.reload": {
+    "description": "Primary button on the crash recovery page reloading the app.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "shell.page.breadcrumbAria": {
+    "description": "Accessible navigation label for the page breadcrumb trail.",
+    "kind": "aria"
+  },
+  "shell.plugin.controllerTitle": {
+    "description": "Iframe title attribute for a hidden sandboxed plugin controller frame.",
+    "kind": "aria",
+    "vars": {
+      "name": "Plugin display name from its manifest"
+    }
+  },
+  "shell.plugin.closeFloatingAria": {
+    "description": "Accessible label for the close button on a floating plugin panel.",
+    "kind": "aria",
+    "vars": {
+      "title": "Title of the floating plugin window"
+    }
+  },
+  "shell.plugin.viewTitle": {
+    "description": "Iframe title attribute for a floating plugin panel's view.",
+    "kind": "aria",
+    "vars": {
+      "plugin": "Plugin display name",
+      "title": "Floating panel title"
+    }
+  },
+  "shell.hscroll.defaultLabel": {
+    "description": "Default noun inserted into Previous/Next horizontal scroll arrow aria-labels when no specific label is passed.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "shell.hscroll.previousAria": {
+    "description": "Accessible label for the left horizontal scroll arrow button on a scrollable row.",
+    "kind": "aria",
+    "vars": {
+      "label": "What is being scrolled, e.g. 'more', 'featured items', or a shelf name"
+    }
+  },
+  "shell.hscroll.nextAria": {
+    "description": "Accessible label for the right horizontal scroll arrow button on a scrollable row.",
+    "kind": "aria",
+    "vars": {
+      "label": "What is being scrolled, e.g. 'more', 'featured items', or a shelf name"
+    }
+  },
+  "shell.dialog.close": {
+    "description": "Close button text and screen-reader label in modal dialogs.",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "shell.sheet.close": {
+    "description": "Screen-reader label for the close icon button in slide-over sheets.",
+    "kind": "aria"
+  },
+  "agent.askName": {
+    "description": "Short prompt label shown on the Ask launcher button and mini chat dialog aria-label.",
+    "kind": "button",
+    "maxChars": 24,
+    "vars": {
+      "name": "Assistant/agent name, e.g. Etude, Minimi, or a custom agent name"
+    }
+  },
+  "agent.newChat": {
+    "description": "Button label, tooltip, and fallback tab title for starting or showing a new blank chat.",
+    "kind": "button",
+    "maxChars": 20
+  },
+  "agent.close": {
+    "description": "Tooltip, menu item, and accessible label for closing a chat panel, mini chat, tab, or image preview.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "agent.chats": {
+    "description": "Aria-label and tooltip for the chats list/sidebar and tab strip.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "agent.chatNameAria": {
+    "description": "Accessible label for the inline text input when renaming a chat.",
+    "kind": "aria"
+  },
+  "agent.settingsAi": {
+    "description": "Button label navigating to Settings -> AI to connect an AI model.",
+    "kind": "button",
+    "maxChars": 24
+  },
+  "agent.profileUnavailable": {
+    "description": "Message shown in an empty chat when the selected external agent profile is unavailable on this device.",
+    "kind": "sentence",
+    "vars": {
+      "note": "Short reason why the profile is unavailable"
+    }
+  },
+  "agent.action.undo": {
+    "description": "Toast action button to undo hiding Minimi or the Ask launcher button.",
+    "kind": "button",
+    "maxChars": 12
+  },
+  "agent.panel.ariaLabel": {
+    "description": "Accessible complementary landmark label for the Ask Etude side panel.",
+    "kind": "aria"
+  },
+  "agent.notConfigured.title": {
+    "description": "Heading in the Ask side panel when no AI provider has been configured yet.",
+    "kind": "heading"
+  },
+  "agent.notConfigured.body": {
+    "description": "Explanation in the Ask side panel describing which AI providers can be connected in Settings.",
+    "kind": "sentence"
+  },
+  "agent.launcher.hiddenToast": {
+    "description": "Toast title shown after hiding the floating Ask launcher button via right-click.",
+    "kind": "toast"
+  },
+  "agent.launcher.hiddenToastDesc": {
+    "description": "Toast description explaining how to restore the Ask button or open Ask with a shortcut.",
+    "kind": "toast",
+    "vars": {
+      "shortcut": "Keyboard shortcut string such as ⌘J or Ctrl+J"
+    }
+  },
+  "agent.launcher.askWithShortcutAria": {
+    "description": "Accessible label on the corner Minimi or Ask launcher button including the keyboard shortcut.",
+    "kind": "aria",
+    "vars": {
+      "name": "Agent name, e.g. Minimi or Etude",
+      "shortcut": "Keyboard shortcut string such as ⌘J or Ctrl+J"
+    }
+  },
+  "agent.minimi.steppedAway": {
+    "description": "Toast title when a custom corner agent character is hidden.",
+    "kind": "toast",
+    "vars": {
+      "name": "Custom agent profile name"
+    }
+  },
+  "agent.minimi.tookNap": {
+    "description": "Playful toast title when Minimi is hidden from the corner.",
+    "kind": "toast"
+  },
+  "agent.minimi.callBackHint": {
+    "description": "Toast description explaining how to bring Minimi or a corner agent back.",
+    "kind": "toast"
+  },
+  "agent.minimi.tooltip.hm": {
+    "description": "First short line of Minimi's hover speech bubble.",
+    "kind": "tooltip",
+    "maxChars": 12
+  },
+  "agent.minimi.tooltip.askMe": {
+    "description": "Bold second line of Minimi's hover speech bubble inviting the user to click.",
+    "kind": "tooltip",
+    "maxChars": 16
+  },
+  "agent.minimi.tooltip.orDragMe": {
+    "description": "Small muted third line of Minimi's hover speech bubble hinting that he can be dragged.",
+    "kind": "tooltip",
+    "maxChars": 18
+  },
+  "agent.minimi.sizeSliderAria": {
+    "description": "Accessible label for the corner resize handle slider when resizing Minimi or another corner agent.",
+    "kind": "aria",
+    "vars": {
+      "name": "Agent or mascot name, e.g. Minimi"
+    }
+  },
+  "agent.minimi.menu.resize": {
+    "description": "Context menu item on corner Minimi to enter resize mode.",
+    "kind": "menu",
+    "maxChars": 20
+  },
+  "agent.minimi.menu.originalSize": {
+    "description": "Context menu item on corner Minimi to reset his size to 100%.",
+    "kind": "menu",
+    "maxChars": 24
+  },
+  "agent.minimi.menu.hide": {
+    "description": "Context menu item on corner Minimi or another corner agent to hide them.",
+    "kind": "menu",
+    "vars": {
+      "name": "Agent or mascot name, e.g. Minimi"
+    }
+  },
+  "agent.minimi.faceSaveError": {
+    "description": "Error toast title when saving Minimi's chosen face expression fails.",
+    "kind": "toast"
+  },
+  "agent.minimi.facePickerAria": {
+    "description": "Accessible listbox label for the radial picker of Minimi's face expressions.",
+    "kind": "aria"
+  },
+  "agent.minimi.face.deadpan": {
+    "description": "Name of Minimi's 'Deadpan' facial expression in the face picker.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "agent.minimi.face.wink": {
+    "description": "Name of Minimi's 'Wink' facial expression in the face picker.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "agent.minimi.face.proud": {
+    "description": "Name of Minimi's 'Proud' facial expression in the face picker.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "agent.minimi.face.smug": {
+    "description": "Name of Minimi's 'Smug' facial expression in the face picker.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "agent.minimi.face.hi": {
+    "description": "Name of Minimi's 'Hi' waving/greeting facial expression in the face picker.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "agent.minimi.face.wand": {
+    "description": "Name of Minimi's 'Wand' magic facial expression in the face picker.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "agent.minimi.face.close": {
+    "description": "Name of Minimi's 'Close' close-up facial expression in the face picker.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "agent.minimi.face.curious": {
+    "description": "Name of Minimi's 'Curious' facial expression in the face picker.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "agent.minimi.face.reading": {
+    "description": "Name of Minimi's 'Reading' facial expression in the face picker.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "agent.minimi.face.sleepy": {
+    "description": "Name of Minimi's 'Sleepy' facial expression in the face picker.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "agent.minimi.face.shocked": {
+    "description": "Name of Minimi's 'Shocked' facial expression in the face picker.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "agent.minimi.face.thinking": {
+    "description": "Name of Minimi's 'Thinking' facial expression in the face picker.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "agent.minimiChat.openInSidePanel": {
+    "description": "Tooltip and accessible label for the expand button in Minimi's floating mini chat.",
+    "kind": "tooltip",
+    "maxChars": 28
+  },
+  "agent.minimiChat.noBrain": {
+    "description": "Playful message in Minimi's mini chat when no AI model has been connected yet.",
+    "kind": "sentence"
+  },
+  "agent.minimiChat.greeting": {
+    "description": "Minimi's greeting line in an empty mini chat.",
+    "kind": "sentence"
+  },
+  "agent.minimiChat.chip.reviewToday": {
+    "description": "Quick-start suggestion chip in Minimi's mini chat; clicking sends this text to the assistant.",
+    "kind": "button"
+  },
+  "agent.minimiChat.chip.hardestCard": {
+    "description": "Quick-start suggestion chip in Minimi's mini chat; clicking sends this text to the assistant.",
+    "kind": "button"
+  },
+  "agent.tabs.limitToast": {
+    "description": "Toast shown when the user tries to open more than the maximum allowed number of chat tabs.",
+    "kind": "toast"
+  },
+  "agent.tabs.workingAria": {
+    "description": "Accessible label for the spinner inside a chat tab while the assistant is working.",
+    "kind": "aria"
+  },
+  "agent.tabs.newReplyAria": {
+    "description": "Accessible label for the unread indicator dot on a background chat tab that received a reply.",
+    "kind": "aria"
+  },
+  "agent.tabs.closeTabAria": {
+    "description": "Accessible label for the close button on a specific chat tab.",
+    "kind": "aria",
+    "vars": {
+      "name": "Title of the chat tab"
+    }
+  },
+  "agent.tabs.openAsPage": {
+    "description": "Context menu item on a chat tab to move/dock that chat into the Notebook as a full page tab.",
+    "kind": "menu",
+    "maxChars": 24
+  },
+  "agent.tabs.newTabTip": {
+    "description": "Tooltip text (before the Alt+T shortcut badge) on the '+' button in the chat tab bar.",
+    "kind": "tooltip",
+    "maxChars": 28
+  },
+  "agent.composer.attachAria": {
+    "description": "Accessible label for the '+' attach-files button in the chat message composer.",
+    "kind": "aria"
+  },
+  "agent.composer.attachTip": {
+    "description": "Tooltip on the attach-files button describing supported file types.",
+    "kind": "tooltip"
+  },
+  "agent.composer.steerAria": {
+    "description": "Accessible label for the Steer button that replaces Stop when the user types while a reply is streaming.",
+    "kind": "aria"
+  },
+  "agent.composer.steerTip": {
+    "description": "Tooltip on the Steer button explaining that the agent will read the message after the current step.",
+    "kind": "tooltip",
+    "vars": {
+      "name": "Active agent profile name"
+    }
+  },
+  "agent.composer.stopAria": {
+    "description": "Accessible label for the Stop button in the composer while the assistant is replying.",
+    "kind": "aria"
+  },
+  "agent.composer.sendAria": {
+    "description": "Accessible label for the Send button in the chat composer.",
+    "kind": "aria"
+  },
+  "agent.composer.placeholder": {
+    "description": "Placeholder text inside the chat message input box.",
+    "kind": "placeholder",
+    "vars": {
+      "name": "Assistant/agent name, e.g. Etude or Minimi"
+    }
+  },
+  "agent.composer.messageAria": {
+    "description": "Accessible label for the chat message textarea.",
+    "kind": "aria"
+  },
+  "agent.attach.tooLarge": {
+    "description": "Error toast when an attached file exceeds the 50 MB size limit.",
+    "kind": "toast",
+    "vars": {
+      "name": "Filename of the rejected attachment"
+    }
+  },
+  "agent.attach.pastedImage": {
+    "description": "Placeholder upload name shown on an attachment chip when a pasted clipboard image has no filename.",
+    "kind": "label",
+    "maxChars": 20
+  },
+  "agent.attach.failed": {
+    "description": "Error toast title when uploading an attachment fails.",
+    "kind": "toast",
+    "vars": {
+      "name": "Filename of the attachment that failed to upload"
+    }
+  },
+  "agent.attach.previewAria": {
+    "description": "Accessible label on an attached image thumbnail button that opens full-size preview.",
+    "kind": "aria",
+    "vars": {
+      "name": "Image filename"
+    }
+  },
+  "agent.attach.removeAria": {
+    "description": "Accessible label on the 'x' button that removes a pending attachment chip.",
+    "kind": "aria",
+    "vars": {
+      "name": "Attachment filename"
+    }
+  },
+  "agent.attach.pagesShort": {
+    "description": "Compact page-count badge on a PDF attachment chip, e.g. '12 p'.",
+    "kind": "badge",
+    "maxChars": 12,
+    "vars": {
+      "n": "Formatted page count"
+    }
+  },
+  "agent.steer.unsupported": {
+    "description": "Toast title when an agent does not support steering messages mid-reply.",
+    "kind": "toast",
+    "vars": {
+      "name": "Agent profile name"
+    }
+  },
+  "agent.steer.unsupportedDesc": {
+    "description": "Toast description reassuring the user that their queued message will send as soon as the current reply ends.",
+    "kind": "toast"
+  },
+  "agent.error.couldNotStart": {
+    "description": "Error toast title when starting a new assistant turn fails.",
+    "kind": "toast"
+  },
+  "agent.rename.failed": {
+    "description": "Error toast title when renaming a conversation fails.",
+    "kind": "toast"
+  },
+  "agent.picker.reloadAria": {
+    "description": "Accessible label and tooltip for the refresh button inside model/control picker search bars.",
+    "kind": "tooltip",
+    "maxChars": 24
+  },
+  "agent.picker.reloadFailed": {
+    "description": "Error toast title when refreshing a model or agent control list fails.",
+    "kind": "toast"
+  },
+  "agent.control.switchAnyway": {
+    "description": "Warning toast action button confirming a costly model/control switch mid-conversation.",
+    "kind": "button",
+    "maxChars": 20
+  },
+  "agent.control.pickerAria": {
+    "description": "Accessible label on a chat control pill button (e.g. 'Effort: high').",
+    "kind": "aria",
+    "vars": {
+      "name": "Control category display name",
+      "value": "Currently selected option label"
+    }
+  },
+  "agent.control.searchPlaceholder": {
+    "description": "Search input placeholder inside a control picker popover.",
+    "kind": "placeholder",
+    "vars": {
+      "name": "Lowercase name of the control being searched, e.g. 'model' or 'effort'"
+    }
+  },
+  "agent.control.empty": {
+    "description": "Empty search state text in a chat control picker.",
+    "kind": "sentence"
+  },
+  "agent.permission.groupAria": {
+    "description": "Accessible radiogroup label for the agent permission level menu.",
+    "kind": "aria"
+  },
+  "agent.permission.changeFailed": {
+    "description": "Error toast title when updating the agent permission level fails.",
+    "kind": "toast"
+  },
+  "agent.permission.externalNote": {
+    "description": "Explanatory footnote in the permission popover when chatting with an external agent.",
+    "kind": "sentence",
+    "vars": {
+      "name": "External agent name"
+    }
+  },
+  "agent.permission.ask.name": {
+    "description": "Title of the strictest agent permission mode.",
+    "kind": "label",
+    "maxChars": 24
+  },
+  "agent.permission.ask.desc": {
+    "description": "Description of the 'Ask for everything' permission mode.",
+    "kind": "sentence"
+  },
+  "agent.permission.ask.hint": {
+    "description": "Tooltip and accessible label on the shield button when 'Ask for everything' is active.",
+    "kind": "tooltip"
+  },
+  "agent.permission.dangerous.name": {
+    "description": "Title of the default 'Only dangerous' agent permission mode.",
+    "kind": "label",
+    "maxChars": 24
+  },
+  "agent.permission.dangerous.desc": {
+    "description": "Description of the 'Only dangerous' permission mode.",
+    "kind": "sentence"
+  },
+  "agent.permission.dangerous.hint": {
+    "description": "Tooltip and accessible label on the shield button when 'Only dangerous' is active.",
+    "kind": "tooltip"
+  },
+  "agent.permission.allow.name": {
+    "description": "Title of the 'Allow everything' agent permission mode.",
+    "kind": "label",
+    "maxChars": 24
+  },
+  "agent.permission.allow.desc": {
+    "description": "Description of the 'Allow everything' permission mode.",
+    "kind": "sentence"
+  },
+  "agent.permission.allow.hint": {
+    "description": "Tooltip and accessible label on the shield button when 'Allow everything' is active.",
+    "kind": "tooltip"
+  },
+  "agent.permission.cardAria": {
+    "description": "Accessible alertdialog label on an external agent's inline permission prompt card.",
+    "kind": "aria"
+  },
+  "agent.permission.runFallback": {
+    "description": "Fallback prompt text on a permission card when the agent did not provide a summary.",
+    "kind": "sentence",
+    "vars": {
+      "label": "Tool or command label requested by the agent"
+    }
+  },
+  "agent.time.seconds": {
+    "description": "Short duration in seconds shown in chat session facts.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted integer seconds"
+    }
+  },
+  "agent.time.minutes": {
+    "description": "Short duration in minutes shown in chat session facts.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted integer minutes"
+    }
+  },
+  "agent.time.hoursMinutes": {
+    "description": "Short duration in hours and minutes shown in chat session facts.",
+    "kind": "label",
+    "vars": {
+      "hours": "Formatted integer hours",
+      "minutes": "Formatted integer remaining minutes"
+    }
+  },
+  "agent.time.todayAgo": {
+    "description": "Chat start time shown when the conversation began earlier today.",
+    "kind": "label",
+    "vars": {
+      "time": "Locale-formatted clock time, e.g. 14:30",
+      "elapsed": "Formatted elapsed span, e.g. '12 min'"
+    }
+  },
+  "agent.context.pctHint": {
+    "description": "Tooltip and accessible label on the context-usage ring when the context window percentage is known.",
+    "kind": "tooltip",
+    "vars": {
+      "pct": "Formatted integer percentage of context window used"
+    }
+  },
+  "agent.context.tokensHint": {
+    "description": "Tooltip and accessible label on the context-usage ring when token count is known without a window maximum.",
+    "kind": "tooltip",
+    "vars": {
+      "tokens": "Abbreviated token count string, e.g. 12k or 1.2M"
+    }
+  },
+  "agent.context.thisChat": {
+    "description": "Tooltip and accessible label on the context ring before any usage stats exist.",
+    "kind": "tooltip",
+    "maxChars": 20
+  },
+  "agent.context.heading": {
+    "description": "Section heading in the context-ring popover for context window usage.",
+    "kind": "heading",
+    "maxChars": 16
+  },
+  "agent.context.usedOfTotal": {
+    "description": "Row label in the context-ring popover showing used tokens out of total window size.",
+    "kind": "label",
+    "vars": {
+      "used": "Abbreviated used token count, e.g. 24k",
+      "total": "Abbreviated total context window size, e.g. 200k"
+    }
+  },
+  "agent.context.inWindow": {
+    "description": "Row label in the context-ring popover when only used token count is known.",
+    "kind": "label",
+    "maxChars": 20
+  },
+  "agent.context.tokensCount": {
+    "description": "Right-side value in the context-ring popover showing token count.",
+    "kind": "label",
+    "vars": {
+      "tokens": "Abbreviated token count string, e.g. 24k"
+    }
+  },
+  "agent.context.afterFirstReply": {
+    "description": "Placeholder text in the context-ring popover before the first assistant reply.",
+    "kind": "sentence"
+  },
+  "agent.session.heading": {
+    "description": "Section heading in the context-ring popover for chat session statistics.",
+    "kind": "heading",
+    "maxChars": 16
+  },
+  "agent.session.started": {
+    "description": "Row label for when the chat session started.",
+    "kind": "label",
+    "maxChars": 18
+  },
+  "agent.session.workingTime": {
+    "description": "Row label for total time spent generating replies in the chat.",
+    "kind": "label",
+    "maxChars": 20
+  },
+  "agent.session.repliesTools": {
+    "description": "Row label for the count of assistant replies and tool calls in the chat.",
+    "kind": "label",
+    "maxChars": 24
+  },
+  "agent.session.answeredBy": {
+    "description": "Row label for the model identifier that served the last reply.",
+    "kind": "label",
+    "maxChars": 20
+  },
+  "agent.session.nothingSent": {
+    "description": "Placeholder text in the Session section when no messages have been sent yet.",
+    "kind": "sentence"
+  },
+  "agent.session.renameChat": {
+    "description": "Action button in the context-ring popover to rename the current chat.",
+    "kind": "button",
+    "maxChars": 20
+  },
+  "agent.session.deleteChat": {
+    "description": "Action button in the context-ring popover to delete the current chat.",
+    "kind": "button",
+    "maxChars": 20
+  },
+  "agent.session.aiSettings": {
+    "description": "Action button in the context-ring popover opening Settings -> AI.",
+    "kind": "button",
+    "maxChars": 20
+  },
+  "agent.thought.forSeconds": {
+    "description": "Hover tooltip on a folded Thought row showing how many seconds the model thought.",
+    "kind": "tooltip",
+    "vars": {
+      "seconds": "Formatted integer number of seconds"
+    }
+  },
+  "agent.thought.forMinutesSeconds": {
+    "description": "Hover tooltip on a folded Thought row showing how many minutes and seconds the model thought.",
+    "kind": "tooltip",
+    "vars": {
+      "minutes": "Formatted integer minutes",
+      "seconds": "Formatted integer remaining seconds"
+    }
+  },
+  "agent.thought.thinking": {
+    "description": "Toggle label on an active streaming reasoning/thought block.",
+    "kind": "status",
+    "maxChars": 16
+  },
+  "agent.thought.thought": {
+    "description": "Toggle label on a completed collapsible reasoning/thought block.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "agent.rich.pictureAria": {
+    "description": "Fallback accessible dialog label for the fullscreen image zoom viewer.",
+    "kind": "aria"
+  },
+  "agent.rich.openNamedAria": {
+    "description": "Accessible label on a clickable image in a chat reply that has alt text.",
+    "kind": "aria",
+    "vars": {
+      "name": "Image alt text"
+    }
+  },
+  "agent.rich.openPictureAria": {
+    "description": "Accessible label on a clickable image in a chat reply with no alt text.",
+    "kind": "aria"
+  },
+  "agent.rich.missingFile": {
+    "description": "Inline status beside a filename in a chat reply when a referenced media/file can no longer be loaded.",
+    "kind": "status"
+  },
+  "agent.rich.pauseAria": {
+    "description": "Accessible label for the pause button on an inline voice/audio player in chat.",
+    "kind": "aria"
+  },
+  "agent.rich.playAria": {
+    "description": "Accessible label for the play button on an inline voice/audio player in chat.",
+    "kind": "aria"
+  },
+  "agent.rich.positionAria": {
+    "description": "Accessible label for the waveform seek slider on an inline voice/audio player in chat.",
+    "kind": "aria"
+  },
+  "agent.rich.speedAria": {
+    "description": "Accessible label for the playback-rate button (1x, 1.5x, 2x) on an inline voice/audio player.",
+    "kind": "aria"
+  },
+  "agent.rich.widgetTitle": {
+    "description": "Iframe title attribute for interactive widgets rendered inside chat replies.",
+    "kind": "aria"
+  },
+  "agent.rich.cardTitle": {
+    "description": "Default embedded flashcard title when a chat reply embeds a single card without a deck/query/title.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "agent.rich.pendingChart": {
+    "description": "Streaming placeholder text while an assistant reply is generating a chart block.",
+    "kind": "status"
+  },
+  "agent.rich.pendingNote": {
+    "description": "Streaming placeholder text while an assistant reply is generating formatted note blocks.",
+    "kind": "status"
+  },
+  "agent.rich.pendingFile": {
+    "description": "Streaming placeholder text while a chat reply is loading a file block.",
+    "kind": "status"
+  },
+  "agent.rich.pendingWidget": {
+    "description": "Streaming placeholder text while an assistant reply is building an interactive widget.",
+    "kind": "status"
+  },
+  "agent.rich.chartTotal": {
+    "description": "Short subtitle under the center number of a donut chart when no slice is hovered and no unit word is set.",
+    "kind": "label",
+    "maxChars": 12
+  },
+  "agent.rich.chartAria": {
+    "description": "Fallback accessible role='img' label for a chart rendered in a chat reply.",
+    "kind": "aria"
+  },
+  "agent.rich.chartValue": {
+    "description": "Fallback series label in a chart hover tooltip when neither series name nor chart title is provided.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "agent.rich.chartToggleSeriesTitle": {
+    "description": "Hover tooltip on chart legend items explaining that clicking toggles the series visibility.",
+    "kind": "tooltip"
+  },
+  "agent.rich.chartSeriesFallback": {
+    "description": "Fallback legend label when a chart series has no name.",
+    "kind": "label",
+    "vars": {
+      "n": "1-based formatted series number"
+    }
+  },
+  "agent.rich.openedLeft": {
+    "description": "Button text under a chat reply after opening a note in the left pane, allowing the user to reopen it.",
+    "kind": "button"
+  },
+  "agent.rich.openedTop": {
+    "description": "Button text under a chat reply after opening a note in the top pane, allowing the user to reopen it.",
+    "kind": "button"
+  },
+  "agent.rich.openedBottom": {
+    "description": "Button text under a chat reply after opening a note in the bottom pane, allowing the user to reopen it.",
+    "kind": "button"
+  },
+  "agent.rich.openedRight": {
+    "description": "Button text under a chat reply after opening a note in the right pane, allowing the user to reopen it.",
+    "kind": "button"
+  },
+  "agent.rich.sourcesHeading": {
+    "description": "Heading above the numbered list of cited web sources at the bottom of a chat reply.",
+    "kind": "heading",
+    "maxChars": 16
+  },
+  "agent.bgTasks.running": {
+    "description": "Status header above the composer when an external agent has 1 background task running.",
+    "kind": "status",
+    "maxChars": 28
+  },
+  "agent.bgTasks.count": {
+    "description": "Status header above the composer when an external agent has multiple background tasks running.",
+    "kind": "status",
+    "vars": {
+      "n": "Formatted number of active background processes"
+    }
+  },
+  "agent.bgTasks.subagent": {
+    "description": "Small tag badge shown beside a background subagent task.",
+    "kind": "badge",
+    "maxChars": 14
+  },
+  "agent.empty.noDecks": {
+    "description": "Empty chat subtitle when the user has no decks yet.",
+    "kind": "sentence"
+  },
+  "agent.empty.cardsCount": {
+    "description": "Highlighted bold count of due cards inserted into agent.empty.dueWaiting or agent.empty.dueWaitingFrom.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted number of due cards"
+    }
+  },
+  "agent.empty.dueWaiting": {
+    "description": "Empty chat subtitle showing how many cards are due today when no top deck is singled out.",
+    "kind": "sentence",
+    "vars": {
+      "cards": "Bold formatted card count phrase from agent.empty.cardsCount, e.g. '12 cards'"
+    }
+  },
+  "agent.empty.dueWaitingFrom": {
+    "description": "Empty chat subtitle showing how many cards are due today and which deck has the most.",
+    "kind": "sentence",
+    "vars": {
+      "cards": "Bold formatted card count phrase from agent.empty.cardsCount, e.g. '12 cards'",
+      "deck": "Name of the deck with the most due cards"
+    }
+  },
+  "agent.empty.allDone": {
+    "description": "Empty chat subtitle when the user has decks and zero cards due today.",
+    "kind": "sentence"
+  },
+  "agent.empty.titleMake": {
+    "description": "Empty chat heading when the user has decks and has finished all reviews for today.",
+    "kind": "heading"
+  },
+  "agent.empty.titlePractice": {
+    "description": "Default empty chat heading when cards are due or no decks exist yet.",
+    "kind": "heading"
+  },
+  "agent.empty.idea.planDue": {
+    "description": "Suggested starter button in an empty chat when cards are due.",
+    "kind": "button"
+  },
+  "agent.empty.idea.planDuePrompt": {
+    "description": "Visible user message sent to the assistant when clicking 'Plan my due cards'.",
+    "kind": "sentence"
+  },
+  "agent.empty.idea.quizMe": {
+    "description": "Suggested starter button in an empty chat to quiz on the deck with the most due cards.",
+    "kind": "button",
+    "vars": {
+      "deck": "Deck name"
+    }
+  },
+  "agent.empty.idea.quizMePrompt": {
+    "description": "Visible user message sent to the assistant when clicking 'Quiz me on {deck}'.",
+    "kind": "sentence",
+    "vars": {
+      "deck": "Deck name"
+    }
+  },
+  "agent.empty.idea.makeDeckFromFile": {
+    "description": "Suggested starter button in empty chat and Minimi's mini chat that opens the file picker.",
+    "kind": "button"
+  },
+  "agent.empty.idea.organizeDecks": {
+    "description": "Suggested starter button in an empty chat; clicking sends this text to the assistant.",
+    "kind": "button"
+  },
+  "agent.empty.idea.makeCardType": {
+    "description": "Suggested starter button in an empty chat to create a custom card type.",
+    "kind": "button"
+  },
+  "agent.empty.idea.makeCardTypePrompt": {
+    "description": "Visible user message sent to the assistant when clicking 'Make a card type'.",
+    "kind": "sentence"
+  },
+  "agent.undo.done": {
+    "description": "Success toast shown after undoing changes made by an assistant reply.",
+    "kind": "toast"
+  },
+  "agent.undo.failed": {
+    "description": "Error toast title when undoing an assistant reply's changes fails.",
+    "kind": "toast"
+  },
+  "agent.undo.summary": {
+    "description": "Inline button label below an assistant reply to undo its summarized changes.",
+    "kind": "button",
+    "vars": {
+      "summary": "Short summary of changes, e.g. 'created 3 decks'"
+    }
+  },
+  "agent.undo.theseChanges": {
+    "description": "Fallback inline button label below an assistant reply when no individual change list is recorded.",
+    "kind": "button",
+    "maxChars": 24
+  },
+  "agent.undo.undone": {
+    "description": "Status label replacing the Undo button after changes have been undone (without detail list).",
+    "kind": "status",
+    "maxChars": 16
+  },
+  "agent.undo.undoneWithList": {
+    "description": "Status label replacing the Undo button after changes have been undone, listing the undone items.",
+    "kind": "status",
+    "vars": {
+      "list": "Comma-separated list of undone change descriptions"
+    }
+  },
+  "agent.undo.andMore": {
+    "description": "Truncated summary in the Undo button when more than two change groups occurred.",
+    "kind": "label",
+    "vars": {
+      "items": "First two change summaries joined by a comma",
+      "n": "Formatted number of additional change summaries"
+    }
+  },
+  "agent.undo.group.created.deck": {
+    "description": "Grouped undo summary phrase when an assistant created multiple decks.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted count of decks created"
+    }
+  },
+  "agent.undo.group.deleted.deck": {
+    "description": "Grouped undo summary phrase when an assistant deleted multiple decks.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted count of decks deleted"
+    }
+  },
+  "agent.undo.group.moved.deck": {
+    "description": "Grouped undo summary phrase when an assistant moved multiple decks.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted count of decks moved"
+    }
+  },
+  "agent.undo.group.renamed.deck": {
+    "description": "Grouped undo summary phrase when an assistant renamed multiple decks.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted count of decks renamed"
+    }
+  },
+  "agent.undo.group.archived.deck": {
+    "description": "Grouped undo summary phrase when an assistant archived multiple decks.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted count of decks archived"
+    }
+  },
+  "agent.undo.group.installed.deck": {
+    "description": "Grouped undo summary phrase when an assistant installed multiple decks.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted count of decks installed"
+    }
+  },
+  "agent.undo.group.created.type": {
+    "description": "Grouped undo summary phrase when an assistant created multiple card types.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted count of card types created"
+    }
+  },
+  "agent.undo.group.deleted.type": {
+    "description": "Grouped undo summary phrase when an assistant deleted multiple card types.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted count of card types deleted"
+    }
+  },
+  "agent.undo.group.moved.type": {
+    "description": "Grouped undo summary phrase when an assistant moved multiple card types.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted count of card types moved"
+    }
+  },
+  "agent.undo.group.renamed.type": {
+    "description": "Grouped undo summary phrase when an assistant renamed multiple card types.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted count of card types renamed"
+    }
+  },
+  "agent.undo.group.archived.type": {
+    "description": "Grouped undo summary phrase when an assistant archived multiple card types.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted count of card types archived"
+    }
+  },
+  "agent.undo.group.installed.type": {
+    "description": "Grouped undo summary phrase when an assistant installed multiple card types.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted count of card types installed"
+    }
+  },
+  "agent.status.stopped": {
+    "description": "Note shown at the bottom of an assistant reply that was manually stopped by the user.",
+    "kind": "status"
+  },
+  "agent.status.cut": {
+    "description": "Note shown at the bottom of an assistant reply interrupted by an Etude restart.",
+    "kind": "status"
+  },
+  "agent.status.lost": {
+    "description": "Status line shown during a live reply if the connection to the local Etude server drops.",
+    "kind": "status"
+  },
+  "agent.status.working": {
+    "description": "Spinner status label during a live reply after tool steps have started.",
+    "kind": "status",
+    "maxChars": 18
+  },
+  "agent.status.thinking": {
+    "description": "Spinner status label during a live reply before the first text or tool output arrives.",
+    "kind": "status",
+    "maxChars": 18
+  },
+  "agent.work.workedSteps": {
+    "description": "Collapsed summary row above a completed reply that ran tool steps.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted number of tool steps executed"
+    }
+  },
+  "agent.work.workedThoughts": {
+    "description": "Collapsed summary row above a completed reply that had multiple thoughts under 1 second total.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted number of thought blocks"
+    }
+  },
+  "agent.work.workedThoughtsSeconds": {
+    "description": "Collapsed summary row above a completed reply showing thought count and total seconds.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted number of thought blocks",
+      "seconds": "Formatted integer seconds spent thinking"
+    }
+  },
+  "agent.tools.steps": {
+    "description": "Summary count on a collapsible group of consecutive tool calls.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted number of steps in the group"
+    }
+  },
+  "agent.tools.failed": {
+    "description": "Failure count appended to a tool-group summary row when some steps errored.",
+    "kind": "status",
+    "vars": {
+      "n": "Formatted number of failed steps"
+    }
+  },
+  "agent.tools.notRun": {
+    "description": "Denied/skipped count appended to a tool-group summary row when some steps were not run.",
+    "kind": "status",
+    "vars": {
+      "n": "Formatted number of skipped/denied steps"
+    }
+  },
+  "agent.tool.verb.planned": {
+    "description": "Leading verb on a completed 'plan' tool row.",
+    "kind": "label",
+    "maxChars": 18
+  },
+  "agent.tool.verb.reading": {
+    "description": "Leading verb on a live tool row while reading an attachment or screen.",
+    "kind": "status",
+    "maxChars": 18
+  },
+  "agent.tool.verb.read": {
+    "description": "Leading past-tense verb on a completed tool row that read an attachment or screen.",
+    "kind": "label",
+    "maxChars": 18
+  },
+  "agent.tool.verb.couldNotRead": {
+    "description": "Leading verb on a failed read_screen tool row.",
+    "kind": "status",
+    "maxChars": 20
+  },
+  "agent.tool.verb.lookingAt": {
+    "description": "Leading verb on a live screenshot tool row.",
+    "kind": "status",
+    "maxChars": 18
+  },
+  "agent.tool.verb.couldNotSee": {
+    "description": "Leading verb on a failed screenshot tool row.",
+    "kind": "status",
+    "maxChars": 20
+  },
+  "agent.tool.verb.lookedAt": {
+    "description": "Leading past-tense verb on a completed screenshot tool row.",
+    "kind": "label",
+    "maxChars": 18
+  },
+  "agent.tool.verb.running": {
+    "description": "Leading verb on a live command/tool row while executing.",
+    "kind": "status",
+    "maxChars": 18
+  },
+  "agent.tool.verb.notRun": {
+    "description": "Leading label on a tool row whose confirmation was declined.",
+    "kind": "status",
+    "maxChars": 18
+  },
+  "agent.tool.verb.failed": {
+    "description": "Leading label on a tool row that exited with an error.",
+    "kind": "status",
+    "maxChars": 18
+  },
+  "agent.tool.verb.ran": {
+    "description": "Leading past-tense verb on a completed command/tool row.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "agent.tool.label.yourScreen": {
+    "description": "Object label following Reading/Looking at for read_screen and screenshot tool rows.",
+    "kind": "label",
+    "maxChars": 20
+  },
+  "agent.tool.label.commands": {
+    "description": "Fallback object label for help tool calls with no specific command argument.",
+    "kind": "label",
+    "maxChars": 20
+  },
+  "agent.nav.openedToast": {
+    "description": "Toast on phones when the assistant navigates the app to a screen behind the open chat sheet.",
+    "kind": "toast",
+    "vars": {
+      "name": "Readable screen or deck name opened"
+    }
+  },
+  "agent.nav.closeChat": {
+    "description": "Toast action button on phones to dismiss the chat sheet and view the opened screen.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "agent.nav.verb.opened": {
+    "description": "Leading verb on an inline navigation row in chat (followed by a screen or deck name).",
+    "kind": "label",
+    "maxChars": 18
+  },
+  "agent.nav.verb.startedPractice": {
+    "description": "Leading verb on an inline navigation row when the assistant started a study or watch session.",
+    "kind": "label",
+    "maxChars": 24
+  },
+  "agent.nav.verb.openedCardType": {
+    "description": "Leading verb on an inline navigation row when the assistant opened a specific card type.",
+    "kind": "label",
+    "maxChars": 24
+  },
+  "agent.nav.browseQuery": {
+    "description": "Link text on an inline navigation row when the assistant opened Browse with a search query.",
+    "kind": "label",
+    "vars": {
+      "query": "The Browse search query string"
+    }
+  },
+  "agent.nav.page.decks": {
+    "description": "Readable destination name for '/' in assistant navigation rows.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "agent.nav.page.practice": {
+    "description": "Readable destination name for '/study' (without a deck) in assistant navigation rows.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "agent.nav.page.generic": {
+    "description": "Fallback destination name in assistant navigation rows for unknown routes.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "agent.confirm.ariaLabel": {
+    "description": "Accessible alertdialog label on a built-in confirmation card before destructive actions.",
+    "kind": "aria"
+  },
+  "agent.confirm.runsFallback": {
+    "description": "Fallback summary sentence on a confirmation card when no human summary was provided.",
+    "kind": "sentence",
+    "vars": {
+      "command": "CLI command sub-invocation after 'etude '"
+    }
+  },
+  "agent.confirm.canUndo": {
+    "description": "Reassuring note on a confirmation card explaining that the action can be undone afterward.",
+    "kind": "sentence"
+  },
+  "agent.confirm.details": {
+    "description": "Collapsible toggle button label on confirmation and permission cards.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "agent.confirm.cancel": {
+    "description": "Secondary button on a confirmation card that declines the action.",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "agent.confirm.run": {
+    "description": "Default destructive confirm button label on a confirmation card when no specific action verb is provided.",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "agent.confirm.itemsThatGo": {
+    "description": "Heading above the list of item IDs that will be deleted in a confirmation preview.",
+    "kind": "label"
+  },
+  "agent.confirm.whatGoes": {
+    "description": "Heading above the list of decks/names that will be deleted in a confirmation preview.",
+    "kind": "label"
+  },
+  "agent.model.ariaLabel": {
+    "description": "Accessible label for the AI model picker button in the chat composer.",
+    "kind": "aria"
+  },
+  "agent.model.default": {
+    "description": "Fallback label in the model picker when no model slug is selected.",
+    "kind": "label",
+    "maxChars": 20
+  },
+  "agent.model.searchPlaceholder": {
+    "description": "Placeholder text inside the model picker search input.",
+    "kind": "placeholder"
+  },
+  "agent.model.empty": {
+    "description": "Empty search state inside the model picker.",
+    "kind": "sentence"
+  },
+  "agent.size.bytes": {
+    "description": "Compact byte size label on chat attachment chips.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted integer byte count"
+    }
+  },
+  "agent.size.kb": {
+    "description": "Compact kilobyte size label on chat attachment chips.",
+    "kind": "label",
+    "vars": {
+      "n": "Kilobyte number string"
+    }
+  },
+  "agent.size.mb": {
+    "description": "Compact megabyte size label on chat attachment chips.",
+    "kind": "label",
+    "vars": {
+      "n": "Megabyte number string with 1 decimal place"
+    }
+  },
+  "agent.elapsed.seconds": {
+    "description": "Compact elapsed seconds timer on background task rows (under 1 minute).",
+    "kind": "label",
+    "vars": {
+      "seconds": "Formatted integer seconds"
+    }
+  },
+  "agent.elapsed.minutesSeconds": {
+    "description": "Compact elapsed minutes and zero-padded seconds timer on background task rows.",
+    "kind": "label",
+    "vars": {
+      "minutes": "Formatted integer minutes",
+      "seconds": "Two-digit zero-padded remaining seconds"
+    }
+  },
+  "agent.sidebar.group.pinned": {
+    "description": "Chat sidebar group heading for pinned conversations.",
+    "kind": "heading",
+    "maxChars": 16
+  },
+  "agent.sidebar.group.today": {
+    "description": "Chat sidebar date group heading for conversations updated today.",
+    "kind": "heading",
+    "maxChars": 16
+  },
+  "agent.sidebar.group.yesterday": {
+    "description": "Chat sidebar date group heading for conversations updated yesterday.",
+    "kind": "heading",
+    "maxChars": 16
+  },
+  "agent.sidebar.group.prev7Days": {
+    "description": "Chat sidebar date group heading for conversations updated in the previous 7 days.",
+    "kind": "heading",
+    "maxChars": 24
+  },
+  "agent.sidebar.group.prev30Days": {
+    "description": "Chat sidebar date group heading for conversations updated in the previous 30 days.",
+    "kind": "heading",
+    "maxChars": 24
+  },
+  "agent.sidebar.pinFailed": {
+    "description": "Error toast title when pinning or unpinning a chat fails.",
+    "kind": "toast"
+  },
+  "agent.sidebar.writingReplyAria": {
+    "description": "Accessible label for the spinner next to a chat in the sidebar that is currently streaming a reply.",
+    "kind": "aria"
+  },
+  "agent.sidebar.chatOptionsAria": {
+    "description": "Accessible label for the '...' menu trigger on a chat row in the sidebar.",
+    "kind": "aria",
+    "vars": {
+      "title": "Conversation title"
+    }
+  },
+  "agent.sidebar.unpin": {
+    "description": "Menu item in a chat row's options menu to unpin the conversation.",
+    "kind": "menu",
+    "maxChars": 16
+  },
+  "agent.sidebar.pin": {
+    "description": "Menu item in a chat row's options menu to pin the conversation to the top.",
+    "kind": "menu",
+    "maxChars": 16
+  },
+  "agent.sidebar.rename": {
+    "description": "Menu item in a chat row's options menu to rename the conversation.",
+    "kind": "menu",
+    "maxChars": 16
+  },
+  "agent.sidebar.delete": {
+    "description": "Menu item in a chat row's options menu to delete the conversation.",
+    "kind": "menu",
+    "maxChars": 16
+  },
+  "agent.sidebar.deleteConfirm": {
+    "description": "Second-click confirmation text replacing 'Delete' in a chat row's options menu.",
+    "kind": "menu",
+    "maxChars": 24
+  },
+  "agent.sidebar.searchPlaceholder": {
+    "description": "Placeholder text in the chat sidebar search input.",
+    "kind": "placeholder"
+  },
+  "agent.sidebar.searchChats": {
+    "description": "Button label, tooltip, and accessible label for searching conversations in the chat sidebar.",
+    "kind": "button",
+    "maxChars": 20
+  },
+  "agent.sidebar.stopSearchingAria": {
+    "description": "Accessible label for the 'x' button that closes the chat sidebar search input.",
+    "kind": "aria"
+  },
+  "agent.sidebar.closeSidebarAria": {
+    "description": "Accessible label for the button that closes the chat history sidebar.",
+    "kind": "aria"
+  },
+  "agent.sidebar.closeSidebarTitle": {
+    "description": "Hover tooltip for the button that closes the chat history sidebar.",
+    "kind": "tooltip",
+    "vars": {
+      "shortcut": "Keyboard shortcut string such as Ctrl+Shift+S"
+    }
+  },
+  "agent.sidebar.agentsAndModels": {
+    "description": "Tooltip and accessible label for the settings icon opening Agent & Model settings.",
+    "kind": "tooltip",
+    "maxChars": 24
+  },
+  "agent.sidebar.searchEmpty": {
+    "description": "Empty state shown in the chat sidebar when no messages match the search query.",
+    "kind": "sentence",
+    "vars": {
+      "query": "The trimmed search query typed by the user"
+    }
+  },
+  "agent.sidebar.hitTitle": {
+    "description": "Short label under a chat search result indicating the match was in the conversation title.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "agent.sidebar.hitYou": {
+    "description": "Speaker prefix in a chat search snippet when the matched message was written by the user.",
+    "kind": "label",
+    "maxChars": 12
+  },
+  "agent.sidebar.showEveryoneChats": {
+    "description": "Tooltip on an active agent filter row in the chat sidebar to clear the filter and show all chats.",
+    "kind": "tooltip"
+  },
+  "agent.sidebar.onlyChatsWith": {
+    "description": "Tooltip on an agent row in the chat sidebar to filter the list to chats with that agent.",
+    "kind": "tooltip",
+    "vars": {
+      "name": "Agent profile name"
+    }
+  },
+  "agent.sidebar.newChatWith": {
+    "description": "Tooltip and accessible label on the '+' button beside an agent row to start a new chat with them.",
+    "kind": "tooltip",
+    "vars": {
+      "name": "Agent profile name"
+    }
+  },
+  "agent.sidebar.showFewer": {
+    "description": "Toggle button under the Agents list in the chat sidebar to hide agents with zero chats.",
+    "kind": "button",
+    "maxChars": 18
+  },
+  "agent.sidebar.morePeople": {
+    "description": "Toggle button under the Agents list in the chat sidebar to reveal hidden zero-chat agents.",
+    "kind": "button",
+    "maxChars": 18,
+    "vars": {
+      "n": "Formatted number of hidden agents"
+    }
+  },
+  "agent.sidebar.emptyFiltered": {
+    "description": "Empty state in the chat sidebar when filtering by a specific agent who has no chats yet.",
+    "kind": "sentence"
+  },
+  "agent.sidebar.empty": {
+    "description": "Empty state in the chat sidebar when there are no chats at all.",
+    "kind": "sentence"
   }
 }

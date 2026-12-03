@@ -6,7 +6,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { SidebarIcon } from "@/components/sidebar-icon";
 import { Wordmark } from "@/components/logo";
 import { SidebarUpdate } from "@/components/update-bar";
-import { fmtDate } from "@/lib/i18n";
+import { fmtDate, fmtNumber, t, useI18n } from "@/lib/i18n";
 import { ACCOUNT_EVENT } from "@/components/settings-account";
 import { AgendaIcon, AgentsIcon, ArchiveIcon, BrowseIcon, LibraryIcon, NotesIcon, MarketIcon, SettingsIcon, StatsIcon, TypesIcon } from "@/components/nav-icons";
 import { openScreen, type ScreenOpen } from "@/lib/screen-tabs";
@@ -20,25 +20,27 @@ import { cn } from "@/lib/utils";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { SB_DEFAULT, SB_FOLD, SB_RAIL, SB_MAX, SB_MIN, runNotesAction, setNotesPagesOpen, setNotesSlot, setSidebarWidth, useNotesPagesOpen, useSidebarWidth, type NotesAction } from "@/lib/sidebar-slot";
 
-type Item = { to: string; label: string; beta?: boolean; icon: (p: { className?: string }) => React.ReactNode; match(p: string): boolean };
+type Item = { to: string; label: string; labelKey?: string; beta?: boolean; icon: (p: { className?: string }) => React.ReactNode; match(p: string): boolean };
 
-export const NAV_GROUPS: { label: string; items: Item[] }[] = [
+export const NAV_GROUPS: { label: string; labelKey: string; items: Item[] }[] = [
   {
     label: "Study",
+    labelKey: "shell.nav.group.study",
     items: [
-      { to: "/", label: "Library", icon: LibraryIcon, match: (p) => p === "/" || p === "/deck" },
-      { to: "/notes", label: "Notebook", icon: NotesIcon, match: (p) => p === "/notes" },
-      { to: "/agents", label: "Agents", icon: AgentsIcon, match: (p) => p === "/agents" },
-      { to: "/browse", label: "Browse", icon: BrowseIcon, match: (p) => p === "/browse" },
-      { to: "/stats", label: "Stats", icon: StatsIcon, match: (p) => p === "/stats" },
-      { to: "/agenda", label: "Agenda", icon: AgendaIcon, match: (p) => p === "/agenda" },
-      { to: "/archive", label: "Archive", icon: ArchiveIcon, match: (p) => p === "/archive" },
+      { to: "/", label: "Library", labelKey: "shell.nav.library", icon: LibraryIcon, match: (p) => p === "/" || p === "/deck" },
+      { to: "/notes", label: "Notebook", labelKey: "shell.nav.notebook", icon: NotesIcon, match: (p) => p === "/notes" },
+      { to: "/agents", label: "Agents", labelKey: "shell.nav.agents", icon: AgentsIcon, match: (p) => p === "/agents" },
+      { to: "/browse", label: "Browse", labelKey: "shell.nav.browse", icon: BrowseIcon, match: (p) => p === "/browse" },
+      { to: "/stats", label: "Stats", labelKey: "shell.nav.stats", icon: StatsIcon, match: (p) => p === "/stats" },
+      { to: "/agenda", label: "Agenda", labelKey: "shell.nav.agenda", icon: AgendaIcon, match: (p) => p === "/agenda" },
+      { to: "/archive", label: "Archive", labelKey: "shell.nav.archive", icon: ArchiveIcon, match: (p) => p === "/archive" },
     ],
   },
   {
     label: "Make",
+    labelKey: "shell.nav.group.make",
     items: [
-      { to: "/types", label: "Card types", icon: TypesIcon, match: (p) => p.startsWith("/types") },
+      { to: "/types", label: "Card types", labelKey: "shell.nav.cardTypes", icon: TypesIcon, match: (p) => p.startsWith("/types") },
       { to: "/market", label: "Market", icon: MarketIcon, match: (p) => p === "/market" },
     ],
   },
@@ -70,6 +72,7 @@ function Tip({ show, label, children }: { show: boolean; label: React.ReactNode;
 // pages hang under the Notes row (Notes portals its tree into the slot), and the other tabs come after them: with a
 // long tree you scroll the sidebar down to reach them.
 export function Sidebar({ path, mode, onMode }: { path: string; mode: "open" | "rail" | "none"; onMode(m: "open" | "rail" | "none"): void }) {
+  const { t } = useI18n();
   const collapsed = mode !== "open";
   const none = mode === "none";
   const onToggle = () => onMode(collapsed ? "open" : "rail");
@@ -82,7 +85,7 @@ export function Sidebar({ path, mode, onMode }: { path: string; mode: "open" | "
   const shown = drag ?? (none ? 0 : collapsed ? SB_RAIL : width);
   return (
     <aside
-      aria-label="Main"
+      aria-label={t("shell.nav.mainAria")}
       data-shell-sidebar
       data-collapsed={(drag === null ? collapsed : drag < SB_FOLD) || undefined}
       data-none={(none && drag === null) || undefined}
@@ -93,14 +96,14 @@ export function Sidebar({ path, mode, onMode }: { path: string; mode: "open" | "
     >
       {!none && <ResizeGrip collapsed={collapsed} width={width} onToggle={onToggle} onDrag={setDrag} />}
       <div className="relative mb-3.5 h-10 shrink-0">
-        <button {...hide} onClick={() => navigate("/")} aria-label="Etude, go to Library" className="sb-fade absolute inset-y-0 left-0 w-[160px] rounded-md pl-3 text-left outline-ring focus-visible:outline-2">
+        <button {...hide} onClick={() => navigate("/")} aria-label={t("shell.sidebar.homeAria")} className="sb-fade absolute inset-y-0 left-0 w-[160px] rounded-md pl-3 text-left outline-ring focus-visible:outline-2">
           <Wordmark className="text-[1.45rem] leading-none whitespace-nowrap" />
         </button>
         <Tooltip>
           <TooltipTrigger asChild>
             <button
               onClick={onToggle}
-              aria-label={collapsed ? "Show sidebar" : "Fold sidebar"}
+              aria-label={collapsed ? t("shell.sidebar.show") : t("shell.sidebar.fold")}
               aria-expanded={!collapsed}
               className="sb-toggle absolute top-0 left-0 flex size-10 items-center justify-center rounded-[10px] text-muted-foreground transition-colors outline-ring hover:bg-sidebar-accent hover:text-foreground focus-visible:outline-2"
             >
@@ -108,7 +111,7 @@ export function Sidebar({ path, mode, onMode }: { path: string; mode: "open" | "
             </button>
           </TooltipTrigger>
           <TooltipContent side="right">
-            {collapsed ? <>Show sidebar <span className="opacity-60">{SIDEBAR_OPEN_KEY}</span></> : <>Fold sidebar <span className="opacity-60">{SIDEBAR_KEY}</span></>}
+            {collapsed ? <>{t("shell.sidebar.show")} <span className="opacity-60">{SIDEBAR_OPEN_KEY}</span></> : <>{t("shell.sidebar.fold")} <span className="opacity-60">{SIDEBAR_KEY}</span></>}
           </TooltipContent>
         </Tooltip>
       </div>
@@ -119,12 +122,13 @@ export function Sidebar({ path, mode, onMode }: { path: string; mode: "open" | "
             {/* Open: the group's title. Rail: nothing above the first group, a small gap above the others. */}
             <div className={cn("sb-group shrink-0 overflow-hidden", gi === 0 && "sb-group-first")}>
               <div aria-hidden={collapsed || undefined} className="sb-fade shell-group-label px-4 pt-[14px] pb-[6px] leading-4 whitespace-nowrap">
-                {g.label}
+                {t(g.labelKey)}
               </div>
             </div>
             {g.items.map((n) => {
               const on = n.match(path);
               const isNotes = n.to === "/notes";
+              const itemLabel = n.labelKey ? t(n.labelKey) : n.label;
               const button = (
                 <button
                   onClick={(e) => {
@@ -137,7 +141,7 @@ export function Sidebar({ path, mode, onMode }: { path: string; mode: "open" | "
                   }}
                   onMouseDown={(e) => !isNotes && e.button === 1 && e.preventDefault()}
                   onAuxClick={(e) => !isNotes && e.button === 1 && openScreen(n.to, "new")}
-                  aria-label={n.label}
+                  aria-label={itemLabel}
                   aria-current={on ? "page" : undefined}
                   aria-expanded={isNotes && !collapsed ? pagesOpen : undefined}
                   className={cn(
@@ -148,13 +152,13 @@ export function Sidebar({ path, mode, onMode }: { path: string; mode: "open" | "
                   )}
                 >
                   <n.icon className="size-5 shrink-0" />
-                  <span className="sb-fade sb-slide">{n.label}</span>
-                  {n.beta && <span className="sb-fade sb-beta">beta</span>}
+                  <span className="sb-fade sb-slide">{itemLabel}</span>
+                  {n.beta && <span className="sb-fade sb-beta">{t("shell.sidebar.beta")}</span>}
                 </button>
               );
               return (
                 <div key={n.to} className="contents">
-                  <Tip show={collapsed} label={n.label}>
+                  <Tip show={collapsed} label={itemLabel}>
                     {isNotes ? <NotesMenu pagesOpen={showPages}>{button}</NotesMenu> : <ScreenMenu to={n.to}>{button}</ScreenMenu>}
                   </Tip>
                   {isNotes && showPages && <div ref={setNotesSlot} data-notes-slot className="sb-pages shrink-0" />}
@@ -175,24 +179,26 @@ export function Sidebar({ path, mode, onMode }: { path: string; mode: "open" | "
 
 /** With no sidebar, the window's left edge: hover shows a sliver, a click brings the rail back. */
 export function SidebarEdge({ onMode }: { onMode(m: "open" | "rail" | "none"): void }) {
+  const { t } = useI18n();
   return (
-    <button type="button" className="sb-edge" aria-label={`Show the sidebar (${SIDEBAR_HIDE_KEY})`} title={`Show the sidebar · ${SIDEBAR_HIDE_KEY}`} onClick={() => onMode("rail")} />
+    <button type="button" className="sb-edge" aria-label={t("shell.sidebar.showEdgeAria", { shortcut: SIDEBAR_HIDE_KEY })} title={t("shell.sidebar.showEdgeTitle", { shortcut: SIDEBAR_HIDE_KEY })} onClick={() => onMode("rail")} />
   );
 }
 
 /** Right-click a screen: where it opens. */
 function ScreenMenu({ to, children }: { to: string; children: React.ReactElement }) {
+  const { t } = useI18n();
   const go = (how: ScreenOpen) => void (openScreen(to, how) || navigate(to));
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
       <ContextMenuContent className="w-60" onCloseAutoFocus={(e) => e.preventDefault()}>
-        <ContextMenuItem onSelect={() => go("here")}>Open here</ContextMenuItem>
+        <ContextMenuItem onSelect={() => go("here")}>{t("shell.sidebar.menu.openHere")}</ContextMenuItem>
         <ContextMenuItem onSelect={() => go("new")}>
-          Open in a new tab <span className="ml-auto text-[12px] text-muted-foreground">{mac ? "⌘-click" : "Ctrl+click"}</span>
+          {t("shell.sidebar.menu.openNewTab")} <span className="ml-auto text-[12px] text-muted-foreground">{mac ? t("shell.sidebar.menu.modClickMac") : t("shell.sidebar.menu.modClick")}</span>
         </ContextMenuItem>
         <ContextMenuItem onSelect={() => go("side")}>
-          Open to the side <span className="ml-auto text-[12px] text-muted-foreground">{mac ? "⌘⇧-click" : "Ctrl+Shift+click"}</span>
+          {t("shell.sidebar.menu.openToSide")} <span className="ml-auto text-[12px] text-muted-foreground">{mac ? t("shell.sidebar.menu.modShiftClickMac") : t("shell.sidebar.menu.modShiftClick")}</span>
         </ContextMenuItem>
       </ContextMenuContent>
     </ContextMenu>
@@ -201,6 +207,7 @@ function ScreenMenu({ to, children }: { to: string; children: React.ReactElement
 
 /** Right-click Notes: what used to be the buttons on its row. From another tab, Notes opens and then does it. */
 function NotesMenu({ pagesOpen, children }: { pagesOpen: boolean; children: React.ReactElement }) {
+  const { t } = useI18n();
   const run = (a: NotesAction) => {
     if (!runNotesAction(a)) {
       setNotesPagesOpen(true);
@@ -212,18 +219,18 @@ function NotesMenu({ pagesOpen, children }: { pagesOpen: boolean; children: Reac
       <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
       <ContextMenuContent className="w-60" onCloseAutoFocus={(e) => e.preventDefault()}>
         <ContextMenuItem onSelect={() => run("new")}>
-          New page <span className="ml-auto text-[12px] text-muted-foreground">{mac ? "⌘⌥N" : "Ctrl+Alt+N"}</span>
+          {t("shell.sidebar.notes.newPage")} <span className="ml-auto text-[12px] text-muted-foreground">{mac ? "⌘⌥N" : "Ctrl+Alt+N"}</span>
         </ContextMenuItem>
-        <ContextMenuItem onSelect={() => run("new-canvas")}>New canvas</ContextMenuItem>
-        <ContextMenuItem onSelect={() => run("new-web")}>New web file</ContextMenuItem>
-        <ContextMenuItem onSelect={() => run("new-kanban")}>New kanban</ContextMenuItem>
-        <ContextMenuItem onSelect={() => run("new-file")}>New file</ContextMenuItem>
-        <ContextMenuItem onSelect={() => run("new-folder")}>New folder</ContextMenuItem>
-        <ContextMenuItem onSelect={() => run("add-pdf")}>Add a PDF…</ContextMenuItem>
+        <ContextMenuItem onSelect={() => run("new-canvas")}>{t("shell.sidebar.notes.newCanvas")}</ContextMenuItem>
+        <ContextMenuItem onSelect={() => run("new-web")}>{t("shell.sidebar.notes.newWebFile")}</ContextMenuItem>
+        <ContextMenuItem onSelect={() => run("new-kanban")}>{t("shell.sidebar.notes.newKanban")}</ContextMenuItem>
+        <ContextMenuItem onSelect={() => run("new-file")}>{t("shell.sidebar.notes.newFile")}</ContextMenuItem>
+        <ContextMenuItem onSelect={() => run("new-folder")}>{t("shell.sidebar.notes.newFolder")}</ContextMenuItem>
+        <ContextMenuItem onSelect={() => run("add-pdf")}>{t("shell.sidebar.notes.addPdf")}</ContextMenuItem>
         <ContextMenuSeparator />
-        <ContextMenuItem onSelect={() => run("import-md")}>Import Markdown or code files…</ContextMenuItem>
-        <ContextMenuItem onSelect={() => run("import-vault")}>Import a folder (Obsidian vault)…</ContextMenuItem>
-        {!isLocal() && <ContextMenuItem onSelect={() => run("open-folder")}>Open a folder from this computer…</ContextMenuItem>}
+        <ContextMenuItem onSelect={() => run("import-md")}>{t("shell.sidebar.notes.importMd")}</ContextMenuItem>
+        <ContextMenuItem onSelect={() => run("import-vault")}>{t("shell.sidebar.notes.importVault")}</ContextMenuItem>
+        {!isLocal() && <ContextMenuItem onSelect={() => run("open-folder")}>{t("shell.sidebar.notes.openFolder")}</ContextMenuItem>}
         <ContextMenuSeparator />
         <ContextMenuItem
           onSelect={() => {
@@ -231,12 +238,12 @@ function NotesMenu({ pagesOpen, children }: { pagesOpen: boolean; children: Reac
             else run("fold-all");
           }}
         >
-          {pagesOpen ? "Hide pages" : "Show pages"}
+          {pagesOpen ? t("shell.sidebar.notes.hidePages") : t("shell.sidebar.notes.showPages")}
         </ContextMenuItem>
-        <ContextMenuItem onSelect={() => run("fold-all")}>Fold every page</ContextMenuItem>
+        <ContextMenuItem onSelect={() => run("fold-all")}>{t("shell.sidebar.notes.foldAll")}</ContextMenuItem>
         <ContextMenuSeparator />
-        <ContextMenuItem onSelect={() => openNoteGraph()}>View graph</ContextMenuItem>
-        <ContextMenuItem onSelect={() => run("tutorial")}>Notes tutorial</ContextMenuItem>
+        <ContextMenuItem onSelect={() => openNoteGraph()}>{t("shell.sidebar.notes.viewGraph")}</ContextMenuItem>
+        <ContextMenuItem onSelect={() => run("tutorial")}>{t("shell.sidebar.notes.tutorial")}</ContextMenuItem>
       </ContextMenuContent>
     </ContextMenu>
   );
@@ -244,6 +251,7 @@ function NotesMenu({ pagesOpen, children }: { pagesOpen: boolean; children: Reac
 
 /** The sidebar's right edge. Drag it to resize; past the fold point it becomes the rail. */
 function ResizeGrip({ collapsed, width, onToggle, onDrag }: { collapsed: boolean; width: number; onToggle(): void; onDrag(w: number | null): void }) {
+  const { t } = useI18n();
   const [hot, setHot] = useState(false);
   const live = useRef<number | null>(null);
   const dragCleanup = useRef<(() => void) | null>(null);
@@ -301,12 +309,12 @@ function ResizeGrip({ collapsed, width, onToggle, onDrag }: { collapsed: boolean
     <div
       role="separator"
       aria-orientation="vertical"
-      aria-label="Resize the sidebar"
+      aria-label={t("shell.sidebar.resizeAria")}
       aria-valuenow={collapsed ? SB_RAIL : width}
       aria-valuemin={SB_MIN}
       aria-valuemax={SB_MAX}
       tabIndex={-1}
-      title="Drag to resize · double-click for the usual width"
+      title={t("shell.sidebar.resizeTitle")}
       data-on={hot || undefined}
       onPointerDown={down}
       onDoubleClick={() => {
@@ -391,11 +399,17 @@ function useWho() {
 
 function ago(iso: string) {
   const s = (Date.now() - new Date(iso).getTime()) / 1000;
-  if (!(s >= 0)) return "Synced";
-  if (s < 60) return "Synced just now";
-  if (s < 3600) return `Synced ${Math.floor(s / 60)} min ago`;
-  if (s < 86400) return `Synced ${Math.floor(s / 3600)} h ago`;
-  return `Synced ${fmtDate(iso, { month: "short", day: "numeric" })}`;
+  if (!(s >= 0)) return t("shell.sync.synced");
+  if (s < 60) return t("shell.sync.syncedJustNow");
+  if (s < 3600) {
+    const mins = Math.floor(s / 60);
+    return t("shell.sync.syncedMinAgo", { count: mins, n: fmtNumber(mins) });
+  }
+  if (s < 86400) {
+    const hours = Math.floor(s / 3600);
+    return t("shell.sync.syncedHoursAgo", { count: hours, n: fmtNumber(hours) });
+  }
+  return t("shell.sync.syncedOnDate", { date: fmtDate(iso, { month: "short", day: "numeric" }) });
 }
 
 function describe(sync: SyncState | null, name: string | null) {
@@ -404,35 +418,37 @@ function describe(sync: SyncState | null, name: string | null) {
   const [line, tone]: [string, "ok" | "warn" | "off"] = !sync
     ? ["", "off"]
     : !sync.configured
-      ? ["Sync is off", "off"]
+      ? [t("shell.sync.off"), "off"]
       : sync.error
-        ? ["Sync needs a look", "warn"]
+        ? [t("shell.sync.needsLook"), "warn"]
         : sync.kind === "cloud" && !sync.signedIn
-          ? ["Sync is signed out", "warn"]
+          ? [t("shell.sync.signedOut"), "warn"]
           : !sync.unlocked
-            ? ["Sync is locked", "warn"]
+            ? [t("shell.sync.locked"), "warn"]
             : sync.busy
-              ? ["Syncing…", "ok"]
-              : ["Sync on", "ok"];
+              ? [t("shell.sync.syncing"), "ok"]
+              : [t("shell.sync.on"), "ok"];
   const when = sync?.lastSync ? ago(sync.lastSync) : null;
-  return { who: who ?? (sync?.kind === "folder" ? "This device" : "Sign in"), initial: (who ?? "").trim().charAt(0).toUpperCase(), line, tone, email, when };
+  return { who: who ?? (sync?.kind === "folder" ? t("shell.sync.thisDevice") : t("shell.sync.signIn")), initial: (who ?? "").trim().charAt(0).toUpperCase(), line, tone, email, when };
 }
 
 function ProfileRow({ collapsed, settingsOn }: { collapsed: boolean; settingsOn: boolean }) {
+  const { t } = useI18n();
   const { sync, name } = useWho();
   const mine = useMyName();
   const d = describe(sync, mine || name);
   const label = d.line ? `${d.who} · ${d.line}` : d.who;
+  const settingsLabel = t("shell.sidebar.settingsProfile", { label });
   // The whole row is one button to Settings: picture, name with Sync's state, and the gear light up together on
   // hover (the gear turns a little). Being on Settings doesn't keep it lit; only the mouse does. One box for both
   // shapes: open, picture · name · gear on one row; rail, only the picture. The picture keeps its place and the name
   // and gear fade, all on the sidebar's timing (index.css .sb-profile).
   return (
     <div data-shell-profile className="sb-profile relative shrink-0">
-      <Tip show={collapsed} label={`Settings · ${label}`}>
+      <Tip show={collapsed} label={settingsLabel}>
         <button
           onClick={() => navigate("/settings")}
-          aria-label={`Settings · ${label}`}
+          aria-label={settingsLabel}
           aria-current={settingsOn ? "page" : undefined}
           title={collapsed ? undefined : [d.email, d.when].filter(Boolean).join(" · ") || undefined}
           data-shell-profile-button

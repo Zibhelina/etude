@@ -25,6 +25,7 @@ import { asksAiConsent, consentProvider, useAiConsent } from "@/components/ai-co
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { ChatSidebar } from "@/components/chat-sidebar";
 import { announceChat, CHAT_CHANGED_EVENT, CHAT_REQUEST_EVENT, takeChatRequest, type ChatChange, dock, dockNode, notebookSide, panelSide, registerPanel, useDock, type DockedChat } from "@/lib/agent-dock";
+import { t, useI18n } from "@/lib/i18n";
 import {
   AGENT_SHORTCUT,
   askName,
@@ -144,16 +145,18 @@ export function useAgentPanel(preferMini: () => boolean = () => false) {
 /** Fun mode off: the ε in a round bubble, bottom-right. Hovering or focusing it slides out "Ask Etude ⌘J". */
 /** The round button in the corner: the ε for Etude's assistant, or a profile's picture (one without a body of its own). */
 export function AgentLauncher({ onOpen, profile }: { onOpen(): void; profile?: ProfileView }) {
+  const { t } = useI18n();
   const fun = useFunMode();
   const other = profile && !(profile.id === MINIMI_PROFILE_ID && !fun) ? profile : null;
+  const targetName = other ? other.name : "Etude";
   // Right-click hides it on this device, like the corner Minimi (same flag); right-clicking an empty spot brings it back.
   const hide = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
     setMinimiHidden(true);
-    toast("Ask button hidden", {
-      description: `Right-click an empty spot to bring it back. ${AGENT_SHORTCUT} still opens Ask.`,
-      action: { label: "Undo", onClick: () => setMinimiHidden(false) },
+    toast(t("agent.launcher.hiddenToast"), {
+      description: t("agent.launcher.hiddenToastDesc", { shortcut: AGENT_SHORTCUT }),
+      action: { label: t("agent.action.undo"), onClick: () => setMinimiHidden(false) },
     });
   };
   return (
@@ -161,13 +164,13 @@ export function AgentLauncher({ onOpen, profile }: { onOpen(): void; profile?: P
       <button
         onClick={onOpen}
         onContextMenu={hide}
-        aria-label={`Ask ${other ? other.name : "Etude"} · ${AGENT_SHORTCUT}`}
+        aria-label={t("agent.launcher.askWithShortcutAria", { name: targetName, shortcut: AGENT_SHORTCUT })}
         data-agent-launcher
         className="group flex h-[52px] items-center rounded-full bg-card shadow-[0_1px_2px_rgb(0_0_0/0.08),0_8px_22px_rgb(0_0_0/0.10)] ring-1 ring-border transition-shadow duration-150 outline-ring hover:shadow-[0_1px_2px_rgb(0_0_0/0.08),0_14px_34px_rgb(0_0_0/0.14)] focus-visible:outline-2 dark:shadow-[0_10px_28px_rgb(0_0_0/0.6)]"
       >
         <span className="grid size-[52px] shrink-0 place-items-center">{other ? <AgentAvatar profile={other} size={40} /> : <Logo className="size-[28px]" />}</span>
         <span className="max-w-0 overflow-hidden text-[14.5px] font-semibold whitespace-nowrap text-foreground transition-[max-width,padding] duration-250 ease-[cubic-bezier(0.3,0.7,0.2,1)] group-hover:max-w-[180px] group-hover:pr-5 group-focus-visible:max-w-[180px] group-focus-visible:pr-5 motion-reduce:transition-none">
-          Ask {other ? other.name : "Etude"}
+          {t("agent.askName", { name: targetName })}
           <kbd className="ml-2 rounded-[5px] bg-muted px-1.5 py-0.5 text-muted-foreground">{AGENT_SHORTCUT}</kbd>
         </span>
       </button>
@@ -509,7 +512,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
     } catch (e) {
       // The agent asks before a costly switch (a large context re-read at the new model's price): its words, and a yes.
       if ((e as { code?: string }).code === "confirm_pick" && !confirmed) {
-        toast.warning((e as Error).message, { duration: 20_000, action: { label: "Switch anyway", onClick: () => void pickControl(id, value, true) } });
+        toast.warning((e as Error).message, { duration: 20_000, action: { label: t("agent.control.switchAnyway"), onClick: () => void pickControl(id, value, true) } });
         return;
       }
       toast.error((e as Error).message);
@@ -548,17 +551,17 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
     }
     for (const f of files) {
       if (f.size > 50 * 1024 * 1024) {
-        toast.error(`${f.name} is over 50 MB`);
+        toast.error(t("agent.attach.tooLarge", { name: f.name }));
         continue;
       }
       const key = Math.random().toString(36).slice(2);
-      setAtts((a) => [...a, { uploading: f.name || "pasted image", key }]);
+      setAtts((a) => [...a, { uploading: f.name || t("agent.attach.pastedImage"), key }]);
       try {
         const meta = await agentApi.upload(id, f);
         setAtts((a) => a.map((x) => ("key" in x && x.key === key ? meta : x)));
       } catch (e) {
         setAtts((a) => a.filter((x) => !("key" in x && x.key === key)));
-        toast.error(`Couldn't attach ${f.name}`, { description: (e as Error).message });
+        toast.error(t("agent.attach.failed", { name: f.name }), { description: (e as Error).message });
       }
     }
   };
@@ -610,7 +613,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
     setText(msg);
     setAtts((x) => [...files, ...x]);
     afterReply.current = msg;
-    toast(`${profile.name} can't take a message mid-reply here`, { description: "It goes as soon as this reply ends." });
+    toast(t("agent.steer.unsupported", { name: profile.name }), { description: t("agent.steer.unsupportedDesc") });
   };
   useEffect(() => {
     const kept = afterReply.current;
@@ -665,7 +668,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
           if (e.action === "navigate" && e.path) {
             cancelRefresh();
             navigate(e.path);
-            if (phone) toast(`Opened ${pageLabel(e.path).name}`, { action: { label: "Close chat", onClick: onClose } });
+            if (phone) toast(t("agent.nav.openedToast", { name: pageLabel(e.path).name }), { action: { label: t("agent.nav.closeChat"), onClick: onClose } });
           } else {
             cancelRefresh();
             refreshPage(onChanged, true);
@@ -787,7 +790,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
       if (ctl.signal.aborted || !mounted.current) return;
       // Before the turn began, the message never went. After that, the stream broke under a turn that had started.
       if (!state.turnId && state.detached) {
-        toast.error("The assistant couldn't start", { description: (e as Error).message });
+        toast.error(t("agent.error.couldNotStart"), { description: (e as Error).message });
         return;
       }
       if (!state.turnId) {
@@ -801,7 +804,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
           consent.confirm([provider], () => void deliver(msg, done), true);
           return;
         }
-        toast.error("The assistant couldn't start", { description: (e as Error).message });
+        toast.error(t("agent.error.couldNotStart"), { description: (e as Error).message });
         return;
       }
     } finally {
@@ -856,9 +859,9 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
       setConv({ ...conv, messages: conv.messages.map((x) => (r.undone.includes(x.id) ? { ...x, undone: true, canUndo: false } : x)) });
       await refreshTheme();
       await refreshPage(onChanged, true);
-      toast.success("Changes undone");
+      toast.success(t("agent.undo.done"));
     } catch (e) {
-      toast.error("Couldn't undo", { description: (e as Error).message });
+      toast.error(t("agent.undo.failed"), { description: (e as Error).message });
     }
   };
 
@@ -869,7 +872,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
       setConv({ ...conv, title: c.title, autoTitle: c.autoTitle });
       setConvs((cs) => cs.map((x) => (x.id === c.id ? c : x)));
     } catch (e) {
-      toast.error("Couldn't rename", { description: (e as Error).message });
+      toast.error(t("agent.rename.failed"), { description: (e as Error).message });
     }
   };
 
@@ -955,6 +958,7 @@ export function DockHost({ onChanged }: { onChanged(final: boolean): void }) {
 
 /** The side panel: chats in tabs. Each tab is a chat of its own, and they can all be working at once. */
 export function AgentPanel({ width, setWidth, onClose, onChanged, onProfile }: { width: number; setWidth(w: number): void; onClose(): void; onChanged(final: boolean): void; /** Who the tab in front is with. */ onProfile?(id: string): void }) {
+  const { t } = useI18n();
   const phone = usePhone();
   // The tab made for what another screen asked (askEtude).
   const askTab = useRef<string | null>(null);
@@ -1002,7 +1006,7 @@ export function AgentPanel({ width, setWidth, onClose, onChanged, onProfile }: {
       if (ask) askTab.current = key;
       if (cur && !cur.conv && ask) return { tabs: s.tabs.map((t) => (t === cur ? { key, conv: null } : t)), active: key };
       if (s.tabs.length >= MAX_TABS) {
-        toast("Close a tab to open another");
+        toast(t("agent.tabs.limitToast"));
         return s;
       }
       return { tabs: [...s.tabs, { key, conv: null }], active: key };
@@ -1050,7 +1054,7 @@ export function AgentPanel({ width, setWidth, onClose, onChanged, onProfile }: {
     if (onPick(conv)) return;
     setState((s) => {
       if (s.tabs.length >= MAX_TABS) {
-        toast("Close a tab to open another");
+        toast(t("agent.tabs.limitToast"));
         return s;
       }
       const key = tabKey();
@@ -1163,7 +1167,7 @@ export function AgentPanel({ width, setWidth, onClose, onChanged, onProfile }: {
     <div
       ref={panel}
       role="complementary"
-      aria-label="Ask Etude"
+      aria-label={t("agent.panel.ariaLabel")}
       data-agent-panel
       className={cn(
         "achat flex flex-col text-foreground",
@@ -1174,33 +1178,33 @@ export function AgentPanel({ width, setWidth, onClose, onChanged, onProfile }: {
       {!phone && <div onPointerDown={startResize} onDoubleClick={() => setWidth(428)} data-agent-resize className="absolute inset-y-0 -left-1 z-10 w-2 cursor-col-resize" aria-hidden />}
       <div className="mt-2 flex h-10 shrink-0 items-center gap-1 px-3 phone:mt-1" data-agent-tabs>
         {phone && (
-          <RoundButton label="Close" onClick={onClose}>
+          <RoundButton label={t("agent.close")} onClick={onClose}>
             <ChevronLeft />
           </RoundButton>
         )}
-        <div ref={strip} role="tablist" aria-label="Chats" className="achat-tabs flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
-          {tabs.map((t, i) => {
-            const meta = metas[t.key];
-            const on = t.key === active;
-            const name = meta?.title || "New chat";
+        <div ref={strip} role="tablist" aria-label={t("agent.chats")} className="achat-tabs flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
+          {tabs.map((tab, i) => {
+            const meta = metas[tab.key];
+            const on = tab.key === active;
+            const name = meta?.title || t("agent.newChat");
             return (
-              <ContextMenu key={t.key}>
+              <ContextMenu key={tab.key}>
               <ContextMenuTrigger asChild>
-              <div className={cn("achat-tab group/tab", on && "is-on")} data-chat-tab={t.key}>
-                <button type="button" role="tab" aria-selected={on} title={i < 9 ? `${name} (Alt+${i + 1})` : name} onPointerDown={(e) => startDrag(t, e)} onClick={() => show(t.key)} onAuxClick={(e) => e.button === 1 && closeByHand(t.key)} className="achat-tab-main outline-ring focus-visible:outline-2">
-                  {meta?.busy ? <Loader2 className="size-3.5 shrink-0 animate-spin text-muted-foreground" aria-label="Working" /> : <AgentAvatar profile={profileFrom(profiles, meta?.profile ?? null)} size={18} />}
+              <div className={cn("achat-tab group/tab", on && "is-on")} data-chat-tab={tab.key}>
+                <button type="button" role="tab" aria-selected={on} title={i < 9 ? `${name} (Alt+${i + 1})` : name} onPointerDown={(e) => startDrag(tab, e)} onClick={() => show(tab.key)} onAuxClick={(e) => e.button === 1 && closeByHand(tab.key)} className="achat-tab-main outline-ring focus-visible:outline-2">
+                  {meta?.busy ? <Loader2 className="size-3.5 shrink-0 animate-spin text-muted-foreground" aria-label={t("agent.tabs.workingAria")} /> : <AgentAvatar profile={profileFrom(profiles, meta?.profile ?? null)} size={18} />}
                   <span className="truncate">{name}</span>
-                  {unread[t.key] && !on && <i className="achat-tab-dot" aria-label="New reply" />}
+                  {unread[tab.key] && !on && <i className="achat-tab-dot" aria-label={t("agent.tabs.newReplyAria")} />}
                 </button>
-                <button type="button" aria-label={`Close ${name}`} onClick={() => closeByHand(t.key)} className="achat-tab-x outline-ring focus-visible:outline-2">
+                <button type="button" aria-label={t("agent.tabs.closeTabAria", { name })} onClick={() => closeByHand(tab.key)} className="achat-tab-x outline-ring focus-visible:outline-2">
                   <X className="size-3" />
                 </button>
               </div>
               </ContextMenuTrigger>
               {!phone && (
                 <ContextMenuContent className="w-52" onCloseAutoFocus={(e) => e.preventDefault()}>
-                  <ContextMenuItem onSelect={() => openAsPage(t)}>Open as a page</ContextMenuItem>
-                  <ContextMenuItem onSelect={() => closeByHand(t.key)}>Close</ContextMenuItem>
+                  <ContextMenuItem onSelect={() => openAsPage(tab)}>{t("agent.tabs.openAsPage")}</ContextMenuItem>
+                  <ContextMenuItem onSelect={() => closeByHand(tab.key)}>{t("agent.close")}</ContextMenuItem>
                 </ContextMenuContent>
               )}
               </ContextMenu>
@@ -1209,15 +1213,15 @@ export function AgentPanel({ width, setWidth, onClose, onChanged, onProfile }: {
           {/* Right after the last tab, where a browser has it; it stays in reach when the tabs fill the row. */}
           <Tooltip>
             <TooltipTrigger asChild>
-              <button type="button" aria-label="New chat" onClick={() => add()} className="achat-tab-add outline-ring focus-visible:outline-2">
+              <button type="button" aria-label={t("agent.newChat")} onClick={() => add()} className="achat-tab-add outline-ring focus-visible:outline-2">
                 <Plus className="size-4" strokeWidth={2.2} />
               </button>
             </TooltipTrigger>
-            <TooltipContent>New tab, blank chat <span className="opacity-60">Alt+T</span></TooltipContent>
+            <TooltipContent>{t("agent.tabs.newTabTip")} <span className="opacity-60">Alt+T</span></TooltipContent>
           </Tooltip>
         </div>
         {!phone && (
-          <RoundButton label="Close" tip={<>Close <span className="opacity-60">Esc</span></>} onClick={onClose}>
+          <RoundButton label={t("agent.close")} tip={<>{t("agent.close")} <span className="opacity-60">Esc</span></>} onClick={onClose}>
             <ChevronsRight />
           </RoundButton>
         )}
@@ -1265,6 +1269,7 @@ function ChatTab({ tab, active, ask, phone, docked = false, onClose, onChanged, 
   /** Opens a chat in a tab of its own (the side panel). */
   onOpenNew?(conv: string): void;
 }) {
+  const { t } = useI18n();
   const store = useMemo<ConvStore>(() => ({ get: () => tab.conv, set: (id) => onConv(tab.key, id) }), [tab.key]); // eslint-disable-line react-hooks/exhaustive-deps
   const chat = useAgentChat({ onClose, onChanged, takeAsk: ask ? "mount" : false, store, active, lastWith: false });
   const { convs, conv, models, profile, profiles, busy, live, scroller, input, fileInput, stick, openConv, addFiles, answer, undo, removeConv, touchConv, pickProfile, notConfigured, messages, empty, suggest, loadList } = chat;
@@ -1395,7 +1400,7 @@ function ChatTab({ tab, active, ask, phone, docked = false, onClose, onChanged, 
             <TooltipTrigger asChild>
               <button
                 type="button"
-                aria-label="Chats"
+                aria-label={t("agent.chats")}
                 aria-pressed={side}
                 onClick={() => setSide(!side)}
                 className="csb-icon outline-ring focus-visible:outline-2"
@@ -1404,7 +1409,7 @@ function ChatTab({ tab, active, ask, phone, docked = false, onClose, onChanged, 
                 <Menu className="size-[17px]" />
               </button>
             </TooltipTrigger>
-            <TooltipContent side="bottom">Chats <span className="opacity-60">Ctrl+Shift+S</span></TooltipContent>
+            <TooltipContent side="bottom">{t("agent.chats")} <span className="opacity-60">Ctrl+Shift+S</span></TooltipContent>
           </Tooltip>
         )}
       </div>
@@ -1423,10 +1428,10 @@ function ChatTab({ tab, active, ask, phone, docked = false, onClose, onChanged, 
           {notConfigured ? (
             <div className="mt-auto flex flex-col items-start gap-3 pb-2">
               <Logo className="size-11" />
-              <p className="text-[17px] font-semibold tracking-tight">Set up an AI provider first</p>
-              <p className="text-[13px] text-muted-foreground">Ask Etude uses the model you connect in Settings: your ChatGPT plan, an API key, or a local server.</p>
+              <p className="text-[17px] font-semibold tracking-tight">{t("agent.notConfigured.title")}</p>
+              <p className="text-[13px] text-muted-foreground">{t("agent.notConfigured.body")}</p>
               <Button size="sm" variant="outline" onClick={openAiSettings}>
-                Settings → AI
+                {t("agent.settingsAi")}
               </Button>
             </div>
           ) : empty ? (
@@ -1465,6 +1470,7 @@ function ChatTab({ tab, active, ask, phone, docked = false, onClose, onChanged, 
 
 /** The message box: text on top, then who, model and effort as pills, permissions, the context ring and send. The side panel, a docked chat and Minimi's mini chat share it. */
 export function Composer({ chat, phone, compact = false, below = false, onDelete }: { chat: ReturnType<typeof useAgentChat>; phone: boolean; /** Narrow (the mini chat): the pills shrink to their icons when there are several. */ compact?: boolean; /** The options sit in a row under the box (the mini chat), with only the text and Send inside it. */ below?: boolean; onDelete?(): void }) {
+  const { t } = useI18n();
   const { conv, models, model, profile, pickProfile, showModel, text, setText, atts, setAtts, busy, input, fileInput, pickModel, addFiles, send, stop, steer, canSteer, rename, notConfigured, messages, canSend, controls, pickControl, usage, reloadModels, reloadControls } = chat;
   const sendText = useReadableOn("--highlight");
   const fun = useFunMode();
@@ -1482,7 +1488,7 @@ export function Composer({ chat, phone, compact = false, below = false, onDelete
               <TooltipTrigger asChild>
                 <button
                   type="button"
-                  aria-label="Attach files"
+                  aria-label={t("agent.composer.attachAria")}
                   disabled={!!notConfigured}
                   onClick={() => fileInput.current?.click()}
                   className="grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors outline-ring hover:bg-accent hover:text-foreground focus-visible:outline-2 disabled:opacity-40 pointer-coarse:size-9"
@@ -1490,7 +1496,7 @@ export function Composer({ chat, phone, compact = false, below = false, onDelete
                   <Plus className="size-[18px]" strokeWidth={2.2} />
                 </button>
               </TooltipTrigger>
-              <TooltipContent>Attach images, PDFs, text or .apkg</TooltipContent>
+              <TooltipContent>{t("agent.composer.attachTip")}</TooltipContent>
             </Tooltip>
     </>
   );
@@ -1512,20 +1518,20 @@ export function Composer({ chat, phone, compact = false, below = false, onDelete
             // Something typed while the reply is being written: Stop becomes Steer.
             <Tooltip>
               <TooltipTrigger asChild>
-                <button type="button" aria-label="Steer" data-agent-steer-send onClick={steer} style={{ color: sendText }} className="grid size-8 shrink-0 place-items-center rounded-full bg-highlight transition-opacity outline-ring hover:opacity-90 focus-visible:outline-2 pointer-coarse:size-9">
+                <button type="button" aria-label={t("agent.composer.steerAria")} data-agent-steer-send onClick={steer} style={{ color: sendText }} className="grid size-8 shrink-0 place-items-center rounded-full bg-highlight transition-opacity outline-ring hover:opacity-90 focus-visible:outline-2 pointer-coarse:size-9">
                   <CornerUpRight className="size-[17px]" strokeWidth={2.2} />
                 </button>
               </TooltipTrigger>
-              <TooltipContent>Steer: {profile.name} reads it after the step it's on</TooltipContent>
+              <TooltipContent>{t("agent.composer.steerTip", { name: profile.name })}</TooltipContent>
             </Tooltip>
           ) : busy ? (
-            <button type="button" aria-label="Stop" onClick={stop} disabled={!!chat.live?.lost} style={{ color: sendText }} className="grid size-8 shrink-0 place-items-center rounded-full bg-highlight transition-opacity outline-ring hover:opacity-85 focus-visible:outline-2 disabled:opacity-35 pointer-coarse:size-9">
+            <button type="button" aria-label={t("agent.composer.stopAria")} onClick={stop} disabled={!!chat.live?.lost} style={{ color: sendText }} className="grid size-8 shrink-0 place-items-center rounded-full bg-highlight transition-opacity outline-ring hover:opacity-85 focus-visible:outline-2 disabled:opacity-35 pointer-coarse:size-9">
               <Square className="size-[13px] fill-current" />
             </button>
           ) : (
             <button
               type="button"
-              aria-label="Send"
+              aria-label={t("agent.composer.sendAria")}
               disabled={!canSend}
               onClick={send}
               style={canSend ? { color: sendText } : undefined}
@@ -1575,8 +1581,8 @@ export function Composer({ chat, phone, compact = false, below = false, onDelete
                 addFiles(files);
               }
             }}
-            placeholder={`Ask ${askName(profile, fun)}…`}
-            aria-label="Message"
+            placeholder={t("agent.composer.placeholder", { name: askName(profile, fun) })}
+            aria-label={t("agent.composer.messageAria")}
             className="achat-input block min-w-0 flex-1 max-h-52 w-full resize-none bg-transparent text-[14.5px] leading-[21px] text-foreground outline-none placeholder:text-muted-foreground/80 [field-sizing:content] phone:text-base"
           />
             {sendButton}
@@ -1619,8 +1625,8 @@ export function Composer({ chat, phone, compact = false, below = false, onDelete
                 addFiles(files);
               }
             }}
-            placeholder={`Ask ${askName(profile, fun)}…`}
-            aria-label="Message"
+            placeholder={t("agent.composer.placeholder", { name: askName(profile, fun) })}
+            aria-label={t("agent.composer.messageAria")}
             className="achat-input block max-h-52 w-full resize-none bg-transparent text-[14.5px] leading-[21px] text-foreground outline-none placeholder:text-muted-foreground/80 [field-sizing:content] phone:text-base"
           />
           <div className="achat-ctl" onClick={focusOnBlank}>

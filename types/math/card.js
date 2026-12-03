@@ -22,6 +22,9 @@ const render = () => {
   preview.classList.remove("is-unread");
   note.classList.remove("is-error");
   note.textContent = "";
+  delete note.dataset.i18n;
+  delete note.dataset.i18nFallback;
+  delete note.dataset.i18nParams;
   if (!src) {
     preview.innerHTML = "";
     etude.setReady(false);
@@ -36,6 +39,9 @@ const render = () => {
     preview.innerHTML = `${readsAs}${etude.tex(src)}`;
     preview.classList.add("is-unread");
     note.classList.add("is-error");
+    note.dataset.i18n = "card.math.cantRead";
+    note.dataset.i18nFallback = "Can't read this yet: {error}";
+    note.dataset.i18nParams = JSON.stringify({ error: e.message });
     note.textContent = etude.t("card.math.cantRead", "Can't read this yet: {error}", { error: e.message });
     etude.setReady(true);
   }
@@ -145,7 +151,7 @@ etude.onResult(({ grade, key, answer }) => {
   if (yours) {
     const cls = s == null ? "" : s >= 1 ? "ok" : s > 0 ? "part" : "no";
     yours.innerHTML = given
-      ? etude.escape(etude.t("card.math.youWrote", "You wrote {answer}", { answer: "\u0000" })).replace("\u0000", `<b class="${cls}">${shown(given)}</b>`)
+      ? `<span data-i18n-slots="card.math.youWrote" data-i18n-fallback="You wrote {answer}">${etude.escape(etude.t("card.math.youWrote", "You wrote {answer}", { answer: "\u0000" })).replace("\u0000", `<b data-i18n-slot="answer" class="${cls}">${shown(given)}</b>`)}</span>`
       : document.body.dataset.preview
         ? ""
         : `<span data-i18n="card.math.noAnswer">${etude.escape(etude.t("card.math.noAnswer", "You didn’t answer"))}</span>`;
@@ -159,5 +165,5 @@ etude.onResult(({ grade, key, answer }) => {
   }
   const shot = workShot();
   const work = etude.$(".mx-work");
-  if (shot && work) { work.hidden = false; work.querySelector(".mx-shot").innerHTML = `<img alt="${etude.escape(etude.t("card.math.yourWork", "Your work"))}" src="${shot}">`; }
+  if (shot && work) { work.hidden = false; work.querySelector(".mx-shot").innerHTML = `<img alt="${etude.escape(etude.t("card.math.yourWork", "Your work"))}" data-i18n-alt="card.math.yourWork" data-i18n-alt-fallback="Your work" src="${shot}">`; }
 });

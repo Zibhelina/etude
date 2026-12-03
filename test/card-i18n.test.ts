@@ -33,3 +33,25 @@ test("built-in shortcut hints translate as whole messages without changing keys"
     }
   }
 });
+
+test("parameterized card text, attributes, and rich answer slots update safely across locales", () => {
+  const dom = new JSDOM(`<div id="root">
+    <span data-i18n="count" data-i18n-fallback="Part {n}" data-i18n-params='{"n":2}'>Part 2</span>
+    <input data-i18n-placeholder="prompt" data-i18n-placeholder-fallback="Name {count} boxes" data-i18n-params='{"count":2}' placeholder="Name 2 boxes">
+    <p data-i18n-slots="answer" data-i18n-fallback="You wrote {answer}">You wrote <b data-i18n-slot="answer">&lt;script&gt;</b></p>
+  </div>`);
+  const root = dom.window.document.querySelector("#root")!;
+  const translate = (key: string, fallback: string, params?: Record<string, number>) => {
+    const template = ({ count: "Parte {n}", prompt: "Nomeie {count} caixas", answer: "{answer} você escreveu" } as Record<string, string>)[key] ?? fallback;
+    return template.replace(/\{(n|count)\}/g, (_match, name) => String(params?.[name]));
+  };
+  applyCardI18n(root, translate);
+  assert.equal(root.querySelector("span")!.textContent, "Parte 2");
+  assert.equal(root.querySelector("input")!.placeholder, "Nomeie 2 caixas");
+  assert.equal(root.querySelector("p")!.textContent, "<script> você escreveu");
+  assert.equal(root.querySelector("p b")!.textContent, "<script>");
+  assert.equal(root.querySelector("script"), null);
+  applyCardI18n(root, (_key: string, fallback: string, params?: Record<string, number>) => fallback.replace(/\{(n|count)\}/g, (_match, name) => String(params?.[name])));
+  assert.equal(root.querySelector("p")!.textContent, "You wrote <script>");
+  assert.equal(root.querySelector("input")!.placeholder, "Name 2 boxes");
+});

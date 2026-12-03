@@ -33,6 +33,10 @@ if (view.removed) {
     { count: askedCount },
   );
   ask.innerHTML = `<div class="e-muted io-self">${etude.escape(prompt)}</div>`;
+  const label = ask.querySelector(".io-self");
+  label.dataset.i18n = "card.occlusion.selfGradedPrompt";
+  label.dataset.i18nFallback = askedCount > 1 ? "Name the highlighted parts to yourself, then show the answer." : "Name the highlighted part to yourself, then show the answer.";
+  label.dataset.i18nParams = JSON.stringify({ count: askedCount });
 } else {
   ask.innerHTML = '<input class="e-input io-input" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="io-fix only-result"></div>';
   input = ask.querySelector("input");
@@ -41,6 +45,9 @@ if (view.removed) {
     askedCount > 1 ? "Name the {count} highlighted boxes (one answer)" : "Name the highlighted box",
     { count: askedCount },
   );
+  input.dataset.i18nPlaceholder = "card.occlusion.inputPlaceholder";
+  input.dataset.i18nPlaceholderFallback = askedCount > 1 ? "Name the {count} highlighted boxes (one answer)" : "Name the highlighted box";
+  input.dataset.i18nParams = JSON.stringify({ count: askedCount });
   if (typeof etude.answer === "string") input.value = etude.answer;
   input.addEventListener("keydown", (e) => {
     if (e.key === "Enter") { e.preventDefault(); etude.submit(); }
@@ -92,6 +99,8 @@ function layout() {
 img.addEventListener("load", layout);
 img.addEventListener("error", () => {
   stage.classList.add("is-broken");
+  stage.dataset.i18nMsg = view.image ? "card.occlusion.imageLoadError" : "card.occlusion.noImage";
+  stage.dataset.i18nMsgFallback = view.image ? "The image couldn't be loaded." : "No image yet.";
   stage.setAttribute(
     "data-msg",
     view.image
@@ -232,6 +241,6 @@ etude.onResult(({ grade, key }) => {
       askedCount > 1 ? "These boxes have no label. Rate how well you knew it." : "This box has no label. Rate how well you knew it.",
       { count: askedCount },
     );
-    ask.innerHTML = `<div class="e-answer io-said">${etude.escape((key.answers ?? [])[0] ?? "") || `<span class="e-muted">${etude.escape(none)}</span>`}</div>`;
+    ask.innerHTML = `<div class="e-answer io-said">${etude.escape((key.answers ?? [])[0] ?? "") || `<span class="e-muted" data-i18n="card.occlusion.noLabel" data-i18n-fallback="${etude.escape(askedCount > 1 ? "These boxes have no label. Rate how well you knew it." : "This box has no label. Rate how well you knew it.")}" data-i18n-params="${etude.escape(JSON.stringify({ count: askedCount }))}">${etude.escape(none)}</span>`}</div>`;
   }
 });

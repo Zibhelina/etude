@@ -280,7 +280,7 @@ describe("i18n catalog integrity", () => {
     const missing: string[] = [];
     for (const file of collectFiles(join(ROOT, "types"), [], [".js", ".html"])) {
       const source = readFileSync(file, "utf8");
-      const keys = /(?:data-i18n(?:-slots|-title|-aria-label|-placeholder)?\s*=\s*["']|\betude\.t\(\s*["'])(card\.[\w.]+)/g;
+      const keys = /(?:data-i18n(?:-slots|-title|-aria-label|-placeholder|-alt|-msg)?\s*=\s*["']|\betude\.t\(\s*["'])(card\.[\w.]+)/g;
       for (const match of source.matchAll(keys)) {
         if (!(match[1] in en)) missing.push(`${file}: ${match[1]}`);
       }

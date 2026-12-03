@@ -1,6 +1,13 @@
 // Localize text and attributes without giving translated strings access to HTML.
 const slotsByElement = new WeakMap();
 
+function paramsFor(el) {
+  try {
+    const params = JSON.parse(el.getAttribute("data-i18n-params") ?? "null");
+    return params && typeof params === "object" && !Array.isArray(params) ? params : undefined;
+  } catch { return undefined; }
+}
+
 export function applyCardI18n(root, translate) {
   if (!root || typeof translate !== "function") return;
   for (const el of root.querySelectorAll("[data-i18n-slots]")) {
@@ -30,13 +37,15 @@ export function applyCardI18n(root, translate) {
     const key = el.getAttribute("data-i18n");
     if (!key) continue;
     if (el.dataset.i18nFallback === undefined) el.dataset.i18nFallback = el.textContent ?? "";
-    const translated = translate(key, el.dataset.i18nFallback);
+    const translated = translate(key, el.dataset.i18nFallback, paramsFor(el));
     if (translated != null) el.textContent = translated;
   }
   const attrs = [
     ["data-i18n-title", "title"],
     ["data-i18n-aria-label", "aria-label"],
     ["data-i18n-placeholder", "placeholder"],
+    ["data-i18n-alt", "alt"],
+    ["data-i18n-msg", "data-msg"],
   ];
   for (const [dataAttr, targetAttr] of attrs) {
     for (const el of root.querySelectorAll(`[${dataAttr}]`)) {
@@ -44,7 +53,7 @@ export function applyCardI18n(root, translate) {
       if (!key) continue;
       const fbAttr = `${dataAttr}-fallback`;
       if (!el.hasAttribute(fbAttr)) el.setAttribute(fbAttr, el.getAttribute(targetAttr) ?? "");
-      const translated = translate(key, el.getAttribute(fbAttr) ?? "");
+      const translated = translate(key, el.getAttribute(fbAttr) ?? "", paramsFor(el));
       if (translated != null) el.setAttribute(targetAttr, translated);
     }
   }

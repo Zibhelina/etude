@@ -25,7 +25,7 @@ etude.onResult(({ grade, key, answer }) => {
   const yours = etude.$(".ex-yours");
   if (yours) {
     yours.innerHTML = given
-      ? etude.escape(etude.t("card.typed.youWrote", "You wrote {answer}", { answer: "\u0000" })).replace("\u0000", `<b class="${ok ? "ok" : "no"}">${etude.escape(given)}</b>`)
+      ? `<span data-i18n-slots="card.typed.youWrote" data-i18n-fallback="You wrote {answer}">${etude.escape(etude.t("card.typed.youWrote", "You wrote {answer}", { answer: "\u0000" })).replace("\u0000", `<b data-i18n-slot="answer" class="${ok ? "ok" : "no"}">${etude.escape(given)}</b>`)}</span>`
       : document.body.dataset.preview
         ? ""
         : `<span data-i18n="card.typed.leftBlank">${etude.escape(etude.t("card.typed.leftBlank", "You left it blank"))}</span>`;
@@ -35,6 +35,6 @@ etude.onResult(({ grade, key, answer }) => {
   const also = etude.$(".ex-also");
   if (also && answers.length > 1) {
     const items = answers.slice(1).map((a) => `<span>${etude.escape(a)}</span>`).join(", ");
-    also.innerHTML = etude.escape(etude.t("card.typed.alsoAccepted", "Also accepted: {answers}", { answers: "\u0000" })).replace("\u0000", items);
+    also.innerHTML = `<span data-i18n-slots="card.typed.alsoAccepted" data-i18n-fallback="Also accepted: {answers}">${etude.escape(etude.t("card.typed.alsoAccepted", "Also accepted: {answers}", { answers: "\u0000" })).replace("\u0000", `<span data-i18n-slot="answers">${items}</span>`)}</span>`;
   }
 });

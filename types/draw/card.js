@@ -292,6 +292,6 @@ etude.onResult(({ answer, key }) => {
   if (g) etude.$(".dr-pair")?.classList.add("square");
   if (!strokes.length && Array.isArray(answer?.paths)) fromPaths(answer.paths, 400, 400);
   const src = strokes.length ? snapshot(!!g) : answer?.image ?? null;
-  if (src) mine.innerHTML = `<img alt="${etude.escape(etude.t("card.draw.yourDrawingAlt", "Your drawing"))}" src="${src}"${strokes.length ? "" : ' class="exported"'}>`;
+  if (src) mine.innerHTML = `<img alt="${etude.escape(etude.t("card.draw.yourDrawingAlt", "Your drawing"))}" data-i18n-alt="card.draw.yourDrawingAlt" data-i18n-alt-fallback="Your drawing" src="${src}"${strokes.length ? "" : ' class="exported"'}>`;
   else mine.innerHTML = `<span class="dr-empty" data-i18n="card.draw.nothingDrawn">${etude.escape(etude.t("card.draw.nothingDrawn", "Nothing drawn"))}</span>`;
 });

@@ -1,6 +1,6 @@
 # Revisão do piloto pt-BR (Fase 5)
 
-Catálogo completo com **5.470 / 5.470** chaves traduzidas em [`pt-BR.json`](../locales/pt-BR.json) (0 pendentes) e atualizado com a `main` (`d07a9613`, incluindo exportação `.ics` da Agenda e diálogo de país de cobrança do Market). O português brasileiro permanece oculto (`approved: false` em `src/i18n/locales.ts`) até a sua aprovação.
+Catálogo completo com **5.470 / 5.470** chaves traduzidas em [`pt-BR.json`](../locales/pt-BR.json) (0 pendentes) e atualizado com a `main` (`d07a9613`, incluindo exportação `.ics` da Agenda e diálogo de país de cobrança do Market). O piloto em português brasileiro foi aprovado (`approved: true` em `src/i18n/locales.ts`).
 
 ## Decisões já aprovadas
 

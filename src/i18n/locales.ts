@@ -29,7 +29,7 @@ export interface LocaleInfo {
 
 export const LOCALE_INFO: readonly LocaleInfo[] = [
   { id: "en", nativeName: "English", englishName: "English", approved: true },
-  { id: "pt-BR", nativeName: "Português (Brasil)", englishName: "Portuguese (Brazil)", approved: false },
+  { id: "pt-BR", nativeName: "Português (Brasil)", englishName: "Portuguese (Brazil)", approved: true },
   { id: "es", nativeName: "Español", englishName: "Spanish", approved: false },
   { id: "fr", nativeName: "Français", englishName: "French", approved: false },
   { id: "de", nativeName: "Deutsch", englishName: "German", approved: false },

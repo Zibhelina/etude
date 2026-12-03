@@ -826,5 +826,17 @@
   "editor.types.deleteFolderDescParent": {
     "review": true,
     "reason": "Verificar se o destino de pastas e tipos ao excluir uma subpasta está claro na interface."
+  },
+  "editor.types.minimiMineMostlyOne": {
+    "review": true,
+    "reason": "Verificar o texto com o nome real da pasta e o botão inserido na mensagem do Minimi."
+  },
+  "editor.types.minimiMineMostlyTwo": {
+    "review": true,
+    "reason": "Verificar o texto com nomes reais das pastas e o botão inserido na mensagem do Minimi."
+  },
+  "editor.types.noMatch": {
+    "review": true,
+    "reason": "Conferir a frase com o link de ação inserido e a busca sem resultados."
   }
 }

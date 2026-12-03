@@ -162,10 +162,10 @@ export function HArrows({ edge, page, label, className }: { edge: { start: boole
   const target = label ?? t("shell.hscroll.defaultLabel");
   return (
     <>
-      <button type="button" className={cn("hs-arrow left", edge.start && "gone", className)} aria-label={t("shell.hscroll.previousAria", { label: target })} tabIndex={-1} onClick={() => page(-1)} data-hs-prev>
+      <button type="button" className={cn("hs-arrow left", edge.start && "gone", className)} aria-label={t("shell.hscroll.previousAria", { label: target })} aria-hidden={edge.start} tabIndex={-1} onClick={() => page(-1)} data-hs-prev>
         <ChevronLeft className="size-5" />
       </button>
-      <button type="button" className={cn("hs-arrow right", edge.end && "gone", className)} aria-label={t("shell.hscroll.nextAria", { label: target })} tabIndex={-1} onClick={() => page(1)} data-hs-next>
+      <button type="button" className={cn("hs-arrow right", edge.end && "gone", className)} aria-label={t("shell.hscroll.nextAria", { label: target })} aria-hidden={edge.end} tabIndex={-1} onClick={() => page(1)} data-hs-next>
         <ChevronRight className="size-5" />
       </button>
     </>

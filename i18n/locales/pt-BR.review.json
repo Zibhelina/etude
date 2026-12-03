@@ -77,11 +77,11 @@
   },
   "shell.hscroll.previousAria": {
     "review": true,
-    "reason": "Conferir concordância e sentido com os rótulos dinâmicos usados nos carrosséis."
+    "reason": "Os rótulos usam verbos neutros e foram conferidos na árvore de acessibilidade do navegador com prévia, destaque e recomendações. Falta verificar com leitor de tela."
   },
   "shell.hscroll.nextAria": {
     "review": true,
-    "reason": "Conferir concordância e sentido com os rótulos dinâmicos usados nos carrosséis."
+    "reason": "Os rótulos usam verbos neutros e foram conferidos na árvore de acessibilidade do navegador com prévia, destaque e recomendações. Falta verificar com leitor de tela."
   },
   "decks.common.countNew": {
     "review": true,

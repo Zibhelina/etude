@@ -6213,16 +6213,16 @@
   "editor.browse.col.type": "Tipo",
   "editor.browse.countOfTotal": "{count} de {total}",
   "editor.browse.deleteCardsTitle": {
-    "zero": "Excluir {n} cards?",
-    "one": "Excluir {n} card?",
-    "many": "Excluir {n} cards?",
-    "other": "Excluir {n} cards?"
+    "zero": "Excluir {n} items?",
+    "one": "Excluir {n} item?",
+    "many": "Excluir {n} items?",
+    "other": "Excluir {n} items?"
   },
   "editor.browse.deletedToast": {
-    "zero": "{n} cards excluídos",
-    "one": "{n} card excluído",
-    "many": "{n} cards excluídos",
-    "other": "{n} cards excluídos"
+    "zero": "{n} items excluídos",
+    "one": "{n} item excluído",
+    "many": "{n} items excluídos",
+    "other": "{n} items excluídos"
   },
   "editor.browse.doneTitle": "Concluído · Esc",
   "editor.browse.emptyDesc": "Todos os cards de todos os decks aparecem aqui, prontos para buscar e editar.",
@@ -6334,7 +6334,7 @@
     "other": "{n} cards atualizados"
   },
   "editor.bulk.clearSelection": "Limpar seleção",
-  "editor.bulk.deleteDesc": "Isso os remove junto com todo o histórico de revisões. Arquivar os oculta e mantém o histórico.",
+  "editor.bulk.deleteDesc": "Isso exclui os items, todos os cards gerados por eles e seu histórico de revisões. Arquivar oculta os items e mantém o histórico.",
   "editor.bulk.deleteItemsTitle": {
     "zero": "Excluir {n} items?",
     "one": "Excluir {n} item?",

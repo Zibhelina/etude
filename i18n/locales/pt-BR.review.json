@@ -475,17 +475,13 @@
     "review": true,
     "reason": "A variante foi conferida com duas páginas no desktop, mas também pode ser usada quando pastas vazias não geram arquivos. O português fala em conteúdo movido; revisar o original e a seleção da mensagem."
   },
-  "editor.browse.resetCardsDesc": {
-    "review": true,
-    "reason": "Conferir que o reinício retorna os cards a novos e mantém revisões no Histórico."
-  },
   "notes.drag.movedOneInside": {
     "review": true,
     "reason": "Conferir a mensagem de movimentação para dentro de outra página."
   },
   "editor.bulk.deleteDesc": {
     "review": true,
-    "reason": "Conferir a distinção entre excluir com histórico e arquivar preservando o histórico."
+    "reason": "A exclusão em lote remove os items e todos os cards gerados, com seu histórico; arquivar preserva o histórico. O português explicita isso; revisar o original."
   },
   "editor.fields.generatorDesc": {
     "review": true,
@@ -602,5 +598,13 @@
   "settings.privacy.description": {
     "review": true,
     "reason": "O filtro de relatórios não garante remover todos os dados identificáveis. Revisar a afirmação de anonimato no original; o português descreve apenas os campos enviados."
+  },
+  "editor.browse.deleteCardsTitle": {
+    "review": true,
+    "reason": "A seleção e a exclusão são por item, incluindo todos os cards gerados; o português usa item, e o original precisa de revisão."
+  },
+  "editor.browse.deletedToast": {
+    "review": true,
+    "reason": "A contagem é de items excluídos, não de cards; o português usa item, e o original precisa de revisão."
   }
 }

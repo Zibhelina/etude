@@ -1058,7 +1058,7 @@ function DecksSection({ stats: s, d }: { stats: Stats; d: D }) {
         {rolls.map((r) => {
           const script = r.cards === 0 && r.scripted > 0 ? schedOf(r.deck) : undefined;
           return (
-            <button key={r.deck} type="button" onClick={() => navigate(`/stats?deck=${encodeURIComponent(r.deck)}`)} className="grid grid-cols-[minmax(0,170px)_minmax(0,1fr)_54px] items-center gap-3 border-t py-[9px] text-left first:border-t-0 first:pt-0 hover:opacity-80 max-md:grid-cols-[minmax(0,1fr)_auto] max-md:gap-x-2.5 max-md:gap-y-2 max-md:py-3">
+            <button key={r.deck} type="button" onClick={() => navigate(`/stats?deck=${encodeURIComponent(r.deck)}`)} className="grid grid-cols-[minmax(0,170px)_minmax(0,1fr)_minmax(54px,max-content)] items-center gap-3 border-t py-[9px] text-left first:border-t-0 first:pt-0 hover:opacity-80 max-md:grid-cols-[minmax(0,1fr)_auto] max-md:gap-x-2.5 max-md:gap-y-2 max-md:py-3">
               <span className="truncate text-[13.5px] font-medium max-md:text-[14.5px]">{shortName(r.deck)}</span>
               <span className="min-w-0 max-md:col-span-2 max-md:row-start-2">
                 {script ? (

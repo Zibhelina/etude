@@ -133,15 +133,11 @@
   },
   "stats.unstudied.learnFirst": {
     "review": true,
-    "reason": "O botão curto “Aprender {n}” inicia os primeiros cards; conferir se o contexto comunica isso."
+    "reason": "O botão foi conferido com um e 15 cards e abre a sessão do deck, sem limite explícito de dez; revisar se o original e a tradução devem sugerir uma quantidade inicial."
   },
   "stats.state.youngHint": {
     "review": true,
     "reason": "A descrição explicita estabilidade conforme o filtro do código; conferir a clareza para quem usa o app."
-  },
-  "stats.decks.badgeDrill": {
-    "review": true,
-    "reason": "O selo usa “treino” por limite de largura; avaliar consistência com “exercício” nos textos longos."
   },
   "sync.unlock.newVaultOptionalLead": {
     "review": true,

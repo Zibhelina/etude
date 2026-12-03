@@ -1747,10 +1747,10 @@
     "other": "<b>{n}</b> cards novos nos seus decks. As estatísticas aparecem após suas primeiras revisões."
   },
   "stats.unstudied.learnFirst": {
-    "zero": "Aprender {n}",
-    "one": "Aprender {n}",
-    "many": "Aprender {n}",
-    "other": "Aprender {n}"
+    "zero": "Começar pelos primeiros {n}",
+    "one": "Começar com {n} card",
+    "many": "Começar pelos primeiros {n}",
+    "other": "Começar pelos primeiros {n}"
   },
   "stats.memory.question": "Como está sua memória?",
   "stats.memory.earlyEstimate": "estimativa inicial",
@@ -2032,7 +2032,7 @@
   "stats.decks.drillSummary": "sempre pronto · sem modelo de memória",
   "stats.decks.ratedSummary": "{name} · sem modelo de recordação",
   "stats.decks.barAria": "{deck} por estado",
-  "stats.decks.badgeDrill": "treino",
+  "stats.decks.badgeDrill": "exercício",
   "stats.decks.badgeRated": "avaliado",
   "stats.decks.badgeNew": "novo",
   "stats.decks.foot": "As barras mostram os cards por estado; o número indica a memória agora. Escolha um deck para ver suas estatísticas.",

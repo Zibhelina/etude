@@ -31,6 +31,7 @@ import { api } from "@/lib/api";
 import { acquireBlobUrl, ownPath } from "@/lib/local-url";
 import { isLocal } from "@/lib/transport";
 import { toast } from "sonner";
+import { t as tr, useI18n } from "@/lib/i18n";
 
 const IMAGE_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp", "image/svg+xml", "image/avif"];
 
@@ -45,7 +46,7 @@ async function insertImages(editor: Editor, files: File[], pos?: number) {
       if (pos === undefined) editor.chain().focus().insertContent(node).run();
       else editor.chain().focus().insertContentAt(pos, node).run();
     } catch (e) {
-      toast.error(`Couldn't add ${f.name}: ${(e as Error).message}`);
+      toast.error(tr("notes.editor.common.addFileError", { name: f.name, error: (e as Error).message }));
     }
   }
 }
@@ -85,6 +86,7 @@ const renderPseudoMath: PseudoMathRender = (latex) => {
  * Run button (or Ctrl/⌘+Enter inside the block) and show what the code printed under it. Pseudocode blocks
  * render numbered lines with inline KaTeX math ($...$) when unfocused and edit cleanly in place when focused. */
 function CodeBlockView({ node, updateAttributes, editor, getPos }: NodeViewProps) {
+  const { t } = useI18n();
   const [edit, setEdit] = useState(false);
   const lang = String(node.attrs.language ?? "");
   const pseudo = isPseudocode(lang);
@@ -209,8 +211,8 @@ function CodeBlockView({ node, updateAttributes, editor, getPos }: NodeViewProps
           <input
             autoFocus
             defaultValue={lang}
-            placeholder="language"
-            aria-label="Code language"
+            placeholder={t("notes.editor.code.languagePlaceholder")}
+            aria-label={t("notes.editor.code.languageAria")}
             onBlur={(e) => {
               updateAttributes({ language: canonicalLanguage(e.currentTarget.value) });
               setEdit(false);
@@ -223,18 +225,18 @@ function CodeBlockView({ node, updateAttributes, editor, getPos }: NodeViewProps
             }}
           />
         ) : (
-          <button type="button" onClick={() => editor.isEditable && setEdit(true)}>{lang ? languageName(lang) : "Plain text"}</button>
+          <button type="button" onClick={() => editor.isEditable && setEdit(true)}>{lang ? languageName(lang) : t("notes.editor.code.plainText")}</button>
         )}
       </div>
       {runs && (
         <div className="note-code-run" contentEditable={false}>
           {run.state.running ? (
-            <button type="button" className="note-run-btn is-stop" onClick={run.stop} title="Stop">
-              <Square className="size-2.5 fill-current" /> Stop
+            <button type="button" className="note-run-btn is-stop" onClick={run.stop} title={t("notes.editor.code.stop")}>
+              <Square className="size-2.5 fill-current" /> {t("notes.editor.code.stop")}
             </button>
           ) : (
-            <button type="button" className="note-run-btn" onClick={() => run.start(runs, code)} disabled={!code.trim()} title={`Run (${MOD}+Enter)`}>
-              <Play className="size-3 fill-current" /> Run
+            <button type="button" className="note-run-btn" onClick={() => run.start(runs, code)} disabled={!code.trim()} title={t("notes.editor.code.runTitle", { shortcut: `${MOD}+Enter` })}>
+              <Play className="size-3 fill-current" /> {t("notes.editor.code.run")}
             </button>
           )}
         </div>
@@ -242,12 +244,12 @@ function CodeBlockView({ node, updateAttributes, editor, getPos }: NodeViewProps
       {pseudo && editor.isEditable && (
         <div className="note-code-run note-pseudo-actions" contentEditable={false}>
           {pseudoEditing ? (
-            <button type="button" className="note-run-btn" onMouseDown={(e) => e.preventDefault()} onClick={exitPseudo} title={`Render pseudocode (Esc / ${MOD}+Enter)`}>
-              <Eye className="size-3" /> Preview
+            <button type="button" className="note-run-btn" onMouseDown={(e) => e.preventDefault()} onClick={exitPseudo} title={t("notes.editor.code.renderPseudocodeTitle", { shortcut: `Esc / ${MOD}+Enter` })}>
+              <Eye className="size-3" /> {t("notes.editor.code.preview")}
             </button>
           ) : (
-            <button type="button" className="note-run-btn note-pseudo-edit-btn" onMouseDown={(e) => e.preventDefault()} onClick={() => openAtLine(0)} title="Edit pseudocode">
-              <Pencil className="size-3" /> Edit
+            <button type="button" className="note-run-btn note-pseudo-edit-btn" onMouseDown={(e) => e.preventDefault()} onClick={() => openAtLine(0)} title={t("notes.editor.code.editPseudocodeTitle")}>
+              <Pencil className="size-3" /> {t("notes.editor.common.edit")}
             </button>
           )}
         </div>
@@ -270,7 +272,7 @@ function CodeBlockView({ node, updateAttributes, editor, getPos }: NodeViewProps
             <div className="note-pseudo-rows">
               <div className="note-pseudo-row" data-line="0">
                 <span className="note-pseudo-ln" aria-hidden="true">1</span>
-                <span className="note-pseudo-code note-pseudo-placeholder">Write pseudocode with $math$…</span>
+                <span className="note-pseudo-code note-pseudo-placeholder">{t("notes.editor.code.pseudocodePlaceholder")}</span>
               </div>
             </div>
           )}
@@ -326,7 +328,7 @@ function useCodeRun() {
             if (e.type === "image") return { ...s, parts: [...s.parts, { kind: "image", src: e.src }] };
             if (size > MAX_OUT) return s;
             size += e.text.length;
-            const text = size > MAX_OUT ? e.text.slice(0, Math.max(0, e.text.length - (size - MAX_OUT))) + "\n… (more output cut)\n" : e.text;
+            const text = size > MAX_OUT ? e.text.slice(0, Math.max(0, e.text.length - (size - MAX_OUT))) + `\n${tr("notes.editor.code.outputCut")}\n` : e.text;
             const last = s.parts[s.parts.length - 1];
             if (last?.kind === "text" && last.stream === e.stream) return { ...s, parts: [...s.parts.slice(0, -1), { ...last, text: last.text + text }] };
             return { ...s, parts: [...s.parts, { kind: "text", stream: e.stream, text }] };
@@ -348,29 +350,35 @@ function useCodeRun() {
 }
 
 function RunOutput({ state, onClear }: { state: RunState; onClear(): void }) {
+  const { t, fmtNumber } = useI18n();
   if (!state.running && !state.done) return null;
   const empty = !state.parts.length;
+  const duration = state.done
+    ? state.done.ms < 1000
+      ? t("notes.editor.code.durationMs", { n: fmtNumber(state.done.ms) })
+      : t("notes.editor.code.durationSeconds", { n: fmtNumber(state.done.ms / 1000, state.done.ms < 10_000 ? { minimumFractionDigits: 1, maximumFractionDigits: 1 } : { maximumFractionDigits: 0 }) })
+    : "";
   return (
     <div className={cn("note-run-out", state.done && !state.done.ok && "is-error")} contentEditable={false} aria-live="polite">
       <div className="note-run-head">
         <span className="flex items-center gap-1.5">
           {state.running ? <Loader2 className="size-3 animate-spin" /> : state.done?.ok ? <Check className="size-3 text-[var(--success)]" /> : <X className="size-3 text-[var(--danger)]" />}
-          {state.running ? state.status || "Running…" : state.done?.ok ? `Ran in ${fmtMs(state.done.ms)}` : "Error"}
+          {state.running ? state.status || t("notes.editor.code.running") : state.done?.ok ? t("notes.editor.code.ranIn", { duration }) : t("notes.editor.code.error")}
         </span>
         {!state.running && (
-          <button type="button" onClick={onClear} className="note-run-clear" title="Clear the output">
-            Clear
+          <button type="button" onClick={onClear} className="note-run-clear" title={t("notes.editor.code.clearOutputTitle")}>
+            {t("notes.editor.common.clear")}
           </button>
         )}
       </div>
       {!empty && (
         <div className="note-run-body">
           {state.parts.map((p, i) =>
-            p.kind === "image" ? <img key={i} src={p.src} alt="Plot" className="note-run-img" /> : <div key={i} className={cn("note-run-text", p.stream === "err" && "is-err", p.stream === "result" && "is-result")}>{p.text.replace(/\n$/, "")}</div>,
+            p.kind === "image" ? <img key={i} src={p.src} alt={t("notes.editor.code.plotAlt")} className="note-run-img" /> : <div key={i} className={cn("note-run-text", p.stream === "err" && "is-err", p.stream === "result" && "is-result")}>{p.text.replace(/\n$/, "")}</div>,
           )}
         </div>
       )}
-      {empty && state.done?.ok && <div className="note-run-none">No output</div>}
+      {empty && state.done?.ok && <div className="note-run-none">{t("notes.editor.code.noOutput")}</div>}
     </div>
   );
 }
@@ -408,8 +416,6 @@ function imageView({ node }: { node: { type: unknown; attrs: Record<string, any>
   };
 }
 
-const fmtMs = (ms: number) => (ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(ms < 10_000 ? 1 : 0)} s`);
-
 const CodeBlockWithLang = CodeBlock.extend({
   addNodeView() {
     return ReactNodeViewRenderer(CodeBlockView);
@@ -417,6 +423,7 @@ const CodeBlockWithLang = CodeBlock.extend({
 }).configure({ defaultLanguage: null, enableTabIndentation: true, tabSize: 2 } as any);
 
 function Bubble({ editor, page }: { editor: Editor; page?: { id: string; title: string } }) {
+  const { t } = useI18n();
   const btn = (on: boolean, label: string, run: () => void, Icon: typeof Bold) => (
     <button
       type="button"
@@ -436,14 +443,14 @@ function Bubble({ editor, page }: { editor: Editor; page?: { id: string; title: 
       shouldShow={({ editor: e, from, to }) => from !== to && !e.isActive("codeBlock") && !("node" in e.state.selection)}
       className="note-bubble"
     >
-      {btn(editor.isActive("bold"), "Bold (Ctrl+B)", () => editor.chain().focus().toggleBold().run(), Bold)}
-      {btn(editor.isActive("italic"), "Italic (Ctrl+I)", () => editor.chain().focus().toggleItalic().run(), Italic)}
-      {btn(editor.isActive("underline"), "Underline (Ctrl+U)", () => editor.chain().focus().toggleUnderline().run(), Underline)}
-      {btn(editor.isActive("strike"), "Strikethrough", () => editor.chain().focus().toggleStrike().run(), Strikethrough)}
-      {btn(editor.isActive("code"), "Inline code (Ctrl+E)", () => editor.chain().focus().toggleCode().run(), Code)}
-      {btn(editor.isActive("link"), "Link", () => {
+      {btn(editor.isActive("bold"), t("notes.editor.format.boldTitle", { shortcut: "Ctrl+B" }), () => editor.chain().focus().toggleBold().run(), Bold)}
+      {btn(editor.isActive("italic"), t("notes.editor.format.italicTitle", { shortcut: "Ctrl+I" }), () => editor.chain().focus().toggleItalic().run(), Italic)}
+      {btn(editor.isActive("underline"), t("notes.editor.format.underlineTitle", { shortcut: "Ctrl+U" }), () => editor.chain().focus().toggleUnderline().run(), Underline)}
+      {btn(editor.isActive("strike"), t("notes.editor.format.strikethrough"), () => editor.chain().focus().toggleStrike().run(), Strikethrough)}
+      {btn(editor.isActive("code"), t("notes.editor.format.inlineCodeTitle", { shortcut: "Ctrl+E" }), () => editor.chain().focus().toggleCode().run(), Code)}
+      {btn(editor.isActive("link"), t("notes.editor.format.link"), () => {
         if (editor.isActive("link")) return void editor.chain().focus().unsetLink().run();
-        const href = window.prompt("Link to", "https://");
+        const href = window.prompt(t("notes.editor.format.linkPrompt"), "https://");
         if (href && href !== "https://") editor.chain().focus().extendMarkRange("link").setLink({ href }).run();
       }, Link2)}
       <span className="mx-0.5 my-1.5 w-px bg-border" aria-hidden />
@@ -455,6 +462,7 @@ function Bubble({ editor, page }: { editor: Editor; page?: { id: string; title: 
 
 /** Over a row of columns you're in: add or remove a column, or back to one. */
 function ColumnsBar({ editor }: { editor: Editor }) {
+  const { t } = useI18n();
   const b = (label: string, run: () => boolean) => (
     <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={run} className="h-8 rounded-[7px] px-2 text-[12.5px] text-muted-foreground hover:bg-accent hover:text-foreground">
       {label}
@@ -478,9 +486,9 @@ function ColumnsBar({ editor }: { editor: Editor }) {
       }}
       className="note-bubble"
     >
-      {b("+ Column", () => editor.chain().focus().addColumn().run())}
-      {b("− Column", () => editor.chain().focus().removeColumn().run())}
-      {b("One column", () => editor.chain().focus().unwrapColumns().run())}
+      {b(t("notes.editor.columns.add"), () => editor.chain().focus().addColumn().run())}
+      {b(t("notes.editor.columns.remove"), () => editor.chain().focus().removeColumn().run())}
+      {b(t("notes.editor.columns.unwrap"), () => editor.chain().focus().unwrapColumns().run())}
     </BubbleMenu>
   );
 }
@@ -532,6 +540,7 @@ export function NoteEditor({ doc, onChange, editorRef, onEscapeUp, links, page, 
   /** ArrowUp at the very start of the page: back to the title. */
   onEscapeUp?(): void;
 }) {
+  const { t, locale } = useI18n();
   const change = useRef(onChange);
   change.current = onChange;
   const pageRef = useRef(page);
@@ -560,7 +569,16 @@ export function NoteEditor({ doc, onChange, editorRef, onEscapeUp, links, page, 
       DividerDashes,
       Placeholder.configure({
         includeChildren: false,
-        placeholder: ({ node }) => (node.type.name === "heading" ? `Heading ${node.attrs.level}` : node.type.name === "detailsSummary" ? (node.attrs.level ? `Toggle heading ${node.attrs.level}` : "Toggle") : node.type.name === "paragraph" ? "Write, or type / for blocks" : ""),
+        placeholder: ({ node }) =>
+          node.type.name === "heading"
+            ? tr("notes.editor.block.heading", { level: node.attrs.level })
+            : node.type.name === "detailsSummary"
+              ? node.attrs.level
+                ? tr("notes.editor.block.toggleHeading", { level: node.attrs.level })
+                : tr("notes.editor.block.toggle")
+              : node.type.name === "paragraph"
+                ? tr("notes.editor.placeholder.paragraph")
+                : "",
       }),
       NoteCodeHighlight,
       ...NoteStyle,
@@ -633,7 +651,7 @@ export function NoteEditor({ doc, onChange, editorRef, onEscapeUp, links, page, 
     content: dropEmptyText(doc as any) as any,
     editorProps: {
       // No spellcheck, autocorrect or auto-capitals: notes are full of code, formulas and names they'd "fix".
-      attributes: { class: "note-prose", "aria-label": "Page", spellcheck: "false", autocorrect: "off", autocapitalize: "off" },
+      attributes: { class: "note-prose", "aria-label": tr("notes.editor.pageAria"), spellcheck: "false", autocorrect: "off", autocapitalize: "off" },
       handleKeyDown(view, e) {
         // A selected canvas block is never replaced by typing: only Delete/Backspace/arrows/Enter act on it.
         const sel = view.state.selection as any;
@@ -783,6 +801,11 @@ export function NoteEditor({ doc, onChange, editorRef, onEscapeUp, links, page, 
   useEffect(() => {
     if (editor && editor.isEditable !== editable) editor.setEditable(editable, false);
   }, [editor, editable]);
+  useEffect(() => {
+    if (!editor || editor.isDestroyed) return;
+    editor.view.dom.setAttribute("aria-label", t("notes.editor.pageAria"));
+    editor.view.dispatch(editor.state.tr.setMeta(EXTERNAL, true).setMeta("addToHistory", false));
+  }, [editor, locale, t]);
   if (!editor) return null;
   return (
     <>

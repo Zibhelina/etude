@@ -6,8 +6,9 @@ import type { NoteSummary } from "@/lib/api";
 import type { GroupColor } from "@/lib/note-layout";
 import { NoteIcon } from "@/editor/note-icon";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu";
-import { PresenceDots, ShareCtx, WAITING_KEY } from "@/components/note-share";
+import { PresenceDots, ShareCtx, waitingKeyText } from "@/components/note-share";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n";
 import { display, fallbackIcon, isFile, isFolder, isWeb, kindTag, type Tree } from "./helpers";
 
 export type MenuEntry = { label: string; onSelect(): void; disabled?: boolean; danger?: boolean; /** A group's colour, shown as a dot before the label. */ dot?: GroupColor } | "sep";
@@ -21,8 +22,9 @@ export type SelectProps = { ids: Set<string>; shift(id: string): void; clear(): 
 
 /** The people mark on a shared root, saying so when this device is still getting the folder's key. */
 export function SharedMark({ space }: { space: string }) {
+  const { t } = useI18n();
   const waiting = useContext(ShareCtx)?.status?.spaces.some((s) => s.id === space && s.waitingKey);
-  return <Users className={cn("note-row-shared", waiting && "is-waiting")} aria-label={waiting ? `Shared. ${WAITING_KEY}` : "Shared"}><title>{waiting ? WAITING_KEY : "Shared"}</title></Users>;
+  return <Users className={cn("note-row-shared", waiting && "is-waiting")} aria-label={waiting ? t("notes.tree.sharedWaitingAria") : t("notes.tree.shared")}><title>{waiting ? waitingKeyText() : t("notes.tree.shared")}</title></Users>;
 }
 
 export function TreeRow({ n, depth, tree, open, setOpen, current, onPick, onAdd, onMenu, menuItems, inSidebar, dnd, rename, sel }: {
@@ -41,6 +43,7 @@ export function TreeRow({ n, depth, tree, open, setOpen, current, onPick, onAdd,
   onAdd(parent: string): void;
   onMenu(n: NoteSummary): React.ReactNode;
 }) {
+  const { t } = useI18n();
   const kids = tree.get(n.id) ?? [];
   const expanded = open.has(n.id);
   const on = current === n.id;
@@ -61,7 +64,7 @@ export function TreeRow({ n, depth, tree, open, setOpen, current, onPick, onAdd,
         data-note-row={n.id}
         className={cn("note-row group", on && "is-on", picked && "is-sel", (dnd.draggingId === n.id || (dnd.draggingMany && picked)) && "is-dragged", dnd.targetId === n.id && "is-drop-into", n.local?.root?.missing && "is-missing")}
         data-kind={folder ? "folder" : "page"}
-        title={n.local?.root ? (n.local.root.missing ? `${n.local.root.path} isn't on this computer right now` : n.local.root.path) : undefined}
+        title={n.local?.root ? (n.local.root.missing ? t("notes.tree.folderMissingTooltip", { path: n.local.root.path }) : n.local.root.path) : undefined}
         onPointerDown={(e) => !editing && !ro && !n.local?.root && dnd.start(n, e)}
         // In the sidebar the pages start under the word Notes and nest by indent only.
         style={{ paddingLeft: (inSidebar ? 28 : 6) + depth * 16 }}
@@ -82,7 +85,7 @@ export function TreeRow({ n, depth, tree, open, setOpen, current, onPick, onAdd,
         <button
           type="button"
           tabIndex={-1}
-          aria-label={expanded ? "Fold" : "Unfold"}
+          aria-label={expanded ? t("notes.tree.foldAria") : t("notes.tree.unfoldAria")}
           onClick={(e) => {
             e.stopPropagation();
             setOpen(n.id, !expanded);
@@ -98,19 +101,19 @@ export function TreeRow({ n, depth, tree, open, setOpen, current, onPick, onAdd,
           </span>
         )}
         {editing ? (
-          <RenameInput initial={n.title || (folder ? "New folder" : "")} onDone={(t) => rename.done(n.id, t)} />
+          <RenameInput initial={n.title || (folder ? t("notes.untitled.folder") : "")} onDone={(title) => rename.done(n.id, title)} />
         ) : (
           <span className={cn("min-w-0 flex-1 truncate", !n.title.trim() && "text-muted-foreground")}>{display(n)}</span>
         )}
         {!editing && n.share && <PresenceDots note={n.id} />}
         {!editing && n.share?.root && <SharedMark space={n.share.space} />}
-        {!editing && n.local?.synced === "root" && <RefreshCw className="note-row-shared" data-synced aria-label="Synced to your other devices" />}
-        {!editing && n.local?.root && <HardDrive className="note-row-shared" aria-label="A folder on this computer" />}
+        {!editing && n.local?.synced === "root" && <RefreshCw className="note-row-shared" data-synced aria-label={t("notes.tree.syncedAria")} />}
+        {!editing && n.local?.root && <HardDrive className="note-row-shared" aria-label={t("notes.tree.localFolderAria")} />}
         {!editing && kindTag(n) && <span className="note-row-tag">{kindTag(n)}</span>}
         <span className="note-row-acts" onClick={(e) => e.stopPropagation()}>
           {onMenu(n)}
           {!inSidebar && !ro && (
-            <button type="button" aria-label="Add a page inside" title="Add a page inside" onClick={() => onAdd(n.id)} className="note-row-act">
+            <button type="button" aria-label={t("notes.tree.addInsideAria")} title={t("notes.tree.addInsideAria")} onClick={() => onAdd(n.id)} className="note-row-act">
               <Plus className="size-3.5" />
             </button>
           )}
@@ -132,6 +135,7 @@ export function TreeRow({ n, depth, tree, open, setOpen, current, onPick, onAdd,
 
 /** Typing a name in place: Enter or clicking away keeps it, Esc leaves it as it was. */
 export function RenameInput({ initial, onDone }: { initial: string; onDone(title: string | null): void }) {
+  const { t } = useI18n();
   const ref = useRef<HTMLInputElement>(null);
   const done = useRef(false);
   const born = useRef(performance.now());
@@ -157,7 +161,7 @@ export function RenameInput({ initial, onDone }: { initial: string; onDone(title
     <input
       ref={ref}
       defaultValue={initial}
-      aria-label="Name"
+      aria-label={t("notes.tree.nameAria")}
       maxLength={200}
       className="note-row-rename"
       onClick={(e) => e.stopPropagation()}

@@ -1,13 +1,14 @@
 // Notes (beta): a tree of pages on the left, the open page on the right. Every change saves on its own
 // (a short pause after you stop typing, and when you leave the page). On a phone the tree is the list
 // screen and a page opens on its own.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { ChevronRight, Code2, FileCode2, FilePlus2, FolderInput, FolderPlus, GraduationCap, MoreHorizontal, PenTool, Plus, SquareKanban } from "lucide-react";
 import type { NoteLinkOptions, PageRef } from "@/editor/note-link";
 import { isLocal } from "@/lib/transport";
 import { jsonFetch } from "@/lib/http";
+import { fmtNumber, t as tr, useI18n } from "@/lib/i18n";
 import { NoteSaver, type SaveHooks as SaverHooks, type SaveState } from "@/lib/note-saver";
 import { api, ApiError, isFsId, type FolderStamps, type ViewTarget, type ViewCommand, type CanvasScene, type KanbanBoard, type Note, type NoteDoc, type NoteLook, type NoteSummary } from "@/lib/api";
 import { navigate } from "@/lib/router";
@@ -82,6 +83,12 @@ export { titleHint } from "./notes/views";
 
 const SAVE_MS = 600;
 
+function renderSlots(template: string, slots: Record<string, React.ReactNode>): React.ReactNode {
+  return template.split(/(\0[a-z]+\0)/g).map((p, i) =>
+    p.startsWith("\0") && p.endsWith("\0") ? <Fragment key={i}>{slots[p.slice(1, -1)]}</Fragment> : p,
+  );
+}
+
 // ---------------------------------------------------------------- saving
 
 type SavePatch = { title?: string; pageTitle?: string | null; doc?: NoteDoc; scene?: CanvasScene; content?: string; board?: KanbanBoard };
@@ -106,7 +113,7 @@ function useSaver(id: string | null, onSaved: (n: Note, sent: SavePatch) => void
         return api.updateNote(target, patch);
       },
       onSaved: (n, sent) => saved.current(n, sent),
-      onError: (e) => toast.error(`Couldn't save the page: ${(e as Error).message}`),
+      onError: (e) => toast.error(tr("notes.toast.saveFailed", { error: (e as Error).message })),
       onStateChange: setState,
       getHooks: () => hooks?.current,
     });
@@ -148,7 +155,7 @@ async function importPicked(files: FileList, parentId: string | null) {
   const list = [...files].filter((f) => !(f.webkitRelativePath || f.name).split("/").some((p) => p.startsWith(".")));
   const md = list.filter((f) => /\.(md|markdown)$/i.test(f.name) || isTextFile(f.name));
   const pdfFiles = list.filter((f) => /\.pdf$/i.test(f.name));
-  if (!md.length && !pdfFiles.length) throw new Error("no markdown, code files or PDFs in what you picked");
+  if (!md.length && !pdfFiles.length) throw new Error(tr("notes.import.noSupportedFiles"));
   const media: Record<string, string> = {};
   for (const f of list.filter((f) => IMAGE.test(f.name))) {
     const m = await api.uploadMedia(f);
@@ -212,6 +219,7 @@ function NotePane({ pane, noteId, ctx, focused, zoom, strip, plus }: {
   strip: React.ReactNode;
   plus: React.ReactNode;
 }) {
+  const { t: tr } = useI18n();
   const { list, tree, phone } = ctx;
   const [note, setNote] = useState<Note | null>(null);
   const bump = noteId ? (ctx.bumps[noteId] ?? 0) : 0;
@@ -294,7 +302,7 @@ function NotePane({ pane, noteId, ctx, focused, zoom, strip, plus }: {
     if (JSON.stringify(merged) !== JSON.stringify(mine)) ed.replace(merged);
     base.current = { id: latest.id, updated: latest.updated, doc: theirs };
     bases.current.set(latest.id, { updated: latest.updated, doc: theirs });
-    if (conflicts) toast("This page changed somewhere else too. Both versions are kept where they differ.");
+    if (conflicts) toast(tr("notes.toast.pageConflict"));
     return JSON.stringify(merged) === JSON.stringify(theirs) ? null : merged;
   }, []);
   hooks.current = {
@@ -330,7 +338,7 @@ function NotePane({ pane, noteId, ctx, focused, zoom, strip, plus }: {
           if (!(e instanceof ApiError && e.status === 409)) throw e;
         }
       }
-      throw new Error("the page keeps changing somewhere else; try again in a moment");
+      throw new Error(tr("notes.toast.pageConflictRetry"));
     },
     fileBase: (target) => (isFsId(target) ? (bases.current.get(target)?.updated ?? (stamp.current?.id === target ? stamp.current.updated : undefined)) : undefined),
     // Another program wrote the file while it was being edited here. What was typed and what was written are put
@@ -354,7 +362,7 @@ function NotePane({ pane, noteId, ctx, focused, zoom, strip, plus }: {
         p.content = mine;
         saver.repending({ content: mine }, target);
         if (isActive) setNote({ ...latest, content: mine });
-        if (i === 0) toast(conflicts ? "This file changed on disk while you were typing. Both versions are kept where they differ." : "This file changed on disk while you were typing. The two sets of changes were put together.");
+        if (i === 0) toast(conflicts ? tr("notes.toast.fileConflictBoth") : tr("notes.toast.fileConflictMerged"));
         if (mine === theirs) return latest;
         try {
           return await api.updateNote(target, { content: mine, base: latest.updated });
@@ -362,7 +370,7 @@ function NotePane({ pane, noteId, ctx, focused, zoom, strip, plus }: {
           if (!(e instanceof ApiError && e.status === 409)) throw e;
         }
       }
-      throw new Error("the file keeps changing on disk; try again in a moment");
+      throw new Error(tr("notes.toast.fileConflictRetry"));
     },
   };
   // A page saved somewhere else (the CLI, an agent, another window) shows up here on its own, without reopening it.
@@ -482,14 +490,14 @@ function NotePane({ pane, noteId, ctx, focused, zoom, strip, plus }: {
     (link: FileLink, newTab: boolean) => {
       const target = link.target.trim();
       if (link.kind === "href" && /^(https?:|mailto:|tel:)/i.test(target)) return void window.open(target, "_blank", "noopener");
-      if (!isFsId(noteId)) return void toast("Links between files work in a folder opened from this computer.");
+      if (!isFsId(noteId)) return void toast(tr("notes.toast.fileLinksOnlyLocal"));
       void api.resolveFolderLink(noteId, target).then(
         ({ id }) => {
           if (id === noteId) return;
           if (id) return ctx.pick(pane, id, newTab ? "new" : "replace");
           const dir = fsParent(noteId);
           const name = target.split("|")[0].split("#")[0].trim();
-          toast(`Nothing called “${name}” in this folder`, link.kind === "wiki" && dir && name && !name.includes("/") ? { action: { label: "Create it", onClick: () => void ctx.add(dir, "file", /\.[a-z0-9]+$/i.test(name) ? name : `${name}.md`) } } : undefined);
+          toast(tr("notes.toast.missingFileLink", { name }), link.kind === "wiki" && dir && name && !name.includes("/") ? { action: { label: tr("notes.toast.createIt"), onClick: () => void ctx.add(dir, "file", /\.[a-z0-9]+$/i.test(name) ? name : `${name}.md`) } } : undefined);
         },
         (e) => toast.error((e as Error).message),
       );
@@ -505,8 +513,8 @@ function NotePane({ pane, noteId, ctx, focused, zoom, strip, plus }: {
   const localTop = (n: Note) => (
     <div className="note-topbar">
       {back && (
-        <button type="button" className="note-back" onClick={back} aria-label="Back to Notebook">
-          <ChevronRight className="size-4 rotate-180" /> Notebook
+        <button type="button" className="note-back" onClick={back} aria-label={tr("notes.view.backToNotebookAria")}>
+          <ChevronRight className="size-4 rotate-180" /> {tr("notes.notebook")}
         </button>
       )}
       {strip ?? <span className="ns-tabname">{n.local?.name ?? display(n)}</span>}
@@ -540,7 +548,7 @@ function NotePane({ pane, noteId, ctx, focused, zoom, strip, plus }: {
           onFocusCapture={() => ctx.focus(pane)}
         >
           {pill && !(shown && shown.kind === "pdf") && !(shown && shown.kind === "canvas") && (
-            <button key={zoom} type="button" className="pane-zoom-pill" onClick={() => ctx.zoom(pane, 0)} title="Back to 100% (Ctrl 0)">
+            <button key={zoom} type="button" className="pane-zoom-pill" onClick={() => ctx.zoom(pane, 0)} title={`${tr("notes.pane.resetZoomTooltip")} (Ctrl 0)`}>
               {Math.round(zoom * 100)}%
             </button>
           )}
@@ -570,7 +578,7 @@ function NotePane({ pane, noteId, ctx, focused, zoom, strip, plus }: {
                 phone={phone}
                 bar={
                   <div className="note-topbar">
-                    {strip ?? <span className="ns-tabname"><StartTabIcon /> New tab</span>}
+                    {strip ?? <span className="ns-tabname"><StartTabIcon /> {tr("notes.tabs.newTab")}</span>}
                     {plus}
                     <span />
                   </div>
@@ -698,18 +706,24 @@ function NotePane({ pane, noteId, ctx, focused, zoom, strip, plus }: {
           ) : list && list.length === 0 ? (
             <div className="notes-empty">
               <div className="text-[2.4rem]" aria-hidden>📝</div>
-              <h1 className="note-empty-title">Your first page</h1>
-              <p className="max-w-sm text-[14px] text-muted-foreground">Your notebook lives next to your decks. Type <kbd>/</kbd> for blocks, <kbd>[[</kbd> to link a page, <kbd>#</kbd> for a heading. Everything saves on its own.</p>
-              <p className="max-w-sm text-[13px] text-muted-foreground/80">Notebook is in beta: expect rough edges, and it doesn't sync to your other devices yet.</p>
+              <h1 className="note-empty-title">{tr("notes.empty.title")}</h1>
+              <p className="max-w-sm text-[14px] text-muted-foreground">
+                {renderSlots(tr("notes.empty.body", { slash: "\0slash\0", link: "\0link\0", hash: "\0hash\0" }), {
+                  slash: <kbd>/</kbd>,
+                  link: <kbd>[[</kbd>,
+                  hash: <kbd>#</kbd>,
+                })}
+              </p>
+              <p className="max-w-sm text-[13px] text-muted-foreground/80">{tr("notes.empty.betaNote")}</p>
               <div className="mt-2 flex flex-wrap justify-center gap-2">
                 <button type="button" onClick={() => void ctx.add(null)} className="lib-raised inline-flex h-10 items-center gap-2 rounded-[10px] px-4 text-[14px] font-[600]">
-                  <FilePlus2 className="size-4" /> New page
+                  <FilePlus2 className="size-4" /> {tr("notes.menu.newPage")}
                 </button>
                 <button type="button" onClick={ctx.importVault} className="lib-raised inline-flex h-10 items-center gap-2 rounded-[10px] px-4 text-[14px] font-[600]">
-                  <FolderInput className="size-4" /> Import a vault
+                  <FolderInput className="size-4" /> {tr("notes.empty.importVault")}
                 </button>
                 <button type="button" onClick={ctx.addTutorial} className="lib-raised inline-flex h-10 items-center gap-2 rounded-[10px] px-4 text-[14px] font-[600]">
-                  <GraduationCap className="size-4" /> Notebook tutorial
+                  <GraduationCap className="size-4" /> {tr("notes.menu.tutorial")}
                 </button>
               </div>
             </div>
@@ -727,6 +741,7 @@ function NotePane({ pane, noteId, ctx, focused, zoom, strip, plus }: {
 let revealedPage: string | null = null;
 
 export function NotesPage({ id, route = null, active = true }: { id: string | null; /** A screen's route (Library, Browse…) the window's address is on, shown in a tab. */ route?: string | null; active?: boolean }) {
+  const { t: tr, fmtNumber } = useI18n();
   const routeRef = useRef(route);
   routeRef.current = route;
   const activeRef = useRef(active);
@@ -822,7 +837,7 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
         if (live && stampsDiffer(diskStamps.current, now)) await reloadDisk();
         // Removals Sync is holding back for a folder: said once, with the way to let them through.
         for (const h of now.held ?? [])
-          toast(`Sync is holding back removals in “${h.name}”`, { id: `folder-held-${h.syncId}`, description: h.why, duration: Infinity, action: { label: "Go ahead", onClick: () => void api.folderSyncGo(h.syncId).catch((e) => toast.error((e as Error).message)) } });
+          toast(tr("notes.toast.syncHeldRemovals", { name: h.name }), { id: `folder-held-${h.syncId}`, description: h.why, duration: Infinity, action: { label: tr("notes.toast.goAhead"), onClick: () => void api.folderSyncGo(h.syncId).catch((e) => toast.error((e as Error).message)) } });
         for (const id of heldSeen.current) if (!(now.held ?? []).some((h) => h.syncId === id)) toast.dismiss(`folder-held-${id}`);
         heldSeen.current = new Set((now.held ?? []).map((h) => h.syncId));
       } catch {
@@ -1191,7 +1206,7 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
   };
   const openSide = async (pid: string, side: Side, beside?: string) => {
     if (!sideLayout(pid, side, beside)) {
-      toast(count(layoutRef.current.root) >= MAX_PANES ? "Up to four pages side by side" : "It's already open there on its own");
+      toast(count(layoutRef.current.root) >= MAX_PANES ? tr("notes.toast.maxPagesSplit") : tr("notes.toast.alreadyOpenAlone"));
       return;
     }
     await flushAll();
@@ -1435,7 +1450,7 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
   const startTabDrag = (pane: string, note: string, e: React.PointerEvent<HTMLElement>) => {
     if (phone || e.button !== 0) return;
     const n = listRef.current?.find((x) => x.id === note);
-    const label = n ? display(n) : isChatTab(note) ? dockState().metas[chatKey(note)]?.title || "New chat" : "Page";
+    const label = n ? display(n) : isChatTab(note) ? dockState().metas[chatKey(note)]?.title || tr("notes.tabs.newChat") : tr("notes.kind.page");
     runTabDrag(pane, note, label, e, (drop) => {
       if (drop === "panel") return chatToSide(pane, note);
       void flushAll().then(() => setLayout((l) => moveTab(l, pane, note, drop) ?? l));
@@ -1453,7 +1468,7 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
   const fromPanel = useRef<{ dragIn(chat: DockedChat, meta: ChatMeta | undefined, e: { clientX: number; clientY: number }, taken: () => void): void; open(chat: DockedChat, meta: ChatMeta | undefined): void }>(null!);
   fromPanel.current = {
     dragIn: (chat, meta, e, taken) =>
-      runTabDrag(null, chatTabId(chat.key), meta?.title || "New chat", e, (drop) => {
+      runTabDrag(null, chatTabId(chat.key), meta?.title || tr("notes.tabs.newChat"), e, (drop) => {
         if (drop === "panel") return;
         dock.add(chat, meta);
         taken();
@@ -1506,16 +1521,16 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
 
   // A fresh copy of the tutorial, on demand (right-click Notes, or the empty Notes page).
   const addTutorial = useCallback(async () => {
-    const t = toast.loading("Adding the Notebook tutorial…");
+    const t = toast.loading(tr("notes.tutorial.adding"));
     try {
       const r = await api.notesTutorial(false);
       if (!phone) setNotesPagesOpen(true);
       await reload();
       if (r.root) setOpen(r.root, true);
       if (r.start) navigate(`/notes?id=${encodeURIComponent(r.start)}`);
-      toast.success("Added the Notebook tutorial", { id: t, description: "The Notes showcase folder, with its cards in Notes::Notes showcase." });
+      toast.success(tr("notes.tutorial.added"), { id: t, description: tr("notes.tutorial.addedDesc") });
     } catch (e) {
-      toast.error(`Couldn't add the tutorial: ${(e as Error).message}`, { id: t });
+      toast.error(tr("notes.tutorial.addError", { error: (e as Error).message }), { id: t });
     }
   }, [reload, setOpen, phone]);
   const add = useCallback(
@@ -1538,7 +1553,7 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
     async (parentId: string | null) => {
       try {
         if (!phone) setNotesPagesOpen(true);
-        const n = await api.createNote({ title: "New folder", parentId, kind: "folder" });
+        const n = await api.createNote({ title: tr("notes.untitled.folder"), parentId, kind: "folder" });
         if (parentId) setOpen(parentId, true);
         await reload();
         setRenaming(n.id);
@@ -1632,9 +1647,15 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
     const r = await api.setNoteArchived(n.id, true);
     await reload();
     if (phone && id && r.ids.includes(id)) navigate("/notes", { replace: true });
-    toast(`Archived “${display(n)}”${r.ids.length > 1 ? ` and ${r.ids.length - 1} page${r.ids.length > 2 ? "s" : ""} inside` : ""}`, {
-      action: { label: "Undo", onClick: async () => void (await api.setNoteArchived(n.id, false), await reload()) },
-    });
+    const inside = r.ids.length - 1;
+    toast(
+      inside > 0
+        ? tr("notes.toast.archivedWithChildren", { title: display(n), count: inside, n: fmtNumber(inside) })
+        : tr("notes.toast.archivedOne", { title: display(n) }),
+      {
+        action: { label: tr("notes.common.undo"), onClick: async () => void (await api.setNoteArchived(n.id, false), await reload()) },
+      },
+    );
   };
 
   const move = async (n: NoteSummary, parentId: string | null) => {
@@ -1713,17 +1734,26 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
         if (!items.every((it) => isFsId(it.id) && isFsId(it.parentId))) {
           const toDisk = items.every((it) => !isFsId(it.id) && isFsId(it.parentId));
           const toNotes = items.every((it) => isFsId(it.id) && !isFsId(it.parentId));
-          if (!toDisk && !toNotes) throw new Error("Move files from one place at a time: from the collection, or from a folder on this computer.");
+          if (!toDisk && !toNotes) throw new Error(tr("notes.toast.moveMixedError"));
           await flushAll();
           try {
             if (toDisk) {
               const r = await api.takeNotes(items.map((it) => it.id), items[0].parentId!);
               for (const m of r.moved) if (m.file) diskMoved(m.id, m.file);
-              return { told: `Moved ${items.length === 1 ? "it" : `${items.length}`} to the folder as ${r.moved.filter((m) => m.file).length === 1 ? "a file" : "files"}. The notes are in the Archive.` };
+              const fileCount = r.moved.filter((m) => m.file).length;
+              const key =
+                items.length === 1
+                  ? fileCount === 1
+                    ? "notes.toast.movedOneToDiskOneFile"
+                    : "notes.toast.movedOneToDiskFiles"
+                  : fileCount === 1
+                    ? "notes.toast.movedManyToDiskOneFile"
+                    : "notes.toast.movedManyToDiskFiles";
+              return { told: tr(key, { count: items.length, n: fmtNumber(items.length) }) };
             }
             const r = await api.bringFiles(items.map((it) => it.id), items[0].parentId, items[0].index);
             for (const m of r.moved) if (m.kind !== "folder") diskMoved(m.file, m.id);
-            return { told: `Moved ${items.length === 1 ? "it" : `${items.length}`} to the Notebook. The files are in the folder's trash.` };
+            return { told: tr("notes.toast.movedToNotebook", { count: items.length, n: fmtNumber(items.length) }) };
           } finally {
             await reload();
           }
@@ -1778,10 +1808,15 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
     await reload();
     if (!gone.length) return;
     if (phone && id && gone.some((n) => id === n.id || id.startsWith(`${n.id}/`))) navigate("/notes", { replace: true });
-    toast(gone.length === 1 ? `Moved “${gone[0].local?.name ?? display(gone[0])}” to the trash` : `Moved ${gone.length} to the trash`, {
-      description: gone.length === 1 ? where.get(gone[0].id) : undefined,
-      action: { label: "Undo", onClick: () => void Promise.all(gone.map((n) => api.restoreFromTrash(n.id, where.get(n.id)!))).then(reload, (e) => (toast.error((e as Error).message), void reload())) },
-    });
+    toast(
+      gone.length === 1
+        ? tr("notes.toast.trashedOne", { name: gone[0].local?.name ?? display(gone[0]) })
+        : tr("notes.toast.trashedMany", { count: gone.length, n: fmtNumber(gone.length) }),
+      {
+        description: gone.length === 1 ? where.get(gone[0].id) : undefined,
+        action: { label: tr("notes.common.undo"), onClick: () => void Promise.all(gone.map((n) => api.restoreFromTrash(n.id, where.get(n.id)!))).then(reload, (e) => (toast.error((e as Error).message), void reload())) },
+      },
+    );
   };
   // Deleting for good (Archive keeps things): asked first, with how many pages inside go too. No Undo.
   const [deleteAsk, setDeleteAsk] = useState<{ items: NoteSummary[]; inside: number; open: boolean } | null>(null);
@@ -1807,7 +1842,16 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
     if (!gone.length) return;
     if (phone && id && gone.includes(id)) navigate("/notes", { replace: true });
     const done = items.filter((n) => gone.includes(n.id));
-    toast(done.length === 1 ? `Deleted “${display(done[0])}”${gone.length > 1 ? ` and ${gone.length - 1} page${gone.length > 2 ? "s" : ""} inside` : ""}` : `Deleted ${done.length} pages${gone.length > done.length ? ` and ${gone.length - done.length} inside` : ""}`);
+    const extra = gone.length - done.length;
+    toast(
+      done.length === 1
+        ? extra > 0
+          ? tr("notes.toast.deletedOneWithChildren", { title: display(done[0]), count: extra, n: fmtNumber(extra) })
+          : tr("notes.toast.deletedOne", { title: display(done[0]) })
+        : extra > 0
+          ? tr("notes.toast.deletedManyWithChildren", { count: done.length, n: fmtNumber(done.length), inside: fmtNumber(extra) })
+          : tr("notes.toast.deletedMany", { count: done.length, n: fmtNumber(done.length) }),
+    );
   };
   const archiveMany = async (ids: string[]) => {
     const disk = (list ?? []).filter((n) => ids.includes(n.id) && n.local);
@@ -1828,9 +1872,17 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
     sel.clear();
     await reload();
     if (phone && id && gone.has(id)) navigate("/notes", { replace: true });
-    toast(trashed.size ? `Moved ${ids.length} to the trash` : `Archived ${ids.length} ${ids.length === 1 ? "page" : "pages"}${gone.size > ids.length ? ` and ${gone.size - ids.length} inside` : ""}`, {
-      action: { label: "Undo", onClick: async () => void (await Promise.all(ids.map((id) => (trashed.has(id) ? api.restoreFromTrash(id, trashed.get(id)!) : isFsId(id) ? null : api.setNoteArchived(id, false)))).catch((e) => toast.error((e as Error).message)), await reload()) },
-    });
+    const extra = gone.size - ids.length;
+    toast(
+      trashed.size
+        ? tr("notes.toast.trashedMany", { count: ids.length, n: fmtNumber(ids.length) })
+        : extra > 0
+          ? tr("notes.toast.archivedManyWithChildren", { count: ids.length, n: fmtNumber(ids.length), inside: fmtNumber(extra) })
+          : tr("notes.toast.archivedMany", { count: ids.length, n: fmtNumber(ids.length) }),
+      {
+        action: { label: tr("notes.common.undo"), onClick: async () => void (await Promise.all(ids.map((id) => (trashed.has(id) ? api.restoreFromTrash(id, trashed.get(id)!) : isFsId(id) ? null : api.setNoteArchived(id, false)))).catch((e) => toast.error((e as Error).message)), await reload()) },
+      },
+    );
   };
   const toTopMany = async (ids: string[]) => {
     const by = new Map((list ?? []).map((n) => [n.id, n]));
@@ -1840,7 +1892,7 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
     });
     try {
       await place(ids.map((id) => ({ id, parentId: null })));
-      toast(`Moved ${ids.length} pages to the top level`, { action: { label: "Undo", onClick: () => void place(before) } });
+      toast(tr("notes.toast.movedToTopLevel", { count: ids.length, n: fmtNumber(ids.length) }), { action: { label: tr("notes.common.undo"), onClick: () => void place(before) } });
     } catch (e) {
       toast.error((e as Error).message);
     }
@@ -1860,24 +1912,24 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
     // Files on this computer: open them, or move them to the trash.
     if ((list ?? []).some((n) => picked.has(n.id) && n.local))
       return [
-        { label: `Open ${pages.length} in tabs`, disabled: !pages.length, onSelect: () => (pages.forEach((p, i) => pick(p.id, i === 0 ? "new" : "background")), sel.clear()) },
+        { label: tr("notes.menu.openManyInTabs", { count: pages.length, n: fmtNumber(pages.length) }), disabled: !pages.length, onSelect: () => (pages.forEach((p, i) => pick(p.id, i === 0 ? "new" : "background")), sel.clear()) },
         "sep",
-        { label: `Move ${ids.length} to the trash`, danger: true, disabled: (list ?? []).some((n) => picked.has(n.id) && (!n.local || n.local.root)), onSelect: () => void archiveMany(ids) },
+        { label: tr("notes.menu.moveManyToTrash", { count: ids.length, n: fmtNumber(ids.length) }), danger: true, disabled: (list ?? []).some((n) => picked.has(n.id) && (!n.local || n.local.root)), onSelect: () => void archiveMany(ids) },
       ];
     return [
-      { label: `Open ${pages.length} in tabs`, disabled: !pages.length, onSelect: () => (pages.forEach((p, i) => pick(p.id, i === 0 ? "new" : "background")), sel.clear()) },
-      ...(ro ? [] : [anyShown ? { label: "Hide icons", onSelect: () => void iconMany(all, false) } : { label: "Show icons", onSelect: () => void iconMany(all, true) }]),
+      { label: tr("notes.menu.openManyInTabs", { count: pages.length, n: fmtNumber(pages.length) }), disabled: !pages.length, onSelect: () => (pages.forEach((p, i) => pick(p.id, i === 0 ? "new" : "background")), sel.clear()) },
+      ...(ro ? [] : [anyShown ? { label: tr("notes.menu.hideIcons"), onSelect: () => void iconMany(all, false) } : { label: tr("notes.menu.showIcons"), onSelect: () => void iconMany(all, true) }]),
       all.every((x) => list?.find((n) => n.id === x)?.pinned)
-        ? { label: `Unpin ${all.length}`, onSelect: () => void setPinned(all, false).then(sel.clear) }
-        : { label: `Pin ${all.length} to the start page`, onSelect: () => void setPinned(all.filter((x) => !list?.find((n) => n.id === x)?.pinned), true).then(sel.clear) },
+        ? { label: tr("notes.menu.unpinMany", { count: all.length, n: fmtNumber(all.length) }), onSelect: () => void setPinned(all, false).then(sel.clear) }
+        : { label: tr("notes.menu.pinManyToStart", { count: all.length, n: fmtNumber(all.length) }), onSelect: () => void setPinned(all.filter((x) => !list?.find((n) => n.id === x)?.pinned), true).then(sel.clear) },
       ...(ro
         ? []
         : ([
             "sep",
-            { label: "Move to the top level", disabled: ids.every((id) => !list?.find((x) => x.id === id)?.parentId), onSelect: () => void toTopMany(ids).then(sel.clear) },
+            { label: tr("notes.menu.moveToTopLevel"), disabled: ids.every((id) => !list?.find((x) => x.id === id)?.parentId), onSelect: () => void toTopMany(ids).then(sel.clear) },
             "sep",
-            { label: `Archive ${ids.length} ${ids.length === 1 ? "page" : "pages"}`, danger: true, onSelect: () => void archiveMany(ids) },
-            { label: `Delete ${ids.length} ${ids.length === 1 ? "page" : "pages"}…`, danger: true, onSelect: () => askDelete(ids) },
+            { label: tr("notes.menu.archiveMany", { count: ids.length, n: fmtNumber(ids.length) }), danger: true, onSelect: () => void archiveMany(ids) },
+            { label: tr("notes.menu.deleteMany", { count: ids.length, n: fmtNumber(ids.length) }), danger: true, onSelect: () => askDelete(ids) },
           ] as MenuEntry[])),
     ];
   };
@@ -1917,7 +1969,7 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
       await flushAll();
       await api.closeFolder(n.local!.folder);
       await reload();
-      toast(`Closed “${display(n)}”`, { description: "The folder and its files are still on this computer." });
+      toast(tr("notes.toast.closedFolder", { name: display(n) }), { description: tr("notes.toast.closedFolderDesc") });
     } catch (e) {
       toast.error((e as Error).message);
     }
@@ -1928,48 +1980,48 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
     const path = diskPath(n, list ?? []);
     const dir = local.type === "dir";
     const make: MenuEntry[] = [
-      { label: "New page", onSelect: () => void add(n.id) },
-      { label: "New canvas", onSelect: () => void add(n.id, "canvas") },
-      { label: "New kanban", onSelect: () => void add(n.id, "kanban") },
-      { label: "New web file", onSelect: () => void add(n.id, "web") },
-      { label: "New Markdown file", onSelect: () => void add(n.id, "file", "Untitled.md", true) },
-      { label: "New file…", onSelect: () => setNewFileIn(n.id) },
-      { label: "New folder", onSelect: () => void addFolder(n.id) },
+      { label: tr("notes.menu.newPage"), onSelect: () => void add(n.id) },
+      { label: tr("notes.menu.newCanvas"), onSelect: () => void add(n.id, "canvas") },
+      { label: tr("notes.menu.newKanban"), onSelect: () => void add(n.id, "kanban") },
+      { label: tr("notes.menu.newWebFile"), onSelect: () => void add(n.id, "web") },
+      { label: tr("notes.menu.newMarkdownFile"), onSelect: () => void add(n.id, "file", "Untitled.md", true) },
+      { label: tr("notes.menu.newFileEllipsis"), onSelect: () => setNewFileIn(n.id) },
+      { label: tr("notes.menu.newFolder"), onSelect: () => void addFolder(n.id) },
     ];
-    const copy: MenuEntry = { label: "Copy the path", disabled: !path, onSelect: () => copyPath(path) };
+    const copy: MenuEntry = { label: tr("notes.local.copyPath"), disabled: !path, onSelect: () => copyPath(path) };
     // A folder Sync carries says so and can stop; one inside a carried folder travels with it; any other can start.
-    const sync: MenuEntry[] = !dir || local.root?.missing || local.synced === "inside" ? [] : [local.synced === "root" ? { label: "Stop syncing…", onSelect: () => setSyncAsk({ kind: "off", id: n.id, name: display(n) }) } : { label: "Sync to your other devices…", onSelect: () => setSyncAsk({ kind: "on", id: n.id, name: display(n) }) }];
+    const sync: MenuEntry[] = !dir || local.root?.missing || local.synced === "inside" ? [] : [local.synced === "root" ? { label: tr("notes.menu.stopSyncing"), onSelect: () => setSyncAsk({ kind: "off", id: n.id, name: display(n) }) } : { label: tr("notes.menu.syncToDevices"), onSelect: () => setSyncAsk({ kind: "on", id: n.id, name: display(n) }) }];
     // A folder whose files were put in an order by hand can go back to the order of their names.
-    const byName: MenuEntry[] = dir && local.arranged ? [{ label: "Sort by name", onSelect: () => void api.sortFolder(n.id).then(reload, (e) => toast.error((e as Error).message)) }] : [];
+    const byName: MenuEntry[] = dir && local.arranged ? [{ label: tr("notes.menu.sortByName"), onSelect: () => void api.sortFolder(n.id).then(reload, (e) => toast.error((e as Error).message)) }] : [];
     if (local.root) {
       const hidden = !!local.root.hidden;
       return [
         ...(local.root.missing ? [] : [...make, "sep" as const]),
-        { label: "Rename in the Notebook", onSelect: () => setRenaming(n.id) },
-        { label: hidden ? "Hide names that start with a dot" : "Show names that start with a dot", onSelect: () => void api.editFolder(local.folder, { hidden: !hidden }).then(reload, (e) => toast.error((e as Error).message)) },
+        { label: tr("notes.menu.renameInNotebook"), onSelect: () => setRenaming(n.id) },
+        { label: hidden ? tr("notes.menu.hideDotfiles") : tr("notes.menu.showDotfiles"), onSelect: () => void api.editFolder(local.folder, { hidden: !hidden }).then(reload, (e) => toast.error((e as Error).message)) },
         copy,
         ...byName,
         ...sync,
         "sep",
-        { label: "Close the folder", onSelect: () => void closeFolder(n) },
+        { label: tr("notes.menu.closeFolder"), onSelect: () => void closeFolder(n) },
       ];
     }
     const split: MenuEntry[] = phone
       ? []
       : [
-          { label: "Open to the right", disabled: !sideLayout(n.id, "right"), onSelect: () => void openSide(n.id, "right") },
-          { label: "Open below", disabled: !sideLayout(n.id, "bottom"), onSelect: () => void openSide(n.id, "bottom") },
+          { label: tr("notes.menu.openRight"), disabled: !sideLayout(n.id, "right"), onSelect: () => void openSide(n.id, "right") },
+          { label: tr("notes.menu.openBelow"), disabled: !sideLayout(n.id, "bottom"), onSelect: () => void openSide(n.id, "bottom") },
         ];
     return [
-      ...(dir ? make : [{ label: "Open", onSelect: () => pick(n.id) }, { label: "Open in new tab", onSelect: () => pick(n.id, "new") }, ...split]),
+      ...(dir ? make : [{ label: tr("notes.common.open"), onSelect: () => pick(n.id) }, { label: tr("notes.menu.openInNewTab"), onSelect: () => pick(n.id, "new") }, ...split]),
       "sep",
-      { label: "Rename", onSelect: () => setRenaming(n.id) },
-      ...(dir ? [] : [n.pinned ? { label: "Unpin", onSelect: () => void setPinned([n.id], false) } : { label: "Pin to the start page", onSelect: () => void setPinned([n.id], true) }]),
+      { label: tr("notes.menu.rename"), onSelect: () => setRenaming(n.id) },
+      ...(dir ? [] : [n.pinned ? { label: tr("notes.menu.unpin"), onSelect: () => void setPinned([n.id], false) } : { label: tr("notes.menu.pinToStart"), onSelect: () => void setPinned([n.id], true) }]),
       copy,
       ...byName,
       ...sync,
       "sep",
-      { label: "Move to the trash", danger: true, onSelect: () => void archive(n) },
+      { label: tr("notes.menu.moveToTrash"), danger: true, onSelect: () => void archive(n) },
     ];
   };
   // The same menu on ⋯ and on right-click.
@@ -1977,13 +2029,13 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
     if (picked.size > 1 && picked.has(n.id)) return bulkItems();
     if (n.local) return diskMenu(n);
     // Shared with you as view only: open it, see who has it, pin it here; nothing that would change it.
-    const shareItem: MenuEntry[] = share.available ? [{ label: "Share…", onSelect: () => setSharing(n.id) }] : [];
+    const shareItem: MenuEntry[] = share.available ? [{ label: tr("notes.menu.share"), onSelect: () => setSharing(n.id) }] : [];
     if (n.share?.readonly)
       return [
-        ...(isFolder(n) ? [] : [{ label: "Open", onSelect: () => pick(n.id) }, { label: "Open in new tab", onSelect: () => pick(n.id, "new") }]),
+        ...(isFolder(n) ? [] : [{ label: tr("notes.common.open"), onSelect: () => pick(n.id) }, { label: tr("notes.menu.openInNewTab"), onSelect: () => pick(n.id, "new") }]),
         ...shareItem,
         "sep",
-        n.pinned ? { label: "Unpin", onSelect: () => void setPinned([n.id], false) } : { label: "Pin to the start page", onSelect: () => void setPinned([n.id], true) },
+        n.pinned ? { label: tr("notes.menu.unpin"), onSelect: () => void setPinned([n.id], false) } : { label: tr("notes.menu.pinToStart"), onSelect: () => void setPinned([n.id], true) },
       ];
     const parent = n.parentId ? list?.find((x) => x.id === n.parentId) : undefined;
     const sibs = tree.get(n.parentId) ?? [];
@@ -1992,42 +2044,42 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
     const split: MenuEntry[] = phone
       ? []
       : [
-          { label: "Open to the right", disabled: !sideLayout(n.id, "right"), onSelect: () => void openSide(n.id, "right") },
-          { label: "Open below", disabled: !sideLayout(n.id, "bottom"), onSelect: () => void openSide(n.id, "bottom") },
+          { label: tr("notes.menu.openRight"), disabled: !sideLayout(n.id, "right"), onSelect: () => void openSide(n.id, "right") },
+          { label: tr("notes.menu.openBelow"), disabled: !sideLayout(n.id, "bottom"), onSelect: () => void openSide(n.id, "bottom") },
         ];
     return [
-      ...(isFolder(n) ? [] : [{ label: "Open", onSelect: () => pick(n.id) }, { label: "Open in new tab", onSelect: () => pick(n.id, "new") }, ...split]),
+      ...(isFolder(n) ? [] : [{ label: tr("notes.common.open"), onSelect: () => pick(n.id) }, { label: tr("notes.menu.openInNewTab"), onSelect: () => pick(n.id, "new") }, ...split]),
       ...(shareItem.length ? [...shareItem, "sep" as const] : []),
-      { label: "New page inside", onSelect: () => void add(n.id) },
-      { label: "New canvas inside", onSelect: () => void add(n.id, "canvas") },
-      { label: "New file inside", onSelect: () => setNewFileIn(n.id) },
-      { label: "New web file inside", onSelect: () => void add(n.id, "web") },
-      { label: "New kanban inside", onSelect: () => void add(n.id, "kanban") },
-      { label: "New folder inside", onSelect: () => void addFolder(n.id) },
-      { label: "Add a PDF inside…", onSelect: () => pickPdf(n.id) },
-      { label: "Rename", onSelect: () => setRenaming(n.id) },
-      n.look?.showIcon ? { label: "Hide icon", onSelect: () => void setListIcon(n, false) } : { label: "Show icon", onSelect: () => void setListIcon(n, true) },
-      n.pinned ? { label: "Unpin", onSelect: () => void setPinned([n.id], false) } : { label: "Pin to the start page", onSelect: () => void setPinned([n.id], true) },
+      { label: tr("notes.menu.newPageInside"), onSelect: () => void add(n.id) },
+      { label: tr("notes.menu.newCanvasInside"), onSelect: () => void add(n.id, "canvas") },
+      { label: tr("notes.menu.newFileInside"), onSelect: () => setNewFileIn(n.id) },
+      { label: tr("notes.menu.newWebFileInside"), onSelect: () => void add(n.id, "web") },
+      { label: tr("notes.menu.newKanbanInside"), onSelect: () => void add(n.id, "kanban") },
+      { label: tr("notes.menu.newFolderInside"), onSelect: () => void addFolder(n.id) },
+      { label: tr("notes.menu.addPdfInside"), onSelect: () => pickPdf(n.id) },
+      { label: tr("notes.menu.rename"), onSelect: () => setRenaming(n.id) },
+      n.look?.showIcon ? { label: tr("notes.menu.hideIcon"), onSelect: () => void setListIcon(n, false) } : { label: tr("notes.menu.showIcon"), onSelect: () => void setListIcon(n, true) },
+      n.pinned ? { label: tr("notes.menu.unpin"), onSelect: () => void setPinned([n.id], false) } : { label: tr("notes.menu.pinToStart"), onSelect: () => void setPinned([n.id], true) },
       n.kind === "canvas" || n.kind === "pdf" || isFile(n) || isWeb(n) || isKanban(n)
         ? "sep"
         : isFolder(n)
-        ? { label: "Turn into a page", onSelect: () => void setKind(n, "page") }
-        : { label: n.empty === false ? "Turn into a folder (only when it's empty)" : "Turn into a folder", disabled: n.empty === false, onSelect: () => void setKind(n, "folder") },
+        ? { label: tr("notes.menu.turnIntoPage"), onSelect: () => void setKind(n, "page") }
+        : { label: n.empty === false ? tr("notes.menu.turnIntoFolderEmptyOnly") : tr("notes.menu.turnIntoFolder"), disabled: n.empty === false, onSelect: () => void setKind(n, "folder") },
       "sep",
-      { label: "Move up", disabled: at <= 0, onSelect: () => void reorder(n, -1) },
-      { label: "Move down", disabled: at < 0 || at >= sibs.length - 1, onSelect: () => void reorder(n, 1) },
-      { label: `Put inside “${prev ? display(prev) : "the page above"}”`, disabled: !prev, onSelect: () => prev && void move(n, prev.id) },
-      { label: "Move out a level", disabled: !n.parentId, onSelect: () => void move(n, parent?.parentId ?? null) },
+      { label: tr("notes.menu.moveUp"), disabled: at <= 0, onSelect: () => void reorder(n, -1) },
+      { label: tr("notes.menu.moveDown"), disabled: at < 0 || at >= sibs.length - 1, onSelect: () => void reorder(n, 1) },
+      { label: tr("notes.menu.putInside", { title: prev ? display(prev) : tr("notes.menu.thePageAbove") }), disabled: !prev, onSelect: () => prev && void move(n, prev.id) },
+      { label: tr("notes.menu.moveOutLevel"), disabled: !n.parentId, onSelect: () => void move(n, parent?.parentId ?? null) },
       "sep",
-      { label: "Archive", danger: true, onSelect: () => void archive(n) },
-      { label: "Delete…", danger: true, onSelect: () => askDelete([n.id]) },
+      { label: tr("notes.menu.archive"), danger: true, onSelect: () => void archive(n) },
+      { label: tr("notes.menu.deleteEllipsis"), danger: true, onSelect: () => askDelete([n.id]) },
     ];
   };
   const rowMenu = (n: NoteSummary) => {
     return (
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <button type="button" aria-label={`More for ${display(n)}`} className="note-row-act">
+          <button type="button" aria-label={tr("notes.menu.moreForAria", { title: display(n) })} className="note-row-act">
             <MoreHorizontal className="size-3.5" />
           </button>
         </DropdownMenuTrigger>
@@ -2081,11 +2133,11 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
     const pinned = isPinned(p, tid);
     const mine = groupOf(p, tid);
     return [
-      { label: pinned ? "Unpin" : "Pin", onSelect: () => setLayout((l) => pinTab(l, pane, tid, !pinned)) },
+      { label: pinned ? tr("notes.menu.unpin") : tr("notes.menu.pin"), onSelect: () => setLayout((l) => pinTab(l, pane, tid, !pinned)) },
       // After the menu has closed, or its closing would shut the picker.
-      ...(pinned ? [{ label: p?.icons?.[tid] ? "Change icon…" : "Set an icon…", onSelect: () => void setTimeout(() => setIconFor(`${pane}\n${tid}`), 180) }] : []),
+      ...(pinned ? [{ label: p?.icons?.[tid] ? tr("notes.menu.changeIcon") : tr("notes.menu.setIcon"), onSelect: () => void setTimeout(() => setIconFor(`${pane}\n${tid}`), 180) }] : []),
       {
-        label: "Add to new group",
+        label: tr("notes.menu.addToNewGroup"),
         onSelect: () => {
           const gid = newGroupId();
           setLayout((l) => groupTabs(l, pane, [tid], gid));
@@ -2093,19 +2145,19 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
           setTimeout(() => setEditingGroup(gid), 180);
         },
       },
-      ...(p?.groups ?? []).filter((g) => g.id !== mine?.id).map((g) => ({ label: `Add to ${groupLabel(g)}`, dot: g.color, onSelect: () => setLayout((l) => groupTabs(l, pane, [tid], g.id)) })),
-      ...(mine ? [{ label: "Remove from group", onSelect: () => setLayout((l) => ungroupTab(l, pane, tid)) }] : []),
+      ...(p?.groups ?? []).filter((g) => g.id !== mine?.id).map((g) => ({ label: tr("notes.menu.addToGroup", { group: groupLabel(g) }), dot: g.color, onSelect: () => setLayout((l) => groupTabs(l, pane, [tid], g.id)) })),
+      ...(mine ? [{ label: tr("notes.menu.removeFromGroup"), onSelect: () => setLayout((l) => ungroupTab(l, pane, tid)) }] : []),
       "sep",
-      { label: "Split right", disabled: !sideLayout(tid, "right", pane), onSelect: () => void openSide(tid, "right", pane) },
-      { label: "Split down", disabled: !sideLayout(tid, "bottom", pane), onSelect: () => void openSide(tid, "bottom", pane) },
-      ...(isChatTab(tid) ? [{ label: "Move to the side panel", onSelect: () => chatToSide(pane, tid) }] : []),
+      { label: tr("notes.menu.splitRight"), disabled: !sideLayout(tid, "right", pane), onSelect: () => void openSide(tid, "right", pane) },
+      { label: tr("notes.menu.splitDown"), disabled: !sideLayout(tid, "bottom", pane), onSelect: () => void openSide(tid, "bottom", pane) },
+      ...(isChatTab(tid) ? [{ label: tr("notes.menu.moveToSidePanel"), onSelect: () => chatToSide(pane, tid) }] : []),
       // A page or file (chats and web pages live in this window).
-      ...(canOpenWindows() && !isChatTab(tid) && !isWebTab(tid) && !isStartTab(tid) ? [{ label: "Open in new window", onSelect: () => openNewWindow(`/notes?id=${encodeURIComponent(tid)}`) }] : []),
-      ...(isWebTab(tid) && webTabs.get(tid)?.url ? [{ label: "Open in your browser", onSelect: () => void webBridge()?.outside(webTabs.get(tid)!.url) }] : []),
+      ...(canOpenWindows() && !isChatTab(tid) && !isWebTab(tid) && !isStartTab(tid) ? [{ label: tr("notes.menu.openInNewWindow"), onSelect: () => openNewWindow(`/notes?id=${encodeURIComponent(tid)}`) }] : []),
+      ...(isWebTab(tid) && webTabs.get(tid)?.url ? [{ label: tr("notes.web.openInBrowser"), onSelect: () => void webBridge()?.outside(webTabs.get(tid)!.url) }] : []),
       "sep",
-      { label: "Close", disabled: !multi && !others, onSelect: () => closeTabIn(pane, tid) },
+      { label: tr("notes.menu.close"), disabled: !multi && !others, onSelect: () => closeTabIn(pane, tid) },
       {
-        label: "Close other tabs",
+        label: tr("notes.menu.closeOtherTabs"),
         disabled: !others,
         // Pinned tabs stay, like in a browser.
         onSelect: () => setLayout((l) => (findPane(l.root, pane)?.tabs ?? []).filter((t) => t !== tid && !isPinned(findPane(l.root, pane), t)).reduce((acc, t) => closeLayoutTab(acc, pane, t), activate(l, pane, tid))),
@@ -2144,7 +2196,7 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
   };
   const runImport = async (files: FileList | null) => {
     if (!files?.length) return;
-    const t = toast.loading("Importing…");
+    const t = toast.loading(tr("notes.import.loading"));
     try {
       await flushAll();
       const drawings = [...files].filter((f) => /\.excalidraw(\.json)?$/i.test(f.name));
@@ -2152,17 +2204,27 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
       for (const f of drawings) lastCanvas = (await api.importExcalidraw(await f.text(), f.name, null)).id;
       if (drawings.length === files.length) {
         await reload();
-        toast.success(drawings.length === 1 ? "Imported the canvas" : `Imported ${drawings.length} canvases`, { id: t });
+        toast.success(tr("notes.import.canvasesSuccess", { count: drawings.length, n: fmtNumber(drawings.length) }), { id: t });
         if (lastCanvas) navigate(`/notes?id=${encodeURIComponent(lastCanvas)}`);
         return;
       }
       const r = await importPicked(files, null);
       await reload();
-      toast.success(`Imported ${r.pages} page${r.pages === 1 ? "" : "s"}${r.pdfs ? `, ${r.pdfs} PDF${r.pdfs === 1 ? "" : "s"}` : ""}${r.files ? `, ${r.files} file${r.files === 1 ? "" : "s"}` : ""}${r.links ? `, ${r.links} link${r.links === 1 ? "" : "s"}` : ""}${r.unresolved ? ` (${r.unresolved} to pages that don't exist yet)` : ""}`, { id: t });
+      const parts = [tr("notes.import.countPages", { count: r.pages, n: fmtNumber(r.pages) })];
+      if (r.pdfs) parts.push(tr("notes.import.countPdfs", { count: r.pdfs, n: fmtNumber(r.pdfs) }));
+      if (r.files) parts.push(tr("notes.import.countFiles", { count: r.files, n: fmtNumber(r.files) }));
+      if (r.links) parts.push(tr("notes.import.countLinks", { count: r.links, n: fmtNumber(r.links) }));
+      const summary = parts.join(", ");
+      toast.success(
+        r.unresolved
+          ? tr("notes.import.successWithUnresolved", { summary, count: r.unresolved, n: fmtNumber(r.unresolved) })
+          : tr("notes.import.success", { summary }),
+        { id: t },
+      );
       const first = r.root ?? r.ids[0];
       if (first) navigate(`/notes?id=${encodeURIComponent(first)}`);
     } catch (e) {
-      toast.error(`Couldn't import: ${(e as Error).message}`, { id: t });
+      toast.error(tr("notes.import.error", { error: (e as Error).message }), { id: t });
     }
   };
 
@@ -2212,7 +2274,7 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
         await reload();
         share.refresh();
         const root = listRef.current?.find((x) => x.id === r.rootId);
-        toast.success(`Added “${i.name?.trim() || "the shared folder"}” to your Notebook`);
+        toast.success(tr("notes.share.addedToNotebook", { name: i.name?.trim() || tr("notes.share.theSharedFolder") }));
         if (root && isFolder(root)) setOpen(root.id, true);
         else if (r.rootId) navigate(`/notes?id=${encodeURIComponent(r.rootId)}`);
       }}
@@ -2251,7 +2313,7 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
     const next = openSplit(layoutRef.current, layoutRef.current.focus, tab, "right");
     if (next) setLayout(() => next);
     else {
-      toast("Up to four panes side by side");
+      toast(tr("notes.toast.maxPanesSplit"));
       setLayout((x) => focusLayout(openIn(x, x.focus, tab, "new"), x.focus));
     }
   };
@@ -2265,10 +2327,10 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
     createPortal(
       <>
       {(
-      <div role="tree" aria-label="Pages">
+      <div role="tree" aria-label={tr("notes.pagesAria")}>
         {invites}
         {list === null ? null : top.length === 0 ? (
-          <p className="sb-pages-empty">No pages yet. Right-click Notebook to make one.</p>
+          <p className="sb-pages-empty">{tr("notes.sidebar.empty")}</p>
         ) : (
           top.map((n) => <TreeRow key={n.id} n={n} depth={0} tree={tree} open={open} setOpen={setOpen} current={active ? current : null} onPick={active ? pick : pickFromAway} onAdd={(p) => void add(p)} onMenu={rowMenu} menuItems={menuItems} inSidebar dnd={dnd} rename={rename} sel={sel} />)
         )}
@@ -2612,21 +2674,34 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
           if (!phone) setNotesPagesOpen(true);
           setOpen(`fs:${fid}`, true);
           void reload().catch(() => {});
-          toast.success(`Opened “${name}”`, { description: synced ? "Its files are on their way from your other devices." : "Its files stay where they are on this computer." });
+          toast.success(tr("notes.toast.openedFolder", { name }), { description: synced ? tr("notes.toast.openedFolderSyncedDesc") : tr("notes.toast.openedFolderLocalDesc") });
         }}
       />
       <AlertDialog open={!!deleteAsk?.open} onOpenChange={(o) => !o && setDeleteAsk((d) => d && { ...d, open: false })}>
         <AlertDialogContent data-delete-ask>
           <AlertDialogHeader>
-            <AlertDialogTitle>{deleteAsk?.items.length === 1 ? `Delete “${display(deleteAsk.items[0])}”?` : `Delete ${deleteAsk?.items.length ?? 0} pages?`}</AlertDialogTitle>
+            <AlertDialogTitle>
+              {deleteAsk?.items.length === 1
+                ? tr("notes.deleteDialog.titleOne", { title: display(deleteAsk.items[0]) })
+                : tr("notes.deleteDialog.titleMany", { count: deleteAsk?.items.length ?? 0, n: fmtNumber(deleteAsk?.items.length ?? 0) })}
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              {deleteAsk?.inside ? `${deleteAsk.inside === 1 ? "The page" : `The ${deleteAsk.inside} pages`} inside ${deleteAsk.items.length === 1 ? "it" : "them"} go${deleteAsk.inside === 1 ? "es" : ""} too. ` : ""}
-              {deleteAsk?.items.some((n) => n.share) ? "Everyone it's shared with loses it as well. " : ""}
-              This can't be undone. To put {deleteAsk?.items.length === 1 && !deleteAsk.inside ? "it" : "them"} away and keep {deleteAsk?.items.length === 1 && !deleteAsk.inside ? "it" : "them"}, use Archive.
+              {[
+                deleteAsk?.inside
+                  ? tr(deleteAsk.items.length === 1 ? "notes.deleteDialog.insideOne" : "notes.deleteDialog.insideMany", {
+                      count: deleteAsk.inside,
+                      n: fmtNumber(deleteAsk.inside),
+                    })
+                  : null,
+                deleteAsk?.items.some((n) => n.share) ? tr("notes.deleteDialog.sharedAlsoLoses") : null,
+                deleteAsk?.items.length === 1 && !deleteAsk.inside ? tr("notes.deleteDialog.cannotUndoOne") : tr("notes.deleteDialog.cannotUndoMany"),
+              ]
+                .filter(Boolean)
+                .join(" ")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{tr("notes.common.cancel")}</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               onClick={() => {
@@ -2635,7 +2710,7 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
                 if (items) void deleteNow(items);
               }}
             >
-              Delete
+              {tr("notes.deleteDialog.confirm")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -2643,14 +2718,22 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
       <AlertDialog open={!!trashAsk?.open} onOpenChange={(o) => !o && setTrashAsk((t) => t && { ...t, open: false })}>
         <AlertDialogContent data-trash-ask>
           <AlertDialogHeader>
-            <AlertDialogTitle>{trashAsk?.items.length === 1 ? `Move “${trashAsk.items[0].local?.name ?? display(trashAsk.items[0])}” to the trash?` : `Move ${trashAsk?.items.length ?? 0} to the trash?`}</AlertDialogTitle>
+            <AlertDialogTitle>
+              {trashAsk?.items.length === 1
+                ? tr("notes.trashDialog.titleOne", { name: trashAsk.items[0].local?.name ?? display(trashAsk.items[0]) })
+                : tr("notes.trashDialog.titleMany", { count: trashAsk?.items.length ?? 0, n: fmtNumber(trashAsk?.items.length ?? 0) })}
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              {trashAsk?.items.some((n) => n.local?.type === "dir") ? "A folder goes with everything in it. " : ""}
-              {trashAsk?.items.length === 1 ? "It moves" : "They move"} to the folder's trash on this computer, and can be put back from there.
+              {[
+                trashAsk?.items.some((n) => n.local?.type === "dir") ? tr("notes.trashDialog.folderIncluded") : null,
+                trashAsk?.items.length === 1 ? tr("notes.trashDialog.descOne") : tr("notes.trashDialog.descMany"),
+              ]
+                .filter(Boolean)
+                .join(" ")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{tr("notes.common.cancel")}</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               onClick={() => {
@@ -2659,7 +2742,7 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
                 if (items) void trashNow(items);
               }}
             >
-              Move to the trash
+              {tr("notes.menu.moveToTrash")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -2671,8 +2754,8 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
           const name = syncAsk?.name ?? "";
           setSyncAsk(null);
           void reload().catch(() => {});
-          if (what === "on") toast.success(`Syncing “${name}”`, { description: "Its files are on their way to your other devices." });
-          else toast(what === "ended" ? `“${name}” left Sync` : `Stopped syncing “${name}” here`, { description: "Its files are still on this computer." });
+          if (what === "on") toast.success(tr("notes.toast.syncingFolder", { name }), { description: tr("notes.toast.syncingFolderDesc") });
+          else toast(what === "ended" ? tr("notes.toast.folderLeftSync", { name }) : tr("notes.toast.folderStoppedSync", { name }), { description: tr("notes.toast.filesStillOnComputer") });
         }}
       />
       <NewFileDialog
@@ -2687,30 +2770,30 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
       {sidebarTree}
       {dnd.overlay}
       {showTree && (
-        <aside className="notes-tree" aria-label="Pages">
+        <aside className="notes-tree" aria-label={tr("notes.pagesAria")}>
           <div className="notes-tree-head">
             <span className="flex items-center gap-2 font-[650]">
-              Notebook
+              {tr("notes.notebook")}
             </span>
             <span className="flex items-center">
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <button type="button" aria-label="Import" title="Import Markdown or an Obsidian vault" className="note-row-act is-visible"><FolderInput className="size-4" /></button>
+                  <button type="button" aria-label={tr("notes.start.import")} title={tr("notes.tree.importTooltip")} className="note-row-act is-visible"><FolderInput className="size-4" /></button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-60">
-                  <DropdownMenuItem onSelect={() => folderInput.current?.click()}>Import a folder (Obsidian vault)…</DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => fileInput.current?.click()}>Import Markdown, code or .excalidraw files…</DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => pickPdf(null)}>Add a PDF…</DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => void addTutorial()}>Notebook tutorial</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => folderInput.current?.click()}>{tr("notes.menu.importVault")}</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => fileInput.current?.click()}>{tr("notes.menu.importFiles")}</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => pickPdf(null)}>{tr("notes.menu.addPdf")}</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => void addTutorial()}>{tr("notes.menu.tutorial")}</DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
-              <button type="button" onClick={() => void add(null, "canvas")} aria-label="New canvas" title="New canvas" className="note-row-act is-visible">
+              <button type="button" onClick={() => void add(null, "canvas")} aria-label={tr("notes.menu.newCanvas")} title={tr("notes.menu.newCanvas")} className="note-row-act is-visible">
                 <PenTool className="size-4" />
               </button>
-              <button type="button" onClick={() => void addFolder(null)} aria-label="New folder" title="New folder" className="note-row-act is-visible">
+              <button type="button" onClick={() => void addFolder(null)} aria-label={tr("notes.menu.newFolder")} title={tr("notes.menu.newFolder")} className="note-row-act is-visible">
                 <FolderPlus className="size-4" />
               </button>
-              <button type="button" onClick={() => void add(null)} aria-label="New page" title="New page (Ctrl+Alt+N)" className="note-row-act is-visible">
+              <button type="button" onClick={() => void add(null)} aria-label={tr("notes.menu.newPage")} title={`${tr("notes.menu.newPage")} (Ctrl+Alt+N)`} className="note-row-act is-visible">
                 <FilePlus2 className="size-4" />
               </button>
             </span>
@@ -2718,24 +2801,24 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
           <div role="tree" className="notes-tree-list">
             {invites}
             {list === null ? null : top.length === 0 ? (
-              <p className="px-3 py-2 text-[13px] text-muted-foreground">No pages yet.</p>
+              <p className="px-3 py-2 text-[13px] text-muted-foreground">{tr("notes.tree.empty")}</p>
             ) : (
               top.map((n) => <TreeRow key={n.id} n={n} depth={0} tree={tree} open={open} setOpen={setOpen} current={current} onPick={pick} onAdd={(p) => void add(p)} onMenu={rowMenu} menuItems={menuItems} dnd={dnd} rename={rename} sel={sel} />)
             )}
             <button type="button" onClick={() => void add(null)} className="note-row note-new">
-              <Plus className="size-3.5" /> New page
+              <Plus className="size-3.5" /> {tr("notes.menu.newPage")}
             </button>
             <button type="button" onClick={() => void add(null, "canvas")} className="note-row note-new">
-              <PenTool className="size-3.5" /> New canvas
+              <PenTool className="size-3.5" /> {tr("notes.menu.newCanvas")}
             </button>
             <button type="button" onClick={() => setNewFileIn(null)} className="note-row note-new">
-              <FileCode2 className="size-3.5" /> New file
+              <FileCode2 className="size-3.5" /> {tr("notes.newFile.title")}
             </button>
             <button type="button" onClick={() => void add(null, "web")} className="note-row note-new">
-              <Code2 className="size-3.5" /> New web file
+              <Code2 className="size-3.5" /> {tr("notes.menu.newWebFile")}
             </button>
             <button type="button" onClick={() => void add(null, "kanban")} className="note-row note-new">
-              <SquareKanban className="size-3.5" /> New kanban
+              <SquareKanban className="size-3.5" /> {tr("notes.menu.newKanban")}
             </button>
           </div>
         </aside>
@@ -2763,7 +2846,7 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
               />
             );
             const plus = phone ? null : (
-              <button type="button" className="note-tab-plus" onClick={() => newTab(p.id)} aria-label="New tab" title="New tab">
+              <button type="button" className="note-tab-plus" onClick={() => newTab(p.id)} aria-label={tr("notes.tabs.newTab")} title={tr("notes.tabs.newTab")}>
                 <Plus className="size-4" />
               </button>
             );
@@ -2782,7 +2865,7 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
               key={b.path}
               role="separator"
               aria-orientation={b.dir === "row" ? "vertical" : "horizontal"}
-              aria-label="Resize panes"
+              aria-label={tr("notes.pane.resizeAria")}
               className={cn("note-split-bar", b.dir === "row" ? "is-row" : "is-col")}
               style={
                 b.dir === "row"

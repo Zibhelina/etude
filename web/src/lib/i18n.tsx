@@ -31,6 +31,7 @@ import {
   type TranslateParams,
 } from "../../../src/i18n/index.ts";
 import { desktopApp } from "@/lib/platform";
+export type { TranslateFn } from "../../../src/i18n/index.ts";
 
 const KEY = "etude.locale";
 export const I18N_EVENT = "etude:locale";

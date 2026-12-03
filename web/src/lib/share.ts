@@ -1,7 +1,7 @@
 // Client for /api/share/*: shared folders and pages in the Notebook (docs/sharing.md).
 // The local server does the crypto and the syncing; this only asks it and says what went wrong in plain words.
 import { jsonFetch } from "./http";
-import { fmtDate } from "./i18n";
+import { fmtDate, fmtNumber, t } from "./i18n";
 
 export type ShareRole = "owner" | "edit" | "view";
 
@@ -105,7 +105,7 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
     throw new ShareError("offline", 0, "offline");
   }
   if (!res.ok) {
-    const message = typeof data?.error === "string" ? data.error : data?.error?.message ?? (res.statusText || "The request failed.");
+    const message = typeof data?.error === "string" ? data.error : data?.error?.message ?? (res.statusText || t("notes.share.error.requestFailed"));
     const code = data?.code ?? data?.error?.code;
     throw new ShareError(message, res.status, typeof code === "string" ? code : undefined);
   }
@@ -136,48 +136,54 @@ export function shareMessage(e: unknown): string {
   const err = e as ShareError;
   switch (err?.code) {
     case "offline":
-      return "Couldn't reach Etude. Check your connection and try again.";
+      return t("notes.share.error.offline");
     case "sync_required":
-      return "Sharing a folder uses Etude Sync. Viewers and editors you invite don't need it.";
+      return t("notes.share.error.syncRequired");
     case "not_signed_in":
     case "unauthorized":
     case "signed_out":
-      return "Sign in to your Etude account to share.";
+      return t("notes.share.error.signInRequired");
     case "already_member":
-      return "They already have access.";
+      return t("notes.share.error.alreadyMember");
     case "owner_cannot_leave":
-      return "You own this. To end it for everyone, stop sharing instead.";
+      return t("notes.share.error.ownerCannotLeave");
     case "epoch_mismatch":
-      return "Someone changed who has access at the same time. Try again.";
+      return t("notes.share.error.epochMismatch");
     case "forbidden":
-      return "You don't have permission to do that here.";
+      return t("notes.share.error.forbidden");
     case "not_found":
-      return "This share doesn't exist anymore.";
+      return t("notes.share.error.notFound");
     case "invalid_email":
-      return "That doesn't look like an email address.";
+      return t("notes.share.error.invalidEmail");
   }
   // A bug or an answer we didn't expect: no stack-trace words on screen.
-  if (!(e instanceof ShareError)) return "Something went wrong. Try again.";
-  if (err.status >= 500) return "Etude couldn't do that right now. Try again in a moment.";
-  if (err?.status === 403) return "You don't have permission to do that here.";
-  if (err?.status === 401) return "Sign in to your Etude account to share.";
+  if (!(e instanceof ShareError)) return t("notes.share.error.generic");
+  if (err.status >= 500) return t("notes.share.error.server");
+  if (err?.status === 403) return t("notes.share.error.forbidden");
+  if (err?.status === 401) return t("notes.share.error.signInRequired");
   const m = err?.message ?? String(e);
   return m.charAt(0).toUpperCase() + m.slice(1);
 }
 
 /** Someone's name if the server knows it, else the part of the email before the @. */
-export const personName = (p: { name?: string | null; email: string | null }) => p.name?.trim() || (p.email ?? "").split("@")[0] || "Someone";
+export const personName = (p: { name?: string | null; email: string | null }) => p.name?.trim() || (p.email ?? "").split("@")[0] || t("notes.share.someone");
 
 /** "now", "5 min ago", "2 h ago", "3 days ago": how long since `at`. */
-export function ago(at: string | number | null | undefined, now = Date.now()): string {
-  const t = typeof at === "number" ? at : at ? Date.parse(at) : NaN;
-  if (!Number.isFinite(t)) return "never";
-  const s = Math.max(0, (now - t) / 1000);
-  if (s < 45) return "now";
-  if (s < 3600) return `${Math.max(1, Math.round(s / 60))} min ago`;
-  if (s < 86400) return `${Math.round(s / 3600)} h ago`;
+export function ago(at: string | number | null | undefined, now = Date.now(), opts?: { justNow?: boolean }): string {
+  const ts = typeof at === "number" ? at : at ? Date.parse(at) : NaN;
+  if (!Number.isFinite(ts)) return t("notes.time.never");
+  const s = Math.max(0, (now - ts) / 1000);
+  if (s < 45) return opts?.justNow ? t("notes.time.justNow") : t("notes.time.now");
+  if (s < 3600) {
+    const m = Math.max(1, Math.round(s / 60));
+    return t("notes.time.minutesAgo", { count: m, n: fmtNumber(m) });
+  }
+  if (s < 86400) {
+    const h = Math.round(s / 3600);
+    return t("notes.time.hoursAgo", { count: h, n: fmtNumber(h) });
+  }
   const d = Math.round(s / 86400);
-  return d === 1 ? "yesterday" : d < 60 ? `${d} days ago` : fmtDate(t, { month: "short", day: "numeric", year: "numeric" });
+  return d === 1 ? t("notes.time.yesterday") : d < 60 ? t("notes.time.daysAgo", { count: d, n: fmtNumber(d) }) : fmtDate(ts, { month: "short", day: "numeric", year: "numeric" });
 }
 
 /** A rough email check, enough to catch a typo before asking the server. */

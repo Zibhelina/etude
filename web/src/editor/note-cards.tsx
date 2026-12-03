@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, type DeckNode } from "@/lib/api";
 import { navigate, withBase } from "@/lib/router";
 import { cn } from "@/lib/utils";
+import { t, useI18n } from "@/lib/i18n";
 
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
@@ -22,12 +23,13 @@ function embedUrl(a: { deck?: string | null; q?: string | null; n?: number; titl
   if (a.q) p.set("q", a.q);
   else if (a.deck) p.set("deck", a.deck);
   p.set("n", String(a.n ?? 5));
-  p.set("title", a.title || (a.deck ? a.deck.split("::").pop()! : a.q ? a.q : "Cards"));
+  p.set("title", a.title || (a.deck ? a.deck.split("::").pop()! : a.q ? a.q : t("notes.editor.cards.defaultTitle")));
   p.set("host", "note");
   return withBase(`/embed?${p}`);
 }
 
 function Setup({ deck, q, n, onDone, onCancel }: { deck: string | null; q: string | null; n: number; onDone(a: { deck: string | null; q: string | null; n: number }): void; onCancel(): void }) {
+  const { t, fmtNumber } = useI18n();
   const [decks, setDecks] = useState<DeckNode[]>([]);
   const [mode, setMode] = useState<"deck" | "q">(q ? "q" : "deck");
   const [d, setD] = useState(deck ?? "");
@@ -40,29 +42,32 @@ function Setup({ deck, q, n, onDone, onCancel }: { deck: string | null; q: strin
       <div className="flex items-center gap-1 text-[13px]">
         {(["deck", "q"] as const).map((m) => (
           <button key={m} type="button" onClick={() => setMode(m)} className={cn("rounded-[7px] px-2.5 py-1 text-muted-foreground", mode === m && "bg-accent text-foreground font-[600]")}>
-            {m === "deck" ? "From a deck" : "From a search"}
+            {m === "deck" ? t("notes.editor.cards.fromDeck") : t("notes.editor.cards.fromSearch")}
           </button>
         ))}
       </div>
       {mode === "deck" ? (
-        <select value={d} onChange={(e) => setD(e.target.value)} aria-label="Deck" className="note-cards-input">
-          <option value="">Pick a deck…</option>
-          {decks.map((x) => (
-            <option key={x.id} value={x.name}>{"\u00a0\u00a0".repeat(x.depth)}{x.name.split("::").pop()} {x.new + x.learning + x.review ? `· ${x.new + x.learning + x.review} today` : ""}</option>
-          ))}
+        <select value={d} onChange={(e) => setD(e.target.value)} aria-label={t("notes.editor.cards.deckAria")} className="note-cards-input">
+          <option value="">{t("notes.editor.cards.pickDeck")}</option>
+          {decks.map((x) => {
+            const due = x.new + x.learning + x.review;
+            return (
+              <option key={x.id} value={x.name}>{"\u00a0\u00a0".repeat(x.depth)}{x.name.split("::").pop()} {due ? t("notes.editor.cards.dueTodaySuffix", { n: fmtNumber(due) }) : ""}</option>
+            );
+          })}
         </select>
       ) : (
-        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder='tag:greedy  or  deck:"Algorithms" is:due' aria-label="Search" className="note-cards-input font-mono text-[13px]" autoFocus />
+        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("notes.editor.cards.searchPlaceholder")} aria-label={t("notes.editor.cards.searchAria")} className="note-cards-input font-mono text-[13px]" autoFocus />
       )}
       <div className="flex items-center gap-2 text-[13px] text-muted-foreground">
         <label className="flex items-center gap-2">
-          Cards per session
+          {t("notes.editor.cards.perSession")}
           <input type="number" min={1} max={50} value={count} onChange={(e) => setCount(Math.max(1, Math.min(50, Number(e.target.value) || 5)))} className="note-cards-input w-16 py-1" />
         </label>
         <span className="flex-1" />
-        <button type="button" onClick={onCancel} className="rounded-[8px] px-3 py-1.5 hover:bg-accent">Cancel</button>
+        <button type="button" onClick={onCancel} className="rounded-[8px] px-3 py-1.5 hover:bg-accent">{t("notes.editor.common.cancel")}</button>
         <button type="button" disabled={!ok} onClick={() => onDone({ deck: mode === "deck" ? d : null, q: mode === "q" ? query.trim() : null, n: count })} className="lib-raised rounded-[8px] px-3 py-1.5 font-[600] text-foreground disabled:opacity-50">
-          Done
+          {t("notes.editor.common.done")}
         </button>
       </div>
     </div>
@@ -70,6 +75,7 @@ function Setup({ deck, q, n, onDone, onCancel }: { deck: string | null; q: strin
 }
 
 function CardsView({ node, updateAttributes, deleteNode, selected }: NodeViewProps) {
+  const { t } = useI18n();
   const { deck, q, n } = node.attrs as { deck: string | null; q: string | null; n: number };
   const [setup, setSetup] = useState(!deck && !q);
   const [h, setH] = useState(220);
@@ -84,7 +90,7 @@ function CardsView({ node, updateAttributes, deleteNode, selected }: NodeViewPro
     window.addEventListener("message", on);
     return () => window.removeEventListener("message", on);
   }, []);
-  const label = q ? `Search: ${q}` : deck ? deck.split("::").join(" › ") : "Cards";
+  const label = q ? t("notes.editor.cards.searchLabel", { query: q }) : deck ? deck.split("::").join(" › ") : t("notes.editor.cards.defaultTitle");
   return (
     <NodeViewWrapper ref={rs.box} className={cn(cn("note-cards", selected && "is-on"), rs.resizing && "is-resizing")} style={{ width: rs.width ?? undefined }} data-drag-handle="">
       <div className="note-cards-head" contentEditable={false}>
@@ -93,10 +99,10 @@ function CardsView({ node, updateAttributes, deleteNode, selected }: NodeViewPro
           <span className="truncate">{label}</span>
         </span>
         <span className="flex shrink-0 items-center gap-0.5">
-          {!setup && <button type="button" onClick={() => setKey((k) => k + 1)} className="note-cards-btn" title="Start again">↻</button>}
-          {!setup && <button type="button" onClick={() => setSetup(true)} className="note-cards-btn">Change</button>}
-          {!setup && deck && <button type="button" onClick={() => navigate(`/deck?name=${encodeURIComponent(deck)}`)} className="note-cards-btn">Open deck</button>}
-          <button type="button" onClick={() => deleteNode()} className="note-cards-btn" title="Remove from the page (the cards stay)">✕</button>
+          {!setup && <button type="button" onClick={() => setKey((k) => k + 1)} className="note-cards-btn" title={t("notes.editor.cards.startAgain")}>↻</button>}
+          {!setup && <button type="button" onClick={() => setSetup(true)} className="note-cards-btn">{t("notes.editor.cards.change")}</button>}
+          {!setup && deck && <button type="button" onClick={() => navigate(`/deck?name=${encodeURIComponent(deck)}`)} className="note-cards-btn">{t("notes.editor.cards.openDeck")}</button>}
+          <button type="button" onClick={() => deleteNode()} className="note-cards-btn" title={t("notes.editor.cards.removeTitle")}>✕</button>
         </span>
       </div>
       {setup ? (
@@ -151,7 +157,7 @@ export const CardMark = Mark.create({
     return { item: { default: null } };
   },
   parseHTML: () => [{ tag: "span[data-card]", getAttrs: (el) => ({ item: (el as HTMLElement).dataset.card }) }],
-  renderHTML: ({ HTMLAttributes, mark }) => ["span", mergeAttributes(HTMLAttributes, { "data-card": mark.attrs.item, class: "note-cardmark", title: "This is a card's blank" }), 0],
+  renderHTML: ({ HTMLAttributes, mark }) => ["span", mergeAttributes(HTMLAttributes, { "data-card": mark.attrs.item, class: "note-cardmark", title: t("notes.editor.cards.blankTitle") }), 0],
   addCommands() {
     return { setCardMark: (item) => ({ commands }) => commands.setMark(this.name, { item }) };
   },

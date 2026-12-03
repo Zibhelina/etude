@@ -11,6 +11,7 @@ import { api, type CanvasScene, type Note, type NoteSummary } from "@/lib/api";
 import { navigate } from "@/lib/router";
 import { useScheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n";
 import { CanvasBoard, loadExcalidraw, sceneForBoard } from "./canvas-board";
 import { RESIZE_ATTRS, useResizable } from "./note-resize";
 
@@ -30,6 +31,7 @@ const DEFAULT_H = 460;
 
 /** The drawing as an SVG picture, in the page's scheme (also the start page's canvas cards). */
 export function Preview({ scene, dark }: { scene: CanvasScene; dark: boolean }) {
+  const { t } = useI18n();
   const box = useRef<HTMLDivElement>(null);
   const [empty, setEmpty] = useState(!scene.elements.length);
   useEffect(() => {
@@ -53,31 +55,33 @@ export function Preview({ scene, dark }: { scene: CanvasScene; dark: boolean }) 
     })().catch(() => {});
     return () => void (live = false);
   }, [scene, dark]);
-  return empty ? <div className="note-canvas-empty">Empty canvas · click to draw</div> : <div ref={box} className="note-canvas-svg" aria-hidden />;
+  return empty ? <div className="note-canvas-empty">{t("notes.editor.canvas.emptyPrompt")}</div> : <div ref={box} className="note-canvas-svg" aria-hidden />;
 }
 
 function Picker({ onPick, onNew, onCancel }: { onPick(n: NoteSummary): void; onNew(): void; onCancel(): void }) {
+  const { t } = useI18n();
   const [list, setList] = useState<NoteSummary[] | null>(null);
   useEffect(() => void api.notes().then((l) => setList(l.filter((n) => n.kind === "canvas"))).catch(() => setList([])), []);
   return (
     <div className="note-cards-setup" contentEditable={false}>
-      <div className="text-[13px] text-muted-foreground">Which canvas goes here?</div>
+      <div className="text-[13px] text-muted-foreground">{t("notes.editor.canvas.pickPrompt")}</div>
       <div className="note-canvas-pick">
-        <button type="button" onClick={onNew} className="note-canvas-pick-row is-new">＋ A new canvas</button>
+        <button type="button" onClick={onNew} className="note-canvas-pick-row is-new">{t("notes.editor.canvas.newCanvasOption")}</button>
         {list?.map((n) => (
           <button key={n.id} type="button" onClick={() => onPick(n)} className="note-canvas-pick-row">
-            🎨 <span className="truncate">{n.title.trim() || "Untitled canvas"}</span>
+            🎨 <span className="truncate">{n.title.trim() || t("notes.editor.canvas.untitled")}</span>
           </button>
         ))}
       </div>
       <div className="flex justify-end">
-        <button type="button" onClick={onCancel} className="note-cards-btn">Cancel</button>
+        <button type="button" onClick={onCancel} className="note-cards-btn">{t("notes.editor.common.cancel")}</button>
       </div>
     </div>
   );
 }
 
 function CanvasView({ node, updateAttributes, deleteNode, selected, extension, editor }: NodeViewProps) {
+  const { t } = useI18n();
   const editable = editor.isEditable;
   const editableRef = useRef(editable);
   editableRef.current = editable;
@@ -113,7 +117,7 @@ function CanvasView({ node, updateAttributes, deleteNode, selected, extension, e
       const n = await api.updateNote(id, { scene: s });
       setNote((cur) => (cur && cur !== "missing" ? { ...cur, scene: n.scene, title: n.title } : cur));
     } catch (e) {
-      toast.error(`Couldn't save the canvas: ${(e as Error).message}`);
+      toast.error(t("notes.editor.canvas.saveError", { error: (e as Error).message }));
     }
   }, [id]);
   useEffect(() => () => void flush(), [flush]);
@@ -181,18 +185,18 @@ function CanvasView({ node, updateAttributes, deleteNode, selected, extension, e
     if (!editor.isEditable) return;
     const page = (extension.options as CanvasEmbedOptions).page();
     try {
-      const n = await api.createNote({ unique: true, kind: "canvas", title: page?.title ? `${page.title} · canvas` : "Canvas", parentId: page?.id ?? null });
+      const n = await api.createNote({ unique: true, kind: "canvas", title: page?.title ? t("notes.editor.canvas.newTitleFromPage", { page: page.title }) : t("notes.editor.canvas.defaultName"), parentId: page?.id ?? null });
       window.dispatchEvent(new Event("etude:notes-changed"));
       updateAttributes({ id: n.id, title: n.title });
       setNote(n);
       setEditing(true);
     } catch (e) {
-      toast.error(`Couldn't make the canvas: ${(e as Error).message}`);
+      toast.error(t("notes.editor.canvas.createError", { error: (e as Error).message }));
     }
   };
 
   const height = rs.height ?? DEFAULT_H;
-  const title = note && note !== "missing" ? note.title.trim() || "Untitled canvas" : "Canvas";
+  const title = note && note !== "missing" ? note.title.trim() || t("notes.editor.canvas.untitled") : t("notes.editor.canvas.defaultName");
   const showBoard = (editing && editable) || full;
   return (
     <NodeViewWrapper ref={(el: HTMLDivElement | null) => ((rs.box as any).current = el, (wrap.current = el))} className={cn("note-cards note-canvas", selected && "is-on", showBoard && "is-editing", full && "is-full", rs.resizing && "is-resizing")} style={{ width: rs.width ?? undefined }} onDragStart={(e: React.DragEvent) => showBoard && e.preventDefault()}>
@@ -205,13 +209,13 @@ function CanvasView({ node, updateAttributes, deleteNode, selected, extension, e
               setFull((f) => !f);
             }}
             className="note-canvas-act"
-            title={full ? "Back into the page (Esc)" : editable ? "Draw full screen" : "View full screen"}
-            aria-label={full ? "Back into the page" : "Full screen"}
+            title={full ? t("notes.editor.common.backIntoPageEsc", { key: "Esc" }) : editable ? t("notes.editor.canvas.drawFullScreen") : t("notes.editor.canvas.viewFullScreen")}
+            aria-label={full ? t("notes.editor.common.backIntoPage") : t("notes.editor.common.fullScreen")}
           >
             {full ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
           </button>
           {!full && (
-            <button type="button" onClick={() => void flush().then(() => navigate(`/notes?id=${encodeURIComponent(note.id)}`))} className="note-canvas-act" title={`Open ${title}`} aria-label={`Open ${title}`}>
+            <button type="button" onClick={() => void flush().then(() => navigate(`/notes?id=${encodeURIComponent(note.id)}`))} className="note-canvas-act" title={t("notes.editor.common.openTitle", { title })} aria-label={t("notes.editor.common.openTitle", { title })}>
               <ArrowUpRight className="size-4" />
             </button>
           )}
@@ -221,18 +225,18 @@ function CanvasView({ node, updateAttributes, deleteNode, selected, extension, e
         editable ? (
           <Picker onNew={() => void makeNew()} onPick={(n) => updateAttributes({ id: n.id, title: n.title })} onCancel={() => deleteNode()} />
         ) : (
-          <div className="note-canvas-empty" contentEditable={false}>Empty canvas.</div>
+          <div className="note-canvas-empty" contentEditable={false}>{t("notes.editor.canvas.emptyReadOnly")}</div>
         )
       ) : note === "missing" ? (
-        <div className="note-canvas-empty" contentEditable={false}>This canvas was archived or deleted.</div>
+        <div className="note-canvas-empty" contentEditable={false}>{t("notes.editor.canvas.missing")}</div>
       ) : note === null ? (
-        <div className="note-canvas-empty" contentEditable={false} style={{ height }}>Loading…</div>
+        <div className="note-canvas-empty" contentEditable={false} style={{ height }}>{t("notes.editor.common.loading")}</div>
       ) : showBoard ? (
         <div className="note-cards-frame" contentEditable={false} style={full ? undefined : { height }}>
           <CanvasBoard scene={note.scene!} onChange={editable ? queue : () => {}} name={title} embedded readOnly={!editable} />
         </div>
       ) : (
-        <button type="button" className="note-cards-frame note-canvas-rest" contentEditable={false} style={{ height }} onClick={() => editable && setEditing(true)} aria-label={editable ? `Draw on ${title}` : title}>
+        <button type="button" className="note-cards-frame note-canvas-rest" contentEditable={false} style={{ height }} onClick={() => editable && setEditing(true)} aria-label={editable ? t("notes.editor.canvas.drawOnAria", { title }) : title}>
           <Preview scene={note.scene!} dark={dark} />
         </button>
       )}

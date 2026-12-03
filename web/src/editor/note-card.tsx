@@ -10,6 +10,7 @@ import { api, type DeckNode } from "@/lib/api";
 import { navigate, withBase } from "@/lib/router";
 import { LiveMarkdown } from "@/components/live-editor";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n";
 
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
@@ -56,6 +57,7 @@ function Form({ initial, onSave, onCancel, defaultDeck }: {
   onSave(v: { type: Kind; fields: Fields; deck: string }): Promise<void>;
   onCancel(): void;
 }) {
+  const { t } = useI18n();
   const [kind, setKind] = useState<Kind>(initial?.type ?? "basic");
   const [fields, setFields] = useState<Fields>(initial?.fields ?? empty("basic"));
   const [deck, setDeck] = useState(initial?.deck ?? defaultDeck);
@@ -87,14 +89,14 @@ function Form({ initial, onSave, onCancel, defaultDeck }: {
         if (e.key === "Escape") onCancel();
       }}
     >
-      <div className="note-card-kinds" role="radiogroup" aria-label="Kind of card">
+      <div className="note-card-kinds" role="radiogroup" aria-label={t("notes.editor.card.kindAria")}>
         {KINDS.map((k) => (
           <button
             key={k.id}
             type="button"
             role="radio"
             aria-checked={kind === k.id}
-            title={k.hint}
+            title={t(`notes.editor.card.kind.${k.id}Hint`)}
             disabled={!!initial}
             onClick={() => {
               setKind(k.id);
@@ -102,21 +104,21 @@ function Form({ initial, onSave, onCancel, defaultDeck }: {
             }}
             className={cn("note-card-kind", kind === k.id && "is-on")}
           >
-            {k.label}
+            {t(`notes.editor.card.kind.${k.id}`)}
           </button>
         ))}
       </div>
       {kind === "basic" && (
         <>
-          <Field label="Front">{md("front", "What's asked")}</Field>
-          <Field label="Back">{md("back", "The answer")}</Field>
+          <Field label={t("notes.editor.card.fieldFront")}>{md("front", t("notes.editor.card.placeholderAsked"))}</Field>
+          <Field label={t("notes.editor.card.fieldBack")}>{md("back", t("notes.editor.card.placeholderAnswer"))}</Field>
         </>
       )}
-      {kind === "cloze" && <Field label="Text">{md("text", "Dijkstra needs {{nonnegative}} edge weights.", 3)}</Field>}
+      {kind === "cloze" && <Field label={t("notes.editor.card.fieldText")}>{md("text", t("notes.editor.card.placeholderCloze"), 3)}</Field>}
       {kind === "typed" && (
         <>
-          <Field label="Question">{md("prompt", "What's asked")}</Field>
-          <Field label="Accepted answers">
+          <Field label={t("notes.editor.card.fieldQuestion")}>{md("prompt", t("notes.editor.card.placeholderAsked"))}</Field>
+          <Field label={t("notes.editor.card.fieldAcceptedAnswers")}>
             <input
               className="note-card-input note-card-plain"
               value={(fields.answers as string[]).join(", ")}
@@ -128,22 +130,22 @@ function Form({ initial, onSave, onCancel, defaultDeck }: {
       )}
       {kind === "free" && (
         <>
-          <Field label="Question">{md("prompt", "Explain why…")}</Field>
-          <Field label="Reference answer">{md("reference", "What a full answer covers", 3)}</Field>
+          <Field label={t("notes.editor.card.fieldQuestion")}>{md("prompt", t("notes.editor.card.placeholderExplain"))}</Field>
+          <Field label={t("notes.editor.card.fieldReference")}>{md("reference", t("notes.editor.card.placeholderReference"), 3)}</Field>
         </>
       )}
       <div className="note-card-foot">
         <label className="flex min-w-0 items-center gap-2 text-[12.5px] text-muted-foreground">
-          Deck
+          {t("notes.editor.card.fieldDeck")}
           <input list="note-card-decks" value={deck} onChange={(e) => setDeck(e.target.value)} className="note-card-input note-card-plain h-8 min-w-0 flex-1 py-0 text-[13px]" />
           <datalist id="note-card-decks">
             {decks.map((d) => <option key={d.id} value={d.name} />)}
           </datalist>
         </label>
         <span className="flex-1" />
-        <button type="button" onClick={onCancel} className="note-cards-btn">Cancel</button>
+        <button type="button" onClick={onCancel} className="note-cards-btn">{t("notes.editor.common.cancel")}</button>
         <button type="button" disabled={!ok || busy} onClick={() => void save()} className="lib-raised h-8 rounded-[8px] px-3 text-[13px] font-[600] disabled:opacity-50" title="Ctrl+Enter">
-          {busy ? "Saving…" : initial ? "Save" : "Make card"}
+          {busy ? t("notes.editor.common.saving") : initial ? t("notes.editor.common.save") : t("notes.editor.card.makeCard")}
         </button>
       </div>
     </div>
@@ -151,6 +153,7 @@ function Form({ initial, onSave, onCancel, defaultDeck }: {
 }
 
 function CardView({ node, updateAttributes, deleteNode, extension, selected }: NodeViewProps) {
+  const { t } = useI18n();
   const opts = extension.options as NoteCardOptions;
   const item = node.attrs.item as string | null;
   const [card, setCard] = useState<{ cardId: number; type: Kind; fields: Fields; deck: string } | null>(null);
@@ -161,7 +164,7 @@ function CardView({ node, updateAttributes, deleteNode, extension, selected }: N
   const [key, setKey] = useState(0);
   const frame = useRef<HTMLIFrameElement>(null);
   const page = opts.page();
-  const defaultDeck = `Notes::${(page?.title.trim() || "Untitled").replace(/::/g, " ")}`;
+  const defaultDeck = `Notes::${(page?.title.trim() || t("notes.editor.common.untitled")).replace(/::/g, " ")}`;
   useEffect(() => {
     if (!item) return;
     let live = true;
@@ -187,32 +190,32 @@ function CardView({ node, updateAttributes, deleteNode, extension, selected }: N
       setEditing(false);
       setKey((k) => k + 1);
     } catch (e) {
-      toast.error(`Couldn't save the card: ${(e as Error).message}`);
+      toast.error(t("notes.editor.card.saveError", { error: (e as Error).message }));
     }
   };
-  const kindLabel = KINDS.find((k) => k.id === card?.type)?.label ?? "Card";
+  const kindLabel = card?.type && KINDS.some((k) => k.id === card.type) ? t(`notes.editor.card.kind.${card.type}`) : t("notes.editor.card.defaultKind");
   return (
     <NodeViewWrapper ref={rs.box} className={cn(cn("note-cards note-card", selected && "is-on"), rs.resizing && "is-resizing")} style={{ width: rs.width ?? undefined }}>
       <div className="note-cards-head" contentEditable={false}>
         <span className="flex min-w-0 items-center gap-2">
           <span aria-hidden>🃏</span>
-          <span className="truncate">{editing ? (item ? "Edit card" : "New card") : `${kindLabel} · ${(card?.deck ?? "").split("::").join(" › ")}`}</span>
+          <span className="truncate">{editing ? (item ? t("notes.editor.card.editCard") : t("notes.editor.card.newCard")) : `${kindLabel} · ${(card?.deck ?? "").split("::").join(" › ")}`}</span>
         </span>
         <span className="flex shrink-0 items-center gap-0.5">
-          {!editing && card && <button type="button" onClick={() => setKey((k) => k + 1)} className="note-cards-btn" title="Answer again">↻</button>}
-          {!editing && card && <button type="button" onClick={() => setEditing(true)} className="note-cards-btn">Edit</button>}
-          {!editing && item && <button type="button" onClick={() => navigate(`/browse?item=${encodeURIComponent(item)}`)} className="note-cards-btn">In Browse</button>}
-          <button type="button" onClick={() => deleteNode()} className="note-cards-btn" title="Remove from the page (the card stays in its deck)">✕</button>
+          {!editing && card && <button type="button" onClick={() => setKey((k) => k + 1)} className="note-cards-btn" title={t("notes.editor.card.answerAgain")}>↻</button>}
+          {!editing && card && <button type="button" onClick={() => setEditing(true)} className="note-cards-btn">{t("notes.editor.common.edit")}</button>}
+          {!editing && item && <button type="button" onClick={() => navigate(`/browse?item=${encodeURIComponent(item)}`)} className="note-cards-btn">{t("notes.editor.card.inBrowse")}</button>}
+          <button type="button" onClick={() => deleteNode()} className="note-cards-btn" title={t("notes.editor.card.removeTitle")}>✕</button>
         </span>
       </div>
       {editing ? (
         <Form initial={card} defaultDeck={defaultDeck} onSave={save} onCancel={() => (item ? setEditing(false) : deleteNode())} />
       ) : missing ? (
-        <div className="px-4 py-3 text-[13px] text-muted-foreground">This card was deleted.</div>
+        <div className="px-4 py-3 text-[13px] text-muted-foreground">{t("notes.editor.card.deleted")}</div>
       ) : card?.cardId ? (
-        <iframe key={key} ref={frame} src={withBase(`/embed?card=${card.cardId}&host=note&title=Card`)} title="Card" className="note-cards-frame" style={{ height: rs.height ?? h }} />
+        <iframe key={key} ref={frame} src={withBase(`/embed?card=${card.cardId}&host=note&title=${encodeURIComponent(t("notes.editor.card.frameTitle"))}`)} title={t("notes.editor.card.frameTitle")} className="note-cards-frame" style={{ height: rs.height ?? h }} />
       ) : (
-        <div className="px-4 py-3 text-[13px] text-muted-foreground">Loading…</div>
+        <div className="px-4 py-3 text-[13px] text-muted-foreground">{t("notes.editor.common.loading")}</div>
       )}
       {rs.handles}
     </NodeViewWrapper>

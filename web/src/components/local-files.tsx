@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Download, File as FileIcon, FolderOpen } from "lucide-react";
 import { api, isFsId, type Note, type NoteSummary, type SyncedFolder } from "@/lib/api";
 import { useEtudeSrc } from "@/lib/local-url";
+import { fmtNumber, t, useI18n } from "@/lib/i18n";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
 type Desktop = { pickFolder?: () => Promise<string | null> };
@@ -13,12 +14,13 @@ const desktop = (): Desktop | undefined => (globalThis as { etudeDesktop?: Deskt
 
 /** A size the way a file manager says it. */
 export function fileSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  const units = ["KB", "MB", "GB", "TB"];
+  if (bytes < 1024) return t("notes.local.size.b", { n: fmtNumber(bytes) });
+  const units = ["kb", "mb", "gb", "tb"] as const;
   let v = bytes / 1024;
   let i = 0;
   while (v >= 1024 && i < units.length - 1) (v /= 1024), i++;
-  return `${v >= 100 ? Math.round(v) : v.toFixed(1)} ${units[i]}`;
+  const digits = v >= 100 ? 0 : 1;
+  return t(`notes.local.size.${units[i]}`, { n: fmtNumber(v, { minimumFractionDigits: digits, maximumFractionDigits: digits }) });
 }
 
 /** Where a file of an open folder is on disk, from its row and the folder's own row. */
@@ -48,13 +50,14 @@ export function fsAncestors(id: string): string[] {
 export function copyPath(path: string | null) {
   if (!path) return;
   void navigator.clipboard.writeText(path).then(
-    () => toast("Copied the path", { description: path }),
-    () => toast.error("Couldn't copy the path"),
+    () => toast(t("notes.local.copiedPath"), { description: path }),
+    () => toast.error(t("notes.local.copyPathError")),
   );
 }
 
 /** Opens a folder on this computer in the Notebook: type its path, or pick it in the desktop app. */
 export function OpenFolderDialog({ open, onClose, onOpened }: { open: boolean; onClose(): void; onOpened(id: string, name: string, synced?: boolean): void }) {
+  const { t, fmtNumber } = useI18n();
   const [path, setPath] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -105,9 +108,9 @@ export function OpenFolderDialog({ open, onClose, onOpened }: { open: boolean; o
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="note-newfile sm:max-w-[30rem]" onOpenAutoFocus={(e) => (e.preventDefault(), (e.currentTarget as HTMLElement).querySelector("input")?.focus())}>
-        <DialogTitle className="text-[17px]">Open a folder</DialogTitle>
+        <DialogTitle className="text-[17px]">{t("notes.local.openFolderTitle")}</DialogTitle>
         <DialogDescription className="text-[13px]">
-          A folder on this computer, shown in the Notebook as it is. Its files stay where they are: Markdown opens in a live editor, and what you change is saved to the file.
+          {t("notes.local.openFolderDesc")}
         </DialogDescription>
         <form
           className="flex flex-col gap-2"
@@ -117,7 +120,7 @@ export function OpenFolderDialog({ open, onClose, onOpened }: { open: boolean; o
           }}
         >
           <div className="flex gap-2">
-            <input value={path} onChange={(e) => setPath(e.target.value)} placeholder="~/Notes" aria-label="Folder path" spellCheck={false} autoComplete="off" className="note-newfile-input min-w-0 flex-1" />
+            <input value={path} onChange={(e) => setPath(e.target.value)} placeholder="~/Notes" aria-label={t("notes.local.folderPathAria")} spellCheck={false} autoComplete="off" className="note-newfile-input min-w-0 flex-1" />
             {pick && (
               <button
                 type="button"
@@ -130,20 +133,20 @@ export function OpenFolderDialog({ open, onClose, onOpened }: { open: boolean; o
                   })
                 }
               >
-                <FolderOpen className="size-4" /> Browse…
+                <FolderOpen className="size-4" /> {t("notes.local.browse")}
               </button>
             )}
           </div>
           <div className="min-h-[18px] text-[12.5px] text-[var(--danger)]" aria-live="polite">{error}</div>
           <div className="mt-1 flex justify-end gap-2">
-            <button type="button" onClick={onClose} className="lib-raised inline-flex h-9 items-center rounded-[10px] px-4 text-[14px] font-[600]">Cancel</button>
-            <button type="submit" disabled={!path.trim() || busy} className="lib-primary inline-flex h-9 items-center rounded-[10px] px-4 text-[14px] font-[600] disabled:opacity-50">Open</button>
+            <button type="button" onClick={onClose} className="lib-raised inline-flex h-9 items-center rounded-[10px] px-4 text-[14px] font-[600]">{t("notes.common.cancel")}</button>
+            <button type="submit" disabled={!path.trim() || busy} className="lib-primary inline-flex h-9 items-center rounded-[10px] px-4 text-[14px] font-[600] disabled:opacity-50">{t("notes.common.open")}</button>
           </div>
         </form>
         {elsewhere.length > 0 && (
           <div className="mt-2 flex flex-col gap-2 border-t border-border pt-3" data-synced-elsewhere>
-            <div className="text-[13px] font-[600]">Synced from your other devices</div>
-            <div className="text-[12.5px] text-muted-foreground">Say where each goes on this computer. Its files come through Sync and stay in step.</div>
+            <div className="text-[13px] font-[600]">{t("notes.local.syncedElsewhereTitle")}</div>
+            <div className="text-[12.5px] text-muted-foreground">{t("notes.local.syncedElsewhereDesc")}</div>
             {elsewhere.map((f) => (
               <form
                 key={f.syncId}
@@ -155,11 +158,11 @@ export function OpenFolderDialog({ open, onClose, onOpened }: { open: boolean; o
               >
                 <div className="flex items-baseline justify-between gap-2 text-[13.5px]">
                   <span className="min-w-0 truncate font-[550]">{f.name}</span>
-                  <span className="shrink-0 text-[12px] text-muted-foreground">{f.files === 1 ? "1 file" : `${f.files} files`} · {fileSize(f.bytes)}</span>
+                  <span className="shrink-0 text-[12px] text-muted-foreground">{t("notes.local.filesAndSize", { count: f.files, n: fmtNumber(f.files), size: fileSize(f.bytes) })}</span>
                 </div>
                 <div className="flex gap-2">
-                  <input value={dest[f.syncId] ?? `~/${f.name}`} onChange={(e) => setDest((d) => ({ ...d, [f.syncId]: e.target.value }))} aria-label={`Where ${f.name} goes`} spellCheck={false} autoComplete="off" className="note-newfile-input min-w-0 flex-1" />
-                  <button type="submit" disabled={busy} className="lib-raised inline-flex h-10 shrink-0 items-center rounded-[10px] px-3 text-[14px] font-[600] disabled:opacity-50">Put it here</button>
+                  <input value={dest[f.syncId] ?? `~/${f.name}`} onChange={(e) => setDest((d) => ({ ...d, [f.syncId]: e.target.value }))} aria-label={t("notes.local.whereFolderGoesAria", { name: f.name })} spellCheck={false} autoComplete="off" className="note-newfile-input min-w-0 flex-1" />
+                  <button type="submit" disabled={busy} className="lib-raised inline-flex h-10 shrink-0 items-center rounded-[10px] px-3 text-[14px] font-[600] disabled:opacity-50">{t("notes.local.putItHere")}</button>
                 </div>
               </form>
             ))}
@@ -172,6 +175,7 @@ export function OpenFolderDialog({ open, onClose, onOpened }: { open: boolean; o
 
 /** Starting or stopping Sync for a folder on this computer: what will travel, and what stays. */
 export function FolderSyncDialog({ ask, onClose, onDone }: { ask: { kind: "on" | "off"; id: string; name: string } | null; onClose(): void; onDone(what: "on" | "off" | "ended"): void }) {
+  const { t, fmtNumber } = useI18n();
   const [est, setEst] = useState<{ files: number; bytes: number; tooBig: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -205,36 +209,37 @@ export function FolderSyncDialog({ ask, onClose, onDone }: { ask: { kind: "on" |
       <DialogContent className="note-newfile sm:max-w-[30rem]" data-folder-sync={ask?.kind}>
         {ask?.kind === "on" ? (
           <>
-            <DialogTitle className="text-[17px]">Sync “{ask.name}” to your other devices</DialogTitle>
+            <DialogTitle className="text-[17px]">{t("notes.local.syncOnTitle", { name: ask.name })}</DialogTitle>
             <DialogDescription className="text-[13px]">
-              Every file in it travels as it is, encrypted, through Sync. On another computer, Notebook → Open a folder lists it, and you say where it goes there. This computer is the folder's home: when one file changes in two places, the version here keeps the name and the other is kept beside it.
+              {t("notes.local.syncOnDesc")}
             </DialogDescription>
             <div className="text-[13.5px]" data-folder-sync-size>
               {est ? (
                 <>
-                  {est.files === 1 ? "1 file" : `${est.files} files`}, {fileSize(est.bytes)}.{est.tooBig > 0 && ` ${est.tooBig === 1 ? "1 file is" : `${est.tooBig} files are`} over 100 MB and ${est.tooBig === 1 ? "stays" : "stay"} on this computer.`}
+                  {t("notes.local.syncEstimate", { count: est.files, n: fmtNumber(est.files), size: fileSize(est.bytes) })}
+                  {est.tooBig > 0 && ` ${t("notes.local.syncTooBig", { count: est.tooBig, n: fmtNumber(est.tooBig) })}`}
                 </>
               ) : error ? null : (
-                "Counting the files…"
+                t("notes.local.countingFiles")
               )}
             </div>
             <div className="min-h-[18px] text-[12.5px] text-[var(--danger)]" aria-live="polite">{error}</div>
             <div className="mt-1 flex justify-end gap-2">
-              <button type="button" onClick={onClose} className={`lib-raised ${btn}`}>Cancel</button>
-              <button type="button" disabled={!est || busy} onClick={() => void run("on")} className={`lib-primary ${btn}`}>Sync this folder</button>
+              <button type="button" onClick={onClose} className={`lib-raised ${btn}`}>{t("notes.common.cancel")}</button>
+              <button type="button" disabled={!est || busy} onClick={() => void run("on")} className={`lib-primary ${btn}`}>{t("notes.local.syncThisFolder")}</button>
             </div>
           </>
         ) : ask ? (
           <>
-            <DialogTitle className="text-[17px]">Stop syncing “{ask.name}”</DialogTitle>
+            <DialogTitle className="text-[17px]">{t("notes.local.syncOffTitle", { name: ask.name })}</DialogTitle>
             <DialogDescription className="text-[13px]">
-              Its files stay where they are, on this computer and on your other devices. Stop it here and the others go on syncing it between them; end it for every device and it leaves Sync.
+              {t("notes.local.syncOffDesc")}
             </DialogDescription>
             <div className="min-h-[18px] text-[12.5px] text-[var(--danger)]" aria-live="polite">{error}</div>
             <div className="mt-1 flex flex-wrap justify-end gap-2">
-              <button type="button" onClick={onClose} className={`lib-raised ${btn}`}>Cancel</button>
-              <button type="button" disabled={busy} onClick={() => void run("ended")} className={`lib-raised ${btn}`}>End for every device</button>
-              <button type="button" disabled={busy} onClick={() => void run("off")} className={`lib-primary ${btn}`}>Stop on this computer</button>
+              <button type="button" onClick={onClose} className={`lib-raised ${btn}`}>{t("notes.common.cancel")}</button>
+              <button type="button" disabled={busy} onClick={() => void run("ended")} className={`lib-raised ${btn}`}>{t("notes.local.endEveryDevice")}</button>
+              <button type="button" disabled={busy} onClick={() => void run("off")} className={`lib-primary ${btn}`}>{t("notes.local.stopThisComputer")}</button>
             </div>
           </>
         ) : null}
@@ -270,14 +275,15 @@ export function LocalMediaView({ note, top }: { note: Note; top: React.ReactNode
 
 /** A file Etude has no view for (or text it can't edit): what it is, where it is, and a way to get it. */
 export function LocalOtherView({ note, top, path }: { note: Note; top: React.ReactNode; path: string | null }) {
+  const { t } = useI18n();
   const local = note.local;
   const name = local?.name ?? note.title;
   const why =
     local?.locked === "large"
-      ? "This file is too big to edit here (5 MB at most)."
+      ? t("notes.local.lockedLarge")
       : local?.locked === "encoding"
-        ? "This file isn't UTF-8 text, so Etude leaves it as it is."
-        : "Etude has no view for this kind of file.";
+        ? t("notes.local.lockedEncoding")
+        : t("notes.local.noView");
   return (
     <article className="note-page note-canvas-page local-file-page">
       {top}
@@ -288,12 +294,12 @@ export function LocalOtherView({ note, top, path }: { note: Note; top: React.Rea
           {why} {local ? fileSize(local.size) : ""}
         </p>
         {path && (
-          <button type="button" className="local-other-path" title="Copy the path" onClick={() => copyPath(path)}>
+          <button type="button" className="local-other-path" title={t("notes.local.copyPath")} onClick={() => copyPath(path)}>
             {path}
           </button>
         )}
         <a className="lib-raised mt-2 inline-flex h-9 items-center gap-2 rounded-[10px] px-4 text-[14px] font-[600]" href={api.noteExportUrl(note.id, "md")} download={name}>
-          <Download className="size-4" /> Download
+          <Download className="size-4" /> {t("notes.local.download")}
         </a>
       </div>
     </article>

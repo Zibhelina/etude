@@ -1,14 +1,14 @@
 // Sharing in the Notebook, like Notion or Google Docs: Share in the top bar (or Share… on a row), type an email,
 // pick Can edit or Can view, Invite. The people with access are listed right there. Invites to you show as a card
 // at the top of the pages. The local server does the encryption and syncing (docs/sharing.md); this is only the UI.
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, Eye, Lock, Users } from "lucide-react";
 import { toast } from "sonner";
 import { navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
 import { useAvatar } from "@/lib/avatar";
 import { isPhone } from "@/lib/device";
-import { fmtDateTime } from "@/lib/i18n";
+import { fmtDateTime, fmtNumber, t, useI18n } from "@/lib/i18n";
 import { ago, looksLikeEmail, personName, shareApi, shareMessage, ShareError, type LocalSpace, type NoteShare, type ShareActivity, type ShareInvite, type ShareMember, type SharePerson, type ShareRole, type ShareStatus } from "@/lib/share";
 import { inkOn, peopleIn, presenceLabel } from "@/lib/presence";
 import { AvatarPic } from "@/components/avatar";
@@ -16,7 +16,26 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import "./note-share.css";
 
-export const ROLE_LABEL: Record<ShareRole, string> = { owner: "Owner", edit: "Can edit", view: "Can view" };
+function renderSlots(template: string, slots: Record<string, React.ReactNode>): React.ReactNode {
+  return template.split(/(\0[a-z]+\0)/g).map((p, i) =>
+    p.startsWith("\0") && p.endsWith("\0") ? <Fragment key={i}>{slots[p.slice(1, -1)]}</Fragment> : p,
+  );
+}
+
+export const roleLabel = (role: ShareRole): string =>
+  role === "owner" ? t("notes.share.role.owner") : role === "edit" ? t("notes.share.role.edit") : t("notes.share.role.view");
+
+export const ROLE_LABEL: Record<ShareRole, string> = {
+  get owner() {
+    return t("notes.share.role.owner");
+  },
+  get edit() {
+    return t("notes.share.role.edit");
+  },
+  get view() {
+    return t("notes.share.role.view");
+  },
+};
 
 // ---------------------------------------------------------------- keeping up with the server
 
@@ -111,6 +130,7 @@ export function useReadOnly(note: { id: string; share?: NoteShare } | null | und
 
 /** The right end of a page's top bar: a "View only" pill when it's read-only, and Share (with people when shared). */
 export function ShareBits({ note }: { note: { id: string; share?: NoteShare } }) {
+  const { t } = useI18n();
   const ctx = useContext(ShareCtx);
   // A file in a folder on this computer isn't a note of the collection: there's nothing to share it through.
   if (!ctx || note.id.startsWith("fs:")) return null;
@@ -120,16 +140,16 @@ export function ShareBits({ note }: { note: { id: string; share?: NoteShare } })
   return (
     <>
       {share?.readonly && (
-        <span className="share-pill" aria-label={removed ? "No access" : "View only"} title={removed ? "You no longer have access. This copy stays on your device." : "Shared with you as view only"}>
-          <Eye className="size-3.5" /> <span className="share-pill-text">{removed ? "No access" : "View only"}</span>
+        <span className="share-pill" aria-label={removed ? t("notes.share.noAccess") : t("notes.share.viewOnly")} title={removed ? t("notes.share.noAccessTooltip") : t("notes.share.viewOnlyTooltip")}>
+          <Eye className="size-3.5" /> <span className="share-pill-text">{removed ? t("notes.share.noAccess") : t("notes.share.viewOnly")}</span>
         </span>
       )}
       {share && !removed && <PresenceStack note={note.id} space={share.space} onOpen={() => ctx.open(note.id)} />}
       {ctx.available && !removed && (
-        <button type="button" className={cn("share-btn", share && "is-shared")} onClick={() => ctx.open(note.id)} title={share ? "Shared. See who has access" : "Share with people"} aria-label={share ? "Shared. See who has access" : "Share"}>
+        <button type="button" className={cn("share-btn", share && "is-shared")} onClick={() => ctx.open(note.id)} title={share ? t("notes.share.sharedTooltip") : t("notes.share.shareTooltip")} aria-label={share ? t("notes.share.sharedTooltip") : t("notes.share.share")}>
           {/* Like Notion: a lock while it's only yours, people once someone else has it. */}
           {share ? <Users className="size-3.5" /> : <Lock className="size-3.5" />}
-          <span>Share</span>
+          <span>{t("notes.share.share")}</span>
         </button>
       )}
     </>
@@ -139,7 +159,12 @@ export function ShareBits({ note }: { note: { id: string; share?: NoteShare } })
 // ---------------------------------------------------------------- who's here
 
 /** "editing Agora", "in Tarefas": where someone is, from the note they have open. */
-const where = (p: SharePerson, here: boolean) => (here ? `${p.typing ? "editing" : "on"} ${p.title?.trim() || "this page"}` : p.title != null ? `in ${p.title.trim() || "Untitled"}` : "in this folder");
+const where = (p: SharePerson, here: boolean) =>
+  here
+    ? t(p.typing ? "notes.share.presence.editing" : "notes.share.presence.onPage", { title: p.title?.trim() || t("notes.share.presence.thisPage") })
+    : p.title != null
+      ? t("notes.share.presence.inPage", { title: p.title.trim() || t("notes.untitled.page") })
+      : t("notes.share.presence.inFolder");
 
 /** A ticking clock for "2 min ago" labels: re-renders every 30 s. */
 function useNow(ms = 30_000) {
@@ -165,6 +190,7 @@ function Face({ p, size = 24, ring }: { p: { name: string | null; email: string 
  * a green dot for online. Hover says where each is; a click opens the Share dialog.
  */
 export function PresenceStack({ note, space, onOpen }: { note: string; space: string; onOpen(): void }) {
+  const { t, fmtNumber } = useI18n();
   const ctx = useContext(ShareCtx);
   useNow();
   const people = peopleIn((ctx?.people ?? []).filter((p) => p.space === space)).map((p) => ({ ...p, here: p.note === note }));
@@ -173,7 +199,7 @@ export function PresenceStack({ note, space, onOpen }: { note: string; space: st
   const more = people.length - shown.length;
   const line = (p: SharePerson) => `${presenceLabel(p)} · ${where(p, p.here)} · ${ago(p.at)}`;
   return (
-    <button type="button" className="presence-stack" onClick={onOpen} aria-label={`${people.length === 1 ? "1 person" : `${people.length} people`} here: ${people.map(line).join("; ")}`} title={people.map(line).join("\n")}>
+    <button type="button" className="presence-stack" onClick={onOpen} aria-label={t("notes.share.presence.peopleHereAria", { count: people.length, n: fmtNumber(people.length), list: people.map(line).join("; ") })} title={people.map(line).join("\n")}>
       {shown.map((p) => (
         <span key={p.accountId} className="presence-stack-item" data-person={presenceLabel(p)}>
           <Face p={p} ring={p.here} />
@@ -187,11 +213,12 @@ export function PresenceStack({ note, space, onOpen }: { note: string; space: st
 
 /** A small dot in a person's color on a tree row whose page someone else has open. */
 export function PresenceDots({ note }: { note: string }) {
+  const { t } = useI18n();
   const ctx = useContext(ShareCtx);
   const on = peopleIn((ctx?.people ?? []).filter((p) => p.note === note));
   if (!on.length) return null;
   return (
-    <span className="presence-dots" title={on.map((p) => `${presenceLabel(p)} is here`).join("\n")} aria-label={on.map((p) => `${presenceLabel(p)} is here`).join(", ")}>
+    <span className="presence-dots" title={on.map((p) => t("notes.share.presence.isHere", { name: presenceLabel(p) })).join("\n")} aria-label={on.map((p) => t("notes.share.presence.isHere", { name: presenceLabel(p) })).join(", ")}>
       {on.slice(0, 3).map((p) => <span key={p.accountId} className="presence-dot" style={{ "--who": p.color } as React.CSSProperties} />)}
     </span>
   );
@@ -199,25 +226,27 @@ export function PresenceDots({ note }: { note: string }) {
 
 /** "Edited by Victor · 3 min ago", when the last change to this note came from someone else. */
 export function EditedBy({ note }: { note: { id: string; share?: NoteShare } }) {
+  const { t } = useI18n();
   const ctx = useContext(ShareCtx);
   const now = useNow();
   const le = (ctx?.shareOf(note.id) ?? note.share)?.lastEdit;
   if (!le || le.you) return null;
   const who = personName({ name: le.name, email: le.email });
-  const when = ago(le.at, now);
-  return <span className="note-edited-by" title={fmtDateTime(le.at)}><span className="note-edited-by-lead">Edited by </span>{who} · {when === "now" ? "just now" : when}</span>;
+  const when = ago(le.at, now, { justNow: true });
+  return <span className="note-edited-by" title={fmtDateTime(le.at)}><span className="note-edited-by-lead">{t("notes.share.editedByLead")} </span>{who} · {when}</span>;
 }
 
 // ---------------------------------------------------------------- invites to you
 
 /** Waiting for a key on this device: the text the UI shows, with nothing to click. */
-export const WAITING_KEY = "Getting the key from another device…";
+export const waitingKeyText = () => t("notes.share.waitingKey");
 
 /**
  * Invites to accept, and shared folders this device can't open yet (joined on another device, or accepted before a key
  * reached this one): those just say they're getting the key.
  */
 export function ShareInvites({ invites, waiting = [], onAccept, onDecline }: { invites: ShareInvite[]; waiting?: LocalSpace[]; onAccept(i: ShareInvite): Promise<void>; onDecline(i: ShareInvite): Promise<void> }) {
+  const { t } = useI18n();
   const [busy, setBusy] = useState<string | null>(null);
   if (!invites.length && !waiting.length) return null;
   const run = async (i: ShareInvite, f: (i: ShareInvite) => Promise<void>) => {
@@ -230,30 +259,37 @@ export function ShareInvites({ invites, waiting = [], onAccept, onDecline }: { i
       setBusy(null);
     }
   };
+  const waitingLabel = waitingKeyText();
   return (
-    <div className="share-invites" role="region" aria-label="Shared with you">
+    <div className="share-invites" role="region" aria-label={t("notes.share.invitesAria")}>
       {invites.map((i) => (
         <div key={i.memberId} className="share-invite">
           <div className="share-invite-text">
             <Users className="share-invite-icon" aria-hidden />
             <p>
-              <strong>{personName(i.owner)}</strong> shared <strong>{i.name?.trim() || "a folder"}</strong> with you
-              <span className="share-invite-role"> · {ROLE_LABEL[i.role]}</span>
+              {renderSlots(t("notes.share.inviteText", { owner: "\0owner\0", name: "\0name\0" }), {
+                owner: <strong>{personName(i.owner)}</strong>,
+                name: <strong>{i.name?.trim() || t("notes.share.aFolder")}</strong>,
+              })}
+              <span className="share-invite-role"> · {roleLabel(i.role)}</span>
             </p>
           </div>
           <div className="share-invite-acts">
-            <button type="button" disabled={busy === i.memberId} onClick={() => void run(i, onDecline)} className="share-quiet">Decline</button>
-            <button type="button" disabled={busy === i.memberId} onClick={() => void run(i, onAccept)} className="lib-primary share-accept">Accept</button>
+            <button type="button" disabled={busy === i.memberId} onClick={() => void run(i, onDecline)} className="share-quiet">{t("notes.share.decline")}</button>
+            <button type="button" disabled={busy === i.memberId} onClick={() => void run(i, onAccept)} className="lib-primary share-accept">{t("notes.share.accept")}</button>
           </div>
         </div>
       ))}
       {waiting.map((s) => (
-        <div key={s.id} className="share-invite is-waiting" title={WAITING_KEY}>
+        <div key={s.id} className="share-invite is-waiting" title={waitingLabel}>
           <div className="share-invite-text">
             <Users className="share-invite-icon" aria-hidden />
             <p>
-              <strong>{personName(s.owner)}</strong> shared <strong>{s.name?.trim() || "a folder"}</strong> with you
-              <span className="share-invite-role"> · {WAITING_KEY}</span>
+              {renderSlots(t("notes.share.inviteText", { owner: "\0owner\0", name: "\0name\0" }), {
+                owner: <strong>{personName(s.owner)}</strong>,
+                name: <strong>{s.name?.trim() || t("notes.share.aFolder")}</strong>,
+              })}
+              <span className="share-invite-role"> · {waitingLabel}</span>
             </p>
           </div>
         </div>
@@ -267,17 +303,18 @@ export function ShareInvites({ invites, waiting = [], onAccept, onDecline }: { i
 type SpaceDetail = LocalSpace & { members: ShareMember[] };
 
 function RolePicker({ value, onPick, children, align = "end" }: { value: "edit" | "view"; onPick(r: "edit" | "view"): void; children?: React.ReactNode; align?: "start" | "end" }) {
+  useI18n();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button type="button" className="share-role">
-          {ROLE_LABEL[value]} <ChevronDown className="size-3.5 opacity-60" />
+          {roleLabel(value)} <ChevronDown className="size-3.5 opacity-60" />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align={align} className="w-44">
         {(["edit", "view"] as const).map((r) => (
           <DropdownMenuItem key={r} onSelect={() => onPick(r)}>
-            <Check className={cn("size-4", value !== r && "opacity-0")} /> {ROLE_LABEL[r]}
+            <Check className={cn("size-4", value !== r && "opacity-0")} /> {roleLabel(r)}
           </DropdownMenuItem>
         ))}
         {children}
@@ -287,21 +324,23 @@ function RolePicker({ value, onPick, children, align = "end" }: { value: "edit" 
 }
 
 type Act = ShareActivity["members"][number];
-const justNow = (s: string) => (s === "now" ? "just now" : s);
 
 /** "Online · in Agora", "Last active 5 min ago", "Never"; then "23 edits this week · last edit 2 h ago". */
 function presenceLines(m: ShareMember, act: Act | undefined, on: SharePerson | undefined, now: number): { status: React.ReactNode; edits: string | null } {
   const status = on ? (
-    <><span className="presence-online is-inline" aria-hidden /> Online · {where(on, false).replace(/^in /, "in ")}</>
-  ) : act?.lastSeen ? `Last active ${justNow(ago(act.lastSeen, now))}` : "Never";
+    <><span className="presence-online is-inline" aria-hidden /> {t("notes.share.presence.onlineIn", { where: where(on, false) })}</>
+  ) : act?.lastSeen ? t("notes.share.presence.lastActive", { when: ago(act.lastSeen, now, { justNow: true }) }) : t("notes.share.presence.never");
   if (!act) return { status, edits: null };
-  const week = `${act.edits7d} edit${act.edits7d === 1 ? "" : "s"} this week`;
-  return { status, edits: act.lastEdit ? `${week} · last edit ${justNow(ago(act.lastEdit, now))}` : week };
+  const edits = act.lastEdit
+    ? t("notes.share.activity.editsWithLast", { count: act.edits7d, n: fmtNumber(act.edits7d), when: ago(act.lastEdit, now, { justNow: true }) })
+    : t("notes.share.activity.editsThisWeek", { count: act.edits7d, n: fmtNumber(act.edits7d) });
+  return { status, edits };
 }
 
 function Person({ m, me, onRole, onRemove, onLeave, owner, act, on, now }: { m: ShareMember; me: boolean; owner: boolean; onRole(r: "edit" | "view"): void; onRemove(): void; onLeave(): void; act?: Act; on?: SharePerson; now: number }) {
+  const { t, fmtNumber } = useI18n();
   const avatar = useAvatar();
-  const name = me ? `${personName(m)} (you)` : m.status === "invited" ? m.email : personName(m);
+  const name = me ? t("notes.share.youSuffix", { name: personName(m) }) : m.status === "invited" ? m.email : personName(m);
   const lines = m.status === "active" && !me ? presenceLines(m, act, on, now) : null;
   return (
     <li className={cn("share-person", m.status === "invited" && "is-invited")}>
@@ -314,27 +353,27 @@ function Person({ m, me, onRole, onRemove, onLeave, owner, act, on, now }: { m: 
             {lines.edits && <span className="share-person-sub">{lines.edits}</span>}
           </>
         ) : (
-          <span className="share-person-sub">{m.status === "invited" ? "Invited, hasn't accepted yet" : me && act ? `${act.edits7d} edit${act.edits7d === 1 ? "" : "s"} this week` : m.email}</span>
+          <span className="share-person-sub">{m.status === "invited" ? t("notes.share.invitedPending") : me && act ? t("notes.share.activity.editsThisWeek", { count: act.edits7d, n: fmtNumber(act.edits7d) }) : m.email}</span>
         )}
       </div>
       {m.role === "owner" ? (
-        <span className="share-person-role">Owner</span>
+        <span className="share-person-role">{t("notes.share.role.owner")}</span>
       ) : owner ? (
         <RolePicker value={m.role} onPick={onRole}>
           <DropdownMenuSeparator />
-          <DropdownMenuItem variant="destructive" onSelect={onRemove}>{m.status === "invited" ? "Cancel invite" : "Remove"}</DropdownMenuItem>
+          <DropdownMenuItem variant="destructive" onSelect={onRemove}>{m.status === "invited" ? t("notes.share.cancelInvite") : t("notes.share.remove")}</DropdownMenuItem>
         </RolePicker>
       ) : me ? (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button type="button" className="share-role">{ROLE_LABEL[m.role]} <ChevronDown className="size-3.5 opacity-60" /></button>
+            <button type="button" className="share-role">{roleLabel(m.role)} <ChevronDown className="size-3.5 opacity-60" /></button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-44">
-            <DropdownMenuItem variant="destructive" onSelect={onLeave}>Leave</DropdownMenuItem>
+            <DropdownMenuItem variant="destructive" onSelect={onLeave}>{t("notes.share.leave")}</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       ) : (
-        <span className="share-person-role">{ROLE_LABEL[m.role]}</span>
+        <span className="share-person-role">{roleLabel(m.role)}</span>
       )}
     </li>
   );
@@ -344,6 +383,7 @@ const ORDER: Record<ShareRole, number> = { owner: 0, edit: 1, view: 2 };
 
 /** Activity, collapsed by default: a 14-day bar strip per person in their color, with their total edits. */
 function ActivityStrip({ activity, members, myEmail }: { activity: ShareActivity; members: ShareMember[]; myEmail: string | null }) {
+  const { t, fmtNumber } = useI18n();
   const [open, setOpen] = useState(false);
   const rows = useMemo(() => activity.members.map((a) => ({ a, m: members.find((m) => m.id === a.memberId), days: activity.days.map((d) => d.edits[a.accountId] ?? 0) })), [activity, members]);
   const top = Math.max(1, ...rows.flatMap((r) => r.days));
@@ -354,28 +394,28 @@ function ActivityStrip({ activity, members, myEmail }: { activity: ShareActivity
     <div className="share-activity">
       <button type="button" className="share-activity-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
         <ChevronDown className={cn("size-3.5 transition-transform duration-150", !open && "-rotate-90")} />
-        Activity <span className="share-activity-sum">{total} edit{total === 1 ? "" : "s"} in 14 days</span>
+        {t("notes.share.activity.heading")} <span className="share-activity-sum">{t("notes.share.activity.editsIn14Days", { count: total, n: fmtNumber(total) })}</span>
       </button>
       {open && (
         <ul className="share-activity-list">
           {rows.map(({ a, m, days }) => {
             const n = days.reduce((x, y) => x + y, 0);
-            const who = m ? (myEmail && m.email.toLowerCase() === myEmail ? `${personName(m)} (you)` : personName(m)) : personName(a);
+            const who = m ? (myEmail && m.email.toLowerCase() === myEmail ? t("notes.share.youSuffix", { name: personName(m) }) : personName(m)) : personName(a);
             return (
               <li key={a.memberId} className="share-activity-row">
                 <span className="share-activity-name">{who}</span>
                 {/* Widths in percent and heights in pixels: the strip fills the row at any width without stretching. */}
-                <svg className="share-activity-bars" height={H} role="img" aria-label={`${who}: ${n} edit${n === 1 ? "" : "s"} in 14 days`}>
+                <svg className="share-activity-bars" height={H} role="img" aria-label={t("notes.share.activity.memberAria", { name: who, count: n, n: fmtNumber(n) })}>
                   {days.map((v, i) => {
                     const h = v ? Math.max(8, Math.round((v / top) * H)) : 3;
-                    return <rect key={i} x={`${i * slot + slot * 0.12}%`} y={H - h} width={`${slot * 0.76}%`} height={h} rx={2} fill={v ? a.color : undefined} className={v ? undefined : "share-activity-zero"}><title>{`${activity.days[i].day}: ${v} edit${v === 1 ? "" : "s"}`}</title></rect>;
+                    return <rect key={i} x={`${i * slot + slot * 0.12}%`} y={H - h} width={`${slot * 0.76}%`} height={h} rx={2} fill={v ? a.color : undefined} className={v ? undefined : "share-activity-zero"}><title>{t("notes.share.activity.dayTooltip", { day: activity.days[i].day, count: v, n: fmtNumber(v) })}</title></rect>;
                   })}
                 </svg>
-                <span className="share-activity-n">{a.editsTotal}</span>
+                <span className="share-activity-n">{fmtNumber(a.editsTotal)}</span>
               </li>
             );
           })}
-          <li className="share-activity-axis" aria-hidden><span><span>2 weeks ago</span><span>today</span></span></li>
+          <li className="share-activity-axis" aria-hidden><span><span>{t("notes.share.activity.twoWeeksAgo")}</span><span>{t("notes.share.activity.today")}</span></span></li>
         </ul>
       )}
     </div>
@@ -391,6 +431,7 @@ export function ShareDialog({ noteId, noteTitle, status, onClose, onChanged }: {
   /** Something about who has access changed: read the tree and the status again. */
   onChanged(): void;
 }) {
+  const { t } = useI18n();
   const open = noteId !== null;
   const [space, setSpace] = useState<SpaceDetail | null | undefined>(undefined);
   const [emails, setEmails] = useState("");
@@ -464,8 +505,8 @@ export function ShareDialog({ noteId, noteTitle, status, onClose, onChanged }: {
     const list = emails.split(/[\s,;]+/).map((s) => s.trim().toLowerCase()).filter(Boolean);
     if (!list.length) return void input.current?.focus();
     const bad = list.find((x) => !looksLikeEmail(x));
-    if (bad) return setError(`“${bad}” doesn't look like an email address.`, { field: true });
-    if (myEmail && list.includes(myEmail)) return setError("That's you. You already have access.", { field: true });
+    if (bad) return setError(t("notes.share.error.badEmail", { email: bad }), { field: true });
+    if (myEmail && list.includes(myEmail)) return setError(t("notes.share.error.selfInvite"), { field: true });
     setBusy(true);
     setError(null);
     try {
@@ -515,23 +556,29 @@ export function ShareDialog({ noteId, noteTitle, status, onClose, onChanged }: {
         }}
       >
         <DialogTitle className="share-title">
-          Share{name ? <> “<span className="share-title-name">{name.trim() || "Untitled"}</span>”</> : null}
+          {name
+            ? renderSlots(t("notes.share.dialogTitleNamed", { name: "\0name\0" }), {
+                name: <span className="share-title-name">{name.trim() || t("notes.untitled.page")}</span>,
+              })
+            : t("notes.share.share")}
         </DialogTitle>
         {!signedIn ? (
           <div className="share-signin">
-            <DialogDescription className="text-[13.5px]">Sign in to your Etude account to share. The people you invite sign in with theirs.</DialogDescription>
-            <button type="button" className="lib-primary share-primary" onClick={() => (onClose(), navigate("/settings#account"))}>Open Settings → Account</button>
+            <DialogDescription className="text-[13.5px]">{t("notes.share.signInDesc")}</DialogDescription>
+            <button type="button" className="lib-primary share-primary" onClick={() => (onClose(), navigate("/settings#account"))}>{t("notes.share.openSettingsAccount")}</button>
           </div>
         ) : (
           <>
             <DialogDescription className="share-desc">
               {removed
-                ? "You no longer have access to this. The copy on your device stays, and you can keep it or delete it."
+                ? t("notes.share.removedDesc")
                 : space && space.rootId !== noteId
-                  ? `This is inside “${space.name?.trim() || "a shared folder"}”, shared by ${space.role === "owner" ? "you" : personName(space.owner)}. Everyone there sees it.`
+                  ? space.role === "owner"
+                    ? t("notes.share.insideFolderByYou", { folder: space.name?.trim() || t("notes.share.aSharedFolder") })
+                    : t("notes.share.insideFolderByOther", { folder: space.name?.trim() || t("notes.share.aSharedFolder"), owner: personName(space.owner) })
                   : myRole === "view"
-                    ? `${personName(space!.owner)} shared this with you. You can read it; only editors can change it.`
-                    : "Invite people by email. It shows up in their Notebook."}
+                    ? t("notes.share.viewOnlyDesc", { owner: personName(space!.owner) })
+                    : t("notes.share.inviteDesc")}
             </DialogDescription>
             {canInvite && (
               <form
@@ -549,8 +596,8 @@ export function ShareDialog({ noteId, noteTitle, status, onClose, onChanged }: {
                   inputMode="email"
                   value={emails}
                   onChange={(e) => (setEmails(e.target.value), error && setError(null))}
-                  placeholder="Add people by email"
-                  aria-label="Email addresses"
+                  placeholder={t("notes.share.emailPlaceholder")}
+                  aria-label={t("notes.share.emailAria")}
                   spellCheck={false}
                   autoComplete="email"
                   autoCapitalize="off"
@@ -558,7 +605,7 @@ export function ShareDialog({ noteId, noteTitle, status, onClose, onChanged }: {
                 />
                 <div className="share-invite-ctl">
                   <RolePicker value={role} onPick={setRole} />
-                  <button type="submit" disabled={busy || !emails.trim()} className="lib-primary share-primary">{busy && emails.trim() ? "Inviting…" : "Invite"}</button>
+                  <button type="submit" disabled={busy || !emails.trim()} className="lib-primary share-primary">{busy && emails.trim() ? t("notes.share.inviting") : t("notes.share.invite")}</button>
                 </div>
               </form>
             )}
@@ -568,19 +615,19 @@ export function ShareDialog({ noteId, noteTitle, status, onClose, onChanged }: {
                 {needsSync && (
                   <>
                     {" "}
-                    <button type="button" className="share-inline-link" onClick={() => (onClose(), navigate("/settings#sync"))}>Set up Sync</button>
+                    <button type="button" className="share-inline-link" onClick={() => (onClose(), navigate("/settings#sync"))}>{t("notes.share.setUpSync")}</button>
                   </>
                 )}
               </p>
             )}
-            {space?.waitingKey && !error && <p className="share-warn">{WAITING_KEY}</p>}
-            {space?.error && !error && <p className="share-warn">Last sync didn't finish: {space.error}</p>}
+            {space?.waitingKey && !error && <p className="share-warn">{waitingKeyText()}</p>}
+            {space?.error && !error && <p className="share-warn">{t("notes.share.lastSyncError", { error: space.error })}</p>}
             <div className="share-people">
-              <div className="share-label">People with access</div>
+              <div className="share-label">{t("notes.share.peopleWithAccess")}</div>
               {space === undefined ? (
-                <p className="share-empty">Looking…</p>
+                <p className="share-empty">{t("notes.share.looking")}</p>
               ) : !space ? (
-                <p className="share-empty">Only you. Invite someone to start sharing.</p>
+                <p className="share-empty">{t("notes.share.onlyYou")}</p>
               ) : (
                 <ul>
                   {members.map((m) => (
@@ -603,10 +650,10 @@ export function ShareDialog({ noteId, noteTitle, status, onClose, onChanged }: {
             {space && activity && activity.days.length > 0 && <ActivityStrip activity={activity} members={members} myEmail={myEmail} />}
             <div className="share-foot">
               {confirm ? (
-                <div className="share-confirm" role="alertdialog" aria-label={confirm === "stop" ? "Stop sharing" : "Leave"}>
-                  <p>{confirm === "stop" ? "Stop sharing with everyone? Your copy stays here as a private note; theirs stops updating." : "Leave this share? Your copy stays here as a private note and stops updating."}</p>
+                <div className="share-confirm" role="alertdialog" aria-label={confirm === "stop" ? t("notes.share.stopSharing") : t("notes.share.leave")}>
+                  <p>{confirm === "stop" ? t("notes.share.confirmStopDesc") : t("notes.share.confirmLeaveDesc")}</p>
                   <div className="flex justify-end gap-2">
-                    <button type="button" className="share-quiet" onClick={() => setConfirm(null)} autoFocus>Cancel</button>
+                    <button type="button" className="share-quiet" onClick={() => setConfirm(null)} autoFocus>{t("notes.common.cancel")}</button>
                     <button
                       type="button"
                       disabled={busy}
@@ -615,11 +662,11 @@ export function ShareDialog({ noteId, noteTitle, status, onClose, onChanged }: {
                         space &&
                         void act(
                           () => (confirm === "stop" ? shareApi.stop(space.id) : shareApi.leave(space.id)),
-                          () => (setConfirm(null), toast(confirm === "stop" ? "Stopped sharing. It's a private note again." : "You left. Your copy is a private note now.")),
+                          () => (setConfirm(null), toast(confirm === "stop" ? t("notes.share.stoppedToast") : t("notes.share.leftToast"))),
                         )
                       }
                     >
-                      {confirm === "stop" ? "Stop sharing" : "Leave"}
+                      {confirm === "stop" ? t("notes.share.stopSharing") : t("notes.share.leave")}
                     </button>
                   </div>
                 </div>
@@ -627,12 +674,12 @@ export function ShareDialog({ noteId, noteTitle, status, onClose, onChanged }: {
                 <>
                   <p className="share-lock">
                     <Lock className="size-3.5 shrink-0" />
-                    <span>End-to-end encrypted. Only the people here can read it, on their own devices.</span>
+                    <span>{t("notes.share.encryptedNote")}</span>
                   </p>
                   {space && !removed && (isOwner ? (
-                    <button type="button" className="share-link-danger" onClick={() => setConfirm("stop")}>Stop sharing</button>
+                    <button type="button" className="share-link-danger" onClick={() => setConfirm("stop")}>{t("notes.share.stopSharing")}</button>
                   ) : (
-                    <button type="button" className="share-link-danger" onClick={() => setConfirm("leave")}>Leave</button>
+                    <button type="button" className="share-link-danger" onClick={() => setConfirm("leave")}>{t("notes.share.leave")}</button>
                   ))}
                 </>
               )}

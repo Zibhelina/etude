@@ -16,6 +16,7 @@ import { RESIZE_ATTRS, useResizable } from "./note-resize";
 import { cn } from "@/lib/utils";
 import { cssZoom, useOwnZoom, zoomKey, type Anchor } from "@/lib/pane-zoom";
 import { connectMidi, subscribeMidi } from "@/lib/midi";
+import { t as tr, useI18n } from "@/lib/i18n";
 
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
@@ -118,7 +119,9 @@ function useFrameDoc(html: string, key: number, head = "") {
  * Your own HTML running sandboxed, as tall as its content (or `height` when set). Used by the HTML block and by
  * web files, through a portal and open full. `run` restarts it from the beginning.
  */
-export function HtmlFrame({ html, run = 0, height, title = "Web file", className, minHeight = 40, head, onMessage, onSize, style }: { html: string; run?: number; height?: number | null; title?: string; className?: string; minHeight?: number; /** Extra markup for the frame's head (a host's own bridge script). */ head?: string; /** Anything else the frame posts with `etudeEmbed: 1`. */ onMessage?(data: Record<string, unknown>): void; /** Each size the frame reports. */ onSize?(size: FrameSize): void; /** Laid over the frame's own size. */ style?: CSSProperties }) {
+export function HtmlFrame({ html, run = 0, height, title, className, minHeight = 40, head, onMessage, onSize, style }: { html: string; run?: number; height?: number | null; title?: string; className?: string; minHeight?: number; /** Extra markup for the frame's head (a host's own bridge script). */ head?: string; /** Anything else the frame posts with `etudeEmbed: 1`. */ onMessage?(data: Record<string, unknown>): void; /** Each size the frame reports. */ onSize?(size: FrameSize): void; /** Laid over the frame's own size. */ style?: CSSProperties }) {
+  const { t } = useI18n();
+  const frameTitle = title ?? t("notes.editor.portal.defaultTitle");
   const scheme = useScheme();
   const [h, setH] = useState(160);
   const frame = useRef<HTMLIFrameElement>(null);
@@ -164,9 +167,9 @@ export function HtmlFrame({ html, run = 0, height, title = "Web file", className
     };
   }, [minHeight]);
   return doc ? (
-    <iframe key={`${doc.src ?? ""}${run}`} ref={frame} onLoad={pushTheme} sandbox="allow-scripts allow-pointer-lock" src={doc.src} srcDoc={doc.srcDoc} title={title} className={cn("note-embed-frame note-cards-frame", className)} style={{ height: height ?? h, colorScheme: scheme, ...style }} />
+    <iframe key={`${doc.src ?? ""}${run}`} ref={frame} onLoad={pushTheme} sandbox="allow-scripts allow-pointer-lock" src={doc.src} srcDoc={doc.srcDoc} title={frameTitle} className={cn("note-embed-frame note-cards-frame", className)} style={{ height: height ?? h, colorScheme: scheme, ...style }} />
   ) : (
-    <div className="px-4 py-3 text-[13px] text-muted-foreground">Loading…</div>
+    <div className="px-4 py-3 text-[13px] text-muted-foreground">{t("notes.editor.common.loading")}</div>
   );
 }
 
@@ -259,8 +262,9 @@ export type WidgetRoom = ReturnType<typeof useWidgetRoom>;
 
 /** The full screen button for a widget block's toolbar. */
 export function FullButton({ room }: { room: WidgetRoom }) {
+  const { t } = useI18n();
   return (
-    <button type="button" onClick={room.toggle} className="note-cards-btn" title={room.full ? "Back into the page (Esc)" : "Full screen"} aria-label={room.full ? "Back into the page" : "Full screen"}>
+    <button type="button" onClick={room.toggle} className="note-cards-btn" title={room.full ? t("notes.editor.common.backIntoPageEsc", { key: "Esc" }) : t("notes.editor.common.fullScreen")} aria-label={room.full ? t("notes.editor.common.backIntoPage") : t("notes.editor.common.fullScreen")}>
       {room.full ? <Minimize2 className="size-3.5" /> : <Maximize2 className="size-3.5" />}
     </button>
   );
@@ -269,6 +273,7 @@ export function FullButton({ room }: { room: WidgetRoom }) {
 /** A widget's frame in its block: live, as a picture with ▶, or filling the screen. `height` is one the block was
  * given (the resize handle). */
 export function WidgetFrame({ room, html, run, height, title }: { room: WidgetRoom; html: string; run: number; height?: number | null; title: string }) {
+  const { t, fmtNumber } = useI18n();
   const natural = height ?? room.height;
   // Full screen keeps the widget off the screen's edges: 16 px on a phone, up to 48 on a big screen.
   const pad = room.full ? Math.round(Math.max(16, Math.min(48, room.boxW * 0.03))) : 0;
@@ -290,11 +295,11 @@ export function WidgetFrame({ room, html, run, height, title }: { room: WidgetRo
       <HtmlFrame html={html} run={run} height={height} title={title} onSize={room.onSize} style={style} />
       {room.thumb && (
         <div className="note-widget-thumb" contentEditable={false}>
-          <button type="button" className="note-widget-play" onClick={room.toggle} title={`Open ${title} full screen`} aria-label={`Open ${title} full screen`}>
+          <button type="button" className="note-widget-play" onClick={room.toggle} title={t("notes.editor.embed.openFullScreen", { title })} aria-label={t("notes.editor.embed.openFullScreen", { title })}>
             <Play className="size-5" fill="currentColor" />
           </button>
-          <button type="button" className="note-widget-here" onClick={room.showHere} title={`It needs ${Math.round(room.need)} px; this page has ${Math.round(room.boxW)}`}>
-            Show it here
+          <button type="button" className="note-widget-here" onClick={room.showHere} title={t("notes.editor.embed.showHereTitle", { needed: fmtNumber(Math.round(room.need)), available: fmtNumber(Math.round(room.boxW)) })}>
+            {t("notes.editor.embed.showHere")}
           </button>
         </div>
       )}
@@ -303,6 +308,7 @@ export function WidgetFrame({ room, html, run, height, title }: { room: WidgetRo
 }
 
 function HtmlView({ node, updateAttributes, deleteNode, selected, editor }: NodeViewProps) {
+  const { t } = useI18n();
   const editable = editor.isEditable;
   const saved = String(node.attrs.html ?? "");
   const [editing, setEditing] = useState(() => editable && !saved.trim());
@@ -334,12 +340,12 @@ function HtmlView({ node, updateAttributes, deleteNode, selected, editor }: Node
           <span className="truncate">HTML</span>
         </span>
         <span className="flex shrink-0 items-center gap-0.5">
-          <button type="button" onClick={() => setRun((r) => r + 1)} className="note-cards-btn" title="Run it again from the start">
+          <button type="button" onClick={() => setRun((r) => r + 1)} className="note-cards-btn" title={t("notes.editor.embed.runAgainTitle")}>
             <RotateCw className="size-3.5" />
           </button>
           <FullButton room={room} />
-          {editable && <button type="button" onClick={() => setEditing((x) => !x)} className="note-cards-btn">{editing ? "Done" : "Edit"}</button>}
-          {editable && <button type="button" onClick={() => deleteNode()} className="note-cards-btn" title="Remove">✕</button>}
+          {editable && <button type="button" onClick={() => setEditing((x) => !x)} className="note-cards-btn">{editing ? t("notes.editor.common.done") : t("notes.editor.common.edit")}</button>}
+          {editable && <button type="button" onClick={() => deleteNode()} className="note-cards-btn" title={t("notes.editor.common.remove")}>✕</button>}
         </span>
       </div>
       {editing && editable && (
@@ -347,7 +353,7 @@ function HtmlView({ node, updateAttributes, deleteNode, selected, editor }: Node
           <AnyCodeEditor value={draft} onChange={setDraft} language="html" minLines={8} className="px-1 py-1" />
         </div>
       )}
-      <WidgetFrame room={room} html={shown} run={run} height={rs.height} title="HTML block" />
+      <WidgetFrame room={room} html={shown} run={run} height={rs.height} title={t("notes.editor.embed.htmlBlockTitle")} />
       {editable && rs.handles}
     </NodeViewWrapper>
   );
@@ -379,6 +385,7 @@ export function videoPlayer(url: string): string | null {
 }
 
 function Pick({ accept, kind, onFile, onUrl, hint }: { accept: string; kind: "video" | "document"; onFile(f: File): void; onUrl?(u: string): boolean; hint: string }) {
+  const { t } = useI18n();
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   const [url, setUrl] = useState("");
@@ -407,11 +414,11 @@ function Pick({ accept, kind, onFile, onUrl, hint }: { accept: string; kind: "vi
           className="flex gap-2"
           onSubmit={(e) => {
             e.preventDefault();
-            if (!onUrl(url)) toast.error("That isn't a YouTube or Vimeo link.");
+            if (!onUrl(url)) toast.error(t("notes.editor.embed.invalidVideoUrl"));
           }}
         >
-          <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="or paste a YouTube or Vimeo link" aria-label="Video link" className="note-cards-input" />
-          <button type="submit" disabled={!url.trim()} className="lib-raised h-9 shrink-0 rounded-[8px] px-3 text-[13px] font-[600] disabled:opacity-50">Embed</button>
+          <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder={t("notes.editor.embed.videoUrlPlaceholder")} aria-label={t("notes.editor.embed.videoUrlAria")} className="note-cards-input" />
+          <button type="submit" disabled={!url.trim()} className="lib-raised h-9 shrink-0 rounded-[8px] px-3 text-[13px] font-[600] disabled:opacity-50">{t("notes.editor.embed.embedButton")}</button>
         </form>
       )}
     </div>
@@ -419,19 +426,20 @@ function Pick({ accept, kind, onFile, onUrl, hint }: { accept: string; kind: "vi
 }
 
 async function upload(f: File, want: "video" | "document"): Promise<{ url: string; name: string } | null> {
-  const t = toast.loading(`Adding ${f.name}…`);
+  const toastId = toast.loading(tr("notes.editor.embed.addingFile", { name: f.name }));
   try {
     const m = await api.uploadMedia(f);
-    if (m.kind !== want) throw new Error(want === "video" ? "That file isn't a video." : "That file isn't a PDF.");
-    toast.dismiss(t);
+    if (m.kind !== want) throw new Error(want === "video" ? tr("notes.editor.embed.notVideoError") : tr("notes.editor.embed.notPdfError"));
+    toast.dismiss(toastId);
     return { url: m.url, name: f.name };
   } catch (e) {
-    toast.error(`Couldn't add ${f.name}: ${(e as Error).message}`, { id: t });
+    toast.error(tr("notes.editor.common.addFileError", { name: f.name, error: (e as Error).message }), { id: toastId });
     return null;
   }
 }
 
 function VideoView({ node, updateAttributes, deleteNode, selected, editor }: NodeViewProps) {
+  const { t } = useI18n();
   const editable = editor.isEditable;
   const src = (node.attrs.src as string | null) ?? null;
   const player = src ? videoPlayer(src) : null;
@@ -444,14 +452,14 @@ function VideoView({ node, updateAttributes, deleteNode, selected, editor }: Nod
       {!src ? (
         <>
           <div className="note-embed-head" contentEditable={false}>
-            <span className="flex items-center gap-2"><Film className="size-3.5" /> Video</span>
-            {editable && <button type="button" onClick={() => deleteNode()} className="note-cards-btn" title="Remove">✕</button>}
+            <span className="flex items-center gap-2"><Film className="size-3.5" /> {t("notes.editor.embed.video")}</span>
+            {editable && <button type="button" onClick={() => deleteNode()} className="note-cards-btn" title={t("notes.editor.common.remove")}>✕</button>}
           </div>
           {editable ? (
             <Pick
               accept="video/*"
               kind="video"
-              hint="Drop a video file, or click to pick one"
+              hint={t("notes.editor.embed.dropVideoHint")}
               onFile={async (f) => {
                 const m = await upload(f, "video");
                 if (m && editor.isEditable && !editor.isDestroyed) updateAttributes({ src: m.url });
@@ -463,12 +471,12 @@ function VideoView({ node, updateAttributes, deleteNode, selected, editor }: Nod
               }}
             />
           ) : (
-            <div className="px-4 py-3 text-[13px] text-muted-foreground" contentEditable={false}>No video.</div>
+            <div className="px-4 py-3 text-[13px] text-muted-foreground" contentEditable={false}>{t("notes.editor.embed.noVideo")}</div>
           )}
         </>
       ) : player ? (
         <div className="note-yt" contentEditable={false}>
-          <iframe src={player} title="Video" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
+          <iframe src={player} title={t("notes.editor.embed.video")} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
         </div>
       ) : (
         <video src={local} controls preload="metadata" className="note-video" contentEditable={false} />
@@ -581,9 +589,10 @@ function PdfPage({ doc, n, scale, pdfjs, ratio, base = 612 }: { doc: any; n: num
 }
 
 function PdfView({ node, updateAttributes, deleteNode, selected, editor }: NodeViewProps) {
+  const { t, fmtPercent } = useI18n();
   const editable = editor.isEditable;
   const src = (node.attrs.src as string | null) ?? null;
-  const name = String(node.attrs.name ?? "Document.pdf");
+  const name = String(node.attrs.name ?? t("notes.editor.pdf.defaultFilename"));
   const url = useEtudeSrc(src);
   const rs = useResizable(node.attrs, (a) => editable && updateAttributes(a));
   const scroller = useRef<HTMLDivElement>(null);
@@ -635,19 +644,19 @@ function PdfView({ node, updateAttributes, deleteNode, selected, editor }: NodeV
       <div className="note-embed-head" contentEditable={false}>
         <span className="flex min-w-0 items-center gap-2">
           <FileText className="size-3.5 shrink-0" />
-          <span className="truncate">{src ? name : "PDF"}</span>
+          <span className="truncate">{src ? name : t("notes.editor.pdf.label")}</span>
           {pdf && <span className="shrink-0 font-normal tabular-nums">{at} / {pdf.doc.numPages}</span>}
         </span>
         <span className="note-pdf-bar shrink-0">
           {pdf && (
             <>
-              <button type="button" className="note-cards-btn" onClick={() => setZoom((z) => Math.max(0.5, +(z - 0.25).toFixed(2)))} title="Zoom out"><Minus className="size-3.5" /></button>
-              <button type="button" className="note-cards-btn tabular-nums" onClick={() => setZoom(1)} title="Fit the width">{Math.round(zoom * 100)}%</button>
-              <button type="button" className="note-cards-btn" onClick={() => setZoom((z) => Math.min(3, +(z + 0.25).toFixed(2)))} title="Zoom in"><Plus className="size-3.5" /></button>
-              {url && <a href={url} download={name} className="note-cards-btn flex items-center" title="Download"><Download className="size-3.5" /></a>}
+              <button type="button" className="note-cards-btn" onClick={() => setZoom((z) => Math.max(0.5, +(z - 0.25).toFixed(2)))} title={t("notes.editor.pdf.zoomOut")}><Minus className="size-3.5" /></button>
+              <button type="button" className="note-cards-btn tabular-nums" onClick={() => setZoom(1)} title={t("notes.editor.pdf.fitWidth")}>{fmtPercent(zoom, { maximumFractionDigits: 0 })}</button>
+              <button type="button" className="note-cards-btn" onClick={() => setZoom((z) => Math.min(3, +(z + 0.25).toFixed(2)))} title={t("notes.editor.pdf.zoomIn")}><Plus className="size-3.5" /></button>
+              {url && <a href={url} download={name} className="note-cards-btn flex items-center" title={t("notes.editor.pdf.download")}><Download className="size-3.5" /></a>}
             </>
           )}
-          {editable && <button type="button" onClick={() => deleteNode()} className="note-cards-btn" title="Remove">✕</button>}
+          {editable && <button type="button" onClick={() => deleteNode()} className="note-cards-btn" title={t("notes.editor.common.remove")}>✕</button>}
         </span>
       </div>
       {!src ? (
@@ -655,17 +664,17 @@ function PdfView({ node, updateAttributes, deleteNode, selected, editor }: NodeV
           <Pick
             accept="application/pdf,.pdf"
             kind="document"
-            hint="Drop a PDF, or click to pick one"
+            hint={t("notes.editor.pdf.dropHint")}
             onFile={async (f) => {
               const m = await upload(f, "document");
               if (m && editor.isEditable && !editor.isDestroyed) updateAttributes({ src: m.url, name: m.name });
             }}
           />
         ) : (
-          <div className="px-4 py-3 text-[13px] text-muted-foreground" contentEditable={false}>No PDF.</div>
+          <div className="px-4 py-3 text-[13px] text-muted-foreground" contentEditable={false}>{t("notes.editor.pdf.noPdf")}</div>
         )
       ) : err ? (
-        <div className="px-4 py-3 text-[13px] text-[var(--danger)]">Couldn't open this PDF: {err}</div>
+        <div className="px-4 py-3 text-[13px] text-[var(--danger)]">{t("notes.editor.pdf.openError", { error: err })}</div>
       ) : (
         <div
           ref={scroller}
@@ -679,7 +688,7 @@ function PdfView({ node, updateAttributes, deleteNode, selected, editor }: NodeV
             for (const k of kids) if (k.offsetTop + k.offsetHeight > mid) return setAt(Number(k.dataset.page));
           }}
         >
-          {pdf ? pages.map((n) => <PdfPage key={n} doc={pdf.doc} n={n} scale={scale} pdfjs={pdf.pdfjs} ratio={pdf.ratio} base={pdf.base} />) : <div className="px-4 py-3 text-[13px] text-muted-foreground">Opening…</div>}
+          {pdf ? pages.map((n) => <PdfPage key={n} doc={pdf.doc} n={n} scale={scale} pdfjs={pdf.pdfjs} ratio={pdf.ratio} base={pdf.base} />) : <div className="px-4 py-3 text-[13px] text-muted-foreground">{t("notes.editor.pdf.opening")}</div>}
         </div>
       )}
       {editable && src && rs.handles}
@@ -701,7 +710,7 @@ async function outlineOf(doc: any): Promise<Section[]> {
           if (typeof dest === "string") dest = await doc.getDestination(dest);
           if (Array.isArray(dest)) page = typeof dest[0] === "number" ? dest[0] + 1 : (await doc.getPageIndex(dest[0])) + 1;
         } catch {}
-        return { title: String(it.title ?? "").trim() || "Untitled", page, items: await walk(it.items ?? []) };
+        return { title: String(it.title ?? "").trim() || tr("notes.editor.common.untitled"), page, items: await walk(it.items ?? []) };
       }),
     );
   return walk(raw);
@@ -713,6 +722,7 @@ const flat = (xs: Section[], depth = 0, out: (Section & { depth: number })[] = [
 
 /** A page as a small picture in the side panel, drawn once it scrolls into view. */
 function PdfThumb({ doc, n, base, ratio, on, onPick }: { doc: any; n: number; base: number; ratio: number; on: boolean; onPick(n: number): void }) {
+  const { t, fmtNumber } = useI18n();
   const box = useRef<HTMLButtonElement>(null);
   const [seen, setSeen] = useState(false);
   const W = 132;
@@ -754,7 +764,7 @@ function PdfThumb({ doc, n, base, ratio, on, onPick }: { doc: any; n: number; ba
     };
   }, [seen, doc, n, base]);
   return (
-    <button ref={box} type="button" className={cn("note-pdf-thumb", on && "is-on")} onClick={() => onPick(n)} aria-label={`Page ${n}`} aria-current={on ? "page" : undefined} data-thumb={n}>
+    <button ref={box} type="button" className={cn("note-pdf-thumb", on && "is-on")} onClick={() => onPick(n)} aria-label={t("notes.editor.pdf.pageAria", { n: fmtNumber(n) })} aria-current={on ? "page" : undefined} data-thumb={n}>
       <span className="note-pdf-thumb-img" style={{ width: W, height: Math.round(W * ratio) }} />
       <span className="note-pdf-thumb-n tabular-nums">{n}</span>
     </button>
@@ -769,6 +779,7 @@ const PANEL_KEY = "etude.notes.pdfPanel";
  * sections when it has them, or its pages as pictures. Ctrl/⌘ + and − zoom, Ctrl/⌘ 0 fits the width.
  */
 export function PdfDocument({ url, name, className, controls }: { url: string | null; name: string; className?: string; controls?: HTMLElement | null }) {
+  const { t, fmtPercent } = useI18n();
   const scroller = useRef<HTMLDivElement>(null);
   const [pdf, setPdf] = useState<{ doc: any; pdfjs: Pdfjs; base: number; ratio: number } | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -901,12 +912,12 @@ export function PdfDocument({ url, name, className, controls }: { url: string | 
   };
   const bar = pdf && (
     <span className="note-pdf-ctl">
-      <button type="button" className={cn("note-cards-btn", panel && "is-on")} onClick={() => setPanel((x) => !x)} title={toc.length ? "Contents and pages" : "Pages"} aria-label="Contents and pages" aria-pressed={panel}><Menu className="size-4" /></button>
+      <button type="button" className={cn("note-cards-btn", panel && "is-on")} onClick={() => setPanel((x) => !x)} title={toc.length ? t("notes.editor.pdf.contentsAndPages") : t("notes.editor.pdf.pages")} aria-label={t("notes.editor.pdf.contentsAndPages")} aria-pressed={panel}><Menu className="size-4" /></button>
       <span className="note-pdf-ctl-n tabular-nums">{at} / {pdf.doc.numPages}</span>
       <span className="note-pdf-pill-sep" />
-      <button type="button" className="note-cards-btn" onClick={() => zoomBy(-0.25)} title="Zoom out (Ctrl −)" aria-label="Zoom out"><Minus className="size-3.5" /></button>
-      <button type="button" className="note-cards-btn min-w-[3.2rem] tabular-nums" onClick={() => setZoom(1)} title="Fit the width (Ctrl 0)">{Math.round(zoom * 100)}%</button>
-      <button type="button" className="note-cards-btn" onClick={() => zoomBy(0.25)} title="Zoom in (Ctrl +)" aria-label="Zoom in"><Plus className="size-3.5" /></button>
+      <button type="button" className="note-cards-btn" onClick={() => zoomBy(-0.25)} title={t("notes.editor.pdf.zoomOutTitle", { shortcut: "Ctrl −" })} aria-label={t("notes.editor.pdf.zoomOut")}><Minus className="size-3.5" /></button>
+      <button type="button" className="note-cards-btn min-w-[3.2rem] tabular-nums" onClick={() => setZoom(1)} title={t("notes.editor.pdf.fitWidthTitle", { shortcut: "Ctrl 0" })}>{fmtPercent(zoom, { maximumFractionDigits: 0 })}</button>
+      <button type="button" className="note-cards-btn" onClick={() => zoomBy(0.25)} title={t("notes.editor.pdf.zoomInTitle", { shortcut: "Ctrl +" })} aria-label={t("notes.editor.pdf.zoomIn")}><Plus className="size-3.5" /></button>
     </span>
   );
   return (
@@ -918,11 +929,11 @@ export function PdfDocument({ url, name, className, controls }: { url: string | 
       }}
     >
       {pdf && (
-        <aside ref={side} className="note-pdf-side" aria-label="Contents" aria-hidden={!panel} inert={!panel ? true : undefined}>
+        <aside ref={side} className="note-pdf-side" aria-label={t("notes.editor.pdf.contents")} aria-hidden={!panel} inert={!panel ? true : undefined}>
           {toc.length > 0 && (
             <div className="note-pdf-side-tabs" role="tablist">
-              <button type="button" role="tab" aria-selected={view === "toc"} className={cn(view === "toc" && "is-on")} onClick={() => setView("toc")}>Contents</button>
-              <button type="button" role="tab" aria-selected={view === "pages"} className={cn(view === "pages" && "is-on")} onClick={() => setView("pages")}>Pages</button>
+              <button type="button" role="tab" aria-selected={view === "toc"} className={cn(view === "toc" && "is-on")} onClick={() => setView("toc")}>{t("notes.editor.pdf.contents")}</button>
+              <button type="button" role="tab" aria-selected={view === "pages"} className={cn(view === "pages" && "is-on")} onClick={() => setView("pages")}>{t("notes.editor.pdf.pages")}</button>
             </div>
           )}
           {view === "toc" && toc.length ? (
@@ -931,7 +942,7 @@ export function PdfDocument({ url, name, className, controls }: { url: string | 
                 hidden(i) ? null : (
                   <div key={i} className={cn("note-pdf-toc-row", i === here && "is-on")} style={{ paddingLeft: 6 + r.depth * 14 }} role="treeitem" aria-current={i === here ? "location" : undefined}>
                     {r.items.length ? (
-                      <button type="button" className="note-pdf-toc-fold" aria-label={shut.has(String(i)) ? "Unfold" : "Fold"} onClick={() => setShut((s) => { const x = new Set(s); x.has(String(i)) ? x.delete(String(i)) : x.add(String(i)); return x; })}>
+                      <button type="button" className="note-pdf-toc-fold" aria-label={shut.has(String(i)) ? t("notes.editor.pdf.unfoldAria") : t("notes.editor.pdf.foldAria")} onClick={() => setShut((s) => { const x = new Set(s); x.has(String(i)) ? x.delete(String(i)) : x.add(String(i)); return x; })}>
                         <ChevronRight className={cn("size-3 transition-transform", !shut.has(String(i)) && "rotate-90")} />
                       </button>
                     ) : <span className="note-pdf-toc-fold" />}
@@ -963,11 +974,11 @@ export function PdfDocument({ url, name, className, controls }: { url: string | 
         }}
       >
         {err ? (
-          <div className="px-6 py-5 text-[14px] text-[var(--danger)]">Couldn't open this PDF: {err}</div>
+          <div className="px-6 py-5 text-[14px] text-[var(--danger)]">{t("notes.editor.pdf.openError", { error: err })}</div>
         ) : pdf ? (
           pages.map((n) => <PdfPage key={n} doc={pdf.doc} n={n} scale={scale} pdfjs={pdf.pdfjs} ratio={pdf.ratio} base={pdf.base} />)
         ) : (
-          <div className="px-6 py-5 text-[14px] text-muted-foreground">Opening…</div>
+          <div className="px-6 py-5 text-[14px] text-muted-foreground">{t("notes.editor.pdf.opening")}</div>
         )}
       </div>
       {bar && (controls ? createPortal(bar, controls) : <div className="note-pdf-pill">{bar}</div>)}

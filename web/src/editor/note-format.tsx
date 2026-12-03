@@ -15,6 +15,7 @@ import { AlignCenter, AlignJustify, AlignLeft, AlignRight, ChevronDown, Columns2
 import { COLORS, FONTS, SIZES } from "./note-style";
 import { BLOCK_MENU_EVENT, type BlockMenuDetail } from "./note-handle";
 import { cn } from "@/lib/utils";
+import { intlLocale, useI18n } from "@/lib/i18n";
 
 const stop = (e: React.MouseEvent) => e.preventDefault();
 
@@ -31,33 +32,40 @@ function current(editor: Editor) {
 }
 
 function Swatches({ editor, onDone }: { editor: Editor; onDone?(): void }) {
+  const { t } = useI18n();
   const cur = current(editor);
-  const chip = (on: boolean, label: string, run: () => void, child: React.ReactNode) => (
-    <button key={label} type="button" title={label} aria-label={label} aria-pressed={on} onMouseDown={stop} onClick={() => (run(), onDone?.())} className={cn("note-swatch", on && "is-on")}>
+  const chip = (key: string, on: boolean, label: string, run: () => void, child: React.ReactNode) => (
+    <button key={key} type="button" title={label} aria-label={label} aria-pressed={on} onMouseDown={stop} onClick={() => (run(), onDone?.())} className={cn("note-swatch", on && "is-on")}>
       {child}
     </button>
   );
   return (
     <div className="note-fmt-pop" onMouseDown={stop}>
-      <div className="note-fmt-head">Text colour</div>
+      <div className="note-fmt-head">{t("notes.editor.format.textColour")}</div>
       <div className="note-swatches">
-        {chip(!cur.color, "Default colour", () => editor.chain().focus().setTextColor(null).run(), <span className="note-swatch-a">A</span>)}
-        {COLORS.map((c) => chip(cur.color === c.id, `${c.label} text`, () => editor.chain().focus().setTextColor(c.id).run(), <span className="note-swatch-a" style={{ color: `var(--nc-${c.id})` }}>A</span>))}
+        {chip("color-default", !cur.color, t("notes.editor.format.defaultColour"), () => editor.chain().focus().setTextColor(null).run(), <span className="note-swatch-a">A</span>)}
+        {COLORS.map((c) => chip(`color-${c.id}`, cur.color === c.id, t("notes.editor.format.colorText", { color: t(`notes.editor.format.color.${c.id}`) }), () => editor.chain().focus().setTextColor(c.id).run(), <span className="note-swatch-a" style={{ color: `var(--nc-${c.id})` }}>A</span>))}
       </div>
-      <div className="note-fmt-head">Highlight</div>
+      <div className="note-fmt-head">{t("notes.editor.format.highlight")}</div>
       <div className="note-swatches">
-        {chip(!cur.bg, "No highlight", () => editor.chain().focus().setHighlightColor(null).run(), <span className="note-swatch-bg is-none" />)}
-        {COLORS.map((c) => chip(cur.bg === c.id, `${c.label} highlight`, () => editor.chain().focus().setHighlightColor(c.id).run(), <span className="note-swatch-bg" style={{ background: `var(--nc-${c.id}-bg)` }} />))}
+        {chip("bg-none", !cur.bg, t("notes.editor.format.noHighlight"), () => editor.chain().focus().setHighlightColor(null).run(), <span className="note-swatch-bg is-none" />)}
+        {COLORS.map((c) => chip(`bg-${c.id}`, cur.bg === c.id, t("notes.editor.format.colorHighlight", { color: t(`notes.editor.format.color.${c.id}`) }), () => editor.chain().focus().setHighlightColor(c.id).run(), <span className="note-swatch-bg" style={{ background: `var(--nc-${c.id}-bg)` }} />))}
       </div>
-      <div className="note-fmt-head">Font</div>
+      <div className="note-fmt-head">{t("notes.editor.format.fontHeading")}</div>
       <div className="note-fmt-row">
-        {chip(!cur.font, "Page font", () => editor.chain().focus().setNoteFont(null).run(), <span className="note-fmt-word">Page</span>)}
-        {FONTS.map((f) => chip(cur.font === f.id, `${f.label} font`, () => editor.chain().focus().setNoteFont(f.id).run(), <span className="note-fmt-word" style={{ fontFamily: f.css }}>{f.label}</span>))}
+        {chip("font-page", !cur.font, t("notes.editor.format.pageFont"), () => editor.chain().focus().setNoteFont(null).run(), <span className="note-fmt-word">{t("notes.editor.format.pageFontShort")}</span>)}
+        {FONTS.map((f) => {
+          const label = t(`notes.editor.format.font.${f.id}`);
+          return chip(`font-${f.id}`, cur.font === f.id, t("notes.editor.format.fontOption", { font: label }), () => editor.chain().focus().setNoteFont(f.id).run(), <span className="note-fmt-word" style={{ fontFamily: f.css }}>{label}</span>);
+        })}
       </div>
-      <div className="note-fmt-head">Size</div>
+      <div className="note-fmt-head">{t("notes.editor.format.sizeHeading")}</div>
       <div className="note-fmt-row">
-        {chip(!cur.size, "Normal size", () => editor.chain().focus().setNoteSize(null).run(), <span className="note-fmt-word">Normal</span>)}
-        {SIZES.map((s) => chip(cur.size === s.id, `${s.label} text`, () => editor.chain().focus().setNoteSize(s.id).run(), <span className="note-fmt-word">{s.label}</span>))}
+        {chip("size-normal", !cur.size, t("notes.editor.format.normalSize"), () => editor.chain().focus().setNoteSize(null).run(), <span className="note-fmt-word">{t("notes.editor.format.normalSizeShort")}</span>)}
+        {SIZES.map((s) => {
+          const label = t(`notes.editor.format.size.${s.id}`);
+          return chip(`size-${s.id}`, cur.size === s.id, t("notes.editor.format.sizeText", { size: label }), () => editor.chain().focus().setNoteSize(s.id).run(), <span className="note-fmt-word">{label}</span>);
+        })}
       </div>
     </div>
   );
@@ -75,6 +83,7 @@ function useTick(editor: Editor) {
 
 /** "Aa ▾" in the selection bar: opens the colour, highlight, font and size picker above it (below near the top). */
 export function StyleButton({ editor }: { editor: Editor }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [up, setUp] = useState(true);
   const btn = useRef<HTMLButtonElement>(null);
@@ -99,8 +108,8 @@ export function StyleButton({ editor }: { editor: Editor }) {
       <button
         ref={btn}
         type="button"
-        aria-label="Colour, font and size"
-        title="Colour, font and size"
+        aria-label={t("notes.editor.format.styleButton")}
+        title={t("notes.editor.format.styleButton")}
         aria-expanded={open}
         onMouseDown={stop}
         onClick={() => {
@@ -135,13 +144,17 @@ function alignOf(editor: Editor): string {
 }
 
 export function AlignButton({ editor }: { editor: Editor }) {
+  const { t, locale } = useI18n();
   useTick(editor);
   const now = alignOf(editor);
   const at = Math.max(0, ALIGNS.findIndex((a) => a.id === now));
   const A = ALIGNS[at];
   const next = ALIGNS[(at + 1) % ALIGNS.length];
+  const curLabel = t(`notes.editor.format.align.${A.id}`);
+  const nextLabel = t(`notes.editor.format.align.${next.id}`);
+  const tip = t("notes.editor.format.alignCycle", { current: curLabel, next: nextLabel.toLocaleLowerCase(intlLocale(locale)) });
   return (
-    <button type="button" aria-label={`${A.label} · click for ${next.label.toLowerCase()}`} title={`${A.label} · click for ${next.label.toLowerCase()}`} onMouseDown={stop} onClick={() => editor.chain().focus().setTextAlign(next.id).run()} className="flex size-8 items-center justify-center rounded-[7px] text-muted-foreground hover:bg-accent hover:text-foreground">
+    <button type="button" aria-label={tip} title={tip} onMouseDown={stop} onClick={() => editor.chain().focus().setTextAlign(next.id).run()} className="flex size-8 items-center justify-center rounded-[7px] text-muted-foreground hover:bg-accent hover:text-foreground">
       <A.Icon className="size-4" />
     </button>
   );
@@ -155,17 +168,17 @@ type Cmd = (c: ChainedCommands) => ChainedCommands;
  * `kind` is what a list item becomes; text kinds (`then`) first make the item plain text, in place. `toggle` marks the
  * toggles: a line becomes one taking in its section (a heading's), a toggle just changes size.
  */
-const TURN_INTO: { id: string; label: string; glyph: string; kind: TurnKind; cmd: Cmd; then?: Cmd; toggle?: ToggleLevel; on(n: PMNode): boolean }[] = [
-  { id: "p", label: "Text", glyph: "¶", kind: "text", cmd: (c) => c.setParagraph(), on: (n) => n.type.name === "paragraph" },
-  ...([1, 2, 3] as const).map((level) => ({ id: `h${level}`, label: `Heading ${level}`, glyph: `H${level}`, kind: "text" as const, cmd: (c: ChainedCommands) => c.setHeading({ level }), then: (c: ChainedCommands) => c.setHeading({ level }), on: (n: PMNode) => n.type.name === "heading" && n.attrs.level === level })),
-  { id: "ul", label: "Bulleted list", glyph: "•", kind: "bulletList", cmd: (c) => c.toggleBulletList(), on: (n) => n.type.name === "bulletList" },
-  { id: "ol", label: "Numbered list", glyph: "1.", kind: "orderedList", cmd: (c) => c.toggleOrderedList(), on: (n) => n.type.name === "orderedList" },
-  { id: "todo", label: "To-do list", glyph: "☐", kind: "taskList", cmd: (c) => c.toggleTaskList(), on: (n) => n.type.name === "taskList" },
-  { id: "quote", label: "Quote", glyph: "❝", kind: "text", cmd: (c) => c.toggleBlockquote(), then: (c) => c.toggleBlockquote(), on: (n) => n.type.name === "blockquote" },
-  { id: "code", label: "Code", glyph: "</>", kind: "text", cmd: (c) => c.toggleCodeBlock(), then: (c) => c.toggleCodeBlock(), on: (n) => n.type.name === "codeBlock" && !isPseudocode(n.attrs.language) },
-  { id: "pseudocode", label: "Pseudocode", glyph: "ƒ", kind: "text", cmd: (c) => c.setCodeBlock({ language: "pseudocode" }), then: (c) => c.setCodeBlock({ language: "pseudocode" }), on: (n) => n.type.name === "codeBlock" && isPseudocode(n.attrs.language) },
-  { id: "toggle", label: "Toggle", glyph: "▸", kind: "text", cmd: (c) => c, toggle: null, on: (n) => n.type.name === "details" && !toggleLevel(n) },
-  ...([1, 2, 3] as const).map((level) => ({ id: `th${level}`, label: `Toggle heading ${level}`, glyph: `▸H${level}`, kind: "text" as const, cmd: (c: ChainedCommands) => c, toggle: level, on: (n: PMNode) => n.type.name === "details" && toggleLevel(n) === level })),
+const TURN_INTO: { id: string; labelKey: string; level?: number; glyph: string; kind: TurnKind; cmd: Cmd; then?: Cmd; toggle?: ToggleLevel; on(n: PMNode): boolean }[] = [
+  { id: "p", labelKey: "notes.editor.block.text", glyph: "¶", kind: "text", cmd: (c) => c.setParagraph(), on: (n) => n.type.name === "paragraph" },
+  ...([1, 2, 3] as const).map((level) => ({ id: `h${level}`, labelKey: "notes.editor.block.heading", level, glyph: `H${level}`, kind: "text" as const, cmd: (c: ChainedCommands) => c.setHeading({ level }), then: (c: ChainedCommands) => c.setHeading({ level }), on: (n: PMNode) => n.type.name === "heading" && n.attrs.level === level })),
+  { id: "ul", labelKey: "notes.editor.block.bulletList", glyph: "•", kind: "bulletList", cmd: (c) => c.toggleBulletList(), on: (n) => n.type.name === "bulletList" },
+  { id: "ol", labelKey: "notes.editor.block.orderedList", glyph: "1.", kind: "orderedList", cmd: (c) => c.toggleOrderedList(), on: (n) => n.type.name === "orderedList" },
+  { id: "todo", labelKey: "notes.editor.block.todoList", glyph: "☐", kind: "taskList", cmd: (c) => c.toggleTaskList(), on: (n) => n.type.name === "taskList" },
+  { id: "quote", labelKey: "notes.editor.block.quote", glyph: "❝", kind: "text", cmd: (c) => c.toggleBlockquote(), then: (c) => c.toggleBlockquote(), on: (n) => n.type.name === "blockquote" },
+  { id: "code", labelKey: "notes.editor.block.code", glyph: "</>", kind: "text", cmd: (c) => c.toggleCodeBlock(), then: (c) => c.toggleCodeBlock(), on: (n) => n.type.name === "codeBlock" && !isPseudocode(n.attrs.language) },
+  { id: "pseudocode", labelKey: "notes.editor.block.pseudocode", glyph: "ƒ", kind: "text", cmd: (c) => c.setCodeBlock({ language: "pseudocode" }), then: (c) => c.setCodeBlock({ language: "pseudocode" }), on: (n) => n.type.name === "codeBlock" && isPseudocode(n.attrs.language) },
+  { id: "toggle", labelKey: "notes.editor.block.toggle", glyph: "▸", kind: "text", cmd: (c) => c, toggle: null, on: (n) => n.type.name === "details" && !toggleLevel(n) },
+  ...([1, 2, 3] as const).map((level) => ({ id: `th${level}`, labelKey: "notes.editor.block.toggleHeading", level, glyph: `▸H${level}`, kind: "text" as const, cmd: (c: ChainedCommands) => c, toggle: level, on: (n: PMNode) => n.type.name === "details" && toggleLevel(n) === level })),
 ];
 
 /** "Turn into" on a toggle, or into one: a toggle changes size or lets its title out as a line first. */
@@ -198,6 +211,7 @@ function selectInside(editor: Editor, pos: number) {
 }
 
 export function BlockMenu({ editor }: { editor: Editor }) {
+  const { t } = useI18n();
   const [at, setAt] = useState<{ pos: number; x: number; y: number } | null>(null);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -253,52 +267,62 @@ export function BlockMenu({ editor }: { editor: Editor }) {
     </button>
   );
   return createPortal(
-    <div ref={box} className="note-bm" style={{ left: at.x, top: at.y }} role="menu" aria-label="Block options">
+    <div ref={box} className="note-bm" style={{ left: at.x, top: at.y }} role="menu" aria-label={t("notes.editor.blockMenu.aria")}>
       {textish && (
         <>
-          <div className="note-fmt-head">Turn into</div>
+          <div className="note-fmt-head">{t("notes.editor.blockMenu.turnInto")}</div>
           <div className="note-bm-grid">
-            {turns.map((t) => {
-              const on = t.on(kindOf);
+            {turns.map((turn) => {
+              const on = turn.on(kindOf);
+              const label = turn.level !== undefined ? t(turn.labelKey, { level: turn.level }) : t(turn.labelKey);
               return (
-                <button key={t.id} type="button" title={t.label} aria-pressed={on} onMouseDown={stop} onClick={run(() => (selectInside(editor, at.pos), on ? undefined : isToggle || t.toggle !== undefined ? turnToggle(editor, at.pos, node, t) : node.isTextblock || isItem ? turnBlock(editor, t.kind, t.cmd, undefined, t.then) : t.cmd(editor.chain().focus()).run()))} className={cn("note-bm-turn", on && "is-on")}>
-                  <span className="note-bm-glyph">{t.glyph}</span>
-                  <span className="truncate">{t.label}</span>
+                <button key={turn.id} type="button" title={label} aria-pressed={on} onMouseDown={stop} onClick={run(() => (selectInside(editor, at.pos), on ? undefined : isToggle || turn.toggle !== undefined ? turnToggle(editor, at.pos, node, turn) : node.isTextblock || isItem ? turnBlock(editor, turn.kind, turn.cmd, undefined, turn.then) : turn.cmd(editor.chain().focus()).run()))} className={cn("note-bm-turn", on && "is-on")}>
+                  <span className="note-bm-glyph">{turn.glyph}</span>
+                  <span className="truncate">{label}</span>
                 </button>
               );
             })}
           </div>
-          <div className="note-fmt-head">Colour</div>
+          <div className="note-fmt-head">{t("notes.editor.blockMenu.colour")}</div>
           <div className="note-swatches">
-            <button type="button" title="Default" aria-label="Default colour" onMouseDown={stop} onClick={run(() => (selectInside(editor, at.pos), editor.chain().focus().setTextColor(null).setHighlightColor(null).run()))} className="note-swatch">
+            <button type="button" title={t("notes.editor.blockMenu.defaultColourShort")} aria-label={t("notes.editor.format.defaultColour")} onMouseDown={stop} onClick={run(() => (selectInside(editor, at.pos), editor.chain().focus().setTextColor(null).setHighlightColor(null).run()))} className="note-swatch">
               <span className="note-swatch-a">A</span>
             </button>
-            {COLORS.map((c) => (
-              <button key={c.id} type="button" title={c.label} aria-label={`${c.label} text`} onMouseDown={stop} onClick={run(() => (selectInside(editor, at.pos), editor.chain().focus().setTextColor(c.id).run()))} className="note-swatch">
-                <span className="note-swatch-a" style={{ color: `var(--nc-${c.id})` }}>A</span>
-              </button>
-            ))}
+            {COLORS.map((c) => {
+              const colorLabel = t(`notes.editor.format.color.${c.id}`);
+              return (
+                <button key={c.id} type="button" title={colorLabel} aria-label={t("notes.editor.format.colorText", { color: colorLabel })} onMouseDown={stop} onClick={run(() => (selectInside(editor, at.pos), editor.chain().focus().setTextColor(c.id).run()))} className="note-swatch">
+                  <span className="note-swatch-a" style={{ color: `var(--nc-${c.id})` }}>A</span>
+                </button>
+              );
+            })}
           </div>
-          <div className="note-fmt-head">Highlight</div>
+          <div className="note-fmt-head">{t("notes.editor.format.highlight")}</div>
           <div className="note-swatches">
-            <button type="button" title="No highlight" aria-label="No highlight" onMouseDown={stop} onClick={run(() => (selectInside(editor, at.pos), editor.chain().focus().setHighlightColor(null).run()))} className="note-swatch">
+            <button type="button" title={t("notes.editor.format.noHighlight")} aria-label={t("notes.editor.format.noHighlight")} onMouseDown={stop} onClick={run(() => (selectInside(editor, at.pos), editor.chain().focus().setHighlightColor(null).run()))} className="note-swatch">
               <span className="note-swatch-bg is-none" />
             </button>
-            {COLORS.map((c) => (
-              <button key={c.id} type="button" title={`${c.label} highlight`} aria-label={`${c.label} highlight`} onMouseDown={stop} onClick={run(() => (selectInside(editor, at.pos), editor.chain().focus().setHighlightColor(c.id).run()))} className="note-swatch">
-                <span className="note-swatch-bg" style={{ background: `var(--nc-${c.id}-bg)` }} />
-              </button>
-            ))}
+            {COLORS.map((c) => {
+              const hlLabel = t("notes.editor.format.colorHighlight", { color: t(`notes.editor.format.color.${c.id}`) });
+              return (
+                <button key={c.id} type="button" title={hlLabel} aria-label={hlLabel} onMouseDown={stop} onClick={run(() => (selectInside(editor, at.pos), editor.chain().focus().setHighlightColor(c.id).run()))} className="note-swatch">
+                  <span className="note-swatch-bg" style={{ background: `var(--nc-${c.id}-bg)` }} />
+                </button>
+              );
+            })}
           </div>
           {node.isTextblock && (
             <>
-            <div className="note-fmt-head">Align</div>
+            <div className="note-fmt-head">{t("notes.editor.blockMenu.align")}</div>
             <div className="note-bm-aligns">
-              {ALIGNS.map((a) => (
-                <button key={a.id} type="button" title={a.label} aria-label={a.label} aria-pressed={(node.attrs.textAlign ?? "left") === a.id} onMouseDown={stop} onClick={run(() => (selectInside(editor, at.pos), editor.chain().focus().setTextAlign(a.id).run()))} className={cn("note-bm-align", (node.attrs.textAlign ?? "left") === a.id && "is-on")}>
-                  <a.Icon className="size-4" />
-                </button>
-              ))}
+              {ALIGNS.map((a) => {
+                const aLabel = t(`notes.editor.format.align.${a.id}`);
+                return (
+                  <button key={a.id} type="button" title={aLabel} aria-label={aLabel} aria-pressed={(node.attrs.textAlign ?? "left") === a.id} onMouseDown={stop} onClick={run(() => (selectInside(editor, at.pos), editor.chain().focus().setTextAlign(a.id).run()))} className={cn("note-bm-align", (node.attrs.textAlign ?? "left") === a.id && "is-on")}>
+                    <a.Icon className="size-4" />
+                  </button>
+                );
+              })}
             </div>
             </>
           )}
@@ -306,7 +330,7 @@ export function BlockMenu({ editor }: { editor: Editor }) {
         </>
       )}
       {!inColumns && !isItem && node.type.name !== "columns" &&
-        item("Put in two columns", Columns2, () => {
+        item(t("notes.editor.blockMenu.twoColumns"), Columns2, () => {
           const tr = editor.state.tr;
           const s = editor.state.schema;
           const empty = s.nodes.column.create(null, s.nodes.paragraph.create());
@@ -314,14 +338,14 @@ export function BlockMenu({ editor }: { editor: Editor }) {
           editor.view.dispatch(tr);
           editor.commands.focus();
         })}
-      {item("Duplicate", Copy, () => {
+      {item(t("notes.editor.blockMenu.duplicate"), Copy, () => {
         const tr = editor.state.tr.insert(at.pos + node.nodeSize, node.copy(node.content));
         tr.setSelection(NodeSelection.create(tr.doc, at.pos + node.nodeSize));
         editor.view.dispatch(tr);
         editor.commands.focus();
       })}
       {item(
-        "Delete",
+        t("notes.editor.blockMenu.delete"),
         Trash2,
         () => {
           const tr = editor.state.tr.delete(at.pos, at.pos + node.nodeSize);

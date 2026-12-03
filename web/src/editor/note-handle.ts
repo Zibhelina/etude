@@ -10,6 +10,7 @@ import type { EditorView } from "@tiptap/pm/view";
 import { extendTo, groupAt, moveGroup, type Units } from "./note-blocksel";
 import { cssZoom } from "@/lib/pane-zoom";
 import { scrollerOf, startDragScroll } from "./drag-scroll";
+import { I18N_EVENT, t } from "@/lib/i18n";
 
 export const BLOCK_MENU_EVENT = "etude:note-block-menu";
 export interface BlockMenuDetail {
@@ -315,7 +316,7 @@ export const BlockHandle = Extension.create({
           const el = document.createElement("div");
           el.className = "note-handle";
           el.contentEditable = "false";
-          el.innerHTML = `<button type="button" class="note-handle-grip" draggable="true" aria-label="Drag to move, click for options" title="Drag to move · click for options">${GRIP}</button>`;
+          el.innerHTML = `<button type="button" class="note-handle-grip" draggable="true">${GRIP}</button>`;
           const line = document.createElement("div");
           line.className = "note-drop-line";
           // A column's own grip, centred over its top: drag the column like a block.
@@ -324,10 +325,17 @@ export const BlockHandle = Extension.create({
           colGrip.className = "note-colgrip";
           colGrip.draggable = true;
           colGrip.contentEditable = "false";
-          colGrip.title = "Drag the column · drop it between blocks to make it full width";
-          colGrip.setAttribute("aria-label", "Drag the column");
           colGrip.innerHTML = `<svg viewBox="0 0 16 10" width="16" height="10" aria-hidden="true"><g fill="currentColor"><circle cx="3" cy="2.5" r="1.4"/><circle cx="8" cy="2.5" r="1.4"/><circle cx="13" cy="2.5" r="1.4"/><circle cx="3" cy="7.5" r="1.4"/><circle cx="8" cy="7.5" r="1.4"/><circle cx="13" cy="7.5" r="1.4"/></g></svg>`;
           host.append(el, line, colGrip);
+          const gripBtn = el.querySelector<HTMLButtonElement>(".note-handle-grip")!;
+          const applyLabels = () => {
+            gripBtn.setAttribute("aria-label", t("notes.editor.handle.gripAria"));
+            gripBtn.title = t("notes.editor.handle.gripTitle");
+            colGrip.title = t("notes.editor.handle.colGripTitle");
+            colGrip.setAttribute("aria-label", t("notes.editor.handle.colGripAria"));
+          };
+          applyLabels();
+          window.addEventListener(I18N_EVENT, applyLabels);
           let col: { pos: number; dom: HTMLElement } | null = null;
           const placeCol = (c: { pos: number; dom: HTMLElement } | null) => {
             col = c;
@@ -546,6 +554,7 @@ export const BlockHandle = Extension.create({
               if (hideTimer) clearTimeout(hideTimer);
               hideTimer = null;
               stopScroll?.();
+              window.removeEventListener(I18N_EVENT, applyLabels);
               host.removeEventListener("dragstart", onDragStart, true);
               zone.removeEventListener("mousemove", onMove);
               zone.removeEventListener("mouseleave", onLeave);

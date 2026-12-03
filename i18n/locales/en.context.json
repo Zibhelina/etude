@@ -17224,5 +17224,4388 @@
   "agent.sidebar.empty": {
     "description": "Empty state in the chat sidebar when there are no chats at all.",
     "kind": "sentence"
+  },
+  "notes.editor.block.bulletList": {
+    "description": "Notes editor: block type menu. Used in web/src/editor/note-format.tsx, web/src/editor/slash-menu.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.block.code": {
+    "description": "Notes editor: block type menu. Used in web/src/editor/note-format.tsx, web/src/editor/slash-menu.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.block.heading": {
+    "description": "Notes editor: block type menu. Used in web/src/editor/note-editor.tsx, web/src/editor/note-format.tsx, web/src/editor/slash-menu.tsx.",
+    "kind": "label",
+    "vars": {
+      "level": "Heading level"
+    }
+  },
+  "notes.editor.block.orderedList": {
+    "description": "Notes editor: block type menu. Used in web/src/editor/note-format.tsx, web/src/editor/slash-menu.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.block.pseudocode": {
+    "description": "Notes editor: block type menu. Used in web/src/editor/note-format.tsx, web/src/editor/slash-menu.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.block.quote": {
+    "description": "Notes editor: block type menu. Used in web/src/editor/note-format.tsx, web/src/editor/slash-menu.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.block.text": {
+    "description": "Notes editor: block type menu. Used in web/src/editor/note-format.tsx, web/src/editor/slash-menu.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.block.todoList": {
+    "description": "Notes editor: block type menu. Used in web/src/editor/note-format.tsx, web/src/editor/slash-menu.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.block.toggle": {
+    "description": "Notes editor: block type menu. Used in web/src/editor/note-editor.tsx, web/src/editor/note-format.tsx, web/src/editor/slash-menu.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.block.toggleHeading": {
+    "description": "Notes editor: block type menu. Used in web/src/editor/note-editor.tsx, web/src/editor/note-format.tsx, web/src/editor/slash-menu.tsx.",
+    "kind": "label",
+    "vars": {
+      "level": "Heading level"
+    }
+  },
+  "notes.editor.blockMenu.align": {
+    "description": "Notes editor: block options menu. Used in web/src/editor/note-format.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.blockMenu.aria": {
+    "description": "Notes editor: block options menu. Used in web/src/editor/note-format.tsx.",
+    "kind": "aria"
+  },
+  "notes.editor.blockMenu.colour": {
+    "description": "Notes editor: block options menu. Used in web/src/editor/note-format.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.blockMenu.defaultColourShort": {
+    "description": "Notes editor: block options menu. Used in web/src/editor/note-format.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.blockMenu.delete": {
+    "description": "Notes editor: block options menu. Used in web/src/editor/note-format.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.blockMenu.duplicate": {
+    "description": "Notes editor: block options menu. Used in web/src/editor/note-format.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.blockMenu.turnInto": {
+    "description": "Notes editor: block options menu. Used in web/src/editor/note-format.tsx, web/src/editor/slash-menu.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.blockMenu.twoColumns": {
+    "description": "Notes editor: block options menu. Used in web/src/editor/note-format.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.callout.changeAria": {
+    "description": "Notes editor: callout block. Used in web/src/editor/note-callout.tsx.",
+    "kind": "aria",
+    "vars": {
+      "kind": "Callout kind"
+    }
+  },
+  "notes.editor.callout.changeTitle": {
+    "description": "Notes editor: callout block. Used in web/src/editor/note-callout.tsx.",
+    "kind": "tooltip",
+    "vars": {
+      "kind": "Callout kind"
+    }
+  },
+  "notes.editor.callout.kind.danger": {
+    "description": "Notes editor: callout block. Selected dynamically from the callout options.",
+    "kind": "label"
+  },
+  "notes.editor.callout.kind.note": {
+    "description": "Notes editor: callout block. Selected dynamically from the callout options.",
+    "kind": "label"
+  },
+  "notes.editor.callout.kind.question": {
+    "description": "Notes editor: callout block. Selected dynamically from the callout options.",
+    "kind": "label"
+  },
+  "notes.editor.callout.kind.tip": {
+    "description": "Notes editor: callout block. Selected dynamically from the callout options.",
+    "kind": "label"
+  },
+  "notes.editor.callout.kind.warning": {
+    "description": "Notes editor: callout block. Selected dynamically from the callout options.",
+    "kind": "label"
+  },
+  "notes.editor.canvas.createError": {
+    "description": "Notes editor: canvas block. Used in web/src/editor/note-canvas.tsx.",
+    "kind": "label",
+    "vars": {
+      "error": "Error message"
+    }
+  },
+  "notes.editor.canvas.defaultName": {
+    "description": "Notes editor: canvas block. Used in web/src/editor/canvas-board.tsx, web/src/editor/note-canvas.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.canvas.drawFullScreen": {
+    "description": "Notes editor: canvas block. Used in web/src/editor/note-canvas.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.canvas.drawOnAria": {
+    "description": "Notes editor: canvas block. Used in web/src/editor/note-canvas.tsx.",
+    "kind": "aria",
+    "vars": {
+      "title": "Title of the referenced item"
+    }
+  },
+  "notes.editor.canvas.emptyExport": {
+    "description": "Notes editor: canvas block. Used in web/src/editor/canvas-board.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.canvas.emptyPrompt": {
+    "description": "Notes editor: canvas block. Used in web/src/editor/note-canvas.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.canvas.emptyReadOnly": {
+    "description": "Notes editor: canvas block. Used in web/src/editor/note-canvas.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.canvas.keepPictureError": {
+    "description": "Notes editor: canvas block. Used in web/src/editor/canvas-board.tsx.",
+    "kind": "label",
+    "vars": {
+      "error": "Error message"
+    }
+  },
+  "notes.editor.canvas.loading": {
+    "description": "Notes editor: canvas block. Used in web/src/editor/canvas-board.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.canvas.missing": {
+    "description": "Notes editor: canvas block. Used in web/src/editor/note-canvas.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.canvas.newCanvasOption": {
+    "description": "Notes editor: canvas block. Used in web/src/editor/note-canvas.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.canvas.newTitleFromPage": {
+    "description": "Notes editor: canvas block. Used in web/src/editor/note-canvas.tsx.",
+    "kind": "tooltip",
+    "vars": {
+      "page": "Name of the current page"
+    }
+  },
+  "notes.editor.canvas.pickPrompt": {
+    "description": "Notes editor: canvas block. Used in web/src/editor/note-canvas.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.canvas.saveError": {
+    "description": "Notes editor: canvas block. Used in web/src/editor/note-canvas.tsx.",
+    "kind": "label",
+    "vars": {
+      "error": "Error message"
+    }
+  },
+  "notes.editor.canvas.styleAria": {
+    "description": "Notes editor: canvas block. Used in web/src/editor/canvas-excalidraw.tsx.",
+    "kind": "aria"
+  },
+  "notes.editor.canvas.styleTitle": {
+    "description": "Notes editor: canvas block. Used in web/src/editor/canvas-excalidraw.tsx.",
+    "kind": "tooltip",
+    "vars": {
+      "keys": "Keyboard shortcuts"
+    }
+  },
+  "notes.editor.canvas.untitled": {
+    "description": "Notes editor: canvas block. Used in web/src/editor/note-canvas.tsx.",
+    "kind": "tooltip"
+  },
+  "notes.editor.canvas.viewFullScreen": {
+    "description": "Notes editor: canvas block. Used in web/src/editor/note-canvas.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.card.answerAgain": {
+    "description": "Notes editor: card creation block. Used in web/src/editor/note-card.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.card.defaultKind": {
+    "description": "Notes editor: card creation block. Used in web/src/editor/note-card.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.card.deleted": {
+    "description": "Notes editor: card creation block. Used in web/src/editor/note-card.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.card.editCard": {
+    "description": "Notes editor: card creation block. Used in web/src/editor/note-card.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.card.fieldAcceptedAnswers": {
+    "description": "Notes editor: card creation block. Used in web/src/editor/note-card.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.card.fieldBack": {
+    "description": "Notes editor: card creation block. Used in web/src/editor/note-card.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.card.fieldDeck": {
+    "description": "Notes editor: card creation block. Used in web/src/editor/note-card.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.card.fieldFront": {
+    "description": "Notes editor: card creation block. Used in web/src/editor/note-card.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.card.fieldQuestion": {
+    "description": "Notes editor: card creation block. Used in web/src/editor/note-card.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.card.fieldReference": {
+    "description": "Notes editor: card creation block. Used in web/src/editor/note-card.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.card.fieldText": {
+    "description": "Notes editor: card creation block. Used in web/src/editor/note-card.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.card.frameTitle": {
+    "description": "Notes editor: card creation block. Used in web/src/editor/note-card.tsx.",
+    "kind": "tooltip"
+  },
+  "notes.editor.card.inBrowse": {
+    "description": "Notes editor: card creation block. Used in web/src/editor/note-card.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.card.kind.basic": {
+    "description": "Notes editor: card creation block. Selected dynamically from the card options.",
+    "kind": "label"
+  },
+  "notes.editor.card.kind.basicHint": {
+    "description": "Notes editor: card creation block. Selected dynamically from the card options.",
+    "kind": "label"
+  },
+  "notes.editor.card.kind.cloze": {
+    "description": "Notes editor: card creation block. Selected dynamically from the card options.",
+    "kind": "label"
+  },
+  "notes.editor.card.kind.clozeHint": {
+    "description": "Notes editor: card creation block. Selected dynamically from the card options.",
+    "kind": "label"
+  },
+  "notes.editor.card.kind.free": {
+    "description": "Notes editor: card creation block. Selected dynamically from the card options.",
+    "kind": "label"
+  },
+  "notes.editor.card.kind.freeHint": {
+    "description": "Notes editor: card creation block. Selected dynamically from the card options.",
+    "kind": "label"
+  },
+  "notes.editor.card.kind.typed": {
+    "description": "Notes editor: card creation block. Selected dynamically from the card options.",
+    "kind": "label"
+  },
+  "notes.editor.card.kind.typedHint": {
+    "description": "Notes editor: card creation block. Selected dynamically from the card options.",
+    "kind": "label"
+  },
+  "notes.editor.card.kindAria": {
+    "description": "Notes editor: card creation block. Used in web/src/editor/note-card.tsx.",
+    "kind": "aria"
+  },
+  "notes.editor.card.makeCard": {
+    "description": "Notes editor: card creation block. Used in web/src/editor/note-card.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.card.newCard": {
+    "description": "Notes editor: card creation block. Used in web/src/editor/note-card.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.card.placeholderAnswer": {
+    "description": "Notes editor: card creation block. Used in web/src/editor/note-card.tsx.",
+    "kind": "placeholder"
+  },
+  "notes.editor.card.placeholderAsked": {
+    "description": "Notes editor: card creation block. Used in web/src/editor/note-card.tsx.",
+    "kind": "placeholder"
+  },
+  "notes.editor.card.placeholderCloze": {
+    "description": "Notes editor: card creation block. Used in web/src/editor/note-card.tsx.",
+    "kind": "placeholder",
+    "vars": {
+      "nonnegative": "Literal cloze syntax; retain the double braces and word"
+    }
+  },
+  "notes.editor.card.placeholderExplain": {
+    "description": "Notes editor: card creation block. Used in web/src/editor/note-card.tsx.",
+    "kind": "placeholder"
+  },
+  "notes.editor.card.placeholderReference": {
+    "description": "Notes editor: card creation block. Used in web/src/editor/note-card.tsx.",
+    "kind": "placeholder"
+  },
+  "notes.editor.card.removeTitle": {
+    "description": "Notes editor: card creation block. Used in web/src/editor/note-card.tsx.",
+    "kind": "tooltip"
+  },
+  "notes.editor.card.saveError": {
+    "description": "Notes editor: card creation block. Used in web/src/editor/note-card.tsx.",
+    "kind": "label",
+    "vars": {
+      "error": "Error message"
+    }
+  },
+  "notes.editor.cards.blankTitle": {
+    "description": "Notes editor: embedded study block. Used in web/src/editor/note-cards.tsx.",
+    "kind": "tooltip"
+  },
+  "notes.editor.cards.change": {
+    "description": "Notes editor: embedded study block. Used in web/src/editor/note-cards.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.cards.deckAria": {
+    "description": "Notes editor: embedded study block. Used in web/src/editor/note-cards.tsx.",
+    "kind": "aria"
+  },
+  "notes.editor.cards.defaultTitle": {
+    "description": "Notes editor: embedded study block. Used in web/src/editor/note-cards.tsx.",
+    "kind": "tooltip"
+  },
+  "notes.editor.cards.dueTodaySuffix": {
+    "description": "Notes editor: embedded study block. Used in web/src/editor/note-cards.tsx.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted number shown in this message"
+    }
+  },
+  "notes.editor.cards.fromDeck": {
+    "description": "Notes editor: embedded study block. Used in web/src/editor/note-cards.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.cards.fromSearch": {
+    "description": "Notes editor: embedded study block. Used in web/src/editor/note-cards.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.cards.openDeck": {
+    "description": "Notes editor: embedded study block. Used in web/src/editor/note-cards.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.cards.perSession": {
+    "description": "Notes editor: embedded study block. Used in web/src/editor/note-cards.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.cards.pickDeck": {
+    "description": "Notes editor: embedded study block. Used in web/src/editor/note-cards.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.cards.removeTitle": {
+    "description": "Notes editor: embedded study block. Used in web/src/editor/note-cards.tsx.",
+    "kind": "tooltip"
+  },
+  "notes.editor.cards.searchAria": {
+    "description": "Notes editor: embedded study block. Used in web/src/editor/note-cards.tsx.",
+    "kind": "aria"
+  },
+  "notes.editor.cards.searchLabel": {
+    "description": "Notes editor: embedded study block. Used in web/src/editor/note-cards.tsx.",
+    "kind": "label",
+    "vars": {
+      "query": "Search query"
+    }
+  },
+  "notes.editor.cards.searchPlaceholder": {
+    "description": "Notes editor: embedded study block. Used in web/src/editor/note-cards.tsx.",
+    "kind": "placeholder"
+  },
+  "notes.editor.cards.startAgain": {
+    "description": "Notes editor: embedded study block. Used in web/src/editor/note-cards.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.code.clearOutputTitle": {
+    "description": "Notes editor: code block. Used in web/src/editor/note-editor.tsx.",
+    "kind": "tooltip"
+  },
+  "notes.editor.code.durationMs": {
+    "description": "Notes editor: code block. Used in web/src/editor/note-editor.tsx.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted number shown in this message"
+    }
+  },
+  "notes.editor.code.durationSeconds": {
+    "description": "Notes editor: code block. Used in web/src/editor/note-editor.tsx.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted number shown in this message"
+    }
+  },
+  "notes.editor.code.editPseudocodeTitle": {
+    "description": "Notes editor: code block. Used in web/src/editor/note-editor.tsx.",
+    "kind": "tooltip"
+  },
+  "notes.editor.code.error": {
+    "description": "Notes editor: code block. Used in web/src/editor/note-editor.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.code.languageAria": {
+    "description": "Notes editor: code block. Used in web/src/editor/note-editor.tsx.",
+    "kind": "aria"
+  },
+  "notes.editor.code.languagePlaceholder": {
+    "description": "Notes editor: code block. Used in web/src/editor/note-editor.tsx.",
+    "kind": "placeholder"
+  },
+  "notes.editor.code.noOutput": {
+    "description": "Notes editor: code block. Used in web/src/editor/note-editor.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.code.outputCut": {
+    "description": "Notes editor: code block. Used in web/src/editor/note-editor.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.code.plainText": {
+    "description": "Notes editor: code block. Used in web/src/editor/note-editor.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.code.plotAlt": {
+    "description": "Notes editor: code block. Used in web/src/editor/note-editor.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.code.preview": {
+    "description": "Notes editor: code block. Used in web/src/editor/note-editor.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.code.pseudocodePlaceholder": {
+    "description": "Notes editor: code block. Used in web/src/editor/note-editor.tsx.",
+    "kind": "placeholder"
+  },
+  "notes.editor.code.ranIn": {
+    "description": "Notes editor: code block. Used in web/src/editor/note-editor.tsx.",
+    "kind": "label",
+    "vars": {
+      "duration": "Formatted execution time"
+    }
+  },
+  "notes.editor.code.renderPseudocodeTitle": {
+    "description": "Notes editor: code block. Used in web/src/editor/note-editor.tsx.",
+    "kind": "tooltip",
+    "vars": {
+      "shortcut": "Keyboard shortcut"
+    }
+  },
+  "notes.editor.code.run": {
+    "description": "Notes editor: code block. Used in web/src/editor/note-editor.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.code.runTitle": {
+    "description": "Notes editor: code block. Used in web/src/editor/note-editor.tsx.",
+    "kind": "tooltip",
+    "vars": {
+      "shortcut": "Keyboard shortcut"
+    }
+  },
+  "notes.editor.code.running": {
+    "description": "Notes editor: code block. Used in web/src/editor/note-editor.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.code.stop": {
+    "description": "Notes editor: code block. Used in web/src/editor/note-editor.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.columns.add": {
+    "description": "Notes editor: columns. Used in web/src/editor/note-editor.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.columns.remove": {
+    "description": "Notes editor: columns. Used in web/src/editor/note-editor.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.columns.unwrap": {
+    "description": "Notes editor: columns. Used in web/src/editor/note-editor.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.common.addFileError": {
+    "description": "Notes editor: note editor controls. Used in web/src/editor/note-editor.tsx, web/src/editor/note-embed.tsx.",
+    "kind": "label",
+    "vars": {
+      "error": "Error message",
+      "name": "Name of the referenced item"
+    }
+  },
+  "notes.editor.common.backIntoPage": {
+    "description": "Notes editor: note editor controls. Used in web/src/editor/note-canvas.tsx, web/src/editor/note-embed.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.common.backIntoPageEsc": {
+    "description": "Notes editor: note editor controls. Used in web/src/editor/note-canvas.tsx, web/src/editor/note-embed.tsx.",
+    "kind": "label",
+    "vars": {
+      "key": "Keyboard key"
+    }
+  },
+  "notes.editor.common.cancel": {
+    "description": "Notes editor: note editor controls. Used in web/src/editor/note-card.tsx, web/src/editor/note-cards.tsx, web/src/editor/kanban-board.tsx, web/src/editor/note-canvas.tsx, web/src/editor/note-kanban.tsx, web/src/editor/note-portal.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.common.clear": {
+    "description": "Notes editor: note editor controls. Used in web/src/editor/kanban-board.tsx, web/src/editor/note-editor.tsx, web/src/editor/note-table-ui.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.common.close": {
+    "description": "Notes editor: note editor controls. Used in web/src/editor/kanban-board.tsx, web/src/editor/note-find.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.common.closeEsc": {
+    "description": "Notes editor: note editor controls. Used in web/src/editor/kanban-board.tsx, web/src/editor/note-find.tsx.",
+    "kind": "label",
+    "vars": {
+      "key": "Keyboard key"
+    }
+  },
+  "notes.editor.common.done": {
+    "description": "Notes editor: note editor controls. Used in web/src/editor/note-cards.tsx, web/src/editor/note-embed.tsx, web/src/editor/note-portal.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.common.edit": {
+    "description": "Notes editor: note editor controls. Used in web/src/editor/note-card.tsx, web/src/editor/note-editor.tsx, web/src/editor/note-embed.tsx, web/src/editor/note-portal.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.common.fullScreen": {
+    "description": "Notes editor: note editor controls. Used in web/src/editor/note-canvas.tsx, web/src/editor/note-embed.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.common.loading": {
+    "description": "Notes editor: note editor controls. Used in web/src/editor/note-card.tsx, web/src/editor/note-canvas.tsx, web/src/editor/note-embed.tsx, web/src/editor/note-kanban.tsx, web/src/editor/note-portal.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.common.open": {
+    "description": "Notes editor: note editor controls. Used in web/src/editor/note-canvas.tsx, web/src/editor/note-kanban.tsx, web/src/editor/note-portal.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.common.openTitle": {
+    "description": "Notes editor: note editor controls. Used in web/src/editor/note-canvas.tsx, web/src/editor/note-kanban.tsx, web/src/editor/note-portal.tsx.",
+    "kind": "tooltip",
+    "vars": {
+      "title": "Title of the referenced item"
+    }
+  },
+  "notes.editor.common.remove": {
+    "description": "Notes editor: note editor controls. Used in web/src/editor/note-icon.tsx, web/src/editor/note-embed.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.common.save": {
+    "description": "Notes editor: note editor controls. Used in web/src/editor/note-card.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.common.saving": {
+    "description": "Notes editor: note editor controls. Used in web/src/editor/note-card.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.common.undo": {
+    "description": "Notes editor: note editor controls. Used in web/src/editor/kanban-board.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.common.untitled": {
+    "description": "Notes editor: note editor controls. Used in web/src/editor/note-card.tsx, web/src/editor/kanban-board.tsx, web/src/editor/note-embed.tsx, web/src/editor/note-kanban.tsx, web/src/editor/note-link.tsx.",
+    "kind": "tooltip"
+  },
+  "notes.editor.embed.addingFile": {
+    "description": "Notes editor: embedded file or media. Used in web/src/editor/note-embed.tsx.",
+    "kind": "label",
+    "vars": {
+      "name": "Name of the referenced item"
+    }
+  },
+  "notes.editor.embed.dropVideoHint": {
+    "description": "Notes editor: embedded file or media. Used in web/src/editor/note-embed.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.embed.embedButton": {
+    "description": "Notes editor: embedded file or media. Used in web/src/editor/note-embed.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.embed.htmlBlockTitle": {
+    "description": "Notes editor: embedded file or media. Used in web/src/editor/note-embed.tsx.",
+    "kind": "tooltip"
+  },
+  "notes.editor.embed.invalidVideoUrl": {
+    "description": "Notes editor: embedded file or media. Used in web/src/editor/note-embed.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.embed.noVideo": {
+    "description": "Notes editor: embedded file or media. Used in web/src/editor/note-embed.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.embed.notPdfError": {
+    "description": "Notes editor: embedded file or media. Used in web/src/editor/note-embed.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.embed.notVideoError": {
+    "description": "Notes editor: embedded file or media. Used in web/src/editor/note-embed.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.embed.openFullScreen": {
+    "description": "Notes editor: embedded file or media. Used in web/src/editor/note-embed.tsx.",
+    "kind": "label",
+    "vars": {
+      "title": "Title of the referenced item"
+    }
+  },
+  "notes.editor.embed.runAgainTitle": {
+    "description": "Notes editor: embedded file or media. Used in web/src/editor/note-embed.tsx, web/src/editor/note-portal.tsx.",
+    "kind": "tooltip"
+  },
+  "notes.editor.embed.showHere": {
+    "description": "Notes editor: embedded file or media. Used in web/src/editor/note-embed.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.embed.showHereTitle": {
+    "description": "Notes editor: embedded file or media. Used in web/src/editor/note-embed.tsx.",
+    "kind": "tooltip",
+    "vars": {
+      "available": "Available amount",
+      "needed": "Required amount"
+    }
+  },
+  "notes.editor.embed.video": {
+    "description": "Notes editor: embedded file or media. Used in web/src/editor/note-embed.tsx, web/src/editor/slash-menu.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.embed.videoUrlAria": {
+    "description": "Notes editor: embedded file or media. Used in web/src/editor/note-embed.tsx.",
+    "kind": "aria"
+  },
+  "notes.editor.embed.videoUrlPlaceholder": {
+    "description": "Notes editor: embedded file or media. Used in web/src/editor/note-embed.tsx.",
+    "kind": "placeholder"
+  },
+  "notes.editor.file.ariaLabel": {
+    "description": "Notes editor: file. Used in web/src/editor/file-editor.ts.",
+    "kind": "aria"
+  },
+  "notes.editor.find.barAria": {
+    "description": "Notes editor: find and replace. Used in web/src/editor/note-find.tsx.",
+    "kind": "aria"
+  },
+  "notes.editor.find.findPlaceholder": {
+    "description": "Notes editor: find and replace. Used in web/src/editor/note-find.tsx.",
+    "kind": "placeholder"
+  },
+  "notes.editor.find.hideReplaceAria": {
+    "description": "Notes editor: find and replace. Used in web/src/editor/note-find.tsx.",
+    "kind": "aria"
+  },
+  "notes.editor.find.matchCase": {
+    "description": "Notes editor: find and replace. Used in web/src/editor/note-find.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.find.matchCount": {
+    "description": "Notes editor: find and replace. Used in web/src/editor/note-find.tsx.",
+    "kind": "label",
+    "vars": {
+      "current": "Current position or setting",
+      "total": "Total count"
+    }
+  },
+  "notes.editor.find.nextMatchAria": {
+    "description": "Notes editor: find and replace. Used in web/src/editor/note-find.tsx.",
+    "kind": "aria"
+  },
+  "notes.editor.find.nextTitle": {
+    "description": "Notes editor: find and replace. Used in web/src/editor/note-find.tsx.",
+    "kind": "tooltip",
+    "vars": {
+      "shortcut": "Keyboard shortcut"
+    }
+  },
+  "notes.editor.find.noResults": {
+    "description": "Notes editor: find and replace. Used in web/src/editor/note-find.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.find.previousMatchAria": {
+    "description": "Notes editor: find and replace. Used in web/src/editor/note-find.tsx.",
+    "kind": "aria"
+  },
+  "notes.editor.find.previousTitle": {
+    "description": "Notes editor: find and replace. Used in web/src/editor/note-find.tsx.",
+    "kind": "tooltip",
+    "vars": {
+      "shortcut": "Keyboard shortcut"
+    }
+  },
+  "notes.editor.find.replace": {
+    "description": "Notes editor: find and replace. Used in web/src/editor/note-find.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.find.replaceAll": {
+    "description": "Notes editor: find and replace. Used in web/src/editor/note-find.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.find.replaceAllTitle": {
+    "description": "Notes editor: find and replace. Used in web/src/editor/note-find.tsx.",
+    "kind": "tooltip",
+    "vars": {
+      "shortcut": "Keyboard shortcut"
+    }
+  },
+  "notes.editor.find.replaceOneTitle": {
+    "description": "Notes editor: find and replace. Used in web/src/editor/note-find.tsx.",
+    "kind": "tooltip",
+    "vars": {
+      "shortcut": "Keyboard shortcut"
+    }
+  },
+  "notes.editor.find.replacePlaceholder": {
+    "description": "Notes editor: find and replace. Used in web/src/editor/note-find.tsx.",
+    "kind": "placeholder"
+  },
+  "notes.editor.find.showReplaceAria": {
+    "description": "Notes editor: find and replace. Used in web/src/editor/note-find.tsx.",
+    "kind": "aria"
+  },
+  "notes.editor.format.align.center": {
+    "description": "Notes editor: formatting toolbar. Selected dynamically from the format options.",
+    "kind": "label"
+  },
+  "notes.editor.format.align.justify": {
+    "description": "Notes editor: formatting toolbar. Selected dynamically from the format options.",
+    "kind": "label"
+  },
+  "notes.editor.format.align.left": {
+    "description": "Notes editor: formatting toolbar. Selected dynamically from the format options.",
+    "kind": "label"
+  },
+  "notes.editor.format.align.right": {
+    "description": "Notes editor: formatting toolbar. Selected dynamically from the format options.",
+    "kind": "label"
+  },
+  "notes.editor.format.alignCycle": {
+    "description": "Notes editor: formatting toolbar. Used in web/src/editor/note-format.tsx.",
+    "kind": "label",
+    "vars": {
+      "current": "Current position or setting",
+      "next": "Next setting"
+    }
+  },
+  "notes.editor.format.boldTitle": {
+    "description": "Notes editor: formatting toolbar. Used in web/src/editor/note-editor.tsx.",
+    "kind": "tooltip",
+    "vars": {
+      "shortcut": "Keyboard shortcut"
+    }
+  },
+  "notes.editor.format.color.blue": {
+    "description": "Notes editor: formatting toolbar. Selected dynamically from the format options.",
+    "kind": "label"
+  },
+  "notes.editor.format.color.brown": {
+    "description": "Notes editor: formatting toolbar. Selected dynamically from the format options.",
+    "kind": "label"
+  },
+  "notes.editor.format.color.gray": {
+    "description": "Notes editor: formatting toolbar. Selected dynamically from the format options.",
+    "kind": "label"
+  },
+  "notes.editor.format.color.green": {
+    "description": "Notes editor: formatting toolbar. Selected dynamically from the format options.",
+    "kind": "label"
+  },
+  "notes.editor.format.color.orange": {
+    "description": "Notes editor: formatting toolbar. Selected dynamically from the format options.",
+    "kind": "label"
+  },
+  "notes.editor.format.color.pink": {
+    "description": "Notes editor: formatting toolbar. Selected dynamically from the format options.",
+    "kind": "label"
+  },
+  "notes.editor.format.color.purple": {
+    "description": "Notes editor: formatting toolbar. Selected dynamically from the format options.",
+    "kind": "label"
+  },
+  "notes.editor.format.color.red": {
+    "description": "Notes editor: formatting toolbar. Selected dynamically from the format options.",
+    "kind": "label"
+  },
+  "notes.editor.format.color.yellow": {
+    "description": "Notes editor: formatting toolbar. Selected dynamically from the format options.",
+    "kind": "label"
+  },
+  "notes.editor.format.colorHighlight": {
+    "description": "Notes editor: formatting toolbar. Used in web/src/editor/note-format.tsx.",
+    "kind": "label",
+    "vars": {
+      "color": "Colour name"
+    }
+  },
+  "notes.editor.format.colorText": {
+    "description": "Notes editor: formatting toolbar. Used in web/src/editor/note-format.tsx.",
+    "kind": "label",
+    "vars": {
+      "color": "Colour name"
+    }
+  },
+  "notes.editor.format.defaultColour": {
+    "description": "Notes editor: formatting toolbar. Used in web/src/editor/note-format.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.format.font.mono": {
+    "description": "Notes editor: formatting toolbar. Selected dynamically from the format options.",
+    "kind": "label"
+  },
+  "notes.editor.format.font.sans": {
+    "description": "Notes editor: formatting toolbar. Selected dynamically from the format options.",
+    "kind": "label"
+  },
+  "notes.editor.format.font.serif": {
+    "description": "Notes editor: formatting toolbar. Selected dynamically from the format options.",
+    "kind": "label"
+  },
+  "notes.editor.format.fontHeading": {
+    "description": "Notes editor: formatting toolbar. Used in web/src/editor/note-format.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.format.fontOption": {
+    "description": "Notes editor: formatting toolbar. Used in web/src/editor/note-format.tsx.",
+    "kind": "label",
+    "vars": {
+      "font": "Font name"
+    }
+  },
+  "notes.editor.format.highlight": {
+    "description": "Notes editor: formatting toolbar. Used in web/src/editor/note-format.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.format.inlineCodeTitle": {
+    "description": "Notes editor: formatting toolbar. Used in web/src/editor/note-editor.tsx.",
+    "kind": "tooltip",
+    "vars": {
+      "shortcut": "Keyboard shortcut"
+    }
+  },
+  "notes.editor.format.italicTitle": {
+    "description": "Notes editor: formatting toolbar. Used in web/src/editor/note-editor.tsx.",
+    "kind": "tooltip",
+    "vars": {
+      "shortcut": "Keyboard shortcut"
+    }
+  },
+  "notes.editor.format.link": {
+    "description": "Notes editor: formatting toolbar. Used in web/src/editor/note-editor.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.format.linkPrompt": {
+    "description": "Notes editor: formatting toolbar. Used in web/src/editor/note-editor.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.format.noHighlight": {
+    "description": "Notes editor: formatting toolbar. Used in web/src/editor/note-format.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.format.normalSize": {
+    "description": "Notes editor: formatting toolbar. Used in web/src/editor/note-format.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.format.normalSizeShort": {
+    "description": "Notes editor: formatting toolbar. Used in web/src/editor/note-format.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.format.pageFont": {
+    "description": "Notes editor: formatting toolbar. Used in web/src/editor/note-format.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.format.pageFontShort": {
+    "description": "Notes editor: formatting toolbar. Used in web/src/editor/note-format.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.format.size.huge": {
+    "description": "Notes editor: formatting toolbar. Selected dynamically from the format options.",
+    "kind": "label"
+  },
+  "notes.editor.format.size.large": {
+    "description": "Notes editor: formatting toolbar. Selected dynamically from the format options.",
+    "kind": "label"
+  },
+  "notes.editor.format.size.small": {
+    "description": "Notes editor: formatting toolbar. Selected dynamically from the format options.",
+    "kind": "label"
+  },
+  "notes.editor.format.sizeHeading": {
+    "description": "Notes editor: formatting toolbar. Used in web/src/editor/note-format.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.format.sizeText": {
+    "description": "Notes editor: formatting toolbar. Used in web/src/editor/note-format.tsx.",
+    "kind": "label",
+    "vars": {
+      "size": "Text size"
+    }
+  },
+  "notes.editor.format.strikethrough": {
+    "description": "Notes editor: formatting toolbar. Used in web/src/editor/note-editor.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.format.styleButton": {
+    "description": "Notes editor: formatting toolbar. Used in web/src/editor/note-format.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.format.textColour": {
+    "description": "Notes editor: formatting toolbar. Used in web/src/editor/note-format.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.format.underlineTitle": {
+    "description": "Notes editor: formatting toolbar. Used in web/src/editor/note-editor.tsx.",
+    "kind": "tooltip",
+    "vars": {
+      "shortcut": "Keyboard shortcut"
+    }
+  },
+  "notes.editor.handle.colGripAria": {
+    "description": "Notes editor: handle. Used in web/src/editor/note-handle.ts.",
+    "kind": "aria"
+  },
+  "notes.editor.handle.colGripTitle": {
+    "description": "Notes editor: handle. Used in web/src/editor/note-handle.ts.",
+    "kind": "tooltip"
+  },
+  "notes.editor.handle.gripAria": {
+    "description": "Notes editor: handle. Used in web/src/editor/note-handle.ts.",
+    "kind": "aria"
+  },
+  "notes.editor.handle.gripTitle": {
+    "description": "Notes editor: handle. Used in web/src/editor/note-handle.ts.",
+    "kind": "tooltip"
+  },
+  "notes.editor.icon.adding": {
+    "description": "Notes editor: icon picker. Used in web/src/editor/note-icon.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.icon.choosePicture": {
+    "description": "Notes editor: icon picker. Used in web/src/editor/note-icon.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.icon.customEmojiAria": {
+    "description": "Notes editor: icon picker. Used in web/src/editor/note-icon.tsx.",
+    "kind": "aria"
+  },
+  "notes.editor.icon.customEmojiPlaceholder": {
+    "description": "Notes editor: icon picker. Used in web/src/editor/note-icon.tsx.",
+    "kind": "placeholder"
+  },
+  "notes.editor.icon.dropHint": {
+    "description": "Notes editor: icon picker. Used in web/src/editor/note-icon.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.icon.noMatch": {
+    "description": "Notes editor: icon picker. Used in web/src/editor/note-icon.tsx.",
+    "kind": "label",
+    "vars": {
+      "query": "Search query"
+    }
+  },
+  "notes.editor.icon.notPictureError": {
+    "description": "Notes editor: icon picker. Used in web/src/editor/note-icon.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.icon.searchIllustrations": {
+    "description": "Notes editor: icon picker. Used in web/src/editor/note-icon.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.icon.tabEmoji": {
+    "description": "Notes editor: icon picker. Used in web/src/editor/note-icon.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.icon.tabIllustration": {
+    "description": "Notes editor: icon picker. Used in web/src/editor/note-icon.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.icon.tabImage": {
+    "description": "Notes editor: icon picker. Used in web/src/editor/note-icon.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.icon.usePictureError": {
+    "description": "Notes editor: icon picker. Used in web/src/editor/note-icon.tsx.",
+    "kind": "label",
+    "vars": {
+      "error": "Error message"
+    }
+  },
+  "notes.editor.kanban.addBoard": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/note-kanban.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.addCard": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/kanban-board.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.addCardPlaceholder": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/kanban-board.tsx.",
+    "kind": "placeholder"
+  },
+  "notes.editor.kanban.addColumn": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/kanban-board.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.addLabel": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/kanban-board.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.archive": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/kanban-board.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.archiveColumn": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/kanban-board.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.archiveOption": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/kanban-board.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.archivedColumnToast": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/kanban-board.tsx.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted number shown in this message",
+      "name": "Name of the referenced item"
+    }
+  },
+  "notes.editor.kanban.cardArchivedToast": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/kanban-board.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.cardAria": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/kanban-board.tsx.",
+    "kind": "aria"
+  },
+  "notes.editor.kanban.cardTitlePlaceholder": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/kanban-board.tsx.",
+    "kind": "placeholder"
+  },
+  "notes.editor.kanban.cardsHereDone": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/kanban-board.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.color.blue": {
+    "description": "Notes editor: kanban board. Selected dynamically from the kanban options.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.color.gold": {
+    "description": "Notes editor: kanban board. Selected dynamically from the kanban options.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.color.green": {
+    "description": "Notes editor: kanban board. Selected dynamically from the kanban options.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.color.grey": {
+    "description": "Notes editor: kanban board. Selected dynamically from the kanban options.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.color.orange": {
+    "description": "Notes editor: kanban board. Selected dynamically from the kanban options.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.color.pink": {
+    "description": "Notes editor: kanban board. Selected dynamically from the kanban options.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.color.purple": {
+    "description": "Notes editor: kanban board. Selected dynamically from the kanban options.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.color.red": {
+    "description": "Notes editor: kanban board. Selected dynamically from the kanban options.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.color.teal": {
+    "description": "Notes editor: kanban board. Selected dynamically from the kanban options.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.colour": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/kanban-board.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.columnAria": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/kanban-board.tsx.",
+    "kind": "aria"
+  },
+  "notes.editor.kanban.columnNamePlaceholder": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/kanban-board.tsx.",
+    "kind": "placeholder"
+  },
+  "notes.editor.kanban.columnOptionsAria": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/kanban-board.tsx.",
+    "kind": "aria"
+  },
+  "notes.editor.kanban.coverLabel": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/kanban-board.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.createAndAdd": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/note-kanban.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.createError": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/note-kanban.tsx.",
+    "kind": "label",
+    "vars": {
+      "error": "Error message"
+    }
+  },
+  "notes.editor.kanban.defaultBoardName": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/note-kanban.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.deleteLabelAria": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/kanban-board.tsx.",
+    "kind": "aria",
+    "vars": {
+      "name": "Name of the referenced item"
+    }
+  },
+  "notes.editor.kanban.deleteLabelTitle": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/kanban-board.tsx.",
+    "kind": "tooltip"
+  },
+  "notes.editor.kanban.doneColumnTitle": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/kanban-board.tsx.",
+    "kind": "tooltip"
+  },
+  "notes.editor.kanban.doneStatus": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/kanban-board.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.doubleClickHint": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/kanban-board.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.due.today": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/kanban-board.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.due.tomorrow": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/kanban-board.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.due.yesterday": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/kanban-board.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.dueDateAria": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/kanban-board.tsx.",
+    "kind": "aria"
+  },
+  "notes.editor.kanban.dueLabel": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/kanban-board.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.emptyReadOnly": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/note-kanban.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.fewerAria": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/kanban-board.tsx.",
+    "kind": "aria"
+  },
+  "notes.editor.kanban.folderAria": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/note-kanban.tsx.",
+    "kind": "aria"
+  },
+  "notes.editor.kanban.hasNotes": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/kanban-board.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.label": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/kanban-board.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.labelNamePlaceholder": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/kanban-board.tsx.",
+    "kind": "placeholder"
+  },
+  "notes.editor.kanban.labels": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/kanban-board.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.lateStatus": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/kanban-board.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.limit": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/kanban-board.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.limitCards": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/kanban-board.tsx.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted number shown in this message"
+    }
+  },
+  "notes.editor.kanban.limitTitle": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/kanban-board.tsx.",
+    "kind": "tooltip",
+    "vars": {
+      "n": "Formatted number shown in this message"
+    }
+  },
+  "notes.editor.kanban.missing": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/note-kanban.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.moreAria": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/kanban-board.tsx.",
+    "kind": "aria"
+  },
+  "notes.editor.kanban.nameLabel": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/note-kanban.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.newKanban": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/note-kanban.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.newLabel": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/kanban-board.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.noBoardsYet": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/note-kanban.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.noCoverAria": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/kanban-board.tsx.",
+    "kind": "aria"
+  },
+  "notes.editor.kanban.noLimit": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/kanban-board.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.noneTitle": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/kanban-board.tsx.",
+    "kind": "tooltip"
+  },
+  "notes.editor.kanban.notebookRoot": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/note-kanban.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.nothingArchived": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/kanban-board.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.onThisBoard": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/kanban-board.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.pickBoardHint": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/note-kanban.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.rename": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/kanban-board.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.restore": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/kanban-board.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.saveError": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/note-kanban.tsx.",
+    "kind": "label",
+    "vars": {
+      "error": "Error message"
+    }
+  },
+  "notes.editor.kanban.saveInLabel": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/note-kanban.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.savedInToast": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/note-kanban.tsx.",
+    "kind": "label",
+    "vars": {
+      "path": "File path"
+    }
+  },
+  "notes.editor.kanban.sheetFootHint": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/kanban-board.tsx.",
+    "kind": "label",
+    "vars": {
+      "bracket": "Keyboard characters for a to-do",
+      "key": "Keyboard key",
+      "slash": "Slash command for a to-do"
+    }
+  },
+  "notes.editor.kanban.sheetLocation": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/kanban-board.tsx.",
+    "kind": "label",
+    "vars": {
+      "board": "Board name",
+      "column": "Column name"
+    }
+  },
+  "notes.editor.kanban.sortByDueDate": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/kanban-board.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.startWithLabel": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/note-kanban.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.studyCardsInside": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/kanban-board.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.tabExisting": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/note-kanban.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.tabNew": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/note-kanban.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.thisPageFolderTag": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/note-kanban.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.todosProgressAria": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/kanban-board.tsx.",
+    "kind": "aria",
+    "vars": {
+      "done": "Completed count",
+      "total": "Total count"
+    }
+  },
+  "notes.editor.kanban.topLevelTag": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/note-kanban.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.tpl.basicHint": {
+    "description": "Notes editor: kanban board. Selected dynamically from the kanban options.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.tpl.basicName": {
+    "description": "Notes editor: kanban board. Selected dynamically from the kanban options.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.tpl.emptyHint": {
+    "description": "Notes editor: kanban board. Selected dynamically from the kanban options.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.tpl.emptyName": {
+    "description": "Notes editor: kanban board. Selected dynamically from the kanban options.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.tpl.weekHint": {
+    "description": "Notes editor: kanban board. Selected dynamically from the kanban options.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.tpl.weekName": {
+    "description": "Notes editor: kanban board. Selected dynamically from the kanban options.",
+    "kind": "label"
+  },
+  "notes.editor.kanban.untitledBoard": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/kanban-board.tsx, web/src/editor/note-kanban.tsx.",
+    "kind": "tooltip"
+  },
+  "notes.editor.kanban.untitledCard": {
+    "description": "Notes editor: kanban board. Used in web/src/editor/kanban-board.tsx.",
+    "kind": "tooltip"
+  },
+  "notes.editor.link.createError": {
+    "description": "Notes editor: page link picker. Used in web/src/editor/note-link.tsx.",
+    "kind": "label",
+    "vars": {
+      "error": "Error message"
+    }
+  },
+  "notes.editor.link.emptyHint": {
+    "description": "Notes editor: page link picker. Used in web/src/editor/note-link.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.link.linkToHeader": {
+    "description": "Notes editor: page link picker. Used in web/src/editor/note-link.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.link.missingEditableTitle": {
+    "description": "Notes editor: page link picker. Used in web/src/editor/note-link.tsx.",
+    "kind": "tooltip",
+    "vars": {
+      "title": "Title of the referenced item"
+    }
+  },
+  "notes.editor.link.missingReadOnlyTitle": {
+    "description": "Notes editor: page link picker. Used in web/src/editor/note-link.tsx.",
+    "kind": "tooltip",
+    "vars": {
+      "title": "Title of the referenced item"
+    }
+  },
+  "notes.editor.link.newPageOption": {
+    "description": "Notes editor: page link picker. Used in web/src/editor/note-link.tsx.",
+    "kind": "label",
+    "vars": {
+      "title": "Title of the referenced item"
+    }
+  },
+  "notes.editor.link.pickerAria": {
+    "description": "Notes editor: page link picker. Used in web/src/editor/note-link.tsx.",
+    "kind": "aria"
+  },
+  "notes.editor.link.recentPagesHeader": {
+    "description": "Notes editor: page link picker. Used in web/src/editor/note-link.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.markdown.ariaLabel": {
+    "description": "Notes editor: markdown. Used in web/src/editor/markdown-file.ts.",
+    "kind": "aria"
+  },
+  "notes.editor.markdown.pictureNotFound": {
+    "description": "Notes editor: markdown. Used in web/src/editor/markdown-file.ts.",
+    "kind": "label"
+  },
+  "notes.editor.markdown.taskDoneAria": {
+    "description": "Notes editor: markdown. Used in web/src/editor/markdown-file.ts.",
+    "kind": "aria"
+  },
+  "notes.editor.markdown.taskTodoAria": {
+    "description": "Notes editor: markdown. Used in web/src/editor/markdown-file.ts.",
+    "kind": "aria"
+  },
+  "notes.editor.markdown.titleAria": {
+    "description": "Notes editor: markdown. Used in web/src/editor/markdown-file.ts.",
+    "kind": "aria"
+  },
+  "notes.editor.math.blockHint": {
+    "description": "Notes editor: equation editor. Used in web/src/editor/note-math.tsx.",
+    "kind": "label",
+    "vars": {
+      "enter": "Enter key",
+      "shiftEnter": "Shift+Enter shortcut"
+    }
+  },
+  "notes.editor.math.inlineHint": {
+    "description": "Notes editor: equation editor. Used in web/src/editor/note-math.tsx.",
+    "kind": "label",
+    "vars": {
+      "enter": "Enter key"
+    }
+  },
+  "notes.editor.pageAria": {
+    "description": "Notes editor: pageAria. Used in web/src/editor/note-editor.tsx.",
+    "kind": "aria"
+  },
+  "notes.editor.pdf.contents": {
+    "description": "Notes editor: PDF viewer. Used in web/src/editor/note-embed.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.pdf.contentsAndPages": {
+    "description": "Notes editor: PDF viewer. Used in web/src/editor/note-embed.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.pdf.defaultFilename": {
+    "description": "Notes editor: PDF viewer. Used in web/src/editor/note-embed.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.pdf.download": {
+    "description": "Notes editor: PDF viewer. Used in web/src/editor/note-embed.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.pdf.dropHint": {
+    "description": "Notes editor: PDF viewer. Used in web/src/editor/note-embed.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.pdf.fitWidth": {
+    "description": "Notes editor: PDF viewer. Used in web/src/editor/note-embed.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.pdf.fitWidthTitle": {
+    "description": "Notes editor: PDF viewer. Used in web/src/editor/note-embed.tsx.",
+    "kind": "tooltip",
+    "vars": {
+      "shortcut": "Keyboard shortcut"
+    }
+  },
+  "notes.editor.pdf.foldAria": {
+    "description": "Notes editor: PDF viewer. Used in web/src/editor/note-embed.tsx.",
+    "kind": "aria"
+  },
+  "notes.editor.pdf.label": {
+    "description": "Notes editor: PDF viewer. Used in web/src/editor/note-embed.tsx, web/src/editor/slash-menu.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.pdf.noPdf": {
+    "description": "Notes editor: PDF viewer. Used in web/src/editor/note-embed.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.pdf.openError": {
+    "description": "Notes editor: PDF viewer. Used in web/src/editor/note-embed.tsx.",
+    "kind": "label",
+    "vars": {
+      "error": "Error message"
+    }
+  },
+  "notes.editor.pdf.opening": {
+    "description": "Notes editor: PDF viewer. Used in web/src/editor/note-embed.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.pdf.pageAria": {
+    "description": "Notes editor: PDF viewer. Used in web/src/editor/note-embed.tsx.",
+    "kind": "aria",
+    "vars": {
+      "n": "Formatted number shown in this message"
+    }
+  },
+  "notes.editor.pdf.pages": {
+    "description": "Notes editor: PDF viewer. Used in web/src/editor/note-embed.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.pdf.unfoldAria": {
+    "description": "Notes editor: PDF viewer. Used in web/src/editor/note-embed.tsx.",
+    "kind": "aria"
+  },
+  "notes.editor.pdf.zoomIn": {
+    "description": "Notes editor: PDF viewer. Used in web/src/editor/note-embed.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.pdf.zoomInTitle": {
+    "description": "Notes editor: PDF viewer. Used in web/src/editor/note-embed.tsx.",
+    "kind": "tooltip",
+    "vars": {
+      "shortcut": "Keyboard shortcut"
+    }
+  },
+  "notes.editor.pdf.zoomOut": {
+    "description": "Notes editor: PDF viewer. Used in web/src/editor/note-embed.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.pdf.zoomOutTitle": {
+    "description": "Notes editor: PDF viewer. Used in web/src/editor/note-embed.tsx.",
+    "kind": "tooltip",
+    "vars": {
+      "shortcut": "Keyboard shortcut"
+    }
+  },
+  "notes.editor.placeholder.paragraph": {
+    "description": "Notes editor: placeholder. Used in web/src/editor/note-editor.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.portal.blendIntoPageTitle": {
+    "description": "Notes editor: portal block. Used in web/src/editor/note-portal.tsx.",
+    "kind": "tooltip"
+  },
+  "notes.editor.portal.createError": {
+    "description": "Notes editor: portal block. Used in web/src/editor/note-portal.tsx.",
+    "kind": "label",
+    "vars": {
+      "error": "Error message"
+    }
+  },
+  "notes.editor.portal.defaultTitle": {
+    "description": "Notes editor: portal block. Used in web/src/editor/note-embed.tsx, web/src/editor/note-portal.tsx.",
+    "kind": "tooltip"
+  },
+  "notes.editor.portal.emptyReadOnly": {
+    "description": "Notes editor: portal block. Used in web/src/editor/note-portal.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.portal.hideCardAria": {
+    "description": "Notes editor: portal block. Used in web/src/editor/note-portal.tsx.",
+    "kind": "aria"
+  },
+  "notes.editor.portal.missing": {
+    "description": "Notes editor: portal block. Used in web/src/editor/note-portal.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.portal.newTitleFromPage": {
+    "description": "Notes editor: portal block. Used in web/src/editor/note-portal.tsx.",
+    "kind": "tooltip",
+    "vars": {
+      "page": "Name of the current page"
+    }
+  },
+  "notes.editor.portal.newWebFileOption": {
+    "description": "Notes editor: portal block. Used in web/src/editor/note-portal.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.portal.pickPrompt": {
+    "description": "Notes editor: portal block. Used in web/src/editor/note-portal.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.portal.runAgainAria": {
+    "description": "Notes editor: portal block. Used in web/src/editor/note-portal.tsx.",
+    "kind": "aria"
+  },
+  "notes.editor.portal.saveError": {
+    "description": "Notes editor: portal block. Used in web/src/editor/note-portal.tsx.",
+    "kind": "label",
+    "vars": {
+      "error": "Error message"
+    }
+  },
+  "notes.editor.portal.showCardAria": {
+    "description": "Notes editor: portal block. Used in web/src/editor/note-portal.tsx.",
+    "kind": "aria"
+  },
+  "notes.editor.portal.showInCardTitle": {
+    "description": "Notes editor: portal block. Used in web/src/editor/note-portal.tsx.",
+    "kind": "tooltip"
+  },
+  "notes.editor.portal.untitled": {
+    "description": "Notes editor: portal block. Used in web/src/editor/note-portal.tsx.",
+    "kind": "tooltip"
+  },
+  "notes.editor.resize.heightTitle": {
+    "description": "Notes editor: resize. Used in web/src/editor/note-resize.tsx.",
+    "kind": "tooltip"
+  },
+  "notes.editor.resize.widthTitle": {
+    "description": "Notes editor: resize. Used in web/src/editor/note-resize.tsx.",
+    "kind": "tooltip"
+  },
+  "notes.editor.slash.blocksHeader": {
+    "description": "Notes editor: slash command menu. Used in web/src/editor/slash-menu.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.slash.bulletHint": {
+    "description": "Notes editor: slash command menu. Used in web/src/editor/slash-menu.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.slash.callout": {
+    "description": "Notes editor: slash command menu. Used in web/src/editor/slash-menu.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.slash.calloutHint": {
+    "description": "Notes editor: slash command menu. Used in web/src/editor/slash-menu.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.slash.canvas": {
+    "description": "Notes editor: slash command menu. Used in web/src/editor/slash-menu.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.slash.canvasHint": {
+    "description": "Notes editor: slash command menu. Used in web/src/editor/slash-menu.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.slash.cards": {
+    "description": "Notes editor: slash command menu. Used in web/src/editor/slash-menu.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.slash.cardsHint": {
+    "description": "Notes editor: slash command menu. Used in web/src/editor/slash-menu.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.slash.codeHint": {
+    "description": "Notes editor: slash command menu. Used in web/src/editor/slash-menu.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.slash.columns2": {
+    "description": "Notes editor: slash command menu. Used in web/src/editor/slash-menu.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.slash.columns2Hint": {
+    "description": "Notes editor: slash command menu. Used in web/src/editor/slash-menu.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.slash.columns3": {
+    "description": "Notes editor: slash command menu. Used in web/src/editor/slash-menu.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.slash.columns3Hint": {
+    "description": "Notes editor: slash command menu. Used in web/src/editor/slash-menu.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.slash.createCard": {
+    "description": "Notes editor: slash command menu. Used in web/src/editor/slash-menu.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.slash.createCardHint": {
+    "description": "Notes editor: slash command menu. Used in web/src/editor/slash-menu.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.slash.divider": {
+    "description": "Notes editor: slash command menu. Used in web/src/editor/slash-menu.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.slash.dividerHint": {
+    "description": "Notes editor: slash command menu. Used in web/src/editor/slash-menu.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.slash.h1Hint": {
+    "description": "Notes editor: slash command menu. Used in web/src/editor/slash-menu.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.slash.h2Hint": {
+    "description": "Notes editor: slash command menu. Used in web/src/editor/slash-menu.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.slash.h3Hint": {
+    "description": "Notes editor: slash command menu. Used in web/src/editor/slash-menu.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.slash.html": {
+    "description": "Notes editor: slash command menu. Used in web/src/editor/slash-menu.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.slash.htmlHint": {
+    "description": "Notes editor: slash command menu. Used in web/src/editor/slash-menu.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.slash.image": {
+    "description": "Notes editor: slash command menu. Used in web/src/editor/slash-menu.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.slash.imageHint": {
+    "description": "Notes editor: slash command menu. Used in web/src/editor/slash-menu.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.slash.inlineMath": {
+    "description": "Notes editor: slash command menu. Used in web/src/editor/slash-menu.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.slash.inlineMathHint": {
+    "description": "Notes editor: slash command menu. Used in web/src/editor/slash-menu.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.slash.kanban": {
+    "description": "Notes editor: slash command menu. Used in web/src/editor/slash-menu.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.slash.kanbanHint": {
+    "description": "Notes editor: slash command menu. Used in web/src/editor/slash-menu.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.slash.math": {
+    "description": "Notes editor: slash command menu. Used in web/src/editor/slash-menu.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.slash.mathHint": {
+    "description": "Notes editor: slash command menu. Used in web/src/editor/slash-menu.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.slash.noMatch": {
+    "description": "Notes editor: slash command menu. Used in web/src/editor/slash-menu.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.slash.numberHint": {
+    "description": "Notes editor: slash command menu. Used in web/src/editor/slash-menu.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.slash.pdfHint": {
+    "description": "Notes editor: slash command menu. Used in web/src/editor/slash-menu.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.slash.portal": {
+    "description": "Notes editor: slash command menu. Used in web/src/editor/slash-menu.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.slash.portalHint": {
+    "description": "Notes editor: slash command menu. Used in web/src/editor/slash-menu.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.slash.pseudocodeHint": {
+    "description": "Notes editor: slash command menu. Used in web/src/editor/slash-menu.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.slash.quoteHint": {
+    "description": "Notes editor: slash command menu. Used in web/src/editor/slash-menu.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.slash.run": {
+    "description": "Notes editor: slash command menu. Used in web/src/editor/slash-menu.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.slash.runHint": {
+    "description": "Notes editor: slash command menu. Used in web/src/editor/slash-menu.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.slash.table": {
+    "description": "Notes editor: slash command menu. Used in web/src/editor/slash-menu.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.slash.tableHint": {
+    "description": "Notes editor: slash command menu. Used in web/src/editor/slash-menu.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.slash.textHint": {
+    "description": "Notes editor: slash command menu. Used in web/src/editor/slash-menu.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.slash.todoHint": {
+    "description": "Notes editor: slash command menu. Used in web/src/editor/slash-menu.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.slash.toggleHeadingHint": {
+    "description": "Notes editor: slash command menu. Used in web/src/editor/slash-menu.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.slash.toggleHint": {
+    "description": "Notes editor: slash command menu. Used in web/src/editor/slash-menu.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.slash.videoHint": {
+    "description": "Notes editor: slash command menu. Used in web/src/editor/slash-menu.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.table.addColumn": {
+    "description": "Notes editor: table controls. Used in web/src/editor/note-table-ui.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.table.addRow": {
+    "description": "Notes editor: table controls. Used in web/src/editor/note-table-ui.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.table.colGripTitle": {
+    "description": "Notes editor: table controls. Used in web/src/editor/note-table-ui.tsx.",
+    "kind": "tooltip"
+  },
+  "notes.editor.table.colOptionsAria": {
+    "description": "Notes editor: table controls. Used in web/src/editor/note-table-ui.tsx.",
+    "kind": "aria",
+    "vars": {
+      "n": "Formatted number shown in this message"
+    }
+  },
+  "notes.editor.table.deleteColumn": {
+    "description": "Notes editor: table controls. Used in web/src/editor/note-table-ui.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.table.deleteRow": {
+    "description": "Notes editor: table controls. Used in web/src/editor/note-table-ui.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.table.deleteTable": {
+    "description": "Notes editor: table controls. Used in web/src/editor/note-table-ui.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.table.headerColumnToggle": {
+    "description": "Notes editor: table controls. Used in web/src/editor/note-table-ui.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.table.headerRowToggle": {
+    "description": "Notes editor: table controls. Used in web/src/editor/note-table-ui.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.table.insertAbove": {
+    "description": "Notes editor: table controls. Used in web/src/editor/note-table-ui.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.table.insertBelow": {
+    "description": "Notes editor: table controls. Used in web/src/editor/note-table-ui.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.table.insertLeft": {
+    "description": "Notes editor: table controls. Used in web/src/editor/note-table-ui.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.table.insertRight": {
+    "description": "Notes editor: table controls. Used in web/src/editor/note-table-ui.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.table.moveDown": {
+    "description": "Notes editor: table controls. Used in web/src/editor/note-table-ui.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.table.moveLeft": {
+    "description": "Notes editor: table controls. Used in web/src/editor/note-table-ui.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.table.moveRight": {
+    "description": "Notes editor: table controls. Used in web/src/editor/note-table-ui.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.table.moveUp": {
+    "description": "Notes editor: table controls. Used in web/src/editor/note-table-ui.tsx.",
+    "kind": "label"
+  },
+  "notes.editor.table.rowGripTitle": {
+    "description": "Notes editor: table controls. Used in web/src/editor/note-table-ui.tsx.",
+    "kind": "tooltip"
+  },
+  "notes.editor.table.rowOptionsAria": {
+    "description": "Notes editor: table controls. Used in web/src/editor/note-table-ui.tsx.",
+    "kind": "aria",
+    "vars": {
+      "n": "Formatted number shown in this message"
+    }
+  },
+  "notes.local.copiedPath": {
+    "description": "Notes interface, local; used in web/src/components/local-files.tsx.",
+    "kind": "label"
+  },
+  "notes.local.copyPathError": {
+    "description": "Notes interface, local; used in web/src/components/local-files.tsx.",
+    "kind": "label"
+  },
+  "notes.local.openFolderTitle": {
+    "description": "Notes interface, local; used in web/src/components/local-files.tsx.",
+    "kind": "label"
+  },
+  "notes.local.folderPathAria": {
+    "description": "Notes interface, local; used in web/src/components/local-files.tsx.",
+    "kind": "aria"
+  },
+  "notes.common.cancel": {
+    "description": "Notes interface, common; used in web/src/components/local-files.tsx.",
+    "kind": "label"
+  },
+  "notes.common.open": {
+    "description": "Notes interface, common; used in web/src/components/local-files.tsx.",
+    "kind": "label"
+  },
+  "notes.local.syncedElsewhereTitle": {
+    "description": "Notes interface, local; used in web/src/components/local-files.tsx.",
+    "kind": "label"
+  },
+  "notes.local.syncedElsewhereDesc": {
+    "description": "Notes interface, local; used in web/src/components/local-files.tsx.",
+    "kind": "label"
+  },
+  "notes.local.putItHere": {
+    "description": "Notes interface, local; used in web/src/components/local-files.tsx.",
+    "kind": "label"
+  },
+  "notes.local.countingFiles": {
+    "description": "Notes interface, local; used in web/src/components/local-files.tsx.",
+    "kind": "label"
+  },
+  "notes.local.syncThisFolder": {
+    "description": "Notes interface, local; used in web/src/components/local-files.tsx.",
+    "kind": "label"
+  },
+  "notes.local.endEveryDevice": {
+    "description": "Notes interface, local; used in web/src/components/local-files.tsx.",
+    "kind": "label"
+  },
+  "notes.local.stopThisComputer": {
+    "description": "Notes interface, local; used in web/src/components/local-files.tsx.",
+    "kind": "label"
+  },
+  "notes.local.lockedLarge": {
+    "description": "Notes interface, local; used in web/src/components/local-files.tsx.",
+    "kind": "label"
+  },
+  "notes.local.lockedEncoding": {
+    "description": "Notes interface, local; used in web/src/components/local-files.tsx.",
+    "kind": "label"
+  },
+  "notes.local.noView": {
+    "description": "Notes interface, local; used in web/src/components/local-files.tsx.",
+    "kind": "label"
+  },
+  "notes.local.copyPath": {
+    "description": "Notes interface, local; used in web/src/components/local-files.tsx.",
+    "kind": "label"
+  },
+  "notes.untitled.page": {
+    "description": "Notes interface, untitled; used in web/src/components/note-graph.tsx.",
+    "kind": "label"
+  },
+  "notes.graph.dialogAria": {
+    "description": "Notes interface, graph; used in web/src/components/note-graph.tsx.",
+    "kind": "aria"
+  },
+  "notes.graph.title": {
+    "description": "Notes interface, graph; used in web/src/components/note-graph.tsx.",
+    "kind": "label"
+  },
+  "notes.graph.settingsAria": {
+    "description": "Notes interface, graph; used in web/src/components/note-graph.tsx.",
+    "kind": "aria"
+  },
+  "notes.graph.closeAria": {
+    "description": "Notes interface, graph; used in web/src/components/note-graph.tsx.",
+    "kind": "aria"
+  },
+  "notes.graph.empty": {
+    "description": "Notes interface, graph; used in web/src/components/note-graph.tsx.",
+    "kind": "label"
+  },
+  "notes.graph.pagesShownAria": {
+    "description": "Notes interface, graph; used in web/src/components/note-graph.tsx.",
+    "kind": "aria"
+  },
+  "notes.graph.hint": {
+    "description": "Notes interface, graph; used in web/src/components/note-graph.tsx.",
+    "kind": "label"
+  },
+  "notes.graph.section.show": {
+    "description": "Notes interface, graph section; used in web/src/components/note-graph.tsx.",
+    "kind": "label"
+  },
+  "notes.graph.arrows": {
+    "description": "Notes interface, graph; used in web/src/components/note-graph.tsx.",
+    "kind": "label"
+  },
+  "notes.graph.pageTree": {
+    "description": "Notes interface, graph; used in web/src/components/note-graph.tsx.",
+    "kind": "label"
+  },
+  "notes.graph.ghosts": {
+    "description": "Notes interface, graph; used in web/src/components/note-graph.tsx.",
+    "kind": "label"
+  },
+  "notes.graph.names": {
+    "description": "Notes interface, graph; used in web/src/components/note-graph.tsx.",
+    "kind": "label"
+  },
+  "notes.graph.section.colors": {
+    "description": "Notes interface, graph section; used in web/src/components/note-graph.tsx.",
+    "kind": "label"
+  },
+  "notes.graph.section.forces": {
+    "description": "Notes interface, graph section; used in web/src/components/note-graph.tsx.",
+    "kind": "label"
+  },
+  "notes.graph.dotSize": {
+    "description": "Notes interface, graph; used in web/src/components/note-graph.tsx.",
+    "kind": "label"
+  },
+  "notes.graph.pushApart": {
+    "description": "Notes interface, graph; used in web/src/components/note-graph.tsx.",
+    "kind": "label"
+  },
+  "notes.graph.linkLength": {
+    "description": "Notes interface, graph; used in web/src/components/note-graph.tsx.",
+    "kind": "label"
+  },
+  "notes.graph.doubleClickReset": {
+    "description": "Notes interface, graph; used in web/src/components/note-graph.tsx.",
+    "kind": "label"
+  },
+  "notes.share.share": {
+    "description": "Notes interface, share; used in web/src/components/note-share.tsx.",
+    "kind": "label"
+  },
+  "notes.share.invitesAria": {
+    "description": "Notes interface, share; used in web/src/components/note-share.tsx.",
+    "kind": "aria"
+  },
+  "notes.share.role.owner": {
+    "description": "Notes interface, share role; used in web/src/components/note-share.tsx.",
+    "kind": "label"
+  },
+  "notes.share.leave": {
+    "description": "Notes interface, share; used in web/src/components/note-share.tsx.",
+    "kind": "label"
+  },
+  "notes.share.error.selfInvite": {
+    "description": "Notes interface, share error; used in web/src/components/note-share.tsx.",
+    "kind": "label"
+  },
+  "notes.share.signInDesc": {
+    "description": "Notes interface, share; used in web/src/components/note-share.tsx.",
+    "kind": "label"
+  },
+  "notes.share.removedDesc": {
+    "description": "Notes interface, share; used in web/src/components/note-share.tsx.",
+    "kind": "label"
+  },
+  "notes.share.inviteDesc": {
+    "description": "Notes interface, share; used in web/src/components/note-share.tsx.",
+    "kind": "label"
+  },
+  "notes.share.emailPlaceholder": {
+    "description": "Notes interface, share; used in web/src/components/note-share.tsx.",
+    "kind": "placeholder"
+  },
+  "notes.share.emailAria": {
+    "description": "Notes interface, share; used in web/src/components/note-share.tsx.",
+    "kind": "aria"
+  },
+  "notes.share.peopleWithAccess": {
+    "description": "Notes interface, share; used in web/src/components/note-share.tsx.",
+    "kind": "label"
+  },
+  "notes.share.looking": {
+    "description": "Notes interface, share; used in web/src/components/note-share.tsx.",
+    "kind": "label"
+  },
+  "notes.share.onlyYou": {
+    "description": "Notes interface, share; used in web/src/components/note-share.tsx.",
+    "kind": "label"
+  },
+  "notes.share.encryptedNote": {
+    "description": "Notes interface, share; used in web/src/components/note-share.tsx.",
+    "kind": "label"
+  },
+  "notes.time.justNow": {
+    "description": "Notes interface, time; used in web/src/components/note-start.tsx.",
+    "kind": "label"
+  },
+  "notes.time.yesterday": {
+    "description": "Notes interface, time; used in web/src/components/note-start.tsx.",
+    "kind": "label"
+  },
+  "notes.notebook": {
+    "description": "Notes interface, interface; used in web/src/components/note-start.tsx.",
+    "kind": "label"
+  },
+  "notes.start.searchPlaceholder": {
+    "description": "Notes interface, start; used in web/src/components/note-start.tsx.",
+    "kind": "placeholder"
+  },
+  "notes.start.enterOpen": {
+    "description": "Notes interface, start; used in web/src/components/note-start.tsx.",
+    "kind": "label"
+  },
+  "notes.pagesAria": {
+    "description": "Notes interface, interface; used in web/src/components/note-start.tsx.",
+    "kind": "aria"
+  },
+  "notes.kind.page": {
+    "description": "Notes interface, kind; used in web/src/components/note-start.tsx.",
+    "kind": "label"
+  },
+  "notes.kind.canvas": {
+    "description": "Notes interface, kind; used in web/src/components/note-start.tsx.",
+    "kind": "label"
+  },
+  "notes.kind.file": {
+    "description": "Notes interface, kind; used in web/src/components/note-start.tsx.",
+    "kind": "label"
+  },
+  "notes.kind.folder": {
+    "description": "Notes interface, kind; used in web/src/components/note-start.tsx.",
+    "kind": "label"
+  },
+  "notes.kind.pdf": {
+    "description": "Notes interface, kind; used in web/src/components/note-start.tsx.",
+    "kind": "label"
+  },
+  "notes.kind.web": {
+    "description": "Notes interface, kind; used in web/src/components/note-start.tsx.",
+    "kind": "label"
+  },
+  "notes.start.importTooltip": {
+    "description": "Notes interface, start; used in web/src/components/note-start.tsx.",
+    "kind": "label"
+  },
+  "notes.start.import": {
+    "description": "Notes interface, start; used in web/src/components/note-start.tsx.",
+    "kind": "label"
+  },
+  "notes.start.importFiles": {
+    "description": "Notes interface, start; used in web/src/components/note-start.tsx.",
+    "kind": "label"
+  },
+  "notes.start.importVault": {
+    "description": "Notes interface, start; used in web/src/components/note-start.tsx.",
+    "kind": "label"
+  },
+  "notes.start.openFolderNoImport": {
+    "description": "Notes interface, start; used in web/src/components/note-start.tsx.",
+    "kind": "label"
+  },
+  "notes.start.empty": {
+    "description": "Notes interface, start; used in web/src/components/note-start.tsx.",
+    "kind": "label"
+  },
+  "notes.start.pinned": {
+    "description": "Notes interface, start; used in web/src/components/note-start.tsx.",
+    "kind": "aria"
+  },
+  "notes.start.jumpBackIn": {
+    "description": "Notes interface, start; used in web/src/components/note-start.tsx.",
+    "kind": "aria"
+  },
+  "notes.start.earlier": {
+    "description": "Notes interface, start; used in web/src/components/note-start.tsx.",
+    "kind": "aria"
+  },
+  "notes.place.kbd.move": {
+    "description": "Notes interface, place kbd; used in web/src/components/place-picker.tsx.",
+    "kind": "label"
+  },
+  "notes.place.kbd.pane": {
+    "description": "Notes interface, place kbd; used in web/src/components/place-picker.tsx.",
+    "kind": "label"
+  },
+  "notes.place.kbd.panel": {
+    "description": "Notes interface, place kbd; used in web/src/components/place-picker.tsx.",
+    "kind": "label"
+  },
+  "notes.place.kbd.open": {
+    "description": "Notes interface, place kbd; used in web/src/components/place-picker.tsx.",
+    "kind": "label"
+  },
+  "notes.place.kbd.back": {
+    "description": "Notes interface, place kbd; used in web/src/components/place-picker.tsx.",
+    "kind": "label"
+  },
+  "notes.tabs.newTab": {
+    "description": "Notes interface, tabs; used in web/src/components/place-picker.tsx.",
+    "kind": "label"
+  },
+  "notes.place.askPanel": {
+    "description": "Notes interface, place; used in web/src/components/place-picker.tsx.",
+    "kind": "label"
+  },
+  "notes.share.error.requestFailed": {
+    "description": "Notes interface, share error; used in web/src/lib/share.ts.",
+    "kind": "label"
+  },
+  "notes.share.error.offline": {
+    "description": "Notes interface, share error; used in web/src/lib/share.ts.",
+    "kind": "label"
+  },
+  "notes.share.error.syncRequired": {
+    "description": "Notes interface, share error; used in web/src/lib/share.ts.",
+    "kind": "label"
+  },
+  "notes.share.error.signInRequired": {
+    "description": "Notes interface, share error; used in web/src/lib/share.ts.",
+    "kind": "label"
+  },
+  "notes.share.error.alreadyMember": {
+    "description": "Notes interface, share error; used in web/src/lib/share.ts.",
+    "kind": "label"
+  },
+  "notes.share.error.ownerCannotLeave": {
+    "description": "Notes interface, share error; used in web/src/lib/share.ts.",
+    "kind": "label"
+  },
+  "notes.share.error.epochMismatch": {
+    "description": "Notes interface, share error; used in web/src/lib/share.ts.",
+    "kind": "label"
+  },
+  "notes.share.error.forbidden": {
+    "description": "Notes interface, share error; used in web/src/lib/share.ts.",
+    "kind": "label"
+  },
+  "notes.share.error.notFound": {
+    "description": "Notes interface, share error; used in web/src/lib/share.ts.",
+    "kind": "label"
+  },
+  "notes.share.error.invalidEmail": {
+    "description": "Notes interface, share error; used in web/src/lib/share.ts.",
+    "kind": "label"
+  },
+  "notes.share.error.generic": {
+    "description": "Notes interface, share error; used in web/src/lib/share.ts.",
+    "kind": "label"
+  },
+  "notes.share.error.server": {
+    "description": "Notes interface, share error; used in web/src/lib/share.ts.",
+    "kind": "label"
+  },
+  "notes.share.someone": {
+    "description": "Notes interface, share; used in web/src/lib/share.ts.",
+    "kind": "label"
+  },
+  "notes.time.never": {
+    "description": "Notes interface, time; used in web/src/lib/share.ts.",
+    "kind": "label"
+  },
+  "notes.web.newTab": {
+    "description": "Notes interface, web; used in web/src/lib/web-tabs.tsx.",
+    "kind": "label"
+  },
+  "notes.web.addressPlaceholder": {
+    "description": "Notes interface, web; used in web/src/lib/web-tabs.tsx.",
+    "kind": "placeholder"
+  },
+  "notes.web.addressAria": {
+    "description": "Notes interface, web; used in web/src/lib/web-tabs.tsx.",
+    "kind": "aria"
+  },
+  "notes.untitled.folder": {
+    "description": "Notes interface, untitled; used in web/src/pages/notes/helpers.ts.",
+    "kind": "label"
+  },
+  "notes.untitled.canvas": {
+    "description": "Notes interface, untitled; used in web/src/pages/notes/helpers.ts.",
+    "kind": "label"
+  },
+  "notes.untitled.pdf": {
+    "description": "Notes interface, untitled; used in web/src/pages/notes/helpers.ts.",
+    "kind": "label"
+  },
+  "notes.untitled.file": {
+    "description": "Notes interface, untitled; used in web/src/pages/notes/helpers.ts.",
+    "kind": "label"
+  },
+  "notes.untitled.web": {
+    "description": "Notes interface, untitled; used in web/src/pages/notes/helpers.ts.",
+    "kind": "label"
+  },
+  "notes.untitled.kanban": {
+    "description": "Notes interface, untitled; used in web/src/pages/notes/helpers.ts.",
+    "kind": "label"
+  },
+  "notes.tabs.mixer.hueStrength": {
+    "description": "Notes interface, tabs mixer; used in web/src/pages/notes/note-tabs.tsx.",
+    "kind": "aria"
+  },
+  "notes.tabs.mixer.brightness": {
+    "description": "Notes interface, tabs mixer; used in web/src/pages/notes/note-tabs.tsx.",
+    "kind": "aria"
+  },
+  "notes.tabs.mixer.hexColor": {
+    "description": "Notes interface, tabs mixer; used in web/src/pages/notes/note-tabs.tsx.",
+    "kind": "aria"
+  },
+  "notes.tabs.nameGroupPlaceholder": {
+    "description": "Notes interface, tabs; used in web/src/pages/notes/note-tabs.tsx.",
+    "kind": "placeholder"
+  },
+  "notes.tabs.groupNameAria": {
+    "description": "Notes interface, tabs; used in web/src/pages/notes/note-tabs.tsx.",
+    "kind": "aria"
+  },
+  "notes.tabs.groupColorAria": {
+    "description": "Notes interface, tabs; used in web/src/pages/notes/note-tabs.tsx.",
+    "kind": "aria"
+  },
+  "notes.tabs.openPagesAria": {
+    "description": "Notes interface, tabs; used in web/src/pages/notes/note-tabs.tsx.",
+    "kind": "aria"
+  },
+  "notes.tree.syncedAria": {
+    "description": "Notes interface, tree; used in web/src/pages/notes/tree.tsx.",
+    "kind": "aria"
+  },
+  "notes.tree.localFolderAria": {
+    "description": "Notes interface, tree; used in web/src/pages/notes/tree.tsx.",
+    "kind": "aria"
+  },
+  "notes.tree.nameAria": {
+    "description": "Notes interface, tree; used in web/src/pages/notes/tree.tsx.",
+    "kind": "aria"
+  },
+  "notes.view.pathAria": {
+    "description": "Notes interface, view; used in web/src/pages/notes/views.tsx.",
+    "kind": "aria"
+  },
+  "notes.view.backToNotebookAria": {
+    "description": "Notes interface, view; used in web/src/pages/notes/views.tsx.",
+    "kind": "aria"
+  },
+  "notes.menu.newPage": {
+    "description": "Notes interface, menu; used in web/src/pages/notes/views.tsx.",
+    "kind": "label"
+  },
+  "notes.menu.newMarkdownFile": {
+    "description": "Notes interface, menu; used in web/src/pages/notes/views.tsx.",
+    "kind": "label"
+  },
+  "notes.menu.newFolder": {
+    "description": "Notes interface, menu; used in web/src/pages/notes/views.tsx.",
+    "kind": "label"
+  },
+  "notes.menu.turnIntoPage": {
+    "description": "Notes interface, menu; used in web/src/pages/notes/views.tsx.",
+    "kind": "label"
+  },
+  "notes.view.removeCover": {
+    "description": "Notes interface, view; used in web/src/pages/notes/views.tsx.",
+    "kind": "label"
+  },
+  "notes.view.notAPicture": {
+    "description": "Notes interface, view; used in web/src/pages/notes/views.tsx.",
+    "kind": "label"
+  },
+  "notes.view.pageOptionsAria": {
+    "description": "Notes interface, view; used in web/src/pages/notes/views.tsx.",
+    "kind": "aria"
+  },
+  "notes.view.font": {
+    "description": "Notes interface, view; used in web/src/pages/notes/views.tsx.",
+    "kind": "label"
+  },
+  "notes.view.width": {
+    "description": "Notes interface, view; used in web/src/pages/notes/views.tsx.",
+    "kind": "label"
+  },
+  "notes.view.textSize": {
+    "description": "Notes interface, view; used in web/src/pages/notes/views.tsx.",
+    "kind": "label"
+  },
+  "notes.view.exportMarkdown": {
+    "description": "Notes interface, view; used in web/src/pages/notes/views.tsx.",
+    "kind": "label"
+  },
+  "notes.view.exportHtml": {
+    "description": "Notes interface, view; used in web/src/pages/notes/views.tsx.",
+    "kind": "label"
+  },
+  "notes.view.dragCoverHint": {
+    "description": "Notes interface, view; used in web/src/pages/notes/views.tsx.",
+    "kind": "label"
+  },
+  "notes.view.changeIconAria": {
+    "description": "Notes interface, view; used in web/src/pages/notes/views.tsx.",
+    "kind": "aria"
+  },
+  "notes.view.addIcon": {
+    "description": "Notes interface, view; used in web/src/pages/notes/views.tsx.",
+    "kind": "label"
+  },
+  "notes.view.addCover": {
+    "description": "Notes interface, view; used in web/src/pages/notes/views.tsx.",
+    "kind": "label"
+  },
+  "notes.view.titleAria": {
+    "description": "Notes interface, view; used in web/src/pages/notes/views.tsx.",
+    "kind": "aria"
+  },
+  "notes.view.canvasOptionsAria": {
+    "description": "Notes interface, view; used in web/src/pages/notes/views.tsx.",
+    "kind": "aria"
+  },
+  "notes.view.exportExcalidraw": {
+    "description": "Notes interface, view; used in web/src/pages/notes/views.tsx.",
+    "kind": "label"
+  },
+  "notes.view.archivedCards": {
+    "description": "Notes interface, view; used in web/src/pages/notes/views.tsx.",
+    "kind": "label"
+  },
+  "notes.view.boardOptionsAria": {
+    "description": "Notes interface, view; used in web/src/pages/notes/views.tsx.",
+    "kind": "aria"
+  },
+  "notes.view.exportKanban": {
+    "description": "Notes interface, view; used in web/src/pages/notes/views.tsx.",
+    "kind": "label"
+  },
+  "notes.view.boardNameAria": {
+    "description": "Notes interface, view; used in web/src/pages/notes/views.tsx.",
+    "kind": "aria"
+  },
+  "notes.view.dueSoon": {
+    "description": "Notes interface, view; used in web/src/pages/notes/views.tsx.",
+    "kind": "label"
+  },
+  "notes.view.pdfOptionsAria": {
+    "description": "Notes interface, view; used in web/src/pages/notes/views.tsx.",
+    "kind": "aria"
+  },
+  "notes.view.downloadPdf": {
+    "description": "Notes interface, view; used in web/src/pages/notes/views.tsx.",
+    "kind": "label"
+  },
+  "notes.view.openInBrowserViewer": {
+    "description": "Notes interface, view; used in web/src/pages/notes/views.tsx.",
+    "kind": "label"
+  },
+  "notes.view.pdfMissing": {
+    "description": "Notes interface, view; used in web/src/pages/notes/views.tsx.",
+    "kind": "label"
+  },
+  "notes.view.readOnly": {
+    "description": "Notes interface, view; used in web/src/pages/notes/views.tsx.",
+    "kind": "label"
+  },
+  "notes.view.fileOptionsAria": {
+    "description": "Notes interface, view; used in web/src/pages/notes/views.tsx.",
+    "kind": "aria"
+  },
+  "notes.view.fileStatusAria": {
+    "description": "Notes interface, view; used in web/src/pages/notes/views.tsx.",
+    "kind": "aria"
+  },
+  "notes.view.webFileOptionsAria": {
+    "description": "Notes interface, view; used in web/src/pages/notes/views.tsx.",
+    "kind": "aria"
+  },
+  "notes.newFile.title": {
+    "description": "Notes interface, newFile; used in web/src/pages/notes/views.tsx.",
+    "kind": "label"
+  },
+  "notes.newFile.desc": {
+    "description": "Notes interface, newFile; used in web/src/pages/notes/views.tsx.",
+    "kind": "label"
+  },
+  "notes.newFile.nameAria": {
+    "description": "Notes interface, newFile; used in web/src/pages/notes/views.tsx.",
+    "kind": "aria"
+  },
+  "notes.view.plainText": {
+    "description": "Notes interface, view; used in web/src/pages/notes/views.tsx.",
+    "kind": "label"
+  },
+  "notes.newFile.create": {
+    "description": "Notes interface, newFile; used in web/src/pages/notes/views.tsx.",
+    "kind": "label"
+  },
+  "notes.tabs.newChat": {
+    "description": "Notes interface, tabs; used in web/src/pages/notes/views.tsx.",
+    "kind": "label"
+  },
+  "notes.import.noSupportedFiles": {
+    "description": "Notes interface, import; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.toast.pageConflict": {
+    "description": "Notes interface, toast; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.toast.pageConflictRetry": {
+    "description": "Notes interface, toast; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.toast.fileConflictRetry": {
+    "description": "Notes interface, toast; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.toast.fileLinksOnlyLocal": {
+    "description": "Notes interface, toast; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.empty.title": {
+    "description": "Notes interface, empty; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.empty.betaNote": {
+    "description": "Notes interface, empty; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.tutorial.adding": {
+    "description": "Notes interface, tutorial; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.common.undo": {
+    "description": "Notes interface, common; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.toast.moveMixedError": {
+    "description": "Notes interface, toast; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.menu.moveToTopLevel": {
+    "description": "Notes interface, menu; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.menu.newCanvas": {
+    "description": "Notes interface, menu; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.menu.newKanban": {
+    "description": "Notes interface, menu; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.menu.newWebFile": {
+    "description": "Notes interface, menu; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.menu.newFileEllipsis": {
+    "description": "Notes interface, menu; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.menu.sortByName": {
+    "description": "Notes interface, menu; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.menu.renameInNotebook": {
+    "description": "Notes interface, menu; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.menu.closeFolder": {
+    "description": "Notes interface, menu; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.menu.openRight": {
+    "description": "Notes interface, menu; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.menu.openBelow": {
+    "description": "Notes interface, menu; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.menu.rename": {
+    "description": "Notes interface, menu; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.menu.moveToTrash": {
+    "description": "Notes interface, menu; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.menu.share": {
+    "description": "Notes interface, menu; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.menu.newPageInside": {
+    "description": "Notes interface, menu; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.menu.newCanvasInside": {
+    "description": "Notes interface, menu; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.menu.newFileInside": {
+    "description": "Notes interface, menu; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.menu.newWebFileInside": {
+    "description": "Notes interface, menu; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.menu.newKanbanInside": {
+    "description": "Notes interface, menu; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.menu.newFolderInside": {
+    "description": "Notes interface, menu; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.menu.addPdfInside": {
+    "description": "Notes interface, menu; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.menu.moveUp": {
+    "description": "Notes interface, menu; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.menu.moveDown": {
+    "description": "Notes interface, menu; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.menu.moveOutLevel": {
+    "description": "Notes interface, menu; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.menu.archive": {
+    "description": "Notes interface, menu; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.menu.deleteEllipsis": {
+    "description": "Notes interface, menu; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.menu.addToNewGroup": {
+    "description": "Notes interface, menu; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.menu.removeFromGroup": {
+    "description": "Notes interface, menu; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.menu.splitRight": {
+    "description": "Notes interface, menu; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.menu.splitDown": {
+    "description": "Notes interface, menu; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.menu.moveToSidePanel": {
+    "description": "Notes interface, menu; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.menu.openInNewWindow": {
+    "description": "Notes interface, menu; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.web.openInBrowser": {
+    "description": "Notes interface, web; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.menu.close": {
+    "description": "Notes interface, menu; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.menu.closeOtherTabs": {
+    "description": "Notes interface, menu; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.import.loading": {
+    "description": "Notes interface, import; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.toast.maxPanesSplit": {
+    "description": "Notes interface, toast; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.sidebar.empty": {
+    "description": "Notes interface, sidebar; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.tree.empty": {
+    "description": "Notes interface, tree; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.pane.resizeAria": {
+    "description": "Notes interface, pane; used in web/src/pages/notes.tsx.",
+    "kind": "aria"
+  },
+  "notes.local.openFolderDesc": {
+    "description": "Notes interface, local; used in web/src/components/local-files.tsx.",
+    "kind": "label"
+  },
+  "notes.local.browse": {
+    "description": "Notes interface, local; used in web/src/components/local-files.tsx.",
+    "kind": "label"
+  },
+  "notes.local.syncOnDesc": {
+    "description": "Notes interface, local; used in web/src/components/local-files.tsx.",
+    "kind": "label"
+  },
+  "notes.local.syncOffDesc": {
+    "description": "Notes interface, local; used in web/src/components/local-files.tsx.",
+    "kind": "label"
+  },
+  "notes.local.download": {
+    "description": "Notes interface, local; used in web/src/components/local-files.tsx.",
+    "kind": "label"
+  },
+  "notes.graph.arrowsHint": {
+    "description": "Notes interface, graph; used in web/src/components/note-graph.tsx.",
+    "kind": "label"
+  },
+  "notes.graph.pageTreeHint": {
+    "description": "Notes interface, graph; used in web/src/components/note-graph.tsx.",
+    "kind": "label"
+  },
+  "notes.graph.ghostsHint": {
+    "description": "Notes interface, graph; used in web/src/components/note-graph.tsx.",
+    "kind": "label"
+  },
+  "notes.graph.namesAuto": {
+    "description": "Notes interface, graph; used in web/src/components/note-graph.tsx.",
+    "kind": "label"
+  },
+  "notes.graph.namesAlways": {
+    "description": "Notes interface, graph; used in web/src/components/note-graph.tsx.",
+    "kind": "label"
+  },
+  "notes.graph.namesNever": {
+    "description": "Notes interface, graph; used in web/src/components/note-graph.tsx.",
+    "kind": "label"
+  },
+  "notes.graph.colorNone": {
+    "description": "Notes interface, graph; used in web/src/components/note-graph.tsx.",
+    "kind": "label"
+  },
+  "notes.graph.colorByFolder": {
+    "description": "Notes interface, graph; used in web/src/components/note-graph.tsx.",
+    "kind": "label"
+  },
+  "notes.graph.colorByTag": {
+    "description": "Notes interface, graph; used in web/src/components/note-graph.tsx.",
+    "kind": "label"
+  },
+  "notes.graph.resetColors": {
+    "description": "Notes interface, graph; used in web/src/components/note-graph.tsx.",
+    "kind": "label"
+  },
+  "notes.graph.resetDefaults": {
+    "description": "Notes interface, graph; used in web/src/components/note-graph.tsx.",
+    "kind": "label"
+  },
+  "notes.share.decline": {
+    "description": "Notes interface, share; used in web/src/components/note-share.tsx.",
+    "kind": "label"
+  },
+  "notes.share.accept": {
+    "description": "Notes interface, share; used in web/src/components/note-share.tsx.",
+    "kind": "label"
+  },
+  "notes.share.activity.twoWeeksAgo": {
+    "description": "Notes interface, share activity; used in web/src/components/note-share.tsx.",
+    "kind": "label"
+  },
+  "notes.share.activity.today": {
+    "description": "Notes interface, share activity; used in web/src/components/note-share.tsx.",
+    "kind": "label"
+  },
+  "notes.share.openSettingsAccount": {
+    "description": "Notes interface, share; used in web/src/components/note-share.tsx.",
+    "kind": "label"
+  },
+  "notes.share.setUpSync": {
+    "description": "Notes interface, share; used in web/src/components/note-share.tsx.",
+    "kind": "label"
+  },
+  "notes.share.stoppedToast": {
+    "description": "Notes interface, share; used in web/src/components/note-share.tsx.",
+    "kind": "label"
+  },
+  "notes.share.leftToast": {
+    "description": "Notes interface, share; used in web/src/components/note-share.tsx.",
+    "kind": "label"
+  },
+  "notes.share.stopSharing": {
+    "description": "Notes interface, share; used in web/src/components/note-share.tsx.",
+    "kind": "label"
+  },
+  "notes.kind.kanban": {
+    "description": "Notes interface, kind; used in web/src/components/note-start.tsx.",
+    "kind": "label"
+  },
+  "notes.web.back": {
+    "description": "Notes interface, web; used in web/src/lib/web-tabs.tsx.",
+    "kind": "label"
+  },
+  "notes.web.forward": {
+    "description": "Notes interface, web; used in web/src/lib/web-tabs.tsx.",
+    "kind": "label"
+  },
+  "notes.toast.fileConflictBoth": {
+    "description": "Notes interface, toast; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.toast.fileConflictMerged": {
+    "description": "Notes interface, toast; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.empty.importVault": {
+    "description": "Notes interface, empty; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.menu.tutorial": {
+    "description": "Notes interface, menu; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.toast.maxPagesSplit": {
+    "description": "Notes interface, toast; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.toast.alreadyOpenAlone": {
+    "description": "Notes interface, toast; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.tutorial.added": {
+    "description": "Notes interface, tutorial; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.tutorial.addedDesc": {
+    "description": "Notes interface, tutorial; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.menu.hideIcons": {
+    "description": "Notes interface, menu; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.menu.showIcons": {
+    "description": "Notes interface, menu; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.menu.stopSyncing": {
+    "description": "Notes interface, menu; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.menu.syncToDevices": {
+    "description": "Notes interface, menu; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.menu.hideDotfiles": {
+    "description": "Notes interface, menu; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.menu.showDotfiles": {
+    "description": "Notes interface, menu; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.menu.openInNewTab": {
+    "description": "Notes interface, menu; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.menu.unpin": {
+    "description": "Notes interface, menu; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.menu.pinToStart": {
+    "description": "Notes interface, menu; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.menu.hideIcon": {
+    "description": "Notes interface, menu; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.menu.showIcon": {
+    "description": "Notes interface, menu; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.menu.turnIntoFolderEmptyOnly": {
+    "description": "Notes interface, menu; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.menu.turnIntoFolder": {
+    "description": "Notes interface, menu; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.menu.pin": {
+    "description": "Notes interface, menu; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.menu.changeIcon": {
+    "description": "Notes interface, menu; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.menu.setIcon": {
+    "description": "Notes interface, menu; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.deleteDialog.confirm": {
+    "description": "Notes interface, deleteDialog; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.tree.importTooltip": {
+    "description": "Notes interface, tree; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.menu.importVault": {
+    "description": "Notes interface, menu; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.menu.importFiles": {
+    "description": "Notes interface, menu; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.menu.addPdf": {
+    "description": "Notes interface, menu; used in web/src/pages/notes.tsx.",
+    "kind": "label"
+  },
+  "notes.tabs.customColor": {
+    "description": "Notes interface, tabs; used in web/src/pages/notes/note-tabs.tsx.",
+    "kind": "label"
+  },
+  "notes.tabs.ungroup": {
+    "description": "Notes interface, tabs; used in web/src/pages/notes/note-tabs.tsx.",
+    "kind": "label"
+  },
+  "notes.tabs.closeGroup": {
+    "description": "Notes interface, tabs; used in web/src/pages/notes/note-tabs.tsx.",
+    "kind": "label"
+  },
+  "notes.tree.addInsideAria": {
+    "description": "Notes interface, tree; used in web/src/pages/notes/tree.tsx.",
+    "kind": "aria"
+  },
+  "notes.view.uploadPicture": {
+    "description": "Notes interface, view; used in web/src/pages/notes/views.tsx.",
+    "kind": "label"
+  },
+  "notes.view.changeCover": {
+    "description": "Notes interface, view; used in web/src/pages/notes/views.tsx.",
+    "kind": "label"
+  },
+  "notes.view.filterCards": {
+    "description": "Notes interface, view; used in web/src/pages/notes/views.tsx.",
+    "kind": "label"
+  },
+  "notes.view.sourceMode": {
+    "description": "Notes interface, view; used in web/src/pages/notes/views.tsx.",
+    "kind": "label"
+  },
+  "notes.view.wrapLongLines": {
+    "description": "Notes interface, view; used in web/src/pages/notes/views.tsx.",
+    "kind": "label"
+  },
+  "notes.view.vimKeys": {
+    "description": "Notes interface, view; used in web/src/pages/notes/views.tsx.",
+    "kind": "label"
+  },
+  "notes.view.runAgainTooltip": {
+    "description": "Notes interface, view; used in web/src/pages/notes/views.tsx.",
+    "kind": "label"
+  },
+  "notes.view.runAgainAria": {
+    "description": "Notes interface, view; used in web/src/pages/notes/views.tsx.",
+    "kind": "aria"
+  },
+  "notes.local.size.b": {
+    "description": "Notes interface, local size; used in web/src/components/local-files.tsx.",
+    "kind": "label",
+    "vars": {
+      "n": "Value supplied by bytes"
+    }
+  },
+  "notes.local.whereFolderGoesAria": {
+    "description": "Notes interface, local; used in web/src/components/local-files.tsx.",
+    "kind": "aria",
+    "vars": {
+      "name": "Value supplied by f.name"
+    }
+  },
+  "notes.graph.colorForAria": {
+    "description": "Notes interface, graph; used in web/src/components/note-graph.tsx.",
+    "kind": "aria",
+    "vars": {
+      "name": "Value supplied by g.name"
+    }
+  },
+  "notes.share.youSuffix": {
+    "description": "Notes interface, share; used in web/src/components/note-share.tsx.",
+    "kind": "label",
+    "vars": {
+      "name": "Value supplied by personName(m)"
+    }
+  },
+  "notes.share.error.badEmail": {
+    "description": "Notes interface, share error; used in web/src/components/note-share.tsx.",
+    "kind": "label",
+    "vars": {
+      "email": "Value supplied by bad"
+    }
+  },
+  "notes.share.viewOnlyDesc": {
+    "description": "Notes interface, share; used in web/src/components/note-share.tsx.",
+    "kind": "label",
+    "vars": {
+      "owner": "Value supplied by personName(space!.owner)"
+    }
+  },
+  "notes.place.inAskPanel": {
+    "description": "Notes interface, place; used in web/src/components/place-picker.tsx.",
+    "kind": "label",
+    "vars": {
+      "what": "Value supplied by what"
+    }
+  },
+  "notes.toast.saveFailed": {
+    "description": "Notes interface, toast; used in web/src/pages/notes.tsx.",
+    "kind": "label",
+    "vars": {
+      "error": "Value supplied by (e as Error).message"
+    }
+  },
+  "notes.tutorial.addError": {
+    "description": "Notes interface, tutorial; used in web/src/pages/notes.tsx.",
+    "kind": "label",
+    "vars": {
+      "error": "Value supplied by (e as Error).message"
+    }
+  },
+  "notes.menu.moreForAria": {
+    "description": "Notes interface, menu; used in web/src/pages/notes.tsx.",
+    "kind": "aria",
+    "vars": {
+      "title": "Value supplied by display(n)"
+    }
+  },
+  "notes.menu.addToGroup": {
+    "description": "Notes interface, menu; used in web/src/pages/notes.tsx.",
+    "kind": "label",
+    "vars": {
+      "group": "Value supplied by groupLabel(g)"
+    }
+  },
+  "notes.import.error": {
+    "description": "Notes interface, import; used in web/src/pages/notes.tsx.",
+    "kind": "label",
+    "vars": {
+      "error": "Value supplied by (e as Error).message"
+    }
+  },
+  "notes.tree.folderMissingTooltip": {
+    "description": "Notes interface, tree; used in web/src/pages/notes/tree.tsx.",
+    "kind": "label",
+    "vars": {
+      "path": "Value supplied by n.local.root.path"
+    }
+  },
+  "notes.view.coverPresetAria": {
+    "description": "Notes interface, view; used in web/src/pages/notes/views.tsx.",
+    "kind": "aria",
+    "vars": {
+      "name": "Value supplied by p.id"
+    }
+  },
+  "notes.view.coverUploadError": {
+    "description": "Notes interface, view; used in web/src/pages/notes/views.tsx.",
+    "kind": "label",
+    "vars": {
+      "error": "Value supplied by (e as Error).message"
+    }
+  },
+  "notes.view.exportError": {
+    "description": "Notes interface, view; used in web/src/pages/notes/views.tsx.",
+    "kind": "label",
+    "vars": {
+      "error": "Value supplied by (e as Error).message"
+    }
+  },
+  "notes.view.saveError": {
+    "description": "Notes interface, view; used in web/src/pages/notes/views.tsx.",
+    "kind": "label",
+    "vars": {
+      "error": "Value supplied by e.message"
+    }
+  },
+  "notes.share.waitingKey": {
+    "description": "Notes interface: notes.share.waitingKey.",
+    "kind": "label"
+  },
+  "notes.tree.shared": {
+    "description": "Notes interface: notes.tree.shared.",
+    "kind": "label"
+  },
+  "notes.tree.sharedWaitingAria": {
+    "description": "Notes interface: notes.tree.sharedWaitingAria.",
+    "kind": "label"
+  },
+  "notes.tree.foldAria": {
+    "description": "Notes interface: notes.tree.foldAria.",
+    "kind": "label"
+  },
+  "notes.tree.unfoldAria": {
+    "description": "Notes interface: notes.tree.unfoldAria.",
+    "kind": "label"
+  },
+  "notes.local.syncOnTitle": {
+    "description": "Notes interface: notes.local.syncOnTitle.",
+    "kind": "label",
+    "vars": {
+      "name": "Name of the folder"
+    }
+  },
+  "notes.local.syncOffTitle": {
+    "description": "Notes interface: notes.local.syncOffTitle.",
+    "kind": "label",
+    "vars": {
+      "name": "Name of the folder"
+    }
+  },
+  "notes.local.filesAndSize": {
+    "description": "Notes interface: notes.local.filesAndSize.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted file count or size value",
+      "size": "Formatted total file size"
+    }
+  },
+  "notes.local.syncEstimate": {
+    "description": "Notes interface: notes.local.syncEstimate.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted file count or size value",
+      "size": "Formatted total file size"
+    }
+  },
+  "notes.local.syncTooBig": {
+    "description": "Notes interface: notes.local.syncTooBig.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted file count or size value"
+    }
+  },
+  "notes.local.size.kb": {
+    "description": "Notes interface: notes.local.size.kb.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted file count or size value"
+    }
+  },
+  "notes.local.size.mb": {
+    "description": "Notes interface: notes.local.size.mb.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted file count or size value"
+    }
+  },
+  "notes.local.size.gb": {
+    "description": "Notes interface: notes.local.size.gb.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted file count or size value"
+    }
+  },
+  "notes.local.size.tb": {
+    "description": "Notes interface: notes.local.size.tb.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted file count or size value"
+    }
+  },
+  "notes.graph.stats": {
+    "description": "Notes graph: stats.",
+    "kind": "label",
+    "vars": {
+      "links": "Formatted count of links",
+      "pages": "Formatted count of pages"
+    }
+  },
+  "notes.graph.pageCount": {
+    "description": "Notes graph: pageCount.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted number of pages, links, or extra groups"
+    }
+  },
+  "notes.graph.linkCount": {
+    "description": "Notes graph: linkCount.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted number of pages, links, or extra groups"
+    }
+  },
+  "notes.graph.loadError": {
+    "description": "Notes graph: loadError.",
+    "kind": "label"
+  },
+  "notes.graph.loading": {
+    "description": "Notes graph: loading.",
+    "kind": "label"
+  },
+  "notes.graph.findShort": {
+    "description": "Notes graph: findShort.",
+    "kind": "label"
+  },
+  "notes.graph.findPlaceholder": {
+    "description": "Notes graph: findPlaceholder.",
+    "kind": "label"
+  },
+  "notes.graph.pause": {
+    "description": "Notes graph: pause.",
+    "kind": "label"
+  },
+  "notes.graph.playAria": {
+    "description": "Notes graph: playAria.",
+    "kind": "aria"
+  },
+  "notes.graph.lapseCount": {
+    "description": "Notes graph: lapseCount.",
+    "kind": "label",
+    "vars": {
+      "shown": "Number of pages displayed so far",
+      "total": "Total number of pages"
+    }
+  },
+  "notes.graph.lapseCountWithDate": {
+    "description": "Notes graph: lapseCountWithDate.",
+    "kind": "label",
+    "vars": {
+      "date": "Date at the current point in the time lapse",
+      "shown": "Number of pages displayed so far",
+      "total": "Total number of pages"
+    }
+  },
+  "notes.graph.howItGrew": {
+    "description": "Notes graph: howItGrew.",
+    "kind": "label"
+  },
+  "notes.graph.legendMore": {
+    "description": "Notes graph: legendMore.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted number of pages, links, or extra groups"
+    }
+  },
+  "notes.graph.noTag": {
+    "description": "Notes graph: noTag.",
+    "kind": "label"
+  },
+  "notes.graph.notInFolder": {
+    "description": "Notes graph: notInFolder.",
+    "kind": "label"
+  },
+  "notes.graph.noTagsYet": {
+    "description": "Notes graph: noTagsYet.",
+    "kind": "label"
+  },
+  "notes.graph.noFoldersYet": {
+    "description": "Notes graph: noFoldersYet.",
+    "kind": "label"
+  },
+  "notes.share.aFolder": {
+    "description": "Shared Notes interface: aFolder.",
+    "kind": "label"
+  },
+  "notes.share.aSharedFolder": {
+    "description": "Shared Notes interface: aSharedFolder.",
+    "kind": "label"
+  },
+  "notes.share.role.edit": {
+    "description": "Shared Notes interface: role.edit.",
+    "kind": "label"
+  },
+  "notes.share.role.view": {
+    "description": "Shared Notes interface: role.view.",
+    "kind": "label"
+  },
+  "notes.share.noAccess": {
+    "description": "Shared Notes interface: noAccess.",
+    "kind": "label"
+  },
+  "notes.share.viewOnly": {
+    "description": "Shared Notes interface: viewOnly.",
+    "kind": "label"
+  },
+  "notes.share.noAccessTooltip": {
+    "description": "Shared Notes interface: noAccessTooltip.",
+    "kind": "label"
+  },
+  "notes.share.viewOnlyTooltip": {
+    "description": "Shared Notes interface: viewOnlyTooltip.",
+    "kind": "label"
+  },
+  "notes.share.sharedTooltip": {
+    "description": "Shared Notes interface: sharedTooltip.",
+    "kind": "label"
+  },
+  "notes.share.shareTooltip": {
+    "description": "Shared Notes interface: shareTooltip.",
+    "kind": "label"
+  },
+  "notes.share.presence.editing": {
+    "description": "Shared Notes interface: presence.editing.",
+    "kind": "label",
+    "vars": {
+      "title": "Title of the page"
+    }
+  },
+  "notes.share.presence.onPage": {
+    "description": "Shared Notes interface: presence.onPage.",
+    "kind": "label",
+    "vars": {
+      "title": "Title of the page"
+    }
+  },
+  "notes.share.presence.thisPage": {
+    "description": "Shared Notes interface: presence.thisPage.",
+    "kind": "label"
+  },
+  "notes.share.presence.inPage": {
+    "description": "Shared Notes interface: presence.inPage.",
+    "kind": "label",
+    "vars": {
+      "title": "Title of the page"
+    }
+  },
+  "notes.share.presence.inFolder": {
+    "description": "Shared Notes interface: presence.inFolder.",
+    "kind": "label"
+  },
+  "notes.share.presence.isHere": {
+    "description": "Shared Notes interface: presence.isHere.",
+    "kind": "label",
+    "vars": {
+      "name": "Person or folder name"
+    }
+  },
+  "notes.share.presence.onlineIn": {
+    "description": "Shared Notes interface: presence.onlineIn.",
+    "kind": "label",
+    "vars": {
+      "where": "Location of the person"
+    }
+  },
+  "notes.share.presence.lastActive": {
+    "description": "Shared Notes interface: presence.lastActive.",
+    "kind": "label",
+    "vars": {
+      "when": "Time since last activity"
+    }
+  },
+  "notes.share.presence.never": {
+    "description": "Shared Notes interface: presence.never.",
+    "kind": "label"
+  },
+  "notes.share.presence.peopleHereAria": {
+    "description": "Shared Notes interface: presence.peopleHereAria.",
+    "kind": "aria",
+    "vars": {
+      "list": "List of people present",
+      "n": "Formatted number of people or edits"
+    }
+  },
+  "notes.share.editedByLead": {
+    "description": "Shared Notes interface: editedByLead.",
+    "kind": "label"
+  },
+  "notes.share.inviteText": {
+    "description": "Shared Notes interface: inviteText.",
+    "kind": "label",
+    "vars": {
+      "name": "Person or folder name",
+      "owner": "Name of folder owner"
+    }
+  },
+  "notes.share.activity.editsThisWeek": {
+    "description": "Shared Notes interface: activity.editsThisWeek.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted number of people or edits"
+    }
+  },
+  "notes.share.activity.editsWithLast": {
+    "description": "Shared Notes interface: activity.editsWithLast.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted number of people or edits",
+      "when": "Time since last activity"
+    }
+  },
+  "notes.share.activity.editsIn14Days": {
+    "description": "Shared Notes interface: activity.editsIn14Days.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted number of people or edits"
+    }
+  },
+  "notes.share.activity.memberAria": {
+    "description": "Shared Notes interface: activity.memberAria.",
+    "kind": "aria",
+    "vars": {
+      "n": "Formatted number of people or edits",
+      "name": "Person or folder name"
+    }
+  },
+  "notes.share.activity.dayTooltip": {
+    "description": "Shared Notes interface: activity.dayTooltip.",
+    "kind": "label",
+    "vars": {
+      "day": "Calendar date",
+      "n": "Formatted number of people or edits"
+    }
+  },
+  "notes.share.activity.heading": {
+    "description": "Shared Notes interface: activity.heading.",
+    "kind": "label"
+  },
+  "notes.share.invitedPending": {
+    "description": "Shared Notes interface: invitedPending.",
+    "kind": "label"
+  },
+  "notes.share.cancelInvite": {
+    "description": "Shared Notes interface: cancelInvite.",
+    "kind": "label"
+  },
+  "notes.share.remove": {
+    "description": "Shared Notes interface: remove.",
+    "kind": "label"
+  },
+  "notes.share.dialogTitleNamed": {
+    "description": "Shared Notes interface: dialogTitleNamed.",
+    "kind": "label",
+    "vars": {
+      "name": "Person or folder name"
+    }
+  },
+  "notes.share.insideFolderByYou": {
+    "description": "Shared Notes interface: insideFolderByYou.",
+    "kind": "label",
+    "vars": {
+      "folder": "Name of shared folder"
+    }
+  },
+  "notes.share.insideFolderByOther": {
+    "description": "Shared Notes interface: insideFolderByOther.",
+    "kind": "label",
+    "vars": {
+      "folder": "Name of shared folder",
+      "owner": "Name of folder owner"
+    }
+  },
+  "notes.share.inviting": {
+    "description": "Shared Notes interface: inviting.",
+    "kind": "label"
+  },
+  "notes.share.invite": {
+    "description": "Shared Notes interface: invite.",
+    "kind": "label"
+  },
+  "notes.share.lastSyncError": {
+    "description": "Shared Notes interface: lastSyncError.",
+    "kind": "label",
+    "vars": {
+      "error": "Sync error message"
+    }
+  },
+  "notes.share.confirmStopDesc": {
+    "description": "Shared Notes interface: confirmStopDesc.",
+    "kind": "label"
+  },
+  "notes.share.confirmLeaveDesc": {
+    "description": "Shared Notes interface: confirmLeaveDesc.",
+    "kind": "label"
+  },
+  "notes.time.now": {
+    "description": "Relative time since a shared note was edited or viewed.",
+    "kind": "label"
+  },
+  "notes.time.minutesAgo": {
+    "description": "Relative time since a shared note was edited or viewed.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted elapsed number of minutes, hours, or days"
+    }
+  },
+  "notes.time.hoursAgo": {
+    "description": "Relative time since a shared note was edited or viewed.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted elapsed number of minutes, hours, or days"
+    }
+  },
+  "notes.time.daysAgo": {
+    "description": "Relative time since a shared note was edited or viewed.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted elapsed number of minutes, hours, or days"
+    }
+  },
+  "notes.start.block.card": {
+    "description": "Notes interface: notes.start.block.card.",
+    "kind": "label"
+  },
+  "notes.start.block.cards": {
+    "description": "Notes interface: notes.start.block.cards.",
+    "kind": "label"
+  },
+  "notes.start.block.aFewCards": {
+    "description": "Notes interface: notes.start.block.aFewCards.",
+    "kind": "label"
+  },
+  "notes.start.block.answerInPage": {
+    "description": "Notes interface: notes.start.block.answerInPage.",
+    "kind": "label"
+  },
+  "notes.start.block.canvas": {
+    "description": "Notes interface: notes.start.block.canvas.",
+    "kind": "label"
+  },
+  "notes.start.block.portal": {
+    "description": "Notes interface: notes.start.block.portal.",
+    "kind": "label"
+  },
+  "notes.start.block.html": {
+    "description": "Notes interface: notes.start.block.html.",
+    "kind": "label"
+  },
+  "notes.start.block.video": {
+    "description": "Notes interface: notes.start.block.video.",
+    "kind": "label"
+  },
+  "notes.start.block.pdf": {
+    "description": "Notes interface: notes.start.block.pdf.",
+    "kind": "label"
+  },
+  "notes.folder.itemsInside": {
+    "description": "Notes interface: notes.folder.itemsInside.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted number of items"
+    }
+  },
+  "notes.start.unpinAria": {
+    "description": "Notes interface: notes.start.unpinAria.",
+    "kind": "aria",
+    "vars": {
+      "title": "Title of the page"
+    }
+  },
+  "notes.start.pinAria": {
+    "description": "Notes interface: notes.start.pinAria.",
+    "kind": "aria",
+    "vars": {
+      "title": "Title of the page"
+    }
+  },
+  "notes.start.newPageNamed": {
+    "description": "Notes interface: notes.start.newPageNamed.",
+    "kind": "label",
+    "vars": {
+      "title": "Title of the page"
+    }
+  },
+  "notes.start.dropToPin": {
+    "description": "Notes interface: notes.start.dropToPin.",
+    "kind": "label"
+  },
+  "notes.start.dragToPin": {
+    "description": "Notes interface: notes.start.dragToPin.",
+    "kind": "label"
+  },
+  "notes.start.dropToPinSentence": {
+    "description": "Notes interface: notes.start.dropToPinSentence.",
+    "kind": "label"
+  },
+  "notes.start.pinEmptyHint": {
+    "description": "Notes interface: notes.start.pinEmptyHint.",
+    "kind": "label"
+  },
+  "notes.place.tabInPane": {
+    "description": "Notes interface: notes.place.tabInPane.",
+    "kind": "label",
+    "vars": {
+      "pane": "Identifier of the destination pane",
+      "what": "The item being placed"
+    }
+  },
+  "notes.place.tabAtEnd": {
+    "description": "Notes interface: notes.place.tabAtEnd.",
+    "kind": "label",
+    "vars": {
+      "pane": "Identifier of the destination pane",
+      "what": "The item being placed"
+    }
+  },
+  "notes.place.tabBefore": {
+    "description": "Notes interface: notes.place.tabBefore.",
+    "kind": "label",
+    "vars": {
+      "pane": "Identifier of the destination pane",
+      "tab": "Title of the tab before the destination",
+      "what": "The item being placed"
+    }
+  },
+  "notes.place.abovePane": {
+    "description": "Notes interface: notes.place.abovePane.",
+    "kind": "label",
+    "vars": {
+      "pane": "Identifier of the destination pane",
+      "what": "The item being placed"
+    }
+  },
+  "notes.place.belowPane": {
+    "description": "Notes interface: notes.place.belowPane.",
+    "kind": "label",
+    "vars": {
+      "pane": "Identifier of the destination pane",
+      "what": "The item being placed"
+    }
+  },
+  "notes.place.leftOfPane": {
+    "description": "Notes interface: notes.place.leftOfPane.",
+    "kind": "label",
+    "vars": {
+      "pane": "Identifier of the destination pane",
+      "what": "The item being placed"
+    }
+  },
+  "notes.place.rightOfPane": {
+    "description": "Notes interface: notes.place.rightOfPane.",
+    "kind": "label",
+    "vars": {
+      "pane": "Identifier of the destination pane",
+      "what": "The item being placed"
+    }
+  },
+  "notes.place.thatTab": {
+    "description": "Notes interface: notes.place.thatTab.",
+    "kind": "label"
+  },
+  "notes.kindTag.pdf": {
+    "description": "Notes interface: notes.kindTag.pdf.",
+    "kind": "label"
+  },
+  "notes.kindTag.canvas": {
+    "description": "Notes interface: notes.kindTag.canvas.",
+    "kind": "label"
+  },
+  "notes.kindTag.web": {
+    "description": "Notes interface: notes.kindTag.web.",
+    "kind": "label"
+  },
+  "notes.kindTag.kanban": {
+    "description": "Notes interface: notes.kindTag.kanban.",
+    "kind": "label"
+  },
+  "notes.web.stop": {
+    "description": "Notes interface: notes.web.stop.",
+    "kind": "label"
+  },
+  "notes.web.reload": {
+    "description": "Notes interface: notes.web.reload.",
+    "kind": "label"
+  },
+  "notes.web.blankHint": {
+    "description": "Notes interface: notes.web.blankHint.",
+    "kind": "label",
+    "vars": {
+      "engine": "Selected search engine name"
+    }
+  },
+  "notes.tabs.unnamedGroup": {
+    "description": "Notes interface: notes.tabs.unnamedGroup.",
+    "kind": "label"
+  },
+  "notes.tabs.groupAria": {
+    "description": "Notes interface: notes.tabs.groupAria.",
+    "kind": "aria",
+    "vars": {
+      "n": "Formatted number",
+      "name": "Name of a person, theme, file, or group"
+    }
+  },
+  "notes.tabs.groupAriaFolded": {
+    "description": "Notes interface: notes.tabs.groupAriaFolded.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted number",
+      "name": "Name of a person, theme, file, or group"
+    }
+  },
+  "notes.tabs.groupTooltipUnfold": {
+    "description": "Notes interface: notes.tabs.groupTooltipUnfold.",
+    "kind": "label",
+    "vars": {
+      "name": "Name of a person, theme, file, or group"
+    }
+  },
+  "notes.tabs.groupTooltipFold": {
+    "description": "Notes interface: notes.tabs.groupTooltipFold.",
+    "kind": "label",
+    "vars": {
+      "name": "Name of a person, theme, file, or group"
+    }
+  },
+  "notes.tabs.pinnedTitle": {
+    "description": "Notes interface: notes.tabs.pinnedTitle.",
+    "kind": "label",
+    "vars": {
+      "title": "Title of the tab"
+    }
+  },
+  "notes.tabs.closeTabAria": {
+    "description": "Notes interface: notes.tabs.closeTabAria.",
+    "kind": "aria",
+    "vars": {
+      "title": "Title of the tab"
+    }
+  },
+  "notes.tabs.groupColor.gray": {
+    "description": "Notes interface: notes.tabs.groupColor.gray.",
+    "kind": "label"
+  },
+  "notes.tabs.groupColor.blue": {
+    "description": "Notes interface: notes.tabs.groupColor.blue.",
+    "kind": "label"
+  },
+  "notes.tabs.groupColor.red": {
+    "description": "Notes interface: notes.tabs.groupColor.red.",
+    "kind": "label"
+  },
+  "notes.tabs.groupColor.yellow": {
+    "description": "Notes interface: notes.tabs.groupColor.yellow.",
+    "kind": "label"
+  },
+  "notes.tabs.groupColor.green": {
+    "description": "Notes interface: notes.tabs.groupColor.green.",
+    "kind": "label"
+  },
+  "notes.tabs.groupColor.pink": {
+    "description": "Notes interface: notes.tabs.groupColor.pink.",
+    "kind": "label"
+  },
+  "notes.tabs.groupColor.purple": {
+    "description": "Notes interface: notes.tabs.groupColor.purple.",
+    "kind": "label"
+  },
+  "notes.tabs.groupColor.orange": {
+    "description": "Notes interface: notes.tabs.groupColor.orange.",
+    "kind": "label"
+  },
+  "notes.folder.descLocal": {
+    "description": "Notes page or file view: notes.folder.descLocal.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted count of items, pages or lines"
+    }
+  },
+  "notes.folder.descCollection": {
+    "description": "Notes page or file view: notes.folder.descCollection.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted count of items, pages or lines"
+    }
+  },
+  "notes.folder.descLocalEmpty": {
+    "description": "Notes page or file view: notes.folder.descLocalEmpty.",
+    "kind": "label"
+  },
+  "notes.folder.descCollectionEmpty": {
+    "description": "Notes page or file view: notes.folder.descCollectionEmpty.",
+    "kind": "label"
+  },
+  "notes.view.widthNormal": {
+    "description": "Notes page or file view: notes.view.widthNormal.",
+    "kind": "label"
+  },
+  "notes.view.widthWide": {
+    "description": "Notes page or file view: notes.view.widthWide.",
+    "kind": "label"
+  },
+  "notes.view.widthFull": {
+    "description": "Notes page or file view: notes.view.widthFull.",
+    "kind": "label"
+  },
+  "notes.view.fontSans": {
+    "description": "Notes page or file view: notes.view.fontSans.",
+    "kind": "label"
+  },
+  "notes.view.fontSerif": {
+    "description": "Notes page or file view: notes.view.fontSerif.",
+    "kind": "label"
+  },
+  "notes.view.fontMono": {
+    "description": "Notes page or file view: notes.view.fontMono.",
+    "kind": "label"
+  },
+  "notes.view.sizeSmall": {
+    "description": "Notes page or file view: notes.view.sizeSmall.",
+    "kind": "label"
+  },
+  "notes.view.sizeNormal": {
+    "description": "Notes page or file view: notes.view.sizeNormal.",
+    "kind": "label"
+  },
+  "notes.view.sizeLarge": {
+    "description": "Notes page or file view: notes.view.sizeLarge.",
+    "kind": "label"
+  },
+  "notes.save.saving": {
+    "description": "Notes page or file view: notes.save.saving.",
+    "kind": "label"
+  },
+  "notes.save.error": {
+    "description": "Notes page or file view: notes.save.error.",
+    "kind": "label"
+  },
+  "notes.save.saved": {
+    "description": "Notes page or file view: notes.save.saved.",
+    "kind": "label"
+  },
+  "notes.view.findInPage": {
+    "description": "Notes page or file view: notes.view.findInPage.",
+    "kind": "label"
+  },
+  "notes.view.findAndReplace": {
+    "description": "Notes page or file view: notes.view.findAndReplace.",
+    "kind": "label"
+  },
+  "notes.view.pagesInside": {
+    "description": "Notes page or file view: notes.view.pagesInside.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted count of items, pages or lines"
+    }
+  },
+  "notes.view.backlinksCount": {
+    "description": "Notes page or file view: notes.view.backlinksCount.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted count of items, pages or lines"
+    }
+  },
+  "notes.view.exportPng": {
+    "description": "Notes page or file view: notes.view.exportPng.",
+    "kind": "label"
+  },
+  "notes.view.exportSvg": {
+    "description": "Notes page or file view: notes.view.exportSvg.",
+    "kind": "label"
+  },
+  "notes.view.downloadFile": {
+    "description": "Notes page or file view: notes.view.downloadFile.",
+    "kind": "label",
+    "vars": {
+      "name": "Filename"
+    }
+  },
+  "notes.view.cursorPos": {
+    "description": "Notes page or file view: notes.view.cursorPos.",
+    "kind": "label",
+    "vars": {
+      "col": "Cursor column number",
+      "line": "Cursor line number"
+    }
+  },
+  "notes.view.cursorPosSelected": {
+    "description": "Notes page or file view: notes.view.cursorPosSelected.",
+    "kind": "label",
+    "vars": {
+      "col": "Cursor column number",
+      "line": "Cursor line number",
+      "sel": "Number of selected characters"
+    }
+  },
+  "notes.view.lineCount": {
+    "description": "Notes page or file view: notes.view.lineCount.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted count of items, pages or lines"
+    }
+  },
+  "notes.view.wrapOn": {
+    "description": "Notes page or file view: notes.view.wrapOn.",
+    "kind": "label"
+  },
+  "notes.view.wrapOff": {
+    "description": "Notes page or file view: notes.view.wrapOff.",
+    "kind": "label"
+  },
+  "notes.view.brokenFile": {
+    "description": "Notes page or file view: notes.view.brokenFile.",
+    "kind": "label",
+    "vars": {
+      "reason": "Reason this file cannot be read"
+    }
+  },
+  "notes.view.hideCode": {
+    "description": "Notes page or file view: notes.view.hideCode.",
+    "kind": "label"
+  },
+  "notes.view.editCode": {
+    "description": "Notes page or file view: notes.view.editCode.",
+    "kind": "label"
+  },
+  "notes.view.downloadHtml": {
+    "description": "Notes page or file view: notes.view.downloadHtml.",
+    "kind": "label"
+  },
+  "notes.newFile.invalidChars": {
+    "description": "Notes page or file view: notes.newFile.invalidChars.",
+    "kind": "label"
+  },
+  "notes.toast.missingFileLink": {
+    "description": "Notebook interface: notes.toast.missingFileLink.",
+    "kind": "label",
+    "vars": {
+      "name": "Name of the page or folder"
+    }
+  },
+  "notes.toast.createIt": {
+    "description": "Notebook interface: notes.toast.createIt.",
+    "kind": "label"
+  },
+  "notes.pane.resetZoomTooltip": {
+    "description": "Notebook interface: notes.pane.resetZoomTooltip.",
+    "kind": "label"
+  },
+  "notes.empty.body": {
+    "description": "Notebook interface: notes.empty.body.",
+    "kind": "label",
+    "vars": {
+      "hash": "Keyboard shortcut for a heading",
+      "link": "Keyboard shortcut for linking a page",
+      "slash": "Keyboard shortcut for inserting blocks"
+    }
+  },
+  "notes.toast.syncHeldRemovals": {
+    "description": "Notebook interface: notes.toast.syncHeldRemovals.",
+    "kind": "label",
+    "vars": {
+      "name": "Name of the page or folder"
+    }
+  },
+  "notes.toast.goAhead": {
+    "description": "Notebook interface: notes.toast.goAhead.",
+    "kind": "label"
+  },
+  "notes.toast.archivedOne": {
+    "description": "Notebook interface: notes.toast.archivedOne.",
+    "kind": "label",
+    "vars": {
+      "title": "Title of the page"
+    }
+  },
+  "notes.toast.archivedWithChildren": {
+    "description": "Notebook interface: notes.toast.archivedWithChildren.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted count of items, pages, files or links",
+      "title": "Title of the page"
+    }
+  },
+  "notes.toast.movedOneToDiskOneFile": {
+    "description": "Notebook interface: notes.toast.movedOneToDiskOneFile.",
+    "kind": "label"
+  },
+  "notes.toast.movedOneToDiskFiles": {
+    "description": "Notebook interface: notes.toast.movedOneToDiskFiles.",
+    "kind": "label"
+  },
+  "notes.toast.movedManyToDiskOneFile": {
+    "description": "Notebook interface: notes.toast.movedManyToDiskOneFile.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted count of items, pages, files or links"
+    }
+  },
+  "notes.toast.movedManyToDiskFiles": {
+    "description": "Notebook interface: notes.toast.movedManyToDiskFiles.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted count of items, pages, files or links"
+    }
+  },
+  "notes.toast.movedToNotebook": {
+    "description": "Notebook interface: notes.toast.movedToNotebook.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted count of items, pages, files or links"
+    }
+  },
+  "notes.toast.trashedOne": {
+    "description": "Notebook interface: notes.toast.trashedOne.",
+    "kind": "label",
+    "vars": {
+      "name": "Name of the page or folder"
+    }
+  },
+  "notes.toast.trashedMany": {
+    "description": "Notebook interface: notes.toast.trashedMany.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted count of items, pages, files or links"
+    }
+  },
+  "notes.toast.deletedOne": {
+    "description": "Notebook interface: notes.toast.deletedOne.",
+    "kind": "label",
+    "vars": {
+      "title": "Title of the page"
+    }
+  },
+  "notes.toast.deletedOneWithChildren": {
+    "description": "Notebook interface: notes.toast.deletedOneWithChildren.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted count of items, pages, files or links",
+      "title": "Title of the page"
+    }
+  },
+  "notes.toast.deletedMany": {
+    "description": "Notebook interface: notes.toast.deletedMany.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted count of items, pages, files or links"
+    }
+  },
+  "notes.toast.deletedManyWithChildren": {
+    "description": "Notebook interface: notes.toast.deletedManyWithChildren.",
+    "kind": "label",
+    "vars": {
+      "inside": "Formatted count of nested pages",
+      "n": "Formatted count of items, pages, files or links"
+    }
+  },
+  "notes.toast.archivedMany": {
+    "description": "Notebook interface: notes.toast.archivedMany.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted count of items, pages, files or links"
+    }
+  },
+  "notes.toast.archivedManyWithChildren": {
+    "description": "Notebook interface: notes.toast.archivedManyWithChildren.",
+    "kind": "label",
+    "vars": {
+      "inside": "Formatted count of nested pages",
+      "n": "Formatted count of items, pages, files or links"
+    }
+  },
+  "notes.toast.movedToTopLevel": {
+    "description": "Notebook interface: notes.toast.movedToTopLevel.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted count of items, pages, files or links"
+    }
+  },
+  "notes.menu.openManyInTabs": {
+    "description": "Notebook interface: notes.menu.openManyInTabs.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted count of items, pages, files or links"
+    }
+  },
+  "notes.menu.moveManyToTrash": {
+    "description": "Notebook interface: notes.menu.moveManyToTrash.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted count of items, pages, files or links"
+    }
+  },
+  "notes.menu.unpinMany": {
+    "description": "Notebook interface: notes.menu.unpinMany.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted count of items, pages, files or links"
+    }
+  },
+  "notes.menu.pinManyToStart": {
+    "description": "Notebook interface: notes.menu.pinManyToStart.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted count of items, pages, files or links"
+    }
+  },
+  "notes.menu.archiveMany": {
+    "description": "Notebook interface: notes.menu.archiveMany.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted count of items, pages, files or links"
+    }
+  },
+  "notes.menu.deleteMany": {
+    "description": "Notebook interface: notes.menu.deleteMany.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted count of items, pages, files or links"
+    }
+  },
+  "notes.menu.putInside": {
+    "description": "Notebook interface: notes.menu.putInside.",
+    "kind": "label",
+    "vars": {
+      "title": "Title of the page"
+    }
+  },
+  "notes.menu.thePageAbove": {
+    "description": "Notebook interface: notes.menu.thePageAbove.",
+    "kind": "label"
+  },
+  "notes.toast.closedFolder": {
+    "description": "Notebook interface: notes.toast.closedFolder.",
+    "kind": "label",
+    "vars": {
+      "name": "Name of the page or folder"
+    }
+  },
+  "notes.toast.closedFolderDesc": {
+    "description": "Notebook interface: notes.toast.closedFolderDesc.",
+    "kind": "label"
+  },
+  "notes.import.canvasesSuccess": {
+    "description": "Notebook interface: notes.import.canvasesSuccess.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted count of items, pages, files or links"
+    }
+  },
+  "notes.import.countPages": {
+    "description": "Notebook interface: notes.import.countPages.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted count of items, pages, files or links"
+    }
+  },
+  "notes.import.countPdfs": {
+    "description": "Notebook interface: notes.import.countPdfs.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted count of items, pages, files or links"
+    }
+  },
+  "notes.import.countFiles": {
+    "description": "Notebook interface: notes.import.countFiles.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted count of items, pages, files or links"
+    }
+  },
+  "notes.import.countLinks": {
+    "description": "Notebook interface: notes.import.countLinks.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted count of items, pages, files or links"
+    }
+  },
+  "notes.import.success": {
+    "description": "Notebook interface: notes.import.success.",
+    "kind": "label",
+    "vars": {
+      "summary": "List of counts of imported pages and files"
+    }
+  },
+  "notes.import.successWithUnresolved": {
+    "description": "Notebook interface: notes.import.successWithUnresolved.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted count of items, pages, files or links",
+      "summary": "List of counts of imported pages and files"
+    }
+  },
+  "notes.share.theSharedFolder": {
+    "description": "Notebook interface: notes.share.theSharedFolder.",
+    "kind": "label"
+  },
+  "notes.share.addedToNotebook": {
+    "description": "Notebook interface: notes.share.addedToNotebook.",
+    "kind": "label",
+    "vars": {
+      "name": "Name of the page or folder"
+    }
+  },
+  "notes.toast.openedFolder": {
+    "description": "Notebook interface: notes.toast.openedFolder.",
+    "kind": "label",
+    "vars": {
+      "name": "Name of the page or folder"
+    }
+  },
+  "notes.toast.openedFolderSyncedDesc": {
+    "description": "Notebook interface: notes.toast.openedFolderSyncedDesc.",
+    "kind": "label"
+  },
+  "notes.toast.openedFolderLocalDesc": {
+    "description": "Notebook interface: notes.toast.openedFolderLocalDesc.",
+    "kind": "label"
+  },
+  "notes.toast.syncingFolder": {
+    "description": "Notebook interface: notes.toast.syncingFolder.",
+    "kind": "label",
+    "vars": {
+      "name": "Name of the page or folder"
+    }
+  },
+  "notes.toast.syncingFolderDesc": {
+    "description": "Notebook interface: notes.toast.syncingFolderDesc.",
+    "kind": "label"
+  },
+  "notes.toast.folderLeftSync": {
+    "description": "Notebook interface: notes.toast.folderLeftSync.",
+    "kind": "label",
+    "vars": {
+      "name": "Name of the page or folder"
+    }
+  },
+  "notes.toast.folderStoppedSync": {
+    "description": "Notebook interface: notes.toast.folderStoppedSync.",
+    "kind": "label",
+    "vars": {
+      "name": "Name of the page or folder"
+    }
+  },
+  "notes.toast.filesStillOnComputer": {
+    "description": "Notebook interface: notes.toast.filesStillOnComputer.",
+    "kind": "label"
+  },
+  "notes.deleteDialog.titleOne": {
+    "description": "Notebook interface: notes.deleteDialog.titleOne.",
+    "kind": "label",
+    "vars": {
+      "title": "Title of the page"
+    }
+  },
+  "notes.deleteDialog.titleMany": {
+    "description": "Notebook interface: notes.deleteDialog.titleMany.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted count of items, pages, files or links"
+    }
+  },
+  "notes.deleteDialog.insideOne": {
+    "description": "Notebook interface: notes.deleteDialog.insideOne.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted count of items, pages, files or links"
+    }
+  },
+  "notes.deleteDialog.insideMany": {
+    "description": "Notebook interface: notes.deleteDialog.insideMany.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted count of items, pages, files or links"
+    }
+  },
+  "notes.deleteDialog.sharedAlsoLoses": {
+    "description": "Notebook interface: notes.deleteDialog.sharedAlsoLoses.",
+    "kind": "label"
+  },
+  "notes.deleteDialog.cannotUndoOne": {
+    "description": "Notebook interface: notes.deleteDialog.cannotUndoOne.",
+    "kind": "label"
+  },
+  "notes.deleteDialog.cannotUndoMany": {
+    "description": "Notebook interface: notes.deleteDialog.cannotUndoMany.",
+    "kind": "label"
+  },
+  "notes.trashDialog.titleOne": {
+    "description": "Notebook interface: notes.trashDialog.titleOne.",
+    "kind": "label",
+    "vars": {
+      "name": "Name of the page or folder"
+    }
+  },
+  "notes.trashDialog.titleMany": {
+    "description": "Notebook interface: notes.trashDialog.titleMany.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted count of items, pages, files or links"
+    }
+  },
+  "notes.trashDialog.folderIncluded": {
+    "description": "Notebook interface: notes.trashDialog.folderIncluded.",
+    "kind": "label"
+  },
+  "notes.trashDialog.descOne": {
+    "description": "Notebook interface: notes.trashDialog.descOne.",
+    "kind": "label"
+  },
+  "notes.trashDialog.descMany": {
+    "description": "Notebook interface: notes.trashDialog.descMany.",
+    "kind": "label"
+  },
+  "notes.tabs.color.gray": {
+    "description": "Accessible color name in the tab group color picker.",
+    "kind": "aria"
+  },
+  "notes.tabs.color.blue": {
+    "description": "Accessible color name in the tab group color picker.",
+    "kind": "aria"
+  },
+  "notes.tabs.color.red": {
+    "description": "Accessible color name in the tab group color picker.",
+    "kind": "aria"
+  },
+  "notes.tabs.color.yellow": {
+    "description": "Accessible color name in the tab group color picker.",
+    "kind": "aria"
+  },
+  "notes.tabs.color.green": {
+    "description": "Accessible color name in the tab group color picker.",
+    "kind": "aria"
+  },
+  "notes.tabs.color.pink": {
+    "description": "Accessible color name in the tab group color picker.",
+    "kind": "aria"
+  },
+  "notes.tabs.color.purple": {
+    "description": "Accessible color name in the tab group color picker.",
+    "kind": "aria"
+  },
+  "notes.tabs.color.orange": {
+    "description": "Accessible color name in the tab group color picker.",
+    "kind": "aria"
+  },
+  "sync.media.imageOnItsWayAria": {
+    "description": "Agent switcher or media placeholder shown during Sync.",
+    "kind": "aria"
+  },
+  "sync.media.imageOnItsWay": {
+    "description": "Agent switcher or media placeholder shown during Sync.",
+    "kind": "label"
+  },
+  "sync.media.stillSyncing": {
+    "description": "Agent switcher or media placeholder shown during Sync.",
+    "kind": "label"
+  },
+  "notes.screen.cardTypes": {
+    "description": "Title for an application screen opened in a Notebook tab.",
+    "kind": "tab"
+  },
+  "notes.screen.more": {
+    "description": "Title for an application screen opened in a Notebook tab.",
+    "kind": "tab"
+  },
+  "notes.screen.study": {
+    "description": "Title for an application screen opened in a Notebook tab.",
+    "kind": "tab"
+  },
+  "notes.screen.watch": {
+    "description": "Title for an application screen opened in a Notebook tab.",
+    "kind": "tab"
+  },
+  "notes.screen.course": {
+    "description": "Title for an application screen opened in a Notebook tab.",
+    "kind": "tab"
+  },
+  "notes.screen.deck": {
+    "description": "Title for an application screen opened in a Notebook tab.",
+    "kind": "tab"
+  },
+  "notes.screen.statsForDeck": {
+    "description": "Title for an application screen opened in a Notebook tab.",
+    "kind": "tab",
+    "vars": {
+      "deck": "Name of selected deck"
+    }
   }
 }

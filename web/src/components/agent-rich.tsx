@@ -17,7 +17,7 @@ import { chartSpec, isLocalPath, localFileLinks, PALETTE, richSegments, type Seg
 
 export { richSegments };
 import { cn } from "@/lib/utils";
-import { useI18n } from "@/lib/i18n";
+import { currentLocale, fmtNumber as formatNumber, useI18n } from "@/lib/i18n";
 
 /** Where the reply is: its chat (for files it names) and how a widget talks back. */
 export interface RichHost {
@@ -409,6 +409,11 @@ function ticks(lo: number, hi: number, want = 4): number[] {
 
 const short = (v: number) => {
   const a = Math.abs(v);
+  if (currentLocale() !== "en" && currentLocale() !== "en-XA") {
+    return a >= 1e4
+      ? formatNumber(v, { notation: "compact", maximumFractionDigits: 1 })
+      : formatNumber(v, { useGrouping: false, maximumFractionDigits: a < 10 ? 2 : 1 });
+  }
   if (a >= 1e9) return `${+(v / 1e9).toFixed(1)}B`;
   if (a >= 1e6) return `${+(v / 1e6).toFixed(1)}M`;
   if (a >= 1e4) return `${+(v / 1e3).toFixed(1)}k`;

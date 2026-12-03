@@ -6,7 +6,7 @@ import { Check, ChevronDown, ChevronRight, Pencil, RotateCw, Settings2, Shield, 
 import { toast } from "sonner";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
-import { fmtDate, fmtNumber, fmtTime, t, useI18n } from "@/lib/i18n";
+import { currentLocale, fmtDate, fmtNumber, fmtTime, t, useI18n } from "@/lib/i18n";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { permissionStore, type ChatControl, type ContextUse, type Permission } from "@/lib/agent";
 import { cn } from "@/lib/utils";
@@ -59,7 +59,9 @@ export function PickerSearch({ placeholder, onReload }: { placeholder: string; o
   );
 }
 
-const tokens = (n: number) => (n >= 1e6 ? `${+(n / 1e6).toFixed(n % 1e6 ? 1 : 0)}M` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(n));
+const tokens = (n: number) => currentLocale() !== "en" && currentLocale() !== "en-XA"
+  ? fmtNumber(n, { notation: "compact", maximumFractionDigits: 1 })
+  : n >= 1e6 ? `${+(n / 1e6).toFixed(n % 1e6 ? 1 : 0)}M` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(n);
 
 /** One picker as a pill: its current value, and a menu of the rest (searchable and grouped when it's long). */
 export function ControlPicker({ control, onPick, disabled, label, onReload }: { control: ChatControl; onPick(value: string): void; disabled?: boolean; label?: string; /** Asks the agent for its choices again (the model list). */ onReload?: () => Promise<unknown> }) {

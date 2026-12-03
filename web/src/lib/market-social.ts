@@ -3,7 +3,7 @@
 // Reading is public; voting, commenting, reporting and blocking need a signed-in account.
 import { useCallback, useEffect, useState } from "react";
 import { jsonFetch } from "./http";
-import { fmtDate, fmtNumber, t } from "./i18n";
+import { currentLocale, fmtDate, fmtNumber, t } from "./i18n";
 
 export interface EntryCounts { likes: number; dislikes: number; downloads: number; comments: number }
 export interface EntryStats extends EntryCounts { myVote: -1 | 0 | 1 }
@@ -48,6 +48,7 @@ export function useMarketStats() {
 
 /** "1.2k" style, for counts beside a tile. */
 export function compact(n: number): string {
+  if (currentLocale() !== "en" && currentLocale() !== "en-XA") return fmtNumber(n, { notation: "compact", maximumFractionDigits: 1 });
   if (n < 1000) return String(n);
   if (n < 10_000) return `${(n / 1000).toFixed(1).replace(/\.0$/, "")}k`;
   if (n < 1e6) return `${Math.round(n / 1000)}k`;

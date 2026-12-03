@@ -158,6 +158,7 @@ describe("i18n formatters", () => {
     assert.match(formatUsd("pt-BR", 5.5, 2), /US\$\s*5,50/);
     assert.equal(formatNumber("en", 1234), "1,234");
     assert.equal(formatNumber("pt-BR", 1234), "1.234");
+    assert.match(formatNumber("pt-BR", 1200, { notation: "compact", maximumFractionDigits: 1 }), /1,2\s*mil/);
     assert.equal(formatNumber("en-XA", 1234), "1,234");
     assert.ok(formatPercent("en", 0.85).includes("85"));
     assert.ok(formatCurrency("en", 5, "usd").includes("5"));

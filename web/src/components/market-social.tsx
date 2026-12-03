@@ -84,6 +84,7 @@ export function Votes({ k, stats, setStats, signedIn }: { k: string; stats: Entr
 
 /** The small counts under a tile: likes and downloads, only when there are any. */
 export function TileCounts({ c }: { c?: EntryCounts }) {
+  useI18n(); // Rerender the compact numbers if the device language changes.
   if (!c || (!c.likes && !c.downloads)) return null;
   return (
     <span className="mk-counts" data-tile-counts>

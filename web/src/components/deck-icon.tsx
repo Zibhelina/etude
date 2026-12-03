@@ -198,13 +198,15 @@ export function ChangeIconDialog({ deck, icon, counts, open, onOpenChange, onSav
             </div>
           </div>
         </div>
-        <div role="tablist" aria-label={t("decks.icon.kindAria")} className="relative grid w-full grid-cols-[repeat(4,minmax(0,1fr))_minmax(0,1.45fr)] rounded-full bg-muted p-1 text-[12.5px] sm:text-sm">
-          {pill && <span aria-hidden className="icon-tab-pill absolute top-1 bottom-1 left-0 rounded-full bg-background shadow-sm" style={{ width: pill.w, transform: `translateX(${pill.x}px)` }} />}
-          {TABS.map(([k, key]) => (
-            <button key={k} ref={(el) => { if (el) tabRefs.current.set(k, el); else tabRefs.current.delete(k); }} role="tab" aria-selected={tab === k} onClick={() => choose(k)} className={cn("relative h-8 min-w-0 rounded-full px-1 whitespace-nowrap transition-colors duration-200 sm:px-2", tab === k ? "font-medium text-foreground" : "text-muted-foreground hover:text-foreground", !pill && tab === k && "bg-background shadow-sm")}>
-              {t(key)}
-            </button>
-          ))}
+        <div className="min-w-0 overflow-x-auto">
+          <div role="tablist" aria-label={t("decks.icon.kindAria")} className="relative grid w-full min-w-[340px] grid-cols-[repeat(4,minmax(0,1fr))_minmax(0,1.45fr)] rounded-full bg-muted p-1 text-[12.5px] sm:text-sm">
+            {pill && <span aria-hidden className="icon-tab-pill absolute top-1 bottom-1 left-0 rounded-full bg-background shadow-sm" style={{ width: pill.w, transform: `translateX(${pill.x}px)` }} />}
+            {TABS.map(([k, key]) => (
+              <button key={k} ref={(el) => { if (el) tabRefs.current.set(k, el); else tabRefs.current.delete(k); }} role="tab" aria-selected={tab === k} onClick={() => choose(k)} className={cn("relative h-8 min-w-0 rounded-full px-1 whitespace-nowrap transition-colors duration-200 sm:px-2", tab === k ? "font-medium text-foreground" : "text-muted-foreground hover:text-foreground", !pill && tab === k && "bg-background shadow-sm")}>
+                {t(key)}
+              </button>
+            ))}
+          </div>
         </div>
         <div className="icon-body -mx-1 overflow-hidden px-1" style={bodyH != null ? { height: bodyH } : undefined}>
         <div ref={body} key={tab} className="icon-tab-in" style={{ ["--dx" as string]: `${dir * 18}px` }}>

@@ -6347,5 +6347,8 @@
   "media.paste.copyFailed": "Couldn't copy media",
   "media.download.saveFailed": "Couldn't save the file: {error}",
   "shell.update.reloaded": "Etude updated",
-  "shell.update.reloadedDescription": "This window reloaded itself on the new version."
+  "shell.update.reloadedDescription": "This window reloaded itself on the new version.",
+  "card.code.indentShortcut": "{shortcut} indents",
+  "card.code.runShortcut": "{shortcut} runs",
+  "card.order.reorderHelp": "Drag to reorder, or focus a block and use {shortcut}."
 }

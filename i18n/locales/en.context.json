@@ -26203,5 +26203,26 @@
   "shell.update.reloadedDescription": {
     "description": "Description under the toast after automatically reloading to a new app version.",
     "kind": "sentence"
+  },
+  "card.code.indentShortcut": {
+    "description": "Hint in the code card editor for indenting with the Tab key.",
+    "kind": "sentence",
+    "vars": {
+      "shortcut": "Untranslated keyboard shortcut displayed as keyboard keys"
+    }
+  },
+  "card.code.runShortcut": {
+    "description": "Hint in the code card editor for running code with Ctrl+Enter.",
+    "kind": "sentence",
+    "vars": {
+      "shortcut": "Untranslated keyboard shortcut displayed as keyboard keys"
+    }
+  },
+  "card.order.reorderHelp": {
+    "description": "Help for reordering blocks in an order card with a keyboard shortcut.",
+    "kind": "sentence",
+    "vars": {
+      "shortcut": "Untranslated keyboard shortcut displayed as keyboard keys"
+    }
   }
 }

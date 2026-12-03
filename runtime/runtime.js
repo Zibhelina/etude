@@ -5,6 +5,7 @@ import katex from "./vendor/katex.js";
 import math from "./mathexpr.js";
 import { cardAudio } from "./audio.js";
 import { installDock } from "./dock.js";
+import { applyCardI18n } from "./i18n.js";
 
 // Sound: etude.play(), and in Chromium every <audio> routed through Web Audio (see audio.js for why).
 const audio = cardAudio(window);
@@ -72,32 +73,6 @@ function formatCardString(entry, locale, params) {
   } else return null;
   if (!params) return template;
   return template.replace(/\{([A-Za-z0-9_]+)\}/g, (whole, name) => (name in params ? String(params[name] ?? "") : whole));
-}
-
-function applyCardI18n(root, translate) {
-  if (!root || typeof translate !== "function") return;
-  for (const el of root.querySelectorAll("[data-i18n]")) {
-    const key = el.getAttribute("data-i18n");
-    if (!key) continue;
-    if (el.dataset.i18nFallback === undefined) el.dataset.i18nFallback = el.textContent ?? "";
-    const translated = translate(key, el.dataset.i18nFallback);
-    if (translated != null) el.textContent = translated;
-  }
-  const attrs = [
-    ["data-i18n-title", "title"],
-    ["data-i18n-aria-label", "aria-label"],
-    ["data-i18n-placeholder", "placeholder"],
-  ];
-  for (const [dataAttr, targetAttr] of attrs) {
-    for (const el of root.querySelectorAll(`[${dataAttr}]`)) {
-      const key = el.getAttribute(dataAttr);
-      if (!key) continue;
-      const fbAttr = `${dataAttr}-fallback`;
-      if (!el.hasAttribute(fbAttr)) el.setAttribute(fbAttr, el.getAttribute(targetAttr) ?? "");
-      const translated = translate(key, el.getAttribute(fbAttr) ?? "");
-      if (translated != null) el.setAttribute(targetAttr, translated);
-    }
-  }
 }
 
 /** `{{md:field}}` renders markdown, `{{field}}` inserts escaped text, `{{#field}}…{{/field}}` keeps a block only when the field is set. */

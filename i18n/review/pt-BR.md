@@ -19,7 +19,7 @@ O catálogo tem uma primeira tradução completa. O português brasileiro perman
 
 ## Cobertura visual
 
-Foram capturadas em coleção temporária, em inglês e português, as telas iniciais de biblioteca, exploração, tipos de card, estatísticas, configurações, Market e estudo, em desktop e na interface de celular. O Caderno e Agentes foram capturados no desktop; no shell de celular usado na captura, as duas rotas redirecionaram para a Biblioteca, portanto faltam essas capturas móveis. A revisão também verificou a galeria corrigida e as tabelas em uma largura intermediária. As capturas não cobrem todos os diálogos, rolagens, fluxos de conta nem todos os tipos de card.
+Foram capturadas em coleção temporária, em inglês e português, as telas iniciais de biblioteca, exploração, tipos de card, estatísticas, configurações, Market e estudo, em desktop e na interface de celular. O Caderno e Agentes foram capturados no desktop. O Caderno ainda não está disponível no shell de celular; sua rota redireciona para a Biblioteca. O assistente no celular foi capturado em inglês e português pelo botão da barra inferior. A revisão também verificou a galeria corrigida e as tabelas em uma largura intermediária. As capturas não cobrem todos os diálogos, rolagens, fluxos de conta nem todos os tipos de card.
 
 As entradas ainda marcadas em [`pt-BR.review.json`](../locales/pt-BR.review.json) preservam o motivo específico de cada dúvida e devem ser verificadas antes de considerar a revisão concluída.
 

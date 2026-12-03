@@ -6,19 +6,29 @@ import { toast } from "sonner";
 import { EmptyState, Page, PageHeader, Section } from "@/components/page";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { agendaDay, groupAgenda } from "@/lib/agenda";
+import { agendaDay, groupAgenda, type AgendaGroupId } from "@/lib/agenda";
 import { api, type Agenda, type AgendaItem } from "@/lib/api";
 import { usePhone } from "@/lib/phone";
 import { navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
-import { currentLocale, fmtNumber, fmtTime } from "@/lib/i18n";
+import { useI18n } from "@/lib/i18n";
 
 type Filter = "all" | "exam" | "task";
-const FILTERS: [Filter, string][] = [["all", "All"], ["exam", "Exams"], ["task", "Tasks"]];
-const plural = (n: number, w: string) => `${fmtNumber(n)} ${w}${n === 1 ? "" : "s"}`;
-const time = (iso: string) => fmtTime(iso, { hour: "numeric", minute: "2-digit" });
+const FILTERS: [Filter, string][] = [
+  ["all", "decks.common.all"],
+  ["exam", "decks.agenda.filterExams"],
+  ["task", "decks.agenda.filterTasks"],
+];
+const GROUP_KEYS: Record<AgendaGroupId, string> = {
+  overdue: "decks.agenda.groupOverdue",
+  today: "decks.agenda.groupToday",
+  week: "decks.agenda.groupWeek",
+  later: "decks.agenda.groupLater",
+  past: "decks.agenda.groupPast",
+};
 
 export function AgendaPage() {
+  const { t, locale } = useI18n();
   const phone = usePhone();
   const [agenda, setAgenda] = useState<Agenda | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -56,15 +66,15 @@ export function AgendaPage() {
 
   return (
     <Page>
-      <PageHeader title="Agenda" description="What's coming and what's late." />
+      <PageHeader title={t("decks.agenda.title")} description={t("decks.agenda.description")} />
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <ToggleGroup type="single" variant="outline" size="sm" value={filter} onValueChange={(v) => v && setFilter(v as Filter)} aria-label="Show">
-          {FILTERS.map(([v, label]) => <ToggleGroupItem key={v} value={v}>{label}</ToggleGroupItem>)}
+        <ToggleGroup type="single" variant="outline" size="sm" value={filter} onValueChange={(v) => v && setFilter(v as Filter)} aria-label={t("decks.agenda.filterAria")}>
+          {FILTERS.map(([v, key]) => <ToggleGroupItem key={v} value={v}>{t(key)}</ToggleGroupItem>)}
         </ToggleGroup>
         {filter !== "task" && (
           <label className="flex min-h-9 items-center gap-2 text-sm text-muted-foreground">
             <Switch checked={past} onCheckedChange={setPast} />
-            Show past exams
+            {t("decks.agenda.showPastExams")}
           </label>
         )}
       </div>
@@ -76,16 +86,16 @@ export function AgendaPage() {
         </div>
       )}
       {agenda && !groups.length && (
-        <EmptyState title={filter === "exam" ? "No exams to show" : filter === "task" ? "No tasks to show" : "Nothing on the agenda"}>
-          Dates come from a deck's options (Exam deadline) and from the due dates of kanban cards.
+        <EmptyState title={filter === "exam" ? t("decks.agenda.emptyExams") : filter === "task" ? t("decks.agenda.emptyTasks") : t("decks.agenda.emptyAll")}>
+          {t("decks.agenda.emptyBody")}
         </EmptyState>
       )}
       {agenda && groups.length > 0 && (
         <div className="flex flex-col gap-6">
           {groups.map((g) => (
-            <Section key={g.id} title={g.title} tone={g.id === "overdue" ? "danger" : undefined} divided>
+            <Section key={g.id} title={t(GROUP_KEYS[g.id])} tone={g.id === "overdue" ? "danger" : undefined} divided>
               {g.items.map((i) => (
-                <Row key={i.kind === "exam" ? `exam:${i.deck}` : `task:${i.noteId}:${i.cardId}`} item={i} day={agendaDay(i.date, agenda.today, currentLocale())} onClick={open(i)} />
+                <Row key={i.kind === "exam" ? `exam:${i.deck}` : `task:${i.noteId}:${i.cardId}`} item={i} day={agendaDay(i.date, agenda.today, locale)} onClick={open(i)} />
               ))}
             </Section>
           ))}
@@ -96,7 +106,15 @@ export function AgendaPage() {
 }
 
 function Row({ item, day, onClick }: { item: AgendaItem; day: string; onClick?: () => void }) {
-  const detail = item.kind === "exam" ? `${time(item.at)} · ${plural(item.cards, "card")}, ${fmtNumber(item.unseen)} new` : `${item.board} · ${item.column}`;
+  const { t, fmtNumber, fmtTime } = useI18n();
+  const detail =
+    item.kind === "exam"
+      ? t("decks.agenda.examDetail", {
+          time: fmtTime(item.at, { hour: "numeric", minute: "2-digit" }),
+          cards: t("decks.common.cardsCount", { count: item.cards, n: fmtNumber(item.cards) }),
+          unseen: fmtNumber(item.unseen),
+        })
+      : `${item.board} · ${item.column}`;
   const Tag = onClick ? "button" : "div";
   return (
     <Tag
@@ -104,7 +122,7 @@ function Row({ item, day, onClick }: { item: AgendaItem; day: string; onClick?: 
       className={cn("flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left sm:px-5", onClick && "outline-ring transition-colors hover:bg-accent/40 focus-visible:outline-2 focus-visible:-outline-offset-2")}
     >
       <span className="tabular w-24 shrink-0 text-[13px] text-muted-foreground">{day}</span>
-      <span className="w-10 shrink-0 text-xs font-semibold text-muted-foreground">{item.kind === "exam" ? "Exam" : "Task"}</span>
+      <span className="w-10 shrink-0 text-xs font-semibold text-muted-foreground">{item.kind === "exam" ? t("decks.agenda.kindExam") : t("decks.agenda.kindTask")}</span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-medium" title={item.kind === "exam" ? item.deck : item.title}>{item.title}</span>
         <span className="block truncate text-[13px] text-muted-foreground">{detail}</span>

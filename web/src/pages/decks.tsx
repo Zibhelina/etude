@@ -19,7 +19,7 @@ import { ArchivePage } from "@/pages/archive";
 import { ArchiveLink, useArchiveCount } from "@/components/archive-link";
 import { FINDER_KEY, openDeckFinder } from "@/components/deck-finder";
 import { DeckCounts, ImportButton, NewDeckDialog, todayKicker, useImportPicker, useLibrary } from "@/pages/deck-helpers";
-import { fmtNumber } from "@/lib/i18n";
+import { useI18n } from "@/lib/i18n";
 
 export { DeckCounts, ImportButton, NewDeckDialog, todayKicker, useImportPicker, useLibrary } from "@/pages/deck-helpers";
 
@@ -28,8 +28,13 @@ type Drop = { kind: "line" | "into"; parent: string; index: number | undefined; 
 
 const enc = encodeURIComponent;
 const work = (d: DeckNode) => d.new + d.learning + d.review;
-const plural = (n: number, w: string) => `${fmtNumber(n)} ${w}${n === 1 ? "" : "s"}`;
 const ROW_INDENT = 20;
+
+function rich(template: string, node: React.ReactNode) {
+  const i = template.indexOf("\0");
+  if (i < 0) return template;
+  return <>{template.slice(0, i)}{node}{template.slice(i + 1)}</>;
+}
 
 function ancestorsOf(name: string) {
   const parts = name.split("::");
@@ -43,6 +48,7 @@ export function DecksPage({ archived = false }: { archived?: boolean }) {
 }
 
 function DesktopDecks() {
+  const { t, fmtNumber } = useI18n();
   const archived = useArchiveCount();
   const { decks, courses, stats, reload } = useLibrary();
   const [collapsed, setCollapsed] = useState<Set<string>>(() => {
@@ -186,7 +192,13 @@ function DesktopDecks() {
       cleanup();
       setDrag(null);
       if (drop && !isNoop(name, drop) && !blocked(name, drop)) place(name, drop.parent, drop.index);
-      else if (drop && blocked(name, drop)) toast.error(`${drop.parent ? leafOf(drop.parent) : "The top level"} already has a deck called ${leafOf(name)}`);
+      else if (drop && blocked(name, drop)) {
+        toast.error(
+          drop.parent
+            ? t("decks.list.clashInParentToast", { parent: leafOf(drop.parent), name: leafOf(name) })
+            : t("decks.list.clashAtTopLevelToast", { name: leafOf(name) }),
+        );
+      }
     };
     const cancel = () => {
       cleanup();
@@ -273,15 +285,15 @@ function DesktopDecks() {
   const anyKids = visible.some((d) => d.hasChildren);
 
   const menuFor = (d: DeckNode): DeckMenuEntry[] => [
-    { icon: <Pencil />, label: "Rename", onSelect: () => navigate(`/deck?name=${enc(d.name)}&rename=1`) },
-    { icon: <Smile />, label: "Change icon…", onSelect: () => setIconFor(d) },
-    { icon: <SlidersHorizontal />, label: "Options", onSelect: () => navigate(`/deck?name=${enc(d.name)}&tab=options`) },
-    { icon: <BarChart3 />, label: "Stats", onSelect: () => navigate(`/stats?deck=${enc(d.name)}`) },
-    { icon: <FolderInput />, label: "Move to…", onSelect: () => setMoving(d.name) },
+    { icon: <Pencil />, label: t("decks.common.rename"), onSelect: () => navigate(`/deck?name=${enc(d.name)}&rename=1`) },
+    { icon: <Smile />, label: t("decks.common.changeIconEllipsis"), onSelect: () => setIconFor(d) },
+    { icon: <SlidersHorizontal />, label: t("decks.common.options"), onSelect: () => navigate(`/deck?name=${enc(d.name)}&tab=options`) },
+    { icon: <BarChart3 />, label: t("decks.common.stats"), onSelect: () => navigate(`/stats?deck=${enc(d.name)}`) },
+    { icon: <FolderInput />, label: t("decks.common.moveTo"), onSelect: () => setMoving(d.name) },
     ...(d.depth > 1 && !clashes(all, d.name, parentOf(parentOf(d.name)))
-      ? [{ icon: <ArrowUpLeft />, label: "Move up a level", onSelect: () => { const gp = parentOf(parentOf(d.name)); place(d.name, gp, childrenOf(all, gp).indexOf(parentOf(d.name)) + 1); } }]
+      ? [{ icon: <ArrowUpLeft />, label: t("decks.list.moveUpLevel"), onSelect: () => { const gp = parentOf(parentOf(d.name)); place(d.name, gp, childrenOf(all, gp).indexOf(parentOf(d.name)) + 1); } }]
       : []),
-    ...(d.depth > 0 && !clashes(all, d.name, "") ? [{ icon: <ArrowUpToLine />, label: "Make it a deck of its own", onSelect: () => place(d.name, "", childrenOf(all, "").indexOf(d.name.split("::")[0]) + 1) }] : []),
+    ...(d.depth > 0 && !clashes(all, d.name, "") ? [{ icon: <ArrowUpToLine />, label: t("decks.common.makeOwnDeck"), onSelect: () => place(d.name, "", childrenOf(all, "").indexOf(d.name.split("::")[0]) + 1) }] : []),
   ];
 
   return (
@@ -289,8 +301,8 @@ function DesktopDecks() {
       <LibraryHeader onImport={reload} onNew={() => setCreating(true)} hasDecks={!!decks?.length} />
 
       {decks && decks.length === 0 && courses.length === 0 && (
-        <EmptyState title="No decks yet" action={<><ImportButton onDone={reload} /><Button size="sm" className="gap-1.5" onClick={() => setCreating(true)}><Plus className="size-4" />New deck</Button></>}>
-          Import a pack, course or Anki file, or create a deck to start.
+        <EmptyState title={t("decks.list.emptyTitle")} action={<><ImportButton onDone={reload} /><Button size="sm" className="gap-1.5" onClick={() => setCreating(true)}><Plus className="size-4" />{t("decks.common.newDeck")}</Button></>}>
+          {t("decks.list.emptyBody")}
         </EmptyState>
       )}
       {!decks && <div className="h-56 animate-pulse rounded-2xl bg-muted/60" />}
@@ -298,10 +310,15 @@ function DesktopDecks() {
       {decks && decks.length > 0 && <div className="@container" data-loaded-fade>{allDone ? <DonePanel decks={decks} stats={stats} /> : due > 0 ? <SessionCard decks={decks} stats={stats} /> : null}</div>}
 
       {visible.length > 0 && (
-        <section className="mt-10" aria-label="Decks" data-loaded-fade>
+        <section className="mt-10" aria-label={t("decks.common.decks")} data-loaded-fade>
           <div className="mb-2 flex items-baseline justify-between">
-            <span className="score-kicker font-semibold">Decks</span>
-            <span className="text-[13px] text-muted-foreground tabular">{plural(top.length, "deck")} · {plural(totalCards, "card")}</span>
+            <span className="score-kicker font-semibold">{t("decks.common.decks")}</span>
+            <span className="text-[13px] text-muted-foreground tabular">
+              {t("decks.list.summary", {
+                decks: t("decks.common.decksCount", { count: top.length, n: fmtNumber(top.length) }),
+                cards: t("decks.common.cardsCount", { count: totalCards, n: fmtNumber(totalCards) }),
+              })}
+            </span>
           </div>
           <div ref={listRef} className="relative">
             {!drag && elbows && (
@@ -318,7 +335,11 @@ function DesktopDecks() {
               const targetBlocked = target && blocked(drag!.name, drag!.drop!);
               const open = d.hasChildren && !collapsed.has(d.name);
               const study = () => navigate(watch ? `/watch?deck=${enc(d.name)}` : d.home && d.home !== "queue" ? `/home?deck=${enc(d.name)}` : `/study?deck=${enc(d.name)}${w ? "" : "&ahead=1"}`);
-              const note = d.kids ? plural(d.kids, "subdeck") : sub ? plural(d.cards, "card") : undefined;
+              const note = d.kids
+                ? t("decks.common.subdecksCount", { count: d.kids, n: fmtNumber(d.kids) })
+                : sub
+                  ? t("decks.common.cardsCount", { count: d.cards, n: fmtNumber(d.cards) })
+                  : undefined;
               const menu = { name: d.name, archived: false, disabled: deckActions.busy, onArchive: () => deckActions.archive(d.name, true), onDelete: () => deckActions.requestDelete(d.name), extra: menuFor(d) };
               return (
                 <DeckContextMenu key={d.id} {...menu}>
@@ -346,8 +367,8 @@ function DesktopDecks() {
                       style={{ left: d.displayDepth * (anyIcon ? ROW_INDENT : 14) - 16 }}
                       onPointerDown={(e) => startDrag(d.name, e)}
                       onKeyDown={(e) => keyMove(d.name, e)}
-                      aria-label={`Move ${name}: drag it onto a deck or between rows. Arrow keys reorder, Alt+arrows change level.`}
-                      title="Drag onto a deck to put it inside, or between rows to place it"
+                      aria-label={t("decks.list.gripAria", { name })}
+                      title={t("decks.list.gripTitle")}
                     >
                       <GripVertical className="size-4" />
                     </button>
@@ -355,7 +376,7 @@ function DesktopDecks() {
                       <button
                         className={cn("-mr-0.5 flex h-[30px] w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:text-foreground", !d.hasChildren && "invisible")}
                         onClick={() => toggle(d.name)}
-                        aria-label={open ? `Collapse ${name}` : `Expand ${name}`}
+                        aria-label={open ? t("decks.list.collapseAria", { name }) : t("decks.list.expandAria", { name })}
                         aria-expanded={open}
                       >
                         <ChevronRight className={cn("size-4 transition-transform duration-200", open && "rotate-90")} />
@@ -379,8 +400,8 @@ function DesktopDecks() {
                       className={cn("lib-play flex size-[38px] shrink-0 items-center justify-center rounded-full transition-[transform,background-color,color] active:scale-90 disabled:opacity-40", !w && !(watch && d.cards) && "dim")}
                       disabled={!d.cards}
                       onClick={study}
-                      title={!watch && !w && d.cards ? "Nothing due: practice ahead anyway" : undefined}
-                      aria-label={`${watch ? "Watch" : w || !d.cards ? "Practice" : "Practice ahead"} ${name}`}
+                      title={!watch && !w && d.cards ? t("decks.list.practiceAheadTitle") : undefined}
+                      aria-label={watch ? t("decks.list.watchDeckAria", { name }) : w || !d.cards ? t("decks.list.practiceDeckAria", { name }) : t("decks.list.practiceAheadDeckAria", { name })}
                     >
                       {watch ? <Eye className="size-4" /> : w || !d.cards ? <Play className="size-3.5 translate-x-px fill-current" /> : <FastForward className="size-4" />}
                     </button>
@@ -416,12 +437,14 @@ function DesktopDecks() {
       {drag?.drop && !isNoop(drag.name, drag.drop) && (
         <div aria-live="polite" className={cn("pointer-events-none fixed bottom-[calc(var(--tabbar-h,0px)+1rem)] left-1/2 z-50 -translate-x-1/2 rounded-full border bg-card px-3.5 py-1.5 text-xs shadow-lg", blocked(drag.name, drag.drop) && "border-destructive/50 text-destructive")}>
           {blocked(drag.name, drag.drop)
-            ? `${drag.drop.parent ? leafOf(drag.drop.parent) : "The top level"} already has a ${leafOf(drag.name)}`
+            ? drag.drop.parent
+              ? t("decks.list.dropClashInParent", { parent: leafOf(drag.drop.parent), name: leafOf(drag.name) })
+              : t("decks.list.dropClashAtTopLevel", { name: leafOf(drag.name) })
             : drag.drop.parent === parentOf(drag.name)
-              ? "Reorder"
+              ? t("decks.list.dropReorder")
               : drag.drop.parent
-                ? <>Into <span className="font-medium">{leafOf(drag.drop.parent)}</span></>
-                : "Out to the top level"}
+                ? rich(t("decks.list.dropInto", { parent: "\0" }), <span className="font-medium">{leafOf(drag.drop.parent)}</span>)
+                : t("decks.list.dropToTopLevel")}
         </div>
       )}
       <MoveDeckDialog deck={moving} decks={all} onOpenChange={(o) => !o && setMoving(null)} onMoved={(n) => after(n)} />
@@ -434,22 +457,23 @@ function DesktopDecks() {
 
 /** Date, title, and the page's actions: search the decks, import, new deck. */
 function LibraryHeader({ onImport, onNew, hasDecks }: { onImport(): void; onNew(): void; hasDecks: boolean }) {
+  const { t } = useI18n();
   const pick = useImportPicker(onImport);
   return (
     <header className="mb-7 flex flex-wrap items-end gap-x-4 gap-y-3">
       {/* Keeps its width: on a narrow window the buttons go under the title instead of squeezing it. */}
       <div className="min-w-[11rem] flex-1">
         <div className="score-kicker font-semibold whitespace-nowrap">{todayKicker()}</div>
-        <h1 className="lib-title mt-1.5 text-[2rem] leading-[1.1] font-semibold">Library</h1>
+        <h1 className="lib-title mt-1.5 text-[2rem] leading-[1.1] font-semibold">{t("decks.common.library")}</h1>
       </div>
       <div className="flex items-center gap-2">
         {hasDecks && (
-          <button className="flex size-10 items-center justify-center rounded-xl text-muted-foreground hover:bg-accent hover:text-foreground" onClick={() => openDeckFinder()} aria-label="Find a deck" title={`Find a deck (${FINDER_KEY})`}>
+          <button className="flex size-10 items-center justify-center rounded-xl text-muted-foreground hover:bg-accent hover:text-foreground" onClick={() => openDeckFinder()} aria-label={t("decks.finder.findDeckAria")} title={t("decks.list.findDeckTitle", { shortcut: FINDER_KEY })}>
             <Search className="size-[18px]" />
           </button>
         )}
-        <button onClick={pick} className="lib-raised inline-flex h-10 items-center gap-2 rounded-xl px-3.5 text-sm font-semibold"><Upload className="size-4" />Import</button>
-        <button onClick={onNew} className="lib-raised inline-flex h-10 items-center gap-2 rounded-xl px-3.5 text-sm font-semibold"><Plus className="size-4" />New deck</button>
+        <button onClick={pick} className="lib-raised inline-flex h-10 items-center gap-2 rounded-xl px-3.5 text-sm font-semibold"><Upload className="size-4" />{t("decks.common.import")}</button>
+        <button onClick={onNew} className="lib-raised inline-flex h-10 items-center gap-2 rounded-xl px-3.5 text-sm font-semibold"><Plus className="size-4" />{t("decks.common.newDeck")}</button>
       </div>
     </header>
   );

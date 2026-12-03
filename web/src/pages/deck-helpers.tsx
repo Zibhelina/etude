@@ -10,9 +10,7 @@ import { Mark } from "@/components/phone-shell";
 import { api, type DeckNode, type InstalledCourseInfo, type Stats } from "@/lib/api";
 import { isIOSApp } from "@/lib/platform";
 import { cn } from "@/lib/utils";
-import { fmtDate, fmtNumber } from "@/lib/i18n";
-
-const plural = (n: number, w: string) => `${fmtNumber(n)} ${w}${n === 1 ? "" : "s"}`;
+import { fmtDate, fmtNumber, t, useI18n } from "@/lib/i18n";
 
 /** The decks, courses and today's numbers, reloaded when the window comes back into focus. */
 export function useLibrary() {
@@ -39,21 +37,28 @@ export const todayKicker = () => fmtDate(new Date(), { weekday: "long", month: "
 
 /** New, learning and due as marks with numbers, then a quiet note (subdecks, cards, or nothing due). */
 export function DeckCounts({ d, note, className }: { d: DeckNode; note?: string; className?: string }) {
+  const { t: tr, fmtNumber: fn } = useI18n();
   const watch = d.mode === "watch";
   const items = watch
     ? []
     : [
-        { v: d.new, kind: "new" as const, cls: "text-new", label: "new" },
-        { v: d.learning, kind: "learn" as const, cls: "text-learn", label: "learning" },
-        { v: d.review, kind: "due" as const, cls: "text-review", label: "due" },
+        { v: d.new, kind: "new" as const, cls: "text-new", key: "decks.common.countNew" },
+        { v: d.learning, kind: "learn" as const, cls: "text-learn", key: "decks.common.countLearning" },
+        { v: d.review, kind: "due" as const, cls: "text-review", key: "decks.common.countDue" },
       ].filter((i) => i.v);
-  const lead = watch ? `tour · ${plural(d.cards, "card")}` : !items.length ? (d.cards ? "Nothing due" : "Empty") : null;
+  const lead = watch
+    ? tr("decks.counts.tourCards", { count: d.cards, n: fn(d.cards) })
+    : !items.length
+      ? d.cards
+        ? tr("decks.common.nothingDue")
+        : tr("decks.common.empty")
+      : null;
   return (
     <span className={cn("flex min-w-0 items-center gap-x-3 overflow-hidden text-[13px] whitespace-nowrap text-muted-foreground tabular", className)}>
       {items.map((i) => (
-        <span key={i.kind} className={cn("inline-flex items-center gap-1 font-semibold", i.cls)} aria-label={`${i.v} ${i.label}`}>
+        <span key={i.kind} className={cn("inline-flex items-center gap-1 font-semibold", i.cls)} aria-label={tr(i.key, { n: fn(i.v) })}>
           <Mark kind={i.kind} />
-          {fmtNumber(i.v)}
+          {fn(i.v)}
         </span>
       ))}
       {lead && <span>{lead}</span>}
@@ -63,6 +68,7 @@ export function DeckCounts({ d, note, className }: { d: DeckNode; note?: string;
 }
 
 export function NewDeckDialog({ open, onOpenChange, onDone }: { open: boolean; onOpenChange(o: boolean): void; onDone(): void }) {
+  const { t: tr } = useI18n();
   const [name, setName] = useState("");
   const create = async () => {
     if (!name.trim()) return;
@@ -79,12 +85,12 @@ export function NewDeckDialog({ open, onOpenChange, onDone }: { open: boolean; o
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>New deck</DialogTitle>
-          <DialogDescription>Use :: for subdecks, like Course::Week 1. You can pick an icon for it from its menu afterwards.</DialogDescription>
+          <DialogTitle>{tr("decks.common.newDeck")}</DialogTitle>
+          <DialogDescription>{tr("decks.newDialog.description")}</DialogDescription>
         </DialogHeader>
-        <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && create()} placeholder="Deck name" aria-label="Deck name" />
+        <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && create()} placeholder={tr("decks.newDialog.namePlaceholder")} aria-label={tr("decks.newDialog.namePlaceholder")} />
         <DialogFooter>
-          <Button onClick={create} disabled={!name.trim()}>Create</Button>
+          <Button onClick={create} disabled={!name.trim()}>{tr("decks.common.create")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -92,13 +98,14 @@ export function NewDeckDialog({ open, onOpenChange, onDone }: { open: boolean; o
 }
 
 export function ImportButton({ onDone, phone }: { onDone(): void; phone?: boolean }) {
+  const { t: tr } = useI18n();
   const pick = useImportPicker(onDone);
   if (phone)
     return (
-      <button onClick={pick} className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl border bg-card text-[15px] active:bg-accent"><Upload className="size-4" />Import a file</button>
+      <button onClick={pick} className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl border bg-card text-[15px] active:bg-accent"><Upload className="size-4" />{tr("decks.common.importFile")}</button>
     );
   return (
-    <Button variant="outline" size="sm" className="gap-1.5" onClick={pick}><Upload className="size-4" />Import</Button>
+    <Button variant="outline" size="sm" className="gap-1.5" onClick={pick}><Upload className="size-4" />{tr("decks.common.import")}</Button>
   );
 }
 
@@ -116,25 +123,42 @@ export function useImportPicker(onDone: () => void) {
         try {
           if (/\.(apkg|colpkg)$/i.test(f.name)) {
             const r = await api.importAnki(f);
-            const media = r.media.files ? ` · ${r.media.files} media` : "";
-            const skipped = r.skipped.length ? ` · ${r.skipped.length} skipped` : "";
-            toast.success(`Imported ${f.name}`, { description: `${r.items.created} new, ${r.items.updated} updated, ${r.items.unchanged} unchanged · ${r.cards} cards · ${r.reviews} reviews${media}${skipped}` });
+            const parts = [
+              t("decks.import.itemsSummary", {
+                created: fmtNumber(r.items.created),
+                updated: fmtNumber(r.items.updated),
+                unchanged: fmtNumber(r.items.unchanged),
+              }),
+              t("decks.common.cardsCount", { count: r.cards, n: fmtNumber(r.cards) }),
+              t("decks.import.reviewsCount", { count: r.reviews, n: fmtNumber(r.reviews) }),
+              ...(r.media.files ? [t("decks.import.mediaPart", { n: fmtNumber(r.media.files) })] : []),
+              ...(r.skipped.length ? [t("decks.import.skippedPart", { n: fmtNumber(r.skipped.length) })] : []),
+            ];
+            toast.success(t("decks.import.importedTitle", { file: f.name }), { description: parts.join(" · ") });
           } else if (/\.(html|htm)$/i.test(f.name)) {
             const r = await api.importCourse({ html: await f.text(), filename: f.name });
-            toast.success(`${r.status === "updated" ? "Updated" : "Imported"} course ${r.course.manifest.name}`);
+            toast.success(t(r.status === "updated" ? "decks.import.updatedCourse" : "decks.import.importedCourse", { name: r.course.manifest.name }));
           } else {
             const parsed = JSON.parse(await f.text());
             if ((parsed?.manifest?.etude === "course/1" && typeof parsed?.html === "string") || (parsed?.etudeMarket === 1 && parsed?.kind === "course")) {
               const r = await api.importCourse(parsed);
-              toast.success(`${r.status === "updated" ? "Updated" : "Imported"} course ${r.course.manifest.name}`);
+              toast.success(t(r.status === "updated" ? "decks.import.updatedCourse" : "decks.import.importedCourse", { name: r.course.manifest.name }));
             } else {
               const r = await api.importPack(parsed);
-              const assets = r.assets?.created + r.assets?.updated ? ` · ${r.assets.created + r.assets.updated} asset files` : "";
-              toast.success(`Imported ${f.name}`, { description: `${r.items.created} new, ${r.items.updated} updated, ${r.items.unchanged} unchanged${assets}` });
+              const assetCount = (r.assets?.created ?? 0) + (r.assets?.updated ?? 0);
+              const parts = [
+                t("decks.import.itemsSummary", {
+                  created: fmtNumber(r.items.created),
+                  updated: fmtNumber(r.items.updated),
+                  unchanged: fmtNumber(r.items.unchanged),
+                }),
+                ...(assetCount ? [t("decks.import.assetFilesCount", { count: assetCount, n: fmtNumber(assetCount) })] : []),
+              ];
+              toast.success(t("decks.import.importedTitle", { file: f.name }), { description: parts.join(" · ") });
             }
           }
         } catch (e) {
-          toast.error(`Couldn't import ${f.name}`, { description: (e as Error).message.slice(0, 400) });
+          toast.error(t("decks.import.failedTitle", { file: f.name }), { description: (e as Error).message.slice(0, 400) });
         }
       }
       onDone();

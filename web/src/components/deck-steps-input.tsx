@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n";
 
 const STEP = /^\d+(\.\d+)?[mhd]$/;
 
 /** Learning steps as removable chips: type "10m", "1h" or "1d" and press Enter or space. */
 export function StepsInput({ value, onChange, id, ariaLabel }: { value: string[]; onChange(v: string[]): void; id?: string; ariaLabel?: string }) {
+  const { t } = useI18n();
   const [text, setText] = useState("");
   const [error, setError] = useState(false);
   const commit = (raw = text) => {
@@ -36,7 +38,7 @@ export function StepsInput({ value, onChange, id, ariaLabel }: { value: string[]
               type="button"
               className="flex size-7 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground"
               onClick={() => onChange(value.filter((_, j) => j !== i))}
-              aria-label={`Remove step ${s}`}
+              aria-label={t("decks.steps.removeAria", { step: s })}
             >
               <X className="size-3.5" />
             </button>
@@ -57,11 +59,11 @@ export function StepsInput({ value, onChange, id, ariaLabel }: { value: string[]
             } else if (e.key === "Backspace" && !text && value.length) onChange(value.slice(0, -1));
           }}
           onBlur={() => commit()}
-          placeholder={value.length ? "+ step" : "none · type 1m, 10m, 1d"}
+          placeholder={value.length ? t("decks.steps.placeholderMore") : t("decks.steps.placeholderEmpty")}
           className="h-8 min-w-20 flex-1 bg-transparent font-mono text-[13px] outline-none placeholder:font-sans placeholder:text-muted-foreground"
         />
       </div>
-      {error && <p className="mt-1 text-xs text-destructive">Steps look like 1m, 10m, 2h or 1d.</p>}
+      {error && <p className="mt-1 text-xs text-destructive">{t("decks.steps.invalidError")}</p>}
     </div>
   );
 }

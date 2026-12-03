@@ -6,7 +6,7 @@ import type { DeckNode, Stats } from "@/lib/api";
 import { navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
 import { useFunMode } from "@/lib/fun";
-import { fmtNumber } from "@/lib/i18n";
+import { fmtNumber, t as tr, useI18n } from "@/lib/i18n";
 import { Mark } from "@/components/phone-shell";
 import { DeckIcon } from "@/components/deck-icon";
 import { hasPicture } from "@/lib/deck-icons";
@@ -16,7 +16,6 @@ import { holidayArt } from "@/lib/holiday";
 import { HolidayTrim } from "@/components/holiday";
 
 const work = (d: DeckNode) => d.new + d.learning + d.review;
-const plural = (n: number, w: string) => `${fmtNumber(n)} ${w}${n === 1 ? "" : "s"}`;
 
 /**
  * Seconds per card for the time estimate, from recent days of mostly rated answers (a drill's runs can
@@ -31,7 +30,17 @@ function perCard(stats: Stats | null) {
 
 function minutes(sec: number) {
   const m = Math.round(sec / 60);
-  return m < 1 ? "under a minute" : m < 90 ? `about ${m} min` : `about ${Math.round(m / 6) / 10} h`;
+  return m < 1
+    ? tr("decks.session.underAMinute")
+    : m < 90
+      ? tr("decks.session.aboutMinutes", { n: fmtNumber(m) })
+      : tr("decks.session.aboutHours", { n: fmtNumber(Math.round(m / 6) / 10) });
+}
+
+function rich(template: string, node: React.ReactNode) {
+  const i = template.indexOf("\0");
+  if (i < 0) return template;
+  return <>{template.slice(0, i)}{node}{template.slice(i + 1)}</>;
 }
 
 /** The pill button with the pressed edge, used for the main actions here. */
@@ -50,6 +59,7 @@ export function SessionCard({ decks, stats, phone }: { decks: DeckNode[]; stats:
 
 /** Phone: what you've done today first (count, share and a bar), then what's left as three rings with its mix, and Continue. */
 function SessionRingsCard({ decks, stats }: { decks: DeckNode[]; stats: Stats | null }) {
+  const { t: i18n, fmtNumber: fn, fmtPercent } = useI18n();
   const names = new Set(decks.map((d) => d.name));
   const top = decks.filter((d) => !names.has(d.name.split("::").slice(0, -1).join("::")));
   const study = top.filter((d) => d.mode !== "watch");
@@ -59,33 +69,36 @@ function SessionRingsCard({ decks, stats }: { decks: DeckNode[]; stats: Stats | 
   const total = done + due;
   const pct = total ? Math.round((done / total) * 100) : 0;
   return (
-    <section aria-label="Today's session" className="lib-panel relative rounded-2xl p-6 sm:p-8">
+    <section aria-label={i18n("decks.session.todayAria")} className="lib-panel relative rounded-2xl p-6 sm:p-8">
       <HolidayTrim />
       <div className="mx-auto w-full max-w-[24rem]">
-        <div className="score-kicker font-semibold">Today’s session</div>
+        <div className="score-kicker font-semibold">{i18n("decks.session.todayTitle")}</div>
         <div className="mt-3 flex items-baseline justify-between gap-3">
           <div className="flex min-w-0 items-baseline gap-2">
-            <span className="lib-title text-[2.9rem] leading-[0.9] font-semibold tabular">{fmtNumber(done)}</span>
-            <span className="truncate text-[16px] text-muted-foreground">of {fmtNumber(total)} done</span>
+            <span className="lib-title text-[2.9rem] leading-[0.9] font-semibold tabular">{fn(done)}</span>
+            <span className="truncate text-[16px] text-muted-foreground">{i18n("decks.session.ofTotalDone", { n: fn(total) })}</span>
           </div>
-          <span className="shrink-0 text-[14px] text-muted-foreground tabular">{pct}%</span>
+          <span className="shrink-0 text-[14px] text-muted-foreground tabular">{fmtPercent(total ? done / total : 0, { maximumFractionDigits: 0 })}</span>
         </div>
-        <div className="mt-3.5 h-2 overflow-hidden rounded-full bg-foreground/15" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done} aria-label="Done today">
+        <div className="mt-3.5 h-2 overflow-hidden rounded-full bg-foreground/15" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done} aria-label={i18n("decks.session.doneTodayAria")}>
           <span className="lib-bar-fill block h-full rounded-full bg-primary" style={{ width: `${done > 0 ? Math.max(pct, 1.5) : 0}%` }} />
         </div>
         <div className="mt-5 flex items-center gap-4">
           <SessionRings n={t.n} l={t.l} r={t.r} className="size-[4.75rem]" />
           <div className="min-w-0 flex-1">
-            <div className="text-[16px] font-semibold"><span className="tabular">{fmtNumber(due)}</span> left <span className="font-medium text-muted-foreground">· {minutes(due * perCard(stats))}</span></div>
+            <div className="text-[16px] font-semibold">
+              {rich(i18n("decks.session.leftCount", { n: "\0" }), <span className="tabular">{fn(due)}</span>)}{" "}
+              <span className="font-medium text-muted-foreground">· {minutes(due * perCard(stats))}</span>
+            </div>
             <div className="mt-1.5 grid w-max grid-cols-[auto_auto_auto] items-center gap-x-1.5 gap-y-[3px] text-[13.5px] font-semibold tabular">
-              {([["new", t.n, "text-new", "new"], ["learn", t.l, "text-learn", "learning"], ["due", t.r, "text-review", "due"]] as const).filter(([, v]) => v > 0).map(([k, v, c, label]) => (
-                <span key={k} className={cn("contents", c)}><Mark kind={k} /><span className="text-right">{fmtNumber(v)}</span><span className="font-medium text-muted-foreground">{label}</span></span>
+              {([["new", t.n, "text-new", "decks.common.stateNewLower"], ["learn", t.l, "text-learn", "decks.common.stateLearningLower"], ["due", t.r, "text-review", "decks.common.stateDueLower"]] as const).filter(([, v]) => v > 0).map(([k, v, c, key]) => (
+                <span key={k} className={cn("contents", c)}><Mark kind={k} /><span className="text-right">{fn(v)}</span><span className="font-medium text-muted-foreground">{i18n(key)}</span></span>
               ))}
             </div>
           </div>
         </div>
-        <PrimaryButton className="mt-5 w-full" onClick={() => navigate("/study")} aria-label={done > 0 ? "Continue today's session" : "Start today's session"}>
-          <Play className="size-4 fill-current" />{done > 0 ? "Continue" : "Start"}
+        <PrimaryButton className="mt-5 w-full" onClick={() => navigate("/study")} aria-label={done > 0 ? i18n("decks.session.continueAria") : i18n("decks.session.startAria")}>
+          <Play className="size-4 fill-current" />{done > 0 ? i18n("decks.session.continue") : i18n("decks.session.start")}
         </PrimaryButton>
       </div>
     </section>
@@ -117,6 +130,7 @@ function SessionRings({ n, l, r, className }: { n: number; l: number; r: number;
 
 /** Desktop and tablet: the total, its kinds, Start, and the decks it comes from as bars. */
 function SessionBars({ decks, stats }: { decks: DeckNode[]; stats: Stats | null }) {
+  const { t: i18n, fmtNumber: fn } = useI18n();
   const names = new Set(decks.map((d) => d.name));
   const top = decks.filter((d) => !names.has(d.name.split("::").slice(0, -1).join("::")));
   const study = top.filter((d) => d.mode !== "watch");
@@ -128,46 +142,46 @@ function SessionBars({ decks, stats }: { decks: DeckNode[]; stats: Stats | null 
   const max = Math.max(1, ...shown.map(work));
   const done = stats?.today.reviews ?? t.done;
   return (
-    <section aria-label="Today's session" className={cn("lib-panel relative rounded-2xl p-6 sm:p-8", "@3xl:grid @3xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] @3xl:gap-10")}>
+    <section aria-label={i18n("decks.session.todayAria")} className={cn("lib-panel relative rounded-2xl p-6 sm:p-8", "@3xl:grid @3xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] @3xl:gap-10")}>
       <HolidayTrim />
       <div className="min-w-0 @min-[36rem]:grid @min-[36rem]:grid-cols-[minmax(0,1fr)_minmax(13rem,16rem)] @min-[36rem]:items-center @min-[36rem]:gap-x-8 @3xl:block">
         <div className="min-w-0">
-          <div className="score-kicker font-semibold">Today’s session</div>
+          <div className="score-kicker font-semibold">{i18n("decks.session.todayTitle")}</div>
           <div className="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <span className="lib-title text-[3.4rem] leading-[0.9] font-semibold tabular sm:text-[3.6rem]">{fmtNumber(due)}</span>
-            <span className="text-[16px] text-muted-foreground">card{due === 1 ? "" : "s"} · {minutes(due * perCard(stats))}</span>
+            <span className="lib-title text-[3.4rem] leading-[0.9] font-semibold tabular sm:text-[3.6rem]">{fn(due)}</span>
+            <span className="text-[16px] text-muted-foreground">{i18n("decks.session.cardsWithTime", { count: due, time: minutes(due * perCard(stats)) })}</span>
           </div>
           <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[13.5px] font-semibold tabular">
-            {t.n > 0 && <span className="inline-flex items-center gap-1.5 text-new"><Mark kind="new" />{fmtNumber(t.n)} new</span>}
-            {t.l > 0 && <span className="inline-flex items-center gap-1.5 text-learn"><Mark kind="learn" />{fmtNumber(t.l)} learning</span>}
-            {t.r > 0 && <span className="inline-flex items-center gap-1.5 text-review"><Mark kind="due" />{fmtNumber(t.r)} due</span>}
+            {t.n > 0 && <span className="inline-flex items-center gap-1.5 text-new"><Mark kind="new" />{i18n("decks.common.countNew", { n: fn(t.n) })}</span>}
+            {t.l > 0 && <span className="inline-flex items-center gap-1.5 text-learn"><Mark kind="learn" />{i18n("decks.common.countLearning", { n: fn(t.l) })}</span>}
+            {t.r > 0 && <span className="inline-flex items-center gap-1.5 text-review"><Mark kind="due" />{i18n("decks.common.countDue", { n: fn(t.r) })}</span>}
           </div>
         </div>
         <div className="mt-7 min-w-0 @min-[36rem]:mt-0 @3xl:mt-7">
-          <PrimaryButton className="w-full" onClick={() => navigate("/study")} aria-label="Start today's session">
-            <Play className="size-4 fill-current" />Start
+          <PrimaryButton className="w-full" onClick={() => navigate("/study")} aria-label={i18n("decks.session.startAria")}>
+            <Play className="size-4 fill-current" />{i18n("decks.session.start")}
           </PrimaryButton>
-          {done > 0 && <p className="mt-3 text-[13.5px] text-muted-foreground @min-[36rem]:text-center @3xl:text-left">{plural(done, "card")} done today</p>}
+          {done > 0 && <p className="mt-3 text-[13.5px] text-muted-foreground @min-[36rem]:text-center @3xl:text-left">{i18n("decks.session.cardsDoneToday", { count: done, n: fn(done) })}</p>}
         </div>
       </div>
       {shown.length > 0 && (
-        <ul className="mt-6 grid min-w-0 grid-cols-[1.5rem_fit-content(11rem)_minmax(0,1fr)_2.25rem] gap-x-3 self-center @min-[36rem]:mt-7 @min-[36rem]:grid-cols-[1.5rem_fit-content(14rem)_minmax(0,1fr)_2.5rem] @3xl:mt-0 @3xl:grid-cols-[1.5rem_fit-content(10rem)_minmax(0,1fr)_2.5rem]" aria-label="Where today's cards come from">
+        <ul className="mt-6 grid min-w-0 grid-cols-[1.5rem_fit-content(11rem)_minmax(0,1fr)_2.25rem] gap-x-3 self-center @min-[36rem]:mt-7 @min-[36rem]:grid-cols-[1.5rem_fit-content(14rem)_minmax(0,1fr)_2.5rem] @3xl:mt-0 @3xl:grid-cols-[1.5rem_fit-content(10rem)_minmax(0,1fr)_2.5rem]" aria-label={i18n("decks.session.sourcesAria")}>
           {shown.map((d) => (
             <li key={d.id} className="col-span-4 grid grid-cols-subgrid">
               <button onClick={() => navigate(`/study?deck=${encodeURIComponent(d.name)}`)} className={cn(ROW, "group w-full rounded-lg text-left")}>
                 <span className="flex w-6 justify-center">{hasPicture(d.icon) ? <DeckIcon icon={d.icon} size={24} /> : <span className="size-1.5 rounded-full bg-muted-foreground/40" />}</span>
                 <span className="truncate group-hover:underline">{leafOf(d.name)}</span>
                 <Bar d={d} max={max} />
-                <span className="text-right text-muted-foreground tabular">{work(d)}</span>
+                <span className="text-right text-muted-foreground tabular">{fn(work(d))}</span>
               </button>
             </li>
           ))}
           {rest.length > 0 && (
             <li className={cn(ROW, "text-muted-foreground")}>
               <span className="w-6" />
-              <span className="truncate">and {plural(rest.length, "more deck")}</span>
+              <span className="truncate">{i18n("decks.session.andMoreDecks", { count: rest.length, n: fn(rest.length) })}</span>
               <span />
-              <span className="text-right tabular">{rest.reduce((a, d) => a + work(d), 0)}</span>
+              <span className="text-right tabular">{fn(rest.reduce((a, d) => a + work(d), 0))}</span>
             </li>
           )}
         </ul>
@@ -198,7 +212,15 @@ function Bar({ d, max }: { d: DeckNode; max: number }) {
 
 // ------------------------------------------------------------------ done for today
 
-const WEEKDAYS = ["M", "T", "W", "T", "F", "S", "S"];
+const WEEKDAY_KEYS = [
+  "decks.session.weekdayMon",
+  "decks.session.weekdayTue",
+  "decks.session.weekdayWed",
+  "decks.session.weekdayThu",
+  "decks.session.weekdayFri",
+  "decks.session.weekdaySat",
+  "decks.session.weekdaySun",
+] as const;
 
 /** This week, Monday first: which days had study, and which one is today. */
 function week(stats: Stats | null) {
@@ -206,12 +228,12 @@ function week(stats: Stats | null) {
   const today = stats?.today.day ? new Date(stats.today.day + "T12:00:00") : new Date();
   const monday = new Date(today);
   monday.setDate(today.getDate() - ((today.getDay() + 6) % 7));
-  return WEEKDAYS.map((label, i) => {
+  return WEEKDAY_KEYS.map((labelKey, i) => {
     const d = new Date(monday);
     d.setDate(monday.getDate() + i);
     const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     const isToday = key === stats?.today.day;
-    return { label, on: studied.has(key) || (isToday && !!stats && stats.today.reviews + stats.today.runs > 0), today: isToday, future: d > today };
+    return { labelKey, on: studied.has(key) || (isToday && !!stats && stats.today.reviews + stats.today.runs > 0), today: isToday, future: d > today };
   });
 }
 
@@ -230,45 +252,65 @@ export function Flame({ size = 24, className }: { size?: number; className?: str
 }
 
 export function WeekDots({ stats, size = "sm" }: { stats: Stats | null; size?: "sm" | "lg" }) {
+  const { t } = useI18n();
   return (
-    <div className={cn("flex", size === "lg" ? "gap-2.5" : "gap-2")} aria-label="This week">
-      {week(stats).map((d, i) => (
-        <div key={i} className="flex flex-col items-center gap-1.5" aria-label={`${d.label}${d.on ? ", studied" : ""}${d.today ? ", today" : ""}`}>
-          <span
-            className={cn("lib-day grid place-items-center rounded-full", size === "lg" ? "size-10" : "size-[1.6rem]", d.on && "on", d.today && "today")}
-            style={d.on ? { animationDelay: `${i * 50}ms` } : undefined}
-          >
-            {d.on && <Check className={size === "lg" ? "size-5" : "size-3.5"} strokeWidth={3.2} />}
-          </span>
-          <small className={cn("text-[10.5px] font-bold", d.today ? "text-[var(--lib-streak-ink)]" : d.on ? "text-muted-foreground" : "text-muted-foreground/50")}>{d.label}</small>
-        </div>
-      ))}
+    <div className={cn("flex", size === "lg" ? "gap-2.5" : "gap-2")} aria-label={t("decks.session.thisWeekAria")}>
+      {week(stats).map((d, i) => {
+        const day = t(d.labelKey);
+        const aria = d.on && d.today
+          ? t("decks.session.weekDotStudiedToday", { day })
+          : d.on
+            ? t("decks.session.weekDotStudied", { day })
+            : d.today
+              ? t("decks.session.weekDotToday", { day })
+              : day;
+        return (
+          <div key={i} className="flex flex-col items-center gap-1.5" aria-label={aria}>
+            <span
+              className={cn("lib-day grid place-items-center rounded-full", size === "lg" ? "size-10" : "size-[1.6rem]", d.on && "on", d.today && "today")}
+              style={d.on ? { animationDelay: `${i * 50}ms` } : undefined}
+            >
+              {d.on && <Check className={size === "lg" ? "size-5" : "size-3.5"} strokeWidth={3.2} />}
+            </span>
+            <small className={cn("text-[10.5px] font-bold", d.today ? "text-[var(--lib-streak-ink)]" : d.on ? "text-muted-foreground" : "text-muted-foreground/50")}>{day}</small>
+          </div>
+        );
+      })}
     </div>
   );
 }
 
 /** Nothing left today: the streak, what today took, and what's next. */
 export function DonePanel({ decks, stats, phone }: { decks: DeckNode[]; stats: Stats | null; phone?: boolean }) {
+  const { t, fmtNumber: fn, fmtPercent } = useI18n();
   const today = stats?.today;
   const did = (today?.reviews ?? 0) + (today?.runs ?? 0);
   const rated = today ? today.reviews : 0;
-  const pass = rated ? Math.round(((rated - (today?.again ?? 0)) / rated) * 100) : null;
+  const passRatio = rated ? (rated - (today?.again ?? 0)) / rated : null;
   const unseen = decks.filter((d) => d.depth === 0 && d.mode !== "watch").reduce((a, d) => a + d.unseen, 0);
   const tomorrow = stats?.forecast[1]?.due ?? null;
   const streak = stats?.streak ?? 0;
-  const facts = did ? [plural(did, "card"), today!.ms >= 60_000 ? `${Math.round(today!.ms / 60_000)} min` : null, pass != null ? `${pass}% remembered` : null].filter(Boolean).join(" · ") : "Nothing is due right now.";
+  const facts = did
+    ? [
+        t("decks.common.cardsCount", { count: did, n: fn(did) }),
+        today!.ms >= 60_000 ? t("decks.session.minutesSpent", { n: fn(Math.round(today!.ms / 60_000)) }) : null,
+        passRatio != null ? t("decks.session.percentRemembered", { pct: fmtPercent(passRatio, { maximumFractionDigits: 0 }) }) : null,
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : t("decks.session.nothingDueNow");
   return (
-    <section aria-label="Done for today" className="lib-panel rounded-2xl px-6 py-5 sm:px-7">
+    <section aria-label={t("decks.common.doneForToday")} className="lib-panel rounded-2xl px-6 py-5 sm:px-7">
       <div className={cn("flex gap-x-6 gap-y-4", phone ? "flex-col" : "flex-wrap items-center")}>
         <div className="flex min-w-0 flex-1 items-center gap-4">
           {streak > 0 && (
-            <span className="flex items-center gap-1" aria-label={`${streak} day streak`}>
+            <span className="flex items-center gap-1" aria-label={t("decks.session.dayStreakAria", { count: streak, n: fn(streak) })}>
               <Flame size={26} />
-              <b className="text-[1.9rem] leading-none font-extrabold tracking-tight text-[var(--lib-streak)] tabular">{streak}</b>
+              <b className="text-[1.9rem] leading-none font-extrabold tracking-tight text-[var(--lib-streak)] tabular">{fn(streak)}</b>
             </span>
           )}
           <div className="min-w-0">
-            <div className="lib-title text-[1.4rem] leading-tight font-semibold">{did ? "Done for today." : "All caught up."}</div>
+            <div className="lib-title text-[1.4rem] leading-tight font-semibold">{did ? t("decks.session.doneHeadline") : t("decks.session.caughtUpHeadline")}</div>
             <div className={cn("mt-0.5 text-muted-foreground", phone ? "text-[13.5px]" : "text-[14.5px]")}>{facts}</div>
           </div>
         </div>
@@ -278,13 +320,17 @@ export function DonePanel({ decks, stats, phone }: { decks: DeckNode[]; stats: S
       <div className={cn("flex gap-3", phone ? "flex-col" : "flex-wrap items-center")}>
         {unseen > 0 && (
           <PrimaryButton className={cn("h-11 px-5 text-[15px]", phone && "w-full")} onClick={() => navigate("/study?q=is%3Anew")}>
-            <Sprout className="size-4" />Learn new cards
+            <Sprout className="size-4" />{t("decks.session.learnNewCards")}
           </PrimaryButton>
         )}
         <button onClick={() => navigate("/study?ahead=1")} className={cn("lib-dotted inline-flex h-11 items-center justify-center gap-2 rounded-xl px-5 text-[15px] font-semibold", phone && "w-full")}>
-          <FastForward className="size-4" />Practice ahead
+          <FastForward className="size-4" />{t("decks.common.practiceAhead")}
         </button>
-        {tomorrow != null && <span className={cn("text-[14.5px] text-muted-foreground tabular", phone ? "text-[13.5px]" : "ml-auto")}><b className="font-semibold text-foreground">{fmtNumber(tomorrow)}</b> due tomorrow</span>}
+        {tomorrow != null && (
+          <span className={cn("text-[14.5px] text-muted-foreground tabular", phone ? "text-[13.5px]" : "ml-auto")}>
+            {rich(t("decks.session.dueTomorrow", { n: "\0" }), <b className="font-semibold text-foreground">{fn(tomorrow)}</b>)}
+          </span>
+        )}
       </div>
     </section>
   );
@@ -293,7 +339,12 @@ export function DonePanel({ decks, stats, phone }: { decks: DeckNode[]; stats: S
 // ------------------------------------------------------------------ the celebration
 
 const SEEN = "etude.streakCelebrated";
-const line = (n: number) => (n === 5 ? "Five days in a row! Okay, I’m impressed." : n === 10 ? "Ten days. TEN. I’m telling everyone." : `${n} days in a row! Look at you.`);
+const line = (n: number) =>
+  n === 5
+    ? tr("decks.session.streakLine5")
+    : n === 10
+      ? tr("decks.session.streakLine10")
+      : tr("decks.session.streakLineOther", { n: fmtNumber(n) });
 
 /** True once per milestone: the streak is a multiple of 5, today counted, and it hasn't been shown. */
 export function useMilestone(stats: Stats | null, allDone: boolean) {
@@ -313,6 +364,7 @@ export function useMilestone(stats: Stats | null, allDone: boolean) {
 }
 
 export function StreakCelebration({ stats, onClose }: { stats: Stats; onClose(): void }) {
+  const { t, fmtNumber: fn } = useI18n();
   const fun = useFunMode();
   const n = stats.streak;
   useEffect(() => {
@@ -327,7 +379,7 @@ export function StreakCelebration({ stats, onClose }: { stats: Stats; onClose():
   }, [onClose]);
   const confetti = useMemo(() => Array.from({ length: 26 }, (_, i) => ({ x: (i * 37) % 100, d: (i % 7) * 120, r: (i * 53) % 360, c: i % 5 })), []);
   return (
-    <div role="dialog" aria-modal="true" aria-label={`${n} day streak`} className="lib-celebrate fixed inset-0 z-[60] grid place-items-center overflow-y-auto bg-background">
+    <div role="dialog" aria-modal="true" aria-label={t("decks.session.dayStreakAria", { count: n, n: fn(n) })} className="lib-celebrate fixed inset-0 z-[60] grid place-items-center overflow-y-auto bg-background">
       <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
         {confetti.map((p, i) => <b key={i} className="lib-confetti" style={{ left: `${p.x}%`, animationDelay: `${p.d}ms`, ["--r" as string]: `${p.r}deg`, background: `var(--lib-confetti-${p.c})` }} />)}
       </div>
@@ -336,7 +388,7 @@ export function StreakCelebration({ stats, onClose }: { stats: Stats; onClose():
           <>
             <div className="relative grid h-[12rem] w-[12rem] place-items-end sm:h-[13.5rem] sm:w-[13rem]">
               <span className="lib-burst" aria-hidden>{Array.from({ length: 14 }, (_, i) => <i key={i} style={{ ["--a" as string]: `${i * 26}deg`, animationDelay: `${(i % 4) * 80}ms` }} />)}</span>
-              <img src={holidayArt(cheer)} alt="Minimi cheering" className="lib-cheer w-full" draggable={false} />
+              <img src={holidayArt(cheer)} alt={t("decks.session.minimiCheeringAlt")} className="lib-cheer w-full" draggable={false} />
             </div>
             <p className="mt-6 text-[17px] font-semibold">{line(n)}</p>
           </>
@@ -345,12 +397,12 @@ export function StreakCelebration({ stats, onClose }: { stats: Stats; onClose():
         )}
         <div className="mt-5 flex items-center gap-1">
           <Flame size={64} />
-          <b className="lib-pop text-[4.4rem] leading-none font-extrabold tracking-[-0.04em] text-[var(--lib-streak)] tabular sm:text-[5.25rem]">{n}</b>
+          <b className="lib-pop text-[4.4rem] leading-none font-extrabold tracking-[-0.04em] text-[var(--lib-streak)] tabular sm:text-[5.25rem]">{fn(n)}</b>
         </div>
-        <div className="mb-5 text-[20px] font-bold text-[var(--lib-streak-ink)]">day streak</div>
+        <div className="mb-5 text-[20px] font-bold text-[var(--lib-streak-ink)]">{t("decks.session.dayStreakLabel")}</div>
         <WeekDots stats={stats} size="lg" />
-        <p className="mt-6 mb-7 text-[15px] leading-relaxed text-balance text-muted-foreground">You studied {n} days in a row. Come back tomorrow to keep it going.</p>
-        <PrimaryButton className="h-[3.25rem] w-full max-w-[21rem] text-[17px]" onClick={onClose}>Continue</PrimaryButton>
+        <p className="mt-6 mb-7 text-[15px] leading-relaxed text-balance text-muted-foreground">{t("decks.session.streakBody", { count: n, n: fn(n) })}</p>
+        <PrimaryButton className="h-[3.25rem] w-full max-w-[21rem] text-[17px]" onClick={onClose}>{t("decks.session.continue")}</PrimaryButton>
       </div>
     </div>
   );

@@ -2,6 +2,7 @@
 // its share. Done for today is a full green ring with a check; an empty deck is a dashed ring.
 import type { DeckNode } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n";
 
 const RINGS = [
   { key: "new", color: "var(--new)", r: 20 },
@@ -10,8 +11,20 @@ const RINGS = [
 ] as const;
 
 export function DeckRing({ d, size = 46, className }: { d: Pick<DeckNode, "new" | "learning" | "review" | "cards" | "mode">; size?: number; className?: string }) {
+  const { t, fmtNumber } = useI18n();
   const total = d.new + d.learning + d.review;
-  const label = d.mode === "watch" ? "Tour" : !d.cards ? "Empty" : total ? `${d.new} new, ${d.learning} learning, ${d.review} due` : "Done for today";
+  const label =
+    d.mode === "watch"
+      ? t("decks.common.tour")
+      : !d.cards
+        ? t("decks.common.empty")
+        : total
+          ? t("decks.ring.countsLabel", {
+              newCount: fmtNumber(d.new),
+              learningCount: fmtNumber(d.learning),
+              dueCount: fmtNumber(d.review),
+            })
+          : t("decks.common.doneForToday");
   let body: React.ReactNode;
   if (!d.cards || d.mode === "watch") {
     body = <circle cx="23" cy="23" r="20" fill="none" stroke="var(--muted-foreground)" strokeOpacity={0.55} strokeWidth="2" strokeDasharray={d.mode === "watch" && d.cards ? undefined : "3 4"} />;

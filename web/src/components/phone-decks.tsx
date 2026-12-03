@@ -6,7 +6,7 @@ import { Archive, ArchiveRestore, ArrowDown, ArrowUp, ArrowUpLeft, ArrowUpToLine
 import { relative, type DeckNode } from "@/lib/api";
 import { navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
-import { fmtNumber } from "@/lib/i18n";
+import { fmtNumber, t as tr, useI18n } from "@/lib/i18n";
 import { useLongPress } from "@/lib/phone";
 import { childrenOf, clashes, leafOf, moveDeck, MoveDeckDialog, parentOf } from "@/components/move-deck";
 import { ActionSheet, PhoneIconButton, PhoneTitle, type SheetAction } from "@/components/phone-shell";
@@ -19,7 +19,6 @@ import { CoursesSection } from "@/components/library-courses";
 
 const enc = encodeURIComponent;
 const work = (d: DeckNode) => d.new + d.learning + d.review;
-const plural = (n: number, w: string) => `${fmtNumber(n)} ${w}${n === 1 ? "" : "s"}`;
 
 export function practiceUrl(d: DeckNode) {
   if (d.mode === "watch") return `/watch?deck=${enc(d.name)}`;
@@ -28,6 +27,7 @@ export function practiceUrl(d: DeckNode) {
 }
 
 export function PhoneDecks() {
+  const { t, fmtNumber: fn } = useI18n();
   const { decks, courses, stats, reload } = useLibrary();
   const archivedCount = useArchiveCount();
   const [creating, setCreating] = useState(false);
@@ -46,12 +46,12 @@ export function PhoneDecks() {
     <div className="flex min-h-[calc(100dvh-var(--tabbar-h,0px)-2.5rem)] flex-col pb-4">
       <PhoneTitle
         kicker={todayKicker()}
-        title="Library"
+        title={t("decks.common.library")}
         className="lib-phone-title pb-4"
         actions={
           <>
-            {all.length > 0 && <PhoneIconButton label="Browse your cards" onClick={() => navigate("/browse")}><Search /></PhoneIconButton>}
-            <PhoneIconButton label="New deck or import" onClick={() => setAdding(true)}><Plus /></PhoneIconButton>
+            {all.length > 0 && <PhoneIconButton label={t("decks.phone.browseCardsAria")} onClick={() => navigate("/browse")}><Search /></PhoneIconButton>}
+            <PhoneIconButton label={t("decks.phone.addAria")} onClick={() => setAdding(true)}><Plus /></PhoneIconButton>
           </>
         }
       />
@@ -62,18 +62,29 @@ export function PhoneDecks() {
 
       {decks && decks.length === 0 && courses.length === 0 && (
         <div className="mx-5 mt-4 rounded-3xl border border-dashed px-6 py-12 text-center">
-          <div className="lib-title text-2xl font-semibold">Nothing here yet.</div>
-          <p className="mx-auto mt-2 max-w-64 text-[14px] text-muted-foreground">Make a deck, or bring in a pack, course or Anki file.</p>
+          <div className="lib-title text-2xl font-semibold">{t("decks.phone.emptyTitle")}</div>
+          <p className="mx-auto mt-2 max-w-64 text-[14px] text-muted-foreground">{t("decks.phone.emptyBody")}</p>
           <div className="mt-6 flex flex-col gap-2">
-            <button onClick={() => setCreating(true)} className="lib-primary h-12 rounded-xl text-[15px] font-semibold">New deck</button>
-            <button onClick={pickFile} className="h-12 rounded-xl border bg-card text-[15px]">Import a file</button>
+            <button onClick={() => setCreating(true)} className="lib-primary h-12 rounded-xl text-[15px] font-semibold">{t("decks.common.newDeck")}</button>
+            <button onClick={pickFile} className="h-12 rounded-xl border bg-card text-[15px]">{t("decks.common.importFile")}</button>
           </div>
         </div>
       )}
 
       {!decks && <div className="mx-5 mt-2 h-44 animate-pulse rounded-2xl bg-muted/50" />}
 
-      {top.length > 0 && <DeckList decks={all} parent="" label="Decks" aside={`${top.length} · ${plural(cards, "card")}`} onChanged={reload} />}
+      {top.length > 0 && (
+        <DeckList
+          decks={all}
+          parent=""
+          label={t("decks.common.decks")}
+          aside={t("decks.phone.decksAside", {
+            decks: fn(top.length),
+            cards: t("decks.common.cardsCount", { count: cards, n: fn(cards) }),
+          })}
+          onChanged={reload}
+        />
+      )}
       <CoursesSection courses={courses} phone onChanged={reload} />
       {decks && (decks.length > 0 || courses.length > 0) && (
         <div className="mx-5 mt-auto pt-8"><ArchiveLink count={archivedCount} /></div>
@@ -82,10 +93,10 @@ export function PhoneDecks() {
       <ActionSheet
         open={adding}
         onClose={() => setAdding(false)}
-        title="Add"
+        title={t("decks.phone.addSheetTitle")}
         groups={[[
-          { label: "New deck", icon: FolderPlus, onClick: () => setCreating(true) },
-          { label: "Import a file", icon: Upload, hint: ".json · .html · .apkg", onClick: pickFile },
+          { label: t("decks.common.newDeck"), icon: FolderPlus, onClick: () => setCreating(true) },
+          { label: t("decks.common.importFile"), icon: Upload, hint: ".json · .html · .apkg", onClick: pickFile },
         ]]}
       />
       <NewDeckDialog open={creating} onOpenChange={setCreating} onDone={reload} />
@@ -100,6 +111,7 @@ export function PhoneDecks() {
  * Used here for the top level and by the deck page for subdecks.
  */
 export function DeckList({ decks, parent, label, aside, onChanged }: { decks: DeckNode[]; parent: string; label?: string; aside?: string; onChanged(): void }) {
+  const { t, fmtNumber: fn } = useI18n();
   const [sheet, setSheet] = useState<DeckNode | null>(null);
   const [moving, setMoving] = useState<string | null>(null);
   const [iconFor, setIconFor] = useState<DeckNode | null>(null);
@@ -116,9 +128,9 @@ export function DeckList({ decks, parent, label, aside, onChanged }: { decks: De
   const place = (name: string, to: string, index: number | undefined) => moveDeck(decks, name, to, index, () => onChanged());
 
   const extra = (d: DeckNode): DeckMenuEntry[] => [
-    { icon: <Pencil />, label: "Rename", onSelect: () => navigate(`/deck?name=${enc(d.name)}&rename=1`) },
-    { icon: <Smile />, label: "Change icon…", onSelect: () => setIconFor(d) },
-    { icon: <FolderInput />, label: "Move to…", onSelect: () => setMoving(d.name) },
+    { icon: <Pencil />, label: t("decks.common.rename"), onSelect: () => navigate(`/deck?name=${enc(d.name)}&rename=1`) },
+    { icon: <Smile />, label: t("decks.common.changeIconEllipsis"), onSelect: () => setIconFor(d) },
+    { icon: <FolderInput />, label: t("decks.common.moveTo"), onSelect: () => setMoving(d.name) },
   ];
   const actions = (d: DeckNode): SheetAction[][] => {
     const sibs = childrenOf(decks, parentOf(d.name));
@@ -126,29 +138,29 @@ export function DeckList({ decks, parent, label, aside, onChanged }: { decks: De
     const w = work(d);
     const watch = d.mode === "watch";
     const first: SheetAction[] = watch
-      ? [{ label: "Watch the tour", icon: Eye, onClick: () => navigate(practiceUrl(d)), disabled: !d.cards }]
+      ? [{ label: t("decks.phone.watchTour"), icon: Eye, onClick: () => navigate(practiceUrl(d)), disabled: !d.cards }]
       : [
-          w ? { label: "Practice", icon: Play, hint: `${w}`, onClick: () => navigate(practiceUrl(d)) } : null,
-          { label: "Practice ahead", icon: FastForward, onClick: () => navigate(`/study?deck=${enc(d.name)}&ahead=1`), disabled: !d.cards },
+          w ? { label: t("decks.common.practice"), icon: Play, hint: fn(w), onClick: () => navigate(practiceUrl(d)) } : null,
+          { label: t("decks.common.practiceAhead"), icon: FastForward, onClick: () => navigate(`/study?deck=${enc(d.name)}&ahead=1`), disabled: !d.cards },
         ].filter(Boolean) as SheetAction[];
     const gp = parentOf(parentOf(d.name));
     return [
       first,
       [
-        { label: "Rename", icon: Pencil, onClick: () => navigate(`/deck?name=${enc(d.name)}&rename=1`) },
-        { label: "Change icon", icon: Smile, onClick: () => setIconFor(d) },
-        { label: "Stats", icon: BarChart3, onClick: () => navigate(`/stats?deck=${enc(d.name)}`) },
-        { label: "Move to…", icon: FolderInput, onClick: () => setMoving(d.name) },
-        ...(i > 0 ? [{ label: "Move up", icon: ArrowUp, onClick: () => place(d.name, parentOf(d.name), i - 1) }] : []),
-        ...(i < sibs.length - 1 ? [{ label: "Move down", icon: ArrowDown, onClick: () => place(d.name, parentOf(d.name), i + 1) }] : []),
-        ...(d.depth > 1 && !clashes(decks, d.name, gp) ? [{ label: "Out one level", icon: ArrowUpLeft, onClick: () => place(d.name, gp, childrenOf(decks, gp).indexOf(parentOf(d.name)) + 1) }] : []),
-        ...(d.depth > 0 && !clashes(decks, d.name, "") ? [{ label: "Make it a deck of its own", icon: ArrowUpToLine, onClick: () => place(d.name, "", childrenOf(decks, "").indexOf(d.name.split("::")[0]) + 1) }] : []),
+        { label: t("decks.common.rename"), icon: Pencil, onClick: () => navigate(`/deck?name=${enc(d.name)}&rename=1`) },
+        { label: t("decks.common.changeIcon"), icon: Smile, onClick: () => setIconFor(d) },
+        { label: t("decks.common.stats"), icon: BarChart3, onClick: () => navigate(`/stats?deck=${enc(d.name)}`) },
+        { label: t("decks.common.moveTo"), icon: FolderInput, onClick: () => setMoving(d.name) },
+        ...(i > 0 ? [{ label: t("decks.phone.moveUp"), icon: ArrowUp, onClick: () => place(d.name, parentOf(d.name), i - 1) }] : []),
+        ...(i < sibs.length - 1 ? [{ label: t("decks.phone.moveDown"), icon: ArrowDown, onClick: () => place(d.name, parentOf(d.name), i + 1) }] : []),
+        ...(d.depth > 1 && !clashes(decks, d.name, gp) ? [{ label: t("decks.phone.outOneLevel"), icon: ArrowUpLeft, onClick: () => place(d.name, gp, childrenOf(decks, gp).indexOf(parentOf(d.name)) + 1) }] : []),
+        ...(d.depth > 0 && !clashes(decks, d.name, "") ? [{ label: t("decks.common.makeOwnDeck"), icon: ArrowUpToLine, onClick: () => place(d.name, "", childrenOf(decks, "").indexOf(d.name.split("::")[0]) + 1) }] : []),
       ],
       [
         d.archived
-          ? { label: "Restore", icon: ArchiveRestore, onClick: () => { void deckActions.archive(d.name, false); }, disabled: deckActions.busy }
-          : { label: "Archive", icon: Archive, onClick: () => { void deckActions.archive(d.name, true); }, disabled: deckActions.busy },
-        { label: "Delete…", icon: Trash2, tone: "danger", onClick: () => { void deckActions.requestDelete(d.name); }, disabled: deckActions.busy },
+          ? { label: t("decks.common.restore"), icon: ArchiveRestore, onClick: () => { void deckActions.archive(d.name, false); }, disabled: deckActions.busy }
+          : { label: t("decks.common.archive"), icon: Archive, onClick: () => { void deckActions.archive(d.name, true); }, disabled: deckActions.busy },
+        { label: t("decks.common.deleteEllipsis"), icon: Trash2, tone: "danger", onClick: () => { void deckActions.requestDelete(d.name); }, disabled: deckActions.busy },
       ],
     ];
   };
@@ -210,7 +222,7 @@ export function DeckList({ decks, parent, label, aside, onChanged }: { decks: De
           <span className="score-kicker font-semibold">{label}</span>
           <span className="flex items-baseline gap-3">
             {aside && <span className="text-[13px] text-muted-foreground tabular">{aside}</span>}
-            <button onClick={() => setEditing(!editing)} className="-my-2 h-9 px-1 text-[15px] font-semibold text-primary" aria-pressed={editing}>{editing ? "Done" : "Edit"}</button>
+            <button onClick={() => setEditing(!editing)} className="-my-2 h-9 px-1 text-[15px] font-semibold text-primary" aria-pressed={editing}>{editing ? t("decks.common.done") : t("decks.common.edit")}</button>
           </span>
         </div>
       )}
@@ -234,7 +246,7 @@ export function DeckList({ decks, parent, label, aside, onChanged }: { decks: De
                 <button
                   className="flex h-12 w-9 shrink-0 touch-none items-center justify-center text-muted-foreground"
                   onPointerDown={(e) => startDrag(d.name, e)}
-                  aria-label={`Move ${leafOf(d.name)}: drag up or down`}
+                  aria-label={t("decks.phone.gripAria", { name: leafOf(d.name) })}
                 >
                   <GripVertical className="size-5" />
                 </button>
@@ -266,9 +278,11 @@ function swallowNextClick() {
 }
 
 function summary(d: DeckNode) {
-  if (d.mode === "watch") return `${plural(d.cards, "card")} · a tour`;
+  if (d.mode === "watch") return tr("decks.phone.summaryTour", { count: d.cards, n: fmtNumber(d.cards) });
   const w = work(d);
-  return `${plural(d.cards, "card")}${w ? ` · ${w} to practice` : d.nextDue ? ` · next ${relative(d.nextDue)}` : ""}`;
+  if (w) return tr("decks.phone.summaryToPractice", { count: d.cards, n: fmtNumber(d.cards), due: fmtNumber(w) });
+  if (d.nextDue) return tr("decks.phone.summaryNextDue", { count: d.cards, n: fmtNumber(d.cards), when: relative(d.nextDue) });
+  return tr("decks.common.cardsCount", { count: d.cards, n: fmtNumber(d.cards) });
 }
 
 function DeckRow({ d, decks, onHold, menu, grip, first, iconGap, lifted, editing, crumb }: {
@@ -284,6 +298,7 @@ function DeckRow({ d, decks, onHold, menu, grip, first, iconGap, lifted, editing
   /** Search results: show the deck it sits in. */
   crumb?: boolean;
 }) {
+  const { t, fmtNumber: fn } = useI18n();
   const { handlers, held } = useLongPress(onHold);
   const subs = childrenOf(decks, d.name).length;
   const w = work(d);
@@ -300,14 +315,14 @@ function DeckRow({ d, decks, onHold, menu, grip, first, iconGap, lifted, editing
       <button
         className="flex min-w-0 flex-1 items-center gap-3.5 self-stretch py-3 text-left"
         onClick={() => { if (!held() && !editing) navigate(`/deck?name=${enc(d.name)}`); }}
-        aria-label={`${leafOf(d.name)}: ${summary(d)}`}
+        aria-label={t("decks.phone.rowAria", { name: leafOf(d.name), summary: summary(d) })}
       >
         {icon ? <DeckBadge icon={d.icon} d={d} size={44} /> : null}
         <span className="min-w-0 flex-1">
           {crumb && parentOf(d.name) && <span className="block truncate text-[12.5px] text-muted-foreground">{parentOf(d.name).split("::").join(" › ")}</span>}
           <span className={cn("block truncate text-[16px] leading-snug", d.depth === 0 ? "font-semibold" : "font-medium")}>{leafOf(d.name)}</span>
           <span className="mt-1 flex items-center gap-3">
-            <DeckCounts d={d} note={subs ? plural(subs, "subdeck") : d.depth > 0 ? undefined : undefined} className="text-[13px]" />
+            <DeckCounts d={d} note={subs ? t("decks.common.subdecksCount", { count: subs, n: fn(subs) }) : undefined} className="text-[13px]" />
             {soon && <span className="shrink-0 text-[12.5px] text-highlight">{relative(d.deadline!)}</span>}
           </span>
         </span>
@@ -317,7 +332,7 @@ function DeckRow({ d, decks, onHold, menu, grip, first, iconGap, lifted, editing
       ) : d.cards > 0 && !d.archived ? (
         <button
           onClick={() => { if (!held()) navigate(practiceUrl(d)); }}
-          aria-label={`${watch ? "Watch" : w ? "Practice" : "Practice ahead"} ${leafOf(d.name)}`}
+          aria-label={watch ? t("decks.list.watchDeckAria", { name: leafOf(d.name) }) : w ? t("decks.list.practiceDeckAria", { name: leafOf(d.name) }) : t("decks.list.practiceAheadDeckAria", { name: leafOf(d.name) })}
           className={cn("lib-play flex size-[42px] shrink-0 items-center justify-center rounded-full transition-transform active:scale-90", !w && !watch && "dim")}
         >
           {watch ? <Eye className="size-[18px]" /> : w ? <Play className="size-4 translate-x-px fill-current" /> : <FastForward className="size-4" />}

@@ -5539,5 +5539,3740 @@
     "description": "Primary confirm button in the first-download confirmation dialog.",
     "kind": "button",
     "maxChars": 16
+  },
+  "decks.common.cancel": {
+    "description": "Generic Cancel action button in dialogs and inline editors across Decks screens.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "decks.common.save": {
+    "description": "Generic Save action button in dialogs and inline editors across Decks screens.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "decks.common.delete": {
+    "description": "Destructive Delete button in confirmation dialogs, selection toolbars, and Manage tab.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "decks.common.create": {
+    "description": "Primary Create submit button in New deck and New preset dialogs.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "decks.common.rename": {
+    "description": "Rename menu item and Rename preset dialog submit button.",
+    "kind": "menu",
+    "maxChars": 20
+  },
+  "decks.common.undo": {
+    "description": "Undo action button inside toast notifications after moving, archiving, or restoring decks.",
+    "kind": "button",
+    "maxChars": 12
+  },
+  "decks.common.close": {
+    "description": "Accessible label for closing the Archive detail drawer.",
+    "kind": "aria"
+  },
+  "decks.common.done": {
+    "description": "Button that exits edit or multi-select mode in mobile deck lists and the Archive.",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "decks.common.edit": {
+    "description": "Button to enter edit/reorder mode on mobile deck lists or edit deck description/instructions.",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "decks.common.remove": {
+    "description": "Destructive Remove menu item and confirmation button for uninstalling an interactive course.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "decks.common.library": {
+    "description": "Main Library page heading and back/breadcrumb link pointing to the Library.",
+    "kind": "heading",
+    "maxChars": 20
+  },
+  "decks.common.decks": {
+    "description": "Section heading, breadcrumb item, and accessible label for the list of decks.",
+    "kind": "heading",
+    "maxChars": 20
+  },
+  "decks.common.archive": {
+    "description": "Archive page title, menu action to archive a deck, and bottom Library link to the Archive.",
+    "kind": "button",
+    "maxChars": 20
+  },
+  "decks.common.restore": {
+    "description": "Action button and menu item to move an archived deck back to the active Library.",
+    "kind": "button",
+    "maxChars": 20
+  },
+  "decks.common.stats": {
+    "description": "Short deck menu item opening the Statistics screen filtered to that deck.",
+    "kind": "menu",
+    "maxChars": 18
+  },
+  "decks.common.options": {
+    "description": "Deck menu item and Deck detail tab label for scheduling and study options.",
+    "kind": "tab",
+    "maxChars": 18
+  },
+  "decks.common.practice": {
+    "description": "Primary study button label on a deck page and Custom study dialog.",
+    "kind": "button",
+    "maxChars": 20
+  },
+  "decks.common.practiceAhead": {
+    "description": "Action button to study cards early when nothing is currently due.",
+    "kind": "button",
+    "maxChars": 24
+  },
+  "decks.common.watch": {
+    "description": "Primary button label for a deck in Watch (tour) mode.",
+    "kind": "button",
+    "maxChars": 18
+  },
+  "decks.common.tour": {
+    "description": "Short status label indicating a deck is in Watch (tour) mode rather than spaced repetition.",
+    "kind": "badge",
+    "maxChars": 14
+  },
+  "decks.common.empty": {
+    "description": "Short status label shown on a deck row when the deck has zero cards.",
+    "kind": "status",
+    "maxChars": 14
+  },
+  "decks.common.none": {
+    "description": "Option meaning no preset selected or no deck icon shown.",
+    "kind": "tab",
+    "maxChars": 14
+  },
+  "decks.common.all": {
+    "description": "Filter chip/toggle option showing all items (all tags in Deck Home, all types in Agenda).",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "decks.common.loading": {
+    "description": "Inline loading indicator shown while cards or a course are being fetched.",
+    "kind": "status",
+    "maxChars": 18
+  },
+  "decks.common.newDeck": {
+    "description": "Button, menu action, and dialog title for creating a new deck.",
+    "kind": "button",
+    "maxChars": 20
+  },
+  "decks.common.import": {
+    "description": "Header button to import packs, courses, or Anki files.",
+    "kind": "button",
+    "maxChars": 18
+  },
+  "decks.common.importFile": {
+    "description": "Mobile button and action sheet item to import a pack, course, or Anki file.",
+    "kind": "button",
+    "maxChars": 24
+  },
+  "decks.common.changeIcon": {
+    "description": "Dialog title, icon button label, and mobile action sheet item for changing a deck's icon.",
+    "kind": "button",
+    "maxChars": 24
+  },
+  "decks.common.changeIconEllipsis": {
+    "description": "Context/overflow menu item opening the Change icon dialog.",
+    "kind": "menu",
+    "maxChars": 24
+  },
+  "decks.common.moveTo": {
+    "description": "Menu item and Manage button opening the Move deck dialog.",
+    "kind": "menu",
+    "maxChars": 20
+  },
+  "decks.common.makeOwnDeck": {
+    "description": "Action moving a subdeck out to the top level of the Library.",
+    "kind": "menu",
+    "maxChars": 32
+  },
+  "decks.common.deleteEllipsis": {
+    "description": "Destructive deck menu item to delete an active deck (opens confirmation if it has cards).",
+    "kind": "menu",
+    "maxChars": 20
+  },
+  "decks.common.deleteForGoodEllipsis": {
+    "description": "Destructive menu item and button in Archive to permanently delete an archived deck.",
+    "kind": "menu",
+    "maxChars": 26
+  },
+  "decks.common.cardsCount": {
+    "description": "Pluralized count of cards used across deck rows, Archive, Agenda, and import toasts.",
+    "kind": "label",
+    "vars": {
+      "n": "Locale-formatted card count"
+    }
+  },
+  "decks.common.decksCount": {
+    "description": "Pluralized count of decks used in Library summary, Archive link, and FSRS optimize report.",
+    "kind": "label",
+    "vars": {
+      "n": "Locale-formatted deck count"
+    }
+  },
+  "decks.common.subdecksCount": {
+    "description": "Pluralized count of subdecks displayed under a parent deck.",
+    "kind": "label",
+    "vars": {
+      "n": "Locale-formatted subdeck count"
+    }
+  },
+  "decks.common.coursesCount": {
+    "description": "Pluralized count of installed interactive courses in the Library Courses section header.",
+    "kind": "label",
+    "vars": {
+      "n": "Locale-formatted course count"
+    }
+  },
+  "decks.common.lessonsCount": {
+    "description": "Pluralized count of lessons in a course or across all installed courses.",
+    "kind": "label",
+    "vars": {
+      "n": "Locale-formatted lesson count"
+    }
+  },
+  "decks.common.countNew": {
+    "description": "Count of new cards waiting today, used in Today's session and accessible deck count labels.",
+    "kind": "label",
+    "vars": {
+      "n": "Locale-formatted count of new cards"
+    }
+  },
+  "decks.common.countLearning": {
+    "description": "Count of cards currently in learning steps today, used in Today's session and deck counts.",
+    "kind": "label",
+    "vars": {
+      "n": "Locale-formatted count of learning cards"
+    }
+  },
+  "decks.common.countDue": {
+    "description": "Count of review cards due today, used in Today's session and deck counts.",
+    "kind": "label",
+    "vars": {
+      "n": "Locale-formatted count of due review cards"
+    }
+  },
+  "decks.common.doneForToday": {
+    "description": "Status text and accessible label when all due work for today is finished.",
+    "kind": "status",
+    "maxChars": 24
+  },
+  "decks.common.nothingDue": {
+    "description": "Short status text on a deck row when no cards are currently due.",
+    "kind": "status",
+    "maxChars": 20
+  },
+  "decks.common.stateNew": {
+    "description": "Column label above the new-cards counter on the Deck page, and badge for new cards in Deck Home.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "decks.common.stateLearning": {
+    "description": "Column label above the learning-cards counter on the Deck page.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "decks.common.stateDue": {
+    "description": "Column label above the due-reviews counter on the Deck page.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "decks.common.stateNewLower": {
+    "description": "Lowercase label beside the numeric count of new cards in the mobile Today's session card.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "decks.common.stateLearningLower": {
+    "description": "Lowercase label beside the numeric count of learning cards in the mobile Today's session card.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "decks.common.stateDueLower": {
+    "description": "Lowercase label beside the numeric count of due review cards in the mobile Today's session card.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "decks.archiveLink.empty": {
+    "description": "Muted count indicator on the Archive link at the bottom of Library when no decks are archived.",
+    "kind": "status",
+    "maxChars": 14
+  },
+  "decks.ring.countsLabel": {
+    "description": "Accessible label for the three-ring deck progress graphic showing today's new, learning, and due counts.",
+    "kind": "aria",
+    "vars": {
+      "newCount": "Locale-formatted number of new cards",
+      "learningCount": "Locale-formatted number of learning cards",
+      "dueCount": "Locale-formatted number of due review cards"
+    }
+  },
+  "decks.steps.removeAria": {
+    "description": "Accessible label on the × button that removes a learning or relearning step chip.",
+    "kind": "aria",
+    "vars": {
+      "step": "Duration step token such as 10m, 1h, or 1d"
+    }
+  },
+  "decks.steps.placeholderMore": {
+    "description": "Placeholder in the learning steps input when at least one step chip is already present.",
+    "kind": "placeholder",
+    "maxChars": 14
+  },
+  "decks.steps.placeholderEmpty": {
+    "description": "Placeholder in the learning steps input when no steps are configured. Keep unit letters m/h/d.",
+    "kind": "placeholder"
+  },
+  "decks.steps.invalidError": {
+    "description": "Validation error shown below the learning steps input when an entered token does not match the m/h/d format.",
+    "kind": "sentence"
+  },
+  "decks.actions.archivedToast": {
+    "description": "Success toast after archiving a deck.",
+    "kind": "toast",
+    "vars": {
+      "name": "Short name of the archived deck"
+    }
+  },
+  "decks.actions.restoredToast": {
+    "description": "Success toast after restoring an archived deck back to the Library.",
+    "kind": "toast",
+    "vars": {
+      "name": "Short name of the restored deck"
+    }
+  },
+  "decks.actions.deletedToast": {
+    "description": "Success toast after permanently deleting a deck.",
+    "kind": "toast",
+    "vars": {
+      "name": "Short name of the deleted deck"
+    }
+  },
+  "decks.actions.deleteTitle": {
+    "description": "Confirmation dialog title when deleting a specific deck that contains cards.",
+    "kind": "dialog",
+    "vars": {
+      "name": "Short name of the deck to delete"
+    }
+  },
+  "decks.actions.deleteTitleFallback": {
+    "description": "Fallback confirmation dialog title when no deck name is available.",
+    "kind": "dialog"
+  },
+  "decks.actions.deleteBody": {
+    "description": "Warning body inside the permanent deck deletion confirmation dialog.",
+    "kind": "sentence",
+    "vars": {
+      "n": "Locale-formatted number of cards that will be deleted"
+    }
+  },
+  "decks.actions.moreFor": {
+    "description": "Accessible label for the overflow (⋯) menu button on a deck row.",
+    "kind": "aria",
+    "vars": {
+      "name": "Short name of the deck"
+    }
+  },
+  "decks.move.movedIntoToast": {
+    "description": "Success toast after moving a deck inside another parent deck.",
+    "kind": "toast",
+    "vars": {
+      "name": "Short name of the moved deck",
+      "parent": "Short name of the destination parent deck"
+    }
+  },
+  "decks.move.madeOwnToast": {
+    "description": "Success toast after moving a subdeck out to the top level of the Library.",
+    "kind": "toast",
+    "vars": {
+      "name": "Short name of the moved deck"
+    }
+  },
+  "decks.move.movedToast": {
+    "description": "Success toast after reordering a deck among its siblings.",
+    "kind": "toast",
+    "vars": {
+      "name": "Short name of the moved deck"
+    }
+  },
+  "decks.move.title": {
+    "description": "Dialog title for MoveDeckDialog.",
+    "kind": "dialog",
+    "vars": {
+      "name": "Short name of the deck being moved"
+    }
+  },
+  "decks.move.description": {
+    "description": "Subtitle inside MoveDeckDialog explaining that subdecks, cards, and history move together.",
+    "kind": "sentence"
+  },
+  "decks.move.topLevelOption": {
+    "description": "First option in the MoveDeckDialog list representing the top level (no parent deck).",
+    "kind": "label"
+  },
+  "decks.move.hereNow": {
+    "description": "Muted inline badge next to the deck's current location in MoveDeckDialog.",
+    "kind": "badge",
+    "maxChars": 16
+  },
+  "decks.move.hasClash": {
+    "description": "Muted inline badge next to a destination that already has a child deck with the same name.",
+    "kind": "badge",
+    "vars": {
+      "name": "Short name of the deck being moved"
+    }
+  },
+  "decks.move.newDeckInside": {
+    "description": "Label above the text input for creating a new destination deck inside the selected parent.",
+    "kind": "label",
+    "vars": {
+      "parent": "Short name of the currently selected parent deck"
+    }
+  },
+  "decks.move.newDeckTopLevel": {
+    "description": "Label above the text input for creating a new destination deck at the top level.",
+    "kind": "label"
+  },
+  "decks.move.newDeckNamePlaceholder": {
+    "description": "Placeholder and aria-label for typing a new parent deck name inside MoveDeckDialog.",
+    "kind": "placeholder",
+    "maxChars": 24
+  },
+  "decks.move.clashInParent": {
+    "description": "Validation error in MoveDeckDialog when the chosen parent deck already has a subdeck with the same name.",
+    "kind": "sentence",
+    "vars": {
+      "parent": "Short name of the destination parent deck",
+      "name": "Short name of the deck being moved"
+    }
+  },
+  "decks.move.clashAtTopLevel": {
+    "description": "Validation error in MoveDeckDialog when a top-level deck with the same name already exists.",
+    "kind": "sentence",
+    "vars": {
+      "name": "Short name of the deck being moved"
+    }
+  },
+  "decks.move.moveIntoNew": {
+    "description": "Primary submit button in MoveDeckDialog when moving into a newly created parent deck.",
+    "kind": "button",
+    "vars": {
+      "name": "Name of the new parent deck to create"
+    }
+  },
+  "decks.move.moveInto": {
+    "description": "Primary submit button in MoveDeckDialog when moving into an existing deck.",
+    "kind": "button",
+    "vars": {
+      "name": "Short name of the destination deck"
+    }
+  },
+  "decks.icon.tabDefault": {
+    "description": "Tab in ChangeIconDialog selecting the default three-ring progress badge.",
+    "kind": "tab",
+    "maxChars": 14
+  },
+  "decks.icon.tabEmoji": {
+    "description": "Tab in ChangeIconDialog selecting a single emoji as the deck icon.",
+    "kind": "tab",
+    "maxChars": 14
+  },
+  "decks.icon.tabImage": {
+    "description": "Tab in ChangeIconDialog selecting a custom uploaded image.",
+    "kind": "tab",
+    "maxChars": 14
+  },
+  "decks.icon.tabIllustration": {
+    "description": "Tab in ChangeIconDialog selecting a built-in illustration.",
+    "kind": "tab",
+    "maxChars": 18
+  },
+  "decks.icon.errorNotImage": {
+    "description": "Error toast when the user picks or drops a non-image file in ChangeIconDialog.",
+    "kind": "toast"
+  },
+  "decks.icon.errorTooLarge": {
+    "description": "Error toast when the selected deck icon image exceeds 8 MB.",
+    "kind": "toast"
+  },
+  "decks.icon.errorUploadNotImage": {
+    "description": "Error message if the server determines an uploaded file is not an image.",
+    "kind": "toast"
+  },
+  "decks.icon.descriptionForDeck": {
+    "description": "Dialog subtitle in ChangeIconDialog when editing a specific deck.",
+    "kind": "sentence",
+    "vars": {
+      "name": "Short name of the deck"
+    }
+  },
+  "decks.icon.descriptionGeneric": {
+    "description": "Fallback dialog subtitle in ChangeIconDialog.",
+    "kind": "sentence"
+  },
+  "decks.icon.previewAria": {
+    "description": "Accessible label for the live Library row preview inside ChangeIconDialog.",
+    "kind": "aria"
+  },
+  "decks.icon.defaultDeckName": {
+    "description": "Fallback deck name shown in the ChangeIconDialog preview when no deck is passed.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "decks.icon.previewNoCards": {
+    "description": "Subline in the ChangeIconDialog preview when the deck has no cards.",
+    "kind": "status"
+  },
+  "decks.icon.previewCounts": {
+    "description": "Subline in the ChangeIconDialog preview showing sample or live new, learning, and due counts.",
+    "kind": "status",
+    "vars": {
+      "newCount": "Locale-formatted count of new cards",
+      "learningCount": "Locale-formatted count of learning cards",
+      "dueCount": "Locale-formatted count of due review cards"
+    }
+  },
+  "decks.icon.kindAria": {
+    "description": "Accessible label for the tablist choosing the kind of deck icon.",
+    "kind": "aria"
+  },
+  "decks.icon.noneHint": {
+    "description": "Explanation shown under the None tab in ChangeIconDialog.",
+    "kind": "sentence"
+  },
+  "decks.icon.defaultHint": {
+    "description": "Explanation shown under the Default tab in ChangeIconDialog describing the progress rings.",
+    "kind": "sentence"
+  },
+  "decks.icon.customEmojiPlaceholder": {
+    "description": "Placeholder for the custom emoji text input in ChangeIconDialog.",
+    "kind": "placeholder"
+  },
+  "decks.icon.customEmojiAria": {
+    "description": "Accessible label for the custom emoji text input in ChangeIconDialog.",
+    "kind": "aria"
+  },
+  "decks.icon.useEmoji": {
+    "description": "Button that applies the typed/pasted custom emoji.",
+    "kind": "button",
+    "maxChars": 12
+  },
+  "decks.icon.imageFileAria": {
+    "description": "Accessible label for the hidden file input uploading a custom deck icon image.",
+    "kind": "aria"
+  },
+  "decks.icon.uploading": {
+    "description": "Status text inside the image dropzone while uploading a deck icon.",
+    "kind": "status",
+    "maxChars": 16
+  },
+  "decks.icon.chooseAnotherImage": {
+    "description": "Dropzone button label when a custom deck image is already selected.",
+    "kind": "button",
+    "maxChars": 28
+  },
+  "decks.icon.chooseImage": {
+    "description": "Dropzone button label when no custom deck image is selected yet.",
+    "kind": "button",
+    "maxChars": 24
+  },
+  "decks.icon.dropHint": {
+    "description": "Helper text under the Choose an image button in ChangeIconDialog.",
+    "kind": "sentence"
+  },
+  "decks.icon.searchIllustrations": {
+    "description": "Placeholder and aria-label for the illustration search input in ChangeIconDialog.",
+    "kind": "placeholder"
+  },
+  "decks.icon.noIllustrationMatch": {
+    "description": "Empty state message when an illustration search returns no matches.",
+    "kind": "sentence",
+    "vars": {
+      "query": "The user's search query"
+    }
+  },
+  "decks.icon.artGroup.languages": {
+    "description": "Illustration category heading in ChangeIconDialog for language and writing icons.",
+    "kind": "heading"
+  },
+  "decks.icon.artGroup.math": {
+    "description": "Illustration category heading in ChangeIconDialog for mathematics icons.",
+    "kind": "heading"
+  },
+  "decks.icon.artGroup.science": {
+    "description": "Illustration category heading in ChangeIconDialog for science icons.",
+    "kind": "heading"
+  },
+  "decks.icon.artGroup.body": {
+    "description": "Illustration category heading in ChangeIconDialog for anatomy and medicine icons.",
+    "kind": "heading"
+  },
+  "decks.icon.artGroup.computing": {
+    "description": "Illustration category heading in ChangeIconDialog for computing icons.",
+    "kind": "heading"
+  },
+  "decks.icon.artGroup.arts": {
+    "description": "Illustration category heading in ChangeIconDialog for arts and music icons.",
+    "kind": "heading"
+  },
+  "decks.icon.artGroup.history": {
+    "description": "Illustration category heading in ChangeIconDialog for history and society icons.",
+    "kind": "heading"
+  },
+  "decks.icon.artGroup.geography": {
+    "description": "Illustration category heading in ChangeIconDialog for geography and travel icons.",
+    "kind": "heading"
+  },
+  "decks.icon.artGroup.nature": {
+    "description": "Illustration category heading in ChangeIconDialog for nature icons.",
+    "kind": "heading"
+  },
+  "decks.icon.artGroup.games": {
+    "description": "Illustration category heading in ChangeIconDialog for games, sport, and everyday life icons.",
+    "kind": "heading"
+  },
+  "decks.icon.artGroup.study": {
+    "description": "Illustration category heading in ChangeIconDialog for general study icons.",
+    "kind": "heading"
+  },
+  "decks.icon.art.languages": {
+    "description": "Tooltip and accessible label for the Languages deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.literature": {
+    "description": "Tooltip and accessible label for the Literature deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.writing": {
+    "description": "Tooltip and accessible label for the Writing deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.calligraphy": {
+    "description": "Tooltip and accessible label for the Calligraphy & kanji deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.vocabulary": {
+    "description": "Tooltip and accessible label for the Vocabulary deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.listening": {
+    "description": "Tooltip and accessible label for the Listening deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.cards": {
+    "description": "Tooltip and accessible label for the Flashcards deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.geometry": {
+    "description": "Tooltip and accessible label for the Geometry deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.arithmetic": {
+    "description": "Tooltip and accessible label for the Arithmetic deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.functions": {
+    "description": "Tooltip and accessible label for the Functions & calculus deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.probability": {
+    "description": "Tooltip and accessible label for the Probability deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.statistics": {
+    "description": "Tooltip and accessible label for the Statistics deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.counting": {
+    "description": "Tooltip and accessible label for the Counting deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.physics": {
+    "description": "Tooltip and accessible label for the Physics deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.chemistry": {
+    "description": "Tooltip and accessible label for the Chemistry deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.biology": {
+    "description": "Tooltip and accessible label for the Biology deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.genetics": {
+    "description": "Tooltip and accessible label for the Genetics deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.astronomy": {
+    "description": "Tooltip and accessible label for the Astronomy deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.magnetism": {
+    "description": "Tooltip and accessible label for the Electromagnetism deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.elements": {
+    "description": "Tooltip and accessible label for the Elements & 3D deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.anatomy": {
+    "description": "Tooltip and accessible label for the Anatomy & heart deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.psychology": {
+    "description": "Tooltip and accessible label for the Psychology deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.medicine": {
+    "description": "Tooltip and accessible label for the Medicine deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.pharmacology": {
+    "description": "Tooltip and accessible label for the Pharmacology deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.bones": {
+    "description": "Tooltip and accessible label for the Bones deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.optics": {
+    "description": "Tooltip and accessible label for the Optics & vision deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.programming": {
+    "description": "Tooltip and accessible label for the Programming deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.code": {
+    "description": "Tooltip and accessible label for the Code deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.hardware": {
+    "description": "Tooltip and accessible label for the Hardware deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.algorithms": {
+    "description": "Tooltip and accessible label for the Data structures deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.databases": {
+    "description": "Tooltip and accessible label for the Databases deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.security": {
+    "description": "Tooltip and accessible label for the Security deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.morse": {
+    "description": "Tooltip and accessible label for the Morse & codes deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.piano": {
+    "description": "Tooltip and accessible label for the Piano & music deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.guitar": {
+    "description": "Tooltip and accessible label for the Guitar deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.drums": {
+    "description": "Tooltip and accessible label for the Drums & rhythm deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.painting": {
+    "description": "Tooltip and accessible label for the Painting deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.photography": {
+    "description": "Tooltip and accessible label for the Photography deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.film": {
+    "description": "Tooltip and accessible label for the Film deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.theatre": {
+    "description": "Tooltip and accessible label for the Theatre deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.ancient-history": {
+    "description": "Tooltip and accessible label for the Ancient history deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.medieval": {
+    "description": "Tooltip and accessible label for the Medieval history deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.documents": {
+    "description": "Tooltip and accessible label for the Old documents deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.timeline": {
+    "description": "Tooltip and accessible label for the Dates & timelines deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.government": {
+    "description": "Tooltip and accessible label for the Government deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.law": {
+    "description": "Tooltip and accessible label for the Law & philosophy deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.world": {
+    "description": "Tooltip and accessible label for the Countries & world deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.places": {
+    "description": "Tooltip and accessible label for the Places deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.navigation": {
+    "description": "Tooltip and accessible label for the Navigation deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.mountains": {
+    "description": "Tooltip and accessible label for the Landforms deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.travel": {
+    "description": "Tooltip and accessible label for the Travel deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.flags": {
+    "description": "Tooltip and accessible label for the Flags deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.driving": {
+    "description": "Tooltip and accessible label for the Driving & road rules deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.plants": {
+    "description": "Tooltip and accessible label for the Plants deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.animals": {
+    "description": "Tooltip and accessible label for the Animals deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.ecology": {
+    "description": "Tooltip and accessible label for the Ecology deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.fungi": {
+    "description": "Tooltip and accessible label for the Fungi deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.marine": {
+    "description": "Tooltip and accessible label for the Marine life deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.trees": {
+    "description": "Tooltip and accessible label for the Trees & earth deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.chess": {
+    "description": "Tooltip and accessible label for the Chess deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.games": {
+    "description": "Tooltip and accessible label for the Video games deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.arcade": {
+    "description": "Tooltip and accessible label for the Arcade & retro deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.sports": {
+    "description": "Tooltip and accessible label for the Sports deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.fitness": {
+    "description": "Tooltip and accessible label for the Fitness deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.money": {
+    "description": "Tooltip and accessible label for the Money & finance deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.business": {
+    "description": "Tooltip and accessible label for the Business deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.cooking": {
+    "description": "Tooltip and accessible label for the Cooking deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.ideas": {
+    "description": "Tooltip and accessible label for the Ideas & trivia deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.exams": {
+    "description": "Tooltip and accessible label for the Exams & university deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.notes": {
+    "description": "Tooltip and accessible label for the Notes & homework deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.review": {
+    "description": "Tooltip and accessible label for the Daily review deck illustration.",
+    "kind": "label"
+  },
+  "decks.icon.art.memory": {
+    "description": "Tooltip and accessible label for the Memory deck illustration.",
+    "kind": "label"
+  },
+  "decks.counts.tourCards": {
+    "description": "Lead summary on a Watch-mode (tour) deck row showing card count.",
+    "kind": "status",
+    "vars": {
+      "n": "Locale-formatted card count"
+    }
+  },
+  "decks.newDialog.description": {
+    "description": "Helper sentence inside the New deck dialog explaining the :: hierarchy separator.",
+    "kind": "sentence"
+  },
+  "decks.newDialog.namePlaceholder": {
+    "description": "Placeholder and aria-label for entering a deck name.",
+    "kind": "placeholder",
+    "maxChars": 20
+  },
+  "decks.import.importedTitle": {
+    "description": "Success toast title after importing a pack or Anki file.",
+    "kind": "toast",
+    "vars": {
+      "file": "Filename of the imported file"
+    }
+  },
+  "decks.import.failedTitle": {
+    "description": "Error toast title when importing a file fails.",
+    "kind": "toast",
+    "vars": {
+      "file": "Filename of the file that failed to import"
+    }
+  },
+  "decks.import.itemsSummary": {
+    "description": "Import toast summary listing created, updated, and unchanged items.",
+    "kind": "toast",
+    "vars": {
+      "created": "Locale-formatted count of newly created items",
+      "updated": "Locale-formatted count of updated items",
+      "unchanged": "Locale-formatted count of unchanged items"
+    }
+  },
+  "decks.import.reviewsCount": {
+    "description": "Pluralized count of reviews imported from an Anki package or evaluated by the FSRS optimizer.",
+    "kind": "label",
+    "vars": {
+      "n": "Locale-formatted number of reviews"
+    }
+  },
+  "decks.import.mediaPart": {
+    "description": "Segment in the Anki import toast showing how many media files were imported.",
+    "kind": "toast",
+    "vars": {
+      "n": "Locale-formatted count of imported media files"
+    }
+  },
+  "decks.import.skippedPart": {
+    "description": "Segment in the Anki import toast showing how many items were skipped.",
+    "kind": "toast",
+    "vars": {
+      "n": "Locale-formatted count of skipped items"
+    }
+  },
+  "decks.import.assetFilesCount": {
+    "description": "Segment in the pack import toast showing how many asset files were created or updated.",
+    "kind": "toast",
+    "vars": {
+      "n": "Locale-formatted count of asset files"
+    }
+  },
+  "decks.import.updatedCourse": {
+    "description": "Success toast when importing a course file updates an already-installed course.",
+    "kind": "toast",
+    "vars": {
+      "name": "Course title"
+    }
+  },
+  "decks.import.importedCourse": {
+    "description": "Success toast when importing a new interactive course.",
+    "kind": "toast",
+    "vars": {
+      "name": "Course title"
+    }
+  },
+  "decks.list.clashInParentToast": {
+    "description": "Error toast when dragging a deck into a parent that already has a deck with that name.",
+    "kind": "toast",
+    "vars": {
+      "parent": "Short name of the target parent deck",
+      "name": "Short name of the dragged deck"
+    }
+  },
+  "decks.list.clashAtTopLevelToast": {
+    "description": "Error toast when dragging a subdeck to the top level where a deck with that name already exists.",
+    "kind": "toast",
+    "vars": {
+      "name": "Short name of the dragged deck"
+    }
+  },
+  "decks.list.moveUpLevel": {
+    "description": "Context menu action moving a nested subdeck up one level in the deck tree.",
+    "kind": "menu",
+    "maxChars": 24
+  },
+  "decks.list.emptyTitle": {
+    "description": "Empty state title on the desktop Library page when the user has no decks or courses.",
+    "kind": "heading"
+  },
+  "decks.list.emptyBody": {
+    "description": "Empty state guidance on the desktop Library page.",
+    "kind": "sentence"
+  },
+  "decks.list.summary": {
+    "description": "Right-aligned summary above the desktop deck list combining deck count and total card count.",
+    "kind": "status",
+    "vars": {
+      "decks": "Pluralized deck count string (e.g. '4 decks')",
+      "cards": "Pluralized card count string (e.g. '120 cards')"
+    }
+  },
+  "decks.list.gripAria": {
+    "description": "Accessible instructions on the drag handle of a deck row in the desktop Library.",
+    "kind": "aria",
+    "vars": {
+      "name": "Short name of the deck"
+    }
+  },
+  "decks.list.gripTitle": {
+    "description": "Tooltip on the drag handle of a deck row in the desktop Library.",
+    "kind": "tooltip"
+  },
+  "decks.list.collapseAria": {
+    "description": "Accessible label for the chevron button that collapses a parent deck's subdecks.",
+    "kind": "aria",
+    "vars": {
+      "name": "Short name of the parent deck"
+    }
+  },
+  "decks.list.expandAria": {
+    "description": "Accessible label for the chevron button that expands a parent deck's subdecks.",
+    "kind": "aria",
+    "vars": {
+      "name": "Short name of the parent deck"
+    }
+  },
+  "decks.list.practiceAheadTitle": {
+    "description": "Tooltip on the fast-forward button on a deck row when nothing is due.",
+    "kind": "tooltip"
+  },
+  "decks.list.watchDeckAria": {
+    "description": "Accessible label for the play/watch button on a Watch-mode deck row.",
+    "kind": "aria",
+    "vars": {
+      "name": "Short name of the deck"
+    }
+  },
+  "decks.list.practiceDeckAria": {
+    "description": "Accessible label for the play button on a deck row with due cards.",
+    "kind": "aria",
+    "vars": {
+      "name": "Short name of the deck"
+    }
+  },
+  "decks.list.practiceAheadDeckAria": {
+    "description": "Accessible label for the fast-forward button on a deck row when practicing ahead.",
+    "kind": "aria",
+    "vars": {
+      "name": "Short name of the deck"
+    }
+  },
+  "decks.list.dropClashInParent": {
+    "description": "Live drag-and-drop status pill when hovering over a parent deck that already contains a deck with the same name.",
+    "kind": "status",
+    "vars": {
+      "parent": "Short name of the hovered parent deck",
+      "name": "Short name of the dragged deck"
+    }
+  },
+  "decks.list.dropClashAtTopLevel": {
+    "description": "Live drag-and-drop status pill when hovering at the top level and a deck with that name already exists there.",
+    "kind": "status",
+    "vars": {
+      "name": "Short name of the dragged deck"
+    }
+  },
+  "decks.list.dropReorder": {
+    "description": "Live drag-and-drop status pill when reordering a deck within the same parent.",
+    "kind": "status",
+    "maxChars": 16
+  },
+  "decks.list.dropInto": {
+    "description": "Live drag-and-drop status pill when dropping a deck inside another deck.",
+    "kind": "status",
+    "vars": {
+      "parent": "Short name of the target parent deck"
+    }
+  },
+  "decks.list.dropToTopLevel": {
+    "description": "Live drag-and-drop status pill when moving a subdeck out to the top level.",
+    "kind": "status",
+    "maxChars": 26
+  },
+  "decks.list.findDeckTitle": {
+    "description": "Tooltip on the search icon button in the Library header.",
+    "kind": "tooltip",
+    "vars": {
+      "shortcut": "Keyboard shortcut such as ⌘K or Ctrl+K"
+    }
+  },
+  "decks.phone.browseCardsAria": {
+    "description": "Accessible label for the search icon button in the mobile Library header.",
+    "kind": "aria"
+  },
+  "decks.phone.addAria": {
+    "description": "Accessible label for the + button in the mobile Library header.",
+    "kind": "aria"
+  },
+  "decks.phone.emptyTitle": {
+    "description": "Empty state heading on the mobile Library page.",
+    "kind": "heading"
+  },
+  "decks.phone.emptyBody": {
+    "description": "Empty state description on the mobile Library page.",
+    "kind": "sentence"
+  },
+  "decks.phone.decksAside": {
+    "description": "Compact summary beside the Decks heading on mobile (number of top-level decks and total cards).",
+    "kind": "status",
+    "vars": {
+      "decks": "Locale-formatted number of top-level decks",
+      "cards": "Pluralized card count string (e.g. '120 cards')"
+    }
+  },
+  "decks.phone.addSheetTitle": {
+    "description": "Title of the mobile bottom sheet opened by the + button in Library.",
+    "kind": "heading",
+    "maxChars": 14
+  },
+  "decks.phone.watchTour": {
+    "description": "Mobile long-press action sheet item to open a Watch-mode deck.",
+    "kind": "menu",
+    "maxChars": 24
+  },
+  "decks.phone.moveUp": {
+    "description": "Mobile action sheet item moving a deck one position higher among siblings.",
+    "kind": "menu",
+    "maxChars": 18
+  },
+  "decks.phone.moveDown": {
+    "description": "Mobile action sheet item moving a deck one position lower among siblings.",
+    "kind": "menu",
+    "maxChars": 18
+  },
+  "decks.phone.outOneLevel": {
+    "description": "Mobile action sheet item moving a nested subdeck up one level.",
+    "kind": "menu",
+    "maxChars": 20
+  },
+  "decks.phone.gripAria": {
+    "description": "Accessible label on the mobile drag handle for reordering decks.",
+    "kind": "aria",
+    "vars": {
+      "name": "Short name of the deck"
+    }
+  },
+  "decks.phone.summaryTour": {
+    "description": "Mobile action sheet subtitle and row summary for a Watch-mode deck.",
+    "kind": "status",
+    "vars": {
+      "n": "Locale-formatted card count"
+    }
+  },
+  "decks.phone.summaryToPractice": {
+    "description": "Mobile action sheet subtitle and row summary when cards are due to practice.",
+    "kind": "status",
+    "vars": {
+      "n": "Locale-formatted total card count",
+      "due": "Locale-formatted count of cards to practice"
+    }
+  },
+  "decks.phone.summaryNextDue": {
+    "description": "Mobile action sheet subtitle and row summary when nothing is due now but a next review is scheduled.",
+    "kind": "status",
+    "vars": {
+      "n": "Locale-formatted total card count",
+      "when": "Relative time string for the next due card"
+    }
+  },
+  "decks.phone.rowAria": {
+    "description": "Accessible label for a deck row button on mobile combining the deck name and summary.",
+    "kind": "aria",
+    "vars": {
+      "name": "Short name of the deck",
+      "summary": "Localized card and due summary"
+    }
+  },
+  "decks.session.underAMinute": {
+    "description": "Estimated session duration when less than 1 minute of study remains.",
+    "kind": "status"
+  },
+  "decks.session.aboutMinutes": {
+    "description": "Estimated session duration in minutes.",
+    "kind": "status",
+    "vars": {
+      "n": "Locale-formatted estimated minutes"
+    }
+  },
+  "decks.session.aboutHours": {
+    "description": "Estimated session duration in hours (to one decimal place) when 90 minutes or longer.",
+    "kind": "status",
+    "vars": {
+      "n": "Locale-formatted estimated hours"
+    }
+  },
+  "decks.session.todayAria": {
+    "description": "Accessible section label for the Today's session panel at the top of the Library.",
+    "kind": "aria"
+  },
+  "decks.session.todayTitle": {
+    "description": "Kicker heading at the top of the Today's session card.",
+    "kind": "heading",
+    "maxChars": 24
+  },
+  "decks.session.ofTotalDone": {
+    "description": "Text next to the large completed count in the mobile Today's session card (e.g. '12 of 40 done').",
+    "kind": "status",
+    "vars": {
+      "n": "Locale-formatted total cards for today (done + remaining)"
+    }
+  },
+  "decks.session.doneTodayAria": {
+    "description": "Accessible label for the daily completion progress bar on mobile.",
+    "kind": "aria"
+  },
+  "decks.session.leftCount": {
+    "description": "Remaining card count in the mobile Today's session card (e.g. '28 left').",
+    "kind": "status",
+    "vars": {
+      "n": "Locale-formatted count of cards remaining today"
+    }
+  },
+  "decks.session.continueAria": {
+    "description": "Accessible label for the Continue button when some reviews have already been completed today.",
+    "kind": "aria"
+  },
+  "decks.session.startAria": {
+    "description": "Accessible label for the Start button on Today's session.",
+    "kind": "aria"
+  },
+  "decks.session.continue": {
+    "description": "Primary button label to continue today's session or dismiss the streak celebration.",
+    "kind": "button",
+    "maxChars": 18
+  },
+  "decks.session.start": {
+    "description": "Primary button label to start today's study session.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "decks.session.cardsWithTime": {
+    "description": "Text beside the large due card count on desktop Today's session (e.g. 'cards · about 8 min').",
+    "kind": "status",
+    "vars": {
+      "time": "Estimated duration string (e.g. 'about 8 min')"
+    }
+  },
+  "decks.session.cardsDoneToday": {
+    "description": "Small caption under Start showing how many cards were already completed today.",
+    "kind": "status",
+    "vars": {
+      "n": "Locale-formatted number of cards done today"
+    }
+  },
+  "decks.session.sourcesAria": {
+    "description": "Accessible label for the per-deck breakdown bars in the Today's session panel.",
+    "kind": "aria"
+  },
+  "decks.session.andMoreDecks": {
+    "description": "Overflow row in the Today's session deck breakdown when more than 5 decks have due cards.",
+    "kind": "label",
+    "vars": {
+      "n": "Locale-formatted count of additional decks"
+    }
+  },
+  "decks.session.weekdayMon": {
+    "description": "Single-letter abbreviation for Monday under the weekly streak dots.",
+    "kind": "label",
+    "maxChars": 3
+  },
+  "decks.session.weekdayTue": {
+    "description": "Single-letter abbreviation for Tuesday under the weekly streak dots.",
+    "kind": "label",
+    "maxChars": 3
+  },
+  "decks.session.weekdayWed": {
+    "description": "Single-letter abbreviation for Wednesday under the weekly streak dots.",
+    "kind": "label",
+    "maxChars": 3
+  },
+  "decks.session.weekdayThu": {
+    "description": "Single-letter abbreviation for Thursday under the weekly streak dots.",
+    "kind": "label",
+    "maxChars": 3
+  },
+  "decks.session.weekdayFri": {
+    "description": "Single-letter abbreviation for Friday under the weekly streak dots.",
+    "kind": "label",
+    "maxChars": 3
+  },
+  "decks.session.weekdaySat": {
+    "description": "Single-letter abbreviation for Saturday under the weekly streak dots.",
+    "kind": "label",
+    "maxChars": 3
+  },
+  "decks.session.weekdaySun": {
+    "description": "Single-letter abbreviation for Sunday under the weekly streak dots.",
+    "kind": "label",
+    "maxChars": 3
+  },
+  "decks.session.thisWeekAria": {
+    "description": "Accessible label for the 7-day Monday-to-Sunday study streak indicator.",
+    "kind": "aria"
+  },
+  "decks.session.weekDotStudiedToday": {
+    "description": "Accessible label for today's weekday dot when the user studied today.",
+    "kind": "aria",
+    "vars": {
+      "day": "Weekday abbreviation"
+    }
+  },
+  "decks.session.weekDotStudied": {
+    "description": "Accessible label for a past weekday dot when the user studied on that day.",
+    "kind": "aria",
+    "vars": {
+      "day": "Weekday abbreviation"
+    }
+  },
+  "decks.session.weekDotToday": {
+    "description": "Accessible label for today's weekday dot when the user has not studied yet today.",
+    "kind": "aria",
+    "vars": {
+      "day": "Weekday abbreviation"
+    }
+  },
+  "decks.session.minutesSpent": {
+    "description": "Study time segment in the Done for today summary (e.g. '14 min').",
+    "kind": "status",
+    "vars": {
+      "n": "Locale-formatted minutes spent studying today"
+    }
+  },
+  "decks.session.percentRemembered": {
+    "description": "Retention segment in the Done for today summary (e.g. '92% remembered').",
+    "kind": "status",
+    "vars": {
+      "pct": "Locale-formatted percentage of passed reviews today"
+    }
+  },
+  "decks.session.nothingDueNow": {
+    "description": "Subtitle in the Done panel when nothing is due and no reviews were done today.",
+    "kind": "sentence"
+  },
+  "decks.session.dayStreakAria": {
+    "description": "Accessible label for the streak flame counter and full-screen streak celebration dialog.",
+    "kind": "aria",
+    "vars": {
+      "n": "Locale-formatted number of consecutive study days"
+    }
+  },
+  "decks.session.doneHeadline": {
+    "description": "Headline in the Done panel when the user finished today's due cards.",
+    "kind": "heading"
+  },
+  "decks.session.caughtUpHeadline": {
+    "description": "Headline in the Done panel when nothing was due today.",
+    "kind": "heading"
+  },
+  "decks.session.learnNewCards": {
+    "description": "Primary action button in the Done panel to study extra new cards.",
+    "kind": "button",
+    "maxChars": 22
+  },
+  "decks.session.dueTomorrow": {
+    "description": "Forecast count in the Done panel showing cards scheduled for tomorrow.",
+    "kind": "status",
+    "vars": {
+      "n": "Locale-formatted count of cards due tomorrow"
+    }
+  },
+  "decks.session.streakLine5": {
+    "description": "Playful mascot celebration message shown in Fun Mode upon reaching a 5-day streak.",
+    "kind": "sentence"
+  },
+  "decks.session.streakLine10": {
+    "description": "Playful mascot celebration message shown in Fun Mode upon reaching a 10-day streak.",
+    "kind": "sentence"
+  },
+  "decks.session.streakLineOther": {
+    "description": "Playful mascot celebration message shown in Fun Mode for streak milestones beyond 10 (multiples of 5).",
+    "kind": "sentence",
+    "vars": {
+      "n": "Locale-formatted streak length in days"
+    }
+  },
+  "decks.session.minimiCheeringAlt": {
+    "description": "Alt text for the cheering Minimi mascot illustration in the streak celebration modal.",
+    "kind": "aria"
+  },
+  "decks.session.dayStreakLabel": {
+    "description": "Label directly below the large streak number in the full-screen streak celebration modal.",
+    "kind": "heading",
+    "maxChars": 20
+  },
+  "decks.session.streakBody": {
+    "description": "Encouraging sentence in the streak celebration modal below the weekly dots.",
+    "kind": "sentence",
+    "vars": {
+      "n": "Locale-formatted streak length in days"
+    }
+  },
+  "decks.courses.completedLessons": {
+    "description": "Progress subline for an interactive course when all lessons are completed.",
+    "kind": "status",
+    "vars": {
+      "n": "Locale-formatted total lesson count"
+    }
+  },
+  "decks.courses.doneOfTotal": {
+    "description": "Progress subline for an interactive course with partial progress.",
+    "kind": "status",
+    "vars": {
+      "done": "Locale-formatted completed lesson count",
+      "total": "Locale-formatted total lesson count"
+    }
+  },
+  "decks.courses.progressWithTime": {
+    "description": "Course progress subline appending estimated minutes remaining.",
+    "kind": "status",
+    "vars": {
+      "progress": "Localized lesson progress string",
+      "mins": "Locale-formatted minutes remaining"
+    }
+  },
+  "decks.courses.inProgress": {
+    "description": "Fallback progress subline for a course without lesson counts that has saved progress.",
+    "kind": "status",
+    "maxChars": 20
+  },
+  "decks.courses.interactiveCourse": {
+    "description": "Fallback subline for a course without lesson counts that has not been started yet.",
+    "kind": "status",
+    "maxChars": 24
+  },
+  "decks.courses.summary": {
+    "description": "Right-aligned summary in the Courses section header combining course count and total lessons.",
+    "kind": "status",
+    "vars": {
+      "courses": "Pluralized course count string",
+      "lessons": "Pluralized lesson count string"
+    }
+  },
+  "decks.courses.resetSuccess": {
+    "description": "Success toast after resetting progress for an interactive course from the Library.",
+    "kind": "toast",
+    "vars": {
+      "name": "Course title"
+    }
+  },
+  "decks.courses.resetError": {
+    "description": "Error toast title when resetting course progress fails.",
+    "kind": "toast"
+  },
+  "decks.courses.exportError": {
+    "description": "Error toast title when exporting a course package fails.",
+    "kind": "toast"
+  },
+  "decks.courses.removedSuccess": {
+    "description": "Success toast after removing an installed interactive course.",
+    "kind": "toast",
+    "vars": {
+      "name": "Course title"
+    }
+  },
+  "decks.courses.removeError": {
+    "description": "Error toast title when removing a course fails.",
+    "kind": "toast"
+  },
+  "decks.courses.title": {
+    "description": "Section heading and aria-label for installed interactive courses in the Library.",
+    "kind": "heading",
+    "maxChars": 18
+  },
+  "decks.courses.moreOptionsFor": {
+    "description": "Accessible label for the overflow menu button on a course row.",
+    "kind": "aria",
+    "vars": {
+      "name": "Course title"
+    }
+  },
+  "decks.courses.openCourse": {
+    "description": "Menu item opening an interactive course.",
+    "kind": "menu",
+    "maxChars": 20
+  },
+  "decks.courses.resetProgress": {
+    "description": "Menu item clearing all saved progress in an interactive course.",
+    "kind": "menu",
+    "maxChars": 22
+  },
+  "decks.courses.exportJson": {
+    "description": "Menu item downloading a course as a .json package.",
+    "kind": "menu",
+    "maxChars": 20
+  },
+  "decks.courses.openAria": {
+    "description": "Accessible label on the circular play button of a course row.",
+    "kind": "aria",
+    "vars": {
+      "name": "Course title"
+    }
+  },
+  "decks.courses.removeTitle": {
+    "description": "Confirmation dialog title when removing an installed course.",
+    "kind": "dialog",
+    "vars": {
+      "name": "Course title"
+    }
+  },
+  "decks.courses.removeBody": {
+    "description": "Confirmation dialog description for removing a locally imported course.",
+    "kind": "sentence"
+  },
+  "decks.courses.removeBodyMarket": {
+    "description": "Confirmation dialog description for removing a course installed from the Market.",
+    "kind": "sentence"
+  },
+  "decks.course.noneSelected": {
+    "description": "Error message shown on the Course page if no course id query parameter was provided.",
+    "kind": "sentence"
+  },
+  "decks.course.loadError": {
+    "description": "Fallback error message when a course HTML bundle cannot be loaded.",
+    "kind": "sentence"
+  },
+  "decks.course.progressReset": {
+    "description": "Success toast after resetting progress from inside the Course player screen.",
+    "kind": "toast"
+  },
+  "decks.course.notAvailable": {
+    "description": "Error screen heading when a course cannot be opened.",
+    "kind": "heading"
+  },
+  "decks.course.backToLibrary": {
+    "description": "Button on the Course error screen returning to the Library.",
+    "kind": "button",
+    "maxChars": 24
+  },
+  "decks.course.optionsAria": {
+    "description": "Accessible label for the overflow menu button in the Course player top bar.",
+    "kind": "aria"
+  },
+  "decks.course.removeCourse": {
+    "description": "Destructive menu item in the Course player top bar to uninstall the course.",
+    "kind": "menu",
+    "maxChars": 22
+  },
+  "decks.course.loading": {
+    "description": "Centered loading status shown while the course iframe is initializing.",
+    "kind": "status"
+  },
+  "decks.detail.openErrorTitle": {
+    "description": "Empty state heading when a deck cannot be fetched or does not exist.",
+    "kind": "heading"
+  },
+  "decks.detail.backToDecks": {
+    "description": "Button on Deck and Deck Home error screens returning to the Library.",
+    "kind": "button",
+    "maxChars": 22
+  },
+  "decks.detail.descriptionTitle": {
+    "description": "Section heading for a deck's Markdown description on the Overview tab.",
+    "kind": "heading",
+    "maxChars": 20
+  },
+  "decks.detail.descriptionEmpty": {
+    "description": "Placeholder prompt button shown when a deck has no description yet.",
+    "kind": "sentence"
+  },
+  "decks.detail.instructionsTitle": {
+    "description": "Section heading for deck-level AI grading instructions on the Overview tab.",
+    "kind": "heading"
+  },
+  "decks.detail.instructionsHelp": {
+    "description": "Helper text under AI grading instructions when the deck has no subdecks.",
+    "kind": "sentence"
+  },
+  "decks.detail.instructionsHelpWithSubdecks": {
+    "description": "Helper text under AI grading instructions when the deck also contains subdecks.",
+    "kind": "sentence"
+  },
+  "decks.detail.instructionsEmpty": {
+    "description": "Placeholder prompt button with an example when a deck has no AI grading instructions yet.",
+    "kind": "sentence"
+  },
+  "decks.detail.tabOverview": {
+    "description": "Overview tab on the Deck detail page.",
+    "kind": "tab",
+    "maxChars": 16
+  },
+  "decks.detail.tabCards": {
+    "description": "Cards tab on the Deck detail page.",
+    "kind": "tab",
+    "maxChars": 14
+  },
+  "decks.detail.tabManage": {
+    "description": "Manage tab on the Deck detail page and button on Deck Home.",
+    "kind": "tab",
+    "maxChars": 16
+  },
+  "decks.detail.subdecks": {
+    "description": "Section heading above the list of subdecks on the Deck Overview tab.",
+    "kind": "heading",
+    "maxChars": 18
+  },
+  "decks.detail.searchPlaceholder": {
+    "description": "Placeholder and aria-label for the card search input inside a deck's Cards tab.",
+    "kind": "placeholder"
+  },
+  "decks.detail.clearSearch": {
+    "description": "Button and aria-label clearing the active card search query.",
+    "kind": "button",
+    "maxChars": 18
+  },
+  "decks.detail.addCard": {
+    "description": "Button and aria-label to create a new card in this deck.",
+    "kind": "button",
+    "maxChars": 18
+  },
+  "decks.detail.addShort": {
+    "description": "Short button label next to the + icon in the deck's Cards toolbar.",
+    "kind": "button",
+    "maxChars": 10
+  },
+  "decks.detail.selectAll": {
+    "description": "Accessible label for the select-all checkbox in the deck's Cards table header.",
+    "kind": "aria"
+  },
+  "decks.detail.cardsCountShowing": {
+    "description": "Status line in the Cards tab when more matching cards exist than are currently displayed.",
+    "kind": "status",
+    "vars": {
+      "n": "Locale-formatted total number of matching cards",
+      "shown": "Locale-formatted number of cards currently loaded"
+    }
+  },
+  "decks.detail.noMatchesTitle": {
+    "description": "Empty state title in the Cards tab when a search yields zero matches.",
+    "kind": "heading"
+  },
+  "decks.detail.noMatchesBody": {
+    "description": "Empty state body in the Cards tab when a search yields zero matches.",
+    "kind": "sentence"
+  },
+  "decks.detail.showMore": {
+    "description": "Pagination button at the bottom of the Cards tab loading additional cards.",
+    "kind": "button",
+    "vars": {
+      "n": "Locale-formatted number of additional cards to load"
+    }
+  },
+  "decks.detail.noCardsTitle": {
+    "description": "Empty state title in the Cards tab when the deck has no cards at all.",
+    "kind": "heading"
+  },
+  "decks.detail.noCardsBody": {
+    "description": "Empty state body in the Cards tab when the deck has no cards at all.",
+    "kind": "sentence"
+  },
+  "decks.detail.editCardTitle": {
+    "description": "Screen-reader sheet title for the slide-over card editor.",
+    "kind": "dialog"
+  },
+  "decks.detail.editCardDescription": {
+    "description": "Screen-reader sheet description for the slide-over card editor.",
+    "kind": "sentence"
+  },
+  "decks.detail.renamedToast": {
+    "description": "Success toast after renaming a deck or a preset.",
+    "kind": "toast",
+    "vars": {
+      "name": "New short name"
+    }
+  },
+  "decks.detail.saveNameAria": {
+    "description": "Accessible label for the checkmark button saving an inline deck rename.",
+    "kind": "aria"
+  },
+  "decks.detail.renameDeckAria": {
+    "description": "Accessible label for the pencil button starting an inline deck rename.",
+    "kind": "aria"
+  },
+  "decks.detail.cardsLabel": {
+    "description": "Label under the total cards count in the Deck header and Archive drawer facts.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "decks.detail.doneTodayInline": {
+    "description": "Inline suffix appended after 'Cards' in the desktop Deck header when cards were completed today.",
+    "kind": "status",
+    "vars": {
+      "n": "Locale-formatted count of cards done today"
+    }
+  },
+  "decks.detail.doneTodayPart": {
+    "description": "Segment in the mobile Deck header metadata line showing cards done today.",
+    "kind": "status",
+    "vars": {
+      "n": "Locale-formatted count of cards done today"
+    }
+  },
+  "decks.detail.archivedBadge": {
+    "description": "Status indicator shown instead of study buttons in the header of an archived deck.",
+    "kind": "badge",
+    "maxChars": 16
+  },
+  "decks.detail.watchTitle": {
+    "description": "Tooltip on the Watch button explaining Watch (tour) mode.",
+    "kind": "tooltip"
+  },
+  "decks.detail.openHome": {
+    "description": "Button in the Deck header opening a deck's custom or catalog Deck Home.",
+    "kind": "button",
+    "maxChars": 18
+  },
+  "decks.detail.studyCount": {
+    "description": "Primary study button label on mobile when cards are due (e.g. 'Study · 14').",
+    "kind": "button",
+    "maxChars": 18,
+    "vars": {
+      "n": "Locale-formatted count of due cards"
+    }
+  },
+  "decks.detail.practiceAheadTitle": {
+    "description": "Tooltip on the Practice ahead button explaining early FSRS review weighting.",
+    "kind": "tooltip"
+  },
+  "decks.detail.emptyBannerTitle": {
+    "description": "Title of the empty-deck prompt card shown in the Deck header.",
+    "kind": "heading"
+  },
+  "decks.detail.emptyBannerBody": {
+    "description": "Description of the empty-deck prompt card shown in the Deck header.",
+    "kind": "sentence"
+  },
+  "decks.detail.addCards": {
+    "description": "Action button on empty deck banners opening the Cards tab or deck management screen.",
+    "kind": "button",
+    "maxChars": 18
+  },
+  "decks.detail.nothingDueNext": {
+    "description": "Status note under the Deck header when nothing is due now and a next due time is known.",
+    "kind": "sentence",
+    "vars": {
+      "when": "Short relative time such as 'in 3h' or 'in 2d'"
+    }
+  },
+  "decks.detail.nothingDueCustom": {
+    "description": "Status note under the Deck header when nothing is due now and no upcoming due time is known.",
+    "kind": "sentence"
+  },
+  "decks.detail.tourSummary": {
+    "description": "Subline under the deck title on mobile for a deck in Watch (tour) mode.",
+    "kind": "sentence",
+    "vars": {
+      "n": "Locale-formatted card count"
+    }
+  },
+  "decks.detail.nextShort": {
+    "description": "Short note beside mobile deck counts showing when the next card is due.",
+    "kind": "status",
+    "vars": {
+      "when": "Short relative time such as 'in 3h'"
+    }
+  },
+  "decks.detail.inMinutes": {
+    "description": "Compact future relative time in minutes (e.g. 'in 15m').",
+    "kind": "status",
+    "vars": {
+      "n": "Locale-formatted minutes"
+    }
+  },
+  "decks.detail.inHours": {
+    "description": "Compact future relative time in hours (e.g. 'in 4h').",
+    "kind": "status",
+    "vars": {
+      "n": "Locale-formatted hours"
+    }
+  },
+  "decks.detail.inDays": {
+    "description": "Compact future relative time in days (e.g. 'in 3d').",
+    "kind": "status",
+    "vars": {
+      "n": "Locale-formatted days"
+    }
+  },
+  "decks.detail.countdownDaysHours": {
+    "description": "Compact countdown to an exam deadline when 1 or more days remain (e.g. '4d 6h').",
+    "kind": "status",
+    "vars": {
+      "days": "Locale-formatted days remaining",
+      "hours": "Locale-formatted remaining hours"
+    }
+  },
+  "decks.detail.countdownHoursMinutes": {
+    "description": "Compact countdown to an exam deadline when less than a day remains (e.g. '5h 20m').",
+    "kind": "status",
+    "vars": {
+      "hours": "Locale-formatted hours remaining",
+      "minutes": "Locale-formatted remaining minutes"
+    }
+  },
+  "decks.detail.countdownMinutes": {
+    "description": "Compact countdown to an exam deadline when less than an hour remains (e.g. '42m').",
+    "kind": "status",
+    "vars": {
+      "minutes": "Locale-formatted minutes remaining"
+    }
+  },
+  "decks.detail.untilDeadline": {
+    "description": "Exam countdown banner headline showing time left and the formatted deadline date/time.",
+    "kind": "sentence",
+    "vars": {
+      "left": "Compact countdown string (e.g. '4d 6h')",
+      "date": "Locale-formatted deadline date and time"
+    }
+  },
+  "decks.detail.examModeNote": {
+    "description": "Subline in the exam countdown banner explaining the deadline margin.",
+    "kind": "sentence",
+    "vars": {
+      "hours": "Locale-formatted deadline margin in hours"
+    }
+  },
+  "decks.detail.customShort": {
+    "description": "Short label for the Custom study dropdown button on mobile.",
+    "kind": "button",
+    "maxChars": 12
+  },
+  "decks.detail.customStudy": {
+    "description": "Button and dialog title for Custom study (practicing a filtered subset of the deck).",
+    "kind": "button",
+    "maxChars": 20
+  },
+  "decks.detail.customMenuLabel": {
+    "description": "Header label inside the Custom study dropdown menu.",
+    "kind": "menu"
+  },
+  "decks.detail.customDueOnly": {
+    "description": "Custom study menu option filtering to due review cards only.",
+    "kind": "menu",
+    "maxChars": 26
+  },
+  "decks.detail.customNewOnly": {
+    "description": "Custom study menu option filtering to new cards only.",
+    "kind": "menu",
+    "maxChars": 26
+  },
+  "decks.detail.customFailedToday": {
+    "description": "Custom study menu option filtering to cards rated Again today.",
+    "kind": "menu",
+    "maxChars": 26
+  },
+  "decks.detail.customForgotten": {
+    "description": "Custom study menu option filtering to cards with 2 or more lapses.",
+    "kind": "menu",
+    "maxChars": 28
+  },
+  "decks.detail.findMyLevel": {
+    "description": "Action starting an adaptive placement session to estimate the learner's starting level.",
+    "kind": "button",
+    "maxChars": 22
+  },
+  "decks.detail.placementBadge": {
+    "description": "Muted right-aligned badge next to 'Find my level' in the Custom study menu.",
+    "kind": "badge",
+    "maxChars": 16
+  },
+  "decks.detail.byTag": {
+    "description": "Submenu trigger inside Custom study for choosing a tag to practice.",
+    "kind": "menu",
+    "maxChars": 18
+  },
+  "decks.detail.tagGroupAll": {
+    "description": "Muted badge next to a parent tag group in Custom study meaning all child tags under it.",
+    "kind": "badge",
+    "maxChars": 10
+  },
+  "decks.detail.anySearch": {
+    "description": "Custom study menu item opening the free-form search dialog.",
+    "kind": "menu",
+    "maxChars": 22
+  },
+  "decks.detail.customDialogDescription": {
+    "description": "Subtitle of the Custom study search dialog.",
+    "kind": "sentence"
+  },
+  "decks.detail.matchingCards": {
+    "description": "Live match count below the Custom study search input.",
+    "kind": "status",
+    "vars": {
+      "n": "Locale-formatted count of matching cards"
+    }
+  },
+  "decks.detail.sectionSaved": {
+    "description": "Success toast after saving a deck's Description or AI grading instructions.",
+    "kind": "toast",
+    "vars": {
+      "title": "Localized section title (e.g. 'Description')"
+    }
+  },
+  "decks.detail.tabWrite": {
+    "description": "Tab in the Markdown description editor for writing source text.",
+    "kind": "tab",
+    "maxChars": 14
+  },
+  "decks.detail.tabPreview": {
+    "description": "Tab in the Markdown description editor for previewing rendered Markdown.",
+    "kind": "tab",
+    "maxChars": 14
+  },
+  "decks.detail.markdownPlaceholder": {
+    "description": "Placeholder in the deck Description Markdown textarea. Keep $math$ literal.",
+    "kind": "placeholder"
+  },
+  "decks.detail.nothingToPreview": {
+    "description": "Empty state text inside the Markdown Preview tab when the editor is blank.",
+    "kind": "sentence"
+  },
+  "decks.detail.manageElsewhere": {
+    "description": "Section heading on the Deck Manage tab linking to related screens (Browse, Statistics).",
+    "kind": "heading"
+  },
+  "decks.detail.browseCardsTitle": {
+    "description": "Link row title on the Manage tab opening Browse filtered to this deck.",
+    "kind": "label"
+  },
+  "decks.detail.browseCardsBody": {
+    "description": "Link row description for Browse cards on the Manage tab.",
+    "kind": "sentence"
+  },
+  "decks.detail.statsTitle": {
+    "description": "Link row title on the Manage tab opening Statistics for this deck.",
+    "kind": "label"
+  },
+  "decks.detail.statsBody": {
+    "description": "Link row description for Statistics on the Manage tab.",
+    "kind": "sentence"
+  },
+  "decks.detail.placeInTree": {
+    "description": "Section heading on the Manage tab for moving the deck in the hierarchy.",
+    "kind": "heading"
+  },
+  "decks.detail.moveDeckTitle": {
+    "description": "Setting block title on the Manage tab for moving the deck.",
+    "kind": "label"
+  },
+  "decks.detail.moveDeckInside": {
+    "description": "Description of Move deck on the Manage tab when the deck currently sits inside a parent deck.",
+    "kind": "sentence",
+    "vars": {
+      "parent": "Short name of the current parent deck"
+    }
+  },
+  "decks.detail.moveDeckTopLevel": {
+    "description": "Description of Move deck on the Manage tab when the deck is currently at the top level.",
+    "kind": "sentence"
+  },
+  "decks.detail.topLevelClashTitle": {
+    "description": "Disabled button tooltip when moving a subdeck to the top level would clash with an existing deck.",
+    "kind": "tooltip",
+    "vars": {
+      "name": "Short name of the deck"
+    }
+  },
+  "decks.detail.exportSection": {
+    "description": "Section heading on the Manage tab for exporting the deck.",
+    "kind": "heading"
+  },
+  "decks.detail.exportPackTitle": {
+    "description": "Block title on the Manage tab for exporting the deck as a JSON pack.",
+    "kind": "label"
+  },
+  "decks.detail.exportPackBody": {
+    "description": "Description explaining what is included in an exported JSON deck pack.",
+    "kind": "sentence"
+  },
+  "decks.detail.download": {
+    "description": "Download button in the Export section of the Manage tab.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "decks.detail.dangerZone": {
+    "description": "Section heading on the Manage tab for archiving or permanently deleting the deck.",
+    "kind": "heading"
+  },
+  "decks.detail.archiveTitle": {
+    "description": "Block title in Danger zone when the deck is active.",
+    "kind": "label"
+  },
+  "decks.detail.unarchiveTitle": {
+    "description": "Block title in Danger zone when the deck is archived.",
+    "kind": "label"
+  },
+  "decks.detail.archiveBody": {
+    "description": "Description explaining what archiving a deck does.",
+    "kind": "sentence"
+  },
+  "decks.detail.unarchiveBody": {
+    "description": "Description explaining what restoring an archived deck does.",
+    "kind": "sentence"
+  },
+  "decks.detail.deleteDeckTitle": {
+    "description": "Block title in Danger zone for permanent deck deletion.",
+    "kind": "label"
+  },
+  "decks.detail.deleteDeckBody": {
+    "description": "Warning description for deleting a deck with no subdecks.",
+    "kind": "sentence"
+  },
+  "decks.detail.deleteDeckWithSubdecksBody": {
+    "description": "Warning description for deleting a deck that has subdecks.",
+    "kind": "sentence"
+  },
+  "decks.detail.placementOfferTitle": {
+    "description": "Prompt title on an adaptive deck before the learner has answered or been placed.",
+    "kind": "heading"
+  },
+  "decks.detail.placementOfferBody": {
+    "description": "Explanation of the 10-minute placement check for adaptive decks.",
+    "kind": "sentence"
+  },
+  "decks.detail.skillTooltip": {
+    "description": "Tooltip on an adaptive skill chip showing recent answer count and pass rate.",
+    "kind": "tooltip",
+    "vars": {
+      "n": "Locale-formatted number of answers",
+      "pct": "Locale-formatted recent pass percentage"
+    }
+  },
+  "decks.detail.skillLevelStable": {
+    "description": "Inline status after a skill name showing the current level tag and stability percentage.",
+    "kind": "status",
+    "vars": {
+      "level": "Level identifier (last segment of the level tag)",
+      "pct": "Locale-formatted stability percentage"
+    }
+  },
+  "decks.detail.knownAssumedTooltip": {
+    "description": "Tooltip explaining how many known items were inferred from placement.",
+    "kind": "tooltip",
+    "vars": {
+      "n": "Locale-formatted count of placement-assumed known items"
+    }
+  },
+  "decks.detail.knownCount": {
+    "description": "Inline counter of known items in the adaptive deck summary.",
+    "kind": "status",
+    "vars": {
+      "n": "Locale-formatted count of known items"
+    }
+  },
+  "decks.detail.newTodayCount": {
+    "description": "Inline counter of adaptive daily new-card pace in the adaptive deck summary.",
+    "kind": "status",
+    "vars": {
+      "n": "Locale-formatted daily new-card target"
+    }
+  },
+  "decks.home.boxBadge": {
+    "description": "Compact Leitner box progress badge in the built-in Deck Home catalog.",
+    "kind": "badge",
+    "maxChars": 12,
+    "vars": {
+      "n": "Locale-formatted box number"
+    }
+  },
+  "decks.home.levelBadge": {
+    "description": "Compact level progress badge in the built-in Deck Home catalog.",
+    "kind": "badge",
+    "maxChars": 12,
+    "vars": {
+      "n": "Locale-formatted level number"
+    }
+  },
+  "decks.home.frameError": {
+    "description": "Fallback error toast if a custom deck home.html iframe reports an error without a message.",
+    "kind": "toast"
+  },
+  "decks.home.frameTitle": {
+    "description": "Accessible iframe title for a deck's custom home.html screen.",
+    "kind": "aria",
+    "vars": {
+      "title": "Deck title"
+    }
+  },
+  "decks.home.openErrorTitle": {
+    "description": "Empty state heading when Deck Home fails to load.",
+    "kind": "heading"
+  },
+  "decks.home.studyQueue": {
+    "description": "Primary button in the Deck Home header launching the standard study queue.",
+    "kind": "button",
+    "maxChars": 20
+  },
+  "decks.home.sections": {
+    "description": "Subheading above subdeck cards in the built-in Catalog Deck Home.",
+    "kind": "heading",
+    "maxChars": 18
+  },
+  "decks.home.subdeckStatsDue": {
+    "description": "Subdeck card subline in Catalog Deck Home when some cards are due.",
+    "kind": "status",
+    "vars": {
+      "cards": "Pluralized card count string",
+      "due": "Locale-formatted count of due cards"
+    }
+  },
+  "decks.home.filterPlaceholder": {
+    "description": "Placeholder for the card filter input in the built-in Catalog Deck Home.",
+    "kind": "placeholder"
+  },
+  "decks.home.noMatchingCards": {
+    "description": "Empty state line inside Catalog Deck Home when no cards match the filter or tag.",
+    "kind": "sentence"
+  },
+  "decks.home.emptyTitle": {
+    "description": "Empty state title in Catalog Deck Home when the deck has neither subdecks nor cards.",
+    "kind": "heading"
+  },
+  "decks.home.emptyBody": {
+    "description": "Empty state description in Catalog Deck Home.",
+    "kind": "sentence"
+  },
+  "decks.archive.sortRecent": {
+    "description": "Archive sort option ordering by most recently studied first.",
+    "kind": "menu"
+  },
+  "decks.archive.sortOldest": {
+    "description": "Archive sort option ordering by longest time away first.",
+    "kind": "menu"
+  },
+  "decks.archive.sortName": {
+    "description": "Archive sort option ordering alphabetically by deck name.",
+    "kind": "menu",
+    "maxChars": 16
+  },
+  "decks.archive.sortSize": {
+    "description": "Archive sort option ordering by largest card count first.",
+    "kind": "menu"
+  },
+  "decks.archive.sortWeak": {
+    "description": "Archive sort option ordering by lowest predicted recall first.",
+    "kind": "menu"
+  },
+  "decks.archive.restoredManyToast": {
+    "description": "Success toast after restoring multiple archived decks at once.",
+    "kind": "toast",
+    "vars": {
+      "n": "Locale-formatted count of restored decks"
+    }
+  },
+  "decks.archive.cardsDueNow": {
+    "description": "Toast description after restoring archived decks when restored cards are immediately due.",
+    "kind": "toast",
+    "vars": {
+      "n": "Locale-formatted count of due cards"
+    }
+  },
+  "decks.archive.deletedManyToast": {
+    "description": "Success toast after permanently deleting multiple archived decks at once.",
+    "kind": "toast",
+    "vars": {
+      "n": "Locale-formatted count of deleted decks"
+    }
+  },
+  "decks.archive.subtitle": {
+    "description": "Header summary on the Archive page showing how many decks and total cards are archived.",
+    "kind": "sentence",
+    "vars": {
+      "n": "Locale-formatted count of archived decks",
+      "cards": "Pluralized total card count string (e.g. '420 cards')"
+    }
+  },
+  "decks.archive.sortAria": {
+    "description": "Accessible label for the sort dropdown button in the Archive.",
+    "kind": "aria"
+  },
+  "decks.archive.sortBy": {
+    "description": "Menu heading inside the Archive sort dropdown.",
+    "kind": "menu"
+  },
+  "decks.archive.select": {
+    "description": "Button entering multi-select mode on the Archive page.",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "decks.archive.listAria": {
+    "description": "Accessible label for the grid of archived deck boxes.",
+    "kind": "aria"
+  },
+  "decks.archive.reassurance": {
+    "description": "Footer note on the Archive page reassuring users that archiving never deletes data.",
+    "kind": "sentence"
+  },
+  "decks.archive.selectedToolbarAria": {
+    "description": "Accessible label for the floating multi-select action toolbar in the Archive.",
+    "kind": "aria"
+  },
+  "decks.archive.selectedSummary": {
+    "description": "Selection count and card count in the Archive multi-select toolbar.",
+    "kind": "status",
+    "vars": {
+      "n": "Locale-formatted count of selected decks",
+      "cards": "Pluralized card count string across the selected decks"
+    }
+  },
+  "decks.archive.tapToSelect": {
+    "description": "Prompt in the Archive multi-select toolbar before any deck is selected.",
+    "kind": "status"
+  },
+  "decks.archive.deleteForGoodAria": {
+    "description": "Accessible label on the Delete button in the Archive multi-select toolbar.",
+    "kind": "aria"
+  },
+  "decks.archive.stopSelectingAria": {
+    "description": "Accessible label on the × button exiting Archive multi-select mode.",
+    "kind": "aria"
+  },
+  "decks.archive.inParentCards": {
+    "description": "Mobile Archive sheet subtitle when the archived deck sits inside a parent deck.",
+    "kind": "status",
+    "vars": {
+      "parent": "Short name of the parent deck",
+      "cards": "Pluralized card count string"
+    }
+  },
+  "decks.archive.cardsAndSubdecks": {
+    "description": "Desktop Archive drawer subtitle combining card count and subdeck count.",
+    "kind": "status",
+    "vars": {
+      "cards": "Pluralized card count string",
+      "subdecks": "Pluralized subdeck count string"
+    }
+  },
+  "decks.archive.closeTitle": {
+    "description": "Tooltip on the Close button of the desktop Archive drawer.",
+    "kind": "tooltip"
+  },
+  "decks.archive.deleteOneTitle": {
+    "description": "Permanent deletion dialog title for a single archived deck.",
+    "kind": "dialog",
+    "vars": {
+      "name": "Short name of the archived deck"
+    }
+  },
+  "decks.archive.deleteManyTitle": {
+    "description": "Permanent deletion dialog title for multiple archived decks.",
+    "kind": "dialog",
+    "vars": {
+      "n": "Locale-formatted count of decks to delete"
+    }
+  },
+  "decks.archive.deleteBody": {
+    "description": "Permanent deletion dialog warning body in the Archive.",
+    "kind": "sentence",
+    "vars": {
+      "cards": "Pluralized card count string across all decks being deleted"
+    }
+  },
+  "decks.archive.deleteConfirm": {
+    "description": "Destructive confirm button in the Archive deletion dialog.",
+    "kind": "button",
+    "vars": {
+      "cards": "Pluralized card count string"
+    }
+  },
+  "decks.archive.emptyTitle": {
+    "description": "Empty state heading when no decks are archived.",
+    "kind": "heading"
+  },
+  "decks.archive.emptyBody": {
+    "description": "Empty state explanation on the Archive page.",
+    "kind": "sentence"
+  },
+  "decks.archive.selectDeckAria": {
+    "description": "Accessible label on an archived deck tile's selection checkbox.",
+    "kind": "aria",
+    "vars": {
+      "name": "Short name of the archived deck"
+    }
+  },
+  "decks.archive.studiedToday": {
+    "description": "Last-studied label on an archived deck tile when last reviewed today.",
+    "kind": "status"
+  },
+  "decks.archive.studiedYesterday": {
+    "description": "Last-studied label on an archived deck tile when last reviewed yesterday.",
+    "kind": "status"
+  },
+  "decks.archive.studiedDaysAgo": {
+    "description": "Last-studied label on an archived deck tile for 2–13 days ago.",
+    "kind": "status",
+    "vars": {
+      "n": "Locale-formatted number of days"
+    }
+  },
+  "decks.archive.studiedWeeksAgo": {
+    "description": "Last-studied label on an archived deck tile for 2–8 weeks ago.",
+    "kind": "status",
+    "vars": {
+      "n": "Locale-formatted number of weeks"
+    }
+  },
+  "decks.archive.studiedMonthsAgo": {
+    "description": "Last-studied label on an archived deck tile for 2–11 months ago.",
+    "kind": "status",
+    "vars": {
+      "n": "Locale-formatted number of months"
+    }
+  },
+  "decks.archive.studiedYearAgo": {
+    "description": "Last-studied label on an archived deck tile when last reviewed about a year ago.",
+    "kind": "status"
+  },
+  "decks.archive.studiedYearsAgo": {
+    "description": "Last-studied label on an archived deck tile when last reviewed 2 or more years ago.",
+    "kind": "status",
+    "vars": {
+      "n": "Locale-formatted number of years"
+    }
+  },
+  "decks.archive.recallTooltip": {
+    "description": "Tooltip on the predicted recall bar of an archived deck tile.",
+    "kind": "tooltip"
+  },
+  "decks.archive.stillKnown": {
+    "description": "Recall percentage caption on an archived deck tile (e.g. '81% still known').",
+    "kind": "status",
+    "vars": {
+      "pct": "Locale-formatted predicted recall percentage"
+    }
+  },
+  "decks.archive.neverStudied": {
+    "description": "Status line on an archived deck tile with no review history.",
+    "kind": "status"
+  },
+  "decks.archive.openDeck": {
+    "description": "Overflow menu item on an archived deck tile opening its detail page.",
+    "kind": "menu",
+    "maxChars": 20
+  },
+  "decks.archive.curveSummary": {
+    "description": "Explanatory paragraph under the forgetting curve in the Archive drawer when no cards are due yet.",
+    "kind": "sentence",
+    "vars": {
+      "date": "Locale-formatted date of last review",
+      "pct": "Locale-formatted predicted recall percentage today"
+    }
+  },
+  "decks.archive.curveSummaryWithDue": {
+    "description": "Explanatory paragraph under the forgetting curve in the Archive drawer when cards would be due on restore.",
+    "kind": "sentence",
+    "vars": {
+      "date": "Locale-formatted date of last review",
+      "pct": "Locale-formatted predicted recall percentage today",
+      "n": "Locale-formatted count of cards that would be due"
+    }
+  },
+  "decks.archive.factLastStudied": {
+    "description": "Fact label in the Archive detail drawer for the last review date.",
+    "kind": "label",
+    "maxChars": 18
+  },
+  "decks.archive.never": {
+    "description": "Value shown under 'Last studied' when an archived deck has never been reviewed.",
+    "kind": "status",
+    "maxChars": 12
+  },
+  "decks.archive.factDueIfRestored": {
+    "description": "Fact label in the Archive detail drawer showing how many cards would become due on restore.",
+    "kind": "label",
+    "maxChars": 20
+  },
+  "decks.archive.seeCards": {
+    "description": "Secondary button in the Archive detail drawer opening the deck's Cards tab.",
+    "kind": "button",
+    "maxChars": 20
+  },
+  "decks.archive.waitDays": {
+    "description": "Duration in days used on the forgetting curve annotation (e.g. '10 days').",
+    "kind": "status",
+    "vars": {
+      "n": "Locale-formatted number of days"
+    }
+  },
+  "decks.archive.waitWeeks": {
+    "description": "Duration in weeks used on the forgetting curve annotation (e.g. '4 weeks').",
+    "kind": "status",
+    "vars": {
+      "n": "Locale-formatted number of weeks"
+    }
+  },
+  "decks.archive.waitMonths": {
+    "description": "Duration in months used on the forgetting curve annotation (e.g. '3 months').",
+    "kind": "status",
+    "vars": {
+      "n": "Locale-formatted number of months"
+    }
+  },
+  "decks.archive.waitYears": {
+    "description": "Duration in years used on the forgetting curve annotation (e.g. '1.5 years').",
+    "kind": "status",
+    "vars": {
+      "n": "Locale-formatted number of years"
+    }
+  },
+  "decks.archive.recallIn": {
+    "description": "Future point annotation on the Archive forgetting curve (e.g. '75% in 3 weeks').",
+    "kind": "status",
+    "vars": {
+      "pct": "Locale-formatted target or end recall percentage",
+      "duration": "Localized future duration string"
+    }
+  },
+  "decks.archive.curveHeading": {
+    "description": "Caption above the forgetting curve chart in the Archive drawer.",
+    "kind": "heading"
+  },
+  "decks.archive.curveAria": {
+    "description": "Accessible label summarizing the Archive forgetting curve SVG chart.",
+    "kind": "aria",
+    "vars": {
+      "pct": "Locale-formatted predicted recall today",
+      "note": "Localized future recall annotation (e.g. '75% in 3 weeks')"
+    }
+  },
+  "decks.archive.todayAxis": {
+    "description": "X-axis marker label for today on the Archive forgetting curve.",
+    "kind": "label",
+    "maxChars": 12
+  },
+  "decks.agenda.filterExams": {
+    "description": "Toggle filter button on the Agenda page showing exam deadlines only.",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "decks.agenda.filterTasks": {
+    "description": "Toggle filter button on the Agenda page showing kanban card tasks only.",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "decks.agenda.title": {
+    "description": "Page title for the Agenda screen.",
+    "kind": "heading",
+    "maxChars": 20
+  },
+  "decks.agenda.description": {
+    "description": "Subtitle under the Agenda page title.",
+    "kind": "sentence"
+  },
+  "decks.agenda.filterAria": {
+    "description": "Accessible label for the All / Exams / Tasks filter toggle group on Agenda.",
+    "kind": "aria"
+  },
+  "decks.agenda.showPastExams": {
+    "description": "Switch label on the Agenda page to include past exam deadlines.",
+    "kind": "label"
+  },
+  "decks.agenda.emptyExams": {
+    "description": "Empty state title on Agenda when filtered to Exams and none are listed.",
+    "kind": "heading"
+  },
+  "decks.agenda.emptyTasks": {
+    "description": "Empty state title on Agenda when filtered to Tasks and none are listed.",
+    "kind": "heading"
+  },
+  "decks.agenda.emptyAll": {
+    "description": "Empty state title on Agenda when neither exams nor tasks are scheduled.",
+    "kind": "heading"
+  },
+  "decks.agenda.emptyBody": {
+    "description": "Empty state explanation on Agenda describing where dates come from.",
+    "kind": "sentence"
+  },
+  "decks.agenda.groupOverdue": {
+    "description": "Agenda section heading for overdue tasks.",
+    "kind": "heading",
+    "maxChars": 20
+  },
+  "decks.agenda.groupToday": {
+    "description": "Agenda section heading for items due today.",
+    "kind": "heading",
+    "maxChars": 20
+  },
+  "decks.agenda.groupWeek": {
+    "description": "Agenda section heading for items due within the next 7 days.",
+    "kind": "heading",
+    "maxChars": 24
+  },
+  "decks.agenda.groupLater": {
+    "description": "Agenda section heading for items due more than 7 days from now.",
+    "kind": "heading",
+    "maxChars": 20
+  },
+  "decks.agenda.groupPast": {
+    "description": "Agenda section heading for past exams when Show past exams is enabled.",
+    "kind": "heading",
+    "maxChars": 20
+  },
+  "decks.agenda.examDetail": {
+    "description": "Subline on an exam row in Agenda showing deadline time, total cards, and unseen new cards.",
+    "kind": "status",
+    "vars": {
+      "time": "Locale-formatted deadline time",
+      "cards": "Pluralized card count string",
+      "unseen": "Locale-formatted count of unseen new cards"
+    }
+  },
+  "decks.agenda.kindExam": {
+    "description": "Short row badge identifying an exam deadline on the Agenda page.",
+    "kind": "badge",
+    "maxChars": 10
+  },
+  "decks.agenda.kindTask": {
+    "description": "Short row badge identifying a kanban task on the Agenda page.",
+    "kind": "badge",
+    "maxChars": 10
+  },
+  "decks.finder.commandFailed": {
+    "description": "Fallback error toast when a command launched from the quick finder (Ctrl/⌘K) fails.",
+    "kind": "toast"
+  },
+  "decks.finder.cmdNewChat": {
+    "description": "Command palette entry opening a new Ask/AI chat.",
+    "kind": "menu"
+  },
+  "decks.finder.cmdNewTab": {
+    "description": "Command palette entry and pane title for a new blank Notebook tab.",
+    "kind": "menu"
+  },
+  "decks.finder.cmdNewWebTab": {
+    "description": "Command palette entry opening a new web browser tab in the Notebook.",
+    "kind": "menu"
+  },
+  "decks.finder.cmdNewPage": {
+    "description": "Command palette entry creating a new Notebook page.",
+    "kind": "menu"
+  },
+  "decks.finder.untitled": {
+    "description": "Fallback title for a Notebook page with no title in the quick finder.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "decks.finder.cmdCloseAskPanel": {
+    "description": "Command palette entry closing the Ask side panel when it is open.",
+    "kind": "menu"
+  },
+  "decks.finder.cmdOpenAskPanel": {
+    "description": "Command palette entry opening the Ask side panel when it is closed.",
+    "kind": "menu"
+  },
+  "decks.finder.cmdCollapseSidebar": {
+    "description": "Command palette entry collapsing the main navigation sidebar.",
+    "kind": "menu"
+  },
+  "decks.finder.cmdOpenSidebar": {
+    "description": "Command palette entry expanding the main navigation sidebar.",
+    "kind": "menu"
+  },
+  "decks.finder.cmdGoLibrary": {
+    "description": "Command palette navigation entry going to the Library screen.",
+    "kind": "menu"
+  },
+  "decks.finder.cmdGoNotebook": {
+    "description": "Command palette navigation entry going to the Notebook screen.",
+    "kind": "menu"
+  },
+  "decks.finder.cmdGoBrowse": {
+    "description": "Command palette navigation entry going to the Browse screen.",
+    "kind": "menu"
+  },
+  "decks.finder.cmdGoStats": {
+    "description": "Command palette navigation entry going to the Stats screen.",
+    "kind": "menu"
+  },
+  "decks.finder.cmdGoAgenda": {
+    "description": "Command palette navigation entry going to the Agenda screen.",
+    "kind": "menu"
+  },
+  "decks.finder.cmdGoMarket": {
+    "description": "Command palette navigation entry going to the Market screen.",
+    "kind": "menu"
+  },
+  "decks.finder.cmdGoSettings": {
+    "description": "Command palette navigation entry going to the Settings screen.",
+    "kind": "menu"
+  },
+  "decks.finder.hintScreen": {
+    "description": "Right-aligned category hint on screen-navigation commands in the command palette.",
+    "kind": "badge",
+    "maxChars": 14
+  },
+  "decks.finder.sectionWaitingToday": {
+    "description": "Quick finder section heading before typing when decks have cards due today.",
+    "kind": "heading"
+  },
+  "decks.finder.sectionYourDecks": {
+    "description": "Quick finder section heading before typing when no cards are due today.",
+    "kind": "heading"
+  },
+  "decks.finder.tabChat": {
+    "description": "Short label for an open Ask chat tab inside the Notebook pane placement picker.",
+    "kind": "label",
+    "maxChars": 12
+  },
+  "decks.finder.dueToday": {
+    "description": "Right-aligned due count on a deck hit in the quick finder (e.g. '12 today').",
+    "kind": "status",
+    "vars": {
+      "n": "Locale-formatted number of cards due today"
+    }
+  },
+  "decks.finder.sectionNotebook": {
+    "description": "Quick finder section heading for Notebook search matches.",
+    "kind": "heading"
+  },
+  "decks.finder.sectionJumpBackIn": {
+    "description": "Quick finder section heading for recently opened Notebook pages before typing.",
+    "kind": "heading"
+  },
+  "decks.finder.kindFile": {
+    "description": "Right-aligned item type badge for a local file in the quick finder.",
+    "kind": "badge",
+    "maxChars": 12
+  },
+  "decks.finder.kindCanvas": {
+    "description": "Right-aligned item type badge for a drawing canvas in the quick finder.",
+    "kind": "badge",
+    "maxChars": 12
+  },
+  "decks.finder.kindWeb": {
+    "description": "Right-aligned item type badge for a web bookmark/tab in the quick finder.",
+    "kind": "badge",
+    "maxChars": 12
+  },
+  "decks.finder.kindKanban": {
+    "description": "Right-aligned item type badge for a Kanban board in the quick finder.",
+    "kind": "badge",
+    "maxChars": 12
+  },
+  "decks.finder.kindPdf": {
+    "description": "Right-aligned item type badge for a PDF document in the quick finder.",
+    "kind": "badge",
+    "maxChars": 10
+  },
+  "decks.finder.kindFolder": {
+    "description": "Right-aligned item type badge for a Notebook folder in the quick finder.",
+    "kind": "badge",
+    "maxChars": 12
+  },
+  "decks.finder.kindPage": {
+    "description": "Right-aligned item type badge for a regular Notebook page in the quick finder.",
+    "kind": "badge",
+    "maxChars": 12
+  },
+  "decks.finder.findDeckAria": {
+    "description": "Accessible label for the quick finder dialog, search input, and Library search button.",
+    "kind": "aria"
+  },
+  "decks.finder.cmdPlaceholder": {
+    "description": "Input placeholder in the quick finder when in command mode (prefixed with '>').",
+    "kind": "placeholder"
+  },
+  "decks.finder.searchPlaceholder": {
+    "description": "Input placeholder in the quick finder for searching decks, pages, or typing '>' for commands.",
+    "kind": "placeholder"
+  },
+  "decks.finder.sectionCommands": {
+    "description": "Section heading and listbox aria-label in the quick finder command palette.",
+    "kind": "heading"
+  },
+  "decks.finder.noCommandMatch": {
+    "description": "Empty state message when no command matches the text after '>'.",
+    "kind": "sentence",
+    "vars": {
+      "query": "Command query text typed after '>'"
+    }
+  },
+  "decks.finder.pickWhere": {
+    "description": "Right-aligned hint on commands that open a pane placement step.",
+    "kind": "badge",
+    "maxChars": 16
+  },
+  "decks.finder.loadingDecks": {
+    "description": "Loading state inside the quick finder while decks are being fetched.",
+    "kind": "status"
+  },
+  "decks.finder.noMatch": {
+    "description": "Empty state message in the quick finder when neither decks nor pages match the query.",
+    "kind": "sentence",
+    "vars": {
+      "query": "The user's search query"
+    }
+  },
+  "decks.finder.noDecksYet": {
+    "description": "Empty state message in the quick finder when the collection has no decks or pages.",
+    "kind": "sentence"
+  },
+  "decks.finder.sectionPlugins": {
+    "description": "Section heading in the quick finder for matching plugin commands.",
+    "kind": "heading"
+  },
+  "decks.finder.footerEdgeNextPane": {
+    "description": "Footer keyboard hint label next to arrow keys during Notebook pane placement.",
+    "kind": "label",
+    "maxChars": 26
+  },
+  "decks.finder.footerPane": {
+    "description": "Footer keyboard hint label next to the Tab key during Notebook pane placement.",
+    "kind": "label",
+    "maxChars": 12
+  },
+  "decks.finder.footerPanel": {
+    "description": "Footer keyboard hint label next to the P key when placing into the Ask side panel.",
+    "kind": "label",
+    "maxChars": 12
+  },
+  "decks.finder.footerOpenHere": {
+    "description": "Footer keyboard hint label next to Enter during Notebook pane placement.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "decks.finder.footerBack": {
+    "description": "Footer keyboard hint label next to Esc during Notebook pane placement.",
+    "kind": "label",
+    "maxChars": 12
+  },
+  "decks.finder.footerMove": {
+    "description": "Footer keyboard hint label next to up/down arrow keys in the quick finder.",
+    "kind": "label",
+    "maxChars": 12
+  },
+  "decks.finder.footerRun": {
+    "description": "Footer keyboard hint label next to Enter in command mode.",
+    "kind": "label",
+    "maxChars": 12
+  },
+  "decks.finder.footerDeleteGt": {
+    "description": "Footer hint in command mode explaining how to return to deck/page search by deleting '>'.",
+    "kind": "label",
+    "vars": {
+      "key": "Rendered <kbd>></kbd> keycap element"
+    }
+  },
+  "decks.finder.footerOpen": {
+    "description": "Footer keyboard hint label next to Enter in search mode.",
+    "kind": "label",
+    "maxChars": 12
+  },
+  "decks.finder.footerPickWhere": {
+    "description": "Footer keyboard hint label next to Tab in search mode for choosing a Notebook pane.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "decks.finder.footerStudy": {
+    "description": "Footer keyboard hint label next to ⌘/Ctrl+Enter to start studying a deck immediately.",
+    "kind": "label",
+    "maxChars": 12
+  },
+  "decks.finder.footerCommands": {
+    "description": "Footer keyboard hint label next to '>' for switching to command mode.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "decks.options.label.desiredRetention": {
+    "description": "Setting label for FSRS target probability of remembering a card at review time.",
+    "kind": "label"
+  },
+  "decks.options.label.learningSteps": {
+    "description": "Setting label for short learning step intervals on new cards.",
+    "kind": "label"
+  },
+  "decks.options.label.relearningSteps": {
+    "description": "Setting label for short relearning step intervals after a lapse.",
+    "kind": "label"
+  },
+  "decks.options.label.maximumInterval": {
+    "description": "Setting label for the longest allowed interval between reviews.",
+    "kind": "label"
+  },
+  "decks.options.label.enableFuzz": {
+    "description": "Setting label for FSRS interval fuzzing (small random jitter).",
+    "kind": "label"
+  },
+  "decks.options.label.enableShortTerm": {
+    "description": "Setting label for FSRS same-day short-term stability modeling.",
+    "kind": "label"
+  },
+  "decks.options.label.weights": {
+    "description": "Setting label for the 21 FSRS-6 model weights.",
+    "kind": "label"
+  },
+  "decks.options.label.newPerDay": {
+    "description": "Setting label for daily new cards introduced.",
+    "kind": "label"
+  },
+  "decks.options.label.newPerFace": {
+    "description": "Setting label for per-face daily new card limits.",
+    "kind": "label"
+  },
+  "decks.options.label.reviewsPerDay": {
+    "description": "Setting label for maximum due reviews shown per day.",
+    "kind": "label"
+  },
+  "decks.options.label.newOrder": {
+    "description": "Setting label for the order in which new cards are introduced.",
+    "kind": "label"
+  },
+  "decks.options.label.reviewOrder": {
+    "description": "Setting label for the order in which due review cards are shown.",
+    "kind": "label"
+  },
+  "decks.options.label.newMix": {
+    "description": "Setting label controlling how new cards are mixed with review cards.",
+    "kind": "label"
+  },
+  "decks.options.label.deadline": {
+    "description": "Setting label for the exam mode target date and time.",
+    "kind": "label"
+  },
+  "decks.options.label.deadlineMargin": {
+    "description": "Setting label for how many hours before the exam deadline the final review is scheduled.",
+    "kind": "label"
+  },
+  "decks.options.label.autoRate": {
+    "description": "Setting label for script-graded score cutoffs mapping to Good and Hard.",
+    "kind": "label"
+  },
+  "decks.options.label.autoApply": {
+    "description": "Setting label for automatically applying the suggested rating after grading.",
+    "kind": "label"
+  },
+  "decks.options.label.burySiblings": {
+    "description": "Setting label for burying other new sibling faces of an item until tomorrow.",
+    "kind": "label"
+  },
+  "decks.options.label.buryReviewSiblings": {
+    "description": "Setting label for burying other due review sibling faces of an item until tomorrow.",
+    "kind": "label"
+  },
+  "decks.options.label.mode": {
+    "description": "Setting label choosing between Study mode and Watch (tour) mode.",
+    "kind": "label"
+  },
+  "decks.options.label.home": {
+    "description": "Setting label for the deck's home view configuration.",
+    "kind": "label"
+  },
+  "decks.options.label.scheduler": {
+    "description": "Setting label for selecting the deck's scheduling algorithm.",
+    "kind": "label"
+  },
+  "decks.options.label.schedulerOptions": {
+    "description": "Setting label for scheduler-specific custom options.",
+    "kind": "label"
+  },
+  "decks.options.label.adaptiveChallenge": {
+    "description": "Setting label for adaptive card difficulty/version selection.",
+    "kind": "label"
+  },
+  "decks.options.label.adaptivePace": {
+    "description": "Setting label for automatically adjusting daily new cards based on retention and time budget.",
+    "kind": "label"
+  },
+  "decks.options.label.targetSuccess": {
+    "description": "Setting label for target pass rate used by adaptive challenge and drills.",
+    "kind": "label"
+  },
+  "decks.options.label.minutesPerDay": {
+    "description": "Setting label for daily study time budget targeted by Adaptive pace.",
+    "kind": "label"
+  },
+  "decks.options.label.newPerDayMin": {
+    "description": "Setting label for the lower floor of Adaptive pace's daily new cards.",
+    "kind": "label"
+  },
+  "decks.options.label.newPerDayMax": {
+    "description": "Setting label for the upper ceiling of Adaptive pace's daily new cards.",
+    "kind": "label"
+  },
+  "decks.options.label.levels": {
+    "description": "Setting label for progression level tags in adaptive decks.",
+    "kind": "label"
+  },
+  "decks.options.label.levelAdvanceAt": {
+    "description": "Setting label for the stability threshold at which the next level starts opening.",
+    "kind": "label"
+  },
+  "decks.options.label.levelMix": {
+    "description": "Setting label for the share of new cards drawn from the next unlocked level.",
+    "kind": "label"
+  },
+  "decks.options.label.quickChecksPerDay": {
+    "description": "Setting label for daily quick-check cards after a placement session.",
+    "kind": "label"
+  },
+  "decks.options.label.prerequisites": {
+    "description": "Setting label enabling concept prerequisite ordering.",
+    "kind": "label"
+  },
+  "decks.options.label.masteryStreak": {
+    "description": "Setting label for consecutive correct reviews required to master a prerequisite card.",
+    "kind": "label"
+  },
+  "decks.options.label.masteryShare": {
+    "description": "Setting label for the percentage of a concept's cards that must be mastered to unlock dependents.",
+    "kind": "label"
+  },
+  "decks.options.label.conceptsInProgress": {
+    "description": "Setting label for the maximum number of started prerequisite concepts in progress at once.",
+    "kind": "label"
+  },
+  "decks.options.label.implicitReviews": {
+    "description": "Setting label for skipping due reviews on prerequisites when a dependent card was answered correctly.",
+    "kind": "label"
+  },
+  "decks.options.sourceDefault": {
+    "description": "Small pill badge indicating a deck option currently uses the built-in default value.",
+    "kind": "badge",
+    "maxChars": 14
+  },
+  "decks.options.sourceThisDeck": {
+    "description": "Small pill badge indicating a deck option is overridden directly on this deck.",
+    "kind": "badge",
+    "maxChars": 16
+  },
+  "decks.options.sourceFrom": {
+    "description": "Small pill badge indicating a deck option is inherited from an ancestor deck.",
+    "kind": "badge",
+    "vars": {
+      "label": "Ancestor deck name (and optionally its preset name)"
+    }
+  },
+  "decks.options.sourcePreset": {
+    "description": "Small pill badge indicating a deck option comes from the attached preset.",
+    "kind": "badge",
+    "vars": {
+      "label": "Preset name"
+    }
+  },
+  "decks.options.sourceTooltip": {
+    "description": "Tooltip on a setting's inheritance source badge.",
+    "kind": "tooltip",
+    "vars": {
+      "source": "Localized source badge text (e.g. 'default', 'this deck', 'preset: Exams')"
+    }
+  },
+  "decks.options.savedToDeckToast": {
+    "description": "Success toast after saving modified options to this deck.",
+    "kind": "toast",
+    "vars": {
+      "n": "Locale-formatted number of saved settings"
+    }
+  },
+  "decks.options.savedToPresetToast": {
+    "description": "Success toast title after saving modified options to the shared preset.",
+    "kind": "toast",
+    "vars": {
+      "name": "Preset name"
+    }
+  },
+  "decks.options.affectsDecks": {
+    "description": "Toast description under Saved to preset showing how many decks use that preset.",
+    "kind": "toast",
+    "vars": {
+      "n": "Locale-formatted count of decks using the preset"
+    }
+  },
+  "decks.options.resetOneToast": {
+    "description": "Success toast after resetting a single deck override back to its inherited value.",
+    "kind": "toast",
+    "vars": {
+      "label": "Localized label of the reset setting"
+    }
+  },
+  "decks.options.resetManyToast": {
+    "description": "Success toast after resetting multiple deck overrides back to inherited values.",
+    "kind": "toast",
+    "vars": {
+      "n": "Locale-formatted count of reset settings"
+    }
+  },
+  "decks.options.usingPresetToast": {
+    "description": "Success toast after attaching a preset to the deck.",
+    "kind": "toast",
+    "vars": {
+      "name": "Preset name"
+    }
+  },
+  "decks.options.noPresetToast": {
+    "description": "Success toast after detaching the preset from the deck.",
+    "kind": "toast"
+  },
+  "decks.options.rescheduledToast": {
+    "description": "Success toast after rescheduling reviewed cards with the updated settings.",
+    "kind": "toast",
+    "vars": {
+      "n": "Locale-formatted count of rescheduled cards"
+    }
+  },
+  "decks.options.createdPresetToast": {
+    "description": "Success toast after creating a new preset from the deck's settings.",
+    "kind": "toast",
+    "vars": {
+      "name": "New preset name"
+    }
+  },
+  "decks.options.deletedPresetToast": {
+    "description": "Success toast after deleting an unused preset.",
+    "kind": "toast",
+    "vars": {
+      "name": "Deleted preset name"
+    }
+  },
+  "decks.options.copiedWeightsToast": {
+    "description": "Success toast after copying the FSRS weights JSON array to the clipboard.",
+    "kind": "toast"
+  },
+  "decks.options.weightsInDraftPresetToast": {
+    "description": "Success toast after adopting optimized FSRS weights into the unsaved draft when a preset is active.",
+    "kind": "toast"
+  },
+  "decks.options.weightsInDraftDeckToast": {
+    "description": "Success toast after adopting optimized FSRS weights into the unsaved draft for this deck.",
+    "kind": "toast"
+  },
+  "decks.options.newFacePerDay": {
+    "description": "Setting label and aria-label for a card face's own daily new-card limit.",
+    "kind": "label",
+    "vars": {
+      "face": "Card face identifier (e.g. 'reading', 'recall')"
+    }
+  },
+  "decks.options.faceRowHelp": {
+    "description": "Helper text under a per-face daily new-card limit showing card types, new count, and a link to browse them.",
+    "kind": "sentence",
+    "vars": {
+      "types": "Comma-separated list of card type names",
+      "n": "Locale-formatted count of new cards for this face",
+      "view": "Rendered 'view' link opening Browse"
+    }
+  },
+  "decks.options.viewLink": {
+    "description": "Inline link text inside the per-face daily limit helper opening Browse.",
+    "kind": "button",
+    "maxChars": 12
+  },
+  "decks.options.presetLabel": {
+    "description": "Label above the preset selector at the top of Deck Options.",
+    "kind": "label",
+    "maxChars": 18
+  },
+  "decks.options.presetSharedBy": {
+    "description": "Helper sentence under Preset when a preset is selected.",
+    "kind": "sentence",
+    "vars": {
+      "n": "Locale-formatted count of decks sharing this preset"
+    }
+  },
+  "decks.options.noPresetDescription": {
+    "description": "Helper sentence under Preset when no preset is attached.",
+    "kind": "sentence"
+  },
+  "decks.options.presetActionsAria": {
+    "description": "Accessible label for the ⋯ preset actions menu button.",
+    "kind": "aria"
+  },
+  "decks.options.newPresetFromSettings": {
+    "description": "Preset actions menu item creating a new preset from the current effective settings.",
+    "kind": "menu"
+  },
+  "decks.options.renamePreset": {
+    "description": "Preset actions menu item and dialog title for renaming the active preset.",
+    "kind": "menu"
+  },
+  "decks.options.deletePresetEllipsis": {
+    "description": "Preset actions menu item to delete the active preset.",
+    "kind": "menu"
+  },
+  "decks.options.rescheduleCardsEllipsis": {
+    "description": "Preset actions menu item opening the reschedule banner.",
+    "kind": "menu"
+  },
+  "decks.options.resetAllOverrides": {
+    "description": "Preset actions menu item clearing all deck-level option overrides.",
+    "kind": "menu",
+    "vars": {
+      "n": "Locale-formatted count of overridden settings"
+    }
+  },
+  "decks.options.rescheduleTitle": {
+    "description": "Headline of the reschedule banner shown after changing scheduling settings.",
+    "kind": "heading"
+  },
+  "decks.options.rescheduleBody": {
+    "description": "Reschedule banner body for one deck before the reviewed card count finishes loading.",
+    "kind": "sentence"
+  },
+  "decks.options.rescheduleBodyCards": {
+    "description": "Reschedule banner body for one deck including the reviewed card count.",
+    "kind": "sentence",
+    "vars": {
+      "cards": "Locale-formatted count of reviewed cards"
+    }
+  },
+  "decks.options.rescheduleBodyDecks": {
+    "description": "Reschedule banner body for multiple preset decks before the reviewed card count finishes loading.",
+    "kind": "sentence",
+    "vars": {
+      "decks": "Locale-formatted count of affected decks"
+    }
+  },
+  "decks.options.rescheduleBodyDecksCards": {
+    "description": "Reschedule banner body for multiple preset decks including the reviewed card count.",
+    "kind": "sentence",
+    "vars": {
+      "decks": "Locale-formatted count of affected decks",
+      "cards": "Locale-formatted count of reviewed cards"
+    }
+  },
+  "decks.options.notNow": {
+    "description": "Secondary button dismissing the reschedule banner.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "decks.options.reschedule": {
+    "description": "Primary button in the reschedule banner recomputing card due dates.",
+    "kind": "button",
+    "maxChars": 18
+  },
+  "decks.options.groupSchedulerTitle": {
+    "description": "Section heading and select aria-label for the Scheduler group in Deck Options.",
+    "kind": "heading"
+  },
+  "decks.options.groupSchedulerDesc": {
+    "description": "Description under the Scheduler group heading in Deck Options.",
+    "kind": "sentence"
+  },
+  "decks.options.fsrsDefaultDesc": {
+    "description": "Fallback description for FSRS when scheduler metadata has no custom description.",
+    "kind": "sentence"
+  },
+  "decks.options.groupMemoryTitle": {
+    "description": "Section heading for the FSRS Memory settings group.",
+    "kind": "heading"
+  },
+  "decks.options.groupMemoryDesc": {
+    "description": "Description under the Memory group heading.",
+    "kind": "sentence"
+  },
+  "decks.options.desiredRetentionHelp": {
+    "description": "Helper sentence under Desired retention explaining how target recall affects workload.",
+    "kind": "sentence",
+    "vars": {
+      "pct": "Locale-formatted current desired retention percentage"
+    }
+  },
+  "decks.options.suffixDays": {
+    "description": "Unit suffix inside the Maximum interval numeric input.",
+    "kind": "label",
+    "maxChars": 10
+  },
+  "decks.options.maxIntervalAria": {
+    "description": "Accessible label for the Maximum interval input.",
+    "kind": "aria"
+  },
+  "decks.options.maxIntervalHelp": {
+    "description": "Helper sentence under Maximum interval.",
+    "kind": "sentence"
+  },
+  "decks.options.fuzzHelp": {
+    "description": "Helper sentence under the Fuzz switch.",
+    "kind": "sentence"
+  },
+  "decks.options.groupStepsTitle": {
+    "description": "Section heading for learning and relearning Steps.",
+    "kind": "heading"
+  },
+  "decks.options.groupStepsDesc": {
+    "description": "Description under the Steps group heading.",
+    "kind": "sentence"
+  },
+  "decks.options.learningStepsHelp": {
+    "description": "Helper sentence under Learning steps.",
+    "kind": "sentence"
+  },
+  "decks.options.relearningStepsHelp": {
+    "description": "Helper sentence under Relearning steps.",
+    "kind": "sentence"
+  },
+  "decks.options.shortTermHelp": {
+    "description": "Helper sentence under Short-term scheduling.",
+    "kind": "sentence"
+  },
+  "decks.options.groupLimitsTitle": {
+    "description": "Section heading for Daily limits.",
+    "kind": "heading"
+  },
+  "decks.options.groupLimitsDesc": {
+    "description": "Description under Daily limits.",
+    "kind": "sentence"
+  },
+  "decks.options.suffixCards": {
+    "description": "Unit suffix inside numeric card-limit inputs.",
+    "kind": "label",
+    "maxChars": 10
+  },
+  "decks.options.newPerDayAdaptiveHelp": {
+    "description": "Helper sentence under New cards per day when Adaptive pace is turned on.",
+    "kind": "sentence"
+  },
+  "decks.options.newPerDayHelp": {
+    "description": "Helper sentence under New cards per day when Adaptive pace is off.",
+    "kind": "sentence"
+  },
+  "decks.options.reviewsPerDayHelp": {
+    "description": "Helper sentence under Reviews per day.",
+    "kind": "sentence"
+  },
+  "decks.options.groupOrderTitle": {
+    "description": "Section heading for card ordering and presentation options.",
+    "kind": "heading"
+  },
+  "decks.options.groupOrderDesc": {
+    "description": "Description under the Order group heading.",
+    "kind": "sentence"
+  },
+  "decks.options.newOrderAdded": {
+    "description": "New card order select option introducing cards in creation order.",
+    "kind": "label"
+  },
+  "decks.options.newOrderDeck": {
+    "description": "New card order select option grouping by subdeck then creation order.",
+    "kind": "label"
+  },
+  "decks.options.orderRandom": {
+    "description": "Select option for random new card or review order.",
+    "kind": "label"
+  },
+  "decks.options.newOrderHelp": {
+    "description": "Helper sentence under New card order.",
+    "kind": "sentence"
+  },
+  "decks.options.reviewOrderDue": {
+    "description": "Review order select option sorting by due date.",
+    "kind": "label"
+  },
+  "decks.options.reviewOrderWeakest": {
+    "description": "Review order select option sorting by lowest retrievability first.",
+    "kind": "label"
+  },
+  "decks.options.reviewOrderHelp": {
+    "description": "Helper sentence under Review order.",
+    "kind": "sentence"
+  },
+  "decks.options.newMixSpread": {
+    "description": "New and review mix option interleaving new cards throughout reviews.",
+    "kind": "label"
+  },
+  "decks.options.newMixFirst": {
+    "description": "New and review mix option showing new cards before reviews.",
+    "kind": "label"
+  },
+  "decks.options.newMixLast": {
+    "description": "New and review mix option showing reviews before new cards.",
+    "kind": "label"
+  },
+  "decks.options.newMixHelp": {
+    "description": "Helper sentence under New and review mix.",
+    "kind": "sentence"
+  },
+  "decks.options.modeStudy": {
+    "description": "Deck mode option for standard spaced-repetition study.",
+    "kind": "label"
+  },
+  "decks.options.modeWatch": {
+    "description": "Deck mode option for Watch (tour) mode with example answers and no scheduling.",
+    "kind": "label"
+  },
+  "decks.options.modeHelp": {
+    "description": "Helper sentence under Mode explaining Watch mode.",
+    "kind": "sentence"
+  },
+  "decks.options.burySiblingsHelp": {
+    "description": "Helper sentence under Bury new siblings.",
+    "kind": "sentence"
+  },
+  "decks.options.buryReviewSiblingsHelp": {
+    "description": "Helper sentence under Bury review siblings.",
+    "kind": "sentence"
+  },
+  "decks.options.groupAdaptiveTitle": {
+    "description": "Section heading for Adaptive pace and challenge settings.",
+    "kind": "heading"
+  },
+  "decks.options.groupAdaptiveDesc": {
+    "description": "Description under the Adaptive group heading.",
+    "kind": "sentence"
+  },
+  "decks.options.adaptivePaceHelpFsrs": {
+    "description": "Helper sentence under Adaptive pace when using FSRS.",
+    "kind": "sentence"
+  },
+  "decks.options.adaptivePaceHelpDrill": {
+    "description": "Helper sentence under Adaptive pace when using a non-FSRS (drill) scheduler.",
+    "kind": "sentence"
+  },
+  "decks.options.suffixMinPerDay": {
+    "description": "Unit suffix inside the Time budget numeric input.",
+    "kind": "label",
+    "maxChars": 12
+  },
+  "decks.options.minutesPerDayAria": {
+    "description": "Accessible label for the Time budget input.",
+    "kind": "aria"
+  },
+  "decks.options.minutesPerDayHelp": {
+    "description": "Helper sentence under Time budget.",
+    "kind": "sentence"
+  },
+  "decks.options.newPerDayMinAria": {
+    "description": "Accessible label for the Fewest new cards input.",
+    "kind": "aria"
+  },
+  "decks.options.newPerDayMinHelp": {
+    "description": "Helper sentence under Fewest new cards.",
+    "kind": "sentence"
+  },
+  "decks.options.newPerDayMaxAria": {
+    "description": "Accessible label for the Most new cards input.",
+    "kind": "aria"
+  },
+  "decks.options.newPerDayMaxHelp": {
+    "description": "Helper sentence under Most new cards.",
+    "kind": "sentence"
+  },
+  "decks.options.adaptiveChallengeHelp": {
+    "description": "Helper sentence under Adaptive challenge.",
+    "kind": "sentence"
+  },
+  "decks.options.suffixPercentPass": {
+    "description": "Unit suffix inside the Target success numeric input.",
+    "kind": "label",
+    "maxChars": 12
+  },
+  "decks.options.targetSuccessHelp": {
+    "description": "Helper sentence under Target success when an explicit value is set.",
+    "kind": "sentence"
+  },
+  "decks.options.targetSuccessHelpFollows": {
+    "description": "Helper sentence under Target success when unset (noting it follows desired retention).",
+    "kind": "sentence"
+  },
+  "decks.options.levelsHelp": {
+    "description": "Helper sentence under the Levels textarea.",
+    "kind": "sentence"
+  },
+  "decks.options.suffixPercentStable": {
+    "description": "Unit suffix inside the Open the next level at numeric input.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "decks.options.levelAdvanceAtHelp": {
+    "description": "Helper sentence under Open the next level at.",
+    "kind": "sentence"
+  },
+  "decks.options.levelMixHelp": {
+    "description": "Helper sentence under Next-level share.",
+    "kind": "sentence"
+  },
+  "decks.options.quickChecksHelp": {
+    "description": "Helper sentence under Quick checks per day.",
+    "kind": "sentence"
+  },
+  "decks.options.groupPrereqTitle": {
+    "description": "Section heading for Prerequisites settings.",
+    "kind": "heading"
+  },
+  "decks.options.groupPrereqDesc": {
+    "description": "Description under Prerequisites. Keep needs::<concept> and concept::<concept> tag prefixes intact.",
+    "kind": "sentence"
+  },
+  "decks.options.prereqHelp": {
+    "description": "Helper sentence under Prerequisite order.",
+    "kind": "sentence"
+  },
+  "decks.options.suffixRightInRow": {
+    "description": "Unit suffix inside the Mastery streak numeric input.",
+    "kind": "label",
+    "maxChars": 18
+  },
+  "decks.options.masteryStreakHelp": {
+    "description": "Helper sentence under Mastery streak.",
+    "kind": "sentence"
+  },
+  "decks.options.suffixPercentCards": {
+    "description": "Unit suffix inside the Mastered share numeric input.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "decks.options.masteryShareHelp": {
+    "description": "Helper sentence under Mastered share.",
+    "kind": "sentence"
+  },
+  "decks.options.suffixConcepts": {
+    "description": "Unit suffix inside the Concepts at once numeric input.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "decks.options.conceptsInProgressHelp": {
+    "description": "Helper sentence under Concepts at once.",
+    "kind": "sentence"
+  },
+  "decks.options.implicitReviewsHelp": {
+    "description": "Helper sentence under Implicit reviews.",
+    "kind": "sentence"
+  },
+  "decks.options.groupExamTitle": {
+    "description": "Section heading for Exam deadline settings.",
+    "kind": "heading"
+  },
+  "decks.options.groupExamDesc": {
+    "description": "Description under the Exam group heading.",
+    "kind": "sentence"
+  },
+  "decks.options.clear": {
+    "description": "Button clearing the configured exam deadline.",
+    "kind": "button",
+    "maxChars": 12
+  },
+  "decks.options.deadlinePassed": {
+    "description": "Status line under Exam deadline when the configured date is already in the past.",
+    "kind": "status",
+    "vars": {
+      "date": "Locale-formatted deadline date and time"
+    }
+  },
+  "decks.options.noDeadlineHelp": {
+    "description": "Helper text under Exam deadline when no deadline is set.",
+    "kind": "sentence"
+  },
+  "decks.options.suffixHours": {
+    "description": "Unit suffix inside the Deadline margin numeric input.",
+    "kind": "label",
+    "maxChars": 10
+  },
+  "decks.options.deadlineMarginAria": {
+    "description": "Accessible label for the Deadline margin input.",
+    "kind": "aria"
+  },
+  "decks.options.deadlineMarginHelp": {
+    "description": "Helper sentence under Deadline margin.",
+    "kind": "sentence"
+  },
+  "decks.options.groupGradingTitle": {
+    "description": "Section heading for auto-rating and grading threshold settings.",
+    "kind": "heading"
+  },
+  "decks.options.groupGradingDesc": {
+    "description": "Description under the Grading group heading.",
+    "kind": "sentence"
+  },
+  "decks.options.goodAtOrAbove": {
+    "description": "Sub-label above the Good score threshold percentage input.",
+    "kind": "label"
+  },
+  "decks.options.goodThresholdAria": {
+    "description": "Accessible label for the Good threshold percentage input.",
+    "kind": "aria"
+  },
+  "decks.options.hardAtOrAbove": {
+    "description": "Sub-label above the Hard score threshold percentage input.",
+    "kind": "label"
+  },
+  "decks.options.hardThresholdAria": {
+    "description": "Accessible label for the Hard threshold percentage input.",
+    "kind": "aria"
+  },
+  "decks.options.hardAboveGoodError": {
+    "description": "Validation error shown when the Hard score threshold is set higher than Good.",
+    "kind": "sentence"
+  },
+  "decks.options.autoRateHelp": {
+    "description": "Helper sentence under Auto-rating thresholds explaining Again and AI verdict mapping.",
+    "kind": "sentence"
+  },
+  "decks.options.autoApplyHelp": {
+    "description": "Helper sentence under Apply suggested rating.",
+    "kind": "sentence"
+  },
+  "decks.options.unsavedChanges": {
+    "description": "Count of unsaved option edits in the sticky save bar at the bottom of Deck Options.",
+    "kind": "status",
+    "vars": {
+      "n": "Locale-formatted count of unsaved changes"
+    }
+  },
+  "decks.options.discard": {
+    "description": "Button in the sticky save bar discarding all unsaved option changes.",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "decks.options.saveToPreset": {
+    "description": "Button saving modified options into the attached shared preset.",
+    "kind": "button",
+    "maxChars": 20
+  },
+  "decks.options.saveToDeck": {
+    "description": "Primary button saving modified options as overrides on this deck only.",
+    "kind": "button",
+    "maxChars": 22
+  },
+  "decks.options.deletePresetTitle": {
+    "description": "Confirmation dialog title when deleting a preset.",
+    "kind": "dialog",
+    "vars": {
+      "name": "Preset name"
+    }
+  },
+  "decks.options.deletePresetInUse": {
+    "description": "Dialog description explaining that a preset cannot be deleted while decks still use it.",
+    "kind": "sentence",
+    "vars": {
+      "n": "Locale-formatted count of decks using the preset",
+      "decks": "Comma-separated list of deck names"
+    }
+  },
+  "decks.options.deletePresetUnused": {
+    "description": "Dialog description when deleting a preset that no deck currently uses.",
+    "kind": "sentence"
+  },
+  "decks.options.saveToPresetTitle": {
+    "description": "Confirmation dialog title before saving changes to a shared preset.",
+    "kind": "dialog",
+    "vars": {
+      "name": "Preset name"
+    }
+  },
+  "decks.options.saveToPresetOnlyThis": {
+    "description": "Save-to-preset confirmation body when only the current deck uses the preset and has no colliding overrides.",
+    "kind": "sentence"
+  },
+  "decks.options.saveToPresetOnlyThisOverride": {
+    "description": "Save-to-preset confirmation body when only the current deck uses the preset and its own overrides will be cleared.",
+    "kind": "sentence",
+    "vars": {
+      "fields": "Comma-separated list of lowercase setting names"
+    }
+  },
+  "decks.options.saveToPresetMany": {
+    "description": "Save-to-preset confirmation body when multiple decks share the preset.",
+    "kind": "sentence",
+    "vars": {
+      "n": "Locale-formatted count of affected decks",
+      "decks": "Comma-separated list of short deck names"
+    }
+  },
+  "decks.options.saveToPresetManyOverride": {
+    "description": "Save-to-preset confirmation body when multiple decks share the preset and colliding deck overrides will be cleared.",
+    "kind": "sentence",
+    "vars": {
+      "n": "Locale-formatted count of affected decks",
+      "decks": "Comma-separated list of short deck names",
+      "fields": "Comma-separated list of lowercase setting names"
+    }
+  },
+  "decks.options.typeSchedulerEntry": {
+    "description": "One entry in the list of card types that choose their own scheduler.",
+    "kind": "label",
+    "vars": {
+      "name": "Card type name",
+      "n": "Locale-formatted card count",
+      "scheduler": "Scheduler name"
+    }
+  },
+  "decks.options.typeSchedulersUnset": {
+    "description": "Note under Scheduler explaining which card types currently follow their own scheduler.",
+    "kind": "sentence",
+    "vars": {
+      "list": "Formatted list of card types and their schedulers"
+    }
+  },
+  "decks.options.typeSchedulersPin": {
+    "description": "Inline action button pinning the deck's scheduler over card-type schedulers.",
+    "kind": "button",
+    "vars": {
+      "scheduler": "Name of the deck's resolved scheduler"
+    }
+  },
+  "decks.options.typeSchedulersPinned": {
+    "description": "Note under Scheduler when an explicit deck scheduler overrides card types' own schedulers.",
+    "kind": "sentence",
+    "vars": {
+      "list": "Comma-separated list of card type names with their default schedulers"
+    }
+  },
+  "decks.options.editedNotSaved": {
+    "description": "Warning pill badge next to an option that has unsaved edits in the draft.",
+    "kind": "badge",
+    "maxChars": 20
+  },
+  "decks.options.resetToInherited": {
+    "description": "Small inline button clearing a deck-level override on a single option.",
+    "kind": "button",
+    "maxChars": 22
+  },
+  "decks.options.noOwnLimitPlaceholder": {
+    "description": "Placeholder in a per-face daily new-card input when no separate limit is set.",
+    "kind": "placeholder"
+  },
+  "decks.options.weightsInvalidJson": {
+    "description": "Validation error when the FSRS weights textarea does not contain valid JSON.",
+    "kind": "sentence"
+  },
+  "decks.options.weightsNotNumbers": {
+    "description": "Validation error when the parsed FSRS weights JSON is not an array of finite numbers.",
+    "kind": "sentence"
+  },
+  "decks.options.weightsWrongLength": {
+    "description": "Validation error when the FSRS-6 weights array does not contain exactly 21 numbers.",
+    "kind": "sentence",
+    "vars": {
+      "n": "Locale-formatted number of weights actually provided"
+    }
+  },
+  "decks.options.weightsHeading": {
+    "description": "Collapsible section heading for advanced FSRS-6 weight parameters.",
+    "kind": "heading"
+  },
+  "decks.options.weightsCustom": {
+    "description": "Collapsed summary indicator when custom FSRS weights are active.",
+    "kind": "status",
+    "maxChars": 16
+  },
+  "decks.options.weightsDefaults": {
+    "description": "Collapsed summary indicator when default FSRS-6 weights are in use.",
+    "kind": "status",
+    "maxChars": 20
+  },
+  "decks.options.weightsHelp": {
+    "description": "Explanation of the 21 FSRS-6 memory model parameters.",
+    "kind": "sentence"
+  },
+  "decks.options.weightsTextareaAria": {
+    "description": "Accessible label for the FSRS weights JSON array textarea.",
+    "kind": "aria"
+  },
+  "decks.options.apply": {
+    "description": "Button validating and applying edited FSRS weights into the draft.",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "decks.options.useFsrsDefaults": {
+    "description": "Button resetting the FSRS weights draft back to published FSRS-6 defaults.",
+    "kind": "button",
+    "maxChars": 24
+  },
+  "decks.options.copy": {
+    "description": "Button copying the FSRS weights JSON array to the clipboard.",
+    "kind": "button",
+    "maxChars": 12
+  },
+  "decks.options.optimize": {
+    "description": "Heading and button label for running the FSRS weight optimizer.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "decks.options.optimizing": {
+    "description": "Button label while the FSRS optimizer is running.",
+    "kind": "status",
+    "maxChars": 18
+  },
+  "decks.options.optimizeHelp": {
+    "description": "Description explaining how the FSRS weight optimizer fits review history.",
+    "kind": "sentence"
+  },
+  "decks.options.optimizeSummary": {
+    "description": "Summary sentence in the FSRS optimizer report (e.g. '1,200 reviews of 350 cards in 2 decks.').",
+    "kind": "sentence",
+    "vars": {
+      "reviews": "Pluralized review count string",
+      "cards": "Pluralized card count string",
+      "decks": "Pluralized deck count string"
+    }
+  },
+  "decks.options.logLoss": {
+    "description": "Statistical metric label 'Log loss' in the FSRS optimizer report.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "decks.options.rmse": {
+    "description": "Statistical metric label 'RMSE' (root mean square error) in the FSRS optimizer report.",
+    "kind": "label",
+    "maxChars": 10
+  },
+  "decks.options.useTheseWeights": {
+    "description": "Primary button in the optimizer report adopting the newly fitted FSRS weights.",
+    "kind": "button",
+    "maxChars": 24
+  },
+  "decks.options.keepCurrentWeights": {
+    "description": "Message in the optimizer report when the existing weights already fit at least as well.",
+    "kind": "sentence"
+  },
+  "decks.options.newPresetTitle": {
+    "description": "Dialog title when creating a new preset.",
+    "kind": "dialog"
+  },
+  "decks.options.newPresetDesc": {
+    "description": "Dialog description when creating a new preset from the deck's current settings.",
+    "kind": "sentence"
+  },
+  "decks.options.renamePresetDesc": {
+    "description": "Dialog description when renaming an existing preset.",
+    "kind": "sentence"
+  },
+  "decks.options.presetNamePlaceholder": {
+    "description": "Placeholder in the preset name input inside PresetNameDialog.",
+    "kind": "placeholder",
+    "maxChars": 20
+  },
+  "decks.options.presetIdLabel": {
+    "description": "Helper line showing the generated slug identifier for a new preset (e.g. 'id: exam-prep').",
+    "kind": "label",
+    "vars": {
+      "id": "Generated lowercase slug identifier"
+    }
   }
 }

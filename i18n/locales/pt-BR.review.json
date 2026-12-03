@@ -1,8 +1,4 @@
 {
-  "card.match.help": {
-    "review": true,
-    "reason": "Confirmar se “item” deve ser usado para cada elemento de um par sem confundir com item de estudo."
-  },
   "study.drill.backRelative": {
     "review": true,
     "reason": "Verificar na tela se “volta {when}” combina naturalmente com todos os valores de tempo relativo."
@@ -575,10 +571,6 @@
     "review": true,
     "reason": "Conferir que o reinício retorna os cards a novos e mantém revisões no Histórico."
   },
-  "editor.builtinType.cloze.description": {
-    "review": true,
-    "reason": "Os exemplos de sintaxe {{answer}}, {{80|eighty}} e {{answer::hint}} foram preservados literalmente."
-  },
   "notes.drag.movedOneInside": {
     "review": true,
     "reason": "Conferir a mensagem de movimentação para dentro de outra página."
@@ -586,14 +578,6 @@
   "editor.bulk.deleteDesc": {
     "review": true,
     "reason": "Conferir a distinção entre excluir com histórico e arquivar preservando o histórico."
-  },
-  "editor.builtinType.math.description": {
-    "review": true,
-    "reason": "Conferir a renderização e preservação dos exemplos literais de LaTeX e equivalência."
-  },
-  "editor.builtinType.occlusion.description": {
-    "review": true,
-    "reason": "Conferir como caixas sem rótulo são apresentadas e autoavaliadas."
   },
   "editor.fields.generatorDesc": {
     "review": true,
@@ -690,5 +674,13 @@
   "editor.types.deleteFolderDescEmpty": {
     "review": true,
     "reason": "O original diz que nada mais muda quando não há tipos, mas subpastas vazias também são excluídas; revisar a mensagem em inglês."
+  },
+  "editor.typeDetail.oneCardPerItem": {
+    "review": true,
+    "reason": "A tela usa este texto quando há uma face padrão, mesmo se facesWhen gerar vários cards por item; o tipo de oclusão é um exemplo. Revisar a lógica e o texto original."
+  },
+  "editor.typeDetail.checkedBy.script": {
+    "review": true,
+    "reason": "A descrição geral do avaliador por script também aparece para oclusão sem rótulo, que usa autoavaliação. Revisar como a tela apresenta essa exceção no original."
   }
 }

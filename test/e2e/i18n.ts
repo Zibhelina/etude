@@ -98,6 +98,13 @@ try {
   const switcher = page.locator("[data-minimi-chat] [data-agent-switcher]").first();
   await switcher.waitFor();
   assert.match(await switcher.getAttribute("aria-label") ?? "", /^\[/, "agent switcher is accessible in the active locale");
+  const effort = page.locator("[data-minimi-chat] [data-agent-control=effort]");
+  await effort.waitFor();
+  assert.match(await effort.innerText(), /^\[/, "model reasoning effort follows the active locale");
+  await effort.click();
+  const effortMenu = page.locator("[data-agent-control-list=effort]");
+  await effortMenu.waitFor();
+  assert.match(await effortMenu.innerText(), /\[/, "reasoning effort choices are localized");
   await page.keyboard.press("Escape");
 
   // The sample collection includes a built-in Basic card; its type label must

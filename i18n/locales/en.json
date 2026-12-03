@@ -6442,5 +6442,11 @@
   "settings.plugins.bundled.pomodoroDescription": "A focus timer that floats over every screen, folds into a pill, chimes when a phase ends, and adds {shortcut} commands.",
   "desktop.startup.webNotBuilt": "The web app isn't built yet. Run {command} in {root}, then try again.",
   "desktop.startup.engineExited": "the engine stopped (exit code {code})",
-  "desktop.startup.engineTimeout": "the engine didn't answer within 30 seconds"
+  "desktop.startup.engineTimeout": "the engine didn't answer within 30 seconds",
+  "agent.control.effort.name": "Reasoning effort",
+  "agent.control.effort.default": "default",
+  "agent.control.effort.minimal": "minimal",
+  "agent.control.effort.low": "low",
+  "agent.control.effort.medium": "medium",
+  "agent.control.effort.high": "high"
 }

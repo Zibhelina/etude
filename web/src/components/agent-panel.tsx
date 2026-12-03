@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ControlPicker, ContextRing, PermissionPicker, PILL, type SessionFacts } from "@/components/agent-controls";
+import { localizedModelControl } from "@/lib/agent-control-labels";
 import { ArrowUp, ChevronLeft, ChevronsRight, CornerUpRight, Loader2, Menu, Plus, Square, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -1505,7 +1506,7 @@ export function Composer({ chat, phone, compact = false, below = false, onDelete
             <AgentSwitcher current={profile} onPick={pickProfile} disabled={busy} avatar={false} compact={(phone || compact) && controls.filter(pill).length > 1} className={PILL} />
             {showModel && <ModelPicker models={models} value={model} onPick={pickModel} className={PILL} onReload={reloadModels} />}
             {controls.filter(pill).map((c) => (
-              <ControlPicker key={c.id} control={c} onPick={(v) => pickControl(c.id, v)} disabled={busy} onReload={c.category === "model" ? reloadControls : undefined} />
+              <ControlPicker key={c.id} control={localizedModelControl(c, external, t)} onPick={(v) => pickControl(c.id, v)} disabled={busy} onReload={c.category === "model" ? reloadControls : undefined} />
             ))}
             <div className="min-w-0 flex-1" />
             <PermissionPicker external={external ? profile.name : undefined} />

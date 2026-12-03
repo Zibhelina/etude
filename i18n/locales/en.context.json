@@ -26613,5 +26613,35 @@
     "description": "Desktop startup error when the local engine does not respond before the startup timeout.",
     "kind": "error",
     "vars": {}
+  },
+  "agent.control.effort.name": {
+    "description": "Name of the model reasoning-effort picker in the Ask agent composer.",
+    "kind": "label",
+    "vars": {}
+  },
+  "agent.control.effort.default": {
+    "description": "Choice in the model reasoning-effort picker in the Ask agent composer; the value sent to the model stays unchanged.",
+    "kind": "menu",
+    "vars": {}
+  },
+  "agent.control.effort.minimal": {
+    "description": "Choice in the model reasoning-effort picker in the Ask agent composer; the value sent to the model stays unchanged.",
+    "kind": "menu",
+    "vars": {}
+  },
+  "agent.control.effort.low": {
+    "description": "Choice in the model reasoning-effort picker in the Ask agent composer; the value sent to the model stays unchanged.",
+    "kind": "menu",
+    "vars": {}
+  },
+  "agent.control.effort.medium": {
+    "description": "Choice in the model reasoning-effort picker in the Ask agent composer; the value sent to the model stays unchanged.",
+    "kind": "menu",
+    "vars": {}
+  },
+  "agent.control.effort.high": {
+    "description": "Choice in the model reasoning-effort picker in the Ask agent composer; the value sent to the model stays unchanged.",
+    "kind": "menu",
+    "vars": {}
   }
 }

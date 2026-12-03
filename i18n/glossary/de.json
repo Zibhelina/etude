@@ -1,0 +1,334 @@
+{
+  "locale": "de",
+  "status": "proposto; aguardando aprovação de Victor",
+  "source": {
+    "name": "Anki core i18n de",
+    "repository": "https://github.com/ankitects/anki-core-i18n",
+    "revision": "961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8"
+  },
+  "terms": [
+    {
+      "source_term": "deck",
+      "proposed": "Stapel",
+      "reason": "Agrupamento de cartões.",
+      "anki_comparison": "segue",
+      "anki_value": "Stapel",
+      "anki_key": "decks-deck",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/de/decks.ftl"
+    },
+    {
+      "source_term": "card",
+      "proposed": "Karte",
+      "reason": "Unidade estudada; a fonte alemã está no plural.",
+      "anki_comparison": "segue ou aproxima por flexão e contexto",
+      "anki_value": "Karten",
+      "anki_key": "browsing-cards",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/de/browsing.ftl"
+    },
+    {
+      "source_term": "item",
+      "proposed": "Eintrag",
+      "reason": "Proposta para o registro de campos que gera cartões; não há equivalência direta verificada no Anki.",
+      "anki_comparison": "não verificado ou não equivalente",
+      "anki_source": null
+    },
+    {
+      "source_term": "note (Notes)",
+      "proposed": "Seite",
+      "reason": "Proposta para uma página do Etude Notes; Anki usa Notiz para um conceito mais próximo do item que gera cartões. Evita confundir os dois.",
+      "anki_comparison": "diverge por diferença de conceito",
+      "anki_value": "Notizen",
+      "anki_key": "browsing-notes",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/de/browsing.ftl"
+    },
+    {
+      "source_term": "review",
+      "proposed": "Wiederholung",
+      "reason": "Para o ato ou o estado use Wiederholung; como verbo, wiederholen. O Anki usa a forma plural Wiederholungen.",
+      "anki_comparison": "segue por flexão",
+      "anki_value": "Wiederholungen",
+      "anki_key": "scheduling-reviews",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/de/scheduling.ftl"
+    },
+    {
+      "source_term": "due",
+      "proposed": "Fällig",
+      "reason": "Cartões programados para revisão; conferir se o rótulo também se aplica a datas futuras.",
+      "anki_comparison": "segue",
+      "anki_value": "Fällig",
+      "anki_key": "decks-review-header",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/de/decks.ftl"
+    },
+    {
+      "source_term": "overdue",
+      "proposed": "Überfällig",
+      "anki_comparison": "segue",
+      "reason": "Indica algo cujo prazo de revisão passou.",
+      "anki_key": "browsing-sidebar-overdue",
+      "anki_value": "Überfällig",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/de/browsing.ftl"
+    },
+    {
+      "source_term": "new",
+      "proposed": "Neu",
+      "reason": "Estado de um cartão ainda não estudado; fonte traz expressão completa.",
+      "anki_comparison": "segue ou aproxima por flexão e contexto",
+      "anki_value": "Neue Karten",
+      "anki_key": "scheduling-new-cards",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/de/scheduling.ftl"
+    },
+    {
+      "source_term": "learning",
+      "proposed": "Lernen",
+      "reason": "Estado de aprendizado.",
+      "anki_comparison": "segue ou aproxima por flexão e contexto",
+      "anki_value": "Lernen",
+      "anki_key": "scheduling-learning",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/de/scheduling.ftl"
+    },
+    {
+      "source_term": "relearning",
+      "proposed": "Wiedererlernen",
+      "reason": "Estado após esquecimento; fonte trata das etapas de reaprendizado.",
+      "anki_comparison": "segue ou aproxima por flexão e contexto",
+      "anki_value": "Lernstufen für das Wiedererlernen",
+      "anki_key": "deck-config-relearning-steps",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/de/deck-config.ftl"
+    },
+    {
+      "source_term": "lapse",
+      "proposed": "Fehlversuch",
+      "reason": "Esquecimento de cartão em revisão; fonte trata da contagem.",
+      "anki_comparison": "segue ou aproxima por flexão e contexto",
+      "anki_value": "Fehlversuche",
+      "anki_key": "card-stats-lapse-count",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/de/card-stats.ftl"
+    },
+    {
+      "source_term": "leech",
+      "proposed": "Lernbremse",
+      "reason": "Cartão sinalizado por esquecimentos recorrentes, distinto da nota Hard; validar conforme critérios exatos do Etude.",
+      "anki_comparison": "segue",
+      "anki_value": "Lernbremse",
+      "anki_key": "browsing-leech",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/de/browsing.ftl"
+    },
+    {
+      "source_term": "bury",
+      "proposed": "Bis morgen aufschieben",
+      "reason": "Ocultar temporariamente, geralmente até amanhã; não confundir com suspensão.",
+      "anki_comparison": "segue",
+      "anki_value": "Bis morgen aufschieben",
+      "anki_key": "studying-bury",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/de/studying.ftl"
+    },
+    {
+      "source_term": "suspend",
+      "proposed": "Dauerhaft ausschließen",
+      "reason": "Excluir da revisão até reativação; não confundir com ocultação temporária.",
+      "anki_comparison": "segue",
+      "anki_value": "Dauerhaft ausschließen",
+      "anki_key": "studying-suspend",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/de/studying.ftl"
+    },
+    {
+      "source_term": "ease",
+      "proposed": "Leichtigkeitsgrad",
+      "reason": "Multiplicador legado, distinto da dificuldade do FSRS.",
+      "anki_comparison": "segue",
+      "anki_value": "Leichtigkeitsgrad",
+      "anki_key": "card-stats-ease",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/de/card-stats.ftl"
+    },
+    {
+      "source_term": "interval",
+      "proposed": "Intervall",
+      "reason": "Intervalo entre revisões.",
+      "anki_comparison": "segue",
+      "anki_value": "Intervall",
+      "anki_key": "card-stats-interval",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/de/card-stats.ftl"
+    },
+    {
+      "source_term": "stability",
+      "proposed": "Stabilität",
+      "reason": "Métrica FSRS de estabilidade da memória.",
+      "anki_comparison": "segue",
+      "anki_value": "Stabilität",
+      "anki_key": "card-stats-fsrs-stability",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/de/card-stats.ftl"
+    },
+    {
+      "source_term": "difficulty",
+      "proposed": "Schwierigkeitsgrad",
+      "reason": "Métrica FSRS, distinta da nota Hard.",
+      "anki_comparison": "segue",
+      "anki_value": "Schwierigkeitsgrad",
+      "anki_key": "card-stats-fsrs-difficulty",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/de/card-stats.ftl"
+    },
+    {
+      "source_term": "retrievability",
+      "proposed": "Abrufbarkeit",
+      "reason": "Probabilidade estimada de lembrar; explicação recomendada.",
+      "anki_comparison": "segue",
+      "anki_value": "Abrufbarkeit",
+      "anki_key": "card-stats-fsrs-retrievability",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/de/card-stats.ftl"
+    },
+    {
+      "source_term": "desired retention",
+      "proposed": "Gewünschte Erinnerungsquote",
+      "reason": "Meta de retenção do FSRS.",
+      "anki_comparison": "segue",
+      "anki_value": "Gewünschte Erinnerungsquote",
+      "anki_key": "card-stats-fsrs-forgetting-curve-desired-retention",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/de/card-stats.ftl"
+    },
+    {
+      "source_term": "deadline",
+      "proposed": "Frist",
+      "reason": "Prazo do Etude; equivalente Anki não verificado.",
+      "anki_comparison": "não verificado ou não equivalente",
+      "anki_source": null
+    },
+    {
+      "source_term": "Again",
+      "proposed": "Nochmal",
+      "reason": "Nota de resposta.",
+      "anki_comparison": "segue",
+      "anki_value": "Nochmal",
+      "anki_key": "studying-again",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/de/studying.ftl"
+    },
+    {
+      "source_term": "Hard",
+      "proposed": "Schwer",
+      "reason": "Nota de resposta.",
+      "anki_comparison": "segue",
+      "anki_value": "Schwer",
+      "anki_key": "studying-hard",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/de/studying.ftl"
+    },
+    {
+      "source_term": "Good",
+      "proposed": "Gut",
+      "reason": "Nota de resposta.",
+      "anki_comparison": "segue",
+      "anki_value": "Gut",
+      "anki_key": "studying-good",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/de/studying.ftl"
+    },
+    {
+      "source_term": "Easy",
+      "proposed": "Einfach",
+      "reason": "Nota de resposta.",
+      "anki_comparison": "segue",
+      "anki_value": "Einfach",
+      "anki_key": "studying-easy",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/de/studying.ftl"
+    },
+    {
+      "source_term": "field",
+      "proposed": "Feld",
+      "reason": "Campo nomeado; fonte alemã está no plural.",
+      "anki_comparison": "segue ou aproxima por flexão e contexto",
+      "anki_value": "Felder",
+      "anki_key": "editing-fields",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/de/editing.ftl"
+    },
+    {
+      "source_term": "card type",
+      "proposed": "Kartentyp",
+      "reason": "Termo próximo; Anki e Etude organizam tipos e modelos de maneira diferente.",
+      "anki_comparison": "forma próxima; conceito ou uso distinto",
+      "anki_value": "Kartentyp:",
+      "anki_key": "card-templates-card-type",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/de/card-templates.ftl"
+    },
+    {
+      "source_term": "template",
+      "proposed": "Vorlage",
+      "reason": "Modelo de apresentação, não traduzir sintaxe de código.",
+      "anki_comparison": "segue",
+      "anki_value": "Vorlage",
+      "anki_key": "card-templates-template-box",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/de/card-templates.ftl"
+    },
+    {
+      "source_term": "cloze",
+      "proposed": "Lückentext",
+      "reason": "Exercício com trecho oculto; sintaxe de código permanece intacta.",
+      "anki_comparison": "segue ou aproxima por flexão e contexto",
+      "anki_value": "Lückentext { $val }",
+      "anki_key": "card-templates-cloze",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/de/card-templates.ftl"
+    },
+    {
+      "source_term": "occlusion",
+      "proposed": "Bildverdeckung",
+      "reason": "Oclusão de imagem.",
+      "anki_comparison": "segue",
+      "anki_value": "Bildverdeckung",
+      "anki_key": "notetypes-image-occlusion-name",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/de/notetypes.ftl"
+    },
+    {
+      "source_term": "sync",
+      "proposed": "Synchronisierung",
+      "reason": "Ação ou processo; preservar Etude Sync como marca.",
+      "anki_comparison": "segue",
+      "anki_value": "Synchronisierung",
+      "anki_key": "preferences-tab-synchronisation",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/de/preferences.ftl"
+    },
+    {
+      "source_term": "Market",
+      "proposed": "Market",
+      "reason": "Nome de produto; não traduzir.",
+      "anki_comparison": "não verificado ou não equivalente",
+      "anki_source": null
+    },
+    {
+      "source_term": "collection",
+      "proposed": "Sammlung",
+      "anki_comparison": "segue",
+      "reason": "Coleção de dados de estudo.",
+      "anki_key": "statistics-range-collection",
+      "anki_value": "Sammlung",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/de/statistics.ftl"
+    },
+    {
+      "source_term": "tag",
+      "proposed": "Schlagwort",
+      "anki_comparison": "segue",
+      "reason": "Marcador de organização ou pesquisa.",
+      "anki_key": "actions-rename-tag",
+      "anki_value": "Schlagwort umbenennen",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/de/actions.ftl"
+    },
+    {
+      "source_term": "preset",
+      "proposed": "Voreinstellung",
+      "reason": "O Anki usa Stapelprofil em estatísticas; a proposta é mais geral porque as configurações reutilizáveis do Etude podem não se limitar a um Stapel.",
+      "anki_comparison": "diverge por escopo",
+      "anki_value": "Stapelprofil",
+      "anki_key": "card-stats-preset",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/de/card-stats.ftl"
+    },
+    {
+      "source_term": "archive",
+      "proposed": "archivieren",
+      "anki_comparison": "sem equivalente verificado",
+      "reason": "Ação do Etude para guardar conteúdo fora da lista principal; equivalente Anki não verificado.",
+      "anki_source": null
+    },
+    {
+      "source_term": "feedback",
+      "proposed": "Rückmeldung",
+      "anki_comparison": "sem equivalente verificado",
+      "reason": "Proposta para retorno sobre uma resposta; em cada contexto conferir se comentário, avaliação ou retorno descreve melhor.",
+      "anki_source": null
+    }
+  ]
+}

@@ -353,7 +353,7 @@
   },
   "settings.onboarding.classic_flashcards_you_flip_746b10": {
     "review": true,
-    "reason": "Conferir a afirmação sobre dados permanecerem no aparelho no fluxo sem IA."
+    "reason": "A opção desativa a correção por IA, mas Sync e outros serviços continuam disponíveis; o português não promete que nenhum dado saia do aparelho. Revisar o original."
   },
   "settings.onboarding.grading_counts_toward_your_3ae9b9": {
     "review": true,
@@ -361,7 +361,7 @@
   },
   "settings.onboarding.aiWhatItSees": {
     "review": true,
-    "reason": "Conferir os dados enviados diretamente aos serviços e a retirada do consentimento na configuração inicial."
+    "reason": "A configuração também oferece OpenAI, além de ChatGPT, OpenRouter e servidor próprio; o português a inclui. Revisar a lista original e conferir o fluxo nativo."
   },
   "settings.onboarding.aiConsentHosted": {
     "review": true,
@@ -393,7 +393,7 @@
   },
   "settings.onboarding.routerStepCredit": {
     "review": true,
-    "reason": "Conferir o valor e a explicação de cobrança por uso no fluxo de configuração."
+    "reason": "O assistente também pode usar OpenRouter, além da correção. O português descreve uso em solicitações de IA e não presume depósito mínimo; conferir os termos atuais do provedor e o original."
   },
   "settings.plugins.permission.read.cards": {
     "review": true,

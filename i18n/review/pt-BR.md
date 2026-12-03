@@ -124,3 +124,5 @@ Os diálogos de recomeçar e excluir foram conferidos em desktop e celular com c
 As notificações ao mover e alterar etiquetas também contam items, não cards. Ações com uma coleção temporária confirmaram as mensagens em desktop e celular; os originais permanecem sinalizados.
 
 Na tela inicial do assistente, o deck destacado tem a maior contagem de cards para estudar, mas pode empatar ou ter menos da metade do total. O português não presume maioria; o cenário de 3, 2 e 2 cards foi conferido no celular com dados temporários. O original permanece sinalizado.
+
+Na configuração inicial, a opção sem correção por IA não promete que dados nunca saem do aparelho, pois Sync continua disponível. A explicação dos provedores inclui OpenAI, e a instrução de créditos do OpenRouter contempla solicitações do assistente. Os textos originais, os termos atuais do provedor e o fluxo nativo continuam sinalizados.

@@ -24131,7 +24131,10 @@
   },
   "settings.plugins.installedToastDetail": {
     "description": "Settings interface: settings.plugins.installedToastDetail.",
-    "kind": "label"
+    "kind": "label",
+    "vars": {
+      "shortcut": "The Ctrl/⌘K keyboard shortcut; do not translate it."
+    }
   },
   "settings.plugins.empty": {
     "description": "Settings interface: settings.plugins.empty.",
@@ -26504,5 +26507,91 @@
     "description": "Accessible label of the Markdown answer editor inside a card; Markdown is the name of the formatting language.",
     "kind": "aria-label",
     "vars": {}
+  },
+  "settings.plugins.permission.ui.commands": {
+    "description": "Permission description for plugin capability ui.commands, shown before installation and in the installed plugin permissions list. The capability identifier is shown separately.",
+    "kind": "label",
+    "vars": {
+      "shortcut": "The Ctrl/⌘K keyboard shortcut; do not translate it."
+    }
+  },
+  "settings.plugins.permission.ui.floating": {
+    "description": "Permission description for plugin capability ui.floating, shown before installation and in the installed plugin permissions list. The capability identifier is shown separately.",
+    "kind": "label",
+    "vars": {}
+  },
+  "settings.plugins.permission.ui.sidebar": {
+    "description": "Permission description for plugin capability ui.sidebar, shown before installation and in the installed plugin permissions list. The capability identifier is shown separately.",
+    "kind": "label",
+    "vars": {}
+  },
+  "settings.plugins.permission.ui.tab": {
+    "description": "Permission description for plugin capability ui.tab, shown before installation and in the installed plugin permissions list. The capability identifier is shown separately.",
+    "kind": "label",
+    "vars": {}
+  },
+  "settings.plugins.permission.ui.block": {
+    "description": "Permission description for plugin capability ui.block, shown before installation and in the installed plugin permissions list. The capability identifier is shown separately.",
+    "kind": "label",
+    "vars": {}
+  },
+  "settings.plugins.permission.storage": {
+    "description": "Permission description for plugin capability storage, shown before installation and in the installed plugin permissions list. The capability identifier is shown separately.",
+    "kind": "label",
+    "vars": {}
+  },
+  "settings.plugins.permission.notify": {
+    "description": "Permission description for plugin capability notify, shown before installation and in the installed plugin permissions list. The capability identifier is shown separately.",
+    "kind": "label",
+    "vars": {}
+  },
+  "settings.plugins.permission.read.decks": {
+    "description": "Permission description for plugin capability read.decks, shown before installation and in the installed plugin permissions list. The capability identifier is shown separately.",
+    "kind": "label",
+    "vars": {}
+  },
+  "settings.plugins.permission.read.cards": {
+    "description": "Permission description for plugin capability read.cards, shown before installation and in the installed plugin permissions list. The capability identifier is shown separately.",
+    "kind": "label",
+    "vars": {}
+  },
+  "settings.plugins.permission.read.reviews": {
+    "description": "Permission description for plugin capability read.reviews, shown before installation and in the installed plugin permissions list. The capability identifier is shown separately.",
+    "kind": "label",
+    "vars": {}
+  },
+  "settings.plugins.permission.read.notes": {
+    "description": "Permission description for plugin capability read.notes, shown before installation and in the installed plugin permissions list. The capability identifier is shown separately.",
+    "kind": "label",
+    "vars": {}
+  },
+  "settings.plugins.permission.write.cards": {
+    "description": "Permission description for plugin capability write.cards, shown before installation and in the installed plugin permissions list. The capability identifier is shown separately.",
+    "kind": "label",
+    "vars": {}
+  },
+  "settings.plugins.permission.write.notes": {
+    "description": "Permission description for plugin capability write.notes, shown before installation and in the installed plugin permissions list. The capability identifier is shown separately.",
+    "kind": "label",
+    "vars": {}
+  },
+  "settings.plugins.permission.events.review": {
+    "description": "Permission description for plugin capability events.review, shown before installation and in the installed plugin permissions list. The capability identifier is shown separately.",
+    "kind": "label",
+    "vars": {}
+  },
+  "settings.plugins.permission.network": {
+    "description": "Plugin permission description for network access restricted to one HTTPS host; the capability identifier is shown separately.",
+    "kind": "label",
+    "vars": {
+      "host": "Allowed hostname, for example example.com; do not translate it."
+    }
+  },
+  "settings.plugins.bundled.pomodoroDescription": {
+    "description": "Description of the unmodified Pomodoro example bundled with Etude, shown in Settings. Preserve the Ctrl/⌘K shortcut.",
+    "kind": "sentence",
+    "vars": {
+      "shortcut": "The Ctrl/⌘K keyboard shortcut; do not translate it."
+    }
   }
 }

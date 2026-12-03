@@ -52,6 +52,13 @@ try {
   await page.locator('[data-group="privacy"]').waitFor();
   assert.equal(await page.locator("html").getAttribute("data-pseudo"), "1");
   assert.match(await page.locator('[data-group="privacy"]').innerText(), /\[/);
+  const pluginSection = page.locator('[data-group="plugins"]');
+  await pluginSection.waitFor();
+  await page.waitForFunction(() => document.querySelector('[data-group="plugins"]')?.textContent?.includes("Pomodoro"));
+  const pluginText = await pluginSection.innerText();
+  assert.ok(pluginText.includes("Pomodoro"));
+  assert.ok(!pluginText.includes("A focus timer that floats over every screen"), "bundled example description is localized");
+  assert.ok(!pluginText.includes("Show a floating panel over Etude"), "plugin permission description is localized");
   const mappedError = await page.evaluate(async () => {
     const modulePath = "/src/lib/i18n.tsx";
     const i18n = await import(modulePath);

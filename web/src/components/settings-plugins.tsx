@@ -8,6 +8,7 @@ import { Group, rich } from "@/components/settings-ui";
 import { api, type BundledPluginInfo, type InstalledPluginInfo } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import { notifyPluginsChanged } from "@/lib/plugins";
+import { bundledPluginDescription, pluginPermissionLabel } from "@/lib/plugin-labels";
 
 export function PluginsSection() {
   const { t } = useI18n();
@@ -36,7 +37,7 @@ export function PluginsSection() {
     setBusy(b.id);
     try {
       await api.installBundledPlugin(b.id);
-      toast.success(t("settings.plugins.installedToast", { name: b.manifest.name }), { description: t("settings.plugins.installedToastDetail") });
+      toast.success(t("settings.plugins.installedToast", { name: b.manifest.name }), { description: t("settings.plugins.installedToastDetail", { shortcut: "Ctrl/⌘K" }) });
       await load();
       notifyPluginsChanged();
     } catch (e) {
@@ -131,7 +132,7 @@ export function PluginsSection() {
                         <span className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">v{p.manifest.version}</span>
                         <span className="text-xs text-muted-foreground">{t("settings.plugins.byAuthor", { author: p.manifest.author })}</span>
                       </div>
-                      {p.manifest.description && <p className="mt-0.5 text-[13.5px] text-muted-foreground">{p.manifest.description}</p>}
+                      {p.manifest.description && <p className="mt-0.5 text-[13.5px] text-muted-foreground">{bundledPluginDescription(p.manifest, p.source === "bundled", t)}</p>}
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
                       <Switch
@@ -171,7 +172,7 @@ export function PluginsSection() {
                         return (
                           <label key={perm} className="flex items-center justify-between gap-3 text-[13px]">
                             <span className="text-foreground/90">
-                              {p.permissionLabels?.[perm] ?? perm}{" "}
+                              {pluginPermissionLabel(perm, p.permissionLabels?.[perm], t)}{" "}
                               <code className="text-[11px] text-muted-foreground">{perm}</code>
                             </span>
                             <Switch
@@ -203,7 +204,7 @@ export function PluginsSection() {
                       <span className="text-[15px] font-medium text-foreground">{b.manifest.name}</span>
                       <span className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">{t("settings.plugins.free")}</span>
                     </div>
-                    <p className="mt-0.5 text-[13.5px] text-muted-foreground">{b.manifest.description}</p>
+                    <p className="mt-0.5 text-[13.5px] text-muted-foreground">{bundledPluginDescription(b.manifest, true, t)}</p>
                   </div>
                   <Button size="sm" className="shrink-0 gap-1.5" disabled={busy === b.id} onClick={() => void installBundled(b)}>
                     {busy === b.id ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}
@@ -211,7 +212,7 @@ export function PluginsSection() {
                   </Button>
                 </div>
                 <div className="text-xs text-muted-foreground">
-                  {t("settings.plugins.needs", { permissions: b.manifest.permissions.map((p) => b.permissionLabels?.[p] ?? p).join(" · ") })}
+                  {t("settings.plugins.needs", { permissions: b.manifest.permissions.map((p) => pluginPermissionLabel(p, b.permissionLabels?.[p], t)).join(" · ") })}
                 </div>
               </div>
             ))}

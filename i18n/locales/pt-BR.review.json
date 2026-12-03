@@ -446,5 +446,21 @@
   "settings.privacy.hiddenAuthors.descriptionSome": {
     "review": true,
     "reason": "Conferir que o texto distingue publicações de autores ocultos do conteúdo já instalado."
+  },
+  "settings.data.backup.restoreDescription": {
+    "review": true,
+    "reason": "Conferir o aviso de substituição irreversível dos dados do navegador e a necessidade de reconfigurar o Sync."
+  },
+  "settings.ai.etude.privacyNote": {
+    "review": true,
+    "reason": "Conferir a distinção entre Sync de ponta a ponta e envio de card e resposta ao OpenRouter via servidor."
+  },
+  "settings.privacy.activity.description": {
+    "review": true,
+    "reason": "Revisar onde os dados de atividade ficam, o que é registrado e sua inclusão em backups."
+  },
+  "settings.agents.harness.customCommandHint": {
+    "review": true,
+    "reason": "Verificar a terminologia de ambiente de execução e a preservação de ACP, stdin e stdout."
   }
 }

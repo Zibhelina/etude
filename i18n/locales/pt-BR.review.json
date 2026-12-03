@@ -281,7 +281,7 @@
   },
   "settings.data.backup.description": {
     "review": true,
-    "reason": "Revisar os dados incluídos no backup e a exclusão das chaves de API."
+    "reason": "O backup inclui banco e mídia, sem as chaves de API; também está disponível nos apps móveis. O original menciona apenas navegador e permanece sinalizado."
   },
   "settings.privacy.hiddenAuthors.descriptionSome": {
     "review": true,
@@ -289,7 +289,7 @@
   },
   "settings.data.backup.restoreDescription": {
     "review": true,
-    "reason": "Conferir o aviso de substituição irreversível dos dados do navegador e a necessidade de reconfigurar o Sync."
+    "reason": "O backup substitui o banco e a mídia e limpa o estado do Sync, mas não todos os dados do navegador. O fluxo também aparece nos apps móveis; revisar o original."
   },
   "settings.ai.etude.privacyNote": {
     "review": true,
@@ -345,7 +345,7 @@
   },
   "settings.data.descriptionServerless": {
     "review": true,
-    "reason": "Conferir o aviso de perda de dados ao limpar o armazenamento do navegador e a recomendação de backup ou Sync."
+    "reason": "A tela também aparece nos apps móveis; o português trata de dados locais do Etude. Revisar a referência exclusiva ao navegador no original."
   },
   "settings.data.export.descriptionLocal": {
     "review": true,
@@ -374,6 +374,10 @@
   "settings.onboarding.two_step_sign_in_0e7abb": {
     "review": true,
     "reason": "Conferir que os códigos de recuperação são descritos como utilizáveis uma única vez."
+  },
+  "settings.page.introDataBrowser": {
+    "review": true,
+    "reason": "A introdução aparece também nos apps móveis; o português usa aparelho. Revisar a referência exclusiva ao navegador no original."
   },
   "settings.page.introDataLocal": {
     "review": true,

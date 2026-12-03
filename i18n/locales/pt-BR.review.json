@@ -606,5 +606,29 @@
   "editor.browse.deletedToast": {
     "review": true,
     "reason": "A contagem é de items excluídos, não de cards; o português usa item, e o original precisa de revisão."
+  },
+  "editor.browse.resetCardsTitle": {
+    "review": true,
+    "reason": "A contagem usada é de items selecionados, não de cards; o português distingue os dois. Revisar a contagem e o texto originais."
+  },
+  "editor.browse.resetToast": {
+    "review": true,
+    "reason": "A contagem usada é de items selecionados, não de cards; o português distingue os dois. Revisar a contagem e o texto originais."
+  },
+  "editor.browse.suspendedToast": {
+    "review": true,
+    "reason": "A contagem usada é de items selecionados, não de cards; o português distingue os dois. Revisar a contagem e o texto originais."
+  },
+  "editor.browse.unsuspendedToast": {
+    "review": true,
+    "reason": "A contagem usada é de items selecionados, não de cards; o português distingue os dois. Revisar a contagem e o texto originais."
+  },
+  "editor.browse.archivedToast": {
+    "review": true,
+    "reason": "A contagem usada é de items selecionados, não de cards; o português distingue os dois. Revisar a contagem e o texto originais."
+  },
+  "editor.browse.unarchivedToast": {
+    "review": true,
+    "reason": "A contagem usada é de items selecionados, não de cards; o português distingue os dois. Revisar a contagem e o texto originais."
   }
 }

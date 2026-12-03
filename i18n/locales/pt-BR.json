@@ -6195,10 +6195,10 @@
   "editor.browse.allDecks": "Todos os decks",
   "editor.browse.anyType": "Qualquer tipo",
   "editor.browse.archivedToast": {
-    "zero": "{n} cards arquivados",
-    "one": "{n} card arquivado",
-    "many": "{n} cards arquivados",
-    "other": "{n} cards arquivados"
+    "zero": "{n} items arquivados",
+    "one": "{n} item arquivado",
+    "many": "{n} items arquivados",
+    "other": "{n} items arquivados"
   },
   "editor.browse.cardPanelAria": "Card",
   "editor.browse.clearDeckAria": "Deck {deck}, limpar",
@@ -6249,16 +6249,16 @@
   "editor.browse.noMatchTitle": "Nenhum resultado",
   "editor.browse.resetCardsDesc": "Eles voltam como cards novos. As revisões anteriores permanecem no Histórico.",
   "editor.browse.resetCardsTitle": {
-    "zero": "Recomeçar {n} cards?",
-    "one": "Recomeçar {n} card?",
-    "many": "Recomeçar {n} cards?",
-    "other": "Recomeçar {n} cards?"
+    "zero": "Recomeçar cards de {n} items?",
+    "one": "Recomeçar cards de {n} item?",
+    "many": "Recomeçar cards de {n} items?",
+    "other": "Recomeçar cards de {n} items?"
   },
   "editor.browse.resetToast": {
-    "zero": "{n} cards recomeçam como novos",
-    "one": "{n} card recomeça como novo",
-    "many": "{n} cards recomeçam como novos",
-    "other": "{n} cards recomeçam como novos"
+    "zero": "Cards de {n} items recomeçam como novos",
+    "one": "Cards de {n} item recomeçam como novos",
+    "many": "Cards de {n} items recomeçam como novos",
+    "other": "Cards de {n} items recomeçam como novos"
   },
   "editor.browse.resizeAria": "Redimensionar o painel de card",
   "editor.browse.resizeTitle": "Arraste para redimensionar · clique duas vezes para redefinir",
@@ -6279,10 +6279,10 @@
   "editor.browse.sortBy.type": "Ordenar por tipo",
   "editor.browse.sorted": "Ordenado",
   "editor.browse.suspendedToast": {
-    "zero": "{n} cards suspensos",
-    "one": "{n} card suspenso",
-    "many": "{n} cards suspensos",
-    "other": "{n} cards suspensos"
+    "zero": "Cards de {n} items suspensos",
+    "one": "Cards de {n} item suspensos",
+    "many": "Cards de {n} items suspensos",
+    "other": "Cards de {n} items suspensos"
   },
   "editor.browse.taggedToast": {
     "zero": "Etiquetas alteradas em {n} cards",
@@ -6292,16 +6292,16 @@
   },
   "editor.browse.title": "Explorar",
   "editor.browse.unarchivedToast": {
-    "zero": "{n} cards desarquivados",
-    "one": "{n} card desarquivado",
-    "many": "{n} cards desarquivados",
-    "other": "{n} cards desarquivados"
+    "zero": "{n} items desarquivados",
+    "one": "{n} item desarquivado",
+    "many": "{n} items desarquivados",
+    "other": "{n} items desarquivados"
   },
   "editor.browse.unsuspendedToast": {
-    "zero": "Suspensão removida de {n} cards",
-    "one": "Suspensão removida de {n} card",
-    "many": "Suspensão removida de {n} cards",
-    "other": "Suspensão removida de {n} cards"
+    "zero": "Suspensão removida de cards de {n} items",
+    "one": "Suspensão removida de cards de {n} item",
+    "many": "Suspensão removida de cards de {n} items",
+    "other": "Suspensão removida de cards de {n} items"
   },
   "editor.builtinType.basic.description": "Frente e verso. Revele o verso e avalie quanto você se lembrou.",
   "editor.builtinType.basic.name": "Básico",

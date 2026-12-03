@@ -259,6 +259,18 @@ describe("i18n catalog integrity", () => {
     assert.equal(portuguese("decks.common.stateNewLower", { count: 2 }), "novos");
   });
 
+  it("formats deck settings units for zero, one and multiple values", () => {
+    const pt = readJson<MessageCatalog>(join(LOCALES_DIR, "pt-BR.json"));
+    const english = createTranslator({ locale: "en", catalog: en });
+    const portuguese = createTranslator({ locale: "pt-BR", catalog: pt, fallbackCatalog: en });
+    for (const [count, days, cards] of [[0, "dias", "cards"], [1, "dia", "card"], [2, "dias", "cards"]] as const) {
+      assert.equal(portuguese("decks.options.suffixDays", { count }), days);
+      assert.equal(portuguese("decks.options.suffixCards", { count }), cards);
+      assert.equal(english("decks.options.suffixDays", { count }), "days");
+      assert.equal(english("decks.options.suffixCards", { count }), "cards");
+    }
+  });
+
   it("keeps the English credit pack price wording while allowing the currency to move", () => {
     const translate = createTranslator({ locale: "en", catalog: en });
     assert.equal(translate("settings.ai.etude.buyPack", { count: 10000, credits: "10,000", price: formatUsd("en", 5, 0) }), "Buy 10,000 credits · US$5");

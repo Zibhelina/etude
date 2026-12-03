@@ -2102,7 +2102,10 @@
   "decks.options.groupMemoryTitle": "Memory",
   "decks.options.groupMemoryDesc": "How hard FSRS works to keep cards in memory.",
   "decks.options.desiredRetentionHelp": "When a card comes up for review, you should remember it about {pct} of the time. Higher means shorter intervals and more reviews; above 95% the workload climbs steeply.",
-  "decks.options.suffixDays": "days",
+  "decks.options.suffixDays": {
+    "one": "days",
+    "other": "days"
+  },
   "decks.options.maxIntervalAria": "Maximum interval in days",
   "decks.options.maxIntervalHelp": "No card waits longer than this between reviews.",
   "decks.options.fuzzHelp": "Adds a little randomness to intervals so cards learned together don't stay bunched up.",
@@ -2113,7 +2116,10 @@
   "decks.options.shortTermHelp": "Let FSRS model reviews on the same day. Off: steps run, but stability only updates across days.",
   "decks.options.groupLimitsTitle": "Daily limits",
   "decks.options.groupLimitsDesc": "Counted across this deck and its subdecks, custom study included.",
-  "decks.options.suffixCards": "cards",
+  "decks.options.suffixCards": {
+    "one": "cards",
+    "other": "cards"
+  },
   "decks.options.newPerDayAdaptiveHelp": "Adaptive pace sets this each day; until there's a week of answers it starts here.",
   "decks.options.newPerDayHelp": "New cards introduced per study day, across this deck and its subdecks.",
   "decks.options.reviewsPerDayHelp": "Due reviews shown per day. The rest wait until tomorrow.",

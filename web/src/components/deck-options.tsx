@@ -421,7 +421,7 @@ export function DeckOptions({ deck, decks, presets, onChanged }: { deck: DeckFul
         )}
         {row(
           "maximumInterval",
-          <NumberField value={value("maximumInterval")} min={1} onChange={(v) => set("maximumInterval", v)} suffix={t("decks.options.suffixDays")} ariaLabel={t("decks.options.maxIntervalAria")} />,
+          <NumberField value={value("maximumInterval")} min={1} onChange={(v) => set("maximumInterval", v)} suffix={t("decks.options.suffixDays", { count: value("maximumInterval") })} ariaLabel={t("decks.options.maxIntervalAria")} />,
           t("decks.options.maxIntervalHelp"),
         )}
         {row("enableFuzz", <Switch checked={value("enableFuzz")} onCheckedChange={(v) => set("enableFuzz", v)} aria-label={labelOf("enableFuzz")} />, t("decks.options.fuzzHelp"), { inline: true })}
@@ -443,11 +443,11 @@ export function DeckOptions({ deck, decks, presets, onChanged }: { deck: DeckFul
       <Group title={t("decks.options.groupLimitsTitle")} description={t("decks.options.groupLimitsDesc")}>
         {row(
           "newPerDay",
-          <NumberField value={value("newPerDay")} min={0} onChange={(v) => set("newPerDay", v)} suffix={t("decks.options.suffixCards")} ariaLabel={labelOf("newPerDay")} />,
+          <NumberField value={value("newPerDay")} min={0} onChange={(v) => set("newPerDay", v)} suffix={t("decks.options.suffixCards", { count: value("newPerDay") })} ariaLabel={labelOf("newPerDay")} />,
           value("adaptivePace") ? t("decks.options.newPerDayAdaptiveHelp") : t("decks.options.newPerDayHelp"),
         )}
         {faces.length > 1 && faces.map(faceRow)}
-        {row("reviewsPerDay", <NumberField value={value("reviewsPerDay")} min={0} onChange={(v) => set("reviewsPerDay", v)} suffix={t("decks.options.suffixCards")} ariaLabel={labelOf("reviewsPerDay")} />, t("decks.options.reviewsPerDayHelp"))}
+        {row("reviewsPerDay", <NumberField value={value("reviewsPerDay")} min={0} onChange={(v) => set("reviewsPerDay", v)} suffix={t("decks.options.suffixCards", { count: value("reviewsPerDay") })} ariaLabel={labelOf("reviewsPerDay")} />, t("decks.options.reviewsPerDayHelp"))}
       </Group>
 
       <Group title={t("decks.options.groupOrderTitle")} description={t("decks.options.groupOrderDesc")}>
@@ -479,8 +479,8 @@ export function DeckOptions({ deck, decks, presets, onChanged }: { deck: DeckFul
         {row("adaptivePace", <Switch checked={value("adaptivePace")} onCheckedChange={(v) => set("adaptivePace", v)} aria-label={labelOf("adaptivePace")} />, fsrs ? t("decks.options.adaptivePaceHelpFsrs") : t("decks.options.adaptivePaceHelpDrill"), { inline: true })}
         {value("adaptivePace") && <>
           {row("minutesPerDay", <NumberField value={value("minutesPerDay")} min={1} onChange={(v) => set("minutesPerDay", v)} suffix={t("decks.options.suffixMinPerDay")} ariaLabel={t("decks.options.minutesPerDayAria")} />, t("decks.options.minutesPerDayHelp"))}
-          {row("newPerDayMin", <NumberField value={value("newPerDayMin")} min={0} onChange={(v) => set("newPerDayMin", v)} suffix={t("decks.options.suffixCards")} ariaLabel={t("decks.options.newPerDayMinAria")} />, t("decks.options.newPerDayMinHelp"))}
-          {row("newPerDayMax", <NumberField value={value("newPerDayMax")} min={0} onChange={(v) => set("newPerDayMax", v)} suffix={t("decks.options.suffixCards")} ariaLabel={t("decks.options.newPerDayMaxAria")} />, t("decks.options.newPerDayMaxHelp"))}
+          {row("newPerDayMin", <NumberField value={value("newPerDayMin")} min={0} onChange={(v) => set("newPerDayMin", v)} suffix={t("decks.options.suffixCards", { count: value("newPerDayMin") })} ariaLabel={t("decks.options.newPerDayMinAria")} />, t("decks.options.newPerDayMinHelp"))}
+          {row("newPerDayMax", <NumberField value={value("newPerDayMax")} min={0} onChange={(v) => set("newPerDayMax", v)} suffix={t("decks.options.suffixCards", { count: value("newPerDayMax") })} ariaLabel={t("decks.options.newPerDayMaxAria")} />, t("decks.options.newPerDayMaxHelp"))}
         </>}
         {row(
           "adaptiveChallenge",
@@ -504,7 +504,7 @@ export function DeckOptions({ deck, decks, presets, onChanged }: { deck: DeckFul
             {row("levelAdvanceAt", <NumberField value={Math.round(value("levelAdvanceAt") * 100)} min={0} max={100} onChange={(v) => set("levelAdvanceAt", v / 100)} suffix={t("decks.options.suffixPercentStable")} ariaLabel={labelOf("levelAdvanceAt")} />, t("decks.options.levelAdvanceAtHelp"))}
             {row("levelMix", <NumberField value={Math.round(value("levelMix") * 100)} min={0} max={100} onChange={(v) => set("levelMix", v / 100)} suffix="%" ariaLabel={labelOf("levelMix")} />, t("decks.options.levelMixHelp"))}
           </>}
-          {row("quickChecksPerDay", <NumberField value={value("quickChecksPerDay")} min={0} onChange={(v) => set("quickChecksPerDay", v)} suffix={t("decks.options.suffixCards")} ariaLabel={labelOf("quickChecksPerDay")} />, t("decks.options.quickChecksHelp"))}
+          {row("quickChecksPerDay", <NumberField value={value("quickChecksPerDay")} min={0} onChange={(v) => set("quickChecksPerDay", v)} suffix={t("decks.options.suffixCards", { count: value("quickChecksPerDay") })} ariaLabel={labelOf("quickChecksPerDay")} />, t("decks.options.quickChecksHelp"))}
         </>}
       </Group>
 
@@ -834,7 +834,7 @@ function LimitField({ value, onChange, ariaLabel }: { value: number | null; onCh
         onBlur={() => invalid && setText(value == null ? "" : String(value))}
         className="tabular h-10 pr-16"
       />
-      <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-muted-foreground">{t("decks.options.suffixCards")}</span>
+      <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-muted-foreground">{t("decks.options.suffixCards", { count: value ?? 0 })}</span>
     </div>
   );
 }

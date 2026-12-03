@@ -162,5 +162,17 @@
   "decks.options.label.enableFuzz": {
     "review": true,
     "reason": "Confirmar “variação aleatória” para o ajuste de intervalos do FSRS."
+  },
+  "decks.options.label.newPerFace": {
+    "review": true,
+    "reason": "Confirmar se “face” é a terminologia usada para o agrupamento de tipos de card na interface."
+  },
+  "decks.options.rescheduleBodyDecksCards": {
+    "review": true,
+    "reason": "Conferir a clareza da contagem de decks afetados e cards revisados no aviso de reagendamento."
+  },
+  "decks.options.label.burySiblings": {
+    "review": true,
+    "reason": "Confirmar se “cards irmãos” é claro no contexto de cards gerados pelo mesmo item."
   }
 }

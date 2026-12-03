@@ -6350,5 +6350,10 @@
   "shell.update.reloadedDescription": "This window reloaded itself on the new version.",
   "card.code.indentShortcut": "{shortcut} indents",
   "card.code.runShortcut": "{shortcut} runs",
-  "card.order.reorderHelp": "Drag to reorder, or focus a block and use {shortcut}."
+  "card.order.reorderHelp": "Drag to reorder, or focus a block and use {shortcut}.",
+  "settings.banner.invalidFile": "Choose a picture: JPG, PNG, WebP, GIF or AVIF.",
+  "settings.banner.tooLarge": "That picture is over 30 MB.",
+  "settings.banner.decodeFailed": "This browser can't open that picture. Try a JPG or PNG.",
+  "settings.banner.readFailed": "Couldn't read the picture.",
+  "settings.banner.notImage": "That file isn't a picture."
 }

@@ -59,6 +59,13 @@ try {
   await page.waitForTimeout(200);
   assert.ok(await page.locator('[data-group="privacy"]').count());
 
+  await page.locator("[data-banner-pill]").click();
+  await page.locator("[data-banner-file]").setInputFiles({ name: "not-an-image.txt", mimeType: "text/plain", buffer: Buffer.from("not an image") });
+  const bannerError = page.locator("[data-sonner-toast]").last();
+  await bannerError.waitFor();
+  assert.match(await bannerError.innerText(), /\[Çĥööšé å þîçţûŕé/);
+  await page.keyboard.press("Escape");
+
   // The sample collection includes a built-in Basic card; its type label must
   // be localized without changing identifiers for custom or edited types.
   await page.goto(`${dev}/study?lang=en-XA`, { waitUntil: "domcontentloaded" });

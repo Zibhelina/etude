@@ -462,5 +462,17 @@
   "settings.agents.harness.customCommandHint": {
     "review": true,
     "reason": "Verificar a terminologia de ambiente de execução e a preservação de ACP, stdin e stdout."
+  },
+  "settings.shortcuts.study.buryNote": {
+    "review": true,
+    "reason": "Conferir “note atual” e o próximo dia de estudo no atalho que oculta cards relacionados."
+  },
+  "settings.agents.effort.low": {
+    "review": true,
+    "reason": "Verificar a clareza da descrição do nível baixo de esforço de raciocínio."
+  },
+  "settings.shortcuts.pages.findReplace": {
+    "review": true,
+    "reason": "Conferir o rótulo da ação Todas e a preservação dos atalhos de teclado no contexto."
   }
 }

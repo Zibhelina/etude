@@ -1,0 +1,266 @@
+{
+  "locale": "pt-BR",
+  "status": "proposto; termos principais e leech ajustados conforme orientação de Victor; aguardando aprovação final",
+  "source": {
+    "name": "Anki core i18n pt-BR",
+    "repository": "https://github.com/ankitects/anki-core-i18n",
+    "revision": "961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8"
+  },
+  "terms": [
+    {
+      "source_term": "deck",
+      "proposed": "deck",
+      "anki_comparison": "diverge",
+      "reason": "O Anki usa “baralho”; manter deck em inglês conforme a orientação de Victor.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pt-BR/decks.ftl"
+    },
+    {
+      "source_term": "card",
+      "proposed": "card",
+      "anki_comparison": "diverge",
+      "reason": "O Anki usa “cartão”; manter card em inglês conforme a orientação de Victor.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pt-BR/decks.ftl"
+    },
+    {
+      "source_term": "item",
+      "proposed": "item",
+      "anki_comparison": "não equivalente",
+      "reason": "No Etude é o registro de campos que gera cards; o conceito parecido no Anki se chama “nota”. Manter item em inglês conforme a orientação de Victor.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pt-BR/browsing.ftl"
+    },
+    {
+      "source_term": "note (Notes)",
+      "proposed": "note",
+      "anki_comparison": "não equivalente",
+      "reason": "No Etude Notes, note designa o conteúdo do caderno; o conceito chamado “nota” no Anki é mais próximo de item. Manter note em inglês conforme a orientação de Victor.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pt-BR/browsing.ftl"
+    },
+    {
+      "source_term": "review",
+      "proposed": "revisão",
+      "anki_comparison": "segue",
+      "reason": "Usar revisar como verbo e revisão para o ato ou estado.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pt-BR/decks.ftl"
+    },
+    {
+      "source_term": "due",
+      "proposed": "a revisar",
+      "anki_comparison": "segue",
+      "reason": "Designa card cuja revisão está na hora; não usar “devido”.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pt-BR/deck-config.ftl"
+    },
+    {
+      "source_term": "overdue",
+      "proposed": "atrasado",
+      "anki_comparison": "segue",
+      "reason": "Indica revisão cujo prazo já passou.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pt-BR/browsing.ftl"
+    },
+    {
+      "source_term": "new",
+      "proposed": "novo",
+      "anki_comparison": "segue",
+      "reason": "Estado do card ainda não estudado.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pt-BR/deck-config.ftl"
+    },
+    {
+      "source_term": "learning",
+      "proposed": "em aprendizado",
+      "anki_comparison": "segue",
+      "reason": "Estado de aprendizado do card; substantivo “aprendizado” quando necessário.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pt-BR/deck-config.ftl"
+    },
+    {
+      "source_term": "relearning",
+      "proposed": "em reaprendizado",
+      "anki_comparison": "aproxima",
+      "reason": "Anki usa “reaprendizagem”; a forma proposta combina com “em aprendizado”.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pt-BR/deck-config.ftl"
+    },
+    {
+      "source_term": "lapse",
+      "proposed": "esquecimento",
+      "anki_comparison": "diverge",
+      "reason": "Anki apresenta “erros” em estatísticas e também “falhas”; propomos esquecimento quando o card de revisão é reprovado, para diferenciar erro de resposta.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pt-BR/card-stats.ftl"
+    },
+    {
+      "source_term": "leech",
+      "proposed": "card problemático",
+      "anki_comparison": "diverge",
+      "reason": "O Anki usa “sanguessuga”. Card problemático foi escolhido por Victor para o card que falhou repetidamente; evita confusão com a nota Difícil.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pt-BR/studying.ftl"
+    },
+    {
+      "source_term": "bury",
+      "proposed": "ocultar até amanhã",
+      "anki_comparison": "aproxima",
+      "reason": "Anki usa “ocultar”; explicitar o caráter temporário quando não houver contexto.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pt-BR/studying.ftl"
+    },
+    {
+      "source_term": "suspend",
+      "proposed": "suspender",
+      "anki_comparison": "segue",
+      "reason": "Retira o card do estudo até ser reativado; é diferente de ocultar temporariamente.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pt-BR/actions.ftl"
+    },
+    {
+      "source_term": "ease",
+      "proposed": "facilidade",
+      "anki_comparison": "segue",
+      "reason": "Multiplicador de agendamento legado, distinto da dificuldade do FSRS.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pt-BR/browsing.ftl"
+    },
+    {
+      "source_term": "interval",
+      "proposed": "intervalo",
+      "anki_comparison": "segue",
+      "reason": "Tempo programado entre revisões.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pt-BR/browsing.ftl"
+    },
+    {
+      "source_term": "stability",
+      "proposed": "estabilidade",
+      "anki_comparison": "segue",
+      "reason": "Métrica de memória do FSRS.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pt-BR/card-stats.ftl"
+    },
+    {
+      "source_term": "difficulty",
+      "proposed": "dificuldade",
+      "anki_comparison": "segue",
+      "reason": "Métrica de dificuldade do FSRS; não confundir com o botão Difícil.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pt-BR/card-stats.ftl"
+    },
+    {
+      "source_term": "retrievability",
+      "proposed": "recuperabilidade",
+      "anki_comparison": "segue",
+      "reason": "Termo do Anki para probabilidade estimada de lembrar; explicar em textos de ajuda.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pt-BR/card-stats.ftl"
+    },
+    {
+      "source_term": "desired retention",
+      "proposed": "retenção desejada",
+      "anki_comparison": "segue",
+      "reason": "Probabilidade alvo de recordar usada pelo FSRS.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pt-BR/deck-config.ftl"
+    },
+    {
+      "source_term": "deadline",
+      "proposed": "prazo",
+      "anki_comparison": "sem equivalente verificado",
+      "reason": "Data limite de estudo específica do Etude; usar “data limite” se o contexto precisar de clareza."
+    },
+    {
+      "source_term": "Again",
+      "proposed": "De novo",
+      "anki_comparison": "segue",
+      "reason": "Nota de resposta usada quando a lembrança falhou.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pt-BR/studying.ftl"
+    },
+    {
+      "source_term": "Hard",
+      "proposed": "Difícil",
+      "anki_comparison": "segue",
+      "reason": "Nota de resposta.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pt-BR/studying.ftl"
+    },
+    {
+      "source_term": "Good",
+      "proposed": "Bom",
+      "anki_comparison": "segue",
+      "reason": "Nota de resposta.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pt-BR/studying.ftl"
+    },
+    {
+      "source_term": "Easy",
+      "proposed": "Fácil",
+      "anki_comparison": "segue",
+      "reason": "Nota de resposta.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pt-BR/studying.ftl"
+    },
+    {
+      "source_term": "field",
+      "proposed": "campo",
+      "anki_comparison": "segue",
+      "reason": "Parte nomeada de um item.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pt-BR/fields.ftl"
+    },
+    {
+      "source_term": "card type",
+      "proposed": "tipo de card",
+      "anki_comparison": "diverge",
+      "reason": "O Etude usa card como nome principal; o Anki distingue tipos de nota e modelos de cartão.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pt-BR/browsing.ftl"
+    },
+    {
+      "source_term": "template",
+      "proposed": "modelo",
+      "anki_comparison": "segue",
+      "reason": "Modelo que define a apresentação do card; manter “template” apenas em código.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pt-BR/card-templates.ftl"
+    },
+    {
+      "source_term": "cloze",
+      "proposed": "omissão de palavras",
+      "anki_comparison": "segue",
+      "reason": "Tipo de card com trecho oculto; preservar a sintaxe literal cloze em código.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pt-BR/card-templates.ftl"
+    },
+    {
+      "source_term": "occlusion",
+      "proposed": "oclusão de imagem",
+      "anki_comparison": "segue",
+      "reason": "Anki usa “oclusão de imagem”; confirma o nome do tipo de card.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pt-BR/editing.ftl"
+    },
+    {
+      "source_term": "sync",
+      "proposed": "sincronização",
+      "anki_comparison": "segue",
+      "reason": "Usar sincronizar como verbo; manter Etude Sync como nome do produto.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pt-BR/sync.ftl"
+    },
+    {
+      "source_term": "Market",
+      "proposed": "Market",
+      "anki_comparison": "não equivalente",
+      "reason": "Nome próprio de produto, mantido em inglês."
+    },
+    {
+      "source_term": "collection",
+      "proposed": "coleção",
+      "anki_comparison": "segue",
+      "reason": "Dados de estudo e configuração armazenados no Etude.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pt-BR/sync.ftl"
+    },
+    {
+      "source_term": "tag",
+      "proposed": "etiqueta",
+      "anki_comparison": "segue",
+      "reason": "Marcador usado para organizar e pesquisar itens.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pt-BR/browsing.ftl"
+    },
+    {
+      "source_term": "preset",
+      "proposed": "predefinição",
+      "anki_comparison": "diverge",
+      "reason": "O arquivo do Anki usa também “preset”; propomos termo em português para configuração reutilizável.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pt-BR/deck-config.ftl"
+    },
+    {
+      "source_term": "archive",
+      "proposed": "arquivar",
+      "anki_comparison": "sem equivalente verificado",
+      "reason": "Ação do Etude para guardar conteúdo fora da lista principal."
+    },
+    {
+      "source_term": "feedback",
+      "proposed": "feedback",
+      "anki_comparison": "sem equivalente verificado",
+      "reason": "Termo comum na interface; alternativa “comentários” depende do contexto e será revisada."
+    }
+  ]
+}

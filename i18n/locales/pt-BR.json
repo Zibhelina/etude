@@ -3729,7 +3729,7 @@
   "agent.profile.unavailableHere": "Funciona no computador em que foi configurado",
   "settings.ai.consent.whatIsSent": "seus cards e respostas, suas mensagens ao assistente e o que ele lê no Etude (páginas abertas, o card na tela, texto selecionado e imagens da tela)",
   "settings.ai.consent.sentence": "O Etude envia {what} deste aparelho para {providers}.",
-  "settings.ai.consent.fineHosted": "Com o Etude AI, as solicitações passam pelo servidor do Etude até o OpenRouter para contabilizarmos seus créditos; não guardamos seus cards nem suas respostas. Nada é enviado até você concordar, e você pode retirar o consentimento quando quiser em Configurações → Avaliação por IA.",
+  "settings.ai.consent.fineHosted": "Com o Etude AI, as solicitações passam pelo servidor do Etude até o OpenRouter para contabilizarmos seus créditos; não guardamos seus cards nem suas respostas. Se houver outros provedores, as solicitações a eles vão diretamente, conforme suas políticas de privacidade. Nada é enviado até você concordar, e você pode retirar o consentimento quando quiser em Configurações → Avaliação por IA.",
   "settings.ai.consent.fineDirect": {
     "zero": "Os dados vão diretamente aos provedores, sujeitos às políticas de privacidade deles; os servidores do Etude nunca os veem. Nada é enviado até você concordar, e você pode retirar o consentimento quando quiser em Configurações → Avaliação por IA.",
     "one": "Os dados vão diretamente ao provedor, sujeitos à política de privacidade dele; os servidores do Etude nunca os veem. Nada é enviado até você concordar, e você pode retirar o consentimento quando quiser em Configurações → Avaliação por IA.",

@@ -281,7 +281,7 @@
   },
   "settings.ai.consent.fineHosted": {
     "review": true,
-    "reason": "O diálogo foi conferido em simulação de iOS. Quando inclui Etude AI e outro provedor, o texto detalha somente o caminho do Etude AI; revisar a explicação conjunta e o original antes de liberar."
+    "reason": "O português esclarece o caminho dos demais provedores quando aparecem junto ao Etude AI. O original só detalha o Etude AI; revisar também a retenção no serviço e o fluxo nativo antes da liberação."
   },
   "settings.ai.consent.fineDirect": {
     "review": true,

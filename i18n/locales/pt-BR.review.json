@@ -329,7 +329,7 @@
   },
   "settings.ai.endpoints.note": {
     "review": true,
-    "reason": "Revisar a descrição das etapas, custos e destino das respostas de texto e desenhos."
+    "reason": "O modelo de decisão e o feedback são opcionais; tempo e custo dependem da configuração. O português evita garantir duas etapas ou valores fixos; revisar o original."
   },
   "settings.ai.test.description": {
     "review": true,
@@ -475,10 +475,6 @@
     "review": true,
     "reason": "A variante foi conferida com duas páginas no desktop, mas também pode ser usada quando pastas vazias não geram arquivos. O português fala em conteúdo movido; revisar o original e a seleção da mensagem."
   },
-  "editor.aiEdit.description": {
-    "review": true,
-    "reason": "Conferir que a sugestão de IA exige revisão e salvamento pelo usuário."
-  },
   "editor.browse.resetCardsDesc": {
     "review": true,
     "reason": "Conferir que o reinício retorna os cards a novos e mantém revisões no Histórico."
@@ -493,7 +489,7 @@
   },
   "editor.fields.generatorDesc": {
     "review": true,
-    "reason": "Conferir a explicação do gerador, de rng e das substituições de campos."
+    "reason": "O gerador recebe rng e learner, e pode produzir a mesma variante novamente. O português esclarece isso; revisar o original."
   },
   "editor.item.deleteDesc": {
     "review": true,
@@ -510,10 +506,6 @@
   "editor.item.notesLabel": {
     "review": true,
     "reason": "Confirmar no contexto o uso de “Notes” conforme a preferência de manter note em inglês."
-  },
-  "editor.grader.hybrid.text": {
-    "review": true,
-    "reason": "Confirmar que o texto descreve corretamente o recurso à IA quando o script não decide."
   },
   "editor.preview.frontFlip": {
     "review": true,
@@ -549,7 +541,7 @@
   },
   "editor.typeEditor.aiInstructionsHint": {
     "review": true,
-    "reason": "Conferir com a implementação a prioridade das instruções do item, das tags e do deck."
+    "reason": "O servidor ordena etiquetas e decks antes do tipo e orienta a IA a priorizar instruções anteriores; não garante que o modelo siga a ordem. Os critérios do item também são enviados. Revisar o original."
   },
   "editor.typeDialog.describeNote": {
     "review": true,

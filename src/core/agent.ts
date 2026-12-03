@@ -3,6 +3,8 @@
 // Conversations are stored in the collection (agent_* tables); undo leaves those tables alone,
 // so restoring a snapshot never rewinds the chat itself.
 import type { SqlConnection } from "./sql.ts";
+import { ensureAgentSchema, ensureAgentTables } from "./agent-schema.ts";
+export { ensureAgentSchema, ensureAgentTables } from "./agent-schema.ts";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, delimiter, dirname, extname, join, resolve, sep } from "node:path";
 import { homedir } from "node:os";
@@ -131,26 +133,7 @@ class Store {
   readonly sql: SqlConnection;
   constructor(sql: SqlConnection) {
     this.sql = sql;
-    this.sql.exec(`CREATE TABLE IF NOT EXISTS agent_conversations (
-  id TEXT PRIMARY KEY, title TEXT NOT NULL DEFAULT '', model TEXT, created TEXT NOT NULL, updated TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS agent_messages (
-  id INTEGER PRIMARY KEY, conversation_id TEXT NOT NULL REFERENCES agent_conversations(id) ON DELETE CASCADE,
-  role TEXT NOT NULL, content TEXT NOT NULL, created TEXT NOT NULL, snapshot TEXT, undone INTEGER NOT NULL DEFAULT 0
-);
-CREATE INDEX IF NOT EXISTS agent_messages_conv ON agent_messages(conversation_id, id);
-CREATE TABLE IF NOT EXISTS agent_kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);`);
-    const cols = (this.sql.prepare("PRAGMA table_info(agent_conversations)").all() as { name: string }[]).map((c) => c.name);
-    if (!cols.includes("auto_title")) this.sql.exec("ALTER TABLE agent_conversations ADD COLUMN auto_title INTEGER NOT NULL DEFAULT 1");
-    // An external agent's own session for the chat (ACP), so it can pick the conversation up again.
-    if (!cols.includes("acp_agent")) this.sql.exec("ALTER TABLE agent_conversations ADD COLUMN acp_agent TEXT");
-    if (!cols.includes("acp_session")) this.sql.exec("ALTER TABLE agent_conversations ADD COLUMN acp_session TEXT");
-    // Who the chat is with (settings.agentProfiles); older chats have none and belong to Minimi.
-    if (!cols.includes("profile")) this.sql.exec("ALTER TABLE agent_conversations ADD COLUMN profile TEXT");
-    // Pinned to the top of the chat list.
-    if (!cols.includes("pinned")) this.sql.exec("ALTER TABLE agent_conversations ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0");
-    // Per-chat working folder for external agents (overrides the agent profile's default cwd).
-    if (!cols.includes("cwd")) this.sql.exec("ALTER TABLE agent_conversations ADD COLUMN cwd TEXT");
+    ensureAgentTables(this.sql);
   }
   all(q: string, ...p: any[]) {
     return this.sql.prepare(q).all(...p) as any[];
@@ -699,6 +682,10 @@ export class Agent {
 
   private message(r: any): AgentMessage {
     const content = JSON.parse(r.content);
+    if (r.role === "assistant" && content && typeof content === "object") {
+      if (!Array.isArray(content.items)) content.items = typeof content.text === "string" && content.text ? [{ type: "text", text: content.text }] : [];
+      if (!Array.isArray(content.llm)) content.llm = [];
+    }
     const snap = r.snapshot as string | null;
     return {
       id: r.id,

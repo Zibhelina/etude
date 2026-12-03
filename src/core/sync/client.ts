@@ -139,7 +139,7 @@ export class SyncClient {
     const old=this.config();
     const cfg:Config={kind:input.folder?"folder":"cloud",...(input.folder?{folder:resolve(input.folder)}:{server:input.server!.replace(/\/$/,"")}),enabled:true};
     if(old && (old.folder!==cfg.folder || old.server!==cfg.server))throw new Error("this collection is bound to another sync destination; use a separate collection");
-    this.set("config",{...old,...cfg});bootstrap(this.e.db);drain(this.e.db);
+    this.set("config",{...old,...cfg});
     return this.status();
   }
   private transport():Transport {const c=this.config();if(!c?.enabled)throw new Error("set up Sync first");if(c.kind==="folder")return new FolderTransport(c.folder!,this.e.db.get("SELECT device FROM sync_control WHERE id=1")!.device);const token=this.token();if(!token)throw new Error("sign in first");return new CloudTransport(c.server!,token);}
@@ -327,6 +327,9 @@ export class SyncClient {
       this.received+=fresh.length;cursor=page.cursor;more=page.more;
       if(plain.some(p=>p.event.table==="media"||p.event.table==="blob"))news=true;
     }
+    // Bootstrap existing local rows on first sync AFTER pulling remote state, so a fresh device joining an
+    // existing vault doesn't clobber remote settings with its untouched defaults.
+    bootstrap(db);
     // Type assets are part of the card types the projection writes, so their blobs move now. Media files come after.
     this.step("types");await this.assets(t,key);
     // Local changes go up before any media, so other devices don't wait for files.

@@ -1,6 +1,6 @@
 import type { Etude } from "../engine.ts";
 import type { Db, Row } from "../db.ts";
-import { muted, referring, rowFor, rows, safeSettings, TABLES } from "./log.ts";
+import { compactMessageContent, expandMessageContent, muted, referring, rowFor, rows, safeSettings, TABLES } from "./log.ts";
 import { emptyCard } from "../scheduler.ts";
 
 /** Bump when the projection or the canonical replay changes what it writes, so every device rebuilds once. 2: FSRS replay keeps the deck's fuzz. 3: a script's random draws depend on the card. */
@@ -45,6 +45,15 @@ function applySettings(e: Etude, r: Row) {
     if ((k === "minimi" || k === "name") && typeof v !== "string") continue;
     try { e.updateSettings({[k]:v}); } catch { /* an invalid value from another device is ignored */ }
   }
+}
+
+/**
+ * Preserves richer local assistant message content (`items` tool traces, `llm` replay turns, `shown` local file copies)
+ * whenever the compacted wire content matches; otherwise expands compacted assistant messages for rendering.
+ */
+function mergeMessageContent(role: string, incoming: string, local?: string | null): string {
+  if (local && compactMessageContent(role, local) === compactMessageContent(role, incoming)) return local;
+  return expandMessageContent(role, incoming);
 }
 
 /**
@@ -138,6 +147,40 @@ export function project(e: Etude) {
       for (const [key,r] of data.get("settings")!) if (key === "settings") applySettings(e, r);
       const tombstoned = db.all("SELECT key FROM sync_deleted WHERE tbl='notes'").map(r => r.key as string);
       projectNotes(e, [...data.get("notes")!.keys(), ...tombstoned], data.get("notes")!);
+      // Ask chats: preserve local ACP session bindings on conversations, and local tool traces/snapshots on messages.
+      // Unsent local chats (pre-upgrade) survive because only tombstoned rows are removed.
+      const priorConv = new Map<string, { acp_agent: string | null; acp_session: string | null }>(
+        db.all("SELECT id,acp_agent,acp_session FROM agent_conversations").map(r => [r.id as string, { acp_agent: r.acp_agent ?? null, acp_session: r.acp_session ?? null }]),
+      );
+      const priorMsg = new Map<string, { id: number; content: string; snapshot: string | null }>(
+        db.all("SELECT id,sync_id,content,snapshot FROM agent_messages WHERE sync_id IS NOT NULL").map(r => [r.sync_id as string, { id: r.id as number, content: r.content as string, snapshot: r.snapshot ?? null }]),
+      );
+      let msgMax = db.get("SELECT coalesce(max(id),0) n FROM agent_messages")!.n as number;
+      for (const r of db.all("SELECT key FROM sync_deleted WHERE tbl='agent_conversations'")) {
+        db.run("DELETE FROM agent_messages WHERE conversation_id=?", r.key);
+        db.run("DELETE FROM agent_conversations WHERE id=?", r.key);
+      }
+      for (const [k, r] of data.get("agent_conversations")!) {
+        if (r.created == null || r.updated == null) continue;
+        const old = priorConv.get(k);
+        insert("agent_conversations", { ...r, id: k, acp_agent: old?.acp_agent ?? null, acp_session: old?.acp_session ?? null });
+      }
+      for (const r of db.all("SELECT key FROM sync_deleted WHERE tbl='agent_messages'")) {
+        db.run("DELETE FROM agent_messages WHERE sync_id=?", r.key);
+      }
+      const liveConvs = new Set(db.all("SELECT id FROM agent_conversations").map(r => r.id as string));
+      const msgEntries = [...data.get("agent_messages")!.entries()].sort(
+        ([ka, ra], [kb, rb]) => String(ra.created ?? "").localeCompare(String(rb.created ?? "")) || ka.localeCompare(kb),
+      );
+      for (const [k, r] of msgEntries) {
+        if (r.conversation_id == null || r.role == null || r.content == null || r.created == null || !liveConvs.has(r.conversation_id)) {
+          if (priorMsg.has(k)) db.run("DELETE FROM agent_messages WHERE sync_id=?", k);
+          continue;
+        }
+        const old = priorMsg.get(k);
+        const id = old?.id ?? ++msgMax;
+        insert("agent_messages", { ...r, id, sync_id: k, content: mergeMessageContent(r.role, r.content, old?.content), snapshot: old?.snapshot ?? null });
+      }
       const waiting: string[] = [];
       for (const [key,r] of data.get("type_assets")!) {
         const bytes = syncedBytes(db, r.hash) ?? own.get(r.hash);
@@ -312,6 +355,34 @@ export function projectDirty(e: Etude) {
       if (moved("settings", "settings") || e.settings().dayStartHour !== day) replayAll = true;
     }
     if (dirty.get("notes")!.size) projectNotes(e, sorted("notes"), null);
+    for (const key of sorted("agent_conversations")) {
+      const r = rowFor(db, "agent_conversations", key);
+      const old = db.get("SELECT id,acp_agent,acp_session FROM agent_conversations WHERE id=?", key);
+      const live = !!(r && r.created != null && r.updated != null);
+      if (live) {
+        upsert("agent_conversations", { ...r, id: key, acp_agent: old?.acp_agent ?? null, acp_session: old?.acp_session ?? null });
+      } else if (old) {
+        db.run("DELETE FROM agent_messages WHERE conversation_id=?", key);
+        db.run("DELETE FROM agent_conversations WHERE id=?", key);
+      }
+      if (!!old !== live) mark("agent_messages", "/conversation_id", key);
+    }
+    if (dirty.get("agent_messages")!.size) {
+      let msgMax = max("agent_messages");
+      const msgBatch = sorted("agent_messages")
+        .map(key => ({ key, r: rowFor(db, "agent_messages", key) }))
+        .sort((a, b) => String(a.r?.created ?? "").localeCompare(String(b.r?.created ?? "")) || a.key.localeCompare(b.key));
+      for (const { key, r } of msgBatch) {
+        const old = db.get("SELECT id,content,snapshot FROM agent_messages WHERE sync_id=?", key);
+        const live = !!(r && r.conversation_id != null && r.role != null && r.content != null && r.created != null && db.get("SELECT 1 FROM agent_conversations WHERE id=?", r.conversation_id));
+        if (live) {
+          const id = old?.id ?? ++msgMax;
+          upsert("agent_messages", { ...r, id, sync_id: key, content: mergeMessageContent(r!.role, r!.content, old?.content), snapshot: old?.snapshot ?? null });
+        } else if (old) {
+          db.run("DELETE FROM agent_messages WHERE id=?", old.id);
+        }
+      }
+    }
     const waiting: string[] = [];
     for (const key of sorted("type_assets")) {
       const r = rowFor(db, "type_assets", key);

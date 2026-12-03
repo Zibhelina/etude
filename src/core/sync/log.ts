@@ -1,5 +1,9 @@
 import type { Db, Row } from "../db.ts";
+import { ensureAgentSchema } from "../agent-schema.ts";
+import { checkProfiles, MINIMI_PROFILE, MINIMI_PROFILE_ID } from "../agent-profiles.ts";
+import { MINIMI_FACE_DEFAULT } from "../minimi.ts";
 import { ensureNotesSchema } from "../notes-schema.ts";
+import { DEFAULT_THEME } from "../themes.ts";
 
 export type Stamp = [number, number, string];
 export function tick(last: Stamp, remote?: Stamp, now = Date.now()): Stamp {
@@ -9,22 +13,96 @@ export function tick(last: Stamp, remote?: Stamp, now = Date.now()): Stamp {
 }
 export const compare = (a: Stamp, b: Stamp) => a[0] - b[0] || a[1] - b[1] || a[2].localeCompare(b[2]);
 export type Change = { v: 1; table: string; key: string; stamp: Stamp; fields: Record<string, unknown>; deleted?: boolean };
-export const TABLES = ["presets", "decks", "types", "schedulers", "type_folders", "type_placement", "items", "cards", "attempts", "reviews", "tag_meta", "settings", "type_assets", "notes"];
-const UUID_TABLES = ["decks", "cards", "attempts", "reviews"];
+export const TABLES = ["presets", "decks", "types", "schedulers", "type_folders", "type_placement", "items", "cards", "attempts", "reviews", "tag_meta", "settings", "type_assets", "notes", "agent_conversations", "agent_messages"];
+const UUID_TABLES = ["decks", "cards", "attempts", "reviews", "agent_messages"];
 /** The note columns a write to which syncs. When this device last opened a note is its own. */
 const NOTE_FIELDS = ["parent_id", "title", "icon", "doc", "text", "position", "archived", "created", "updated", "look", "kind", "scene", "file", "pinned"];
 /** Notes whose body is text kept as written; every other kind's text is worked out from its body on each device. */
 const CONTENT_KINDS = ["file", "web"];
 /** The card columns that sync; the schedule is replayed from reviews instead. */
 const CARD_FIELDS = ["item_id", "face", "suspended", "buried_until", "sync_reset", "sync_due", "sync_due_at"];
+/** The Ask conversation columns that sync. Machine-local ACP harness bindings stay on the device that owns them. */
+const CONV_FIELDS = ["title", "model", "created", "updated", "auto_title", "profile", "pinned"];
+/** The Ask message columns that sync. Local DB undo snapshots stay on the device that made them. */
+const MSG_FIELDS = ["conversation_id", "role", "content", "created", "undone"];
 const q = (s: string) => `'${s.replaceAll("'", "''")}'`;
 const id = (s: string) => `"${s}"`;
 /** Register fields that point at another entity. The partial index needs this exact term in each query that uses it. */
-const REF = "field IN ('/deck_id','/preset_id','/item_id','/card_id','/review_id','/attempt_id','/type')";
+const REF = "field IN ('/deck_id','/preset_id','/item_id','/card_id','/review_id','/attempt_id','/type','/conversation_id')";
 /** Fields a card's schedule depends on, by table. A change to one is recorded with its key, so the projection replays the cards it reaches. */
 export const SCHEDULING: Record<string, string[]> = { decks: ["/name", "/preset_id", "/config"], presets: ["/config"], items: ["/deck_id", "/type", "/created"], types: ["/def/scheduler", "/def/schedulerOptions"], settings: ["/value/dayStartHour"] };
 const SETTINGS = new Set(["dayStartHour", "learnAheadMinutes", "theme", "themes", "typePrefs", "fun", "minimi","minimiFace", "accent", "avatar", "banner", "name", "vim", "sounds", "holiday", "holidayDecor", "holidaySnow", "agentProfiles", "agentProfile", "hiddenAuthors"]);
 export const safeSettings = (s: any) => Object.fromEntries(Object.entries(s ?? {}).filter(([k]) => SETTINGS.has(k)));
+const DEFAULT_SYNC_SETTINGS = {
+  dayStartHour: 4,
+  learnAheadMinutes: 20,
+  theme: DEFAULT_THEME,
+  themes: [],
+  typePrefs: {},
+  fun: true,
+  minimi: "",
+  minimiFace: MINIMI_FACE_DEFAULT,
+  accent: null,
+  avatar: null,
+  banner: null,
+  name: "",
+  vim: false,
+  sounds: true,
+  holiday: "auto",
+  holidayDecor: "few",
+  holidaySnow: false,
+  agentProfiles: checkProfiles([MINIMI_PROFILE]).map(({ personality: _, ...p }) => p),
+  agentProfile: MINIMI_PROFILE_ID,
+  hiddenAuthors: {},
+};
+
+/**
+ * Strips bulky/machine-local fields (`items` tool traces, `llm` replay turns, `shown` local file copies) from an
+ * assistant message's JSON content so Sync carries compact chat history. User messages pass through as-is.
+ */
+export function compactMessageContent(role: string, raw: string): string {
+  if (role !== "assistant" || typeof raw !== "string") return raw;
+  let parsed: any;
+  try { parsed = JSON.parse(raw); } catch { return raw; }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return raw;
+  if (!("text" in parsed) && !("items" in parsed)) return raw;
+  let text = typeof parsed.text === "string" ? parsed.text : "";
+  if (!text && Array.isArray(parsed.items)) {
+    text = parsed.items
+      .filter((i: any) => i && i.type === "text" && typeof i.text === "string")
+      .map((i: any) => i.text)
+      .join("\n\n");
+  }
+  const out: Record<string, unknown> = {
+    text,
+    model: typeof parsed.model === "string" ? parsed.model : "",
+    ms: typeof parsed.ms === "number" && Number.isFinite(parsed.ms) ? parsed.ms : 0,
+    changed: !!parsed.changed,
+  };
+  if (typeof parsed.modelRef === "string") out.modelRef = parsed.modelRef;
+  if (Array.isArray(parsed.changes) && parsed.changes.length) out.changes = parsed.changes;
+  if (typeof parsed.error === "string") out.error = parsed.error;
+  if (parsed.stopped) out.stopped = true;
+  if (parsed.cut) out.cut = true;
+  if (parsed.usage && typeof parsed.usage === "object") out.usage = parsed.usage;
+  return JSON.stringify(out);
+}
+
+/** Restores `items`/`llm` arrays on a compacted assistant message so UI renderers and history replay work seamlessly. */
+export function expandMessageContent(role: string, raw: string): string {
+  if (role !== "assistant" || typeof raw !== "string") return raw;
+  let parsed: any;
+  try { parsed = JSON.parse(raw); } catch { return raw; }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return raw;
+  if (Array.isArray(parsed.items) && Array.isArray(parsed.llm)) return raw;
+  const text = typeof parsed.text === "string" ? parsed.text : "";
+  return JSON.stringify({
+    ...parsed,
+    text,
+    items: Array.isArray(parsed.items) ? parsed.items : text ? [{ type: "text", text }] : [],
+    llm: Array.isArray(parsed.llm) ? parsed.llm : [],
+  });
+}
 
 function keyExpr(table: string, prefix: string) {
   if (UUID_TABLES.includes(table)) return `${prefix}.sync_id`;
@@ -33,7 +111,14 @@ function keyExpr(table: string, prefix: string) {
   return `${prefix}.${({ type_folders: "path", type_placement: "type_id", tag_meta: "tag", settings: "key" } as any)[table] ?? "id"}`;
 }
 function rowExpr(db: Db, table: string, prefix: string) {
-  const cols = db.all(`PRAGMA table_info(${id(table)})`).map(r => r.name as string).filter(c => c !== "sync_id" && !(UUID_TABLES.includes(table) && c === "id") && !(table === "cards" && c === "id") && !(table === "type_assets" && c === "bytes"));
+  const cols = db.all(`PRAGMA table_info(${id(table)})`).map(r => r.name as string).filter(c =>
+    c !== "sync_id" &&
+    !(UUID_TABLES.includes(table) && c === "id") &&
+    !(table === "cards" && c === "id") &&
+    !(table === "type_assets" && c === "bytes") &&
+    !(table === "agent_conversations" && (c === "acp_agent" || c === "acp_session")) &&
+    !(table === "agent_messages" && c === "snapshot"),
+  );
   return `json_object(${cols.flatMap(c => {
     let expr = `${prefix}.${id(c)}`;
     if (c === "deck_id") expr = `(SELECT sync_id FROM decks WHERE id=${expr})`;
@@ -66,6 +151,13 @@ export function install(db: Db) {
   // Notes joined Sync after collections already synced: one that was set up before gets its notes sent once.
   ensureNotesSchema(db);
   const notesLate = !db.get("SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='sync_notes_insert'") && !!db.get("SELECT 1 FROM sync_meta WHERE key='bootstrapped'");
+  // Ask chats joined Sync after collections already synced: one that was set up before gets its chats sent once.
+  ensureAgentSchema(db);
+  const chatsLate = !db.get("SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='sync_agent_conversations_insert'") && !!db.get("SELECT 1 FROM sync_meta WHERE key='bootstrapped'");
+  // Rebuild the partial reference index when new ref fields (e.g. /conversation_id) are added.
+  if (!db.get("SELECT 1 FROM sqlite_master WHERE type='index' AND name='sync_registers_ref' AND sql LIKE '%/conversation_id%'")) {
+    db.sql.exec(`DROP INDEX IF EXISTS sync_registers_ref; CREATE INDEX sync_registers_ref ON sync_registers(tbl,field,value) WHERE ${REF};`);
+  }
   for (const table of UUID_TABLES) {
     if (!db.all(`PRAGMA table_info(${table})`).some(r => r.name === "sync_id")) db.sql.exec(`ALTER TABLE ${table} ADD COLUMN sync_id TEXT`);
     db.run(`UPDATE ${table} SET sync_id=${table === "cards" ? "json_array(item_id,face)" : "lower(hex(randomblob(16)))"} WHERE sync_id IS NULL`);
@@ -93,13 +185,26 @@ export function install(db: Db) {
       const selectRow = uid && op === "INSERT" ? rowExpr(db, table, "s") : row;
       const selectKey = uid && op === "INSERT" ? "s.sync_id" : key;
       const from = uid && op === "INSERT" ? ` FROM ${table} s WHERE s.id=NEW.id` : "";
-      db.sql.exec(`CREATE TRIGGER IF NOT EXISTS sync_${table}_${op.toLowerCase()} AFTER ${op}${table === "cards" && op === "UPDATE" ? ` OF ${CARD_FIELDS.join(",")}` : table === "notes" && op === "UPDATE" ? ` OF ${NOTE_FIELDS.join(",")}` : ""} ON ${table}
-        WHEN (SELECT applying FROM sync_control WHERE id=1)=0 AND ${op === "UPDATE" && ["types","schedulers"].includes(table) ? "(NEW.builtin=0 OR OLD.builtin=0)" : allowed(table, p)} ${uid && op === "UPDATE" ? "AND OLD.sync_id IS NOT NULL" : ""} ${op === "DELETE" && ["attempts","reviews"].includes(table) ? "AND EXISTS(SELECT 1 FROM cards WHERE id=OLD.card_id)" : ""}
+      const updateOf =
+        op !== "UPDATE" ? "" :
+        table === "cards" ? ` OF ${CARD_FIELDS.join(",")}` :
+        table === "notes" ? ` OF ${NOTE_FIELDS.join(",")}` :
+        table === "agent_conversations" ? ` OF ${CONV_FIELDS.join(",")}` :
+        table === "agent_messages" ? ` OF ${MSG_FIELDS.join(",")}` : "";
+      const deleteGuard =
+        op === "DELETE" && ["attempts", "reviews"].includes(table) ? "AND EXISTS(SELECT 1 FROM cards WHERE id=OLD.card_id)" :
+        op === "DELETE" && table === "agent_messages" ? "AND EXISTS(SELECT 1 FROM agent_conversations WHERE id=OLD.conversation_id)" : "";
+      db.sql.exec(`CREATE TRIGGER IF NOT EXISTS sync_${table}_${op.toLowerCase()} AFTER ${op}${updateOf} ON ${table}
+        WHEN (SELECT applying FROM sync_control WHERE id=1)=0 AND ${op === "UPDATE" && ["types","schedulers"].includes(table) ? "(NEW.builtin=0 OR OLD.builtin=0)" : allowed(table, p)} ${uid && op === "UPDATE" ? "AND OLD.sync_id IS NOT NULL" : ""} ${deleteGuard}
         BEGIN ${assign} UPDATE sync_control SET counter=CASE WHEN wall>=CAST(unixepoch('subsec')*1000 AS INTEGER) THEN counter+1 ELSE 0 END,wall=MAX(wall,CAST(unixepoch('subsec')*1000 AS INTEGER)) WHERE id=1;
         INSERT INTO sync_outbox(tbl,key,old,value,wall,counter) SELECT ${q(table)},${selectKey},${op === "UPDATE" ? rowExpr(db, table, "OLD") : "NULL"},${op === "DELETE" ? "NULL" : selectRow},(SELECT wall FROM sync_control WHERE id=1),(SELECT counter FROM sync_control WHERE id=1)${from}; END;`);
     }
   }
   if (notesLate) db.run(`INSERT INTO sync_outbox(tbl,key,old,value) SELECT 'notes',s.id,NULL,${rowExpr(db, "notes", "s")} FROM notes s`);
+  if (chatsLate) {
+    db.run(`INSERT INTO sync_outbox(tbl,key,old,value) SELECT 'agent_conversations',s.id,NULL,${rowExpr(db, "agent_conversations", "s")} FROM agent_conversations s`);
+    db.run(`INSERT INTO sync_outbox(tbl,key,old,value) SELECT 'agent_messages',s.sync_id,NULL,${rowExpr(db, "agent_messages", "s")} FROM agent_messages s`);
+  }
 }
 
 export function muted<T>(db: Db, fn: () => T): T {
@@ -109,8 +214,15 @@ export function muted<T>(db: Db, fn: () => T): T {
 }
 export function bootstrap(db: Db) {
   if (db.get("SELECT 1 FROM sync_meta WHERE key='bootstrapped'")) return;
+  // If remote already synced settings into this vault, never overwrite them with a fresh device's untouched defaults.
+  const hasRemoteSettings =
+    !!db.get("SELECT 1 FROM sync_registers WHERE tbl='settings' AND key='settings' AND json_extract(stamp,'$[2]')<>(SELECT device FROM sync_control WHERE id=1) LIMIT 1") ||
+    !!db.get("SELECT 1 FROM sync_events WHERE sent=1 AND json_extract(body,'$.table')='settings' AND json_extract(body,'$.key')='settings' LIMIT 1");
   db.tx(() => {
-    for (const table of TABLES) db.run(`INSERT INTO sync_outbox(tbl,key,old,value) SELECT ?,${keyExpr(table, "s")},NULL,${rowExpr(db, table, "s")} FROM ${table} s WHERE ${allowed(table, "s")}`, table);
+    for (const table of TABLES) {
+      if (table === "settings" && hasRemoteSettings) continue;
+      db.run(`INSERT INTO sync_outbox(tbl,key,old,value) SELECT ?,${keyExpr(table, "s")},NULL,${rowExpr(db, table, "s")} FROM ${table} s WHERE ${allowed(table, "s")}`, table);
+    }
     db.run("INSERT INTO sync_meta VALUES('bootstrapped','true')");
   });
 }
@@ -119,6 +231,7 @@ function flatten(value: any, path = "", out: Record<string, unknown> = {}) {
   else out[path] = value;
   return out;
 }
+const DEFAULT_SYNC_SETTINGS_FLAT = flatten({ key: "settings", value: safeSettings(DEFAULT_SYNC_SETTINGS) });
 function normal(table: string, raw: Row) {
   const r = { ...raw };
   if (Array.isArray(r.card_id)) r.card_id = JSON.stringify(r.card_id);
@@ -132,6 +245,13 @@ function normal(table: string, raw: Row) {
   if (table === "notes") {
     for (const k of Object.keys(r)) if (!NOTE_FIELDS.includes(k)) delete r[k];
     if (!CONTENT_KINDS.includes(r.kind)) delete r.text;
+  }
+  if (table === "agent_conversations") {
+    for (const k of Object.keys(r)) if (!CONV_FIELDS.includes(k)) delete r[k];
+  }
+  if (table === "agent_messages") {
+    for (const k of Object.keys(r)) if (!MSG_FIELDS.includes(k)) delete r[k];
+    if (typeof r.content === "string") r.content = compactMessageContent(String(r.role ?? ""), r.content);
   }
   if (table === "reviews") { delete r.card_before; delete r.due_after; delete r.state; }
   return flatten(r);
@@ -195,11 +315,25 @@ export function drain(db: Db) {
     const shared = outbox.some(r => r.tbl === "notes") ? sharedNotes(db) : () => false;
     for (const r of coalesceNotes(outbox)) {
       if (r.tbl === "notes" && shared(r.key)) continue;
+      // Bootstrap / late-joiner rows (old=NULL, wall=NULL) never resurrect tombstoned entities or overwrite existing registers.
+      if (r.old === null && r.wall === null && r.value !== null && db.get("SELECT 1 FROM sync_deleted WHERE tbl=? AND key=?", r.tbl, r.key)) continue;
       const next = r.value ? normal(r.tbl, JSON.parse(r.value)) : {};
-      const old = r.old ? normal(r.tbl, JSON.parse(r.old)) : {};
+      // On a fresh DB, a live INSERT into `settings` (e.g. onboarding or a single toggle) diffs against defaults
+      // so untouched defaults don't clobber an existing vault's settings under LWW.
+      const old = r.old
+        ? normal(r.tbl, JSON.parse(r.old))
+        : r.tbl === "settings" && r.wall !== null && r.value !== null
+          ? DEFAULT_SYNC_SETTINGS_FLAT
+          : {};
+      const existing = r.old === null && r.wall === null && r.value !== null
+        ? new Set(db.all("SELECT field FROM sync_registers WHERE tbl=? AND key=?", r.tbl, r.key).map(x => x.field as string))
+        : null;
       const fields: Record<string, unknown> = {};
-      for (const k of new Set([...Object.keys(next), ...Object.keys(old)])) if (JSON.stringify(next[k]) !== JSON.stringify(old[k])) fields[k] = Object.hasOwn(next,k) ? next[k] : { __etude_sync_deleted__: true };
-      if (r.value === null || Object.keys(fields).length) localEvent(db, r.tbl, r.key, fields, r.value === null, r.wall === null ? undefined : [r.wall,r.counter,db.get("SELECT device FROM sync_control WHERE id=1")!.device]);
+      for (const k of new Set([...Object.keys(next), ...Object.keys(old)])) {
+        if (existing?.has(k)) continue;
+        if (JSON.stringify(next[k]) !== JSON.stringify(old[k])) fields[k] = Object.hasOwn(next, k) ? next[k] : { __etude_sync_deleted__: true };
+      }
+      if (r.value === null || Object.keys(fields).length) localEvent(db, r.tbl, r.key, fields, r.value === null, r.wall === null ? undefined : [r.wall, r.counter, db.get("SELECT device FROM sync_control WHERE id=1")!.device]);
     }
     db.run("DELETE FROM sync_outbox");
   });

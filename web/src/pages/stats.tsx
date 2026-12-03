@@ -13,14 +13,14 @@ import { api, type ActivityKind, type ActivitySummary, type ConceptMap, type Dec
 import { navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
 import { useFunMode } from "@/lib/fun";
-import { fmtDate, fmtDateTime, fmtNumber, t, translateApiError, useI18n } from "@/lib/i18n";
+import { fmtDate, fmtDateTime, fmtFixed, fmtFixedPercent, fmtNumber, t, translateApiError, useI18n } from "@/lib/i18n";
 import { useNarrow } from "@/lib/device";
 import { track } from "@/lib/telemetry";
 import { useMinimiFace } from "@/lib/minimi-face";
 
 /** The engine window: ratings, verdicts and the heatmap cover this many weeks. */
 const WEEKS = 26;
-const pct = (v: number | null | undefined, digits = 0) => (v == null ? "—" : `${(v * 100).toFixed(digits)}%`);
+const pct = (v: number | null | undefined, digits = 0) => (v == null ? "—" : fmtFixedPercent(v, digits));
 const num = (n: number) => fmtNumber(Math.round(n));
 /** Renders simple inline tags like `<b>...</b>` from a translated string without HTML injection. */
 function rich(text: string, tags: Record<string, (content: string) => ReactNode> = { b: (c) => <b>{c}</b> }): ReactNode {
@@ -1209,7 +1209,7 @@ function PracticePanel({ card, q }: { card: PracticeCard; q?: string }) {
   const m = card.metrics.find((x) => x.key === key) ?? card.metrics[0];
   if (!m || !m.points.length) return null;
   const p = m.points.map((x) => x.value);
-  const fmt = (v: number) => `${v.toFixed(m.digits)}${m.unit === "%" ? "%" : m.unit ? ` ${m.unit}` : ""}`;
+  const fmt = (v: number) => m.unit === "%" ? fmtFixedPercent(v / 100, m.digits) : `${fmtFixed(v, m.digits)}${m.unit ? ` ${m.unit}` : ""}`;
   const av = (a: number[]) => a.reduce((x, y) => x + y, 0) / a.length;
   const k = Math.min(5, Math.max(1, Math.floor(p.length / 2)));
   const a0 = av(p.slice(0, k)), a1 = av(p.slice(-k));
@@ -1240,7 +1240,7 @@ function PracticePanel({ card, q }: { card: PracticeCard; q?: string }) {
         {[
           [t("stats.practice.lastRun"), fmt(p[p.length - 1]), ""],
           [t("stats.practice.best"), fmt(best), "text-good"],
-          [t("stats.practice.lastVsFirst", { count: k, n: num(k) }), p.length > 1 ? `${diff > 0 ? "+" : diff < 0 ? "−" : ""}${Math.abs(diff).toFixed(m.digits)}` : "—", up ? "text-good" : ""],
+          [t("stats.practice.lastVsFirst", { count: k, n: num(k) }), p.length > 1 ? `${diff > 0 ? "+" : diff < 0 ? "−" : ""}${fmtFixed(Math.abs(diff), m.digits)}` : "—", up ? "text-good" : ""],
         ].map(([l, v, c]) => (
           <div key={l} className="flex min-w-0 flex-col gap-[3px]">
             <span className="truncate text-[12.5px] font-medium text-muted-foreground">{l}</span>

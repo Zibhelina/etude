@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { fmtDate, fmtDateTime, fmtNumber, localizedStoreSafeMessage, t as translate, translateApiError, useI18n } from "@/lib/i18n";
+import { fmtDate, fmtDateTime, fmtNumber, fmtUsd, localizedStoreSafeMessage, t as translate, translateApiError, useI18n } from "@/lib/i18n";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Block, Field, Section } from "@/components/settings-ui";
@@ -1465,7 +1465,7 @@ function PlanRows({ st, onChanged }: { st: AccountStatus; onChanged(): Promise<v
                 {webPacks.map((p) => (
                   <Button key={p.id} variant="outline" size="sm" className="h-7 px-2.5 text-xs gap-1" disabled={buyingPack !== null} onClick={() => void buyWebPack(p.id)}>
                     {buyingPack === p.id ? <Loader2 className="size-3 animate-spin" /> : null}
-                    {t("sync.credits.packButton", { credits: fmtNumber(p.credits), price: `US$${(p.webPrice / 100).toFixed(0)}` })}
+                    {t("sync.credits.packButton", { credits: fmtNumber(p.credits), price: fmtUsd(p.webPrice / 100, 0) })}
                   </Button>
                 ))}
               </div>
@@ -1665,7 +1665,7 @@ function PlanChooser({ st, onActive, onRefresh }: { st: AccountStatus; onActive(
       </div>
     );
 
-  const fmtUsd = (cents: number) => `US$${(cents / 100).toFixed(cents % 100 === 0 ? 0 : 2)}`;
+  const priceLabel = (cents: number) => fmtUsd(cents / 100, cents % 100 === 0 ? 0 : 2);
   return (
     <div className="flex flex-col gap-4">
       <div className="inline-flex self-start rounded-lg border bg-muted/40 p-0.5 text-xs" role="radiogroup" aria-label={t("sync.plan.billingIntervalAria")}>
@@ -1689,7 +1689,7 @@ function PlanChooser({ st, onActive, onRefresh }: { st: AccountStatus; onActive(
       <div role="radiogroup" aria-label={t("sync.plan.syncTierAria")} className="grid gap-2.5 sm:grid-cols-3">
         {tiers.map((item) => {
           const priceCents = plan === "yearly" ? item.yearlyCents : item.monthlyCents;
-          const perMonth = plan === "yearly" ? t("sync.plan.perMonthApprox", { price: `US$${(item.yearlyCents / 1200).toFixed(2)}` }) : t("sync.plan.cancelAnytime");
+          const perMonth = plan === "yearly" ? t("sync.plan.perMonthApprox", { price: fmtUsd(item.yearlyCents / 1200, 2) }) : t("sync.plan.cancelAnytime");
           return (
             <button
               key={item.id}
@@ -1709,7 +1709,7 @@ function PlanChooser({ st, onActive, onRefresh }: { st: AccountStatus; onActive(
                 {tier === item.id && <Check className="ml-auto size-4 text-highlight" />}
               </span>
               <span className="flex items-baseline gap-1">
-                <span className="text-lg font-semibold tabular-nums">{fmtUsd(priceCents)}</span>
+                <span className="text-lg font-semibold tabular-nums">{priceLabel(priceCents)}</span>
                 <span className="text-xs text-muted-foreground">{plan === "yearly" ? t("sync.plans.perYear") : t("sync.plans.perMonth")}</span>
               </span>
               <span className="text-xs text-foreground/85">{t("sync.plan.tierSummary", { quota: item.quotaLabel, credits: fmtNumber(item.monthlyCredits) })}</span>

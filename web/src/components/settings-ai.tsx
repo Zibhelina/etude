@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Markdown } from "@/components/markdown";
 import { toast } from "sonner";
-import { fmtNumber, t as translate, useI18n, type TranslateFn } from "@/lib/i18n";
+import { fmtFixed, fmtNumber, fmtUsd, t as translate, useI18n, type TranslateFn } from "@/lib/i18n";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
 import { account, chatModelsOf, openOutsideAsync, walletWarning80, type AccountStatus, type CreditPackId } from "@/lib/account";
@@ -394,7 +394,7 @@ function EtudeAiBlock({ provider, onChange }: { provider: EtudeCloudProvider; on
               {webPacks.map((p) => (
                 <Button key={p.id} variant="outline" size="sm" className="phone:h-10 h-8 gap-1.5" disabled={buying !== null} onClick={() => void buyWebPack(p.id)}>
                   {buying === p.id ? <Loader2 className="size-3.5 animate-spin" /> : <ExternalLink className="size-3.5" />}
-                  {t("settings.ai.etude.buyPack", { count: p.credits, credits: fmtNumber(p.credits), price: (p.webPrice / 100).toFixed(0) })}
+                  {t("settings.ai.etude.buyPack", { count: p.credits, credits: fmtNumber(p.credits), price: fmtUsd(p.webPrice / 100, 0) })}
                 </Button>
               ))}
             </div>
@@ -563,8 +563,8 @@ function TestBlock({ ai, saved }: { ai: AiSettings; saved: SettingsResponse }) {
                   </span>
                   <span className="tabular text-sm text-muted-foreground">
                     {v.confidence != null
-                      ? t("settings.ai.test.scoreConfidence", { score: v.score.toFixed(2), confidence: v.confidence.toFixed(2) })
-                      : t("settings.ai.test.score", { score: v.score.toFixed(2) })}
+                      ? t("settings.ai.test.scoreConfidence", { score: fmtFixed(v.score, 2), confidence: fmtFixed(v.confidence, 2) })
+                      : t("settings.ai.test.score", { score: fmtFixed(v.score, 2) })}
                   </span>
                 </div>
                 <Meta model={v.model} ms={v.ms} cost={v.cost} credits={v.credits} />
@@ -637,6 +637,6 @@ function Meta({ model, ms, cost, credits }: { model: string; ms: number; cost?: 
 const fmtCredits = (n: number, t: TranslateFn = translate) => t("settings.ai.test.credits", { count: n, n: fmtNumber(n) });
 
 // Two significant digits, written out: $0.0000057 reads better than 5.7e-6.
-const fmtCost = (c: number) => (c <= 0 ? "$0" : `$${c.toFixed(Math.min(10, Math.max(2, 1 - Math.floor(Math.log10(c)))))}`);
+const fmtCost = (c: number) => c <= 0 ? fmtUsd(0, 0, "$") : fmtUsd(c, Math.min(10, Math.max(2, 1 - Math.floor(Math.log10(c)))), "$");
 
-const fmtMs = (ms: number, t: TranslateFn = translate) => t("settings.ai.test.seconds", { n: (ms / 1000).toFixed(ms < 10_000 ? 2 : 1) });
+const fmtMs = (ms: number, t: TranslateFn = translate) => t("settings.ai.test.seconds", { n: fmtFixed(ms / 1000, ms < 10_000 ? 2 : 1) });

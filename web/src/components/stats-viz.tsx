@@ -3,7 +3,7 @@ import { useState } from "react";
 import { cssZoom } from "@/lib/pane-zoom";
 import { cn } from "@/lib/utils";
 import { ChartTip, recallFill, useWidth } from "@/components/stats-charts";
-import { fmtDate, fmtNumber, t, useI18n } from "@/lib/i18n";
+import { fmtDate, fmtFixed, fmtFixedPercent, fmtNumber, t, useI18n } from "@/lib/i18n";
 
 const spanWord = (days: number) => {
   if (days < 1) return t("stats.span.today");
@@ -116,7 +116,7 @@ export function ForgettingCurve({ curve, target, height = 210, maxT = 60 }: { cu
       ) : (
         <div style={{ height: h }} />
       )}
-      {hp && <ChartTip tip={{ x: X(hp.days), y: Y(hp.recall), lines: [hp.days === 0 ? t("stats.curve.now") : t("stats.curve.inDays", { count: hp.days, n: fmtNumber(hp.days) }), t("stats.curve.avgRecall", { pct: (hp.recall * 100).toFixed(1) })] }} width={W} />}
+      {hp && <ChartTip tip={{ x: X(hp.days), y: Y(hp.recall), lines: [hp.days === 0 ? t("stats.curve.now") : t("stats.curve.inDays", { count: hp.days, n: fmtNumber(hp.days) }), t("stats.curve.avgRecall", { pct: fmtFixed(hp.recall * 100, 1) })] }} width={W} />}
     </div>
   );
 }
@@ -166,7 +166,7 @@ export function ProgressChart({ points, better, unit, digits, height = 220 }: { 
     const s = p.slice(Math.max(0, i - 4), i + 1);
     return s.reduce((a, b) => a + b, 0) / s.length;
   });
-  const fmt = (v: number) => `${v.toFixed(digits)}${unit === "%" ? "%" : unit ? ` ${unit}` : ""}`;
+  const fmt = (v: number) => unit === "%" ? fmtFixedPercent(v / 100, digits) : `${fmtFixed(v, digits)}${unit ? ` ${unit}` : ""}`;
   const day = (iso: string) => fmtDate(iso, { month: "short", day: "numeric" });
   const tickDigits = step < 1 ? 1 : 0;
   return (
@@ -176,7 +176,7 @@ export function ProgressChart({ points, better, unit, digits, height = 220 }: { 
           {ticks.map((v) => (
             <g key={v}>
               <line x1={pl} x2={W - pr} y1={Y(v)} y2={Y(v)} stroke="var(--border)" />
-              <text x={pl - 8} y={Y(v) + 4} textAnchor="end">{v.toFixed(tickDigits)}</text>
+              <text x={pl - 8} y={Y(v) + 4} textAnchor="end">{fmtFixed(v, tickDigits)}</text>
             </g>
           ))}
           {p.map((v, i) => (

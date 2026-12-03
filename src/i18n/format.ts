@@ -10,8 +10,20 @@ export function formatNumber(locale: string, value: number, options?: Intl.Numbe
   return new Intl.NumberFormat(intlLocale(locale), options).format(value);
 }
 
+/** Fixed precision for displayed numbers; preserve the existing English rounding and spelling. */
+export function formatFixed(locale: string, value: number, digits: number): string {
+  if (intlLocale(locale) === "en") return value.toFixed(digits);
+  return formatNumber(locale, value, { useGrouping: false, minimumFractionDigits: digits, maximumFractionDigits: digits });
+}
+
 export function formatPercent(locale: string, ratio: number, options?: Intl.NumberFormatOptions): string {
   return new Intl.NumberFormat(intlLocale(locale), { style: "percent", ...options }).format(ratio);
+}
+
+/** Percentage with fixed precision, preserving the existing English display. */
+export function formatFixedPercent(locale: string, ratio: number, digits: number): string {
+  if (intlLocale(locale) === "en") return `${(ratio * 100).toFixed(digits)}%`;
+  return formatPercent(locale, ratio, { useGrouping: false, minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 
 export function formatCurrency(locale: string, amount: number, currency = "USD", options?: Intl.NumberFormatOptions): string {
@@ -20,6 +32,12 @@ export function formatCurrency(locale: string, amount: number, currency = "USD",
     currency: currency.toUpperCase(),
     ...options,
   }).format(amount);
+}
+
+/** Format a USD price while preserving established English price labels. */
+export function formatUsd(locale: string, amount: number, digits: number, englishPrefix = "US$"): string {
+  if (intlLocale(locale) === "en") return `${englishPrefix}${amount.toFixed(digits)}`;
+  return formatCurrency(locale, amount, "USD", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 
 export function formatDate(locale: string, value: Date | string | number, options?: Intl.DateTimeFormatOptions): string {

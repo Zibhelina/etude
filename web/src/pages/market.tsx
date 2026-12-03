@@ -13,7 +13,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Field, Page } from "@/components/page";
-import { fmtList, fmtNumber, t, useI18n } from "@/lib/i18n";
+import { fmtFixed, fmtList, fmtNumber, t, useI18n } from "@/lib/i18n";
 import { ThemeMiniature, ThemeSwatches } from "@/components/settings-theme-preview";
 import { CardPreview } from "@/components/card-preview";
 import { download } from "@/components/type-editor/starter";
@@ -47,7 +47,7 @@ const KIND_ICON: Record<MarketKind, React.ComponentType<{ className?: string }>>
 const GRADER_KEY: Record<string, string> = { self: "market.grader.self", script: "market.grader.script", ai: "market.grader.ai", hybrid: "market.grader.hybrid" };
 const kindLabel = (k: MarketKind) => t(KIND_KEY[k]);
 const graderWord = (g: string) => (GRADER_KEY[g] ? t(GRADER_KEY[g]) : g);
-const kb = (b: number) => (b < 1e6 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1e6).toFixed(1)} MB`);
+const kb = (b: number) => (b < 1e6 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${fmtFixed(b / 1e6, 1)} MB`);
 /** The shelves' order: these first, the rest after, what you already have last. */
 const FEATURED = ["piano-hero", "kanji-mage", "countries-of-the-world", "chess", "typing-test", "anatomy-3d", "flippy-bit", "periodic-table", "piano", "logic-puzzles", "geometry-puzzles", "etude-showcase", "morse-code-letters"];
 const official = (author: string) => isOfficial(author);

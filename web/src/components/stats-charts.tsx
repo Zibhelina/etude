@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { cssZoom } from "@/lib/pane-zoom";
 import { cn } from "@/lib/utils";
-import { fmtDate, fmtHour, fmtNumber, t, useI18n } from "@/lib/i18n";
+import { fmtDate, fmtFixedPercent, fmtHour, fmtNumber, t, useI18n } from "@/lib/i18n";
 
 /** Parse "YYYY-MM-DD" as a local calendar date. */
 export const parseDay = (s: string) => {
@@ -185,7 +185,7 @@ export function StackBar({ parts, big, label }: { parts: Part[]; big?: boolean; 
                 onPointerEnter={(e) => {
                   const z = cssZoom(ref.current!) || 1;
                   const box = ref.current!.getBoundingClientRect(), r = (e.target as HTMLElement).getBoundingClientRect();
-                  setTip({ x: (r.left - box.left + r.width / 2) / z, y: 0, lines: [`${fmtNumber(p.value)} ${p.label.toLowerCase()}`, `${Math.round((p.value / total) * 100)}%`] });
+                  setTip({ x: (r.left - box.left + r.width / 2) / z, y: 0, lines: [`${fmtNumber(p.value)} ${p.label.toLowerCase()}`, fmtFixedPercent(p.value / total, 0)] });
                 }}
               />
             ) : null,
@@ -207,7 +207,7 @@ export function Keys({ parts, show = "count" }: { parts: Part[]; show?: "count" 
         return (
           <Tag key={p.key} {...(p.onPick ? { type: "button" as const, onClick: p.onPick } : {})} title={p.hint} className={cn("inline-flex items-center gap-1.5 text-left", p.onPick && "hover:text-foreground", !p.value && "opacity-50")}>
             <i className="inline-block size-2.5 shrink-0 rounded-[3px] max-md:size-3" style={{ background: p.color }} />
-            {p.label} <b className="tabular font-semibold text-foreground">{show === "share" ? `${Math.round((p.value / total) * 100)}%` : fmtNumber(p.value)}</b>
+            {p.label} <b className="tabular font-semibold text-foreground">{show === "share" ? fmtFixedPercent(p.value / total, 0) : fmtNumber(p.value)}</b>
           </Tag>
         );
       })}

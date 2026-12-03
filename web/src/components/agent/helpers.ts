@@ -6,7 +6,7 @@ import { MINIMI_PROFILE_ID, type ProfileView } from "@/lib/agent-profiles";
 import { api } from "@/lib/api";
 import { safeDecodeURIComponent } from "@/lib/http";
 import { appPath, navigate } from "@/lib/router";
-import { fmtNumber, t } from "@/lib/i18n";
+import { fmtFixed, fmtNumber, t } from "@/lib/i18n";
 
 export const OPEN_KEY = "etude.agent.open";
 export const WIDTH_KEY = "etude.agent.width";
@@ -57,8 +57,8 @@ export const fmtBytes = (n: number) =>
   n < 1024
     ? t("agent.size.bytes", { n: fmtNumber(n) })
     : n < 1024 * 1024
-      ? t("agent.size.kb", { n: (n / 1024).toFixed(0) })
-      : t("agent.size.mb", { n: (n / 1024 / 1024).toFixed(1) });
+      ? t("agent.size.kb", { n: fmtFixed(n / 1024, 0) })
+      : t("agent.size.mb", { n: fmtFixed(n / 1024 / 1024, 1) });
 
 /** The picker's display name for a model ref; a served model id is matched by its slug too. */
 export function modelLabel(ref: string | null, groups: ModelGroup[], served?: string) {

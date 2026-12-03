@@ -8,9 +8,9 @@ import { api, type CleanupReport } from "@/lib/api";
 import { navigate } from "@/lib/router";
 import { serverless } from "@/lib/native";
 import { Block, Section } from "@/components/settings-ui";
-import { fmtNumber, useI18n } from "@/lib/i18n";
+import { fmtFixed, fmtNumber, useI18n } from "@/lib/i18n";
 
-const size = (n: number) => (n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${(n / 1024).toFixed(0)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
+const size = (n: number) => (n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${fmtFixed(n / 1024, 0)} KB` : `${fmtFixed(n / 1024 / 1024, 1)} MB`);
 
 /** Leftover cards to delete: every one, or one type's face. */
 type CardTarget = { type?: string; face?: string; label?: string; cards: number; reviews: number };

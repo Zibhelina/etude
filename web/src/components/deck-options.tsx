@@ -8,7 +8,7 @@ import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { fmtDateTime, fmtList, fmtNumber, fmtPercent, t as tr, useI18n } from "@/lib/i18n";
+import { fmtDateTime, fmtFixed, fmtList, fmtNumber, fmtPercent, t as tr, useI18n } from "@/lib/i18n";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -992,7 +992,7 @@ function OptimizeReport({ result, onUse }: { result: OptimizeResult; onUse(): vo
         })}
       </p>
       <p className="mt-1 text-muted-foreground">
-        {t("decks.options.logLoss")} {result.before.logLoss.toFixed(3)} → <span className="text-foreground">{result.after.logLoss.toFixed(3)}</span> · {t("decks.options.rmse")} {pct(result.before.rmse)} → <span className="text-foreground">{pct(result.after.rmse)}</span>
+        {t("decks.options.logLoss")} {fmtFixed(result.before.logLoss, 3)} → <span className="text-foreground">{fmtFixed(result.after.logLoss, 3)}</span> · {t("decks.options.rmse")} {pct(result.before.rmse)} → <span className="text-foreground">{pct(result.after.rmse)}</span>
       </p>
       {result.better ? (
         <Button size="sm" className="mt-3 h-9" onClick={onUse}>{t("decks.options.useTheseWeights")}</Button>

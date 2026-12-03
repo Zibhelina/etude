@@ -5688,8 +5688,8 @@
   },
   "settings.ai.etude.creditsBreakdown": " ({monthly} monthly + {prepaid} prepaid)",
   "settings.ai.etude.buyPack": {
-    "one": "Buy {credits} credits · US${price}",
-    "other": "Buy {credits} credits · US${price}"
+    "one": "Buy {credits} credits · {price}",
+    "other": "Buy {credits} credits · {price}"
   },
   "settings.ai.test.verdict.correct": "correct",
   "settings.ai.test.verdict.partial": "partial",

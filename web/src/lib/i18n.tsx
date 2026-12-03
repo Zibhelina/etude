@@ -9,6 +9,8 @@ import {
   SOURCE_LOCALE,
   createTranslator,
   formatCurrency,
+  formatFixed,
+  formatFixedPercent,
   formatDate,
   formatDateTime,
   formatHour,
@@ -17,6 +19,7 @@ import {
   formatPercent,
   formatRelativeTime,
   formatTime,
+  formatUsd,
   intlLocale,
   isLocalePreference,
   localeInfo,
@@ -314,10 +317,13 @@ export function useI18n() {
 // Imperative locale-aware formatters using the active Etude locale.
 export const fmtNumber = (value: number, options?: Intl.NumberFormatOptions) =>
   formatNumber(activeLocale, value, options);
+export const fmtFixed = (value: number, digits: number) => formatFixed(activeLocale, value, digits);
+export const fmtFixedPercent = (ratio: number, digits: number) => formatFixedPercent(activeLocale, ratio, digits);
 export const fmtPercent = (ratio: number, options?: Intl.NumberFormatOptions) =>
   formatPercent(activeLocale, ratio, options);
 export const fmtCurrency = (amount: number, currency = "USD", options?: Intl.NumberFormatOptions) =>
   formatCurrency(activeLocale, amount, currency, options);
+export const fmtUsd = (amount: number, digits: number, englishPrefix = "US$") => formatUsd(activeLocale, amount, digits, englishPrefix);
 export const fmtDate = (value: Date | string | number, options?: Intl.DateTimeFormatOptions) =>
   formatDate(activeLocale, value, options);
 export const fmtTime = (value: Date | string | number, options?: Intl.DateTimeFormatOptions) =>

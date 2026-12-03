@@ -23705,7 +23705,7 @@
     "kind": "label",
     "vars": {
       "credits": "Formatted credit amount",
-      "price": "Price in US dollars"
+      "price": "Formatted price in US dollars, including its currency symbol"
     }
   },
   "settings.ai.test.verdict.correct": {

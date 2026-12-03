@@ -2,7 +2,7 @@
 // so the same ink follows the card when it is zoomed and stays put after the zoom resets.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Eraser, Pencil, Undo2, X } from "lucide-react";
-import { useI18n } from "@/lib/i18n";
+import { fmtFixed, useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 type Pt = { x: number; y: number };
@@ -132,7 +132,7 @@ export function SketchLayer({ sk }: { sk: Sketch }) {
       />
       {sk.on && (
         <div className={cn("pointer-events-none fixed right-5 z-[16] rounded-full border border-highlight bg-card/90 px-3 py-1 text-xs font-semibold text-highlight transition-opacity duration-300", badge && sk.view.s > 1 ? "opacity-100" : "opacity-0")} style={{ bottom: "calc(5.5rem + env(safe-area-inset-bottom))" }}>
-          {sk.view.s.toFixed(1)}×
+          {fmtFixed(sk.view.s, 1)}×
         </div>
       )}
     </>

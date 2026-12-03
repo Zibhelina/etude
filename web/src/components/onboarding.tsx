@@ -1,4 +1,4 @@
-import { fmtList, t as tr, useI18n } from "@/lib/i18n";
+import { fmtFixed, fmtList, t as tr, useI18n } from "@/lib/i18n";
 // First-run setup: comfort level, AI grading, Sync, your picture and name, then something to study. Every step can
 // be skipped, and everything chosen here is in Settings afterwards. The comfort level only changes what this flow
 // offers; it doesn't hide anything elsewhere in the app.
@@ -91,7 +91,7 @@ async function postJson<T>(path: string, body: Record<string, unknown>): Promise
   return data as T;
 }
 
-const fmtSec = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
+const fmtSec = (ms: number) => `${fmtFixed(ms / 1000, 1)} s`;
 const reducedMotion = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const EASE_OUT = "cubic-bezier(.2,.8,.2,1)";
 

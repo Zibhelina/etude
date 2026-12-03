@@ -10,11 +10,14 @@ import {
   extractVariables,
   formatCurrency,
   formatDate,
+  formatFixed,
+  formatFixedPercent,
   formatHour,
   formatMessage,
   formatNumber,
   formatPercent,
   formatTime,
+  formatUsd,
   pickCardStrings,
   pseudolocalize,
   requiredPluralCategories,
@@ -145,6 +148,14 @@ describe("i18n message formatting and plurals", () => {
 
 describe("i18n formatters", () => {
   it("formats numbers, dates, times, currency and hours in the requested locale without crashing on en-XA", () => {
+    assert.equal(formatFixed("en", 1234.5, 2), "1234.50");
+    assert.equal(formatFixed("en-XA", 1234.5, 2), "1234.50");
+    assert.equal(formatFixed("pt-BR", 1234.5, 2), "1234,50");
+    assert.equal(formatFixedPercent("en", 0.125, 1), "12.5%");
+    assert.match(formatFixedPercent("pt-BR", 0.125, 1), /12,5\s*%/);
+    assert.equal(formatUsd("en", 5, 0), "US$5");
+    assert.equal(formatUsd("en-XA", 0.05, 2, "$"), "$0.05");
+    assert.match(formatUsd("pt-BR", 5.5, 2), /US\$\s*5,50/);
     assert.equal(formatNumber("en", 1234), "1,234");
     assert.equal(formatNumber("pt-BR", 1234), "1.234");
     assert.equal(formatNumber("en-XA", 1234), "1,234");
@@ -180,6 +191,11 @@ describe("i18n catalog integrity", () => {
   }>(RULES_PATH);
 
   const enKeys = Object.keys(en);
+
+  it("keeps the English credit pack price wording while allowing the currency to move", () => {
+    const translate = createTranslator({ locale: "en", catalog: en });
+    assert.equal(translate("settings.ai.etude.buyPack", { count: 10000, credits: "10,000", price: formatUsd("en", 5, 0) }), "Buy 10,000 credits · US$5");
+  });
 
   it("localizes store-safe account messages without exposing purchase instructions", () => {
     const english = createTranslator({ locale: "en", catalog: en });

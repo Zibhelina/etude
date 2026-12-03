@@ -47,4 +47,6 @@ O indicador semanal mantém as letras curtas na tela, mas expõe os nomes comple
 
 Na apresentação dos planos da loja, `sync.plan.storeEntryDescription` e `sync.plans.tier.basic.feature1` afirmam que a coleção usa criptografia de ponta a ponta sem mencionar a senha. Porém, o fluxo pode iniciar sem senha, com a chave mantida pelo servidor; a senha torna a coleção protegida de ponta a ponta. O comportamento é descrito em `settings-sync.tsx` e exercitado por `test/sync-without-password.test.ts`. Os dois textos permanecem marcados para revisão do original e da tradução antes da liberação.
 
-Na tela de conclusão da apresentação, “Essa foi a apresentação” substitui “Esse foi o tour”. A tela de celular foi conferida com um card em coleção temporária; o botão de assistir novamente foi alargado para conter o texto.
+Na tela de conclusão da apresentação, “Essa foi a apresentação” substitui “Esse foi o tour”. As telas de desktop e celular foram conferidas com um card em coleção temporária; o botão de assistir novamente foi alargado para conter o texto.
+
+A confirmação de exclusão no editor age sobre o item inteiro, incluindo todos os cards gerados e seu histórico. O texto em português explicita essa consequência e foi conferido no diálogo em desktop e celular, sem confirmar a exclusão; `editor.item.deleteTitle` e `editor.item.deleteDesc` continuam marcados porque o original pergunta sobre um único card e precisa ser revisto.

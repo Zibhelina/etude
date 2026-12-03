@@ -54,6 +54,24 @@ test("archived items keep a type from being deleted, and the list counts them ap
   e.close();
 });
 
+test("deleting an item through the editor endpoint removes all its cards and reviews", async () => {
+  const e = await Etude.open(":memory:");
+  const app = createApp(e, { webDist: null });
+  e.saveType({ id: "two", name: "Two", faces: ["a", "b"], fields: [{ name: "claim", kind: "markdown" }], template: { html: "{{claim}}" }, grader: { kind: "self" } });
+  e.upsertItem({ id: "delete-me", type: "two", deck: "D", fields: { claim: "x" } });
+  e.upsertItem({ id: "keep-me", type: "two", deck: "D", fields: { claim: "y" } });
+  const cards = e.db.all("SELECT id FROM cards WHERE item_id = ?", "delete-me");
+  assert.equal(cards.length, 2);
+  for (const card of cards) e.db.run("INSERT INTO reviews (card_id, ts, rating, state, card_before, due_after) VALUES (?, ?, 3, 0, '{}', ?)", card.id, new Date().toISOString(), new Date().toISOString());
+  const response = await app.request("/api/items-bulk", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "delete", ids: ["delete-me"] }) });
+  assert.equal(response.status, 200);
+  assert.equal(e.db.get("SELECT COUNT(*) AS n FROM items WHERE id = ?", "delete-me")!.n, 0);
+  assert.equal(e.db.get("SELECT COUNT(*) AS n FROM cards WHERE item_id = ?", "delete-me")!.n, 0);
+  assert.equal(e.db.get("SELECT COUNT(*) AS n FROM reviews")!.n, 0);
+  assert.equal(e.db.get("SELECT COUNT(*) AS n FROM cards WHERE item_id = ?", "keep-me")!.n, 2);
+  e.close();
+});
+
 test("deleting a type with --items takes its items, archived ones too, with their cards and history", async () => {
   const dir = mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), "etude-types-"));
   const e = await Etude.open(join(dir, "etude.db"));

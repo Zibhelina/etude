@@ -625,7 +625,11 @@
   },
   "editor.item.deleteDesc": {
     "review": true,
-    "reason": "Confirmar na interface a distinção entre excluir definitivamente o card com seu histórico e arquivá-lo."
+    "reason": "A ação exclui o item inteiro, todos os cards gerados e seu histórico; o português explicita isso. Revisar também o aviso original em inglês antes da liberação."
+  },
+  "editor.item.deleteTitle": {
+    "review": true,
+    "reason": "O original pergunta se a pessoa quer excluir um card, mas a ação exclui o item e todos os cards gerados; revisar o original antes da liberação."
   },
   "editor.memory.explainLate": {
     "review": true,

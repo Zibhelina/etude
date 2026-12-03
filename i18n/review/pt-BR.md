@@ -6,6 +6,7 @@ O catálogo tem uma primeira tradução completa. O português brasileiro perman
 
 - Manter **deck**, **card**, **note** e **item** em inglês. Para *leech*, usar **card problemático**.
 - Seguir o glossário em [`glossary/pt-BR.json`](../glossary/pt-BR.json) e o guia de estilo em [`style/pt-BR.md`](../style/pt-BR.md). Identificadores, sintaxe de código e atalhos de teclado permanecem como no original.
+- Usar **página** para *page*, **note** para *note* e manter **canvas**, conforme confirmado por Victor.
 - Usar **etiqueta** para *tag* e **modelo** para *template* na interface, preservando a sintaxe literal em código. Para *bury*, a tradução indica que a ocultação é temporária quando o contexto não deixa isso claro.
 
 ## O que conferir

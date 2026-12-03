@@ -54,3 +54,5 @@ A confirmação de exclusão no editor age sobre o item inteiro, incluindo todos
 A exclusão de uma pasta de tipos remove também suas subpastas; os tipos dentro delas são movidos para a pasta superior ou ficam sem pasta. Os avisos em português foram corrigidos, inclusive quando não há tipos, e conferidos em desktop e celular com pastas temporárias, sem confirmar exclusões. O original que diz que nada mais muda nesse caso permanece marcado para revisão, pois subpastas vazias também são excluídas.
 
 Os avisos de cards que deixaram de ser gerados foram conferidos em desktop e no shell de celular com um e dois cards, com e sem histórico, ao salvar tipos em coleção temporária. Nenhuma exclusão foi confirmada. A concordância da contagem de revisões foi corrigida; os testes de limpeza verificam a preservação ao salvar e a remoção do histórico ao excluir.
+
+O aviso de exclusão de página compartilhada foi ajustado para funcionar com uma ou várias páginas. O diálogo com uma página interna foi conferido no desktop com compartilhamento simulado, sem confirmar a exclusão; a consequência no fluxo real permanece para revisão.

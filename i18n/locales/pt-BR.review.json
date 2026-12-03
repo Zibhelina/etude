@@ -577,7 +577,7 @@
   },
   "notes.deleteDialog.sharedAlsoLoses": {
     "review": true,
-    "reason": "Conferir o aviso de perda de acesso para todas as pessoas quando a página compartilhada é excluída."
+    "reason": "A redação funciona para uma ou várias páginas; o diálogo foi conferido no desktop com compartilhamento simulado. Falta verificar a consequência de perda de acesso no fluxo real."
   },
   "notes.deleteDialog.cannotUndoMany": {
     "review": true,

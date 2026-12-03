@@ -1,0 +1,14 @@
+{
+  "card.occlusion.boxRemoved": {
+    "review": true,
+    "reason": "Confirmar “área” para a região marcada na oclusão."
+  },
+  "card.occlusion.inputPlaceholder": {
+    "review": true,
+    "reason": "Confirmar “área” como termo consistente para cada caixa de oclusão."
+  },
+  "card.match.help": {
+    "review": true,
+    "reason": "Confirmar se “item” deve ser usado para cada elemento de um par sem confundir com item de estudo."
+  }
+}

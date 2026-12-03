@@ -511,9 +511,9 @@ export function DeckOptions({ deck, decks, presets, onChanged }: { deck: DeckFul
       <Group title={t("decks.options.groupPrereqTitle")} description={t("decks.options.groupPrereqDesc")}>
         {row("prerequisites", <Switch checked={value("prerequisites")} onCheckedChange={(v) => set("prerequisites", v)} aria-label={labelOf("prerequisites")} />, t("decks.options.prereqHelp"), { inline: true })}
         {value("prerequisites") && <>
-          {row("masteryStreak", <NumberField value={value("masteryStreak")} min={1} max={20} onChange={(v) => set("masteryStreak", Math.max(1, Math.round(v)))} suffix={t("decks.options.suffixRightInRow")} ariaLabel={labelOf("masteryStreak")} />, t("decks.options.masteryStreakHelp"))}
+          {row("masteryStreak", <NumberField value={value("masteryStreak")} min={1} max={20} onChange={(v) => set("masteryStreak", Math.max(1, Math.round(v)))} suffix={t("decks.options.suffixRightInRow", { count: value("masteryStreak") })} ariaLabel={labelOf("masteryStreak")} />, t("decks.options.masteryStreakHelp"))}
           {row("masteryShare", <NumberField value={Math.round(value("masteryShare") * 100)} min={1} max={100} onChange={(v) => set("masteryShare", Math.max(0.01, v / 100))} suffix={t("decks.options.suffixPercentCards")} ariaLabel={labelOf("masteryShare")} />, t("decks.options.masteryShareHelp"))}
-          {row("conceptsInProgress", <NumberField value={value("conceptsInProgress")} min={0} onChange={(v) => set("conceptsInProgress", Math.max(0, Math.round(v)))} suffix={t("decks.options.suffixConcepts")} ariaLabel={labelOf("conceptsInProgress")} />, t("decks.options.conceptsInProgressHelp"))}
+          {row("conceptsInProgress", <NumberField value={value("conceptsInProgress")} min={0} onChange={(v) => set("conceptsInProgress", Math.max(0, Math.round(v)))} suffix={t("decks.options.suffixConcepts", { count: value("conceptsInProgress") })} ariaLabel={labelOf("conceptsInProgress")} />, t("decks.options.conceptsInProgressHelp"))}
           {row("implicitReviews", <Switch checked={value("implicitReviews")} onCheckedChange={(v) => set("implicitReviews", v)} aria-label={labelOf("implicitReviews")} />, t("decks.options.implicitReviewsHelp"), { inline: true })}
         </>}
       </Group>
@@ -547,7 +547,7 @@ export function DeckOptions({ deck, decks, presets, onChanged }: { deck: DeckFul
           ),
           { wide: true },
         )}
-        {row("deadlineMargin", <NumberField value={value("deadlineMargin")} min={0} step={0.5} onChange={(v) => set("deadlineMargin", v)} suffix={t("decks.options.suffixHours")} ariaLabel={t("decks.options.deadlineMarginAria")} />, t("decks.options.deadlineMarginHelp"))}
+        {row("deadlineMargin", <NumberField value={value("deadlineMargin")} min={0} step={0.5} onChange={(v) => set("deadlineMargin", v)} suffix={t("decks.options.suffixHours", { count: value("deadlineMargin") })} ariaLabel={t("decks.options.deadlineMarginAria")} />, t("decks.options.deadlineMarginHelp"))}
       </Group>
 
       </>}

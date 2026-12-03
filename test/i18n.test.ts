@@ -268,6 +268,12 @@ describe("i18n catalog integrity", () => {
       assert.equal(portuguese("decks.options.suffixCards", { count }), cards);
       assert.equal(english("decks.options.suffixDays", { count }), "days");
       assert.equal(english("decks.options.suffixCards", { count }), "cards");
+      assert.equal(portuguese("decks.options.suffixHours", { count }), count === 1 ? "hora" : "horas");
+      assert.equal(portuguese("decks.options.suffixConcepts", { count }), count === 1 ? "conceito" : "conceitos");
+      assert.equal(portuguese("decks.options.suffixRightInRow", { count }), count === 1 ? "acerto" : "acertos");
+      assert.equal(english("decks.options.suffixHours", { count }), "hours");
+      assert.equal(english("decks.options.suffixConcepts", { count }), "concepts");
+      assert.equal(english("decks.options.suffixRightInRow", { count }), "right in a row");
     }
   });
 

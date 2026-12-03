@@ -174,5 +174,17 @@
   "decks.options.label.burySiblings": {
     "review": true,
     "reason": "Confirmar se “cards irmãos” é claro no contexto de cards gerados pelo mesmo item."
+  },
+  "decks.options.suffixRightInRow": {
+    "review": true,
+    "reason": "O sufixo curto “acerto(s)” depende do rótulo e da ajuda para indicar que os acertos são consecutivos; conferir no campo."
+  },
+  "decks.options.targetSuccessHelp": {
+    "review": true,
+    "reason": "Conferir a clareza da diferença entre a meta de acertos e a pontuação mínima de aprovação definida pelo tipo de card."
+  },
+  "decks.options.saveToPreset": {
+    "review": true,
+    "reason": "Confirmar que o botão curto “Salvar predefinição” deixa claro que as alterações serão salvas na predefinição compartilhada."
   }
 }

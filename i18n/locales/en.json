@@ -2164,11 +2164,17 @@
   "decks.options.groupPrereqTitle": "Prerequisites",
   "decks.options.groupPrereqDesc": "Items tagged needs::<concept> wait until the items tagged concept::<concept> are mastered.",
   "decks.options.prereqHelp": "New cards come in prerequisite order: what you started first, then what you just unlocked, simplest first.",
-  "decks.options.suffixRightInRow": "right in a row",
+  "decks.options.suffixRightInRow": {
+    "one": "right in a row",
+    "other": "right in a row"
+  },
   "decks.options.masteryStreakHelp": "A card counts as mastered once it graduated and you got it right this many times in a row.",
   "decks.options.suffixPercentCards": "% of cards",
   "decks.options.masteryShareHelp": "How much of a concept has to be mastered before what needs it opens.",
-  "decks.options.suffixConcepts": "concepts",
+  "decks.options.suffixConcepts": {
+    "one": "concepts",
+    "other": "concepts"
+  },
   "decks.options.conceptsInProgressHelp": "New cards stay inside this many started concepts until one is mastered (0 = no limit).",
   "decks.options.implicitReviewsHelp": "Skip a due review when you just answered a card that builds on it correctly.",
   "decks.options.groupExamTitle": "Exam",
@@ -2176,7 +2182,10 @@
   "decks.options.clear": "Clear",
   "decks.options.deadlinePassed": "{date} (passed: no longer capping)",
   "decks.options.noDeadlineHelp": "No deadline: intervals grow freely.",
-  "decks.options.suffixHours": "hours",
+  "decks.options.suffixHours": {
+    "one": "hours",
+    "other": "hours"
+  },
   "decks.options.deadlineMarginAria": "Deadline margin in hours",
   "decks.options.deadlineMarginHelp": "The last review is scheduled at least this long before the deadline.",
   "decks.options.groupGradingTitle": "Grading",

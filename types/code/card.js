@@ -17,6 +17,9 @@ editor = await etude.codeEditor(host, {
   readOnly: etude.mode !== "answer",
   onChange(v) { text = v; ready(); },
 });
+const refreshEditorLocale = () => editor.setAriaLabel(etude.t("card.editor.codeAria", "Code"));
+etude.onLocale(refreshEditorLocale);
+refreshEditorLocale();
 host.querySelector(".e-editor-loading")?.remove();
 if (etude.mode === "answer") editor.focus();
 

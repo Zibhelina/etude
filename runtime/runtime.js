@@ -94,6 +94,7 @@ function createApi(init, assets = { type: "", files: {} }) {
   let getter = null;
   const assetNames = Object.keys(assets.files ?? {}).sort();
   let resultHandlers = [];
+  let localeHandlers = [];
   let screenHandlers = [];
   let progressHandlers = [];
   let midiStateHandlers = [];
@@ -131,6 +132,7 @@ function createApi(init, assets = { type: "", files: {} }) {
       if (strings && typeof strings === "object") cardStrings = strings;
       document.documentElement.lang = currentLocale === "en-XA" ? "en" : currentLocale;
       applyCardI18n(api.root, api.t);
+      for (const fn of localeHandlers) fn(currentLocale);
     },
     /** Scheduler-computed progress for this card (`cards.sched_state`), replayed from its attempt log. */
     progress: init.progress ?? null,
@@ -269,6 +271,10 @@ function createApi(init, assets = { type: "", files: {} }) {
     onResult(fn) {
       resultHandlers.push(fn);
       if (api.result) fn(api.result);
+    },
+    /** Called when the device language changes. */
+    onLocale(fn) {
+      localeHandlers.push(fn);
     },
     /** What this card type saved for itself with `setPref` (a chosen character, a sound switch), shared by all its cards. */
     prefs: { ...(init.prefs ?? {}) },

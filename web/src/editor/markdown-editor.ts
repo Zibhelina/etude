@@ -21,6 +21,7 @@ export interface Katex {
 export interface MarkdownEditorOptions {
   value?: string;
   placeholder?: string;
+  ariaLabel?: string;
   readOnly?: boolean;
   /** Mark the editor as the card's first focus target. */
   autofocus?: boolean;
@@ -443,6 +444,8 @@ export function createMarkdownEditor(parent: HTMLElement, opts: MarkdownEditorOp
   katexImpl = opts.katex;
   const minLines = opts.minLines ?? 3;
   const ro = new Compartment();
+  const ph = new Compartment();
+  const aria = new Compartment();
   const view = new EditorView({
     parent,
     state: EditorState.create({
@@ -465,12 +468,12 @@ export function createMarkdownEditor(parent: HTMLElement, opts: MarkdownEditorOp
         // Earlier extensions win, so the prose look has to outrank the shared code theme.
         Prec.high(previewTheme),
         EditorView.theme({ ".cm-content": { minHeight: `calc(${minLines} * 1.65em + 1.2rem)` } }),
-        opts.placeholder ? placeholderExt(opts.placeholder) : [],
+        ph.of(opts.placeholder ? placeholderExt(opts.placeholder) : []),
         ro.of([EditorState.readOnly.of(!!opts.readOnly), EditorView.editable.of(!opts.readOnly)]),
         EditorView.updateListener.of((u) => {
           if (u.docChanged) opts.onChange?.(u.state.doc.toString());
         }),
-        EditorView.contentAttributes.of({ "aria-label": "Markdown", "aria-multiline": "true", ...(opts.autofocus ? { autofocus: "" } : {}) }),
+        aria.of(EditorView.contentAttributes.of({ "aria-label": opts.ariaLabel ?? "Markdown", "aria-multiline": "true", ...(opts.autofocus ? { autofocus: "" } : {}) })),
         ...(opts.extensions ?? []),
       ],
     }),
@@ -484,6 +487,12 @@ export function createMarkdownEditor(parent: HTMLElement, opts: MarkdownEditorOp
     focus: () => view.focus(),
     setReadOnly(readOnly) {
       view.dispatch({ effects: ro.reconfigure([EditorState.readOnly.of(readOnly), EditorView.editable.of(!readOnly)]) });
+    },
+    setPlaceholder(value) {
+      view.dispatch({ effects: ph.reconfigure(value ? placeholderExt(value) : []) });
+    },
+    setAriaLabel(value) {
+      view.dispatch({ effects: aria.reconfigure(EditorView.contentAttributes.of({ "aria-label": value, "aria-multiline": "true", ...(opts.autofocus ? { autofocus: "" } : {}) })) });
     },
     destroy: () => view.destroy(),
   };

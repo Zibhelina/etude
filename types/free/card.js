@@ -39,6 +39,12 @@ if (kind === "text") {
   const editor = code
     ? await etude.codeEditor(host, { ...opts, language, minLines: 8 })
     : await etude.markdownEditor(host, { ...opts, minLines: 4, placeholder: etude.t("card.free.placeholderMarkdown", "Answer in your own words. $math$ and **markdown** render as you type.") });
+  const refreshEditorLocale = () => {
+    editor.setAriaLabel(code ? etude.t("card.editor.codeAria", "Code") : etude.t("card.editor.markdownAria", "Markdown"));
+    if (!code) editor.setPlaceholder(etude.t("card.free.placeholderMarkdown", "Answer in your own words. $math$ and **markdown** render as you type."));
+  };
+  etude.onLocale(refreshEditorLocale);
+  refreshEditorLocale();
   host.querySelector(".e-editor-loading")?.remove();
   if (etude.mode === "answer") editor.focus();
   etude.onResult(() => {

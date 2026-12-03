@@ -6421,5 +6421,7 @@
   "desktop.menu.role.aboutMac": "About Etude",
   "desktop.menu.role.quit": "Quit",
   "desktop.menu.role.quitMac": "Quit Etude",
-  "agent.switcher.changeAria": "Talking to {name}. Change who you talk to"
+  "agent.switcher.changeAria": "Talking to {name}. Change who you talk to",
+  "card.editor.codeAria": "Code",
+  "card.editor.markdownAria": "Markdown"
 }

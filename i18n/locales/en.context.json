@@ -26494,5 +26494,15 @@
     "vars": {
       "name": "The current agent profile name, which may be user-created."
     }
+  },
+  "card.editor.codeAria": {
+    "description": "Accessible label of the programming code editor inside a card.",
+    "kind": "aria-label",
+    "vars": {}
+  },
+  "card.editor.markdownAria": {
+    "description": "Accessible label of the Markdown answer editor inside a card; Markdown is the name of the formatting language.",
+    "kind": "aria-label",
+    "vars": {}
   }
 }

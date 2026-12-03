@@ -1,5 +1,5 @@
 import type { TranslateFn } from "../../../src/i18n/core.ts";
-import type { ChatControl } from "./agent.ts";
+import type { ChatControl } from "./agent-control-types.ts";
 
 const EFFORTS = new Set(["default", "minimal", "low", "medium", "high"]);
 

@@ -638,5 +638,21 @@
   "notes.local.endEveryDevice": {
     "review": true,
     "reason": "Conferir a distinção entre encerrar a sincronização em todos os aparelhos e parar apenas neste computador."
+  },
+  "notes.empty.betaNote": {
+    "review": true,
+    "reason": "O inglês diz que o Caderno ainda não sincroniza, mas há fluxos atuais de Sync de pastas; verificar se a mensagem de origem ainda é válida."
+  },
+  "notes.local.syncOnDesc": {
+    "review": true,
+    "reason": "Conferir o aviso sobre o computador de origem e a preservação das duas versões em conflitos."
+  },
+  "notes.local.syncOffDesc": {
+    "review": true,
+    "reason": "Conferir as consequências distintas de parar neste computador e encerrar em todos os aparelhos."
+  },
+  "notes.toast.pageConflict": {
+    "review": true,
+    "reason": "Conferir a descrição da preservação das versões em conflito de página."
   }
 }

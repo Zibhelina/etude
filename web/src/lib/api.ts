@@ -4,6 +4,7 @@ import { withBase } from "./router";
 import { apiToken } from "./transport";
 import type { NoteShare } from "./share";
 import { fmtNumber, t, translateApiError } from "./i18n";
+import { localizedKanbanBoard } from "./kanban-template";
 
 export type Rating = 1 | 2 | 3 | 4;
 export type Verdict = "correct" | "partial" | "incorrect" | "ungraded";
@@ -759,7 +760,7 @@ export const api = {
   viewState: (state: { route: string; panes: unknown[]; applied?: number; shell?: ViewShell; failed?: { seq: number; error: string } }) => call<{ ok: true }>("PUT", "/api/view/state", state),
   note: (id: string) => call<Note>("GET", `/api/notes/${encodeURIComponent(id)}`),
   searchNotes: (q: string, limit = 20) => call<(NoteSummary & { snippet: string })[]>("GET", `/api/notes/search${qs({ q, limit })}`),
-  createNote: (input: { /** In a folder on this computer: a name already taken gets a number instead of an error. */ unique?: boolean; title?: string; parentId?: string | null; doc?: NoteDoc; icon?: string | null; after?: string | null; kind?: "page" | "folder" | "canvas" | "pdf" | "file" | "web" | "kanban"; scene?: CanvasScene; file?: string; content?: string; board?: KanbanBoard; template?: "basic" | "week" | "empty" }) => call<Note>("POST", "/api/notes", input),
+  createNote: (input: { /** In a folder on this computer: a name already taken gets a number instead of an error. */ unique?: boolean; title?: string; parentId?: string | null; doc?: NoteDoc; icon?: string | null; after?: string | null; kind?: "page" | "folder" | "canvas" | "pdf" | "file" | "web" | "kanban"; scene?: CanvasScene; file?: string; content?: string; board?: KanbanBoard; template?: "basic" | "week" | "empty" }) => call<Note>("POST", "/api/notes", input.kind === "kanban" && input.board === undefined ? { ...input, board: localizedKanbanBoard(input.template ?? "basic", t) } : input),
   /** With `base` (the `updated` it last read), a body change refuses with 409 when the page was saved somewhere else since. */
   updateNote: (id: string, patch: { title?: string; pageTitle?: string | null; doc?: NoteDoc; icon?: string | null; look?: NoteLook; kind?: "page" | "folder"; scene?: CanvasScene; content?: string; board?: KanbanBoard; base?: string }) => call<Note>("PATCH", `/api/notes/${encodeURIComponent(id)}`, patch),
   noteStamp: (id: string) => call<{ updated: string }>("GET", `/api/notes/${encodeURIComponent(id)}/stamp`),

@@ -28,3 +28,5 @@ As entradas ainda marcadas em [`pt-BR.review.json`](../locales/pt-BR.review.json
 As seções de dados, limpeza, privacidade e avaliação por IA foram capturadas em desktop e na interface própria de celular, nos dois idiomas. Os textos sobre mídia não utilizada, cards restantes, backup da pasta de mídia e janela de atividade foram comparados com a interface e o código; suas pendências foram retiradas. A conferência não executou exclusões nem cobre os diálogos de confirmação, conta ou assinatura. As ambiguidades do texto de origem descritas acima continuam pendentes.
 
 O menu de ações de estudo foi verificado em desktop e na interface própria de celular. O rótulo da ocultação no celular usa uma forma curta, pois a dica ao lado já informa que dura até amanhã; ocultar ou suspender a note indica que a ação afeta seus cards.
+
+A criação de quadros kanban usa o idioma da interface para os nomes iniciais de colunas; os nomes ficam salvos como conteúdo do usuário e não mudam ao trocar o idioma. O aviso de que o Caderno não sincroniza continua sinalizado para revisão do original, pois o Sync inclui notes e pastas.

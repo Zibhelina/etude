@@ -559,10 +559,6 @@
     "review": true,
     "reason": "O indicador se refere ao conteúdo descritivo de um card de kanban; conferir “anotações” no contexto."
   },
-  "notes.editor.kanban.tpl.basicName": {
-    "review": true,
-    "reason": "Conferir os nomes traduzidos das colunas do modelo padrão e se correspondem aos dados criados."
-  },
   "notes.editor.kanban.sheetFootHint": {
     "review": true,
     "reason": "Conferir a leitura dos atalhos interpolados e do progresso n/m no rodapé do card."
@@ -597,7 +593,7 @@
   },
   "notes.empty.betaNote": {
     "review": true,
-    "reason": "O inglês diz que o Caderno ainda não sincroniza, mas há fluxos atuais de Sync de pastas; verificar se a mensagem de origem ainda é válida."
+    "reason": "O texto original afirma que o Caderno não sincroniza, mas o Sync registra notes e também sincroniza pastas; revisar a mensagem de origem."
   },
   "notes.local.syncOnDesc": {
     "review": true,

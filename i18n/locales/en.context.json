@@ -18575,6 +18575,51 @@
     "description": "Kanban board creation template choice label describing its starting columns.",
     "kind": "label"
   },
+  "notes.editor.kanban.column.todo": {
+    "description": "Default column name when creating a new kanban board; saved as user content and not changed when the interface language changes.",
+    "kind": "label",
+    "maxChars": 20
+  },
+  "notes.editor.kanban.column.doing": {
+    "description": "Default column name when creating a new kanban board; saved as user content and not changed when the interface language changes.",
+    "kind": "label",
+    "maxChars": 20
+  },
+  "notes.editor.kanban.column.done": {
+    "description": "Default column name when creating a new kanban board; saved as user content and not changed when the interface language changes.",
+    "kind": "label",
+    "maxChars": 20
+  },
+  "notes.editor.kanban.column.monday": {
+    "description": "Default column name when creating a new kanban board; saved as user content and not changed when the interface language changes.",
+    "kind": "label",
+    "maxChars": 20
+  },
+  "notes.editor.kanban.column.tuesday": {
+    "description": "Default column name when creating a new kanban board; saved as user content and not changed when the interface language changes.",
+    "kind": "label",
+    "maxChars": 20
+  },
+  "notes.editor.kanban.column.wednesday": {
+    "description": "Default column name when creating a new kanban board; saved as user content and not changed when the interface language changes.",
+    "kind": "label",
+    "maxChars": 20
+  },
+  "notes.editor.kanban.column.thursday": {
+    "description": "Default column name when creating a new kanban board; saved as user content and not changed when the interface language changes.",
+    "kind": "label",
+    "maxChars": 20
+  },
+  "notes.editor.kanban.column.friday": {
+    "description": "Default column name when creating a new kanban board; saved as user content and not changed when the interface language changes.",
+    "kind": "label",
+    "maxChars": 20
+  },
+  "notes.editor.kanban.column.weekend": {
+    "description": "Default column name when creating a new kanban board; saved as user content and not changed when the interface language changes.",
+    "kind": "label",
+    "maxChars": 20
+  },
   "notes.editor.kanban.untitledBoard": {
     "description": "Notes editor: kanban board. Used in web/src/editor/kanban-board.tsx, web/src/editor/note-kanban.tsx.",
     "kind": "tooltip"

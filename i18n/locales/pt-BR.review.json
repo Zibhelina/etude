@@ -294,5 +294,17 @@
   "sync.plans.encryptedStorage": {
     "review": true,
     "reason": "Conferir o rótulo curto “espaço criptografado” no cartão de plano."
+  },
+  "market.action.updateToVersion": {
+    "review": true,
+    "reason": "Confirmar que o rótulo curto comunica a atualização para a versão indicada."
+  },
+  "market.toast.itemsAndTypesReport": {
+    "review": true,
+    "reason": "Conferir a leitura do resumo de items criados e atualizados junto da contagem formatada de tipos."
+  },
+  "market.grader.hybrid": {
+    "review": true,
+    "reason": "Conferir a consistência dos rótulos de avaliação por script e IA no cartão do Market."
   }
 }

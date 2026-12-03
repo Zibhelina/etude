@@ -26280,5 +26280,61 @@
   "settings.appearance.builtinTheme.paper": {
     "description": "Name of the built-in Paper theme, shown in Settings. Custom theme names are not translated.",
     "kind": "label"
+  },
+  "notes.drag.movedOne": {
+    "description": "Toast after moving one page within the same level.",
+    "kind": "sentence",
+    "vars": {
+      "name": "User-provided page title"
+    }
+  },
+  "notes.drag.movedOneTop": {
+    "description": "Toast after moving one page out of its parent to the top level.",
+    "kind": "sentence",
+    "vars": {
+      "name": "User-provided page title"
+    }
+  },
+  "notes.drag.movedOneInside": {
+    "description": "Toast after moving one page into another page or folder.",
+    "kind": "sentence",
+    "vars": {
+      "name": "User-provided page title",
+      "parent": "User-provided destination title"
+    }
+  },
+  "notes.drag.movedMany": {
+    "description": "Toast after moving pages within the same level.",
+    "kind": "sentence",
+    "vars": {
+      "n": "Formatted number of pages",
+      "count": "Number of pages, selects plural form"
+    }
+  },
+  "notes.drag.movedManyTop": {
+    "description": "Toast after moving pages out of their parent to the top level.",
+    "kind": "sentence",
+    "vars": {
+      "n": "Formatted number of pages",
+      "count": "Number of pages, selects plural form"
+    }
+  },
+  "notes.drag.movedManyInside": {
+    "description": "Toast after moving pages into another page or folder.",
+    "kind": "sentence",
+    "vars": {
+      "n": "Formatted number of pages",
+      "parent": "User-provided destination title",
+      "count": "Number of pages, selects plural form"
+    }
+  },
+  "notes.drag.manyIndicator": {
+    "description": "Label on the drag preview when multiple pages are being moved.",
+    "kind": "label",
+    "vars": {
+      "name": "First user-provided page title",
+      "n": "Formatted count of additional pages",
+      "count": "Number of additional pages, selects plural form"
+    }
   }
 }

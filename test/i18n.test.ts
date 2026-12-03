@@ -177,6 +177,17 @@ describe("i18n catalog integrity", () => {
 
   const enKeys = Object.keys(en);
 
+  it("preserves the English move notifications for one and multiple Notes pages", () => {
+    const tr = createTranslator({ locale: "en", catalog: en });
+    assert.equal(tr("notes.drag.movedOne", { name: "Draft" }), "Moved “Draft”");
+    assert.equal(tr("notes.drag.movedOneTop", { name: "Draft" }), "Moved “Draft” to the top level");
+    assert.equal(tr("notes.drag.movedOneInside", { name: "Draft", parent: "Work" }), "Moved “Draft” inside “Work”");
+    assert.equal(tr("notes.drag.movedMany", { count: 2, n: "2" }), "Moved 2 pages");
+    assert.equal(tr("notes.drag.movedManyTop", { count: 2, n: "2" }), "Moved 2 pages to the top level");
+    assert.equal(tr("notes.drag.movedManyInside", { count: 2, n: "2", parent: "Work" }), "Moved 2 pages inside “Work”");
+    assert.equal(tr("notes.drag.manyIndicator", { count: 2, n: "2", name: "Draft" }), "Draft and 2 more");
+  });
+
   it("includes the literal Notes editor translation keys used by the UI", () => {
     const missing: string[] = [];
     for (const file of collectFiles(join(ROOT, "web", "src", "editor"))) {

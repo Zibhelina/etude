@@ -6364,5 +6364,24 @@
   "settings.appearance.builtinTheme.dusk": "Dusk",
   "settings.appearance.builtinTheme.contrast": "High contrast",
   "settings.appearance.builtinTheme.daylight": "Daylight",
-  "settings.appearance.builtinTheme.paper": "Paper"
+  "settings.appearance.builtinTheme.paper": "Paper",
+  "notes.drag.movedOne": "Moved “{name}”",
+  "notes.drag.movedOneTop": "Moved “{name}” to the top level",
+  "notes.drag.movedOneInside": "Moved “{name}” inside “{parent}”",
+  "notes.drag.movedMany": {
+    "one": "Moved {n} page",
+    "other": "Moved {n} pages"
+  },
+  "notes.drag.movedManyTop": {
+    "one": "Moved {n} page to the top level",
+    "other": "Moved {n} pages to the top level"
+  },
+  "notes.drag.movedManyInside": {
+    "one": "Moved {n} page inside “{parent}”",
+    "other": "Moved {n} pages inside “{parent}”"
+  },
+  "notes.drag.manyIndicator": {
+    "one": "{name} and {n} more",
+    "other": "{name} and {n} more"
+  }
 }

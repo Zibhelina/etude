@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import type { NoteSummary } from "@/lib/api";
 import { NoteIcon } from "@/editor/note-icon";
 import { cn } from "@/lib/utils";
+import { fmtNumber, t } from "@/lib/i18n";
 
 type Tree = Map<string | null, NoteSummary[]>;
 export type NoteDrop = { kind: "line" | "into"; parent: string | null; index: number | undefined; target: string | null; line?: { x: number; y: number; w: number } };
@@ -15,7 +16,7 @@ export type NoteDrop = { kind: "line" | "into"; parent: string | null; index: nu
 const THRESHOLD = 4;
 const LONG_PRESS = 380;
 const OPEN_AFTER = 600;
-const title = (n: { title: string }) => n.title.trim() || "Untitled";
+const title = (n: { title: string }) => n.title.trim() || t("notes.untitled.page");
 
 function scrollParent(el: HTMLElement | null): HTMLElement | null {
   for (let p = el?.parentElement ?? null; p; p = p.parentElement) {
@@ -234,10 +235,13 @@ export function useNoteTreeDrag<D = unknown>({ list, tree, open, setOpen, place,
           const crossed = await live.current.place(moving.map((id, k) => ({ id, parentId: to, index: d.index === undefined ? undefined : d.index + k })));
           if (to) live.current.setOpen(to, true);
           if (crossed) return void toast(crossed.told);
-          const where = to ? `inside “${title(byId(to) ?? { title: "" })}”` : before.some((b) => b.parentId) ? "to the top level" : "";
-          const what = moving.length > 1 ? `${moving.length} pages` : `“${title(n)}”`;
-          toast(`Moved ${what}${where ? ` ${where}` : ""}`, {
-            action: { label: "Undo", onClick: () => void live.current.place(before) },
+          const top = !to && before.some((b) => b.parentId);
+          const parent = to ? title(byId(to) ?? { title: "" }) : "";
+          const message = moving.length > 1
+            ? t(to ? "notes.drag.movedManyInside" : top ? "notes.drag.movedManyTop" : "notes.drag.movedMany", { count: moving.length, n: fmtNumber(moving.length), parent })
+            : t(to ? "notes.drag.movedOneInside" : top ? "notes.drag.movedOneTop" : "notes.drag.movedOne", { name: title(n), parent });
+          toast(message, {
+            action: { label: t("notes.common.undo"), onClick: () => void live.current.place(before) },
           });
         } catch (err) {
           toast.error((err as Error).message);
@@ -270,7 +274,7 @@ export function useNoteTreeDrag<D = unknown>({ list, tree, open, setOpen, place,
         {dragged && (
           <div className={cn("note-drag-chip", !drag.drop && !drag.out && "is-nowhere")} style={{ left: drag.x + 18, top: drag.y + 16 }} aria-hidden>
             <NoteIcon icon={dragged.icon} size={16} />
-            <span className="truncate">{drag.count > 1 ? `${title(dragged)} and ${drag.count - 1} more` : title(dragged)}</span>
+            <span className="truncate">{drag.count > 1 ? t("notes.drag.manyIndicator", { name: title(dragged), count: drag.count - 1, n: fmtNumber(drag.count - 1) }) : title(dragged)}</span>
           </div>
         )}
       </>,

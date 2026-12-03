@@ -6439,5 +6439,8 @@
   "settings.plugins.permission.write.notes": "Create or edit Notebook pages (undoable)",
   "settings.plugins.permission.events.review": "Receive an event after each card review",
   "settings.plugins.permission.network": "Connect to https://{host} only",
-  "settings.plugins.bundled.pomodoroDescription": "A focus timer that floats over every screen, folds into a pill, chimes when a phase ends, and adds {shortcut} commands."
+  "settings.plugins.bundled.pomodoroDescription": "A focus timer that floats over every screen, folds into a pill, chimes when a phase ends, and adds {shortcut} commands.",
+  "desktop.startup.webNotBuilt": "The web app isn't built yet. Run {command} in {root}, then try again.",
+  "desktop.startup.engineExited": "the engine stopped (exit code {code})",
+  "desktop.startup.engineTimeout": "the engine didn't answer within 30 seconds"
 }

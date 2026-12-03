@@ -26593,5 +26593,25 @@
     "vars": {
       "shortcut": "The Ctrl/⌘K keyboard shortcut; do not translate it."
     }
+  },
+  "desktop.startup.webNotBuilt": {
+    "description": "Desktop startup error shown only in an unpackaged development build when web assets are missing.",
+    "kind": "error",
+    "vars": {
+      "command": "Literal build command with backticks; do not translate.",
+      "root": "Local project path; do not translate."
+    }
+  },
+  "desktop.startup.engineExited": {
+    "description": "Desktop startup error when the local engine exits without a diagnostic message.",
+    "kind": "error",
+    "vars": {
+      "code": "Numeric process exit code."
+    }
+  },
+  "desktop.startup.engineTimeout": {
+    "description": "Desktop startup error when the local engine does not respond before the startup timeout.",
+    "kind": "error",
+    "vars": {}
   }
 }

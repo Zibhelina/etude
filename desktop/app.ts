@@ -11,6 +11,7 @@ import { Engine } from "./engine.ts";
 import { probeAt, remoteOrigin } from "./find.ts";
 import { createDesktopI18n, type DesktopI18n } from "./i18n.ts";
 import { localizeMenuRoles } from "./menu-i18n.ts";
+import { StartupError, startupErrorMessage } from "./startup-error.ts";
 import { offerAppMenuEntry, offerApplicationsFolder, remoteSetting } from "./integrate.ts";
 import { log, logDir, logEngine } from "./log.ts";
 import { loginShellEnv } from "./shell-env.ts";
@@ -115,7 +116,7 @@ async function boot(path = "/") {
   showPage("starting.html");
   try {
     if (!app.isPackaged && !existsSync(join(ROOT, "web", "dist", "index.html")))
-      throw new Error(`The web app isn't built yet. Run \`npm run build\` in ${ROOT}, then try again.`);
+      throw new StartupError("webNotBuilt", `The web app isn't built yet. Run \`npm run build\` in ${ROOT}, then try again.`, { command: "`npm run build`", root: ROOT });
     engine = await Engine.start({ root: ROOT, env, log, output: logEngine, remote: remoteOrigin(env.ETUDE_REMOTE ?? remoteSetting()) });
     engine.onExit = stopped;
     log(engine.owned ? `engine ${engine.version} ready at ${engine.origin}` : engine.remote ? `using the Etude at ${engine.origin} (${engine.version}, ${engine.collection})` : `using the engine already running at ${engine.origin} (${engine.version}) for the same collection`);
@@ -125,7 +126,7 @@ async function boot(path = "/") {
     await win?.loadURL(engine.url(path));
   } catch (e) {
     log(`couldn't start: ${(e as Error).message}`);
-    showError(dt("desktop.page.couldNotStartTitle"), (e as Error).message);
+    showError(dt("desktop.page.couldNotStartTitle"), startupErrorMessage(e, dt));
   } finally {
     booting = false;
   }

@@ -181,10 +181,10 @@ export function Eyebrow({ items }: { items: { text: string; strong?: boolean; hl
   );
 }
 
-export function cardEyebrow(card: StudyCard, extra: { ahead?: boolean; practice?: boolean; variant?: boolean } = {}) {
+export function cardEyebrow(card: StudyCard, extra: { ahead?: boolean; practice?: boolean; variant?: boolean; typeLabel?: string } = {}) {
   const items: { text: string; strong?: boolean; hl?: boolean; title?: string }[] = [];
   if (card.state === 0) items.push({ text: t("study.eyebrow.new"), strong: true });
-  items.push({ text: card.type });
+  items.push({ text: extra.typeLabel ?? card.type });
   if (card.scheduler.id !== "fsrs") items.push({ text: card.scheduler.name });
   if (card.generated && extra.variant !== false) items.push({ text: t("study.eyebrow.variant"), title: t("study.eyebrow.variantTitle") });
   if (extra.ahead) items.push({ text: t("study.eyebrow.practicingAhead") });

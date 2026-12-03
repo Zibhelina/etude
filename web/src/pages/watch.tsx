@@ -245,7 +245,7 @@ export function WatchPage({ scope, title }: { scope: Scope; title: string }) {
   const twoFaced = !reducedMotion();
   const slotRef = useSwapIn(`${shown?.n}:${phase === "result" ? "r" : "a"}`);
   const eyebrowOf = (c: StudyCard, r: CardResult | null) => {
-    const items = cardEyebrow(c, { variant: false });
+    const items = cardEyebrow(c, { variant: false, typeLabel: typeLabel(c.type) });
     if (c.grader === "ai" || r?.grade.grader.kind === "ai") items.push({ text: t("study.watch.aiGraded") });
     if (c.generated) items.push({ text: t("study.watch.newVariantEveryTime") });
     return items;

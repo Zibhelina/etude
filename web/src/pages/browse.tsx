@@ -705,8 +705,8 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
                   const on = order === o;
                   return (
                     <th key={k} aria-sort={on ? (reverse ? "descending" : "ascending") : undefined} className={cn("sticky top-0 z-[2] bg-background p-0 shadow-[inset_0_-1px_0_var(--border)]", num ? "text-right" : "text-left")}>
-                      <button onClick={() => sortBy(o)} className={cn("inline-flex h-9 w-full items-center gap-1 px-2.5 text-xs font-[650] whitespace-nowrap hover:text-foreground", num && "justify-end", on ? "text-foreground" : "text-muted-foreground")} title={t(`editor.browse.sortBy.${k}`)}>
-                        {t(labelKey)}{on && (reverse ? <ArrowUp className="size-3" strokeWidth={2.5} /> : <ArrowDown className="size-3" strokeWidth={2.5} />)}
+                      <button onClick={() => sortBy(o)} className={cn("inline-flex min-h-9 w-full items-center gap-1 px-2.5 py-1 text-xs font-[650] hover:text-foreground", num && "justify-end", on ? "text-foreground" : "text-muted-foreground")} title={t(`editor.browse.sortBy.${k}`)}>
+                        <span className="min-w-0 break-words">{t(labelKey)}</span>{on && (reverse ? <ArrowUp className="size-3 shrink-0" strokeWidth={2.5} /> : <ArrowDown className="size-3 shrink-0" strokeWidth={2.5} />)}
                       </button>
                     </th>
                   );

@@ -64,6 +64,8 @@ try {
   await page.goto(`${dev}/study?lang=en-XA`, { waitUntil: "domcontentloaded" });
   await page.locator(".st-tag").first().waitFor();
   await page.waitForFunction(() => document.querySelector(".st-tag")?.textContent?.includes("["));
+  const typeLabel = await page.locator(".st-tag").first().innerText();
+  assert.ok((await page.locator(".st-eyebrow").first().innerText()).includes(typeLabel));
 
   const prodContext = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "en-US" });
   const prodPage = await prodContext.newPage();

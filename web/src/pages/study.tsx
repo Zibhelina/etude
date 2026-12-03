@@ -773,7 +773,7 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
       paper={isPaper}
       style={style}
       className={cn(!live && "st-leaving")}
-      eyebrow={!bare && !(live && staged) && <Eyebrow items={cardEyebrow(c, { ahead: scope.ahead, practice })} />}
+      eyebrow={!bare && !(live && staged) && <Eyebrow items={cardEyebrow(c, { ahead: scope.ahead, practice, typeLabel: typeLabel(c.type) })} />}
       aside={live && !isPaper && phase === "result" && verdictShown ? <Verdict verdict={verdictShown} score={result?.grade.score} late={lateVerdict} /> : undefined}
       flip={flip?.key === key ? flip.side : "front"}
       back={isPaper && (twoFaced || flip?.key === key) ? (

@@ -218,5 +218,496 @@
   "error.network": {
     "description": "User-facing error when a network request fails to reach the server.",
     "kind": "sentence"
+  },
+  "card.runtime.imageOnItsWay": {
+    "description": "Primary line inside the SVG placeholder shown on a card when an image file is still downloading via sync.",
+    "kind": "status",
+    "maxChars": 24
+  },
+  "card.runtime.stillSyncing": {
+    "description": "Secondary line inside the SVG placeholder shown on a card when an image file is still downloading via sync.",
+    "kind": "status",
+    "maxChars": 20
+  },
+  "card.code.hintIndent": {
+    "description": "Short action word shown right after the Tab keycap in the code card editor footer ('Tab indents').",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "card.code.hintRun": {
+    "description": "Short action word shown right after the Ctrl+Enter keycaps in the code card editor footer ('Ctrl+Enter runs').",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "card.code.yourCode": {
+    "description": "Tab label on a graded code card switching to the learner's submitted code.",
+    "kind": "tab",
+    "maxChars": 18
+  },
+  "card.code.reference": {
+    "description": "Tab label on a graded code card switching to the reference solution code.",
+    "kind": "tab",
+    "maxChars": 18
+  },
+  "card.code.allTestsPass": {
+    "description": "Verdict heading on a graded code card when every automated test case passed.",
+    "kind": "heading",
+    "vars": {
+      "count": "Total number of test cases"
+    }
+  },
+  "card.code.someTestsPass": {
+    "description": "Verdict heading on a graded code card when only a subset of automated test cases passed.",
+    "kind": "heading",
+    "vars": {
+      "passed": "Number of test cases that passed",
+      "count": "Total number of test cases"
+    }
+  },
+  "card.code.expected": {
+    "description": "Label showing the expected output of a failing test case on a code card.",
+    "kind": "label",
+    "vars": {
+      "value": "Expected return value or output"
+    }
+  },
+  "card.code.got": {
+    "description": "Label showing the actual output produced by the learner's code for a failing test case.",
+    "kind": "label",
+    "vars": {
+      "value": "Actual return value or output"
+    }
+  },
+  "card.code.moreFailures": {
+    "description": "Summary line below the first three failing test cases on a code card indicating how many additional tests failed.",
+    "kind": "sentence",
+    "vars": {
+      "count": "Number of additional failing test cases not shown"
+    }
+  },
+  "card.draw.pen": {
+    "description": "Accessible label for the pen tool and drawing toolbar on a Draw card.",
+    "kind": "aria",
+    "maxChars": 16
+  },
+  "card.draw.penTitle": {
+    "description": "Tooltip for the pen tool button on a Draw card. Keep the keyboard shortcut (P) unchanged.",
+    "kind": "tooltip",
+    "maxChars": 20
+  },
+  "card.draw.eraser": {
+    "description": "Accessible label for the eraser tool button on a Draw card.",
+    "kind": "aria",
+    "maxChars": 16
+  },
+  "card.draw.eraserTitle": {
+    "description": "Tooltip for the eraser tool button on a Draw card. Keep the keyboard shortcut (E) unchanged.",
+    "kind": "tooltip",
+    "maxChars": 20
+  },
+  "card.draw.thin": {
+    "description": "Tooltip and accessible label for the thin stroke width button on a Draw card.",
+    "kind": "tooltip",
+    "maxChars": 16
+  },
+  "card.draw.medium": {
+    "description": "Tooltip and accessible label for the medium stroke width button on a Draw card.",
+    "kind": "tooltip",
+    "maxChars": 16
+  },
+  "card.draw.thick": {
+    "description": "Tooltip and accessible label for the thick stroke width button on a Draw card.",
+    "kind": "tooltip",
+    "maxChars": 16
+  },
+  "card.draw.undo": {
+    "description": "Accessible label for the undo stroke button on a Draw card.",
+    "kind": "aria",
+    "maxChars": 16
+  },
+  "card.draw.undoTitle": {
+    "description": "Tooltip for the undo stroke button on a Draw card. Keep the keyboard shortcut (Ctrl+Z) unchanged.",
+    "kind": "tooltip",
+    "maxChars": 24
+  },
+  "card.draw.redo": {
+    "description": "Accessible label for the redo stroke button on a Draw card.",
+    "kind": "aria",
+    "maxChars": 16
+  },
+  "card.draw.redoTitle": {
+    "description": "Tooltip for the redo stroke button on a Draw card. Keep the keyboard shortcut (Ctrl+Shift+Z) unchanged.",
+    "kind": "tooltip",
+    "maxChars": 28
+  },
+  "card.draw.clear": {
+    "description": "Tooltip and accessible label for the clear canvas button on a Draw card.",
+    "kind": "tooltip",
+    "maxChars": 16
+  },
+  "card.draw.color": {
+    "description": "Tooltip and accessible label for each ink color swatch button on a Draw card.",
+    "kind": "tooltip",
+    "maxChars": 16
+  },
+  "card.draw.hint": {
+    "description": "Placeholder hint centered over an empty drawing canvas on a Draw card.",
+    "kind": "sentence"
+  },
+  "card.draw.yours": {
+    "description": "Caption beneath the learner's drawing thumbnail after revealing a Draw card.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "card.draw.reference": {
+    "description": "Caption beneath the reference image or character after revealing a Draw card.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "card.draw.yourDrawingAlt": {
+    "description": "Alt text for the learner's submitted drawing image on the result side of a Draw card.",
+    "kind": "aria"
+  },
+  "card.draw.nothingDrawn": {
+    "description": "Empty-state text shown inside the 'Yours' tile when the learner revealed a Draw card without drawing anything.",
+    "kind": "status",
+    "maxChars": 24
+  },
+  "card.free.referenceAnswer": {
+    "description": "Section title above the reference answer on the result side of a Free-response card.",
+    "kind": "heading",
+    "maxChars": 28
+  },
+  "card.free.placeholderShort": {
+    "description": "Placeholder in the single-line text input on a Free-response card.",
+    "kind": "placeholder",
+    "maxChars": 28
+  },
+  "card.free.placeholderPlain": {
+    "description": "Placeholder in the plain multiline textarea on a Free-response card.",
+    "kind": "placeholder"
+  },
+  "card.free.placeholderMarkdown": {
+    "description": "Placeholder in the rich markdown answer editor on a Free-response card. Keep the $...$ and **...** syntax examples recognizable.",
+    "kind": "placeholder"
+  },
+  "card.match.help": {
+    "description": "Short instruction beneath the two columns on a Match pairs card.",
+    "kind": "sentence"
+  },
+  "card.math.scratchpad": {
+    "description": "Button label and toolbar aria-label toggling the inline drawing scratchpad on a Math card.",
+    "kind": "button",
+    "maxChars": 18
+  },
+  "card.math.pen": {
+    "description": "Tooltip and accessible label for the pen tool in the Math card scratchpad.",
+    "kind": "tooltip",
+    "maxChars": 16
+  },
+  "card.math.eraser": {
+    "description": "Tooltip and accessible label for the eraser tool in the Math card scratchpad.",
+    "kind": "tooltip",
+    "maxChars": 16
+  },
+  "card.math.undo": {
+    "description": "Tooltip and accessible label for the undo button in the Math card scratchpad.",
+    "kind": "tooltip",
+    "maxChars": 16
+  },
+  "card.math.clear": {
+    "description": "Tooltip and accessible label for the clear button in the Math card scratchpad.",
+    "kind": "tooltip",
+    "maxChars": 16
+  },
+  "card.math.scratchpadHint": {
+    "description": "Placeholder hint centered over the empty scratchpad canvas on a Math card.",
+    "kind": "sentence"
+  },
+  "card.math.answerLabel": {
+    "description": "Uppercase field label beside the math answer input and beside the boxed final answer on the solution panel.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "card.math.placeholder": {
+    "description": "Default placeholder inside the math answer field when the card author did not set a custom placeholder.",
+    "kind": "placeholder",
+    "maxChars": 28
+  },
+  "card.math.howToType": {
+    "description": "Tooltip and accessible label for the '?' help button beside the Math card answer input.",
+    "kind": "tooltip",
+    "maxChars": 28
+  },
+  "card.math.helpIntro": {
+    "description": "Introductory phrase before inline code examples showing accepted LaTeX and plain math syntax on a Math card.",
+    "kind": "label",
+    "maxChars": 24
+  },
+  "card.math.or": {
+    "description": "Short conjunction separating alternative syntax examples or multiple accepted answers on a Math card.",
+    "kind": "label",
+    "maxChars": 10
+  },
+  "card.math.helpLists": {
+    "description": "Short word introducing the comma-separated list example ('lists 2, 3') in the Math card syntax help.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "card.math.stuck": {
+    "description": "Link-style button below the Math card answer input that submits an empty answer and reveals the solution.",
+    "kind": "button",
+    "maxChars": 40
+  },
+  "card.math.readsAs": {
+    "description": "Small label preceding the live typeset preview of what the learner typed in a Math card.",
+    "kind": "label",
+    "maxChars": 18
+  },
+  "card.math.cantRead": {
+    "description": "Inline parse warning under the Math card input when the expression cannot be parsed yet.",
+    "kind": "status",
+    "vars": {
+      "error": "Short parser error message explaining the syntax issue"
+    }
+  },
+  "card.math.youWrote": {
+    "description": "Result line on a graded Math card displaying the learner's rendered answer.",
+    "kind": "sentence",
+    "vars": {
+      "answer": "Rendered math expression submitted by the learner"
+    }
+  },
+  "card.math.noAnswer": {
+    "description": "Result line on a graded Math card when the learner submitted without typing an answer.",
+    "kind": "status"
+  },
+  "card.math.solution": {
+    "description": "Heading of the solution panel on the result side of a Math card.",
+    "kind": "heading",
+    "maxChars": 20
+  },
+  "card.math.yourWork": {
+    "description": "Heading and image alt text for the learner's scratchpad drawing shown on the result side of a Math card.",
+    "kind": "heading",
+    "maxChars": 20
+  },
+  "card.mcq.selectAll": {
+    "description": "Hint shown under the prompt on a Multiple-choice card when more than one option can be selected.",
+    "kind": "sentence"
+  },
+  "card.numeric.part": {
+    "description": "Default label for each sub-question in a multi-part Numeric card when no custom label was authored.",
+    "kind": "label",
+    "maxChars": 16,
+    "vars": {
+      "n": "1-based part number"
+    }
+  },
+  "card.numeric.placeholder": {
+    "description": "Placeholder in the answer input of a single-part Numeric card.",
+    "kind": "placeholder",
+    "maxChars": 24
+  },
+  "card.numeric.youWrote": {
+    "description": "Result line on a graded Numeric card displaying the learner's entered value.",
+    "kind": "sentence",
+    "vars": {
+      "answer": "Formatted numeric value (with unit if applicable) entered by the learner"
+    }
+  },
+  "card.numeric.leftBlank": {
+    "description": "Result line on a graded Numeric card when the learner submitted an empty field.",
+    "kind": "status"
+  },
+  "card.occlusion.imageAria": {
+    "description": "Accessible label for the zoomable image container on an Image Occlusion card.",
+    "kind": "aria"
+  },
+  "card.occlusion.zoomOut": {
+    "description": "Accessible label for the zoom-out (−) button on an Image Occlusion card.",
+    "kind": "aria",
+    "maxChars": 18
+  },
+  "card.occlusion.fitImage": {
+    "description": "Accessible label for the reset-zoom (100%) button on an Image Occlusion card.",
+    "kind": "aria",
+    "maxChars": 20
+  },
+  "card.occlusion.zoomIn": {
+    "description": "Accessible label for the zoom-in (+) button on an Image Occlusion card.",
+    "kind": "aria",
+    "maxChars": 18
+  },
+  "card.occlusion.boxRemoved": {
+    "description": "Notice shown on an Image Occlusion card whose occlusion box was deleted from the parent item.",
+    "kind": "sentence"
+  },
+  "card.occlusion.selfGradedPrompt": {
+    "description": "Instruction shown on a self-graded Image Occlusion card (where the target box has no typed label).",
+    "kind": "sentence"
+  },
+  "card.occlusion.inputPlaceholder": {
+    "description": "Placeholder inside the text input of an Image Occlusion card asking the learner to name the highlighted box or group of boxes.",
+    "kind": "placeholder",
+    "vars": {
+      "count": "Number of highlighted boxes grouped under one answer"
+    }
+  },
+  "card.occlusion.imageLoadError": {
+    "description": "Error message shown over the image frame of an Image Occlusion card when the image failed to load.",
+    "kind": "status"
+  },
+  "card.occlusion.noImage": {
+    "description": "Empty-state message shown over the image frame of an Image Occlusion card that has no image attached yet.",
+    "kind": "status"
+  },
+  "card.occlusion.hintTouch": {
+    "description": "Zoom gesture hint beneath the image on an Image Occlusion card for touch devices.",
+    "kind": "label"
+  },
+  "card.occlusion.hintDesktop": {
+    "description": "Zoom shortcut hint beneath the image on an Image Occlusion card for mouse/keyboard devices.",
+    "kind": "label"
+  },
+  "card.occlusion.noLabel": {
+    "description": "Result message on a self-graded Image Occlusion card whose highlighted box or boxes have no label text.",
+    "kind": "sentence"
+  },
+  "card.order.blocksAria": {
+    "description": "Accessible label for the reorderable list of blocks on an Order card.",
+    "kind": "aria"
+  },
+  "card.order.helpPrefix": {
+    "description": "Instruction text immediately preceding the 'Alt+↑ ↓.' keyboard shortcut keycaps on an Order card.",
+    "kind": "sentence"
+  },
+  "card.order.correctOrder": {
+    "description": "Section title above the solution list on the result side of an Order card.",
+    "kind": "heading",
+    "maxChars": 24
+  },
+  "card.typed.placeholder": {
+    "description": "Default placeholder inside the text input of a Typed-answer card when no custom placeholder was set.",
+    "kind": "placeholder",
+    "maxChars": 28
+  },
+  "card.typed.youWrote": {
+    "description": "Result line on a graded Typed-answer card displaying what the learner typed.",
+    "kind": "sentence",
+    "vars": {
+      "answer": "Text submitted by the learner"
+    }
+  },
+  "card.typed.leftBlank": {
+    "description": "Result line on a graded Typed-answer card when the learner submitted an empty field.",
+    "kind": "status"
+  },
+  "card.typed.alsoAccepted": {
+    "description": "Line below the primary answer on a Typed-answer card listing alternative accepted answers.",
+    "kind": "sentence",
+    "vars": {
+      "answers": "Comma-separated list of alternative accepted answers"
+    }
+  },
+  "desktop.integrate.moveAppsTitle": {
+    "description": "macOS dialog headline asking whether to move Etude into the Applications folder.",
+    "kind": "dialog"
+  },
+  "desktop.integrate.moveAppsDetail": {
+    "description": "macOS dialog detail explaining that auto-updates require Etude to be in the Applications folder.",
+    "kind": "sentence"
+  },
+  "desktop.integrate.moveAppsConfirm": {
+    "description": "Primary confirm button in the macOS Move to Applications dialog.",
+    "kind": "button",
+    "maxChars": 24
+  },
+  "desktop.integrate.notNow": {
+    "description": "Secondary dismiss button in desktop OS integration dialogs (macOS Applications folder and Linux app menu).",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "desktop.integrate.appMenuTitle": {
+    "description": "Linux AppImage dialog headline asking whether to add Etude to the desktop application menu.",
+    "kind": "dialog"
+  },
+  "desktop.integrate.appMenuDetail": {
+    "description": "Linux AppImage dialog detail explaining how the application menu entry behaves if the AppImage file moves.",
+    "kind": "sentence"
+  },
+  "desktop.integrate.appMenuConfirm": {
+    "description": "Primary confirm button in the Linux AppImage app-menu dialog.",
+    "kind": "button",
+    "maxChars": 22
+  },
+  "desktop.updates.noSystemUpdate": {
+    "description": "Desktop updater error shown in Settings when a new release exists on GitHub but lacks an updater manifest for this OS/architecture.",
+    "kind": "sentence"
+  },
+  "desktop.updates.noGithubConnection": {
+    "description": "Desktop updater error shown in Settings when GitHub cannot be reached.",
+    "kind": "sentence"
+  },
+  "desktop.updates.githubStatus": {
+    "description": "Desktop updater error shown in Settings when the GitHub releases API returns a non-OK HTTP status.",
+    "kind": "status",
+    "vars": {
+      "status": "HTTP status code returned by GitHub (e.g. 403 or 503)"
+    }
+  },
+  "desktop.command.noteCheckout": {
+    "description": "Helper note in Desktop Settings explaining how to install the etude CLI when running from a source checkout.",
+    "kind": "sentence"
+  },
+  "desktop.command.noteSystemPackage": {
+    "description": "Helper note in Desktop Settings on Linux system packages (.deb/.rpm/AUR) where /usr/bin/etude is preinstalled.",
+    "kind": "sentence"
+  },
+  "desktop.command.noteMac": {
+    "description": "Helper note in Desktop Settings on macOS explaining how the etude CLI is installed to /usr/local/bin/etude.",
+    "kind": "sentence"
+  },
+  "desktop.command.noteWindows": {
+    "description": "Helper note in Desktop Settings on Windows explaining that Etude's command folder is added to the user PATH.",
+    "kind": "sentence"
+  },
+  "desktop.command.noteAppImage": {
+    "description": "Helper note in Desktop Settings on Linux AppImage explaining that the etude CLI is installed to ~/.local/bin/etude.",
+    "kind": "sentence"
+  },
+  "desktop.command.errorMoveToApps": {
+    "description": "Error shown when installing the macOS CLI fails because the app bundle path contains unsupported quote/backslash characters.",
+    "kind": "sentence"
+  },
+  "desktop.web.openLinkInNewTab": {
+    "description": "Context menu item on links inside a Notebook web tab to open the link in a new Notebook tab.",
+    "kind": "menu",
+    "maxChars": 28
+  },
+  "desktop.web.openLinkInBrowser": {
+    "description": "Context menu item on links inside a Notebook web tab to open the link in the system default browser.",
+    "kind": "menu",
+    "maxChars": 28
+  },
+  "desktop.web.copyLink": {
+    "description": "Context menu item on links inside a Notebook web tab to copy the link URL.",
+    "kind": "menu",
+    "maxChars": 20
+  },
+  "desktop.web.copyImageAddress": {
+    "description": "Context menu item on images inside a Notebook web tab to copy the image URL.",
+    "kind": "menu",
+    "maxChars": 24
+  },
+  "desktop.web.openPageInBrowser": {
+    "description": "Context menu item inside a Notebook web tab to open the current page in the system default browser.",
+    "kind": "menu",
+    "maxChars": 28
+  },
+  "desktop.web.inspect": {
+    "description": "Context menu item inside a Notebook web tab to open DevTools inspecting the clicked element.",
+    "kind": "menu",
+    "maxChars": 16
   }
 }

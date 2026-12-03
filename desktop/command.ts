@@ -7,6 +7,40 @@ import { execFile } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
+import type { TranslateFn, TranslateParams } from "../src/i18n/index.ts";
+import { createDesktopI18n, type DesktopI18n } from "./i18n.ts";
+
+let fallbackI18n: DesktopI18n | null = null;
+function readLocalePref(): string {
+  try {
+    const s = JSON.parse(readFileSync(join(app.getPath("userData"), "window.json"), "utf8"));
+    return typeof s.locale === "string" ? s.locale : "auto";
+  } catch {
+    return "auto";
+  }
+}
+function tr(t: TranslateFn | undefined, key: string, fallback: string, params?: TranslateParams): string {
+  let fn = t;
+  if (!fn) {
+    const pref = readLocalePref();
+    if (!fallbackI18n) {
+      fallbackI18n = createDesktopI18n({
+        root: join(import.meta.dirname, ".."),
+        systemLocales: () => {
+          const list = typeof app.getPreferredSystemLanguages === "function" ? app.getPreferredSystemLanguages() : [];
+          return list.length ? list : [app.getLocale()];
+        },
+        allowPseudo: !app.isPackaged,
+        initialPref: pref,
+      });
+    } else if (fallbackI18n.pref() !== pref) {
+      fallbackI18n.setPref(pref);
+    }
+    fn = fallbackI18n.t;
+  }
+  const out = fn(key, params);
+  return out === key ? (params ? fallback.replace(/\{([A-Za-z0-9_]+)\}/g, (w, k) => (k in params ? String(params[k] ?? "") : w)) : fallback) : out;
+}
 
 const BIN = join(import.meta.dirname, "bin");
 const MARK = "etude-desktop launcher";
@@ -40,17 +74,17 @@ function isOurs(path: string): boolean {
   }
 }
 
-export function commandState(env: Record<string, string | undefined>): CommandState {
+export function commandState(env: Record<string, string | undefined>, t?: TranslateFn): CommandState {
   const path = onPath(env);
   const ours = !!path && isOurs(path);
-  if (!app.isPackaged) return { path, ours, canInstall: false, note: "From a checkout, `npm link` puts etude on the PATH." };
-  if (process.platform === "linux" && !process.env.APPIMAGE) return { path, ours, canInstall: false, note: "Installed with the app as /usr/bin/etude." };
+  if (!app.isPackaged) return { path, ours, canInstall: false, note: tr(t, "desktop.command.noteCheckout", "From a checkout, `npm link` puts etude on the PATH.") };
+  if (process.platform === "linux" && !process.env.APPIMAGE) return { path, ours, canInstall: false, note: tr(t, "desktop.command.noteSystemPackage", "Installed with the app as /usr/bin/etude.") };
   const note =
     process.platform === "darwin"
-      ? "Installs /usr/local/bin/etude. macOS asks for your password once."
+      ? tr(t, "desktop.command.noteMac", "Installs /usr/local/bin/etude. macOS asks for your password once.")
       : process.platform === "win32"
-        ? "Adds Etude's command folder to your PATH. Terminals opened afterwards find it."
-        : "Installs ~/.local/bin/etude. Most systems have that folder on the PATH.";
+        ? tr(t, "desktop.command.noteWindows", "Adds Etude's command folder to your PATH. Terminals opened afterwards find it.")
+        : tr(t, "desktop.command.noteAppImage", "Installs ~/.local/bin/etude. Most systems have that folder on the PATH.");
   return { path, ours, canInstall: !path || ours, note };
 }
 
@@ -64,11 +98,11 @@ function run(cmd: string, args: string[]): Promise<void> {
   return new Promise((done, fail) => execFile(cmd, args, (err, _out, stderr) => (err ? fail(new Error(String(stderr || err.message).trim())) : done())));
 }
 
-export async function installCommand(env: Record<string, string | undefined>): Promise<CommandState> {
-  const before = commandState(env);
+export async function installCommand(env: Record<string, string | undefined>, t?: TranslateFn): Promise<CommandState> {
+  const before = commandState(env, t);
   if (!before.canInstall) return before;
   if (process.platform === "darwin") {
-    if (/['"\\]/.test(BIN)) throw new Error("Move Etude to the Applications folder first.");
+    if (/['"\\]/.test(BIN)) throw new Error(tr(t, "desktop.command.errorMoveToApps", "Move Etude to the Applications folder first."));
     const shell = `mkdir -p /usr/local/bin && ln -sf '${join(BIN, "etude")}' /usr/local/bin/etude`;
     await run("osascript", ["-e", `do shell script "${shell}" with administrator privileges`]);
   } else if (process.platform === "win32") {
@@ -80,7 +114,7 @@ export async function installCommand(env: Record<string, string | undefined>): P
     writeFileSync(appImageLauncher(), appImageScript(process.env.APPIMAGE));
     chmodSync(appImageLauncher(), 0o755);
   }
-  const after = commandState({ ...env, PATH: [env.PATH, process.platform === "win32" ? BIN : dirname(appImageLauncher()), "/usr/local/bin"].filter(Boolean).join(delimiter) });
+  const after = commandState({ ...env, PATH: [env.PATH, process.platform === "win32" ? BIN : dirname(appImageLauncher()), "/usr/local/bin"].filter(Boolean).join(delimiter) }, t);
   return { ...after, ours: true };
 }
 

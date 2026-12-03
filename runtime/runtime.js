@@ -79,7 +79,8 @@ function applyCardI18n(root, translate) {
   for (const el of root.querySelectorAll("[data-i18n]")) {
     const key = el.getAttribute("data-i18n");
     if (!key) continue;
-    const translated = translate(key, el.dataset.i18nFallback ?? el.textContent ?? "");
+    if (el.dataset.i18nFallback === undefined) el.dataset.i18nFallback = el.textContent ?? "";
+    const translated = translate(key, el.dataset.i18nFallback);
     if (translated != null) el.textContent = translated;
   }
   const attrs = [
@@ -91,7 +92,9 @@ function applyCardI18n(root, translate) {
     for (const el of root.querySelectorAll(`[${dataAttr}]`)) {
       const key = el.getAttribute(dataAttr);
       if (!key) continue;
-      const translated = translate(key, el.getAttribute(targetAttr) ?? "");
+      const fbAttr = `${dataAttr}-fallback`;
+      if (!el.hasAttribute(fbAttr)) el.setAttribute(fbAttr, el.getAttribute(targetAttr) ?? "");
+      const translated = translate(key, el.getAttribute(fbAttr) ?? "");
       if (translated != null) el.setAttribute(targetAttr, translated);
     }
   }
@@ -673,7 +676,8 @@ export function boot(main, templateHtml, assets) {
     const h = Number(img.getAttribute("height")) || (img.clientHeight > 48 ? img.clientHeight : Math.round(w * 0.625));
     const ink = getComputedStyle(img.parentElement ?? document.body).color || "rgb(128, 128, 128)";
     const small = Math.min(w, h), size = Math.max(10, Math.min(15, Math.round(small / 7))), icon = Math.max(12, Math.min(28, Math.round(small / 4)));
-    const title = "Image on its way", sub = "Still syncing";
+    const title = api ? api.t("card.runtime.imageOnItsWay", "Image on its way") : "Image on its way";
+    const sub = api ? api.t("card.runtime.stillSyncing", "Still syncing") : "Still syncing";
     const words = h >= icon + size * 3.4 && title.length * size * 0.56 <= w - 16;
     const top = words ? (h - (icon + size * 3)) / 2 : (h - icon) / 2;
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">` +
@@ -682,8 +686,8 @@ export function boot(main, templateHtml, assets) {
       `<path d="M12 3v11M7.5 9.5 12 14l4.5-4.5M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15"/></g>` +
       (words
         ? `<g font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" text-anchor="middle" fill="${ink}">` +
-          `<text x="${w / 2}" y="${top + icon + size * 1.6}" font-size="${size}" font-weight="600" fill-opacity=".85">${title}</text>` +
-          `<text x="${w / 2}" y="${top + icon + size * 2.9}" font-size="${Math.round(size * 0.85)}" fill-opacity=".55">${sub}</text></g>`
+          `<text x="${w / 2}" y="${top + icon + size * 1.6}" font-size="${size}" font-weight="600" fill-opacity=".85">${escapeHtml(title)}</text>` +
+          `<text x="${w / 2}" y="${top + icon + size * 2.9}" font-size="${Math.round(size * 0.85)}" fill-opacity=".55">${escapeHtml(sub)}</text></g>`
         : "") +
       `</svg>`;
     return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);

@@ -32,13 +32,17 @@ etude.onResult(async ({ grade, key }) => {
   const list = etude.$(".code-tests");
   if (Array.isArray(tests) && tests.length) {
     const passed = tests.filter((t) => t.ok).length;
-    if (verdict) verdict.textContent = passed === tests.length ? `All ${tests.length} tests pass.` : `${passed} of ${tests.length} tests pass.`;
+    if (verdict) {
+      verdict.textContent = passed === tests.length
+        ? etude.t("card.code.allTestsPass", "All {count} tests pass.", { count: tests.length })
+        : etude.t("card.code.someTestsPass", "{passed} of {count} tests pass.", { passed, count: tests.length });
+    }
     const fails = tests.filter((t) => !t.ok);
     const rows = await Promise.all(fails.slice(0, 3).map(async (t) => {
       const expr = await etude.highlight(t.expr, language).catch(() => esc(t.expr));
-      return `<div class="code-test fail"><code class="expr">${expr}</code><span class="want">expected ${esc(t.expected)}</span><span class="got">got ${esc(t.got)}</span></div>`;
+      return `<div class="code-test fail"><code class="expr">${expr}</code><span class="want">${esc(etude.t("card.code.expected", "expected {value}", { value: t.expected }))}</span><span class="got">${esc(etude.t("card.code.got", "got {value}", { value: t.got }))}</span></div>`;
     }));
-    if (list) list.innerHTML = rows.join("") + (fails.length > 3 ? `<div class="code-more">and ${fails.length - 3} more like this</div>` : "");
+    if (list) list.innerHTML = rows.join("") + (fails.length > 3 ? `<div class="code-more">${esc(etude.t("card.code.moreFailures", "and {count} more like this", { count: fails.length - 3 }))}</div>` : "");
   } else if (verdict) verdict.remove();
 
   const view = etude.$(".code-view");

@@ -8,7 +8,42 @@ import { app } from "electron";
 import updater from "electron-updater";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import type { TranslateFn, TranslateParams } from "../src/i18n/index.ts";
+import { createDesktopI18n, type DesktopI18n } from "./i18n.ts";
 import { log } from "./log.ts";
+
+let fallbackI18n: DesktopI18n | null = null;
+let customT: TranslateFn | undefined;
+function readLocalePref(): string {
+  try {
+    const s = JSON.parse(readFileSync(join(app.getPath("userData"), "window.json"), "utf8"));
+    return typeof s.locale === "string" ? s.locale : "auto";
+  } catch {
+    return "auto";
+  }
+}
+function tr(t: TranslateFn | undefined, key: string, fallback: string, params?: TranslateParams): string {
+  let fn = t ?? customT;
+  if (!fn) {
+    const pref = readLocalePref();
+    if (!fallbackI18n) {
+      fallbackI18n = createDesktopI18n({
+        root: join(import.meta.dirname, ".."),
+        systemLocales: () => {
+          const list = typeof app.getPreferredSystemLanguages === "function" ? app.getPreferredSystemLanguages() : [];
+          return list.length ? list : [app.getLocale()];
+        },
+        allowPseudo: !app.isPackaged,
+        initialPref: pref,
+      });
+    } else if (fallbackI18n.pref() !== pref) {
+      fallbackI18n.setPref(pref);
+    }
+    fn = fallbackI18n.t;
+  }
+  const out = fn(key, params);
+  return out === key ? (params ? fallback.replace(/\{([A-Za-z0-9_]+)\}/g, (w, k) => (k in params ? String(params[k] ?? "") : w)) : fallback) : out;
+}
 
 export type UpdateMode = "self" | "link" | "system" | "none";
 
@@ -35,10 +70,10 @@ const newer = (a: string, b: string) => {
 };
 
 /** What went wrong, in a line someone can act on. */
-function plain(e: unknown): string {
+function plain(e: unknown, t?: TranslateFn): string {
   const m = String((e as Error)?.message ?? e);
-  if (/Cannot find latest[\w-]*\.yml/.test(m)) return "The newest release doesn't have this system's update yet.";
-  if (/ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ETIMEDOUT|ERR_INTERNET_DISCONNECTED|ERR_NAME_NOT_RESOLVED/.test(m)) return "No connection to GitHub right now.";
+  if (/Cannot find latest[\w-]*\.yml/.test(m)) return tr(t, "desktop.updates.noSystemUpdate", "The newest release doesn't have this system's update yet.");
+  if (/ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ETIMEDOUT|ERR_INTERNET_DISCONNECTED|ERR_NAME_NOT_RESOLVED/.test(m)) return tr(t, "desktop.updates.noGithubConnection", "No connection to GitHub right now.");
   return m.split("\n")[0].slice(0, 160);
 }
 
@@ -82,8 +117,9 @@ export const updateState = () => {
   return state;
 };
 
-export function startUpdates(onChange: (s: UpdateState) => void) {
+export function startUpdates(onChange: (s: UpdateState) => void, t?: TranslateFn) {
   notify = onChange;
+  if (t) customT = t;
   ensureInitialized();
   log(`updates: ${state.mode}`);
   notify(state);
@@ -103,26 +139,26 @@ export function startUpdates(onChange: (s: UpdateState) => void) {
   setInterval(() => void checkForUpdates(false), EVERY);
 }
 
-async function checkRelease(): Promise<UpdateState> {
+async function checkRelease(t?: TranslateFn): Promise<UpdateState> {
   const at = new Date().toISOString();
   try {
     const res = await fetch(RELEASE_API, { headers: { Accept: "application/vnd.github+json" }, signal: AbortSignal.timeout(8000) });
-    if (!res.ok) throw new Error(`GitHub answered ${res.status}`);
+    if (!res.ok) throw new Error(tr(t, "desktop.updates.githubStatus", "GitHub answered {status}", { status: res.status }));
     const tag = String(((await res.json()) as { tag_name?: string }).tag_name ?? "").replace(/^v/, "");
     set({ latest: tag && newer(tag, state.version) ? tag : null, checked: at, error: undefined });
   } catch (e) {
-    set({ checked: at, error: plain(e) });
+    set({ checked: at, error: plain(e, t) });
   }
   return state;
 }
 
-export async function checkForUpdates(force = true): Promise<UpdateState> {
+export async function checkForUpdates(force = true, t?: TranslateFn): Promise<UpdateState> {
   ensureInitialized();
   if (state.mode === "none" || state.ready) return state;
   if (inflight) return inflight;
   if (state.mode !== "self") {
     if (!force && state.checked && Date.now() - Date.parse(state.checked) < CHECK_THROTTLE_MS) return state;
-    inflight = checkRelease().finally(() => {
+    inflight = checkRelease(t).finally(() => {
       inflight = null;
     });
     return inflight;
@@ -133,7 +169,7 @@ export async function checkForUpdates(force = true): Promise<UpdateState> {
       const res = await updater.autoUpdater.checkForUpdates();
       res?.downloadPromise?.catch(() => {});
     } catch (e) {
-      set({ error: plain(e) });
+      set({ error: plain(e, t) });
     }
     return state;
   })().finally(() => {

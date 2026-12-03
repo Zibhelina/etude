@@ -9,7 +9,10 @@ const input = etude.$("#answer");
 const preview = etude.$(".mx-preview");
 const note = etude.$(".mx-note");
 const { math } = etude;
-input.placeholder ||= "your final answer";
+if (!input.placeholder) {
+  input.placeholder = etude.t("card.math.placeholder", "your final answer");
+  input.setAttribute("data-i18n-placeholder", "card.math.placeholder");
+}
 if (etude.answer != null) input.value = String(etude.answer);
 
 // What renders is what gets graded: the parsed answer printed back as LaTeX. It stays quiet under the
@@ -24,15 +27,16 @@ const render = () => {
     etude.setReady(false);
     return;
   }
+  const readsAs = `<span class="mx-reads" data-i18n="card.math.readsAs">${etude.escape(etude.t("card.math.readsAs", "reads as"))}</span>`;
   try {
-    preview.innerHTML = `<span class="mx-reads">reads as</span>${etude.tex(math.toLatex(math.parse(src)))}`;
+    preview.innerHTML = `${readsAs}${etude.tex(math.toLatex(math.parse(src)))}`;
     etude.setReady(true);
   } catch (e) {
     // Mid-typing ("\frac{1}{") or something the checker can't read: show what KaTeX makes of it.
-    preview.innerHTML = `<span class="mx-reads">reads as</span>${etude.tex(src)}`;
+    preview.innerHTML = `${readsAs}${etude.tex(src)}`;
     preview.classList.add("is-unread");
     note.classList.add("is-error");
-    note.textContent = `Can't read this yet: ${e.message}`;
+    note.textContent = etude.t("card.math.cantRead", "Can't read this yet: {error}", { error: e.message });
     etude.setReady(true);
   }
 };
@@ -140,13 +144,20 @@ etude.onResult(({ grade, key, answer }) => {
   const yours = etude.$(".mx-yours");
   if (yours) {
     const cls = s == null ? "" : s >= 1 ? "ok" : s > 0 ? "part" : "no";
-    yours.innerHTML = given ? `You wrote <b class="${cls}">${shown(given)}</b>` : document.body.dataset.preview ? "" : "You didn’t answer";
+    yours.innerHTML = given
+      ? etude.escape(etude.t("card.math.youWrote", "You wrote {answer}", { answer: "\u0000" })).replace("\u0000", `<b class="${cls}">${shown(given)}</b>`)
+      : document.body.dataset.preview
+        ? ""
+        : `<span data-i18n="card.math.noAnswer">${etude.escape(etude.t("card.math.noAnswer", "You didn’t answer"))}</span>`;
   }
   const fb = etude.$(".mx-fb");
   if (fb) fb.textContent = grade?.feedback && given ? grade.feedback : "";
   const box = etude.$(".mx-accepted");
-  if (box) box.innerHTML = (key?.answers ?? []).map((a) => `<span>${nice(a)}</span>`).join(`<i>or</i>`);
+  if (box) {
+    const orSep = `<i data-i18n="card.math.or">${etude.escape(etude.t("card.math.or", "or"))}</i>`;
+    box.innerHTML = (key?.answers ?? []).map((a) => `<span>${nice(a)}</span>`).join(orSep);
+  }
   const shot = workShot();
   const work = etude.$(".mx-work");
-  if (shot && work) { work.hidden = false; work.querySelector(".mx-shot").innerHTML = `<img alt="Your work" src="${shot}">`; }
+  if (shot && work) { work.hidden = false; work.querySelector(".mx-shot").innerHTML = `<img alt="${etude.escape(etude.t("card.math.yourWork", "Your work"))}" src="${shot}">`; }
 });

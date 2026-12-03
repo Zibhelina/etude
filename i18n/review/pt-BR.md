@@ -19,7 +19,7 @@ O catálogo tem uma primeira tradução completa. O português brasileiro perman
 
 ## Cobertura visual
 
-Foram capturadas em coleção temporária, em inglês e português, as telas iniciais de biblioteca, exploração, tipos de card, estatísticas, configurações, Market, Notes e estudo, em desktop e celular. A revisão também verificou a galeria corrigida e as tabelas em uma largura intermediária. As capturas não cobrem todos os diálogos, rolagens, fluxos de conta nem todos os tipos de card.
+Foram capturadas em coleção temporária, em inglês e português, as telas iniciais de biblioteca, exploração, tipos de card, estatísticas, configurações, Market e estudo, em desktop e na interface de celular. O Caderno foi capturado no desktop; no shell de celular, a rota do Caderno redireciona para a Biblioteca, portanto não há captura móvel dessa tela. A revisão também verificou a galeria corrigida e as tabelas em uma largura intermediária. As capturas não cobrem todos os diálogos, rolagens, fluxos de conta nem todos os tipos de card.
 
 As entradas ainda marcadas em [`pt-BR.review.json`](../locales/pt-BR.review.json) preservam o motivo específico de cada dúvida e devem ser verificadas antes de considerar a revisão concluída.
 
@@ -29,4 +29,4 @@ As seções de dados, limpeza, privacidade e avaliação por IA foram capturadas
 
 O menu de ações de estudo foi verificado em desktop e na interface própria de celular. O rótulo da ocultação no celular usa uma forma curta, pois a dica ao lado já informa que dura até amanhã; ocultar ou suspender a note indica que a ação afeta seus cards.
 
-A criação de quadros kanban usa o idioma da interface para os nomes iniciais de colunas; os nomes ficam salvos como conteúdo do usuário e não mudam ao trocar o idioma. O aviso de que o Caderno não sincroniza continua sinalizado para revisão do original, pois o Sync inclui notes e pastas.
+A criação de quadros kanban usa o idioma da interface para os nomes iniciais de colunas; os nomes ficam salvos como conteúdo do usuário e não mudam ao trocar o idioma. A criação pelo cliente e a exibição no desktop foram verificadas em inglês e português com dados temporários. O aviso de que o Caderno não sincroniza continua sinalizado para revisão do original, pois o Sync inclui notes e pastas.

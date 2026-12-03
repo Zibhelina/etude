@@ -14,10 +14,10 @@ export function countryName(code: string): string {
   return WITH_THE.has(c) ? `the ${name}` : name;
 }
 
-/** "Canada and the United States". */
-export function countryList(codes: string[]): string {
+/** "Canada and the United States", or with `or` "Canada or the United States" (one address is in one country). */
+export function countryList(codes: string[], join: "and" | "or" = "and"): string {
   const names = codes.map(countryName);
-  try { return new Intl.ListFormat("en", { style: "long", type: "conjunction" }).format(names); } catch { return names.join(", "); }
+  try { return new Intl.ListFormat("en", { style: "long", type: join === "or" ? "disjunction" : "conjunction" }).format(names); } catch { return names.join(", "); }
 }
 
 /** The countries a paid deck is sold to, or null when it's sold everywhere (decks Etude sells itself). */

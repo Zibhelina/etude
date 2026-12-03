@@ -18,6 +18,7 @@ test("countries read as part of a sentence", () => {
   assert.equal(countryName("US"), "the United States");
   assert.equal(countryList(["CA", "US"]), "Canada and the United States");
   assert.equal(countryList(["CA", "US", "GB"]), "Canada, the United States, and the United Kingdom");
+  assert.equal(countryList(["CA", "US"], "or"), "Canada or the United States");
 });
 
 test("buying a creator's deck asks for the billing country before checkout, and somewhere else never opens it", () => {

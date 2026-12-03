@@ -260,7 +260,7 @@ export function PaidDetail({ entry, signedIn, menu, notice, onBack, onChanged }:
           )}
           {action && <div className="mk-actions">{action}</div>}
           <Votes k={sKey} stats={stats} setStats={setStats} signedIn={signedIn} />
-          {canShowPurchases() && !entry.owned && <p className="mk-fine">{entry.soldBy === "etude" ? "Prices in US dollars before tax. Sold by Etude through Polar, in every country. Buying gives you every future version." : `Prices in US dollars before tax. Sold only to buyers with a billing address in ${countryList(regions ?? [])}. Buying gives you every future version.`}</p>}
+          {canShowPurchases() && !entry.owned && <p className="mk-fine">{entry.soldBy === "etude" ? "Prices in US dollars before tax. Sold by Etude through Polar, in every country. Buying gives you every future version." : `Prices in US dollars before tax. Sold only to buyers with a billing address in ${countryList(regions ?? [], "or")}. Buying gives you every future version.`}</p>}
         </>
       }
       info={info}
@@ -892,7 +892,7 @@ function BuyerRegionDialog({ name, countries, onClose, onContinue }: { name: str
       <DialogContent className="sm:max-w-md" data-region-dialog>
         <DialogHeader>
           <DialogTitle>Buy {name}</DialogTitle>
-          <DialogDescription>This deck is sold by its creator only to buyers with a billing address in {countryList(countries)}.</DialogDescription>
+          <DialogDescription>This deck is sold by its creator only to buyers with a billing address in {countryList(countries, "or")}.</DialogDescription>
         </DialogHeader>
         <label className="grid gap-1.5 text-sm">
           <span>Where is your card's billing address?</span>

@@ -171,10 +171,6 @@
     "review": true,
     "reason": "O botão curto “Aprender {n}” inicia os primeiros cards; conferir se o contexto comunica isso."
   },
-  "stats.weak.everyTag": {
-    "review": true,
-    "reason": "O filtro curto “Todas” deve aparecer junto ao contexto de etiquetas; conferir na tela."
-  },
   "stats.hours.tipWithRated": {
     "review": true,
     "reason": "Conferir se “sem De novo” comunica a proporção de respostas que não receberam essa nota."
@@ -182,14 +178,6 @@
   "stats.state.youngHint": {
     "review": true,
     "reason": "A descrição explicita estabilidade conforme o filtro do código; conferir a clareza para quem usa o app."
-  },
-  "stats.strength.bin.2to6mo": {
-    "review": true,
-    "reason": "A abreviação “m.” precisa ser compreendida como meses na escala; verificar se o gráfico comporta uma forma mais explícita."
-  },
-  "stats.schedulers.cardCount": {
-    "review": true,
-    "reason": "A marcação <n> mais o placeholder excede o maxChars nominal também no inglês; conferir com valores renderizados."
   },
   "stats.practice.lastVsFirst": {
     "review": true,

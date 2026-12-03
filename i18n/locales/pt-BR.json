@@ -2024,7 +2024,7 @@
   "stats.strength.bin.3to7d": "3–7 d",
   "stats.strength.bin.1to3wk": "1–3 sem",
   "stats.strength.bin.3to8wk": "3–8 sem",
-  "stats.strength.bin.2to6mo": "2–6 m.",
+  "stats.strength.bin.2to6mo": "2–6 meses",
   "stats.strength.bin.over6mo": "6+ meses",
   "stats.decks.question": "Como está cada deck?",
   "stats.decks.answer": "<b>{deck}</b> precisa de mais atenção, com {recall}.",

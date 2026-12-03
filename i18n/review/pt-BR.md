@@ -34,3 +34,5 @@ A criação de quadros kanban usa o idioma da interface para os nomes iniciais d
 Os testes de sincronização de pastas confirmam que o aparelho de origem mantém o nome do arquivo em conflitos e que os arquivos permanecem ao interromper a sincronização. Os diálogos de ativação e interrupção foram conferidos em inglês e português com pastas e coleção temporárias; os botões distinguem parar neste computador de encerrar em todos os aparelhos.
 
 Os avisos de perda de acesso, saída e interrupção de compartilhamento foram conferidos na interface com dados simulados e comparados aos testes de compartilhamento e criptografia. Não foi executada nenhuma confirmação de compartilhamento real.
+
+Nas estatísticas com dados de exemplo, o gráfico de intervalos foi conferido no desktop e no shell de celular: seus rótulos agora quebram em linhas para mostrar semanas e meses sem cortes. Também foram conferidos o filtro de etiquetas e as contagens por agendador.

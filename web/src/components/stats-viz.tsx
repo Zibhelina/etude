@@ -137,7 +137,7 @@ export function Histogram({ bars, height = 130, label, onPick }: { bars: { key: 
       </div>
       <div className="mt-1.5 flex gap-2.5 text-[11px] text-muted-foreground">
         {bars.map((b) => (
-          <span key={b.key} className="flex-1 truncate text-center">{b.label ?? ""}</span>
+          <span key={b.key} className="min-w-0 flex-1 break-words text-center leading-tight">{b.label ?? ""}</span>
         ))}
       </div>
       <div className="mt-1 h-4 text-xs text-muted-foreground">{hover != null ? bars[hover].tip : "\u00a0"}</div>

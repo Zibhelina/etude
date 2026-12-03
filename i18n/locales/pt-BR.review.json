@@ -145,11 +145,11 @@
   },
   "sync.plan.storeEntryDescription": {
     "review": true,
-    "reason": "O original anuncia criptografia de ponta a ponta sem ressalva, mas o Sync pode iniciar sem senha e manter a chave no servidor; revisar a afirmação na origem e a tradução antes de liberar."
+    "reason": "O português esclarece que a criptografia de ponta a ponta depende da senha do Sync. O original não ressalva que o servidor pode manter a chave; revisar antes de liberar."
   },
   "sync.plans.tier.basic.feature1": {
     "review": true,
-    "reason": "O original apresenta criptografia de ponta a ponta como característica do plano, mas ela depende da senha do Sync; revisar a afirmação na origem e a tradução antes de liberar."
+    "reason": "O português esclarece que a criptografia de ponta a ponta depende da senha do Sync. O original não ressalva essa condição; revisar antes de liberar."
   },
   "sync.storage.fullWarning": {
     "review": true,
@@ -293,7 +293,7 @@
   },
   "settings.ai.etude.privacyNote": {
     "review": true,
-    "reason": "Conferir a distinção entre Sync de ponta a ponta e envio de card e resposta ao OpenRouter via servidor."
+    "reason": "O português condiciona a criptografia de ponta a ponta do Sync à senha e mantém a descrição do envio ao OpenRouter. Revisar a afirmação sobre o Sync no original e a retenção no serviço."
   },
   "settings.privacy.activity.description": {
     "review": true,

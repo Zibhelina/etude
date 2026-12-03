@@ -84,6 +84,8 @@ export function SyncPlansPage({ open, onOpenChange, offering, tiers, current, su
     if (!open) return;
     let live = true;
     setError(null);
+    setLoadError(null);
+    setUnavailable(false);
     placed.current = false;
     loadProducts(ids)
       .then((ps) => live && setProducts(ps))
@@ -135,7 +137,7 @@ export function SyncPlansPage({ open, onOpenChange, offering, tiers, current, su
     try {
       const r = await buy(sel.product.id);
       if (r.status === "purchased") {
-        if (r.sync.active) {
+        if (r.sync?.active) {
           toast.success(current ? `You're on ${sel.name} now` : "Etude Sync is on");
           onOpenChange(false);
           await onActive();
@@ -272,7 +274,7 @@ export function SyncPlansPage({ open, onOpenChange, offering, tiers, current, su
 
               <div className="mt-3 flex justify-center gap-1">
                 {cards.map((c, i) => (
-                  <button key={c.id} type="button" aria-label={`Show ${c.name}`} onClick={() => go(i)} className="flex h-6 w-7 items-center justify-center">
+                  <button key={c.id} type="button" aria-label={`Show ${c.name}`} onClick={() => go(i)} className="flex h-6 w-7 items-center justify-center" data-tier-dot={c.id}>
                     <span className={cn("block h-2 rounded-full transition-[width]", i === idx ? "w-[22px] bg-[#f472b6]" : "w-2 bg-foreground/25")} />
                   </button>
                 ))}
@@ -356,6 +358,7 @@ export function AppStoreCreditPacks({ packs, onBought }: { packs: { productId: s
     if (!open) return;
     let live = true;
     setError(null);
+    setLoadError(null);
     loadProducts(packs.map((x) => x.productId))
       .then((ps) => {
         if (live) setProducts(ps);

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { hasWebPortal, storageNote, storeSource } from "../web/src/lib/billing-ui.ts";
+import { hasWebPortal, storageNote, storeManageNote } from "../web/src/lib/billing-ui.ts";
 
 const sync = readFileSync(new URL("../web/src/components/settings-sync.tsx", import.meta.url), "utf8");
 
@@ -25,8 +25,8 @@ test("Manage subscription: only a website (Polar) subscription has a portal", ()
   assert.equal(hasWebPortal({ status: "active" }), true);
   assert.equal(hasWebPortal(null), false);
   assert.match(sync, /purchases && hasWebPortal\(b\)/);
-  assert.equal(storeSource({ source: "manual" }), null);
-  assert.match(storeSource({ source: "apple" }) ?? "", /Apple account/);
+  assert.equal(storeManageNote({ source: "manual" }), null);
+  assert.match(storeManageNote({ source: "apple" }) ?? "", /Apple account/);
 });
 
 test("Checkout flow: opens tab synchronously via openOutsideAsync in Settings and keeps subscriptions out of onboarding", () => {

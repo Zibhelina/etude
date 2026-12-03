@@ -17,7 +17,7 @@ export function hasWebPortal(b: { source?: string | null; status: string | null 
 }
 
 /** On desktop and the web: where to manage a Sync bought in a store app (there's no portal for it). */
-export function storeSource(b: { source?: string | null } | null | undefined): string | null {
+export function storeManageNote(b: { source?: string | null } | null | undefined): string | null {
   if (b?.source === "apple") return "Bought in the iPhone or iPad app. Manage it in your Apple account's subscriptions.";
   if (b?.source === "google") return "Bought in the Android app. Manage it in the Play Store's subscriptions.";
   return null;

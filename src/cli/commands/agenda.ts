@@ -18,3 +18,27 @@ command({
     return ctx.flags.kind ? { ...a, items: a.items.filter((i) => i.kind === ctx.flags.kind) } : a;
   },
 });
+
+command({
+  name: "agenda export",
+  summary: "The agenda as an iCalendar (.ics) file, to import into a calendar app.",
+  description:
+    "Lists what `agenda list` lists. An exam is a one-hour event starting at the deadline; a task is an all-day event on its due day. The export is one-way: each event keeps its UID when its date or title changes, but nothing is read back from the calendar.",
+  flags: [
+    { name: "past", type: "boolean", description: "Also include exams that have passed." },
+    { name: "kind", type: "string", values: ["exam", "task"], description: "Only exams, or only tasks." },
+    { name: "output", short: "o", type: "string", description: "Write to this file instead of stdout.", placeholder: "PATH" },
+  ],
+  writes: true,
+  examples: ["etude agenda export -o agenda.ics", "etude agenda export --kind exam --past"],
+  output: "the .ics text (or { file } with -o)",
+  async run(ctx) {
+    const out = ctx.e.agendaIcs({ past: !!ctx.flags.past, kind: ctx.flags.kind });
+    if (ctx.flags.output) {
+      const { writeFileSync } = await import("node:fs");
+      writeFileSync(ctx.flags.output, out);
+      return { file: ctx.flags.output };
+    }
+    return out;
+  },
+});

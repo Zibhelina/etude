@@ -412,6 +412,7 @@ These work on every command, before or after the command words.
   - [`stats weak`](#stats-weak) Cards most likely forgotten or most often lapsed: candidates for rewording, splitting or suspending.
 - **agenda**: What's coming and what's late: exam deadlines and kanban due dates (`etude agenda` alone runs `list`)
   - [`agenda list`](#agenda-list) Exam deadlines of active decks and due kanban cards, by day, late tasks included.
+  - [`agenda export`](#agenda-export) The agenda as an iCalendar (.ics) file, to import into a calendar app.
 - **activity**: Your own activity in the app (time and typing per page, file, chat and screen), for Stats. Off unless you turn it on (`etude activity` alone runs `status`)
   - [`activity status`](#activity-status) Whether Activity is on, how long it's kept, and how much is recorded.
   - [`activity on`](#activity-on) Start recording your activity on this device.
@@ -5557,6 +5558,33 @@ Output: { today, items: [{ kind: exam, date, at, title, deck, cards, unseen } | 
 ```sh
 etude agenda
 etude agenda list --kind exam --past
+```
+
+### etude agenda export
+
+<a id="agenda-export"></a>
+
+The agenda as an iCalendar (.ics) file, to import into a calendar app.
+
+Lists what `agenda list` lists. An exam is a one-hour event starting at the deadline; a task is an all-day event on its due day. The export is one-way: each event keeps its UID when its date or title changes, but nothing is read back from the calendar.
+
+```
+etude agenda export [flags]
+```
+
+*writes*
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--past` | boolean | Also include exams that have passed. |
+| `--kind <exam\|task>` | string | Only exams, or only tasks. |
+| `-o, --output <PATH>` | string | Write to this file instead of stdout. |
+
+Output: the .ics text (or { file } with -o)
+
+```sh
+etude agenda export -o agenda.ics
+etude agenda export --kind exam --past
 ```
 
 ## activity

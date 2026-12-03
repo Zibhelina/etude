@@ -93,9 +93,9 @@
     },
     {
       "source_term": "bury",
-      "proposed": "ocultar até amanhã",
+      "proposed": "ocultar até o próximo dia de estudo",
       "anki_comparison": "aproxima",
-      "reason": "Anki usa “ocultar”; explicitar o caráter temporário quando não houver contexto.",
+      "reason": "Anki usa “ocultar”; no Etude a ocultação dura até o próximo dia de estudo, que pode começar no mesmo dia civil.",
       "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pt-BR/studying.ftl"
     },
     {

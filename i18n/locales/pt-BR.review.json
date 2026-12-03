@@ -579,21 +579,9 @@
     "review": true,
     "reason": "Conferir que o Sync é necessário para quem compartilha, mas não para as pessoas convidadas."
   },
-  "notes.local.endEveryDevice": {
-    "review": true,
-    "reason": "Conferir a distinção entre encerrar a sincronização em todos os aparelhos e parar apenas neste computador."
-  },
   "notes.empty.betaNote": {
     "review": true,
     "reason": "O texto original afirma que o Caderno não sincroniza, mas o Sync registra notes e também sincroniza pastas; revisar a mensagem de origem."
-  },
-  "notes.local.syncOnDesc": {
-    "review": true,
-    "reason": "Conflito e prioridade do aparelho de origem foram confirmados nos testes; conferir o texto e os botões no diálogo."
-  },
-  "notes.local.syncOffDesc": {
-    "review": true,
-    "reason": "A preservação dos arquivos ao interromper localmente ou em todos os aparelhos foi confirmada nos testes; conferir o diálogo."
   },
   "notes.toast.pageConflict": {
     "review": true,

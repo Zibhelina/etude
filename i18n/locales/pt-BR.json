@@ -5572,7 +5572,7 @@
   "notes.pane.resizeAria": "Redimensionar painéis",
   "notes.local.openFolderDesc": "Uma pasta neste computador, exibida no Caderno como está. Os arquivos dela permanecem onde estão: Markdown abre em um editor ao vivo e suas alterações são salvas no arquivo.",
   "notes.local.browse": "Procurar…",
-  "notes.local.syncOnDesc": "Cada arquivo viaja como está, criptografado, pelo Sync. Em outro computador, Caderno → Abrir uma pasta lista a pasta e você informa onde ela ficará lá. Este computador é a origem da pasta: quando um arquivo muda em dois lugares, a versão daqui mantém o nome e a outra é guardada ao lado.",
+  "notes.local.syncOnDesc": "Cada arquivo viaja como está, criptografado, pelo Sync. Em outro computador, Caderno → Abrir uma pasta mostra essa pasta e você escolhe onde salvá-la. Este computador é a origem da pasta: quando um arquivo muda em dois lugares, a versão daqui mantém o nome e a outra é guardada ao lado.",
   "notes.local.syncOffDesc": "Seus arquivos permanecem onde estão, neste computador e nos outros aparelhos. Ao parar aqui, os demais continuam sincronizando entre si; ao encerrar em todos os aparelhos, a pasta sai do Sync.",
   "notes.local.download": "Baixar",
   "notes.graph.arrowsHint": "A direção de cada link",

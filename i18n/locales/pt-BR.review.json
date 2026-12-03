@@ -138,5 +138,17 @@
   "decks.detail.practiceAheadTitle": {
     "review": true,
     "reason": "Conferir se “atribui menos peso” descreve com clareza o efeito da revisão antecipada no FSRS."
+  },
+  "decks.detail.exportPackBody": {
+    "review": true,
+    "reason": "Confirmar se “notes de etiquetas” descreve naturalmente as informações exportadas com as etiquetas."
+  },
+  "decks.detail.customDueOnly": {
+    "review": true,
+    "reason": "Conferir se “Só revisões para agora” distingue suficientemente os cards em revisão que já estão prontos para estudar."
+  },
+  "decks.detail.knownAssumedTooltip": {
+    "review": true,
+    "reason": "Verificar no contexto da interface se fica claro que os cards são assumidos como conhecidos até um erro."
   }
 }

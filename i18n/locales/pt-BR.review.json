@@ -177,7 +177,7 @@
   },
   "sync.plans.credits.usageNote": {
     "review": true,
-    "reason": "Conferir se a ordem de consumo dos créditos mensais e pré-pagos está clara no fluxo de compra."
+    "reason": "A implementação do servidor consome primeiro os créditos mensais e depois o saldo não expirável; o português explicita os créditos pré-pagos. Conferir o fluxo de compra no app nativo."
   },
   "sync.plans.encryptedStorage": {
     "review": true,
@@ -185,7 +185,7 @@
   },
   "market.paid.fineCreator": {
     "review": true,
-    "reason": "Conferir no fluxo de compra a informação de preço antes de impostos e disponibilidade no Canadá e nos Estados Unidos."
+    "reason": "O servidor tem Canadá e EUA como padrão, mas permite configurar outros países de compradores; o texto é fixo. Revisar o original e o comportamento antes da liberação."
   },
   "market.publish.ghMissing": {
     "review": true,
@@ -197,15 +197,27 @@
   },
   "market.selling.pitchLead": {
     "review": true,
-    "reason": "Conferir os percentuais, taxas, responsabilidade tributária e repasses na apresentação de vendas."
+    "reason": "O servidor permite configurar a taxa e o preço mínimo; a apresentação fixa 20% e US$ 5. Revisar os valores dinâmicos e o original antes da liberação."
   },
   "market.selling.eligibleCountries": {
     "review": true,
-    "reason": "Conferir a lista de regiões elegíveis e o nome do Espaço Econômico Europeu na interface."
+    "reason": "A lista padrão do servidor corresponde às regiões citadas, mas pode ser configurada. Revisar o texto fixo e o original antes da liberação."
+  },
+  "market.library.refunded": {
+    "review": true,
+    "reason": "Este rótulo também aparece quando o acesso é revogado sem reembolso. O português é neutro; revisar a seleção do texto e o original."
+  },
+  "market.library.disputed": {
+    "review": true,
+    "reason": "O português não sugere nova compra enquanto o pagamento está em disputa; revisar a orientação no original."
+  },
+  "market.library.refundedToast": {
+    "review": true,
+    "reason": "A perda de acesso também pode ocorrer por disputa ou revogação sem reembolso. O português usa uma descrição neutra; revisar o original."
   },
   "market.library.refundedToastDesc": {
     "review": true,
-    "reason": "Conferir no fluxo de reembolso a descrição da remoção dos cards da coleção."
+    "reason": "A remoção também ocorre por disputa ou revogação sem reembolso. O português não presume o motivo nem recomenda nova compra; revisar o original."
   },
   "market.selling.finishStripeSetup": {
     "review": true,
@@ -213,7 +225,7 @@
   },
   "market.delivery.description": {
     "review": true,
-    "reason": "Revisar no diálogo a explicação sobre cancelamento antes do download e o envio da confirmação por e-mail."
+    "reason": "O servidor tenta enviar a confirmação, mas registra a falha e permite seguir quando o envio falha. Revisar a promessa de envio no original e o fluxo antes da liberação."
   },
   "market.selling.youKeep": {
     "review": true,

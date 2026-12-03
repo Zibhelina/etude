@@ -272,6 +272,39 @@ describe("i18n catalog integrity", () => {
     assert.deepEqual(missing, []);
   });
 
+  it("includes keys for dynamically selected built-in labels", () => {
+    const missing: string[] = [];
+    const keys = (file: string, start: string, end: string, pattern: RegExp, prefix: string, suffixes = [""]) => {
+      const source = readFileSync(join(ROOT, file), "utf8");
+      const from = source.indexOf(start);
+      assert.ok(from >= 0, `missing ${start} in ${file}`);
+      const to = source.indexOf(end, from);
+      assert.ok(to > from, `unterminated ${start} in ${file}`);
+      const ids = [...source.slice(from, to).matchAll(pattern)].map((match) => match[1]);
+      assert.ok(ids.length > 0, `no identifiers found for ${start} in ${file}`);
+      for (const id of ids) for (const suffix of suffixes) {
+        const key = `${prefix}${id}${suffix}`;
+        if (!(key in en)) missing.push(key);
+      }
+    };
+    keys("web/src/lib/deck-icons.ts", "export const DECK_ART", "];", /\bid:\s*["']([\w-]+)["']/g, "decks.icon.art.");
+    keys("web/src/components/type-editor/acts.ts", "export const ACTS", "];", /\bid:\s*["']([\w-]+)["']/g, "editor.act.", [".title", ".sub"]);
+    keys("web/src/editor/note-card.tsx", "const KINDS", "];", /\bid:\s*["']([\w-]+)["']/g, "notes.editor.card.kind.", ["", "Hint"]);
+    keys("web/src/editor/note-kanban.tsx", "const TEMPLATES", "];", /\bid:\s*["']([\w-]+)["']/g, "notes.editor.kanban.tpl.", ["Name", "Hint"]);
+    for (const [name, prefix] of [["COLORS", "color"], ["FONTS", "font"], ["SIZES", "size"]]) {
+      keys("web/src/editor/note-style.ts", `export const ${name}`, "] as const", /\bid:\s*["']([\w-]+)["']/g, `notes.editor.format.${prefix}.`);
+    }
+    keys("web/src/editor/note-callout.tsx", "export const CALLOUTS", "] as const", /\bkind:\s*["']([\w-]+)["']/g, "notes.editor.callout.kind.");
+    keys("web/src/lib/minimi-face.ts", "export const FACES", "] as const", /["']([\w-]+)["']/g, "agent.minimi.face.");
+    keys("web/src/components/type-editor/starter.ts", "export const BUILTIN_TYPE_IDS", "]);", /["']([\w-]+)["']/g, "editor.builtinType.", [".name", ".description"]);
+    keys("web/src/components/type-editor/starter.ts", "const GRADER_KINDS", "]);", /["']([\w-]+)["']/g, "editor.grader.", [".title", ".text"]);
+    keys("web/src/components/item-memory.tsx", "const KNOWN_VERDICTS", "]);", /["']([\w-]+)["']/g, "editor.verdict.");
+    keys("web/src/pages/browse.tsx", "const COLS =", "] as const", /\[\s*["']([\w-]+)["']/g, "editor.browse.sortBy.");
+    keys("web/src/components/item-editor.tsx", "export const ORDERS", "] as const", /\[\s*["']([\w-]+)["']/g, "editor.order.");
+    keys("web/src/lib/api.ts", "export const KANBAN_COLORS", "];", /["']([\w-]+)["']/g, "notes.editor.kanban.color.");
+    assert.deepEqual(missing, []);
+  });
+
   it("includes literal translation keys referenced in web source", () => {
     const missing: string[] = [];
     for (const file of collectFiles(join(ROOT, "web", "src"))) {

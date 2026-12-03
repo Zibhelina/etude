@@ -152,8 +152,8 @@ const TOOLS: Tool[] = [
     },
     argv: (a) => {
       const act = a.action ?? "list";
-      if (act === "list") return { argv: ["note", "canvas", a.canvas] };
-      if (act === "delete") return { argv: ["note", "canvas", "delete", a.canvas, ...(a.elements ?? (a.element ? [a.element] : []))] };
+      if (act === "list") return { argv: ["note", "canvas", "--", a.canvas] };
+      if (act === "delete") return { argv: ["note", "canvas", "delete", "--", a.canvas, ...(a.elements ?? (a.element ? [a.element] : []))] };
       const props: string[] = [];
       let stdin: string | undefined;
       for (const k of Object.keys(ELEMENT_PROPS)) {
@@ -165,10 +165,10 @@ const TOOLS: Tool[] = [
       }
       if (act === "add") {
         if (!a.type) throw new CliError("add needs type");
-        return { argv: ["note", "canvas", "add", a.canvas, a.type, ...props], stdin };
+        return { argv: ["note", "canvas", "add", ...props, "--", a.canvas, a.type], stdin };
       }
       if (!a.element) throw new CliError("edit needs element");
-      return { argv: ["note", "canvas", "edit", a.canvas, a.element, ...props, ...(a.order === "front" ? ["--front"] : a.order === "back" ? ["--back"] : [])], stdin };
+      return { argv: ["note", "canvas", "edit", ...props, ...(a.order === "front" ? ["--front"] : a.order === "back" ? ["--back"] : []), "--", a.canvas, a.element], stdin };
     },
     writes: true,
   },

@@ -3,6 +3,26 @@
     "review": true,
     "reason": "Verificar na tela se “volta {when}” combina naturalmente com todos os valores de tempo relativo."
   },
+  "study.action.untilTomorrow": {
+    "review": true,
+    "reason": "O próximo dia de estudo pode começar no mesmo dia civil; o português esclarece o prazo. Revisar a referência a amanhã no original."
+  },
+  "study.toast.buriedCard": {
+    "review": true,
+    "reason": "O próximo dia de estudo pode começar no mesmo dia civil; o português esclarece o prazo. Revisar a referência a amanhã no original."
+  },
+  "study.toast.buriedNote": {
+    "review": true,
+    "reason": "O próximo dia de estudo pode começar no mesmo dia civil; o português esclarece o prazo. Revisar a referência a amanhã no original."
+  },
+  "decks.options.burySiblingsHelp": {
+    "review": true,
+    "reason": "O próximo dia de estudo pode começar no mesmo dia civil; o português esclarece o prazo. Revisar a referência a amanhã no original."
+  },
+  "decks.options.reviewsPerDayHelp": {
+    "review": true,
+    "reason": "O próximo dia de estudo pode começar no mesmo dia civil; o português esclarece o prazo. Revisar a referência a amanhã no original."
+  },
   "study.action.undoRating": {
     "review": true,
     "reason": "A forma curta omite “última” para caber; confirmar se o contexto deixa claro que desfaz a avaliação mais recente."
@@ -233,11 +253,11 @@
   },
   "agent.permission.allow.desc": {
     "review": true,
-    "reason": "Revisar o aviso de que o modo Permitir tudo não solicita aprovações."
+    "reason": "O teste de permissões confirma que o modo não solicita aprovação para alterações permitidas; a redação agora explicita “aprovação”. Conferir também com agentes externos."
   },
   "agent.composer.steerTip": {
     "review": true,
-    "reason": "Confirmar o termo “Orientar” e o momento em que a mensagem é lida no fluxo do assistente."
+    "reason": "O assistente interno recebe a orientação depois da etapa atual, mas agentes externos podem usar mecanismos próprios. O português não promete um momento exato; revisar o original."
   },
   "agent.session.repliesTools": {
     "review": true,

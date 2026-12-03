@@ -197,7 +197,7 @@ export function ActionSheet({ open, onClose, title, description, groups }: { ope
                   className={cn("relative flex min-h-[3.25rem] w-full items-center gap-3.5 px-4 text-left text-[15px] transition-colors active:bg-accent disabled:opacity-40", i > 0 && "before:absolute before:right-0 before:left-[3.15rem] before:top-0 before:h-px before:bg-border", a.tone === "danger" && "text-destructive")}
                 >
                   {a.icon && <a.icon className={cn("size-[18px] shrink-0", a.tone === "danger" ? "text-destructive" : "text-muted-foreground")} />}
-                  <span className="min-w-0 flex-1 truncate">{a.label}</span>
+                  <span className="min-w-0 flex-1 break-words py-2">{a.label}</span>
                   {a.hint && <span className="shrink-0 text-[13px] text-muted-foreground tabular">{a.hint}</span>}
                 </button>
               ))}

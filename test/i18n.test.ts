@@ -55,6 +55,23 @@ function validatePluralVariables(source: Record<string, string>, translated: Rec
   }
 }
 
+function hasProductName(text: string, term: string): boolean {
+  const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(?<![\\p{Script=Latin}\\p{M}\\p{N}_])${escaped}(?![\\p{Script=Latin}\\p{M}\\p{N}_])`, "u").test(text);
+}
+
+function validateProductNames(source: MessageValue, translated: MessageValue, terms: string[], label: string): void {
+  const forms = typeof translated === "string" ? [["", translated]] : Object.entries(translated);
+  for (const [category, text] of forms) {
+    if (typeof text !== "string") continue;
+    const original = typeof source === "string" ? source : source[category as keyof typeof source] ?? source.other;
+    if (typeof original !== "string") continue;
+    for (const term of terms) {
+      if (hasProductName(original, term)) assert.ok(hasProductName(text, term), `${label}${category ? `.${category}` : ""} must keep product term "${term}" verbatim`);
+    }
+  }
+}
+
 function collectFiles(dir: string, out: string[] = [], extensions = [".ts", ".tsx"]): string[] {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const full = join(dir, entry.name);
@@ -369,6 +386,15 @@ describe("i18n catalog integrity", () => {
     }
   });
 
+  it("keeps protected product names in each matching plural form", () => {
+    const source = { one: "One FSRS card", other: "{n} FSRS cards" };
+    assert.doesNotThrow(() => validateProductNames(source, { one: "Um card FSRS", other: "{n} cards FSRS" }, ["FSRS"], "fixture"));
+    assert.throws(() => validateProductNames(source, { one: "Um card FSRS", other: "{n} cards" }, ["FSRS"], "fixture"), /fixture.other must keep/);
+    assert.doesNotThrow(() => validateProductNames("Marketplace item", "Item", ["Market"], "fixture"));
+    assert.throws(() => validateProductNames("Open Market", "Abrir Marketplace", ["Market"], "fixture"), /must keep/);
+    assert.doesNotThrow(() => validateProductNames("Open Market", "Marketで開く", ["Market"], "fixture"));
+  });
+
   it("requires the same variables as the corresponding English plural form", () => {
     const source = { one: "{count} card", other: "{count} cards" };
     assert.doesNotThrow(() => validatePluralVariables(source, { one: "{count} card", other: "{count} cards" }, "fixture"));
@@ -421,15 +447,8 @@ describe("i18n catalog integrity", () => {
         const srcTexts = allTemplates(source);
         const dstTexts = allTemplates(value);
 
-        // Keep untouchable product names verbatim whenever present in source
-        for (const term of rules.keepExact) {
-          if (srcTexts.some((s) => s.includes(term))) {
-            assert.ok(
-              dstTexts.some((d) => d.includes(term)),
-              `${file}:${key} must keep product term "${term}" verbatim`,
-            );
-          }
-        }
+        // Check each translated form; a protected name in one form does not cover another.
+        validateProductNames(source, value, rules.keepExact, `${file}:${key}`);
 
         // Locale-specific forbidden translation checks
         for (const rule of localeRules) {

@@ -45,6 +45,16 @@ function allTemplates(entry: MessageValue): string[] {
   return Object.values(entry).filter((v): v is string => typeof v === "string");
 }
 
+function validatePluralVariables(source: Record<string, string>, translated: Record<string, string>, label: string): void {
+  for (const [category, template] of Object.entries(translated)) {
+    assert.equal(typeof template, "string", `${label}.${category} must be a string`);
+    // Languages may have categories absent from English; compare those to the English fallback form.
+    const original = source[category] ?? source.other;
+    assert.equal(typeof original, "string", `${label} has no source form for ${category}`);
+    assert.deepEqual(extractVariables(template), extractVariables(original), `${label}.${category} variables mismatch`);
+  }
+}
+
 function collectFiles(dir: string, out: string[] = [], extensions = [".ts", ".tsx"]): string[] {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const full = join(dir, entry.name);
@@ -359,6 +369,15 @@ describe("i18n catalog integrity", () => {
     }
   });
 
+  it("requires the same variables as the corresponding English plural form", () => {
+    const source = { one: "{count} card", other: "{count} cards" };
+    assert.doesNotThrow(() => validatePluralVariables(source, { one: "{count} card", other: "{count} cards" }, "fixture"));
+    assert.throws(() => validatePluralVariables(source, { one: "um card", other: "{count} cards" }, "fixture"), /fixture.one variables mismatch/);
+    assert.throws(() => validatePluralVariables(source, { one: "{count} card {extra}" }, "fixture"), /fixture.one variables mismatch/);
+    assert.doesNotThrow(() => validatePluralVariables({ one: "One card", other: "{count} cards" }, { one: "Um card", other: "{count} cards" }, "fixture"));
+    assert.doesNotThrow(() => validatePluralVariables(source, { many: "{count} cards" }, "fixture"));
+  });
+
   it("validates every translated locale file against en.json, placeholders, plurals and rules", () => {
     const localeFiles = readdirSync(LOCALES_DIR).filter(
       (f) => f.endsWith(".json") && f !== "en.json" && f !== "en.context.json" && !f.endsWith(".pending.json") && !f.endsWith(".review.json"),
@@ -392,18 +411,7 @@ describe("i18n catalog integrity", () => {
           for (const cat of requiredCats) {
             assert.equal(typeof forms[cat], "string", `${file}:${key} missing required plural category "${cat}" for ${locale}`);
           }
-          for (const [cat, tpl] of Object.entries(forms)) {
-            assert.equal(typeof tpl, "string", `${file}:${key}.${cat} must be a string`);
-            const gotVars = new Set(extractVariables(tpl));
-            for (const v of gotVars) {
-              assert.ok(sourceVars.has(v), `${file}:${key}.${cat} has unexpected variable {${v}}`);
-            }
-            // Required non-count vars should appear in every form; count may be omitted in `zero` or `one` ("1 card")
-            for (const v of sourceVars) {
-              if (v === "count" && (cat === "zero" || cat === "one")) continue;
-              assert.ok(gotVars.has(v), `${file}:${key}.${cat} missing variable {${v}}`);
-            }
-          }
+          validatePluralVariables(source as Record<string, string>, forms, `${file}:${key}`);
         } else {
           assert.equal(typeof value, "string", `${file}:${key} must be a string`);
           const gotVars = extractVariables(value as string);

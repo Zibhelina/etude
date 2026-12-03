@@ -5865,5 +5865,255 @@
     "other": "{n} elementos dentro. Uma pasta guarda páginas e não tem uma página própria."
   },
   "notes.folder.descLocalEmpty": "Nada dentro ainda. Uma pasta neste computador: o que você altera aqui muda no disco.",
-  "notes.folder.descCollectionEmpty": "Nada dentro ainda. Uma pasta guarda páginas e não tem uma página própria."
+  "notes.folder.descCollectionEmpty": "Nada dentro ainda. Uma pasta guarda páginas e não tem uma página própria.",
+  "notes.view.widthNormal": "Normal",
+  "notes.view.widthWide": "Largo",
+  "notes.view.widthFull": "Largura total",
+  "notes.view.fontSans": "Sem serifa",
+  "notes.view.fontSerif": "Com serifa",
+  "notes.view.fontMono": "Monoespaçada",
+  "notes.view.sizeSmall": "Pequeno",
+  "notes.view.sizeNormal": "Normal",
+  "notes.view.sizeLarge": "Grande",
+  "notes.save.saving": "Salvando…",
+  "notes.save.error": "Não salvo",
+  "notes.save.saved": "Salvo",
+  "notes.view.findInPage": "Buscar na página",
+  "notes.view.findAndReplace": "Buscar e substituir",
+  "notes.view.pagesInside": {
+    "zero": "{n} páginas dentro",
+    "one": "{n} página dentro",
+    "many": "{n} páginas dentro",
+    "other": "{n} páginas dentro"
+  },
+  "notes.view.backlinksCount": {
+    "zero": "{n} páginas têm link para cá",
+    "one": "{n} página tem link para cá",
+    "many": "{n} páginas têm link para cá",
+    "other": "{n} páginas têm link para cá"
+  },
+  "notes.view.exportPng": "Exportar como PNG",
+  "notes.view.exportSvg": "Exportar como SVG",
+  "notes.view.downloadFile": "Baixar {name}",
+  "notes.view.cursorPos": "Ln {line}, Col {col}",
+  "notes.view.cursorPosSelected": "Ln {line}, Col {col} · selecionados: {sel}",
+  "notes.view.lineCount": {
+    "zero": "{n} linhas",
+    "one": "{n} linha",
+    "many": "{n} linhas",
+    "other": "{n} linhas"
+  },
+  "notes.view.wrapOn": "Quebrar linhas",
+  "notes.view.wrapOff": "Sem quebra de linha",
+  "notes.view.brokenFile": "Não é uma página que o Etude possa ler: {reason}",
+  "notes.view.hideCode": "Ocultar o código",
+  "notes.view.editCode": "Editar o código",
+  "notes.view.downloadHtml": "Baixar como .html",
+  "notes.newFile.invalidChars": "Um nome não pode conter / \\ : * ? \" < > |",
+  "notes.toast.missingFileLink": "Nada chamado “{name}” nesta pasta",
+  "notes.toast.createIt": "Criar",
+  "notes.pane.resetZoomTooltip": "Voltar a 100%",
+  "notes.empty.body": "Seu Caderno fica ao lado dos seus decks. Digite {slash} para blocos, {link} para criar um link para uma página e {hash} para um título. Tudo é salvo automaticamente.",
+  "notes.toast.syncHeldRemovals": "O Sync está retendo remoções em “{name}”",
+  "notes.toast.goAhead": "Continuar",
+  "notes.toast.archivedOne": "“{title}” arquivada",
+  "notes.toast.archivedWithChildren": {
+    "zero": "“{title}” arquivada junto com {n} páginas dentro dela",
+    "one": "“{title}” arquivada junto com {n} página dentro dela",
+    "many": "“{title}” arquivada junto com {n} páginas dentro dela",
+    "other": "“{title}” arquivada junto com {n} páginas dentro dela"
+  },
+  "notes.toast.movedOneToDiskOneFile": "Movida para a pasta como um arquivo. As notes estão no Arquivo.",
+  "notes.toast.movedOneToDiskFiles": "Movida para a pasta como arquivos. As notes estão no Arquivo.",
+  "notes.toast.movedManyToDiskOneFile": {
+    "zero": "Movidos para a pasta como um arquivo: {n}. As notes estão no Arquivo.",
+    "one": "Movido para a pasta como um arquivo: {n}. As notes estão no Arquivo.",
+    "many": "Movidos para a pasta como um arquivo: {n}. As notes estão no Arquivo.",
+    "other": "Movidos para a pasta como um arquivo: {n}. As notes estão no Arquivo."
+  },
+  "notes.toast.movedManyToDiskFiles": {
+    "zero": "Movidos para a pasta como arquivos: {n}. As notes estão no Arquivo.",
+    "one": "Movido para a pasta como arquivos: {n}. As notes estão no Arquivo.",
+    "many": "Movidos para a pasta como arquivos: {n}. As notes estão no Arquivo.",
+    "other": "Movidos para a pasta como arquivos: {n}. As notes estão no Arquivo."
+  },
+  "notes.toast.movedToNotebook": {
+    "zero": "Movidos para o Caderno: {n}. Os arquivos estão na lixeira da pasta.",
+    "one": "Movido para o Caderno. Os arquivos estão na lixeira da pasta.",
+    "many": "Movidos para o Caderno: {n}. Os arquivos estão na lixeira da pasta.",
+    "other": "Movidos para o Caderno: {n}. Os arquivos estão na lixeira da pasta."
+  },
+  "notes.toast.trashedOne": "“{name}” movido para a lixeira",
+  "notes.toast.trashedMany": {
+    "zero": "Movidos para a lixeira: {n}",
+    "one": "Movido para a lixeira: {n}",
+    "many": "Movidos para a lixeira: {n}",
+    "other": "Movidos para a lixeira: {n}"
+  },
+  "notes.toast.deletedOne": "“{title}” excluída",
+  "notes.toast.deletedOneWithChildren": {
+    "zero": "“{title}” excluída junto com {n} páginas dentro dela",
+    "one": "“{title}” excluída junto com {n} página dentro dela",
+    "many": "“{title}” excluída junto com {n} páginas dentro dela",
+    "other": "“{title}” excluída junto com {n} páginas dentro dela"
+  },
+  "notes.toast.deletedMany": {
+    "zero": "{n} páginas excluídas",
+    "one": "{n} página excluída",
+    "many": "{n} páginas excluídas",
+    "other": "{n} páginas excluídas"
+  },
+  "notes.toast.deletedManyWithChildren": {
+    "zero": "{n} páginas excluídas e {inside} dentro delas",
+    "one": "{n} página excluída e {inside} dentro dela",
+    "many": "{n} páginas excluídas e {inside} dentro delas",
+    "other": "{n} páginas excluídas e {inside} dentro delas"
+  },
+  "notes.toast.archivedMany": {
+    "zero": "{n} páginas arquivadas",
+    "one": "{n} página arquivada",
+    "many": "{n} páginas arquivadas",
+    "other": "{n} páginas arquivadas"
+  },
+  "notes.toast.archivedManyWithChildren": {
+    "zero": "{n} páginas arquivadas e {inside} dentro delas",
+    "one": "{n} página arquivada e {inside} dentro dela",
+    "many": "{n} páginas arquivadas e {inside} dentro delas",
+    "other": "{n} páginas arquivadas e {inside} dentro delas"
+  },
+  "notes.toast.movedToTopLevel": {
+    "zero": "{n} páginas movidas para o nível principal",
+    "one": "{n} página movida para o nível principal",
+    "many": "{n} páginas movidas para o nível principal",
+    "other": "{n} páginas movidas para o nível principal"
+  },
+  "notes.menu.openManyInTabs": {
+    "zero": "Abrir em abas: {n}",
+    "one": "Abrir em abas: {n}",
+    "many": "Abrir em abas: {n}",
+    "other": "Abrir em abas: {n}"
+  },
+  "notes.menu.moveManyToTrash": {
+    "zero": "Mover para a lixeira: {n}",
+    "one": "Mover para a lixeira: {n}",
+    "many": "Mover para a lixeira: {n}",
+    "other": "Mover para a lixeira: {n}"
+  },
+  "notes.menu.unpinMany": {
+    "zero": "Desafixar: {n}",
+    "one": "Desafixar: {n}",
+    "many": "Desafixar: {n}",
+    "other": "Desafixar: {n}"
+  },
+  "notes.menu.pinManyToStart": {
+    "zero": "Fixar na página inicial: {n}",
+    "one": "Fixar na página inicial: {n}",
+    "many": "Fixar na página inicial: {n}",
+    "other": "Fixar na página inicial: {n}"
+  },
+  "notes.menu.archiveMany": {
+    "zero": "Arquivar {n} páginas",
+    "one": "Arquivar {n} página",
+    "many": "Arquivar {n} páginas",
+    "other": "Arquivar {n} páginas"
+  },
+  "notes.menu.deleteMany": {
+    "zero": "Excluir {n} páginas…",
+    "one": "Excluir {n} página…",
+    "many": "Excluir {n} páginas…",
+    "other": "Excluir {n} páginas…"
+  },
+  "notes.menu.putInside": "Colocar dentro de “{title}”",
+  "notes.menu.thePageAbove": "a página acima",
+  "notes.toast.closedFolder": "“{name}” fechada",
+  "notes.toast.closedFolderDesc": "A pasta e seus arquivos continuam neste computador.",
+  "notes.import.canvasesSuccess": {
+    "zero": "{n} canvases importados",
+    "one": "Canvas importado",
+    "many": "{n} canvases importados",
+    "other": "{n} canvases importados"
+  },
+  "notes.import.countPages": {
+    "zero": "{n} páginas",
+    "one": "{n} página",
+    "many": "{n} páginas",
+    "other": "{n} páginas"
+  },
+  "notes.import.countPdfs": {
+    "zero": "{n} PDFs",
+    "one": "{n} PDF",
+    "many": "{n} PDFs",
+    "other": "{n} PDFs"
+  },
+  "notes.import.countFiles": {
+    "zero": "{n} arquivos",
+    "one": "{n} arquivo",
+    "many": "{n} arquivos",
+    "other": "{n} arquivos"
+  },
+  "notes.import.countLinks": {
+    "zero": "{n} links",
+    "one": "{n} link",
+    "many": "{n} links",
+    "other": "{n} links"
+  },
+  "notes.import.success": "Importado: {summary}",
+  "notes.import.successWithUnresolved": {
+    "zero": "Importado: {summary} ({n} para páginas que ainda não existem)",
+    "one": "Importado: {summary} ({n} para páginas que ainda não existem)",
+    "many": "Importado: {summary} ({n} para páginas que ainda não existem)",
+    "other": "Importado: {summary} ({n} para páginas que ainda não existem)"
+  },
+  "notes.share.theSharedFolder": "a pasta compartilhada",
+  "notes.share.addedToNotebook": "“{name}” adicionado ao seu Caderno",
+  "notes.toast.openedFolder": "“{name}” aberta",
+  "notes.toast.openedFolderSyncedDesc": "Os arquivos dela estão vindo dos seus outros aparelhos.",
+  "notes.toast.openedFolderLocalDesc": "Os arquivos dela permanecem onde estão neste computador.",
+  "notes.toast.syncingFolder": "Sincronizando “{name}”",
+  "notes.toast.syncingFolderDesc": "Os arquivos dela estão a caminho dos seus outros aparelhos.",
+  "notes.toast.folderLeftSync": "“{name}” saiu do Sync",
+  "notes.toast.folderStoppedSync": "A sincronização de “{name}” parou aqui",
+  "notes.toast.filesStillOnComputer": "Os arquivos dela ainda estão neste computador.",
+  "notes.deleteDialog.titleOne": "Excluir “{title}”?",
+  "notes.deleteDialog.titleMany": {
+    "zero": "Excluir {n} páginas?",
+    "one": "Excluir {n} página?",
+    "many": "Excluir {n} páginas?",
+    "other": "Excluir {n} páginas?"
+  },
+  "notes.deleteDialog.insideOne": {
+    "zero": "As {n} páginas dentro dela também serão excluídas.",
+    "one": "A página dentro dela também será excluída.",
+    "many": "As {n} páginas dentro dela também serão excluídas.",
+    "other": "As {n} páginas dentro dela também serão excluídas."
+  },
+  "notes.deleteDialog.insideMany": {
+    "zero": "As {n} páginas dentro delas também serão excluídas.",
+    "one": "A página dentro delas também será excluída.",
+    "many": "As {n} páginas dentro delas também serão excluídas.",
+    "other": "As {n} páginas dentro delas também serão excluídas."
+  },
+  "notes.deleteDialog.sharedAlsoLoses": "Todas as pessoas com quem foi compartilhada também perdem o acesso.",
+  "notes.deleteDialog.cannotUndoOne": "Isso não pode ser desfeito. Para guardá-la e mantê-la, use Arquivar.",
+  "notes.deleteDialog.cannotUndoMany": "Isso não pode ser desfeito. Para guardá-las e mantê-las, use Arquivar.",
+  "notes.trashDialog.titleOne": "Mover “{name}” para a lixeira?",
+  "notes.trashDialog.titleMany": {
+    "zero": "Mover para a lixeira: {n}?",
+    "one": "Mover para a lixeira: {n}?",
+    "many": "Mover para a lixeira: {n}?",
+    "other": "Mover para a lixeira: {n}?"
+  },
+  "notes.trashDialog.folderIncluded": "Uma pasta vai com tudo que está dentro dela.",
+  "notes.trashDialog.descOne": "Será movido para a lixeira da pasta neste computador e poderá ser restaurado de lá.",
+  "notes.trashDialog.descMany": "Serão movidos para a lixeira da pasta neste computador e poderão ser restaurados de lá.",
+  "notes.tabs.color.gray": "cinza",
+  "notes.tabs.color.blue": "azul",
+  "notes.tabs.color.red": "vermelho",
+  "notes.tabs.color.yellow": "amarelo",
+  "notes.tabs.color.green": "verde",
+  "notes.tabs.color.pink": "rosa",
+  "notes.tabs.color.purple": "roxo",
+  "notes.tabs.color.orange": "laranja",
+  "notes.screen.cardTypes": "Tipos de card",
+  "notes.screen.more": "Mais"
 }

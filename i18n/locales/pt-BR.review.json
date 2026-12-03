@@ -686,5 +686,21 @@
   "notes.graph.noTagsYet": {
     "review": true,
     "reason": "A etiqueta de exemplo #something foi mantida literal; conferir a clareza para quem usa pt-BR."
+  },
+  "notes.deleteDialog.sharedAlsoLoses": {
+    "review": true,
+    "reason": "Conferir o aviso de perda de acesso para todas as pessoas quando a página compartilhada é excluída."
+  },
+  "notes.deleteDialog.cannotUndoMany": {
+    "review": true,
+    "reason": "Conferir a distinção entre exclusão irreversível e arquivamento no diálogo de múltiplas páginas."
+  },
+  "notes.toast.movedOneToDiskOneFile": {
+    "review": true,
+    "reason": "Conferir que a note original fica no Arquivo após a exportação para arquivo local."
+  },
+  "notes.toast.movedToNotebook": {
+    "review": true,
+    "reason": "Conferir que os arquivos originais vão para a lixeira da pasta ao mover para o Caderno."
   }
 }

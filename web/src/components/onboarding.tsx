@@ -86,7 +86,8 @@ async function postJson<T>(path: string, body: Record<string, unknown>): Promise
   const { res, data } = await jsonFetch<any>("POST", path, body);
   if (!res.ok) {
     const message = typeof data?.error === "string" ? data.error : data?.error?.message ?? (res.statusText || tr("settings.onboarding.requestFailed", { status: res.status }));
-    throw new ApiError(message, res.status);
+    const rawCode = data?.code ?? data?.error?.code;
+    throw new ApiError(message, res.status, typeof rawCode === "string" ? rawCode : undefined);
   }
   return data as T;
 }

@@ -3,7 +3,7 @@
 // Reading is public; voting, commenting, reporting and blocking need a signed-in account.
 import { useCallback, useEffect, useState } from "react";
 import { jsonFetch } from "./http";
-import { currentLocale, fmtDate, fmtNumber, t } from "./i18n";
+import { currentLocale, fmtDate, fmtNumber, t, translateApiError } from "./i18n";
 
 export interface EntryCounts { likes: number; dislikes: number; downloads: number; comments: number }
 export interface EntryStats extends EntryCounts { myVote: -1 | 0 | 1 }
@@ -13,7 +13,9 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
   const { res, data } = await jsonFetch<any>(method, path, body);
   if (!res.ok) {
     const message = typeof data?.error === "string" ? data.error : data?.error?.message ?? (res.statusText || t("market.error.requestFailed"));
-    throw Object.assign(new Error(message), { status: res.status });
+    const rawCode = data?.code ?? data?.error?.code;
+    const code = typeof rawCode === "string" ? rawCode : undefined;
+    throw Object.assign(new Error(translateApiError(message, code)), { status: res.status }, code ? { code } : {});
   }
   return data as T;
 }

@@ -26650,5 +26650,10 @@
     "vars": {
       "path": "The literal ~/.etude/.env file path; do not translate."
     }
+  },
+  "agent.error.invalidProfilesResponse": {
+    "description": "Error when the agent profiles service responds successfully but the returned profile list has an invalid shape.",
+    "kind": "error",
+    "vars": {}
   }
 }

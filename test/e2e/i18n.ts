@@ -108,6 +108,29 @@ try {
   assert.deepEqual(agentErrors[2], { message: "Consent needed", code: "ai_consent", provider: "Example AI" });
   assert.match(agentErrors[3]?.message ?? "", /^\[/, "stream reconnection errors are localized");
   await page.unroute("**/api/agent/**");
+  await page.route("**/api/agent/profiles", (route: any) => route.fulfill({ status: 401, json: { error: { message: "Session expired.", code: "unauthorized" } } }));
+  await page.route("**/api/account/market/stats", (route: any) => route.fulfill({ status: 429, json: { error: "Too many requests.", code: "rate_limited" } }));
+  const otherClientErrors = await page.evaluate(async () => {
+    const profilesPath = "/src/lib/agent-profiles.ts", marketPath = "/src/lib/market-social.ts";
+    const { profilesApi } = await import(profilesPath);
+    const { social } = await import(marketPath);
+    const capture = async (fn: () => Promise<unknown>) => { try { await fn(); return null; } catch (e: any) { return { message: e.message, code: e.code, status: e.status }; } };
+    return [await capture(() => profilesApi.load()), await capture(() => social.stats())];
+  });
+  assert.match(otherClientErrors[0]?.message ?? "", /^\[/, "agent profile errors are localized");
+  assert.equal(otherClientErrors[0]?.code, "unauthorized");
+  assert.match(otherClientErrors[1]?.message ?? "", /^\[/, "Market social errors are localized");
+  assert.equal(otherClientErrors[1]?.code, "rate_limited");
+  assert.equal(otherClientErrors[1]?.status, 429);
+  await page.unroute("**/api/agent/profiles");
+  await page.unroute("**/api/account/market/stats");
+  await page.route("**/api/agent/profiles", (route: any) => route.fulfill({ status: 200, json: {} }));
+  const invalidProfiles = await page.evaluate(async () => {
+    const path = "/src/lib/agent-profiles.ts";
+    try { await (await import(path)).profilesApi.load(); return ""; } catch (e: any) { return e.message as string; }
+  });
+  assert.match(invalidProfiles, /^\[/, "invalid profile response is localized");
+  await page.unroute("**/api/agent/profiles");
   const keyStorageError = await page.evaluate(async () => {
     const path = "/src/lib/native.ts";
     try { await (await import(path)).saveLocalKey("UNUSED_TEST_KEY", ""); return ""; }
@@ -206,6 +229,14 @@ try {
     try { await (await import(path)).agentApi.models(); return null; } catch (e: any) { return { message: e.message, code: e.code }; }
   });
   assert.deepEqual(originalAgentError, { message: "Session expired.", code: "unauthorized" });
+  await englishPage.route("**/api/agent/profiles", (route: any) => route.fulfill({ status: 401, json: { error: "Session expired.", code: "unauthorized" } }));
+  await englishPage.route("**/api/account/market/stats", (route: any) => route.fulfill({ status: 400, json: { error: "Custom Market detail", code: "custom_market" } }));
+  const englishClients = await englishPage.evaluate(async () => {
+    const profilesPath = "/src/lib/agent-profiles.ts", marketPath = "/src/lib/market-social.ts";
+    const capture = async (fn: () => Promise<unknown>) => { try { await fn(); return null; } catch (e: any) { return { message: e.message, code: e.code }; } };
+    return [await capture(() => import(profilesPath).then((m) => m.profilesApi.load())), await capture(() => import(marketPath).then((m) => m.social.stats()))];
+  });
+  assert.deepEqual(englishClients, [{ message: "Session expired.", code: "unauthorized" }, { message: "Custom Market detail", code: "custom_market" }]);
   await englishContext.close();
 
   const prodContext = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "en-US" });

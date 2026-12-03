@@ -6449,5 +6449,6 @@
   "agent.control.effort.low": "low",
   "agent.control.effort.medium": "medium",
   "agent.control.effort.high": "high",
-  "settings.apiKey.desktopStorageError": "keys are set in {path} on the desktop"
+  "settings.apiKey.desktopStorageError": "keys are set in {path} on the desktop",
+  "agent.error.invalidProfilesResponse": "Invalid agent profiles response."
 }

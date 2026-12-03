@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { ApiError } from "./api";
 import { jsonFetch, safeJsonParse } from "./http";
+import { t } from "./i18n";
 import { HARNESS_PRESETS, MINIMI_PROFILE, MINIMI_PROFILE_ID, type AgentProfile, type BrainPick, type ExternalVia, type HarnessPresetId } from "../../../src/core/agent-profiles.ts";
 
 export { HARNESS_PRESETS, MINIMI_PROFILE_ID, type AgentBrain, type AgentProfile, type BrainPick, type ExternalVia, type HarnessPresetId } from "../../../src/core/agent-profiles.ts";
@@ -40,9 +41,10 @@ async function call(method: string, path: string, body?: unknown): Promise<Profi
   const { res, data } = await jsonFetch<any>(method, path, body);
   if (!res.ok) {
     const message = typeof data?.error === "string" ? data.error : data?.error?.message ?? (res.statusText || `Request failed (${res.status})`);
-    throw new ApiError(message, res.status);
+    const rawCode = data?.code ?? data?.error?.code;
+    throw new ApiError(message, res.status, typeof rawCode === "string" ? rawCode : undefined);
   }
-  if (!data || !Array.isArray(data.profiles)) throw new ApiError("Invalid agent profiles response.", res.status);
+  if (!data || !Array.isArray(data.profiles)) throw new ApiError(t("agent.error.invalidProfilesResponse"), res.status);
   set({ default: data.default, profiles: data.profiles });
   return data;
 }

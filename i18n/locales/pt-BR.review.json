@@ -285,7 +285,7 @@
   },
   "settings.privacy.hiddenAuthors.descriptionSome": {
     "review": true,
-    "reason": "Conferir que o texto distingue publicações de autores ocultos do conteúdo já instalado."
+    "reason": "O filtro também alcança cursos e plugins; o português usa “publicações”. O original lista apenas decks, tipos e temas e precisa ser revisto."
   },
   "settings.data.backup.restoreDescription": {
     "review": true,
@@ -377,7 +377,7 @@
   },
   "settings.page.introDataLocal": {
     "review": true,
-    "reason": "O inglês diz que mídia fica em um arquivo, mas outra descrição informa uma pasta de mídia separada; conferir a redação de origem e o fluxo."
+    "reason": "O português distingue o banco de dados da pasta de mídia; o original ainda afirma que ambos ficam em um só arquivo e precisa ser revisto."
   },
   "settings.page.introPrivacy": {
     "review": true,

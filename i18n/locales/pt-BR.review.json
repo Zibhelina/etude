@@ -297,7 +297,7 @@
   },
   "settings.privacy.activity.description": {
     "review": true,
-    "reason": "Revisar onde os dados de atividade ficam, o que é registrado e sua inclusão em backups."
+    "reason": "A atividade inclui referências aos locais usados além de contagens; o português esclarece isso. Revisar a expressão “apenas contagens” no original e confirmar a exclusão no compartilhamento."
   },
   "settings.agents.harness.customCommandHint": {
     "review": true,
@@ -317,11 +317,7 @@
   },
   "settings.privacy.errorsDescription": {
     "review": true,
-    "reason": "Revisar a descrição dos dados enviados nos relatórios de erros e a ausência de vínculo com a pessoa."
-  },
-  "settings.privacy.usageDescription": {
-    "review": true,
-    "reason": "Conferir a distinção entre contagens de uso, conteúdo e vínculo com a conta."
+    "reason": "O filtro remove alguns padrões, mas nomes de arquivo e texto sem aspas podem permanecer; o português informa essa limitação. Revisar a garantia absoluta no original."
   },
   "settings.desktop.mcp.readOnlyHint": {
     "review": true,
@@ -618,5 +614,9 @@
   "sync.storage.nearFullWarning": {
     "review": true,
     "reason": "O alerta aparece a partir de 80%, inclusive no limite; o original diz acima de 80% e promete sincronização contínua após a cota, embora a margem seja limitada ou inexistente. Revisar o original."
+  },
+  "settings.privacy.description": {
+    "review": true,
+    "reason": "O filtro de relatórios não garante remover todos os dados identificáveis. Revisar a afirmação de anonimato no original; o português descreve apenas os campos enviados."
   }
 }

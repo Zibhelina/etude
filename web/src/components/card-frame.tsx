@@ -4,7 +4,7 @@ import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useSta
 import { cn } from "@/lib/utils";
 import { api, type Grade } from "@/lib/api";
 import { pageScheme, THEME_EVENT, useScheme } from "@/lib/theme";
-import { cardStrings, I18N_EVENT } from "@/lib/i18n";
+import { cardStrings, I18N_EVENT, t, useI18n } from "@/lib/i18n";
 import { etudeFetch, isLocal } from "@/lib/transport";
 import { safeDecodeURIComponent } from "@/lib/http";
 import { MEDIA_EVENT, MEDIA_STATE_EVENT, mediaPending } from "@/lib/sync";
@@ -180,6 +180,7 @@ function dockField(raw: unknown): DockField | null {
 }
 
 export const CardFrame = forwardRef<CardFrameHandle, Props>(function CardFrame(props, ref) {
+  const { t: translate } = useI18n();
   const iframe = useRef<HTMLIFrameElement>(null);
   const [height, setHeight] = useState(props.initialHeight ?? props.minHeight ?? 120);
   const snaps = useRef(new Map<number, (leaves: unknown[] | null) => void>());
@@ -317,7 +318,7 @@ export const CardFrame = forwardRef<CardFrameHandle, Props>(function CardFrame(p
             return prefsFor(type);
           });
           prefCache.set(type, next);
-          saved.catch((e) => p.onError?.(`couldn't save the card's preference: ${e?.message ?? e}`));
+          saved.catch((e) => p.onError?.(t("study.frame.savePrefError", { error: String(e?.message ?? e) })));
           break;
         }
         case "mounted":
@@ -459,7 +460,7 @@ export const CardFrame = forwardRef<CardFrameHandle, Props>(function CardFrame(p
     <iframe
       key={props.frameKey}
       ref={iframe}
-      title="card"
+      title={translate("study.frame.title")}
       sandbox="allow-scripts"
       src={served ? (docUrl ?? undefined) : props.html !== undefined || local ? undefined : props.src}
       srcDoc={served ? undefined : localDoc(props.html ?? (local ? (localHtml ?? "") : undefined))}

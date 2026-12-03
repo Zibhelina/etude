@@ -709,5 +709,815 @@
     "description": "Context menu item inside a Notebook web tab to open DevTools inspecting the clicked element.",
     "kind": "menu",
     "maxChars": 16
+  },
+  "study.backToLibrary": {
+    "description": "Button or tooltip that navigates from Study or Watch mode back to the deck library.",
+    "kind": "button",
+    "maxChars": 24
+  },
+  "study.backAria": {
+    "description": "Accessible label for the top-left back button in Study and Watch headers showing the deck/session title.",
+    "kind": "aria",
+    "vars": {
+      "title": "Current deck or study session title"
+    }
+  },
+  "study.showAnswer": {
+    "description": "Primary button to reveal the answer on self-graded flashcards and in card preview.",
+    "kind": "button",
+    "maxChars": 20
+  },
+  "study.check": {
+    "description": "Primary button to submit and check an interactive card answer.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "study.checking": {
+    "description": "Button label shown while the learner's answer is being checked/graded in Study.",
+    "kind": "button",
+    "maxChars": 18
+  },
+  "study.checkingAria": {
+    "description": "Accessible label on the mobile submit button while an answer is being checked.",
+    "kind": "aria"
+  },
+  "study.next": {
+    "description": "Primary button to advance to the next card on drill/non-rated cards.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "study.hideKeyboard": {
+    "description": "Accessible label for the button in the mobile pinned question header that dismisses the on-screen keyboard.",
+    "kind": "aria"
+  },
+  "study.answer.placeholder": {
+    "description": "Fallback placeholder and accessible label for the mobile docked answer input when a card does not supply its own placeholder.",
+    "kind": "placeholder"
+  },
+  "study.retry.heading": {
+    "description": "Uppercase eyebrow heading on the retry banner when a card asks the learner to try answering again without grading.",
+    "kind": "heading",
+    "maxChars": 24
+  },
+  "study.retry.notGraded": {
+    "description": "Reassurance line under the retry hint clarifying that the previous attempt was not graded.",
+    "kind": "sentence"
+  },
+  "study.eyebrow.new": {
+    "description": "Card header badge indicating a card being seen for the first time.",
+    "kind": "badge",
+    "maxChars": 16
+  },
+  "study.eyebrow.variant": {
+    "description": "Card header badge indicating a procedurally generated card variant.",
+    "kind": "badge",
+    "maxChars": 16
+  },
+  "study.eyebrow.variantTitle": {
+    "description": "Tooltip on the Variant badge explaining that generated cards change their numbers on every review.",
+    "kind": "tooltip"
+  },
+  "study.eyebrow.practicingAhead": {
+    "description": "Card header badge shown when reviewing cards ahead of their scheduled due date.",
+    "kind": "badge",
+    "maxChars": 24
+  },
+  "study.eyebrow.findingLevel": {
+    "description": "Card header badge shown during an adaptive placement session.",
+    "kind": "badge",
+    "maxChars": 24
+  },
+  "study.eyebrow.quickCheck": {
+    "description": "Card header badge shown on quick-check cards inferred as likely known from placement.",
+    "kind": "badge",
+    "maxChars": 20
+  },
+  "study.eyebrow.quickCheckTitle": {
+    "description": "Tooltip on the Quick check badge explaining how first-sight correct answers schedule the card far out.",
+    "kind": "tooltip"
+  },
+  "study.eyebrow.practiceNotScheduled": {
+    "description": "Card header badge shown when practicing an extra variant without affecting the review schedule.",
+    "kind": "badge",
+    "maxChars": 28
+  },
+  "study.verdict.correct": {
+    "description": "Result verdict status shown when an answer is graded correct.",
+    "kind": "status",
+    "maxChars": 20
+  },
+  "study.verdict.partial": {
+    "description": "Result verdict status shown when an answer is graded partially correct.",
+    "kind": "status",
+    "maxChars": 20
+  },
+  "study.verdict.incorrect": {
+    "description": "Result verdict status shown when an answer is graded incorrect.",
+    "kind": "status",
+    "maxChars": 20
+  },
+  "study.rating.again": {
+    "description": "FSRS rating button 1 (failed/repeat soon), also used as the replay button label in Watch mode.",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "study.rating.hard": {
+    "description": "FSRS rating button 2 (recalled with difficulty).",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "study.rating.good": {
+    "description": "FSRS rating button 3 (recalled normally).",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "study.rating.easy": {
+    "description": "FSRS rating button 4 (recalled effortlessly).",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "study.rating.groupAria": {
+    "description": "Accessible group label for the row of four rating buttons (Again, Hard, Good, Easy).",
+    "kind": "aria"
+  },
+  "study.rating.practice": {
+    "description": "Short sub-label under rating buttons (instead of an interval) when studying in unscheduled practice mode.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "study.rating.suggests": {
+    "description": "Prompt above the rating buttons when the grader suggests a specific rating; {rating} is rendered in bold.",
+    "kind": "label",
+    "vars": {
+      "rating": "Localized rating name (Again, Hard, Good, or Easy)"
+    }
+  },
+  "study.rating.howDidItGo": {
+    "description": "Prompt above the rating buttons when there is no suggested rating (e.g. self-graded cards).",
+    "kind": "label"
+  },
+  "study.rating.spaceHint": {
+    "description": "Desktop keyboard hint appended after a middle dot next to the rating prompt explaining that Space selects the highlighted rating.",
+    "kind": "sentence"
+  },
+  "study.counts.new": {
+    "description": "Tooltip for the New cards remaining counter in the Study header.",
+    "kind": "tooltip",
+    "maxChars": 16
+  },
+  "study.counts.learning": {
+    "description": "Tooltip for the Learning cards remaining counter in the Study header.",
+    "kind": "tooltip",
+    "maxChars": 16
+  },
+  "study.counts.review": {
+    "description": "Tooltip for the Review cards remaining counter in the Study header.",
+    "kind": "tooltip",
+    "maxChars": 16
+  },
+  "study.result.pickedForYou": {
+    "description": "Small caption explaining why the adaptive scheduler selected this card.",
+    "kind": "sentence",
+    "vars": {
+      "reason": "Adaptive selection reason text returned by the scheduler"
+    }
+  },
+  "study.result.gradedBy": {
+    "description": "Small caption showing which AI model graded the learner's answer.",
+    "kind": "label",
+    "vars": {
+      "model": "Short AI model name, e.g. claude-sonnet-4"
+    }
+  },
+  "study.result.source": {
+    "description": "Attribution label beneath a card result showing the card's source reference.",
+    "kind": "label",
+    "vars": {
+      "source": "Source reference text defined on the card"
+    }
+  },
+  "study.feedback.label": {
+    "description": "Header label on the AI feedback box when Fun mode (Minimi mascot) is off.",
+    "kind": "label",
+    "maxChars": 20
+  },
+  "study.feedback.writing": {
+    "description": "Loading status shown while AI feedback is being generated (standard mode).",
+    "kind": "status"
+  },
+  "study.feedback.writingFun": {
+    "description": "Loading status shown while AI feedback is being generated in Fun mode (Minimi is the mascot's proper name).",
+    "kind": "status"
+  },
+  "study.feedback.failed": {
+    "description": "Error line shown if generating AI feedback fails.",
+    "kind": "sentence",
+    "vars": {
+      "error": "Error message describing why feedback generation failed"
+    }
+  },
+  "study.feedback.explainCard": {
+    "description": "Chip button to request an AI explanation for a self-graded card.",
+    "kind": "button",
+    "maxChars": 24
+  },
+  "study.feedback.explainAnswer": {
+    "description": "Chip button to request an AI explanation of the learner's graded answer.",
+    "kind": "button",
+    "maxChars": 24
+  },
+  "study.chat.writing": {
+    "description": "Accessible label for the animated typing dots while the follow-up AI assistant is composing a reply.",
+    "kind": "aria"
+  },
+  "study.chat.askMinimi": {
+    "description": "Bottom tab button opening the follow-up chat under card feedback in Fun mode (Minimi is the mascot's proper name).",
+    "kind": "button",
+    "maxChars": 20
+  },
+  "study.chat.askAboutIt": {
+    "description": "Bottom tab button opening the follow-up chat under card feedback when Fun mode is off.",
+    "kind": "button",
+    "maxChars": 20
+  },
+  "study.chat.attachTitle": {
+    "description": "Tooltip on the paperclip/plus button to attach a photo or file to a follow-up question.",
+    "kind": "tooltip"
+  },
+  "study.chat.attachedTitle": {
+    "description": "Tooltip on the attach button when a file is already attached.",
+    "kind": "tooltip",
+    "vars": {
+      "name": "Filename of the attached file"
+    }
+  },
+  "study.chat.placeholder": {
+    "description": "Input placeholder in the follow-up chat composer when Fun mode is off.",
+    "kind": "placeholder"
+  },
+  "study.chat.placeholderFun": {
+    "description": "Input placeholder in the follow-up chat composer when Fun mode is on (Minimi is the mascot's proper name).",
+    "kind": "placeholder"
+  },
+  "study.chat.inputAria": {
+    "description": "Accessible label for the follow-up chat text input.",
+    "kind": "aria"
+  },
+  "study.chat.send": {
+    "description": "Tooltip and accessible label for the send button in the follow-up chat composer.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "study.chat.backToRating": {
+    "description": "Button under the follow-up chat composer that scrolls back up to the card rating controls.",
+    "kind": "button",
+    "maxChars": 24
+  },
+  "study.chat.aiNotConfigured": {
+    "description": "Error shown when the learner asks a follow-up question before configuring an AI model in Settings.",
+    "kind": "sentence"
+  },
+  "study.chat.answerError": {
+    "description": "Error message rendered in the follow-up chat thread when the AI request fails.",
+    "kind": "sentence",
+    "vars": {
+      "error": "Error text returned by the AI backend"
+    }
+  },
+  "study.chat.chipMissed": {
+    "description": "Quick-reply suggestion chip in the follow-up chat after an incorrect or partial answer.",
+    "kind": "button",
+    "maxChars": 28
+  },
+  "study.chat.chipSimpler": {
+    "description": "Quick-reply suggestion chip asking the AI for a simpler explanation.",
+    "kind": "button",
+    "maxChars": 32
+  },
+  "study.chat.chipExample": {
+    "description": "Quick-reply suggestion chip asking the AI for another example.",
+    "kind": "button",
+    "maxChars": 32
+  },
+  "study.action.undoRating": {
+    "description": "Action label and aria-label to undo the previous card rating.",
+    "kind": "menu",
+    "maxChars": 24
+  },
+  "study.action.undoRatingTitle": {
+    "description": "Tooltip on the undo button including the keyboard shortcut.",
+    "kind": "tooltip",
+    "vars": {
+      "shortcut": "Platform keyboard shortcut, e.g. ⌘ Z or Ctrl Z"
+    }
+  },
+  "study.action.editCard": {
+    "description": "Action label to open the current card in the editor/browser.",
+    "kind": "menu",
+    "maxChars": 20
+  },
+  "study.action.cardActions": {
+    "description": "Accessible label for the mobile button opening the card actions sheet.",
+    "kind": "aria"
+  },
+  "study.action.more": {
+    "description": "Accessible label and tooltip for overflow menu buttons in Study.",
+    "kind": "aria",
+    "maxChars": 16
+  },
+  "study.action.close": {
+    "description": "Accessible label for closing the mobile quick-actions popover in Study.",
+    "kind": "aria",
+    "maxChars": 16
+  },
+  "study.action.buryCard": {
+    "description": "Menu item to bury the current card until tomorrow.",
+    "kind": "menu",
+    "maxChars": 28
+  },
+  "study.action.buryNote": {
+    "description": "Menu item to bury all cards belonging to the current note until tomorrow.",
+    "kind": "menu",
+    "maxChars": 28
+  },
+  "study.action.suspendCard": {
+    "description": "Menu item to suspend the current card from future reviews.",
+    "kind": "menu",
+    "maxChars": 28
+  },
+  "study.action.suspendNote": {
+    "description": "Menu item to suspend all cards belonging to the current note.",
+    "kind": "menu",
+    "maxChars": 28
+  },
+  "study.action.focusCard": {
+    "description": "Menu item to enter distraction-free focus mode showing only the card.",
+    "kind": "menu",
+    "maxChars": 28
+  },
+  "study.action.escLeaves": {
+    "description": "Short hint inside the Focus menu item indicating which key exits focus mode.",
+    "kind": "label",
+    "maxChars": 18,
+    "vars": {
+      "key": "Keyboard key name, e.g. Esc"
+    }
+  },
+  "study.action.leaveFocus": {
+    "description": "Accessible label on the floating button that exits focus mode.",
+    "kind": "aria"
+  },
+  "study.action.leaveFocusTitle": {
+    "description": "Tooltip on the floating button that exits focus mode, including the keyboard shortcut.",
+    "kind": "tooltip",
+    "vars": {
+      "key": "Keyboard key name, e.g. Esc"
+    }
+  },
+  "study.action.tryAnotherVariant": {
+    "description": "Chip button on generated cards to practice another randomized variant immediately.",
+    "kind": "button",
+    "maxChars": 28
+  },
+  "study.action.scratchpad": {
+    "description": "Mobile quick-action menu item that toggles the on-screen drawing scratchpad.",
+    "kind": "menu",
+    "maxChars": 20
+  },
+  "study.action.previousCard": {
+    "description": "Menu/button label to go back to the previous card (undoes last rating on mobile Study, or steps back in Watch).",
+    "kind": "menu",
+    "maxChars": 20
+  },
+  "study.action.suspend": {
+    "description": "Short mobile quick-action menu item to suspend the current card.",
+    "kind": "menu",
+    "maxChars": 16
+  },
+  "study.action.moreActions": {
+    "description": "Mobile quick-action menu item that opens the full card actions sheet.",
+    "kind": "menu",
+    "maxChars": 20
+  },
+  "study.action.untilTomorrow": {
+    "description": "Short hint beside 'Bury this card' in the mobile action sheet.",
+    "kind": "label",
+    "maxChars": 20
+  },
+  "study.action.hideEverythingElse": {
+    "description": "Short hint beside 'Focus on the card' in the mobile action sheet.",
+    "kind": "label",
+    "maxChars": 24
+  },
+  "study.sheet.typeVariant": {
+    "description": "Subtitle in the mobile card action sheet for procedurally generated cards.",
+    "kind": "label",
+    "vars": {
+      "type": "Card type identifier or name"
+    }
+  },
+  "study.drill.goAgain": {
+    "description": "Secondary button on drill/non-rated cards to immediately replay the same card.",
+    "kind": "button",
+    "maxChars": 18
+  },
+  "study.drill.againToday": {
+    "description": "Sub-label on the Next button when a drill card will come back again today.",
+    "kind": "label",
+    "maxChars": 18
+  },
+  "study.drill.backRelative": {
+    "description": "Sub-label on the Next button showing when a drill card is scheduled to return.",
+    "kind": "label",
+    "vars": {
+      "when": "Relative time phrase such as 'in 3d'"
+    }
+  },
+  "study.drill.savedNote": {
+    "description": "Footnote under drill buttons reassuring the learner that their result is saved whether they repeat or move on.",
+    "kind": "sentence"
+  },
+  "study.toast.cardError": {
+    "description": "Error toast title when a sandboxed card frame reports a runtime error.",
+    "kind": "toast"
+  },
+  "study.toast.chatgptExpiredTitle": {
+    "description": "Warning toast title when ChatGPT grading fails because the user's session expired.",
+    "kind": "toast"
+  },
+  "study.toast.chatgptExpiredDescription": {
+    "description": "Warning toast body prompting the learner to sign in again to continue ChatGPT grading.",
+    "kind": "toast"
+  },
+  "study.toast.signIn": {
+    "description": "Action button on the ChatGPT expired toast navigating to AI settings.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "study.toast.autoGradeFailed": {
+    "description": "Warning toast title when automatic AI/script grading fails with an error.",
+    "kind": "toast"
+  },
+  "study.toast.nothingToUndo": {
+    "description": "Toast message shown when the learner triggers Undo with no prior rating to undo.",
+    "kind": "toast"
+  },
+  "study.toast.undidRating": {
+    "description": "Toast confirmation shown after undoing the previous card rating.",
+    "kind": "toast"
+  },
+  "study.toast.buriedCard": {
+    "description": "Toast confirmation after burying a single card until tomorrow.",
+    "kind": "toast"
+  },
+  "study.toast.buriedNote": {
+    "description": "Toast confirmation after burying all cards of a note until tomorrow.",
+    "kind": "toast"
+  },
+  "study.toast.suspendedCard": {
+    "description": "Toast confirmation after suspending a single card.",
+    "kind": "toast"
+  },
+  "study.toast.suspendedNote": {
+    "description": "Toast confirmation after suspending all cards of a note.",
+    "kind": "toast"
+  },
+  "study.toast.undo": {
+    "description": "Action button inside a bury/suspend toast to revert the action.",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "study.placement.doneTitle": {
+    "description": "Headline on the completion screen after finishing a deck placement test.",
+    "kind": "heading"
+  },
+  "study.placement.skillStart": {
+    "description": "List item summarizing the starting level determined by placement for a skill; {skill} is highlighted.",
+    "kind": "sentence",
+    "vars": {
+      "skill": "Name of the placed skill",
+      "frontier": "Starting level or frontier tag name"
+    }
+  },
+  "study.placement.nothingToPlace": {
+    "description": "Empty-state sentence on the placement done screen when no skills had new cards to place.",
+    "kind": "sentence"
+  },
+  "study.placement.quickChecksHint": {
+    "description": "Explanation on the placement done screen of how earlier cards appear as quick checks.",
+    "kind": "sentence"
+  },
+  "study.placement.backToDeck": {
+    "description": "Secondary button on the placement done screen returning to the deck page.",
+    "kind": "button",
+    "maxChars": 24
+  },
+  "study.placement.startStudying": {
+    "description": "Primary button on the placement done screen starting normal study.",
+    "kind": "button",
+    "maxChars": 24
+  },
+  "study.done.title": {
+    "description": "Headline on the Study completion screen when no due cards remain.",
+    "kind": "heading"
+  },
+  "study.done.aheadTitle": {
+    "description": "Headline on the Study completion screen when practicing ahead and no cards are available.",
+    "kind": "heading"
+  },
+  "study.done.reviewsToday": {
+    "description": "Leading sentence on the Study completion screen showing how many reviews the learner completed today.",
+    "kind": "sentence",
+    "vars": {
+      "n": "Formatted number of reviews completed today"
+    }
+  },
+  "study.done.noCardsInDeck": {
+    "description": "Message on the practice-ahead completion screen when the deck contains no cards.",
+    "kind": "sentence"
+  },
+  "study.done.nextCardBack": {
+    "description": "Message on the Study completion screen telling when the next card becomes due.",
+    "kind": "sentence",
+    "vars": {
+      "when": "Relative time phrase such as 'in 4h'"
+    }
+  },
+  "study.done.nothingScheduled": {
+    "description": "Message on the Study completion screen when no future cards are scheduled.",
+    "kind": "sentence"
+  },
+  "study.done.unlockLocked": {
+    "description": "Hint on the Study completion screen listing prerequisite concepts to master to unlock locked cards.",
+    "kind": "sentence",
+    "vars": {
+      "concepts": "Locale-formatted list of prerequisite concept names",
+      "n": "Formatted number of locked new cards"
+    }
+  },
+  "study.done.practiceAhead": {
+    "description": "Primary button on the Study completion screen to study cards ahead of schedule.",
+    "kind": "button",
+    "maxChars": 24
+  },
+  "study.done.practiceAheadTitle": {
+    "description": "Tooltip on the Practice ahead button explaining how FSRS weights early reviews.",
+    "kind": "tooltip"
+  },
+  "study.watch.aiGraded": {
+    "description": "Card eyebrow badge in Watch mode indicating that the card type uses AI grading.",
+    "kind": "badge",
+    "maxChars": 20
+  },
+  "study.watch.newVariantEveryTime": {
+    "description": "Card eyebrow badge in Watch mode explaining that a generated card produces a new variant each time.",
+    "kind": "badge",
+    "maxChars": 28
+  },
+  "study.watch.exampleVerdict": {
+    "description": "Verdict badge text in Watch mode when showing a pre-recorded example answer.",
+    "kind": "status",
+    "vars": {
+      "verdict": "Localized verdict label (Correct, Partly right, or Not quite)"
+    }
+  },
+  "study.watch.tryOrShow": {
+    "description": "Subtle prompt beside the card eyebrow in Watch mode inviting the visitor to try answering or view an example.",
+    "kind": "label"
+  },
+  "study.watch.previousCardTitle": {
+    "description": "Tooltip on the Previous card button in Watch mode, including the arrow key shortcut.",
+    "kind": "tooltip",
+    "vars": {
+      "key": "Arrow key symbol (←)"
+    }
+  },
+  "study.watch.nextCard": {
+    "description": "Button label and aria-label to advance to the next card in Watch mode.",
+    "kind": "button",
+    "maxChars": 20
+  },
+  "study.watch.nextCardTitle": {
+    "description": "Tooltip on the Next card button in Watch mode, including the arrow key shortcut.",
+    "kind": "tooltip",
+    "vars": {
+      "key": "Arrow key symbol (→)"
+    }
+  },
+  "study.watch.emptyTitle": {
+    "description": "Headline in Watch mode when the deck has no cards.",
+    "kind": "heading"
+  },
+  "study.watch.emptyDescription": {
+    "description": "Body text in Watch mode when the deck has no cards.",
+    "kind": "sentence"
+  },
+  "study.watch.doneTitle": {
+    "description": "Headline at the end of a Watch mode deck tour.",
+    "kind": "heading"
+  },
+  "study.watch.doneDescription": {
+    "description": "Summary paragraph at the end of a Watch mode tour.",
+    "kind": "sentence",
+    "vars": {
+      "n": "Formatted number of cards in the tour"
+    }
+  },
+  "study.watch.watchAgain": {
+    "description": "Secondary button at the end of a Watch tour to restart from the first card.",
+    "kind": "button",
+    "maxChars": 20
+  },
+  "study.watch.aiNote": {
+    "description": "Note shown in Watch mode after answering an AI-graded card explaining that real study sessions grade with AI.",
+    "kind": "sentence"
+  },
+  "study.watch.selfNote": {
+    "description": "Note shown in Watch mode on a self-graded card; keep the four rating names consistent with study.rating.again/hard/good/easy.",
+    "kind": "sentence"
+  },
+  "study.watch.realGradeBy": {
+    "description": "Caption in Watch mode noting which AI model produced the recorded example grade.",
+    "kind": "label",
+    "vars": {
+      "model": "Short AI model name(s), e.g. claude-sonnet-4"
+    }
+  },
+  "study.watch.showAgainAria": {
+    "description": "Accessible label on the replay/variant button in Watch mode.",
+    "kind": "aria"
+  },
+  "study.watch.anotherVariant": {
+    "description": "Secondary button in Watch mode on generated cards to show a different variant.",
+    "kind": "button",
+    "maxChars": 22
+  },
+  "study.watch.finish": {
+    "description": "Button label on the final card of Watch mode to finish the tour.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "study.watch.skip": {
+    "description": "Secondary button in Watch mode to skip to the next card without showing an answer.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "study.watch.answering": {
+    "description": "Button loading label in Watch mode while filling in and grading the example answer.",
+    "kind": "button",
+    "maxChars": 18
+  },
+  "study.watch.showAnAnswer": {
+    "description": "Primary button in Watch mode that fills in and grades an example answer.",
+    "kind": "button",
+    "maxChars": 22
+  },
+  "study.watch.navHint": {
+    "description": "Desktop keyboard hint strip at the bottom of Watch mode; {keys} renders arrow key badges.",
+    "kind": "sentence",
+    "vars": {
+      "keys": "Left and right arrow keyboard key badges"
+    }
+  },
+  "study.embed.loadCardsError": {
+    "description": "Fallback error message in the embedded study widget when loading the card queue fails.",
+    "kind": "sentence"
+  },
+  "study.embed.loadCardError": {
+    "description": "Fallback error message in the embedded study widget when loading a single card fails.",
+    "kind": "sentence"
+  },
+  "study.embed.gradeError": {
+    "description": "Fallback error message in the embedded study widget when grading an answer fails.",
+    "kind": "sentence"
+  },
+  "study.embed.saveRatingError": {
+    "description": "Fallback error message in the embedded study widget when saving a rating fails.",
+    "kind": "sentence"
+  },
+  "study.embed.genericError": {
+    "description": "Generic fallback error message in the embedded study widget alert box.",
+    "kind": "sentence"
+  },
+  "study.embed.tryAgain": {
+    "description": "Button in the embedded study widget error box to retry loading.",
+    "kind": "button",
+    "maxChars": 18
+  },
+  "study.embed.doneCount": {
+    "description": "Heading in the embedded study widget completion card showing how many cards were finished.",
+    "kind": "heading",
+    "vars": {
+      "n": "Formatted number of cards finished in this session"
+    }
+  },
+  "study.embed.nothingDue": {
+    "description": "Heading in the embedded study widget when there are no due cards to study.",
+    "kind": "heading"
+  },
+  "study.embed.ratingCount": {
+    "description": "Count + rating pair shown in the embedded study summary, e.g. '3 good'.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted count of cards given this rating",
+      "rating": "Lowercased localized rating label"
+    }
+  },
+  "study.embed.sent": {
+    "description": "Disabled button label in the embedded study widget after results have been sent to the host chat.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "study.embed.sendResults": {
+    "description": "Button in the embedded study widget to post a session summary back to the host chat.",
+    "kind": "button",
+    "maxChars": 28
+  },
+  "study.embed.moreCards": {
+    "description": "Button in the embedded study widget to study another batch of cards.",
+    "kind": "button",
+    "maxChars": 16,
+    "vars": {
+      "n": "Formatted batch size (number of additional cards)"
+    }
+  },
+  "study.embed.grading": {
+    "description": "Button loading label in the embedded study widget while grading an answer.",
+    "kind": "button",
+    "maxChars": 18
+  },
+  "study.embed.summaryFinished": {
+    "description": "First line of the text summary posted from the embedded study widget to the host chat.",
+    "kind": "sentence",
+    "vars": {
+      "n": "Formatted number of cards finished",
+      "title": "Deck or study scope title",
+      "tally": "Comma-separated rating counts, e.g. '3 good, 1 hard'"
+    }
+  },
+  "study.embed.summaryStruggled": {
+    "description": "Optional second line of the text summary posted to the host chat listing missed or difficult cards.",
+    "kind": "sentence",
+    "vars": {
+      "items": "Semicolon-separated list of card titles and item IDs"
+    }
+  },
+  "study.embed.summaryDue": {
+    "description": "Final line of the text summary posted to the host chat reporting remaining due counts.",
+    "kind": "sentence",
+    "vars": {
+      "newCount": "Formatted count of remaining new cards",
+      "learningCount": "Formatted count of remaining learning cards",
+      "reviewCount": "Formatted count of remaining review cards"
+    }
+  },
+  "study.frame.title": {
+    "description": "Accessible title attribute on the sandboxed card iframe.",
+    "kind": "aria"
+  },
+  "study.frame.savePrefError": {
+    "description": "Error message passed to the card error toast when saving a card type preference fails.",
+    "kind": "sentence",
+    "vars": {
+      "error": "Underlying error message"
+    }
+  },
+  "study.preview.hideAnswer": {
+    "description": "Toggle button in card preview to hide the revealed answer.",
+    "kind": "button",
+    "maxChars": 24
+  },
+  "study.preview.newVariant": {
+    "description": "Button in card preview to regenerate a random seed/variant.",
+    "kind": "button",
+    "maxChars": 24
+  },
+  "study.preview.checkAnswer": {
+    "description": "Button in card preview to test-grade an entered answer.",
+    "kind": "button",
+    "maxChars": 24
+  },
+  "study.preview.checkTitle": {
+    "description": "Tooltip on the Check answer button in card preview including the keyboard shortcut.",
+    "kind": "tooltip",
+    "vars": {
+      "shortcut": "Keyboard shortcut string (Ctrl Enter)"
+    }
+  },
+  "study.preview.practiceCard": {
+    "description": "Button in card preview to launch an interactive study session on this card.",
+    "kind": "button",
+    "maxChars": 28
+  },
+  "study.preview.scoreNa": {
+    "description": "Fallback score text in card preview when a card is AI-graded or self-graded and has no numeric test score.",
+    "kind": "label"
+  },
+  "study.preview.testResult": {
+    "description": "Status line under card preview after grading a test answer; {score} is highlighted.",
+    "kind": "sentence",
+    "vars": {
+      "score": "Formatted percentage score or localized n/a label"
+    }
   }
 }

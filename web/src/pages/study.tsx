@@ -21,9 +21,10 @@ import { track } from "@/lib/telemetry";
 import { emitPluginReview } from "@/lib/plugins";
 import { currentView, useScreenLines } from "@/lib/screen";
 import {
-  AnswerField, AskTab, CardStage, cardEyebrow, fixedRect, flyOff, studyScroller, turnOver, useGlide, Composer, crumbPath, shownVerdict, Eyebrow, Feedback, IconButton, modKey, PinnedPrompt, Ratings, reducedMotion, Slot, StudyTop, Suggestion, Thread, Track, useSwapIn, Verdict,
+  AnswerField, AskTab, CardStage, cardEyebrow, fixedRect, flyOff, studyScroller, turnOver, useGlide, Composer, crumbPath, shownVerdict, Eyebrow, Feedback, IconButton, modKey, PinnedPrompt, Ratings, reducedMotion, Slot, splitSlot, StudyTop, Suggestion, Thread, Track, useSwapIn, Verdict,
   type ChatMsg, type FlipSide,
 } from "@/components/study-shell";
+import { useI18n } from "@/lib/i18n";
 
 type Phase = "loading" | "answer" | "grading" | "result" | "done";
 
@@ -69,6 +70,7 @@ interface Leaving {
 }
 
 export function StudyPage({ scope, title, startCard }: { scope: Scope; title: string; startCard?: number }) {
+  const { t, fmtNumber } = useI18n();
   // Usage count (only when the person turned usage stats on).
   useEffect(() => track("study.session"), []);
   const [card, setCard] = useState<StudyCard | null>(null);
@@ -246,12 +248,12 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
       else if (r.wantsFeedback && r.attemptId !== null) askFeedback(r.attemptId);
       if (r.grade.grader.error) {
         if (isChatGptReauthError(r.grade.grader.error)) {
-          toast.warning("ChatGPT sign-in expired", {
-            description: "Sign in again to keep grading with your ChatGPT plan.",
-            action: { label: "Sign in", onClick: () => navigate("/settings#ai") },
+          toast.warning(t("study.toast.chatgptExpiredTitle"), {
+            description: t("study.toast.chatgptExpiredDescription"),
+            action: { label: t("study.toast.signIn"), onClick: () => navigate("/settings#ai") },
           });
         } else {
-          toast.warning("Couldn't grade automatically", { description: r.grade.grader.error.slice(0, 200) });
+          toast.warning(t("study.toast.autoGradeFailed"), { description: r.grade.grader.error.slice(0, 200) });
         }
       }
     } catch (e) {
@@ -376,7 +378,7 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
     busy.current = true;
     try {
       const r = await api.undo();
-      if (!r) return toast("Nothing to undo");
+      if (!r) return toast(t("study.toast.nothingToUndo"));
       const c = await api.card(r.cardId);
       const cnt = await api.counts(scope);
       setCounts(cnt);
@@ -386,7 +388,7 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
       setPractice(false);
       setPhase("answer");
       shownAt.current = Date.now();
-      toast("Undid the last rating");
+      toast(t("study.toast.undidRating"));
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -442,10 +444,12 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
     try {
       const r = how === "bury" ? await api.buryCards([shown], note) : await api.suspendCards([shown], note);
       await load();
-      const what = note ? "this note" : "this card";
-      toast(how === "bury" ? `Buried ${what} until tomorrow` : `Suspended ${what}`, {
+      const msgKey = how === "bury"
+        ? (note ? "study.toast.buriedNote" : "study.toast.buriedCard")
+        : (note ? "study.toast.suspendedNote" : "study.toast.suspendedCard");
+      toast(t(msgKey), {
         action: r.cardIds.length ? {
-          label: "Undo",
+          label: t("study.toast.undo"),
           onClick: async () => {
             if (busy.current) return;
             busy.current = true;
@@ -573,7 +577,7 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
   const ensureConv = async () => {
     if (conv.current) return conv.current;
     const m = await agentApi.models();
-    if (!m.configured || !m.default) throw new Error("AI isn't set up yet. Pick a model in Settings → AI.");
+    if (!m.configured || !m.default) throw new Error(t("study.chat.aiNotConfigured"));
     const c = await agentApi.create(m.default);
     conv.current = { id: c.id, model: m.default, primed: false };
     return conv.current;
@@ -618,7 +622,7 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
       });
       c.primed = true;
       setAttached(null);
-      setLast(() => (failed && !acc ? { text: `Couldn't answer: ${failed}`, error: true } : { text: acc || "…" }));
+      setLast(() => (failed && !acc ? { text: t("study.chat.answerError", { error: failed }), rawError: failed, error: true } : { text: acc || "…" }));
     } catch (e) {
       setLast(() => ({ text: (e as Error).message, error: true }));
     } finally {
@@ -638,7 +642,10 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
   }, []);
 
   const usedChips = new Set(chat.filter((m) => m.me).map((m) => m.text));
-  const chips = (result?.grade.verdict === "correct" ? ["Explain it more simply", "Give me another example"] : ["What did I miss?", "Explain it more simply", "Give me another example"]).filter((c) => !usedChips.has(c));
+  const chips = (result?.grade.verdict === "correct"
+    ? [t("study.chat.chipSimpler"), t("study.chat.chipExample")]
+    : [t("study.chat.chipMissed"), t("study.chat.chipSimpler"), t("study.chat.chipExample")]
+  ).filter((c) => !usedChips.has(c));
 
   // ---------------------------------------------------------------- keys
   const onKey = useCallback((key: string) => {
@@ -777,7 +784,7 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
           autoFocus={false}
           onKey={live ? onKey : undefined}
           onSize={live ? (h) => backSized.current?.(h) : undefined}
-          onError={live ? (m) => toast.error("Card error", { description: m }) : undefined}
+          onError={live ? (m) => toast.error(t("study.toast.cardError"), { description: m }) : undefined}
         />
       ) : undefined}
     >
@@ -799,7 +806,7 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
         dock={live && phone && c.grader !== "self"}
         onDock={live ? onDock : undefined}
         onKey={live ? onKey : undefined}
-        onError={live ? (m) => toast.error("Card error", { description: m }) : undefined}
+        onError={live ? (m) => toast.error(t("study.toast.cardError"), { description: m }) : undefined}
         fitScreen={live && bare}
         fitTop={live && bare ? fitTop : undefined}
         fitMargin={live && bare && !showBar ? (fullBleed ? safeBottom() : phone ? PHONE_FOCUS_STRIP : BARE_BOTTOM) : undefined}
@@ -814,9 +821,9 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
 
   const tallyTip = counts && (
     <span className="flex items-center gap-2.5 tabular">
-      <Tooltip><TooltipTrigger asChild><span className="text-new">{counts.new}</span></TooltipTrigger><TooltipContent>New</TooltipContent></Tooltip>
-      <Tooltip><TooltipTrigger asChild><span className="text-learn">{counts.learning}</span></TooltipTrigger><TooltipContent>Learning</TooltipContent></Tooltip>
-      <Tooltip><TooltipTrigger asChild><span className="text-review">{counts.review}</span></TooltipTrigger><TooltipContent>Review</TooltipContent></Tooltip>
+      <Tooltip><TooltipTrigger asChild><span className="text-new">{fmtNumber(counts.new)}</span></TooltipTrigger><TooltipContent>{t("study.counts.new")}</TooltipContent></Tooltip>
+      <Tooltip><TooltipTrigger asChild><span className="text-learn">{fmtNumber(counts.learning)}</span></TooltipTrigger><TooltipContent>{t("study.counts.learning")}</TooltipContent></Tooltip>
+      <Tooltip><TooltipTrigger asChild><span className="text-review">{fmtNumber(counts.review)}</span></TooltipTrigger><TooltipContent>{t("study.counts.review")}</TooltipContent></Tooltip>
     </span>
   );
 
@@ -836,32 +843,32 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
             </div>
           )}
           <div className="flex items-center gap-0.5">
-            <IconButton label="Undo last rating" title={`Undo last rating (${modKey()} Z)`} disabled={phase === "loading" || phase === "grading"} onClick={undo}>
+            <IconButton label={t("study.action.undoRating")} title={t("study.action.undoRatingTitle", { shortcut: `${modKey()} Z` })} disabled={phase === "loading" || phase === "grading"} onClick={undo}>
               <Undo2 className="size-5" strokeWidth={1.8} />
             </IconButton>
             {card && !phone && (
-              <IconButton label="Edit card" className="phone:hidden" disabled={!canAct} onClick={() => navigate(`/browse?item=${encodeURIComponent(card.itemId)}`)}>
+              <IconButton label={t("study.action.editCard")} className="phone:hidden" disabled={!canAct} onClick={() => navigate(`/browse?item=${encodeURIComponent(card.itemId)}`)}>
                 <Pencil className="size-5" strokeWidth={1.8} />
               </IconButton>
             )}
             {phone ? (
-              <IconButton label="Card actions" disabled={!canAct} onClick={() => setTools(true)}>
+              <IconButton label={t("study.action.cardActions")} disabled={!canAct} onClick={() => setTools(true)}>
                 <MoreHorizontal className="size-5" strokeWidth={1.8} />
               </IconButton>
             ) : (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <button className="st-ib" aria-label="More" title="More" disabled={!canAct}>
+                  <button className="st-ib" aria-label={t("study.action.more")} title={t("study.action.more")} disabled={!canAct}>
                     <MoreHorizontal className="size-5" strokeWidth={1.8} />
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-60">
-                  <DropdownMenuItem onClick={() => setAside("bury", false)}><EyeOff />Bury this card<kbd className="ml-auto pl-4 text-xs opacity-60">-</kbd></DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => setAside("bury", true)}><EyeOff />Bury the whole note<kbd className="ml-auto pl-4 text-xs opacity-60">=</kbd></DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => setAside("suspend", false)}><Pause />Suspend this card<kbd className="ml-auto pl-4 text-xs opacity-60">@</kbd></DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => setAside("suspend", true)}><Pause />Suspend the whole note<kbd className="ml-auto pl-4 text-xs opacity-60">!</kbd></DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setAside("bury", false)}><EyeOff />{t("study.action.buryCard")}<kbd className="ml-auto pl-4 text-xs opacity-60">-</kbd></DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setAside("bury", true)}><EyeOff />{t("study.action.buryNote")}<kbd className="ml-auto pl-4 text-xs opacity-60">=</kbd></DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setAside("suspend", false)}><Pause />{t("study.action.suspendCard")}<kbd className="ml-auto pl-4 text-xs opacity-60">@</kbd></DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setAside("suspend", true)}><Pause />{t("study.action.suspendNote")}<kbd className="ml-auto pl-4 text-xs opacity-60">!</kbd></DropdownMenuItem>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={enterFocus}><Maximize2 />Focus on the card<kbd className="ml-auto pl-4 text-xs opacity-60">Esc leaves</kbd></DropdownMenuItem>
+                  <DropdownMenuItem onClick={enterFocus}><Maximize2 />{t("study.action.focusCard")}<kbd className="ml-auto pl-4 text-xs opacity-60">{t("study.action.escLeaves", { key: "Esc" })}</kbd></DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
             )}
@@ -882,34 +889,34 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
                 {paper && verdictShown && <div><Verdict verdict={verdictShown} score={result.grade.score} /></div>}
                 {(result.grade.adaptive?.reason || (verdictShown && result.grade.grader.kind === "ai" && result.grade.grader.model)) && (
                   <div className="st-rise flex flex-wrap gap-x-3 text-xs text-muted-foreground">
-                    {result.grade.adaptive?.reason && <span>Picked for you: {result.grade.adaptive.reason}.</span>}
-                    {verdictShown && result.grade.grader.kind === "ai" && result.grade.grader.model && <span className="truncate">Graded by {result.grade.grader.model.split("/").pop()}</span>}
+                    {result.grade.adaptive?.reason && <span>{t("study.result.pickedForYou", { reason: result.grade.adaptive.reason })}</span>}
+                    {verdictShown && result.grade.grader.kind === "ai" && result.grade.grader.model && <span className="truncate">{t("study.result.gradedBy", { model: result.grade.grader.model.split("/").pop() ?? "" })}</span>}
                   </div>
                 )}
                 {feedback?.loading && (
-                  <div className="st-rise flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" /> {fun ? "Minimi is writing…" : "Writing feedback…"}</div>
+                  <div className="st-rise flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" /> {fun ? t("study.feedback.writingFun") : t("study.feedback.writing")}</div>
                 )}
                 {feedback?.text && <Feedback ref={fbRef} text={feedback.text} fun={fun} />}
                 {feedback?.error &&
                   (isChatGptReauthError(feedback.error) ? (
                     <ChatGptReauthNotice message={feedback.error} />
                   ) : (
-                    <div className="text-sm text-danger">Feedback failed: {feedback.error}</div>
+                    <div className="text-sm text-danger">{t("study.feedback.failed", { error: feedback.error })}</div>
                   ))}
                 {hasAsk && <Thread msgs={chat} fun={fun} />}
                 {(!feedback && attemptId && card.showVerdict !== false) || card.generated || card.source ? (
                   <div className="st-rise flex flex-wrap items-center gap-2">
                     {!feedback && attemptId && card.showVerdict !== false && (
                       <button className="st-chip inline-flex items-center gap-1.5" onClick={() => askFeedback(attemptId)}>
-                        <MessageSquareText className="size-4" /> {card.grader === "self" ? "Explain this card" : "Explain my answer"}
+                        <MessageSquareText className="size-4" /> {card.grader === "self" ? t("study.feedback.explainCard") : t("study.feedback.explainAnswer")}
                       </button>
                     )}
                     {card.generated && (
                       <button className="st-chip inline-flex items-center gap-1.5" onClick={anotherVariant}>
-                        <RotateCcw className="size-4" /> Try another variant
+                        <RotateCcw className="size-4" /> {t("study.action.tryAnotherVariant")}
                       </button>
                     )}
-                    {card.source && <span className="w-full text-xs text-muted-foreground sm:ml-auto sm:w-auto">Source: {card.source}</span>}
+                    {card.source && <span className="w-full text-xs text-muted-foreground sm:ml-auto sm:w-auto">{t("study.result.source", { source: card.source })}</span>}
                   </div>
                 ) : null}
                 {hasAsk && <div ref={padRef} aria-hidden />}
@@ -922,8 +929,8 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
       {bare && !fullBleed && (
         <button
           onClick={leaveFocus}
-          aria-label="Leave focus mode"
-          title="Leave focus mode (Esc)"
+          aria-label={t("study.action.leaveFocus")}
+          title={t("study.action.leaveFocusTitle", { key: "Esc" })}
           className={cn(
             "fixed right-[max(1rem,env(safe-area-inset-right))] z-30 flex size-10 items-center justify-center rounded-full border bg-background/80 text-muted-foreground shadow-sm backdrop-blur hover:text-foreground",
             showBar ? "bottom-[calc(6.5rem+env(safe-area-inset-bottom))] sm:bottom-[calc(7.5rem+env(safe-area-inset-bottom))]" : phone ? "bottom-[max(0.5rem,env(safe-area-inset-bottom))]" : "bottom-[max(1rem,env(safe-area-inset-bottom))]",
@@ -946,18 +953,18 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
                   {plus && (
                     <div className="absolute bottom-[calc(100%+0.6rem)] left-0 z-20 w-60 rounded-[1.6rem] border bg-card p-1.5 shadow-2xl">
                       {[
-                        { label: "Scratchpad", icon: Pencil, hl: true, onClick: () => { setPlus(false); sk.setOn(true); } },
-                        { label: "Previous card", icon: ArrowLeftToLine, onClick: () => { setPlus(false); undo(); } },
-                        { label: "Suspend", icon: Pause, onClick: () => { setPlus(false); setAside("suspend", false); } },
-                        { label: "More actions", icon: MoreHorizontal, onClick: () => { setPlus(false); setTools(true); } },
+                        { id: "scratchpad", label: t("study.action.scratchpad"), icon: Pencil, hl: true, onClick: () => { setPlus(false); sk.setOn(true); } },
+                        { id: "prev", label: t("study.action.previousCard"), icon: ArrowLeftToLine, onClick: () => { setPlus(false); undo(); } },
+                        { id: "suspend", label: t("study.action.suspend"), icon: Pause, onClick: () => { setPlus(false); setAside("suspend", false); } },
+                        { id: "more", label: t("study.action.moreActions"), icon: MoreHorizontal, onClick: () => { setPlus(false); setTools(true); } },
                       ].map((a) => (
-                        <button key={a.label} onClick={a.onClick} className={cn("flex h-[2.9rem] w-full items-center gap-3 rounded-full px-4 text-[15px] active:bg-accent", a.hl ? "bg-highlight/10 text-highlight" : "text-foreground/85")}>
+                        <button key={a.id} onClick={a.onClick} className={cn("flex h-[2.9rem] w-full items-center gap-3 rounded-full px-4 text-[15px] active:bg-accent", a.hl ? "bg-highlight/10 text-highlight" : "text-foreground/85")}>
                           <a.icon className="size-5" />{a.label}
                         </button>
                       ))}
                     </div>
                   )}
-                  <button onClick={() => setPlus((v) => !v)} disabled={phase === "grading"} aria-label={plus ? "Close" : "More"} aria-expanded={plus} className="st-round disabled:opacity-40">
+                  <button onClick={() => setPlus((v) => !v)} disabled={phase === "grading"} aria-label={plus ? t("study.action.close") : t("study.action.more")} aria-expanded={plus} className="st-round disabled:opacity-40">
                     {plus ? <XIcon className="size-5" /> : <Plus className="size-5" />}
                   </button>
                 </div>
@@ -978,18 +985,18 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
                 />
               ) : (
                 <button className="st-pri" id="study-main" disabled={(phase === "grading" && !flipping) || phase === "loading" || (!ready && card.grader !== "self")} onClick={() => reveal()}>
-                  {phase === "grading" && !flipping ? <><Loader2 className="size-4 animate-spin" /> Checking…</> : card.grader === "self" ? <>Show answer <kbd>Space</kbd></> : <>Check <kbd>{modKey()} ↵</kbd></>}
+                  {phase === "grading" && !flipping ? <><Loader2 className="size-4 animate-spin" /> {t("study.checking")}</> : card.grader === "self" ? <>{t("study.showAnswer")} <kbd>Space</kbd></> : <>{t("study.check")} <kbd>{modKey()} ↵</kbd></>}
                 </button>
               )}
             </div>
           ) : !card.scheduler.ratings ? (
             <div className="st-row">
               <button className="st-sec" onClick={again}>
-                <RotateCcw className="size-4" /> Go again <kbd>R</kbd>
+                <RotateCcw className="size-4" /> {t("study.drill.goAgain")} <kbd>R</kbd>
               </button>
               <button className="st-pri" onClick={() => rate(0)}>
-                Next
-                <span className="text-sm font-normal opacity-80">{practice ? "practice" : card.scheduler.next ? (new Date(card.scheduler.next).getTime() <= Date.now() + 60_000 ? "again today" : `back ${relative(card.scheduler.next)}`) : ""}</span>
+                {t("study.next")}
+                <span className="text-sm font-normal opacity-80">{practice ? t("study.rating.practice") : card.scheduler.next ? (new Date(card.scheduler.next).getTime() <= Date.now() + 60_000 ? t("study.drill.againToday") : t("study.drill.backRelative", { when: relative(card.scheduler.next) })) : ""}</span>
                 <kbd>Space</kbd>
               </button>
             </div>
@@ -999,7 +1006,7 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
               <Ratings card={card} selected={(suggested ?? 3) as Rating} practice={practice} onRate={rate} />
             </>
           )}
-          {phase === "result" && !card.scheduler.ratings && !chatting && <div className="st-sugg st-kbd">Your result is saved either way.</div>}
+          {phase === "result" && !card.scheduler.ratings && !chatting && <div className="st-sugg st-kbd">{t("study.drill.savedNote")}</div>}
         </Slot>
       )}
       {phone && card && <SketchLayer sk={sk} />}
@@ -1009,18 +1016,18 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
           open={tools}
           onClose={() => setTools(false)}
           title={card.deck.split("::").pop()}
-          description={`${card.type}${card.generated ? " · a new variant each time" : ""}`}
+          description={card.generated ? t("study.sheet.typeVariant", { type: card.type }) : card.type}
           groups={[
-            [{ label: "Undo last rating", icon: Undo2, onClick: undo }],
+            [{ label: t("study.action.undoRating"), icon: Undo2, onClick: undo }],
             [
-              { label: "Bury this card", icon: EyeOff, hint: "until tomorrow", onClick: () => setAside("bury", false) },
-              { label: "Bury the whole note", icon: EyeOff, onClick: () => setAside("bury", true) },
-              { label: "Suspend this card", icon: Pause, onClick: () => setAside("suspend", false) },
-              { label: "Suspend the whole note", icon: Pause, onClick: () => setAside("suspend", true) },
+              { label: t("study.action.buryCard"), icon: EyeOff, hint: t("study.action.untilTomorrow"), onClick: () => setAside("bury", false) },
+              { label: t("study.action.buryNote"), icon: EyeOff, onClick: () => setAside("bury", true) },
+              { label: t("study.action.suspendCard"), icon: Pause, onClick: () => setAside("suspend", false) },
+              { label: t("study.action.suspendNote"), icon: Pause, onClick: () => setAside("suspend", true) },
             ],
             [
-              { label: "Focus on the card", icon: Maximize2, hint: "hide everything else", onClick: enterFocus },
-              { label: "Edit card", icon: Pencil, onClick: () => navigate(`/browse?item=${encodeURIComponent(card.itemId)}`) },
+              { label: t("study.action.focusCard"), icon: Maximize2, hint: t("study.action.hideEverythingElse"), onClick: enterFocus },
+              { label: t("study.action.editCard"), icon: Pencil, onClick: () => navigate(`/browse?item=${encodeURIComponent(card.itemId)}`) },
             ],
           ]}
         />
@@ -1033,6 +1040,7 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
 }
 
 function PlacementDone({ deck }: { deck: string }) {
+  const { t } = useI18n();
   const [summary, setSummary] = useState<LearnerSummary | null>(null);
   useEffect(() => {
     api.skills(deck).then(setSummary, () => setSummary(null));
@@ -1040,22 +1048,25 @@ function PlacementDone({ deck }: { deck: string }) {
   const skills = summary?.adaptive ? summary.skills.filter((s) => s.placement) : [];
   return (
     <div className="st-rise flex flex-1 flex-col items-center justify-center gap-3 px-6 py-24 text-center">
-      <h2 className="st-serif text-4xl font-semibold tracking-tight sm:text-[2.6rem]">Placement done</h2>
+      <h2 className="st-serif text-4xl font-semibold tracking-tight sm:text-[2.6rem]">{t("study.placement.doneTitle")}</h2>
       {skills.length > 0 ? (
         <ul className="flex flex-col gap-1 text-muted-foreground">
           {skills.map((s) => (
             <li key={s.skill}>
-              <span className="font-medium text-foreground">{s.skill}</span>: you start at {s.placement!.frontier}
+              {splitSlot(
+                t("study.placement.skillStart", { skill: "\0", frontier: s.placement!.frontier }),
+                <span className="font-medium text-foreground">{s.skill}</span>,
+              )}
             </li>
           ))}
         </ul>
       ) : (
-        <p className="max-w-sm text-muted-foreground">There was nothing to place: the deck has no new cards for it.</p>
+        <p className="max-w-sm text-muted-foreground">{t("study.placement.nothingToPlace")}</p>
       )}
-      <p className="max-w-sm text-sm text-muted-foreground">Earlier cards come up as quick checks. Right on first sight sends them weeks away.</p>
+      <p className="max-w-sm text-sm text-muted-foreground">{t("study.placement.quickChecksHint")}</p>
       <div className="mt-5 flex flex-wrap justify-center gap-3">
-        <button className="st-sec" onClick={() => navigate(`/deck?${new URLSearchParams({ name: deck })}`)}>Back to the deck</button>
-        <button className="st-pri" onClick={() => navigate(`/study?${new URLSearchParams({ deck })}`)}>Start studying</button>
+        <button className="st-sec" onClick={() => navigate(`/deck?${new URLSearchParams({ name: deck })}`)}>{t("study.placement.backToDeck")}</button>
+        <button className="st-pri" onClick={() => navigate(`/study?${new URLSearchParams({ deck })}`)}>{t("study.placement.startStudying")}</button>
       </div>
     </div>
   );
@@ -1065,6 +1076,7 @@ function PlacementDone({ deck }: { deck: string }) {
 const conceptName = (path: string) => (path.split("::").pop() ?? path).replace(/[-_]+/g, " ");
 
 function Done({ counts, scope }: { counts: Counts | null; scope: Scope }) {
+  const { t, fmtNumber, fmtList } = useI18n();
   useEffect(() => { void autoSync(); }, []);
   const aheadUrl = () => {
     const p = new URLSearchParams();
@@ -1073,25 +1085,36 @@ function Done({ counts, scope }: { counts: Counts | null; scope: Scope }) {
     p.set("ahead", "1");
     return `/study?${p}`;
   };
+  const unlockConcepts = counts?.unlockWith ?? [];
+  const unlockText = counts?.locked
+    ? t("study.done.unlockLocked", {
+        count: counts.locked,
+        n: fmtNumber(counts.locked),
+        concepts: fmtList(unlockConcepts.map((_, i) => `\u0001${i}\u0001`)),
+      })
+    : "";
   return (
     <div className="st-rise flex flex-1 flex-col items-center justify-center gap-3 px-6 py-24 text-center">
-      <h2 className="st-serif text-4xl font-semibold tracking-tight sm:text-[2.9rem]">{scope.ahead ? "Nothing left to study" : "All done for now"}</h2>
+      <h2 className="st-serif text-4xl font-semibold tracking-tight sm:text-[2.9rem]">{scope.ahead ? t("study.done.aheadTitle") : t("study.done.title")}</h2>
       <p className="max-w-sm text-muted-foreground">
-        {counts?.doneToday ? `${counts.doneToday} reviews today. ` : ""}
-        {scope.ahead ? "There are no cards in this deck." : counts?.nextDue ? `The next card comes back ${relative(counts.nextDue)}.` : "Nothing else is scheduled."}
+        {counts?.doneToday ? `${t("study.done.reviewsToday", { count: counts.doneToday, n: fmtNumber(counts.doneToday) })} ` : ""}
+        {scope.ahead ? t("study.done.noCardsInDeck") : counts?.nextDue ? t("study.done.nextCardBack", { when: relative(counts.nextDue) }) : t("study.done.nothingScheduled")}
       </p>
       {!!counts?.locked && (
         <p className="max-w-sm text-sm text-muted-foreground [text-wrap:balance]">
-          Master {(counts.unlockWith ?? []).map((c, i, all) => (
-            <span key={c}>{i > 0 && (i === all.length - 1 ? " and " : ", ")}<span className="whitespace-nowrap text-foreground">{conceptName(c)}</span></span>
-          ))} to unlock {counts.locked} new {counts.locked === 1 ? "card" : "cards"}.
+          {unlockText.split(/(\u0001\d+\u0001)/g).map((part, idx) => {
+            const m = /^\u0001(\d+)\u0001$/.exec(part);
+            if (!m) return part;
+            const c = unlockConcepts[Number(m[1])];
+            return <span key={c ?? idx} className="whitespace-nowrap text-foreground">{conceptName(c)}</span>;
+          })}
         </p>
       )}
       <div className="mt-5 flex flex-wrap justify-center gap-3">
-        <button className="st-sec" onClick={() => navigate("/")}>Back to the library</button>
+        <button className="st-sec" onClick={() => navigate("/")}>{t("study.backToLibrary")}</button>
         {!scope.ahead && counts?.nextDue && (
-          <button className="st-pri" onClick={() => navigate(aheadUrl())} title="Review cards before they're due. FSRS counts an early review for less.">
-            <FastForward className="size-4" />Practice ahead
+          <button className="st-pri" onClick={() => navigate(aheadUrl())} title={t("study.done.practiceAheadTitle")}>
+            <FastForward className="size-4" />{t("study.done.practiceAhead")}
           </button>
         )}
       </div>

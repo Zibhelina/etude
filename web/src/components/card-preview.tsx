@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { CardFrame, type CardFrameHandle, type CardResult } from "@/components/card-frame";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { Grade } from "@/lib/api";
+import { useI18n } from "@/lib/i18n";
+import { splitSlot } from "@/components/study-shell";
 
 export interface PreviewData {
   view: Record<string, unknown>;
@@ -37,6 +39,7 @@ export function CardPreview({
   /** Errors thrown by the card's own script. */
   onError?(message: string): void;
 }) {
+  const { t, fmtPercent } = useI18n();
   const [seed, setSeed] = useState(1);
   const [face, setFace] = useState(faces?.[0] ?? "main");
   const [data, setData] = useState<PreviewData | null>(null);
@@ -75,21 +78,21 @@ export function CardPreview({
           </ToggleGroup>
         )}
         <Button variant="outline" size="sm" className="gap-1.5" onClick={() => { setReveal(!reveal); setTested(null); }}>
-          {reveal ? <EyeOff className="size-4" /> : <Eye className="size-4" />} {reveal ? "Hide answer" : "Show answer"}
+          {reveal ? <EyeOff className="size-4" /> : <Eye className="size-4" />} {reveal ? t("study.preview.hideAnswer") : t("study.showAnswer")}
         </Button>
         {generated && (
           <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setSeed(Math.floor(Math.random() * 1e9))}>
-            <Dices className="size-4" /> New variant
+            <Dices className="size-4" /> {t("study.preview.newVariant")}
           </Button>
         )}
         <div className="flex-1" />
         {grade && !result && data && !error && (
-          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => frame.current?.collect()} title="Grade a test answer (Ctrl Enter)">
-            <Check className="size-4" /> Check answer
+          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => frame.current?.collect()} title={t("study.preview.checkTitle", { shortcut: "Ctrl Enter" })}>
+            <Check className="size-4" /> {t("study.preview.checkAnswer")}
           </Button>
         )}
         {onTry && (
-          <Button variant="ghost" size="sm" className="gap-1.5" onClick={onTry}><Play className="size-4" /> Practice this card</Button>
+          <Button variant="ghost" size="sm" className="gap-1.5" onClick={onTry}><Play className="size-4" /> {t("study.preview.practiceCard")}</Button>
         )}
       </div>
       <div className="rounded-xl border bg-background p-3 sm:p-5">
@@ -118,7 +121,12 @@ export function CardPreview({
       </div>
       {tested && (
         <div className="text-sm text-muted-foreground">
-          Test answer scored <span className="tabular text-foreground">{tested.grade.score == null ? "n/a (AI or self graded)" : `${Math.round(tested.grade.score * 100)}%`}</span>. Nothing was saved.
+          {splitSlot(
+            t("study.preview.testResult", { score: "\0" }),
+            <span className="tabular text-foreground">
+              {tested.grade.score == null ? t("study.preview.scoreNa") : fmtPercent(tested.grade.score, { maximumFractionDigits: 0 })}
+            </span>,
+          )}
         </div>
       )}
     </div>

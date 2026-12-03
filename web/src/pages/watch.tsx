@@ -12,7 +12,8 @@ import { cn } from "@/lib/utils";
 import { navigate } from "@/lib/router";
 import { useFunMode } from "@/lib/fun";
 import { track } from "@/lib/telemetry";
-import { CardStage, cardEyebrow, crumbPath, Eyebrow, Feedback, fixedRect, flyOff, IconButton, reducedMotion, shownVerdict, Slot, studyScroller, StudyTop, Track, turnOver, useGlide, useSwapIn, Verdict, type FlipSide } from "@/components/study-shell";
+import { CardStage, cardEyebrow, crumbPath, Eyebrow, Feedback, fixedRect, flyOff, IconButton, reducedMotion, shownVerdict, Slot, splitSlot, studyScroller, StudyTop, Track, turnOver, useGlide, useSwapIn, Verdict, type FlipSide } from "@/components/study-shell";
+import { useI18n } from "@/lib/i18n";
 
 type Phase = "loading" | "answer" | "grading" | "result" | "done" | "empty";
 
@@ -49,6 +50,7 @@ const stageKeyOf = (s: Shown) => `${s.card.cardId}:${s.card.seed}`;
 const frameKeyOf = (s: Shown) => `${s.card.cardId}:${s.card.seed}:${s.n}`;
 
 export function WatchPage({ scope, title }: { scope: Scope; title: string }) {
+  const { t, fmtNumber } = useI18n();
   // Usage count (only when the person turned usage stats on).
   useEffect(() => track("watch.open"), []);
   const [list, setList] = useState<WatchEntry[] | null>(null);
@@ -242,9 +244,9 @@ export function WatchPage({ scope, title }: { scope: Scope; title: string }) {
   const twoFaced = !reducedMotion();
   const slotRef = useSwapIn(`${shown?.n}:${phase === "result" ? "r" : "a"}`);
   const eyebrowOf = (c: StudyCard, r: CardResult | null) => {
-    const items = cardEyebrow(c).filter((it) => it.text !== "Variant");
-    if (c.grader === "ai" || r?.grade.grader.kind === "ai") items.push({ text: "AI-graded" });
-    if (c.generated) items.push({ text: "New variant every time" });
+    const items = cardEyebrow(c, { variant: false });
+    if (c.grader === "ai" || r?.grade.grader.kind === "ai") items.push({ text: t("study.watch.aiGraded") });
+    if (c.generated) items.push({ text: t("study.watch.newVariantEveryTime") });
     return items;
   };
   const src = (c: StudyCard) => `/frame/${encodeURIComponent(c.type)}?v=${encodeURIComponent(c.typeVersion)}`;
@@ -283,7 +285,7 @@ export function WatchPage({ scope, title }: { scope: Scope; title: string }) {
           onMorph={o.live ? setLateVerdict : undefined}
           onSubmit={o.live ? onSubmit : undefined}
           onKey={o.live ? onKey : undefined}
-          onError={o.live ? (m) => toast.error("Card error", { description: m }) : undefined}
+          onError={o.live ? (m) => toast.error(t("study.toast.cardError"), { description: m }) : undefined}
         />
       </div>,
     );
@@ -293,7 +295,7 @@ export function WatchPage({ scope, title }: { scope: Scope; title: string }) {
         ref={o.live ? stageEl : leavingEl}
         paper={isPaper}
         eyebrow={<Eyebrow items={eyebrowOf(c, o.result)} />}
-        aside={!isPaper && o.phase === "result" && v ? <Verdict verdict={v} score={o.result?.grade.score} prefix={o.by === "example" ? "Example: " : undefined} late={o.live && lateVerdict} /> : !isPaper && o.phase === "answer" ? <span className="hidden text-xs text-muted-foreground sm:inline">Try it, or let it show you.</span> : undefined}
+        aside={!isPaper && o.phase === "result" && v ? <Verdict verdict={v} score={o.result?.grade.score} example={o.by === "example"} late={o.live && lateVerdict} /> : !isPaper && o.phase === "answer" ? <span className="hidden text-xs text-muted-foreground sm:inline">{t("study.watch.tryOrShow")}</span> : undefined}
         className={cn(o.leaving && "st-leaving")}
         style={o.leaving ? { left: o.leaving.rect.left, top: o.leaving.rect.top, width: o.leaving.rect.width } : undefined}
         flip={o.flip}
@@ -320,33 +322,33 @@ export function WatchPage({ scope, title }: { scope: Scope; title: string }) {
         {card && phase !== "done" && phase !== "empty" && <span className="st-tag max-md:hidden">{card.type}</span>}
         {total > 0 && phase !== "done" && (
           <div className="st-prog">
-            <span>{index + 1} / {total}</span>
+            <span>{fmtNumber(index + 1)} / {fmtNumber(total)}</span>
             <Track value={(index + (phase === "result" ? 1 : 0.5)) / total} />
           </div>
         )}
         {total > 0 && phase !== "done" && (
           <div className="flex items-center gap-0.5">
-            <IconButton label="Previous card" title="Previous card (←)" onClick={prev} disabled={index === 0}><ChevronLeft className="size-5" strokeWidth={1.8} /></IconButton>
-            <IconButton label="Next card" title="Next card (→)" onClick={next} disabled={phase === "loading" || phase === "grading"}><ChevronRight className="size-5" strokeWidth={1.8} /></IconButton>
+            <IconButton label={t("study.action.previousCard")} title={t("study.watch.previousCardTitle", { key: "←" })} onClick={prev} disabled={index === 0}><ChevronLeft className="size-5" strokeWidth={1.8} /></IconButton>
+            <IconButton label={t("study.watch.nextCard")} title={t("study.watch.nextCardTitle", { key: "→" })} onClick={next} disabled={phase === "loading" || phase === "grading"}><ChevronRight className="size-5" strokeWidth={1.8} /></IconButton>
           </div>
         )}
       </StudyTop>
 
       {phase === "empty" && (
         <div className="st-rise flex flex-1 flex-col items-center justify-center gap-3 px-6 py-24 text-center">
-          <h2 className="st-serif text-4xl font-semibold tracking-tight">Nothing to watch</h2>
-          <p className="max-w-sm text-muted-foreground">This deck has no cards yet.</p>
-          <button className="st-sec mt-4" onClick={() => navigate("/")}>Back to the library</button>
+          <h2 className="st-serif text-4xl font-semibold tracking-tight">{t("study.watch.emptyTitle")}</h2>
+          <p className="max-w-sm text-muted-foreground">{t("study.watch.emptyDescription")}</p>
+          <button className="st-sec mt-4" onClick={() => navigate("/")}>{t("study.backToLibrary")}</button>
         </div>
       )}
 
       {phase === "done" && (
         <div className="st-rise flex flex-1 flex-col items-center justify-center gap-3 px-6 py-24 text-center">
-          <h2 className="st-serif text-4xl font-semibold tracking-tight sm:text-[2.9rem]">That's the tour</h2>
-          <p className="max-w-sm text-muted-foreground">{total} cards, one of each kind. Watching doesn't schedule anything; make a deck of your own, or import one, to study for real.</p>
+          <h2 className="st-serif text-4xl font-semibold tracking-tight sm:text-[2.9rem]">{t("study.watch.doneTitle")}</h2>
+          <p className="max-w-sm text-muted-foreground">{t("study.watch.doneDescription", { count: total, n: fmtNumber(total) })}</p>
           <div className="mt-5 flex flex-wrap justify-center gap-3">
-            <button className="st-sec" onClick={() => load(0)}><RotateCcw className="size-4" />Watch again</button>
-            <button className="st-pri" onClick={() => navigate("/")}>Back to the library</button>
+            <button className="st-sec" onClick={() => load(0)}><RotateCcw className="size-4" />{t("study.watch.watchAgain")}</button>
+            <button className="st-pri" onClick={() => navigate("/")}>{t("study.backToLibrary")}</button>
           </div>
         </div>
       )}
@@ -360,14 +362,14 @@ export function WatchPage({ scope, title }: { scope: Scope; title: string }) {
             {card && phase === "result" && result && (
               <section ref={resultRef} className="flex scroll-mb-40 flex-col gap-4">
                 <div className="st-rise flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
-                  {paper && verdict && <Verdict verdict={verdict} score={result.grade.score} prefix={by === "example" ? "Example: " : undefined} />}
+                  {paper && verdict && <Verdict verdict={verdict} score={result.grade.score} example={by === "example"} />}
                   {!verdict && (ai ? (
-                    <span className="text-muted-foreground">In a study session, AI grades this answer against the reference.</span>
+                    <span className="text-muted-foreground">{t("study.watch.aiNote")}</span>
                   ) : card.grader === "self" ? (
-                    <span className="text-muted-foreground">You'd rate yourself here: Again, Hard, Good or Easy.</span>
+                    <span className="text-muted-foreground">{t("study.watch.selfNote")}</span>
                   ) : null)}
                   {result.grade.grader.example && result.grade.grader.model && (
-                    <span className="truncate text-xs text-muted-foreground">A real grade by {result.grade.grader.model.split(" + ").map((m) => m.split("/").pop()).join(" + ")}</span>
+                    <span className="truncate text-xs text-muted-foreground">{t("study.watch.realGradeBy", { model: result.grade.grader.model.split(" + ").map((m) => m.split("/").pop()).join(" + ") })}</span>
                   )}
                 </div>
                 {result.grade.feedback && card.showVerdict !== false && <Feedback text={result.grade.feedback} fun={fun} />}
@@ -382,23 +384,23 @@ export function WatchPage({ scope, title }: { scope: Scope; title: string }) {
           <div className="st-row">
             {phase === "result" ? (
               <>
-                <button className="st-sec" onClick={again} aria-label="Show this card again">
-                  <RotateCcw className="size-4" />{card.generated ? "Another variant" : "Again"}
+                <button className="st-sec" onClick={again} aria-label={t("study.watch.showAgainAria")}>
+                  <RotateCcw className="size-4" />{card.generated ? t("study.watch.anotherVariant") : t("study.rating.again")}
                 </button>
                 <button className="st-pri" onClick={next}>
-                  {last ? "Finish" : "Next card"} <ArrowRight className="size-4" /><kbd>Space</kbd>
+                  {last ? t("study.watch.finish") : t("study.watch.nextCard")} <ArrowRight className="size-4" /><kbd>Space</kbd>
                 </button>
               </>
             ) : (
               <>
-                <button className="st-sec" onClick={next} disabled={phase === "grading" && !(paper && twoFaced)}>{last ? "Finish" : "Skip"}</button>
+                <button className="st-sec" onClick={next} disabled={phase === "grading" && !(paper && twoFaced)}>{last ? t("study.watch.finish") : t("study.watch.skip")}</button>
                 <button className="st-pri" onClick={showExample} disabled={phase === "grading" && !(paper && twoFaced)}>
-                  {phase === "grading" && !(paper && twoFaced) ? <><Loader2 className="size-4 animate-spin" />Answering…</> : <>Show an answer</>}
+                  {phase === "grading" && !(paper && twoFaced) ? <><Loader2 className="size-4 animate-spin" />{t("study.watch.answering")}</> : <>{t("study.watch.showAnAnswer")}</>}
                 </button>
               </>
             )}
           </div>
-          <div className="st-sugg st-kbd"><span><kbd>←</kbd> <kbd>→</kbd> to move between cards · nothing here is scheduled</span></div>
+          <div className="st-sugg st-kbd"><span>{splitSlot(t("study.watch.navHint", { keys: "\0" }), <><kbd>←</kbd> <kbd>→</kbd></>)}</span></div>
         </Slot>
       )}
       {phase === "loading" && !card && (

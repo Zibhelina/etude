@@ -186,6 +186,9 @@ describe("i18n catalog integrity", () => {
     const pseudo = createTranslator({ locale: "en-XA", catalog: en, fallbackCatalog: en });
     const cases = [
       ["Buy a plan to sync", "sync_required", "Sync isn't active on this account. Your local data is untouched."],
+      ["Buy a plan", "no_subscription", "Sync isn't active on this account."],
+      ["Buy a plan", "already_subscribed", "Sync is already active on this account."],
+      ["Buy a deck", "not_owned", "This deck isn't on your account."],
       ["Subscription paused", null, "Sync is paused on this account. Your local data is untouched."],
       ["Buy a deck", null, "This isn't available on this account."],
     ] as const;

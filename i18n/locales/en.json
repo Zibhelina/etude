@@ -6389,5 +6389,7 @@
   "settings.avatar.kind.emoji": "Emoji",
   "settings.avatar.kind.photo": "Your photo",
   "settings.onboarding.privacyUsageTitle": "Help improve Etude: share anonymous usage counts",
-  "settings.onboarding.privacyUsageHint": "Daily counts of which features you use, never your cards. Change it any time in Settings → Privacy."
+  "settings.onboarding.privacyUsageHint": "Daily counts of which features you use, never your cards. Change it any time in Settings → Privacy.",
+  "error.storeSyncPaused": "Sync is paused on this account. Your local data is untouched.",
+  "error.storeUnavailable": "This isn't available on this account."
 }

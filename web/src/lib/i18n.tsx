@@ -30,7 +30,7 @@ import {
   type MessageCatalog,
   type TranslateParams,
 } from "../../../src/i18n/index.ts";
-import { desktopApp } from "@/lib/platform";
+import { desktopApp, storeSafeMessage } from "@/lib/platform";
 export type { TranslateFn } from "../../../src/i18n/index.ts";
 
 const KEY = "etude.locale";
@@ -341,6 +341,9 @@ export const fmtList = (items: readonly string[], options?: Intl.ListFormatOptio
 
 export const translateApiError = (message: string, code?: string | null) =>
   translateError(t, message, code);
+
+export const localizedStoreSafeMessage = (message: string, code?: string | null) =>
+  storeSafeMessage(message, code, undefined, t);
 
 export { allowedLocales, intlLocale, localeInfo, PSEUDO_LOCALE, SOURCE_LOCALE };
 export type { LocaleId, LocaleInfo, LocalePreference, TranslateParams };

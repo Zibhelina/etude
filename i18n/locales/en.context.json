@@ -26360,5 +26360,13 @@
   "settings.onboarding.privacyUsageHint": {
     "description": "Explanation under the optional usage-count checkbox on the final setup screen.",
     "kind": "sentence"
+  },
+  "error.storeSyncPaused": {
+    "description": "Store-safe message when Sync is paused, without purchase or subscription instructions.",
+    "kind": "sentence"
+  },
+  "error.storeUnavailable": {
+    "description": "Store-safe fallback for an account operation unavailable in the app; avoid purchase instructions.",
+    "kind": "sentence"
   }
 }

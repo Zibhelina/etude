@@ -26,6 +26,7 @@ import {
 } from "../src/i18n/index.ts";
 import { createDesktopI18n } from "../desktop/i18n.ts";
 import { NATIVE_COPY } from "../web/src/lib/native-copy.ts";
+import { storeSafeMessage } from "../web/src/lib/platform.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const LOCALES_DIR = join(ROOT, "i18n", "locales");
@@ -177,6 +178,23 @@ describe("i18n catalog integrity", () => {
   }>(RULES_PATH);
 
   const enKeys = Object.keys(en);
+
+  it("localizes store-safe account messages without exposing purchase instructions", () => {
+    const english = createTranslator({ locale: "en", catalog: en });
+    const pseudo = createTranslator({ locale: "en-XA", catalog: en, fallbackCatalog: en });
+    const cases = [
+      ["Buy a plan to sync", "sync_required", "Sync isn't active on this account. Your local data is untouched."],
+      ["Subscription paused", null, "Sync is paused on this account. Your local data is untouched."],
+      ["Buy a deck", null, "This isn't available on this account."],
+    ] as const;
+    for (const [raw, code, expected] of cases) {
+      assert.equal(storeSafeMessage(raw, code, true, english), expected);
+      assert.match(storeSafeMessage(raw, code, true, pseudo), /^\[/);
+      assert.equal(storeSafeMessage(raw, code, false, pseudo), raw);
+    }
+    assert.equal(storeSafeMessage("Apple detail", "apple_error", true, pseudo), "Apple detail");
+    assert.equal(storeSafeMessage("Buy a deck", null, true, (key) => key), "This isn't available on this account.");
+  });
 
   it("keeps first-run privacy copy aligned with the source wording", () => {
     assert.equal(en["settings.onboarding.privacyUsageTitle"], NATIVE_COPY.privacyOnboarding);

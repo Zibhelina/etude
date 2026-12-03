@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { fmtDate, fmtDateTime, fmtNumber, t as translate, translateApiError, useI18n } from "@/lib/i18n";
+import { fmtDate, fmtDateTime, fmtNumber, localizedStoreSafeMessage, t as translate, translateApiError, useI18n } from "@/lib/i18n";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Block, Field, Section } from "@/components/settings-ui";
@@ -20,7 +20,7 @@ import { cn } from "@/lib/utils";
 import { ACCOUNT_EVENT, SecondStep } from "@/components/settings-account";
 import { account, AccountApiError, bytes, openOutsideAsync, walletQuota, walletWarning80, type AccountStatus, type CreditPackId, type SyncTier } from "@/lib/account";
 import { hasWebPortal, storeManageNote } from "@/lib/billing-ui";
-import { canShowPurchases, desktopApp, isNativeApp, storeSafeMessage } from "@/lib/platform";
+import { canShowPurchases, desktopApp, isNativeApp } from "@/lib/platform";
 import { canBuyInApp, inAppCreditPackIds, inAppProductIds, storeSource, STOREKIT_EVENT } from "@/lib/storekit";
 import { AppStoreCreditPacks, AppStoreManage, BRAND_BUTTON, SyncPlansPage } from "@/components/app-store-plans";
 
@@ -69,7 +69,7 @@ type Stage = "setup" | "signin" | "code" | "unlock" | "recovery" | "ready";
 const errorMessage = (e: unknown) => {
   if (!(e instanceof Error)) return translate("sync.error.requestFailed");
   const code = (e as { code?: string }).code;
-  return translateApiError(storeSafeMessage(e.message, code), code);
+  return translateApiError(localizedStoreSafeMessage(e.message, code), code);
 };
 const date = (iso: string | null | undefined) => (iso ? fmtDate(iso, { year: "numeric", month: "short", day: "numeric" }) : "");
 
@@ -97,7 +97,7 @@ async function callSync<T>(method: "GET" | "POST", path: string, body?: Record<s
     const nested = err && typeof err === "object" ? (err as { message?: unknown }).message : undefined;
     const detail = typeof err === "string" ? err : typeof nested === "string" ? nested : res.statusText;
     const code = (data as { code?: string; error?: { code?: string } } | null)?.code ?? (typeof err === "object" && err ? (err as { code?: string }).code : undefined);
-    throw new AccountApiError(translateApiError(storeSafeMessage(detail || translate("sync.error.syncRequestFailed"), code), code), res.status, code);
+    throw new AccountApiError(translateApiError(localizedStoreSafeMessage(detail || translate("sync.error.syncRequestFailed"), code), code), res.status, code);
   }
   return data as T;
 }
@@ -544,7 +544,7 @@ export function SyncSection() {
   // A run that failed for want of a plan says so until the next run; once the plan is active that's stale.
   const lastRunError = status?.error && acct?.me?.sync.active && /needs an active subscription/i.test(status.error) ? null : (status?.error ?? null);
   const rawProblem = syncing ? null : (error ?? lastRunError);
-  const problem = rawProblem && storeSafeMessage(rawProblem);
+  const problem = rawProblem && localizedStoreSafeMessage(rawProblem);
   const stateLabel = syncing
     ? t("sync.state.syncing")
     : problem
@@ -1009,7 +1009,7 @@ export function SyncSection() {
             )}
             {!syncing && !status.media?.active && status.media?.error && (
               <p className="text-sm text-muted-foreground" data-sync-media="error">
-                {t("sync.ready.mediaError", { error: storeSafeMessage(status.media.error) })}
+                {t("sync.ready.mediaError", { error: localizedStoreSafeMessage(status.media.error) })}
               </p>
             )}
             <dl className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-4 gap-y-2.5 text-sm">
@@ -1114,7 +1114,7 @@ export function SyncSection() {
                 </div>
                 <TextInput label={t("sync.password.newLabel")} type="password" value={password} onChange={setPassword} autoComplete="new-password" hint={t("sync.password.minLengthHint")} />
                 <TextInput label={t("sync.password.confirmNewLabel")} type="password" value={confirm} onChange={setConfirm} autoComplete="new-password" />
-                {error && <Notice>{storeSafeMessage(error)}</Notice>}
+                {error && <Notice>{localizedStoreSafeMessage(error)}</Notice>}
                 <div className="flex flex-wrap items-center gap-2">
                   <Button type="submit" size="sm" className="phone:h-10 gap-1.5 h-8" disabled={!!busy}>
                     {busy === "password" && <Loader2 className="size-4 animate-spin" />}
@@ -1152,7 +1152,7 @@ export function SyncSection() {
                 <StepTitle title={t("sync.ready.addPassword")} lead={t("sync.password.addLead")} />
                 <TextInput label={t("sync.field.syncPassword")} type="password" value={password} onChange={setPassword} autoComplete="new-password" hint={t("sync.password.minLengthHint")} />
                 <TextInput label={t("sync.field.confirmPassword")} type="password" value={confirm} onChange={setConfirm} autoComplete="new-password" />
-                {error && <Notice>{storeSafeMessage(error)}</Notice>}
+                {error && <Notice>{localizedStoreSafeMessage(error)}</Notice>}
                 <div className="flex flex-wrap items-center gap-2">
                   <Button type="submit" size="sm" className="phone:h-10 gap-1.5 h-8" disabled={!!busy}>
                     {busy === "protect" && <Loader2 className="size-4 animate-spin" />}

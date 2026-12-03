@@ -1,7 +1,7 @@
 // Client for /api/account/*: the Etude account, Sync plan, purchased decks and selling.
 import { jsonFetch } from "./http";
-import { desktopApp, isNativeApp, storeSafeMessage } from "./platform";
-import { fmtCurrency, fmtNumber, t, translateApiError } from "./i18n";
+import { desktopApp, isNativeApp } from "./platform";
+import { fmtCurrency, fmtNumber, localizedStoreSafeMessage, t, translateApiError } from "./i18n";
 
 export class AccountApiError extends Error {
   status: number;
@@ -20,7 +20,7 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
     const message = typeof data?.error === "string" ? data.error : data?.error?.message ?? (res.statusText || t("sync.error.requestFailed"));
     const code = data?.code ?? data?.error?.code;
     const codeStr = typeof code === "string" ? code : undefined;
-    throw new AccountApiError(translateApiError(storeSafeMessage(message, codeStr), codeStr), res.status, codeStr);
+    throw new AccountApiError(translateApiError(localizedStoreSafeMessage(message, codeStr), codeStr), res.status, codeStr);
   }
   return data as T;
 }

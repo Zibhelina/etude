@@ -32,23 +32,27 @@ export const canShowPurchases = () => !isNativeApp();
 
 // The Sync server's messages are written for the website ("needs an active subscription", "Buy this
 // deck"). In the store apps they become plain account facts, with nothing about buying.
-const STORE_SAFE: Record<string, string> = {
-  sync_required: "Sync isn't active on this account. Your local data is untouched.",
-  no_subscription: "Sync isn't active on this account.",
-  already_subscribed: "Sync is already active on this account.",
-  not_owned: "This deck isn't on your account.",
+const STORE_SAFE: Record<string, { text: string; key: string }> = {
+  sync_required: { text: "Sync isn't active on this account. Your local data is untouched.", key: "error.syncRequired" },
+  no_subscription: { text: "Sync isn't active on this account.", key: "error.noSubscription" },
+  already_subscribed: { text: "Sync is already active on this account.", key: "error.alreadySubscribed" },
+  not_owned: { text: "This deck isn't on your account.", key: "error.notOwned" },
 };
 
 /** A server or sync error message as the app may show it: unchanged on desktop and the web, neutral in the store apps. */
-export function storeSafeMessage(message: string, code?: string | null, native = isNativeApp()): string {
+export function storeSafeMessage(message: string, code?: string | null, native = isNativeApp(), translate?: (key: string) => string): string {
+  const say = ({ text, key }: { text: string; key: string }) => {
+    const localized = translate?.(key);
+    return localized && localized !== key ? localized : text;
+  };
   if (!native) return message;
   // App Store and Google Play purchase errors are written for the app already.
   if (code && (code.startsWith("apple_") || code.startsWith("google_"))) return message;
-  if (code && STORE_SAFE[code]) return STORE_SAFE[code];
+  if (code && STORE_SAFE[code]) return say(STORE_SAFE[code]);
   if (!/subscri|\bbuy\b|purchas|checkout|billing|pric(e|ing)|US\$/i.test(message)) return message;
-  if (/paused/i.test(message)) return "Sync is paused on this account. Your local data is untouched.";
-  if (/sync/i.test(message)) return STORE_SAFE.sync_required;
-  return "This isn't available on this account.";
+  if (/paused/i.test(message)) return say({ text: "Sync is paused on this account. Your local data is untouched.", key: "error.storeSyncPaused" });
+  if (/sync/i.test(message)) return say(STORE_SAFE.sync_required);
+  return say({ text: "This isn't available on this account.", key: "error.storeUnavailable" });
 }
 
 /**

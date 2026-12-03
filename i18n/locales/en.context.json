@@ -17318,23 +17318,23 @@
     }
   },
   "notes.editor.callout.kind.danger": {
-    "description": "Notes editor: callout block. Selected dynamically from the callout options.",
+    "description": "Name of a callout kind, inserted into the Notes editor’s change-callout tooltip and accessible label.",
     "kind": "label"
   },
   "notes.editor.callout.kind.note": {
-    "description": "Notes editor: callout block. Selected dynamically from the callout options.",
+    "description": "Name of a callout kind, inserted into the Notes editor’s change-callout tooltip and accessible label.",
     "kind": "label"
   },
   "notes.editor.callout.kind.question": {
-    "description": "Notes editor: callout block. Selected dynamically from the callout options.",
+    "description": "Name of a callout kind, inserted into the Notes editor’s change-callout tooltip and accessible label.",
     "kind": "label"
   },
   "notes.editor.callout.kind.tip": {
-    "description": "Notes editor: callout block. Selected dynamically from the callout options.",
+    "description": "Name of a callout kind, inserted into the Notes editor’s change-callout tooltip and accessible label.",
     "kind": "label"
   },
   "notes.editor.callout.kind.warning": {
-    "description": "Notes editor: callout block. Selected dynamically from the callout options.",
+    "description": "Name of a callout kind, inserted into the Notes editor’s change-callout tooltip and accessible label.",
     "kind": "label"
   },
   "notes.editor.canvas.createError": {
@@ -17480,36 +17480,36 @@
     "kind": "label"
   },
   "notes.editor.card.kind.basic": {
-    "description": "Notes editor: card creation block. Selected dynamically from the card options.",
-    "kind": "label"
+    "description": "Short button label for a card type in the Notes editor’s create-card form.",
+    "kind": "button"
   },
   "notes.editor.card.kind.basicHint": {
-    "description": "Notes editor: card creation block. Selected dynamically from the card options.",
-    "kind": "label"
+    "description": "Tooltip describing this card type choice in the Notes editor’s create-card form.",
+    "kind": "tooltip"
   },
   "notes.editor.card.kind.cloze": {
-    "description": "Notes editor: card creation block. Selected dynamically from the card options.",
-    "kind": "label"
+    "description": "Short button label for a card type in the Notes editor’s create-card form.",
+    "kind": "button"
   },
   "notes.editor.card.kind.clozeHint": {
-    "description": "Notes editor: card creation block. Selected dynamically from the card options.",
-    "kind": "label"
+    "description": "Tooltip describing this card type choice in the Notes editor’s create-card form. Double braces show the cloze markup syntax; preserve the braces.",
+    "kind": "tooltip"
   },
   "notes.editor.card.kind.free": {
-    "description": "Notes editor: card creation block. Selected dynamically from the card options.",
-    "kind": "label"
+    "description": "Short button label for a card type in the Notes editor’s create-card form.",
+    "kind": "button"
   },
   "notes.editor.card.kind.freeHint": {
-    "description": "Notes editor: card creation block. Selected dynamically from the card options.",
-    "kind": "label"
+    "description": "Tooltip describing this card type choice in the Notes editor’s create-card form.",
+    "kind": "tooltip"
   },
   "notes.editor.card.kind.typed": {
-    "description": "Notes editor: card creation block. Selected dynamically from the card options.",
-    "kind": "label"
+    "description": "Short button label for a card type in the Notes editor’s create-card form.",
+    "kind": "button"
   },
   "notes.editor.card.kind.typedHint": {
-    "description": "Notes editor: card creation block. Selected dynamically from the card options.",
-    "kind": "label"
+    "description": "Tooltip describing this card type choice in the Notes editor’s create-card form.",
+    "kind": "tooltip"
   },
   "notes.editor.card.kindAria": {
     "description": "Notes editor: card creation block. Used in web/src/editor/note-card.tsx.",
@@ -17966,19 +17966,19 @@
     "kind": "aria"
   },
   "notes.editor.format.align.center": {
-    "description": "Notes editor: formatting toolbar. Selected dynamically from the format options.",
+    "description": "Text alignment option in the Notes formatting toolbar; also inserted into the alignment-cycle tooltip.",
     "kind": "label"
   },
   "notes.editor.format.align.justify": {
-    "description": "Notes editor: formatting toolbar. Selected dynamically from the format options.",
+    "description": "Text alignment option in the Notes formatting toolbar; also inserted into the alignment-cycle tooltip.",
     "kind": "label"
   },
   "notes.editor.format.align.left": {
-    "description": "Notes editor: formatting toolbar. Selected dynamically from the format options.",
+    "description": "Text alignment option in the Notes formatting toolbar; also inserted into the alignment-cycle tooltip.",
     "kind": "label"
   },
   "notes.editor.format.align.right": {
-    "description": "Notes editor: formatting toolbar. Selected dynamically from the format options.",
+    "description": "Text alignment option in the Notes formatting toolbar; also inserted into the alignment-cycle tooltip.",
     "kind": "label"
   },
   "notes.editor.format.alignCycle": {
@@ -17997,39 +17997,39 @@
     }
   },
   "notes.editor.format.color.blue": {
-    "description": "Notes editor: formatting toolbar. Selected dynamically from the format options.",
+    "description": "Color name used in Notes text-color and highlight controls and their accessible labels.",
     "kind": "label"
   },
   "notes.editor.format.color.brown": {
-    "description": "Notes editor: formatting toolbar. Selected dynamically from the format options.",
+    "description": "Color name used in Notes text-color and highlight controls and their accessible labels.",
     "kind": "label"
   },
   "notes.editor.format.color.gray": {
-    "description": "Notes editor: formatting toolbar. Selected dynamically from the format options.",
+    "description": "Color name used in Notes text-color and highlight controls and their accessible labels.",
     "kind": "label"
   },
   "notes.editor.format.color.green": {
-    "description": "Notes editor: formatting toolbar. Selected dynamically from the format options.",
+    "description": "Color name used in Notes text-color and highlight controls and their accessible labels.",
     "kind": "label"
   },
   "notes.editor.format.color.orange": {
-    "description": "Notes editor: formatting toolbar. Selected dynamically from the format options.",
+    "description": "Color name used in Notes text-color and highlight controls and their accessible labels.",
     "kind": "label"
   },
   "notes.editor.format.color.pink": {
-    "description": "Notes editor: formatting toolbar. Selected dynamically from the format options.",
+    "description": "Color name used in Notes text-color and highlight controls and their accessible labels.",
     "kind": "label"
   },
   "notes.editor.format.color.purple": {
-    "description": "Notes editor: formatting toolbar. Selected dynamically from the format options.",
+    "description": "Color name used in Notes text-color and highlight controls and their accessible labels.",
     "kind": "label"
   },
   "notes.editor.format.color.red": {
-    "description": "Notes editor: formatting toolbar. Selected dynamically from the format options.",
+    "description": "Color name used in Notes text-color and highlight controls and their accessible labels.",
     "kind": "label"
   },
   "notes.editor.format.color.yellow": {
-    "description": "Notes editor: formatting toolbar. Selected dynamically from the format options.",
+    "description": "Color name used in Notes text-color and highlight controls and their accessible labels.",
     "kind": "label"
   },
   "notes.editor.format.colorHighlight": {
@@ -18051,15 +18051,15 @@
     "kind": "label"
   },
   "notes.editor.format.font.mono": {
-    "description": "Notes editor: formatting toolbar. Selected dynamically from the format options.",
+    "description": "Font-family option in the Notes formatting toolbar; Mono is a monospaced font.",
     "kind": "label"
   },
   "notes.editor.format.font.sans": {
-    "description": "Notes editor: formatting toolbar. Selected dynamically from the format options.",
+    "description": "Font-family option in the Notes formatting toolbar; Mono is a monospaced font.",
     "kind": "label"
   },
   "notes.editor.format.font.serif": {
-    "description": "Notes editor: formatting toolbar. Selected dynamically from the format options.",
+    "description": "Font-family option in the Notes formatting toolbar; Mono is a monospaced font.",
     "kind": "label"
   },
   "notes.editor.format.fontHeading": {
@@ -18120,15 +18120,15 @@
     "kind": "label"
   },
   "notes.editor.format.size.huge": {
-    "description": "Notes editor: formatting toolbar. Selected dynamically from the format options.",
+    "description": "Text-size option in the Notes formatting toolbar.",
     "kind": "label"
   },
   "notes.editor.format.size.large": {
-    "description": "Notes editor: formatting toolbar. Selected dynamically from the format options.",
+    "description": "Text-size option in the Notes formatting toolbar.",
     "kind": "label"
   },
   "notes.editor.format.size.small": {
-    "description": "Notes editor: formatting toolbar. Selected dynamically from the format options.",
+    "description": "Text-size option in the Notes formatting toolbar.",
     "kind": "label"
   },
   "notes.editor.format.sizeHeading": {
@@ -18288,39 +18288,39 @@
     "kind": "label"
   },
   "notes.editor.kanban.color.blue": {
-    "description": "Notes editor: kanban board. Selected dynamically from the kanban options.",
+    "description": "Color name in the Notes kanban board picker and fallback label for an unnamed colored tag.",
     "kind": "label"
   },
   "notes.editor.kanban.color.gold": {
-    "description": "Notes editor: kanban board. Selected dynamically from the kanban options.",
+    "description": "Color name in the Notes kanban board picker and fallback label for an unnamed colored tag.",
     "kind": "label"
   },
   "notes.editor.kanban.color.green": {
-    "description": "Notes editor: kanban board. Selected dynamically from the kanban options.",
+    "description": "Color name in the Notes kanban board picker and fallback label for an unnamed colored tag.",
     "kind": "label"
   },
   "notes.editor.kanban.color.grey": {
-    "description": "Notes editor: kanban board. Selected dynamically from the kanban options.",
+    "description": "Color name in the Notes kanban board picker and fallback label for an unnamed colored tag.",
     "kind": "label"
   },
   "notes.editor.kanban.color.orange": {
-    "description": "Notes editor: kanban board. Selected dynamically from the kanban options.",
+    "description": "Color name in the Notes kanban board picker and fallback label for an unnamed colored tag.",
     "kind": "label"
   },
   "notes.editor.kanban.color.pink": {
-    "description": "Notes editor: kanban board. Selected dynamically from the kanban options.",
+    "description": "Color name in the Notes kanban board picker and fallback label for an unnamed colored tag.",
     "kind": "label"
   },
   "notes.editor.kanban.color.purple": {
-    "description": "Notes editor: kanban board. Selected dynamically from the kanban options.",
+    "description": "Color name in the Notes kanban board picker and fallback label for an unnamed colored tag.",
     "kind": "label"
   },
   "notes.editor.kanban.color.red": {
-    "description": "Notes editor: kanban board. Selected dynamically from the kanban options.",
+    "description": "Color name in the Notes kanban board picker and fallback label for an unnamed colored tag.",
     "kind": "label"
   },
   "notes.editor.kanban.color.teal": {
-    "description": "Notes editor: kanban board. Selected dynamically from the kanban options.",
+    "description": "Color name in the Notes kanban board picker and fallback label for an unnamed colored tag.",
     "kind": "label"
   },
   "notes.editor.kanban.colour": {
@@ -18583,27 +18583,27 @@
     "kind": "label"
   },
   "notes.editor.kanban.tpl.basicHint": {
-    "description": "Notes editor: kanban board. Selected dynamically from the kanban options.",
-    "kind": "label"
+    "description": "Kanban board creation template hint describing its starting columns.",
+    "kind": "sentence"
   },
   "notes.editor.kanban.tpl.basicName": {
-    "description": "Notes editor: kanban board. Selected dynamically from the kanban options.",
+    "description": "Kanban board creation template choice label describing its starting columns.",
     "kind": "label"
   },
   "notes.editor.kanban.tpl.emptyHint": {
-    "description": "Notes editor: kanban board. Selected dynamically from the kanban options.",
-    "kind": "label"
+    "description": "Kanban board creation template hint describing its starting columns.",
+    "kind": "sentence"
   },
   "notes.editor.kanban.tpl.emptyName": {
-    "description": "Notes editor: kanban board. Selected dynamically from the kanban options.",
+    "description": "Kanban board creation template choice label describing its starting columns.",
     "kind": "label"
   },
   "notes.editor.kanban.tpl.weekHint": {
-    "description": "Notes editor: kanban board. Selected dynamically from the kanban options.",
-    "kind": "label"
+    "description": "Kanban board creation template hint describing its starting columns.",
+    "kind": "sentence"
   },
   "notes.editor.kanban.tpl.weekName": {
-    "description": "Notes editor: kanban board. Selected dynamically from the kanban options.",
+    "description": "Kanban board creation template choice label describing its starting columns.",
     "kind": "label"
   },
   "notes.editor.kanban.untitledBoard": {
@@ -19205,74 +19205,74 @@
     "kind": "button"
   },
   "settings.common.checking": {
-    "description": "Settings clean up: checking.",
-    "kind": "label"
+    "description": "Status shown while checking stored data.",
+    "kind": "status"
   },
   "settings.common.delete": {
-    "description": "Settings clean up: delete.",
-    "kind": "label"
+    "description": "Delete action used in Settings dialogs and controls.",
+    "kind": "button"
   },
   "settings.common.cancel": {
-    "description": "Settings clean up: cancel.",
-    "kind": "label"
+    "description": "Cancel action used in Settings dialogs.",
+    "kind": "button"
   },
   "settings.cleanup.title": {
-    "description": "Settings clean up: title.",
-    "kind": "label"
+    "description": "Heading for the Data settings section that finds leftover cards and unused media.",
+    "kind": "heading"
   },
   "settings.cleanup.notCheckedYet": {
-    "description": "Settings clean up: notCheckedYet.",
-    "kind": "label"
+    "description": "Status before the user runs the cleanup check.",
+    "kind": "status"
   },
   "settings.cleanup.descriptionServerless": {
-    "description": "Settings clean up: descriptionServerless.",
-    "kind": "label"
+    "description": "Introduction to cleanup on a browser or mobile device; deletion is irreversible and a backup is recommended.",
+    "kind": "sentence"
   },
   "settings.cleanup.descriptionLocal": {
-    "description": "Settings clean up: descriptionLocal.",
-    "kind": "label"
+    "description": "Introduction to cleanup on a local installation; deletion is irreversible and both database and media should be backed up.",
+    "kind": "sentence"
   },
   "settings.cleanup.leftover.title": {
-    "description": "Settings clean up: title.",
-    "kind": "label"
+    "description": "Heading for cards that a card type no longer generates.",
+    "kind": "heading"
   },
   "settings.cleanup.leftover.description": {
-    "description": "Settings clean up: description.",
-    "kind": "label"
+    "description": "Explains why leftover cards and their history remain and how to view them before deletion. A face is one card variant generated by a type.",
+    "kind": "sentence"
   },
   "settings.cleanup.checkNow": {
-    "description": "Settings clean up: checkNow.",
-    "kind": "label"
+    "description": "Button to scan the collection for leftover cards and unused media.",
+    "kind": "button"
   },
   "settings.cleanup.deleteAll": {
-    "description": "Settings clean up: deleteAll.",
-    "kind": "label"
+    "description": "Button to delete all leftover cards across multiple faces.",
+    "kind": "button"
   },
   "settings.cleanup.view": {
-    "description": "Settings clean up: view.",
-    "kind": "label"
+    "description": "Button to show leftover cards for one type and face in Browse.",
+    "kind": "button"
   },
   "settings.cleanup.none": {
-    "description": "Settings clean up: none.",
-    "kind": "label"
+    "description": "Empty state after checking when no leftover cards or unused media were found.",
+    "kind": "status"
   },
   "settings.cleanup.media.title": {
-    "description": "Settings clean up: title.",
-    "kind": "label"
+    "description": "Heading for files that are not referenced by the collection or open folders.",
+    "kind": "heading"
   },
   "settings.cleanup.media.description": {
-    "description": "Settings clean up: description.",
-    "kind": "label"
+    "description": "Explains how unused media is detected, which files are retained, and how deleting may affect other synced devices.",
+    "kind": "sentence"
   },
   "settings.cleanup.faceMeta": {
-    "description": "Settings clean up: faceMeta.",
+    "description": "Metadata following one leftover card type and face; the leading dot separates it from the preceding label.",
     "kind": "label",
     "vars": {
       "cards": "Formatted count of leftover cards"
     }
   },
   "settings.cleanup.faceMetaWithReviews": {
-    "description": "Settings clean up: faceMetaWithReviews.",
+    "description": "Metadata following one leftover card type and face, including card and review counts; the leading dot is a separator.",
     "kind": "label",
     "vars": {
       "cards": "Formatted count of leftover cards",
@@ -19280,85 +19280,85 @@
     }
   },
   "settings.cleanup.countCards": {
-    "description": "Settings clean up: countCards.",
+    "description": "Pluralized count of leftover cards in the cleanup list or delete confirmation.",
     "kind": "label",
     "vars": {
-      "n": "Formatted number of cards, reviews or files"
+      "n": "Formatted number of leftover cards"
     }
   },
   "settings.cleanup.countReviews": {
-    "description": "Settings clean up: countReviews.",
+    "description": "Pluralized count of review records in the cleanup list or delete confirmation.",
     "kind": "label",
     "vars": {
-      "n": "Formatted number of cards, reviews or files"
+      "n": "Formatted number of review records"
     }
   },
   "settings.cleanup.deletedCards": {
-    "description": "Settings clean up: deletedCards.",
-    "kind": "label",
+    "description": "Success notification after leftover cards have been deleted.",
+    "kind": "toast",
     "vars": {
-      "n": "Formatted number of cards, reviews or files"
+      "n": "Formatted number of leftover cards"
     }
   },
   "settings.cleanup.deletedFiles": {
-    "description": "Settings clean up: deletedFiles.",
-    "kind": "label",
+    "description": "Success notification after unused media files have been deleted.",
+    "kind": "toast",
     "vars": {
-      "n": "Formatted number of cards, reviews or files",
+      "n": "Formatted number of unused media files",
       "size": "Formatted total size of media files"
     }
   },
   "settings.cleanup.mediaSummary": {
-    "description": "Settings clean up: mediaSummary.",
+    "description": "Expandable summary of the number and total size of unused media files.",
     "kind": "label",
     "vars": {
-      "n": "Formatted number of cards, reviews or files",
+      "n": "Formatted number of unused media files",
       "size": "Formatted total size of media files"
     }
   },
   "settings.cleanup.moreFiles": {
-    "description": "Settings clean up: moreFiles.",
+    "description": "Final row indicating additional unused files omitted from the preview.",
     "kind": "label",
     "vars": {
-      "n": "Formatted number of cards, reviews or files"
+      "n": "Formatted number of unused media files"
     }
   },
   "settings.cleanup.confirmCardsTitle": {
-    "description": "Settings clean up: confirmCardsTitle.",
-    "kind": "label",
+    "description": "Confirmation dialog title before deleting all selected leftover cards.",
+    "kind": "dialog",
     "vars": {
-      "n": "Formatted number of cards, reviews or files"
+      "n": "Formatted number of leftover cards"
     }
   },
   "settings.cleanup.confirmCardsTitleLabel": {
-    "description": "Settings clean up: confirmCardsTitleLabel.",
-    "kind": "label",
+    "description": "Confirmation dialog title before deleting leftover cards for a named type and face.",
+    "kind": "dialog",
     "vars": {
       "label": "Card type and face name",
-      "n": "Formatted number of cards, reviews or files"
+      "n": "Formatted number of leftover cards"
     }
   },
   "settings.cleanup.confirmMediaTitle": {
-    "description": "Settings clean up: confirmMediaTitle.",
-    "kind": "label",
+    "description": "Confirmation dialog title before deleting unused media files.",
+    "kind": "dialog",
     "vars": {
-      "n": "Formatted number of cards, reviews or files"
+      "n": "Formatted number of unused media files"
     }
   },
   "settings.cleanup.confirmNoHistory": {
-    "description": "Settings clean up: confirmNoHistory.",
-    "kind": "label"
+    "description": "Confirmation warning when selected leftover cards have no review history.",
+    "kind": "dialog"
   },
   "settings.cleanup.confirmWithHistory": {
-    "description": "Settings clean up: confirmWithHistory.",
-    "kind": "label",
+    "description": "Confirmation warning that deleting leftover cards also deletes their review history.",
+    "kind": "dialog",
     "vars": {
       "reviews": "Formatted count of reviews"
     }
   },
   "settings.cleanup.confirmMediaDescription": {
-    "description": "Settings clean up: confirmMediaDescription.",
-    "kind": "label"
+    "description": "Confirmation warning that media deletion can propagate through Sync and that database backups exclude media.",
+    "kind": "dialog"
   },
   "settings.appearance.accent.customAria": {
     "description": "Settings interface, appearance accent; used in web/src/components/accent-wheel.tsx.",
@@ -23780,37 +23780,37 @@
     }
   },
   "settings.appearance.copyName": {
-    "description": "Appearance and theme settings: copyName.",
+    "description": "Default name proposed when duplicating a custom theme; name is the original theme name.",
     "kind": "label",
     "vars": {
       "name": "Theme name"
     }
   },
   "settings.appearance.deleted": {
-    "description": "Appearance and theme settings: deleted.",
-    "kind": "label",
+    "description": "Success notification after deleting a custom theme.",
+    "kind": "toast",
     "vars": {
       "name": "Theme name"
     }
   },
   "settings.appearance.importRemovedRefs": {
-    "description": "Appearance and theme settings: importRemovedRefs.",
-    "kind": "label",
+    "description": "Import notification explaining that remote references were removed from a theme.",
+    "kind": "toast",
     "vars": {
       "n": "Formatted count",
       "name": "Theme name"
     }
   },
   "settings.appearance.importedThemes": {
-    "description": "Appearance and theme settings: importedThemes.",
-    "kind": "label",
+    "description": "Success notification after importing one or more themes.",
+    "kind": "toast",
     "vars": {
       "n": "Formatted count"
     }
   },
   "settings.appearance.loadError": {
-    "description": "Appearance and theme settings: loadError.",
-    "kind": "label",
+    "description": "Error message when the theme list cannot be loaded.",
+    "kind": "error",
     "vars": {
       "error": "Error message"
     }
@@ -25576,75 +25576,75 @@
     "kind": "heading"
   },
   "settings.page.introAccountSignedIn": {
-    "description": "Settings page introduction, summary, search or controls: introAccountSignedIn.",
+    "description": "Introductory paragraph for the Account & Sync settings section.",
     "kind": "sentence"
   },
   "settings.page.introAccountSignedOut": {
-    "description": "Settings page introduction, summary, search or controls: introAccountSignedOut.",
+    "description": "Introductory paragraph for the Account & Sync settings section. Preserve the inline markup around highlighted text.",
     "kind": "sentence"
   },
   "settings.page.introStudy": {
-    "description": "Settings page introduction, summary, search or controls: introStudy.",
+    "description": "Introductory paragraph for the Study settings section. Preserve the inline markup around highlighted text.",
     "kind": "sentence",
     "vars": {
       "hour": "Formatted start time of the study day"
     }
   },
   "settings.page.introStudyEarly": {
-    "description": "Settings page introduction, summary, search or controls: introStudyEarly.",
+    "description": "Introductory paragraph for the Study settings section. Preserve the inline markup around highlighted text.",
     "kind": "sentence",
     "vars": {
       "hour": "Formatted start time of the study day"
     }
   },
   "settings.page.introStudyDefault": {
-    "description": "Settings page introduction, summary, search or controls: introStudyDefault.",
+    "description": "Introductory paragraph for the Study settings section.",
     "kind": "sentence"
   },
   "settings.page.introAiOff": {
-    "description": "Settings page introduction, summary, search or controls: introAiOff.",
+    "description": "Introductory paragraph for the AI grading settings section. Preserve the inline markup around highlighted text.",
     "kind": "sentence"
   },
   "settings.page.introAiPreset": {
-    "description": "Settings page introduction, summary, search or controls: introAiPreset.",
+    "description": "Introductory paragraph for the AI grading settings section. Preserve the inline markup around highlighted text.",
     "kind": "sentence",
     "vars": {
       "provider": "Name of the grading provider"
     }
   },
   "settings.page.introAiCustom": {
-    "description": "Settings page introduction, summary, search or controls: introAiCustom.",
+    "description": "Introductory paragraph for the AI grading settings section.",
     "kind": "sentence"
   },
   "settings.page.introAppearance": {
-    "description": "Settings page introduction, summary, search or controls: introAppearance.",
+    "description": "Introductory paragraph for the Appearance settings section. Preserve the inline markup around highlighted text.",
     "kind": "sentence",
     "vars": {
       "theme": "Name of the current theme"
     }
   },
   "settings.page.introPlugins": {
-    "description": "Settings page introduction, summary, search or controls: introPlugins.",
+    "description": "Introductory paragraph for the Plugins settings section.",
     "kind": "sentence"
   },
   "settings.page.introDataBrowser": {
-    "description": "Settings page introduction, summary, search or controls: introDataBrowser.",
+    "description": "Introductory paragraph for the Data settings section.",
     "kind": "sentence"
   },
   "settings.page.introDataLocal": {
-    "description": "Settings page introduction, summary, search or controls: introDataLocal.",
+    "description": "Introductory paragraph for the Data settings section.",
     "kind": "sentence"
   },
   "settings.page.introPrivacy": {
-    "description": "Settings page introduction, summary, search or controls: introPrivacy.",
+    "description": "Introductory paragraph for the Privacy settings section.",
     "kind": "sentence"
   },
   "settings.page.introKeyboard": {
-    "description": "Settings page introduction, summary, search or controls: introKeyboard.",
+    "description": "Introductory paragraph for the Keyboard settings section.",
     "kind": "sentence"
   },
   "settings.page.introAbout": {
-    "description": "Settings page introduction, summary, search or controls: introAbout.",
+    "description": "Introductory paragraph for the About settings section. Preserve the inline markup around highlighted text.",
     "kind": "sentence",
     "vars": {
       "version": "App version"
@@ -25934,91 +25934,91 @@
     "kind": "label"
   },
   "settings.onboarding.saveSetupFailed": {
-    "description": "First-run setup: saveSetupFailed.",
-    "kind": "label"
+    "description": "Error notification when initial setup settings cannot be saved.",
+    "kind": "toast"
   },
   "settings.onboarding.noDefaults": {
-    "description": "First-run setup: noDefaults.",
-    "kind": "label"
+    "description": "Error detail if first-run setup cannot retrieve default AI settings.",
+    "kind": "error"
   },
   "settings.onboarding.requestFailed": {
-    "description": "First-run setup: requestFailed.",
-    "kind": "label",
+    "description": "Fallback error when a first-run network request fails without a usable server message.",
+    "kind": "error",
     "vars": {
       "status": "HTTP status code"
     }
   },
   "settings.onboarding.stepProgress": {
-    "description": "First-run setup: stepProgress.",
-    "kind": "label",
+    "description": "Accessible label for the first-run setup progress indicator.",
+    "kind": "aria",
     "vars": {
       "current": "Current setup step number",
       "total": "Total number of setup steps"
     }
   },
   "settings.onboarding.testNoVerdict": {
-    "description": "First-run setup: testNoVerdict.",
-    "kind": "label"
+    "description": "Error detail when the AI grading test returns no verdict.",
+    "kind": "error"
   },
   "settings.onboarding.clipboardFailed": {
-    "description": "First-run setup: clipboardFailed.",
-    "kind": "label"
+    "description": "Error notification when first-run setup cannot read the clipboard.",
+    "kind": "toast"
   },
   "settings.onboarding.clipboardPaste": {
-    "description": "First-run setup: clipboardPaste.",
-    "kind": "label"
+    "description": "Instruction accompanying the clipboard-read error notification.",
+    "kind": "sentence"
   },
   "settings.onboarding.folderRequired": {
-    "description": "First-run setup: folderRequired.",
-    "kind": "label"
+    "description": "Validation error when the chosen sync folder is empty.",
+    "kind": "error"
   },
   "settings.onboarding.serverRequired": {
-    "description": "First-run setup: serverRequired.",
-    "kind": "label"
+    "description": "Validation error when the sync server is not a complete HTTP or HTTPS address.",
+    "kind": "error"
   },
   "settings.onboarding.emailRequired": {
-    "description": "First-run setup: emailRequired.",
-    "kind": "label"
+    "description": "Validation error when the sign-in email is empty.",
+    "kind": "error"
   },
   "settings.onboarding.codeRequired": {
-    "description": "First-run setup: codeRequired.",
-    "kind": "label"
+    "description": "Validation error when the emailed sign-in code is empty.",
+    "kind": "error"
   },
   "settings.onboarding.notSetUp": {
-    "description": "First-run setup: notSetUp.",
-    "kind": "label"
+    "description": "Summary value for an AI or Sync option not configured during setup.",
+    "kind": "status"
   },
   "settings.onboarding.notSet": {
-    "description": "First-run setup: notSet.",
-    "kind": "label"
+    "description": "Summary value for profile information left unset during setup.",
+    "kind": "status"
   },
   "settings.onboarding.off": {
-    "description": "First-run setup: off.",
-    "kind": "label"
+    "description": "Summary value when AI grading was disabled during setup.",
+    "kind": "status"
   },
   "settings.onboarding.tested": {
-    "description": "First-run setup: tested.",
-    "kind": "label"
+    "description": "Short summary badge indicating that the AI setup was tested.",
+    "kind": "badge"
   },
   "settings.onboarding.notTested": {
-    "description": "First-run setup: notTested.",
-    "kind": "label"
+    "description": "Short summary badge indicating that the AI setup was not tested.",
+    "kind": "badge"
   },
   "settings.onboarding.later": {
-    "description": "First-run setup: later.",
-    "kind": "label"
+    "description": "Short summary badge indicating an option was deferred.",
+    "kind": "badge"
   },
   "settings.onboarding.finishInSettings": {
-    "description": "First-run setup: finishInSettings.",
-    "kind": "label"
+    "description": "Short summary badge for setup that must be finished in Settings.",
+    "kind": "badge"
   },
   "settings.onboarding.upgradeInSettings": {
-    "description": "First-run setup: upgradeInSettings.",
-    "kind": "label"
+    "description": "Short summary badge for a free plan that can be upgraded in Settings.",
+    "kind": "badge"
   },
   "settings.onboarding.showcaseFailed": {
-    "description": "First-run setup: showcaseFailed.",
-    "kind": "label"
+    "description": "Error notification when first-run setup cannot add the Showcase deck.",
+    "kind": "toast"
   },
   "settings.page.midnight": {
     "description": "Settings page: midnight.",

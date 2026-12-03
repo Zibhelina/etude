@@ -159,6 +159,14 @@ test("adding a password makes the vault end-to-end; a new device then needs it; 
   const back = await laptop.s.unprotect();
   assert.equal(back.status.mode, "server");
   assert.ok(c.serverVk && !c.keys?.password, "the server keeps the key again and the password no longer opens the vault");
+  assert.ok(!c.keys?.recovery, "removing the password also removes its recovery slot");
+
+  const protectedAgain = await laptop.s.protect("another secure password");
+  assert.notEqual(protectedAgain.recoveryKey, protectedVault.recoveryKey);
+  const replacement = await device(dir, "replacement", url);
+  track(replacement.e);
+  await assert.rejects(replacement.s.unlock({ recovery: protectedVault.recoveryKey }), /decryption failed/);
+  assert.equal((await replacement.s.unlock({ recovery: protectedAgain.recoveryKey })).status.unlocked, true);
 });
 
 test("on a server that can't keep keys, a new vault still needs a password", async (t) => {

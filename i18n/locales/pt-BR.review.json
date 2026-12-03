@@ -139,14 +139,6 @@
     "review": true,
     "reason": "A descrição explicita estabilidade conforme o filtro do código; conferir a clareza para quem usa o app."
   },
-  "sync.unlock.newVaultOptionalLead": {
-    "review": true,
-    "reason": "Revisar a explicação de criptografia de ponta a ponta e a perda conjunta da senha e da chave no fluxo real."
-  },
-  "sync.password.removeDialogDescription": {
-    "review": true,
-    "reason": "Revisar no diálogo as consequências de remover a senha, incluindo a chave no servidor e a invalidação da chave de recuperação."
-  },
   "sync.setup.leadWithPricing": {
     "review": true,
     "reason": "Conferir visualmente valores, planos e formatação monetária na tela de cadastro."

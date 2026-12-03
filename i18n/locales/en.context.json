@@ -421,20 +421,10 @@
     "description": "Tooltip and accessible label for the '?' help button beside the Math card answer input.",
     "kind": "tooltip"
   },
-  "card.math.helpIntro": {
-    "description": "Introductory phrase before inline code examples showing accepted LaTeX and plain math syntax on a Math card.",
-    "kind": "label",
-    "maxChars": 24
-  },
   "card.math.or": {
     "description": "Short conjunction separating alternative syntax examples or multiple accepted answers on a Math card.",
     "kind": "label",
     "maxChars": 10
-  },
-  "card.math.helpLists": {
-    "description": "Short word introducing the comma-separated list example ('lists 2, 3') in the Math card syntax help.",
-    "kind": "label",
-    "maxChars": 16
   },
   "card.math.stuck": {
     "description": "Link-style button below the Math card answer input that submits an empty answer and reveals the solution.",
@@ -26632,5 +26622,19 @@
     "description": "Availability note for an external agent profile not configured on this device; shown in the profile picker and unavailable-profile message.",
     "kind": "status",
     "vars": {}
+  },
+  "card.math.helpExamples": {
+    "description": "Help text under the Math card input showing equivalent LaTeX and plain-text examples; all placeholders are code examples that can be reordered.",
+    "kind": "sentence",
+    "vars": {
+      "fractionLatex": "LaTeX fraction example",
+      "fractionPlain": "Plain-text fraction example",
+      "rootLatex": "LaTeX square-root example",
+      "rootPlain": "Plain-text square-root example",
+      "power": "Exponent example",
+      "pi": "LaTeX pi example",
+      "sine": "LaTeX sine example",
+      "list": "Comma-separated list example"
+    }
   }
 }

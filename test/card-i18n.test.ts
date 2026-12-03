@@ -55,3 +55,19 @@ test("parameterized card text, attributes, and rich answer slots update safely a
   assert.equal(root.querySelector("p")!.textContent, "You wrote <script>");
   assert.equal(root.querySelector("input")!.placeholder, "Name 2 boxes");
 });
+
+test("math help translates as one message while preserving and reordering code examples", () => {
+  const html = readFileSync(new URL("../types/math/template.html", import.meta.url), "utf8");
+  const dom = new JSDOM(`<div id="root">${html}</div>`);
+  const root = dom.window.document.querySelector("#root")!;
+  const help = root.querySelector('[data-i18n-slots="card.math.helpExamples"]')!;
+  const original = help.textContent;
+  const slots = [...help.querySelectorAll("code")].map((el) => el.textContent);
+  assert.equal(slots.length, 8);
+  applyCardI18n(root, (_key: string, fallback: string) => fallback);
+  assert.equal(help.textContent, original);
+  applyCardI18n(root, () => "{list}; {sine}; {pi}; {power}; {rootPlain}; {rootLatex}; {fractionPlain}; {fractionLatex}");
+  assert.deepEqual([...help.querySelectorAll("code")].map((el) => el.textContent), slots.toReversed());
+  applyCardI18n(root, (_key: string, fallback: string) => fallback);
+  assert.equal(help.textContent, original);
+});

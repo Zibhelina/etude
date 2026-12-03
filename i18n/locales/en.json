@@ -97,9 +97,7 @@
   "card.math.answerLabel": "Answer",
   "card.math.placeholder": "your final answer",
   "card.math.howToType": "How to type math",
-  "card.math.helpIntro": "LaTeX or plain:",
   "card.math.or": "or",
-  "card.math.helpLists": "lists",
   "card.math.stuck": "I’m stuck, show me the solution",
   "card.math.readsAs": "reads as",
   "card.math.cantRead": "Can't read this yet: {error}",
@@ -6451,5 +6449,6 @@
   "agent.control.effort.high": "high",
   "settings.apiKey.desktopStorageError": "keys are set in {path} on the desktop",
   "agent.error.invalidProfilesResponse": "Invalid agent profiles response.",
-  "agent.profile.unavailableHere": "Runs on the computer where it's set up"
+  "agent.profile.unavailableHere": "Runs on the computer where it's set up",
+  "card.math.helpExamples": "LaTeX or plain: {fractionLatex} or {fractionPlain}, {rootLatex} or {rootPlain}, {power}, {pi}, {sine}, lists {list}."
 }

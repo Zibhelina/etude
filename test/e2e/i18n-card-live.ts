@@ -60,6 +60,22 @@ try {
       await input.waitFor();
       await input.fill(card.type === "math" ? "x+1" : "hello");
     }
+    if (card.type === "math") {
+      await frame.locator(".mx-q").click();
+      const help = frame.locator(".mx-help");
+      await help.waitFor({ state: "visible" });
+      assert.match(await help.textContent() ?? "", /^\[/, "math help is one pseudolocalized message");
+      const examples = await help.locator("code").allTextContents();
+      assert.equal(examples.length, 8);
+      await page.evaluate(async () => { const path = "/src/lib/i18n.tsx"; (await import(path)).setLocalePref("en"); });
+      await page.waitForTimeout(200);
+      assert.match(await help.textContent() ?? "", /^LaTeX or plain:/);
+      assert.deepEqual(await help.locator("code").allTextContents(), examples);
+      await page.evaluate(async () => { const path = "/src/lib/i18n.tsx"; (await import(path)).setLocalePref("en-XA"); });
+      await page.waitForTimeout(200);
+      assert.match(await help.textContent() ?? "", /^\[/);
+      assert.deepEqual(await help.locator("code").allTextContents(), examples);
+    }
     await page.locator("iframe").first().evaluate((iframe: HTMLIFrameElement, type: string) => {
       const result = type === "code"
         ? { grade: { score: 0, details: { tests: [{ ok: false, expr: "1 + 1", expected: "2", got: "3" }] } }, key: {} }

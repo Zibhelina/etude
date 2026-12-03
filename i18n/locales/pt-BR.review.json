@@ -151,6 +151,10 @@
     "review": true,
     "reason": "A sessão não é limitada aos primeiros dez cards. O português indica a quantidade mínima disponível sem prometer um limite; revisar o original e o fluxo."
   },
+  "stats.activity.inviteBody": {
+    "review": true,
+    "reason": "A atividade também registra referências aos locais usados e pode constar em backups. O português esclarece isso; revisar o original e a privacidade dos backups."
+  },
   "stats.state.youngHint": {
     "review": true,
     "reason": "A descrição explicita estabilidade conforme o filtro do código; conferir a clareza para quem usa o app."

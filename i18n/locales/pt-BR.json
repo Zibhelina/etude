@@ -2277,7 +2277,7 @@
   "stats.activity.offLine": "A atividade está desativada, então nada novo é adicionado. Em <link>Configurações → Privacidade</link>, você pode ativá-la novamente ou excluir estes dados.",
   "stats.activity.inviteQuestion": "Suas notes também",
   "stats.activity.inviteAnswer": "As estatísticas também podem mostrar quanto tempo você passa em cada página e arquivo e quanto você escreve.",
-  "stats.activity.inviteBody": "O recurso fica desativado até você ativá-lo. Ele guarda apenas contagens (tempo, caracteres e palavras), nunca o que você escreveu, e elas ficam neste computador: o Sync não as sincroniza e ninguém mais as vê.",
+  "stats.activity.inviteBody": "O recurso fica desativado até você ativá-lo. Ele registra tempo e contagens de caracteres e palavras, associados aos locais usados, sem guardar o texto escrito ou colado. Esses dados não são sincronizados, mas backups da coleção os incluem.",
   "stats.activity.inviteButton": "Ativar nas Configurações",
   "sync.title": "Sync",
   "sync.description.endToEnd": "A mesma coleção em todos os aparelhos, com criptografia de ponta a ponta: somente seus aparelhos podem lê-la.",

@@ -278,5 +278,21 @@
   "sync.account.passkeys.addButton": {
     "review": true,
     "reason": "O botão curto “Nova chave de acesso” substitui “Adicionar chave de acesso”; conferir o contexto da ação."
+  },
+  "sync.plans.termsBodyApple": {
+    "review": true,
+    "reason": "Conferir no fluxo da App Store a tradução dos prazos de renovação, cobrança e cancelamento."
+  },
+  "sync.plans.termsBodyGoogle": {
+    "review": true,
+    "reason": "Conferir no fluxo do Google Play os prazos de renovação e a nomenclatura do caminho de assinaturas."
+  },
+  "sync.plans.credits.usageNote": {
+    "review": true,
+    "reason": "Conferir se a ordem de consumo dos créditos mensais e pré-pagos está clara no fluxo de compra."
+  },
+  "sync.plans.encryptedStorage": {
+    "review": true,
+    "reason": "Conferir o rótulo curto “espaço criptografado” no cartão de plano."
   }
 }

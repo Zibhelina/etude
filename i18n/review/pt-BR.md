@@ -1,0 +1,24 @@
+# Revisão do português brasileiro
+
+O catálogo tem uma primeira tradução completa. O português brasileiro permanece oculto até a revisão e a aprovação. Esta lista orienta a revisão; ela não substitui as pendências individuais em [`pt-BR.review.json`](../locales/pt-BR.review.json).
+
+## Decisões já tomadas
+
+- Manter **deck**, **card**, **note** e **item** em inglês. Para *leech*, usar **card problemático**.
+- Seguir o glossário em [`glossary/pt-BR.json`](../glossary/pt-BR.json) e o guia de estilo em [`style/pt-BR.md`](../style/pt-BR.md). Identificadores, sintaxe de código e atalhos de teclado permanecem como no original.
+- Usar **etiqueta** para *tag* e **modelo** para *template* na interface, preservando a sintaxe literal em código. Para *bury*, a tradução indica que a ocultação é temporária quando o contexto não deixa isso claro.
+
+## O que conferir
+
+1. **Avisos de dados e privacidade:** compare exclusão de conta, recuperação, remoção de senha, consentimento de IA, sincronização e restauração de backups com os fluxos reais. Os prazos, o que é apagado e as consequências irreversíveis precisam estar claros.
+2. **Texto de origem a esclarecer:** `settings.page.introDataLocal` diz que cards, histórico e mídia ficam em um arquivo; a seção de dados apresenta separadamente banco e pasta de mídia. `settings.page.introPrivacy` diz que o Etude nunca envia o que a pessoa estuda; os fluxos de IA informam que cards e respostas podem ser enviados ao provedor mediante consentimento. Estes pontos também estão marcados para revisão no catálogo; o inglês não foi alterado nesta tradução.
+3. **Cards relacionados:** confira o menu para ocultar os cards de uma note até amanhã, os avisos de cards que restam após remover faces e os avisos irreversíveis ao excluir tipos e seus items.
+4. **Números e agendamento:** confira singular e plural, dias e intervalos, cards a revisar, retenção e descrições do FSRS com valores reais. Alguns rótulos curtos dependem do contexto da tela.
+5. **Espaço e interação:** confira os campos, menus e botões marcados no arquivo de pendências em desktop e celular. A revisão visual já encontrou e corrigiu cortes na galeria de tipos e na tabela de cards, além de contagens coladas nas estatísticas; outras telas e diálogos ainda precisam ser verificados.
+6. **Conteúdo e integração:** confira o Caderno, as notas de etiquetas, nomes dinâmicos, mensagens do Minimi e o texto inserido em links. Conteúdo de exemplo fornecido pela pessoa não é traduzido automaticamente.
+
+## Cobertura visual
+
+Foram capturadas em coleção temporária, em inglês e português, as telas iniciais de biblioteca, exploração, tipos de card, estatísticas, configurações, Market, Notes e estudo, em desktop e celular. A revisão também verificou a galeria corrigida e as tabelas em uma largura intermediária. As capturas não cobrem todos os diálogos, rolagens, fluxos de conta nem todos os tipos de card.
+
+As entradas ainda marcadas em [`pt-BR.review.json`](../locales/pt-BR.review.json) preservam o motivo específico de cada dúvida e devem ser verificadas antes de considerar a revisão concluída.

@@ -250,5 +250,17 @@
   "sync.setup.leadWithPricing": {
     "review": true,
     "reason": "Conferir visualmente valores, planos e formatação monetária na tela de cadastro."
+  },
+  "sync.plan.storeEntryDescription": {
+    "review": true,
+    "reason": "Conferir no fluxo de planos a referência à criptografia de ponta a ponta e a apresentação dos níveis."
+  },
+  "sync.storage.fullWarning": {
+    "review": true,
+    "reason": "Conferir a clareza da distinção entre sincronização de texto e pausa de novas mídias ao atingir a cota."
+  },
+  "sync.account.signin.usePasskey": {
+    "review": true,
+    "reason": "Confirmar “chave de acesso” para passkey em conjunto com as demais telas de autenticação."
   }
 }

@@ -126,5 +126,17 @@
   "decks.icon.dropHint": {
     "review": true,
     "reason": "Verificar a leitura junto ao botão de escolher imagem e a explicação do recorte."
+  },
+  "decks.session.weekDotStudied": {
+    "review": true,
+    "reason": "O rótulo acessível recebe a abreviação de uma letra do dia; conferir se leitores de tela conseguem distinguir os dias com a interface atual."
+  },
+  "decks.detail.instructionsHelp": {
+    "review": true,
+    "reason": "Conferir o espaço disponível e a terminologia de critérios de avaliação de cada card."
+  },
+  "decks.detail.practiceAheadTitle": {
+    "review": true,
+    "reason": "Conferir se “atribui menos peso” descreve com clareza o efeito da revisão antecipada no FSRS."
   }
 }

@@ -150,5 +150,17 @@
   "decks.detail.knownAssumedTooltip": {
     "review": true,
     "reason": "Verificar no contexto da interface se fica claro que os cards são assumidos como conhecidos até um erro."
+  },
+  "decks.archive.factDueIfRestored": {
+    "review": true,
+    "reason": "O título curto “Revisar ao restaurar” identifica a contagem de cards a revisar caso o deck seja restaurado; conferir clareza no layout."
+  },
+  "decks.finder.footerEdgeNextPane": {
+    "review": true,
+    "reason": "Conferir visualmente a legenda dos atalhos de navegação entre painéis."
+  },
+  "decks.options.label.enableFuzz": {
+    "review": true,
+    "reason": "Confirmar “variação aleatória” para o ajuste de intervalos do FSRS."
   }
 }

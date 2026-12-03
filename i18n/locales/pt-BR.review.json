@@ -7,10 +7,6 @@
     "review": true,
     "reason": "A forma explicita que a ação afeta os cards da note e que dura até amanhã, mas excede o limite sugerido; conferir no menu móvel e desktop."
   },
-  "study.eyebrow.quickCheckTitle": {
-    "review": true,
-    "reason": "Confirmar se “avaliação de nível” descreve adequadamente placement neste contexto."
-  },
   "study.drill.backRelative": {
     "review": true,
     "reason": "Verificar na tela se “volta {when}” combina naturalmente com todos os valores de tempo relativo."
@@ -826,5 +822,9 @@
   "editor.tagInput.placeholder": {
     "review": true,
     "reason": "A forma com etiquetas e subetiquetas pode exceder a largura do campo; conferir na interface."
+  },
+  "editor.state.learning": {
+    "review": true,
+    "reason": "Termo alinhado ao glossário; verificar o espaço na tabela e na tela de memória."
   }
 }

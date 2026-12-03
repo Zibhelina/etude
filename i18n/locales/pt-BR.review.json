@@ -46,5 +46,17 @@
   "study.preview.scoreNa": {
     "review": true,
     "reason": "Confirmar se “avaliação própria” é clara para self graded no espaço disponível."
+  },
+  "desktop.page.remoteNotAnsweringDetail": {
+    "review": true,
+    "reason": "Verificar a clareza da escolha entre reabrir o servidor remoto e usar a coleção local."
+  },
+  "desktop.command.noteCheckout": {
+    "review": true,
+    "reason": "Confirmar se checkout é compreensível para quem instala o comando a partir do código-fonte."
+  },
+  "desktop.menu.role.pasteAndMatchStyle": {
+    "review": true,
+    "reason": "Comparar o termo com o nome usado pelo sistema operacional em português."
   }
 }

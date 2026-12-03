@@ -238,5 +238,17 @@
   "stats.activity.typingEmpty": {
     "review": true,
     "reason": "Conferir o plural de Canvas e o nome do painel de perguntas na interface."
+  },
+  "sync.unlock.newVaultOptionalLead": {
+    "review": true,
+    "reason": "Revisar a explicação de criptografia de ponta a ponta e a perda conjunta da senha e da chave no fluxo real."
+  },
+  "sync.password.removeDialogDescription": {
+    "review": true,
+    "reason": "Revisar no diálogo as consequências de remover a senha, incluindo a chave no servidor e a invalidação da chave de recuperação."
+  },
+  "sync.setup.leadWithPricing": {
+    "review": true,
+    "reason": "Conferir visualmente valores, planos e formatação monetária na tela de cadastro."
   }
 }

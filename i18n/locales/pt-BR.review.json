@@ -474,5 +474,21 @@
   "settings.shortcuts.pages.findReplace": {
     "review": true,
     "reason": "Conferir o rótulo da ação Todas e a preservação dos atalhos de teclado no contexto."
+  },
+  "settings.privacy.errorsDescription": {
+    "review": true,
+    "reason": "Revisar a descrição dos dados enviados nos relatórios de erros e a ausência de vínculo com a pessoa."
+  },
+  "settings.privacy.usageDescription": {
+    "review": true,
+    "reason": "Conferir a distinção entre contagens de uso, conteúdo e vínculo com a conta."
+  },
+  "settings.desktop.mcp.readOnlyHint": {
+    "review": true,
+    "reason": "Conferir a preservação de --read-only e mcp na ajuda para agentes."
+  },
+  "settings.shortcuts.vim.description": {
+    "review": true,
+    "reason": "Revisar a terminologia dos modos do Vim e as marcações de teclas."
   }
 }

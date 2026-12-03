@@ -54,15 +54,20 @@ export function DeckCounts({ d, note, className }: { d: DeckNode; note?: string;
         : tr("decks.common.empty")
       : null;
   return (
-    <span className={cn("flex min-w-0 items-center gap-x-3 overflow-hidden text-[13px] whitespace-nowrap text-muted-foreground tabular", className)}>
+    <span className={cn("flex min-w-0 items-center gap-x-2 overflow-hidden text-[13px] whitespace-nowrap text-muted-foreground tabular", className)}>
       {items.map((i) => (
-        <span key={i.kind} className={cn("inline-flex items-center gap-1 font-semibold", i.cls)} aria-label={tr(i.key, { n: fn(i.v) })}>
+        <span key={i.kind} className={cn("inline-flex shrink-0 items-center gap-1 font-semibold", i.cls)} aria-label={tr(i.key, { n: fn(i.v) })}>
           <Mark kind={i.kind} />
           {fn(i.v)}
         </span>
       ))}
-      {lead && <span>{lead}</span>}
-      {note && <span className="inline-flex min-w-0 items-center gap-3 truncate"><span aria-hidden className="text-muted-foreground/50">·</span>{note}</span>}
+      {lead && <span className="shrink-0">{lead}</span>}
+      {note && (
+        <span className="inline-flex min-w-0 items-center gap-2">
+          <span aria-hidden className="shrink-0 text-muted-foreground/50">·</span>
+          <span className="min-w-0 truncate">{note}</span>
+        </span>
+      )}
     </span>
   );
 }

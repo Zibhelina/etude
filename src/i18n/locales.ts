@@ -9,6 +9,15 @@ export const PLANNED_LOCALES = [
   "es",
   "fr",
   "de",
+  "it",
+  "nl",
+  "pl",
+  "ru",
+  "uk",
+  "tr",
+  "id",
+  "vi",
+  "hi",
   "ja",
   "ko",
   "zh-CN",
@@ -30,13 +39,22 @@ export interface LocaleInfo {
 export const LOCALE_INFO: readonly LocaleInfo[] = [
   { id: "en", nativeName: "English", englishName: "English", approved: true },
   { id: "pt-BR", nativeName: "Português (Brasil)", englishName: "Portuguese (Brazil)", approved: true },
-  { id: "es", nativeName: "Español", englishName: "Spanish", approved: false },
-  { id: "fr", nativeName: "Français", englishName: "French", approved: false },
-  { id: "de", nativeName: "Deutsch", englishName: "German", approved: false },
-  { id: "ja", nativeName: "日本語", englishName: "Japanese", approved: false },
-  { id: "ko", nativeName: "한국어", englishName: "Korean", approved: false },
-  { id: "zh-CN", nativeName: "简体中文", englishName: "Chinese (Simplified)", approved: false },
-  { id: "zh-TW", nativeName: "繁體中文", englishName: "Chinese (Traditional)", approved: false },
+  { id: "es", nativeName: "Español", englishName: "Spanish", approved: true },
+  { id: "fr", nativeName: "Français", englishName: "French", approved: true },
+  { id: "de", nativeName: "Deutsch", englishName: "German", approved: true },
+  { id: "it", nativeName: "Italiano", englishName: "Italian", approved: true },
+  { id: "nl", nativeName: "Nederlands", englishName: "Dutch", approved: true },
+  { id: "pl", nativeName: "Polski", englishName: "Polish", approved: true },
+  { id: "ru", nativeName: "Русский", englishName: "Russian", approved: true },
+  { id: "uk", nativeName: "Українська", englishName: "Ukrainian", approved: true },
+  { id: "tr", nativeName: "Türkçe", englishName: "Turkish", approved: true },
+  { id: "id", nativeName: "Bahasa Indonesia", englishName: "Indonesian", approved: true },
+  { id: "vi", nativeName: "Tiếng Việt", englishName: "Vietnamese", approved: true },
+  { id: "hi", nativeName: "हिन्दी", englishName: "Hindi", approved: true },
+  { id: "ja", nativeName: "日本語", englishName: "Japanese", approved: true },
+  { id: "ko", nativeName: "한국어", englishName: "Korean", approved: true },
+  { id: "zh-CN", nativeName: "简体中文", englishName: "Chinese (Simplified)", approved: true },
+  { id: "zh-TW", nativeName: "繁體中文", englishName: "Chinese (Traditional)", approved: true },
 ];
 
 export const APPROVED_LOCALES: readonly PlannedLocale[] = LOCALE_INFO.filter((l) => l.approved).map((l) => l.id);
@@ -99,6 +117,9 @@ function matchSingleTag(raw: string, allowed: Set<string>): LocaleId | null {
     if (allowed.has("pt-BR")) return "pt-BR";
     return null;
   }
+
+  // Legacy ISO 639-1 code for Indonesian (Android/Java)
+  if (lang === "in" && allowed.has("id")) return "id";
 
   // Direct language match (e.g. es-MX -> es, fr-CA -> fr, de-CH -> de, ja-JP -> ja, ko-KR -> ko, en-GB -> en)
   if (allowed.has(lang)) return lang as LocaleId;

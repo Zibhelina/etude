@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import {
+  APPROVED_LOCALES,
   PLANNED_LOCALES,
   PSEUDO_LOCALE,
   createTranslator,
@@ -107,9 +108,25 @@ describe("i18n locale resolution", () => {
     assert.equal(resolveLocale("pt_BR", all), "pt-BR");
     assert.equal(resolveLocale("fr-CA", all), "fr");
     assert.equal(resolveLocale("de-CH", all), "de");
+    assert.equal(resolveLocale("it-CH", all), "it");
+    assert.equal(resolveLocale("nl-BE", all), "nl");
+    assert.equal(resolveLocale("pl-PL", all), "pl");
+    assert.equal(resolveLocale("ru-RU", all), "ru");
+    assert.equal(resolveLocale("uk-UA", all), "uk");
+    assert.equal(resolveLocale("tr-TR", all), "tr");
+    assert.equal(resolveLocale("id-ID", all), "id");
+    assert.equal(resolveLocale("in-ID", all), "id");
+    assert.equal(resolveLocale("vi-VN", all), "vi");
+    assert.equal(resolveLocale("hi-IN", all), "hi");
     assert.equal(resolveLocale("ja-JP", all), "ja");
     assert.equal(resolveLocale("ko-KR", all), "ko");
     assert.equal(resolveLocale("sv-SE", all), "en");
+  });
+
+  it("ships a catalog file for every approved locale", () => {
+    for (const locale of APPROVED_LOCALES) {
+      assert.ok(existsSync(join(LOCALES_DIR, `${locale}.json`)), `missing catalog for approved locale ${locale}`);
+    }
   });
 
   it("picks the first matching language from a preference list and falls back to en", () => {
@@ -139,6 +156,17 @@ describe("i18n message formatting and plurals", () => {
     assert.deepEqual(requiredPluralCategories("ko"), ["other"]);
     assert.deepEqual(requiredPluralCategories("zh-CN"), ["other"]);
     assert.deepEqual(requiredPluralCategories("zh-TW"), ["other"]);
+    assert.deepEqual(requiredPluralCategories("id"), ["other"]);
+    assert.deepEqual(requiredPluralCategories("vi"), ["other"]);
+    assert.deepEqual(requiredPluralCategories("ru"), ["one", "few", "many", "other"]);
+    assert.deepEqual(requiredPluralCategories("pl"), ["one", "few", "many", "other"]);
+    assert.deepEqual(requiredPluralCategories("uk"), ["one", "few", "many", "other"]);
+
+    const ruEntry: MessageValue = { one: "{count} карточка", few: "{count} карточки", many: "{count} карточек", other: "{count} карточки" };
+    assert.equal(formatMessage(ruEntry, "ru", { count: 1 }), "1 карточка");
+    assert.equal(formatMessage(ruEntry, "ru", { count: 2 }), "2 карточки");
+    assert.equal(formatMessage(ruEntry, "ru", { count: 5 }), "5 карточек");
+    assert.equal(formatMessage(ruEntry, "ru", { count: 21 }), "21 карточка");
 
     const withZero: MessageValue = { zero: "No cards", one: "1 card", other: "{count} cards" };
     assert.equal(formatMessage(withZero, "en", { count: 0 }), "No cards");

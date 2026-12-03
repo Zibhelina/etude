@@ -23,7 +23,7 @@ import { useMinimiFace } from "@/lib/minimi-face";
 import { setFunMode, useFunMode } from "@/lib/fun";
 import { playSound, setSounds, useSounds } from "@/lib/sounds";
 import { APP_ZOOM_MAX, APP_ZOOM_MIN, APP_ZOOM_PRESETS, stepAppZoom, useAppZoom } from "@/lib/app-zoom";
-import { PSEUDO_LOCALE, fmtNumber, useI18n, type LocalePreference, type TranslateFn } from "@/lib/i18n";
+import { PSEUDO_LOCALE, fmtFixedPercent, fmtNumber, useI18n, type LocalePreference, type TranslateFn } from "@/lib/i18n";
 import { setMinimiHidden, useMinimiHidden } from "@/lib/minimi-hidden";
 import { ThemeMiniature, ThemeSample, ThemeSwatches } from "@/components/settings-theme-preview";
 import { api } from "@/lib/api";
@@ -635,7 +635,7 @@ function ZoomBlock() {
               <Minus className="size-3.5" />
             </Button>
             <span data-app-zoom-value className="min-w-[3.25rem] text-center text-xs font-medium tabular-nums">
-              {pct}%
+              {fmtFixedPercent(pct / 100, 0)}
             </span>
             <Button
               type="button"
@@ -663,7 +663,7 @@ function ZoomBlock() {
         />
         <div className="flex flex-wrap gap-1.5">
           {APP_ZOOM_PRESETS.map((p) => {
-            const label = `${Math.round(p * 100)}%`;
+            const label = fmtFixedPercent(p, 0);
             const active = Math.abs(zoom - p) < 0.005;
             return (
               <button

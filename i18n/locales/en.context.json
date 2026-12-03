@@ -2271,7 +2271,7 @@
     "description": "Tooltip body line showing average predicted recall at the hovered point on the forgetting curve.",
     "kind": "tooltip",
     "vars": {
-      "pct": "Average recall percentage with one decimal digit without the % sign (e.g. 84.3)"
+      "pct": "Formatted percentage, including its percent sign"
     }
   },
   "stats.weak.question": {
@@ -16369,7 +16369,7 @@
     "description": "Tooltip and accessible label on the context-usage ring when the context window percentage is known.",
     "kind": "tooltip",
     "vars": {
-      "pct": "Formatted integer percentage of context window used"
+      "pct": "Formatted percentage, including its percent sign"
     }
   },
   "agent.context.tokensHint": {

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Markdown } from "@/components/markdown";
 import { RATING_LABEL, type ItemDetail } from "@/lib/api";
 import { EtudeImg } from "@/lib/local-url";
-import { fmtDateTime, fmtNumber, t, useI18n } from "@/lib/i18n";
+import { fmtDateTime, fmtFixedPercent, fmtNumber, t, useI18n } from "@/lib/i18n";
 import { renderRich } from "@/components/type-editor/starter";
 import { useNarrow } from "@/lib/device";
 import { cn } from "@/lib/utils";
@@ -54,7 +54,7 @@ export function untilWords(iso: string, from = Date.now()): string {
   return daysWords(ms / DAY);
 }
 const agoWords = (d: number) => (d < 1 ? t("editor.time.today") : d < 2 ? t("editor.time.yesterday") : t("editor.time.ago", { duration: daysWords(d) }));
-const pct = (r: number) => `${Math.round(r * 100)}%`;
+const pct = (r: number) => fmtFixedPercent(r, 0);
 
 function Big({ value, label, tone, small }: { value: React.ReactNode; label: React.ReactNode; tone?: string; small?: boolean }) {
   return (
@@ -102,7 +102,7 @@ function Curve({ S, d, elapsed, interval, R, late, compact }: { S: number; d: nu
       {grid.map((r) => (
         <g key={r}>
           <line x1="0" x2={W} y1={py(r)} y2={py(r)} stroke="var(--border)" />
-          <text x="-8" y={py(r) + 4} textAnchor="end" fill="var(--muted-foreground)">{Math.round(r * 100)}%</text>
+          <text x="-8" y={py(r) + 4} textAnchor="end" fill="var(--muted-foreground)">{fmtFixedPercent(r, 0)}</text>
         </g>
       ))}
       <line x1="0" x2={W} y1={py(rDue)} y2={py(rDue)} stroke="var(--ring)" strokeDasharray="4 5" strokeWidth="1.3" />
@@ -261,7 +261,7 @@ export function HistoryPanel({ item }: { item: ItemDetail }) {
             <div className="col-span-2 min-w-0 py-2.5">
               <div className="flex flex-wrap items-center gap-x-2 text-[13px]">
                 <span className="font-semibold" style={{ color: VERDICT_COLOR[e.a.grade.verdict] }}>
-                  {verdictText(e.a.grade.verdict)}{e.a.grade.score != null && e.a.grade.verdict === "partial" ? ` ${Math.round(e.a.grade.score * 100)}%` : ""}
+                  {verdictText(e.a.grade.verdict)}{e.a.grade.score != null && e.a.grade.verdict === "partial" ? ` ${fmtFixedPercent(e.a.grade.score, 0)}` : ""}
                 </span>
                 <span className="text-muted-foreground">{t("editor.history.answer")}{e.a.practice ? ` · ${t("editor.history.practice")}` : ""}{e.a.grade.grader.model ? ` · ${e.a.grade.grader.model}` : ""}</span>
               </div>

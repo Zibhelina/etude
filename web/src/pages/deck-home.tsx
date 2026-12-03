@@ -13,7 +13,7 @@ import { navigate } from "@/lib/router";
 import { pageScheme, THEME_EVENT, useScheme } from "@/lib/theme";
 import { etudeFetch, isLocal } from "@/lib/transport";
 import { safeDecodeURIComponent } from "@/lib/http";
-import { fmtNumber, t, useI18n } from "@/lib/i18n";
+import { fmtFixedPercent, fmtNumber, t, useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 const enc = encodeURIComponent;
@@ -44,7 +44,7 @@ function progressBadge(c: DeckHomeData["cards"][number]): string {
     if (typeof p.stars === "number") return `${"★".repeat(Math.min(5, Math.max(0, Math.round(p.stars))))}`;
     if (typeof p.box === "number") return t("decks.home.boxBadge", { n: fmtNumber(p.box) });
     if (typeof p.level === "number") return t("decks.home.levelBadge", { n: fmtNumber(p.level) });
-    if (typeof p.pct === "number") return `${Math.round(p.pct)}%`;
+    if (typeof p.pct === "number") return fmtFixedPercent(p.pct / 100, 0);
   }
   if (c.state === 0) return t("decks.common.stateNew");
   if (c.reps > 0) return `${fmtNumber(c.reps)}×`;

@@ -17,7 +17,7 @@ import { chartSpec, isLocalPath, localFileLinks, PALETTE, richSegments, type Seg
 
 export { richSegments };
 import { cn } from "@/lib/utils";
-import { currentLocale, fmtNumber as formatNumber, useI18n } from "@/lib/i18n";
+import { currentLocale, fmtFixedPercent, fmtNumber as formatNumber, useI18n } from "@/lib/i18n";
 
 /** Where the reply is: its chat (for files it names) and how a widget talks back. */
 export interface RichHost {
@@ -584,7 +584,7 @@ function Chart({ body }: { body: string }) {
         {type === "donut" && (
           <>
             <text x={cx} y={cy - 5} textAnchor="middle" dominantBaseline="central" className="achat-chart-big">
-              {hover != null ? `${Math.round((data[hover] / roundTotal) * 100)}%` : short(roundTotal)}
+              {hover != null ? fmtFixedPercent(data[hover] / roundTotal, 0) : short(roundTotal)}
             </text>
             <text x={cx} y={cy + 14} textAnchor="middle" dominantBaseline="central" className="achat-chart-big-sub">
               {centerSub}
@@ -893,7 +893,7 @@ function Chart({ body }: { body: string }) {
                 <li key={i} className={cn(hover != null && hover !== i && "is-off")} onPointerEnter={() => setHover(i)} onPointerLeave={() => setHover(null)}>
                   <i style={{ background: colors[i] }} />
                   <span className="truncate">{name || t("agent.rich.chartSeriesFallback", { n: fmtNumber(i + 1) })}</span>
-                  <b>{fmt(val)} · {pct}%</b>
+                  <b>{fmt(val)} · {fmtFixedPercent(pct / 100, 0)}</b>
                 </li>
               );
             })}

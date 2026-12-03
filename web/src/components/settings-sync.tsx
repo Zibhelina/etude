@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { fmtDate, fmtDateTime, fmtNumber, fmtUsd, localizedStoreSafeMessage, t as translate, translateApiError, useI18n } from "@/lib/i18n";
+import { fmtDate, fmtDateTime, fmtFixedPercent, fmtNumber, fmtUsd, localizedStoreSafeMessage, t as translate, translateApiError, useI18n } from "@/lib/i18n";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Block, Field, Section } from "@/components/settings-ui";
@@ -1787,7 +1787,7 @@ function ProgressRow({ p, label, media = false }: { p: SyncProgress; label?: str
       {/* Two lines that never wrap, the second kept even when empty, so the box keeps its height as the numbers change. */}
       <span className="flex min-w-0 gap-1 text-muted-foreground">
         <span className="truncate" title={phrase}>{phrase}</span>
-        {pct !== null && <span className="shrink-0 tabular-nums">{pct}%</span>}
+        {pct !== null && <span className="shrink-0 tabular-nums">{fmtFixedPercent(pct / 100, 0)}</span>}
       </span>
       <span className="truncate tabular-nums text-muted-foreground">{[detail, rate].filter(Boolean).join(" · ") || "\u00a0"}</span>
     </div>

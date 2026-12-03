@@ -8,7 +8,7 @@ import { Download, Flag, Loader2, MessageCircle, MoreHorizontal, Pencil, ThumbsD
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { fmtDateTime, t, useI18n } from "@/lib/i18n";
+import { fmtDateTime, fmtFixedPercent, t, useI18n } from "@/lib/i18n";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ago, compact, social, type EntryCounts, type EntryStats, type MarketComment } from "@/lib/market-social";
@@ -39,7 +39,7 @@ export function useEntryStats(k: string) {
 /** Share of likes among votes, as the App Store shows a rating: "92%" over "1.2k votes". */
 export function approval(s: EntryCounts | null | undefined): string | null {
   const n = (s?.likes ?? 0) + (s?.dislikes ?? 0);
-  return n ? `${Math.round(((s!.likes) / n) * 100)}%` : null;
+  return n ? fmtFixedPercent(s!.likes / n, 0) : null;
 }
 
 /** 👍 / 👎 with their counts. Pressing your vote again takes it back. */

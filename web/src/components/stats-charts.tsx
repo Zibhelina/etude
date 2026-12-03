@@ -138,7 +138,7 @@ export function Gauge({ value, target }: { value: number; target: number }) {
           <text x={T} y={y - 20} textAnchor="middle" className="lab">{t("stats.chart.target")}</text>
           {[0.5, 0.6, 0.7, 0.8, 0.9, 1].map((v) => (
             <text key={v} x={v === 0.5 ? x(v) - 6 : v === 1 ? x(v) + 6 : x(v)} y={h - 2} textAnchor={v === 0.5 ? "start" : v === 1 ? "end" : "middle"} className={Math.abs(v - target) < 0.001 ? "lab" : ""}>
-              {Math.round(v * 100)}%
+              {fmtFixedPercent(v, 0)}
             </text>
           ))}
         </svg>

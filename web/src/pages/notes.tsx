@@ -8,7 +8,7 @@ import { ChevronRight, Code2, FileCode2, FilePlus2, FolderInput, FolderPlus, Gra
 import type { NoteLinkOptions, PageRef } from "@/editor/note-link";
 import { isLocal } from "@/lib/transport";
 import { jsonFetch } from "@/lib/http";
-import { fmtNumber, t as tr, useI18n } from "@/lib/i18n";
+import { fmtFixedPercent, fmtNumber, t as tr, useI18n } from "@/lib/i18n";
 import { NoteSaver, type SaveHooks as SaverHooks, type SaveState } from "@/lib/note-saver";
 import { api, ApiError, isFsId, type FolderStamps, type ViewTarget, type ViewCommand, type CanvasScene, type KanbanBoard, type Note, type NoteDoc, type NoteLook, type NoteSummary } from "@/lib/api";
 import { navigate } from "@/lib/router";
@@ -549,7 +549,7 @@ function NotePane({ pane, noteId, ctx, focused, zoom, strip, plus }: {
         >
           {pill && !(shown && shown.kind === "pdf") && !(shown && shown.kind === "canvas") && (
             <button key={zoom} type="button" className="pane-zoom-pill" onClick={() => ctx.zoom(pane, 0)} title={`${tr("notes.pane.resetZoomTooltip")} (Ctrl 0)`}>
-              {Math.round(zoom * 100)}%
+              {fmtFixedPercent(zoom, 0)}
             </button>
           )}
           {isScreenTab(noteId) ? (

@@ -19,7 +19,7 @@ import { PhoneBrowseNav } from "@/components/phone-shell";
 import { cn } from "@/lib/utils";
 import { track } from "@/lib/telemetry";
 import { useScreenLines } from "@/lib/screen";
-import { fmtDateTime, fmtNumber, useI18n } from "@/lib/i18n";
+import { fmtDateTime, fmtFixedPercent, fmtNumber, useI18n } from "@/lib/i18n";
 
 const PAGE = 200;
 /** iPad widths, landscape included, and narrower desktop windows (phones have their own Browse). */
@@ -175,7 +175,7 @@ function TableRow({ r, typeName, icon, words, active, checked, selecting, dirty,
       {cols.has("type") && <td className={cn(td, "text-[13.5px] text-muted-foreground")} title={typeName}>{typeName}{r.faces > 1 && <span className="text-muted-foreground/60"> · {r.faces}</span>}</td>}
       <td className={td}><State r={r} /></td>
       {cols.has("every") && <td className={cn(td, "text-right text-[13.5px] text-muted-foreground tabular")}>{r.interval != null && r.interval > 0 ? daysWords(r.interval) : none}</td>}
-      <td className={cn(td, "text-right text-[13.5px] tabular")}>{R != null && r.state !== 0 ? <span className={cn("font-semibold", R < 0.85 ? "text-hard" : "text-foreground")}>{Math.round(R * 100)}%</span> : none}</td>
+      <td className={cn(td, "text-right text-[13.5px] tabular")}>{R != null && r.state !== 0 ? <span className={cn("font-semibold", R < 0.85 ? "text-hard" : "text-foreground")}>{fmtFixedPercent(R, 0)}</span> : none}</td>
       {cols.has("missed") && <td className={cn(td, "text-right text-[13.5px] tabular", r.lapses >= 2 ? "font-semibold text-learn" : r.lapses ? "text-foreground" : "text-muted-foreground/50")}>{r.lapses}</td>}
       {cols.has("edited") && <td className={cn(td, "text-right text-[13px] text-muted-foreground tabular")} title={fmtDateTime(r.updated)}>{r.updated ? relative(r.updated) : ""}</td>}
     </tr>

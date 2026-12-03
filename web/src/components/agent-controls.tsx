@@ -6,7 +6,7 @@ import { Check, ChevronDown, ChevronRight, Pencil, RotateCw, Settings2, Shield, 
 import { toast } from "sonner";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
-import { currentLocale, fmtDate, fmtNumber, fmtTime, t, useI18n } from "@/lib/i18n";
+import { currentLocale, fmtDate, fmtFixedPercent, fmtNumber, fmtTime, t, useI18n } from "@/lib/i18n";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { permissionStore, type ChatControl, type ContextUse, type Permission } from "@/lib/agent";
 import { cn } from "@/lib/utils";
@@ -239,7 +239,7 @@ export function ContextRing({ usage, facts, extra, onPick, onRename, onDelete, o
   const C = 2 * Math.PI * R;
   const hint = usage
     ? pct != null
-      ? t("agent.context.pctHint", { pct: fmtNumber(pct) })
+      ? t("agent.context.pctHint", { pct: fmtFixedPercent(pct / 100, 0) })
       : t("agent.context.tokensHint", { count: usage.used, tokens: tokens(usage.used) })
     : t("agent.context.thisChat");
   return (
@@ -261,7 +261,7 @@ export function ContextRing({ usage, facts, extra, onPick, onRename, onDelete, o
         <h4 className="achat-h">{t("agent.context.heading")}</h4>
         {usage ? (
           <>
-            <Row k={usage.size ? t("agent.context.usedOfTotal", { used: tokens(usage.used), total: tokens(usage.size) }) : t("agent.context.inWindow")}>{pct != null ? `${pct}%` : t("agent.context.tokensCount", { count: usage.used, tokens: tokens(usage.used) })}</Row>
+            <Row k={usage.size ? t("agent.context.usedOfTotal", { used: tokens(usage.used), total: tokens(usage.size) }) : t("agent.context.inWindow")}>{pct != null ? fmtFixedPercent(pct / 100, 0) : t("agent.context.tokensCount", { count: usage.used, tokens: tokens(usage.used) })}</Row>
             {frac != null && (
               <div className="mt-1.5 mb-1 h-2 overflow-hidden rounded-full bg-[color-mix(in_oklab,var(--muted-foreground)_22%,transparent)]">
                 <div className="h-full rounded-full" style={{ width: `${Math.max(1.5, frac * 100)}%`, background: tone }} />

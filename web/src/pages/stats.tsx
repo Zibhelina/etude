@@ -416,7 +416,7 @@ function FsrsBody({ stats: s, d, deck }: { stats: Stats; d: D; deck?: string }) 
         <div className="min-w-0 max-md:stats-card max-md:rounded-[18px] max-md:px-4 max-md:pt-[18px] max-md:pb-4">
           <Q aside={early ? <span className="text-xs font-semibold">{t("stats.memory.earlyEstimate")}</span> : undefined}>{t("stats.memory.question")}</Q>
           <A className="mb-1.5">
-            {rich(early ? t("stats.memory.rememberEarly", { pct: `${Math.round(recall * 20) * 5}%` }) : t("stats.memory.remember", { pct: pct(recall) }))}{" "}
+            {rich(early ? t("stats.memory.rememberEarly", { pct: fmtFixedPercent(Math.round(recall * 20) / 20, 0) }) : t("stats.memory.remember", { pct: pct(recall) }))}{" "}
             {recall >= target - 0.005
               ? t("stats.memory.aboveTarget", { target: Math.round(target * 100) })
               : rich(t("stats.memory.belowTarget", { count: Math.max(1, under), n: num(Math.max(1, under)), target: Math.round(target * 100) }), {
@@ -1126,7 +1126,7 @@ function Skills({ deck }: { deck: string }) {
     api.skills(deck).then(setSummary, () => setSummary(null));
   }, [deck]);
   if (!summary?.adaptive) return null;
-  const p = (x: number | null) => (x == null ? "–" : `${Math.round(x * 100)}%`);
+  const p = (x: number | null) => (x == null ? "–" : fmtFixedPercent(x, 0));
   return (
     <Section
       q={t("stats.skills.question")}

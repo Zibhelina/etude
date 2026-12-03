@@ -20,7 +20,7 @@ import { useHoliday, useHolidayArt } from "@/lib/holiday";
 import { MinimiClips, ProfileClips, clipsOk } from "@/components/minimi-clips";
 import { EtudeImg } from "@/lib/local-url";
 import { mediaUrl, type ProfileView } from "@/lib/agent-profiles";
-import { useI18n } from "@/lib/i18n";
+import { fmtFixedPercent, useI18n } from "@/lib/i18n";
 
 const W = 84;
 const H = 124;
@@ -368,7 +368,7 @@ export function MinimiCorner({ onOpen, shortcut, rightOffset = "0px", talking = 
         <>
           <span aria-hidden className="minimi-frame pointer-events-none absolute inset-0 rounded-xl" />
           <span role="slider" aria-label={t("agent.minimi.sizeSliderAria", { name })} aria-valuemin={MIN_S * 100} aria-valuemax={MAX_S * 100} aria-valuenow={Math.round(size * 100)} tabIndex={-1} onPointerDown={onGripDown} className="minimi-grip absolute" />
-          <span className="minimi-size pointer-events-none absolute left-1/2 rounded-full bg-popover px-2 py-0.5 text-[11.5px] font-medium whitespace-nowrap text-popover-foreground tabular-nums shadow-sm ring-1 ring-border">{Math.round(size * 100)}%</span>
+          <span className="minimi-size pointer-events-none absolute left-1/2 rounded-full bg-popover px-2 py-0.5 text-[11.5px] font-medium whitespace-nowrap text-popover-foreground tabular-nums shadow-sm ring-1 ring-border">{fmtFixedPercent(size, 0)}</span>
         </>
       )}
       {!body && faces.node}

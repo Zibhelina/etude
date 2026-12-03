@@ -551,7 +551,7 @@
     "one": "In {n} day",
     "other": "In {n} days"
   },
-  "stats.curve.avgRecall": "{pct}% average recall",
+  "stats.curve.avgRecall": "{pct} average recall",
   "stats.weak.question": "Where are you weak?",
   "stats.weak.tooEarly": "Too early to say.",
   "stats.weak.earlyFoot": "Weak spots need a few days of answers per deck. Check back around <b>{date}</b>.",
@@ -3885,7 +3885,7 @@
   },
   "agent.time.hoursMinutes": "{hours} h {minutes} min",
   "agent.time.todayAgo": "{time} · {elapsed} ago",
-  "agent.context.pctHint": "{pct}% of the context window",
+  "agent.context.pctHint": "{pct} of the context window",
   "agent.context.tokensHint": {
     "one": "{tokens} tokens in context",
     "other": "{tokens} tokens in context"

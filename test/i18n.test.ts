@@ -152,6 +152,7 @@ describe("i18n formatters", () => {
     assert.equal(formatFixed("en-XA", 1234.5, 2), "1234.50");
     assert.equal(formatFixed("pt-BR", 1234.5, 2), "1234,50");
     assert.equal(formatFixedPercent("en", 0.125, 1), "12.5%");
+    assert.equal(formatFixedPercent("fr", 0.125, 1), new Intl.NumberFormat("fr", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false }).format(0.125));
     assert.match(formatFixedPercent("pt-BR", 0.125, 1), /12,5\s*%/);
     assert.equal(formatUsd("en", 5, 0), "US$5");
     assert.equal(formatUsd("en-XA", 0.05, 2, "$"), "$0.05");
@@ -192,6 +193,12 @@ describe("i18n catalog integrity", () => {
   }>(RULES_PATH);
 
   const enKeys = Object.keys(en);
+
+  it("keeps English percentage labels while allowing locale-specific placement", () => {
+    const translate = createTranslator({ locale: "en", catalog: en });
+    assert.equal(translate("stats.curve.avgRecall", { pct: formatFixedPercent("en", 0.925, 1) }), "92.5% average recall");
+    assert.equal(translate("agent.context.pctHint", { pct: formatFixedPercent("en", 0.5, 0) }), "50% of the context window");
+  });
 
   it("keeps the English credit pack price wording while allowing the currency to move", () => {
     const translate = createTranslator({ locale: "en", catalog: en });

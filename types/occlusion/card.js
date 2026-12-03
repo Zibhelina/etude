@@ -67,10 +67,11 @@ const apply = () => {
   canvas.style.transform = `translate(${tx}px, ${ty}px) scale(${z})`;
   canvas.style.setProperty("--z", z);
   stage.classList.toggle("is-zoomed", z > 1.001);
-  pct.textContent = `${Math.round(z * 100)}%`;
+  pct.textContent = new Intl.NumberFormat(etude.locale === "en-XA" ? "en" : etude.locale, { style: "percent", maximumFractionDigits: 0 }).format(z);
   etude.$('.io-zoom[data-z="out"]').disabled = z <= 1.001;
   etude.$('.io-zoom[data-z="in"]').disabled = z >= MAX_Z - 0.001;
 };
+etude.onLocale(apply);
 const zoomAt = (nz, px, py) => {
   nz = Math.min(MAX_Z, Math.max(1, nz));
   tx = px - (px - tx) * (nz / z);

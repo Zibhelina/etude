@@ -77,10 +77,14 @@ try {
     await page.waitForTimeout(300);
     assert.match(await stage.getAttribute("data-msg") ?? "", /^\[/, "image error starts in en-XA");
     if (card.type === "labelled") await label.fill("unsaved answer");
+    await page.locator("iframe").first().evaluate((iframe: HTMLIFrameElement) => iframe.contentWindow!.postMessage({ etude: 1, type: "locale", locale: "fr", strings: {} }, "*"));
+    await page.waitForTimeout(200);
+    assert.equal(await frame.locator(".io-pct").textContent(), new Intl.NumberFormat("fr", { style: "percent", maximumFractionDigits: 0 }).format(1), "zoom uses locale-specific percent spacing");
     await page.evaluate(async () => { const path = "/src/lib/i18n.tsx"; (await import(path)).setLocalePref("en"); });
     await page.waitForTimeout(200);
     assert.match(await displayed() ?? "", card.type === "labelled" ? /Name the 2 highlighted boxes/ : /Name the highlighted parts to yourself/);
     assert.equal(await stage.getAttribute("data-msg"), "The image couldn't be loaded.");
+    assert.equal(await frame.locator(".io-pct").textContent(), "100%", "English zoom display remains unchanged");
     if (card.type === "labelled") assert.equal(await label.inputValue(), "unsaved answer");
     if (card.type === "unlabelled") {
       await page.locator("iframe").first().evaluate((iframe: HTMLIFrameElement) => iframe.contentWindow!.postMessage({ etude: 1, type: "result", result: { grade: { score: null }, key: { answers: [], labels: {} } } }, "*"));

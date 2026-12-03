@@ -83,7 +83,7 @@ export function ForgettingCurve({ curve, target, height = 210, maxT = 60 }: { cu
           {yt.map((v) => (
             <g key={v}>
               <line x1={pl} x2={W - pr} y1={Y(v)} y2={Y(v)} stroke="var(--border)" />
-              <text x={pl - 8} y={Y(v) + 4} textAnchor="end">{Math.round(v * 100)}%</text>
+              <text x={pl - 8} y={Y(v) + 4} textAnchor="end">{fmtFixedPercent(v, 0)}</text>
             </g>
           ))}
           <line x1={pl} x2={W - pr} y1={Y(target)} y2={Y(target)} stroke="var(--good)" strokeWidth={1.5} strokeDasharray="5 4" />
@@ -103,7 +103,7 @@ export function ForgettingCurve({ curve, target, height = 210, maxT = 60 }: { cu
           {p30 && (
             <g>
               <circle cx={X(30)} cy={Y(p30.recall)} r={4} fill={recallFill(p30.recall, target)} />
-              <text x={X(30) + 8} y={Y(p30.recall) - 9} className="lab">{Math.round(p30.recall * 100)}%</text>
+              <text x={X(30) + 8} y={Y(p30.recall) - 9} className="lab">{fmtFixedPercent(p30.recall, 0)}</text>
             </g>
           )}
           {hp && (
@@ -116,7 +116,7 @@ export function ForgettingCurve({ curve, target, height = 210, maxT = 60 }: { cu
       ) : (
         <div style={{ height: h }} />
       )}
-      {hp && <ChartTip tip={{ x: X(hp.days), y: Y(hp.recall), lines: [hp.days === 0 ? t("stats.curve.now") : t("stats.curve.inDays", { count: hp.days, n: fmtNumber(hp.days) }), t("stats.curve.avgRecall", { pct: fmtFixed(hp.recall * 100, 1) })] }} width={W} />}
+      {hp && <ChartTip tip={{ x: X(hp.days), y: Y(hp.recall), lines: [hp.days === 0 ? t("stats.curve.now") : t("stats.curve.inDays", { count: hp.days, n: fmtNumber(hp.days) }), t("stats.curve.avgRecall", { pct: fmtFixedPercent(hp.recall, 1) })] }} width={W} />}
     </div>
   );
 }

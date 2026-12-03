@@ -9,7 +9,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { api } from "@/lib/api";
 import { EtudeImg } from "@/lib/local-url";
 import { cssZoom } from "@/lib/pane-zoom";
-import { useI18n } from "@/lib/i18n";
+import { fmtFixedPercent, useI18n } from "@/lib/i18n";
 import { renderRich } from "@/components/type-editor/starter";
 import { cn } from "@/lib/utils";
 
@@ -512,7 +512,7 @@ export function OcclusionEditor({ image, boxes: propBoxes, mode, onChange, onPen
         <Tip label={t("editor.occlusion.deleteTip")}><Button type="button" size="icon-sm" variant="ghost" disabled={!sel.length} onClick={remove} aria-label={t("editor.occlusion.deleteBoxAria")}><Trash2 /></Button></Tip>
         <span className="mx-1 hidden h-5 w-px bg-border sm:block" />
         <Tip label={t("editor.occlusion.zoomOutTip")}><Button type="button" size="icon-sm" variant="ghost" disabled={z <= 1} onClick={() => zoomAt(z / 1.4, size.W / 2, size.H / 2)} aria-label={t("editor.occlusion.zoomOutAria")}><ZoomOut /></Button></Tip>
-        <button type="button" className="h-8 min-w-12 rounded-md px-1 text-xs tabular text-muted-foreground hover:text-foreground" onClick={() => setView({ z: 1, tx: 0, ty: 0 })} title={t("editor.occlusion.fitTip")}>{Math.round(z * 100)}%</button>
+        <button type="button" className="h-8 min-w-12 rounded-md px-1 text-xs tabular text-muted-foreground hover:text-foreground" onClick={() => setView({ z: 1, tx: 0, ty: 0 })} title={t("editor.occlusion.fitTip")}>{fmtFixedPercent(z, 0)}</button>
         <Tip label={t("editor.occlusion.zoomInTip")}><Button type="button" size="icon-sm" variant="ghost" disabled={z >= MAX_Z} onClick={() => zoomAt(z * 1.4, size.W / 2, size.H / 2)} aria-label={t("editor.occlusion.zoomInAria")}><ZoomIn /></Button></Tip>
         <Tip label={t("editor.occlusion.fitImageTip")}><Button type="button" size="icon-sm" variant="ghost" className="hidden sm:inline-flex" disabled={z <= 1} onClick={() => setView({ z: 1, tx: 0, ty: 0 })} aria-label={t("editor.occlusion.fitAria")}><Maximize /></Button></Tip>
         <div className="flex-1" />

@@ -153,7 +153,7 @@
   },
   "sync.storage.fullWarning": {
     "review": true,
-    "reason": "Conferir a clareza da distinção entre sincronização de texto e pausa de novas mídias ao atingir a cota."
+    "reason": "O português informa a margem limitada para eventos; o original promete sincronização contínua, mas eventos também param quando a margem se esgota ou não existe. Revisar o original."
   },
   "sync.account.signin.usePasskey": {
     "review": true,
@@ -622,5 +622,9 @@
   "editor.typeDetail.checkedBy.script": {
     "review": true,
     "reason": "A descrição geral do avaliador por script também aparece para oclusão sem rótulo, que usa autoavaliação. Revisar como a tela apresenta essa exceção no original."
+  },
+  "sync.storage.nearFullWarning": {
+    "review": true,
+    "reason": "O alerta aparece a partir de 80%, inclusive no limite; o original diz acima de 80% e promete sincronização contínua após a cota, embora a margem seja limitada ou inexistente. Revisar o original."
   }
 }

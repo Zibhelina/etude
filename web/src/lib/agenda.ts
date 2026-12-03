@@ -30,6 +30,10 @@ export function groupAgenda<T extends { kind: "exam" | "task"; date: string; at?
 export function agendaDay(date: string, today: string, locale = "en-US"): string {
   const d = local(date);
   const tag = locale === "en-XA" ? "en-US" : locale;
+  const includeYear = date.slice(0, 4) !== today.slice(0, 4);
+  if (!/^en(?:-|$)/i.test(tag)) {
+    return new Intl.DateTimeFormat(tag, { weekday: "short", day: "numeric", month: "short", ...(includeYear ? { year: "numeric" } : {}) }).format(d);
+  }
   const part = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(tag, o).format(d);
-  return `${part({ weekday: "short" })} ${d.getDate()} ${part({ month: "short" })}${date.slice(0, 4) === today.slice(0, 4) ? "" : ` ${d.getFullYear()}`}`;
+  return `${part({ weekday: "short" })} ${d.getDate()} ${part({ month: "short" })}${includeYear ? ` ${d.getFullYear()}` : ""}`;
 }

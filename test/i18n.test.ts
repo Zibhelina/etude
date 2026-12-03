@@ -7,6 +7,7 @@ import {
   PLANNED_LOCALES,
   PSEUDO_LOCALE,
   createTranslator,
+  cardFallbackLocales,
   extractVariables,
   formatCurrency,
   formatDate,
@@ -113,6 +114,16 @@ describe("i18n message formatting and plurals", () => {
     const t = createTranslator({ locale: "pt-BR", catalog: pt, fallbackCatalog: en });
     assert.equal(t("a.one", { name: "Ana" }), "Olá Ana");
     assert.equal(t("a.two"), "Fallback");
+  });
+
+  it("uses English plural rules for missing translations while keeping translated rules", () => {
+    const en: MessageCatalog = { "card.count": { one: "{count} card", other: "{count} cards" }, "card.other": { one: "one", other: "many" } };
+    const pt: MessageCatalog = { "card.other": { one: "um", other: "vários" } };
+    const t = createTranslator({ locale: "pt-BR", catalog: pt, fallbackCatalog: en });
+    assert.equal(t("card.count", { count: 0 }), "0 cards");
+    assert.equal(t("card.count", { count: 1 }), "1 card");
+    assert.equal(t("card.other", { count: 0 }), "um");
+    assert.deepEqual(cardFallbackLocales(pt, en), { "card.count": "en" });
   });
 
   it("pseudolocalizes with brackets, accents and length padding while preserving placeholders and tags", () => {

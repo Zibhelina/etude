@@ -104,6 +104,7 @@ function createApi(init, assets = { type: "", files: {} }) {
   let midiInputs = [];
   let currentLocale = typeof init.locale === "string" && init.locale ? init.locale : "en";
   let cardStrings = init.strings && typeof init.strings === "object" ? init.strings : {};
+  let stringLocales = init.stringLocales && typeof init.stringLocales === "object" ? init.stringLocales : {};
   const pendingRecords = new Map();
   let recordSeq = 0;
   let submitted = false;
@@ -122,14 +123,15 @@ function createApi(init, assets = { type: "", files: {} }) {
       const params = hasFallback ? maybeParams : fallbackOrParams;
       const entry = cardStrings?.[key];
       if (entry !== undefined) {
-        const formatted = formatCardString(entry, currentLocale, params);
+        const formatted = formatCardString(entry, stringLocales[key] || currentLocale, params);
         if (formatted != null) return formatted;
       }
       return formatCardString(fallback, currentLocale, params) ?? fallback;
     },
-    _locale(locale, strings) {
+    _locale(locale, strings, locales) {
       if (typeof locale === "string" && locale) currentLocale = locale;
       if (strings && typeof strings === "object") cardStrings = strings;
+      stringLocales = locales && typeof locales === "object" ? locales : {};
       document.documentElement.lang = currentLocale === "en-XA" ? "en" : currentLocale;
       applyCardI18n(api.root, api.t);
       for (const fn of localeHandlers) fn(currentLocale);
@@ -778,7 +780,7 @@ export function boot(main, templateHtml, assets) {
     else if (msg.type === "result") api?._result(msg.result, { morph: msg.morph });
     else if (msg.type === "snapshot") send("snapshot", { req: msg.req, leaves: api && api.morph !== false && !motionReduced() ? serializeLeaves(morphLeaves(api.root)) : null });
     else if (msg.type === "theme") applyTheme(msg.theme);
-    else if (msg.type === "locale") api?._locale(msg.locale, msg.strings);
+    else if (msg.type === "locale") api?._locale(msg.locale, msg.strings, msg.stringLocales);
     else if (msg.type === "screen") api?._screen(msg.height);
     else if (msg.type === "focus") {
       if (!dock?.docked) focusCard(api?.root);

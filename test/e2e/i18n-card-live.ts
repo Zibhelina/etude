@@ -89,6 +89,23 @@ try {
     if (card.type === "typed" || card.type === "numeric") assert.match(await resultText.textContent() ?? "", /hello/, `${card.type}: keeps the answer after repeated changes`);
     console.log(`ok: ${card.type} updates its result without losing values`);
   }
+  // Exercise fallback plural language through the real opaque-origin frame and its live update message.
+  const fallbackFrame = page.frameLocator("iframe").first();
+  await fallbackFrame.locator("#card").evaluate((root: HTMLElement) => {
+    const probe = document.createElement("span");
+    probe.id = "fallback-plural-probe";
+    probe.dataset.i18n = "card.test.count";
+    probe.dataset.i18nParams = JSON.stringify({ count: 0 });
+    root.append(probe);
+  });
+  const probe = fallbackFrame.locator("#fallback-plural-probe");
+  const sendLocale = async (stringLocales: Record<string, string>) => page.locator("iframe").first().evaluate((iframe: HTMLIFrameElement, locales: Record<string, string>) => {
+    iframe.contentWindow!.postMessage({ etude: 1, type: "locale", locale: "pt-BR", strings: { "card.test.count": { one: "{count} card", other: "{count} cards" } }, stringLocales: locales }, "*");
+  }, stringLocales);
+  await sendLocale({ "card.test.count": "en" });
+  await probe.filter({ hasText: /^0 cards$/ }).waitFor();
+  await sendLocale({});
+  await probe.filter({ hasText: /^0 card$/ }).waitFor();
   assert.deepEqual(errors, []);
   console.log("ok: sandboxed card result locale changes");
 } finally {

@@ -1,6 +1,6 @@
 // Lightweight message catalog formatter with Intl.PluralRules and `{name}` interpolation.
 
-import { PSEUDO_LOCALE, intlLocale } from "./locales.ts";
+import { PSEUDO_LOCALE, SOURCE_LOCALE, intlLocale } from "./locales.ts";
 import { pseudolocalize } from "./pseudo.ts";
 
 export type PluralCategory = Intl.LDMLPluralRule;
@@ -79,7 +79,8 @@ export function createTranslator(opts: TranslatorOptions): TranslateFn {
       ? (fallbackCatalog?.[key] ?? catalog[key])
       : (catalog[key] ?? fallbackCatalog?.[key]);
     if (entry === undefined) return locale === PSEUDO_LOCALE ? pseudolocalize(key) : key;
-    return formatMessage(entry, locale, params);
+    const isFallback = locale !== PSEUDO_LOCALE && catalog[key] === undefined && fallbackCatalog?.[key] !== undefined;
+    return formatMessage(entry, isFallback ? SOURCE_LOCALE : locale, params);
   };
 }
 
@@ -112,4 +113,13 @@ export function pickCardStrings(
     }
   }
   return out;
+}
+
+/** Tell sandboxed cards which missing plural messages are in the source language. */
+export function cardFallbackLocales(catalog: MessageCatalog, fallbackCatalog: MessageCatalog, prefix = "card."): Record<string, string> {
+  const locales: Record<string, string> = {};
+  for (const [key, entry] of Object.entries(fallbackCatalog)) {
+    if (key.startsWith(prefix) && catalog[key] === undefined && typeof entry === "object") locales[key] = SOURCE_LOCALE;
+  }
+  return locales;
 }

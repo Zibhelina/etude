@@ -294,7 +294,7 @@ export const CardFrame = forwardRef<CardFrameHandle, Props>(function CardFrame(p
             .catch(() => ({}))
             .then((prefs) => {
               const i18n = cardStrings();
-              post({ type: "init", view: p.view, mode: p.mode ?? "answer", answer: p.answer ?? null, result: p.result ?? null, progress: p.progress ?? null, theme: theme(), locale: i18n.locale, strings: i18n.strings, screen: { height: screenHeight() }, prefs, morphFrom: p.morphFrom ?? null, mediaPending: mediaPending(), focus: p.autoFocus !== false, dock: p.dock === true });
+              post({ type: "init", view: p.view, mode: p.mode ?? "answer", answer: p.answer ?? null, result: p.result ?? null, progress: p.progress ?? null, theme: theme(), locale: i18n.locale, strings: i18n.strings, stringLocales: i18n.stringLocales, screen: { height: screenHeight() }, prefs, morphFrom: p.morphFrom ?? null, mediaPending: mediaPending(), focus: p.autoFocus !== false, dock: p.dock === true });
             });
           break;
         case "record": {
@@ -438,7 +438,7 @@ export const CardFrame = forwardRef<CardFrameHandle, Props>(function CardFrame(p
   useEffect(() => {
     const onLocale = () => {
       const i18n = cardStrings();
-      post({ type: "locale", locale: i18n.locale, strings: i18n.strings });
+      post({ type: "locale", locale: i18n.locale, strings: i18n.strings, stringLocales: i18n.stringLocales });
     };
     window.addEventListener(I18N_EVENT, onLocale);
     return () => window.removeEventListener(I18N_EVENT, onLocale);

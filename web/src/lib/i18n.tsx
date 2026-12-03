@@ -24,6 +24,7 @@ import {
   isLocalePreference,
   localeInfo,
   pickCardStrings,
+  cardFallbackLocales,
   resolveLocale,
   resolvePreference,
   translateError,
@@ -111,7 +112,7 @@ let snapshot: Snapshot = {
 };
 let activeTranslate = createTranslator({
   locale: activeLocale,
-  catalog: loadedCatalogs.get(activeLocale) ?? enCatalog,
+  catalog: loadedCatalogs.get(activeLocale) ?? (activeLocale === PSEUDO_LOCALE ? enCatalog : {}),
   fallbackCatalog: enCatalog,
 });
 
@@ -128,7 +129,7 @@ function emit() {
   version += 1;
   activeTranslate = createTranslator({
     locale: activeLocale,
-    catalog: loadedCatalogs.get(activeLocale) ?? enCatalog,
+    catalog: loadedCatalogs.get(activeLocale) ?? (activeLocale === PSEUDO_LOCALE ? enCatalog : {}),
     fallbackCatalog: enCatalog,
   });
   snapshot = {
@@ -182,11 +183,12 @@ export function t(key: string, params?: TranslateParams): string {
   return activeTranslate(key, params);
 }
 
-export function cardStrings(): { locale: LocaleId; strings: Record<string, unknown> } {
-  const catalog = loadedCatalogs.get(activeLocale) ?? enCatalog;
+export function cardStrings(): { locale: LocaleId; strings: Record<string, unknown>; stringLocales: Record<string, string> } {
+  const catalog = loadedCatalogs.get(activeLocale) ?? (activeLocale === PSEUDO_LOCALE ? enCatalog : {});
   return {
     locale: activeLocale,
     strings: pickCardStrings(activeLocale, catalog, enCatalog, "card."),
+    stringLocales: cardFallbackLocales(catalog, enCatalog, "card."),
   };
 }
 

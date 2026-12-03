@@ -5527,7 +5527,7 @@
   "notes.toast.fileConflictRetry": "o arquivo continua mudando no disco; tente novamente em instantes",
   "notes.toast.fileLinksOnlyLocal": "Links entre arquivos funcionam em uma pasta aberta neste computador.",
   "notes.empty.title": "Sua primeira página",
-  "notes.empty.betaNote": "O Caderno está em beta: espere algumas imperfeições; ele ainda não sincroniza com seus outros aparelhos.",
+  "notes.empty.betaNote": "O Caderno está em beta e pode apresentar imperfeições. Com o Sync, você pode sincronizar notes e pastas entre aparelhos.",
   "notes.tutorial.adding": "Adicionando o tutorial do Caderno…",
   "notes.common.undo": "Desfazer",
   "notes.toast.moveMixedError": "Mova arquivos de um lugar por vez: da coleção ou de uma pasta neste computador.",

@@ -41,10 +41,13 @@ const enCatalog = enCatalogJson as MessageCatalog;
 const loadedCatalogs = new Map<string, MessageCatalog>([[SOURCE_LOCALE, enCatalog]]);
 
 // Lazy-loaded locale chunks so adding new languages does not bloat the initial bundle.
-const localeModules = import.meta.glob("../../../i18n/locales/*.json") as Record<
-  string,
-  () => Promise<{ default: MessageCatalog }>
->;
+const localeModules = import.meta.glob([
+  "../../../i18n/locales/*.json",
+  "!../../../i18n/locales/en.json",
+  "!../../../i18n/locales/*.context.json",
+  "!../../../i18n/locales/*.pending.json",
+  "!../../../i18n/locales/*.review.json",
+]) as Record<string, () => Promise<{ default: MessageCatalog }>>;
 
 function loaderFor(locale: string): (() => Promise<{ default: MessageCatalog }>) | undefined {
   for (const [path, loader] of Object.entries(localeModules)) {

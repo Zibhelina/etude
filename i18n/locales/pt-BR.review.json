@@ -330,5 +330,21 @@
   "market.social.reportReason.rude": {
     "review": true,
     "reason": "Conferir o rótulo curto “Grosseria ou ódio” na lista de motivos de denúncia."
+  },
+  "market.selling.pitchLead": {
+    "review": true,
+    "reason": "Conferir os percentuais, taxas, responsabilidade tributária e repasses na apresentação de vendas."
+  },
+  "market.selling.eligibleCountries": {
+    "review": true,
+    "reason": "Conferir a lista de regiões elegíveis e o nome do Espaço Econômico Europeu na interface."
+  },
+  "market.library.refundedToastDesc": {
+    "review": true,
+    "reason": "Conferir no fluxo de reembolso a descrição da remoção dos cards da coleção."
+  },
+  "market.selling.finishStripeSetup": {
+    "review": true,
+    "reason": "Conferir se o botão curto indica com clareza que conclui a configuração na Stripe."
   }
 }

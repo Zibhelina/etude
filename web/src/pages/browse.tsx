@@ -680,7 +680,7 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
   // Desktop and iPad: the table fills the page; a picked card opens in a drawer on the right.
   const hidden = tiny ? TINY_HIDDEN : narrowCols ? NARROW_HIDDEN : tablet ? TABLET_HIDDEN : null;
   const cols = new Set<ColKey>(COLS.map(([k]) => k).filter((k) => !hidden?.has(k)));
-  const W: Partial<Record<ColKey, number>> = tiny ? { next: 82, recall: 60 } : tablet ? { type: 92, next: 112, every: 74, recall: 70, missed: 66 } : { deck: 168, type: 104, next: 122, every: 78, recall: 72, missed: 70, edited: 100 };
+  const W: Partial<Record<ColKey, number>> = tiny ? { next: 82, recall: 96 } : tablet ? { type: 92, next: 112, every: 74, recall: 96, missed: 66 } : { deck: 168, type: 104, next: 122, every: 78, recall: 100, missed: 70, edited: 100 };
   const sortBy = (o: string) => {
     if (order === o) setReverse((v) => !v);
     else { setOrder(o); setReverse(false); }
@@ -691,7 +691,7 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
       <section className={cn("flex min-h-0 min-w-0 flex-1 flex-col [&>*]:shrink-0", tiny ? "px-4 pt-6" : tablet ? "px-7 pt-6" : "px-11 pt-[30px]")}>
         {header}{search}{chipRow(false)}{toolbar}
         <div ref={listRef} className={cn("browse-tw -mx-2 mt-1.5 min-h-0 flex-1 shrink! overflow-auto pb-28")}>
-          <table className="w-full table-fixed border-separate border-spacing-0">
+          <table className={cn("w-full table-fixed border-separate border-spacing-0", tiny || tablet ? "min-w-[760px]" : "min-w-[980px]")}>
             <colgroup>
               <col style={{ width: 38 }} />
               {COLS.filter(([k]) => cols.has(k)).map(([k]) => <col key={k} style={W[k] ? { width: W[k] } : undefined} />)}

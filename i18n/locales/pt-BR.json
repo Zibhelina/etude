@@ -2046,7 +2046,7 @@
   "stats.schedulers.kind.rated": "Avaliado, sem recordação",
   "stats.schedulers.kind.drill": "Medido, sempre pronto",
   "stats.schedulers.readyCount": "prontos: {n}",
-  "stats.schedulers.noneReady": "sem prontos",
+  "stats.schedulers.noneReady": "nenhum pronto",
   "stats.schedulers.dueCount": "revisar: {n}",
   "stats.schedulers.passRate": "{pct} aprov.",
   "stats.schedulers.cardCount": {

@@ -1104,7 +1104,7 @@ function Schedulers({ list }: { list: StatsScheduler[] }) {
               <div className="h-2 overflow-hidden rounded-full bg-[var(--stats-track)]">
                 <div className="h-full rounded-full" style={{ width: `${Math.max(2, (x.cards / max) * 100)}%`, background: x.kind === "fsrs" ? "var(--highlight)" : "var(--stats-ink-bar)" }} />
               </div>
-              <div className="tabular grid grid-cols-[4.5rem_4rem_4.5rem] items-baseline text-right text-xs whitespace-nowrap text-muted-foreground">
+              <div className="tabular grid grid-cols-[minmax(4.5rem,max-content)_minmax(4rem,max-content)_minmax(4.5rem,max-content)] items-baseline gap-x-2 text-right text-xs whitespace-nowrap text-muted-foreground">
                 <span>{rich(t("stats.schedulers.cardCount", { count: x.cards, n: num(x.cards) }), { n: (c) => <span className="text-sm text-foreground">{c}</span> })}</span>
                 <span>{status}</span>
                 <span>{extra}</span>

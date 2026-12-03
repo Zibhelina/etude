@@ -699,14 +699,6 @@
     "review": true,
     "reason": "Conferir a precedência entre o agendador do tipo e o do deck."
   },
-  "editor.types.deleteFolderDescNoParent": {
-    "review": true,
-    "reason": "Verificar se o destino de pastas e tipos ao excluir uma pasta raiz está claro na interface."
-  },
-  "editor.types.deleteFolderDescParent": {
-    "review": true,
-    "reason": "Verificar se o destino de pastas e tipos ao excluir uma subpasta está claro na interface."
-  },
   "editor.types.minimiMineMostlyOne": {
     "review": true,
     "reason": "Verificar o texto com o nome real da pasta e o botão inserido na mensagem do Minimi."
@@ -726,5 +718,9 @@
   "editor.state.learning": {
     "review": true,
     "reason": "Termo alinhado ao glossário; verificar o espaço na tabela e na tela de memória."
+  },
+  "editor.types.deleteFolderDescEmpty": {
+    "review": true,
+    "reason": "O original diz que nada mais muda quando não há tipos, mas subpastas vazias também são excluídas; revisar a mensagem em inglês."
   }
 }

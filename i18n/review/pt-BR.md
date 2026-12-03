@@ -50,3 +50,5 @@ Na apresentação dos planos da loja, `sync.plan.storeEntryDescription` e `sync.
 Na tela de conclusão da apresentação, “Essa foi a apresentação” substitui “Esse foi o tour”. As telas de desktop e celular foram conferidas com um card em coleção temporária; o botão de assistir novamente foi alargado para conter o texto.
 
 A confirmação de exclusão no editor age sobre o item inteiro, incluindo todos os cards gerados e seu histórico. O texto em português explicita essa consequência e foi conferido no diálogo em desktop e celular, sem confirmar a exclusão; `editor.item.deleteTitle` e `editor.item.deleteDesc` continuam marcados porque o original pergunta sobre um único card e precisa ser revisto.
+
+A exclusão de uma pasta de tipos remove também suas subpastas; os tipos dentro delas são movidos para a pasta superior ou ficam sem pasta. Os avisos em português foram corrigidos, inclusive quando não há tipos, e conferidos em desktop e celular com pastas temporárias, sem confirmar exclusões. O original que diz que nada mais muda nesse caso permanece marcado para revisão, pois subpastas vazias também são excluídas.

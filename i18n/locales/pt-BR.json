@@ -7008,9 +7008,9 @@
     "other": "Eles pertencem a faces que você removeu ou que o script de faces não retorna mais para seus items. Nenhum tem histórico de revisão. Se mantidos, ainda aparecem no estudo, a menos que sejam suspensos; Configurações → Limpeza pode excluí-los depois."
   },
   "editor.typeEditor.pruneDescReviews": {
-    "one": "Ele pertence a uma face que você removeu ou que o script de faces não retorna mais para seu item. Seus {reviews} de histórico serão excluídos com ele. Se mantido, ainda aparece no estudo, a menos que seja suspenso; Configurações → Limpeza pode excluí-lo depois.",
-    "many": "Eles pertencem a faces que você removeu ou que o script de faces não retorna mais para seus items. Seus {reviews} de histórico serão excluídos com eles. Se mantidos, ainda aparecem no estudo, a menos que sejam suspensos; Configurações → Limpeza pode excluí-los depois.",
-    "other": "Eles pertencem a faces que você removeu ou que o script de faces não retorna mais para seus items. Seus {reviews} de histórico serão excluídos com eles. Se mantidos, ainda aparecem no estudo, a menos que sejam suspensos; Configurações → Limpeza pode excluí-los depois."
+    "one": "Ele pertence a uma face que você removeu ou que o script de faces não retorna mais para seu item. O histórico ({reviews}) será excluído com ele. Se mantido, ainda aparece no estudo, a menos que seja suspenso; Configurações → Limpeza pode excluí-lo depois.",
+    "many": "Eles pertencem a faces que você removeu ou que o script de faces não retorna mais para seus items. O histórico ({reviews}) será excluído com eles. Se mantidos, ainda aparecem no estudo, a menos que sejam suspensos; Configurações → Limpeza pode excluí-los depois.",
+    "other": "Eles pertencem a faces que você removeu ou que o script de faces não retorna mais para seus items. O histórico ({reviews}) será excluído com eles. Se mantidos, ainda aparecem no estudo, a menos que sejam suspensos; Configurações → Limpeza pode excluí-los depois."
   },
   "editor.typeEditor.pruneTitle": {
     "one": "Excluir {n} card que este tipo não gera mais?",

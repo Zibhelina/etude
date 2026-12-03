@@ -287,6 +287,16 @@ describe("i18n catalog integrity", () => {
     assert.match(text, /não é possível desfazer/);
   });
 
+  it("formats leftover-card warnings for independent card and review counts", () => {
+    const pt = readJson<MessageCatalog>(join(LOCALES_DIR, "pt-BR.json"));
+    const translate = createTranslator({ locale: "pt-BR", catalog: pt, fallbackCatalog: en });
+    for (const cards of [1, 2]) for (const reviews of [1, 2]) {
+      const reviewCount = translate("editor.common.reviewCount", { count: reviews, n: String(reviews) });
+      const warning = translate("editor.typeEditor.pruneDescReviews", { count: cards, reviews: reviewCount });
+      assert.ok(warning.includes(`O histórico (${reviewCount}) será excluído com ${cards === 1 ? "ele" : "eles"}.`));
+    }
+  });
+
   it("formats the Portuguese heatmap summary with a natural week count and day plurals", () => {
     const pt = readJson<MessageCatalog>(join(LOCALES_DIR, "pt-BR.json"));
     const translate = createTranslator({ locale: "pt-BR", catalog: pt, fallbackCatalog: en });

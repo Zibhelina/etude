@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { cssZoom } from "@/lib/pane-zoom";
 import { cn } from "@/lib/utils";
-import { fmtDate, fmtNumber } from "@/lib/i18n";
+import { fmtDate, fmtHour, fmtNumber, t, useI18n } from "@/lib/i18n";
 
 /** Parse "YYYY-MM-DD" as a local calendar date. */
 export const parseDay = (s: string) => {
@@ -14,11 +14,11 @@ export const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1
 export const fmtDay = (s: string, opts: Intl.DateTimeFormatOptions = { weekday: "short", month: "short", day: "numeric" }) => fmtDate(parseDay(s), opts);
 export const fmtDuration = (ms: number) => {
   const m = Math.round(ms / 60000);
-  if (m < 1) return ms > 0 ? "<1 min" : "0 min";
-  if (m < 60) return `${m} min`;
-  return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")} min`;
+  if (m < 1) return ms > 0 ? t("stats.duration.underOneMin") : t("stats.duration.zeroMin");
+  if (m < 60) return t("stats.duration.minutes", { count: m, n: fmtNumber(m) });
+  return t("stats.duration.hoursMinutes", { hours: fmtNumber(Math.floor(m / 60)), minutes: String(m % 60).padStart(2, "0") });
 };
-export const hourName = (h: number) => (h === 0 ? "12 am" : h < 12 ? `${h} am` : h === 12 ? "12 pm" : `${h - 12} pm`);
+export const hourName = (h: number) => fmtHour(h);
 
 /** Width of an element in CSS pixels, so charts draw text at its real size instead of scaling a viewBox. */
 export function useWidth<T extends HTMLElement>() {
@@ -123,6 +123,7 @@ export function Bars({ values, labels, height, hot, strong, showValues, tip: tip
 
 /** Recall on a 50–100% track with tick labels and the target as a small notch above the bar. */
 export function Gauge({ value, target }: { value: number; target: number }) {
+  const { t } = useI18n();
   const [ref, w] = useWidth<HTMLDivElement>();
   const W = w || 400, h = 60, y = 30, lo = 0.5;
   const x = (v: number) => Math.round(10 + ((W - 20) * (Math.max(lo, Math.min(1, v)) - lo)) / (1 - lo));
@@ -130,11 +131,11 @@ export function Gauge({ value, target }: { value: number; target: number }) {
   return (
     <div ref={ref} className="stats-chart w-full">
       {w > 0 ? (
-        <svg width={W} height={h} className="block overflow-visible" role="img" aria-label={`Recall now ${(value * 100).toFixed(0)}%, target ${Math.round(target * 100)}%`}>
+        <svg width={W} height={h} className="block overflow-visible" role="img" aria-label={t("stats.chart.gaugeAria", { recall: (value * 100).toFixed(0), target: Math.round(target * 100) })}>
           <rect x={10} y={y - 7} width={W - 20} height={14} rx={7} fill="var(--stats-track)" />
           <rect className="stats-grow-x" style={{ transformOrigin: `10px ${y}px` }} x={10} y={y - 7} width={R - 10} height={14} rx={7} fill={recallFill(value, target)} />
           <path d={`M${T - 6},${y - 16} L${T + 6},${y - 16} L${T},${y - 9} Z`} fill="var(--foreground)" />
-          <text x={T} y={y - 20} textAnchor="middle" className="lab">target</text>
+          <text x={T} y={y - 20} textAnchor="middle" className="lab">{t("stats.chart.target")}</text>
           {[0.5, 0.6, 0.7, 0.8, 0.9, 1].map((v) => (
             <text key={v} x={v === 0.5 ? x(v) - 6 : v === 1 ? x(v) + 6 : x(v)} y={h - 2} textAnchor={v === 0.5 ? "start" : v === 1 ? "end" : "middle"} className={Math.abs(v - target) < 0.001 ? "lab" : ""}>
               {Math.round(v * 100)}%
@@ -150,9 +151,10 @@ export function Gauge({ value, target }: { value: number; target: number }) {
 
 /** A recall bar for a list row: 50–100% like the gauge, target as a small grey notch above it. */
 export function TargetBar({ value, target }: { value: number; target: number }) {
+  const { t } = useI18n();
   const at = (v: number) => Math.max(0, Math.min(1, (v - 0.5) / 0.5)) * 100;
   return (
-    <div className="relative h-2 rounded-full bg-[var(--stats-track)]" role="img" aria-label={`${Math.round(value * 100)}% remembered now, target ${Math.round(target * 100)}%`}>
+    <div className="relative h-2 rounded-full bg-[var(--stats-track)]" role="img" aria-label={t("stats.chart.targetBarAria", { recall: Math.round(value * 100), target: Math.round(target * 100) })}>
       <i className="stats-grow-x absolute inset-y-0 left-0 rounded-full" style={{ width: `${Math.max(4, at(value))}%`, background: recallFill(value, target) }} />
       <b className="absolute -top-[9px] -ml-[5px] size-0 border-x-[5px] border-t-[6px] border-x-transparent border-t-muted-foreground" style={{ left: `${at(target)}%` }} />
     </div>
@@ -165,6 +167,7 @@ export type Part = { key: string; label: string; value: number; color: string; h
 
 /** One bar split into parts with straight joins (rounded only at the ends). */
 export function StackBar({ parts, big, label }: { parts: Part[]; big?: boolean; label: string }) {
+  useI18n();
   const total = parts.reduce((a, p) => a + p.value, 0);
   const [tip, setTip] = useState<Tip>(null);
   const ref = useRef<HTMLDivElement>(null);
@@ -195,6 +198,7 @@ export function StackBar({ parts, big, label }: { parts: Part[]; big?: boolean; 
 
 /** The legend under a StackBar. `show` picks what follows each label: the count or the share. */
 export function Keys({ parts, show = "count" }: { parts: Part[]; show?: "count" | "share" }) {
+  useI18n();
   const total = parts.reduce((a, p) => a + p.value, 0) || 1;
   return (
     <div className="mt-3.5 grid grid-cols-2 gap-x-3.5 gap-y-2 text-[12.5px] text-muted-foreground @min-[420px]:grid-cols-[repeat(auto-fill,minmax(112px,1fr))] max-md:text-[13px]">
@@ -220,6 +224,7 @@ const HEAT = ["var(--stats-track)", "color-mix(in oklab, var(--highlight) 30%, v
  * Cells grow to fill the width; on a phone they stay big enough to tap.
  */
 export function Heatmap({ days, weeks: maxWeeks, today, phone }: { days: { day: string; reviews: number; again: number; runs?: number; ms: number }[]; weeks: number; today: string; phone?: boolean }) {
+  const { t } = useI18n();
   const [ref, w] = useWidth<HTMLDivElement>();
   const [tip, setTip] = useState<Tip>(null);
   const W = w || 600, L = 26, T = 16, G = 3;
@@ -253,9 +258,9 @@ export function Heatmap({ days, weeks: maxWeeks, today, phone }: { days: { day: 
         }
       }
       const parts = [];
-      if (e?.reviews) parts.push(`${e.reviews} answer${e.reviews === 1 ? "" : "s"}`);
-      if (e?.runs) parts.push(`${e.runs} run${e.runs === 1 ? "" : "s"}`);
-      const lines = [fmtDay(k), v ? `${parts.join(" · ")}${e!.ms ? ` · ${fmtDuration(e!.ms)}` : ""}` : "no study"];
+      if (e?.reviews) parts.push(t("stats.count.answers", { count: e.reviews, n: fmtNumber(e.reviews) }));
+      if (e?.runs) parts.push(t("stats.count.runs", { count: e.runs, n: fmtNumber(e.runs) }));
+      const lines = [fmtDay(k), v ? `${parts.join(" · ")}${e!.ms ? ` · ${fmtDuration(e!.ms)}` : ""}` : t("stats.heatmap.noStudy")];
       cells.push(
         <rect key={k} x={x} y={y} width={C} height={C} rx={C / 4} fill={HEAT[level(v)]} stroke={k === today ? "var(--foreground)" : undefined} strokeWidth={k === today ? 1.6 : 0} onPointerEnter={() => setTip({ x: x + C / 2, y, lines })}>
           <title>{lines.join(": ")}</title>
@@ -264,13 +269,14 @@ export function Heatmap({ days, weeks: maxWeeks, today, phone }: { days: { day: 
     }
   const total = days.reduce((a, d) => a + act(d), 0);
   const active = days.filter((d) => act(d) > 0).length;
+  const weekdayLabels = [0, 2, 4].map((offset) => fmtDate(new Date(2024, 0, 1 + offset), { weekday: "narrow" }));
   return (
     <div ref={ref} className="stats-chart relative" onPointerLeave={() => setTip(null)}>
       {w > 0 ? (
-        <svg width={W} height={T + 7 * (C + G)} className="block overflow-visible" role="img" aria-label={`Answers per day, last ${cols} weeks: ${total} on ${active} days`}>
+        <svg width={W} height={T + 7 * (C + G)} className="block overflow-visible" role="img" aria-label={t("stats.heatmap.aria", { weeks: fmtNumber(cols), total: fmtNumber(total), count: active, days: fmtNumber(active) })}>
           {months}
-          {["M", "W", "F"].map((l, k) => (
-            <text key={l} x={0} y={T + (1 + 2 * k) * (C + G) + C - 2}>{l}</text>
+          {weekdayLabels.map((l, k) => (
+            <text key={k} x={0} y={T + (1 + 2 * k) * (C + G) + C - 2}>{l}</text>
           ))}
           {cells}
         </svg>
@@ -279,11 +285,11 @@ export function Heatmap({ days, weeks: maxWeeks, today, phone }: { days: { day: 
       )}
       <ChartTip tip={tip} width={W} />
       <div className="mt-2 flex items-center justify-end gap-1 text-[11.5px] text-muted-foreground max-md:text-[12.5px]">
-        less
+        {t("stats.heatmap.less")}
         {HEAT.map((c, i) => (
           <i key={i} className="inline-block size-[11px] rounded-[3px] max-md:size-[13px]" style={{ background: c }} />
         ))}
-        more
+        {t("stats.heatmap.more")}
       </div>
     </div>
   );

@@ -1519,5 +1519,1906 @@
     "vars": {
       "score": "Formatted percentage score or localized n/a label"
     }
+  },
+  "stats.title": {
+    "description": "Main page heading for the Stats screen and kicker on the empty Stats card.",
+    "kind": "heading",
+    "maxChars": 20
+  },
+  "stats.scope.aria": {
+    "description": "Accessible label for the deck scope dropdown at the top right of the Stats page.",
+    "kind": "aria"
+  },
+  "stats.scope.allDecks": {
+    "description": "Option in the Stats deck scope selector that shows statistics across all decks.",
+    "kind": "menu",
+    "maxChars": 24
+  },
+  "stats.action.browse": {
+    "description": "Row button in the weak tags list that opens the Browse screen filtered to that tag.",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "stats.action.practice": {
+    "description": "Action button to start a practice session (in weak decks when nothing is due, or on rated scheduler pages).",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "stats.action.practiceCount": {
+    "description": "Action button on rated-scheduler Stats pages to practice the currently due cards.",
+    "kind": "button",
+    "maxChars": 20,
+    "vars": {
+      "n": "Formatted number of cards due for practice"
+    }
+  },
+  "stats.action.reviewCount": {
+    "description": "Action button to start reviewing a specific number of due cards (in Today panel and weak deck rows).",
+    "kind": "button",
+    "maxChars": 18,
+    "vars": {
+      "n": "Formatted number of due cards to review"
+    }
+  },
+  "stats.action.showAll": {
+    "description": "Expand button under a truncated list (weak decks, weak tags, or recent activity items).",
+    "kind": "button",
+    "maxChars": 22,
+    "vars": {
+      "n": "Formatted total count of items in the list"
+    }
+  },
+  "stats.action.showFewer": {
+    "description": "Collapse button under an expanded list on the Stats page.",
+    "kind": "button",
+    "maxChars": 18
+  },
+  "stats.day.today": {
+    "description": "Capitalized label for today on chart axes and tooltip headings.",
+    "kind": "label",
+    "maxChars": 12
+  },
+  "stats.day.todayLower": {
+    "description": "Lowercase label for today used on compact bar axes, KPI labels, and activity timestamps.",
+    "kind": "label",
+    "maxChars": 12
+  },
+  "stats.day.tomorrow": {
+    "description": "Capitalized label for tomorrow in forecast chart tooltips.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "stats.day.tmrw": {
+    "description": "Very short abbreviation for tomorrow on the 14-day forecast bar chart x-axis.",
+    "kind": "label",
+    "maxChars": 6
+  },
+  "stats.day.yesterdayLower": {
+    "description": "Lowercase relative day label shown next to items worked on yesterday in Activity stats.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "stats.duration.underOneMin": {
+    "description": "Short formatted duration for non-zero study or activity time under one minute.",
+    "kind": "label",
+    "maxChars": 10
+  },
+  "stats.duration.zeroMin": {
+    "description": "Short formatted duration for zero minutes of study or activity time.",
+    "kind": "label",
+    "maxChars": 10
+  },
+  "stats.duration.minutes": {
+    "description": "Short formatted duration in minutes (under one hour), used in KPIs, tooltips, and sentences.",
+    "kind": "label",
+    "maxChars": 12,
+    "vars": {
+      "n": "Formatted number of minutes (1–59)"
+    }
+  },
+  "stats.duration.hoursMinutes": {
+    "description": "Short formatted duration in hours and zero-padded minutes (one hour or more).",
+    "kind": "label",
+    "maxChars": 16,
+    "vars": {
+      "hours": "Formatted whole hours",
+      "minutes": "Two-digit zero-padded remaining minutes (e.g. 05)"
+    }
+  },
+  "stats.span.today": {
+    "description": "Short time span label on the forgetting curve x-axis and crossing callout when under 1 day.",
+    "kind": "label",
+    "maxChars": 10
+  },
+  "stats.span.tomorrow": {
+    "description": "Short time span label on the forgetting curve crossing callout and sentence when around 1 day.",
+    "kind": "label",
+    "maxChars": 12
+  },
+  "stats.span.days": {
+    "description": "Short time span in days (e.g. '5 days') used on the forgetting curve callout and sentence.",
+    "kind": "label",
+    "maxChars": 14,
+    "vars": {
+      "n": "Formatted number of days"
+    }
+  },
+  "stats.span.weeks": {
+    "description": "Short time span in weeks (e.g. '1 week', '2 weeks') used on forgetting curve x-axis ticks and crossing callouts.",
+    "kind": "label",
+    "maxChars": 14,
+    "vars": {
+      "n": "Formatted number of weeks"
+    }
+  },
+  "stats.span.months": {
+    "description": "Short time span in months (e.g. '1 month', '2 months') used on forgetting curve x-axis ticks and crossing callouts.",
+    "kind": "label",
+    "maxChars": 14,
+    "vars": {
+      "n": "Formatted number of months"
+    }
+  },
+  "stats.count.answers": {
+    "description": "Count of review answers shown in heatmap day tooltips.",
+    "kind": "tooltip",
+    "vars": {
+      "n": "Formatted number of review answers"
+    }
+  },
+  "stats.count.cards": {
+    "description": "Count of flashcards (e.g. '12 cards'), used in subtitles and sentences.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted number of cards"
+    }
+  },
+  "stats.count.days": {
+    "description": "Count of study days (e.g. '3 days'), embedded in sentences.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted number of days"
+    }
+  },
+  "stats.count.decks": {
+    "description": "Count of decks shown in the schedulers summary subtitle when a scheduler covers multiple decks.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted number of decks"
+    }
+  },
+  "stats.count.dueCards": {
+    "description": "Count of cards currently scheduled for review (due), embedded inside Minimi's advice sentence. In spaced repetition, 'due' means scheduled for review now.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted number of due cards"
+    }
+  },
+  "stats.count.runs": {
+    "description": "Count of drill/practice runs shown in heatmap tooltips, scheduler rows, and practice panel headers.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted number of practice runs"
+    }
+  },
+  "stats.count.words": {
+    "description": "Count of words written shown in Activity top-items rows and writing chart tooltips.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted number of words"
+    }
+  },
+  "stats.chart.target": {
+    "description": "Short SVG annotation directly above the retention target marker on the memory gauge and forgetting curve.",
+    "kind": "label",
+    "maxChars": 10
+  },
+  "stats.chart.gaugeAria": {
+    "description": "Accessible summary for the recall gauge bar showing current predicted recall vs target retention.",
+    "kind": "aria",
+    "vars": {
+      "recall": "Current recall percentage without the % sign",
+      "target": "Desired retention target percentage without the % sign"
+    }
+  },
+  "stats.chart.targetBarAria": {
+    "description": "Accessible summary for the compact recall bar in each weak deck or tag row.",
+    "kind": "aria",
+    "vars": {
+      "recall": "Current remembered percentage without the % sign",
+      "target": "Desired retention target percentage without the % sign"
+    }
+  },
+  "stats.heatmap.aria": {
+    "description": "Accessible label for the study activity calendar heatmap SVG.",
+    "kind": "aria",
+    "vars": {
+      "weeks": "Formatted number of weeks shown in the heatmap",
+      "total": "Formatted total number of answers/runs",
+      "days": "Formatted number of active study days"
+    }
+  },
+  "stats.heatmap.noStudy": {
+    "description": "Tooltip text for a calendar day with zero study activity in the heatmap and daily study-time bar chart.",
+    "kind": "tooltip"
+  },
+  "stats.heatmap.less": {
+    "description": "Low-end legend label beside the heatmap intensity colour scale.",
+    "kind": "label",
+    "maxChars": 10
+  },
+  "stats.heatmap.more": {
+    "description": "High-end legend label beside the heatmap intensity colour scale.",
+    "kind": "label",
+    "maxChars": 10
+  },
+  "stats.empty.heading": {
+    "description": "Main headline on the Stats page when the collection has zero cards.",
+    "kind": "heading"
+  },
+  "stats.empty.body": {
+    "description": "Introductory paragraph explaining what the Stats page will show once the user studies.",
+    "kind": "sentence"
+  },
+  "stats.empty.stepAddDeck": {
+    "description": "First onboarding step in the empty Stats state. Keep 'Market' and 'Anki' intact.",
+    "kind": "sentence"
+  },
+  "stats.empty.stepStudyDaily": {
+    "description": "Second onboarding step in the empty Stats state.",
+    "kind": "sentence"
+  },
+  "stats.empty.stepComeBack": {
+    "description": "Third onboarding step in the empty Stats state.",
+    "kind": "sentence"
+  },
+  "stats.empty.browseMarket": {
+    "description": "Primary CTA button on the empty Stats screen. Keep 'Market' exact.",
+    "kind": "button",
+    "maxChars": 24
+  },
+  "stats.empty.goToDecks": {
+    "description": "Secondary button on the empty Stats screen returning to the decks list.",
+    "kind": "button",
+    "maxChars": 20
+  },
+  "stats.unstudied.question": {
+    "description": "Section heading when the user has cards in their collection or deck but has not reviewed any yet.",
+    "kind": "heading"
+  },
+  "stats.unstudied.answerDeck": {
+    "description": "Lead sentence when viewing a specific deck that has only unstudied cards. Preserve <b>...</b> tags.",
+    "kind": "sentence",
+    "vars": {
+      "n": "Formatted count of new cards",
+      "deck": "Short display name of the selected deck"
+    }
+  },
+  "stats.unstudied.answerAll": {
+    "description": "Lead sentence when viewing all decks and none have been studied yet. Preserve <b>...</b> tags.",
+    "kind": "sentence",
+    "vars": {
+      "n": "Formatted count of new cards across all decks"
+    }
+  },
+  "stats.unstudied.learnFirst": {
+    "description": "Primary CTA button to start learning the first batch (up to 10) of new cards.",
+    "kind": "button",
+    "maxChars": 24,
+    "vars": {
+      "n": "Formatted number of cards in the first batch (1–10)"
+    }
+  },
+  "stats.memory.question": {
+    "description": "Section heading for the top FSRS memory/recall card.",
+    "kind": "heading"
+  },
+  "stats.memory.earlyEstimate": {
+    "description": "Corner badge shown on the memory section when the user has fewer than 4 active study days.",
+    "kind": "badge",
+    "maxChars": 20
+  },
+  "stats.memory.remember": {
+    "description": "First sentence of the memory summary showing predicted current recall percentage. Preserve <b>...</b> tags.",
+    "kind": "sentence",
+    "vars": {
+      "pct": "Formatted recall percentage including % sign (e.g. 92%)"
+    }
+  },
+  "stats.memory.rememberEarly": {
+    "description": "First sentence of the memory summary during the first few days, rounded to 5% with 'about'. Preserve <b>...</b> tags.",
+    "kind": "sentence",
+    "vars": {
+      "pct": "Rounded recall percentage including % sign (e.g. 90%)"
+    }
+  },
+  "stats.memory.aboveTarget": {
+    "description": "Second sentence of the memory summary when predicted recall meets or exceeds the desired retention target.",
+    "kind": "sentence",
+    "vars": {
+      "target": "Desired retention target percentage without the % sign (e.g. 90)"
+    }
+  },
+  "stats.memory.belowTarget": {
+    "description": "Second sentence of the memory summary when predicted recall is below target. Preserve <warn>...</warn> tags for highlight styling.",
+    "kind": "sentence",
+    "vars": {
+      "target": "Desired retention target percentage without the % sign",
+      "n": "Formatted number of percentage points below target"
+    }
+  },
+  "stats.memory.footEarly": {
+    "description": "Footnote under the memory gauge during the first few days of study.",
+    "kind": "sentence",
+    "vars": {
+      "cards": "Localized count of studied cards (e.g. '12 cards')",
+      "days": "Localized count of active days (e.g. '2 days')"
+    }
+  },
+  "stats.memory.footTrueRetention": {
+    "description": "Footnote under the memory gauge comparing Etude's FSRS prediction against real 30-day review accuracy. Preserve <b>...</b> tags.",
+    "kind": "sentence",
+    "vars": {
+      "rate": "Formatted actual retention percentage (e.g. 89%)",
+      "passed": "Formatted number of passed reviews",
+      "reviewed": "Formatted total number of reviews in the last 30 days"
+    }
+  },
+  "stats.memory.footNoReviews": {
+    "description": "Footnote under the memory gauge when no 30-day review retention data exists yet.",
+    "kind": "sentence"
+  },
+  "stats.memory.minimiDragging": {
+    "description": "First sentence of the mascot Minimi's tip in Fun mode, pointing out the weakest deck. Preserve <b>...</b> tags.",
+    "kind": "sentence",
+    "vars": {
+      "deck": "Short display name of the weakest deck"
+    }
+  },
+  "stats.memory.minimiDue": {
+    "description": "Second sentence of Minimi's tip when the weakest deck has cards due for review.",
+    "kind": "sentence",
+    "vars": {
+      "n": "Formatted estimated minutes needed (used for plural 'other')",
+      "dueCards": "Localized count of due cards (e.g. '8 due cards')"
+    }
+  },
+  "stats.memory.minimiNoDue": {
+    "description": "Second sentence of Minimi's tip when the weakest deck has no cards currently due.",
+    "kind": "sentence"
+  },
+  "stats.memory.plainWeakest": {
+    "description": "Plain-mode footnote (when Fun mode is off) naming the weakest deck and its recall percentage.",
+    "kind": "sentence",
+    "vars": {
+      "deck": "Short display name of the weakest deck",
+      "recall": "Formatted recall percentage (e.g. 78%)"
+    }
+  },
+  "stats.today.title": {
+    "description": "Heading and accessible name for the Today summary panel next to the memory gauge.",
+    "kind": "heading",
+    "maxChars": 16
+  },
+  "stats.today.dueNow": {
+    "description": "KPI caption under the count of cards currently scheduled for review now. Never translate 'due' as 'owed/because of'.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "stats.today.doneToday": {
+    "description": "KPI caption under the count of reviews completed today.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "stats.today.minUnit": {
+    "description": "Short unit suffix for minutes next to today's studied time figure (e.g. '14 min').",
+    "kind": "label",
+    "maxChars": 6
+  },
+  "stats.today.studied": {
+    "description": "KPI caption under today's total study minutes.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "stats.today.progressAria": {
+    "description": "Accessible label for today's review progress bar.",
+    "kind": "aria",
+    "vars": {
+      "done": "Formatted count of reviews completed today",
+      "total": "Formatted total reviews for today (done + due)"
+    }
+  },
+  "stats.today.overdue": {
+    "description": "Status phrase in red noting how many cards are past their scheduled review date.",
+    "kind": "status",
+    "vars": {
+      "n": "Formatted number of overdue cards"
+    }
+  },
+  "stats.today.halfway": {
+    "description": "Encouraging phrase shown in Today panel when 40–60% of today's reviews are complete.",
+    "kind": "status"
+  },
+  "stats.today.leftMinutes": {
+    "description": "Estimated remaining review time in minutes (under one hour) at today's pace.",
+    "kind": "status",
+    "vars": {
+      "n": "Formatted number of remaining minutes (2–59)"
+    }
+  },
+  "stats.today.leftDuration": {
+    "description": "Estimated remaining review time when an hour or longer, using a pre-formatted duration.",
+    "kind": "status",
+    "vars": {
+      "duration": "Formatted duration string (e.g. '1 h 15 min')"
+    }
+  },
+  "stats.today.allDone": {
+    "description": "Status message in Today panel when no cards remain due and the user reviewed cards today.",
+    "kind": "status"
+  },
+  "stats.today.nothingWaiting": {
+    "description": "Status message in Today panel when no cards are due and none were reviewed today.",
+    "kind": "status"
+  },
+  "stats.today.drillsReady": {
+    "description": "Trailing note in Today panel when drill cards are also available to practice.",
+    "kind": "status",
+    "vars": {
+      "n": "Formatted number of ready drills"
+    }
+  },
+  "stats.today.learnNewCards": {
+    "description": "Primary button label in Today panel when no reviews are due but new cards are available to learn.",
+    "kind": "button",
+    "maxChars": 22
+  },
+  "stats.today.nothingDue": {
+    "description": "Disabled button label in Today panel when there are neither due reviews nor new cards.",
+    "kind": "button",
+    "maxChars": 20
+  },
+  "stats.today.tomorrow": {
+    "description": "Bold label at the bottom of the Today panel introducing tomorrow's workload preview.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "stats.today.tomorrowCards": {
+    "description": "Tomorrow's due card count and estimated duration in the Today panel footer. Preserve <b>...</b> tags.",
+    "kind": "sentence",
+    "vars": {
+      "n": "Formatted number of cards due tomorrow",
+      "duration": "Formatted estimated study duration (e.g. '6 min')"
+    }
+  },
+  "stats.today.tomorrowNothingDue": {
+    "description": "Shown next to 'Tomorrow' in the Today panel when zero cards are scheduled for tomorrow.",
+    "kind": "status",
+    "maxChars": 18
+  },
+  "stats.concepts.question": {
+    "description": "Section heading for the prerequisite concept mastery list on decks that define concepts.",
+    "kind": "heading"
+  },
+  "stats.concepts.aside": {
+    "description": "Corner summary showing how many concepts in the deck are mastered.",
+    "kind": "status",
+    "maxChars": 26,
+    "vars": {
+      "done": "Formatted count of mastered concepts",
+      "total": "Formatted total count of concepts"
+    }
+  },
+  "stats.concepts.state.mastered": {
+    "description": "Status label and tooltip for a mastered concept.",
+    "kind": "status",
+    "maxChars": 18
+  },
+  "stats.concepts.state.inProgress": {
+    "description": "Status label and tooltip for a concept currently being studied.",
+    "kind": "status",
+    "maxChars": 18
+  },
+  "stats.concepts.state.unlocked": {
+    "description": "Status label and tooltip for a concept whose prerequisites are met and is ready to begin.",
+    "kind": "status",
+    "maxChars": 20
+  },
+  "stats.concepts.state.locked": {
+    "description": "Status label and tooltip for a concept blocked by unmastered prerequisites.",
+    "kind": "status",
+    "maxChars": 16
+  },
+  "stats.concepts.needs": {
+    "description": "Tooltip clause listing prerequisite concepts still missing before a concept unlocks.",
+    "kind": "tooltip",
+    "vars": {
+      "items": "Comma-separated list of missing prerequisite concept names"
+    }
+  },
+  "stats.concepts.cycles": {
+    "description": "Diagnostic note below the concept list when prerequisite definitions contain circular dependencies.",
+    "kind": "sentence",
+    "vars": {
+      "items": "Semicolon-separated list of concept cycles joined with ↔"
+    }
+  },
+  "stats.concepts.danglingNeeds": {
+    "description": "Diagnostic note below the concept list when a required prerequisite concept has no teaching cards.",
+    "kind": "sentence",
+    "vars": {
+      "items": "Comma-separated list of missing concept names"
+    }
+  },
+  "stats.habits.question": {
+    "description": "Section heading for the study streak and calendar heatmap.",
+    "kind": "heading"
+  },
+  "stats.habits.busiestHour": {
+    "description": "Second sentence of the habits summary stating the user's most frequent study hour. Preserve <b>...</b> tags.",
+    "kind": "sentence",
+    "vars": {
+      "hour": "Locale-formatted hour of day (e.g. '8 PM' or '20 h')"
+    }
+  },
+  "stats.habits.streak": {
+    "description": "First sentence of the habits summary when the user has an active study streak. Preserve <b>...</b> tags.",
+    "kind": "sentence",
+    "vars": {
+      "n": "Formatted current streak length in days"
+    }
+  },
+  "stats.habits.noStreakWithBest": {
+    "description": "Habits summary when the user has no current streak but had one in the past. Preserve <b>...</b> tags.",
+    "kind": "sentence",
+    "vars": {
+      "n": "Formatted best streak length in days"
+    }
+  },
+  "stats.habits.noStreakYet": {
+    "description": "Habits summary when the user has never had a study streak yet.",
+    "kind": "sentence"
+  },
+  "stats.habits.dayStreak": {
+    "description": "Short caption directly beside the large streak counter number (e.g. '12 day streak').",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "stats.habits.bestStreak": {
+    "description": "Small caption under 'day streak' showing the all-time best streak count.",
+    "kind": "label",
+    "maxChars": 14,
+    "vars": {
+      "n": "Formatted best streak number"
+    }
+  },
+  "stats.habits.thisWeekAria": {
+    "description": "Accessible label for the Monday–Sunday checkmarks row showing study days this week.",
+    "kind": "aria"
+  },
+  "stats.habits.heatmapEmpty": {
+    "description": "Empty-state box in the habits section when there are no reviews in the heatmap window.",
+    "kind": "sentence",
+    "vars": {
+      "n": "Formatted number of weeks in the heatmap window (e.g. 26)"
+    }
+  },
+  "stats.forecast.question": {
+    "description": "Section heading for the upcoming due cards bar chart.",
+    "kind": "heading"
+  },
+  "stats.forecast.exam": {
+    "description": "Short marker label drawn on the forecast chart at the deck's exam deadline.",
+    "kind": "label",
+    "maxChars": 10
+  },
+  "stats.forecast.rangeAria": {
+    "description": "Accessible label for the forecast range toggle (2 weeks / 30 days).",
+    "kind": "aria"
+  },
+  "stats.forecast.rangeWeek": {
+    "description": "Short range toggle button label on narrow mobile screens for the 1-week forecast.",
+    "kind": "tab",
+    "maxChars": 10
+  },
+  "stats.forecast.rangeTwoWeeks": {
+    "description": "Range toggle button label on desktop for the 2-week forecast.",
+    "kind": "tab",
+    "maxChars": 14
+  },
+  "stats.forecast.range30Days": {
+    "description": "Range toggle button label for the 30-day forecast.",
+    "kind": "tab",
+    "maxChars": 14
+  },
+  "stats.forecast.answer": {
+    "description": "Lead sentence summarizing cards due tomorrow and over the following six days. Preserve <b>...</b> tags.",
+    "kind": "sentence",
+    "vars": {
+      "tomorrow": "Formatted count of cards due tomorrow",
+      "rest": "Formatted count of cards due in the six days after tomorrow"
+    }
+  },
+  "stats.forecast.busiestDay": {
+    "description": "Optional trailing sentence naming the busiest upcoming review day of the week.",
+    "kind": "sentence",
+    "vars": {
+      "date": "Locale-formatted date (e.g. 'Thu, May 14')"
+    }
+  },
+  "stats.forecast.emptyAnswer": {
+    "description": "Lead sentence in the forecast section when zero cards are scheduled in the next 30 days.",
+    "kind": "sentence"
+  },
+  "stats.forecast.chartAria": {
+    "description": "Accessible label for the upcoming due-cards bar chart.",
+    "kind": "aria",
+    "vars": {
+      "n": "Formatted number of forecast days displayed"
+    }
+  },
+  "stats.forecast.tipDue": {
+    "description": "Tooltip line showing how many cards are scheduled for review on a forecast day.",
+    "kind": "tooltip",
+    "vars": {
+      "n": "Formatted number of due cards"
+    }
+  },
+  "stats.forecast.tipDueWithOverdue": {
+    "description": "Tooltip line for today on the forecast chart when overdue cards are included.",
+    "kind": "tooltip",
+    "vars": {
+      "n": "Formatted total due cards today",
+      "overdue": "Formatted count of overdue cards included in today's total"
+    }
+  },
+  "stats.forecast.empty": {
+    "description": "Empty-state box in the forecast section when no cards are scheduled yet.",
+    "kind": "sentence"
+  },
+  "stats.forecast.footOverdue": {
+    "description": "Footnote sentence explaining that today's bar includes overdue cards.",
+    "kind": "sentence",
+    "vars": {
+      "n": "Formatted number of overdue cards"
+    }
+  },
+  "stats.forecast.footDeadline": {
+    "description": "Footnote sentence showing an upcoming deck exam deadline and pre-exam review margin.",
+    "kind": "sentence",
+    "vars": {
+      "date": "Locale-formatted exam date and time",
+      "hours": "Formatted minimum hours before the exam for last reviews"
+    }
+  },
+  "stats.forecast.footDeadlinePassed": {
+    "description": "Footnote sentence when the deck's exam deadline has already passed.",
+    "kind": "sentence",
+    "vars": {
+      "date": "Locale-formatted exam date and time",
+      "hours": "Formatted minimum hours before the exam for last reviews"
+    }
+  },
+  "stats.forecast.footDeadlineAfter": {
+    "description": "Footnote sentence when the deck's exam deadline falls beyond the currently visible forecast window.",
+    "kind": "sentence",
+    "vars": {
+      "date": "Locale-formatted exam date and time",
+      "hours": "Formatted minimum hours before the exam for last reviews"
+    }
+  },
+  "stats.forecast.footPickDeck": {
+    "description": "Footnote hint shown on the All decks view explaining that exam deadlines appear per deck.",
+    "kind": "sentence"
+  },
+  "stats.curve.question": {
+    "description": "Section heading for the FSRS forgetting curve chart.",
+    "kind": "heading"
+  },
+  "stats.curve.early": {
+    "description": "Overlay message in the forgetting curve section before there is enough review history.",
+    "kind": "sentence",
+    "vars": {
+      "date": "Locale-formatted estimated date when the curve will appear"
+    }
+  },
+  "stats.curve.alreadyUnder": {
+    "description": "Forgetting curve summary when recall is already below the retention target. Preserve <b>...</b> tags.",
+    "kind": "sentence",
+    "vars": {
+      "pct": "Formatted predicted recall percentage in 30 days (e.g. 64%)"
+    }
+  },
+  "stats.curve.stayAbove": {
+    "description": "Forgetting curve summary when recall stays above target through the whole plotted window.",
+    "kind": "sentence",
+    "vars": {
+      "span": "Localized time span string (e.g. '2 months')",
+      "target": "Desired retention target percentage without the % sign"
+    }
+  },
+  "stats.curve.dropUnder": {
+    "description": "Forgetting curve summary telling when recall would drop below target and where it would be in a month. Preserve <b>...</b> tags.",
+    "kind": "sentence",
+    "vars": {
+      "target": "Desired retention target percentage without the % sign",
+      "span": "Localized time span until recall drops below target (e.g. '5 days')",
+      "pct": "Formatted predicted recall percentage in 30 days (e.g. 72%)"
+    }
+  },
+  "stats.curve.aria": {
+    "description": "Accessible label for the forgetting curve SVG chart.",
+    "kind": "aria",
+    "vars": {
+      "from": "Today's average recall percentage without the % sign",
+      "to": "Predicted recall percentage at the end of the curve without the % sign",
+      "days": "Formatted length of the curve window in days (e.g. 60)"
+    }
+  },
+  "stats.curve.now": {
+    "description": "Tooltip heading for day 0 (right now) on the forgetting curve.",
+    "kind": "tooltip",
+    "maxChars": 12
+  },
+  "stats.curve.inDays": {
+    "description": "Tooltip heading for a future day on the forgetting curve (e.g. 'In 14 days').",
+    "kind": "tooltip",
+    "vars": {
+      "n": "Formatted number of days from now"
+    }
+  },
+  "stats.curve.avgRecall": {
+    "description": "Tooltip body line showing average predicted recall at the hovered point on the forgetting curve.",
+    "kind": "tooltip",
+    "vars": {
+      "pct": "Average recall percentage with one decimal digit without the % sign (e.g. 84.3)"
+    }
+  },
+  "stats.weak.question": {
+    "description": "Section heading for the weak spots (lowest-recall decks or tags) card.",
+    "kind": "heading"
+  },
+  "stats.weak.tooEarly": {
+    "description": "Short lead answer in the weak spots section during the first few days of study.",
+    "kind": "sentence"
+  },
+  "stats.weak.earlyFoot": {
+    "description": "Footnote under 'Too early to say.' telling when weak spots will become available. Preserve <b>...</b> tags.",
+    "kind": "sentence",
+    "vars": {
+      "date": "Locale-formatted estimated date"
+    }
+  },
+  "stats.weak.viewAria": {
+    "description": "Accessible label for the toggle switching weak spots between Decks and Tags.",
+    "kind": "aria"
+  },
+  "stats.weak.viewDecks": {
+    "description": "Segment tab label to view weak spots grouped by deck.",
+    "kind": "tab",
+    "maxChars": 12
+  },
+  "stats.weak.viewTags": {
+    "description": "Segment tab label to view weak spots grouped by tag.",
+    "kind": "tab",
+    "maxChars": 12
+  },
+  "stats.weak.weakestDeck": {
+    "description": "Lead sentence naming the deck with the lowest recall. Preserve <b>...</b> tags.",
+    "kind": "sentence",
+    "vars": {
+      "deck": "Short display name of the weakest deck",
+      "recall": "Formatted recall percentage (e.g. 74%)"
+    }
+  },
+  "stats.weak.subDeckScope": {
+    "description": "Row subtitle for a subdeck inside a scoped deck view showing studied and due counts.",
+    "kind": "label",
+    "vars": {
+      "studied": "Formatted count of studied cards",
+      "due": "Formatted count of due cards"
+    }
+  },
+  "stats.weak.subWithParent": {
+    "description": "Row subtitle for a nested deck in the All decks view showing its parent deck name and due count.",
+    "kind": "label",
+    "vars": {
+      "parent": "Short display name of the parent deck",
+      "due": "Formatted count of due cards"
+    }
+  },
+  "stats.weak.subDueOnly": {
+    "description": "Row subtitle for a top-level weak deck showing its due count.",
+    "kind": "label",
+    "vars": {
+      "due": "Formatted count of due cards"
+    }
+  },
+  "stats.weak.decksFoot": {
+    "description": "Footnote explaining the 50–100% recall bars, target arrow, and deck review button.",
+    "kind": "sentence",
+    "vars": {
+      "target": "Desired retention target percentage without the % sign"
+    }
+  },
+  "stats.weak.weakestTag": {
+    "description": "Lead sentence naming the tag with the lowest recall. Preserve <b>...</b> tags.",
+    "kind": "sentence",
+    "vars": {
+      "tag": "Tag leaf name",
+      "recall": "Formatted recall percentage (e.g. 68%)"
+    }
+  },
+  "stats.weak.noStudiedTags": {
+    "description": "Lead sentence in weak tags view when no cards in the selected tag group have been studied.",
+    "kind": "sentence"
+  },
+  "stats.weak.tagGroupAria": {
+    "description": "Accessible label for the tag-group filter chip row.",
+    "kind": "aria"
+  },
+  "stats.weak.everyTag": {
+    "description": "Filter chip showing all leaf tags instead of filtering to one tag namespace.",
+    "kind": "tab",
+    "maxChars": 16
+  },
+  "stats.weak.tagCardsStudied": {
+    "description": "Subtitle on a weak tag row when only part of the tag's cards have been studied.",
+    "kind": "label",
+    "vars": {
+      "seen": "Formatted number of studied cards with this tag",
+      "total": "Formatted total number of cards with this tag"
+    }
+  },
+  "stats.weak.tagsEmpty": {
+    "description": "Empty-state box in the weak tags view when none of the tags in the group have been studied.",
+    "kind": "sentence"
+  },
+  "stats.weak.tagsUnseen": {
+    "description": "Footnote count below weak tags noting how many tags in the group have no studied cards yet.",
+    "kind": "status",
+    "vars": {
+      "n": "Formatted number of unstudied tags"
+    }
+  },
+  "stats.weak.tagsFoot": {
+    "description": "Footnote under the weak tags list explaining the 50–100% recall bars and target arrow.",
+    "kind": "sentence",
+    "vars": {
+      "target": "Desired retention target percentage without the % sign"
+    }
+  },
+  "stats.hours.question": {
+    "description": "Default section heading for the study hours-of-day bar chart.",
+    "kind": "heading"
+  },
+  "stats.hours.answerLate": {
+    "description": "Lead sentence when more than half of reviews happen late at night (21:00–02:00). Localize '9 pm and 2 am' idiomatically; preserve <b>...</b> tags.",
+    "kind": "sentence",
+    "vars": {
+      "pct": "Percentage of answers between 9 pm and 2 am without the % sign"
+    }
+  },
+  "stats.hours.answerUsually": {
+    "description": "Lead sentence showing the user's busiest hour of the day. Preserve <b>...</b> tags.",
+    "kind": "sentence",
+    "vars": {
+      "hour": "Locale-formatted busiest hour of day (e.g. '8 PM' or '20 h')"
+    }
+  },
+  "stats.hours.chartAria": {
+    "description": "Accessible label for the 24-hour review distribution bar chart.",
+    "kind": "aria"
+  },
+  "stats.hours.tipWithRated": {
+    "description": "Tooltip line for an hour bar showing share of answers and pass rate ('not Again' means Hard/Good/Easy).",
+    "kind": "tooltip",
+    "vars": {
+      "share": "Percentage of total answers in this hour without the % sign",
+      "notAgain": "Percentage of rated answers in this hour that were not rated Again, without the % sign"
+    }
+  },
+  "stats.hours.tipShare": {
+    "description": "Tooltip line for an hour bar when there are answers/runs but no FSRS/rated answers.",
+    "kind": "tooltip",
+    "vars": {
+      "share": "Percentage of total answers in this hour without the % sign"
+    }
+  },
+  "stats.hours.tipNothing": {
+    "description": "Tooltip line for an hour bar with zero study activity.",
+    "kind": "tooltip",
+    "maxChars": 14
+  },
+  "stats.hours.foot": {
+    "description": "Footnote explaining the hourly chart window and highlight colour.",
+    "kind": "sentence",
+    "vars": {
+      "n": "Formatted number of weeks covered (e.g. 26)"
+    }
+  },
+  "stats.hours.sharpest": {
+    "description": "Optional trailing footnote sentence highlighting the hour with the highest pass rate. Preserve <b>...</b> tags.",
+    "kind": "sentence",
+    "vars": {
+      "hour": "Locale-formatted sharpest hour of day",
+      "pct": "Percentage of rated answers that were not rated Again, without the % sign"
+    }
+  },
+  "stats.time.question": {
+    "description": "Section heading for the daily study-time bar chart.",
+    "kind": "heading"
+  },
+  "stats.time.answerWeekOnly": {
+    "description": "Lead sentence in the study-time section when all recorded time occurred in the last 7 days. Preserve <b>...</b> tags.",
+    "kind": "sentence",
+    "vars": {
+      "week": "Formatted study duration for this week (e.g. '24 min')"
+    }
+  },
+  "stats.time.answer": {
+    "description": "Lead sentence comparing this week's study time with the full multi-week window. Preserve <b>...</b> tags.",
+    "kind": "sentence",
+    "vars": {
+      "week": "Formatted study duration for this week",
+      "total": "Formatted study duration for the full window",
+      "n": "Formatted number of weeks in the window (e.g. 26)"
+    }
+  },
+  "stats.time.foot": {
+    "description": "Footnote under the 30-day study minutes bar chart.",
+    "kind": "sentence"
+  },
+  "stats.time.chartAria": {
+    "description": "Accessible label for the 30-day minutes-studied bar chart.",
+    "kind": "aria"
+  },
+  "stats.state.new": {
+    "description": "Card state label for unstudied cards in the library stacked bar and legend.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "stats.state.newHint": {
+    "description": "Hover tooltip explaining the 'New' card state.",
+    "kind": "tooltip"
+  },
+  "stats.state.learning": {
+    "description": "Card state label for cards currently in initial learning steps.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "stats.state.learningHint": {
+    "description": "Hover tooltip explaining the 'Learning' card state.",
+    "kind": "tooltip"
+  },
+  "stats.state.young": {
+    "description": "Card state label for review cards with memory stability under 3 weeks.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "stats.state.youngHint": {
+    "description": "Hover tooltip explaining the 'Young' card state.",
+    "kind": "tooltip"
+  },
+  "stats.state.mature": {
+    "description": "Card state label for review cards with memory stability of 3 weeks or more.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "stats.state.matureHint": {
+    "description": "Hover tooltip explaining the 'Mature' card state.",
+    "kind": "tooltip"
+  },
+  "stats.library.question": {
+    "description": "Section heading for the card state breakdown.",
+    "kind": "heading"
+  },
+  "stats.library.answer": {
+    "description": "Lead sentence showing how many cards out of the total are still new. Preserve <b>...</b> tags.",
+    "kind": "sentence",
+    "vars": {
+      "newCount": "Formatted count of new (unstudied) cards",
+      "total": "Formatted total count of FSRS cards"
+    }
+  },
+  "stats.library.chartAria": {
+    "description": "Accessible label for the card state stacked bar chart.",
+    "kind": "aria"
+  },
+  "stats.library.foot": {
+    "description": "Footnote explaining that clicking any bar segment or legend item opens Browse for those cards.",
+    "kind": "sentence"
+  },
+  "stats.library.footScripted": {
+    "description": "Optional trailing footnote sentence when additional cards use non-FSRS schedulers.",
+    "kind": "sentence",
+    "vars": {
+      "n": "Formatted number of cards managed by other schedulers"
+    }
+  },
+  "stats.rating.again": {
+    "description": "FSRS/review rating button name 'Again' in the ratings breakdown bar and legend.",
+    "kind": "label",
+    "maxChars": 12
+  },
+  "stats.rating.hard": {
+    "description": "FSRS/review rating button name 'Hard' in the ratings breakdown bar and legend.",
+    "kind": "label",
+    "maxChars": 12
+  },
+  "stats.rating.good": {
+    "description": "FSRS/review rating button name 'Good' in the ratings breakdown bar and legend.",
+    "kind": "label",
+    "maxChars": 12
+  },
+  "stats.rating.easy": {
+    "description": "FSRS/review rating button name 'Easy' in the ratings breakdown bar and legend.",
+    "kind": "label",
+    "maxChars": 12
+  },
+  "stats.verdict.correct": {
+    "description": "Grading verdict label for fully correct interactive/graded answers.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "stats.verdict.partial": {
+    "description": "Grading verdict label for partially correct interactive/graded answers.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "stats.verdict.incorrect": {
+    "description": "Grading verdict label for incorrect interactive/graded answers.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "stats.verdict.ungraded": {
+    "description": "Grading verdict label for answers without an automated grade.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "stats.answers.question": {
+    "description": "Section heading for the review rating distribution and grading verdicts.",
+    "kind": "heading"
+  },
+  "stats.answers.topRating": {
+    "description": "Lead sentence showing which rating button the user presses most frequently. Preserve <b>...</b> tags.",
+    "kind": "sentence",
+    "vars": {
+      "rating": "Localized label of the most pressed rating (Again/Hard/Good/Easy)",
+      "pct": "Share percentage without the % sign"
+    }
+  },
+  "stats.answers.none": {
+    "description": "Lead sentence when the user has not rated any reviews yet.",
+    "kind": "sentence"
+  },
+  "stats.answers.ratingsAria": {
+    "description": "Accessible label for the review ratings stacked bar.",
+    "kind": "aria"
+  },
+  "stats.answers.foot": {
+    "description": "Footnote explaining the review ratings window and that Hard counts as remembered.",
+    "kind": "sentence",
+    "vars": {
+      "n": "Formatted number of weeks covered (e.g. 26)"
+    }
+  },
+  "stats.answers.empty": {
+    "description": "Empty-state box when no ratings exist yet.",
+    "kind": "sentence"
+  },
+  "stats.answers.gradedHeading": {
+    "description": "Subheading above the interactive grading verdicts stacked bar.",
+    "kind": "heading",
+    "maxChars": 24
+  },
+  "stats.answers.verdictsAria": {
+    "description": "Accessible label for the grading verdicts stacked bar.",
+    "kind": "aria"
+  },
+  "stats.strength.question": {
+    "description": "Section heading for the card memory stability histogram.",
+    "kind": "heading"
+  },
+  "stats.strength.answer": {
+    "description": "Lead sentence showing how many mature cards stay above the target retention for at least three weeks. Preserve <b>...</b> tags.",
+    "kind": "sentence",
+    "vars": {
+      "n": "Formatted count of mature cards",
+      "target": "Desired retention target percentage without the % sign"
+    }
+  },
+  "stats.strength.chartAria": {
+    "description": "Accessible label for the memory stability histogram.",
+    "kind": "aria"
+  },
+  "stats.strength.barTip": {
+    "description": "Hover caption for a bar in the stability histogram.",
+    "kind": "tooltip",
+    "vars": {
+      "n": "Formatted number of cards in this stability bucket",
+      "span": "Short duration label for the bucket (e.g. '1–3 wk')"
+    }
+  },
+  "stats.strength.bin.under1d": {
+    "description": "Compact histogram bucket label for card stability under 1 day.",
+    "kind": "label",
+    "maxChars": 8
+  },
+  "stats.strength.bin.1to3d": {
+    "description": "Compact histogram bucket label for card stability of 1 to 3 days.",
+    "kind": "label",
+    "maxChars": 8
+  },
+  "stats.strength.bin.3to7d": {
+    "description": "Compact histogram bucket label for card stability of 3 to 7 days.",
+    "kind": "label",
+    "maxChars": 8
+  },
+  "stats.strength.bin.1to3wk": {
+    "description": "Compact histogram bucket label for card stability of 1 to 3 weeks.",
+    "kind": "label",
+    "maxChars": 8
+  },
+  "stats.strength.bin.3to8wk": {
+    "description": "Compact histogram bucket label for card stability of 3 to 8 weeks.",
+    "kind": "label",
+    "maxChars": 8
+  },
+  "stats.strength.bin.2to6mo": {
+    "description": "Compact histogram bucket label for card stability of 2 to 6 months.",
+    "kind": "label",
+    "maxChars": 8
+  },
+  "stats.strength.bin.over6mo": {
+    "description": "Compact histogram bucket label for card stability of 6 months or longer.",
+    "kind": "label",
+    "maxChars": 8
+  },
+  "stats.decks.question": {
+    "description": "Section heading for the top-level decks overview list.",
+    "kind": "heading"
+  },
+  "stats.decks.answer": {
+    "description": "Lead sentence pointing to the top-level deck with the lowest recall. Preserve <b>...</b> tags.",
+    "kind": "sentence",
+    "vars": {
+      "deck": "Short display name of the deck needing attention",
+      "recall": "Formatted recall percentage (e.g. 79%)"
+    }
+  },
+  "stats.decks.empty": {
+    "description": "Lead sentence in the decks overview when no deck has studied cards yet.",
+    "kind": "sentence"
+  },
+  "stats.decks.drillSummary": {
+    "description": "Inline description shown instead of a state bar for a drill-only deck.",
+    "kind": "status"
+  },
+  "stats.decks.ratedSummary": {
+    "description": "Inline description shown instead of a state bar for a deck using a custom rated scheduler (e.g. Leitner).",
+    "kind": "status",
+    "vars": {
+      "name": "Scheduler name (e.g. 'Leitner')"
+    }
+  },
+  "stats.decks.barAria": {
+    "description": "Accessible label for a deck's card-state stacked bar.",
+    "kind": "aria",
+    "vars": {
+      "deck": "Full deck name"
+    }
+  },
+  "stats.decks.badgeDrill": {
+    "description": "Short right-aligned status tag for a drill deck in the decks overview.",
+    "kind": "badge",
+    "maxChars": 8
+  },
+  "stats.decks.badgeRated": {
+    "description": "Short right-aligned status tag for a custom rated-scheduler deck in the decks overview.",
+    "kind": "badge",
+    "maxChars": 8
+  },
+  "stats.decks.badgeNew": {
+    "description": "Short right-aligned status tag for an unstudied FSRS deck in the decks overview.",
+    "kind": "badge",
+    "maxChars": 8
+  },
+  "stats.decks.foot": {
+    "description": "Footnote explaining the deck overview bars, recall numbers, and click-through.",
+    "kind": "sentence"
+  },
+  "stats.schedulers.question": {
+    "description": "Section heading listing the card schedulers active in the collection.",
+    "kind": "heading"
+  },
+  "stats.schedulers.answer": {
+    "description": "Lead sentence noting how many schedulers are in use and that FSRS metrics only count FSRS cards. Keep 'FSRS' exact.",
+    "kind": "sentence",
+    "vars": {
+      "n": "Formatted number of schedulers (used for plural 'other')"
+    }
+  },
+  "stats.schedulers.kind.fsrs": {
+    "description": "Short description of the FSRS scheduler kind.",
+    "kind": "label",
+    "maxChars": 24
+  },
+  "stats.schedulers.kind.rated": {
+    "description": "Short description of a rated non-FSRS scheduler (e.g. Leitner).",
+    "kind": "label",
+    "maxChars": 28
+  },
+  "stats.schedulers.kind.drill": {
+    "description": "Short description of a measured drill scheduler.",
+    "kind": "label",
+    "maxChars": 28
+  },
+  "stats.schedulers.readyCount": {
+    "description": "Compact status column showing how many drill cards are ready.",
+    "kind": "status",
+    "maxChars": 12,
+    "vars": {
+      "n": "Formatted count of ready drill cards"
+    }
+  },
+  "stats.schedulers.noneReady": {
+    "description": "Compact status column when zero drill cards are ready.",
+    "kind": "status",
+    "maxChars": 12
+  },
+  "stats.schedulers.dueCount": {
+    "description": "Compact status column showing how many cards are due for a scheduler.",
+    "kind": "status",
+    "maxChars": 12,
+    "vars": {
+      "n": "Formatted count of due cards"
+    }
+  },
+  "stats.schedulers.passRate": {
+    "description": "Compact column showing the pass rate percentage for a scheduler.",
+    "kind": "status",
+    "maxChars": 12,
+    "vars": {
+      "pct": "Formatted pass rate percentage (e.g. 88%)"
+    }
+  },
+  "stats.schedulers.cardCount": {
+    "description": "Compact column showing how many cards use a scheduler. Preserve <n>...</n> tags around the number.",
+    "kind": "label",
+    "maxChars": 14,
+    "vars": {
+      "n": "Formatted count of cards"
+    }
+  },
+  "stats.skills.question": {
+    "description": "Section heading for adaptive deck learner skill estimates.",
+    "kind": "heading"
+  },
+  "stats.skills.paceAnswer": {
+    "description": "Lead sentence showing adaptive daily new-card pace and the engine's reason. Preserve <b>...</b> tags.",
+    "kind": "sentence",
+    "vars": {
+      "n": "Formatted number of new cards paced for today",
+      "reason": "Reason text returned by the adaptive deck engine"
+    }
+  },
+  "stats.skills.targetAnswer": {
+    "description": "Fallback lead sentence when an adaptive deck has no pace override, showing its target accuracy.",
+    "kind": "sentence",
+    "vars": {
+      "pct": "Formatted target success percentage (e.g. 85%)"
+    }
+  },
+  "stats.skills.col.skill": {
+    "description": "Table column header for the skill name in adaptive deck stats.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "stats.skills.col.answers": {
+    "description": "Table column header for total graded answers per skill.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "stats.skills.col.recentlyRight": {
+    "description": "Table column header for recent graded accuracy.",
+    "kind": "label",
+    "maxChars": 18
+  },
+  "stats.skills.col.recentlyRightTip": {
+    "description": "Hover tooltip explaining the 'Recently right' table column.",
+    "kind": "tooltip"
+  },
+  "stats.skills.col.typicalCard": {
+    "description": "Table column header for predicted accuracy on a medium-difficulty card.",
+    "kind": "label",
+    "maxChars": 18
+  },
+  "stats.skills.col.typicalCardTip": {
+    "description": "Hover tooltip explaining the 'Typical card' table column.",
+    "kind": "tooltip"
+  },
+  "stats.skills.col.level": {
+    "description": "Table column header for the current skill level.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "stats.skills.col.placement": {
+    "description": "Table column header for adaptive placement status.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "stats.skills.levelStable": {
+    "description": "Clause inside the Level cell showing what share of the current level is stable.",
+    "kind": "status",
+    "vars": {
+      "pct": "Formatted progress percentage (e.g. 70%)"
+    }
+  },
+  "stats.skills.levelNextOpen": {
+    "description": "Clause inside the Level cell indicating the next level has unlocked.",
+    "kind": "status"
+  },
+  "stats.skills.levelDone": {
+    "description": "Clause inside the Level cell indicating all levels are complete.",
+    "kind": "status"
+  },
+  "stats.skills.placementChecksTip": {
+    "description": "Hover tooltip on the Placement cell showing quick-check results.",
+    "kind": "tooltip",
+    "vars": {
+      "passed": "Formatted number of quick checks passed",
+      "total": "Formatted number of quick checks completed"
+    }
+  },
+  "stats.skills.placementRevised": {
+    "description": "Placement cell text when quick checks lowered the placed frontier.",
+    "kind": "status",
+    "vars": {
+      "frontier": "Current placement frontier identifier/name"
+    }
+  },
+  "stats.skills.placementInProgress": {
+    "description": "Placement cell text while placement is still in progress.",
+    "kind": "status",
+    "vars": {
+      "frontier": "Current placement frontier identifier/name"
+    }
+  },
+  "stats.skills.placementRevisedInProgress": {
+    "description": "Placement cell text when placement was lowered by quick checks and is still in progress.",
+    "kind": "status",
+    "vars": {
+      "frontier": "Current placement frontier identifier/name"
+    }
+  },
+  "stats.practice.average": {
+    "description": "Lead sentence for a measured practice card when the section has its own question heading. Preserve <b>...</b> tags.",
+    "kind": "sentence",
+    "vars": {
+      "from": "Formatted starting average value with unit",
+      "to": "Formatted recent average value with unit",
+      "n": "Formatted number of runs"
+    }
+  },
+  "stats.practice.averageWithTitle": {
+    "description": "Lead sentence for a measured practice card prefixed with the card title. Preserve <b>...</b> tags.",
+    "kind": "sentence",
+    "vars": {
+      "title": "Measured card title without trailing punctuation",
+      "from": "Formatted starting average value with unit",
+      "to": "Formatted recent average value with unit",
+      "n": "Formatted number of runs"
+    }
+  },
+  "stats.practice.oneRun": {
+    "description": "Lead sentence for a measured practice card with only one recorded run. Preserve <b>...</b> tags.",
+    "kind": "sentence",
+    "vars": {
+      "value": "Formatted value of the single run with unit"
+    }
+  },
+  "stats.practice.metricAria": {
+    "description": "Accessible label for the metric selector on a measured practice card.",
+    "kind": "aria"
+  },
+  "stats.practice.lastRun": {
+    "description": "KPI label for the most recent practice run value.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "stats.practice.best": {
+    "description": "KPI label for the personal-best practice run value.",
+    "kind": "label",
+    "maxChars": 12
+  },
+  "stats.practice.lastVsFirst": {
+    "description": "KPI label comparing the average of the last N runs against the first N runs.",
+    "kind": "label",
+    "maxChars": 22,
+    "vars": {
+      "n": "Formatted window size (1–5)"
+    }
+  },
+  "stats.practice.foot": {
+    "description": "Footnote under the progress line chart for a measured FSRS card.",
+    "kind": "sentence"
+  },
+  "stats.practice.footDrill": {
+    "description": "Footnote under the progress line chart for a drill card explaining why there is no forgetting curve.",
+    "kind": "sentence"
+  },
+  "stats.practice.heatmapEmpty": {
+    "description": "Empty-state box in the heatmap section on drill and rated-scheduler pages.",
+    "kind": "sentence"
+  },
+  "stats.progress.aria": {
+    "description": "Accessible label for the measured-card progress line chart SVG.",
+    "kind": "aria",
+    "vars": {
+      "n": "Formatted total number of runs",
+      "best": "Formatted best value with unit"
+    }
+  },
+  "stats.progress.runTip": {
+    "description": "SVG tooltip for an individual run dot on the progress chart.",
+    "kind": "tooltip",
+    "vars": {
+      "n": "Formatted 1-based run number",
+      "date": "Locale-formatted short date of the run",
+      "value": "Formatted measured value with unit"
+    }
+  },
+  "stats.progress.best": {
+    "description": "Short SVG annotation directly above the best-run dot on the progress chart.",
+    "kind": "label",
+    "maxChars": 10
+  },
+  "stats.progress.firstRun": {
+    "description": "Left x-axis label on the progress chart.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "stats.progress.lastRun": {
+    "description": "Right x-axis label on the progress chart.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "stats.drill.question": {
+    "description": "Top section heading on a drill deck's Stats page.",
+    "kind": "heading"
+  },
+  "stats.drill.emptyAnswer": {
+    "description": "Lead sentence on a drill deck's Stats page before any runs have been completed.",
+    "kind": "sentence"
+  },
+  "stats.drill.practiceOnce": {
+    "description": "CTA button on an unpracticed drill deck's Stats page.",
+    "kind": "button",
+    "maxChars": 20
+  },
+  "stats.drill.whenQuestion": {
+    "description": "Section heading for the hourly activity chart on a drill deck's Stats page.",
+    "kind": "heading"
+  },
+  "stats.drill.howMuchQuestion": {
+    "description": "Section heading for the total runs and duration summary on a drill deck's Stats page.",
+    "kind": "heading"
+  },
+  "stats.drill.runsSince": {
+    "description": "KPI caption under total drill runs showing the date of the first run.",
+    "kind": "label",
+    "vars": {
+      "date": "Locale-formatted short date of the first recorded run"
+    }
+  },
+  "stats.drill.runs": {
+    "description": "Fallback KPI caption under total drill runs when no start date is known.",
+    "kind": "label",
+    "maxChars": 12
+  },
+  "stats.drill.perRun": {
+    "description": "KPI caption under average duration per drill run.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "stats.drill.inTotal": {
+    "description": "KPI caption under cumulative drill duration.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "stats.drill.foot": {
+    "description": "Footnote under the drill totals card stating the counting window.",
+    "kind": "sentence",
+    "vars": {
+      "n": "Formatted number of weeks in the window (e.g. 26)"
+    }
+  },
+  "stats.drill.whichDaysQuestion": {
+    "description": "Section heading for the calendar heatmap on a drill deck's Stats page.",
+    "kind": "heading"
+  },
+  "stats.rated.question": {
+    "description": "Top section heading on a custom rated-scheduler (e.g. Leitner) deck's Stats page.",
+    "kind": "heading"
+  },
+  "stats.rated.answer": {
+    "description": "Lead sentence showing the pass rate over the window on a rated-scheduler deck. Preserve <b>...</b> tags.",
+    "kind": "sentence",
+    "vars": {
+      "pct": "Formatted pass rate percentage (e.g. 84%)",
+      "n": "Formatted number of weeks in the window (e.g. 26)"
+    }
+  },
+  "stats.rated.noAnswers": {
+    "description": "Lead sentence on a rated-scheduler deck before any answers have been recorded.",
+    "kind": "sentence"
+  },
+  "stats.rated.foot": {
+    "description": "Footnote explaining that the custom scheduler does not predict recall so there is no forgetting curve.",
+    "kind": "sentence",
+    "vars": {
+      "name": "Scheduler name (e.g. 'Leitner')"
+    }
+  },
+  "stats.rated.cardsLabel": {
+    "description": "KPI caption under total card count in the Today panel of a rated-scheduler deck.",
+    "kind": "label",
+    "maxChars": 12
+  },
+  "stats.rated.notSeenYet": {
+    "description": "KPI caption under unstudied card count in the Today panel of a rated-scheduler deck.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "stats.rated.groupsQuestion": {
+    "description": "Section heading for the scheduler-defined card group histogram (e.g. 'Cards by box').",
+    "kind": "heading",
+    "vars": {
+      "group": "Lowercased singular group label provided by the scheduler (e.g. 'box')"
+    }
+  },
+  "stats.rated.groupsAnswer": {
+    "description": "Lead sentence showing how many cards have been seen across the scheduler groups. Preserve <b>...</b> tags.",
+    "kind": "sentence",
+    "vars": {
+      "n": "Formatted count of seen cards"
+    }
+  },
+  "stats.rated.groupsChartAria": {
+    "description": "Accessible label for the scheduler group histogram.",
+    "kind": "aria",
+    "vars": {
+      "group": "Group label provided by the scheduler (e.g. 'Box')"
+    }
+  },
+  "stats.rated.groupsBarTip": {
+    "description": "Hover caption for a bar in the scheduler group histogram (e.g. 'Box 2: 14 cards').",
+    "kind": "tooltip",
+    "vars": {
+      "group": "Group label provided by the scheduler (e.g. 'Box')",
+      "bin": "Bucket identifier/number (e.g. '2')",
+      "n": "Formatted count of cards in that bucket"
+    }
+  },
+  "stats.rated.groupsOther": {
+    "description": "Footnote noting cards not yet assigned to any scheduler group.",
+    "kind": "sentence",
+    "vars": {
+      "n": "Formatted number of ungrouped cards",
+      "group": "Lowercased singular group label provided by the scheduler (e.g. 'box')"
+    }
+  },
+  "stats.rated.groupsEmpty": {
+    "description": "Empty-state box for the scheduler group histogram before cards are answered (e.g. 'boxes').",
+    "kind": "sentence",
+    "vars": {
+      "group": "Lowercased singular group label provided by the scheduler (e.g. 'box')"
+    }
+  },
+  "stats.rated.whenQuestion": {
+    "description": "Section heading for the hourly activity chart on a rated-scheduler deck's Stats page.",
+    "kind": "heading"
+  },
+  "stats.activity.rangeAria": {
+    "description": "Accessible label for the Activity stats time-range switch (7 / 30 / 90 days).",
+    "kind": "aria"
+  },
+  "stats.activity.range.7d": {
+    "description": "Time-range option for 7 days in Activity stats.",
+    "kind": "tab",
+    "maxChars": 12
+  },
+  "stats.activity.range.30d": {
+    "description": "Time-range option for 30 days in Activity stats.",
+    "kind": "tab",
+    "maxChars": 12
+  },
+  "stats.activity.range.90d": {
+    "description": "Time-range option for 90 days in Activity stats.",
+    "kind": "tab",
+    "maxChars": 12
+  },
+  "stats.activity.rangeShort.7d": {
+    "description": "Compact mobile time-range option for 7 days in Activity stats.",
+    "kind": "tab",
+    "maxChars": 6
+  },
+  "stats.activity.rangeShort.30d": {
+    "description": "Compact mobile time-range option for 30 days in Activity stats.",
+    "kind": "tab",
+    "maxChars": 6
+  },
+  "stats.activity.rangeShort.90d": {
+    "description": "Compact mobile time-range option for 90 days in Activity stats.",
+    "kind": "tab",
+    "maxChars": 6
+  },
+  "stats.activity.kind.page": {
+    "description": "Activity item type label for a note page.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "stats.activity.kind.file": {
+    "description": "Activity item type label for a code/text file.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "stats.activity.kind.pdf": {
+    "description": "Activity item type label for a PDF document.",
+    "kind": "label",
+    "maxChars": 10
+  },
+  "stats.activity.kind.canvas": {
+    "description": "Activity item type label for a visual canvas.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "stats.activity.kind.kanban": {
+    "description": "Activity item type label for a Kanban board.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "stats.activity.kind.web": {
+    "description": "Activity item type label for an embedded web page.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "stats.activity.kind.chat": {
+    "description": "Activity item type label for an Ask AI chat thread.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "stats.activity.kind.screen": {
+    "description": "Activity item type label for an app screen.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "stats.activity.group.pages": {
+    "description": "Activity time-breakdown category label for note pages.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "stats.activity.group.files": {
+    "description": "Activity time-breakdown category label for files, PDFs, and web pages.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "stats.activity.group.boards": {
+    "description": "Activity time-breakdown category label for canvases and Kanban boards.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "stats.activity.group.ask": {
+    "description": "Activity time-breakdown category label for Ask chats.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "stats.activity.group.study": {
+    "description": "Activity time-breakdown category label for study and watch screens.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "stats.activity.group.rest": {
+    "description": "Activity time-breakdown category label for all other screens in Etude.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "stats.activity.restOfApp": {
+    "description": "Phrase inserted into the Activity time summary when 'Other' is the largest time category.",
+    "kind": "label"
+  },
+  "stats.activity.timeQuestion": {
+    "description": "Section heading for local app-usage time tracking on the Stats page.",
+    "kind": "heading"
+  },
+  "stats.activity.timeEmptyOn": {
+    "description": "Lead sentence when Activity tracking is enabled but no time or writing is recorded yet.",
+    "kind": "sentence"
+  },
+  "stats.activity.timeEmptyOff": {
+    "description": "Lead sentence when Activity tracking is turned off and the selected range has zero recorded data.",
+    "kind": "sentence"
+  },
+  "stats.activity.timeAnswerWeek": {
+    "description": "Lead sentence summarizing total time in Etude over the last 7 days and the top activity category. Preserve <b>...</b> tags.",
+    "kind": "sentence",
+    "vars": {
+      "duration": "Formatted total duration in Etude",
+      "place": "Lowercased top activity category name or 'the rest of the app'"
+    }
+  },
+  "stats.activity.timeAnswerDays": {
+    "description": "Lead sentence summarizing total time in Etude over a 30- or 90-day range and the top activity category. Preserve <b>...</b> tags.",
+    "kind": "sentence",
+    "vars": {
+      "duration": "Formatted total duration in Etude",
+      "n": "Formatted number of days in the range (30 or 90)",
+      "place": "Lowercased top activity category name or 'the rest of the app'"
+    }
+  },
+  "stats.activity.wordsWritten": {
+    "description": "KPI caption under total words written in the selected Activity range.",
+    "kind": "label",
+    "maxChars": 18
+  },
+  "stats.activity.pagesFilesShort": {
+    "description": "Compact mobile KPI caption under count of distinct pages and files used.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "stats.activity.pagesFilesUsed": {
+    "description": "Desktop KPI caption under count of distinct pages and files used.",
+    "kind": "label",
+    "maxChars": 24
+  },
+  "stats.activity.stackAria": {
+    "description": "Accessible label for the Activity category stacked bar.",
+    "kind": "aria"
+  },
+  "stats.activity.timeChartAria": {
+    "description": "Accessible label for the daily minutes-in-Etude bar chart.",
+    "kind": "aria",
+    "vars": {
+      "n": "Formatted number of days shown"
+    }
+  },
+  "stats.activity.notInEtude": {
+    "description": "Tooltip line for a day with zero recorded time in Etude.",
+    "kind": "tooltip"
+  },
+  "stats.activity.wordsWrittenCount": {
+    "description": "Tooltip line in the daily Activity time chart showing how many words were written that day.",
+    "kind": "tooltip",
+    "vars": {
+      "n": "Formatted count of words written"
+    }
+  },
+  "stats.activity.workQuestion": {
+    "description": "Section heading for the list of pages, files, and chats worked on most.",
+    "kind": "heading"
+  },
+  "stats.activity.workTop": {
+    "description": "Lead sentence naming the item that took the most time in the selected range. Preserve <b>...</b> tags.",
+    "kind": "sentence",
+    "vars": {
+      "title": "Document, file, or chat title",
+      "duration": "Formatted duration spent on that item"
+    }
+  },
+  "stats.activity.nothingYet": {
+    "description": "Lead sentence when no worked-on items exist in the selected range.",
+    "kind": "sentence"
+  },
+  "stats.activity.gone": {
+    "description": "Short status tag appended in the subtitle of an Activity item whose page or file was deleted.",
+    "kind": "status",
+    "maxChars": 10
+  },
+  "stats.activity.workEmpty": {
+    "description": "Empty-state box in the 'What did you work on?' card.",
+    "kind": "sentence"
+  },
+  "stats.activity.writeQuestion": {
+    "description": "Section heading for the daily words-written bar chart.",
+    "kind": "heading"
+  },
+  "stats.activity.noWritingYet": {
+    "description": "Lead sentence in the writing card when zero words were written in the selected range.",
+    "kind": "sentence"
+  },
+  "stats.activity.writeWeek": {
+    "description": "Lead sentence for words written over the last 7 days when none were written today. Preserve <b>...</b> tags.",
+    "kind": "sentence",
+    "vars": {
+      "n": "Formatted total words written in the last week"
+    }
+  },
+  "stats.activity.writeWeekToday": {
+    "description": "Lead sentence for words written over the last 7 days including today's count. Preserve <b>...</b> tags.",
+    "kind": "sentence",
+    "vars": {
+      "n": "Formatted total words written in the last week",
+      "today": "Formatted words written today"
+    }
+  },
+  "stats.activity.writeDays": {
+    "description": "Lead sentence for words written over a 30- or 90-day range when none were written today. Preserve <b>...</b> tags.",
+    "kind": "sentence",
+    "vars": {
+      "n": "Formatted total words written",
+      "days": "Formatted number of days in the range (30 or 90)"
+    }
+  },
+  "stats.activity.writeDaysToday": {
+    "description": "Lead sentence for words written over a 30- or 90-day range including today's count. Preserve <b>...</b> tags.",
+    "kind": "sentence",
+    "vars": {
+      "n": "Formatted total words written",
+      "days": "Formatted number of days in the range (30 or 90)",
+      "today": "Formatted words written today"
+    }
+  },
+  "stats.activity.writeChartAria": {
+    "description": "Accessible label for the daily words-written bar chart.",
+    "kind": "aria",
+    "vars": {
+      "n": "Formatted number of days shown"
+    }
+  },
+  "stats.activity.noWriting": {
+    "description": "Tooltip line for a day with zero words written.",
+    "kind": "tooltip"
+  },
+  "stats.activity.charsTypedCount": {
+    "description": "Tooltip line in the writing chart showing characters typed on that day.",
+    "kind": "tooltip",
+    "vars": {
+      "n": "Formatted count of characters typed"
+    }
+  },
+  "stats.activity.typingSummary": {
+    "description": "Summary line below the writing chart showing typed, pasted, and deleted characters when no writing days are counted. Preserve <b>...</b> tags.",
+    "kind": "sentence",
+    "vars": {
+      "typed": "Formatted count of characters typed",
+      "pasted": "Formatted count of characters pasted",
+      "deleted": "Formatted count of characters deleted"
+    }
+  },
+  "stats.activity.typingSummaryWithDays": {
+    "description": "Summary line below the writing chart showing typed, pasted, and deleted characters across active writing days. Preserve <b>...</b> tags.",
+    "kind": "sentence",
+    "vars": {
+      "typed": "Formatted count of characters typed",
+      "pasted": "Formatted count of characters pasted",
+      "deleted": "Formatted count of characters deleted",
+      "days": "Formatted count of days with words written"
+    }
+  },
+  "stats.activity.typingEmpty": {
+    "description": "Helper sentence below the writing chart when no characters have been typed yet.",
+    "kind": "sentence"
+  },
+  "stats.activity.offLine": {
+    "description": "Notice shown inside Activity stats when Activity tracking has been turned off while historical data remains. Preserve <link>...</link> tags around the Settings path.",
+    "kind": "sentence"
+  },
+  "stats.activity.inviteQuestion": {
+    "description": "Section heading inviting the user to enable local Activity stats for notes and files.",
+    "kind": "heading"
+  },
+  "stats.activity.inviteAnswer": {
+    "description": "Lead sentence explaining what enabling Activity stats adds to the Stats page.",
+    "kind": "sentence"
+  },
+  "stats.activity.inviteBody": {
+    "description": "Privacy explanation paragraph in the Activity invite card.",
+    "kind": "sentence"
+  },
+  "stats.activity.inviteButton": {
+    "description": "Button in the Activity invite card opening Settings → Privacy.",
+    "kind": "button",
+    "maxChars": 26
   }
 }

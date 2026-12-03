@@ -334,5 +334,527 @@
   "study.preview.checkTitle": "Grade a test answer ({shortcut})",
   "study.preview.practiceCard": "Practice this card",
   "study.preview.scoreNa": "n/a (AI or self graded)",
-  "study.preview.testResult": "Test answer scored {score}. Nothing was saved."
+  "study.preview.testResult": "Test answer scored {score}. Nothing was saved.",
+  "stats.title": "Stats",
+  "stats.scope.aria": "Scope",
+  "stats.scope.allDecks": "All decks",
+  "stats.action.browse": "Browse",
+  "stats.action.practice": "Practice",
+  "stats.action.practiceCount": "Practice {n}",
+  "stats.action.reviewCount": "Review {n}",
+  "stats.action.showAll": "Show all {n}",
+  "stats.action.showFewer": "Show fewer",
+  "stats.day.today": "Today",
+  "stats.day.todayLower": "today",
+  "stats.day.tomorrow": "Tomorrow",
+  "stats.day.tmrw": "Tmrw",
+  "stats.day.yesterdayLower": "yesterday",
+  "stats.duration.underOneMin": "<1 min",
+  "stats.duration.zeroMin": "0 min",
+  "stats.duration.minutes": {
+    "one": "{n} min",
+    "other": "{n} min"
+  },
+  "stats.duration.hoursMinutes": "{hours} h {minutes} min",
+  "stats.span.today": "today",
+  "stats.span.tomorrow": "tomorrow",
+  "stats.span.days": {
+    "one": "{n} day",
+    "other": "{n} days"
+  },
+  "stats.span.weeks": {
+    "one": "{n} week",
+    "other": "{n} weeks"
+  },
+  "stats.span.months": {
+    "one": "{n} month",
+    "other": "{n} months"
+  },
+  "stats.count.answers": {
+    "one": "{n} answer",
+    "other": "{n} answers"
+  },
+  "stats.count.cards": {
+    "one": "{n} card",
+    "other": "{n} cards"
+  },
+  "stats.count.days": {
+    "one": "{n} day",
+    "other": "{n} days"
+  },
+  "stats.count.decks": {
+    "one": "{n} deck",
+    "other": "{n} decks"
+  },
+  "stats.count.dueCards": {
+    "one": "{n} due card",
+    "other": "{n} due cards"
+  },
+  "stats.count.runs": {
+    "one": "{n} run",
+    "other": "{n} runs"
+  },
+  "stats.count.words": {
+    "one": "{n} word",
+    "other": "{n} words"
+  },
+  "stats.chart.target": "target",
+  "stats.chart.gaugeAria": "Recall now {recall}%, target {target}%",
+  "stats.chart.targetBarAria": "{recall}% remembered now, target {target}%",
+  "stats.heatmap.aria": {
+    "one": "Answers per day, last {weeks} weeks: {total} on {days} day",
+    "other": "Answers per day, last {weeks} weeks: {total} on {days} days"
+  },
+  "stats.heatmap.noStudy": "no study",
+  "stats.heatmap.less": "less",
+  "stats.heatmap.more": "more",
+  "stats.empty.heading": "Nothing to measure yet.",
+  "stats.empty.body": "Study a few days and this page starts answering three things: how much you'd remember right now, what's coming, and where you're weak.",
+  "stats.empty.stepAddDeck": "Add a deck from the Market or import from Anki",
+  "stats.empty.stepStudyDaily": "Study a little every day",
+  "stats.empty.stepComeBack": "Come back after a week",
+  "stats.empty.browseMarket": "Browse the Market",
+  "stats.empty.goToDecks": "Go to decks",
+  "stats.unstudied.question": "Nothing studied yet",
+  "stats.unstudied.answerDeck": {
+    "one": "<b>{n}</b> new card in {deck}. Stats show up after your first reviews.",
+    "other": "<b>{n}</b> new cards in {deck}. Stats show up after your first reviews."
+  },
+  "stats.unstudied.answerAll": {
+    "one": "<b>{n}</b> new card in your decks. Stats show up after your first reviews.",
+    "other": "<b>{n}</b> new cards in your decks. Stats show up after your first reviews."
+  },
+  "stats.unstudied.learnFirst": {
+    "one": "Learn the first {n}",
+    "other": "Learn the first {n}"
+  },
+  "stats.memory.question": "How's your memory?",
+  "stats.memory.earlyEstimate": "early estimate",
+  "stats.memory.remember": "You'd remember <b>{pct}</b> of your cards right now.",
+  "stats.memory.rememberEarly": "You'd remember about <b>{pct}</b> of your cards right now.",
+  "stats.memory.aboveTarget": "That's above your {target}% target.",
+  "stats.memory.belowTarget": {
+    "one": "Your target is {target}%, so you're <warn>{n} point under</warn>.",
+    "other": "Your target is {target}%, so you're <warn>{n} points under</warn>."
+  },
+  "stats.memory.footEarly": "Based on {cards} over {days}. It settles after about a week.",
+  "stats.memory.footTrueRetention": "That's Etude's prediction from your answers. In real reviews you got <b>{rate}</b> right over the last 30 days ({passed} of {reviewed}).",
+  "stats.memory.footNoReviews": "That's Etude's prediction from your answers. Real review results show up here after a few reviews.",
+  "stats.memory.minimiDragging": "Hm. <b>{deck}</b> is the one dragging you down.",
+  "stats.memory.minimiDue": {
+    "one": "One minute on its {dueCards} fixes most of it.",
+    "other": "{n} minutes on its {dueCards} fixes most of it."
+  },
+  "stats.memory.minimiNoDue": "Do a few more of those.",
+  "stats.memory.plainWeakest": "Weakest right now: {deck}, {recall}.",
+  "stats.today.title": "Today",
+  "stats.today.dueNow": "due now",
+  "stats.today.doneToday": "done today",
+  "stats.today.minUnit": "min",
+  "stats.today.studied": "studied",
+  "stats.today.progressAria": "{done} of {total} done today",
+  "stats.today.overdue": {
+    "one": "{n} card overdue.",
+    "other": "{n} cards overdue."
+  },
+  "stats.today.halfway": "Halfway there.",
+  "stats.today.leftMinutes": {
+    "one": "About a minute left at today's pace.",
+    "other": "About {n} minutes left at today's pace."
+  },
+  "stats.today.leftDuration": "About {duration} left at today's pace.",
+  "stats.today.allDone": "All done for today.",
+  "stats.today.nothingWaiting": "Nothing waiting.",
+  "stats.today.drillsReady": {
+    "one": "{n} drill ready too.",
+    "other": "{n} drills ready too."
+  },
+  "stats.today.learnNewCards": "Learn new cards",
+  "stats.today.nothingDue": "Nothing due",
+  "stats.today.tomorrow": "Tomorrow",
+  "stats.today.tomorrowCards": {
+    "one": "<b>{n}</b> card · about {duration}",
+    "other": "<b>{n}</b> cards · about {duration}"
+  },
+  "stats.today.tomorrowNothingDue": "nothing due",
+  "stats.concepts.question": "Which concepts have you mastered?",
+  "stats.concepts.aside": "{done} of {total} mastered",
+  "stats.concepts.state.mastered": "Mastered",
+  "stats.concepts.state.inProgress": "In progress",
+  "stats.concepts.state.unlocked": "Ready to start",
+  "stats.concepts.state.locked": "Locked",
+  "stats.concepts.needs": "Needs {items}",
+  "stats.concepts.cycles": "Concepts that need each other: {items}.",
+  "stats.concepts.danglingNeeds": "Needed but taught nowhere (treated as met): {items}.",
+  "stats.habits.question": "How are you studying?",
+  "stats.habits.busiestHour": "You study most around <b>{hour}</b>.",
+  "stats.habits.streak": {
+    "one": "<b>{n} day</b> in a row.",
+    "other": "<b>{n} days</b> in a row."
+  },
+  "stats.habits.noStreakWithBest": {
+    "one": "No streak right now. Your best was <b>{n} day</b>.",
+    "other": "No streak right now. Your best was <b>{n} days</b>."
+  },
+  "stats.habits.noStreakYet": "No streak yet. Study today to start one.",
+  "stats.habits.dayStreak": {
+    "one": "day streak",
+    "other": "day streak"
+  },
+  "stats.habits.bestStreak": "best {n}",
+  "stats.habits.thisWeekAria": "This week",
+  "stats.habits.heatmapEmpty": {
+    "one": "No reviews in the last {n} week. Each study day fills a square here.",
+    "other": "No reviews in the last {n} weeks. Each study day fills a square here."
+  },
+  "stats.forecast.question": "What's coming?",
+  "stats.forecast.exam": "Exam",
+  "stats.forecast.rangeAria": "Forecast range",
+  "stats.forecast.rangeWeek": "Week",
+  "stats.forecast.rangeTwoWeeks": "2 weeks",
+  "stats.forecast.range30Days": "30 days",
+  "stats.forecast.answer": "<b>{tomorrow}</b> tomorrow and <b>{rest}</b> more in the six days after.",
+  "stats.forecast.busiestDay": "{date}, is the busy one.",
+  "stats.forecast.emptyAnswer": "Nothing is scheduled in the next 30 days.",
+  "stats.forecast.chartAria": {
+    "one": "Cards due per day for the next {n} day",
+    "other": "Cards due per day for the next {n} days"
+  },
+  "stats.forecast.tipDue": {
+    "one": "{n} card due",
+    "other": "{n} cards due"
+  },
+  "stats.forecast.tipDueWithOverdue": {
+    "one": "{n} card due ({overdue} overdue)",
+    "other": "{n} cards due ({overdue} overdue)"
+  },
+  "stats.forecast.empty": "New cards enter the forecast once you study them.",
+  "stats.forecast.footOverdue": {
+    "one": "Today includes {n} overdue card.",
+    "other": "Today includes {n} overdue cards."
+  },
+  "stats.forecast.footDeadline": "Exam {date}, last reviews at least {hours} h before.",
+  "stats.forecast.footDeadlinePassed": "Exam {date} (passed), last reviews at least {hours} h before.",
+  "stats.forecast.footDeadlineAfter": "Exam {date} (after this window), last reviews at least {hours} h before.",
+  "stats.forecast.footPickDeck": "Pick a deck to see its exam deadline here.",
+  "stats.curve.question": "If you stopped today",
+  "stats.curve.early": "The forgetting curve needs about a week of reviews. It shows up around {date}.",
+  "stats.curve.alreadyUnder": "You're already under your target. With no reviews you'd be at <b>{pct}</b> in a month.",
+  "stats.curve.stayAbove": "Even with no reviews for {span}, you'd stay above {target}%.",
+  "stats.curve.dropUnder": "Stop now and you'd drop under {target}% in <b>{span}</b>, and to <b>{pct}</b> in a month.",
+  "stats.curve.aria": {
+    "one": "Forgetting curve: average recall falls from {from}% today to {to}% in {days} day without reviews",
+    "other": "Forgetting curve: average recall falls from {from}% today to {to}% in {days} days without reviews"
+  },
+  "stats.curve.now": "Now",
+  "stats.curve.inDays": {
+    "one": "In {n} day",
+    "other": "In {n} days"
+  },
+  "stats.curve.avgRecall": "{pct}% average recall",
+  "stats.weak.question": "Where are you weak?",
+  "stats.weak.tooEarly": "Too early to say.",
+  "stats.weak.earlyFoot": "Weak spots need a few days of answers per deck. Check back around <b>{date}</b>.",
+  "stats.weak.viewAria": "Weak spots by",
+  "stats.weak.viewDecks": "Decks",
+  "stats.weak.viewTags": "Tags",
+  "stats.weak.weakestDeck": "<b>{deck}</b> is your weakest, at {recall}.",
+  "stats.weak.subDeckScope": "{studied} studied · {due} due",
+  "stats.weak.subWithParent": "{parent} · {due} due",
+  "stats.weak.subDueOnly": "{due} due",
+  "stats.weak.decksFoot": "Bars run from 50% to 100%, like the one at the top. The little arrow marks your {target}% target. The button opens a session with only that deck's cards.",
+  "stats.weak.weakestTag": "<b>{tag}</b> is your weakest tag, at {recall}.",
+  "stats.weak.noStudiedTags": "No studied tags yet.",
+  "stats.weak.tagGroupAria": "Tag group",
+  "stats.weak.everyTag": "Every tag",
+  "stats.weak.tagCardsStudied": {
+    "one": "{seen} of {total} card studied",
+    "other": "{seen} of {total} cards studied"
+  },
+  "stats.weak.tagsEmpty": "None of these tags has a studied card yet. Recall per tag appears after your first reviews.",
+  "stats.weak.tagsUnseen": {
+    "one": "{n} tag not studied yet",
+    "other": "{n} tags not studied yet"
+  },
+  "stats.weak.tagsFoot": "Bars run from 50% to 100%. The little arrow marks your {target}% target.",
+  "stats.hours.question": "When do you study?",
+  "stats.hours.answerLate": "Late. <b>{pct}%</b> of your answers come between 9 pm and 2 am.",
+  "stats.hours.answerUsually": "Mostly around <b>{hour}</b>.",
+  "stats.hours.chartAria": "Answers by hour of day",
+  "stats.hours.tipWithRated": "{share}% of your answers · {notAgain}% not Again",
+  "stats.hours.tipShare": "{share}% of your answers",
+  "stats.hours.tipNothing": "nothing",
+  "stats.hours.foot": {
+    "one": "Share of your answers by hour, last {n} week. Green is your usual window.",
+    "other": "Share of your answers by hour, last {n} weeks. Green is your usual window."
+  },
+  "stats.hours.sharpest": "You're sharpest around <b>{hour}</b> ({pct}% not Again).",
+  "stats.time.question": "How much time?",
+  "stats.time.answerWeekOnly": "<b>{week}</b> so far, all of it this week.",
+  "stats.time.answer": {
+    "one": "<b>{week}</b> this week, {total} in the last {n} week.",
+    "other": "<b>{week}</b> this week, {total} in the last {n} weeks."
+  },
+  "stats.time.foot": "Minutes per day, last 30 days.",
+  "stats.time.chartAria": "Minutes studied per day, last 30 days",
+  "stats.state.new": "New",
+  "stats.state.newHint": "never studied",
+  "stats.state.learning": "Learning",
+  "stats.state.learningHint": "still in the first steps",
+  "stats.state.young": "Young",
+  "stats.state.youngHint": "held under 3 weeks",
+  "stats.state.mature": "Mature",
+  "stats.state.matureHint": "held 3 weeks or more",
+  "stats.library.question": "What's in your library?",
+  "stats.library.answer": {
+    "one": "<b>{newCount}</b> of {total} card is still new.",
+    "other": "<b>{newCount}</b> of {total} cards are still new."
+  },
+  "stats.library.chartAria": "Cards by state",
+  "stats.library.foot": "Pick a colour to browse those cards.",
+  "stats.library.footScripted": {
+    "one": "{n} more card follows other schedulers.",
+    "other": "{n} more cards follow other schedulers."
+  },
+  "stats.rating.again": "Again",
+  "stats.rating.hard": "Hard",
+  "stats.rating.good": "Good",
+  "stats.rating.easy": "Easy",
+  "stats.verdict.correct": "Correct",
+  "stats.verdict.partial": "Partial",
+  "stats.verdict.incorrect": "Incorrect",
+  "stats.verdict.ungraded": "Ungraded",
+  "stats.answers.question": "How do you answer?",
+  "stats.answers.topRating": "You press <b>{rating}</b> {pct}% of the time.",
+  "stats.answers.none": "No ratings yet.",
+  "stats.answers.ratingsAria": "Ratings",
+  "stats.answers.foot": {
+    "one": "Your buttons after each answer, last {n} week. Hard counts as remembered.",
+    "other": "Your buttons after each answer, last {n} weeks. Hard counts as remembered."
+  },
+  "stats.answers.empty": "Ratings appear after your first reviews.",
+  "stats.answers.gradedHeading": "Graded answers",
+  "stats.answers.verdictsAria": "Grading verdicts",
+  "stats.strength.question": "How long will they last?",
+  "stats.strength.answer": {
+    "one": "<b>{n}</b> card stays above {target}% for three weeks or more.",
+    "other": "<b>{n}</b> cards stay above {target}% for three weeks or more."
+  },
+  "stats.strength.chartAria": "Studied cards by stability",
+  "stats.strength.barTip": {
+    "one": "{n} card · stays above target for {span}",
+    "other": "{n} cards · stays above target for {span}"
+  },
+  "stats.strength.bin.under1d": "<1 d",
+  "stats.strength.bin.1to3d": "1–3 d",
+  "stats.strength.bin.3to7d": "3–7 d",
+  "stats.strength.bin.1to3wk": "1–3 wk",
+  "stats.strength.bin.3to8wk": "3–8 wk",
+  "stats.strength.bin.2to6mo": "2–6 mo",
+  "stats.strength.bin.over6mo": "6 mo+",
+  "stats.decks.question": "How is each deck?",
+  "stats.decks.answer": "<b>{deck}</b> needs the most attention, at {recall}.",
+  "stats.decks.empty": "None of your decks has studied cards yet.",
+  "stats.decks.drillSummary": "always ready · no memory model",
+  "stats.decks.ratedSummary": "{name} · no recall model",
+  "stats.decks.barAria": "{deck} by state",
+  "stats.decks.badgeDrill": "drill",
+  "stats.decks.badgeRated": "rated",
+  "stats.decks.badgeNew": "new",
+  "stats.decks.foot": "Bars are cards by state, the number is memory now. Pick a deck to see its own stats.",
+  "stats.schedulers.question": "What schedules your cards?",
+  "stats.schedulers.answer": {
+    "one": "One scheduler. Recall, the curve and weak spots count FSRS cards only.",
+    "other": "{n} schedulers. Recall, the curve and weak spots count FSRS cards only."
+  },
+  "stats.schedulers.kind.fsrs": "Memory model",
+  "stats.schedulers.kind.rated": "Rated, no recall model",
+  "stats.schedulers.kind.drill": "Measured, always ready",
+  "stats.schedulers.readyCount": "{n} ready",
+  "stats.schedulers.noneReady": "none ready",
+  "stats.schedulers.dueCount": "{n} due",
+  "stats.schedulers.passRate": "{pct} pass",
+  "stats.schedulers.cardCount": {
+    "one": "<n>{n}</n> card",
+    "other": "<n>{n}</n> cards"
+  },
+  "stats.skills.question": "What does the deck think you know?",
+  "stats.skills.paceAnswer": {
+    "one": "<b>{n}</b> new card today. {reason}",
+    "other": "<b>{n}</b> new cards today. {reason}"
+  },
+  "stats.skills.targetAnswer": "It aims for {pct} right answers.",
+  "stats.skills.col.skill": "Skill",
+  "stats.skills.col.answers": "Answers",
+  "stats.skills.col.recentlyRight": "Recently right",
+  "stats.skills.col.recentlyRightTip": "Share of the last 50 graded answers that were right",
+  "stats.skills.col.typicalCard": "Typical card",
+  "stats.skills.col.typicalCardTip": "Predicted chance of getting a card of middling difficulty right",
+  "stats.skills.col.level": "Level",
+  "stats.skills.col.placement": "Placement",
+  "stats.skills.levelStable": "{pct} stable",
+  "stats.skills.levelNextOpen": "next level open",
+  "stats.skills.levelDone": "all done",
+  "stats.skills.placementChecksTip": {
+    "one": "{passed} of {total} quick check right",
+    "other": "{passed} of {total} quick checks right"
+  },
+  "stats.skills.placementRevised": "{frontier} (lowered by quick checks)",
+  "stats.skills.placementInProgress": "{frontier} (in progress)",
+  "stats.skills.placementRevisedInProgress": "{frontier} (lowered by quick checks) (in progress)",
+  "stats.practice.average": {
+    "one": "Your average went from <b>{from}</b> to <b>{to}</b> over {n} run.",
+    "other": "Your average went from <b>{from}</b> to <b>{to}</b> over {n} runs."
+  },
+  "stats.practice.averageWithTitle": {
+    "one": "<b>{title}.</b> Your average went from <b>{from}</b> to <b>{to}</b> over {n} run.",
+    "other": "<b>{title}.</b> Your average went from <b>{from}</b> to <b>{to}</b> over {n} runs."
+  },
+  "stats.practice.oneRun": "One run so far: <b>{value}</b>.",
+  "stats.practice.metricAria": "Metric",
+  "stats.practice.lastRun": "Last run",
+  "stats.practice.best": "Best",
+  "stats.practice.lastVsFirst": {
+    "one": "Last {n} vs first {n}",
+    "other": "Last {n} vs first {n}"
+  },
+  "stats.practice.foot": "Each dot is a run, the line is your average of the last five.",
+  "stats.practice.footDrill": "Each dot is a run, the line is your average of the last five. A drill is always ready and doesn't predict memory, so there's no forgetting curve here.",
+  "stats.practice.heatmapEmpty": "Each practice day fills a square here.",
+  "stats.progress.aria": {
+    "one": "{n} run, best {best}",
+    "other": "{n} runs, best {best}"
+  },
+  "stats.progress.runTip": "Run {n} · {date} · {value}",
+  "stats.progress.best": "best",
+  "stats.progress.firstRun": "first run",
+  "stats.progress.lastRun": "last run",
+  "stats.drill.question": "How are you doing?",
+  "stats.drill.emptyAnswer": "Every run you do here is measured.",
+  "stats.drill.practiceOnce": "Practice once",
+  "stats.drill.whenQuestion": "When do you play?",
+  "stats.drill.howMuchQuestion": "How much?",
+  "stats.drill.runsSince": "runs since {date}",
+  "stats.drill.runs": "runs",
+  "stats.drill.perRun": "per run",
+  "stats.drill.inTotal": "in total",
+  "stats.drill.foot": {
+    "one": "Counted over the last {n} week.",
+    "other": "Counted over the last {n} weeks."
+  },
+  "stats.drill.whichDaysQuestion": "Which days?",
+  "stats.rated.question": "How's it going?",
+  "stats.rated.answer": {
+    "one": "You passed <b>{pct}</b> of your answers in the last {n} week.",
+    "other": "You passed <b>{pct}</b> of your answers in the last {n} weeks."
+  },
+  "stats.rated.noAnswers": "No answers yet.",
+  "stats.rated.foot": "Scheduled by {name}. It decides when cards come back without predicting recall, so there's no forgetting curve here.",
+  "stats.rated.cardsLabel": "cards",
+  "stats.rated.notSeenYet": "not seen yet",
+  "stats.rated.groupsQuestion": "Cards by {group}",
+  "stats.rated.groupsAnswer": {
+    "one": "<b>{n}</b> card seen so far.",
+    "other": "<b>{n}</b> cards seen so far."
+  },
+  "stats.rated.groupsChartAria": "Seen cards by {group}",
+  "stats.rated.groupsBarTip": {
+    "one": "{group} {bin}: {n} card",
+    "other": "{group} {bin}: {n} cards"
+  },
+  "stats.rated.groupsOther": {
+    "one": "{n} card without a {group} yet.",
+    "other": "{n} cards without a {group} yet."
+  },
+  "stats.rated.groupsEmpty": "Answer a few cards and they spread across the {group}es.",
+  "stats.rated.whenQuestion": "When do you practice?",
+  "stats.activity.rangeAria": "Activity range",
+  "stats.activity.range.7d": "7 days",
+  "stats.activity.range.30d": "30 days",
+  "stats.activity.range.90d": "90 days",
+  "stats.activity.rangeShort.7d": "7d",
+  "stats.activity.rangeShort.30d": "30d",
+  "stats.activity.rangeShort.90d": "90d",
+  "stats.activity.kind.page": "Page",
+  "stats.activity.kind.file": "File",
+  "stats.activity.kind.pdf": "PDF",
+  "stats.activity.kind.canvas": "Canvas",
+  "stats.activity.kind.kanban": "Board",
+  "stats.activity.kind.web": "Web page",
+  "stats.activity.kind.chat": "Ask chat",
+  "stats.activity.kind.screen": "Screen",
+  "stats.activity.group.pages": "Pages",
+  "stats.activity.group.files": "Files",
+  "stats.activity.group.boards": "Boards",
+  "stats.activity.group.ask": "Ask",
+  "stats.activity.group.study": "Studying",
+  "stats.activity.group.rest": "Other",
+  "stats.activity.restOfApp": "the rest of the app",
+  "stats.activity.timeQuestion": "Where does your time go?",
+  "stats.activity.timeEmptyOn": "Nothing yet. Time shows up here as you use Etude.",
+  "stats.activity.timeEmptyOff": "Activity is off. This is what it kept.",
+  "stats.activity.timeAnswerWeek": "<b>{duration}</b> in Etude in the last week, most of it in <b>{place}</b>.",
+  "stats.activity.timeAnswerDays": {
+    "one": "<b>{duration}</b> in Etude in the last {n} day, most of it in <b>{place}</b>.",
+    "other": "<b>{duration}</b> in Etude in the last {n} days, most of it in <b>{place}</b>."
+  },
+  "stats.activity.wordsWritten": "words written",
+  "stats.activity.pagesFilesShort": "pages, files",
+  "stats.activity.pagesFilesUsed": "pages and files used",
+  "stats.activity.stackAria": "Time by where it went",
+  "stats.activity.timeChartAria": {
+    "one": "Minutes in Etude per day, last {n} day",
+    "other": "Minutes in Etude per day, last {n} days"
+  },
+  "stats.activity.notInEtude": "not in Etude",
+  "stats.activity.wordsWrittenCount": {
+    "one": "{n} word written",
+    "other": "{n} words written"
+  },
+  "stats.activity.workQuestion": "What did you work on?",
+  "stats.activity.workTop": "<b>{title}</b> took the most, {duration}.",
+  "stats.activity.nothingYet": "Nothing yet.",
+  "stats.activity.gone": "gone",
+  "stats.activity.workEmpty": "Open a page or a file and it shows up here.",
+  "stats.activity.writeQuestion": "How much do you write?",
+  "stats.activity.noWritingYet": "No writing yet.",
+  "stats.activity.writeWeek": {
+    "one": "<b>{n}</b> word in the last week.",
+    "other": "<b>{n}</b> words in the last week."
+  },
+  "stats.activity.writeWeekToday": {
+    "one": "<b>{n}</b> word in the last week, {today} of them today.",
+    "other": "<b>{n}</b> words in the last week, {today} of them today."
+  },
+  "stats.activity.writeDays": {
+    "one": "<b>{n}</b> word in the last {days} days.",
+    "other": "<b>{n}</b> words in the last {days} days."
+  },
+  "stats.activity.writeDaysToday": {
+    "one": "<b>{n}</b> word in the last {days} days, {today} of them today.",
+    "other": "<b>{n}</b> words in the last {days} days, {today} of them today."
+  },
+  "stats.activity.writeChartAria": {
+    "one": "Words written per day, last {n} day",
+    "other": "Words written per day, last {n} days"
+  },
+  "stats.activity.noWriting": "no writing",
+  "stats.activity.charsTypedCount": {
+    "one": "{n} character typed",
+    "other": "{n} characters typed"
+  },
+  "stats.activity.typingSummary": {
+    "one": "<b>{typed}</b> character typed, <b>{pasted}</b> pasted, <b>{deleted}</b> deleted.",
+    "other": "<b>{typed}</b> characters typed, <b>{pasted}</b> pasted, <b>{deleted}</b> deleted."
+  },
+  "stats.activity.typingSummaryWithDays": {
+    "one": "<b>{typed}</b> characters typed, <b>{pasted}</b> pasted, <b>{deleted}</b> deleted, on {days} day.",
+    "other": "<b>{typed}</b> characters typed, <b>{pasted}</b> pasted, <b>{deleted}</b> deleted, on {days} days."
+  },
+  "stats.activity.typingEmpty": "Words count when you start one, in pages, files, canvases and Ask.",
+  "stats.activity.offLine": "Activity is off, so nothing new is added. <link>Settings → Privacy</link> turns it back on or deletes this.",
+  "stats.activity.inviteQuestion": "Your notes, too",
+  "stats.activity.inviteAnswer": "Stats can also show how long you spend in each page and file, and how much you write.",
+  "stats.activity.inviteBody": "It's off unless you turn it on. It keeps only counts (time, characters, words), never what you wrote, and it stays on this computer: Sync doesn't carry it and nobody else sees it.",
+  "stats.activity.inviteButton": "Turn it on in Settings"
 }

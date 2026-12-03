@@ -3,9 +3,22 @@ import { useState } from "react";
 import { cssZoom } from "@/lib/pane-zoom";
 import { cn } from "@/lib/utils";
 import { ChartTip, recallFill, useWidth } from "@/components/stats-charts";
-import { fmtDate } from "@/lib/i18n";
+import { fmtDate, fmtNumber, t, useI18n } from "@/lib/i18n";
 
-const spanWord = (t: number) => (t < 1 ? "today" : t < 1.5 ? "tomorrow" : t < 14 ? `${Math.round(t)} days` : t < 60 ? `${Math.round(t / 7)} weeks` : `${Math.round(t / 30)} months`);
+const spanWord = (days: number) => {
+  if (days < 1) return t("stats.span.today");
+  if (days < 1.5) return t("stats.span.tomorrow");
+  if (days < 14) {
+    const n = Math.round(days);
+    return t("stats.span.days", { count: n, n: fmtNumber(n) });
+  }
+  if (days < 60) {
+    const n = Math.round(days / 7);
+    return t("stats.span.weeks", { count: n, n: fmtNumber(n) });
+  }
+  const n = Math.round(days / 30);
+  return t("stats.span.months", { count: n, n: fmtNumber(n) });
+};
 
 /** When the mean predicted recall falls under the target, interpolated between samples; 0 if it already is, null if never. */
 export function crossing(curve: { days: number; recall: number }[], target: number) {
@@ -21,6 +34,7 @@ export { spanWord };
 
 /** Mean predicted recall of the studied cards if nothing were reviewed from now on, for the next two months. */
 export function ForgettingCurve({ curve, target, height = 210, maxT = 60 }: { curve: { days: number; recall: number }[]; target: number; height?: number; maxT?: number }) {
+  const { t } = useI18n();
   const [ref, w] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
   const W = w || 600, h = height, pl = 40, pr = 12, pt = 14, pb = 26;
@@ -34,11 +48,17 @@ export function ForgettingCurve({ curve, target, height = 210, maxT = 60 }: { cu
   for (let v = Math.ceil(mn * 10) / 10; v <= 1.001; v += 0.1) yt.push(Math.round(v * 10) / 10);
   const xt: [number, string][] = [];
   let lastX = -99;
-  for (const t of [[0, "today"], [7, "1 week"], [14, "2 weeks"], [30, "1 month"], [60, "2 months"]] as [number, string][]) {
-    if (t[0] > maxT) continue;
-    if (X(t[0]) - lastX >= 70) {
-      xt.push(t);
-      lastX = X(t[0]);
+  for (const tick of [
+    [0, t("stats.span.today")],
+    [7, t("stats.span.weeks", { count: 1, n: fmtNumber(1) })],
+    [14, t("stats.span.weeks", { count: 2, n: fmtNumber(2) })],
+    [30, t("stats.span.months", { count: 1, n: fmtNumber(1) })],
+    [60, t("stats.span.months", { count: 2, n: fmtNumber(2) })],
+  ] as [number, string][]) {
+    if (tick[0] > maxT) continue;
+    if (X(tick[0]) - lastX >= 70) {
+      xt.push(tick);
+      lastX = X(tick[0]);
     }
   }
   const cross = crossing(curve, target);
@@ -53,7 +73,7 @@ export function ForgettingCurve({ curve, target, height = 210, maxT = 60 }: { cu
   return (
     <div ref={ref} className="stats-chart relative w-full">
       {w > 0 ? (
-        <svg width={W} height={h} className="block touch-pan-y overflow-visible" role="img" aria-label={`Forgetting curve: average recall falls from ${Math.round(curve[0].recall * 100)}% today to ${Math.round(pts[pts.length - 1].recall * 100)}% in ${maxT} days without reviews`} onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
+        <svg width={W} height={h} className="block touch-pan-y overflow-visible" role="img" aria-label={t("stats.curve.aria", { from: Math.round(curve[0].recall * 100), to: Math.round(pts[pts.length - 1].recall * 100), count: maxT, days: fmtNumber(maxT) })} onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
           <defs>
             <linearGradient id="stats-curve-fill" x1="0" x2="0" y1="0" y2="1">
               <stop offset="0" stopColor="var(--foreground)" stopOpacity={0.1} />
@@ -67,7 +87,7 @@ export function ForgettingCurve({ curve, target, height = 210, maxT = 60 }: { cu
             </g>
           ))}
           <line x1={pl} x2={W - pr} y1={Y(target)} y2={Y(target)} stroke="var(--good)" strokeWidth={1.5} strokeDasharray="5 4" />
-          <text x={W - pr} y={Y(target) - 6} textAnchor="end" className="lab" style={{ fill: "var(--good)" }}>target</text>
+          <text x={W - pr} y={Y(target) - 6} textAnchor="end" className="lab" style={{ fill: "var(--good)" }}>{t("stats.chart.target")}</text>
           <path d={area} fill="url(#stats-curve-fill)" />
           <path d={line} fill="none" stroke="var(--foreground)" strokeWidth={2.2} strokeLinejoin="round" />
           {xt.map(([t, l]) => (
@@ -96,7 +116,7 @@ export function ForgettingCurve({ curve, target, height = 210, maxT = 60 }: { cu
       ) : (
         <div style={{ height: h }} />
       )}
-      {hp && <ChartTip tip={{ x: X(hp.days), y: Y(hp.recall), lines: [hp.days === 0 ? "Now" : `In ${hp.days} day${hp.days === 1 ? "" : "s"}`, `${(hp.recall * 100).toFixed(1)}% average recall`] }} width={W} />}
+      {hp && <ChartTip tip={{ x: X(hp.days), y: Y(hp.recall), lines: [hp.days === 0 ? t("stats.curve.now") : t("stats.curve.inDays", { count: hp.days, n: fmtNumber(hp.days) }), t("stats.curve.avgRecall", { pct: (hp.recall * 100).toFixed(1) })] }} width={W} />}
     </div>
   );
 }
@@ -130,6 +150,7 @@ export function Histogram({ bars, height = 130, label, onPick }: { bars: { key: 
  * last five, the best run green. Runs are evenly spaced, so a burst on one day reads like a run a week.
  */
 export function ProgressChart({ points, better, unit, digits, height = 220 }: { points: { at: string; value: number }[]; better: "higher" | "lower"; unit: string; digits: number; height?: number }) {
+  const { t } = useI18n();
   const [ref, w] = useWidth<HTMLDivElement>();
   const W = w || 480, pl = 38, pr = 10, pt = 16, pb = 24;
   const p = points.map((x) => x.value), n = p.length;
@@ -151,7 +172,7 @@ export function ProgressChart({ points, better, unit, digits, height = 220 }: { 
   return (
     <div ref={ref} className="stats-chart w-full">
       {w > 0 ? (
-        <svg width={W} height={height} className="block overflow-visible" role="img" aria-label={`${n} runs, best ${fmt(best)}`}>
+        <svg width={W} height={height} className="block overflow-visible" role="img" aria-label={t("stats.progress.aria", { count: n, n: fmtNumber(n), best: fmt(best) })}>
           {ticks.map((v) => (
             <g key={v}>
               <line x1={pl} x2={W - pr} y1={Y(v)} y2={Y(v)} stroke="var(--border)" />
@@ -160,14 +181,14 @@ export function ProgressChart({ points, better, unit, digits, height = 220 }: { 
           ))}
           {p.map((v, i) => (
             <circle key={i} cx={X(i)} cy={Y(v)} r={n > 80 ? 2.2 : 3.2} fill="var(--foreground)" opacity={0.28}>
-              <title>{`Run ${i + 1} · ${day(points[i].at)} · ${fmt(v)}`}</title>
+              <title>{t("stats.progress.runTip", { n: fmtNumber(i + 1), date: day(points[i].at), value: fmt(v) })}</title>
             </circle>
           ))}
           {n > 1 && <path d={avg.map((v, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join("")} fill="none" stroke="var(--foreground)" strokeWidth={2.2} strokeLinejoin="round" />}
           <circle cx={X(bi)} cy={Y(best)} r={6} fill="var(--highlight)" />
-          <text x={X(bi)} y={Y(best) - 10} textAnchor="middle" className="lab">best</text>
-          <text x={pl} y={height - 5}>{n > 1 ? "first run" : day(points[0].at)}</text>
-          {n > 1 && <text x={W - pr} y={height - 5} textAnchor="end">last run</text>}
+          <text x={X(bi)} y={Y(best) - 10} textAnchor="middle" className="lab">{t("stats.progress.best")}</text>
+          <text x={pl} y={height - 5}>{n > 1 ? t("stats.progress.firstRun") : day(points[0].at)}</text>
+          {n > 1 && <text x={W - pr} y={height - 5} textAnchor="end">{t("stats.progress.lastRun")}</text>}
         </svg>
       ) : (
         <div style={{ height }} />

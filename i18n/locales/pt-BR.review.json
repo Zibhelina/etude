@@ -105,7 +105,7 @@
   },
   "decks.session.weekDotStudied": {
     "review": true,
-    "reason": "O rótulo acessível recebe a abreviação de uma letra do dia; conferir se leitores de tela conseguem distinguir os dias com a interface atual."
+    "reason": "A árvore de acessibilidade do navegador agora informa o nome completo de cada dia em inglês e português; falta conferir com leitor de tela."
   },
   "decks.detail.instructionsHelp": {
     "review": true,

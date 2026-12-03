@@ -233,7 +233,7 @@ function week(stats: Stats | null) {
     d.setDate(monday.getDate() + i);
     const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     const isToday = key === stats?.today.day;
-    return { labelKey, on: studied.has(key) || (isToday && !!stats && stats.today.reviews + stats.today.runs > 0), today: isToday, future: d > today };
+    return { labelKey, date: d, on: studied.has(key) || (isToday && !!stats && stats.today.reviews + stats.today.runs > 0), today: isToday, future: d > today };
   });
 }
 
@@ -252,20 +252,21 @@ export function Flame({ size = 24, className }: { size?: number; className?: str
 }
 
 export function WeekDots({ stats, size = "sm" }: { stats: Stats | null; size?: "sm" | "lg" }) {
-  const { t } = useI18n();
+  const { t, fmtDate } = useI18n();
   return (
-    <div className={cn("flex", size === "lg" ? "gap-2.5" : "gap-2")} aria-label={t("decks.session.thisWeekAria")}>
+    <div role="group" className={cn("flex", size === "lg" ? "gap-2.5" : "gap-2")} aria-label={t("decks.session.thisWeekAria")}>
       {week(stats).map((d, i) => {
         const day = t(d.labelKey);
+        const fullDay = fmtDate(d.date, { weekday: "long" });
         const aria = d.on && d.today
-          ? t("decks.session.weekDotStudiedToday", { day })
+          ? t("decks.session.weekDotStudiedToday", { day: fullDay })
           : d.on
-            ? t("decks.session.weekDotStudied", { day })
+            ? t("decks.session.weekDotStudied", { day: fullDay })
             : d.today
-              ? t("decks.session.weekDotToday", { day })
-              : day;
+              ? t("decks.session.weekDotToday", { day: fullDay })
+              : fullDay;
         return (
-          <div key={i} className="flex flex-col items-center gap-1.5" aria-label={aria}>
+          <div key={i} role="img" className="flex flex-col items-center gap-1.5" aria-label={aria}>
             <span
               className={cn("lib-day grid place-items-center rounded-full", size === "lg" ? "size-10" : "size-[1.6rem]", d.on && "on", d.today && "today")}
               style={d.on ? { animationDelay: `${i * 50}ms` } : undefined}

@@ -42,3 +42,5 @@ O resumo acessível do calendário de atividade foi verificado no DOM em desktop
 Os botões de avaliação e a conclusão de uma sessão foram conferidos em desktop e no shell de celular, em inglês e português, com intervalos de meses e anos simulados. Os mesmos valores foram conferidos na lista de cards do deck no desktop e no estudo incorporado em desktop e celular.
 
 Os avisos de exclusão de tipos de card foram conferidos em inglês e português com contagens simuladas para items ativos, arquivados e combinações dos dois; nenhuma exclusão foi confirmada. Os testes do projeto verificam a remoção dos items, cards e histórico associados.
+
+O indicador semanal mantém as letras curtas na tela, mas expõe os nomes completos dos dias na árvore de acessibilidade, junto do estado estudado e de hoje. A árvore foi conferida em inglês e português com dados simulados; ainda falta uma conferência com leitor de tela.

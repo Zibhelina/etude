@@ -10,6 +10,7 @@ import { commandState, installCommand, refreshAppImageCommand } from "./command.
 import { Engine } from "./engine.ts";
 import { probeAt, remoteOrigin } from "./find.ts";
 import { createDesktopI18n, type DesktopI18n } from "./i18n.ts";
+import { localizeMenuRoles } from "./menu-i18n.ts";
 import { offerAppMenuEntry, offerApplicationsFolder, remoteSetting } from "./integrate.ts";
 import { log, logDir, logEngine } from "./log.ts";
 import { loginShellEnv } from "./shell-env.ts";
@@ -567,5 +568,7 @@ function menu(): Menu {
       ],
     },
   ];
-  return Menu.buildFromTemplate(template);
+  const built = Menu.buildFromTemplate(template);
+  localizeMenuRoles(built, dt, i18n.locale(), isMac);
+  return built;
 }

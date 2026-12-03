@@ -26375,5 +26375,117 @@
     "vars": {
       "status": "HTTP status code"
     }
+  },
+  "desktop.menu.role.edit": {
+    "description": "Native desktop menu command or menu label: Edit. Keep system keyboard shortcuts unchanged.",
+    "kind": "label"
+  },
+  "desktop.menu.role.undo": {
+    "description": "Native desktop menu command or menu label: Undo. Keep system keyboard shortcuts unchanged.",
+    "kind": "label"
+  },
+  "desktop.menu.role.redo": {
+    "description": "Native desktop menu command or menu label: Redo. Keep system keyboard shortcuts unchanged.",
+    "kind": "label"
+  },
+  "desktop.menu.role.cut": {
+    "description": "Native desktop menu command or menu label: Cut. Keep system keyboard shortcuts unchanged.",
+    "kind": "label"
+  },
+  "desktop.menu.role.copy": {
+    "description": "Native desktop menu command or menu label: Copy. Keep system keyboard shortcuts unchanged.",
+    "kind": "label"
+  },
+  "desktop.menu.role.paste": {
+    "description": "Native desktop menu command or menu label: Paste. Keep system keyboard shortcuts unchanged.",
+    "kind": "label"
+  },
+  "desktop.menu.role.pasteAndMatchStyle": {
+    "description": "Native desktop menu command or menu label: Paste and Match Style. Keep system keyboard shortcuts unchanged.",
+    "kind": "label"
+  },
+  "desktop.menu.role.delete": {
+    "description": "Native desktop menu command or menu label: Delete. Keep system keyboard shortcuts unchanged.",
+    "kind": "label"
+  },
+  "desktop.menu.role.selectAll": {
+    "description": "Native desktop menu command or menu label: Select All. Keep system keyboard shortcuts unchanged.",
+    "kind": "label"
+  },
+  "desktop.menu.role.speech": {
+    "description": "Native desktop menu command or menu label: Speech. Keep system keyboard shortcuts unchanged.",
+    "kind": "label"
+  },
+  "desktop.menu.role.startSpeaking": {
+    "description": "Native desktop menu command or menu label: Start Speaking. Keep system keyboard shortcuts unchanged.",
+    "kind": "label"
+  },
+  "desktop.menu.role.stopSpeaking": {
+    "description": "Native desktop menu command or menu label: Stop Speaking. Keep system keyboard shortcuts unchanged.",
+    "kind": "label"
+  },
+  "desktop.menu.role.window": {
+    "description": "Native desktop menu command or menu label: Window. Keep system keyboard shortcuts unchanged.",
+    "kind": "label"
+  },
+  "desktop.menu.role.minimize": {
+    "description": "Native desktop menu command or menu label: Minimize. Keep system keyboard shortcuts unchanged.",
+    "kind": "label"
+  },
+  "desktop.menu.role.zoom": {
+    "description": "Native desktop menu command or menu label: Zoom. Keep system keyboard shortcuts unchanged.",
+    "kind": "label"
+  },
+  "desktop.menu.role.close": {
+    "description": "Native desktop menu command or menu label: Close. Keep system keyboard shortcuts unchanged.",
+    "kind": "label"
+  },
+  "desktop.menu.role.bringAllToFront": {
+    "description": "Native desktop menu command or menu label: Bring All to Front. Keep system keyboard shortcuts unchanged.",
+    "kind": "label"
+  },
+  "desktop.menu.role.toggleFullScreen": {
+    "description": "Native desktop menu command or menu label: Toggle Full Screen. Keep system keyboard shortcuts unchanged.",
+    "kind": "label"
+  },
+  "desktop.menu.role.toggleDeveloperTools": {
+    "description": "Native desktop menu command or menu label: Toggle Developer Tools. Keep system keyboard shortcuts unchanged.",
+    "kind": "label"
+  },
+  "desktop.menu.role.help": {
+    "description": "Native desktop menu command or menu label: Help. Keep system keyboard shortcuts unchanged.",
+    "kind": "label"
+  },
+  "desktop.menu.role.services": {
+    "description": "Native desktop menu command or menu label: Services. Keep system keyboard shortcuts unchanged.",
+    "kind": "label"
+  },
+  "desktop.menu.role.hide": {
+    "description": "Native desktop menu command or menu label: Hide Etude. Keep system keyboard shortcuts unchanged.",
+    "kind": "label"
+  },
+  "desktop.menu.role.hideOthers": {
+    "description": "Native desktop menu command or menu label: Hide Others. Keep system keyboard shortcuts unchanged.",
+    "kind": "label"
+  },
+  "desktop.menu.role.showAll": {
+    "description": "Native desktop menu command or menu label: Show All. Keep system keyboard shortcuts unchanged.",
+    "kind": "label"
+  },
+  "desktop.menu.role.about": {
+    "description": "Native desktop menu command or menu label: About. Keep system keyboard shortcuts unchanged.",
+    "kind": "label"
+  },
+  "desktop.menu.role.aboutMac": {
+    "description": "Native desktop menu command or menu label: About Etude. Keep system keyboard shortcuts unchanged.",
+    "kind": "label"
+  },
+  "desktop.menu.role.quit": {
+    "description": "Native desktop menu command or menu label: Quit. Keep system keyboard shortcuts unchanged.",
+    "kind": "label"
+  },
+  "desktop.menu.role.quitMac": {
+    "description": "Native desktop menu command or menu label: Quit Etude. Keep system keyboard shortcuts unchanged.",
+    "kind": "label"
   }
 }

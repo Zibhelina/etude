@@ -110,5 +110,21 @@
   "decks.icon.previewCounts": {
     "review": true,
     "reason": "Conferir o comprimento e a leitura da linha de contagens na prévia."
+  },
+  "decks.icon.art.cards": {
+    "review": true,
+    "reason": "Confirmar a manutenção de “Flashcards” para a ilustração, respeitando card como nome principal."
+  },
+  "decks.icon.art.notes": {
+    "review": true,
+    "reason": "Confirmar se “Notes” é apropriado para a categoria da ilustração ou se o sentido é anotações genéricas."
+  },
+  "decks.icon.art.guitar": {
+    "review": true,
+    "reason": "Conferir a ilustração para decidir entre violão, guitarra ou ambos."
+  },
+  "decks.icon.dropHint": {
+    "review": true,
+    "reason": "Verificar a leitura junto ao botão de escolher imagem e a explicação do recorte."
   }
 }

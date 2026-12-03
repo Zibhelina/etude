@@ -67,7 +67,7 @@ function queryOverride(): LocalePreference | null {
     if (typeof location === "undefined") return null;
     const raw = new URLSearchParams(location.search).get("lang") ?? new URLSearchParams(location.search).get("locale");
     if (!raw) return null;
-    if (isLocalePreference(raw, true)) return raw;
+    if (isLocalePreference(raw, IS_DEV)) return raw;
   } catch {}
   return null;
 }
@@ -96,7 +96,7 @@ interface Snapshot {
 
 let pref: LocalePreference = readStoredPref();
 let systemTags: readonly string[] = systemLanguages();
-let activeLocale: LocaleId = resolvePreference(pref, systemTags, APPROVED_LOCALES, IS_DEV || pref === PSEUDO_LOCALE);
+let activeLocale: LocaleId = resolvePreference(pref, systemTags, APPROVED_LOCALES, IS_DEV);
 let version = 0;
 let snapshot: Snapshot = {
   pref,
@@ -189,7 +189,7 @@ export function setLocalePref(
   next: LocalePreference,
   opts: { persist?: boolean; notifyDesktop?: boolean } = {},
 ): LocaleId {
-  const allowPseudo = IS_DEV || next === PSEUDO_LOCALE;
+  const allowPseudo = IS_DEV;
   const clean: LocalePreference = isLocalePreference(next, allowPseudo) ? next : "auto";
   pref = clean;
   activeLocale = resolvePreference(pref, systemTags, APPROVED_LOCALES, allowPseudo);

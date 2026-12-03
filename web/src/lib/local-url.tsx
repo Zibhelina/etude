@@ -8,7 +8,7 @@ import { ArrowDownToLine } from "lucide-react";
 import { etudeFetch, isLocal } from "@/lib/transport";
 import { MEDIA_EVENT, MEDIA_STATE_EVENT, mediaPending } from "@/lib/sync";
 import { cn } from "@/lib/utils";
-import { useI18n } from "@/lib/i18n";
+import { t, useI18n } from "@/lib/i18n";
 
 const OWN = /^\/(api|media|type-assets)\//;
 
@@ -183,7 +183,7 @@ export function etudeDownload(e: React.MouseEvent<HTMLAnchorElement>) {
     tmp.click();
     tmp.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
-  }).catch((err) => toast.error(`Couldn't save the file: ${err instanceof Error ? err.message : err}`));
+  }).catch((err) => toast.error(t("media.download.saveFailed", { error: err instanceof Error ? err.message : String(err) })));
 }
 
 /** <img> that also loads the app's own URLs when there's no server. */

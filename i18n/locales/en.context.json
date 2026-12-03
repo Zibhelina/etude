@@ -26176,5 +26176,32 @@
     "vars": {
       "interval": "Compact duration such as 3m or 2d"
     }
+  },
+  "media.paste.failed": {
+    "description": "Error toast when the clipboard contents cannot be read.",
+    "kind": "sentence"
+  },
+  "media.paste.copying": {
+    "description": "Progress toast while copying pasted media to Etude.",
+    "kind": "sentence"
+  },
+  "media.paste.copyFailed": {
+    "description": "Error toast when pasted media cannot be copied.",
+    "kind": "sentence"
+  },
+  "media.download.saveFailed": {
+    "description": "Error toast when a download cannot be saved; error is the original error message.",
+    "kind": "sentence",
+    "vars": {
+      "error": "Original error message"
+    }
+  },
+  "shell.update.reloaded": {
+    "description": "Success toast after automatically reloading to a new app version.",
+    "kind": "sentence"
+  },
+  "shell.update.reloadedDescription": {
+    "description": "Description under the toast after automatically reloading to a new app version.",
+    "kind": "sentence"
   }
 }

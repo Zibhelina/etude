@@ -21,7 +21,7 @@ import { track } from "@/lib/telemetry";
 import { emitPluginReview } from "@/lib/plugins";
 import { currentView, useScreenLines } from "@/lib/screen";
 import {
-  AnswerField, AskTab, CardStage, cardEyebrow, fixedRect, flyOff, studyScroller, turnOver, useGlide, Composer, crumbPath, shownVerdict, Eyebrow, Feedback, IconButton, modKey, PinnedPrompt, Ratings, reducedMotion, Slot, splitSlot, StudyTop, Suggestion, Thread, Track, useSwapIn, Verdict,
+  AnswerField, AskTab, CardStage, cardEyebrow, fixedRect, flyOff, studyScroller, turnOver, useGlide, useStudyTypeLabel, Composer, crumbPath, shownVerdict, Eyebrow, Feedback, IconButton, modKey, PinnedPrompt, Ratings, reducedMotion, Slot, splitSlot, StudyTop, Suggestion, Thread, Track, useSwapIn, Verdict,
   type ChatMsg, type FlipSide,
 } from "@/components/study-shell";
 import { useI18n } from "@/lib/i18n";
@@ -71,6 +71,7 @@ interface Leaving {
 
 export function StudyPage({ scope, title, startCard }: { scope: Scope; title: string; startCard?: number }) {
   const { t, fmtNumber } = useI18n();
+  const typeLabel = useStudyTypeLabel();
   // Usage count (only when the person turned usage stats on).
   useEffect(() => track("study.session"), []);
   const [card, setCard] = useState<StudyCard | null>(null);
@@ -835,7 +836,7 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
       {pin && <PinnedPrompt kicker={pin.kicker} kickerColor={pin.kickerColor} question={pin.question} onHide={() => dockInput.current?.blur()} />}
       {!bare && !hideTop && (
         <StudyTop title={title} crumb={deckPath} onBack={() => navigate("/")}>
-          {card && phase !== "done" && <span className="st-tag max-md:hidden">{card.type}</span>}
+          {card && phase !== "done" && <span className="st-tag max-md:hidden">{typeLabel(card.type)}</span>}
           {counts && (
             <div className="st-prog">
               {total > 0 && (phone ? <Tally n={counts.new} l={counts.learning} r={counts.review} className="text-[12px]" /> : tallyTip)}
@@ -1016,7 +1017,7 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
           open={tools}
           onClose={() => setTools(false)}
           title={card.deck.split("::").pop()}
-          description={card.generated ? t("study.sheet.typeVariant", { type: card.type }) : card.type}
+          description={card.generated ? t("study.sheet.typeVariant", { type: typeLabel(card.type) }) : typeLabel(card.type)}
           groups={[
             [{ label: t("study.action.undoRating"), icon: Undo2, onClick: undo }],
             [

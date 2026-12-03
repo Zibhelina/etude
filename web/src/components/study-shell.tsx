@@ -5,8 +5,9 @@ import { forwardRef, useEffect, useLayoutEffect, useRef, useState, type ReactNod
 import { ChevronDown, ChevronLeft, ChevronRight, Loader2, Plus, SendHorizontal } from "lucide-react";
 import { Markdown } from "@/components/markdown";
 import { ChatGptReauthNotice, isChatGptReauthError } from "@/components/settings-chatgpt";
-import { humanInterval, type Rating, type StudyCard } from "@/lib/api";
+import { api, humanInterval, type Rating, type StudyCard, type TypeSummary } from "@/lib/api";
 import { t, useI18n } from "@/lib/i18n";
+import { builtinTypeName } from "@/components/type-editor/starter";
 import { cn } from "@/lib/utils";
 import type { CardFrameHandle, CardResult, DockField } from "@/components/card-frame";
 import { faceSrc, minimiFaceId, useMinimiFace } from "@/lib/minimi-face";
@@ -17,6 +18,23 @@ import sitLegR from "@/assets/minimi/sit-legR.webp";
 import sitNeutral from "@/assets/minimi/sit-up-n.webp";
 import sitRight from "@/assets/minimi/sit-up-R.webp";
 import { useHolidayArt } from "@/lib/holiday";
+
+/** Translate only unchanged built-in types; custom and edited type identifiers stay as they are. */
+export function useStudyTypeLabel() {
+  const { locale, t: translate } = useI18n();
+  const [types, setTypes] = useState<TypeSummary[]>([]);
+  useEffect(() => {
+    if (locale === "en") return;
+    let alive = true;
+    api.types().then((items) => { if (alive) setTypes(items); }).catch(() => {});
+    return () => { alive = false; };
+  }, [locale]);
+  return (id: string) => {
+    if (locale === "en") return id;
+    const type = types.find((item) => item.id === id);
+    return type && type.builtin && !type.edited ? builtinTypeName(type, translate) : id;
+  };
+}
 
 /** The face Minimi wears right now (a snapshot; components that need live updates use useMinimiFace). */
 export const minimiFace = () => faceSrc(minimiFaceId());

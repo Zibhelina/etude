@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { navigate } from "@/lib/router";
 import { useFunMode } from "@/lib/fun";
 import { track } from "@/lib/telemetry";
-import { CardStage, cardEyebrow, crumbPath, Eyebrow, Feedback, fixedRect, flyOff, IconButton, reducedMotion, shownVerdict, Slot, splitSlot, studyScroller, StudyTop, Track, turnOver, useGlide, useSwapIn, Verdict, type FlipSide } from "@/components/study-shell";
+import { useStudyTypeLabel, CardStage, cardEyebrow, crumbPath, Eyebrow, Feedback, fixedRect, flyOff, IconButton, reducedMotion, shownVerdict, Slot, splitSlot, studyScroller, StudyTop, Track, turnOver, useGlide, useSwapIn, Verdict, type FlipSide } from "@/components/study-shell";
 import { useI18n } from "@/lib/i18n";
 
 type Phase = "loading" | "answer" | "grading" | "result" | "done" | "empty";
@@ -51,6 +51,7 @@ const frameKeyOf = (s: Shown) => `${s.card.cardId}:${s.card.seed}:${s.n}`;
 
 export function WatchPage({ scope, title }: { scope: Scope; title: string }) {
   const { t, fmtNumber } = useI18n();
+  const typeLabel = useStudyTypeLabel();
   // Usage count (only when the person turned usage stats on).
   useEffect(() => track("watch.open"), []);
   const [list, setList] = useState<WatchEntry[] | null>(null);
@@ -319,7 +320,7 @@ export function WatchPage({ scope, title }: { scope: Scope; title: string }) {
   return (
     <div ref={rootRef} className="flex min-h-dvh w-full flex-col pb-[calc(9.5rem+env(safe-area-inset-bottom))]">
       <StudyTop title={title} crumb={crumbPath(entry?.deck, scope.deck)} onBack={() => navigate("/")}>
-        {card && phase !== "done" && phase !== "empty" && <span className="st-tag max-md:hidden">{card.type}</span>}
+        {card && phase !== "done" && phase !== "empty" && <span className="st-tag max-md:hidden">{typeLabel(card.type)}</span>}
         {total > 0 && phase !== "done" && (
           <div className="st-prog">
             <span>{fmtNumber(index + 1)} / {fmtNumber(total)}</span>

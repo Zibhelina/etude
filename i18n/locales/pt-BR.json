@@ -1077,7 +1077,7 @@
   "decks.detail.customShort": "Personalizar",
   "decks.detail.customStudy": "Estudo personalizado",
   "decks.detail.customMenuLabel": "Praticar uma parte deste deck",
-  "decks.detail.customDueOnly": "Só revisões para agora",
+  "decks.detail.customDueOnly": "Cards para estudar hoje",
   "decks.detail.customNewOnly": "Somente cards novos",
   "decks.detail.customFailedToday": "Errados hoje",
   "decks.detail.customForgotten": "Esquecidos com frequência",
@@ -1747,10 +1747,10 @@
     "other": "<b>{n}</b> cards novos nos seus decks. As estatísticas aparecem após suas primeiras revisões."
   },
   "stats.unstudied.learnFirst": {
-    "zero": "Começar pelos primeiros {n}",
-    "one": "Começar com {n} card",
-    "many": "Começar pelos primeiros {n}",
-    "other": "Começar pelos primeiros {n}"
+    "zero": "Estudar cards novos ({n} ou mais)",
+    "one": "Estudar {n} card novo",
+    "many": "Estudar cards novos ({n} ou mais)",
+    "other": "Estudar cards novos ({n} ou mais)"
   },
   "stats.memory.question": "Como está sua memória?",
   "stats.memory.earlyEstimate": "estimativa inicial",

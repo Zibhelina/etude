@@ -312,11 +312,11 @@ describe("i18n catalog integrity", () => {
     assert.equal(translate("stats.practice.lastVsFirst", { count: 3, n: "3" }), "Últimas 3 / primeiras 3");
   });
 
-  it("formats the start action for one new card and for the first ten", () => {
+  it("formats the start action for one and at least ten new cards", () => {
     const pt = readJson<MessageCatalog>(join(LOCALES_DIR, "pt-BR.json"));
     const translate = createTranslator({ locale: "pt-BR", catalog: pt, fallbackCatalog: en });
-    assert.equal(translate("stats.unstudied.learnFirst", { count: 1, n: "1" }), "Começar com 1 card");
-    assert.equal(translate("stats.unstudied.learnFirst", { count: 10, n: "10" }), "Começar pelos primeiros 10");
+    assert.equal(translate("stats.unstudied.learnFirst", { count: 1, n: "1" }), "Estudar 1 card novo");
+    assert.equal(translate("stats.unstudied.learnFirst", { count: 10, n: "10" }), "Estudar cards novos (10 ou mais)");
   });
 
   it("formats month and year intervals with locale-specific plurals", () => {

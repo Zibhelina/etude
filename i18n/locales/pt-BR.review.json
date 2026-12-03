@@ -109,7 +109,7 @@
   },
   "decks.detail.customDueOnly": {
     "review": true,
-    "reason": "Conferir se “Só revisões para agora” distingue suficientemente os cards em revisão que já estão prontos para estudar."
+    "reason": "O filtro is:due também inclui aprendizado e reaprendizado prontos, além de revisões previstas até o fim do dia de estudo. O português contempla os cards para hoje; revisar o original."
   },
   "decks.archive.factDueIfRestored": {
     "review": true,
@@ -129,7 +129,7 @@
   },
   "stats.unstudied.learnFirst": {
     "review": true,
-    "reason": "O botão foi conferido com um e 15 cards e abre a sessão do deck, sem limite explícito de dez; revisar se o original e a tradução devem sugerir uma quantidade inicial."
+    "reason": "A sessão não é limitada aos primeiros dez cards. O português indica a quantidade mínima disponível sem prometer um limite; revisar o original e o fluxo."
   },
   "stats.state.youngHint": {
     "review": true,

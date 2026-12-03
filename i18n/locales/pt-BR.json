@@ -5593,7 +5593,7 @@
   "notes.share.openSettingsAccount": "Abrir Configurações → Conta",
   "notes.share.setUpSync": "Configurar Sync",
   "notes.share.stoppedToast": "Compartilhamento encerrado. Voltou a ser uma note privada.",
-  "notes.share.leftToast": "Você saiu. Sua cópia agora é uma note privada.",
+  "notes.share.leftToast": "Você saiu. Sua cópia agora é privada.",
   "notes.share.stopSharing": "Parar de compartilhar",
   "notes.kind.kanban": "Kanban",
   "notes.web.back": "Voltar",
@@ -5933,25 +5933,25 @@
     "many": "“{title}” arquivada junto com {n} páginas dentro dela",
     "other": "“{title}” arquivada junto com {n} páginas dentro dela"
   },
-  "notes.toast.movedOneToDiskOneFile": "Movida para a pasta como um arquivo. As notes estão no Arquivo.",
-  "notes.toast.movedOneToDiskFiles": "Movida para a pasta como arquivos. As notes estão no Arquivo.",
+  "notes.toast.movedOneToDiskOneFile": "O conteúdo foi movido para a pasta. As notes originais estão em Arquivados.",
+  "notes.toast.movedOneToDiskFiles": "O conteúdo foi movido para a pasta. As notes originais estão em Arquivados.",
   "notes.toast.movedManyToDiskOneFile": {
-    "zero": "Movidos para a pasta como um arquivo: {n}. As notes estão no Arquivo.",
-    "one": "Movido para a pasta como um arquivo: {n}. As notes estão no Arquivo.",
-    "many": "Movidos para a pasta como um arquivo: {n}. As notes estão no Arquivo.",
-    "other": "Movidos para a pasta como um arquivo: {n}. As notes estão no Arquivo."
+    "zero": "{n} elementos movidos para a pasta. As notes originais estão em Arquivados.",
+    "one": "{n} elemento movido para a pasta. As notes originais estão em Arquivados.",
+    "many": "{n} elementos movidos para a pasta. As notes originais estão em Arquivados.",
+    "other": "{n} elementos movidos para a pasta. As notes originais estão em Arquivados."
   },
   "notes.toast.movedManyToDiskFiles": {
-    "zero": "Movidos para a pasta como arquivos: {n}. As notes estão no Arquivo.",
-    "one": "Movido para a pasta como arquivos: {n}. As notes estão no Arquivo.",
-    "many": "Movidos para a pasta como arquivos: {n}. As notes estão no Arquivo.",
-    "other": "Movidos para a pasta como arquivos: {n}. As notes estão no Arquivo."
+    "zero": "{n} elementos movidos para a pasta. As notes originais estão em Arquivados.",
+    "one": "{n} elemento movido para a pasta. As notes originais estão em Arquivados.",
+    "many": "{n} elementos movidos para a pasta. As notes originais estão em Arquivados.",
+    "other": "{n} elementos movidos para a pasta. As notes originais estão em Arquivados."
   },
   "notes.toast.movedToNotebook": {
-    "zero": "Movidos para o Caderno: {n}. Os arquivos estão na lixeira da pasta.",
-    "one": "Movido para o Caderno. Os arquivos estão na lixeira da pasta.",
-    "many": "Movidos para o Caderno: {n}. Os arquivos estão na lixeira da pasta.",
-    "other": "Movidos para o Caderno: {n}. Os arquivos estão na lixeira da pasta."
+    "zero": "{n} elementos movidos para o Caderno. Os originais estão na lixeira da pasta.",
+    "one": "Movimentação para o Caderno concluída. Os originais estão na lixeira da pasta.",
+    "many": "{n} elementos movidos para o Caderno. Os originais estão na lixeira da pasta.",
+    "other": "{n} elementos movidos para o Caderno. Os originais estão na lixeira da pasta."
   },
   "notes.toast.trashedOne": "“{name}” movido para a lixeira",
   "notes.toast.trashedMany": {

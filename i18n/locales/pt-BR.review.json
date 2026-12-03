@@ -459,10 +459,6 @@
     "review": true,
     "reason": "Conferir a leitura dos atalhos interpolados e do progresso n/m no rodapé do card."
   },
-  "notes.local.syncedElsewhereDesc": {
-    "review": true,
-    "reason": "Conferir o mapeamento das pastas sincronizadas para caminhos neste computador."
-  },
   "notes.editor.slash.htmlHint": {
     "review": true,
     "reason": "Conferir se “HTML isolado” comunica adequadamente o ambiente sandbox do bloco."
@@ -471,25 +467,17 @@
     "review": true,
     "reason": "Conferir o uso de “card” para o contêiner visual do portal, distinto dos cards de estudo."
   },
-  "notes.share.error.syncRequired": {
-    "review": true,
-    "reason": "Conferir que o Sync é necessário para quem compartilha, mas não para as pessoas convidadas."
-  },
   "notes.empty.betaNote": {
     "review": true,
     "reason": "O português informa que o Sync pode sincronizar notes e pastas. O original ainda afirma que o Caderno não sincroniza; revisar a mensagem de origem."
   },
   "notes.share.leftToast": {
     "review": true,
-    "reason": "Conferir o aviso de que a cópia se torna uma note privada ao sair do compartilhamento."
+    "reason": "A cópia pode ser uma página ou uma pasta. O português evita chamá-la de uma única note; revisar o original."
   },
   "notes.tutorial.addedDesc": {
     "review": true,
     "reason": "O nome e o caminho Notes::Notes showcase foram preservados literalmente; conferir no tutorial."
-  },
-  "notes.folder.descLocal": {
-    "review": true,
-    "reason": "Conferir o aviso de que alterações feitas em pastas locais mudam os arquivos no disco."
   },
   "notes.deleteDialog.sharedAlsoLoses": {
     "review": true,
@@ -499,13 +487,21 @@
     "review": true,
     "reason": "Conferir a distinção entre exclusão irreversível e arquivamento no diálogo de múltiplas páginas."
   },
+  "notes.toast.movedOneToDiskFiles": {
+    "review": true,
+    "reason": "A variante também é usada quando uma pasta vazia não gera arquivos; o português fala em conteúdo movido. Revisar o original e a seleção da mensagem."
+  },
+  "notes.toast.movedManyToDiskFiles": {
+    "review": true,
+    "reason": "A variante também é usada quando uma pasta vazia não gera arquivos; o português fala em conteúdo movido. Revisar o original e a seleção da mensagem."
+  },
   "notes.toast.movedOneToDiskOneFile": {
     "review": true,
-    "reason": "Conferir que a note original fica no Arquivo após a exportação para arquivo local."
+    "reason": "As notes originais ficam arquivadas após a movimentação; o português evita gênero ambíguo e usa o nome da seção “Arquivados”. Conferir o diálogo no app."
   },
   "notes.toast.movedToNotebook": {
     "review": true,
-    "reason": "Conferir que os arquivos originais vão para a lixeira da pasta ao mover para o Caderno."
+    "reason": "Os arquivos ou pastas originais vão para a lixeira da pasta; o português usa “originais”. Conferir o diálogo no app."
   },
   "editor.aiEdit.description": {
     "review": true,

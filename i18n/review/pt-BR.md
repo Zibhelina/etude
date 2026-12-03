@@ -44,3 +44,5 @@ Os botões de avaliação e a conclusão de uma sessão foram conferidos em desk
 Os avisos de exclusão de tipos de card foram conferidos em inglês e português com contagens simuladas para items ativos, arquivados e combinações dos dois; nenhuma exclusão foi confirmada. Os testes do projeto verificam a remoção dos items, cards e histórico associados.
 
 O indicador semanal mantém as letras curtas na tela, mas expõe os nomes completos dos dias na árvore de acessibilidade, junto do estado estudado e de hoje. A árvore foi conferida em inglês e português com dados simulados; ainda falta uma conferência com leitor de tela.
+
+Na apresentação dos planos da loja, `sync.plan.storeEntryDescription` e `sync.plans.tier.basic.feature1` afirmam que a coleção usa criptografia de ponta a ponta sem mencionar a senha. Porém, o fluxo pode iniciar sem senha, com a chave mantida pelo servidor; a senha torna a coleção protegida de ponta a ponta. O comportamento é descrito em `settings-sync.tsx` e exercitado por `test/sync-without-password.test.ts`. Os dois textos permanecem marcados para revisão do original e da tradução antes da liberação.

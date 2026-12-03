@@ -213,7 +213,11 @@
   },
   "sync.plan.storeEntryDescription": {
     "review": true,
-    "reason": "Conferir no fluxo de planos a referência à criptografia de ponta a ponta e a apresentação dos níveis."
+    "reason": "O original anuncia criptografia de ponta a ponta sem ressalva, mas o Sync pode iniciar sem senha e manter a chave no servidor; revisar a afirmação na origem e a tradução antes de liberar."
+  },
+  "sync.plans.tier.basic.feature1": {
+    "review": true,
+    "reason": "O original apresenta criptografia de ponta a ponta como característica do plano, mas ela depende da senha do Sync; revisar a afirmação na origem e a tradução antes de liberar."
   },
   "sync.storage.fullWarning": {
     "review": true,

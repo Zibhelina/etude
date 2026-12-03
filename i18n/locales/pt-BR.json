@@ -4788,7 +4788,7 @@
   "settings.page.introPlugins": "Extensões gratuitas isoladas para desktop e web. Cada plugin declara o que pode acessar, e você pode ativar, desativar ou revogar permissões quando quiser.",
   "settings.page.introDataBrowser": "Seus cards, histórico e mídia ficam neste navegador. Mantenha um backup ou ative o Sync.",
   "settings.page.introDataLocal": "Seus cards, histórico e mídia ficam em um arquivo neste computador. Faça backup, importe cards ou limpe o que sobrou.",
-  "settings.page.introPrivacy": "O Etude nunca envia o que você estuda. Os dois primeiros controles são anônimos e ajudam a corrigir erros; a atividade fica neste computador.",
+  "settings.page.introPrivacy": "Os dois primeiros controles são anônimos e ajudam a corrigir erros; a atividade fica neste computador. A IA pode enviar conteúdo ao provedor escolhido.",
   "settings.page.introKeyboard": "O Etude funciona sem mouse. Estes são todos os atalhos, agrupados por onde funcionam.",
   "settings.page.introAbout": "Etude <b>{version}</b>, código aberto sob AGPL-3.0.",
   "settings.page.signedIn": "Conectado",

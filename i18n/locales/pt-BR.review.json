@@ -253,11 +253,11 @@
   },
   "settings.ai.consent.fineHosted": {
     "review": true,
-    "reason": "Revisar no diálogo quais dados são enviados, o papel do OpenRouter e a retirada do consentimento."
+    "reason": "O diálogo foi conferido em simulação de iOS. Quando inclui Etude AI e outro provedor, o texto detalha somente o caminho do Etude AI; revisar a explicação conjunta e o original antes de liberar."
   },
   "settings.ai.consent.fineDirect": {
     "review": true,
-    "reason": "Conferir singular e plural dos provedores e a explicação de envio direto e política de privacidade."
+    "reason": "As formas para um e dois provedores foram conferidas em simulação de iOS; falta revisão no app nativo e do fluxo completo de consentimento."
   },
   "settings.cleanup.confirmMediaDescription": {
     "review": true,
@@ -385,7 +385,7 @@
   },
   "settings.page.introPrivacy": {
     "review": true,
-    "reason": "Conferir a afirmação geral de que o Etude nunca envia o conteúdo estudado diante dos fluxos opcionais de IA."
+    "reason": "O português agora informa que a IA pode enviar conteúdo ao provedor; o original ainda afirma que o Etude nunca envia o conteúdo estudado e precisa ser revisto."
   },
   "settings.onboarding.openRouterKeyHelp": {
     "review": true,

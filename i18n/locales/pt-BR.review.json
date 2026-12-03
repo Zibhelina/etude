@@ -610,5 +610,17 @@
   "notes.editor.kanban.sheetFootHint": {
     "review": true,
     "reason": "Conferir a leitura dos atalhos interpolados e do progresso n/m no rodapé do card."
+  },
+  "notes.local.syncedElsewhereDesc": {
+    "review": true,
+    "reason": "Conferir o mapeamento das pastas sincronizadas para caminhos neste computador."
+  },
+  "notes.editor.slash.htmlHint": {
+    "review": true,
+    "reason": "Conferir se “HTML isolado” comunica adequadamente o ambiente sandbox do bloco."
+  },
+  "notes.editor.portal.showInCardTitle": {
+    "review": true,
+    "reason": "Conferir o uso de “card” para o contêiner visual do portal, distinto dos cards de estudo."
   }
 }

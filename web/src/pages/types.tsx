@@ -528,7 +528,7 @@ function Tile({ t, drag, onMove, onDuplicate, onExport }: { t: TypeSummary; drag
         <TypeThumb t={t} className="types-thumb h-[11.75rem] max-sm:h-[11rem]" />
         <div className="types-tile-body flex flex-1 flex-col px-4 pt-3 pb-3.5">
           <div className="flex min-w-0 items-center gap-2 pr-7">
-            <span className="truncate text-[16px] font-semibold">{name}</span>
+            <span className="min-w-0 break-words text-[16px] font-semibold leading-snug">{name}</span>
             {t.edited ? <span className="types-badge">{tr("editor.types.yours")}</span> : t.shipped && <span className="types-badge">{tr("editor.types.builtIn")}</span>}
           </div>
           <p className="types-desc mt-1 line-clamp-2 text-[14.5px] leading-snug text-muted-foreground">{desc}</p>

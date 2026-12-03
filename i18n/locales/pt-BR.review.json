@@ -386,5 +386,13 @@
   "agent.empty.dueWaitingFrom": {
     "review": true,
     "reason": "Conferir a leitura da contagem interpolada e do deck de origem na tela inicial do chat."
+  },
+  "agent.confirm.itemsThatGo": {
+    "review": true,
+    "reason": "Conferir o rótulo dos items que serão excluídos no diálogo de confirmação da ferramenta."
+  },
+  "agent.control.effort.name": {
+    "review": true,
+    "reason": "Confirmar a tradução dos níveis de esforço de raciocínio no seletor de modelos."
   }
 }

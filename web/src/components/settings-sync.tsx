@@ -18,10 +18,10 @@ import { shareStatus } from "@/lib/sync";
 import { cn } from "@/lib/utils";
 import { ACCOUNT_EVENT, SecondStep } from "@/components/settings-account";
 import { account, AccountApiError, bytes, openOutsideAsync, walletQuota, walletWarning80, type AccountStatus, type CreditPackId, type SyncTier } from "@/lib/account";
-import { hasWebPortal, storageNote, storeSource } from "@/lib/billing-ui";
+import { hasWebPortal, storageNote, storeManageNote } from "@/lib/billing-ui";
 import { canShowPurchases, desktopApp, isNativeApp, storeSafeMessage } from "@/lib/platform";
 import { NATIVE_COPY } from "@/lib/native-copy";
-import { canBuyInApp, inAppCreditPackIds, inAppProductIds, storeSource as thisStore, STOREKIT_EVENT } from "@/lib/storekit";
+import { canBuyInApp, inAppCreditPackIds, inAppProductIds, storeSource, STOREKIT_EVENT } from "@/lib/storekit";
 import { AppStoreCreditPacks, AppStoreManage, BRAND_BUTTON, SyncPlansPage } from "@/components/app-store-plans";
 
 const DEFAULT_SERVER = "https://sync.etude.study";
@@ -1302,7 +1302,7 @@ function PlanRows({ st, onChanged }: { st: AccountStatus; onChanged(): Promise<v
           </>
         )}
         {/* Sync turned on without a website subscription (by hand, or by a test plan): no portal, so the plans themselves. */}
-        {!canPortal && purchases && active && !!st.offering?.billing && !storeSource(b) && (
+        {!canPortal && purchases && active && !!st.offering?.billing && !storeManageNote(b) && (
           <>
             {" · "}
             <button type="button" className="text-xs text-foreground underline underline-offset-2 hover:opacity-80" onClick={() => setChoosing(true)} data-change-plan>
@@ -1326,7 +1326,7 @@ function PlanRows({ st, onChanged }: { st: AccountStatus; onChanged(): Promise<v
             </Dialog>
           </>
         )}
-        {purchases && active && storeSource(b) && <span className="block text-xs text-muted-foreground" data-store-source={b!.source}>{storeSource(b)}</span>}
+        {purchases && active && storeManageNote(b) && <span className="block text-xs text-muted-foreground" data-store-source={b!.source}>{storeManageNote(b)}</span>}
       </dd>
       <dt className="text-muted-foreground">Storage</dt>
       <dd>
@@ -1396,7 +1396,7 @@ function ManagePlan({ st, onChanged }: { st: AccountStatus; onChanged(): Promise
   const purchases = canShowPurchases();
   const active = !!st.me?.sync.active;
   const appStore = !!st.offering?.billing && !purchases && canBuyInApp() && !!inAppProductIds(st.offering).length;
-  if (appStore && active && b?.source === thisStore()) return <ChangeStorePlan st={st} onChanged={onChanged} />;
+  if (appStore && active && b?.source === storeSource()) return <ChangeStorePlan st={st} onChanged={onChanged} />;
   if (!(st.offering?.billing && purchases && hasWebPortal(b))) return null;
   return (
     <Button

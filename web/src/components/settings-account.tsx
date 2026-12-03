@@ -12,10 +12,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Block, Field, Section } from "@/components/settings-ui";
 import { download } from "@/components/type-editor/starter";
 import { account, AccountApiError, createPasskey, getPasskey, openOutsideAsync, passkeysHere, walletQuota, type AccountStatus, type Device, type Passkey, type SecondStepInput, type TwoFactor } from "@/lib/account";
-import { hasWebPortal, storeSource } from "@/lib/billing-ui";
+import { hasWebPortal, storeManageNote } from "@/lib/billing-ui";
 import { relative } from "@/lib/api";
 import { canShowPurchases, isNativeApp } from "@/lib/platform";
-import { canBuyInApp, inAppProductIds, storeSource as thisStore } from "@/lib/storekit";
+import { canBuyInApp, inAppProductIds, storeSource } from "@/lib/storekit";
 import { AppStoreManage } from "@/components/app-store-plans";
 import { NATIVE_COPY } from "@/lib/native-copy";
 import { navigate } from "@/lib/router";
@@ -342,7 +342,7 @@ function SubscriptionBlock({ st, onChanged }: { st: AccountStatus; onChanged(): 
           <Button variant="outline" size="sm" className="phone:h-10 gap-1.5 h-8" disabled={busy} onClick={() => void openPortal()}>
             {busy ? <Loader2 className="size-4 animate-spin" /> : <ExternalLink className="size-4" />} Change or manage plan
           </Button>
-        ) : appStore && active && b?.source === thisStore() ? (
+        ) : appStore && active && b?.source === storeSource() ? (
           <AppStoreManage onChanged={onChanged} />
         ) : !active && purchases ? (
           <Button variant="outline" size="sm" className="phone:h-10 h-8" asChild>
@@ -361,7 +361,7 @@ function SubscriptionBlock({ st, onChanged }: { st: AccountStatus; onChanged(): 
           </span>
         </p>
       )}
-      {purchases && active && storeSource(b) && <p className="text-xs text-muted-foreground">{storeSource(b)}</p>}
+      {purchases && active && storeManageNote(b) && <p className="text-xs text-muted-foreground">{storeManageNote(b)}</p>}
     </Block>
   );
 }

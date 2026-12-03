@@ -535,10 +535,6 @@
     "review": true,
     "reason": "A consulta de exemplo foi mantida literalmente para preservar a sintaxe de busca."
   },
-  "notes.editor.card.removeTitle": {
-    "review": true,
-    "reason": "Conferir que remover o bloco da página mantém o card no deck."
-  },
   "notes.editor.canvas.missing": {
     "review": true,
     "reason": "Conferir a distinção entre canvas arquivado e excluído na visualização incorporada."
@@ -554,10 +550,6 @@
   "notes.editor.kanban.archivedColumnToast": {
     "review": true,
     "reason": "Conferir a contagem de cards arquivados junto com a coluna."
-  },
-  "notes.editor.kanban.hasNotes": {
-    "review": true,
-    "reason": "O indicador se refere ao conteúdo descritivo de um card de kanban; conferir “anotações” no contexto."
   },
   "notes.editor.kanban.sheetFootHint": {
     "review": true,
@@ -597,19 +589,15 @@
   },
   "notes.local.syncOnDesc": {
     "review": true,
-    "reason": "Conferir o aviso sobre o computador de origem e a preservação das duas versões em conflitos."
+    "reason": "Conflito e prioridade do aparelho de origem foram confirmados nos testes; conferir o texto e os botões no diálogo."
   },
   "notes.local.syncOffDesc": {
     "review": true,
-    "reason": "Conferir as consequências distintas de parar neste computador e encerrar em todos os aparelhos."
+    "reason": "A preservação dos arquivos ao interromper localmente ou em todos os aparelhos foi confirmada nos testes; conferir o diálogo."
   },
   "notes.toast.pageConflict": {
     "review": true,
     "reason": "Conferir a descrição da preservação das versões em conflito de página."
-  },
-  "notes.local.syncTooBig": {
-    "review": true,
-    "reason": "Conferir o aviso de arquivos acima de 100 MB que permanecem apenas neste computador."
   },
   "notes.share.leftToast": {
     "review": true,
@@ -634,10 +622,6 @@
   "notes.folder.descLocal": {
     "review": true,
     "reason": "Conferir o aviso de que alterações feitas em pastas locais mudam os arquivos no disco."
-  },
-  "notes.graph.noTagsYet": {
-    "review": true,
-    "reason": "A etiqueta de exemplo #something foi mantida literal; conferir a clareza para quem usa pt-BR."
   },
   "notes.deleteDialog.sharedAlsoLoses": {
     "review": true,

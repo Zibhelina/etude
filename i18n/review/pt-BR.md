@@ -30,3 +30,5 @@ As seções de dados, limpeza, privacidade e avaliação por IA foram capturadas
 O menu de ações de estudo foi verificado em desktop e na interface própria de celular. O rótulo da ocultação no celular usa uma forma curta, pois a dica ao lado já informa que dura até amanhã; ocultar ou suspender a note indica que a ação afeta seus cards.
 
 A criação de quadros kanban usa o idioma da interface para os nomes iniciais de colunas; os nomes ficam salvos como conteúdo do usuário e não mudam ao trocar o idioma. A criação pelo cliente e a exibição no desktop foram verificadas em inglês e português com dados temporários. O aviso de que o Caderno não sincroniza continua sinalizado para revisão do original, pois o Sync inclui notes e pastas.
+
+Os testes de sincronização de pastas confirmam que o aparelho de origem mantém o nome do arquivo em conflitos e que os arquivos permanecem ao interromper a sincronização. A redação desses avisos foi revisada; a apresentação dos diálogos ainda precisa ser conferida.

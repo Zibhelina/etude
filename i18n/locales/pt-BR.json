@@ -3829,7 +3829,7 @@
     "many": "O histórico de revisões deles ({reviews}) é excluído junto. Isso não pode ser desfeito.",
     "other": "O histórico de revisões deles ({reviews}) é excluído junto. Isso não pode ser desfeito."
   },
-  "settings.cleanup.confirmMediaDescription": "Eles serão removidos da pasta de mídia e dos outros aparelhos se o Sync estiver ativado. Backups do banco de dados não incluem mídia. Isso não pode ser desfeito.",
+  "settings.cleanup.confirmMediaDescription": "Os arquivos selecionados serão removidos da pasta de mídia e, se o Sync estiver ativado, também dos outros aparelhos que não os utilizam. Backups do banco de dados não incluem mídia. Isso não pode ser desfeito.",
   "settings.appearance.accent.customAria": "Cor de destaque personalizada",
   "settings.appearance.accent.customTitle": "Escolha qualquer cor",
   "settings.appearance.accent.hueAria": "Matiz",

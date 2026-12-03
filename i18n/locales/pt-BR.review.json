@@ -261,7 +261,7 @@
   },
   "settings.cleanup.confirmMediaDescription": {
     "review": true,
-    "reason": "Conferir o aviso de exclusão irreversível e a ausência de mídia nos backups do banco de dados."
+    "reason": "O original não ressalva que outro aparelho pode manter e reenviar um arquivo que ainda usa. A tradução explicita essa exceção; revisar o original."
   },
   "settings.agents.harness.desktopNote": {
     "review": true,

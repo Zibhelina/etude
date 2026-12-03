@@ -262,5 +262,21 @@
   "sync.account.signin.usePasskey": {
     "review": true,
     "reason": "Confirmar “chave de acesso” para passkey em conjunto com as demais telas de autenticação."
+  },
+  "sync.account.delete.dialogBody": {
+    "review": true,
+    "reason": "Revisar no fluxo de exclusão os dados removidos, a assinatura, os pedidos fiscais e o acesso às compras."
+  },
+  "sync.account.delete.dialogBodyApple": {
+    "review": true,
+    "reason": "Confirmar no diálogo a orientação específica de cancelamento da assinatura da App Store."
+  },
+  "sync.account.delete.dialogBodyGoogle": {
+    "review": true,
+    "reason": "Confirmar no diálogo a orientação específica de cancelamento da assinatura do Google Play."
+  },
+  "sync.account.passkeys.addButton": {
+    "review": true,
+    "reason": "O botão curto “Nova chave de acesso” substitui “Adicionar chave de acesso”; conferir o contexto da ação."
   }
 }

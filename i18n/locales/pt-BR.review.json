@@ -490,5 +490,21 @@
   "settings.shortcuts.vim.description": {
     "review": true,
     "reason": "Revisar a terminologia dos modos do Vim e as marcações de teclas."
+  },
+  "settings.ai.keys.descriptionLocal": {
+    "review": true,
+    "reason": "Conferir o caminho da chave, as permissões e o comando que lê de stdin."
+  },
+  "settings.ai.endpoints.note": {
+    "review": true,
+    "reason": "Revisar a descrição das etapas, custos e destino das respostas de texto e desenhos."
+  },
+  "settings.ai.test.description": {
+    "review": true,
+    "reason": "O exemplo de teste foi mantido em inglês porque corresponde aos dados enviados pelo teste."
+  },
+  "settings.appearance.editor.cssNote": {
+    "review": true,
+    "reason": "Conferir os avisos de remoção de referências remotas em CSS e preservação de URLs data:."
   }
 }

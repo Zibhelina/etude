@@ -448,6 +448,7 @@ function Passkeys({ rpId, guarded }: { rpId?: string; guarded: Guarded }) {
   const here = passkeysHere(rpId);
   return (
     <Block
+      stackAside
       title={t("sync.account.passkeys.title")}
       description={
         here

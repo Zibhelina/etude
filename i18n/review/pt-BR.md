@@ -102,3 +102,5 @@ O consentimento de IA em português esclarece o caminho direto de outros provedo
 No resumo da sessão do assistente, o rótulo em português identifica chamadas de ferramentas, e a linha permite quebra sem cortar os números. Foi conferido com contagens simuladas em larguras de 320, 390 e 1440 pixels. A contagem exclui chamadas marcadas como consulta; a abrangência do rótulo original e da tradução permanece sinalizada.
 
 O convite para registrar atividade nas estatísticas agora informa que os dados incluem referências aos locais usados e podem aparecer em backups; o texto original permanece sinalizado. Os testes de atividade verificam o armazenamento e a ausência desses registros no Sync.
+
+Os rótulos de chave de acesso para entrar e adicionar uma chave foram conferidos em desktop e celular com contas simuladas, sem iniciar autenticação. No celular, o botão de adicionar fica abaixo da descrição para dar espaço ao texto. A introdução dos planos do Sync também foi conferida nesses formatos; os valores coincidiam com o catálogo consultado em 3 de dezembro de 2026. O texto de preços é fixo e permanece sinalizado para revisão, pois o catálogo pode mudar.

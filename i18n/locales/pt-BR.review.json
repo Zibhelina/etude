@@ -161,7 +161,7 @@
   },
   "sync.setup.leadWithPricing": {
     "review": true,
-    "reason": "Conferir visualmente valores, planos e formatação monetária na tela de cadastro."
+    "reason": "O texto foi conferido em desktop e celular e coincidia com o catálogo consultado em 2026-12-03. Os preços são fixos na interface e podem ficar desatualizados; revisar o original."
   },
   "sync.plan.storeEntryDescription": {
     "review": true,
@@ -175,17 +175,9 @@
     "review": true,
     "reason": "O português informa a margem limitada para eventos; o original promete sincronização contínua, mas eventos também param quando a margem se esgota ou não existe. Revisar o original."
   },
-  "sync.account.signin.usePasskey": {
-    "review": true,
-    "reason": "Confirmar “chave de acesso” para passkey em conjunto com as demais telas de autenticação."
-  },
   "sync.account.delete.dialogBody": {
     "review": true,
     "reason": "O servidor tenta cancelar a assinatura web automaticamente antes de excluir a conta; o original recomenda cancelá-la antes. A redação em português pede conferir o cancelamento; revisar o original."
-  },
-  "sync.account.passkeys.addButton": {
-    "review": true,
-    "reason": "O botão curto “Nova chave de acesso” substitui “Adicionar chave de acesso”; conferir o contexto da ação."
   },
   "sync.plans.termsBodyApple": {
     "review": true,

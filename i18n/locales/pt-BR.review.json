@@ -598,5 +598,17 @@
   "notes.editor.kanban.archivedColumnToast": {
     "review": true,
     "reason": "Conferir a contagem de cards arquivados junto com a coluna."
+  },
+  "notes.editor.kanban.hasNotes": {
+    "review": true,
+    "reason": "O indicador se refere ao conteúdo descritivo de um card de kanban; conferir “anotações” no contexto."
+  },
+  "notes.editor.kanban.tpl.basicName": {
+    "review": true,
+    "reason": "Conferir os nomes traduzidos das colunas do modelo padrão e se correspondem aos dados criados."
+  },
+  "notes.editor.kanban.sheetFootHint": {
+    "review": true,
+    "reason": "Conferir a leitura dos atalhos interpolados e do progresso n/m no rodapé do card."
   }
 }

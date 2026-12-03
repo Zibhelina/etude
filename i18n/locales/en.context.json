@@ -4879,8 +4879,11 @@
     "kind": "sentence"
   },
   "market.paid.fineCreator": {
-    "description": "Fine-print purchase terms for decks sold by independent creators.",
-    "kind": "sentence"
+    "description": "Fine-print purchase terms for decks sold by independent creators, naming the eligible billing countries.",
+    "kind": "sentence",
+    "vars": {
+      "countries": "Localized disjunction list of eligible buyer countries, e.g. Canada or the United States"
+    }
   },
   "market.paid.sampleCards": {
     "description": "Section heading on a paid deck detail page showing preview sample cards.",
@@ -26692,5 +26695,71 @@
     "description": "Menu action to move a deck into the Archive. This is a verb; the Archive page title has its own key.",
     "kind": "menu",
     "maxChars": 20
+  },
+  "decks.agenda.export": {
+    "description": "Toolbar button on the Agenda page to download an .ics calendar file.",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "decks.agenda.exportTitle": {
+    "description": "Tooltip for the Export button on the Agenda page.",
+    "kind": "sentence"
+  },
+  "decks.agenda.exportError": {
+    "description": "Error toast when exporting the Agenda as an .ics file fails.",
+    "kind": "toast",
+    "vars": {
+      "message": "Error message from the failed request"
+    }
+  },
+  "market.paid.regionTitle": {
+    "description": "Dialog title asking for the buyer's billing country before opening checkout for a creator's deck.",
+    "kind": "heading",
+    "vars": {
+      "name": "Name of the paid deck"
+    }
+  },
+  "market.paid.regionDesc": {
+    "description": "Dialog description explaining that the creator's deck is sold only to buyers in eligible countries.",
+    "kind": "sentence",
+    "vars": {
+      "countries": "Localized disjunction list of eligible buyer countries"
+    }
+  },
+  "market.paid.regionPrompt": {
+    "description": "Label above the billing country selector in the buyer region dialog.",
+    "kind": "label"
+  },
+  "market.paid.regionPlaceholder": {
+    "description": "Placeholder text inside the billing country selector.",
+    "kind": "placeholder",
+    "maxChars": 26
+  },
+  "market.paid.regionOther": {
+    "description": "Select option for buyers whose billing address is outside the eligible countries.",
+    "kind": "label",
+    "maxChars": 26
+  },
+  "market.paid.regionOutside": {
+    "description": "Warning shown when the buyer picks Somewhere else in the billing country dialog, explaining automatic refunds and possible bank fees.",
+    "kind": "sentence",
+    "vars": {
+      "countries": "Localized conjunction list of eligible buyer countries"
+    }
+  },
+  "market.paid.regionClose": {
+    "description": "Dismiss button in the buyer region dialog when purchase is blocked.",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "market.paid.regionCancel": {
+    "description": "Cancel button in the buyer region dialog.",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "market.paid.regionContinue": {
+    "description": "Primary confirm button in the buyer region dialog to open checkout.",
+    "kind": "button",
+    "maxChars": 28
   }
 }

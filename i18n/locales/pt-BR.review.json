@@ -167,10 +167,6 @@
     "review": true,
     "reason": "Conferir o rótulo curto “espaço criptografado” no cartão de plano."
   },
-  "market.paid.fineCreator": {
-    "review": true,
-    "reason": "O servidor tem Canadá e EUA como padrão, mas permite configurar outros países de compradores; o texto é fixo. Revisar o original e o comportamento antes da liberação."
-  },
   "market.publish.ghMissing": {
     "review": true,
     "reason": "Verificar se as alternativas de autenticação da GitHub CLI e envio manual do arquivo estão claras."

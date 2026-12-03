@@ -1,15 +1,17 @@
 // Agenda: what's coming and what's late, from the decks' exam deadlines and the due days of kanban cards.
 // Read-only: a row opens the deck or the board it comes from.
 import { useEffect, useState } from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Download } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState, Page, PageHeader, Section } from "@/components/page";
+import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { agendaDay, groupAgenda, type AgendaGroupId } from "@/lib/agenda";
 import { api, type Agenda, type AgendaItem } from "@/lib/api";
 import { usePhone } from "@/lib/phone";
 import { navigate } from "@/lib/router";
+import { etudeFetch } from "@/lib/transport";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
 
@@ -26,6 +28,24 @@ const GROUP_KEYS: Record<AgendaGroupId, string> = {
   later: "decks.agenda.groupLater",
   past: "decks.agenda.groupPast",
 };
+
+// Fetched rather than linked, so the server's token goes with it and the serverless builds answer it.
+async function exportIcs(past: boolean, filter: Filter, t: (key: string, params?: Record<string, string | number>) => string) {
+  try {
+    const res = await etudeFetch(api.agendaIcsUrl(past, filter === "all" ? undefined : filter));
+    if (!res.ok) throw new Error(res.statusText);
+    const url = URL.createObjectURL(await res.blob());
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "etude-agenda.ics";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  } catch (e) {
+    toast.error(t("decks.agenda.exportError", { message: (e as Error).message }));
+  }
+}
 
 export function AgendaPage() {
   const { t, locale } = useI18n();
@@ -66,7 +86,15 @@ export function AgendaPage() {
 
   return (
     <Page>
-      <PageHeader title={t("decks.agenda.title")} description={t("decks.agenda.description")} />
+      <PageHeader
+        title={t("decks.agenda.title")}
+        description={t("decks.agenda.description")}
+        actions={
+          <Button variant="outline" size="sm" className="phone:h-10 gap-1.5 h-8" disabled={!groups.length} onClick={() => void exportIcs(past, filter, t)} title={t("decks.agenda.exportTitle")}>
+            <Download className="size-4" />{t("decks.agenda.export")}
+          </Button>
+        }
+      />
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <ToggleGroup type="single" variant="outline" size="sm" value={filter} onValueChange={(v) => v && setFilter(v as Filter)} aria-label={t("decks.agenda.filterAria")}>
           {FILTERS.map(([v, key]) => <ToggleGroupItem key={v} value={v}>{t(key)}</ToggleGroupItem>)}

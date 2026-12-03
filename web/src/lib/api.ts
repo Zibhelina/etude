@@ -907,6 +907,7 @@ export const api = {
   optimizeWeights: (deck: string) => call<OptimizeResult>("POST", "/api/optimize", { deck }),
 
   agenda: (past = false) => call<Agenda>("GET", `/api/agenda${qs({ past: past ? 1 : undefined })}`),
+  agendaIcsUrl: (past: boolean, kind?: AgendaItem["kind"]) => `/api/agenda.ics${qs({ past: past ? 1 : undefined, kind })}`,
   stats: (s: Scope, days = 30) => call<Stats>("GET", `/api/stats${qs({ deck: s.deck, q: s.q, days })}`),
   skills: (deck: string) => call<LearnerSummary>("GET", `/api/stats/skills${qs({ deck })}`),
   concepts: (deck: string) => call<ConceptMap>("GET", `/api/stats/concepts${qs({ deck })}`),

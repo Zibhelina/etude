@@ -3152,7 +3152,7 @@
   "market.paid.eyebrow": "Deck · pago",
   "market.paid.priceNote": "pagamento único · inclui todas as versões futuras",
   "market.paid.fineEtude": "Preços em dólares americanos antes dos impostos. Vendido pelo Etude via Polar em todos os países. A compra inclui todas as versões futuras.",
-  "market.paid.fineCreator": "Preços em dólares americanos antes dos impostos. Vendido para compradores no Canadá e nos Estados Unidos. A compra inclui todas as versões futuras.",
+  "market.paid.fineCreator": "Preços em dólares americanos antes dos impostos. Vendido apenas para compradores com endereço de cobrança elegível ({countries}). A compra inclui todas as versões futuras.",
   "market.paid.sampleCards": "Cards de exemplo",
   "market.library.refundedToast": "Acesso ao deck {name} encerrado",
   "market.library.refundedToastDesc": "Os cards foram removidos da sua coleção.",
@@ -7136,5 +7136,17 @@
   "editor.verdict.correct": "Correto",
   "editor.verdict.incorrect": "Incorreto",
   "editor.verdict.partial": "Parcial",
-  "editor.verdict.ungraded": "Não avaliado"
+  "editor.verdict.ungraded": "Não avaliado",
+  "decks.agenda.export": "Exportar",
+  "decks.agenda.exportTitle": "Baixar como arquivo de calendário (.ics)",
+  "decks.agenda.exportError": "Não foi possível exportar: {message}",
+  "market.paid.regionTitle": "Comprar {name}",
+  "market.paid.regionDesc": "Este deck é vendido por quem o criou apenas para compradores com endereço de cobrança elegível ({countries}).",
+  "market.paid.regionPrompt": "Onde fica o endereço de cobrança do seu cartão?",
+  "market.paid.regionPlaceholder": "Escolha um país",
+  "market.paid.regionOther": "Outro país",
+  "market.paid.regionOutside": "Este deck ainda não pode ser vendido para você. Pagamentos feitos fora da região elegível ({countries}) são reembolsados automaticamente sem liberar o deck, e seu banco pode cobrar tarifas de pagamento internacional ou conversão de moeda.",
+  "market.paid.regionClose": "Fechar",
+  "market.paid.regionCancel": "Cancelar",
+  "market.paid.regionContinue": "Continuar para o pagamento"
 }

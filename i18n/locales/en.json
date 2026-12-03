@@ -1214,7 +1214,7 @@
   "market.paid.eyebrow": "Deck · paid",
   "market.paid.priceNote": "once · every future version included",
   "market.paid.fineEtude": "Prices in US dollars before tax. Sold by Etude through Polar, in every country. Buying gives you every future version.",
-  "market.paid.fineCreator": "Prices in US dollars before tax. Sold to buyers in Canada and the United States. Buying gives you every future version.",
+  "market.paid.fineCreator": "Prices in US dollars before tax. Sold only to buyers with a billing address in {countries}. Buying gives you every future version.",
   "market.paid.sampleCards": "Sample cards",
   "market.library.refundedToast": "{name} was refunded",
   "market.library.refundedToastDesc": "Its cards left your collection. Buy it again to study it.",
@@ -6491,5 +6491,17 @@
   "agent.error.invalidProfilesResponse": "Invalid agent profiles response.",
   "agent.profile.unavailableHere": "Runs on the computer where it's set up",
   "card.math.helpExamples": "LaTeX or plain: {fractionLatex} or {fractionPlain}, {rootLatex} or {rootPlain}, {power}, {pi}, {sine}, lists {list}.",
-  "decks.common.archiveAction": "Archive"
+  "decks.common.archiveAction": "Archive",
+  "decks.agenda.export": "Export",
+  "decks.agenda.exportTitle": "Download as a calendar file (.ics)",
+  "decks.agenda.exportError": "Couldn't export: {message}",
+  "market.paid.regionTitle": "Buy {name}",
+  "market.paid.regionDesc": "This deck is sold by its creator only to buyers with a billing address in {countries}.",
+  "market.paid.regionPrompt": "Where is your card's billing address?",
+  "market.paid.regionPlaceholder": "Choose a country",
+  "market.paid.regionOther": "Somewhere else",
+  "market.paid.regionOutside": "This deck can't be sold to you yet. A payment from outside {countries} is refunded automatically and you don't get the deck, and your bank may keep its fees for a foreign or currency-converted payment.",
+  "market.paid.regionClose": "Close",
+  "market.paid.regionCancel": "Cancel",
+  "market.paid.regionContinue": "Continue to checkout"
 }

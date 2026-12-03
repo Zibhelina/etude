@@ -27,6 +27,7 @@ import { useFunMode } from "@/lib/fun";
 import minimiShop from "@/assets/market/minimi-shop.webp";
 import { isOfficial, OfficialSeal } from "@/components/market-official";
 import { TitledCover } from "@/components/market-titled";
+import { buyerCountriesFor, countryList, countryName } from "@/lib/market-region";
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : t("market.error.requestFailed"));
 /** Selling needs two-step sign-in (or a passkey): the server answers `two_factor_required` until the account has one. */
@@ -132,9 +133,19 @@ const firstSentence = (d: string) => {
 
 /** A paid deck's page in the Market: the same layout as a free entry, with Buy where purchases may be shown. */
 export function PaidDetail({ entry, signedIn, menu, notice, onBack, onChanged }: { entry: PaidEntry; signedIn: boolean; menu?: React.ReactNode; notice?: React.ReactNode; onBack(): void; onChanged(): void }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [busy, setBusy] = useState<null | "buy" | "install">(null);
   const [confirming, setConfirming] = useState(false);
+  const [askingRegion, setAskingRegion] = useState(false);
+  // Creators' decks are sold only to some countries (the server's marketRules); null when sold everywhere.
+  const [serverCountries, setServerCountries] = useState<string[] | null>(null);
+  const regions = buyerCountriesFor(entry, serverCountries);
+  useEffect(() => {
+    if (entry.soldBy === "etude" || entry.owned || !canShowPurchases()) return;
+    let live = true;
+    account.status().then((st) => { const c = st.offering?.marketRules?.buyerCountries; if (live && c?.length) setServerCountries(c); }).catch(() => {});
+    return () => { live = false; };
+  }, [entry.soldBy, entry.owned]);
   // In the iPhone app, a deck Etude also sells on the App Store is bought there, at the App Store's price.
   const [apple, setApple] = useState<AppleDeck | null>(null);
   const [shots, setShots] = useState<string[]>([]);
@@ -165,8 +176,11 @@ export function PaidDetail({ entry, signedIn, menu, notice, onBack, onChanged }:
       setBusy(null);
     }
   };
-  const buy = async () => {
+  const buy = async (regionConfirmed = false) => {
     if (!signedIn) return navigate("/settings#account");
+    // Checkout can't limit the billing country and a payment from elsewhere is refunded, so ask first.
+    if (regions && !regionConfirmed) return setAskingRegion(true);
+    setAskingRegion(false);
     setBusy("buy");
     try {
       const { url, opened } = await openOutsideAsync(async () => (await account.buy(entry.listing)).url);
@@ -223,10 +237,13 @@ export function PaidDetail({ entry, signedIn, menu, notice, onBack, onChanged }:
       {signedIn ? t("market.paid.buyWithPrice", { price: apple.product.displayPrice }) : t("market.paid.signInToBuy")}
     </Button>
   ) : canShowPurchases() ? (
-    <Button className="mk-big gap-1.5" disabled={!!busy} onClick={buy} data-buy>
-      {busy ? <Loader2 className="size-4 animate-spin" /> : <ExternalLink className="size-4" />}
-      {signedIn ? t("market.paid.buyWithPrice", { price: money(entry.price, entry.currency) }) : t("market.paid.signInToBuy")}
-    </Button>
+    <>
+      <Button className="mk-big gap-1.5" disabled={!!busy} onClick={() => void buy()} data-buy>
+        {busy ? <Loader2 className="size-4 animate-spin" /> : <ExternalLink className="size-4" />}
+        {signedIn ? t("market.paid.buyWithPrice", { price: money(entry.price, entry.currency) }) : t("market.paid.signInToBuy")}
+      </Button>
+      {askingRegion && regions && <BuyerRegionDialog name={entry.name} countries={regions} onClose={() => setAskingRegion(false)} onContinue={() => void buy(true)} />}
+    </>
   ) : null;
   return (
     <DetailLayout
@@ -248,7 +265,7 @@ export function PaidDetail({ entry, signedIn, menu, notice, onBack, onChanged }:
           )}
           {action && <div className="mk-actions">{action}</div>}
           <Votes k={sKey} stats={stats} setStats={setStats} signedIn={signedIn} />
-          {canShowPurchases() && !entry.owned && <p className="mk-fine">{entry.soldBy === "etude" ? t("market.paid.fineEtude") : t("market.paid.fineCreator")}</p>}
+          {canShowPurchases() && !entry.owned && <p className="mk-fine">{entry.soldBy === "etude" ? t("market.paid.fineEtude") : t("market.paid.fineCreator", { countries: countryList(regions ?? [], "or", locale) })}</p>}
         </>
       }
       info={info}
@@ -879,6 +896,47 @@ function ReviewQueue({ server }: { server: string }) {
         </ul>
       )}
     </section>
+  );
+}
+
+/**
+ * Before checkout for a creator's deck: it's sold only to buyers whose billing address is in the server's countries.
+ * Stripe Checkout can't limit that, and the server refunds a payment from anywhere else, so the buyer says where they
+ * are first. "Somewhere else" explains why and doesn't open checkout.
+ */
+function BuyerRegionDialog({ name, countries, onClose, onContinue }: { name: string; countries: string[]; onClose(): void; onContinue(): void }) {
+  const { t, locale } = useI18n();
+  const [where, setWhere] = useState("");
+  const outside = where === "other";
+  const label = (c: string) => countryName(c, locale).replace(/^the /, "");
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="sm:max-w-md" data-region-dialog>
+        <DialogHeader>
+          <DialogTitle>{t("market.paid.regionTitle", { name })}</DialogTitle>
+          <DialogDescription>{t("market.paid.regionDesc", { countries: countryList(countries, "or", locale) })}</DialogDescription>
+        </DialogHeader>
+        <label className="grid gap-1.5 text-sm">
+          <span>{t("market.paid.regionPrompt")}</span>
+          <Select value={where} onValueChange={setWhere}>
+            <SelectTrigger data-region-select><SelectValue placeholder={t("market.paid.regionPlaceholder")} /></SelectTrigger>
+            <SelectContent>
+              {countries.map((c) => <SelectItem key={c} value={c}>{label(c)}</SelectItem>)}
+              <SelectItem value="other">{t("market.paid.regionOther")}</SelectItem>
+            </SelectContent>
+          </Select>
+        </label>
+        {outside && (
+          <p className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm" data-region-outside>
+            {t("market.paid.regionOutside", { countries: countryList(countries, "and", locale) })}
+          </p>
+        )}
+        <DialogFooter>
+          <Button variant="ghost" onClick={onClose}>{outside ? t("market.paid.regionClose") : t("market.paid.regionCancel")}</Button>
+          <Button disabled={!where || outside} onClick={onContinue} data-region-continue><ExternalLink className="size-4" />{t("market.paid.regionContinue")}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

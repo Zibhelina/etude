@@ -52,6 +52,11 @@ export function studyRoutes(app: Hono, etude: Etude) {
   app.get("/api/stats/skills", (c) => c.json(etude.learnerSummary(c.req.query("deck") ?? "")));
   app.get("/api/stats/concepts", (c) => c.json(etude.conceptMap(c.req.query("deck") ?? "")));
   app.get("/api/agenda", (c) => c.json(etude.agenda({ past: c.req.query("past") === "1" })));
+  app.get("/api/agenda.ics", (c) => {
+    const kind = c.req.query("kind") || undefined;
+    if (kind !== undefined && kind !== "exam" && kind !== "task") throw new EtudeError("kind must be exam or task");
+    return c.body(etude.agendaIcs({ past: c.req.query("past") === "1", kind }), 200, { "Content-Type": "text/calendar; charset=utf-8", "Content-Disposition": 'attachment; filename="etude-agenda.ics"' });
+  });
 
   // ------------------------------------------------------------ activity
   // Your own activity, for Stats (Settings → Privacy → Activity; src/core/activity.ts): off unless turned on, kept in

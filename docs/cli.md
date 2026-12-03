@@ -412,6 +412,7 @@ These work on every command, before or after the command words.
   - [`stats weak`](#stats-weak) Cards most likely forgotten or most often lapsed: candidates for rewording, splitting or suspending.
 - **agenda**: What's coming and what's late: exam deadlines and kanban due dates (`etude agenda` alone runs `list`)
   - [`agenda list`](#agenda-list) Exam deadlines of active decks and due kanban cards, by day, late tasks included.
+  - [`agenda export`](#agenda-export) The agenda as an iCalendar (.ics) file, to import into a calendar app.
 - **activity**: Your own activity in the app (time and typing per page, file, chat and screen), for Stats. Off unless you turn it on (`etude activity` alone runs `status`)
   - [`activity status`](#activity-status) Whether Activity is on, how long it's kept, and how much is recorded.
   - [`activity on`](#activity-on) Start recording your activity on this device.
@@ -491,7 +492,7 @@ These work on every command, before or after the command words.
   - [`account credits`](#account-credits) Show your Etude AI credit balance, or create a checkout link to buy a prepaid credit pack (10k or 50k credits).
   - [`account billing`](#account-billing) A link to manage the Sync subscription (cancel, card, invoices).
   - [`account market`](#account-market) Paid decks on the server's Market, with price and whether you own them.
-  - [`account buy`](#account-buy) A checkout link for a paid deck. Open it in a browser.
+  - [`account buy`](#account-buy) A checkout link for a paid deck. Open it in a browser. A creator's deck is sold only to buyers with a billing address in the server's countries (`marketRules.buyerCountries` in `account status`, Canada and the US by default); a payment from anywhere else is refunded and gives no deck.
   - [`account library`](#account-library) Decks you bought, with the latest approved version and whether it's installed here (with Sync, not when its items were deleted: install it again). Decks that were refunded or disputed are listed apart and leave this collection: their items, cards, history, card types and media.
   - [`account install`](#account-install) Install or update a purchased deck in this collection.
   - [`account creator`](#account-creator) Your seller profile on the paid Market, or null.
@@ -5559,6 +5560,33 @@ etude agenda
 etude agenda list --kind exam --past
 ```
 
+### etude agenda export
+
+<a id="agenda-export"></a>
+
+The agenda as an iCalendar (.ics) file, to import into a calendar app.
+
+Lists what `agenda list` lists. An exam is a one-hour event starting at the deadline; a task is an all-day event on its due day. The export is one-way: each event keeps its UID when its date or title changes, but nothing is read back from the calendar.
+
+```
+etude agenda export [flags]
+```
+
+*writes*
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--past` | boolean | Also include exams that have passed. |
+| `--kind <exam\|task>` | string | Only exams, or only tasks. |
+| `-o, --output <PATH>` | string | Write to this file instead of stdout. |
+
+Output: the .ics text (or { file } with -o)
+
+```sh
+etude agenda export -o agenda.ics
+etude agenda export --kind exam --past
+```
+
 ## activity
 
 Your own activity in the app (time and typing per page, file, chat and screen), for Stats. Off unless you turn it on.
@@ -7100,7 +7128,7 @@ Output: { entries: [{ id, name, price, currency, listing, owned, installed }] }
 
 <a id="account-buy"></a>
 
-A checkout link for a paid deck. Open it in a browser.
+A checkout link for a paid deck. Open it in a browser. A creator's deck is sold only to buyers with a billing address in the server's countries (`marketRules.buyerCountries` in `account status`, Canada and the US by default); a payment from anywhere else is refunded and gives no deck.
 
 ```
 etude account buy <listing>

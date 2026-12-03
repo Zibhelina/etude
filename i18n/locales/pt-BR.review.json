@@ -522,5 +522,21 @@
   "settings.onboarding.grading_counts_toward_your_3ae9b9": {
     "review": true,
     "reason": "Conferir as condições do plano do ChatGPT exibidas na configuração inicial."
+  },
+  "settings.onboarding.aiWhatItSees": {
+    "review": true,
+    "reason": "Conferir os dados enviados diretamente aos serviços e a retirada do consentimento na configuração inicial."
+  },
+  "settings.onboarding.aiConsentHosted": {
+    "review": true,
+    "reason": "Revisar o consentimento para envio pelo servidor do Etude e a contabilização de créditos."
+  },
+  "settings.onboarding.aiConsentDirect": {
+    "review": true,
+    "reason": "Revisar a explicação do envio direto e dos servidores do Etude."
+  },
+  "settings.onboarding.two_step_sign_in_0e7abb": {
+    "review": true,
+    "reason": "Conferir que os códigos de recuperação são descritos como utilizáveis uma única vez."
   }
 }

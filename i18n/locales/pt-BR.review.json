@@ -315,14 +315,6 @@
     "review": true,
     "reason": "Conferir se o valor exibido antes da taxa de processamento da Stripe está claro."
   },
-  "time.interval.months": {
-    "review": true,
-    "reason": "Os botões de avaliação foram conferidos em desktop e celular com meses simulados; verificar também os intervalos no editor e no estudo incorporado."
-  },
-  "time.interval.years": {
-    "review": true,
-    "reason": "Os botões de avaliação e a conclusão foram conferidos em desktop e celular com anos simulados; verificar também os intervalos no editor e no estudo incorporado."
-  },
   "agent.permission.externalNote": {
     "review": true,
     "reason": "Conferir se a distinção entre decisões do assistente e solicitações mostradas à pessoa está clara."

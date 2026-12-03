@@ -554,5 +554,21 @@
   "settings.onboarding.routerStepCredit": {
     "review": true,
     "reason": "Conferir o valor e a explicação de cobrança por uso no fluxo de configuração."
+  },
+  "settings.plugins.permission.read.cards": {
+    "review": true,
+    "reason": "Conferir a ressalva de que respostas privadas durante a revisão não são acessíveis ao plugin."
+  },
+  "settings.plugins.permission.network": {
+    "review": true,
+    "reason": "Verificar que a permissão continua limitada ao host interpolado via HTTPS."
+  },
+  "settings.plugins.permission.storage": {
+    "review": true,
+    "reason": "Confirmar a distinção entre dados próprios do plugin e a coleção da pessoa."
+  },
+  "notes.editor.callout.kind.note": {
+    "review": true,
+    "reason": "Confirmar “Observação” para o tipo de destaque, distinto de uma note do Etude Notes."
   }
 }

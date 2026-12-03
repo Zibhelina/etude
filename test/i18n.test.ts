@@ -136,6 +136,8 @@ describe("i18n message formatting and plurals", () => {
     const en = readJson<MessageCatalog>(join(LOCALES_DIR, "en.json"));
     const t = createTranslator({ locale: "en", catalog: en });
     assert.equal(translateError(t, "raw", "unauthorized"), "Sign in to continue.");
+    assert.equal(translateError(t, "Your session expired; sign in again.", "unauthorized", "en"), "Your session expired; sign in again.");
+    assert.equal(translateError(t, "Your session expired; sign in again.", "unauthorized", "pt-BR"), "Sign in to continue.");
     assert.equal(translateError(t, "Custom server error", "unknown_code"), "Custom server error");
     assert.equal(translateError(t, "Plain error"), "Plain error");
   });

@@ -340,7 +340,7 @@ export const fmtList = (items: readonly string[], options?: Intl.ListFormatOptio
   formatList(activeLocale, items, options);
 
 export const translateApiError = (message: string, code?: string | null) =>
-  translateError(t, message, code);
+  translateError(t, message, code, activeLocale);
 
 export const localizedStoreSafeMessage = (message: string, code?: string | null) =>
   storeSafeMessage(message, code, undefined, t);

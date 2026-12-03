@@ -52,6 +52,12 @@ try {
   await page.locator('[data-group="privacy"]').waitFor();
   assert.equal(await page.locator("html").getAttribute("data-pseudo"), "1");
   assert.match(await page.locator('[data-group="privacy"]').innerText(), /\[/);
+  const mappedError = await page.evaluate(async () => {
+    const modulePath = "/src/lib/i18n.tsx";
+    const i18n = await import(modulePath);
+    return i18n.translateApiError("Your session expired; sign in again.", "unauthorized");
+  });
+  assert.match(mappedError, /^\[/, "known errors use the active translated catalog");
   const search = page.locator('input[type="search"]').filter({ visible: true }).first();
   await search.fill("privacy");
   await page.locator("[data-settings-results] button").first().waitFor();
@@ -107,6 +113,17 @@ try {
   await phoneSettings.waitFor();
   assert.match(await phoneSettings.innerText(), /\[Šýšţéɱ/, "the built-in system theme is localized on the phone");
   await phoneContext.close();
+
+  const englishContext = await browser.newContext({ locale: "en-US" });
+  const englishPage = await englishContext.newPage();
+  await englishPage.goto(`${dev}/settings?lang=en`, { waitUntil: "domcontentloaded" });
+  const originalError = await englishPage.evaluate(async () => {
+    const modulePath = "/src/lib/i18n.tsx";
+    const i18n = await import(modulePath);
+    return i18n.translateApiError("Your session expired; sign in again.", "unauthorized");
+  });
+  assert.equal(originalError, "Your session expired; sign in again.", "English keeps the original server message");
+  await englishContext.close();
 
   const prodContext = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "en-US" });
   const prodPage = await prodContext.newPage();

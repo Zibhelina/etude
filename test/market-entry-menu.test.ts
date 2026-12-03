@@ -27,9 +27,13 @@ test("a report is an email to the team with the entry's name, key, link and a li
 });
 
 test("every Market entry page has the menu and the 13+ mark; the Market says what 13+ covers; Settings has Contact us", () => {
+  const en = JSON.parse(read("i18n/locales/en.json")) as Record<string, string>;
   const detail = read("web/src/components/market-detail.tsx");
   assert.match(detail, /\{menu\}/);
-  for (const piece of [/Copy link/, /Report…/, /Hide everything from \{author\}/, /openMail\(reportMail/, /13\+/]) assert.match(detail, piece);
+  for (const piece of [/market\.menu\.copyLink/, /market\.menu\.report/, /market\.menu\.hideAuthor/, /openMail\(reportMail/, /13\+/]) assert.match(detail, piece);
+  assert.equal(en["market.menu.copyLink"], "Copy link");
+  assert.equal(en["market.menu.report"], "Report…");
+  assert.equal(en["market.menu.hideAuthor"], "Hide everything from {author}");
   // Free entries, paid decks and Coming soon pages all pass a menu and show the age.
   for (const [file, name] of [["web/src/pages/market.tsx", "EntryDetail"], ["web/src/components/market-paid.tsx", "PaidDetail"], ["web/src/components/market-soon.tsx", "SoonDetail"]]) {
     const src = read(file);
@@ -38,7 +42,8 @@ test("every Market entry page has the menu and the 13+ mark; the Market says wha
   }
   const market = read("web/src/pages/market.tsx");
   for (const k of ["${openFree.kind}/${openFree.id}", "paid/${openPaid.listing}", "soon/${openSoon.id}"]) assert.ok(market.includes("menuFor(`" + k + "`"), k);
-  assert.match(market, /Everything in the Market fits a 13\+ age rating/);
+  assert.match(market, /market\.footer\.ageRating/);
+  assert.match(en["market.footer.ageRating"] ?? "", /Everything in the Market fits a 13\+ age rating/);
   // Hidden authors leave every list Discover builds (featured, shelves and search all come from `items`).
   assert.match(market, /\]\.filter\(\(it\) => !\(data\?\.hiddenAuthors \?\? \[\]\)\.some\(\(a\) => sameAuthor\(a, it\.e\.author\)\)\)/);
   const settings = read("web/src/pages/settings.tsx");

@@ -3420,5 +3420,2124 @@
     "description": "Button in the Activity invite card opening Settings → Privacy.",
     "kind": "button",
     "maxChars": 26
+  },
+  "market.kind.theme": {
+    "description": "Singular label for a Market theme entry (eyebrow, toggle, and fallback text).",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "market.kind.deck": {
+    "description": "Singular label for a Market deck entry (eyebrow, form label, table column, and fallback text).",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "market.kind.type": {
+    "description": "Singular label for a Market card type entry (eyebrow, toggle, and fallback text).",
+    "kind": "label",
+    "maxChars": 18
+  },
+  "market.kind.plugin": {
+    "description": "Singular label for a Market plugin entry (eyebrow and fallback text).",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "market.kind.course": {
+    "description": "Singular label for a Market course entry (eyebrow, toggle, and fallback text).",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "market.filter.ariaLabel": {
+    "description": "Accessible label for the row of Market kind filter chips.",
+    "kind": "aria"
+  },
+  "market.filter.all": {
+    "description": "Filter chip showing all Market entry kinds.",
+    "kind": "button",
+    "maxChars": 12
+  },
+  "market.filter.decks": {
+    "description": "Filter chip and shelf heading for Market decks.",
+    "kind": "heading",
+    "maxChars": 16
+  },
+  "market.filter.courses": {
+    "description": "Filter chip and shelf heading for Market courses.",
+    "kind": "heading",
+    "maxChars": 16
+  },
+  "market.filter.types": {
+    "description": "Filter chip for Market card types.",
+    "kind": "button",
+    "maxChars": 18
+  },
+  "market.filter.themes": {
+    "description": "Filter chip, shelf heading, and Yours section heading for Market themes.",
+    "kind": "heading",
+    "maxChars": 16
+  },
+  "market.filter.plugins": {
+    "description": "Filter chip and shelf heading for Market plugins.",
+    "kind": "heading",
+    "maxChars": 16
+  },
+  "market.grader.self": {
+    "description": "Short description of a card type graded by self-rating.",
+    "kind": "label",
+    "maxChars": 20
+  },
+  "market.grader.script": {
+    "description": "Short description of a card type graded automatically by a script.",
+    "kind": "label",
+    "maxChars": 24
+  },
+  "market.grader.ai": {
+    "description": "Short description of a card type graded by AI.",
+    "kind": "label",
+    "maxChars": 18
+  },
+  "market.grader.hybrid": {
+    "description": "Short description of a card type graded by both a script and AI.",
+    "kind": "label",
+    "maxChars": 18
+  },
+  "market.state.installed": {
+    "description": "Badge or button state showing a Market entry is already installed.",
+    "kind": "badge",
+    "maxChars": 14
+  },
+  "market.state.update": {
+    "description": "Badge showing an update is available for an installed Market entry.",
+    "kind": "badge",
+    "maxChars": 12
+  },
+  "market.state.free": {
+    "description": "Price badge on free Market tiles and the Get it button.",
+    "kind": "badge",
+    "maxChars": 10
+  },
+  "market.state.owned": {
+    "description": "Badge showing the signed-in account owns a paid deck.",
+    "kind": "badge",
+    "maxChars": 12
+  },
+  "market.state.inUse": {
+    "description": "Button state indicating a Market theme is currently active.",
+    "kind": "badge",
+    "maxChars": 14
+  },
+  "market.action.open": {
+    "description": "Button opening an already-installed Market entry.",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "market.action.install": {
+    "description": "Button installing a purchased deck onto this device.",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "market.action.update": {
+    "description": "Button updating an installed Market entry to the newest version.",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "market.action.getIt": {
+    "description": "Primary button installing a free Market entry.",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "market.action.details": {
+    "description": "Secondary button on a Featured card opening the entry's detail page.",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "market.action.seeAll": {
+    "description": "Link button in a Market shelf header that filters to all items of that kind.",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "market.action.refresh": {
+    "description": "Accessible label for the icon button refreshing the Market catalog.",
+    "kind": "aria"
+  },
+  "market.action.publish": {
+    "description": "Button in the Market header opening the Publish dialog.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "market.action.tryAgain": {
+    "description": "Button retrying a failed Market or comments request.",
+    "kind": "button",
+    "maxChars": 18
+  },
+  "market.action.tryOn": {
+    "description": "Button previewing a Market theme live on the app.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "market.action.tryIt": {
+    "description": "Label on a card-type tile and section heading on its detail page for the interactive preview.",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "market.action.use": {
+    "description": "Button activating an installed Market theme.",
+    "kind": "button",
+    "maxChars": 12
+  },
+  "market.action.updateAndUse": {
+    "description": "Button updating a Market theme and immediately activating it.",
+    "kind": "button",
+    "maxChars": 22
+  },
+  "market.action.installAndUse": {
+    "description": "Button installing a Market theme and immediately activating it.",
+    "kind": "button",
+    "maxChars": 22
+  },
+  "market.action.openInLibrary": {
+    "description": "Primary button on an installed deck's detail page opening it in the Library.",
+    "kind": "button",
+    "maxChars": 22
+  },
+  "market.action.openCourse": {
+    "description": "Primary button on an installed course's detail page opening the course.",
+    "kind": "button",
+    "maxChars": 20
+  },
+  "market.action.updateToVersion": {
+    "description": "Primary button updating an installed entry to a specific version number.",
+    "kind": "button",
+    "maxChars": 24,
+    "vars": {
+      "version": "Version number string, e.g. 2 or 1.3"
+    }
+  },
+  "market.action.undo": {
+    "description": "Toast action button undoing hiding an author or blocking a commenter.",
+    "kind": "button",
+    "maxChars": 12
+  },
+  "market.action.cancel": {
+    "description": "Button cancelling a dialog or comment form.",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "market.action.save": {
+    "description": "Button saving changes to a comment or draft listing.",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "market.action.edit": {
+    "description": "Menu item or button editing a comment or pending listing revision.",
+    "kind": "menu",
+    "maxChars": 14
+  },
+  "market.action.delete": {
+    "description": "Menu item deleting the user's own comment.",
+    "kind": "menu",
+    "maxChars": 14
+  },
+  "market.action.close": {
+    "description": "Button or accessible label closing a dialog or screenshot lightbox.",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "market.action.signIn": {
+    "description": "Button opening account settings to sign in.",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "market.action.openSettings": {
+    "description": "Toast action button opening Settings -> Account.",
+    "kind": "button",
+    "maxChars": 20
+  },
+  "market.form.name": {
+    "description": "Form field label for an entry or listing's display name.",
+    "kind": "label",
+    "maxChars": 20
+  },
+  "market.form.description": {
+    "description": "Form field label for an entry or listing's description.",
+    "kind": "label",
+    "maxChars": 24
+  },
+  "market.form.tags": {
+    "description": "Form field label for comma/space-separated tags.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "market.count.cards": {
+    "description": "Card count shown in Market deck metadata on tiles and hero cards.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted card count number"
+    }
+  },
+  "market.count.parts": {
+    "description": "Subdeck/part count shown in Market deck metadata when a deck has multiple parts.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted part count number"
+    }
+  },
+  "market.count.cardTypes": {
+    "description": "Card type count appended to an install toast report.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted card type count number"
+    }
+  },
+  "market.error.requestFailed": {
+    "description": "Fallback error message when a network request fails without a server message.",
+    "kind": "sentence"
+  },
+  "market.error.offlineTitle": {
+    "description": "Empty-state heading when the Market catalog cannot be fetched.",
+    "kind": "heading"
+  },
+  "market.error.offlineBody": {
+    "description": "Empty-state body reassuring the user that installed items still work offline.",
+    "kind": "sentence",
+    "vars": {
+      "error": "Error message from the failed catalog request"
+    }
+  },
+  "market.error.seeWhatYouHave": {
+    "description": "Secondary button in the Market offline state switching to the Yours tab.",
+    "kind": "button",
+    "maxChars": 24
+  },
+  "market.toast.failed": {
+    "description": "Generic error toast title when a Market action fails.",
+    "kind": "toast"
+  },
+  "market.toast.installFailed": {
+    "description": "Error toast title when installing a Market entry fails.",
+    "kind": "toast"
+  },
+  "market.toast.installedEntry": {
+    "description": "Success toast title after installing a Market entry.",
+    "kind": "toast",
+    "vars": {
+      "name": "Name of the installed Market entry"
+    }
+  },
+  "market.toast.updatedEntry": {
+    "description": "Success toast title after updating a Market entry.",
+    "kind": "toast",
+    "vars": {
+      "name": "Name of the updated Market entry"
+    }
+  },
+  "market.toast.inLibrary": {
+    "description": "Toast description after installing a deck or course from the Featured carousel.",
+    "kind": "toast"
+  },
+  "market.toast.themeOn": {
+    "description": "Success toast title after activating a Market theme.",
+    "kind": "toast",
+    "vars": {
+      "name": "Name of the theme"
+    }
+  },
+  "market.toast.themeOnDesc": {
+    "description": "Toast description telling the user where to change their theme later.",
+    "kind": "toast"
+  },
+  "market.toast.keepThemeFailed": {
+    "description": "Error toast title when keeping a previewed Market theme fails.",
+    "kind": "toast"
+  },
+  "market.toast.showAuthorFailed": {
+    "description": "Error toast title when unhiding a Market author fails.",
+    "kind": "toast"
+  },
+  "market.toast.authorHidden": {
+    "description": "Toast title confirming an author's entries have been hidden.",
+    "kind": "toast",
+    "vars": {
+      "author": "Author name"
+    }
+  },
+  "market.toast.authorHiddenDesc": {
+    "description": "Toast description explaining how to unhide a hidden author.",
+    "kind": "toast"
+  },
+  "market.toast.hideAuthorFailed": {
+    "description": "Error toast title when hiding an author fails.",
+    "kind": "toast"
+  },
+  "market.toast.alreadyLatest.theme": {
+    "description": "Toast title when reinstalling a theme that is already up to date.",
+    "kind": "toast"
+  },
+  "market.toast.alreadyLatest.deck": {
+    "description": "Toast title when reinstalling a deck that is already up to date.",
+    "kind": "toast"
+  },
+  "market.toast.alreadyLatest.course": {
+    "description": "Toast title when reinstalling a course that is already up to date.",
+    "kind": "toast"
+  },
+  "market.toast.alreadyLatest.plugin": {
+    "description": "Toast title when reinstalling a plugin that is already up to date.",
+    "kind": "toast"
+  },
+  "market.toast.alreadyLatest.type": {
+    "description": "Toast title when reinstalling a card type that is already up to date.",
+    "kind": "toast"
+  },
+  "market.toast.themeOnNow": {
+    "description": "Toast description when a theme was installed and immediately applied.",
+    "kind": "toast"
+  },
+  "market.toast.themePickSettings": {
+    "description": "Toast description when a theme was installed without activating it.",
+    "kind": "toast"
+  },
+  "market.toast.courseInLibrary": {
+    "description": "Toast description after installing a course.",
+    "kind": "toast"
+  },
+  "market.toast.pluginPaused": {
+    "description": "Toast description when an updated plugin is paused pending permission review.",
+    "kind": "toast"
+  },
+  "market.toast.pluginManage": {
+    "description": "Toast description after installing a plugin.",
+    "kind": "toast"
+  },
+  "market.toast.itemsReport": {
+    "description": "Toast description summarizing created and updated items after installing a deck or card type.",
+    "kind": "toast",
+    "vars": {
+      "created": "Formatted number of newly created items",
+      "updated": "Formatted number of updated items"
+    }
+  },
+  "market.toast.itemsAndTypesReport": {
+    "description": "Toast description summarizing created items, updated items, and created card types after installing a deck.",
+    "kind": "toast",
+    "vars": {
+      "created": "Formatted number of newly created items",
+      "updated": "Formatted number of updated items",
+      "types": "Formatted plural card types phrase from market.count.cardTypes"
+    }
+  },
+  "market.meta.lightTheme": {
+    "description": "Short metadata line on a light Market theme tile.",
+    "kind": "label",
+    "maxChars": 20
+  },
+  "market.meta.darkTheme": {
+    "description": "Short metadata line on a dark Market theme tile.",
+    "kind": "label",
+    "maxChars": 20
+  },
+  "market.meta.cardType": {
+    "description": "Short metadata line on a card type tile showing its grading modes.",
+    "kind": "label",
+    "vars": {
+      "graders": "Comma-separated list of grading modes, e.g. script + AI"
+    }
+  },
+  "market.meta.plugin": {
+    "description": "Short metadata line on a plugin tile showing how many permissions it requests.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted number of requested permissions"
+    }
+  },
+  "market.meta.courseWithLessons": {
+    "description": "Short metadata line on a course tile showing its lesson count.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted lesson count"
+    }
+  },
+  "market.meta.interactiveCourse": {
+    "description": "Short metadata line on a course tile when no lesson count is available.",
+    "kind": "label",
+    "maxChars": 26
+  },
+  "market.meta.tour": {
+    "description": "Short tag appended to deck metadata when the deck includes a guided watch/tour.",
+    "kind": "label",
+    "maxChars": 12
+  },
+  "market.tab.discover": {
+    "description": "Market navigation tab for browsing entries.",
+    "kind": "tab",
+    "maxChars": 16
+  },
+  "market.tab.yours": {
+    "description": "Market navigation tab showing installed and purchased entries.",
+    "kind": "tab",
+    "maxChars": 16
+  },
+  "market.tab.selling": {
+    "description": "Market navigation tab and eyebrow for creators selling decks.",
+    "kind": "tab",
+    "maxChars": 16
+  },
+  "market.nav.ariaLabel": {
+    "description": "Accessible label for the Market top navigation tabs.",
+    "kind": "aria"
+  },
+  "market.header.descPaidNative": {
+    "description": "Market page subtitle on native mobile apps where paid decks are shown (no plugins).",
+    "kind": "sentence"
+  },
+  "market.header.descPaidWeb": {
+    "description": "Market page subtitle on web/desktop where paid decks and plugins are shown.",
+    "kind": "sentence"
+  },
+  "market.header.descFreeNative": {
+    "description": "Market page subtitle on store apps where purchases and plugins are hidden.",
+    "kind": "sentence"
+  },
+  "market.header.descFreeWeb": {
+    "description": "Market page subtitle on web/desktop when purchases are hidden but plugins are shown.",
+    "kind": "sentence"
+  },
+  "market.header.browseOnGithub": {
+    "description": "External link in the Market header opening the catalog repository on GitHub.",
+    "kind": "label",
+    "maxChars": 24
+  },
+  "market.tryBar.tryingOn": {
+    "description": "Status banner text shown while live-previewing a Market theme.",
+    "kind": "status",
+    "vars": {
+      "name": "Name of the theme being previewed"
+    }
+  },
+  "market.tryBar.takeOff": {
+    "description": "Button in the theme try-on bar reverting to the previous theme.",
+    "kind": "button",
+    "maxChars": 18
+  },
+  "market.tryBar.keep": {
+    "description": "Button in the theme try-on bar and detail page installing and keeping the previewed theme.",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "market.search.placeholderNative": {
+    "description": "Search box placeholder on native mobile apps (without plugins).",
+    "kind": "placeholder"
+  },
+  "market.search.placeholderWeb": {
+    "description": "Search box placeholder on web and desktop (with plugins).",
+    "kind": "placeholder"
+  },
+  "market.search.ariaLabel": {
+    "description": "Accessible label for the Market search input.",
+    "kind": "aria"
+  },
+  "market.search.clear": {
+    "description": "Button and accessible label clearing the Market search query.",
+    "kind": "button",
+    "maxChars": 18
+  },
+  "market.search.emptyTitle": {
+    "description": "Empty-state heading when no Market entries match the search query.",
+    "kind": "heading",
+    "vars": {
+      "query": "The user's search text"
+    }
+  },
+  "market.search.emptyBody": {
+    "description": "Empty-state suggestion when no Market entries match the search query.",
+    "kind": "sentence"
+  },
+  "market.search.publishOne": {
+    "description": "Secondary button in the empty search state opening the Publish dialog.",
+    "kind": "button",
+    "maxChars": 18
+  },
+  "market.search.results": {
+    "description": "Result count header when filtering the Market by kind without a text query.",
+    "kind": "status",
+    "vars": {
+      "n": "Formatted number of matching entries"
+    }
+  },
+  "market.search.resultsForQuery": {
+    "description": "Result count header when searching the Market with a text query.",
+    "kind": "status",
+    "vars": {
+      "n": "Formatted number of matching entries",
+      "query": "The user's search text"
+    }
+  },
+  "market.search.showEverything": {
+    "description": "Button resetting the kind filter to show all Market entries.",
+    "kind": "button",
+    "maxChars": 22
+  },
+  "market.shelf.decksSub": {
+    "description": "Subtitle under the Decks section on the Market Discover tab.",
+    "kind": "sentence"
+  },
+  "market.shelf.coursesSub": {
+    "description": "Subtitle under the Courses shelf on the Market Discover tab.",
+    "kind": "sentence"
+  },
+  "market.shelf.paidDecksTitle": {
+    "description": "Shelf heading for paid decks when purchases are visible.",
+    "kind": "heading",
+    "maxChars": 20
+  },
+  "market.shelf.paidDecksSub": {
+    "description": "Subtitle under the Paid decks shelf.",
+    "kind": "sentence"
+  },
+  "market.shelf.yourDecksTitle": {
+    "description": "Shelf heading for owned paid decks in store apps where purchasing is hidden.",
+    "kind": "heading",
+    "maxChars": 20
+  },
+  "market.shelf.yourDecksSub": {
+    "description": "Subtitle under the Your decks shelf in store apps.",
+    "kind": "sentence"
+  },
+  "market.shelf.comingSoonTitle": {
+    "description": "Shelf heading for upcoming Etude decks.",
+    "kind": "heading",
+    "maxChars": 20
+  },
+  "market.shelf.comingSoonSub": {
+    "description": "Subtitle under the Coming soon shelf.",
+    "kind": "sentence"
+  },
+  "market.shelf.pluginsSub": {
+    "description": "Subtitle under the Plugins shelf on desktop and web.",
+    "kind": "sentence"
+  },
+  "market.shelf.themesSub": {
+    "description": "Subtitle under the Themes shelf.",
+    "kind": "sentence"
+  },
+  "market.shelf.rowAria": {
+    "description": "Accessible label for a horizontally scrollable Market shelf row.",
+    "kind": "aria",
+    "vars": {
+      "title": "Localized shelf title, e.g. Courses or Themes"
+    }
+  },
+  "market.featured.title": {
+    "description": "Heading and accessible label for the Featured carousel at the top of Discover.",
+    "kind": "heading",
+    "maxChars": 18
+  },
+  "market.featured.sub": {
+    "description": "Subtitle under the Featured carousel heading.",
+    "kind": "sentence"
+  },
+  "market.featured.rowAria": {
+    "description": "Accessible label for the horizontally scrollable Featured cards row.",
+    "kind": "aria"
+  },
+  "market.featured.arrowLabel": {
+    "description": "Noun passed to horizontal scroll arrow labels for the Featured carousel.",
+    "kind": "aria"
+  },
+  "market.hero.newPaidDeck": {
+    "description": "Eyebrow label on a Featured card for a paid deck available to buy.",
+    "kind": "badge",
+    "maxChars": 24
+  },
+  "market.hero.featured.theme": {
+    "description": "Eyebrow label on a Featured card for a theme.",
+    "kind": "badge",
+    "maxChars": 24
+  },
+  "market.hero.featured.deck": {
+    "description": "Eyebrow label on a Featured card for a deck.",
+    "kind": "badge",
+    "maxChars": 24
+  },
+  "market.hero.featured.type": {
+    "description": "Eyebrow label on a Featured card for a card type.",
+    "kind": "badge",
+    "maxChars": 26
+  },
+  "market.hero.featured.plugin": {
+    "description": "Eyebrow label on a Featured card for a plugin.",
+    "kind": "badge",
+    "maxChars": 24
+  },
+  "market.hero.featured.course": {
+    "description": "Eyebrow label on a Featured card for a course.",
+    "kind": "badge",
+    "maxChars": 24
+  },
+  "market.footer.ageRating": {
+    "description": "Fine-print footer note at the bottom of the Market Discover tab explaining the 13+ rating.",
+    "kind": "sentence"
+  },
+  "market.footer.hiddenAuthors": {
+    "description": "Fine-print sentence appended to the footer note when the user has hidden one or more authors.",
+    "kind": "sentence",
+    "vars": {
+      "n": "Formatted number of hidden authors",
+      "link": "Inline link text from market.footer.showAgainLink"
+    }
+  },
+  "market.footer.showAgainLink": {
+    "description": "Inline link inside market.footer.hiddenAuthors that opens Settings -> Privacy.",
+    "kind": "label"
+  },
+  "market.notFound.title": {
+    "description": "Heading shown when an ?entry= link points to an entry no longer in the Market.",
+    "kind": "heading"
+  },
+  "market.notFound.body": {
+    "description": "Explanation shown when a linked Market entry cannot be found.",
+    "kind": "sentence"
+  },
+  "market.notFound.back": {
+    "description": "Button returning from the not-found state to the main Market view.",
+    "kind": "button",
+    "maxChars": 24
+  },
+  "market.yours.updatedMultiple": {
+    "description": "Toast title after bulk-updating multiple installed Market entries.",
+    "kind": "toast",
+    "vars": {
+      "n": "Formatted number of updated entries"
+    }
+  },
+  "market.yours.reviewsPreserved": {
+    "description": "Toast description reassuring the user that updating a deck keeps their review history.",
+    "kind": "toast"
+  },
+  "market.yours.updatesCount": {
+    "description": "Banner title on the Yours tab showing how many installed entries have updates.",
+    "kind": "heading",
+    "vars": {
+      "n": "Formatted number of available updates"
+    }
+  },
+  "market.yours.updatesSummary": {
+    "description": "Banner body listing the entries with available updates and reassuring that review history stays intact.",
+    "kind": "sentence",
+    "vars": {
+      "names": "Locale-formatted list of entry names with updates"
+    }
+  },
+  "market.yours.updateAll": {
+    "description": "Button in the updates banner updating all outdated Market entries at once.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "market.yours.installedHeading": {
+    "description": "Section heading on the Yours tab listing free entries installed from the Market.",
+    "kind": "heading"
+  },
+  "market.yours.emptyNative": {
+    "description": "Empty-state message for installed Market entries on native mobile apps (without plugins).",
+    "kind": "sentence"
+  },
+  "market.yours.emptyWeb": {
+    "description": "Empty-state message for installed Market entries on desktop and web.",
+    "kind": "sentence"
+  },
+  "market.yours.newVersion": {
+    "description": "Highlighted inline note in the Yours list when an entry has a newer version.",
+    "kind": "status",
+    "maxChars": 18
+  },
+  "market.yours.browseThemes": {
+    "description": "Button in the Themes section header of the Yours tab switching to the Themes filter.",
+    "kind": "button",
+    "maxChars": 20
+  },
+  "market.yours.noThemes": {
+    "description": "Empty-state text when no Market themes are installed, naming the current built-in theme.",
+    "kind": "sentence",
+    "vars": {
+      "name": "Name of the currently active theme"
+    }
+  },
+  "market.detail.age": {
+    "description": "Info row label under the 13+ age rating on every Market detail page.",
+    "kind": "label",
+    "maxChars": 12
+  },
+  "market.detail.by": {
+    "description": "Byline under the title on a Market detail page attributing the entry to its author.",
+    "kind": "label",
+    "vars": {
+      "author": "Author or creator name (may include the official Etude seal)"
+    }
+  },
+  "market.detail.cardsLabel": {
+    "description": "Info row label under the card count on a deck detail page.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "market.detail.lessonsLabel": {
+    "description": "Info row label under the lesson count on a course detail page.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "market.detail.checks": {
+    "description": "Info row label under the grading mode on a card type detail page.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "market.detail.look": {
+    "description": "Info row label under Light/Dark scheme on a theme detail page.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "market.detail.schemeLight": {
+    "description": "Info row value indicating a light color scheme theme.",
+    "kind": "label",
+    "maxChars": 12
+  },
+  "market.detail.schemeDark": {
+    "description": "Info row value indicating a dark color scheme theme.",
+    "kind": "label",
+    "maxChars": 12
+  },
+  "market.detail.updates": {
+    "description": "Info row label on a paid deck detail page for included future updates.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "market.detail.included": {
+    "description": "Info row value indicating future deck updates are included with purchase.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "market.detail.size": {
+    "description": "Info row label under the download file size on a Market detail page.",
+    "kind": "label",
+    "maxChars": 12
+  },
+  "market.detail.updated": {
+    "description": "Info row label under the last-updated date on a Market detail page.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "market.detail.version": {
+    "description": "Info row label and form field label for an entry's version number.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "market.detail.loadTypeFailed": {
+    "description": "Error toast title when loading a card type's live preview fails.",
+    "kind": "toast"
+  },
+  "market.detail.installThemeQuiet": {
+    "description": "Secondary link button installing a theme without switching the active theme.",
+    "kind": "button"
+  },
+  "market.detail.themeTryNote": {
+    "description": "Fine-print hint on a theme detail page explaining how Try it on works.",
+    "kind": "sentence"
+  },
+  "market.detail.aboutDeck": {
+    "description": "Section heading for a deck's description on its detail page.",
+    "kind": "heading"
+  },
+  "market.detail.aboutCourse": {
+    "description": "Section heading for a course's description on its detail page.",
+    "kind": "heading"
+  },
+  "market.detail.aboutType": {
+    "description": "Section heading for a card type's description on its detail page.",
+    "kind": "heading"
+  },
+  "market.detail.aboutTheme": {
+    "description": "Section heading for a theme's description on its detail page.",
+    "kind": "heading"
+  },
+  "market.detail.aboutPlugin": {
+    "description": "Section heading for a plugin's description on its detail page.",
+    "kind": "heading"
+  },
+  "market.detail.noDescription": {
+    "description": "Fallback paragraph when a Market entry has no description text.",
+    "kind": "sentence"
+  },
+  "market.detail.whatsInside": {
+    "description": "Section heading listing subdecks, units, or lessons inside a deck or course.",
+    "kind": "heading"
+  },
+  "market.detail.comesWithTypes": {
+    "description": "Section heading on a deck detail page listing bundled custom card types.",
+    "kind": "heading",
+    "vars": {
+      "n": "Formatted number of bundled card types"
+    }
+  },
+  "market.detail.permissions": {
+    "description": "Section heading on a plugin detail page listing requested permissions.",
+    "kind": "heading"
+  },
+  "market.detail.seeFilesOnGithub": {
+    "description": "External link at the bottom of a free Market detail page opening its source files on GitHub.",
+    "kind": "label"
+  },
+  "market.detail.typePreviewNote": {
+    "description": "Helper note above the interactive card-type preview explaining nothing is saved.",
+    "kind": "sentence"
+  },
+  "market.menu.moreOptions": {
+    "description": "Accessible label for the three-dot entry menu button on a Market detail page.",
+    "kind": "aria"
+  },
+  "market.menu.copyLink": {
+    "description": "Dropdown menu item copying a shareable link to the Market entry.",
+    "kind": "menu",
+    "maxChars": 20
+  },
+  "market.menu.report": {
+    "description": "Dropdown menu item opening the report flow (with ellipsis).",
+    "kind": "menu",
+    "maxChars": 16
+  },
+  "market.menu.showAuthor": {
+    "description": "Dropdown menu item unhiding a previously hidden author's entries.",
+    "kind": "menu",
+    "vars": {
+      "author": "Author name"
+    }
+  },
+  "market.menu.hideAuthor": {
+    "description": "Dropdown menu item hiding all Market entries by this author.",
+    "kind": "menu",
+    "vars": {
+      "author": "Author name"
+    }
+  },
+  "market.menu.linkCopied": {
+    "description": "Success toast title after copying an entry link to the clipboard.",
+    "kind": "toast"
+  },
+  "market.menu.linkCopiedDesc": {
+    "description": "Toast description explaining what the copied entry link opens.",
+    "kind": "toast"
+  },
+  "market.menu.copyFailed": {
+    "description": "Error toast title when copying an entry link fails.",
+    "kind": "toast"
+  },
+  "market.menu.copyFailedDesc": {
+    "description": "Error toast description explaining that clipboard access was blocked.",
+    "kind": "toast"
+  },
+  "market.menu.reportToast": {
+    "description": "Toast title shown after opening a report email draft.",
+    "kind": "toast"
+  },
+  "market.menu.reportToastDesc": {
+    "description": "Toast description giving the fallback contact email address for reports.",
+    "kind": "toast",
+    "vars": {
+      "email": "Etude support email address"
+    }
+  },
+  "market.hidden.notice": {
+    "description": "Banner shown on the detail page of an author the user previously hid.",
+    "kind": "sentence",
+    "vars": {
+      "author": "Author name"
+    }
+  },
+  "market.hidden.showAgain": {
+    "description": "Inline action button in the hidden-author banner to unhide the author.",
+    "kind": "button",
+    "maxChars": 22
+  },
+  "market.gallery.previews": {
+    "description": "Accessible label for the preview gallery when no entry name is set.",
+    "kind": "aria"
+  },
+  "market.gallery.previewsNamed": {
+    "description": "Accessible label for an entry's preview gallery section.",
+    "kind": "aria",
+    "vars": {
+      "name": "Entry name"
+    }
+  },
+  "market.gallery.previewVideo": {
+    "description": "Accessible label for a looping preview video in the gallery.",
+    "kind": "aria",
+    "vars": {
+      "name": "Entry name"
+    }
+  },
+  "market.gallery.openScreenshot": {
+    "description": "Accessible label for clicking a gallery screenshot to open it full size.",
+    "kind": "aria"
+  },
+  "market.gallery.screenshotAlt": {
+    "description": "Alt text for a gallery or lightbox screenshot.",
+    "kind": "aria",
+    "vars": {
+      "name": "Entry name",
+      "n": "Formatted 1-based screenshot number"
+    }
+  },
+  "market.gallery.arrowLabel": {
+    "description": "Noun passed to horizontal scroll arrow labels for the preview gallery.",
+    "kind": "aria"
+  },
+  "market.gallery.lightboxLabel": {
+    "description": "Accessible dialog label for the full-size screenshot lightbox.",
+    "kind": "aria",
+    "vars": {
+      "name": "Entry name",
+      "current": "Formatted 1-based current screenshot index",
+      "total": "Formatted total number of screenshots"
+    }
+  },
+  "market.gallery.prevScreenshot": {
+    "description": "Accessible label for the previous screenshot button in the lightbox.",
+    "kind": "aria"
+  },
+  "market.gallery.nextScreenshot": {
+    "description": "Accessible label for the next screenshot button in the lightbox.",
+    "kind": "aria"
+  },
+  "market.gallery.playPreview": {
+    "description": "Accessible label for the play button on a paused preview video.",
+    "kind": "aria"
+  },
+  "market.gallery.pausePreview": {
+    "description": "Accessible label for the pause button on a playing preview video.",
+    "kind": "aria"
+  },
+  "market.official.ariaLabel": {
+    "description": "Accessible label on the green Etude official seal SVG badge.",
+    "kind": "aria"
+  },
+  "market.official.title": {
+    "description": "SVG tooltip title on the official Etude team seal badge.",
+    "kind": "tooltip"
+  },
+  "market.soon.badge": {
+    "description": "Status mark on tiles and status box heading for Coming soon decks.",
+    "kind": "badge",
+    "maxChars": 16
+  },
+  "market.soon.eyebrow": {
+    "description": "Eyebrow label above the title on a Coming soon deck's detail page.",
+    "kind": "badge",
+    "maxChars": 24
+  },
+  "market.soon.detailMessage": {
+    "description": "Status message explaining that a Coming soon deck is still in development.",
+    "kind": "sentence"
+  },
+  "market.publish.ghCheckFailed": {
+    "description": "Fallback reason text when checking the GitHub CLI (gh) status fails.",
+    "kind": "status"
+  },
+  "market.publish.loadFailed": {
+    "description": "Fallback error text when loading local items available to publish fails.",
+    "kind": "sentence"
+  },
+  "market.publish.prFailed": {
+    "description": "Error toast title when opening a GitHub pull request to publish fails.",
+    "kind": "toast"
+  },
+  "market.publish.buildFileFailed": {
+    "description": "Error toast title when exporting a submission JSON file fails.",
+    "kind": "toast"
+  },
+  "market.publish.doneTitle": {
+    "description": "Dialog title shown after a publish pull request is successfully opened.",
+    "kind": "dialog"
+  },
+  "market.publish.doneDesc": {
+    "description": "Dialog body confirming a pull request was opened (without a fork name).",
+    "kind": "sentence",
+    "vars": {
+      "name": "Entry name"
+    }
+  },
+  "market.publish.doneDescFork": {
+    "description": "Dialog body confirming a pull request was opened from the user's GitHub fork.",
+    "kind": "sentence",
+    "vars": {
+      "name": "Entry name",
+      "fork": "GitHub fork repository path, e.g. user/etude-market"
+    }
+  },
+  "market.publish.seePr": {
+    "description": "Button link opening the created GitHub pull request.",
+    "kind": "button",
+    "maxChars": 18,
+    "vars": {
+      "number": "GitHub pull request number"
+    }
+  },
+  "market.publish.title": {
+    "description": "Title of the Publish to the market dialog.",
+    "kind": "dialog"
+  },
+  "market.publish.desc": {
+    "description": "Subtitle of the Publish dialog explaining that it opens a pull request without review history.",
+    "kind": "sentence",
+    "vars": {
+      "repo": "GitHub repository identifier, e.g. Zibhelina/etude-market"
+    }
+  },
+  "market.publish.emptyTheme": {
+    "description": "Field hint in Publish dialog when the user has no custom themes.",
+    "kind": "sentence"
+  },
+  "market.publish.emptyCourse": {
+    "description": "Field hint in Publish dialog when the user has no imported courses.",
+    "kind": "sentence"
+  },
+  "market.publish.emptyType": {
+    "description": "Field hint in Publish dialog when the user has no custom card types.",
+    "kind": "sentence"
+  },
+  "market.publish.emptyDeck": {
+    "description": "Field hint in Publish dialog when the user has no decks with cards.",
+    "kind": "sentence"
+  },
+  "market.publish.chooseOne": {
+    "description": "Placeholder in the Publish item selector dropdown.",
+    "kind": "placeholder",
+    "maxChars": 20
+  },
+  "market.publish.loading": {
+    "description": "Placeholder in the Publish item selector while items are loading.",
+    "kind": "status",
+    "maxChars": 16
+  },
+  "market.publish.nameHint": {
+    "description": "Helper hint under the Name input in the Publish dialog.",
+    "kind": "sentence"
+  },
+  "market.publish.descriptionPlaceholder": {
+    "description": "Placeholder for the Description textarea in the Publish dialog.",
+    "kind": "placeholder"
+  },
+  "market.publish.tagsHint": {
+    "description": "Helper hint under the Tags input in the Publish dialog.",
+    "kind": "sentence"
+  },
+  "market.publish.tagsPlaceholder": {
+    "description": "Example tags placeholder in the Publish dialog.",
+    "kind": "placeholder"
+  },
+  "market.publish.creditAs": {
+    "description": "Field label for the author attribution in the Publish dialog.",
+    "kind": "label",
+    "maxChars": 20
+  },
+  "market.publish.creditHint": {
+    "description": "Helper hint showing the default GitHub username used for attribution.",
+    "kind": "sentence",
+    "vars": {
+      "login": "User's GitHub username"
+    }
+  },
+  "market.publish.creditPlaceholder": {
+    "description": "Placeholder for the Credit as input when no GitHub login is detected.",
+    "kind": "placeholder"
+  },
+  "market.publish.addsFile": {
+    "description": "Dry-run preview line showing the file path and size that will be added to the repo.",
+    "kind": "sentence",
+    "vars": {
+      "path": "Relative repository file path",
+      "size": "Formatted file size string, e.g. 12 KB"
+    }
+  },
+  "market.publish.ghMissing": {
+    "description": "Notice shown in the Publish dialog when the GitHub CLI is unavailable or signed out.",
+    "kind": "sentence",
+    "vars": {
+      "reason": "Short reason why the GitHub CLI check failed"
+    }
+  },
+  "market.publish.saveFile": {
+    "description": "Button in the Publish dialog downloading the prepared submission JSON file.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "market.publish.addOnGithub": {
+    "description": "Link button opening GitHub to submit the file manually when gh CLI is unavailable.",
+    "kind": "button",
+    "maxChars": 20
+  },
+  "market.publish.openPr": {
+    "description": "Primary button in the Publish dialog opening the pull request via GitHub CLI.",
+    "kind": "button",
+    "maxChars": 24
+  },
+  "market.time.justNow": {
+    "description": "Relative timestamp for a Market comment posted less than a minute ago.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "market.time.minutesAgo": {
+    "description": "Relative timestamp for a Market comment posted under an hour ago.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted number of minutes"
+    }
+  },
+  "market.time.hoursAgo": {
+    "description": "Relative timestamp for a Market comment posted under a day ago.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted number of hours"
+    }
+  },
+  "market.time.daysAgo": {
+    "description": "Relative timestamp for a Market comment posted under 30 days ago.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted number of days"
+    }
+  },
+  "market.social.signInToVote": {
+    "description": "Toast title when a signed-out user clicks Like or Dislike.",
+    "kind": "toast"
+  },
+  "market.social.oneVotePerAccount": {
+    "description": "Toast description explaining why voting requires signing in.",
+    "kind": "toast"
+  },
+  "market.social.voteFailed": {
+    "description": "Error toast title when saving a like/dislike vote fails.",
+    "kind": "toast"
+  },
+  "market.social.voteGroup": {
+    "description": "Accessible label for the like/dislike button group.",
+    "kind": "aria"
+  },
+  "market.social.likeAria": {
+    "description": "Accessible label for the Like button including its current count.",
+    "kind": "aria",
+    "vars": {
+      "n": "Formatted number of likes"
+    }
+  },
+  "market.social.dislikeAria": {
+    "description": "Accessible label for the Dislike button including its current count.",
+    "kind": "aria",
+    "vars": {
+      "n": "Formatted number of dislikes"
+    }
+  },
+  "market.social.votes": {
+    "description": "Info row label under the approval percentage showing total vote count.",
+    "kind": "label",
+    "vars": {
+      "n": "Compact formatted vote count, e.g. 1.2k or 5"
+    }
+  },
+  "market.social.noVotesYet": {
+    "description": "Info row label when an entry has received zero votes.",
+    "kind": "label",
+    "maxChars": 18
+  },
+  "market.social.downloads": {
+    "description": "Info row label under the download count on a Market detail page.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "market.social.comments": {
+    "description": "Info row label and section heading for Market entry comments.",
+    "kind": "heading",
+    "maxChars": 16
+  },
+  "market.social.postFailed": {
+    "description": "Error toast title when posting a new comment fails.",
+    "kind": "toast"
+  },
+  "market.social.deleteFailed": {
+    "description": "Error toast title when deleting a comment fails.",
+    "kind": "toast"
+  },
+  "market.social.blockedToast": {
+    "description": "Toast title confirming a commenter has been blocked.",
+    "kind": "toast",
+    "vars": {
+      "author": "Comment author name"
+    }
+  },
+  "market.social.undoFailed": {
+    "description": "Error toast title when unblocking a commenter fails.",
+    "kind": "toast"
+  },
+  "market.social.blockFailed": {
+    "description": "Error toast title when blocking a commenter fails.",
+    "kind": "toast"
+  },
+  "market.social.commentPlaceholder": {
+    "description": "Placeholder text inside the new-comment textarea.",
+    "kind": "placeholder"
+  },
+  "market.social.writeCommentAria": {
+    "description": "Accessible label for the new-comment textarea.",
+    "kind": "aria"
+  },
+  "market.social.displayNameLabel": {
+    "description": "Input label shown before a user's first comment if they have not set a display name.",
+    "kind": "label"
+  },
+  "market.social.displayNamePlaceholder": {
+    "description": "Placeholder for the comment display name input.",
+    "kind": "placeholder"
+  },
+  "market.social.displayNameHint": {
+    "description": "Helper note under the display name input reassuring that email stays private.",
+    "kind": "sentence"
+  },
+  "market.social.charsLeft": {
+    "description": "Remaining character counter shown when a comment nears the 2,000-character limit.",
+    "kind": "status",
+    "vars": {
+      "n": "Formatted number of remaining characters"
+    }
+  },
+  "market.social.shortcutToPost": {
+    "description": "Keyboard shortcut hint next to the Post comment button.",
+    "kind": "label",
+    "maxChars": 24
+  },
+  "market.social.saveNameAndPost": {
+    "description": "Submit button saving the user's new display name and posting their comment.",
+    "kind": "button",
+    "maxChars": 24
+  },
+  "market.social.post": {
+    "description": "Submit button posting a Market comment.",
+    "kind": "button",
+    "maxChars": 12
+  },
+  "market.social.signInToComment": {
+    "description": "Button shown instead of the comment box when the user is signed out.",
+    "kind": "button"
+  },
+  "market.social.commentsLoadFailed": {
+    "description": "Error state text when comments fail to load.",
+    "kind": "sentence"
+  },
+  "market.social.noComments": {
+    "description": "Empty-state text when an entry has no comments and the user is signed out.",
+    "kind": "sentence"
+  },
+  "market.social.noCommentsSignedIn": {
+    "description": "Empty-state text when an entry has no comments and the user is signed in.",
+    "kind": "sentence"
+  },
+  "market.social.you": {
+    "description": "Inline tag shown after the author name on the user's own comments.",
+    "kind": "badge",
+    "maxChars": 10
+  },
+  "market.social.edited": {
+    "description": "Inline tag appended to a comment's timestamp when it has been edited.",
+    "kind": "status",
+    "maxChars": 12
+  },
+  "market.social.showOlder": {
+    "description": "Button loading the next page of older comments.",
+    "kind": "button",
+    "maxChars": 18
+  },
+  "market.social.commentOptions": {
+    "description": "Accessible label for the three-dot options button on a comment.",
+    "kind": "aria"
+  },
+  "market.social.report": {
+    "description": "Menu item and dialog submit button to report a comment.",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "market.social.blockAuthor": {
+    "description": "Dropdown menu item blocking a commenter.",
+    "kind": "menu",
+    "vars": {
+      "author": "Comment author name"
+    }
+  },
+  "market.social.saveFailed": {
+    "description": "Error toast title when saving an edited comment fails.",
+    "kind": "toast"
+  },
+  "market.social.editCommentAria": {
+    "description": "Accessible label for the textarea when editing an existing comment.",
+    "kind": "aria"
+  },
+  "market.social.reportReason.spam": {
+    "description": "Radio option in the Report comment dialog for spam or ads.",
+    "kind": "label",
+    "maxChars": 28
+  },
+  "market.social.reportReason.rude": {
+    "description": "Radio option in the Report comment dialog for rude or hateful content.",
+    "kind": "label",
+    "maxChars": 28
+  },
+  "market.social.reportReason.sexualOrViolent": {
+    "description": "Radio option in the Report comment dialog for sexual or violent content.",
+    "kind": "label",
+    "maxChars": 28
+  },
+  "market.social.reportReason.other": {
+    "description": "Radio option in the Report comment dialog for other reasons.",
+    "kind": "label",
+    "maxChars": 28
+  },
+  "market.social.reportSuccess": {
+    "description": "Success toast title after reporting a comment.",
+    "kind": "toast"
+  },
+  "market.social.reportSuccessDesc": {
+    "description": "Toast description explaining the reported comment is now hidden for the user.",
+    "kind": "toast"
+  },
+  "market.social.reportFailed": {
+    "description": "Error toast title when submitting a comment report fails.",
+    "kind": "toast"
+  },
+  "market.social.reportTitle": {
+    "description": "Title of the Report comment dialog.",
+    "kind": "dialog"
+  },
+  "market.social.reportDesc": {
+    "description": "Subtitle of the Report comment dialog naming the comment's author.",
+    "kind": "sentence",
+    "vars": {
+      "author": "Comment author name"
+    }
+  },
+  "market.social.reportReasonAria": {
+    "description": "Accessible label for the report reason radio group.",
+    "kind": "aria"
+  },
+  "market.paid.purchasedToast": {
+    "description": "Success toast title after buying a deck via in-app purchase.",
+    "kind": "toast",
+    "vars": {
+      "name": "Deck name"
+    }
+  },
+  "market.paid.purchasedToastDesc": {
+    "description": "Toast description after buying a deck telling the user how to install it.",
+    "kind": "toast"
+  },
+  "market.paid.pendingToast": {
+    "description": "Toast title when an App Store purchase is awaiting Ask to Buy / approval.",
+    "kind": "toast"
+  },
+  "market.paid.pendingToastDesc": {
+    "description": "Toast description for a pending App Store purchase.",
+    "kind": "toast"
+  },
+  "market.paid.purchaseFailed": {
+    "description": "Error toast title when an in-app purchase fails.",
+    "kind": "toast"
+  },
+  "market.paid.checkoutOpened": {
+    "description": "Toast title after opening web checkout in the system browser.",
+    "kind": "toast"
+  },
+  "market.paid.checkoutOpenPrompt": {
+    "description": "Toast title when the browser did not open automatically and the user must click Open checkout.",
+    "kind": "toast"
+  },
+  "market.paid.checkoutDesc": {
+    "description": "Toast description explaining that the deck appears in Library after payment.",
+    "kind": "toast"
+  },
+  "market.paid.openCheckout": {
+    "description": "Toast action button opening the payment checkout URL.",
+    "kind": "button",
+    "maxChars": 18
+  },
+  "market.paid.startPurchaseFailed": {
+    "description": "Error toast title when creating a checkout session fails.",
+    "kind": "toast"
+  },
+  "market.paid.alreadyLatest": {
+    "description": "Success toast title when a paid deck is already at the latest version.",
+    "kind": "toast"
+  },
+  "market.paid.installReport": {
+    "description": "Toast description reporting how many cards were created and updated when installing a paid deck.",
+    "kind": "toast",
+    "vars": {
+      "created": "Formatted number of newly added cards",
+      "updated": "Formatted number of updated cards"
+    }
+  },
+  "market.paid.buyWithPrice": {
+    "description": "Primary purchase button showing the deck's formatted price.",
+    "kind": "button",
+    "maxChars": 22,
+    "vars": {
+      "price": "Formatted price string, e.g. US$10"
+    }
+  },
+  "market.paid.signInToBuy": {
+    "description": "Primary button on a paid deck when the user is signed out.",
+    "kind": "button",
+    "maxChars": 20
+  },
+  "market.paid.eyebrow": {
+    "description": "Eyebrow label on a paid deck detail page when purchases are shown.",
+    "kind": "badge",
+    "maxChars": 18
+  },
+  "market.paid.priceNote": {
+    "description": "Note beside the large price on a paid deck detail page clarifying it is a one-time purchase.",
+    "kind": "label"
+  },
+  "market.paid.fineEtude": {
+    "description": "Fine-print purchase terms for decks sold directly by Etude via Polar.",
+    "kind": "sentence"
+  },
+  "market.paid.fineCreator": {
+    "description": "Fine-print purchase terms for decks sold by independent creators.",
+    "kind": "sentence"
+  },
+  "market.paid.sampleCards": {
+    "description": "Section heading on a paid deck detail page showing preview sample cards.",
+    "kind": "heading"
+  },
+  "market.library.refundedToast": {
+    "description": "Toast title shown when a previously bought deck was refunded and removed.",
+    "kind": "toast",
+    "vars": {
+      "name": "Deck name"
+    }
+  },
+  "market.library.refundedToastDesc": {
+    "description": "Toast description explaining a refunded deck's cards were removed.",
+    "kind": "toast"
+  },
+  "market.library.alreadyUpToDate": {
+    "description": "Toast title when updating a bought deck from the Library finds no changes.",
+    "kind": "toast",
+    "vars": {
+      "name": "Deck name"
+    }
+  },
+  "market.library.boughtHeading": {
+    "description": "Section heading on the Yours tab for decks purchased with the user's Etude account.",
+    "kind": "heading",
+    "maxChars": 16
+  },
+  "market.library.boughtSub": {
+    "description": "Subtitle beside the Bought heading explaining cross-device access.",
+    "kind": "sentence"
+  },
+  "market.library.signInTitle": {
+    "description": "Prompt title in the Bought section when the user is not signed in.",
+    "kind": "heading"
+  },
+  "market.library.signInDesc": {
+    "description": "Prompt subtitle in the Bought section when the user is not signed in.",
+    "kind": "sentence"
+  },
+  "market.library.emptyWeb": {
+    "description": "Empty-state text in the Bought section on web and desktop.",
+    "kind": "sentence"
+  },
+  "market.library.emptyNative": {
+    "description": "Empty-state text in the Bought section in store apps where purchasing is hidden.",
+    "kind": "sentence"
+  },
+  "market.library.updateFromVersion": {
+    "description": "Inline status note on a bought deck indicating an update from an older installed version.",
+    "kind": "status",
+    "vars": {
+      "version": "Currently installed version number"
+    }
+  },
+  "market.library.disputed": {
+    "description": "Subtitle on a revoked deck row when the payment was disputed.",
+    "kind": "status"
+  },
+  "market.library.refunded": {
+    "description": "Subtitle on a revoked deck row when the purchase was refunded.",
+    "kind": "status"
+  },
+  "market.selling.setupAgainTitle": {
+    "description": "Heading on the Selling tab when an existing creator must reconnect Stripe.",
+    "kind": "heading"
+  },
+  "market.selling.pitchTitle": {
+    "description": "Heading on the Selling tab introducing creator deck sales.",
+    "kind": "heading"
+  },
+  "market.selling.setupAgainNotice": {
+    "description": "Warning notice explaining why earlier creator payout setups need to be redone with Stripe.",
+    "kind": "sentence"
+  },
+  "market.selling.pitchLead": {
+    "description": "Lead paragraph explaining pricing, Etude's 20% fee, Stripe fees, taxes, and payouts.",
+    "kind": "sentence"
+  },
+  "market.selling.step1Title": {
+    "description": "Step 1 heading in the creator selling onboarding overview.",
+    "kind": "heading"
+  },
+  "market.selling.step1Body": {
+    "description": "Step 1 explanation in the creator selling onboarding overview.",
+    "kind": "sentence"
+  },
+  "market.selling.step2Title": {
+    "description": "Step 2 heading in the creator selling onboarding overview.",
+    "kind": "heading"
+  },
+  "market.selling.step2Body": {
+    "description": "Step 2 explanation in the creator selling onboarding overview.",
+    "kind": "sentence"
+  },
+  "market.selling.step3Title": {
+    "description": "Step 3 heading in the creator selling onboarding overview.",
+    "kind": "heading"
+  },
+  "market.selling.step3Body": {
+    "description": "Step 3 explanation in the creator selling onboarding overview.",
+    "kind": "sentence"
+  },
+  "market.selling.countryLabel": {
+    "description": "Label above the country selector for Stripe creator onboarding.",
+    "kind": "label"
+  },
+  "market.selling.setupWithStripe": {
+    "description": "Primary button starting Stripe onboarding for selling decks.",
+    "kind": "button",
+    "maxChars": 24
+  },
+  "market.selling.eligibleCountries": {
+    "description": "Footnote under Stripe setup listing eligible creator regions.",
+    "kind": "sentence"
+  },
+  "market.selling.signInToStart": {
+    "description": "Primary button on the Selling tab when the user is signed out.",
+    "kind": "button",
+    "maxChars": 22
+  },
+  "market.selling.tiedToAccount": {
+    "description": "Note next to Sign in to start explaining selling requires an Etude account.",
+    "kind": "sentence"
+  },
+  "market.selling.mascotBubble": {
+    "description": "Playful speech bubble for the shopkeeper mascot in Fun Mode on the Selling tab.",
+    "kind": "sentence",
+    "vars": {
+      "naps": "Emphasized word from market.selling.mascotNaps"
+    }
+  },
+  "market.selling.mascotNaps": {
+    "description": "Bolded punchline word inside market.selling.mascotBubble.",
+    "kind": "label",
+    "maxChars": 12
+  },
+  "market.selling.status.draft": {
+    "description": "Listing status badge for an unsubmitted draft.",
+    "kind": "badge",
+    "maxChars": 14
+  },
+  "market.selling.status.review": {
+    "description": "Listing status badge while awaiting Etude team review.",
+    "kind": "badge",
+    "maxChars": 16
+  },
+  "market.selling.status.live": {
+    "description": "Listing status badge when a deck is live for sale.",
+    "kind": "badge",
+    "maxChars": 14
+  },
+  "market.selling.status.rejected": {
+    "description": "Listing status badge when a reviewer requested changes.",
+    "kind": "badge",
+    "maxChars": 18
+  },
+  "market.selling.status.hidden": {
+    "description": "Listing status badge when the creator has taken the deck off sale.",
+    "kind": "badge",
+    "maxChars": 14
+  },
+  "market.country.US": {
+    "description": "Country name in the creator Stripe onboarding selector.",
+    "kind": "label"
+  },
+  "market.country.CA": {
+    "description": "Country name in the creator Stripe onboarding selector.",
+    "kind": "label"
+  },
+  "market.country.GB": {
+    "description": "Country name in the creator Stripe onboarding selector.",
+    "kind": "label"
+  },
+  "market.country.IE": {
+    "description": "Country name in the creator Stripe onboarding selector.",
+    "kind": "label"
+  },
+  "market.country.DE": {
+    "description": "Country name in the creator Stripe onboarding selector.",
+    "kind": "label"
+  },
+  "market.country.FR": {
+    "description": "Country name in the creator Stripe onboarding selector.",
+    "kind": "label"
+  },
+  "market.country.NL": {
+    "description": "Country name in the creator Stripe onboarding selector.",
+    "kind": "label"
+  },
+  "market.country.ES": {
+    "description": "Country name in the creator Stripe onboarding selector.",
+    "kind": "label"
+  },
+  "market.country.IT": {
+    "description": "Country name in the creator Stripe onboarding selector.",
+    "kind": "label"
+  },
+  "market.country.PT": {
+    "description": "Country name in the creator Stripe onboarding selector.",
+    "kind": "label"
+  },
+  "market.country.SE": {
+    "description": "Country name in the creator Stripe onboarding selector.",
+    "kind": "label"
+  },
+  "market.country.CH": {
+    "description": "Country name in the creator Stripe onboarding selector.",
+    "kind": "label"
+  },
+  "market.country.NO": {
+    "description": "Country name in the creator Stripe onboarding selector.",
+    "kind": "label"
+  },
+  "market.selling.twoFactorRequired": {
+    "description": "Error toast title when a selling action requires enabling two-factor authentication.",
+    "kind": "toast"
+  },
+  "market.selling.finishStripeToast": {
+    "description": "Success toast after opening the Stripe onboarding page in the browser.",
+    "kind": "toast"
+  },
+  "market.selling.statStripeAccount": {
+    "description": "Stat card label for the creator's Stripe account status.",
+    "kind": "label",
+    "maxChars": 20
+  },
+  "market.selling.stripeStatus.setupAgain": {
+    "description": "Stripe status stat value when the creator needs to set up Stripe again.",
+    "kind": "status",
+    "maxChars": 24
+  },
+  "market.selling.stripeStatus.ready": {
+    "description": "Stripe status stat value when charges are enabled and selling is ready.",
+    "kind": "status",
+    "maxChars": 24
+  },
+  "market.selling.stripeStatus.underReview": {
+    "description": "Stripe status stat value after details were submitted and Stripe is reviewing them.",
+    "kind": "status",
+    "maxChars": 28
+  },
+  "market.selling.stripeStatus.incomplete": {
+    "description": "Stripe status stat value when onboarding has not been completed yet.",
+    "kind": "status",
+    "maxChars": 24
+  },
+  "market.selling.statSales": {
+    "description": "Stat card label for total number of deck sales.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "market.selling.statEarnings": {
+    "description": "Stat card label for the creator's net earnings.",
+    "kind": "label",
+    "maxChars": 20
+  },
+  "market.selling.earningsGrossSub": {
+    "description": "Subtext under Your earnings when there have been sales, showing total gross revenue.",
+    "kind": "label",
+    "vars": {
+      "gross": "Formatted gross sales total, e.g. US$100"
+    }
+  },
+  "market.selling.earningsEmptySub": {
+    "description": "Subtext under Your earnings when there are no sales yet, explaining the fee split.",
+    "kind": "label"
+  },
+  "market.selling.finishStripeSetup": {
+    "description": "Button continuing incomplete Stripe creator onboarding.",
+    "kind": "button",
+    "maxChars": 24
+  },
+  "market.selling.openStripeDashboard": {
+    "description": "Button opening the creator's Stripe Dashboard in the browser.",
+    "kind": "button",
+    "maxChars": 26
+  },
+  "market.selling.listDeck": {
+    "description": "Button and dialog title for creating a new paid deck listing.",
+    "kind": "button",
+    "maxChars": 18
+  },
+  "market.selling.stripeDashboardNote": {
+    "description": "Helper note explaining how to sign in to the Stripe Dashboard for refunds, disputes, and payouts.",
+    "kind": "sentence"
+  },
+  "market.selling.noListings": {
+    "description": "Empty-state text when the creator has not created any paid deck listings yet.",
+    "kind": "sentence"
+  },
+  "market.selling.versionOnSale": {
+    "description": "Metadata segment showing which version of a listing is currently live for sale.",
+    "kind": "status",
+    "vars": {
+      "version": "Version number currently on sale"
+    }
+  },
+  "market.selling.notOnSaleYet": {
+    "description": "Metadata segment when a listing has no live version on sale yet.",
+    "kind": "status"
+  },
+  "market.selling.versionsWaitingReview": {
+    "description": "Metadata segment listing pending version numbers waiting for review.",
+    "kind": "status",
+    "vars": {
+      "versions": "Comma-separated version labels, e.g. v2 or v2, v3"
+    }
+  },
+  "market.selling.reviewerNote": {
+    "description": "Prefix showing feedback notes written by an Etude reviewer.",
+    "kind": "sentence",
+    "vars": {
+      "notes": "Reviewer feedback text"
+    }
+  },
+  "market.selling.changesWithdrawn": {
+    "description": "Success toast after withdrawing pending page edits on a listing.",
+    "kind": "toast"
+  },
+  "market.selling.sentForReview": {
+    "description": "Success toast after submitting a listing for review.",
+    "kind": "toast"
+  },
+  "market.selling.submitForReview": {
+    "description": "Button submitting a draft, rejected, or hidden listing for review.",
+    "kind": "button",
+    "maxChars": 22
+  },
+  "market.selling.uploadNewVersion": {
+    "description": "Button opening the dialog to upload a new version of a listed deck.",
+    "kind": "button",
+    "maxChars": 22
+  },
+  "market.selling.editPage": {
+    "description": "Button opening the dialog to edit a listing's Market page.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "market.selling.takenOffSale": {
+    "description": "Success toast after hiding a live listing.",
+    "kind": "toast"
+  },
+  "market.selling.hide": {
+    "description": "Button taking a listing off sale.",
+    "kind": "button",
+    "maxChars": 12
+  },
+  "market.selling.colDate": {
+    "description": "Sales table column header for the sale date.",
+    "kind": "label",
+    "maxChars": 12
+  },
+  "market.selling.colPrice": {
+    "description": "Sales table column header for the buyer's price.",
+    "kind": "label",
+    "maxChars": 12
+  },
+  "market.selling.colYours": {
+    "description": "Sales table column header for the creator's share of each sale.",
+    "kind": "label",
+    "maxChars": 12
+  },
+  "market.selling.yoursColTitle": {
+    "description": "Tooltip on the Yours column header in the sales table.",
+    "kind": "tooltip"
+  },
+  "market.selling.yoursFootnote": {
+    "description": "Footnote below the sales table explaining how the Yours column is calculated.",
+    "kind": "sentence"
+  },
+  "market.selling.field.name": {
+    "description": "Lowercase field name used in pending/rejected listing change summaries.",
+    "kind": "label"
+  },
+  "market.selling.field.description": {
+    "description": "Lowercase field name used in pending/rejected listing change summaries.",
+    "kind": "label"
+  },
+  "market.selling.field.tags": {
+    "description": "Lowercase field name used in pending/rejected listing change summaries.",
+    "kind": "label"
+  },
+  "market.selling.field.preview": {
+    "description": "Lowercase field name for preview cards used in pending/rejected listing change summaries.",
+    "kind": "label"
+  },
+  "market.selling.field.price": {
+    "description": "Lowercase field name used in pending/rejected listing change summaries.",
+    "kind": "label"
+  },
+  "market.selling.field.cover": {
+    "description": "Lowercase field name used in pending/rejected listing change summaries.",
+    "kind": "label"
+  },
+  "market.selling.versionNotApproved": {
+    "description": "Error note under a listing when the latest uploaded deck version was rejected.",
+    "kind": "sentence",
+    "vars": {
+      "version": "Rejected version number",
+      "notes": "Reviewer feedback notes"
+    }
+  },
+  "market.selling.changesPendingTitle": {
+    "description": "Heading inside the warning box when listing page edits are awaiting review.",
+    "kind": "heading"
+  },
+  "market.selling.changesPendingBody": {
+    "description": "Body text listing which fields changed while waiting for review.",
+    "kind": "sentence",
+    "vars": {
+      "fields": "Comma-separated list of changed fields (may include old -> new price)"
+    }
+  },
+  "market.selling.withdraw": {
+    "description": "Button cancelling pending listing page edits.",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "market.selling.changesRejectedTitle": {
+    "description": "Heading inside the error box when listing page edits were not approved.",
+    "kind": "heading",
+    "vars": {
+      "fields": "Comma-separated list of changed fields"
+    }
+  },
+  "market.selling.buyersSeeApproved": {
+    "description": "Helper line clarifying buyers still see the last approved version of the page.",
+    "kind": "sentence"
+  },
+  "market.selling.editAgain": {
+    "description": "Button reopening the edit dialog after page changes were rejected.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "market.selling.coverTooLarge": {
+    "description": "Validation error when the selected cover image exceeds 600 KB.",
+    "kind": "sentence"
+  },
+  "market.selling.changesSentForReview": {
+    "description": "Success toast title when edits to a live listing are submitted for review.",
+    "kind": "toast"
+  },
+  "market.selling.listingUpdated": {
+    "description": "Success toast title when edits to a draft listing are saved directly.",
+    "kind": "toast"
+  },
+  "market.selling.changesSentDesc": {
+    "description": "Toast description explaining buyers keep seeing the approved page during review.",
+    "kind": "toast"
+  },
+  "market.selling.editTitle": {
+    "description": "Dialog title for editing a paid deck listing.",
+    "kind": "dialog",
+    "vars": {
+      "name": "Listing name"
+    }
+  },
+  "market.selling.editDescReviewed": {
+    "description": "Dialog description when editing a listing that has already been on sale.",
+    "kind": "sentence"
+  },
+  "market.selling.editDescDraft": {
+    "description": "Dialog description when editing a listing that has not been on sale yet.",
+    "kind": "sentence"
+  },
+  "market.selling.editingPendingBanner": {
+    "description": "Notice inside EditListingDialog when modifying changes already waiting for review.",
+    "kind": "sentence",
+    "vars": {
+      "price": "Currently live formatted price"
+    }
+  },
+  "market.selling.tagsPlaceholder": {
+    "description": "Placeholder text showing example tags in the Edit listing dialog.",
+    "kind": "placeholder"
+  },
+  "market.selling.priceLabel": {
+    "description": "Form label for the US dollar price input in listing dialogs.",
+    "kind": "label",
+    "maxChars": 18
+  },
+  "market.selling.youKeep": {
+    "description": "Live payout estimate beside the price input after Etude's 20% fee.",
+    "kind": "sentence",
+    "vars": {
+      "amount": "Formatted creator payout amount per sale"
+    }
+  },
+  "market.selling.minPrice": {
+    "description": "Validation hint beside the price input when the entered price is below US$5.",
+    "kind": "status",
+    "maxChars": 20
+  },
+  "market.selling.newCover": {
+    "description": "Button in Edit listing dialog to pick a replacement cover image.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "market.selling.coverHint": {
+    "description": "Hint beside the cover upload button describing aspect ratio and accepted formats.",
+    "kind": "label"
+  },
+  "market.selling.sendForReview": {
+    "description": "Submit button in Edit listing dialog when changes require review.",
+    "kind": "button",
+    "maxChars": 20
+  },
+  "market.selling.listingCreated": {
+    "description": "Success toast title after creating a new draft listing.",
+    "kind": "toast"
+  },
+  "market.selling.listingCreatedDesc": {
+    "description": "Toast description prompting the creator to submit the draft for review when ready.",
+    "kind": "toast"
+  },
+  "market.selling.newListingDesc": {
+    "description": "Dialog description in the List a deck dialog.",
+    "kind": "sentence"
+  },
+  "market.selling.chooseDeck": {
+    "description": "Placeholder in the deck dropdown inside listing and new-version dialogs.",
+    "kind": "placeholder",
+    "maxChars": 20
+  },
+  "market.selling.descriptionPlaceholder": {
+    "description": "Placeholder in the Description textarea when creating a new paid listing.",
+    "kind": "placeholder"
+  },
+  "market.selling.changeCover": {
+    "description": "Button replacing an already-selected cover image in New listing dialog.",
+    "kind": "button",
+    "maxChars": 18
+  },
+  "market.selling.addCover": {
+    "description": "Button picking a cover image in New listing dialog.",
+    "kind": "button",
+    "maxChars": 18
+  },
+  "market.selling.createListing": {
+    "description": "Primary submit button in the List a deck dialog.",
+    "kind": "button",
+    "maxChars": 20
+  },
+  "market.selling.newVersionTitle": {
+    "description": "Dialog title for uploading a new version of an existing paid deck listing.",
+    "kind": "dialog",
+    "vars": {
+      "name": "Listing name"
+    }
+  },
+  "market.selling.newVersionDesc": {
+    "description": "Dialog description explaining how new deck versions are reviewed and delivered.",
+    "kind": "sentence"
+  },
+  "market.selling.whatChangedLabel": {
+    "description": "Label for the changelog textarea when uploading a new deck version.",
+    "kind": "label",
+    "maxChars": 20
+  },
+  "market.selling.whatChangedPlaceholder": {
+    "description": "Placeholder for the changelog textarea when uploading a new deck version.",
+    "kind": "placeholder"
+  },
+  "market.selling.newVersionSent": {
+    "description": "Success toast after uploading a new deck version for review.",
+    "kind": "toast"
+  },
+  "market.selling.upload": {
+    "description": "Primary submit button in the New version dialog.",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "market.review.newDeck": {
+    "description": "Admin review queue summary token for a brand-new deck submission.",
+    "kind": "status"
+  },
+  "market.review.resubmitted": {
+    "description": "Admin review queue summary token for a resubmitted deck.",
+    "kind": "status"
+  },
+  "market.review.packVersion": {
+    "description": "Admin review queue summary token for a new deck pack version.",
+    "kind": "status",
+    "vars": {
+      "version": "Submitted pack version number"
+    }
+  },
+  "market.review.pageFields": {
+    "description": "Admin review queue summary token listing which page fields changed.",
+    "kind": "status",
+    "vars": {
+      "fields": "Comma-separated list of changed field names"
+    }
+  },
+  "market.review.title": {
+    "description": "Heading for the admin Review queue section on the Selling tab.",
+    "kind": "heading"
+  },
+  "market.review.openScreen": {
+    "description": "Button opening the server-hosted admin review screen in a browser.",
+    "kind": "button",
+    "maxChars": 24
+  },
+  "market.review.description": {
+    "description": "Explanatory paragraph under the admin Review queue heading.",
+    "kind": "sentence"
+  },
+  "market.review.empty": {
+    "description": "Empty-state text when there are no pending items in the admin review queue.",
+    "kind": "sentence"
+  },
+  "market.review.action": {
+    "description": "Row button opening a specific listing in the admin review screen.",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "market.delivery.title": {
+    "description": "Dialog title shown before first download of an Etude-sold deck (EU/UK withdrawal acknowledgement).",
+    "kind": "dialog",
+    "vars": {
+      "name": "Deck name"
+    }
+  },
+  "market.delivery.description": {
+    "description": "Dialog description explaining right-of-withdrawal before first download.",
+    "kind": "sentence"
+  },
+  "market.delivery.download": {
+    "description": "Primary confirm button in the first-download confirmation dialog.",
+    "kind": "button",
+    "maxChars": 16
   }
 }

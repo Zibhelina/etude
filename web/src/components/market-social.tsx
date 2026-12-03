@@ -8,7 +8,7 @@ import { Download, Flag, Loader2, MessageCircle, MoreHorizontal, Pencil, ThumbsD
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { fmtDateTime } from "@/lib/i18n";
+import { fmtDateTime, t, useI18n } from "@/lib/i18n";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ago, compact, social, type EntryCounts, type EntryStats, type MarketComment } from "@/lib/market-social";
@@ -21,7 +21,7 @@ import { isIOSApp } from "@/lib/platform";
 /** Whether comments show here: everywhere but the iPhone app (see the top of this file). */
 export const showComments = () => !isIOSApp();
 
-const msg = (e: unknown) => (e instanceof Error ? e.message : "The request failed.");
+const msg = (e: unknown) => (e instanceof Error ? e.message : t("market.error.requestFailed"));
 const signIn = () => navigate("/settings#account");
 const EMPTY: EntryStats = { likes: 0, dislikes: 0, downloads: 0, comments: 0, myVote: 0 };
 
@@ -44,11 +44,12 @@ export function approval(s: EntryCounts | null | undefined): string | null {
 
 /** 👍 / 👎 with their counts. Pressing your vote again takes it back. */
 export function Votes({ k, stats, setStats, signedIn }: { k: string; stats: EntryStats | null; setStats(s: EntryStats): void; signedIn: boolean }) {
+  const { t, fmtNumber } = useI18n();
   const [busy, setBusy] = useState(false);
   const s = stats ?? EMPTY;
   const vote = async (v: 1 | -1) => {
     if (!signedIn) {
-      toast("Sign in to vote", { description: "One vote per Etude account.", action: { label: "Sign in", onClick: signIn } });
+      toast(t("market.social.signInToVote"), { description: t("market.social.oneVotePerAccount"), action: { label: t("market.action.signIn"), onClick: signIn } });
       return;
     }
     const value = (s.myVote === v ? 0 : v) as -1 | 0 | 1;
@@ -61,19 +62,19 @@ export function Votes({ k, stats, setStats, signedIn }: { k: string; stats: Entr
       setStats(await social.vote(k, value));
     } catch (e) {
       setStats(prev);
-      toast.error("Couldn't save your vote", { description: msg(e) });
+      toast.error(t("market.social.voteFailed"), { description: msg(e) });
     } finally {
       setBusy(false);
     }
   };
   return (
-    <div className="mk-votes" role="group" aria-label="Vote" data-votes>
-      <button type="button" aria-pressed={s.myVote === 1} disabled={busy} onClick={() => void vote(1)} aria-label={`Like (${s.likes})`} data-like>
+    <div className="mk-votes" role="group" aria-label={t("market.social.voteGroup")} data-votes>
+      <button type="button" aria-pressed={s.myVote === 1} disabled={busy} onClick={() => void vote(1)} aria-label={t("market.social.likeAria", { n: fmtNumber(s.likes) })} data-like>
         <ThumbsUp className="size-[17px]" strokeWidth={2.1} />
         <span>{compact(s.likes)}</span>
       </button>
       <i aria-hidden="true" />
-      <button type="button" aria-pressed={s.myVote === -1} disabled={busy} onClick={() => void vote(-1)} aria-label={`Dislike (${s.dislikes})`} data-dislike>
+      <button type="button" aria-pressed={s.myVote === -1} disabled={busy} onClick={() => void vote(-1)} aria-label={t("market.social.dislikeAria", { n: fmtNumber(s.dislikes) })} data-dislike>
         <ThumbsDown className="size-[17px]" strokeWidth={2.1} />
         <span>{compact(s.dislikes)}</span>
       </button>
@@ -97,9 +98,9 @@ export function socialCells(s: EntryStats | null) {
   const share = approval(s);
   const votes = (s?.likes ?? 0) + (s?.dislikes ?? 0);
   const cells = [
-    { key: "likes", label: votes ? `${compact(votes)} ${votes === 1 ? "vote" : "votes"}` : "No votes yet", value: share ? <><ThumbsUp className="size-4" strokeWidth={2.3} />{share}</> : "–" },
-    { key: "downloads", label: "Downloads", value: s ? compact(s.downloads) : "–" },
-    { key: "comments", label: "Comments", value: s ? <a href="#market-comments" className="hover:underline" onClick={(e) => (e.preventDefault(), document.getElementById("market-comments")?.scrollIntoView({ behavior: "smooth", block: "start" }))}>{compact(s.comments)}</a> : "–" },
+    { key: "likes", label: votes ? t("market.social.votes", { count: votes, n: compact(votes) }) : t("market.social.noVotesYet"), value: share ? <><ThumbsUp className="size-4" strokeWidth={2.3} />{share}</> : "–" },
+    { key: "downloads", label: t("market.social.downloads"), value: s ? compact(s.downloads) : "–" },
+    { key: "comments", label: t("market.social.comments"), value: s ? <a href="#market-comments" className="hover:underline" onClick={(e) => (e.preventDefault(), document.getElementById("market-comments")?.scrollIntoView({ behavior: "smooth", block: "start" }))}>{compact(s.comments)}</a> : "–" },
   ];
   return showComments() ? cells : cells.filter((c) => c.key !== "comments");
 }
@@ -113,6 +114,7 @@ export function Comments(props: CommentsProps) {
 }
 
 function CommentList({ k, signedIn, onCount }: CommentsProps) {
+  const { t, fmtNumber } = useI18n();
   const [list, setList] = useState<MarketComment[] | null>(null);
   const [next, setNext] = useState<string | null>(null);
   const [error, setError] = useState(false);
@@ -158,7 +160,7 @@ function CommentList({ k, signedIn, onCount }: CommentsProps) {
       setText("");
       onCount?.(1);
     } catch (e) {
-      toast.error("Couldn't post that", { description: msg(e) });
+      toast.error(t("market.social.postFailed"), { description: msg(e) });
     } finally {
       setSending(false);
     }
@@ -169,7 +171,7 @@ function CommentList({ k, signedIn, onCount }: CommentsProps) {
       setList((l) => l?.filter((x) => x.id !== c.id) ?? null);
       onCount?.(-1);
     } catch (e) {
-      toast.error("Couldn't delete it", { description: msg(e) });
+      toast.error(t("market.social.deleteFailed"), { description: msg(e) });
     }
   };
   const block = async (c: MarketComment) => {
@@ -177,21 +179,21 @@ function CommentList({ k, signedIn, onCount }: CommentsProps) {
       await social.block(c.authorId);
       const gone = list?.filter((x) => x.authorId === c.authorId).length ?? 0;
       setList((l) => l?.filter((x) => x.authorId !== c.authorId) ?? null);
-      toast(`You won't see ${c.author}'s comments anymore`, {
+      toast(t("market.social.blockedToast", { author: c.author }), {
         action: {
-          label: "Undo",
-          onClick: () => void social.unblock(c.authorId).then(() => load()).catch((e) => toast.error("Couldn't undo", { description: msg(e) })),
+          label: t("market.action.undo"),
+          onClick: () => void social.unblock(c.authorId).then(() => load()).catch((e) => toast.error(t("market.social.undoFailed"), { description: msg(e) })),
         },
       });
       if (gone) onCount?.(-gone);
     } catch (e) {
-      toast.error("Couldn't block them", { description: msg(e) });
+      toast.error(t("market.social.blockFailed"), { description: msg(e) });
     }
   };
 
   return (
     <section id="market-comments" className="mk-sec mk-comments" data-comments>
-      <h3 className="mk-serif">Comments{list && list.length > 0 && <span>{list.length}{next ? "+" : ""}</span>}</h3>
+      <h3 className="mk-serif">{t("market.social.comments")}{list && list.length > 0 && <span>{list.length}{next ? "+" : ""}</span>}</h3>
       {signedIn ? (
         <div className="mk-compose">
           <Textarea
@@ -199,37 +201,37 @@ function CommentList({ k, signedIn, onCount }: CommentsProps) {
             value={text}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => (e.metaKey || e.ctrlKey) && e.key === "Enter" && void send()}
-            placeholder="What did you think? Be kind; people made this."
+            placeholder={t("market.social.commentPlaceholder")}
             rows={text ? 3 : 1}
             maxLength={2000}
-            aria-label="Write a comment"
+            aria-label={t("market.social.writeCommentAria")}
           />
           {askName && (
             <div className="mk-name" data-name-step>
-              <label htmlFor="mk-name">Name people see beside your comments</label>
-              <Input id="mk-name" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && void send()} maxLength={80} autoFocus placeholder="Your name" />
-              <span>Your email stays private. You can change the name in Settings → Account.</span>
+              <label htmlFor="mk-name">{t("market.social.displayNameLabel")}</label>
+              <Input id="mk-name" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && void send()} maxLength={80} autoFocus placeholder={t("market.social.displayNamePlaceholder")} />
+              <span>{t("market.social.displayNameHint")}</span>
             </div>
           )}
           {text.trim() && (
             <div className="mk-compose-bar">
-              <span>{text.length > 1800 ? `${2000 - text.length} left` : "⌘ Enter to post"}</span>
-              <Button variant="ghost" size="sm" onClick={() => (setText(""), setAskName(false))}>Cancel</Button>
-              <Button size="sm" disabled={sending || (askName && !name.trim())} onClick={() => void send()} data-post>{sending && <Loader2 className="size-3.5 animate-spin" />}{askName ? "Save name and post" : "Post"}</Button>
+              <span>{text.length > 1800 ? t("market.social.charsLeft", { count: 2000 - text.length, n: fmtNumber(2000 - text.length) }) : t("market.social.shortcutToPost")}</span>
+              <Button variant="ghost" size="sm" onClick={() => (setText(""), setAskName(false))}>{t("market.action.cancel")}</Button>
+              <Button size="sm" disabled={sending || (askName && !name.trim())} onClick={() => void send()} data-post>{sending && <Loader2 className="size-3.5 animate-spin" />}{askName ? t("market.social.saveNameAndPost") : t("market.social.post")}</Button>
             </div>
           )}
         </div>
       ) : (
         <button type="button" className="mk-compose signed-out" onClick={signIn}>
-          <MessageCircle className="size-4" />Sign in to your Etude account to comment
+          <MessageCircle className="size-4" />{t("market.social.signInToComment")}
         </button>
       )}
       {!list ? (
         <div className="mk-c-empty"><Loader2 className="size-4 animate-spin" /></div>
       ) : error && !list.length ? (
-        <div className="mk-c-empty">Comments didn't load. <button className="underline underline-offset-2" onClick={() => void load()}>Try again</button></div>
+        <div className="mk-c-empty">{t("market.social.commentsLoadFailed")} <button className="underline underline-offset-2" onClick={() => void load()}>{t("market.action.tryAgain")}</button></div>
       ) : !list.length ? (
-        <div className="mk-c-empty">No comments yet.{signedIn && " Be the first."}</div>
+        <div className="mk-c-empty">{signedIn ? t("market.social.noCommentsSignedIn") : t("market.social.noComments")}</div>
       ) : (
         <ul className="mk-c-list">
           {list.map((c) => (
@@ -237,8 +239,8 @@ function CommentList({ k, signedIn, onCount }: CommentsProps) {
               <span className="mk-c-avatar" aria-hidden="true">{(c.author || "?").slice(0, 1).toUpperCase()}</span>
               <div className="mk-c-main">
                 <div className="mk-c-head">
-                  <b>{c.author}{c.mine && <em> · you</em>}</b>
-                  <time dateTime={c.created} title={fmtDateTime(c.created)}>{ago(c.created)}{c.edited && " · edited"}</time>
+                  <b>{c.author}{c.mine && <em> · {t("market.social.you")}</em>}</b>
+                  <time dateTime={c.created} title={fmtDateTime(c.created)}>{ago(c.created)}{c.edited && ` · ${t("market.social.edited")}`}</time>
                   <CommentMenu c={c} signedIn={signedIn} onEdit={() => setEditing(c.id)} onDelete={() => void remove(c)} onReport={() => (signedIn ? setReporting(c) : signIn())} onBlock={() => (signedIn ? void block(c) : signIn())} />
                 </div>
                 {editing === c.id ? (
@@ -251,29 +253,30 @@ function CommentList({ k, signedIn, onCount }: CommentsProps) {
           ))}
         </ul>
       )}
-      {next && <Button variant="ghost" className="mt-1 text-foreground" onClick={() => void load(next)}>Show older</Button>}
+      {next && <Button variant="ghost" className="mt-1 text-foreground" onClick={() => void load(next)}>{t("market.social.showOlder")}</Button>}
       {reporting && <ReportDialog c={reporting} onClose={() => setReporting(null)} onReported={() => { setList((l) => l?.filter((x) => x.id !== reporting.id) ?? null); setReporting(null); }} />}
     </section>
   );
 }
 
 function CommentMenu({ c, signedIn, onEdit, onDelete, onReport, onBlock }: { c: MarketComment; signedIn: boolean; onEdit(): void; onDelete(): void; onReport(): void; onBlock(): void }) {
+  const { t } = useI18n();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button className="mk-c-more" aria-label="Comment options"><MoreHorizontal className="size-4" /></button>
+        <button className="mk-c-more" aria-label={t("market.social.commentOptions")}><MoreHorizontal className="size-4" /></button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         {c.mine ? (
           <>
-            <DropdownMenuItem onSelect={onEdit}><Pencil className="size-4" />Edit</DropdownMenuItem>
-            <DropdownMenuItem onSelect={onDelete} className="text-destructive focus:text-destructive"><Trash2 className="size-4" />Delete</DropdownMenuItem>
+            <DropdownMenuItem onSelect={onEdit}><Pencil className="size-4" />{t("market.action.edit")}</DropdownMenuItem>
+            <DropdownMenuItem onSelect={onDelete} className="text-destructive focus:text-destructive"><Trash2 className="size-4" />{t("market.action.delete")}</DropdownMenuItem>
           </>
         ) : (
           <>
-            <DropdownMenuItem onSelect={onReport} data-report><Flag className="size-4" />Report{!signedIn && "…"}</DropdownMenuItem>
+            <DropdownMenuItem onSelect={onReport} data-report><Flag className="size-4" />{signedIn ? t("market.social.report") : t("market.menu.report")}</DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={onBlock} data-block><UserX className="size-4" />Block {c.author}</DropdownMenuItem>
+            <DropdownMenuItem onSelect={onBlock} data-block><UserX className="size-4" />{t("market.social.blockAuthor", { author: c.author })}</DropdownMenuItem>
           </>
         )}
       </DropdownMenuContent>
@@ -282,6 +285,7 @@ function CommentMenu({ c, signedIn, onEdit, onDelete, onReport, onBlock }: { c: 
 }
 
 function EditBox({ c, onDone }: { c: MarketComment; onDone(n: MarketComment | null): void }) {
+  const { t } = useI18n();
   const [text, setText] = useState(c.body);
   const [busy, setBusy] = useState(false);
   const save = async () => {
@@ -289,35 +293,41 @@ function EditBox({ c, onDone }: { c: MarketComment; onDone(n: MarketComment | nu
     try {
       onDone(await social.edit(c.id, text.trim()));
     } catch (e) {
-      toast.error("Couldn't save it", { description: msg(e) });
+      toast.error(t("market.social.saveFailed"), { description: msg(e) });
       setBusy(false);
     }
   };
   return (
     <div className="mk-compose mt-1">
-      <Textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} maxLength={2000} autoFocus aria-label="Edit your comment" />
+      <Textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} maxLength={2000} autoFocus aria-label={t("market.social.editCommentAria")} />
       <div className="mk-compose-bar">
         <span />
-        <Button variant="ghost" size="sm" onClick={() => onDone(null)}>Cancel</Button>
-        <Button size="sm" disabled={busy || !text.trim() || text.trim() === c.body} onClick={() => void save()}>Save</Button>
+        <Button variant="ghost" size="sm" onClick={() => onDone(null)}>{t("market.action.cancel")}</Button>
+        <Button size="sm" disabled={busy || !text.trim() || text.trim() === c.body} onClick={() => void save()}>{t("market.action.save")}</Button>
       </div>
     </div>
   );
 }
 
-const REASONS = ["Spam or ads", "Rude or hateful", "Sexual or violent", "Something else"];
+const REASONS = [
+  { value: "Spam or ads", key: "market.social.reportReason.spam" },
+  { value: "Rude or hateful", key: "market.social.reportReason.rude" },
+  { value: "Sexual or violent", key: "market.social.reportReason.sexualOrViolent" },
+  { value: "Something else", key: "market.social.reportReason.other" },
+] as const;
 
 function ReportDialog({ c, onClose, onReported }: { c: MarketComment; onClose(): void; onReported(): void }) {
-  const [reason, setReason] = useState(REASONS[0]);
+  const { t } = useI18n();
+  const [reason, setReason] = useState<string>(REASONS[0].value);
   const [busy, setBusy] = useState(false);
   const send = async () => {
     setBusy(true);
     try {
       await social.report(c.id, reason);
-      toast.success("Thanks, we'll look at it", { description: "It's hidden for you now." });
+      toast.success(t("market.social.reportSuccess"), { description: t("market.social.reportSuccessDesc") });
       onReported();
     } catch (e) {
-      toast.error("Couldn't send the report", { description: msg(e) });
+      toast.error(t("market.social.reportFailed"), { description: msg(e) });
       setBusy(false);
     }
   };
@@ -325,17 +335,17 @@ function ReportDialog({ c, onClose, onReported }: { c: MarketComment; onClose():
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle>Report this comment</DialogTitle>
-          <DialogDescription>By {c.author}. The Etude team reads every report.</DialogDescription>
+          <DialogTitle>{t("market.social.reportTitle")}</DialogTitle>
+          <DialogDescription>{t("market.social.reportDesc", { author: c.author })}</DialogDescription>
         </DialogHeader>
-        <div className="mk-reasons" role="radiogroup" aria-label="Reason">
+        <div className="mk-reasons" role="radiogroup" aria-label={t("market.social.reportReasonAria")}>
           {REASONS.map((r) => (
-            <button key={r} role="radio" aria-checked={reason === r} className={cn(reason === r && "on")} onClick={() => setReason(r)}>{r}</button>
+            <button key={r.value} role="radio" aria-checked={reason === r.value} className={cn(reason === r.value && "on")} onClick={() => setReason(r.value)}>{t(r.key)}</button>
           ))}
         </div>
         <DialogFooter>
-          <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button disabled={busy} onClick={() => void send()} data-send-report>{busy && <Loader2 className="size-4 animate-spin" />}Report</Button>
+          <Button variant="ghost" onClick={onClose}>{t("market.action.cancel")}</Button>
+          <Button disabled={busy} onClick={() => void send()} data-send-report>{busy && <Loader2 className="size-4 animate-spin" />}{t("market.social.report")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

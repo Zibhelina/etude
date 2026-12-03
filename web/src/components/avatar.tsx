@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { Check, ImageMinus, ImagePlus, Pencil, Upload, ZoomIn, ZoomOut } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
+import { t as translate, useI18n } from "@/lib/i18n";
 import { useEtudeSrc } from "@/lib/local-url";
 import { useNarrow } from "@/lib/device";
 import { AVATAR_BGS, AVATAR_EMOJI, AVATAR_EMOJI_BG, CHARACTERS, OPEN_AVATAR_EVENT, openAvatarDialog, characterSrc, sameAvatar, saveProfile, useAvatar, useMyName, type Avatar } from "@/lib/avatar";
@@ -99,8 +100,9 @@ function Tick({ size = 24 }: { size?: number }) {
 }
 
 export function CharacterGrid({ pick, onPick, cols }: { pick: AvatarPick; onPick(id: string): void; cols: number }) {
+  const { t } = useI18n();
   return (
-    <div role="radiogroup" aria-label="Characters" className="grid gap-6 p-2.5" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
+    <div role="radiogroup" aria-label={t("settings.profile.avatar.tabCharacters")} className="grid gap-6 p-2.5" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
       {CHARACTERS.map((c) => {
         const on = pick?.kind === "char" && pick.id === c.id;
         return (
@@ -115,6 +117,7 @@ export function CharacterGrid({ pick, onPick, cols }: { pick: AvatarPick; onPick
 }
 
 export function EmojiPanel({ emoji, bg, picked, onChange }: { emoji: string; bg: string; picked: boolean; onChange(e: string, bg: string): void }) {
+  const { t } = useI18n();
   const [custom, setCustom] = useState("");
   const typed = custom.trim();
   return (
@@ -122,15 +125,15 @@ export function EmojiPanel({ emoji, bg, picked, onChange }: { emoji: string; bg:
       <div className="mb-3.5 flex items-center gap-4">
         <AvatarPic value={{ kind: "emoji", e: emoji, bg }} size={76} />
         <div className="min-w-0 flex-1">
-          <div className="score-kicker mb-2">Background</div>
-          <div className="flex flex-wrap gap-2.5" role="radiogroup" aria-label="Background">
+          <div className="score-kicker mb-2">{t("settings.profile.avatar.background")}</div>
+          <div className="flex flex-wrap gap-2.5" role="radiogroup" aria-label={t("settings.profile.avatar.background")}>
             {AVATAR_BGS.map((c) => (
               <button key={c} role="radio" aria-checked={bg === c} aria-label={c} data-bg={c} onClick={() => onChange(emoji, c)} className={cn("av-swatch", bg === c && "is-on")} style={{ background: c }} />
             ))}
           </div>
         </div>
       </div>
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(40px,1fr))] gap-1" role="radiogroup" aria-label="Emoji">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(40px,1fr))] gap-1" role="radiogroup" aria-label={t("settings.profile.avatar.tabEmoji")}>
         {AVATAR_EMOJI.map((e) => {
           const on = picked && emoji === e;
           return (
@@ -141,8 +144,8 @@ export function EmojiPanel({ emoji, bg, picked, onChange }: { emoji: string; bg:
         })}
       </div>
       <div className="mt-3 flex gap-2">
-        <Input value={custom} onChange={(ev) => setCustom(ev.target.value)} placeholder="Or type or paste any emoji" aria-label="Custom emoji" className="h-10" />
-        <Button variant="outline" className="h-10" disabled={!typed || [...typed].length > 12} onClick={() => onChange(typed, bg)}>Use</Button>
+        <Input value={custom} onChange={(ev) => setCustom(ev.target.value)} placeholder={t("settings.profile.avatar.customEmojiPlaceholder")} aria-label={t("settings.profile.avatar.customEmojiAria")} className="h-10" />
+        <Button variant="outline" className="h-10" disabled={!typed || [...typed].length > 12} onClick={() => onChange(typed, bg)}>{t("settings.profile.avatar.useButton")}</Button>
       </div>
     </div>
   );
@@ -153,12 +156,12 @@ const MAX_PHOTO_BYTES = 20 * 1024 * 1024;
 /** Reads an image file into a draft that fills the crop circle. */
 export function readPhoto(file: File): Promise<PhotoDraft> {
   return new Promise((resolve, reject) => {
-    if (!/^image\//.test(file.type) && !/\.(png|jpe?g|gif|webp|avif|bmp|heic|heif)$/i.test(file.name)) return reject(new Error("Choose a picture: JPG, PNG, WebP, GIF or AVIF."));
-    if (file.size > MAX_PHOTO_BYTES) return reject(new Error("That picture is over 20 MB."));
+    if (!/^image\//.test(file.type) && !/\.(png|jpe?g|gif|webp|avif|bmp|heic|heif)$/i.test(file.name)) return reject(new Error(translate("settings.profile.photo.invalidFormat")));
+    if (file.size > MAX_PHOTO_BYTES) return reject(new Error(translate("settings.profile.photo.tooLarge")));
     const src = URL.createObjectURL(file);
     const im = new Image();
     im.onload = () => resolve({ src, w: im.naturalWidth, h: im.naturalHeight, base: CIRCLE / Math.min(im.naturalWidth, im.naturalHeight), zoom: 1.2, x: 0, y: 0 });
-    im.onerror = () => (URL.revokeObjectURL(src), reject(new Error("This browser can't open that picture. Try a JPG or PNG.")));
+    im.onerror = () => (URL.revokeObjectURL(src), reject(new Error(translate("settings.profile.photo.cannotOpen"))));
     im.src = src;
   });
 }
@@ -186,15 +189,16 @@ export async function savePhoto(d: PhotoDraft): Promise<Avatar> {
   const w = d.w * s;
   const h = d.h * s;
   ctx.drawImage(im, OUT / 2 - w / 2 + d.x * k, OUT / 2 - h / 2 + d.y * k, w, h);
-  const blob = await new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("Couldn't crop the picture."))), "image/webp", 0.9));
+  const blob = await new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error(translate("settings.profile.photo.cropFailed")))), "image/webp", 0.9));
   const ext = blob.type === "image/webp" ? "webp" : "png";
   const m = await api.uploadMedia(new File([blob], `avatar.${ext}`, { type: blob.type }));
-  if (m.kind !== "image") throw new Error("That file isn't a picture.");
+  if (m.kind !== "image") throw new Error(translate("settings.profile.photo.notPicture"));
   return { kind: "photo", media: m.file };
 }
 
 /** The photo tab: a drop zone, then the crop circle (drag to move, slider or wheel to zoom). */
 export function PhotoPanel({ draft, onDraft, saved, onRemove }: { draft: PhotoDraft | null; onDraft(d: PhotoDraft | null): void; saved: Avatar | null; onRemove(): void }) {
+  const { t } = useI18n();
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   const load = async (f: File | undefined) => {
@@ -222,7 +226,7 @@ export function PhotoPanel({ draft, onDraft, saved, onRemove }: { draft: PhotoDr
     el.addEventListener("wheel", h, { passive: false });
     return () => el.removeEventListener("wheel", h);
   }, [!!draft, onDraft]);
-  const file = <input ref={input} type="file" accept="image/*" hidden aria-label="Photo file" onChange={(e) => (void load(e.target.files?.[0]), (e.target.value = ""))} />;
+  const file = <input ref={input} type="file" accept="image/*" hidden aria-label={t("settings.profile.photo.fileAria")} onChange={(e) => (void load(e.target.files?.[0]), (e.target.value = ""))} />;
   if (!draft)
     return (
       <div className="flex flex-col items-center gap-3">
@@ -230,8 +234,8 @@ export function PhotoPanel({ draft, onDraft, saved, onRemove }: { draft: PhotoDr
         {saved?.kind === "photo" && (
           <div className="flex items-center gap-3 self-stretch rounded-2xl border px-3.5 py-3">
             <AvatarPic value={saved} size={48} />
-            <span className="min-w-0 flex-1 text-sm text-muted-foreground">Your photo now.</span>
-            <Button variant="ghost" size="sm" className="gap-1.5" onClick={onRemove}><ImageMinus className="size-4" /> Remove</Button>
+            <span className="min-w-0 flex-1 text-sm text-muted-foreground">{t("settings.profile.photo.currentPhoto")}</span>
+            <Button variant="ghost" size="sm" className="gap-1.5" onClick={onRemove}><ImageMinus className="size-4" /> {t("settings.common.remove")}</Button>
           </div>
         )}
         <button
@@ -244,8 +248,8 @@ export function PhotoPanel({ draft, onDraft, saved, onRemove }: { draft: PhotoDr
           className={cn("flex min-h-[200px] w-full flex-col items-center justify-center gap-2 rounded-[18px] sm:min-h-[318px] border-[1.5px] border-dashed border-foreground/20 px-5 py-7 text-center transition-colors hover:border-primary hover:bg-primary/[0.07]", over && "border-primary bg-primary/[0.07]")}
         >
           <Upload className="size-7 text-muted-foreground" strokeWidth={1.6} />
-          <b className="text-[15px] font-semibold">{saved?.kind === "photo" ? "Choose another picture" : "Drop a picture here"}</b>
-          <small className="text-[13px] text-muted-foreground">or click to choose one. JPG, PNG, WebP or GIF.<br />It's cropped to a circle and stays private until you save.</small>
+          <b className="text-[15px] font-semibold">{saved?.kind === "photo" ? t("settings.profile.photo.chooseAnother") : t("settings.profile.photo.dropHere")}</b>
+          <small className="whitespace-pre-line text-[13px] text-muted-foreground">{t("settings.profile.photo.dropHint")}</small>
         </button>
       </div>
     );
@@ -272,15 +276,15 @@ export function PhotoPanel({ draft, onDraft, saved, onRemove }: { draft: PhotoDr
         <img src={draft.src} alt="" draggable={false} className="pointer-events-none absolute top-1/2 left-1/2 max-w-none select-none" style={{ width: draft.w * s, height: draft.h * s, transform: `translate(calc(-50% + ${draft.x}px), calc(-50% + ${draft.y}px))` }} />
         <i aria-hidden className="av-crop-mask" />
       </div>
-      <small className="-mt-1 text-[12.5px] text-muted-foreground">Drag to move it</small>
+      <small className="-mt-1 text-[12.5px] text-muted-foreground">{t("settings.profile.photo.dragToMove")}</small>
       <label className="flex w-[260px] items-center gap-2.5 text-muted-foreground">
         <ZoomOut className="size-4 shrink-0" />
-        <input type="range" min={1} max={3} step={0.01} value={draft.zoom} aria-label="Zoom" className="min-w-0 flex-1 accent-[var(--primary)]" onChange={(e) => onDraft(clampDraft({ ...draft, zoom: Number(e.target.value) }))} />
+        <input type="range" min={1} max={3} step={0.01} value={draft.zoom} aria-label={t("settings.appearance.zoom.title")} className="min-w-0 flex-1 accent-[var(--primary)]" onChange={(e) => onDraft(clampDraft({ ...draft, zoom: Number(e.target.value) }))} />
         <ZoomIn className="size-4 shrink-0" />
       </label>
       <div className="flex gap-2">
-        <Button variant="ghost" size="sm" className="gap-1.5" onClick={() => input.current?.click()}><ImagePlus className="size-4" /> Choose another</Button>
-        <Button variant="ghost" size="sm" className="gap-1.5" onClick={() => onDraft(null)}><ImageMinus className="size-4" /> Remove photo</Button>
+        <Button variant="ghost" size="sm" className="gap-1.5" onClick={() => input.current?.click()}><ImagePlus className="size-4" /> {t("settings.profile.chooseAnother")}</Button>
+        <Button variant="ghost" size="sm" className="gap-1.5" onClick={() => onDraft(null)}><ImageMinus className="size-4" /> {t("settings.profile.photo.removePhoto")}</Button>
       </div>
     </div>
   );
@@ -289,7 +293,7 @@ export function PhotoPanel({ draft, onDraft, saved, onRemove }: { draft: PhotoDr
 /** Turns a pick into what's saved, cropping and storing a draft photo first. */
 export async function finishPick(pick: AvatarPick, draft: PhotoDraft | null): Promise<Avatar | null> {
   if (pick?.kind === "draft") {
-    if (!draft) throw new Error("Choose a picture first.");
+    if (!draft) throw new Error(translate("settings.profile.photo.chooseFirst"));
     return savePhoto(draft);
   }
   return pick;
@@ -298,7 +302,11 @@ export async function finishPick(pick: AvatarPick, draft: PhotoDraft | null): Pr
 // ---------------------------------------------------------------- the picture dialog (Settings → Account, the sidebar)
 
 type Tab = "chars" | "emoji" | "photo";
-const TABS: [Tab, string][] = [["chars", "Characters"], ["emoji", "Emoji"], ["photo", "Photo"]];
+const TABS: [Tab, string][] = [
+  ["chars", "settings.profile.avatar.tabCharacters"],
+  ["emoji", "settings.profile.avatar.tabEmoji"],
+  ["photo", "settings.profile.avatar.tabPhoto"],
+];
 const tabOf = (a: AvatarPick): Tab => (a?.kind === "emoji" ? "emoji" : a?.kind === "photo" || a?.kind === "draft" ? "photo" : "chars");
 
 /** Tabs with a pill that slides to the chosen one. `list` goes on the tab list (it may mount after the dialog opens). */
@@ -342,18 +350,19 @@ export function useEasedHeight() {
 
 /** Settings → Account: your picture, with Change picture. */
 export function PictureBlock({ name }: { name?: string | null }) {
+  const { t } = useI18n();
   const a = useAvatar();
   const letter = (name ?? localStorage.getItem("etude.shell.name") ?? "").trim().charAt(0).toUpperCase();
   return (
     <div data-settings-row data-avatar-block className="settings-block relative flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-[15px] first:rounded-t-[14px] last:rounded-b-[14px] sm:flex-nowrap sm:px-[18px]">
-      <button onClick={openAvatarDialog} aria-label="Change picture" className="shrink-0 rounded-full outline-ring transition-transform duration-150 hover:scale-105 focus-visible:outline-2 motion-reduce:transition-none">
+      <button onClick={openAvatarDialog} aria-label={t("settings.profile.changePicture")} className="shrink-0 rounded-full outline-ring transition-transform duration-150 hover:scale-105 focus-visible:outline-2 motion-reduce:transition-none">
         <AvatarPic value={a} size={64} initial={letter} />
       </button>
       <div className="min-w-0 flex-1 basis-[10rem]">
-        <div data-settings-title className="text-[14.5px] font-semibold text-foreground">Your picture</div>
-        <div className="mt-[3px] text-[13px] leading-[1.45] text-pretty text-muted-foreground">Shows next to your name in the sidebar.</div>
+        <div data-settings-title className="text-[14.5px] font-semibold text-foreground">{t("settings.profile.yourPicture")}</div>
+        <div className="mt-[3px] text-[13px] leading-[1.45] text-pretty text-muted-foreground">{t("settings.profile.pictureBlockHint")}</div>
       </div>
-      <Button variant="outline" size="sm" className="phone:h-10 max-sm:ml-20 h-8" onClick={openAvatarDialog} data-avatar-change>Change picture</Button>
+      <Button variant="outline" size="sm" className="phone:h-10 max-sm:ml-20 h-8" onClick={openAvatarDialog} data-avatar-change>{t("settings.profile.changePicture")}</Button>
     </div>
   );
 }
@@ -370,6 +379,7 @@ export function AvatarDialogHost({ initial }: { initial?: string }) {
 }
 
 export function AvatarDialog({ open, onOpenChange, initial }: { open: boolean; onOpenChange(o: boolean): void; initial?: string }) {
+  const { t } = useI18n();
   const saved = useAvatar();
   const savedName = useMyName();
   const [name, setName] = useState(savedName);
@@ -421,10 +431,10 @@ export function AvatarDialog({ open, onOpenChange, initial }: { open: boolean; o
     try {
       const a = await finishPick(pick, draft);
       await saveProfile(a, name);
-      toast.success("Saved");
+      toast.success(t("settings.common.saved"));
       onOpenChange(false);
     } catch (e) {
-      toast.error("Couldn't save the picture", { description: (e as Error).message });
+      toast.error(t("settings.profile.avatar.saveFailed"), { description: (e as Error).message });
     } finally {
       setBusy(false);
     }
@@ -442,7 +452,7 @@ export function AvatarDialog({ open, onOpenChange, initial }: { open: boolean; o
             <AvatarPic value={pick} size={big} initial={letter} draft={draft} />
           </span>
           <div className="min-w-0 flex-1">
-            <DialogTitle className="sr-only">Your picture and name</DialogTitle>
+            <DialogTitle className="sr-only">{t("settings.profile.avatar.dialogTitle")}</DialogTitle>
             {editing ? (
               <input
                 ref={nameInput}
@@ -453,26 +463,26 @@ export function AvatarDialog({ open, onOpenChange, initial }: { open: boolean; o
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === "Escape") (e.preventDefault(), e.stopPropagation(), e.key === "Escape" && setName(savedName), setEditing(false));
                 }}
-                placeholder={fallbackName || "Your name"}
-                aria-label="Your name"
+                placeholder={fallbackName || t("settings.profile.yourName")}
+                aria-label={t("settings.profile.yourName")}
                 data-avatar-name-input
                 className="-mx-1.5 w-full rounded-lg border-0 bg-muted px-1.5 py-0.5 text-[21px] font-semibold tracking-[-0.01em] text-foreground outline-none ring-2 ring-primary/60 placeholder:text-muted-foreground/60"
               />
             ) : (
               <button type="button" onClick={startEdit} data-avatar-name className="group -mx-1.5 flex max-w-full items-center gap-2 rounded-lg px-1.5 py-0.5 text-left outline-ring transition-colors hover:bg-muted focus-visible:outline-2">
-                <span className={cn("truncate text-[21px] font-semibold tracking-[-0.01em]", !shown && "text-muted-foreground")}>{shown || "Add your name"}</span>
+                <span className={cn("truncate text-[21px] font-semibold tracking-[-0.01em]", !shown && "text-muted-foreground")}>{shown || t("settings.profile.addYourName")}</span>
                 <Pencil className="size-4 shrink-0 text-muted-foreground opacity-80 transition-opacity group-hover:opacity-100" />
               </button>
             )}
-            <DialogDescription className="mt-1 text-[13.5px]">Your picture and name show in the sidebar.</DialogDescription>
+            <DialogDescription className="mt-1 text-[13.5px]">{t("settings.profile.avatar.dialogDescription")}</DialogDescription>
           </div>
         </div>
         <div className="px-5 pb-3.5 sm:px-6">
-          <div ref={tabs.list} role="tablist" aria-label="Kind of picture" className="relative flex gap-0.5 rounded-xl bg-muted p-[3px]">
+          <div ref={tabs.list} role="tablist" aria-label={t("settings.profile.avatar.kindAria")} className="relative flex gap-0.5 rounded-xl bg-muted p-[3px]">
             {tabs.pill && <span aria-hidden className="icon-tab-pill absolute top-[3px] bottom-[3px] left-0 rounded-[9px] bg-background shadow-[0_1px_2px_rgb(0_0_0/0.08),0_0_0_1px_var(--border)] dark:bg-input dark:shadow-none" style={{ width: tabs.pill.w, transform: `translateX(${tabs.pill.x}px)` }} />}
-            {TABS.map(([k, label]) => (
+            {TABS.map(([k, labelKey]) => (
               <button key={k} ref={tabs.ref(k)} role="tab" aria-selected={tab === k} data-tab={k} onClick={() => go(k)} className={cn("relative h-[34px] flex-1 rounded-[9px] px-2 text-[13.5px] font-medium whitespace-nowrap transition-colors duration-200", tab === k ? "text-foreground" : "text-muted-foreground hover:text-foreground", !tabs.pill && tab === k && "bg-background")}>
-                {label}
+                {t(labelKey)}
               </button>
             ))}
           </div>
@@ -487,10 +497,10 @@ export function AvatarDialog({ open, onOpenChange, initial }: { open: boolean; o
           </div>
         </div>
         <div className="flex items-center gap-2 border-t px-5 py-3.5 sm:px-6">
-          <Button variant="ghost" className="-ml-3" data-avatar-initial onClick={() => choose(null)} disabled={busy}>Use my initial</Button>
+          <Button variant="ghost" className="-ml-3" data-avatar-initial onClick={() => choose(null)} disabled={busy}>{t("settings.profile.avatar.useInitial")}</Button>
           <span className="flex-1" />
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>Cancel</Button>
-          <Button onClick={save} disabled={busy || unchanged} data-avatar-save>{busy ? "Saving…" : "Save"}</Button>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>{t("settings.common.cancel")}</Button>
+          <Button onClick={save} disabled={busy || unchanged} data-avatar-save>{busy ? t("settings.common.saving") : t("settings.common.save")}</Button>
         </div>
       </DialogContent>
     </Dialog>

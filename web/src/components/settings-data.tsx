@@ -7,7 +7,8 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { api } from "@/lib/api";
 import { etudeDownload } from "@/lib/local-url";
 import { localCore, serverless } from "@/lib/native";
-import { Block, CopyValue, Section } from "@/components/settings-ui";
+import { Block, CopyValue, Section, rich } from "@/components/settings-ui";
+import { fmtNumber, useI18n } from "@/lib/i18n";
 
 type Counts = { created: number; updated: number; unchanged: number };
 interface ImportReport {
@@ -22,6 +23,7 @@ interface ImportReport {
 }
 
 export function DataSection({ dbPath, mediaDir }: { dbPath: string; mediaDir: string }) {
+  const { t } = useI18n();
   const [reports, setReports] = useState<ImportReport[]>([]);
   const [busy, setBusy] = useState(false);
 
@@ -41,7 +43,7 @@ export function DataSection({ dbPath, mediaDir }: { dbPath: string; mediaDir: st
           try {
             pack = JSON.parse(await f.text());
           } catch (e) {
-            throw new Error(`not valid JSON: ${(e as Error).message}`);
+            throw new Error(t("settings.data.invalidJson", { error: (e as Error).message }));
           }
           const r = await api.importPack(pack);
           out.push({ file: f.name, ok: true, items: r.items, types: r.types, decks: r.decks, presets: r.presets, tags: r.tags });
@@ -60,31 +62,27 @@ export function DataSection({ dbPath, mediaDir }: { dbPath: string; mediaDir: st
   return (
     <Section
       id="data"
-      title="Data"
-      description={
-        serverless()
-          ? "The collection lives in this browser, on this device: cards, review history and the media you add. Clearing this site's data in the browser deletes it, so keep a backup or turn on Sync."
-          : "The collection lives in a SQLite file. Pasted images, audio, video, imported media and drawings are copied into Etude's own media folder next to it."
-      }
+      title={t("settings.data.title")}
+      description={serverless() ? t("settings.data.descriptionServerless") : t("settings.data.descriptionLocal")}
     >
       {serverless() ? (
         <BrowserBackup />
       ) : (
         <Block>
           <div className="grid gap-4">
-            <CopyValue label="Database" value={dbPath} />
-            <CopyValue label="Media folder" value={mediaDir} />
-            <p className="text-sm text-muted-foreground">Paste media files or local file paths into a card field to copy them here. Cards keep working when the originals are moved or deleted. Back up this folder together with the database.</p>
+            <CopyValue label={t("settings.data.database")} value={dbPath} />
+            <CopyValue label={t("settings.data.mediaFolder")} value={mediaDir} />
+            <p className="text-sm text-muted-foreground">{t("settings.data.mediaFolderHint")}</p>
           </div>
         </Block>
       )}
       <Block
-        title="Import packs"
-        description="Add or update decks, types and items from pack files. Items are matched by id, so importing an edited pack again updates it and keeps review history."
+        title={t("settings.data.import.title")}
+        description={t("settings.data.import.description")}
         stackAside
         aside={
           <Button variant="outline" size="sm" className="phone:h-10 gap-1.5 h-8" onClick={pick} disabled={busy}>
-            {busy ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}Choose files
+            {busy ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}{t("settings.data.import.chooseFiles")}
           </Button>
         }
       >
@@ -97,13 +95,19 @@ export function DataSection({ dbPath, mediaDir }: { dbPath: string; mediaDir: st
                   <div className="break-all font-medium">{r.file}</div>
                   {r.ok && r.items ? (
                     <div className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                      Items: <span className="tabular text-foreground/90">{r.items.created}</span> new, <span className="tabular text-foreground/90">{r.items.updated}</span> updated,{" "}
-                      <span className="tabular text-foreground/90">{r.items.unchanged}</span> unchanged
-                      {r.types && r.types.created + r.types.updated > 0 && (
-                        <> · Types: {r.types.created} new, {r.types.updated} updated</>
+                      {rich(
+                        t("settings.data.import.itemsSummary", {
+                          created: fmtNumber(r.items.created),
+                          updated: fmtNumber(r.items.updated),
+                          unchanged: fmtNumber(r.items.unchanged),
+                        }),
+                        { n: (c) => <span className="tabular text-foreground/90">{c}</span> },
                       )}
-                      {!!r.decks && <> · {r.decks} {r.decks === 1 ? "deck" : "decks"}</>}
-                      {!!r.presets && <> · {r.presets} {r.presets === 1 ? "preset" : "presets"}</>}
+                      {r.types && r.types.created + r.types.updated > 0 && (
+                        t("settings.data.import.typesSummary", { created: fmtNumber(r.types.created), updated: fmtNumber(r.types.updated) })
+                      )}
+                      {!!r.decks && t("settings.data.import.decksSummary", { count: r.decks, n: fmtNumber(r.decks) })}
+                      {!!r.presets && t("settings.data.import.presetsSummary", { count: r.presets, n: fmtNumber(r.presets) })}
                     </div>
                   ) : (
                     <pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap break-words font-mono text-xs text-destructive">{r.error}</pre>
@@ -115,13 +119,13 @@ export function DataSection({ dbPath, mediaDir }: { dbPath: string; mediaDir: st
         )}
       </Block>
       <Block
-        title="Export"
-        description={`One pack with every item, plus the decks, presets, custom card types and tag notes they use. Review history and scheduling are not in packs; ${serverless() ? "a backup keeps them" : "back up the database file to keep them"}.`}
+        title={t("settings.data.export.title")}
+        description={serverless() ? t("settings.data.export.descriptionServerless") : t("settings.data.export.descriptionLocal")}
         stackAside
         aside={
           <Button asChild variant="outline" size="sm" className="phone:h-10 gap-1.5 h-8">
             <a href={api.exportUrl({})} download={`etude-${stamp}.pack.json`} onClick={etudeDownload}>
-              <Download className="size-4" />Export pack
+              <Download className="size-4" />{t("settings.data.export.button")}
             </a>
           </Button>
         }
@@ -132,6 +136,7 @@ export function DataSection({ dbPath, mediaDir }: { dbPath: string; mediaDir: st
 
 /** The browser edition's backup: the whole collection (database and media) as one zip, and back. */
 function BrowserBackup() {
+  const { t } = useI18n();
   const [busy, setBusy] = useState<"backup" | "restore" | null>(null);
   const core = localCore();
 
@@ -150,7 +155,7 @@ function BrowserBackup() {
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
     } catch (e) {
-      toast.error(`Couldn't make the backup: ${(e as Error).message}`);
+      toast.error(t("settings.data.backup.failed", { error: (e as Error).message }));
     } finally {
       setBusy(null);
     }
@@ -178,16 +183,16 @@ function BrowserBackup() {
 
   return (
     <Block
-      title="Backup"
-      description="One file with the whole collection: cards, review history, settings and media. API keys stay out. Restore it here or in another browser."
+      title={t("settings.data.backup.title")}
+      description={t("settings.data.backup.description")}
       stackAside
       aside={
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" className="phone:h-10 gap-1.5 h-8" onClick={download} disabled={!!busy}>
-            {busy === "backup" ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />}Download backup
+            {busy === "backup" ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />}{t("settings.data.backup.download")}
           </Button>
           <Button variant="outline" size="sm" className="phone:h-10 gap-1.5 h-8" onClick={pickBackup} disabled={!!busy}>
-            {busy === "restore" ? <Loader2 className="size-4 animate-spin" /> : <ArchiveRestore className="size-4" />}Restore
+            {busy === "restore" ? <Loader2 className="size-4 animate-spin" /> : <ArchiveRestore className="size-4" />}{t("settings.data.backup.restore")}
           </Button>
         </div>
       }
@@ -195,14 +200,14 @@ function BrowserBackup() {
       <AlertDialog open={!!pending} onOpenChange={(open) => !open && setPending(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Restore {pending?.name}?</AlertDialogTitle>
+            <AlertDialogTitle>{t("settings.data.backup.restoreTitle", { name: pending?.name ?? "" })}</AlertDialogTitle>
             <AlertDialogDescription>
-              Everything in this browser is replaced by the backup: cards, review history, settings and media. If Sync is on here, set it up again afterwards. This can't be undone, so download a backup of what's here first if you might want it.
+              {t("settings.data.backup.restoreDescription")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={() => pending && void restore(pending)}>Replace and restore</AlertDialogAction>
+            <AlertDialogCancel>{t("settings.common.cancel")}</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={() => pending && void restore(pending)}>{t("settings.data.backup.restoreConfirm")}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

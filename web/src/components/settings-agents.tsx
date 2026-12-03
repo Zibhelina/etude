@@ -15,7 +15,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Switch } from "@/components/ui/switch";
-import { Block, Card, Field, GroupLabel, REVEAL_EVENT } from "@/components/settings-ui";
+import { Block, Card, Field, GroupLabel, REVEAL_EVENT, rich } from "@/components/settings-ui";
+import { t as translate, useI18n } from "@/lib/i18n";
 import { AgentAvatar } from "@/components/agent-avatar";
 import { ModelPicker } from "@/components/agent-panel";
 import { PhotoPanel, readPhoto, savePhoto, type PhotoDraft } from "@/components/avatar";
@@ -52,26 +53,21 @@ type Hermes = { installed: boolean; available: boolean; profiles: string[]; pres
 type Provider = "chatgpt" | "openrouter" | "custom";
 type Seg = "harness" | Provider;
 
-const SEGS: { id: Seg; label: string }[] = [
-  { id: "harness", label: "Harness" },
+const SEGS: { id: Seg; label?: string; labelKey?: string }[] = [
+  { id: "harness", labelKey: "settings.agents.brain.harness" },
   { id: "chatgpt", label: "ChatGPT" },
   { id: "openrouter", label: "OpenRouter" },
-  { id: "custom", label: "Custom" },
+  { id: "custom", labelKey: "settings.agents.brain.custom" },
 ];
-const PROVIDER_LABEL: Record<Provider, string> = {
-  chatgpt: "ChatGPT",
-  openrouter: "OpenRouter",
-  custom: "a custom endpoint",
-};
 const HARNESS_LIST = HARNESS_PRESETS.map((id) => ACP_PRESETS.find((p) => p.id === id)!);
 const HERMES_URL = "https://hermes-agent.nousresearch.com/";
 
-const EFFORTS: { value: BrainEffort; label: string }[] = [
-  { value: "low", label: "Low (fastest useful)" },
-  { value: "minimal", label: "Minimal" },
-  { value: "medium", label: "Medium" },
-  { value: "high", label: "High (slowest)" },
-  { value: "default", label: "The model's default" },
+const EFFORTS: { value: BrainEffort; labelKey: string }[] = [
+  { value: "low", labelKey: "settings.agents.effort.low" },
+  { value: "minimal", labelKey: "settings.agents.effort.minimal" },
+  { value: "medium", labelKey: "settings.agents.effort.medium" },
+  { value: "high", labelKey: "settings.agents.effort.high" },
+  { value: "default", labelKey: "settings.agents.effort.default" },
 ];
 
 /** Shell-like words: spaces split, quotes keep a phrase together. */
@@ -131,14 +127,15 @@ function segOf(pick: BrainPick, models: Models | null): Seg {
 
 function brainWords(pick: BrainPick, models: Models | null): string {
   if (pick.kind === "hermes") return `Hermes · ${pick.profile}`;
-  if (pick.kind === "agent") return ACP_PRESETS.find((p) => p.id === pick.preset)?.label ?? "a harness";
+  if (pick.kind === "agent") return ACP_PRESETS.find((p) => p.id === pick.preset)?.label ?? translate("settings.agents.brain.aHarness");
   const ref = pick.model ?? models?.default ?? null;
   for (const g of models?.groups ?? []) for (const m of g.models) if (m.ref === ref) return m.name;
-  return ref ? ref.replace(/^[a-z]+:/, "") : "the default model";
+  return ref ? ref.replace(/^[a-z]+:/, "") : translate("settings.agents.brain.defaultModel");
 }
 
 /** The Ask part of Settings → AI: the agents, then the providers their models run on. */
 export function AskSettings({ saved }: { saved: SettingsResponse }) {
+  const { t } = useI18n();
   const { profiles, default: def } = useAgentProfiles();
   const [models, setModels] = useState<Models | null>(null);
   const [hermes, setHermes] = useState<Hermes | null>(null);
@@ -150,8 +147,8 @@ export function AskSettings({ saved }: { saved: SettingsResponse }) {
   }, []);
   return (
     <>
-      <div id="ai-agents" className="scroll-mt-24" data-agents-section data-settings-title aria-label="Agents">
-        <GroupLabel>Agents</GroupLabel>
+      <div id="ai-agents" className="scroll-mt-24" data-agents-section data-settings-title aria-label={t("settings.agents.title")}>
+        <GroupLabel>{t("settings.agents.title")}</GroupLabel>
         <div className="flex flex-col gap-4">
           {profiles.map((p) => (
             <AgentCard key={p.id} p={p} isDefault={p.id === def} models={models} hermes={hermes} />
@@ -162,15 +159,15 @@ export function AskSettings({ saved }: { saved: SettingsResponse }) {
             <div>
               <Button size="sm" variant="outline" className="phone:h-10 h-9 gap-1.5 rounded-lg" onClick={() => setAdding(true)} data-agent-new>
                 <Plus className="size-3.5" />
-                New agent
+                {t("settings.agents.newButton")}
               </Button>
             </div>
           )}
         </div>
-        <p className="mt-2.5 px-0.5 text-[13px] leading-relaxed text-muted-foreground">The default agent sits in the corner and starts new chats. In a chat, tap its name to talk to someone else.</p>
+        <p className="mt-2.5 px-0.5 text-[13px] leading-relaxed text-muted-foreground">{t("settings.agents.footnote")}</p>
       </div>
-      <div id="ai-providers" className="scroll-mt-24" data-settings-title aria-label="Providers">
-        <GroupLabel>Providers</GroupLabel>
+      <div id="ai-providers" className="scroll-mt-24" data-settings-title aria-label={t("settings.agents.providers.title")}>
+        <GroupLabel>{t("settings.agents.providers.title")}</GroupLabel>
         <ProvidersCard saved={saved} models={models} onChanged={() => void loadModels(true)} />
       </div>
     </>
@@ -183,13 +180,14 @@ async function run(fn: () => Promise<unknown>, done?: string) {
     if (done) toast.success(done);
     return true;
   } catch (e) {
-    toast.error("Couldn't save", { description: (e as Error).message });
+    toast.error(translate("settings.common.couldNotSave"), { description: (e as Error).message });
     return false;
   }
 }
 
 /** One agent's space: header (picture, name, default, menu), brain, personality, look. */
 function AgentCard({ p, isDefault, models, hermes }: { p: ProfileView; isDefault: boolean; models: Models | null; hermes: Hermes | null }) {
+  const { t } = useI18n();
   const minimi = p.id === MINIMI_PROFILE_ID;
   const pick = useMemo(() => pickOf(p), [p]);
   const external = pick.kind !== "model";
@@ -215,8 +213,8 @@ function AgentCard({ p, isDefault, models, hermes }: { p: ProfileView; isDefault
             className="flex w-full items-center gap-2 rounded-b-[14px] px-4 py-3 text-left text-[13.5px] outline-ring transition-colors hover:bg-accent/40 focus-visible:outline-2 sm:px-5"
             data-agent-look-toggle
           >
-            <span className="font-medium text-foreground">Look</span>
-            <span className="min-w-0 flex-1 truncate text-muted-foreground">· picture, body, animation, banner</span>
+            <span className="font-medium text-foreground">{t("settings.agents.look.toggleTitle")}</span>
+            <span className="min-w-0 flex-1 truncate text-muted-foreground">{t("settings.agents.look.toggleSubtitle")}</span>
             <ChevronRight className={cn("size-4 shrink-0 text-muted-foreground transition-transform", lookOpen && "rotate-90")} />
           </button>
           {lookOpen && <LookEditor p={p} />}
@@ -227,20 +225,21 @@ function AgentCard({ p, isDefault, models, hermes }: { p: ProfileView; isDefault
 }
 
 function CardHeader({ p, isDefault, minimi }: { p: ProfileView; isDefault: boolean; minimi: boolean }) {
+  const { t } = useI18n();
   const [name, setName] = useState(p.name);
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => setName(p.name), [p.name]);
   const commit = () => {
     const n = name.trim();
     if (!n) return setName(p.name);
-    if (n !== p.name) void run(() => profilesApi.edit(p.id, { name: n }), "Renamed");
+    if (n !== p.name) void run(() => profilesApi.edit(p.id, { name: n }), t("settings.agents.renamedToast"));
   };
   return (
     <div className="flex items-center gap-3 px-4 py-3.5 sm:px-5">
       <AgentAvatar profile={p} size={40} className={cn(!p.available && "opacity-60")} />
       <input
         ref={input}
-        aria-label={`Name of ${p.name}`}
+        aria-label={t("settings.agents.nameAria", { name: p.name })}
         value={name}
         maxLength={PROFILE_NAME_MAX}
         onChange={(e) => setName(e.target.value)}
@@ -257,43 +256,43 @@ function CardHeader({ p, isDefault, minimi }: { p: ProfileView; isDefault: boole
       />
       {isDefault ? (
         <span className="shrink-0 rounded-full border border-border px-2 py-0.5 text-[11.5px] font-medium text-muted-foreground" data-agent-default>
-          Default
+          {t("settings.agents.defaultBadge")}
         </span>
       ) : (
         <Button
           size="sm"
           variant="ghost"
           className="hidden h-8 shrink-0 gap-1.5 px-2 text-[13px] text-muted-foreground hover:text-foreground @[26rem]/agent:inline-flex"
-          onClick={() => void run(() => profilesApi.setDefault(p.id), `${p.name} is the default now`)}
+          onClick={() => void run(() => profilesApi.setDefault(p.id), t("settings.agents.defaultSetToast", { name: p.name }))}
           data-agent-make-default
         >
           <Star className="size-3.5" />
-          Make default
+          {t("settings.agents.makeDefault")}
         </Button>
       )}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button size="icon" variant="ghost" className="size-8 shrink-0" aria-label={`More for ${p.name}`} data-agent-menu>
+          <Button size="icon" variant="ghost" className="size-8 shrink-0" aria-label={t("settings.agents.moreAria", { name: p.name })} data-agent-menu>
             <Ellipsis className="size-4" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-44">
           {!isDefault && (
-            <DropdownMenuItem onSelect={() => void run(() => profilesApi.setDefault(p.id), `${p.name} is the default now`)}>
+            <DropdownMenuItem onSelect={() => void run(() => profilesApi.setDefault(p.id), t("settings.agents.defaultSetToast", { name: p.name }))}>
               <Star />
-              Make default
+              {t("settings.agents.makeDefault")}
             </DropdownMenuItem>
           )}
-          <DropdownMenuItem onSelect={() => void run(() => profilesApi.duplicate(p.id), "Copied")}>
+          <DropdownMenuItem onSelect={() => void run(() => profilesApi.duplicate(p.id), t("settings.common.copied"))}>
             <Copy />
-            Duplicate
+            {t("settings.agents.duplicate")}
           </DropdownMenuItem>
           {!minimi && (
             <>
               <DropdownMenuSeparator />
-              <DropdownMenuItem variant="destructive" onSelect={() => void run(() => profilesApi.remove(p.id), `${p.name} removed`)}>
+              <DropdownMenuItem variant="destructive" onSelect={() => void run(() => profilesApi.remove(p.id), t("settings.agents.removedToast", { name: p.name }))}>
                 <Trash2 />
-                Delete
+                {t("settings.common.delete")}
               </DropdownMenuItem>
             </>
           )}
@@ -326,6 +325,7 @@ function BrainEditor({
   hermes: Hermes | null;
   unavailable?: { setupHere?: () => void };
 }) {
+  const { t } = useI18n();
   const [seg, setSeg] = useState<Seg>(() => segOf(pick, models));
   // What each choice was last, so going Harness → OpenRouter → Harness comes back to the same setup.
   const last = useRef<Partial<Record<Seg, BrainPick>>>({});
@@ -362,24 +362,24 @@ function BrainEditor({
     <div className="flex flex-col gap-3" data-agent-brain={seg}>
       {/* Segments when the card has room for all four on one line, else a select (phones, a narrow settings column). */}
       <div className="flex items-center gap-3">
-        <span className="hidden w-24 shrink-0 text-xs font-medium text-muted-foreground @[38rem]/agent:block">Brain</span>
-        <ToggleGroup type="single" variant="outline" value={seg} onValueChange={(v) => v && choose(v as Seg)} aria-label="Brain" className="hidden @[38rem]/agent:flex">
+        <span className="hidden w-24 shrink-0 text-xs font-medium text-muted-foreground @[38rem]/agent:block">{t("settings.agents.brain.label")}</span>
+        <ToggleGroup type="single" variant="outline" value={seg} onValueChange={(v) => v && choose(v as Seg)} aria-label={t("settings.agents.brain.label")} className="hidden @[38rem]/agent:flex">
           {SEGS.map((s) => (
             <ToggleGroupItem key={s.id} value={s.id} className="h-8 px-3 text-[13px]" data-brain-seg={s.id}>
-              {s.label}
+              {s.labelKey ? t(s.labelKey) : s.label}
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
         <div className="w-full @[38rem]/agent:hidden">
-          <Field label="Brain">
+          <Field label={t("settings.agents.brain.label")}>
             <Select value={seg} onValueChange={(v) => choose(v as Seg)}>
-              <SelectTrigger className="phone:h-10 h-9 w-full" aria-label="Brain" data-brain-select>
+              <SelectTrigger className="phone:h-10 h-9 w-full" aria-label={t("settings.agents.brain.label")} data-brain-select>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 {SEGS.map((s) => (
                   <SelectItem key={s.id} value={s.id}>
-                    {s.label}
+                    {s.labelKey ? t(s.labelKey) : s.label}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -390,10 +390,10 @@ function BrainEditor({
       <div className="flex flex-col gap-2 @[38rem]/agent:pl-[108px]">
         {unavailable && seg === "harness" ? (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px] text-muted-foreground" data-agent-elsewhere>
-            <span>Runs on the computer where it's set up.</span>
+            <span>{t("settings.agents.brain.runsElsewhere")}</span>
             {unavailable.setupHere && (
               <Button size="sm" variant="outline" className="h-8 rounded-lg" onClick={unavailable.setupHere}>
-                Set it up here
+                {t("settings.agents.brain.setupHere")}
               </Button>
             )}
           </div>
@@ -425,6 +425,7 @@ function HarnessBrain({
   hermes: Hermes | null;
   onPick(p: BrainPick): void;
 }) {
+  const { t } = useI18n();
   const savedBrain = profile?.brain.kind === "external" ? profile.brain : null;
   const canMulti = !serverless() && !!savedBrain;
   const primaryVia: ExternalVia | null =
@@ -472,13 +473,13 @@ function HarnessBrain({
     }
     void run(
       () => profilesApi.toggleHarness(profile.id, id, on, id === "hermes" ? hermesProf || "default" : undefined),
-      on ? `${profile.name} can run in ${label}` : `Removed ${label}`,
+      on ? t("settings.agents.harness.enabledToast", { name: profile.name, harness: label }) : t("settings.agents.harness.removedToast", { harness: label }),
     );
   };
 
   const setDefault = (id: HarnessPresetId, label: string) => {
     if (!profile) return;
-    void run(() => profilesApi.setDefaultHarness(profile.id, id, id === "hermes" ? hermesProf || "default" : undefined), `${profile.name} starts in ${label}`);
+    void run(() => profilesApi.setDefaultHarness(profile.id, id, id === "hermes" ? hermesProf || "default" : undefined), t("settings.agents.harness.startsInToast", { name: profile.name, harness: label }));
   };
 
   const changeHermesProfile = (nextProf: string) => {
@@ -506,7 +507,7 @@ function HarnessBrain({
     }
   };
 
-  const defaultLabel = HARNESS_LIST.find((h) => h.id === primaryVia)?.label ?? (primaryVia === "custom" ? "Custom command" : null);
+  const defaultLabel = HARNESS_LIST.find((h) => h.id === primaryVia)?.label ?? (primaryVia === "custom" ? t("settings.agents.harness.customCommandShort") : null);
 
   return (
     <div className="flex flex-col gap-2.5" data-agent-harnesses>
@@ -521,14 +522,14 @@ function HarnessBrain({
             <div key={id} className="flex flex-col gap-1.5 px-3 py-2.5" data-harness-row={id}>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                 <label className={cn("flex items-center gap-2.5 text-[13.5px] font-medium", lockedOn ? "cursor-default" : "cursor-pointer", on ? "text-foreground" : "text-muted-foreground")} data-harness-toggle={id}>
-                  <Switch checked={on} disabled={lockedOn} onCheckedChange={(v) => toggle(id, h.label, v)} aria-label={`Run ${name || "agent"} in ${h.label}`} />
+                  <Switch checked={on} disabled={lockedOn} onCheckedChange={(v) => toggle(id, h.label, v)} aria-label={t("settings.agents.harness.runInAria", { name: name || t("settings.agents.harness.agentFallback"), harness: h.label })} />
                   <span>{h.label}</span>
                 </label>
                 {id === "hermes" && on && (
                   hermesOptions.length ? (
                     <Select value={hermesProf || undefined} onValueChange={changeHermesProfile}>
-                      <SelectTrigger className="h-7 w-40 text-xs" aria-label="Hermes profile" data-hermes-profile>
-                        <SelectValue placeholder="Pick a profile" />
+                      <SelectTrigger className="h-7 w-40 text-xs" aria-label={t("settings.agents.harness.hermesProfileAria")} data-hermes-profile>
+                        <SelectValue placeholder={t("settings.agents.harness.pickProfile")} />
                       </SelectTrigger>
                       <SelectContent className="max-h-72">
                         {hermesOptions.map((x) => (
@@ -538,7 +539,7 @@ function HarnessBrain({
                     </Select>
                   ) : (
                     <Input
-                      aria-label="Hermes profile"
+                      aria-label={t("settings.agents.harness.hermesProfileAria")}
                       value={hermesProf}
                       placeholder="default"
                       className="h-7 w-40 font-mono text-xs"
@@ -552,7 +553,7 @@ function HarnessBrain({
                 <div className="ml-auto flex items-center gap-2">
                   {isDefault && (
                     <span className="rounded-full border border-border px-2 py-0.5 text-[11px] font-medium text-muted-foreground" data-harness-default={id}>
-                      Default
+                      {t("settings.agents.defaultBadge")}
                     </span>
                   )}
                   {canMulti && on && !isDefault && (
@@ -562,7 +563,7 @@ function HarnessBrain({
                       className="rounded-md px-2 py-0.5 text-[11.5px] text-muted-foreground outline-ring transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2"
                       data-harness-make-default={id}
                     >
-                      Make default
+                      {t("settings.agents.makeDefault")}
                     </button>
                   )}
                 </div>
@@ -571,18 +572,18 @@ function HarnessBrain({
                 <p className="pl-10 text-[12px] leading-relaxed text-amber-500/90" data-harness-missing={id}>
                   {id === "hermes" ? (
                     <>
-                      Hermes isn't installed on this computer.{" "}
+                      {t("settings.agents.harness.hermesNotInstalled")}{" "}
                       <a href={HERMES_URL} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 text-foreground underline-offset-4 hover:underline">
-                        Get Hermes
+                        {t("settings.agents.harness.getHermes")}
                         <ExternalLink className="size-3" />
                       </a>
                     </>
                   ) : h.needs ? (
-                    <>
-                      Needs its ACP adapter on this computer: <code className="inline-block font-mono text-foreground">{h.needs}</code>.
-                    </>
+                    rich(t("settings.agents.harness.needsAdapter", { cmd: h.needs }), {
+                      code: (c) => <code className="inline-block font-mono text-foreground">{c}</code>,
+                    })
                   ) : (
-                    <>{h.label} isn't installed on this computer yet.</>
+                    t("settings.agents.harness.notInstalled", { harness: h.label })
                   )}
                 </p>
               )}
@@ -592,15 +593,15 @@ function HarnessBrain({
       </div>
 
       {hermes && !hermes.available ? (
-        <p className="text-[12.5px] text-muted-foreground">Harnesses run on a computer: set them up in the desktop app there, and the agent shows up here too.</p>
+        <p className="text-[12.5px] text-muted-foreground">{t("settings.agents.harness.desktopNote")}</p>
       ) : (
         <p className="text-[12.5px] leading-relaxed text-muted-foreground">
           {enabledCount > 1 && defaultLabel ? (
-            <>New chats start in {defaultLabel}. Switch between enabled harnesses right in the chat box.</>
+            t("settings.agents.harness.multiHint", { harness: defaultLabel })
           ) : (
-            <>
-              Runs on this computer with your account's access, and gets this collection through <code className="font-mono text-foreground/85">etude mcp</code>.
-            </>
+            rich(t("settings.agents.harness.localAccessHint"), {
+              code: (c) => <code className="font-mono text-foreground/85">{c}</code>,
+            })
           )}
         </p>
       )}
@@ -612,13 +613,13 @@ function HarnessBrain({
           aria-expanded={customOpen}
           onClick={() => setCustomOpen((o) => !o)}
         >
-          Custom command &amp; environment
+          {t("settings.agents.harness.customToggle")}
         </button>
         {customOpen && (
           <div className="mt-2 flex flex-col gap-2.5">
-            <Field label="Custom ACP command" hint="Optional: replace the harness with any program that speaks ACP on stdin and stdout.">
+            <Field label={t("settings.agents.harness.customCommandLabel")} hint={t("settings.agents.harness.customCommandHint")}>
               <Input
-                aria-label="Command"
+                aria-label={t("settings.agents.harness.commandAria")}
                 value={line}
                 placeholder="my-agent --acp"
                 spellCheck={false}
@@ -629,11 +630,11 @@ function HarnessBrain({
                 data-agent-command
               />
             </Field>
-            <Field label="Environment" hint="NAME=value pairs, for this agent's program only.">
+            <Field label={t("settings.agents.harness.envLabel")} hint={t("settings.agents.harness.envHint")}>
               <Input
-                aria-label="Environment"
+                aria-label={t("settings.agents.harness.envLabel")}
                 value={env}
-                placeholder="NAME=value …"
+                placeholder={t("settings.agents.harness.envPlaceholder")}
                 spellCheck={false}
                 className="phone:h-10 h-9 font-mono text-[13px]"
                 onChange={(e) => setEnv(e.target.value)}
@@ -661,6 +662,7 @@ function ModelBrain({
   effort: BrainEffort;
   onPick(p: BrainPick): void;
 }) {
+  const { t } = useI18n();
   const group = models?.groups.find((g) => g.provider === provider);
   if (!models) return <Loader2 className="size-4 animate-spin text-muted-foreground" />;
   if (!group)
@@ -674,33 +676,35 @@ function ModelBrain({
           }}
           className="text-foreground underline decoration-muted-foreground/50 underline-offset-4 hover:decoration-foreground"
         >
-          Connect {provider === "custom" ? "a custom endpoint" : PROVIDER_LABEL[provider]} below
+          {provider === "custom"
+            ? t("settings.agents.brain.connectCustomBelow")
+            : t("settings.agents.brain.connectProviderBelow", { provider: provider === "chatgpt" ? "ChatGPT" : "OpenRouter" })}
         </a>
       </p>
     );
   const value = pick?.model ?? (providerOf(models.default) === provider ? models.default : null);
   return (
     <div className="grid gap-3 @[30rem]/agent:grid-cols-[minmax(0,1fr)_12rem]">
-      <Field label="Model">
+      <Field label={t("settings.ai.field.model")}>
         <ModelPicker
           models={{ groups: [group], default: null }}
           value={value}
           onPick={(ref) => onPick({ kind: "model", model: ref, effort })}
-          placeholder="Pick a model"
+          placeholder={t("settings.agents.brain.pickModel")}
           side="bottom"
           className="phone:h-10 h-9 w-full max-w-none justify-between rounded-md border border-input px-3 text-[13.5px]"
         />
         {group.error && <p className="text-xs text-destructive">{group.error}</p>}
       </Field>
-      <Field label="Reasoning effort" hint={!value ? "Pick a model first." : undefined}>
+      <Field label={t("settings.agents.effort.label")} hint={!value ? t("settings.agents.effort.pickModelFirst") : undefined}>
         <Select value={effort} disabled={!value} onValueChange={(v) => value && onPick({ kind: "model", model: value, effort: v as BrainEffort })}>
-          <SelectTrigger className="phone:h-10 h-9 w-full" aria-label="Reasoning effort" data-agent-effort>
+          <SelectTrigger className="phone:h-10 h-9 w-full" aria-label={t("settings.agents.effort.label")} data-agent-effort>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             {EFFORTS.map((e) => (
               <SelectItem key={e.value} value={e.value}>
-                {e.label}
+                {t(e.labelKey)}
               </SelectItem>
             ))}
           </SelectContent>
@@ -712,6 +716,7 @@ function ModelBrain({
 
 /** Personality for a model brain; for a harness, notes added in Etude. Follows the brain shown on the card. */
 function PersonalityField({ p, seg, pick }: { p: ProfileView; seg: Seg; pick: BrainPick }) {
+  const { t } = useI18n();
   const [text, setText] = useState(p.personality);
   useEffect(() => setText(p.personality), [p.personality]);
   const external = seg === "harness";
@@ -719,7 +724,7 @@ function PersonalityField({ p, seg, pick }: { p: ProfileView; seg: Seg; pick: Br
     !external
       ? null
       : (p.brain.kind === "external" && (p.brain.harnesses?.length ?? 0) > 1)
-      ? "its harness"
+      ? t("settings.agents.personality.itsHarness")
       : pick.kind === "hermes"
       ? "Hermes"
       : pick.kind === "agent"
@@ -727,17 +732,17 @@ function PersonalityField({ p, seg, pick }: { p: ProfileView; seg: Seg; pick: Br
       : null;
   return (
     <Field
-      label={external ? `Notes for ${p.name}` : "Personality"}
+      label={external ? t("settings.agents.personality.notesFor", { name: p.name }) : t("settings.agents.personality.label")}
       htmlFor={`agent-personality-${p.id}`}
       hint={
         external
           ? where
-            ? `${p.name}'s personality lives in ${where}; these notes are added in Etude.`
-            : "These notes go to the agent with each message."
+            ? t("settings.agents.personality.livesInHint", { name: p.name, where })
+            : t("settings.agents.personality.notesHint")
           : !text.trim()
           ? p.id === MINIMI_PROFILE_ID
-            ? "Empty keeps Minimi his usual self."
-            : "Empty: clear, brief and friendly."
+            ? t("settings.agents.personality.emptyMinimiHint")
+            : t("settings.agents.personality.emptyDefaultHint")
           : undefined
       }
     >
@@ -746,8 +751,8 @@ function PersonalityField({ p, seg, pick }: { p: ProfileView; seg: Seg; pick: Br
         value={text}
         maxLength={PROFILE_PERSONALITY_MAX}
         onChange={(e) => setText(e.target.value)}
-        onBlur={() => text.trim() !== p.personality.trim() && void run(() => profilesApi.edit(p.id, { personality: text.trim() }), "Saved")}
-        placeholder={external ? "e.g. Call me Sam. Keep answers short while I study." : "e.g. A grumpy old wizard who calls me “apprentice” and answers in two lines."}
+        onBlur={() => text.trim() !== p.personality.trim() && void run(() => profilesApi.edit(p.id, { personality: text.trim() }), t("settings.common.saved"))}
+        placeholder={external ? t("settings.agents.personality.notesPlaceholder") : t("settings.agents.personality.placeholder")}
         className="min-h-20 text-[14px] md:text-[14px]"
       />
     </Field>
@@ -756,6 +761,7 @@ function PersonalityField({ p, seg, pick }: { p: ProfileView; seg: Seg; pick: Br
 
 /** A new agent, before it exists: name, brain, personality; Create makes it. */
 function NewAgentCard({ models, hermes, onDone }: { models: Models | null; hermes: Hermes | null; onDone(): void }) {
+  const { t } = useI18n();
   const [name, setName] = useState("");
   const [personality, setPersonality] = useState("");
   const [busy, setBusy] = useState(false);
@@ -787,7 +793,7 @@ function NewAgentCard({ models, hermes, onDone }: { models: Models | null; herme
 
   const create = async () => {
     const n = name.trim();
-    if (!n) return toast.error("Give it a name");
+    if (!n) return toast.error(t("settings.validation.nameRequired"));
     setBusy(true);
     const ok = await run(async () => {
       const r = await profilesApi.add({
@@ -807,7 +813,7 @@ function NewAgentCard({ models, hermes, onDone }: { models: Models | null; herme
           : {}),
       });
       if (pick.kind !== "model" && r.created) await profilesApi.setBrain(r.created, pick);
-    }, `${n} is ready in Ask`);
+    }, t("settings.agents.readyInAskToast", { name: n }));
     setBusy(false);
     if (ok) onDone();
   };
@@ -819,10 +825,10 @@ function NewAgentCard({ models, hermes, onDone }: { models: Models | null; herme
           <AgentAvatar profile={view} size={40} />
           <input
             ref={input}
-            aria-label="Name"
+            aria-label={t("settings.agents.newNameLabel")}
             value={name}
             maxLength={PROFILE_NAME_MAX}
-            placeholder="Name"
+            placeholder={t("settings.agents.newNameLabel")}
             onChange={(e) => setName(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter") void create();
@@ -844,27 +850,27 @@ function NewAgentCard({ models, hermes, onDone }: { models: Models | null; herme
             hermes={hermes}
           />
           <Field
-            label={pick.kind === "model" ? "Personality" : name.trim() ? `Notes for ${name.trim()}` : "Notes"}
+            label={pick.kind === "model" ? t("settings.agents.personality.label") : name.trim() ? t("settings.agents.personality.notesFor", { name: name.trim() }) : t("settings.agents.personality.notesLabel")}
             htmlFor="agent-personality-new"
-            hint={pick.kind !== "model" ? `Its personality lives in ${pick.kind === "hermes" ? "Hermes" : "the agent"}; these notes are added in Etude.` : undefined}
+            hint={pick.kind !== "model" ? t("settings.agents.personality.newLivesInHint", { where: pick.kind === "hermes" ? "Hermes" : t("settings.agents.personality.theAgent") }) : undefined}
           >
             <Textarea
               id="agent-personality-new"
               value={personality}
               maxLength={PROFILE_PERSONALITY_MAX}
               onChange={(e) => setPersonality(e.target.value)}
-              placeholder="Who it is, in your words."
+              placeholder={t("settings.agents.personality.newPlaceholder")}
               className="min-h-20 text-[14px] md:text-[14px]"
             />
           </Field>
         </div>
         <div className="flex justify-end gap-2 border-t border-border/70 px-4 py-3 sm:px-5">
           <Button variant="ghost" disabled={busy} onClick={onDone}>
-            Cancel
+            {t("settings.common.cancel")}
           </Button>
           <Button disabled={busy || !name.trim()} onClick={create} data-agent-create>
             {busy && <Loader2 className="size-4 animate-spin" />}
-            Create
+            {t("settings.agents.createButton")}
           </Button>
         </div>
       </Card>
@@ -872,21 +878,22 @@ function NewAgentCard({ models, hermes, onDone }: { models: Models | null; herme
   );
 }
 
-const CLIP_LABEL: Record<ClipName, string> = {
-  read: "Reading",
-  lookUp: "Looking up",
-  look: "Looking at you",
-  lookDown: "Looking down",
+const CLIP_LABEL_KEY: Record<ClipName, string> = {
+  read: "settings.agents.look.clip.read",
+  lookUp: "settings.agents.look.clip.lookUp",
+  look: "settings.agents.look.clip.look",
+  lookDown: "settings.agents.look.clip.lookDown",
 };
-const CLIP_HINT: Record<ClipName, string> = {
-  read: "loops while idle",
-  lookUp: "plays once",
-  look: "loops while you're on it",
-  lookDown: "plays once, back to reading",
+const CLIP_HINT_KEY: Record<ClipName, string> = {
+  read: "settings.agents.look.clipHint.read",
+  lookUp: "settings.agents.look.clipHint.lookUp",
+  look: "settings.agents.look.clipHint.look",
+  lookDown: "settings.agents.look.clipHint.lookDown",
 };
 
 /** Picture, body and animation, each saved as soon as it's picked. */
 function LookEditor({ p }: { p: ProfileView }) {
+  const { t } = useI18n();
   const minimi = p.id === MINIMI_PROFILE_ID;
   const [draft, setDraft] = useState<PhotoDraft | null>(null);
   const [busy, setBusy] = useState(false);
@@ -915,38 +922,38 @@ function LookEditor({ p }: { p: ProfileView }) {
     try {
       const saved = await savePhoto(draft);
       if (saved.kind === "photo") await profilesApi.edit(p.id, { avatar: saved.media });
-      toast.success("Picture saved");
+      toast.success(t("settings.agents.look.pictureSaved"));
       setDraft(null);
     } catch (e) {
-      toast.error("Couldn't save", { description: (e as Error).message });
+      toast.error(t("settings.common.couldNotSave"), { description: (e as Error).message });
     } finally {
       setBusy(false);
     }
   };
   const pickBody = async (f: File | undefined) => {
     if (!f) return;
-    if (!/^image\/(png|webp)$/.test(f.type) && !/\.(png|webp)$/i.test(f.name)) return toast.error("A body needs a transparent PNG or WebP.");
+    if (!/^image\/(png|webp)$/.test(f.type) && !/\.(png|webp)$/i.test(f.name)) return toast.error(t("settings.agents.look.bodyFormatError"));
     setBusy(true);
     try {
       const m = await api.uploadMedia(f);
       await profilesApi.edit(p.id, { body: m.file });
-      toast.success("Body saved");
+      toast.success(t("settings.agents.look.bodySaved"));
     } catch (e) {
-      toast.error("Couldn't upload it", { description: (e as Error).message });
+      toast.error(t("settings.agents.look.uploadFailed"), { description: (e as Error).message });
     } finally {
       setBusy(false);
     }
   };
   const pickBanner = async (f: File | undefined) => {
     if (!f) return;
-    if (!/^image\//.test(f.type)) return toast.error("A banner is an image.");
+    if (!/^image\//.test(f.type)) return toast.error(t("settings.agents.look.bannerFormatError"));
     setBusy(true);
     try {
       const m = await api.uploadMedia(f);
       await profilesApi.edit(p.id, { banner: m.file });
-      toast.success("Banner saved");
+      toast.success(t("settings.agents.look.bannerSaved"));
     } catch (e) {
-      toast.error("Couldn't upload it", { description: (e as Error).message });
+      toast.error(t("settings.agents.look.uploadFailed"), { description: (e as Error).message });
     } finally {
       setBusy(false);
     }
@@ -954,8 +961,8 @@ function LookEditor({ p }: { p: ProfileView }) {
   const onClips = (next: Partial<AgentClips>) => {
     setClips(next);
     const set = CLIP_NAMES.filter((k) => next[k]);
-    if (set.length === CLIP_NAMES.length) void edit({ clips: next as AgentClips }, "Animation saved");
-    else if (!set.length && p.clips) void edit({ clips: null }, "Animation removed");
+    if (set.length === CLIP_NAMES.length) void edit({ clips: next as AgentClips }, t("settings.agents.look.animationSaved"));
+    else if (!set.length && p.clips) void edit({ clips: null }, t("settings.agents.look.animationRemoved"));
   };
 
   return (
@@ -965,42 +972,42 @@ function LookEditor({ p }: { p: ProfileView }) {
           <PhotoPanel draft={draft} onDraft={setDraft} saved={null} onRemove={() => setDraft(null)} />
           <div className="flex gap-2">
             <Button variant="ghost" size="sm" disabled={busy} onClick={() => setDraft(null)}>
-              Cancel
+              {t("settings.common.cancel")}
             </Button>
             <Button size="sm" disabled={busy} onClick={useDraft} data-agent-crop-save>
               {busy && <Loader2 className="size-4 animate-spin" />}
-              Use picture
+              {t("settings.agents.look.usePicture")}
             </Button>
           </div>
         </div>
       ) : (
         <div className="flex flex-wrap items-start gap-x-10 gap-y-5">
-          <Field label="Picture">
+          <Field label={t("settings.agents.look.pictureLabel")}>
             <div className="flex items-center gap-3">
               <AgentAvatar profile={p} size={64} />
               <div className="flex flex-col items-start gap-1">
                 <Button size="sm" variant="outline" className="h-8 gap-1.5 rounded-lg" disabled={busy} onClick={() => avatarInput.current?.click()} data-agent-avatar-upload>
                   <Upload className="size-3.5" />
-                  Upload
+                  {t("settings.agents.look.upload")}
                 </Button>
                 <div className="flex gap-1">
                   {p.avatar !== "minimi" && minimi && (
-                    <Button size="sm" variant="ghost" className="h-7 px-2 text-[12.5px]" disabled={busy} onClick={() => void edit({ avatar: "minimi" }, "Saved")}>
-                      His faces
+                    <Button size="sm" variant="ghost" className="h-7 px-2 text-[12.5px]" disabled={busy} onClick={() => void edit({ avatar: "minimi" }, t("settings.common.saved"))}>
+                      {t("settings.agents.look.hisFaces")}
                     </Button>
                   )}
                   {p.avatar && (
-                    <Button size="sm" variant="ghost" className="h-7 gap-1 px-2 text-[12.5px]" disabled={busy} onClick={() => void edit({ avatar: null }, "Saved")}>
+                    <Button size="sm" variant="ghost" className="h-7 gap-1 px-2 text-[12.5px]" disabled={busy} onClick={() => void edit({ avatar: null }, t("settings.common.saved"))}>
                       <ImageMinus className="size-3.5" />
-                      Letter
+                      {t("settings.agents.look.letter")}
                     </Button>
                   )}
                 </div>
               </div>
             </div>
-            <input ref={avatarInput} type="file" accept="image/*" hidden aria-label="Picture file" onChange={(e) => (void pickAvatar(e.target.files?.[0]), (e.target.value = ""))} />
+            <input ref={avatarInput} type="file" accept="image/*" hidden aria-label={t("settings.agents.look.pictureFileAria")} onChange={(e) => (void pickAvatar(e.target.files?.[0]), (e.target.value = ""))} />
           </Field>
-          <Field label="Body in the corner" hint={p.body ? "Shown at Minimi's size." : "None: the corner shows the picture in a round button."}>
+          <Field label={t("settings.agents.look.bodyLabel")} hint={p.body ? t("settings.agents.look.bodyHintSet") : t("settings.agents.look.bodyHintNone")}>
             <div className="flex items-end gap-3">
               <div className="agent-body-well grid h-[124px] w-[84px] place-items-end overflow-hidden rounded-xl" data-agent-body-preview>
                 {p.body === "minimi" ? (
@@ -1015,21 +1022,21 @@ function LookEditor({ p }: { p: ProfileView }) {
                   PNG
                 </Button>
                 {p.body !== "minimi" && minimi && (
-                  <Button size="sm" variant="ghost" className="h-7 px-2 text-[12.5px]" disabled={busy} onClick={() => void edit({ body: "minimi" }, "Saved")}>
-                    His body
+                  <Button size="sm" variant="ghost" className="h-7 px-2 text-[12.5px]" disabled={busy} onClick={() => void edit({ body: "minimi" }, t("settings.common.saved"))}>
+                    {t("settings.agents.look.hisBody")}
                   </Button>
                 )}
                 {p.body && (
-                  <Button size="sm" variant="ghost" className="h-7 gap-1 px-2 text-[12.5px]" disabled={busy} onClick={() => void edit({ body: null }, "Saved")}>
+                  <Button size="sm" variant="ghost" className="h-7 gap-1 px-2 text-[12.5px]" disabled={busy} onClick={() => void edit({ body: null }, t("settings.common.saved"))}>
                     <ImageMinus className="size-3.5" />
-                    None
+                    {t("settings.common.none")}
                   </Button>
                 )}
               </div>
             </div>
-            <input ref={bodyInput} type="file" accept="image/png,image/webp" hidden aria-label="Body file" onChange={(e) => (void pickBody(e.target.files?.[0]), (e.target.value = ""))} />
+            <input ref={bodyInput} type="file" accept="image/png,image/webp" hidden aria-label={t("settings.agents.look.bodyFileAria")} onChange={(e) => (void pickBody(e.target.files?.[0]), (e.target.value = ""))} />
           </Field>
-          <Field label="Banner on a new chat" hint={p.banner ? "Shown alone before the first message." : "None: a new chat opens with a greeting and a few ideas."}>
+          <Field label={t("settings.agents.look.bannerLabel")} hint={p.banner ? t("settings.agents.look.bannerHintSet") : t("settings.agents.look.bannerHintNone")}>
             <div className="flex items-end gap-3">
               <div className="agent-body-well grid h-[84px] w-[200px] place-items-center overflow-hidden rounded-xl" data-agent-banner-preview>
                 {p.banner ? <EtudeImg src={mediaUrl(p.banner)} alt="" className="size-full object-cover" /> : null}
@@ -1037,17 +1044,17 @@ function LookEditor({ p }: { p: ProfileView }) {
               <div className="flex flex-col items-start gap-1">
                 <Button size="sm" variant="outline" className="h-8 gap-1.5 rounded-lg" disabled={busy} onClick={() => bannerInput.current?.click()} data-agent-banner-upload>
                   <Upload className="size-3.5" />
-                  Upload
+                  {t("settings.agents.look.upload")}
                 </Button>
                 {p.banner && (
-                  <Button size="sm" variant="ghost" className="h-7 gap-1 px-2 text-[12.5px]" disabled={busy} onClick={() => void edit({ banner: null }, "Saved")}>
+                  <Button size="sm" variant="ghost" className="h-7 gap-1 px-2 text-[12.5px]" disabled={busy} onClick={() => void edit({ banner: null }, t("settings.common.saved"))}>
                     <ImageMinus className="size-3.5" />
-                    None
+                    {t("settings.common.none")}
                   </Button>
                 )}
               </div>
             </div>
-            <input ref={bannerInput} type="file" accept="image/*" hidden aria-label="Banner file" onChange={(e) => (void pickBanner(e.target.files?.[0]), (e.target.value = ""))} />
+            <input ref={bannerInput} type="file" accept="image/*" hidden aria-label={t("settings.agents.look.bannerFileAria")} onChange={(e) => (void pickBanner(e.target.files?.[0]), (e.target.value = ""))} />
           </Field>
         </div>
       )}
@@ -1074,6 +1081,7 @@ function clipOf(name: string): { k: ClipName; h: "248" | "533" | null } | null {
  * name. The preview plays them as the corner will: hover it to make the body look up.
  */
 function AnimationField({ clips, poster, onClips, busy }: { clips: Partial<AgentClips>; poster: string; onClips(c: Partial<AgentClips>): void; busy: boolean }) {
+  const { t } = useI18n();
   const [uploading, setUploading] = useState<ClipName | "all" | null>(null);
   const [hover, setHover] = useState(false);
   const one = useRef<HTMLInputElement>(null);
@@ -1102,7 +1110,7 @@ function AnimationField({ clips, poster, onClips, busy }: { clips: Partial<Agent
     try {
       onClips({ ...clips, [k]: await refFor(files) });
     } catch (e) {
-      toast.error("Couldn't add that clip", {
+      toast.error(t("settings.agents.look.addClipFailed"), {
         description: (e as Error).message,
       });
     } finally {
@@ -1118,7 +1126,7 @@ function AnimationField({ clips, poster, onClips, busy }: { clips: Partial<Agent
       if (c) by.set(c.k, [...(by.get(c.k) ?? []), f]);
     }
     if (!by.size)
-      return toast.error("None of those are named like clips", {
+      return toast.error(t("settings.agents.look.clipNamesMismatch"), {
         description: "read-loop, look-up, look-loop, look-down (-248/-533).webm",
       });
     setUploading("all");
@@ -1127,9 +1135,9 @@ function AnimationField({ clips, poster, onClips, busy }: { clips: Partial<Agent
       for (const [k, fs] of by) next[k] = await refFor(fs.slice(0, 2));
       onClips(next);
       const left = CLIP_NAMES.filter((k) => !next[k]);
-      if (left.length) toast(`Still missing: ${left.map((k) => CLIP_LABEL[k]).join(", ")}`);
+      if (left.length) toast(t("settings.agents.look.stillMissingClips", { clips: left.map((k) => t(CLIP_LABEL_KEY[k])).join(", ") }));
     } catch (e) {
-      toast.error("Couldn't add the clips", {
+      toast.error(t("settings.agents.look.addClipsFailed"), {
         description: (e as Error).message,
       });
     } finally {
@@ -1139,13 +1147,13 @@ function AnimationField({ clips, poster, onClips, busy }: { clips: Partial<Agent
 
   return (
     <Field
-      label="Animation"
+      label={t("settings.agents.look.animationLabel")}
       hint={
         complete
           ? playable
-            ? "Hover the preview: it looks up at you, and back down when you leave."
-            : "Plays in Chrome, Edge and Firefox; Safari and reduced motion show the picture."
-          : "Optional. Four VP9 WebM clips with transparency, up to 4 MB each. Saved once all four are in."
+            ? t("settings.agents.look.animationHintPlayable")
+            : t("settings.agents.look.animationHintFallback")
+          : t("settings.agents.look.animationHintEmpty")
       }
     >
       <div className="flex flex-col gap-3 @[30rem]/agent:flex-row @[30rem]/agent:items-start" data-agent-animation>
@@ -1167,10 +1175,10 @@ function AnimationField({ clips, poster, onClips, busy }: { clips: Partial<Agent
           <ul className="flex flex-col">
             {CLIP_NAMES.map((k) => (
               <li key={k} className="flex min-h-8 items-center gap-2 py-1 text-[13px] @[30rem]/agent:py-0.5" data-clip-slot={k}>
-                {clips[k] ? <Check className="size-3.5 shrink-0 text-primary" aria-label="added" /> : <Film className="size-3.5 shrink-0 text-muted-foreground/60" aria-hidden />}
+                {clips[k] ? <Check className="size-3.5 shrink-0 text-primary" aria-label={t("settings.agents.look.clipAddedAria")} /> : <Film className="size-3.5 shrink-0 text-muted-foreground/60" aria-hidden />}
                 {/* One line on a wide card; on a narrow one what the clip does goes under its name. */}
                 <span className="min-w-0 flex-1 @[30rem]/agent:truncate">
-                  {CLIP_LABEL[k]} <span className="block text-[12px] text-muted-foreground @[30rem]/agent:inline @[30rem]/agent:text-[13px]"><span className="hidden @[30rem]/agent:inline">· </span>{CLIP_HINT[k]}</span>
+                  {t(CLIP_LABEL_KEY[k])} <span className="block text-[12px] text-muted-foreground @[30rem]/agent:inline @[30rem]/agent:text-[13px]"><span className="hidden @[30rem]/agent:inline">· </span>{t(CLIP_HINT_KEY[k])}</span>
                 </span>
                 {uploading === k ? (
                   <Loader2 className="size-3.5 animate-spin text-muted-foreground" />
@@ -1185,7 +1193,7 @@ function AnimationField({ clips, poster, onClips, busy }: { clips: Partial<Agent
                       one.current?.click();
                     }}
                   >
-                    {clips[k] ? "Replace" : "Add"}
+                    {clips[k] ? t("settings.agents.look.clipReplace") : t("settings.agents.look.clipAdd")}
                   </Button>
                 )}
               </li>
@@ -1194,18 +1202,18 @@ function AnimationField({ clips, poster, onClips, busy }: { clips: Partial<Agent
           <div className="flex gap-1">
             <Button size="sm" variant="outline" className="h-8 gap-1.5 rounded-lg" disabled={busy || !!uploading} onClick={() => all.current?.click()} data-agent-clips-all>
               {uploading === "all" ? <Loader2 className="size-3.5 animate-spin" /> : <Upload className="size-3.5" />}
-              Choose all…
+              {t("settings.agents.look.chooseAll")}
             </Button>
             {CLIP_NAMES.some((k) => clips[k]) && (
               <Button size="sm" variant="ghost" className="h-8 gap-1 px-2 text-[12.5px]" disabled={busy || !!uploading} onClick={() => onClips({})}>
                 <X className="size-3.5" />
-                Remove
+                {t("settings.common.remove")}
               </Button>
             )}
           </div>
         </div>
-        <input ref={one} type="file" accept="video/webm,.webm" multiple hidden aria-label="Clip file" onChange={(e) => (void pickOne(e.target.files), (e.target.value = ""))} />
-        <input ref={all} type="file" accept="video/webm,.webm" multiple hidden aria-label="Clip files" data-agent-clips-input onChange={(e) => (void pickAll(e.target.files), (e.target.value = ""))} />
+        <input ref={one} type="file" accept="video/webm,.webm" multiple hidden aria-label={t("settings.agents.look.clipFileAria")} onChange={(e) => (void pickOne(e.target.files), (e.target.value = ""))} />
+        <input ref={all} type="file" accept="video/webm,.webm" multiple hidden aria-label={t("settings.agents.look.clipFilesAria")} data-agent-clips-input onChange={(e) => (void pickAll(e.target.files), (e.target.value = ""))} />
       </div>
     </Field>
   );
@@ -1213,21 +1221,20 @@ function AnimationField({ clips, poster, onClips, busy }: { clips: Partial<Agent
 
 /** Where model brains run: the ChatGPT sign-in, the OpenRouter key and a custom endpoint. */
 function ProvidersCard({ saved, models, onChanged }: { saved: SettingsResponse; models: Models | null; onChanged(): void }) {
+  const { t } = useI18n();
   const custom = models?.groups.find((g) => g.provider === "custom");
   return (
     <Card>
-      {chatGptSignInHere() ? <ChatGptRow onChanged={onChanged} /> : <Block title="ChatGPT" description="Signing in with ChatGPT needs the desktop app." />}
+      {chatGptSignInHere() ? <ChatGptRow onChanged={onChanged} /> : <Block title="ChatGPT" description={t("settings.agents.providers.chatgptDesktopOnly")} />}
       <OpenRouterRow saved={saved} onChanged={onChanged} />
       <Block
-        title="Custom endpoint"
+        title={t("settings.agents.providers.customTitle")}
         description={
-          custom ? (
-            <>
-              <span className="font-mono text-foreground/85">{custom.label}</span> · {custom.models.map((m) => m.name).join(", ")}. It's the feedback model under AI grading › Models and endpoints.
-            </>
-          ) : (
-            "An OpenAI-compatible server (llama.cpp, Ollama, vLLM). Set it as the feedback model under AI grading › Models and endpoints."
-          )
+          custom
+            ? rich(t("settings.agents.providers.customConfigured", { label: custom.label, models: custom.models.map((m) => m.name).join(", ") }), {
+                mono: (c) => <span className="font-mono text-foreground/85">{c}</span>,
+              })
+            : t("settings.agents.providers.customEmpty")
         }
         stackAside
         aside={
@@ -1241,7 +1248,7 @@ function ProvidersCard({ saved, models, onChanged }: { saved: SettingsResponse; 
             }}
             data-provider-custom
           >
-            {custom ? "Change" : "Set up"}
+            {custom ? t("settings.agents.providers.change") : t("settings.agents.providers.setup")}
           </Button>
         }
       />
@@ -1250,6 +1257,7 @@ function ProvidersCard({ saved, models, onChanged }: { saved: SettingsResponse; 
 }
 
 function ChatGptRow({ onChanged }: { onChanged(): void }) {
+  const { t } = useI18n();
   const { status, busy, failure, remote, waitingUrl, start, cancel, signOut } = useChatGptSignIn();
   const signedIn = !!status?.signedIn;
   const was = useRef<boolean | null>(null);
@@ -1260,19 +1268,19 @@ function ChatGptRow({ onChanged }: { onChanged(): void }) {
   return (
     <Block
       title="ChatGPT"
-      description={signedIn ? undefined : "Use your ChatGPT Plus or Pro plan, with no API key."}
+      description={signedIn ? undefined : t("settings.agents.providers.chatgptDescription")}
       stackAside
       aside={
         signedIn ? (
           <Button size="sm" variant="ghost" className="phone:h-10 h-8 gap-1.5" onClick={signOut} disabled={busy !== null}>
             {busy === "logout" ? <Loader2 className="size-4 animate-spin" /> : <LogOut className="size-4" />}
-            Sign out
+            {t("settings.ai.chatgpt.signOut")}
           </Button>
         ) : (
           <div className="flex items-center gap-2">
             {waitingUrl && (
               <Button size="sm" variant="ghost" className="phone:h-10 h-8" onClick={cancel} disabled={busy !== null}>
-                Cancel
+                {t("settings.common.cancel")}
               </Button>
             )}
             <Button
@@ -1284,7 +1292,7 @@ function ChatGptRow({ onChanged }: { onChanged(): void }) {
               data-provider-chatgpt
             >
               {busy === "login" || waitingUrl ? <Loader2 className="size-4 animate-spin" /> : null}
-              {waitingUrl ? "Reopen sign-in" : status?.needsReauth ? "Sign in again" : "Sign in"}
+              {waitingUrl ? t("settings.ai.chatgpt.reopenSignIn") : status?.needsReauth ? t("settings.agents.providers.signInAgain") : t("settings.agents.providers.signIn")}
             </Button>
           </div>
         )
@@ -1293,14 +1301,14 @@ function ChatGptRow({ onChanged }: { onChanged(): void }) {
       {signedIn && status && (
         <div className="flex min-w-0 items-center gap-2 text-sm">
           <CircleCheck className={cn("size-4 shrink-0", status.plan === "enabled" ? "text-success" : "text-warning")} />
-          <span className="min-w-0 truncate">{status.email ?? "Signed in"}</span>
-          {status.plan !== "enabled" && <span className="text-xs text-warning">· plan usage not granted</span>}
+          <span className="min-w-0 truncate">{status.email ?? t("settings.ai.chatgpt.signedInFallback")}</span>
+          {status.plan !== "enabled" && <span className="text-xs text-warning">{t("settings.agents.providers.planNotGrantedInline")}</span>}
         </div>
       )}
       {!signedIn && status?.needsReauth && !waitingUrl && (
-        <p className="text-[13px] text-warning">Your ChatGPT sign-in expired. Sign in again to keep using your plan.</p>
+        <p className="text-[13px] text-warning">{t("settings.agents.providers.chatgptExpired")}</p>
       )}
-      {waitingUrl && <p className="text-[13px] text-muted-foreground">Finish signing in in the browser window that opened.</p>}
+      {waitingUrl && <p className="text-[13px] text-muted-foreground">{t("settings.agents.providers.chatgptWaiting")}</p>}
       {remote && (
         <p className="text-[13px] text-muted-foreground">
           {remote.message}
@@ -1318,6 +1326,7 @@ function ChatGptRow({ onChanged }: { onChanged(): void }) {
 }
 
 function OpenRouterRow({ saved, onChanged }: { saved: SettingsResponse; onChanged(): void }) {
+  const { t } = useI18n();
   const NAME = "OPENROUTER_API_KEY";
   const [set, setSet] = useState(!!saved.keyStatus?.[NAME]);
   const [value, setValue] = useState("");
@@ -1328,10 +1337,10 @@ function OpenRouterRow({ saved, onChanged }: { saved: SettingsResponse; onChange
       await saveApiKey(NAME, v);
       setSet(!!v.trim());
       setValue("");
-      toast.success(v.trim() ? "OpenRouter key saved" : "OpenRouter key removed");
+      toast.success(v.trim() ? t("settings.agents.providers.openRouterSaved") : t("settings.agents.providers.openRouterRemoved"));
       onChanged();
     } catch (e) {
-      toast.error("Couldn't save the key", {
+      toast.error(t("settings.ai.keys.saveFailed"), {
         description: (e as Error).message,
       });
     } finally {
@@ -1342,39 +1351,37 @@ function OpenRouterRow({ saved, onChanged }: { saved: SettingsResponse; onChange
     <Block
       title="OpenRouter"
       description={
-        serverless() ? (
-          "One key for hundreds of models. Stored only on this device."
-        ) : (
-          <>
-            One key for hundreds of models. Saved to <code className="font-mono text-foreground/90">~/.etude/.env</code>, readable only by you.
-          </>
-        )
+        serverless()
+          ? t("settings.agents.providers.openRouterDescDevice")
+          : rich(t("settings.agents.providers.openRouterDescLocal"), {
+              code: (c) => <code className="font-mono text-foreground/90">{c}</code>,
+            })
       }
     >
       <div className="@container/key flex flex-col gap-2" data-provider-openrouter>
         <div className="flex items-center gap-2 text-sm">
           {set ? <CircleCheck className="size-4 shrink-0 text-success" /> : <CircleAlert className="size-4 shrink-0 text-muted-foreground" />}
           <span className="font-mono text-[13px]">{NAME}</span>
-          <span className={cn("text-xs", set ? "text-success" : "text-muted-foreground")}>{set ? "set" : "not set"}</span>
+          <span className={cn("text-xs", set ? "text-success" : "text-muted-foreground")}>{set ? t("settings.ai.keys.statusSet") : t("settings.agents.providers.statusNotSet")}</span>
         </div>
         <div className="flex flex-wrap gap-2">
           <Input
             type="password"
-            aria-label={`Value for ${NAME}`}
+            aria-label={t("settings.ai.keys.inputAria", { name: NAME })}
             autoComplete="off"
             spellCheck={false}
-            placeholder={set ? "Paste a new key to replace it" : "Paste the key"}
+            placeholder={set ? t("settings.ai.keys.placeholderReplace") : t("settings.ai.keys.placeholderPaste")}
             className="phone:h-10 h-9 w-full font-mono text-[13px] @[28rem]/key:w-auto @[28rem]/key:flex-1"
             value={value}
             onChange={(e) => setValue(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && value.trim() && void save(value)}
           />
           <Button size="sm" className="phone:h-10 h-9" disabled={busy || !value.trim()} onClick={() => save(value)}>
-            Save
+            {t("settings.common.save")}
           </Button>
           {set && (
             <Button size="sm" variant="outline" className="phone:h-10 h-9" disabled={busy} onClick={() => save("")}>
-              Remove
+              {t("settings.common.remove")}
             </Button>
           )}
         </div>

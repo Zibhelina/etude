@@ -1,10 +1,53 @@
 // Small layout pieces shared by the settings sections.
-import { createContext, useContext, useEffect, useId, useState } from "react";
+import { Fragment, createContext, useContext, useEffect, useId, useState, type ReactNode } from "react";
 import { Check, ChevronRight, Copy } from "lucide-react";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { useI18n, type TranslateFn } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+
+/** Renders simple inline tags like `<b>...</b>` or `<code>...</code>` from a translated string without HTML injection. */
+export function rich(
+  text: string,
+  tags: Record<string, (content: string) => ReactNode> = { b: (c) => <b>{c}</b> },
+): ReactNode {
+  const out: ReactNode[] = [];
+  const re = /<([a-zA-Z0-9_]+)>([\s\S]*?)<\/\1>/g;
+  let last = 0;
+  let k = 0;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text)) !== null) {
+    if (m.index > last) out.push(text.slice(last, m.index));
+    const render = tags[m[1]];
+    out.push(render ? <Fragment key={k++}>{render(m[2])}</Fragment> : m[0]);
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) out.push(text.slice(last));
+  return out;
+}
+
+const VALIDATION_KEYS: Record<string, string> = {
+  "Enter a full http(s) URL": "settings.validation.url",
+  "Enter the model name your endpoint serves": "settings.validation.endpointModel",
+  "Letters, digits and underscores only": "settings.validation.envName",
+  "Between 0 and 2": "settings.validation.temperature",
+  "Between 1 and 600 seconds": "settings.validation.timeout",
+  "Pick a model your ChatGPT plan offers": "settings.validation.chatgptModel",
+  "Enter a model id": "settings.validation.decisionModel",
+  "Enter the program to run": "settings.validation.agentCommand",
+  "Give it a name": "settings.validation.nameRequired",
+  "Say which language feedback should use": "settings.validation.feedbackLanguage",
+  "A whole hour from 0 to 23": "settings.validation.dayStartHour",
+  "Whole minutes from 0 to 1440": "settings.validation.learnAheadMinutes",
+};
+
+/** Maps validation errors returned by pure settings-model.ts to localized strings. */
+export function translateSettingsError(message: string | undefined, t: TranslateFn): string | undefined {
+  if (!message) return undefined;
+  const key = VALIDATION_KEYS[message];
+  return key ? t(key) : message;
+}
 
 /** The page section (Account & Sync, Data, ...) a settings Section renders inside. A Section with the page
  *  section's own id is its main part and shows no label; the others get a small group label above their card. */
@@ -185,6 +228,7 @@ export function NumberField({ label, hint, error, value, onChange, suffix, step,
 }
 
 export function CopyValue({ label, value }: { label: string; value: string }) {
+  const { t } = useI18n();
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     try {
@@ -192,7 +236,7 @@ export function CopyValue({ label, value }: { label: string; value: string }) {
       setCopied(true);
       setTimeout(() => setCopied(false), 1200);
     } catch {
-      toast.error("Couldn't copy", { description: "The browser blocked clipboard access." });
+      toast.error(t("settings.common.copyFailed"), { description: t("settings.common.copyBlocked") });
     }
   };
   return (
@@ -201,7 +245,7 @@ export function CopyValue({ label, value }: { label: string; value: string }) {
       <button
         onClick={copy}
         className="group flex min-h-10 w-full items-center gap-3 rounded-md bg-background/70 px-3.5 py-2.5 text-left font-mono text-[13px] text-foreground/85 ring-1 ring-border transition-colors hover:bg-accent"
-        title="Copy"
+        title={t("settings.common.copy")}
       >
         <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
           {value.split("/").map((part, i) => (

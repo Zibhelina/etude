@@ -1,3 +1,4 @@
+import { currentLocale, fmtHour, t as tr, useI18n } from "@/lib/i18n";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BookOpen, ChevronLeft, ChevronRight, Clock, Database, Globe, Info, Keyboard, Loader2, Mail, MessageSquareCheck, Palette, Puzzle, RotateCcw, Save, Search, Shield, UserRound, X } from "lucide-react";
 import { toast } from "sonner";
@@ -28,7 +29,7 @@ import { useLocation } from "@/lib/router";
 import { account, openMail, type AccountStatus } from "@/lib/account";
 import { CONTACT_EMAIL, contactMail } from "@/lib/contact";
 import { currentTheme, THEME_EVENT } from "@/lib/theme";
-import { Block, Group, NumberField, REVEAL_EVENT, SettingsPageContext } from "@/components/settings-ui";
+import { Block, Group, NumberField, REVEAL_EVENT, SettingsPageContext, rich } from "@/components/settings-ui";
 import { draftOf, matchPreset, normalize, validate, type SettingsDraft, type SettingsResponse } from "@/components/settings-model";
 
 // Desktop shows every section on one scrolling page with a table of contents; iPad (or a narrow window) shows
@@ -49,7 +50,7 @@ const ALL_GROUPS = [
 const GROUPS = ALL_GROUPS.filter((g) => g.id !== "plugins" || !isNativeApp());
 type GroupId = (typeof ALL_GROUPS)[number]["id"];
 const isGroup = (id: string): id is GroupId => GROUPS.some((g) => g.id === id);
-const groupLabel = (id: GroupId) => ALL_GROUPS.find((g) => g.id === id)!.label;
+const groupLabel = (id: GroupId) => tr(`settings.section.${id}`);
 
 /** Old anchors (/settings#sync from first-run setup) and the inner sections they point at. */
 const ANCHOR_GROUP: Record<string, GroupId> = { sync: "account", account: "account", "ai-agents": "ai", cleanup: "data", desktop: "about" };
@@ -106,6 +107,58 @@ const INDEX: { g: GroupId; label: string; words: string; fold?: string }[] = [
   { g: "about", label: "Logs", words: "logs debug problem report" },
 ];
 
+const SEARCH_LABEL_KEYS: Record<string, string> = {
+  "Sync": "settings.search.8d261a372f",
+  "Your picture": "settings.search.11baa9014b",
+  "Banner": "settings.search.b7f4d98f98",
+  "Sign in or create an account": "settings.search.f2fe3e7a3a",
+  "Passkeys": "settings.search.c87ccdb428",
+  "Devices": "settings.search.4ba5121d4d",
+  "Your data": "settings.search.ee5ef73aae",
+  "Selling decks": "settings.search.089770f288",
+  "Next day starts at": "settings.search.a836434c2a",
+  "Learn-ahead limit": "settings.search.aaed19ecbc",
+  "Who grades your answers": "settings.search.eef31012a2",
+  "API keys": "settings.search.98aae89721",
+  "ChatGPT plan": "settings.search.17db35179c",
+  "Feedback": "settings.search.aac77df347",
+  "Agents": "settings.search.279b44d2ab",
+  "Providers": "settings.search.996c32b35f",
+  "Test": "settings.search.532eaabd95",
+  "Decision model": "settings.search.1e7a941a0d",
+  "Feedback model": "settings.search.932da8fc7b",
+  "Vision model": "settings.search.0a15fd3848",
+  "Theme": "settings.search.efb52e7172",
+  "Accent color": "settings.search.baeefbad50",
+  "Fun mode": "settings.search.4163fdbd39",
+  "Minimi's personality": "settings.search.99399aabdd",
+  "Sounds": "settings.search.6f305c4b18",
+  "Language": "settings.search.a4fe65264e",
+  "Zoom": "settings.search.509c517ede",
+  "Custom themes": "settings.search.343cee8659",
+  "Installed": "settings.search.f8b32f4e92",
+  "Backup": "settings.search.838557924a",
+  "Import packs": "settings.search.9a54009d90",
+  "Export": "settings.search.3664895579",
+  "Leftover cards": "settings.search.931732ec91",
+  "Unused media": "settings.search.b482c23b4a",
+  "Send error reports": "settings.search.634b00513d",
+  "Share usage stats": "settings.search.cf611f6088",
+  "Keep track of my activity": "settings.search.47a5a3246d",
+  "Hidden authors": "settings.search.cc8643f41a",
+  "Studying": "settings.search.cb80208204",
+  "Vim keys": "settings.search.a69e25b2f0",
+  "Notes files": "settings.search.cd0f7dc0a4",
+  "Anywhere": "settings.search.911b14a9b9",
+  "Etude": "settings.search.6ae937e431",
+  "Contact us": "settings.search.47aaf31b83",
+  "First-run setup": "settings.search.10135ebf30",
+  "The etude command": "settings.search.2a4a8d31bc",
+  "Use with an AI agent": "settings.search.9652df5511",
+  "Logs": "settings.search.ea2100dc89",
+};
+const searchLabel = (label: string) => SEARCH_LABEL_KEYS[label] ? tr(SEARCH_LABEL_KEYS[label]) : label;
+
 function searchHits(q: string) {
   const w = q.toLowerCase().trim().split(/\s+/).filter(Boolean);
   if (!w.length) return [];
@@ -114,7 +167,7 @@ function searchHits(q: string) {
     .filter((e) => !isPhone() || (e.label !== "Vim keys" && e.label !== "Notes files"))
     .filter((e) => !isNativeApp() || e.g !== "plugins")
     .filter((e) => {
-      const t = `${e.label} ${e.words} ${groupLabel(e.g)}`.toLowerCase();
+      const t = `${e.label} ${searchLabel(e.label)} ${e.words} ${ALL_GROUPS.find((group) => group.id === e.g)?.label ?? ""} ${groupLabel(e.g)}`.toLowerCase();
       return w.every((v) => t.includes(v));
     })
     .slice(0, 8);
@@ -142,7 +195,7 @@ const ABOUT_LINKS = [
   { label: "Docs", href: "https://github.com/Zibhelina/etude/tree/main/docs", icon: BookOpen },
 ];
 
-const hour12 = (h: number) => (h === 0 ? "midnight" : h < 12 ? `${h} am` : h === 12 ? "noon" : `${h - 12} pm`);
+const hour12 = (h: number) => h === 0 ? tr("settings.page.midnight") : h === 12 ? tr("settings.page.noon") : currentLocale() === "en" ? `${h < 12 ? h : h - 12} ${h < 12 ? "am" : "pm"}` : fmtHour(h);
 const PRESET_NAME = { etude: "Etude AI", openrouter: "OpenRouter", openai: "OpenAI", chatgpt: "your ChatGPT plan", local: "a model on this computer" } as const;
 
 function useMode(ref: React.RefObject<HTMLElement | null>): Mode {
@@ -189,6 +242,7 @@ function findRow(g: GroupId, label: string): Element | null {
 }
 
 export function SettingsPage() {
+  useI18n();
   const [saved, setSaved] = useState<SettingsResponse | null>(null);
   const [draft, setDraft] = useState<SettingsDraft | null>(null);
   const [saving, setSaving] = useState(false);
@@ -240,7 +294,7 @@ export function SettingsPage() {
   const save = useCallback(async () => {
     if (!draft || !dirty) return;
     if (invalid) {
-      toast.error("Fix the highlighted fields first");
+      toast.error(tr("settings.page.fixHighlighted"));
       return;
     }
     setSaving(true);
@@ -250,9 +304,9 @@ export function SettingsPage() {
       const s = (await api.settings()) as SettingsResponse;
       setSaved(s);
       setDraft(draftOf(s));
-      toast.success("Settings saved");
+      toast.success(tr("settings.page.saved"));
     } catch (e) {
-      toast.error("Couldn't save", { description: (e as Error).message });
+      toast.error(tr("settings.common.couldNotSave"), { description: (e as Error).message });
     } finally {
       setSaving(false);
     }
@@ -343,12 +397,12 @@ export function SettingsPage() {
     if (mode === "page") {
       setSpy(h.g);
       jumping.current = window.setTimeout(() => (jumping.current = null), 900);
-      requestAnimationFrame(() => land(findRow(h.g, h.label)));
+      requestAnimationFrame(() => land(findRow(h.g, searchLabel(h.label))));
       return;
     }
     if (mode === "phone" && h.g === "account" && PROFILE_HITS.has(h.label)) {
       if (active) backToList();
-      window.setTimeout(() => land(findRow(h.g, h.label), false), 80);
+      window.setTimeout(() => land(findRow(h.g, searchLabel(h.label)), false), 80);
       return;
     }
     if (mode === "phone" && active !== h.g) push(h.g);
@@ -362,7 +416,7 @@ export function SettingsPage() {
     if (!h || active !== h.g) return;
     pending.current = null;
     if (h.fold) window.dispatchEvent(new CustomEvent(REVEAL_EVENT, { detail: h.fold }));
-    const t = window.setTimeout(() => land(findRow(h.g, h.label), false), 60);
+    const t = window.setTimeout(() => land(findRow(h.g, searchLabel(h.label)), false), 60);
     return () => window.clearTimeout(t);
   }, [active]);
 
@@ -419,11 +473,11 @@ export function SettingsPage() {
   if (!saved || !draft) {
     return (
       <div ref={rootRef} className="mx-auto w-full max-w-[1140px] px-5 py-10 phone:pt-[calc(1.25rem+env(safe-area-inset-top))] sm:px-8 lg:px-12">
-        <h1 className="score-serif score-display mb-6 text-[2rem] leading-[1.1] text-foreground">Settings</h1>
+        <h1 className="score-serif score-display mb-6 text-[2rem] leading-[1.1] text-foreground">{tr("settings.page.settings_74a883")}</h1>
         {loadError ? (
           <div className="rounded-[14px] p-6 text-sm ring-1 ring-destructive/40 ring-inset">
-            <p className="text-destructive">Couldn't load settings: {loadError}</p>
-            <Button variant="outline" size="sm" className="mt-4" onClick={load}>Try again</Button>
+            <p className="text-destructive">{tr("settings.page.loadError", { error: loadError })}</p>
+            <Button variant="outline" size="sm" className="mt-4" onClick={load}>{tr("settings.page.try_again_d8b839")}</Button>
           </div>
         ) : (
           <div className="flex flex-col gap-4">
@@ -443,53 +497,27 @@ export function SettingsPage() {
   const dayOk = typeof day === "number" && Number.isInteger(day) && day >= 0 && day <= 23;
 
   const intro: Record<GroupId, React.ReactNode> = {
-    account: signedIn ? (
-      <>Sync keeps the same collection on every device you sign in on, encrypted.</>
-    ) : (
-      <>You're not signed in, and that's fine. Everything works without an account. You only need one for <b>Sync</b>, <b>Etude AI</b> and <b>paid decks</b>.</>
-    ),
-    study: dayOk ? (
-      <>Your day starts at <b>{hour12(day)}</b>{day > 0 && day < 7 ? `, so a session just after midnight still counts as the day before` : ""}. New cards a day and the scheduler live with each deck.</>
-    ) : (
-      <>When your study day starts, and how early learning cards come back. New cards a day and the scheduler live with each deck.</>
-    ),
-    ai: !draft.ai.feedback ? (
-      <>AI grading is <b>off</b>. Open answers show the reference and you rate yourself.</>
-    ) : preset ? (
-      <>Typed answers and drawings are graded by <b>{PRESET_NAME[preset]}</b>. You can switch any time; your cards don't change.</>
-    ) : (
-      <>Typed answers and drawings are graded by your own setup. Its models and endpoints are at the bottom.</>
-    ),
-    appearance: (
-      <>
-        You're using <b>{themeName}</b>. The theme is saved with your collection, so every device and the CLI look the same, and cards follow it too.
-      </>
-    ),
-    plugins: <>Free sandboxed extensions for desktop and web. Every plugin declares what it can touch, and you can toggle or revoke permissions any time.</>,
-    data: serverless() ? (
-      <>Your cards, history and media live in this browser. Keep a backup, or turn on Sync.</>
-    ) : (
-      <>Your cards, history and media live in one file on this computer. Back it up, bring cards in, or tidy what's left over.</>
-    ),
-    privacy: <>Etude never sends what you study. The first two switches are anonymous and help fix bugs; Activity stays on this computer.</>,
-    keys: <>Etude works without a mouse. These are every shortcut, by where they work.</>,
-    about: (
-      <>
-        Etude <b>{saved.version ?? ""}</b>, open source under AGPL-3.0.
-      </>
-    ),
+    account: signedIn ? tr("settings.page.introAccountSignedIn") : rich(tr("settings.page.introAccountSignedOut")),
+    study: dayOk ? rich(tr(day > 0 && day < 7 ? "settings.page.introStudyEarly" : "settings.page.introStudy", { hour: hour12(day) })) : tr("settings.page.introStudyDefault"),
+    ai: !draft.ai.feedback ? rich(tr("settings.page.introAiOff")) : preset ? rich(tr("settings.page.introAiPreset", { provider: tr(`settings.page.provider.${preset}`) })) : tr("settings.page.introAiCustom"),
+    appearance: rich(tr("settings.page.introAppearance", { theme: themeName })),
+    plugins: tr("settings.page.introPlugins"),
+    data: tr(serverless() ? "settings.page.introDataBrowser" : "settings.page.introDataLocal"),
+    privacy: tr("settings.page.introPrivacy"),
+    keys: tr("settings.page.introKeyboard"),
+    about: rich(tr("settings.page.introAbout", { version: saved.version ?? "" })),
   };
 
   const summary: Record<GroupId, string> = {
-    account: signedIn ? `${email ?? "Signed in"}` : "Not signed in",
-    study: dayOk ? `Day starts at ${hour12(day)}` : "Day start, learn ahead",
-    ai: !draft.ai.feedback ? "Off" : preset ? { etude: "Etude AI", openrouter: "OpenRouter", openai: "OpenAI", chatgpt: "ChatGPT plan", local: "On this computer" }[preset] : "Your own setup",
+    account: signedIn ? email ?? tr("settings.page.signedIn") : tr("settings.page.notSignedIn"),
+    study: dayOk ? tr("settings.page.dayStarts", { hour: hour12(day) }) : tr("settings.page.dayStartSummary"),
+    ai: !draft.ai.feedback ? tr("settings.common.off") : preset ? tr(`settings.page.providerSummary.${preset}`) : tr("settings.page.customSetup"),
     appearance: themeName,
-    plugins: "Extensions and permissions",
-    data: "Backup, import, clean up",
-    privacy: "What Etude sends",
-    keys: "Every shortcut",
-    about: `Version ${saved.version ?? ""}`.trim(),
+    plugins: tr("settings.page.pluginsSummary"),
+    data: tr("settings.page.dataSummary"),
+    privacy: tr("settings.page.privacySummary"),
+    keys: tr("settings.page.keyboardSummary"),
+    about: tr("settings.page.version", { version: saved.version ?? "" }).trim(),
   };
 
   const body = (g: GroupId) => {
@@ -505,16 +533,16 @@ export function SettingsPage() {
         return (
           <Group>
             <Block
-              title="Next day starts at"
-              description="Hour, 0–23. Reviews before this count toward the day before."
+              title={tr("settings.page.next_day_starts_at_a83643")}
+              description={tr("settings.page.dayStartDescription")}
               stackAside
-              aside={<NumberField label="Next day starts at" hideLabel className="sm:w-32" suffix="h" value={draft.dayStartHour} error={shown.dayStartHour} onChange={(v) => setDraft({ ...draft, dayStartHour: v })} />}
+              aside={<NumberField label={tr("settings.page.next_day_starts_at_a83643")} hideLabel className="sm:w-32" suffix="h" value={draft.dayStartHour} error={shown.dayStartHour} onChange={(v) => setDraft({ ...draft, dayStartHour: v })} />}
             />
             <Block
-              title="Learn-ahead limit"
-              description="When nothing else is due, learning cards due this soon come early."
+              title={tr("settings.page.learn_ahead_limit_aaed19")}
+              description={tr("settings.page.learnAheadDescription")}
               stackAside
-              aside={<NumberField label="Learn-ahead limit" hideLabel className="sm:w-32" suffix="min" value={draft.learnAheadMinutes} error={shown.learnAheadMinutes} onChange={(v) => setDraft({ ...draft, learnAheadMinutes: v })} />}
+              aside={<NumberField label={tr("settings.page.learn_ahead_limit_aaed19")} hideLabel className="sm:w-32" suffix="min" value={draft.learnAheadMinutes} error={shown.learnAheadMinutes} onChange={(v) => setDraft({ ...draft, learnAheadMinutes: v })} />}
             />
           </Group>
         );
@@ -556,10 +584,10 @@ export function SettingsPage() {
                 <div className="flex items-center gap-3.5">
                   <Logo tile className="size-11 shrink-0 rounded-[12px]" />
                   <div className="min-w-0 flex-1">
-                    <span data-settings-title className="sr-only">Etude</span>
+                    <span data-settings-title className="sr-only">{tr("settings.page.etude_6ae937")}</span>
                     <Wordmark className="text-[1.35rem] leading-none" />
                     <div className="mt-1 text-[13px] text-muted-foreground">
-                      Version <span className="font-mono text-[12px] text-foreground/90">{saved.version ?? "unknown"}</span> · FSRS-6 · AGPL-3.0
+                      {rich(tr("settings.page.aboutVersion", { version: saved.version ?? tr("settings.page.unknown") }), { version: (v) => <span className="font-mono text-[12px] text-foreground/90">{v}</span> })}
                     </div>
                   </div>
                 </div>
@@ -569,31 +597,31 @@ export function SettingsPage() {
                   {ABOUT_LINKS.filter((l) => canShowPurchases() || l.label !== "Website").map((l) => (
                     <a key={l.href} href={l.href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 font-medium text-muted-foreground transition-colors hover:text-foreground">
                       <l.icon className="size-3.5" />
-                      {l.label}
+                      {l.label === "Website" ? tr("settings.page.website") : l.label === "Docs" ? tr("settings.page.docs") : l.label}
                     </a>
                   ))}
                   <a href={contactMail()} onClick={(e) => (e.preventDefault(), openMail(contactMail()))} className="inline-flex items-center gap-1.5 font-medium text-muted-foreground transition-colors hover:text-foreground" data-contact>
                     <Mail className="size-3.5" />
-                    Contact us
+                    {tr("settings.page.contactUs")}
                   </a>
                 </div>
                 <p className="text-[13px] text-muted-foreground">
-                  Questions, problems or something to report: <span className="text-foreground/90">{CONTACT_EMAIL}</span>
+                  {rich(tr("settings.page.contactDescription", { email: CONTACT_EMAIL }), { email: (v) => <span className="text-foreground/90">{v}</span> })}
                 </p>
                 {!serverless() && (
                   <p className="text-[13px] text-muted-foreground">
-                    From a terminal: <code className="rounded bg-muted px-1 py-0.5 font-mono text-[11.5px] text-foreground/85">etude update --check</code>
+                    {rich(tr("settings.page.updateCommand"), { code: (v) => <code className="rounded bg-muted px-1 py-0.5 font-mono text-[11.5px] text-foreground/85">{v}</code> })}
                   </p>
                 )}
               </Block>
               <Block
-                title="First-run setup"
-                description="The questions Etude asks on a new install: AI grading, Sync, and something to start with. Your decks stay as they are."
+                title={tr("settings.page.first_run_setup_10135e")}
+                description={tr("settings.page.firstRunDescription")}
                 stackAside
                 aside={
                   <Button variant="outline" size="sm" className="phone:h-10 gap-1.5 h-8" onClick={() => window.dispatchEvent(new Event(ONBOARDING_EVENT))}>
                     <RotateCcw className="size-4" />
-                    Run setup again
+                    {tr("settings.page.runSetupAgain")}
                   </Button>
                 }
               />
@@ -640,7 +668,7 @@ export function SettingsPage() {
           }
         }}
         placeholder={placeholder}
-        aria-label="Search settings"
+        aria-label={tr("settings.page.search_settings_255b07")}
         autoComplete="off"
         spellCheck={false}
         className={cn("w-full rounded-[10px] bg-card pr-9 pl-9 text-[14.5px] phone:text-[16px] text-foreground ring-[1.5px] ring-border outline-none ring-inset placeholder:text-muted-foreground focus:ring-foreground/40 [&::-webkit-search-cancel-button]:hidden", big ? "h-12 rounded-[12px] pl-11 pr-12 text-[15.5px]" : "h-10")}
@@ -649,14 +677,14 @@ export function SettingsPage() {
         <kbd className="pointer-events-none absolute top-1/2 right-3 grid h-6 min-w-6 -translate-y-1/2 place-items-center rounded-md px-1.5 font-mono text-[12px] text-muted-foreground ring-1 ring-border ring-inset">/</kbd>
       )}
       {q && (
-        <button type="button" aria-label="Clear search" onClick={() => setQ("")} className="absolute top-1/2 right-2 grid size-7 -translate-y-1/2 place-items-center rounded-md text-muted-foreground hover:text-foreground">
+        <button type="button" aria-label={tr("settings.page.clear_search_3b7ea5")} onClick={() => setQ("")} className="absolute top-1/2 right-2 grid size-7 -translate-y-1/2 place-items-center rounded-md text-muted-foreground hover:text-foreground">
           <X className="size-4" />
         </button>
       )}
     </div>
   );
   const results = (
-    <div role="listbox" aria-label="Search results" data-settings-results className="flex flex-col gap-0.5">
+    <div role="listbox" aria-label={tr("settings.page.search_results_e978b0")} data-settings-results className="flex flex-col gap-0.5">
       {hits.length ? (
         hits.map((h) => (
           <button
@@ -667,12 +695,12 @@ export function SettingsPage() {
             onClick={() => goHit(h)}
             className="flex flex-col items-start gap-px rounded-[10px] px-3 py-2 text-left text-[14.5px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
           >
-            <span><Marked text={h.label} q={q} /></span>
+            <span><Marked text={searchLabel(h.label)} q={q} /></span>
             <span className="text-xs font-medium text-muted-foreground/80">{groupLabel(h.g)}</span>
           </button>
         ))
       ) : (
-        <p className="px-3 py-2 text-[13.5px] leading-snug text-muted-foreground">Nothing called “{q}”. Try “dark”, “backup” or “sync”.</p>
+        <p className="px-3 py-2 text-[13.5px] leading-snug text-muted-foreground">{tr("settings.page.noSearchResults", { query: q })}</p>
       )}
     </div>
   );
@@ -685,13 +713,13 @@ export function SettingsPage() {
       )}
       aria-hidden={!dirty}
     >
-      <span className="min-w-0 truncate text-sm">{invalid ? <span className="text-destructive">Some fields need fixing</span> : <span className="text-muted-foreground">Unsaved changes</span>}</span>
+      <span className="min-w-0 truncate text-sm">{invalid ? <span className="text-destructive">{tr("settings.page.some_fields_need_fixing_ecc2a1")}</span> : <span className="text-muted-foreground">{tr("settings.page.unsaved_changes_a710c2")}</span>}</span>
       <div className="flex-1" />
       <Button variant="ghost" size="sm" className="phone:h-10 gap-1.5 h-8" onClick={() => setDraft(draftOf(saved))} tabIndex={dirty ? 0 : -1}>
-        <RotateCcw className="size-4" />Discard
+        <RotateCcw className="size-4" />{tr("settings.page.discard")}
       </Button>
       <Button size="sm" className="phone:h-10 gap-1.5 h-8" onClick={save} disabled={saving || invalid} tabIndex={dirty ? 0 : -1}>
-        {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}Save <kbd className="hidden text-[10px] opacity-60 sm:inline">Ctrl S</kbd>
+        {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}{tr("settings.common.save")} <kbd className="hidden text-[10px] opacity-60 sm:inline">Ctrl S</kbd>
       </Button>
     </div>
   );
@@ -709,24 +737,24 @@ export function SettingsPage() {
               className="-ml-1.5 mb-3 inline-flex h-10 items-center gap-0.5 pr-2 text-[15px] font-semibold text-muted-foreground transition-colors hover:text-foreground"
             >
               <ChevronLeft className="size-5" />
-              Settings
+              {tr("settings.page.settings_74a883")}
             </button>
             {sectionView(active, "h1")}
           </>
         ) : (
           <>
-            <h1 className="score-serif score-display mb-4 text-[2rem] leading-[1.1] text-foreground">Settings</h1>
-            {searchBox("Search settings", "mb-3")}
+            <h1 className="score-serif score-display mb-4 text-[2rem] leading-[1.1] text-foreground">{tr("settings.page.settings_74a883")}</h1>
+            {searchBox(tr("settings.page.search_settings_255b07"), "mb-3")}
             {q ? (
               <div className="rounded-[14px] bg-card p-1.5 ring-1 ring-border ring-inset">{results}</div>
             ) : (
-              <nav aria-label="Sections" className="flex flex-col gap-[18px]">
+              <nav aria-label={tr("settings.page.sections_9bae91")} className="flex flex-col gap-[18px]">
                 <PhoneList>
-                  <PhoneRow onClick={() => open("account")} icon={<MyAvatar size={32} initial={signedIn ? (acct?.me?.displayName || email || "").slice(0, 1).toUpperCase() : undefined} className="ring-1 ring-border ring-inset" />} title={signedIn ? acct?.me?.displayName || email || "Account" : "Account & Sync"} sub={signedIn ? `${email ?? ""}${acct?.me?.sync.active ? " · Sync on" : ""}` : "Not signed in"} />
+                  <PhoneRow onClick={() => open("account")} icon={<MyAvatar size={32} initial={signedIn ? (acct?.me?.displayName || email || "").slice(0, 1).toUpperCase() : undefined} className="ring-1 ring-border ring-inset" />} title={signedIn ? acct?.me?.displayName || email || tr("settings.page.account") : groupLabel("account")} sub={signedIn ? (acct?.me?.sync.active ? tr("settings.page.emailSyncOn", { email: email ?? "" }) : email ?? "") : tr("settings.page.notSignedIn")} />
                 </PhoneList>
                 <PhoneList>
                   {GROUPS.filter((g) => g.id !== "account").map((g) => (
-                    <PhoneRow key={g.id} onClick={() => open(g.id)} Icon={g.icon} title={g.label} sub={summary[g.id]} />
+                    <PhoneRow key={g.id} onClick={() => open(g.id)} Icon={g.icon} title={groupLabel(g.id)} sub={summary[g.id]} />
                   ))}
                 </PhoneList>
               </nav>
@@ -746,10 +774,10 @@ export function SettingsPage() {
         <ProfileHeader acct={acct} inner="max-w-[1040px] px-8" />
         {/* A narrow desktop window: the sections become a row of chips above the section, still the desktop layout. */}
         <div className="@container mx-auto w-full max-w-[1040px] px-8 pt-9 pb-10 max-sm:px-5">
-        <h1 className="score-serif score-display mb-6 text-[2rem] leading-[1.1] text-foreground">Settings</h1>
+        <h1 className="score-serif score-display mb-6 text-[2rem] leading-[1.1] text-foreground">{tr("settings.page.settings_74a883")}</h1>
         <div className="grid grid-cols-[200px_minmax(0,1fr)] items-start gap-8 @max-[500px]:grid-cols-1 @max-[500px]:gap-5">
-          <nav aria-label="Sections" className="sticky top-6 flex flex-col gap-0.5 @max-[500px]:static @max-[500px]:flex-row @max-[500px]:flex-wrap @max-[500px]:gap-1">
-            {searchBox("Search", "mb-3 @max-[500px]:w-full")}
+          <nav aria-label={tr("settings.page.sections_9bae91")} className="sticky top-6 flex flex-col gap-0.5 @max-[500px]:static @max-[500px]:flex-row @max-[500px]:flex-wrap @max-[500px]:gap-1">
+            {searchBox(tr("settings.page.search"), "mb-3 @max-[500px]:w-full")}
             {q
               ? results
               : GROUPS.map((g) => (
@@ -765,7 +793,7 @@ export function SettingsPage() {
                     )}
                   >
                     <g.icon className="size-[18px] shrink-0" strokeWidth={1.9} />
-                    <span className="truncate">{g.label}</span>
+                    <span className="truncate">{groupLabel(g.id)}</span>
                   </button>
                 ))}
           </nav>
@@ -785,16 +813,16 @@ export function SettingsPage() {
       <div className="mx-auto w-full max-w-[1140px] px-12 pt-10 pb-10">
       <div className="grid grid-cols-[minmax(0,1fr)_180px] items-start gap-x-14">
         <div className="relative mb-11">
-          <h1 className="score-serif score-display mb-5 text-[2rem] leading-[1.1] text-foreground">Settings</h1>
-          {searchBox("Search settings", undefined, true)}
+          <h1 className="score-serif score-display mb-5 text-[2rem] leading-[1.1] text-foreground">{tr("settings.page.settings_74a883")}</h1>
+          {searchBox(tr("settings.page.search_settings_255b07"), undefined, true)}
           {q && <div className="absolute top-full right-0 left-0 z-30 mt-2 rounded-[14px] bg-popover p-1.5 shadow-[0_10px_30px_rgb(0_0_0/0.14)] ring-1 ring-border ring-inset">{results}</div>}
         </div>
         <div className="col-start-1 row-start-2 flex min-w-0 flex-col gap-[54px]">
           {GROUPS.map((g) => sectionView(g.id))}
           {saveBar}
         </div>
-        <nav aria-label="On this page" className="sticky top-8 col-start-2 row-span-2 row-start-1 flex flex-col gap-px pt-2.5">
-          <div className="px-2.5 pb-2 text-[11.5px] font-bold tracking-[0.12em] text-muted-foreground/70 uppercase">On this page</div>
+        <nav aria-label={tr("settings.page.on_this_page_b5658f")} className="sticky top-8 col-start-2 row-span-2 row-start-1 flex flex-col gap-px pt-2.5">
+          <div className="px-2.5 pb-2 text-[11.5px] font-bold tracking-[0.12em] text-muted-foreground/70 uppercase">{tr("settings.page.on_this_page_b5658f")}</div>
           {GROUPS.map((g) => (
             <a
               key={g.id}
@@ -807,7 +835,7 @@ export function SettingsPage() {
               }}
               className={cn("rounded-lg px-2.5 py-1.5 text-[14px] text-muted-foreground transition-colors hover:text-foreground", spy === g.id && "font-semibold text-foreground")}
             >
-              {g.label}
+              {groupLabel(g.id)}
             </a>
           ))}
         </nav>

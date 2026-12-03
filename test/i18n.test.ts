@@ -177,6 +177,48 @@ describe("i18n catalog integrity", () => {
 
   const enKeys = Object.keys(en);
 
+  it("includes the literal Notes editor translation keys used by the UI", () => {
+    const missing: string[] = [];
+    for (const file of collectFiles(join(ROOT, "web", "src", "editor"))) {
+      const source = readFileSync(file, "utf8");
+      for (const match of source.matchAll(/["'](notes\.editor\.[A-Za-z0-9.]+)["']/g)) {
+        if (!(match[1] in en)) missing.push(`${file}: ${match[1]}`);
+      }
+    }
+    assert.deepEqual(missing, []);
+  });
+
+  it("includes translation keys used by completed settings and folder sections", () => {
+    const files = ["settings-privacy.tsx", "settings-desktop.tsx", "settings-shortcuts.tsx", "settings-agents.tsx", "settings-ai.tsx", "settings-appearance.tsx", "local-files.tsx", "note-graph.tsx", "note-share.tsx", "note-start.tsx", "place-picker.tsx"];
+    const missing: string[] = [];
+    for (const file of files) {
+      const source = readFileSync(join(ROOT, "web", "src", "components", file), "utf8");
+      for (const match of source.matchAll(/["']((?:settings|notes)\.[A-Za-z0-9.]+)["']/g)) {
+        if (!(match[1] in en)) missing.push(`${file}: ${match[1]}`);
+      }
+    }
+    for (const unit of ["b", "kb", "mb", "gb", "tb"]) {
+      if (!(`notes.local.size.${unit}` in en)) missing.push(`notes.local.size.${unit}`);
+    }
+    for (const color of ["gray", "blue", "red", "yellow", "green", "pink", "purple", "orange"]) {
+      for (const prefix of ["notes.tabs.color.", "notes.tabs.groupColor."]) {
+        if (!(prefix + color in en)) missing.push(prefix + color);
+      }
+    }
+    assert.deepEqual(missing, []);
+  });
+
+  it("includes literal Notes and Settings keys referenced in web source", () => {
+    const missing: string[] = [];
+    for (const file of collectFiles(join(ROOT, "web", "src"))) {
+      const source = readFileSync(file, "utf8");
+      for (const match of source.matchAll(/\b(?:t|tr|translate)\(\s*["']((?:notes|settings)\.[A-Za-z0-9._]+)["']/g)) {
+        if (!(match[1] in en)) missing.push(`${file}: ${match[1]}`);
+      }
+    }
+    assert.deepEqual(missing, []);
+  });
+
   it("en.json has matching context entries in en.context.json", () => {
     assert.ok(enKeys.length > 0, "en.json should not be empty");
     const missingCtx = enKeys.filter((k) => !(k in context));

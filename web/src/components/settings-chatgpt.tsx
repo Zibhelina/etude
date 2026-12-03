@@ -6,10 +6,10 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { api } from "@/lib/api";
 import { chatGptSignInHere, inNativeShell } from "@/lib/native";
-import { NATIVE_COPY } from "@/lib/native-copy";
+import { t as translate, useI18n } from "@/lib/i18n";
 import { navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
-import { Block, CopyValue, Field, NumberField } from "@/components/settings-ui";
+import { Block, CopyValue, Field, NumberField, translateSettingsError } from "@/components/settings-ui";
 import { CHATGPT_DEFAULT_MODEL, type ChatGptProvider } from "@/components/settings-model";
 import { useAiConsent } from "@/components/ai-consent";
 
@@ -75,7 +75,7 @@ export function useChatGptSignIn() {
         try {
           if (!localStorage.getItem("etude.chatgpt.welcomed")) {
             localStorage.setItem("etude.chatgpt.welcomed", "1");
-            toast.success("You're using your ChatGPT plan", { description: "Eligible grading uses your plan. Manage it in ChatGPT settings." });
+            toast.success(translate("settings.ai.chatgpt.welcomedTitle"), { description: translate("settings.ai.chatgpt.welcomedDescription") });
           }
         } catch {
           // Private mode or a blocked storage API: skip the one-time confirmation.
@@ -131,9 +131,9 @@ export function useChatGptSignIn() {
       const r = (await api.chatgptLogin(restart ? { restart: true } : undefined)) as LoginReply;
       if (r.remote) {
         win?.close();
-        // In the phone apps this means the app's own sign-in didn't load (see NATIVE_COPY); no CLI there.
-        if (inNativeShell()) setRemote({ message: NATIVE_COPY.chatGptUnavailable, cli: "" });
-        else setRemote({ message: r.message ?? "Sign-in has to finish on the machine running Etude.", cli: r.cli ?? "etude settings chatgpt login" });
+        // In the phone apps this means the app's own sign-in didn't load; no CLI there.
+        if (inNativeShell()) setRemote({ message: translate("settings.ai.chatgpt.unavailableNative"), cli: "" });
+        else setRemote({ message: r.message ?? translate("settings.ai.chatgpt.remoteFallback"), cli: r.cli ?? "etude settings chatgpt login" });
         return;
       }
       if (r.url) {
@@ -184,6 +184,7 @@ export function useChatGptSignIn() {
 
 /** Inline prompt shown in Ask or Study when a ChatGPT session expires, so the user can sign in right there. */
 export function ChatGptReauthNotice({ message, bubble }: { message?: string; bubble?: boolean }) {
+  const { t } = useI18n();
   const { status, busy, failure, remote, waitingUrl, start: signIn, cancel } = useChatGptSignIn();
   const consent = useAiConsent();
   const canSignIn = chatGptSignInHere();
@@ -191,7 +192,7 @@ export function ChatGptReauthNotice({ message, bubble }: { message?: string; bub
   const start = () => consent.confirm(["chatgpt"], () => void signIn());
   const cleanText =
     !message || /`etude settings chatgpt login`/i.test(message)
-      ? "Your ChatGPT sign-in expired. Sign in again to continue."
+      ? t("settings.ai.chatgpt.reauthExpired")
       : message;
 
   return (
@@ -206,7 +207,7 @@ export function ChatGptReauthNotice({ message, bubble }: { message?: string; bub
       {signedIn ? (
         <div className="flex items-center gap-2">
           <CircleCheck className="size-4 shrink-0 text-success" />
-          <span>Signed in to ChatGPT{status?.email ? ` (${status.email})` : ""}. You can try again now.</span>
+          <span>{status?.email ? t("settings.ai.chatgpt.reauthSignedInEmail", { email: status.email }) : t("settings.ai.chatgpt.reauthSignedIn")}</span>
         </div>
       ) : (
         <>
@@ -224,16 +225,16 @@ export function ChatGptReauthNotice({ message, bubble }: { message?: string; bub
                   disabled={busy !== null}
                 >
                   {busy === "login" || waitingUrl ? <Loader2 className="size-3.5 animate-spin" /> : null}
-                  {waitingUrl ? "Reopen sign-in" : "Sign in with ChatGPT"}
+                  {waitingUrl ? t("settings.ai.chatgpt.reopenSignIn") : t("settings.ai.chatgpt.signInButton")}
                 </Button>
                 {waitingUrl && (
                   <>
                     <Button size="sm" variant="ghost" className="h-8 px-2.5" onClick={cancel} disabled={busy !== null}>
-                      Cancel
+                      {t("settings.common.cancel")}
                     </Button>
                     {!inNativeShell() && (
                       <a href={waitingUrl} target="_blank" rel="noreferrer" className="text-xs underline underline-offset-4 hover:opacity-80">
-                        Open sign-in page
+                        {t("settings.ai.chatgpt.openSignInPage")}
                       </a>
                     )}
                   </>
@@ -241,7 +242,7 @@ export function ChatGptReauthNotice({ message, bubble }: { message?: string; bub
               </>
             ) : (
               <Button size="sm" variant="outline" className="h-8" onClick={() => navigate("/settings#ai")}>
-                Open AI settings
+                {t("settings.ai.chatgpt.openAiSettings")}
               </Button>
             )}
           </div>
@@ -255,6 +256,7 @@ export function ChatGptReauthNotice({ message, bubble }: { message?: string; bub
 }
 
 export function ChatGptBlock({ provider, error, onChange }: { provider: ChatGptProvider; error?: string; onChange(patch: Partial<ChatGptProvider>): void }) {
+  const { t } = useI18n();
   const { status, busy, failure, remote, waitingUrl, start: signIn, cancel, signOut } = useChatGptSignIn();
   // Grading with the plan sends cards and answers to OpenAI: in the iPhone app the person agrees first.
   const consent = useAiConsent();
@@ -269,17 +271,17 @@ export function ChatGptBlock({ provider, error, onChange }: { provider: ChatGptP
 
   return (
     <Block
-      title="ChatGPT plan"
+      title={t("settings.ai.chatgpt.title")}
       description={
         signedIn
-          ? "Eligible grading uses your ChatGPT plan or credits balance instead of an API key. Manage the limit in ChatGPT settings."
-          : "Use your ChatGPT Plus or Pro plan for grading, with no API key. Etude stays free; this only changes who pays for the model."
+          ? t("settings.ai.chatgpt.descriptionSignedIn")
+          : t("settings.ai.chatgpt.descriptionSignedOut")
       }
       stackAside
       aside={
         signedIn && status ? (
           <a href={status.usageUrl} target="_blank" rel="noreferrer" className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
-            Manage usage
+            {t("settings.ai.chatgpt.manageUsage")}
           </a>
         ) : undefined
       }
@@ -288,36 +290,36 @@ export function ChatGptBlock({ provider, error, onChange }: { provider: ChatGptP
         <div className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <CircleCheck className={cn("size-4 shrink-0", status.plan === "enabled" ? "text-success" : "text-warning")} />
-            <span className="min-w-0 flex-1 truncate text-sm">{status.email ?? "Signed in"}</span>
+            <span className="min-w-0 flex-1 truncate text-sm">{status.email ?? t("settings.ai.chatgpt.signedInFallback")}</span>
             <span
               className={cn(
                 "rounded-full px-2 py-0.5 text-[11px] font-medium",
                 status.plan === "enabled" ? "bg-success/10 text-success" : "bg-warning/10 text-warning",
               )}
             >
-              {status.plan === "enabled" ? "Using ChatGPT plan" : "Plan usage not granted"}
+              {status.plan === "enabled" ? t("settings.ai.chatgpt.usingPlan") : t("settings.ai.chatgpt.planNotGranted")}
             </span>
             <Button size="sm" variant="ghost" className="h-8 gap-1.5" onClick={signOut} disabled={busy !== null}>
               {busy === "logout" ? <Loader2 className="size-4 animate-spin" /> : <LogOut className="size-4" />}
-              Sign out
+              {t("settings.ai.chatgpt.signOut")}
             </Button>
           </div>
           {status.plan !== "enabled" && (
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="max-w-xl text-xs leading-relaxed text-warning">
-                This sign-in doesn't include permission to use your plan for requests. Continue again and allow plan access.
+                {t("settings.ai.chatgpt.planPermissionMissing")}
               </p>
               <Button size="sm" variant="outline" className="h-8" onClick={start} disabled={busy !== null || !!waitingUrl}>
                 {busy === "login" || waitingUrl ? <Loader2 className="size-4 animate-spin" /> : null}
-                Continue with ChatGPT
+                {t("settings.ai.chatgpt.continueButton")}
               </Button>
             </div>
           )}
           <div className="grid gap-4 sm:grid-cols-2">
             <Field
-              label="Model"
-              error={error}
-              hint={status.models.length || inNativeShell() ? "From your account's model list. Save to apply." : "Save to apply."}
+              label={t("settings.ai.field.model")}
+              error={translateSettingsError(error, t)}
+              hint={status.models.length || inNativeShell() ? t("settings.ai.chatgpt.modelHintList") : t("settings.ai.chatgpt.modelHintSave")}
             >
               <Select value={currentModel} onValueChange={(v) => onChange({ model: v })}>
                 <SelectTrigger className="phone:h-10 w-full h-9">
@@ -332,7 +334,7 @@ export function ChatGptBlock({ provider, error, onChange }: { provider: ChatGptP
                 </SelectContent>
               </Select>
             </Field>
-            <NumberField label="Timeout" suffix="s" value={sec(provider.timeoutMs ?? 60000)} onChange={(v) => onChange({ timeoutMs: ms(v) })} />
+            <NumberField label={t("settings.ai.field.timeout")} suffix="s" value={sec(provider.timeoutMs ?? 60000)} onChange={(v) => onChange({ timeoutMs: ms(v) })} />
           </div>
           {remote && (
             <div className="flex flex-col gap-3 rounded-lg border border-warning/40 bg-warning/[0.04] px-3.5 py-3">
@@ -340,7 +342,7 @@ export function ChatGptBlock({ provider, error, onChange }: { provider: ChatGptP
                 <CircleAlert className="mt-0.5 size-4 shrink-0 text-warning" />
                 <p className="leading-relaxed">{remote.message}</p>
               </div>
-              {remote.cli && <CopyValue label="Run on the machine that runs Etude" value={remote.cli} />}
+              {remote.cli && <CopyValue label={t("settings.ai.chatgpt.runOnMachine")} value={remote.cli} />}
             </div>
           )}
           {failure && (
@@ -359,24 +361,24 @@ export function ChatGptBlock({ provider, error, onChange }: { provider: ChatGptP
               disabled={busy !== null}
             >
               {busy === "login" || waitingUrl ? <Loader2 className="size-4 animate-spin" /> : null}
-              {waitingUrl ? "Reopen sign-in" : status?.needsReauth ? "Sign in again with ChatGPT" : "Continue with ChatGPT"}
+              {waitingUrl ? t("settings.ai.chatgpt.reopenSignIn") : status?.needsReauth ? t("settings.ai.chatgpt.signInAgainButton") : t("settings.ai.chatgpt.continueButton")}
             </Button>
             {waitingUrl && (
               <Button size="sm" variant="ghost" className="h-9" onClick={cancel} disabled={busy !== null}>
-                Cancel
+                {t("settings.common.cancel")}
               </Button>
             )}
-            {waitingUrl && inNativeShell() && <span className="text-xs text-muted-foreground">Finish signing in on the ChatGPT page.</span>}
+            {waitingUrl && inNativeShell() && <span className="text-xs text-muted-foreground">{t("settings.ai.chatgpt.finishSignInNative")}</span>}
             {waitingUrl && !inNativeShell() && (
               <a href={waitingUrl} target="_blank" rel="noreferrer" className="text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground">
-                Waiting for the browser — open the sign-in page
+                {t("settings.ai.chatgpt.waitingBrowser")}
               </a>
             )}
           </div>
           {status?.needsReauth && !waitingUrl && (
             <div className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/[0.04] px-3 py-2 text-xs leading-relaxed text-foreground">
               <CircleAlert className="mt-0.5 size-3.5 shrink-0 text-warning" />
-              <span>Your ChatGPT sign-in expired. Click above to renew it.</span>
+              <span>{t("settings.ai.chatgpt.expiredRenew")}</span>
             </div>
           )}
           {remote && (
@@ -385,7 +387,7 @@ export function ChatGptBlock({ provider, error, onChange }: { provider: ChatGptP
                 <CircleAlert className="mt-0.5 size-4 shrink-0 text-warning" />
                 <p className="leading-relaxed">{remote.message}</p>
               </div>
-              {remote.cli && <CopyValue label="Run on the machine that runs Etude" value={remote.cli} />}
+              {remote.cli && <CopyValue label={t("settings.ai.chatgpt.runOnMachine")} value={remote.cli} />}
             </div>
           )}
           {failure && (
@@ -395,7 +397,7 @@ export function ChatGptBlock({ provider, error, onChange }: { provider: ChatGptP
             </div>
           )}
           <p className="text-xs leading-relaxed text-muted-foreground">
-            Sign-in opens auth.openai.com{inNativeShell() ? " and comes back to Etude" : " in your browser and comes back to Etude"}. Your sign-in stays on this device.
+            {inNativeShell() ? t("settings.ai.chatgpt.signInNoteNative") : t("settings.ai.chatgpt.signInNoteBrowser")}
           </p>
         </div>
       )}

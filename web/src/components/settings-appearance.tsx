@@ -16,14 +16,14 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { CodeEditor } from "@/components/code-editor";
 import { AccentWheel } from "@/components/accent-wheel";
-import { BigSwitch, Block, Section } from "@/components/settings-ui";
+import { BigSwitch, Block, Section, rich } from "@/components/settings-ui";
 import { HolidayBlock } from "@/components/holiday";
 import { useMinimiFaces } from "@/components/minimi-faces";
 import { useMinimiFace } from "@/lib/minimi-face";
 import { setFunMode, useFunMode } from "@/lib/fun";
 import { playSound, setSounds, useSounds } from "@/lib/sounds";
 import { APP_ZOOM_MAX, APP_ZOOM_MIN, APP_ZOOM_PRESETS, stepAppZoom, useAppZoom } from "@/lib/app-zoom";
-import { PSEUDO_LOCALE, fmtNumber, useI18n, type LocalePreference } from "@/lib/i18n";
+import { PSEUDO_LOCALE, fmtNumber, useI18n, type LocalePreference, type TranslateFn } from "@/lib/i18n";
 import { setMinimiHidden, useMinimiHidden } from "@/lib/minimi-hidden";
 import { ThemeMiniature, ThemeSample, ThemeSwatches } from "@/components/settings-theme-preview";
 import { api } from "@/lib/api";
@@ -57,7 +57,82 @@ function download(name: string, data: unknown) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+const ACCENT_LABEL_KEYS: Record<string, string> = {
+  green: "settings.appearance.accent.color.green",
+  teal: "settings.appearance.accent.color.teal",
+  blue: "settings.appearance.accent.color.blue",
+  violet: "settings.appearance.accent.color.violet",
+  pink: "settings.appearance.accent.color.pink",
+  red: "settings.appearance.accent.color.red",
+  orange: "settings.appearance.accent.color.orange",
+  amber: "settings.appearance.accent.color.amber",
+  graphite: "settings.appearance.accent.color.graphite",
+};
+
+const THEME_GROUP_KEYS: Record<string, string> = {
+  Surfaces: "settings.appearance.themeGroup.surfaces",
+  Text: "settings.appearance.themeGroup.text",
+  Controls: "settings.appearance.themeGroup.controls",
+  "Accent and status": "settings.appearance.themeGroup.accentAndStatus",
+  Ratings: "settings.appearance.themeGroup.ratings",
+  "Card states": "settings.appearance.themeGroup.cardStates",
+  Charts: "settings.appearance.themeGroup.charts",
+  Sidebar: "settings.appearance.themeGroup.sidebar",
+  "Shape and type": "settings.appearance.themeGroup.shapeAndType",
+};
+
+const THEME_VAR_KEYS: Record<string, string> = {
+  "--background": "settings.appearance.themeVar.background",
+  "--card": "settings.appearance.themeVar.card",
+  "--popover": "settings.appearance.themeVar.popover",
+  "--muted": "settings.appearance.themeVar.muted",
+  "--secondary": "settings.appearance.themeVar.secondary",
+  "--accent": "settings.appearance.themeVar.accent",
+  "--foreground": "settings.appearance.themeVar.foreground",
+  "--card-foreground": "settings.appearance.themeVar.cardForeground",
+  "--popover-foreground": "settings.appearance.themeVar.popoverForeground",
+  "--muted-foreground": "settings.appearance.themeVar.mutedForeground",
+  "--secondary-foreground": "settings.appearance.themeVar.secondaryForeground",
+  "--accent-foreground": "settings.appearance.themeVar.accentForeground",
+  "--border": "settings.appearance.themeVar.border",
+  "--input": "settings.appearance.themeVar.input",
+  "--ring": "settings.appearance.themeVar.ring",
+  "--destructive": "settings.appearance.themeVar.destructive",
+  "--highlight": "settings.appearance.themeVar.highlight",
+  "--card-highlight": "settings.appearance.themeVar.cardHighlight",
+  "--success": "settings.appearance.themeVar.success",
+  "--warning": "settings.appearance.themeVar.warning",
+  "--danger": "settings.appearance.themeVar.danger",
+  "--again": "settings.appearance.themeVar.again",
+  "--hard": "settings.appearance.themeVar.hard",
+  "--good": "settings.appearance.themeVar.good",
+  "--easy": "settings.appearance.themeVar.easy",
+  "--new": "settings.appearance.themeVar.new",
+  "--learn": "settings.appearance.themeVar.learn",
+  "--review": "settings.appearance.themeVar.review",
+  "--chart-1": "settings.appearance.themeVar.chart1",
+  "--chart-2": "settings.appearance.themeVar.chart2",
+  "--chart-3": "settings.appearance.themeVar.chart3",
+  "--chart-4": "settings.appearance.themeVar.chart4",
+  "--chart-5": "settings.appearance.themeVar.chart5",
+  "--sidebar": "settings.appearance.themeVar.sidebar",
+  "--sidebar-foreground": "settings.appearance.themeVar.sidebarForeground",
+  "--sidebar-accent": "settings.appearance.themeVar.sidebarAccent",
+  "--sidebar-accent-foreground": "settings.appearance.themeVar.sidebarAccentForeground",
+  "--sidebar-border": "settings.appearance.themeVar.sidebarBorder",
+  "--sidebar-primary": "settings.appearance.themeVar.sidebarPrimary",
+  "--sidebar-primary-foreground": "settings.appearance.themeVar.sidebarPrimaryForeground",
+  "--sidebar-ring": "settings.appearance.themeVar.sidebarRing",
+  "--radius": "settings.appearance.themeVar.radius",
+  "--font-sans": "settings.appearance.themeVar.fontSans",
+  "--font-mono": "settings.appearance.themeVar.fontMono",
+};
+
+const themeGroupTitle = (title: string, t: TranslateFn) => (THEME_GROUP_KEYS[title] ? t(THEME_GROUP_KEYS[title]) : title);
+const themeVarLabel = (name: string, fallback: string, t: TranslateFn) => (THEME_VAR_KEYS[name] ? t(THEME_VAR_KEYS[name]) : fallback);
+
 export function AppearanceSection() {
+  const { t } = useI18n();
   const [themes, setThemes] = useState<ListedTheme[] | null>(null);
   const [selected, setSelected] = useState<string>(currentTheme().id);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -68,7 +143,7 @@ export function AppearanceSection() {
   const load = useCallback(async () => {
     try {
       const r = await api.themes();
-      setThemes(r.themes.map((t) => ({ ...stripMeta(t), builtin: t.builtin })));
+      setThemes(r.themes.map((item) => ({ ...stripMeta(item), builtin: item.builtin })));
       setSelected(r.selected);
       setLoadError(null);
       return r;
@@ -81,59 +156,59 @@ export function AppearanceSection() {
     load();
   }, [load]);
 
-  const custom = themes?.filter((t) => !t.builtin) ?? [];
-  const takenIds = custom.map((t) => t.id);
+  const custom = themes?.filter((item) => !item.builtin) ?? [];
+  const takenIds = custom.map((item) => item.id);
 
-  const use = async (t: ListedTheme) => {
-    if (t.id === selected) return;
+  const use = async (theme: ListedTheme) => {
+    if (theme.id === selected) return;
     const before = themes?.find((x) => x.id === selected);
-    applyTheme(t);
-    setSelected(t.id);
+    applyTheme(theme);
+    setSelected(theme.id);
     try {
-      await api.selectTheme(t.id);
+      await api.selectTheme(theme.id);
     } catch (e) {
       if (before) applyTheme(before);
       setSelected(before?.id ?? selected);
-      toast.error("Couldn't switch theme", { description: (e as Error).message });
+      toast.error(t("settings.appearance.switchFailed"), { description: (e as Error).message });
     }
   };
 
-  const startEdit = (t: ListedTheme, asCopy: boolean) => {
+  const startEdit = (theme: ListedTheme, asCopy: boolean) => {
     const draft: Theme = asCopy
-      ? { ...structuredClone(stripMeta(t)), id: "", name: `${t.name} copy`, base: t.builtin ? t.id : t.base }
-      : structuredClone(stripMeta(t));
-    setEditing({ draft, editId: asCopy ? null : t.id, initial: JSON.stringify(draft) });
+      ? { ...structuredClone(stripMeta(theme)), id: "", name: t("settings.appearance.copyName", { name: theme.name }), base: theme.builtin ? theme.id : theme.base }
+      : structuredClone(stripMeta(theme));
+    setEditing({ draft, editId: asCopy ? null : theme.id, initial: JSON.stringify(draft) });
   };
 
-  const duplicate = async (t: ListedTheme) => {
-    const copy = { ...stripMeta(t), id: freeThemeId(`${t.id}-copy`, takenIds), name: `${t.name} copy`, base: t.builtin ? t.id : t.base };
+  const duplicate = async (theme: ListedTheme) => {
+    const copy = { ...stripMeta(theme), id: freeThemeId(`${theme.id}-copy`, takenIds), name: t("settings.appearance.copyName", { name: theme.name }), base: theme.builtin ? theme.id : theme.base };
     try {
       await api.saveTheme(copy);
       await load();
-      toast.success(`Made “${copy.name}”`);
+      toast.success(t("settings.appearance.duplicated", { name: copy.name }));
     } catch (e) {
-      toast.error("Couldn't duplicate", { description: (e as Error).message });
+      toast.error(t("settings.appearance.duplicateFailed"), { description: (e as Error).message });
     }
   };
 
-  const remove = async (t: ListedTheme) => {
+  const remove = async (theme: ListedTheme) => {
     try {
-      const r = await api.deleteTheme(t.id);
-      if (selected === t.id) applyTheme(BUILTIN_THEMES.find((b) => b.id === r.selected) ?? BUILTIN_THEMES[0]);
+      const r = await api.deleteTheme(theme.id);
+      if (selected === theme.id) applyTheme(BUILTIN_THEMES.find((b) => b.id === r.selected) ?? BUILTIN_THEMES[0]);
       await load();
-      toast.success(`Deleted “${t.name}”`);
+      toast.success(t("settings.appearance.deleted", { name: theme.name }));
     } catch (e) {
-      toast.error("Couldn't delete", { description: (e as Error).message });
+      toast.error(t("settings.common.couldNotDelete"), { description: (e as Error).message });
     }
   };
 
-  const rename = async (t: ListedTheme, name: string) => {
+  const rename = async (theme: ListedTheme, name: string) => {
     try {
-      await api.saveTheme({ ...stripMeta(t), name });
+      await api.saveTheme({ ...stripMeta(theme), name });
       await load();
-      if (t.id === selected) applyTheme({ ...stripMeta(t), name });
+      if (theme.id === selected) applyTheme({ ...stripMeta(theme), name });
     } catch (e) {
-      toast.error("Couldn't rename", { description: (e as Error).message });
+      toast.error(t("settings.appearance.renameFailed"), { description: (e as Error).message });
     }
   };
 
@@ -153,7 +228,7 @@ export function AppearanceSection() {
           try {
             data = JSON.parse(await f.text());
           } catch {
-            throw new Error("not valid JSON");
+            throw new Error(t("settings.appearance.notValidJson"));
           }
           const raw = parseThemeFile(data) as Record<string, unknown>;
           const want = typeof raw.id === "string" && raw.id ? raw.id : String(raw.name ?? f.name.replace(/\.(theme\.)?json$/i, ""));
@@ -162,36 +237,39 @@ export function AppearanceSection() {
           const r = await api.saveTheme(theme);
           taken.push(id);
           added++;
-          if (removed.length || r.removed.length) toast.warning(`Imported “${theme.name}” without ${removed.length || r.removed.length} remote reference${(removed.length || r.removed.length) === 1 ? "" : "s"}`);
+          const removedCount = removed.length || r.removed.length;
+          if (removedCount) {
+            toast.warning(t("settings.appearance.importRemovedRefs", { name: theme.name, count: removedCount, n: fmtNumber(removedCount) }));
+          }
         } catch (e) {
-          toast.error(`Couldn't import ${f.name}`, { description: (e as Error).message });
+          toast.error(t("settings.appearance.importFailed", { file: f.name }), { description: (e as Error).message });
         }
       }
       if (added) {
         await load();
-        toast.success(added === 1 ? "Theme imported" : `${added} themes imported`);
+        toast.success(t("settings.appearance.importedThemes", { count: added, n: fmtNumber(added) }));
       }
     };
     input.click();
   };
 
-  const onSaved = async (t: Theme) => {
+  const onSaved = async (theme: Theme) => {
     setEditing(null);
     await load();
-    setSelected(t.id);
+    setSelected(theme.id);
   };
 
   return (
     <Section
       id="appearance"
-      title="Appearance"
-      description="The theme is saved with your collection, so every device and the CLI use the same one. Cards follow it too."
+      title={t("settings.appearance.title")}
+      description={t("settings.appearance.description")}
     >
       {loadError && (
         <Block>
-          <p className="text-sm text-destructive">Couldn't load themes: {loadError}</p>
+          <p className="text-sm text-destructive">{t("settings.appearance.loadError", { error: loadError })}</p>
           <div>
-            <Button variant="outline" size="sm" className="phone:h-10 h-8" onClick={load}>Try again</Button>
+            <Button variant="outline" size="sm" className="phone:h-10 h-8" onClick={load}>{t("settings.common.tryAgain")}</Button>
           </div>
         </Block>
       )}
@@ -209,7 +287,7 @@ export function AppearanceSection() {
           key={editing.editId ?? "new"}
           editing={editing}
           takenIds={takenIds}
-          restore={themes.find((t) => t.id === selected) ?? BUILTIN_THEMES[0]}
+          restore={themes.find((item) => item.id === selected) ?? BUILTIN_THEMES[0]}
           onCancel={() => setEditing(null)}
           onSaved={onSaved}
         />
@@ -225,57 +303,55 @@ export function AppearanceSection() {
       {themes && !editing && (
         <>
           <Block
-            title="Theme"
-            description="Click one to use it."
+            title={t("settings.appearance.theme.title")}
+            description={t("settings.appearance.theme.description")}
             aside={
-              <Button size="sm" className="phone:h-10 gap-1.5 h-8" onClick={() => startEdit(themes.find((t) => t.id === selected) ?? themes[0], true)}>
-                <Plus className="size-4" />New theme
+              <Button size="sm" className="phone:h-10 gap-1.5 h-8" onClick={() => startEdit(themes.find((item) => item.id === selected) ?? themes[0], true)}>
+                <Plus className="size-4" />{t("settings.appearance.theme.newButton")}
               </Button>
             }
           >
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              {themes.filter((t) => t.builtin).map((t) => (
-                <ThemeTile key={t.id} theme={t} selected={t.id === selected} onUse={() => use(t)} onCustomize={() => startEdit(t, true)} onDuplicate={() => duplicate(t)} onExport={() => download(`${t.id}.theme.json`, exportTheme(stripMeta(t)))} />
+              {themes.filter((item) => item.builtin).map((item) => (
+                <ThemeTile key={item.id} theme={item} selected={item.id === selected} onUse={() => use(item)} onCustomize={() => startEdit(item, true)} onDuplicate={() => duplicate(item)} onExport={() => download(`${item.id}.theme.json`, exportTheme(stripMeta(item)))} />
               ))}
             </div>
           </Block>
 
-          <AccentBlock theme={themes.find((t) => t.id === selected) ?? themes[0]} />
+          <AccentBlock theme={themes.find((item) => item.id === selected) ?? themes[0]} />
 
           <Block
-            title="Custom themes"
-            description={
-              <>Start from any theme and change its colors, corners and fonts, or add CSS. Saved themes can be exported as JSON and imported on another collection.</>
-            }
+            title={t("settings.appearance.customThemes.title")}
+            description={t("settings.appearance.customThemes.description")}
             aside={
               <Button variant="outline" size="sm" className="phone:h-10 gap-1.5 h-8" onClick={importFiles}>
-                <Upload className="size-4" />Import
+                <Upload className="size-4" />{t("settings.appearance.customThemes.import")}
               </Button>
             }
           >
             {custom.length === 0 ? (
               <button
                 type="button"
-                onClick={() => startEdit(themes.find((t) => t.id === selected) ?? themes[0], true)}
+                onClick={() => startEdit(themes.find((item) => item.id === selected) ?? themes[0], true)}
                 className="flex min-h-24 flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed px-4 py-6 text-center text-sm text-muted-foreground transition-colors hover:border-ring hover:text-foreground"
               >
                 <Paintbrush className="size-5" />
-                <span>No custom themes yet.</span>
-                <span className="text-xs">Make one from “{themes.find((t) => t.id === selected)?.name ?? "Midnight"}”</span>
+                <span>{t("settings.appearance.customThemes.empty")}</span>
+                <span className="text-xs">{t("settings.appearance.customThemes.makeFrom", { name: themes.find((item) => item.id === selected)?.name ?? "Midnight" })}</span>
               </button>
             ) : (
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                {custom.map((t) => (
+                {custom.map((item) => (
                   <ThemeTile
-                    key={t.id}
-                    theme={t}
-                    selected={t.id === selected}
-                    onUse={() => use(t)}
-                    onCustomize={() => startEdit(t, false)}
-                    onDuplicate={() => duplicate(t)}
-                    onExport={() => download(`${t.id}.theme.json`, exportTheme(stripMeta(t)))}
-                    onRename={() => setRenaming(t)}
-                    onDelete={() => setDeleting(t)}
+                    key={item.id}
+                    theme={item}
+                    selected={item.id === selected}
+                    onUse={() => use(item)}
+                    onCustomize={() => startEdit(item, false)}
+                    onDuplicate={() => duplicate(item)}
+                    onExport={() => download(`${item.id}.theme.json`, exportTheme(stripMeta(item)))}
+                    onRename={() => setRenaming(item)}
+                    onDelete={() => setDeleting(item)}
                   />
                 ))}
               </div>
@@ -289,14 +365,16 @@ export function AppearanceSection() {
       <AlertDialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete “{deleting?.name}”?</AlertDialogTitle>
+            <AlertDialogTitle>{t("settings.appearance.deleteDialog.title", { name: deleting?.name ?? "" })}</AlertDialogTitle>
             <AlertDialogDescription>
-              {deleting?.id === selected ? "It's the theme in use; the app goes back to Midnight. " : ""}Export it first if you might want it again.
+              {deleting?.id === selected
+                ? t("settings.appearance.deleteDialog.inUseDescription")
+                : t("settings.appearance.deleteDialog.description")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={() => deleting && remove(deleting)}>Delete</AlertDialogAction>
+            <AlertDialogCancel>{t("settings.common.cancel")}</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={() => deleting && remove(deleting)}>{t("settings.common.delete")}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -314,6 +392,7 @@ function ThemeTile({ theme, selected, onUse, onCustomize, onDuplicate, onExport,
   onRename?(): void;
   onDelete?(): void;
 }) {
+  const { t } = useI18n();
   return (
     <div className={cn("group relative rounded-lg border p-1.5 transition-colors", selected ? "border-highlight ring-1 ring-highlight" : "border-foreground/12 hover:border-ring/70")}>
       <button type="button" onClick={onUse} aria-pressed={selected} className="block w-full rounded-md text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
@@ -321,7 +400,7 @@ function ThemeTile({ theme, selected, onUse, onCustomize, onDuplicate, onExport,
         <div className="flex min-h-11 flex-col justify-center gap-1.5 pt-2 pr-10 pb-1 pl-0.5">
           <div className="truncate text-sm leading-tight font-medium">{theme.name}</div>
           <div className="flex items-center gap-2">
-            <span className="text-xs leading-none text-muted-foreground">{theme.scheme === "light" ? "Light" : "Dark"}</span>
+            <span className="text-xs leading-none text-muted-foreground">{theme.scheme === "light" ? t("settings.appearance.scheme.light") : t("settings.appearance.scheme.dark")}</span>
             <ThemeSwatches theme={theme} className="hidden sm:flex" />
           </div>
         </div>
@@ -333,22 +412,22 @@ function ThemeTile({ theme, selected, onUse, onCustomize, onDuplicate, onExport,
       )}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" className="absolute right-1 bottom-1 size-10 text-muted-foreground hover:text-foreground" aria-label={`${theme.name} options`}>
+          <Button variant="ghost" size="icon" className="absolute right-1 bottom-1 size-10 text-muted-foreground hover:text-foreground" aria-label={t("settings.appearance.tile.optionsAria", { name: theme.name })}>
             <MoreHorizontal className="size-4" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-48">
           <DropdownMenuItem onSelect={onCustomize}>
             {theme.builtin ? <Paintbrush className="size-4" /> : <Pencil className="size-4" />}
-            {theme.builtin ? "Customize a copy" : "Edit"}
+            {theme.builtin ? t("settings.appearance.tile.customizeCopy") : t("settings.appearance.tile.edit")}
           </DropdownMenuItem>
-          {onRename && <DropdownMenuItem onSelect={onRename}><Pencil className="size-4" />Rename</DropdownMenuItem>}
-          <DropdownMenuItem onSelect={onDuplicate}><Copy className="size-4" />Duplicate</DropdownMenuItem>
-          <DropdownMenuItem onSelect={onExport}><Download className="size-4" />Export JSON</DropdownMenuItem>
+          {onRename && <DropdownMenuItem onSelect={onRename}><Pencil className="size-4" />{t("settings.appearance.tile.rename")}</DropdownMenuItem>}
+          <DropdownMenuItem onSelect={onDuplicate}><Copy className="size-4" />{t("settings.appearance.tile.duplicate")}</DropdownMenuItem>
+          <DropdownMenuItem onSelect={onExport}><Download className="size-4" />{t("settings.appearance.tile.exportJson")}</DropdownMenuItem>
           {onDelete && (
             <>
               <DropdownMenuSeparator />
-              <DropdownMenuItem variant="destructive" onSelect={onDelete}><Trash2 className="size-4" />Delete</DropdownMenuItem>
+              <DropdownMenuItem variant="destructive" onSelect={onDelete}><Trash2 className="size-4" />{t("settings.common.delete")}</DropdownMenuItem>
             </>
           )}
         </DropdownMenuContent>
@@ -359,6 +438,7 @@ function ThemeTile({ theme, selected, onUse, onCustomize, onDuplicate, onExport,
 
 /** Accent color: one tap repaints buttons, the selected tab, links and charts over any theme. Synced. */
 function AccentBlock({ theme }: { theme: Theme }) {
+  const { t } = useI18n();
   const accent = useAccent();
   const scheme = useScheme();
   const own = resolveTheme(theme, scheme === "dark").vars["--highlight"];
@@ -369,7 +449,7 @@ function AccentBlock({ theme }: { theme: Theme }) {
     const save = () =>
       setAccent(v)?.catch((e: Error) => {
         setAccent(before, { save: false });
-        toast.error("Couldn't save the accent", { description: e.message });
+        toast.error(t("settings.appearance.accent.saveFailed"), { description: e.message });
       });
     window.clearTimeout(timer.current);
     if (opts.debounce) {
@@ -381,31 +461,31 @@ function AccentBlock({ theme }: { theme: Theme }) {
   useEffect(() => () => window.clearTimeout(timer.current), []);
   return (
     <Block
-      title="Accent color"
-      description="Buttons, links, selections and charts, on any theme. Right and wrong keep their own colors."
+      title={t("settings.appearance.accent.title")}
+      description={t("settings.appearance.accent.description")}
       aside={
-        <Button variant="outline" size="sm" className="phone:h-10 gap-1.5 h-8" disabled={accent === null} onClick={() => pick(null)} title={`Back to ${theme.name}'s own color`}>
-          <RotateCcw className="size-4" />Reset
+        <Button variant="outline" size="sm" className="phone:h-10 gap-1.5 h-8" disabled={accent === null} onClick={() => pick(null)} title={t("settings.appearance.accent.resetTitle", { name: theme.name })}>
+          <RotateCcw className="size-4" />{t("settings.common.reset")}
         </Button>
       }
     >
-      <div role="radiogroup" aria-label="Accent color" className="flex flex-wrap items-center gap-2.5">
+      <div role="radiogroup" aria-label={t("settings.appearance.accent.title")} className="flex flex-wrap items-center gap-2.5">
         <button
           type="button"
           role="radio"
           aria-checked={accent === null}
           onClick={() => pick(null)}
-          title={`The color ${theme.name} comes with`}
+          title={t("settings.appearance.accent.themeOwnTitle", { name: theme.name })}
           className={cn(
             "flex h-9 items-center gap-2 rounded-full pr-3.5 pl-1.5 text-[13px] font-medium outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50",
             accent === null ? "text-foreground ring-2 ring-foreground ring-offset-2 ring-offset-card" : "text-foreground ring-1 ring-foreground/15 hover:bg-accent",
           )}
         >
           <span className="size-6 rounded-full ring-1 ring-black/10" style={{ background: own }} aria-hidden="true" />
-          Theme's own
+          {t("settings.appearance.accent.themeOwn")}
         </button>
         {ACCENTS.map((a) => (
-          <Swatch key={a.id} label={a.name} color={accentColor(a.id, scheme)!} selected={accent === a.id} onSelect={() => pick(a.id)} />
+          <Swatch key={a.id} label={ACCENT_LABEL_KEYS[a.id] ? t(ACCENT_LABEL_KEYS[a.id]) : a.name} color={accentColor(a.id, scheme)!} selected={accent === a.id} onSelect={() => pick(a.id)} />
         ))}
         <AccentWheel value={custom} fallback={accentColor(accent && !custom ? accent : "blue", scheme)!} onChange={(h) => pick(h, { debounce: true })} onCommit={(h) => pick(h)} />
       </div>
@@ -435,6 +515,7 @@ function Swatch({ label, color, selected, onSelect }: { label: string; color: st
 
 /** Fun mode: Minimi in the corner instead of the plain ε. Saved with the collection. */
 function FunBlock() {
+  const { t } = useI18n();
   const on = useFunMode();
   const face = useMinimiFace();
   const faces = useMinimiFaces();
@@ -444,27 +525,27 @@ function FunBlock() {
       await setFunMode(v);
     } catch (e) {
       setFunMode(!v, { save: false });
-      toast.error("Couldn't save", { description: (e as Error).message });
+      toast.error(t("settings.common.couldNotSave"), { description: (e as Error).message });
     }
   };
   return (
     <Block
-      title="Fun mode"
-      description="Minimi, Etude's cat, sits in the corner and answers when you ask something. Drag him anywhere, hold him to change his face, or right-click him to hide him. Off keeps the plain ε."
+      title={t("settings.appearance.fun.title")}
+      description={t("settings.appearance.fun.description")}
       aside={
         <div className="flex items-center gap-3">
           {on && hidden && (
             <Button variant="outline" size="sm" onClick={() => setMinimiHidden(false)} className="phone:hidden">
-              Show Minimi
+              {t("settings.appearance.fun.showMinimi")}
             </Button>
           )}
           {on && (
-            <button type="button" aria-label="Change Minimi's face" title="Change his face" onClick={(e) => faces.openAt(e.currentTarget)} className="rounded-full outline-ring transition-transform hover:scale-105 focus-visible:outline-2 active:scale-95">
+            <button type="button" aria-label={t("settings.appearance.fun.changeFaceAria")} title={t("settings.appearance.fun.changeFaceTitle")} onClick={(e) => faces.openAt(e.currentTarget)} className="rounded-full outline-ring transition-transform hover:scale-105 focus-visible:outline-2 active:scale-95">
               <img src={face} alt="" className="size-9 rounded-full bg-muted object-cover" draggable={false} />
             </button>
           )}
           {faces.node}
-          <BigSwitch id="fun-mode" checked={on} onCheckedChange={flip} aria-label="Fun mode" />
+          <BigSwitch id="fun-mode" checked={on} onCheckedChange={flip} aria-label={t("settings.appearance.fun.title")} />
         </div>
       }
     />
@@ -473,6 +554,7 @@ function FunBlock() {
 
 /** Sounds: the pop when a to-do is ticked and the chime when a list is done. Saved with the collection. */
 function SoundsBlock() {
+  const { t } = useI18n();
   const on = useSounds();
   const flip = async (v: boolean) => {
     try {
@@ -480,14 +562,14 @@ function SoundsBlock() {
       if (v) playSound("tick");
     } catch (e) {
       setSounds(!v, { save: false });
-      toast.error("Couldn't save", { description: (e as Error).message });
+      toast.error(t("settings.common.couldNotSave"), { description: (e as Error).message });
     }
   };
   return (
     <Block
-      title="Sounds"
-      description="A little pop when you tick a to-do in a Notebook page, and a chime when the whole list is done."
-      aside={<BigSwitch id="sounds" checked={on} onCheckedChange={flip} aria-label="Sounds" />}
+      title={t("settings.appearance.sounds.title")}
+      description={t("settings.appearance.sounds.description")}
+      aside={<BigSwitch id="sounds" checked={on} onCheckedChange={flip} aria-label={t("settings.appearance.sounds.title")} />}
     />
   );
 }
@@ -522,18 +604,19 @@ function LanguageBlock() {
 
 /** Global zoom level: scales the whole app on this device (native WebContents zoom in desktop, CSS zoom in browsers). */
 function ZoomBlock() {
+  const { t } = useI18n();
   const [zoom, setZoom] = useAppZoom();
   const pct = Math.round(zoom * 100);
   return (
     <Block
-      title="Zoom"
-      description="Scales the whole app on this device. Shortcuts: Ctrl/⌘+Alt+−, = and 0 (or Ctrl/⌘+−, = and 0 outside the Notebook)."
+      title={t("settings.appearance.zoom.title")}
+      description={t("settings.appearance.zoom.description")}
       stackAside
       aside={
         <div className="flex items-center gap-1.5">
           {pct !== 100 && (
             <Button variant="ghost" size="sm" className="h-8 gap-1 px-2 text-xs text-muted-foreground" onClick={() => setZoom(1)}>
-              <RotateCcw className="size-3.5" />Reset
+              <RotateCcw className="size-3.5" />{t("settings.common.reset")}
             </Button>
           )}
           <div className="flex items-center rounded-lg border bg-card p-0.5">
@@ -542,7 +625,7 @@ function ZoomBlock() {
               variant="ghost"
               size="icon"
               className="size-7"
-              aria-label="Zoom out"
+              aria-label={t("settings.appearance.zoom.outAria")}
               disabled={zoom <= APP_ZOOM_MIN + 0.005}
               onClick={() => setZoom(stepAppZoom(zoom, -1))}
             >
@@ -556,7 +639,7 @@ function ZoomBlock() {
               variant="ghost"
               size="icon"
               className="size-7"
-              aria-label="Zoom in"
+              aria-label={t("settings.appearance.zoom.inAria")}
               disabled={zoom >= APP_ZOOM_MAX - 0.005}
               onClick={() => setZoom(stepAppZoom(zoom, 1))}
             >
@@ -568,7 +651,7 @@ function ZoomBlock() {
     >
       <div className="flex flex-col gap-3">
         <Slider
-          aria-label="Global zoom"
+          aria-label={t("settings.appearance.zoom.sliderAria")}
           min={Math.round(APP_ZOOM_MIN * 100)}
           max={Math.round(APP_ZOOM_MAX * 100)}
           step={5}
@@ -604,6 +687,7 @@ function ZoomBlock() {
 
 /** Minimi's personality: empty keeps his usual one (hidden); text here replaces it. Saved with the collection. */
 function PersonalityBlock() {
+  const { t } = useI18n();
   const on = useFunMode();
   const [saved, setSaved] = useState<string | null>(null);
   const [text, setText] = useState("");
@@ -624,37 +708,37 @@ function PersonalityBlock() {
       setText(r.minimi ?? v.trim());
       // The same text as Minimi's profile in AI → Agents.
       void profilesApi.load().catch(() => {});
-      toast.success(v.trim() ? "Minimi has a new personality" : "Minimi is back to his usual self");
+      toast.success(v.trim() ? t("settings.appearance.personality.savedNew") : t("settings.appearance.personality.savedUsual"));
     } catch (e) {
-      toast.error("Couldn't save", { description: (e as Error).message });
+      toast.error(t("settings.common.couldNotSave"), { description: (e as Error).message });
     } finally {
       setBusy(false);
     }
   };
   return (
     <Block
-      title="Minimi's personality"
-      description={saved.trim() ? "Minimi answers the way you wrote here." : "Leave it empty and Minimi stays his usual self. Write how he should be, and he'll follow it instead."}
+      title={t("settings.appearance.personality.title")}
+      description={saved.trim() ? t("settings.appearance.personality.descriptionCustom") : t("settings.appearance.personality.descriptionDefault")}
     >
       <Textarea
         id="minimi-personality"
         value={text}
         maxLength={MINIMI_MAX}
         onChange={(e) => setText(e.target.value)}
-        placeholder="e.g. A grumpy old wizard who calls me “apprentice”, answers in two lines and secretly cares a lot."
+        placeholder={t("settings.appearance.personality.placeholder")}
         className="min-h-24 text-[14px] md:text-[14px]"
-        aria-label="Minimi's personality"
+        aria-label={t("settings.appearance.personality.title")}
       />
       <div className="flex items-center justify-between gap-3">
         <span className="text-[12px] text-muted-foreground tabular-nums">{text.length > MINIMI_MAX * 0.8 ? `${text.length} / ${MINIMI_MAX}` : ""}</span>
         <div className="flex gap-2">
           {saved.trim() && (
             <Button variant="ghost" size="sm" className="phone:h-10 gap-1.5 h-8" disabled={busy} onClick={() => save("")}>
-              <RotateCcw className="size-4" />Usual Minimi
+              <RotateCcw className="size-4" />{t("settings.appearance.personality.usualButton")}
             </Button>
           )}
           <Button size="sm" className="phone:h-10 gap-1.5 h-8" disabled={!dirty || busy} onClick={() => save(text)}>
-            {busy ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}Save
+            {busy ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}{t("settings.common.save")}
           </Button>
         </div>
       </div>
@@ -663,6 +747,7 @@ function PersonalityBlock() {
 }
 
 function RenameDialog({ theme, onClose, onRename }: { theme: ListedTheme | null; onClose(): void; onRename(t: ListedTheme, name: string): void }) {
+  const { t } = useI18n();
   const [name, setName] = useState("");
   useEffect(() => {
     if (theme) setName(theme.name);
@@ -677,13 +762,17 @@ function RenameDialog({ theme, onClose, onRename }: { theme: ListedTheme | null;
     <Dialog open={!!theme} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Rename theme</DialogTitle>
-          <DialogDescription>The id stays <code className="font-mono text-xs">{theme?.id}</code>, so the CLI and exports keep working.</DialogDescription>
+          <DialogTitle>{t("settings.appearance.renameDialog.title")}</DialogTitle>
+          <DialogDescription>
+            {rich(t("settings.appearance.renameDialog.description", { id: theme?.id ?? "" }), {
+              code: (c) => <code className="font-mono text-xs">{c}</code>,
+            })}
+          </DialogDescription>
         </DialogHeader>
         <Input autoFocus value={name} maxLength={60} className="h-10" onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && submit()} />
         <DialogFooter>
-          <Button variant="ghost" className="phone:h-10 h-9" onClick={onClose}>Cancel</Button>
-          <Button className="phone:h-10 h-9" disabled={!ok} onClick={submit}>Rename</Button>
+          <Button variant="ghost" className="phone:h-10 h-9" onClick={onClose}>{t("settings.common.cancel")}</Button>
+          <Button className="phone:h-10 h-9" disabled={!ok} onClick={submit}>{t("settings.appearance.tile.rename")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -710,6 +799,7 @@ function ThemeEditor({ editing, takenIds, restore, onCancel, onSaved }: {
   onCancel(): void;
   onSaved(t: Theme): void;
 }) {
+  const { t, locale } = useI18n();
   const [draft, setDraft] = useState<Theme>(editing.draft);
   const [saving, setSaving] = useState(false);
   const [tab, setTab] = useState("colors");
@@ -730,9 +820,9 @@ function ThemeEditor({ editing, takenIds, restore, onCancel, onSaved }: {
 
   const bad = useMemo(() => {
     const out: string[] = [];
-    for (const g of THEME_GROUPS) for (const v of g.vars) if (!validValue(v.kind, draft.vars[v.name] ?? "")) out.push(v.label);
+    for (const g of THEME_GROUPS) for (const v of g.vars) if (!validValue(v.kind, draft.vars[v.name] ?? "")) out.push(themeVarLabel(v.name, v.label, t));
     return out;
-  }, [draft.vars]);
+  }, [draft.vars, t, locale]);
   const tooBig = css.length > MAX_THEME_CSS;
   const nameOk = draft.name.trim().length > 0;
   const canSave = nameOk && !bad.length && !tooBig && !sanitized.error && !saving;
@@ -776,15 +866,20 @@ function ThemeEditor({ editing, takenIds, restore, onCancel, onSaved }: {
       savedRef.current = true;
       setPreviewing(false);
       applyTheme(r.theme);
-      if (r.removed.length) toast.warning(`Saved without ${r.removed.length} remote reference${r.removed.length === 1 ? "" : "s"}`, { description: r.removed.slice(0, 3).join("\n") });
-      else toast.success(isNew ? `Made “${r.theme.name}” and switched to it` : `Saved “${r.theme.name}”`);
+      if (r.removed.length) {
+        toast.warning(t("settings.appearance.editor.savedRemovedRefs", { count: r.removed.length, n: fmtNumber(r.removed.length) }), {
+          description: r.removed.slice(0, 3).join("\n"),
+        });
+      } else {
+        toast.success(isNew ? t("settings.appearance.editor.createdAndSwitched", { name: r.theme.name }) : t("settings.appearance.editor.saved", { name: r.theme.name }));
+      }
       onSaved(r.theme);
     } catch (e) {
-      toast.error("Couldn't save the theme", { description: (e as Error).message });
+      toast.error(t("settings.appearance.editor.saveFailed"), { description: (e as Error).message });
     } finally {
       setSaving(false);
     }
-  }, [canSave, draft, isNew, editing.editId, takenIds, onSaved]);
+  }, [canSave, draft, isNew, editing.editId, takenIds, onSaved, t]);
 
   // Ctrl+S saves the theme, not the rest of the settings page.
   useEffect(() => {
@@ -800,26 +895,28 @@ function ThemeEditor({ editing, takenIds, restore, onCancel, onSaved }: {
   }, [save]);
 
   const setVar = (name: string, value: string) => setDraft((d) => ({ ...d, vars: { ...d.vars, [name]: value } }));
-  const base = BUILTIN_THEMES.find((t) => t.id === draft.base);
+  const base = BUILTIN_THEMES.find((item) => item.id === draft.base);
 
   return (
     <div ref={top} className="scroll-mt-24">
       <Block>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
           <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-            <label htmlFor="theme-name" className="text-xs font-medium text-muted-foreground">{isNew ? "New theme" : "Editing"}</label>
+            <label htmlFor="theme-name" className="text-xs font-medium text-muted-foreground">{isNew ? t("settings.appearance.theme.newButton") : t("settings.appearance.editor.editingLabel")}</label>
             <Input id="theme-name" value={draft.name} maxLength={60} aria-invalid={!nameOk} className="phone:h-10 text-base font-medium h-9" onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
           </div>
           <div className="flex flex-col gap-1.5">
-            <span className="text-xs font-medium text-muted-foreground">Color scheme</span>
+            <span className="text-xs font-medium text-muted-foreground">{t("settings.appearance.editor.colorScheme")}</span>
             <ToggleGroup type="single" variant="outline" value={draft.scheme} onValueChange={(v) => v && setDraft({ ...draft, scheme: v as Theme["scheme"] })}>
-              <ToggleGroupItem value="dark" className="phone:h-10 px-4 h-9">Dark</ToggleGroupItem>
-              <ToggleGroupItem value="light" className="phone:h-10 px-4 h-9">Light</ToggleGroupItem>
+              <ToggleGroupItem value="dark" className="phone:h-10 px-4 h-9">{t("settings.appearance.scheme.dark")}</ToggleGroupItem>
+              <ToggleGroupItem value="light" className="phone:h-10 px-4 h-9">{t("settings.appearance.scheme.light")}</ToggleGroupItem>
             </ToggleGroup>
           </div>
         </div>
         <p className="text-xs leading-relaxed text-muted-foreground">
-          {base ? <>Based on {base.name}. </> : null}The whole page shows your changes as you make them. The scheme sets how the browser draws scrollbars and form controls.
+          {base
+            ? t("settings.appearance.editor.liveHelpBasedOn", { base: base.name })
+            : t("settings.appearance.editor.liveHelp")}
         </p>
       </Block>
 
@@ -827,9 +924,9 @@ function ThemeEditor({ editing, takenIds, restore, onCancel, onSaved }: {
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
           <Tabs value={tab} onValueChange={setTab} className="min-w-0">
             <TabsList className="w-full">
-              <TabsTrigger value="colors" className="h-9 flex-1">Variables</TabsTrigger>
-              <TabsTrigger value="css" className="h-9 flex-1">CSS{css.trim() ? <span className="ml-1 size-1.5 rounded-full bg-highlight" /> : null}</TabsTrigger>
-              <TabsTrigger value="preview" className="h-9 flex-1 lg:hidden">Preview</TabsTrigger>
+              <TabsTrigger value="colors" className="h-9 flex-1">{t("settings.appearance.editor.tabVariables")}</TabsTrigger>
+              <TabsTrigger value="css" className="h-9 flex-1">{t("settings.appearance.editor.tabCss")}{css.trim() ? <span className="ml-1 size-1.5 rounded-full bg-highlight" /> : null}</TabsTrigger>
+              <TabsTrigger value="preview" className="h-9 flex-1 lg:hidden">{t("settings.appearance.editor.tabPreview")}</TabsTrigger>
             </TabsList>
 
             <TabsContent value="colors" className="mt-4 flex flex-col gap-2">
@@ -848,7 +945,7 @@ function ThemeEditor({ editing, takenIds, restore, onCancel, onSaved }: {
                         return n;
                       })}
                     >
-                      <span className="flex-1">{g.title}</span>
+                      <span className="flex-1">{themeGroupTitle(g.title, t)}</span>
                       {!isOpen && (
                         <span className="flex -space-x-1" aria-hidden="true">
                           {g.vars.filter((v) => !v.kind).slice(0, 6).map((v) => <span key={v.name} className="size-3 rounded-full border border-black/15" style={{ background: draft.vars[v.name] }} />)}
@@ -862,7 +959,7 @@ function ThemeEditor({ editing, takenIds, restore, onCancel, onSaved }: {
                           <VarRow
                             key={v.name}
                             name={v.name}
-                            label={v.label}
+                            label={themeVarLabel(v.name, v.label, t)}
                             kind={v.kind}
                             value={draft.vars[v.name] ?? ""}
                             original={editing.draft.vars[v.name]}
@@ -881,12 +978,16 @@ function ThemeEditor({ editing, takenIds, restore, onCancel, onSaved }: {
                 lang="css"
                 value={css}
                 minHeight={240}
-                placeholder={"/* Rules for the app around the cards. Theme variables work here. */\n.prose-etude { font-size: 1.05rem; }"}
+                placeholder={t("settings.appearance.editor.cssPlaceholder")}
                 onChange={(v) => setDraft({ ...draft, css: v })}
               />
               <div className="flex flex-wrap items-start gap-x-4 gap-y-1 text-xs">
                 <p className="min-w-0 flex-1 leading-relaxed text-muted-foreground">
-                  Applies to the app, not inside cards (cards get the variables). <code className="font-mono">@import</code> and <code className="font-mono">url()</code> pointing at other sites are removed; <code className="font-mono">data:</code> URLs are fine.
+                  {rich(t("settings.appearance.editor.cssNote"), {
+                    c1: (c) => <code className="font-mono">{c}</code>,
+                    c2: (c) => <code className="font-mono">{c}</code>,
+                    c3: (c) => <code className="font-mono">{c}</code>,
+                  })}
                 </p>
                 <span className={cn("tabular shrink-0", tooBig ? "text-destructive" : "text-muted-foreground")}>
                   {fmtNumber(css.length)} / {fmtNumber(MAX_THEME_CSS)}
@@ -895,7 +996,7 @@ function ThemeEditor({ editing, takenIds, restore, onCancel, onSaved }: {
               {sanitized.error && <p className="text-xs text-destructive">{sanitized.error}</p>}
               {sanitized.removed.length > 0 && (
                 <div className="rounded-md border border-warning/40 bg-warning/5 px-3 py-2 text-xs">
-                  <div className="text-warning">Will be removed when saved:</div>
+                  <div className="text-warning">{t("settings.appearance.editor.willBeRemoved")}</div>
                   <ul className="mt-1 flex flex-col gap-0.5 font-mono text-[12px] text-foreground/80">
                     {sanitized.removed.map((r, i) => <li key={i} className="[overflow-wrap:anywhere]">{r}</li>)}
                   </ul>
@@ -910,7 +1011,7 @@ function ThemeEditor({ editing, takenIds, restore, onCancel, onSaved }: {
 
           <div className="hidden lg:block">
             <div className="sticky top-20 flex flex-col gap-2 pb-16">
-              <div className="text-xs font-medium text-muted-foreground">Preview</div>
+              <div className="text-xs font-medium text-muted-foreground">{t("settings.appearance.editor.tabPreview")}</div>
               <ThemeSample />
             </div>
           </div>
@@ -919,17 +1020,17 @@ function ThemeEditor({ editing, takenIds, restore, onCancel, onSaved }: {
 
       <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-2 rounded-b-xl border-t bg-background/95 px-4 py-3 backdrop-blur phone:bottom-[calc(4rem+env(safe-area-inset-bottom))] sm:px-5">
         <span className="min-w-0 flex-1 truncate text-sm">
-          {!nameOk ? <span className="text-destructive">Give it a name</span>
-            : bad.length ? <span className="text-destructive">Fix {bad.length === 1 ? bad[0] : `${bad.length} values`}</span>
-            : tooBig ? <span className="text-destructive">CSS is too long</span>
-            : dirty ? <span className="text-muted-foreground">{isNew ? "Not saved yet" : "Unsaved changes"}</span>
-            : <span className="text-muted-foreground">No changes</span>}
+          {!nameOk ? <span className="text-destructive">{t("settings.validation.nameRequired")}</span>
+            : bad.length ? <span className="text-destructive">{bad.length === 1 ? t("settings.appearance.editor.fixOne", { label: bad[0] }) : t("settings.appearance.editor.fixMany", { count: bad.length, n: fmtNumber(bad.length) })}</span>
+            : tooBig ? <span className="text-destructive">{t("settings.appearance.editor.cssTooLong")}</span>
+            : dirty ? <span className="text-muted-foreground">{isNew ? t("settings.appearance.editor.notSavedYet") : t("settings.appearance.editor.unsavedChanges")}</span>
+            : <span className="text-muted-foreground">{t("settings.appearance.editor.noChanges")}</span>}
         </span>
         <Button variant="ghost" size="sm" className="phone:h-10 gap-1.5 h-8" onClick={onCancel}>
-          <RotateCcw className="size-4" />Cancel
+          <RotateCcw className="size-4" />{t("settings.common.cancel")}
         </Button>
         <Button size="sm" className="phone:h-10 gap-1.5 h-8" onClick={save} disabled={!canSave || (!dirty && !isNew)}>
-          {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}{isNew ? "Save and use" : "Save"} <kbd className="hidden text-[10px] opacity-60 sm:inline">Ctrl S</kbd>
+          {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}{isNew ? t("settings.appearance.editor.saveAndUse") : t("settings.common.save")} <kbd className="hidden text-[10px] opacity-60 sm:inline">Ctrl S</kbd>
         </Button>
       </div>
     </div>
@@ -944,6 +1045,7 @@ function VarRow({ name, label, kind, value, original, onChange }: {
   original?: string;
   onChange(v: string): void;
 }) {
+  const { t } = useI18n();
   const valid = validValue(kind, value);
   const hex = useMemo(() => (kind ? null : toHex(value)), [kind, value]);
   const changed = original !== undefined && original !== value;
@@ -954,11 +1056,11 @@ function VarRow({ name, label, kind, value, original, onChange }: {
           {kind === "length" ? <span className="size-5 border-t-2 border-l-2 border-foreground/70" style={{ borderTopLeftRadius: valid ? value : 0 }} /> : <span style={{ fontFamily: valid ? value : undefined }} className="text-base text-foreground">Aa</span>}
         </div>
       ) : (
-        <label className="relative size-10 shrink-0 cursor-pointer overflow-hidden rounded-md ring-1 ring-foreground/20" title={`Pick ${label.toLowerCase()}`} style={{ background: "repeating-conic-gradient(#8884 0 25%, transparent 0 50%) 50% / 10px 10px" }}>
+        <label className="relative size-10 shrink-0 cursor-pointer overflow-hidden rounded-md ring-1 ring-foreground/20" title={t("settings.appearance.editor.pickColorTitle", { label: label.toLowerCase() })} style={{ background: "repeating-conic-gradient(#8884 0 25%, transparent 0 50%) 50% / 10px 10px" }}>
           <span className="absolute inset-0 rounded-md" style={{ background: valid ? value : "transparent" }} />
           <input
             type="color"
-            aria-label={`${label} color`}
+            aria-label={t("settings.appearance.editor.colorAria", { label })}
             className="absolute inset-0 size-full cursor-pointer opacity-0"
             value={hex ? hex.slice(0, 7) : "#000000"}
             onChange={(e) => onChange(e.target.value + (hex && hex.length === 9 ? hex.slice(7) : ""))}
@@ -971,7 +1073,7 @@ function VarRow({ name, label, kind, value, original, onChange }: {
           <code className="hidden truncate font-mono text-[11px] text-muted-foreground sm:inline">{name}</code>
           {changed && (
             <button type="button" className="ml-auto shrink-0 text-[11px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline" onClick={() => onChange(original!)}>
-              reset
+              {t("settings.appearance.editor.varReset")}
             </button>
           )}
         </div>
@@ -979,7 +1081,7 @@ function VarRow({ name, label, kind, value, original, onChange }: {
           value={value}
           spellCheck={false}
           autoComplete="off"
-          aria-label={`${label} value`}
+          aria-label={t("settings.appearance.editor.valueAria", { label })}
           aria-invalid={!valid}
           className="h-9 font-mono text-[13px] md:text-[13px]"
           onChange={(e) => onChange(e.target.value)}

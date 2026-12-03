@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Dices, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { AVATAR_EMOJI_BG, CHARACTERS, avatarNow, saveAvatar, saveProfile, useMyName, type Avatar } from "@/lib/avatar";
+import { useI18n } from "@/lib/i18n";
 import { useNarrow } from "@/lib/device";
 import { cn } from "@/lib/utils";
 import { AvatarPic, EmojiPanel, PhotoPanel, finishPick, type AvatarPick, type PhotoDraft } from "@/components/avatar";
@@ -27,6 +28,7 @@ const reduced = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-
 const NAME_MAX = 40;
 
 export function AvatarStep({ onNext }: { onNext(): void }) {
+  const { t } = useI18n();
   const phone = useNarrow();
   const start = avatarNow();
   const savedName = useMyName();
@@ -129,7 +131,7 @@ export function AvatarStep({ onNext }: { onNext(): void }) {
       setSheet(null);
       onNext();
     } catch (e) {
-      toast.error("Couldn't save the picture", { description: (e as Error).message });
+      toast.error(t("settings.profile.avatar.saveFailed"), { description: (e as Error).message });
     } finally {
       setBusy(false);
     }
@@ -137,7 +139,7 @@ export function AvatarStep({ onNext }: { onNext(): void }) {
 
   return (
     <>
-      <Title eyebrow="Your profile" lead="Pick a face and tell us what to call you. You can change both any time.">Who's studying?</Title>
+      <Title eyebrow={t("settings.profile.studio.eyebrow")} lead={t("settings.profile.studio.lead")}>{t("settings.profile.studio.title")}</Title>
       <div ref={box} className="relative mt-5 w-full md:mt-[26px]" data-avatar-step>
         <div
           className={cn("av-car relative flex items-center justify-center overflow-hidden", phone ? "h-[150px]" : "h-[178px]", spinning && "is-spin")}
@@ -183,10 +185,10 @@ export function AvatarStep({ onNext }: { onNext(): void }) {
             </button>
           ))}
         </div>
-        <button type="button" aria-label="Previous" onClick={() => move(car - 1)} disabled={spinning} className="ob-round absolute top-1/2 left-0 z-20 -translate-y-1/2" data-avatar-prev>
+        <button type="button" aria-label={t("settings.profile.studio.previousAria")} onClick={() => move(car - 1)} disabled={spinning} className="ob-round absolute top-1/2 left-0 z-20 -translate-y-1/2" data-avatar-prev>
           <ChevronLeft className="size-[18px]" />
         </button>
-        <button type="button" aria-label="Next" onClick={() => move(car + 1)} disabled={spinning} className="ob-round absolute top-1/2 right-0 z-20 -translate-y-1/2" data-avatar-next>
+        <button type="button" aria-label={t("settings.profile.studio.nextAria")} onClick={() => move(car + 1)} disabled={spinning} className="ob-round absolute top-1/2 right-0 z-20 -translate-y-1/2" data-avatar-next>
           <ChevronRight className="size-[18px]" />
         </button>
       </div>
@@ -195,8 +197,8 @@ export function AvatarStep({ onNext }: { onNext(): void }) {
           value={name}
           onChange={(e) => setName(e.target.value.slice(0, NAME_MAX))}
           maxLength={NAME_MAX}
-          placeholder="Your name"
-          aria-label="Your name"
+          placeholder={t("settings.profile.yourName")}
+          aria-label={t("settings.profile.yourName")}
           autoComplete="nickname"
           spellCheck={false}
           className={cn(fieldClass, "text-center text-[15.5px] font-semibold md:text-[15.5px]")}
@@ -205,22 +207,22 @@ export function AvatarStep({ onNext }: { onNext(): void }) {
       </div>
       <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
         <button type="button" disabled={spinning} onClick={surprise} className="ob-sbtn" data-avatar-surprise>
-          <Dices className="size-4" /> Surprise me
+          <Dices className="size-4" /> {t("settings.profile.studio.surpriseMe")}
         </button>
         <div className="flex h-9 items-center gap-0.5 rounded-full pr-[3px] pl-3 text-[13px] text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)] md:h-9" data-avatar-or>
-          <span className="mr-1.5">or</span>
+          <span className="mr-1.5">{t("settings.common.or")}</span>
           <button type="button" onClick={() => setSheet("emoji")} className="inline-flex h-[30px] items-center rounded-full px-2.5 font-medium text-foreground transition-colors hover:bg-accent" data-avatar-sheet="emoji">
-            Emoji
+            {t("settings.profile.avatar.tabEmoji")}
           </button>
           <i aria-hidden className="h-[18px] w-px bg-border" />
           <button type="button" onClick={() => setSheet("photo")} className="inline-flex h-[30px] items-center gap-[5px] rounded-full px-2.5 font-medium text-foreground transition-colors hover:bg-accent" data-avatar-sheet="photo">
-            <Upload className="size-3.5" /> Photo
+            <Upload className="size-3.5" /> {t("settings.profile.avatar.tabPhoto")}
           </button>
         </div>
       </div>
       <Foot>
         <Primary onClick={() => void finish({ kind: "char", id: cur.id })} busy={busy} disabled={spinning}>
-          Use this one
+          {t("settings.profile.studio.useThisOne")}
         </Primary>
       </Foot>
       <PickSheet kind={sheet} pick={pick} busy={busy} onClose={() => setSheet(null)} onUse={(p, draft) => void finish(p, draft)} onRemove={() => (setPick(null), setSheet(null))} />
@@ -230,6 +232,7 @@ export function AvatarStep({ onNext }: { onNext(): void }) {
 
 /** The emoji or photo sheet from "or". "Use this" saves it and moves on. */
 function PickSheet({ kind, pick, busy, onClose, onUse, onRemove }: { kind: null | "emoji" | "photo"; pick: AvatarPick; busy: boolean; onClose(): void; onUse(p: AvatarPick, draft?: PhotoDraft | null): void; onRemove(): void }) {
+  const { t } = useI18n();
   const [emoji, setEmoji] = useState({ e: pick?.kind === "emoji" ? pick.e : "🦊", bg: pick?.kind === "emoji" ? pick.bg : AVATAR_EMOJI_BG });
   const [draft, setDraft] = useState<PhotoDraft | null>(null);
   useEffect(() => {
@@ -243,8 +246,8 @@ function PickSheet({ kind, pick, busy, onClose, onUse, onRemove }: { kind: null 
         <div className="flex items-center gap-4 px-5 pt-3.5 pb-3 pr-12 sm:px-6 sm:pt-[22px]">
           <span key={JSON.stringify(value) + (draft?.src ?? "")} className="av-fade flex"><AvatarPic value={value} size={64} draft={draft} /></span>
           <div className="min-w-0 flex-1 text-left">
-            <DialogTitle className="text-[19px] font-semibold">{kind === "photo" ? "Your photo" : "Emoji"}</DialogTitle>
-            <DialogDescription className="mt-1 text-[13.5px]">{kind === "photo" ? "Cropped to a circle." : "On a colour of your choice."}</DialogDescription>
+            <DialogTitle className="text-[19px] font-semibold">{kind === "photo" ? t("settings.profile.studio.yourPhoto") : t("settings.profile.avatar.tabEmoji")}</DialogTitle>
+            <DialogDescription className="mt-1 text-[13.5px]">{kind === "photo" ? t("settings.profile.studio.photoDesc") : t("settings.profile.studio.emojiDesc")}</DialogDescription>
           </div>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-1 pb-[18px] sm:px-6">
@@ -252,8 +255,8 @@ function PickSheet({ kind, pick, busy, onClose, onUse, onRemove }: { kind: null 
           {kind === "photo" && <PhotoPanel draft={draft} onDraft={(d) => setDraft((old) => (old && old.src !== d?.src && URL.revokeObjectURL(old.src), d))} saved={pick?.kind === "photo" ? pick : null} onRemove={onRemove} />}
         </div>
         <div className="flex items-center justify-end gap-2 border-t px-5 py-3.5 sm:px-6">
-          <Button variant="outline" onClick={onClose} disabled={busy}>Back</Button>
-          <Button onClick={() => onUse(value, draft)} disabled={busy || !value || (kind === "photo" && !draft && pick?.kind !== "photo")} data-avatar-sheet-use>{busy ? "Saving…" : "Use this"}</Button>
+          <Button variant="outline" onClick={onClose} disabled={busy}>{t("settings.common.back")}</Button>
+          <Button onClick={() => onUse(value, draft)} disabled={busy || !value || (kind === "photo" && !draft && pick?.kind !== "photo")} data-avatar-sheet-use>{busy ? t("settings.common.saving") : t("settings.profile.studio.useThis")}</Button>
         </div>
       </DialogContent>
     </Dialog>

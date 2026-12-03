@@ -6,7 +6,7 @@
 // save, ChatGPT sign-in, the test and an Ask message (agent-panel.tsx), and Settings → AI grading, are the fallback.
 // Everywhere else nothing here shows and every action runs at once.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { fmtDate } from "@/lib/i18n";
+import { fmtDate, fmtList, t as translate, useI18n } from "@/lib/i18n";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -20,34 +20,35 @@ import { Block } from "@/components/settings-ui";
 export const asksAiConsent = () => isIOSApp();
 
 const CHANGED = "etude:ai-consent";
-const names = (ids: string[]) => ids.map(aiProviderName).join(" and ");
+const names = (ids: string[]) => fmtList(ids.map(aiProviderName));
 const day = (iso: string) => fmtDate(iso, { month: "short", day: "numeric", year: "numeric" });
 
 /** What Etude sends a provider, grading and Ask alike. */
-export const WHAT_IS_SENT = "your cards and answers, your messages to the assistant and what it reads in Etude (open pages, the card on screen, selected text, pictures of the screen)";
+export const whatIsSent = () => translate("settings.ai.consent.whatIsSent");
 
 /** The sentence the person agrees to. */
-export const consentSentence = (ids: string[]) => `Etude sends ${WHAT_IS_SENT} from this device to ${names(ids)}.`;
+export const consentSentence = (ids: string[]) => translate("settings.ai.consent.sentence", { what: whatIsSent(), providers: names(ids) });
 
 /** The small print under it. */
 const fine = (ids: string[]) =>
   ids.includes("etude-cloud")
-    ? "With Etude AI, requests pass through Etude's server to OpenRouter so we can meter your credits; we don't keep your cards or answers. Nothing is sent until you agree, and you can take it back any time in Settings → AI grading."
-    : `It goes straight there, under ${ids.length > 1 ? "their" : "its"} own privacy policy; Etude's servers never see it. Nothing is sent until you agree, and you can take it back any time in Settings → AI grading.`;
+    ? translate("settings.ai.consent.fineHosted")
+    : translate("settings.ai.consent.fineDirect", { count: ids.length });
 
 /** The one dialog: who, what, and Not now / I agree. `intro` comes before the sentence (the launch sheet says why it asks). */
 function ConsentDialog({ ids, intro, onAgree, onCancel }: { ids: string[]; intro?: string; onAgree(): void; onCancel(): void }) {
+  const { t } = useI18n();
   return (
     <Dialog open onOpenChange={(o) => !o && onCancel()}>
       <DialogContent className="sm:max-w-md" data-ai-consent={ids.join(" ")}>
         <DialogHeader>
-          <DialogTitle>Send to {names(ids)}?</DialogTitle>
+          <DialogTitle>{t("settings.ai.consent.dialogTitle", { providers: names(ids) })}</DialogTitle>
           <DialogDescription>{intro ? `${intro} ` : ""}{consentSentence(ids)}</DialogDescription>
         </DialogHeader>
         <p className="text-[13px] leading-relaxed text-muted-foreground">{fine(ids)}</p>
         <DialogFooter>
-          <Button variant="ghost" onClick={onCancel} data-ai-not-now>Not now</Button>
-          <Button onClick={onAgree} data-ai-agree>I agree</Button>
+          <Button variant="ghost" onClick={onCancel} data-ai-not-now>{t("settings.ai.consent.notNow")}</Button>
+          <Button onClick={onAgree} data-ai-agree>{t("settings.ai.consent.agree")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -107,7 +108,7 @@ async function recordConsent(ids: string[]): Promise<boolean> {
     for (const id of ids) await api.agreeToAi(id);
     return true;
   } catch (e) {
-    toast.error("Couldn't save your OK", { description: (e as Error).message });
+    toast.error(translate("settings.ai.consent.saveOkFailed"), { description: (e as Error).message });
     return false;
   } finally {
     window.dispatchEvent(new Event(CHANGED));
@@ -138,6 +139,7 @@ const keepLater = (ids: string[]) => {
  * app asked (an earlier version) gets the same question, in one sheet for every provider in use.
  */
 export function AiConsentAtLaunch({ enabled }: { enabled: boolean }) {
+  const { t } = useI18n();
   const [ids, setIds] = useState<string[] | null>(null);
   const checked = useRef(false);
   useEffect(() => {
@@ -155,7 +157,7 @@ export function AiConsentAtLaunch({ enabled }: { enabled: boolean }) {
   return (
     <ConsentDialog
       ids={ids}
-      intro="Etude now asks before anything goes to an AI provider."
+      intro={t("settings.ai.consent.launchIntro")}
       onCancel={() => (keepLater(ids), setIds(null))}
       onAgree={() => void recordConsent(ids).then(() => setIds(null))}
     />
@@ -170,6 +172,7 @@ export function AiConsentBlocks(props: { savedAi: unknown }) {
 }
 
 function ConsentList({ savedAi }: { savedAi: unknown }) {
+  const { t } = useI18n();
   const [st, setSt] = useState<AiConsentStatus | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const key = JSON.stringify(savedAi);
@@ -186,7 +189,7 @@ function ConsentList({ savedAi }: { savedAi: unknown }) {
       setSt(agree ? await api.agreeToAi(id) : await api.withdrawAiConsent(id));
       window.dispatchEvent(new Event(CHANGED));
     } catch (e) {
-      toast.error("Couldn't save that", { description: (e as Error).message });
+      toast.error(t("settings.ai.consent.saveFailed"), { description: (e as Error).message });
     } finally {
       setBusy(null);
     }
@@ -196,18 +199,18 @@ function ConsentList({ savedAi }: { savedAi: unknown }) {
       {(st?.providers ?? []).map((p) => (
         <Block
           key={p.id}
-          title={p.agreed ? `Sending to ${p.name}` : `Send to ${p.name}?`}
+          title={p.agreed ? t("settings.ai.consent.sendingToTitle", { name: p.name }) : t("settings.ai.consent.dialogTitle", { providers: p.name })}
           description={
-            <>
-              {consentSentence([p.id])} One OK covers grading and the assistant. {p.agreed ? `You agreed on ${day(p.agreed)}.` : "Nothing is sent until you agree."}
-            </>
+            p.agreed
+              ? t("settings.ai.consent.rowDescriptionAgreed", { sentence: consentSentence([p.id]), date: day(p.agreed) })
+              : t("settings.ai.consent.rowDescriptionPending", { sentence: consentSentence([p.id]) })
           }
           stackAside
           aside={
             p.agreed ? (
-              <Button size="sm" variant="ghost" className="phone:h-10 h-8 text-muted-foreground" disabled={busy === p.id} onClick={() => void act(p.id, false)}>Withdraw</Button>
+              <Button size="sm" variant="ghost" className="phone:h-10 h-8 text-muted-foreground" disabled={busy === p.id} onClick={() => void act(p.id, false)}>{t("settings.ai.consent.withdraw")}</Button>
             ) : (
-              <Button size="sm" className="phone:h-10 h-8" disabled={busy === p.id} onClick={() => void act(p.id, true)} data-ai-agree={p.id}>I agree</Button>
+              <Button size="sm" className="phone:h-10 h-8" disabled={busy === p.id} onClick={() => void act(p.id, true)} data-ai-agree={p.id}>{t("settings.ai.consent.agree")}</Button>
             )
           }
         />

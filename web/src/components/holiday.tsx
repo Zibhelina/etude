@@ -8,6 +8,7 @@ import garland from "@/assets/holiday/garland.webp";
 import { BigSwitch, Block } from "@/components/settings-ui";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { inSeason, setHoliday, useHoliday, type HolidayDecor, type HolidayMode, type HolidayPrefs } from "@/lib/holiday";
+import { t as translate, useI18n } from "@/lib/i18n";
 import { faceSrc } from "@/lib/minimi-face";
 
 /** Sits inside a `relative` card: a garland along its top and a holly sprig on its corner. */
@@ -47,29 +48,34 @@ const save = async (patch: Partial<HolidayPrefs>, before: HolidayPrefs) => {
     await setHoliday(patch);
   } catch (e) {
     setHoliday(before, { save: false });
-    toast.error("Couldn't save", { description: (e as Error).message });
+    toast.error(translate("settings.common.couldNotSave"), { description: (e as Error).message });
   }
 };
 
 /** Settings → Appearance → Holidays. */
 export function HolidayBlock() {
+  const { t } = useI18n();
   const h = useHoliday();
   const before: HolidayPrefs = { holiday: h.holiday, holidayDecor: h.holidayDecor, holidaySnow: h.holidaySnow };
-  const when = h.holiday === "auto" ? (inSeason() ? "On now, until Jan 6." : "Comes on by itself on Nov 15 and goes away after Jan 6.") : h.holiday === "on" ? "On until you set it back." : "Off all year.";
+  const when = h.holiday === "auto"
+    ? (inSeason() ? t("settings.appearance.holiday.whenInSeason") : t("settings.appearance.holiday.whenOutOfSeason"))
+    : h.holiday === "on"
+      ? t("settings.appearance.holiday.whenOn")
+      : t("settings.appearance.holiday.whenOff");
   const item = "phone:h-10 h-8 px-3 text-[13px]";
   return (
     <>
       <Block
-        title="Holidays"
-        description={<>Minimi wears a Santa hat and a scarf, and the extras below show up. {when}</>}
+        title={t("settings.appearance.holiday.title")}
+        description={t("settings.appearance.holiday.description", { when })}
         stackAside
         aside={
           <div className="flex items-center gap-3">
             {h.active && <img src={faceSrc("deadpan")} alt="" className="size-9 rounded-full bg-muted object-cover" draggable={false} />}
-            <ToggleGroup type="single" variant="outline" value={h.holiday} onValueChange={(v) => v && save({ holiday: v as HolidayMode }, before)} aria-label="Holidays">
-              <ToggleGroupItem value="auto" className={item}>Auto</ToggleGroupItem>
-              <ToggleGroupItem value="on" className={item}>On</ToggleGroupItem>
-              <ToggleGroupItem value="off" className={item}>Off</ToggleGroupItem>
+            <ToggleGroup type="single" variant="outline" value={h.holiday} onValueChange={(v) => v && save({ holiday: v as HolidayMode }, before)} aria-label={t("settings.appearance.holiday.title")}>
+              <ToggleGroupItem value="auto" className={item}>{t("settings.common.auto")}</ToggleGroupItem>
+              <ToggleGroupItem value="on" className={item}>{t("settings.common.on")}</ToggleGroupItem>
+              <ToggleGroupItem value="off" className={item}>{t("settings.common.off")}</ToggleGroupItem>
             </ToggleGroup>
           </div>
         }
@@ -77,21 +83,21 @@ export function HolidayBlock() {
       {h.holiday !== "off" && (
         <>
           <Block
-            title="Decorations"
-            description="A garland and a holly sprig on today's session. A few and Cozy look the same for now."
+            title={t("settings.appearance.holiday.decorTitle")}
+            description={t("settings.appearance.holiday.decorDescription")}
             stackAside
             aside={
-              <ToggleGroup type="single" variant="outline" value={h.holidayDecor} onValueChange={(v) => v && save({ holidayDecor: v as HolidayDecor }, before)} aria-label="Decorations">
-                <ToggleGroupItem value="none" className={item}>None</ToggleGroupItem>
-                <ToggleGroupItem value="few" className={item}>A few</ToggleGroupItem>
-                <ToggleGroupItem value="cozy" className={item}>Cozy</ToggleGroupItem>
+              <ToggleGroup type="single" variant="outline" value={h.holidayDecor} onValueChange={(v) => v && save({ holidayDecor: v as HolidayDecor }, before)} aria-label={t("settings.appearance.holiday.decorTitle")}>
+                <ToggleGroupItem value="none" className={item}>{t("settings.appearance.holiday.decorNone")}</ToggleGroupItem>
+                <ToggleGroupItem value="few" className={item}>{t("settings.appearance.holiday.decorFew")}</ToggleGroupItem>
+                <ToggleGroupItem value="cozy" className={item}>{t("settings.appearance.holiday.decorCozy")}</ToggleGroupItem>
               </ToggleGroup>
             }
           />
           <Block
-            title="Snow"
-            description="A few slow flakes in the background. Never while you study."
-            aside={<BigSwitch id="holiday-snow" checked={h.holidaySnow} onCheckedChange={(v) => save({ holidaySnow: v }, before)} aria-label="Snow" />}
+            title={t("settings.appearance.holiday.snowTitle")}
+            description={t("settings.appearance.holiday.snowDescription")}
+            aside={<BigSwitch id="holiday-snow" checked={h.holidaySnow} onCheckedChange={(v) => save({ holidaySnow: v }, before)} aria-label={t("settings.appearance.holiday.snowTitle")} />}
           />
         </>
       )}

@@ -11,6 +11,7 @@ import { EtudeImg } from "@/lib/local-url";
 import { navigate } from "@/lib/router";
 import { mediaUrl, MINIMI_PROFILE_ID, useAgentProfiles, type ProfileView } from "@/lib/agent-profiles";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n";
 
 /** Settings → AI → Agents. */
 export function openAgentSettings() {
@@ -43,6 +44,7 @@ export function AgentAvatar({ profile, size = 34, className }: { profile: Pick<P
 
 /** The avatar and name at the top of a chat; a click lists the profiles, and picking one starts a chat with it. */
 export function AgentSwitcher({ current, onPick, disabled, className, compact, avatar = true }: { current: ProfileView; onPick(id: string): void; disabled?: boolean; className?: string; compact?: boolean; avatar?: boolean }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   // No row is highlighted until the pointer or the arrow keys move: the current one is marked by its colour only.
   const [moved, setMoved] = useState(false);
@@ -110,7 +112,7 @@ export function AgentSwitcher({ current, onPick, disabled, className, compact, a
                 className="gap-2.5 text-muted-foreground"
               >
                 <Settings2 className="size-4" />
-                Edit agents…
+                {t("settings.agents.editAgents")}
               </CommandItem>
             </CommandGroup>
           </CommandList>

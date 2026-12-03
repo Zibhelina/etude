@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Check } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { rich } from "@/components/settings-ui";
+import { useI18n } from "@/lib/i18n";
 import { accentText } from "../../../src/core/themes.ts";
 import { cn } from "@/lib/utils";
 
@@ -63,6 +65,7 @@ export function AccentWheel({ value, fallback, onChange, onCommit }: {
   /** "Use this color": save it now and close. */
   onCommit(hex: string): void;
 }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [hsv, setHsv] = useState<Hsv>(() => hexToHsv(value ?? fallback));
   const [text, setText] = useState(value ?? fallback);
@@ -108,8 +111,8 @@ export function AccentWheel({ value, fallback, onChange, onCommit }: {
           type="button"
           role="radio"
           aria-checked={!!value}
-          aria-label="Custom accent color"
-          title="Pick any color"
+          aria-label={t("settings.appearance.accent.customAria")}
+          title={t("settings.appearance.accent.customTitle")}
           className={cn(
             "group/wheel relative flex size-9 items-center justify-center rounded-full outline-none transition-transform hover:scale-110 focus-visible:ring-[3px] focus-visible:ring-ring/50",
             value && "ring-2 ring-foreground ring-offset-2 ring-offset-card",
@@ -140,7 +143,7 @@ export function AccentWheel({ value, fallback, onChange, onCommit }: {
             {...wheel}
             role="slider"
             tabIndex={0}
-            aria-label="Hue"
+            aria-label={t("settings.appearance.accent.hueAria")}
             aria-valuemin={0}
             aria-valuemax={360}
             aria-valuenow={Math.round(hsv.h)}
@@ -162,7 +165,7 @@ export function AccentWheel({ value, fallback, onChange, onCommit }: {
             {...bar}
             role="slider"
             tabIndex={0}
-            aria-label="Brightness"
+            aria-label={t("settings.appearance.accent.brightnessAria")}
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={Math.round(hsv.v * 100)}
@@ -180,7 +183,7 @@ export function AccentWheel({ value, fallback, onChange, onCommit }: {
             <input
               value={text}
               spellCheck={false}
-              aria-label="Hex color"
+              aria-label={t("settings.appearance.accent.hexAria")}
               maxLength={7}
               className="h-9 w-full rounded-full bg-background px-3 ring-1 ring-border text-center font-mono text-[13px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
               onChange={(e) => {
@@ -202,11 +205,13 @@ export function AccentWheel({ value, fallback, onChange, onCommit }: {
               className="flex h-10 w-full shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 text-[13.5px] font-semibold shadow-[0_3px_0_var(--edge)] outline-none transition-[transform,box-shadow] hover:brightness-105 focus-visible:ring-[3px] focus-visible:ring-ring/50 active:translate-y-[3px] active:shadow-none"
               style={{ background: hex, color: fg, ["--edge" as string]: `color-mix(in oklab, ${hex} 72%, black)` }}
             >
-              <Check className="size-3.5" strokeWidth={3} />Use this color
+              <Check className="size-3.5" strokeWidth={3} />{t("settings.appearance.accent.useColor")}
             </button>
           </div>
           <p className="-mt-1 w-full text-center text-[12px] text-muted-foreground">
-            Drag the pin. Buttons, <span style={{ color: hex }} className="font-medium underline underline-offset-2 brightness-125">links</span> and charts follow.
+            {rich(t("settings.appearance.accent.hint"), {
+              link: (c) => <span style={{ color: hex }} className="font-medium underline underline-offset-2 brightness-125">{c}</span>,
+            })}
           </p>
         </div>
       </PopoverContent>

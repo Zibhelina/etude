@@ -149,14 +149,20 @@ test("the iPhone app asks once per provider before the first answer goes (first-
   const onboarding = read("web/src/components/onboarding.tsx");
   assert.doesNotMatch(onboarding, /consent\.confirm\(|consent\.dialog/);
   assert.equal(onboarding.match(/consent\.agree\(/g)?.length, 4, "ChatGPT sign-in, Agree and test after an earlier sign-in, a pasted key, a server elsewhere");
-  for (const label of ["Agree and continue with ChatGPT", "Agree and test"]) assert.ok(onboarding.includes(label), label);
+  const catalog = JSON.parse(read("i18n/locales/en.json"));
+  for (const [key, label] of [["settings.onboarding.agreeContinueChatGpt", "Agree and continue with ChatGPT"], ["settings.onboarding.agree_and_test_c97a0e", "Agree and test"]]) {
+    assert.ok(onboarding.includes(key), key);
+    assert.equal(catalog[key], label);
+  }
   assert.match(onboarding, /\{value === true && asksAiConsent\(\) && \(/, "the AI step says what AI sees, in the iPhone app");
   // Skipping AI ("No AI", Later) goes on without recording anything.
   assert.match(onboarding, /if \(wantsAi\) go\("accounts"\);\n\s*else afterAi\("off"\);/);
   const consent = read("web/src/components/ai-consent.tsx");
-  assert.ok(consent.includes('export const WHAT_IS_SENT = "your cards and answers, your messages to the assistant and what it reads in Etude (open pages, the card on screen, selected text, pictures of the screen)";'));
-  assert.ok(consent.includes("`Etude sends ${WHAT_IS_SENT} from this device to ${names(ids)}.`"));
-  assert.match(consent, />I agree</);
+  assert.equal(catalog["settings.ai.consent.whatIsSent"], "your cards and answers, your messages to the assistant and what it reads in Etude (open pages, the card on screen, selected text, pictures of the screen)");
+  assert.equal(catalog["settings.ai.consent.sentence"], "Etude sends {what} from this device to {providers}.");
+  assert.match(consent, /translate\("settings\.ai\.consent\.sentence", \{ what: whatIsSent\(\), providers: names\(ids\) \}\)/);
+  assert.equal(catalog["settings.ai.consent.agree"], "I agree");
+  assert.match(consent, /data-ai-agree>\{t\("settings\.ai\.consent\.agree"\)\}/);
   // Off the iPhone: no dialog (the action runs at once), no list in Settings, no request for the status.
   assert.match(consent, /export const asksAiConsent = \(\) => isIOSApp\(\);/);
   assert.match(consent, /if \(!asks\) return action\(\);/);

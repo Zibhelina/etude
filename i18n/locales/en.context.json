@@ -19131,6 +19131,399 @@
       "n": "Formatted number shown in this message"
     }
   },
+  "settings.ai.consent.whatIsSent": {
+    "description": "iPhone AI consent: Description of data sent to an AI provider.",
+    "kind": "sentence"
+  },
+  "settings.ai.consent.sentence": {
+    "description": "iPhone AI consent: Sentence describing the data and its recipients.",
+    "kind": "sentence",
+    "vars": {
+      "what": "Description of data sent",
+      "providers": "Names of AI providers"
+    }
+  },
+  "settings.ai.consent.fineHosted": {
+    "description": "iPhone AI consent: Privacy explanation when Etude AI is a provider.",
+    "kind": "sentence"
+  },
+  "settings.ai.consent.fineDirect": {
+    "description": "iPhone AI consent: Privacy explanation for one or multiple direct providers; plural selected by provider count.",
+    "kind": "sentence"
+  },
+  "settings.ai.consent.dialogTitle": {
+    "description": "iPhone AI consent: Consent dialog title.",
+    "kind": "sentence",
+    "vars": {
+      "providers": "Names of AI providers"
+    }
+  },
+  "settings.ai.consent.notNow": {
+    "description": "iPhone AI consent: Button to defer consent.",
+    "kind": "button"
+  },
+  "settings.ai.consent.agree": {
+    "description": "iPhone AI consent: Button to grant consent.",
+    "kind": "button"
+  },
+  "settings.ai.consent.saveOkFailed": {
+    "description": "iPhone AI consent: Error when saving consent.",
+    "kind": "sentence"
+  },
+  "settings.ai.consent.launchIntro": {
+    "description": "iPhone AI consent: Introduction shown to existing users on launch.",
+    "kind": "sentence"
+  },
+  "settings.ai.consent.saveFailed": {
+    "description": "iPhone AI consent: Error when changing consent in settings.",
+    "kind": "sentence"
+  },
+  "settings.ai.consent.sendingToTitle": {
+    "description": "iPhone AI consent: Heading for a provider with consent.",
+    "kind": "sentence",
+    "vars": {
+      "name": "AI provider name"
+    }
+  },
+  "settings.ai.consent.rowDescriptionAgreed": {
+    "description": "iPhone AI consent: Settings description when consent has been given.",
+    "kind": "sentence",
+    "vars": {
+      "sentence": "Sentence explaining data sent and the provider",
+      "date": "Date the user agreed"
+    }
+  },
+  "settings.ai.consent.rowDescriptionPending": {
+    "description": "iPhone AI consent: Settings description when consent has not been given.",
+    "kind": "sentence",
+    "vars": {
+      "sentence": "Sentence explaining data sent and the provider"
+    }
+  },
+  "settings.ai.consent.withdraw": {
+    "description": "iPhone AI consent: Button to withdraw consent.",
+    "kind": "button"
+  },
+  "settings.common.checking": {
+    "description": "Settings clean up: checking.",
+    "kind": "label"
+  },
+  "settings.common.delete": {
+    "description": "Settings clean up: delete.",
+    "kind": "label"
+  },
+  "settings.common.cancel": {
+    "description": "Settings clean up: cancel.",
+    "kind": "label"
+  },
+  "settings.cleanup.title": {
+    "description": "Settings clean up: title.",
+    "kind": "label"
+  },
+  "settings.cleanup.notCheckedYet": {
+    "description": "Settings clean up: notCheckedYet.",
+    "kind": "label"
+  },
+  "settings.cleanup.descriptionServerless": {
+    "description": "Settings clean up: descriptionServerless.",
+    "kind": "label"
+  },
+  "settings.cleanup.descriptionLocal": {
+    "description": "Settings clean up: descriptionLocal.",
+    "kind": "label"
+  },
+  "settings.cleanup.leftover.title": {
+    "description": "Settings clean up: title.",
+    "kind": "label"
+  },
+  "settings.cleanup.leftover.description": {
+    "description": "Settings clean up: description.",
+    "kind": "label"
+  },
+  "settings.cleanup.checkNow": {
+    "description": "Settings clean up: checkNow.",
+    "kind": "label"
+  },
+  "settings.cleanup.deleteAll": {
+    "description": "Settings clean up: deleteAll.",
+    "kind": "label"
+  },
+  "settings.cleanup.view": {
+    "description": "Settings clean up: view.",
+    "kind": "label"
+  },
+  "settings.cleanup.none": {
+    "description": "Settings clean up: none.",
+    "kind": "label"
+  },
+  "settings.cleanup.media.title": {
+    "description": "Settings clean up: title.",
+    "kind": "label"
+  },
+  "settings.cleanup.media.description": {
+    "description": "Settings clean up: description.",
+    "kind": "label"
+  },
+  "settings.cleanup.faceMeta": {
+    "description": "Settings clean up: faceMeta.",
+    "kind": "label",
+    "vars": {
+      "cards": "Formatted count of leftover cards"
+    }
+  },
+  "settings.cleanup.faceMetaWithReviews": {
+    "description": "Settings clean up: faceMetaWithReviews.",
+    "kind": "label",
+    "vars": {
+      "cards": "Formatted count of leftover cards",
+      "reviews": "Formatted count of reviews"
+    }
+  },
+  "settings.cleanup.countCards": {
+    "description": "Settings clean up: countCards.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted number of cards, reviews or files"
+    }
+  },
+  "settings.cleanup.countReviews": {
+    "description": "Settings clean up: countReviews.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted number of cards, reviews or files"
+    }
+  },
+  "settings.cleanup.deletedCards": {
+    "description": "Settings clean up: deletedCards.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted number of cards, reviews or files"
+    }
+  },
+  "settings.cleanup.deletedFiles": {
+    "description": "Settings clean up: deletedFiles.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted number of cards, reviews or files",
+      "size": "Formatted total size of media files"
+    }
+  },
+  "settings.cleanup.mediaSummary": {
+    "description": "Settings clean up: mediaSummary.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted number of cards, reviews or files",
+      "size": "Formatted total size of media files"
+    }
+  },
+  "settings.cleanup.moreFiles": {
+    "description": "Settings clean up: moreFiles.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted number of cards, reviews or files"
+    }
+  },
+  "settings.cleanup.confirmCardsTitle": {
+    "description": "Settings clean up: confirmCardsTitle.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted number of cards, reviews or files"
+    }
+  },
+  "settings.cleanup.confirmCardsTitleLabel": {
+    "description": "Settings clean up: confirmCardsTitleLabel.",
+    "kind": "label",
+    "vars": {
+      "label": "Card type and face name",
+      "n": "Formatted number of cards, reviews or files"
+    }
+  },
+  "settings.cleanup.confirmMediaTitle": {
+    "description": "Settings clean up: confirmMediaTitle.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted number of cards, reviews or files"
+    }
+  },
+  "settings.cleanup.confirmNoHistory": {
+    "description": "Settings clean up: confirmNoHistory.",
+    "kind": "label"
+  },
+  "settings.cleanup.confirmWithHistory": {
+    "description": "Settings clean up: confirmWithHistory.",
+    "kind": "label",
+    "vars": {
+      "reviews": "Formatted count of reviews"
+    }
+  },
+  "settings.cleanup.confirmMediaDescription": {
+    "description": "Settings clean up: confirmMediaDescription.",
+    "kind": "label"
+  },
+  "settings.appearance.accent.customAria": {
+    "description": "Settings interface, appearance accent; used in web/src/components/accent-wheel.tsx.",
+    "kind": "aria"
+  },
+  "settings.appearance.accent.customTitle": {
+    "description": "Settings interface, appearance accent; used in web/src/components/accent-wheel.tsx.",
+    "kind": "tooltip"
+  },
+  "settings.appearance.accent.hueAria": {
+    "description": "Settings interface, appearance accent; used in web/src/components/accent-wheel.tsx.",
+    "kind": "aria"
+  },
+  "settings.appearance.accent.brightnessAria": {
+    "description": "Settings interface, appearance accent; used in web/src/components/accent-wheel.tsx.",
+    "kind": "aria"
+  },
+  "settings.appearance.accent.hexAria": {
+    "description": "Settings interface, appearance accent; used in web/src/components/accent-wheel.tsx.",
+    "kind": "aria"
+  },
+  "settings.profile.avatar.saveFailed": {
+    "description": "Settings interface, profile avatar; used in web/src/components/avatar-studio.tsx.",
+    "kind": "label"
+  },
+  "settings.profile.studio.previousAria": {
+    "description": "Settings interface, profile studio; used in web/src/components/avatar-studio.tsx.",
+    "kind": "aria"
+  },
+  "settings.profile.studio.nextAria": {
+    "description": "Settings interface, profile studio; used in web/src/components/avatar-studio.tsx.",
+    "kind": "aria"
+  },
+  "settings.profile.yourName": {
+    "description": "Settings interface, profile; used in web/src/components/avatar-studio.tsx.",
+    "kind": "placeholder"
+  },
+  "settings.common.or": {
+    "description": "Settings interface, common; used in web/src/components/avatar-studio.tsx.",
+    "kind": "label"
+  },
+  "settings.common.back": {
+    "description": "Settings interface, common; used in web/src/components/avatar-studio.tsx.",
+    "kind": "label"
+  },
+  "settings.profile.avatar.tabCharacters": {
+    "description": "Settings interface, profile avatar; used in web/src/components/avatar.tsx.",
+    "kind": "aria"
+  },
+  "settings.profile.avatar.background": {
+    "description": "Settings interface, profile avatar; used in web/src/components/avatar.tsx.",
+    "kind": "label"
+  },
+  "settings.profile.avatar.tabEmoji": {
+    "description": "Settings interface, profile avatar; used in web/src/components/avatar.tsx.",
+    "kind": "aria"
+  },
+  "settings.profile.photo.fileAria": {
+    "description": "Settings interface, profile photo; used in web/src/components/avatar.tsx.",
+    "kind": "aria"
+  },
+  "settings.profile.photo.currentPhoto": {
+    "description": "Settings interface, profile photo; used in web/src/components/avatar.tsx.",
+    "kind": "label"
+  },
+  "settings.common.remove": {
+    "description": "Settings interface, common; used in web/src/components/avatar.tsx.",
+    "kind": "label"
+  },
+  "settings.profile.photo.dragToMove": {
+    "description": "Settings interface, profile photo; used in web/src/components/avatar.tsx.",
+    "kind": "label"
+  },
+  "settings.appearance.zoom.title": {
+    "description": "Settings interface, appearance zoom; used in web/src/components/avatar.tsx.",
+    "kind": "aria"
+  },
+  "settings.profile.chooseAnother": {
+    "description": "Settings interface, profile; used in web/src/components/avatar.tsx.",
+    "kind": "label"
+  },
+  "settings.profile.photo.removePhoto": {
+    "description": "Settings interface, profile photo; used in web/src/components/avatar.tsx.",
+    "kind": "label"
+  },
+  "settings.profile.changePicture": {
+    "description": "Settings interface, profile; used in web/src/components/avatar.tsx.",
+    "kind": "aria"
+  },
+  "settings.profile.yourPicture": {
+    "description": "Settings interface, profile; used in web/src/components/avatar.tsx.",
+    "kind": "label"
+  },
+  "settings.profile.pictureBlockHint": {
+    "description": "Settings interface, profile; used in web/src/components/avatar.tsx.",
+    "kind": "label"
+  },
+  "settings.common.saved": {
+    "description": "Settings interface, common; used in web/src/components/avatar.tsx.",
+    "kind": "label"
+  },
+  "settings.profile.avatar.dialogTitle": {
+    "description": "Settings interface, profile avatar; used in web/src/components/avatar.tsx.",
+    "kind": "label"
+  },
+  "settings.profile.addYourName": {
+    "description": "Settings interface, profile; used in web/src/components/avatar.tsx.",
+    "kind": "label"
+  },
+  "settings.profile.avatar.dialogDescription": {
+    "description": "Settings interface, profile avatar; used in web/src/components/avatar.tsx.",
+    "kind": "label"
+  },
+  "settings.profile.avatar.kindAria": {
+    "description": "Settings interface, profile avatar; used in web/src/components/avatar.tsx.",
+    "kind": "aria"
+  },
+  "settings.profile.avatar.useInitial": {
+    "description": "Settings interface, profile avatar; used in web/src/components/avatar.tsx.",
+    "kind": "label"
+  },
+  "settings.appearance.holiday.title": {
+    "description": "Settings interface, appearance holiday; used in web/src/components/holiday.tsx.",
+    "kind": "tooltip"
+  },
+  "settings.common.auto": {
+    "description": "Settings interface, common; used in web/src/components/holiday.tsx.",
+    "kind": "label"
+  },
+  "settings.common.on": {
+    "description": "Settings interface, common; used in web/src/components/holiday.tsx.",
+    "kind": "label"
+  },
+  "settings.common.off": {
+    "description": "Settings interface, common; used in web/src/components/holiday.tsx.",
+    "kind": "label"
+  },
+  "settings.appearance.holiday.decorTitle": {
+    "description": "Settings interface, appearance holiday; used in web/src/components/holiday.tsx.",
+    "kind": "tooltip"
+  },
+  "settings.appearance.holiday.decorDescription": {
+    "description": "Settings interface, appearance holiday; used in web/src/components/holiday.tsx.",
+    "kind": "label"
+  },
+  "settings.appearance.holiday.decorNone": {
+    "description": "Settings interface, appearance holiday; used in web/src/components/holiday.tsx.",
+    "kind": "label"
+  },
+  "settings.appearance.holiday.decorFew": {
+    "description": "Settings interface, appearance holiday; used in web/src/components/holiday.tsx.",
+    "kind": "label"
+  },
+  "settings.appearance.holiday.decorCozy": {
+    "description": "Settings interface, appearance holiday; used in web/src/components/holiday.tsx.",
+    "kind": "label"
+  },
+  "settings.appearance.holiday.snowTitle": {
+    "description": "Settings interface, appearance holiday; used in web/src/components/holiday.tsx.",
+    "kind": "tooltip"
+  },
+  "settings.appearance.holiday.snowDescription": {
+    "description": "Settings interface, appearance holiday; used in web/src/components/holiday.tsx.",
+    "kind": "label"
+  },
   "notes.local.copiedPath": {
     "description": "Notes interface, local; used in web/src/components/local-files.tsx.",
     "kind": "label"
@@ -19443,6 +19836,874 @@
     "description": "Notes interface, place; used in web/src/components/place-picker.tsx.",
     "kind": "label"
   },
+  "settings.profile.syncedJustNow": {
+    "description": "Settings interface, profile; used in web/src/components/profile-header.tsx.",
+    "kind": "label"
+  },
+  "settings.profile.nameSaveFailed": {
+    "description": "Settings interface, profile; used in web/src/components/profile-header.tsx.",
+    "kind": "label"
+  },
+  "settings.profile.changeBanner": {
+    "description": "Settings interface, profile; used in web/src/components/profile-header.tsx.",
+    "kind": "aria"
+  },
+  "settings.profile.saveNameAria": {
+    "description": "Settings interface, profile; used in web/src/components/profile-header.tsx.",
+    "kind": "aria"
+  },
+  "settings.profile.onlyOnThisDevice": {
+    "description": "Settings interface, profile; used in web/src/components/profile-header.tsx.",
+    "kind": "label"
+  },
+  "settings.profile.signInToSync": {
+    "description": "Settings interface, profile; used in web/src/components/profile-header.tsx.",
+    "kind": "label"
+  },
+  "settings.profile.banner": {
+    "description": "Settings interface, profile; used in web/src/components/profile-header.tsx.",
+    "kind": "label"
+  },
+  "settings.profile.bannerSaved": {
+    "description": "Settings interface, profile; used in web/src/components/profile-header.tsx.",
+    "kind": "label"
+  },
+  "settings.profile.bannerSaveFailed": {
+    "description": "Settings interface, profile; used in web/src/components/profile-header.tsx.",
+    "kind": "label"
+  },
+  "settings.profile.bannerDialog.title": {
+    "description": "Settings interface, profile bannerDialog; used in web/src/components/profile-header.tsx.",
+    "kind": "label"
+  },
+  "settings.profile.bannerDialog.dragToMove": {
+    "description": "Settings interface, profile bannerDialog; used in web/src/components/profile-header.tsx.",
+    "kind": "label"
+  },
+  "settings.profile.bannerDialog.fromPicture": {
+    "description": "Settings interface, profile bannerDialog; used in web/src/components/profile-header.tsx.",
+    "kind": "label"
+  },
+  "settings.profile.bannerDialog.matchPicture": {
+    "description": "Settings interface, profile bannerDialog; used in web/src/components/profile-header.tsx.",
+    "kind": "label"
+  },
+  "settings.profile.bannerDialog.coloursPatterns": {
+    "description": "Settings interface, profile bannerDialog; used in web/src/components/profile-header.tsx.",
+    "kind": "label"
+  },
+  "settings.profile.bannerDialog.yourOwnImage": {
+    "description": "Settings interface, profile bannerDialog; used in web/src/components/profile-header.tsx.",
+    "kind": "label"
+  },
+  "settings.profile.bannerDialog.imageAria": {
+    "description": "Settings interface, profile bannerDialog; used in web/src/components/profile-header.tsx.",
+    "kind": "aria"
+  },
+  "settings.profile.bannerDialog.yourImage": {
+    "description": "Settings interface, profile bannerDialog; used in web/src/components/profile-header.tsx.",
+    "kind": "label"
+  },
+  "settings.profile.bannerDialog.uploadImage": {
+    "description": "Settings interface, profile bannerDialog; used in web/src/components/profile-header.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.title": {
+    "description": "Settings interface, agents; used in web/src/components/settings-agents.tsx.",
+    "kind": "aria"
+  },
+  "settings.agents.footnote": {
+    "description": "Settings interface, agents; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.providers.title": {
+    "description": "Settings interface, agents providers; used in web/src/components/settings-agents.tsx.",
+    "kind": "aria"
+  },
+  "settings.agents.look.toggleTitle": {
+    "description": "Settings interface, agents look; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.look.toggleSubtitle": {
+    "description": "Settings interface, agents look; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.renamedToast": {
+    "description": "Settings interface, agents; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.common.copied": {
+    "description": "Settings interface, common; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.brain.label": {
+    "description": "Settings interface, agents brain; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.brain.runsElsewhere": {
+    "description": "Settings interface, agents brain; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.harness.customCommandShort": {
+    "description": "Settings interface, agents harness; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.harness.hermesProfileAria": {
+    "description": "Settings interface, agents harness; used in web/src/components/settings-agents.tsx.",
+    "kind": "aria"
+  },
+  "settings.agents.harness.pickProfile": {
+    "description": "Settings interface, agents harness; used in web/src/components/settings-agents.tsx.",
+    "kind": "placeholder"
+  },
+  "settings.agents.harness.desktopNote": {
+    "description": "Settings interface, agents harness; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.harness.commandAria": {
+    "description": "Settings interface, agents harness; used in web/src/components/settings-agents.tsx.",
+    "kind": "aria"
+  },
+  "settings.agents.harness.envLabel": {
+    "description": "Settings interface, agents harness; used in web/src/components/settings-agents.tsx.",
+    "kind": "aria"
+  },
+  "settings.agents.harness.envPlaceholder": {
+    "description": "Settings interface, agents harness; used in web/src/components/settings-agents.tsx.",
+    "kind": "placeholder"
+  },
+  "settings.ai.field.model": {
+    "description": "Settings interface, ai field; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.brain.pickModel": {
+    "description": "Settings interface, agents brain; used in web/src/components/settings-agents.tsx.",
+    "kind": "placeholder"
+  },
+  "settings.agents.effort.label": {
+    "description": "Settings interface, agents effort; used in web/src/components/settings-agents.tsx.",
+    "kind": "aria"
+  },
+  "settings.agents.personality.itsHarness": {
+    "description": "Settings interface, agents personality; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.personality.notesHint": {
+    "description": "Settings interface, agents personality; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.personality.emptyMinimiHint": {
+    "description": "Settings interface, agents personality; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.personality.emptyDefaultHint": {
+    "description": "Settings interface, agents personality; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.validation.nameRequired": {
+    "description": "Settings interface, validation; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.newNameLabel": {
+    "description": "Settings interface, agents; used in web/src/components/settings-agents.tsx.",
+    "kind": "aria"
+  },
+  "settings.agents.personality.newPlaceholder": {
+    "description": "Settings interface, agents personality; used in web/src/components/settings-agents.tsx.",
+    "kind": "placeholder"
+  },
+  "settings.agents.look.pictureSaved": {
+    "description": "Settings interface, agents look; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.common.couldNotSave": {
+    "description": "Settings interface, common; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.look.bodyFormatError": {
+    "description": "Settings interface, agents look; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.look.bodySaved": {
+    "description": "Settings interface, agents look; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.look.uploadFailed": {
+    "description": "Settings interface, agents look; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.look.bannerFormatError": {
+    "description": "Settings interface, agents look; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.look.bannerSaved": {
+    "description": "Settings interface, agents look; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.look.animationSaved": {
+    "description": "Settings interface, agents look; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.look.animationRemoved": {
+    "description": "Settings interface, agents look; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.look.pictureLabel": {
+    "description": "Settings interface, agents look; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.look.pictureFileAria": {
+    "description": "Settings interface, agents look; used in web/src/components/settings-agents.tsx.",
+    "kind": "aria"
+  },
+  "settings.agents.look.bodyFileAria": {
+    "description": "Settings interface, agents look; used in web/src/components/settings-agents.tsx.",
+    "kind": "aria"
+  },
+  "settings.agents.look.bannerFileAria": {
+    "description": "Settings interface, agents look; used in web/src/components/settings-agents.tsx.",
+    "kind": "aria"
+  },
+  "settings.agents.look.addClipFailed": {
+    "description": "Settings interface, agents look; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.look.clipNamesMismatch": {
+    "description": "Settings interface, agents look; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.look.addClipsFailed": {
+    "description": "Settings interface, agents look; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.look.animationLabel": {
+    "description": "Settings interface, agents look; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.look.animationHintPlayable": {
+    "description": "Settings interface, agents look; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.look.clipAddedAria": {
+    "description": "Settings interface, agents look; used in web/src/components/settings-agents.tsx.",
+    "kind": "aria"
+  },
+  "settings.agents.look.clipFileAria": {
+    "description": "Settings interface, agents look; used in web/src/components/settings-agents.tsx.",
+    "kind": "aria"
+  },
+  "settings.agents.look.clipFilesAria": {
+    "description": "Settings interface, agents look; used in web/src/components/settings-agents.tsx.",
+    "kind": "aria"
+  },
+  "settings.agents.providers.chatgptDesktopOnly": {
+    "description": "Settings interface, agents providers; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.providers.customTitle": {
+    "description": "Settings interface, agents providers; used in web/src/components/settings-agents.tsx.",
+    "kind": "tooltip"
+  },
+  "settings.agents.providers.chatgptDescription": {
+    "description": "Settings interface, agents providers; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.chatgpt.signedInFallback": {
+    "description": "Settings interface, ai chatgpt; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.providers.planNotGrantedInline": {
+    "description": "Settings interface, agents providers; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.providers.chatgptExpired": {
+    "description": "Settings interface, agents providers; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.providers.chatgptWaiting": {
+    "description": "Settings interface, agents providers; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.keys.saveFailed": {
+    "description": "Settings interface, ai keys; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.title": {
+    "description": "Settings interface, ai; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.whoGrades": {
+    "description": "Settings interface, ai; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.quickSetup": {
+    "description": "Settings interface, ai; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.chatgptDesktopOnly": {
+    "description": "Settings interface, ai; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.feedback.title": {
+    "description": "Settings interface, ai feedback; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.feedback.autoWrongOrPartial": {
+    "description": "Settings interface, ai feedback; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.feedback.autoAiGraded": {
+    "description": "Settings interface, ai feedback; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.feedback.autoAlways": {
+    "description": "Settings interface, ai feedback; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.feedback.autoNever": {
+    "description": "Settings interface, ai feedback; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.feedback.languageLabel": {
+    "description": "Settings interface, ai feedback; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.feedback.languageHint": {
+    "description": "Settings interface, ai feedback; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.tryIt": {
+    "description": "Settings interface, ai; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.endpoints.title": {
+    "description": "Settings interface, ai endpoints; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.decision.title": {
+    "description": "Settings interface, ai decision; used in web/src/components/settings-ai.tsx.",
+    "kind": "tooltip"
+  },
+  "settings.ai.decision.switchAria": {
+    "description": "Settings interface, ai decision; used in web/src/components/settings-ai.tsx.",
+    "kind": "aria"
+  },
+  "settings.ai.field.url": {
+    "description": "Settings interface, ai field; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.field.apiKeyVar": {
+    "description": "Settings interface, ai field; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.field.timeout": {
+    "description": "Settings interface, ai field; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.feedbackModel.title": {
+    "description": "Settings interface, ai feedbackModel; used in web/src/components/settings-ai.tsx.",
+    "kind": "tooltip"
+  },
+  "settings.ai.feedbackModel.managedNote": {
+    "description": "Settings interface, ai feedbackModel; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.feedbackModel.acceptsImages": {
+    "description": "Settings interface, ai feedbackModel; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.feedbackModel.acceptsImagesHintGpt": {
+    "description": "Settings interface, ai feedbackModel; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.field.apiKeyVarEmptyHint": {
+    "description": "Settings interface, ai field; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.field.nonePlaceholder": {
+    "description": "Settings interface, ai field; used in web/src/components/settings-ai.tsx.",
+    "kind": "placeholder"
+  },
+  "settings.ai.feedbackModel.acceptsImagesHintCustom": {
+    "description": "Settings interface, ai feedbackModel; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.feedbackModel.addDefault": {
+    "description": "Settings interface, ai feedbackModel; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.vision.title": {
+    "description": "Settings interface, ai vision; used in web/src/components/settings-ai.tsx.",
+    "kind": "tooltip"
+  },
+  "settings.ai.vision.descriptionSeparate": {
+    "description": "Settings interface, ai vision; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.vision.descriptionFeedback": {
+    "description": "Settings interface, ai vision; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.vision.descriptionNone": {
+    "description": "Settings interface, ai vision; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.vision.switchAria": {
+    "description": "Settings interface, ai vision; used in web/src/components/settings-ai.tsx.",
+    "kind": "aria"
+  },
+  "settings.ai.etude.checkoutFailed": {
+    "description": "Settings interface, ai etude; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.etude.chatModelAuto": {
+    "description": "Settings interface, ai etude; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.keys.title": {
+    "description": "Settings interface, ai keys; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.keys.noneNeeded": {
+    "description": "Settings interface, ai keys; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.test.title": {
+    "description": "Settings interface, ai test; used in web/src/components/settings-ai.tsx.",
+    "kind": "tooltip"
+  },
+  "settings.ai.test.missingKeyHint": {
+    "description": "Settings interface, ai test; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.test.verdictTitle": {
+    "description": "Settings interface, ai test; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.test.metaTime": {
+    "description": "Settings interface, ai test; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.test.metaCost": {
+    "description": "Settings interface, ai test; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.appearance.switchFailed": {
+    "description": "Settings interface, appearance; used in web/src/components/settings-appearance.tsx.",
+    "kind": "label"
+  },
+  "settings.appearance.duplicateFailed": {
+    "description": "Settings interface, appearance; used in web/src/components/settings-appearance.tsx.",
+    "kind": "label"
+  },
+  "settings.common.couldNotDelete": {
+    "description": "Settings interface, common; used in web/src/components/settings-appearance.tsx.",
+    "kind": "label"
+  },
+  "settings.appearance.renameFailed": {
+    "description": "Settings interface, appearance; used in web/src/components/settings-appearance.tsx.",
+    "kind": "label"
+  },
+  "settings.appearance.notValidJson": {
+    "description": "Settings interface, appearance; used in web/src/components/settings-appearance.tsx.",
+    "kind": "label"
+  },
+  "settings.appearance.title": {
+    "description": "Settings interface, appearance; used in web/src/components/settings-appearance.tsx.",
+    "kind": "tooltip"
+  },
+  "settings.appearance.description": {
+    "description": "Settings interface, appearance; used in web/src/components/settings-appearance.tsx.",
+    "kind": "label"
+  },
+  "settings.common.tryAgain": {
+    "description": "Settings interface, common; used in web/src/components/settings-appearance.tsx.",
+    "kind": "label"
+  },
+  "settings.appearance.theme.title": {
+    "description": "Settings interface, appearance theme; used in web/src/components/settings-appearance.tsx.",
+    "kind": "tooltip"
+  },
+  "settings.appearance.theme.description": {
+    "description": "Settings interface, appearance theme; used in web/src/components/settings-appearance.tsx.",
+    "kind": "label"
+  },
+  "settings.appearance.customThemes.title": {
+    "description": "Settings interface, appearance customThemes; used in web/src/components/settings-appearance.tsx.",
+    "kind": "tooltip"
+  },
+  "settings.appearance.customThemes.empty": {
+    "description": "Settings interface, appearance customThemes; used in web/src/components/settings-appearance.tsx.",
+    "kind": "label"
+  },
+  "settings.appearance.tile.rename": {
+    "description": "Settings interface, appearance tile; used in web/src/components/settings-appearance.tsx.",
+    "kind": "label"
+  },
+  "settings.appearance.tile.duplicate": {
+    "description": "Settings interface, appearance tile; used in web/src/components/settings-appearance.tsx.",
+    "kind": "label"
+  },
+  "settings.appearance.tile.exportJson": {
+    "description": "Settings interface, appearance tile; used in web/src/components/settings-appearance.tsx.",
+    "kind": "label"
+  },
+  "settings.appearance.accent.saveFailed": {
+    "description": "Settings interface, appearance accent; used in web/src/components/settings-appearance.tsx.",
+    "kind": "label"
+  },
+  "settings.appearance.accent.title": {
+    "description": "Settings interface, appearance accent; used in web/src/components/settings-appearance.tsx.",
+    "kind": "tooltip"
+  },
+  "settings.appearance.accent.description": {
+    "description": "Settings interface, appearance accent; used in web/src/components/settings-appearance.tsx.",
+    "kind": "label"
+  },
+  "settings.appearance.fun.title": {
+    "description": "Settings interface, appearance fun; used in web/src/components/settings-appearance.tsx.",
+    "kind": "tooltip"
+  },
+  "settings.appearance.fun.description": {
+    "description": "Settings interface, appearance fun; used in web/src/components/settings-appearance.tsx.",
+    "kind": "label"
+  },
+  "settings.appearance.sounds.title": {
+    "description": "Settings interface, appearance sounds; used in web/src/components/settings-appearance.tsx.",
+    "kind": "tooltip"
+  },
+  "settings.appearance.sounds.description": {
+    "description": "Settings interface, appearance sounds; used in web/src/components/settings-appearance.tsx.",
+    "kind": "label"
+  },
+  "settings.appearance.zoom.description": {
+    "description": "Settings interface, appearance zoom; used in web/src/components/settings-appearance.tsx.",
+    "kind": "label"
+  },
+  "settings.appearance.zoom.outAria": {
+    "description": "Settings interface, appearance zoom; used in web/src/components/settings-appearance.tsx.",
+    "kind": "aria"
+  },
+  "settings.appearance.zoom.inAria": {
+    "description": "Settings interface, appearance zoom; used in web/src/components/settings-appearance.tsx.",
+    "kind": "aria"
+  },
+  "settings.appearance.zoom.sliderAria": {
+    "description": "Settings interface, appearance zoom; used in web/src/components/settings-appearance.tsx.",
+    "kind": "aria"
+  },
+  "settings.appearance.personality.title": {
+    "description": "Settings interface, appearance personality; used in web/src/components/settings-appearance.tsx.",
+    "kind": "tooltip"
+  },
+  "settings.appearance.personality.placeholder": {
+    "description": "Settings interface, appearance personality; used in web/src/components/settings-appearance.tsx.",
+    "kind": "placeholder"
+  },
+  "settings.appearance.renameDialog.title": {
+    "description": "Settings interface, appearance renameDialog; used in web/src/components/settings-appearance.tsx.",
+    "kind": "label"
+  },
+  "settings.appearance.editor.saveFailed": {
+    "description": "Settings interface, appearance editor; used in web/src/components/settings-appearance.tsx.",
+    "kind": "label"
+  },
+  "settings.appearance.editor.colorScheme": {
+    "description": "Settings interface, appearance editor; used in web/src/components/settings-appearance.tsx.",
+    "kind": "label"
+  },
+  "settings.appearance.scheme.dark": {
+    "description": "Settings interface, appearance scheme; used in web/src/components/settings-appearance.tsx.",
+    "kind": "label"
+  },
+  "settings.appearance.scheme.light": {
+    "description": "Settings interface, appearance scheme; used in web/src/components/settings-appearance.tsx.",
+    "kind": "label"
+  },
+  "settings.appearance.editor.tabVariables": {
+    "description": "Settings interface, appearance editor; used in web/src/components/settings-appearance.tsx.",
+    "kind": "aria"
+  },
+  "settings.appearance.editor.tabPreview": {
+    "description": "Settings interface, appearance editor; used in web/src/components/settings-appearance.tsx.",
+    "kind": "label"
+  },
+  "settings.appearance.editor.willBeRemoved": {
+    "description": "Settings interface, appearance editor; used in web/src/components/settings-appearance.tsx.",
+    "kind": "label"
+  },
+  "settings.appearance.editor.cssTooLong": {
+    "description": "Settings interface, appearance editor; used in web/src/components/settings-appearance.tsx.",
+    "kind": "label"
+  },
+  "settings.appearance.editor.noChanges": {
+    "description": "Settings interface, appearance editor; used in web/src/components/settings-appearance.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.chatgpt.reauthExpired": {
+    "description": "Settings interface, ai chatgpt; used in web/src/components/settings-chatgpt.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.chatgpt.title": {
+    "description": "Settings interface, ai chatgpt; used in web/src/components/settings-chatgpt.tsx.",
+    "kind": "tooltip"
+  },
+  "settings.ai.chatgpt.descriptionSignedIn": {
+    "description": "Settings interface, ai chatgpt; used in web/src/components/settings-chatgpt.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.chatgpt.descriptionSignedOut": {
+    "description": "Settings interface, ai chatgpt; used in web/src/components/settings-chatgpt.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.chatgpt.runOnMachine": {
+    "description": "Settings interface, ai chatgpt; used in web/src/components/settings-chatgpt.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.chatgpt.finishSignInNative": {
+    "description": "Settings interface, ai chatgpt; used in web/src/components/settings-chatgpt.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.chatgpt.expiredRenew": {
+    "description": "Settings interface, ai chatgpt; used in web/src/components/settings-chatgpt.tsx.",
+    "kind": "label"
+  },
+  "settings.data.title": {
+    "description": "Settings interface, data; used in web/src/components/settings-data.tsx.",
+    "kind": "tooltip"
+  },
+  "settings.data.database": {
+    "description": "Settings interface, data; used in web/src/components/settings-data.tsx.",
+    "kind": "label"
+  },
+  "settings.data.mediaFolder": {
+    "description": "Settings interface, data; used in web/src/components/settings-data.tsx.",
+    "kind": "label"
+  },
+  "settings.data.mediaFolderHint": {
+    "description": "Settings interface, data; used in web/src/components/settings-data.tsx.",
+    "kind": "label"
+  },
+  "settings.data.import.title": {
+    "description": "Settings interface, data import; used in web/src/components/settings-data.tsx.",
+    "kind": "tooltip"
+  },
+  "settings.data.import.description": {
+    "description": "Settings interface, data import; used in web/src/components/settings-data.tsx.",
+    "kind": "label"
+  },
+  "settings.data.export.title": {
+    "description": "Settings interface, data export; used in web/src/components/settings-data.tsx.",
+    "kind": "tooltip"
+  },
+  "settings.data.backup.title": {
+    "description": "Settings interface, data backup; used in web/src/components/settings-data.tsx.",
+    "kind": "tooltip"
+  },
+  "settings.data.backup.description": {
+    "description": "Settings interface, data backup; used in web/src/components/settings-data.tsx.",
+    "kind": "label"
+  },
+  "settings.desktop.mcp.otherClients": {
+    "description": "Settings interface, desktop mcp; used in web/src/components/settings-desktop.tsx.",
+    "kind": "label"
+  },
+  "settings.desktop.command.installFailed": {
+    "description": "Settings interface, desktop command; used in web/src/components/settings-desktop.tsx.",
+    "kind": "label"
+  },
+  "settings.desktop.title": {
+    "description": "Settings interface, desktop; used in web/src/components/settings-desktop.tsx.",
+    "kind": "label"
+  },
+  "settings.desktop.command.title": {
+    "description": "Settings interface, desktop command; used in web/src/components/settings-desktop.tsx.",
+    "kind": "tooltip"
+  },
+  "settings.desktop.command.description": {
+    "description": "Settings interface, desktop command; used in web/src/components/settings-desktop.tsx.",
+    "kind": "label"
+  },
+  "settings.desktop.logs.title": {
+    "description": "Settings interface, desktop logs; used in web/src/components/settings-desktop.tsx.",
+    "kind": "tooltip"
+  },
+  "settings.desktop.logs.description": {
+    "description": "Settings interface, desktop logs; used in web/src/components/settings-desktop.tsx.",
+    "kind": "label"
+  },
+  "settings.desktop.web.openLinksTitle": {
+    "description": "Settings interface, desktop web; used in web/src/components/settings-desktop.tsx.",
+    "kind": "tooltip"
+  },
+  "settings.desktop.web.openLinksDescription": {
+    "description": "Settings interface, desktop web; used in web/src/components/settings-desktop.tsx.",
+    "kind": "label"
+  },
+  "settings.desktop.web.searchWithTitle": {
+    "description": "Settings interface, desktop web; used in web/src/components/settings-desktop.tsx.",
+    "kind": "tooltip"
+  },
+  "settings.desktop.web.searchWithDescription": {
+    "description": "Settings interface, desktop web; used in web/src/components/settings-desktop.tsx.",
+    "kind": "label"
+  },
+  "settings.desktop.web.searchEngineAria": {
+    "description": "Settings interface, desktop web; used in web/src/components/settings-desktop.tsx.",
+    "kind": "aria"
+  },
+  "settings.plugins.loadFailed": {
+    "description": "Settings interface, plugins; used in web/src/components/settings-plugins.tsx.",
+    "kind": "label"
+  },
+  "settings.plugins.installFailed": {
+    "description": "Settings interface, plugins; used in web/src/components/settings-plugins.tsx.",
+    "kind": "label"
+  },
+  "settings.plugins.updateFailed": {
+    "description": "Settings interface, plugins; used in web/src/components/settings-plugins.tsx.",
+    "kind": "label"
+  },
+  "settings.plugins.permissionsFailed": {
+    "description": "Settings interface, plugins; used in web/src/components/settings-plugins.tsx.",
+    "kind": "label"
+  },
+  "settings.plugins.resumeFailed": {
+    "description": "Settings interface, plugins; used in web/src/components/settings-plugins.tsx.",
+    "kind": "label"
+  },
+  "settings.plugins.removeFailed": {
+    "description": "Settings interface, plugins; used in web/src/components/settings-plugins.tsx.",
+    "kind": "label"
+  },
+  "settings.plugins.installedTitle": {
+    "description": "Settings interface, plugins; used in web/src/components/settings-plugins.tsx.",
+    "kind": "label"
+  },
+  "settings.plugins.permissionsTitle": {
+    "description": "Settings interface, plugins; used in web/src/components/settings-plugins.tsx.",
+    "kind": "label"
+  },
+  "settings.plugins.starterTitle": {
+    "description": "Settings interface, plugins; used in web/src/components/settings-plugins.tsx.",
+    "kind": "label"
+  },
+  "settings.plugins.free": {
+    "description": "Settings interface, plugins; used in web/src/components/settings-plugins.tsx.",
+    "kind": "label"
+  },
+  "settings.privacy.errorsTitle": {
+    "description": "Settings interface, privacy; used in web/src/components/settings-privacy.tsx.",
+    "kind": "label"
+  },
+  "settings.privacy.usageTitle": {
+    "description": "Settings interface, privacy; used in web/src/components/settings-privacy.tsx.",
+    "kind": "label"
+  },
+  "settings.privacy.inactiveNote": {
+    "description": "Settings interface, privacy; used in web/src/components/settings-privacy.tsx.",
+    "kind": "label"
+  },
+  "settings.privacy.activity.turnedOnToast": {
+    "description": "Settings interface, privacy activity; used in web/src/components/settings-privacy.tsx.",
+    "kind": "label"
+  },
+  "settings.privacy.activity.trackTitle": {
+    "description": "Settings interface, privacy activity; used in web/src/components/settings-privacy.tsx.",
+    "kind": "label"
+  },
+  "settings.privacy.activity.trackDescription": {
+    "description": "Settings interface, privacy activity; used in web/src/components/settings-privacy.tsx.",
+    "kind": "label"
+  },
+  "settings.privacy.activity.keepTitle": {
+    "description": "Settings interface, privacy activity; used in web/src/components/settings-privacy.tsx.",
+    "kind": "tooltip"
+  },
+  "settings.privacy.activity.keepAria": {
+    "description": "Settings interface, privacy activity; used in web/src/components/settings-privacy.tsx.",
+    "kind": "aria"
+  },
+  "settings.privacy.activity.deleteTitle": {
+    "description": "Settings interface, privacy activity; used in web/src/components/settings-privacy.tsx.",
+    "kind": "tooltip"
+  },
+  "settings.privacy.activity.deleteDescription": {
+    "description": "Settings interface, privacy activity; used in web/src/components/settings-privacy.tsx.",
+    "kind": "label"
+  },
+  "settings.privacy.activity.stopDialogTitle": {
+    "description": "Settings interface, privacy activity; used in web/src/components/settings-privacy.tsx.",
+    "kind": "label"
+  },
+  "settings.privacy.activity.stopDialogDescription": {
+    "description": "Settings interface, privacy activity; used in web/src/components/settings-privacy.tsx.",
+    "kind": "label"
+  },
+  "settings.privacy.hiddenAuthors.showFailed": {
+    "description": "Settings interface, privacy hiddenAuthors; used in web/src/components/settings-privacy.tsx.",
+    "kind": "label"
+  },
+  "settings.privacy.hiddenAuthors.title": {
+    "description": "Settings interface, privacy hiddenAuthors; used in web/src/components/settings-privacy.tsx.",
+    "kind": "tooltip"
+  },
+  "settings.privacy.hiddenAuthors.descriptionSome": {
+    "description": "Settings interface, privacy hiddenAuthors; used in web/src/components/settings-privacy.tsx.",
+    "kind": "label"
+  },
+  "settings.privacy.hiddenAuthors.descriptionEmpty": {
+    "description": "Settings interface, privacy hiddenAuthors; used in web/src/components/settings-privacy.tsx.",
+    "kind": "label"
+  },
+  "settings.privacy.hiddenAuthors.showAgain": {
+    "description": "Settings interface, privacy hiddenAuthors; used in web/src/components/settings-privacy.tsx.",
+    "kind": "label"
+  },
+  "settings.shortcuts.vim.title": {
+    "description": "Settings interface, shortcuts vim; used in web/src/components/settings-shortcuts.tsx.",
+    "kind": "tooltip"
+  },
+  "settings.shortcuts.title": {
+    "description": "Settings interface, shortcuts; used in web/src/components/settings-shortcuts.tsx.",
+    "kind": "label"
+  },
+  "settings.appearance.preview.btnPrimary": {
+    "description": "Settings interface, appearance preview; used in web/src/components/settings-theme-preview.tsx.",
+    "kind": "label"
+  },
+  "settings.appearance.preview.btnOutline": {
+    "description": "Settings interface, appearance preview; used in web/src/components/settings-theme-preview.tsx.",
+    "kind": "label"
+  },
+  "settings.appearance.preview.btnGhost": {
+    "description": "Settings interface, appearance preview; used in web/src/components/settings-theme-preview.tsx.",
+    "kind": "label"
+  },
+  "settings.appearance.preview.statusAccent": {
+    "description": "Settings interface, appearance preview; used in web/src/components/settings-theme-preview.tsx.",
+    "kind": "label"
+  },
+  "settings.appearance.preview.statusSuccess": {
+    "description": "Settings interface, appearance preview; used in web/src/components/settings-theme-preview.tsx.",
+    "kind": "label"
+  },
+  "settings.appearance.preview.statusWarning": {
+    "description": "Settings interface, appearance preview; used in web/src/components/settings-theme-preview.tsx.",
+    "kind": "label"
+  },
+  "settings.appearance.preview.statusDanger": {
+    "description": "Settings interface, appearance preview; used in web/src/components/settings-theme-preview.tsx.",
+    "kind": "label"
+  },
+  "settings.appearance.preview.inputPlaceholder": {
+    "description": "Settings interface, appearance preview; used in web/src/components/settings-theme-preview.tsx.",
+    "kind": "placeholder"
+  },
+  "settings.common.copy": {
+    "description": "Settings interface, common; used in web/src/components/settings-ui.tsx.",
+    "kind": "tooltip"
+  },
   "notes.share.error.requestFailed": {
     "description": "Notes interface, share error; used in web/src/lib/share.ts.",
     "kind": "label"
@@ -19735,6 +20996,42 @@
     "description": "Notes interface, tabs; used in web/src/pages/notes/views.tsx.",
     "kind": "label"
   },
+  "settings.profile.photo.invalidFormat": {
+    "description": "Settings interface, profile photo; used in web/src/components/avatar.tsx.",
+    "kind": "label"
+  },
+  "settings.profile.photo.tooLarge": {
+    "description": "Settings interface, profile photo; used in web/src/components/avatar.tsx.",
+    "kind": "label"
+  },
+  "settings.profile.photo.cannotOpen": {
+    "description": "Settings interface, profile photo; used in web/src/components/avatar.tsx.",
+    "kind": "label"
+  },
+  "settings.profile.photo.cropFailed": {
+    "description": "Settings interface, profile photo; used in web/src/components/avatar.tsx.",
+    "kind": "label"
+  },
+  "settings.profile.photo.notPicture": {
+    "description": "Settings interface, profile photo; used in web/src/components/avatar.tsx.",
+    "kind": "label"
+  },
+  "settings.profile.photo.chooseFirst": {
+    "description": "Settings interface, profile photo; used in web/src/components/avatar.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.brain.aHarness": {
+    "description": "Settings interface, agents brain; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.brain.defaultModel": {
+    "description": "Settings interface, agents brain; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.chatgpt.remoteFallback": {
+    "description": "Settings interface, ai chatgpt; used in web/src/components/settings-chatgpt.tsx.",
+    "kind": "label"
+  },
   "notes.import.noSupportedFiles": {
     "description": "Notes interface, import; used in web/src/pages/notes.tsx.",
     "kind": "label"
@@ -19931,6 +21228,46 @@
     "description": "Notes interface, pane; used in web/src/pages/notes.tsx.",
     "kind": "aria"
   },
+  "settings.appearance.accent.useColor": {
+    "description": "Settings interface, appearance accent; used in web/src/components/accent-wheel.tsx.",
+    "kind": "label"
+  },
+  "settings.profile.studio.eyebrow": {
+    "description": "Settings interface, profile studio; used in web/src/components/avatar-studio.tsx.",
+    "kind": "label"
+  },
+  "settings.profile.studio.lead": {
+    "description": "Settings interface, profile studio; used in web/src/components/avatar-studio.tsx.",
+    "kind": "label"
+  },
+  "settings.profile.studio.title": {
+    "description": "Settings interface, profile studio; used in web/src/components/avatar-studio.tsx.",
+    "kind": "label"
+  },
+  "settings.profile.studio.surpriseMe": {
+    "description": "Settings interface, profile studio; used in web/src/components/avatar-studio.tsx.",
+    "kind": "label"
+  },
+  "settings.profile.avatar.tabPhoto": {
+    "description": "Settings interface, profile avatar; used in web/src/components/avatar-studio.tsx.",
+    "kind": "label"
+  },
+  "settings.profile.studio.useThisOne": {
+    "description": "Settings interface, profile studio; used in web/src/components/avatar-studio.tsx.",
+    "kind": "label"
+  },
+  "settings.profile.avatar.customEmojiPlaceholder": {
+    "description": "Settings interface, profile avatar; used in web/src/components/avatar.tsx.",
+    "kind": "placeholder"
+  },
+  "settings.profile.avatar.customEmojiAria": {
+    "description": "Settings interface, profile avatar; used in web/src/components/avatar.tsx.",
+    "kind": "aria"
+  },
+  "settings.profile.avatar.useButton": {
+    "description": "Settings interface, profile avatar; used in web/src/components/avatar.tsx.",
+    "kind": "label"
+  },
   "notes.local.openFolderDesc": {
     "description": "Notes interface, local; used in web/src/components/local-files.tsx.",
     "kind": "label"
@@ -20033,6 +21370,350 @@
   },
   "notes.kind.kanban": {
     "description": "Notes interface, kind; used in web/src/components/note-start.tsx.",
+    "kind": "label"
+  },
+  "settings.profile.nameSaved": {
+    "description": "Settings interface, profile; used in web/src/components/profile-header.tsx.",
+    "kind": "label"
+  },
+  "settings.profile.nameCleared": {
+    "description": "Settings interface, profile; used in web/src/components/profile-header.tsx.",
+    "kind": "label"
+  },
+  "settings.profile.bannerDialog.description": {
+    "description": "Settings interface, profile bannerDialog; used in web/src/components/profile-header.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.newButton": {
+    "description": "Settings interface, agents; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.defaultBadge": {
+    "description": "Settings interface, agents; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.makeDefault": {
+    "description": "Settings interface, agents; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.duplicate": {
+    "description": "Settings interface, agents; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.brain.setupHere": {
+    "description": "Settings interface, agents brain; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.harness.hermesNotInstalled": {
+    "description": "Settings interface, agents harness; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.harness.getHermes": {
+    "description": "Settings interface, agents harness; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.harness.customToggle": {
+    "description": "Settings interface, agents harness; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.harness.customCommandLabel": {
+    "description": "Settings interface, agents harness; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.harness.customCommandHint": {
+    "description": "Settings interface, agents harness; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.harness.envHint": {
+    "description": "Settings interface, agents harness; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.effort.pickModelFirst": {
+    "description": "Settings interface, agents effort; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.createButton": {
+    "description": "Settings interface, agents; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.look.usePicture": {
+    "description": "Settings interface, agents look; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.look.upload": {
+    "description": "Settings interface, agents look; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.look.hisFaces": {
+    "description": "Settings interface, agents look; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.look.letter": {
+    "description": "Settings interface, agents look; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.look.hisBody": {
+    "description": "Settings interface, agents look; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.common.none": {
+    "description": "Settings interface, common; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.look.chooseAll": {
+    "description": "Settings interface, agents look; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.chatgpt.signOut": {
+    "description": "Settings interface, ai chatgpt; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.providers.openRouterSaved": {
+    "description": "Settings interface, agents providers; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.providers.openRouterRemoved": {
+    "description": "Settings interface, agents providers; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.common.save": {
+    "description": "Settings interface, common; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.feedback.autoLabel": {
+    "description": "Settings interface, ai feedback; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.feedback.autoHintEtude": {
+    "description": "Settings interface, ai feedback; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.feedbackModel.missing": {
+    "description": "Settings interface, ai feedbackModel; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.etude.title": {
+    "description": "Settings interface, ai etude; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.etude.description": {
+    "description": "Settings interface, ai etude; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.etude.checkingAccount": {
+    "description": "Settings interface, ai etude; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.etude.warning80": {
+    "description": "Settings interface, ai etude; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.etude.chatModelLabel": {
+    "description": "Settings interface, ai etude; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.etude.chatModelHint": {
+    "description": "Settings interface, ai etude; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.etude.privacyNote": {
+    "description": "Settings interface, ai etude; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.appearance.theme.newButton": {
+    "description": "Settings interface, appearance theme; used in web/src/components/settings-appearance.tsx.",
+    "kind": "label"
+  },
+  "settings.appearance.customThemes.import": {
+    "description": "Settings interface, appearance customThemes; used in web/src/components/settings-appearance.tsx.",
+    "kind": "label"
+  },
+  "settings.common.reset": {
+    "description": "Settings interface, common; used in web/src/components/settings-appearance.tsx.",
+    "kind": "label"
+  },
+  "settings.appearance.accent.themeOwn": {
+    "description": "Settings interface, appearance accent; used in web/src/components/settings-appearance.tsx.",
+    "kind": "label"
+  },
+  "settings.appearance.fun.showMinimi": {
+    "description": "Settings interface, appearance fun; used in web/src/components/settings-appearance.tsx.",
+    "kind": "label"
+  },
+  "settings.appearance.fun.changeFaceAria": {
+    "description": "Settings interface, appearance fun; used in web/src/components/settings-appearance.tsx.",
+    "kind": "aria"
+  },
+  "settings.appearance.fun.changeFaceTitle": {
+    "description": "Settings interface, appearance fun; used in web/src/components/settings-appearance.tsx.",
+    "kind": "label"
+  },
+  "settings.appearance.personality.savedNew": {
+    "description": "Settings interface, appearance personality; used in web/src/components/settings-appearance.tsx.",
+    "kind": "label"
+  },
+  "settings.appearance.personality.savedUsual": {
+    "description": "Settings interface, appearance personality; used in web/src/components/settings-appearance.tsx.",
+    "kind": "label"
+  },
+  "settings.appearance.personality.usualButton": {
+    "description": "Settings interface, appearance personality; used in web/src/components/settings-appearance.tsx.",
+    "kind": "label"
+  },
+  "settings.appearance.editor.tabCss": {
+    "description": "Settings interface, appearance editor; used in web/src/components/settings-appearance.tsx.",
+    "kind": "label"
+  },
+  "settings.appearance.editor.varReset": {
+    "description": "Settings interface, appearance editor; used in web/src/components/settings-appearance.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.chatgpt.welcomedTitle": {
+    "description": "Settings interface, ai chatgpt; used in web/src/components/settings-chatgpt.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.chatgpt.welcomedDescription": {
+    "description": "Settings interface, ai chatgpt; used in web/src/components/settings-chatgpt.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.chatgpt.openSignInPage": {
+    "description": "Settings interface, ai chatgpt; used in web/src/components/settings-chatgpt.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.chatgpt.openAiSettings": {
+    "description": "Settings interface, ai chatgpt; used in web/src/components/settings-chatgpt.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.chatgpt.manageUsage": {
+    "description": "Settings interface, ai chatgpt; used in web/src/components/settings-chatgpt.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.chatgpt.planPermissionMissing": {
+    "description": "Settings interface, ai chatgpt; used in web/src/components/settings-chatgpt.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.chatgpt.continueButton": {
+    "description": "Settings interface, ai chatgpt; used in web/src/components/settings-chatgpt.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.chatgpt.waitingBrowser": {
+    "description": "Settings interface, ai chatgpt; used in web/src/components/settings-chatgpt.tsx.",
+    "kind": "label"
+  },
+  "settings.data.import.chooseFiles": {
+    "description": "Settings interface, data import; used in web/src/components/settings-data.tsx.",
+    "kind": "label"
+  },
+  "settings.data.export.button": {
+    "description": "Settings interface, data export; used in web/src/components/settings-data.tsx.",
+    "kind": "label"
+  },
+  "settings.data.backup.download": {
+    "description": "Settings interface, data backup; used in web/src/components/settings-data.tsx.",
+    "kind": "label"
+  },
+  "settings.data.backup.restore": {
+    "description": "Settings interface, data backup; used in web/src/components/settings-data.tsx.",
+    "kind": "label"
+  },
+  "settings.data.backup.restoreDescription": {
+    "description": "Settings interface, data backup; used in web/src/components/settings-data.tsx.",
+    "kind": "label"
+  },
+  "settings.data.backup.restoreConfirm": {
+    "description": "Settings interface, data backup; used in web/src/components/settings-data.tsx.",
+    "kind": "label"
+  },
+  "settings.desktop.command.installedToast": {
+    "description": "Settings interface, desktop command; used in web/src/components/settings-desktop.tsx.",
+    "kind": "label"
+  },
+  "settings.desktop.command.installedToastDetail": {
+    "description": "Settings interface, desktop command; used in web/src/components/settings-desktop.tsx.",
+    "kind": "label"
+  },
+  "settings.desktop.command.installButton": {
+    "description": "Settings interface, desktop command; used in web/src/components/settings-desktop.tsx.",
+    "kind": "label"
+  },
+  "settings.desktop.mcp.title": {
+    "description": "Settings interface, desktop mcp; used in web/src/components/settings-desktop.tsx.",
+    "kind": "label"
+  },
+  "settings.desktop.mcp.description": {
+    "description": "Settings interface, desktop mcp; used in web/src/components/settings-desktop.tsx.",
+    "kind": "label"
+  },
+  "settings.desktop.logs.showButton": {
+    "description": "Settings interface, desktop logs; used in web/src/components/settings-desktop.tsx.",
+    "kind": "label"
+  },
+  "settings.plugins.loading": {
+    "description": "Settings interface, plugins; used in web/src/components/settings-plugins.tsx.",
+    "kind": "label"
+  },
+  "settings.plugins.approveResume": {
+    "description": "Settings interface, plugins; used in web/src/components/settings-plugins.tsx.",
+    "kind": "label"
+  },
+  "settings.plugins.install": {
+    "description": "Settings interface, plugins; used in web/src/components/settings-plugins.tsx.",
+    "kind": "label"
+  },
+  "settings.privacy.title": {
+    "description": "Settings interface, privacy; used in web/src/components/settings-privacy.tsx.",
+    "kind": "label"
+  },
+  "settings.privacy.description": {
+    "description": "Settings interface, privacy; used in web/src/components/settings-privacy.tsx.",
+    "kind": "label"
+  },
+  "settings.privacy.activity.deletedToast": {
+    "description": "Settings interface, privacy activity; used in web/src/components/settings-privacy.tsx.",
+    "kind": "label"
+  },
+  "settings.privacy.activity.nothingToDelete": {
+    "description": "Settings interface, privacy activity; used in web/src/components/settings-privacy.tsx.",
+    "kind": "label"
+  },
+  "settings.privacy.activity.title": {
+    "description": "Settings interface, privacy activity; used in web/src/components/settings-privacy.tsx.",
+    "kind": "label"
+  },
+  "settings.privacy.activity.description": {
+    "description": "Settings interface, privacy activity; used in web/src/components/settings-privacy.tsx.",
+    "kind": "label"
+  },
+  "settings.privacy.activity.offKeepToast": {
+    "description": "Settings interface, privacy activity; used in web/src/components/settings-privacy.tsx.",
+    "kind": "label"
+  },
+  "settings.privacy.activity.turnOffKeep": {
+    "description": "Settings interface, privacy activity; used in web/src/components/settings-privacy.tsx.",
+    "kind": "label"
+  },
+  "settings.privacy.activity.offDeleteToast": {
+    "description": "Settings interface, privacy activity; used in web/src/components/settings-privacy.tsx.",
+    "kind": "label"
+  },
+  "settings.privacy.activity.turnOffDelete": {
+    "description": "Settings interface, privacy activity; used in web/src/components/settings-privacy.tsx.",
+    "kind": "label"
+  },
+  "settings.privacy.marketTitle": {
+    "description": "Settings interface, privacy; used in web/src/components/settings-privacy.tsx.",
+    "kind": "label"
+  },
+  "settings.privacy.marketDescription": {
+    "description": "Settings interface, privacy; used in web/src/components/settings-privacy.tsx.",
+    "kind": "label"
+  },
+  "settings.common.copyFailed": {
+    "description": "Settings interface, common; used in web/src/components/settings-ui.tsx.",
+    "kind": "label"
+  },
+  "settings.common.copyBlocked": {
+    "description": "Settings interface, common; used in web/src/components/settings-ui.tsx.",
     "kind": "label"
   },
   "notes.web.back": {
@@ -20207,6 +21888,258 @@
     "description": "Notes interface, view; used in web/src/pages/notes/views.tsx.",
     "kind": "aria"
   },
+  "settings.agents.brain.harness": {
+    "description": "Settings interface, agents brain; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.brain.custom": {
+    "description": "Settings interface, agents brain; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.effort.low": {
+    "description": "Settings interface, agents effort; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.effort.minimal": {
+    "description": "Settings interface, agents effort; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.effort.medium": {
+    "description": "Settings interface, agents effort; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.effort.high": {
+    "description": "Settings interface, agents effort; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.effort.default": {
+    "description": "Settings interface, agents effort; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.preset.etudeLabel": {
+    "description": "Settings interface, ai preset; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.preset.etudeHint": {
+    "description": "Settings interface, ai preset; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.preset.openrouterHint": {
+    "description": "Settings interface, ai preset; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.preset.openaiHint": {
+    "description": "Settings interface, ai preset; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.preset.chatgptHint": {
+    "description": "Settings interface, ai preset; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.preset.localLabel": {
+    "description": "Settings interface, ai preset; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.preset.localHint": {
+    "description": "Settings interface, ai preset; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.privacy.activity.keep30d": {
+    "description": "Settings interface, privacy activity; used in web/src/components/settings-privacy.tsx.",
+    "kind": "label"
+  },
+  "settings.privacy.activity.keep90d": {
+    "description": "Settings interface, privacy activity; used in web/src/components/settings-privacy.tsx.",
+    "kind": "label"
+  },
+  "settings.privacy.activity.keepYear": {
+    "description": "Settings interface, privacy activity; used in web/src/components/settings-privacy.tsx.",
+    "kind": "label"
+  },
+  "settings.privacy.activity.keepForever": {
+    "description": "Settings interface, privacy activity; used in web/src/components/settings-privacy.tsx.",
+    "kind": "label"
+  },
+  "settings.shortcuts.group.studying": {
+    "description": "Settings interface, shortcuts group; used in web/src/components/settings-shortcuts.tsx.",
+    "kind": "label"
+  },
+  "settings.shortcuts.study.checkAnswer": {
+    "description": "Settings interface, shortcuts study; used in web/src/components/settings-shortcuts.tsx.",
+    "kind": "label"
+  },
+  "settings.shortcuts.study.rate": {
+    "description": "Settings interface, shortcuts study; used in web/src/components/settings-shortcuts.tsx.",
+    "kind": "label"
+  },
+  "settings.shortcuts.study.buryNote": {
+    "description": "Settings interface, shortcuts study; used in web/src/components/settings-shortcuts.tsx.",
+    "kind": "label"
+  },
+  "settings.shortcuts.study.buryCard": {
+    "description": "Settings interface, shortcuts study; used in web/src/components/settings-shortcuts.tsx.",
+    "kind": "label"
+  },
+  "settings.shortcuts.study.suspendNote": {
+    "description": "Settings interface, shortcuts study; used in web/src/components/settings-shortcuts.tsx.",
+    "kind": "label"
+  },
+  "settings.shortcuts.study.suspendCard": {
+    "description": "Settings interface, shortcuts study; used in web/src/components/settings-shortcuts.tsx.",
+    "kind": "label"
+  },
+  "settings.shortcuts.study.undoRating": {
+    "description": "Settings interface, shortcuts study; used in web/src/components/settings-shortcuts.tsx.",
+    "kind": "label"
+  },
+  "settings.shortcuts.study.backToDecks": {
+    "description": "Settings interface, shortcuts study; used in web/src/components/settings-shortcuts.tsx.",
+    "kind": "label"
+  },
+  "settings.shortcuts.group.insideCards": {
+    "description": "Settings interface, shortcuts group; used in web/src/components/settings-shortcuts.tsx.",
+    "kind": "label"
+  },
+  "settings.shortcuts.group.insideCardsDesc": {
+    "description": "Settings interface, shortcuts group; used in web/src/components/settings-shortcuts.tsx.",
+    "kind": "label"
+  },
+  "settings.shortcuts.cards.mcqPick": {
+    "description": "Settings interface, shortcuts cards; used in web/src/components/settings-shortcuts.tsx.",
+    "kind": "label"
+  },
+  "settings.shortcuts.cards.matchLeft": {
+    "description": "Settings interface, shortcuts cards; used in web/src/components/settings-shortcuts.tsx.",
+    "kind": "label"
+  },
+  "settings.shortcuts.cards.matchRight": {
+    "description": "Settings interface, shortcuts cards; used in web/src/components/settings-shortcuts.tsx.",
+    "kind": "label"
+  },
+  "settings.shortcuts.cards.orderFocus": {
+    "description": "Settings interface, shortcuts cards; used in web/src/components/settings-shortcuts.tsx.",
+    "kind": "label"
+  },
+  "settings.shortcuts.cards.orderMove": {
+    "description": "Settings interface, shortcuts cards; used in web/src/components/settings-shortcuts.tsx.",
+    "kind": "label"
+  },
+  "settings.shortcuts.cards.drawTools": {
+    "description": "Settings interface, shortcuts cards; used in web/src/components/settings-shortcuts.tsx.",
+    "kind": "label"
+  },
+  "settings.shortcuts.cards.drawUndoRedo": {
+    "description": "Settings interface, shortcuts cards; used in web/src/components/settings-shortcuts.tsx.",
+    "kind": "label"
+  },
+  "settings.shortcuts.cards.codeIndent": {
+    "description": "Settings interface, shortcuts cards; used in web/src/components/settings-shortcuts.tsx.",
+    "kind": "label"
+  },
+  "settings.shortcuts.group.browse": {
+    "description": "Settings interface, shortcuts group; used in web/src/components/settings-shortcuts.tsx.",
+    "kind": "label"
+  },
+  "settings.shortcuts.browse.search": {
+    "description": "Settings interface, shortcuts browse; used in web/src/components/settings-shortcuts.tsx.",
+    "kind": "label"
+  },
+  "settings.shortcuts.browse.save": {
+    "description": "Settings interface, shortcuts browse; used in web/src/components/settings-shortcuts.tsx.",
+    "kind": "label"
+  },
+  "settings.shortcuts.browse.addTag": {
+    "description": "Settings interface, shortcuts browse; used in web/src/components/settings-shortcuts.tsx.",
+    "kind": "label"
+  },
+  "settings.shortcuts.browse.removeTag": {
+    "description": "Settings interface, shortcuts browse; used in web/src/components/settings-shortcuts.tsx.",
+    "kind": "label"
+  },
+  "settings.shortcuts.group.settings": {
+    "description": "Settings interface, shortcuts group; used in web/src/components/settings-shortcuts.tsx.",
+    "kind": "label"
+  },
+  "settings.shortcuts.group.notebookPages": {
+    "description": "Settings interface, shortcuts group; used in web/src/components/settings-shortcuts.tsx.",
+    "kind": "label"
+  },
+  "settings.shortcuts.pages.toggleTodo": {
+    "description": "Settings interface, shortcuts pages; used in web/src/components/settings-shortcuts.tsx.",
+    "kind": "label"
+  },
+  "settings.shortcuts.pages.indent": {
+    "description": "Settings interface, shortcuts pages; used in web/src/components/settings-shortcuts.tsx.",
+    "kind": "label"
+  },
+  "settings.shortcuts.pages.moveBlocks": {
+    "description": "Settings interface, shortcuts pages; used in web/src/components/settings-shortcuts.tsx.",
+    "kind": "label"
+  },
+  "settings.shortcuts.pages.find": {
+    "description": "Settings interface, shortcuts pages; used in web/src/components/settings-shortcuts.tsx.",
+    "kind": "label"
+  },
+  "settings.shortcuts.pages.findReplace": {
+    "description": "Settings interface, shortcuts pages; used in web/src/components/settings-shortcuts.tsx.",
+    "kind": "label"
+  },
+  "settings.shortcuts.group.notesFiles": {
+    "description": "Settings interface, shortcuts group; used in web/src/components/settings-shortcuts.tsx.",
+    "kind": "label"
+  },
+  "settings.shortcuts.group.notesFilesDesc": {
+    "description": "Settings interface, shortcuts group; used in web/src/components/settings-shortcuts.tsx.",
+    "kind": "label"
+  },
+  "settings.shortcuts.files.save": {
+    "description": "Settings interface, shortcuts files; used in web/src/components/settings-shortcuts.tsx.",
+    "kind": "label"
+  },
+  "settings.shortcuts.files.find": {
+    "description": "Settings interface, shortcuts files; used in web/src/components/settings-shortcuts.tsx.",
+    "kind": "label"
+  },
+  "settings.shortcuts.files.findReplace": {
+    "description": "Settings interface, shortcuts files; used in web/src/components/settings-shortcuts.tsx.",
+    "kind": "label"
+  },
+  "settings.shortcuts.files.selectNext": {
+    "description": "Settings interface, shortcuts files; used in web/src/components/settings-shortcuts.tsx.",
+    "kind": "label"
+  },
+  "settings.shortcuts.files.comment": {
+    "description": "Settings interface, shortcuts files; used in web/src/components/settings-shortcuts.tsx.",
+    "kind": "label"
+  },
+  "settings.shortcuts.files.moveLine": {
+    "description": "Settings interface, shortcuts files; used in web/src/components/settings-shortcuts.tsx.",
+    "kind": "label"
+  },
+  "settings.shortcuts.files.fold": {
+    "description": "Settings interface, shortcuts files; used in web/src/components/settings-shortcuts.tsx.",
+    "kind": "label"
+  },
+  "settings.shortcuts.files.indent": {
+    "description": "Settings interface, shortcuts files; used in web/src/components/settings-shortcuts.tsx.",
+    "kind": "label"
+  },
+  "settings.shortcuts.group.anywhere": {
+    "description": "Settings interface, shortcuts group; used in web/src/components/settings-shortcuts.tsx.",
+    "kind": "label"
+  },
+  "settings.shortcuts.anywhere.foldSidebar": {
+    "description": "Settings interface, shortcuts anywhere; used in web/src/components/settings-shortcuts.tsx.",
+    "kind": "label"
+  },
+  "settings.shortcuts.anywhere.openSidebar": {
+    "description": "Settings interface, shortcuts anywhere; used in web/src/components/settings-shortcuts.tsx.",
+    "kind": "label"
+  },
+  "settings.shortcuts.anywhere.toggleSidebar": {
+    "description": "Settings interface, shortcuts anywhere; used in web/src/components/settings-shortcuts.tsx.",
+    "kind": "label"
+  },
   "notes.local.size.b": {
     "description": "Notes interface, local size; used in web/src/components/local-files.tsx.",
     "kind": "label",
@@ -20254,6 +22187,184 @@
     "kind": "label",
     "vars": {
       "what": "Value supplied by what"
+    }
+  },
+  "settings.agents.nameAria": {
+    "description": "Settings interface, agents; used in web/src/components/settings-agents.tsx.",
+    "kind": "aria",
+    "vars": {
+      "name": "Value supplied by p.name"
+    }
+  },
+  "settings.agents.defaultSetToast": {
+    "description": "Settings interface, agents; used in web/src/components/settings-agents.tsx.",
+    "kind": "label",
+    "vars": {
+      "name": "Value supplied by p.name"
+    }
+  },
+  "settings.agents.moreAria": {
+    "description": "Settings interface, agents; used in web/src/components/settings-agents.tsx.",
+    "kind": "aria",
+    "vars": {
+      "name": "Value supplied by p.name"
+    }
+  },
+  "settings.agents.removedToast": {
+    "description": "Settings interface, agents; used in web/src/components/settings-agents.tsx.",
+    "kind": "label",
+    "vars": {
+      "name": "Value supplied by p.name"
+    }
+  },
+  "settings.agents.harness.startsInToast": {
+    "description": "Settings interface, agents harness; used in web/src/components/settings-agents.tsx.",
+    "kind": "label",
+    "vars": {
+      "name": "Value supplied by profile.name",
+      "harness": "Value supplied by label"
+    }
+  },
+  "settings.agents.personality.livesInHint": {
+    "description": "Settings interface, agents personality; used in web/src/components/settings-agents.tsx.",
+    "kind": "label",
+    "vars": {
+      "name": "Value supplied by p.name",
+      "where": "Value supplied by where"
+    }
+  },
+  "settings.agents.readyInAskToast": {
+    "description": "Settings interface, agents; used in web/src/components/settings-agents.tsx.",
+    "kind": "label",
+    "vars": {
+      "name": "Value supplied by n"
+    }
+  },
+  "settings.ai.keys.inputAria": {
+    "description": "Settings interface, ai keys; used in web/src/components/settings-agents.tsx.",
+    "kind": "aria",
+    "vars": {
+      "name": "Value supplied by NAME"
+    }
+  },
+  "settings.appearance.duplicated": {
+    "description": "Settings interface, appearance; used in web/src/components/settings-appearance.tsx.",
+    "kind": "label",
+    "vars": {
+      "name": "Value supplied by copy.name"
+    }
+  },
+  "settings.appearance.importFailed": {
+    "description": "Settings interface, appearance; used in web/src/components/settings-appearance.tsx.",
+    "kind": "label",
+    "vars": {
+      "file": "Value supplied by f.name"
+    }
+  },
+  "settings.appearance.tile.optionsAria": {
+    "description": "Settings interface, appearance tile; used in web/src/components/settings-appearance.tsx.",
+    "kind": "aria",
+    "vars": {
+      "name": "Value supplied by theme.name"
+    }
+  },
+  "settings.appearance.accent.resetTitle": {
+    "description": "Settings interface, appearance accent; used in web/src/components/settings-appearance.tsx.",
+    "kind": "label",
+    "vars": {
+      "name": "Value supplied by theme.name"
+    }
+  },
+  "settings.appearance.accent.themeOwnTitle": {
+    "description": "Settings interface, appearance accent; used in web/src/components/settings-appearance.tsx.",
+    "kind": "label",
+    "vars": {
+      "name": "Value supplied by theme.name"
+    }
+  },
+  "settings.appearance.editor.pickColorTitle": {
+    "description": "Settings interface, appearance editor; used in web/src/components/settings-appearance.tsx.",
+    "kind": "label",
+    "vars": {
+      "label": "Value supplied by label.toLowerCase()"
+    }
+  },
+  "settings.appearance.editor.colorAria": {
+    "description": "Settings interface, appearance editor; used in web/src/components/settings-appearance.tsx.",
+    "kind": "aria",
+    "vars": {
+      "label": "Value supplied by label"
+    }
+  },
+  "settings.appearance.editor.valueAria": {
+    "description": "Settings interface, appearance editor; used in web/src/components/settings-appearance.tsx.",
+    "kind": "aria",
+    "vars": {
+      "label": "Value supplied by label"
+    }
+  },
+  "settings.data.invalidJson": {
+    "description": "Settings interface, data; used in web/src/components/settings-data.tsx.",
+    "kind": "label",
+    "vars": {
+      "error": "Value supplied by (e as Error).message"
+    }
+  },
+  "settings.data.backup.failed": {
+    "description": "Settings interface, data backup; used in web/src/components/settings-data.tsx.",
+    "kind": "label",
+    "vars": {
+      "error": "Value supplied by (e as Error).message"
+    }
+  },
+  "settings.desktop.mcp.copyAria": {
+    "description": "Settings interface, desktop mcp; used in web/src/components/settings-desktop.tsx.",
+    "kind": "aria",
+    "vars": {
+      "who": "Value supplied by who"
+    }
+  },
+  "settings.plugins.resumedToast": {
+    "description": "Settings interface, plugins; used in web/src/components/settings-plugins.tsx.",
+    "kind": "label",
+    "vars": {
+      "name": "Value supplied by p.manifest.name"
+    }
+  },
+  "settings.plugins.removedToast": {
+    "description": "Settings interface, plugins; used in web/src/components/settings-plugins.tsx.",
+    "kind": "label",
+    "vars": {
+      "name": "Value supplied by p.manifest.name"
+    }
+  },
+  "settings.plugins.enableAria": {
+    "description": "Settings interface, plugins; used in web/src/components/settings-plugins.tsx.",
+    "kind": "aria",
+    "vars": {
+      "name": "Value supplied by p.manifest.name"
+    }
+  },
+  "settings.plugins.removeAria": {
+    "description": "Settings interface, plugins; used in web/src/components/settings-plugins.tsx.",
+    "kind": "aria",
+    "vars": {
+      "name": "Value supplied by p.manifest.name"
+    }
+  },
+  "settings.plugins.permissionAria": {
+    "description": "Settings interface, plugins; used in web/src/components/settings-plugins.tsx.",
+    "kind": "aria",
+    "vars": {
+      "permission": "Value supplied by perm",
+      "name": "Value supplied by p.manifest.name"
+    }
+  },
+  "settings.privacy.hiddenAuthors.shownToast": {
+    "description": "Settings interface, privacy hiddenAuthors; used in web/src/components/settings-privacy.tsx.",
+    "kind": "label",
+    "vars": {
+      "author": "Value supplied by author"
     }
   },
   "notes.toast.saveFailed": {
@@ -20325,6 +22436,359 @@
     "vars": {
       "error": "Value supplied by e.message"
     }
+  },
+  "settings.appearance.themeGroup.surfaces": {
+    "description": "Group heading in the custom theme editor.",
+    "kind": "label"
+  },
+  "settings.appearance.themeVar.background": {
+    "description": "Custom theme editor label for CSS variable --background.",
+    "kind": "label"
+  },
+  "settings.appearance.themeVar.card": {
+    "description": "Custom theme editor label for CSS variable --card.",
+    "kind": "label"
+  },
+  "settings.appearance.themeVar.popover": {
+    "description": "Custom theme editor label for CSS variable --popover.",
+    "kind": "label"
+  },
+  "settings.appearance.themeVar.muted": {
+    "description": "Custom theme editor label for CSS variable --muted.",
+    "kind": "label"
+  },
+  "settings.appearance.themeVar.secondary": {
+    "description": "Custom theme editor label for CSS variable --secondary.",
+    "kind": "label"
+  },
+  "settings.appearance.themeVar.accent": {
+    "description": "Custom theme editor label for CSS variable --accent.",
+    "kind": "label"
+  },
+  "settings.appearance.themeGroup.text": {
+    "description": "Group heading in the custom theme editor.",
+    "kind": "label"
+  },
+  "settings.appearance.themeVar.foreground": {
+    "description": "Custom theme editor label for CSS variable --foreground.",
+    "kind": "label"
+  },
+  "settings.appearance.themeVar.cardForeground": {
+    "description": "Custom theme editor label for CSS variable --card-foreground.",
+    "kind": "label"
+  },
+  "settings.appearance.themeVar.popoverForeground": {
+    "description": "Custom theme editor label for CSS variable --popover-foreground.",
+    "kind": "label"
+  },
+  "settings.appearance.themeVar.mutedForeground": {
+    "description": "Custom theme editor label for CSS variable --muted-foreground.",
+    "kind": "label"
+  },
+  "settings.appearance.themeVar.secondaryForeground": {
+    "description": "Custom theme editor label for CSS variable --secondary-foreground.",
+    "kind": "label"
+  },
+  "settings.appearance.themeVar.accentForeground": {
+    "description": "Custom theme editor label for CSS variable --accent-foreground.",
+    "kind": "label"
+  },
+  "settings.appearance.themeGroup.controls": {
+    "description": "Group heading in the custom theme editor.",
+    "kind": "label"
+  },
+  "settings.appearance.themeVar.border": {
+    "description": "Custom theme editor label for CSS variable --border.",
+    "kind": "label"
+  },
+  "settings.appearance.themeVar.input": {
+    "description": "Custom theme editor label for CSS variable --input.",
+    "kind": "label"
+  },
+  "settings.appearance.themeVar.ring": {
+    "description": "Custom theme editor label for CSS variable --ring.",
+    "kind": "label"
+  },
+  "settings.appearance.themeVar.destructive": {
+    "description": "Custom theme editor label for CSS variable --destructive.",
+    "kind": "label"
+  },
+  "settings.appearance.themeGroup.accentAndStatus": {
+    "description": "Group heading in the custom theme editor.",
+    "kind": "label"
+  },
+  "settings.appearance.themeVar.highlight": {
+    "description": "Custom theme editor label for CSS variable --highlight.",
+    "kind": "label"
+  },
+  "settings.appearance.themeVar.cardHighlight": {
+    "description": "Custom theme editor label for CSS variable --card-highlight.",
+    "kind": "label"
+  },
+  "settings.appearance.themeVar.success": {
+    "description": "Custom theme editor label for CSS variable --success.",
+    "kind": "label"
+  },
+  "settings.appearance.themeVar.warning": {
+    "description": "Custom theme editor label for CSS variable --warning.",
+    "kind": "label"
+  },
+  "settings.appearance.themeVar.danger": {
+    "description": "Custom theme editor label for CSS variable --danger.",
+    "kind": "label"
+  },
+  "settings.appearance.themeGroup.ratings": {
+    "description": "Group heading in the custom theme editor.",
+    "kind": "label"
+  },
+  "settings.appearance.themeVar.again": {
+    "description": "Custom theme editor label for CSS variable --again.",
+    "kind": "label"
+  },
+  "settings.appearance.themeVar.hard": {
+    "description": "Custom theme editor label for CSS variable --hard.",
+    "kind": "label"
+  },
+  "settings.appearance.themeVar.good": {
+    "description": "Custom theme editor label for CSS variable --good.",
+    "kind": "label"
+  },
+  "settings.appearance.themeVar.easy": {
+    "description": "Custom theme editor label for CSS variable --easy.",
+    "kind": "label"
+  },
+  "settings.appearance.themeGroup.cardStates": {
+    "description": "Group heading in the custom theme editor.",
+    "kind": "label"
+  },
+  "settings.appearance.themeVar.new": {
+    "description": "Custom theme editor label for CSS variable --new.",
+    "kind": "label"
+  },
+  "settings.appearance.themeVar.learn": {
+    "description": "Custom theme editor label for CSS variable --learn.",
+    "kind": "label"
+  },
+  "settings.appearance.themeVar.review": {
+    "description": "Custom theme editor label for CSS variable --review.",
+    "kind": "label"
+  },
+  "settings.appearance.themeGroup.charts": {
+    "description": "Group heading in the custom theme editor.",
+    "kind": "label"
+  },
+  "settings.appearance.themeVar.chart1": {
+    "description": "Custom theme editor label for CSS variable --chart-1.",
+    "kind": "label"
+  },
+  "settings.appearance.themeVar.chart2": {
+    "description": "Custom theme editor label for CSS variable --chart-2.",
+    "kind": "label"
+  },
+  "settings.appearance.themeVar.chart3": {
+    "description": "Custom theme editor label for CSS variable --chart-3.",
+    "kind": "label"
+  },
+  "settings.appearance.themeVar.chart4": {
+    "description": "Custom theme editor label for CSS variable --chart-4.",
+    "kind": "label"
+  },
+  "settings.appearance.themeVar.chart5": {
+    "description": "Custom theme editor label for CSS variable --chart-5.",
+    "kind": "label"
+  },
+  "settings.appearance.themeGroup.sidebar": {
+    "description": "Group heading in the custom theme editor.",
+    "kind": "label"
+  },
+  "settings.appearance.themeVar.sidebar": {
+    "description": "Custom theme editor label for CSS variable --sidebar.",
+    "kind": "label"
+  },
+  "settings.appearance.themeVar.sidebarForeground": {
+    "description": "Custom theme editor label for CSS variable --sidebar-foreground.",
+    "kind": "label"
+  },
+  "settings.appearance.themeVar.sidebarAccent": {
+    "description": "Custom theme editor label for CSS variable --sidebar-accent.",
+    "kind": "label"
+  },
+  "settings.appearance.themeVar.sidebarAccentForeground": {
+    "description": "Custom theme editor label for CSS variable --sidebar-accent-foreground.",
+    "kind": "label"
+  },
+  "settings.appearance.themeVar.sidebarBorder": {
+    "description": "Custom theme editor label for CSS variable --sidebar-border.",
+    "kind": "label"
+  },
+  "settings.appearance.themeVar.sidebarPrimary": {
+    "description": "Custom theme editor label for CSS variable --sidebar-primary.",
+    "kind": "label"
+  },
+  "settings.appearance.themeVar.sidebarPrimaryForeground": {
+    "description": "Custom theme editor label for CSS variable --sidebar-primary-foreground.",
+    "kind": "label"
+  },
+  "settings.appearance.themeVar.sidebarRing": {
+    "description": "Custom theme editor label for CSS variable --sidebar-ring.",
+    "kind": "label"
+  },
+  "settings.appearance.themeGroup.shapeAndType": {
+    "description": "Group heading in the custom theme editor.",
+    "kind": "label"
+  },
+  "settings.appearance.themeVar.radius": {
+    "description": "Custom theme editor label for CSS variable --radius.",
+    "kind": "label"
+  },
+  "settings.appearance.themeVar.fontSans": {
+    "description": "Custom theme editor label for CSS variable --font-sans.",
+    "kind": "label"
+  },
+  "settings.appearance.themeVar.fontMono": {
+    "description": "Custom theme editor label for CSS variable --font-mono.",
+    "kind": "label"
+  },
+  "settings.appearance.accent.color.green": {
+    "description": "Preset accent color name in Appearance settings.",
+    "kind": "label"
+  },
+  "settings.appearance.accent.color.teal": {
+    "description": "Preset accent color name in Appearance settings.",
+    "kind": "label"
+  },
+  "settings.appearance.accent.color.blue": {
+    "description": "Preset accent color name in Appearance settings.",
+    "kind": "label"
+  },
+  "settings.appearance.accent.color.violet": {
+    "description": "Preset accent color name in Appearance settings.",
+    "kind": "label"
+  },
+  "settings.appearance.accent.color.pink": {
+    "description": "Preset accent color name in Appearance settings.",
+    "kind": "label"
+  },
+  "settings.appearance.accent.color.red": {
+    "description": "Preset accent color name in Appearance settings.",
+    "kind": "label"
+  },
+  "settings.appearance.accent.color.orange": {
+    "description": "Preset accent color name in Appearance settings.",
+    "kind": "label"
+  },
+  "settings.appearance.accent.color.amber": {
+    "description": "Preset accent color name in Appearance settings.",
+    "kind": "label"
+  },
+  "settings.appearance.accent.color.graphite": {
+    "description": "Preset accent color name in Appearance settings.",
+    "kind": "label"
+  },
+  "settings.privacy.errorsDescription": {
+    "description": "Settings: errorsDescription; existing text from native-copy.ts.",
+    "kind": "sentence"
+  },
+  "settings.privacy.usageDescription": {
+    "description": "Settings: usageDescription; existing text from native-copy.ts.",
+    "kind": "sentence"
+  },
+  "settings.ai.chatgpt.unavailableNative": {
+    "description": "Settings: unavailableNative; existing text from native-copy.ts.",
+    "kind": "sentence"
+  },
+  "settings.validation.url": {
+    "description": "Validation message in Settings for an invalid field.",
+    "kind": "error"
+  },
+  "settings.validation.endpointModel": {
+    "description": "Validation message in Settings for an invalid field.",
+    "kind": "error"
+  },
+  "settings.validation.envName": {
+    "description": "Validation message in Settings for an invalid field.",
+    "kind": "error"
+  },
+  "settings.validation.temperature": {
+    "description": "Validation message in Settings for an invalid field.",
+    "kind": "error"
+  },
+  "settings.validation.timeout": {
+    "description": "Validation message in Settings for an invalid field.",
+    "kind": "error"
+  },
+  "settings.validation.chatgptModel": {
+    "description": "Validation message in Settings for an invalid field.",
+    "kind": "error"
+  },
+  "settings.validation.decisionModel": {
+    "description": "Validation message in Settings for an invalid field.",
+    "kind": "error"
+  },
+  "settings.validation.agentCommand": {
+    "description": "Validation message in Settings for an invalid field.",
+    "kind": "error"
+  },
+  "settings.validation.feedbackLanguage": {
+    "description": "Validation message in Settings for an invalid field.",
+    "kind": "error"
+  },
+  "settings.validation.dayStartHour": {
+    "description": "Validation message in Settings for an invalid field.",
+    "kind": "error"
+  },
+  "settings.validation.learnAheadMinutes": {
+    "description": "Validation message in Settings for an invalid field.",
+    "kind": "error"
+  },
+  "settings.privacy.activity.keepDropped": {
+    "description": "Settings interface: settings.privacy.activity.keepDropped.",
+    "kind": "label"
+  },
+  "settings.privacy.activity.keepSince": {
+    "description": "Settings interface: settings.privacy.activity.keepSince.",
+    "kind": "label",
+    "vars": {
+      "date": "Date from which activity is recorded"
+    }
+  },
+  "settings.desktop.command.installed": {
+    "description": "Settings interface: settings.desktop.command.installed.",
+    "kind": "label",
+    "vars": {
+      "path": "Path to the executable on this computer"
+    }
+  },
+  "settings.desktop.command.existing": {
+    "description": "Settings interface: settings.desktop.command.existing.",
+    "kind": "label",
+    "vars": {
+      "path": "Path to the executable on this computer"
+    }
+  },
+  "settings.desktop.mcp.readOnlyHint": {
+    "description": "Settings interface: settings.desktop.mcp.readOnlyHint.",
+    "kind": "label"
+  },
+  "settings.shortcuts.cards.mcqSubmit": {
+    "description": "Settings interface: settings.shortcuts.cards.mcqSubmit.",
+    "kind": "label"
+  },
+  "settings.shortcuts.cards.submitBlank": {
+    "description": "Settings interface: settings.shortcuts.cards.submitBlank.",
+    "kind": "label"
+  },
+  "settings.shortcuts.study.showAnswer": {
+    "description": "Settings interface: settings.shortcuts.study.showAnswer.",
+    "kind": "label"
+  },
+  "settings.shortcuts.study.takeSuggested": {
+    "description": "Settings interface: settings.shortcuts.study.takeSuggested.",
+    "kind": "label"
+  },
+  "settings.shortcuts.vim.description": {
+    "description": "Settings interface: settings.shortcuts.vim.description.",
+    "kind": "label"
   },
   "notes.share.waitingKey": {
     "description": "Notes interface: notes.share.waitingKey.",
@@ -20896,6 +23360,804 @@
     "description": "Notes interface: notes.kindTag.kanban.",
     "kind": "label"
   },
+  "settings.ai.chatgpt.reopenSignIn": {
+    "description": "AI provider settings: settings.ai.chatgpt.reopenSignIn.",
+    "kind": "label"
+  },
+  "settings.ai.keys.statusSet": {
+    "description": "AI provider settings: settings.ai.keys.statusSet.",
+    "kind": "label"
+  },
+  "settings.ai.keys.placeholderReplace": {
+    "description": "AI provider settings: settings.ai.keys.placeholderReplace.",
+    "kind": "label"
+  },
+  "settings.ai.keys.placeholderPaste": {
+    "description": "AI provider settings: settings.ai.keys.placeholderPaste.",
+    "kind": "label"
+  },
+  "settings.agents.harness.enabledToast": {
+    "description": "Agent settings: harness.enabledToast.",
+    "kind": "label",
+    "vars": {
+      "harness": "Name of the agent harness",
+      "name": "Agent name"
+    }
+  },
+  "settings.agents.harness.removedToast": {
+    "description": "Agent settings: harness.removedToast.",
+    "kind": "label",
+    "vars": {
+      "harness": "Name of the agent harness"
+    }
+  },
+  "settings.agents.harness.runInAria": {
+    "description": "Agent settings: harness.runInAria.",
+    "kind": "aria",
+    "vars": {
+      "harness": "Name of the agent harness",
+      "name": "Agent name"
+    }
+  },
+  "settings.agents.harness.agentFallback": {
+    "description": "Agent settings: harness.agentFallback.",
+    "kind": "label"
+  },
+  "settings.agents.harness.needsAdapter": {
+    "description": "Agent settings: harness.needsAdapter.",
+    "kind": "label",
+    "vars": {
+      "cmd": "Command to install the ACP adapter"
+    }
+  },
+  "settings.agents.harness.notInstalled": {
+    "description": "Agent settings: harness.notInstalled.",
+    "kind": "label",
+    "vars": {
+      "harness": "Name of the agent harness"
+    }
+  },
+  "settings.agents.harness.multiHint": {
+    "description": "Agent settings: harness.multiHint.",
+    "kind": "label",
+    "vars": {
+      "harness": "Name of the agent harness"
+    }
+  },
+  "settings.agents.harness.localAccessHint": {
+    "description": "Agent settings: harness.localAccessHint.",
+    "kind": "label"
+  },
+  "settings.agents.brain.connectCustomBelow": {
+    "description": "Agent settings: brain.connectCustomBelow.",
+    "kind": "label"
+  },
+  "settings.agents.brain.connectProviderBelow": {
+    "description": "Agent settings: brain.connectProviderBelow.",
+    "kind": "label",
+    "vars": {
+      "provider": "AI provider name"
+    }
+  },
+  "settings.agents.personality.notesFor": {
+    "description": "Agent settings: personality.notesFor.",
+    "kind": "label",
+    "vars": {
+      "name": "Agent name"
+    }
+  },
+  "settings.agents.personality.label": {
+    "description": "Agent settings: personality.label.",
+    "kind": "label"
+  },
+  "settings.agents.personality.notesLabel": {
+    "description": "Agent settings: personality.notesLabel.",
+    "kind": "label"
+  },
+  "settings.agents.personality.theAgent": {
+    "description": "Agent settings: personality.theAgent.",
+    "kind": "label"
+  },
+  "settings.agents.personality.newLivesInHint": {
+    "description": "Agent settings: personality.newLivesInHint.",
+    "kind": "label",
+    "vars": {
+      "where": "System where the agent personality lives"
+    }
+  },
+  "settings.agents.personality.notesPlaceholder": {
+    "description": "Agent settings: personality.notesPlaceholder.",
+    "kind": "label"
+  },
+  "settings.agents.personality.placeholder": {
+    "description": "Agent settings: personality.placeholder.",
+    "kind": "label"
+  },
+  "settings.agents.look.clip.read": {
+    "description": "Agent settings: look.clip.read.",
+    "kind": "label"
+  },
+  "settings.agents.look.clip.lookUp": {
+    "description": "Agent settings: look.clip.lookUp.",
+    "kind": "label"
+  },
+  "settings.agents.look.clip.look": {
+    "description": "Agent settings: look.clip.look.",
+    "kind": "label"
+  },
+  "settings.agents.look.clip.lookDown": {
+    "description": "Agent settings: look.clip.lookDown.",
+    "kind": "label"
+  },
+  "settings.agents.look.clipHint.read": {
+    "description": "Agent settings: look.clipHint.read.",
+    "kind": "label"
+  },
+  "settings.agents.look.clipHint.lookUp": {
+    "description": "Agent settings: look.clipHint.lookUp.",
+    "kind": "label"
+  },
+  "settings.agents.look.clipHint.look": {
+    "description": "Agent settings: look.clipHint.look.",
+    "kind": "label"
+  },
+  "settings.agents.look.clipHint.lookDown": {
+    "description": "Agent settings: look.clipHint.lookDown.",
+    "kind": "label"
+  },
+  "settings.agents.look.bodyLabel": {
+    "description": "Agent settings: look.bodyLabel.",
+    "kind": "label"
+  },
+  "settings.agents.look.bodyHintSet": {
+    "description": "Agent settings: look.bodyHintSet.",
+    "kind": "label"
+  },
+  "settings.agents.look.bodyHintNone": {
+    "description": "Agent settings: look.bodyHintNone.",
+    "kind": "label"
+  },
+  "settings.agents.look.bannerLabel": {
+    "description": "Agent settings: look.bannerLabel.",
+    "kind": "label"
+  },
+  "settings.agents.look.bannerHintSet": {
+    "description": "Agent settings: look.bannerHintSet.",
+    "kind": "label"
+  },
+  "settings.agents.look.bannerHintNone": {
+    "description": "Agent settings: look.bannerHintNone.",
+    "kind": "label"
+  },
+  "settings.agents.look.stillMissingClips": {
+    "description": "Agent settings: look.stillMissingClips.",
+    "kind": "label",
+    "vars": {
+      "clips": "Names of animation clips that remain missing"
+    }
+  },
+  "settings.agents.look.animationHintFallback": {
+    "description": "Agent settings: look.animationHintFallback.",
+    "kind": "label"
+  },
+  "settings.agents.look.animationHintEmpty": {
+    "description": "Agent settings: look.animationHintEmpty.",
+    "kind": "label"
+  },
+  "settings.agents.look.clipReplace": {
+    "description": "Agent settings: look.clipReplace.",
+    "kind": "label"
+  },
+  "settings.agents.look.clipAdd": {
+    "description": "Agent settings: look.clipAdd.",
+    "kind": "label"
+  },
+  "settings.agents.providers.customConfigured": {
+    "description": "Agent settings: providers.customConfigured.",
+    "kind": "label",
+    "vars": {
+      "label": "Custom endpoint label",
+      "models": "List of configured model names"
+    }
+  },
+  "settings.agents.providers.customEmpty": {
+    "description": "Agent settings: providers.customEmpty.",
+    "kind": "label"
+  },
+  "settings.agents.providers.change": {
+    "description": "Agent settings: providers.change.",
+    "kind": "label"
+  },
+  "settings.agents.providers.setup": {
+    "description": "Agent settings: providers.setup.",
+    "kind": "label"
+  },
+  "settings.agents.providers.signInAgain": {
+    "description": "Agent settings: providers.signInAgain.",
+    "kind": "label"
+  },
+  "settings.agents.providers.signIn": {
+    "description": "Agent settings: providers.signIn.",
+    "kind": "label"
+  },
+  "settings.agents.providers.openRouterDescDevice": {
+    "description": "Agent settings: providers.openRouterDescDevice.",
+    "kind": "label"
+  },
+  "settings.agents.providers.openRouterDescLocal": {
+    "description": "Agent settings: providers.openRouterDescLocal.",
+    "kind": "label"
+  },
+  "settings.agents.providers.statusNotSet": {
+    "description": "Agent settings: providers.statusNotSet.",
+    "kind": "label"
+  },
+  "settings.ai.keys.usedBy.verdicts": {
+    "description": "AI grading settings: keys.usedBy.verdicts.",
+    "kind": "label"
+  },
+  "settings.ai.keys.usedBy.feedback": {
+    "description": "AI grading settings: keys.usedBy.feedback.",
+    "kind": "label"
+  },
+  "settings.ai.keys.usedBy.verdictsAndFeedback": {
+    "description": "AI grading settings: keys.usedBy.verdictsAndFeedback.",
+    "kind": "label"
+  },
+  "settings.ai.keys.usedBy.drawings": {
+    "description": "AI grading settings: keys.usedBy.drawings.",
+    "kind": "label"
+  },
+  "settings.ai.keys.descriptionDevice": {
+    "description": "AI grading settings: keys.descriptionDevice.",
+    "kind": "label"
+  },
+  "settings.ai.keys.descriptionLocal": {
+    "description": "AI grading settings: keys.descriptionLocal.",
+    "kind": "label"
+  },
+  "settings.ai.keys.statusMissing": {
+    "description": "AI grading settings: keys.statusMissing.",
+    "kind": "label"
+  },
+  "settings.ai.keys.savedOnDevice": {
+    "description": "AI grading settings: keys.savedOnDevice.",
+    "kind": "label",
+    "vars": {
+      "name": "Name of API key variable"
+    }
+  },
+  "settings.ai.keys.saved": {
+    "description": "AI grading settings: keys.saved.",
+    "kind": "label",
+    "vars": {
+      "name": "Name of API key variable"
+    }
+  },
+  "settings.ai.keys.removed": {
+    "description": "AI grading settings: keys.removed.",
+    "kind": "label",
+    "vars": {
+      "name": "Name of API key variable"
+    }
+  },
+  "settings.ai.endpoints.note": {
+    "description": "AI grading settings: endpoints.note.",
+    "kind": "label"
+  },
+  "settings.ai.decision.descriptionEtude": {
+    "description": "AI grading settings: decision.descriptionEtude.",
+    "kind": "label"
+  },
+  "settings.ai.decision.descriptionOpenRouter": {
+    "description": "AI grading settings: decision.descriptionOpenRouter.",
+    "kind": "label"
+  },
+  "settings.ai.decision.descriptionOff": {
+    "description": "AI grading settings: decision.descriptionOff.",
+    "kind": "label"
+  },
+  "settings.ai.feedbackModel.descriptionEtude": {
+    "description": "AI grading settings: feedbackModel.descriptionEtude.",
+    "kind": "label"
+  },
+  "settings.ai.feedbackModel.descriptionChatGpt": {
+    "description": "AI grading settings: feedbackModel.descriptionChatGpt.",
+    "kind": "label"
+  },
+  "settings.ai.feedbackModel.descriptionCustom": {
+    "description": "AI grading settings: feedbackModel.descriptionCustom.",
+    "kind": "label"
+  },
+  "settings.ai.field.localModelPlaceholder": {
+    "description": "AI grading settings: field.localModelPlaceholder.",
+    "kind": "label"
+  },
+  "settings.ai.field.temperature": {
+    "description": "AI grading settings: field.temperature.",
+    "kind": "label"
+  },
+  "settings.ai.field.temperatureHint": {
+    "description": "AI grading settings: field.temperatureHint.",
+    "kind": "label"
+  },
+  "settings.ai.etude.signInPrompt": {
+    "description": "AI grading settings: etude.signInPrompt.",
+    "kind": "label"
+  },
+  "settings.ai.etude.creditsLeft": {
+    "description": "AI grading settings: etude.creditsLeft.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted count or duration"
+    }
+  },
+  "settings.ai.etude.creditsBreakdown": {
+    "description": "AI grading settings: etude.creditsBreakdown.",
+    "kind": "label",
+    "vars": {
+      "monthly": "Monthly credits remaining",
+      "prepaid": "Prepaid credits remaining"
+    }
+  },
+  "settings.ai.etude.buyPack": {
+    "description": "AI grading settings: etude.buyPack.",
+    "kind": "label",
+    "vars": {
+      "credits": "Formatted credit amount",
+      "price": "Price in US dollars"
+    }
+  },
+  "settings.ai.test.verdict.correct": {
+    "description": "AI grading settings: test.verdict.correct.",
+    "kind": "label"
+  },
+  "settings.ai.test.verdict.partial": {
+    "description": "AI grading settings: test.verdict.partial.",
+    "kind": "label"
+  },
+  "settings.ai.test.verdict.incorrect": {
+    "description": "AI grading settings: test.verdict.incorrect.",
+    "kind": "label"
+  },
+  "settings.ai.test.description": {
+    "description": "AI grading settings: test.description.",
+    "kind": "label"
+  },
+  "settings.ai.test.descriptionUnsaved": {
+    "description": "AI grading settings: test.descriptionUnsaved.",
+    "kind": "label"
+  },
+  "settings.ai.test.testing": {
+    "description": "AI grading settings: test.testing.",
+    "kind": "label"
+  },
+  "settings.ai.test.runButton": {
+    "description": "AI grading settings: test.runButton.",
+    "kind": "label"
+  },
+  "settings.ai.test.score": {
+    "description": "AI grading settings: test.score.",
+    "kind": "label",
+    "vars": {
+      "score": "Grading score"
+    }
+  },
+  "settings.ai.test.scoreConfidence": {
+    "description": "AI grading settings: test.scoreConfidence.",
+    "kind": "label",
+    "vars": {
+      "confidence": "Confidence score",
+      "score": "Grading score"
+    }
+  },
+  "settings.ai.test.totalCredits": {
+    "description": "AI grading settings: test.totalCredits.",
+    "kind": "label",
+    "vars": {
+      "credits": "Formatted credit amount"
+    }
+  },
+  "settings.ai.test.totalCost": {
+    "description": "AI grading settings: test.totalCost.",
+    "kind": "label",
+    "vars": {
+      "cost": "Cost reported by provider"
+    }
+  },
+  "settings.ai.test.credits": {
+    "description": "AI grading settings: test.credits.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted count or duration"
+    }
+  },
+  "settings.ai.test.seconds": {
+    "description": "AI grading settings: test.seconds.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted count or duration"
+    }
+  },
+  "settings.appearance.copyName": {
+    "description": "Appearance and theme settings: copyName.",
+    "kind": "label",
+    "vars": {
+      "name": "Theme name"
+    }
+  },
+  "settings.appearance.deleted": {
+    "description": "Appearance and theme settings: deleted.",
+    "kind": "label",
+    "vars": {
+      "name": "Theme name"
+    }
+  },
+  "settings.appearance.importRemovedRefs": {
+    "description": "Appearance and theme settings: importRemovedRefs.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted count",
+      "name": "Theme name"
+    }
+  },
+  "settings.appearance.importedThemes": {
+    "description": "Appearance and theme settings: importedThemes.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted count"
+    }
+  },
+  "settings.appearance.loadError": {
+    "description": "Appearance and theme settings: loadError.",
+    "kind": "label",
+    "vars": {
+      "error": "Error message"
+    }
+  },
+  "settings.appearance.customThemes.description": {
+    "description": "Appearance and theme settings: customThemes.description.",
+    "kind": "label"
+  },
+  "settings.appearance.customThemes.makeFrom": {
+    "description": "Appearance and theme settings: customThemes.makeFrom.",
+    "kind": "label",
+    "vars": {
+      "name": "Theme name"
+    }
+  },
+  "settings.appearance.deleteDialog.title": {
+    "description": "Appearance and theme settings: deleteDialog.title.",
+    "kind": "label",
+    "vars": {
+      "name": "Theme name"
+    }
+  },
+  "settings.appearance.deleteDialog.inUseDescription": {
+    "description": "Appearance and theme settings: deleteDialog.inUseDescription.",
+    "kind": "label"
+  },
+  "settings.appearance.deleteDialog.description": {
+    "description": "Appearance and theme settings: deleteDialog.description.",
+    "kind": "label"
+  },
+  "settings.appearance.tile.customizeCopy": {
+    "description": "Appearance and theme settings: tile.customizeCopy.",
+    "kind": "label"
+  },
+  "settings.appearance.tile.edit": {
+    "description": "Appearance and theme settings: tile.edit.",
+    "kind": "label"
+  },
+  "settings.appearance.personality.descriptionCustom": {
+    "description": "Appearance and theme settings: personality.descriptionCustom.",
+    "kind": "label"
+  },
+  "settings.appearance.personality.descriptionDefault": {
+    "description": "Appearance and theme settings: personality.descriptionDefault.",
+    "kind": "label"
+  },
+  "settings.appearance.renameDialog.description": {
+    "description": "Appearance and theme settings: renameDialog.description.",
+    "kind": "label",
+    "vars": {
+      "id": "Theme identifier"
+    }
+  },
+  "settings.appearance.editor.savedRemovedRefs": {
+    "description": "Appearance and theme settings: editor.savedRemovedRefs.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted count"
+    }
+  },
+  "settings.appearance.editor.createdAndSwitched": {
+    "description": "Appearance and theme settings: editor.createdAndSwitched.",
+    "kind": "label",
+    "vars": {
+      "name": "Theme name"
+    }
+  },
+  "settings.appearance.editor.saved": {
+    "description": "Appearance and theme settings: editor.saved.",
+    "kind": "label",
+    "vars": {
+      "name": "Theme name"
+    }
+  },
+  "settings.appearance.editor.editingLabel": {
+    "description": "Appearance and theme settings: editor.editingLabel.",
+    "kind": "label"
+  },
+  "settings.appearance.editor.liveHelp": {
+    "description": "Appearance and theme settings: editor.liveHelp.",
+    "kind": "label"
+  },
+  "settings.appearance.editor.liveHelpBasedOn": {
+    "description": "Appearance and theme settings: editor.liveHelpBasedOn.",
+    "kind": "label",
+    "vars": {
+      "base": "Name of base theme"
+    }
+  },
+  "settings.appearance.editor.cssPlaceholder": {
+    "description": "Appearance and theme settings: editor.cssPlaceholder.",
+    "kind": "label"
+  },
+  "settings.appearance.editor.cssNote": {
+    "description": "Appearance and theme settings: editor.cssNote.",
+    "kind": "label"
+  },
+  "settings.appearance.editor.fixOne": {
+    "description": "Appearance and theme settings: editor.fixOne.",
+    "kind": "label",
+    "vars": {
+      "label": "Name of the invalid theme variable"
+    }
+  },
+  "settings.appearance.editor.fixMany": {
+    "description": "Appearance and theme settings: editor.fixMany.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted count"
+    }
+  },
+  "settings.appearance.editor.notSavedYet": {
+    "description": "Appearance and theme settings: editor.notSavedYet.",
+    "kind": "label"
+  },
+  "settings.appearance.editor.unsavedChanges": {
+    "description": "Appearance and theme settings: editor.unsavedChanges.",
+    "kind": "label"
+  },
+  "settings.appearance.editor.saveAndUse": {
+    "description": "Appearance and theme settings: editor.saveAndUse.",
+    "kind": "label"
+  },
+  "settings.appearance.accent.hint": {
+    "description": "Settings interface: settings.appearance.accent.hint.",
+    "kind": "label"
+  },
+  "settings.profile.studio.yourPhoto": {
+    "description": "Settings interface: settings.profile.studio.yourPhoto.",
+    "kind": "label"
+  },
+  "settings.profile.studio.photoDesc": {
+    "description": "Settings interface: settings.profile.studio.photoDesc.",
+    "kind": "label"
+  },
+  "settings.profile.studio.emojiDesc": {
+    "description": "Settings interface: settings.profile.studio.emojiDesc.",
+    "kind": "label"
+  },
+  "settings.profile.studio.useThis": {
+    "description": "Settings interface: settings.profile.studio.useThis.",
+    "kind": "label"
+  },
+  "settings.common.saving": {
+    "description": "Settings interface: settings.common.saving.",
+    "kind": "label"
+  },
+  "settings.profile.photo.chooseAnother": {
+    "description": "Settings interface: settings.profile.photo.chooseAnother.",
+    "kind": "label"
+  },
+  "settings.profile.photo.dropHere": {
+    "description": "Settings interface: settings.profile.photo.dropHere.",
+    "kind": "label"
+  },
+  "settings.profile.photo.dropHint": {
+    "description": "Settings interface: settings.profile.photo.dropHint.",
+    "kind": "label"
+  },
+  "settings.appearance.holiday.whenInSeason": {
+    "description": "Settings interface: settings.appearance.holiday.whenInSeason.",
+    "kind": "label"
+  },
+  "settings.appearance.holiday.whenOutOfSeason": {
+    "description": "Settings interface: settings.appearance.holiday.whenOutOfSeason.",
+    "kind": "label"
+  },
+  "settings.appearance.holiday.whenOn": {
+    "description": "Settings interface: settings.appearance.holiday.whenOn.",
+    "kind": "label"
+  },
+  "settings.appearance.holiday.whenOff": {
+    "description": "Settings interface: settings.appearance.holiday.whenOff.",
+    "kind": "label"
+  },
+  "settings.appearance.holiday.description": {
+    "description": "Settings interface: settings.appearance.holiday.description.",
+    "kind": "label",
+    "vars": {
+      "when": "Text describing when seasonal decorations appear"
+    }
+  },
+  "settings.profile.syncedMinAgo": {
+    "description": "Settings interface: settings.profile.syncedMinAgo.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted number"
+    }
+  },
+  "settings.profile.syncedHourAgo": {
+    "description": "Settings interface: settings.profile.syncedHourAgo.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted number"
+    }
+  },
+  "settings.profile.syncedDate": {
+    "description": "Settings interface: settings.profile.syncedDate.",
+    "kind": "label",
+    "vars": {
+      "date": "Date last synced"
+    }
+  },
+  "settings.profile.nameButtonAria": {
+    "description": "Settings interface: settings.profile.nameButtonAria.",
+    "kind": "aria",
+    "vars": {
+      "name": "Name of a person, theme, file, or group"
+    }
+  },
+  "settings.profile.nameNotSet": {
+    "description": "Settings interface: settings.profile.nameNotSet.",
+    "kind": "label"
+  },
+  "settings.ai.chatgpt.reauthSignedInEmail": {
+    "description": "Settings interface: settings.ai.chatgpt.reauthSignedInEmail.",
+    "kind": "label",
+    "vars": {
+      "email": "Account email address"
+    }
+  },
+  "settings.ai.chatgpt.reauthSignedIn": {
+    "description": "Settings interface: settings.ai.chatgpt.reauthSignedIn.",
+    "kind": "label"
+  },
+  "settings.ai.chatgpt.signInButton": {
+    "description": "Settings interface: settings.ai.chatgpt.signInButton.",
+    "kind": "label"
+  },
+  "settings.ai.chatgpt.usingPlan": {
+    "description": "Settings interface: settings.ai.chatgpt.usingPlan.",
+    "kind": "label"
+  },
+  "settings.ai.chatgpt.planNotGranted": {
+    "description": "Settings interface: settings.ai.chatgpt.planNotGranted.",
+    "kind": "label"
+  },
+  "settings.ai.chatgpt.modelHintList": {
+    "description": "Settings interface: settings.ai.chatgpt.modelHintList.",
+    "kind": "label"
+  },
+  "settings.ai.chatgpt.modelHintSave": {
+    "description": "Settings interface: settings.ai.chatgpt.modelHintSave.",
+    "kind": "label"
+  },
+  "settings.ai.chatgpt.signInAgainButton": {
+    "description": "Settings interface: settings.ai.chatgpt.signInAgainButton.",
+    "kind": "label"
+  },
+  "settings.ai.chatgpt.signInNoteNative": {
+    "description": "Settings interface: settings.ai.chatgpt.signInNoteNative.",
+    "kind": "label"
+  },
+  "settings.ai.chatgpt.signInNoteBrowser": {
+    "description": "Settings interface: settings.ai.chatgpt.signInNoteBrowser.",
+    "kind": "label"
+  },
+  "settings.data.descriptionServerless": {
+    "description": "Settings interface: settings.data.descriptionServerless.",
+    "kind": "label"
+  },
+  "settings.data.descriptionLocal": {
+    "description": "Settings interface: settings.data.descriptionLocal.",
+    "kind": "label"
+  },
+  "settings.data.import.itemsSummary": {
+    "description": "Settings interface: settings.data.import.itemsSummary.",
+    "kind": "label",
+    "vars": {
+      "created": "Number of newly imported items or types",
+      "unchanged": "Number of unchanged items",
+      "updated": "Number of updated items or types"
+    }
+  },
+  "settings.data.import.typesSummary": {
+    "description": "Settings interface: settings.data.import.typesSummary.",
+    "kind": "label",
+    "vars": {
+      "created": "Number of newly imported items or types",
+      "updated": "Number of updated items or types"
+    }
+  },
+  "settings.data.import.decksSummary": {
+    "description": "Settings interface: settings.data.import.decksSummary.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted number"
+    }
+  },
+  "settings.data.import.presetsSummary": {
+    "description": "Settings interface: settings.data.import.presetsSummary.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted number"
+    }
+  },
+  "settings.data.export.descriptionServerless": {
+    "description": "Settings interface: settings.data.export.descriptionServerless.",
+    "kind": "label"
+  },
+  "settings.data.export.descriptionLocal": {
+    "description": "Settings interface: settings.data.export.descriptionLocal.",
+    "kind": "label"
+  },
+  "settings.data.backup.restoreTitle": {
+    "description": "Settings interface: settings.data.backup.restoreTitle.",
+    "kind": "label",
+    "vars": {
+      "name": "Name of a person, theme, file, or group"
+    }
+  },
+  "settings.plugins.installedToast": {
+    "description": "Settings interface: settings.plugins.installedToast.",
+    "kind": "label",
+    "vars": {
+      "name": "Name of a person, theme, file, or group"
+    }
+  },
+  "settings.plugins.installedToastDetail": {
+    "description": "Settings interface: settings.plugins.installedToastDetail.",
+    "kind": "label"
+  },
+  "settings.plugins.empty": {
+    "description": "Settings interface: settings.plugins.empty.",
+    "kind": "label"
+  },
+  "settings.plugins.byAuthor": {
+    "description": "Settings interface: settings.plugins.byAuthor.",
+    "kind": "label",
+    "vars": {
+      "author": "Plugin author name"
+    }
+  },
+  "settings.plugins.pausedPermissions": {
+    "description": "Settings interface: settings.plugins.pausedPermissions.",
+    "kind": "label",
+    "vars": {
+      "permissions": "List of plugin permissions"
+    }
+  },
+  "settings.plugins.needs": {
+    "description": "Settings interface: settings.plugins.needs.",
+    "kind": "label",
+    "vars": {
+      "permissions": "List of plugin permissions"
+    }
+  },
   "notes.web.stop": {
     "description": "Notes interface: notes.web.stop.",
     "kind": "label"
@@ -20957,6 +24219,67 @@
     "kind": "aria",
     "vars": {
       "title": "Title of the tab"
+    }
+  },
+  "settings.appearance.preview.ratingAgain": {
+    "description": "Settings interface: settings.appearance.preview.ratingAgain.",
+    "kind": "label"
+  },
+  "settings.appearance.preview.ratingHard": {
+    "description": "Settings interface: settings.appearance.preview.ratingHard.",
+    "kind": "label"
+  },
+  "settings.appearance.preview.ratingGood": {
+    "description": "Settings interface: settings.appearance.preview.ratingGood.",
+    "kind": "label"
+  },
+  "settings.appearance.preview.ratingEasy": {
+    "description": "Settings interface: settings.appearance.preview.ratingEasy.",
+    "kind": "label"
+  },
+  "settings.appearance.preview.samplePrompt": {
+    "description": "Settings interface: settings.appearance.preview.samplePrompt.",
+    "kind": "label"
+  },
+  "settings.appearance.preview.sampleOptionVenus": {
+    "description": "Settings interface: settings.appearance.preview.sampleOptionVenus.",
+    "kind": "label"
+  },
+  "settings.appearance.preview.sampleOptionMercury": {
+    "description": "Settings interface: settings.appearance.preview.sampleOptionMercury.",
+    "kind": "label"
+  },
+  "settings.appearance.preview.sampleOptionMars": {
+    "description": "Settings interface: settings.appearance.preview.sampleOptionMars.",
+    "kind": "label"
+  },
+  "settings.appearance.preview.sampleWhyMercury": {
+    "description": "Settings interface: settings.appearance.preview.sampleWhyMercury.",
+    "kind": "label"
+  },
+  "settings.appearance.preview.sampleExplanation": {
+    "description": "Settings interface: settings.appearance.preview.sampleExplanation.",
+    "kind": "label"
+  },
+  "settings.appearance.preview.badgeNew": {
+    "description": "Settings interface: settings.appearance.preview.badgeNew.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted number"
+    }
+  },
+  "settings.appearance.preview.badgeLearning": {
+    "description": "Settings interface: settings.appearance.preview.badgeLearning.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted number"
+    }
+  },
+  "settings.appearance.preview.badgeDue": {
+    "description": "Settings interface: settings.appearance.preview.badgeDue.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted number"
     }
   },
   "notes.tabs.groupColor.gray": {
@@ -21564,6 +24887,1203 @@
   "notes.tabs.color.orange": {
     "description": "Accessible color name in the tab group color picker.",
     "kind": "aria"
+  },
+  "settings.onboarding.back_76900f": {
+    "description": "First-run setup: aria-label attribute.",
+    "kind": "aria"
+  },
+  "settings.onboarding.flashcards_that_check_your_26a31f": {
+    "description": "First-run setup: text in h1.",
+    "kind": "label"
+  },
+  "settings.onboarding.etude_schedules_your_reviews_5c4c31": {
+    "description": "First-run setup: text in p.",
+    "kind": "label"
+  },
+  "settings.onboarding.i_already_use_etude_9a73cd": {
+    "description": "First-run setup: text in Ghost.",
+    "kind": "label"
+  },
+  "settings.onboarding.get_started_61e8d4": {
+    "description": "First-run setup: text in Primary.",
+    "kind": "label"
+  },
+  "settings.onboarding.how_do_you_like_0019b9": {
+    "description": "First-run setup: text in Title.",
+    "kind": "label"
+  },
+  "settings.onboarding.setup_7013af": {
+    "description": "First-run setup: eyebrow attribute.",
+    "kind": "label"
+  },
+  "settings.onboarding.we_ll_show_more_0f9349": {
+    "description": "First-run setup: lead attribute.",
+    "kind": "label"
+  },
+  "settings.onboarding.continue_31fbef": {
+    "description": "First-run setup: text in Primary.",
+    "kind": "label"
+  },
+  "settings.onboarding.want_ai_to_grade_671d69": {
+    "description": "First-run setup: text in Title.",
+    "kind": "label"
+  },
+  "settings.onboarding.ai_grading_684241": {
+    "description": "First-run setup: eyebrow attribute.",
+    "kind": "label"
+  },
+  "settings.onboarding.it_reads_what_you_f44864": {
+    "description": "First-run setup: lead attribute.",
+    "kind": "label"
+  },
+  "settings.onboarding.yes_use_ai_3bf372": {
+    "description": "First-run setup: title attribute.",
+    "kind": "label"
+  },
+  "settings.onboarding.grading_and_feedback_on_8e11c1": {
+    "description": "First-run setup: hint attribute.",
+    "kind": "label"
+  },
+  "settings.onboarding.no_ai_8b86e9": {
+    "description": "First-run setup: title attribute.",
+    "kind": "label"
+  },
+  "settings.onboarding.classic_flashcards_you_flip_746b10": {
+    "description": "First-run setup: hint attribute.",
+    "kind": "label"
+  },
+  "settings.onboarding.do_you_have_any_d05636": {
+    "description": "First-run setup: text in Title.",
+    "kind": "label"
+  },
+  "settings.onboarding.pick_all_that_apply_6a12cb": {
+    "description": "First-run setup: lead attribute.",
+    "kind": "label"
+  },
+  "settings.onboarding.connect_chatgpt_aa0234": {
+    "description": "First-run setup: text in Title.",
+    "kind": "label"
+  },
+  "settings.onboarding.a_browser_window_opens_3289fb": {
+    "description": "First-run setup: lead attribute.",
+    "kind": "label"
+  },
+  "settings.onboarding.testing_4fcb11": {
+    "description": "First-run setup: text in span.",
+    "kind": "label"
+  },
+  "settings.onboarding.run_on_the_machine_752f55": {
+    "description": "First-run setup: label attribute.",
+    "kind": "label"
+  },
+  "settings.onboarding.finish_signing_in_on_c84df6": {
+    "description": "First-run setup: text in span.",
+    "kind": "label"
+  },
+  "settings.onboarding.waiting_for_the_browser_48d49f": {
+    "description": "First-run setup: text in a.",
+    "kind": "label"
+  },
+  "settings.onboarding.cancel_19766e": {
+    "description": "First-run setup: text in button.",
+    "kind": "label"
+  },
+  "settings.onboarding.grading_counts_toward_your_3ae9b9": {
+    "description": "First-run setup: text in Note.",
+    "kind": "label"
+  },
+  "settings.onboarding.agree_and_test_c97a0e": {
+    "description": "First-run setup: text in Primary.",
+    "kind": "label"
+  },
+  "settings.onboarding.api_key_16f0ee": {
+    "description": "First-run setup: text in label.",
+    "kind": "label"
+  },
+  "settings.onboarding.paste_f3380f": {
+    "description": "First-run setup: text in button.",
+    "kind": "label"
+  },
+  "settings.onboarding.the_easiest_way_openrouter_674bf3": {
+    "description": "First-run setup: text in Title.",
+    "kind": "label"
+  },
+  "settings.onboarding.a_site_that_sells_b343ff": {
+    "description": "First-run setup: lead attribute.",
+    "kind": "label"
+  },
+  "settings.onboarding.skip_for_now_study_6ae9f9": {
+    "description": "First-run setup: text in Ghost.",
+    "kind": "label"
+  },
+  "settings.onboarding.open_openrouter_ai_7e71ab": {
+    "description": "First-run setup: text in Primary.",
+    "kind": "label"
+  },
+  "settings.onboarding.use_a_local_server_a9098b": {
+    "description": "First-run setup: text in Title.",
+    "kind": "label"
+  },
+  "settings.onboarding.any_openai_compatible_chat_caff3a": {
+    "description": "First-run setup: lead attribute.",
+    "kind": "label"
+  },
+  "settings.onboarding.the_name_your_server_376f90": {
+    "description": "First-run setup: placeholder attribute.",
+    "kind": "placeholder"
+  },
+  "settings.onboarding.use_etude_on_more_3df135": {
+    "description": "First-run setup: text in Title.",
+    "kind": "label"
+  },
+  "settings.onboarding.sync_8d261a": {
+    "description": "First-run setup: eyebrow attribute.",
+    "kind": "label"
+  },
+  "settings.onboarding.your_cards_and_reviews_ee5ba3": {
+    "description": "First-run setup: lead attribute.",
+    "kind": "label"
+  },
+  "settings.onboarding.etude_account_sync_4f2b25": {
+    "description": "First-run setup: title attribute.",
+    "kind": "label"
+  },
+  "settings.onboarding.my_own_folder_33a26c": {
+    "description": "First-run setup: title attribute.",
+    "kind": "label"
+  },
+  "settings.onboarding.folder_74ccd4": {
+    "description": "First-run setup: aria-label attribute.",
+    "kind": "aria"
+  },
+  "settings.onboarding.my_own_server_502555": {
+    "description": "First-run setup: title attribute.",
+    "kind": "label"
+  },
+  "settings.onboarding.an_etude_sync_server_d53ed9": {
+    "description": "First-run setup: hint attribute.",
+    "kind": "label"
+  },
+  "settings.onboarding.server_address_8be897": {
+    "description": "First-run setup: aria-label attribute.",
+    "kind": "aria"
+  },
+  "settings.onboarding.just_this_device_2db389": {
+    "description": "First-run setup: title attribute.",
+    "kind": "label"
+  },
+  "settings.onboarding.no_sync_you_can_81599b": {
+    "description": "First-run setup: hint attribute.",
+    "kind": "label"
+  },
+  "settings.onboarding.sign_in_to_etude_204943": {
+    "description": "First-run setup: text in Title.",
+    "kind": "label"
+  },
+  "settings.onboarding.etude_account_67d642": {
+    "description": "First-run setup: eyebrow attribute.",
+    "kind": "label"
+  },
+  "settings.onboarding.we_ll_email_you_b27d6c": {
+    "description": "First-run setup: lead attribute.",
+    "kind": "label"
+  },
+  "settings.onboarding.email_969ccb": {
+    "description": "First-run setup: aria-label attribute.",
+    "kind": "aria"
+  },
+  "settings.onboarding.send_code_66a5b4": {
+    "description": "First-run setup: text in Primary.",
+    "kind": "label"
+  },
+  "settings.onboarding.one_more_step_7d9346": {
+    "description": "First-run setup: text in Title.",
+    "kind": "label"
+  },
+  "settings.onboarding.enter_the_code_b0ed70": {
+    "description": "First-run setup: text in Title.",
+    "kind": "label"
+  },
+  "settings.onboarding.6_digit_code_0d1fa0": {
+    "description": "First-run setup: placeholder attribute.",
+    "kind": "placeholder"
+  },
+  "settings.onboarding.sign_in_code_fbff35": {
+    "description": "First-run setup: aria-label attribute.",
+    "kind": "aria"
+  },
+  "settings.onboarding.send_again_feead9": {
+    "description": "First-run setup: text in Ghost.",
+    "kind": "label"
+  },
+  "settings.onboarding.verify_eea274": {
+    "description": "First-run setup: text in Primary.",
+    "kind": "label"
+  },
+  "settings.onboarding.you_re_set_5a7978": {
+    "description": "First-run setup: text in Title.",
+    "kind": "label"
+  },
+  "settings.onboarding.all_set_e3650c": {
+    "description": "First-run setup: eyebrow attribute.",
+    "kind": "label"
+  },
+  "settings.onboarding.profile_d696a3": {
+    "description": "First-run setup: label attribute.",
+    "kind": "label"
+  },
+  "settings.onboarding.setup_level_98c30d": {
+    "description": "First-run setup: label attribute.",
+    "kind": "label"
+  },
+  "settings.onboarding.start_with_something_ebb347": {
+    "description": "First-run setup: text in p.",
+    "kind": "label"
+  },
+  "settings.onboarding.try_the_showcase_deck_15e1f2": {
+    "description": "First-run setup: title attribute.",
+    "kind": "label"
+  },
+  "settings.onboarding.every_card_type_in_a9113f": {
+    "description": "First-run setup: hint attribute.",
+    "kind": "label"
+  },
+  "settings.onboarding.browse_the_market_26282d": {
+    "description": "First-run setup: title attribute.",
+    "kind": "label"
+  },
+  "settings.onboarding.countries_periodic_table_morse_645db9": {
+    "description": "First-run setup: hint attribute.",
+    "kind": "label"
+  },
+  "settings.onboarding.import_from_anki_26d539": {
+    "description": "First-run setup: title attribute.",
+    "kind": "label"
+  },
+  "settings.onboarding.bring_your_apkg_with_b005d1": {
+    "description": "First-run setup: hint attribute.",
+    "kind": "label"
+  },
+  "settings.onboarding.go_to_my_decks_d65c7c": {
+    "description": "First-run setup: text in Primary.",
+    "kind": "label"
+  },
+  "settings.page.settings_74a883": {
+    "description": "Settings page: text in h1.",
+    "kind": "label"
+  },
+  "settings.page.try_again_d8b839": {
+    "description": "Settings page: text in Button.",
+    "kind": "label"
+  },
+  "settings.page.next_day_starts_at_a83643": {
+    "description": "Settings page: title attribute.",
+    "kind": "label"
+  },
+  "settings.page.learn_ahead_limit_aaed19": {
+    "description": "Settings page: title attribute.",
+    "kind": "label"
+  },
+  "settings.page.etude_6ae937": {
+    "description": "Settings page: text in span.",
+    "kind": "label"
+  },
+  "settings.page.first_run_setup_10135e": {
+    "description": "Settings page: title attribute.",
+    "kind": "label"
+  },
+  "settings.page.search_settings_255b07": {
+    "description": "Settings page: aria-label attribute.",
+    "kind": "aria"
+  },
+  "settings.page.clear_search_3b7ea5": {
+    "description": "Settings page: aria-label attribute.",
+    "kind": "aria"
+  },
+  "settings.page.search_results_e978b0": {
+    "description": "Settings page: aria-label attribute.",
+    "kind": "aria"
+  },
+  "settings.page.some_fields_need_fixing_ecc2a1": {
+    "description": "Settings page: text in span.",
+    "kind": "label"
+  },
+  "settings.page.unsaved_changes_a710c2": {
+    "description": "Settings page: text in span.",
+    "kind": "label"
+  },
+  "settings.page.sections_9bae91": {
+    "description": "Settings page: aria-label attribute.",
+    "kind": "aria"
+  },
+  "settings.page.on_this_page_b5658f": {
+    "description": "Settings page: aria-label attribute.",
+    "kind": "aria"
+  },
+  "settings.onboarding.done_11a676": {
+    "description": "First-run setup: conditional interface text.",
+    "kind": "label"
+  },
+  "settings.onboarding.later_73b6e4": {
+    "description": "First-run setup: conditional interface text.",
+    "kind": "label"
+  },
+  "settings.onboarding.skip_28d035": {
+    "description": "First-run setup: conditional interface text.",
+    "kind": "label"
+  },
+  "settings.onboarding.requests_pass_through_etude_16ea88": {
+    "description": "First-run setup: conditional interface text.",
+    "kind": "label"
+  },
+  "settings.onboarding.etude_s_servers_never_ffca08": {
+    "description": "First-run setup: conditional interface text.",
+    "kind": "label"
+  },
+  "settings.onboarding.hide_the_steps_547411": {
+    "description": "First-run setup: conditional interface text.",
+    "kind": "label"
+  },
+  "settings.onboarding.how_do_i_get_3e8472": {
+    "description": "First-run setup: conditional interface text.",
+    "kind": "label"
+  },
+  "settings.onboarding.saved_paste_another_to_7983ce": {
+    "description": "First-run setup: conditional interface text.",
+    "kind": "label"
+  },
+  "settings.onboarding.kept_only_on_this_f8480d": {
+    "description": "First-run setup: conditional interface text.",
+    "kind": "label"
+  },
+  "settings.onboarding.test_again_022f6c": {
+    "description": "First-run setup: conditional interface text.",
+    "kind": "label"
+  },
+  "settings.onboarding.save_and_test_7a6949": {
+    "description": "First-run setup: conditional interface text.",
+    "kind": "label"
+  },
+  "settings.onboarding.free_account_1_000_75e67d": {
+    "description": "First-run setup: conditional interface text.",
+    "kind": "label"
+  },
+  "settings.onboarding.free_account_included_turn_aa416a": {
+    "description": "First-run setup: conditional interface text.",
+    "kind": "label"
+  },
+  "settings.onboarding.desktop_app_only_free_97517b": {
+    "description": "First-run setup: conditional interface text.",
+    "kind": "label"
+  },
+  "settings.onboarding.free_point_it_at_777303": {
+    "description": "First-run setup: conditional interface text.",
+    "kind": "label"
+  },
+  "settings.onboarding.two_step_sign_in_0e7abb": {
+    "description": "First-run setup: conditional interface text.",
+    "kind": "label"
+  },
+  "settings.onboarding.two_step_sign_in_47110f": {
+    "description": "First-run setup: conditional interface text.",
+    "kind": "label"
+  },
+  "settings.onboarding.enter_a_recovery_code_9492cd": {
+    "description": "First-run setup: conditional interface text.",
+    "kind": "label"
+  },
+  "settings.onboarding.enter_the_code_from_49e378": {
+    "description": "First-run setup: conditional interface text.",
+    "kind": "label"
+  },
+  "settings.onboarding.recovery_code_5bda83": {
+    "description": "First-run setup: conditional interface text.",
+    "kind": "label"
+  },
+  "settings.onboarding.code_from_the_app_109de3": {
+    "description": "First-run setup: conditional interface text.",
+    "kind": "label"
+  },
+  "settings.onboarding.use_the_authenticator_app_d33441": {
+    "description": "First-run setup: conditional interface text.",
+    "kind": "label"
+  },
+  "settings.onboarding.use_a_recovery_code_883b55": {
+    "description": "First-run setup: conditional interface text.",
+    "kind": "label"
+  },
+  "settings.onboarding.aiEitherWay": {
+    "description": "First-run AI consent disclosure. Keep <b> tags around the emphasized text.",
+    "kind": "sentence"
+  },
+  "settings.onboarding.aiWhatItSees": {
+    "description": "First-run AI consent disclosure. Keep <b> tags around the emphasized text.",
+    "kind": "sentence",
+    "vars": {
+      "what": "Description of data sent to an AI provider"
+    }
+  },
+  "settings.onboarding.aiConsentAgreed": {
+    "description": "First-run AI consent disclosure. Keep <b> tags around the emphasized text.",
+    "kind": "sentence",
+    "vars": {
+      "what": "Data sent",
+      "who": "Names of AI providers"
+    }
+  },
+  "settings.onboarding.aiConsentHosted": {
+    "description": "First-run AI consent disclosure. Keep <b> tags around the emphasized text.",
+    "kind": "sentence",
+    "vars": {
+      "what": "Data sent",
+      "who": "Names of AI providers"
+    }
+  },
+  "settings.onboarding.aiConsentDirect": {
+    "description": "First-run AI consent disclosure. Keep <b> tags around the emphasized text.",
+    "kind": "sentence",
+    "vars": {
+      "what": "Data sent",
+      "who": "Names of AI providers"
+    }
+  },
+  "settings.search.8d261a372f": {
+    "description": "Settings search result title and target row label.",
+    "kind": "label"
+  },
+  "settings.search.11baa9014b": {
+    "description": "Settings search result title and target row label.",
+    "kind": "label"
+  },
+  "settings.search.b7f4d98f98": {
+    "description": "Settings search result title and target row label.",
+    "kind": "label"
+  },
+  "settings.search.f2fe3e7a3a": {
+    "description": "Settings search result title and target row label.",
+    "kind": "label"
+  },
+  "settings.search.c87ccdb428": {
+    "description": "Settings search result title and target row label.",
+    "kind": "label"
+  },
+  "settings.search.4ba5121d4d": {
+    "description": "Settings search result title and target row label.",
+    "kind": "label"
+  },
+  "settings.search.ee5ef73aae": {
+    "description": "Settings search result title and target row label.",
+    "kind": "label"
+  },
+  "settings.search.089770f288": {
+    "description": "Settings search result title and target row label.",
+    "kind": "label"
+  },
+  "settings.search.a836434c2a": {
+    "description": "Settings search result title and target row label.",
+    "kind": "label"
+  },
+  "settings.search.aaed19ecbc": {
+    "description": "Settings search result title and target row label.",
+    "kind": "label"
+  },
+  "settings.search.eef31012a2": {
+    "description": "Settings search result title and target row label.",
+    "kind": "label"
+  },
+  "settings.search.98aae89721": {
+    "description": "Settings search result title and target row label.",
+    "kind": "label"
+  },
+  "settings.search.17db35179c": {
+    "description": "Settings search result title and target row label.",
+    "kind": "label"
+  },
+  "settings.search.aac77df347": {
+    "description": "Settings search result title and target row label.",
+    "kind": "label"
+  },
+  "settings.search.279b44d2ab": {
+    "description": "Settings search result title and target row label.",
+    "kind": "label"
+  },
+  "settings.search.996c32b35f": {
+    "description": "Settings search result title and target row label.",
+    "kind": "label"
+  },
+  "settings.search.532eaabd95": {
+    "description": "Settings search result title and target row label.",
+    "kind": "label"
+  },
+  "settings.search.1e7a941a0d": {
+    "description": "Settings search result title and target row label.",
+    "kind": "label"
+  },
+  "settings.search.932da8fc7b": {
+    "description": "Settings search result title and target row label.",
+    "kind": "label"
+  },
+  "settings.search.0a15fd3848": {
+    "description": "Settings search result title and target row label.",
+    "kind": "label"
+  },
+  "settings.search.efb52e7172": {
+    "description": "Settings search result title and target row label.",
+    "kind": "label"
+  },
+  "settings.search.baeefbad50": {
+    "description": "Settings search result title and target row label.",
+    "kind": "label"
+  },
+  "settings.search.4163fdbd39": {
+    "description": "Settings search result title and target row label.",
+    "kind": "label"
+  },
+  "settings.search.99399aabdd": {
+    "description": "Settings search result title and target row label.",
+    "kind": "label"
+  },
+  "settings.search.6f305c4b18": {
+    "description": "Settings search result title and target row label.",
+    "kind": "label"
+  },
+  "settings.search.a4fe65264e": {
+    "description": "Settings search result title and target row label.",
+    "kind": "label"
+  },
+  "settings.search.509c517ede": {
+    "description": "Settings search result title and target row label.",
+    "kind": "label"
+  },
+  "settings.search.343cee8659": {
+    "description": "Settings search result title and target row label.",
+    "kind": "label"
+  },
+  "settings.search.f8b32f4e92": {
+    "description": "Settings search result title and target row label.",
+    "kind": "label"
+  },
+  "settings.search.838557924a": {
+    "description": "Settings search result title and target row label.",
+    "kind": "label"
+  },
+  "settings.search.9a54009d90": {
+    "description": "Settings search result title and target row label.",
+    "kind": "label"
+  },
+  "settings.search.3664895579": {
+    "description": "Settings search result title and target row label.",
+    "kind": "label"
+  },
+  "settings.search.931732ec91": {
+    "description": "Settings search result title and target row label.",
+    "kind": "label"
+  },
+  "settings.search.b482c23b4a": {
+    "description": "Settings search result title and target row label.",
+    "kind": "label"
+  },
+  "settings.search.634b00513d": {
+    "description": "Settings search result title and target row label.",
+    "kind": "label"
+  },
+  "settings.search.cf611f6088": {
+    "description": "Settings search result title and target row label.",
+    "kind": "label"
+  },
+  "settings.search.47a5a3246d": {
+    "description": "Settings search result title and target row label.",
+    "kind": "label"
+  },
+  "settings.search.cc8643f41a": {
+    "description": "Settings search result title and target row label.",
+    "kind": "label"
+  },
+  "settings.search.cb80208204": {
+    "description": "Settings search result title and target row label.",
+    "kind": "label"
+  },
+  "settings.search.a69e25b2f0": {
+    "description": "Settings search result title and target row label.",
+    "kind": "label"
+  },
+  "settings.search.cd0f7dc0a4": {
+    "description": "Settings search result title and target row label.",
+    "kind": "label"
+  },
+  "settings.search.911b14a9b9": {
+    "description": "Settings search result title and target row label.",
+    "kind": "label"
+  },
+  "settings.search.6ae937e431": {
+    "description": "Settings search result title and target row label.",
+    "kind": "label"
+  },
+  "settings.search.47aaf31b83": {
+    "description": "Settings search result title and target row label.",
+    "kind": "label"
+  },
+  "settings.search.10135ebf30": {
+    "description": "Settings search result title and target row label.",
+    "kind": "label"
+  },
+  "settings.search.2a4a8d31bc": {
+    "description": "Settings search result title and target row label.",
+    "kind": "label"
+  },
+  "settings.search.9652df5511": {
+    "description": "Settings search result title and target row label.",
+    "kind": "label"
+  },
+  "settings.search.ea2100dc89": {
+    "description": "Settings search result title and target row label.",
+    "kind": "label"
+  },
+  "settings.section.account": {
+    "description": "Settings navigation section name.",
+    "kind": "heading"
+  },
+  "settings.section.study": {
+    "description": "Settings navigation section name.",
+    "kind": "heading"
+  },
+  "settings.section.ai": {
+    "description": "Settings navigation section name.",
+    "kind": "heading"
+  },
+  "settings.section.appearance": {
+    "description": "Settings navigation section name.",
+    "kind": "heading"
+  },
+  "settings.section.plugins": {
+    "description": "Settings navigation section name.",
+    "kind": "heading"
+  },
+  "settings.section.data": {
+    "description": "Settings navigation section name.",
+    "kind": "heading"
+  },
+  "settings.section.privacy": {
+    "description": "Settings navigation section name.",
+    "kind": "heading"
+  },
+  "settings.section.keys": {
+    "description": "Settings navigation section name.",
+    "kind": "heading"
+  },
+  "settings.section.about": {
+    "description": "Settings navigation section name.",
+    "kind": "heading"
+  },
+  "settings.page.introAccountSignedIn": {
+    "description": "Settings page introduction, summary, search or controls: introAccountSignedIn.",
+    "kind": "sentence"
+  },
+  "settings.page.introAccountSignedOut": {
+    "description": "Settings page introduction, summary, search or controls: introAccountSignedOut.",
+    "kind": "sentence"
+  },
+  "settings.page.introStudy": {
+    "description": "Settings page introduction, summary, search or controls: introStudy.",
+    "kind": "sentence",
+    "vars": {
+      "hour": "Formatted start time of the study day"
+    }
+  },
+  "settings.page.introStudyEarly": {
+    "description": "Settings page introduction, summary, search or controls: introStudyEarly.",
+    "kind": "sentence",
+    "vars": {
+      "hour": "Formatted start time of the study day"
+    }
+  },
+  "settings.page.introStudyDefault": {
+    "description": "Settings page introduction, summary, search or controls: introStudyDefault.",
+    "kind": "sentence"
+  },
+  "settings.page.introAiOff": {
+    "description": "Settings page introduction, summary, search or controls: introAiOff.",
+    "kind": "sentence"
+  },
+  "settings.page.introAiPreset": {
+    "description": "Settings page introduction, summary, search or controls: introAiPreset.",
+    "kind": "sentence",
+    "vars": {
+      "provider": "Name of the grading provider"
+    }
+  },
+  "settings.page.introAiCustom": {
+    "description": "Settings page introduction, summary, search or controls: introAiCustom.",
+    "kind": "sentence"
+  },
+  "settings.page.introAppearance": {
+    "description": "Settings page introduction, summary, search or controls: introAppearance.",
+    "kind": "sentence",
+    "vars": {
+      "theme": "Name of the current theme"
+    }
+  },
+  "settings.page.introPlugins": {
+    "description": "Settings page introduction, summary, search or controls: introPlugins.",
+    "kind": "sentence"
+  },
+  "settings.page.introDataBrowser": {
+    "description": "Settings page introduction, summary, search or controls: introDataBrowser.",
+    "kind": "sentence"
+  },
+  "settings.page.introDataLocal": {
+    "description": "Settings page introduction, summary, search or controls: introDataLocal.",
+    "kind": "sentence"
+  },
+  "settings.page.introPrivacy": {
+    "description": "Settings page introduction, summary, search or controls: introPrivacy.",
+    "kind": "sentence"
+  },
+  "settings.page.introKeyboard": {
+    "description": "Settings page introduction, summary, search or controls: introKeyboard.",
+    "kind": "sentence"
+  },
+  "settings.page.introAbout": {
+    "description": "Settings page introduction, summary, search or controls: introAbout.",
+    "kind": "sentence",
+    "vars": {
+      "version": "App version"
+    }
+  },
+  "settings.page.signedIn": {
+    "description": "Settings page introduction, summary, search or controls: signedIn.",
+    "kind": "sentence"
+  },
+  "settings.page.notSignedIn": {
+    "description": "Settings page introduction, summary, search or controls: notSignedIn.",
+    "kind": "sentence"
+  },
+  "settings.page.dayStarts": {
+    "description": "Settings page introduction, summary, search or controls: dayStarts.",
+    "kind": "sentence",
+    "vars": {
+      "hour": "Formatted start time of the study day"
+    }
+  },
+  "settings.page.dayStartSummary": {
+    "description": "Settings page introduction, summary, search or controls: dayStartSummary.",
+    "kind": "sentence"
+  },
+  "settings.page.customSetup": {
+    "description": "Settings page introduction, summary, search or controls: customSetup.",
+    "kind": "sentence"
+  },
+  "settings.page.pluginsSummary": {
+    "description": "Settings page introduction, summary, search or controls: pluginsSummary.",
+    "kind": "sentence"
+  },
+  "settings.page.dataSummary": {
+    "description": "Settings page introduction, summary, search or controls: dataSummary.",
+    "kind": "sentence"
+  },
+  "settings.page.privacySummary": {
+    "description": "Settings page introduction, summary, search or controls: privacySummary.",
+    "kind": "sentence"
+  },
+  "settings.page.keyboardSummary": {
+    "description": "Settings page introduction, summary, search or controls: keyboardSummary.",
+    "kind": "sentence"
+  },
+  "settings.page.version": {
+    "description": "Settings page introduction, summary, search or controls: version.",
+    "kind": "sentence",
+    "vars": {
+      "version": "App version"
+    }
+  },
+  "settings.page.dayStartDescription": {
+    "description": "Settings page introduction, summary, search or controls: dayStartDescription.",
+    "kind": "sentence"
+  },
+  "settings.page.learnAheadDescription": {
+    "description": "Settings page introduction, summary, search or controls: learnAheadDescription.",
+    "kind": "sentence"
+  },
+  "settings.page.firstRunDescription": {
+    "description": "Settings page introduction, summary, search or controls: firstRunDescription.",
+    "kind": "sentence"
+  },
+  "settings.page.runSetupAgain": {
+    "description": "Settings page introduction, summary, search or controls: runSetupAgain.",
+    "kind": "sentence"
+  },
+  "settings.page.loadError": {
+    "description": "Settings page introduction, summary, search or controls: loadError.",
+    "kind": "sentence",
+    "vars": {
+      "error": "Error message"
+    }
+  },
+  "settings.page.noSearchResults": {
+    "description": "Settings page introduction, summary, search or controls: noSearchResults.",
+    "kind": "sentence",
+    "vars": {
+      "query": "Search text"
+    }
+  },
+  "settings.page.discard": {
+    "description": "Settings page introduction, summary, search or controls: discard.",
+    "kind": "sentence"
+  },
+  "settings.page.search": {
+    "description": "Settings page introduction, summary, search or controls: search.",
+    "kind": "sentence"
+  },
+  "settings.page.provider.etude": {
+    "description": "Settings page introduction, summary, search or controls: provider.etude.",
+    "kind": "sentence"
+  },
+  "settings.page.provider.openrouter": {
+    "description": "Settings page introduction, summary, search or controls: provider.openrouter.",
+    "kind": "sentence"
+  },
+  "settings.page.provider.openai": {
+    "description": "Settings page introduction, summary, search or controls: provider.openai.",
+    "kind": "sentence"
+  },
+  "settings.page.provider.chatgpt": {
+    "description": "Settings page introduction, summary, search or controls: provider.chatgpt.",
+    "kind": "sentence"
+  },
+  "settings.page.provider.local": {
+    "description": "Settings page introduction, summary, search or controls: provider.local.",
+    "kind": "sentence"
+  },
+  "settings.page.providerSummary.etude": {
+    "description": "Settings page introduction, summary, search or controls: providerSummary.etude.",
+    "kind": "sentence"
+  },
+  "settings.page.providerSummary.openrouter": {
+    "description": "Settings page introduction, summary, search or controls: providerSummary.openrouter.",
+    "kind": "sentence"
+  },
+  "settings.page.providerSummary.openai": {
+    "description": "Settings page introduction, summary, search or controls: providerSummary.openai.",
+    "kind": "sentence"
+  },
+  "settings.page.providerSummary.chatgpt": {
+    "description": "Settings page introduction, summary, search or controls: providerSummary.chatgpt.",
+    "kind": "sentence"
+  },
+  "settings.page.providerSummary.local": {
+    "description": "Settings page introduction, summary, search or controls: providerSummary.local.",
+    "kind": "sentence"
+  },
+  "settings.onboarding.testWorked": {
+    "description": "First-run setup: testWorked. Preserve inline tags.",
+    "kind": "sentence",
+    "vars": {
+      "duration": "Time it took to grade the sample"
+    }
+  },
+  "settings.onboarding.agreeContinueChatGpt": {
+    "description": "First-run setup: agreeContinueChatGpt. Preserve inline tags.",
+    "kind": "sentence"
+  },
+  "settings.onboarding.tapSignIn": {
+    "description": "First-run setup: tapSignIn. Preserve inline tags.",
+    "kind": "sentence",
+    "vars": {
+      "label": "Text of sign-in button"
+    }
+  },
+  "settings.onboarding.approveEtude": {
+    "description": "First-run setup: approveEtude. Preserve inline tags.",
+    "kind": "sentence"
+  },
+  "settings.onboarding.testSample": {
+    "description": "First-run setup: testSample. Preserve inline tags.",
+    "kind": "sentence"
+  },
+  "settings.onboarding.signedInAs": {
+    "description": "First-run setup: signedInAs. Preserve inline tags.",
+    "kind": "sentence",
+    "vars": {
+      "email": "Email address"
+    }
+  },
+  "settings.onboarding.signedIn": {
+    "description": "First-run setup: signedIn. Preserve inline tags.",
+    "kind": "sentence"
+  },
+  "settings.onboarding.openRouterKeyHelp": {
+    "description": "First-run setup: openRouterKeyHelp. Preserve inline tags.",
+    "kind": "sentence",
+    "vars": {
+      "prefix": "Expected API key prefix"
+    }
+  },
+  "settings.onboarding.openAiKeyHelp": {
+    "description": "First-run setup: openAiKeyHelp. Preserve inline tags.",
+    "kind": "sentence",
+    "vars": {
+      "prefix": "Expected API key prefix"
+    }
+  },
+  "settings.onboarding.pasteProviderKey": {
+    "description": "First-run setup: pasteProviderKey. Preserve inline tags.",
+    "kind": "sentence",
+    "vars": {
+      "name": "Name of the AI provider"
+    }
+  },
+  "settings.onboarding.openRouterCost": {
+    "description": "First-run setup: openRouterCost. Preserve inline tags.",
+    "kind": "sentence"
+  },
+  "settings.onboarding.openAiCost": {
+    "description": "First-run setup: openAiCost. Preserve inline tags.",
+    "kind": "sentence"
+  },
+  "settings.onboarding.keySavedLocal": {
+    "description": "First-run setup: keySavedLocal. Preserve inline tags.",
+    "kind": "sentence",
+    "vars": {
+      "env": "Environment variable name"
+    }
+  },
+  "settings.onboarding.openSite": {
+    "description": "First-run setup: openSite. Preserve inline tags.",
+    "kind": "sentence",
+    "vars": {
+      "site": "Provider website"
+    }
+  },
+  "settings.onboarding.routerStepAccount": {
+    "description": "First-run setup: routerStepAccount. Preserve inline tags.",
+    "kind": "sentence"
+  },
+  "settings.onboarding.routerStepCredit": {
+    "description": "First-run setup: routerStepCredit. Preserve inline tags.",
+    "kind": "sentence"
+  },
+  "settings.onboarding.routerStepKey": {
+    "description": "First-run setup: routerStepKey. Preserve inline tags.",
+    "kind": "sentence"
+  },
+  "settings.onboarding.routerStepPaste": {
+    "description": "First-run setup: routerStepPaste. Preserve inline tags.",
+    "kind": "sentence"
+  },
+  "settings.onboarding.codeSent": {
+    "description": "First-run setup: codeSent. Preserve inline tags.",
+    "kind": "sentence",
+    "vars": {
+      "email": "Email address"
+    }
+  },
+  "settings.onboarding.level.simple.title": {
+    "description": "First-run setup: level.simple.title.",
+    "kind": "label"
+  },
+  "settings.onboarding.level.simple.hint": {
+    "description": "First-run setup: level.simple.hint.",
+    "kind": "label"
+  },
+  "settings.onboarding.level.standard.title": {
+    "description": "First-run setup: level.standard.title.",
+    "kind": "label"
+  },
+  "settings.onboarding.level.standard.hint": {
+    "description": "First-run setup: level.standard.hint.",
+    "kind": "label"
+  },
+  "settings.onboarding.level.tinker.title": {
+    "description": "First-run setup: level.tinker.title.",
+    "kind": "label"
+  },
+  "settings.onboarding.level.tinker.hint": {
+    "description": "First-run setup: level.tinker.hint.",
+    "kind": "label"
+  },
+  "settings.onboarding.account.chatgptHint": {
+    "description": "First-run setup: account.chatgptHint.",
+    "kind": "label"
+  },
+  "settings.onboarding.account.openrouterHint": {
+    "description": "First-run setup: account.openrouterHint.",
+    "kind": "label"
+  },
+  "settings.onboarding.account.openaiTitle": {
+    "description": "First-run setup: account.openaiTitle.",
+    "kind": "label"
+  },
+  "settings.onboarding.account.openaiHint": {
+    "description": "First-run setup: account.openaiHint.",
+    "kind": "label"
+  },
+  "settings.onboarding.account.localTitle": {
+    "description": "First-run setup: account.localTitle.",
+    "kind": "label"
+  },
+  "settings.onboarding.account.localHint": {
+    "description": "First-run setup: account.localHint.",
+    "kind": "label"
+  },
+  "settings.onboarding.account.noneTitle": {
+    "description": "First-run setup: account.noneTitle.",
+    "kind": "label"
+  },
+  "settings.onboarding.account.noneHint": {
+    "description": "First-run setup: account.noneHint.",
+    "kind": "label"
+  },
+  "settings.onboarding.saveSetupFailed": {
+    "description": "First-run setup: saveSetupFailed.",
+    "kind": "label"
+  },
+  "settings.onboarding.noDefaults": {
+    "description": "First-run setup: noDefaults.",
+    "kind": "label"
+  },
+  "settings.onboarding.requestFailed": {
+    "description": "First-run setup: requestFailed.",
+    "kind": "label",
+    "vars": {
+      "status": "HTTP status code"
+    }
+  },
+  "settings.onboarding.stepProgress": {
+    "description": "First-run setup: stepProgress.",
+    "kind": "label",
+    "vars": {
+      "current": "Current setup step number",
+      "total": "Total number of setup steps"
+    }
+  },
+  "settings.onboarding.testNoVerdict": {
+    "description": "First-run setup: testNoVerdict.",
+    "kind": "label"
+  },
+  "settings.onboarding.clipboardFailed": {
+    "description": "First-run setup: clipboardFailed.",
+    "kind": "label"
+  },
+  "settings.onboarding.clipboardPaste": {
+    "description": "First-run setup: clipboardPaste.",
+    "kind": "label"
+  },
+  "settings.onboarding.folderRequired": {
+    "description": "First-run setup: folderRequired.",
+    "kind": "label"
+  },
+  "settings.onboarding.serverRequired": {
+    "description": "First-run setup: serverRequired.",
+    "kind": "label"
+  },
+  "settings.onboarding.emailRequired": {
+    "description": "First-run setup: emailRequired.",
+    "kind": "label"
+  },
+  "settings.onboarding.codeRequired": {
+    "description": "First-run setup: codeRequired.",
+    "kind": "label"
+  },
+  "settings.onboarding.notSetUp": {
+    "description": "First-run setup: notSetUp.",
+    "kind": "label"
+  },
+  "settings.onboarding.notSet": {
+    "description": "First-run setup: notSet.",
+    "kind": "label"
+  },
+  "settings.onboarding.off": {
+    "description": "First-run setup: off.",
+    "kind": "label"
+  },
+  "settings.onboarding.tested": {
+    "description": "First-run setup: tested.",
+    "kind": "label"
+  },
+  "settings.onboarding.notTested": {
+    "description": "First-run setup: notTested.",
+    "kind": "label"
+  },
+  "settings.onboarding.later": {
+    "description": "First-run setup: later.",
+    "kind": "label"
+  },
+  "settings.onboarding.finishInSettings": {
+    "description": "First-run setup: finishInSettings.",
+    "kind": "label"
+  },
+  "settings.onboarding.upgradeInSettings": {
+    "description": "First-run setup: upgradeInSettings.",
+    "kind": "label"
+  },
+  "settings.onboarding.showcaseFailed": {
+    "description": "First-run setup: showcaseFailed.",
+    "kind": "label"
+  },
+  "settings.page.midnight": {
+    "description": "Settings page: midnight.",
+    "kind": "label"
+  },
+  "settings.page.noon": {
+    "description": "Settings page: noon.",
+    "kind": "label"
+  },
+  "settings.page.fixHighlighted": {
+    "description": "Settings page: fixHighlighted.",
+    "kind": "label"
+  },
+  "settings.page.saved": {
+    "description": "Settings page: saved.",
+    "kind": "label"
+  },
+  "settings.page.aboutVersion": {
+    "description": "Settings page: aboutVersion.",
+    "kind": "label",
+    "vars": {
+      "version": "Application version"
+    }
+  },
+  "settings.page.unknown": {
+    "description": "Settings page: unknown.",
+    "kind": "label"
+  },
+  "settings.page.website": {
+    "description": "Settings page: website.",
+    "kind": "label"
+  },
+  "settings.page.docs": {
+    "description": "Settings page: docs.",
+    "kind": "label"
+  },
+  "settings.page.contactUs": {
+    "description": "Settings page: contactUs.",
+    "kind": "label"
+  },
+  "settings.page.contactDescription": {
+    "description": "Settings page: contactDescription.",
+    "kind": "label",
+    "vars": {
+      "email": "Account or contact email address"
+    }
+  },
+  "settings.page.updateCommand": {
+    "description": "Settings page: updateCommand.",
+    "kind": "label"
+  },
+  "settings.page.account": {
+    "description": "Settings page: account.",
+    "kind": "label"
+  },
+  "settings.page.emailSyncOn": {
+    "description": "Settings page: emailSyncOn.",
+    "kind": "label",
+    "vars": {
+      "email": "Account or contact email address"
+    }
+  },
+  "settings.agents.editAgents": {
+    "description": "Agent switcher or media placeholder shown during Sync.",
+    "kind": "label"
   },
   "sync.media.imageOnItsWayAria": {
     "description": "Agent switcher or media placeholder shown during Sync.",

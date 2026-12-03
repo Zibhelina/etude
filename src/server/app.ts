@@ -43,6 +43,13 @@ export const APP_CSP = [
   "form-action 'self'",
 ].join("; ");
 
+/** Native Capacitor shell origins allowed to reach this server cross-origin for hybrid remote Ask. */
+const NATIVE_APP_ORIGINS = new Set(["capacitor://localhost", "ionic://localhost", "https://localhost"]);
+
+export function isNativeAppOrigin(origin: string): boolean {
+  return NATIVE_APP_ORIGINS.has(origin);
+}
+
 /** Hostnames always served: loopback, and Tailscale MagicDNS names, which only Tailscale can point anywhere. */
 export function hostAllowed(hostHeader: string, extra: Set<string> = new Set()): boolean {
   let name = hostHeader.toLowerCase().trim();
@@ -102,6 +109,42 @@ export function createApp(etude: Etude, opts: AppOptions = {}) {
     return c.json({ error: `host "${raw}" refused: Etude only answers on localhost. Run it with --allow-host ${raw.replace(/:\d+$/, "")} (or --token) to serve this name.` }, 421);
   });
 
+  // Native Capacitor shells (iOS/Android) can route /api/agent/* here while staying local for everything else.
+  // Allow only exact native shell origins (never wildcard `*` or arbitrary websites).
+  app.use("/api/*", async (c, next) => {
+    const origin = c.req.header("origin")?.trim();
+    if (!origin || !isNativeAppOrigin(origin)) return next();
+    if (c.req.method === "OPTIONS") {
+      return new Response(null, {
+        status: 204,
+        headers: {
+          "Access-Control-Allow-Origin": origin,
+          "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
+          "Access-Control-Allow-Headers": "Authorization, Content-Type",
+          "Access-Control-Max-Age": "600",
+          Vary: "Origin",
+        },
+      });
+    }
+    c.header("Access-Control-Allow-Origin", origin);
+    c.header("Vary", "Origin", { append: true });
+    try {
+      await next();
+    } finally {
+      try {
+        if (c.res) {
+          c.res.headers.set("Access-Control-Allow-Origin", origin);
+          const vary = c.res.headers.get("Vary") ?? "";
+          if (!vary.split(",").some((v) => v.trim().toLowerCase() === "origin")) {
+            c.res.headers.append("Vary", "Origin");
+          }
+        }
+      } catch {
+        // A response with immutable headers keeps its own.
+      }
+    }
+  });
+
   // Mutating requests must be JSON from this app: blocks other websites from driving a local server.
   app.use("/api/*", async (c, next) => {
     if (opts.token) {
@@ -119,7 +162,7 @@ export function createApp(etude: Etude, opts: AppOptions = {}) {
       if (essence !== "application/json" && !binary) return c.json({ error: "expected application/json" }, 415);
       const origin = c.req.header("origin")?.trim();
       if (origin?.toLowerCase() === "null") return c.json({ error: "cross-origin write refused" }, 403);
-      if (origin) {
+      if (origin && !isNativeAppOrigin(origin)) {
         const host = c.req.header("host");
         try {
           const o = new URL(origin);

@@ -29,6 +29,7 @@ import { useLocation } from "@/lib/router";
 import { account, openMail, type AccountStatus } from "@/lib/account";
 import { CONTACT_EMAIL, contactMail } from "@/lib/contact";
 import { currentTheme, THEME_EVENT } from "@/lib/theme";
+import { themeLabel } from "@/lib/theme-label";
 import { Block, Group, NumberField, REVEAL_EVENT, SettingsPageContext, rich } from "@/components/settings-ui";
 import { draftOf, matchPreset, normalize, validate, type SettingsDraft, type SettingsResponse } from "@/components/settings-model";
 
@@ -248,7 +249,8 @@ export function SettingsPage() {
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [acct, setAcct] = useState<AccountStatus | null>(null);
-  const [themeName, setThemeName] = useState(() => currentTheme().name);
+  const [theme, setTheme] = useState(() => currentTheme());
+  const themeName = themeLabel(theme, tr);
   const rootRef = useRef<HTMLDivElement>(null);
   const mode = useMode(rootRef);
   const { hash } = useLocation();
@@ -282,7 +284,7 @@ export function SettingsPage() {
     return () => window.removeEventListener(ACCOUNT_EVENT, get);
   }, []);
   useEffect(() => {
-    const h = () => setThemeName(currentTheme().name);
+    const h = () => setTheme(currentTheme());
     window.addEventListener(THEME_EVENT, h);
     return () => window.removeEventListener(THEME_EVENT, h);
   }, []);

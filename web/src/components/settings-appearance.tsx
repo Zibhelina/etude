@@ -28,6 +28,7 @@ import { setMinimiHidden, useMinimiHidden } from "@/lib/minimi-hidden";
 import { ThemeMiniature, ThemeSample, ThemeSwatches } from "@/components/settings-theme-preview";
 import { api } from "@/lib/api";
 import { ACCENTS, accentColor, applyTheme, currentTheme, resolveTheme, setAccent, setPreviewing, toHex, useAccent, useScheme, type Theme } from "@/lib/theme";
+import { themeLabel } from "@/lib/theme-label";
 import { MINIMI_MAX } from "../../../src/core/minimi.ts";
 import { profilesApi } from "@/lib/agent-profiles";
 import { BUILTIN_THEMES, MAX_THEME_CSS, accentText, THEME_GROUPS, exportTheme, freeThemeId, normalizeTheme, parseThemeFile, sanitizeCss } from "../../../src/core/themes.ts";
@@ -337,7 +338,7 @@ export function AppearanceSection() {
               >
                 <Paintbrush className="size-5" />
                 <span>{t("settings.appearance.customThemes.empty")}</span>
-                <span className="text-xs">{t("settings.appearance.customThemes.makeFrom", { name: themes.find((item) => item.id === selected)?.name ?? "Midnight" })}</span>
+                <span className="text-xs">{t("settings.appearance.customThemes.makeFrom", { name: themeLabel(themes.find((item) => item.id === selected) ?? BUILTIN_THEMES.find((item) => item.id === "midnight")!, t) })}</span>
               </button>
             ) : (
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -393,12 +394,13 @@ function ThemeTile({ theme, selected, onUse, onCustomize, onDuplicate, onExport,
   onDelete?(): void;
 }) {
   const { t } = useI18n();
+  const name = themeLabel(theme, t);
   return (
     <div className={cn("group relative rounded-lg border p-1.5 transition-colors", selected ? "border-highlight ring-1 ring-highlight" : "border-foreground/12 hover:border-ring/70")}>
       <button type="button" onClick={onUse} aria-pressed={selected} className="block w-full rounded-md text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
         <ThemeMiniature theme={theme} />
         <div className="flex min-h-11 flex-col justify-center gap-1.5 pt-2 pr-10 pb-1 pl-0.5">
-          <div className="truncate text-sm leading-tight font-medium">{theme.name}</div>
+          <div className="truncate text-sm leading-tight font-medium">{name}</div>
           <div className="flex items-center gap-2">
             <span className="text-xs leading-none text-muted-foreground">{theme.scheme === "light" ? t("settings.appearance.scheme.light") : t("settings.appearance.scheme.dark")}</span>
             <ThemeSwatches theme={theme} className="hidden sm:flex" />
@@ -412,7 +414,7 @@ function ThemeTile({ theme, selected, onUse, onCustomize, onDuplicate, onExport,
       )}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" className="absolute right-1 bottom-1 size-10 text-muted-foreground hover:text-foreground" aria-label={t("settings.appearance.tile.optionsAria", { name: theme.name })}>
+          <Button variant="ghost" size="icon" className="absolute right-1 bottom-1 size-10 text-muted-foreground hover:text-foreground" aria-label={t("settings.appearance.tile.optionsAria", { name })}>
             <MoreHorizontal className="size-4" />
           </Button>
         </DropdownMenuTrigger>
@@ -439,6 +441,7 @@ function ThemeTile({ theme, selected, onUse, onCustomize, onDuplicate, onExport,
 /** Accent color: one tap repaints buttons, the selected tab, links and charts over any theme. Synced. */
 function AccentBlock({ theme }: { theme: Theme }) {
   const { t } = useI18n();
+  const name = themeLabel(theme, t);
   const accent = useAccent();
   const scheme = useScheme();
   const own = resolveTheme(theme, scheme === "dark").vars["--highlight"];
@@ -464,7 +467,7 @@ function AccentBlock({ theme }: { theme: Theme }) {
       title={t("settings.appearance.accent.title")}
       description={t("settings.appearance.accent.description")}
       aside={
-        <Button variant="outline" size="sm" className="phone:h-10 gap-1.5 h-8" disabled={accent === null} onClick={() => pick(null)} title={t("settings.appearance.accent.resetTitle", { name: theme.name })}>
+        <Button variant="outline" size="sm" className="phone:h-10 gap-1.5 h-8" disabled={accent === null} onClick={() => pick(null)} title={t("settings.appearance.accent.resetTitle", { name })}>
           <RotateCcw className="size-4" />{t("settings.common.reset")}
         </Button>
       }
@@ -475,7 +478,7 @@ function AccentBlock({ theme }: { theme: Theme }) {
           role="radio"
           aria-checked={accent === null}
           onClick={() => pick(null)}
-          title={t("settings.appearance.accent.themeOwnTitle", { name: theme.name })}
+          title={t("settings.appearance.accent.themeOwnTitle", { name })}
           className={cn(
             "flex h-9 items-center gap-2 rounded-full pr-3.5 pl-1.5 text-[13px] font-medium outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50",
             accent === null ? "text-foreground ring-2 ring-foreground ring-offset-2 ring-offset-card" : "text-foreground ring-1 ring-foreground/15 hover:bg-accent",
@@ -915,7 +918,7 @@ function ThemeEditor({ editing, takenIds, restore, onCancel, onSaved }: {
         </div>
         <p className="text-xs leading-relaxed text-muted-foreground">
           {base
-            ? t("settings.appearance.editor.liveHelpBasedOn", { base: base.name })
+            ? t("settings.appearance.editor.liveHelpBasedOn", { base: themeLabel(base, t) })
             : t("settings.appearance.editor.liveHelp")}
         </p>
       </Block>

@@ -79,7 +79,10 @@ try {
   await firstRow.waitFor();
   assert.match(await firstRow.innerText(), /åĝö/, "relative dates use the active locale");
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.waitForTimeout(250);
+  await page.waitForFunction(() => {
+    const cell = document.querySelector(".browse-tw tbody tr td:nth-child(2)");
+    return !!cell && cell.getBoundingClientRect().width >= 110;
+  });
   const cardColumn = await firstRow.locator("td").nth(1).boundingBox();
   assert.ok(cardColumn && cardColumn.width >= 110, "card titles have room in a narrow window");
   assert.ok(await page.locator("[data-browse-count]").evaluate((el: HTMLElement) => el.scrollWidth <= el.clientWidth), "card count is not truncated in a narrow window");
@@ -94,6 +97,16 @@ try {
   assert.ok(bubbleBox && bubbleBox.x + bubbleBox.width <= 390, "the expanded helper fits a narrow window");
   assert.ok(await bubble.evaluate((el: HTMLElement) => el.scrollWidth <= el.clientWidth), "helper text does not overflow its bubble");
   await narrowContext.close();
+
+  const phoneContext = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "en-US" });
+  const phonePage = await phoneContext.newPage();
+  await phonePage.goto(`${dev}/settings?device=phone&lang=en-XA`, { waitUntil: "domcontentloaded" });
+  await phonePage.waitForTimeout(1000);
+  await phonePage.goto(`${dev}/settings?device=phone&lang=en-XA`, { waitUntil: "domcontentloaded" });
+  const phoneSettings = phonePage.locator('[data-settings-mode="phone"]');
+  await phoneSettings.waitFor();
+  assert.match(await phoneSettings.innerText(), /\[Šýšţéɱ/, "the built-in system theme is localized on the phone");
+  await phoneContext.close();
 
   const prodContext = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "en-US" });
   const prodPage = await prodContext.newPage();

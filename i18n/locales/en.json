@@ -6355,5 +6355,14 @@
   "settings.banner.tooLarge": "That picture is over 30 MB.",
   "settings.banner.decodeFailed": "This browser can't open that picture. Try a JPG or PNG.",
   "settings.banner.readFailed": "Couldn't read the picture.",
-  "settings.banner.notImage": "That file isn't a picture."
+  "settings.banner.notImage": "That file isn't a picture.",
+  "settings.appearance.builtinTheme.system": "System",
+  "settings.appearance.builtinTheme.snow": "Snow",
+  "settings.appearance.builtinTheme.night": "Night",
+  "settings.appearance.builtinTheme.midnight": "Midnight",
+  "settings.appearance.builtinTheme.graphite": "Graphite",
+  "settings.appearance.builtinTheme.dusk": "Dusk",
+  "settings.appearance.builtinTheme.contrast": "High contrast",
+  "settings.appearance.builtinTheme.daylight": "Daylight",
+  "settings.appearance.builtinTheme.paper": "Paper"
 }

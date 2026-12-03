@@ -26244,5 +26244,41 @@
   "settings.banner.notImage": {
     "description": "Error when the uploaded profile banner file is not an image.",
     "kind": "sentence"
+  },
+  "settings.appearance.builtinTheme.system": {
+    "description": "Name of the built-in System theme, shown in Settings. Custom theme names are not translated.",
+    "kind": "label"
+  },
+  "settings.appearance.builtinTheme.snow": {
+    "description": "Name of the built-in Snow theme, shown in Settings. Custom theme names are not translated.",
+    "kind": "label"
+  },
+  "settings.appearance.builtinTheme.night": {
+    "description": "Name of the built-in Night theme, shown in Settings. Custom theme names are not translated.",
+    "kind": "label"
+  },
+  "settings.appearance.builtinTheme.midnight": {
+    "description": "Name of the built-in Midnight theme, shown in Settings. Custom theme names are not translated.",
+    "kind": "label"
+  },
+  "settings.appearance.builtinTheme.graphite": {
+    "description": "Name of the built-in Graphite theme, shown in Settings. Custom theme names are not translated.",
+    "kind": "label"
+  },
+  "settings.appearance.builtinTheme.dusk": {
+    "description": "Name of the built-in Dusk theme, shown in Settings. Custom theme names are not translated.",
+    "kind": "label"
+  },
+  "settings.appearance.builtinTheme.contrast": {
+    "description": "Name of the built-in High contrast theme, shown in Settings. Custom theme names are not translated.",
+    "kind": "label"
+  },
+  "settings.appearance.builtinTheme.daylight": {
+    "description": "Name of the built-in Daylight theme, shown in Settings. Custom theme names are not translated.",
+    "kind": "label"
+  },
+  "settings.appearance.builtinTheme.paper": {
+    "description": "Name of the built-in Paper theme, shown in Settings. Custom theme names are not translated.",
+    "kind": "label"
   }
 }

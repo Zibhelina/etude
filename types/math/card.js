@@ -141,6 +141,9 @@ function workShot() {
   return out.toDataURL("image/png");
 }
 
+let refreshAccepted = () => {};
+etude.onLocale(() => refreshAccepted());
+
 etude.onResult(({ grade, key, answer }) => {
   input.disabled = true;
   const s = grade?.score;
@@ -163,8 +166,17 @@ etude.onResult(({ grade, key, answer }) => {
   if (fb) fb.textContent = grade?.feedback && given ? grade.feedback : "";
   const box = etude.$(".mx-accepted");
   if (box) {
-    const orSep = `<i data-i18n="card.math.or">${etude.escape(etude.t("card.math.or", "or"))}</i>`;
-    box.innerHTML = (key?.answers ?? []).map((a) => `<span>${nice(a)}</span>`).join(orSep);
+    const items = (key?.answers ?? []).map((a) => `<span>${nice(a)}</span>`);
+    refreshAccepted = () => {
+      if (etude.locale === "en" || etude.locale === "en-XA") {
+        const orSep = `<i>${etude.escape(etude.t("card.math.or", "or"))}</i>`;
+        box.innerHTML = items.join(orSep);
+      } else {
+        const parts = new Intl.ListFormat(etude.locale, { type: "disjunction" }).formatToParts(items.map((_, i) => String(i)));
+        box.innerHTML = parts.map((part) => part.type === "element" ? items[Number(part.value)] : `<i>${etude.escape(part.value)}</i>`).join("");
+      }
+    };
+    refreshAccepted();
   }
   const shot = workShot();
   const work = etude.$(".mx-work");

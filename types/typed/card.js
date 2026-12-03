@@ -15,6 +15,9 @@ etude.getAnswer(() => input.value);
 input.addEventListener("keydown", (e) => {
   if (e.key === "Enter") { e.preventDefault(); etude.submit(); }
 });
+let refreshAccepted = () => {};
+etude.onLocale(() => refreshAccepted());
+
 etude.onResult(({ grade, key, answer }) => {
   input.disabled = true;
   const ok = (grade?.score ?? 0) >= 1;
@@ -34,7 +37,14 @@ etude.onResult(({ grade, key, answer }) => {
   if (big) big.textContent = answers[0] ?? "";
   const also = etude.$(".ex-also");
   if (also && answers.length > 1) {
-    const items = answers.slice(1).map((a) => `<span>${etude.escape(a)}</span>`).join(", ");
-    also.innerHTML = `<span data-i18n-slots="card.typed.alsoAccepted" data-i18n-fallback="Also accepted: {answers}">${etude.escape(etude.t("card.typed.alsoAccepted", "Also accepted: {answers}", { answers: "\u0000" })).replace("\u0000", `<span data-i18n-slot="answers">${items}</span>`)}</span>`;
+    const items = answers.slice(1).map((a) => `<span>${etude.escape(a)}</span>`);
+    refreshAccepted = () => {
+      const list = etude.locale === "en" || etude.locale === "en-XA"
+        ? items.join(", ")
+        : new Intl.ListFormat(etude.locale, { type: "unit" }).formatToParts(items.map((_, i) => String(i)))
+          .map((part) => part.type === "element" ? items[Number(part.value)] : etude.escape(part.value)).join("");
+      also.innerHTML = `<span data-i18n-slots="card.typed.alsoAccepted" data-i18n-fallback="Also accepted: {answers}">${etude.escape(etude.t("card.typed.alsoAccepted", "Also accepted: {answers}", { answers: "\u0000" })).replace("\u0000", `<span data-i18n-slot="answers">${list}</span>`)}</span>`;
+    };
+    refreshAccepted();
   }
 });

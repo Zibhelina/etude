@@ -90,10 +90,10 @@ try {
       const result = type === "code"
         ? { grade: { score: 0, details: { tests: [{ ok: false, expr: "1 + 1", expected: "2", got: "3" }] } }, key: {} }
         : type === "math"
-          ? { grade: { score: 0 }, key: { answers: ["2"] }, answer: "x+1" }
+          ? { grade: { score: 0 }, key: { answers: ["2", "3", "4"] }, answer: "x+1" }
           : type === "numeric"
           ? { grade: { score: 0, details: { parts: [{ correct: false }] } }, key: { parts: [{ answer: 2 }] }, answer: ["hello"] }
-          : { grade: { score: 0 }, key: { answers: ["world", "earth"] }, answer: "hello" };
+          : { grade: { score: 0 }, key: { answers: ["world", "earth", "moon"] }, answer: "hello" };
       iframe.contentWindow!.postMessage({ etude: 1, type: "result", result }, "*");
     }, card.type);
     const selector = card.type === "code" ? ".code-verdict" : card.type === "math" ? ".mx-yours" : ".ex-yours";
@@ -102,6 +102,20 @@ try {
     await resultText.waitFor({ state: "visible" });
     await page.waitForTimeout(300);
     assert.match(await resultText.textContent() ?? "", /\[/, `${card.type}: initial result uses en-XA`);
+    if (card.type === "math" || card.type === "typed") {
+      await page.locator("iframe").first().evaluate((iframe: HTMLIFrameElement) => iframe.contentWindow!.postMessage({ etude: 1, type: "locale", locale: "ja", strings: {} }, "*"));
+      if (card.type === "math") {
+        const expected = new Intl.ListFormat("ja", { type: "disjunction" }).formatToParts(["2", "3", "4"]).filter((part) => part.type === "literal").map((part) => part.value);
+        await frame.locator(".mx-accepted i").first().waitFor();
+        await page.waitForTimeout(100);
+        assert.deepEqual(await frame.locator(".mx-accepted i").allTextContents(), expected, "math alternatives use Japanese list separators");
+        assert.equal(await frame.locator(".mx-accepted > span").count(), 3, "all math expressions remain present");
+      } else {
+        const expected = new Intl.ListFormat("ja", { type: "unit" }).format(["earth", "moon"]);
+        await page.waitForTimeout(100);
+        assert.equal(await frame.locator('.ex-also [data-i18n-slot="answers"]').textContent(), expected, "typed alternatives use Japanese list separators");
+      }
+    }
     await page.evaluate(async () => { const path = "/src/lib/i18n.tsx"; (await import(path)).setLocalePref("en"); });
     await page.waitForTimeout(200);
     assert.doesNotMatch(await resultText.textContent() ?? "", /\[/, `${card.type}: result follows the language change`);

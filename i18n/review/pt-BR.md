@@ -56,3 +56,5 @@ A exclusão de uma pasta de tipos remove também suas subpastas; os tipos dentro
 Os avisos de cards que deixaram de ser gerados foram conferidos em desktop e no shell de celular com um e dois cards, com e sem histórico, ao salvar tipos em coleção temporária. Nenhuma exclusão foi confirmada. A concordância da contagem de revisões foi corrigida; os testes de limpeza verificam a preservação ao salvar e a remoção do histórico ao excluir.
 
 O aviso de exclusão de página compartilhada foi ajustado para funcionar com uma ou várias páginas. O diálogo com uma página interna foi conferido no desktop com compartilhamento simulado, sem confirmar a exclusão; a consequência no fluxo real permanece para revisão.
+
+No Market, o botão de atualização, o avaliador “script + IA”, o aviso de autores ocultos e o resumo de items e tipos foram conferidos em desktop e celular com catálogo e instalação simulados, incluindo contagens de um e dois. A descrição da área de plugins e o acesso à opção de denúncia no menu da página foram conferidos no desktop; nenhuma denúncia ou instalação real foi enviada.

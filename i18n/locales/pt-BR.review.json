@@ -255,30 +255,6 @@
     "review": true,
     "reason": "Conferir o rótulo curto “espaço criptografado” no cartão de plano."
   },
-  "market.action.updateToVersion": {
-    "review": true,
-    "reason": "Confirmar que o rótulo curto comunica a atualização para a versão indicada."
-  },
-  "market.toast.itemsAndTypesReport": {
-    "review": true,
-    "reason": "Conferir a leitura do resumo de items criados e atualizados junto da contagem formatada de tipos."
-  },
-  "market.grader.hybrid": {
-    "review": true,
-    "reason": "Conferir a consistência dos rótulos de avaliação por script e IA no cartão do Market."
-  },
-  "market.shelf.pluginsSub": {
-    "review": true,
-    "reason": "Confirmar se “extensões isoladas” comunica o isolamento dos plugins no contexto da interface."
-  },
-  "market.footer.hiddenAuthors": {
-    "review": true,
-    "reason": "Verificar a concordância e a leitura do link interpolado de reexibição de autores."
-  },
-  "market.footer.ageRating": {
-    "review": true,
-    "reason": "Conferir a clareza da classificação 13+ e do caminho de denúncia."
-  },
   "market.paid.fineCreator": {
     "review": true,
     "reason": "Conferir no fluxo de compra a informação de preço antes de impostos e disponibilidade no Canadá e nos Estados Unidos."

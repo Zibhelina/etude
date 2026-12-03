@@ -362,5 +362,17 @@
   "time.interval.years": {
     "review": true,
     "reason": "Conferir se os rótulos de anos por extenso cabem nas tabelas e nos botões de agendamento."
+  },
+  "agent.permission.externalNote": {
+    "review": true,
+    "reason": "Conferir se a distinção entre decisões do assistente e solicitações mostradas à pessoa está clara."
+  },
+  "agent.permission.allow.desc": {
+    "review": true,
+    "reason": "Revisar o aviso de que o modo Permitir tudo não solicita aprovações."
+  },
+  "agent.composer.steerTip": {
+    "review": true,
+    "reason": "Confirmar o termo “Orientar” e o momento em que a mensagem é lida no fluxo do assistente."
   }
 }

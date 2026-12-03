@@ -492,7 +492,7 @@ These work on every command, before or after the command words.
   - [`account credits`](#account-credits) Show your Etude AI credit balance, or create a checkout link to buy a prepaid credit pack (10k or 50k credits).
   - [`account billing`](#account-billing) A link to manage the Sync subscription (cancel, card, invoices).
   - [`account market`](#account-market) Paid decks on the server's Market, with price and whether you own them.
-  - [`account buy`](#account-buy) A checkout link for a paid deck. Open it in a browser.
+  - [`account buy`](#account-buy) A checkout link for a paid deck. Open it in a browser. A creator's deck is sold only to buyers with a billing address in the server's countries (`marketRules.buyerCountries` in `account status`, Canada and the US by default); a payment from anywhere else is refunded and gives no deck.
   - [`account library`](#account-library) Decks you bought, with the latest approved version and whether it's installed here (with Sync, not when its items were deleted: install it again). Decks that were refunded or disputed are listed apart and leave this collection: their items, cards, history, card types and media.
   - [`account install`](#account-install) Install or update a purchased deck in this collection.
   - [`account creator`](#account-creator) Your seller profile on the paid Market, or null.
@@ -7128,7 +7128,7 @@ Output: { entries: [{ id, name, price, currency, listing, owned, installed }] }
 
 <a id="account-buy"></a>
 
-A checkout link for a paid deck. Open it in a browser.
+A checkout link for a paid deck. Open it in a browser. A creator's deck is sold only to buyers with a billing address in the server's countries (`marketRules.buyerCountries` in `account status`, Canada and the US by default); a payment from anywhere else is refunded and gives no deck.
 
 ```
 etude account buy <listing>

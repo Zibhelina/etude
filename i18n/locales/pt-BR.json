@@ -1718,10 +1718,10 @@
   "stats.chart.gaugeAria": "Recordação agora: {recall}%, meta: {target}%",
   "stats.chart.targetBarAria": "{recall}% lembrados agora, meta: {target}%",
   "stats.heatmap.aria": {
-    "zero": "Respostas por dia nas últimas semanas ({weeks}): {total} em {days} dias",
-    "one": "Respostas por dia nas últimas semanas ({weeks}): {total} em {days} dia",
-    "many": "Respostas por dia nas últimas semanas ({weeks}): {total} em {days} dias",
-    "other": "Respostas por dia nas últimas semanas ({weeks}): {total} em {days} dias"
+    "zero": "Respostas por dia nas últimas {weeks} semanas: {total} em {days} dias",
+    "one": "Respostas por dia nas últimas {weeks} semanas: {total} em {days} dia",
+    "many": "Respostas por dia nas últimas {weeks} semanas: {total} em {days} dias",
+    "other": "Respostas por dia nas últimas {weeks} semanas: {total} em {days} dias"
   },
   "stats.heatmap.noStudy": "sem estudo",
   "stats.heatmap.less": "menos",

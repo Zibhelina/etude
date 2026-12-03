@@ -165,7 +165,7 @@
   },
   "stats.heatmap.aria": {
     "review": true,
-    "reason": "Conferir a leitura do resumo acessível de semanas, respostas e dias com leitor de tela."
+    "reason": "Texto e plurais foram conferidos no DOM com dados reais de exemplo em desktop e celular; falta a conferência com leitor de tela."
   },
   "stats.unstudied.learnFirst": {
     "review": true,

@@ -277,6 +277,14 @@ describe("i18n catalog integrity", () => {
     }
   });
 
+  it("formats the Portuguese heatmap summary with a natural week count and day plurals", () => {
+    const pt = readJson<MessageCatalog>(join(LOCALES_DIR, "pt-BR.json"));
+    const translate = createTranslator({ locale: "pt-BR", catalog: pt, fallbackCatalog: en });
+    assert.equal(translate("stats.heatmap.aria", { weeks: "26", total: "0", count: 0, days: "0" }), "Respostas por dia nas últimas 26 semanas: 0 em 0 dias");
+    assert.equal(translate("stats.heatmap.aria", { weeks: "26", total: "1", count: 1, days: "1" }), "Respostas por dia nas últimas 26 semanas: 1 em 1 dia");
+    assert.equal(translate("stats.heatmap.aria", { weeks: "16", total: "12", count: 4, days: "4" }), "Respostas por dia nas últimas 16 semanas: 12 em 4 dias");
+  });
+
   it("formats month and year intervals with locale-specific plurals", () => {
     const pt = readJson<MessageCatalog>(join(LOCALES_DIR, "pt-BR.json"));
     const english = createTranslator({ locale: "en", catalog: en });

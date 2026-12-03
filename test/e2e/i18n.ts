@@ -59,6 +59,44 @@ try {
   assert.ok(pluginText.includes("Pomodoro"));
   assert.ok(!pluginText.includes("A focus timer that floats over every screen"), "bundled example description is localized");
   assert.ok(!pluginText.includes("Show a floating panel over Etude"), "plugin permission description is localized");
+  const reportTypes = await page.evaluate(async () => {
+    const path = "/src/lib/api.ts";
+    return (await import(path)).api.types();
+  });
+  const typed = reportTypes.find((type: any) => type.id === "typed");
+  assert.ok(typed, "built-in typed type exists in the fixture");
+  typed.name = "My typed card";
+  typed.edited = true;
+  await page.route("**/api/types", (route: any) => route.fulfill({ status: 200, json: reportTypes }));
+  await page.route("**/api/cleanup", (route: any) => route.fulfill({ status: 200, json: {
+    leftover: { cards: 4, reviewed: 0, reviews: 0, faces: [
+      { type: "basic", typeName: "Basic", face: "old", cards: 1, reviews: 0 },
+      { type: "typed", typeName: "My typed card", face: "old", cards: 1, reviews: 0 },
+      { type: "custom", typeName: "My own type", face: "old", cards: 1, reviews: 0 },
+      { type: "basic", typeName: "Stale custom name", face: "older", cards: 1, reviews: 0 },
+    ] }, media: { count: 0, bytes: 0, files: [] },
+  } }));
+  await page.evaluate(async () => { const path = "/src/lib/i18n.tsx"; (await import(path)).setLocalePref("en"); });
+  await page.waitForTimeout(100);
+  await page.evaluate(async () => { const path = "/src/lib/i18n.tsx"; (await import(path)).setLocalePref("en-XA"); });
+  const cleanup = page.locator("#cleanup");
+  const checkLabel = await page.evaluate(async () => { const path = "/src/lib/i18n.tsx"; return (await import(path)).t("settings.cleanup.checkNow"); });
+  await cleanup.getByRole("button", { name: checkLabel }).click();
+  const translatedType = await page.evaluate(async () => { const path = "/src/lib/i18n.tsx"; return (await import(path)).t("editor.builtinType.basic.name"); });
+  await cleanup.getByText(translatedType, { exact: true }).waitFor();
+  for (const custom of ["My typed card", "My own type", "Stale custom name"]) assert.ok(await cleanup.getByText(custom, { exact: true }).count(), `${custom} remains unchanged`);
+  const deleteLabel = await page.evaluate(async () => { const path = "/src/lib/i18n.tsx"; return (await import(path)).t("settings.common.delete"); });
+  await cleanup.locator("li").filter({ hasText: translatedType }).getByRole("button", { name: deleteLabel }).click();
+  const confirmation = page.getByRole("alertdialog");
+  assert.ok((await confirmation.innerText()).includes(translatedType), "confirmation uses the localized type name");
+  const cancelLabel = await page.evaluate(async () => { const path = "/src/lib/i18n.tsx"; return (await import(path)).t("settings.common.cancel"); });
+  await confirmation.getByRole("button", { name: cancelLabel }).click();
+  await page.evaluate(async () => { const path = "/src/lib/i18n.tsx"; (await import(path)).setLocalePref("en"); });
+  await cleanup.getByText("Basic", { exact: true }).waitFor();
+  await page.evaluate(async () => { const path = "/src/lib/i18n.tsx"; (await import(path)).setLocalePref("en-XA"); });
+  await cleanup.getByText(translatedType, { exact: true }).waitFor();
+  await page.unroute("**/api/types");
+  await page.unroute("**/api/cleanup");
   const mappedError = await page.evaluate(async () => {
     const modulePath = "/src/lib/i18n.tsx";
     const i18n = await import(modulePath);

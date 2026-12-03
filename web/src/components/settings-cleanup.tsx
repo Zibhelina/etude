@@ -9,6 +9,7 @@ import { navigate } from "@/lib/router";
 import { serverless } from "@/lib/native";
 import { Block, Section } from "@/components/settings-ui";
 import { fmtFixed, fmtNumber, useI18n } from "@/lib/i18n";
+import { useReportTypeLabel } from "@/lib/report-type-label";
 
 const size = (n: number) => (n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${fmtFixed(n / 1024, 0)} KB` : `${fmtFixed(n / 1024 / 1024, 1)} MB`);
 
@@ -17,6 +18,7 @@ type CardTarget = { type?: string; face?: string; label?: string; cards: number;
 
 export function CleanupSection() {
   const { t } = useI18n();
+  const typeLabel = useReportTypeLabel();
   const [report, setReport] = useState<CleanupReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<{ cards: CardTarget } | { media: true } | null>(null);
@@ -83,12 +85,13 @@ export function CleanupSection() {
         {left && (left.cards ? (
           <ul className="flex flex-col divide-y rounded-lg border text-sm">
             {left.faces.map((f) => {
+              const name = typeLabel(f.type, f.typeName);
               const cardsText = t("settings.cleanup.countCards", { count: f.cards, n: fmtNumber(f.cards) });
               const reviewsText = f.reviews ? t("settings.cleanup.countReviews", { count: f.reviews, n: fmtNumber(f.reviews) }) : "";
               return (
                 <li key={`${f.type}/${f.face}`} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2">
                   <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
-                    <span>{f.typeName}</span>
+                    <span>{name}</span>
                     <span className="font-mono text-xs text-muted-foreground">{f.face}</span>
                     <span className="tabular text-muted-foreground">
                       {f.reviews ? t("settings.cleanup.faceMetaWithReviews", { cards: cardsText, reviews: reviewsText }) : t("settings.cleanup.faceMeta", { cards: cardsText })}
@@ -97,7 +100,7 @@ export function CleanupSection() {
                   <div className="flex gap-1.5">
                     <Button variant="ghost" size="sm" className="h-8" onClick={() => navigate(`/browse?q=${encodeURIComponent(`is:leftover type:${f.type} face:${f.face}`)}`)}>{t("settings.cleanup.view")}</Button>
                     {left.faces.length > 1 && (
-                      <Button variant="ghost" size="sm" className="h-8" disabled={busy} onClick={() => setConfirm({ cards: { type: f.type, face: f.face, label: `${f.typeName}, ${f.face}`, cards: f.cards, reviews: f.reviews } })}>{t("settings.common.delete")}</Button>
+                      <Button variant="ghost" size="sm" className="h-8" disabled={busy} onClick={() => setConfirm({ cards: { type: f.type, face: f.face, label: `${name}, ${f.face}`, cards: f.cards, reviews: f.reviews } })}>{t("settings.common.delete")}</Button>
                     )}
                   </div>
                 </li>

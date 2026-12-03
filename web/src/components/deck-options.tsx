@@ -9,6 +9,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { fmtDateTime, fmtFixed, fmtList, fmtNumber, fmtPercent, t as tr, useI18n } from "@/lib/i18n";
+import { useReportTypeLabel } from "@/lib/report-type-label";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -62,7 +63,8 @@ export function formatDeadline(iso: string): string {
 }
 
 export function DeckOptions({ deck, decks, presets, onChanged }: { deck: DeckFull; decks: DeckNode[]; presets: Preset[]; onChanged(): Promise<void> | void }) {
-  const { t, fmtNumber: fn } = useI18n();
+  const { t, locale, fmtNumber: fn } = useI18n();
+  const typeLabel = useReportTypeLabel();
   const [draft, setDraft] = useState<Partial<PresetConfig>>({});
   const [busy, setBusy] = useState(false);
   const [resched, setResched] = useState<{ decks: string[]; cards: number | null } | null>(null);
@@ -248,7 +250,7 @@ export function DeckOptions({ deck, decks, presets, onChanged }: { deck: DeckFul
         source={source("newPerFace", (c) => c.newPerFace?.[f.face] !== undefined)}
         dirty={"newPerFace" in draft && !same((draft.newPerFace ?? {})[f.face], deck.resolved.newPerFace?.[f.face])}
         help={rich(
-          t("decks.options.faceRowHelp", { types: f.types.map((tp) => tp.name).join(", "), n: fn(f.new), view: "\0" }),
+          t("decks.options.faceRowHelp", { types: locale === "en" ? f.types.map((tp) => tp.name).join(", ") : fmtList(f.types.map((tp) => typeLabel(tp.id, tp.name))), n: fn(f.new), view: "\0" }),
           <a href={browse} target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-foreground">{t("decks.options.viewLink")}</a>,
         )}
         onReset={own ? () => {

@@ -11,10 +11,6 @@
     "review": true,
     "reason": "A forma curta omite “última” para caber; confirmar se o contexto deixa claro que desfaz a avaliação mais recente."
   },
-  "study.watch.doneTitle": {
-    "review": true,
-    "reason": "Confirmar “tour” para o encerramento da apresentação demonstrativa."
-  },
   "study.done.nextCardBack": {
     "review": true,
     "reason": "A frase foi conferida em desktop e celular com intervalo de um ano simulado; verificar também os demais valores em sessões reais."

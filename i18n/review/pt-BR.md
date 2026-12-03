@@ -46,3 +46,5 @@ Os avisos de exclusão de tipos de card foram conferidos em inglês e português
 O indicador semanal mantém as letras curtas na tela, mas expõe os nomes completos dos dias na árvore de acessibilidade, junto do estado estudado e de hoje. A árvore foi conferida em inglês e português com dados simulados; ainda falta uma conferência com leitor de tela.
 
 Na apresentação dos planos da loja, `sync.plan.storeEntryDescription` e `sync.plans.tier.basic.feature1` afirmam que a coleção usa criptografia de ponta a ponta sem mencionar a senha. Porém, o fluxo pode iniciar sem senha, com a chave mantida pelo servidor; a senha torna a coleção protegida de ponta a ponta. O comportamento é descrito em `settings-sync.tsx` e exercitado por `test/sync-without-password.test.ts`. Os dois textos permanecem marcados para revisão do original e da tradução antes da liberação.
+
+Na tela de conclusão da apresentação, “Essa foi a apresentação” substitui “Esse foi o tour”. A tela de celular foi conferida com um card em coleção temporária; o botão de assistir novamente foi alargado para conter o texto.

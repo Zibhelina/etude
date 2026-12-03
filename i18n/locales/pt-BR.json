@@ -238,7 +238,7 @@
   "study.watch.nextCardTitle": "Próximo card ({key})",
   "study.watch.emptyTitle": "Nada para ver",
   "study.watch.emptyDescription": "Este deck ainda não tem cards.",
-  "study.watch.doneTitle": "Esse foi o tour",
+  "study.watch.doneTitle": "Essa foi a apresentação",
   "study.watch.doneDescription": {
     "zero": "{n} cards, um de cada tipo. Assistir não agenda revisões; crie seu próprio deck ou importe um para estudar de verdade.",
     "one": "{n} card, um de cada tipo. Assistir não agenda revisões; crie seu próprio deck ou importe um para estudar de verdade.",

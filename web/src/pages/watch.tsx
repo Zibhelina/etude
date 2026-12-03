@@ -348,7 +348,7 @@ export function WatchPage({ scope, title }: { scope: Scope; title: string }) {
           <h2 className="st-serif text-4xl font-semibold tracking-tight sm:text-[2.9rem]">{t("study.watch.doneTitle")}</h2>
           <p className="max-w-sm text-muted-foreground">{t("study.watch.doneDescription", { count: total, n: fmtNumber(total) })}</p>
           <div className="mt-5 flex flex-wrap justify-center gap-3">
-            <button className="st-sec" onClick={() => load(0)}><RotateCcw className="size-4" />{t("study.watch.watchAgain")}</button>
+            <button className="st-sec !max-w-full !flex-none" onClick={() => load(0)}><RotateCcw className="size-4" />{t("study.watch.watchAgain")}</button>
             <button className="st-pri" onClick={() => navigate("/")}>{t("study.backToLibrary")}</button>
           </div>
         </div>

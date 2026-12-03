@@ -306,5 +306,17 @@
   "market.grader.hybrid": {
     "review": true,
     "reason": "Conferir a consistência dos rótulos de avaliação por script e IA no cartão do Market."
+  },
+  "market.shelf.pluginsSub": {
+    "review": true,
+    "reason": "Confirmar se “extensões isoladas” comunica o isolamento dos plugins no contexto da interface."
+  },
+  "market.footer.hiddenAuthors": {
+    "review": true,
+    "reason": "Verificar a concordância e a leitura do link interpolado de reexibição de autores."
+  },
+  "market.footer.ageRating": {
+    "review": true,
+    "reason": "Conferir a clareza da classificação 13+ e do caminho de denúncia."
   }
 }

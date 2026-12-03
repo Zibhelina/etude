@@ -3434,5 +3434,230 @@
     "other": "{tokens} tokens"
   },
   "agent.context.afterFirstReply": "Aparece após a primeira resposta.",
-  "agent.session.heading": "Sessão"
+  "agent.session.heading": "Sessão",
+  "agent.session.started": "Iniciada",
+  "agent.session.workingTime": "Tempo de trabalho",
+  "agent.session.repliesTools": "Respostas · ferramentas",
+  "agent.session.answeredBy": "Respondido por",
+  "agent.session.nothingSent": "Nada enviado ainda.",
+  "agent.session.renameChat": "Renomear chat",
+  "agent.session.deleteChat": "Excluir chat",
+  "agent.session.aiSettings": "Configurações de IA",
+  "agent.thought.forSeconds": {
+    "zero": "Pensou por {seconds} s",
+    "one": "Pensou por {seconds} s",
+    "many": "Pensou por {seconds} s",
+    "other": "Pensou por {seconds} s"
+  },
+  "agent.thought.forMinutesSeconds": "Pensou por {minutes} min {seconds} s",
+  "agent.thought.thinking": "Pensando",
+  "agent.thought.thought": "Pensamento",
+  "agent.rich.pictureAria": "Imagem",
+  "agent.rich.openNamedAria": "Abrir {name}",
+  "agent.rich.openPictureAria": "Abrir imagem",
+  "agent.rich.missingFile": "não está mais lá",
+  "agent.rich.pauseAria": "Pausar",
+  "agent.rich.playAria": "Reproduzir",
+  "agent.rich.positionAria": "Posição",
+  "agent.rich.speedAria": "Velocidade",
+  "agent.rich.widgetTitle": "Widget",
+  "agent.rich.cardTitle": "Card",
+  "agent.rich.pendingChart": "Desenhando um gráfico…",
+  "agent.rich.pendingNote": "Organizando…",
+  "agent.rich.pendingFile": "Buscando…",
+  "agent.rich.pendingWidget": "Criando um widget…",
+  "agent.rich.chartTotal": "total",
+  "agent.rich.chartAria": "Gráfico",
+  "agent.rich.chartValue": "Valor",
+  "agent.rich.chartToggleSeriesTitle": "Clique para alternar a série",
+  "agent.rich.chartSeriesFallback": "Série {n}",
+  "agent.rich.openedLeft": "Aberto à esquerda · abrir novamente",
+  "agent.rich.openedTop": "Aberto acima · abrir novamente",
+  "agent.rich.openedBottom": "Aberto abaixo · abrir novamente",
+  "agent.rich.openedRight": "Aberto à direita · abrir novamente",
+  "agent.rich.sourcesHeading": "Fontes",
+  "agent.bgTasks.running": "Executando em segundo plano",
+  "agent.bgTasks.count": {
+    "zero": "{n} processos em segundo plano",
+    "one": "{n} processo em segundo plano",
+    "many": "{n} processos em segundo plano",
+    "other": "{n} processos em segundo plano"
+  },
+  "agent.bgTasks.subagent": "Subagente",
+  "agent.empty.noDecks": "Ainda não há decks. Envie um arquivo e criarei seu primeiro deck.",
+  "agent.empty.cardsCount": {
+    "zero": "{n} cards",
+    "one": "{n} card",
+    "many": "{n} cards",
+    "other": "{n} cards"
+  },
+  "agent.empty.dueWaiting": {
+    "zero": "aguardando: {cards}",
+    "one": "aguardando: {cards}",
+    "many": "aguardando: {cards}",
+    "other": "aguardando: {cards}"
+  },
+  "agent.empty.dueWaitingFrom": {
+    "zero": "aguardando: {cards}, a maioria de {deck}",
+    "one": "aguardando: {cards}, a maioria de {deck}",
+    "many": "aguardando: {cards}, a maioria de {deck}",
+    "other": "aguardando: {cards}, a maioria de {deck}"
+  },
+  "agent.empty.allDone": "Tudo concluído por hoje.",
+  "agent.empty.titleMake": "O que vamos criar?",
+  "agent.empty.titlePractice": "O que vamos praticar?",
+  "agent.empty.idea.planDue": {
+    "zero": "Planejar meus cards a revisar",
+    "one": "Planejar meu card a revisar",
+    "many": "Planejar meus cards a revisar",
+    "other": "Planejar meus cards a revisar"
+  },
+  "agent.empty.idea.planDuePrompt": "Planeje minha revisão de hoje. O que está para revisar e por onde devo começar?",
+  "agent.empty.idea.quizMe": "Faça um quiz sobre {deck}",
+  "agent.empty.idea.quizMePrompt": "Faça um quiz sobre {deck}: escolha alguns cards que continuo errando e pergunte um de cada vez.",
+  "agent.empty.idea.makeDeckFromFile": "Criar um deck a partir de um arquivo",
+  "agent.empty.idea.organizeDecks": "Organizar meus decks",
+  "agent.empty.idea.makeCardType": "Criar um tipo de card",
+  "agent.empty.idea.makeCardTypePrompt": "Ajude-me a criar um novo tipo de card.",
+  "agent.undo.done": "Alterações desfeitas",
+  "agent.undo.failed": "Não foi possível desfazer",
+  "agent.undo.summary": "Desfazer: {summary}",
+  "agent.undo.theseChanges": "Desfazer alterações",
+  "agent.undo.undone": "Desfeito",
+  "agent.undo.undoneWithList": "Desfeito: {list}",
+  "agent.undo.andMore": {
+    "zero": "{items} e mais {n}",
+    "one": "{items} e mais {n}",
+    "many": "{items} e mais {n}",
+    "other": "{items} e mais {n}"
+  },
+  "agent.undo.group.created.deck": {
+    "zero": "criação de {n} decks",
+    "one": "criação de {n} deck",
+    "many": "criação de {n} decks",
+    "other": "criação de {n} decks"
+  },
+  "agent.undo.group.deleted.deck": {
+    "zero": "exclusão de {n} decks",
+    "one": "exclusão de {n} deck",
+    "many": "exclusão de {n} decks",
+    "other": "exclusão de {n} decks"
+  },
+  "agent.undo.group.moved.deck": {
+    "zero": "movimentação de {n} decks",
+    "one": "movimentação de {n} deck",
+    "many": "movimentação de {n} decks",
+    "other": "movimentação de {n} decks"
+  },
+  "agent.undo.group.renamed.deck": {
+    "zero": "renomeação de {n} decks",
+    "one": "renomeação de {n} deck",
+    "many": "renomeação de {n} decks",
+    "other": "renomeação de {n} decks"
+  },
+  "agent.undo.group.archived.deck": {
+    "zero": "arquivamento de {n} decks",
+    "one": "arquivamento de {n} deck",
+    "many": "arquivamento de {n} decks",
+    "other": "arquivamento de {n} decks"
+  },
+  "agent.undo.group.installed.deck": {
+    "zero": "instalação de {n} decks",
+    "one": "instalação de {n} deck",
+    "many": "instalação de {n} decks",
+    "other": "instalação de {n} decks"
+  },
+  "agent.undo.group.created.type": {
+    "zero": "criação de {n} tipos",
+    "one": "criação de {n} tipo",
+    "many": "criação de {n} tipos",
+    "other": "criação de {n} tipos"
+  },
+  "agent.undo.group.deleted.type": {
+    "zero": "exclusão de {n} tipos",
+    "one": "exclusão de {n} tipo",
+    "many": "exclusão de {n} tipos",
+    "other": "exclusão de {n} tipos"
+  },
+  "agent.undo.group.moved.type": {
+    "zero": "movimentação de {n} tipos",
+    "one": "movimentação de {n} tipo",
+    "many": "movimentação de {n} tipos",
+    "other": "movimentação de {n} tipos"
+  },
+  "agent.undo.group.renamed.type": {
+    "zero": "renomeação de {n} tipos",
+    "one": "renomeação de {n} tipo",
+    "many": "renomeação de {n} tipos",
+    "other": "renomeação de {n} tipos"
+  },
+  "agent.undo.group.archived.type": {
+    "zero": "arquivamento de {n} tipos",
+    "one": "arquivamento de {n} tipo",
+    "many": "arquivamento de {n} tipos",
+    "other": "arquivamento de {n} tipos"
+  },
+  "agent.undo.group.installed.type": {
+    "zero": "instalação de {n} tipos",
+    "one": "instalação de {n} tipo",
+    "many": "instalação de {n} tipos",
+    "other": "instalação de {n} tipos"
+  },
+  "agent.status.stopped": "Interrompido.",
+  "agent.status.cut": "O Etude reiniciou antes desta resposta terminar.",
+  "agent.status.lost": "O Etude não está respondendo. Aguardando seu retorno…",
+  "agent.status.working": "Trabalhando…",
+  "agent.status.thinking": "Pensando…",
+  "agent.work.workedSteps": {
+    "zero": "Trabalhou · {n} etapas",
+    "one": "Trabalhou · {n} etapa",
+    "many": "Trabalhou · {n} etapas",
+    "other": "Trabalhou · {n} etapas"
+  },
+  "agent.work.workedThoughts": {
+    "zero": "Trabalhou · {n} pensamentos",
+    "one": "Trabalhou · {n} pensamento",
+    "many": "Trabalhou · {n} pensamentos",
+    "other": "Trabalhou · {n} pensamentos"
+  },
+  "agent.work.workedThoughtsSeconds": {
+    "zero": "Trabalhou · {n} pensamentos · {seconds} s",
+    "one": "Trabalhou · {n} pensamento · {seconds} s",
+    "many": "Trabalhou · {n} pensamentos · {seconds} s",
+    "other": "Trabalhou · {n} pensamentos · {seconds} s"
+  },
+  "agent.tools.steps": {
+    "zero": "{n} etapas",
+    "one": "{n} etapa",
+    "many": "{n} etapas",
+    "other": "{n} etapas"
+  },
+  "agent.tools.failed": {
+    "zero": "falhas: {n}",
+    "one": "falhas: {n}",
+    "many": "falhas: {n}",
+    "other": "falhas: {n}"
+  },
+  "agent.tools.notRun": {
+    "zero": "não executadas: {n}",
+    "one": "não executadas: {n}",
+    "many": "não executadas: {n}",
+    "other": "não executadas: {n}"
+  },
+  "agent.tool.verb.planned": "Planejou",
+  "agent.tool.verb.reading": "Lendo",
+  "agent.tool.verb.read": "Leu",
+  "agent.tool.verb.couldNotRead": "Não conseguiu ler",
+  "agent.tool.verb.lookingAt": "Examinando",
+  "agent.tool.verb.couldNotSee": "Não conseguiu ver",
+  "agent.tool.verb.lookedAt": "Examinou",
+  "agent.tool.verb.running": "Executando",
+  "agent.tool.verb.notRun": "Não executado:",
+  "agent.tool.verb.failed": "Falhou:",
+  "agent.tool.verb.ran": "Executou",
+  "agent.tool.label.yourScreen": "sua tela",
+  "agent.tool.label.commands": "comandos",
+  "agent.nav.openedToast": "Aberto: {name}",
+  "agent.nav.closeChat": "Fechar chat",
+  "agent.nav.verb.opened": "Abriu"
 }

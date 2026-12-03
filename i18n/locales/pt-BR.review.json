@@ -374,5 +374,17 @@
   "agent.composer.steerTip": {
     "review": true,
     "reason": "Confirmar o termo “Orientar” e o momento em que a mensagem é lida no fluxo do assistente."
+  },
+  "agent.session.repliesTools": {
+    "review": true,
+    "reason": "O rótulo curto omite “chamadas de”; verificar se a contagem de ferramentas fica clara."
+  },
+  "agent.undo.group.created.deck": {
+    "review": true,
+    "reason": "Conferir o encaixe das expressões nominais nos resumos de alterações que podem ser desfeitas."
+  },
+  "agent.empty.dueWaitingFrom": {
+    "review": true,
+    "reason": "Conferir a leitura da contagem interpolada e do deck de origem na tela inicial do chat."
   }
 }

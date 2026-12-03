@@ -275,10 +275,6 @@
     "review": true,
     "reason": "Verificar se a descrição da autoavaliação dos cards de desenho está clara."
   },
-  "settings.ai.field.apiKeyVarEmptyHint": {
-    "review": true,
-    "reason": "Confirmar a explicação do cabeçalho Authorization quando não há variável de chave."
-  },
   "settings.data.backup.description": {
     "review": true,
     "reason": "O backup inclui banco e mídia, sem as chaves de API; também está disponível nos apps móveis. O original menciona apenas navegador e permanece sinalizado."
@@ -303,10 +299,6 @@
     "review": true,
     "reason": "Verificar a terminologia de ambiente de execução e a preservação de ACP, stdin e stdout."
   },
-  "settings.shortcuts.study.buryNote": {
-    "review": true,
-    "reason": "Conferir “note atual” e o próximo dia de estudo no atalho que oculta cards relacionados."
-  },
   "settings.agents.effort.low": {
     "review": true,
     "reason": "Verificar a clareza da descrição do nível baixo de esforço de raciocínio."
@@ -319,17 +311,13 @@
     "review": true,
     "reason": "O filtro remove alguns padrões, mas nomes de arquivo e texto sem aspas podem permanecer; o português informa essa limitação. Revisar a garantia absoluta no original."
   },
-  "settings.desktop.mcp.readOnlyHint": {
-    "review": true,
-    "reason": "Conferir a preservação de --read-only e mcp na ajuda para agentes."
-  },
   "settings.shortcuts.vim.description": {
     "review": true,
     "reason": "Revisar a terminologia dos modos do Vim e as marcações de teclas."
   },
   "settings.ai.keys.descriptionLocal": {
     "review": true,
-    "reason": "Conferir o caminho da chave, as permissões e o comando que lê de stdin."
+    "reason": "O caminho depende de ETUDE_HOME; o português identifica ~/.etude/.env como padrão. O arquivo usa modo 0600 e o comando lê de stdin; revisar o caminho no original."
   },
   "settings.ai.endpoints.note": {
     "review": true,
@@ -341,15 +329,19 @@
   },
   "settings.appearance.editor.cssNote": {
     "review": true,
-    "reason": "Conferir os avisos de remoção de referências remotas em CSS e preservação de URLs data:."
+    "reason": "O filtro remove todo @import, não só os remotos; o português esclarece isso e mantém URLs data:. Revisar a redação original."
   },
   "settings.data.descriptionServerless": {
     "review": true,
     "reason": "A tela também aparece nos apps móveis; o português trata de dados locais do Etude. Revisar a referência exclusiva ao navegador no original."
   },
+  "settings.data.export.descriptionServerless": {
+    "review": true,
+    "reason": "O pacote exclui items de decks pagos do Market, além de histórico e agendamento. O português informa a exceção; revisar a afirmação “every item” no original."
+  },
   "settings.data.export.descriptionLocal": {
     "review": true,
-    "reason": "Conferir que o pacote exclui histórico e agendamento e a referência às notes de etiquetas."
+    "reason": "O pacote exclui items de decks pagos do Market, além de histórico e agendamento. O português informa a exceção; revisar a afirmação “every item” no original."
   },
   "settings.onboarding.classic_flashcards_you_flip_746b10": {
     "review": true,

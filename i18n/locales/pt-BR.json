@@ -4421,7 +4421,7 @@
   "settings.ai.keys.usedBy.verdictsAndFeedback": "resultados e feedback",
   "settings.ai.keys.usedBy.drawings": "desenhos",
   "settings.ai.keys.descriptionDevice": "Armazenadas somente neste aparelho, no armazenamento privado do app. O Etude nunca mostra uma chave novamente depois que você a salva.",
-  "settings.ai.keys.descriptionLocal": "Salvas em <c1>~/.etude/.env</c1>, legíveis somente por você e usadas imediatamente. O Etude nunca mostra uma chave novamente depois que você a salva. Em um terminal: <c2>etude settings key set NAME</c2> lê a chave de stdin.",
+  "settings.ai.keys.descriptionLocal": "Salvas no arquivo de chaves local, por padrão <c1>~/.etude/.env</c1>, legíveis somente por você e usadas imediatamente. O Etude nunca mostra uma chave novamente depois que você a salva. Em um terminal: <c2>etude settings key set NAME</c2> lê a chave de stdin.",
   "settings.ai.keys.statusMissing": "ausente",
   "settings.ai.keys.savedOnDevice": "{name} salva neste aparelho",
   "settings.ai.keys.saved": "{name} salva",
@@ -4505,7 +4505,7 @@
   "settings.appearance.editor.liveHelp": "A página inteira mostra suas alterações enquanto você as faz. O esquema define como o navegador desenha barras de rolagem e controles de formulário.",
   "settings.appearance.editor.liveHelpBasedOn": "Baseado em {base}. A página inteira mostra suas alterações enquanto você as faz. O esquema define como o navegador desenha barras de rolagem e controles de formulário.",
   "settings.appearance.editor.cssPlaceholder": "/* Rules for the app around the cards. Theme variables work here. */\n.prose-etude { font-size: 1.05rem; }",
-  "settings.appearance.editor.cssNote": "Aplica-se ao app, não ao interior dos cards (os cards recebem as variáveis). <c1>@import</c1> e <c2>url()</c2> apontando para outros sites são removidos; URLs <c3>data:</c3> são permitidas.",
+  "settings.appearance.editor.cssNote": "Aplica-se ao app, não ao interior dos cards (os cards recebem as variáveis). Todo <c1>@import</c1> é removido, assim como <c2>url()</c2> apontando para outros sites; URLs <c3>data:</c3> são permitidas.",
   "settings.appearance.editor.fixOne": "Corrigir {label}",
   "settings.appearance.editor.fixMany": {
     "zero": "Corrigir {n} valores",
@@ -4571,8 +4571,8 @@
     "many": " · {n} predefinições",
     "other": " · {n} predefinições"
   },
-  "settings.data.export.descriptionServerless": "Um pacote com todos os items, mais os decks, predefinições, tipos de card personalizados e notes de etiquetas que eles usam. Histórico de revisões e agendamento não estão nos pacotes; um backup os mantém.",
-  "settings.data.export.descriptionLocal": "Um pacote com todos os items, mais os decks, predefinições, tipos de card personalizados e notes de etiquetas que eles usam. Histórico de revisões e agendamento não estão nos pacotes; faça backup do arquivo do banco de dados para mantê-los.",
+  "settings.data.export.descriptionServerless": "Um pacote com os items exportáveis, mais os decks, predefinições, tipos de card personalizados e notes de etiquetas que eles usam. Items de decks pagos do Market ficam de fora. Histórico de revisões e agendamento não estão nos pacotes; um backup os mantém.",
+  "settings.data.export.descriptionLocal": "Um pacote com os items exportáveis, mais os decks, predefinições, tipos de card personalizados e notes de etiquetas que eles usam. Items de decks pagos do Market ficam de fora. Histórico de revisões e agendamento não estão nos pacotes; faça backup do arquivo do banco de dados para mantê-los.",
   "settings.data.backup.restoreTitle": "Restaurar {name}?",
   "settings.plugins.installedToast": "{name} instalado",
   "settings.plugins.installedToastDetail": "Abra pelo atalho {shortcut} ou pelo menu de clique direito.",

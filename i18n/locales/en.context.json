@@ -287,68 +287,55 @@
   },
   "card.draw.pen": {
     "description": "Accessible label for the pen tool and drawing toolbar on a Draw card.",
-    "kind": "aria",
-    "maxChars": 16
+    "kind": "aria"
   },
   "card.draw.penTitle": {
     "description": "Tooltip for the pen tool button on a Draw card. Keep the keyboard shortcut (P) unchanged.",
-    "kind": "tooltip",
-    "maxChars": 20
+    "kind": "tooltip"
   },
   "card.draw.eraser": {
     "description": "Accessible label for the eraser tool button on a Draw card.",
-    "kind": "aria",
-    "maxChars": 16
+    "kind": "aria"
   },
   "card.draw.eraserTitle": {
     "description": "Tooltip for the eraser tool button on a Draw card. Keep the keyboard shortcut (E) unchanged.",
-    "kind": "tooltip",
-    "maxChars": 20
+    "kind": "tooltip"
   },
   "card.draw.thin": {
     "description": "Tooltip and accessible label for the thin stroke width button on a Draw card.",
-    "kind": "tooltip",
-    "maxChars": 16
+    "kind": "tooltip"
   },
   "card.draw.medium": {
     "description": "Tooltip and accessible label for the medium stroke width button on a Draw card.",
-    "kind": "tooltip",
-    "maxChars": 16
+    "kind": "tooltip"
   },
   "card.draw.thick": {
     "description": "Tooltip and accessible label for the thick stroke width button on a Draw card.",
-    "kind": "tooltip",
-    "maxChars": 16
+    "kind": "tooltip"
   },
   "card.draw.undo": {
     "description": "Accessible label for the undo stroke button on a Draw card.",
-    "kind": "aria",
-    "maxChars": 16
+    "kind": "aria"
   },
   "card.draw.undoTitle": {
     "description": "Tooltip for the undo stroke button on a Draw card. Keep the keyboard shortcut (Ctrl+Z) unchanged.",
-    "kind": "tooltip",
-    "maxChars": 24
+    "kind": "tooltip"
   },
   "card.draw.redo": {
     "description": "Accessible label for the redo stroke button on a Draw card.",
-    "kind": "aria",
-    "maxChars": 16
+    "kind": "aria"
   },
   "card.draw.redoTitle": {
     "description": "Tooltip for the redo stroke button on a Draw card. Keep the keyboard shortcut (Ctrl+Shift+Z) unchanged.",
-    "kind": "tooltip",
-    "maxChars": 28
+    "kind": "tooltip"
   },
   "card.draw.clear": {
     "description": "Tooltip and accessible label for the clear canvas button on a Draw card.",
-    "kind": "tooltip",
-    "maxChars": 16
+    "kind": "tooltip"
   },
   "card.draw.color": {
     "description": "Tooltip and accessible label for each ink color swatch button on a Draw card.",
-    "kind": "tooltip",
-    "maxChars": 16
+    "kind": "tooltip"
   },
   "card.draw.hint": {
     "description": "Placeholder hint centered over an empty drawing canvas on a Draw card.",
@@ -402,23 +389,19 @@
   },
   "card.math.pen": {
     "description": "Tooltip and accessible label for the pen tool in the Math card scratchpad.",
-    "kind": "tooltip",
-    "maxChars": 16
+    "kind": "tooltip"
   },
   "card.math.eraser": {
     "description": "Tooltip and accessible label for the eraser tool in the Math card scratchpad.",
-    "kind": "tooltip",
-    "maxChars": 16
+    "kind": "tooltip"
   },
   "card.math.undo": {
     "description": "Tooltip and accessible label for the undo button in the Math card scratchpad.",
-    "kind": "tooltip",
-    "maxChars": 16
+    "kind": "tooltip"
   },
   "card.math.clear": {
     "description": "Tooltip and accessible label for the clear button in the Math card scratchpad.",
-    "kind": "tooltip",
-    "maxChars": 16
+    "kind": "tooltip"
   },
   "card.math.scratchpadHint": {
     "description": "Placeholder hint centered over the empty scratchpad canvas on a Math card.",
@@ -436,8 +419,7 @@
   },
   "card.math.howToType": {
     "description": "Tooltip and accessible label for the '?' help button beside the Math card answer input.",
-    "kind": "tooltip",
-    "maxChars": 28
+    "kind": "tooltip"
   },
   "card.math.helpIntro": {
     "description": "Introductory phrase before inline code examples showing accepted LaTeX and plain math syntax on a Math card.",
@@ -526,18 +508,15 @@
   },
   "card.occlusion.zoomOut": {
     "description": "Accessible label for the zoom-out (−) button on an Image Occlusion card.",
-    "kind": "aria",
-    "maxChars": 18
+    "kind": "aria"
   },
   "card.occlusion.fitImage": {
     "description": "Accessible label for the reset-zoom (100%) button on an Image Occlusion card.",
-    "kind": "aria",
-    "maxChars": 20
+    "kind": "aria"
   },
   "card.occlusion.zoomIn": {
     "description": "Accessible label for the zoom-in (+) button on an Image Occlusion card.",
-    "kind": "aria",
-    "maxChars": 18
+    "kind": "aria"
   },
   "card.occlusion.boxRemoved": {
     "description": "Notice shown on an Image Occlusion card whose occlusion box was deleted from the parent item.",
@@ -1022,13 +1001,11 @@
   },
   "study.action.more": {
     "description": "Accessible label and tooltip for overflow menu buttons in Study.",
-    "kind": "aria",
-    "maxChars": 16
+    "kind": "aria"
   },
   "study.action.close": {
     "description": "Accessible label for closing the mobile quick-actions popover in Study.",
-    "kind": "aria",
-    "maxChars": 16
+    "kind": "aria"
   },
   "study.action.buryCard": {
     "description": "Menu item to bury the current card until tomorrow.",
@@ -9470,8 +9447,7 @@
   },
   "sync.error.copyFailed": {
     "description": "Toast title when copying a recovery key or recovery codes to the clipboard fails.",
-    "kind": "toast",
-    "maxChars": 28
+    "kind": "toast"
   },
   "sync.error.clipboardBlocked": {
     "description": "Toast description explaining that clipboard write access was blocked by the browser.",
@@ -10399,8 +10375,7 @@
   },
   "sync.account.error.failed": {
     "description": "Generic error toast title when an account action fails.",
-    "kind": "toast",
-    "maxChars": 28
+    "kind": "toast"
   },
   "sync.account.error.readFailed": {
     "description": "Error banner in Settings -> Account when loading account status fails.",
@@ -10411,8 +10386,7 @@
   },
   "sync.account.toast.signedIn": {
     "description": "Success toast title shown after signing in to an Etude account.",
-    "kind": "toast",
-    "maxChars": 24
+    "kind": "toast"
   },
   "sync.account.toast.signedOutDevice": {
     "description": "Success toast title shown after signing out on the current device.",
@@ -10643,8 +10617,7 @@
   },
   "sync.account.passkeys.defaultName": {
     "description": "Fallback label assigned to a newly registered passkey when navigator.platform is empty.",
-    "kind": "label",
-    "maxChars": 20
+    "kind": "label"
   },
   "sync.account.passkeys.toastAdded": {
     "description": "Success toast title after registering a new passkey.",
@@ -12416,8 +12389,7 @@
   },
   "editor.folders.newFolderTitle": {
     "description": "Dialog title and button tooltip for creating a new card-type folder.",
-    "kind": "dialog",
-    "maxChars": 20
+    "kind": "dialog"
   },
   "editor.folders.newFolderTopHint": {
     "description": "Label above the inline new-folder input when no parent folder is selected.",

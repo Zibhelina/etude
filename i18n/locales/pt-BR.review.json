@@ -186,5 +186,17 @@
   "decks.options.saveToPreset": {
     "review": true,
     "reason": "Confirmar que o botão curto “Salvar predefinição” deixa claro que as alterações serão salvas na predefinição compartilhada."
+  },
+  "stats.duration.hoursMinutes": {
+    "review": true,
+    "reason": "O modelo com os dois placeholders já excede o maxChars nominal, como o original inglês; conferir a largura com durações formatadas reais."
+  },
+  "stats.heatmap.aria": {
+    "review": true,
+    "reason": "Conferir a leitura do resumo acessível de semanas, respostas e dias com leitor de tela."
+  },
+  "stats.unstudied.learnFirst": {
+    "review": true,
+    "reason": "O botão curto “Aprender {n}” inicia os primeiros cards; conferir se o contexto comunica isso."
   }
 }

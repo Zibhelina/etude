@@ -1616,5 +1616,210 @@
   "decks.options.newPresetDesc": "Começa com as configurações efetivas atuais deste deck. Este deck passa a usar a nova predefinição, e suas próprias alterações são movidas para ela.",
   "decks.options.renamePresetDesc": "Os decks continuam usando-a; apenas o nome muda.",
   "decks.options.presetNamePlaceholder": "Nome da predefinição",
-  "decks.options.presetIdLabel": "id: {id}"
+  "decks.options.presetIdLabel": "id: {id}",
+  "error.syncRequired": "O Sync não está ativo nesta conta. Seus dados locais permanecem intactos.",
+  "error.noSubscription": "O Sync não está ativo nesta conta.",
+  "error.alreadySubscribed": "O Sync já está ativo nesta conta.",
+  "error.notOwned": "Este deck não está na sua conta.",
+  "error.unauthorized": "Entre na sua conta para continuar.",
+  "error.forbidden": "Você não tem permissão para fazer isso.",
+  "error.notFound": "Não foi possível encontrar esse item.",
+  "error.conflict": "Isso foi alterado em outro lugar. Recarregue e tente novamente.",
+  "error.rateLimited": "Muitas solicitações. Aguarde um momento e tente novamente.",
+  "error.invalidCode": "Esse código não funcionou. Confira e tente novamente.",
+  "error.network": "Não foi possível acessar o servidor. Verifique sua conexão e tente novamente.",
+  "stats.title": "Estatísticas",
+  "stats.scope.aria": "Escopo",
+  "stats.scope.allDecks": "Todos os decks",
+  "stats.action.browse": "Explorar",
+  "stats.action.practice": "Praticar",
+  "stats.action.practiceCount": "Praticar {n}",
+  "stats.action.reviewCount": "Revisar {n}",
+  "stats.action.showAll": "Mostrar todos: {n}",
+  "stats.action.showFewer": "Mostrar menos",
+  "stats.day.today": "Hoje",
+  "stats.day.todayLower": "hoje",
+  "stats.day.tomorrow": "Amanhã",
+  "stats.day.tmrw": "Amanhã",
+  "stats.day.yesterdayLower": "ontem",
+  "stats.duration.underOneMin": "<1 min",
+  "stats.duration.zeroMin": "0 min",
+  "stats.duration.minutes": {
+    "zero": "{n} min",
+    "one": "{n} min",
+    "many": "{n} min",
+    "other": "{n} min"
+  },
+  "stats.duration.hoursMinutes": "{hours} h {minutes} min",
+  "stats.span.today": "hoje",
+  "stats.span.tomorrow": "amanhã",
+  "stats.span.days": {
+    "zero": "{n} dias",
+    "one": "{n} dia",
+    "many": "{n} dias",
+    "other": "{n} dias"
+  },
+  "stats.span.weeks": {
+    "zero": "{n} semanas",
+    "one": "{n} semana",
+    "many": "{n} semanas",
+    "other": "{n} semanas"
+  },
+  "stats.span.months": {
+    "zero": "{n} meses",
+    "one": "{n} mês",
+    "many": "{n} meses",
+    "other": "{n} meses"
+  },
+  "stats.count.answers": {
+    "zero": "{n} respostas",
+    "one": "{n} resposta",
+    "many": "{n} respostas",
+    "other": "{n} respostas"
+  },
+  "stats.count.cards": {
+    "zero": "{n} cards",
+    "one": "{n} card",
+    "many": "{n} cards",
+    "other": "{n} cards"
+  },
+  "stats.count.days": {
+    "zero": "{n} dias",
+    "one": "{n} dia",
+    "many": "{n} dias",
+    "other": "{n} dias"
+  },
+  "stats.count.decks": {
+    "zero": "{n} decks",
+    "one": "{n} deck",
+    "many": "{n} decks",
+    "other": "{n} decks"
+  },
+  "stats.count.dueCards": {
+    "zero": "{n} cards para revisar",
+    "one": "{n} card para revisar",
+    "many": "{n} cards para revisar",
+    "other": "{n} cards para revisar"
+  },
+  "stats.count.runs": {
+    "zero": "{n} rodadas",
+    "one": "{n} rodada",
+    "many": "{n} rodadas",
+    "other": "{n} rodadas"
+  },
+  "stats.count.words": {
+    "zero": "{n} palavras",
+    "one": "{n} palavra",
+    "many": "{n} palavras",
+    "other": "{n} palavras"
+  },
+  "stats.chart.target": "meta",
+  "stats.chart.gaugeAria": "Recordação agora: {recall}%, meta: {target}%",
+  "stats.chart.targetBarAria": "{recall}% lembrados agora, meta: {target}%",
+  "stats.heatmap.aria": {
+    "zero": "Respostas por dia nas últimas semanas ({weeks}): {total} em {days} dias",
+    "one": "Respostas por dia nas últimas semanas ({weeks}): {total} em {days} dia",
+    "many": "Respostas por dia nas últimas semanas ({weeks}): {total} em {days} dias",
+    "other": "Respostas por dia nas últimas semanas ({weeks}): {total} em {days} dias"
+  },
+  "stats.heatmap.noStudy": "sem estudo",
+  "stats.heatmap.less": "menos",
+  "stats.heatmap.more": "mais",
+  "stats.empty.heading": "Ainda não há nada para medir.",
+  "stats.empty.body": "Estude por alguns dias e esta página começará a mostrar três coisas: quanto você lembraria agora, o que está por vir e onde tem mais dificuldade.",
+  "stats.empty.stepAddDeck": "Adicione um deck do Market ou importe do Anki",
+  "stats.empty.stepStudyDaily": "Estude um pouco todos os dias",
+  "stats.empty.stepComeBack": "Volte depois de uma semana",
+  "stats.empty.browseMarket": "Explorar o Market",
+  "stats.empty.goToDecks": "Ir para decks",
+  "stats.unstudied.question": "Nada estudado ainda",
+  "stats.unstudied.answerDeck": {
+    "zero": "<b>{n}</b> cards novos em {deck}. As estatísticas aparecem após suas primeiras revisões.",
+    "one": "<b>{n}</b> card novo em {deck}. As estatísticas aparecem após suas primeiras revisões.",
+    "many": "<b>{n}</b> cards novos em {deck}. As estatísticas aparecem após suas primeiras revisões.",
+    "other": "<b>{n}</b> cards novos em {deck}. As estatísticas aparecem após suas primeiras revisões."
+  },
+  "stats.unstudied.answerAll": {
+    "zero": "<b>{n}</b> cards novos nos seus decks. As estatísticas aparecem após suas primeiras revisões.",
+    "one": "<b>{n}</b> card novo nos seus decks. As estatísticas aparecem após suas primeiras revisões.",
+    "many": "<b>{n}</b> cards novos nos seus decks. As estatísticas aparecem após suas primeiras revisões.",
+    "other": "<b>{n}</b> cards novos nos seus decks. As estatísticas aparecem após suas primeiras revisões."
+  },
+  "stats.unstudied.learnFirst": {
+    "zero": "Aprender {n}",
+    "one": "Aprender {n}",
+    "many": "Aprender {n}",
+    "other": "Aprender {n}"
+  },
+  "stats.memory.question": "Como está sua memória?",
+  "stats.memory.earlyEstimate": "estimativa inicial",
+  "stats.memory.remember": "Você lembraria <b>{pct}</b> dos seus cards agora.",
+  "stats.memory.rememberEarly": "Você lembraria cerca de <b>{pct}</b> dos seus cards agora.",
+  "stats.memory.aboveTarget": "Isso está acima da sua meta de {target}%.",
+  "stats.memory.belowTarget": {
+    "zero": "Sua meta é {target}%, então você está <warn>{n} pontos abaixo</warn>.",
+    "one": "Sua meta é {target}%, então você está <warn>{n} ponto abaixo</warn>.",
+    "many": "Sua meta é {target}%, então você está <warn>{n} pontos abaixo</warn>.",
+    "other": "Sua meta é {target}%, então você está <warn>{n} pontos abaixo</warn>."
+  },
+  "stats.memory.footEarly": "Com base em {cards} ao longo de {days}. A estimativa se estabiliza após cerca de uma semana.",
+  "stats.memory.footTrueRetention": "Essa é a previsão do Etude com base nas suas respostas. Nas revisões reais, você acertou <b>{rate}</b> nos últimos 30 dias ({passed} de {reviewed}).",
+  "stats.memory.footNoReviews": "Essa é a previsão do Etude com base nas suas respostas. Os resultados reais aparecem aqui depois de algumas revisões.",
+  "stats.memory.minimiDragging": "Hmm. <b>{deck}</b> é o que está puxando sua média para baixo.",
+  "stats.memory.minimiDue": {
+    "zero": "{dueCards}: {n} minutos de estudo resolvem a maior parte disso.",
+    "one": "{dueCards}: um minuto de estudo resolve a maior parte disso.",
+    "many": "{dueCards}: {n} minutos de estudo resolvem a maior parte disso.",
+    "other": "{dueCards}: {n} minutos de estudo resolvem a maior parte disso."
+  },
+  "stats.memory.minimiNoDue": "Estude mais alguns desses cards.",
+  "stats.memory.plainWeakest": "Menor recordação no momento: {deck}, {recall}.",
+  "stats.today.title": "Hoje",
+  "stats.today.dueNow": "a revisar",
+  "stats.today.doneToday": "feitos hoje",
+  "stats.today.minUnit": "min",
+  "stats.today.studied": "estudado",
+  "stats.today.progressAria": "{done} de {total} concluídos hoje",
+  "stats.today.overdue": {
+    "zero": "{n} cards atrasados.",
+    "one": "{n} card atrasado.",
+    "many": "{n} cards atrasados.",
+    "other": "{n} cards atrasados."
+  },
+  "stats.today.halfway": "Você está na metade.",
+  "stats.today.leftMinutes": {
+    "zero": "Faltam cerca de {n} minutos no ritmo de hoje.",
+    "one": "Falta cerca de um minuto no ritmo de hoje.",
+    "many": "Faltam cerca de {n} minutos no ritmo de hoje.",
+    "other": "Faltam cerca de {n} minutos no ritmo de hoje."
+  },
+  "stats.today.leftDuration": "Faltam cerca de {duration} no ritmo de hoje.",
+  "stats.today.allDone": "Tudo concluído por hoje.",
+  "stats.today.nothingWaiting": "Nada esperando.",
+  "stats.today.drillsReady": {
+    "zero": "{n} exercícios prontos também.",
+    "one": "{n} exercício pronto também.",
+    "many": "{n} exercícios prontos também.",
+    "other": "{n} exercícios prontos também."
+  },
+  "stats.today.learnNewCards": "Aprender cards novos",
+  "stats.today.nothingDue": "Nada para revisar",
+  "stats.today.tomorrow": "Amanhã",
+  "stats.today.tomorrowCards": {
+    "zero": "<b>{n}</b> cards · cerca de {duration}",
+    "one": "<b>{n}</b> card · cerca de {duration}",
+    "many": "<b>{n}</b> cards · cerca de {duration}",
+    "other": "<b>{n}</b> cards · cerca de {duration}"
+  },
+  "stats.today.tomorrowNothingDue": "nada para revisar",
+  "stats.concepts.question": "Quais conceitos você domina?",
+  "stats.concepts.aside": "{done}/{total} dominados",
+  "stats.concepts.state.mastered": "Dominado",
+  "stats.concepts.state.inProgress": "Em andamento",
+  "stats.concepts.state.unlocked": "Pronto para começar",
+  "stats.concepts.state.locked": "Bloqueado",
+  "stats.concepts.needs": "Precisa de {items}",
+  "stats.concepts.cycles": "Conceitos que dependem uns dos outros: {items}.",
+  "stats.concepts.danglingNeeds": "Necessários, mas não ensinados em lugar nenhum (considerados satisfeitos): {items}.",
+  "stats.habits.question": "Como você está estudando?"
 }

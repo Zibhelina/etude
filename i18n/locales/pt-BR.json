@@ -1821,5 +1821,195 @@
   "stats.concepts.needs": "Precisa de {items}",
   "stats.concepts.cycles": "Conceitos que dependem uns dos outros: {items}.",
   "stats.concepts.danglingNeeds": "Necessários, mas não ensinados em lugar nenhum (considerados satisfeitos): {items}.",
-  "stats.habits.question": "Como você está estudando?"
+  "stats.habits.question": "Como você está estudando?",
+  "stats.habits.busiestHour": "Você estuda mais por volta de <b>{hour}</b>.",
+  "stats.habits.streak": {
+    "zero": "<b>{n} dias</b> seguidos.",
+    "one": "<b>{n} dia</b> seguido.",
+    "many": "<b>{n} dias</b> seguidos.",
+    "other": "<b>{n} dias</b> seguidos."
+  },
+  "stats.habits.noStreakWithBest": {
+    "zero": "Nenhuma sequência agora. Seu recorde foi de <b>{n} dias</b>.",
+    "one": "Nenhuma sequência agora. Seu recorde foi de <b>{n} dia</b>.",
+    "many": "Nenhuma sequência agora. Seu recorde foi de <b>{n} dias</b>.",
+    "other": "Nenhuma sequência agora. Seu recorde foi de <b>{n} dias</b>."
+  },
+  "stats.habits.noStreakYet": "Nenhuma sequência ainda. Estude hoje para começar uma.",
+  "stats.habits.dayStreak": {
+    "zero": "dias seguidos",
+    "one": "dia seguido",
+    "many": "dias seguidos",
+    "other": "dias seguidos"
+  },
+  "stats.habits.bestStreak": "recorde: {n}",
+  "stats.habits.thisWeekAria": "Esta semana",
+  "stats.habits.heatmapEmpty": {
+    "zero": "Nenhuma revisão nas últimas {n} semanas. Cada dia de estudo preenche um quadrado aqui.",
+    "one": "Nenhuma revisão na última {n} semana. Cada dia de estudo preenche um quadrado aqui.",
+    "many": "Nenhuma revisão nas últimas {n} semanas. Cada dia de estudo preenche um quadrado aqui.",
+    "other": "Nenhuma revisão nas últimas {n} semanas. Cada dia de estudo preenche um quadrado aqui."
+  },
+  "stats.forecast.question": "O que vem pela frente?",
+  "stats.forecast.exam": "Prova",
+  "stats.forecast.rangeAria": "Período da previsão",
+  "stats.forecast.rangeWeek": "Semana",
+  "stats.forecast.rangeTwoWeeks": "2 semanas",
+  "stats.forecast.range30Days": "30 dias",
+  "stats.forecast.answer": "<b>{tomorrow}</b> amanhã e mais <b>{rest}</b> nos seis dias seguintes.",
+  "stats.forecast.busiestDay": "{date} é o dia mais movimentado.",
+  "stats.forecast.emptyAnswer": "Nada está agendado para os próximos 30 dias.",
+  "stats.forecast.chartAria": {
+    "zero": "Cards a revisar por dia nos próximos {n} dias",
+    "one": "Cards a revisar por dia no próximo {n} dia",
+    "many": "Cards a revisar por dia nos próximos {n} dias",
+    "other": "Cards a revisar por dia nos próximos {n} dias"
+  },
+  "stats.forecast.tipDue": {
+    "zero": "{n} cards a revisar",
+    "one": "{n} card a revisar",
+    "many": "{n} cards a revisar",
+    "other": "{n} cards a revisar"
+  },
+  "stats.forecast.tipDueWithOverdue": {
+    "zero": "{n} cards a revisar (atrasados: {overdue})",
+    "one": "{n} card a revisar (atrasados: {overdue})",
+    "many": "{n} cards a revisar (atrasados: {overdue})",
+    "other": "{n} cards a revisar (atrasados: {overdue})"
+  },
+  "stats.forecast.empty": "Cards novos entram na previsão depois que você os estuda.",
+  "stats.forecast.footOverdue": {
+    "zero": "Hoje inclui {n} cards atrasados.",
+    "one": "Hoje inclui {n} card atrasado.",
+    "many": "Hoje inclui {n} cards atrasados.",
+    "other": "Hoje inclui {n} cards atrasados."
+  },
+  "stats.forecast.footDeadline": "Prova em {date}; últimas revisões com pelo menos {hours} h de antecedência.",
+  "stats.forecast.footDeadlinePassed": "Prova em {date} (data passada); últimas revisões com pelo menos {hours} h de antecedência.",
+  "stats.forecast.footDeadlineAfter": "Prova em {date} (após este período); últimas revisões com pelo menos {hours} h de antecedência.",
+  "stats.forecast.footPickDeck": "Escolha um deck para ver aqui o prazo da prova.",
+  "stats.curve.question": "Se você parasse hoje",
+  "stats.curve.early": "A curva de esquecimento precisa de cerca de uma semana de revisões. Ela aparecerá por volta de {date}.",
+  "stats.curve.alreadyUnder": "Você já está abaixo da sua meta. Sem revisões, estaria em <b>{pct}</b> daqui a um mês.",
+  "stats.curve.stayAbove": "Mesmo sem revisões por {span}, você ficaria acima de {target}%.",
+  "stats.curve.dropUnder": "Se parar agora, você ficará abaixo de {target}% em <b>{span}</b> e chegará a <b>{pct}</b> em um mês.",
+  "stats.curve.aria": {
+    "zero": "Curva de esquecimento: a recordação média cai de {from}% hoje para {to}% em {days} dias sem revisões",
+    "one": "Curva de esquecimento: a recordação média cai de {from}% hoje para {to}% em {days} dia sem revisões",
+    "many": "Curva de esquecimento: a recordação média cai de {from}% hoje para {to}% em {days} dias sem revisões",
+    "other": "Curva de esquecimento: a recordação média cai de {from}% hoje para {to}% em {days} dias sem revisões"
+  },
+  "stats.curve.now": "Agora",
+  "stats.curve.inDays": {
+    "zero": "Em {n} dias",
+    "one": "Em {n} dia",
+    "many": "Em {n} dias",
+    "other": "Em {n} dias"
+  },
+  "stats.curve.avgRecall": "{pct} de recordação média",
+  "stats.weak.question": "Onde você tem mais dificuldade?",
+  "stats.weak.tooEarly": "Ainda é cedo para dizer.",
+  "stats.weak.earlyFoot": "Identificar pontos fracos exige alguns dias de respostas em cada deck. Volte por volta de <b>{date}</b>.",
+  "stats.weak.viewAria": "Pontos fracos por",
+  "stats.weak.viewDecks": "Decks",
+  "stats.weak.viewTags": "Etiquetas",
+  "stats.weak.weakestDeck": "<b>{deck}</b> tem a menor recordação: {recall}.",
+  "stats.weak.subDeckScope": "estudados: {studied} · a revisar: {due}",
+  "stats.weak.subWithParent": "{parent} · a revisar: {due}",
+  "stats.weak.subDueOnly": "a revisar: {due}",
+  "stats.weak.decksFoot": "As barras vão de 50% a 100%, como a do topo. A pequena seta marca sua meta de {target}%. O botão abre uma sessão apenas com os cards daquele deck.",
+  "stats.weak.weakestTag": "<b>{tag}</b> é sua etiqueta com menor recordação: {recall}.",
+  "stats.weak.noStudiedTags": "Nenhuma etiqueta estudada ainda.",
+  "stats.weak.tagGroupAria": "Grupo de etiquetas",
+  "stats.weak.everyTag": "Todas",
+  "stats.weak.tagCardsStudied": {
+    "zero": "{seen} de {total} cards estudados",
+    "one": "{seen} de {total} card estudado",
+    "many": "{seen} de {total} cards estudados",
+    "other": "{seen} de {total} cards estudados"
+  },
+  "stats.weak.tagsEmpty": "Nenhuma dessas etiquetas tem cards estudados ainda. A recordação por etiqueta aparece após suas primeiras revisões.",
+  "stats.weak.tagsUnseen": {
+    "zero": "{n} etiquetas ainda não estudadas",
+    "one": "{n} etiqueta ainda não estudada",
+    "many": "{n} etiquetas ainda não estudadas",
+    "other": "{n} etiquetas ainda não estudadas"
+  },
+  "stats.weak.tagsFoot": "As barras vão de 50% a 100%. A pequena seta marca sua meta de {target}%.",
+  "stats.hours.question": "Quando você estuda?",
+  "stats.hours.answerLate": "Tarde da noite. <b>{pct}%</b> das suas respostas acontecem entre 21h e 2h.",
+  "stats.hours.answerUsually": "Principalmente por volta de <b>{hour}</b>.",
+  "stats.hours.chartAria": "Respostas por hora do dia",
+  "stats.hours.tipWithRated": "{share}% das suas respostas · {notAgain}% sem “De novo”",
+  "stats.hours.tipShare": "{share}% das suas respostas",
+  "stats.hours.tipNothing": "nada",
+  "stats.hours.foot": {
+    "zero": "Proporção das suas respostas por hora nas últimas {n} semanas. Verde indica seu horário habitual.",
+    "one": "Proporção das suas respostas por hora na última {n} semana. Verde indica seu horário habitual.",
+    "many": "Proporção das suas respostas por hora nas últimas {n} semanas. Verde indica seu horário habitual.",
+    "other": "Proporção das suas respostas por hora nas últimas {n} semanas. Verde indica seu horário habitual."
+  },
+  "stats.hours.sharpest": "Seu melhor desempenho é por volta de <b>{hour}</b> ({pct}% sem “De novo”).",
+  "stats.time.question": "Quanto tempo?",
+  "stats.time.answerWeekOnly": "<b>{week}</b> até agora, tudo nesta semana.",
+  "stats.time.answer": {
+    "zero": "<b>{week}</b> nesta semana, {total} nas últimas {n} semanas.",
+    "one": "<b>{week}</b> nesta semana, {total} na última {n} semana.",
+    "many": "<b>{week}</b> nesta semana, {total} nas últimas {n} semanas.",
+    "other": "<b>{week}</b> nesta semana, {total} nas últimas {n} semanas."
+  },
+  "stats.time.foot": "Minutos por dia nos últimos 30 dias.",
+  "stats.time.chartAria": "Minutos estudados por dia nos últimos 30 dias",
+  "stats.state.new": "Novo",
+  "stats.state.newHint": "nunca estudado",
+  "stats.state.learning": "Em aprendizado",
+  "stats.state.learningHint": "ainda nas primeiras etapas",
+  "stats.state.young": "Jovem",
+  "stats.state.youngHint": "estabilidade inferior a 3 semanas",
+  "stats.state.mature": "Maduro",
+  "stats.state.matureHint": "estabilidade de 3 semanas ou mais",
+  "stats.library.question": "O que há na sua biblioteca?",
+  "stats.library.answer": {
+    "zero": "Cards novos: <b>{newCount}</b> de {total}.",
+    "one": "Cards novos: <b>{newCount}</b> de {total}.",
+    "many": "Cards novos: <b>{newCount}</b> de {total}.",
+    "other": "Cards novos: <b>{newCount}</b> de {total}."
+  },
+  "stats.library.chartAria": "Cards por estado",
+  "stats.library.foot": "Escolha uma cor para explorar esses cards.",
+  "stats.library.footScripted": {
+    "zero": "Mais {n} cards usam outros agendadores.",
+    "one": "Mais {n} card usa outro agendador.",
+    "many": "Mais {n} cards usam outros agendadores.",
+    "other": "Mais {n} cards usam outros agendadores."
+  },
+  "stats.rating.again": "De novo",
+  "stats.rating.hard": "Difícil",
+  "stats.rating.good": "Bom",
+  "stats.rating.easy": "Fácil",
+  "stats.verdict.correct": "Correto",
+  "stats.verdict.partial": "Parcial",
+  "stats.verdict.incorrect": "Incorreto",
+  "stats.verdict.ungraded": "Não avaliado",
+  "stats.answers.question": "Como você responde?",
+  "stats.answers.topRating": "Você escolhe <b>{rating}</b> em {pct}% das vezes.",
+  "stats.answers.none": "Nenhuma nota ainda.",
+  "stats.answers.ratingsAria": "Notas",
+  "stats.answers.foot": {
+    "zero": "Suas escolhas após cada resposta nas últimas {n} semanas. Difícil conta como lembrado.",
+    "one": "Suas escolhas após cada resposta na última {n} semana. Difícil conta como lembrado.",
+    "many": "Suas escolhas após cada resposta nas últimas {n} semanas. Difícil conta como lembrado.",
+    "other": "Suas escolhas após cada resposta nas últimas {n} semanas. Difícil conta como lembrado."
+  },
+  "stats.answers.empty": "As notas aparecem após suas primeiras revisões.",
+  "stats.answers.gradedHeading": "Respostas avaliadas",
+  "stats.answers.verdictsAria": "Resultados da avaliação",
+  "stats.strength.question": "Quanto tempo vão durar?",
+  "stats.strength.answer": {
+    "zero": "<b>{n}</b> cards permanecem acima de {target}% por três semanas ou mais.",
+    "one": "<b>{n}</b> card permanece acima de {target}% por três semanas ou mais.",
+    "many": "<b>{n}</b> cards permanecem acima de {target}% por três semanas ou mais.",
+    "other": "<b>{n}</b> cards permanecem acima de {target}% por três semanas ou mais."
+  },
+  "stats.strength.chartAria": "Cards estudados por estabilidade"
 }

@@ -305,6 +305,13 @@ describe("i18n catalog integrity", () => {
     assert.equal(translate("stats.heatmap.aria", { weeks: "16", total: "12", count: 4, days: "4" }), "Respostas por dia nas últimas 16 semanas: 12 em 4 dias");
   });
 
+  it("names the first and last practice runs for singular and plural counts", () => {
+    const pt = readJson<MessageCatalog>(join(LOCALES_DIR, "pt-BR.json"));
+    const translate = createTranslator({ locale: "pt-BR", catalog: pt, fallbackCatalog: en });
+    assert.equal(translate("stats.practice.lastVsFirst", { count: 1, n: "1" }), "Última / primeira (1)");
+    assert.equal(translate("stats.practice.lastVsFirst", { count: 3, n: "3" }), "Últimas 3 / primeiras 3");
+  });
+
   it("formats month and year intervals with locale-specific plurals", () => {
     const pt = readJson<MessageCatalog>(join(LOCALES_DIR, "pt-BR.json"));
     const english = createTranslator({ locale: "en", catalog: en });

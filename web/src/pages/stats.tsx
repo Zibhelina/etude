@@ -1243,7 +1243,7 @@ function PracticePanel({ card, q }: { card: PracticeCard; q?: string }) {
           [t("stats.practice.lastVsFirst", { count: k, n: num(k) }), p.length > 1 ? `${diff > 0 ? "+" : diff < 0 ? "−" : ""}${fmtFixed(Math.abs(diff), m.digits)}` : "—", up ? "text-good" : ""],
         ].map(([l, v, c]) => (
           <div key={l} className="flex min-w-0 flex-col gap-[3px]">
-            <span className="truncate text-[12.5px] font-medium text-muted-foreground">{l}</span>
+            <span className="text-pretty text-[12.5px] font-medium leading-tight text-muted-foreground">{l}</span>
             <b className={cn("stats-serif tabular text-[32px] leading-none font-semibold max-md:text-[26px]", c)}>{v}</b>
           </div>
         ))}

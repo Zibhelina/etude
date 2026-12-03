@@ -127,10 +127,6 @@
     "review": true,
     "reason": "Conferir a clareza da contagem de decks afetados e cards revisados no aviso de reagendamento."
   },
-  "stats.duration.hoursMinutes": {
-    "review": true,
-    "reason": "O modelo com os dois placeholders já excede o maxChars nominal, como o original inglês; conferir a largura com durações formatadas reais."
-  },
   "stats.heatmap.aria": {
     "review": true,
     "reason": "Texto e plurais foram conferidos no DOM com dados reais de exemplo em desktop e celular; falta a conferência com leitor de tela."
@@ -139,33 +135,13 @@
     "review": true,
     "reason": "O botão curto “Aprender {n}” inicia os primeiros cards; conferir se o contexto comunica isso."
   },
-  "stats.hours.tipWithRated": {
-    "review": true,
-    "reason": "Conferir se “sem De novo” comunica a proporção de respostas que não receberam essa nota."
-  },
   "stats.state.youngHint": {
     "review": true,
     "reason": "A descrição explicita estabilidade conforme o filtro do código; conferir a clareza para quem usa o app."
   },
-  "stats.practice.lastVsFirst": {
-    "review": true,
-    "reason": "Verificar se “últ. / prim.” cabe e fica claro como comparação entre últimas e primeiras rodadas."
-  },
   "stats.decks.badgeDrill": {
     "review": true,
     "reason": "O selo usa “treino” por limite de largura; avaliar consistência com “exercício” nos textos longos."
-  },
-  "stats.activity.pagesFilesShort": {
-    "review": true,
-    "reason": "Conferir se a abreviação “pág.” é clara no indicador compacto de páginas e arquivos usados."
-  },
-  "stats.activity.pagesFilesUsed": {
-    "review": true,
-    "reason": "O rótulo curto omite “usados”; conferir se o contexto do indicador deixa claro que são páginas e arquivos usados."
-  },
-  "stats.activity.typingEmpty": {
-    "review": true,
-    "reason": "Conferir o plural de Canvas e o nome do painel de perguntas na interface."
   },
   "sync.unlock.newVaultOptionalLead": {
     "review": true,

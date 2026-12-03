@@ -1,6 +1,6 @@
 // Stats charts (Etude 3): plain bars, the recall gauge with its target notch, stacked share bars and the heatmap.
 // Ink bars are the quiet ones; the bar that matters (today, your usual hours) is the highlight colour.
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { cssZoom } from "@/lib/pane-zoom";
 import { cn } from "@/lib/utils";
 import { fmtDate, fmtFixedPercent, fmtHour, fmtNumber, t, useI18n } from "@/lib/i18n";
@@ -37,10 +37,16 @@ type Tip = { x: number; y: number; lines: ReactNode[] } | null;
 
 /** A dark pill above the pointer, kept inside the chart. */
 export function ChartTip({ tip, width }: { tip: Tip; width: number }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [tipWidth, setTipWidth] = useState(0);
+  useLayoutEffect(() => {
+    if (tip && ref.current) setTipWidth(ref.current.getBoundingClientRect().width);
+  }, [tip, width]);
   if (!tip) return null;
-  const x = Math.max(70, Math.min(width - 70, tip.x));
+  const half = Math.min(tipWidth || 140, width) / 2;
+  const x = Math.max(half, Math.min(width - half, tip.x));
   return (
-    <div role="tooltip" className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-full rounded-[9px] bg-foreground px-2.5 py-1.5 text-[12.5px] leading-snug whitespace-nowrap text-background shadow-lg" style={{ left: x, top: tip.y - 10 }}>
+    <div ref={ref} role="tooltip" className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-full rounded-[9px] bg-foreground px-2.5 py-1.5 text-[12.5px] leading-snug text-background shadow-lg" style={{ left: x, top: tip.y - 10, width: "max-content", maxWidth: width }}>
       {tip.lines.map((l, i) => (
         <div key={i} className={i === 0 ? "font-semibold" : ""}>{l}</div>
       ))}

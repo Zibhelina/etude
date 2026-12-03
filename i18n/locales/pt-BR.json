@@ -1941,7 +1941,7 @@
   "stats.hours.answerLate": "Tarde da noite. <b>{pct}%</b> das suas respostas acontecem entre 21h e 2h.",
   "stats.hours.answerUsually": "Principalmente por volta de <b>{hour}</b>.",
   "stats.hours.chartAria": "Respostas por hora do dia",
-  "stats.hours.tipWithRated": "{share}% das suas respostas · {notAgain}% sem “De novo”",
+  "stats.hours.tipWithRated": "{share}% das respostas · {notAgain}% das avaliações sem “De novo”",
   "stats.hours.tipShare": "{share}% das suas respostas",
   "stats.hours.tipNothing": "nada",
   "stats.hours.foot": {
@@ -2101,10 +2101,10 @@
   "stats.practice.lastRun": "Última rodada",
   "stats.practice.best": "Melhor",
   "stats.practice.lastVsFirst": {
-    "zero": "{n} últ. / {n} prim.",
-    "one": "{n} últ. / {n} prim.",
-    "many": "{n} últ. / {n} prim.",
-    "other": "{n} últ. / {n} prim."
+    "zero": "Últimas {n} / primeiras {n}",
+    "one": "Última / primeira ({n})",
+    "many": "Últimas {n} / primeiras {n}",
+    "other": "Últimas {n} / primeiras {n}"
   },
   "stats.practice.foot": "Cada ponto é uma rodada; a linha é sua média das últimas cinco.",
   "stats.practice.footDrill": "Cada ponto é uma rodada; a linha é sua média das últimas cinco. Um exercício está sempre pronto e não prevê a memória, então não há curva de esquecimento aqui.",

@@ -46,13 +46,22 @@ function allTemplates(entry: MessageValue): string[] {
 }
 
 function validatePluralVariables(source: Record<string, string>, translated: Record<string, string>, label: string): void {
+  const sourceForms = Object.values(source).map((template) => new Set(extractVariables(template)));
+  const allowed = new Set(sourceForms.flatMap((variables) => [...variables]));
+  const requiredInEveryForm = [...allowed].filter((variable) => sourceForms.every((variables) => variables.has(variable)));
+  const used = new Set<string>();
   for (const [category, template] of Object.entries(translated)) {
     assert.equal(typeof template, "string", `${label}.${category} must be a string`);
-    // Languages may have categories absent from English; compare those to the English fallback form.
-    const original = source[category] ?? source.other;
-    assert.equal(typeof original, "string", `${label} has no source form for ${category}`);
-    assert.deepEqual(extractVariables(template), extractVariables(original), `${label}.${category} variables mismatch`);
+    const variables = new Set(extractVariables(template));
+    for (const variable of variables) {
+      assert.ok(allowed.has(variable), `${label}.${category} has unexpected variable {${variable}}`);
+      used.add(variable);
+    }
+    for (const variable of requiredInEveryForm) {
+      assert.ok(variables.has(variable), `${label}.${category} missing variable {${variable}}`);
+    }
   }
+  for (const variable of allowed) assert.ok(used.has(variable), `${label} missing variable {${variable}}`);
 }
 
 function hasProductName(text: string, term: string): boolean {
@@ -395,12 +404,15 @@ describe("i18n catalog integrity", () => {
     assert.doesNotThrow(() => validateProductNames("Open Market", "Marketで開く", ["Market"], "fixture"));
   });
 
-  it("requires the same variables as the corresponding English plural form", () => {
+  it("preserves plural variables while allowing categories to differ by language", () => {
     const source = { one: "{count} card", other: "{count} cards" };
     assert.doesNotThrow(() => validatePluralVariables(source, { one: "{count} card", other: "{count} cards" }, "fixture"));
-    assert.throws(() => validatePluralVariables(source, { one: "um card", other: "{count} cards" }, "fixture"), /fixture.one variables mismatch/);
-    assert.throws(() => validatePluralVariables(source, { one: "{count} card {extra}" }, "fixture"), /fixture.one variables mismatch/);
-    assert.doesNotThrow(() => validatePluralVariables({ one: "One card", other: "{count} cards" }, { one: "Um card", other: "{count} cards" }, "fixture"));
+    assert.throws(() => validatePluralVariables(source, { one: "um card", other: "{count} cards" }, "fixture"), /fixture.one missing variable/);
+    assert.throws(() => validatePluralVariables(source, { one: "{count} card {extra}" }, "fixture"), /unexpected variable/);
+    const literalOne = { one: "One card", other: "{count} cards" };
+    assert.doesNotThrow(() => validatePluralVariables(literalOne, { one: "{count} card", other: "{count} cards" }, "fixture"));
+    assert.doesNotThrow(() => validatePluralVariables(literalOne, { one: "Um card", other: "{count} cards" }, "fixture"));
+    assert.throws(() => validatePluralVariables(literalOne, { one: "Um card", other: "Vários cards" }, "fixture"), /fixture missing variable/);
     assert.doesNotThrow(() => validatePluralVariables(source, { many: "{count} cards" }, "fixture"));
   });
 

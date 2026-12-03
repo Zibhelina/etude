@@ -10,6 +10,7 @@ import { useFunMode } from "@/lib/fun";
 import { MINIMI_PROFILE_ID } from "@/lib/agent-profiles";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
+import { agentProfileNote } from "@/lib/agent-profile-note";
 
 const GAP = 18;
 const EDGE = 8;
@@ -136,7 +137,7 @@ export function MinimiChat({ onClose, onExpand, onChanged, onProfile }: { onClos
           ) : empty ? (
             // Only Minimi greets and offers suggestions; another agent's mini chat starts as just the box.
             !profile.available ? (
-              <div className="self-start text-[14.5px] leading-[1.42]">{t("agent.profileUnavailable", { note: profile.note ?? "" })}</div>
+              <div className="self-start text-[14.5px] leading-[1.42]">{t("agent.profileUnavailable", { note: agentProfileNote(profile.note, t) })}</div>
             ) : minimi ? (
               <div className="self-start text-[14.5px] leading-[1.42]">{t("agent.minimiChat.greeting")}</div>
             ) : null

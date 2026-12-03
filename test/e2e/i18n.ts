@@ -156,6 +156,17 @@ try {
   const switcher = page.locator("[data-minimi-chat] [data-agent-switcher]").first();
   await switcher.waitFor();
   assert.match(await switcher.getAttribute("aria-label") ?? "", /^\[/, "agent switcher is accessible in the active locale");
+  const profiles = await page.evaluate(async () => { const path = "/src/lib/agent-profiles.ts"; return (await import(path)).profilesApi.load(); });
+  const unavailable = { ...profiles.profiles[0], id: "unavailable-test-agent", name: "Unavailable test agent", available: false, note: "Runs on the computer where it's set up", brain: { kind: "external", agent: "missing-test-agent" } };
+  await page.route("**/api/agent/profiles", (route: any) => route.fulfill({ status: 200, json: { ...profiles, profiles: [...profiles.profiles, unavailable] } }));
+  await page.evaluate(async () => { const path = "/src/lib/agent-profiles.ts"; await (await import(path)).profilesApi.load(); });
+  await page.unroute("**/api/agent/profiles");
+  await switcher.click();
+  const unavailableRow = page.locator("[data-agent-switcher-list] [role=option]").filter({ hasText: "Unavailable test agent" });
+  await unavailableRow.waitFor();
+  assert.match(await unavailableRow.innerText(), /\[/, "unavailable profile note follows the active locale");
+  assert.ok(!(await unavailableRow.innerText()).includes("Runs on the computer"));
+  await page.keyboard.press("Escape");
   const effort = page.locator("[data-minimi-chat] [data-agent-control=effort]");
   await effort.waitFor();
   assert.match(await effort.innerText(), /^\[/, "model reasoning effort follows the active locale");
@@ -163,6 +174,15 @@ try {
   const effortMenu = page.locator("[data-agent-control-list=effort]");
   await effortMenu.waitFor();
   assert.match(await effortMenu.innerText(), /\[/, "reasoning effort choices are localized");
+  await effort.click();
+  await page.route("**/api/agent/profiles", (route: any) => route.fulfill({ status: 200, json: { ...profiles, default: unavailable.id, profiles: [{ ...unavailable, banner: null }, ...profiles.profiles] } }));
+  await page.evaluate(async () => { const path = "/src/lib/agent-profiles.ts"; await (await import(path)).profilesApi.load(); });
+  await page.unroute("**/api/agent/profiles");
+  await page.waitForFunction(() => document.querySelector("[data-minimi-chat] [data-agent-switcher]")?.textContent?.includes("Unavailable test agent"));
+  const emptyAgent = page.locator("[data-minimi-chat] .mchat-log");
+  await emptyAgent.waitFor();
+  const expectedNote = await page.evaluate(async () => { const path = "/src/lib/i18n.tsx"; return (await import(path)).t("agent.profile.unavailableHere"); });
+  assert.ok((await emptyAgent.innerText()).includes(expectedNote), "unavailable profile explanation is localized");
   await page.keyboard.press("Escape");
 
   // The sample collection includes a built-in Basic card; its type label must

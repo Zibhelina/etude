@@ -7,6 +7,7 @@ import { PickerSearch, ThoughtRow } from "@/components/agent-controls";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useI18n } from "@/lib/i18n";
+import { agentProfileNote } from "@/lib/agent-profile-note";
 import { Command, CommandEmpty, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
 import { citations, RichBlock, RichContext, RichMarkdown, SourceList, Zoom, richSegments } from "@/components/agent-rich";
 import { EPSILON_PATH, Logo } from "@/components/logo";
@@ -215,7 +216,7 @@ export function EmptyState({ onPick, onFile }: { onPick(t: string): void; onFile
   })();
   const line =
     profile && !profile.available ? (
-      <>{t("agent.profileUnavailable", { note: profile.note ?? "" })}</>
+      <>{t("agent.profileUnavailable", { note: agentProfileNote(profile.note, t) })}</>
     ) : !today ? null : !today.decks ? (
       <>{t("agent.empty.noDecks")}</>
     ) : due ? (

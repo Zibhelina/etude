@@ -12,6 +12,7 @@ import { navigate } from "@/lib/router";
 import { mediaUrl, MINIMI_PROFILE_ID, useAgentProfiles, type ProfileView } from "@/lib/agent-profiles";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
+import { agentProfileNote } from "@/lib/agent-profile-note";
 
 /** Settings → AI → Agents. */
 export function openAgentSettings() {
@@ -95,7 +96,7 @@ export function AgentSwitcher({ current, onPick, disabled, className, compact, a
                     <AgentAvatar profile={p} size={26} className={cn(!p.available && "opacity-50")} />
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className={cn("truncate text-sm", on ? "font-semibold text-highlight" : "text-foreground", !p.available && "text-muted-foreground")}>{p.name}</span>
-                      {!p.available && p.note && <span className="truncate text-[11.5px] leading-tight text-muted-foreground">{p.note}</span>}
+                      {!p.available && p.note && <span className="truncate text-[11.5px] leading-tight text-muted-foreground">{agentProfileNote(p.note, t)}</span>}
                     </span>
                   </CommandItem>
                 );

@@ -6450,5 +6450,6 @@
   "agent.control.effort.medium": "medium",
   "agent.control.effort.high": "high",
   "settings.apiKey.desktopStorageError": "keys are set in {path} on the desktop",
-  "agent.error.invalidProfilesResponse": "Invalid agent profiles response."
+  "agent.error.invalidProfilesResponse": "Invalid agent profiles response.",
+  "agent.profile.unavailableHere": "Runs on the computer where it's set up"
 }

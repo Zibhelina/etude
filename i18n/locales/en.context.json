@@ -26655,5 +26655,10 @@
     "description": "Error when the agent profiles service responds successfully but the returned profile list has an invalid shape.",
     "kind": "error",
     "vars": {}
+  },
+  "agent.profile.unavailableHere": {
+    "description": "Availability note for an external agent profile not configured on this device; shown in the profile picker and unavailable-profile message.",
+    "kind": "status",
+    "vars": {}
   }
 }

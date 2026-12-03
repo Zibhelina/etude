@@ -30,5 +30,21 @@
   "study.action.buryCard": {
     "review": true,
     "reason": "No menu móvel, o texto “até amanhã” também aparece como dica separada; verificar se a repetição deve ser evitada."
+  },
+  "study.watch.doneTitle": {
+    "review": true,
+    "reason": "Confirmar “tour” para o encerramento da apresentação demonstrativa."
+  },
+  "study.done.nextCardBack": {
+    "review": true,
+    "reason": "Conferir na interface se “volta {when}” combina com todos os tempos relativos."
+  },
+  "study.embed.summaryFinished": {
+    "review": true,
+    "reason": "Confirmar se o resumo enviado ao chat deve acompanhar o idioma da interface."
+  },
+  "study.preview.scoreNa": {
+    "review": true,
+    "reason": "Confirmar se “avaliação própria” é clara para self graded no espaço disponível."
   }
 }

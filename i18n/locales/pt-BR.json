@@ -503,5 +503,110 @@
   "shell.context.findPage": "Buscar página",
   "shell.context.findDeck": "Buscar deck",
   "shell.context.openNotebook": "Abrir o Caderno",
-  "shell.context.openSidebar": "Abrir a barra lateral"
+  "shell.context.openSidebar": "Abrir a barra lateral",
+  "shell.context.foldSidebarToIcons": "Recolher barra lateral em ícones",
+  "shell.context.hideSidebar": "Ocultar a barra lateral",
+  "shell.context.showAgent": "Mostrar {name}",
+  "shell.context.showAskButton": "Mostrar botão de perguntas",
+  "shell.update.availableAria": "Atualização disponível",
+  "shell.update.availableCount": {
+    "zero": "{n} atualizações disponíveis",
+    "one": "{n} atualização disponível",
+    "many": "{n} atualizações disponíveis",
+    "other": "{n} atualizações disponíveis"
+  },
+  "shell.update.versionReady": "O Etude {version} está pronto",
+  "shell.update.versionOut": "O Etude {version} foi lançado",
+  "shell.update.checkFailed": "Não foi possível verificar atualizações",
+  "shell.update.alreadyUpToDate": "Já está atualizado",
+  "shell.update.updatedTo": "Atualizado para {version}",
+  "shell.update.restartToRun": "Reinicie o Etude para usar a nova versão.",
+  "shell.update.notBackYet": "O Etude ainda não voltou",
+  "shell.update.notBackYetDesc": "A atualização terminou; recarregue a página daqui a pouco.",
+  "shell.update.failed": "Falha na atualização",
+  "shell.update.desktopSelfDetail": "Reinicie o Etude para concluir. Ou continue usando: a atualização será instalada na próxima vez que você sair.",
+  "shell.update.desktopSystemDetail": "Ela vem com as atualizações do seu sistema (no Arch: yay -Syu).",
+  "shell.update.desktopLinkDetail": "Baixe a nova versão e instale-a sobre esta. Sua coleção permanece como está.",
+  "shell.update.restartNow": "Reiniciar agora",
+  "shell.update.download": "Baixar",
+  "shell.update.packageDetail": "Esta cópia não foi instalada pelo git e não pode se atualizar sozinha. Baixe a nova versão no GitHub.",
+  "shell.update.openReleases": "Abrir versões",
+  "shell.update.gitCommitsHeader": {
+    "zero": "{n} novos commits em {upstream}",
+    "one": "{n} novo commit em {upstream}",
+    "many": "{n} novos commits em {upstream}",
+    "other": "{n} novos commits em {upstream}"
+  },
+  "shell.update.gitCommitsDetail": {
+    "zero": "Você está na versão {version}. Baixa as alterações, recompila o aplicativo e o reinicia. Seus decks não são alterados.",
+    "one": "Você está na versão {version}. Baixa a alteração, recompila o aplicativo e o reinicia. Seus decks não são alterados.",
+    "many": "Você está na versão {version}. Baixa as alterações, recompila o aplicativo e o reinicia. Seus decks não são alterados.",
+    "other": "Você está na versão {version}. Baixa as alterações, recompila o aplicativo e o reinicia. Seus decks não são alterados."
+  },
+  "shell.update.andMore": {
+    "one": "e mais {n}",
+    "many": "e mais {n}",
+    "other": "e mais {n}"
+  },
+  "shell.update.gitKeptCanRestart": {
+    "zero": "Mantém suas {n} alterações locais. Leva cerca de um minuto.",
+    "one": "Mantém sua alteração local. Leva cerca de um minuto.",
+    "many": "Mantém suas {n} alterações locais. Leva cerca de um minuto.",
+    "other": "Mantém suas {n} alterações locais. Leva cerca de um minuto."
+  },
+  "shell.update.gitKeptRestartAfter": {
+    "zero": "Mantém suas {n} alterações locais. Reinicie o Etude depois.",
+    "one": "Mantém sua alteração local. Reinicie o Etude depois.",
+    "many": "Mantém suas {n} alterações locais. Reinicie o Etude depois.",
+    "other": "Mantém suas {n} alterações locais. Reinicie o Etude depois."
+  },
+  "shell.update.gitTakesMinute": "Leva cerca de um minuto.",
+  "shell.update.gitRestartAfter": "Reinicie o Etude depois.",
+  "shell.update.updateButton": "Atualizar",
+  "shell.update.updating": "Atualizando…",
+  "shell.update.restarting": "Reiniciando…",
+  "shell.update.updateEtude": "Atualizar Etude",
+  "shell.update.gitAvailableAria": {
+    "zero": "Atualização disponível: {n} novos commits",
+    "one": "Atualização disponível: {n} novo commit",
+    "many": "Atualização disponível: {n} novos commits",
+    "other": "Atualização disponível: {n} novos commits"
+  },
+  "shell.update.newCount": {
+    "zero": "{n} novos",
+    "one": "{n} novo",
+    "many": "{n} novos",
+    "other": "{n} novos"
+  },
+  "shell.update.checking": "Verificando…",
+  "shell.update.downloadingDesktop": "Baixando Etude {version}… {percent}%",
+  "shell.update.checkError": "Não foi possível verificar: {error}",
+  "shell.update.upToDate": "Atualizado",
+  "shell.update.checkedAgo": "verificado {when}",
+  "shell.update.reviewButton": {
+    "zero": "Revisar atualizações",
+    "one": "Revisar atualização",
+    "many": "Revisar atualizações",
+    "other": "Revisar atualizações"
+  },
+  "shell.update.checkButton": "Verificar atualizações",
+  "shell.tooSmall.snap": "Você quebrou os óculos dele.",
+  "shell.tooSmall.tall": "Um pouco mais larga, por favor.",
+  "shell.tooSmall.gum": "Está ficando apertado aqui.",
+  "shell.tooSmall.help": "Aumente a janela para continuar estudando.",
+  "shell.errorBoundary.title": "Esta tela encontrou um problema",
+  "shell.errorBoundary.body": "Seus cards e revisões estão seguros. Voltar aos decks geralmente resolve; se continuar acontecendo, recarregue o Etude.",
+  "shell.errorBoundary.backToDecks": "Voltar aos decks",
+  "shell.errorBoundary.reload": "Recarregar",
+  "shell.page.breadcrumbAria": "Caminho de navegação",
+  "shell.plugin.controllerTitle": "Plugin {name}",
+  "shell.plugin.closeFloatingAria": "Fechar {title}",
+  "shell.plugin.viewTitle": "{plugin}: {title}",
+  "shell.hscroll.defaultLabel": "itens",
+  "shell.hscroll.previousAria": "Anterior: {label}",
+  "shell.hscroll.nextAria": "Próximo: {label}",
+  "shell.dialog.close": "Fechar",
+  "shell.sheet.close": "Fechar",
+  "shell.update.reloaded": "Etude atualizado",
+  "shell.update.reloadedDescription": "Esta janela foi recarregada na nova versão."
 }

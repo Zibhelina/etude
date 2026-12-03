@@ -78,5 +78,21 @@
   "shell.sync.signedOut": {
     "review": true,
     "reason": "Forma curta usa “Sync” para indicar que a sessão da sincronização foi encerrada; confirmar no espaço disponível."
+  },
+  "shell.update.openReleases": {
+    "review": true,
+    "reason": "Confirmar se “versões” identifica claramente a página de releases do GitHub."
+  },
+  "shell.update.checkedAgo": {
+    "review": true,
+    "reason": "Conferir se “verificado {when}” combina com todos os tempos relativos exibidos."
+  },
+  "shell.hscroll.previousAria": {
+    "review": true,
+    "reason": "Conferir concordância e sentido com os rótulos dinâmicos usados nos carrosséis."
+  },
+  "shell.hscroll.nextAria": {
+    "review": true,
+    "reason": "Conferir concordância e sentido com os rótulos dinâmicos usados nos carrosséis."
   }
 }

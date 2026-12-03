@@ -414,5 +414,21 @@
   "settings.cleanup.leftover.description": {
     "review": true,
     "reason": "Conferir a explicação de cards restantes, histórico e suspensão no fluxo de limpeza."
+  },
+  "settings.agents.harness.desktopNote": {
+    "review": true,
+    "reason": "Confirmar se “ambientes de execução” identifica com clareza os harnesses configurados no desktop."
+  },
+  "settings.ai.feedback.languageHint": {
+    "review": true,
+    "reason": "Conferir os exemplos de instruções de idioma de feedback no fluxo real."
+  },
+  "settings.ai.vision.descriptionNone": {
+    "review": true,
+    "reason": "Verificar se a descrição da autoavaliação dos cards de desenho está clara."
+  },
+  "settings.ai.field.apiKeyVarEmptyHint": {
+    "review": true,
+    "reason": "Confirmar a explicação do cabeçalho Authorization quando não há variável de chave."
   }
 }

@@ -3493,16 +3493,16 @@
     "other": "{n} cards"
   },
   "agent.empty.dueWaiting": {
-    "zero": "aguardando: {cards}",
-    "one": "aguardando: {cards}",
-    "many": "aguardando: {cards}",
-    "other": "aguardando: {cards}"
+    "zero": "Aguardando: {cards}",
+    "one": "Aguardando: {cards}",
+    "many": "Aguardando: {cards}",
+    "other": "Aguardando: {cards}"
   },
   "agent.empty.dueWaitingFrom": {
-    "zero": "aguardando: {cards}, a maioria de {deck}",
-    "one": "aguardando: {cards}, a maioria de {deck}",
-    "many": "aguardando: {cards}, a maioria de {deck}",
-    "other": "aguardando: {cards}, a maioria de {deck}"
+    "zero": "Aguardando: {cards}; {deck} está entre os decks com mais cards para estudar",
+    "one": "Aguardando: {cards}; {deck} está entre os decks com mais cards para estudar",
+    "many": "Aguardando: {cards}; {deck} está entre os decks com mais cards para estudar",
+    "other": "Aguardando: {cards}; {deck} está entre os decks com mais cards para estudar"
   },
   "agent.empty.allDone": "Tudo concluído por hoje.",
   "agent.empty.titleMake": "O que vamos criar?",

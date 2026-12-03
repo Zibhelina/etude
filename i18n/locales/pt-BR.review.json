@@ -245,7 +245,7 @@
   },
   "agent.empty.dueWaitingFrom": {
     "review": true,
-    "reason": "Conferir a leitura da contagem interpolada e do deck de origem na tela inicial do chat."
+    "reason": "O deck destacado tem a maior contagem, que pode empatar ou ser menor que a metade; o português não afirma maioria. Revisar o original e conferir a interface."
   },
   "agent.confirm.canUndo": {
     "review": true,

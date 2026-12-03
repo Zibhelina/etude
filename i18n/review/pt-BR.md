@@ -122,3 +122,5 @@ Na seleção em lote, a contagem é de items; excluir remove cada item, seus car
 Os diálogos de recomeçar e excluir foram conferidos em desktop e celular com coleção temporária. As mensagens de ações em lote usam a contagem de items selecionados, inclusive quando a ação afeta cards; o português distingue essas unidades e os originais permanecem sinalizados.
 
 As notificações ao mover e alterar etiquetas também contam items, não cards. Ações com uma coleção temporária confirmaram as mensagens em desktop e celular; os originais permanecem sinalizados.
+
+Na tela inicial do assistente, o deck destacado tem a maior contagem de cards para estudar, mas pode empatar ou ter menos da metade do total. O português não presume maioria; o cenário de 3, 2 e 2 cards foi conferido no celular com dados temporários. O original permanece sinalizado.

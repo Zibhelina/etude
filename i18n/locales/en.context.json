@@ -16983,7 +16983,7 @@
     "maxChars": 14
   },
   "agent.confirm.itemsThatGo": {
-    "description": "Heading above the list of item IDs that will be deleted in a confirmation preview.",
+    "description": "Heading above item IDs affected by a confirmation preview, including moves, tagging, archiving or deletion.",
     "kind": "label"
   },
   "agent.confirm.whatGoes": {

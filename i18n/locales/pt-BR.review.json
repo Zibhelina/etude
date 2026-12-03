@@ -267,9 +267,13 @@
     "review": true,
     "reason": "Conferir a leitura da contagem interpolada e do deck de origem na tela inicial do chat."
   },
+  "agent.confirm.canUndo": {
+    "review": true,
+    "reason": "Desfazer restaura a coleção e reverte alterações posteriores; apenas as dez cópias mais recentes são mantidas. O português esclarece essas limitações; revisar o original."
+  },
   "agent.confirm.itemsThatGo": {
     "review": true,
-    "reason": "Conferir o rótulo dos items que serão excluídos no diálogo de confirmação da ferramenta."
+    "reason": "A mesma lista de IDs aparece em ações como mover, arquivar e alterar etiquetas, além de excluir. O português é neutro; revisar o original."
   },
   "agent.control.effort.name": {
     "review": true,

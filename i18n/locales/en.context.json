@@ -26368,5 +26368,12 @@
   "error.storeUnavailable": {
     "description": "Store-safe fallback for an account operation unavailable in the app; avoid purchase instructions.",
     "kind": "sentence"
+  },
+  "error.requestFailed": {
+    "description": "Fallback error when an API response has no message or HTTP status text.",
+    "kind": "sentence",
+    "vars": {
+      "status": "HTTP status code"
+    }
   }
 }

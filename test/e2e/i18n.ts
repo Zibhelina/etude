@@ -58,6 +58,21 @@ try {
     return i18n.translateApiError("Your session expired; sign in again.", "unauthorized");
   });
   assert.match(mappedError, /^\[/, "known errors use the active translated catalog");
+  let errorRequest = 0;
+  await page.route("**/api/settings", (route: any) => route.fulfill({ status: 401, json: errorRequest++ === 0
+    ? { error: { message: "Your session expired; sign in again.", code: "unauthorized" } }
+    : { error: "A specific server error", code: "custom_error" } }));
+  const apiErrors = await page.evaluate(async () => {
+    const modulePath = "/src/lib/api.ts";
+    const { api } = await import(modulePath);
+    const fail = async () => { try { await api.settings(); return null; } catch (e: any) { return { message: e.message, code: e.code, status: e.status }; } };
+    return [await fail(), await fail()];
+  });
+  assert.equal(apiErrors[0]?.code, "unauthorized");
+  assert.equal(apiErrors[0]?.status, 401);
+  assert.match(apiErrors[0]?.message ?? "", /^\[/, "known API errors are localized");
+  assert.deepEqual(apiErrors[1], { message: "A specific server error", code: "custom_error", status: 401 });
+  await page.unroute("**/api/settings");
   const search = page.locator('input[type="search"]').filter({ visible: true }).first();
   await search.fill("privacy");
   await page.locator("[data-settings-results] button").first().waitFor();
@@ -123,6 +138,13 @@ try {
     return i18n.translateApiError("Your session expired; sign in again.", "unauthorized");
   });
   assert.equal(originalError, "Your session expired; sign in again.", "English keeps the original server message");
+  await englishPage.route("**/api/settings", (route: any) => route.fulfill({ status: 401, json: { error: "Your session expired; sign in again.", code: "unauthorized" } }));
+  const originalApiError = await englishPage.evaluate(async () => {
+    const modulePath = "/src/lib/api.ts";
+    const { api } = await import(modulePath);
+    try { await api.settings(); return null; } catch (e: any) { return { message: e.message, code: e.code }; }
+  });
+  assert.deepEqual(originalApiError, { message: "Your session expired; sign in again.", code: "unauthorized" });
   await englishContext.close();
 
   const prodContext = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "en-US" });

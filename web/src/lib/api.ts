@@ -3,7 +3,7 @@ import { jsonFetch } from "./http";
 import { withBase } from "./router";
 import { apiToken } from "./transport";
 import type { NoteShare } from "./share";
-import { fmtNumber, t } from "./i18n";
+import { fmtNumber, t, translateApiError } from "./i18n";
 
 export type Rating = 1 | 2 | 3 | 4;
 export type Verdict = "correct" | "partial" | "incorrect" | "ungraded";
@@ -556,9 +556,11 @@ export interface Preset {
 
 export class ApiError extends Error {
   status: number;
-  constructor(message: string, status: number) {
-    super(message);
+  code?: string;
+  constructor(message: string, status: number, code?: string) {
+    super(translateApiError(message, code));
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -589,8 +591,9 @@ export type ViewShell = { sidebar: "open" | "rail" | "none"; pages: boolean; pan
 async function call<T>(method: string, path: string, body?: unknown, raw?: Blob): Promise<T> {
   const { res, data } = await jsonFetch<any>(method, path, body, raw ? { raw } : undefined);
   if (!res.ok) {
-    const message = typeof data?.error === "string" ? data.error : data?.error?.message ?? (res.statusText || `Request failed (${res.status})`);
-    throw new ApiError(message, res.status);
+    const message = typeof data?.error === "string" ? data.error : data?.error?.message ?? (res.statusText || t("error.requestFailed", { status: res.status }));
+    const code = typeof data?.code === "string" ? data.code : typeof data?.error?.code === "string" ? data.error.code : undefined;
+    throw new ApiError(message, res.status, code);
   }
   return data as T;
 }

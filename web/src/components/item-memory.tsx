@@ -40,8 +40,14 @@ export function daysWords(d: number): string {
   }
   const n = Math.round(d);
   if (n < 45) return t("editor.time.days", { count: n, n: fmtNumber(n) });
-  if (n < 365) return t("editor.time.months", { value: fmtNumber(n / 30, { maximumFractionDigits: n < 300 ? 1 : 0 }) });
-  return t("editor.time.years", { value: fmtNumber(n / 365, { maximumFractionDigits: 1 }) });
+  if (n < 365) {
+    const digits = n < 300 ? 1 : 0;
+    const factor = 10 ** digits;
+    const count = Math.round((n / 30) * factor) / factor;
+    return t("editor.time.months", { count, value: fmtNumber(count, { maximumFractionDigits: digits }) });
+  }
+  const count = Math.round((n / 365) * 10) / 10;
+  return t("editor.time.years", { count, value: fmtNumber(count, { maximumFractionDigits: 1 }) });
 }
 /** Time between now (or `from`) and a date, in words: "10 min", "3 hours", "4 days". */
 export function untilWords(iso: string, from = Date.now()): string {

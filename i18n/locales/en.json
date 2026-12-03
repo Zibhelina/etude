@@ -3228,10 +3228,16 @@
     "one": "{n} min",
     "other": "{n} min"
   },
-  "editor.time.months": "{value} mo",
+  "editor.time.months": {
+    "one": "{value} mo",
+    "other": "{value} mo"
+  },
   "editor.time.secondsShort": "{seconds}s",
   "editor.time.today": "today",
-  "editor.time.years": "{value} yr",
+  "editor.time.years": {
+    "one": "{value} yr",
+    "other": "{value} yr"
+  },
   "editor.time.yesterday": "yesterday",
   "editor.typeDetail.andMore": "and {n} more",
   "editor.typeDetail.archivedAlsoUse": {

@@ -766,5 +766,17 @@
   "editor.reference.item.escape": {
     "review": true,
     "reason": "Conferir a terminologia técnica da referência de templates com quem desenvolve cards."
+  },
+  "editor.time.late": {
+    "review": true,
+    "reason": "O texto excede a orientação de tamanho; conferir espaço na interface."
+  },
+  "editor.schema.existingItemsNote": {
+    "review": true,
+    "reason": "Conferir o aviso de que renomear ou excluir campos não altera items existentes."
+  },
+  "editor.typeDetail.comesBackScheduler": {
+    "review": true,
+    "reason": "Conferir a relação entre o agendador do tipo e a escolha do deck."
   }
 }

@@ -285,6 +285,12 @@ describe("i18n catalog integrity", () => {
     assert.equal(portuguese("time.interval.months", { count: 2, n: "2" }), "2 meses");
     assert.equal(portuguese("time.interval.years", { count: 1, n: "1" }), "1 ano");
     assert.equal(portuguese("time.interval.years", { count: 2, n: "2" }), "2 anos");
+    assert.equal(portuguese("editor.time.months", { count: 1, value: "1" }), "1 mês");
+    assert.equal(portuguese("editor.time.months", { count: 1.5, value: "1,5" }), "1,5 mês");
+    assert.equal(portuguese("editor.time.months", { count: 2, value: "2" }), "2 meses");
+    assert.equal(portuguese("editor.time.years", { count: 1, value: "1" }), "1 ano");
+    assert.equal(portuguese("editor.time.years", { count: 2, value: "2" }), "2 anos");
+    assert.equal(english("editor.time.months", { count: 2, value: "2" }), "2 mo");
     assert.equal(english("time.interval.months", { count: 1, n: "1" }), "1mo");
     assert.equal(english("time.interval.years", { count: 2, n: "2" }), "2y");
   });

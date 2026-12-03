@@ -718,5 +718,21 @@
   "notes.drag.movedOneInside": {
     "review": true,
     "reason": "Conferir a mensagem de movimentação para dentro de outra página."
+  },
+  "editor.bulk.deleteDesc": {
+    "review": true,
+    "reason": "Conferir a distinção entre excluir com histórico e arquivar preservando o histórico."
+  },
+  "editor.builtinType.math.description": {
+    "review": true,
+    "reason": "Conferir a renderização e preservação dos exemplos literais de LaTeX e equivalência."
+  },
+  "editor.builtinType.occlusion.description": {
+    "review": true,
+    "reason": "Conferir como caixas sem rótulo são apresentadas e autoavaliadas."
+  },
+  "editor.fields.generatorDesc": {
+    "review": true,
+    "reason": "Conferir a explicação do gerador, de rng e das substituições de campos."
   }
 }

@@ -22,3 +22,7 @@ O catálogo tem uma primeira tradução completa. O português brasileiro perman
 Foram capturadas em coleção temporária, em inglês e português, as telas iniciais de biblioteca, exploração, tipos de card, estatísticas, configurações, Market, Notes e estudo, em desktop e celular. A revisão também verificou a galeria corrigida e as tabelas em uma largura intermediária. As capturas não cobrem todos os diálogos, rolagens, fluxos de conta nem todos os tipos de card.
 
 As entradas ainda marcadas em [`pt-BR.review.json`](../locales/pt-BR.review.json) preservam o motivo específico de cada dúvida e devem ser verificadas antes de considerar a revisão concluída.
+
+## Verificação de configurações
+
+As telas de dados, limpeza, privacidade e avaliação por IA foram capturadas em desktop e celular, nos dois idiomas. Os textos sobre mídia não utilizada, cards restantes, backup da pasta de mídia e janela de atividade foram comparados com a interface e o código; suas pendências foram retiradas. A conferência não executou exclusões nem cobre os diálogos de confirmação, conta ou assinatura. As ambiguidades do texto de origem descritas acima continuam pendentes.

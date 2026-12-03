@@ -383,17 +383,9 @@
     "review": true,
     "reason": "Conferir singular e plural dos provedores e a explicação de envio direto e política de privacidade."
   },
-  "settings.cleanup.media.description": {
-    "review": true,
-    "reason": "Revisar os critérios de mídia não utilizada, exceções e remoção em aparelhos sincronizados."
-  },
   "settings.cleanup.confirmMediaDescription": {
     "review": true,
     "reason": "Conferir o aviso de exclusão irreversível e a ausência de mídia nos backups do banco de dados."
-  },
-  "settings.cleanup.leftover.description": {
-    "review": true,
-    "reason": "Conferir a explicação de cards restantes, histórico e suspensão no fluxo de limpeza."
   },
   "settings.agents.harness.desktopNote": {
     "review": true,
@@ -414,14 +406,6 @@
   "settings.data.backup.description": {
     "review": true,
     "reason": "Revisar os dados incluídos no backup e a exclusão das chaves de API."
-  },
-  "settings.data.mediaFolderHint": {
-    "review": true,
-    "reason": "Conferir a orientação de backup da pasta de mídia e o comportamento dos arquivos originais."
-  },
-  "settings.privacy.activity.trackDescription": {
-    "review": true,
-    "reason": "Conferir os critérios de registro de atividade e a janela de dois minutos."
   },
   "settings.privacy.hiddenAuthors.descriptionSome": {
     "review": true,

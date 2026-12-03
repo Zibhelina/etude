@@ -702,5 +702,21 @@
   "notes.toast.movedToNotebook": {
     "review": true,
     "reason": "Conferir que os arquivos originais vão para a lixeira da pasta ao mover para o Caderno."
+  },
+  "editor.aiEdit.description": {
+    "review": true,
+    "reason": "Conferir que a sugestão de IA exige revisão e salvamento pelo usuário."
+  },
+  "editor.browse.resetCardsDesc": {
+    "review": true,
+    "reason": "Conferir que o reinício retorna os cards a novos e mantém revisões no Histórico."
+  },
+  "editor.builtinType.cloze.description": {
+    "review": true,
+    "reason": "Os exemplos de sintaxe {{answer}}, {{80|eighty}} e {{answer::hint}} foram preservados literalmente."
+  },
+  "notes.drag.movedOneInside": {
+    "review": true,
+    "reason": "Conferir a mensagem de movimentação para dentro de outra página."
   }
 }

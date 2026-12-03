@@ -6870,7 +6870,7 @@
   "editor.typeEditor.aiInstructionsPlaceholder": "O que conta como correto para este tipo de card.",
   "editor.typeEditor.allCardTypes": "Todos os tipos",
   "editor.typeEditor.anotherFacePlaceholder": "Outra face",
-  "editor.typeEditor.archivedCount": "· {n} arquivados",
+  "editor.typeEditor.archivedCount": "· em Arquivados: {n}",
   "editor.typeEditor.archivedTitle": "Items arquivados ainda usam este tipo. Encontre-os na busca com type:{id} is:archived.",
   "editor.typeEditor.assetsHeading": "Recursos",
   "editor.typeEditor.assetsNote": "Os cards carregam esses recursos com {assetCall}. Eles são mantidos quando você salva aqui; altere-os com {cliCmd}.",
@@ -6910,9 +6910,9 @@
   },
   "editor.typeEditor.deleteDescEmpty": "Nenhum item usa este tipo. Exporte-o primeiro se achar que poderá precisar dele novamente.",
   "editor.typeEditor.deleteDescSomeArchived": {
-    "one": "{n} item usa este tipo ({archived} arquivados), com {cards} e {reviews} de histórico. Excluir o tipo também exclui esse item, e não é possível desfazer. Exporte o tipo primeiro se achar que poderá precisar dele novamente.",
-    "many": "{n} items usam este tipo ({archived} arquivados), com {cards} e {reviews} de histórico. Excluir o tipo também exclui esses items, e não é possível desfazer. Exporte o tipo primeiro se achar que poderá precisar dele novamente.",
-    "other": "{n} items usam este tipo ({archived} arquivados), com {cards} e {reviews} de histórico. Excluir o tipo também exclui esses items, e não é possível desfazer. Exporte o tipo primeiro se achar que poderá precisar dele novamente."
+    "one": "{n} item usa este tipo ({archived} em Arquivados), com {cards} e {reviews} de histórico. Excluir o tipo também exclui esse item, e não é possível desfazer. Exporte o tipo primeiro se achar que poderá precisar dele novamente.",
+    "many": "{n} items usam este tipo ({archived} em Arquivados), com {cards} e {reviews} de histórico. Excluir o tipo também exclui esses items, e não é possível desfazer. Exporte o tipo primeiro se achar que poderá precisar dele novamente.",
+    "other": "{n} items usam este tipo ({archived} em Arquivados), com {cards} e {reviews} de histórico. Excluir o tipo também exclui esses items, e não é possível desfazer. Exporte o tipo primeiro se achar que poderá precisar dele novamente."
   },
   "editor.typeEditor.deleteThem": "Excluí-los",
   "editor.typeEditor.deleteTitle": "Excluir {name}?",
@@ -7051,7 +7051,7 @@
     "many": "Ver {n} items ativos",
     "other": "Ver {n} items ativos"
   },
-  "editor.typeEditor.viewArchived": "Ver {n} arquivados",
+  "editor.typeEditor.viewArchived": "Ver Arquivados ({n})",
   "editor.typeEditor.viewThem": "Ver",
   "editor.typeImport.chooseOrDrop": "Escolha ou solte um arquivo .json",
   "editor.typeImport.desc": "Um arquivo JSON de tipo (como exportado aqui), uma lista de tipos ou um pacote. Apenas os tipos são importados; use Decks › Importar para um pacote inteiro.",

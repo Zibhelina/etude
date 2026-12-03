@@ -667,18 +667,6 @@
     "review": true,
     "reason": "Conferir a relação entre o agendador do tipo e a escolha do deck."
   },
-  "editor.typeEditor.deleteDescActive": {
-    "review": true,
-    "reason": "Confirmar na tela a clareza do aviso irreversível de exclusão dos items e de seu histórico."
-  },
-  "editor.typeEditor.deleteDescAllArchived": {
-    "review": true,
-    "reason": "Confirmar que o aviso de exclusão irreversível abrange também os items arquivados."
-  },
-  "editor.typeEditor.deleteDescSomeArchived": {
-    "review": true,
-    "reason": "Confirmar contagens e distinção de items arquivados no aviso de exclusão irreversível."
-  },
   "editor.typeEditor.aiInstructionsHint": {
     "review": true,
     "reason": "Conferir com a implementação a prioridade das instruções do item, das tags e do deck."

@@ -277,6 +277,16 @@ describe("i18n catalog integrity", () => {
     }
   });
 
+  it("formats archived item counts without incorrect singular agreement", () => {
+    const pt = readJson<MessageCatalog>(join(LOCALES_DIR, "pt-BR.json"));
+    const translate = createTranslator({ locale: "pt-BR", catalog: pt, fallbackCatalog: en });
+    assert.equal(translate("editor.typeEditor.viewArchived", { n: "1" }), "Ver Arquivados (1)");
+    assert.equal(translate("editor.typeEditor.viewArchived", { n: "2" }), "Ver Arquivados (2)");
+    const text = translate("editor.typeEditor.deleteDescSomeArchived", { count: 2, n: "2", archived: "1", cards: "4 cards", reviews: "9 revisões" });
+    assert.match(text, /2 items usam este tipo \(1 em Arquivados\)/);
+    assert.match(text, /não é possível desfazer/);
+  });
+
   it("formats the Portuguese heatmap summary with a natural week count and day plurals", () => {
     const pt = readJson<MessageCatalog>(join(LOCALES_DIR, "pt-BR.json"));
     const translate = createTranslator({ locale: "pt-BR", catalog: pt, fallbackCatalog: en });

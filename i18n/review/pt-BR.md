@@ -40,3 +40,5 @@ Nas estatísticas com dados de exemplo, o gráfico de intervalos foi conferido n
 O resumo acessível do calendário de atividade foi verificado no DOM em desktop e celular, com números de semanas, respostas e dias; a conferência com leitor de tela permanece pendente. Os tempos relativos foram verificados no navegador com exemplos de dias, meses e anos.
 
 Os botões de avaliação e a conclusão de uma sessão foram conferidos em desktop e no shell de celular, em inglês e português, com intervalos de meses e anos simulados. Os mesmos valores foram conferidos na lista de cards do deck no desktop e no estudo incorporado em desktop e celular.
+
+Os avisos de exclusão de tipos de card foram conferidos em inglês e português com contagens simuladas para items ativos, arquivados e combinações dos dois; nenhuma exclusão foi confirmada. Os testes do projeto verificam a remoção dos items, cards e histórico associados.

@@ -394,5 +394,25 @@
   "agent.control.effort.name": {
     "review": true,
     "reason": "Confirmar a tradução dos níveis de esforço de raciocínio no seletor de modelos."
+  },
+  "settings.ai.consent.fineHosted": {
+    "review": true,
+    "reason": "Revisar no diálogo quais dados são enviados, o papel do OpenRouter e a retirada do consentimento."
+  },
+  "settings.ai.consent.fineDirect": {
+    "review": true,
+    "reason": "Conferir singular e plural dos provedores e a explicação de envio direto e política de privacidade."
+  },
+  "settings.cleanup.media.description": {
+    "review": true,
+    "reason": "Revisar os critérios de mídia não utilizada, exceções e remoção em aparelhos sincronizados."
+  },
+  "settings.cleanup.confirmMediaDescription": {
+    "review": true,
+    "reason": "Conferir o aviso de exclusão irreversível e a ausência de mídia nos backups do banco de dados."
+  },
+  "settings.cleanup.leftover.description": {
+    "review": true,
+    "reason": "Conferir a explicação de cards restantes, histórico e suspensão no fluxo de limpeza."
   }
 }

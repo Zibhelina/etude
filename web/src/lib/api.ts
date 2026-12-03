@@ -3,6 +3,7 @@ import { jsonFetch } from "./http";
 import { withBase } from "./router";
 import { apiToken } from "./transport";
 import type { NoteShare } from "./share";
+import { fmtNumber, t } from "./i18n";
 
 export type Rating = 1 | 2 | 3 | 4;
 export type Verdict = "correct" | "partial" | "incorrect" | "ungraded";
@@ -1208,19 +1209,19 @@ export const RATING_LABEL: Record<Rating, string> = { 1: "Again", 2: "Hard", 3: 
 export function humanInterval(toIso: string, from = new Date()): string {
   const ms = new Date(toIso).getTime() - from.getTime();
   const m = Math.max(1, Math.round(ms / 60000));
-  if (m < 60) return `${m}m`;
+  if (m < 60) return t("time.interval.minutes", { n: fmtNumber(m) });
   const h = m / 60;
-  if (h < 24) return `${Math.round(h)}h`;
+  if (h < 24) return t("time.interval.hours", { n: fmtNumber(Math.round(h)) });
   const d = h / 24;
-  if (d < 30) return `${d < 10 ? Math.round(d * 10) / 10 : Math.round(d)}d`.replace(".0d", "d");
+  if (d < 30) return t("time.interval.days", { n: fmtNumber(d < 10 ? Math.round(d * 10) / 10 : Math.round(d)) });
   const mo = d / 30.4;
-  if (mo < 12) return `${Math.round(mo * 10) / 10}mo`.replace(".0mo", "mo");
-  return `${Math.round((d / 365) * 10) / 10}y`.replace(".0y", "y");
+  if (mo < 12) return t("time.interval.months", { n: fmtNumber(Math.round(mo * 10) / 10) });
+  return t("time.interval.years", { n: fmtNumber(Math.round((d / 365) * 10) / 10) });
 }
 
 export function relative(iso: string, from = new Date()): string {
   const ms = new Date(iso).getTime() - from.getTime();
   const past = ms < 0;
   const s = humanInterval(new Date(from.getTime() + Math.abs(ms)).toISOString(), from);
-  return past ? `${s} ago` : `in ${s}`;
+  return t(past ? "time.relative.past" : "time.relative.future", { interval: s });
 }

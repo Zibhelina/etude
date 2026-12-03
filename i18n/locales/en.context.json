@@ -26127,5 +26127,54 @@
     "vars": {
       "deck": "Name of selected deck"
     }
+  },
+  "time.interval.minutes": {
+    "description": "Compact duration in minutes, used in scheduling and table cells. Keep it short.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted duration, possibly fractional for days, months or years"
+    }
+  },
+  "time.interval.hours": {
+    "description": "Compact duration in hours, used in scheduling and table cells. Keep it short.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted duration, possibly fractional for days, months or years"
+    }
+  },
+  "time.interval.days": {
+    "description": "Compact duration in days, used in scheduling and table cells. Keep it short.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted duration, possibly fractional for days, months or years"
+    }
+  },
+  "time.interval.months": {
+    "description": "Compact duration in months, used in scheduling and table cells. Keep it short.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted duration, possibly fractional for days, months or years"
+    }
+  },
+  "time.interval.years": {
+    "description": "Compact duration in years, used in scheduling and table cells. Keep it short.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted duration, possibly fractional for days, months or years"
+    }
+  },
+  "time.relative.past": {
+    "description": "Relative time in the past, used for dates in cards and settings. The interval is already formatted.",
+    "kind": "sentence",
+    "vars": {
+      "interval": "Compact duration such as 3m or 2d"
+    }
+  },
+  "time.relative.future": {
+    "description": "Relative time in the future, used for dates in cards and settings. The interval is already formatted.",
+    "kind": "sentence",
+    "vars": {
+      "interval": "Compact duration such as 3m or 2d"
+    }
   }
 }

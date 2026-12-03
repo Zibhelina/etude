@@ -67,6 +67,11 @@ try {
   const typeLabel = await page.locator(".st-tag").first().innerText();
   assert.ok((await page.locator(".st-eyebrow").first().innerText()).includes(typeLabel));
 
+  await page.goto(`${dev}/browse?lang=en-XA`, { waitUntil: "domcontentloaded" });
+  const firstRow = page.locator(".browse-tw tbody tr").first();
+  await firstRow.waitFor();
+  assert.match(await firstRow.innerText(), /åĝö/, "relative dates use the active locale");
+
   const prodContext = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "en-US" });
   const prodPage = await prodContext.newPage();
   await prodPage.goto(`${prod}/settings?lang=en-XA`, { waitUntil: "domcontentloaded" });

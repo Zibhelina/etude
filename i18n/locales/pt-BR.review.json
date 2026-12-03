@@ -465,7 +465,7 @@
   },
   "notes.deleteDialog.cannotUndoMany": {
     "review": true,
-    "reason": "Conferir a distinção entre exclusão irreversível e arquivamento no diálogo de múltiplas páginas."
+    "reason": "O diálogo aceita notes e pastas; o texto usa formulação neutra e o código distingue excluir de arquivar. Falta conferir a apresentação para seleção múltipla."
   },
   "notes.toast.movedOneToDiskFiles": {
     "review": true,

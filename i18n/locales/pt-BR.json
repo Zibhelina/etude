@@ -6104,8 +6104,8 @@
     "other": "As {n} páginas dentro delas também serão excluídas."
   },
   "notes.deleteDialog.sharedAlsoLoses": "As pessoas com acesso compartilhado também perderão o acesso.",
-  "notes.deleteDialog.cannotUndoOne": "Isso não pode ser desfeito. Para guardá-la e mantê-la, use Arquivar.",
-  "notes.deleteDialog.cannotUndoMany": "Isso não pode ser desfeito. Para guardá-las e mantê-las, use Arquivar.",
+  "notes.deleteDialog.cannotUndoOne": "Isso não pode ser desfeito. Para guardar o conteúdo, use Arquivar.",
+  "notes.deleteDialog.cannotUndoMany": "Isso não pode ser desfeito. Para guardar o conteúdo, use Arquivar.",
   "notes.trashDialog.titleOne": "Mover “{name}” para a lixeira?",
   "notes.trashDialog.titleMany": {
     "zero": "Mover para a lixeira: {n}?",

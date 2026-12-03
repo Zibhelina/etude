@@ -506,5 +506,21 @@
   "settings.appearance.editor.cssNote": {
     "review": true,
     "reason": "Conferir os avisos de remoção de referências remotas em CSS e preservação de URLs data:."
+  },
+  "settings.data.descriptionServerless": {
+    "review": true,
+    "reason": "Conferir o aviso de perda de dados ao limpar o armazenamento do navegador e a recomendação de backup ou Sync."
+  },
+  "settings.data.export.descriptionLocal": {
+    "review": true,
+    "reason": "Conferir que o pacote exclui histórico e agendamento e a referência às notes de etiquetas."
+  },
+  "settings.onboarding.classic_flashcards_you_flip_746b10": {
+    "review": true,
+    "reason": "Conferir a afirmação sobre dados permanecerem no aparelho no fluxo sem IA."
+  },
+  "settings.onboarding.grading_counts_toward_your_3ae9b9": {
+    "review": true,
+    "reason": "Conferir as condições do plano do ChatGPT exibidas na configuração inicial."
   }
 }

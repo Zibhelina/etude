@@ -630,5 +630,13 @@
   "editor.browse.unarchivedToast": {
     "review": true,
     "reason": "A contagem usada é de items selecionados, não de cards; o português distingue os dois. Revisar a contagem e o texto originais."
+  },
+  "editor.browse.movedToast": {
+    "review": true,
+    "reason": "A ação e a contagem são de items, não de cards; o português usa item. Revisar o texto original."
+  },
+  "editor.browse.taggedToast": {
+    "review": true,
+    "reason": "A ação e a contagem são de items, não de cards; o português usa item. Revisar o texto original."
   }
 }

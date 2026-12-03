@@ -120,3 +120,5 @@ A ajuda de avaliação por IA agora descreve etapas opcionais e custos variávei
 Na seleção em lote, a contagem é de items; excluir remove cada item, seus cards e o histórico, enquanto arquivar preserva o histórico. O português explicita essas consequências e os textos originais permanecem sinalizados. Reiniciar apaga o agendamento dos cards selecionados, mas mantém suas revisões no Histórico, conforme a implementação.
 
 Os diálogos de recomeçar e excluir foram conferidos em desktop e celular com coleção temporária. As mensagens de ações em lote usam a contagem de items selecionados, inclusive quando a ação afeta cards; o português distingue essas unidades e os originais permanecem sinalizados.
+
+As notificações ao mover e alterar etiquetas também contam items, não cards. Ações com uma coleção temporária confirmaram as mensagens em desktop e celular; os originais permanecem sinalizados.

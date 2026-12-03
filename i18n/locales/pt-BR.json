@@ -6236,10 +6236,10 @@
   },
   "editor.browse.missedTimes": "errou {n}×",
   "editor.browse.movedToast": {
-    "zero": "{n} cards movidos para {deck}",
-    "one": "{n} card movido para {deck}",
-    "many": "{n} cards movidos para {deck}",
-    "other": "{n} cards movidos para {deck}"
+    "zero": "{n} items movidos para {deck}",
+    "one": "{n} item movido para {deck}",
+    "many": "{n} items movidos para {deck}",
+    "other": "{n} items movidos para {deck}"
   },
   "editor.browse.newCard": "Novo card",
   "editor.browse.newCardTitle": "Novo card · N",
@@ -6285,10 +6285,10 @@
     "other": "Cards de {n} items suspensos"
   },
   "editor.browse.taggedToast": {
-    "zero": "Etiquetas alteradas em {n} cards",
-    "one": "Etiquetas alteradas em {n} card",
-    "many": "Etiquetas alteradas em {n} cards",
-    "other": "Etiquetas alteradas em {n} cards"
+    "zero": "Etiquetas alteradas em {n} items",
+    "one": "Etiquetas alteradas em {n} item",
+    "many": "Etiquetas alteradas em {n} items",
+    "other": "Etiquetas alteradas em {n} items"
   },
   "editor.browse.title": "Explorar",
   "editor.browse.unarchivedToast": {

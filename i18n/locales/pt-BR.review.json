@@ -567,14 +567,6 @@
     "review": true,
     "reason": "Conferir o uso de “card” para o contêiner visual do portal, distinto dos cards de estudo."
   },
-  "notes.share.encryptedNote": {
-    "review": true,
-    "reason": "Conferir a descrição de criptografia de ponta a ponta e quem pode ler o conteúdo compartilhado."
-  },
-  "notes.share.removedDesc": {
-    "review": true,
-    "reason": "Verificar o aviso sobre a cópia local após perda de acesso ao compartilhamento."
-  },
   "notes.share.error.syncRequired": {
     "review": true,
     "reason": "Conferir que o Sync é necessário para quem compartilha, mas não para as pessoas convidadas."
@@ -598,14 +590,6 @@
   "notes.tutorial.addedDesc": {
     "review": true,
     "reason": "O nome e o caminho Notes::Notes showcase foram preservados literalmente; conferir no tutorial."
-  },
-  "notes.share.confirmStopDesc": {
-    "review": true,
-    "reason": "Conferir que o aviso distingue a cópia privada do proprietário das cópias que deixam de atualizar."
-  },
-  "notes.share.confirmLeaveDesc": {
-    "review": true,
-    "reason": "Conferir que a cópia local permanece privada e deixa de atualizar ao sair."
   },
   "notes.folder.descLocal": {
     "review": true,

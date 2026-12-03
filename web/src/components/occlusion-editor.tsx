@@ -9,6 +9,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { api } from "@/lib/api";
 import { EtudeImg } from "@/lib/local-url";
 import { cssZoom } from "@/lib/pane-zoom";
+import { useI18n } from "@/lib/i18n";
+import { renderRich } from "@/components/type-editor/starter";
 import { cn } from "@/lib/utils";
 
 export interface OcclusionBox {
@@ -73,6 +75,7 @@ function Tip({ label, children }: { label: string; children: React.ReactElement 
 }
 
 export function OcclusionEditor({ image, boxes: propBoxes, mode, onChange, onPendingChange }: { image: string; boxes: OcclusionBox[]; mode: string; onChange(p: Patch): void; onPendingChange?(pending: boolean): void }) {
+  const { t, fmtNumber } = useI18n();
   const boxes = useMemo(() => (Array.isArray(propBoxes) ? propBoxes.filter((b) => b && typeof b === "object") : []), [propBoxes]);
   const [live, setLive] = useState<OcclusionBox[] | null>(null);
   const shown = live ?? boxes;
@@ -125,7 +128,7 @@ export function OcclusionEditor({ image, boxes: propBoxes, mode, onChange, onPen
   // ------------------------------------------------------------ image
   const upload = useCallback(async (file: File) => {
     if (!/^image\//.test(file.type) && !/\.(png|jpe?g|gif|webp|avif|svg|bmp)$/i.test(file.name)) {
-      toast.error("That isn't an image", { description: file.name });
+      toast.error(t("editor.occlusion.notAnImage"), { description: file.name });
       return;
     }
     const named = file.name && file.name !== "image.png" ? file : new File([file], `occlusion-${Date.now().toString(36)}.${(file.type.split("/")[1] || "png").replace("jpeg", "jpg").replace("svg+xml", "svg")}`, { type: file.type });
@@ -138,12 +141,12 @@ export function OcclusionEditor({ image, boxes: propBoxes, mode, onChange, onPen
       setView({ z: 1, tx: 0, ty: 0 });
       commit({ image: m.url });
     } catch (e) {
-      toast.error("Couldn't add the image", { description: (e as Error).message });
+      toast.error(t("editor.occlusion.uploadFailed"), { description: (e as Error).message });
     } finally {
       setUploading(false);
       onPendingChange?.(false);
     }
-  }, [commit, onPendingChange]);
+  }, [commit, onPendingChange, t]);
 
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
@@ -480,10 +483,13 @@ export function OcclusionEditor({ image, boxes: propBoxes, mode, onChange, onPen
         >
           {uploading ? <Loader2 className="size-6 animate-spin" /> : <ImageUp className="size-7" />}
           <div className="text-sm">
-            <span className="font-medium text-foreground">Drop an image here</span>, paste a screenshot <kbd className="rounded border px-1 font-mono text-[11px]">Ctrl V</kbd>, or
+            {renderRich(t, "editor.occlusion.dropPrompt", {}, {
+              drop: <span className="font-medium text-foreground">{t("editor.occlusion.dropHere")}</span>,
+              shortcut: <kbd className="rounded border px-1 font-mono text-[11px]">Ctrl V</kbd>,
+            })}
           </div>
-          <Button variant="outline" size="sm" disabled={uploading} onClick={() => fileInput.current?.click()}>Choose an image</Button>
-          <p className="max-w-sm text-xs">A diagram, a slide, an atlas page. Then drag boxes over the parts to hide.</p>
+          <Button variant="outline" size="sm" disabled={uploading} onClick={() => fileInput.current?.click()}>{t("editor.occlusion.chooseImage")}</Button>
+          <p className="max-w-sm text-xs">{t("editor.occlusion.emptyHint")}</p>
         </div>
         <input ref={fileInput} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = ""; }} />
       </div>
@@ -494,23 +500,23 @@ export function OcclusionEditor({ image, boxes: propBoxes, mode, onChange, onPen
     <div ref={root} tabIndex={-1} className="flex flex-col gap-3 outline-none" onKeyDown={onKeyDown} onKeyUp={onKeyUp} data-occlusion-editor>
       <div className="flex flex-wrap items-center gap-1">
         <div className="flex rounded-md border p-0.5">
-          <Tip label="Draw boxes"><Button type="button" size="icon-sm" variant="ghost" aria-pressed={!panning} className={cn("size-7", !panning && "bg-accent text-foreground")} onClick={() => setTool("draw")} aria-label="Draw boxes"><SquareDashed /></Button></Tip>
-          <Tip label="Move the image (or hold Space)"><Button type="button" size="icon-sm" variant="ghost" aria-pressed={panning} className={cn("size-7", panning && "bg-accent text-foreground")} onClick={() => setTool("pan")} aria-label="Move the image"><Hand /></Button></Tip>
+          <Tip label={t("editor.occlusion.drawBoxes")}><Button type="button" size="icon-sm" variant="ghost" aria-pressed={!panning} className={cn("size-7", !panning && "bg-accent text-foreground")} onClick={() => setTool("draw")} aria-label={t("editor.occlusion.drawBoxes")}><SquareDashed /></Button></Tip>
+          <Tip label={t("editor.occlusion.moveImageTip")}><Button type="button" size="icon-sm" variant="ghost" aria-pressed={panning} className={cn("size-7", panning && "bg-accent text-foreground")} onClick={() => setTool("pan")} aria-label={t("editor.occlusion.moveImageAria")}><Hand /></Button></Tip>
         </div>
-        <Tip label="Undo (Ctrl Z)"><Button type="button" size="icon-sm" variant="ghost" disabled={!past.length} onClick={undo} aria-label="Undo"><Undo2 /></Button></Tip>
-        <Tip label="Redo (Ctrl Shift Z)"><Button type="button" size="icon-sm" variant="ghost" disabled={!future.length} onClick={redo} aria-label="Redo"><Redo2 /></Button></Tip>
+        <Tip label={t("editor.occlusion.undoTip")}><Button type="button" size="icon-sm" variant="ghost" disabled={!past.length} onClick={undo} aria-label={t("editor.common.undo")}><Undo2 /></Button></Tip>
+        <Tip label={t("editor.occlusion.redoTip")}><Button type="button" size="icon-sm" variant="ghost" disabled={!future.length} onClick={redo} aria-label={t("editor.occlusion.redoAria")}><Redo2 /></Button></Tip>
         <span className="mx-1 h-5 w-px bg-border" />
-        <Tip label="Group: asked together as one card (Ctrl G)"><Button type="button" size="sm" variant="ghost" className="h-8 gap-1.5 px-2" disabled={sel.length < 2} onClick={group}><Group /><span className="hidden sm:inline">Group</span></Button></Tip>
-        <Tip label="Ungroup (Ctrl Shift G)"><Button type="button" size="sm" variant="ghost" className="h-8 gap-1.5 px-2" disabled={!selGrouped} onClick={ungroup}><Ungroup /><span className="hidden sm:inline">Ungroup</span></Button></Tip>
-        <Tip label="Duplicate (Ctrl D)"><Button type="button" size="icon-sm" variant="ghost" disabled={!sel.length} onClick={duplicate} aria-label="Duplicate"><Copy /></Button></Tip>
-        <Tip label="Delete (Del)"><Button type="button" size="icon-sm" variant="ghost" disabled={!sel.length} onClick={remove} aria-label="Delete box"><Trash2 /></Button></Tip>
+        <Tip label={t("editor.occlusion.groupTip")}><Button type="button" size="sm" variant="ghost" className="h-8 gap-1.5 px-2" disabled={sel.length < 2} onClick={group}><Group /><span className="hidden sm:inline">{t("editor.occlusion.group")}</span></Button></Tip>
+        <Tip label={t("editor.occlusion.ungroupTip")}><Button type="button" size="sm" variant="ghost" className="h-8 gap-1.5 px-2" disabled={!selGrouped} onClick={ungroup}><Ungroup /><span className="hidden sm:inline">{t("editor.occlusion.ungroup")}</span></Button></Tip>
+        <Tip label={t("editor.occlusion.duplicateTip")}><Button type="button" size="icon-sm" variant="ghost" disabled={!sel.length} onClick={duplicate} aria-label={t("editor.common.duplicate")}><Copy /></Button></Tip>
+        <Tip label={t("editor.occlusion.deleteTip")}><Button type="button" size="icon-sm" variant="ghost" disabled={!sel.length} onClick={remove} aria-label={t("editor.occlusion.deleteBoxAria")}><Trash2 /></Button></Tip>
         <span className="mx-1 hidden h-5 w-px bg-border sm:block" />
-        <Tip label="Zoom out (−)"><Button type="button" size="icon-sm" variant="ghost" disabled={z <= 1} onClick={() => zoomAt(z / 1.4, size.W / 2, size.H / 2)} aria-label="Zoom out"><ZoomOut /></Button></Tip>
-        <button type="button" className="h-8 min-w-12 rounded-md px-1 text-xs tabular text-muted-foreground hover:text-foreground" onClick={() => setView({ z: 1, tx: 0, ty: 0 })} title="Fit (0)">{Math.round(z * 100)}%</button>
-        <Tip label="Zoom in (+, Ctrl + scroll, pinch)"><Button type="button" size="icon-sm" variant="ghost" disabled={z >= MAX_Z} onClick={() => zoomAt(z * 1.4, size.W / 2, size.H / 2)} aria-label="Zoom in"><ZoomIn /></Button></Tip>
-        <Tip label="Fit the image"><Button type="button" size="icon-sm" variant="ghost" className="hidden sm:inline-flex" disabled={z <= 1} onClick={() => setView({ z: 1, tx: 0, ty: 0 })} aria-label="Fit"><Maximize /></Button></Tip>
+        <Tip label={t("editor.occlusion.zoomOutTip")}><Button type="button" size="icon-sm" variant="ghost" disabled={z <= 1} onClick={() => zoomAt(z / 1.4, size.W / 2, size.H / 2)} aria-label={t("editor.occlusion.zoomOutAria")}><ZoomOut /></Button></Tip>
+        <button type="button" className="h-8 min-w-12 rounded-md px-1 text-xs tabular text-muted-foreground hover:text-foreground" onClick={() => setView({ z: 1, tx: 0, ty: 0 })} title={t("editor.occlusion.fitTip")}>{Math.round(z * 100)}%</button>
+        <Tip label={t("editor.occlusion.zoomInTip")}><Button type="button" size="icon-sm" variant="ghost" disabled={z >= MAX_Z} onClick={() => zoomAt(z * 1.4, size.W / 2, size.H / 2)} aria-label={t("editor.occlusion.zoomInAria")}><ZoomIn /></Button></Tip>
+        <Tip label={t("editor.occlusion.fitImageTip")}><Button type="button" size="icon-sm" variant="ghost" className="hidden sm:inline-flex" disabled={z <= 1} onClick={() => setView({ z: 1, tx: 0, ty: 0 })} aria-label={t("editor.occlusion.fitAria")}><Maximize /></Button></Tip>
         <div className="flex-1" />
-        <span className="text-sm tabular" data-occlusion-count>{faces.length} card{faces.length === 1 ? "" : "s"}</span>
+        <span className="text-sm tabular" data-occlusion-count>{t("editor.common.cardCount", { count: faces.length, n: fmtNumber(faces.length) })}</span>
       </div>
 
       <div className="grid gap-3 @container lg:grid-cols-[minmax(0,1fr)_19rem]">
@@ -583,31 +589,31 @@ export function OcclusionEditor({ image, boxes: propBoxes, mode, onChange, onPen
                 })}
                 {draft && <div className="pointer-events-none absolute bg-highlight/20" style={{ left: `${draft.x * 100}%`, top: `${draft.y * 100}%`, width: `${draft.w * 100}%`, height: `${draft.h * 100}%`, outline: `${1.5 / z}px dashed var(--highlight)` }} />}
               </div>
-              {broken && <div className="absolute inset-0 flex items-center justify-center text-sm text-muted-foreground">The image couldn't be loaded.</div>}
+              {broken && <div className="absolute inset-0 flex items-center justify-center text-sm text-muted-foreground">{t("editor.occlusion.imageBroken")}</div>}
               {uploading && <div className="absolute inset-0 flex items-center justify-center bg-background/60"><Loader2 className="size-6 animate-spin" /></div>}
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             <span>
-              {!shown.length ? "Drag on the image to cover a part." : coarse ? "Drag to add a box. Tap the numbers in the list to select several." : "Drag to add a box. Shift-click, or click the numbers in the list, to select several."}
+              {!shown.length ? t("editor.occlusion.hintEmpty") : coarse ? t("editor.occlusion.hintCoarse") : t("editor.occlusion.hintFine")}
             </span>
             <div className="flex-1" />
-            <button type="button" className="hover:text-foreground" onClick={() => fileInput.current?.click()}>Replace image</button>
+            <button type="button" className="hover:text-foreground" onClick={() => fileInput.current?.click()}>{t("editor.occlusion.replaceImage")}</button>
             <input ref={fileInput} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = ""; }} />
           </div>
         </div>
 
         <div className="flex min-w-0 flex-col gap-2">
           <div className="flex items-center gap-2">
-            <span className="text-xs font-medium text-muted-foreground">On each card</span>
+            <span className="text-xs font-medium text-muted-foreground">{t("editor.occlusion.onEachCard")}</span>
             <div className="flex-1" />
-            <div className="flex rounded-md border p-0.5 text-xs" role="radiogroup" aria-label="What a card covers">
-              {[["hide-all", "Hide all"], ["hide-one", "Hide one"]].map(([v, l]) => (
-                <button key={v} type="button" role="radio" aria-checked={(mode || "hide-all") === v} title={v === "hide-all" ? "Every box is covered and one is asked" : "Only the asked box is covered; the others stay visible"} onClick={() => onChange({ mode: v })} className={cn("h-6 rounded px-2 pointer-coarse:h-8", (mode || "hide-all") === v ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground")}>{l}</button>
+            <div className="flex rounded-md border p-0.5 text-xs" role="radiogroup" aria-label={t("editor.occlusion.modeAria")}>
+              {([["hide-all", t("editor.occlusion.hideAll"), t("editor.occlusion.hideAllTip")], ["hide-one", t("editor.occlusion.hideOne"), t("editor.occlusion.hideOneTip")]] as const).map(([v, l, tip]) => (
+                <button key={v} type="button" role="radio" aria-checked={(mode || "hide-all") === v} title={tip} onClick={() => onChange({ mode: v })} className={cn("h-6 rounded px-2 pointer-coarse:h-8", (mode || "hide-all") === v ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground")}>{l}</button>
               ))}
             </div>
           </div>
-          {faces.length === 0 && <p className="rounded-md border border-dashed px-3 py-4 text-center text-xs text-muted-foreground">No boxes yet.</p>}
+          {faces.length === 0 && <p className="rounded-md border border-dashed px-3 py-4 text-center text-xs text-muted-foreground">{t("editor.occlusion.noBoxes")}</p>}
           <div className="flex flex-col gap-1.5 lg:max-h-[min(70vh,900px)] lg:overflow-y-auto lg:pr-0.5" data-occlusion-list>
             {faces.map((f, i) => {
               const on = f.boxes.some((b) => sel.includes(b.id));
@@ -623,9 +629,9 @@ export function OcclusionEditor({ image, boxes: propBoxes, mode, onChange, onPen
                 >
                   <button
                     type="button"
-                    title="Add to the selection or take it out (to group boxes)"
+                    title={t("editor.occlusion.selectBoxTip")}
                     aria-pressed={on}
-                    aria-label={`Select box ${i + 1} along with others`}
+                    aria-label={t("editor.occlusion.selectBoxAria", { number: i + 1 })}
                     onClick={() => {
                       const ids = f.boxes.map((b) => b.id);
                       setSel((cur) => (ids.every((id) => cur.includes(id)) ? cur.filter((id) => !ids.includes(id)) : [...new Set([...cur, ...ids])]));
@@ -641,7 +647,7 @@ export function OcclusionEditor({ image, boxes: propBoxes, mode, onChange, onPen
                         ref={(el) => { if (el) labelRefs.current.set(b.id, el); else labelRefs.current.delete(b.id); }}
                         className="h-8 text-sm pointer-coarse:h-10"
                         value={b.label ?? ""}
-                        placeholder={j === 0 ? "Name, e.g. Aorta | aortic arch" : "Name of this box (any one is accepted)"}
+                        placeholder={j === 0 ? t("editor.occlusion.labelPlaceholderFirst") : t("editor.occlusion.labelPlaceholderOther")}
                         onFocus={() => {
                           setSel(f.boxes.map((x) => x.id));
                           setPast((p) => [...p.slice(-99), { image, boxes }]);
@@ -657,19 +663,19 @@ export function OcclusionEditor({ image, boxes: propBoxes, mode, onChange, onPen
                             else (e.target as HTMLInputElement).blur();
                           }
                         }}
-                        aria-label={`Label for box ${i + 1}`}
+                        aria-label={t("editor.occlusion.labelAria", { number: i + 1 })}
                       />
                     ))}
-                    {f.boxes.length > 1 && <span className="px-0.5 text-xs text-muted-foreground">{f.boxes.length} boxes, asked together as one card</span>}
+                    {f.boxes.length > 1 && <span className="px-0.5 text-xs text-muted-foreground">{t("editor.occlusion.groupedBoxes", { count: f.boxes.length, n: fmtNumber(f.boxes.length) })}</span>}
                   </div>
-                  <Button type="button" size="icon-sm" variant="ghost" className="size-8 shrink-0 text-muted-foreground" aria-label={`Delete box ${i + 1}`} onClick={() => { commit({ boxes: boxes.filter((b) => !f.boxes.some((x) => x.id === b.id)) }); setSel([]); }}><Trash2 className="size-3.5" /></Button>
+                  <Button type="button" size="icon-sm" variant="ghost" className="size-8 shrink-0 text-muted-foreground" aria-label={t("editor.occlusion.deleteBoxNumAria", { number: i + 1 })} onClick={() => { commit({ boxes: boxes.filter((b) => !f.boxes.some((x) => x.id === b.id)) }); setSel([]); }}><Trash2 className="size-3.5" /></Button>
                 </div>
               );
             })}
           </div>
           {unlabeled > 0 && (
             <p className="text-xs text-muted-foreground" data-occlusion-hint>
-              {unlabeled === 1 ? "One card has" : `${unlabeled} cards have`} no label. {unlabeled === 1 ? "It's" : "They're"} shown with the answer hidden and you rate yourself, like a basic card. Add a label to type the answer instead.
+              {t("editor.occlusion.unlabeledHint", { count: unlabeled })}
             </p>
           )}
         </div>

@@ -11347,5 +11347,3722 @@
   "sync.setup.useAnotherEmail": {
     "description": "Sync setup using the signed-in Etude account.",
     "kind": "label"
+  },
+  "editor.act.games.sub": {
+    "description": "Subtitle under the 'Games and drills' group heading in the Card types gallery.",
+    "kind": "sentence"
+  },
+  "editor.act.games.title": {
+    "description": "Section heading in the Card types gallery for timed/scored games and drills.",
+    "kind": "heading",
+    "maxChars": 28
+  },
+  "editor.act.pick.sub": {
+    "description": "Subtitle under the 'Pick and listen' group heading in the Card types gallery.",
+    "kind": "sentence"
+  },
+  "editor.act.pick.title": {
+    "description": "Section heading in the Card types gallery for multiple-choice and matching types.",
+    "kind": "heading",
+    "maxChars": 28
+  },
+  "editor.act.place.sub": {
+    "description": "Subtitle under the 'Place and build' group heading in the Card types gallery.",
+    "kind": "sentence"
+  },
+  "editor.act.place.title": {
+    "description": "Section heading in the Card types gallery for ordering, occlusion, and spatial types.",
+    "kind": "heading",
+    "maxChars": 28
+  },
+  "editor.act.play.sub": {
+    "description": "Subtitle under the 'Play' group heading in the Card types gallery.",
+    "kind": "sentence"
+  },
+  "editor.act.play.title": {
+    "description": "Section heading in the Card types gallery for instrument/board/interactive play types.",
+    "kind": "heading",
+    "maxChars": 20
+  },
+  "editor.act.remember.sub": {
+    "description": "Subtitle under the 'Remember and answer' group heading in the Card types gallery.",
+    "kind": "sentence"
+  },
+  "editor.act.remember.title": {
+    "description": "Section heading in the Card types gallery for recall, typed, cloze, and numeric types.",
+    "kind": "heading",
+    "maxChars": 28
+  },
+  "editor.act.write.sub": {
+    "description": "Subtitle under the 'Write and draw' group heading in the Card types gallery.",
+    "kind": "sentence"
+  },
+  "editor.act.write.title": {
+    "description": "Section heading in the Card types gallery for code and drawing types.",
+    "kind": "heading",
+    "maxChars": 28
+  },
+  "editor.aiEdit.after": {
+    "description": "Column header showing the AI-proposed field value in the 'Improve this card' diff dialog.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "editor.aiEdit.appliedToast": {
+    "description": "Success toast after applying AI-suggested edits to the item editor draft.",
+    "kind": "toast"
+  },
+  "editor.aiEdit.before": {
+    "description": "Column header showing the current field value before AI edits in the 'Improve this card' diff dialog.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "editor.aiEdit.description": {
+    "description": "Dialog description explaining how AI card improvement works before saving.",
+    "kind": "dialog"
+  },
+  "editor.aiEdit.editing": {
+    "description": "Button label while waiting for AI to suggest edits to the card.",
+    "kind": "button",
+    "maxChars": 18
+  },
+  "editor.aiEdit.empty": {
+    "description": "Placeholder text displayed in diff or attempt history when a string value is empty.",
+    "kind": "status",
+    "maxChars": 16
+  },
+  "editor.aiEdit.improve": {
+    "description": "Button next to the Content heading in the item editor that opens the AI card-improvement dialog.",
+    "kind": "button",
+    "maxChars": 18
+  },
+  "editor.aiEdit.noChanges": {
+    "description": "Status message when the AI returned no changes for the user's instruction.",
+    "kind": "status"
+  },
+  "editor.aiEdit.notSet": {
+    "description": "Placeholder text in the AI edit diff when a field was previously unset/undefined.",
+    "kind": "status",
+    "maxChars": 16
+  },
+  "editor.aiEdit.promptLabel": {
+    "description": "Form label above the instruction textarea in the 'Improve this card' dialog.",
+    "kind": "label"
+  },
+  "editor.aiEdit.promptPlaceholder": {
+    "description": "Example instruction placeholder in the 'Improve this card' textarea.",
+    "kind": "placeholder"
+  },
+  "editor.aiEdit.reviewChanged": {
+    "description": "Summary line above the diff cards showing how many fields the AI changed.",
+    "kind": "sentence",
+    "vars": {
+      "count": "Numeric count used for plural selection (or formatted match count)"
+    }
+  },
+  "editor.aiEdit.stale": {
+    "description": "Warning alert shown if the user edited the card while an AI suggestion was pending.",
+    "kind": "status"
+  },
+  "editor.aiEdit.suggestChanges": {
+    "description": "Primary button to request AI edit suggestions for the card.",
+    "kind": "button",
+    "maxChars": 24
+  },
+  "editor.aiEdit.title": {
+    "description": "Title of the AI card improvement dialog.",
+    "kind": "dialog"
+  },
+  "editor.aiEdit.tryAgain": {
+    "description": "Button to regenerate AI card edit suggestions after an earlier suggestion.",
+    "kind": "button",
+    "maxChars": 18
+  },
+  "editor.aiEdit.useChanges": {
+    "description": "Primary button to apply the reviewed AI changes into the item editor.",
+    "kind": "button",
+    "maxChars": 20
+  },
+  "editor.browse.allDecks": {
+    "description": "Filter chip button in Browse showing all decks when no deck filter is active.",
+    "kind": "button",
+    "maxChars": 18
+  },
+  "editor.browse.anyType": {
+    "description": "Filter chip button in Browse showing all card types when no type filter is active.",
+    "kind": "button",
+    "maxChars": 18
+  },
+  "editor.browse.archivedToast": {
+    "description": "Success toast after bulk archiving selected cards in Browse.",
+    "kind": "toast",
+    "vars": {
+      "n": "Formatted number (e.g. '1,234')"
+    }
+  },
+  "editor.browse.cardPanelAria": {
+    "description": "Accessible label for the right-hand card editor drawer in Browse.",
+    "kind": "aria"
+  },
+  "editor.browse.clearDeckAria": {
+    "description": "Accessible label on the active deck filter chip to clear it.",
+    "kind": "aria",
+    "vars": {
+      "deck": "Target or source deck name"
+    }
+  },
+  "editor.browse.clearSearchAndFilters": {
+    "description": "Button in the Browse empty-search state to reset search text and active filter chips.",
+    "kind": "button",
+    "maxChars": 30
+  },
+  "editor.browse.col.card": {
+    "description": "Table column header in Browse for the card title/text.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "editor.browse.col.deck": {
+    "description": "Table column header in Browse for the card's deck.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "editor.browse.col.edited": {
+    "description": "Table column header in Browse for when the card was last edited.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "editor.browse.col.every": {
+    "description": "Table column header in Browse for the card's current review interval.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "editor.browse.col.missed": {
+    "description": "Table column header in Browse for the card's lapse (missed) count.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "editor.browse.col.next": {
+    "description": "Table column header in Browse for when the card is next due.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "editor.browse.col.recall": {
+    "description": "Table column header in Browse for estimated recall probability (%).",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "editor.browse.col.type": {
+    "description": "Table column header in Browse for the card type name.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "editor.browse.countOfTotal": {
+    "description": "Filtered result counter in Browse toolbar showing matching cards out of total library cards.",
+    "kind": "status",
+    "vars": {
+      "count": "Numeric count used for plural selection (or formatted match count)",
+      "total": "Formatted total number of cards in the collection"
+    }
+  },
+  "editor.browse.deleteCardsTitle": {
+    "description": "Confirmation dialog title before permanently deleting selected cards in Browse.",
+    "kind": "dialog",
+    "vars": {
+      "n": "Formatted number (e.g. '1,234')"
+    }
+  },
+  "editor.browse.deletedToast": {
+    "description": "Success toast after deleting cards in Browse or pruning leftover cards.",
+    "kind": "toast",
+    "vars": {
+      "n": "Formatted number (e.g. '1,234')"
+    }
+  },
+  "editor.browse.doneTitle": {
+    "description": "Tooltip on the close button of the Browse bulk-selection bar (includes Esc shortcut).",
+    "kind": "tooltip"
+  },
+  "editor.browse.emptyDesc": {
+    "description": "Subtitle under 'No cards yet' when the entire library has zero cards.",
+    "kind": "sentence"
+  },
+  "editor.browse.emptyTitle": {
+    "description": "Empty-state heading in Browse when the library has no cards yet.",
+    "kind": "heading"
+  },
+  "editor.browse.kicker": {
+    "description": "Small uppercase eyebrow above the Browse heading when the library is empty or still loading.",
+    "kind": "label",
+    "maxChars": 24
+  },
+  "editor.browse.kickerWithDecks": {
+    "description": "Small uppercase eyebrow above the Browse heading showing total top-level decks.",
+    "kind": "label",
+    "maxChars": 34,
+    "vars": {
+      "n": "Formatted number (e.g. '1,234')"
+    }
+  },
+  "editor.browse.missedTimes": {
+    "description": "Badge on mobile Browse rows when a card has 2 or more lapses (e.g. 'missed 3×').",
+    "kind": "badge",
+    "maxChars": 18,
+    "vars": {
+      "n": "Formatted number (e.g. '1,234')"
+    }
+  },
+  "editor.browse.movedToast": {
+    "description": "Success toast after bulk moving selected cards to another deck in Browse.",
+    "kind": "toast",
+    "vars": {
+      "deck": "Target or source deck name",
+      "n": "Formatted number (e.g. '1,234')"
+    }
+  },
+  "editor.browse.newCard": {
+    "description": "Header button in Browse to open the 'Add a card' dialog.",
+    "kind": "button",
+    "maxChars": 18
+  },
+  "editor.browse.newCardTitle": {
+    "description": "Tooltip on the 'New card' button showing the N keyboard shortcut.",
+    "kind": "tooltip"
+  },
+  "editor.browse.noMatchFilters": {
+    "description": "Empty-state message in Browse when filters match no cards (no text query).",
+    "kind": "sentence"
+  },
+  "editor.browse.noMatchQuery": {
+    "description": "Empty-state message in Browse when a search query matches no cards (no extra filters).",
+    "kind": "sentence",
+    "vars": {
+      "query": "Current search query entered by the user"
+    }
+  },
+  "editor.browse.noMatchQueryAndFilters": {
+    "description": "Empty-state message in Browse when both a search query and active filters match no cards.",
+    "kind": "sentence",
+    "vars": {
+      "query": "Current search query entered by the user"
+    }
+  },
+  "editor.browse.noMatchTitle": {
+    "description": "Empty-state heading in Browse when a search or filter returns zero cards.",
+    "kind": "heading"
+  },
+  "editor.browse.resetCardsDesc": {
+    "description": "Confirmation dialog body when resetting selected cards back to New in Browse.",
+    "kind": "dialog"
+  },
+  "editor.browse.resetCardsTitle": {
+    "description": "Confirmation dialog title before resetting selected cards back to New in Browse.",
+    "kind": "dialog",
+    "vars": {
+      "n": "Formatted number (e.g. '1,234')"
+    }
+  },
+  "editor.browse.resetToast": {
+    "description": "Success toast after resetting selected cards back to New in Browse.",
+    "kind": "toast",
+    "vars": {
+      "n": "Formatted number (e.g. '1,234')"
+    }
+  },
+  "editor.browse.resizeAria": {
+    "description": "Accessible label for the draggable divider between the Browse table and card editor drawer.",
+    "kind": "aria"
+  },
+  "editor.browse.resizeTitle": {
+    "description": "Tooltip on the draggable divider explaining drag to resize and double-click to reset.",
+    "kind": "tooltip"
+  },
+  "editor.browse.searchAria": {
+    "description": "Accessible label for the Browse search input.",
+    "kind": "aria"
+  },
+  "editor.browse.searchPlaceholder": {
+    "description": "Placeholder in the desktop Browse search box showing example query syntax (keep `is:due tag:capitals` syntax clear).",
+    "kind": "placeholder"
+  },
+  "editor.browse.searchPlaceholderPhone": {
+    "description": "Placeholder in the mobile Browse search box showing example query syntax.",
+    "kind": "placeholder"
+  },
+  "editor.browse.searchPlaceholderTablet": {
+    "description": "Shorter placeholder in the tablet Browse search box.",
+    "kind": "placeholder"
+  },
+  "editor.browse.selectAll": {
+    "description": "Accessible label on the header checkbox that selects or deselects all loaded cards.",
+    "kind": "aria"
+  },
+  "editor.browse.showMore": {
+    "description": "Pagination button at the bottom of Browse to load the next batch of cards.",
+    "kind": "button",
+    "maxChars": 24,
+    "vars": {
+      "n": "Formatted number (e.g. '1,234')"
+    }
+  },
+  "editor.browse.sortBy": {
+    "description": "Dropdown menu section label for choosing the card sort order in Browse.",
+    "kind": "menu",
+    "maxChars": 18
+  },
+  "editor.browse.sortBy.card": {
+    "description": "Tooltip on the Card column header to sort by card title.",
+    "kind": "tooltip"
+  },
+  "editor.browse.sortBy.deck": {
+    "description": "Tooltip on the Deck column header to sort by deck.",
+    "kind": "tooltip"
+  },
+  "editor.browse.sortBy.edited": {
+    "description": "Tooltip on the Edited column header to sort by last edited time.",
+    "kind": "tooltip"
+  },
+  "editor.browse.sortBy.every": {
+    "description": "Tooltip on the Every column header to sort by review interval.",
+    "kind": "tooltip"
+  },
+  "editor.browse.sortBy.missed": {
+    "description": "Tooltip on the Missed column header to sort by lapse count.",
+    "kind": "tooltip"
+  },
+  "editor.browse.sortBy.next": {
+    "description": "Tooltip on the Next column header to sort by due date.",
+    "kind": "tooltip"
+  },
+  "editor.browse.sortBy.recall": {
+    "description": "Tooltip on the Recall column header to sort by recall probability.",
+    "kind": "tooltip"
+  },
+  "editor.browse.sortBy.type": {
+    "description": "Tooltip on the Type column header to sort by card type.",
+    "kind": "tooltip"
+  },
+  "editor.browse.sorted": {
+    "description": "Fallback label on the sort button if the current sort key has no named label.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "editor.browse.suspendedToast": {
+    "description": "Success toast after bulk suspending selected cards in Browse.",
+    "kind": "toast",
+    "vars": {
+      "n": "Formatted number (e.g. '1,234')"
+    }
+  },
+  "editor.browse.taggedToast": {
+    "description": "Success toast after bulk editing tags on selected cards in Browse.",
+    "kind": "toast",
+    "vars": {
+      "n": "Formatted number (e.g. '1,234')"
+    }
+  },
+  "editor.browse.title": {
+    "description": "Main page heading for the Browse card browser, and mobile back-link label from the card editor.",
+    "kind": "heading",
+    "maxChars": 18
+  },
+  "editor.browse.unarchivedToast": {
+    "description": "Success toast after bulk unarchiving selected cards in Browse.",
+    "kind": "toast",
+    "vars": {
+      "n": "Formatted number (e.g. '1,234')"
+    }
+  },
+  "editor.browse.unsuspendedToast": {
+    "description": "Success toast after bulk unsuspending selected cards in Browse.",
+    "kind": "toast",
+    "vars": {
+      "n": "Formatted number (e.g. '1,234')"
+    }
+  },
+  "editor.builtinType.basic.description": {
+    "description": "Description of the built-in 'Basic' flashcard type shown in the Types gallery and New card dialog.",
+    "kind": "sentence"
+  },
+  "editor.builtinType.basic.name": {
+    "description": "Display name of the built-in 'Basic' flashcard type.",
+    "kind": "label",
+    "maxChars": 24
+  },
+  "editor.builtinType.cloze.description": {
+    "description": "Description of the built-in 'Cloze' fill-in-the-blanks card type. Keep Cloze delimiter syntax `{{...}}`, `|`, and `::` intact.",
+    "kind": "sentence",
+    "vars": {
+      "answer": "Literal Cloze syntax example inside {{answer}} — keep `{answer}` verbatim"
+    }
+  },
+  "editor.builtinType.cloze.name": {
+    "description": "Display name of the built-in 'Cloze' card type.",
+    "kind": "label",
+    "maxChars": 24
+  },
+  "editor.builtinType.code.description": {
+    "description": "Description of the built-in 'Code' card type shown in the Types gallery and New card dialog.",
+    "kind": "sentence"
+  },
+  "editor.builtinType.code.name": {
+    "description": "Display name of the built-in 'Code' card type.",
+    "kind": "label",
+    "maxChars": 24
+  },
+  "editor.builtinType.draw.description": {
+    "description": "Description of the built-in 'Drawing' card type shown in the Types gallery and New card dialog.",
+    "kind": "sentence"
+  },
+  "editor.builtinType.draw.name": {
+    "description": "Display name of the built-in 'Drawing' card type.",
+    "kind": "label",
+    "maxChars": 24
+  },
+  "editor.builtinType.free.description": {
+    "description": "Description of the built-in 'Free answer' card type shown in the Types gallery and New card dialog.",
+    "kind": "sentence"
+  },
+  "editor.builtinType.free.name": {
+    "description": "Display name of the built-in 'Free answer' card type.",
+    "kind": "label",
+    "maxChars": 24
+  },
+  "editor.builtinType.match.description": {
+    "description": "Description of the built-in 'Match' pairing card type shown in the Types gallery and New card dialog.",
+    "kind": "sentence"
+  },
+  "editor.builtinType.match.name": {
+    "description": "Display name of the built-in 'Match' card type.",
+    "kind": "label",
+    "maxChars": 24
+  },
+  "editor.builtinType.math.description": {
+    "description": "Description of the built-in 'Math answer' card type. Keep mathematical expressions `x(x+1)`, `x^2+x`, `1/2`, and `\\frac{1}{2}` verbatim.",
+    "kind": "sentence",
+    "vars": {
+      "1": "Literal LaTeX numerator inside \\frac{1}{2} — keep `{1}` verbatim",
+      "2": "Literal LaTeX denominator inside \\frac{1}{2} — keep `{2}` verbatim"
+    }
+  },
+  "editor.builtinType.math.name": {
+    "description": "Display name of the built-in 'Math answer' card type.",
+    "kind": "label",
+    "maxChars": 24
+  },
+  "editor.builtinType.mcq.description": {
+    "description": "Description of the built-in 'Multiple choice' card type shown in the Types gallery and New card dialog.",
+    "kind": "sentence"
+  },
+  "editor.builtinType.mcq.name": {
+    "description": "Display name of the built-in 'Multiple choice' card type.",
+    "kind": "label",
+    "maxChars": 24
+  },
+  "editor.builtinType.numeric.description": {
+    "description": "Description of the built-in 'Numeric' card type shown in the Types gallery and New card dialog.",
+    "kind": "sentence"
+  },
+  "editor.builtinType.numeric.name": {
+    "description": "Display name of the built-in 'Numeric' card type.",
+    "kind": "label",
+    "maxChars": 24
+  },
+  "editor.builtinType.occlusion.description": {
+    "description": "Description of the built-in 'Image occlusion' card type shown in the Types gallery and New card dialog.",
+    "kind": "sentence"
+  },
+  "editor.builtinType.occlusion.name": {
+    "description": "Display name of the built-in 'Image occlusion' card type.",
+    "kind": "label",
+    "maxChars": 24
+  },
+  "editor.builtinType.order.description": {
+    "description": "Description of the built-in 'Order' drag-to-sort card type shown in the Types gallery and New card dialog.",
+    "kind": "sentence"
+  },
+  "editor.builtinType.order.name": {
+    "description": "Display name of the built-in 'Order' card type.",
+    "kind": "label",
+    "maxChars": 24
+  },
+  "editor.builtinType.typed.description": {
+    "description": "Description of the built-in 'Typed answer' card type shown in the Types gallery and New card dialog.",
+    "kind": "sentence"
+  },
+  "editor.builtinType.typed.name": {
+    "description": "Display name of the built-in 'Typed answer' card type.",
+    "kind": "label",
+    "maxChars": 24
+  },
+  "editor.bulk.cardsUpdated": {
+    "description": "Success toast after a bulk card-level action (suspend, unsuspend, reset) in the deck cards tab.",
+    "kind": "toast",
+    "vars": {
+      "n": "Formatted number (e.g. '1,234')"
+    }
+  },
+  "editor.bulk.clearSelection": {
+    "description": "Accessible label on the X button that exits bulk selection mode.",
+    "kind": "aria"
+  },
+  "editor.bulk.deleteDesc": {
+    "description": "Warning body in the bulk delete confirmation dialog explaining permanent loss of review history.",
+    "kind": "dialog"
+  },
+  "editor.bulk.deleteItemsTitle": {
+    "description": "Confirmation dialog title before deleting selected items in the deck cards tab.",
+    "kind": "dialog",
+    "vars": {
+      "n": "Formatted number (e.g. '1,234')"
+    }
+  },
+  "editor.bulk.forgetScheduling": {
+    "description": "Menu item in BulkBar that resets selected cards' scheduling state to New.",
+    "kind": "menu",
+    "maxChars": 24
+  },
+  "editor.bulk.itemsUpdated": {
+    "description": "Success toast after a bulk item-level action (move, tag, archive, delete) in the deck cards tab.",
+    "kind": "toast",
+    "vars": {
+      "n": "Formatted number (e.g. '1,234')"
+    }
+  },
+  "editor.bulk.selectedCount": {
+    "description": "Counter in the bulk-action toolbar showing how many cards/items are currently selected.",
+    "kind": "status",
+    "maxChars": 20,
+    "vars": {
+      "n": "Formatted number (e.g. '1,234')"
+    }
+  },
+  "editor.common.add": {
+    "description": "Short action label to add an item to a list or add tags.",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "editor.common.apply": {
+    "description": "Confirm button in the bulk 'Edit tags' dialog.",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "editor.common.archive": {
+    "description": "Action to archive a card/item (hides from study while keeping history).",
+    "kind": "menu",
+    "maxChars": 16
+  },
+  "editor.common.cancel": {
+    "description": "Cancel button in confirmation and form dialogs.",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "editor.common.cardCount": {
+    "description": "Plural count of cards (used in Browse count, occlusion counter, deck usage, and delete summaries).",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted number (e.g. '1,234')"
+    }
+  },
+  "editor.common.clearSearch": {
+    "description": "Accessible label on the X button inside search inputs to clear the query.",
+    "kind": "aria"
+  },
+  "editor.common.close": {
+    "description": "Accessible label on close (X) buttons in drawers and dialogs.",
+    "kind": "aria"
+  },
+  "editor.common.couldNotSave": {
+    "description": "Error toast title when saving an item or card type fails.",
+    "kind": "toast"
+  },
+  "editor.common.create": {
+    "description": "Primary button to create a new blank card type.",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "editor.common.deck": {
+    "description": "Field label for the deck selector in item editing and creation.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "editor.common.deckCount": {
+    "description": "Plural count of decks (used in card type usage summary).",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted number (e.g. '1,234')"
+    }
+  },
+  "editor.common.delete": {
+    "description": "Destructive action button to permanently delete cards, items, or a card type.",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "editor.common.deleteEllipsis": {
+    "description": "Menu item that opens a delete confirmation dialog.",
+    "kind": "menu",
+    "maxChars": 16
+  },
+  "editor.common.deleted": {
+    "description": "Success toast after deleting a single card.",
+    "kind": "toast"
+  },
+  "editor.common.discard": {
+    "description": "Button in the unsaved-changes bar to revert edits.",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "editor.common.dismiss": {
+    "description": "Accessible label on the X button to dismiss save error banners.",
+    "kind": "aria"
+  },
+  "editor.common.done": {
+    "description": "Button to finish selection mode in Browse.",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "editor.common.duplicate": {
+    "description": "Action to duplicate a card or occlusion box.",
+    "kind": "menu",
+    "maxChars": 16
+  },
+  "editor.common.edit": {
+    "description": "Button to open the editor from a card type's detail page or code viewer, or mobile edit view toggle.",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "editor.common.id": {
+    "description": "Form label for a card type's unique slug identifier.",
+    "kind": "label",
+    "maxChars": 12
+  },
+  "editor.common.import": {
+    "description": "Button to import cards or card types from a file.",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "editor.common.itemCount": {
+    "description": "Plural count of items (shown on card type tiles, detail page, and editor header).",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted number (e.g. '1,234')"
+    }
+  },
+  "editor.common.more": {
+    "description": "Accessible label on the '...' overflow menu button in the item editor header.",
+    "kind": "aria"
+  },
+  "editor.common.moreActions": {
+    "description": "Accessible label on the '...' overflow menu button for additional actions.",
+    "kind": "aria"
+  },
+  "editor.common.move": {
+    "description": "Action button to move selected cards/items to another deck.",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "editor.common.name": {
+    "description": "Form label for a card type's display name.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "editor.common.remove": {
+    "description": "Action to remove a row or remove tags.",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "editor.common.reset": {
+    "description": "Button to reset a built-in card type or saved card preferences to defaults.",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "editor.common.reviewCount": {
+    "description": "Plural count of past reviews (used in leftover-card and delete-type dialogs).",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted number (e.g. '1,234')"
+    }
+  },
+  "editor.common.save": {
+    "description": "Primary save button in item and card type editors.",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "editor.common.saved": {
+    "description": "Success toast after saving an item or card type.",
+    "kind": "toast"
+  },
+  "editor.common.select": {
+    "description": "Button to enter multi-select mode in Browse, and accessible label for row selection checkboxes.",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "editor.common.startOver": {
+    "description": "Action to reset a card's scheduling back to New while keeping review history.",
+    "kind": "button",
+    "maxChars": 18
+  },
+  "editor.common.suspend": {
+    "description": "Action to suspend a card so it doesn't appear in study sessions.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "editor.common.tags": {
+    "description": "Field label and toolbar button for editing card tags.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "editor.common.type": {
+    "description": "Form label for selecting a card type when adding a new card.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "editor.common.unarchive": {
+    "description": "Action to restore an archived card/item back to active study.",
+    "kind": "menu",
+    "maxChars": 16
+  },
+  "editor.common.undo": {
+    "description": "Action button in toasts or toolbar to undo the last change.",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "editor.common.undone": {
+    "description": "Confirmation toast shown after an undo action succeeds.",
+    "kind": "toast"
+  },
+  "editor.common.unsavedChanges": {
+    "description": "Status label in the sticky save bar and dot tooltip when the editor has unsaved edits.",
+    "kind": "status",
+    "maxChars": 24
+  },
+  "editor.common.unsuspend": {
+    "description": "Action to unsuspend a suspended card so it returns to study.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "editor.common.view": {
+    "description": "Button to view leftover cards in Browse.",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "editor.deckInput.placeholder": {
+    "description": "Placeholder in deck name input illustrating the `::` subdeck separator.",
+    "kind": "placeholder"
+  },
+  "editor.fields.addGenerator": {
+    "description": "Button in the item editor to attach an optional procedural variant generator script.",
+    "kind": "button",
+    "maxChars": 22
+  },
+  "editor.fields.addOption": {
+    "description": "Button in the multiple-choice field editor to append another choice.",
+    "kind": "button",
+    "maxChars": 18
+  },
+  "editor.fields.addPair": {
+    "description": "Button in the Match field editor to append another left/right pair.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "editor.fields.addPart": {
+    "description": "Button in the multi-part numeric field editor to append another sub-part.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "editor.fields.correctTitle": {
+    "description": "Tooltip on the check toggle of a multiple-choice option when marked correct.",
+    "kind": "tooltip"
+  },
+  "editor.fields.defaultBadge": {
+    "description": "Muted hint next to a boolean switch when it is currently inheriting the field's default value.",
+    "kind": "badge",
+    "maxChars": 14
+  },
+  "editor.fields.defaultPlaceholder": {
+    "description": "Placeholder in text/number fields showing the schema's default value.",
+    "kind": "placeholder",
+    "vars": {
+      "value": "Formatted numeric or default field value"
+    }
+  },
+  "editor.fields.generatorDesc": {
+    "description": "Help text under the optional Generator code field in the item editor.",
+    "kind": "sentence"
+  },
+  "editor.fields.generatorLabel": {
+    "description": "Field label for the optional procedural variant generator script in the item editor.",
+    "kind": "label",
+    "maxChars": 18
+  },
+  "editor.fields.makeMultiPart": {
+    "description": "Button to convert a numeric card into a multi-part numeric question.",
+    "kind": "button",
+    "maxChars": 24
+  },
+  "editor.fields.markCorrectTitle": {
+    "description": "Tooltip on the check toggle of a multiple-choice option when not yet marked correct.",
+    "kind": "tooltip"
+  },
+  "editor.fields.markdownPlaceholder": {
+    "description": "Placeholder in live markdown fields explaining inline math and code rendering.",
+    "kind": "placeholder"
+  },
+  "editor.fields.moveDown": {
+    "description": "Button/menu action to move a list row or field down one position.",
+    "kind": "menu",
+    "maxChars": 16
+  },
+  "editor.fields.moveUp": {
+    "description": "Button/menu action to move a list row or field up one position.",
+    "kind": "menu",
+    "maxChars": 16
+  },
+  "editor.fields.optionTextPlaceholder": {
+    "description": "Placeholder for a multiple-choice option's text editor.",
+    "kind": "placeholder"
+  },
+  "editor.fields.optionWhyPlaceholder": {
+    "description": "Placeholder for the optional explanation shown for a choice after answering.",
+    "kind": "placeholder"
+  },
+  "editor.fields.pairLeftPlaceholder": {
+    "description": "Placeholder for the left-side item in a Match pair row.",
+    "kind": "placeholder",
+    "maxChars": 14
+  },
+  "editor.fields.pairRightPlaceholder": {
+    "description": "Placeholder for the right-side item in a Match pair row.",
+    "kind": "placeholder",
+    "maxChars": 14
+  },
+  "editor.fields.partAnswerPlaceholder": {
+    "description": "Placeholder for the numeric answer in a multi-part question row.",
+    "kind": "placeholder",
+    "maxChars": 14
+  },
+  "editor.fields.partLabelPlaceholder": {
+    "description": "Placeholder for a sub-part label in a multi-part numeric question.",
+    "kind": "placeholder"
+  },
+  "editor.fields.partTolerancePlaceholder": {
+    "description": "Placeholder for the relative tolerance input in a multi-part numeric question.",
+    "kind": "placeholder",
+    "maxChars": 16
+  },
+  "editor.fields.partUnitPlaceholder": {
+    "description": "Placeholder for the optional unit (e.g. m/s) in a multi-part numeric question.",
+    "kind": "placeholder",
+    "maxChars": 14
+  },
+  "editor.fields.privateBadge": {
+    "description": "Small label beside private fields indicating they are hidden until the learner answers.",
+    "kind": "badge",
+    "maxChars": 26
+  },
+  "editor.fields.privateTitle": {
+    "description": "Tooltip explaining that a private field is hidden from the card frame until graded.",
+    "kind": "tooltip"
+  },
+  "editor.fields.removeGenerator": {
+    "description": "Button to remove the optional generator script from an item.",
+    "kind": "button",
+    "maxChars": 22
+  },
+  "editor.fields.requiredBadge": {
+    "description": "Small label beside required fields in item and schema editors.",
+    "kind": "badge",
+    "maxChars": 14
+  },
+  "editor.fields.rowActionsAria": {
+    "description": "Accessible label for the mobile overflow menu button on repeatable field rows.",
+    "kind": "aria"
+  },
+  "editor.filter.due": {
+    "description": "Filter chip and card status badge for cards currently due for review.",
+    "kind": "badge",
+    "maxChars": 14
+  },
+  "editor.filter.learning": {
+    "description": "Filter chip for cards currently in the Learning state.",
+    "kind": "badge",
+    "maxChars": 16
+  },
+  "editor.filter.missedToday": {
+    "description": "Filter chip for cards rated 'Again' (missed) today.",
+    "kind": "badge",
+    "maxChars": 20
+  },
+  "editor.filter.new": {
+    "description": "Filter chip for cards that have not been studied yet.",
+    "kind": "badge",
+    "maxChars": 14
+  },
+  "editor.filter.oftenMissed": {
+    "description": "Filter chip for cards with 2 or more lapses.",
+    "kind": "badge",
+    "maxChars": 20
+  },
+  "editor.filter.suspended": {
+    "description": "Filter chip for suspended cards.",
+    "kind": "badge",
+    "maxChars": 16
+  },
+  "editor.folders.alreadyExists": {
+    "description": "Validation error in the folder name dialog when a sibling folder already has that name.",
+    "kind": "status",
+    "vars": {
+      "name": "Card type or folder display name"
+    }
+  },
+  "editor.folders.atTopLevel": {
+    "description": "Dialog subtitle when creating a new card-type folder at the root level.",
+    "kind": "dialog"
+  },
+  "editor.folders.createButton": {
+    "description": "Primary button to create a new card-type folder.",
+    "kind": "button",
+    "maxChars": 18
+  },
+  "editor.folders.deleteFolderEllipsis": {
+    "description": "Folder overflow menu item that opens the delete-folder confirmation dialog.",
+    "kind": "menu",
+    "maxChars": 20
+  },
+  "editor.folders.hereNow": {
+    "description": "Small tag next to the current location in the 'Move to folder' listbox.",
+    "kind": "badge",
+    "maxChars": 14
+  },
+  "editor.folders.insideParent": {
+    "description": "Dialog subtitle when creating a subfolder inside an existing parent folder.",
+    "kind": "dialog",
+    "vars": {
+      "parent": "Parent folder name or breadcrumb path"
+    }
+  },
+  "editor.folders.listAria": {
+    "description": "Accessible label for the destination folder list in the Move dialog.",
+    "kind": "aria"
+  },
+  "editor.folders.menuAria": {
+    "description": "Accessible label for the overflow actions button on a card-type folder header.",
+    "kind": "aria",
+    "vars": {
+      "name": "Card type or folder display name"
+    }
+  },
+  "editor.folders.moveDesc": {
+    "description": "Reassurance text in the Move dialog explaining that folders only organize the Types page.",
+    "kind": "dialog"
+  },
+  "editor.folders.moveFolderTitle": {
+    "description": "Dialog title when moving a card-type folder to a new parent.",
+    "kind": "dialog",
+    "vars": {
+      "name": "Card type or folder display name"
+    }
+  },
+  "editor.folders.moveToDest": {
+    "description": "Primary button in the Move dialog when moving to an existing destination folder.",
+    "kind": "button",
+    "maxChars": 30,
+    "vars": {
+      "folder": "Card type folder name"
+    }
+  },
+  "editor.folders.moveToEllipsis": {
+    "description": "Folder overflow menu item to move a folder under another parent.",
+    "kind": "menu",
+    "maxChars": 16
+  },
+  "editor.folders.moveToNew": {
+    "description": "Primary button in the Move dialog when creating and moving into a brand-new folder.",
+    "kind": "button",
+    "maxChars": 34,
+    "vars": {
+      "name": "Card type or folder display name"
+    }
+  },
+  "editor.folders.moveToTop": {
+    "description": "Primary button in the Move dialog to move a folder to the top level.",
+    "kind": "button",
+    "maxChars": 24
+  },
+  "editor.folders.moveTypeTitle": {
+    "description": "Dialog title when moving a card type into a folder.",
+    "kind": "dialog",
+    "vars": {
+      "name": "Card type or folder display name"
+    }
+  },
+  "editor.folders.namePlaceholder": {
+    "description": "Example folder name placeholder in the New/Rename folder dialog.",
+    "kind": "placeholder"
+  },
+  "editor.folders.newFolderInside": {
+    "description": "Folder overflow menu item to create a subfolder inside the current folder.",
+    "kind": "menu",
+    "maxChars": 24
+  },
+  "editor.folders.newFolderInsideHint": {
+    "description": "Label above the inline new-folder input when a parent folder is selected.",
+    "kind": "label",
+    "vars": {
+      "folder": "Card type folder name"
+    }
+  },
+  "editor.folders.newFolderPlaceholder": {
+    "description": "Placeholder for typing a new folder name inside the Move dialog.",
+    "kind": "placeholder"
+  },
+  "editor.folders.newFolderTitle": {
+    "description": "Dialog title and button tooltip for creating a new card-type folder.",
+    "kind": "dialog",
+    "maxChars": 20
+  },
+  "editor.folders.newFolderTopHint": {
+    "description": "Label above the inline new-folder input when no parent folder is selected.",
+    "kind": "label"
+  },
+  "editor.folders.newTypeHere": {
+    "description": "Folder overflow menu item to create a new card type inside that folder.",
+    "kind": "menu",
+    "maxChars": 22
+  },
+  "editor.folders.noFolder": {
+    "description": "Top option in the Move dialog for placing a card type outside any folder.",
+    "kind": "label",
+    "maxChars": 18
+  },
+  "editor.folders.renameButton": {
+    "description": "Primary button to confirm renaming a folder.",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "editor.folders.renameDesc": {
+    "description": "Dialog subtitle when renaming a folder, reassuring that its contents stay inside.",
+    "kind": "dialog"
+  },
+  "editor.folders.renameEllipsis": {
+    "description": "Folder overflow menu item to rename a folder.",
+    "kind": "menu",
+    "maxChars": 16
+  },
+  "editor.folders.renameFolderTitle": {
+    "description": "Dialog title when renaming a card-type folder.",
+    "kind": "dialog"
+  },
+  "editor.folders.takeOut": {
+    "description": "Primary button in the Move dialog to remove a card type from its current folder.",
+    "kind": "button",
+    "maxChars": 24
+  },
+  "editor.folders.topLevel": {
+    "description": "Top option in the Move dialog for moving a folder to the root level.",
+    "kind": "label",
+    "maxChars": 18
+  },
+  "editor.grader.ai.text": {
+    "description": "Description of the AI grader option in the card type editor.",
+    "kind": "sentence"
+  },
+  "editor.grader.ai.title": {
+    "description": "Short name of the AI grader option and tile metadata label.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "editor.grader.hybrid.text": {
+    "description": "Description of the Hybrid grader option in the card type editor.",
+    "kind": "sentence"
+  },
+  "editor.grader.hybrid.title": {
+    "description": "Short name of the Hybrid grader option and tile metadata label.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "editor.grader.script.text": {
+    "description": "Description of the Script grader option in the card type editor.",
+    "kind": "sentence"
+  },
+  "editor.grader.script.title": {
+    "description": "Short name of the Script grader option.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "editor.grader.self.text": {
+    "description": "Description of the Self-rated grader option in the card type editor.",
+    "kind": "sentence"
+  },
+  "editor.grader.self.title": {
+    "description": "Short name of the Self-rated grader option and tile metadata label.",
+    "kind": "label",
+    "maxChars": 18
+  },
+  "editor.history.added": {
+    "description": "Timeline entry showing when the item was created (no source field set).",
+    "kind": "status"
+  },
+  "editor.history.addedFrom": {
+    "description": "Timeline entry showing when and from what source the item was created.",
+    "kind": "status",
+    "vars": {
+      "source": "Item source string (e.g. textbook or URL)"
+    }
+  },
+  "editor.history.answer": {
+    "description": "Label beside a graded attempt's verdict in the History timeline.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "editor.history.drawingAlt": {
+    "description": "Alt text for a learner's submitted drawing image in the History timeline.",
+    "kind": "aria"
+  },
+  "editor.history.nextIn": {
+    "description": "Note on a past review row showing the interval scheduled after that review.",
+    "kind": "status",
+    "vars": {
+      "duration": "Human-readable time duration (e.g. '3 days', '10 min', '2 hours')"
+    }
+  },
+  "editor.history.notStudiedYet": {
+    "description": "Empty-state sentence in the History tab when the item has no reviews or attempts yet.",
+    "kind": "sentence"
+  },
+  "editor.history.practice": {
+    "description": "Tag on a review or attempt row indicating it was unscheduled practice.",
+    "kind": "badge",
+    "maxChars": 16
+  },
+  "editor.item.archivedBadge": {
+    "description": "Small pill badge in the item editor header when the item is archived.",
+    "kind": "badge",
+    "maxChars": 14
+  },
+  "editor.item.archivedToast": {
+    "description": "Toast shown after archiving an item from the item editor.",
+    "kind": "toast"
+  },
+  "editor.item.backToListAria": {
+    "description": "Accessible label on the back button returning from the item editor to the card list.",
+    "kind": "aria"
+  },
+  "editor.item.closeTitle": {
+    "description": "Tooltip on the drawer close button in Browse (includes Esc shortcut).",
+    "kind": "tooltip"
+  },
+  "editor.item.contentHeading": {
+    "description": "Section heading above the card's fields in the item editor.",
+    "kind": "heading",
+    "maxChars": 18
+  },
+  "editor.item.copiedIdToast": {
+    "description": "Toast confirmation after copying an item's ID to the clipboard.",
+    "kind": "toast"
+  },
+  "editor.item.copyId": {
+    "description": "Menu item and tooltip to copy the item's ID to the clipboard.",
+    "kind": "menu",
+    "maxChars": 16
+  },
+  "editor.item.copyingMedia": {
+    "description": "Status message in the sticky save bar while pasted/dropped media is uploading.",
+    "kind": "status",
+    "maxChars": 24
+  },
+  "editor.item.deleteDesc": {
+    "description": "Confirmation dialog body before permanently deleting a single card.",
+    "kind": "dialog"
+  },
+  "editor.item.deleteTitle": {
+    "description": "Confirmation dialog title before permanently deleting a single card.",
+    "kind": "dialog"
+  },
+  "editor.item.duplicatedToast": {
+    "description": "Success toast after duplicating an item and switching the editor to the copy.",
+    "kind": "toast"
+  },
+  "editor.item.editCardType": {
+    "description": "Overflow menu item in the item editor that navigates to the item's card type page.",
+    "kind": "menu",
+    "maxChars": 22
+  },
+  "editor.item.metaLine": {
+    "description": "Footer metadata line in the item editor showing card type link, creation time, and copyable ID.",
+    "kind": "sentence",
+    "vars": {
+      "id": "Card or card type identifier",
+      "type": "Clickable card type display name link",
+      "when": "Relative creation timestamp (e.g. '3 days ago')"
+    }
+  },
+  "editor.item.notesHint": {
+    "description": "Muted clarification beside the 'Notes' field label explaining they are private to the author.",
+    "kind": "label"
+  },
+  "editor.item.notesLabel": {
+    "description": "Field label for personal notes on a card.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "editor.item.notesPlaceholder": {
+    "description": "Placeholder in the personal Notes input.",
+    "kind": "placeholder"
+  },
+  "editor.item.practice": {
+    "description": "Header button in the item editor to practice this card immediately in Study.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "editor.item.resetDesc": {
+    "description": "Confirmation dialog body before resetting a single card back to New.",
+    "kind": "dialog"
+  },
+  "editor.item.resetTitle": {
+    "description": "Confirmation dialog title before resetting a single card back to New.",
+    "kind": "dialog"
+  },
+  "editor.item.resetToast": {
+    "description": "Toast shown after resetting a single card back to New.",
+    "kind": "toast"
+  },
+  "editor.item.sourceLabel": {
+    "description": "Field label for the card's source attribution.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "editor.item.sourcePlaceholder": {
+    "description": "Placeholder in the Source input.",
+    "kind": "placeholder"
+  },
+  "editor.item.suspendedToast": {
+    "description": "Toast shown after suspending a card from the item editor.",
+    "kind": "toast"
+  },
+  "editor.item.tabEdit": {
+    "description": "Tab in the item inspector for editing card fields and metadata.",
+    "kind": "tab",
+    "maxChars": 14
+  },
+  "editor.item.tabHistory": {
+    "description": "Tab in the item inspector for viewing review and attempt history.",
+    "kind": "tab",
+    "maxChars": 16
+  },
+  "editor.item.tabMemory": {
+    "description": "Tab in the item inspector for viewing the FSRS memory state and forgetting curve.",
+    "kind": "tab",
+    "maxChars": 16
+  },
+  "editor.item.unarchivedToast": {
+    "description": "Toast shown after unarchiving an item from the item editor.",
+    "kind": "toast"
+  },
+  "editor.item.unsuspendedToast": {
+    "description": "Toast shown after unsuspending a card from the item editor.",
+    "kind": "toast"
+  },
+  "editor.memory.comesBackIn": {
+    "description": "Sublabel under a learning/custom-scheduler card showing when it returns.",
+    "kind": "label",
+    "vars": {
+      "duration": "Human-readable time duration (e.g. '3 days', '10 min', '2 hours')"
+    }
+  },
+  "editor.memory.curve.due": {
+    "description": "X-axis tick label on the FSRS forgetting curve marking the scheduled due point.",
+    "kind": "label",
+    "maxChars": 12
+  },
+  "editor.memory.curve.dueToday": {
+    "description": "Combined X-axis tick label when the card is overdue and 'due' and 'today' overlap.",
+    "kind": "label",
+    "maxChars": 18
+  },
+  "editor.memory.curve.lastReview": {
+    "description": "X-axis start label on the FSRS forgetting curve marking the previous review.",
+    "kind": "label",
+    "maxChars": 18
+  },
+  "editor.memory.curve.today": {
+    "description": "X-axis tick label on the FSRS forgetting curve marking the current time.",
+    "kind": "label",
+    "maxChars": 12
+  },
+  "editor.memory.curve.todayDue": {
+    "description": "Combined X-axis tick label when 'today' and 'due' overlap and the card is due soon.",
+    "kind": "label",
+    "maxChars": 18
+  },
+  "editor.memory.curveAria": {
+    "description": "Accessible summary of the FSRS forgetting curve SVG graphic.",
+    "kind": "aria",
+    "vars": {
+      "due": "Estimated recall percentage when the card comes due (e.g. '90%')",
+      "now": "Estimated current recall percentage (e.g. '87%')"
+    }
+  },
+  "editor.memory.customSchedulerExplain": {
+    "description": "Explanation paragraph when the card's deck uses a custom scheduler without an FSRS curve.",
+    "kind": "sentence"
+  },
+  "editor.memory.dueNow": {
+    "description": "Sublabel under a learning card when it is already due.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "editor.memory.dueToday": {
+    "description": "Headline status in the Memory tab when a review card is due today.",
+    "kind": "status",
+    "maxChars": 18
+  },
+  "editor.memory.explainDue": {
+    "description": "Plain-language explanation under the forgetting curve when the card is due today.",
+    "kind": "sentence",
+    "vars": {
+      "ago": "Bold relative time since last review (e.g. '3 days ago', 'yesterday', 'today')",
+      "recallNow": "Bold estimated current recall percentage (e.g. '84%')"
+    }
+  },
+  "editor.memory.explainFuture": {
+    "description": "Plain-language explanation under the forgetting curve when the card is due in the future.",
+    "kind": "sentence",
+    "vars": {
+      "ago": "Bold relative time since last review (e.g. '3 days ago', 'yesterday', 'today')",
+      "left": "Time remaining until the next scheduled review (e.g. '4 days')",
+      "recallDue": "Estimated recall percentage when the card is next due (e.g. '90%')",
+      "recallNow": "Bold estimated current recall percentage (e.g. '84%')"
+    }
+  },
+  "editor.memory.explainLate": {
+    "description": "Plain-language explanation under the forgetting curve when the card is overdue.",
+    "kind": "sentence",
+    "vars": {
+      "ago": "Bold relative time since last review (e.g. '3 days ago', 'yesterday', 'today')",
+      "interval": "Current review interval in words (e.g. '12 days')",
+      "recallDue": "Estimated recall percentage when the card is next due (e.g. '90%')",
+      "recallNow": "Bold estimated current recall percentage (e.g. '84%')"
+    }
+  },
+  "editor.memory.factDifficulty": {
+    "description": "Caption under the FSRS difficulty metric (out of 10) in the Memory tab.",
+    "kind": "label"
+  },
+  "editor.memory.factReviews": {
+    "description": "Caption under the total review count metric in the Memory tab.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "editor.memory.factStrength": {
+    "description": "Caption under the FSRS stability (memory strength) metric in the Memory tab.",
+    "kind": "label"
+  },
+  "editor.memory.factTimesMissed": {
+    "description": "Caption under the total lapse count metric in the Memory tab.",
+    "kind": "label",
+    "maxChars": 20
+  },
+  "editor.memory.intervalLabel": {
+    "description": "Sublabel under the next-due headline showing the current review interval.",
+    "kind": "label",
+    "vars": {
+      "interval": "Current review interval in words (e.g. '12 days')"
+    }
+  },
+  "editor.memory.learningExplain": {
+    "description": "Explanation paragraph in the Memory tab for cards still in short learning steps.",
+    "kind": "sentence"
+  },
+  "editor.memory.newExplain": {
+    "description": "Explanation paragraph in the Memory tab for brand-new cards not yet studied.",
+    "kind": "sentence"
+  },
+  "editor.memory.notStudiedYet": {
+    "description": "Sublabel under 'New' in the Memory tab for unstudied cards.",
+    "kind": "label"
+  },
+  "editor.memory.practiceNow": {
+    "description": "Button in the Memory tab to practice this card right away.",
+    "kind": "button",
+    "maxChars": 20
+  },
+  "editor.memory.recallChanceLabel": {
+    "description": "Sublabel under the big recall percentage in the Memory tab.",
+    "kind": "label"
+  },
+  "editor.memory.suspendedLabel": {
+    "description": "Sublabel under the next-due headline when the card is suspended.",
+    "kind": "label"
+  },
+  "editor.memory.timesMissedLower": {
+    "description": "Lowercase sublabel under the big lapse count for learning/custom-scheduler cards.",
+    "kind": "label",
+    "maxChars": 20
+  },
+  "editor.moveDialog.title": {
+    "description": "Dialog title for moving selected cards/items to another deck.",
+    "kind": "dialog"
+  },
+  "editor.newItem.addButton": {
+    "description": "Primary submit button in the 'Add a card' dialog.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "editor.newItem.addedToast": {
+    "description": "Success toast after creating a new card.",
+    "kind": "toast"
+  },
+  "editor.newItem.idHint": {
+    "description": "Parenthetical explanation beside the optional item ID field.",
+    "kind": "label"
+  },
+  "editor.newItem.idLabel": {
+    "description": "Form label for the optional item ID input in 'Add a card'.",
+    "kind": "label",
+    "maxChars": 10
+  },
+  "editor.newItem.idPlaceholder": {
+    "description": "Example item ID slug placeholder in 'Add a card'.",
+    "kind": "placeholder"
+  },
+  "editor.newItem.occlusionEmpty": {
+    "description": "Footer hint in 'Add a card' for image occlusion before any boxes are drawn.",
+    "kind": "status"
+  },
+  "editor.newItem.occlusionReady": {
+    "description": "Footer hint in 'Add a card' for image occlusion once boxes exist.",
+    "kind": "status"
+  },
+  "editor.newItem.title": {
+    "description": "Dialog title for creating a new card.",
+    "kind": "dialog"
+  },
+  "editor.occlusion.chooseImage": {
+    "description": "Button in the empty image occlusion dropzone to open the file picker.",
+    "kind": "button",
+    "maxChars": 22
+  },
+  "editor.occlusion.deleteBoxAria": {
+    "description": "Accessible label on the toolbar trash button that deletes selected occlusion boxes.",
+    "kind": "aria"
+  },
+  "editor.occlusion.deleteBoxNumAria": {
+    "description": "Accessible label on a row's delete button in the occlusion box list.",
+    "kind": "aria",
+    "vars": {
+      "number": "1-based box index in the image occlusion list"
+    }
+  },
+  "editor.occlusion.deleteTip": {
+    "description": "Tooltip on the delete occlusion box button (includes Del shortcut).",
+    "kind": "tooltip"
+  },
+  "editor.occlusion.drawBoxes": {
+    "description": "Tooltip and accessible label for the rectangle-drawing tool in the occlusion editor.",
+    "kind": "tooltip",
+    "maxChars": 20
+  },
+  "editor.occlusion.dropHere": {
+    "description": "Bold lead phrase in the empty image occlusion dropzone.",
+    "kind": "label"
+  },
+  "editor.occlusion.dropPrompt": {
+    "description": "Dropzone instruction inviting the user to drop, paste, or pick an image.",
+    "kind": "sentence",
+    "vars": {
+      "drop": "Bold call-to-action span ('Drop an image here')",
+      "shortcut": "Keyboard shortcut badge (`Ctrl V`)"
+    }
+  },
+  "editor.occlusion.duplicateTip": {
+    "description": "Tooltip on the duplicate occlusion box button (includes Ctrl D shortcut).",
+    "kind": "tooltip"
+  },
+  "editor.occlusion.emptyHint": {
+    "description": "Helper sentence in the empty image occlusion dropzone describing example images.",
+    "kind": "sentence"
+  },
+  "editor.occlusion.fitAria": {
+    "description": "Accessible label on the zoom-to-fit button in the occlusion toolbar.",
+    "kind": "aria"
+  },
+  "editor.occlusion.fitImageTip": {
+    "description": "Tooltip on the zoom-to-fit icon button in the occlusion toolbar.",
+    "kind": "tooltip"
+  },
+  "editor.occlusion.fitTip": {
+    "description": "Tooltip on the zoom percentage button to reset zoom to 100% (includes 0 shortcut).",
+    "kind": "tooltip"
+  },
+  "editor.occlusion.group": {
+    "description": "Toolbar button to group selected occlusion boxes into a single card.",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "editor.occlusion.groupTip": {
+    "description": "Tooltip explaining that grouping asks selected boxes together as one card (includes Ctrl G shortcut).",
+    "kind": "tooltip"
+  },
+  "editor.occlusion.groupedBoxes": {
+    "description": "Caption under a grouped occlusion row indicating how many boxes share that card.",
+    "kind": "status",
+    "vars": {
+      "n": "Formatted number (e.g. '1,234')"
+    }
+  },
+  "editor.occlusion.hideAll": {
+    "description": "Segmented option in occlusion editor: cover every box on every card, asking one.",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "editor.occlusion.hideAllTip": {
+    "description": "Tooltip explaining the 'Hide all' occlusion mode.",
+    "kind": "tooltip"
+  },
+  "editor.occlusion.hideOne": {
+    "description": "Segmented option in occlusion editor: cover only the asked box, leaving others visible.",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "editor.occlusion.hideOneTip": {
+    "description": "Tooltip explaining the 'Hide one' occlusion mode.",
+    "kind": "tooltip"
+  },
+  "editor.occlusion.hintCoarse": {
+    "description": "Touch-device usage hint below the occlusion canvas once boxes exist.",
+    "kind": "sentence"
+  },
+  "editor.occlusion.hintEmpty": {
+    "description": "Usage hint below the occlusion canvas before any box is drawn.",
+    "kind": "sentence"
+  },
+  "editor.occlusion.hintFine": {
+    "description": "Mouse/desktop usage hint below the occlusion canvas once boxes exist.",
+    "kind": "sentence"
+  },
+  "editor.occlusion.imageBroken": {
+    "description": "Error overlay shown if the occlusion image fails to load.",
+    "kind": "status"
+  },
+  "editor.occlusion.labelAria": {
+    "description": "Accessible label on the text input for naming an occlusion box.",
+    "kind": "aria",
+    "vars": {
+      "number": "1-based box index in the image occlusion list"
+    }
+  },
+  "editor.occlusion.labelPlaceholderFirst": {
+    "description": "Placeholder for the first box's label input showing the `|` alternative-answers syntax.",
+    "kind": "placeholder"
+  },
+  "editor.occlusion.labelPlaceholderOther": {
+    "description": "Placeholder for additional boxes inside a grouped occlusion card.",
+    "kind": "placeholder"
+  },
+  "editor.occlusion.modeAria": {
+    "description": "Accessible label on the Hide all / Hide one radio group.",
+    "kind": "aria"
+  },
+  "editor.occlusion.moveImageAria": {
+    "description": "Accessible label for the pan/hand tool in the occlusion toolbar.",
+    "kind": "aria"
+  },
+  "editor.occlusion.moveImageTip": {
+    "description": "Tooltip for the pan/hand tool mentioning holding Space.",
+    "kind": "tooltip"
+  },
+  "editor.occlusion.noBoxes": {
+    "description": "Empty-state message in the occlusion box list before any boxes are drawn.",
+    "kind": "status"
+  },
+  "editor.occlusion.notAnImage": {
+    "description": "Error toast title when the user drops or selects a non-image file.",
+    "kind": "toast"
+  },
+  "editor.occlusion.onEachCard": {
+    "description": "Label beside the Hide all / Hide one occlusion mode toggle.",
+    "kind": "label",
+    "maxChars": 18
+  },
+  "editor.occlusion.problemNoBoxes": {
+    "description": "Validation error toast when trying to save an occlusion item with zero boxes.",
+    "kind": "toast"
+  },
+  "editor.occlusion.problemNoImage": {
+    "description": "Validation error toast when trying to save an occlusion item without an image.",
+    "kind": "toast"
+  },
+  "editor.occlusion.redoAria": {
+    "description": "Accessible label on the occlusion toolbar Redo button.",
+    "kind": "aria"
+  },
+  "editor.occlusion.redoTip": {
+    "description": "Tooltip on the occlusion toolbar Redo button (includes Ctrl Shift Z shortcut).",
+    "kind": "tooltip"
+  },
+  "editor.occlusion.replaceImage": {
+    "description": "Text button below the occlusion canvas to pick a different image.",
+    "kind": "button",
+    "maxChars": 18
+  },
+  "editor.occlusion.selectBoxAria": {
+    "description": "Accessible label on a box's number badge to toggle multi-selection.",
+    "kind": "aria",
+    "vars": {
+      "number": "1-based box index in the image occlusion list"
+    }
+  },
+  "editor.occlusion.selectBoxTip": {
+    "description": "Tooltip on a box's number badge explaining multi-selection for grouping.",
+    "kind": "tooltip"
+  },
+  "editor.occlusion.undoTip": {
+    "description": "Tooltip on the occlusion toolbar Undo button (includes Ctrl Z shortcut).",
+    "kind": "tooltip"
+  },
+  "editor.occlusion.ungroup": {
+    "description": "Toolbar button to split a group of occlusion boxes back into individual cards.",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "editor.occlusion.ungroupTip": {
+    "description": "Tooltip on the Ungroup button (includes Ctrl Shift G shortcut).",
+    "kind": "tooltip"
+  },
+  "editor.occlusion.unlabeledHint": {
+    "description": "Helper note explaining that unlabeled occlusion cards behave like self-rated basic cards.",
+    "kind": "sentence",
+    "vars": {
+      "count": "Numeric count used for plural selection (or formatted match count)"
+    }
+  },
+  "editor.occlusion.uploadFailed": {
+    "description": "Error toast title when uploading an occlusion image fails.",
+    "kind": "toast"
+  },
+  "editor.occlusion.zoomInAria": {
+    "description": "Accessible label on the occlusion toolbar Zoom in button.",
+    "kind": "aria"
+  },
+  "editor.occlusion.zoomInTip": {
+    "description": "Tooltip on the occlusion toolbar Zoom in button showing shortcuts and gestures.",
+    "kind": "tooltip"
+  },
+  "editor.occlusion.zoomOutAria": {
+    "description": "Accessible label on the occlusion toolbar Zoom out button.",
+    "kind": "aria"
+  },
+  "editor.occlusion.zoomOutTip": {
+    "description": "Tooltip on the occlusion toolbar Zoom out button (includes − shortcut).",
+    "kind": "tooltip"
+  },
+  "editor.order.added": {
+    "description": "Sort order option: order in which cards were added.",
+    "kind": "menu",
+    "maxChars": 20
+  },
+  "editor.order.deck": {
+    "description": "Sort order option: sort alphabetically by deck.",
+    "kind": "menu",
+    "maxChars": 16
+  },
+  "editor.order.difficulty": {
+    "description": "Sort order option: highest FSRS difficulty first.",
+    "kind": "menu",
+    "maxChars": 16
+  },
+  "editor.order.due": {
+    "description": "Sort order option: soonest due date first.",
+    "kind": "menu",
+    "maxChars": 14
+  },
+  "editor.order.lapses": {
+    "description": "Sort order option: most lapses (missed reviews) first.",
+    "kind": "menu",
+    "maxChars": 18
+  },
+  "editor.order.relevance": {
+    "description": "Sort order option: best search relevance match.",
+    "kind": "menu",
+    "maxChars": 18
+  },
+  "editor.order.updated": {
+    "description": "Sort order option: most recently edited first.",
+    "kind": "menu",
+    "maxChars": 20
+  },
+  "editor.preview.backFlip": {
+    "description": "Flip button label on the item preview card when showing the back/answer side.",
+    "kind": "button",
+    "maxChars": 24
+  },
+  "editor.preview.failed": {
+    "description": "Fallback error message when a card preview fails to render.",
+    "kind": "status"
+  },
+  "editor.preview.frontFlip": {
+    "description": "Flip button label on the item preview card when showing the front/question side.",
+    "kind": "button",
+    "maxChars": 24
+  },
+  "editor.preview.newVariant": {
+    "description": "Button on generated card previews to roll a fresh random variant.",
+    "kind": "button",
+    "maxChars": 18
+  },
+  "editor.preview.unsavedEdits": {
+    "description": "Small caption at the bottom of the live card preview while the draft has unsaved changes.",
+    "kind": "status"
+  },
+  "editor.rating.1": {
+    "description": "FSRS review rating 1 ('Again') in History timeline, and retry button on Type detail live preview.",
+    "kind": "label",
+    "maxChars": 12
+  },
+  "editor.rating.2": {
+    "description": "FSRS review rating 2 ('Hard') in the History timeline.",
+    "kind": "label",
+    "maxChars": 12
+  },
+  "editor.rating.3": {
+    "description": "FSRS review rating 3 ('Good') in the History timeline.",
+    "kind": "label",
+    "maxChars": 12
+  },
+  "editor.rating.4": {
+    "description": "FSRS review rating 4 ('Easy') in the History timeline.",
+    "kind": "label",
+    "maxChars": 12
+  },
+  "editor.reference.footer": {
+    "description": "Footer note in the collapsible template reference listing available CSS variables, classes, and docs path.",
+    "kind": "sentence",
+    "vars": {
+      "classes": "Inline code list of CSS helper classes (`.prose`, `.e-input`, `.e-option`, `.e-reveal`)",
+      "docs": "Inline code path `docs/types.md`",
+      "vars": "Inline code list of CSS theme variables (`--foreground`, `--highlight`, `--success`…)"
+    }
+  },
+  "editor.reference.item.conditional": {
+    "description": "Reference description for `{{#field}}…{{/field}}` Mustache conditional blocks.",
+    "kind": "sentence"
+  },
+  "editor.reference.item.escape": {
+    "description": "Reference description for `etude.escape(s) / html`…`` helper.",
+    "kind": "sentence"
+  },
+  "editor.reference.item.field": {
+    "description": "Reference description for `{{field}}` escaped field interpolation.",
+    "kind": "sentence"
+  },
+  "editor.reference.item.getAnswer": {
+    "description": "Reference description for `etude.getAnswer(fn)` callback registration.",
+    "kind": "sentence"
+  },
+  "editor.reference.item.grade": {
+    "description": "Reference description for `grade(answer, view, key, fields)` server grader return shape. Keep `{ score 0..1, details?, feedback? }` code intact.",
+    "kind": "sentence"
+  },
+  "editor.reference.item.md": {
+    "description": "Reference description for `etude.md(s) / mdInline(s)` helpers.",
+    "kind": "sentence"
+  },
+  "editor.reference.item.mdField": {
+    "description": "Reference description for `{{md:field}}` block markdown + KaTeX rendering.",
+    "kind": "sentence"
+  },
+  "editor.reference.item.mdiField": {
+    "description": "Reference description for `{{mdi:field}}` inline markdown rendering (keep `<p>` literal).",
+    "kind": "sentence"
+  },
+  "editor.reference.item.mode": {
+    "description": "Reference description for `etude.mode` values (keep quoted API enum values `\"answer\"`, `\"result\"`, `\"preview\"` literal).",
+    "kind": "sentence"
+  },
+  "editor.reference.item.normalize": {
+    "description": "Reference description for `std.normalize / looseEqual` string comparison helpers.",
+    "kind": "sentence"
+  },
+  "editor.reference.item.onResult": {
+    "description": "Reference description for `etude.onResult(fn)` callback payload (keep `{ grade, key, answer }` literal).",
+    "kind": "sentence"
+  },
+  "editor.reference.item.onlyClasses": {
+    "description": "Reference description for `.only-answer / .only-result` visibility CSS classes.",
+    "kind": "sentence"
+  },
+  "editor.reference.item.parseNumber": {
+    "description": "Reference description for `std.parseNumber / within` numeric helpers.",
+    "kind": "sentence"
+  },
+  "editor.reference.item.prepare": {
+    "description": "Reference description for `prepare(fields, face, rng)` server hook (keep `{ view, key }` and `view` literal).",
+    "kind": "sentence"
+  },
+  "editor.reference.item.query": {
+    "description": "Reference description for `etude.$(sel) / $$(sel)` DOM query helpers.",
+    "kind": "sentence"
+  },
+  "editor.reference.item.resultTemplate": {
+    "description": "Reference description for `<template data-on=\"result\">` post-grading template blocks.",
+    "kind": "sentence"
+  },
+  "editor.reference.item.rng": {
+    "description": "Reference description for `rng.int / float / pick / shuffle` deterministic RNG helpers.",
+    "kind": "sentence"
+  },
+  "editor.reference.item.setReady": {
+    "description": "Reference description for `etude.setReady(bool)` submit button toggle.",
+    "kind": "sentence"
+  },
+  "editor.reference.item.submit": {
+    "description": "Reference description for `etude.submit(value?)` immediate submission.",
+    "kind": "sentence"
+  },
+  "editor.reference.item.view": {
+    "description": "Reference description for `etude.view` data object.",
+    "kind": "sentence"
+  },
+  "editor.reference.section.html": {
+    "description": "Section heading in the template reference cheat sheet for HTML template syntax.",
+    "kind": "heading",
+    "maxChars": 24
+  },
+  "editor.reference.section.script": {
+    "description": "Section heading in the template reference cheat sheet for client-side `etude` API.",
+    "kind": "heading",
+    "maxChars": 28
+  },
+  "editor.reference.section.server": {
+    "description": "Section heading in the template reference cheat sheet for server-side prepare/grade scripts.",
+    "kind": "heading",
+    "maxChars": 28
+  },
+  "editor.reference.toggle": {
+    "description": "Collapsible disclosure button label for the template and runtime cheat sheet.",
+    "kind": "button",
+    "maxChars": 34
+  },
+  "editor.schema.addField": {
+    "description": "Button to add a new field definition to a card type's schema.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "editor.schema.collapseField": {
+    "description": "Accessible label on the disclosure chevron when a field's details are expanded.",
+    "kind": "aria"
+  },
+  "editor.schema.defaultField": {
+    "description": "Form label for a field's default value in the schema editor.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "editor.schema.defaultHint": {
+    "description": "Helper text under the Default input in the field schema editor.",
+    "kind": "sentence"
+  },
+  "editor.schema.descriptionField": {
+    "description": "Form label for a field or card type's Description input.",
+    "kind": "label",
+    "maxChars": 18
+  },
+  "editor.schema.descriptionHint": {
+    "description": "Helper text under a field's Description input in the schema editor.",
+    "kind": "sentence"
+  },
+  "editor.schema.duplicateName": {
+    "description": "Validation error when two fields in the schema share the same identifier.",
+    "kind": "status",
+    "vars": {
+      "name": "Card type or folder display name"
+    }
+  },
+  "editor.schema.editor.choices": {
+    "description": "Specialized field editor option for multiple-choice arrays (keep JSON shape literal).",
+    "kind": "menu"
+  },
+  "editor.schema.editor.none": {
+    "description": "Default field editor option (no specialized structured form).",
+    "kind": "menu",
+    "maxChars": 20
+  },
+  "editor.schema.editor.pairs": {
+    "description": "Specialized field editor option for Match pairs (keep JSON shape literal).",
+    "kind": "menu"
+  },
+  "editor.schema.editor.parts": {
+    "description": "Specialized field editor option for multi-part numeric answers (keep JSON shape literal).",
+    "kind": "menu"
+  },
+  "editor.schema.editorField": {
+    "description": "Form label for selecting a specialized structured editor for a field.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "editor.schema.editorHint": {
+    "description": "Helper text under the specialized Editor selector in the field schema editor.",
+    "kind": "sentence"
+  },
+  "editor.schema.existingItemsNote": {
+    "description": "Notice at the top of the Fields tab reminding that existing items store fields by name.",
+    "kind": "sentence",
+    "vars": {
+      "n": "Formatted number (e.g. '1,234')"
+    }
+  },
+  "editor.schema.expandField": {
+    "description": "Accessible label on the disclosure chevron when a field's details are collapsed.",
+    "kind": "aria"
+  },
+  "editor.schema.fieldNameAria": {
+    "description": "Accessible label on a field's identifier input in the schema editor.",
+    "kind": "aria"
+  },
+  "editor.schema.invalidName": {
+    "description": "Validation error when a field identifier contains invalid characters.",
+    "kind": "status"
+  },
+  "editor.schema.jsonValuePlaceholder": {
+    "description": "Placeholder for a JSON field's default value input.",
+    "kind": "placeholder"
+  },
+  "editor.schema.kind.boolean": {
+    "description": "Field data type option: boolean.",
+    "kind": "menu",
+    "maxChars": 14
+  },
+  "editor.schema.kind.code": {
+    "description": "Field data type option: code.",
+    "kind": "menu",
+    "maxChars": 14
+  },
+  "editor.schema.kind.json": {
+    "description": "Field data type option: JSON.",
+    "kind": "menu",
+    "maxChars": 14
+  },
+  "editor.schema.kind.list": {
+    "description": "Field data type option: list of strings.",
+    "kind": "menu",
+    "maxChars": 14
+  },
+  "editor.schema.kind.markdown": {
+    "description": "Field data type option: markdown.",
+    "kind": "menu",
+    "maxChars": 14
+  },
+  "editor.schema.kind.number": {
+    "description": "Field data type option: number.",
+    "kind": "menu",
+    "maxChars": 14
+  },
+  "editor.schema.kind.text": {
+    "description": "Field data type option: single-line text.",
+    "kind": "menu",
+    "maxChars": 14
+  },
+  "editor.schema.kindAria": {
+    "description": "Accessible label on the field data type selector.",
+    "kind": "aria"
+  },
+  "editor.schema.kindHint.code": {
+    "description": "Short description of the Code field kind inside expanded field details.",
+    "kind": "sentence"
+  },
+  "editor.schema.kindHint.json": {
+    "description": "Short description of the JSON field kind inside expanded field details.",
+    "kind": "sentence"
+  },
+  "editor.schema.kindHint.list": {
+    "description": "Short description of the List field kind inside expanded field details.",
+    "kind": "sentence"
+  },
+  "editor.schema.kindHint.markdown": {
+    "description": "Short description of the Markdown field kind inside expanded field details.",
+    "kind": "sentence"
+  },
+  "editor.schema.kindHint.text": {
+    "description": "Short description of the Text field kind inside expanded field details.",
+    "kind": "sentence"
+  },
+  "editor.schema.labelField": {
+    "description": "Form label for a field's human-readable Label in the schema editor.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "editor.schema.labelHint": {
+    "description": "Helper text under a field's Label input.",
+    "kind": "sentence"
+  },
+  "editor.schema.listMustBeArray": {
+    "description": "Validation error when a List field's default value JSON is not an array.",
+    "kind": "status"
+  },
+  "editor.schema.noDefault": {
+    "description": "Placeholder and select option indicating a field has no default value.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "editor.schema.noFields": {
+    "description": "Empty-state message when a card type has zero fields defined.",
+    "kind": "sentence"
+  },
+  "editor.schema.notANumber": {
+    "description": "Validation error when a Number field's default value is not a valid number.",
+    "kind": "status"
+  },
+  "editor.schema.privateParen": {
+    "description": "Muted parenthetical '(private)' inside the 'Hidden until answered (private)' switch label.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "editor.schema.privateToggle": {
+    "description": "Switch label for marking a field private (hidden from the card until graded).",
+    "kind": "label",
+    "vars": {
+      "private": "Muted parenthetical '(private)' label"
+    }
+  },
+  "editor.schema.removeFieldAria": {
+    "description": "Accessible label on the trash button removing a field from the schema.",
+    "kind": "aria"
+  },
+  "editor.schema.requiredToggle": {
+    "description": "Switch label for marking a field required.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "editor.sketch.eraser": {
+    "description": "Tool label and accessible name for the eraser in the phone scratchpad footer.",
+    "kind": "button",
+    "maxChars": 12
+  },
+  "editor.sketch.exitAria": {
+    "description": "Accessible label on the close (X) button exiting the phone scratchpad overlay.",
+    "kind": "aria"
+  },
+  "editor.sketch.pen": {
+    "description": "Tool label and accessible name for the pen in the phone scratchpad footer.",
+    "kind": "button",
+    "maxChars": 12
+  },
+  "editor.sketch.undoAria": {
+    "description": "Accessible label on the undo button in the phone scratchpad footer.",
+    "kind": "aria"
+  },
+  "editor.state.learning": {
+    "description": "Card scheduling state badge: Learning (title case).",
+    "kind": "badge",
+    "maxChars": 14
+  },
+  "editor.state.new": {
+    "description": "Card scheduling state badge: New (title case).",
+    "kind": "badge",
+    "maxChars": 12
+  },
+  "editor.state.review": {
+    "description": "Card scheduling state headline in Memory tab: Review (title case).",
+    "kind": "status",
+    "maxChars": 14
+  },
+  "editor.state.suspended": {
+    "description": "Card scheduling state badge: Suspended (title case).",
+    "kind": "badge",
+    "maxChars": 14
+  },
+  "editor.stateLower.0": {
+    "description": "Lowercase card state shown in compact item rows: new.",
+    "kind": "badge",
+    "maxChars": 14
+  },
+  "editor.stateLower.1": {
+    "description": "Lowercase card state shown in compact item rows: learning.",
+    "kind": "badge",
+    "maxChars": 14
+  },
+  "editor.stateLower.2": {
+    "description": "Lowercase card state shown in compact item rows: review.",
+    "kind": "badge",
+    "maxChars": 14
+  },
+  "editor.stateLower.3": {
+    "description": "Lowercase card state shown in compact item rows: relearning.",
+    "kind": "badge",
+    "maxChars": 16
+  },
+  "editor.stateLower.due": {
+    "description": "Lowercase due indicator in compact item rows when a card is due now.",
+    "kind": "badge",
+    "maxChars": 12
+  },
+  "editor.stateLower.suspended": {
+    "description": "Lowercase suspended badge shown in compact item rows and item editor header.",
+    "kind": "badge",
+    "maxChars": 14
+  },
+  "editor.tagDialog.title": {
+    "description": "Dialog title for bulk adding or removing tags on selected cards.",
+    "kind": "dialog"
+  },
+  "editor.tagInput.placeholder": {
+    "description": "Placeholder in the tag input field showing `::` syntax for subtags.",
+    "kind": "placeholder"
+  },
+  "editor.tagInput.removeAria": {
+    "description": "Accessible label on the X button of a tag pill to remove that tag.",
+    "kind": "aria",
+    "vars": {
+      "tag": "Tag name being removed"
+    }
+  },
+  "editor.time.ago": {
+    "description": "Relative past time phrase used in Memory and History (e.g. '3 days ago').",
+    "kind": "label",
+    "vars": {
+      "duration": "Human-readable time duration (e.g. '3 days', '10 min', '2 hours')"
+    }
+  },
+  "editor.time.days": {
+    "description": "Duration in days (e.g. '1 day', '14 days').",
+    "kind": "label",
+    "maxChars": 14,
+    "vars": {
+      "n": "Formatted number (e.g. '1,234')"
+    }
+  },
+  "editor.time.hours": {
+    "description": "Duration in hours (e.g. '1 hour', '6 hours').",
+    "kind": "label",
+    "maxChars": 14,
+    "vars": {
+      "n": "Formatted number (e.g. '1,234')"
+    }
+  },
+  "editor.time.inCapital": {
+    "description": "Capitalized future due phrase in Memory headline (e.g. 'In 4 days').",
+    "kind": "status",
+    "maxChars": 18,
+    "vars": {
+      "duration": "Human-readable time duration (e.g. '3 days', '10 min', '2 hours')"
+    }
+  },
+  "editor.time.inLower": {
+    "description": "Lowercase future due phrase in Browse table cells (e.g. 'in 4 days').",
+    "kind": "status",
+    "maxChars": 18,
+    "vars": {
+      "duration": "Human-readable time duration (e.g. '3 days', '10 min', '2 hours')"
+    }
+  },
+  "editor.time.late": {
+    "description": "Overdue duration phrase in Browse and Memory (e.g. '3 days late').",
+    "kind": "status",
+    "maxChars": 18,
+    "vars": {
+      "duration": "Human-readable time duration (e.g. '3 days', '10 min', '2 hours')"
+    }
+  },
+  "editor.time.minutes": {
+    "description": "Short duration in minutes (e.g. '1 min', '10 min').",
+    "kind": "label",
+    "maxChars": 12,
+    "vars": {
+      "n": "Formatted number (e.g. '1,234')"
+    }
+  },
+  "editor.time.months": {
+    "description": "Abbreviated duration in months (e.g. '1.5 mo', '4 mo').",
+    "kind": "label",
+    "maxChars": 12,
+    "vars": {
+      "value": "Formatted numeric or default field value"
+    }
+  },
+  "editor.time.secondsShort": {
+    "description": "Abbreviated review duration in seconds in the History timeline (e.g. '12s').",
+    "kind": "label",
+    "maxChars": 10,
+    "vars": {
+      "seconds": "Formatted review duration in seconds"
+    }
+  },
+  "editor.time.today": {
+    "description": "Relative time label for events less than a day ago.",
+    "kind": "label",
+    "maxChars": 12
+  },
+  "editor.time.years": {
+    "description": "Abbreviated duration in years (e.g. '1.2 yr').",
+    "kind": "label",
+    "maxChars": 12,
+    "vars": {
+      "value": "Formatted numeric or default field value"
+    }
+  },
+  "editor.time.yesterday": {
+    "description": "Relative time label for events 1–2 days ago.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "editor.typeDetail.andMore": {
+    "description": "Overflow count below the top 5 decks using a card type.",
+    "kind": "status",
+    "vars": {
+      "n": "Formatted number (e.g. '1,234')"
+    }
+  },
+  "editor.typeDetail.archivedAlsoUse": {
+    "description": "Footnote under 'Where it's used' noting archived items that also use the card type.",
+    "kind": "sentence",
+    "vars": {
+      "n": "Formatted number (e.g. '1,234')"
+    }
+  },
+  "editor.typeDetail.assetsSummary": {
+    "description": "Description beside the `assets/` row on a card type's detail page.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted number (e.g. '1,234')"
+    }
+  },
+  "editor.typeDetail.cardsLabel": {
+    "description": "Definition list term in 'How it works' describing how many cards each item creates.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "editor.typeDetail.changedDate": {
+    "description": "Last-modified metadata under a card type's title (e.g. 'changed Dec 2').",
+    "kind": "status",
+    "vars": {
+      "date": "Localized short date when the card type was last updated"
+    }
+  },
+  "editor.typeDetail.checkedBy.ai": {
+    "description": "Explanation of AI grading in the 'How it works' card.",
+    "kind": "sentence"
+  },
+  "editor.typeDetail.checkedBy.hybrid": {
+    "description": "Explanation of hybrid script+AI grading in the 'How it works' card.",
+    "kind": "sentence"
+  },
+  "editor.typeDetail.checkedBy.script": {
+    "description": "Explanation of deterministic script grading in the 'How it works' card.",
+    "kind": "sentence"
+  },
+  "editor.typeDetail.checkedBy.self": {
+    "description": "Explanation of self-rated grading in the 'How it works' card.",
+    "kind": "sentence"
+  },
+  "editor.typeDetail.checkedByLabel": {
+    "description": "Definition list term in 'How it works' for the grading method.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "editor.typeDetail.codeViewerDesc": {
+    "description": "Screen-reader description for the read-only card type code viewer modal.",
+    "kind": "aria"
+  },
+  "editor.typeDetail.comesBackDeck": {
+    "description": "Scheduling explanation when a card type defers to its deck's scheduler (FSRS by default).",
+    "kind": "sentence"
+  },
+  "editor.typeDetail.comesBackDrill": {
+    "description": "Scheduling explanation when a card type uses the 'drill' scheduler.",
+    "kind": "sentence"
+  },
+  "editor.typeDetail.comesBackLabel": {
+    "description": "Definition list term in 'How it works' for how cards are scheduled.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "editor.typeDetail.comesBackScheduler": {
+    "description": "Scheduling explanation when a card type specifies a custom scheduler.",
+    "kind": "sentence",
+    "vars": {
+      "scheduler": "Inline code identifier of the custom scheduler"
+    }
+  },
+  "editor.typeDetail.customResultDesc": {
+    "description": "Explanation when `showVerdict` is disabled so the card renders its own result screen.",
+    "kind": "sentence"
+  },
+  "editor.typeDetail.faceGroupAria": {
+    "description": "Accessible label on the face switcher buttons in 'How it works'.",
+    "kind": "aria"
+  },
+  "editor.typeDetail.fieldsCount": {
+    "description": "Summary line in 'What you fill in' when none of the fields are private.",
+    "kind": "sentence",
+    "vars": {
+      "n": "Formatted number (e.g. '1,234')"
+    }
+  },
+  "editor.typeDetail.fieldsCountManyPrivate": {
+    "description": "Summary line in 'What you fill in' when 2 or more fields stay hidden until answered.",
+    "kind": "sentence",
+    "vars": {
+      "n": "Formatted number (e.g. '1,234')",
+      "priv": "Formatted count of private (hidden until answered) fields"
+    }
+  },
+  "editor.typeDetail.fieldsCountOnePrivate": {
+    "description": "Summary line in 'What you fill in' when exactly 1 field stays hidden until answered.",
+    "kind": "sentence",
+    "vars": {
+      "n": "Formatted number (e.g. '1,234')"
+    }
+  },
+  "editor.typeDetail.fileAbout.cardJs": {
+    "description": "Short description next to `card.js` in 'What it's made of'.",
+    "kind": "label"
+  },
+  "editor.typeDetail.fileAbout.demoJs": {
+    "description": "Short description next to `demo.js` in 'What it's made of'.",
+    "kind": "label"
+  },
+  "editor.typeDetail.fileAbout.gradeJs": {
+    "description": "Short description next to `grade.js` in 'What it's made of'.",
+    "kind": "label"
+  },
+  "editor.typeDetail.fileAbout.prepareJs": {
+    "description": "Short description next to `prepare.js` in 'What it's made of'.",
+    "kind": "label"
+  },
+  "editor.typeDetail.fileAbout.styleCss": {
+    "description": "Short description next to `style.css` in 'What it's made of'.",
+    "kind": "label"
+  },
+  "editor.typeDetail.fileAbout.templateHtml": {
+    "description": "Short description next to `template.html` in 'What it's made of'.",
+    "kind": "label"
+  },
+  "editor.typeDetail.fileAbout.typeJson": {
+    "description": "Short description next to `type.json` in 'What it's made of'.",
+    "kind": "label"
+  },
+  "editor.typeDetail.filesCount": {
+    "description": "Summary line in 'What it's made of' when the card type has no bundled assets.",
+    "kind": "sentence",
+    "vars": {
+      "n": "Formatted number (e.g. '1,234')"
+    }
+  },
+  "editor.typeDetail.filesWithAssets": {
+    "description": "Summary line in 'What it's made of' when the card type also has bundled assets.",
+    "kind": "sentence",
+    "vars": {
+      "n": "Formatted number (e.g. '1,234')"
+    }
+  },
+  "editor.typeDetail.hiddenShort": {
+    "description": "Compact mobile badge beside private fields in 'What you fill in'.",
+    "kind": "badge",
+    "maxChars": 12
+  },
+  "editor.typeDetail.kind.boolean": {
+    "description": "Plain-language field type description for `boolean` on the type detail page.",
+    "kind": "label",
+    "maxChars": 18
+  },
+  "editor.typeDetail.kind.code": {
+    "description": "Plain-language field type description for `code` on the type detail page.",
+    "kind": "label",
+    "maxChars": 18
+  },
+  "editor.typeDetail.kind.html": {
+    "description": "Plain-language field type description for `html` on the type detail page.",
+    "kind": "label",
+    "maxChars": 18
+  },
+  "editor.typeDetail.kind.json": {
+    "description": "Plain-language field type description for `json` on the type detail page.",
+    "kind": "label",
+    "maxChars": 18
+  },
+  "editor.typeDetail.kind.list": {
+    "description": "Plain-language field type description for `list` on the type detail page.",
+    "kind": "label",
+    "maxChars": 18
+  },
+  "editor.typeDetail.kind.markdown": {
+    "description": "Plain-language field type description for `markdown` on the type detail page.",
+    "kind": "label",
+    "maxChars": 24
+  },
+  "editor.typeDetail.kind.number": {
+    "description": "Plain-language field type description for `number` on the type detail page.",
+    "kind": "label",
+    "maxChars": 18
+  },
+  "editor.typeDetail.kind.text": {
+    "description": "Plain-language field type description for `text` on the type detail page.",
+    "kind": "label",
+    "maxChars": 18
+  },
+  "editor.typeDetail.madeHint": {
+    "description": "Footer note in 'What it's made of' for custom card types.",
+    "kind": "sentence"
+  },
+  "editor.typeDetail.madeHintShipped": {
+    "description": "Footer note in 'What it's made of' for built-in card types explaining override and reset.",
+    "kind": "sentence"
+  },
+  "editor.typeDetail.movedToToast": {
+    "description": "Success toast after moving a card type into a folder from its detail page.",
+    "kind": "toast",
+    "vars": {
+      "folder": "Card type folder name"
+    }
+  },
+  "editor.typeDetail.multiFaceCards": {
+    "description": "Explanation in 'How it works' when a card type generates multiple faces per item.",
+    "kind": "sentence",
+    "vars": {
+      "n": "Formatted number (e.g. '1,234')"
+    }
+  },
+  "editor.typeDetail.noCardToShow": {
+    "description": "Fallback message in the live card preview when no sample card can be rendered.",
+    "kind": "status",
+    "vars": {
+      "error": "Error message returned by the server or file parser"
+    }
+  },
+  "editor.typeDetail.notUsedHint": {
+    "description": "Suggestion in 'Where it's used' when no items use this card type yet.",
+    "kind": "sentence"
+  },
+  "editor.typeDetail.notUsedYet": {
+    "description": "Summary text in 'Where it's used' when zero items use this card type.",
+    "kind": "status"
+  },
+  "editor.typeDetail.oneCardPerItem": {
+    "description": "Explanation in 'How it works' when each item generates a single card.",
+    "kind": "sentence"
+  },
+  "editor.typeDetail.realCardChecked": {
+    "description": "Caption below the live preview after answering a real card from one of the user's decks.",
+    "kind": "status",
+    "vars": {
+      "deck": "Target or source deck name"
+    }
+  },
+  "editor.typeDetail.realCardFrom": {
+    "description": "Caption below the live preview showing which deck the displayed real card comes from.",
+    "kind": "status",
+    "vars": {
+      "deck": "Target or source deck name"
+    }
+  },
+  "editor.typeDetail.resetDesc": {
+    "description": "Confirmation dialog body when resetting an edited built-in type back to its shipped version.",
+    "kind": "dialog"
+  },
+  "editor.typeDetail.resetEllipsis": {
+    "description": "Overflow menu item on a type detail page to reset an edited built-in type.",
+    "kind": "menu",
+    "maxChars": 34
+  },
+  "editor.typeDetail.resetTitle": {
+    "description": "Confirmation dialog title when resetting an edited built-in type.",
+    "kind": "dialog",
+    "vars": {
+      "name": "Card type or folder display name"
+    }
+  },
+  "editor.typeDetail.resultLabel": {
+    "description": "Definition list term in 'How it works' when the type has a custom result screen.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "editor.typeDetail.sampleCard": {
+    "description": "Caption below the live preview when showing a synthetic default sample card.",
+    "kind": "status"
+  },
+  "editor.typeDetail.sampleCardChecked": {
+    "description": "Caption below the live preview after answering a synthetic sample card.",
+    "kind": "status"
+  },
+  "editor.typeDetail.secFill": {
+    "description": "Section heading on the type detail page listing the type's fields.",
+    "kind": "heading",
+    "maxChars": 24
+  },
+  "editor.typeDetail.secHow": {
+    "description": "Section heading on the type detail page summarizing grading and scheduling.",
+    "kind": "heading",
+    "maxChars": 24
+  },
+  "editor.typeDetail.secLook": {
+    "description": "Section heading on the type detail page above the interactive live card preview.",
+    "kind": "heading",
+    "maxChars": 24
+  },
+  "editor.typeDetail.secMade": {
+    "description": "Section heading on the type detail page listing source files and assets.",
+    "kind": "heading",
+    "maxChars": 24
+  },
+  "editor.typeDetail.secUsed": {
+    "description": "Section heading on the type detail page listing decks using this type.",
+    "kind": "heading",
+    "maxChars": 24
+  },
+  "editor.typeDetail.seeInBrowse": {
+    "description": "Button in 'Where it's used' to open Browse filtered to items of this card type.",
+    "kind": "button",
+    "maxChars": 24
+  },
+  "editor.typeDetail.seeTheCode": {
+    "description": "Button and menu item to open the read-only source code viewer for a card type.",
+    "kind": "button",
+    "maxChars": 18
+  },
+  "editor.typeDetail.showFaceTitle": {
+    "description": "Tooltip on a face pill button to preview that face in the live card.",
+    "kind": "tooltip",
+    "vars": {
+      "face": "Card face identifier (e.g. 'forward', 'reverse')"
+    }
+  },
+  "editor.typeDetail.takenOutToast": {
+    "description": "Success toast after removing a card type from its folder.",
+    "kind": "toast"
+  },
+  "editor.typeDetail.tryIt": {
+    "description": "Header button on a card type's detail page to practice a real card in Study.",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "editor.typeDetail.usedInDecks": {
+    "description": "Summary sentence in 'Where it's used' (e.g. '12 items in 2 decks.').",
+    "kind": "sentence",
+    "vars": {
+      "decks": "Formatted plural deck count (e.g. '2 decks')",
+      "items": "Bold formatted plural item count (e.g. '12 items')"
+    }
+  },
+  "editor.typeDetail.yourVersionBadge": {
+    "description": "Badge under the type title indicating the user customized this built-in type.",
+    "kind": "badge",
+    "maxChars": 18
+  },
+  "editor.typeDialog.askPrompt": {
+    "description": "Prompt sent to Ask Etude when the user describes a new card type (no folder).",
+    "kind": "sentence",
+    "vars": {
+      "description": "User-entered free-text description of the desired card type"
+    }
+  },
+  "editor.typeDialog.askPromptFolder": {
+    "description": "Prompt sent to Ask Etude when the user describes a new card type inside a specific folder.",
+    "kind": "sentence",
+    "vars": {
+      "description": "User-entered free-text description of the desired card type",
+      "folder": "Card type folder name"
+    }
+  },
+  "editor.typeDialog.blankNote": {
+    "description": "Explanation shown when 'Blank' is selected in the New card type dialog.",
+    "kind": "sentence"
+  },
+  "editor.typeDialog.builtinTypesAria": {
+    "description": "Accessible label on the grid of built-in card types to copy from.",
+    "kind": "aria"
+  },
+  "editor.typeDialog.copyButton": {
+    "description": "Primary button label in the New card type dialog when copying an existing type.",
+    "kind": "button",
+    "maxChars": 28,
+    "vars": {
+      "name": "Card type or folder display name"
+    }
+  },
+  "editor.typeDialog.copyFooterHint": {
+    "description": "Footer reassurance text when copying a card type.",
+    "kind": "status"
+  },
+  "editor.typeDialog.copyName": {
+    "description": "Default name prefilled when duplicating or copying a card type (e.g. 'Basic copy').",
+    "kind": "label",
+    "vars": {
+      "name": "Card type or folder display name"
+    }
+  },
+  "editor.typeDialog.describeNote": {
+    "description": "Explanation below the description textarea in the New card type dialog.",
+    "kind": "sentence",
+    "vars": {
+      "who": "Assistant name ('Minimi' in fun mode, or 'Etude')"
+    }
+  },
+  "editor.typeDialog.describePlaceholder": {
+    "description": "Example prompt placeholder in the 'Describe it' textarea of the New card type dialog.",
+    "kind": "placeholder"
+  },
+  "editor.typeDialog.duplicateDesc": {
+    "description": "Dialog description when duplicating an unsaved or existing type draft from the editor.",
+    "kind": "dialog"
+  },
+  "editor.typeDialog.duplicateTitle": {
+    "description": "Dialog title when duplicating a card type from the editor.",
+    "kind": "dialog",
+    "vars": {
+      "name": "Card type or folder display name"
+    }
+  },
+  "editor.typeDialog.howToStart": {
+    "description": "Subtitle under 'New card type' asking how the user wants to start.",
+    "kind": "dialog"
+  },
+  "editor.typeDialog.idHint": {
+    "description": "Default helper text under the card type Name and Id inputs.",
+    "kind": "sentence"
+  },
+  "editor.typeDialog.idInvalid": {
+    "description": "Validation error under the card type Id input when characters don't match slug rules.",
+    "kind": "status"
+  },
+  "editor.typeDialog.idTaken": {
+    "description": "Validation error under the card type Id input when another type already uses that id.",
+    "kind": "status",
+    "vars": {
+      "id": "Card or card type identifier"
+    }
+  },
+  "editor.typeDialog.namePlaceholder": {
+    "description": "Example card type name placeholder ('True or false').",
+    "kind": "placeholder"
+  },
+  "editor.typeDialog.newInFolderTitle": {
+    "description": "Dialog title when creating a new card type inside a specific folder.",
+    "kind": "dialog",
+    "vars": {
+      "folder": "Card type folder name"
+    }
+  },
+  "editor.typeDialog.newTitle": {
+    "description": "Dialog title when creating a new card type.",
+    "kind": "dialog"
+  },
+  "editor.typeDialog.openInEditor": {
+    "description": "Primary submit button in the Duplicate type dialog.",
+    "kind": "button",
+    "maxChars": 20
+  },
+  "editor.typeDialog.orCopyAny": {
+    "description": "Label above the dropdown for copying any card type (including custom ones).",
+    "kind": "label"
+  },
+  "editor.typeDialog.pickTypePlaceholder": {
+    "description": "Placeholder inside the 'or copy any type' select dropdown.",
+    "kind": "placeholder"
+  },
+  "editor.typeDialog.startFromAria": {
+    "description": "Accessible label on the Describe / Copy / Blank radio group.",
+    "kind": "aria"
+  },
+  "editor.typeDialog.writeIt": {
+    "description": "Primary button in the New card type dialog when sending the description to Ask Etude.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "editor.typeEditor.addFace": {
+    "description": "Button to add a new face identifier to a card type.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "editor.typeEditor.addFieldsFirst": {
+    "description": "Empty-state message in the Sample tab when no fields have been added yet.",
+    "kind": "status"
+  },
+  "editor.typeEditor.aiInstructionsHint": {
+    "description": "Helper text under 'AI grading instructions' explaining precedence order.",
+    "kind": "sentence"
+  },
+  "editor.typeEditor.aiInstructionsLabel": {
+    "description": "Form label for the type-level AI grading instructions.",
+    "kind": "label"
+  },
+  "editor.typeEditor.aiInstructionsPlaceholder": {
+    "description": "Placeholder inside the type-level AI grading instructions textarea.",
+    "kind": "placeholder"
+  },
+  "editor.typeEditor.allCardTypes": {
+    "description": "Button and aria-label returning from the type editor to the Card types gallery.",
+    "kind": "button",
+    "maxChars": 20
+  },
+  "editor.typeEditor.anotherFacePlaceholder": {
+    "description": "Placeholder for adding another face name when at least one face is already defined.",
+    "kind": "placeholder"
+  },
+  "editor.typeEditor.archivedCount": {
+    "description": "Archived item count badge in the type editor header (e.g. '· 3 archived').",
+    "kind": "status",
+    "vars": {
+      "n": "Formatted number (e.g. '1,234')"
+    }
+  },
+  "editor.typeEditor.archivedTitle": {
+    "description": "Tooltip on the archived item count explaining how to find them in Browse (keep `type:{id} is:archived` query syntax intact).",
+    "kind": "tooltip",
+    "vars": {
+      "id": "Card or card type identifier"
+    }
+  },
+  "editor.typeEditor.assetsHeading": {
+    "description": "Section label above the read-only list of bundled type asset files.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "editor.typeEditor.assetsNote": {
+    "description": "Helper note under the asset file list referencing `etude.asset(name)` and `etude type import`.",
+    "kind": "sentence",
+    "vars": {
+      "assetCall": "Inline code snippet `etude.asset(name)`",
+      "cliCmd": "Inline code snippet `etude type import`"
+    }
+  },
+  "editor.typeEditor.automatic": {
+    "description": "Option in the 'List title' dropdown that automatically picks the first public markdown field.",
+    "kind": "menu",
+    "maxChars": 18
+  },
+  "editor.typeEditor.backToType": {
+    "description": "Accessible label on the back arrow returning from the type editor to the type detail page.",
+    "kind": "aria"
+  },
+  "editor.typeEditor.builtinBanner": {
+    "description": "Info banner at the top of the editor when editing an unedited built-in card type.",
+    "kind": "sentence"
+  },
+  "editor.typeEditor.cardJsError": {
+    "description": "Error banner heading in the Live preview pane when the card's JS throws at runtime.",
+    "kind": "heading"
+  },
+  "editor.typeEditor.confirmBuiltinDesc": {
+    "description": "Dialog body confirming overriding a built-in type when zero items currently use it.",
+    "kind": "dialog"
+  },
+  "editor.typeEditor.confirmBuiltinDescItems": {
+    "description": "Dialog body confirming overriding a built-in type when existing items use it.",
+    "kind": "dialog",
+    "vars": {
+      "n": "Formatted number (e.g. '1,234')"
+    }
+  },
+  "editor.typeEditor.confirmBuiltinTitle": {
+    "description": "Dialog title confirming saving a custom override of a built-in type.",
+    "kind": "dialog",
+    "vars": {
+      "name": "Card type or folder display name"
+    }
+  },
+  "editor.typeEditor.confirmResetDesc": {
+    "description": "Dialog body confirming resetting an edited built-in type back to defaults.",
+    "kind": "dialog"
+  },
+  "editor.typeEditor.confirmResetTitle": {
+    "description": "Dialog title confirming resetting a type to its shipped version.",
+    "kind": "dialog",
+    "vars": {
+      "name": "Card type or folder display name"
+    }
+  },
+  "editor.typeEditor.couldNotDelete": {
+    "description": "Error toast title when deleting a card type fails.",
+    "kind": "toast"
+  },
+  "editor.typeEditor.createType": {
+    "description": "Primary button in the sticky save bar when saving a brand-new card type.",
+    "kind": "button",
+    "maxChars": 18
+  },
+  "editor.typeEditor.createdToast": {
+    "description": "Success toast after creating a new card type.",
+    "kind": "toast",
+    "vars": {
+      "name": "Card type or folder display name"
+    }
+  },
+  "editor.typeEditor.cssHint": {
+    "description": "Helper text below the CSS template editor.",
+    "kind": "sentence"
+  },
+  "editor.typeEditor.cssPlaceholder": {
+    "description": "Comment placeholder shown in an empty CSS template editor.",
+    "kind": "placeholder"
+  },
+  "editor.typeEditor.deckScheduler": {
+    "description": "Default option in the Scheduler dropdown meaning the card uses its deck's scheduler.",
+    "kind": "menu",
+    "maxChars": 18
+  },
+  "editor.typeEditor.deleteCardsAction": {
+    "description": "Destructive confirm button to delete leftover cards on removed faces.",
+    "kind": "button",
+    "maxChars": 24,
+    "vars": {
+      "n": "Formatted number (e.g. '1,234')"
+    }
+  },
+  "editor.typeEditor.deleteDescActive": {
+    "description": "Delete-type confirmation body when active items use the type (none archived).",
+    "kind": "dialog",
+    "vars": {
+      "cards": "Formatted plural card count (e.g. '4 cards')",
+      "n": "Formatted number (e.g. '1,234')",
+      "reviews": "Formatted plural review count (e.g. '5 reviews')"
+    }
+  },
+  "editor.typeEditor.deleteDescAllArchived": {
+    "description": "Delete-type confirmation body when all items using the type are archived.",
+    "kind": "dialog",
+    "vars": {
+      "cards": "Formatted plural card count (e.g. '4 cards')",
+      "n": "Formatted number (e.g. '1,234')",
+      "reviews": "Formatted plural review count (e.g. '5 reviews')"
+    }
+  },
+  "editor.typeEditor.deleteDescEmpty": {
+    "description": "Delete-type confirmation body when no items use the type.",
+    "kind": "dialog"
+  },
+  "editor.typeEditor.deleteDescSomeArchived": {
+    "description": "Delete-type confirmation body when both active and archived items use the type.",
+    "kind": "dialog",
+    "vars": {
+      "archived": "Formatted count of archived items",
+      "cards": "Formatted plural card count (e.g. '4 cards')",
+      "n": "Formatted number (e.g. '1,234')",
+      "reviews": "Formatted plural review count (e.g. '5 reviews')"
+    }
+  },
+  "editor.typeEditor.deleteThem": {
+    "description": "Button on the leftover-cards banner to open the prune confirmation dialog.",
+    "kind": "button",
+    "maxChars": 18
+  },
+  "editor.typeEditor.deleteTitle": {
+    "description": "Delete-type confirmation title when no items use the type.",
+    "kind": "dialog",
+    "vars": {
+      "name": "Card type or folder display name"
+    }
+  },
+  "editor.typeEditor.deleteTypeAndItems": {
+    "description": "Destructive confirm button deleting both the card type and all its items.",
+    "kind": "button",
+    "maxChars": 30,
+    "vars": {
+      "n": "Formatted number (e.g. '1,234')"
+    }
+  },
+  "editor.typeEditor.deleteWithItemsTitle": {
+    "description": "Delete-type confirmation title when items use the type.",
+    "kind": "dialog",
+    "vars": {
+      "n": "Formatted number (e.g. '1,234')",
+      "name": "Card type or folder display name"
+    }
+  },
+  "editor.typeEditor.deletedToast": {
+    "description": "Success toast after deleting an unused card type.",
+    "kind": "toast",
+    "vars": {
+      "name": "Card type or folder display name"
+    }
+  },
+  "editor.typeEditor.deletedWithItemsToast": {
+    "description": "Success toast after deleting a card type together with its items.",
+    "kind": "toast",
+    "vars": {
+      "n": "Formatted number (e.g. '1,234')",
+      "name": "Card type or folder display name"
+    }
+  },
+  "editor.typeEditor.descHint": {
+    "description": "Helper text under the card type Description field.",
+    "kind": "sentence"
+  },
+  "editor.typeEditor.descPlaceholder": {
+    "description": "Placeholder inside the card type Description textarea.",
+    "kind": "placeholder"
+  },
+  "editor.typeEditor.discardNewType": {
+    "description": "Destructive menu item to discard an unsaved newly created card type.",
+    "kind": "menu",
+    "maxChars": 22
+  },
+  "editor.typeEditor.emptyCode": {
+    "description": "Muted label inside HTML/CSS/JS template tabs when that file is currently empty.",
+    "kind": "badge",
+    "maxChars": 10
+  },
+  "editor.typeEditor.errIdExists": {
+    "description": "Validation error when saving a new type whose id is already taken.",
+    "kind": "status",
+    "vars": {
+      "id": "Card or card type identifier"
+    }
+  },
+  "editor.typeEditor.errInvalidId": {
+    "description": "Validation error when saving a type with an invalid slug id.",
+    "kind": "status"
+  },
+  "editor.typeEditor.errNameRequired": {
+    "description": "Validation error when saving a type with an empty name.",
+    "kind": "status"
+  },
+  "editor.typeEditor.facesDesc": {
+    "description": "Helper text under 'Faces' explaining multi-face scheduling and the default `main` face.",
+    "kind": "sentence",
+    "vars": {
+      "main": "Inline code identifier `main` for the default single card face"
+    }
+  },
+  "editor.typeEditor.facesLabel": {
+    "description": "Section label for configuring card faces.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "editor.typeEditor.fieldPrivateOption": {
+    "description": "Option label in the 'List title' dropdown for a private field.",
+    "kind": "menu",
+    "vars": {
+      "label": "Field display label or name"
+    }
+  },
+  "editor.typeEditor.firstFacePlaceholder": {
+    "description": "Placeholder for adding the first custom face name (e.g. forward).",
+    "kind": "placeholder"
+  },
+  "editor.typeEditor.fitScreenHint": {
+    "description": "Helper text under the 'Fill the screen' switch explaining focus mode and `etude.screen`.",
+    "kind": "sentence"
+  },
+  "editor.typeEditor.fitScreenLabel": {
+    "description": "Switch label enabling full-screen focus layout for game-like card types.",
+    "kind": "label"
+  },
+  "editor.typeEditor.gradeHybridHint": {
+    "description": "Helper text below the grade script editor when Hybrid grading is selected.",
+    "kind": "sentence"
+  },
+  "editor.typeEditor.gradeScriptFailed": {
+    "description": "Error toast title when running the grade script in preview fails.",
+    "kind": "toast"
+  },
+  "editor.typeEditor.gradeScriptHint": {
+    "description": "Helper text below the grade script editor when Script grading is selected.",
+    "kind": "sentence"
+  },
+  "editor.typeEditor.gradeScriptLabel": {
+    "description": "Section label above the grade script code editor.",
+    "kind": "label",
+    "maxChars": 18
+  },
+  "editor.typeEditor.hasProblemsAria": {
+    "description": "Accessible label on the red indicator dot in the mobile Preview toggle when errors exist.",
+    "kind": "aria"
+  },
+  "editor.typeEditor.htmlHint": {
+    "description": "Helper text below the HTML template editor (keep `<template data-on=\"result\">` literal).",
+    "kind": "sentence"
+  },
+  "editor.typeEditor.idHintExisting": {
+    "description": "Helper text under the disabled Id input for an already-saved card type.",
+    "kind": "sentence"
+  },
+  "editor.typeEditor.idHintNew": {
+    "description": "Helper text under the editable Id input for a new card type.",
+    "kind": "sentence"
+  },
+  "editor.typeEditor.itemsOfType": {
+    "description": "Overflow menu item in the type editor to view items of this type in Browse.",
+    "kind": "menu",
+    "maxChars": 24
+  },
+  "editor.typeEditor.jsHint": {
+    "description": "Helper text below the JS card script editor.",
+    "kind": "sentence"
+  },
+  "editor.typeEditor.jsPlaceholder": {
+    "description": "Comment placeholder shown in an empty JS card script editor.",
+    "kind": "placeholder"
+  },
+  "editor.typeEditor.keepCards": {
+    "description": "Cancel button in the leftover-cards prune dialog ('Keep it' / 'Keep them').",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "editor.typeEditor.keepEditing": {
+    "description": "Cancel button in the 'Leave without saving?' dialog.",
+    "kind": "button",
+    "maxChars": 18
+  },
+  "editor.typeEditor.kind.builtin": {
+    "description": "Badge in the type editor header for an unedited built-in type.",
+    "kind": "badge",
+    "maxChars": 14
+  },
+  "editor.typeEditor.kind.custom": {
+    "description": "Badge in the type editor header for a user-created custom type.",
+    "kind": "badge",
+    "maxChars": 14
+  },
+  "editor.typeEditor.kind.editedBuiltin": {
+    "description": "Badge in the type editor header for a built-in type with user modifications.",
+    "kind": "badge",
+    "maxChars": 20
+  },
+  "editor.typeEditor.leaveButton": {
+    "description": "Confirm button in the 'Leave without saving?' dialog.",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "editor.typeEditor.leaveDescExisting": {
+    "description": "Dialog body warning that unsaved changes to an existing type will be lost.",
+    "kind": "dialog"
+  },
+  "editor.typeEditor.leaveDescNew": {
+    "description": "Dialog body warning that a brand-new unsaved type has not been created yet.",
+    "kind": "dialog"
+  },
+  "editor.typeEditor.leaveTitle": {
+    "description": "Confirmation dialog title when navigating away from the type editor with unsaved changes.",
+    "kind": "dialog"
+  },
+  "editor.typeEditor.leftoverManyFaces": {
+    "description": "Banner message for leftover cards on multiple removed faces without review history.",
+    "kind": "sentence",
+    "vars": {
+      "faces": "Comma-separated list of removed card face names",
+      "n": "Formatted number (e.g. '1,234')"
+    }
+  },
+  "editor.typeEditor.leftoverManyFacesReviews": {
+    "description": "Banner message for leftover cards on multiple removed faces that have review history.",
+    "kind": "sentence",
+    "vars": {
+      "faces": "Comma-separated list of removed card face names",
+      "n": "Formatted number (e.g. '1,234')",
+      "reviews": "Formatted plural review count (e.g. '5 reviews')"
+    }
+  },
+  "editor.typeEditor.leftoverOneFace": {
+    "description": "Banner message for leftover cards on one removed face without review history.",
+    "kind": "sentence",
+    "vars": {
+      "faces": "Comma-separated list of removed card face names",
+      "n": "Formatted number (e.g. '1,234')"
+    }
+  },
+  "editor.typeEditor.leftoverOneFaceReviews": {
+    "description": "Banner message for leftover cards on one removed face that have review history.",
+    "kind": "sentence",
+    "vars": {
+      "faces": "Comma-separated list of removed card face names",
+      "n": "Formatted number (e.g. '1,234')",
+      "reviews": "Formatted plural review count (e.g. '5 reviews')"
+    }
+  },
+  "editor.typeEditor.listTitleHint": {
+    "description": "Helper text under the 'List title' dropdown in the Info tab.",
+    "kind": "sentence"
+  },
+  "editor.typeEditor.listTitleLabel": {
+    "description": "Form label for choosing which field names items in Browse.",
+    "kind": "label",
+    "maxChars": 18
+  },
+  "editor.typeEditor.livePreview": {
+    "description": "Heading above the right-hand live card preview pane in the type editor.",
+    "kind": "heading",
+    "maxChars": 18
+  },
+  "editor.typeEditor.missingType": {
+    "description": "Not-found message when navigating to a non-existent card type id.",
+    "kind": "sentence",
+    "vars": {
+      "id": "Card or card type identifier"
+    }
+  },
+  "editor.typeEditor.needsVision": {
+    "description": "Switch label in the Grader tab indicating AI grading requires a vision-capable model.",
+    "kind": "label",
+    "vars": {
+      "examples": "Muted parenthetical examples ('(drawings, images)')"
+    }
+  },
+  "editor.typeEditor.needsVisionExamples": {
+    "description": "Muted parenthetical examples beside 'Needs a vision model'.",
+    "kind": "label"
+  },
+  "editor.typeEditor.newNotSavedBadge": {
+    "description": "Badge in the type editor header for a newly created draft that hasn't been saved yet.",
+    "kind": "badge",
+    "maxChars": 20
+  },
+  "editor.typeEditor.notCreatedYet": {
+    "description": "Status text in the sticky save bar for a new unsaved card type.",
+    "kind": "status",
+    "maxChars": 22
+  },
+  "editor.typeEditor.oneFaceHint": {
+    "description": "Helper note under Faces when only a single custom face is listed.",
+    "kind": "sentence"
+  },
+  "editor.typeEditor.prepareEmptyDesc": {
+    "description": "Explanation in the Prepare tab when no custom prepare script is enabled.",
+    "kind": "sentence",
+    "vars": {
+      "key": "Inline code identifier `key` for private grading data",
+      "view": "Inline code identifier `view` or `etude.view` for card view data"
+    }
+  },
+  "editor.typeEditor.prepareSandboxNote": {
+    "description": "Sandbox constraints note under the Prepare script code editor.",
+    "kind": "sentence",
+    "vars": {
+      "key": "Inline code identifier `key` for private grading data",
+      "view": "Inline code identifier `view` or `etude.view` for card view data"
+    }
+  },
+  "editor.typeEditor.preview": {
+    "description": "Mobile toggle label switching to the Live preview pane in the type editor.",
+    "kind": "tab",
+    "maxChars": 14
+  },
+  "editor.typeEditor.previewCantRun": {
+    "description": "Error banner heading in the Live preview pane when prepare/template fails.",
+    "kind": "heading"
+  },
+  "editor.typeEditor.pruneDescNoReviews": {
+    "description": "Dialog body explaining leftover cards without review history before deleting them.",
+    "kind": "dialog"
+  },
+  "editor.typeEditor.pruneDescReviews": {
+    "description": "Dialog body explaining leftover cards with review history before deleting them.",
+    "kind": "dialog",
+    "vars": {
+      "reviews": "Formatted plural review count (e.g. '5 reviews')"
+    }
+  },
+  "editor.typeEditor.pruneTitle": {
+    "description": "Dialog title asking to confirm deleting leftover cards on removed faces.",
+    "kind": "dialog",
+    "vars": {
+      "n": "Formatted number (e.g. '1,234')"
+    }
+  },
+  "editor.typeEditor.reload": {
+    "description": "Button in the Sample tab to reload sample values from a real item or starter.",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "editor.typeEditor.removeFaceAria": {
+    "description": "Accessible label on the X button removing a face chip.",
+    "kind": "aria",
+    "vars": {
+      "face": "Card face identifier (e.g. 'forward', 'reverse')"
+    }
+  },
+  "editor.typeEditor.resetShippedEllipsis": {
+    "description": "Overflow menu item in the type editor to reset a built-in type to its shipped version.",
+    "kind": "menu",
+    "maxChars": 30
+  },
+  "editor.typeEditor.restoredToast": {
+    "description": "Success toast after resetting a built-in type back to the shipped version.",
+    "kind": "toast"
+  },
+  "editor.typeEditor.sampleFromCopied": {
+    "description": "Sample source fragment when sample data was copied from another type.",
+    "kind": "status",
+    "vars": {
+      "from": "Source description of the sample data (e.g. 'item foo', 'field defaults')"
+    }
+  },
+  "editor.typeEditor.sampleFromDefaults": {
+    "description": "Sample source fragment when sample data comes from field defaults.",
+    "kind": "status"
+  },
+  "editor.typeEditor.sampleFromItem": {
+    "description": "Sample source fragment when sample data was loaded from a specific item.",
+    "kind": "status",
+    "vars": {
+      "id": "Card or card type identifier"
+    }
+  },
+  "editor.typeEditor.sampleFromStarter": {
+    "description": "Sample source fragment when sample data comes from the blank starter example.",
+    "kind": "status"
+  },
+  "editor.typeEditor.sampleMismatch": {
+    "description": "Warning banner heading when sample field values don't match the current schema.",
+    "kind": "heading"
+  },
+  "editor.typeEditor.sampleNote": {
+    "description": "Intro line in the Sample tab clarifying that sample edits are not saved.",
+    "kind": "sentence"
+  },
+  "editor.typeEditor.sampleNoteFrom": {
+    "description": "Intro line in the Sample tab showing where the preview values were loaded from.",
+    "kind": "sentence",
+    "vars": {
+      "from": "Source description of the sample data (e.g. 'item foo', 'field defaults')"
+    }
+  },
+  "editor.typeEditor.saveMyVersion": {
+    "description": "Confirm button when saving a custom override of a built-in card type.",
+    "kind": "button",
+    "maxChars": 20
+  },
+  "editor.typeEditor.savedPrefsHint": {
+    "description": "Helper text under 'Saved by its cards' explaining synced per-type card preferences.",
+    "kind": "sentence"
+  },
+  "editor.typeEditor.savedPrefsLabel": {
+    "description": "Section label for key-value preferences stored by cards via `etude.setPref`.",
+    "kind": "label"
+  },
+  "editor.typeEditor.savedVersion": {
+    "description": "Muted status beside 'Live preview' when the preview matches the saved type.",
+    "kind": "status",
+    "maxChars": 18
+  },
+  "editor.typeEditor.schedulerHint": {
+    "description": "Helper text under the Scheduler dropdown in the Info tab.",
+    "kind": "sentence"
+  },
+  "editor.typeEditor.schedulerLabel": {
+    "description": "Form label for choosing a type-level default scheduler.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "editor.typeEditor.showVerdictHint": {
+    "description": "Helper text under the 'Show the verdict and feedback after an answer' switch.",
+    "kind": "sentence"
+  },
+  "editor.typeEditor.showVerdictLabel": {
+    "description": "Switch label controlling whether Etude renders its standard verdict banner after grading.",
+    "kind": "label"
+  },
+  "editor.typeEditor.tab.fields": {
+    "description": "Tab label in the card type editor for editing field definitions.",
+    "kind": "tab",
+    "maxChars": 14
+  },
+  "editor.typeEditor.tab.grader": {
+    "description": "Tab label and radiogroup aria-label in the card type editor for configuring grading.",
+    "kind": "tab",
+    "maxChars": 14
+  },
+  "editor.typeEditor.tab.info": {
+    "description": "Tab label in the card type editor for general metadata (name, id, description, faces).",
+    "kind": "tab",
+    "maxChars": 12
+  },
+  "editor.typeEditor.tab.prepare": {
+    "description": "Tab label in the card type editor for the server-side prepare script.",
+    "kind": "tab",
+    "maxChars": 14
+  },
+  "editor.typeEditor.tab.sample": {
+    "description": "Tab label in the card type editor for editing preview sample values.",
+    "kind": "tab",
+    "maxChars": 14
+  },
+  "editor.typeEditor.tab.template": {
+    "description": "Tab label in the card type editor for HTML/CSS/JS card templates.",
+    "kind": "tab",
+    "maxChars": 14
+  },
+  "editor.typeEditor.unsavedDraft": {
+    "description": "Muted status beside 'Live preview' when the preview reflects unsaved changes.",
+    "kind": "status",
+    "maxChars": 18
+  },
+  "editor.typeEditor.untitledType": {
+    "description": "Fallback heading in the type editor when the Name input is currently blank.",
+    "kind": "heading"
+  },
+  "editor.typeEditor.useDefaults": {
+    "description": "Button in the Sample tab to reset sample inputs to the fields' schema defaults.",
+    "kind": "button",
+    "maxChars": 18
+  },
+  "editor.typeEditor.usePrepareScript": {
+    "description": "Switch label in the Prepare tab enabling a custom server-side prepare script.",
+    "kind": "label"
+  },
+  "editor.typeEditor.viewActiveItems": {
+    "description": "Button in the delete-type dialog to inspect active items using the type in Browse.",
+    "kind": "button",
+    "maxChars": 28,
+    "vars": {
+      "n": "Formatted number (e.g. '1,234')"
+    }
+  },
+  "editor.typeEditor.viewArchived": {
+    "description": "Button in the delete-type dialog to inspect archived items using the type in Browse.",
+    "kind": "button",
+    "maxChars": 24,
+    "vars": {
+      "n": "Formatted number (e.g. '1,234')"
+    }
+  },
+  "editor.typeEditor.viewThem": {
+    "description": "Button in the delete-type dialog to view the items using the type in Browse.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "editor.typeImport.chooseOrDrop": {
+    "description": "Dropzone prompt inside the 'Import card types' dialog.",
+    "kind": "label"
+  },
+  "editor.typeImport.desc": {
+    "description": "Dialog description explaining supported JSON formats for importing card types.",
+    "kind": "dialog"
+  },
+  "editor.typeImport.importCount": {
+    "description": "Primary button label in the 'Import card types' dialog when 1 or more types are checked.",
+    "kind": "button",
+    "maxChars": 22,
+    "vars": {
+      "n": "Formatted number (e.g. '1,234')"
+    }
+  },
+  "editor.typeImport.importedToast": {
+    "description": "Success toast after importing card types from a JSON file.",
+    "kind": "toast",
+    "vars": {
+      "n": "Formatted number (e.g. '1,234')"
+    }
+  },
+  "editor.typeImport.newBadge": {
+    "description": "Status label next to a candidate type in Import dialog that doesn't exist yet.",
+    "kind": "badge",
+    "maxChars": 14
+  },
+  "editor.typeImport.noneFound": {
+    "description": "Error message when the dropped JSON file contains no valid card type definitions.",
+    "kind": "status"
+  },
+  "editor.typeImport.readFailed": {
+    "description": "Error message when reading or parsing the selected JSON file fails.",
+    "kind": "status",
+    "vars": {
+      "error": "Error message returned by the server or file parser",
+      "file": "Selected filename (e.g. 'my-type.json')"
+    }
+  },
+  "editor.typeImport.replacesBuiltin": {
+    "description": "Warning label next to an imported type whose id matches a built-in type.",
+    "kind": "badge",
+    "maxChars": 22
+  },
+  "editor.typeImport.replacesExisting": {
+    "description": "Warning label next to an imported type whose id matches an existing custom type.",
+    "kind": "badge",
+    "maxChars": 22
+  },
+  "editor.typeImport.title": {
+    "description": "Dialog title for importing card types from JSON.",
+    "kind": "dialog"
+  },
+  "editor.types.builtIn": {
+    "description": "Filter chip, badge, and folder-group title for card types that ship with Etude.",
+    "kind": "badge",
+    "maxChars": 14
+  },
+  "editor.types.builtInSub": {
+    "description": "Subtitle beside the 'Built in' group heading in folder grouping view.",
+    "kind": "sentence"
+  },
+  "editor.types.deleteFolderButton": {
+    "description": "Confirm button in the delete-folder alert dialog.",
+    "kind": "button",
+    "maxChars": 18
+  },
+  "editor.types.deleteFolderDescEmpty": {
+    "description": "Confirmation dialog body when deleting an empty card-type folder.",
+    "kind": "dialog"
+  },
+  "editor.types.deleteFolderDescNoParent": {
+    "description": "Confirmation dialog body when deleting a top-level folder that contains types.",
+    "kind": "dialog",
+    "vars": {
+      "n": "Formatted number (e.g. '1,234')"
+    }
+  },
+  "editor.types.deleteFolderDescParent": {
+    "description": "Confirmation dialog body when deleting a nested folder that contains types.",
+    "kind": "dialog",
+    "vars": {
+      "n": "Formatted number (e.g. '1,234')",
+      "parent": "Parent folder name or breadcrumb path"
+    }
+  },
+  "editor.types.deleteFolderTitle": {
+    "description": "Confirmation dialog title when deleting a card-type folder.",
+    "kind": "dialog",
+    "vars": {
+      "name": "Card type or folder display name"
+    }
+  },
+  "editor.types.describeNewType": {
+    "description": "Inline link text inside the Types search empty state to open the 'Describe it' flow.",
+    "kind": "button"
+  },
+  "editor.types.describeOne": {
+    "description": "Inline action button at the end of Minimi's speech bubble in the Types gallery.",
+    "kind": "button",
+    "maxChars": 18
+  },
+  "editor.types.drill": {
+    "description": "Metadata label on card type tiles for unscheduled/drill game types.",
+    "kind": "badge",
+    "maxChars": 12
+  },
+  "editor.types.duplicateEllipsis": {
+    "description": "Overflow menu item to duplicate a card type.",
+    "kind": "menu",
+    "maxChars": 18
+  },
+  "editor.types.emptyFolder": {
+    "description": "Empty-state instructions inside a card-type folder with no types yet.",
+    "kind": "sentence"
+  },
+  "editor.types.exportJson": {
+    "description": "Overflow menu item to download a card type's JSON definition.",
+    "kind": "menu",
+    "maxChars": 18
+  },
+  "editor.types.filterAll": {
+    "description": "Filter chip in the Card types gallery showing all types.",
+    "kind": "button",
+    "maxChars": 10
+  },
+  "editor.types.folderExistsThere": {
+    "description": "Error toast when dragging/moving a folder into a parent that already has a folder with that name.",
+    "kind": "toast",
+    "vars": {
+      "name": "Card type or folder display name"
+    }
+  },
+  "editor.types.folderIntoSelf": {
+    "description": "Error toast when trying to move a folder inside itself or one of its subfolders.",
+    "kind": "toast"
+  },
+  "editor.types.groupAct": {
+    "description": "Grouping toggle option: group card types by what the learner does on them.",
+    "kind": "tab",
+    "maxChars": 18
+  },
+  "editor.types.groupBy": {
+    "description": "Label and radiogroup aria-label for choosing how to group the Types gallery.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "editor.types.groupFolder": {
+    "description": "Grouping toggle option: group card types by user folders.",
+    "kind": "tab",
+    "maxChars": 14
+  },
+  "editor.types.less": {
+    "description": "Mobile toggle button to collapse an expanded type group back into a horizontal row.",
+    "kind": "button",
+    "maxChars": 12
+  },
+  "editor.types.matchCount": {
+    "description": "Result group heading when searching the Card types gallery.",
+    "kind": "heading",
+    "vars": {
+      "n": "Formatted number (e.g. '1,234')"
+    }
+  },
+  "editor.types.minimiMine": {
+    "description": "Fun-mode Minimi banner when the user has custom card types (no dominant folders).",
+    "kind": "sentence",
+    "vars": {
+      "action": "Inline action button element (e.g. 'Describe one ›')",
+      "count": "Numeric count used for plural selection (or formatted match count)"
+    }
+  },
+  "editor.types.minimiMineMostlyOne": {
+    "description": "Fun-mode Minimi banner mentioning the single dominant folder of custom card types.",
+    "kind": "sentence",
+    "vars": {
+      "action": "Inline action button element (e.g. 'Describe one ›')",
+      "count": "Numeric count used for plural selection (or formatted match count)",
+      "first": "Top folder name holding most of the user's custom card types"
+    }
+  },
+  "editor.types.minimiMineMostlyTwo": {
+    "description": "Fun-mode Minimi banner mentioning the two dominant folders of custom card types.",
+    "kind": "sentence",
+    "vars": {
+      "action": "Inline action button element (e.g. 'Describe one ›')",
+      "count": "Numeric count used for plural selection (or formatted match count)",
+      "first": "Top folder name holding most of the user's custom card types",
+      "second": "Second most common folder name holding the user's custom card types"
+    }
+  },
+  "editor.types.minimiNone": {
+    "description": "Fun-mode Minimi banner when the user has not made any custom card types yet.",
+    "kind": "sentence",
+    "vars": {
+      "action": "Inline action button element (e.g. 'Describe one ›')",
+      "n": "Formatted number (e.g. '1,234')"
+    }
+  },
+  "editor.types.moveToFolderEllipsis": {
+    "description": "Overflow menu item on a card type tile or detail page to move it into a folder.",
+    "kind": "menu",
+    "maxChars": 22
+  },
+  "editor.types.movedToFolderToast": {
+    "description": "Success toast after moving a card type into a folder in the Types gallery.",
+    "kind": "toast",
+    "vars": {
+      "folder": "Card type folder name",
+      "name": "Card type or folder display name"
+    }
+  },
+  "editor.types.movedToNoFolderToast": {
+    "description": "Success toast after removing a card type from its folder in the Types gallery.",
+    "kind": "toast",
+    "vars": {
+      "name": "Card type or folder display name"
+    }
+  },
+  "editor.types.newType": {
+    "description": "Primary header button in the Card types gallery to create a new card type.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "editor.types.newTypeHere": {
+    "description": "Button inside an empty folder card to create a new card type in that folder.",
+    "kind": "button",
+    "maxChars": 18
+  },
+  "editor.types.noMatch": {
+    "description": "Empty-state message when searching the Card types gallery returns zero matches.",
+    "kind": "sentence",
+    "vars": {
+      "describe": "Inline action link ('describe a new type') that opens the new type dialog",
+      "query": "Current search query entered by the user"
+    }
+  },
+  "editor.types.noPreview": {
+    "description": "Fallback internal error message when a card type fails to produce a thumbnail preview.",
+    "kind": "status"
+  },
+  "editor.types.notInFolder": {
+    "description": "Group heading in Folder view for custom card types not placed in any folder.",
+    "kind": "heading",
+    "maxChars": 22
+  },
+  "editor.types.notUsedYetLower": {
+    "description": "Muted footer note on a card type tile when zero items use that type.",
+    "kind": "status",
+    "maxChars": 18
+  },
+  "editor.types.openTileAria": {
+    "description": "Accessible label on a card type tile button in the Types gallery.",
+    "kind": "aria",
+    "vars": {
+      "name": "Card type or folder display name"
+    }
+  },
+  "editor.types.searchPlaceholder": {
+    "description": "Placeholder and accessible label for the search input in the Card types gallery.",
+    "kind": "placeholder"
+  },
+  "editor.types.seeAll": {
+    "description": "Mobile toggle button to expand a swipeable row of card type tiles into a full list.",
+    "kind": "button",
+    "maxChars": 14
+  },
+  "editor.types.showFilterAria": {
+    "description": "Accessible label on the All / Built in / Yours filter chip group.",
+    "kind": "aria"
+  },
+  "editor.types.startBlankSub": {
+    "description": "Subtitle under the 'Blank' starter option in Types empty state and New type dialog.",
+    "kind": "sentence"
+  },
+  "editor.types.startBlankTitle": {
+    "description": "Title of the 'Blank' starter option for building a card type from scratch.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "editor.types.startCopySub": {
+    "description": "Subtitle under the 'Copy a type' starter option.",
+    "kind": "sentence"
+  },
+  "editor.types.startCopyTitle": {
+    "description": "Title of the 'Copy a type' starter option.",
+    "kind": "label",
+    "maxChars": 18
+  },
+  "editor.types.startDescribeSub": {
+    "description": "Subtitle under the 'Describe it' AI starter option.",
+    "kind": "sentence",
+    "vars": {
+      "who": "Assistant name ('Minimi' in fun mode, or 'Etude')"
+    }
+  },
+  "editor.types.startDescribeTitle": {
+    "description": "Title of the 'Describe it' AI starter option.",
+    "kind": "label",
+    "maxChars": 18
+  },
+  "editor.types.subtitle": {
+    "description": "Introductory sentence under the 'Card types' heading in the Types gallery.",
+    "kind": "sentence"
+  },
+  "editor.types.tileActionsAria": {
+    "description": "Accessible label on the overflow menu button of a card type tile.",
+    "kind": "aria",
+    "vars": {
+      "name": "Card type or folder display name"
+    }
+  },
+  "editor.types.title": {
+    "description": "Page heading for the Card types gallery and back-link label from a type's detail page.",
+    "kind": "heading",
+    "maxChars": 18
+  },
+  "editor.types.yours": {
+    "description": "Filter chip, tile badge, and empty-state heading for user-created or customized card types.",
+    "kind": "badge",
+    "maxChars": 14
+  },
+  "editor.types.yoursEmpty": {
+    "description": "Empty-state sentence when the 'Yours' filter is selected and the user has no custom types yet.",
+    "kind": "sentence"
+  },
+  "editor.verdict.correct": {
+    "description": "Graded attempt verdict label in the History timeline: Correct.",
+    "kind": "badge",
+    "maxChars": 14
+  },
+  "editor.verdict.incorrect": {
+    "description": "Graded attempt verdict label in the History timeline: Incorrect.",
+    "kind": "badge",
+    "maxChars": 14
+  },
+  "editor.verdict.partial": {
+    "description": "Graded attempt verdict label in the History timeline: Partial.",
+    "kind": "badge",
+    "maxChars": 14
+  },
+  "editor.verdict.ungraded": {
+    "description": "Graded attempt verdict label in the History timeline: Ungraded.",
+    "kind": "badge",
+    "maxChars": 14
   }
 }

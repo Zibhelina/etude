@@ -11,7 +11,7 @@ import { ImportTypesDialog, NewTypeDialog, type Start } from "@/components/type-
 import { FolderMenu, FolderNameDialog, MoveDialog, leaf, parentOf, within, type FolderDialog, type MoveTarget } from "@/components/type-editor/folders";
 import { TypeThumb } from "@/components/type-editor/type-card";
 import { ACTS, actOf } from "@/components/type-editor/acts";
-import { download, exportShape, GRADER_LABEL, readPending } from "@/components/type-editor/starter";
+import { builtinTypeDesc, builtinTypeName, download, exportShape, graderLabel, readPending, renderRich } from "@/components/type-editor/starter";
 import { faceSrc, minimiFaceId } from "@/lib/minimi-face";
 import { api, type TypeSummary } from "@/lib/api";
 import { useFunMode } from "@/lib/fun";
@@ -19,7 +19,7 @@ import { navigate, useLocation } from "@/lib/router";
 import { cn } from "@/lib/utils";
 import { useHScroll } from "@/lib/hscroll";
 import { PhoneBrowseNav } from "@/components/phone-shell";
-import { fmtNumber } from "@/lib/i18n";
+import { fmtNumber, t as defaultT, useI18n } from "@/lib/i18n";
 
 /** `/types` is the gallery, `/types/<id>` a type's page, `/types/<id>?edit=1` its editor. */
 export function TypesPage({ id }: { id: string | null }) {
@@ -49,17 +49,16 @@ type Group = { key: string; title: string; sub?: string; folder?: string; types:
 type DragProps = { draggable: boolean; onDragStart(e: React.DragEvent): void; onDragEnd(): void };
 type DropProps = { onDragOver(e: React.DragEvent): void; onDragLeave(e: React.DragEvent): void; onDrop(e: React.DragEvent): void };
 
-const fmtN = (n: number) => fmtNumber(n);
-const plural = (n: number, one: string, many = one + "s") => `${fmtN(n)} ${n === 1 ? one : many}`;
 const byUse = (a: TypeSummary, b: TypeSummary) => b.items - a.items || a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
 // Yours first, then the built-ins: the ones you made are what you came for.
 const yoursFirst = (a: TypeSummary, b: TypeSummary) => Number(a.shipped && !a.edited) - Number(b.shipped && !b.edited) || byUse(a, b);
 const ancestors = (path: string) => path.split("::").map((_, i, parts) => parts.slice(0, i + 1).join("::"));
 const isDrill = (t: TypeSummary) => t.scheduler === "drill" || (!t.showVerdict && actOf(t) === "games");
 /** What's worth saying about how a type is checked: drills, and graders other than a script. */
-const howLabel = (t: TypeSummary) => (isDrill(t) ? "Drill" : t.grader !== "script" ? (GRADER_LABEL[t.grader] ?? t.grader) : "");
+const howLabel = (item: TypeSummary, translate = defaultT) => (isDrill(item) ? translate("editor.types.drill") : item.grader !== "script" ? graderLabel(item.grader, translate) : "");
 
 function TypeLibrary() {
+  const { t: tr, locale } = useI18n();
   const { params } = useLocation();
   const fun = useFunMode();
   const [types, setTypes] = useState<TypeSummary[] | null>(null);
@@ -135,8 +134,9 @@ function TypeLibrary() {
     try {
       await api.moveType(id, folder);
       await reload();
-      const t = all.find((x) => x.id === id);
-      toast.success(`Moved ${t?.name ?? id} to ${folder ? leaf(folder) : "no folder"}`);
+      const item = all.find((x) => x.id === id);
+      const name = item ? builtinTypeName(item, tr) : id;
+      toast.success(folder ? tr("editor.types.movedToFolderToast", { name, folder: leaf(folder) }) : tr("editor.types.movedToNoFolderToast", { name }));
     } catch (e) {
       toast.error((e as Error).message);
     }
@@ -144,8 +144,8 @@ function TypeLibrary() {
   const moveFolder = async (path: string, parent: string) => {
     const to = parent ? `${parent}::${leaf(path)}` : leaf(path);
     if (to === path) return;
-    if (within(parent, path)) return void toast.error("A folder can't go inside itself");
-    if (folders.includes(to)) return void toast.error(`There's already a folder called “${leaf(path)}” there`);
+    if (within(parent, path)) return void toast.error(tr("editor.types.folderIntoSelf"));
+    if (folders.includes(to)) return void toast.error(tr("editor.types.folderExistsThere", { name: leaf(path) }));
     try {
       await api.renameTypeFolder(path, to);
       await reload();
@@ -193,11 +193,25 @@ function TypeLibrary() {
   const q = query.trim().toLowerCase();
   const shown = all
     .filter((t) => (chip === "built" ? t.shipped : chip === "yours" ? !t.shipped : true))
-    .filter((t) => !q || t.name.toLowerCase().includes(q) || t.id.includes(q) || t.description.toLowerCase().includes(q) || t.folder.toLowerCase().includes(q));
+    .filter(
+      (t) =>
+        !q ||
+        t.name.toLowerCase().includes(q) ||
+        builtinTypeName(t, tr).toLowerCase().includes(q) ||
+        t.id.includes(q) ||
+        t.description.toLowerCase().includes(q) ||
+        builtinTypeDesc(t, tr).toLowerCase().includes(q) ||
+        t.folder.toLowerCase().includes(q),
+    );
 
   const groups: Group[] = useMemo(() => {
     if (grouping === "act")
-      return ACTS.map((a) => ({ key: a.id, title: a.title, sub: a.sub, types: shown.filter((t) => actOf(t) === a.id).sort(yoursFirst) })).filter((g) => g.types.length);
+      return ACTS.map((a) => ({
+        key: a.id,
+        title: tr(`editor.act.${a.id}.title`) || a.title,
+        sub: tr(`editor.act.${a.id}.sub`) || a.sub,
+        types: shown.filter((t) => actOf(t) === a.id).sort(yoursFirst),
+      })).filter((g) => g.types.length);
     const by = new Map<string, TypeSummary[]>();
     for (const t of shown) {
       const k = t.folder || (t.shipped ? BUILT_IN : NO_FOLDER);
@@ -210,17 +224,17 @@ function TypeLibrary() {
       .sort((a, b) => order(a) - order(b) || a.localeCompare(b, undefined, { sensitivity: "base" }))
       .map((k) => ({
         key: k,
-        title: k === BUILT_IN ? "Built in" : k === NO_FOLDER ? "Not in a folder" : k.split("::").join(" › "),
-        sub: k === BUILT_IN ? "Ship with Etude. Copy one to start your own" : undefined,
+        title: k === BUILT_IN ? tr("editor.types.builtIn") : k === NO_FOLDER ? tr("editor.types.notInFolder") : k.split("::").join(" › "),
+        sub: k === BUILT_IN ? tr("editor.types.builtInSub") : undefined,
         folder: k === BUILT_IN ? undefined : k === NO_FOLDER ? "" : k,
         types: by.get(k)!.sort(byUse),
       }));
-  }, [types, grouping, chip, q, folders.join("\n")]);
+  }, [types, grouping, chip, q, folders.join("\n"), locale, tr]);
 
   const tileProps = (t: TypeSummary) => ({
     t,
     drag: grouping === "folder" && !q ? drag({ type: t.id }) : undefined,
-    onMove: () => setMoving({ kind: "type", id: t.id, name: t.name, folder: t.folder }),
+    onMove: () => setMoving({ kind: "type", id: t.id, name: builtinTypeName(t, tr), folder: t.folder }),
     onDuplicate: () => setCreating({ source: t.id, folder: t.folder || undefined }),
     onExport: () => exportType(t),
   });
@@ -239,11 +253,11 @@ function TypeLibrary() {
     <div className="types-page mx-auto w-full max-w-[62rem] px-4 pt-5 pb-14 phone:pt-[calc(0.5rem+env(safe-area-inset-top))] sm:px-8 sm:pt-12">
       <PhoneBrowseNav current="types" />
       <header>
-        <h1 className="score-serif score-display text-[2.25rem] leading-[1.1] sm:text-[2.5rem]">Card types</h1>
-        <p className="mt-2 max-w-[38rem] text-[15.5px] leading-snug text-pretty text-muted-foreground max-sm:hidden">What a card shows, what you do on it, and how it's checked. Open one to see how it's made.</p>
+        <h1 className="score-serif score-display text-[2.25rem] leading-[1.1] sm:text-[2.5rem]">{tr("editor.types.title")}</h1>
+        <p className="mt-2 max-w-[38rem] text-[15.5px] leading-snug text-pretty text-muted-foreground max-sm:hidden">{tr("editor.types.subtitle")}</p>
         <div className="mt-5 flex gap-2.5 max-sm:mt-4">
-          <Button variant="outline" className="types-raised h-11 gap-2 px-4 text-[15px]" onClick={() => setImporting(true)}><Upload className="size-4" />Import</Button>
-          <Button className="h-11 gap-2 px-5 text-[15px] max-sm:flex-1" onClick={() => newType()}><Plus className="size-4" strokeWidth={2.4} />New type</Button>
+          <Button variant="outline" className="types-raised h-11 gap-2 px-4 text-[15px]" onClick={() => setImporting(true)}><Upload className="size-4" />{tr("editor.common.import")}</Button>
+          <Button className="h-11 gap-2 px-5 text-[15px] max-sm:flex-1" onClick={() => newType()}><Plus className="size-4" strokeWidth={2.4} />{tr("editor.types.newType")}</Button>
         </div>
       </header>
 
@@ -263,36 +277,36 @@ function TypeLibrary() {
                 (e.target as HTMLInputElement).blur();
               }
             }}
-            placeholder="Search types"
-            aria-label="Search types"
+            placeholder={tr("editor.types.searchPlaceholder")}
+            aria-label={tr("editor.types.searchPlaceholder")}
             className="h-full w-full min-w-0 rounded-full bg-transparent pr-10 pl-10 text-[15px] outline-none placeholder:text-muted-foreground max-sm:placeholder:text-transparent max-sm:focus:placeholder:text-muted-foreground"
           />
           {query ? (
-            <button className="absolute right-1.5 flex size-8 items-center justify-center rounded-full text-muted-foreground hover:text-foreground" onClick={() => setQuery("")} aria-label="Clear search"><X className="size-4" /></button>
+            <button className="absolute right-1.5 flex size-8 items-center justify-center rounded-full text-muted-foreground hover:text-foreground" onClick={() => setQuery("")} aria-label={tr("editor.common.clearSearch")}><X className="size-4" /></button>
           ) : (
             <kbd className="pointer-events-none absolute right-3 hidden rounded-[5px] px-1.5 py-0.5 text-[11px] text-muted-foreground/70 shadow-[inset_0_0_0_1px_var(--border)] pointer-fine:sm:block">/</kbd>
           )}
         </label>
-        <div className="flex gap-2 max-sm:min-w-0 max-sm:flex-1 max-sm:overflow-x-auto" role="group" aria-label="Show">
-          {([["all", "All", all.length], ["built", "Built in", builtCount], ["yours", "Yours", yours.length]] as const).map(([k, label, n]) => (
+        <div className="flex gap-2 max-sm:min-w-0 max-sm:flex-1 max-sm:overflow-x-auto" role="group" aria-label={tr("editor.types.showFilterAria")}>
+          {([["all", tr("editor.types.filterAll"), all.length], ["built", tr("editor.types.builtIn"), builtCount], ["yours", tr("editor.types.yours"), yours.length]] as const).map(([k, label, n]) => (
             <button key={k} onClick={() => setChip(k)} aria-pressed={chip === k} className={cn("types-chip h-11 shrink-0 rounded-full border px-4 text-[15px] transition-colors", chip === k ? "border-transparent bg-muted font-semibold text-foreground" : "text-foreground/80 hover:bg-accent/50")}>
-              {label} <span className={cn("tabular", chip === k ? "text-foreground/70" : "text-muted-foreground")}>{n}</span>
+              {label} <span className={cn("tabular", chip === k ? "text-foreground/70" : "text-muted-foreground")}>{fmtNumber(n)}</span>
             </button>
           ))}
         </div>
         <div className="flex items-center gap-2 text-sm text-muted-foreground lg:ml-auto max-lg:w-full">
           {!yoursEmpty && (
             <>
-              <span className="max-sm:hidden">Group by</span>
-              <div className="flex rounded-lg bg-muted p-1" role="radiogroup" aria-label="Group by">
-                {([["act", "What you do"], ["folder", "Folder"]] as const).map(([k, label]) => (
+              <span className="max-sm:hidden">{tr("editor.types.groupBy")}</span>
+              <div className="flex rounded-lg bg-muted p-1" role="radiogroup" aria-label={tr("editor.types.groupBy")}>
+                {([["act", tr("editor.types.groupAct")], ["folder", tr("editor.types.groupFolder")]] as const).map(([k, label]) => (
                   <button key={k} role="radio" aria-checked={grouping === k} onClick={() => setGrouping(k)} className={cn("h-8 rounded-md px-3 text-[14px] transition-colors", grouping === k ? "bg-background font-medium text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground")}>
                     {label}
                   </button>
                 ))}
               </div>
               {grouping === "folder" && (
-                <Button variant="ghost" size="icon" className="size-10 text-muted-foreground" onClick={() => setFolderDialog({ mode: "create", parent: "" })} aria-label="New folder" title="New folder"><FolderPlus className="size-[1.1rem]" /></Button>
+                <Button variant="ghost" size="icon" className="size-10 text-muted-foreground" onClick={() => setFolderDialog({ mode: "create", parent: "" })} aria-label={tr("editor.folders.newFolderTitle")} title={tr("editor.folders.newFolderTitle")}><FolderPlus className="size-[1.1rem]" /></Button>
               )}
             </>
           )}
@@ -311,12 +325,15 @@ function TypeLibrary() {
 
       {types && !yoursEmpty && !shown.length && (
         <p className="mt-10 rounded-2xl border border-dashed px-6 py-10 text-center text-[15px] text-muted-foreground">
-          Nothing called <b className="text-foreground">“{query.trim()}”</b>. Try part of a name, or <button className="font-medium text-foreground underline-offset-4 hover:underline" onClick={() => newType("describe")}>describe a new type</button>.
+          {renderRich(tr, "editor.types.noMatch", {}, {
+            query: <b className="text-foreground">“{query.trim()}”</b>,
+            describe: <button className="font-medium text-foreground underline-offset-4 hover:underline" onClick={() => newType("describe")}>{tr("editor.types.describeNewType")}</button>,
+          })}
         </p>
       )}
 
       {types && !yoursEmpty && shown.length > 0 && q && (
-        <GroupSection title={plural(shown.length, "match", "matches")} phoneGrid>
+        <GroupSection title={tr("editor.types.matchCount", { count: shown.length, n: fmtNumber(shown.length) })} phoneGrid>
           {shown.sort(byUse).map((t) => <Tile key={t.id} {...tileProps(t)} />)}
         </GroupSection>
       )}
@@ -344,8 +361,8 @@ function TypeLibrary() {
               ) : (
                 <div className="col-span-full flex flex-col items-center gap-3 rounded-2xl border border-dashed px-6 py-8 text-center max-sm:mx-4">
                   <FolderOpen className="size-5 text-muted-foreground/70" />
-                  <p className="max-w-xs text-sm text-pretty text-muted-foreground">Nothing here yet. Drag a type onto this folder, or use Move to folder in a type's menu.</p>
-                  <Button variant="outline" size="sm" className="h-9 gap-1.5" onClick={() => setCreating({ folder: g.folder })}><Plus className="size-4" />New type here</Button>
+                  <p className="max-w-xs text-sm text-pretty text-muted-foreground">{tr("editor.types.emptyFolder")}</p>
+                  <Button variant="outline" size="sm" className="h-9 gap-1.5" onClick={() => setCreating({ folder: g.folder })}><Plus className="size-4" />{tr("editor.types.newTypeHere")}</Button>
                 </div>
               )}
             </GroupSection>
@@ -359,15 +376,17 @@ function TypeLibrary() {
       <AlertDialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete the folder “{deleting && leaf(deleting)}”?</AlertDialogTitle>
+            <AlertDialogTitle>{tr("editor.types.deleteFolderTitle", { name: deleting ? leaf(deleting) : "" })}</AlertDialogTitle>
             <AlertDialogDescription>
               {deleting && deepCount(deleting) > 0
-                ? `No type is deleted. The ${plural(deepCount(deleting), "type")} inside move to ${parentOf(deleting) ? `“${leaf(parentOf(deleting))}”` : "no folder"}, and the folders inside it go too.`
-                : "It's empty, so nothing else changes."}
+                ? parentOf(deleting)
+                  ? tr("editor.types.deleteFolderDescParent", { count: deepCount(deleting), n: fmtNumber(deepCount(deleting)), parent: leaf(parentOf(deleting)) })
+                  : tr("editor.types.deleteFolderDescNoParent", { count: deepCount(deleting), n: fmtNumber(deepCount(deleting)) })
+                : tr("editor.types.deleteFolderDescEmpty")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{tr("editor.common.cancel")}</AlertDialogCancel>
             <AlertDialogAction
               onClick={async () => {
                 try {
@@ -378,7 +397,7 @@ function TypeLibrary() {
                 }
               }}
             >
-              Delete folder
+              {tr("editor.types.deleteFolderButton")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -391,6 +410,7 @@ function TypeLibrary() {
 
 /** Fun mode: Minimi sums up what you've made and offers to write the next one. */
 function MinimiLine({ types, onDescribe }: { types: TypeSummary[]; onDescribe(): void }) {
+  const { t: tr } = useI18n();
   const mine = types.filter((t) => !t.shipped);
   // "Mostly piano and networks": the two folders holding most of your types.
   const counts = new Map<string, number>();
@@ -399,32 +419,38 @@ function MinimiLine({ types, onDescribe }: { types: TypeSummary[]; onDescribe():
   const ranked = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 2);
   const covered = ranked.reduce((n, [, c]) => n + c, 0);
   const top = covered * 2 >= mine.length && covered >= 3 ? ranked.map(([f]) => (/^[A-Z][a-z]+$/.test(f) ? f.toLowerCase() : f)) : [];
-  const mostly = top.length === 2 ? ` Mostly ${top[0]} and ${top[1]}.` : top.length === 1 ? ` Mostly ${top[0]}.` : "";
+  const action = (
+    <button className="inline-flex items-center gap-0.5 font-semibold whitespace-nowrap underline-offset-4 hover:underline" onClick={onDescribe}>
+      {tr("editor.types.describeOne")}<ChevronRight className="size-3.5" strokeWidth={2.6} />
+    </button>
+  );
   return (
     <div className="mt-6 flex items-start gap-3">
       <img src={faceSrc(minimiFaceId())} alt="Minimi" className="size-12 shrink-0 rounded-full object-cover" />
       <p className="types-bubble relative max-w-[40rem] rounded-2xl bg-muted px-4 py-2.5 text-[15.5px] leading-snug">
-        {mine.length ? (
-          <>You've made <b>{mine.length}</b>.{mostly} Describe the next one and I'll write the first draft. </>
-        ) : (
-          <>These {types.length} come with Etude. Open any of them to see how it's made, or tell me what you practice and I'll write a new one. </>
-        )}
-        <button className="inline-flex items-center gap-0.5 font-semibold whitespace-nowrap underline-offset-4 hover:underline" onClick={onDescribe}>Describe one<ChevronRight className="size-3.5" strokeWidth={2.6} /></button>
+        {mine.length
+          ? top.length === 2
+            ? renderRich(tr, "editor.types.minimiMineMostlyTwo", { first: top[0], second: top[1] }, { count: <b>{fmtNumber(mine.length)}</b>, action })
+            : top.length === 1
+              ? renderRich(tr, "editor.types.minimiMineMostlyOne", { first: top[0] }, { count: <b>{fmtNumber(mine.length)}</b>, action })
+              : renderRich(tr, "editor.types.minimiMine", {}, { count: <b>{fmtNumber(mine.length)}</b>, action })
+          : renderRich(tr, "editor.types.minimiNone", { n: fmtNumber(types.length) }, { action })}
       </p>
     </div>
   );
 }
 
 function YoursEmpty({ fun, onStart }: { fun: boolean; onStart(s: Start): void }) {
+  const { t: tr } = useI18n();
   const starts: [Start, React.ReactNode, string, string][] = [
-    ["describe", fun ? <img src={faceSrc(minimiFaceId())} alt="" className="size-full object-cover" /> : <span className="score-serif text-[1.35rem] leading-none">ε</span>, "Describe it", `Say what you want to practice. ${fun ? "Minimi" : "Etude"} writes it, you check it.`],
-    ["copy", <Copy className="size-5" />, "Copy a type", "Start from one that's close and change it."],
-    ["blank", <Plus className="size-5" />, "Blank", "Fields, HTML, CSS and a grader, from zero."],
+    ["describe", fun ? <img src={faceSrc(minimiFaceId())} alt="" className="size-full object-cover" /> : <span className="score-serif text-[1.35rem] leading-none">ε</span>, tr("editor.types.startDescribeTitle"), tr("editor.types.startDescribeSub", { who: fun ? "Minimi" : "Etude" })],
+    ["copy", <Copy className="size-5" />, tr("editor.types.startCopyTitle"), tr("editor.types.startCopySub")],
+    ["blank", <Plus className="size-5" />, tr("editor.types.startBlankTitle"), tr("editor.types.startBlankSub")],
   ];
   return (
     <section className="mt-8 rounded-2xl border bg-card p-5 sm:p-6">
-      <h2 className="types-kicker">Yours</h2>
-      <p className="mt-2.5 text-[15px]">You haven't made a type yet.</p>
+      <h2 className="types-kicker">{tr("editor.types.yours")}</h2>
+      <p className="mt-2.5 text-[15px]">{tr("editor.types.yoursEmpty")}</p>
       <div className="mt-4 grid gap-2.5 sm:grid-cols-3">
         {starts.map(([k, icon, title, sub]) => (
           <button key={k} onClick={() => onStart(k)} className="flex flex-col items-start gap-1.5 rounded-xl border p-3.5 text-left transition-colors hover:bg-accent/50">
@@ -456,6 +482,7 @@ function GroupSection(p: {
   phoneGrid?: boolean;
   children: React.ReactNode;
 }) {
+  const { t: tr } = useI18n();
   // On a phone a closed group is one sideways row; the shared scroller gives it the edge fade and ← →.
   const row = useRef<HTMLDivElement>(null);
   const sideways = !p.phoneGrid && !p.open;
@@ -464,11 +491,11 @@ function GroupSection(p: {
     <section data-group={p.id} className={cn("mt-9 scroll-mt-6 rounded-2xl transition-shadow", p.dropping && "shadow-[0_0_0_2px_var(--ring)]")} {...p.drop}>
       <div className="mb-3 flex min-h-8 items-center gap-2.5" {...p.dragHandle}>
         <h2 className="types-kicker">{p.title}</h2>
-        {p.count !== undefined && <span className="text-[13.5px] text-muted-foreground/80">{p.count}{p.sub ? <span className="max-sm:hidden"> · {p.sub}</span> : null}</span>}
+        {p.count !== undefined && <span className="text-[13.5px] text-muted-foreground/80">{fmtNumber(p.count)}{p.sub ? <span className="max-sm:hidden"> · {p.sub}</span> : null}</span>}
         {p.menu}
         <span className="flex-1" />
         {p.onToggle && (
-          <button className="text-[15px] text-muted-foreground transition-colors hover:text-foreground sm:hidden" onClick={p.onToggle}>{p.open ? "Less" : "See all"}</button>
+          <button className="text-[15px] text-muted-foreground transition-colors hover:text-foreground sm:hidden" onClick={p.onToggle}>{p.open ? tr("editor.types.less") : tr("editor.types.seeAll")}</button>
         )}
       </div>
       <div
@@ -490,34 +517,37 @@ function GroupSection(p: {
 }
 
 function Tile({ t, drag, onMove, onDuplicate, onExport }: { t: TypeSummary; drag?: DragProps; onMove(): void; onDuplicate(): void; onExport(): void }) {
-  const how = howLabel(t);
+  const { t: tr } = useI18n();
+  const how = howLabel(t, tr);
+  const name = builtinTypeName(t, tr);
+  const desc = builtinTypeDesc(t, tr);
   const go = () => navigate(`/types/${encodeURIComponent(t.id)}`);
   return (
     <div data-type={t.id} className="types-tile group relative flex min-w-0 flex-col overflow-hidden rounded-2xl border bg-card max-sm:w-[15rem] max-sm:shrink-0 max-sm:snap-start" {...drag}>
-      <button className="flex min-w-0 flex-1 flex-col text-left outline-none" onClick={go} aria-label={`${t.name}, open`}>
+      <button className="flex min-w-0 flex-1 flex-col text-left outline-none" onClick={go} aria-label={tr("editor.types.openTileAria", { name })}>
         <TypeThumb t={t} className="types-thumb h-[11.75rem] max-sm:h-[11rem]" />
         <div className="types-tile-body flex flex-1 flex-col px-4 pt-3 pb-3.5">
           <div className="flex min-w-0 items-center gap-2 pr-7">
-            <span className="truncate text-[16px] font-semibold">{t.name}</span>
-            {t.edited ? <span className="types-badge">Yours</span> : t.shipped && <span className="types-badge">Built in</span>}
+            <span className="truncate text-[16px] font-semibold">{name}</span>
+            {t.edited ? <span className="types-badge">{tr("editor.types.yours")}</span> : t.shipped && <span className="types-badge">{tr("editor.types.builtIn")}</span>}
           </div>
-          <p className="types-desc mt-1 line-clamp-2 text-[14.5px] leading-snug text-muted-foreground">{t.description}</p>
+          <p className="types-desc mt-1 line-clamp-2 text-[14.5px] leading-snug text-muted-foreground">{desc}</p>
           <div className="mt-auto flex items-center gap-1.5 pt-2.5 text-[13.5px] text-muted-foreground">
-            {t.items ? <b className="tabular font-medium text-foreground/80">{plural(t.items, "item")}</b> : <span>not used yet</span>}
+            {t.items ? <b className="tabular font-medium text-foreground/80">{tr("editor.common.itemCount", { count: t.items, n: fmtNumber(t.items) })}</b> : <span>{tr("editor.types.notUsedYetLower")}</span>}
             {how && <><span aria-hidden>·</span><span>{how}</span></>}
           </div>
         </div>
       </button>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" className="types-tile-menu absolute right-2 bottom-2 size-8 text-muted-foreground pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:focus-visible:opacity-100 data-[state=open]:opacity-100" aria-label={`Actions for ${t.name}`}>
+          <Button variant="ghost" size="icon" className="types-tile-menu absolute right-2 bottom-2 size-8 text-muted-foreground pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:focus-visible:opacity-100 data-[state=open]:opacity-100" aria-label={tr("editor.types.tileActionsAria", { name })}>
             <MoreHorizontal className="size-4" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem onClick={onMove}><FolderInput />Move to folder…</DropdownMenuItem>
-          <DropdownMenuItem onClick={onDuplicate}><Copy />Duplicate…</DropdownMenuItem>
-          <DropdownMenuItem onClick={onExport}><Download />Export JSON</DropdownMenuItem>
+          <DropdownMenuItem onClick={onMove}><FolderInput />{tr("editor.types.moveToFolderEllipsis")}</DropdownMenuItem>
+          <DropdownMenuItem onClick={onDuplicate}><Copy />{tr("editor.types.duplicateEllipsis")}</DropdownMenuItem>
+          <DropdownMenuItem onClick={onExport}><Download />{tr("editor.types.exportJson")}</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
     </div>

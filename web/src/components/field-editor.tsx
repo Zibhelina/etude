@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { MediaPasteProvider } from "@/components/media-paste";
 import { MediaTextInput, useMediaInput } from "@/components/media-input";
 import { OcclusionEditor, type OcclusionBox } from "@/components/occlusion-editor";
+import { useI18n } from "@/lib/i18n";
 
 type Fields = Record<string, unknown>;
 
@@ -27,6 +28,7 @@ function codeLanguage(spec: FieldSpec, fields: Fields, specs: FieldSpec[]): stri
 }
 
 export function FieldEditor({ fields: specs, value, onChange, onMediaPendingChange }: { fields: FieldSpec[]; value: Fields; onChange(v: Fields): void; onMediaPendingChange?(pending: boolean): void }) {
+  const { t } = useI18n();
   const latest = useRef(value);
   latest.current = value;
   const set = (name: string, v: unknown) => {
@@ -68,15 +70,15 @@ export function FieldEditor({ fields: specs, value, onChange, onMediaPendingChan
           </FieldRow>
         ),
       )}
-      <FieldRow spec={{ name: "generator", kind: "code", label: "Generator", description: "Optional. The body of a function that receives rng and returns field overrides, so each review shows a new variant." }}>
+      <FieldRow spec={{ name: "generator", kind: "code", label: t("editor.fields.generatorLabel"), description: t("editor.fields.generatorDesc") }}>
         {generator || value.generator !== undefined ? (
           <div className="flex flex-col gap-2">
             <CodeEditor lang="js" value={String(value.generator ?? "")} onChange={(v) => set("generator", v)} minHeight={140} />
-            <Button variant="ghost" size="sm" className="self-start text-muted-foreground" onClick={() => set("generator", undefined)}>Remove generator</Button>
+            <Button variant="ghost" size="sm" className="self-start text-muted-foreground" onClick={() => set("generator", undefined)}>{t("editor.fields.removeGenerator")}</Button>
           </div>
         ) : (
           <Button variant="outline" size="sm" className="self-start gap-1.5" onClick={() => set("generator", "// rng.int(a, b), rng.pick([...]), rng.float(a, b, digits)\nreturn {};\n")}>
-            <Plus className="size-4" /> Add generator
+            <Plus className="size-4" /> {t("editor.fields.addGenerator")}
           </Button>
         )}
       </FieldRow>
@@ -85,14 +87,15 @@ export function FieldEditor({ fields: specs, value, onChange, onMediaPendingChan
 }
 
 function FieldRow({ spec, children }: { spec: FieldSpec; children: React.ReactNode }) {
+  const { t } = useI18n();
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-baseline gap-2">
         <label className="text-sm font-medium">{spec.label ?? spec.name}</label>
-        {spec.required && <span className="text-xs text-muted-foreground">required</span>}
+        {spec.required && <span className="text-xs text-muted-foreground">{t("editor.fields.requiredBadge")}</span>}
         {spec.private && (
-          <span className="flex items-center gap-1 text-xs text-muted-foreground" title="Hidden from the card until it's graded">
-            <EyeOff className="size-3" /> hidden until answered
+          <span className="flex items-center gap-1 text-xs text-muted-foreground" title={t("editor.fields.privateTitle")}>
+            <EyeOff className="size-3" /> {t("editor.fields.privateBadge")}
           </span>
         )}
       </div>
@@ -103,25 +106,26 @@ function FieldRow({ spec, children }: { spec: FieldSpec; children: React.ReactNo
 }
 
 function FieldInput({ spec, value, onChange, language }: { spec: FieldSpec; value: unknown; onChange(v: unknown): void; language?: string }) {
+  const { t } = useI18n();
   if (spec.editor === "choices") return <ChoicesEditor value={(value as any[]) ?? []} onChange={onChange} />;
   if (spec.editor === "pairs") return <PairsEditor value={(value as any[]) ?? []} onChange={onChange} />;
   if (spec.editor === "parts") return <PartsEditor value={value as any[] | undefined} onChange={onChange} />;
   switch (spec.kind) {
     case "markdown":
-      return <LiveMarkdown value={String(value ?? "")} onChange={(v) => onChange(v)} placeholder={spec.default !== undefined ? String(spec.default) : "Markdown, $math$ and ```code``` render as you type"} />;
+      return <LiveMarkdown value={String(value ?? "")} onChange={(v) => onChange(v)} placeholder={spec.default !== undefined ? String(spec.default) : t("editor.fields.markdownPlaceholder")} />;
     case "code":
       return <AnyCodeEditor language={language ?? "js"} value={String(value ?? "")} onChange={onChange} minLines={4} />;
     case "html":
       return <AutoTextarea value={String(value ?? "")} onChange={(v) => onChange(v)} mono placeholder="HTML" mediaFormat="html" />;
     case "text":
-      return <MediaTextInput value={String(value ?? "")} placeholder={spec.default !== undefined ? `default: ${spec.default}` : ""} onChange={onChange} />;
+      return <MediaTextInput value={String(value ?? "")} placeholder={spec.default !== undefined ? t("editor.fields.defaultPlaceholder", { value: String(spec.default) }) : ""} onChange={onChange} />;
     case "number":
-      return <NumberInput value={value as number | undefined} placeholder={spec.default !== undefined ? `default: ${spec.default}` : ""} onChange={onChange} />;
+      return <NumberInput value={value as number | undefined} placeholder={spec.default !== undefined ? t("editor.fields.defaultPlaceholder", { value: String(spec.default) }) : ""} onChange={onChange} />;
     case "boolean":
       return (
         <div className="flex items-center gap-2">
           <Switch checked={value === undefined ? !!spec.default : !!value} onCheckedChange={(v) => onChange(v)} />
-          {value === undefined && <span className="text-xs text-muted-foreground">default</span>}
+          {value === undefined && <span className="text-xs text-muted-foreground">{t("editor.fields.defaultBadge")}</span>}
         </div>
       );
     case "list":
@@ -196,6 +200,7 @@ function JsonInput({ value, onChange }: { value: unknown; onChange(v: unknown): 
 }
 
 function Rows<T>({ items, onChange, render, empty, add }: { items: T[]; onChange(v: T[]): void; render(item: T, set: (v: T) => void, i: number): React.ReactNode; empty: T; add: string }) {
+  const { t } = useI18n();
   const move = (i: number, d: number) => {
     const j = i + d;
     if (j < 0 || j >= items.length) return;
@@ -211,18 +216,18 @@ function Rows<T>({ items, onChange, render, empty, add }: { items: T[]; onChange
           <div className="min-w-0 flex-1">{render(it, (v) => onChange(items.map((x, k) => (k === i ? v : x))), i)}</div>
           {/* Desktop: inline icons. Phone: one menu button, so rows stay one line tall. */}
           <div className="hidden shrink-0 gap-0.5 pt-1 opacity-40 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 sm:flex">
-            <Button variant="ghost" size="icon" className="size-7" onClick={() => move(i, -1)} disabled={i === 0} aria-label="Move up"><ArrowUp className="size-3.5" /></Button>
-            <Button variant="ghost" size="icon" className="size-7" onClick={() => move(i, 1)} disabled={i === items.length - 1} aria-label="Move down"><ArrowDown className="size-3.5" /></Button>
-            <Button variant="ghost" size="icon" className="size-7" onClick={() => remove(i)} aria-label="Remove"><Trash2 className="size-3.5" /></Button>
+            <Button variant="ghost" size="icon" className="size-7" onClick={() => move(i, -1)} disabled={i === 0} aria-label={t("editor.fields.moveUp")}><ArrowUp className="size-3.5" /></Button>
+            <Button variant="ghost" size="icon" className="size-7" onClick={() => move(i, 1)} disabled={i === items.length - 1} aria-label={t("editor.fields.moveDown")}><ArrowDown className="size-3.5" /></Button>
+            <Button variant="ghost" size="icon" className="size-7" onClick={() => remove(i)} aria-label={t("editor.common.remove")}><Trash2 className="size-3.5" /></Button>
           </div>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="size-9 shrink-0 text-muted-foreground sm:hidden" aria-label="Row actions"><MoreVertical className="size-4" /></Button>
+              <Button variant="ghost" size="icon" className="size-9 shrink-0 text-muted-foreground sm:hidden" aria-label={t("editor.fields.rowActionsAria")}><MoreVertical className="size-4" /></Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp />Move up</DropdownMenuItem>
-              <DropdownMenuItem disabled={i === items.length - 1} onClick={() => move(i, 1)}><ArrowDown />Move down</DropdownMenuItem>
-              <DropdownMenuItem variant="destructive" onClick={() => remove(i)}><Trash2 />Remove</DropdownMenuItem>
+              <DropdownMenuItem disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp />{t("editor.fields.moveUp")}</DropdownMenuItem>
+              <DropdownMenuItem disabled={i === items.length - 1} onClick={() => move(i, 1)}><ArrowDown />{t("editor.fields.moveDown")}</DropdownMenuItem>
+              <DropdownMenuItem variant="destructive" onClick={() => remove(i)}><Trash2 />{t("editor.common.remove")}</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
@@ -235,16 +240,18 @@ function Rows<T>({ items, onChange, render, empty, add }: { items: T[]; onChange
 }
 
 function ListEditor({ value, onChange }: { value: string[]; onChange(v: string[]): void }) {
-  return <Rows items={value} onChange={onChange} empty="" add="Add" render={(v, set, i) => <Input value={v} onChange={(e) => set(e.target.value)} placeholder={`#${i + 1}`} />} />;
+  const { t } = useI18n();
+  return <Rows items={value} onChange={onChange} empty="" add={t("editor.common.add")} render={(v, set, i) => <Input value={v} onChange={(e) => set(e.target.value)} placeholder={`#${i + 1}`} />} />;
 }
 
 function ChoicesEditor({ value, onChange }: { value: { text: string; correct?: boolean; why?: string }[]; onChange(v: unknown): void }) {
+  const { t } = useI18n();
   return (
     <Rows
       items={value}
       onChange={onChange}
       empty={{ text: "" }}
-      add="Add option"
+      add={t("editor.fields.addOption")}
       render={(o, set) => (
         <div className={cn("flex flex-col gap-1.5 rounded-md border p-2", o.correct && "border-good/50 bg-good/5")}>
           <div className="flex items-start gap-2">
@@ -252,13 +259,13 @@ function ChoicesEditor({ value, onChange }: { value: { text: string; correct?: b
               type="button"
               onClick={() => set({ ...o, correct: !o.correct || undefined })}
               className={cn("mt-1.5 flex size-5 shrink-0 items-center justify-center rounded border", o.correct ? "border-good bg-good text-background" : "border-input")}
-              title={o.correct ? "Correct" : "Mark as correct"}
+              title={o.correct ? t("editor.fields.correctTitle") : t("editor.fields.markCorrectTitle")}
             >
               {o.correct && <Check className="size-3.5" />}
             </button>
-            <LiveMarkdown className="min-w-0 flex-1 border-0 shadow-none focus-within:shadow-none" minLines={1} value={o.text} onChange={(t) => set({ ...o, text: t })} placeholder="Option text (markdown and $math$)" />
+            <LiveMarkdown className="min-w-0 flex-1 border-0 shadow-none focus-within:shadow-none" minLines={1} value={o.text} onChange={(t) => set({ ...o, text: t })} placeholder={t("editor.fields.optionTextPlaceholder")} />
           </div>
-          <Input className="h-8 border-dashed text-sm" value={o.why ?? ""} onChange={(e) => set({ ...o, why: e.target.value || undefined })} placeholder="Why (shown after answering, optional)" />
+          <Input className="h-8 border-dashed text-sm" value={o.why ?? ""} onChange={(e) => set({ ...o, why: e.target.value || undefined })} placeholder={t("editor.fields.optionWhyPlaceholder")} />
         </div>
       )}
     />
@@ -266,16 +273,17 @@ function ChoicesEditor({ value, onChange }: { value: { text: string; correct?: b
 }
 
 function PairsEditor({ value, onChange }: { value: [string, string][]; onChange(v: unknown): void }) {
+  const { t } = useI18n();
   return (
     <Rows
       items={value}
       onChange={onChange}
       empty={["", ""] as [string, string]}
-      add="Add pair"
+      add={t("editor.fields.addPair")}
       render={(p, set) => (
         <div className="grid gap-1.5 rounded-md border p-1.5 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:border-0 sm:p-0">
-          <LiveMarkdown minLines={1} value={p[0]} onChange={(v) => set([v, p[1]])} placeholder="Left" />
-          <LiveMarkdown minLines={1} value={p[1]} onChange={(v) => set([p[0], v])} placeholder="Right" />
+          <LiveMarkdown minLines={1} value={p[0]} onChange={(v) => set([v, p[1]])} placeholder={t("editor.fields.pairLeftPlaceholder")} />
+          <LiveMarkdown minLines={1} value={p[1]} onChange={(v) => set([p[0], v])} placeholder={t("editor.fields.pairRightPlaceholder")} />
         </div>
       )}
     />
@@ -283,10 +291,11 @@ function PairsEditor({ value, onChange }: { value: [string, string][]; onChange(
 }
 
 function PartsEditor({ value, onChange }: { value: { label: string; answer: number; unit?: string; tolerance?: number }[] | undefined; onChange(v: unknown): void }) {
+  const { t } = useI18n();
   if (!value?.length)
     return (
       <Button variant="outline" size="sm" className="self-start gap-1.5" onClick={() => onChange([{ label: "", answer: 0 }])}>
-        <Plus className="size-4" /> Make it multi-part
+        <Plus className="size-4" /> {t("editor.fields.makeMultiPart")}
       </Button>
     );
   return (
@@ -294,13 +303,13 @@ function PartsEditor({ value, onChange }: { value: { label: string; answer: numb
       items={value}
       onChange={(v) => onChange(v.length ? v : undefined)}
       empty={{ label: "", answer: 0 }}
-      add="Add part"
+      add={t("editor.fields.addPart")}
       render={(p, set) => (
         <div className="grid grid-cols-3 gap-1.5 rounded-md border p-1.5 sm:grid-cols-[1fr_7rem_5rem_5rem] sm:gap-2 sm:border-0 sm:p-0">
-          <Input className="col-span-3 sm:col-span-1" value={p.label} onChange={(e) => set({ ...p, label: e.target.value })} placeholder="Label, e.g. Area" />
-          <NumberInput value={p.answer} onChange={(v) => set({ ...p, answer: v ?? 0 })} placeholder="Answer" />
-          <Input value={p.unit ?? ""} onChange={(e) => set({ ...p, unit: e.target.value || undefined })} placeholder="Unit" />
-          <NumberInput value={p.tolerance} onChange={(v) => set({ ...p, tolerance: v })} placeholder="Tolerance" />
+          <Input className="col-span-3 sm:col-span-1" value={p.label} onChange={(e) => set({ ...p, label: e.target.value })} placeholder={t("editor.fields.partLabelPlaceholder")} />
+          <NumberInput value={p.answer} onChange={(v) => set({ ...p, answer: v ?? 0 })} placeholder={t("editor.fields.partAnswerPlaceholder")} />
+          <Input value={p.unit ?? ""} onChange={(e) => set({ ...p, unit: e.target.value || undefined })} placeholder={t("editor.fields.partUnitPlaceholder")} />
+          <NumberInput value={p.tolerance} onChange={(v) => set({ ...p, tolerance: v })} placeholder={t("editor.fields.partTolerancePlaceholder")} />
         </div>
       )}
     />

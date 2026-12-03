@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Dices } from "lucide-react";
 import { CardFrame, type CardResult } from "@/components/card-frame";
+import { builtinTypeName } from "@/components/type-editor/starter";
 import { api, type CardType, type ItemDetail } from "@/lib/api";
+import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 type Data = { view: Record<string, unknown>; key: Record<string, unknown>; seed: number };
@@ -18,6 +20,7 @@ export function ItemPreview({ item, type, fields, dirty, version, flipped, onFli
   flipped: boolean;
   onFlip(): void;
 }) {
+  const { t } = useI18n();
   const faces = type.facesWhen ? item.cards.map((c) => c.face) : type.faces;
   const [face, setFace] = useState(faces?.[0] ?? "main");
   const [seed, setSeed] = useState(1);
@@ -43,7 +46,7 @@ export function ItemPreview({ item, type, fields, dirty, version, flipped, onFli
     const draft = JSON.parse(debounced) as Record<string, unknown> | null;
     const req = draft
       ? api.previewType(type, draft, { seed, face }).then((r) => {
-          if (!r.view) throw new Error(r.errors?.join("\n") || "Couldn't preview this card");
+          if (!r.view) throw new Error(r.errors?.join("\n") || t("editor.preview.failed"));
           return { view: r.view, key: r.key ?? {}, seed: r.seed ?? seed };
         })
       : api.previewItem(item.id, seed, face);
@@ -86,7 +89,7 @@ export function ItemPreview({ item, type, fields, dirty, version, flipped, onFli
         onClick={(e) => { if (e.target === e.currentTarget) onFlip(); }}
       >
         <div className="mb-3 flex min-h-6 items-center gap-2">
-          <span className="score-kicker truncate text-muted-foreground">{type.name}</span>
+          <span className="score-kicker truncate text-muted-foreground">{builtinTypeName(type, t)}</span>
           {faces && faces.length > 1 && (
             <div className="ml-1 flex gap-1">
               {faces.map((f) => (
@@ -96,12 +99,12 @@ export function ItemPreview({ item, type, fields, dirty, version, flipped, onFli
           )}
           <div className="flex-1" />
           {generated && (
-            <button className="flex items-center gap-1 text-[12px] font-semibold text-muted-foreground hover:text-foreground" onClick={() => setSeed(Math.floor(Math.random() * 1e9))} title="New variant">
-              <Dices className="size-3.5" /><span className="max-sm:hidden">New variant</span>
+            <button className="flex items-center gap-1 text-[12px] font-semibold text-muted-foreground hover:text-foreground" onClick={() => setSeed(Math.floor(Math.random() * 1e9))} title={t("editor.preview.newVariant")}>
+              <Dices className="size-3.5" /><span className="max-sm:hidden">{t("editor.preview.newVariant")}</span>
             </button>
           )}
           <button className="shrink-0 text-[12px] font-semibold text-muted-foreground hover:text-foreground" onClick={onFlip} aria-pressed={flipped}>
-            {shown ? "Back · tap to flip" : "Front · tap to flip"}
+            {shown ? t("editor.preview.backFlip") : t("editor.preview.frontFlip")}
           </button>
         </div>
         {error && <pre className="whitespace-pre-wrap text-sm text-destructive">{error}</pre>}
@@ -117,7 +120,7 @@ export function ItemPreview({ item, type, fields, dirty, version, flipped, onFli
           />
         )}
         {/* In the sheet's bottom padding, so the fields below don't move when an edit starts or is saved. */}
-        {dirty && <span className="pointer-events-none absolute inset-x-0 bottom-[3px] truncate px-[26px] text-[12px] leading-[18px] text-muted-foreground max-md:bottom-px max-md:px-5">Showing your unsaved edits</span>}
+        {dirty && <span className="pointer-events-none absolute inset-x-0 bottom-[3px] truncate px-[26px] text-[12px] leading-[18px] text-muted-foreground max-md:bottom-px max-md:px-5">{t("editor.preview.unsavedEdits")}</span>}
       </div>
     </div>
   );

@@ -1,8 +1,74 @@
 // Starting points and small helpers for authoring card types.
+import { Fragment, createElement, type ReactNode } from "react";
 import type { CardType } from "@/lib/api";
+import { t as defaultT, type TranslateParams } from "@/lib/i18n";
 
 export const TYPE_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
 export const FIELD_NAME = /^[A-Za-z_]\w*$/;
+
+export const BUILTIN_TYPE_IDS = new Set([
+  "basic",
+  "cloze",
+  "code",
+  "draw",
+  "free",
+  "match",
+  "math",
+  "mcq",
+  "numeric",
+  "occlusion",
+  "order",
+  "typed",
+]);
+
+type TranslateLike = (key: string, params?: TranslateParams) => string;
+
+export function builtinTypeName(
+  type: { id: string; name: string; builtin?: boolean; edited?: boolean },
+  translate: TranslateLike = defaultT,
+): string {
+  if (BUILTIN_TYPE_IDS.has(type.id) && type.builtin && !type.edited) {
+    return translate(`editor.builtinType.${type.id}.name`);
+  }
+  return type.name;
+}
+
+export function builtinTypeDesc(
+  type: { id: string; description?: string; builtin?: boolean; edited?: boolean },
+  translate: TranslateLike = defaultT,
+): string {
+  if (BUILTIN_TYPE_IDS.has(type.id) && type.builtin && !type.edited) {
+    return translate(`editor.builtinType.${type.id}.description`);
+  }
+  return type.description ?? "";
+}
+
+const GRADER_KINDS = new Set(["self", "script", "ai", "hybrid"]);
+
+export function graderLabel(kind: string, translate: TranslateLike = defaultT): string {
+  if (GRADER_KINDS.has(kind)) return translate(`editor.grader.${kind}.title`);
+  return GRADER_LABEL[kind] ?? kind;
+}
+
+/** Translates a message containing named `{slot}` placeholders and splices React elements into those slots. */
+export function renderRich(
+  translate: TranslateLike,
+  key: string,
+  params: TranslateParams,
+  slots: Record<string, ReactNode>,
+): ReactNode {
+  const full: TranslateParams = { ...params };
+  for (const name of Object.keys(slots)) full[name] = `\u0001${name}\u0002`;
+  const text = translate(key, full);
+  const parts = text.split(/(\u0001[A-Za-z0-9_]+\u0002)/g);
+  return parts.map((part, i) => {
+    if (part.startsWith("\u0001") && part.endsWith("\u0002")) {
+      const name = part.slice(1, -1);
+      if (name in slots) return createElement(Fragment, { key: i }, slots[name]);
+    }
+    return part ? createElement(Fragment, { key: i }, part) : null;
+  });
+}
 
 export const slugify = (s: string) =>
   s

@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Markdown } from "@/components/markdown";
 import { RATING_LABEL, type ItemDetail } from "@/lib/api";
 import { EtudeImg } from "@/lib/local-url";
-import { fmtDateTime } from "@/lib/i18n";
+import { fmtDateTime, fmtNumber, t, useI18n } from "@/lib/i18n";
+import { renderRich } from "@/components/type-editor/starter";
 import { useNarrow } from "@/lib/device";
 import { cn } from "@/lib/utils";
 
@@ -34,23 +35,25 @@ function decayOf(S: number, elapsed: number, R: number | null): number {
 /** "3 days", "1.5 mo": a number of days in words. */
 export function daysWords(d: number): string {
   if (d < 1) {
-    const h = Math.round(d * 24);
-    return h <= 1 ? "1 hour" : `${h} hours`;
+    const h = Math.max(1, Math.round(d * 24));
+    return t("editor.time.hours", { count: h, n: fmtNumber(h) });
   }
   const n = Math.round(d);
-  if (n === 1) return "1 day";
-  if (n < 45) return `${n} days`;
-  if (n < 365) return `${(n / 30).toFixed(n < 300 ? 1 : 0).replace(".0", "")} mo`;
-  return `${(n / 365).toFixed(1).replace(".0", "")} yr`;
+  if (n < 45) return t("editor.time.days", { count: n, n: fmtNumber(n) });
+  if (n < 365) return t("editor.time.months", { value: fmtNumber(n / 30, { maximumFractionDigits: n < 300 ? 1 : 0 }) });
+  return t("editor.time.years", { value: fmtNumber(n / 365, { maximumFractionDigits: 1 }) });
 }
 /** Time between now (or `from`) and a date, in words: "10 min", "3 hours", "4 days". */
 export function untilWords(iso: string, from = Date.now()): string {
   const ms = Math.max(0, new Date(iso).getTime() - from);
   const m = Math.round(ms / 60000);
-  if (m < 60) return m <= 1 ? "1 min" : `${m} min`;
+  if (m < 60) {
+    const mins = Math.max(1, m);
+    return t("editor.time.minutes", { count: mins, n: fmtNumber(mins) });
+  }
   return daysWords(ms / DAY);
 }
-const agoWords = (d: number) => (d < 1 ? "today" : d < 2 ? "yesterday" : `${daysWords(d)} ago`);
+const agoWords = (d: number) => (d < 1 ? t("editor.time.today") : d < 2 ? t("editor.time.yesterday") : t("editor.time.ago", { duration: daysWords(d) }));
 const pct = (r: number) => `${Math.round(r * 100)}%`;
 
 function Big({ value, label, tone, small }: { value: React.ReactNode; label: React.ReactNode; tone?: string; small?: boolean }) {
@@ -63,6 +66,7 @@ function Big({ value, label, tone, small }: { value: React.ReactNode; label: Rea
 }
 
 function Curve({ S, d, elapsed, interval, R, late, compact }: { S: number; d: number; elapsed: number; interval: number; R: number; late: boolean; compact?: boolean }) {
+  const { t } = useI18n();
   const ref = useRef<SVGSVGElement>(null);
   const [box, setBox] = useState(0);
   useLayoutEffect(() => {
@@ -94,7 +98,7 @@ function Curve({ S, d, elapsed, interval, R, late, compact }: { S: number; d: nu
   const nowColor = late ? "var(--learn)" : "var(--foreground)";
   const labelGap = Math.abs(px(interval) - px(elapsed)) < 44;
   return (
-    <svg ref={ref} viewBox={`-38 -16 ${W + 52} ${H + 40}`} className="block w-full overflow-visible text-[11px] font-semibold" role="img" aria-label={`Recall now ${pct(R)}; due at about ${pct(rDue)}`}>
+    <svg ref={ref} viewBox={`-38 -16 ${W + 52} ${H + 40}`} className="block w-full overflow-visible text-[11px] font-semibold" role="img" aria-label={t("editor.memory.curveAria", { now: pct(R), due: pct(rDue) })}>
       {grid.map((r) => (
         <g key={r}>
           <line x1="0" x2={W} y1={py(r)} y2={py(r)} stroke="var(--border)" />
@@ -106,17 +110,18 @@ function Curve({ S, d, elapsed, interval, R, late, compact }: { S: number; d: nu
       <path d={future} fill="none" stroke="var(--primary)" strokeWidth="2.2" strokeDasharray="2 6" strokeLinecap="round" opacity=".8" />
       <line x1={px(interval)} x2={px(interval)} y1={py(rDue)} y2={H} stroke="var(--ring)" strokeWidth="1.3" />
       <circle cx={px(interval)} cy={py(rDue)} r="4.5" fill="var(--background)" stroke="var(--primary)" strokeWidth="2" />
-      {!labelGap && <text x={px(interval)} y={H + 18} textAnchor="middle" fill="var(--muted-foreground)">due</text>}
+      {!labelGap && <text x={px(interval)} y={H + 18} textAnchor="middle" fill="var(--muted-foreground)">{t("editor.memory.curve.due")}</text>}
       <line x1={px(elapsed)} x2={px(elapsed)} y1={py(R)} y2={H} stroke={nowColor} strokeWidth="1.6" />
       <circle cx={px(elapsed)} cy={py(R)} r="6" fill={nowColor} />
       <text x={px(elapsed)} y={py(R) - 12} textAnchor="middle" fill={nowColor} fontWeight="700">{pct(R)}</text>
-      <text x={px(elapsed)} y={H + 18} textAnchor="middle" fill="var(--foreground)">{labelGap ? (late ? "due · today" : "today · due") : "today"}</text>
-      <text x="0" y={H + 18} textAnchor="start" fill="var(--muted-foreground)">last review</text>
+      <text x={px(elapsed)} y={H + 18} textAnchor="middle" fill="var(--foreground)">{labelGap ? (late ? t("editor.memory.curve.dueToday") : t("editor.memory.curve.todayDue")) : t("editor.memory.curve.today")}</text>
+      <text x="0" y={H + 18} textAnchor="start" fill="var(--muted-foreground)">{t("editor.memory.curve.lastReview")}</text>
     </svg>
   );
 }
 
 export function MemoryPanel({ item, onPractice, onForget, onSuspend }: { item: ItemDetail; onPractice(): void; onForget(): void; onSuspend(): void }) {
+  const { t } = useI18n();
   const [face, setFace] = useState(0);
   const compact = useNarrow();
   const c: Card | undefined = item.cards[Math.min(face, item.cards.length - 1)];
@@ -131,9 +136,9 @@ export function MemoryPanel({ item, onPractice, onForget, onSuspend }: { item: I
   );
   const actions = (
     <div className="mt-5 flex flex-wrap gap-2">
-      {!allSuspended && <Button variant="outline" className="gap-1.5" onClick={onPractice}><Play className="size-3.5 fill-current" />Practice now</Button>}
-      {c.state !== 0 && <Button variant="outline" className="gap-1.5" onClick={onForget}><RotateCcw className="size-4" />Start over</Button>}
-      <Button variant="outline" className="gap-1.5" onClick={onSuspend}><Pause className="size-4" />{allSuspended ? "Unsuspend" : "Suspend"}</Button>
+      {!allSuspended && <Button variant="outline" className="gap-1.5" onClick={onPractice}><Play className="size-3.5 fill-current" />{t("editor.memory.practiceNow")}</Button>}
+      {c.state !== 0 && <Button variant="outline" className="gap-1.5" onClick={onForget}><RotateCcw className="size-4" />{t("editor.common.startOver")}</Button>}
+      <Button variant="outline" className="gap-1.5" onClick={onSuspend}><Pause className="size-4" />{allSuspended ? t("editor.common.unsuspend") : t("editor.common.suspend")}</Button>
     </div>
   );
 
@@ -141,8 +146,8 @@ export function MemoryPanel({ item, onPractice, onForget, onSuspend }: { item: I
     return (
       <div className="pb-6">
         {faces}
-        <Big value="New" label="not studied yet" />
-        <p className="browse-exp">It joins a session when its deck has room for new cards. After the first review, Etude starts tracking how well you remember it.</p>
+        <Big value={t("editor.state.new")} label={t("editor.memory.notStudiedYet")} />
+        <p className="browse-exp">{t("editor.memory.newExplain")}</p>
         {actions}
       </div>
     );
@@ -160,10 +165,10 @@ export function MemoryPanel({ item, onPractice, onForget, onSuspend }: { item: I
       <div className="pb-6">
         {faces}
         <div className="grid grid-cols-2 gap-6">
-          <Big value={learning ? "Learning" : R != null ? pct(R) : "Review"} label={soon <= 0 ? "due now" : `comes back in ${untilWords(c.due)}`} />
-          <Big small value={c.lapses} label="times missed" tone={c.lapses >= 2 ? "text-learn" : undefined} />
+          <Big value={learning ? t("editor.state.learning") : R != null ? pct(R) : t("editor.state.review")} label={soon <= 0 ? t("editor.memory.dueNow") : t("editor.memory.comesBackIn", { duration: untilWords(c.due) })} />
+          <Big small value={fmtNumber(c.lapses)} label={t("editor.memory.timesMissedLower")} tone={c.lapses >= 2 ? "text-learn" : undefined} />
         </div>
-        <p className="browse-exp">{learning ? "You're still getting this one in. Etude shows it again in short steps until it sticks, then it moves to days." : "This card's deck uses its own scheduler, so there's no forgetting curve to draw."}</p>
+        <p className="browse-exp">{learning ? t("editor.memory.learningExplain") : t("editor.memory.customSchedulerExplain")}</p>
         <Facts c={c} />
         {actions}
       </div>
@@ -177,18 +182,18 @@ export function MemoryPanel({ item, onPractice, onForget, onSuspend }: { item: I
   const rDue = recallAt(interval, S, d);
   const lateDays = Math.floor(-left);
   const late = lateDays >= 1;
-  const when = late ? `${daysWords(lateDays)} late` : left <= 0 ? "Due today" : `In ${daysWords(left)}`;
+  const when = late ? t("editor.time.late", { duration: daysWords(lateDays) }) : left <= 0 ? t("editor.memory.dueToday") : t("editor.time.inCapital", { duration: daysWords(left) });
   const exp = late
-    ? <>You last saw this <b>{agoWords(elapsed)}</b>. Etude planned to show it after {daysWords(interval)}, when recall drops to about {pct(rDue)}. It's late, so recall is now nearer <b>{pct(R)}</b>. It's at the front of your next session.</>
+    ? renderRich(t, "editor.memory.explainLate", { interval: daysWords(interval), recallDue: pct(rDue) }, { ago: <b>{agoWords(elapsed)}</b>, recallNow: <b>{pct(R)}</b> })
     : left <= 0
-      ? <>You last saw this <b>{agoWords(elapsed)}</b>. Recall is at about <b>{pct(R)}</b>, the point where Etude brings it back, so it's in today's session.</>
-      : <>You last saw this <b>{agoWords(elapsed)}</b>. Recall is around <b>{pct(R)}</b> and drops to about {pct(rDue)} in {daysWords(left)}, which is when it comes back. A good review then pushes the next gap out further.</>;
+      ? renderRich(t, "editor.memory.explainDue", {}, { ago: <b>{agoWords(elapsed)}</b>, recallNow: <b>{pct(R)}</b> })
+      : renderRich(t, "editor.memory.explainFuture", { recallDue: pct(rDue), left: daysWords(left) }, { ago: <b>{agoWords(elapsed)}</b>, recallNow: <b>{pct(R)}</b> });
   return (
     <div className="pb-6">
       {faces}
       <div className="grid grid-cols-2 gap-6">
-        <Big value={pct(R)} label="chance you'd recall it now" />
-        <Big small value={when} label={allSuspended ? "suspended, won't come up" : `every ${daysWords(interval)} right now`} tone={late ? "text-learn" : undefined} />
+        <Big value={pct(R)} label={t("editor.memory.recallChanceLabel")} />
+        <Big small value={when} label={allSuspended ? t("editor.memory.suspendedLabel") : t("editor.memory.intervalLabel", { interval: daysWords(interval) })} tone={late ? "text-learn" : undefined} />
       </div>
       <div className="browse-paper mt-6 mb-2 px-3.5 pt-3.5 pb-2 max-md:px-1.5 max-md:pt-2.5 max-md:pb-1">
         <Curve S={S} d={d} elapsed={elapsed} interval={interval} R={R} late={late} compact={compact} />
@@ -201,11 +206,12 @@ export function MemoryPanel({ item, onPractice, onForget, onSuspend }: { item: I
 }
 
 function Facts({ c, S }: { c: Card; S?: number }) {
+  const { t, fmtNumber } = useI18n();
   const facts: [React.ReactNode, string, string?][] = [];
-  if (S) facts.push([daysWords(S), "Memory strength · time until recall falls to 90%"]);
-  if (c.state !== 0) facts.push([<>{Number(c.difficulty).toFixed(1)}<small className="ml-1 font-sans text-[13px] font-semibold text-muted-foreground">/ 10</small></>, "Difficulty · how hard it is for you"]);
-  facts.push([c.reps, "Reviews"]);
-  facts.push([c.lapses, "Times missed", c.lapses >= 2 ? "text-learn" : undefined]);
+  if (S) facts.push([daysWords(S), t("editor.memory.factStrength")]);
+  if (c.state !== 0) facts.push([<>{fmtNumber(Number(c.difficulty), { minimumFractionDigits: 1, maximumFractionDigits: 1 })}<small className="ml-1 font-sans text-[13px] font-semibold text-muted-foreground">/ 10</small></>, t("editor.memory.factDifficulty")]);
+  facts.push([fmtNumber(c.reps), t("editor.memory.factReviews")]);
+  facts.push([fmtNumber(c.lapses), t("editor.memory.factTimesMissed"), c.lapses >= 2 ? "text-learn" : undefined]);
   return (
     <div className="mt-6 grid grid-cols-4 gap-[18px] max-lg:grid-cols-2">
       {facts.map(([v, l, tone], i) => (
@@ -220,8 +226,10 @@ function Facts({ c, S }: { c: Card; S?: number }) {
 
 const RATING_COLOR = ["", "var(--again)", "var(--hard)", "var(--good)", "var(--easy)"];
 const VERDICT_COLOR: Record<string, string> = { correct: "var(--good)", partial: "var(--hard)", incorrect: "var(--again)", ungraded: "var(--ring)" };
+const KNOWN_VERDICTS = new Set(["correct", "partial", "incorrect", "ungraded"]);
 
 export function HistoryPanel({ item }: { item: ItemDetail }) {
+  const { t } = useI18n();
   const now = Date.now();
   const multi = item.cards.length > 1;
   const faceOf = new Map(item.cards.map((c) => [c.id, c.face]));
@@ -231,6 +239,8 @@ export function HistoryPanel({ item }: { item: ItemDetail }) {
   ].sort((x, y) => y.ts.localeCompare(x.ts));
   const ago = (ts: string) => agoWords((now - new Date(ts).getTime()) / DAY);
   const at = (ts: string) => fmtDateTime(ts, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  const ratingText = (r: number) => (r >= 1 && r <= 4 ? t(`editor.rating.${r}`) : RATING_LABEL[r as 1]);
+  const verdictText = (v: string) => (KNOWN_VERDICTS.has(v) ? t(`editor.verdict.${v}`) : v);
   return (
     <div className="flex flex-col pb-6">
       {events.map((e, i) =>
@@ -239,10 +249,10 @@ export function HistoryPanel({ item }: { item: ItemDetail }) {
             <span className="dt" style={{ background: RATING_COLOR[e.r.rating] }} />
             <span className="when">{ago(e.ts)}</span>
             <span className="min-w-0 truncate font-semibold" style={{ color: RATING_COLOR[e.r.rating] }}>
-              {RATING_LABEL[e.r.rating as 1]}
+              {ratingText(e.r.rating)}
               {multi && <span className="ml-2 font-normal text-muted-foreground">{faceOf.get(e.r.card_id)}</span>}
             </span>
-            <span className="nx">{e.r.practice ? "practice" : `next in ${untilWords(e.r.due_after, new Date(e.ts).getTime())}`}{e.r.duration_ms != null && <span className="ml-2 max-md:hidden">· {Math.round(e.r.duration_ms / 1000)}s</span>}</span>
+            <span className="nx">{e.r.practice ? t("editor.history.practice") : t("editor.history.nextIn", { duration: untilWords(e.r.due_after, new Date(e.ts).getTime()) })}{e.r.duration_ms != null && <span className="ml-2 max-md:hidden">· {t("editor.time.secondsShort", { seconds: fmtNumber(Math.round(e.r.duration_ms / 1000)) })}</span>}</span>
           </div>
         ) : (
           <div key={i} className="browse-hr items-start" title={at(e.ts)}>
@@ -250,10 +260,10 @@ export function HistoryPanel({ item }: { item: ItemDetail }) {
             <span className="when pt-3">{ago(e.ts)}</span>
             <div className="col-span-2 min-w-0 py-2.5">
               <div className="flex flex-wrap items-center gap-x-2 text-[13px]">
-                <span className="font-semibold capitalize" style={{ color: VERDICT_COLOR[e.a.grade.verdict] }}>
-                  {e.a.grade.verdict}{e.a.grade.score != null && e.a.grade.verdict === "partial" ? ` ${Math.round(e.a.grade.score * 100)}%` : ""}
+                <span className="font-semibold" style={{ color: VERDICT_COLOR[e.a.grade.verdict] }}>
+                  {verdictText(e.a.grade.verdict)}{e.a.grade.score != null && e.a.grade.verdict === "partial" ? ` ${Math.round(e.a.grade.score * 100)}%` : ""}
                 </span>
-                <span className="text-muted-foreground">answer{e.a.practice ? " · practice" : ""}{e.a.grade.grader.model ? ` · ${e.a.grade.grader.model}` : ""}</span>
+                <span className="text-muted-foreground">{t("editor.history.answer")}{e.a.practice ? ` · ${t("editor.history.practice")}` : ""}{e.a.grade.grader.model ? ` · ${e.a.grade.grader.model}` : ""}</span>
               </div>
               <div className="mt-1.5"><AnswerView answer={e.a.answer} /></div>
               {e.a.grade.feedback && <Markdown className="mt-2 text-[0.9rem] text-muted-foreground">{e.a.grade.feedback}</Markdown>}
@@ -264,19 +274,20 @@ export function HistoryPanel({ item }: { item: ItemDetail }) {
       <div className="browse-hr">
         <span className="dt" style={{ background: "var(--ring)" }} />
         <span className="when">{ago(item.created)}</span>
-        <span className="min-w-0 truncate text-muted-foreground">Added{item.source ? ` from ${item.source}` : ""}</span>
+        <span className="min-w-0 truncate text-muted-foreground">{item.source ? t("editor.history.addedFrom", { source: item.source }) : t("editor.history.added")}</span>
         <span className="nx" />
       </div>
-      {!events.length && <p className="browse-exp">Not studied yet.</p>}
+      {!events.length && <p className="browse-exp">{t("editor.history.notStudiedYet")}</p>}
     </div>
   );
 }
 
 function AnswerView({ answer }: { answer: unknown }) {
+  const { t } = useI18n();
   if (answer && typeof answer === "object" && typeof (answer as { image?: unknown }).image === "string") {
     const img = (answer as { image: string }).image;
-    return <EtudeImg src={img.startsWith("media:") ? `/media/${img.slice(6)}` : img} alt="drawing" className="max-h-64 rounded-lg border bg-white" />;
+    return <EtudeImg src={img.startsWith("media:") ? `/media/${img.slice(6)}` : img} alt={t("editor.history.drawingAlt")} className="max-h-64 rounded-lg border bg-white" />;
   }
   const text = typeof answer === "string" ? answer : JSON.stringify(answer);
-  return <pre className="whitespace-pre-wrap break-words font-mono text-[13px]">{text || <span className="text-muted-foreground">(empty)</span>}</pre>;
+  return <pre className="whitespace-pre-wrap break-words font-mono text-[13px]">{text || <span className="text-muted-foreground">{t("editor.aiEdit.empty")}</span>}</pre>;
 }

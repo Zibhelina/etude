@@ -7,7 +7,9 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { api } from "@/lib/api";
+import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { renderRich } from "./starter";
 
 export const leaf = (path: string) => path.split("::").pop()!;
 export const parentOf = (path: string) => path.split("::").slice(0, -1).join("::");
@@ -17,21 +19,22 @@ export type MoveTarget = { kind: "type"; id: string; name: string; folder: strin
 export type FolderDialog = { mode: "create"; parent: string } | { mode: "rename"; path: string };
 
 export function FolderMenu(p: { name: string; onNewType(): void; onNewFolder(): void; onRename(): void; onMove(): void; onDelete(): void; className?: string }) {
+  const { t } = useI18n();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className={cn("size-8 shrink-0 text-muted-foreground", p.className)} aria-label={`Actions for folder ${p.name}`} onClick={(e) => e.stopPropagation()}>
+        <Button variant="ghost" size="icon" className={cn("size-8 shrink-0 text-muted-foreground", p.className)} aria-label={t("editor.folders.menuAria", { name: p.name })} onClick={(e) => e.stopPropagation()}>
           <MoreHorizontal className="size-4" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
-        <DropdownMenuItem onClick={p.onNewType}><Plus />New type here…</DropdownMenuItem>
-        <DropdownMenuItem onClick={p.onNewFolder}><FolderPlus />New folder inside…</DropdownMenuItem>
+        <DropdownMenuItem onClick={p.onNewType}><Plus />{t("editor.folders.newTypeHere")}</DropdownMenuItem>
+        <DropdownMenuItem onClick={p.onNewFolder}><FolderPlus />{t("editor.folders.newFolderInside")}</DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={p.onRename}><Pencil />Rename…</DropdownMenuItem>
-        <DropdownMenuItem onClick={p.onMove}><FolderInput />Move to…</DropdownMenuItem>
+        <DropdownMenuItem onClick={p.onRename}><Pencil />{t("editor.folders.renameEllipsis")}</DropdownMenuItem>
+        <DropdownMenuItem onClick={p.onMove}><FolderInput />{t("editor.folders.moveToEllipsis")}</DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem variant="destructive" onClick={p.onDelete}><Trash2 />Delete folder…</DropdownMenuItem>
+        <DropdownMenuItem variant="destructive" onClick={p.onDelete}><Trash2 />{t("editor.folders.deleteFolderEllipsis")}</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -45,6 +48,7 @@ export function MoveDialog({ target, folders, onOpenChange, onMoveType, onMoveFo
   onMoveType(id: string, folder: string): Promise<void>;
   onMoveFolder(path: string, parent: string): Promise<void>;
 }) {
+  const { t } = useI18n();
   const [pick, setPick] = useState("");
   const [fresh, setFresh] = useState("");
   useEffect(() => {
@@ -59,7 +63,7 @@ export function MoveDialog({ target, folders, onOpenChange, onMoveType, onMoveFo
   const current = target.kind === "type" ? target.folder : parentOf(target.path);
   const freshName = fresh.replace(/::/g, " ").trim();
   const dest = freshName ? (pick ? `${pick}::${freshName}` : freshName) : pick;
-  const title = target.kind === "type" ? `Move “${target.name}”` : `Move the folder “${leaf(target.path)}”`;
+  const title = target.kind === "type" ? t("editor.folders.moveTypeTitle", { name: target.name }) : t("editor.folders.moveFolderTitle", { name: leaf(target.path) });
 
   const go = async () => {
     if (dest === current) return;
@@ -76,9 +80,9 @@ export function MoveDialog({ target, folders, onOpenChange, onMoveType, onMoveFo
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md" onOpenAutoFocus={(e) => e.preventDefault()}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>Folders only organize the Types page. The type and its cards don't change.</DialogDescription>
+          <DialogDescription>{t("editor.folders.moveDesc")}</DialogDescription>
         </DialogHeader>
-        <div className="flex max-h-72 flex-col gap-0.5 overflow-y-auto rounded-xl border bg-card/40 p-1.5" role="listbox" aria-label="Folders">
+        <div className="flex max-h-72 flex-col gap-0.5 overflow-y-auto rounded-xl border bg-card/40 p-1.5" role="listbox" aria-label={t("editor.folders.listAria")}>
           {["", ...options].map((f) => {
             const chosen = pick === f;
             return (
@@ -91,21 +95,31 @@ export function MoveDialog({ target, folders, onOpenChange, onMoveType, onMoveFo
                 onClick={() => setPick(f)}
               >
                 {f ? (chosen ? <FolderOpen className="size-4 shrink-0 text-highlight" /> : <Folder className="size-4 shrink-0 text-muted-foreground" />) : <Inbox className={cn("size-4 shrink-0", chosen ? "text-highlight" : "text-muted-foreground")} />}
-                <span className="min-w-0 flex-1 truncate">{f ? leaf(f) : target.kind === "type" ? "No folder" : "Top level"}</span>
-                {f === current && <span className="shrink-0 text-xs font-normal text-muted-foreground">here now</span>}
+                <span className="min-w-0 flex-1 truncate">{f ? leaf(f) : target.kind === "type" ? t("editor.folders.noFolder") : t("editor.folders.topLevel")}</span>
+                {f === current && <span className="shrink-0 text-xs font-normal text-muted-foreground">{t("editor.folders.hereNow")}</span>}
                 <Check className={cn("size-4 shrink-0 text-highlight", !chosen && "invisible")} />
               </button>
             );
           })}
         </div>
         <div className="flex flex-col gap-1.5">
-          <span className="text-[13px] text-muted-foreground">or make a new folder {pick ? <>inside <span className="text-foreground">{leaf(pick)}</span></> : "at the top level"}</span>
-          <Input value={fresh} onChange={(e) => setFresh(e.target.value)} onKeyDown={(e) => e.key === "Enter" && go()} placeholder="New folder name" className="h-10" />
+          <span className="text-[13px] text-muted-foreground">
+            {pick
+              ? renderRich(t, "editor.folders.newFolderInsideHint", {}, { folder: <span className="text-foreground">{leaf(pick)}</span> })
+              : t("editor.folders.newFolderTopHint")}
+          </span>
+          <Input value={fresh} onChange={(e) => setFresh(e.target.value)} onKeyDown={(e) => e.key === "Enter" && go()} placeholder={t("editor.folders.newFolderPlaceholder")} className="h-10" />
         </div>
         <DialogFooter>
           <Button onClick={go} disabled={dest === current} className="h-10 gap-1.5 sm:h-9">
             <FolderInput className="size-4" />
-            {freshName ? `Move to new “${freshName}”` : dest ? `Move to ${leaf(dest)}` : target.kind === "type" ? "Take out of folder" : "Move to top level"}
+            {freshName
+              ? t("editor.folders.moveToNew", { name: freshName })
+              : dest
+                ? t("editor.folders.moveToDest", { folder: leaf(dest) })
+                : target.kind === "type"
+                  ? t("editor.folders.takeOut")
+                  : t("editor.folders.moveToTop")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -114,6 +128,7 @@ export function MoveDialog({ target, folders, onOpenChange, onMoveType, onMoveFo
 }
 
 export function FolderNameDialog({ state, folders, onOpenChange, onDone }: { state: FolderDialog | null; folders: string[]; onOpenChange(o: boolean): void; onDone(path: string, from?: string): Promise<void> }) {
+  const { t } = useI18n();
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -148,15 +163,15 @@ export function FolderNameDialog({ state, folders, onOpenChange, onDone }: { sta
     <Dialog open onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle>{state.mode === "create" ? "New folder" : "Rename folder"}</DialogTitle>
-          <DialogDescription>{state.mode === "create" ? (parent ? `Inside ${parent.split("::").join(" › ")}.` : "At the top level.") : "Everything inside stays inside."}</DialogDescription>
+          <DialogTitle>{state.mode === "create" ? t("editor.folders.newFolderTitle") : t("editor.folders.renameFolderTitle")}</DialogTitle>
+          <DialogDescription>{state.mode === "create" ? (parent ? t("editor.folders.insideParent", { parent: parent.split("::").join(" › ") }) : t("editor.folders.atTopLevel")) : t("editor.folders.renameDesc")}</DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-1.5">
-          <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && save()} placeholder="Networks" className={cn("h-10", taken && "border-destructive")} />
-          {taken && <span className="text-xs text-destructive">There's already a folder called “{clean}” here.</span>}
+          <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && save()} placeholder={t("editor.folders.namePlaceholder")} className={cn("h-10", taken && "border-destructive")} />
+          {taken && <span className="text-xs text-destructive">{t("editor.folders.alreadyExists", { name: clean })}</span>}
         </div>
         <DialogFooter>
-          <Button onClick={save} disabled={!ok} className="h-10 sm:h-9">{state.mode === "create" ? "Create folder" : "Rename"}</Button>
+          <Button onClick={save} disabled={!ok} className="h-10 sm:h-9">{state.mode === "create" ? t("editor.folders.createButton") : t("editor.folders.renameButton")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

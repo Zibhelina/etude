@@ -8,6 +8,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { groupItems, ItemEditor, MoveDialog, NewItemDialog, ORDERS, TagDialog, type ItemRowData } from "@/components/item-editor";
 import { daysWords } from "@/components/item-memory";
+import { builtinTypeName } from "@/components/type-editor/starter";
 import { useImportPicker } from "@/pages/decks";
 import { api, relative, type DeckNode, type SearchRow, type TypeSummary } from "@/lib/api";
 import { DeckIcon } from "@/components/deck-icon";
@@ -18,7 +19,7 @@ import { PhoneBrowseNav } from "@/components/phone-shell";
 import { cn } from "@/lib/utils";
 import { track } from "@/lib/telemetry";
 import { useScreenLines } from "@/lib/screen";
-import { fmtDateTime, fmtNumber } from "@/lib/i18n";
+import { fmtDateTime, fmtNumber, useI18n } from "@/lib/i18n";
 
 const PAGE = 200;
 /** iPad widths, landscape included, and narrower desktop windows (phones have their own Browse). */
@@ -27,24 +28,24 @@ const DAY = 86_400_000;
 
 /** Plain-word filters; each adds one term of the search language. */
 const CHIPS = [
-  ["due", "Due", "is:due"],
-  ["new", "New", "is:new"],
-  ["learning", "Learning", "is:learning"],
-  ["missed", "Often missed", "prop:lapses>=2"],
-  ["today", "Missed today", "rated:1:1"],
-  ["suspended", "Suspended", "is:suspended"],
+  ["due", "editor.filter.due", "is:due"],
+  ["new", "editor.filter.new", "is:new"],
+  ["learning", "editor.filter.learning", "is:learning"],
+  ["missed", "editor.filter.oftenMissed", "prop:lapses>=2"],
+  ["today", "editor.filter.missedToday", "rated:1:1"],
+  ["suspended", "editor.filter.suspended", "is:suspended"],
 ] as const;
 
-/** Table columns: [key, header, engine sort order, numbers (right-aligned)]. */
+/** Table columns: [key, i18n key, engine sort order, numbers (right-aligned)]. */
 const COLS = [
-  ["card", "Card", "title", false],
-  ["deck", "Deck", "deck", false],
-  ["type", "Type", "type", false],
-  ["next", "Next", "due", false],
-  ["every", "Every", "interval", true],
-  ["recall", "Recall", "recall", true],
-  ["missed", "Missed", "lapses", true],
-  ["edited", "Edited", "updated", true],
+  ["card", "editor.browse.col.card", "title", false],
+  ["deck", "editor.browse.col.deck", "deck", false],
+  ["type", "editor.browse.col.type", "type", false],
+  ["next", "editor.browse.col.next", "due", false],
+  ["every", "editor.browse.col.every", "interval", true],
+  ["recall", "editor.browse.col.recall", "recall", true],
+  ["missed", "editor.browse.col.missed", "lapses", true],
+  ["edited", "editor.browse.col.edited", "updated", true],
 ] as const;
 type ColKey = (typeof COLS)[number][0];
 /** Columns iPad drops so the card text keeps its room; a narrow desktop window drops more. */
@@ -72,18 +73,19 @@ function Highlight({ text, words }: { text: string; words: string[] }) {
 
 /** When the card comes up next, as a dot and a few words. */
 function State({ r }: { r: SearchRow }) {
+  const { t } = useI18n();
   const dot = "size-[7px] shrink-0 rounded-full";
-  if (r.suspended) return <span className="flex items-center gap-[5px] text-[12.5px] font-semibold text-muted-foreground/70"><i className={cn(dot, "shadow-[inset_0_0_0_1.7px_currentColor]")} />Suspended</span>;
-  if (r.state === 0) return <span className="flex items-center gap-[5px] text-[12.5px] font-semibold text-new"><i className={cn(dot, "shadow-[inset_0_0_0_1.7px_currentColor]")} />New</span>;
-  if (r.state === 1 || r.state === 3) return <span className="flex items-center gap-[5px] text-[12.5px] font-semibold text-learn"><i className={cn(dot, "bg-[linear-gradient(90deg,currentColor_50%,transparent_50%)] shadow-[inset_0_0_0_1.7px_currentColor]")} />Learning</span>;
+  if (r.suspended) return <span className="flex items-center gap-[5px] text-[12.5px] font-semibold text-muted-foreground/70"><i className={cn(dot, "shadow-[inset_0_0_0_1.7px_currentColor]")} />{t("editor.state.suspended")}</span>;
+  if (r.state === 0) return <span className="flex items-center gap-[5px] text-[12.5px] font-semibold text-new"><i className={cn(dot, "shadow-[inset_0_0_0_1.7px_currentColor]")} />{t("editor.state.new")}</span>;
+  if (r.state === 1 || r.state === 3) return <span className="flex items-center gap-[5px] text-[12.5px] font-semibold text-learn"><i className={cn(dot, "bg-[linear-gradient(90deg,currentColor_50%,transparent_50%)] shadow-[inset_0_0_0_1.7px_currentColor]")} />{t("editor.state.learning")}</span>;
   const left = (new Date(r.due).getTime() - Date.now()) / DAY;
   if (left <= 0) {
     const late = Math.floor(-left);
     return late >= 1
-      ? <span className="flex items-center gap-[5px] text-[12.5px] font-semibold text-hard tabular"><i className={cn(dot, "bg-current")} />{daysWords(late)} late</span>
-      : <span className="flex items-center gap-[5px] text-[12.5px] font-semibold text-good"><i className={cn(dot, "bg-current")} />Due</span>;
+      ? <span className="flex items-center gap-[5px] text-[12.5px] font-semibold text-hard tabular"><i className={cn(dot, "bg-current")} />{t("editor.time.late", { duration: daysWords(late) })}</span>
+      : <span className="flex items-center gap-[5px] text-[12.5px] font-semibold text-good"><i className={cn(dot, "bg-current")} />{t("editor.filter.due")}</span>;
   }
-  return <span className="flex items-center gap-[5px] text-[12.5px] font-medium text-muted-foreground tabular"><i className={cn(dot, "bg-ring")} />in {daysWords(left)}</span>;
+  return <span className="flex items-center gap-[5px] text-[12.5px] font-medium text-muted-foreground tabular"><i className={cn(dot, "bg-ring")} />{t("editor.time.inLower", { duration: daysWords(left) })}</span>;
 }
 
 function Box({ on, onClick, label, className }: { on: boolean; onClick(e: React.MouseEvent): void; label: string; className?: string }) {
@@ -101,6 +103,7 @@ function Box({ on, onClick, label, className }: { on: boolean; onClick(e: React.
 }
 
 function Row({ r, typeName, words, active, checked, selecting, dirty, phone, tablet, onOpen, onToggle }: { r: ItemRowData; typeName: string; words: string[]; active: boolean; checked: boolean; selecting: boolean; dirty: boolean; phone: boolean; tablet: boolean; onOpen(): void; onToggle(): void }) {
+  const { t } = useI18n();
   const { handlers, held } = useLongPress(onToggle);
   const parts = r.deck.split("::");
   return (
@@ -120,29 +123,30 @@ function Row({ r, typeName, words, active, checked, selecting, dirty, phone, tab
         active && !phone && "bg-accent hover:bg-accent",
       )}
     >
-      {selecting && <Box on={checked} className="mt-0.5" label="Select" onClick={(e) => { e.stopPropagation(); onToggle(); }} />}
+      {selecting && <Box on={checked} className="mt-0.5" label={t("editor.common.select")} onClick={(e) => { e.stopPropagation(); onToggle(); }} />}
       <div className={cn("min-w-0 flex-1", r.suspended && "opacity-50")}>
         <div className="line-clamp-2 text-[15px] leading-[1.35] font-[550] [overflow-wrap:anywhere]">
           {r.title ? <Highlight text={r.title} words={words} /> : <span className="text-muted-foreground">{r.itemId}</span>}
-          {dirty && <i className="ml-1.5 inline-block size-1.5 rounded-full bg-hard align-middle" title="Unsaved changes" />}
+          {dirty && <i className="ml-1.5 inline-block size-1.5 rounded-full bg-hard align-middle" title={t("editor.common.unsavedChanges")} />}
         </div>
         <div className="mt-1 flex min-w-0 items-center gap-1.5 text-[12.5px] text-muted-foreground">
           <span className={cn("min-w-0 truncate", r.tags.length > 0 && !tablet && "max-w-[55%]")}>{parts[parts.length - 1]}</span>
           <span className="shrink-0 text-muted-foreground/50">·</span>
           <span className="shrink-0">{typeName}</span>
-          {r.faces > 1 && <><span className="shrink-0 text-muted-foreground/50">·</span><span className="shrink-0 tabular">{r.faces} cards</span></>}
+          {r.faces > 1 && <><span className="shrink-0 text-muted-foreground/50">·</span><span className="shrink-0 tabular">{t("editor.common.cardCount", { count: r.faces, n: fmtNumber(r.faces) })}</span></>}
           {r.tags.length > 0 && !tablet && <span className="min-w-0 flex-1 truncate"><span className="mr-1.5 text-muted-foreground/50">·</span>{r.tags.join(", ")}</span>}
         </div>
       </div>
       <div className={cn("flex min-w-[62px] shrink-0 flex-col items-end gap-1 pt-px", r.suspended && "opacity-70")}>
         <State r={r} />
-        {r.lapses >= 2 && <span className="text-xs font-medium whitespace-nowrap text-muted-foreground">missed {r.lapses}×</span>}
+        {r.lapses >= 2 && <span className="text-xs font-medium whitespace-nowrap text-muted-foreground">{t("editor.browse.missedTimes", { n: fmtNumber(r.lapses) })}</span>}
       </div>
     </div>
   );
 }
 
 function TableRow({ r, typeName, icon, words, active, checked, selecting, dirty, cols, onOpen, onToggle }: { r: ItemRowData; typeName: string; icon: string | null; words: string[]; active: boolean; checked: boolean; selecting: boolean; dirty: boolean; cols: Set<ColKey>; onOpen(): void; onToggle(): void }) {
+  const { t } = useI18n();
   const parts = r.deck.split("::");
   const R = r.retrievability;
   const td = "h-[46px] px-2.5 shadow-[inset_0_-1px_0_var(--border)] whitespace-nowrap overflow-hidden text-ellipsis max-w-0";
@@ -157,11 +161,11 @@ function TableRow({ r, typeName, icon, words, active, checked, selecting, dirty,
       className={cn("browse-tr group cursor-pointer select-none", active && "on", r.suspended && "text-muted-foreground/70")}
     >
       <td className={cn(td, "w-[38px] pr-0 pl-1.5")}>
-        <Box on={checked} label="Select" className={cn("transition-opacity", !(selecting || checked) && "opacity-40 group-hover:opacity-100")} onClick={(e) => { e.stopPropagation(); onToggle(); }} />
+        <Box on={checked} label={t("editor.common.select")} className={cn("transition-opacity", !(selecting || checked) && "opacity-40 group-hover:opacity-100")} onClick={(e) => { e.stopPropagation(); onToggle(); }} />
       </td>
       <td className={cn(td, "text-[14.5px] font-[550]", !r.suspended && "text-foreground")} title={r.title || r.itemId}>
         {r.title ? <Highlight text={r.title} words={words} /> : <span className="text-muted-foreground">{r.itemId}</span>}
-        {dirty && <i className="ml-1.5 inline-block size-1.5 rounded-full bg-hard align-middle" title="Unsaved changes" />}
+        {dirty && <i className="ml-1.5 inline-block size-1.5 rounded-full bg-hard align-middle" title={t("editor.common.unsavedChanges")} />}
       </td>
       {cols.has("deck") && (
         <td className={cn(td, "text-[13.5px] text-muted-foreground")} title={parts.join(" › ")}>
@@ -190,6 +194,7 @@ function Blank({ plus, className }: { plus?: boolean; className?: string }) {
 }
 
 export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; openItem: string | null }) {
+  const { t, locale } = useI18n();
   // Usage count (only when the person turned usage stats on).
   useEffect(() => track("browse.open"), []);
   const phone = usePhone();
@@ -339,7 +344,7 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
 
   const items = useMemo(() => groupItems(rows), [rows]);
   const words = useMemo(() => searchWords(query), [query]);
-  const typeName = useMemo(() => new Map(types.map((t) => [t.id, t.name])), [types]);
+  const typeName = useMemo(() => new Map(types.map((item) => [item.id, builtinTypeName(item, t)])), [types, locale, t]);
   const deckNames = useMemo(() => decks.map((d) => d.name), [decks]);
   const topDecks = useMemo(() => new Set(decks.map((d) => d.name.split("::")[0])).size, [decks]);
 
@@ -404,27 +409,26 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
   const after = (msg: string, undo?: () => Promise<unknown>) => {
     endSelect();
     changed();
-    toast.success(msg, undo ? { action: { label: "Undo", onClick: async () => { try { await undo(); changed(); toast("Undone"); } catch (e) { toast.error((e as Error).message); } } } } : undefined);
+    toast.success(msg, undo ? { action: { label: t("editor.common.undo"), onClick: async () => { try { await undo(); changed(); toast(t("editor.common.undone")); } catch (e) { toast.error((e as Error).message); } } } } : undefined);
   };
   const fail = (e: unknown) => toast.error((e as Error).message);
-  const plural = (n: number, w = "card") => `${n} ${w}${n === 1 ? "" : "s"}`;
   const bulkMove = async (deck: string) => {
     const was = new Map<string, string[]>();
     for (const r of items) if (checked.has(r.itemId)) was.set(r.deck, [...(was.get(r.deck) ?? []), r.itemId]);
     try {
       await api.bulkItems("move", ids, { deck });
-      after(`Moved ${plural(ids.length)} to ${deck.split("::").pop()}`, async () => { for (const [d, list] of was) await api.bulkItems("move", list, { deck: d }); });
+      after(t("editor.browse.movedToast", { count: ids.length, n: fmtNumber(ids.length), deck: deck.split("::").pop() ?? deck }), async () => { for (const [d, list] of was) await api.bulkItems("move", list, { deck: d }); });
     } catch (e) { fail(e); }
   };
   const bulkTag = async (add: string[], remove: string[]) => {
-    const had = (t: string) => items.filter((r) => checked.has(r.itemId) && r.tags.includes(t)).map((r) => r.itemId);
-    const undoRemove = add.map((t) => [t, ids.filter((id) => !had(t).includes(id))] as const);
-    const undoAdd = remove.map((t) => [t, had(t)] as const);
+    const had = (tag: string) => items.filter((r) => checked.has(r.itemId) && r.tags.includes(tag)).map((r) => r.itemId);
+    const undoRemove = add.map((tag) => [tag, ids.filter((id) => !had(tag).includes(id))] as const);
+    const undoAdd = remove.map((tag) => [tag, had(tag)] as const);
     try {
       await api.bulkItems("tag", ids, { add, remove });
-      after(`Tags changed on ${plural(ids.length)}`, async () => {
-        for (const [t, list] of undoRemove) if (list.length) await api.bulkItems("tag", list, { add: [], remove: [t] });
-        for (const [t, list] of undoAdd) if (list.length) await api.bulkItems("tag", list, { add: [t], remove: [] });
+      after(t("editor.browse.taggedToast", { count: ids.length, n: fmtNumber(ids.length) }), async () => {
+        for (const [tag, list] of undoRemove) if (list.length) await api.bulkItems("tag", list, { add: [], remove: [tag] });
+        for (const [tag, list] of undoAdd) if (list.length) await api.bulkItems("tag", list, { add: [tag], remove: [] });
       });
     } catch (e) { fail(e); }
   };
@@ -432,27 +436,27 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
     const cards = pickedRows.filter((r) => r.suspended !== on).map((r) => r.cardId);
     try {
       await api.bulkCards(on ? "suspend" : "unsuspend", cards);
-      after(`${on ? "Suspended" : "Unsuspended"} ${plural(ids.length)}`, () => api.bulkCards(on ? "unsuspend" : "suspend", cards));
+      after(t(on ? "editor.browse.suspendedToast" : "editor.browse.unsuspendedToast", { count: ids.length, n: fmtNumber(ids.length) }), () => api.bulkCards(on ? "unsuspend" : "suspend", cards));
     } catch (e) { fail(e); }
   };
   const bulkArchive = async (on: boolean) => {
     const list = items.filter((r) => checked.has(r.itemId) && r.archived !== on).map((r) => r.itemId);
     try {
       await api.bulkItems(on ? "archive" : "unarchive", list);
-      after(`${on ? "Archived" : "Unarchived"} ${plural(ids.length)}`, () => api.bulkItems(on ? "unarchive" : "archive", list));
+      after(t(on ? "editor.browse.archivedToast" : "editor.browse.unarchivedToast", { count: ids.length, n: fmtNumber(ids.length) }), () => api.bulkItems(on ? "unarchive" : "archive", list));
     } catch (e) { fail(e); }
   };
   const bulkReset = async () => {
     try {
       await api.bulkCards("reset", pickedRows.map((r) => r.cardId));
-      after(`${plural(ids.length)} start over as new`);
+      after(t("editor.browse.resetToast", { count: ids.length, n: fmtNumber(ids.length) }));
     } catch (e) { fail(e); }
   };
   const bulkDelete = async () => {
     try {
       await api.bulkItems("delete", ids);
       if (selected && ids.includes(selected)) setSelected(null);
-      after(`Deleted ${plural(ids.length)}`);
+      after(t("editor.browse.deletedToast", { count: ids.length, n: fmtNumber(ids.length) }));
     } catch (e) { fail(e); }
   };
 
@@ -460,13 +464,13 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
   const header = (
     <header className="mb-4 flex items-end gap-2.5">
       <div className="min-w-0">
-        <div className="score-kicker whitespace-nowrap text-muted-foreground">{library ? `Every card · ${topDecks} deck${topDecks === 1 ? "" : "s"}` : "Every card"}</div>
-        <h1 className="browse-serif mt-1.5 text-[32px] leading-[1.1] max-md:text-[30px]">Browse</h1>
+        <div className="score-kicker whitespace-nowrap text-muted-foreground">{library ? t("editor.browse.kickerWithDecks", { count: topDecks, n: fmtNumber(topDecks) }) : t("editor.browse.kicker")}</div>
+        <h1 className="browse-serif mt-1.5 text-[32px] leading-[1.1] max-md:text-[30px]">{t("editor.browse.title")}</h1>
       </div>
       <div className="flex-1" />
       {(phone || tablet
-        ? <Button variant="outline" size="icon" className="size-10 rounded-[10px] bg-card shadow-xs phone:border-0 phone:bg-transparent phone:shadow-none phone:dark:bg-transparent" onClick={() => setCreating(true)} aria-label="New card" title="New card · N"><Plus className="size-[22px]" /></Button>
-        : <Button variant="outline" className="h-10 gap-2 rounded-[10px] bg-card px-3.5 font-semibold" onClick={() => setCreating(true)} title="New card · N"><Plus className="size-[17px]" />New card</Button>)}
+        ? <Button variant="outline" size="icon" className="size-10 rounded-[10px] bg-card shadow-xs phone:border-0 phone:bg-transparent phone:shadow-none phone:dark:bg-transparent" onClick={() => setCreating(true)} aria-label={t("editor.browse.newCard")} title={t("editor.browse.newCardTitle")}><Plus className="size-[22px]" /></Button>
+        : <Button variant="outline" className="h-10 gap-2 rounded-[10px] bg-card px-3.5 font-semibold" onClick={() => setCreating(true)} title={t("editor.browse.newCardTitle")}><Plus className="size-[17px]" />{t("editor.browse.newCard")}</Button>)}
     </header>
   );
   const syntax = /(^|\s|\()-?[a-z]+:/i.test(query);
@@ -477,14 +481,14 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
         ref={searchRef}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        placeholder={tablet ? "Search, or is:due tag:…" : phone ? "Search cards, or try is:due tag:capitals" : "Search, or try is:due tag:capitals"}
-        aria-label="Search cards"
+        placeholder={tablet ? t("editor.browse.searchPlaceholderTablet") : phone ? t("editor.browse.searchPlaceholderPhone") : t("editor.browse.searchPlaceholder")}
+        aria-label={t("editor.browse.searchAria")}
         autoComplete="off"
         spellCheck={false}
         className={cn("min-w-0 flex-1 bg-transparent text-[15px] text-foreground outline-none placeholder:text-muted-foreground/70", syntax && "font-mono text-[13.5px]")}
       />
       {query
-        ? <button className="grid size-[30px] place-items-center rounded-lg hover:bg-accent hover:text-foreground" onClick={() => { setQuery(""); searchRef.current?.focus(); }} aria-label="Clear search"><X className="size-[15px]" /></button>
+        ? <button className="grid size-[30px] place-items-center rounded-lg hover:bg-accent hover:text-foreground" onClick={() => { setQuery(""); searchRef.current?.focus(); }} aria-label={t("editor.common.clearSearch")}><X className="size-[15px]" /></button>
         : !phone && <kbd className="mr-1.5 rounded-[5px] px-1.5 py-0.5 font-sans text-[11px] font-medium text-muted-foreground/70 shadow-[inset_0_0_0_1px_var(--border)]">/</kbd>}
     </label>
   );
@@ -493,10 +497,10 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
   const chipRow = (wrap: boolean) => (
     <div className={cn("mt-3 flex gap-1.5", wrap ? "flex-wrap" : cn("browse-chips overflow-x-auto pr-[30px]", phone ? "-mx-5 px-5" : tablet ? "-mr-3" : "-mr-[22px]"))}>
       {deckF ? (
-        <button className={cn(chip, chipOn)} onClick={() => setDeckF("")} aria-label={`Deck ${deckF}, clear`}>{deckF.split("::").pop()}<X className="size-[13px]" strokeWidth={2.4} /></button>
+        <button className={cn(chip, chipOn)} onClick={() => setDeckF("")} aria-label={t("editor.browse.clearDeckAria", { deck: deckF })}>{deckF.split("::").pop()}<X className="size-[13px]" strokeWidth={2.4} /></button>
       ) : (
         <DropdownMenu>
-          <DropdownMenuTrigger asChild><button className={chip}>All decks <ChevronDown className="size-3.5" strokeWidth={2.2} /></button></DropdownMenuTrigger>
+          <DropdownMenuTrigger asChild><button className={chip}>{t("editor.browse.allDecks")} <ChevronDown className="size-3.5" strokeWidth={2.2} /></button></DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="max-h-80 overflow-y-auto">
             {decks.filter((d) => !d.archived).map((d) => (
               <DropdownMenuItem key={d.name} onClick={() => setDeckF(d.name)} style={{ paddingLeft: 8 + d.depth * 14 }} className={cn(d.depth > 0 && "text-muted-foreground")}>{d.name.split("::").pop()}</DropdownMenuItem>
@@ -504,16 +508,16 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
           </DropdownMenuContent>
         </DropdownMenu>
       )}
-      {CHIPS.map(([k, label]) => (
-        <button key={k} aria-pressed={chips.has(k)} className={cn(chip, chips.has(k) && chipOn)} onClick={() => setChips((c) => { const n = new Set(c); n.has(k) ? n.delete(k) : n.add(k); return n; })}>{label}</button>
+      {CHIPS.map(([k, labelKey]) => (
+        <button key={k} aria-pressed={chips.has(k)} className={cn(chip, chips.has(k) && chipOn)} onClick={() => setChips((c) => { const n = new Set(c); n.has(k) ? n.delete(k) : n.add(k); return n; })}>{t(labelKey)}</button>
       ))}
       {typeF ? (
         <button className={cn(chip, chipOn)} onClick={() => setTypeF("")}>{typeName.get(typeF) ?? typeF}<X className="size-[13px]" strokeWidth={2.4} /></button>
       ) : (
         <DropdownMenu>
-          <DropdownMenuTrigger asChild><button className={chip}>Any type <ChevronDown className="size-3.5" strokeWidth={2.2} /></button></DropdownMenuTrigger>
+          <DropdownMenuTrigger asChild><button className={chip}>{t("editor.browse.anyType")} <ChevronDown className="size-3.5" strokeWidth={2.2} /></button></DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="max-h-80 overflow-y-auto">
-            {types.map((t) => <DropdownMenuItem key={t.id} onClick={() => setTypeF(t.id)}>{t.name}</DropdownMenuItem>)}
+            {types.map((item) => <DropdownMenuItem key={item.id} onClick={() => setTypeF(item.id)}>{builtinTypeName(item, t)}</DropdownMenuItem>)}
           </DropdownMenuContent>
         </DropdownMenu>
       )}
@@ -522,21 +526,23 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
   const count = error
     ? <span className="min-w-0 truncate text-destructive">{error}</span>
     : !loaded ? <span className="min-w-0" />
-    : <span className="tabular page-fade min-w-0 truncate whitespace-nowrap">{library != null && total !== library ? `${fmtNumber(total)} of ${fmtNumber(library)}` : `${fmtNumber(total)} card${total === 1 ? "" : "s"}`}</span>;
-  const orderLabel = (ORDERS.find(([v]) => v === order)?.[1] ?? COLS.find(([, , o]) => o === order)?.[1] ?? "Sorted") + (reverse ? " ↑" : "");
+    : <span className="tabular page-fade min-w-0 truncate whitespace-nowrap">{library != null && total !== library ? t("editor.browse.countOfTotal", { count: fmtNumber(total), total: fmtNumber(library) }) : t("editor.common.cardCount", { count: total, n: fmtNumber(total) })}</span>;
+  const matchedOrder = ORDERS.find(([v]) => v === order);
+  const matchedCol = COLS.find(([, , o]) => o === order);
+  const orderLabel = (matchedOrder ? t(`editor.order.${matchedOrder[0]}`) : matchedCol ? t(matchedCol[1]) : t("editor.browse.sorted")) + (reverse ? " ↑" : "");
   const toolbar = selecting && checked.size > 0 && !phone ? (
     bulkBar()
   ) : (
     <div className="mt-2.5 flex min-h-10 items-center gap-2.5 text-[13px] text-muted-foreground">
-      {selecting && <Box on={allChecked} label="Select all" onClick={() => setChecked(allChecked ? new Set() : new Set(items.map((r) => r.itemId)))} />}
+      {selecting && <Box on={allChecked} label={t("editor.browse.selectAll")} onClick={() => setChecked(allChecked ? new Set() : new Set(items.map((r) => r.itemId)))} />}
       {count}
       <div className="flex-1" />
-      {items.length > 0 && <button className="page-fade shrink-0 rounded-lg px-2 py-1.5 font-semibold hover:bg-accent hover:text-foreground" onClick={() => (selecting ? endSelect() : setSelecting(true))}>{selecting ? "Done" : "Select"}</button>}
+      {items.length > 0 && <button className="page-fade shrink-0 rounded-lg px-2 py-1.5 font-semibold hover:bg-accent hover:text-foreground" onClick={() => (selecting ? endSelect() : setSelecting(true))}>{selecting ? t("editor.common.done") : t("editor.common.select")}</button>}
       <DropdownMenu>
         <DropdownMenuTrigger asChild><button className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1.5 font-semibold whitespace-nowrap hover:bg-accent hover:text-foreground"><ArrowUpDown className="size-[15px]" />{orderLabel}</button></DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuLabel className="text-xs text-muted-foreground">Sort by</DropdownMenuLabel>
-          {ORDERS.map(([v, label]) => <DropdownMenuItem key={v} onClick={() => { setOrder(v); setReverse(false); }}>{label}{v === order && <Check className="ml-auto" />}</DropdownMenuItem>)}
+          <DropdownMenuLabel className="text-xs text-muted-foreground">{t("editor.browse.sortBy")}</DropdownMenuLabel>
+          {ORDERS.map(([v]) => <DropdownMenuItem key={v} onClick={() => { setOrder(v); setReverse(false); }}>{t(`editor.order.${v}`)}{v === order && <Check className="ml-auto" />}</DropdownMenuItem>)}
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
@@ -546,36 +552,36 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
     const btn = cn("inline-flex shrink-0 items-center gap-1.5 rounded-lg whitespace-nowrap hover:bg-[rgb(127_127_127/0.25)]", phone ? "p-2" : tablet ? "px-1.5 py-[7px]" : "px-2 py-[7px]");
     return (
       <div className={cn("browse-fi flex items-center rounded-xl bg-foreground py-1 pr-1.5 pl-3 text-[13.5px] font-semibold text-background", phone ? "fixed inset-x-3 bottom-[calc(var(--tabbar-h)+12px)] z-30 min-h-14 gap-0 rounded-[18px] shadow-[0_12px_30px_rgb(0_0_0/0.25)]" : cn("mt-2.5 min-h-10", tablet ? "gap-0" : "gap-1"))}>
-        <b className="mr-auto pr-2 whitespace-nowrap tabular">{checked.size} selected</b>
-        <button className={btn} onClick={() => setMoveOpen(true)} title="Move"><FolderInput className="size-[17px]" /></button>
-        <button className={btn} onClick={() => setTagOpen(true)} title="Tags"><Tag className="size-[17px]" /></button>
-        <button className={btn} onClick={() => bulkSuspend(true)} title="Suspend"><Pause className="size-[17px]" /></button>
-        {!tablet && <button className={btn} onClick={() => setConfirm("reset")} title="Start over"><RotateCcw className="size-[17px]" /></button>}
-        <button className={btn} onClick={() => setConfirm("delete")} title="Delete"><Trash2 className="size-[17px]" /></button>
+        <b className="mr-auto pr-2 whitespace-nowrap tabular">{t("editor.bulk.selectedCount", { n: fmtNumber(checked.size) })}</b>
+        <button className={btn} onClick={() => setMoveOpen(true)} title={t("editor.common.move")}><FolderInput className="size-[17px]" /></button>
+        <button className={btn} onClick={() => setTagOpen(true)} title={t("editor.common.tags")}><Tag className="size-[17px]" /></button>
+        <button className={btn} onClick={() => bulkSuspend(true)} title={t("editor.common.suspend")}><Pause className="size-[17px]" /></button>
+        {!tablet && <button className={btn} onClick={() => setConfirm("reset")} title={t("editor.common.startOver")}><RotateCcw className="size-[17px]" /></button>}
+        <button className={btn} onClick={() => setConfirm("delete")} title={t("editor.common.delete")}><Trash2 className="size-[17px]" /></button>
         <DropdownMenu>
-          <DropdownMenuTrigger asChild><button className={btn} aria-label="More actions"><MoreHorizontal className="size-[17px]" /></button></DropdownMenuTrigger>
+          <DropdownMenuTrigger asChild><button className={btn} aria-label={t("editor.common.moreActions")}><MoreHorizontal className="size-[17px]" /></button></DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            {tablet && <DropdownMenuItem onClick={() => setConfirm("reset")}><RotateCcw />Start over</DropdownMenuItem>}
-            <DropdownMenuItem onClick={() => bulkSuspend(false)}><Play />Unsuspend</DropdownMenuItem>
-            <DropdownMenuItem onClick={() => bulkArchive(true)}><Archive />Archive</DropdownMenuItem>
-            <DropdownMenuItem onClick={() => bulkArchive(false)}><ArchiveRestore />Unarchive</DropdownMenuItem>
+            {tablet && <DropdownMenuItem onClick={() => setConfirm("reset")}><RotateCcw />{t("editor.common.startOver")}</DropdownMenuItem>}
+            <DropdownMenuItem onClick={() => bulkSuspend(false)}><Play />{t("editor.common.unsuspend")}</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => bulkArchive(true)}><Archive />{t("editor.common.archive")}</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => bulkArchive(false)}><ArchiveRestore />{t("editor.common.unarchive")}</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-        <button className={btn} onClick={endSelect} title="Done · Esc" aria-label="Clear selection"><X className="size-[17px]" /></button>
+        <button className={btn} onClick={endSelect} title={t("editor.browse.doneTitle")} aria-label={t("editor.bulk.clearSelection")}><X className="size-[17px]" /></button>
       </div>
     );
   }
 
   const noMatch = (
     <div className="flex flex-col items-center gap-2.5 px-5 py-[60px] text-center text-[14.5px] text-muted-foreground max-md:pt-[70px]">
-      <h3 className="browse-serif mt-1.5 text-2xl leading-tight text-foreground">Nothing matches</h3>
-      <span>{query ? <>No card has “{query}”</> : "No card fits these filters"}{query && filtered ? " with these filters" : ""}.</span>
-      <Button variant="outline" className="mt-2.5 h-10 rounded-[11px]" onClick={() => { setQuery(""); setChips(new Set()); setDeckF(""); setTypeF(""); }}>Clear search and filters</Button>
+      <h3 className="browse-serif mt-1.5 text-2xl leading-tight text-foreground">{t("editor.browse.noMatchTitle")}</h3>
+      <span>{query ? (filtered ? t("editor.browse.noMatchQueryAndFilters", { query }) : t("editor.browse.noMatchQuery", { query })) : t("editor.browse.noMatchFilters")}</span>
+      <Button variant="outline" className="mt-2.5 h-10 rounded-[11px]" onClick={() => { setQuery(""); setChips(new Set()); setDeckF(""); setTypeF(""); }}>{t("editor.browse.clearSearchAndFilters")}</Button>
     </div>
   );
   const more = total > rows.length && (
     <div className="flex justify-center py-4">
-      <Button variant="outline" className="rounded-[11px]" onClick={() => run(fullQuery, rows.length + PAGE)}>Show {Math.min(PAGE, total - rows.length)} more</Button>
+      <Button variant="outline" className="rounded-[11px]" onClick={() => run(fullQuery, rows.length + PAGE)}>{t("editor.browse.showMore", { n: fmtNumber(Math.min(PAGE, total - rows.length)) })}</Button>
     </div>
   );
   const dialogs = (
@@ -586,12 +592,12 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
       <AlertDialog open={!!confirm} onOpenChange={(o) => !o && setConfirm(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{confirm === "delete" ? `Delete ${plural(checked.size)}?` : `Start ${plural(checked.size)} over?`}</AlertDialogTitle>
-            <AlertDialogDescription>{confirm === "delete" ? "This removes them with all their review history. Archiving hides them and keeps the history." : "They come back as new cards. Their past reviews stay in History."}</AlertDialogDescription>
+            <AlertDialogTitle>{confirm === "delete" ? t("editor.browse.deleteCardsTitle", { count: checked.size, n: fmtNumber(checked.size) }) : t("editor.browse.resetCardsTitle", { count: checked.size, n: fmtNumber(checked.size) })}</AlertDialogTitle>
+            <AlertDialogDescription>{confirm === "delete" ? t("editor.bulk.deleteDesc") : t("editor.browse.resetCardsDesc")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction variant={confirm === "delete" ? "destructive" : "default"} onClick={() => (confirm === "delete" ? bulkDelete() : bulkReset())}>{confirm === "delete" ? "Delete" : "Start over"}</AlertDialogAction>
+            <AlertDialogCancel>{t("editor.common.cancel")}</AlertDialogCancel>
+            <AlertDialogAction variant={confirm === "delete" ? "destructive" : "default"} onClick={() => (confirm === "delete" ? bulkDelete() : bulkReset())}>{confirm === "delete" ? t("editor.common.delete") : t("editor.common.startOver")}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -609,11 +615,11 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
           {header}
           <div className="flex flex-col items-center gap-2.5 px-5 pt-[90px] pb-10 text-center text-[14.5px] text-muted-foreground max-md:pt-[70px]">
             <Blank plus className="mb-1.5 h-[150px] w-[220px]" />
-            <h3 className="browse-serif mt-1.5 text-2xl leading-tight text-foreground">No cards yet</h3>
-            <span>Every card in every deck shows up here, ready to search and edit.</span>
+            <h3 className="browse-serif mt-1.5 text-2xl leading-tight text-foreground">{t("editor.browse.emptyTitle")}</h3>
+            <span>{t("editor.browse.emptyDesc")}</span>
             <div className="mt-2.5 flex flex-wrap justify-center gap-2.5">
-              <Button className="h-10 gap-2 rounded-[11px] px-4 font-semibold" onClick={() => setCreating(true)}><Plus className="size-4" />New card</Button>
-              <Button variant="outline" className="h-10 gap-2 rounded-[11px] px-4" onClick={importFile}><Upload className="size-4" />Import</Button>
+              <Button className="h-10 gap-2 rounded-[11px] px-4 font-semibold" onClick={() => setCreating(true)}><Plus className="size-4" />{t("editor.browse.newCard")}</Button>
+              <Button variant="outline" className="h-10 gap-2 rounded-[11px] px-4" onClick={importFile}><Upload className="size-4" />{t("editor.common.import")}</Button>
             </div>
           </div>
         </div>
@@ -693,14 +699,14 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
             <thead>
               <tr>
                 <th className="sticky top-0 z-[2] bg-background px-1.5 shadow-[inset_0_-1px_0_var(--border)]">
-                  {selecting && <Box on={allChecked} label="Select all" onClick={() => setChecked(allChecked ? new Set() : new Set(items.map((r) => r.itemId)))} />}
+                  {selecting && <Box on={allChecked} label={t("editor.browse.selectAll")} onClick={() => setChecked(allChecked ? new Set() : new Set(items.map((r) => r.itemId)))} />}
                 </th>
-                {COLS.filter(([k]) => cols.has(k)).map(([k, label, o, num]) => {
+                {COLS.filter(([k]) => cols.has(k)).map(([k, labelKey, o, num]) => {
                   const on = order === o;
                   return (
                     <th key={k} aria-sort={on ? (reverse ? "descending" : "ascending") : undefined} className={cn("sticky top-0 z-[2] bg-background p-0 shadow-[inset_0_-1px_0_var(--border)]", num ? "text-right" : "text-left")}>
-                      <button onClick={() => sortBy(o)} className={cn("inline-flex h-9 w-full items-center gap-1 px-2.5 text-xs font-[650] whitespace-nowrap hover:text-foreground", num && "justify-end", on ? "text-foreground" : "text-muted-foreground")} title={`Sort by ${label.toLowerCase()}`}>
-                        {label}{on && (reverse ? <ArrowUp className="size-3" strokeWidth={2.5} /> : <ArrowDown className="size-3" strokeWidth={2.5} />)}
+                      <button onClick={() => sortBy(o)} className={cn("inline-flex h-9 w-full items-center gap-1 px-2.5 text-xs font-[650] whitespace-nowrap hover:text-foreground", num && "justify-end", on ? "text-foreground" : "text-muted-foreground")} title={t(`editor.browse.sortBy.${k}`)}>
+                        {t(labelKey)}{on && (reverse ? <ArrowUp className="size-3" strokeWidth={2.5} /> : <ArrowDown className="size-3" strokeWidth={2.5} />)}
                       </button>
                     </th>
                   );
@@ -733,10 +739,10 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
         <div
           role="separator"
           aria-orientation="vertical"
-          aria-label="Resize the card panel"
+          aria-label={t("editor.browse.resizeAria")}
           aria-valuenow={Math.round(drawerW)}
           tabIndex={0}
-          title="Drag to resize · double-click to reset"
+          title={t("editor.browse.resizeTitle")}
           onPointerDown={startResize}
           onDoubleClick={() => setDrawerW(null)}
           onKeyDown={(e) => { if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); setDrawerW(drawerW + (e.key === "ArrowLeft" ? 40 : -40)); } }}
@@ -745,7 +751,7 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
         />
       )}
       {selected && (
-        <aside ref={drawerRef} className="browse-drawer absolute inset-y-0 right-0 z-20 overflow-y-auto bg-background" style={{ width: drawerW }} id="browse-inspector" aria-label="Card">
+        <aside ref={drawerRef} className="browse-drawer absolute inset-y-0 right-0 z-20 overflow-y-auto bg-background" style={{ width: drawerW }} id="browse-inspector" aria-label={t("editor.browse.cardPanelAria")}>
           {editor}
           {/* Room to scroll the last field clear of the corner Minimi / Ask bubble. */}
           <div aria-hidden className="h-24" />

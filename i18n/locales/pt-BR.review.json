@@ -539,6 +539,10 @@
     "review": true,
     "reason": "Conferir o aviso de que renomear ou excluir campos não altera items existentes."
   },
+  "editor.typeDetail.comesBackDrill": {
+    "review": true,
+    "reason": "Um agendador escolhido no deck pode substituir o exercício do tipo. O português esclarece a precedência; revisar o original e a lógica da tela."
+  },
   "editor.typeDetail.comesBackScheduler": {
     "review": true,
     "reason": "Conferir a relação entre o agendador do tipo e a escolha do deck."
@@ -587,13 +591,17 @@
     "review": true,
     "reason": "O original diz que nada mais muda quando não há tipos, mas subpastas vazias também são excluídas; revisar a mensagem em inglês."
   },
+  "editor.typeDetail.multiFaceCards": {
+    "review": true,
+    "reason": "A contagem apresenta faces padrão; facesWhen pode gerar mais ou menos cards por item. O português evita prometer uma quantidade fixa; revisar o original e a lógica."
+  },
   "editor.typeDetail.oneCardPerItem": {
     "review": true,
-    "reason": "A tela usa este texto quando há uma face padrão, mesmo se facesWhen gerar vários cards por item; o tipo de oclusão é um exemplo. Revisar a lógica e o texto original."
+    "reason": "O português não promete um card por item: facesWhen pode gerar vários. A tela ainda seleciona a frase pela face padrão; revisar a lógica e o original."
   },
   "editor.typeDetail.checkedBy.script": {
     "review": true,
-    "reason": "A descrição geral do avaliador por script também aparece para oclusão sem rótulo, que usa autoavaliação. Revisar como a tela apresenta essa exceção no original."
+    "reason": "O português menciona a possibilidade de autoavaliação, usada na oclusão sem rótulo. Revisar como a tela apresenta essa exceção no original."
   },
   "sync.storage.nearFullWarning": {
     "review": true,

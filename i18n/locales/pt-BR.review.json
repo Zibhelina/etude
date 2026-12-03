@@ -1,19 +1,11 @@
 {
-  "card.occlusion.boxRemoved": {
-    "review": true,
-    "reason": "Confirmar “área” para a região marcada na oclusão."
-  },
-  "card.occlusion.inputPlaceholder": {
-    "review": true,
-    "reason": "Confirmar “área” como termo consistente para cada caixa de oclusão."
-  },
   "card.match.help": {
     "review": true,
     "reason": "Confirmar se “item” deve ser usado para cada elemento de um par sem confundir com item de estudo."
   },
   "study.action.buryNote": {
     "review": true,
-    "reason": "Confirmar o gênero e a construção “a note” para o conceito de note."
+    "reason": "A forma explicita que a ação afeta os cards da note e que dura até amanhã, mas excede o limite sugerido; conferir no menu móvel e desktop."
   },
   "study.eyebrow.quickCheckTitle": {
     "review": true,
@@ -42,10 +34,6 @@
   "study.embed.summaryFinished": {
     "review": true,
     "reason": "Confirmar se o resumo enviado ao chat deve acompanhar o idioma da interface."
-  },
-  "study.preview.scoreNa": {
-    "review": true,
-    "reason": "Confirmar se “avaliação própria” é clara para self graded no espaço disponível."
   },
   "desktop.page.remoteNotAnsweringDetail": {
     "review": true,
@@ -146,10 +134,6 @@
   "decks.detail.customDueOnly": {
     "review": true,
     "reason": "Conferir se “Só revisões para agora” distingue suficientemente os cards em revisão que já estão prontos para estudar."
-  },
-  "decks.detail.knownAssumedTooltip": {
-    "review": true,
-    "reason": "Verificar no contexto da interface se fica claro que os cards são assumidos como conhecidos até um erro."
   },
   "decks.archive.factDueIfRestored": {
     "review": true,
@@ -838,5 +822,9 @@
   "editor.types.noMatch": {
     "review": true,
     "reason": "Conferir a frase com o link de ação inserido e a busca sem resultados."
+  },
+  "editor.tagInput.placeholder": {
+    "review": true,
+    "reason": "A forma com etiquetas e subetiquetas pode exceder a largura do campo; conferir na interface."
   }
 }

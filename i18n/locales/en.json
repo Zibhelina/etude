@@ -6383,5 +6383,11 @@
   "notes.drag.manyIndicator": {
     "one": "{name} and {n} more",
     "other": "{name} and {n} more"
-  }
+  },
+  "settings.avatar.kind.initial": "Your initial",
+  "settings.avatar.kind.character": "A character",
+  "settings.avatar.kind.emoji": "Emoji",
+  "settings.avatar.kind.photo": "Your photo",
+  "settings.onboarding.privacyUsageTitle": "Help improve Etude: share anonymous usage counts",
+  "settings.onboarding.privacyUsageHint": "Daily counts of which features you use, never your cards. Change it any time in Settings → Privacy."
 }

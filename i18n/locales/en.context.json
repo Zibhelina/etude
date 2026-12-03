@@ -26336,5 +26336,29 @@
       "n": "Formatted count of additional pages",
       "count": "Number of additional pages, selects plural form"
     }
+  },
+  "settings.avatar.kind.initial": {
+    "description": "Fallback label for the selected profile picture in the first-run setup when the person has not entered a name.",
+    "kind": "label"
+  },
+  "settings.avatar.kind.character": {
+    "description": "Fallback label for the selected profile picture in the first-run setup when the person has not entered a name.",
+    "kind": "label"
+  },
+  "settings.avatar.kind.emoji": {
+    "description": "Fallback label for the selected profile picture in the first-run setup when the person has not entered a name.",
+    "kind": "label"
+  },
+  "settings.avatar.kind.photo": {
+    "description": "Fallback label for the selected profile picture in the first-run setup when the person has not entered a name.",
+    "kind": "label"
+  },
+  "settings.onboarding.privacyUsageTitle": {
+    "description": "Checkbox label on the final setup screen for optional anonymous usage counts.",
+    "kind": "sentence"
+  },
+  "settings.onboarding.privacyUsageHint": {
+    "description": "Explanation under the optional usage-count checkbox on the final setup screen.",
+    "kind": "sentence"
   }
 }

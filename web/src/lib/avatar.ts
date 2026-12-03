@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { rememberBanner, type Banner } from "@/lib/banner";
 import { AVATAR_CHARACTERS, AVATAR_EMOJI_BG, type Avatar } from "../../../src/core/avatar.ts";
+import type { TranslateFn } from "../../../src/i18n/core.ts";
 
 export type { Avatar };
 export { AVATAR_EMOJI_BG };
@@ -20,11 +21,11 @@ export const AVATAR_EMOJI = "🦊 🐸 🐱 🐻 🐼 🐨 🦉 🐧 🐢 🐙 �
 export const AVATAR_BGS = ["#3d5fb8", "#24726e", "#6e3f78", "#d8a43a", "#b84a3c", "#3f6b3a", "#e19aa8", "#24304f", "#d97a3a", "#ece3d3"];
 
 /** What a picture is called next to it: the kind. */
-export function avatarLabel(a: Avatar | null | undefined): string {
-  if (!a) return "Your initial";
-  if (a.kind === "char") return "A character";
-  if (a.kind === "emoji") return "Emoji";
-  return "Your photo";
+export function avatarLabel(a: Avatar | null | undefined, t: TranslateFn): string {
+  if (!a) return t("settings.avatar.kind.initial");
+  if (a.kind === "char") return t("settings.avatar.kind.character");
+  if (a.kind === "emoji") return t("settings.avatar.kind.emoji");
+  return t("settings.avatar.kind.photo");
 }
 
 export const sameAvatar = (a: Avatar | null | undefined, b: Avatar | null | undefined) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);

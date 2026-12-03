@@ -25,6 +25,7 @@ import {
   type MessageValue,
 } from "../src/i18n/index.ts";
 import { createDesktopI18n } from "../desktop/i18n.ts";
+import { NATIVE_COPY } from "../web/src/lib/native-copy.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const LOCALES_DIR = join(ROOT, "i18n", "locales");
@@ -176,6 +177,11 @@ describe("i18n catalog integrity", () => {
   }>(RULES_PATH);
 
   const enKeys = Object.keys(en);
+
+  it("keeps first-run privacy copy aligned with the source wording", () => {
+    assert.equal(en["settings.onboarding.privacyUsageTitle"], NATIVE_COPY.privacyOnboarding);
+    assert.equal(en["settings.onboarding.privacyUsageHint"], NATIVE_COPY.privacyOnboardingHint);
+  });
 
   it("preserves the English move notifications for one and multiple Notes pages", () => {
     const tr = createTranslator({ locale: "en", catalog: en });

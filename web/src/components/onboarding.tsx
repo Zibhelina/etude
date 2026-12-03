@@ -44,7 +44,6 @@ import { chatGptSignInHere, inNativeShell, saveApiKey, serverless } from "@/lib/
 import { canShowPurchases, isNativeApp } from "@/lib/platform";
 import { navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
-import { NATIVE_COPY } from "@/lib/native-copy";
 import { AvatarStep } from "@/components/avatar-studio";
 import { AvatarPic } from "@/components/avatar";
 import { avatarLabel, useAvatar, useMyName } from "@/lib/avatar";
@@ -1047,7 +1046,7 @@ function DoneStep({ level, ai, sync, profile, onFinish, shareUsage, onShareUsage
               avatar || name.trim() ? (
                 <>
                   {avatar && <AvatarPic value={avatar} size={22} className="shrink-0" />}
-                  <span className="truncate" data-ob-profile-name>{name.trim() || avatarLabel(avatar)}</span>
+                  <span className="truncate" data-ob-profile-name>{name.trim() || avatarLabel(avatar, tr)}</span>
                 </>
               ) : (
                 tr("settings.onboarding.notSet")
@@ -1062,8 +1061,8 @@ function DoneStep({ level, ai, sync, profile, onFinish, shareUsage, onShareUsage
       <label className="mt-[18px] flex cursor-pointer items-start gap-[11px] text-[13.5px]">
         <input type="checkbox" className="mt-0.5 size-[17px] shrink-0 accent-primary" checked={shareUsage} onChange={(e) => onShareUsage(e.target.checked)} data-testid="share-usage" />
         <span>
-          <span className="block font-semibold">{NATIVE_COPY.privacyOnboarding}</span>
-          <span className="mt-0.5 block text-[12.5px] leading-[1.4] text-muted-foreground">{NATIVE_COPY.privacyOnboardingHint}</span>
+          <span className="block font-semibold">{tr("settings.onboarding.privacyUsageTitle")}</span>
+          <span className="mt-0.5 block text-[12.5px] leading-[1.4] text-muted-foreground">{tr("settings.onboarding.privacyUsageHint")}</span>
         </span>
       </label>
       <p className="mt-[22px] text-[14.5px] font-semibold md:mt-7">{tr("settings.onboarding.start_with_something_ebb347")}</p>

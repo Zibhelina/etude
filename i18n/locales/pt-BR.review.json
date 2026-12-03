@@ -210,5 +210,21 @@
   "stats.state.youngHint": {
     "review": true,
     "reason": "A descrição explicita estabilidade conforme o filtro do código; conferir a clareza para quem usa o app."
+  },
+  "stats.strength.bin.2to6mo": {
+    "review": true,
+    "reason": "A abreviação “m.” precisa ser compreendida como meses na escala; verificar se o gráfico comporta uma forma mais explícita."
+  },
+  "stats.schedulers.cardCount": {
+    "review": true,
+    "reason": "A marcação <n> mais o placeholder excede o maxChars nominal também no inglês; conferir com valores renderizados."
+  },
+  "stats.practice.lastVsFirst": {
+    "review": true,
+    "reason": "Verificar se “últ. / prim.” cabe e fica claro como comparação entre últimas e primeiras rodadas."
+  },
+  "stats.decks.badgeDrill": {
+    "review": true,
+    "reason": "O selo usa “treino” por limite de largura; avaliar consistência com “exercício” nos textos longos."
   }
 }

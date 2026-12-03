@@ -570,5 +570,21 @@
   "notes.editor.callout.kind.note": {
     "review": true,
     "reason": "Confirmar “Observação” para o tipo de destaque, distinto de uma note do Etude Notes."
+  },
+  "notes.editor.card.placeholderCloze": {
+    "review": true,
+    "reason": "O trecho literal {{nonnegative}} foi preservado conforme o contexto da chave; conferir a clareza do exemplo."
+  },
+  "notes.editor.cards.searchPlaceholder": {
+    "review": true,
+    "reason": "A consulta de exemplo foi mantida literalmente para preservar a sintaxe de busca."
+  },
+  "notes.editor.card.removeTitle": {
+    "review": true,
+    "reason": "Conferir que remover o bloco da página mantém o card no deck."
+  },
+  "notes.editor.canvas.missing": {
+    "review": true,
+    "reason": "Conferir a distinção entre canvas arquivado e excluído na visualização incorporada."
   }
 }

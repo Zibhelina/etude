@@ -489,19 +489,11 @@
   },
   "notes.toast.movedOneToDiskFiles": {
     "review": true,
-    "reason": "A variante também é usada quando uma pasta vazia não gera arquivos; o português fala em conteúdo movido. Revisar o original e a seleção da mensagem."
+    "reason": "A variante também é usada quando uma pasta vazia não gera arquivos; isso foi conferido no desktop. O português fala em conteúdo movido; revisar o original e a seleção da mensagem."
   },
   "notes.toast.movedManyToDiskFiles": {
     "review": true,
-    "reason": "A variante também é usada quando uma pasta vazia não gera arquivos; o português fala em conteúdo movido. Revisar o original e a seleção da mensagem."
-  },
-  "notes.toast.movedOneToDiskOneFile": {
-    "review": true,
-    "reason": "As notes originais ficam arquivadas após a movimentação; o português evita gênero ambíguo e usa o nome da seção “Arquivados”. Conferir o diálogo no app."
-  },
-  "notes.toast.movedToNotebook": {
-    "review": true,
-    "reason": "Os arquivos ou pastas originais vão para a lixeira da pasta; o português usa “originais”. Conferir o diálogo no app."
+    "reason": "A variante foi conferida com duas páginas no desktop, mas também pode ser usada quando pastas vazias não geram arquivos. O português fala em conteúdo movido; revisar o original e a seleção da mensagem."
   },
   "editor.aiEdit.description": {
     "review": true,

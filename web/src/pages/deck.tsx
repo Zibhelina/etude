@@ -887,7 +887,7 @@ function DangerZone({ deck, decks, hasChildren, onMoved }: { deck: DeckFull; dec
           stackAside
           title={deck.archived ? t("decks.detail.unarchiveTitle") : t("decks.detail.archiveTitle")}
           description={deck.archived ? t("decks.detail.unarchiveBody") : t("decks.detail.archiveBody")}
-          aside={<Button variant="outline" size="sm" className="gap-1.5" disabled={deckActions.busy} onClick={() => deckActions.archive(deck.name, !deck.archived)}>{deck.archived ? <ArchiveRestore className="size-4" /> : <Archive className="size-4" />}{deck.archived ? t("decks.common.restore") : t("decks.common.archive")}</Button>}
+          aside={<Button variant="outline" size="sm" className="gap-1.5" disabled={deckActions.busy} onClick={() => deckActions.archive(deck.name, !deck.archived)}>{deck.archived ? <ArchiveRestore className="size-4" /> : <Archive className="size-4" />}{deck.archived ? t("decks.common.restore") : t("decks.common.archiveAction")}</Button>}
         />
         <Block
           stackAside

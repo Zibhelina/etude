@@ -63,10 +63,6 @@
     "review": true,
     "reason": "Conferir concordância e sentido com os rótulos dinâmicos usados nos carrosséis."
   },
-  "decks.common.archive": {
-    "review": true,
-    "reason": "Confirmar “Arquivados” para a seção de decks arquivados."
-  },
   "decks.common.countNew": {
     "review": true,
     "reason": "O rótulo usa “Novos: {n}” para evitar concordância incorreta sem uma chave plural."
@@ -109,7 +105,7 @@
   },
   "decks.detail.exportPackBody": {
     "review": true,
-    "reason": "Confirmar se “notes de etiquetas” descreve naturalmente as informações exportadas com as etiquetas."
+    "reason": "O pacote contém notes de etiquetas usadas e exclui items de decks pagos do Market. O português informa essa exceção; revisar o original."
   },
   "decks.detail.customDueOnly": {
     "review": true,

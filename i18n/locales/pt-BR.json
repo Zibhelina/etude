@@ -1110,7 +1110,7 @@
   "decks.detail.topLevelClashTitle": "Já existe um {name} no nível principal",
   "decks.detail.exportSection": "Exportar",
   "decks.detail.exportPackTitle": "Exportar como pacote",
-  "decks.detail.exportPackBody": "Um pacote JSON com items, subdecks, predefinições, notes de etiquetas e tipos de card personalizados. O histórico de revisões fica aqui.",
+  "decks.detail.exportPackBody": "Um pacote JSON com items exportáveis, subdecks, predefinições, notes de etiquetas e tipos de card personalizados. Items de decks pagos do Market ficam de fora. O histórico de revisões fica aqui.",
   "decks.detail.download": "Baixar",
   "decks.detail.dangerZone": "Zona de perigo",
   "decks.detail.archiveTitle": "Mover para o arquivo",

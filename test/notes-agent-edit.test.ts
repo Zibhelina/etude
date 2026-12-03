@@ -110,6 +110,11 @@ test("notes-edit: etude mcp answers over stdio and edits notes", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "etude-mcp-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const db = join(dir, "c.db");
+  const seeded = await Etude.open(db, { home: dir });
+  const shape = addElement(emptyScene(), "rectangle", {});
+  shape.scene.elements[0].id = "-leading-dash";
+  seeded.notes.create({ title: "-Board", kind: "canvas", scene: shape.scene });
+  seeded.close();
   const child = spawn(process.execPath, [CLI, "--db", db, "mcp"], { stdio: ["pipe", "pipe", "inherit"] });
   t.after(() => child.kill());
   let buf = "";
@@ -138,6 +143,16 @@ test("notes-edit: etude mcp answers over stdio and edits notes", async (t) => {
   child.stdin.write(JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) + "\n");
   const names = (await rpc("tools/list")).result.tools.map((x: any) => x.name);
   assert.deepEqual(names, ["notes_tree", "notes_search", "notes_read", "notes_create", "notes_append", "notes_patch", "notes_block", "notes_canvas", "notes_kanban", "notes_edit", "notes_organize", "notes_view", "etude_help", "etude_run"]);
+
+  const listed = await tool("notes_canvas", { canvas: "-Board" });
+  assert.equal(listed.isError, false, JSON.stringify(listed));
+  const edited = await tool("notes_canvas", { canvas: "-Board", action: "edit", element: "-leading-dash", dy: 100 });
+  assert.equal(edited.isError, false, JSON.stringify(edited));
+  const addedDash = await tool("notes_canvas", { canvas: "-Board", action: "add", type: "rectangle", text: "Second" });
+  assert.equal(addedDash.isError, false, JSON.stringify(addedDash));
+  const second = JSON.parse(addedDash.content[0].text).id;
+  const deleted = await tool("notes_canvas", { canvas: "-Board", action: "delete", elements: ["-leading-dash", second] });
+  assert.equal(deleted.isError, false, JSON.stringify(deleted));
 
   assert.equal((await tool("notes_create", { title: "Main", kind: "folder" })).isError, false);
   const made = await tool("notes_create", { title: "Lab 2", parent: "Main", markdown: "- [ ] traces\n- [ ] Q1–Q9" });

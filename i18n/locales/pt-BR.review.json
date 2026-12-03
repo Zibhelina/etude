@@ -654,5 +654,21 @@
   "notes.toast.pageConflict": {
     "review": true,
     "reason": "Conferir a descrição da preservação das versões em conflito de página."
+  },
+  "notes.local.syncTooBig": {
+    "review": true,
+    "reason": "Conferir o aviso de arquivos acima de 100 MB que permanecem apenas neste computador."
+  },
+  "notes.share.leftToast": {
+    "review": true,
+    "reason": "Conferir o aviso de que a cópia se torna uma note privada ao sair do compartilhamento."
+  },
+  "notes.toast.fileConflictBoth": {
+    "review": true,
+    "reason": "Conferir o aviso de preservação das duas versões em conflito no disco."
+  },
+  "notes.tutorial.addedDesc": {
+    "review": true,
+    "reason": "O nome e o caminho Notes::Notes showcase foram preservados literalmente; conferir no tutorial."
   }
 }

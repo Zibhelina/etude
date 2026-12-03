@@ -226,5 +226,17 @@
   "stats.decks.badgeDrill": {
     "review": true,
     "reason": "O selo usa “treino” por limite de largura; avaliar consistência com “exercício” nos textos longos."
+  },
+  "stats.activity.pagesFilesShort": {
+    "review": true,
+    "reason": "Conferir se a abreviação “pág.” é clara no indicador compacto de páginas e arquivos usados."
+  },
+  "stats.activity.pagesFilesUsed": {
+    "review": true,
+    "reason": "O rótulo curto omite “usados”; conferir se o contexto do indicador deixa claro que são páginas e arquivos usados."
+  },
+  "stats.activity.typingEmpty": {
+    "review": true,
+    "reason": "Conferir o plural de Canvas e o nome do painel de perguntas na interface."
   }
 }

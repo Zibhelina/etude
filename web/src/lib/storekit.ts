@@ -11,6 +11,7 @@
 // it only once the server gave a definite answer. Renewals and late approvals arrive through the
 // `transaction` event and the unfinished list, and go the same way.
 import { account, AccountApiError, type AiWallet, type CreditPackId, type Offering } from "./account";
+import { fmtNumber, t } from "./i18n";
 import { isAndroidApp, isIOSApp } from "./platform";
 import { storeCreditPacks } from "./billing-ui";
 
@@ -70,7 +71,7 @@ export const canBuyInApp = () => !!storeKit();
 
 /** Whose store this app sells through, and the entitlement `source` that purchase gives. */
 export const storeSource = (): "apple" | "google" | null => (!storeKit() ? null : isAndroidApp() ? "google" : "apple");
-export const storeName = () => (storeSource() === "google" ? "Google Play" : "the App Store");
+export const storeName = () => (storeSource() === "google" ? "Google Play" : t("sync.storekit.theAppStore"));
 
 /** The plan ids this app can sell, from what the Sync server offers ([] when it takes none from this store). */
 export function inAppProductIds(o: Offering | null | undefined): string[] {
@@ -142,7 +143,7 @@ export async function submitTransaction(t: StoreTransaction): Promise<AppleResul
 async function purchase(productId: string, only?: "apple"): Promise<{ status: "purchased"; t: StoreTransaction } | Unpaid> {
   const p = storeKit();
   const src = storeSource();
-  if (!p || !src || (only && src !== only)) throw new Error("In-app purchases aren't available here.");
+  if (!p || !src || (only && src !== only)) throw new Error(t(only ? "sync.storekit.appStoreUnavailable" : "sync.storekit.inAppUnavailable"));
   const appAccountToken = src === "google" ? (await account.googleInfo()).obfuscatedAccountId : (await account.appleInfo()).appAccountToken;
   const r = await p.purchase({ productId, appAccountToken });
   if (r.status !== "purchased" || !r.jws) return { status: (r.status as Unpaid["status"]) ?? "unknown" };
@@ -186,13 +187,13 @@ export async function buyDeck(productId: string): Promise<{ status: "purchased";
 /** Restore Purchases: the App Store's current subscriptions and decks for this Apple ID, sent to the Sync server. */
 export async function restore(): Promise<{ cancelled: boolean; found: number; active: boolean; errors: string[] }> {
   const p = storeKit();
-  if (!p) throw new Error("App Store purchases aren't available here.");
+  if (!p) throw new Error(t("sync.storekit.appStoreUnavailable"));
   const r = await p.restore();
   let active = false;
   const errors: string[] = [];
-  for (const t of r.transactions) {
+  for (const tx of r.transactions) {
     try {
-      active = !!(await submitTransaction(t)).sync?.active || active;
+      active = !!(await submitTransaction(tx)).sync?.active || active;
     } catch (e) {
       errors.push((e as Error).message);
     }
@@ -219,5 +220,8 @@ export function startStoreKit() {
 /** { unit: "year", value: 1 } → "year", { unit: "month", value: 3 } → "3 months". */
 export function periodLabel(p?: StoreProduct["period"]): string {
   if (!p) return "";
-  return p.value === 1 ? p.unit : `${p.value} ${p.unit}s`;
+  if (p.unit === "day" || p.unit === "week" || p.unit === "month" || p.unit === "year") {
+    return t(`sync.storekit.period.${p.unit}`, { count: p.value, n: fmtNumber(p.value) });
+  }
+  return p.value === 1 ? p.unit : `${fmtNumber(p.value)} ${p.unit}`;
 }

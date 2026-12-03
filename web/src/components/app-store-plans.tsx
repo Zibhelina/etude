@@ -8,7 +8,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Check, Loader2, X } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { toast } from "sonner";
-import { fmtNumber } from "@/lib/i18n";
+import { fmtNumber, useI18n } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { storePlan } from "@/lib/billing-ui";
@@ -22,32 +22,13 @@ export const PRIVACY_URL = "https://etude.study/privacy";
 /** Etude's pink (the ε in the icon), for the buttons that sell: the same in every theme. */
 export const BRAND_BUTTON = "bg-[#f472b6] text-[#1b1b1a] shadow-[0_2px_0_color-mix(in_oklab,#f472b6_70%,black)] hover:bg-[#f472b6] hover:brightness-105 active:translate-y-px";
 
-/** The words that change between the two stores. */
-function storeWords() {
-  if (storeSource() === "google")
-    return {
-      store: "Google Play",
-      account: "Google Play account",
-      manage: "Manage or cancel it anytime in the Play Store: Payments & subscriptions → Subscriptions.",
-      none: "No Etude Sync subscription on this Google account.",
-      ended: "The Google Play subscription on this Google account has ended.",
-    };
-  return {
-    store: "The App Store",
-    account: "Apple Account",
-    manage: "Manage or cancel it anytime in your Apple Account settings.",
-    none: "No Etude Sync subscription on this Apple Account.",
-    ended: "The App Store subscription on this Apple Account has ended.",
-  };
-}
-
 /** One Sync tier as the plans page shows it; prices come from the store. */
 export interface PlanTier { id: SyncTier; name: string; quotaLabel: string; monthlyCredits: number }
 
-const TIER_COPY: Record<SyncTier, { tag: string; features: string[] }> = {
-  basic: { tag: "For everyday decks", features: ["Every device in step, end-to-end encrypted", "AI grading, feedback and Ask Etude"] },
-  plus: { tag: "For decks full of audio and images", features: ["Everything in Basic", "Room for language audio, photos and 3D models"] },
-  max: { tag: "For big libraries and heavy AI use", features: ["Everything in Plus", "The most storage and AI credits"] },
+const TIER_COPY_KEYS: Record<SyncTier, { tag: string; features: [string, string] }> = {
+  basic: { tag: "sync.plans.tier.basic.tag", features: ["sync.plans.tier.basic.feature1", "sync.plans.tier.basic.feature2"] },
+  plus: { tag: "sync.plans.tier.plus.tag", features: ["sync.plans.tier.plus.feature1", "sync.plans.tier.plus.feature2"] },
+  max: { tag: "sync.plans.tier.max.tag", features: ["sync.plans.tier.max.feature1", "sync.plans.tier.max.feature2"] },
 };
 
 /** Which tier and billing period a store product sells, from the server's map for this store. */
@@ -67,7 +48,8 @@ export function SyncPlansPage({ open, onOpenChange, offering, tiers, current, su
   suggested: SyncTier;
   onActive(): void | Promise<void>;
 }) {
-  const w = storeWords();
+  const { t } = useI18n();
+  const isGoogle = storeSource() === "google";
   const ids = inAppProductIds(offering);
   const [products, setProducts] = useState<StoreProduct[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -101,12 +83,13 @@ export function SyncPlansPage({ open, onOpenChange, offering, tiers, current, su
   }, [open, ids.join(",")]);
 
   const cards = tiers
-    .map((t) => {
+    .map((tier) => {
       const product = products?.find((p) => {
         const pl = productPlan(offering, p.id);
-        return pl.tier === t.id && pl.interval === period;
+        return pl.tier === tier.id && pl.interval === period;
       });
-      return { ...t, product, ...TIER_COPY[t.id] };
+      const copy = TIER_COPY_KEYS[tier.id];
+      return { ...tier, product, tag: t(copy.tag), features: copy.features.map((k) => t(k)) };
     })
     .filter((c) => !!c.product);
   const sel = cards[Math.min(idx, cards.length - 1)];
@@ -139,11 +122,11 @@ export function SyncPlansPage({ open, onOpenChange, offering, tiers, current, su
       const r = await buy(sel.product.id);
       if (r.status === "purchased") {
         if (r.sync?.active) {
-          toast.success(current ? `You're on ${sel.name} now` : "Etude Sync is on");
+          toast.success(current ? t("sync.plans.toast.switched", { name: sel.name }) : t("sync.plans.toast.active"));
           onOpenChange(false);
           await onActive();
-        } else setError(`${w.store} took the purchase, but Sync isn't on yet. Try Restore in a moment.`);
-      } else if (r.status === "pending") setError("The purchase is waiting for approval. Sync turns on once it's approved.");
+        } else setError(t(isGoogle ? "sync.plans.error.notActiveYetGoogle" : "sync.plans.error.notActiveYetApple"));
+      } else if (r.status === "pending") setError(t("sync.plans.error.pending"));
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -158,11 +141,11 @@ export function SyncPlansPage({ open, onOpenChange, offering, tiers, current, su
       const r = await restore();
       if (r.cancelled) return;
       if (r.active) {
-        toast.success("Etude Sync is on");
+        toast.success(t("sync.plans.toast.active"));
         onOpenChange(false);
         await onActive();
       } else if (r.errors.length) setError(r.errors[0]);
-      else setError(r.found ? w.ended : w.none);
+      else setError(t(r.found ? (isGoogle ? "sync.plans.restore.endedGoogle" : "sync.plans.restore.endedApple") : (isGoogle ? "sync.plans.restore.noneGoogle" : "sync.plans.restore.noneApple")));
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -170,7 +153,13 @@ export function SyncPlansPage({ open, onOpenChange, offering, tiers, current, su
     }
   };
 
-  const cta = !sel ? "Subscribe" : isCurrent ? `You're on ${sel.name}` : viaStoreSettings ? `Switch to ${sel.name} in Google Play` : `Get ${sel.name} · ${sel.product!.displayPrice}${period === "yearly" ? " a year" : " a month"}`;
+  const cta = !sel
+    ? t("sync.plans.cta.subscribe")
+    : isCurrent
+      ? t("sync.plans.cta.current", { name: sel.name })
+      : viaStoreSettings
+        ? t("sync.plans.cta.switchGooglePlay", { name: sel.name })
+        : t(period === "yearly" ? "sync.plans.cta.getYearly" : "sync.plans.cta.getMonthly", { name: sel.name, price: sel.product!.displayPrice });
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
@@ -179,22 +168,22 @@ export function SyncPlansPage({ open, onOpenChange, offering, tiers, current, su
           className="fixed inset-0 z-50 flex flex-col overflow-y-auto overscroll-contain bg-background pt-[calc(env(safe-area-inset-top)+12px)] pb-[calc(env(safe-area-inset-bottom)+20px)] text-foreground outline-none data-[state=open]:animate-in data-[state=open]:slide-in-from-bottom data-[state=closed]:animate-out data-[state=closed]:slide-out-to-bottom"
         >
           <div className="flex items-center justify-between px-5">
-            <DialogPrimitive.Close className="flex size-11 items-center justify-center rounded-full border bg-card text-foreground" aria-label="Close">
+            <DialogPrimitive.Close className="flex size-11 items-center justify-center rounded-full border bg-card text-foreground" aria-label={t("sync.plans.closeAria")}>
               <X className="size-[18px]" />
             </DialogPrimitive.Close>
             <button type="button" className="text-sm text-muted-foreground disabled:opacity-50" disabled={!!busy} onClick={() => void doRestore()} data-restore>
-              {busy === "restore" ? "Restoring…" : "Restore Purchases"}
+              {busy === "restore" ? t("sync.plans.restoring") : t("sync.plans.restorePurchases")}
             </button>
           </div>
 
           <div className="flex flex-col gap-1.5 px-5 pt-3 text-center">
-            <DialogPrimitive.Title className="score-serif score-display text-[34px] leading-[1.1]">Get more out of Etude</DialogPrimitive.Title>
+            <DialogPrimitive.Title className="score-serif score-display text-[34px] leading-[1.1]">{t("sync.plans.title")}</DialogPrimitive.Title>
             <DialogPrimitive.Description className="text-[15px] text-muted-foreground">
-              {current ? "Swipe to compare. You can change any time." : "Encrypted sync on every device, plus monthly AI credits."}
+              {current ? t("sync.plans.descriptionChange") : t("sync.plans.descriptionNew")}
             </DialogPrimitive.Description>
           </div>
 
-          <div role="radiogroup" aria-label="Billing period" className="mt-4 flex self-center rounded-full border bg-card p-1">
+          <div role="radiogroup" aria-label={t("sync.plans.billingPeriodAria")} className="mt-4 flex self-center rounded-full border bg-card p-1">
             {(["monthly", "yearly"] as const).map((i) => (
               <button
                 key={i}
@@ -205,18 +194,18 @@ export function SyncPlansPage({ open, onOpenChange, offering, tiers, current, su
                 onClick={() => setPeriod(i)}
                 className={cn("h-10 rounded-full px-4 text-sm font-medium", period === i ? "bg-foreground text-background" : "text-muted-foreground")}
               >
-                {i === "yearly" ? "Yearly" : "Monthly"}
+                {i === "yearly" ? t("sync.plans.period.yearly") : t("sync.plans.period.monthly")}
               </button>
             ))}
           </div>
 
           {products === null && !loadError && (
             <div className="flex flex-1 items-center justify-center gap-2 text-sm text-muted-foreground">
-              <Loader2 className="size-4 animate-spin" /> Loading plans…
+              <Loader2 className="size-4 animate-spin" /> {t("sync.plans.loading")}
             </div>
           )}
           {loadError && <p className={cn("px-5 pt-6 text-center text-sm", unavailable ? "text-muted-foreground" : "text-destructive")} data-plans-unavailable={unavailable || undefined}>{loadError}</p>}
-          {products && !cards.length && <p className="px-5 pt-6 text-center text-sm text-muted-foreground" data-plans-empty>{w.store} didn't return any plans. Try again later.</p>}
+          {products && !cards.length && <p className="px-5 pt-6 text-center text-sm text-muted-foreground" data-plans-empty>{t(isGoogle ? "sync.plans.emptyGoogle" : "sync.plans.emptyApple")}</p>}
 
           {!!cards.length && (
             <>
@@ -241,24 +230,24 @@ export function SyncPlansPage({ open, onOpenChange, offering, tiers, current, su
                       {c.id === current && (
                         <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-[13px]">
                           <span className="size-[7px] rounded-full bg-[#f472b6]" />
-                          Your plan
+                          {t("sync.plans.yourPlan")}
                         </span>
                       )}
                     </div>
                     <p className="min-h-10 text-sm font-medium text-muted-foreground">{c.tag}</p>
                     <div className="mt-1.5 flex items-baseline gap-1.5">
                       <span className="whitespace-nowrap text-[30px] font-semibold tracking-tight tabular-nums">{c.product!.displayPrice}</span>
-                      <span className="text-[15px] text-muted-foreground">{period === "yearly" ? "/ year" : "/ month"}</span>
+                      <span className="text-[15px] text-muted-foreground">{period === "yearly" ? t("sync.plans.perYear") : t("sync.plans.perMonth")}</span>
                     </div>
-                    <span className="text-[13px] text-muted-foreground">{period === "yearly" ? "Billed once a year" : "Billed every month"}</span>
+                    <span className="text-[13px] text-muted-foreground">{period === "yearly" ? t("sync.plans.billedYearly") : t("sync.plans.billedMonthly")}</span>
                     <div className="mt-4 grid grid-cols-2 gap-2.5 border-t pt-4">
                       <div className="flex flex-col">
                         <span className="score-serif whitespace-nowrap text-[30px] leading-[1.1]">{c.quotaLabel}</span>
-                        <span className="text-[13px] text-muted-foreground">encrypted storage</span>
+                        <span className="text-[13px] text-muted-foreground">{t("sync.plans.encryptedStorage")}</span>
                       </div>
                       <div className="flex flex-col">
                         <span className="score-serif whitespace-nowrap text-[30px] leading-[1.1]">{fmtNumber(c.monthlyCredits)}</span>
-                        <span className="text-[13px] text-muted-foreground">AI credits a month</span>
+                        <span className="text-[13px] text-muted-foreground">{t("sync.plans.aiCreditsPerMonth")}</span>
                       </div>
                     </div>
                     <ul className="mt-4 flex flex-col gap-2 text-sm">
@@ -275,7 +264,7 @@ export function SyncPlansPage({ open, onOpenChange, offering, tiers, current, su
 
               <div className="mt-3 flex justify-center gap-1">
                 {cards.map((c, i) => (
-                  <button key={c.id} type="button" aria-label={`Show ${c.name}`} onClick={() => go(i)} className="flex h-6 w-7 items-center justify-center" data-tier-dot={c.id}>
+                  <button key={c.id} type="button" aria-label={t("sync.plans.showTierAria", { name: c.name })} onClick={() => go(i)} className="flex h-6 w-7 items-center justify-center" data-tier-dot={c.id}>
                     <span className={cn("block h-2 rounded-full transition-[width]", i === idx ? "w-[22px] bg-[#f472b6]" : "w-2 bg-foreground/25")} />
                   </button>
                 ))}
@@ -295,15 +284,15 @@ export function SyncPlansPage({ open, onOpenChange, offering, tiers, current, su
               {cta}
             </Button>
             <p className="text-center text-[13px] text-muted-foreground">
-              {isCurrent ? "Swipe for more storage and AI credits." : `Renews automatically. Cancel anytime in your ${w.account}.`}
+              {isCurrent ? t("sync.plans.swipeMore") : t(isGoogle ? "sync.plans.renewsNoteGoogle" : "sync.plans.renewsNoteApple")}
             </p>
             <div className="flex justify-center gap-5 pt-1 text-[13px]">
-              <button type="button" className="text-muted-foreground underline-offset-4 hover:underline" onClick={() => openOutside(TERMS_URL)}>Terms of Use</button>
-              <button type="button" className="text-muted-foreground underline-offset-4 hover:underline" onClick={() => openOutside(PRIVACY_URL)}>Privacy Policy</button>
+              <button type="button" className="text-muted-foreground underline-offset-4 hover:underline" onClick={() => openOutside(TERMS_URL)}>{t("sync.plans.termsOfUse")}</button>
+              <button type="button" className="text-muted-foreground underline-offset-4 hover:underline" onClick={() => openOutside(PRIVACY_URL)}>{t("sync.plans.privacyPolicy")}</button>
             </div>
             <p className="pt-2 text-[12px] leading-relaxed text-muted-foreground" data-subscription-terms>
-              {sel?.product ? `${sel.name}: ${sel.product.displayPrice} every ${periodLabel(sel.product.period)}. ` : ""}
-              Payment is charged to your {w.account} when you confirm the purchase. The subscription renews automatically at the same price unless you cancel it at least 24 hours before the end of the current period, and the renewal is charged within the 24 hours before the period ends. {w.manage} Sync is linked to the Etude account you're signed in to and works on all your devices.
+              {sel?.product ? `${t("sync.plans.termsPricePrefix", { name: sel.name, price: sel.product.displayPrice, period: periodLabel(sel.product.period) })} ` : ""}
+              {t(isGoogle ? "sync.plans.termsBodyGoogle" : "sync.plans.termsBodyApple")}
             </p>
           </div>
         </DialogPrimitive.Content>
@@ -314,11 +303,12 @@ export function SyncPlansPage({ open, onOpenChange, offering, tiers, current, su
 
 /** For an account whose Sync came from the App Store: the system's subscription sheet, and Restore Purchases. */
 export function AppStoreManage({ onChanged }: { onChanged(): void | Promise<void> }) {
+  const { t } = useI18n();
   const [busy, setBusy] = useState(false);
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Button variant="outline" size="sm" className="h-10" onClick={() => void manageSubscriptions()?.catch((e: Error) => toast.error("Couldn't open subscriptions", { description: e.message }))}>
-        Manage subscription
+      <Button variant="outline" size="sm" className="h-10" onClick={() => void manageSubscriptions()?.catch((e: Error) => toast.error(t("sync.plans.error.openSubscriptions"), { description: e.message }))}>
+        {t("sync.plans.manageSubscription")}
       </Button>
       <Button
         variant="ghost"
@@ -331,13 +321,13 @@ export function AppStoreManage({ onChanged }: { onChanged(): void | Promise<void
             const r = await restore();
             if (!r.cancelled) await onChanged();
           } catch (e) {
-            toast.error("Couldn't restore", { description: (e as Error).message });
+            toast.error(t("sync.plans.error.restore"), { description: (e as Error).message });
           } finally {
             setBusy(false);
           }
         }}
       >
-        {busy && <Loader2 className="size-4 animate-spin" />} Restore Purchases
+        {busy && <Loader2 className="size-4 animate-spin" />} {t("sync.plans.restorePurchases")}
       </Button>
     </div>
   );
@@ -348,12 +338,13 @@ export function AppStoreManage({ onChanged }: { onChanged(): void | Promise<void
  * a "Buy AI credits" button that opens a sheet with one row per pack.
  */
 export function AppStoreCreditPacks({ packs, onBought }: { packs: { productId: string; pack: CreditPackId }[]; onBought(): void | Promise<void> }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [products, setProducts] = useState<StoreProduct[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const w = storeWords();
+  const isGoogle = storeSource() === "google";
 
   useEffect(() => {
     if (!open) return;
@@ -378,11 +369,11 @@ export function AppStoreCreditPacks({ packs, onBought }: { packs: { productId: s
     try {
       const r = await buyCreditPack(productId);
       if (r.status === "purchased") {
-        toast.success(r.credits ? `Added ${fmtNumber(r.credits)} AI credits` : "Credits added");
+        toast.success(r.credits ? t("sync.plans.credits.toastAddedCount", { count: r.credits, n: fmtNumber(r.credits) }) : t("sync.plans.credits.toastAdded"));
         setOpen(false);
         await onBought();
       } else if (r.status === "pending") {
-        setError("The purchase is waiting for approval. Credits are added once it's approved.");
+        setError(t("sync.plans.credits.errorPending"));
       }
     } catch (e) {
       setError((e as Error).message);
@@ -398,7 +389,7 @@ export function AppStoreCreditPacks({ packs, onBought }: { packs: { productId: s
     <>
       <div>
         <Button size="sm" className={cn("phone:h-10 h-8", BRAND_BUTTON)} onClick={() => setOpen(true)} data-buy-credits>
-          Buy AI credits
+          {t("sync.plans.credits.buyButton")}
         </Button>
       </div>
       <DialogPrimitive.Root open={open} onOpenChange={setOpen}>
@@ -407,24 +398,24 @@ export function AppStoreCreditPacks({ packs, onBought }: { packs: { productId: s
             data-credit-packs
             className="fixed inset-0 z-50 flex flex-col overflow-y-auto overscroll-contain bg-background px-5 pt-[calc(env(safe-area-inset-top)+12px)] pb-[calc(env(safe-area-inset-bottom)+20px)] text-foreground outline-none data-[state=open]:animate-in data-[state=open]:slide-in-from-bottom data-[state=closed]:animate-out data-[state=closed]:slide-out-to-bottom"
           >
-            <DialogPrimitive.Close className="flex size-11 items-center justify-center self-start rounded-full border bg-card" aria-label="Close">
+            <DialogPrimitive.Close className="flex size-11 items-center justify-center self-start rounded-full border bg-card" aria-label={t("sync.plans.closeAria")}>
               <X className="size-[18px]" />
             </DialogPrimitive.Close>
             <div className="flex flex-col gap-1.5 pt-3 text-center">
-              <DialogPrimitive.Title className="score-serif score-display text-[34px] leading-[1.1]">More AI credits</DialogPrimitive.Title>
+              <DialogPrimitive.Title className="score-serif score-display text-[34px] leading-[1.1]">{t("sync.plans.credits.title")}</DialogPrimitive.Title>
               <DialogPrimitive.Description className="text-[15px] text-muted-foreground">
-                For when the month's credits run out. Prepaid credits never expire.
+                {t("sync.plans.credits.description")}
               </DialogPrimitive.Description>
             </div>
 
             <div className="mx-auto mt-6 flex w-full max-w-md flex-col gap-3">
               {products === null && !loadError && (
                 <div className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground">
-                  <Loader2 className="size-4 animate-spin" /> Loading credit packs…
+                  <Loader2 className="size-4 animate-spin" /> {t("sync.plans.credits.loading")}
                 </div>
               )}
               {loadError && <p className="py-6 text-center text-sm text-muted-foreground">{loadError}</p>}
-              {products && !rows.length && <p className="py-6 text-center text-sm text-muted-foreground">{w.store} didn't return any credit packs. Try again later.</p>}
+              {products && !rows.length && <p className="py-6 text-center text-sm text-muted-foreground">{t(isGoogle ? "sync.plans.credits.emptyGoogle" : "sync.plans.credits.emptyApple")}</p>}
               {rows.map((p) => (
                 <button
                   key={p.id}
@@ -436,7 +427,7 @@ export function AppStoreCreditPacks({ packs, onBought }: { packs: { productId: s
                 >
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="score-serif text-[30px] leading-[1.1] tabular-nums">{size(p.id) ? fmtNumber(size(p.id)) : p.displayName}</span>
-                    <span className="text-[13px] text-muted-foreground">AI credits, one-time</span>
+                    <span className="text-[13px] text-muted-foreground">{t("sync.plans.credits.oneTimeLabel")}</span>
                   </span>
                   <span className={cn("inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-[15px] font-semibold tabular-nums", BRAND_BUTTON)}>
                     {busy === p.id && <Loader2 className="size-4 animate-spin" />}
@@ -448,11 +439,11 @@ export function AppStoreCreditPacks({ packs, onBought }: { packs: { productId: s
             </div>
 
             <div className="mx-auto mt-auto flex w-full max-w-md flex-col gap-2 pt-8 text-center text-[13px] text-muted-foreground">
-              <p>Credits pay for AI grading of open answers and drawings, feedback and Ask Etude. Etude spends your monthly credits first, then these.</p>
-              <p>A one-time purchase charged to your {w.account}. It doesn't renew.</p>
+              <p>{t("sync.plans.credits.usageNote")}</p>
+              <p>{t(isGoogle ? "sync.plans.credits.chargeNoteGoogle" : "sync.plans.credits.chargeNoteApple")}</p>
               <div className="flex justify-center gap-5 pt-1">
-                <button type="button" className="underline-offset-4 hover:underline" onClick={() => openOutside(TERMS_URL)}>Terms of Use</button>
-                <button type="button" className="underline-offset-4 hover:underline" onClick={() => openOutside(PRIVACY_URL)}>Privacy Policy</button>
+                <button type="button" className="underline-offset-4 hover:underline" onClick={() => openOutside(TERMS_URL)}>{t("sync.plans.termsOfUse")}</button>
+                <button type="button" className="underline-offset-4 hover:underline" onClick={() => openOutside(PRIVACY_URL)}>{t("sync.plans.privacyPolicy")}</button>
               </div>
             </div>
           </DialogPrimitive.Content>

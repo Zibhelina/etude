@@ -1,7 +1,7 @@
 // Client for /api/account/*: the Etude account, Sync plan, purchased decks and selling.
 import { jsonFetch } from "./http";
 import { desktopApp, isNativeApp, storeSafeMessage } from "./platform";
-import { fmtCurrency } from "./i18n";
+import { fmtCurrency, fmtNumber, t, translateApiError } from "./i18n";
 
 export class AccountApiError extends Error {
   status: number;
@@ -17,9 +17,10 @@ export class AccountApiError extends Error {
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   const { res, data } = await jsonFetch<any>(method, path, body);
   if (!res.ok) {
-    const message = typeof data?.error === "string" ? data.error : data?.error?.message ?? (res.statusText || "The request failed.");
+    const message = typeof data?.error === "string" ? data.error : data?.error?.message ?? (res.statusText || t("sync.error.requestFailed"));
     const code = data?.code ?? data?.error?.code;
-    throw new AccountApiError(storeSafeMessage(message, code), res.status, typeof code === "string" ? code : undefined);
+    const codeStr = typeof code === "string" ? code : undefined;
+    throw new AccountApiError(translateApiError(storeSafeMessage(message, codeStr), codeStr), res.status, codeStr);
   }
   return data as T;
 }
@@ -286,7 +287,12 @@ export const account = {
 };
 
 export const money = (cents: number, currency = "usd") => fmtCurrency(cents / 100, currency);
-export const bytes = (b: number) => (b < 1024 ** 2 ? `${Math.max(0, Math.round(b / 1024))} KB` : b < 1024 ** 3 ? `${(b / 1024 ** 2).toFixed(1)} MB` : `${(b / 1024 ** 3).toFixed(2)} GB`);
+export const bytes = (b: number) =>
+  b < 1024 ** 2
+    ? t("sync.size.kb", { value: fmtNumber(Math.max(0, Math.round(b / 1024))) })
+    : b < 1024 ** 3
+      ? t("sync.size.mb", { value: fmtNumber(b / 1024 ** 2, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })
+      : t("sync.size.gb", { value: fmtNumber(b / 1024 ** 3, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) });
 
 /** Opens a page outside Etude (checkout, billing, Stripe onboarding) in the browser. */
 export function openOutside(url: string) {
@@ -354,7 +360,7 @@ export async function createPasskey(options: any) {
     excludeCredentials: (options.excludeCredentials ?? []).map((c: any) => ({ ...c, id: b64uToBuf(c.id) })),
   };
   const cred = (await navigator.credentials.create({ publicKey })) as PublicKeyCredential | null;
-  if (!cred) throw new Error("No passkey was created.");
+  if (!cred) throw new Error(t("sync.account.passkeys.noneCreated"));
   const r = cred.response as AuthenticatorAttestationResponse;
   return {
     id: cred.id,
@@ -372,7 +378,7 @@ export async function getPasskey(options: any) {
     allowCredentials: (options.allowCredentials ?? []).map((c: any) => ({ ...c, id: b64uToBuf(c.id) })),
   };
   const cred = (await navigator.credentials.get({ publicKey })) as PublicKeyCredential | null;
-  if (!cred) throw new Error("No passkey was chosen.");
+  if (!cred) throw new Error(t("sync.account.passkeys.noneChosen"));
   const r = cred.response as AuthenticatorAssertionResponse;
   return {
     id: cred.id,

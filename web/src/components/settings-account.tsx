@@ -6,7 +6,7 @@ import { Check, CircleAlert, Copy, ExternalLink, Fingerprint, KeyRound, Laptop, 
 import { toast } from "sonner";
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { fmtDate, fmtNumber } from "@/lib/i18n";
+import { fmtDate, fmtNumber, t as translate, translateApiError, useI18n } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -18,21 +18,45 @@ import { relative } from "@/lib/api";
 import { canShowPurchases, isNativeApp } from "@/lib/platform";
 import { canBuyInApp, inAppProductIds, storeSource } from "@/lib/storekit";
 import { AppStoreManage } from "@/components/app-store-plans";
-import { NATIVE_COPY } from "@/lib/native-copy";
 import { navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
 
-const msg = (e: unknown) => (e instanceof Error ? e.message : "The request failed.");
-const needsReauth = (e: unknown) => e instanceof AccountApiError && e.status === 403 && /sign in again/i.test(e.message);
+const msg = (e: unknown) =>
+  e instanceof Error ? translateApiError(e.message, e instanceof AccountApiError ? e.code : undefined) : translate("sync.error.requestFailed");
+const needsReauth = (e: unknown) => e instanceof AccountApiError && (e.code === "reauth_required" || (e.status === 403 && /sign in again/i.test(e.message)));
 const date = (iso: string | null | undefined) => (iso ? fmtDate(iso, { year: "numeric", month: "short", day: "numeric" }) : "");
+
+function withInline(text: string, marker: string, node: ReactNode): ReactNode {
+  const i = text.indexOf(marker);
+  if (i === -1) return text;
+  return <>{text.slice(0, i)}{node}{text.slice(i + marker.length)}</>;
+}
+
+function localizedStoreSource(b: { source?: string | null } | null | undefined, t: (key: string) => string): string | null {
+  if (b?.source === "apple") return t("sync.plan.storeSource.apple");
+  if (b?.source === "google") return t("sync.plan.storeSource.google");
+  return storeManageNote(b);
+}
+
+type ReauthReason =
+  | "changeEmail"
+  | "addPasskey"
+  | "removePasskey"
+  | "revokeDevice"
+  | "deleteAccount"
+  | "replaceAuthenticator"
+  | "enableTwoStep"
+  | "newRecoveryCodes"
+  | "disableTwoStep";
 
 /** Fired after sign-in changes so Settings → Sync can pick up the shared device. */
 export const ACCOUNT_EVENT = "etude:account";
 
 export function AccountSection() {
+  const { t } = useI18n();
   const [st, setSt] = useState<AccountStatus | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [reauth, setReauth] = useState<null | { why: string; retry: () => Promise<void>; onError?: (e: unknown) => void }>(null);
+  const [reauth, setReauth] = useState<null | { why: ReauthReason; retry: () => Promise<void>; onError?: (e: unknown) => void }>(null);
 
   const load = useCallback(async () => {
     try {
@@ -55,13 +79,13 @@ export function AccountSection() {
 
   /** Runs an action that may need a fresh sign-in; asks for one and retries. */
   const guarded = useCallback(
-    async (why: string, fn: () => Promise<void>, onError?: (e: unknown) => void) => {
+    async (why: ReauthReason, fn: () => Promise<void>, onError?: (e: unknown) => void) => {
       try {
         await fn();
       } catch (e) {
         if (needsReauth(e)) setReauth({ why, retry: fn, onError });
         else if (onError) onError(e);
-        else toast.error("That didn't work", { description: msg(e) });
+        else toast.error(translate("sync.account.error.failed"), { description: msg(e) });
       }
     },
     [],
@@ -71,8 +95,8 @@ export function AccountSection() {
   return (
     <Section
       id="account"
-      title="Account"
-      description="Optional. An Etude account is only needed for Sync and decks from the paid Market. Everything else works without one."
+      title={t("sync.account.title")}
+      description={t("sync.account.description")}
     >
       {!st && !loadError && (
         <Block>
@@ -82,9 +106,9 @@ export function AccountSection() {
       )}
       {loadError && !st && (
         <Block>
-          <Notice>Couldn't read the account: {loadError}</Notice>
+          <Notice>{t("sync.account.error.readFailed", { error: loadError })}</Notice>
           <div>
-            <Button variant="outline" size="sm" className="phone:h-10 h-8" onClick={() => void load()}>Try again</Button>
+            <Button variant="outline" size="sm" className="phone:h-10 h-8" onClick={() => void load()}>{t("sync.action.tryAgain")}</Button>
           </div>
         </Block>
       )}
@@ -119,6 +143,7 @@ export function AccountSection() {
 
 // ── signed out ──────────────────────────────────────────────────
 function SignIn({ st, onDone }: { st: AccountStatus; onDone(): Promise<void> }) {
+  const { t } = useI18n();
   const [email, setEmail] = useState(st.email ?? "");
   const [code, setCode] = useState("");
   const [sent, setSent] = useState(false);
@@ -142,12 +167,12 @@ function SignIn({ st, onDone }: { st: AccountStatus; onDone(): Promise<void> }) 
   const passkeyOk = passkeysHere(st.offering?.passkeys.rpId);
   if (second)
     return (
-      <Block title="One more step" description="Two-step sign-in is on for this account.">
+      <Block title={t("sync.twoStep.promptTitle")} description={t("sync.twoStep.promptDescription")}>
         <SecondStep
           methods={second}
           onSubmit={async (input) => {
             const r = await account.secondStep(input);
-            toast.success("Signed in", { description: r.email });
+            toast.success(t("sync.account.toast.signedIn"), { description: r.email });
             await onDone();
           }}
           onRestart={() => (setSecond(null), setSent(false), setCode(""), setError(null))}
@@ -156,26 +181,30 @@ function SignIn({ st, onDone }: { st: AccountStatus; onDone(): Promise<void> }) 
     );
   return (
     <Block
-      title={sent ? "Enter the code" : "Sign in or create an account"}
-      description={sent ? <>Sent to <span className="text-foreground/90">{email.trim()}</span>. It works for 15 minutes.</> : "No password. We email you a one-time code; a new address gets a new account."}
+      title={sent ? t("sync.account.signin.enterCodeTitle") : t("sync.account.signin.title")}
+      description={
+        sent
+          ? withInline(t("sync.account.signin.sentDescription", { email: "\u0000" }), "\u0000", <span className="text-foreground/90">{email.trim()}</span>)
+          : t("sync.account.signin.description")
+      }
     >
-      {st.offline && <Notice>Can't reach {st.server}: {st.offline}</Notice>}
+      {st.offline && <Notice>{t("sync.account.signin.offline", { server: st.server, error: st.offline })}</Notice>}
       {!sent ? (
         <form data-account-signin className="flex flex-col gap-4" onSubmit={(e) => (e.preventDefault(), void run("send", async () => (await account.signin(email), setSent(true))))}>
-          <TextInput label="Email" type="email" value={email} onChange={setEmail} autoComplete="email" placeholder="you@example.com" />
+          <TextInput label={t("sync.field.email")} type="email" value={email} onChange={setEmail} autoComplete="email" placeholder={t("sync.field.emailPlaceholder")} />
           {error && <Notice>{error}</Notice>}
           <div className="flex flex-wrap items-center gap-2">
             <Button type="submit" size="sm" className="phone:h-10 gap-1.5 h-8" disabled={!!busy || !email.trim()}>
-              {busy === "send" ? <Loader2 className="size-4 animate-spin" /> : <Mail className="size-4" />} Email me a code
+              {busy === "send" ? <Loader2 className="size-4 animate-spin" /> : <Mail className="size-4" />} {t("sync.account.signin.emailCode")}
             </Button>
             {passkeyOk && (
               <Button type="button" variant="outline" size="sm" className="phone:h-10 gap-1.5 h-8" disabled={!!busy} onClick={() => void run("passkey", async () => {
                 const o = await account.passkeyLoginOptions();
                 await account.passkeyLoginVerify({ challengeId: o.challengeId, response: await getPasskey(o.options) });
-                toast.success("Signed in");
+                toast.success(t("sync.account.toast.signedIn"));
                 await onDone();
               })}>
-                {busy === "passkey" ? <Loader2 className="size-4 animate-spin" /> : <Fingerprint className="size-4" />} Use a passkey
+                {busy === "passkey" ? <Loader2 className="size-4 animate-spin" /> : <Fingerprint className="size-4" />} {t("sync.account.signin.usePasskey")}
               </Button>
             )}
           </div>
@@ -185,26 +214,26 @@ function SignIn({ st, onDone }: { st: AccountStatus; onDone(): Promise<void> }) 
           const r = await account.verify(code, email.trim());
           setCode("");
           if (r.secondStep) return setSecond(r.secondStep.methods);
-          toast.success("Signed in", { description: r.email });
+          toast.success(t("sync.account.toast.signedIn"), { description: r.email });
           await onDone();
         }))}>
-          <TextInput label="Code" value={code} onChange={setCode} autoComplete="one-time-code" inputMode="numeric" mono placeholder="6-digit code" />
+          <TextInput label={t("sync.account.signin.codeLabel")} value={code} onChange={setCode} autoComplete="one-time-code" inputMode="numeric" mono placeholder={t("sync.field.sixDigitCodePlaceholder")} />
           {error && <Notice>{error}</Notice>}
           <div className="flex flex-wrap items-center gap-2">
             <Button type="submit" size="sm" className="phone:h-10 gap-1.5 h-8" disabled={!!busy || !code.trim()}>
-              {busy === "verify" && <Loader2 className="size-4 animate-spin" />} Sign in
+              {busy === "verify" && <Loader2 className="size-4 animate-spin" />} {t("sync.account.signin.submit")}
             </Button>
-            <Button type="button" variant="ghost" size="sm" className="phone:h-10 h-8" disabled={!!busy} onClick={() => void run("send", async () => void (await account.signin(email)))}>Send again</Button>
-            <Button type="button" variant="ghost" size="sm" className="phone:h-10 h-8" disabled={!!busy} onClick={() => (setSent(false), setCode(""), setError(null))}>Use another email</Button>
+            <Button type="button" variant="ghost" size="sm" className="phone:h-10 h-8" disabled={!!busy} onClick={() => void run("send", async () => void (await account.signin(email)))}>{t("sync.action.sendAgain")}</Button>
+            <Button type="button" variant="ghost" size="sm" className="phone:h-10 h-8" disabled={!!busy} onClick={() => (setSent(false), setCode(""), setError(null))}>{t("sync.action.useAnotherEmail")}</Button>
           </div>
         </form>
       )}
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t pt-3 text-xs text-muted-foreground">
         {!editServer ? (
           <>
-            <span>Server</span>
+            <span>{t("sync.field.server")}</span>
             <span className="font-mono text-[12px] text-foreground/80 [overflow-wrap:anywhere]" data-account-server>{st.server}</span>
-            <button className="underline underline-offset-2 hover:text-foreground" onClick={() => setEditServer(true)}>Change</button>
+            <button className="underline underline-offset-2 hover:text-foreground" onClick={() => setEditServer(true)}>{t("sync.action.change")}</button>
           </>
         ) : (
           <form className="flex w-full flex-col gap-2 sm:flex-row sm:items-end" onSubmit={(e) => (e.preventDefault(), void run("server", async () => {
@@ -212,8 +241,8 @@ function SignIn({ st, onDone }: { st: AccountStatus; onDone(): Promise<void> }) 
             setEditServer(false);
             await onDone();
           }))}>
-            <TextInput label="Etude server" value={server} onChange={setServer} mono placeholder="https://sync.etude.study" hint="Leave empty for sync.etude.study. Self-hosted servers have Sync without the paid Market." />
-            <Button type="submit" size="sm" variant="outline" className="phone:h-10 h-9" disabled={!!busy}>Save</Button>
+            <TextInput label={t("sync.account.server.label")} value={server} onChange={setServer} mono placeholder="https://sync.etude.study" hint={t("sync.account.server.hint")} />
+            <Button type="submit" size="sm" variant="outline" className="phone:h-10 h-9" disabled={!!busy}>{t("sync.action.save")}</Button>
           </form>
         )}
       </div>
@@ -222,9 +251,10 @@ function SignIn({ st, onDone }: { st: AccountStatus; onDone(): Promise<void> }) 
 }
 
 // ── signed in ───────────────────────────────────────────────────
-type Guarded = (why: string, fn: () => Promise<void>, onError?: (e: unknown) => void) => Promise<void>;
+type Guarded = (why: ReauthReason, fn: () => Promise<void>, onError?: (e: unknown) => void) => Promise<void>;
 
 function Profile({ st, onChanged, guarded }: { st: AccountStatus; onChanged(): Promise<void>; guarded: Guarded }) {
+  const { t } = useI18n();
   const [changing, setChanging] = useState(false);
   const [newEmail, setNewEmail] = useState("");
   const [code, setCode] = useState("");
@@ -236,17 +266,17 @@ function Profile({ st, onChanged, guarded }: { st: AccountStatus; onChanged(): P
   const me = st.me!;
   return (
     <Block
-      title={<span className="flex items-center gap-2"><span className="[overflow-wrap:anywhere]" data-account-email>{me.email}</span>{me.admin && <span className="rounded-full bg-highlight/15 px-2 py-0.5 text-[11px] font-medium text-highlight">Reviewer</span>}</span>}
-      description={<>Account since {date(me.created)} · <span className="font-mono text-[12px]">{st.server.replace(/^https?:\/\//, "")}</span></>}
+      title={<span className="flex items-center gap-2"><span className="[overflow-wrap:anywhere]" data-account-email>{me.email}</span>{me.admin && <span className="rounded-full bg-highlight/15 px-2 py-0.5 text-[11px] font-medium text-highlight">{t("sync.account.profile.reviewerBadge")}</span>}</span>}
+      description={withInline(t("sync.account.profile.since", { date: date(me.created), server: "\u0000" }), "\u0000", <span className="font-mono text-[12px]">{st.server.replace(/^https?:\/\//, "")}</span>)}
       aside={
         <Button variant="outline" size="sm" className="phone:h-10 gap-1.5 h-8" disabled={busy} onClick={async () => {
           setBusy(true);
           await account.signout().catch(() => {});
-          toast.success("Signed out on this device");
+          toast.success(t("sync.account.toast.signedOutDevice"));
           await onChanged();
           setBusy(false);
         }}>
-          <LogOut className="size-4" /> Sign out
+          <LogOut className="size-4" /> {t("sync.action.signOut")}
         </Button>
       }
       stackAside
@@ -254,42 +284,42 @@ function Profile({ st, onChanged, guarded }: { st: AccountStatus; onChanged(): P
       <DisplayName me={me} onChanged={onChanged} />
       {pending && !changing && (
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          <span>Waiting for confirmation from <span className="text-foreground/90">{pending.email}</span>.</span>
-          <button className="underline underline-offset-2 hover:text-foreground" onClick={() => setChanging(true)}>Enter the code</button>
-          <button className="underline underline-offset-2 hover:text-foreground" onClick={async () => (await account.emailCancel().catch(() => {}), setPending(null))}>Cancel</button>
+          <span>{withInline(t("sync.account.email.waitingConfirmation", { email: "\u0000" }), "\u0000", <span className="text-foreground/90">{pending.email}</span>)}</span>
+          <button className="underline underline-offset-2 hover:text-foreground" onClick={() => setChanging(true)}>{t("sync.account.signin.enterCodeTitle")}</button>
+          <button className="underline underline-offset-2 hover:text-foreground" onClick={async () => (await account.emailCancel().catch(() => {}), setPending(null))}>{t("sync.action.cancel")}</button>
         </div>
       )}
       {!changing && !pending && (
         <div>
           <Button variant="ghost" size="sm" className="-ml-2 phone:h-10 gap-1.5 text-muted-foreground h-8" onClick={() => setChanging(true)}>
-            <Mail className="size-4" /> Change email
+            <Mail className="size-4" /> {t("sync.account.email.changeButton")}
           </Button>
         </div>
       )}
       {changing && (
         <div className="flex flex-col gap-3 rounded-lg border p-3.5">
           {!pending ? (
-            <form className="flex flex-col gap-3 sm:flex-row sm:items-end" onSubmit={(e) => (e.preventDefault(), void guarded("change your email", async () => {
+            <form className="flex flex-col gap-3 sm:flex-row sm:items-end" onSubmit={(e) => (e.preventDefault(), void guarded("changeEmail", async () => {
               await account.emailStart(newEmail.trim());
               setPending({ email: newEmail.trim(), expires: "" });
-              toast.success("Check the new inbox", { description: "A confirmation link went to the new address." });
+              toast.success(t("sync.account.email.toastSent"), { description: t("sync.account.email.toastSentDescription") });
             }))}>
-              <TextInput label="New email" type="email" value={newEmail} onChange={setNewEmail} autoComplete="email" />
-              <Button type="submit" size="sm" className="phone:h-10 h-9" disabled={!newEmail.trim()}>Send link</Button>
-              <Button type="button" variant="ghost" size="sm" className="phone:h-10 h-9" onClick={() => setChanging(false)}>Cancel</Button>
+              <TextInput label={t("sync.account.email.newLabel")} type="email" value={newEmail} onChange={setNewEmail} autoComplete="email" />
+              <Button type="submit" size="sm" className="phone:h-10 h-9" disabled={!newEmail.trim()}>{t("sync.account.email.sendLink")}</Button>
+              <Button type="button" variant="ghost" size="sm" className="phone:h-10 h-9" onClick={() => setChanging(false)}>{t("sync.action.cancel")}</Button>
             </form>
           ) : (
-            <form className="flex flex-col gap-3 sm:flex-row sm:items-end" onSubmit={(e) => (e.preventDefault(), void guarded("change your email", async () => {
+            <form className="flex flex-col gap-3 sm:flex-row sm:items-end" onSubmit={(e) => (e.preventDefault(), void guarded("changeEmail", async () => {
               const r = await account.emailVerify(code);
-              toast.success("Email changed", { description: r.email });
+              toast.success(t("sync.account.email.toastChanged"), { description: r.email });
               setPending(null);
               setChanging(false);
               setCode("");
               await onChanged();
             }))}>
-              <TextInput label={`Code sent to ${pending.email}`} value={code} onChange={setCode} mono />
-              <Button type="submit" size="sm" className="phone:h-10 h-9" disabled={!code.trim()}>Confirm</Button>
-              <Button type="button" variant="ghost" size="sm" className="phone:h-10 h-9" onClick={() => setChanging(false)}>Later</Button>
+              <TextInput label={t("sync.account.email.codeSentTo", { email: pending.email })} value={code} onChange={setCode} mono />
+              <Button type="submit" size="sm" className="phone:h-10 h-9" disabled={!code.trim()}>{t("sync.action.confirm")}</Button>
+              <Button type="button" variant="ghost" size="sm" className="phone:h-10 h-9" onClick={() => setChanging(false)}>{t("sync.action.later")}</Button>
             </form>
           )}
         </div>
@@ -298,21 +328,37 @@ function Profile({ st, onChanged, guarded }: { st: AccountStatus; onChanged(): P
   );
 }
 
-const PLAN_NAMES: Record<string, string> = { free: "Free", basic: "Basic", plus: "Plus", max: "Max" };
+const PLAN_NAME_KEYS: Record<string, string> = { free: "sync.tier.free", basic: "sync.tier.basic", plus: "sync.tier.plus", max: "sync.tier.max" };
 
 function SubscriptionBlock({ st, onChanged }: { st: AccountStatus; onChanged(): Promise<void> }) {
+  const { t } = useI18n();
   const [busy, setBusy] = useState(false);
   const b = st.billing;
   const active = !!st.me?.sync.active;
   const reason = st.me?.sync.reason ?? "none";
   const planId = st.vault?.plan ?? b?.plan ?? st.me?.sync.plan ?? (active ? "basic" : "free");
-  const planName = PLAN_NAMES[planId] ?? planId;
+  const planName = PLAN_NAME_KEYS[planId] ? t(PLAN_NAME_KEYS[planId]) : planId;
   const quotaGb = Math.round((st.vault?.quotaBytes ?? b?.quotaBytes ?? st.me?.sync.quotaBytes ?? 0) / 1024 ** 3);
   const wallet = st.ai?.wallet ?? st.me?.ai ?? null;
   const purchases = canShowPurchases();
   const appStore = !!st.offering?.billing && !purchases && canBuyInApp() && !!inAppProductIds(st.offering).length;
   const webPortal = !!st.offering?.billing && purchases && hasWebPortal(b);
-  const when = b?.expires ? (reason === "active" ? `Renews ${date(b.expires)}` : reason === "canceled_until_end" ? `Ends ${date(b.expires)}` : "") : "";
+  const when = b?.expires
+    ? reason === "active"
+      ? t("sync.plan.renewsOn", { date: date(b.expires) })
+      : reason === "canceled_until_end"
+        ? t("sync.plan.endsOn", { date: date(b.expires) })
+        : ""
+    : "";
+  const quotaText = quotaGb ? t("sync.size.gb", { value: fmtNumber(quotaGb) }) : "";
+  const activeDescription =
+    quotaText && when
+      ? t("sync.account.plan.summaryQuotaWhen", { plan: planName, quota: quotaText, when })
+      : quotaText
+        ? t("sync.account.plan.summaryQuota", { plan: planName, quota: quotaText })
+        : when
+          ? t("sync.account.plan.summaryWhen", { plan: planName, when })
+          : planName;
 
   const openPortal = async () => {
     setBusy(true);
@@ -324,7 +370,7 @@ function SubscriptionBlock({ st, onChanged }: { st: AccountStatus; onChanged(): 
       };
       window.addEventListener("focus", onReturn);
     } catch (e) {
-      toast.error("Couldn't open the billing portal", { description: msg(e) });
+      toast.error(t("sync.error.openBillingPortal"), { description: msg(e) });
     } finally {
       setBusy(false);
     }
@@ -332,22 +378,18 @@ function SubscriptionBlock({ st, onChanged }: { st: AccountStatus; onChanged(): 
 
   return (
     <Block
-      title="Plan and AI credits"
-      description={
-        active
-          ? `${planName}${quotaGb ? ` (${quotaGb} GB)` : ""}${when ? ` · ${when}` : ""}`
-          : "Free plan (no Sync). Upgrade in Settings → Sync for encrypted multi-device sync and monthly AI credits."
-      }
+      title={t("sync.account.plan.title")}
+      description={active ? activeDescription : t("sync.account.plan.freeDescription")}
       aside={
         webPortal ? (
           <Button variant="outline" size="sm" className="phone:h-10 gap-1.5 h-8" disabled={busy} onClick={() => void openPortal()}>
-            {busy ? <Loader2 className="size-4 animate-spin" /> : <ExternalLink className="size-4" />} Change or manage plan
+            {busy ? <Loader2 className="size-4 animate-spin" /> : <ExternalLink className="size-4" />} {t("sync.plan.changeOrManage")}
           </Button>
         ) : appStore && active && b?.source === storeSource() ? (
           <AppStoreManage onChanged={onChanged} />
         ) : !active && purchases ? (
           <Button variant="outline" size="sm" className="phone:h-10 h-8" asChild>
-            <a href="#sync">Choose a plan</a>
+            <a href="#sync">{t("sync.account.plan.choosePlan")}</a>
           </Button>
         ) : undefined
       }
@@ -355,40 +397,50 @@ function SubscriptionBlock({ st, onChanged }: { st: AccountStatus; onChanged(): 
     >
       {wallet && (
         <p className="text-sm tabular-nums">
-          <span className="font-medium">{fmtNumber(wallet.totalRemaining ?? 0)} AI credits left</span>{" "}
+          <span className="font-medium">{t("sync.account.plan.creditsLeft", { count: wallet.totalRemaining ?? 0, n: fmtNumber(wallet.totalRemaining ?? 0) })}</span>{" "}
           <span className="text-xs text-muted-foreground">
-            ({fmtNumber(wallet.monthlyRemaining ?? 0)} of {fmtNumber(walletQuota(wallet))} monthly
-            {(wallet.purchasedBalance ?? 0) > 0 ? ` + ${fmtNumber(wallet.purchasedBalance ?? 0)} prepaid` : ""})
+            {(wallet.purchasedBalance ?? 0) > 0
+              ? t("sync.account.plan.creditsBreakdownWithPrepaid", {
+                  remaining: fmtNumber(wallet.monthlyRemaining ?? 0),
+                  total: fmtNumber(walletQuota(wallet)),
+                  prepaid: fmtNumber(wallet.purchasedBalance ?? 0),
+                })
+              : t("sync.account.plan.creditsBreakdown", {
+                  remaining: fmtNumber(wallet.monthlyRemaining ?? 0),
+                  total: fmtNumber(walletQuota(wallet)),
+                })}
           </span>
         </p>
       )}
-      {purchases && active && storeManageNote(b) && <p className="text-xs text-muted-foreground">{storeManageNote(b)}</p>}
+      {purchases && active && storeManageNote(b) && <p className="text-xs text-muted-foreground">{localizedStoreSource(b, t)}</p>}
     </Block>
   );
 }
 
 /** The name beside Market comments. Saved on blur or Enter; empty shows "Etude learner". */
 function DisplayName({ me, onChanged }: { me: NonNullable<AccountStatus["me"]>; onChanged(): Promise<void> }) {
+  const { t } = useI18n();
   const [name, setName] = useState(me.displayName ?? "");
   const save = async () => {
     const n = name.trim();
     if (n === (me.displayName ?? "").trim()) return;
     try {
       await account.setName(n);
-      toast.success(n ? "Name saved" : "Name cleared");
+      toast.success(n ? t("sync.account.name.toastSaved") : t("sync.account.name.toastCleared"));
       await onChanged();
     } catch (e) {
-      toast.error("Couldn't save the name", { description: e instanceof Error ? e.message : "" });
+      toast.error(t("sync.account.name.toastError"), { description: e instanceof Error ? e.message : "" });
     }
   };
   return (
     <div onBlur={() => void save()} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLElement).blur()} data-display-name>
-      <TextInput label="Name" hint="Shown beside your Market comments. Your email never is." value={name} onChange={setName} autoComplete="nickname" placeholder="Etude learner" />
+      <TextInput label={t("sync.account.name.label")} hint={t("sync.account.name.hint")} value={name} onChange={setName} autoComplete="nickname" placeholder={t("sync.account.name.placeholder")} />
     </div>
   );
 }
 
 function Passkeys({ rpId, guarded }: { rpId?: string; guarded: Guarded }) {
+  const { t } = useI18n();
   const [list, setList] = useState<Passkey[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(() => account.passkeys().then((r) => setList(r.passkeys)).catch((e) => setError(msg(e))), []);
@@ -396,22 +448,30 @@ function Passkeys({ rpId, guarded }: { rpId?: string; guarded: Guarded }) {
   const here = passkeysHere(rpId);
   return (
     <Block
-      title="Passkeys"
-      description={here ? "Sign in with your fingerprint, face or device PIN instead of an email code." : isNativeApp() ? NATIVE_COPY.passkeysElsewhere : `Passkeys for this account belong to ${rpId ?? "the server"}, so they can be added from the Etude app or etude.study.`}
+      title={t("sync.account.passkeys.title")}
+      description={
+        here
+          ? t("sync.account.passkeys.description")
+          : isNativeApp()
+            ? t("sync.account.passkeys.nativeDescription")
+            : rpId
+              ? t("sync.account.passkeys.otherHost", { host: rpId })
+              : t("sync.account.passkeys.otherServer")
+      }
       aside={here ? (
-        <Button variant="outline" size="sm" className="phone:h-10 gap-1.5 h-8" onClick={() => void guarded("add a passkey", async () => {
+        <Button variant="outline" size="sm" className="phone:h-10 gap-1.5 h-8" onClick={() => void guarded("addPasskey", async () => {
           const o = await account.passkeyRegisterOptions();
-          await account.passkeyRegisterVerify({ challengeId: o.challengeId, response: await createPasskey(o.options), name: navigator.platform || "Passkey" });
-          toast.success("Passkey added");
+          await account.passkeyRegisterVerify({ challengeId: o.challengeId, response: await createPasskey(o.options), name: navigator.platform || t("sync.account.passkeys.defaultName") });
+          toast.success(t("sync.account.passkeys.toastAdded"));
           await load();
         })}>
-          <KeyRound className="size-4" /> Add a passkey
+          <KeyRound className="size-4" /> {t("sync.account.passkeys.addButton")}
         </Button>
       ) : undefined}
     >
       {error && <Notice>{error}</Notice>}
       {list === null ? <Skeleton className="h-8 w-full" /> : list.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No passkeys yet.</p>
+        <p className="text-sm text-muted-foreground">{t("sync.account.passkeys.empty")}</p>
       ) : (
         <ul className="divide-y rounded-lg border">
           {list.map((p) => (
@@ -419,9 +479,15 @@ function Passkeys({ rpId, guarded }: { rpId?: string; guarded: Guarded }) {
               <KeyRound className="size-4 shrink-0 text-muted-foreground" />
               <div className="min-w-0 flex-1">
                 <div className="truncate">{p.name}</div>
-                <div className="text-xs text-muted-foreground">Added {date(p.created)}{p.lastUsed ? ` · used ${relative(p.lastUsed)}` : ""}{p.backedUp ? " · synced" : ""}</div>
+                <div className="text-xs text-muted-foreground">
+                  {[
+                    t("sync.account.passkeys.added", { date: date(p.created) }),
+                    p.lastUsed ? t("sync.account.passkeys.used", { when: relative(p.lastUsed) }) : null,
+                    p.backedUp ? t("sync.account.passkeys.synced") : null,
+                  ].filter(Boolean).join(" · ")}
+                </div>
               </div>
-              <Button variant="ghost" size="sm" className="phone:h-10 text-muted-foreground h-8" onClick={() => void guarded("remove a passkey", async () => (await account.removePasskey(p.id), await load()))}>Remove</Button>
+              <Button variant="ghost" size="sm" className="phone:h-10 text-muted-foreground h-8" onClick={() => void guarded("removePasskey", async () => (await account.removePasskey(p.id), await load()))}>{t("sync.account.passkeys.remove")}</Button>
             </li>
           ))}
         </ul>
@@ -431,11 +497,12 @@ function Passkeys({ rpId, guarded }: { rpId?: string; guarded: Guarded }) {
 }
 
 function Devices({ guarded, onSelfRevoked }: { guarded: Guarded; onSelfRevoked(): Promise<void> }) {
+  const { t } = useI18n();
   const [list, setList] = useState<Device[] | null>(null);
   const load = useCallback(() => account.devices().then((r) => setList(r.devices)).catch(() => setList([])), []);
   useEffect(() => void load(), [load]);
   return (
-    <Block title="Devices" description="Everything signed in to this account. Signing a device out stops its Sync and library right away.">
+    <Block title={t("sync.account.devices.title")} description={t("sync.account.devices.description")}>
       {list === null ? <Skeleton className="h-8 w-full" /> : (
         <ul className="divide-y rounded-lg border" data-devices>
           {list.map((d) => {
@@ -444,16 +511,21 @@ function Devices({ guarded, onSelfRevoked }: { guarded: Guarded; onSelfRevoked()
               <li key={d.id} className="flex items-center gap-3 px-3.5 py-2.5 text-sm">
                 <Icon className="size-4 shrink-0 text-muted-foreground" />
                 <div className="min-w-0 flex-1">
-                  <div className="truncate">{d.name}{d.current && <span className="ml-2 text-xs text-highlight">This device</span>}</div>
-                  <div className="text-xs text-muted-foreground">Signed in {date(d.created)} with {d.via === "passkey" ? "a passkey" : "an email code"} · active {relative(d.lastSeen)}</div>
+                  <div className="truncate">{d.name}{d.current && <span className="ml-2 text-xs text-highlight">{t("sync.account.devices.thisDevice")}</span>}</div>
+                  <div className="text-xs text-muted-foreground">
+                    {t(d.via === "passkey" ? "sync.account.devices.metaPasskey" : "sync.account.devices.metaEmailCode", {
+                      date: date(d.created),
+                      when: relative(d.lastSeen),
+                    })}
+                  </div>
                 </div>
-                <Button variant="ghost" size="sm" className="phone:h-10 text-muted-foreground h-8" onClick={() => void guarded("sign out another device", async () => {
+                <Button variant="ghost" size="sm" className="phone:h-10 text-muted-foreground h-8" onClick={() => void guarded("revokeDevice", async () => {
                   await account.revokeDevice(d.id);
-                  toast.success(d.current ? "Signed out on this device" : `Signed out ${d.name}`);
+                  toast.success(d.current ? t("sync.account.toast.signedOutDevice") : t("sync.account.devices.toastSignedOut", { name: d.name }));
                   if (d.current) await onSelfRevoked();
                   else await load();
                 })}>
-                  {d.current ? "Sign out" : "Revoke"}
+                  {d.current ? t("sync.action.signOut") : t("sync.account.devices.revoke")}
                 </Button>
               </li>
             );
@@ -465,68 +537,76 @@ function Devices({ guarded, onSelfRevoked }: { guarded: Guarded; onSelfRevoked()
 }
 
 function SellingLink() {
+  const { t } = useI18n();
   return (
     <Block
-      title="Selling decks"
-      description={isNativeApp() ? NATIVE_COPY.selling : "List a deck from your collection on the paid Market. You keep 80% of each sale."}
-      aside={isNativeApp() ? undefined : <Button variant="outline" size="sm" className="phone:h-10 h-8" onClick={() => navigate("/market?tab=selling")}>Open Selling</Button>}
+      title={t("sync.account.selling.title")}
+      description={isNativeApp() ? t("sync.account.selling.nativeDescription") : t("sync.account.selling.description")}
+      aside={isNativeApp() ? undefined : <Button variant="outline" size="sm" className="phone:h-10 h-8" onClick={() => navigate("/market?tab=selling")}>{t("sync.account.selling.openButton")}</Button>}
     />
   );
 }
 
 /** Deleting always asks for a fresh sign-in first (the server requires one within 10 minutes). */
-function DataAndDeletion({ st, confirmFresh, onDeleted }: { st: AccountStatus; confirmFresh(why: string, fn: () => Promise<void>): void; onDeleted(): Promise<void> }) {
+function DataAndDeletion({ st, confirmFresh, onDeleted }: { st: AccountStatus; confirmFresh(why: ReauthReason, fn: () => Promise<void>): void; onDeleted(): Promise<void> }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
   const email = st.me!.email;
   const matches = typed.trim().toLowerCase() === email.toLowerCase();
+  const deleteBodyKey =
+    st.billing?.source === "apple"
+      ? "sync.account.delete.dialogBodyApple"
+      : st.billing?.source === "google"
+        ? "sync.account.delete.dialogBodyGoogle"
+        : "sync.account.delete.dialogBody";
   return (
-    <Block title="Your data" description="Download what the server holds about you, or delete the account. Your collection on this device is not affected either way.">
+    <Block title={t("sync.account.data.title")} description={t("sync.account.data.description")}>
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="outline" size="sm" className="phone:h-10 h-8" disabled={busy} onClick={async () => {
           setBusy(true);
           try {
             download(`etude-account-${new Date().toISOString().slice(0, 10)}.json`, await account.exportData());
           } catch (e) {
-            toast.error("Export failed", { description: msg(e) });
+            toast.error(t("sync.account.data.exportFailed"), { description: msg(e) });
           } finally {
             setBusy(false);
           }
-        }}>Export my data</Button>
+        }}>{t("sync.account.data.exportButton")}</Button>
         <Button variant="ghost" size="sm" className="phone:h-10 gap-1.5 text-destructive hover:text-destructive h-8" onClick={() => (setTyped(""), setOpen(true))}>
-          <Trash2 className="size-4" /> Delete account
+          <Trash2 className="size-4" /> {t("sync.account.delete.button")}
         </Button>
       </div>
       <AlertDialog open={open} onOpenChange={setOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete your Etude account?</AlertDialogTitle>
+            <AlertDialogTitle>{t("sync.account.delete.dialogTitle")}</AlertDialogTitle>
             <AlertDialogDescription asChild>
               <div className="flex flex-col gap-2 text-sm text-muted-foreground">
-                <p>This removes the account, every signed-in device, your passkeys and the encrypted Sync copy on the server, and ends access to decks you bought. A Sync subscription should be canceled first{st.billing?.source === "apple" ? " (an App Store subscription keeps renewing until you cancel it in your Apple Account settings)" : st.billing?.source === "google" ? " (a Google Play subscription keeps renewing until you cancel it in the Play Store)" : ""}. Orders are kept without your name for tax records.</p>
-                <p>The collection on this device stays.</p>
+                <p>{t(deleteBodyKey)}</p>
+                <p>{t("sync.account.delete.localStays")}</p>
               </div>
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <TextInput label={`Type ${email} to confirm`} value={typed} onChange={setTyped} autoComplete="off" />
+          <TextInput label={t("sync.account.delete.confirmLabel", { email })} value={typed} onChange={setTyped} autoComplete="off" />
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t("sync.action.cancel")}</AlertDialogCancel>
             <Button variant="destructive" disabled={!matches || busy} data-delete-confirm onClick={() => {
               const confirmText = typed;
               setOpen(false);
-              confirmFresh("delete the account", async () => {
+              confirmFresh("deleteAccount", async () => {
                 setBusy(true);
                 try {
                   await account.deleteAccount(confirmText);
-                  toast.success("Account deleted");
+                  toast.success(t("sync.account.delete.toastDeleted"));
                   await onDeleted();
                 } finally {
                   setBusy(false);
                 }
               });
             }}>
-              {busy && <Loader2 className="size-4 animate-spin" />} Delete account
+              {busy && <Loader2 className="size-4 animate-spin" />} {t("sync.account.delete.button")}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -536,7 +616,8 @@ function DataAndDeletion({ st, confirmFresh, onDeleted }: { st: AccountStatus; c
 }
 
 /** "Confirm it's you": a fresh email code or passkey on this device, then the action runs again. */
-function ReauthDialog({ email, rpId, why, onClose, onConfirmed }: { email: string; rpId?: string; why: string; onClose(): void; onConfirmed(): Promise<void> }) {
+function ReauthDialog({ email, rpId, why, onClose, onConfirmed }: { email: string; rpId?: string; why: ReauthReason; onClose(): void; onConfirmed(): Promise<void> }) {
+  const { t } = useI18n();
   const [sent, setSent] = useState(false);
   const [second, setSecond] = useState<string[] | null>(null);
   const [code, setCode] = useState("");
@@ -557,14 +638,14 @@ function ReauthDialog({ email, rpId, why, onClose, onConfirmed }: { email: strin
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Confirm it's you</DialogTitle>
-          <DialogDescription>To {why}, sign in again on this device. It counts for 10 minutes.</DialogDescription>
+          <DialogTitle>{t("sync.reauth.title")}</DialogTitle>
+          <DialogDescription>{t(`sync.account.reauth.reason.${why}`)}</DialogDescription>
         </DialogHeader>
         {second ? (
           <SecondStep methods={second} onSubmit={async (input) => (await account.secondStep(input), await onConfirmed())} onRestart={() => (setSecond(null), setSent(false), setCode(""))} />
         ) : (
           <>
-        {sent && <TextInput label={`Code sent to ${email}`} hint="It works for 15 minutes." value={code} onChange={setCode} mono autoComplete="one-time-code" inputMode="numeric" placeholder="6-digit code" />}
+        {sent && <TextInput label={t("sync.account.email.codeSentTo", { email })} hint={t("sync.account.reauth.codeHint")} value={code} onChange={setCode} mono autoComplete="one-time-code" inputMode="numeric" placeholder={t("sync.field.sixDigitCodePlaceholder")} />}
         {error && <Notice>{error}</Notice>}
         <DialogFooter className="gap-2">
           {passkeysHere(rpId) && (
@@ -573,18 +654,18 @@ function ReauthDialog({ email, rpId, why, onClose, onConfirmed }: { email: strin
               await account.passkeyLoginVerify({ challengeId: o.challengeId, response: await getPasskey(o.options) });
               await onConfirmed();
             })}>
-              <Fingerprint className="size-4" /> Passkey
+              <Fingerprint className="size-4" /> {t("sync.account.reauth.passkeyButton")}
             </Button>
           )}
           {!sent ? (
-            <Button disabled={busy} onClick={() => void run(async () => (await account.signin(email), setSent(true)))}>Email me a code</Button>
+            <Button disabled={busy} onClick={() => void run(async () => (await account.signin(email), setSent(true)))}>{t("sync.account.signin.emailCode")}</Button>
           ) : (
             <Button disabled={busy || !code.trim()} onClick={() => void run(async () => {
               const r = await account.verify(code, email);
               if (r.secondStep) return setSecond(r.secondStep.methods);
               await onConfirmed();
             })}>
-              {busy && <Loader2 className="size-4 animate-spin" />} Confirm
+              {busy && <Loader2 className="size-4 animate-spin" />} {t("sync.action.confirm")}
             </Button>
           )}
         </DialogFooter>
@@ -600,6 +681,7 @@ function ReauthDialog({ email, rpId, why, onClose, onConfirmed }: { email: strin
  * recovery codes. Used by Settings → Account, the "Confirm it's you" dialog and Settings → Sync.
  */
 export function SecondStep({ methods, onSubmit, onRestart }: { methods: string[]; onSubmit(input: SecondStepInput): Promise<void>; onRestart(): void }) {
+  const { t } = useI18n();
   const hasApp = methods.includes("authenticator");
   const [recovery, setRecovery] = useState(!hasApp);
   const [value, setValue] = useState("");
@@ -623,30 +705,30 @@ export function SecondStep({ methods, onSubmit, onRestart }: { methods: string[]
   return (
     <form className="flex flex-col gap-4" data-second-step onSubmit={(e) => (e.preventDefault(), void submit())}>
       <p className="text-sm text-muted-foreground">
-        {recovery ? "Enter one of the recovery codes you saved when you turned on two-step sign-in. Each one works once." : "Open your authenticator app and enter the code it shows for Etude."}
+        {recovery ? t("sync.twoStep.recoveryInstructions") : t("sync.twoStep.authenticatorInstructions")}
       </p>
       <TextInput
         key={recovery ? "recovery" : "code"}
-        label={recovery ? "Recovery code" : "Code from the app"}
+        label={recovery ? t("sync.twoStep.recoveryLabel") : t("sync.twoStep.appCodeLabel")}
         value={value}
         onChange={setValue}
         autoComplete="one-time-code"
         inputMode={recovery ? "text" : "numeric"}
         mono
-        placeholder={recovery ? "xxxx-xxxx-xxxx" : "6-digit code"}
+        placeholder={recovery ? "xxxx-xxxx-xxxx" : t("sync.field.sixDigitCodePlaceholder")}
       />
       {error && <Notice>{error}</Notice>}
       <div className="flex flex-wrap items-center gap-2">
         {expired ? (
-          <Button type="button" size="sm" className="phone:h-10 h-8" onClick={onRestart}>Sign in again</Button>
+          <Button type="button" size="sm" className="phone:h-10 h-8" onClick={onRestart}>{t("sync.twoStep.signInAgain")}</Button>
         ) : (
           <Button type="submit" size="sm" className="phone:h-10 gap-1.5 h-8" disabled={busy || !value.trim()}>
-            {busy && <Loader2 className="size-4 animate-spin" />} Continue
+            {busy && <Loader2 className="size-4 animate-spin" />} {t("sync.action.continue")}
           </Button>
         )}
         {hasApp && !expired && (
           <Button type="button" variant="ghost" size="sm" className="phone:h-10 h-8" disabled={busy} onClick={() => (setRecovery(!recovery), setValue(""), setError(null))}>
-            {recovery ? "Use the authenticator app" : "Use a recovery code"}
+            {recovery ? t("sync.twoStep.useAuthenticator") : t("sync.twoStep.useRecoveryCode")}
           </Button>
         )}
       </div>
@@ -656,6 +738,7 @@ export function SecondStep({ methods, onSubmit, onRestart }: { methods: string[]
 
 /** Two-step sign-in: off, setting up an authenticator (QR code and key), the recovery codes once, or on. */
 function TwoStep({ email, guarded }: { email: string; guarded: Guarded }) {
+  const { t } = useI18n();
   const [tf, setTf] = useState<TwoFactor | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [setup, setSetup] = useState<{ secret: string; uri: string; qrSvg: string } | null>(null);
@@ -668,12 +751,12 @@ function TwoStep({ email, guarded }: { email: string; guarded: Guarded }) {
   const load = useCallback(() => account.twoFactor().then(setTf).catch((e) => (e instanceof AccountApiError && e.status === 404 ? setUnavailable(true) : setError(msg(e)))), []);
   useEffect(() => void load(), [load]);
 
-  const start = () => guarded(tf?.enabled ? "replace the authenticator" : "turn on two-step sign-in", async () => (setCode(""), setSetup(await account.authenticatorStart())));
+  const start = () => guarded(tf?.enabled ? "replaceAuthenticator" : "enableTwoStep", async () => (setCode(""), setSetup(await account.authenticatorStart())));
   const confirm = async () => {
     if (busy || !code.trim()) return;
     const submittedCode = code;
     const replacing = !!tf?.enabled;
-    const why = replacing ? "replace the authenticator" : "turn on two-step sign-in";
+    const why: ReauthReason = replacing ? "replaceAuthenticator" : "enableTwoStep";
     // Pass the raw confirmation action (not a needsReauth-catching wrapper) to guarded()
     // so a 403 re-auth error opens ReauthDialog and unwinds busy cleanly instead of recursing.
     let confirmed = false;
@@ -686,7 +769,7 @@ function TwoStep({ email, guarded }: { email: string; guarded: Guarded }) {
           confirmed = true;
         }
         if (replacing) {
-          toast.success("Authenticator replaced");
+          toast.success(t("sync.account.twoStep.toastReplaced"));
           setSetup(null);
           await load();
           return;
@@ -704,63 +787,69 @@ function TwoStep({ email, guarded }: { email: string; guarded: Guarded }) {
 
   if (unavailable) return null;
   const description = tf?.enabled
-    ? `Email sign-ins also ask for a code from your authenticator app${tf.since ? `, since ${date(tf.since)}` : ""}. ${tf.recoveryCodesLeft === 1 ? "1 recovery code" : `${tf.recoveryCodesLeft} recovery codes`} left.`
-    : "Signing in by email also asks for a code from an authenticator app (like Google Authenticator, 1Password or Authy), so someone who gets into your email still can't sign in. Passkeys sign in as before.";
+    ? tf.since
+      ? t("sync.account.twoStep.enabledWithDate", { date: date(tf.since), count: tf.recoveryCodesLeft, n: fmtNumber(tf.recoveryCodesLeft) })
+      : t("sync.account.twoStep.enabled", { count: tf.recoveryCodesLeft, n: fmtNumber(tf.recoveryCodesLeft) })
+    : t("sync.account.twoStep.disabled");
   return (
     <Block
-      title={<span className="flex items-center gap-2">Two-step sign-in{tf?.enabled && <span className="inline-flex items-center gap-1 rounded-full bg-success/12 px-2 py-0.5 text-[11px] font-medium text-success"><ShieldCheck className="size-3" /> On</span>}</span>}
+      title={<span className="flex items-center gap-2">{t("sync.account.twoStep.title")}{tf?.enabled && <span className="inline-flex items-center gap-1 rounded-full bg-success/12 px-2 py-0.5 text-[11px] font-medium text-success"><ShieldCheck className="size-3" /> {t("sync.account.twoStep.onBadge")}</span>}</span>}
       description={description}
       aside={tf && !setup && !codes ? (
-        tf.enabled ? undefined : <Button variant="outline" size="sm" className="phone:h-10 gap-1.5 h-8" data-two-factor-on onClick={() => void start()}><ShieldCheck className="size-4" /> Turn on</Button>
+        tf.enabled ? undefined : <Button variant="outline" size="sm" className="phone:h-10 gap-1.5 h-8" data-two-factor-on onClick={() => void start()}><ShieldCheck className="size-4" /> {t("sync.account.twoStep.turnOn")}</Button>
       ) : undefined}
     >
       {error && <Notice>{error}</Notice>}
       {!tf && !error && <Skeleton className="h-8 w-full" />}
       {setup && (
         <form className="flex flex-col gap-4" data-authenticator-setup onSubmit={(e) => (e.preventDefault(), void confirm())}>
-          <p className="text-sm">1. In your authenticator app, add an account and scan this code.</p>
-          <img className="size-44 rounded-lg border bg-white p-1" src={`data:image/svg+xml;base64,${btoa(setup.qrSvg)}`} alt="QR code for your authenticator app" />
+          <p className="text-sm">{t("sync.account.twoStep.step1")}</p>
+          <img className="size-44 rounded-lg border bg-white p-1" src={`data:image/svg+xml;base64,${btoa(setup.qrSvg)}`} alt={t("sync.account.twoStep.qrAlt")} />
           <p className="text-sm text-muted-foreground">
-            Can't scan it? Enter this key in the app: <span className="select-all font-mono text-[13px] text-foreground/90 [overflow-wrap:anywhere]" data-authenticator-key>{setup.secret.replace(/(.{4})/g, "$1 ").trim()}</span>
-            {isNativeApp() && <> · <a className="underline underline-offset-2" href={setup.uri}>open it in an app on this phone</a></>}
+            {withInline(
+              t("sync.account.twoStep.manualKey", { key: "\u0000" }),
+              "\u0000",
+              <span className="select-all font-mono text-[13px] text-foreground/90 [overflow-wrap:anywhere]" data-authenticator-key>{setup.secret.replace(/(.{4})/g, "$1 ").trim()}</span>,
+            )}
+            {isNativeApp() && <> · <a className="underline underline-offset-2" href={setup.uri}>{t("sync.account.twoStep.openOnPhone")}</a></>}
           </p>
-          <p className="text-sm">2. Enter the 6-digit code the app shows for Etude.</p>
-          <TextInput label="Code from the app" value={code} onChange={setCode} autoComplete="one-time-code" inputMode="numeric" mono placeholder="6-digit code" />
+          <p className="text-sm">{t("sync.account.twoStep.step2")}</p>
+          <TextInput label={t("sync.twoStep.appCodeLabel")} value={code} onChange={setCode} autoComplete="one-time-code" inputMode="numeric" mono placeholder={t("sync.field.sixDigitCodePlaceholder")} />
           <div className="flex flex-wrap items-center gap-2">
             <Button type="submit" size="sm" className="phone:h-10 gap-1.5 h-8" disabled={busy || !code.trim()}>
-              {busy && <Loader2 className="size-4 animate-spin" />} {tf?.enabled ? "Replace" : "Turn on"}
+              {busy && <Loader2 className="size-4 animate-spin" />} {tf?.enabled ? t("sync.account.twoStep.replace") : t("sync.account.twoStep.turnOn")}
             </Button>
-            <Button type="button" variant="ghost" size="sm" className="phone:h-10 h-8" disabled={busy} onClick={() => (setSetup(null), setError(null))}>Cancel</Button>
+            <Button type="button" variant="ghost" size="sm" className="phone:h-10 h-8" disabled={busy} onClick={() => (setSetup(null), setError(null))}>{t("sync.action.cancel")}</Button>
           </div>
         </form>
       )}
-      {codes && <RecoveryCodes email={email} codes={codes} onDone={() => (setCodes(null), toast.success("Two-step sign-in is on"))} />}
+      {codes && <RecoveryCodes email={email} codes={codes} onDone={() => (setCodes(null), toast.success(t("sync.account.twoStep.toastEnabled")))} />}
       {tf?.enabled && !setup && !codes && (
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" size="sm" className="phone:h-10 h-8" onClick={() => void guarded("make new recovery codes", async () => {
+          <Button variant="outline" size="sm" className="phone:h-10 h-8" onClick={() => void guarded("newRecoveryCodes", async () => {
             const r = await account.newRecoveryCodes();
             setTf(r);
             setCodes(r.recoveryCodes);
-          })}>New recovery codes</Button>
-          <Button variant="outline" size="sm" className="phone:h-10 h-8" onClick={() => void start()}>Replace the authenticator</Button>
-          <Button variant="ghost" size="sm" className="phone:h-10 text-muted-foreground h-8" data-two-factor-off onClick={() => setConfirmOff(true)}>Turn off</Button>
+          })}>{t("sync.account.twoStep.newRecoveryCodes")}</Button>
+          <Button variant="outline" size="sm" className="phone:h-10 h-8" onClick={() => void start()}>{t("sync.account.twoStep.replaceAuthenticator")}</Button>
+          <Button variant="ghost" size="sm" className="phone:h-10 text-muted-foreground h-8" data-two-factor-off onClick={() => setConfirmOff(true)}>{t("sync.account.twoStep.turnOff")}</Button>
         </div>
       )}
       <AlertDialog open={confirmOff} onOpenChange={setConfirmOff}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Turn off two-step sign-in?</AlertDialogTitle>
-            <AlertDialogDescription>Signing in by email works with the email code alone again. The authenticator and the recovery codes are removed.</AlertDialogDescription>
+            <AlertDialogTitle>{t("sync.account.twoStep.turnOffDialogTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("sync.account.twoStep.turnOffDialogDescription")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Keep it on</AlertDialogCancel>
+            <AlertDialogCancel>{t("sync.account.twoStep.keepItOn")}</AlertDialogCancel>
             <Button variant="destructive" onClick={() => {
               setConfirmOff(false);
-              void guarded("turn off two-step sign-in", async () => {
+              void guarded("disableTwoStep", async () => {
                 setTf(await account.setTwoFactor(false));
-                toast.success("Two-step sign-in is off");
+                toast.success(t("sync.account.twoStep.toastDisabled"));
               });
-            }}>Turn off</Button>
+            }}>{t("sync.account.twoStep.turnOff")}</Button>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -781,27 +870,28 @@ function saveText(name: string, text: string) {
 
 /** The recovery codes, shown once: copy or download them, and say they're saved. */
 function RecoveryCodes({ email, codes, onDone }: { email: string; codes: string[]; onDone(): void }) {
+  const { t } = useI18n();
   const [saved, setSaved] = useState(false);
   const [copied, setCopied] = useState(false);
-  const text = `Etude recovery codes for ${email}\nEach one signs in once, in place of the authenticator code.\n\n${codes.join("\n")}\n`;
+  const text = t("sync.account.recovery.downloadText", { email, codes: codes.join("\n") });
   return (
     <div className="flex flex-col gap-4" data-recovery-codes>
-      <p className="text-sm">Save these recovery codes somewhere safe, away from your phone. If you lose the authenticator, each one signs in once. They're shown only now.</p>
+      <p className="text-sm">{t("sync.account.recovery.description")}</p>
       <ul className="grid grid-cols-2 gap-x-6 gap-y-1.5 rounded-lg border border-warning/40 bg-warning/5 p-3.5 font-mono text-[13px] sm:grid-cols-3">
         {codes.map((c) => <li key={c} className="select-all">{c}</li>)}
       </ul>
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" variant="outline" size="sm" className="phone:h-10 gap-1.5 h-8" onClick={() => navigator.clipboard.writeText(text).then(() => (setCopied(true), window.setTimeout(() => setCopied(false), 1500)), () => toast.error("Couldn't copy", { description: "The browser blocked clipboard access." }))}>
-          {copied ? <Check className="size-4 text-success" /> : <Copy className="size-4" />} {copied ? "Copied" : "Copy"}
+        <Button type="button" variant="outline" size="sm" className="phone:h-10 gap-1.5 h-8" onClick={() => navigator.clipboard.writeText(text).then(() => (setCopied(true), window.setTimeout(() => setCopied(false), 1500)), () => toast.error(t("sync.error.copyFailed"), { description: t("sync.error.clipboardBlocked") }))}>
+          {copied ? <Check className="size-4 text-success" /> : <Copy className="size-4" />} {copied ? t("sync.action.copied") : t("sync.action.copy")}
         </Button>
-        <Button type="button" variant="outline" size="sm" className="phone:h-10 h-8" onClick={() => saveText("etude-recovery-codes.txt", text)}>Download</Button>
+        <Button type="button" variant="outline" size="sm" className="phone:h-10 h-8" onClick={() => saveText("etude-recovery-codes.txt", text)}>{t("sync.action.download")}</Button>
       </div>
       <label className="flex items-start gap-2.5 text-sm">
         <input type="checkbox" className="mt-0.5 size-4 accent-[var(--highlight)]" checked={saved} onChange={(e) => setSaved(e.target.checked)} />
-        <span>I saved the recovery codes.</span>
+        <span>{t("sync.account.recovery.confirmSaved")}</span>
       </label>
       <div>
-        <Button type="button" size="sm" className="phone:h-10 h-8" disabled={!saved} onClick={onDone}>Done</Button>
+        <Button type="button" size="sm" className="phone:h-10 h-8" disabled={!saved} onClick={onDone}>{t("sync.action.done")}</Button>
       </div>
     </div>
   );

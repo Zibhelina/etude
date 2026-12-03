@@ -9274,5 +9274,2078 @@
     "vars": {
       "id": "Generated lowercase slug identifier"
     }
+  },
+  "sync.title": {
+    "description": "Settings -> Sync section heading.",
+    "kind": "heading",
+    "maxChars": 24
+  },
+  "sync.description.endToEnd": {
+    "description": "Settings -> Sync section description when end-to-end encryption with a Sync password is active.",
+    "kind": "sentence"
+  },
+  "sync.description.serverKey": {
+    "description": "Settings -> Sync section description when server-held vault key encryption is active.",
+    "kind": "sentence"
+  },
+  "sync.description.default": {
+    "description": "Settings -> Sync section description before Sync is configured or when encryption mode is unknown.",
+    "kind": "sentence"
+  },
+  "sync.size.kb": {
+    "description": "Formatted file or storage size in kilobytes.",
+    "kind": "label",
+    "maxChars": 16,
+    "vars": {
+      "value": "Localized numeric amount in kilobytes"
+    }
+  },
+  "sync.size.mb": {
+    "description": "Formatted file or storage size in megabytes.",
+    "kind": "label",
+    "maxChars": 16,
+    "vars": {
+      "value": "Localized numeric amount in megabytes"
+    }
+  },
+  "sync.size.gb": {
+    "description": "Formatted file or storage size in gigabytes.",
+    "kind": "label",
+    "maxChars": 16,
+    "vars": {
+      "value": "Localized numeric amount in gigabytes"
+    }
+  },
+  "sync.tier.free": {
+    "description": "Plan tier name for the free (no Sync) tier.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "sync.tier.basic": {
+    "description": "Plan tier name for the Basic Sync plan.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "sync.tier.plus": {
+    "description": "Plan tier name for the Plus Sync plan.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "sync.tier.max": {
+    "description": "Plan tier name for the Max Sync plan.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "sync.action.tryAgain": {
+    "description": "Button to retry loading Account or Sync status after an error.",
+    "kind": "button",
+    "maxChars": 20
+  },
+  "sync.action.sendAgain": {
+    "description": "Button to resend the one-time email sign-in code.",
+    "kind": "button",
+    "maxChars": 24
+  },
+  "sync.action.useAnotherEmail": {
+    "description": "Button to go back and enter a different email address during sign-in.",
+    "kind": "button",
+    "maxChars": 28
+  },
+  "sync.action.change": {
+    "description": "Inline link button to edit the Etude server URL.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "sync.action.save": {
+    "description": "Button to save the custom Etude server URL.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "sync.action.signOut": {
+    "description": "Button to sign out of the Etude account or Sync on this device.",
+    "kind": "button",
+    "maxChars": 20
+  },
+  "sync.action.cancel": {
+    "description": "Button to cancel an in-progress form or confirmation dialog.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "sync.action.confirm": {
+    "description": "Button to confirm a verification code or re-authentication step.",
+    "kind": "button",
+    "maxChars": 18
+  },
+  "sync.action.later": {
+    "description": "Button to dismiss the pending email confirmation code form and finish it later.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "sync.action.continue": {
+    "description": "Primary button to proceed after two-step verification or saving a recovery key.",
+    "kind": "button",
+    "maxChars": 20
+  },
+  "sync.action.copy": {
+    "description": "Button to copy recovery codes or the Sync recovery key to the clipboard.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "sync.action.copied": {
+    "description": "Temporary button label shown briefly after copying to the clipboard succeeds.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "sync.action.download": {
+    "description": "Button to download two-step recovery codes as a text file.",
+    "kind": "button",
+    "maxChars": 20
+  },
+  "sync.action.done": {
+    "description": "Button to finish the recovery codes setup step after confirming they are saved.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "sync.action.chooseFolder": {
+    "description": "Button in the desktop app that opens the OS folder picker for folder sync.",
+    "kind": "button",
+    "maxChars": 18
+  },
+  "sync.field.email": {
+    "description": "Input field label for an email address.",
+    "kind": "label",
+    "maxChars": 24
+  },
+  "sync.field.emailPlaceholder": {
+    "description": "Example email placeholder in the email sign-in input.",
+    "kind": "placeholder"
+  },
+  "sync.field.sixDigitCodePlaceholder": {
+    "description": "Placeholder for a 6-digit email or authenticator verification code input.",
+    "kind": "placeholder"
+  },
+  "sync.field.server": {
+    "description": "Label for the Sync/Etude server URL field or status row.",
+    "kind": "label",
+    "maxChars": 24
+  },
+  "sync.field.password": {
+    "description": "Label for the Sync password input when unlocking an existing vault.",
+    "kind": "label",
+    "maxChars": 24
+  },
+  "sync.field.syncPassword": {
+    "description": "Label for the Sync password input when creating or adding a Sync password.",
+    "kind": "label",
+    "maxChars": 28
+  },
+  "sync.field.confirmPassword": {
+    "description": "Label for the password confirmation input.",
+    "kind": "label",
+    "maxChars": 28
+  },
+  "sync.field.recoveryKey": {
+    "description": "Label for the Sync recovery key input.",
+    "kind": "label",
+    "maxChars": 28
+  },
+  "sync.field.recoveryKeyPlaceholder": {
+    "description": "Placeholder inside the Sync recovery key input.",
+    "kind": "placeholder"
+  },
+  "sync.error.requestFailed": {
+    "description": "Generic fallback error message when an Account or Sync network request fails without details.",
+    "kind": "sentence"
+  },
+  "sync.error.syncRequestFailed": {
+    "description": "Generic fallback error message when a local /api/sync/* request fails without details.",
+    "kind": "sentence"
+  },
+  "sync.error.readStatus": {
+    "description": "Error shown in Settings -> Sync when the sync status could not be loaded.",
+    "kind": "sentence",
+    "vars": {
+      "error": "Underlying error message"
+    }
+  },
+  "sync.error.copyFailed": {
+    "description": "Toast title when copying a recovery key or recovery codes to the clipboard fails.",
+    "kind": "toast",
+    "maxChars": 28
+  },
+  "sync.error.clipboardBlocked": {
+    "description": "Toast description explaining that clipboard write access was blocked by the browser.",
+    "kind": "toast"
+  },
+  "sync.error.openBillingPortal": {
+    "description": "Toast title when opening the Polar billing portal fails.",
+    "kind": "toast"
+  },
+  "sync.error.openCreditCheckout": {
+    "description": "Toast title when opening the web AI credit pack checkout fails.",
+    "kind": "toast"
+  },
+  "sync.error.openCheckout": {
+    "description": "Toast title when opening the web Sync subscription checkout fails.",
+    "kind": "toast"
+  },
+  "sync.error.openPage": {
+    "description": "Toast title when opening the external subscription management page fails.",
+    "kind": "toast"
+  },
+  "sync.validation.enterEmail": {
+    "description": "Validation error shown when submitting Sync sign-in with an empty email field.",
+    "kind": "sentence"
+  },
+  "sync.validation.enterEmailCode": {
+    "description": "Validation error shown when submitting verification with an empty code field.",
+    "kind": "sentence"
+  },
+  "sync.validation.enterServerUrl": {
+    "description": "Validation error shown when the custom Sync server URL is not a valid http or https URL.",
+    "kind": "sentence"
+  },
+  "sync.validation.enterRecoveryKey": {
+    "description": "Validation error shown when submitting recovery unlock or password change without entering a recovery key.",
+    "kind": "sentence"
+  },
+  "sync.validation.enterSyncPassword": {
+    "description": "Validation error shown when unlocking an existing Sync vault with an empty password.",
+    "kind": "sentence"
+  },
+  "sync.validation.chooseSyncPassword": {
+    "description": "Validation error shown when creating or adding a Sync password with an empty field.",
+    "kind": "sentence"
+  },
+  "sync.validation.passwordsMismatch": {
+    "description": "Validation error shown when the Sync password and confirmation password do not match.",
+    "kind": "sentence"
+  },
+  "sync.validation.enterCurrentSyncPassword": {
+    "description": "Validation error shown when changing the Sync password without entering the current password.",
+    "kind": "sentence"
+  },
+  "sync.validation.passwordMinLength": {
+    "description": "Validation error shown when the new Sync password is shorter than 8 characters.",
+    "kind": "sentence"
+  },
+  "sync.validation.newPasswordsMismatch": {
+    "description": "Validation error shown when the new Sync password and its confirmation do not match.",
+    "kind": "sentence"
+  },
+  "sync.reauth.title": {
+    "description": "Heading for the fresh sign-in confirmation dialog or step.",
+    "kind": "heading",
+    "maxChars": 32
+  },
+  "sync.reauth.addPassword": {
+    "description": "Prompt asking the user to sign in again before adding a Sync password.",
+    "kind": "sentence"
+  },
+  "sync.reauth.changePassword": {
+    "description": "Prompt asking the user to sign in again before changing the Sync password.",
+    "kind": "sentence"
+  },
+  "sync.reauth.removePassword": {
+    "description": "Prompt asking the user to sign in again before removing the Sync password.",
+    "kind": "sentence"
+  },
+  "sync.reauth.startSyncing": {
+    "description": "Prompt asking the user to sign in again before starting Sync on a device with a server-kept key.",
+    "kind": "sentence"
+  },
+  "sync.reauth.unlockSync": {
+    "description": "Prompt asking the user to sign in again before unlocking an end-to-end encrypted Sync vault.",
+    "kind": "sentence"
+  },
+  "sync.step.ariaLabel": {
+    "description": "Accessible label for the ordered step progress indicator during Sync setup.",
+    "kind": "aria"
+  },
+  "sync.step.email": {
+    "description": "First step label in the Sync setup progress bar.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "sync.step.plan": {
+    "description": "Second step label in the Sync setup progress bar when choosing a plan.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "sync.step.password": {
+    "description": "Final step label in the Sync setup progress bar when a Sync password is required.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "sync.step.start": {
+    "description": "Final step label in the Sync setup progress bar when starting without a Sync password.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "sync.setup.title": {
+    "description": "Heading on the first step of Settings -> Sync setup.",
+    "kind": "heading",
+    "maxChars": 32
+  },
+  "sync.setup.customServerCodes": {
+    "description": "Lead sentence when signing in to a non-default custom Sync server.",
+    "kind": "sentence",
+    "vars": {
+      "server": "Custom Sync server URL"
+    }
+  },
+  "sync.setup.leadWithPricing": {
+    "description": "Lead sentence on desktop/web explaining Etude Sync plans, pricing, free self-hosted/folder option, and email-code sign-in.",
+    "kind": "sentence"
+  },
+  "sync.setup.leadSimple": {
+    "description": "Lead sentence on native mobile apps (without website pricing) explaining email-code sign-in.",
+    "kind": "sentence"
+  },
+  "sync.setup.ownServerOrFolder": {
+    "description": "Collapsible summary toggle on desktop/web for configuring a custom server or local sync folder.",
+    "kind": "label"
+  },
+  "sync.setup.ownServer": {
+    "description": "Collapsible summary toggle on mobile or local-only builds for configuring a custom server.",
+    "kind": "label"
+  },
+  "sync.setup.nativeIntro": {
+    "description": "Explanation inside the custom server disclosure in iOS and Android apps.",
+    "kind": "sentence"
+  },
+  "sync.setup.advancedIntro": {
+    "description": "Explanation inside the custom server/folder disclosure on desktop and web.",
+    "kind": "sentence"
+  },
+  "sync.setup.serverHint": {
+    "description": "Helper text under the Sync server URL input.",
+    "kind": "sentence"
+  },
+  "sync.setup.folderLabel": {
+    "description": "Label for the optional local folder sync path input.",
+    "kind": "label",
+    "maxChars": 28
+  },
+  "sync.setup.folderHint": {
+    "description": "Helper text under the optional folder sync input.",
+    "kind": "sentence"
+  },
+  "sync.setup.useThisFolder": {
+    "description": "Submit button label when setting up Sync using a local folder.",
+    "kind": "button",
+    "maxChars": 24
+  },
+  "sync.setup.sendCode": {
+    "description": "Submit button label to send a sign-in code by email.",
+    "kind": "button",
+    "maxChars": 20
+  },
+  "sync.setup.changeServer": {
+    "description": "Secondary button to reset the configured Sync server and pick another.",
+    "kind": "button",
+    "maxChars": 24
+  },
+  "sync.setup.signInCodeLabel": {
+    "description": "Label for the one-time sign-in code input in Sync setup.",
+    "kind": "label",
+    "maxChars": 24
+  },
+  "sync.setup.verify": {
+    "description": "Submit button to verify the email sign-in code in Sync setup.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "sync.setup.toastReady": {
+    "description": "Toast title shown after completing initial Sync setup and confirming the recovery key.",
+    "kind": "toast"
+  },
+  "sync.unlock.title": {
+    "description": "Heading when unlocking an existing encrypted Sync vault on a new device.",
+    "kind": "heading",
+    "maxChars": 32
+  },
+  "sync.unlock.createPasswordTitle": {
+    "description": "Heading when creating a new Sync password for a new end-to-end encrypted vault.",
+    "kind": "heading",
+    "maxChars": 40
+  },
+  "sync.unlock.startSyncing": {
+    "description": "Heading and primary submit button label to start syncing.",
+    "kind": "button",
+    "maxChars": 24
+  },
+  "sync.unlock.serverVaultAsLead": {
+    "description": "Lead sentence when joining an existing Sync account that uses a server-kept key, showing the signed-in email.",
+    "kind": "sentence",
+    "vars": {
+      "email": "Signed-in account email address"
+    }
+  },
+  "sync.unlock.serverVaultLead": {
+    "description": "Lead sentence when joining an existing Sync account that uses a server-kept key without displaying an email.",
+    "kind": "sentence"
+  },
+  "sync.unlock.noPasswordLead": {
+    "description": "Lead sentence explaining passwordless Sync setup where the server holds the vault key.",
+    "kind": "sentence"
+  },
+  "sync.unlock.newVaultOptionalLead": {
+    "description": "Lead sentence explaining end-to-end Sync password creation when a password is optional.",
+    "kind": "sentence"
+  },
+  "sync.unlock.newVaultLead": {
+    "description": "Lead sentence explaining end-to-end Sync password creation when the server requires a password.",
+    "kind": "sentence"
+  },
+  "sync.unlock.existingVaultAsLead": {
+    "description": "Lead sentence asking for the existing Sync password, showing the signed-in email.",
+    "kind": "sentence",
+    "vars": {
+      "email": "Signed-in account email address"
+    }
+  },
+  "sync.unlock.existingVaultLead": {
+    "description": "Lead sentence asking for the existing Sync password without displaying an email.",
+    "kind": "sentence"
+  },
+  "sync.unlock.usePasswordInstead": {
+    "description": "Secondary button to switch from passwordless Sync setup to creating an end-to-end Sync password.",
+    "kind": "button",
+    "maxChars": 36
+  },
+  "sync.unlock.unlockButton": {
+    "description": "Submit button to unlock an existing encrypted Sync vault.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "sync.unlock.usePassword": {
+    "description": "Secondary button to switch back from recovery key entry to password entry.",
+    "kind": "button",
+    "maxChars": 28
+  },
+  "sync.unlock.syncWithoutPassword": {
+    "description": "Secondary button to switch from creating a Sync password back to passwordless Sync setup.",
+    "kind": "button",
+    "maxChars": 36
+  },
+  "sync.unlock.forgotUseRecovery": {
+    "description": "Secondary button to unlock or change password using the recovery key instead of the Sync password.",
+    "kind": "button",
+    "maxChars": 40
+  },
+  "sync.unlock.notYouSignOut": {
+    "description": "Footer prompt allowing the user to sign out if signed in to the wrong account.",
+    "kind": "sentence",
+    "vars": {
+      "action": "Inline Sign out link button"
+    }
+  },
+  "sync.recovery.title": {
+    "description": "Heading for the one-time Sync recovery key screen.",
+    "kind": "heading",
+    "maxChars": 36
+  },
+  "sync.recovery.description": {
+    "description": "Warning explaining that the Sync recovery key is shown only once and is required if the password is forgotten.",
+    "kind": "sentence"
+  },
+  "sync.recovery.confirmSaved": {
+    "description": "Checkbox label confirming the user saved the Sync recovery key.",
+    "kind": "label"
+  },
+  "sync.state.syncing": {
+    "description": "Sync status headline while a sync run is currently in progress.",
+    "kind": "status",
+    "maxChars": 20
+  },
+  "sync.state.needsAttention": {
+    "description": "Sync status headline when the last sync run encountered an error.",
+    "kind": "status",
+    "maxChars": 28
+  },
+  "sync.state.pendingChanges": {
+    "description": "Sync status headline showing how many local changes are queued to sync.",
+    "kind": "status",
+    "maxChars": 32,
+    "vars": {
+      "n": "Formatted count of pending local changes"
+    }
+  },
+  "sync.state.notSyncedYet": {
+    "description": "Sync status headline when Sync is ready but has not completed its first sync yet.",
+    "kind": "status",
+    "maxChars": 24
+  },
+  "sync.state.upToDate": {
+    "description": "Sync status headline when everything is synced and current.",
+    "kind": "status",
+    "maxChars": 20
+  },
+  "sync.ready.offForAccount": {
+    "description": "Sync status headline when cloud Sync is configured on this device but the account has no active plan.",
+    "kind": "status",
+    "maxChars": 40
+  },
+  "sync.ready.mediaActive": {
+    "description": "Notice shown after collection sync finishes while media files continue syncing in the background.",
+    "kind": "sentence"
+  },
+  "sync.ready.mediaError": {
+    "description": "Notice shown when some media files failed to sync and will retry later.",
+    "kind": "sentence",
+    "vars": {
+      "error": "Store-safe error message describing the media sync failure"
+    }
+  },
+  "sync.ready.lastSync": {
+    "description": "Definition list term for the timestamp of the last completed sync.",
+    "kind": "label",
+    "maxChars": 20
+  },
+  "sync.ready.never": {
+    "description": "Value shown for Last sync before any sync has completed.",
+    "kind": "status",
+    "maxChars": 16
+  },
+  "sync.ready.plan": {
+    "description": "Definition list term for the current Sync subscription plan.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "sync.ready.storage": {
+    "description": "Definition list term for cloud Sync storage usage.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "sync.ready.aiCredits": {
+    "description": "Definition list term for AI credit balance.",
+    "kind": "label",
+    "maxChars": 20
+  },
+  "sync.ready.account": {
+    "description": "Definition list term for the signed-in account email.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "sync.ready.encryption": {
+    "description": "Definition list term for the Sync encryption mode.",
+    "kind": "label",
+    "maxChars": 20
+  },
+  "sync.ready.encryptionEndToEnd": {
+    "description": "Status text indicating end-to-end encryption protected by the user's Sync password.",
+    "kind": "status"
+  },
+  "sync.ready.encryptionServerKey": {
+    "description": "Status text indicating encrypted sync where the server keeps the vault key.",
+    "kind": "status"
+  },
+  "sync.ready.encryptionEndToEndHint": {
+    "description": "Subtext under the end-to-end encryption status.",
+    "kind": "sentence"
+  },
+  "sync.ready.encryptionServerKeyHint": {
+    "description": "Subtext under the server-key encryption status explaining how a Sync password changes it.",
+    "kind": "sentence"
+  },
+  "sync.ready.removePassword": {
+    "description": "Link button to remove the Sync password and switch to a server-held key.",
+    "kind": "button",
+    "maxChars": 36
+  },
+  "sync.ready.addPassword": {
+    "description": "Link button and form heading to add an end-to-end Sync password.",
+    "kind": "button",
+    "maxChars": 32
+  },
+  "sync.ready.changePassword": {
+    "description": "Link button and form heading to change the existing Sync password.",
+    "kind": "button",
+    "maxChars": 36
+  },
+  "sync.ready.folder": {
+    "description": "Definition list term for the local sync folder path.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "sync.ready.folderTitle": {
+    "description": "Tooltip on the local folder path in desktop/web builds.",
+    "kind": "tooltip"
+  },
+  "sync.ready.folderNativeTitle": {
+    "description": "Tooltip on the sync folder path in native mobile apps.",
+    "kind": "tooltip"
+  },
+  "sync.ready.notSet": {
+    "description": "Fallback text shown when folder sync is selected but no folder path is set.",
+    "kind": "status",
+    "maxChars": 16
+  },
+  "sync.ready.syncNow": {
+    "description": "Primary button to trigger an immediate sync.",
+    "kind": "button",
+    "maxChars": 20
+  },
+  "sync.password.changeLead": {
+    "description": "Explanation above the Change the Sync password form.",
+    "kind": "sentence"
+  },
+  "sync.password.currentLabel": {
+    "description": "Input label for the current Sync password when changing passwords.",
+    "kind": "label",
+    "maxChars": 32
+  },
+  "sync.password.useCurrentInstead": {
+    "description": "Link button to switch from recovery key back to current password when changing the Sync password.",
+    "kind": "button",
+    "maxChars": 40
+  },
+  "sync.password.newLabel": {
+    "description": "Input label for the new Sync password.",
+    "kind": "label",
+    "maxChars": 28
+  },
+  "sync.password.minLengthHint": {
+    "description": "Helper hint stating the minimum 8-character password length.",
+    "kind": "sentence"
+  },
+  "sync.password.confirmNewLabel": {
+    "description": "Input label to confirm the new Sync password.",
+    "kind": "label",
+    "maxChars": 28
+  },
+  "sync.password.changeButton": {
+    "description": "Submit button for changing the Sync password.",
+    "kind": "button",
+    "maxChars": 24
+  },
+  "sync.password.addLead": {
+    "description": "Explanation above the Add a Sync password form.",
+    "kind": "sentence"
+  },
+  "sync.password.addButton": {
+    "description": "Submit button for adding a Sync password.",
+    "kind": "button",
+    "maxChars": 20
+  },
+  "sync.password.removeDialogTitle": {
+    "description": "Confirmation dialog title when removing the Sync password.",
+    "kind": "dialog"
+  },
+  "sync.password.removeDialogDescription": {
+    "description": "Confirmation dialog body warning about removing end-to-end encryption.",
+    "kind": "dialog"
+  },
+  "sync.password.keepPassword": {
+    "description": "Cancel button in the Remove the Sync password dialog.",
+    "kind": "button",
+    "maxChars": 24
+  },
+  "sync.password.removeConfirm": {
+    "description": "Destructive confirm button in the Remove the Sync password dialog.",
+    "kind": "button",
+    "maxChars": 20
+  },
+  "sync.password.toastAdded": {
+    "description": "Toast title shown after adding a Sync password and confirming the recovery key.",
+    "kind": "toast"
+  },
+  "sync.password.toastAddedDescription": {
+    "description": "Toast description shown after adding a Sync password.",
+    "kind": "toast"
+  },
+  "sync.password.toastChanged": {
+    "description": "Toast title shown after changing the Sync password.",
+    "kind": "toast"
+  },
+  "sync.password.toastChangedDescription": {
+    "description": "Toast description shown after changing the Sync password.",
+    "kind": "toast"
+  },
+  "sync.password.toastRemoved": {
+    "description": "Toast title shown after removing the Sync password.",
+    "kind": "toast"
+  },
+  "sync.password.toastRemovedDescription": {
+    "description": "Toast description shown after removing the Sync password.",
+    "kind": "toast"
+  },
+  "sync.signOutDialog.title": {
+    "description": "Confirmation dialog title when signing out of Sync.",
+    "kind": "dialog"
+  },
+  "sync.signOutDialog.description": {
+    "description": "Confirmation dialog body reassuring the user that their local collection stays intact.",
+    "kind": "dialog"
+  },
+  "sync.reason.billingOff": {
+    "description": "Plan status shown on self-hosted or free servers where billing is disabled.",
+    "kind": "status"
+  },
+  "sync.reason.active": {
+    "description": "Plan status shown when the Sync subscription is active.",
+    "kind": "status",
+    "maxChars": 16
+  },
+  "sync.reason.canceledUntilEnd": {
+    "description": "Plan status shown when the subscription was canceled but stays active until the billing period ends.",
+    "kind": "status"
+  },
+  "sync.reason.grace": {
+    "description": "Plan status on desktop/web during a failed-payment grace period.",
+    "kind": "status"
+  },
+  "sync.reason.pastDue": {
+    "description": "Plan status on desktop/web when Sync is paused due to a failed payment.",
+    "kind": "status"
+  },
+  "sync.reason.ended": {
+    "description": "Plan status shown when a subscription has expired or been revoked.",
+    "kind": "status",
+    "maxChars": 16
+  },
+  "sync.reason.none": {
+    "description": "Plan status on desktop/web when the account has no subscription.",
+    "kind": "status",
+    "maxChars": 24
+  },
+  "sync.reason.nativeNone": {
+    "description": "Plan status in native mobile apps when Sync is not active.",
+    "kind": "status",
+    "maxChars": 20
+  },
+  "sync.reason.nativePastDue": {
+    "description": "Plan status in native mobile apps when Sync is paused.",
+    "kind": "status",
+    "maxChars": 16
+  },
+  "sync.reason.nativeGrace": {
+    "description": "Plan status in native mobile apps during a grace period.",
+    "kind": "status"
+  },
+  "sync.plan.pickTitle": {
+    "description": "Heading for the plan selection step in Sync setup on desktop and web.",
+    "kind": "heading",
+    "maxChars": 28
+  },
+  "sync.plan.signedInAsLead": {
+    "description": "Lead sentence above the plan chooser showing the signed-in email address.",
+    "kind": "sentence",
+    "vars": {
+      "email": "Signed-in account email address"
+    }
+  },
+  "sync.plan.signedInLead": {
+    "description": "Lead sentence above the plan chooser when no email address is displayed.",
+    "kind": "sentence"
+  },
+  "sync.plan.renewsOn": {
+    "description": "Subscription renewal date label.",
+    "kind": "status",
+    "vars": {
+      "date": "Formatted renewal date"
+    }
+  },
+  "sync.plan.endsOn": {
+    "description": "Subscription end date label for a canceled subscription.",
+    "kind": "status",
+    "vars": {
+      "date": "Formatted end date"
+    }
+  },
+  "sync.plan.syncingUntil": {
+    "description": "Grace-period end date label showing how long Sync keeps working.",
+    "kind": "status",
+    "vars": {
+      "date": "Formatted grace period end date"
+    }
+  },
+  "sync.plan.opening": {
+    "description": "Temporary link label while opening the external billing portal.",
+    "kind": "button",
+    "maxChars": 18
+  },
+  "sync.plan.changePlan": {
+    "description": "Button or dialog title to change the Sync subscription plan.",
+    "kind": "button",
+    "maxChars": 24
+  },
+  "sync.plan.changeOrManage": {
+    "description": "Button to open the external billing portal to change or manage the Sync plan.",
+    "kind": "button",
+    "maxChars": 30
+  },
+  "sync.plan.changeUnbilledDescription": {
+    "description": "Dialog description when Sync is active manually without a recurring subscription yet.",
+    "kind": "dialog"
+  },
+  "sync.plan.storeSource.apple": {
+    "description": "Note shown on desktop/web when the active Sync subscription was purchased via Apple App Store.",
+    "kind": "sentence"
+  },
+  "sync.plan.storeSource.google": {
+    "description": "Note shown on desktop/web when the active Sync subscription was purchased via Google Play.",
+    "kind": "sentence"
+  },
+  "sync.plan.storeEntryDescription": {
+    "description": "Summary of Etude Sync and available storage tiers shown before opening the store plans sheet.",
+    "kind": "sentence",
+    "vars": {
+      "tiers": "Comma-separated list of tier names and storage quotas, e.g. Basic: 2 GB, Plus: 20 GB, Max: 100 GB"
+    }
+  },
+  "sync.plan.storeEntryTier": {
+    "description": "Single tier name and storage quota pair in the store entry summary.",
+    "kind": "label",
+    "vars": {
+      "name": "Plan tier name (e.g. Basic)",
+      "quota": "Formatted storage quota (e.g. 2 GB)"
+    }
+  },
+  "sync.plan.seePlans": {
+    "description": "Primary button in native apps to open the full-screen Sync plans sheet.",
+    "kind": "button",
+    "maxChars": 20
+  },
+  "sync.plan.toastActive": {
+    "description": "Toast title shown when polling detects that a newly paid Sync subscription is active.",
+    "kind": "toast"
+  },
+  "sync.plan.checkAgain": {
+    "description": "Button to refresh account status when Sync is not active and in-app purchasing is unavailable.",
+    "kind": "button",
+    "maxChars": 20
+  },
+  "sync.plan.checkoutBlocked": {
+    "description": "Status message shown when the browser blocked the checkout popup tab.",
+    "kind": "sentence"
+  },
+  "sync.plan.checkoutWaiting": {
+    "description": "Status message shown while waiting for the user to complete checkout in the browser.",
+    "kind": "sentence"
+  },
+  "sync.plan.openCheckout": {
+    "description": "Button link to open the external checkout URL manually.",
+    "kind": "button",
+    "maxChars": 24
+  },
+  "sync.plan.notActiveYet": {
+    "description": "Helper note shown if the user clicks I've paid before the subscription webhook finishes processing.",
+    "kind": "sentence"
+  },
+  "sync.plan.ivePaid": {
+    "description": "Button to immediately re-check whether the checkout payment has activated Sync.",
+    "kind": "button",
+    "maxChars": 20
+  },
+  "sync.plan.backToPlans": {
+    "description": "Button to leave the waiting-for-checkout state and return to plan options.",
+    "kind": "button",
+    "maxChars": 24
+  },
+  "sync.plan.billingIntervalAria": {
+    "description": "Accessible label for the Yearly/Monthly billing interval toggle in web plan chooser.",
+    "kind": "aria"
+  },
+  "sync.plan.yearlySave": {
+    "description": "Radio option label for yearly billing highlighting the 33% discount.",
+    "kind": "button",
+    "maxChars": 28
+  },
+  "sync.plan.syncTierAria": {
+    "description": "Accessible label for the Sync tier radio card group.",
+    "kind": "aria"
+  },
+  "sync.plan.perMonthApprox": {
+    "description": "Effective monthly price shown under a yearly plan price.",
+    "kind": "label",
+    "maxChars": 20,
+    "vars": {
+      "price": "Formatted monthly equivalent price in USD, e.g. US$3.33"
+    }
+  },
+  "sync.plan.cancelAnytime": {
+    "description": "Sublabel on monthly plan cards indicating there is no long-term commitment.",
+    "kind": "label",
+    "maxChars": 24
+  },
+  "sync.plan.fitsCollection": {
+    "description": "Small badge highlighting the smallest Sync tier that fits the user's current collection size.",
+    "kind": "badge",
+    "maxChars": 22
+  },
+  "sync.plan.tierSummary": {
+    "description": "Feature summary line on a web Sync plan card showing encrypted storage and monthly AI credits.",
+    "kind": "label",
+    "vars": {
+      "quota": "Formatted storage quota, e.g. 20 GB",
+      "credits": "Formatted monthly AI credit allowance, e.g. 20,000"
+    }
+  },
+  "sync.plan.continueToCheckout": {
+    "description": "Primary button to open the Polar checkout page for the selected Sync tier.",
+    "kind": "button",
+    "maxChars": 28
+  },
+  "sync.plan.checkoutProviderNote": {
+    "description": "Note below the checkout button explaining that Polar handles payment and BYOK remains free.",
+    "kind": "sentence"
+  },
+  "sync.storage.noteOffline": {
+    "description": "Short reason shown beside unknown storage usage when the Sync server cannot be reached.",
+    "kind": "status"
+  },
+  "sync.storage.noteUnknown": {
+    "description": "Short reason shown beside unknown storage usage when Sync is active but the server omitted storage bytes.",
+    "kind": "status"
+  },
+  "sync.storage.noteWhileActive": {
+    "description": "Short reason shown beside unknown storage usage when Sync is not active.",
+    "kind": "status"
+  },
+  "sync.storage.meterAria": {
+    "description": "Accessible label for the Sync storage meter.",
+    "kind": "aria"
+  },
+  "sync.storage.usedOfQuota": {
+    "description": "Storage usage readout showing used bytes out of total quota.",
+    "kind": "label",
+    "vars": {
+      "used": "Formatted storage used, e.g. 120.5 MB",
+      "quota": "Formatted storage quota, e.g. 2.00 GB"
+    }
+  },
+  "sync.storage.fullWarning": {
+    "description": "Warning shown when cloud storage reaches 100%.",
+    "kind": "sentence"
+  },
+  "sync.storage.nearFullWarning": {
+    "description": "Warning shown when cloud storage usage exceeds 80%.",
+    "kind": "sentence"
+  },
+  "sync.credits.left": {
+    "description": "Short readout of total remaining AI credits in Settings -> Sync.",
+    "kind": "label",
+    "maxChars": 24,
+    "vars": {
+      "n": "Formatted number of remaining AI credits"
+    }
+  },
+  "sync.credits.breakdown": {
+    "description": "Monthly AI credits breakdown when there is no prepaid credit balance.",
+    "kind": "label",
+    "vars": {
+      "remaining": "Formatted monthly credits remaining",
+      "total": "Formatted monthly credit quota"
+    }
+  },
+  "sync.credits.breakdownWithPrepaid": {
+    "description": "Monthly plus prepaid AI credits breakdown.",
+    "kind": "label",
+    "vars": {
+      "remaining": "Formatted monthly credits remaining",
+      "total": "Formatted monthly credit quota",
+      "prepaid": "Formatted prepaid credits remaining"
+    }
+  },
+  "sync.credits.meterAria": {
+    "description": "Accessible label for the monthly AI credits meter.",
+    "kind": "aria"
+  },
+  "sync.credits.nearFullWarning": {
+    "description": "Warning shown when more than 80% of monthly AI credits have been used.",
+    "kind": "sentence"
+  },
+  "sync.credits.packButton": {
+    "description": "Quick-buy button for a prepaid AI credit pack on web/desktop.",
+    "kind": "button",
+    "maxChars": 28,
+    "vars": {
+      "credits": "Formatted number of credits in the pack, e.g. 10,000",
+      "price": "Formatted pack price, e.g. US$5"
+    }
+  },
+  "sync.progress.defaultLabel": {
+    "description": "Default accessible label for the collection sync progress bar.",
+    "kind": "aria"
+  },
+  "sync.progress.mediaLabel": {
+    "description": "Accessible label for the background media sync progress bar.",
+    "kind": "aria"
+  },
+  "sync.progress.collection.snapshot": {
+    "description": "Sync progress step label while downloading the initial collection snapshot.",
+    "kind": "status"
+  },
+  "sync.progress.collection.download": {
+    "description": "Sync progress step label while downloading changes from other devices.",
+    "kind": "status"
+  },
+  "sync.progress.collection.types": {
+    "description": "Sync progress step label while syncing card type assets.",
+    "kind": "status"
+  },
+  "sync.progress.collection.upload": {
+    "description": "Sync progress step label while uploading local changes.",
+    "kind": "status"
+  },
+  "sync.progress.collection.apply": {
+    "description": "Sync progress step label while applying downloaded changes locally.",
+    "kind": "status"
+  },
+  "sync.progress.media.check": {
+    "description": "Media sync progress step label while checking local and remote media files.",
+    "kind": "status"
+  },
+  "sync.progress.media.download": {
+    "description": "Media sync progress step label while downloading media files.",
+    "kind": "status"
+  },
+  "sync.progress.media.upload": {
+    "description": "Media sync progress step label while uploading media files.",
+    "kind": "status"
+  },
+  "sync.progress.filesCount": {
+    "description": "Progress detail counting checked media files out of the total.",
+    "kind": "status",
+    "vars": {
+      "done": "Formatted count of files checked so far",
+      "total": "Formatted total number of files"
+    }
+  },
+  "sync.progress.bytesOf": {
+    "description": "Progress detail showing exact bytes transferred out of a known total.",
+    "kind": "status",
+    "vars": {
+      "done": "Formatted bytes transferred so far",
+      "total": "Formatted total bytes"
+    }
+  },
+  "sync.progress.bytesOfAbout": {
+    "description": "Progress detail showing bytes downloaded out of an estimated total.",
+    "kind": "status",
+    "vars": {
+      "done": "Formatted bytes downloaded so far",
+      "total": "Formatted estimated total bytes"
+    }
+  },
+  "sync.progress.rateUpload": {
+    "description": "Upload transfer speed indicator.",
+    "kind": "status",
+    "maxChars": 20,
+    "vars": {
+      "speed": "Formatted byte size transferred per second, e.g. 1.2 MB"
+    }
+  },
+  "sync.progress.rateDownload": {
+    "description": "Download transfer speed indicator.",
+    "kind": "status",
+    "maxChars": 20,
+    "vars": {
+      "speed": "Formatted byte size transferred per second, e.g. 1.2 MB"
+    }
+  },
+  "sync.twoStep.promptTitle": {
+    "description": "Heading shown when two-step verification is required after email code sign-in.",
+    "kind": "heading",
+    "maxChars": 28
+  },
+  "sync.twoStep.promptDescription": {
+    "description": "Subheading explaining that two-step sign-in is enabled on the account.",
+    "kind": "sentence"
+  },
+  "sync.twoStep.recoveryInstructions": {
+    "description": "Instructions for signing in with a one-time recovery code during two-step verification.",
+    "kind": "sentence"
+  },
+  "sync.twoStep.authenticatorInstructions": {
+    "description": "Instructions for signing in with a code from an authenticator app during two-step verification.",
+    "kind": "sentence"
+  },
+  "sync.twoStep.recoveryLabel": {
+    "description": "Input label for entering a two-step recovery code.",
+    "kind": "label",
+    "maxChars": 24
+  },
+  "sync.twoStep.appCodeLabel": {
+    "description": "Input label for entering a 6-digit code from the authenticator app.",
+    "kind": "label",
+    "maxChars": 28
+  },
+  "sync.twoStep.signInAgain": {
+    "description": "Button to restart sign-in when the two-step ticket has expired or had too many attempts.",
+    "kind": "button",
+    "maxChars": 24
+  },
+  "sync.twoStep.useAuthenticator": {
+    "description": "Secondary button to switch from recovery code entry back to the authenticator app code.",
+    "kind": "button",
+    "maxChars": 32
+  },
+  "sync.twoStep.useRecoveryCode": {
+    "description": "Secondary button to switch from authenticator app code to a recovery code.",
+    "kind": "button",
+    "maxChars": 28
+  },
+  "sync.account.title": {
+    "description": "Settings -> Account section heading.",
+    "kind": "heading",
+    "maxChars": 24
+  },
+  "sync.account.description": {
+    "description": "Settings -> Account section description explaining that an account is optional.",
+    "kind": "sentence"
+  },
+  "sync.account.error.failed": {
+    "description": "Generic error toast title when an account action fails.",
+    "kind": "toast",
+    "maxChars": 28
+  },
+  "sync.account.error.readFailed": {
+    "description": "Error banner in Settings -> Account when loading account status fails.",
+    "kind": "sentence",
+    "vars": {
+      "error": "Underlying error message"
+    }
+  },
+  "sync.account.toast.signedIn": {
+    "description": "Success toast title shown after signing in to an Etude account.",
+    "kind": "toast",
+    "maxChars": 24
+  },
+  "sync.account.toast.signedOutDevice": {
+    "description": "Success toast title shown after signing out on the current device.",
+    "kind": "toast"
+  },
+  "sync.account.signin.title": {
+    "description": "Block heading in Settings -> Account when signed out.",
+    "kind": "heading"
+  },
+  "sync.account.signin.enterCodeTitle": {
+    "description": "Block heading or inline button for entering an emailed verification code.",
+    "kind": "heading",
+    "maxChars": 28
+  },
+  "sync.account.signin.description": {
+    "description": "Helper sentence explaining passwordless email-code sign-in and account creation.",
+    "kind": "sentence"
+  },
+  "sync.account.signin.sentDescription": {
+    "description": "Helper sentence confirming where the 15-minute sign-in code was emailed.",
+    "kind": "sentence",
+    "vars": {
+      "email": "Email address the code was sent to"
+    }
+  },
+  "sync.account.signin.offline": {
+    "description": "Error notice when the configured Etude account server cannot be reached.",
+    "kind": "sentence",
+    "vars": {
+      "server": "Etude server URL",
+      "error": "Connection error message"
+    }
+  },
+  "sync.account.signin.emailCode": {
+    "description": "Primary button to request a one-time sign-in code by email.",
+    "kind": "button",
+    "maxChars": 24
+  },
+  "sync.account.signin.usePasskey": {
+    "description": "Secondary button to sign in using a WebAuthn passkey.",
+    "kind": "button",
+    "maxChars": 24
+  },
+  "sync.account.signin.codeLabel": {
+    "description": "Input label for the emailed verification code in Settings -> Account.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "sync.account.signin.submit": {
+    "description": "Submit button to verify the code and sign in.",
+    "kind": "button",
+    "maxChars": 18
+  },
+  "sync.account.server.label": {
+    "description": "Input label for changing the Etude account server URL.",
+    "kind": "label",
+    "maxChars": 24
+  },
+  "sync.account.server.hint": {
+    "description": "Helper hint under the Etude server URL input.",
+    "kind": "sentence"
+  },
+  "sync.account.profile.reviewerBadge": {
+    "description": "Small badge shown beside the email of an account with Market reviewer privileges.",
+    "kind": "badge",
+    "maxChars": 16
+  },
+  "sync.account.profile.since": {
+    "description": "Account profile subtitle showing creation date and server hostname.",
+    "kind": "label",
+    "vars": {
+      "date": "Formatted account creation date",
+      "server": "Server hostname without protocol"
+    }
+  },
+  "sync.account.email.waitingConfirmation": {
+    "description": "Status line shown while a pending email address change awaits confirmation.",
+    "kind": "sentence",
+    "vars": {
+      "email": "Pending new email address"
+    }
+  },
+  "sync.account.email.changeButton": {
+    "description": "Button to open the change email form.",
+    "kind": "button",
+    "maxChars": 24
+  },
+  "sync.account.email.toastSent": {
+    "description": "Success toast title after starting an email address change.",
+    "kind": "toast"
+  },
+  "sync.account.email.toastSentDescription": {
+    "description": "Success toast description explaining that a confirmation link was sent to the new address.",
+    "kind": "toast"
+  },
+  "sync.account.email.newLabel": {
+    "description": "Input label for the new email address.",
+    "kind": "label",
+    "maxChars": 24
+  },
+  "sync.account.email.sendLink": {
+    "description": "Submit button to send the email change confirmation link.",
+    "kind": "button",
+    "maxChars": 20
+  },
+  "sync.account.email.toastChanged": {
+    "description": "Success toast title after verifying and completing an email change.",
+    "kind": "toast"
+  },
+  "sync.account.email.codeSentTo": {
+    "description": "Input label for entering the confirmation code sent to a specific email address.",
+    "kind": "label",
+    "vars": {
+      "email": "Email address that received the code"
+    }
+  },
+  "sync.account.plan.title": {
+    "description": "Block heading in Settings -> Account for subscription plan and AI credits.",
+    "kind": "heading",
+    "maxChars": 32
+  },
+  "sync.account.plan.summaryQuotaWhen": {
+    "description": "Active plan summary showing tier name, storage quota, and renewal/end date.",
+    "kind": "label",
+    "vars": {
+      "plan": "Plan tier name, e.g. Plus",
+      "quota": "Formatted storage quota, e.g. 20 GB",
+      "when": "Renewal or end status, e.g. Renews Dec 1, 2026"
+    }
+  },
+  "sync.account.plan.summaryQuota": {
+    "description": "Active plan summary showing tier name and storage quota without a date.",
+    "kind": "label",
+    "vars": {
+      "plan": "Plan tier name, e.g. Plus",
+      "quota": "Formatted storage quota, e.g. 20 GB"
+    }
+  },
+  "sync.account.plan.summaryWhen": {
+    "description": "Active plan summary showing tier name and renewal/end date without storage quota.",
+    "kind": "label",
+    "vars": {
+      "plan": "Plan tier name, e.g. Plus",
+      "when": "Renewal or end status, e.g. Renews Dec 1, 2026"
+    }
+  },
+  "sync.account.plan.freeDescription": {
+    "description": "Description shown in Settings -> Account when the user is on the free plan without Sync.",
+    "kind": "sentence"
+  },
+  "sync.account.plan.choosePlan": {
+    "description": "Button linking from Settings -> Account to Settings -> Sync to pick a plan.",
+    "kind": "button",
+    "maxChars": 24
+  },
+  "sync.account.plan.creditsLeft": {
+    "description": "Primary readout of total remaining AI credits in Settings -> Account.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted number of remaining AI credits"
+    }
+  },
+  "sync.account.plan.creditsBreakdown": {
+    "description": "Parenthetical breakdown of monthly AI credits in Settings -> Account.",
+    "kind": "label",
+    "vars": {
+      "remaining": "Formatted monthly credits remaining",
+      "total": "Formatted monthly credit quota"
+    }
+  },
+  "sync.account.plan.creditsBreakdownWithPrepaid": {
+    "description": "Parenthetical breakdown of monthly and prepaid AI credits in Settings -> Account.",
+    "kind": "label",
+    "vars": {
+      "remaining": "Formatted monthly credits remaining",
+      "total": "Formatted monthly credit quota",
+      "prepaid": "Formatted prepaid credits remaining"
+    }
+  },
+  "sync.account.name.label": {
+    "description": "Input label for the public display name.",
+    "kind": "label",
+    "maxChars": 20
+  },
+  "sync.account.name.hint": {
+    "description": "Helper text explaining where the display name appears.",
+    "kind": "sentence"
+  },
+  "sync.account.name.placeholder": {
+    "description": "Default fallback placeholder name shown when no display name is set.",
+    "kind": "placeholder"
+  },
+  "sync.account.name.toastSaved": {
+    "description": "Success toast title when saving a display name.",
+    "kind": "toast"
+  },
+  "sync.account.name.toastCleared": {
+    "description": "Success toast title when clearing the display name.",
+    "kind": "toast"
+  },
+  "sync.account.name.toastError": {
+    "description": "Error toast title when saving the display name fails.",
+    "kind": "toast"
+  },
+  "sync.account.passkeys.title": {
+    "description": "Block heading for WebAuthn passkeys in Settings -> Account.",
+    "kind": "heading",
+    "maxChars": 24
+  },
+  "sync.account.passkeys.description": {
+    "description": "Description of passkeys when passkeys are supported on the current host.",
+    "kind": "sentence"
+  },
+  "sync.account.passkeys.nativeDescription": {
+    "description": "Description of passkeys in native mobile apps where passkeys cannot be added on the current origin.",
+    "kind": "sentence"
+  },
+  "sync.account.passkeys.otherHost": {
+    "description": "Description shown on web/desktop when passkeys belong to a specific relying-party host.",
+    "kind": "sentence",
+    "vars": {
+      "host": "Relying-party domain name for passkeys"
+    }
+  },
+  "sync.account.passkeys.otherServer": {
+    "description": "Description shown on web/desktop when passkeys belong to the server and no rpId is provided.",
+    "kind": "sentence"
+  },
+  "sync.account.passkeys.defaultName": {
+    "description": "Fallback label assigned to a newly registered passkey when navigator.platform is empty.",
+    "kind": "label",
+    "maxChars": 20
+  },
+  "sync.account.passkeys.toastAdded": {
+    "description": "Success toast title after registering a new passkey.",
+    "kind": "toast"
+  },
+  "sync.account.passkeys.addButton": {
+    "description": "Button to register a new passkey.",
+    "kind": "button",
+    "maxChars": 24
+  },
+  "sync.account.passkeys.empty": {
+    "description": "Empty state shown when no passkeys are registered on the account.",
+    "kind": "sentence"
+  },
+  "sync.account.passkeys.added": {
+    "description": "Metadata segment showing when a passkey was registered.",
+    "kind": "label",
+    "vars": {
+      "date": "Formatted creation date"
+    }
+  },
+  "sync.account.passkeys.used": {
+    "description": "Metadata segment showing when a passkey was last used.",
+    "kind": "label",
+    "vars": {
+      "when": "Relative time string, e.g. 2 days ago"
+    }
+  },
+  "sync.account.passkeys.synced": {
+    "description": "Metadata tag indicating a passkey is backed up / synced across devices.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "sync.account.passkeys.remove": {
+    "description": "Button to remove a registered passkey.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "sync.account.passkeys.noneCreated": {
+    "description": "Error thrown when WebAuthn credential creation resolves without returning a credential.",
+    "kind": "sentence"
+  },
+  "sync.account.passkeys.noneChosen": {
+    "description": "Error thrown when WebAuthn sign-in resolves without returning a credential.",
+    "kind": "sentence"
+  },
+  "sync.account.devices.title": {
+    "description": "Block heading for signed-in devices in Settings -> Account.",
+    "kind": "heading",
+    "maxChars": 24
+  },
+  "sync.account.devices.description": {
+    "description": "Description of the signed-in devices list.",
+    "kind": "sentence"
+  },
+  "sync.account.devices.thisDevice": {
+    "description": "Badge marking the device currently viewing Settings -> Account.",
+    "kind": "badge",
+    "maxChars": 20
+  },
+  "sync.account.devices.metaPasskey": {
+    "description": "Device metadata line for a device that signed in using a passkey.",
+    "kind": "label",
+    "vars": {
+      "date": "Formatted sign-in date",
+      "when": "Relative time since last seen"
+    }
+  },
+  "sync.account.devices.metaEmailCode": {
+    "description": "Device metadata line for a device that signed in using an email code.",
+    "kind": "label",
+    "vars": {
+      "date": "Formatted sign-in date",
+      "when": "Relative time since last seen"
+    }
+  },
+  "sync.account.devices.toastSignedOut": {
+    "description": "Success toast shown after revoking another signed-in device.",
+    "kind": "toast",
+    "vars": {
+      "name": "Device name that was signed out"
+    }
+  },
+  "sync.account.devices.revoke": {
+    "description": "Button to sign out another device from the account.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "sync.account.selling.title": {
+    "description": "Block heading in Settings -> Account for selling decks on the Market.",
+    "kind": "heading",
+    "maxChars": 28
+  },
+  "sync.account.selling.description": {
+    "description": "Description of deck selling on desktop and web.",
+    "kind": "sentence"
+  },
+  "sync.account.selling.nativeDescription": {
+    "description": "Description of deck selling in native mobile apps where selling is unavailable.",
+    "kind": "sentence"
+  },
+  "sync.account.selling.openButton": {
+    "description": "Button that navigates to the Selling tab of Market.",
+    "kind": "button",
+    "maxChars": 22
+  },
+  "sync.account.data.title": {
+    "description": "Block heading in Settings -> Account for data export and account deletion.",
+    "kind": "heading",
+    "maxChars": 24
+  },
+  "sync.account.data.description": {
+    "description": "Description explaining account data export and deletion.",
+    "kind": "sentence"
+  },
+  "sync.account.data.exportFailed": {
+    "description": "Error toast title when exporting account data fails.",
+    "kind": "toast"
+  },
+  "sync.account.data.exportButton": {
+    "description": "Button to download a JSON export of server-held account data.",
+    "kind": "button",
+    "maxChars": 24
+  },
+  "sync.account.delete.button": {
+    "description": "Button to open or confirm permanent account deletion.",
+    "kind": "button",
+    "maxChars": 24
+  },
+  "sync.account.delete.dialogTitle": {
+    "description": "Confirmation dialog title for deleting the Etude account.",
+    "kind": "dialog"
+  },
+  "sync.account.delete.dialogBody": {
+    "description": "Confirmation dialog warning explaining what deleting the account removes (default/web billing).",
+    "kind": "dialog"
+  },
+  "sync.account.delete.dialogBodyApple": {
+    "description": "Confirmation dialog warning including a reminder to cancel an App Store subscription in Apple Account settings.",
+    "kind": "dialog"
+  },
+  "sync.account.delete.dialogBodyGoogle": {
+    "description": "Confirmation dialog warning including a reminder to cancel a Google Play subscription in the Play Store.",
+    "kind": "dialog"
+  },
+  "sync.account.delete.localStays": {
+    "description": "Reassurance paragraph in the Delete account dialog noting that local data stays on the device.",
+    "kind": "dialog"
+  },
+  "sync.account.delete.confirmLabel": {
+    "description": "Input label asking the user to type their email address to confirm account deletion.",
+    "kind": "label",
+    "vars": {
+      "email": "Signed-in account email address"
+    }
+  },
+  "sync.account.delete.toastDeleted": {
+    "description": "Success toast title after deleting the account.",
+    "kind": "toast"
+  },
+  "sync.account.reauth.codeHint": {
+    "description": "Helper hint under the re-authentication email code input.",
+    "kind": "sentence"
+  },
+  "sync.account.reauth.passkeyButton": {
+    "description": "Button in the Confirm it's you dialog to re-authenticate with a passkey.",
+    "kind": "button",
+    "maxChars": 18
+  },
+  "sync.account.reauth.reason.changeEmail": {
+    "description": "Re-authentication dialog description when changing the account email address.",
+    "kind": "dialog"
+  },
+  "sync.account.reauth.reason.addPasskey": {
+    "description": "Re-authentication dialog description when adding a new passkey.",
+    "kind": "dialog"
+  },
+  "sync.account.reauth.reason.removePasskey": {
+    "description": "Re-authentication dialog description when removing a passkey.",
+    "kind": "dialog"
+  },
+  "sync.account.reauth.reason.revokeDevice": {
+    "description": "Re-authentication dialog description when revoking another signed-in device.",
+    "kind": "dialog"
+  },
+  "sync.account.reauth.reason.deleteAccount": {
+    "description": "Re-authentication dialog description when deleting the account.",
+    "kind": "dialog"
+  },
+  "sync.account.reauth.reason.replaceAuthenticator": {
+    "description": "Re-authentication dialog description when replacing the two-step authenticator app.",
+    "kind": "dialog"
+  },
+  "sync.account.reauth.reason.enableTwoStep": {
+    "description": "Re-authentication dialog description when turning on two-step sign-in.",
+    "kind": "dialog"
+  },
+  "sync.account.reauth.reason.newRecoveryCodes": {
+    "description": "Re-authentication dialog description when generating new two-step recovery codes.",
+    "kind": "dialog"
+  },
+  "sync.account.reauth.reason.disableTwoStep": {
+    "description": "Re-authentication dialog description when turning off two-step sign-in.",
+    "kind": "dialog"
+  },
+  "sync.account.twoStep.title": {
+    "description": "Block heading for two-step sign-in (2FA) in Settings -> Account.",
+    "kind": "heading",
+    "maxChars": 28
+  },
+  "sync.account.twoStep.onBadge": {
+    "description": "Small green badge indicating two-step sign-in is enabled.",
+    "kind": "badge",
+    "maxChars": 12
+  },
+  "sync.account.twoStep.enabledWithDate": {
+    "description": "Description when two-step sign-in is enabled, including the start date and remaining recovery code count.",
+    "kind": "sentence",
+    "vars": {
+      "date": "Formatted date two-step sign-in was enabled",
+      "n": "Formatted number of unused recovery codes left"
+    }
+  },
+  "sync.account.twoStep.enabled": {
+    "description": "Description when two-step sign-in is enabled without a start date, showing remaining recovery code count.",
+    "kind": "sentence",
+    "vars": {
+      "n": "Formatted number of unused recovery codes left"
+    }
+  },
+  "sync.account.twoStep.disabled": {
+    "description": "Description explaining two-step sign-in when it is currently off.",
+    "kind": "sentence"
+  },
+  "sync.account.twoStep.turnOn": {
+    "description": "Button to start or finish enabling two-step sign-in.",
+    "kind": "button",
+    "maxChars": 18
+  },
+  "sync.account.twoStep.replace": {
+    "description": "Submit button when confirming a replacement authenticator app.",
+    "kind": "button",
+    "maxChars": 18
+  },
+  "sync.account.twoStep.step1": {
+    "description": "Step 1 instruction during authenticator app setup.",
+    "kind": "sentence"
+  },
+  "sync.account.twoStep.qrAlt": {
+    "description": "Alt text for the authenticator setup QR code image.",
+    "kind": "aria"
+  },
+  "sync.account.twoStep.manualKey": {
+    "description": "Fallback instruction showing the manual setup key when the QR code cannot be scanned.",
+    "kind": "sentence",
+    "vars": {
+      "key": "Grouped base32 secret key rendered in monospace"
+    }
+  },
+  "sync.account.twoStep.openOnPhone": {
+    "description": "Inline link on mobile to open the otpauth:// URI directly in an authenticator app on the phone.",
+    "kind": "button"
+  },
+  "sync.account.twoStep.step2": {
+    "description": "Step 2 instruction during authenticator app setup.",
+    "kind": "sentence"
+  },
+  "sync.account.twoStep.toastReplaced": {
+    "description": "Success toast title after replacing the authenticator app.",
+    "kind": "toast"
+  },
+  "sync.account.twoStep.toastEnabled": {
+    "description": "Success toast title after finishing two-step sign-in setup.",
+    "kind": "toast"
+  },
+  "sync.account.twoStep.toastDisabled": {
+    "description": "Success toast title after turning off two-step sign-in.",
+    "kind": "toast"
+  },
+  "sync.account.twoStep.newRecoveryCodes": {
+    "description": "Button to generate a fresh set of two-step recovery codes.",
+    "kind": "button",
+    "maxChars": 28
+  },
+  "sync.account.twoStep.replaceAuthenticator": {
+    "description": "Button to replace the configured authenticator app.",
+    "kind": "button",
+    "maxChars": 32
+  },
+  "sync.account.twoStep.turnOff": {
+    "description": "Button to open or confirm disabling two-step sign-in.",
+    "kind": "button",
+    "maxChars": 18
+  },
+  "sync.account.twoStep.turnOffDialogTitle": {
+    "description": "Confirmation dialog title when turning off two-step sign-in.",
+    "kind": "dialog"
+  },
+  "sync.account.twoStep.turnOffDialogDescription": {
+    "description": "Confirmation dialog body explaining what happens when two-step sign-in is turned off.",
+    "kind": "dialog"
+  },
+  "sync.account.twoStep.keepItOn": {
+    "description": "Cancel button in the Turn off two-step sign-in dialog.",
+    "kind": "button",
+    "maxChars": 20
+  },
+  "sync.account.recovery.downloadText": {
+    "description": "Plain-text contents copied or downloaded for two-step recovery codes.",
+    "kind": "sentence",
+    "vars": {
+      "email": "Account email address",
+      "codes": "Newline-separated list of recovery codes"
+    }
+  },
+  "sync.account.recovery.description": {
+    "description": "Instruction warning the user to save their one-time recovery codes now.",
+    "kind": "sentence"
+  },
+  "sync.account.recovery.confirmSaved": {
+    "description": "Checkbox label confirming the user saved the recovery codes.",
+    "kind": "label"
+  },
+  "sync.plans.title": {
+    "description": "Headline of the full-screen App Store / Google Play Sync plans sheet.",
+    "kind": "heading",
+    "maxChars": 36
+  },
+  "sync.plans.descriptionChange": {
+    "description": "Subtitle on the store plans sheet when the user already has a Sync plan.",
+    "kind": "sentence"
+  },
+  "sync.plans.descriptionNew": {
+    "description": "Subtitle on the store plans sheet when the user does not have a Sync plan yet.",
+    "kind": "sentence"
+  },
+  "sync.plans.closeAria": {
+    "description": "Accessible label for the close button on the store plans and credit packs sheets.",
+    "kind": "aria"
+  },
+  "sync.plans.restorePurchases": {
+    "description": "Button to restore previous App Store or Google Play purchases.",
+    "kind": "button",
+    "maxChars": 24
+  },
+  "sync.plans.restoring": {
+    "description": "Temporary button label while restoring purchases.",
+    "kind": "button",
+    "maxChars": 20
+  },
+  "sync.plans.billingPeriodAria": {
+    "description": "Accessible label for the Monthly/Yearly toggle in the store plans sheet.",
+    "kind": "aria"
+  },
+  "sync.plans.period.monthly": {
+    "description": "Toggle option for monthly billing.",
+    "kind": "tab",
+    "maxChars": 16
+  },
+  "sync.plans.period.yearly": {
+    "description": "Toggle option for yearly billing.",
+    "kind": "tab",
+    "maxChars": 16
+  },
+  "sync.plans.loading": {
+    "description": "Loading status while fetching plans from the App Store or Google Play.",
+    "kind": "status"
+  },
+  "sync.plans.emptyApple": {
+    "description": "Empty state when the App Store returns no subscription plans.",
+    "kind": "sentence"
+  },
+  "sync.plans.emptyGoogle": {
+    "description": "Empty state when Google Play returns no subscription plans.",
+    "kind": "sentence"
+  },
+  "sync.plans.yourPlan": {
+    "description": "Pill badge on the tier card matching the user's current plan.",
+    "kind": "badge",
+    "maxChars": 18
+  },
+  "sync.plans.perYear": {
+    "description": "Price suffix for yearly subscriptions.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "sync.plans.perMonth": {
+    "description": "Price suffix for monthly subscriptions.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "sync.plans.billedYearly": {
+    "description": "Billing cadence sublabel under a yearly price.",
+    "kind": "label"
+  },
+  "sync.plans.billedMonthly": {
+    "description": "Billing cadence sublabel under a monthly price.",
+    "kind": "label"
+  },
+  "sync.plans.encryptedStorage": {
+    "description": "Caption under the storage quota number on a plan card.",
+    "kind": "label",
+    "maxChars": 24
+  },
+  "sync.plans.aiCreditsPerMonth": {
+    "description": "Caption under the monthly AI credits number on a plan card.",
+    "kind": "label",
+    "maxChars": 24
+  },
+  "sync.plans.showTierAria": {
+    "description": "Accessible label for a carousel dot selecting a plan tier.",
+    "kind": "aria",
+    "vars": {
+      "name": "Plan tier name, e.g. Plus"
+    }
+  },
+  "sync.plans.tier.basic.tag": {
+    "description": "Short tagline on the Basic Sync tier card.",
+    "kind": "sentence"
+  },
+  "sync.plans.tier.basic.feature1": {
+    "description": "First bullet feature on the Basic Sync tier card.",
+    "kind": "sentence"
+  },
+  "sync.plans.tier.basic.feature2": {
+    "description": "Second bullet feature on the Basic Sync tier card.",
+    "kind": "sentence"
+  },
+  "sync.plans.tier.plus.tag": {
+    "description": "Short tagline on the Plus Sync tier card.",
+    "kind": "sentence"
+  },
+  "sync.plans.tier.plus.feature1": {
+    "description": "First bullet feature on the Plus Sync tier card.",
+    "kind": "sentence"
+  },
+  "sync.plans.tier.plus.feature2": {
+    "description": "Second bullet feature on the Plus Sync tier card.",
+    "kind": "sentence"
+  },
+  "sync.plans.tier.max.tag": {
+    "description": "Short tagline on the Max Sync tier card.",
+    "kind": "sentence"
+  },
+  "sync.plans.tier.max.feature1": {
+    "description": "First bullet feature on the Max Sync tier card.",
+    "kind": "sentence"
+  },
+  "sync.plans.tier.max.feature2": {
+    "description": "Second bullet feature on the Max Sync tier card.",
+    "kind": "sentence"
+  },
+  "sync.plans.cta.subscribe": {
+    "description": "Fallback primary button label on the store plans sheet before products load.",
+    "kind": "button",
+    "maxChars": 24
+  },
+  "sync.plans.cta.current": {
+    "description": "Disabled button label when the currently visible tier card is already the user's active plan.",
+    "kind": "button",
+    "maxChars": 28,
+    "vars": {
+      "name": "Current plan tier name, e.g. Basic"
+    }
+  },
+  "sync.plans.cta.switchGooglePlay": {
+    "description": "Primary button label on Android when switching an existing Google Play subscription tier.",
+    "kind": "button",
+    "maxChars": 40,
+    "vars": {
+      "name": "Target plan tier name, e.g. Plus"
+    }
+  },
+  "sync.plans.cta.getYearly": {
+    "description": "Primary purchase button label for a yearly store subscription.",
+    "kind": "button",
+    "maxChars": 40,
+    "vars": {
+      "name": "Plan tier name, e.g. Basic",
+      "price": "Store-localized yearly price string"
+    }
+  },
+  "sync.plans.cta.getMonthly": {
+    "description": "Primary purchase button label for a monthly store subscription.",
+    "kind": "button",
+    "maxChars": 40,
+    "vars": {
+      "name": "Plan tier name, e.g. Basic",
+      "price": "Store-localized monthly price string"
+    }
+  },
+  "sync.plans.swipeMore": {
+    "description": "Footnote under the CTA button when viewing the user's current plan card.",
+    "kind": "sentence"
+  },
+  "sync.plans.renewsNoteApple": {
+    "description": "Short auto-renewal footnote on iOS under the purchase button.",
+    "kind": "sentence"
+  },
+  "sync.plans.renewsNoteGoogle": {
+    "description": "Short auto-renewal footnote on Android under the purchase button.",
+    "kind": "sentence"
+  },
+  "sync.plans.termsOfUse": {
+    "description": "Link button opening the Terms of Use page.",
+    "kind": "button",
+    "maxChars": 24
+  },
+  "sync.plans.privacyPolicy": {
+    "description": "Link button opening the Privacy Policy page.",
+    "kind": "button",
+    "maxChars": 24
+  },
+  "sync.plans.termsPricePrefix": {
+    "description": "Leading sentence of the subscription legal disclosure naming the selected plan, price, and billing period.",
+    "kind": "sentence",
+    "vars": {
+      "name": "Plan tier name, e.g. Basic",
+      "price": "Store-localized price string",
+      "period": "Localized billing period label, e.g. year or month"
+    }
+  },
+  "sync.plans.termsBodyApple": {
+    "description": "App Store subscription auto-renewal and cancellation disclosure required by Apple guidelines.",
+    "kind": "sentence"
+  },
+  "sync.plans.termsBodyGoogle": {
+    "description": "Google Play subscription auto-renewal and cancellation disclosure required by Play policy.",
+    "kind": "sentence"
+  },
+  "sync.plans.toast.switched": {
+    "description": "Success toast title when switching to another Sync plan tier.",
+    "kind": "toast",
+    "vars": {
+      "name": "New plan tier name, e.g. Plus"
+    }
+  },
+  "sync.plans.toast.active": {
+    "description": "Success toast title when Etude Sync is activated via purchase or restore.",
+    "kind": "toast"
+  },
+  "sync.plans.error.notActiveYetApple": {
+    "description": "Error shown if the App Store accepted a purchase but the Sync server has not activated Sync yet.",
+    "kind": "sentence"
+  },
+  "sync.plans.error.notActiveYetGoogle": {
+    "description": "Error shown if Google Play accepted a purchase but the Sync server has not activated Sync yet.",
+    "kind": "sentence"
+  },
+  "sync.plans.error.pending": {
+    "description": "Notice shown when a store subscription purchase is pending external approval (e.g. Ask to Buy).",
+    "kind": "sentence"
+  },
+  "sync.plans.restore.noneApple": {
+    "description": "Error shown when Restore Purchases finds no Etude Sync subscription on the Apple Account.",
+    "kind": "sentence"
+  },
+  "sync.plans.restore.endedApple": {
+    "description": "Error shown when Restore Purchases finds only an ended App Store subscription.",
+    "kind": "sentence"
+  },
+  "sync.plans.restore.noneGoogle": {
+    "description": "Error shown when Restore Purchases finds no Etude Sync subscription on the Google account.",
+    "kind": "sentence"
+  },
+  "sync.plans.restore.endedGoogle": {
+    "description": "Error shown when Restore Purchases finds only an ended Google Play subscription.",
+    "kind": "sentence"
+  },
+  "sync.plans.manageSubscription": {
+    "description": "Button that opens the OS App Store or Google Play subscription management sheet.",
+    "kind": "button",
+    "maxChars": 28
+  },
+  "sync.plans.error.openSubscriptions": {
+    "description": "Error toast title when opening the OS subscription management screen fails.",
+    "kind": "toast"
+  },
+  "sync.plans.error.restore": {
+    "description": "Error toast title when restoring store purchases fails.",
+    "kind": "toast"
+  },
+  "sync.plans.credits.buyButton": {
+    "description": "Button in Settings -> Sync on mobile to open the prepaid AI credit packs sheet.",
+    "kind": "button",
+    "maxChars": 24
+  },
+  "sync.plans.credits.title": {
+    "description": "Headline of the mobile prepaid AI credit packs sheet.",
+    "kind": "heading",
+    "maxChars": 28
+  },
+  "sync.plans.credits.description": {
+    "description": "Subtitle explaining prepaid AI credit packs.",
+    "kind": "sentence"
+  },
+  "sync.plans.credits.loading": {
+    "description": "Loading indicator text while fetching credit packs from the store.",
+    "kind": "status"
+  },
+  "sync.plans.credits.emptyApple": {
+    "description": "Empty state when the App Store returns no credit pack products.",
+    "kind": "sentence"
+  },
+  "sync.plans.credits.emptyGoogle": {
+    "description": "Empty state when Google Play returns no credit pack products.",
+    "kind": "sentence"
+  },
+  "sync.plans.credits.oneTimeLabel": {
+    "description": "Sublabel under the credit pack count indicating a one-time purchase.",
+    "kind": "label",
+    "maxChars": 28
+  },
+  "sync.plans.credits.usageNote": {
+    "description": "Footnote explaining what AI credits pay for and spending order.",
+    "kind": "sentence"
+  },
+  "sync.plans.credits.chargeNoteApple": {
+    "description": "Billing disclosure on iOS for one-time credit pack purchases.",
+    "kind": "sentence"
+  },
+  "sync.plans.credits.chargeNoteGoogle": {
+    "description": "Billing disclosure on Android for one-time credit pack purchases.",
+    "kind": "sentence"
+  },
+  "sync.plans.credits.toastAddedCount": {
+    "description": "Success toast title after buying a prepaid AI credit pack when the credit count is known.",
+    "kind": "toast",
+    "vars": {
+      "n": "Formatted number of AI credits added"
+    }
+  },
+  "sync.plans.credits.toastAdded": {
+    "description": "Fallback success toast title after buying a prepaid AI credit pack when no credit count was returned.",
+    "kind": "toast"
+  },
+  "sync.plans.credits.errorPending": {
+    "description": "Notice shown when a credit pack purchase is pending external approval.",
+    "kind": "sentence"
+  },
+  "sync.storekit.theAppStore": {
+    "description": "App Store name with lowercase English definite article, returned by storeName().",
+    "kind": "label"
+  },
+  "sync.storekit.appStoreUnavailable": {
+    "description": "Error thrown when attempting an App Store action outside the iOS app or without StoreKit.",
+    "kind": "sentence"
+  },
+  "sync.storekit.inAppUnavailable": {
+    "description": "Error thrown when attempting an in-app purchase where neither StoreKit nor Play Billing is available.",
+    "kind": "sentence"
+  },
+  "sync.storekit.period.day": {
+    "description": "Subscription period unit in days used in legal disclosure, e.g. 'every day' or 'every 7 days'.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted number of days (used for plural forms)"
+    }
+  },
+  "sync.storekit.period.week": {
+    "description": "Subscription period unit in weeks used in legal disclosure, e.g. 'every week' or 'every 2 weeks'.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted number of weeks (used for plural forms)"
+    }
+  },
+  "sync.storekit.period.month": {
+    "description": "Subscription period unit in months used in legal disclosure, e.g. 'every month' or 'every 3 months'.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted number of months (used for plural forms)"
+    }
+  },
+  "sync.storekit.period.year": {
+    "description": "Subscription period unit in years used in legal disclosure, e.g. 'every year' or 'every 2 years'.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted number of years (used for plural forms)"
+    }
+  },
+  "sync.setup.signInAccountLead": {
+    "description": "Sync setup using the signed-in Etude account.",
+    "kind": "label"
+  },
+  "sync.setup.signInAccount": {
+    "description": "Sync setup using the signed-in Etude account.",
+    "kind": "label"
+  },
+  "sync.setup.signedInAccountLead": {
+    "description": "Sync setup using the signed-in Etude account.",
+    "kind": "label",
+    "vars": {
+      "email": "Email address of the signed-in account"
+    }
+  },
+  "sync.setup.turnOnSync": {
+    "description": "Sync setup using the signed-in Etude account.",
+    "kind": "label"
+  },
+  "sync.setup.useAnotherEmail": {
+    "description": "Sync setup using the signed-in Etude account.",
+    "kind": "label"
   }
 }

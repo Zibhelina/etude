@@ -802,5 +802,29 @@
   "editor.typeEditor.allCardTypes": {
     "review": true,
     "reason": "A forma curta omite card para caber; verificar se o contexto identifica os tipos de card."
+  },
+  "editor.typeEditor.gradeScriptLabel": {
+    "review": true,
+    "reason": "O texto tem 19 caracteres para uma orientação de 18; conferir o espaço na interface."
+  },
+  "editor.typeEditor.pruneDescReviews": {
+    "review": true,
+    "reason": "Conferir na tela o aviso de exclusão do histórico e a opção de manter cards de faces removidas."
+  },
+  "editor.typeEditor.pruneDescNoReviews": {
+    "review": true,
+    "reason": "Conferir na tela a opção de manter cards de faces removidas e a referência ao menu Limpeza."
+  },
+  "editor.typeEditor.schedulerHint": {
+    "review": true,
+    "reason": "Conferir a precedência entre o agendador do tipo e o do deck."
+  },
+  "editor.types.deleteFolderDescNoParent": {
+    "review": true,
+    "reason": "Verificar se o destino de pastas e tipos ao excluir uma pasta raiz está claro na interface."
+  },
+  "editor.types.deleteFolderDescParent": {
+    "review": true,
+    "reason": "Verificar se o destino de pastas e tipos ao excluir uma subpasta está claro na interface."
   }
 }

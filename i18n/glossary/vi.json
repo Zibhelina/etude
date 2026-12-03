@@ -1,0 +1,359 @@
+{
+  "locale": "vi",
+  "status": "approved for AI translation",
+  "source": {
+    "name": "Anki core i18n vi",
+    "repository": "https://github.com/ankitects/anki-core-i18n",
+    "revision": "961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8"
+  },
+  "terms": [
+    {
+      "source_term": "deck",
+      "proposed": "bộ thẻ",
+      "reason": "Collection or grouping of flashcards.",
+      "anki_comparison": "follows",
+      "anki_value": "Bộ thẻ",
+      "anki_key": "decks-deck",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/vi/decks.ftl"
+    },
+    {
+      "source_term": "card",
+      "proposed": "thẻ",
+      "reason": "Individual studied flashcard unit; distinct from item (mục) and Etude Notes page/note (trang / ghi chú).",
+      "anki_comparison": "follows",
+      "anki_value": "Thẻ",
+      "anki_key": "browsing-cards",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/vi/browsing.ftl"
+    },
+    {
+      "source_term": "item",
+      "proposed": "mục",
+      "reason": "Structured field record that generates cards; cleanly distinguished from card (thẻ) and Etude Notes document (ghi chú / trang). Anki uses Phiếu for its card-generating note.",
+      "anki_comparison": "not equivalent",
+      "anki_value": "Phiếu",
+      "anki_key": "browsing-notes",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/vi/browsing.ftl"
+    },
+    {
+      "source_term": "note (Notes)",
+      "proposed": "ghi chú",
+      "reason": "Written document in Etude Notes (organized as pages); distinct from card (thẻ) and card-generating item (mục), unlike Anki's Phiếu.",
+      "anki_comparison": "diverges due to concept difference",
+      "anki_value": "Phiếu",
+      "anki_key": "browsing-notes",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/vi/browsing.ftl"
+    },
+    {
+      "source_term": "review",
+      "proposed": "ôn tập",
+      "reason": "Act or state of reviewing a card; use 'ôn tập' as verb/noun and 'lượt ôn tập' when counting review events.",
+      "anki_comparison": "follows",
+      "anki_value": "Ôn tập",
+      "anki_key": "scheduling-reviews",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/vi/scheduling.ftl"
+    },
+    {
+      "source_term": "due",
+      "proposed": "đến hạn",
+      "reason": "Cards scheduled for review; never use financial terms such as 'nợ' (which Anki vi mistakenly uses in studying-no-cards-are-due-yet).",
+      "anki_comparison": "follows",
+      "anki_value": "Đến hạn",
+      "anki_key": "decks-review-header",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/vi/decks.ftl"
+    },
+    {
+      "source_term": "overdue",
+      "proposed": "quá hạn",
+      "reason": "Review whose scheduled date has already passed.",
+      "anki_comparison": "follows",
+      "anki_value": "Quá hạn",
+      "anki_key": "browsing-sidebar-overdue",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/vi/browsing.ftl"
+    },
+    {
+      "source_term": "new",
+      "proposed": "mới",
+      "reason": "State of a card not yet studied; Anki source uses the full phrase Thẻ Mới.",
+      "anki_comparison": "follows with context adjustment",
+      "anki_value": "Thẻ Mới",
+      "anki_key": "scheduling-new-cards",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/vi/scheduling.ftl"
+    },
+    {
+      "source_term": "learning",
+      "proposed": "đang học",
+      "reason": "Initial learning state for a card.",
+      "anki_comparison": "follows",
+      "anki_value": "Đang học",
+      "anki_key": "scheduling-learning",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/vi/scheduling.ftl"
+    },
+    {
+      "source_term": "relearning",
+      "proposed": "đang học lại",
+      "reason": "State after forgetting a reviewed card; matches Anki vi statistics and deck-config steps ('Bước học lại').",
+      "anki_comparison": "follows with context adjustment",
+      "anki_value": "Bước học lại",
+      "anki_key": "deck-config-relearning-steps",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/vi/deck-config.ftl"
+    },
+    {
+      "source_term": "lapse",
+      "proposed": "lần quên",
+      "reason": "Forgetting a card during review; preferred over Anki vi's 'Hỏng' (which sounds like a broken object) for natural educational clarity.",
+      "anki_comparison": "diverges for clarity",
+      "anki_value": "Hỏng",
+      "anki_key": "card-stats-lapse-count",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/vi/card-stats.ftl"
+    },
+    {
+      "source_term": "leech",
+      "proposed": "thẻ bám",
+      "reason": "Card flagged for repeated lapses; clearly distinct from the Hard answer rating ('Khó').",
+      "anki_comparison": "follows",
+      "anki_value": "Thẻ bám.",
+      "anki_key": "studying-card-was-a-leech",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/vi/studying.ftl"
+    },
+    {
+      "source_term": "bury",
+      "proposed": "ẩn đến ngày mai",
+      "reason": "Temporarily hide a card or sibling until the next study day; distinct from suspend ('tạm ngưng').",
+      "anki_comparison": "diverges for clarity",
+      "anki_value": "Tạm hoãn",
+      "anki_key": "studying-bury",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/vi/studying.ftl"
+    },
+    {
+      "source_term": "suspend",
+      "proposed": "tạm ngưng",
+      "reason": "Disable a card from review until manually unsuspended ('bỏ tạm ngưng'); distinct from temporary bury ('ẩn đến ngày mai').",
+      "anki_comparison": "approximates",
+      "anki_value": "Dừng",
+      "anki_key": "studying-suspend",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/vi/studying.ftl"
+    },
+    {
+      "source_term": "ease",
+      "proposed": "độ dễ",
+      "reason": "Legacy SM-2 multiplier, distinct from FSRS difficulty ('độ khó').",
+      "anki_comparison": "follows",
+      "anki_value": "Độ dễ",
+      "anki_key": "card-stats-ease",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/vi/card-stats.ftl"
+    },
+    {
+      "source_term": "interval",
+      "proposed": "khoảng cách",
+      "reason": "Interval between reviews; use 'khoảng cách ôn' where standalone context could be mistaken for spatial distance.",
+      "anki_comparison": "follows",
+      "anki_value": "Khoảng cách",
+      "anki_key": "card-stats-interval",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/vi/card-stats.ftl"
+    },
+    {
+      "source_term": "stability",
+      "proposed": "độ ổn định",
+      "reason": "FSRS memory stability metric.",
+      "anki_comparison": "follows",
+      "anki_value": "Độ ổn định",
+      "anki_key": "card-stats-fsrs-stability",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/vi/card-stats.ftl"
+    },
+    {
+      "source_term": "difficulty",
+      "proposed": "độ khó",
+      "reason": "FSRS difficulty metric; noun form distinct from the Hard answer rating ('Khó').",
+      "anki_comparison": "follows",
+      "anki_value": "Độ khó",
+      "anki_key": "card-stats-fsrs-difficulty",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/vi/card-stats.ftl"
+    },
+    {
+      "source_term": "retrievability",
+      "proposed": "khả năng nhớ lại",
+      "reason": "Estimated probability of recall; clearer for learners than Anki vi's literal technical calque 'Khả năng truy xuất'.",
+      "anki_comparison": "diverges for clarity",
+      "anki_value": "Khả năng truy xuất",
+      "anki_key": "card-stats-fsrs-retrievability",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/vi/card-stats.ftl"
+    },
+    {
+      "source_term": "desired retention",
+      "proposed": "tỉ lệ ghi nhớ mong muốn",
+      "reason": "FSRS target retention percentage; corrects Anki vi's mistranslation 'Thời gian lưu trữ mong muốn' (which erroneously means desired storage duration).",
+      "anki_comparison": "diverges to fix mistranslation",
+      "anki_value": "Thời gian lưu trữ mong muốn",
+      "anki_key": "card-stats-fsrs-forgetting-curve-desired-retention",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/vi/card-stats.ftl"
+    },
+    {
+      "source_term": "deadline",
+      "proposed": "hạn chót",
+      "reason": "Etude exam or study deadline; no direct Anki equivalent.",
+      "anki_comparison": "not verified or no equivalent",
+      "anki_source": null
+    },
+    {
+      "source_term": "Again",
+      "proposed": "Lại",
+      "reason": "Answer rating button for forgotten card.",
+      "anki_comparison": "follows",
+      "anki_value": "Lại",
+      "anki_key": "studying-again",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/vi/studying.ftl"
+    },
+    {
+      "source_term": "Hard",
+      "proposed": "Khó",
+      "reason": "Answer rating button; distinct from leech ('thẻ bám') and FSRS difficulty metric ('độ khó').",
+      "anki_comparison": "follows",
+      "anki_value": "Khó",
+      "anki_key": "studying-hard",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/vi/studying.ftl"
+    },
+    {
+      "source_term": "Good",
+      "proposed": "Tốt",
+      "reason": "Answer rating button; 'Tốt' pairs naturally with Lại/Khó/Dễ, whereas Anki vi's 'Được' sounds begrudging ('passable').",
+      "anki_comparison": "diverges for tone",
+      "anki_value": "Được",
+      "anki_key": "studying-good",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/vi/studying.ftl"
+    },
+    {
+      "source_term": "Easy",
+      "proposed": "Dễ",
+      "reason": "Answer rating button.",
+      "anki_comparison": "follows",
+      "anki_value": "Dễ",
+      "anki_key": "studying-easy",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/vi/studying.ftl"
+    },
+    {
+      "source_term": "field",
+      "proposed": "trường",
+      "reason": "Named data field in an item; standard concise Vietnamese UI term (Anki vi uses 'Trường tin').",
+      "anki_comparison": "approximates",
+      "anki_value": "Trường tin",
+      "anki_key": "editing-fields",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/vi/editing.ftl"
+    },
+    {
+      "source_term": "card type",
+      "proposed": "loại thẻ",
+      "reason": "Card type definition; note that Etude organizes card types and templates differently from Anki.",
+      "anki_comparison": "follows",
+      "anki_value": "Loại thẻ:",
+      "anki_key": "card-templates-card-type",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/vi/card-templates.ftl"
+    },
+    {
+      "source_term": "template",
+      "proposed": "mẫu",
+      "reason": "Presentation template for rendering cards; keep template code syntax and field placeholders untranslated.",
+      "anki_comparison": "follows",
+      "anki_value": "Mẫu",
+      "anki_key": "card-templates-template-box",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/vi/card-templates.ftl"
+    },
+    {
+      "source_term": "cloze",
+      "proposed": "điền chỗ trống",
+      "reason": "Cloze deletion exercise; keep {{c1::...}} markup syntax untouched.",
+      "anki_comparison": "follows",
+      "anki_value": "Điền chỗ trống",
+      "anki_key": "card-templates-cloze",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/vi/card-templates.ftl"
+    },
+    {
+      "source_term": "occlusion",
+      "proposed": "che khuất hình ảnh",
+      "reason": "Image occlusion card mode.",
+      "anki_comparison": "follows",
+      "anki_value": "Che khuất hình ảnh",
+      "anki_key": "notetypes-image-occlusion-name",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/vi/notetypes.ftl"
+    },
+    {
+      "source_term": "sync",
+      "proposed": "đồng bộ",
+      "reason": "Action or process of syncing; always keep the brand name 'Etude Sync' verbatim.",
+      "anki_comparison": "follows",
+      "anki_value": "Đồng bộ",
+      "anki_key": "preferences-tab-synchronisation",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/vi/preferences.ftl"
+    },
+    {
+      "source_term": "Market",
+      "proposed": "Market",
+      "reason": "Product name; keep verbatim.",
+      "anki_comparison": "not verified or no equivalent",
+      "anki_source": null
+    },
+    {
+      "source_term": "collection",
+      "proposed": "bộ sưu tập",
+      "reason": "User's study collection.",
+      "anki_comparison": "follows",
+      "anki_value": "bộ sưu tập",
+      "anki_key": "statistics-range-collection",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/vi/statistics.ftl"
+    },
+    {
+      "source_term": "tag",
+      "proposed": "nhãn",
+      "reason": "Organization or search tag; never use 'thẻ' (reserved for card) or Anki's inconsistent 'Dấu' (which means punctuation/diacritic).",
+      "anki_comparison": "diverges for consistency",
+      "anki_value": "Đổi tên Dấu",
+      "anki_key": "actions-rename-tag",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/vi/actions.ftl"
+    },
+    {
+      "source_term": "preset",
+      "proposed": "cài đặt sẵn",
+      "reason": "Reusable options preset across decks or study modes.",
+      "anki_comparison": "follows",
+      "anki_value": "Cài đặt sẵn",
+      "anki_key": "card-stats-preset",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/vi/card-stats.ftl"
+    },
+    {
+      "source_term": "archive",
+      "proposed": "lưu trữ",
+      "reason": "Etude action to store items or decks out of the active list without deleting them; no direct Anki equivalent.",
+      "anki_comparison": "not verified or no equivalent",
+      "anki_source": null
+    },
+    {
+      "source_term": "feedback",
+      "proposed": "phản hồi",
+      "reason": "AI grading feedback on a study response or user feedback submission; no direct Anki equivalent.",
+      "anki_comparison": "not verified or no equivalent",
+      "anki_source": null
+    },
+    {
+      "source_term": "page",
+      "proposed": "trang",
+      "reason": "Etude Notes document page; distinct from flashcard ('thẻ') and card-generating record ('mục').",
+      "anki_comparison": "not verified or no equivalent",
+      "anki_source": null
+    },
+    {
+      "source_term": "canvas",
+      "proposed": "bảng vẽ",
+      "reason": "Etude Notes visual whiteboard/canvas; distinct from page ('trang').",
+      "anki_comparison": "not verified or no equivalent",
+      "anki_source": null
+    },
+    {
+      "source_term": "scheduler",
+      "proposed": "bộ lập lịch",
+      "reason": "Spaced-repetition scheduling engine; more concise than Anki vi's 'Bộ lập lịch biểu'.",
+      "anki_comparison": "approximates",
+      "anki_value": "Bộ lập lịch biểu",
+      "anki_key": "preferences-scheduler",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/vi/preferences.ftl"
+    }
+  ]
+}

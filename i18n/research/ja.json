@@ -1,0 +1,335 @@
+{
+  "locale": "ja",
+  "status": "pesquisa preliminar; não aprovado; não usar como catálogo de tradução",
+  "native_review_required": true,
+  "source_revision": "961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8",
+  "terms": [
+    {
+      "source_term": "deck",
+      "proposed": "デッキ",
+      "anki_comparison": "segue",
+      "anki_evidence": {
+        "key": "decks-create-deck",
+        "value": "デッキを作成",
+        "source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ja/decks.ftl"
+      },
+      "note": "Fonte em comando completo."
+    },
+    {
+      "source_term": "card",
+      "proposed": "カード",
+      "anki_comparison": "segue",
+      "anki_evidence": {
+        "key": "browsing-card",
+        "value": "カード",
+        "source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ja/browsing.ftl"
+      },
+      "note": ""
+    },
+    {
+      "source_term": "item",
+      "proposed": null,
+      "anki_comparison": "não equivalente",
+      "anki_evidence": {
+        "key": "browsing-note",
+        "value": "ノート",
+        "source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ja/browsing.ftl"
+      },
+      "note": "No Anki ノート é próximo do item; no Etude Notes nomear nota e item distintamente. Exige revisor nativo."
+    },
+    {
+      "source_term": "note (Notes)",
+      "proposed": null,
+      "anki_comparison": "não equivalente",
+      "anki_evidence": {
+        "key": "browsing-note",
+        "value": "ノート",
+        "source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ja/browsing.ftl"
+      },
+      "note": "Anki ノート é conceito próximo de item; a página do Notes tem sentido distinto. Exige revisor nativo."
+    },
+    {
+      "source_term": "review",
+      "proposed": "復習",
+      "anki_comparison": "segue",
+      "anki_evidence": {
+        "key": "studying-to-review",
+        "value": "復習",
+        "source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ja/studying.ftl"
+      },
+      "note": ""
+    },
+    {
+      "source_term": "due",
+      "proposed": null,
+      "anki_comparison": "contextual",
+      "anki_evidence": {
+        "key": "browsing-sidebar-due-today",
+        "value": "今日が期日",
+        "source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ja/browsing.ftl"
+      },
+      "note": "Anki distingue 今日が期日 da contagem 復習; decidir por contexto com revisor nativo."
+    },
+    {
+      "source_term": "new",
+      "proposed": "新規",
+      "anki_comparison": "segue",
+      "anki_evidence": {
+        "key": "browsing-new",
+        "value": "(新規)",
+        "source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ja/browsing.ftl"
+      },
+      "note": ""
+    },
+    {
+      "source_term": "learning",
+      "proposed": "習得中",
+      "anki_comparison": "segue",
+      "anki_evidence": {
+        "key": "browsing-learning",
+        "value": "(習得中)",
+        "source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ja/browsing.ftl"
+      },
+      "note": ""
+    },
+    {
+      "source_term": "relearning",
+      "proposed": "再習得",
+      "anki_comparison": "aproxima",
+      "anki_evidence": {
+        "key": "deck-config-relearning-steps",
+        "value": "再習得ステップ",
+        "source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ja/deck-config.ftl"
+      },
+      "note": "Fonte usa termo em passos de reaprendizagem."
+    },
+    {
+      "source_term": "leech",
+      "proposed": "定着しにくいカード",
+      "anki_comparison": "segue",
+      "anki_evidence": {
+        "key": "browsing-leech",
+        "value": "定着しにくいカード",
+        "source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ja/browsing.ftl"
+      },
+      "note": "Descreve card de difícil fixação; distinguir do botão de nota 難しい e validar o comportamento do Etude."
+    },
+    {
+      "source_term": "bury",
+      "proposed": "今日の学習から除外",
+      "anki_comparison": "segue",
+      "anki_evidence": {
+        "key": "studying-bury",
+        "value": "今日の学習から除外",
+        "source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ja/studying.ftl"
+      },
+      "note": "Exclusão temporária da sessão de hoje; validar semântica do Etude."
+    },
+    {
+      "source_term": "suspend",
+      "proposed": "休止",
+      "anki_comparison": "segue",
+      "anki_evidence": {
+        "key": "studying-suspend",
+        "value": "休止",
+        "source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ja/studying.ftl"
+      },
+      "note": ""
+    },
+    {
+      "source_term": "ease",
+      "proposed": "間隔係数",
+      "anki_comparison": "segue",
+      "anki_evidence": {
+        "key": "browsing-ease",
+        "value": "間隔係数",
+        "source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ja/browsing.ftl"
+      },
+      "note": "Coeficiente legado, diferente da dificuldade FSRS."
+    },
+    {
+      "source_term": "interval",
+      "proposed": "間隔",
+      "anki_comparison": "segue",
+      "anki_evidence": {
+        "key": "browsing-interval",
+        "value": "間隔",
+        "source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ja/browsing.ftl"
+      },
+      "note": ""
+    },
+    {
+      "source_term": "stability",
+      "proposed": "安定性",
+      "anki_comparison": "segue",
+      "anki_evidence": {
+        "key": "statistics-card-stability-title",
+        "value": "カードの安定性",
+        "source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ja/statistics.ftl"
+      },
+      "note": "Fonte usa expressão com card."
+    },
+    {
+      "source_term": "difficulty",
+      "proposed": "難しさ",
+      "anki_comparison": "segue",
+      "anki_evidence": {
+        "key": "statistics-card-difficulty-title",
+        "value": "カードの難しさ",
+        "source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ja/statistics.ftl"
+      },
+      "note": "Não confundir com botão de nota 難しい."
+    },
+    {
+      "source_term": "retrievability",
+      "proposed": "思い出せる確率",
+      "anki_comparison": "segue",
+      "anki_evidence": {
+        "key": "statistics-card-retrievability-title",
+        "value": "カードを思い出せる確率",
+        "source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ja/statistics.ftl"
+      },
+      "note": "Fonte usa expressão com card."
+    },
+    {
+      "source_term": "desired retention",
+      "proposed": "目標保持率",
+      "anki_comparison": "segue",
+      "anki_evidence": {
+        "key": "deck-config-desired-retention",
+        "value": "目標保持率",
+        "source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ja/deck-config.ftl"
+      },
+      "note": ""
+    },
+    {
+      "source_term": "Again",
+      "proposed": "もう一度",
+      "anki_comparison": "segue",
+      "anki_evidence": {
+        "key": "studying-again",
+        "value": "もう一度",
+        "source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ja/studying.ftl"
+      },
+      "note": ""
+    },
+    {
+      "source_term": "Hard",
+      "proposed": "難しい",
+      "anki_comparison": "segue",
+      "anki_evidence": {
+        "key": "studying-hard",
+        "value": "難しい",
+        "source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ja/studying.ftl"
+      },
+      "note": ""
+    },
+    {
+      "source_term": "Good",
+      "proposed": "正解",
+      "anki_comparison": "segue",
+      "anki_evidence": {
+        "key": "studying-good",
+        "value": "正解",
+        "source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ja/studying.ftl"
+      },
+      "note": "O significado deve ser validado pelo revisor nativo para uso no Etude."
+    },
+    {
+      "source_term": "Easy",
+      "proposed": "簡単",
+      "anki_comparison": "segue",
+      "anki_evidence": {
+        "key": "studying-easy",
+        "value": "簡単",
+        "source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ja/studying.ftl"
+      },
+      "note": ""
+    },
+    {
+      "source_term": "field",
+      "proposed": "フィールド",
+      "anki_comparison": "segue",
+      "anki_evidence": {
+        "key": "fields-field",
+        "value": "フィールド:",
+        "source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ja/fields.ftl"
+      },
+      "note": ""
+    },
+    {
+      "source_term": "card type",
+      "proposed": "カードタイプ",
+      "anki_comparison": "segue",
+      "anki_evidence": {
+        "key": "card-templates-card-type",
+        "value": "カードタイプ:",
+        "source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ja/card-templates.ftl"
+      },
+      "note": ""
+    },
+    {
+      "source_term": "template",
+      "proposed": "テンプレート",
+      "anki_comparison": "segue",
+      "anki_evidence": {
+        "key": "card-templates-template-box",
+        "value": "テンプレート",
+        "source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ja/card-templates.ftl"
+      },
+      "note": ""
+    },
+    {
+      "source_term": "cloze",
+      "proposed": "穴埋め問題",
+      "anki_comparison": "segue",
+      "anki_evidence": {
+        "key": "notetypes-cloze-name",
+        "value": "穴埋め問題",
+        "source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ja/notetypes.ftl"
+      },
+      "note": "Preservar sintaxe cloze em código."
+    },
+    {
+      "source_term": "image occlusion",
+      "proposed": "画像穴埋め",
+      "anki_comparison": "segue",
+      "anki_evidence": {
+        "key": "notetypes-image-occlusion-name",
+        "value": "画像穴埋め",
+        "source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ja/notetypes.ftl"
+      },
+      "note": ""
+    },
+    {
+      "source_term": "sync",
+      "proposed": "同期",
+      "anki_comparison": "aproxima",
+      "anki_evidence": {
+        "key": "sync-media-starting",
+        "value": "メディアの同期を開始しています...",
+        "source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ja/sync.ftl"
+      },
+      "note": "Fonte utiliza 同期 numa frase de progresso."
+    }
+  ],
+  "additional_open_terms": {
+    "lapse": "Validar escolha no contexto; Anki usa olvidos em espanhol e 忘却 em japonês.",
+    "deadline": "Função específica do Etude; sem equivalente Anki verificado.",
+    "Market": "Nome próprio preservado."
+  },
+  "style": [
+    "Tom consistente e natural; propor です／ます em explicações e comandos curtos.",
+    "Preservar nomes de produto, atalhos e conteúdo criado por pessoas.",
+    "Não montar frases por concatenação; validar quebras de linha, fontes e largura de texto CJK.",
+    "Revisão nativa obrigatória antes de habilitar ou publicar."
+  ],
+  "risks": [
+    "A revisão nativa é obrigatória para todos os termos, inclusive item e note.",
+    "Due varia conforme estado e data; não assumir uma tradução única.",
+    "Algumas entradas do arquivo japonês do Anki permanecem em inglês: não são evidência de equivalência japonesa.",
+    "Intl.PluralRules para ja exige apenas other."
+  ],
+  "scope": "Pesquisa preparatória; não implica aprovação, tradução do catálogo, ativação de idioma ou publicação.",
+  "user_review_required": true
+}

@@ -1,0 +1,305 @@
+{
+  "locale": "zh-CN",
+  "status": "pesquisa preliminar; não aprovado para tradução ou publicação",
+  "native_review_required": true,
+  "source": {
+    "name": "Anki core i18n",
+    "repository": "https://github.com/ankitects/anki-core-i18n",
+    "revision": "961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8"
+  },
+  "style_proposal": [
+    "Proposta: tom direto e claro em chinês simplificado; revisar por falante nativo.",
+    "Datas, números e pontuação conforme locale e contexto; manter variáveis, atalhos e nomes de produto.",
+    "Analisar quebras de linha CJK e exemplos reais antes da publicação."
+  ],
+  "review_points": [
+    "Conferir conceitos específicos do Etude, especialmente item, note, tipos de cartão e limite de leech.",
+    "Preservar Etude, Etude Sync, Etude Notes, Market, FSRS e atalhos.",
+    "Em zh-CN bury = 搁置 e suspend = 暂停; em zh-TW bury = 推遲 e suspend = 擱置. Converter 搁置 em 擱置 inverte o conceito."
+  ],
+  "terms": [
+    {
+      "source_term": "deck",
+      "proposed": "牌组",
+      "reason": "Agrupamento de cartões.",
+      "anki_comparison": "segue",
+      "anki_value": "牌组",
+      "anki_key": "decks-deck",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/zh-CN/decks.ftl"
+    },
+    {
+      "source_term": "card",
+      "proposed": "卡片",
+      "reason": "Unidade estudada; a fonte alemã está no plural.",
+      "anki_comparison": "segue",
+      "anki_value": "卡片",
+      "anki_key": "browsing-cards",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/zh-CN/browsing.ftl"
+    },
+    {
+      "source_term": "note (Notes)",
+      "proposed": "笔记",
+      "reason": "O objeto do Notes é diferente da nota do Anki; confirmar distinção com página.",
+      "anki_comparison": "forma próxima; conceito ou uso distinto",
+      "anki_value": "笔记",
+      "anki_key": "browsing-notes",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/zh-CN/browsing.ftl"
+    },
+    {
+      "source_term": "item",
+      "proposed": "条目",
+      "reason": "Proposta para o registro de campos que gera cartões; não há equivalência direta verificada no Anki.",
+      "anki_comparison": "não verificado ou não equivalente",
+      "anki_source": null
+    },
+    {
+      "source_term": "review",
+      "proposed": "复习",
+      "reason": "Ação de revisar; ajustar flexão e classe gramatical ao contexto.",
+      "anki_comparison": "segue",
+      "anki_value": "复习",
+      "anki_key": "scheduling-review",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/zh-CN/scheduling.ftl"
+    },
+    {
+      "source_term": "due",
+      "proposed": "待复习",
+      "reason": "Cartões programados para revisão; conferir se o rótulo também se aplica a datas futuras.",
+      "anki_comparison": "segue",
+      "anki_value": "待复习",
+      "anki_key": "decks-review-header",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/zh-CN/decks.ftl"
+    },
+    {
+      "source_term": "new",
+      "proposed": "新",
+      "reason": "Estado de um cartão ainda não estudado; fonte traz expressão completa.",
+      "anki_comparison": "aproxima ou conceito distinto",
+      "anki_value": "新卡片",
+      "anki_key": "scheduling-new-cards",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/zh-CN/scheduling.ftl"
+    },
+    {
+      "source_term": "learning",
+      "proposed": "学习中",
+      "reason": "Estado de aprendizado.",
+      "anki_comparison": "segue",
+      "anki_value": "学习中",
+      "anki_key": "scheduling-learning",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/zh-CN/scheduling.ftl"
+    },
+    {
+      "source_term": "relearning",
+      "proposed": "重学",
+      "reason": "Estado após esquecimento; fonte trata das etapas de reaprendizado.",
+      "anki_comparison": "aproxima ou conceito distinto",
+      "anki_value": "重学间隔",
+      "anki_key": "deck-config-relearning-steps",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/zh-CN/deck-config.ftl"
+    },
+    {
+      "source_term": "lapse",
+      "proposed": "遗忘",
+      "reason": "Esquecimento de cartão em revisão; fonte trata da contagem.",
+      "anki_comparison": "aproxima ou conceito distinto",
+      "anki_value": "遗忘次数",
+      "anki_key": "card-stats-lapse-count",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/zh-CN/card-stats.ftl"
+    },
+    {
+      "source_term": "leech",
+      "proposed": "记忆难点",
+      "reason": "Cartão sinalizado por esquecimentos recorrentes, distinto da nota Hard; validar conforme critérios exatos do Etude.",
+      "anki_comparison": "segue",
+      "anki_value": "记忆难点",
+      "anki_key": "browsing-leech",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/zh-CN/browsing.ftl"
+    },
+    {
+      "source_term": "bury",
+      "proposed": "搁置",
+      "reason": "Ocultar temporariamente, geralmente até amanhã; não confundir com suspensão.",
+      "anki_comparison": "segue",
+      "anki_value": "搁置",
+      "anki_key": "studying-bury",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/zh-CN/studying.ftl"
+    },
+    {
+      "source_term": "suspend",
+      "proposed": "暂停",
+      "reason": "Excluir da revisão até reativação; não confundir com ocultação temporária.",
+      "anki_comparison": "segue",
+      "anki_value": "暂停",
+      "anki_key": "studying-suspend",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/zh-CN/studying.ftl"
+    },
+    {
+      "source_term": "ease",
+      "proposed": "简易度",
+      "reason": "Multiplicador legado, distinto da dificuldade do FSRS.",
+      "anki_comparison": "segue",
+      "anki_value": "简易度",
+      "anki_key": "card-stats-ease",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/zh-CN/card-stats.ftl"
+    },
+    {
+      "source_term": "interval",
+      "proposed": "间隔",
+      "reason": "Intervalo entre revisões.",
+      "anki_comparison": "segue",
+      "anki_value": "间隔",
+      "anki_key": "card-stats-interval",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/zh-CN/card-stats.ftl"
+    },
+    {
+      "source_term": "stability",
+      "proposed": "记忆稳定期",
+      "reason": "Métrica FSRS de estabilidade da memória.",
+      "anki_comparison": "segue",
+      "anki_value": "记忆稳定期",
+      "anki_key": "card-stats-fsrs-stability",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/zh-CN/card-stats.ftl"
+    },
+    {
+      "source_term": "difficulty",
+      "proposed": "难度",
+      "reason": "Métrica FSRS, distinta da nota Hard.",
+      "anki_comparison": "segue",
+      "anki_value": "难度",
+      "anki_key": "card-stats-fsrs-difficulty",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/zh-CN/card-stats.ftl"
+    },
+    {
+      "source_term": "retrievability",
+      "proposed": "记忆可提取性",
+      "reason": "Probabilidade estimada de lembrar; explicação recomendada.",
+      "anki_comparison": "segue",
+      "anki_value": "记忆可提取性",
+      "anki_key": "card-stats-fsrs-retrievability",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/zh-CN/card-stats.ftl"
+    },
+    {
+      "source_term": "desired retention",
+      "proposed": "期望的记忆保留率",
+      "reason": "Meta de retenção do FSRS.",
+      "anki_comparison": "segue",
+      "anki_value": "期望的记忆保留率",
+      "anki_key": "card-stats-fsrs-forgetting-curve-desired-retention",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/zh-CN/card-stats.ftl"
+    },
+    {
+      "source_term": "deadline",
+      "proposed": "截止日期",
+      "reason": "Prazo do Etude; equivalente Anki não verificado.",
+      "anki_comparison": "não verificado ou não equivalente",
+      "anki_source": null
+    },
+    {
+      "source_term": "Again",
+      "proposed": "重来",
+      "reason": "Nota de resposta.",
+      "anki_comparison": "segue",
+      "anki_value": "重来",
+      "anki_key": "studying-again",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/zh-CN/studying.ftl"
+    },
+    {
+      "source_term": "Hard",
+      "proposed": "困难",
+      "reason": "Nota de resposta.",
+      "anki_comparison": "segue",
+      "anki_value": "困难",
+      "anki_key": "studying-hard",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/zh-CN/studying.ftl"
+    },
+    {
+      "source_term": "Good",
+      "proposed": "良好",
+      "reason": "Nota de resposta.",
+      "anki_comparison": "segue",
+      "anki_value": "良好",
+      "anki_key": "studying-good",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/zh-CN/studying.ftl"
+    },
+    {
+      "source_term": "Easy",
+      "proposed": "简单",
+      "reason": "Nota de resposta.",
+      "anki_comparison": "segue",
+      "anki_value": "简单",
+      "anki_key": "studying-easy",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/zh-CN/studying.ftl"
+    },
+    {
+      "source_term": "field",
+      "proposed": "字段",
+      "reason": "Campo nomeado; fonte alemã está no plural.",
+      "anki_comparison": "segue",
+      "anki_value": "字段",
+      "anki_key": "editing-fields",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/zh-CN/editing.ftl"
+    },
+    {
+      "source_term": "card type",
+      "proposed": "卡片类型",
+      "reason": "Termo próximo; Anki e Etude organizam tipos e modelos de maneira diferente.",
+      "anki_comparison": "forma próxima; conceito ou uso distinto",
+      "anki_value": "卡片模板：",
+      "anki_key": "card-templates-card-type",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/zh-CN/card-templates.ftl"
+    },
+    {
+      "source_term": "template",
+      "proposed": "内容模板",
+      "reason": "Modelo de apresentação, não traduzir sintaxe de código.",
+      "anki_comparison": "segue",
+      "anki_value": "内容模板",
+      "anki_key": "card-templates-template-box",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/zh-CN/card-templates.ftl"
+    },
+    {
+      "source_term": "cloze",
+      "proposed": "填空",
+      "reason": "Exercício com trecho oculto; sintaxe de código permanece intacta.",
+      "anki_comparison": "aproxima ou conceito distinto",
+      "anki_value": "填空 { $val }",
+      "anki_key": "card-templates-cloze",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/zh-CN/card-templates.ftl"
+    },
+    {
+      "source_term": "occlusion",
+      "proposed": "图片遮盖",
+      "reason": "Oclusão de imagem.",
+      "anki_comparison": "segue",
+      "anki_value": "图片遮盖",
+      "anki_key": "notetypes-image-occlusion-name",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/zh-CN/notetypes.ftl"
+    },
+    {
+      "source_term": "sync",
+      "proposed": "同步",
+      "reason": "Ação ou processo; preservar Etude Sync como marca.",
+      "anki_comparison": "segue",
+      "anki_value": "同步",
+      "anki_key": "preferences-tab-synchronisation",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/zh-CN/preferences.ftl"
+    },
+    {
+      "source_term": "preset",
+      "proposed": "预设配置",
+      "reason": "Configuração reutilizável; Etude não necessariamente limita ao deck.",
+      "anki_comparison": "forma próxima; conceito ou uso distinto",
+      "anki_value": "预设配置",
+      "anki_key": "card-stats-preset",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/zh-CN/card-stats.ftl"
+    },
+    {
+      "source_term": "Market",
+      "proposed": "Market",
+      "reason": "Nome de produto; não traduzir.",
+      "anki_comparison": "não verificado ou não equivalente",
+      "anki_source": null
+    }
+  ],
+  "user_review_required": true
+}

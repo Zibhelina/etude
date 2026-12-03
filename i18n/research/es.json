@@ -1,0 +1,333 @@
+{
+  "locale": "es",
+  "status": "pesquisa preliminar; não aprovado; não usar como catálogo de tradução",
+  "native_review_required": false,
+  "source_revision": "961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8",
+  "terms": [
+    {
+      "source_term": "deck",
+      "proposed": "mazo",
+      "anki_comparison": "segue",
+      "anki_evidence": {
+        "key": "decks-create-deck",
+        "value": "Crear mazo",
+        "source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/es/decks.ftl"
+      },
+      "note": "O termo aparece em uma ação completa."
+    },
+    {
+      "source_term": "card",
+      "proposed": "tarjeta",
+      "anki_comparison": "segue",
+      "anki_evidence": {
+        "key": "browsing-card",
+        "value": "Tarjeta",
+        "source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/es/browsing.ftl"
+      },
+      "note": ""
+    },
+    {
+      "source_term": "item",
+      "proposed": "elemento",
+      "anki_comparison": "não equivalente",
+      "anki_evidence": {
+        "key": "browsing-note",
+        "value": "Nota",
+        "source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/es/browsing.ftl"
+      },
+      "note": "Item do Etude gera cards; o conceito próximo no Anki é nota. Confirmar distinção com Notes."
+    },
+    {
+      "source_term": "note (Notes)",
+      "proposed": "nota",
+      "anki_comparison": "não equivalente",
+      "anki_evidence": {
+        "key": "browsing-note",
+        "value": "Nota",
+        "source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/es/browsing.ftl"
+      },
+      "note": "No Notes é conteúdo de escrita; não equivale à nota do Anki que gera tarjetas."
+    },
+    {
+      "source_term": "review",
+      "proposed": "repaso",
+      "anki_comparison": "aproxima",
+      "anki_evidence": {
+        "key": "studying-to-review",
+        "value": "A repasar",
+        "source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/es/studying.ftl"
+      },
+      "note": "O Anki usa a expressão verbal a repasar."
+    },
+    {
+      "source_term": "due",
+      "proposed": "pendiente / a repasar",
+      "anki_comparison": "aproxima",
+      "anki_evidence": {
+        "key": "browsing-sidebar-due-today",
+        "value": "Pendientes",
+        "source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/es/browsing.ftl"
+      },
+      "note": "Escolher de acordo com contexto e distinguir a data programada."
+    },
+    {
+      "source_term": "new",
+      "proposed": "nuevo / nueva",
+      "anki_comparison": "segue",
+      "anki_evidence": {
+        "key": "browsing-new",
+        "value": "(nueva)",
+        "source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/es/browsing.ftl"
+      },
+      "note": "A concordância varia conforme o substantivo."
+    },
+    {
+      "source_term": "learning",
+      "proposed": "en aprendizaje",
+      "anki_comparison": "aproxima",
+      "anki_evidence": {
+        "key": "browsing-learning",
+        "value": "(aprendizaje)",
+        "source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/es/browsing.ftl"
+      },
+      "note": "Estado de aprendizagem."
+    },
+    {
+      "source_term": "relearning",
+      "proposed": "en reaprendizaje",
+      "anki_comparison": "aproxima",
+      "anki_evidence": {
+        "key": "deck-config-relearning-steps",
+        "value": "Pasos de reaprendizaje",
+        "source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/es/deck-config.ftl"
+      },
+      "note": "A fonte refere-se a passos de reaprendizagem."
+    },
+    {
+      "source_term": "leech",
+      "proposed": "tarjeta olvidada repetidamente",
+      "anki_comparison": "diverge",
+      "anki_evidence": {
+        "key": "studying-card-was-a-leech",
+        "value": "La tarjeta era una sanguijuela.",
+        "source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/es/studying.ftl"
+      },
+      "note": "Anki usa sanguijuela; a proposta descreve esquecimento repetido e evita confusão com o botão Difícil. Revisão de Victor necessária."
+    },
+    {
+      "source_term": "bury",
+      "proposed": "ocultar hasta mañana",
+      "anki_comparison": "diverge",
+      "anki_evidence": {
+        "key": "studying-bury",
+        "value": "Enterrar",
+        "source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/es/studying.ftl"
+      },
+      "note": "Anki usa enterrar; confirmar que o comportamento do Etude é sempre temporário antes de explicitar amanhã."
+    },
+    {
+      "source_term": "suspend",
+      "proposed": "suspender",
+      "anki_comparison": "segue",
+      "anki_evidence": {
+        "key": "studying-suspend",
+        "value": "Suspender",
+        "source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/es/studying.ftl"
+      },
+      "note": "Diferente da ocultação temporária."
+    },
+    {
+      "source_term": "ease",
+      "proposed": "facilidad",
+      "anki_comparison": "segue",
+      "anki_evidence": {
+        "key": "browsing-ease",
+        "value": "Facilidad",
+        "source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/es/browsing.ftl"
+      },
+      "note": "Coeficiente legado; diferente de dificuldade FSRS."
+    },
+    {
+      "source_term": "interval",
+      "proposed": "intervalo",
+      "anki_comparison": "segue",
+      "anki_evidence": {
+        "key": "browsing-interval",
+        "value": "Intervalo",
+        "source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/es/browsing.ftl"
+      },
+      "note": ""
+    },
+    {
+      "source_term": "stability",
+      "proposed": "estabilidad",
+      "anki_comparison": "segue",
+      "anki_evidence": {
+        "key": "statistics-card-stability-title",
+        "value": "Estabilidad de tarjetas",
+        "source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/es/statistics.ftl"
+      },
+      "note": "A fonte usa estabilidade dos cartões."
+    },
+    {
+      "source_term": "difficulty",
+      "proposed": "dificultad",
+      "anki_comparison": "segue",
+      "anki_evidence": {
+        "key": "statistics-card-difficulty-title",
+        "value": "Dificultad de las tarjetas",
+        "source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/es/statistics.ftl"
+      },
+      "note": "Não confundir com o botão Difícil."
+    },
+    {
+      "source_term": "retrievability",
+      "proposed": "recordabilidad",
+      "anki_comparison": "segue",
+      "anki_evidence": {
+        "key": "statistics-card-retrievability-title",
+        "value": "Recordabilidad de las tarjetas",
+        "source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/es/statistics.ftl"
+      },
+      "note": "A fonte fornece recordabilidad dos cartões."
+    },
+    {
+      "source_term": "desired retention",
+      "proposed": "retención deseada",
+      "anki_comparison": "segue",
+      "anki_evidence": {
+        "key": "deck-config-desired-retention",
+        "value": "Retención deseada",
+        "source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/es/deck-config.ftl"
+      },
+      "note": ""
+    },
+    {
+      "source_term": "Again",
+      "proposed": "Otra vez",
+      "anki_comparison": "segue",
+      "anki_evidence": {
+        "key": "studying-again",
+        "value": "Otra vez",
+        "source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/es/studying.ftl"
+      },
+      "note": ""
+    },
+    {
+      "source_term": "Hard",
+      "proposed": "Difícil",
+      "anki_comparison": "segue",
+      "anki_evidence": {
+        "key": "studying-hard",
+        "value": "Difícil",
+        "source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/es/studying.ftl"
+      },
+      "note": ""
+    },
+    {
+      "source_term": "Good",
+      "proposed": "Bien",
+      "anki_comparison": "segue",
+      "anki_evidence": {
+        "key": "studying-good",
+        "value": "Bien",
+        "source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/es/studying.ftl"
+      },
+      "note": ""
+    },
+    {
+      "source_term": "Easy",
+      "proposed": "Fácil",
+      "anki_comparison": "segue",
+      "anki_evidence": {
+        "key": "studying-easy",
+        "value": "Fácil",
+        "source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/es/studying.ftl"
+      },
+      "note": ""
+    },
+    {
+      "source_term": "field",
+      "proposed": "campo",
+      "anki_comparison": "segue",
+      "anki_evidence": {
+        "key": "fields-field",
+        "value": "Campo:",
+        "source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/es/fields.ftl"
+      },
+      "note": ""
+    },
+    {
+      "source_term": "card type",
+      "proposed": "tipo de tarjeta",
+      "anki_comparison": "segue",
+      "anki_evidence": {
+        "key": "card-templates-card-type",
+        "value": "Tipo de tarjeta:",
+        "source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/es/card-templates.ftl"
+      },
+      "note": ""
+    },
+    {
+      "source_term": "template",
+      "proposed": "plantilla",
+      "anki_comparison": "segue",
+      "anki_evidence": {
+        "key": "card-templates-template-box",
+        "value": "Plantilla",
+        "source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/es/card-templates.ftl"
+      },
+      "note": ""
+    },
+    {
+      "source_term": "cloze",
+      "proposed": "respuesta anidada",
+      "anki_comparison": "segue",
+      "anki_evidence": {
+        "key": "notetypes-cloze-name",
+        "value": "Respuesta anidada",
+        "source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/es/notetypes.ftl"
+      },
+      "note": "Preservar sintaxe cloze em código."
+    },
+    {
+      "source_term": "image occlusion",
+      "proposed": "oclusión de imagen",
+      "anki_comparison": "segue",
+      "anki_evidence": {
+        "key": "notetypes-image-occlusion-name",
+        "value": "Oclusión de imagen",
+        "source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/es/notetypes.ftl"
+      },
+      "note": ""
+    },
+    {
+      "source_term": "sync",
+      "proposed": "sincronización",
+      "anki_comparison": "aproxima",
+      "anki_evidence": {
+        "key": "sync-media-starting",
+        "value": "Empezando la sincronización de multimedia....",
+        "source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/es/sync.ftl"
+      },
+      "note": "A fonte usa sincronización em texto de progresso."
+    }
+  ],
+  "additional_open_terms": {
+    "lapse": "Validar escolha no contexto; Anki usa olvidos em espanhol e 忘却 em japonês.",
+    "deadline": "Função específica do Etude; sem equivalente Anki verificado.",
+    "Market": "Nome próprio preservado."
+  },
+  "style": [
+    "Usar tú; comandos no infinitivo; evitar regionalismos e preferir equipo quando apropriado.",
+    "Preservar nomes de produto, atalhos e conteúdo criado por pessoas.",
+    "Verificar neutralidade entre América Latina e Espanha em revisão."
+  ],
+  "risks": [
+    "Distinção entre elemento do Etude e nota do Anki/Notes precisa de revisão.",
+    "Confirmar leech e bury, que se afastam da terminologia do Anki.",
+    "Neutralidade regional não foi validada por falante nativo."
+  ],
+  "scope": "Pesquisa preparatória; não implica aprovação, tradução do catálogo, ativação de idioma ou publicação.",
+  "user_review_required": true
+}

@@ -1,0 +1,334 @@
+{
+  "locale": "it",
+  "status": "approved for AI translation",
+  "source": {
+    "name": "Anki core i18n it",
+    "repository": "https://github.com/ankitects/anki-core-i18n",
+    "revision": "961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8"
+  },
+  "terms": [
+    {
+      "source_term": "deck",
+      "proposed": "Mazzo",
+      "reason": "Grouping of cards; plural Mazzi.",
+      "anki_comparison": "matches",
+      "anki_value": "Mazzo",
+      "anki_key": "decks-deck",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/it/decks.ftl"
+    },
+    {
+      "source_term": "card",
+      "proposed": "Carta",
+      "reason": "Studied unit (feminine noun, plural Carte); distinct from Elemento and Pagina.",
+      "anki_comparison": "matches",
+      "anki_value": "Carta",
+      "anki_key": "browsing-card",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/it/browsing.ftl"
+    },
+    {
+      "source_term": "item",
+      "proposed": "Elemento",
+      "reason": "Record of fields that generates cards (masculine noun, plural Elementi). Anki calls the closest concept Nota, which Etude avoids so Elemento stays distinct from Etude Notes.",
+      "anki_comparison": "not verified or not equivalent",
+      "anki_source": null
+    },
+    {
+      "source_term": "note (Notes)",
+      "proposed": "Pagina",
+      "reason": "Document inside Etude Notes (plural Pagine); cleanly separated from Elemento (card-generating record) and Carta (studied unit). Anki uses Nota for card-generating records.",
+      "anki_comparison": "diverges due to conceptual difference",
+      "anki_value": "Note",
+      "anki_key": "browsing-notes",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/it/browsing.ftl"
+    },
+    {
+      "source_term": "review",
+      "proposed": "Ripasso",
+      "reason": "Noun for the act or queue of reviewing (verb: ripassare). Preferred over Ripetizione to avoid confusion with the Again button (Ripeti).",
+      "anki_comparison": "matches",
+      "anki_value": "Ripasso",
+      "anki_key": "decks-review-header",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/it/decks.ftl"
+    },
+    {
+      "source_term": "due",
+      "proposed": "Da ripassare",
+      "reason": "Cards scheduled for review now (use Data di scadenza or In scadenza when referring to a specific date). Never use financial dovuto.",
+      "anki_comparison": "matches",
+      "anki_value": "Da ripassare",
+      "anki_key": "studying-to-review",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/it/studying.ftl"
+    },
+    {
+      "source_term": "overdue",
+      "proposed": "In ritardo",
+      "reason": "Indicates a card or deadline past its scheduled date; invariable across genders and clearer than Scaduta/o in mixed UI badges.",
+      "anki_comparison": "close form; adapted for clarity",
+      "anki_value": "Scadute",
+      "anki_key": "browsing-sidebar-overdue",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/it/browsing.ftl"
+    },
+    {
+      "source_term": "new",
+      "proposed": "Nuova",
+      "reason": "State of an unstudied card; inflect by gender and number (Nuovo/Nuova/Nuovi/Nuove, e.g. Carte nuove).",
+      "anki_comparison": "matches by inflection",
+      "anki_value": "Carte nuove",
+      "anki_key": "scheduling-new-cards",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/it/scheduling.ftl"
+    },
+    {
+      "source_term": "learning",
+      "proposed": "In apprendimento",
+      "reason": "Initial acquisition state before a card graduates to review.",
+      "anki_comparison": "matches",
+      "anki_value": "In apprendimento",
+      "anki_key": "scheduling-learning",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/it/scheduling.ftl"
+    },
+    {
+      "source_term": "relearning",
+      "proposed": "In riapprendimento",
+      "reason": "Reacquisition state after a lapse; in compound noun phrases use riapprendimento (e.g. Passi di riapprendimento).",
+      "anki_comparison": "matches",
+      "anki_value": "In riapprendimento",
+      "anki_key": "card-stats-review-log-type-relearn",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/it/card-stats.ftl"
+    },
+    {
+      "source_term": "lapse",
+      "proposed": "Dimenticanza",
+      "reason": "Forgetting a previously learned card during review (plural Dimenticanze). Preferred over Anki's Errori so memory lapses do not collide with system/UI errors (Errore).",
+      "anki_comparison": "diverges for clarity",
+      "anki_value": "Errori",
+      "anki_key": "card-stats-lapse-count",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/it/card-stats.ftl"
+    },
+    {
+      "source_term": "leech",
+      "proposed": "Carta problematica",
+      "reason": "Card flagged for repeated lapses, distinct from the Hard rating (Difficile). Preferred over literal Sanguisuga for natural UI clarity.",
+      "anki_comparison": "diverges for clarity",
+      "anki_value": "La carta era una sanguisuga.",
+      "anki_key": "studying-card-was-a-leech",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/it/studying.ftl"
+    },
+    {
+      "source_term": "bury",
+      "proposed": "Nascondi fino a domani",
+      "reason": "Hide a card temporarily until the next day (verb: nascondere fino a domani); clearly distinct from Sospendi and clearer than Anki's literal Seppellisci.",
+      "anki_comparison": "diverges for clarity",
+      "anki_value": "Seppellisci",
+      "anki_key": "studying-bury",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/it/studying.ftl"
+    },
+    {
+      "source_term": "suspend",
+      "proposed": "Sospendi",
+      "reason": "Disable a card until manually unsuspended (participle: Sospesa/Sospeso); distinct from Nascondi fino a domani (bury).",
+      "anki_comparison": "matches",
+      "anki_value": "Sospendi",
+      "anki_key": "studying-suspend",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/it/studying.ftl"
+    },
+    {
+      "source_term": "ease",
+      "proposed": "Facilità",
+      "reason": "Legacy ease multiplier, distinct from FSRS Difficoltà.",
+      "anki_comparison": "matches",
+      "anki_value": "Facilità",
+      "anki_key": "card-stats-ease",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/it/card-stats.ftl"
+    },
+    {
+      "source_term": "interval",
+      "proposed": "Intervallo",
+      "reason": "Time span between reviews.",
+      "anki_comparison": "matches",
+      "anki_value": "Intervallo",
+      "anki_key": "card-stats-interval",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/it/card-stats.ftl"
+    },
+    {
+      "source_term": "stability",
+      "proposed": "Stabilità",
+      "reason": "FSRS memory stability metric.",
+      "anki_comparison": "matches",
+      "anki_value": "Stabilità",
+      "anki_key": "card-stats-fsrs-stability",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/it/card-stats.ftl"
+    },
+    {
+      "source_term": "difficulty",
+      "proposed": "Difficoltà",
+      "reason": "FSRS card difficulty metric, distinct from the Hard rating (Difficile).",
+      "anki_comparison": "matches",
+      "anki_value": "Difficoltà",
+      "anki_key": "card-stats-fsrs-difficulty",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/it/card-stats.ftl"
+    },
+    {
+      "source_term": "retrievability",
+      "proposed": "Rammentabilità",
+      "reason": "FSRS estimated probability of recall; explain briefly in tooltips or help text where helpful.",
+      "anki_comparison": "matches",
+      "anki_value": "Rammentabilità",
+      "anki_key": "card-stats-fsrs-retrievability",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/it/card-stats.ftl"
+    },
+    {
+      "source_term": "desired retention",
+      "proposed": "Ritenzione desiderata",
+      "reason": "FSRS target retention rate.",
+      "anki_comparison": "matches",
+      "anki_value": "Ritenzione desiderata",
+      "anki_key": "card-stats-fsrs-forgetting-curve-desired-retention",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/it/card-stats.ftl"
+    },
+    {
+      "source_term": "deadline",
+      "proposed": "Scadenza",
+      "reason": "Etude goal or exam deadline, distinct from a card being due (Da ripassare).",
+      "anki_comparison": "not verified or not equivalent",
+      "anki_source": null
+    },
+    {
+      "source_term": "Again",
+      "proposed": "Ripeti",
+      "reason": "Answer rating button indicating failure to recall.",
+      "anki_comparison": "matches",
+      "anki_value": "Ripeti",
+      "anki_key": "studying-again",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/it/studying.ftl"
+    },
+    {
+      "source_term": "Hard",
+      "proposed": "Difficile",
+      "reason": "Answer rating button; distinct from FSRS Difficoltà and from Carta problematica (leech).",
+      "anki_comparison": "matches",
+      "anki_value": "Difficile",
+      "anki_key": "studying-hard",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/it/studying.ftl"
+    },
+    {
+      "source_term": "Good",
+      "proposed": "Normale",
+      "reason": "Standard recall rating button; matches Anki Italian and stays grammatically parallel to Difficile and Facile.",
+      "anki_comparison": "matches",
+      "anki_value": "Normale",
+      "anki_key": "studying-good",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/it/studying.ftl"
+    },
+    {
+      "source_term": "Easy",
+      "proposed": "Facile",
+      "reason": "Answer rating button indicating effortless recall.",
+      "anki_comparison": "matches",
+      "anki_value": "Facile",
+      "anki_key": "studying-easy",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/it/studying.ftl"
+    },
+    {
+      "source_term": "field",
+      "proposed": "Campo",
+      "reason": "Named data field on an Elemento (plural Campi).",
+      "anki_comparison": "matches by inflection",
+      "anki_value": "Campi",
+      "anki_key": "editing-fields",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/it/editing.ftl"
+    },
+    {
+      "source_term": "card type",
+      "proposed": "Tipo di carta",
+      "reason": "Close form; Etude and Anki organize card types and templates differently.",
+      "anki_comparison": "close form; distinct concept or usage",
+      "anki_value": "Tipo di carta:",
+      "anki_key": "card-templates-card-type",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/it/card-templates.ftl"
+    },
+    {
+      "source_term": "template",
+      "proposed": "Modello",
+      "reason": "Presentation layout for rendering a card; never translate template code syntax.",
+      "anki_comparison": "matches",
+      "anki_value": "Modello",
+      "anki_key": "card-templates-template-box",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/it/card-templates.ftl"
+    },
+    {
+      "source_term": "cloze",
+      "proposed": "Cloze",
+      "reason": "Fill-in-the-blank deletion exercise; keep {{c1::...}} syntax intact and clarify as completamento in explanatory help text when needed.",
+      "anki_comparison": "matches",
+      "anki_value": "Cloze { $val }",
+      "anki_key": "card-templates-cloze",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/it/card-templates.ftl"
+    },
+    {
+      "source_term": "occlusion",
+      "proposed": "Occlusione immagine",
+      "reason": "Image occlusion card mode; use Occlusione when the image context is already explicit.",
+      "anki_comparison": "close form; adapted noun phrase",
+      "anki_value": "Occludi Immagine",
+      "anki_key": "notetypes-image-occlusion-name",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/it/notetypes.ftl"
+    },
+    {
+      "source_term": "sync",
+      "proposed": "Sincronizzazione",
+      "reason": "Action or process (verb: sincronizzare); always keep the product name Etude Sync verbatim.",
+      "anki_comparison": "matches",
+      "anki_value": "Sincronizzazione",
+      "anki_key": "preferences-tab-synchronisation",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/it/preferences.ftl"
+    },
+    {
+      "source_term": "Market",
+      "proposed": "Market",
+      "reason": "Product name; keep verbatim and do not translate.",
+      "anki_comparison": "not verified or not equivalent",
+      "anki_source": null
+    },
+    {
+      "source_term": "collection",
+      "proposed": "Collezione",
+      "reason": "User's study collection.",
+      "anki_comparison": "matches",
+      "anki_value": "collezione",
+      "anki_key": "statistics-range-collection",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/it/statistics.ftl"
+    },
+    {
+      "source_term": "tag",
+      "proposed": "Etichetta",
+      "reason": "Label used for organizing or filtering (plural Etichette).",
+      "anki_comparison": "matches",
+      "anki_value": "Rinomina etichetta",
+      "anki_key": "actions-rename-tag",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/it/actions.ftl"
+    },
+    {
+      "source_term": "preset",
+      "proposed": "Preimpostazione",
+      "reason": "Reusable settings profile across decks or study configurations.",
+      "anki_comparison": "matches",
+      "anki_value": "Preimpostazione",
+      "anki_key": "card-stats-preset",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/it/card-stats.ftl"
+    },
+    {
+      "source_term": "archive",
+      "proposed": "Archivia",
+      "reason": "Imperative button/action to move items out of the active view (infinitive: archiviare; noun for the archive view: Archivio).",
+      "anki_comparison": "not verified or not equivalent",
+      "anki_source": null
+    },
+    {
+      "source_term": "feedback",
+      "proposed": "Feedback",
+      "reason": "Standard loanword in Italian software UI for user feedback or response evaluation; avoids colliding with Valutazione (rating).",
+      "anki_comparison": "not verified or not equivalent",
+      "anki_source": null
+    }
+  ]
+}

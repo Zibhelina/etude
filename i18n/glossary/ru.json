@@ -1,0 +1,334 @@
+{
+  "locale": "ru",
+  "status": "approved for AI translation",
+  "source": {
+    "name": "Anki core i18n ru",
+    "repository": "https://github.com/ankitects/anki-core-i18n",
+    "revision": "961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8"
+  },
+  "terms": [
+    {
+      "source_term": "deck",
+      "proposed": "Колода",
+      "reason": "Collection or group of flashcards studied together.",
+      "anki_comparison": "follows",
+      "anki_value": "Колода",
+      "anki_key": "decks-deck",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ru/decks.ftl"
+    },
+    {
+      "source_term": "card",
+      "proposed": "Карточка",
+      "reason": "Individual studied flashcard unit; distinct from item (Запись) and Etude Notes note/page (Заметка / Страница). Avoid «карта» (map/playing card). Anki source is plural.",
+      "anki_comparison": "follows with singular inflection",
+      "anki_value": "Карточки",
+      "anki_key": "browsing-cards",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ru/browsing.ftl"
+    },
+    {
+      "source_term": "item",
+      "proposed": "Запись",
+      "reason": "Structured field record that generates one or more cards (analogous to Anki's Note concept, which Anki RU translates as Запись). Kept distinct from card (Карточка) and Etude Notes note/page (Заметка / Страница).",
+      "anki_comparison": "not verified or concept mapped from Anki note",
+      "anki_source": null
+    },
+    {
+      "source_term": "note (Notes)",
+      "proposed": "Заметка",
+      "reason": "Document in Etude Notes (use Страница specifically for page, and Холст for canvas). Anki uses Записи for the card-generating record (Etude's item), so Заметка cleanly distinguishes Etude Notes documents from item (Запись).",
+      "anki_comparison": "diverges due to concept difference",
+      "anki_value": "Записи",
+      "anki_key": "browsing-notes",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ru/browsing.ftl"
+    },
+    {
+      "source_term": "review",
+      "proposed": "Повторение",
+      "reason": "Noun for the act or queue of reviewing a card; as an infinitive verb use «повторять» / «повторить». Anki's scheduling-reviews key is past participle Повторено.",
+      "anki_comparison": "follows by inflection",
+      "anki_value": "Повторено",
+      "anki_key": "scheduling-reviews",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ru/scheduling.ftl"
+    },
+    {
+      "source_term": "due",
+      "proposed": "К повторению",
+      "reason": "Scheduled for review now or on a target date; never use financial terms like «должный» or «к оплате».",
+      "anki_comparison": "follows",
+      "anki_value": "К повторению",
+      "anki_key": "decks-review-header",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ru/decks.ftl"
+    },
+    {
+      "source_term": "overdue",
+      "proposed": "Просрочено",
+      "reason": "Scheduled review date has passed; use inflected adjective «просроченная» / «просроченные» when modifying card(s).",
+      "anki_comparison": "follows",
+      "anki_value": "Просрочено",
+      "anki_key": "browsing-sidebar-overdue",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ru/browsing.ftl"
+    },
+    {
+      "source_term": "new",
+      "proposed": "Новая",
+      "reason": "State of a card not yet studied; use plural «Новые» for queue headers and filters.",
+      "anki_comparison": "follows with singular inflection",
+      "anki_value": "Новые карточки",
+      "anki_key": "scheduling-new-cards",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ru/scheduling.ftl"
+    },
+    {
+      "source_term": "learning",
+      "proposed": "Изучение",
+      "reason": "Initial acquisition phase/state; use «Изучаемая» / «Изучаемые» when modifying card(s) or queue headers.",
+      "anki_comparison": "follows by inflection and context",
+      "anki_value": "Изучаемые",
+      "anki_key": "scheduling-learning",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ru/scheduling.ftl"
+    },
+    {
+      "source_term": "relearning",
+      "proposed": "Переучивание",
+      "reason": "State after forgetting a reviewed card; use «Переучиваемая» / «Переучиваемые» when modifying card(s).",
+      "anki_comparison": "follows by inflection and context",
+      "anki_value": "Шаги переучиваемых",
+      "anki_key": "deck-config-relearning-steps",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ru/deck-config.ftl"
+    },
+    {
+      "source_term": "lapse",
+      "proposed": "Забывание",
+      "reason": "Forgetting event on a card in review; never use «пропуск» (reserved for cloze deletions). Anki's lapse-count label uses Забыта.",
+      "anki_comparison": "follows root concept with noun form",
+      "anki_value": "Забыта",
+      "anki_key": "card-stats-lapse-count",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ru/card-stats.ftl"
+    },
+    {
+      "source_term": "leech",
+      "proposed": "Приставучая",
+      "reason": "Card flagged for repeated lapses; clearly distinct from the Hard rating (Трудно) and FSRS difficulty (Сложность). Explain briefly on first exposure if context permits.",
+      "anki_comparison": "follows",
+      "anki_value": "Приставучая",
+      "anki_key": "browsing-leech",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ru/browsing.ftl"
+    },
+    {
+      "source_term": "bury",
+      "proposed": "Отложить",
+      "reason": "Hide a card temporarily until tomorrow (unbury = «вернуть»); strictly distinct from suspend (Исключить).",
+      "anki_comparison": "follows",
+      "anki_value": "Отложить",
+      "anki_key": "studying-bury",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ru/studying.ftl"
+    },
+    {
+      "source_term": "suspend",
+      "proposed": "Исключить",
+      "reason": "Disable a card from review until manually restored (unsuspend = «включить» / «вернуть из исключённых»); strictly distinct from bury (Отложить).",
+      "anki_comparison": "follows",
+      "anki_value": "Исключить",
+      "anki_key": "studying-suspend",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ru/studying.ftl"
+    },
+    {
+      "source_term": "ease",
+      "proposed": "Лёгкость",
+      "reason": "Legacy SM-2 multiplier; distinct from FSRS difficulty (Сложность) and the Easy rating (Легко).",
+      "anki_comparison": "follows",
+      "anki_value": "Лёгкость",
+      "anki_key": "card-stats-ease",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ru/card-stats.ftl"
+    },
+    {
+      "source_term": "interval",
+      "proposed": "Интервал",
+      "reason": "Time span between scheduled reviews.",
+      "anki_comparison": "follows",
+      "anki_value": "Интервал",
+      "anki_key": "card-stats-interval",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ru/card-stats.ftl"
+    },
+    {
+      "source_term": "stability",
+      "proposed": "Стабильность",
+      "reason": "FSRS memory stability metric (interval at which retrievability drops to 90%).",
+      "anki_comparison": "follows",
+      "anki_value": "Стабильность",
+      "anki_key": "card-stats-fsrs-stability",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ru/card-stats.ftl"
+    },
+    {
+      "source_term": "difficulty",
+      "proposed": "Сложность",
+      "reason": "FSRS card difficulty metric; distinct from the Hard rating (Трудно) and legacy ease (Лёгкость).",
+      "anki_comparison": "follows",
+      "anki_value": "Сложность",
+      "anki_key": "card-stats-fsrs-difficulty",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ru/card-stats.ftl"
+    },
+    {
+      "source_term": "retrievability",
+      "proposed": "Вспоминаемость",
+      "reason": "FSRS estimated probability of recalling a card at a given moment; add a brief explanation in tooltips/help where appropriate.",
+      "anki_comparison": "follows",
+      "anki_value": "Вспоминаемость",
+      "anki_key": "card-stats-fsrs-retrievability",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ru/card-stats.ftl"
+    },
+    {
+      "source_term": "desired retention",
+      "proposed": "Желаемое усвоение",
+      "reason": "FSRS target retention probability.",
+      "anki_comparison": "follows",
+      "anki_value": "Желаемое усвоение",
+      "anki_key": "card-stats-fsrs-forgetting-curve-desired-retention",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ru/card-stats.ftl"
+    },
+    {
+      "source_term": "deadline",
+      "proposed": "Крайний срок",
+      "reason": "Etude exam or study deadline; use «Срок» in compact labels where unambiguous. Distinct from due (К повторению).",
+      "anki_comparison": "not verified or no Anki equivalent",
+      "anki_source": null
+    },
+    {
+      "source_term": "Again",
+      "proposed": "Снова",
+      "reason": "Answer rating button indicating failure to recall.",
+      "anki_comparison": "follows",
+      "anki_value": "Снова",
+      "anki_key": "studying-again",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ru/studying.ftl"
+    },
+    {
+      "source_term": "Hard",
+      "proposed": "Трудно",
+      "reason": "Answer rating button; kept distinct from leech (Приставучая) and FSRS difficulty (Сложность).",
+      "anki_comparison": "follows",
+      "anki_value": "Трудно",
+      "anki_key": "studying-hard",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ru/studying.ftl"
+    },
+    {
+      "source_term": "Good",
+      "proposed": "Хорошо",
+      "reason": "Answer rating button.",
+      "anki_comparison": "follows",
+      "anki_value": "Хорошо",
+      "anki_key": "studying-good",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ru/studying.ftl"
+    },
+    {
+      "source_term": "Easy",
+      "proposed": "Легко",
+      "reason": "Answer rating button; distinct from legacy ease (Лёгкость).",
+      "anki_comparison": "follows",
+      "anki_value": "Легко",
+      "anki_key": "studying-easy",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ru/studying.ftl"
+    },
+    {
+      "source_term": "field",
+      "proposed": "Поле",
+      "reason": "Named data field in an item; Anki source is plural (Поля).",
+      "anki_comparison": "follows with singular inflection",
+      "anki_value": "Поля",
+      "anki_key": "editing-fields",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ru/editing.ftl"
+    },
+    {
+      "source_term": "card type",
+      "proposed": "Тип карточки",
+      "reason": "Related term; Anki and Etude structure card types and templates differently.",
+      "anki_comparison": "close form; distinct concept or usage",
+      "anki_value": "Тип карточки:",
+      "anki_key": "card-templates-card-type",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ru/card-templates.ftl"
+    },
+    {
+      "source_term": "template",
+      "proposed": "Шаблон",
+      "reason": "Presentation template for rendering cards; keep code/mustache syntax untouched.",
+      "anki_comparison": "follows",
+      "anki_value": "Шаблон",
+      "anki_key": "card-templates-template-box",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ru/card-templates.ftl"
+    },
+    {
+      "source_term": "cloze",
+      "proposed": "Задание с пропусками",
+      "reason": "Fill-in-the-blank deletion exercise; use «пропуск» for an individual deletion and keep {{c1::...}} syntax verbatim.",
+      "anki_comparison": "follows by inflection and context",
+      "anki_value": "Задание с пропусками { $val }",
+      "anki_key": "card-templates-cloze",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ru/card-templates.ftl"
+    },
+    {
+      "source_term": "occlusion",
+      "proposed": "Скрытие областей",
+      "reason": "Masking regions on an image (Image Occlusion: «Скрытие областей изображения» or Anki's «Скрытие части изображений»).",
+      "anki_comparison": "adapts Anki phrasing for conciseness",
+      "anki_value": "Скрытие части изображений",
+      "anki_key": "notetypes-image-occlusion-name",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ru/notetypes.ftl"
+    },
+    {
+      "source_term": "sync",
+      "proposed": "Синхронизация",
+      "reason": "Noun for the sync action or status; verb «синхронизировать». Always preserve «Etude Sync» verbatim as a product name.",
+      "anki_comparison": "follows",
+      "anki_value": "Синхронизация",
+      "anki_key": "preferences-tab-synchronisation",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ru/preferences.ftl"
+    },
+    {
+      "source_term": "Market",
+      "proposed": "Market",
+      "reason": "Etude product name; keep verbatim and never translate.",
+      "anki_comparison": "not verified or no Anki equivalent",
+      "anki_source": null
+    },
+    {
+      "source_term": "collection",
+      "proposed": "Коллекция",
+      "reason": "User's entire study database of decks, cards, items, and notes.",
+      "anki_comparison": "follows",
+      "anki_value": "Коллекция",
+      "anki_key": "statistics-range-collection",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ru/statistics.ftl"
+    },
+    {
+      "source_term": "tag",
+      "proposed": "Метка",
+      "reason": "Organizational or search label; matches Anki RU consistently (plural «Метки»).",
+      "anki_comparison": "follows",
+      "anki_value": "Переименовать метку",
+      "anki_key": "actions-rename-tag",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ru/actions.ftl"
+    },
+    {
+      "source_term": "preset",
+      "proposed": "Набор настроек",
+      "reason": "Reusable settings configuration in Etude (not limited to decks); Anki uses Конфигурация. Avoid «Шаблон настроек» so it does not collide with template (Шаблон).",
+      "anki_comparison": "diverges for broader scope",
+      "anki_value": "Конфигурация",
+      "anki_key": "card-stats-preset",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ru/card-stats.ftl"
+    },
+    {
+      "source_term": "archive",
+      "proposed": "Архивировать",
+      "reason": "Etude action to move content out of the main active list without deleting it (noun: «Архив»).",
+      "anki_comparison": "no verified Anki equivalent",
+      "anki_source": null
+    },
+    {
+      "source_term": "feedback",
+      "proposed": "Обратная связь",
+      "reason": "General user feedback; for feedback on a specific study answer, check whether «пояснение», «комментарий» or «оценка» fits better in context.",
+      "anki_comparison": "no verified Anki equivalent",
+      "anki_source": null
+    }
+  ]
+}

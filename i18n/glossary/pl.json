@@ -1,0 +1,334 @@
+{
+  "locale": "pl",
+  "status": "approved for AI translation",
+  "source": {
+    "name": "Anki core i18n pl",
+    "repository": "https://github.com/ankitects/anki-core-i18n",
+    "revision": "961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8"
+  },
+  "terms": [
+    {
+      "source_term": "deck",
+      "proposed": "Talia",
+      "reason": "Grouping of cards; standard Polish SRS term.",
+      "anki_comparison": "follows",
+      "anki_value": "Talia",
+      "anki_key": "decks-deck",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pl/decks.ftl"
+    },
+    {
+      "source_term": "card",
+      "proposed": "Karta",
+      "reason": "Studied unit; distinct from Wpis (item) and Strona (Notes page). Plural: Karty.",
+      "anki_comparison": "follows with inflection and context",
+      "anki_value": "Karty",
+      "anki_key": "browsing-cards",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pl/browsing.ftl"
+    },
+    {
+      "source_term": "item",
+      "proposed": "Wpis",
+      "reason": "Structured field record that generates cards; cleanly distinguished from Karta (card) and Strona (Etude Notes page), avoiding Anki's Notatka.",
+      "anki_comparison": "no verified equivalent",
+      "anki_source": null
+    },
+    {
+      "source_term": "note (Notes)",
+      "proposed": "Strona",
+      "reason": "Document/page in Etude Notes. Anki uses Notatki for a concept closer to Etude's item; using Strona prevents confusion between the two.",
+      "anki_comparison": "diverges by concept",
+      "anki_value": "Notatki",
+      "anki_key": "browsing-notes",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pl/browsing.ftl"
+    },
+    {
+      "source_term": "review",
+      "proposed": "Powtórka",
+      "reason": "Act or state of reviewing (plural: Powtórki; verb: powtórzyć / powtarzać).",
+      "anki_comparison": "follows with inflection",
+      "anki_value": "Powtórki",
+      "anki_key": "scheduling-reviews",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pl/scheduling.ftl"
+    },
+    {
+      "source_term": "due",
+      "proposed": "Do powtórki",
+      "reason": "Scheduled and ready for review (use Termin powtórki / Następna powtórka for scheduled dates); never use financial terms like należny or wymagalny.",
+      "anki_comparison": "diverges for clarity",
+      "anki_value": "Oczekujące",
+      "anki_key": "decks-review-header",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pl/decks.ftl"
+    },
+    {
+      "source_term": "overdue",
+      "proposed": "Zaległe",
+      "reason": "Cards whose scheduled review time has passed (inflect to zaległa for singular karta).",
+      "anki_comparison": "follows",
+      "anki_value": "Zaległe",
+      "anki_key": "browsing-sidebar-overdue",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pl/browsing.ftl"
+    },
+    {
+      "source_term": "new",
+      "proposed": "Nowe",
+      "reason": "State of an unstudied card (inflect by gender/number: nowa karta, nowy wpis, nowe karty).",
+      "anki_comparison": "follows with inflection and context",
+      "anki_value": "Nowe karty",
+      "anki_key": "scheduling-new-cards",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pl/scheduling.ftl"
+    },
+    {
+      "source_term": "learning",
+      "proposed": "Uczone",
+      "reason": "Initial learning state of cards (singular: uczona karta; in prose badges W trakcie nauki is also natural, distinct from the Nauka tab).",
+      "anki_comparison": "follows with context",
+      "anki_value": "Uczone",
+      "anki_key": "decks-learn-header",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pl/decks.ftl"
+    },
+    {
+      "source_term": "relearning",
+      "proposed": "Ponowna nauka",
+      "reason": "State after forgetting a reviewed card (for card-count badges, Uczone ponownie also works naturally).",
+      "anki_comparison": "follows with inflection and context",
+      "anki_value": "Kroki ponownej nauki",
+      "anki_key": "deck-config-relearning-steps",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pl/deck-config.ftl"
+    },
+    {
+      "source_term": "lapse",
+      "proposed": "Pomyłka",
+      "reason": "Forgetting event on a review card; Anki key uses plural Pomyłki.",
+      "anki_comparison": "follows with inflection",
+      "anki_value": "Pomyłki",
+      "anki_key": "card-stats-lapse-count",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pl/card-stats.ftl"
+    },
+    {
+      "source_term": "leech",
+      "proposed": "Pijawka",
+      "reason": "Card flagged for repeated lapses; strictly distinct from the Hard rating (Trudna).",
+      "anki_comparison": "follows",
+      "anki_value": "Pijawka",
+      "anki_key": "browsing-leech",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pl/browsing.ftl"
+    },
+    {
+      "source_term": "bury",
+      "proposed": "Zakop",
+      "reason": "Hide temporarily until tomorrow (state: Zakopane; undo: Odkop). Strictly distinct from suspend (Zawieś).",
+      "anki_comparison": "follows",
+      "anki_value": "Zakop",
+      "anki_key": "studying-bury",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pl/studying.ftl"
+    },
+    {
+      "source_term": "suspend",
+      "proposed": "Zawieś",
+      "reason": "Disable from review until manually unsuspended (state: Zawieszone; undo: Odwieś). Strictly distinct from bury (Zakop).",
+      "anki_comparison": "follows",
+      "anki_value": "Zawieś",
+      "anki_key": "studying-suspend",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pl/studying.ftl"
+    },
+    {
+      "source_term": "ease",
+      "proposed": "Łatwość",
+      "reason": "Legacy SM-2 ease multiplier, distinct from FSRS difficulty (Trudność).",
+      "anki_comparison": "follows",
+      "anki_value": "Łatwość",
+      "anki_key": "card-stats-ease",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pl/card-stats.ftl"
+    },
+    {
+      "source_term": "interval",
+      "proposed": "Odstęp",
+      "reason": "Time interval between reviews; avoids ambiguity with Przerwa (which also means study break/pause), though Anki uses Przerwa in card stats and Mediana odstępu in statistics.",
+      "anki_comparison": "diverges for clarity",
+      "anki_value": "Przerwa",
+      "anki_key": "card-stats-interval",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pl/card-stats.ftl"
+    },
+    {
+      "source_term": "stability",
+      "proposed": "Stabilność",
+      "reason": "FSRS memory stability metric.",
+      "anki_comparison": "follows",
+      "anki_value": "Stabilność",
+      "anki_key": "card-stats-fsrs-stability",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pl/card-stats.ftl"
+    },
+    {
+      "source_term": "difficulty",
+      "proposed": "Trudność",
+      "reason": "FSRS difficulty metric (noun), distinct from the Hard rating (Trudna).",
+      "anki_comparison": "follows",
+      "anki_value": "Trudność",
+      "anki_key": "card-stats-fsrs-difficulty",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pl/card-stats.ftl"
+    },
+    {
+      "source_term": "retrievability",
+      "proposed": "Przywoływalność",
+      "reason": "Estimated recall probability in FSRS; include a brief explanation where context calls for it.",
+      "anki_comparison": "follows",
+      "anki_value": "Przywoływalność",
+      "anki_key": "card-stats-fsrs-retrievability",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pl/card-stats.ftl"
+    },
+    {
+      "source_term": "desired retention",
+      "proposed": "Pożądane zapamiętywanie",
+      "reason": "Target retention rate in FSRS.",
+      "anki_comparison": "follows",
+      "anki_value": "Pożądane zapamiętywanie",
+      "anki_key": "card-stats-fsrs-forgetting-curve-desired-retention",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pl/card-stats.ftl"
+    },
+    {
+      "source_term": "deadline",
+      "proposed": "Termin",
+      "reason": "Etude exam or study deadline; distinct from due (Do powtórki) and interval (Odstęp).",
+      "anki_comparison": "no verified equivalent",
+      "anki_source": null
+    },
+    {
+      "source_term": "Again",
+      "proposed": "Powtórz",
+      "reason": "Answer rating button for missed card.",
+      "anki_comparison": "follows",
+      "anki_value": "Powtórz",
+      "anki_key": "studying-again",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pl/studying.ftl"
+    },
+    {
+      "source_term": "Hard",
+      "proposed": "Trudna",
+      "reason": "Answer rating button (feminine adjective agreeing with karta).",
+      "anki_comparison": "follows",
+      "anki_value": "Trudna",
+      "anki_key": "studying-hard",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pl/studying.ftl"
+    },
+    {
+      "source_term": "Good",
+      "proposed": "Dobra",
+      "reason": "Answer rating button (feminine adjective agreeing with karta).",
+      "anki_comparison": "follows",
+      "anki_value": "Dobra",
+      "anki_key": "studying-good",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pl/studying.ftl"
+    },
+    {
+      "source_term": "Easy",
+      "proposed": "Łatwa",
+      "reason": "Answer rating button (feminine adjective agreeing with karta).",
+      "anki_comparison": "follows",
+      "anki_value": "Łatwa",
+      "anki_key": "studying-easy",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pl/studying.ftl"
+    },
+    {
+      "source_term": "field",
+      "proposed": "Pole",
+      "reason": "Named content field on an item; Anki key is plural Pola.",
+      "anki_comparison": "follows with inflection",
+      "anki_value": "Pola",
+      "anki_key": "editing-fields",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pl/editing.ftl"
+    },
+    {
+      "source_term": "card type",
+      "proposed": "Typ karty",
+      "reason": "Close equivalent; keep in mind Anki and Etude organize card types and templates slightly differently.",
+      "anki_comparison": "similar form; distinct structure",
+      "anki_value": "Typ karty:",
+      "anki_key": "card-templates-card-type",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pl/card-templates.ftl"
+    },
+    {
+      "source_term": "template",
+      "proposed": "Szablon",
+      "reason": "Presentation template; never translate template code syntax or field placeholders.",
+      "anki_comparison": "follows",
+      "anki_value": "Szablon",
+      "anki_key": "card-templates-template-box",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pl/card-templates.ftl"
+    },
+    {
+      "source_term": "cloze",
+      "proposed": "Luka",
+      "reason": "Fill-in-the-blank deletion (in prose: tekst z lukami); keep {{c1::...}} code syntax intact.",
+      "anki_comparison": "follows with context",
+      "anki_value": "Luka { $val }",
+      "anki_key": "card-templates-cloze",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pl/card-templates.ftl"
+    },
+    {
+      "source_term": "occlusion",
+      "proposed": "Zakrycie obrazu",
+      "reason": "Image occlusion exercise type (short form: Zakrycie).",
+      "anki_comparison": "follows",
+      "anki_value": "Zakrycie obrazu",
+      "anki_key": "notetypes-image-occlusion-name",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pl/notetypes.ftl"
+    },
+    {
+      "source_term": "sync",
+      "proposed": "Synchronizacja",
+      "reason": "Sync process/tab (verb: Synchronizuj). Preserve Etude Sync verbatim as a product name.",
+      "anki_comparison": "follows",
+      "anki_value": "Synchronizacja",
+      "anki_key": "preferences-tab-synchronisation",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pl/preferences.ftl"
+    },
+    {
+      "source_term": "Market",
+      "proposed": "Market",
+      "reason": "Product name; keep verbatim and do not translate.",
+      "anki_comparison": "not applicable (product name)",
+      "anki_source": null
+    },
+    {
+      "source_term": "collection",
+      "proposed": "Kolekcja",
+      "reason": "User's study data collection.",
+      "anki_comparison": "follows",
+      "anki_value": "kolekcja",
+      "anki_key": "statistics-range-collection",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pl/statistics.ftl"
+    },
+    {
+      "source_term": "tag",
+      "proposed": "Tag",
+      "reason": "Organization/search marker (plural: Tagi; genitive: tagu).",
+      "anki_comparison": "follows",
+      "anki_value": "Zmień nazwę tagu",
+      "anki_key": "actions-rename-tag",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pl/actions.ftl"
+    },
+    {
+      "source_term": "preset",
+      "proposed": "Zestaw ustawień",
+      "reason": "Reusable settings preset; Anki uses Domyślne in card stats, which is ambiguous when multiple named presets exist and not limited to decks.",
+      "anki_comparison": "diverges by scope",
+      "anki_value": "Domyślne",
+      "anki_key": "card-stats-preset",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/pl/card-stats.ftl"
+    },
+    {
+      "source_term": "archive",
+      "proposed": "Archiwizuj",
+      "reason": "Etude action to move content out of the active list (noun/folder: Archiwum).",
+      "anki_comparison": "no verified equivalent",
+      "anki_source": null
+    },
+    {
+      "source_term": "feedback",
+      "proposed": "Informacja zwrotna",
+      "reason": "Response or evaluation feedback; check per context whether Opinia or Uwagi fits better for user-submitted app feedback.",
+      "anki_comparison": "no verified equivalent",
+      "anki_source": null
+    }
+  ]
+}

@@ -1,0 +1,324 @@
+{
+  "locale": "nl",
+  "status": "approved for AI translation",
+  "source": {
+    "name": "Anki core i18n nl",
+    "repository": "https://github.com/ankitects/anki-core-i18n",
+    "revision": "961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8"
+  },
+  "terms": [
+    {
+      "source_term": "deck",
+      "proposed": "set",
+      "reason": "Standard grouping of cards in Dutch Anki (plural 'sets'); use consistently instead of alternating between 'set' and 'deck'.",
+      "anki_comparison": "follows",
+      "anki_value": "Set",
+      "anki_key": "decks-deck",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/nl/decks.ftl"
+    },
+    {
+      "source_term": "card",
+      "proposed": "kaart",
+      "reason": "Studied unit (plural 'kaarten'); cleanly distinct from 'item' (field record) and 'notitie'/'pagina' (Etude Notes document).",
+      "anki_comparison": "follows",
+      "anki_value": "Kaart",
+      "anki_key": "browsing-card",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/nl/browsing.ftl"
+    },
+    {
+      "source_term": "item",
+      "proposed": "item",
+      "reason": "Record of fields that generates cards; cleanly distinct from 'kaart' (studied unit) and 'notitie'/'pagina' (Etude Notes document). Anki uses 'Aantekening' for a similar concept.",
+      "anki_comparison": "diverges due to concept difference",
+      "anki_value": "Aantekening",
+      "anki_key": "browsing-note",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/nl/browsing.ftl"
+    },
+    {
+      "source_term": "note (Notes)",
+      "proposed": "notitie",
+      "reason": "Document in Etude Notes (use 'pagina' for 'page' when referring to a Notes page); cleanly distinct from 'item' (which generates cards) and Anki's 'Aantekening'.",
+      "anki_comparison": "diverges due to concept difference",
+      "anki_value": "Aantekening",
+      "anki_key": "browsing-note",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/nl/browsing.ftl"
+    },
+    {
+      "source_term": "review",
+      "proposed": "herhaling",
+      "reason": "Use 'herhaling' (plural 'herhalingen') for the noun/state and 'herhalen' for the verb.",
+      "anki_comparison": "follows by inflection",
+      "anki_value": "Herhalingen",
+      "anki_key": "scheduling-reviews",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/nl/scheduling.ftl"
+    },
+    {
+      "source_term": "due",
+      "proposed": "gepland",
+      "reason": "Cards scheduled for review (now or on a target date; 'nu te herhalen' may also fit action prompts). Never use financial 'verschuldigd' (owed).",
+      "anki_comparison": "diverges for clarity",
+      "anki_value": "Verwacht",
+      "anki_key": "decks-review-header",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/nl/decks.ftl"
+    },
+    {
+      "source_term": "overdue",
+      "proposed": "achterstallig",
+      "reason": "Scheduled review date has passed; matches the root used in Anki's 'Relatieve achterstalligheid'.",
+      "anki_comparison": "follows by inflection",
+      "anki_value": "Relatieve achterstalligheid",
+      "anki_key": "decks-relative-overdueness",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/nl/decks.ftl"
+    },
+    {
+      "source_term": "new",
+      "proposed": "nieuw",
+      "reason": "State of a card not yet studied; inflects as 'nieuwe' before plural or de-nouns ('nieuwe kaarten').",
+      "anki_comparison": "follows by inflection",
+      "anki_value": "Nieuwe kaarten",
+      "anki_key": "scheduling-new-cards",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/nl/scheduling.ftl"
+    },
+    {
+      "source_term": "learning",
+      "proposed": "aan het leren",
+      "reason": "Initial acquisition state; use 'aan het leren' in status/counters and 'leren' where a concise noun/infinitive label is required.",
+      "anki_comparison": "follows",
+      "anki_value": "Aan het leren",
+      "anki_key": "scheduling-learning",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/nl/scheduling.ftl"
+    },
+    {
+      "source_term": "relearning",
+      "proposed": "opnieuw leren",
+      "reason": "State after forgetting a review card; clearer and more idiomatic than Anki's 'Herleren' and distinct from 'herhalen' (review).",
+      "anki_comparison": "follows variant in Anki stats",
+      "anki_value": "Opnieuw leren",
+      "anki_key": "statistics-today-type-counts",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/nl/statistics.ftl"
+    },
+    {
+      "source_term": "lapse",
+      "proposed": "terugval",
+      "reason": "Forgetting a card in review (plural 'terugvallen'); avoids ambiguity with 'vergissing' (an ordinary typo or mistake).",
+      "anki_comparison": "diverges for precision",
+      "anki_value": "Vergissingen",
+      "anki_key": "card-stats-lapse-count",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/nl/card-stats.ftl"
+    },
+    {
+      "source_term": "leech",
+      "proposed": "probleemkaart",
+      "reason": "Card flagged for repeated lapses (plural 'probleemkaarten'); strictly distinct from the 'Moeilijk' (Hard) rating, which Anki nl mistakenly conflates.",
+      "anki_comparison": "diverges to avoid collision with Hard",
+      "anki_value": "Deze kaart was moeilijk.",
+      "anki_key": "studying-card-was-a-leech",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/nl/studying.ftl"
+    },
+    {
+      "source_term": "bury",
+      "proposed": "tot morgen verbergen",
+      "reason": "Temporarily hide until tomorrow / the next study day (state: 'tot morgen verborgen'); clearer than Anki's literal 'Begraven' and cleanly distinct from 'opschorten' (suspend).",
+      "anki_comparison": "diverges for clarity",
+      "anki_value": "Begraven",
+      "anki_key": "studying-bury",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/nl/studying.ftl"
+    },
+    {
+      "source_term": "suspend",
+      "proposed": "opschorten",
+      "reason": "Disable from review until manually unsuspended (state: 'opgeschort', unsuspend: 'opschorting opheffen' / 'hervatten'); cleanly distinct from 'tot morgen verbergen' (bury).",
+      "anki_comparison": "follows",
+      "anki_value": "Opschorten",
+      "anki_key": "studying-suspend",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/nl/studying.ftl"
+    },
+    {
+      "source_term": "ease",
+      "proposed": "gemaksfactor",
+      "reason": "Legacy SM-2 multiplier; more compact than Anki's 'Gemakkelijkheidsgraad' and cleanly distinct from FSRS 'moeilijkheidsgraad' (difficulty).",
+      "anki_comparison": "approximates for conciseness",
+      "anki_value": "Gemakkelijkheidsgraad",
+      "anki_key": "card-stats-ease",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/nl/card-stats.ftl"
+    },
+    {
+      "source_term": "interval",
+      "proposed": "interval",
+      "reason": "Time span between scheduled reviews (plural 'intervallen').",
+      "anki_comparison": "follows",
+      "anki_value": "Interval",
+      "anki_key": "card-stats-interval",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/nl/card-stats.ftl"
+    },
+    {
+      "source_term": "stability",
+      "proposed": "stabiliteit",
+      "reason": "FSRS memory stability metric; FSRS keys are absent in the referenced Anki nl snapshot.",
+      "anki_comparison": "not present in Anki nl snapshot",
+      "anki_source": null
+    },
+    {
+      "source_term": "difficulty",
+      "proposed": "moeilijkheidsgraad",
+      "reason": "FSRS card difficulty metric, distinct from the 'Moeilijk' (Hard) answer rating; absent in the referenced Anki nl snapshot.",
+      "anki_comparison": "not present in Anki nl snapshot",
+      "anki_source": null
+    },
+    {
+      "source_term": "retrievability",
+      "proposed": "oproepbaarheid",
+      "reason": "Estimated probability of recalling a card right now; explain briefly in UI context if helpful. Absent in the referenced Anki nl snapshot.",
+      "anki_comparison": "not present in Anki nl snapshot",
+      "anki_source": null
+    },
+    {
+      "source_term": "desired retention",
+      "proposed": "gewenste retentie",
+      "reason": "Target FSRS recall rate; concise for controls and charts, and distinct from 'oproepbaarheid' (retrievability).",
+      "anki_comparison": "not present in Anki nl snapshot",
+      "anki_source": null
+    },
+    {
+      "source_term": "deadline",
+      "proposed": "deadline",
+      "reason": "Etude study target/deadline; standard and concise in modern Dutch UIs. No Anki equivalent.",
+      "anki_comparison": "not applicable / no Anki equivalent",
+      "anki_source": null
+    },
+    {
+      "source_term": "Again",
+      "proposed": "Opnieuw",
+      "reason": "Review answer rating for a failed recall.",
+      "anki_comparison": "follows",
+      "anki_value": "Opnieuw",
+      "anki_key": "studying-again",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/nl/studying.ftl"
+    },
+    {
+      "source_term": "Hard",
+      "proposed": "Moeilijk",
+      "reason": "Review answer rating; distinct from 'probleemkaart' (leech).",
+      "anki_comparison": "follows",
+      "anki_value": "Moeilijk",
+      "anki_key": "studying-hard",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/nl/studying.ftl"
+    },
+    {
+      "source_term": "Good",
+      "proposed": "Goed",
+      "reason": "Review answer rating.",
+      "anki_comparison": "follows",
+      "anki_value": "Goed",
+      "anki_key": "studying-good",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/nl/studying.ftl"
+    },
+    {
+      "source_term": "Easy",
+      "proposed": "Makkelijk",
+      "reason": "Review answer rating.",
+      "anki_comparison": "follows",
+      "anki_value": "Makkelijk",
+      "anki_key": "studying-easy",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/nl/studying.ftl"
+    },
+    {
+      "source_term": "field",
+      "proposed": "veld",
+      "reason": "Named field of an item (plural 'velden').",
+      "anki_comparison": "follows by inflection",
+      "anki_value": "Velden",
+      "anki_key": "editing-fields",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/nl/editing.ftl"
+    },
+    {
+      "source_term": "card type",
+      "proposed": "kaarttype",
+      "reason": "Closed compound in Dutch ('kaarttypen' or 'kaarttypes' in plural); Etude organizes card types and templates differently from Anki.",
+      "anki_comparison": "close form; distinct concept or usage",
+      "anki_value": "Kaarttype:",
+      "anki_key": "card-templates-card-type",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/nl/card-templates.ftl"
+    },
+    {
+      "source_term": "template",
+      "proposed": "sjabloon",
+      "reason": "Presentation template (plural 'sjablonen'); keep template code syntax untranslated.",
+      "anki_comparison": "follows",
+      "anki_value": "Sjabloon voorkant",
+      "anki_key": "card-templates-front-template",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/nl/card-templates.ftl"
+    },
+    {
+      "source_term": "cloze",
+      "proposed": "invultekst",
+      "reason": "Fill-in-the-blank card/exercise; more accessible to Dutch learners than Anki's untranslated 'Cloze'. Keep {{c1::...}} syntax intact.",
+      "anki_comparison": "diverges for accessibility",
+      "anki_value": "Cloze (Ctrl+Shift+C)",
+      "anki_key": "editing-cloze-deletion-ctrlandshiftandc",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/nl/editing.ftl"
+    },
+    {
+      "source_term": "occlusion",
+      "proposed": "beeldafdekking",
+      "reason": "Image occlusion card/feature; absent in the referenced Anki nl snapshot.",
+      "anki_comparison": "not present in Anki nl snapshot",
+      "anki_source": null
+    },
+    {
+      "source_term": "sync",
+      "proposed": "synchronisatie",
+      "reason": "Noun/process ('synchroniseren' as verb); always preserve 'Etude Sync' verbatim as the product name.",
+      "anki_comparison": "follows",
+      "anki_value": "<b>Synchronisatie</b>",
+      "anki_key": "preferences-synchronisation",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/nl/preferences.ftl"
+    },
+    {
+      "source_term": "Market",
+      "proposed": "Market",
+      "reason": "Etude product name; do not translate.",
+      "anki_comparison": "not applicable / no Anki equivalent",
+      "anki_source": null
+    },
+    {
+      "source_term": "collection",
+      "proposed": "collectie",
+      "reason": "The user's study collection.",
+      "anki_comparison": "follows",
+      "anki_value": "collectie",
+      "anki_key": "statistics-range-collection",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/nl/statistics.ftl"
+    },
+    {
+      "source_term": "tag",
+      "proposed": "tag",
+      "reason": "Organization/search tag (plural 'tags', verb 'taggen'); Anki nl alternates between 'Tag' (browsing.ftl) and 'Label' (actions.ftl), so standardize on 'tag' to avoid clashing with UI labels.",
+      "anki_comparison": "follows browsing usage",
+      "anki_value": "Tags toevoegen...",
+      "anki_key": "browsing-add-tags2",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/nl/browsing.ftl"
+    },
+    {
+      "source_term": "preset",
+      "proposed": "voorinstelling",
+      "reason": "Reusable settings preset (plural 'voorinstellingen'); absent in the referenced Anki nl snapshot.",
+      "anki_comparison": "not present in Anki nl snapshot",
+      "anki_source": null
+    },
+    {
+      "source_term": "archive",
+      "proposed": "archiveren",
+      "reason": "Etude action to move content out of the active list (use 'archief' for the archived view/noun); no Anki equivalent.",
+      "anki_comparison": "not applicable / no Anki equivalent",
+      "anki_source": null
+    },
+    {
+      "source_term": "feedback",
+      "proposed": "feedback",
+      "reason": "Response/evaluation feedback; standard and idiomatic in Dutch educational and software UIs. No Anki equivalent.",
+      "anki_comparison": "not applicable / no Anki equivalent",
+      "anki_source": null
+    }
+  ]
+}

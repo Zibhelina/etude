@@ -1,0 +1,249 @@
+{
+  "locale": "ko",
+  "status": "pesquisa preliminar; não aprovado; manter idioma oculto até revisão nativa",
+  "anki_reference": {
+    "repository": "https://github.com/ankitects/anki-core-i18n",
+    "revision": "961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8",
+    "locale": "ko"
+  },
+  "terms": [
+    {
+      "source_term": "deck",
+      "proposed": "덱",
+      "anki_comparison": "segue",
+      "reason": "Nome do agrupamento.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ko/decks.ftl"
+    },
+    {
+      "source_term": "card",
+      "proposed": "카드",
+      "anki_comparison": "segue",
+      "reason": "Unidade de estudo.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ko/browsing.ftl"
+    },
+    {
+      "source_term": "item",
+      "proposed": "항목",
+      "anki_comparison": "sem equivalente verificado",
+      "reason": "Proposta: item do Etude gera cards; o conceito mais próximo no Anki é 노트. Revisar com nativo.",
+      "anki_source": null
+    },
+    {
+      "source_term": "note (Notes)",
+      "proposed": "페이지",
+      "anki_comparison": "sem equivalente verificado",
+      "reason": "Proposta: página do Etude Notes, distinta da 노트 do Anki. Revisar com nativo.",
+      "anki_source": null
+    },
+    {
+      "source_term": "review",
+      "proposed": "복습",
+      "anki_comparison": "segue",
+      "reason": "Revisão.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ko/card-stats.ftl"
+    },
+    {
+      "source_term": "due",
+      "proposed": "복습할 카드",
+      "anki_comparison": "diverge",
+      "reason": "Anki usa 만기; proposta descritiva depende do contexto e de revisão nativa.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ko/decks.ftl"
+    },
+    {
+      "source_term": "new",
+      "proposed": "새 카드",
+      "anki_comparison": "segue",
+      "reason": "Card novo.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ko/scheduling.ftl"
+    },
+    {
+      "source_term": "learning",
+      "proposed": "학습",
+      "anki_comparison": "segue",
+      "reason": "Estado de aprendizagem.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ko/card-stats.ftl"
+    },
+    {
+      "source_term": "relearning",
+      "proposed": "재학습",
+      "anki_comparison": "segue",
+      "reason": "Estado de reaprendizagem.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ko/card-stats.ftl"
+    },
+    {
+      "source_term": "lapse",
+      "proposed": "실패",
+      "anki_comparison": "segue",
+      "reason": "Anki usa 실패; revisar a nuance com falante nativo.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ko/card-stats.ftl"
+    },
+    {
+      "source_term": "leech",
+      "proposed": "leech",
+      "anki_comparison": "segue",
+      "reason": "Anki usa leech/Leech e explica o fenômeno; revisar manter inglês e a explicação.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ko/deck-config.ftl"
+    },
+    {
+      "source_term": "bury",
+      "proposed": "미루기",
+      "anki_comparison": "segue",
+      "reason": "Adiamento até o dia seguinte.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ko/scheduling.ftl"
+    },
+    {
+      "source_term": "suspend",
+      "proposed": "일시중단",
+      "anki_comparison": "segue",
+      "reason": "Interrupção até reativação.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ko/studying.ftl"
+    },
+    {
+      "source_term": "ease",
+      "proposed": "ease",
+      "anki_comparison": "segue",
+      "reason": "Anki mantém «ease» em inglês; revisar acessibilidade com nativo.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ko/card-stats.ftl"
+    },
+    {
+      "source_term": "interval",
+      "proposed": "복습간격",
+      "anki_comparison": "segue",
+      "reason": "Anki usa 복습간격; revisar espaços e contexto.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ko/card-stats.ftl"
+    },
+    {
+      "source_term": "stability",
+      "proposed": "안정성",
+      "anki_comparison": "segue",
+      "reason": "Métrica FSRS.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ko/card-stats.ftl"
+    },
+    {
+      "source_term": "difficulty",
+      "proposed": "난이도",
+      "anki_comparison": "segue",
+      "reason": "Métrica FSRS; distinguir do botão.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ko/card-stats.ftl"
+    },
+    {
+      "source_term": "retrievability",
+      "proposed": "검색 가능성",
+      "anki_comparison": "segue",
+      "reason": "Anki usa 검색 가능성; revisar com nativo se comunica probabilidade de recordar.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ko/card-stats.ftl"
+    },
+    {
+      "source_term": "desired retention",
+      "proposed": "목표 기억률",
+      "anki_comparison": "segue",
+      "reason": "Meta de retenção FSRS.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ko/deck-config.ftl"
+    },
+    {
+      "source_term": "deadline",
+      "proposed": "기한",
+      "anki_comparison": "sem equivalente verificado",
+      "reason": "Proposta para prazo do Etude; revisar com nativo.",
+      "anki_source": null
+    },
+    {
+      "source_term": "Again",
+      "proposed": "다시",
+      "anki_comparison": "segue",
+      "reason": "Nota de resposta.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ko/studying.ftl"
+    },
+    {
+      "source_term": "Hard",
+      "proposed": "어려움",
+      "anki_comparison": "segue",
+      "reason": "Nota de resposta.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ko/studying.ftl"
+    },
+    {
+      "source_term": "Good",
+      "proposed": "알맞음",
+      "anki_comparison": "segue",
+      "reason": "Nota de resposta.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ko/studying.ftl"
+    },
+    {
+      "source_term": "Easy",
+      "proposed": "쉬움",
+      "anki_comparison": "segue",
+      "reason": "Nota de resposta.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ko/studying.ftl"
+    },
+    {
+      "source_term": "field",
+      "proposed": "필드",
+      "anki_comparison": "segue",
+      "reason": "Campo do item.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ko/fields.ftl"
+    },
+    {
+      "source_term": "card type",
+      "proposed": "카드 유형",
+      "anki_comparison": "segue",
+      "reason": "Tipo de card.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ko/card-templates.ftl"
+    },
+    {
+      "source_term": "template",
+      "proposed": "템플릿",
+      "anki_comparison": "segue",
+      "reason": "Modelo de apresentação.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ko/card-templates.ftl"
+    },
+    {
+      "source_term": "cloze",
+      "proposed": "빈칸 뚫기",
+      "anki_comparison": "segue",
+      "reason": "Texto com trecho omitido; manter sintaxe de código.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ko/editing.ftl"
+    },
+    {
+      "source_term": "occlusion",
+      "proposed": "image occlusion",
+      "anki_comparison": "não equivalente",
+      "reason": "Anki mantém «image occlusion» no arquivo consultado; termo coreano requer revisão nativa.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ko/notetypes.ftl"
+    },
+    {
+      "source_term": "sync",
+      "proposed": "동기화",
+      "anki_comparison": "segue",
+      "reason": "Sincronização.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ko/sync.ftl"
+    },
+    {
+      "source_term": "Market",
+      "proposed": "Market",
+      "anki_comparison": "não equivalente",
+      "reason": "Nome próprio de produto preservado.",
+      "anki_source": null
+    },
+    {
+      "source_term": "preset",
+      "proposed": "사전 설정",
+      "anki_comparison": "segue",
+      "reason": "Configuração reutilizável.",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/ko/card-stats.ftl"
+    }
+  ],
+  "style_proposal": [
+    "Tom consistente e claro; escolha de níveis de formalidade deve ser aprovada por falante nativo.",
+    "Preservar nomes de produto, atalhos, variáveis e conteúdo das pessoas.",
+    "Revisar partículas, espaçamento, ordem das palavras e quebras de linha em contexto real.",
+    "Não habilitar o idioma antes da revisão nativa prevista no plano."
+  ],
+  "review_risks": [
+    "Leech permanece em inglês no Anki; testar se público entende e explicar o significado.",
+    "Due 만기, retrievability 검색 가능성 e ease requerem revisão nativa de sentido e naturalidade.",
+    "Não há tradução de image occlusion verificada na fonte consultada.",
+    "항목, 페이지 e 기한 são propostas não verificadas como terminologia do Anki."
+  ],
+  "user_review_required": true,
+  "native_review_required": true
+}

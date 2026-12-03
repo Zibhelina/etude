@@ -1,0 +1,14 @@
+# Turkish (`tr`) Localization Style Guide
+
+This guide and the glossary `i18n/glossary/tr.json` are approved for AI translation.
+
+- **Form of address & tone**: Use polite second-person plural/formal (**siz**, e.g., *Destenizi seçin*, *Ayarlarınız*) with a direct, calm, modern UI tone—avoid stiff bureaucratic phrasing as well as abrupt **sen** commands in prose.
+- **Buttons & commands**: Use concise second-person singular imperatives for action buttons and menu items (e.g., *Kaydet*, *Cevabı göster*, *Askıya al*, *Arşivle*); reserve `-mak/-mek` infinitives for settings descriptions or option labels when parallel phrasing calls for them.
+- **Core concept distinctions**: Keep Etude entities strictly separated: **Öğe** (`item`) generates cards, **Kart** (`card`) is the studied unit, **Sayfa** (`note (Notes)` / `page`) is an Etude Notes document, **Tuval** (`canvas`) is a whiteboard, and **Zamanlayıcı** (`scheduler`) is the scheduling engine.
+- **Spaced-repetition precision**: Use **Zamanı gelen** for `due` (never financial *Vade*), **Yarına ertele** for `bury`, **Askıya al** for `suspend`, **Unutma** for `lapse`, **Sık unutulan** for `leech` (never share the root of **Zor** / `Hard`), **Tekrar** for `review`, and **Yeniden** for the `Again` rating button.
+- **Verbatim product names & syntax**: Keep **Etude**, **Etude Sync**, **Etude Notes**, **Market**, and **FSRS** verbatim, along with keyboard shortcuts, CLI commands, file paths, and template/cloze syntax (`{{c1::...}}`, `{{Field}}`).
+- **Suffixation on verbatim names**: Because Turkish is agglutinative, attach case suffixes to verbatim product names with an apostrophe following vowel harmony and consonant rules (e.g., *Etude'e*, *Etude Sync'te*, *Etude Notes'ta*, *Market'ten*, *FSRS'nin*).
+- **Turkish casing & dotted/dotless I pitfall**: Always follow Turkish casing (`i` ↔ `İ`, `ı` ↔ `I`—never map lowercase `i` to ASCII `I` or uppercase `I` to `i`); use sentence case for headings, tabs, and buttons rather than English Title Case.
+- **Placeholders & rich-text tags**: Preserve `{var}` placeholders and `<tag>...</tag>` rich-text tags intact; reorder clauses naturally for Turkish SOV word order and postpositions (e.g., `{count} kart seçildi`, `<tag>{name}</tag> destesini sil`) instead of concatenating fragments.
+- **Plural rules (`Intl.PluralRules`)**: Populate both **`one`** and **`other`** categories (`['one', 'other']`); remember that Turkish nouns stay singular after numbers (`{count} kart`, never `{count} kartlar`), while keeping both plural keys valid and complete.
+- **Punctuation, spacing & layout**: Use Turkish typographic rules (double quotes `“…”`, colon flush with the preceding word `Etiket:`, `%` before numbers with no space `%85`, no space before `?` or `!`), use locale formatters for dates/numbers, and check long agglutinative strings in compact tabs and buttons for truncation.

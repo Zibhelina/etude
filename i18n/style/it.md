@@ -1,0 +1,16 @@
+# Italian (`it`) Style Guide — Approved for AI Translation
+
+This guide and the glossary `i18n/glossary/it.json` govern Italian UI and catalog translation for Etude.
+
+- Address the learner with the informal second-person singular (**tu**), using a direct, clear, and supportive tone without stiff bureaucratic phrasing (*Lei*) or forced slang.
+- Use the **2nd-person singular imperative** for buttons and direct actions (e.g., **Mostra risposta**, **Crea mazzo**, **Salva**, **Archivia**); reserve the infinitive for descriptive labels, settings toggles, or passive instructions (e.g., *Mostrare il timer*).
+- Keep Etude's core domain entities cleanly separated: **Elemento** (`item`) is the field record that generates cards, **Carta** (`card`) is the studied unit, and **Pagina** (`note`/`page`) is an Etude Notes document (with **Lavagna** for `canvas` and **Pianificatore** for `scheduler`); never use Anki's *Nota* for `item`.
+- Maintain strict semantic boundaries on study states and actions: use **Da ripassare** for `due` (never financial *dovuto*), **In ritardo** for `overdue`, **Nascondi fino a domani** for `bury`, **Sospendi** for `suspend`, **Carta problematica** for `leech` (distinct from **Difficile** for `Hard`), and **Dimenticanza** for `lapse` (avoiding *Errore*, which collides with system errors).
+- Keep product and system names verbatim: **Etude**, **Etude Sync**, **Etude Notes**, **Market**, and **FSRS**, along with keyboard shortcuts, CLI commands, file paths, code/template syntax (`{{c1::...}}`), and user-authored content.
+- Preserve every `{var}` placeholder, rich-text `<tag>...</tag>` wrapper, and line break exactly; reorder full Italian sentences naturally around tags and variables instead of concatenating fixed fragments.
+- Provide all three `Intl.PluralRules` cardinal categories required for Italian (`['one', 'many', 'other']`): `one` for singular `1`, `other` for `0`, `2+`, and decimals, and `many` for million-scale compact integers (e.g., *1 milione di carte*), keeping noun/adjective/participle agreement accurate across forms.
+- Follow standard Italian punctuation and spacing: never place a space before `:`, `;`, `?`, or `!`; use proper accented vowels (`è`, `é`, `à`, `ì`, `ò`, `ù`, and capitalized `È`, never `E'`); use curly/standard apostrophes cleanly (`l'`, `un'`) without trailing spaces, and delegate dates, times, numbers, and currencies to `Intl` formatters.
+- Keep UI labels concise despite Italian text expansion (~15–30% longer than English): omit redundant articles and possessives on buttons and tabs (e.g., **Elimina mazzo**, not *Elimina il tuo mazzo*), and verify narrow mobile headers and rating buttons (**Ripeti**, **Difficile**, **Normale**, **Facile**) do not wrap awkwardly.
+- Watch for Italian localization pitfalls: ensure grammatical gender agreement (avoid clunky `nuovo/a` slashes when a neutral phrase or explicit noun like *Nuova carta* / *Nuovo elemento* works), never elide masculine `un` to `un'`, and double-check destructive confirmations, sync warnings, and scheduling limits against the English source.
+
+Terminology comparisons reference `ankitects/anki-core-i18n` (`core/it`) at the revision pinned in `i18n/glossary/it.json`.

@@ -1,0 +1,334 @@
+{
+  "locale": "id",
+  "status": "approved for AI translation",
+  "source": {
+    "name": "Anki core i18n id",
+    "repository": "https://github.com/ankitects/anki-core-i18n",
+    "revision": "961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8"
+  },
+  "terms": [
+    {
+      "source_term": "deck",
+      "proposed": "Dek",
+      "reason": "Standard Indonesian SRS term for a grouping of cards.",
+      "anki_comparison": "follows",
+      "anki_value": "Dek",
+      "anki_key": "decks-deck",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/id/decks.ftl"
+    },
+    {
+      "source_term": "card",
+      "proposed": "Kartu",
+      "reason": "Studied spaced-repetition unit. Do not reduplicate as 'Kartu-kartu' after numbers or in generic plural UI labels (use '{count} kartu').",
+      "anki_comparison": "follows",
+      "anki_value": "Kartu",
+      "anki_key": "browsing-card",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/id/browsing.ftl"
+    },
+    {
+      "source_term": "item",
+      "proposed": "Entri",
+      "reason": "Record of fields that generates cards; cleanly distinguished from 'Kartu' (studied unit) and 'Halaman' (Etude Notes document).",
+      "anki_comparison": "unverified or no direct equivalent",
+      "anki_source": null
+    },
+    {
+      "source_term": "note (Notes)",
+      "proposed": "Halaman",
+      "reason": "Document/page in Etude Notes. Avoids Anki's 'Catatan' because Anki uses Catatan for a card-generating record ('Entri' in Etude).",
+      "anki_comparison": "diverges due to concept difference",
+      "anki_value": "Catatan",
+      "anki_key": "browsing-notes",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/id/browsing.ftl"
+    },
+    {
+      "source_term": "review",
+      "proposed": "Peninjauan",
+      "reason": "Use 'Peninjauan' for the noun/process and 'Tinjau' for the imperative action. Avoid 'Ulasan' (product/book review), which Anki uses inconsistently in stats.",
+      "anki_comparison": "follows",
+      "anki_value": "Peninjauan",
+      "anki_key": "scheduling-reviews",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/id/scheduling.ftl"
+    },
+    {
+      "source_term": "due",
+      "proposed": "Perlu ditinjau",
+      "reason": "Scheduled for review now. Avoids financial 'terutang' (owed) and 'jatuh tempo' (invoice/loan due date, used by Anki).",
+      "anki_comparison": "diverges to avoid financial sense",
+      "anki_value": "Jatuh tempo",
+      "anki_key": "decks-review-header",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/id/decks.ftl"
+    },
+    {
+      "source_term": "overdue",
+      "proposed": "Lewat jadwal",
+      "reason": "Past its scheduled review date; pairs cleanly with 'Perlu ditinjau' without Anki's financial 'jatuh tempo' phrasing.",
+      "anki_comparison": "diverges to avoid financial sense",
+      "anki_value": "Melebihi jatuh tempo",
+      "anki_key": "browsing-sidebar-overdue",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/id/browsing.ftl"
+    },
+    {
+      "source_term": "new",
+      "proposed": "Baru",
+      "reason": "State of a card not yet studied; Anki source uses full phrase 'Kartu baru'.",
+      "anki_comparison": "follows by context",
+      "anki_value": "Kartu baru",
+      "anki_key": "scheduling-new-cards",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/id/scheduling.ftl"
+    },
+    {
+      "source_term": "learning",
+      "proposed": "Sedang dipelajari",
+      "reason": "Active initial-learning state of a card; use 'Pembelajaran' in compound nouns like learning steps.",
+      "anki_comparison": "follows",
+      "anki_value": "Sedang dipelajari",
+      "anki_key": "scheduling-learning",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/id/scheduling.ftl"
+    },
+    {
+      "source_term": "relearning",
+      "proposed": "Pembelajaran ulang",
+      "reason": "State or phase after forgetting a review card; use 'Dipelajari ulang' for card status badges.",
+      "anki_comparison": "follows by context",
+      "anki_value": "Langkah pembelajaran ulang",
+      "anki_key": "deck-config-relearning-steps",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/id/deck-config.ftl"
+    },
+    {
+      "source_term": "lapse",
+      "proposed": "Gagal ingat",
+      "reason": "Forgetting a review card. Avoids Anki's 'Selang' (gap/interval), which collides with 'Interval'.",
+      "anki_comparison": "diverges due to mistranslation in Anki",
+      "anki_value": "Selang",
+      "anki_key": "card-stats-lapse-count",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/id/card-stats.ftl"
+    },
+    {
+      "source_term": "leech",
+      "proposed": "Kartu bermasalah",
+      "reason": "Card flagged for repeated lapses; clearly distinct from the 'Sulit' (Hard) rating and avoids Anki's colloquial 'kartu bandel' or mistranslated 'pemanfaatan'.",
+      "anki_comparison": "diverges for clarity",
+      "anki_value": "Ini adalah kartu bandel.",
+      "anki_key": "studying-card-was-a-leech",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/id/studying.ftl"
+    },
+    {
+      "source_term": "bury",
+      "proposed": "Sembunyikan hingga besok",
+      "reason": "Hide temporarily until the next study day; avoids Anki's literal 'Kubur' (bury in ground) and stays distinct from 'Tangguhkan' (suspend).",
+      "anki_comparison": "diverges for naturalness and clarity",
+      "anki_value": "Kubur",
+      "anki_key": "studying-bury",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/id/studying.ftl"
+    },
+    {
+      "source_term": "suspend",
+      "proposed": "Tangguhkan",
+      "reason": "Disable from review until explicitly unsuspended ('Batalkan penangguhan'); distinct from 'Sembunyikan hingga besok' (bury).",
+      "anki_comparison": "follows",
+      "anki_value": "Tangguhkan",
+      "anki_key": "studying-suspend",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/id/studying.ftl"
+    },
+    {
+      "source_term": "ease",
+      "proposed": "Faktor kemudahan",
+      "reason": "Legacy SM-2 scheduling multiplier, distinct from FSRS 'Tingkat kesulitan'. Anki leaves 'Ease' untranslated in card-stats.ftl.",
+      "anki_comparison": "diverges; Anki left English untranslated",
+      "anki_value": "Ease",
+      "anki_key": "card-stats-ease",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/id/card-stats.ftl"
+    },
+    {
+      "source_term": "interval",
+      "proposed": "Interval",
+      "reason": "Scheduled time span between reviews; standard Indonesian loanword.",
+      "anki_comparison": "follows",
+      "anki_value": "Interval",
+      "anki_key": "card-stats-interval",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/id/card-stats.ftl"
+    },
+    {
+      "source_term": "stability",
+      "proposed": "Stabilitas",
+      "reason": "FSRS memory stability metric.",
+      "anki_comparison": "follows",
+      "anki_value": "Stabilitas",
+      "anki_key": "card-stats-fsrs-stability",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/id/card-stats.ftl"
+    },
+    {
+      "source_term": "difficulty",
+      "proposed": "Tingkat kesulitan",
+      "reason": "FSRS difficulty metric; distinct from the 'Sulit' (Hard) rating button.",
+      "anki_comparison": "follows",
+      "anki_value": "Tingkat Kesulitan",
+      "anki_key": "card-stats-fsrs-difficulty",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/id/card-stats.ftl"
+    },
+    {
+      "source_term": "retrievability",
+      "proposed": "Peluang teringat",
+      "reason": "FSRS estimated probability of recall; replaces Anki's awkward literalism 'Dapat-ambil-ulang'. Add brief help text where helpful.",
+      "anki_comparison": "diverges due to awkward literalism in Anki",
+      "anki_value": "Dapat-ambil-ulang",
+      "anki_key": "card-stats-fsrs-retrievability",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/id/card-stats.ftl"
+    },
+    {
+      "source_term": "desired retention",
+      "proposed": "Retensi yang diinginkan",
+      "reason": "FSRS target retention percentage.",
+      "anki_comparison": "follows",
+      "anki_value": "Retensi yang Diinginkan",
+      "anki_key": "card-stats-fsrs-forgetting-curve-desired-retention",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/id/card-stats.ftl"
+    },
+    {
+      "source_term": "deadline",
+      "proposed": "Tenggat waktu",
+      "reason": "Etude exam/goal deadline; distinct from 'Perlu ditinjau' (due) and 'Lewat jadwal' (overdue).",
+      "anki_comparison": "unverified or no direct equivalent",
+      "anki_source": null
+    },
+    {
+      "source_term": "Again",
+      "proposed": "Ulangi",
+      "reason": "Answer rating for a forgotten card; avoids Anki's 'Lagi', which collides with 'Lagi' (More) in the same menu.",
+      "anki_comparison": "diverges to avoid ambiguity",
+      "anki_value": "Lagi",
+      "anki_key": "studying-again",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/id/studying.ftl"
+    },
+    {
+      "source_term": "Hard",
+      "proposed": "Sulit",
+      "reason": "Answer rating button; distinct from 'Kartu bermasalah' (leech) and 'Tingkat kesulitan' (difficulty).",
+      "anki_comparison": "follows",
+      "anki_value": "Sulit",
+      "anki_key": "studying-hard",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/id/studying.ftl"
+    },
+    {
+      "source_term": "Good",
+      "proposed": "Baik",
+      "reason": "Answer rating button.",
+      "anki_comparison": "follows",
+      "anki_value": "Baik",
+      "anki_key": "studying-good",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/id/studying.ftl"
+    },
+    {
+      "source_term": "Easy",
+      "proposed": "Mudah",
+      "reason": "Answer rating button.",
+      "anki_comparison": "follows",
+      "anki_value": "Mudah",
+      "anki_key": "studying-easy",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/id/studying.ftl"
+    },
+    {
+      "source_term": "field",
+      "proposed": "Bidang",
+      "reason": "Named field in an item or template.",
+      "anki_comparison": "follows",
+      "anki_value": "Bidang",
+      "anki_key": "editing-fields",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/id/editing.ftl"
+    },
+    {
+      "source_term": "card type",
+      "proposed": "Jenis kartu",
+      "reason": "Card type generated from an item; Anki and Etude organize types and templates differently.",
+      "anki_comparison": "follows",
+      "anki_value": "Jenis Kartu:",
+      "anki_key": "card-templates-card-type",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/id/card-templates.ftl"
+    },
+    {
+      "source_term": "template",
+      "proposed": "Templat",
+      "reason": "Presentation layout for cards; do not translate template code syntax.",
+      "anki_comparison": "follows",
+      "anki_value": "Templat",
+      "anki_key": "card-templates-template-box",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/id/card-templates.ftl"
+    },
+    {
+      "source_term": "cloze",
+      "proposed": "Isian rumpang",
+      "reason": "Fill-in-the-blank deletion card; use 'Rumpang' when concise space is needed, and keep {{c1::...}} code syntax intact.",
+      "anki_comparison": "approximates",
+      "anki_value": "Rumpang { $val }",
+      "anki_key": "card-templates-cloze",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/id/card-templates.ftl"
+    },
+    {
+      "source_term": "occlusion",
+      "proposed": "Oklusi",
+      "reason": "Masking regions of an image ('Oklusi gambar' for Image Occlusion).",
+      "anki_comparison": "follows",
+      "anki_value": "Oklusi Gambar",
+      "anki_key": "notetypes-image-occlusion-name",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/id/notetypes.ftl"
+    },
+    {
+      "source_term": "sync",
+      "proposed": "Sinkronisasi",
+      "reason": "Action or process ('Sinkronkan' as verb); preserve 'Etude Sync' verbatim as the product name.",
+      "anki_comparison": "follows",
+      "anki_value": "Sinkronisasi",
+      "anki_key": "preferences-tab-synchronisation",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/id/preferences.ftl"
+    },
+    {
+      "source_term": "Market",
+      "proposed": "Market",
+      "reason": "Product name; keep verbatim.",
+      "anki_comparison": "no equivalent (product name)",
+      "anki_source": null
+    },
+    {
+      "source_term": "collection",
+      "proposed": "Koleksi",
+      "reason": "User's study collection.",
+      "anki_comparison": "follows",
+      "anki_value": "koleksi",
+      "anki_key": "statistics-range-collection",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/id/statistics.ftl"
+    },
+    {
+      "source_term": "tag",
+      "proposed": "Tag",
+      "reason": "Organization/search tag; standardized on 'Tag' (also used in Anki's 'Hanya Tag') rather than 'Label' to avoid confusion with UI/Kanban labels.",
+      "anki_comparison": "diverges for consistency",
+      "anki_value": "Rename Label",
+      "anki_key": "actions-rename-tag",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/id/actions.ftl"
+    },
+    {
+      "source_term": "preset",
+      "proposed": "Prasetel",
+      "reason": "Standard KBBI term for reusable configuration presets; cleaner than Anki's 'setelan awal'.",
+      "anki_comparison": "diverges for clarity",
+      "anki_value": "setelan awal",
+      "anki_key": "card-stats-preset",
+      "anki_source": "https://github.com/ankitects/anki-core-i18n/blob/961f3bec58c06aa9b4dd5c39fdbb9577dafdfab8/core/id/card-stats.ftl"
+    },
+    {
+      "source_term": "archive",
+      "proposed": "Arsipkan",
+      "reason": "Action to move content out of the active list; use 'Arsip' for the archive noun/location.",
+      "anki_comparison": "unverified or no direct equivalent",
+      "anki_source": null
+    },
+    {
+      "source_term": "feedback",
+      "proposed": "Umpan balik",
+      "reason": "Response or evaluation on an answer or app experience; use 'Masukan' when specifically asking for user suggestions.",
+      "anki_comparison": "unverified or no direct equivalent",
+      "anki_source": null
+    }
+  ]
+}

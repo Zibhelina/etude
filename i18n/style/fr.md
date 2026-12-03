@@ -1,0 +1,14 @@
+# Guide de style français — proposition à réviser
+
+Ce guide et le glossaire `i18n/glossary/fr.json` sont des propositions. Ils ne sont pas approuvés et ne permettent pas encore de traduire le catalogue ni d’activer le français. Vérifier la compréhension des choix en France et au Québec.
+
+- Adresser la personne avec **vous**, dans un ton direct, simple et chaleureux. Utiliser une formulation cohérente dans toute l’interface ; privilégier l’infinitif pour les boutons, par exemple « Afficher la réponse » et « Créer un paquet ».
+- Employer le glossaire selon le contexte : **paquet**, **carte**, **élément** et **page** sont des propositions distinctes. Une « note » dans Anki désigne un concept proche de l’élément, pas nécessairement une page Etude Notes. Les termes et leurs divergences avec Anki attendent validation.
+- Employer « à réviser » pour ce qui doit être étudié et « en retard » pour ce dont l’échéance est passée. La proposition « carte problématique » pour *leech* doit être approuvée : elle désigne des oublis répétés et non la seule réponse « Difficile ».
+- Préserver Etude, Etude Sync, Etude Notes, Market, FSRS, les autres noms de produit, les raccourcis, les variables, le code et le contenu créé par les personnes. La consigne de garder *deck*, *card*, *note* et *item* en anglais concerne le pt-BR ; les équivalents français restent des propositions à revoir.
+- Éviter les anglicismes inutiles. Pour les fichiers, privilégier « envoyer un fichier » lorsque c’est plus clair pour les deux publics ; « téléverser » désigne l’envoi vers un système distant et « télécharger » le transfert vers l’appareil. Utiliser « courriel » ou « adresse électronique » selon le contexte. Vérifier ces choix avec des personnes des deux régions.
+- Respecter les conventions typographiques françaises adaptées au contexte, notamment les espaces insécables devant les signes doubles et les guillemets « français ». Confier dates, heures, nombres et devises aux formateurs du programme ; ne pas assembler leurs éléments à la main.
+- Préserver exactement les variables `{name}`, les éléments de mise en forme et les catégories de pluriel. Réordonner la phrase entière quand nécessaire ; ne pas traduire littéralement les exemples de code.
+- Adapter la longueur à l’espace réellement disponible sans déformer le sens. Signaler les ambiguïtés, les débordements et les choix non vérifiés dans le matériel de révision.
+
+La comparaison terminologique repose sur les sources Anki indiquées dans le glossaire. Les termes marqués pour révision ne constituent pas une validation par des locuteurs natifs. Références de style : [OQLF : téléverser](https://vitrinelinguistique.oqlf.gouv.qc.ca/fiche-gdt/fiche/2075523/televerser) et [OQLF : courriel](https://vitrinelinguistique.oqlf.gouv.qc.ca/fiche-gdt/fiche/26535896/courriel).

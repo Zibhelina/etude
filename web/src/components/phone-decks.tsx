@@ -159,7 +159,7 @@ export function DeckList({ decks, parent, label, aside, onChanged }: { decks: De
       [
         d.archived
           ? { label: t("decks.common.restore"), icon: ArchiveRestore, onClick: () => { void deckActions.archive(d.name, false); }, disabled: deckActions.busy }
-          : { label: t("decks.common.archive"), icon: Archive, onClick: () => { void deckActions.archive(d.name, true); }, disabled: deckActions.busy },
+          : { label: t("decks.common.archiveAction"), icon: Archive, onClick: () => { void deckActions.archive(d.name, true); }, disabled: deckActions.busy },
         { label: t("decks.common.deleteEllipsis"), icon: Trash2, tone: "danger", onClick: () => { void deckActions.requestDelete(d.name); }, disabled: deckActions.busy },
       ],
     ];

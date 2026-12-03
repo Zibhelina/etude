@@ -101,7 +101,7 @@ function deckEntries(t: ReturnType<typeof useI18n>["t"], archived: boolean | und
   return [
     ...extra,
     ...(extra.length ? ["-" as const] : []),
-    { icon: archived ? <ArchiveRestore /> : <Archive />, label: archived ? t("decks.common.restore") : t("decks.common.archive"), onSelect: onArchive },
+    { icon: archived ? <ArchiveRestore /> : <Archive />, label: archived ? t("decks.common.restore") : t("decks.common.archiveAction"), onSelect: onArchive },
     { icon: <Trash2 />, label: archived ? t("decks.common.deleteForGoodEllipsis") : t("decks.common.deleteEllipsis"), onSelect: onDelete, destructive: true },
   ];
 }

@@ -94,5 +94,21 @@
   "shell.hscroll.nextAria": {
     "review": true,
     "reason": "Conferir concordância e sentido com os rótulos dinâmicos usados nos carrosséis."
+  },
+  "decks.common.archive": {
+    "review": true,
+    "reason": "Confirmar “Arquivados” para a seção de decks arquivados."
+  },
+  "decks.common.countNew": {
+    "review": true,
+    "reason": "O rótulo usa “Novos: {n}” para evitar concordância incorreta sem uma chave plural."
+  },
+  "decks.move.topLevelOption": {
+    "review": true,
+    "reason": "Confirmar “nível principal” para a raiz da biblioteca."
+  },
+  "decks.icon.previewCounts": {
+    "review": true,
+    "reason": "Conferir o comprimento e a leitura da linha de contagens na prévia."
   }
 }

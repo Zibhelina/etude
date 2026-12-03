@@ -247,6 +247,18 @@ describe("i18n catalog integrity", () => {
     assert.equal(translate("agent.context.pctHint", { pct: formatFixedPercent("en", 0.5, 0) }), "50% of the context window");
   });
 
+  it("keeps archive actions distinct and formats mobile new-card labels in pt-BR", () => {
+    const pt = readJson<MessageCatalog>(join(LOCALES_DIR, "pt-BR.json"));
+    const english = createTranslator({ locale: "en", catalog: en });
+    const portuguese = createTranslator({ locale: "pt-BR", catalog: pt, fallbackCatalog: en });
+    assert.equal(english("decks.common.archive"), "Archive");
+    assert.equal(english("decks.common.archiveAction"), "Archive");
+    assert.equal(portuguese("decks.common.archive"), "Arquivados");
+    assert.equal(portuguese("decks.common.archiveAction"), "Arquivar");
+    assert.equal(portuguese("decks.common.stateNewLower", { count: 1 }), "novo");
+    assert.equal(portuguese("decks.common.stateNewLower", { count: 2 }), "novos");
+  });
+
   it("keeps the English credit pack price wording while allowing the currency to move", () => {
     const translate = createTranslator({ locale: "en", catalog: en });
     assert.equal(translate("settings.ai.etude.buyPack", { count: 10000, credits: "10,000", price: formatUsd("en", 5, 0) }), "Buy 10,000 credits · US$5");

@@ -1409,7 +1409,10 @@
   "decks.common.stateNew": "New",
   "decks.common.stateLearning": "Learning",
   "decks.common.stateDue": "Due",
-  "decks.common.stateNewLower": "new",
+  "decks.common.stateNewLower": {
+    "one": "new",
+    "other": "new"
+  },
   "decks.common.stateLearningLower": "learning",
   "decks.common.stateDueLower": "due",
   "decks.archiveLink.empty": "empty",
@@ -6450,5 +6453,6 @@
   "settings.apiKey.desktopStorageError": "keys are set in {path} on the desktop",
   "agent.error.invalidProfilesResponse": "Invalid agent profiles response.",
   "agent.profile.unavailableHere": "Runs on the computer where it's set up",
-  "card.math.helpExamples": "LaTeX or plain: {fractionLatex} or {fractionPlain}, {rootLatex} or {rootPlain}, {power}, {pi}, {sine}, lists {list}."
+  "card.math.helpExamples": "LaTeX or plain: {fractionLatex} or {fractionPlain}, {rootLatex} or {rootPlain}, {power}, {pi}, {sine}, lists {list}.",
+  "decks.common.archiveAction": "Archive"
 }

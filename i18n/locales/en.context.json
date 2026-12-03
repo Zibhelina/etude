@@ -5569,7 +5569,7 @@
     "maxChars": 20
   },
   "decks.common.archive": {
-    "description": "Archive page title, menu action to archive a deck, and bottom Library link to the Archive.",
+    "description": "Archive page title and navigation label for the list of archived decks.",
     "kind": "button",
     "maxChars": 20
   },
@@ -5755,7 +5755,7 @@
     "maxChars": 14
   },
   "decks.common.stateNewLower": {
-    "description": "Lowercase label beside the numeric count of new cards in the mobile Today's session card.",
+    "description": "Label beside the new-card count in the mobile Today session. Selects the plural form using the count.",
     "kind": "label",
     "maxChars": 14
   },
@@ -26638,5 +26638,10 @@
       "sine": "LaTeX sine example",
       "list": "Comma-separated list example"
     }
+  },
+  "decks.common.archiveAction": {
+    "description": "Menu action to move a deck into the Archive. This is a verb; the Archive page title has its own key.",
+    "kind": "menu",
+    "maxChars": 20
   }
 }

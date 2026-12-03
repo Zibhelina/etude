@@ -92,7 +92,7 @@ function SessionRingsCard({ decks, stats }: { decks: DeckNode[]; stats: Stats | 
             </div>
             <div className="mt-1.5 grid w-max grid-cols-[auto_auto_auto] items-center gap-x-1.5 gap-y-[3px] text-[13.5px] font-semibold tabular">
               {([["new", t.n, "text-new", "decks.common.stateNewLower"], ["learn", t.l, "text-learn", "decks.common.stateLearningLower"], ["due", t.r, "text-review", "decks.common.stateDueLower"]] as const).filter(([, v]) => v > 0).map(([k, v, c, key]) => (
-                <span key={k} className={cn("contents", c)}><Mark kind={k} /><span className="text-right">{fn(v)}</span><span className="font-medium text-muted-foreground">{i18n(key)}</span></span>
+                <span key={k} className={cn("contents", c)}><Mark kind={k} /><span className="text-right">{fn(v)}</span><span className="font-medium text-muted-foreground">{i18n(key, { count: v })}</span></span>
               ))}
             </div>
           </div>

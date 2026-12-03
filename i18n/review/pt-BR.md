@@ -25,4 +25,6 @@ As entradas ainda marcadas em [`pt-BR.review.json`](../locales/pt-BR.review.json
 
 ## Verificação de configurações
 
-As telas de dados, limpeza, privacidade e avaliação por IA foram capturadas em desktop e celular, nos dois idiomas. Os textos sobre mídia não utilizada, cards restantes, backup da pasta de mídia e janela de atividade foram comparados com a interface e o código; suas pendências foram retiradas. A conferência não executou exclusões nem cobre os diálogos de confirmação, conta ou assinatura. As ambiguidades do texto de origem descritas acima continuam pendentes.
+As seções de dados, limpeza, privacidade e avaliação por IA foram capturadas em desktop e em uma janela estreita do navegador, nos dois idiomas. A captura dessas seções na interface própria de celular ainda está pendente. Os textos sobre mídia não utilizada, cards restantes, backup da pasta de mídia e janela de atividade foram comparados com a interface e o código; suas pendências foram retiradas. A conferência não executou exclusões nem cobre os diálogos de confirmação, conta ou assinatura. As ambiguidades do texto de origem descritas acima continuam pendentes.
+
+O menu de ações de estudo foi verificado em desktop e na interface própria de celular. O rótulo da ocultação no celular usa uma forma curta, pois a dica ao lado já informa que dura até amanhã; ocultar ou suspender a note indica que a ação afeta seus cards.

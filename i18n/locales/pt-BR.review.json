@@ -3,10 +3,6 @@
     "review": true,
     "reason": "Confirmar se “item” deve ser usado para cada elemento de um par sem confundir com item de estudo."
   },
-  "study.action.buryNote": {
-    "review": true,
-    "reason": "A forma explicita que a ação afeta os cards da note e que dura até amanhã, mas excede o limite sugerido; conferir no menu móvel e desktop."
-  },
   "study.drill.backRelative": {
     "review": true,
     "reason": "Verificar na tela se “volta {when}” combina naturalmente com todos os valores de tempo relativo."
@@ -14,10 +10,6 @@
   "study.action.undoRating": {
     "review": true,
     "reason": "A forma curta omite “última” para caber; confirmar se o contexto deixa claro que desfaz a avaliação mais recente."
-  },
-  "study.action.buryCard": {
-    "review": true,
-    "reason": "No menu móvel, o texto “até amanhã” também aparece como dica separada; verificar se a repetição deve ser evitada."
   },
   "study.watch.doneTitle": {
     "review": true,

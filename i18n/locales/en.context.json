@@ -1004,6 +1004,11 @@
     "kind": "menu",
     "maxChars": 28
   },
+  "study.action.buryCardShort": {
+    "description": "Label for burying the current card in the mobile action sheet; an adjacent hint separately says until tomorrow.",
+    "kind": "menu",
+    "maxChars": 28
+  },
   "study.action.buryNote": {
     "description": "Menu item to bury all cards belonging to the current note until tomorrow.",
     "kind": "menu",

@@ -225,6 +225,7 @@
   "study.action.more": "More",
   "study.action.close": "Close",
   "study.action.buryCard": "Bury this card",
+  "study.action.buryCardShort": "Bury this card",
   "study.action.buryNote": "Bury the whole note",
   "study.action.suspendCard": "Suspend this card",
   "study.action.suspendNote": "Suspend the whole note",

@@ -1021,7 +1021,7 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
           groups={[
             [{ label: t("study.action.undoRating"), icon: Undo2, onClick: undo }],
             [
-              { label: t("study.action.buryCard"), icon: EyeOff, hint: t("study.action.untilTomorrow"), onClick: () => setAside("bury", false) },
+              { label: t("study.action.buryCardShort"), icon: EyeOff, hint: t("study.action.untilTomorrow"), onClick: () => setAside("bury", false) },
               { label: t("study.action.buryNote"), icon: EyeOff, onClick: () => setAside("bury", true) },
               { label: t("study.action.suspendCard"), icon: Pause, onClick: () => setAside("suspend", false) },
               { label: t("study.action.suspendNote"), icon: Pause, onClick: () => setAside("suspend", true) },

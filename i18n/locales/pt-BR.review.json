@@ -346,5 +346,21 @@
   "market.selling.finishStripeSetup": {
     "review": true,
     "reason": "Conferir se o botão curto indica com clareza que conclui a configuração na Stripe."
+  },
+  "market.delivery.description": {
+    "review": true,
+    "reason": "Revisar no diálogo a explicação sobre cancelamento antes do download e o envio da confirmação por e-mail."
+  },
+  "market.selling.youKeep": {
+    "review": true,
+    "reason": "Conferir se o valor exibido antes da taxa de processamento da Stripe está claro."
+  },
+  "time.interval.months": {
+    "review": true,
+    "reason": "Conferir se os rótulos de meses por extenso cabem nas tabelas e nos botões de agendamento."
+  },
+  "time.interval.years": {
+    "review": true,
+    "reason": "Conferir se os rótulos de anos por extenso cabem nas tabelas e nos botões de agendamento."
   }
 }

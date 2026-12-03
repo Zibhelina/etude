@@ -277,6 +277,18 @@ describe("i18n catalog integrity", () => {
     }
   });
 
+  it("formats month and year intervals with locale-specific plurals", () => {
+    const pt = readJson<MessageCatalog>(join(LOCALES_DIR, "pt-BR.json"));
+    const english = createTranslator({ locale: "en", catalog: en });
+    const portuguese = createTranslator({ locale: "pt-BR", catalog: pt, fallbackCatalog: en });
+    assert.equal(portuguese("time.interval.months", { count: 1, n: "1" }), "1 mês");
+    assert.equal(portuguese("time.interval.months", { count: 2, n: "2" }), "2 meses");
+    assert.equal(portuguese("time.interval.years", { count: 1, n: "1" }), "1 ano");
+    assert.equal(portuguese("time.interval.years", { count: 2, n: "2" }), "2 anos");
+    assert.equal(english("time.interval.months", { count: 1, n: "1" }), "1mo");
+    assert.equal(english("time.interval.years", { count: 2, n: "2" }), "2y");
+  });
+
   it("keeps the English credit pack price wording while allowing the currency to move", () => {
     const translate = createTranslator({ locale: "en", catalog: en });
     assert.equal(translate("settings.ai.etude.buyPack", { count: 10000, credits: "10,000", price: formatUsd("en", 5, 0) }), "Buy 10,000 credits · US$5");

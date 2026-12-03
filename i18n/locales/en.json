@@ -6354,8 +6354,14 @@
   "time.interval.minutes": "{n}m",
   "time.interval.hours": "{n}h",
   "time.interval.days": "{n}d",
-  "time.interval.months": "{n}mo",
-  "time.interval.years": "{n}y",
+  "time.interval.months": {
+    "one": "{n}mo",
+    "other": "{n}mo"
+  },
+  "time.interval.years": {
+    "one": "{n}y",
+    "other": "{n}y"
+  },
   "time.relative.past": "{interval} ago",
   "time.relative.future": "in {interval}",
   "media.paste.failed": "Couldn't paste media",

@@ -538,5 +538,21 @@
   "settings.onboarding.two_step_sign_in_0e7abb": {
     "review": true,
     "reason": "Conferir que os códigos de recuperação são descritos como utilizáveis uma única vez."
+  },
+  "settings.page.introDataLocal": {
+    "review": true,
+    "reason": "O inglês diz que mídia fica em um arquivo, mas outra descrição informa uma pasta de mídia separada; conferir a redação de origem e o fluxo."
+  },
+  "settings.page.introPrivacy": {
+    "review": true,
+    "reason": "Conferir a afirmação geral de que o Etude nunca envia o conteúdo estudado diante dos fluxos opcionais de IA."
+  },
+  "settings.onboarding.openRouterKeyHelp": {
+    "review": true,
+    "reason": "Os rótulos Keys e Create key foram mantidos como nomes da interface externa; conferir a versão exibida pelo provedor."
+  },
+  "settings.onboarding.routerStepCredit": {
+    "review": true,
+    "reason": "Conferir o valor e a explicação de cobrança por uso no fluxo de configuração."
   }
 }

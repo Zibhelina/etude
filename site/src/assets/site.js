@@ -6,6 +6,27 @@ import { DEMOS, PRELUDE, TYPE_FILES, GENERATOR, GALLERY, SCHEDULERS } from "../d
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const SITE_ROOT = document.documentElement.dataset.siteRoot ?? "";
+const SITE_I18N = (() => {
+  const el = $("#site-i18n");
+  if (!el) return null;
+  try { return JSON.parse(el.textContent || "null"); } catch { return null; }
+})();
+const SJ = SITE_I18N?.js ?? {};
+const sf = (tpl, vars = {}) => tpl.replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? ""));
+if (SITE_I18N?.demos) {
+  for (const d of DEMOS) if (SITE_I18N.demos[d.id]) d.label = SITE_I18N.demos[d.id];
+}
+if (SITE_I18N?.repertoire) {
+  const { groups = {}, entries = {} } = SITE_I18N.repertoire;
+  for (const e of GALLERY) {
+    if (groups[e.group]) e.group = groups[e.group];
+    if (entries[e.type]) { e.label = entries[e.type][0]; e.desc = entries[e.type][1]; }
+  }
+}
+if (SITE_I18N?.typeFiles) {
+  for (const f of TYPE_FILES) if (SITE_I18N.typeFiles[f.name]) f.note = SITE_I18N.typeFiles[f.name];
+}
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -85,7 +106,7 @@ function prefetchFrames() {
   loadFsrs();
   for (const d of DEMOS) {
     const l = document.createElement("link");
-    l.rel = "prefetch"; l.href = `frames/${d.type}.html`;
+    l.rel = "prefetch"; l.href = `${SITE_ROOT}frames/${d.type}.html`;
     document.head.appendChild(l);
   }
 }
@@ -170,8 +191,8 @@ function humanInterval(ms) {
   if (mo < 12) return `${Math.round(mo * 10) / 10}mo`.replace(".0mo", "mo");
   return `${Math.round((d / 365) * 10) / 10}y`.replace(".0y", "y");
 }
-const RATING = { 1: "Again", 2: "Hard", 3: "Good", 4: "Easy" };
-const VERDICT = { correct: "Correct", partial: "Partly right", incorrect: "Not quite" };
+const RATING = SJ.rating ?? { 1: "Again", 2: "Hard", 3: "Good", 4: "Easy" };
+const VERDICT = SJ.verdict ?? { correct: "Correct", partial: "Partly right", incorrect: "Not quite" };
 /** A drill's numbers, the way the app shows them after a run: "5 invaders · 0.74 s per invader". */
 const metricLine = (metrics, details) => metrics
   .map((m) => { const v = details?.[m.key]; return v == null ? null : `<b class="tabular">${Number(v).toFixed(m.digits ?? 0)}${m.unit === "%" ? "%" : m.unit ? ` ${m.unit}` : ""}</b> ${esc(m.label.toLowerCase().replace(m.unit === "s" ? /^seconds\s+/ : /^$/, ""))}`; })
@@ -218,14 +239,14 @@ if (stage) {
     checkBtn.parentElement.hidden = false;
     checkBtn.disabled = true;
     let prep;
-    try { prep = prepare(demo, seed); } catch (e) { verdictEl.textContent = `Couldn't prepare the card: ${e.message}`; return; }
+    try { prep = prepare(demo, seed); } catch (e) { verdictEl.textContent = sf(SJ.prepareError ?? "Couldn't prepare the card: {message}", { message: e.message }); return; }
     const old = cur?.frame;
     const frame = document.createElement("iframe");
-    frame.title = `${demo.name} card`;
+    frame.title = sf(SJ.cardFrameTitle ?? "{name} card", { name: demo.name });
     frame.setAttribute("sandbox", SANDBOX);
     frame.className = "loading";
     frame.style.height = old ? old.style.height : "380px";
-    frame.src = `frames/${demo.type}.html`;
+    frame.src = `${SITE_ROOT}frames/${demo.type}.html`;
     cur = { demo, prep, seed, frame, phase: "loading", ready: true };
     swap.add(frame);
     body.scrollTop = 0;
@@ -262,7 +283,7 @@ if (stage) {
         else if (cur.phase === "result" && (msg.key === " " || msg.key === "Enter") && cur.result?.suggested) rate(cur.result.suggested);
         break;
       case "error":
-        verdictEl.textContent = `Card error: ${msg.message}`;
+        verdictEl.textContent = sf(SJ.cardError ?? "Card error: {message}", { message: msg.message });
         break;
       case "demo-ack":
         acks.get(msg.id)?.(msg.point ?? null);
@@ -288,7 +309,7 @@ if (stage) {
     cur.phase = "result";
     post({ type: "result", result: { grade: g, key: cur.prep.key, answer } });
     const pct = g.verdict === "partial" && g.score != null ? `<span class="m tabular">${Math.round(g.score * 100)}%</span>` : "";
-    verdictEl.innerHTML = `<span class="v ${g.verdict}">${VERDICT[g.verdict] ?? "Rate yourself"}</span>${pct}<span class="m">· checked by the card's script in ${g.grader.ms} ms</span>`;
+    verdictEl.innerHTML = `<span class="v ${g.verdict}">${VERDICT[g.verdict] ?? (SJ.rateYourself ?? "Rate yourself")}</span>${pct}<span class="m">${sf(SJ.checkedByScript ?? "· checked by the card's script in {ms} ms", { ms: g.grader.ms })}</span>`;
     verdictEl.classList.remove("pop"); void verdictEl.offsetWidth; verdictEl.classList.add("pop");
     // The answer and explanation grow the card: bring them into view inside the window.
     // The typing test puts its result (wpm, accuracy) at the top instead, so it stays there.
@@ -309,7 +330,7 @@ if (stage) {
     if (cur?.phase !== "result") return;
     cur.phase = "rated";
     const b = $(`[data-r="${r}"]`, ratings);
-    verdictEl.innerHTML = `<span class="v" style="color:var(--${["", "again", "hard", "good", "easy"][r]})">${RATING[r]}</span><span class="m">· back in ${b?.querySelector("small")?.textContent ?? "a while"}. Next card…</span>`;
+    verdictEl.innerHTML = `<span class="v" style="color:var(--${["", "again", "hard", "good", "easy"][r]})">${RATING[r]}</span><span class="m">${sf(SJ.backIn ?? "· back in {interval}. Next card…", { interval: b?.querySelector("small")?.textContent ?? (SJ.aWhile ?? "a while") })}</span>`;
     ratings.hidden = true;
     await sleep(1100);
     while (!stageVis.on) await sleep(400);
@@ -402,8 +423,8 @@ if (stage) {
   }
   function setAuto(on) {
     auto = on; gen++;
-    toggle.innerHTML = on ? `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg><span class="dt-label">Playing the deck</span>` : `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5v14l12-7z"/></svg><span class="dt-label">Play the deck</span>`;
-    toggle.setAttribute("aria-label", on ? "Pause the deck" : "Play the deck");
+    toggle.innerHTML = on ? `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg><span class="dt-label">${esc(SJ.playingDeck ?? "Playing the deck")}</span>` : `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5v14l12-7z"/></svg><span class="dt-label">${esc(SJ.playDeck ?? "Play the deck")}</span>`;
+    toggle.setAttribute("aria-label", on ? (SJ.pauseDeck ?? "Pause the deck") : (SJ.playDeck ?? "Play the deck"));
     if (!on) { cursor.classList.remove("on"); if (!cur) open(index); }
     else { if (touched || cur?.phase !== "answer") open((index + 1) % DEMOS.length); touched = false; play(gen); }
   }
@@ -448,10 +469,10 @@ if (mini) {
 // ----------------------------------------------------------- the AI grading sample
 const ai = $("#ai-demo");
 if (ai) {
-  fetch("assets/ai-sample.json").then((r) => r.json()).then((s) => {
+  fetch(`${SITE_ROOT}assets/ai-sample.json`).then((r) => r.json()).then((s) => {
     $("[data-prompt]", ai).innerHTML = md(s.prompt.replace(/\n\nWrite it the way[\s\S]*$/, ""));
     $("[data-answer]", ai).innerHTML = md(s.answer);
-    $("[data-model]", ai).innerHTML = `A real grade, recorded from Etude: verdict by <code class="nowrap">${esc(s.model.split("/").pop())}</code> in ${s.ms} ms, feedback by a chat model. Grading instructions came from the card's rubric.`;
+    $("[data-model]", ai).innerHTML = sf(SJ.aiRealGrade ?? "A real grade, recorded from Etude: verdict by <code class=\"nowrap\">{model}</code> in {ms} ms, feedback by a chat model. Grading instructions came from the card's rubric.", { model: esc(s.model.split("/").pop()), ms: s.ms });
     whenVisible(ai, async () => {
       const verdictEl = $("[data-verdict]", ai), scoreEl = $("[data-score]", ai), meter = $("[data-meter]", ai), fb = $("[data-feedback]", ai);
       await sleep(300);
@@ -488,7 +509,7 @@ if (gen) {
     const out = runScript(GENERATOR.code, ["rng"], {}, seed);
     const el = document.createElement("li");
     el.className = "pre";
-    el.innerHTML = `<div class="q">${md(out.prompt)}</div><div class="s">${seed}</div><div class="a">accepts ${tex(`f'(x) = ${out.answers[0]}`)} or any equivalent form</div>`;
+    el.innerHTML = `<div class="q">${md(out.prompt)}</div><div class="s">${seed}</div><div class="a">${sf(SJ.genAccepts ?? "accepts {expr} or any equivalent form", { expr: tex(`f'(x) = ${out.answers[0]}`) })}</div>`;
     list.prepend(el);
     requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove("pre")));
     while (list.children.length > 4) list.lastElementChild.remove();
@@ -579,8 +600,8 @@ if (exam) {
       const count = (run) => new Set(run.reviews.map((r) => Math.round((r.t - t0) / DAY))).size;
       const nextDay = Math.ceil((off.reviews.at(-1).card.due.getTime() - t0) / DAY);
       const lastOn = Math.max(...on.reviews.map((r) => Math.round((r.t - t0) / DAY)));
-      $("[data-last-off]", exam).innerHTML = `${count(off)} reviews, then the next is due on day ${nextDay}${nextDay > D ? `, <span class="after">after the exam</span>` : ""}.`;
-      $("[data-last-on]", exam).innerHTML = `${count(on)} reviews, the last on day ${lastOn}, so it's fresh on the day.`;
+      $("[data-last-off]", exam).innerHTML = sf(SJ.examReviewsOff ?? "{count} reviews, then the next is due on day {nextDay}{after}.", { count: count(off), nextDay, after: nextDay > D ? (SJ.examAfter ?? `, <span class="after">after the exam</span>`) : "" });
+      $("[data-last-on]", exam).innerHTML = sf(SJ.examReviewsOn ?? "{count} reviews, the last on day {lastOn}, so it's fresh on the day.", { count: count(on), lastOn });
       // A deck: 40 cards learned over the first 60% of the time, all answered Good.
       let rOff = 0, rOn = 0;
       for (let i = 0; i < 40; i++) {
@@ -610,7 +631,7 @@ if (term) {
       if (p) return `<span class="j-p">${p}</span>`;
       return m;
     });
-  fetch("assets/terminal.json").then((r) => r.json()).then(async ({ steps }) => {
+  fetch(`${SITE_ROOT}assets/terminal.json`).then((r) => r.json()).then(async ({ steps }) => {
     await new Promise((r) => whenVisible(term, r, "0px"));
     for (;;) {
       out.innerHTML = `<span class="dim"># an agent builds a deck from your notes and quizzes you</span>\n`;
@@ -634,7 +655,7 @@ if (term) {
 }
 
 // -------------------------------------------------------------------- app shots
-const CAPTIONS = {
+const CAPTIONS = SJ.captions ?? {
   decks: "<b>Decks</b> in a tree, with what's new, learning and due today. Settings and exam deadlines inherit down the tree.",
   study: "<b>Study</b> one card at a time. Check with <kbd>Ctrl</kbd> <kbd>Enter</kbd>, rate with <kbd>1</kbd> to <kbd>4</kbd>, undo with <kbd>Ctrl</kbd> <kbd>Z</kbd>.",
   browse: "<b>Browse</b> with the search language, preview any card and edit its fields with live Markdown and math.",
@@ -700,14 +721,14 @@ if (rep && GALLERY?.length) {
   const checkBtn = $("[data-rep-check]", rep), againBtn = $("[data-rep-variant]", rep), verdictEl = $(".rep-verdict", rep);
   const groupEl = $("[data-rep-group]", rep), nameEl = $("[data-rep-name]", rep), descEl = $("[data-rep-desc]", rep), graderEl = $("[data-rep-grader]", rep);
   const coarse = matchMedia("(pointer: coarse)").matches;
-  const AGAIN = { variant: "New variant", shuffle: "Shuffle again", reset: "Start over" };
-  const GRADER = {
+  const AGAIN = SJ.again ?? { variant: "New variant", shuffle: "Shuffle again", reset: "Start over" };
+  const GRADER = SJ.grader ?? {
     script: "Graded by the card's own script, right here in your browser.",
     hybrid: "Graded by running hidden tests in a sandbox; code with no tests goes to AI.",
     self: "You grade yourself: see the answer, then rate how well you knew it.",
     ai: "Graded by AI in the app. Here, Check shows the reference it compares against.",
   };
-  const CHECK = { self: "Show answer", ai: "Show the reference" };
+  const CHECK = SJ.check ?? { self: "Show answer", ai: "Show the reference" };
 
   // The programme: types grouped by what they ask of you, numbered in one run like a concert programme.
   let n = 0, html = "";
@@ -715,11 +736,11 @@ if (rep && GALLERY?.length) {
     html += `<div class="rep-group"><p class="rep-group-h">${esc(group)}</p><ol>`;
     GALLERY.forEach((e, i) => {
       if (e.group !== group) return;
-      html += `<li><button type="button" class="rep-item" data-i="${i}" data-type="${esc(e.type)}" aria-controls="rep-panel" aria-current="false" tabindex="-1"><span class="rep-n tabular">${++n}</span><span class="rep-l">${esc(e.label)}</span>${e.grader === "ai" ? `<span class="rep-dag" aria-label="graded by AI">†</span>` : ""}</button></li>`;
+      html += `<li><button type="button" class="rep-item" data-i="${i}" data-type="${esc(e.type)}" aria-controls="rep-panel" aria-current="false" tabindex="-1"><span class="rep-n tabular">${++n}</span><span class="rep-l">${esc(e.label)}</span>${e.grader === "ai" ? `<span class="rep-dag" aria-label="${esc(SJ.gradedByAiAria ?? "graded by AI")}">†</span>` : ""}</button></li>`;
     });
     html += `</ol></div>`;
   }
-  list.innerHTML = html + `<p class="rep-foot-note"><span aria-hidden="true">†</span> graded by AI in the app</p>`;
+  list.innerHTML = html + `<p class="rep-foot-note"><span aria-hidden="true">†</span> ${esc(SJ.gradedByAiFoot ?? "graded by AI in the app")}</p>`;
   const items = $$(".rep-item", list);
 
   let cur = null; // { entry, i, k, seed, prep, frame, phase }
@@ -745,20 +766,20 @@ if (rep && GALLERY?.length) {
     verdictEl.innerHTML = "";
     checkBtn.hidden = false;
     checkBtn.disabled = true;
-    checkBtn.firstChild.textContent = `${CHECK[entry.grader] ?? "Check"} `;
+    checkBtn.firstChild.textContent = `${CHECK[entry.grader] ?? (CHECK.default ?? "Check")} `;
     againBtn.innerHTML = `${AGAIN[entry.again]} <span aria-hidden="true">↻</span>`;
     againBtn.classList.remove("btn-primary");
     againBtn.classList.add("btn-ghost");
     let prep;
     try { prep = prepare({ id: item.id, fields: item.fields, prepare: entry.prepare, private: entry.private }, seed, item.face ?? "main"); }
-    catch (e) { verdictEl.textContent = `Couldn't prepare the card: ${e.message}`; return; }
+    catch (e) { verdictEl.textContent = sf(SJ.prepareError ?? "Couldn't prepare the card: {message}", { message: e.message }); return; }
     const old = cur?.frame;
     const frame = document.createElement("iframe");
-    frame.title = `${entry.name} card`;
+    frame.title = sf(SJ.cardFrameTitle ?? "{name} card", { name: entry.name });
     frame.setAttribute("sandbox", SANDBOX);
     frame.className = "loading";
     frame.style.height = old ? old.style.height : "420px";
-    frame.src = `frames/gallery/${entry.type}.html`;
+    frame.src = `${SITE_ROOT}frames/gallery/${entry.type}.html`;
     cur = { entry, i, k, item, seed, prep, frame, phase: "loading", ready: true, focus };
     swap.add(frame);
   }
@@ -793,7 +814,7 @@ if (rep && GALLERY?.length) {
         else if (msg.key === "Mod+Enter" && cur.phase === "result") again();
         break;
       case "error":
-        verdictEl.textContent = `Card error: ${msg.message}`;
+        verdictEl.textContent = sf(SJ.cardError ?? "Card error: {message}", { message: msg.message });
         break;
     }
   });
@@ -809,23 +830,23 @@ if (rep && GALLERY?.length) {
       try {
         const out = runScript(entry.grade, ["answer", "view", "key", "fields"], { answer, view: prep.view, key: prep.key, fields: prep.fields }) ?? {};
         const ms = Math.max(1, Math.round(performance.now() - t0));
-        if (out.defer) line = `<span class="v">Not graded here</span><span class="m">· with no tests, the app hands this to AI</span>`;
+        if (out.defer) line = `<span class="v">${esc(SJ.notGradedHere ?? "Not graded here")}</span><span class="m">${esc(SJ.notGradedHereDetail ?? "· with no tests, the app hands this to AI")}</span>`;
         else if (entry.quiet && entry.metrics) {
           // A drill (Flippy Bit) hides its verdict in the app and shows what it measured instead.
           g = { score: out.score ?? null, verdict: verdictOf(out.score), details: out.details, grader: { kind: "script", ms } };
-          line = `<span class="v">Run over</span><span class="m">${metricLine(entry.metrics, out.details)}</span>`;
+          line = `<span class="v">${esc(SJ.runOver ?? "Run over")}</span><span class="m">${metricLine(entry.metrics, out.details)}</span>`;
         }
         else {
           const score = out.score == null ? null : Math.max(0, Math.min(1, Number(out.score)));
           g = { score, verdict: verdictOf(score), feedback: out.feedback, details: out.details, suggested: suggest(score), grader: { kind: "script", ms } };
           const pct = g.verdict === "partial" ? `<span class="m tabular">${Math.round(score * 100)}%</span>` : "";
-          line = `<span class="v ${g.verdict}">${VERDICT[g.verdict] ?? "Graded"}</span>${pct}<span class="m">· by the card's script in ${ms} ms</span>`;
+          line = `<span class="v ${g.verdict}">${VERDICT[g.verdict] ?? (SJ.graded ?? "Graded")}</span>${pct}<span class="m">${sf(SJ.byCardScript ?? "· by the card's script in {ms} ms", { ms })}</span>`;
         }
       } catch (err) {
-        line = `<span class="v incorrect">Grader error</span><span class="m">${esc(err.message)}</span>`;
+        line = `<span class="v incorrect">${esc(SJ.graderError ?? "Grader error")}</span><span class="m">${esc(err.message)}</span>`;
       }
-    } else if (entry.grader === "ai") line = `<span class="v">Graded by AI in the app</span><span class="m">· the reference is below</span>`;
-    else line = `<span class="v">How well did you know it?</span><span class="m">· in the app you'd rate it Again, Hard, Good or Easy</span>`;
+    } else if (entry.grader === "ai") line = `<span class="v">${esc(SJ.gradedByAiApp ?? "Graded by AI in the app")}</span><span class="m">${esc(SJ.gradedByAiAppDetail ?? "· the reference is below")}</span>`;
+    else line = `<span class="v">${esc(SJ.howWell ?? "How well did you know it?")}</span><span class="m">${esc(SJ.howWellDetail ?? "· in the app you'd rate it Again, Hard, Good or Easy")}</span>`;
     cur.phase = "result";
     post({ type: "result", result: { grade: g, key: prep.key, answer } });
     verdictEl.innerHTML = line;
@@ -980,14 +1001,14 @@ if (rep && GALLERY?.length) {
     const tabs = $$("[data-suite-type]", box), body = $(".suite-body", box), loader = $(".suite-loader", box);
     const checkBtn = $("[data-suite-check]", box), nextBtn = $("[data-suite-next]", box), verdictEl = $(".suite-verdict", box), noteEl = $("[data-suite-note]", box);
     const coarse = matchMedia("(pointer: coarse)").matches;
-    const NOTES = {
+    const NOTES = SJ.suiteNotes ?? {
       "country-map": "Natural Earth borders, drawn by the card itself. It takes English, Portuguese, Spanish and French names, and forgives typos.",
       element: "Data from PubChem. Every answer ends on the element's place in the coloured table.",
       flippy: "Keys 1 to 8 flip the bits, or tap them. It's a drill: no rating, every run is kept, and Stats charts invaders per run. After Q42's Flippy Bit.",
     };
     // The heading follows the deck you pick.
     const head = box.closest("section")?.querySelector(".head h2");
-    const HEADS = {
+    const HEADS = SJ.suiteHeads ?? {
       "country-map": "Learning the map? Name the country that's lit&nbsp;up.",
       element: "Taking chemistry? Find iron on a blank&nbsp;table.",
       flippy: "Learning binary? Shoot the invaders&nbsp;down.",
@@ -1013,19 +1034,19 @@ if (rep && GALLERY?.length) {
       verdictEl.innerHTML = "";
       checkBtn.hidden = !!entry.auto;
       checkBtn.disabled = true;
-      nextBtn.innerHTML = `${entry.auto ? "Play again" : "Another card"} <span aria-hidden="true">↻</span>`;
+      nextBtn.innerHTML = `${entry.auto ? (SJ.playAgain ?? "Play again") : (SJ.anotherCard ?? "Another card")} <span aria-hidden="true">↻</span>`;
       nextBtn.classList.replace("btn-primary", "btn-ghost");
       const seed = (Math.random() * 2 ** 32) >>> 0;
       let prep;
       try { prep = prepare({ id: item.id, fields: item.fields, prepare: entry.prepare, private: entry.private }, seed, item.face ?? "main"); }
-      catch (e) { verdictEl.textContent = `Couldn't prepare the card: ${e.message}`; return; }
+      catch (e) { verdictEl.textContent = sf(SJ.prepareError ?? "Couldn't prepare the card: {message}", { message: e.message }); return; }
       const old = cur?.frame;
       const frame = document.createElement("iframe");
-      frame.title = `${entry.name} card`;
+      frame.title = sf(SJ.cardFrameTitle ?? "{name} card", { name: entry.name });
       frame.setAttribute("sandbox", SANDBOX);
       frame.className = "loading";
       frame.style.height = old ? old.style.height : "480px";
-      frame.src = `frames/gallery/${type}.html`;
+      frame.src = `${SITE_ROOT}frames/gallery/${type}.html`;
       cur = { type, entry, item, prep, frame, phase: "loading", ready: true, focus };
       swap.add(frame);
     }
@@ -1056,14 +1077,14 @@ if (rep && GALLERY?.length) {
         g = { score, verdict: verdictOf(score), feedback: out.feedback, details: out.details, suggested: suggest(score), grader: { kind: "script", ms } };
         if (entry.quiet && entry.metrics) {
           // A drill shows what it measured, as the app does.
-          line = `<span class="v">Run over</span><span class="m">${metricLine(entry.metrics, out.details)}</span>`;
+          line = `<span class="v">${esc(SJ.runOver ?? "Run over")}</span><span class="m">${metricLine(entry.metrics, out.details)}</span>`;
         } else {
           const pct = g.verdict === "partial" ? `<span class="m tabular">${Math.round(score * 100)}%</span>` : "";
-          line = `<span class="v ${g.verdict}">${VERDICT[g.verdict] ?? "Graded"}</span>${pct}<span class="m">· by the card's script in ${ms} ms</span>`;
+          line = `<span class="v ${g.verdict}">${VERDICT[g.verdict] ?? (SJ.graded ?? "Graded")}</span>${pct}<span class="m">${sf(SJ.byCardScript ?? "· by the card's script in {ms} ms", { ms })}</span>`;
         }
       } catch (err) {
         g = { score: null, verdict: "ungraded", grader: { kind: "script" } };
-        line = `<span class="v incorrect">Grader error</span><span class="m">${esc(err.message)}</span>`;
+        line = `<span class="v incorrect">${esc(SJ.graderError ?? "Grader error")}</span><span class="m">${esc(err.message)}</span>`;
       }
       post({ type: "result", result: { grade: g, key: prep.key, answer } });
       verdictEl.innerHTML = line;
@@ -1200,18 +1221,23 @@ if (rep && GALLERY?.length) {
       const chips = ["--highlight", "--chart-2", "--chart-3", "--chart-4"].map((k) => `<i style="background:${v(t, k, v(t, "--highlight", "#f6a"))}"></i>`).join("");
       return `<div class="mk-theme" style="${esc(s)}" aria-hidden="true"><div class="rail"><i></i><i></i><i></i><i></i></div><div class="pane"><div class="t1"><b>ε</b>tude</div><div class="t2">Mate in <b>one</b></div><div class="chips">${chips}</div><div class="rates">${rate}</div></div></div>`;
     };
-    const tile = (e, n) => `<article class="mk" style="--i:${n}">${e.kind === "theme" ? themeTile(e.theme) : e.cover ? `<div class="mk-cover"><img src="${esc(e.cover)}" alt="" loading="lazy"></div>` : ""}<div class="mk-body"><h3 class="mk-name">${esc(e.name)}</h3><p class="mk-desc">${esc(e.description)}</p>${e.tags?.length ? `<div class="mk-tags">${e.tags.slice(0, 3).map((t) => `<span>${esc(t)}</span>`).join("")}</div>` : ""}</div></article>`;
+    const coverUrl = (u) => (/^https?:/.test(u) ? u : `${SITE_ROOT}${u}`);
+    const tile = (e, n) => `<article class="mk" style="--i:${n}">${e.kind === "theme" ? themeTile(e.theme) : e.cover ? `<div class="mk-cover"><img src="${esc(coverUrl(e.cover))}" alt="" loading="lazy"></div>` : ""}<div class="mk-body"><h3 class="mk-name">${esc(e.name)}</h3><p class="mk-desc">${esc(e.description)}</p>${e.tags?.length ? `<div class="mk-tags">${e.tags.slice(0, 3).map((t) => `<span>${esc(t)}</span>`).join("")}</div>` : ""}</div></article>`;
     const render = () => {
       const shown = entries.filter((e) => e.kind === kind);
       grid.innerHTML = shown.map(tile).join("");
-      const k = { type: ["card type", "card types"], deck: ["deck", "decks"], theme: ["theme", "themes"] };
+      const k = SJ.marketWords ?? { type: ["card type", "card types"], deck: ["deck", "decks"], theme: ["theme", "themes"] };
       const c = (x) => entries.filter((e) => e.kind === x).length;
-      count.textContent = `${c("theme")} ${k.theme[+(c("theme") !== 1)]}, ${c("deck")} ${k.deck[+(c("deck") !== 1)]} and ${c("type")} ${k.type[+(c("type") !== 1)]} so far.`;
+      count.textContent = sf(SJ.marketCount ?? "{themes} {themeWord}, {decks} {deckWord} and {types} {typeWord} so far.", {
+        themes: c("theme"), themeWord: k.theme[+(c("theme") !== 1)],
+        decks: c("deck"), deckWord: k.deck[+(c("deck") !== 1)],
+        types: c("type"), typeWord: k.type[+(c("type") !== 1)],
+      });
       tabs.forEach((b) => b.setAttribute("aria-selected", String(b.dataset.kind === kind)));
     };
     box.addEventListener("click", (e) => { const b = e.target.closest("[data-kind]"); if (b) { kind = b.dataset.kind; render(); } });
     whenVisible(box, async () => {
-      try { entries = (await (await fetch("assets/market/market.json")).json()).entries; render(); } catch {}
+      try { entries = (await (await fetch(`${SITE_ROOT}assets/market/market.json`)).json()).entries; render(); } catch {}
       // live index: only adopt entries without a local cover through the raw URL
       try {
         const live = await (await fetch(`${RAW}/index.json`, { cache: "no-cache" })).json();

@@ -93,6 +93,12 @@ h1, h2, h3 { margin: 0; font-family: var(--font-serif); font-weight: 400; letter
 .nav-links a:hover, .nav-links a[aria-current] { color: var(--foreground); }
 .nav-links a[aria-current] { text-decoration: underline; text-decoration-color: var(--highlight); text-underline-offset: 0.45rem; text-decoration-thickness: 1.5px; }
 .nav-end { margin-left: auto; display: flex; gap: 1rem; align-items: center; }
+.nav-lang { display: inline-flex; align-items: center; font: 500 0.78rem var(--font-mono); letter-spacing: 0.04em; color: var(--muted-foreground); padding: 0.25rem 0.45rem; border: 1px solid var(--border); border-radius: 0.4rem; transition: color 0.2s, border-color 0.2s; white-space: nowrap; }
+.nav-lang:hover { color: var(--foreground); border-color: var(--input); }
+.footer-langs { display: inline-flex; align-items: center; gap: 0.65rem; }
+.footer-langs a { color: var(--muted-foreground); transition: color 0.2s; }
+.footer-langs a:hover, .footer-langs a[aria-current="page"] { color: var(--foreground); }
+.footer-langs a[aria-current="page"] { font-weight: 600; }
 .nav-gh { display: inline-flex; align-items: center; gap: 0.4rem; color: var(--muted-foreground); font-size: 0.85rem; transition: color 0.2s; }
 .nav-gh:hover { color: var(--foreground); }
 .nav-gh svg { width: 1.1rem; height: 1.1rem; }

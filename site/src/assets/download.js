@@ -1,6 +1,11 @@
 // Download page: picks the visitor's OS and shows the matching commands.
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const I18N = (() => {
+  const el = $("#site-i18n");
+  if (!el) return {};
+  try { return JSON.parse(el.textContent || "{}").download ?? {}; } catch { return {}; }
+})();
 
 const nav = $("#nav");
 const onScroll = () => nav.classList.toggle("scrolled", scrollY > 8);
@@ -12,21 +17,21 @@ $$("[data-reveal]").forEach((el) => revealer.observe(el));
 
 const OS = {
   mac: {
-    note: "With Homebrew, or the installer from <a href=\"https://nodejs.org/en/download\">nodejs.org</a>.",
+    note: I18N.macNote ?? "With Homebrew, or the installer from <a href=\"https://nodejs.org/en/download\">nodejs.org</a>.",
     cmd: ["brew install node", "node --version   # v24 or newer"],
     ps: "$ ",
     home: "~/.etude/etude.db",
     env: "~/.etude/.env",
   },
   windows: {
-    note: "In PowerShell with winget, or the installer from <a href=\"https://nodejs.org/en/download\">nodejs.org</a>. You'll also want <a href=\"https://git-scm.com/download/win\">Git</a>.",
+    note: I18N.windowsNote ?? "In PowerShell with winget, or the installer from <a href=\"https://nodejs.org/en/download\">nodejs.org</a>. You'll also want <a href=\"https://git-scm.com/download/win\">Git</a>.",
     cmd: ["winget install OpenJS.NodeJS Git.Git", "node --version   # v24 or newer"],
     ps: "> ",
     home: "%USERPROFILE%\\.etude\\etude.db",
     env: "%USERPROFILE%\\.etude\\.env",
   },
   linux: {
-    note: "With your package manager, or a version manager like <a href=\"https://mise.jdx.dev\">mise</a> or <a href=\"https://github.com/nvm-sh/nvm\">nvm</a> if your distribution ships an older Node.",
+    note: I18N.linuxNote ?? "With your package manager, or a version manager like <a href=\"https://mise.jdx.dev\">mise</a> or <a href=\"https://github.com/nvm-sh/nvm\">nvm</a> if your distribution ships an older Node.",
     cmd: ["mise use -g node@24", "node --version   # v24 or newer"],
     ps: "$ ",
     home: "~/.etude/etude.db",
@@ -97,8 +102,8 @@ macChip().then((chip) => {
   if (chip !== "intel") return;
   const main = $("[data-mac-main]"), alt = $("[data-mac-alt]");
   [main.href, alt.href] = [alt.href, main.href];
-  $("[data-mac-label]").textContent = "Download for Intel Mac";
-  alt.textContent = "Mac with Apple Silicon (M1 or newer)?";
+  $("[data-mac-label]").textContent = I18N.macIntelLabel ?? "Download for Intel Mac";
+  alt.textContent = I18N.macSiliconAlt ?? "Mac with Apple Silicon (M1 or newer)?";
 });
 show(OS[location.hash.slice(1)] || location.hash === "#web" ? location.hash.slice(1) : detect());
 
@@ -107,7 +112,7 @@ const COPY_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 for (const c of $$(".cmd")) {
   if (c.querySelector(".copy-btn")) continue;
   const pre = c.querySelector("pre");
-  c.insertAdjacentHTML("beforeend", `<button class="copy-btn" type="button" aria-label="Copy">${COPY_ICON}</button>`);
+  c.insertAdjacentHTML("beforeend", `<button class="copy-btn" type="button" aria-label="${I18N.copyAria ?? "Copy"}">${COPY_ICON}</button>`);
   const out = pre.querySelector(".out");
   if (out) c.lastElementChild.dataset.copyText = pre.textContent.replace(out.textContent, "").replace(/^[>$] /gm, "").trim();
 }

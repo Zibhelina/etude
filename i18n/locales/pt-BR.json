@@ -3438,7 +3438,7 @@
   "agent.session.heading": "Sessão",
   "agent.session.started": "Iniciada",
   "agent.session.workingTime": "Tempo de trabalho",
-  "agent.session.repliesTools": "Respostas · ferramentas",
+  "agent.session.repliesTools": "Respostas · chamadas de ferramentas",
   "agent.session.answeredBy": "Respondido por",
   "agent.session.nothingSent": "Nada enviado ainda.",
   "agent.session.renameChat": "Renomear chat",

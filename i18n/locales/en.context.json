@@ -16398,9 +16398,8 @@
     "maxChars": 20
   },
   "agent.session.repliesTools": {
-    "description": "Row label for the count of assistant replies and tool calls in the chat.",
-    "kind": "label",
-    "maxChars": 24
+    "description": "Row label for the count of assistant replies and tool calls in the chat; the label can wrap.",
+    "kind": "label"
   },
   "agent.session.answeredBy": {
     "description": "Row label for the model identifier that served the last reply.",

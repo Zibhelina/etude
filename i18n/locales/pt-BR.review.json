@@ -261,7 +261,7 @@
   },
   "agent.session.repliesTools": {
     "review": true,
-    "reason": "O rótulo curto omite “chamadas de”; verificar se a contagem de ferramentas fica clara."
+    "reason": "O português esclarece que são chamadas de ferramentas. A contagem exclui chamadas marcadas como consulta; revisar a abrangência do rótulo original e da tradução."
   },
   "agent.undo.group.created.deck": {
     "review": true,

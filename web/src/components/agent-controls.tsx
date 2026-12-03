@@ -210,8 +210,8 @@ function since(iso: string): string {
 function Row({ k, children }: { k: string; children: React.ReactNode }) {
   return (
     <div className="flex items-baseline justify-between gap-3 py-[3px] text-[13px]">
-      <span className="shrink-0 text-muted-foreground">{k}</span>
-      <span className="min-w-0 truncate text-right font-medium tabular-nums">{children}</span>
+      <span className="min-w-0 text-muted-foreground">{k}</span>
+      <span className="min-w-0 max-w-[55%] shrink-0 truncate text-right font-medium tabular-nums">{children}</span>
     </div>
   );
 }

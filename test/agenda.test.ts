@@ -148,6 +148,10 @@ test("the page's groups", () => {
   assert.deepEqual(groupAgenda([], "2026-12-01", now, true), []);
   assert.equal(agendaDay("2026-12-03", "2026-12-01"), "Thu 3 Dec");
   assert.equal(agendaDay("2027-01-04", "2026-12-01"), "Mon 4 Jan 2027");
+  for (const locale of ["pt-BR", "ja", "zh-CN"]) {
+    assert.equal(agendaDay("2026-12-03", "2026-12-01", locale), new Intl.DateTimeFormat(locale, { weekday: "short", day: "numeric", month: "short" }).format(new Date(2026, 11, 3)));
+    assert.equal(agendaDay("2027-01-04", "2026-12-01", locale), new Intl.DateTimeFormat(locale, { weekday: "short", day: "numeric", month: "short", year: "numeric" }).format(new Date(2027, 0, 4)));
+  }
 });
 
 test("API and CLI", async (t) => {

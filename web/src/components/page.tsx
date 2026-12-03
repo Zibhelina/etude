@@ -1,6 +1,7 @@
 // Layout pieces every page uses, so headers, sections, rows, fields and empty states look the same everywhere.
 import { ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n";
 
 /** The page column: one width, one padding. `wide` is for dashboards (Stats). */
 export function Page({ wide, className, children }: { wide?: boolean; className?: string; children: React.ReactNode }) {
@@ -16,8 +17,9 @@ export const PAGE_BLEED = "-mx-4 px-4 sm:-mx-8 sm:px-8";
 export type Crumb = { label: string; onClick(): void };
 
 export function Breadcrumb({ items, className }: { items: Crumb[]; className?: string }) {
+  const { t } = useI18n();
   return (
-    <nav aria-label="Breadcrumb" className={cn("-ml-1.5 mb-1 flex min-w-0 flex-wrap items-center text-sm text-muted-foreground", className)}>
+    <nav aria-label={t("shell.page.breadcrumbAria")} className={cn("-ml-1.5 mb-1 flex min-w-0 flex-wrap items-center text-sm text-muted-foreground", className)}>
       {items.map((c, i) => (
         <span key={i} className="flex min-w-0 items-center">
           {i > 0 && <ChevronRight className="size-3.5 shrink-0 opacity-60" />}

@@ -8,10 +8,11 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { fmtDate, fmtNumber, t, useI18n } from "@/lib/i18n";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { CoverGallery, MediaGallery } from "@/components/market-gallery";
-import { AGE_CELL, DetailLayout, niceDate, paragraphs, type InfoCell } from "@/components/market-detail";
+import { AGE_CELL, DetailLayout, niceDate, paragraphs, withSlot, type InfoCell } from "@/components/market-detail";
 import { Comments, socialCells, TileCounts, useEntryStats, Votes } from "@/components/market-social";
 import type { EntryCounts } from "@/lib/market-social";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -28,53 +29,53 @@ import { isOfficial, OfficialSeal } from "@/components/market-official";
 import { TitledCover } from "@/components/market-titled";
 import { buyerCountriesFor, countryList, countryName } from "@/lib/market-region";
 
-const msg = (e: unknown) => (e instanceof Error ? e.message : "The request failed.");
+const msg = (e: unknown) => (e instanceof Error ? e.message : t("market.error.requestFailed"));
 /** Selling needs two-step sign-in (or a passkey): the server answers `two_factor_required` until the account has one. */
 const needsTwoFactor = (e: unknown) => (e as { code?: unknown } | null)?.code === "two_factor_required";
 const openAccountSettings = () => navigate("/settings#account");
-const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
 /** The Selling tab before a Stripe account is set up: what selling means, in three steps, then the setup itself. */
 function SellPitch({ again, country, setCountry, busy, disabled, onStart }: { again?: boolean; country?: string; setCountry?(c: string): void; busy: boolean; disabled?: boolean; onStart?(): void }) {
+  const { t } = useI18n();
   const fun = useFunMode();
   return (
     <section className="mk-panel mk-sell" data-creator-setup={onStart ? (again ? "again" : "new") : undefined}>
       <div className="min-w-0">
-        <div className="mk-eyebrow">Selling</div>
-        <h2 className="mk-serif">{again ? "Set up selling again" : "Made a deck people would pay for?"}</h2>
-        {again && <p className="mb-4 max-w-prose rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-foreground/90" data-setup-again>Etude now sells through your own Stripe account, so your earlier payout setup no longer works. Set it up once more; your decks stay as they are.</p>}
-        <p className="mk-sell-lead">You set the price, from US$5. Etude keeps 20% and Stripe's processing fee comes out of each sale; the rest goes to your own Stripe account. Refunds, disputes and your own sales tax are yours to handle there, and payouts follow your Stripe settings.</p>
+        <div className="mk-eyebrow">{t("market.tab.selling")}</div>
+        <h2 className="mk-serif">{again ? t("market.selling.setupAgainTitle") : t("market.selling.pitchTitle")}</h2>
+        {again && <p className="mb-4 max-w-prose rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-foreground/90" data-setup-again>{t("market.selling.setupAgainNotice")}</p>}
+        <p className="mk-sell-lead">{t("market.selling.pitchLead")}</p>
         <ol className="mk-steps">
-          <li><b>Connect Stripe</b><span>Stripe verifies your identity and holds your bank details; Etude never sees them.</span></li>
-          <li><b>List a deck and set a price</b><span>The Etude team looks at it before it goes on sale.</span></li>
-          <li><b>People buy it on etude.study</b><span>It works on every device they sign in on, with every version you upload later.</span></li>
+          <li><b>{t("market.selling.step1Title")}</b><span>{t("market.selling.step1Body")}</span></li>
+          <li><b>{t("market.selling.step2Title")}</b><span>{t("market.selling.step2Body")}</span></li>
+          <li><b>{t("market.selling.step3Title")}</b><span>{t("market.selling.step3Body")}</span></li>
         </ol>
         {onStart && setCountry ? (
           <>
             <div className="flex flex-wrap items-end gap-2">
               <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">
-                Where you live or your business is registered
+                {t("market.selling.countryLabel")}
                 <Select value={country} onValueChange={setCountry}>
                   <SelectTrigger className="h-10 w-56"><SelectValue /></SelectTrigger>
-                  <SelectContent>{COUNTRIES.map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}</SelectContent>
+                  <SelectContent>{COUNTRIES.map((code) => <SelectItem key={code} value={code}>{t(`market.country.${code}`)}</SelectItem>)}</SelectContent>
                 </Select>
               </label>
               <Button className="h-10 gap-1.5" disabled={disabled} data-start-selling onClick={onStart}>
-                {busy ? <Loader2 className="size-4 animate-spin" /> : <ExternalLink className="size-4" />} Set up with Stripe
+                {busy ? <Loader2 className="size-4 animate-spin" /> : <ExternalLink className="size-4" />} {t("market.selling.setupWithStripe")}
               </Button>
             </div>
-            <p className="mt-3 text-xs text-muted-foreground">Open to creators in the US, Canada, the UK, the EEA and Switzerland.</p>
+            <p className="mt-3 text-xs text-muted-foreground">{t("market.selling.eligibleCountries")}</p>
           </>
         ) : (
           <div className="flex flex-wrap items-center gap-3">
-            <Button className="h-10" onClick={() => navigate("/settings#account")}>Sign in to start</Button>
-            <span className="text-xs text-muted-foreground">Selling is tied to your Etude account.</span>
+            <Button className="h-10" onClick={() => navigate("/settings#account")}>{t("market.selling.signInToStart")}</Button>
+            <span className="text-xs text-muted-foreground">{t("market.selling.tiedToAccount")}</span>
           </div>
         )}
       </div>
       {fun && (
         <div className="mk-keeper" aria-hidden="true">
-          <div className="mk-bubble">I take my cut in <b>naps</b>.</div>
+          <div className="mk-bubble">{withSlot(t("market.selling.mascotBubble", { naps: "\0" }), <b>{t("market.selling.mascotNaps")}</b>)}</div>
           <img src={minimiShop} alt="" />
         </div>
       )}
@@ -85,7 +86,8 @@ function SellPitch({ again, country, setCountry, busy, disabled, onStart }: { ag
 // ── paid tiles in Browse ────────────────────────────────────────
 /** The deck's cover, or its first sample cards when it has none. Fills whatever frame it's put in. */
 export function PaidCover({ entry }: { entry: PaidEntry }) {
-  if (entry.cover) return <TitledCover src={entry.cover} local={false} eyebrow="Deck" name={entry.name} official={isOfficial(entry.author, entry.soldBy)} />;
+  const { t } = useI18n();
+  if (entry.cover) return <TitledCover src={entry.cover} local={false} eyebrow={t("market.kind.deck")} name={entry.name} official={isOfficial(entry.author, entry.soldBy)} />;
   return (
     <div className="flex size-full min-w-0 flex-col justify-center gap-1.5 overflow-hidden p-4">
       {(entry.preview.length ? entry.preview : [{ fields: { front: entry.name } }]).slice(0, 2).map((p: any, i: number) => (
@@ -99,12 +101,14 @@ export function PaidCover({ entry }: { entry: PaidEntry }) {
 
 /** Owned, or the price where purchases may be shown; nothing in the store apps. */
 export function PriceMark({ entry }: { entry: PaidEntry }) {
-  if (entry.owned) return <span className="mk-state"><BadgeCheck className="size-3.5" />Owned</span>;
+  const { t } = useI18n();
+  if (entry.owned) return <span className="mk-state"><BadgeCheck className="size-3.5" />{t("market.state.owned")}</span>;
   if (!canShowPurchases()) return null;
   return <span className="mk-price paid" data-price>{money(entry.price, entry.currency)}</span>;
 }
 
 export function PaidTile({ entry, counts, onOpen }: { entry: PaidEntry; counts?: EntryCounts; onOpen(): void }) {
+  const { t } = useI18n();
   const items = entry.summary?.items ?? 0;
   return (
     <button onClick={onOpen} data-paid={entry.id} className="mk-tile">
@@ -112,10 +116,10 @@ export function PaidTile({ entry, counts, onOpen }: { entry: PaidEntry; counts?:
       <div className="mk-tile-body">
         <div className="mk-tile-title">
           <b>{entry.name}{isOfficial(entry.author, entry.soldBy) && <OfficialSeal className="mk-seal-title" />}</b>
-          {entry.installed === "installed" ? <span className="mk-state"><Check className="size-3.5" strokeWidth={3} />Installed</span> : entry.installed === "update" ? <span className="mk-state update">Update</span> : <PriceMark entry={entry} />}
+          {entry.installed === "installed" ? <span className="mk-state"><Check className="size-3.5" strokeWidth={3} />{t("market.state.installed")}</span> : entry.installed === "update" ? <span className="mk-state update">{t("market.state.update")}</span> : <PriceMark entry={entry} />}
         </div>
-        <p>{firstSentence(entry.description) || "Deck"}</p>
-        <div className="mk-tile-meta"><span>{plural(items, "card")}</span>{!isOfficial(entry.author, entry.soldBy) && <><span aria-hidden="true">·</span><span>{entry.author}</span></>}<TileCounts c={counts} /></div>
+        <p>{firstSentence(entry.description) || t("market.kind.deck")}</p>
+        <div className="mk-tile-meta"><span>{t("market.count.cards", { count: items, n: fmtNumber(items) })}</span>{!isOfficial(entry.author, entry.soldBy) && <><span aria-hidden="true">·</span><span>{entry.author}</span></>}<TileCounts c={counts} /></div>
       </div>
     </button>
   );
@@ -129,6 +133,7 @@ const firstSentence = (d: string) => {
 
 /** A paid deck's page in the Market: the same layout as a free entry, with Buy where purchases may be shown. */
 export function PaidDetail({ entry, signedIn, menu, notice, onBack, onChanged }: { entry: PaidEntry; signedIn: boolean; menu?: React.ReactNode; notice?: React.ReactNode; onBack(): void; onChanged(): void }) {
+  const { t, locale } = useI18n();
   const [busy, setBusy] = useState<null | "buy" | "install">(null);
   const [confirming, setConfirming] = useState(false);
   const [askingRegion, setAskingRegion] = useState(false);
@@ -162,11 +167,11 @@ export function PaidDetail({ entry, signedIn, menu, notice, onBack, onChanged }:
     try {
       const r = await buyDeck(apple.productId);
       if (r.status === "purchased") {
-        toast.success(`${entry.name} is yours`, { description: "Install it from here or from your Library." });
+        toast.success(t("market.paid.purchasedToast", { name: entry.name }), { description: t("market.paid.purchasedToastDesc") });
         onChanged();
-      } else if (r.status === "pending") toast("The purchase is waiting for approval", { description: "It shows up here once the App Store confirms it." });
+      } else if (r.status === "pending") toast(t("market.paid.pendingToast"), { description: t("market.paid.pendingToastDesc") });
     } catch (e) {
-      toast.error("Couldn't complete the purchase", { description: msg(e) });
+      toast.error(t("market.paid.purchaseFailed"), { description: msg(e) });
     } finally {
       setBusy(null);
     }
@@ -179,12 +184,12 @@ export function PaidDetail({ entry, signedIn, menu, notice, onBack, onChanged }:
     setBusy("buy");
     try {
       const { url, opened } = await openOutsideAsync(async () => (await account.buy(entry.listing)).url);
-      toast(opened ? "Finish the purchase in your browser" : "Open checkout to finish the purchase", {
-        description: "The deck shows up in your Library once it's paid.",
-        action: { label: "Open checkout", onClick: () => openOutside(url) },
+      toast(opened ? t("market.paid.checkoutOpened") : t("market.paid.checkoutOpenPrompt"), {
+        description: t("market.paid.checkoutDesc"),
+        action: { label: t("market.paid.openCheckout"), onClick: () => openOutside(url) },
       });
     } catch (e) {
-      toast.error("Couldn't start the purchase", { description: msg(e) });
+      toast.error(t("market.paid.startPurchaseFailed"), { description: msg(e) });
     } finally {
       setBusy(null);
     }
@@ -195,10 +200,10 @@ export function PaidDetail({ entry, signedIn, menu, notice, onBack, onChanged }:
     setBusy("install");
     try {
       const r = await account.install(entry.listing, immediateAccess);
-      toast.success(r.result === "unchanged" ? "You already have the latest version" : `${r.result === "updated" ? "Updated" : "Installed"} ${entry.name}`, { description: `${r.report.items.created} new, ${r.report.items.updated} updated.` });
+      toast.success(r.result === "unchanged" ? t("market.paid.alreadyLatest") : r.result === "updated" ? t("market.toast.updatedEntry", { name: entry.name }) : t("market.toast.installedEntry", { name: entry.name }), { description: t("market.paid.installReport", { created: fmtNumber(r.report.items.created), updated: fmtNumber(r.report.items.updated) }) });
       onChanged();
     } catch (e) {
-      toast.error("Install failed", { description: msg(e) });
+      toast.error(t("market.toast.installFailed"), { description: msg(e) });
     } finally {
       setBusy(null);
     }
@@ -211,31 +216,31 @@ export function PaidDetail({ entry, signedIn, menu, notice, onBack, onChanged }:
   const info: InfoCell[] = [
     ...socialCells(stats),
     AGE_CELL,
-    { label: n === 1 ? "Card" : "Cards", value: n.toLocaleString("en-US") },
-    { label: "Updates", value: "Included" },
-    { label: "Size", value: bytes(entry.bytes) },
-    ...(entry.updated ? [{ label: "Updated", value: niceDate(entry.updated) }] : []),
-    { label: "Version", value: `v${entry.version}` },
+    { label: t("market.detail.cardsLabel", { count: n }), value: fmtNumber(n) },
+    { label: t("market.detail.updates"), value: t("market.detail.included") },
+    { label: t("market.detail.size"), value: bytes(entry.bytes) },
+    ...(entry.updated ? [{ label: t("market.detail.updated"), value: niceDate(entry.updated) }] : []),
+    { label: t("market.detail.version"), value: `v${entry.version}` },
   ];
   const action = entry.owned ? (
     <>
       <Button className="mk-big gap-1.5" disabled={!!busy || entry.installed === "installed"} onClick={() => void install()}>
         {busy ? <Loader2 className="size-4 animate-spin" /> : entry.installed === "installed" ? <Check className="size-4" /> : <Download className="size-4" />}
-        {entry.installed === "installed" ? "Installed" : entry.installed === "update" ? "Update" : "Install"}
+        {entry.installed === "installed" ? t("market.state.installed") : entry.installed === "update" ? t("market.action.update") : t("market.action.install")}
       </Button>
-      {entry.installed && <Button variant="outline" className="mk-big" onClick={() => navigate("/")}>Open</Button>}
+      {entry.installed && <Button variant="outline" className="mk-big" onClick={() => navigate("/")}>{t("market.action.open")}</Button>}
       {confirming && <DeliveryConfirmDialog name={entry.name} onClose={() => setConfirming(false)} onConfirm={() => void install(true)} />}
     </>
   ) : apple?.product ? (
     <Button className="mk-big gap-1.5" disabled={!!busy} onClick={() => void buyInApp()} data-buy-in-app>
       {busy ? <Loader2 className="size-4 animate-spin" /> : <ShoppingBag className="size-4" />}
-      {signedIn ? `Buy · ${apple.product.displayPrice}` : "Sign in to buy"}
+      {signedIn ? t("market.paid.buyWithPrice", { price: apple.product.displayPrice }) : t("market.paid.signInToBuy")}
     </Button>
   ) : canShowPurchases() ? (
     <>
       <Button className="mk-big gap-1.5" disabled={!!busy} onClick={() => void buy()} data-buy>
         {busy ? <Loader2 className="size-4 animate-spin" /> : <ExternalLink className="size-4" />}
-        {signedIn ? `Buy · ${money(entry.price, entry.currency)}` : "Sign in to buy"}
+        {signedIn ? t("market.paid.buyWithPrice", { price: money(entry.price, entry.currency) }) : t("market.paid.signInToBuy")}
       </Button>
       {askingRegion && regions && <BuyerRegionDialog name={entry.name} countries={regions} onClose={() => setAskingRegion(false)} onContinue={() => void buy(true)} />}
     </>
@@ -247,32 +252,32 @@ export function PaidDetail({ entry, signedIn, menu, notice, onBack, onChanged }:
       notice={notice}
       head={
         <>
-          <div className="mk-eyebrow">Deck{canShowPurchases() ? " · paid" : ""}</div>
+          <div className="mk-eyebrow">{canShowPurchases() ? t("market.paid.eyebrow") : t("market.kind.deck")}</div>
           <h1 className="mk-serif">{entry.name}{isOfficial(entry.author, entry.soldBy) && <OfficialSeal size={28} className="mk-seal-title" />}</h1>
-          <div className="mk-by">by {isOfficial(entry.author, entry.soldBy) ? <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><OfficialSeal size={18} />Etude</span> : entry.author}{entry.owned && <span className="mk-pill"><BadgeCheck className="size-3" />Owned</span>}{entry.installed === "update" && <span className="mk-pill update">Update</span>}</div>
+          <div className="mk-by">{withSlot(t("market.detail.by", { author: "\0" }), isOfficial(entry.author, entry.soldBy) ? <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><OfficialSeal size={18} />Etude</span> : entry.author)}{entry.owned && <span className="mk-pill"><BadgeCheck className="size-3" />{t("market.state.owned")}</span>}{entry.installed === "update" && <span className="mk-pill update">{t("market.state.update")}</span>}</div>
         </>
       }
       gallery={shots.length ? <MediaGallery name={entry.name} media={shots} url={(i) => api.paidMediaUrl(entry.id, i)} cover={<PaidCover entry={entry} />} /> : <CoverGallery cover={<PaidCover entry={entry} />} />}
       actions={
         <>
           {canShowPurchases() && !entry.owned && (
-            <div className="mk-pricebig"><b className="mk-serif">{money(entry.price, entry.currency)}</b><span>once · every future version included</span></div>
+            <div className="mk-pricebig"><b className="mk-serif">{money(entry.price, entry.currency)}</b><span>{t("market.paid.priceNote")}</span></div>
           )}
           {action && <div className="mk-actions">{action}</div>}
           <Votes k={sKey} stats={stats} setStats={setStats} signedIn={signedIn} />
-          {canShowPurchases() && !entry.owned && <p className="mk-fine">{entry.soldBy === "etude" ? "Prices in US dollars before tax. Sold by Etude through Polar, in every country. Buying gives you every future version." : `Prices in US dollars before tax. Sold only to buyers with a billing address in ${countryList(regions ?? [], "or")}. Buying gives you every future version.`}</p>}
+          {canShowPurchases() && !entry.owned && <p className="mk-fine">{entry.soldBy === "etude" ? t("market.paid.fineEtude") : t("market.paid.fineCreator", { countries: countryList(regions ?? [], "or", locale) })}</p>}
         </>
       }
       info={info}
     >
       <section id="paid-about" className="mk-sec">
-        <h3 className="mk-serif">About this deck</h3>
-        {paragraphs(entry.description || "No description yet.").map((p, i) => <p key={i}>{p}</p>)}
+        <h3 className="mk-serif">{t("market.detail.aboutDeck")}</h3>
+        {paragraphs(entry.description || t("market.detail.noDescription")).map((p, i) => <p key={i}>{p}</p>)}
       </section>
-      {parts.length > 1 && <section className="mk-sec"><h3 className="mk-serif">What's inside</h3><div className="mk-parts">{parts.map((p, i) => <span key={i}>{p}</span>)}</div></section>}
+      {parts.length > 1 && <section className="mk-sec"><h3 className="mk-serif">{t("market.detail.whatsInside")}</h3><div className="mk-parts">{parts.map((p, i) => <span key={i}>{p}</span>)}</div></section>}
       {entry.preview.length > 0 && (
         <section className="mk-sec">
-          <h3 className="mk-serif">Sample cards</h3>
+          <h3 className="mk-serif">{t("market.paid.sampleCards")}</h3>
           <ul className="mk-samples">
             {entry.preview.map((p: any, i: number) => (
               <li key={i}>
@@ -285,7 +290,7 @@ export function PaidDetail({ entry, signedIn, menu, notice, onBack, onChanged }:
         </section>
       )}
       <Comments k={sKey} signedIn={signedIn} onCount={(d) => stats && setStats({ ...stats, comments: Math.max(0, stats.comments + d) })} />
-      {entry.tags.length > 0 && <div className="mk-source"><span>{entry.tags.slice(0, 6).map((t) => `#${t}`).join(" ")}</span></div>}
+      {entry.tags.length > 0 && <div className="mk-source"><span>{entry.tags.slice(0, 6).map((tag) => `#${tag}`).join(" ")}</span></div>}
     </DetailLayout>
   );
 }
@@ -319,6 +324,7 @@ export function usePaidIndex() {
 // ── Library ─────────────────────────────────────────────────────
 /** Decks the account owns, as the "Bought" section of the Market's Yours tab. */
 export function LibraryView() {
+  const { t } = useI18n();
   const [lib, setLib] = useState<LibraryItem[] | null>(null);
   const [revoked, setRevoked] = useState<RevokedItem[]>([]);
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
@@ -332,12 +338,12 @@ export function LibraryView() {
       const r = await account.library();
       setLib(r.library);
       setRevoked(r.revoked ?? []);
-      for (const name of r.changes?.removed ?? []) toast(`${name} was refunded`, { description: "Its cards left your collection. Buy it again to study it." });
+      for (const name of r.changes?.removed ?? []) toast(t("market.library.refundedToast", { name }), { description: t("market.library.refundedToastDesc") });
       setError(null);
     } catch (e) {
       setError(msg(e));
     }
-  }, []);
+  }, [t]);
   useEffect(() => void load(), [load]);
   const [confirming, setConfirming] = useState<LibraryItem | null>(null);
   const install = async (l: LibraryItem, immediateAccess = false) => {
@@ -346,18 +352,18 @@ export function LibraryView() {
     setBusy(l.listing);
     try {
       const r = await account.install(l.listing, immediateAccess);
-      toast.success(`${r.result === "updated" ? "Updated" : r.result === "unchanged" ? "Already up to date:" : "Installed"} ${l.name}`, { description: `${r.report.items.created} new, ${r.report.items.updated} updated.` });
+      toast.success(r.result === "updated" ? t("market.toast.updatedEntry", { name: l.name }) : r.result === "unchanged" ? t("market.library.alreadyUpToDate", { name: l.name }) : t("market.toast.installedEntry", { name: l.name }), { description: t("market.paid.installReport", { created: fmtNumber(r.report.items.created), updated: fmtNumber(r.report.items.updated) }) });
       await load();
     } catch (e) {
-      toast.error("Install failed", { description: msg(e) });
+      toast.error(t("market.toast.installFailed"), { description: msg(e) });
     } finally {
       setBusy(null);
     }
   };
   const head = (
     <div className="mk-lhead">
-      <span>Bought{lib && lib.length > 0 && <i>{lib.length}</i>}</span>
-      <small>Tied to your Etude account, on every device.</small>
+      <span>{t("market.library.boughtHeading")}{lib && lib.length > 0 && <i>{lib.length}</i>}</span>
+      <small>{t("market.library.boughtSub")}</small>
     </div>
   );
   let body: React.ReactNode;
@@ -365,8 +371,8 @@ export function LibraryView() {
     body = (
       <div className="mk-li">
         <div className="mk-li-thumb"><ShoppingBag className="size-5" /></div>
-        <div className="mk-li-text"><b>Sign in to see your decks</b><small>Purchased decks are tied to your Etude account.</small></div>
-        <button className="mk-get" onClick={() => navigate("/settings#account")}>Sign in</button>
+        <div className="mk-li-text"><b>{t("market.library.signInTitle")}</b><small>{t("market.library.signInDesc")}</small></div>
+        <button className="mk-get" onClick={() => navigate("/settings#account")}>{t("market.action.signIn")}</button>
       </div>
     );
   else if (error) body = <div className="px-3 py-3 text-sm text-destructive">{error}</div>;
@@ -374,7 +380,7 @@ export function LibraryView() {
   else if (!lib.length && !revoked.length)
     body = (
       <div className="px-3 py-3 text-sm text-muted-foreground" data-library-empty>
-        {canShowPurchases() ? "Decks you buy appear here, on every device signed in to your account." : "Decks on your Etude account appear here."}
+        {canShowPurchases() ? t("market.library.emptyWeb") : t("market.library.emptyNative")}
       </div>
     );
   else
@@ -385,17 +391,17 @@ export function LibraryView() {
           <b>{l.name}</b>
           <small>
             v{l.version}
-            {l.installed === "update" && <em> · update from v{l.installedVersion}</em>}
+            {l.installed === "update" && <em> · {t("market.library.updateFromVersion", { version: l.installedVersion })}</em>}
             {l.installed === "update" && l.changelog && <span> · {l.changelog}</span>}
             {l.bytes ? ` · ${bytes(l.bytes)}` : ""}
           </small>
         </div>
         <div className="mk-li-acts">
-          {l.installed && <button className="mk-get ghost" onClick={() => navigate("/")}>Open</button>}
+          {l.installed && <button className="mk-get ghost" onClick={() => navigate("/")}>{t("market.action.open")}</button>}
           {l.installed !== "installed" && (
             <button className="mk-get" disabled={busy === l.listing} onClick={() => void install(l)} data-install={l.slug}>
               {busy === l.listing ? <Loader2 className="size-4 animate-spin" /> : l.installed === "update" ? <RefreshCw className="size-3.5" /> : <Download className="size-3.5" />}
-              {l.installed === "update" ? "Update" : "Install"}
+              {l.installed === "update" ? t("market.action.update") : t("market.action.install")}
             </button>
           )}
         </div>
@@ -406,7 +412,7 @@ export function LibraryView() {
         <div className="mk-li-thumb">{r.cover ? <img src={r.cover} alt="" /> : <Layers className="size-5" />}</div>
         <div className="mk-li-text">
           <b>{r.name}</b>
-          <small>{r.reason === "disputed" ? "Payment disputed" : "Refunded"} · buy it again to study it</small>
+          <small>{r.reason === "disputed" ? t("market.library.disputed") : t("market.library.refunded")}</small>
         </div>
       </div>
     ))];
@@ -420,16 +426,17 @@ export function LibraryView() {
 }
 
 // ── Selling ─────────────────────────────────────────────────────
-const STATUS: Record<Listing["status"], { label: string; cls: string }> = {
-  draft: { label: "Draft", cls: "bg-muted text-muted-foreground" },
-  review: { label: "In review", cls: "bg-warning/15 text-warning" },
-  live: { label: "On sale", cls: "bg-success/12 text-success" },
-  rejected: { label: "Changes needed", cls: "bg-destructive/12 text-destructive" },
-  hidden: { label: "Hidden", cls: "bg-muted text-muted-foreground" },
+const STATUS: Record<Listing["status"], { key: string; cls: string }> = {
+  draft: { key: "market.selling.status.draft", cls: "bg-muted text-muted-foreground" },
+  review: { key: "market.selling.status.review", cls: "bg-warning/15 text-warning" },
+  live: { key: "market.selling.status.live", cls: "bg-success/12 text-success" },
+  rejected: { key: "market.selling.status.rejected", cls: "bg-destructive/12 text-destructive" },
+  hidden: { key: "market.selling.status.hidden", cls: "bg-muted text-muted-foreground" },
 };
-const COUNTRIES = [["US", "United States"], ["CA", "Canada"], ["GB", "United Kingdom"], ["IE", "Ireland"], ["DE", "Germany"], ["FR", "France"], ["NL", "Netherlands"], ["ES", "Spain"], ["IT", "Italy"], ["PT", "Portugal"], ["SE", "Sweden"], ["CH", "Switzerland"], ["NO", "Norway"]];
+const COUNTRIES = ["US", "CA", "GB", "IE", "DE", "FR", "NL", "ES", "IT", "PT", "SE", "CH", "NO"] as const;
 
 export function SellingView() {
+  const { t } = useI18n();
   const [state, setState] = useState<{ signedIn: boolean; admin: boolean; creator: Creator | null; listings: Listing[]; sales: Sales | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [country, setCountry] = useState("US");
@@ -446,7 +453,7 @@ export function SellingView() {
       const { creator } = await account.creator();
       const [listings, sales] = creator ? await Promise.all([account.listings().then((r) => r.listings), account.sales()]) : [[], null];
       setState({ signedIn: true, admin: st.me.admin, creator, listings, sales });
-      if (creator?.setupRequired && COUNTRIES.some(([k]) => k === creator.country)) setCountry(creator.country);
+      if (creator?.setupRequired && COUNTRIES.some((k) => k === creator.country)) setCountry(creator.country);
       setError(null);
     } catch (e) {
       setError(msg(e));
@@ -460,7 +467,7 @@ export function SellingView() {
       if (done) toast.success(done);
       await load();
     } catch (e) {
-      toast.error(needsTwoFactor(e) ? "Turn on two-step sign-in to sell" : "That didn't work", { description: msg(e), ...(needsTwoFactor(e) ? { action: { label: "Open Settings", onClick: openAccountSettings } } : {}) });
+      toast.error(needsTwoFactor(e) ? t("market.selling.twoFactorRequired") : t("market.toast.failed"), { description: msg(e), ...(needsTwoFactor(e) ? { action: { label: t("market.action.openSettings"), onClick: openAccountSettings } } : {}) });
     } finally {
       setBusy(null);
     }
@@ -470,7 +477,7 @@ export function SellingView() {
   const start = () => void act("start", async () => {
     await account.becomeCreator(country);
     await openOutsideAsync(async () => (await account.onboarding()).url);
-  }, "Finish setting up your Stripe account in the browser");
+  }, t("market.selling.finishStripeToast"));
   if (!state.signedIn) return <SellPitch busy={false} />;
   const c = state.creator;
   return (
@@ -479,18 +486,18 @@ export function SellingView() {
       {c && (
         <>
           <div className="grid gap-3 sm:grid-cols-3" data-sales>
-            <Stat label="Stripe account" value={c.setupRequired ? "Set up again" : c.chargesEnabled ? "Ready to sell" : c.detailsSubmitted ? "Under review by Stripe" : "Setup not finished"} tone={c.chargesEnabled && !c.setupRequired ? "ok" : "warn"} />
-            <Stat label="Sales" value={String(state.sales?.totals.count ?? 0)} />
-            <Stat label="Your earnings" value={money(state.sales?.totals.earnings ?? 0)} sub={state.sales?.totals.gross ? `of ${money(state.sales.totals.gross)} gross, before Stripe's fees` : "after Etude's 20%, before Stripe's fees"} />
+            <Stat label={t("market.selling.statStripeAccount")} value={c.setupRequired ? t("market.selling.stripeStatus.setupAgain") : c.chargesEnabled ? t("market.selling.stripeStatus.ready") : c.detailsSubmitted ? t("market.selling.stripeStatus.underReview") : t("market.selling.stripeStatus.incomplete")} tone={c.chargesEnabled && !c.setupRequired ? "ok" : "warn"} />
+            <Stat label={t("market.selling.statSales")} value={fmtNumber(state.sales?.totals.count ?? 0)} />
+            <Stat label={t("market.selling.statEarnings")} value={money(state.sales?.totals.earnings ?? 0)} sub={state.sales?.totals.gross ? t("market.selling.earningsGrossSub", { gross: money(state.sales.totals.gross) }) : t("market.selling.earningsEmptySub")} />
           </div>
           <div className="flex flex-wrap gap-2">
-            {!c.setupRequired && !c.chargesEnabled && <Button variant="outline" size="sm" className="phone:h-10 gap-1.5 h-8" onClick={() => void act("onb", async () => void (await openOutsideAsync(async () => (await account.onboarding()).url)))}><ExternalLink className="size-4" />Finish Stripe setup</Button>}
-            {!c.setupRequired && c.detailsSubmitted && <Button variant="outline" size="sm" className="phone:h-10 gap-1.5 h-8" onClick={() => void act("dash", async () => void (await openOutsideAsync(async () => (await account.dashboard()).url)))} data-stripe-dashboard><ExternalLink className="size-4" />Open Stripe dashboard</Button>}
-            {!c.setupRequired && <Button size="sm" className="phone:h-10 gap-1.5 h-8" onClick={() => setCreating(true)} data-new-listing><Upload className="size-4" />List a deck</Button>}
+            {!c.setupRequired && !c.chargesEnabled && <Button variant="outline" size="sm" className="phone:h-10 gap-1.5 h-8" onClick={() => void act("onb", async () => void (await openOutsideAsync(async () => (await account.onboarding()).url)))}><ExternalLink className="size-4" />{t("market.selling.finishStripeSetup")}</Button>}
+            {!c.setupRequired && c.detailsSubmitted && <Button variant="outline" size="sm" className="phone:h-10 gap-1.5 h-8" onClick={() => void act("dash", async () => void (await openOutsideAsync(async () => (await account.dashboard()).url)))} data-stripe-dashboard><ExternalLink className="size-4" />{t("market.selling.openStripeDashboard")}</Button>}
+            {!c.setupRequired && <Button size="sm" className="phone:h-10 gap-1.5 h-8" onClick={() => setCreating(true)} data-new-listing><Upload className="size-4" />{t("market.selling.listDeck")}</Button>}
           </div>
-          {!c.setupRequired && c.detailsSubmitted && <p className="-mt-3 text-xs text-muted-foreground">Sign in to the Stripe Dashboard with the Stripe login you made during setup. Refunds, disputes and payouts are managed there.</p>}
+          {!c.setupRequired && c.detailsSubmitted && <p className="-mt-3 text-xs text-muted-foreground">{t("market.selling.stripeDashboardNote")}</p>}
           {state.listings.length === 0 ? (
-            <div className="rounded-xl border px-5 py-8 text-center text-sm text-muted-foreground">No listings yet.</div>
+            <div className="rounded-xl border px-5 py-8 text-center text-sm text-muted-foreground">{t("market.selling.noListings")}</div>
           ) : (
             <ul className="flex flex-col gap-3" data-listings>
               {state.listings.map((l) => (
@@ -499,21 +506,21 @@ export function SellingView() {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       <span className="truncate text-sm font-medium">{l.name}</span>
-                      <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-medium", STATUS[l.status].cls)} data-status={l.status}>{STATUS[l.status].label}</span>
+                      <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-medium", STATUS[l.status].cls)} data-status={l.status}>{t(STATUS[l.status].key)}</span>
                     </div>
                     <div className="text-xs text-muted-foreground">
-                      {money(l.price, l.currency)} · {l.version ? `v${l.version} on sale` : "not on sale yet"}{l.pending?.length ? ` · v${l.pending.join(", v")} waiting for review` : ""}
+                      {money(l.price, l.currency)} · {l.version ? t("market.selling.versionOnSale", { version: l.version }) : t("market.selling.notOnSaleYet")}{l.pending?.length ? ` · ${t("market.selling.versionsWaitingReview", { versions: l.pending.map((v) => `v${v}`).join(", ") })}` : ""}
                     </div>
                     {/* Notes on the listing itself matter while it isn't on sale; after that, versions and page changes carry their own. */}
-                    {l.reviewNotes && l.status === "rejected" && <div className="mt-1 text-xs text-foreground/80">Reviewer: {l.reviewNotes}</div>}
+                    {l.reviewNotes && l.status === "rejected" && <div className="mt-1 text-xs text-foreground/80">{t("market.selling.reviewerNote", { notes: l.reviewNotes })}</div>}
                     <VersionNote l={l} />
-                    {l.revision && <ChangesNote l={l} busy={!!busy} onEdit={() => setEditing(l)} onWithdraw={() => void act("withdraw" + l.id, () => account.withdrawChanges(l.id), "Changes withdrawn")} />}
+                    {l.revision && <ChangesNote l={l} busy={!!busy} onEdit={() => setEditing(l)} onWithdraw={() => void act("withdraw" + l.id, () => account.withdrawChanges(l.id), t("market.selling.changesWithdrawn"))} />}
                   </div>
                   <div className="flex shrink-0 flex-wrap gap-2">
-                    {(l.status === "draft" || l.status === "rejected" || l.status === "hidden") && <Button size="sm" className="phone:h-10 h-8" disabled={!!busy} onClick={() => void act("submit" + l.id, () => account.submit(l.id), "Sent for review")} data-submit={l.slug}>Submit for review</Button>}
-                    {(l.status === "live" || l.status === "review") && <Button variant="outline" size="sm" className="phone:h-10 h-8" disabled={!!busy} onClick={() => setVersioning(l)} data-new-version={l.slug}>Upload new version</Button>}
-                    <Button variant="outline" size="sm" className="phone:h-10 h-8" disabled={!!busy} onClick={() => setEditing(l)} data-edit-listing={l.slug}>Edit page</Button>
-                    {l.status !== "hidden" && <Button variant="ghost" size="sm" className="phone:h-10 text-muted-foreground h-8" disabled={!!busy} onClick={() => void act("hide" + l.id, () => account.hide(l.id), "Taken off sale")}>Hide</Button>}
+                    {(l.status === "draft" || l.status === "rejected" || l.status === "hidden") && <Button size="sm" className="phone:h-10 h-8" disabled={!!busy} onClick={() => void act("submit" + l.id, () => account.submit(l.id), t("market.selling.sentForReview"))} data-submit={l.slug}>{t("market.selling.submitForReview")}</Button>}
+                    {(l.status === "live" || l.status === "review") && <Button variant="outline" size="sm" className="phone:h-10 h-8" disabled={!!busy} onClick={() => setVersioning(l)} data-new-version={l.slug}>{t("market.selling.uploadNewVersion")}</Button>}
+                    <Button variant="outline" size="sm" className="phone:h-10 h-8" disabled={!!busy} onClick={() => setEditing(l)} data-edit-listing={l.slug}>{t("market.selling.editPage")}</Button>
+                    {l.status !== "hidden" && <Button variant="ghost" size="sm" className="phone:h-10 text-muted-foreground h-8" disabled={!!busy} onClick={() => void act("hide" + l.id, () => account.hide(l.id), t("market.selling.takenOffSale"))}>{t("market.selling.hide")}</Button>}
                   </div>
                 </li>
               ))}
@@ -522,11 +529,11 @@ export function SellingView() {
           {state.sales && state.sales.sales.length > 0 && (
             <div className="overflow-hidden rounded-xl border">
               <table className="w-full text-sm">
-                <thead className="bg-muted/40 text-xs text-muted-foreground"><tr><th className="px-3 py-2 text-left font-medium">Date</th><th className="px-3 py-2 text-left font-medium">Deck</th><th className="px-3 py-2 text-right font-medium">Price</th><th className="px-3 py-2 text-right font-medium" title="After Etude's 20%, before Stripe's processing fee">Yours</th></tr></thead>
+                <thead className="bg-muted/40 text-xs text-muted-foreground"><tr><th className="px-3 py-2 text-left font-medium">{t("market.selling.colDate")}</th><th className="px-3 py-2 text-left font-medium">{t("market.kind.deck")}</th><th className="px-3 py-2 text-right font-medium">{t("market.selling.colPrice")}</th><th className="px-3 py-2 text-right font-medium" title={t("market.selling.yoursColTitle")}>{t("market.selling.colYours")}</th></tr></thead>
                 <tbody>
                   {state.sales.sales.map((s) => (
                     <tr key={s.order} className="border-t">
-                      <td className="px-3 py-2 text-muted-foreground">{new Date(s.at).toLocaleDateString()}</td>
+                      <td className="px-3 py-2 text-muted-foreground">{fmtDate(s.at)}</td>
                       <td className="max-w-40 truncate px-3 py-2">{state.listings.find((l) => l.id === s.listing)?.name ?? s.listing}</td>
                       <td className="px-3 py-2 text-right tabular-nums">{money(s.amount, s.currency)}</td>
                       <td className="px-3 py-2 text-right tabular-nums">{money(s.earnings, s.currency)}</td>
@@ -534,7 +541,7 @@ export function SellingView() {
                   ))}
                 </tbody>
               </table>
-              <div className="border-t px-3 py-2 text-xs text-muted-foreground">Yours: after Etude's 20%, before Stripe's processing fee.</div>
+              <div className="border-t px-3 py-2 text-xs text-muted-foreground">{t("market.selling.yoursFootnote")}</div>
             </div>
           )}
         </>
@@ -547,7 +554,15 @@ export function SellingView() {
   );
 }
 
-const FIELD: Record<string, string> = { name: "name", description: "description", tags: "tags", preview: "preview cards", price: "price", cover: "cover" };
+const FIELD_KEY: Record<string, string> = {
+  name: "market.selling.field.name",
+  description: "market.selling.field.description",
+  tags: "market.selling.field.tags",
+  preview: "market.selling.field.preview",
+  price: "market.selling.field.price",
+  cover: "market.selling.field.cover",
+};
+const fieldLabel = (k: string) => (FIELD_KEY[k] ? t(FIELD_KEY[k]) : k);
 const coverHash = (url: string | null | undefined) => url?.match(/[0-9a-f]{64}$/)?.[0] ?? null;
 
 /** A cover that isn't public yet (waiting for review): fetched with the account's token through the app's server. */
@@ -574,44 +589,47 @@ function PrivateCover({ url, className }: { url: string | null; className?: stri
 
 /** The newest pack version, when it was turned down: the reviewer's notes. */
 function VersionNote({ l }: { l: Listing }) {
+  const { t } = useI18n();
   const last = l.versions?.at(-1);
   if (!last || last.status !== "rejected" || !last.reviewNotes) return null;
-  return <div className="mt-1 text-xs text-destructive" data-version-rejected={last.version}>v{last.version} wasn't approved: <span className="text-foreground/80">{last.reviewNotes}</span></div>;
+  return <div className="mt-1 text-xs text-destructive" data-version-rejected={last.version}>{withSlot(t("market.selling.versionNotApproved", { version: last.version, notes: "\0" }), <span className="text-foreground/80">{last.reviewNotes}</span>)}</div>;
 }
 
 /** Page changes waiting for review, or the last ones turned down, under a listing. */
 function ChangesNote({ l, busy, onEdit, onWithdraw }: { l: Listing; busy: boolean; onEdit(): void; onWithdraw(): void }) {
+  const { t } = useI18n();
   const r = l.revision!;
-  const what = r.changed.map((k) => FIELD[k] ?? k).join(", ");
+  const what = r.changed.map(fieldLabel).join(", ");
   const detail = r.changed.includes("price") ? ` (${money(l.price, l.currency)} → ${money(r.price, l.currency)})` : "";
   if (r.status === "pending")
     return (
       <div className="mt-2 flex flex-col gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs sm:flex-row sm:items-center" data-changes-pending>
         {r.changed.includes("cover") && <PrivateCover url={r.cover} className="h-10 w-16 shrink-0" />}
         <div className="min-w-0 flex-1">
-          <div className="font-medium text-warning">Changes waiting for review</div>
-          <div className="text-foreground/80">New {what}{detail}. Buyers still see the approved page until the Etude team approves this.</div>
+          <div className="font-medium text-warning">{t("market.selling.changesPendingTitle")}</div>
+          <div className="text-foreground/80">{t("market.selling.changesPendingBody", { fields: `${what}${detail}` })}</div>
         </div>
         <div className="flex shrink-0 gap-1.5">
-          <Button variant="outline" size="sm" className="h-7 phone:h-9" disabled={busy} onClick={onEdit}>Edit</Button>
-          <Button variant="ghost" size="sm" className="h-7 phone:h-9 text-muted-foreground" disabled={busy} onClick={onWithdraw}>Withdraw</Button>
+          <Button variant="outline" size="sm" className="h-7 phone:h-9" disabled={busy} onClick={onEdit}>{t("market.action.edit")}</Button>
+          <Button variant="ghost" size="sm" className="h-7 phone:h-9 text-muted-foreground" disabled={busy} onClick={onWithdraw}>{t("market.selling.withdraw")}</Button>
         </div>
       </div>
     );
   return (
     <div className="mt-2 flex flex-col gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs sm:flex-row sm:items-center" data-changes-rejected>
       <div className="min-w-0 flex-1">
-        <div className="font-medium text-destructive">Your changes to the {what} weren't approved</div>
-        <div className="text-foreground/80">Reviewer: {r.reviewNotes}</div>
-        <div className="text-muted-foreground">Buyers see the approved page, as before.</div>
+        <div className="font-medium text-destructive">{t("market.selling.changesRejectedTitle", { fields: what })}</div>
+        <div className="text-foreground/80">{t("market.selling.reviewerNote", { notes: r.reviewNotes })}</div>
+        <div className="text-muted-foreground">{t("market.selling.buyersSeeApproved")}</div>
       </div>
-      <Button variant="outline" size="sm" className="h-7 phone:h-9 shrink-0" disabled={busy} onClick={onEdit}>Edit again</Button>
+      <Button variant="outline" size="sm" className="h-7 phone:h-9 shrink-0" disabled={busy} onClick={onEdit}>{t("market.selling.editAgain")}</Button>
     </div>
   );
 }
 
 /** Edit the Market page. After a listing has been on sale, the edit goes to review and buyers keep the approved page. */
 function EditListingDialog({ listing, onClose, onDone }: { listing: Listing; onClose(): void; onDone(): void }) {
+  const { t } = useI18n();
   // The form starts from the changes waiting or turned down; what's sent is compared with what the server builds on:
   // the pending revision when there is one, otherwise the approved page (so a re-edit after a rejection resends them).
   const base = listing.revision ?? listing;
@@ -625,7 +643,7 @@ function EditListingDialog({ listing, onClose, onDone }: { listing: Listing; onC
   const [error, setError] = useState<string | null>(null);
   const reviewed = !!listing.liveAt;
   const cents = Math.round(Number(price) * 100);
-  const tagList = tags.split(",").map((t) => t.trim()).filter(Boolean);
+  const tagList = tags.split(",").map((tag) => tag.trim()).filter(Boolean);
   const patch: { name?: string; description?: string; tags?: string[]; price?: number } = {};
   if (name.trim() !== server.name) patch.name = name.trim();
   if (description !== server.description) patch.description = description;
@@ -640,7 +658,7 @@ function EditListingDialog({ listing, onClose, onDone }: { listing: Listing; onC
     input.onchange = async () => {
       const f = input.files?.[0];
       if (!f) return;
-      if (f.size > 600 * 1024) return setError("The cover must be 600 KB or less.");
+      if (f.size > 600 * 1024) return setError(t("market.selling.coverTooLarge"));
       const buf = new Uint8Array(await f.arrayBuffer());
       let s = "";
       for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode(...buf.subarray(i, i + 0x8000));
@@ -654,7 +672,7 @@ function EditListingDialog({ listing, onClose, onDone }: { listing: Listing; onC
     try {
       if (Object.keys(patch).length) await account.updateListing(listing.id, patch);
       if (cover) await account.setCover(listing.id, { type: cover.type, data: cover.data });
-      toast.success(reviewed ? "Changes sent for review" : "Listing updated", reviewed ? { description: "Buyers see the approved page until the Etude team approves them." } : undefined);
+      toast.success(reviewed ? t("market.selling.changesSentForReview") : t("market.selling.listingUpdated"), reviewed ? { description: t("market.selling.changesSentDesc") } : undefined);
       onDone();
     } catch (e) {
       setError(msg(e));
@@ -666,35 +684,35 @@ function EditListingDialog({ listing, onClose, onDone }: { listing: Listing; onC
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-lg" data-edit-dialog>
         <DialogHeader>
-          <DialogTitle>Edit {listing.name}</DialogTitle>
+          <DialogTitle>{t("market.selling.editTitle", { name: listing.name })}</DialogTitle>
           <DialogDescription>
             {reviewed
-              ? "Every change to a deck on the Market is checked by the Etude team first. Until it's approved, buyers see the page as it is now."
-              : "This listing hasn't been on sale yet, so changes apply right away. It's reviewed when you submit it."}
+              ? t("market.selling.editDescReviewed")
+              : t("market.selling.editDescDraft")}
           </DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-4">
-          {listing.revision?.status === "pending" && <div className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-foreground/80">You're editing the changes already waiting for review. Buyers still see {money(listing.price, listing.currency)} and the current page.</div>}
-          {listing.revision?.status === "rejected" && <div className="rounded-lg border border-destructive/40 px-3 py-2 text-xs text-foreground/80">Reviewer: {listing.revision.reviewNotes}</div>}
-          <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">Name<Input className="h-10" value={name} onChange={(e) => setName(e.target.value)} data-edit-name /></label>
-          <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">Description<Textarea rows={4} value={description} onChange={(e) => setDescription(e.target.value)} data-edit-description /></label>
-          <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">Tags<Input className="h-10" value={tags} onChange={(e) => setTags(e.target.value)} placeholder="e.g. medicine, pharmacology" /></label>
+          {listing.revision?.status === "pending" && <div className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-foreground/80">{t("market.selling.editingPendingBanner", { price: money(listing.price, listing.currency) })}</div>}
+          {listing.revision?.status === "rejected" && <div className="rounded-lg border border-destructive/40 px-3 py-2 text-xs text-foreground/80">{t("market.selling.reviewerNote", { notes: listing.revision.reviewNotes })}</div>}
+          <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">{t("market.form.name")}<Input className="h-10" value={name} onChange={(e) => setName(e.target.value)} data-edit-name /></label>
+          <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">{t("market.form.description")}<Textarea rows={4} value={description} onChange={(e) => setDescription(e.target.value)} data-edit-description /></label>
+          <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">{t("market.form.tags")}<Input className="h-10" value={tags} onChange={(e) => setTags(e.target.value)} placeholder={t("market.selling.tagsPlaceholder")} /></label>
           <div className="flex flex-wrap items-end gap-3">
             <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">
-              Price (US$)
+              {t("market.selling.priceLabel")}
               <Input className="h-10 w-32 tabular-nums" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} data-edit-price />
             </label>
-            <div className="pb-2.5 text-xs text-muted-foreground">{Number.isFinite(cents) && cents >= 500 ? <>You keep {money(cents - Math.round(cents * 0.2))} per sale, less Stripe's fee</> : "At least US$5"}</div>
+            <div className="pb-2.5 text-xs text-muted-foreground">{Number.isFinite(cents) && cents >= 500 ? t("market.selling.youKeep", { amount: money(cents - Math.round(cents * 0.2)) }) : t("market.selling.minPrice")}</div>
           </div>
           <div className="flex items-center gap-3">
-            <Button type="button" variant="outline" size="sm" className="phone:h-10 h-8" onClick={pick}>New cover</Button>
-            <span className="truncate text-xs text-muted-foreground">{cover ? cover.name : "16:10 image, webp, png or jpg"}</span>
+            <Button type="button" variant="outline" size="sm" className="phone:h-10 h-8" onClick={pick}>{t("market.selling.newCover")}</Button>
+            <span className="truncate text-xs text-muted-foreground">{cover ? cover.name : t("market.selling.coverHint")}</span>
           </div>
           {error && <div className="rounded-lg border border-destructive/40 px-3 py-2 text-sm text-destructive">{error}</div>}
         </div>
         <DialogFooter>
-          <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button disabled={!ok || busy} onClick={() => void save()} data-save-listing>{busy && <Loader2 className="size-4 animate-spin" />}{reviewed ? "Send for review" : "Save"}</Button>
+          <Button variant="ghost" onClick={onClose}>{t("market.action.cancel")}</Button>
+          <Button disabled={!ok || busy} onClick={() => void save()} data-save-listing>{busy && <Loader2 className="size-4 animate-spin" />}{reviewed ? t("market.selling.sendForReview") : t("market.action.save")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -712,6 +730,7 @@ function Stat({ label, value, sub, tone }: { label: string; value: string; sub?:
 }
 
 function NewListingDialog({ onClose, onCreated }: { onClose(): void; onCreated(): void }) {
+  const { t } = useI18n();
   const decks = useDeckNames();
   const [deck, setDeck] = useState("");
   const [name, setName] = useState("");
@@ -729,7 +748,7 @@ function NewListingDialog({ onClose, onCreated }: { onClose(): void; onCreated()
     input.onchange = async () => {
       const f = input.files?.[0];
       if (!f) return;
-      if (f.size > 600 * 1024) return setError("The cover must be 600 KB or less.");
+      if (f.size > 600 * 1024) return setError(t("market.selling.coverTooLarge"));
       const buf = new Uint8Array(await f.arrayBuffer());
       let s = "";
       for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode(...buf.subarray(i, i + 0x8000));
@@ -742,7 +761,7 @@ function NewListingDialog({ onClose, onCreated }: { onClose(): void; onCreated()
     setError(null);
     try {
       await account.createListing({ deck, name: name.trim() || undefined, description, price: cents, cover: cover ? { type: cover.type, data: cover.data } : undefined });
-      toast.success("Listing created", { description: "Submit it for review when you're ready." });
+      toast.success(t("market.selling.listingCreated"), { description: t("market.selling.listingCreatedDesc") });
       onCreated();
     } catch (e) {
       setError(msg(e));
@@ -754,35 +773,35 @@ function NewListingDialog({ onClose, onCreated }: { onClose(): void; onCreated()
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>List a deck</DialogTitle>
-          <DialogDescription>Etude exports the deck as it is now. Buyers get later versions you upload, after review.</DialogDescription>
+          <DialogTitle>{t("market.selling.listDeck")}</DialogTitle>
+          <DialogDescription>{t("market.selling.newListingDesc")}</DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-4">
           <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">
-            Deck
+            {t("market.kind.deck")}
             <Select value={deck} onValueChange={(v) => (setDeck(v), name || setName(v))}>
-              <SelectTrigger className="h-10" data-deck-select><SelectValue placeholder="Choose a deck" /></SelectTrigger>
+              <SelectTrigger className="h-10" data-deck-select><SelectValue placeholder={t("market.selling.chooseDeck")} /></SelectTrigger>
               <SelectContent>{decks.map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}</SelectContent>
             </Select>
           </label>
-          <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">Name<Input className="h-10" value={name} onChange={(e) => setName(e.target.value)} /></label>
-          <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">Description<Textarea rows={4} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What's in it, who it's for, where the material comes from." /></label>
+          <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">{t("market.form.name")}<Input className="h-10" value={name} onChange={(e) => setName(e.target.value)} /></label>
+          <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">{t("market.form.description")}<Textarea rows={4} value={description} onChange={(e) => setDescription(e.target.value)} placeholder={t("market.selling.descriptionPlaceholder")} /></label>
           <div className="flex flex-wrap items-end gap-3">
             <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">
-              Price (US$)
+              {t("market.selling.priceLabel")}
               <Input className="h-10 w-32 tabular-nums" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} data-price-input />
             </label>
-            <div className="pb-2.5 text-xs text-muted-foreground">{ok ? <>You keep {money(cents - Math.round(cents * 0.2))} per sale, less Stripe's fee</> : "At least US$5"}</div>
+            <div className="pb-2.5 text-xs text-muted-foreground">{ok ? t("market.selling.youKeep", { amount: money(cents - Math.round(cents * 0.2)) }) : t("market.selling.minPrice")}</div>
           </div>
           <div className="flex items-center gap-3">
-            <Button type="button" variant="outline" size="sm" className="phone:h-10 h-8" onClick={pick}>{cover ? "Change cover" : "Add a cover"}</Button>
-            <span className="truncate text-xs text-muted-foreground">{cover ? cover.name : "16:10 image, webp, png or jpg"}</span>
+            <Button type="button" variant="outline" size="sm" className="phone:h-10 h-8" onClick={pick}>{cover ? t("market.selling.changeCover") : t("market.selling.addCover")}</Button>
+            <span className="truncate text-xs text-muted-foreground">{cover ? cover.name : t("market.selling.coverHint")}</span>
           </div>
           {error && <div className="rounded-lg border border-destructive/40 px-3 py-2 text-sm text-destructive">{error}</div>}
         </div>
         <DialogFooter>
-          <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button disabled={!ok || busy} onClick={() => void submit()} data-create-listing>{busy && <Loader2 className="size-4 animate-spin" />}Create listing</Button>
+          <Button variant="ghost" onClick={onClose}>{t("market.action.cancel")}</Button>
+          <Button disabled={!ok || busy} onClick={() => void submit()} data-create-listing>{busy && <Loader2 className="size-4 animate-spin" />}{t("market.selling.createListing")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -798,6 +817,7 @@ function useDeckNames() {
 }
 
 function NewVersionDialog({ listing, onClose, onDone }: { listing: Listing; onClose(): void; onDone(): void }) {
+  const { t } = useI18n();
   const decks = useDeckNames();
   const [deck, setDeck] = useState("");
   const [changelog, setChangelog] = useState("");
@@ -810,35 +830,35 @@ function NewVersionDialog({ listing, onClose, onDone }: { listing: Listing; onCl
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>New version of {listing.name}</DialogTitle>
-          <DialogDescription>The deck is exported again as it is now. Buyers get it after review; the current version stays on sale meanwhile.</DialogDescription>
+          <DialogTitle>{t("market.selling.newVersionTitle", { name: listing.name })}</DialogTitle>
+          <DialogDescription>{t("market.selling.newVersionDesc")}</DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-4">
           <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">
-            Deck
+            {t("market.kind.deck")}
             <Select value={deck} onValueChange={setDeck}>
-              <SelectTrigger className="h-10"><SelectValue placeholder="Choose a deck" /></SelectTrigger>
+              <SelectTrigger className="h-10"><SelectValue placeholder={t("market.selling.chooseDeck")} /></SelectTrigger>
               <SelectContent>{decks.map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}</SelectContent>
             </Select>
           </label>
-          <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">What changed<Textarea rows={3} value={changelog} onChange={(e) => setChangelog(e.target.value)} placeholder="Shown to buyers with the update." data-changelog /></label>
+          <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">{t("market.selling.whatChangedLabel")}<Textarea rows={3} value={changelog} onChange={(e) => setChangelog(e.target.value)} placeholder={t("market.selling.whatChangedPlaceholder")} data-changelog /></label>
           {error && <div className="rounded-lg border border-destructive/40 px-3 py-2 text-sm text-destructive">{error}</div>}
         </div>
         <DialogFooter>
-          <Button variant="ghost" onClick={onClose}>Cancel</Button>
+          <Button variant="ghost" onClick={onClose}>{t("market.action.cancel")}</Button>
           <Button disabled={!deck || busy} data-upload-version onClick={async () => {
             setBusy(true);
             setError(null);
             try {
               await account.newVersion(listing.id, { deck, changelog });
-              toast.success("New version sent for review");
+              toast.success(t("market.selling.newVersionSent"));
               onDone();
             } catch (e) {
               setError(msg(e));
             } finally {
               setBusy(false);
             }
-          }}>{busy && <Loader2 className="size-4 animate-spin" />}Upload</Button>
+          }}>{busy && <Loader2 className="size-4 animate-spin" />}{t("market.selling.upload")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -851,25 +871,26 @@ function NewVersionDialog({ listing, onClose, onDone }: { listing: Listing; onCl
  * is waiting and opens it there; `etude account review` gives the same queue.
  */
 function ReviewQueue({ server }: { server: string }) {
+  const { t } = useI18n();
   const [queue, setQueue] = useState<any[] | null>(null);
   const load = useCallback(() => account.review().then((r) => setQueue(r.queue)).catch(() => setQueue([])), []);
   useEffect(() => void load(), [load]);
   const open = (path: string) => openOutside(`${server.replace(/\/$/, "")}/account/admin/review${path}`);
-  const what = (l: any) => [l.review?.submission ? (l.review.submission.firstReview ? "new deck" : "resubmitted") : null, ...(l.review?.versions ?? []).map((v: any) => `pack v${v.version}`), l.review?.revision ? `page: ${l.review.revision.changed.map((k: string) => FIELD[k] ?? k).join(", ")}` : null].filter(Boolean).join(" · ");
+  const what = (l: any) => [l.review?.submission ? (l.review.submission.firstReview ? t("market.review.newDeck") : t("market.review.resubmitted")) : null, ...(l.review?.versions ?? []).map((v: any) => t("market.review.packVersion", { version: v.version })), l.review?.revision ? t("market.review.pageFields", { fields: l.review.revision.changed.map(fieldLabel).join(", ") }) : null].filter(Boolean).join(" · ");
   return (
     <section className="rounded-xl border p-4" data-review>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-base font-semibold">Review queue <span className="text-sm font-normal text-muted-foreground">{queue?.length ?? 0}</span></h3>
-        <Button variant="outline" size="sm" className="phone:h-10 gap-1.5 h-8" onClick={() => open("")}><ExternalLink className="size-4" />Open review screen</Button>
+        <h3 className="text-base font-semibold">{t("market.review.title")} <span className="text-sm font-normal text-muted-foreground">{queue?.length ?? 0}</span></h3>
+        <Button variant="outline" size="sm" className="phone:h-10 gap-1.5 h-8" onClick={() => open("")}><ExternalLink className="size-4" />{t("market.review.openScreen")}</Button>
       </div>
-      <p className="mt-1 text-xs text-muted-foreground">New decks, new versions and page changes all wait here. The review screen shows the before and after, the automatic flags and the card-type code that changed.</p>
-      {!queue ? <Skeleton className="mt-3 h-16" /> : queue.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">Nothing waiting.</p> : (
+      <p className="mt-1 text-xs text-muted-foreground">{t("market.review.description")}</p>
+      {!queue ? <Skeleton className="mt-3 h-16" /> : queue.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">{t("market.review.empty")}</p> : (
         <ul className="mt-3 flex flex-col gap-2">
           {queue.map((l) => (
             <li key={l.id} className="flex flex-wrap items-center gap-2 rounded-lg border p-3 text-sm" data-review-item={l.slug}>
               <span className="font-medium">{l.name}</span>
               <span className="min-w-0 flex-1 text-xs text-muted-foreground">{what(l)}</span>
-              <Button size="sm" className="h-7 phone:h-9" onClick={() => open(`/${encodeURIComponent(l.id)}`)}>Review</Button>
+              <Button size="sm" className="h-7 phone:h-9" onClick={() => open(`/${encodeURIComponent(l.id)}`)}>{t("market.review.action")}</Button>
             </li>
           ))}
         </ul>
@@ -884,34 +905,35 @@ function ReviewQueue({ server }: { server: string }) {
  * are first. "Somewhere else" explains why and doesn't open checkout.
  */
 function BuyerRegionDialog({ name, countries, onClose, onContinue }: { name: string; countries: string[]; onClose(): void; onContinue(): void }) {
+  const { t, locale } = useI18n();
   const [where, setWhere] = useState("");
   const outside = where === "other";
-  const label = (c: string) => countryName(c).replace(/^the /, "");
+  const label = (c: string) => countryName(c, locale).replace(/^the /, "");
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-md" data-region-dialog>
         <DialogHeader>
-          <DialogTitle>Buy {name}</DialogTitle>
-          <DialogDescription>This deck is sold by its creator only to buyers with a billing address in {countryList(countries, "or")}.</DialogDescription>
+          <DialogTitle>{t("market.paid.regionTitle", { name })}</DialogTitle>
+          <DialogDescription>{t("market.paid.regionDesc", { countries: countryList(countries, "or", locale) })}</DialogDescription>
         </DialogHeader>
         <label className="grid gap-1.5 text-sm">
-          <span>Where is your card's billing address?</span>
+          <span>{t("market.paid.regionPrompt")}</span>
           <Select value={where} onValueChange={setWhere}>
-            <SelectTrigger data-region-select><SelectValue placeholder="Choose a country" /></SelectTrigger>
+            <SelectTrigger data-region-select><SelectValue placeholder={t("market.paid.regionPlaceholder")} /></SelectTrigger>
             <SelectContent>
               {countries.map((c) => <SelectItem key={c} value={c}>{label(c)}</SelectItem>)}
-              <SelectItem value="other">Somewhere else</SelectItem>
+              <SelectItem value="other">{t("market.paid.regionOther")}</SelectItem>
             </SelectContent>
           </Select>
         </label>
         {outside && (
           <p className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm" data-region-outside>
-            This deck can't be sold to you yet. A payment from outside {countryList(countries)} is refunded automatically and you don't get the deck, and your bank may keep its fees for a foreign or currency-converted payment.
+            {t("market.paid.regionOutside", { countries: countryList(countries, "and", locale) })}
           </p>
         )}
         <DialogFooter>
-          <Button variant="ghost" onClick={onClose}>{outside ? "Close" : "Cancel"}</Button>
-          <Button disabled={!where || outside} onClick={onContinue} data-region-continue><ExternalLink className="size-4" />Continue to checkout</Button>
+          <Button variant="ghost" onClick={onClose}>{outside ? t("market.paid.regionClose") : t("market.paid.regionCancel")}</Button>
+          <Button disabled={!where || outside} onClick={onContinue} data-region-continue><ExternalLink className="size-4" />{t("market.paid.regionContinue")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -924,27 +946,28 @@ function BuyerRegionDialog({ name, countries, onClose, onContinue }: { name: str
  * server (marketRules.immediateAccess), with a built-in copy as the fallback. The server won't hand out the deck before.
  */
 function DeliveryConfirmDialog({ name, onClose, onConfirm }: { name: string; onClose(): void; onConfirm(): void }) {
+  const { t } = useI18n();
   const [ok, setOk] = useState(false);
   const [text, setText] = useState(IMMEDIATE_ACCESS_TEXT);
   useEffect(() => {
     let live = true;
-    account.status().then((st) => { const t = st.offering?.marketRules?.immediateAccess?.text; if (live && t) setText(t); }).catch(() => {});
+    account.status().then((st) => { const copy = st.offering?.marketRules?.immediateAccess?.text; if (live && copy) setText(copy); }).catch(() => {});
     return () => { live = false; };
   }, []);
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-md" data-delivery-dialog>
         <DialogHeader>
-          <DialogTitle>Download {name}</DialogTitle>
-          <DialogDescription>Until you download it, you can still cancel this purchase where the law gives you that right. We email you a copy of this confirmation.</DialogDescription>
+          <DialogTitle>{t("market.delivery.title", { name })}</DialogTitle>
+          <DialogDescription>{t("market.delivery.description")}</DialogDescription>
         </DialogHeader>
         <label className="flex cursor-pointer items-start gap-2.5 text-sm" data-immediate-access>
           <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-current" checked={ok} onChange={(e) => setOk(e.target.checked)} />
           <span>{text}</span>
         </label>
         <DialogFooter>
-          <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button disabled={!ok} onClick={onConfirm} data-confirm-delivery><Download className="size-4" />Download</Button>
+          <Button variant="ghost" onClick={onClose}>{t("market.action.cancel")}</Button>
+          <Button disabled={!ok} onClick={onConfirm} data-confirm-delivery><Download className="size-4" />{t("market.delivery.download")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

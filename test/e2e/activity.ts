@@ -50,7 +50,7 @@ for (let i = 0; i < 100; i++) { if (await fetch(base + "/api/notes").then((r) =>
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM ?? "/usr/sbin/chromium" });
 let failed = false;
 try {
-  const ctx = await browser.newContext({ viewport: { width: 1500, height: 950 }, colorScheme: "dark" });
+  const ctx = await browser.newContext({ viewport: { width: 1500, height: 950 }, colorScheme: "dark" , locale: "en-US"});
   // Automated browsers record nothing unless a test says so.
   await ctx.addInitScript(() => localStorage.setItem("etude.activity.test", "1"));
   const page = await ctx.newPage();

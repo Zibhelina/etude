@@ -19,7 +19,8 @@ const W = () => canvas.clientWidth || lastW, H = () => canvas.clientHeight || la
 const hint = etude.$(".pad-hint");
 if (bg === "blank") etude.$(".pad").classList.add("blank");
 
-etude.$(".swatches").innerHTML = COLORS.map((c, i) => `<button type="button" class="swatch ${i ? "" : "is-on"}" data-color="${c}" style="--c:${c}" title="Color" aria-label="Color"></button>`).join("");
+const colorLabel = etude.escape(etude.t("card.draw.color", "Color"));
+etude.$(".swatches").innerHTML = COLORS.map((c, i) => `<button type="button" class="swatch ${i ? "" : "is-on"}" data-color="${c}" style="--c:${c}" title="${colorLabel}" aria-label="${colorLabel}" data-i18n-title="card.draw.color" data-i18n-aria-label="card.draw.color"></button>`).join("");
 
 function fit() {
   const dpr = window.devicePixelRatio || 1;
@@ -291,6 +292,6 @@ etude.onResult(({ answer, key }) => {
   if (g) etude.$(".dr-pair")?.classList.add("square");
   if (!strokes.length && Array.isArray(answer?.paths)) fromPaths(answer.paths, 400, 400);
   const src = strokes.length ? snapshot(!!g) : answer?.image ?? null;
-  if (src) mine.innerHTML = `<img alt="Your drawing" src="${src}"${strokes.length ? "" : ' class="exported"'}>`;
-  else mine.innerHTML = `<span class="dr-empty">Nothing drawn</span>`;
+  if (src) mine.innerHTML = `<img alt="${etude.escape(etude.t("card.draw.yourDrawingAlt", "Your drawing"))}" data-i18n-alt="card.draw.yourDrawingAlt" data-i18n-alt-fallback="Your drawing" src="${src}"${strokes.length ? "" : ' class="exported"'}>`;
+  else mine.innerHTML = `<span class="dr-empty" data-i18n="card.draw.nothingDrawn">${etude.escape(etude.t("card.draw.nothingDrawn", "Nothing drawn"))}</span>`;
 });

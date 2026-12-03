@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { api, type DeckNode } from "@/lib/api";
+import { t, useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export const parentOf = (name: string) => name.split("::").slice(0, -1).join("::");
@@ -36,7 +37,7 @@ export async function moveDeck(decks: DeckNode[], name: string, parent: string, 
     const d = await api.moveDeck(name, parent, index);
     after(d.name);
     const undo = {
-      label: "Undo",
+      label: t("decks.common.undo"),
       onClick: async () => {
         try {
           const back = await api.moveDeck(d.name, from, fromIndex < 0 ? undefined : fromIndex);
@@ -46,8 +47,8 @@ export async function moveDeck(decks: DeckNode[], name: string, parent: string, 
         }
       },
     };
-    if (from !== parent) toast.success(parent ? `Moved ${leafOf(name)} into ${leafOf(parent)}` : `${leafOf(name)} is a deck of its own now`, { action: undo });
-    else if (index !== undefined && index !== fromIndex) toast.success(`Moved ${leafOf(name)}`, { action: undo });
+    if (from !== parent) toast.success(parent ? t("decks.move.movedIntoToast", { name: leafOf(name), parent: leafOf(parent) }) : t("decks.move.madeOwnToast", { name: leafOf(name) }), { action: undo });
+    else if (index !== undefined && index !== fromIndex) toast.success(t("decks.move.movedToast", { name: leafOf(name) }), { action: undo });
     return d.name;
   } catch (e) {
     toast.error((e as Error).message);
@@ -63,6 +64,7 @@ export function MoveDeckDialog({ deck, decks, onOpenChange, onMoved }: {
   onOpenChange(o: boolean): void;
   onMoved(newName: string): void;
 }) {
+  const { t: tr } = useI18n();
   const [pick, setPick] = useState("");
   const [fresh, setFresh] = useState("");
   const [busy, setBusy] = useState(false);
@@ -100,14 +102,19 @@ export function MoveDeckDialog({ deck, decks, onOpenChange, onMoved }: {
     }
   };
 
+  const renderNewDeckInside = () => {
+    const parts = tr("decks.move.newDeckInside", { parent: "\0" }).split("\0");
+    return <>{parts[0]}<span className="text-foreground">{leafOf(pick)}</span>{parts[1] ?? ""}</>;
+  };
+
   return (
     <Dialog open onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md" onOpenAutoFocus={(e) => e.preventDefault()}>
         <DialogHeader>
-          <DialogTitle>Move “{leafOf(deck)}”</DialogTitle>
-          <DialogDescription>Its subdecks, cards and history come along. Pick where it goes.</DialogDescription>
+          <DialogTitle>{tr("decks.move.title", { name: leafOf(deck) })}</DialogTitle>
+          <DialogDescription>{tr("decks.move.description")}</DialogDescription>
         </DialogHeader>
-        <div className="flex max-h-72 flex-col gap-0.5 overflow-y-auto rounded-xl border bg-card/40 p-1.5" role="listbox" aria-label="Decks">
+        <div className="flex max-h-72 flex-col gap-0.5 overflow-y-auto rounded-xl border bg-card/40 p-1.5" role="listbox" aria-label={tr("decks.common.decks")}>
           {[null, ...options].map((d) => {
             const f = d?.name ?? "";
             const chosen = pick === f;
@@ -127,23 +134,27 @@ export function MoveDeckDialog({ deck, decks, onOpenChange, onMoved }: {
                 onClick={() => setPick(f)}
               >
                 {d ? <Layers className={cn("size-4 shrink-0", chosen ? "text-highlight" : "text-muted-foreground")} /> : <ArrowUpToLine className={cn("size-4 shrink-0", chosen ? "text-highlight" : "text-muted-foreground")} />}
-                <span className="min-w-0 flex-1 truncate">{d ? leafOf(f) : "Top level (a deck of its own)"}</span>
-                {f === current && <span className="shrink-0 text-xs font-normal text-muted-foreground">here now</span>}
-                {blocked && <span className="shrink-0 text-xs font-normal text-muted-foreground">has a {leafOf(deck)}</span>}
+                <span className="min-w-0 flex-1 truncate">{d ? leafOf(f) : tr("decks.move.topLevelOption")}</span>
+                {f === current && <span className="shrink-0 text-xs font-normal text-muted-foreground">{tr("decks.move.hereNow")}</span>}
+                {blocked && <span className="shrink-0 text-xs font-normal text-muted-foreground">{tr("decks.move.hasClash", { name: leafOf(deck) })}</span>}
                 <Check className={cn("size-4 shrink-0 text-highlight", !chosen && "invisible")} />
               </button>
             );
           })}
         </div>
         <div className="flex flex-col gap-1.5">
-          <span className="text-[13px] text-muted-foreground">or put it in a new deck {pick ? <>inside <span className="text-foreground">{leafOf(pick)}</span></> : "at the top level"}</span>
-          <Input value={fresh} onChange={(e) => setFresh(e.target.value)} onKeyDown={(e) => e.key === "Enter" && go()} placeholder="New deck name" className="h-10" aria-label="New deck name" />
+          <span className="text-[13px] text-muted-foreground">{pick ? renderNewDeckInside() : tr("decks.move.newDeckTopLevel")}</span>
+          <Input value={fresh} onChange={(e) => setFresh(e.target.value)} onKeyDown={(e) => e.key === "Enter" && go()} placeholder={tr("decks.move.newDeckNamePlaceholder")} className="h-10" aria-label={tr("decks.move.newDeckNamePlaceholder")} />
         </div>
-        {taken && <p className="text-[13px] text-destructive">{pick ? leafOf(pick) : "The top level"} already has a deck called {leafOf(deck)}. Rename one of them first.</p>}
+        {taken && (
+          <p className="text-[13px] text-destructive">
+            {pick ? tr("decks.move.clashInParent", { parent: leafOf(pick), name: leafOf(deck) }) : tr("decks.move.clashAtTopLevel", { name: leafOf(deck) })}
+          </p>
+        )}
         <DialogFooter>
           <Button onClick={go} disabled={dest === current || taken || busy} className="h-10 gap-1.5 sm:h-9">
             <FolderInput className="size-4" />
-            {freshName ? `Move into new “${freshName}”` : dest ? `Move into ${leafOf(dest)}` : "Make it a deck of its own"}
+            {freshName ? tr("decks.move.moveIntoNew", { name: freshName }) : dest ? tr("decks.move.moveInto", { name: leafOf(dest) }) : tr("decks.common.makeOwnDeck")}
           </Button>
         </DialogFooter>
       </DialogContent>

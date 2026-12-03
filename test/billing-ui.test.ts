@@ -31,9 +31,11 @@ test("Manage subscription: only a website (Polar) subscription has a portal", ()
 
 test("Checkout flow: opens tab synchronously via openOutsideAsync in Settings and keeps subscriptions out of onboarding", () => {
   const onboarding = readFileSync(new URL("../web/src/components/onboarding.tsx", import.meta.url), "utf8");
+  const en = JSON.parse(readFileSync(new URL("../i18n/locales/en.json", import.meta.url), "utf8")) as Record<string, string>;
   assert.match(sync, /openOutsideAsync\(/);
   assert.match(sync, /data-checkout-link/);
-  assert.match(sync, /canShowPurchases\(\)[\s\S]{0,200}US\$5\/month or US\$40\/year/);
+  assert.match(sync, /canShowPurchases\(\)[\s\S]{0,200}sync\.setup\.leadWithPricing/);
+  assert.match(en["sync.setup.leadWithPricing"] ?? "", /US\$5\/month or US\$40\/year/);
   assert.doesNotMatch(onboarding, /account\.checkout\(/);
   assert.doesNotMatch(onboarding, /AppStorePlans/);
 });

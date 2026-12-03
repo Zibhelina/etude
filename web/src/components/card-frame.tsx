@@ -4,6 +4,7 @@ import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useSta
 import { cn } from "@/lib/utils";
 import { api, type Grade } from "@/lib/api";
 import { pageScheme, THEME_EVENT, useScheme } from "@/lib/theme";
+import { cardStrings, I18N_EVENT, t, useI18n } from "@/lib/i18n";
 import { etudeFetch, isLocal } from "@/lib/transport";
 import { safeDecodeURIComponent } from "@/lib/http";
 import { MEDIA_EVENT, MEDIA_STATE_EVENT, mediaPending } from "@/lib/sync";
@@ -179,6 +180,7 @@ function dockField(raw: unknown): DockField | null {
 }
 
 export const CardFrame = forwardRef<CardFrameHandle, Props>(function CardFrame(props, ref) {
+  const { t: translate } = useI18n();
   const iframe = useRef<HTMLIFrameElement>(null);
   const [height, setHeight] = useState(props.initialHeight ?? props.minHeight ?? 120);
   const snaps = useRef(new Map<number, (leaves: unknown[] | null) => void>());
@@ -290,7 +292,10 @@ export const CardFrame = forwardRef<CardFrameHandle, Props>(function CardFrame(p
         case "loaded":
           prefsFor(typeOfSrc(p.src))
             .catch(() => ({}))
-            .then((prefs) => post({ type: "init", view: p.view, mode: p.mode ?? "answer", answer: p.answer ?? null, result: p.result ?? null, progress: p.progress ?? null, theme: theme(), screen: { height: screenHeight() }, prefs, morphFrom: p.morphFrom ?? null, mediaPending: mediaPending(), focus: p.autoFocus !== false, dock: p.dock === true }));
+            .then((prefs) => {
+              const i18n = cardStrings();
+              post({ type: "init", view: p.view, mode: p.mode ?? "answer", answer: p.answer ?? null, result: p.result ?? null, progress: p.progress ?? null, theme: theme(), locale: i18n.locale, strings: i18n.strings, stringLocales: i18n.stringLocales, screen: { height: screenHeight() }, prefs, morphFrom: p.morphFrom ?? null, mediaPending: mediaPending(), focus: p.autoFocus !== false, dock: p.dock === true });
+            });
           break;
         case "record": {
           const req = msg.req;
@@ -313,7 +318,7 @@ export const CardFrame = forwardRef<CardFrameHandle, Props>(function CardFrame(p
             return prefsFor(type);
           });
           prefCache.set(type, next);
-          saved.catch((e) => p.onError?.(`couldn't save the card's preference: ${e?.message ?? e}`));
+          saved.catch((e) => p.onError?.(t("study.frame.savePrefError", { error: String(e?.message ?? e) })));
           break;
         }
         case "mounted":
@@ -430,6 +435,14 @@ export const CardFrame = forwardRef<CardFrameHandle, Props>(function CardFrame(p
     window.addEventListener(THEME_EVENT, onTheme);
     return () => window.removeEventListener(THEME_EVENT, onTheme);
   }, [post]);
+  useEffect(() => {
+    const onLocale = () => {
+      const i18n = cardStrings();
+      post({ type: "locale", locale: i18n.locale, strings: i18n.strings, stringLocales: i18n.stringLocales });
+    };
+    window.addEventListener(I18N_EVENT, onLocale);
+    return () => window.removeEventListener(I18N_EVENT, onLocale);
+  }, [post]);
   // Media files from another device arrived: the card asks again for the images and sounds it lacked. While
   // files are on their way, a missing image shows that instead of a broken one.
   useEffect(() => {
@@ -447,7 +460,7 @@ export const CardFrame = forwardRef<CardFrameHandle, Props>(function CardFrame(p
     <iframe
       key={props.frameKey}
       ref={iframe}
-      title="card"
+      title={translate("study.frame.title")}
       sandbox="allow-scripts"
       src={served ? (docUrl ?? undefined) : props.html !== undefined || local ? undefined : props.src}
       srcDoc={served ? undefined : localDoc(props.html ?? (local ? (localHtml ?? "") : undefined))}

@@ -1,90 +1,98 @@
 // Keyboard reference. Keep in sync with the handlers in pages/study.tsx, pages/browse.tsx,
 // runtime/runtime.js and the built-in card scripts in types/*/card.js.
 import { toast } from "sonner";
-import { BigSwitch, Block, Kbd, Section } from "@/components/settings-ui";
+import { BigSwitch, Block, Kbd, Section, rich } from "@/components/settings-ui";
+import { useI18n } from "@/lib/i18n";
 import { setVimMode, useVimMode } from "@/lib/vim";
 import { isPhone } from "@/lib/device";
 
 const mod = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl";
 
 /** Each entry is one way to do it; "+" joins keys pressed together. */
-type Row = { keys: string[]; what: string };
+type Row = { keys: string[]; whatKey: string };
 
-const GROUPS: { title: string; description?: string; rows: Row[] }[] = [
+const GROUPS: { id: string; titleKey: string; descriptionKey?: string; rows: Row[] }[] = [
   {
-    title: "Studying",
+    id: "studying",
+    titleKey: "settings.shortcuts.group.studying",
     rows: [
-      { keys: [`${mod}+Enter`], what: "Check the answer" },
-      { keys: ["Space", "Enter"], what: "Show the answer on self-rated cards" },
-      { keys: ["1–4"], what: "Rate Again, Hard, Good or Easy" },
-      { keys: ["Space", "Enter"], what: "After grading: take the suggested rating (Good if there is none)" },
-      { keys: ["="], what: "Bury all cards of the current note until the next study day" },
-      { keys: ["-"], what: "Bury only the current card until the next study day" },
-      { keys: ["!"], what: "Suspend all cards of the current note" },
-      { keys: ["@"], what: "Suspend only the current card" },
-      { keys: ["U", `${mod}+Z`], what: "Undo the last rating, including after advancing to the next card (outside answer fields)" },
-      { keys: ["Esc"], what: "Back to decks" },
+      { keys: [`${mod}+Enter`], whatKey: "settings.shortcuts.study.checkAnswer" },
+      { keys: ["Space", "Enter"], whatKey: "settings.shortcuts.study.showAnswer" },
+      { keys: ["1–4"], whatKey: "settings.shortcuts.study.rate" },
+      { keys: ["Space", "Enter"], whatKey: "settings.shortcuts.study.takeSuggested" },
+      { keys: ["="], whatKey: "settings.shortcuts.study.buryNote" },
+      { keys: ["-"], whatKey: "settings.shortcuts.study.buryCard" },
+      { keys: ["!"], whatKey: "settings.shortcuts.study.suspendNote" },
+      { keys: ["@"], whatKey: "settings.shortcuts.study.suspendCard" },
+      { keys: ["U", `${mod}+Z`], whatKey: "settings.shortcuts.study.undoRating" },
+      { keys: ["Esc"], whatKey: "settings.shortcuts.study.backToDecks" },
     ],
   },
   {
-    title: "Inside cards",
-    description: "Built-in card types. Custom types can add their own.",
+    id: "inside-cards",
+    titleKey: "settings.shortcuts.group.insideCards",
+    descriptionKey: "settings.shortcuts.group.insideCardsDesc",
     rows: [
-      { keys: ["Enter"], what: "Short answer, numeric and cloze: submit, or go to the next blank" },
-      { keys: ["1–9", "A–H"], what: "Multiple choice: pick an option; single-answer cards submit at once" },
-      { keys: ["Enter"], what: "Multiple choice with several answers: submit" },
-      { keys: ["1–9"], what: "Match: pick a left item" },
-      { keys: ["A–Z"], what: "Match: pick its partner on the right" },
-      { keys: ["↑", "↓"], what: "Order: move between steps" },
-      { keys: ["Alt+↑", "Alt+↓"], what: "Order: move the focused step" },
-      { keys: ["P", "E"], what: "Drawing: pen, eraser" },
-      { keys: [`${mod}+Z`, `${mod}+Shift+Z`], what: "Drawing: undo, redo" },
-      { keys: ["Tab"], what: "Code answers: indent" },
+      { keys: ["Enter"], whatKey: "settings.shortcuts.cards.submitBlank" },
+      { keys: ["1–9", "A–H"], whatKey: "settings.shortcuts.cards.mcqPick" },
+      { keys: ["Enter"], whatKey: "settings.shortcuts.cards.mcqSubmit" },
+      { keys: ["1–9"], whatKey: "settings.shortcuts.cards.matchLeft" },
+      { keys: ["A–Z"], whatKey: "settings.shortcuts.cards.matchRight" },
+      { keys: ["↑", "↓"], whatKey: "settings.shortcuts.cards.orderFocus" },
+      { keys: ["Alt+↑", "Alt+↓"], whatKey: "settings.shortcuts.cards.orderMove" },
+      { keys: ["P", "E"], whatKey: "settings.shortcuts.cards.drawTools" },
+      { keys: [`${mod}+Z`, `${mod}+Shift+Z`], whatKey: "settings.shortcuts.cards.drawUndoRedo" },
+      { keys: ["Tab"], whatKey: "settings.shortcuts.cards.codeIndent" },
     ],
   },
   {
-    title: "Browse",
+    id: "browse",
+    titleKey: "settings.shortcuts.group.browse",
     rows: [
-      { keys: [`${mod}+K`], what: "Search" },
-      { keys: [`${mod}+S`], what: "Save the item you're editing" },
-      { keys: ["Enter", "Space", "Comma"], what: "Tags: add the tag you typed" },
-      { keys: ["Backspace"], what: "Tags, when empty: remove the last tag" },
+      { keys: [`${mod}+K`], whatKey: "settings.shortcuts.browse.search" },
+      { keys: [`${mod}+S`], whatKey: "settings.shortcuts.browse.save" },
+      { keys: ["Enter", "Space", "Comma"], whatKey: "settings.shortcuts.browse.addTag" },
+      { keys: ["Backspace"], whatKey: "settings.shortcuts.browse.removeTag" },
     ],
   },
   {
-    title: "Settings",
-    rows: [{ keys: [`${mod}+S`], what: "Save" }],
+    id: "settings",
+    titleKey: "settings.shortcuts.group.settings",
+    rows: [{ keys: [`${mod}+S`], whatKey: "settings.common.save" }],
   },
   {
-    title: "Notebook pages",
+    id: "notebook-pages",
+    titleKey: "settings.shortcuts.group.notebookPages",
     rows: [
-      { keys: [`${mod}+Enter`], what: "Tick or untick the to-do you're on" },
-      { keys: ["Tab", "Shift+Tab"], what: "Indent, outdent (several lines at once when they're selected)" },
-      { keys: [`${mod}+Shift+↑`, `${mod}+Shift+↓`], what: "Move the selected blocks up or down" },
-      { keys: [`${mod}+F`], what: "Find in the page (Enter, Shift+Enter: next, previous)" },
-      { keys: mod === "⌘" ? ["⌘+Shift+H"] : ["Ctrl+H"], what: "Find and replace (Enter replaces one; All, or Ctrl/⌘+Alt+Enter, replaces every match)" },
+      { keys: [`${mod}+Enter`], whatKey: "settings.shortcuts.pages.toggleTodo" },
+      { keys: ["Tab", "Shift+Tab"], whatKey: "settings.shortcuts.pages.indent" },
+      { keys: [`${mod}+Shift+↑`, `${mod}+Shift+↓`], whatKey: "settings.shortcuts.pages.moveBlocks" },
+      { keys: [`${mod}+F`], whatKey: "settings.shortcuts.pages.find" },
+      { keys: mod === "⌘" ? ["⌘+Shift+H"] : ["Ctrl+H"], whatKey: "settings.shortcuts.pages.findReplace" },
     ],
   },
   {
-    title: "Notes files",
-    description: "Code and text files in the Notebook (main.py, report.tex).",
+    id: "notes-files",
+    titleKey: "settings.shortcuts.group.notesFiles",
+    descriptionKey: "settings.shortcuts.group.notesFilesDesc",
     rows: [
-      { keys: [`${mod}+S`], what: "Save now (it also saves on its own)" },
-      { keys: [`${mod}+F`], what: "Find" },
-      { keys: mod === "⌘" ? ["⌘+Shift+H"] : ["Ctrl+H"], what: "Find and replace" },
-      { keys: [`${mod}+D`], what: "Select the next match too" },
-      { keys: [`${mod}+/`], what: "Comment or uncomment the line" },
-      { keys: ["Alt+↑", "Alt+↓"], what: "Move the line up or down" },
-      { keys: [`${mod}+Shift+[`, `${mod}+Shift+]`], what: "Fold or unfold the block" },
-      { keys: ["Tab", "Shift+Tab"], what: "Indent, outdent" },
+      { keys: [`${mod}+S`], whatKey: "settings.shortcuts.files.save" },
+      { keys: [`${mod}+F`], whatKey: "settings.shortcuts.files.find" },
+      { keys: mod === "⌘" ? ["⌘+Shift+H"] : ["Ctrl+H"], whatKey: "settings.shortcuts.files.findReplace" },
+      { keys: [`${mod}+D`], whatKey: "settings.shortcuts.files.selectNext" },
+      { keys: [`${mod}+/`], whatKey: "settings.shortcuts.files.comment" },
+      { keys: ["Alt+↑", "Alt+↓"], whatKey: "settings.shortcuts.files.moveLine" },
+      { keys: [`${mod}+Shift+[`, `${mod}+Shift+]`], whatKey: "settings.shortcuts.files.fold" },
+      { keys: ["Tab", "Shift+Tab"], whatKey: "settings.shortcuts.files.indent" },
     ],
   },
   {
-    title: "Anywhere",
+    id: "anywhere",
+    titleKey: "settings.shortcuts.group.anywhere",
     rows: [
-      { keys: [`${mod}+[`, "["], what: "Fold the sidebar to its icons" },
-      { keys: [`${mod}+]`, "]"], what: "Open the sidebar wide" },
-      { keys: [`${mod}+<`], what: "Switch between the icons and no sidebar" },
+      { keys: [`${mod}+[`, "["], whatKey: "settings.shortcuts.anywhere.foldSidebar" },
+      { keys: [`${mod}+]`, "]"], whatKey: "settings.shortcuts.anywhere.openSidebar" },
+      { keys: [`${mod}+<`], whatKey: "settings.shortcuts.anywhere.toggleSidebar" },
     ],
   },
 ];
@@ -105,47 +113,50 @@ function Combo({ combo }: { combo: string }) {
 
 /** Vim keys in Notes' file editor. Saved with the collection. */
 function VimBlock() {
+  const { t } = useI18n();
   const on = useVimMode();
   const flip = async (v: boolean) => {
     try {
       await setVimMode(v);
     } catch (e) {
       setVimMode(!v, { save: false });
-      toast.error("Couldn't save", { description: (e as Error).message });
+      toast.error(t("settings.common.couldNotSave"), { description: (e as Error).message });
     }
   };
   return (
     <Block
-      title="Vim keys"
-      description={
-        <>
-          Edit code and text files in the Notebook the Vim way: normal, insert and visual modes, motions, operators, counts, registers, <Kbd>.</Kbd>, <Kbd>/</Kbd> search and <Kbd>:</Kbd> commands (<Kbd>:w</Kbd> saves). The mode shows under the file. Pages keep the usual editor.
-        </>
-      }
-      aside={<BigSwitch id="vim-keys" checked={on} onCheckedChange={flip} aria-label="Vim keys" />}
+      title={t("settings.shortcuts.vim.title")}
+      description={rich(t("settings.shortcuts.vim.description"), {
+        k1: (c) => <Kbd>{c}</Kbd>,
+        k2: (c) => <Kbd>{c}</Kbd>,
+        k3: (c) => <Kbd>{c}</Kbd>,
+        k4: (c) => <Kbd>{c}</Kbd>,
+      })}
+      aside={<BigSwitch id="vim-keys" checked={on} onCheckedChange={flip} aria-label={t("settings.shortcuts.vim.title")} />}
     />
   );
 }
 
 export function ShortcutsSection() {
+  const { t } = useI18n();
   return (
-    <Section id="keys" title="Keyboard">
+    <Section id="keys" title={t("settings.shortcuts.title")}>
       {/* Notes and its file editor aren't on phones yet. */}
       {!isPhone() && <VimBlock />}
-      {GROUPS.filter((g) => !isPhone() || g.title !== "Notes files" && g.title !== "Notebook pages").map((g) => (
-        <Block key={g.title} title={g.title} description={g.description}>
+      {GROUPS.filter((g) => !isPhone() || (g.id !== "notes-files" && g.id !== "notebook-pages")).map((g) => (
+        <Block key={g.id} title={t(g.titleKey)} description={g.descriptionKey ? t(g.descriptionKey) : undefined}>
           <dl className="flex flex-col">
             {g.rows.map((r, i) => (
               <div key={i} className="flex flex-col gap-1.5 border-t border-border/60 py-2.5 first:border-t-0 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:gap-6">
                 <dt className="flex shrink-0 flex-wrap items-center gap-x-1.5 gap-y-1 sm:w-60">
                   {r.keys.map((k, j) => (
                     <span key={j} className="flex items-center gap-1.5">
-                      {j > 0 && <span className="px-0.5 text-xs text-foreground/60">or</span>}
+                      {j > 0 && <span className="px-0.5 text-xs text-foreground/60">{t("settings.common.or")}</span>}
                       <Combo combo={k} />
                     </span>
                   ))}
                 </dt>
-                <dd className="text-sm text-foreground/75">{r.what}</dd>
+                <dd className="text-sm text-foreground/75">{t(r.whatKey)}</dd>
               </div>
             ))}
           </dl>

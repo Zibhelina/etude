@@ -12,6 +12,7 @@ import type { SyntaxNodeRef } from "@lezer/common";
 import { createMarkdownEditor, mdNodes, type Katex, type MdBuild } from "./markdown-editor";
 import { loadVim, replaceKeymap, saveOf, type FileEditorHandle } from "./file-editor";
 import { safeDecodeURIComponent } from "@/lib/http";
+import { t } from "@/lib/i18n";
 
 export interface MarkdownFileOptions {
   value: string;
@@ -127,7 +128,7 @@ class ImageWidget extends WidgetType {
     // A picture that isn't there shows its name, the way the file names it.
     img.onerror = () => {
       wrap.classList.add("is-missing");
-      wrap.textContent = this.alt || "Picture not found";
+      wrap.textContent = this.alt || t("notes.editor.markdown.pictureNotFound");
       view.requestMeasure();
     };
     img.src = this.src;
@@ -170,7 +171,7 @@ class CheckWidget extends WidgetType {
     box.type = "checkbox";
     box.checked = this.on;
     box.className = "cm-md-check";
-    box.setAttribute("aria-label", this.on ? "Done" : "To do");
+    box.setAttribute("aria-label", this.on ? t("notes.editor.markdown.taskDoneAria") : t("notes.editor.markdown.taskTodoAria"));
     box.onmousedown = (e) => e.preventDefault();
     box.onclick = (e) => {
       e.preventDefault();
@@ -264,7 +265,7 @@ class TitleWidget extends WidgetType {
     el.value = this.title;
     el.readOnly = this.readOnly || !this.commit;
     el.spellcheck = false;
-    el.setAttribute("aria-label", "Title");
+    el.setAttribute("aria-label", t("notes.editor.markdown.titleAria"));
     const fit = () => {
       el.style.height = "auto";
       el.style.height = `${el.scrollHeight}px`;
@@ -665,7 +666,7 @@ export function createMarkdownFileEditor(parent: HTMLElement, opts: MarkdownFile
       keymap.of([...replaceKeymap, ...searchKeymap]),
       linkClicks(opts),
       Prec.highest(pageTheme),
-      EditorView.contentAttributes.of({ "aria-label": "Markdown file" }),
+      EditorView.contentAttributes.of({ "aria-label": t("notes.editor.markdown.ariaLabel") }),
     ],
   });
   const view = h.view;

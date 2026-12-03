@@ -10,6 +10,7 @@ import { api, type Note, type NoteSummary } from "@/lib/api";
 import { navigate } from "@/lib/router";
 import { AnyCodeEditor } from "@/components/live-editor";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n";
 import { FullButton, WidgetFrame, useWidgetRoom } from "./note-embed";
 import { RESIZE_ATTRS, useResizable } from "./note-resize";
 
@@ -31,21 +32,22 @@ export const webChanged = (id: string) => window.dispatchEvent(new CustomEvent(W
 const SAVE_MS = 500;
 
 function Picker({ onPick, onNew, onCancel }: { onPick(n: NoteSummary): void; onNew(): void; onCancel(): void }) {
+  const { t } = useI18n();
   const [list, setList] = useState<NoteSummary[] | null>(null);
   useEffect(() => void api.notes().then((l) => setList(l.filter((n) => n.kind === "web"))).catch(() => setList([])), []);
   return (
     <div className="note-cards-setup" contentEditable={false}>
-      <div className="text-[13px] text-muted-foreground">Which web file does this portal open onto?</div>
+      <div className="text-[13px] text-muted-foreground">{t("notes.editor.portal.pickPrompt")}</div>
       <div className="note-canvas-pick">
-        <button type="button" onClick={onNew} className="note-canvas-pick-row is-new">＋ A new web file</button>
+        <button type="button" onClick={onNew} className="note-canvas-pick-row is-new">{t("notes.editor.portal.newWebFileOption")}</button>
         {list?.map((n) => (
           <button key={n.id} type="button" onClick={() => onPick(n)} className="note-canvas-pick-row">
-            <Code2 className="size-4 shrink-0" /> <span className="truncate">{n.title.trim() || "Untitled web file"}</span>
+            <Code2 className="size-4 shrink-0" /> <span className="truncate">{n.title.trim() || t("notes.editor.portal.untitled")}</span>
           </button>
         ))}
       </div>
       <div className="flex justify-end">
-        <button type="button" onClick={onCancel} className="note-cards-btn">Cancel</button>
+        <button type="button" onClick={onCancel} className="note-cards-btn">{t("notes.editor.common.cancel")}</button>
       </div>
     </div>
   );
@@ -81,6 +83,7 @@ export function useWebNote(id: string | null) {
 }
 
 function PortalView({ node, updateAttributes, deleteNode, selected, extension, editor }: NodeViewProps) {
+  const { t } = useI18n();
   const editable = editor.isEditable;
   const { id, bare } = node.attrs as { id: string | null; bare: boolean };
   const [note, setNote] = useWebNote(id);
@@ -109,7 +112,7 @@ function PortalView({ node, updateAttributes, deleteNode, selected, extension, e
       setNote(n);
       webChanged(id);
     } catch (e) {
-      toast.error(`Couldn't save the web file: ${(e as Error).message}`);
+      toast.error(t("notes.editor.portal.saveError", { error: (e as Error).message }));
     }
   }, [id, setNote]);
   useEffect(() => () => void flush(), [flush]);
@@ -131,45 +134,45 @@ function PortalView({ node, updateAttributes, deleteNode, selected, extension, e
     if (!editor.isEditable) return;
     const page = (extension.options as PortalOptions).page();
     try {
-      const n = await api.createNote({ kind: "web", title: page?.title ? `${page.title} · web` : "Web file", parentId: page?.id ?? null });
+      const n = await api.createNote({ kind: "web", title: page?.title ? t("notes.editor.portal.newTitleFromPage", { page: page.title }) : t("notes.editor.portal.defaultTitle"), parentId: page?.id ?? null });
       window.dispatchEvent(new Event("etude:notes-changed"));
       updateAttributes({ id: n.id, title: n.title });
       setNote(n);
       setDraft(n.content ?? "");
       setEditing(true);
     } catch (e) {
-      toast.error(`Couldn't make the web file: ${(e as Error).message}`);
+      toast.error(t("notes.editor.portal.createError", { error: (e as Error).message }));
     }
   };
 
   const html = draft ?? (note && note !== "missing" ? note.content ?? "" : "");
-  const title = note && note !== "missing" ? note.title.trim() || "Untitled web file" : "Web file";
+  const title = note && note !== "missing" ? note.title.trim() || t("notes.editor.portal.untitled") : t("notes.editor.portal.defaultTitle");
   return (
     <NodeViewWrapper ref={rs.box} className={cn("note-embed note-html note-portal", bare && !editing && "is-bare", selected && "is-on", editing && "is-editing", rs.resizing && "is-resizing", room.overlay && "is-full")} style={{ width: rs.width ?? undefined, zoom: room.zoom }} data-drag-handle="">
       {!id ? (
         editable ? (
           <Picker onNew={() => void makeNew()} onPick={(n) => updateAttributes({ id: n.id, title: n.title })} onCancel={() => deleteNode()} />
         ) : (
-          <div className="note-canvas-empty" contentEditable={false}>Empty portal.</div>
+          <div className="note-canvas-empty" contentEditable={false}>{t("notes.editor.portal.emptyReadOnly")}</div>
         )
       ) : note === "missing" ? (
-        <div className="note-canvas-empty" contentEditable={false}>This web file was archived or deleted.</div>
+        <div className="note-canvas-empty" contentEditable={false}>{t("notes.editor.portal.missing")}</div>
       ) : note === null ? (
-        <div className="note-canvas-empty" contentEditable={false} style={{ height: rs.height ?? 160 }}>Loading…</div>
+        <div className="note-canvas-empty" contentEditable={false} style={{ height: rs.height ?? 160 }}>{t("notes.editor.common.loading")}</div>
       ) : (
         <>
           <div className="note-embed-head" contentEditable={false}>
-            <button type="button" className="flex min-w-0 items-center gap-2 hover:text-foreground" onClick={() => void flush().then(() => navigate(`/notes?id=${encodeURIComponent(note.id)}`))} title={`Open ${title}`}>
+            <button type="button" className="flex min-w-0 items-center gap-2 hover:text-foreground" onClick={() => void flush().then(() => navigate(`/notes?id=${encodeURIComponent(note.id)}`))} title={t("notes.editor.common.openTitle", { title })}>
               <Code2 className="size-3.5 shrink-0" />
               <span className="truncate">{title}</span>
             </button>
             <span className="flex shrink-0 items-center gap-0.5">
               {editable && (
-                <button type="button" onClick={() => updateAttributes({ bare: !bare })} className="note-cards-btn" title={bare ? "Show it in a card" : "Blend it into the page (no card)"} aria-label={bare ? "Show card" : "Hide card"}>
+                <button type="button" onClick={() => updateAttributes({ bare: !bare })} className="note-cards-btn" title={bare ? t("notes.editor.portal.showInCardTitle") : t("notes.editor.portal.blendIntoPageTitle")} aria-label={bare ? t("notes.editor.portal.showCardAria") : t("notes.editor.portal.hideCardAria")}>
                   {bare ? <Square className="size-3.5" /> : <SquareDashed className="size-3.5" />}
                 </button>
               )}
-              <button type="button" onClick={() => setRun((r) => r + 1)} className="note-cards-btn" title="Run it again from the start" aria-label="Run again">
+              <button type="button" onClick={() => setRun((r) => r + 1)} className="note-cards-btn" title={t("notes.editor.embed.runAgainTitle")} aria-label={t("notes.editor.portal.runAgainAria")}>
                 <RotateCw className="size-3.5" />
               </button>
               <FullButton room={room} />
@@ -189,10 +192,10 @@ function PortalView({ node, updateAttributes, deleteNode, selected, extension, e
                   }}
                   className="note-cards-btn"
                 >
-                  {editing ? "Done" : "Edit"}
+                  {editing ? t("notes.editor.common.done") : t("notes.editor.common.edit")}
                 </button>
               )}
-              <button type="button" onClick={() => void flush().then(() => navigate(`/notes?id=${encodeURIComponent(note.id)}`))} className="note-cards-btn" title={`Open ${title}`} aria-label={`Open ${title}`}>
+              <button type="button" onClick={() => void flush().then(() => navigate(`/notes?id=${encodeURIComponent(note.id)}`))} className="note-cards-btn" title={t("notes.editor.common.openTitle", { title })} aria-label={t("notes.editor.common.openTitle", { title })}>
                 <ArrowUpRight className="size-3.5" />
               </button>
             </span>

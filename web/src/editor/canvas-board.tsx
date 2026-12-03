@@ -8,6 +8,7 @@ import { etudeFetch } from "@/lib/transport";
 import { withBase } from "@/lib/router";
 import { useScheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
+import { t, useI18n } from "@/lib/i18n";
 
 // Excalidraw's fonts are served by Etude (web/public/excalidraw/fonts), never from a CDN.
 if (typeof window !== "undefined") {
@@ -111,7 +112,7 @@ export function useSceneSaver(initial: CanvasScene | null, save: (s: CanvasScene
         try {
           known.current[id] = { mimeType: f.mimeType, media: await storePicture(id, f.mimeType, f.dataURL), created: f.created };
         } catch (e) {
-          toast.error(`Couldn't keep that picture: ${(e as Error).message}`);
+          toast.error(t("notes.editor.canvas.keepPictureError", { error: (e as Error).message }));
         }
       }
       const files: CanvasScene["files"] = {};
@@ -139,6 +140,7 @@ export interface CanvasBoardProps {
 
 /** The board, with a quiet placeholder while Excalidraw loads. */
 export function CanvasBoard(props: CanvasBoardProps) {
+  const { t } = useI18n();
   const scheme = useScheme();
   const [data, setData] = useState<Awaited<ReturnType<typeof sceneForBoard>> | null>(null);
   const [Board, setBoard] = useState<BoardType | null>(null);
@@ -152,7 +154,7 @@ export function CanvasBoard(props: CanvasBoardProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const saver = useSceneSaver(props.scene, props.onChange);
-  const loading = (w: string) => <div className="note-canvas-loading" data-wait={w}>Loading the canvas…</div>;
+  const loading = (w: string) => <div className="note-canvas-loading" data-wait={w}>{t("notes.editor.canvas.loading")}</div>;
   return (
     <div className={cn("note-canvas-board", props.embedded && "is-embedded", props.className)} data-canvas-board="">
       {data && Board ? <Board initial={data} theme={scheme} name={props.name} embedded={!!props.embedded} readOnly={!!props.readOnly} onChange={props.readOnly ? () => {} : saver} onApi={props.onApi} presenceNote={props.presenceNote} /> : loading(Board ? "scene" : "chunk")}
@@ -167,14 +169,14 @@ export const inCanvas = (t: EventTarget | null) => !!(t as HTMLElement | null)?.
 export async function exportBoard(xapi: any, format: "png" | "svg", name: string, dark: boolean) {
   const m = await loadExcalidraw();
   const elements = xapi.getSceneElements();
-  if (!elements.length) return void toast("The canvas is empty.");
+  if (!elements.length) return void toast(t("notes.editor.canvas.emptyExport"));
   const appState = { ...xapi.getAppState(), exportBackground: true, exportWithDarkMode: dark };
   const files = xapi.getFiles();
   const blob = format === "png" ? await m.exportToBlob({ elements, appState, files, mimeType: "image/png", exportPadding: 24 }) : new Blob([new XMLSerializer().serializeToString(await m.exportToSvg({ elements, appState, files, exportPadding: 24 }))], { type: "image/svg+xml" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `${(name.trim() || "Canvas").replace(/[\\/:*?"<>|]+/g, " ").trim()}.${format}`;
+  a.download = `${(name.trim() || t("notes.editor.canvas.defaultName")).replace(/[\\/:*?"<>|]+/g, " ").trim()}.${format}`;
   document.body.appendChild(a);
   a.click();
   a.remove();

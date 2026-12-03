@@ -18,17 +18,18 @@ import { MarketPage } from "@/pages/market";
 import { MorePage } from "@/pages/more";
 import { CoursePage } from "@/pages/course";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n";
 
 /** Bumped by App when a sync or an agent changed the collection: the screens in tabs load their data again. */
 export const ScreenDataKey = createContext(0);
 
-function page(route: string): React.ReactNode {
+function page(route: string, t: ReturnType<typeof useI18n>["t"]): React.ReactNode {
   const u = new URL(route, "http://x");
   const path = u.pathname;
   const params = u.searchParams;
   const deck = params.get("deck") ?? undefined;
   const q = params.get("q") ?? undefined;
-  const title = deck ? deck.split("::").pop()! : q ? `Search: ${q}` : "All cards";
+  const title = deck ? deck.split("::").pop()! : q ? t("shell.study.searchTitle", { query: q }) : t("shell.study.allCards");
   if (path === "/watch") return <WatchPage key={`w|${deck}|${q}`} scope={{ deck, q }} title={title} />;
   if (path === "/study") {
     const card = params.get("card") ? Number(params.get("card")) : undefined;
@@ -52,6 +53,7 @@ function page(route: string): React.ReactNode {
 }
 
 export function ScreenView({ route, top }: { route: string; top: React.ReactNode }) {
+  const { t } = useI18n();
   const data = useContext(ScreenDataKey);
   const screen = screenOf(route);
   const study = screen === "/study" || screen === "/watch" || screen === "/course";
@@ -61,7 +63,7 @@ export function ScreenView({ route, top }: { route: string; top: React.ReactNode
       {top}
       {/* A study session scrolls inside a paint-contained shell, so its fixed bottom bar stays pinned to the bottom of this pane while the inner box scrolls under it. */}
       <div key={`${screen}:${data}`} className={cn("screen-body page-in", study && "screen-study", fill && "screen-fill")} data-screen={screen}>
-        {study ? <div className="screen-study-scroll" data-study-scroll>{page(route)}</div> : page(route)}
+        {study ? <div className="screen-study-scroll" data-study-scroll>{page(route, t)}</div> : page(route, t)}
       </div>
     </LocationContext.Provider>
   );

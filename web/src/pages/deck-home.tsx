@@ -13,6 +13,7 @@ import { navigate } from "@/lib/router";
 import { pageScheme, THEME_EVENT, useScheme } from "@/lib/theme";
 import { etudeFetch, isLocal } from "@/lib/transport";
 import { safeDecodeURIComponent } from "@/lib/http";
+import { fmtFixedPercent, fmtNumber, t, useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 const enc = encodeURIComponent;
@@ -41,12 +42,12 @@ function progressBadge(c: DeckHomeData["cards"][number]): string {
   const p = c.progress as Record<string, unknown> | null;
   if (p && typeof p === "object") {
     if (typeof p.stars === "number") return `${"★".repeat(Math.min(5, Math.max(0, Math.round(p.stars))))}`;
-    if (typeof p.box === "number") return `Box ${p.box}`;
-    if (typeof p.level === "number") return `Lv ${p.level}`;
-    if (typeof p.pct === "number") return `${Math.round(p.pct)}%`;
+    if (typeof p.box === "number") return t("decks.home.boxBadge", { n: fmtNumber(p.box) });
+    if (typeof p.level === "number") return t("decks.home.levelBadge", { n: fmtNumber(p.level) });
+    if (typeof p.pct === "number") return fmtFixedPercent(p.pct / 100, 0);
   }
-  if (c.state === 0) return "New";
-  if (c.reps > 0) return `${c.reps}×`;
+  if (c.state === 0) return t("decks.common.stateNew");
+  if (c.reps > 0) return `${fmtNumber(c.reps)}×`;
   return "";
 }
 
@@ -68,6 +69,7 @@ function DeckHomeFrame({
   onOpenCard(cardId: number): void;
   onStudy(opts: { deck?: string; q?: string; ahead?: boolean }): void;
 }) {
+  const { t: tr } = useI18n();
   const iframe = useRef<HTMLIFrameElement>(null);
   const [height, setHeight] = useState(320);
   const [loaded, setLoaded] = useState(false);
@@ -149,7 +151,7 @@ function DeckHomeFrame({
           break;
         }
         case "error":
-          toast.error(String(msg.message ?? "Deck home error"));
+          toast.error(String(msg.message ?? t("decks.home.frameError")));
           break;
         case "get": {
           const req = msg.req;
@@ -192,7 +194,7 @@ function DeckHomeFrame({
     <iframe
       key={data.deck.name}
       ref={iframe}
-      title={`${data.deck.title} home`}
+      title={tr("decks.home.frameTitle", { title: data.deck.title })}
       sandbox="allow-scripts"
       src={local ? undefined : src}
       srcDoc={local && localHtml !== null ? withPageNonce(localHtml) : undefined}
@@ -203,6 +205,7 @@ function DeckHomeFrame({
 }
 
 export function DeckHomePage({ name }: { name: string }) {
+  const { t: tr, fmtNumber: fn } = useI18n();
   const [data, setData] = useState<DeckHomeData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -245,7 +248,7 @@ export function DeckHomePage({ name }: { name: string }) {
   if (error) {
     return (
       <Page>
-        <EmptyState title="Couldn't open this deck home" action={<Button variant="outline" size="sm" onClick={() => navigate("/")}>Back to decks</Button>}>
+        <EmptyState title={tr("decks.home.openErrorTitle")} action={<Button variant="outline" size="sm" onClick={() => navigate("/")}>{tr("decks.detail.backToDecks")}</Button>}>
           {error}
         </EmptyState>
       </Page>
@@ -263,7 +266,7 @@ export function DeckHomePage({ name }: { name: string }) {
 
   const parts = data.deck.name.split("::");
   const crumbs = [
-    { label: "Decks", onClick: () => navigate("/") },
+    { label: tr("decks.common.decks"), onClick: () => navigate("/") },
     ...parts.slice(0, -1).map((p, i) => {
       const target = parts.slice(0, i + 1).join("::");
       return {
@@ -305,11 +308,11 @@ export function DeckHomePage({ name }: { name: string }) {
         <div className="flex items-center gap-2">
           <Button variant="outline" size="sm" className="gap-1.5" onClick={() => navigate(`/deck?name=${enc(data.deck.name)}`)}>
             <SlidersHorizontal className="size-3.5" />
-            Manage
+            {tr("decks.detail.tabManage")}
           </Button>
           <Button size="sm" className="gap-1.5" onClick={() => navigate(`/study?deck=${enc(data.deck.name)}`)}>
             <Play className="size-3.5" />
-            Study queue
+            {tr("decks.home.studyQueue")}
           </Button>
         </div>
       </div>
@@ -332,10 +335,11 @@ export function DeckHomePage({ name }: { name: string }) {
           <div className="space-y-6" data-deck-home="catalog">
             {data.subdecks.length > 0 && (
               <section>
-                <h2 className="mb-2.5 text-[12px] font-semibold tracking-wide uppercase text-muted-foreground">Sections</h2>
+                <h2 className="mb-2.5 text-[12px] font-semibold tracking-wide uppercase text-muted-foreground">{tr("decks.home.sections")}</h2>
                 <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
                   {data.subdecks.map((sub) => {
                     const due = sub.new + sub.learning + sub.review;
+                    const cardsStr = tr("decks.common.cardsCount", { count: sub.cards, n: fn(sub.cards) });
                     return (
                       <button
                         key={sub.name}
@@ -347,8 +351,7 @@ export function DeckHomePage({ name }: { name: string }) {
                         <div className="min-w-0 flex-1">
                           <div className="truncate text-[14.5px] font-semibold">{sub.title}</div>
                           <div className="mt-0.5 text-[12.5px] text-muted-foreground">
-                            {sub.cards} {sub.cards === 1 ? "card" : "cards"}
-                            {due > 0 ? ` · ${due} due` : ""}
+                            {due > 0 ? tr("decks.home.subdeckStatsDue", { cards: cardsStr, due: fn(due) }) : cardsStr}
                           </div>
                         </div>
                         <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
@@ -364,7 +367,7 @@ export function DeckHomePage({ name }: { name: string }) {
                 <div className="mb-3 flex flex-wrap items-center gap-2">
                   <div className="relative min-w-[200px] flex-1">
                     <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
-                    <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Filter cards…" className="h-9 pl-8 text-[13.5px]" />
+                    <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tr("decks.home.filterPlaceholder")} className="h-9 pl-8 text-[13.5px]" />
                   </div>
                   {tags.length > 0 && (
                     <div className="flex flex-wrap gap-1.5">
@@ -373,7 +376,7 @@ export function DeckHomePage({ name }: { name: string }) {
                         onClick={() => setTag(null)}
                         className={cn("rounded-full px-2.5 py-1 text-[12px] font-medium transition-colors", tag === null ? "bg-primary text-primary-foreground" : "bg-muted hover:bg-accent")}
                       >
-                        All
+                        {tr("decks.common.all")}
                       </button>
                       {tags.slice(0, 12).map((t) => (
                         <button
@@ -414,14 +417,14 @@ export function DeckHomePage({ name }: { name: string }) {
                       </button>
                     );
                   })}
-                  {filteredCards.length === 0 && <div className="px-4 py-8 text-center text-[13.5px] text-muted-foreground">No matching cards.</div>}
+                  {filteredCards.length === 0 && <div className="px-4 py-8 text-center text-[13.5px] text-muted-foreground">{tr("decks.home.noMatchingCards")}</div>}
                 </div>
               </section>
             )}
 
             {data.subdecks.length === 0 && data.cards.length === 0 && (
-              <EmptyState title="Empty deck" action={<Button variant="outline" size="sm" onClick={() => navigate(`/deck?name=${enc(data.deck.name)}`)}>Add cards</Button>}>
-                Add cards or subdecks to populate this deck home.
+              <EmptyState title={tr("decks.home.emptyTitle")} action={<Button variant="outline" size="sm" onClick={() => navigate(`/deck?name=${enc(data.deck.name)}`)}>{tr("decks.detail.addCards")}</Button>}>
+                {tr("decks.home.emptyBody")}
               </EmptyState>
             )}
           </div>

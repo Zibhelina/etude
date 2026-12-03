@@ -2,7 +2,7 @@
 // the chart under it. Memory and today first, then habits, the forecast, the forgetting curve and weak spots;
 // quieter sections after. Each scheduler gets its own page: FSRS has a memory model, a rated script
 // (Leitner) has due dates and ratings but no recall, a drill is measured by its runs.
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import { BookOpen, Check, ChevronDown, FileCode, FileText, Flame, Globe, SquareKanban, Library, MessageCircle, Play, Shapes, Store } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -13,15 +13,31 @@ import { api, type ActivityKind, type ActivitySummary, type ConceptMap, type Dec
 import { navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
 import { useFunMode } from "@/lib/fun";
+import { fmtDate, fmtDateTime, fmtFixed, fmtFixedPercent, fmtNumber, t, translateApiError, useI18n } from "@/lib/i18n";
 import { useNarrow } from "@/lib/device";
 import { track } from "@/lib/telemetry";
 import { useMinimiFace } from "@/lib/minimi-face";
 
 /** The engine window: ratings, verdicts and the heatmap cover this many weeks. */
 const WEEKS = 26;
-const pct = (v: number | null | undefined, digits = 0) => (v == null ? "—" : `${(v * 100).toFixed(digits)}%`);
-const num = (n: number) => Math.round(n).toLocaleString("en-US");
-const plural = (n: number, w: string) => `${num(n)} ${w}${n === 1 ? "" : "s"}`;
+const pct = (v: number | null | undefined, digits = 0) => (v == null ? "—" : fmtFixedPercent(v, digits));
+const num = (n: number) => fmtNumber(Math.round(n));
+/** Renders simple inline tags like `<b>...</b>` from a translated string without HTML injection. */
+function rich(text: string, tags: Record<string, (content: string) => ReactNode> = { b: (c) => <b>{c}</b> }): ReactNode {
+  const out: ReactNode[] = [];
+  const re = /<([a-zA-Z0-9_]+)>([\s\S]*?)<\/\1>/g;
+  let last = 0;
+  let k = 0;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text)) !== null) {
+    if (m.index > last) out.push(text.slice(last, m.index));
+    const render = tags[m[1]];
+    out.push(render ? <Fragment key={k++}>{render(m[2])}</Fragment> : m[0]);
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) out.push(text.slice(last));
+  return out;
+}
 /** Deck names often start with an ordering number ("3 Find it on the table"); the page shows the words. */
 const shortName = (deck: string) => deck.split("::").pop()!.replace(/^\d+\s+/, "") || deck.split("::").pop()!;
 const studyUrl = (deck?: string, extra = "") => (deck ? `/study?deck=${encodeURIComponent(deck)}${extra}` : `/study${extra ? `?${extra.slice(1)}` : ""}`);
@@ -45,8 +61,9 @@ export function StatsPage({ deck }: { deck?: string }) {
         setError(null);
       })
       .catch((e) => {
-        setError((e as Error).message);
-        toast.error((e as Error).message);
+        const msg = translateApiError((e as Error).message, (e as { code?: string }).code);
+        setError(msg);
+        toast.error(msg);
       });
   }, [deck]);
 
@@ -67,24 +84,25 @@ export function StatsPage({ deck }: { deck?: string }) {
 }
 
 function Header({ deck, decks, hideScope }: { deck?: string; decks: DeckNode[]; hideScope: boolean }) {
+  const { t } = useI18n();
   const scope = (v: string) => navigate(v === "__all" ? "/stats" : `/stats?deck=${encodeURIComponent(v)}`, { replace: true });
   const live = decks.filter((d) => !d.archived);
   return (
     <header className="mb-[26px] flex flex-wrap items-end gap-3.5 max-md:mb-[18px] max-md:px-1.5">
       <div>
-        <div className="text-xs font-bold tracking-[.13em] text-muted-foreground uppercase">{new Date().toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" })}</div>
-        <h1 className="stats-serif mt-1.5 text-[32px] leading-[1.1] font-semibold tracking-[-.01em]">Stats</h1>
+        <div className="text-xs font-bold tracking-[.13em] text-muted-foreground uppercase">{fmtDate(new Date(), { weekday: "long", month: "short", day: "numeric" })}</div>
+        <h1 className="stats-serif mt-1.5 text-[32px] leading-[1.1] font-semibold tracking-[-.01em]">{t("stats.title")}</h1>
       </div>
       <div className="flex-1" />
       {!hideScope && (
         <Select value={deck ?? "__all"} onValueChange={scope}>
-          <SelectTrigger aria-label="Scope" className="h-auto max-w-[280px] gap-2.5 rounded-[11px] border-0 bg-card py-2 pr-3 pl-2.5 text-sm font-semibold shadow-[inset_0_0_0_1px_var(--border)] max-md:w-full max-md:max-w-none max-md:py-[11px] [&>svg:last-child]:hidden">
+          <SelectTrigger aria-label={t("stats.scope.aria")} className="h-auto max-w-[280px] gap-2.5 rounded-[11px] border-0 bg-card py-2 pr-3 pl-2.5 text-sm font-semibold shadow-[inset_0_0_0_1px_var(--border)] max-md:w-full max-md:max-w-none max-md:py-[11px] [&>svg:last-child]:hidden">
             <Library className="size-[18px] shrink-0 text-muted-foreground" />
             <span className="min-w-0 flex-1 truncate text-left"><SelectValue /></span>
             <ChevronDown className="size-[15px] shrink-0 text-muted-foreground" strokeWidth={2.2} />
           </SelectTrigger>
           <SelectContent position="popper" className="max-h-96" align="end">
-            <SelectItem value="__all">All decks</SelectItem>
+            <SelectItem value="__all">{t("stats.scope.allDecks")}</SelectItem>
             {live.length > 0 && <SelectSeparator />}
             {live.map((d) => (
               <SelectItem key={d.id} value={d.name}>
@@ -174,10 +192,11 @@ function Kv({ items, className }: { items: { value: ReactNode; label: string; to
 }
 
 const CONCEPT_DOT: Record<string, string> = { mastered: "bg-good", "in-progress": "bg-highlight", unlocked: "bg-muted-foreground/60", locked: "bg-transparent ring-1 ring-inset ring-muted-foreground/50" };
-const CONCEPT_STATE: Record<string, string> = { mastered: "Mastered", "in-progress": "In progress", unlocked: "Ready to start", locked: "Locked" };
+const CONCEPT_STATE_KEY: Record<string, string> = { mastered: "stats.concepts.state.mastered", "in-progress": "stats.concepts.state.inProgress", unlocked: "stats.concepts.state.unlocked", locked: "stats.concepts.state.locked" };
 
 /** Decks with prerequisites on: each concept, needs first, with how much of it is mastered. */
 function Concepts({ deck }: { deck: string }) {
+  const { t } = useI18n();
   const [map, setMap] = useState<ConceptMap | null>(null);
   useEffect(() => {
     setMap(null);
@@ -188,22 +207,26 @@ function Concepts({ deck }: { deck: string }) {
   const done = map.concepts.filter((c) => c.state === "mastered").length;
   return (
     <div className="mb-6">
-      <Section q="Which concepts have you mastered?" aside={`${done} of ${map.concepts.length} mastered`}>
+      <Section q={t("stats.concepts.question")} aside={t("stats.concepts.aside", { done: num(done), total: num(map.concepts.length) })}>
         <ul className="flex flex-col text-sm">
-          {map.concepts.map((c) => (
-            <li key={c.concept} className="flex items-center gap-3 py-1.5" title={[c.concept, CONCEPT_STATE[c.state], c.missing.length ? `Needs ${c.missing.map(name).join(", ")}` : ""].filter(Boolean).join(" · ")}>
-              <span className={cn("size-2 shrink-0 rounded-full", CONCEPT_DOT[c.state])} aria-label={CONCEPT_STATE[c.state]} />
-              <span className={cn("min-w-0 flex-1 truncate", c.state === "in-progress" ? "text-highlight" : c.state === "locked" ? "text-muted-foreground" : "")} style={{ paddingLeft: `${Math.min(c.depth, 6) * 0.75}rem` }}>
-                {name(c.concept)}
-              </span>
-              <span className="tabular shrink-0 text-muted-foreground">{c.mastered}/{c.cards}</span>
-            </li>
-          ))}
+          {map.concepts.map((c) => {
+            const stateLabel = CONCEPT_STATE_KEY[c.state] ? t(CONCEPT_STATE_KEY[c.state]) : c.state;
+            return (
+              <li key={c.concept} className="flex items-center gap-3 py-1.5" title={[c.concept, stateLabel, c.missing.length ? t("stats.concepts.needs", { items: c.missing.map(name).join(", ") }) : ""].filter(Boolean).join(" · ")}>
+                <span className={cn("size-2 shrink-0 rounded-full", CONCEPT_DOT[c.state])} aria-label={stateLabel} />
+                <span className={cn("min-w-0 flex-1 truncate", c.state === "in-progress" ? "text-highlight" : c.state === "locked" ? "text-muted-foreground" : "")} style={{ paddingLeft: `${Math.min(c.depth, 6) * 0.75}rem` }}>
+                  {name(c.concept)}
+                </span>
+                <span className="tabular shrink-0 text-muted-foreground">{c.mastered}/{c.cards}</span>
+              </li>
+            );
+          })}
         </ul>
         {(map.cycles.length > 0 || map.danglingNeeds.length > 0) && (
           <p className="mt-3 text-xs text-muted-foreground">
-            {map.cycles.length > 0 && `Concepts that need each other: ${map.cycles.map((c) => c.map(name).join(" ↔ ")).join("; ")}. `}
-            {map.danglingNeeds.length > 0 && `Needed but taught nowhere (treated as met): ${map.danglingNeeds.map(name).join(", ")}.`}
+            {map.cycles.length > 0 && t("stats.concepts.cycles", { items: map.cycles.map((c) => c.map(name).join(" ↔ ")).join("; ") })}
+            {map.cycles.length > 0 && map.danglingNeeds.length > 0 && " "}
+            {map.danglingNeeds.length > 0 && t("stats.concepts.danglingNeeds", { items: map.danglingNeeds.map(name).join(", ") })}
           </p>
         )}
       </Section>
@@ -311,30 +334,31 @@ function Body({ stats: s, deck }: { stats: Stats; deck?: string }) {
 }
 
 function EmptyState() {
+  const { t } = useI18n();
   return (
     <section className="stats-card grid items-center gap-[30px] px-8 py-[34px] max-md:px-5 max-md:py-6 @min-[860px]:grid-cols-[1fr_280px]">
       <div>
-        <div className="text-xs font-bold tracking-[.13em] text-muted-foreground uppercase">Stats</div>
-        <h2 className="stats-serif mt-2 mb-2.5 text-[30px] leading-[1.15] font-semibold">Nothing to measure yet.</h2>
-        <p className="mb-[18px] max-w-[520px] text-[15px] leading-normal text-muted-foreground">Study a few days and this page starts answering three things: how much you'd remember right now, what's coming, and where you're weak.</p>
+        <div className="text-xs font-bold tracking-[.13em] text-muted-foreground uppercase">{t("stats.title")}</div>
+        <h2 className="stats-serif mt-2 mb-2.5 text-[30px] leading-[1.15] font-semibold">{t("stats.empty.heading")}</h2>
+        <p className="mb-[18px] max-w-[520px] text-[15px] leading-normal text-muted-foreground">{t("stats.empty.body")}</p>
         <ul className="mb-[22px] flex flex-col gap-[9px] text-[14.5px]">
           {[
-            [Library, "Add a deck from the Market or import from Anki"],
-            [Play, "Study a little every day"],
-            [Flame, "Come back after a week"],
-          ].map(([Icon, t], i) => {
+            [Library, t("stats.empty.stepAddDeck")],
+            [Play, t("stats.empty.stepStudyDaily")],
+            [Flame, t("stats.empty.stepComeBack")],
+          ].map(([Icon, text], i) => {
             const I = Icon as typeof Library;
             return (
               <li key={i} className="flex items-center gap-2.5">
                 <i className="grid size-[26px] shrink-0 place-items-center rounded-lg bg-[var(--stats-track)] text-muted-foreground"><I className="size-4" /></i>
-                {t as string}
+                {text as string}
               </li>
             );
           })}
         </ul>
         <div className="flex flex-wrap gap-2.5">
-          <Button className="h-11 gap-2 px-5 text-[15px]" onClick={() => navigate("/market")}><Store className="size-[18px]" />Browse the Market</Button>
-          <Button variant="outline" className="h-11 px-5 text-[15px]" onClick={() => navigate("/")}>Go to decks</Button>
+          <Button className="h-11 gap-2 px-5 text-[15px]" onClick={() => navigate("/market")}><Store className="size-[18px]" />{t("stats.empty.browseMarket")}</Button>
+          <Button variant="outline" className="h-11 px-5 text-[15px]" onClick={() => navigate("/")}>{t("stats.empty.goToDecks")}</Button>
         </div>
       </div>
       <div aria-hidden className="opacity-50 grayscale max-md:hidden">
@@ -350,6 +374,7 @@ function EmptyState() {
 }
 
 function FsrsBody({ stats: s, d, deck }: { stats: Stats; d: D; deck?: string }) {
+  const { t } = useI18n();
   const phone = useNarrow();
   const others = s.schedulers.filter((x) => x.kind !== "fsrs");
   const studied = s.cards.total - s.cards.new;
@@ -357,10 +382,21 @@ function FsrsBody({ stats: s, d, deck }: { stats: Stats; d: D; deck?: string }) 
   const weak = weakDecks(s, d, deck);
 
   if (studied === 0 && s.cards.total > 0) {
+    const firstN = Math.min(10, s.cards.new);
     return (
       <Stack>
-        <Section q="Nothing studied yet" a={<><b>{num(s.cards.total)}</b> new cards in {deck ? shortName(deck) : "your decks"}. Stats show up after your first reviews.</>}>
-          <Button className="h-12 gap-2.5 px-6 text-base" onClick={() => navigate(studyUrl(deck))}><Play className="size-[15px] fill-current" />Learn the first {Math.min(10, s.cards.new)}</Button>
+        <Section
+          q={t("stats.unstudied.question")}
+          a={rich(
+            deck
+              ? t("stats.unstudied.answerDeck", { count: s.cards.total, n: num(s.cards.total), deck: shortName(deck) })
+              : t("stats.unstudied.answerAll", { count: s.cards.total, n: num(s.cards.total) }),
+          )}
+        >
+          <Button className="h-12 gap-2.5 px-6 text-base" onClick={() => navigate(studyUrl(deck))}>
+            <Play className="size-[15px] fill-current" />
+            {t("stats.unstudied.learnFirst", { count: firstN, n: num(firstN) })}
+          </Button>
         </Section>
         {others.length > 0 && <Schedulers list={s.schedulers} />}
         {s.practice.slice(0, 4).map((p) => <PracticePanel key={p.cardId} card={p} />)}
@@ -376,25 +412,43 @@ function FsrsBody({ stats: s, d, deck }: { stats: Stats; d: D; deck?: string }) 
   return (
     <Stack>
       {/* Memory and today */}
-      <section aria-label="How's your memory?" className="stats-card @container grid items-stretch gap-x-11 gap-y-6 px-[26px] py-6 max-md:!bg-transparent max-md:gap-3 max-md:p-0 max-md:!shadow-none @min-[860px]:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+      <section aria-label={t("stats.memory.question")} className="stats-card @container grid items-stretch gap-x-11 gap-y-6 px-[26px] py-6 max-md:!bg-transparent max-md:gap-3 max-md:p-0 max-md:!shadow-none @min-[860px]:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <div className="min-w-0 max-md:stats-card max-md:rounded-[18px] max-md:px-4 max-md:pt-[18px] max-md:pb-4">
-          <Q aside={early ? <span className="text-xs font-semibold">early estimate</span> : undefined}>How's your memory?</Q>
+          <Q aside={early ? <span className="text-xs font-semibold">{t("stats.memory.earlyEstimate")}</span> : undefined}>{t("stats.memory.question")}</Q>
           <A className="mb-1.5">
-            You'd remember {early ? "about " : ""}<b>{early ? `${Math.round(recall * 20) * 5}%` : pct(recall)}</b> of your cards right now.{" "}
-            {recall >= target - 0.005 ? `That's above your ${Math.round(target * 100)}% target.` : <>Your target is {Math.round(target * 100)}%, so you're <span className="text-[var(--learn)]">{plural(Math.max(1, under), "point")} under</span>.</>}
+            {rich(early ? t("stats.memory.rememberEarly", { pct: fmtFixedPercent(Math.round(recall * 20) / 20, 0) }) : t("stats.memory.remember", { pct: pct(recall) }))}{" "}
+            {recall >= target - 0.005
+              ? t("stats.memory.aboveTarget", { target: Math.round(target * 100) })
+              : rich(t("stats.memory.belowTarget", { count: Math.max(1, under), n: num(Math.max(1, under)), target: Math.round(target * 100) }), {
+                  warn: (c) => <span className="text-[var(--learn)]">{c}</span>,
+                })}
           </A>
           <Gauge value={recall} target={target} />
           <Foot>
             {early
-              ? <>Based on {plural(studied, "card")} over {plural(d.activeDays, "day")}. It settles after about a week.</>
+              ? t("stats.memory.footEarly", {
+                  cards: t("stats.count.cards", { count: studied, n: num(studied) }),
+                  days: t("stats.count.days", { count: d.activeDays, n: num(d.activeDays) }),
+                })
               : tr.reviewed
-                ? <>That's Etude's prediction from your answers. In real reviews you got <b>{pct(tr.rate)}</b> right over the last 30 days ({num(tr.passed)} of {num(tr.reviewed)}).</>
-                : <>That's Etude's prediction from your answers. Real review results show up here after a few reviews.</>}
+                ? rich(t("stats.memory.footTrueRetention", { rate: pct(tr.rate), passed: num(tr.passed), reviewed: num(tr.reviewed) }))
+                : t("stats.memory.footNoReviews")}
           </Foot>
           {!early && first && (
             <MinimiLine
-              text={<>Hm. <b>{shortName(first.deck)}</b> is the one dragging you down. {first.due ? <>{d.minutes(first.due) === 1 ? "One minute" : `${d.minutes(first.due)} minutes`} on its {plural(first.due, "due card")} fixes most of it.</> : "Do a few more of those."}</>}
-              plain={<>Weakest right now: {shortName(first.deck)}, {pct(first.recall)}.</>}
+              text={
+                <>
+                  {rich(t("stats.memory.minimiDragging", { deck: shortName(first.deck) }))}{" "}
+                  {first.due
+                    ? t("stats.memory.minimiDue", {
+                        count: d.minutes(first.due),
+                        n: num(d.minutes(first.due)),
+                        dueCards: t("stats.count.dueCards", { count: first.due, n: num(first.due) }),
+                      })
+                    : t("stats.memory.minimiNoDue")}
+                </>
+              }
+              plain={t("stats.memory.plainWeakest", { deck: shortName(first.deck), recall: pct(first.recall) })}
             />
           )}
         </div>
@@ -405,32 +459,33 @@ function FsrsBody({ stats: s, d, deck }: { stats: Stats; d: D; deck?: string }) 
       {deck && <Concepts deck={deck} />}
 
       {/* Streak and heatmap */}
-      <Section q="How are you studying?" a={habitSentence(s, d)}>
+      <Section q={t("stats.habits.question")} a={habitSentence(s, d)}>
         <div className="mb-[22px] flex flex-wrap items-center gap-x-[26px] gap-y-3 max-md:mb-4 max-md:gap-x-4">
           <div className="flex items-center gap-2">
             <Flame className="size-10 fill-[var(--stats-streak)] text-[var(--stats-streak)] max-md:size-9" strokeWidth={1.5} />
             <b className="tabular text-[40px] leading-none font-extrabold tracking-[-.03em] text-[var(--stats-streak)] max-md:text-[34px]">{s.streak}</b>
             <span className="flex flex-col text-[12.5px] leading-tight font-semibold text-muted-foreground">
-              <i className="text-sm font-bold text-[var(--stats-streak-ink)] not-italic">day streak</i>best {s.bestStreak}
+              <i className="text-sm font-bold text-[var(--stats-streak-ink)] not-italic">{t("stats.habits.dayStreak", { count: s.streak })}</i>
+              {t("stats.habits.bestStreak", { n: num(s.bestStreak) })}
             </span>
           </div>
           <WeekRow stats={s} d={d} />
         </div>
-        {d.totalAnswers ? <Heatmap days={s.days} weeks={WEEKS} today={s.today.day} phone={phone} /> : <Empty>No reviews in the last {WEEKS} weeks. Each study day fills a square here.</Empty>}
+        {d.totalAnswers ? <Heatmap days={s.days} weeks={WEEKS} today={s.today.day} phone={phone} /> : <Empty>{t("stats.habits.heatmapEmpty", { count: WEEKS, n: num(WEEKS) })}</Empty>}
       </Section>
 
       <ForecastSection stats={s} d={d} deck={deck} />
 
       {s.curve.length > 0 &&
         (early ? (
-          <Section q="If you stopped today">
+          <Section q={t("stats.curve.question")}>
             <div className="relative mt-3">
               <div style={{ height: 150 }} />
-              <div className="absolute inset-0 grid place-items-center rounded-[10px] bg-card/55 p-2.5 text-center text-[13.5px] font-medium text-muted-foreground">The forgetting curve needs about a week of reviews. It shows up around {fmtDay(d.back(-(7 - d.activeDays)))}.</div>
+              <div className="absolute inset-0 grid place-items-center rounded-[10px] bg-card/55 p-2.5 text-center text-[13.5px] font-medium text-muted-foreground">{t("stats.curve.early", { date: fmtDay(d.back(-(7 - d.activeDays))) })}</div>
             </div>
           </Section>
         ) : (
-          <Section q="If you stopped today" a={stopSentence(s, target)}>
+          <Section q={t("stats.curve.question")} a={stopSentence(s, target)}>
             <ForgettingCurve curve={s.curve} target={target} height={210} />
           </Section>
         ))}
@@ -442,9 +497,16 @@ function FsrsBody({ stats: s, d, deck }: { stats: Stats; d: D; deck?: string }) 
       {d.totalAnswers > 0 && (
         <Row2>
           <HoursSection stats={s} d={d} />
-          <Section q="How much time?" a={d.totalMs - d.weekMs < 60000 ? <><b>{fmtDuration(d.weekMs)}</b> so far, all of it this week.</> : <><b>{fmtDuration(d.weekMs)}</b> this week, {fmtDuration(d.totalMs)} in the last {WEEKS} weeks.</>}>
+          <Section
+            q={t("stats.time.question")}
+            a={rich(
+              d.totalMs - d.weekMs < 60000
+                ? t("stats.time.answerWeekOnly", { week: fmtDuration(d.weekMs) })
+                : t("stats.time.answer", { week: fmtDuration(d.weekMs), total: fmtDuration(d.totalMs), count: WEEKS, n: num(WEEKS) }),
+            )}
+          >
             <DayBars stats={s} d={d} />
-            <Foot>Minutes per day, last 30 days.</Foot>
+            <Foot>{t("stats.time.foot")}</Foot>
           </Section>
         </Row2>
       )}
@@ -465,6 +527,7 @@ function FsrsBody({ stats: s, d, deck }: { stats: Stats; d: D; deck?: string }) 
 // ------------------------------------------------------------------ today
 
 function TodayPanel({ stats: s, d, deck }: { stats: Stats; d: D; deck?: string }) {
+  const { t } = useI18n();
   const due = s.forecast[0]?.due ?? 0;
   const done = s.today.reviews;
   const tot = done + due;
@@ -474,33 +537,52 @@ function TodayPanel({ stats: s, d, deck }: { stats: Stats; d: D; deck?: string }
   const tomorrow = s.forecast[1]?.due ?? 0;
   const canLearn = s.cards.new > 0;
   return (
-    <div aria-label="Today" className="flex min-w-0 flex-col justify-between gap-5 rounded-[14px] bg-[var(--stats-inset)] px-5 py-[18px] max-md:stats-card max-md:gap-4 max-md:rounded-[18px] max-md:!bg-card max-md:px-4 max-md:pt-[18px] max-md:pb-4 @min-[560px]:@max-[859px]:flex-row @min-[560px]:@max-[859px]:items-center @min-[560px]:@max-[859px]:gap-8">
+    <div aria-label={t("stats.today.title")} className="flex min-w-0 flex-col justify-between gap-5 rounded-[14px] bg-[var(--stats-inset)] px-5 py-[18px] max-md:stats-card max-md:gap-4 max-md:rounded-[18px] max-md:!bg-card max-md:px-4 max-md:pt-[18px] max-md:pb-4 @min-[560px]:@max-[859px]:flex-row @min-[560px]:@max-[859px]:items-center @min-[560px]:@max-[859px]:gap-8">
       <div className="flex min-w-0 flex-col gap-3 @min-[560px]:@max-[859px]:flex-[1.25]">
-        <Q>Today</Q>
+        <Q>{t("stats.today.title")}</Q>
         <Kv
           items={[
-            { value: num(due), label: "due now" },
-            { value: num(done), label: "done today" },
-            { value: <>{Math.round(s.today.ms / 60000)}<small className="ml-0.5 font-sans text-sm font-medium text-muted-foreground">min</small></>, label: "studied" },
+            { value: num(due), label: t("stats.today.dueNow") },
+            { value: num(done), label: t("stats.today.doneToday") },
+            { value: <>{Math.round(s.today.ms / 60000)}<small className="ml-0.5 font-sans text-sm font-medium text-muted-foreground">{t("stats.today.minUnit")}</small></>, label: t("stats.today.studied") },
           ]}
         />
-        <div className="mt-1 h-2 overflow-hidden rounded bg-[var(--stats-track)]" role="progressbar" aria-valuenow={share} aria-valuemin={0} aria-valuemax={100} aria-label={`${done} of ${tot} done today`}>
+        <div className="mt-1 h-2 overflow-hidden rounded bg-[var(--stats-track)]" role="progressbar" aria-valuenow={share} aria-valuemin={0} aria-valuemax={100} aria-label={t("stats.today.progressAria", { done: num(done), total: num(tot) })}>
           <i className="stats-grow-x block h-full rounded-l bg-highlight" style={{ width: `${share}%` }} />
         </div>
         <p className="text-[13px] leading-[1.45] text-pretty text-muted-foreground">
-          {s.overdue > 0 && <span className="text-[var(--again)]">{plural(s.overdue, "card")} overdue. </span>}
-          {due ? <>{share >= 40 && share <= 60 ? "Halfway there. " : ""}{left === 1 ? "About a minute" : left < 60 ? `About ${left} minutes` : `About ${fmtDuration(left * 60000)}`} left at today's pace.</> : done ? "All done for today." : "Nothing waiting."}
-          {drills > 0 && <> {plural(drills, "drill")} ready too.</>}
+          {s.overdue > 0 && <span className="text-[var(--again)]">{t("stats.today.overdue", { count: s.overdue, n: num(s.overdue) })} </span>}
+          {due ? (
+            <>
+              {share >= 40 && share <= 60 ? `${t("stats.today.halfway")} ` : ""}
+              {left < 60
+                ? t("stats.today.leftMinutes", { count: left, n: num(left) })
+                : t("stats.today.leftDuration", { duration: fmtDuration(left * 60000) })}
+            </>
+          ) : done ? (
+            t("stats.today.allDone")
+          ) : (
+            t("stats.today.nothingWaiting")
+          )}
+          {drills > 0 && <> {t("stats.today.drillsReady", { count: drills, n: num(drills) })}</>}
         </p>
       </div>
       <div className="flex min-w-0 flex-col gap-3 @min-[560px]:@max-[859px]:flex-1">
         <Button className="h-12 w-full gap-2.5 text-base font-semibold" disabled={!due && !canLearn} onClick={() => navigate(studyUrl(deck))}>
           <Play className="size-[15px] fill-current" />
-          {due ? `Review ${num(due)}` : canLearn ? "Learn new cards" : "Nothing due"}
+          {due ? t("stats.action.reviewCount", { n: num(due) }) : canLearn ? t("stats.today.learnNewCards") : t("stats.today.nothingDue")}
         </Button>
         <div className="flex items-baseline justify-center gap-2 text-[13px] text-muted-foreground">
-          <span className="font-semibold text-foreground">Tomorrow</span>
-          {tomorrow ? <><b className="tabular text-sm font-semibold text-foreground">{num(tomorrow)}</b><span>cards · about {fmtDuration(d.minutes(tomorrow) * 60000)}</span></> : <span>nothing due</span>}
+          <span className="font-semibold text-foreground">{t("stats.today.tomorrow")}</span>
+          {tomorrow ? (
+            <span>
+              {rich(t("stats.today.tomorrowCards", { count: tomorrow, n: num(tomorrow), duration: fmtDuration(d.minutes(tomorrow) * 60000) }), {
+                b: (c) => <b className="tabular text-sm font-semibold text-foreground">{c}</b>,
+              })}
+            </span>
+          ) : (
+            <span>{t("stats.today.tomorrowNothingDue")}</span>
+          )}
         </div>
       </div>
     </div>
@@ -510,18 +592,20 @@ function TodayPanel({ stats: s, d, deck }: { stats: Stats; d: D; deck?: string }
 // ------------------------------------------------------------------ habits
 
 function habitSentence(s: Stats, d: D): ReactNode {
-  const at = d.hourTotal ? <> You study most around <b>{hourName(d.busiest.hour)}</b>.</> : null;
-  if (s.streak) return <><b>{plural(s.streak, "day")}</b> in a row.{at}</>;
-  if (s.bestStreak) return <>No streak right now. Your best was <b>{plural(s.bestStreak, "day")}</b>.</>;
-  return <>No streak yet. Study today to start one.</>;
+  const at = d.hourTotal ? <> {rich(t("stats.habits.busiestHour", { hour: hourName(d.busiest.hour) }))}</> : null;
+  if (s.streak) return <>{rich(t("stats.habits.streak", { count: s.streak, n: num(s.streak) }))}{at}</>;
+  if (s.bestStreak) return rich(t("stats.habits.noStreakWithBest", { count: s.bestStreak, n: num(s.bestStreak) }));
+  return t("stats.habits.noStreakYet");
 }
 
 /** This week, Monday first: a check for each study day, today ringed. */
 function WeekRow({ stats: s, d }: { stats: Stats; d: D }) {
+  const { t } = useI18n();
   const todayIdx = (parseDay(s.today.day).getDay() + 6) % 7;
+  const weekdayLetters = Array.from({ length: 7 }, (_, i) => fmtDate(new Date(2024, 0, 1 + i), { weekday: "narrow" }));
   return (
-    <div className="flex gap-2.5 max-md:gap-1.5" aria-label="This week">
-      {["M", "T", "W", "T", "F", "S", "S"].map((l, i) => {
+    <div className="flex gap-2.5 max-md:gap-1.5" aria-label={t("stats.habits.thisWeekAria")}>
+      {weekdayLetters.map((l, i) => {
         const k = i <= todayIdx ? d.back(todayIdx - i) : null;
         const e = k ? d.byDay.get(k) : undefined;
         const on = !!e && d.act(e) > 0;
@@ -545,6 +629,7 @@ function WeekRow({ stats: s, d }: { stats: Stats; d: D }) {
 // ------------------------------------------------------------------ forecast
 
 function ForecastSection({ stats: s, deck }: { stats: Stats; d?: D; deck?: string }) {
+  const { t } = useI18n();
   const phone = useNarrow();
   const [range, setRange] = useState<14 | 30>(14);
   const f = s.forecast;
@@ -564,7 +649,7 @@ function ForecastSection({ stats: s, deck }: { stats: Stats; d?: D; deck?: strin
       next.setDate(next.getDate() + 1);
       if (dl < start) break;
       if (dl < next) {
-        mark = { at: i + (dl.getTime() - start.getTime()) / (next.getTime() - start.getTime()), label: "Exam" };
+        mark = { at: i + (dl.getTime() - start.getTime()) / (next.getTime() - start.getTime()), label: t("stats.forecast.exam") };
         break;
       }
     }
@@ -573,21 +658,30 @@ function ForecastSection({ stats: s, deck }: { stats: Stats; d?: D; deck?: strin
   const narrow = phone || n > 14;
   const labels = shown.map((x, i) => {
     const day = parseDay(x.day);
-    if (i === 0) return "Today";
-    if (n > 14) return i % 7 === 0 ? day.toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "";
-    if (narrow) return i % 2 === 0 ? day.toLocaleDateString("en-US", { weekday: "narrow" }) : "";
-    return i === 1 ? "Tmrw" : day.toLocaleDateString("en-US", { weekday: "short" });
+    if (i === 0) return t("stats.day.today");
+    if (n > 14) return i % 7 === 0 ? fmtDate(day, { month: "short", day: "numeric" }) : "";
+    if (narrow) return i % 2 === 0 ? fmtDate(day, { weekday: "narrow" }) : "";
+    return i === 1 ? t("stats.day.tmrw") : fmtDate(day, { weekday: "short" });
   });
   const bd = parseDay(f[bi]?.day ?? f[0].day);
   return (
     <Section
-      q="What's coming?"
-      aside={<Seg<14 | 30> label="Forecast range" value={range} onChange={setRange} options={[[14, phone ? "Week" : "2 weeks"], [30, "30 days"]]} />}
-      a={total ? <><b>{num(f[1]?.due ?? 0)}</b> tomorrow and <b>{num(rest)}</b> more in the six days after.{bi > 1 && f[bi].due > 0 ? ` ${bd.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}, is the busy one.` : ""}</> : <>Nothing is scheduled in the next 30 days.</>}
+      q={t("stats.forecast.question")}
+      aside={<Seg<14 | 30> label={t("stats.forecast.rangeAria")} value={range} onChange={setRange} options={[[14, phone ? t("stats.forecast.rangeWeek") : t("stats.forecast.rangeTwoWeeks")], [30, t("stats.forecast.range30Days")]]} />}
+      a={
+        total ? (
+          <>
+            {rich(t("stats.forecast.answer", { tomorrow: num(f[1]?.due ?? 0), rest: num(rest) }))}
+            {bi > 1 && f[bi].due > 0 ? ` ${t("stats.forecast.busiestDay", { date: fmtDate(bd, { weekday: "short", month: "short", day: "numeric" }) })}` : ""}
+          </>
+        ) : (
+          t("stats.forecast.emptyAnswer")
+        )
+      }
     >
       {total > 0 ? (
         <Bars
-          label={`Cards due per day for the next ${n} days`}
+          label={t("stats.forecast.chartAria", { count: n, n: num(n) })}
           values={shown.map((x) => x.due)}
           labels={labels}
           height={phone ? 170 : 150}
@@ -597,21 +691,35 @@ function ForecastSection({ stats: s, deck }: { stats: Stats; d?: D; deck?: strin
           hot={(i) => i === 0}
           strong={(i) => i < 2}
           showValues={(i) => n <= 14 && (!phone || i < 2 || shown.length <= 8)}
-          tip={(i) => [i === 0 ? "Today" : i === 1 ? "Tomorrow" : fmtDay(shown[i].day), `${plural(shown[i].due, "card")} due${i === 0 && s.overdue ? ` (${s.overdue} overdue)` : ""}`]}
+          tip={(i) => [
+            i === 0 ? t("stats.day.today") : i === 1 ? t("stats.day.tomorrow") : fmtDay(shown[i].day),
+            i === 0 && s.overdue
+              ? t("stats.forecast.tipDueWithOverdue", { count: shown[i].due, n: num(shown[i].due), overdue: num(s.overdue) })
+              : t("stats.forecast.tipDue", { count: shown[i].due, n: num(shown[i].due) }),
+          ]}
         />
       ) : (
-        <Empty>New cards enter the forecast once you study them.</Empty>
+        <Empty>{t("stats.forecast.empty")}</Empty>
       )}
       {(s.overdue > 0 || s.deadline || !deck) && total > 0 && (
         <Foot>
-          {s.overdue > 0 && <>Today includes {plural(s.overdue, "overdue card")}. </>}
+          {s.overdue > 0 && <>{t("stats.forecast.footOverdue", { count: s.overdue, n: num(s.overdue) })} </>}
           {s.deadline && (
             <>
-              Exam {new Date(s.deadline).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
-              {new Date(s.deadline) < new Date() ? " (passed)" : after ? " (after this window)" : ""}, last reviews at least {s.deadlineMargin} h before.{" "}
+              {t(
+                new Date(s.deadline) < new Date()
+                  ? "stats.forecast.footDeadlinePassed"
+                  : after
+                    ? "stats.forecast.footDeadlineAfter"
+                    : "stats.forecast.footDeadline",
+                {
+                  date: fmtDateTime(s.deadline, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }),
+                  hours: num(s.deadlineMargin),
+                },
+              )}{" "}
             </>
           )}
-          {!deck && !s.deadline && "Pick a deck to see its exam deadline here."}
+          {!deck && !s.deadline && t("stats.forecast.footPickDeck")}
         </Foot>
       )}
     </Section>
@@ -621,9 +729,9 @@ function ForecastSection({ stats: s, deck }: { stats: Stats; d?: D; deck?: strin
 function stopSentence(s: Stats, target: number): ReactNode {
   const at30 = s.curve.find((p) => p.days === 30)?.recall ?? s.curve[s.curve.length - 1].recall;
   const cross = crossing(s.curve, target);
-  if (cross === 0) return <>You're already under your target. With no reviews you'd be at <b>{pct(at30)}</b> in a month.</>;
-  if (cross == null) return <>Even with no reviews for {spanWord(s.curve[s.curve.length - 1].days)}, you'd stay above {Math.round(target * 100)}%.</>;
-  return <>Stop now and you'd drop under {Math.round(target * 100)}% in <b>{spanWord(cross)}</b>, and to <b>{pct(at30)}</b> in a month.</>;
+  if (cross === 0) return rich(t("stats.curve.alreadyUnder", { pct: pct(at30) }));
+  if (cross == null) return t("stats.curve.stayAbove", { span: spanWord(s.curve[s.curve.length - 1].days), target: Math.round(target * 100) });
+  return rich(t("stats.curve.dropUnder", { target: Math.round(target * 100), span: spanWord(cross), pct: pct(at30) }));
 }
 
 // ------------------------------------------------------------------ weak spots
@@ -636,24 +744,25 @@ function weakDecks(s: Stats, d: D, deck?: string) {
 }
 
 function WeakSection({ stats: s, d, deck, weak, early }: { stats: Stats; d: D; deck?: string; weak: DeckRoll[]; early: boolean }) {
-  const tagsSeen = s.tagTree.some((t) => t.seen > 0);
+  const { t } = useI18n();
+  const tagsSeen = s.tagTree.some((tag) => tag.seen > 0);
   const [view, setView] = useState<"decks" | "tags">(weak.length >= 2 || !tagsSeen ? "decks" : "tags");
   const [all, setAll] = useState(false);
   const target = d.target;
   if (early)
     return (
-      <Section q="Where are you weak?" a="Too early to say.">
-        <Foot className="mt-0">Weak spots need a few days of answers per deck. Check back around <b>{fmtDay(d.back(-(5 - d.activeDays)))}</b>.</Foot>
+      <Section q={t("stats.weak.question")} a={t("stats.weak.tooEarly")}>
+        <Foot className="mt-0">{rich(t("stats.weak.earlyFoot", { date: fmtDay(d.back(-(5 - d.activeDays))) }))}</Foot>
       </Section>
     );
   if (!weak.length && !tagsSeen) return null;
   const v = weak.length ? view : "tags";
-  const switcher = weak.length && tagsSeen ? <Seg<"decks" | "tags"> label="Weak spots by" value={view} onChange={setView} options={[["decks", "Decks"], ["tags", "Tags"]]} /> : undefined;
+  const switcher = weak.length && tagsSeen ? <Seg<"decks" | "tags"> label={t("stats.weak.viewAria")} value={view} onChange={setView} options={[["decks", t("stats.weak.viewDecks")], ["tags", t("stats.weak.viewTags")]]} /> : undefined;
   if (v === "tags") return <WeakTags stats={s} target={target} deck={deck} aside={switcher} />;
   const shown = all ? weak : weak.slice(0, 5);
   const w = weak[0];
   return (
-    <Section q="Where are you weak?" aside={switcher} a={<><b>{shortName(w.deck)}</b> is your weakest, at {pct(w.recall)}.</>}>
+    <Section q={t("stats.weak.question")} aside={switcher} a={rich(t("stats.weak.weakestDeck", { deck: shortName(w.deck), recall: pct(w.recall) }))}>
       <div className="flex flex-col">
         {shown.map((r) => {
           const parent = r.deck.includes("::") ? shortName(r.deck.slice(0, r.deck.lastIndexOf("::"))) : null;
@@ -661,10 +770,16 @@ function WeakSection({ stats: s, d, deck, weak, early }: { stats: Stats; d: D; d
             <WeakRow
               key={r.deck}
               name={shortName(r.deck)}
-              sub={deck ? `${num(r.seen)} studied · ${num(r.due)} due` : `${parent ? `${parent} · ` : ""}${num(r.due)} due`}
+              sub={
+                deck
+                  ? t("stats.weak.subDeckScope", { studied: num(r.seen), due: num(r.due) })
+                  : parent
+                    ? t("stats.weak.subWithParent", { parent, due: num(r.due) })
+                    : t("stats.weak.subDueOnly", { due: num(r.due) })
+              }
               recall={r.recall!}
               target={target}
-              action={r.due ? `Review ${num(r.due)}` : "Practice"}
+              action={r.due ? t("stats.action.reviewCount", { n: num(r.due) }) : t("stats.action.practice")}
               onAction={() => navigate(studyUrl(r.deck, r.due ? "" : "&ahead=1"))}
               onOpen={() => navigate(`/stats?deck=${encodeURIComponent(r.deck)}`)}
             />
@@ -673,10 +788,10 @@ function WeakSection({ stats: s, d, deck, weak, early }: { stats: Stats; d: D; d
       </div>
       {weak.length > 5 && (
         <button type="button" className="mt-2 h-10 rounded-[9px] px-3 text-[13px] font-semibold shadow-[inset_0_0_0_1px_var(--border)] hover:bg-accent" onClick={() => setAll(!all)}>
-          {all ? "Show fewer" : `Show all ${weak.length}`}
+          {all ? t("stats.action.showFewer") : t("stats.action.showAll", { n: num(weak.length) })}
         </button>
       )}
-      <Foot>Bars run from 50% to 100%, like the one at the top. The little arrow marks your {Math.round(target * 100)}% target. The button opens a session with only that deck's cards.</Foot>
+      <Foot>{t("stats.weak.decksFoot", { target: Math.round(target * 100) })}</Foot>
     </Section>
   );
 }
@@ -701,20 +816,31 @@ function WeakRow({ name, sub, recall, target, action, onAction, onOpen, mono }: 
 
 /** Weak spots by tag, with the tag groups as chips: a row opens those cards in Browse. */
 function WeakTags({ stats: s, target, deck, aside }: { stats: Stats; target: number; deck?: string; aside?: ReactNode }) {
+  const { t } = useI18n();
   const tree = s.tagTree;
-  const roots = useMemo(() => tree.filter((t) => t.depth === 0 && tree.some((x) => x.tag.startsWith(t.tag + "::"))).sort((a, b) => b.cards - a.cards), [tree]);
+  const roots = useMemo(() => tree.filter((item) => item.depth === 0 && tree.some((x) => x.tag.startsWith(item.tag + "::"))).sort((a, b) => b.cards - a.cards), [tree]);
   const [group, setGroup] = useState("__leaf");
   const [all, setAll] = useState(false);
-  const inGroup = group === "__leaf" ? tree.filter((t) => t.direct) : tree.filter((t) => t.tag.startsWith(group + "::"));
-  const seen = inGroup.filter((t) => t.seen > 0).sort((a, b) => a.recall! - b.recall! || b.seen - a.seen);
-  const unseen = inGroup.filter((t) => t.seen === 0).length;
+  const inGroup = group === "__leaf" ? tree.filter((item) => item.direct) : tree.filter((item) => item.tag.startsWith(group + "::"));
+  const seen = inGroup.filter((item) => item.seen > 0).sort((a, b) => a.recall! - b.recall! || b.seen - a.seen);
+  const unseen = inGroup.filter((item) => item.seen === 0).length;
   const shown = all ? seen : seen.slice(0, 5);
   const scope = deck ? `deck:"${deck}" ` : "";
   return (
-    <Section q="Where are you weak?" aside={aside} a={seen[0] ? <><b className="font-mono text-[0.85em]">{seen[0].tag.split("::").pop()}</b> is your weakest tag, at {pct(seen[0].recall)}.</> : "No studied tags yet."}>
+    <Section
+      q={t("stats.weak.question")}
+      aside={aside}
+      a={
+        seen[0]
+          ? rich(t("stats.weak.weakestTag", { tag: seen[0].tag.split("::").pop()!, recall: pct(seen[0].recall) }), {
+              b: (c) => <b className="font-mono text-[0.85em]">{c}</b>,
+            })
+          : t("stats.weak.noStudiedTags")
+      }
+    >
       {roots.length > 0 && (
-        <div className="mb-3 flex flex-wrap gap-1.5" role="radiogroup" aria-label="Tag group">
-          {[["__leaf", "Every tag"], ...roots.map((r) => [r.tag, r.tag])].map(([k, l]) => (
+        <div className="mb-3 flex flex-wrap gap-1.5" role="radiogroup" aria-label={t("stats.weak.tagGroupAria")}>
+          {[["__leaf", t("stats.weak.everyTag")], ...roots.map((r) => [r.tag, r.tag])].map(([k, l]) => (
             <button key={k} type="button" role="radio" aria-checked={group === k} onClick={() => setGroup(k)} className={cn("h-9 rounded-full px-3.5 text-[13px] font-medium text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)] hover:text-foreground", group === k && "bg-accent text-foreground")}>
               {l}
             </button>
@@ -722,46 +848,54 @@ function WeakTags({ stats: s, target, deck, aside }: { stats: Stats; target: num
         </div>
       )}
       <div className="flex flex-col">
-        {shown.map((t) => {
-          const label = group === "__leaf" ? t.tag : t.tag.slice(group.length + 2);
+        {shown.map((item) => {
+          const label = group === "__leaf" ? item.tag : item.tag.slice(group.length + 2);
           return (
             <WeakRow
-              key={t.tag}
+              key={item.tag}
               mono
               name={label}
-              sub={t.seen === t.cards ? plural(t.cards, "card") : `${num(t.seen)} of ${plural(t.cards, "card")} studied`}
-              recall={t.recall!}
+              sub={
+                item.seen === item.cards
+                  ? t("stats.count.cards", { count: item.cards, n: num(item.cards) })
+                  : t("stats.weak.tagCardsStudied", { seen: num(item.seen), count: item.cards, total: num(item.cards) })
+              }
+              recall={item.recall!}
               target={target}
-              action="Browse"
-              onAction={() => navigate(`/browse?q=${encodeURIComponent(`${scope}tag:${t.tag}`)}`)}
-              onOpen={() => navigate(`/browse?q=${encodeURIComponent(`${scope}tag:${t.tag}`)}`)}
+              action={t("stats.action.browse")}
+              onAction={() => navigate(`/browse?q=${encodeURIComponent(`${scope}tag:${item.tag}`)}`)}
+              onOpen={() => navigate(`/browse?q=${encodeURIComponent(`${scope}tag:${item.tag}`)}`)}
             />
           );
         })}
       </div>
-      {!seen.length && <Empty>None of these tags has a studied card yet. Recall per tag appears after your first reviews.</Empty>}
+      {!seen.length && <Empty>{t("stats.weak.tagsEmpty")}</Empty>}
       <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
         {seen.length > 5 && (
           <button type="button" className="h-10 rounded-[9px] px-3 text-[13px] font-semibold text-foreground shadow-[inset_0_0_0_1px_var(--border)] hover:bg-accent" onClick={() => setAll(!all)}>
-            {all ? "Show fewer" : `Show all ${seen.length}`}
+            {all ? t("stats.action.showFewer") : t("stats.action.showAll", { n: num(seen.length) })}
           </button>
         )}
-        {unseen > 0 && <span>{plural(unseen, "tag")} not studied yet</span>}
+        {unseen > 0 && <span>{t("stats.weak.tagsUnseen", { count: unseen, n: num(unseen) })}</span>}
       </div>
-      <Foot>Bars run from 50% to 100%. The little arrow marks your {Math.round(target * 100)}% target.</Foot>
+      <Foot>{t("stats.weak.tagsFoot", { target: Math.round(target * 100) })}</Foot>
     </Section>
   );
 }
 
 // ------------------------------------------------------------------ quieter sections
 
-function HoursSection({ stats: s, d, q = "When do you study?" }: { stats: Stats; d: D; q?: string }) {
+function HoursSection({ stats: s, d, q }: { stats: Stats; d: D; q?: string }) {
+  const { t } = useI18n();
   const late = d.lateShare > 0.5;
   const hot = (h: number) => (late ? d.LATE.includes(h) : h === d.busiest.hour);
   return (
-    <Section q={q} a={late ? <>Late. <b>{Math.round(d.lateShare * 100)}%</b> of your answers come between 9&nbsp;pm and 2&nbsp;am.</> : <>Mostly around <b>{hourName(d.busiest.hour)}</b>.</>}>
+    <Section
+      q={q ?? t("stats.hours.question")}
+      a={rich(late ? t("stats.hours.answerLate", { pct: Math.round(d.lateShare * 100) }) : t("stats.hours.answerUsually", { hour: hourName(d.busiest.hour) }))}
+    >
       <Bars
-        label="Answers by hour of day"
+        label={t("stats.hours.chartAria")}
         values={s.hours.map((h) => h.reviews)}
         labels={s.hours.map((h) => (h.hour % 6 === 0 ? hourName(h.hour) : ""))}
         startLabels
@@ -769,86 +903,105 @@ function HoursSection({ stats: s, d, q = "When do you study?" }: { stats: Stats;
         hot={hot}
         tip={(i) => {
           const h = s.hours[i];
-          return [hourName(h.hour), h.reviews ? `${Math.round((h.reviews / d.hourTotal) * 100)}% of your answers${h.rated ? ` · ${Math.round((h.passed / h.rated) * 100)}% not Again` : ""}` : "nothing"];
+          const share = Math.round((h.reviews / d.hourTotal) * 100);
+          return [
+            hourName(h.hour),
+            h.reviews
+              ? h.rated
+                ? t("stats.hours.tipWithRated", { share, notAgain: Math.round((h.passed / h.rated) * 100) })
+                : t("stats.hours.tipShare", { share })
+              : t("stats.hours.tipNothing"),
+          ];
         }}
       />
       <Foot>
-        Share of your answers by hour, last {WEEKS} weeks. Green is your usual window.
-        {d.sharpest && <> You're sharpest around <b>{hourName(d.sharpest.hour)}</b> ({Math.round((d.sharpest.passed / d.sharpest.rated) * 100)}% not Again).</>}
+        {t("stats.hours.foot", { count: WEEKS, n: num(WEEKS) })}
+        {d.sharpest && (
+          <>
+            {" "}
+            {rich(t("stats.hours.sharpest", { hour: hourName(d.sharpest.hour), pct: Math.round((d.sharpest.passed / d.sharpest.rated) * 100) }))}
+          </>
+        )}
       </Foot>
     </Section>
   );
 }
 
 function DayBars({ stats: s, d }: { stats: Stats; d: D }) {
+  const { t } = useI18n();
   const days = Array.from({ length: 30 }, (_, i) => d.back(29 - i));
   const ms = days.map((k) => d.byDay.get(k)?.ms ?? 0);
   return (
     <Bars
-      label="Minutes studied per day, last 30 days"
+      label={t("stats.time.chartAria")}
       values={ms.map((v) => Math.round(v / 6000) / 10)}
-      labels={days.map((k, i) => (i === 29 ? "today" : (29 - i) % 7 === 0 && i > 2 ? fmtDay(k, { month: "short", day: "numeric" }) : ""))}
+      labels={days.map((k, i) => (i === 29 ? t("stats.day.todayLower") : (29 - i) % 7 === 0 && i > 2 ? fmtDay(k, { month: "short", day: "numeric" }) : ""))}
       height={110}
       hot={(i) => i === 29}
       strong={(i) => i === 29}
-      tip={(i) => [i === 29 ? "Today" : fmtDay(days[i]), ms[i] ? fmtDuration(ms[i]) : "no study"]}
+      tip={(i) => [i === 29 ? t("stats.day.today") : fmtDay(days[i]), ms[i] ? fmtDuration(ms[i]) : t("stats.heatmap.noStudy")]}
     />
   );
 }
 
 function statesParts(x: { new: number; learning: number; young: number; mature: number }, browse?: (q: string) => void): Part[] {
   return [
-    { key: "new", label: "New", value: x.new, color: "var(--new)", hint: "never studied", onPick: browse && (() => browse("is:new")) },
-    { key: "learning", label: "Learning", value: x.learning, color: "var(--learn)", hint: "still in the first steps", onPick: browse && (() => browse("is:learning")) },
-    { key: "young", label: "Young", value: x.young, color: "color-mix(in oklab, var(--highlight) 55%, var(--card))", hint: "held under 3 weeks", onPick: browse && (() => browse("is:review prop:stability<21")) },
-    { key: "mature", label: "Mature", value: x.mature, color: "var(--highlight)", hint: "held 3 weeks or more", onPick: browse && (() => browse("is:review prop:stability>=21")) },
+    { key: "new", label: t("stats.state.new"), value: x.new, color: "var(--new)", hint: t("stats.state.newHint"), onPick: browse && (() => browse("is:new")) },
+    { key: "learning", label: t("stats.state.learning"), value: x.learning, color: "var(--learn)", hint: t("stats.state.learningHint"), onPick: browse && (() => browse("is:learning")) },
+    { key: "young", label: t("stats.state.young"), value: x.young, color: "color-mix(in oklab, var(--highlight) 55%, var(--card))", hint: t("stats.state.youngHint"), onPick: browse && (() => browse("is:review prop:stability<21")) },
+    { key: "mature", label: t("stats.state.mature"), value: x.mature, color: "var(--highlight)", hint: t("stats.state.matureHint"), onPick: browse && (() => browse("is:review prop:stability>=21")) },
   ];
 }
 
 function LibrarySection({ stats: s, deck, others }: { stats: Stats; deck?: string; others: StatsScheduler[] }) {
+  const { t } = useI18n();
   const scope = deck ? `deck:"${deck}" ` : "";
   const parts = statesParts({ new: s.cards.new, learning: s.cards.learning, young: s.cards.review - s.cards.mature, mature: s.cards.mature }, (q) => navigate(`/browse?q=${encodeURIComponent(scope + q)}`));
   const scripted = others.reduce((a, x) => a + x.cards, 0);
   return (
-    <Section q="What's in your library?" a={<><b>{num(s.cards.new)}</b> of {num(s.cards.total)} cards are still new.</>}>
-      <StackBar big parts={parts} label="Cards by state" />
+    <Section q={t("stats.library.question")} a={rich(t("stats.library.answer", { newCount: num(s.cards.new), count: s.cards.total, total: num(s.cards.total) }))}>
+      <StackBar big parts={parts} label={t("stats.library.chartAria")} />
       <Keys parts={parts} />
-      <Foot>Pick a colour to browse those cards.{scripted > 0 && <> {plural(scripted, "more card")} follow other schedulers.</>}</Foot>
+      <Foot>
+        {t("stats.library.foot")}
+        {scripted > 0 && <> {t("stats.library.footScripted", { count: scripted, n: num(scripted) })}</>}
+      </Foot>
     </Section>
   );
 }
 
 function AnswersSection({ stats: s }: { stats: Stats; d?: D }) {
-  const r = s.ratings, t = r.again + r.hard + r.good + r.easy;
+  const { t } = useI18n();
+  const r = s.ratings, total = r.again + r.hard + r.good + r.easy;
   const parts: Part[] = [
-    { key: "again", label: "Again", value: r.again, color: "var(--again)" },
-    { key: "hard", label: "Hard", value: r.hard, color: "var(--hard)" },
-    { key: "good", label: "Good", value: r.good, color: "var(--good)" },
-    { key: "easy", label: "Easy", value: r.easy, color: "var(--easy)" },
+    { key: "again", label: t("stats.rating.again"), value: r.again, color: "var(--again)" },
+    { key: "hard", label: t("stats.rating.hard"), value: r.hard, color: "var(--hard)" },
+    { key: "good", label: t("stats.rating.good"), value: r.good, color: "var(--good)" },
+    { key: "easy", label: t("stats.rating.easy"), value: r.easy, color: "var(--easy)" },
   ];
   const top = parts.reduce((a, b) => (b.value > a.value ? b : a));
   const v = s.verdicts, vt = v.correct + v.partial + v.incorrect + v.ungraded;
   const vparts: Part[] = [
-    { key: "correct", label: "Correct", value: v.correct, color: "var(--good)" },
-    { key: "partial", label: "Partial", value: v.partial, color: "var(--hard)" },
-    { key: "incorrect", label: "Incorrect", value: v.incorrect, color: "var(--again)" },
-    { key: "ungraded", label: "Ungraded", value: v.ungraded, color: "var(--muted-foreground)" },
+    { key: "correct", label: t("stats.verdict.correct"), value: v.correct, color: "var(--good)" },
+    { key: "partial", label: t("stats.verdict.partial"), value: v.partial, color: "var(--hard)" },
+    { key: "incorrect", label: t("stats.verdict.incorrect"), value: v.incorrect, color: "var(--again)" },
+    { key: "ungraded", label: t("stats.verdict.ungraded"), value: v.ungraded, color: "var(--muted-foreground)" },
   ];
   return (
-    <Section q="How do you answer?" a={t ? <>You press <b>{top.label}</b> {Math.round((top.value / t) * 100)}% of the time.</> : "No ratings yet."}>
-      {t > 0 ? (
+    <Section q={t("stats.answers.question")} a={total ? rich(t("stats.answers.topRating", { rating: top.label, pct: Math.round((top.value / total) * 100) })) : t("stats.answers.none")}>
+      {total > 0 ? (
         <>
-          <StackBar big parts={parts} label="Ratings" />
+          <StackBar big parts={parts} label={t("stats.answers.ratingsAria")} />
           <Keys parts={parts} show="share" />
-          <Foot>Your buttons after each answer, last {WEEKS} weeks. Hard counts as remembered.</Foot>
+          <Foot>{t("stats.answers.foot", { count: WEEKS, n: num(WEEKS) })}</Foot>
         </>
       ) : (
-        <Empty>Ratings appear after your first reviews.</Empty>
+        <Empty>{t("stats.answers.empty")}</Empty>
       )}
       {vt > 0 && (
         <div className="mt-5">
-          <div className="mb-2.5 text-[13px] font-semibold">Graded answers</div>
-          <StackBar parts={vparts} label="Grading verdicts" />
+          <div className="mb-2.5 text-[13px] font-semibold">{t("stats.answers.gradedHeading")}</div>
+          <StackBar parts={vparts} label={t("stats.answers.verdictsAria")} />
           <Keys parts={vparts} show="share" />
         </div>
       )}
@@ -857,14 +1010,32 @@ function AnswersSection({ stats: s }: { stats: Stats; d?: D }) {
 }
 
 function StrengthSection({ stats: s, deck }: { stats: Stats; deck?: string }) {
+  const { t } = useI18n();
   const scope = deck ? `deck:"${deck}" ` : "";
-  const names = ["<1 d", "1–3 d", "3–7 d", "1–3 wk", "3–8 wk", "2–6 mo", "6 mo+"];
+  const names = [
+    t("stats.strength.bin.under1d"),
+    t("stats.strength.bin.1to3d"),
+    t("stats.strength.bin.3to7d"),
+    t("stats.strength.bin.1to3wk"),
+    t("stats.strength.bin.3to8wk"),
+    t("stats.strength.bin.2to6mo"),
+    t("stats.strength.bin.over6mo"),
+  ];
   return (
-    <Section q="How long will they last?" a={<><b>{num(s.cards.mature)}</b> {s.cards.mature === 1 ? "card stays" : "cards stay"} above {Math.round((s.desiredRetention ?? 0.9) * 100)}% for three weeks or more.</>}>
+    <Section
+      q={t("stats.strength.question")}
+      a={rich(t("stats.strength.answer", { count: s.cards.mature, n: num(s.cards.mature), target: Math.round((s.desiredRetention ?? 0.9) * 100) }))}
+    >
       <Histogram
-        label="Studied cards by stability"
+        label={t("stats.strength.chartAria")}
         height={110}
-        bars={s.stability.map((b, i) => ({ key: names[i] ?? String(i), value: b.cards, label: names[i], color: "var(--highlight)", tip: `${plural(b.cards, "card")} · stays above target for ${names[i]}` }))}
+        bars={s.stability.map((b, i) => ({
+          key: names[i] ?? String(i),
+          value: b.cards,
+          label: names[i],
+          color: "var(--highlight)",
+          tip: t("stats.strength.barTip", { count: b.cards, n: num(b.cards), span: names[i] ?? String(i) }),
+        }))}
         onPick={(i) => {
           const lo = i ? s.stability[i - 1].upTo! : 0, hi = s.stability[i].upTo;
           navigate(`/browse?q=${encodeURIComponent(`${scope}-is:new prop:stability>=${lo}${hi == null ? "" : ` prop:stability<${hi}`}`)}`);
@@ -875,54 +1046,66 @@ function StrengthSection({ stats: s, deck }: { stats: Stats; deck?: string }) {
 }
 
 function DecksSection({ stats: s, d }: { stats: Stats; d: D }) {
+  const { t } = useI18n();
   const tops = [...new Set(d.rows.map((r) => r.deck.split("::")[0]))];
   if (tops.length < 2) return null;
-  const rolls = tops.map((t) => rollUp(d.rows, t));
+  const rolls = tops.map((name) => rollUp(d.rows, name));
   const schedOf = (deck: string) => s.schedulers.find((x) => x.kind !== "fsrs" && x.decks.some((n) => n === deck || n.startsWith(deck + "::")));
   const ranked = rolls.filter((r) => r.recall != null && r.cards > 0).sort((a, b) => a.recall! - b.recall!);
   return (
-    <Section q="How is each deck?" a={ranked[0] ? <><b>{shortName(ranked[0].deck)}</b> needs the most attention, at {pct(ranked[0].recall)}.</> : "None of your decks has studied cards yet."}>
+    <Section q={t("stats.decks.question")} a={ranked[0] ? rich(t("stats.decks.answer", { deck: shortName(ranked[0].deck), recall: pct(ranked[0].recall) })) : t("stats.decks.empty")}>
       <div className="flex flex-col">
         {rolls.map((r) => {
           const script = r.cards === 0 && r.scripted > 0 ? schedOf(r.deck) : undefined;
           return (
-            <button key={r.deck} type="button" onClick={() => navigate(`/stats?deck=${encodeURIComponent(r.deck)}`)} className="grid grid-cols-[minmax(0,170px)_minmax(0,1fr)_54px] items-center gap-3 border-t py-[9px] text-left first:border-t-0 first:pt-0 hover:opacity-80 max-md:grid-cols-[minmax(0,1fr)_auto] max-md:gap-x-2.5 max-md:gap-y-2 max-md:py-3">
+            <button key={r.deck} type="button" onClick={() => navigate(`/stats?deck=${encodeURIComponent(r.deck)}`)} className="grid grid-cols-[minmax(0,170px)_minmax(0,1fr)_minmax(54px,max-content)] items-center gap-3 border-t py-[9px] text-left first:border-t-0 first:pt-0 hover:opacity-80 max-md:grid-cols-[minmax(0,1fr)_auto] max-md:gap-x-2.5 max-md:gap-y-2 max-md:py-3">
               <span className="truncate text-[13.5px] font-medium max-md:text-[14.5px]">{shortName(r.deck)}</span>
               <span className="min-w-0 max-md:col-span-2 max-md:row-start-2">
-                {script ? <span className="text-[12.5px] text-muted-foreground">{script.kind === "drill" ? "always ready · no memory model" : `${script.name} · no recall model`}</span> : <StackBar parts={statesParts(r)} label={`${r.deck} by state`} />}
+                {script ? (
+                  <span className="text-[12.5px] text-muted-foreground">
+                    {script.kind === "drill" ? t("stats.decks.drillSummary") : t("stats.decks.ratedSummary", { name: script.name })}
+                  </span>
+                ) : (
+                  <StackBar parts={statesParts(r)} label={t("stats.decks.barAria", { deck: r.deck })} />
+                )}
               </span>
-              <span className={cn("tabular text-right text-sm font-semibold max-md:text-[15px]", r.recall != null && r.recall < 0.85 && "text-[var(--learn)]")}>{script ? (script.kind === "drill" ? "drill" : "rated") : r.recall == null ? "new" : pct(r.recall)}</span>
+              <span className={cn("tabular text-right text-sm font-semibold max-md:text-[15px]", r.recall != null && r.recall < 0.85 && "text-[var(--learn)]")}>
+                {script ? (script.kind === "drill" ? t("stats.decks.badgeDrill") : t("stats.decks.badgeRated")) : r.recall == null ? t("stats.decks.badgeNew") : pct(r.recall)}
+              </span>
             </button>
           );
         })}
       </div>
-      <Foot>Bars are cards by state, the number is memory now. Pick a deck to see its own stats.</Foot>
+      <Foot>{t("stats.decks.foot")}</Foot>
     </Section>
   );
 }
 
 /** Cards on schedulers other than FSRS, one row each: they have no memory model, so they're counted apart. */
 function Schedulers({ list }: { list: StatsScheduler[] }) {
+  const { t } = useI18n();
   const max = Math.max(1, ...list.map((x) => x.cards));
-  const word = { fsrs: "Memory model", rated: "Rated, no recall model", drill: "Measured, always ready" } as const;
+  const word = { fsrs: t("stats.schedulers.kind.fsrs"), rated: t("stats.schedulers.kind.rated"), drill: t("stats.schedulers.kind.drill") } as const;
   return (
-    <Section q="What schedules your cards?" a={<>{list.length === 1 ? "One scheduler" : `${list.length} schedulers`}. Recall, the curve and weak spots count FSRS cards only.</>}>
+    <Section q={t("stats.schedulers.question")} a={t("stats.schedulers.answer", { count: list.length, n: num(list.length) })}>
       <div className="flex flex-col">
         {list.map((x) => {
           const go = () => (x.decks.length === 1 ? navigate(`/stats?deck=${encodeURIComponent(x.decks[0])}`) : undefined);
-          const status = x.kind === "drill" ? (x.due ? `${x.due} ready` : "none ready") : `${x.due} due`;
-          const extra = x.kind === "drill" ? (x.answers ? plural(x.answers, "run") : "") : x.passRate != null ? `${pct(x.passRate)} pass` : "";
+          const status = x.kind === "drill" ? (x.due ? t("stats.schedulers.readyCount", { n: num(x.due) }) : t("stats.schedulers.noneReady")) : t("stats.schedulers.dueCount", { n: num(x.due) });
+          const extra = x.kind === "drill" ? (x.answers ? t("stats.count.runs", { count: x.answers, n: num(x.answers) }) : "") : x.passRate != null ? t("stats.schedulers.passRate", { pct: pct(x.passRate) }) : "";
           return (
             <button key={x.id} type="button" onClick={go} disabled={x.decks.length !== 1} className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 border-t py-3 text-left first:border-t-0 first:pt-0 enabled:hover:opacity-80 @min-[560px]:grid-cols-[13rem_minmax(0,1fr)_auto]">
               <div className="col-span-2 min-w-0 @min-[560px]:col-span-1">
                 <div className="truncate text-sm font-semibold">{x.name}</div>
-                <div className="truncate text-[12px] text-muted-foreground" title={x.decks.join(", ")}>{word[x.kind]} · {x.decks.length === 1 ? shortName(x.decks[0]) : `${x.decks.length} decks`}</div>
+                <div className="truncate text-[12px] text-muted-foreground" title={x.decks.join(", ")}>
+                  {word[x.kind]} · {x.decks.length === 1 ? shortName(x.decks[0]) : t("stats.count.decks", { count: x.decks.length, n: num(x.decks.length) })}
+                </div>
               </div>
               <div className="h-2 overflow-hidden rounded-full bg-[var(--stats-track)]">
                 <div className="h-full rounded-full" style={{ width: `${Math.max(2, (x.cards / max) * 100)}%`, background: x.kind === "fsrs" ? "var(--highlight)" : "var(--stats-ink-bar)" }} />
               </div>
-              <div className="tabular grid grid-cols-[4.5rem_4rem_4.5rem] items-baseline text-right text-xs whitespace-nowrap text-muted-foreground">
-                <span><span className="text-sm text-foreground">{num(x.cards)}</span> card{x.cards === 1 ? "" : "s"}</span>
+              <div className="tabular grid grid-cols-[minmax(4.5rem,max-content)_minmax(4rem,max-content)_minmax(4.5rem,max-content)] items-baseline gap-x-2 text-right text-xs whitespace-nowrap text-muted-foreground">
+                <span>{rich(t("stats.schedulers.cardCount", { count: x.cards, n: num(x.cards) }), { n: (c) => <span className="text-sm text-foreground">{c}</span> })}</span>
                 <span>{status}</span>
                 <span>{extra}</span>
               </div>
@@ -936,25 +1119,33 @@ function Schedulers({ list }: { list: StatsScheduler[] }) {
 
 /** Adaptive decks: what the deck estimates about each skill. Computed from the graded history. */
 function Skills({ deck }: { deck: string }) {
+  const { t } = useI18n();
   const [summary, setSummary] = useState<LearnerSummary | null>(null);
   useEffect(() => {
     setSummary(null);
     api.skills(deck).then(setSummary, () => setSummary(null));
   }, [deck]);
   if (!summary?.adaptive) return null;
-  const p = (x: number | null) => (x == null ? "–" : `${Math.round(x * 100)}%`);
+  const p = (x: number | null) => (x == null ? "–" : fmtFixedPercent(x, 0));
   return (
-    <Section q="What does the deck think you know?" a={summary.pace ? <><b>{summary.pace.value}</b> new cards today. {summary.pace.reason}</> : <>It aims for {p(summary.settings.targetSuccess)} right answers.</>}>
+    <Section
+      q={t("stats.skills.question")}
+      a={
+        summary.pace
+          ? rich(t("stats.skills.paceAnswer", { count: summary.pace.value, n: num(summary.pace.value), reason: summary.pace.reason }))
+          : t("stats.skills.targetAnswer", { pct: p(summary.settings.targetSuccess) })
+      }
+    >
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="text-left text-xs text-muted-foreground">
             <tr>
-              <th className="pb-2 font-medium">Skill</th>
-              <th className="pb-2 font-medium">Answers</th>
-              <th className="pb-2 font-medium" title="Share of the last 50 graded answers that were right">Recently right</th>
-              <th className="pb-2 font-medium" title="Predicted chance of getting a card of middling difficulty right">Typical card</th>
-              {summary.settings.levels.length > 0 && <th className="pb-2 font-medium">Level</th>}
-              <th className="pb-2 font-medium">Placement</th>
+              <th className="pb-2 font-medium">{t("stats.skills.col.skill")}</th>
+              <th className="pb-2 font-medium">{t("stats.skills.col.answers")}</th>
+              <th className="pb-2 font-medium" title={t("stats.skills.col.recentlyRightTip")}>{t("stats.skills.col.recentlyRight")}</th>
+              <th className="pb-2 font-medium" title={t("stats.skills.col.typicalCardTip")}>{t("stats.skills.col.typicalCard")}</th>
+              {summary.settings.levels.length > 0 && <th className="pb-2 font-medium">{t("stats.skills.col.level")}</th>}
+              <th className="pb-2 font-medium">{t("stats.skills.col.placement")}</th>
             </tr>
           </thead>
           <tbody className="tabular">
@@ -964,9 +1155,41 @@ function Skills({ deck }: { deck: string }) {
                 <td className="py-2">{x.answers}</td>
                 <td className="py-2">{p(x.success)}</td>
                 <td className="py-2">{p(x.typical)}</td>
-                {summary.settings.levels.length > 0 && <td className="py-2">{x.level ? `${x.level.tag.split("::").pop()} · ${p(x.level.progress)} stable${x.level.nextOpen ? " · next level open" : ""}${x.level.done ? " · all done" : ""}` : "–"}</td>}
-                <td className="py-2 text-muted-foreground" title={x.placement?.checks.done ? `${x.placement.checks.passed} of ${x.placement.checks.done} quick checks right` : undefined}>
-                  {x.placement ? `${x.placement.frontier}${x.placement.revised ? " (lowered by quick checks)" : ""}${x.placement.done ? "" : " (in progress)"}` : "–"}
+                {summary.settings.levels.length > 0 && (
+                  <td className="py-2">
+                    {x.level
+                      ? [
+                          x.level.tag.split("::").pop(),
+                          t("stats.skills.levelStable", { pct: p(x.level.progress) }),
+                          x.level.nextOpen ? t("stats.skills.levelNextOpen") : "",
+                          x.level.done ? t("stats.skills.levelDone") : "",
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")
+                      : "–"}
+                  </td>
+                )}
+                <td
+                  className="py-2 text-muted-foreground"
+                  title={
+                    x.placement?.checks.done
+                      ? t("stats.skills.placementChecksTip", {
+                          passed: num(x.placement.checks.passed),
+                          count: x.placement.checks.done,
+                          total: num(x.placement.checks.done),
+                        })
+                      : undefined
+                  }
+                >
+                  {x.placement
+                    ? x.placement.revised && !x.placement.done
+                      ? t("stats.skills.placementRevisedInProgress", { frontier: x.placement.frontier })
+                      : x.placement.revised
+                        ? t("stats.skills.placementRevised", { frontier: x.placement.frontier })
+                        : !x.placement.done
+                          ? t("stats.skills.placementInProgress", { frontier: x.placement.frontier })
+                          : x.placement.frontier
+                    : "–"}
                 </td>
               </tr>
             ))}
@@ -981,11 +1204,12 @@ function Skills({ deck }: { deck: string }) {
 
 /** One measured card: pick a metric, see every run, the average of the last five and the best. */
 function PracticePanel({ card, q }: { card: PracticeCard; q?: string }) {
+  const { t } = useI18n();
   const [key, setKey] = useState(card.metrics[0]?.key);
   const m = card.metrics.find((x) => x.key === key) ?? card.metrics[0];
   if (!m || !m.points.length) return null;
   const p = m.points.map((x) => x.value);
-  const fmt = (v: number) => `${v.toFixed(m.digits)}${m.unit === "%" ? "%" : m.unit ? ` ${m.unit}` : ""}`;
+  const fmt = (v: number) => m.unit === "%" ? fmtFixedPercent(v / 100, m.digits) : `${fmtFixed(v, m.digits)}${m.unit ? ` ${m.unit}` : ""}`;
   const av = (a: number[]) => a.reduce((x, y) => x + y, 0) / a.length;
   const k = Math.min(5, Math.max(1, Math.floor(p.length / 2)));
   const a0 = av(p.slice(0, k)), a1 = av(p.slice(-k));
@@ -996,63 +1220,75 @@ function PracticePanel({ card, q }: { card: PracticeCard; q?: string }) {
     <Section
       q={q ?? shortName(card.deck)}
       label={q ?? `${shortName(card.deck)}: ${card.title}`}
-      aside={<span className="text-xs text-muted-foreground">{plural(card.sessions, "run")}</span>}
-      a={p.length > 1 ? <>{!q && <><b>{card.title.replace(/[.:]\s*$/, "")}.</b> </>}Your average went from <b>{fmt(a0)}</b> to <b>{fmt(a1)}</b> over {plural(p.length, "run")}.</> : <>One run so far: <b>{fmt(p[0])}</b>.</>}
+      aside={<span className="text-xs text-muted-foreground">{t("stats.count.runs", { count: card.sessions, n: num(card.sessions) })}</span>}
+      a={
+        p.length > 1
+          ? rich(
+              q
+                ? t("stats.practice.average", { from: fmt(a0), to: fmt(a1), count: p.length, n: num(p.length) })
+                : t("stats.practice.averageWithTitle", { title: card.title.replace(/[.:]\s*$/, ""), from: fmt(a0), to: fmt(a1), count: p.length, n: num(p.length) }),
+            )
+          : rich(t("stats.practice.oneRun", { value: fmt(p[0]) }))
+      }
     >
       {card.metrics.length > 1 && (
         <div className="mb-4">
-          <Seg<string> label="Metric" value={m.key} onChange={setKey} options={card.metrics.map((x) => [x.key, x.label])} />
+          <Seg<string> label={t("stats.practice.metricAria")} value={m.key} onChange={setKey} options={card.metrics.map((x) => [x.key, x.label])} />
         </div>
       )}
       <div className="mb-[18px] grid grid-cols-3 gap-3">
         {[
-          ["Last run", fmt(p[p.length - 1]), ""],
-          ["Best", fmt(best), "text-good"],
-          [`Last ${k} vs first ${k}`, p.length > 1 ? `${diff > 0 ? "+" : diff < 0 ? "−" : ""}${Math.abs(diff).toFixed(m.digits)}` : "—", up ? "text-good" : ""],
+          [t("stats.practice.lastRun"), fmt(p[p.length - 1]), ""],
+          [t("stats.practice.best"), fmt(best), "text-good"],
+          [t("stats.practice.lastVsFirst", { count: k, n: num(k) }), p.length > 1 ? `${diff > 0 ? "+" : diff < 0 ? "−" : ""}${fmtFixed(Math.abs(diff), m.digits)}` : "—", up ? "text-good" : ""],
         ].map(([l, v, c]) => (
           <div key={l} className="flex min-w-0 flex-col gap-[3px]">
-            <span className="truncate text-[12.5px] font-medium text-muted-foreground">{l}</span>
+            <span className="text-pretty text-[12.5px] font-medium leading-tight text-muted-foreground">{l}</span>
             <b className={cn("stats-serif tabular text-[32px] leading-none font-semibold max-md:text-[26px]", c)}>{v}</b>
           </div>
         ))}
       </div>
       <ProgressChart points={m.points} better={m.better} unit={m.unit} digits={m.digits} height={220} />
-      <Foot>Each dot is a run, the line is your average of the last five. {card.scheduler !== "fsrs" ? "A drill is always ready and doesn't predict memory, so there's no forgetting curve here." : ""}</Foot>
+      <Foot>{card.scheduler !== "fsrs" ? t("stats.practice.footDrill") : t("stats.practice.foot")}</Foot>
     </Section>
   );
 }
 
 function DrillBody({ stats: s, d, deck }: { stats: Stats; d: D; deck: string }) {
+  const { t } = useI18n();
   const phone = useNarrow();
   const runs = s.days.reduce((a, x) => a + (x.runs ?? 0) + x.reviews, 0);
   const first = s.days.find((x) => d.act(x) > 0)?.day;
+  const avgMs = runs > 0 ? d.totalMs / runs : 0;
+  const avgM = Math.round(avgMs / 60000);
+  const perRun = avgMs >= 60000 ? fmtDuration(avgMs) : avgM < 1 ? (avgMs > 0 ? "<1" : "0") : num(avgM);
   return (
     <Stack>
       {s.practice.length ? (
-        s.practice.map((p, i) => <PracticePanel key={p.cardId} card={p} q={s.practice.length === 1 && i === 0 ? "How are you doing?" : undefined} />)
+        s.practice.map((p, i) => <PracticePanel key={p.cardId} card={p} q={s.practice.length === 1 && i === 0 ? t("stats.drill.question") : undefined} />)
       ) : (
-        <Section q="How are you doing?" a="Every run you do here is measured.">
-          <Button className="h-12 gap-2.5 px-6 text-base" onClick={() => navigate(studyUrl(deck))}><Play className="size-[15px] fill-current" />Practice once</Button>
+        <Section q={t("stats.drill.question")} a={t("stats.drill.emptyAnswer")}>
+          <Button className="h-12 gap-2.5 px-6 text-base" onClick={() => navigate(studyUrl(deck))}><Play className="size-[15px] fill-current" />{t("stats.drill.practiceOnce")}</Button>
         </Section>
       )}
       {runs > 0 && (
         <Row2>
-          <HoursSection stats={s} d={d} q="When do you play?" />
-          <Section q="How much?">
+          <HoursSection stats={s} d={d} q={t("stats.drill.whenQuestion")} />
+          <Section q={t("stats.drill.howMuchQuestion")}>
             <Kv
               className="mt-1.5 mb-2.5"
               items={[
-                { value: num(runs), label: first ? `runs since ${fmtDay(first, { month: "short", day: "numeric" })}` : "runs" },
-                { value: fmtDuration(d.totalMs / runs).replace(" min", "") + (d.totalMs / runs >= 60000 ? " min" : ""), label: "per run" },
-                { value: fmtDuration(d.totalMs), label: "in total" },
+                { value: num(runs), label: first ? t("stats.drill.runsSince", { date: fmtDay(first, { month: "short", day: "numeric" }) }) : t("stats.drill.runs") },
+                { value: perRun, label: t("stats.drill.perRun") },
+                { value: fmtDuration(d.totalMs), label: t("stats.drill.inTotal") },
               ]}
             />
-            <Foot>Counted over the last {WEEKS} weeks.</Foot>
+            <Foot>{t("stats.drill.foot", { count: WEEKS, n: num(WEEKS) })}</Foot>
           </Section>
         </Row2>
       )}
-      <Section q="Which days?" a={habitSentence(s, d)}>
-        {d.totalAnswers ? <Heatmap days={s.days} weeks={WEEKS} today={s.today.day} phone={phone} /> : <Empty>Each practice day fills a square here.</Empty>}
+      <Section q={t("stats.drill.whichDaysQuestion")} a={habitSentence(s, d)}>
+        {d.totalAnswers ? <Heatmap days={s.days} weeks={WEEKS} today={s.today.day} phone={phone} /> : <Empty>{t("stats.practice.heatmapEmpty")}</Empty>}
       </Section>
     </Stack>
   );
@@ -1061,44 +1297,55 @@ function DrillBody({ stats: s, d, deck }: { stats: Stats; d: D; deck: string }) 
 // ------------------------------------------------------------------ rated script schedulers (Leitner)
 
 function RatedBody({ stats: s, d, deck, summary }: { stats: Stats; d: D; deck: string; summary: StatsScheduler }) {
+  const { t } = useI18n();
   const phone = useNarrow();
   const due = s.forecast[0]?.due ?? 0;
   const g = summary.groups;
   const groupTotal = g ? g.bins.reduce((a, b) => a + b.cards, 0) + g.other : 0;
   return (
     <Stack>
-      <section aria-label="How's it going?" className="stats-card @container grid items-stretch gap-x-11 gap-y-6 px-[26px] py-6 max-md:px-4 @min-[860px]:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+      <section aria-label={t("stats.rated.question")} className="stats-card @container grid items-stretch gap-x-11 gap-y-6 px-[26px] py-6 max-md:px-4 @min-[860px]:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <div className="min-w-0">
-          <Q>How's it going?</Q>
-          <A>{summary.rated ? <>You passed <b>{pct(summary.passRate)}</b> of your answers in the last {WEEKS} weeks.</> : "No answers yet."}</A>
+          <Q>{t("stats.rated.question")}</Q>
+          <A>{summary.rated ? rich(t("stats.rated.answer", { pct: pct(summary.passRate), count: WEEKS, n: num(WEEKS) })) : t("stats.rated.noAnswers")}</A>
           {summary.passRate != null && <Gauge value={summary.passRate} target={d.target} />}
-          <Foot>Scheduled by {summary.name}. It decides when cards come back without predicting recall, so there's no forgetting curve here.</Foot>
+          <Foot>{t("stats.rated.foot", { name: summary.name })}</Foot>
         </div>
         <div className="flex min-w-0 flex-col justify-between gap-5 rounded-[14px] bg-[var(--stats-inset)] px-5 py-[18px]">
           <div className="flex flex-col gap-3">
-            <Q>Today</Q>
-            <Kv items={[{ value: num(due), label: "due now" }, { value: num(summary.cards), label: "cards" }, { value: num(summary.new), label: "not seen yet" }]} />
-            {s.overdue > 0 && <p className="text-[13px] text-[var(--again)]">{plural(s.overdue, "card")} overdue.</p>}
+            <Q>{t("stats.today.title")}</Q>
+            <Kv items={[{ value: num(due), label: t("stats.today.dueNow") }, { value: num(summary.cards), label: t("stats.rated.cardsLabel") }, { value: num(summary.new), label: t("stats.rated.notSeenYet") }]} />
+            {s.overdue > 0 && <p className="text-[13px] text-[var(--again)]">{t("stats.today.overdue", { count: s.overdue, n: num(s.overdue) })}</p>}
           </div>
           <Button className="h-12 w-full gap-2.5 text-base font-semibold" disabled={!due && !summary.new} onClick={() => navigate(studyUrl(deck))}>
-            <Play className="size-[15px] fill-current" />{due ? `Practice ${num(due)}` : "Practice"}
+            <Play className="size-[15px] fill-current" />{due ? t("stats.action.practiceCount", { n: num(due) }) : t("stats.action.practice")}
           </Button>
         </div>
       </section>
 
-      <Section q="How are you studying?" a={habitSentence(s, d)}>
-        {d.totalAnswers ? <Heatmap days={s.days} weeks={WEEKS} today={s.today.day} phone={phone} /> : <Empty>Each practice day fills a square here.</Empty>}
+      <Section q={t("stats.habits.question")} a={habitSentence(s, d)}>
+        {d.totalAnswers ? <Heatmap days={s.days} weeks={WEEKS} today={s.today.day} phone={phone} /> : <Empty>{t("stats.practice.heatmapEmpty")}</Empty>}
       </Section>
 
       {g && (
-        <Section q={`Cards by ${g.label.toLowerCase()}`} a={groupTotal ? <><b>{num(groupTotal)}</b> cards seen so far.</> : undefined}>
+        <Section q={t("stats.rated.groupsQuestion", { group: g.label.toLowerCase() })} a={groupTotal ? rich(t("stats.rated.groupsAnswer", { count: groupTotal, n: num(groupTotal) })) : undefined}>
           {groupTotal ? (
             <>
-              <Histogram label={`Seen cards by ${g.label}`} height={120} bars={g.bins.map((b) => ({ key: b.key, value: b.cards, label: b.key, color: "var(--highlight)", tip: `${g.label} ${b.key}: ${plural(b.cards, "card")}` }))} />
-              {g.other > 0 && <Foot>{plural(g.other, "card")} without a {g.label.toLowerCase()} yet.</Foot>}
+              <Histogram
+                label={t("stats.rated.groupsChartAria", { group: g.label })}
+                height={120}
+                bars={g.bins.map((b) => ({
+                  key: b.key,
+                  value: b.cards,
+                  label: b.key,
+                  color: "var(--highlight)",
+                  tip: t("stats.rated.groupsBarTip", { group: g.label, bin: b.key, count: b.cards, n: num(b.cards) }),
+                }))}
+              />
+              {g.other > 0 && <Foot>{t("stats.rated.groupsOther", { count: g.other, n: num(g.other), group: g.label.toLowerCase() })}</Foot>}
             </>
           ) : (
-            <Empty>Answer a few cards and they spread across the {g.label.toLowerCase()}es.</Empty>
+            <Empty>{t("stats.rated.groupsEmpty", { group: g.label.toLowerCase() })}</Empty>
           )}
         </Section>
       )}
@@ -1108,7 +1355,7 @@ function RatedBody({ stats: s, d, deck, summary }: { stats: Stats; d: D; deck: s
       {d.totalAnswers > 0 && (
         <Row2>
           <AnswersSection stats={s} d={d} />
-          <HoursSection stats={s} d={d} q="When do you practice?" />
+          <HoursSection stats={s} d={d} q={t("stats.rated.whenQuestion")} />
         </Row2>
       )}
     </Stack>
@@ -1117,18 +1364,25 @@ function RatedBody({ stats: s, d, deck, summary }: { stats: Stats; d: D; deck: s
 
 // ------------------------------------------------------------------ activity (Settings → Privacy → Activity)
 
-const ACT_RANGES: [number, string][] = [[7, "7 days"], [30, "30 days"], [90, "90 days"]];
-const ACT_RANGES_SHORT: [number, string][] = [[7, "7d"], [30, "30d"], [90, "90d"]];
 const ACT_ICON: Record<ActivityKind, typeof FileText> = { page: FileText, file: FileCode, pdf: BookOpen, canvas: Shapes, kanban: SquareKanban, web: Globe, chat: MessageCircle, screen: Library };
-const ACT_KIND: Record<ActivityKind, string> = { page: "Page", file: "File", pdf: "PDF", canvas: "Canvas", kanban: "Board", web: "Web page", chat: "Ask chat", screen: "Screen" };
+const ACT_KIND_KEY: Record<ActivityKind, string> = {
+  page: "stats.activity.kind.page",
+  file: "stats.activity.kind.file",
+  pdf: "stats.activity.kind.pdf",
+  canvas: "stats.activity.kind.canvas",
+  kanban: "stats.activity.kind.kanban",
+  web: "stats.activity.kind.web",
+  chat: "stats.activity.kind.chat",
+  screen: "stats.activity.kind.screen",
+};
 /** Time, grouped the way a person thinks of it: writing places, reading places, the chat, studying, the rest. */
-const ACT_GROUPS: { key: string; label: string; color: string; kinds?: ActivityKind[]; screens?: string[] }[] = [
-  { key: "pages", label: "Pages", color: "var(--highlight)", kinds: ["page"] },
-  { key: "files", label: "Files", color: "var(--new)", kinds: ["file", "pdf", "web"] },
-  { key: "boards", label: "Boards", color: "var(--hard)", kinds: ["canvas", "kanban"] },
-  { key: "ask", label: "Ask", color: "var(--learn)", kinds: ["chat"] },
-  { key: "study", label: "Studying", color: "color-mix(in oklab, var(--highlight) 50%, var(--card))", screens: ["study", "watch"] },
-  { key: "rest", label: "Other", color: "var(--stats-ink-bar)", screens: [] },
+const ACT_GROUPS: { key: string; labelKey: string; color: string; kinds?: ActivityKind[]; screens?: string[] }[] = [
+  { key: "pages", labelKey: "stats.activity.group.pages", color: "var(--highlight)", kinds: ["page"] },
+  { key: "files", labelKey: "stats.activity.group.files", color: "var(--new)", kinds: ["file", "pdf", "web"] },
+  { key: "boards", labelKey: "stats.activity.group.boards", color: "var(--hard)", kinds: ["canvas", "kanban"] },
+  { key: "ask", labelKey: "stats.activity.group.ask", color: "var(--learn)", kinds: ["chat"] },
+  { key: "study", labelKey: "stats.activity.group.study", color: "color-mix(in oklab, var(--highlight) 50%, var(--card))", screens: ["study", "watch"] },
+  { key: "rest", labelKey: "stats.activity.group.rest", color: "var(--stats-ink-bar)", screens: [] },
 ];
 
 function actParts(a: ActivitySummary): Part[] {
@@ -1141,21 +1395,22 @@ function actParts(a: ActivitySummary): Part[] {
     const g = ACT_GROUPS.find((x) => x.screens?.includes(s.screen)) ?? ACT_GROUPS.at(-1)!;
     sums.set(g.key, sums.get(g.key)! + s.ms);
   }
-  return ACT_GROUPS.map((g) => ({ key: g.key, label: g.label, value: sums.get(g.key)!, color: g.color, hint: fmtDuration(sums.get(g.key)!) }));
+  return ACT_GROUPS.map((g) => ({ key: g.key, label: t(g.labelKey), value: sums.get(g.key)!, color: g.color, hint: fmtDuration(sums.get(g.key)!) }));
 }
 
 const actWhen = (iso: string, today: string) => {
   const d = dayKey(new Date(iso));
-  if (d === today) return "today";
+  if (d === today) return t("stats.day.todayLower");
   const y = parseDay(today);
   y.setDate(y.getDate() - 1);
-  return d === dayKey(y) ? "yesterday" : fmtDay(d, { month: "short", day: "numeric" });
+  return d === dayKey(y) ? t("stats.day.yesterdayLower") : fmtDay(d, { month: "short", day: "numeric" });
 };
 
 const openActivity = (t: ActivitySummary["top"][number]) => navigate(`/notes?id=${encodeURIComponent(t.kind === "chat" ? `chat:${t.ref}` : t.ref)}`);
 
 /** Your own time and writing in the app, when Activity is on (or was). Nothing shows for the deck pages. */
 function ActivityStats() {
+  const { t } = useI18n();
   const [range, setRange] = useState(30);
   const [a, setA] = useState<ActivitySummary | null>(null);
   const [all, setAll] = useState(false);
@@ -1174,38 +1429,56 @@ function ActivityStats() {
   const todayRow = days[n - 1];
   const parts = actParts(a);
   const biggest = [...parts].sort((x, y) => y.value - x.value)[0];
-  const places = a.top.filter((t) => t.ms > 0 || t.typed > 0);
+  const places = a.top.filter((item) => item.ms > 0 || item.typed > 0);
   const shown = all ? places : places.slice(0, 8);
-  const lab = (i: number) => (i === n - 1 ? "today" : n <= 7 ? fmtDay(days[i].day, { weekday: "short" }) : (n - 1 - i) % (n > 30 ? 14 : 7) === 0 && i > 2 ? fmtDay(days[i].day, { month: "short", day: "numeric" }) : "");
+  const lab = (i: number) => (i === n - 1 ? t("stats.day.todayLower") : n <= 7 ? fmtDay(days[i].day, { weekday: "short" }) : (n - 1 - i) % (n > 30 ? 14 : 7) === 0 && i > 2 ? fmtDay(days[i].day, { month: "short", day: "numeric" }) : "");
   const wordsDays = days.filter((d) => d.words > 0).length;
+  const rangeOptions: [number, string][] = narrow
+    ? [[7, t("stats.activity.rangeShort.7d")], [30, t("stats.activity.rangeShort.30d")], [90, t("stats.activity.rangeShort.90d")]]
+    : [[7, t("stats.activity.range.7d")], [30, t("stats.activity.range.30d")], [90, t("stats.activity.range.90d")]];
+  const biggestPlace = biggest.key === "rest" ? t("stats.activity.restOfApp") : biggest.label.toLowerCase();
   return (
     <>
       <Section
-        q="Where does your time go?"
-        aside={<span className="block [&>span]:flex-nowrap"><Seg<number> value={range} options={narrow ? ACT_RANGES_SHORT : ACT_RANGES} onChange={setRange} label="Activity range" /></span>}
-        a={a.totals.ms === 0 && a.totals.words === 0 ? (a.on ? <>Nothing yet. Time shows up here as you use Etude.</> : <>Activity is off. This is what it kept.</>) : <><b>{fmtDuration(a.totals.ms)}</b> in Etude in the last {n === 7 ? "week" : `${n} days`}, most of it in <b>{biggest.key === "rest" ? "the rest of the app" : biggest.label.toLowerCase()}</b>.</>}
+        q={t("stats.activity.timeQuestion")}
+        aside={<span className="block [&>span]:flex-nowrap"><Seg<number> value={range} options={rangeOptions} onChange={setRange} label={t("stats.activity.rangeAria")} /></span>}
+        a={
+          a.totals.ms === 0 && a.totals.words === 0
+            ? a.on
+              ? t("stats.activity.timeEmptyOn")
+              : t("stats.activity.timeEmptyOff")
+            : rich(
+                n === 7
+                  ? t("stats.activity.timeAnswerWeek", { duration: fmtDuration(a.totals.ms), place: biggestPlace })
+                  : t("stats.activity.timeAnswerDays", { duration: fmtDuration(a.totals.ms), count: n, n: num(n), place: biggestPlace }),
+              )
+        }
       >
         <Kv
           className="mb-[22px] max-md:mb-4"
           items={[
-            { value: fmtDuration(todayRow.ms), label: "today" },
-            { value: num(a.totals.words), label: "words written" },
-            { value: num(places.filter((p) => p.kind !== "chat").length), label: narrow ? "pages, files" : "pages and files used" },
+            { value: fmtDuration(todayRow.ms), label: t("stats.day.todayLower") },
+            { value: num(a.totals.words), label: t("stats.activity.wordsWritten") },
+            { value: num(places.filter((p) => p.kind !== "chat").length), label: narrow ? t("stats.activity.pagesFilesShort") : t("stats.activity.pagesFilesUsed") },
           ]}
         />
         {a.totals.ms > 0 && (
           <>
-            <StackBar parts={parts.filter((p) => p.value > 0)} label="Time by where it went" />
+            <StackBar parts={parts.filter((p) => p.value > 0)} label={t("stats.activity.stackAria")} />
             <Keys parts={parts.filter((p) => p.value > 0)} show="share" />
             <div className="mt-[22px]">
               <Bars
-                label={`Minutes in Etude per day, last ${n} days`}
+                label={t("stats.activity.timeChartAria", { count: n, n: num(n) })}
                 values={days.map((d) => Math.round(d.ms / 6000) / 10)}
                 labels={days.map((_, i) => lab(i))}
                 height={110}
                 hot={(i) => i === n - 1}
                 strong={(i) => i === n - 1}
-                tip={(i) => [i === n - 1 ? "Today" : fmtDay(days[i].day), days[i].ms ? fmtDuration(days[i].ms) : "not in Etude", ...(days[i].words ? [`${num(days[i].words)} words written`] : [])]}
+                tip={(i) => [
+                  i === n - 1 ? t("stats.day.today") : fmtDay(days[i].day),
+                  days[i].ms ? fmtDuration(days[i].ms) : t("stats.activity.notInEtude"),
+                  ...(days[i].words ? [t("stats.activity.wordsWrittenCount", { count: days[i].words, n: num(days[i].words) })] : []),
+                ]}
               />
             </div>
           </>
@@ -1214,23 +1487,25 @@ function ActivityStats() {
       </Section>
 
       <Row2>
-        <Section q="What did you work on?" a={places[0] ? <><b>{places[0].title}</b> took the most, {fmtDuration(places[0].ms)}.</> : "Nothing yet."}>
+        <Section q={t("stats.activity.workQuestion")} a={places[0] ? rich(t("stats.activity.workTop", { title: places[0].title, duration: fmtDuration(places[0].ms) })) : t("stats.activity.nothingYet")}>
           {places.length > 0 ? (
             <ul className="flex flex-col" data-activity-top>
-              {shown.map((t) => {
-                const Icon = ACT_ICON[t.kind] ?? FileText;
-                const Tag = t.missing ? "div" : "button";
+              {shown.map((item) => {
+                const Icon = ACT_ICON[item.kind] ?? FileText;
+                const Tag = item.missing ? "div" : "button";
                 return (
-                  <li key={`${t.kind}:${t.ref}`}>
-                    <Tag {...(t.missing ? {} : { type: "button" as const, onClick: () => openActivity(t) })} className={cn("flex w-full items-center gap-3 rounded-[10px] px-2 py-[9px] text-left", !t.missing && "hover:bg-[var(--stats-track)]")}>
+                  <li key={`${item.kind}:${item.ref}`}>
+                    <Tag {...(item.missing ? {} : { type: "button" as const, onClick: () => openActivity(item) })} className={cn("flex w-full items-center gap-3 rounded-[10px] px-2 py-[9px] text-left", !item.missing && "hover:bg-[var(--stats-track)]")}>
                       <i className="grid size-8 shrink-0 place-items-center rounded-lg bg-[var(--stats-track)]"><Icon className="size-4" /></i>
                       <span className="min-w-0 flex-1">
-                        <span className={cn("block truncate text-[14.5px] font-semibold", t.missing && "line-through decoration-1")}>{t.title}</span>
-                        <span className="block truncate text-[12.5px]">{ACT_KIND[t.kind]}{t.path && t.path !== t.title ? ` · ${t.path}` : ""} · {actWhen(t.last, a.today)}{t.missing ? " · gone" : ""}</span>
+                        <span className={cn("block truncate text-[14.5px] font-semibold", item.missing && "line-through decoration-1")}>{item.title}</span>
+                        <span className="block truncate text-[12.5px]">
+                          {[t(ACT_KIND_KEY[item.kind]), item.path && item.path !== item.title ? item.path : "", actWhen(item.last, a.today), item.missing ? t("stats.activity.gone") : ""].filter(Boolean).join(" · ")}
+                        </span>
                       </span>
                       <span className="shrink-0 text-right">
-                        <b className="tabular block text-[14.5px] font-semibold">{fmtDuration(t.ms)}</b>
-                        {t.words > 0 && <span className="tabular block text-[12.5px]">{plural(t.words, "word")}</span>}
+                        <b className="tabular block text-[14.5px] font-semibold">{fmtDuration(item.ms)}</b>
+                        {item.words > 0 && <span className="tabular block text-[12.5px]">{t("stats.count.words", { count: item.words, n: num(item.words) })}</span>}
                       </span>
                     </Tag>
                   </li>
@@ -1238,27 +1513,64 @@ function ActivityStats() {
               })}
             </ul>
           ) : (
-            <Empty>Open a page or a file and it shows up here.</Empty>
+            <Empty>{t("stats.activity.workEmpty")}</Empty>
           )}
           {places.length > 8 && (
             <Button variant="ghost" size="sm" className="mt-1.5" onClick={() => setAll(!all)}>
-              {all ? "Show fewer" : `Show all ${places.length}`}
+              {all ? t("stats.action.showFewer") : t("stats.action.showAll", { n: num(places.length) })}
             </Button>
           )}
         </Section>
 
-        <Section q="How much do you write?" a={a.totals.words ? <><b>{num(a.totals.words)}</b> words in the last {n === 7 ? "week" : `${n} days`}{todayRow.words ? <>, {num(todayRow.words)} of them today</> : ""}.</> : "No writing yet."}>
+        <Section
+          q={t("stats.activity.writeQuestion")}
+          a={
+            a.totals.words
+              ? rich(
+                  n === 7
+                    ? todayRow.words
+                      ? t("stats.activity.writeWeekToday", { count: a.totals.words, n: num(a.totals.words), today: num(todayRow.words) })
+                      : t("stats.activity.writeWeek", { count: a.totals.words, n: num(a.totals.words) })
+                    : todayRow.words
+                      ? t("stats.activity.writeDaysToday", { count: a.totals.words, n: num(a.totals.words), days: num(n), today: num(todayRow.words) })
+                      : t("stats.activity.writeDays", { count: a.totals.words, n: num(a.totals.words), days: num(n) }),
+                )
+              : t("stats.activity.noWritingYet")
+          }
+        >
           <Bars
-            label={`Words written per day, last ${n} days`}
+            label={t("stats.activity.writeChartAria", { count: n, n: num(n) })}
             values={days.map((d) => d.words)}
             labels={days.map((_, i) => lab(i))}
             height={110}
             hot={(i) => i === n - 1}
             strong={(i) => i === n - 1}
-            tip={(i) => [i === n - 1 ? "Today" : fmtDay(days[i].day), days[i].words ? plural(days[i].words, "word") : "no writing", ...(days[i].typed ? [`${num(days[i].typed)} characters typed`] : [])]}
+            tip={(i) => [
+              i === n - 1 ? t("stats.day.today") : fmtDay(days[i].day),
+              days[i].words ? t("stats.count.words", { count: days[i].words, n: num(days[i].words) }) : t("stats.activity.noWriting"),
+              ...(days[i].typed ? [t("stats.activity.charsTypedCount", { count: days[i].typed, n: num(days[i].typed) })] : []),
+            ]}
           />
           <p className="mt-3 text-[13px] leading-[1.45] text-pretty">
-            {a.totals.typed ? <><b className="tabular">{num(a.totals.typed)}</b> characters typed, <b className="tabular">{num(a.totals.pasted)}</b> pasted, <b className="tabular">{num(a.totals.deleted)}</b> deleted{wordsDays ? <>, on {plural(wordsDays, "day")}</> : ""}.</> : <>Words count when you start one, in pages, files, canvases and Ask.</>}
+            {a.totals.typed
+              ? rich(
+                  wordsDays
+                    ? t("stats.activity.typingSummaryWithDays", {
+                        typed: num(a.totals.typed),
+                        pasted: num(a.totals.pasted),
+                        deleted: num(a.totals.deleted),
+                        count: wordsDays,
+                        days: num(wordsDays),
+                      })
+                    : t("stats.activity.typingSummary", {
+                        count: a.totals.typed,
+                        typed: num(a.totals.typed),
+                        pasted: num(a.totals.pasted),
+                        deleted: num(a.totals.deleted),
+                      }),
+                  { b: (c) => <b className="tabular">{c}</b> },
+                )
+              : t("stats.activity.typingEmpty")}
           </p>
         </Section>
       </Row2>
@@ -1267,19 +1579,27 @@ function ActivityStats() {
 }
 
 function ActivityOffLine() {
+  const { t } = useI18n();
   return (
     <p className="mt-4 text-[13px] leading-[1.45]">
-      Activity is off, so nothing new is added. <button type="button" className="font-semibold underline underline-offset-2" onClick={() => navigate("/settings#privacy")}>Settings → Privacy</button> turns it back on or deletes this.
+      {rich(t("stats.activity.offLine"), {
+        link: (c) => (
+          <button type="button" className="font-semibold underline underline-offset-2" onClick={() => navigate("/settings#privacy")}>
+            {c}
+          </button>
+        ),
+      })}
     </p>
   );
 }
 
 /** While Activity is off and nothing was kept: one quiet line saying what it would add. */
 function ActivityInvite() {
+  const { t } = useI18n();
   return (
-    <Section q="Your notes, too" a={<>Stats can also show how long you spend in each page and file, and how much you write.</>}>
-      <p className="mb-4 max-w-[640px] text-[14px] leading-normal text-pretty">It's off unless you turn it on. It keeps only counts (time, characters, words), never what you wrote, and it stays on this computer: Sync doesn't carry it and nobody else sees it.</p>
-      <Button variant="outline" className="h-10" onClick={() => navigate("/settings#privacy")} data-activity-invite>Turn it on in Settings</Button>
+    <Section q={t("stats.activity.inviteQuestion")} a={t("stats.activity.inviteAnswer")}>
+      <p className="mb-4 max-w-[640px] text-[14px] leading-normal text-pretty">{t("stats.activity.inviteBody")}</p>
+      <Button variant="outline" className="h-10" onClick={() => navigate("/settings#privacy")} data-activity-invite>{t("stats.activity.inviteButton")}</Button>
     </Section>
   );
 }

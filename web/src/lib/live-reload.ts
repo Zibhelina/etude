@@ -6,6 +6,7 @@
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { isLocal } from "@/lib/transport";
+import { t } from "@/lib/i18n";
 
 const holds = new Set<() => boolean>();
 /** Something with unsaved work (a page's saver) says "not now" while `busy()` is true. Returns the release. */
@@ -44,7 +45,7 @@ export function startLiveReload() {
   if (!have) return;
   if (sessionStorage.getItem(FLAG)) {
     sessionStorage.removeItem(FLAG);
-    setTimeout(() => toast.success("Etude updated", { description: "This window reloaded itself on the new version." }), 600);
+    setTimeout(() => toast.success(t("shell.update.reloaded"), { description: t("shell.update.reloadedDescription") }), 600);
   }
   for (const e of ["keydown", "pointerdown", "pointermove", "wheel", "touchstart"]) window.addEventListener(e, touch, { passive: true, capture: true });
   let waiting = false;

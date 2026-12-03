@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { api, type InstalledCourseInfo } from "@/lib/api";
 import { navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
+import { fmtNumber, t, useI18n } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -13,18 +14,22 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { download } from "@/components/type-editor/starter";
 
 const enc = encodeURIComponent;
-const plural = (n: number, w: string) => `${n.toLocaleString()} ${w}${n === 1 ? "" : "s"}`;
 
 export function courseProgressLabel(c: InstalledCourseInfo): string {
   const { doneCount, totalCount, minsLeft } = c.progress;
   const total = totalCount || c.manifest.lessons?.length || 0;
   if (total > 0) {
-    if (doneCount >= total) return `Completed · ${plural(total, "lesson")}`;
-    const parts = [doneCount > 0 ? `${doneCount} of ${total} lessons` : plural(total, "lesson")];
-    if (typeof minsLeft === "number" && minsLeft > 0) parts.push(`${minsLeft} min left`);
-    return parts.join(" · ");
+    if (doneCount >= total) return t("decks.courses.completedLessons", { count: total, n: fmtNumber(total) });
+    const progress =
+      doneCount > 0
+        ? t("decks.courses.doneOfTotal", { count: total, done: fmtNumber(doneCount), total: fmtNumber(total) })
+        : t("decks.common.lessonsCount", { count: total, n: fmtNumber(total) });
+    if (typeof minsLeft === "number" && minsLeft > 0) {
+      return t("decks.courses.progressWithTime", { progress, mins: fmtNumber(minsLeft) });
+    }
+    return progress;
   }
-  return c.progress.updatedAt ? "In progress" : "Interactive course";
+  return c.progress.updatedAt ? t("decks.courses.inProgress") : t("decks.courses.interactiveCourse");
 }
 
 export function CourseBadge({ course, size = 46 }: { course: InstalledCourseInfo; size?: number }) {
@@ -76,13 +81,21 @@ export function CoursesSection({
   phone?: boolean;
   onChanged(): void;
 }) {
+  const { t: tr, fmtNumber: fn } = useI18n();
   const [removing, setRemoving] = useState<InstalledCourseInfo | null>(null);
   const [busy, setBusy] = useState(false);
 
   if (!courses.length) return null;
 
   const totalLessons = courses.reduce((a, c) => a + (c.progress.totalCount || c.manifest.lessons?.length || 0), 0);
-  const aside = totalLessons > 0 ? `${plural(courses.length, "course")} · ${plural(totalLessons, "lesson")}` : plural(courses.length, "course");
+  const coursesTxt = tr("decks.common.coursesCount", { count: courses.length, n: fn(courses.length) });
+  const aside =
+    totalLessons > 0
+      ? tr("decks.courses.summary", {
+          courses: coursesTxt,
+          lessons: tr("decks.common.lessonsCount", { count: totalLessons, n: fn(totalLessons) }),
+        })
+      : coursesTxt;
 
   const openCourse = (c: InstalledCourseInfo) => navigate(`/course?id=${enc(c.id)}`);
 
@@ -90,10 +103,10 @@ export function CoursesSection({
     setBusy(true);
     try {
       await api.resetCourseProgress(c.id);
-      toast.success(`Reset progress for ${c.manifest.name}`);
+      toast.success(tr("decks.courses.resetSuccess", { name: c.manifest.name }));
       onChanged();
     } catch (e) {
-      toast.error("Couldn't reset progress", { description: (e as Error).message });
+      toast.error(tr("decks.courses.resetError"), { description: (e as Error).message });
     } finally {
       setBusy(false);
     }
@@ -104,7 +117,7 @@ export function CoursesSection({
       const pkg = await api.exportCourse(c.id);
       download(`${c.id}.course.json`, pkg);
     } catch (e) {
-      toast.error("Export failed", { description: (e as Error).message });
+      toast.error(tr("decks.courses.exportError"), { description: (e as Error).message });
     }
   };
 
@@ -113,11 +126,11 @@ export function CoursesSection({
     setBusy(true);
     try {
       await api.removeCourse(removing.id);
-      toast.success(`Removed ${removing.manifest.name}`);
+      toast.success(tr("decks.courses.removedSuccess", { name: removing.manifest.name }));
       setRemoving(null);
       onChanged();
     } catch (e) {
-      toast.error("Couldn't remove course", { description: (e as Error).message });
+      toast.error(tr("decks.courses.removeError"), { description: (e as Error).message });
     } finally {
       setBusy(false);
     }
@@ -125,9 +138,9 @@ export function CoursesSection({
 
   return (
     <>
-      <section className={cn(phone ? "mx-5 mt-8" : "mt-10")} aria-label="Courses" data-loaded-fade data-courses-section>
+      <section className={cn(phone ? "mx-5 mt-8" : "mt-10")} aria-label={tr("decks.courses.title")} data-loaded-fade data-courses-section>
         <div className="mb-2 flex items-baseline justify-between">
-          <span className="score-kicker font-semibold">Courses</span>
+          <span className="score-kicker font-semibold">{tr("decks.courses.title")}</span>
           <span className="text-[13px] text-muted-foreground tabular">{aside}</span>
         </div>
         <div className={cn(phone ? "divide-y divide-border/60" : "relative")}>
@@ -172,26 +185,26 @@ export function CoursesSection({
                         "flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-opacity hover:bg-accent hover:text-foreground",
                         !phone && "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100",
                       )}
-                      aria-label={`More options for ${c.manifest.name}`}
+                      aria-label={tr("decks.courses.moreOptionsFor", { name: c.manifest.name })}
                     >
                       <MoreHorizontal className="size-4" />
                     </button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-48">
                     <DropdownMenuItem onSelect={() => openCourse(c)}>
-                      <Play className="size-4" /> Open course
+                      <Play className="size-4" /> {tr("decks.courses.openCourse")}
                     </DropdownMenuItem>
                     {hasProgress && (
                       <DropdownMenuItem disabled={busy} onSelect={() => void resetProgress(c)}>
-                        <RotateCcw className="size-4" /> Reset progress
+                        <RotateCcw className="size-4" /> {tr("decks.courses.resetProgress")}
                       </DropdownMenuItem>
                     )}
                     <DropdownMenuItem onSelect={() => void exportPkg(c)}>
-                      <Download className="size-4" /> Export .json
+                      <Download className="size-4" /> {tr("decks.courses.exportJson")}
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem variant="destructive" disabled={busy} onSelect={() => setRemoving(c)}>
-                      <Trash2 className="size-4" /> Remove
+                      <Trash2 className="size-4" /> {tr("decks.common.remove")}
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
@@ -199,7 +212,7 @@ export function CoursesSection({
                   type="button"
                   className="lib-play flex size-[38px] shrink-0 items-center justify-center rounded-full transition-[transform,background-color,color] active:scale-90"
                   onClick={() => openCourse(c)}
-                  aria-label={`Open ${c.manifest.name}`}
+                  aria-label={tr("decks.courses.openAria", { name: c.manifest.name })}
                 >
                   <Play className="size-3.5 translate-x-px fill-current" />
                 </button>
@@ -212,19 +225,19 @@ export function CoursesSection({
                 <ContextMenuTrigger asChild>{row}</ContextMenuTrigger>
                 <ContextMenuContent className="w-48">
                   <ContextMenuItem onSelect={() => openCourse(c)}>
-                    <Play className="size-4" /> Open course
+                    <Play className="size-4" /> {tr("decks.courses.openCourse")}
                   </ContextMenuItem>
                   {hasProgress && (
                     <ContextMenuItem disabled={busy} onSelect={() => void resetProgress(c)}>
-                      <RotateCcw className="size-4" /> Reset progress
+                      <RotateCcw className="size-4" /> {tr("decks.courses.resetProgress")}
                     </ContextMenuItem>
                   )}
                   <ContextMenuItem onSelect={() => void exportPkg(c)}>
-                    <Download className="size-4" /> Export .json
+                    <Download className="size-4" /> {tr("decks.courses.exportJson")}
                   </ContextMenuItem>
                   <ContextMenuSeparator />
                   <ContextMenuItem variant="destructive" disabled={busy} onSelect={() => setRemoving(c)}>
-                    <Trash2 className="size-4" /> Remove
+                    <Trash2 className="size-4" /> {tr("decks.common.remove")}
                   </ContextMenuItem>
                 </ContextMenuContent>
               </ContextMenu>
@@ -236,15 +249,14 @@ export function CoursesSection({
       <Dialog open={!!removing} onOpenChange={(o) => !o && setRemoving(null)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Remove “{removing?.manifest.name}”?</DialogTitle>
+            <DialogTitle>{tr("decks.courses.removeTitle", { name: removing?.manifest.name ?? "" })}</DialogTitle>
             <DialogDescription>
-              This removes the course and its saved progress from your Library.
-              {removing?.source === "market" ? " You can install it again from the Market anytime." : ""}
+              {removing?.source === "market" ? tr("decks.courses.removeBodyMarket") : tr("decks.courses.removeBody")}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="ghost" onClick={() => setRemoving(null)}>Cancel</Button>
-            <Button variant="destructive" disabled={busy} onClick={() => void confirmRemove()}>Remove</Button>
+            <Button variant="ghost" onClick={() => setRemoving(null)}>{tr("decks.common.cancel")}</Button>
+            <Button variant="destructive" disabled={busy} onClick={() => void confirmRemove()}>{tr("decks.common.remove")}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

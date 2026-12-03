@@ -57,11 +57,109 @@ for (const page of ["index.html", "download.html", "404.html"]) {
     if (!meta.title || !meta.description) throw new Error("front matter needs title and description");
     return { meta, rest: src.slice(m[0].length) };
   };
+  const LEGAL = [["terms", "Terms"], ["privacy", "Privacy"], ["refunds", "Refunds"], ["creators", "Creator terms"]] as const;
+  const siteLocalesDir = join(here, "locales");
+  const siteLocales = existsSync(siteLocalesDir)
+    ? readdirSync(siteLocalesDir).filter((d) => existsSync(join(siteLocalesDir, d, "strings.json"))).sort()
+    : [];
+  const localeStrings = new Map<string, any>(
+    siteLocales.map((loc) => [loc, JSON.parse(readFileSync(join(siteLocalesDir, loc, "strings.json"), "utf8"))]),
+  );
+  const SITE_ORIGIN = "https://etude.study";
+  const pageUrlPath = (slug: string, loc: string | null) => {
+    const file = slug === "index" ? "" : slug === "download" ? "download.html" : slug;
+    return loc ? `/${loc}/${file}` : `/${file}`;
+  };
+  const pageRelHref = (slug: string, fromLoc: string | null, toLoc: string | null) => {
+    const file = slug === "index" ? "" : slug === "download" ? "download.html" : slug;
+    if (fromLoc === toLoc) return file || "./";
+    if (!fromLoc && toLoc) return `${toLoc}/${file}`;
+    if (fromLoc && !toLoc) return `../${file}`;
+    return `../${toLoc}/${file}`;
+  };
+  const hreflangTags = (slug: string, currentLoc: string | null) => {
+    const canonical = `${SITE_ORIGIN}${pageUrlPath(slug, currentLoc)}`;
+    const alts = [
+      `<link rel="canonical" href="${canonical}">`,
+      `<link rel="alternate" hreflang="en" href="${SITE_ORIGIN}${pageUrlPath(slug, null)}">`,
+      ...siteLocales.map((loc) => `<link rel="alternate" hreflang="${loc}" href="${SITE_ORIGIN}${pageUrlPath(slug, loc)}">`),
+      `<link rel="alternate" hreflang="x-default" href="${SITE_ORIGIN}${pageUrlPath(slug, null)}">`,
+    ];
+    return alts.join("\n");
+  };
+  const footerLangsHtml = (slug: string, currentLoc: string | null, ariaLabel: string) => {
+    const items = [
+      `<a href="${pageRelHref(slug, currentLoc, null)}" hreflang="en" lang="en"${currentLoc === null ? ' aria-current="page"' : ""}>English</a>`,
+      ...siteLocales.map((loc) => {
+        const s = localeStrings.get(loc);
+        return `<a href="${pageRelHref(slug, currentLoc, loc)}" hreflang="${loc}" lang="${loc}"${currentLoc === loc ? ' aria-current="page"' : ""}>${attr(s.nativeName ?? loc)}</a>`;
+      }),
+    ];
+    return `<span class="footer-langs" aria-label="${attr(ariaLabel)}">${items.join("")}</span>`;
+  };
+  const navLangHtml = (slug: string, currentLoc: string | null) => {
+    if (!siteLocales.length) return "";
+    const targetLoc = currentLoc ? null : siteLocales[0];
+    const label = targetLoc ? (localeStrings.get(targetLoc)?.shortLabel ?? targetLoc) : "EN";
+    const aria = targetLoc ? (localeStrings.get(targetLoc)?.nativeName ?? targetLoc) : "English";
+    const langAttr = targetLoc ?? "en";
+    return `<a class="nav-lang" href="${pageRelHref(slug, currentLoc, targetLoc)}" hreflang="${langAttr}" lang="${langAttr}" aria-label="${attr(aria)}">${attr(label)}</a>`;
+  };
+  const injectSeoAndLang = (html: string, slug: string, currentLoc: string | null, langAria = "Language") => {
+    let outHtml = html.replace(/<link rel="canonical"[^>]*>\n?/g, "");
+    outHtml = outHtml.replace("</head>", `${hreflangTags(slug, currentLoc)}\n</head>`);
+    const navBtn = navLangHtml(slug, currentLoc);
+    if (navBtn) outHtml = outHtml.replace(/(<div class="nav-end">)/, `$1\n      ${navBtn}`);
+    outHtml = outHtml.replace(/(<div class="fine">)/, `$1${footerLangsHtml(slug, currentLoc, langAria)}`);
+    return outHtml;
+  };
+  const localizedFooter = (s: any) => {
+    const f = s.footer, l = f.links;
+    return `<footer class="footer">
+  <div class="wrap">
+    <div>
+      <a href="./" class="wordmark"><span class="eps">ε</span>tude</a>
+      <p>${attr(f.tagline)}</p>
+    </div>
+    <div><h4>${attr(f.product)}</h4><ul><li><a href="./#why">${attr(l.why)}</a></li><li><a href="./#cards">${attr(l.cards)}</a></li><li><a href="./#grading">${attr(l.grading)}</a></li><li><a href="./#exams">${attr(l.exams)}</a></li><li><a href="./#tempo">${attr(l.schedulers)}</a></li><li><a href="./#stats">${attr(l.stats)}</a></li><li><a href="./#decks">${attr(l.newDecks)}</a></li><li><a href="./#anki">${attr(l.anki)}</a></li><li><a href="./#market">${attr(l.market)}</a></li><li><a href="./#agents">${attr(l.agents)}</a></li><li><a href="sync">${attr(l.sync)}</a></li><li><a href="download.html">${attr(l.download)}</a></li><li><a href="../app/">${attr(l.webApp)}</a></li></ul></div>
+    <div><h4>${attr(f.docs)}</h4><ul><li><a href="https://github.com/Zibhelina/etude#readme">${attr(l.readme)}</a></li><li><a href="https://github.com/Zibhelina/etude/blob/main/docs/packs.md">${attr(l.packs)}</a></li><li><a href="https://github.com/Zibhelina/etude/blob/main/docs/types.md">${attr(l.cardTypes)}</a></li><li><a href="https://github.com/Zibhelina/etude/blob/main/docs/cli.md">${attr(l.cliRef)}</a></li></ul></div>
+    <div><h4>${attr(f.project)}</h4><ul><li><a href="https://github.com/Zibhelina/etude">${attr(l.github)}</a></li><li><a href="https://www.youtube.com/@etudeapp">${attr(l.youtube)}</a></li><li><a href="https://github.com/Zibhelina/etude/blob/main/CHANGELOG.md">${attr(l.changelog)}</a></li><li><a href="https://github.com/Zibhelina/etude/blob/main/SECURITY.md">${attr(l.security)}</a></li><li><a href="https://github.com/Zibhelina/etude/issues">${attr(l.issues)}</a></li><li><a href="https://ko-fi.com/jhca">${attr(l.kofi)}</a></li></ul></div>
+    <div><h4>${attr(f.helpLegal)}</h4><ul><li><a href="support">${attr(l.support)}</a></li><li><a href="mailto:hello@etude.study">hello@etude.study</a></li><li><a href="../terms">${attr(l.terms)}</a></li><li><a href="../privacy">${attr(l.privacy)}</a></li><li><a href="../refunds">${attr(l.refunds)}</a></li><li><a href="../creators">${attr(l.creators)}</a></li></ul></div>
+    <div class="fine"><span>AGPL-3.0 · © 2026 João Henrique Costa Araujo</span><span>${f.madeWith}</span></div>
+  </div>
+</footer>`;
+  };
+  const localizedLayout = (s: any, slug: string, title: string, description: string, body: string) => {
+    const n = s.nav;
+    return layout
+      .replace('<html lang="en">', `<html lang="${attr(s.locale)}" data-site-root="../">`)
+      .replace('aria-label="Etude home"', `aria-label="${attr(n.homeAria)}"`)
+      .replace('aria-label="Sections"', `aria-label="${attr(n.sectionsAria)}"`)
+      .replace('<a href="./#cards">Cards</a>', `<a href="./#cards">${attr(n.cards)}</a>`)
+      .replace('<a href="./#grading">Grading</a>', `<a href="./#grading">${attr(n.grading)}</a>`)
+      .replace('<a href="./#market">Market</a>', `<a href="./#market">${attr(n.market)}</a>`)
+      .replace('<a href="sync"{{NAV_SYNC}}>Sync</a>', `<a href="sync"{{NAV_SYNC}}>${attr(n.sync)}</a>`)
+      .replace('<a href="download.html">Download</a>', `<a href="download.html">${attr(n.download)}</a>`)
+      .replace('<a class="btn btn-ghost btn-sm" href="support"{{NAV_SUPPORT}}>Support</a>', `<a class="btn btn-ghost btn-sm" href="support"{{NAV_SUPPORT}}>${attr(n.support)}</a>`)
+      .replace('aria-label="Etude on GitHub"', `aria-label="${attr(n.githubAria)}"`)
+      .replaceAll("{{TITLE}}", attr(title))
+      .replaceAll("{{DESCRIPTION}}", attr(description))
+      .replaceAll("{{SLUG}}", slug)
+      .replace("{{NAV_SYNC}}", slug === "sync" ? ' aria-current="page"' : "")
+      .replace("{{NAV_SUPPORT}}", slug === "support" ? ' aria-current="page"' : "")
+      .replace("{{BODY}}", body.trim())
+      .replace("{{FOOTER}}", localizedFooter(s));
+  };
+  const rewriteSubdirPaths = (html: string) =>
+    html
+      .replace(/(<html\b[^>]*?)(>)/, (m, open, close) => (open.includes("data-site-root") ? m : `${open} data-site-root="../"${close}`))
+      .replace(/\b(href|src|poster)="(assets\/|runtime\/|frames\/|vendor\/|live\/|data\.js|favicon\.svg|app\/)/g, '$1="../$2')
+      .replace(/\bhref="(terms|privacy|refunds|creators)(#[^"]*)?"/g, 'href="../$1$2"');
+
   for (const slug of ["sync", "support"]) {
     const { meta, rest } = frontMatter(readFileSync(join(here, "pages", `${slug}.html`), "utf8"));
-    writeFileSync(join(out, `${slug}.html`), page(slug, meta.title, meta.description, rest));
+    writeFileSync(join(out, `${slug}.html`), injectSeoAndLang(page(slug, meta.title, meta.description, rest), slug, null));
   }
-  const LEGAL = [["terms", "Terms"], ["privacy", "Privacy"], ["refunds", "Refunds"], ["creators", "Creator terms"]] as const;
   const slugify = (s: string) => s.toLowerCase().replace(/<[^>]+>/g, "").replace(/&[a-z]+;/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   const md = new Marked({
     gfm: true,
@@ -92,19 +190,47 @@ ${html}</div>
 </div></article>`;
     writeFileSync(join(out, `${slug}.html`), page(slug, meta.title, meta.description, body));
   }
-  for (const f of ["index.html", "download.html"]) {
+  for (const [f, slug] of [["index.html", "index"], ["download.html", "download"]] as const) {
     const p = join(out, f);
     const s = readFileSync(p, "utf8");
     const swapped = s.replace(/<footer class="footer">[\s\S]*?<\/footer>/, () => footer);
     if (swapped === s) throw new Error(`${f}: no footer to replace`);
-    writeFileSync(p, swapped);
+    writeFileSync(p, injectSeoAndLang(swapped, slug, null));
+  }
+  for (const loc of siteLocales) {
+    const s = localeStrings.get(loc);
+    const locDir = join(out, loc);
+    mkdirSync(locDir, { recursive: true });
+    const safeJson = (obj: unknown) => JSON.stringify(obj).replace(/</g, "\\u003c");
+    const i18nScript = `<script id="site-i18n" type="application/json">${safeJson(s)}</script>`;
+    const locFooter = localizedFooter(s);
+    for (const [f, slug] of [["index.html", "index"], ["download.html", "download"]] as const) {
+      const srcPath = join(siteLocalesDir, loc, f);
+      if (!existsSync(srcPath)) continue;
+      let html = readFileSync(srcPath, "utf8").replaceAll("{{VERSION}}", pkg.version);
+      const swapped = html.replace(/<footer class="footer">[\s\S]*?<\/footer>/, () => locFooter);
+      if (swapped === html) throw new Error(`${loc}/${f}: no footer to replace`);
+      html = rewriteSubdirPaths(swapped);
+      html = html.replace("</head>", `${i18nScript}\n</head>`);
+      html = injectSeoAndLang(html, slug, loc, s.nav?.languageAria ?? "Language");
+      writeFileSync(join(locDir, f), html);
+    }
+    for (const slug of ["sync", "support"]) {
+      const srcPath = join(siteLocalesDir, loc, `${slug}.html`);
+      if (!existsSync(srcPath)) continue;
+      const { meta, rest } = frontMatter(readFileSync(srcPath, "utf8"));
+      let html = localizedLayout(s, slug, meta.title, meta.description, rest);
+      html = rewriteSubdirPaths(html);
+      html = injectSeoAndLang(html, slug, loc, s.nav?.languageAria ?? "Language");
+      writeFileSync(join(locDir, `${slug}.html`), html);
+    }
   }
 }
 
 // The card runtime, exactly as the app serves it.
 const rt = join(out, "runtime");
 mkdirSync(join(rt, "vendor"), { recursive: true });
-for (const f of ["runtime.js", "card.css", "code.css", "mathexpr.js", "audio.js", "dock.js"]) cpSync(join(root, "runtime", f), join(rt, f));
+for (const f of ["runtime.js", "i18n.js", "card.css", "code.css", "mathexpr.js", "audio.js", "dock.js"]) cpSync(join(root, "runtime", f), join(rt, f));
 const katexDist = join(dirname(require.resolve("katex/package.json")), "dist");
 cpSync(join(katexDist, "katex.mjs"), join(rt, "vendor/katex.js"));
 cpSync(join(katexDist, "katex.min.css"), join(rt, "vendor/katex.css"));
@@ -333,6 +459,17 @@ writeFileSync(
   const p = join(out, "index.html");
   const tabs = demos.map((d, i) => `<button class="stage-tab" role="tab" type="button" aria-selected="${i === 0}" data-i="${i}">${escapeHtml(d.label)}</button>`).join("");
   writeFileSync(p, readFileSync(p, "utf8").replace("{{STAGE_TABS}}", tabs));
+  const siteLocalesDir = join(here, "locales");
+  if (existsSync(siteLocalesDir)) {
+    for (const loc of readdirSync(siteLocalesDir)) {
+      const lp = join(out, loc, "index.html");
+      const sp = join(siteLocalesDir, loc, "strings.json");
+      if (!existsSync(lp) || !existsSync(sp)) continue;
+      const demoLabels = JSON.parse(readFileSync(sp, "utf8")).demos ?? {};
+      const locTabs = demos.map((d, i) => `<button class="stage-tab" role="tab" type="button" aria-selected="${i === 0}" data-i="${i}">${escapeHtml(demoLabels[d.id] ?? d.label)}</button>`).join("");
+      writeFileSync(lp, readFileSync(lp, "utf8").replace("{{STAGE_TABS}}", locTabs));
+    }
+  }
 }
 
 // The live Stats panels: the app's own React components with the demo snapshots, into dist/live/.

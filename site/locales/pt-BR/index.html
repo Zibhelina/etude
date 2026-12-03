@@ -1,0 +1,607 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Etude: pratique qualquer coisa</title>
+<meta name="description" content="Etude é um aplicativo gratuito de repetição espaçada que você hospeda no seu computador, onde cada tipo de card é um pequeno programa. Scripts e IA avaliam suas respostas, o FSRS-6 agenda as revisões e a data da sua prova faz parte do plano.">
+<meta name="theme-color" content="#0d0d0c">
+<meta property="og:title" content="εtude">
+<meta property="og:description" content="Pratique qualquer coisa. Tipos de card programáveis, avaliação por IA, FSRS-6 e prazos para provas.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://etude.study/assets/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="preload" href="assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="runtime/vendor/fonts/KaTeX_Main-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="modulepreload" href="runtime/vendor/katex.js">
+<link rel="modulepreload" href="runtime/mathexpr.js">
+<link rel="modulepreload" href="data.js">
+<link rel="modulepreload" href="runtime/runtime.js">
+<link rel="modulepreload" href="runtime/vendor/marked.js">
+<link rel="stylesheet" href="runtime/vendor/katex.css">
+<link rel="stylesheet" href="runtime/code.css">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="live/stats.css">
+<script type="module" src="assets/site.js"></script>
+<script type="module" src="live/stats.js"></script>
+</head>
+<body>
+
+<header class="nav" id="nav">
+  <div class="wrap">
+    <a href="./" class="wordmark" aria-label="Página inicial do Etude"><span class="eps">ε</span>tude</a>
+    <nav class="nav-links" aria-label="Seções">
+      <a href="#film">Vídeo</a>
+      <a href="#cards">Cards</a>
+      <a href="#grading">Avaliação</a>
+      <a href="#tempo">Tempo</a>
+      <a href="#stats">Estatísticas</a>
+      <a href="#decks">Decks</a>
+      <a href="#anki">Anki</a>
+      <a href="#market">Market</a>
+    </nav>
+    <div class="nav-end">
+      <a class="nav-gh" href="https://www.youtube.com/@etudeapp" aria-label="Etude no YouTube"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg></a>
+      <a class="nav-gh" href="https://github.com/Zibhelina/etude" aria-label="Etude no GitHub">
+        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+        <span class="gh-stars" data-stars hidden></span>
+      </a>
+      <a class="btn btn-ghost btn-sm nav-open" href="app/">Abrir aplicativo</a>
+      <a class="btn btn-primary btn-sm" href="download.html">Baixar</a>
+    </div>
+  </div>
+</header>
+
+<main>
+<div class="deal">
+<!-- ============================================================ hero -->
+<section class="hero">
+  <div class="wrap hero-grid">
+    <div class="hero-copy">
+      <p class="opus fade-up">étude, <i>n.</i> <span>uma peça escrita para praticar uma habilidade</span></p>
+      <h1 class="fade-up" style="animation-delay:.08s"><span class="l">Pratique</span> <span class="l"><em>qualquer coisa.</em></span></h1>
+      <p class="lede fade-up" style="animation-delay:.18s">Cada tipo de card é um pequeno programa. Calcule, arraste, jogue, desenhe ou demonstre e deixe um script ou uma IA verificar sua resposta.</p>
+      <div class="hero-cta fade-up" style="animation-delay:.26s">
+        <a class="btn btn-primary btn-lg" href="download.html"><span class="ph-hide">Baixar Etude</span><span class="ph-only">Obter Etude</span></a>
+        <a class="textlink ph-hide" href="app/">Ou abra no navegador <span aria-hidden="true">→</span></a>
+        <button class="btn btn-lg ph-only ph-film" type="button" data-play-film><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>Assistir ao vídeo <small class="tabular">2:26</small></button>
+      </div>
+      <p class="colophon fade-up" style="animation-delay:.34s">Tipos de card ilimitados, crie os seus · FSRS-6 · código aberto · no seu computador ou navegador</p>
+    </div>
+
+    <div class="stage-wrap fade-up" style="animation-delay:.2s">
+            <div class="sheet stage" id="stage">
+        <div class="window-bar">
+          <div class="stage-tabs" role="tablist" aria-label="Tipos de card">{{STAGE_TABS}}</div>
+        </div>
+        <div class="stage-body">
+          <div class="stage-loader" role="status"><div class="sk" aria-hidden="true"><i class="sk-eyebrow"></i><i class="sk-line"></i><i class="sk-line short"></i><i class="sk-block"></i></div><span class="sr-only">Carregando card…</span></div>
+        </div>
+        <div class="stage-foot">
+          <div class="verdict" aria-live="polite"></div>
+          <div class="stage-actions"><button class="btn btn-primary" data-check type="button" disabled>Verificar <kbd>Ctrl ↵</kbd></button></div>
+          <div class="ratings" hidden></div>
+        </div>
+      </div>
+      <p class="note note-stage" aria-hidden="true">o deck é estudado sozinho. clique em um card para assumir</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ the film -->
+<section class="film" id="film" aria-label="O vídeo do Etude">
+  <div class="wrap">
+    <p class="opus">Abertura <span>dois minutos, com som</span></p>
+    <div class="sheet film-frame">
+      <video id="film-video" playsinline preload="none" poster="assets/film/poster.webp" width="1920" height="1080">
+        <source src="assets/film/etude-film.mp4" type="video/mp4">
+        <track kind="captions" srclang="en" label="Inglês" src="assets/film/etude-film.vtt">
+      </video>
+      <button class="film-play" type="button" aria-label="Reproduzir o vídeo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg><span>Assistir ao vídeo <small class="tabular">2:26</small></span></button>
+    </div>
+  </div>
+</section>
+
+</div>
+
+<!-- ======================================================== prelude: why -->
+<section class="section prelude" id="why">
+  <div class="wrap">
+    <header class="head" data-reveal>
+      <p class="opus">Prelúdio <span>por que ele existe</span></p>
+    </header>
+    <div class="prelude-grid">
+      <div class="letter" data-reveal>
+        <p>Aprender sempre foi uma parte importante da minha vida, e sempre procurei maneiras de tornar isso mais eficaz e divertido. Aplicativos como Anki e RemNote me mostraram o poder da prática espaçada. Mas eu sempre esbarrava nos limites dos aplicativos de flashcards. Criar um deck leva muito tempo, e o que você quer aprender precisa caber no formato que o aplicativo oferece: frente e verso.</p>
+        <p>Etude é minha tentativa de levar essa ideia adiante. Ele é um aplicativo de prática. O agendamento continua, mas um card pode ser uma posição de xadrez, um acorde, uma demonstração ou um trecho de código, verificado da maneira adequada. E cada parte pode ser ampliada, substituída ou reescrita, para que o aplicativo se adapte ao que você está aprendendo.</p>
+        <p>É também minha visão do que deve vir primeiro no aprendizado: a prática sistemática. Muita gente trata o aprendizado como algo meio místico, como se algumas pessoas simplesmente entendessem e fosse preciso ser inteligente para memorizar as coisas. Não acho que seja assim. Grande parte é memória e repetição: prática.</p>
+        <p>Por isso, gostaria que o Etude fosse usado por estudantes, escolas e por qualquer pessoa que queira aprender com mais facilidade. A ideia é mostrar que sua mente pode fazer muito mais do que você imagina quando tem o sistema certo.</p>
+        <button class="ph-only ph-expand" type="button" data-expand=".letter" data-less="Fold the letter">Ler a carta inteira</button>
+      </div>
+      <blockquote class="pull" data-reveal style="--d:.15s" aria-hidden="true">Sua mente pode fazer mais do que você imagina, com o <em>sistema certo.</em></blockquote>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================= no. 2: why -->
+<section class="section" id="cards">
+  <div class="wrap">
+    <header class="head" data-reveal>
+      <p class="opus">No.&thinsp;1 <span>sobre virar cards</span></p>
+      <div>
+        <h2>Grande parte do que você estuda é algo que você&nbsp;faz.</h2>
+        <p class="sub">Flashcards clássicos mostram a frente, você pensa no verso e avalia sua resposta. Isso funciona para vocabulário. Mas um curso pede que você calcule, deduza, acompanhe um algoritmo e explique o porquê. Um card deve pedir o mesmo.</p>
+      </div>
+    </header>
+
+    <div class="versus">
+      <figure class="vs" data-reveal>
+        <div class="flip" aria-hidden="true">
+          <div class="flip-card">
+            <div class="index-card front"><span>Qual o atraso de transmissão de um pacote de 1.500 bytes em uma conexão de 10&nbsp;Mbps?</span></div>
+            <div class="index-card back"><span><b>1,2 ms</b><small>acertou? seja sincero.</small></span></div>
+          </div>
+        </div>
+        <figcaption><b>Um card clássico.</b> Os mesmos números toda vez: depois de uma semana, você memorizou “1,2&nbsp;ms” e quase nada sobre atraso. Você avalia sua resposta.</figcaption>
+      </figure>
+
+      <figure class="vs" data-reveal style="--d:.1s">
+        <div class="mini" id="mini" aria-label="Um card numérico respondendo sozinho">
+          <div class="mini-label">Numérico <span>uma nova variação a cada revisão</span></div>
+          <div class="prompt" data-q>&nbsp;</div>
+          <div class="answer"><span data-typed></span><span class="caret"></span></div>
+          <div class="grade-line" data-v></div>
+        </div>
+        <figcaption><b>Um card do Etude.</b> Um gerador escolhe novos números a cada revisão, você resolve com as unidades e um script verifica a resposta, com pontuação parcial, antes de o FSRS agendar a próxima revisão.</figcaption>
+      </figure>
+    </div>
+
+    <div class="table-wrap" data-reveal>
+      <table class="booktabs">
+        <thead><tr><th></th><th>Aplicativos clássicos de flashcards</th><th><span class="wordmark"><span class="eps">ε</span>tude</span></th></tr></thead>
+        <tbody>
+          <tr><th>Um card é</th><td>uma frente e um verso</td><td>um programa: modelo, script e avaliador</td></tr>
+          <tr><th>Avaliado por</th><td>você</td><td>você, um script, uma IA ou um script que passa casos difíceis para a IA</td></tr>
+          <tr><th>Cálculos</th><td>os mesmos números toda vez</td><td>uma nova variação a cada revisão</td></tr>
+          <tr><th>Respostas abertas</th><td>você compara com o verso</td><td>uma avaliação da IA e algumas frases sobre o que faltou</td></tr>
+          <tr><th>Matemática</th><td>exibida, sem verificação</td><td>digitada com renderização em tempo real e avaliada por equivalência</td></tr>
+          <tr><th>Datas de provas</th><td>ignoradas pelos intervalos</td><td>cada card volta antes da prova</td></tr>
+          <tr><th>Automação</th><td>extensões ou edição do banco de dados</td><td>cada ação é um comando da CLI com saída em JSON</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================= no. 3: grading -->
+<section class="section" id="grading">
+  <div class="wrap">
+    <header class="head" data-reveal>
+      <p class="opus">No.&thinsp;2 <span>sobre receber correções</span></p>
+      <div>
+        <h2>Cada resposta é verificada da maneira&nbsp;adequada.</h2>
+        <p class="sub">Cada tipo de card escolhe seu avaliador. As instruções de avaliação combinam os critérios do item com suas etiquetas, decks e tipo, para que o avaliador saiba o que seu curso espera.</p>
+      </div>
+    </header>
+
+    <div class="grading">
+      <dl class="graders" data-reveal>
+        <div><dt><code>self</code> Você avalia</dt><dd>Para simples memorização: mostre a resposta e escolha De novo, Difícil, Bom ou Fácil.</dd></div>
+        <div><dt><code>script</code> O código verifica</dt><dd>Números dentro de uma tolerância, matemática por equivalência e lances de xadrez comparados ao motor, com pontuação parcial.</dd></div>
+        <div><dt><code>ai</code> A IA lê</dt><dd>Respostas abertas e desenhos recebem uma avaliação e algumas frases sobre o que faltou.</dd></div>
+        <div><dt><code>hybrid</code> Ambos</dt><dd>Um script decide o que consegue e passa o restante para a IA. Cards de código executam testes ocultos.</dd></div>
+      </dl>
+
+      <figure class="homework" id="ai-demo" data-reveal style="--d:.1s">
+        <div class="hw-q" data-prompt></div>
+        <div class="hw-a">
+          <span class="hw-tag" aria-hidden="true">resposta</span>
+          <div data-answer></div>
+          <span class="note note-hw" aria-hidden="true">onde está o caso base?</span>
+        </div>
+        <div class="hw-grade"><span class="stamp" data-verdict></span><span class="tabular hw-score" data-score></span><span class="meter"><i data-meter></i></span></div>
+        <div class="feedback-text" data-feedback></div>
+        <figcaption class="fineprint" data-model></figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================== no. 4: generators -->
+<section class="section" id="generators">
+  <div class="wrap">
+    <header class="head" data-reveal>
+      <p class="opus">No.&thinsp;3 <span>variações sobre um tema</span></p>
+      <div>
+        <h2>Novos números a cada revisão, para você aprender o&nbsp;método.</h2>
+        <p class="sub">Adicione um gerador a um item e ele deixa de se repetir. A semente é salva em cada revisão, para que qualquer variação possa ser reproduzida exatamente.</p>
+      </div>
+    </header>
+    <div class="gen">
+      <button class="ph-only ph-expand ph-gen" type="button" data-expand=".gen-code" data-less="Hide the generator">Mostrar o gerador</button>
+      <div class="gen-code" data-reveal>
+        <p class="code-head"><span>gerador</span><span>showcase.math.derivative</span></p>
+        <pre class="code"><code data-gen-code></code></pre>
+      </div>
+      <div class="variants" data-reveal style="--d:.1s">
+        <p class="variants-head"><span>O que a pessoa vê</span><span>semente</span></p>
+        <ol class="variant-list" data-variants></ol>
+        <button class="textlink" type="button" data-roll>Gerar outra variação <span aria-hidden="true">↻</span></button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================== no. 5: exams -->
+<section class="section" id="exams">
+  <div class="wrap">
+    <header class="head" data-reveal>
+      <p class="opus">No.&thinsp;4 <span>contra o relógio</span></p>
+      <div>
+        <h2>A data da sua prova faz parte do&nbsp;agendamento.</h2>
+        <p class="sub">A repetição espaçada pode agendar um card que você conhece para depois da prova. Defina um prazo para o deck e nada será agendado depois dele: cada card volta para mais uma revisão antes da prova.</p>
+      </div>
+    </header>
+    <div class="exam" data-reveal id="exam">
+      <div class="exam-top">
+        <label for="days">Prova em <b data-days>30</b> dias</label>
+        <input class="slider" id="days" type="range" min="7" max="60" value="30" step="1">
+      </div>
+      <div class="exam-chart" data-chart></div>
+      <div class="exam-legend">
+        <div class="lg off"><i></i><div><b>Sem prazo</b><span data-last-off></span></div></div>
+        <div class="lg on"><i></i><div><b>Com prazo</b><span data-last-on></span></div></div>
+        <div class="lg deck"><div><b class="tabular"><span data-recall-off>–</span> <span class="to">→</span> <em data-recall-on>–</em></b><span>recordação prevista no dia da prova, em um deck de 40 cards</span></div></div>
+      </div>
+      <button class="ph-only ph-expand" type="button" data-expand=".exam-note" data-less="Hide how it's computed">Como é calculado</button>
+      <p class="exam-note">Um card aprendido no dia 0 e respondido com Bom em todas as revisões, com estudo às 17h e prova às 9h. A curva mostra a probabilidade prevista de recordação. O valor do deck considera 40 cards aprendidos nos primeiros 60% do tempo. Calculado em tempo real no navegador com o agendador FSRS-6 real (ts-fsrs) e a regra de prazo do Etude.</p>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================== tempo: schedulers -->
+<section class="section" id="tempo">
+  <div class="wrap">
+    <header class="head" data-reveal>
+      <p class="opus">Tempo <span>como um card volta</span></p>
+      <div>
+        <h2>Cada deck tem seu próprio&nbsp;ritmo.</h2>
+        <p class="sub">O FSRS é o padrão: um card volta pouco antes de você esquecê-lo. Mas em um teste de digitação ou uma partida de Flippy Bit não há nada para esquecer. Você quer praticar todos os dias e ver a pontuação subir. Por isso, um deck pode usar treino, caixas de Leitner ou algumas linhas de JavaScript escritas por você.</p>
+      </div>
+    </header>
+    <div class="tempo" data-tempo data-reveal>
+      <div class="tempo-top">
+        <p class="tempo-q">Um card ao longo de seis semanas, respondido corretamente todas as vezes<span data-tempo-miss-note>, exceto por um erro</span>.</p>
+        <label class="tempo-toggle"><input type="checkbox" data-tempo-miss> Errar a terceira resposta</label>
+      </div>
+      <div class="tempo-chart" data-tempo-chart></div>
+      <p class="fineprint">Cada linha executa o agendador real no navegador: FSRS-6 com ts-fsrs e os scripts <code>drill</code> e <code>leitner</code> incluídos no Etude. A última linha é o exemplo de <a href="https://github.com/Zibhelina/etude/blob/main/docs/schedulers.md">docs/schedulers.md</a>.</p>
+    </div>
+    <div class="tempo-stats" data-rail>
+      <figure class="tempo-shot" data-reveal>
+        <div class="tempo-live" data-live="drill"></div>
+        <figcaption><b>Um treino guarda cada resultado.</b> Sem notas nem curva de esquecimento. As estatísticas mostram o que o avaliador mediu em cada tentativa: palavras por minuto, precisão e consistência.</figcaption>
+      </figure>
+      <figure class="tempo-shot tempo-by" data-reveal style="--d:.1s">
+        <div class="tempo-live" data-live="schedulers"></div>
+        <figcaption><b>As estatísticas acompanham cada deck.</b> Decks com FSRS mostram recordação e previsão, decks com Leitner mostram suas caixas e treinos mostram suas tentativas.</figcaption>
+        <p class="fineprint tempo-src">Os painéis reais de estatísticas em uma coleção de demonstração: 53 tentativas de digitação, cada uma avaliada pelo script do próprio card.</p>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================== no. 5: stats -->
+<section class="section" id="stats">
+  <div class="wrap">
+    <header class="head" data-reveal>
+      <p class="opus">No.&thinsp;5 <span>o registro</span></p>
+      <div>
+        <h2>Veja o que você sabe e o que está prestes a&nbsp;esquecer.</h2>
+        <p class="sub">Cada revisão alimenta o mesmo modelo FSRS que agenda seus cards. Assim, as estatísticas mostram mais do que sua sequência de estudos: quanto você lembraria se parasse hoje, quais etiquetas estão sendo esquecidas e em que horário você estuda melhor.</p>
+      </div>
+    </header>
+    <div class="plates" data-plates data-reveal>
+      <div class="plate-list" role="tablist" aria-label="Painéis de estatísticas">
+        <button role="tab" aria-selected="true" data-plate="overview"><b>Recordação e sua meta</b><span>Recordação prevista agora, retenção real, revisões da semana e sua sequência de estudos.</span></button>
+        <button role="tab" aria-selected="false" data-plate="curve"><b>Se você parasse hoje</b><span>A curva de esquecimento de toda a coleção e o dia em que ela cruza sua meta.</span></button>
+        <button role="tab" aria-selected="false" data-plate="memory"><b>Força da memória</b><span>Quantos dias cada card leva até a recordação cair para 90%.</span></button>
+        <button role="tab" aria-selected="false" data-plate="clock"><b>Quando você estuda</b><span>Um relógio de 24 horas com suas revisões, colorido conforme sua frequência de acertos.</span></button>
+        <button role="tab" aria-selected="false" data-plate="tags"><b>Etiquetas mais fracas</b><span>Recordação por etiqueta em relação à sua meta, para você saber o que revisar em seguida.</span></button>
+        <button role="tab" aria-selected="false" data-plate="forecast"><b>Previsão</b><span>O que está a revisar nos próximos 30 dias, até a data da prova.</span></button>
+      </div>
+      <figure class="plate">
+        <div class="plate-view" data-plate-view>
+          <div class="plate-pane on" data-plate-pane="overview"><div data-live="overview"></div></div>
+          <div class="plate-pane" data-plate-pane="curve"><div data-live="curve"></div></div>
+          <div class="plate-pane" data-plate-pane="memory"><div data-live="memory"></div></div>
+          <div class="plate-pane" data-plate-pane="clock"><div data-live="clock"></div></div>
+          <div class="plate-pane" data-plate-pane="tags"><div data-live="tags"></div></div>
+          <div class="plate-pane" data-plate-pane="forecast"><div data-live="forecast"></div></div>
+        </div>
+        <figcaption class="fineprint">Os painéis reais de estatísticas em uma coleção de demonstração com três meses de revisões. Passe o mouse ou toque neles como no aplicativo.</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<!-- ========================================================== no. 6: agents -->
+<section class="section" id="agents">
+  <div class="wrap">
+    <header class="head" data-reveal>
+      <p class="opus">No.&thinsp;6 <span>a quatro mãos</span></p>
+      <div>
+        <h2>Seu agente também pode&nbsp;usar.</h2>
+        <p class="sub">Cada ação no aplicativo também é um comando com saída em JSON. Dê suas anotações a um agente e ele poderá criar o deck, definir a data da prova, fazer perguntas no chat e consultar o que você continua errando.</p>
+      </div>
+    </header>
+    <div class="agent">
+      <dl class="agent-list" data-reveal>
+        <div><dt>Um arquivo por deck</dt><dd>Um pacote contém decks, predefinições, etiquetas, tipos de card e itens. Ao importá-lo novamente, ele é atualizado e o histórico de revisões é preservado.</dd></div>
+        <div><dt>Um catálogo que ele pode ler</dt><dd><code>etude commands</code> lista todos os comandos com seus argumentos, opções, exemplos e se gravam dados.</dd></div>
+        <div><dt>Uma skill pronta para usar</dt><dd>O repositório inclui um arquivo de skill que ensina ao agente todo o processo, desde criar um pacote até encontrar cards mais difíceis.</dd></div>
+      </dl>
+      <div class="term" data-reveal style="--d:.1s" id="term">
+        <p class="term-head"><span>sessão do agente</span><span>gravada com comandos reais</span></p>
+        <div class="term-body"><pre data-term></pre></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ anki -->
+<section class="section" id="anki">
+  <div class="wrap">
+    <header class="head" data-reveal>
+      <p class="opus">Transcrição <span>do Anki</span></p>
+      <div>
+        <h2>Traga seus decks do Anki com todo o&nbsp;histórico.</h2>
+        <p class="sub">Importe um <code>.apkg</code> ou uma coleção <code>.colpkg</code> inteira e continue de onde parou. Seus tipos de nota, estilos, mídias e histórico de revisões são transferidos, e o FSRS continua a partir do estado de memória do Anki.</p>
+      </div>
+    </header>
+    <div class="anki">
+      <div class="anki-copy" data-reveal>
+        <dl class="anki-map">
+          <div><dt>Tipos de nota</dt><dd>tornam-se tipos de card, com seus modelos e CSS</dd></div>
+          <div><dt>Notas e cards</dt><dd>tornam-se itens e cards, um por modelo ou omissão de palavras</dd></div>
+          <div><dt>Registro de revisões</dt><dd>preserva cada revisão com sua data e nota originais</dd></div>
+          <div><dt>Estado do FSRS</dt><dd>estabilidade e dificuldade são mantidas</dd></div>
+          <div><dt>Mídia</dt><dd>imagens, sons e fontes são copiados para sua coleção</dd></div>
+          <div><dt>Decks e etiquetas</dt><dd>mantêm a hierarquia <code>::</code> e as opções dos decks</dd></div>
+        </dl>
+        <div class="cmd anki-cmd"><pre><span class="ps">$</span> etude anki import "Ultimate Geography.apkg"
+<span class="out">319 notes · 978 cards · 546 media files</span></pre></div>
+        <p class="fineprint">Ou pressione <b>Importar</b> na página Decks. Importe novamente depois para atualizar sem duplicar nada. Uma nova importação nunca sobrescreve o progresso feito no Etude. <a href="https://github.com/Zibhelina/etude/blob/main/docs/anki.md">O que é transferido e o que não é</a></p>
+      </div>
+      <figure class="anki-shot" data-reveal style="--d:.1s">
+        <div class="anki-card"><img src="assets/anki/ultimate-geography.webp" alt="Um card de bandeira de Ultimate Geography, importado do Anki e estudado no Etude" width="1100" height="1252" loading="lazy"></div>
+        <figcaption class="fineprint"><a href="https://github.com/anki-geo/ultimate-geography">Ultimate Geography</a>, um dos decks compartilhados mais conhecidos do Anki, importado e estudado no Etude com seu próprio estilo. As imagens das bandeiras pertencem a seus autores.</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ suite: new decks -->
+<section class="section" id="decks">
+  <div class="wrap">
+    <header class="head" data-reveal>
+      <p class="opus">Suite <span>novidades no Market</span></p>
+      <div>
+        <h2>Aprendendo o mapa? Diga o nome do país&nbsp;destacado.</h2>
+        <p class="sub">Três novos decks, cada um com um tipo de card que vai além de frente e verso. São os cards reais do Market, funcionando aqui. Toque no mapa, explore a tabela e jogue.</p>
+      </div>
+    </header>
+    <div class="suite" data-suite data-reveal>
+      <div class="suite-list" role="tablist" aria-label="Novos decks">
+        <button role="tab" aria-selected="true" data-suite-type="country-map"><span class="suite-goal">Aprendendo o mapa?</span><b>Países do mundo</b><span class="suite-meta">197 países · diga o nome ou encontre o país</span></button>
+        <button role="tab" aria-selected="false" data-suite-type="element"><span class="suite-goal">Estudando química?</span><b>Tabela periódica</b><span class="suite-meta">118 elementos, oito maneiras de estudar cada um</span></button>
+        <button role="tab" aria-selected="false" data-suite-type="flippy"><span class="suite-goal">Aprendendo binário?</span><b>Flippy Bit</b><span class="suite-meta">invasores hexadecimais · um treino contado em eliminações</span></button>
+      </div>
+      <div class="suite-stage">
+        <div class="sheet suite-card" id="suite-panel">
+          <div class="suite-body"><div class="rep-loader suite-loader" role="status"><div class="sk" aria-hidden="true"><i class="sk-eyebrow"></i><i class="sk-line"></i><i class="sk-line short"></i><i class="sk-block"></i></div><span class="sr-only">Carregando card…</span></div></div>
+          <div class="rep-foot">
+            <div class="verdict suite-verdict" aria-live="polite"></div>
+            <div class="rep-actions">
+              <button class="btn btn-ghost" type="button" data-suite-next>Outro card <span aria-hidden="true">↻</span></button>
+              <button class="btn btn-primary" type="button" data-suite-check disabled>Verificar <kbd>Ctrl ↵</kbd></button>
+            </div>
+          </div>
+        </div>
+        <p class="fineprint suite-note" data-suite-note></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ market -->
+<section class="section" id="market">
+  <div class="wrap">
+    <header class="head" data-reveal>
+      <p class="opus">Ensemble <span>o Market</span></p>
+      <div>
+        <h2>Tipos de card, decks e temas compartilhados por quem os&nbsp;usa.</h2>
+        <p class="sub">A aba Market reúne um catálogo público no GitHub. Experimente um tipo de card antes de instalá-lo, instale um deck com seus tipos em um clique ou escolha um tema. Quando você criar algo legal, <b>Publicar</b> abre uma pull request para você.</p>
+      </div>
+    </header>
+    <div class="market" data-market data-reveal>
+      <div class="market-tabs shots-tabs" role="tablist" aria-label="Seções do Market">
+        <button role="tab" aria-selected="true" data-kind="theme">Temas</button>
+        <button role="tab" aria-selected="false" data-kind="deck">Decks</button>
+        <button role="tab" aria-selected="false" data-kind="type">Tipos de card</button>
+      </div>
+      <div class="market-grid" data-market-grid data-rail></div>
+      <div class="market-foot">
+        <p class="fineprint" data-market-count></p>
+        <a class="textlink" href="https://github.com/Zibhelina/etude-market">Explorar o catálogo no GitHub <span aria-hidden="true">→</span></a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================= no. 7: app -->
+<section class="section" id="app">
+  <div class="wrap">
+    <header class="head" data-reveal>
+      <p class="opus">No.&thinsp;7 <span>com tranquilidade</span></p>
+      <div>
+        <h2>Um aplicativo tranquilo, feito para usar com o teclado no seu&nbsp;computador.</h2>
+        <p class="sub">Abra no navegador ou no celular pela sua própria rede. Você não precisa criar uma conta.</p>
+      </div>
+    </header>
+    <div class="desk-shots" data-reveal>
+      <div class="shots-tabs" role="tablist" aria-label="Telas" data-shot-tabs>
+        <button role="tab" aria-selected="true" data-shot="decks">Decks</button>
+        <button role="tab" aria-selected="false" data-shot="study">Estudar</button>
+        <button role="tab" aria-selected="false" data-shot="browse">Explorar</button>
+        <button role="tab" aria-selected="false" data-shot="types">Tipos de card</button>
+        <button role="tab" aria-selected="false" data-shot="stats">Estatísticas</button>
+      </div>
+      <div class="app-shot">
+        <div class="browser">
+          <div class="browser-view">
+            <img class="on" data-shot-img="decks" src="assets/shots/app-decks.webp" alt="A página Decks: uma árvore de decks com a contagem de cards novos, em aprendizado e a revisar" width="2400" height="1500">
+            <img data-shot-img="study" src="assets/shots/app-study.webp" alt="Estudo de um card de xadrez: as brancas jogam e dão mate em um lance" width="2400" height="1500" loading="lazy">
+            <img data-shot-img="browse" src="assets/shots/app-browse.webp" alt="Explorar: uma busca, uma lista de cards e o editor de cards" width="2400" height="1500" loading="lazy">
+            <img data-shot-img="types" src="assets/shots/app-types.webp" alt="O editor de tipos de card com uma prévia do card de xadrez em tempo real" width="2400" height="1500" loading="lazy">
+            <img data-shot-img="stats" src="assets/shots/app-stats.webp" alt="Estatísticas: retenção, recordação, sequência de estudos e mapa de calor das revisões" width="2400" height="1500" loading="lazy">
+          </div>
+        </div>
+        <div class="phone"><img class="screen" src="assets/shots/phone-chess.webp" alt="Um card de xadrez no celular" loading="lazy" width="804" height="1748"><img class="frame" src="assets/device/iphone-16-pro-black-titanium.webp" alt="" aria-hidden="true"></div>
+      </div>
+      <p class="shot-caption" data-shot-caption></p>
+    </div>
+    <!-- phones get the phone app: real screenshots, swiped sideways -->
+    <div class="phone-strip" aria-label="Etude no celular" data-rail>
+      <figure class="phone-slide"><div class="phone"><img class="screen" src="assets/shots/phone-decks.webp" alt="A página Decks no celular" loading="lazy" width="804" height="1748"><img class="frame" src="assets/device/iphone-16-pro-black-titanium.webp" alt="" aria-hidden="true" loading="lazy"></div><figcaption><b>Decks</b> em uma árvore, com o que é novo e o que está a revisar hoje.</figcaption></figure>
+      <figure class="phone-slide"><div class="phone"><img class="screen" src="assets/shots/phone-chess.webp" alt="Um card de xadrez no celular" loading="lazy" width="804" height="1748"><img class="frame" src="assets/device/iphone-16-pro-black-titanium.webp" alt="" aria-hidden="true" loading="lazy"></div><figcaption><b>Estude</b> um card por vez. Os lances são verificados pelo motor de xadrez.</figcaption></figure>
+      <figure class="phone-slide"><div class="phone"><img class="screen" src="assets/shots/phone-circle.webp" alt="Um card de círculo unitário no celular" loading="lazy" width="804" height="1748"><img class="frame" src="assets/device/iphone-16-pro-black-titanium.webp" alt="" aria-hidden="true" loading="lazy"></div><figcaption><b>Arraste ou toque.</b> Cada tipo de card foi feito para usar com os polegares.</figcaption></figure>
+      <figure class="phone-slide"><div class="phone"><img class="screen" src="assets/shots/phone-staff.webp" alt="Um card de leitura de notas musicais no celular" loading="lazy" width="804" height="1748"><img class="frame" src="assets/device/iphone-16-pro-black-titanium.webp" alt="" aria-hidden="true" loading="lazy"></div><figcaption><b>Leia a nota</b>, toque na tecla.</figcaption></figure>
+      <figure class="phone-slide"><div class="phone"><img class="screen" src="assets/shots/phone-stats.webp" alt="Estatísticas no celular" loading="lazy" width="804" height="1748"><img class="frame" src="assets/device/iphone-16-pro-black-titanium.webp" alt="" aria-hidden="true" loading="lazy"></div><figcaption><b>Estatísticas</b>: retenção real, recordação atual e sua sequência de estudos.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================== no. 8: types -->
+<section class="section" id="types">
+  <div class="wrap">
+    <header class="head" data-reveal>
+      <p class="opus">No.&thinsp;8 <span>partitura aberta</span></p>
+      <div>
+        <h2>Cada tipo de card é uma pasta de código que você pode&nbsp;ler.</h2>
+        <p class="sub">Um modelo, uma folha de estilo, um script para o card e scripts opcionais que o preparam e avaliam. Os tipos incluídos são escritos exatamente assim: você pode abrir um, copiá-lo e adaptá-lo no aplicativo, com prévia em tempo real, ou no seu próprio editor.</p>
+      </div>
+    </header>
+    <div class="types">
+      <div data-reveal><div class="tree" data-tree></div><p class="fineprint" data-code-note></p></div>
+      <div data-reveal style="--d:.1s;min-width:0">
+        <div class="code-tabs" role="tablist" aria-label="Arquivos do tipo círculo unitário" data-code-tabs></div>
+        <pre class="code"><code data-code></code></pre>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ================================================== intermezzo: o repertório -->
+<section class="section" id="repertoire">
+  <div class="wrap">
+    <header class="head" data-reveal>
+      <p class="opus">Intermezzo <span>o repertório</span></p>
+      <div>
+        <h2>Infinitas maneiras de fazer uma&nbsp;pergunta.</h2>
+        <p class="sub">Todos os tipos incluídos no Etude, funcionando aqui como no aplicativo. Escolha um, responda e pressione Verificar: o script do próprio card avalia sua resposta no navegador. Os dois avaliados por IA mostram a resposta de referência.</p>
+      </div>
+    </header>
+    <div class="rep" data-rep data-reveal>
+      <nav class="rep-programme" aria-label="Tipos de card" data-rep-list></nav>
+      <div class="rep-stage">
+        <div class="rep-notes" aria-live="polite">
+          <p class="rep-group-name" data-rep-group></p>
+          <h3 class="rep-name" data-rep-name></h3>
+          <p class="rep-desc" data-rep-desc></p>
+          <p class="rep-grader" data-rep-grader></p>
+        </div>
+        <div class="sheet rep-card" role="region" aria-label="O card" id="rep-panel" data-rep-card>
+          <div class="rep-body"><div class="rep-loader" role="status"><div class="sk" aria-hidden="true"><i class="sk-eyebrow"></i><i class="sk-line"></i><i class="sk-line short"></i><i class="sk-block"></i></div><span class="sr-only">Carregando card…</span></div></div>
+          <div class="rep-foot">
+            <div class="verdict rep-verdict" aria-live="polite"></div>
+            <div class="rep-actions">
+              <button class="btn btn-ghost" type="button" data-rep-variant>Nova variação <span aria-hidden="true">↻</span></button>
+              <button class="btn btn-primary" type="button" data-rep-check disabled>Verificar <kbd>Ctrl ↵</kbd></button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================== no. 9: the rest -->
+<section class="section" id="more">
+  <div class="wrap">
+    <header class="head" data-reveal>
+      <p class="opus">No.&thinsp;9 <span>o acompanhamento</span></p>
+      <div>
+        <h2>E tudo o que um aplicativo de estudos deve ter.</h2>
+      </div>
+    </header>
+    <dl class="feats" data-reveal>
+      <div><dt>Agendamento com FSRS-6</dt><dd>Etapas de aprendizado, variação aleatória, limites diários, ordenação, ocultação de cards relacionados até o próximo dia de estudo, nota sugerida pela avaliação, desfazer e reaplicação do histórico após mudar uma configuração.</dd></div>
+      <div><dt>Configurações herdadas</dt><dd>Uma predefinição em <code>Physics</code> se aplica a <code>Physics::Waves</code>, a menos que esse deck a substitua. O mesmo vale para prazos.</dd></div>
+      <div><dt>Uma linguagem de busca</dt><dd><code>deck:Physics is:due prop:lapses&gt;=2</code> funciona em Explorar, em sessões de estudo filtradas e na CLI.</dd></div>
+      <div><dt>Estatísticas</dt><dd>Retenção real, recordação prevista agora, mapa de calor de revisões, recordação por etiqueta e previsão até seu prazo.</dd></div>
+      <div><dt>Celular, tablet e incorporação</dt><dd>Layouts feitos para celulares, um token para sua rede e uma visualização compacta <code>/embed</code> que cabe em outros aplicativos.</dd></div>
+      <div><dt>Temas</dt><dd>Temas claro e escuro incluídos, ou seu próprio tema com variáveis CSS. Os cards seguem o tema.</dd></div>
+      <div><dt>Decks seguros para compartilhar</dt><dd>O código dos cards roda em quadros isolados e os scripts do servidor em QuickJS, para que um pacote de outra pessoa não acesse seus dados.</dd></div>
+      <div><dt>IA só se você quiser</dt><dd>Desativada até você ligá-la. Continue com ChatGPT, use uma chave do OpenRouter ou OpenAI, ou conecte uma instalação local de llama.cpp ou Ollama.</dd></div>
+      <div><dt>Matemática e código renderizados</dt><dd>Os campos de resposta são editores Markdown em tempo real: <code>$math$</code> e blocos de código são renderizados enquanto você digita, com destaque de sintaxe para cerca de 140 linguagens.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<!-- ============================================================= cta -->
+<section class="cta">
+  <div class="wrap" data-reveal>
+    <h2>Pratique com verificação das suas&nbsp;respostas.</h2>
+    <p class="cta-sub">Gratuito e de código aberto sob a AGPL-3.0. Funciona no seu computador ou navegador, e sua coleção permanece lá, a menos que você ative a avaliação por IA ou o Sync.</p>
+    <div class="hero-cta">
+      <a class="btn btn-primary btn-lg" href="download.html">Baixar Etude</a>
+      <a class="btn btn-lg" href="app/">Abrir no navegador</a>
+      <a class="textlink" href="https://github.com/Zibhelina/etude">Ler o código-fonte no GitHub <span aria-hidden="true">→</span></a>
+    </div>
+    <p class="cta-support">Etude é feito por uma pessoa em seu tempo livre. Se ele ajuda você, <a href="https://ko-fi.com/jhca">pague um café para ele no Ko-fi</a>.</p>
+  </div>
+</section>
+</main>
+
+<footer class="footer">
+  <div class="wrap">
+    <div>
+      <a href="./" class="wordmark"><span class="eps">ε</span>tude</a>
+      <p>Prática com repetição espaçada, tipos de card programáveis e avaliação por IA.</p>
+    </div>
+    <div><h4>Produto</h4><ul><li><a href="#why">Por que Etude</a></li><li><a href="#cards">Cards</a></li><li><a href="#grading">Avaliação</a></li><li><a href="#exams">Provas</a></li><li><a href="#tempo">Agendadores</a></li><li><a href="#stats">Estatísticas</a></li><li><a href="#decks">Novos decks</a></li><li><a href="#anki">Importação do Anki</a></li><li><a href="#market">Market</a></li><li><a href="#agents">Agentes</a></li><li><a href="download.html">Baixar</a></li><li><a href="app/">Aplicativo web</a></li></ul></div>
+    <div><h4>Documentação</h4><ul><li><a href="https://github.com/Zibhelina/etude#readme">README</a></li><li><a href="https://github.com/Zibhelina/etude/blob/main/docs/packs.md">Packs</a></li><li><a href="https://github.com/Zibhelina/etude/blob/main/docs/types.md">Tipos de card</a></li><li><a href="https://github.com/Zibhelina/etude/blob/main/docs/cli.md">Referência da CLI</a></li></ul></div>
+    <div><h4>Projeto</h4><ul><li><a href="https://github.com/Zibhelina/etude">GitHub</a></li><li><a href="https://www.youtube.com/@etudeapp">YouTube</a></li><li><a href="https://github.com/Zibhelina/etude/blob/main/CHANGELOG.md">Histórico de alterações</a></li><li><a href="https://github.com/Zibhelina/etude/blob/main/SECURITY.md">Segurança</a></li><li><a href="https://github.com/Zibhelina/etude/issues">Problemas</a></li><li><a href="https://ko-fi.com/jhca">Ko-fi</a></li></ul></div>
+    <div class="fine"><span>AGPL-3.0 · © 2026 João Henrique Costa Araujo e colaboradores</span><span>Feito com cards <span class="wordmark" style="font-size:1em"><span class="eps">ε</span>tude</span>, é claro.</span></div>
+  </div>
+</footer>
+
+<!-- phones: where you are in the piece, and the way to anywhere else -->
+<nav class="dock" aria-label="Onde você está" data-dock>
+  <button class="dock-now" type="button" data-programme-open aria-haspopup="dialog"><span class="dock-n" data-dock-n>Abertura</span><span class="dock-t" data-dock-t>o vídeo</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  <a class="dock-get" href="download.html">Obter Etude</a>
+</nav>
+<div class="programme-back" data-programme hidden>
+  <div class="programme" role="dialog" aria-modal="true" aria-labelledby="programme-h">
+    <i class="grab" aria-hidden="true"></i>
+    <button class="programme-x" type="button" aria-label="Fechar" data-programme-close><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+    <p class="programme-k">Programa</p>
+    <h3 id="programme-h">Etude, em <em>dezesseis</em> movimentos</h3>
+    <ol data-programme-list></ol>
+  </div>
+</div>
+</body>
+</html>

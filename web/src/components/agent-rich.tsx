@@ -17,6 +17,7 @@ import { chartSpec, isLocalPath, localFileLinks, PALETTE, richSegments, type Seg
 
 export { richSegments };
 import { cn } from "@/lib/utils";
+import { currentLocale, fmtFixedPercent, fmtNumber as formatNumber, useI18n } from "@/lib/i18n";
 
 /** Where the reply is: its chat (for files it names) and how a widget talks back. */
 export interface RichHost {
@@ -64,6 +65,7 @@ function localImages(text: string, host: RichHost): string {
 // ------------------------------------------------------------------ the pieces
 
 export function Zoom({ src, alt, onClose }: { src: string; alt: string; onClose(): void }) {
+  const { t } = useI18n();
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
@@ -76,9 +78,9 @@ export function Zoom({ src, alt, onClose }: { src: string; alt: string; onClose(
   }, [onClose]);
   // On the page itself: the chat panel slides with a transform, which would pin a fixed layer inside it.
   return createPortal(
-    <div role="dialog" data-state="open" aria-label={alt || "Picture"} className="fixed inset-0 z-[80] flex items-center justify-center overflow-hidden bg-black/80 p-6" onClick={(e) => (e.stopPropagation(), onClose())}>
+    <div role="dialog" data-state="open" aria-label={alt || t("agent.rich.pictureAria")} className="fixed inset-0 z-[80] flex items-center justify-center overflow-hidden bg-black/80 p-6" onClick={(e) => (e.stopPropagation(), onClose())}>
       <EtudeImg src={src} alt={alt} className="max-h-[calc(100dvh-3rem)] max-w-[calc(100vw-3rem)] min-h-0 min-w-0 rounded-lg object-contain" />
-      <button type="button" aria-label="Close" className="absolute top-4 right-4 grid size-9 place-items-center rounded-full bg-white/10 text-white hover:bg-white/20">
+      <button type="button" aria-label={t("agent.close")} className="absolute top-4 right-4 grid size-9 place-items-center rounded-full bg-white/10 text-white hover:bg-white/20">
         <X className="size-4" />
       </button>
     </div>,
@@ -87,13 +89,14 @@ export function Zoom({ src, alt, onClose }: { src: string; alt: string; onClose(
 }
 
 function Picture({ src, alt, sticker = false }: { src: string; alt: string; sticker?: boolean }) {
+  const { t } = useI18n();
   const [zoom, setZoom] = useState(false);
   const [gone, setGone] = useState(false);
   if (gone) return <Missing name={alt || fileName(src)} />;
   if (sticker) return <EtudeImg src={src} alt={alt} draggable={false} onError={() => setGone(true)} className="achat-sticker" />;
   return (
     <>
-      <button type="button" className="achat-picture" onClick={() => setZoom(true)} aria-label={alt ? `Open ${alt}` : "Open picture"}>
+      <button type="button" className="achat-picture" onClick={() => setZoom(true)} aria-label={alt ? t("agent.rich.openNamedAria", { name: alt }) : t("agent.rich.openPictureAria")}>
         <EtudeImg src={src} alt={alt} onError={() => setGone(true)} />
       </button>
       {zoom && <Zoom src={src} alt={alt} onClose={() => setZoom(false)} />}
@@ -102,11 +105,12 @@ function Picture({ src, alt, sticker = false }: { src: string; alt: string; stic
 }
 
 function Missing({ name }: { name: string }) {
+  const { t } = useI18n();
   return (
     <div className="achat-file text-muted-foreground">
       <FileText className="size-4 shrink-0" />
       <span className="truncate">{name}</span>
-      <span className="shrink-0 text-xs">isn't there anymore</span>
+      <span className="shrink-0 text-xs">{t("agent.rich.missingFile")}</span>
     </div>
   );
 }
@@ -129,6 +133,7 @@ function bars(seed: string, n: number): number[] {
 }
 
 export function VoicePlayer({ src, name }: { src: string; name: string }) {
+  const { t } = useI18n();
   const url = useEtudeSrc(src);
   const audio = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
@@ -160,10 +165,10 @@ export function VoicePlayer({ src, name }: { src: string; name: string }) {
         onEnded={() => (setPlaying(false), setAt(0))}
         onError={() => setGone(true)}
       />
-      <button type="button" aria-label={playing ? "Pause" : "Play"} className="achat-voice-play" onClick={() => (playing ? audio.current?.pause() : void audio.current?.play().catch(() => {}))}>
+      <button type="button" aria-label={playing ? t("agent.rich.pauseAria") : t("agent.rich.playAria")} className="achat-voice-play" onClick={() => (playing ? audio.current?.pause() : void audio.current?.play().catch(() => {}))}>
         {playing ? <Pause className="size-4 fill-current" /> : <Play className="ml-0.5 size-4 fill-current" />}
       </button>
-      <div className="achat-voice-wave" role="slider" aria-label="Position" aria-valuemin={0} aria-valuemax={Math.round(len) || 0} aria-valuenow={Math.round(at)} tabIndex={0} onPointerDown={seek} onPointerMove={(e) => e.buttons === 1 && seek(e)} onKeyDown={(e) => {
+      <div className="achat-voice-wave" role="slider" aria-label={t("agent.rich.positionAria")} aria-valuemin={0} aria-valuemax={Math.round(len) || 0} aria-valuenow={Math.round(at)} tabIndex={0} onPointerDown={seek} onPointerMove={(e) => e.buttons === 1 && seek(e)} onKeyDown={(e) => {
         const a = audio.current;
         if (!a) return;
         if (e.key === "ArrowRight") a.currentTime = Math.min(len || 0, a.currentTime + 5);
@@ -177,7 +182,7 @@ export function VoicePlayer({ src, name }: { src: string; name: string }) {
       <button
         type="button"
         className="achat-voice-speed"
-        aria-label="Speed"
+        aria-label={t("agent.rich.speedAria")}
         onClick={() => {
           const next = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length];
           setSpeed(next);
@@ -234,10 +239,11 @@ function useSend() {
 const BARE = `<style>body{padding:0}</style>`;
 
 function HtmlWidget({ html, height, bare = false }: { html: string; height?: number; bare?: boolean }) {
+  const { t } = useI18n();
   const send = useSend();
   return (
     <div className={bare ? "achat-bare" : "achat-card"} data-agent-widget>
-      <HtmlFrame html={html} height={height ?? null} title="Widget" head={bare ? BRIDGE + BARE : BRIDGE} onMessage={(d) => "send" in d && send(d.send)} />
+      <HtmlFrame html={html} height={height ?? null} title={t("agent.rich.widgetTitle")} head={bare ? BRIDGE + BARE : BRIDGE} onMessage={(d) => "send" in d && send(d.send)} />
     </div>
   );
 }
@@ -262,6 +268,7 @@ function FileWidget({ src, height, bare = false }: { src: string; height?: numbe
 
 /** A page from somewhere else (or Etude's own /embed). It can size itself and send a summary the way Lotus widgets do. */
 function UrlWidget({ url, height, bare = false }: { url: string; height?: number; bare?: boolean }) {
+  const { t } = useI18n();
   const send = useSend();
   const sendRef = useRef(send);
   sendRef.current = send;
@@ -299,7 +306,7 @@ function UrlWidget({ url, height, bare = false }: { url: string; height?: number
   if (!safeUrl) return null;
   return (
     <div className={bare ? "achat-bare" : "achat-card"} data-agent-widget>
-      <iframe ref={frame} src={safeUrl} title="Widget" className="block w-full border-0" style={{ height: h }} {...(sameOriginEmbed ? {} : { sandbox: "allow-scripts allow-same-origin allow-forms allow-popups", referrerPolicy: "no-referrer" as const })} />
+      <iframe ref={frame} src={safeUrl} title={t("agent.rich.widgetTitle")} className="block w-full border-0" style={{ height: h }} {...(sameOriginEmbed ? {} : { sandbox: "allow-scripts allow-same-origin allow-forms allow-popups", referrerPolicy: "no-referrer" as const })} />
     </div>
   );
 }
@@ -324,12 +331,13 @@ function Widget({ body, bare = true }: { body: string; bare?: boolean }) {
 }
 
 function Cards({ attrs }: { attrs: Record<string, string> }) {
+  const { t } = useI18n();
   const p = new URLSearchParams();
   if (attrs.id) p.set("card", attrs.id);
   else if (attrs.q) p.set("q", attrs.q);
   else p.set("deck", attrs.deck);
   if (!attrs.id) p.set("n", String(Math.max(1, Math.min(50, Number(attrs.n) || 5))));
-  p.set("title", attrs.title || (attrs.deck ? attrs.deck.split("::").pop()! : attrs.q || "Card"));
+  p.set("title", attrs.title || (attrs.deck ? attrs.deck.split("::").pop()! : attrs.q || t("agent.rich.cardTitle")));
   p.set("host", "note");
   return <UrlWidget url={`/embed?${p}`} height={220} />;
 }
@@ -356,11 +364,12 @@ function NoteBlocks({ body }: { body: string }) {
 }
 
 function Pending({ what }: { what: string }) {
+  const { t } = useI18n();
   return (
     // No card: most of what it turns into sits on the chat itself.
     <div className="flex h-10 items-center gap-2 text-[13px] text-muted-foreground">
       <Loader2 className="size-3.5 animate-spin" />
-      {what === "chart" ? "Drawing a chart…" : what === "note" ? "Laying it out…" : what === "file" ? "Getting it…" : "Building a widget…"}
+      {what === "chart" ? t("agent.rich.pendingChart") : what === "note" ? t("agent.rich.pendingNote") : what === "file" ? t("agent.rich.pendingFile") : t("agent.rich.pendingWidget")}
     </div>
   );
 }
@@ -400,6 +409,11 @@ function ticks(lo: number, hi: number, want = 4): number[] {
 
 const short = (v: number) => {
   const a = Math.abs(v);
+  if (currentLocale() !== "en" && currentLocale() !== "en-XA") {
+    return a >= 1e4
+      ? formatNumber(v, { notation: "compact", maximumFractionDigits: 1 })
+      : formatNumber(v, { useGrouping: false, maximumFractionDigits: a < 10 ? 2 : 1 });
+  }
   if (a >= 1e9) return `${+(v / 1e9).toFixed(1)}B`;
   if (a >= 1e6) return `${+(v / 1e6).toFixed(1)}M`;
   if (a >= 1e4) return `${+(v / 1e3).toFixed(1)}k`;
@@ -451,6 +465,7 @@ function monotonePath(pts: [number, number][]): string {
 }
 
 function Chart({ body }: { body: string }) {
+  const { t, fmtNumber } = useI18n();
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const spec = useMemo(() => chartSpec(body), [body]);
   const box = useRef<HTMLDivElement>(null);
@@ -561,15 +576,15 @@ function Chart({ body }: { body: string }) {
         />
       );
     });
-    const centerSub = hover != null ? (x[hover] ?? "").slice(0, 14) : word ? unit : "total";
+    const centerSub = hover != null ? (x[hover] ?? "").slice(0, 14) : word ? unit : t("agent.rich.chartTotal");
     plot = (
-      <svg width={size} height={size} className="shrink-0" role="img" aria-label={spec.title ?? "Chart"}>
+      <svg width={size} height={size} className="shrink-0" role="img" aria-label={spec.title ?? t("agent.rich.chartAria")}>
         {type === "donut" && <circle cx={cx} cy={cy} r={(R + r) / 2} fill="none" stroke="color-mix(in oklab, var(--foreground) 7%, transparent)" strokeWidth={R - r} />}
         {arcs}
         {type === "donut" && (
           <>
             <text x={cx} y={cy - 5} textAnchor="middle" dominantBaseline="central" className="achat-chart-big">
-              {hover != null ? `${Math.round((data[hover] / roundTotal) * 100)}%` : short(roundTotal)}
+              {hover != null ? fmtFixedPercent(data[hover] / roundTotal, 0) : short(roundTotal)}
             </text>
             <text x={cx} y={cy + 14} textAnchor="middle" dominantBaseline="central" className="achat-chart-big-sub">
               {centerSub}
@@ -787,7 +802,7 @@ function Chart({ body }: { body: string }) {
 
     const hoverX = hover != null && !scatter ? (X as (i: number) => number)(hover) : hoverScatter ? X(spec.points![hoverScatter.si].data[hoverScatter.i][0]) : null;
     plot = (
-      <svg width={w} height={H} role="img" aria-label={spec.title ?? "Chart"} onPointerMove={pick} onPointerLeave={() => { setHover(null); setHoverScatter(null); }} className="block touch-pan-y cursor-crosshair">
+      <svg width={w} height={H} role="img" aria-label={spec.title ?? t("agent.rich.chartAria")} onPointerMove={pick} onPointerLeave={() => { setHover(null); setHoverScatter(null); }} className="block touch-pan-y cursor-crosshair">
         <defs>{defs}</defs>
         {yt.map((t, idx) => (
           <g key={t}>
@@ -825,7 +840,7 @@ function Chart({ body }: { body: string }) {
         );
       } else if (hover != null) {
         const rows = activeSeries
-          .map(({ s, si }) => ({ name: s.name || spec.title || "Value", v: s.data[hover], color: colors[si] }))
+          .map(({ s, si }) => ({ name: s.name || spec.title || t("agent.rich.chartValue"), v: s.data[hover], color: colors[si] }))
           .filter((r) => r.v !== undefined && !Number.isNaN(r.v));
         const stackSum = stackedBars || stackedArea ? rows.reduce((a, r) => a + Math.max(0, r.v), 0) : null;
         tooltip = (
@@ -859,9 +874,9 @@ function Chart({ body }: { body: string }) {
       {legend && !round && (
         <ul className="achat-chart-legend">
           {names.map((name, i) => (
-            <li key={i} className={cn(hidden.has(i) && "is-off")} onClick={() => toggleSeries(i)} title="Click to toggle series">
+            <li key={i} className={cn(hidden.has(i) && "is-off")} onClick={() => toggleSeries(i)} title={t("agent.rich.chartToggleSeriesTitle")}>
               <i style={{ background: colors[i] }} />
-              <span className="truncate">{name || `Series ${i + 1}`}</span>
+              <span className="truncate">{name || t("agent.rich.chartSeriesFallback", { n: fmtNumber(i + 1) })}</span>
             </li>
           ))}
         </ul>
@@ -877,8 +892,8 @@ function Chart({ body }: { body: string }) {
               return (
                 <li key={i} className={cn(hover != null && hover !== i && "is-off")} onPointerEnter={() => setHover(i)} onPointerLeave={() => setHover(null)}>
                   <i style={{ background: colors[i] }} />
-                  <span className="truncate">{name || `Series ${i + 1}`}</span>
-                  <b>{fmt(val)} · {pct}%</b>
+                  <span className="truncate">{name || t("agent.rich.chartSeriesFallback", { n: fmtNumber(i + 1) })}</span>
+                  <b>{fmt(val)} · {fmtFixedPercent(pct / 100, 0)}</b>
                 </li>
               );
             })}
@@ -925,6 +940,7 @@ const OPENED_KEY = "etude.agent.opened";
 /** A note the reply opens beside the chat (`::open{note side}`): it opens once, when the reply first shows,
  *  and the row under it opens it again. Off the Notebook, the note opens on its own. */
 function OpenNote({ seg }: { seg: Extract<Seg, { kind: "open" }> }) {
+  const { t } = useI18n();
   const host = useContext(RichContext);
   const open = useCallback(() => {
     const detail: OpenNoteDetail = { note: seg.note, side: seg.side, conv: host.conv };
@@ -941,11 +957,18 @@ function OpenNote({ seg }: { seg: Extract<Seg, { kind: "open" }> }) {
     } catch {}
     open();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const where = seg.side === "left" ? "on the left" : seg.side === "top" ? "above" : seg.side === "bottom" ? "below" : "on the right";
+  const openLabel =
+    seg.side === "left"
+      ? t("agent.rich.openedLeft")
+      : seg.side === "top"
+        ? t("agent.rich.openedTop")
+        : seg.side === "bottom"
+          ? t("agent.rich.openedBottom")
+          : t("agent.rich.openedRight");
   return (
     <button type="button" onClick={open} data-agent-open={seg.note} className="flex items-center gap-1.5 text-[12.5px] text-muted-foreground outline-ring hover:text-foreground focus-visible:outline-2">
       <PanelRight className="size-3.5" />
-      Opened {where} · open again
+      {openLabel}
     </button>
   );
 }
@@ -1079,10 +1102,11 @@ export function citations(texts: string[]): Citation[] {
 
 /** The Sources list under a reply that cited pages. */
 export function SourceList({ items }: { items: Citation[] }) {
+  const { t } = useI18n();
   if (!items.length) return null;
   return (
     <div className="achat-sources" data-agent-sources>
-      <div className="achat-sources-h">Sources</div>
+      <div className="achat-sources-h">{t("agent.rich.sourcesHeading")}</div>
       <ol>
         {items.map((c) => (
           <li key={c.n}>

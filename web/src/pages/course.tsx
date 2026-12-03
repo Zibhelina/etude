@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Download, MoreHorizontal, RotateCcw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { api, type CourseProgressInfo, type InstalledCourseInfo } from "@/lib/api";
+import { useI18n } from "@/lib/i18n";
 import { navigate } from "@/lib/router";
 import { pageScheme, THEME_EVENT } from "@/lib/theme";
 import { etudeFetch, isLocal } from "@/lib/transport";
@@ -58,6 +59,7 @@ function applyCourseNonce(html: string): string {
 }
 
 export function CoursePage({ id }: { id: string }) {
+  const { t } = useI18n();
   const [course, setCourse] = useState<InstalledCourseInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [run, setRun] = useState(0);
@@ -73,7 +75,7 @@ export function CoursePage({ id }: { id: string }) {
 
   useEffect(() => {
     if (!id) {
-      setError("No course selected.");
+      setError(t("decks.course.noneSelected"));
       return;
     }
     let live = true;
@@ -104,7 +106,7 @@ export function CoursePage({ id }: { id: string }) {
         if (live) setLocalHtml(applyCourseNonce(html));
       })
       .catch((e) => {
-        if (live) setError((e as Error).message || "Couldn't load course.");
+        if (live) setError((e as Error).message || t("decks.course.loadError"));
       });
     return () => {
       live = false;
@@ -209,9 +211,9 @@ export function CoursePage({ id }: { id: string }) {
       const fresh = await api.course(course.id);
       setCourse(fresh);
       setRun((r) => r + 1);
-      toast.success("Progress reset");
+      toast.success(t("decks.course.progressReset"));
     } catch (e) {
-      toast.error("Couldn't reset progress", { description: (e as Error).message });
+      toast.error(t("decks.courses.resetError"), { description: (e as Error).message });
     } finally {
       setBusy(false);
     }
@@ -223,7 +225,7 @@ export function CoursePage({ id }: { id: string }) {
       const pkg = await api.exportCourse(course.id);
       download(`${course.id}.course.json`, pkg);
     } catch (e) {
-      toast.error("Export failed", { description: (e as Error).message });
+      toast.error(t("decks.courses.exportError"), { description: (e as Error).message });
     }
   };
 
@@ -232,10 +234,10 @@ export function CoursePage({ id }: { id: string }) {
     setBusy(true);
     try {
       await api.removeCourse(course.id);
-      toast.success(`Removed ${course.manifest.name}`);
+      toast.success(t("decks.courses.removedSuccess", { name: course.manifest.name }));
       navigate("/");
     } catch (e) {
-      toast.error("Couldn't remove course", { description: (e as Error).message });
+      toast.error(t("decks.courses.removeError"), { description: (e as Error).message });
     } finally {
       setBusy(false);
     }
@@ -244,10 +246,10 @@ export function CoursePage({ id }: { id: string }) {
   if (error) {
     return (
       <div className="mx-auto flex max-w-lg flex-col items-start gap-4 px-6 py-16">
-        <h1 className="lib-title text-2xl font-semibold">Course not available</h1>
+        <h1 className="lib-title text-2xl font-semibold">{t("decks.course.notAvailable")}</h1>
         <p className="text-sm text-muted-foreground">{error}</p>
         <Button variant="outline" onClick={() => navigate("/")}>
-          <ArrowLeft className="mr-1.5 size-4" /> Back to Library
+          <ArrowLeft className="mr-1.5 size-4" /> {t("decks.course.backToLibrary")}
         </Button>
       </div>
     );
@@ -262,11 +264,11 @@ export function CoursePage({ id }: { id: string }) {
           className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-[13px] font-medium text-foreground/85 hover:bg-accent hover:text-foreground"
         >
           <ArrowLeft className="size-4" />
-          <span>Library</span>
+          <span>{t("decks.common.library")}</span>
         </button>
         <span className="text-border" aria-hidden>/</span>
         <div className="flex min-w-0 flex-1 items-baseline gap-2">
-          <span className="truncate text-[14px] font-semibold text-foreground">{course?.manifest.name ?? "Loading…"}</span>
+          <span className="truncate text-[14px] font-semibold text-foreground">{course?.manifest.name ?? t("decks.common.loading")}</span>
           {course?.manifest.subtitle && (
             <span className="hidden truncate text-[12.5px] text-muted-foreground sm:inline">{course.manifest.subtitle}</span>
           )}
@@ -282,21 +284,21 @@ export function CoursePage({ id }: { id: string }) {
               <button
                 type="button"
                 className="flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground"
-                aria-label="Course options"
+                aria-label={t("decks.course.optionsAria")}
               >
                 <MoreHorizontal className="size-4" />
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-48">
               <DropdownMenuItem disabled={busy} onSelect={() => void resetProgress()}>
-                <RotateCcw className="size-4" /> Reset progress
+                <RotateCcw className="size-4" /> {t("decks.courses.resetProgress")}
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => void exportPkg()}>
-                <Download className="size-4" /> Export .json
+                <Download className="size-4" /> {t("decks.courses.exportJson")}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem variant="destructive" disabled={busy} onSelect={() => setRemoving(true)}>
-                <Trash2 className="size-4" /> Remove course
+                <Trash2 className="size-4" /> {t("decks.course.removeCourse")}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -315,19 +317,19 @@ export function CoursePage({ id }: { id: string }) {
             className="block size-full border-0 bg-background"
           />
         ) : (
-          <div className="grid size-full place-items-center text-sm text-muted-foreground">Loading course…</div>
+          <div className="grid size-full place-items-center text-sm text-muted-foreground">{t("decks.course.loading")}</div>
         )}
       </div>
 
       <Dialog open={removing} onOpenChange={setRemoving}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Remove “{course?.manifest.name}”?</DialogTitle>
-            <DialogDescription>This removes the course and its saved progress from your Library.</DialogDescription>
+            <DialogTitle>{t("decks.courses.removeTitle", { name: course?.manifest.name ?? "" })}</DialogTitle>
+            <DialogDescription>{t("decks.courses.removeBody")}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="ghost" onClick={() => setRemoving(false)}>Cancel</Button>
-            <Button variant="destructive" disabled={busy} onClick={() => void removeCourse()}>Remove</Button>
+            <Button variant="ghost" onClick={() => setRemoving(false)}>{t("decks.common.cancel")}</Button>
+            <Button variant="destructive" disabled={busy} onClick={() => void removeCourse()}>{t("decks.common.remove")}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

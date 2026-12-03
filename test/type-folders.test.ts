@@ -43,6 +43,12 @@ test("type folders: create, move, rename, delete", async () => {
   assert.equal(folderOf("chem"), "");
   assert.equal(folderOf("numeric"), "");
 
+  e.createTypeFolder("Empty::Nested");
+  const empty = e.deleteTypeFolder("Empty");
+  assert.deepEqual(empty.moved, []);
+  assert.equal(empty.folders, 2, "nested folders are deleted even when there are no types");
+  assert.ok(!e.listTypeFolders().some((path) => path === "Empty" || path.startsWith("Empty::")));
+
   e.moveType("dns-a", "");
   assert.equal(folderOf("dns-a"), "");
   assert.throws(() => e.moveType("nope", "X"), /unknown type/);

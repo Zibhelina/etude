@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
@@ -9,6 +9,8 @@ import { createApp } from "../src/server/app.ts";
 import { addCard, archiveCard, boardToMarkdown, editColumn, moveCard } from "../src/core/kanban.ts";
 import { docFromText } from "../src/core/notes.ts";
 import { docToMarkdown } from "../src/core/notes-md.ts";
+import { createTranslator, type MessageCatalog } from "../src/i18n/index.ts";
+import { localizedKanbanBoard } from "../web/src/lib/kanban-template.ts";
 
 test("kanban: a board is a note of its own, its cards are pages, and pages show it through a portal", async (t) => {
   const e = await Etude.open(":memory:");
@@ -125,4 +127,26 @@ test("kanban: the CLI makes boards and moves cards like the app does", async (t)
   const page = cli("note", "new", "Journal");
   const withPortal = cli("note", "portal", "Semana", page.id);
   assert.equal(withPortal.doc.content.at(-1).type, "kanbanEmbed");
+});
+
+
+test("kanban: localized new columns keep template behavior and are saved as user content", async (t) => {
+  const root = join(import.meta.dirname, "..", "i18n", "locales");
+  const en = JSON.parse(readFileSync(join(root, "en.json"), "utf8")) as MessageCatalog;
+  const pt = JSON.parse(readFileSync(join(root, "pt-BR.json"), "utf8")) as MessageCatalog;
+  const translate = createTranslator({ locale: "pt-BR", catalog: pt, fallbackCatalog: en });
+  const e = await Etude.open(":memory:");
+  t.after(() => e.close());
+  const basic = e.notes.create({ title: "Tarefas", kind: "kanban", board: localizedKanbanBoard("basic", translate) });
+  assert.deepEqual(basic.board!.columns.map(({ name, color, done }) => [name, color, done]), [
+    ["A fazer", "grey", false], ["Fazendo", "gold", false], ["Concluído", "green", true],
+  ]);
+  const week = e.notes.create({ title: "Semana", kind: "kanban", board: localizedKanbanBoard("week", translate) });
+  assert.deepEqual(week.board!.columns.map(({ name }) => name), ["Seg", "Ter", "Qua", "Qui", "Sex", "Fim de semana"]);
+  assert.equal(week.board!.columns[5].color, "purple");
+  assert.deepEqual(localizedKanbanBoard("empty", translate).columns, []);
+  // The stored board is not renamed when the interface locale changes.
+  const english = createTranslator({ locale: "en", catalog: en });
+  assert.equal(localizedKanbanBoard("basic", english).columns[0].name, "To do");
+  assert.equal(e.notes.get(basic.id).board!.columns[0].name, "A fazer");
 });

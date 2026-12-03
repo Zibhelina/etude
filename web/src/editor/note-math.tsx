@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import katex from "katex";
 import "katex/dist/katex.min.css";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n";
 
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
@@ -26,6 +27,7 @@ function render(latex: string, display: boolean): { html: string; error: string 
 }
 
 function MathView({ node, updateAttributes, selected, editor, getPos, deleteNode }: NodeViewProps) {
+  const { t } = useI18n();
   const editable = editor.isEditable;
   const block = node.type.name === "mathBlock";
   const latex = String(node.attrs.latex ?? "");
@@ -92,7 +94,7 @@ function MathView({ node, updateAttributes, selected, editor, getPos, deleteNode
               }
             }}
           />
-          <span className="note-math-hint">{shown.error ? <span className="text-[var(--danger)]">{shown.error}</span> : block ? "Enter to finish · Shift+Enter new line" : "Enter to finish"}</span>
+          <span className="note-math-hint">{shown.error ? <span className="text-[var(--danger)]">{shown.error}</span> : block ? t("notes.editor.math.blockHint", { enter: "Enter", shiftEnter: "Shift+Enter" }) : t("notes.editor.math.inlineHint", { enter: "Enter" })}</span>
         </span>
       )}
     </NodeViewWrapper>

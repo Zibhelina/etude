@@ -51,6 +51,7 @@ import { setNotesPagesOpen, SHOW_CHATS_EVENT, useNotesPagesOpen } from "@/lib/si
 import { isScreenPath } from "@/lib/screen-tabs";
 import { isChatTab } from "@/lib/agent-dock";
 import { ScreenDataKey } from "@/components/screen-view";
+import { useI18n } from "@/lib/i18n";
 
 /** First-run setup: shown when the collection has no decks and setup wasn't finished or skipped, or on request. */
 function useOnboarding(skip: boolean) {
@@ -209,6 +210,7 @@ function useMedia(q: string) {
 }
 
 export function App() {
+  const { t } = useI18n();
   const { path, params, hash } = useLocation();
   const fun = useFunMode();
   const phone = usePhone();
@@ -361,14 +363,14 @@ export function App() {
   else if (path === "/watch") {
     const deck = params.get("deck") ?? undefined;
     const q = params.get("q") ?? undefined;
-    page = <WatchPage key={`${deck}|${q}`} scope={{ deck, q }} title={deck ? deck.split("::").pop()! : q ? `Search: ${q}` : "All cards"} />;
+    page = <WatchPage key={`${deck}|${q}`} scope={{ deck, q }} title={deck ? deck.split("::").pop()! : q ? t("shell.study.searchTitle", { query: q }) : t("shell.study.allCards")} />;
   } else if (studying) {
     const deck = params.get("deck") ?? undefined;
     const q = params.get("q") ?? undefined;
     const card = params.get("card") ? Number(params.get("card")) : undefined;
     const ahead = params.get("ahead") === "1";
     const placement = (deck && params.get("placement")) || undefined;
-    page = <StudyPage key={`${deck}|${q}|${card}|${ahead}|${placement}`} scope={{ deck, q, ahead, placement }} startCard={card} title={deck ? deck.split("::").pop()! : q ? `Search: ${q}` : "All cards"} />;
+    page = <StudyPage key={`${deck}|${q}|${card}|${ahead}|${placement}`} scope={{ deck, q, ahead, placement }} startCard={card} title={deck ? deck.split("::").pop()! : q ? t("shell.study.searchTitle", { query: q }) : t("shell.study.allCards")} />;
   } else if (path === "/deck") page = <DeckPage key={params.get("name")} name={params.get("name") ?? ""} />;
   else if (path === "/home") page = <DeckHomePage key={params.get("deck")} name={params.get("deck") ?? ""} />;
   else if (path === "/browse") page = <BrowsePage initialQuery={params.get("q") ?? ""} openItem={params.get("item")} />;
@@ -394,7 +396,7 @@ export function App() {
           onSidebar={setSbMode}
           extra={(x, y) =>
             minimiOff && !agent.open && !studying
-              ? [seated ? { label: `Show ${lead.name}`, onSelect: () => (placeMinimiAt(x, y), setMinimiHidden(false)) } : { label: "Show Ask button", onSelect: () => setMinimiHidden(false) }]
+              ? [seated ? { label: t("shell.context.showAgent", { name: lead.name }), onSelect: () => (placeMinimiAt(x, y), setMinimiHidden(false)) } : { label: t("shell.context.showAskButton"), onSelect: () => setMinimiHidden(false) }]
               : []
           }
         />

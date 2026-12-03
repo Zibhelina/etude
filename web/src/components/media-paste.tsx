@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, type ReactNode } from "react";
 import { toast } from "sonner";
 import { copyMediaPaste, readMediaPaste, type MediaFormat } from "@/lib/media-paste";
+import { t } from "@/lib/i18n";
 
 export type ImportPaste = (data: DataTransfer, format: MediaFormat) => Promise<string> | null;
 const MediaPasteContext = createContext<ImportPaste | null>(null);
@@ -18,18 +19,18 @@ export function MediaPasteProvider({ children, onPendingChange }: { children: Re
   const copy = useCallback<ImportPaste>((data, format) => {
     let paste;
     try { paste = readMediaPaste(data); } catch (e) {
-      toast.error("Couldn't paste media", { description: (e as Error).message });
+      toast.error(t("media.paste.failed"), { description: (e as Error).message });
       return Promise.reject(e);
     }
     if (!paste) return null;
     pending.current++;
     change.current?.(true);
-    const id = toast.loading("Copying media to Etude…");
+    const id = toast.loading(t("media.paste.copying"));
     return copyMediaPaste(paste, format).then((text) => {
       toast.dismiss(id);
       return text;
     }, (e) => {
-      toast.error("Couldn't copy media", { id, description: (e as Error).message });
+      toast.error(t("media.paste.copyFailed"), { id, description: (e as Error).message });
       throw e;
     }).finally(() => {
       pending.current--;

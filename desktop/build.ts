@@ -50,7 +50,7 @@ if (!existsSync(join(ROOT, "web", "dist", "index.html"))) throw new Error("Build
 // ---------------------------------------------------------------- stage
 
 rmSync(join(DESKTOP, "dist"), { recursive: true, force: true });
-for (const dir of ["bin", "runtime", "types", "schedulers", "examples", join("web", "dist")]) cpSync(join(ROOT, dir), join(APP, dir), { recursive: true });
+for (const dir of ["bin", "runtime", "types", "schedulers", "examples", join("i18n", "locales"), join("web", "dist")]) cpSync(join(ROOT, dir), join(APP, dir), { recursive: true });
 // src/browser is the serverless build's, bundled elsewhere.
 cpSync(join(ROOT, "src"), join(APP, "src"), { recursive: true, filter: (p) => relative(join(ROOT, "src"), p).split(/[\\/]/)[0] !== "browser" });
 cpSync(join(ROOT, "LICENSE"), join(APP, "LICENSE"));

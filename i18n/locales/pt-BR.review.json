@@ -1,0 +1,630 @@
+{
+  "study.drill.backRelative": {
+    "review": true,
+    "reason": "Verificar na tela se “volta {when}” combina naturalmente com todos os valores de tempo relativo."
+  },
+  "study.action.untilTomorrow": {
+    "review": true,
+    "reason": "O próximo dia de estudo pode começar no mesmo dia civil; o português esclarece o prazo. Revisar a referência a amanhã no original."
+  },
+  "study.toast.buriedCard": {
+    "review": true,
+    "reason": "O próximo dia de estudo pode começar no mesmo dia civil; o português esclarece o prazo. Revisar a referência a amanhã no original."
+  },
+  "study.toast.buriedNote": {
+    "review": true,
+    "reason": "O próximo dia de estudo pode começar no mesmo dia civil; o português esclarece o prazo. Revisar a referência a amanhã no original."
+  },
+  "decks.options.burySiblingsHelp": {
+    "review": true,
+    "reason": "O próximo dia de estudo pode começar no mesmo dia civil; o português esclarece o prazo. Revisar a referência a amanhã no original."
+  },
+  "decks.options.reviewsPerDayHelp": {
+    "review": true,
+    "reason": "O próximo dia de estudo pode começar no mesmo dia civil; o português esclarece o prazo. Revisar a referência a amanhã no original."
+  },
+  "study.action.undoRating": {
+    "review": true,
+    "reason": "A forma curta omite “última” para caber; confirmar se o contexto deixa claro que desfaz a avaliação mais recente."
+  },
+  "study.done.nextCardBack": {
+    "review": true,
+    "reason": "A frase foi conferida em desktop e celular com intervalo de um ano simulado; verificar também os demais valores em sessões reais."
+  },
+  "study.embed.summaryFinished": {
+    "review": true,
+    "reason": "Confirmar se o resumo enviado ao chat deve acompanhar o idioma da interface."
+  },
+  "desktop.page.remoteNotAnsweringDetail": {
+    "review": true,
+    "reason": "Verificar a clareza da escolha entre reabrir o servidor remoto e usar a coleção local."
+  },
+  "desktop.command.noteCheckout": {
+    "review": true,
+    "reason": "Confirmar se checkout é compreensível para quem instala o comando a partir do código-fonte."
+  },
+  "desktop.menu.role.pasteAndMatchStyle": {
+    "review": true,
+    "reason": "Comparar o termo com o nome usado pelo sistema operacional em português."
+  },
+  "shell.nav.browse": {
+    "review": true,
+    "reason": "Confirmar “Explorar” como nome da área de busca e navegação de cards."
+  },
+  "shell.sidebar.notes.viewGraph": {
+    "review": true,
+    "reason": "Confirmar “grafo” para a visualização das conexões entre notes."
+  },
+  "shell.sync.signedOut": {
+    "review": true,
+    "reason": "Forma curta usa “Sync” para indicar que a sessão da sincronização foi encerrada; confirmar no espaço disponível."
+  },
+  "shell.update.openReleases": {
+    "review": true,
+    "reason": "Confirmar se “versões” identifica claramente a página de releases do GitHub."
+  },
+  "shell.update.checkedAgo": {
+    "review": true,
+    "reason": "Conferir se “verificado {when}” combina com todos os tempos relativos exibidos."
+  },
+  "shell.hscroll.previousAria": {
+    "review": true,
+    "reason": "Os rótulos usam verbos neutros e foram conferidos na árvore de acessibilidade do navegador com prévia, destaque e recomendações. Falta verificar com leitor de tela."
+  },
+  "shell.hscroll.nextAria": {
+    "review": true,
+    "reason": "Os rótulos usam verbos neutros e foram conferidos na árvore de acessibilidade do navegador com prévia, destaque e recomendações. Falta verificar com leitor de tela."
+  },
+  "decks.common.countNew": {
+    "review": true,
+    "reason": "O rótulo usa “Novos: {n}” para evitar concordância incorreta sem uma chave plural."
+  },
+  "decks.move.topLevelOption": {
+    "review": true,
+    "reason": "Confirmar “nível principal” para a raiz da biblioteca."
+  },
+  "decks.session.weekDotStudied": {
+    "review": true,
+    "reason": "A árvore de acessibilidade do navegador agora informa o nome completo de cada dia em inglês e português; falta conferir com leitor de tela."
+  },
+  "decks.detail.instructionsHelp": {
+    "review": true,
+    "reason": "Conferir o espaço disponível e a terminologia de critérios de avaliação de cada card."
+  },
+  "decks.detail.practiceAheadTitle": {
+    "review": true,
+    "reason": "Conferir se “atribui menos peso” descreve com clareza o efeito da revisão antecipada no FSRS."
+  },
+  "decks.detail.exportPackBody": {
+    "review": true,
+    "reason": "O pacote contém notes de etiquetas usadas e exclui items de decks pagos do Market. O português informa essa exceção; revisar o original."
+  },
+  "decks.detail.customDueOnly": {
+    "review": true,
+    "reason": "O filtro is:due também inclui aprendizado e reaprendizado prontos, além de revisões previstas até o fim do dia de estudo. O português contempla os cards para hoje; revisar o original."
+  },
+  "decks.archive.factDueIfRestored": {
+    "review": true,
+    "reason": "O título curto “Revisar ao restaurar” identifica a contagem de cards a revisar caso o deck seja restaurado; conferir clareza no layout."
+  },
+  "decks.finder.footerEdgeNextPane": {
+    "review": true,
+    "reason": "Conferir visualmente a legenda dos atalhos de navegação entre painéis."
+  },
+  "decks.options.rescheduleBodyDecksCards": {
+    "review": true,
+    "reason": "Conferir a clareza da contagem de decks afetados e cards revisados no aviso de reagendamento."
+  },
+  "stats.heatmap.aria": {
+    "review": true,
+    "reason": "Texto e plurais foram conferidos no DOM com dados reais de exemplo em desktop e celular; falta a conferência com leitor de tela."
+  },
+  "stats.unstudied.learnFirst": {
+    "review": true,
+    "reason": "A sessão não é limitada aos primeiros dez cards. O português indica a quantidade mínima disponível sem prometer um limite; revisar o original e o fluxo."
+  },
+  "stats.activity.inviteBody": {
+    "review": true,
+    "reason": "A atividade também registra referências aos locais usados e pode constar em backups. O português esclarece isso; revisar o original e a privacidade dos backups."
+  },
+  "stats.state.youngHint": {
+    "review": true,
+    "reason": "A descrição explicita estabilidade conforme o filtro do código; conferir a clareza para quem usa o app."
+  },
+  "sync.setup.leadWithPricing": {
+    "review": true,
+    "reason": "O texto foi conferido em desktop e celular e coincidia com o catálogo consultado em 2026-12-03. Os preços são fixos na interface e podem ficar desatualizados; revisar o original."
+  },
+  "sync.plan.storeEntryDescription": {
+    "review": true,
+    "reason": "O português esclarece que a criptografia de ponta a ponta depende da senha do Sync. O original não ressalva que o servidor pode manter a chave; revisar antes de liberar."
+  },
+  "sync.plans.tier.basic.feature1": {
+    "review": true,
+    "reason": "O português esclarece que a criptografia de ponta a ponta depende da senha do Sync. O original não ressalva essa condição; revisar antes de liberar."
+  },
+  "sync.storage.fullWarning": {
+    "review": true,
+    "reason": "O português informa a margem limitada para eventos; o original promete sincronização contínua, mas eventos também param quando a margem se esgota ou não existe. Revisar o original."
+  },
+  "sync.account.delete.dialogBody": {
+    "review": true,
+    "reason": "O servidor tenta cancelar a assinatura web automaticamente antes de excluir a conta; o original recomenda cancelá-la antes. A redação em português pede conferir o cancelamento; revisar o original."
+  },
+  "sync.plans.termsBodyApple": {
+    "review": true,
+    "reason": "Conferir no fluxo da App Store a tradução dos prazos de renovação, cobrança e cancelamento."
+  },
+  "sync.plans.termsBodyGoogle": {
+    "review": true,
+    "reason": "Conferir no fluxo do Google Play os prazos de renovação e a nomenclatura do caminho de assinaturas."
+  },
+  "sync.plans.credits.usageNote": {
+    "review": true,
+    "reason": "A implementação do servidor consome primeiro os créditos mensais e depois o saldo não expirável; o português explicita os créditos pré-pagos. Conferir o fluxo de compra no app nativo."
+  },
+  "sync.plans.encryptedStorage": {
+    "review": true,
+    "reason": "Conferir o rótulo curto “espaço criptografado” no cartão de plano."
+  },
+  "market.publish.ghMissing": {
+    "review": true,
+    "reason": "Verificar se as alternativas de autenticação da GitHub CLI e envio manual do arquivo estão claras."
+  },
+  "market.social.reportReason.rude": {
+    "review": true,
+    "reason": "Conferir o rótulo curto “Grosseria ou ódio” na lista de motivos de denúncia."
+  },
+  "market.selling.pitchLead": {
+    "review": true,
+    "reason": "O servidor permite configurar a taxa e o preço mínimo; a apresentação fixa 20% e US$ 5. Revisar os valores dinâmicos e o original antes da liberação."
+  },
+  "market.selling.eligibleCountries": {
+    "review": true,
+    "reason": "A lista padrão do servidor corresponde às regiões citadas, mas pode ser configurada. Revisar o texto fixo e o original antes da liberação."
+  },
+  "market.library.refunded": {
+    "review": true,
+    "reason": "Este rótulo também aparece quando o acesso é revogado sem reembolso. O português é neutro; revisar a seleção do texto e o original."
+  },
+  "market.library.disputed": {
+    "review": true,
+    "reason": "O português não sugere nova compra enquanto o pagamento está em disputa; revisar a orientação no original."
+  },
+  "market.library.refundedToast": {
+    "review": true,
+    "reason": "A perda de acesso também pode ocorrer por disputa ou revogação sem reembolso. O português usa uma descrição neutra; revisar o original."
+  },
+  "market.library.refundedToastDesc": {
+    "review": true,
+    "reason": "A remoção também ocorre por disputa ou revogação sem reembolso. O português não presume o motivo nem recomenda nova compra; revisar o original."
+  },
+  "market.selling.finishStripeSetup": {
+    "review": true,
+    "reason": "Conferir se o botão curto indica com clareza que conclui a configuração na Stripe."
+  },
+  "market.delivery.description": {
+    "review": true,
+    "reason": "O servidor tenta enviar a confirmação, mas registra a falha e permite seguir quando o envio falha. Revisar a promessa de envio no original e o fluxo antes da liberação."
+  },
+  "market.selling.youKeep": {
+    "review": true,
+    "reason": "Conferir se o valor exibido antes da taxa de processamento da Stripe está claro."
+  },
+  "agent.permission.externalNote": {
+    "review": true,
+    "reason": "Conferir se a distinção entre decisões do assistente e solicitações mostradas à pessoa está clara."
+  },
+  "agent.permission.allow.desc": {
+    "review": true,
+    "reason": "O teste de permissões confirma que o modo não solicita aprovação para alterações permitidas; a redação agora explicita “aprovação”. Conferir também com agentes externos."
+  },
+  "agent.composer.steerTip": {
+    "review": true,
+    "reason": "O assistente interno recebe a orientação depois da etapa atual, mas agentes externos podem usar mecanismos próprios. O português não promete um momento exato; revisar o original."
+  },
+  "agent.session.repliesTools": {
+    "review": true,
+    "reason": "O português esclarece que são chamadas de ferramentas. A contagem exclui chamadas marcadas como consulta; revisar a abrangência do rótulo original e da tradução."
+  },
+  "agent.undo.group.created.deck": {
+    "review": true,
+    "reason": "Conferir o encaixe das expressões nominais nos resumos de alterações que podem ser desfeitas."
+  },
+  "agent.empty.dueWaitingFrom": {
+    "review": true,
+    "reason": "O deck destacado tem a maior contagem, que pode empatar ou ser menor que a metade; o português não afirma maioria. Revisar o original e conferir a interface."
+  },
+  "agent.confirm.canUndo": {
+    "review": true,
+    "reason": "Desfazer restaura a coleção e reverte alterações posteriores; apenas as dez cópias mais recentes são mantidas. O português esclarece essas limitações; revisar o original."
+  },
+  "agent.confirm.itemsThatGo": {
+    "review": true,
+    "reason": "A mesma lista de IDs aparece em ações como mover, arquivar e alterar etiquetas, além de excluir. O português é neutro; revisar o original."
+  },
+  "agent.control.effort.name": {
+    "review": true,
+    "reason": "Confirmar a tradução dos níveis de esforço de raciocínio no seletor de modelos."
+  },
+  "settings.ai.consent.fineHosted": {
+    "review": true,
+    "reason": "O português esclarece o caminho dos demais provedores quando aparecem junto ao Etude AI. O original só detalha o Etude AI; revisar também a retenção no serviço e o fluxo nativo antes da liberação."
+  },
+  "settings.ai.consent.fineDirect": {
+    "review": true,
+    "reason": "As formas para um e dois provedores foram conferidas em simulação de iOS; falta revisão no app nativo e do fluxo completo de consentimento."
+  },
+  "settings.cleanup.confirmMediaDescription": {
+    "review": true,
+    "reason": "O original não ressalva que outro aparelho pode manter e reenviar um arquivo que ainda usa. A tradução explicita essa exceção; revisar o original."
+  },
+  "settings.agents.harness.desktopNote": {
+    "review": true,
+    "reason": "Confirmar se “ambientes de execução” identifica com clareza os harnesses configurados no desktop."
+  },
+  "settings.ai.feedback.languageHint": {
+    "review": true,
+    "reason": "Conferir os exemplos de instruções de idioma de feedback no fluxo real."
+  },
+  "settings.ai.vision.descriptionNone": {
+    "review": true,
+    "reason": "Verificar se a descrição da autoavaliação dos cards de desenho está clara."
+  },
+  "settings.data.backup.description": {
+    "review": true,
+    "reason": "O backup inclui banco e mídia, sem as chaves de API; também está disponível nos apps móveis. O original menciona apenas navegador e permanece sinalizado."
+  },
+  "settings.privacy.hiddenAuthors.descriptionSome": {
+    "review": true,
+    "reason": "O filtro também alcança cursos e plugins; o português usa “publicações”. O original lista apenas decks, tipos e temas e precisa ser revisto."
+  },
+  "settings.data.backup.restoreDescription": {
+    "review": true,
+    "reason": "O backup substitui o banco e a mídia e limpa o estado do Sync, mas não todos os dados do navegador. O fluxo também aparece nos apps móveis; revisar o original."
+  },
+  "settings.ai.etude.privacyNote": {
+    "review": true,
+    "reason": "O português condiciona a criptografia de ponta a ponta do Sync à senha e mantém a descrição do envio ao OpenRouter. Revisar a afirmação sobre o Sync no original e a retenção no serviço."
+  },
+  "settings.privacy.activity.description": {
+    "review": true,
+    "reason": "A atividade inclui referências aos locais usados além de contagens; o português esclarece isso. Revisar a expressão “apenas contagens” no original e confirmar a exclusão no compartilhamento."
+  },
+  "settings.agents.harness.customCommandHint": {
+    "review": true,
+    "reason": "Verificar a terminologia de ambiente de execução e a preservação de ACP, stdin e stdout."
+  },
+  "settings.agents.effort.low": {
+    "review": true,
+    "reason": "Verificar a clareza da descrição do nível baixo de esforço de raciocínio."
+  },
+  "settings.shortcuts.pages.findReplace": {
+    "review": true,
+    "reason": "Conferir o rótulo da ação Todas e a preservação dos atalhos de teclado no contexto."
+  },
+  "settings.privacy.errorsDescription": {
+    "review": true,
+    "reason": "O filtro remove alguns padrões, mas nomes de arquivo e texto sem aspas podem permanecer; o português informa essa limitação. Revisar a garantia absoluta no original."
+  },
+  "settings.shortcuts.vim.description": {
+    "review": true,
+    "reason": "Revisar a terminologia dos modos do Vim e as marcações de teclas."
+  },
+  "settings.ai.keys.descriptionLocal": {
+    "review": true,
+    "reason": "O caminho depende de ETUDE_HOME; o português identifica ~/.etude/.env como padrão. O arquivo usa modo 0600 e o comando lê de stdin; revisar o caminho no original."
+  },
+  "settings.ai.endpoints.note": {
+    "review": true,
+    "reason": "O modelo de decisão e o feedback são opcionais; tempo e custo dependem da configuração. O português evita garantir duas etapas ou valores fixos; revisar o original."
+  },
+  "settings.ai.test.description": {
+    "review": true,
+    "reason": "O exemplo de teste foi mantido em inglês porque corresponde aos dados enviados pelo teste."
+  },
+  "settings.appearance.editor.cssNote": {
+    "review": true,
+    "reason": "O filtro remove todo @import, não só os remotos; o português esclarece isso e mantém URLs data:. Revisar a redação original."
+  },
+  "settings.data.descriptionServerless": {
+    "review": true,
+    "reason": "A tela também aparece nos apps móveis; o português trata de dados locais do Etude. Revisar a referência exclusiva ao navegador no original."
+  },
+  "settings.data.export.descriptionServerless": {
+    "review": true,
+    "reason": "O pacote exclui items de decks pagos do Market, além de histórico e agendamento. O português informa a exceção; revisar a afirmação “every item” no original."
+  },
+  "settings.data.export.descriptionLocal": {
+    "review": true,
+    "reason": "O pacote exclui items de decks pagos do Market, além de histórico e agendamento. O português informa a exceção; revisar a afirmação “every item” no original."
+  },
+  "settings.onboarding.classic_flashcards_you_flip_746b10": {
+    "review": true,
+    "reason": "A opção desativa a correção por IA, mas Sync e outros serviços continuam disponíveis; o português não promete que nenhum dado saia do aparelho. Revisar o original."
+  },
+  "settings.onboarding.grading_counts_toward_your_3ae9b9": {
+    "review": true,
+    "reason": "Conferir as condições do plano do ChatGPT exibidas na configuração inicial."
+  },
+  "settings.onboarding.aiWhatItSees": {
+    "review": true,
+    "reason": "A configuração também oferece OpenAI, além de ChatGPT, OpenRouter e servidor próprio; o português a inclui. Revisar a lista original e conferir o fluxo nativo."
+  },
+  "settings.onboarding.aiConsentHosted": {
+    "review": true,
+    "reason": "Revisar o consentimento para envio pelo servidor do Etude e a contabilização de créditos."
+  },
+  "settings.onboarding.aiConsentDirect": {
+    "review": true,
+    "reason": "Revisar a explicação do envio direto e dos servidores do Etude."
+  },
+  "settings.onboarding.two_step_sign_in_0e7abb": {
+    "review": true,
+    "reason": "Conferir que os códigos de recuperação são descritos como utilizáveis uma única vez."
+  },
+  "settings.page.introDataBrowser": {
+    "review": true,
+    "reason": "A introdução aparece também nos apps móveis; o português usa aparelho. Revisar a referência exclusiva ao navegador no original."
+  },
+  "settings.page.introDataLocal": {
+    "review": true,
+    "reason": "O português distingue o banco de dados da pasta de mídia; o original ainda afirma que ambos ficam em um só arquivo e precisa ser revisto."
+  },
+  "settings.page.introPrivacy": {
+    "review": true,
+    "reason": "O português agora informa que a IA pode enviar conteúdo ao provedor; o original ainda afirma que o Etude nunca envia o conteúdo estudado e precisa ser revisto."
+  },
+  "settings.onboarding.openRouterKeyHelp": {
+    "review": true,
+    "reason": "Os rótulos Keys e Create key foram mantidos como nomes da interface externa; conferir a versão exibida pelo provedor."
+  },
+  "settings.onboarding.routerStepCredit": {
+    "review": true,
+    "reason": "O assistente também pode usar OpenRouter, além da correção. O português descreve uso em solicitações de IA e não presume depósito mínimo; conferir os termos atuais do provedor e o original."
+  },
+  "settings.plugins.permission.read.cards": {
+    "review": true,
+    "reason": "Conferir a ressalva de que respostas privadas durante a revisão não são acessíveis ao plugin."
+  },
+  "settings.plugins.permission.network": {
+    "review": true,
+    "reason": "Verificar que a permissão continua limitada ao host interpolado via HTTPS."
+  },
+  "settings.plugins.permission.storage": {
+    "review": true,
+    "reason": "Confirmar a distinção entre dados próprios do plugin e a coleção da pessoa."
+  },
+  "notes.editor.callout.kind.note": {
+    "review": true,
+    "reason": "Confirmar “Observação” para o tipo de destaque, distinto de uma note do Etude Notes."
+  },
+  "notes.editor.card.placeholderCloze": {
+    "review": true,
+    "reason": "O trecho literal {{nonnegative}} foi preservado conforme o contexto da chave; conferir a clareza do exemplo."
+  },
+  "notes.editor.cards.searchPlaceholder": {
+    "review": true,
+    "reason": "A consulta de exemplo foi mantida literalmente para preservar a sintaxe de busca."
+  },
+  "notes.editor.canvas.missing": {
+    "review": true,
+    "reason": "Conferir a distinção entre canvas arquivado e excluído na visualização incorporada."
+  },
+  "notes.editor.format.alignCycle": {
+    "review": true,
+    "reason": "Conferir o encaixe dos rótulos de alinhamento atuais e seguintes no controle."
+  },
+  "notes.editor.icon.dropHint": {
+    "review": true,
+    "reason": "Verificar a leitura da instrução de arrastar junto ao botão de escolha de imagem."
+  },
+  "notes.editor.kanban.archivedColumnToast": {
+    "review": true,
+    "reason": "Conferir a contagem de cards arquivados junto com a coluna."
+  },
+  "notes.editor.kanban.sheetFootHint": {
+    "review": true,
+    "reason": "Conferir a leitura dos atalhos interpolados e do progresso n/m no rodapé do card."
+  },
+  "notes.editor.slash.htmlHint": {
+    "review": true,
+    "reason": "Conferir se “HTML isolado” comunica adequadamente o ambiente sandbox do bloco."
+  },
+  "notes.editor.portal.showInCardTitle": {
+    "review": true,
+    "reason": "Conferir o uso de “card” para o contêiner visual do portal, distinto dos cards de estudo."
+  },
+  "notes.empty.betaNote": {
+    "review": true,
+    "reason": "O português informa que o Sync pode sincronizar notes e pastas. O original ainda afirma que o Caderno não sincroniza; revisar a mensagem de origem."
+  },
+  "notes.share.leftToast": {
+    "review": true,
+    "reason": "A cópia pode ser uma página ou uma pasta. O português evita chamá-la de uma única note; revisar o original."
+  },
+  "notes.tutorial.addedDesc": {
+    "review": true,
+    "reason": "O nome e o caminho Notes::Notes showcase foram preservados literalmente; conferir no tutorial."
+  },
+  "notes.deleteDialog.sharedAlsoLoses": {
+    "review": true,
+    "reason": "A redação funciona para uma ou várias páginas; o diálogo foi conferido no desktop com compartilhamento simulado. Falta verificar a consequência de perda de acesso no fluxo real."
+  },
+  "notes.deleteDialog.cannotUndoMany": {
+    "review": true,
+    "reason": "O diálogo aceita notes e pastas; o texto usa formulação neutra e o código distingue excluir de arquivar. Falta conferir a apresentação para seleção múltipla."
+  },
+  "notes.toast.movedOneToDiskFiles": {
+    "review": true,
+    "reason": "A variante também é usada quando uma pasta vazia não gera arquivos; isso foi conferido no desktop. O português fala em conteúdo movido; revisar o original e a seleção da mensagem."
+  },
+  "notes.toast.movedManyToDiskFiles": {
+    "review": true,
+    "reason": "A variante foi conferida com duas páginas no desktop, mas também pode ser usada quando pastas vazias não geram arquivos. O português fala em conteúdo movido; revisar o original e a seleção da mensagem."
+  },
+  "notes.drag.movedOneInside": {
+    "review": true,
+    "reason": "Conferir a mensagem de movimentação para dentro de outra página."
+  },
+  "editor.bulk.deleteDesc": {
+    "review": true,
+    "reason": "A exclusão em lote remove os items e todos os cards gerados, com seu histórico; arquivar preserva o histórico. O português explicita isso; revisar o original."
+  },
+  "editor.fields.generatorDesc": {
+    "review": true,
+    "reason": "O gerador recebe rng e learner, e pode produzir a mesma variante novamente. O português esclarece isso; revisar o original."
+  },
+  "editor.item.deleteDesc": {
+    "review": true,
+    "reason": "A ação exclui o item inteiro, todos os cards gerados e seu histórico; o português explicita isso. Revisar também o aviso original em inglês antes da liberação."
+  },
+  "editor.item.deleteTitle": {
+    "review": true,
+    "reason": "O original pergunta se a pessoa quer excluir um card, mas a ação exclui o item e todos os cards gerados; revisar o original antes da liberação."
+  },
+  "editor.memory.explainLate": {
+    "review": true,
+    "reason": "Conferir o texto com os valores de intervalo e porcentagem na tela de memória."
+  },
+  "editor.item.notesLabel": {
+    "review": true,
+    "reason": "Confirmar no contexto o uso de “Notes” conforme a preferência de manter note em inglês."
+  },
+  "editor.preview.frontFlip": {
+    "review": true,
+    "reason": "O texto tem 25 caracteres para uma orientação de 24; conferir espaço na tela."
+  },
+  "editor.occlusion.unlabeledHint": {
+    "review": true,
+    "reason": "Conferir na interface a explicação dos cards de oclusão sem rótulo e da autoavaliação."
+  },
+  "editor.occlusion.groupTip": {
+    "review": true,
+    "reason": "Confirmar na interface se áreas agrupadas ficam claras como uma pergunta em um card."
+  },
+  "editor.reference.item.escape": {
+    "review": true,
+    "reason": "Conferir a terminologia técnica da referência de templates com quem desenvolve cards."
+  },
+  "editor.time.late": {
+    "review": true,
+    "reason": "O texto excede a orientação de tamanho; conferir espaço na interface."
+  },
+  "editor.schema.existingItemsNote": {
+    "review": true,
+    "reason": "Conferir o aviso de que renomear ou excluir campos não altera items existentes."
+  },
+  "editor.typeDetail.comesBackDrill": {
+    "review": true,
+    "reason": "Um agendador escolhido no deck pode substituir o exercício do tipo. O português esclarece a precedência; revisar o original e a lógica da tela."
+  },
+  "editor.typeDetail.comesBackScheduler": {
+    "review": true,
+    "reason": "Conferir a relação entre o agendador do tipo e a escolha do deck."
+  },
+  "editor.typeEditor.aiInstructionsHint": {
+    "review": true,
+    "reason": "O servidor ordena etiquetas e decks antes do tipo e orienta a IA a priorizar instruções anteriores; não garante que o modelo siga a ordem. Os critérios do item também são enviados. Revisar o original."
+  },
+  "editor.typeDialog.describeNote": {
+    "review": true,
+    "reason": "Conferir o nome do painel de perguntas e a referência dinâmica a quem escreve o tipo."
+  },
+  "editor.typeEditor.allCardTypes": {
+    "review": true,
+    "reason": "A forma curta omite card para caber; verificar se o contexto identifica os tipos de card."
+  },
+  "editor.typeEditor.gradeScriptLabel": {
+    "review": true,
+    "reason": "O texto tem 19 caracteres para uma orientação de 18; conferir o espaço na interface."
+  },
+  "editor.typeEditor.schedulerHint": {
+    "review": true,
+    "reason": "Conferir a precedência entre o agendador do tipo e o do deck."
+  },
+  "editor.types.minimiMineMostlyOne": {
+    "review": true,
+    "reason": "Verificar o texto com o nome real da pasta e o botão inserido na mensagem do Minimi."
+  },
+  "editor.types.minimiMineMostlyTwo": {
+    "review": true,
+    "reason": "Verificar o texto com nomes reais das pastas e o botão inserido na mensagem do Minimi."
+  },
+  "editor.types.noMatch": {
+    "review": true,
+    "reason": "Conferir a frase com o link de ação inserido e a busca sem resultados."
+  },
+  "editor.tagInput.placeholder": {
+    "review": true,
+    "reason": "A forma com etiquetas e subetiquetas pode exceder a largura do campo; conferir na interface."
+  },
+  "editor.state.learning": {
+    "review": true,
+    "reason": "Termo alinhado ao glossário; verificar o espaço na tabela e na tela de memória."
+  },
+  "editor.types.deleteFolderDescEmpty": {
+    "review": true,
+    "reason": "O original diz que nada mais muda quando não há tipos, mas subpastas vazias também são excluídas; revisar a mensagem em inglês."
+  },
+  "editor.typeDetail.multiFaceCards": {
+    "review": true,
+    "reason": "A contagem apresenta faces padrão; facesWhen pode gerar mais ou menos cards por item. O português evita prometer uma quantidade fixa; revisar o original e a lógica."
+  },
+  "editor.typeDetail.oneCardPerItem": {
+    "review": true,
+    "reason": "O português não promete um card por item: facesWhen pode gerar vários. A tela ainda seleciona a frase pela face padrão; revisar a lógica e o original."
+  },
+  "editor.typeDetail.checkedBy.script": {
+    "review": true,
+    "reason": "O português menciona a possibilidade de autoavaliação, usada na oclusão sem rótulo. Revisar como a tela apresenta essa exceção no original."
+  },
+  "sync.storage.nearFullWarning": {
+    "review": true,
+    "reason": "O alerta aparece a partir de 80%, inclusive no limite; o original diz acima de 80% e promete sincronização contínua após a cota, embora a margem seja limitada ou inexistente. Revisar o original."
+  },
+  "settings.privacy.description": {
+    "review": true,
+    "reason": "O filtro de relatórios não garante remover todos os dados identificáveis. Revisar a afirmação de anonimato no original; o português descreve apenas os campos enviados."
+  },
+  "editor.browse.deleteCardsTitle": {
+    "review": true,
+    "reason": "A seleção e a exclusão são por item, incluindo todos os cards gerados; o português usa item, e o original precisa de revisão."
+  },
+  "editor.browse.deletedToast": {
+    "review": true,
+    "reason": "A contagem é de items excluídos, não de cards; o português usa item, e o original precisa de revisão."
+  },
+  "editor.browse.resetCardsTitle": {
+    "review": true,
+    "reason": "A contagem usada é de items selecionados, não de cards; o português distingue os dois. Revisar a contagem e o texto originais."
+  },
+  "editor.browse.resetToast": {
+    "review": true,
+    "reason": "A contagem usada é de items selecionados, não de cards; o português distingue os dois. Revisar a contagem e o texto originais."
+  },
+  "editor.browse.suspendedToast": {
+    "review": true,
+    "reason": "A contagem usada é de items selecionados, não de cards; o português distingue os dois. Revisar a contagem e o texto originais."
+  },
+  "editor.browse.unsuspendedToast": {
+    "review": true,
+    "reason": "A contagem usada é de items selecionados, não de cards; o português distingue os dois. Revisar a contagem e o texto originais."
+  },
+  "editor.browse.archivedToast": {
+    "review": true,
+    "reason": "A contagem usada é de items selecionados, não de cards; o português distingue os dois. Revisar a contagem e o texto originais."
+  },
+  "editor.browse.unarchivedToast": {
+    "review": true,
+    "reason": "A contagem usada é de items selecionados, não de cards; o português distingue os dois. Revisar a contagem e o texto originais."
+  },
+  "editor.browse.movedToast": {
+    "review": true,
+    "reason": "A ação e a contagem são de items, não de cards; o português usa item. Revisar o texto original."
+  },
+  "editor.browse.taggedToast": {
+    "review": true,
+    "reason": "A ação e a contagem são de items, não de cards; o português usa item. Revisar o texto original."
+  }
+}

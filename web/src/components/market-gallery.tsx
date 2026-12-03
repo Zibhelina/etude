@@ -6,6 +6,7 @@ import { EtudeImg, useEtudeSrc } from "@/lib/local-url";
 import { cn } from "@/lib/utils";
 import { HArrows, useHScroll } from "@/lib/hscroll";
 import { isPhone } from "@/lib/device";
+import { useI18n } from "@/lib/i18n";
 import "./market-gallery.css";
 
 const isVideo = (p: string) => /\.(mp4|webm)$/.test(p);
@@ -52,12 +53,13 @@ export function CoverGallery({ cover }: { cover: React.ReactNode }) {
  * ← → with the row focused), snapping to each card. One preview fills the row; two or more show the next one peeking.
  */
 function Gallery({ name, slides, cover }: { name: string; slides: Slide[]; cover: React.ReactNode; thumb?: React.ReactNode }) {
+  const { t, fmtNumber } = useI18n();
   const row = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState<number | null>(null);
   const shots = slides.map((s, j) => (s.kind === "image" ? j : -1)).filter((j) => j >= 0);
   const hs = useHScroll(row, { dep: slides.length });
   return (
-    <section className={cn("mk-gal", slides.length === 1 && "single")} aria-label={name ? `${name} previews` : "Previews"}>
+    <section className={cn("mk-gal", slides.length === 1 && "single")} aria-label={name ? t("market.gallery.previewsNamed", { name }) : t("market.gallery.previews")}>
       <div
         className="mk-gal-row"
         ref={row}
@@ -69,16 +71,16 @@ function Gallery({ name, slides, cover }: { name: string; slides: Slide[]; cover
             {s.kind === "cover" ? (
               <div className="mk-gal-cover">{cover}</div>
             ) : s.kind === "video" ? (
-              <Clip src={s.src} label={`${name}, preview video`} />
+              <Clip src={s.src} label={t("market.gallery.previewVideo", { name })} />
             ) : (
-              <button type="button" className="mk-gal-shot" onClick={() => setZoom(j)} aria-label="Open screenshot full size">
-                <EtudeImg src={s.src} alt={`${name}, screenshot ${j}`} loading={j > 2 ? "lazy" : undefined} />
+              <button type="button" className="mk-gal-shot" onClick={() => setZoom(j)} aria-label={t("market.gallery.openScreenshot")}>
+                <EtudeImg src={s.src} alt={t("market.gallery.screenshotAlt", { name, n: fmtNumber(j) })} loading={j > 2 ? "lazy" : undefined} />
               </button>
             )}
           </div>
         ))}
       </div>
-      <HArrows edge={hs.edge} page={hs.page} label="preview" className="inset" />
+      <HArrows edge={hs.edge} page={hs.page} label={t("market.gallery.arrowLabel")} className="inset" />
       {zoom !== null && <Lightbox srcs={shots.map((j) => (slides[j] as { src: string }).src)} start={shots.indexOf(zoom)} name={name} onClose={() => setZoom(null)} onMove={() => {}} />}
     </section>
   );
@@ -86,6 +88,7 @@ function Gallery({ name, slides, cover }: { name: string; slides: Slide[]; cover
 
 /** Full-size screenshot viewer: ← → to move, Esc or a click outside to close. */
 function Lightbox({ srcs, start, name, onClose, onMove }: { srcs: string[]; start: number; name: string; onClose(): void; onMove(i: number): void }) {
+  const { t, fmtNumber } = useI18n();
   const [i, setI] = useState(Math.max(0, start));
   useEffect(() => onMove(i), [i]);
   useEffect(() => {
@@ -98,14 +101,14 @@ function Lightbox({ srcs, start, name, onClose, onMove }: { srcs: string[]; star
     return () => window.removeEventListener("keydown", key, true);
   }, [srcs.length, onClose]);
   return createPortal(
-    <div className="market-lightbox" role="dialog" aria-modal="true" aria-label={`${name}, screenshot ${i + 1} of ${srcs.length}`} onClick={onClose}>
-      <EtudeImg src={srcs[i]} alt={`${name}, screenshot ${i + 1}`} onClick={(e) => e.stopPropagation()} />
-      <button className="market-lightbox-close" aria-label="Close" onClick={(e) => { e.stopPropagation(); onClose(); }}><X className="size-5" /></button>
+    <div className="market-lightbox" role="dialog" aria-modal="true" aria-label={t("market.gallery.lightboxLabel", { name, current: fmtNumber(i + 1), total: fmtNumber(srcs.length) })} onClick={onClose}>
+      <EtudeImg src={srcs[i]} alt={t("market.gallery.screenshotAlt", { name, n: fmtNumber(i + 1) })} onClick={(e) => e.stopPropagation()} />
+      <button className="market-lightbox-close" aria-label={t("market.action.close")} onClick={(e) => { e.stopPropagation(); onClose(); }}><X className="size-5" /></button>
       {srcs.length > 1 && (
         <>
-          <button className="market-lightbox-arrow left" disabled={i === 0} aria-label="Previous screenshot" onClick={(e) => { e.stopPropagation(); setI(i - 1); }}><ChevronLeft className="size-6" /></button>
-          <button className="market-lightbox-arrow right" disabled={i === srcs.length - 1} aria-label="Next screenshot" onClick={(e) => { e.stopPropagation(); setI(i + 1); }}><ChevronRight className="size-6" /></button>
-          <div className="market-lightbox-count">{i + 1} / {srcs.length}</div>
+          <button className="market-lightbox-arrow left" disabled={i === 0} aria-label={t("market.gallery.prevScreenshot")} onClick={(e) => { e.stopPropagation(); setI(i - 1); }}><ChevronLeft className="size-6" /></button>
+          <button className="market-lightbox-arrow right" disabled={i === srcs.length - 1} aria-label={t("market.gallery.nextScreenshot")} onClick={(e) => { e.stopPropagation(); setI(i + 1); }}><ChevronRight className="size-6" /></button>
+          <div className="market-lightbox-count">{fmtNumber(i + 1)} / {fmtNumber(srcs.length)}</div>
         </>
       )}
     </div>,
@@ -115,6 +118,7 @@ function Lightbox({ srcs, start, name, onClose, onMove }: { srcs: string[]; star
 
 /** A muted looping clip that plays only while it's mostly on screen, with one small play/pause button. */
 function Clip({ src, label }: { src: string; label: string }) {
+  const { t } = useI18n();
   const ref = useRef<HTMLVideoElement>(null);
   const [paused, setPaused] = useState(true);
   const userPaused = useRef(false);
@@ -139,7 +143,7 @@ function Clip({ src, label }: { src: string; label: string }) {
   return (
     <figure className="mk-gal-clip">
       <video ref={ref} src={useEtudeSrc(src)} muted loop playsInline preload="auto" aria-label={label} onPlay={() => setPaused(false)} onPause={() => setPaused(true)} onClick={toggle} />
-      <button className="market-clip-toggle" aria-label={paused ? "Play preview" : "Pause preview"} onClick={toggle}>
+      <button className="market-clip-toggle" aria-label={paused ? t("market.gallery.playPreview") : t("market.gallery.pausePreview")} onClick={toggle}>
         {paused ? <Play className="size-3.5 fill-current" /> : <Pause className="size-3.5 fill-current" />}
       </button>
     </figure>

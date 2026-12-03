@@ -12,6 +12,7 @@ import { closeBrackets, closeBracketsKeymap } from "@codemirror/autocomplete";
 import { highlightSelectionMatches, openSearchPanel, search, searchKeymap } from "@codemirror/search";
 import { classHighlighter } from "@lezer/highlight";
 import { editorTheme } from "./code-editor";
+import { t } from "@/lib/i18n";
 
 /** Ctrl+H (and Ctrl/⌘+Shift+H; ⌘+H hides the app on a Mac): the search panel, ready to type the replacement. */
 export const replaceKeymap = [
@@ -194,7 +195,7 @@ export function createFileEditor(parent: HTMLElement, opts: FileEditorOptions): 
         EditorView.updateListener.of((u) => {
           if (u.docChanged) opts.onChange?.(u.state.doc.toString());
         }),
-        EditorView.contentAttributes.of({ "aria-label": "File", spellcheck: "false", autocapitalize: "off", autocorrect: "off" }),
+        EditorView.contentAttributes.of({ "aria-label": t("notes.editor.file.ariaLabel"), spellcheck: "false", autocapitalize: "off", autocorrect: "off" }),
       ],
     }),
   });

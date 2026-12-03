@@ -2,6 +2,7 @@
 // change the kind. "/" → Callout, or "> [!tip]" from Obsidian when importing.
 import { Node, mergeAttributes } from "@tiptap/core";
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
+import { useI18n } from "@/lib/i18n";
 
 export const CALLOUTS = [
   { kind: "note", icon: "💡", label: "Note" },
@@ -18,17 +19,19 @@ declare module "@tiptap/core" {
 }
 
 function CalloutView({ node, updateAttributes }: NodeViewProps) {
+  const { t } = useI18n();
   const kind = String(node.attrs.kind ?? "note");
   const at = Math.max(0, CALLOUTS.findIndex((c) => c.kind === kind));
   const c = CALLOUTS[at];
+  const label = t(`notes.editor.callout.kind.${c.kind}`);
   return (
     <NodeViewWrapper className="note-callout" data-kind={c.kind}>
       <button
         type="button"
         contentEditable={false}
         className="note-callout-icon"
-        title={`${c.label} · click to change`}
-        aria-label={`${c.label} callout, change kind`}
+        title={t("notes.editor.callout.changeTitle", { kind: label })}
+        aria-label={t("notes.editor.callout.changeAria", { kind: label })}
         onMouseDown={(e) => {
           e.preventDefault();
           updateAttributes({ kind: CALLOUTS[(at + 1) % CALLOUTS.length].kind });

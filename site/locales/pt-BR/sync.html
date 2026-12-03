@@ -1,0 +1,146 @@
+<!--
+title: Etude Sync
+description: O Etude Sync mantém sua coleção igual no celular e nos computadores. Planos criptografados, de ponta a ponta com uma senha do Sync, com 2 GB, 20 GB ou 100 GB e créditos mensais de IA do Etude, a partir de US$5/mês ou US$40/ano. Hospedar seu próprio servidor é grátis.
+-->
+<section class="pg-hero">
+  <div class="wrap">
+    <p class="opus fade-up">Sync <span>uma coleção em todos os dispositivos</span></p>
+    <h1 class="fade-up" style="animation-delay:.1s">Pratique no celular. Continue no&nbsp;computador.</h1>
+    <p class="lede fade-up" style="animation-delay:.2s">O Etude Sync mantém seus decks, cards, revisões e mídias iguais em todos os seus dispositivos. Com uma senha do Sync, a criptografia é de ponta a ponta: sua coleção é protegida no dispositivo antes de sair dele, e só seus dispositivos têm a chave.</p>
+    <div class="hero-cta fade-up" style="animation-delay:.3s">
+      <a class="btn btn-primary btn-lg" href="#plans">Veja os planos</a>
+      <a class="textlink" href="#self-host">Ou hospede seu próprio servidor grátis <span aria-hidden="true">→</span></a>
+    </div>
+  </div>
+</section>
+
+<section class="pg-section">
+  <div class="wrap pg-grid">
+    <div class="pg-col">
+      <p class="opus">I. <span>como funciona</span></p>
+      <h2>Sua coleção em todos os seus dispositivos.</h2>
+    </div>
+    <ul class="pg-points">
+      <li><b>Tudo que você cria.</b> Decks, cards, edições, etiquetas, mídias, seus próprios tipos de card e agendadores, temas e cada revisão com sua resposta.</li>
+      <li><b>Funciona offline.</b> Cada dispositivo mantém uma cópia completa e funciona sem conexão. As alterações são enviadas quando você volta a ficar online.</li>
+      <li><b>Nada se perde quando dois dispositivos divergem.</b> Revise no ônibus e no computador, ambos offline: as duas revisões são mantidas e o agendamento é recalculado a partir do histórico completo.</li>
+      <li><b>Sem atrapalhar.</b> Depois de configurado, o Etude sincroniza sozinho em segundo plano.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="pg-section">
+  <div class="wrap pg-grid">
+    <div class="pg-col">
+      <p class="opus">II. <span>criptografia de ponta a ponta, sem complicação</span></p>
+      <h2>Guardamos sua coleção. Não podemos&nbsp;lê-la.</h2>
+    </div>
+    <div class="pg-prose">
+      <p>Ao configurar o Sync, seu dispositivo cria uma chave aleatória. Tudo que sai do dispositivo é protegido com ela antes: texto dos cards, respostas, revisões, imagens e até nomes dos decks. Nosso servidor recebe apenas a cópia protegida.</p>
+      <p>A chave em si nunca chega até nós. Para que seus outros dispositivos possam abri-la, o Etude protege a chave novamente com sua <b>senha do Sync</b> e também com uma <b>chave de recuperação</b> que você anota. Um celular novo baixa a chave protegida e a abre com sua senha. Não temos a senha, então não podemos abri-la; o mesmo vale para quem invadir o servidor ou nos pedir seus dados.</p>
+      <p>Entrar na sua conta (com um link enviado por e-mail ou uma chave de acesso) apenas confirma sua identidade. Desbloquear sua coleção é uma etapa separada, realizada no seu dispositivo.</p>
+      <p><b>Ou sincronize sem senha.</b> Se preferir não guardar uma senha, o servidor pode guardar a chave para você, protegida por uma chave que só ele possui, e entregá-la aos seus dispositivos depois que você entrar. Tudo continua criptografado em trânsito e em repouso, mas não mais de ponta a ponta: nós poderíamos ler sua coleção, assim como quem tiver acesso ao seu e-mail. Você pode adicionar uma senha depois em Configurações → Sync, e a cópia da chave no servidor será excluída na mesma etapa.</p>
+      <p class="fineprint">O que o servidor vê: seu endereço de e-mail, quanto você armazena e quando seus dispositivos enviam dados. Os detalhes estão na <a href="privacy">Política de Privacidade</a>. O esquema usa AES-256-GCM, com a senha reforçada por Argon2id.</p>
+    </div>
+  </div>
+</section>
+
+<section class="pg-section" id="plans">
+  <div class="wrap">
+    <p class="opus">III. <span>planos</span></p>
+    <h2 class="pg-h2">Escolha o armazenamento e os créditos de IA de que precisa.</h2>
+    <div class="plans">
+      <div class="plan">
+        <h3>Basic</h3>
+        <p class="price"><b>US$40</b> <span>/ ano</span></p>
+        <ul class="reqs">
+          <li><span><b>2 GB</b> de armazenamento criptografado</span></li>
+          <li><span><b>5,000</b> créditos de IA do Etude / mês</span></li>
+          <li><span>Ou US$5 / mês · cancele quando quiser</span></li>
+        </ul>
+        <a class="btn btn-lg" href="https://sync.etude.study/account/sync?tier=basic&amp;plan=yearly">Escolha Basic</a>
+      </div>
+      <div class="plan plan-best">
+        <h3>Plus <span class="save">economize 33% no plano anual</span></h3>
+        <p class="price"><b>US$80</b> <span>/ ano</span></p>
+        <ul class="reqs">
+          <li><span><b>20 GB</b> de armazenamento criptografado</span></li>
+          <li><span><b>20,000</b> créditos de IA do Etude / mês</span></li>
+          <li><span>Ou US$10 / mês · cancele quando quiser</span></li>
+        </ul>
+        <a class="btn btn-primary btn-lg" href="https://sync.etude.study/account/sync?tier=plus&amp;plan=yearly">Escolha Plus</a>
+      </div>
+      <div class="plan">
+        <h3>Max</h3>
+        <p class="price"><b>US$160</b> <span>/ ano</span></p>
+        <ul class="reqs">
+          <li><span><b>100 GB</b> de armazenamento criptografado</span></li>
+          <li><span><b>60,000</b> créditos de IA do Etude / mês</span></li>
+          <li><span>Ou US$20 / mês · cancele quando quiser</span></li>
+        </ul>
+        <a class="btn btn-lg" href="https://sync.etude.study/account/sync?tier=max&amp;plan=yearly">Escolha Max</a>
+      </div>
+    </div>
+    <p class="fineprint plans-note">Toda conta gratuita recebe <b>1.000 créditos de IA de boas-vindas</b> (uma vez) e mais <b>100 créditos/mês</b>, sem precisar de cartão. Precisa de créditos extras em qualquer plano? Pacotes pré-pagos nunca expiram: <b>10.000 créditos por US$5</b> ou <b>50.000 créditos por US$20</b>. Usar sua própria chave de API (OpenRouter, OpenAI, ChatGPT ou modelos locais) continua grátis em todos os planos. Os preços estão em dólares americanos, acrescidos de impostos quando aplicáveis. Os pagamentos são processados pela Polar, responsável pela venda. Consulte os <a href="terms">Termos</a> e a <a href="refunds">Política de Reembolso</a>.</p>
+  </div>
+</section>
+
+<section class="pg-section" id="self-host">
+  <div class="wrap pg-grid">
+    <div class="pg-col">
+      <p class="opus">IV. <span>hospedagem própria</span></p>
+      <h2>Ou hospede o servidor por conta própria, de&nbsp;graça.</h2>
+    </div>
+    <div class="pg-prose">
+      <p>O Etude e seu servidor de sincronização são de código aberto. Se preferir manter tudo nas suas máquinas, execute o servidor em um computador ou VPS que você controla e configure o Etude para usá-lo. O único limite de armazenamento é o espaço no seu disco, sem cobrança.</p>
+      <p>No computador, você também pode sincronizar por uma pasta que já compartilha (Syncthing, Dropbox ou uma unidade de rede): os mesmos arquivos criptografados, sem conta e sem servidor.</p>
+      <p>O plano pago é para quem quer que tudo simplesmente funcione. Ele cobre o servidor, os backups e o tempo necessário para mantê-los funcionando.</p>
+      <p><a class="textlink" href="https://github.com/Zibhelina/etude">Etude no GitHub <span aria-hidden="true">→</span></a></p>
+    </div>
+  </div>
+</section>
+
+<section class="pg-section">
+  <div class="wrap pg-grid">
+    <div class="pg-col">
+      <p class="opus">V. <span>perguntas</span></p>
+      <h2>Antes de assinar.</h2>
+    </div>
+    <div class="faq">
+      <details>
+        <summary>E se eu esquecer minha senha do Sync?</summary>
+        <p>Use sua chave de recuperação. O Etude a mostra uma vez, ao configurar o Sync, e pede que você a guarde: no papel, em um gerenciador de senhas ou em outro lugar seguro. Com ela, você pode abrir sua coleção em um novo dispositivo e escolher uma nova senha em Configurações → Sync. Não podemos redefinir nenhuma das duas, pois nunca temos acesso a elas. Se perder ambas, ninguém poderá abrir a cópia no servidor, mas as coleções nos seus dispositivos continuam intactas e você pode configurar o Sync novamente a partir de um deles.</p>
+      </details>
+      <details>
+        <summary>O que acontece se eu cancelar?</summary>
+        <p>Nada muda nos seus dispositivos. Cada um mantém sua coleção completa e o Etude continua funcionando offline, como sempre faz sem o Sync. O Sync funciona até o fim do período pago. Depois disso, mantemos a cópia criptografada no servidor por 90 dias, caso você volte, e então a excluímos.</p>
+      </details>
+      <details>
+        <summary>De quanto armazenamento preciso?</summary>
+        <p>Cards de texto e revisões ocupam pouco espaço; imagens, áudio e modelos 3D usam a maior parte. Basic (2 GB) comporta a maioria das coleções; Plus (20 GB) e Max (100 GB) são para bibliotecas grandes com muita mídia, como áudio para idiomas ou decks de medicina. Avisamos quando você atinge 80%; se o armazenamento encher, novos envios de mídia são pausados, enquanto revisões e edições de texto continuam sincronizando, e nada que já foi armazenado é excluído.</p>
+      </details>
+      <details>
+        <summary>Preciso do Sync para usar o Etude?</summary>
+        <p>Não. O Etude é gratuito e completo sem ele. O Sync serve apenas para manter mais de um dispositivo sincronizado, e toda conta gratuita também inclui créditos iniciais de IA do Etude.</p>
+      </details>
+      <details>
+        <summary>Como funcionam os créditos de IA do Etude e como fica a privacidade?</summary>
+        <p>Cada crédito equivale a US$0,0001 do custo do modelo (mínimo de 1 crédito por chamada). Os créditos cobrem resultados da correção por IA, feedback, desenhos, novas tentativas e Pergunte ao Etude com modelos rápidos selecionados. Os créditos mensais são renovados a cada ciclo de cobrança; pacotes pré-pagos (10.000 por US$5 ou 50.000 por US$20) nunca expiram. Diferentemente do Sync com criptografia de ponta a ponta, a IA hospedada do Etude envia o card e sua resposta pelo servidor do Etude ao OpenRouter para contabilizar os créditos (não armazenamos seus cards nem suas respostas). Se preferir solicitações diretas do dispositivo ao provedor, use sua própria chave de API ou plano do ChatGPT — é grátis em todos os planos.</p>
+      </details>
+      <details>
+        <summary>Posso receber um reembolso?</summary>
+        <p>Você pode experimentar o Etude completo de graça antes de pagar, por isso os pagamentos são definitivos. Reembolsamos erros nossos (uma cobrança duplicada ou após o cancelamento) e qualquer período de cobrança em que o Sync tenha ficado indisponível por mais de 7 dias seguidos. A <a href="refunds">Política de Reembolso</a> traz os detalhes.</p>
+      </details>
+    </div>
+  </div>
+</section>
+
+<section class="cta">
+  <div class="wrap">
+    <h2>Ficou alguma dúvida?</h2>
+    <p class="cta-sub">Escreva para <a href="mailto:hello@etude.study">hello@etude.study</a>. Uma pessoa lê todas as mensagens.</p>
+    <div class="hero-cta">
+      <a class="btn btn-primary btn-lg" href="support">Suporte</a>
+    </div>
+  </div>
+</section>

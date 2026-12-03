@@ -108,7 +108,7 @@ for (let i = 0; i < 100; i++) {
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM ?? "/usr/sbin/chromium" });
 let failed = false;
 try {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 860 }, colorScheme: "dark" });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 860 }, colorScheme: "dark" , locale: "en-US"});
   const errors: string[] = [];
   page.on("pageerror", (e: Error) => errors.push(e.message));
   page.on("console", (m: any) => {

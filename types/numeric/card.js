@@ -8,11 +8,12 @@
 const box = etude.$(".parts");
 const multi = etude.view.parts.length > 1;
 box.classList.toggle("multi", multi);
+const singlePlaceholder = etude.escape(etude.t("card.numeric.placeholder", "Your answer"));
 box.innerHTML = etude.view.parts.map((p, i) => `
   <label class="part">
-    ${p.label ? `<span class="part-label prose">${etude.mdInline(p.label)}</span>` : multi ? `<span class="part-label">Part ${i + 1}</span>` : ""}
+    ${p.label ? `<span class="part-label prose">${etude.mdInline(p.label)}</span>` : multi ? `<span class="part-label" data-i18n="card.numeric.part" data-i18n-fallback="Part {n}" data-i18n-params="${etude.escape(JSON.stringify({ n: i + 1 }))}">${etude.escape(etude.t("card.numeric.part", "Part {n}", { n: i + 1 }))}</span>` : ""}
     <span class="e-row part-input only-answer">
-      <input class="e-input mono" data-part="${i}" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="${multi ? "" : "Your answer"}" ${i === 0 ? "data-autofocus" : ""}>
+      <input class="e-input mono" data-part="${i}" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="${multi ? "" : singlePlaceholder}"${multi ? "" : ' data-i18n-placeholder="card.numeric.placeholder"'} ${i === 0 ? "data-autofocus" : ""}>
       ${p.unit ? `<span class="e-unit">${etude.escape(p.unit)}</span>` : ""}
     </span>
     <span class="part-res only-result"><span class="ex-yours"></span><span class="ex-big expected"></span></span>
@@ -37,7 +38,11 @@ etude.onResult(({ grade, key }) => {
     const unit = k.unit ? ` ${etude.escape(k.unit)}` : "";
     const given = String(el.value ?? "").trim();
     // What you wrote, struck through when it's wrong; then the expected value, big.
-    part.querySelector(".ex-yours").innerHTML = given ? `You wrote <b class="${ok ? "ok" : "no"}">${etude.escape(given)}${/[a-zµμ%]/i.test(given) ? "" : unit}</b>` : document.body.dataset.preview ? "" : "You left it blank";
+    part.querySelector(".ex-yours").innerHTML = given
+      ? `<span data-i18n-slots="card.numeric.youWrote" data-i18n-fallback="You wrote {answer}">${etude.escape(etude.t("card.numeric.youWrote", "You wrote {answer}", { answer: "\u0000" })).replace("\u0000", `<b data-i18n-slot="answer" class="${ok ? "ok" : "no"}">${etude.escape(given)}${/[a-zµμ%]/i.test(given) ? "" : unit}</b>`)}</span>`
+      : document.body.dataset.preview
+        ? ""
+        : `<span data-i18n="card.numeric.leftBlank">${etude.escape(etude.t("card.numeric.leftBlank", "You left it blank"))}</span>`;
     part.querySelector(".ex-big").innerHTML = k.answer == null ? "" : `${etude.escape(std_fmt(k.answer))}${unit ? `<small>${unit}</small>` : ""}`;
   });
 });

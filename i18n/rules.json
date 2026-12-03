@@ -1,0 +1,17 @@
+{
+  "keepExact": [
+    "Etude Sync",
+    "Etude Notes",
+    "FSRS",
+    "Market"
+  ],
+  "forbiddenByLocale": {
+    "pt-BR": [
+      {
+        "whenSourceContains": "\\bDue\\b",
+        "forbid": "\\bDevido\\b",
+        "reason": "In spaced repetition, 'Due' means cards scheduled for review now (e.g. 'Para revisar' / 'Pendentes'), never 'Devido'."
+      }
+    ]
+  }
+}

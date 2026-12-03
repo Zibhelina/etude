@@ -25,6 +25,7 @@
   "files": [
     "bin/",
     "src/",
+    "i18n/locales/",
     "runtime/",
     "types/",
     "schedulers/",

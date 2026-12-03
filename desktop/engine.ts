@@ -5,6 +5,7 @@ import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 import type { UtilityProcess } from "electron";
 import { choose, collectionPath, freePort, lastError, probe, probeAt, usualPort } from "./find.ts";
+import { StartupError } from "./startup-error.ts";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -111,7 +112,11 @@ export class Engine {
     const engine = new Engine(`http://127.0.0.1:${port}`, token, collection, "", child);
     const deadline = Date.now() + 30_000;
     while (Date.now() < deadline) {
-      if (exited !== null) throw new Error(lastError(tail) ?? `the engine stopped (exit code ${exited})`);
+      if (exited !== null) {
+        const detail = lastError(tail);
+        if (detail) throw new Error(detail);
+        throw new StartupError("engineExited", `the engine stopped (exit code ${exited})`, { code: exited });
+      }
       const p = await probe(port, token);
       if (p.kind === "etude") {
         engine.version = p.version;
@@ -123,6 +128,6 @@ export class Engine {
       await sleep(100);
     }
     engine.stop();
-    throw new Error("the engine didn't answer within 30 seconds");
+    throw new StartupError("engineTimeout", "the engine didn't answer within 30 seconds");
   }
 }

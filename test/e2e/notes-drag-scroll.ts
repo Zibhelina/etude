@@ -55,7 +55,7 @@ for (let i = 0; i < 100; i++) { if (await fetch(base + "/api/settings").then((r)
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM ?? "/usr/sbin/chromium" });
 let failed = false;
 try {
-  const page = await browser.newPage({ viewport: { width: 1200, height: 700 }, colorScheme: "dark" });
+  const page = await browser.newPage({ viewport: { width: 1200, height: 700 }, colorScheme: "dark" , locale: "en-US"});
   const errors: string[] = [];
   page.on("pageerror", (e: Error) => errors.push(e.message));
   const shot = (name: string) => page.screenshot({ path: join(SHOTS, `${name}.png`) });

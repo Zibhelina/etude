@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { fmtNumber, useI18n } from "@/lib/i18n";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -22,21 +23,22 @@ import { cn } from "@/lib/utils";
 import { FieldsSchema } from "./fields-schema";
 import { TemplateReference } from "./reference";
 import { NewTypeDialog } from "./dialogs";
-import { BLANK_SAMPLE, clearPending, download, exportShape, fieldDefaults, GRADE_EXAMPLE, PREPARE_EXAMPLE, readPending, stashPending, TYPE_ID } from "./starter";
+import { BLANK_SAMPLE, builtinTypeName, clearPending, download, exportShape, fieldDefaults, GRADE_EXAMPLE, PREPARE_EXAMPLE, readPending, renderRich, stashPending, TYPE_ID } from "./starter";
 
 type Grader = CardType["grader"] & { code?: string; vision?: boolean; instructions?: string };
+type SampleSource = { kind: "item"; id: string } | { kind: "defaults" } | { kind: "copied"; from: string } | { kind: "starter" } | null;
 
 const same = (a: CardType, b: CardType) => JSON.stringify(exportShape(a)) === JSON.stringify(exportShape(b));
-const count = (n: number, one: string) => `${n.toLocaleString()} ${one}${n === 1 ? "" : "s"}`;
 
 export function TypeEditor({ id }: { id: string }) {
+  const { t } = useI18n();
   const [saved, setSaved] = useState<CardType | null>(null);
   const [draft, setDraft] = useState<CardType | null>(null);
   const [sample, setSample] = useState<Record<string, unknown>>({});
   const [summary, setSummary] = useState<TypeSummary | null>(null);
   const [allTypes, setAllTypes] = useState<TypeSummary[]>([]);
   const [missing, setMissing] = useState(false);
-  const [sampleFrom, setSampleFrom] = useState<string>("");
+  const [sampleFrom, setSampleFrom] = useState<SampleSource>(null);
   // Cards on faces this type no longer makes; checked in the background (it runs facesWhen per item).
   const [leftover, setLeftover] = useState<LeftoverReport | null>(null);
   const [askPrune, setAskPrune] = useState<{ cards: number; reviews: number } | null>(null);
@@ -48,17 +50,17 @@ export function TypeEditor({ id }: { id: string }) {
   const isNew = !saved;
 
   // ------------------------------------------------------------- loading
-  const pickSample = useCallback(async (typeId: string, def: CardType): Promise<{ fields: Record<string, unknown>; from: string }> => {
+  const pickSample = useCallback(async (typeId: string, def: CardType): Promise<{ fields: Record<string, unknown>; from: SampleSource }> => {
     try {
       const r = await api.search(`type:${typeId}`, { limit: 1 });
       if (r.rows[0]) {
         const it = await api.item(r.rows[0].itemId);
-        return { fields: it.fields, from: `item ${it.id}` };
+        return { fields: it.fields, from: { kind: "item", id: it.id } };
       }
     } catch {
       // fall through to defaults
     }
-    return { fields: fieldDefaults(def), from: "field defaults" };
+    return { fields: fieldDefaults(def), from: { kind: "defaults" } };
   }, []);
 
   useEffect(() => {
@@ -67,10 +69,10 @@ export function TypeEditor({ id }: { id: string }) {
       const types = await api.types().catch(() => [] as TypeSummary[]);
       if (!live) return;
       setAllTypes(types);
-      setSummary(types.find((t) => t.id === id) ?? null);
+      setSummary(types.find((x) => x.id === id) ?? null);
       let def: CardType | null = null;
       // A new type that was never saved isn't in the list: go straight to its draft.
-      if (types.some((t) => t.id === id) || !types.length)
+      if (types.some((x) => x.id === id) || !types.length)
         try {
           def = await api.type(id);
         } catch (e) {
@@ -96,7 +98,7 @@ export function TypeEditor({ id }: { id: string }) {
       setDraft(pending.def);
       if (pending.sample) {
         setSample(pending.sample);
-        setSampleFrom(pending.from ? `copied from ${pending.from}` : "starter sample");
+        setSampleFrom(pending.from ? { kind: "copied", from: pending.from } : { kind: "starter" });
       } else {
         const s = await pickSample(pending.from ?? id, pending.def);
         if (!live) return;
@@ -204,11 +206,11 @@ export function TypeEditor({ id }: { id: string }) {
     const r = await api.previewType(preview.def, preview.sample, { seed: data.seed, face: lastFace.current, answer });
     if (!r.grade) {
       setFatal(r.errors);
-      toast.error("The grade script failed", { description: r.errors.join("\n").slice(0, 400) });
+      toast.error(t("editor.typeEditor.gradeScriptFailed"), { description: r.errors.join("\n").slice(0, 400) });
       return null;
     }
     return r.grade;
-  }, [preview]);
+  }, [preview, t]);
 
   // ---------------------------------------------------------------- save
   const [saving, setSaving] = useState(false);
@@ -218,9 +220,9 @@ export function TypeEditor({ id }: { id: string }) {
   const doSave = useCallback(async () => {
     if (!draft) return;
     const problems: string[] = [];
-    if (!TYPE_ID.test(draft.id)) problems.push("id must be a lowercase slug (a-z, 0-9, -)");
-    if (!draft.name.trim()) problems.push("name is required");
-    if (isNew && allTypes.some((t) => t.id === draft.id)) problems.push(`a type called "${draft.id}" already exists; pick another id`);
+    if (!TYPE_ID.test(draft.id)) problems.push(t("editor.typeEditor.errInvalidId"));
+    if (!draft.name.trim()) problems.push(t("editor.typeEditor.errNameRequired"));
+    if (isNew && allTypes.some((x) => x.id === draft.id)) problems.push(t("editor.typeEditor.errIdExists", { id: draft.id }));
     if (problems.length) {
       setSaveErrors(problems);
       return;
@@ -234,35 +236,35 @@ export function TypeEditor({ id }: { id: string }) {
       const fresh = await api.type(draft.id);
       const types = await api.types();
       setAllTypes(types);
-      setSummary(types.find((t) => t.id === draft.id) ?? null);
+      setSummary(types.find((x) => x.id === draft.id) ?? null);
       setSaveErrors([]);
       if (isNew) {
         clearPending(id);
         if (draft.id !== id) {
           navigate(`/types/${encodeURIComponent(draft.id)}?edit=1`, { replace: true });
-          toast.success(`Created ${draft.name}`);
+          toast.success(t("editor.typeEditor.createdToast", { name: draft.name }));
           return;
         }
       }
       setSaved(fresh);
       setDraft(fresh);
-      toast.success(isNew ? `Created ${draft.name}` : "Saved");
+      toast.success(isNew ? t("editor.typeEditor.createdToast", { name: draft.name }) : t("editor.common.saved"));
       // A save that leaves more cards on faces the type no longer makes asks whether to delete them.
       if (result.leftover && leftover && result.leftover.cards > leftover.cards) setAskPrune(result.leftover);
       api.typeLeftover(draft.id).then(setLeftover, () => {});
     } catch (e) {
       const msg = (e as Error).message.replace(/^invalid type:\s*/, "");
       setSaveErrors(msg.split(/;\s+/));
-      toast.error("Couldn't save", { description: msg.slice(0, 300) });
+      toast.error(t("editor.common.couldNotSave"), { description: msg.slice(0, 300) });
     } finally {
       setSaving(false);
     }
-  }, [draft, isNew, allTypes, id, leftover]);
+  }, [draft, isNew, allTypes, id, leftover, t]);
 
   const prune = async () => {
     try {
       const r = await api.deleteLeftoverCards({ type: id });
-      toast.success(`Deleted ${cardCount(r.cards)}`);
+      toast.success(t("editor.browse.deletedToast", { count: r.cards, n: fmtNumber(r.cards) }));
       setLeftover(await api.typeLeftover(id));
     } catch (e) {
       toast.error((e as Error).message);
@@ -308,9 +310,9 @@ export function TypeEditor({ id }: { id: string }) {
       setDraft(fresh);
       const types = await api.types();
       setAllTypes(types);
-      setSummary(types.find((t) => t.id === id) ?? null);
+      setSummary(types.find((x) => x.id === id) ?? null);
       api.typeLeftover(id).then(setLeftover, () => {});
-      toast.success("Restored the shipped version");
+      toast.success(t("editor.typeEditor.restoredToast"));
     } catch (e) {
       toast.error((e as Error).message);
     }
@@ -330,10 +332,15 @@ export function TypeEditor({ id }: { id: string }) {
   const del = async () => {
     try {
       const r = await api.deleteType(id, { items: !!usage?.items });
-      toast.success(`Deleted ${saved?.name ?? id}${r.items ? ` and ${count(r.items, "item")}` : ""}`);
+      const label = saved ? builtinTypeName(saved, t) : id;
+      toast.success(
+        r.items
+          ? t("editor.typeEditor.deletedWithItemsToast", { name: label, count: r.items, n: fmtNumber(r.items) })
+          : t("editor.typeEditor.deletedToast", { name: label }),
+      );
       navigate("/types");
     } catch (e) {
-      toast.error("Couldn't delete", { description: (e as Error).message });
+      toast.error(t("editor.typeEditor.couldNotDelete"), { description: (e as Error).message });
     }
   };
 
@@ -344,8 +351,8 @@ export function TypeEditor({ id }: { id: string }) {
   if (missing)
     return (
       <div className="mx-auto flex max-w-xl flex-col items-center gap-4 px-6 py-24 text-center">
-        <p className="text-muted-foreground">There's no card type called <code className="font-mono text-foreground">{id}</code>.</p>
-        <Button variant="outline" onClick={() => navigate("/types")}><ArrowLeft className="size-4" />All card types</Button>
+        <p className="text-muted-foreground">{renderRich(t, "editor.typeEditor.missingType", {}, { id: <code className="font-mono text-foreground">{id}</code> })}</p>
+        <Button variant="outline" onClick={() => navigate("/types")}><ArrowLeft className="size-4" />{t("editor.typeEditor.allCardTypes")}</Button>
       </div>
     );
   if (!draft) return <div className="flex h-[60dvh] items-center justify-center text-muted-foreground"><Loader2 className="animate-spin" /></div>;
@@ -354,41 +361,51 @@ export function TypeEditor({ id }: { id: string }) {
   const grader = draft.grader as Grader;
   const setGrader = (g: Partial<Grader>) => set({ grader: { ...grader, ...g } as CardType["grader"] });
   const problemCount = fatal.length + (cardError ? 1 : 0);
+  const savedDisplayName = saved ? builtinTypeName(saved, t) : "";
+  const sampleFromText = !sampleFrom
+    ? ""
+    : sampleFrom.kind === "item"
+      ? t("editor.typeEditor.sampleFromItem", { id: sampleFrom.id })
+      : sampleFrom.kind === "defaults"
+        ? t("editor.typeEditor.sampleFromDefaults")
+        : sampleFrom.kind === "copied"
+          ? t("editor.typeEditor.sampleFromCopied", { from: sampleFrom.from })
+          : t("editor.typeEditor.sampleFromStarter");
 
   return (
     <div className="mx-auto w-full max-w-[1600px]">
       {/* header */}
       <div className="flex items-start gap-2 px-4 pt-4 sm:px-6 sm:pt-6 lg:px-8">
-        <Button variant="ghost" size="icon" className="-ml-2 size-10 shrink-0" onClick={back} aria-label={isNew ? "All card types" : "Back to the type"}><ArrowLeft className="size-4" /></Button>
+        <Button variant="ghost" size="icon" className="-ml-2 size-10 shrink-0" onClick={back} aria-label={isNew ? t("editor.typeEditor.allCardTypes") : t("editor.typeEditor.backToType")}><ArrowLeft className="size-4" /></Button>
         <div className="min-w-0 flex-1 pt-1">
-          <h1 className="truncate text-xl font-semibold tracking-tight sm:text-2xl">{draft.name || <span className="text-muted-foreground">Untitled type</span>}</h1>
+          <h1 className="truncate text-xl font-semibold tracking-tight sm:text-2xl">{draft.name || <span className="text-muted-foreground">{t("editor.typeEditor.untitledType")}</span>}</h1>
           <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             <code className="font-mono">{draft.id}</code>
-            {isNew ? <Badge variant="outline" className="font-normal text-highlight">new, not saved</Badge> : <Kind summary={summary} />}
-            {!isNew && <span className="tabular">{items} item{items === 1 ? "" : "s"}</span>}
-            {!isNew && archived > 0 && <span className="tabular" title={`Archived items still use this type. Find them in Browse with type:${draft.id} is:archived.`}>· {archived} archived</span>}
+            {isNew ? <Badge variant="outline" className="font-normal text-highlight">{t("editor.typeEditor.newNotSavedBadge")}</Badge> : <Kind summary={summary} />}
+            {!isNew && <span className="tabular">{t("editor.common.itemCount", { count: items, n: fmtNumber(items) })}</span>}
+            {!isNew && archived > 0 && <span className="tabular" title={t("editor.typeEditor.archivedTitle", { id: draft.id })}>{t("editor.typeEditor.archivedCount", { n: fmtNumber(archived) })}</span>}
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1">
           <DropdownMenu>
-            <DropdownMenuTrigger asChild><Button size="icon" variant="ghost" className="size-10" aria-label="More actions"><MoreHorizontal className="size-4" /></Button></DropdownMenuTrigger>
+            <DropdownMenuTrigger asChild><Button size="icon" variant="ghost" className="size-10" aria-label={t("editor.common.moreActions")}><MoreHorizontal className="size-4" /></Button></DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={() => setDupOpen(true)}><Copy />Duplicate…</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => download(`${draft.id}.type.json`, exportShape(draft))}><Download />Export JSON</DropdownMenuItem>
-              {!isNew && items > 0 && <DropdownMenuItem onClick={() => navigate(`/browse?q=${encodeURIComponent(`type:${id}`)}`)}><Plus />Items of this type</DropdownMenuItem>}
+              <DropdownMenuItem onClick={() => setDupOpen(true)}><Copy />{t("editor.types.duplicateEllipsis")}</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => download(`${draft.id}.type.json`, exportShape(draft))}><Download />{t("editor.types.exportJson")}</DropdownMenuItem>
+              {!isNew && items > 0 && <DropdownMenuItem onClick={() => navigate(`/browse?q=${encodeURIComponent(`type:${id}`)}`)}><Plus />{t("editor.typeEditor.itemsOfType")}</DropdownMenuItem>}
               {(summary?.edited || (!isNew && summary?.shipped && !saved?.builtin)) && (
                 <>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={() => setConfirmReset(true)}><RotateCcw />Reset to shipped version…</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setConfirmReset(true)}><RotateCcw />{t("editor.typeEditor.resetShippedEllipsis")}</DropdownMenuItem>
                 </>
               )}
               {!summary?.shipped && (
                 <>
                   <DropdownMenuSeparator />
                   {isNew ? (
-                    <DropdownMenuItem variant="destructive" onClick={() => { clearPending(id); navigate("/types"); }}><X />Discard new type</DropdownMenuItem>
+                    <DropdownMenuItem variant="destructive" onClick={() => { clearPending(id); navigate("/types"); }}><X />{t("editor.typeEditor.discardNewType")}</DropdownMenuItem>
                   ) : (
-                    <DropdownMenuItem variant="destructive" onClick={askDelete}><Trash2 />Delete…</DropdownMenuItem>
+                    <DropdownMenuItem variant="destructive" onClick={askDelete}><Trash2 />{t("editor.common.deleteEllipsis")}</DropdownMenuItem>
                   )}
                 </>
               )}
@@ -399,7 +416,7 @@ export function TypeEditor({ id }: { id: string }) {
 
       {saved?.builtin && (
         <p className="mx-4 mt-4 rounded-lg border border-dashed px-3 py-2 text-xs text-muted-foreground sm:mx-6 lg:mx-8">
-          This is a built-in type. Saving makes it your own version: Etude updates won't replace it, and you can reset it to the shipped version at any time.
+          {t("editor.typeEditor.builtinBanner")}
         </p>
       )}
 
@@ -407,16 +424,16 @@ export function TypeEditor({ id }: { id: string }) {
         <div className="mx-4 mt-4 flex items-start gap-2 rounded-lg border border-destructive/50 bg-destructive/5 px-3 py-2.5 text-sm sm:mx-6 lg:mx-8">
           <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" />
           <ul className="min-w-0 flex-1 space-y-0.5">{saveErrors.map((e, i) => <li key={i} className="break-words font-mono text-[12.5px]">{e}</li>)}</ul>
-          <button className="text-muted-foreground hover:text-foreground" onClick={() => setSaveErrors([])} aria-label="Dismiss"><X className="size-4" /></button>
+          <button className="text-muted-foreground hover:text-foreground" onClick={() => setSaveErrors([])} aria-label={t("editor.common.dismiss")}><X className="size-4" /></button>
         </div>
       )}
 
       {/* phone and tablet: editor or preview */}
       <div className="px-4 pt-4 sm:px-6 lg:hidden">
         <ToggleGroup type="single" variant="outline" value={view} onValueChange={(v) => v && setView(v as "edit" | "preview")} className="w-full">
-          <ToggleGroupItem value="edit" className="h-10 flex-1">Edit</ToggleGroupItem>
+          <ToggleGroupItem value="edit" className="h-10 flex-1">{t("editor.common.edit")}</ToggleGroupItem>
           <ToggleGroupItem value="preview" className="h-10 flex-1 gap-1.5">
-            Preview{problemCount > 0 && <span className="size-1.5 rounded-full bg-destructive" aria-label="has problems" />}
+            {t("editor.typeEditor.preview")}{problemCount > 0 && <span className="size-1.5 rounded-full bg-destructive" aria-label={t("editor.typeEditor.hasProblemsAria")} />}
           </ToggleGroupItem>
         </ToggleGroup>
       </div>
@@ -426,27 +443,27 @@ export function TypeEditor({ id }: { id: string }) {
         <div ref={editorPane} className={cn("min-w-0 px-4 pb-6 pt-4 sm:px-6 lg:block lg:px-0 lg:pt-6", view === "edit" ? "block" : "hidden")}>
           <Tabs value={tab} onValueChange={setTab}>
             <TabsList className="grid w-full grid-cols-3 gap-1 group-data-[orientation=horizontal]/tabs:h-auto sm:flex sm:w-fit lg:grid lg:w-full xl:flex xl:w-fit">
-              {[
-                ["info", "Info"],
-                ["fields", `Fields`],
-                ["template", "Template"],
-                ["prepare", "Prepare"],
-                ["grader", "Grader"],
-                ["sample", "Sample"],
-              ].map(([v, l]) => (
+              {([
+                ["info", "editor.typeEditor.tab.info"],
+                ["fields", "editor.typeEditor.tab.fields"],
+                ["template", "editor.typeEditor.tab.template"],
+                ["prepare", "editor.typeEditor.tab.prepare"],
+                ["grader", "editor.typeEditor.tab.grader"],
+                ["sample", "editor.typeEditor.tab.sample"],
+              ] as const).map(([v, labelKey]) => (
                 <TabsTrigger key={v} value={v} className="h-9 px-3">
-                  {l}
-                  {v === "fields" && <span className="tabular text-muted-foreground">{draft.fields.length}</span>}
+                  {t(labelKey)}
+                  {v === "fields" && <span className="tabular text-muted-foreground">{fmtNumber(draft.fields.length)}</span>}
                 </TabsTrigger>
               ))}
             </TabsList>
 
             <TabsContent value="info" className="mt-5 flex flex-col gap-5">
               <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Name">
-                  <Input value={draft.name} onChange={(e) => set({ name: e.target.value })} placeholder="True or false" />
+                <Field label={t("editor.common.name")}>
+                  <Input value={draft.name} onChange={(e) => set({ name: e.target.value })} placeholder={t("editor.typeDialog.namePlaceholder")} />
                 </Field>
-                <Field label="Id" hint={isNew ? "Lowercase letters, digits and dashes. Items refer to the type by id." : "The id can't change once items can refer to it."}>
+                <Field label={t("editor.common.id")} hint={isNew ? t("editor.typeEditor.idHintNew") : t("editor.typeEditor.idHintExisting")}>
                   <Input
                     value={draft.id}
                     disabled={!isNew}
@@ -456,38 +473,48 @@ export function TypeEditor({ id }: { id: string }) {
                   />
                 </Field>
               </div>
-              <Field label="Description" hint="One or two sentences shown in the type list and when adding a card.">
-                <AutoTextarea value={draft.description ?? ""} onChange={(v) => set({ description: v })} placeholder="What the learner does and how it's graded." />
+              <Field label={t("editor.schema.descriptionField")} hint={t("editor.typeEditor.descHint")}>
+                <AutoTextarea value={draft.description ?? ""} onChange={(v) => set({ description: v })} placeholder={t("editor.typeEditor.descPlaceholder")} />
               </Field>
               <FacesEditor faces={draft.faces} onChange={(faces) => set({ faces })} />
               {!!leftover?.cards && (
                 <div className="flex flex-col gap-3 rounded-lg border px-3.5 py-3 text-sm sm:flex-row sm:items-center">
                   <span className="min-w-0 flex-1 text-muted-foreground">
-                    {cardCount(leftover.cards)} {leftover.cards === 1 ? "is" : "are"} on {leftover.faces.length === 1 ? "a face" : "faces"} this type no longer makes ({leftover.faces.map((f) => f.face).join(", ")})
-                    {leftover.reviews ? `, with ${leftover.reviews.toLocaleString()} review${leftover.reviews === 1 ? "" : "s"} of history` : ""}. {leftover.cards === 1 ? "It still comes" : "They still come"} up in study unless suspended.
+                    {leftover.reviews
+                      ? t(leftover.faces.length === 1 ? "editor.typeEditor.leftoverOneFaceReviews" : "editor.typeEditor.leftoverManyFacesReviews", {
+                          count: leftover.cards,
+                          n: fmtNumber(leftover.cards),
+                          faces: leftover.faces.map((f) => f.face).join(", "),
+                          reviews: t("editor.common.reviewCount", { count: leftover.reviews, n: fmtNumber(leftover.reviews) }),
+                        })
+                      : t(leftover.faces.length === 1 ? "editor.typeEditor.leftoverOneFace" : "editor.typeEditor.leftoverManyFaces", {
+                          count: leftover.cards,
+                          n: fmtNumber(leftover.cards),
+                          faces: leftover.faces.map((f) => f.face).join(", "),
+                        })}
                   </span>
                   <div className="flex shrink-0 gap-1.5 self-start sm:self-auto">
-                    <Button variant="ghost" size="sm" onClick={() => go(`/browse?q=${encodeURIComponent(`is:leftover type:${id}`)}`)}>View</Button>
-                    <Button variant="outline" size="sm" onClick={() => setAskPrune(leftover)}>Delete them</Button>
+                    <Button variant="ghost" size="sm" onClick={() => go(`/browse?q=${encodeURIComponent(`is:leftover type:${id}`)}`)}>{t("editor.common.view")}</Button>
+                    <Button variant="outline" size="sm" onClick={() => setAskPrune(leftover)}>{t("editor.typeEditor.deleteThem")}</Button>
                   </div>
                 </div>
               )}
-              <Field label="List title" hint="The field that names an item in Browse and search results. Automatic uses the first public markdown field. Private fields are never shown while studying.">
+              <Field label={t("editor.typeEditor.listTitleLabel")} hint={t("editor.typeEditor.listTitleHint")}>
                 <Select value={draft.titleField ?? AUTO_TITLE} onValueChange={(v) => set({ titleField: v === AUTO_TITLE ? undefined : v })}>
                   <SelectTrigger className="h-10 w-full sm:w-72"><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value={AUTO_TITLE}>Automatic</SelectItem>
+                    <SelectItem value={AUTO_TITLE}>{t("editor.typeEditor.automatic")}</SelectItem>
                     {draft.fields.filter((f) => TITLE_KINDS.has(f.kind) && f.name).map((f) => (
-                      <SelectItem key={f.name} value={f.name}>{f.label || f.name}{f.private ? " (private)" : ""}</SelectItem>
+                      <SelectItem key={f.name} value={f.name}>{f.private ? t("editor.typeEditor.fieldPrivateOption", { label: f.label || f.name }) : (f.label || f.name)}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               </Field>
-              <Field label="Scheduler" hint="Who decides when this type's cards come back, when their deck doesn't pick a scheduler: a drill for a typing test or a game. A deck that picks one, FSRS included, wins.">
+              <Field label={t("editor.typeEditor.schedulerLabel")} hint={t("editor.typeEditor.schedulerHint")}>
                 <Select value={draft.scheduler ?? DECK_SCHEDULER} onValueChange={(v) => set({ scheduler: v === DECK_SCHEDULER ? undefined : v, schedulerOptions: undefined })}>
                   <SelectTrigger className="h-10 w-full sm:w-72"><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value={DECK_SCHEDULER}>The deck's</SelectItem>
+                    <SelectItem value={DECK_SCHEDULER}>{t("editor.typeEditor.deckScheduler")}</SelectItem>
                     {schedulers.filter((x) => x.id !== "fsrs").map((x) => (
                       <SelectItem key={x.id} value={x.id}>{x.name}</SelectItem>
                     ))}
@@ -534,8 +561,8 @@ export function TypeEditor({ id }: { id: string }) {
               <label className="flex min-h-10 items-start gap-3 text-sm">
                 <Switch className="mt-0.5" checked={draft.fitScreen === true} onCheckedChange={(v) => set({ fitScreen: v || undefined })} />
                 <span>
-                  Fill the screen
-                  <span className="block text-xs text-muted-foreground">For a game: study shows the card alone, in focus mode, and tells it how tall the screen is (etude.screen) so it can scale to fit.</span>
+                  {t("editor.typeEditor.fitScreenLabel")}
+                  <span className="block text-xs text-muted-foreground">{t("editor.typeEditor.fitScreenHint")}</span>
                 </span>
               </label>
               <TemplateReference />
@@ -544,18 +571,26 @@ export function TypeEditor({ id }: { id: string }) {
             <TabsContent value="prepare" className="mt-5 flex flex-col gap-4">
               <label className="flex min-h-10 items-center gap-3 text-sm">
                 <Switch checked={draft.prepare !== undefined} onCheckedChange={(v) => set({ prepare: v ? (draft.prepare ?? PREPARE_EXAMPLE) : undefined })} />
-                Use a prepare script
+                {t("editor.typeEditor.usePrepareScript")}
               </label>
               {draft.prepare === undefined ? (
                 <p className="text-sm text-muted-foreground">
-                  Without one, fields marked hidden until answered go to the <code className="font-mono text-foreground">key</code> and every other field goes to the card as <code className="font-mono text-foreground">etude.view</code>. Add a script to shuffle options, build a different view per face, or derive values.
+                  {renderRich(t, "editor.typeEditor.prepareEmptyDesc", {}, {
+                    key: <code className="font-mono text-foreground">key</code>,
+                    view: <code className="font-mono text-foreground">etude.view</code>,
+                  })}
                 </p>
               ) : (
                 <div className="flex flex-col gap-1.5">
                   <code className="font-mono text-xs text-muted-foreground">function (fields, face, rng) {"{"}</code>
                   <CodeEditor lang="js" value={draft.prepare} onChange={(v) => set({ prepare: v })} minHeight={260} />
                   <code className="font-mono text-xs text-muted-foreground">{"}"} → {"{ view, key }"}</code>
-                  <p className="mt-1 text-xs text-muted-foreground">Runs on the server in a sandbox (no network, 500 ms). Only <code className="font-mono">view</code> reaches the card before grading; <code className="font-mono">key</code> goes to the grader and to result templates.</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {renderRich(t, "editor.typeEditor.prepareSandboxNote", {}, {
+                      view: <code className="font-mono">view</code>,
+                      key: <code className="font-mono">key</code>,
+                    })}
+                  </p>
                 </div>
               )}
             </TabsContent>
@@ -571,14 +606,14 @@ export function TypeEditor({ id }: { id: string }) {
               />
               {(grader.kind === "script" || grader.kind === "hybrid") && (
                 <div className="flex flex-col gap-1.5">
-                  <span className="text-sm font-medium">Grade script</span>
+                  <span className="text-sm font-medium">{t("editor.typeEditor.gradeScriptLabel")}</span>
                   <code className="font-mono text-xs text-muted-foreground">function (answer, view, key, fields) {"{"}</code>
                   <CodeEditor lang="js" value={grader.code ?? ""} onChange={(code) => setGrader({ code })} minHeight={200} />
                   <code className="font-mono text-xs text-muted-foreground">{"}"} → {"{ score, details?, feedback? }"}</code>
                   <p className="mt-1 text-xs text-muted-foreground">
                     {grader.kind === "hybrid"
-                      ? "Return a score to decide here, or { defer: true } (or score: null) to hand the answer to the AI grader."
-                      : "Score from 0 to 1. Try it in the preview: answer the card and press Check answer or Ctrl Enter."}
+                      ? t("editor.typeEditor.gradeHybridHint")
+                      : t("editor.typeEditor.gradeScriptHint")}
                   </p>
                 </div>
               )}
@@ -586,40 +621,40 @@ export function TypeEditor({ id }: { id: string }) {
                 <>
                   <label className="flex min-h-10 items-center gap-3 text-sm">
                     <Switch checked={!!grader.vision} onCheckedChange={(v) => setGrader({ vision: v || undefined })} />
-                    <span>Needs a vision model <span className="text-muted-foreground">(drawings, images)</span></span>
+                    <span>{renderRich(t, "editor.typeEditor.needsVision", {}, { examples: <span className="text-muted-foreground">{t("editor.typeEditor.needsVisionExamples")}</span> })}</span>
                   </label>
                 </>
               )}
               <label className="flex min-h-10 items-start gap-3 text-sm">
                 <Switch className="mt-0.5" checked={draft.showVerdict !== false} onCheckedChange={(v) => set({ showVerdict: v ? undefined : false })} />
                 <span>
-                  Show the verdict and feedback after an answer
-                  <span className="block text-xs text-muted-foreground">"Correct", "Not quite" and the grader's comments. Turn it off when the card's own result says it all, like a typing test. The score is still recorded.</span>
+                  {t("editor.typeEditor.showVerdictLabel")}
+                  <span className="block text-xs text-muted-foreground">{t("editor.typeEditor.showVerdictHint")}</span>
                 </span>
               </label>
               <Field
-                label="AI grading instructions"
-                hint="The most general layer: the item's rubric, its tags' and its deck's instructions come first and win on conflict."
+                label={t("editor.typeEditor.aiInstructionsLabel")}
+                hint={t("editor.typeEditor.aiInstructionsHint")}
               >
-                <AutoTextarea value={draft.instructions ?? ""} onChange={(v) => set({ instructions: v || undefined })} placeholder="What counts as correct for this kind of card." />
+                <AutoTextarea value={draft.instructions ?? ""} onChange={(v) => set({ instructions: v || undefined })} placeholder={t("editor.typeEditor.aiInstructionsPlaceholder")} />
               </Field>
             </TabsContent>
 
             <TabsContent value="sample" className="mt-5 flex flex-col gap-4">
               <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                <span>The preview uses these values. Nothing here is saved{sampleFrom ? `; loaded from ${sampleFrom}` : ""}.</span>
+                <span>{sampleFromText ? t("editor.typeEditor.sampleNoteFrom", { from: sampleFromText }) : t("editor.typeEditor.sampleNote")}</span>
                 <div className="flex-1" />
                 <Button variant="ghost" size="sm" className="h-9" onClick={async () => {
-                  const s = isNew && draft.id === id && readPending(id)?.def ? { fields: { ...BLANK_SAMPLE }, from: "starter sample" } : await pickSample(id, draft);
+                  const s = isNew && draft.id === id && readPending(id)?.def ? { fields: { ...BLANK_SAMPLE }, from: { kind: "starter" as const } } : await pickSample(id, draft);
                   setSample(s.fields);
                   setSampleFrom(s.from);
-                }}>Reload</Button>
-                <Button variant="ghost" size="sm" className="h-9" onClick={() => { setSample(fieldDefaults(draft)); setSampleFrom("field defaults"); }}>Use defaults</Button>
+                }}>{t("editor.typeEditor.reload")}</Button>
+                <Button variant="ghost" size="sm" className="h-9" onClick={() => { setSample(fieldDefaults(draft)); setSampleFrom({ kind: "defaults" }); }}>{t("editor.typeEditor.useDefaults")}</Button>
               </div>
               {draft.fields.length ? (
                 <FieldEditor fields={draft.fields.filter((f) => /^[A-Za-z_]\w*$/.test(f.name))} value={sample} onChange={setSample} />
               ) : (
-                <p className="text-sm text-muted-foreground">Add fields first.</p>
+                <p className="text-sm text-muted-foreground">{t("editor.typeEditor.addFieldsFirst")}</p>
               )}
             </TabsContent>
           </Tabs>
@@ -628,14 +663,14 @@ export function TypeEditor({ id }: { id: string }) {
         {/* preview */}
         <aside className={cn("min-w-0 px-4 pb-6 pt-4 sm:px-6 lg:sticky lg:top-0 lg:block lg:max-h-dvh lg:self-start lg:overflow-y-auto lg:px-0 lg:pt-6", view === "preview" ? "block" : "hidden")}>
           <div className="mb-3 flex items-baseline gap-2">
-            <h2 className="text-sm font-medium">Live preview</h2>
-            <span className="text-xs text-muted-foreground">{dirty ? "unsaved draft" : "saved version"}</span>
+            <h2 className="text-sm font-medium">{t("editor.typeEditor.livePreview")}</h2>
+            <span className="text-xs text-muted-foreground">{dirty ? t("editor.typeEditor.unsavedDraft") : t("editor.typeEditor.savedVersion")}</span>
           </div>
           {(fatal.length > 0 || cardError || warnings.length > 0) && (
             <div className="mb-3 flex flex-col gap-2">
-              {fatal.length > 0 && <Problem tone="error" title="The preview can't run" lines={fatal} />}
-              {cardError && <Problem tone="error" title="card.js threw an error" lines={[cardError]} />}
-              {warnings.length > 0 && <Problem tone="warn" title="Sample data doesn't fit the fields" lines={warnings} />}
+              {fatal.length > 0 && <Problem tone="error" title={t("editor.typeEditor.previewCantRun")} lines={fatal} />}
+              {cardError && <Problem tone="error" title={t("editor.typeEditor.cardJsError")} lines={[cardError]} />}
+              {warnings.length > 0 && <Problem tone="warn" title={t("editor.typeEditor.sampleMismatch")} lines={warnings} />}
             </div>
           )}
           <div ref={previewPane}>
@@ -662,11 +697,11 @@ export function TypeEditor({ id }: { id: string }) {
           dirty ? "opacity-100" : "pointer-events-none opacity-0",
         )}
       >
-        <span className="text-sm text-muted-foreground">{isNew ? "Not created yet" : "Unsaved changes"}</span>
+        <span className="text-sm text-muted-foreground">{isNew ? t("editor.typeEditor.notCreatedYet") : t("editor.common.unsavedChanges")}</span>
         <div className="flex-1" />
-        {!isNew && <Button variant="ghost" size="sm" className="h-9" onClick={() => { setDraft(saved); setSaveErrors([]); }}>Discard</Button>}
+        {!isNew && <Button variant="ghost" size="sm" className="h-9" onClick={() => { setDraft(saved); setSaveErrors([]); }}>{t("editor.common.discard")}</Button>}
         <Button size="sm" className="h-9 gap-1.5" onClick={save} disabled={saving}>
-          {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}{isNew ? "Create type" : "Save"}
+          {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}{isNew ? t("editor.typeEditor.createType") : t("editor.common.save")}
           <kbd className="hidden text-[10px] opacity-60 sm:inline">Ctrl S</kbd>
         </Button>
       </div>
@@ -676,14 +711,16 @@ export function TypeEditor({ id }: { id: string }) {
       <AlertDialog open={confirmBuiltin} onOpenChange={setConfirmBuiltin}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Make {saved?.name} your own?</AlertDialogTitle>
+            <AlertDialogTitle>{t("editor.typeEditor.confirmBuiltinTitle", { name: savedDisplayName })}</AlertDialogTitle>
             <AlertDialogDescription>
-              Saving replaces the built-in version for every item that uses it{items ? ` (${items} item${items === 1 ? "" : "s"})` : ""}. Later Etude updates won't change your version. You can reset to the shipped version at any time.
+              {items
+                ? t("editor.typeEditor.confirmBuiltinDescItems", { count: items, n: fmtNumber(items) })
+                : t("editor.typeEditor.confirmBuiltinDesc")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={doSave}>Save my version</AlertDialogAction>
+            <AlertDialogCancel>{t("editor.common.cancel")}</AlertDialogCancel>
+            <AlertDialogAction onClick={doSave}>{t("editor.typeEditor.saveMyVersion")}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -691,16 +728,19 @@ export function TypeEditor({ id }: { id: string }) {
       <AlertDialog open={!!askPrune} onOpenChange={(open) => !open && setAskPrune(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete {cardCount(askPrune?.cards ?? 0)} this type no longer makes?</AlertDialogTitle>
+            <AlertDialogTitle>{t("editor.typeEditor.pruneTitle", { count: askPrune?.cards ?? 0, n: fmtNumber(askPrune?.cards ?? 0) })}</AlertDialogTitle>
             <AlertDialogDescription>
-              {askPrune?.cards === 1
-                ? `It's on a face you removed, or that the faces script no longer returns for its item. ${askPrune.reviews ? `Its ${askPrune.reviews.toLocaleString()} review${askPrune.reviews === 1 ? "" : "s"} of history go with it.` : "It has no review history."} Kept, it still comes up in study unless suspended, and Settings → Clean up can delete it later.`
-                : `They're on faces you removed, or that the faces script no longer returns for their items. ${askPrune?.reviews ? `Their ${askPrune.reviews.toLocaleString()} review${askPrune.reviews === 1 ? "" : "s"} of history go with them.` : "None of them has review history."} Kept, they still come up in study unless suspended, and Settings → Clean up can delete them later.`}
+              {askPrune?.reviews
+                ? t("editor.typeEditor.pruneDescReviews", {
+                    count: askPrune.cards,
+                    reviews: t("editor.common.reviewCount", { count: askPrune.reviews, n: fmtNumber(askPrune.reviews) }),
+                  })
+                : t("editor.typeEditor.pruneDescNoReviews", { count: askPrune?.cards ?? 0 })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{askPrune?.cards === 1 ? "Keep it" : "Keep them"}</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={prune}>Delete {cardCount(askPrune?.cards ?? 0)}</AlertDialogAction>
+            <AlertDialogCancel>{t("editor.typeEditor.keepCards", { count: askPrune?.cards ?? 0 })}</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={prune}>{t("editor.typeEditor.deleteCardsAction", { count: askPrune?.cards ?? 0, n: fmtNumber(askPrune?.cards ?? 0) })}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -708,12 +748,12 @@ export function TypeEditor({ id }: { id: string }) {
       <AlertDialog open={confirmReset} onOpenChange={setConfirmReset}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Reset {saved?.name} to the shipped version?</AlertDialogTitle>
-            <AlertDialogDescription>Your changes to the template, fields and scripts are replaced by the built-in version. Items and their review history aren't touched.</AlertDialogDescription>
+            <AlertDialogTitle>{t("editor.typeEditor.confirmResetTitle", { name: savedDisplayName })}</AlertDialogTitle>
+            <AlertDialogDescription>{t("editor.typeEditor.confirmResetDesc")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={reset}>Reset</AlertDialogAction>
+            <AlertDialogCancel>{t("editor.common.cancel")}</AlertDialogCancel>
+            <AlertDialogAction onClick={reset}>{t("editor.common.reset")}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -721,26 +761,62 @@ export function TypeEditor({ id }: { id: string }) {
       <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{usage?.items ? `Delete ${saved?.name} and its ${count(usage.items, "item")}?` : `Delete ${saved?.name}?`}</AlertDialogTitle>
+            <AlertDialogTitle>
+              {usage?.items
+                ? t("editor.typeEditor.deleteWithItemsTitle", { name: savedDisplayName, count: usage.items, n: fmtNumber(usage.items) })
+                : t("editor.typeEditor.deleteTitle", { name: savedDisplayName })}
+            </AlertDialogTitle>
             <AlertDialogDescription>
               {usage?.items
-                ? `${count(usage.items, "item")} ${usage.items === 1 ? "uses" : "use"} this type${usage.archived === usage.items ? (usage.items === 1 ? " (archived)" : " (all archived)") : usage.archived ? ` (${usage.archived} archived)` : ""}, with ${count(usage.cards, "card")} and ${count(usage.reviews, "review")} of history. Deleting the type deletes ${usage.items === 1 ? "it" : "them"} too, and that can't be undone. Export the type first if you might want it back.`
-                : "No items use this type. Export it first if you might want it back."}
+                ? usage.archived === usage.items
+                  ? t("editor.typeEditor.deleteDescAllArchived", {
+                      count: usage.items,
+                      n: fmtNumber(usage.items),
+                      cards: t("editor.common.cardCount", { count: usage.cards, n: fmtNumber(usage.cards) }),
+                      reviews: t("editor.common.reviewCount", { count: usage.reviews, n: fmtNumber(usage.reviews) }),
+                    })
+                  : usage.archived
+                    ? t("editor.typeEditor.deleteDescSomeArchived", {
+                        count: usage.items,
+                        n: fmtNumber(usage.items),
+                        archived: fmtNumber(usage.archived),
+                        cards: t("editor.common.cardCount", { count: usage.cards, n: fmtNumber(usage.cards) }),
+                        reviews: t("editor.common.reviewCount", { count: usage.reviews, n: fmtNumber(usage.reviews) }),
+                      })
+                    : t("editor.typeEditor.deleteDescActive", {
+                        count: usage.items,
+                        n: fmtNumber(usage.items),
+                        cards: t("editor.common.cardCount", { count: usage.cards, n: fmtNumber(usage.cards) }),
+                        reviews: t("editor.common.reviewCount", { count: usage.reviews, n: fmtNumber(usage.reviews) }),
+                      })
+                : t("editor.typeEditor.deleteDescEmpty")}
             </AlertDialogDescription>
             {!!usage?.items && (
               <div className="flex flex-wrap gap-2 pt-1">
                 {usage.items > usage.archived && (
-                  <Button variant="outline" size="sm" onClick={() => viewItems(`type:${id}`)}>{usage.archived ? `View ${count(usage.items - usage.archived, "active item")}` : "View them"}</Button>
+                  <Button variant="outline" size="sm" onClick={() => viewItems(`type:${id}`)}>
+                    {usage.archived
+                      ? t("editor.typeEditor.viewActiveItems", { count: usage.items - usage.archived, n: fmtNumber(usage.items - usage.archived) })
+                      : t("editor.typeEditor.viewThem")}
+                  </Button>
                 )}
                 {usage.archived > 0 && (
-                  <Button variant="outline" size="sm" onClick={() => viewItems(`type:${id} is:archived`)}>{usage.items > usage.archived ? `View ${usage.archived.toLocaleString()} archived` : "View them"}</Button>
+                  <Button variant="outline" size="sm" onClick={() => viewItems(`type:${id} is:archived`)}>
+                    {usage.items > usage.archived
+                      ? t("editor.typeEditor.viewArchived", { n: fmtNumber(usage.archived) })
+                      : t("editor.typeEditor.viewThem")}
+                  </Button>
                 )}
               </div>
             )}
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={del}>{usage?.items ? `Delete type and ${count(usage.items, "item")}` : "Delete"}</AlertDialogAction>
+            <AlertDialogCancel>{t("editor.common.cancel")}</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={del}>
+              {usage?.items
+                ? t("editor.typeEditor.deleteTypeAndItems", { count: usage.items, n: fmtNumber(usage.items) })
+                : t("editor.common.delete")}
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -748,12 +824,12 @@ export function TypeEditor({ id }: { id: string }) {
       <AlertDialog open={!!leaveTo} onOpenChange={(open) => !open && setLeaveTo(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Leave without saving?</AlertDialogTitle>
-            <AlertDialogDescription>{isNew ? "This type hasn't been created yet." : "Your changes to this type will be lost."}</AlertDialogDescription>
+            <AlertDialogTitle>{t("editor.typeEditor.leaveTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>{isNew ? t("editor.typeEditor.leaveDescNew") : t("editor.typeEditor.leaveDescExisting")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Keep editing</AlertDialogCancel>
-            <AlertDialogAction onClick={() => { if (isNew) clearPending(id); navigate(leaveTo ?? home); }}>Leave</AlertDialogAction>
+            <AlertDialogCancel>{t("editor.typeEditor.keepEditing")}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { if (isNew) clearPending(id); navigate(leaveTo ?? home); }}>{t("editor.typeEditor.leaveButton")}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -772,17 +848,19 @@ function fits(kind: string, v: unknown): boolean {
 }
 
 export function Kind({ summary }: { summary: TypeSummary | null }) {
+  const { t } = useI18n();
   if (!summary) return null;
-  if (summary.edited) return <Badge variant="outline" className="border-highlight/40 font-normal text-highlight">edited built-in</Badge>;
-  if (summary.shipped) return <Badge variant="outline" className="font-normal text-muted-foreground">built-in</Badge>;
-  return <Badge variant="outline" className="font-normal text-muted-foreground">custom</Badge>;
+  if (summary.edited) return <Badge variant="outline" className="border-highlight/40 font-normal text-highlight">{t("editor.typeEditor.kind.editedBuiltin")}</Badge>;
+  if (summary.shipped) return <Badge variant="outline" className="font-normal text-muted-foreground">{t("editor.typeEditor.kind.builtin")}</Badge>;
+  return <Badge variant="outline" className="font-normal text-muted-foreground">{t("editor.typeEditor.kind.custom")}</Badge>;
 }
 
 /** The type's asset files. Read-only: they come from packs, the market and `etude type import`. */
 function AssetList({ files }: { files: { name: string; size: number }[] }) {
+  const { t } = useI18n();
   return (
     <div className="flex flex-col gap-2">
-      <div className="text-sm font-medium">Assets</div>
+      <div className="text-sm font-medium">{t("editor.typeEditor.assetsHeading")}</div>
       <ul className="divide-y rounded-lg border text-sm">
         {files.map((f) => (
           <li key={f.name} className="flex items-center justify-between gap-3 px-3 py-2">
@@ -791,15 +869,19 @@ function AssetList({ files }: { files: { name: string; size: number }[] }) {
           </li>
         ))}
       </ul>
-      <p className="text-xs text-muted-foreground">Cards load these with <code className="font-mono">etude.asset(name)</code>. They're kept when you save here; change them with <code className="font-mono">etude type import</code>.</p>
+      <p className="text-xs text-muted-foreground">
+        {renderRich(t, "editor.typeEditor.assetsNote", {}, {
+          assetCall: <code className="font-mono">etude.asset(name)</code>,
+          cliCmd: <code className="font-mono">etude type import</code>,
+        })}
+      </p>
     </div>
   );
 }
 
-const cardCount = (n: number) => `${n.toLocaleString()} card${n === 1 ? "" : "s"}`;
-
 // What the type's cards saved for themselves with etude.setPref (a game's chosen character, a sound switch).
 function SavedPrefs({ typeId }: { typeId: string }) {
+  const { t } = useI18n();
   const [prefs, setPrefs] = useState<Record<string, unknown> | null>(null);
   useEffect(() => {
     api.typePrefs(typeId).then(setPrefs).catch(() => setPrefs(null));
@@ -810,7 +892,7 @@ function SavedPrefs({ typeId }: { typeId: string }) {
     forgetTypePrefs(typeId);
   };
   return (
-    <Field label="Saved by its cards" hint="Settings the cards keep for themselves, shared by every card of this type and synced with your collection.">
+    <Field label={t("editor.typeEditor.savedPrefsLabel")} hint={t("editor.typeEditor.savedPrefsHint")}>
       <div className="flex flex-wrap items-start gap-3">
         <dl className="grid min-w-0 grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
           {Object.entries(prefs).map(([k, v]) => (
@@ -820,16 +902,16 @@ function SavedPrefs({ typeId }: { typeId: string }) {
             </Fragment>
           ))}
         </dl>
-        <Button variant="outline" size="sm" onClick={reset}>Reset</Button>
+        <Button variant="outline" size="sm" onClick={reset}>{t("editor.common.reset")}</Button>
       </div>
     </Field>
   );
 }
 
 function formatBytes(n: number) {
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
-  return `${(n / 1024 / 1024).toFixed(1)} MB`;
+  if (n < 1024) return `${fmtNumber(n)} B`;
+  if (n < 1024 * 1024) return `${fmtNumber(n / 1024, { maximumFractionDigits: 1 })} KB`;
+  return `${fmtNumber(n / 1024 / 1024, { maximumFractionDigits: 1 })} MB`;
 }
 
 const AUTO_TITLE = "__auto__";
@@ -858,6 +940,7 @@ function Problem({ tone, title, lines }: { tone: "error" | "warn"; title: string
 }
 
 function TemplateTabs({ draft, set }: { draft: CardType; set(p: Partial<CardType>): void }) {
+  const { t: translate } = useI18n();
   const [lang, setLang] = useState<"html" | "css" | "js">("html");
   const t = draft.template;
   const sizes = { html: t.html.length, css: (t.css ?? "").length, js: (t.js ?? "").length };
@@ -867,42 +950,38 @@ function TemplateTabs({ draft, set }: { draft: CardType; set(p: Partial<CardType
         {(["html", "css", "js"] as const).map((l) => (
           <ToggleGroupItem key={l} value={l} className="h-9 gap-1.5 px-4 text-xs">
             {l === "html" ? "HTML" : l === "css" ? "CSS" : "JS"}
-            {!sizes[l] && <span className="text-muted-foreground">empty</span>}
+            {!sizes[l] && <span className="text-muted-foreground">{translate("editor.typeEditor.emptyCode")}</span>}
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
       {lang === "html" && <CodeEditor key="html" lang="html" value={t.html} onChange={(html) => set({ template: { ...t, html } })} minHeight={300} />}
-      {lang === "css" && <CodeEditor key="css" lang="css" value={t.css ?? ""} onChange={(css) => set({ template: { ...t, css } })} minHeight={300} placeholder="/* Styles scoped to this card's frame */" />}
-      {lang === "js" && <CodeEditor key="js" lang="js" value={t.js ?? ""} onChange={(js) => set({ template: { ...t, js } })} minHeight={300} placeholder="// Runs in the card frame with `etude` in scope" />}
+      {lang === "css" && <CodeEditor key="css" lang="css" value={t.css ?? ""} onChange={(css) => set({ template: { ...t, css } })} minHeight={300} placeholder={translate("editor.typeEditor.cssPlaceholder")} />}
+      {lang === "js" && <CodeEditor key="js" lang="js" value={t.js ?? ""} onChange={(js) => set({ template: { ...t, js } })} minHeight={300} placeholder={translate("editor.typeEditor.jsPlaceholder")} />}
       <p className="text-xs text-muted-foreground">
-        {lang === "html" && "Rendered with the card's view. Put what appears only after grading inside <template data-on=\"result\">."}
-        {lang === "css" && "Applies only inside this card's frame. Theme variables and the classes from card.css are available."}
-        {lang === "js" && "The body of an async function that receives etude. Read the answer with etude.getAnswer, react to grading with etude.onResult."}
+        {lang === "html" && translate("editor.typeEditor.htmlHint")}
+        {lang === "css" && translate("editor.typeEditor.cssHint")}
+        {lang === "js" && translate("editor.typeEditor.jsHint")}
       </p>
     </div>
   );
 }
 
-const GRADERS: { kind: CardType["grader"]["kind"]; title: string; text: string }[] = [
-  { kind: "self", title: "Self-rated", text: "Reveal the answer, the learner rates their recall." },
-  { kind: "script", title: "Script", text: "A sandboxed function scores the answer instantly." },
-  { kind: "ai", title: "AI", text: "A decision model gives the verdict, a language model writes feedback." },
-  { kind: "hybrid", title: "Hybrid", text: "The script decides when it can and defers the rest to AI." },
-];
+const GRADERS: CardType["grader"]["kind"][] = ["self", "script", "ai", "hybrid"];
 
 function GraderPicker({ kind, onChange }: { kind: string; onChange(k: CardType["grader"]["kind"]): void }) {
+  const { t } = useI18n();
   return (
-    <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Grader">
+    <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label={t("editor.typeEditor.tab.grader")}>
       {GRADERS.map((g) => (
         <button
-          key={g.kind}
+          key={g}
           role="radio"
-          aria-checked={kind === g.kind}
-          onClick={() => onChange(g.kind)}
-          className={cn("flex min-h-16 flex-col gap-0.5 rounded-lg border px-3 py-2.5 text-left transition-colors hover:bg-accent/40", kind === g.kind && "border-foreground/70 bg-accent/50")}
+          aria-checked={kind === g}
+          onClick={() => onChange(g)}
+          className={cn("flex min-h-16 flex-col gap-0.5 rounded-lg border px-3 py-2.5 text-left transition-colors hover:bg-accent/40", kind === g && "border-foreground/70 bg-accent/50")}
         >
-          <span className="text-sm font-medium">{g.title}</span>
-          <span className="text-xs text-muted-foreground">{g.text}</span>
+          <span className="text-sm font-medium">{t(`editor.grader.${g}.title`)}</span>
+          <span className="text-xs text-muted-foreground">{t(`editor.grader.${g}.text`)}</span>
         </button>
       ))}
     </div>
@@ -910,6 +989,7 @@ function GraderPicker({ kind, onChange }: { kind: string; onChange(k: CardType["
 }
 
 function FacesEditor({ faces, onChange }: { faces?: string[]; onChange(f: string[] | undefined): void }) {
+  const { t } = useI18n();
   const [text, setText] = useState("");
   const list = faces ?? [];
   const valid = /^[\w-]+$/.test(text.trim());
@@ -922,16 +1002,16 @@ function FacesEditor({ faces, onChange }: { faces?: string[]; onChange(f: string
   const effective = list.length ? list : ["main"];
   return (
     <div className="flex flex-col gap-1.5">
-      <span className="text-sm font-medium">Faces</span>
+      <span className="text-sm font-medium">{t("editor.typeEditor.facesLabel")}</span>
       <p className="text-xs text-muted-foreground">
-        Each face is its own scheduled card from the same item, like forward and reverse. Prepare receives the face name. Without faces, every item makes one card called <code className="font-mono">main</code>.
+        {renderRich(t, "editor.typeEditor.facesDesc", {}, { main: <code className="font-mono">main</code> })}
       </p>
       <div className="flex flex-wrap items-center gap-1.5">
         {effective.map((f) => (
           <span key={f} className={cn("flex h-8 items-center gap-1 rounded-md border px-2.5 font-mono text-xs", !list.length && "border-dashed text-muted-foreground")}>
             {f}
             {list.length > 0 && (
-              <button className="-mr-1 flex size-6 items-center justify-center text-muted-foreground hover:text-foreground" onClick={() => onChange(list.length > 1 ? list.filter((x) => x !== f) : undefined)} aria-label={`Remove face ${f}`}>
+              <button className="-mr-1 flex size-6 items-center justify-center text-muted-foreground hover:text-foreground" onClick={() => onChange(list.length > 1 ? list.filter((x) => x !== f) : undefined)} aria-label={t("editor.typeEditor.removeFaceAria", { face: f })}>
                 <X className="size-3.5" />
               </button>
             )}
@@ -948,12 +1028,12 @@ function FacesEditor({ faces, onChange }: { faces?: string[]; onChange(f: string
               add();
             }
           }}
-          placeholder={list.length ? "Another face" : "e.g. forward"}
+          placeholder={list.length ? t("editor.typeEditor.anotherFacePlaceholder") : t("editor.typeEditor.firstFacePlaceholder")}
           className="h-9 max-w-56 font-mono text-[13px]"
         />
-        <Button variant="outline" size="sm" className="h-9 gap-1.5" disabled={!valid || list.includes(text.trim())} onClick={add}><Plus className="size-4" />Add face</Button>
+        <Button variant="outline" size="sm" className="h-9 gap-1.5" disabled={!valid || list.includes(text.trim())} onClick={add}><Plus className="size-4" />{t("editor.typeEditor.addFace")}</Button>
       </div>
-      {list.length === 1 && <p className="text-xs text-muted-foreground">With one face, items still make one card; add a second to schedule both directions.</p>}
+      {list.length === 1 && <p className="text-xs text-muted-foreground">{t("editor.typeEditor.oneFaceHint")}</p>}
     </div>
   );
 }

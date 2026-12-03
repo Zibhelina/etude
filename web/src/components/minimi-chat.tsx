@@ -9,16 +9,18 @@ import { Composer, LiveView, MessageView, YouContext, askName, openAiSettings, u
 import { useFunMode } from "@/lib/fun";
 import { MINIMI_PROFILE_ID } from "@/lib/agent-profiles";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n";
+import { agentProfileNote } from "@/lib/agent-profile-note";
 
 const GAP = 18;
 const EDGE = 8;
 /** Room above the balloons for the round buttons. */
 const CTRL = 40;
 
-const CHIPS: { label: string; file?: boolean }[] = [
-  { label: "What should I review today?" },
-  { label: "Make a deck from a file", file: true },
-  { label: "Explain my hardest card" },
+const CHIP_KEYS: { key: string; file?: boolean }[] = [
+  { key: "agent.minimiChat.chip.reviewToday" },
+  { key: "agent.empty.idea.makeDeckFromFile", file: true },
+  { key: "agent.minimiChat.chip.hardestCard" },
 ];
 
 /** Puts the card beside Minimi (on whichever side has room) and keeps it there while he moves or it grows. */
@@ -71,6 +73,7 @@ function IconButton({ label, tip, onClick, disabled, children }: { label: string
 }
 
 export function MinimiChat({ onClose, onExpand, onChanged, onProfile }: { onClose(): void; onExpand(): void; onChanged(final: boolean): void; onProfile?(id: string | null): void }) {
+  const { t } = useI18n();
   const chat = useAgentChat({ onClose, onChanged, takeAsk: false });
   // The corner shows whoever this chat is with, while it's open (App.tsx).
   useEffect(() => onProfile?.(chat.profile.id), [chat.profile.id]);
@@ -85,7 +88,7 @@ export function MinimiChat({ onClose, onExpand, onChanged, onProfile }: { onClos
     <div
       ref={card}
       role="dialog"
-      aria-label={`Ask ${askName(profile, fun)}`}
+      aria-label={t("agent.askName", { name: askName(profile, fun) })}
       data-minimi-chat
       className={cn("mchat fixed z-40 flex w-[360px] max-w-[calc(100vw-16px)] flex-col text-foreground", place ? "visible" : "invisible", place && (place.flip ? "is-flip" : "is-right"))}
       style={{ left: place?.left ?? 0, top: place?.top ?? 0, maxHeight: `min(520px, calc(100dvh - ${CTRL + EDGE}px))` }}
@@ -100,14 +103,14 @@ export function MinimiChat({ onClose, onExpand, onChanged, onProfile }: { onClos
       <div className="mchat-veil" aria-hidden style={{ backdropFilter: "blur(16px) saturate(0.8)" }} />
       <div className="mchat-ctl absolute -top-9 right-0 flex gap-0.5">
         {!empty && (
-          <IconButton label="New chat" disabled={busy || !conv} onClick={() => openConv(null)}>
+          <IconButton label={t("agent.newChat")} disabled={busy || !conv} onClick={() => openConv(null)}>
             <SquarePen />
           </IconButton>
         )}
-        <IconButton label="Open in the side panel" onClick={onExpand}>
+        <IconButton label={t("agent.minimiChat.openInSidePanel")} onClick={onExpand}>
           <Maximize2 />
         </IconButton>
-        <IconButton label="Close" tip={<>Close <span className="opacity-60">Esc</span></>} onClick={onClose}>
+        <IconButton label={t("agent.close")} tip={<>{t("agent.close")} <span className="opacity-60">Esc</span></>} onClick={onClose}>
           <X />
         </IconButton>
       </div>
@@ -125,18 +128,18 @@ export function MinimiChat({ onClose, onExpand, onChanged, onProfile }: { onClos
           {notConfigured ? (
             <div className="flex flex-col items-start gap-2.5">
               <div className="text-[14.5px] leading-[1.42]">
-                Hm. I need a brain first. Connect a model in Settings → AI and I'm all yours.
+                {t("agent.minimiChat.noBrain")}
               </div>
               <button type="button" onClick={openAiSettings} className="mchat-chip self-end">
-                Settings → AI
+                {t("agent.settingsAi")}
               </button>
             </div>
           ) : empty ? (
             // Only Minimi greets and offers suggestions; another agent's mini chat starts as just the box.
             !profile.available ? (
-              <div className="self-start text-[14.5px] leading-[1.42]">{`${profile.note}. Pick someone else above, or open Etude on that computer.`}</div>
+              <div className="self-start text-[14.5px] leading-[1.42]">{t("agent.profileUnavailable", { note: agentProfileNote(profile.note, t) })}</div>
             ) : minimi ? (
-              <div className="self-start text-[14.5px] leading-[1.42]">Hm? What do you want: a card explained, new cards made, or a quick quiz on what's due?</div>
+              <div className="self-start text-[14.5px] leading-[1.42]">{t("agent.minimiChat.greeting")}</div>
             ) : null
           ) : (
             <RichContext.Provider value={{ conv: conv?.id ?? "", send: suggest }}>
@@ -158,11 +161,14 @@ export function MinimiChat({ onClose, onExpand, onChanged, onProfile }: { onClos
 
       {empty && !notConfigured && minimi && (
         <div className="flex shrink-0 flex-wrap justify-end gap-1.5 pt-2.5">
-          {CHIPS.map((c) => (
-            <button key={c.label} type="button" className="mchat-chip" onClick={() => (c.file ? fileInput.current?.click() : suggest(c.label))}>
-              {c.label}
-            </button>
-          ))}
+          {CHIP_KEYS.map((c) => {
+            const label = t(c.key);
+            return (
+              <button key={c.key} type="button" className="mchat-chip" onClick={() => (c.file ? fileInput.current?.click() : suggest(label))}>
+                {label}
+              </button>
+            );
+          })}
         </div>
       )}
 

@@ -9,6 +9,7 @@ import { THEME_EVENT, currentTheme } from "@/lib/theme";
 import { SEARCH_ENGINES, addressOf, type SearchEngine } from "@/lib/web-address";
 export { SEARCH_ENGINES, type SearchEngine };
 import { cn } from "@/lib/utils";
+import { t, useI18n } from "@/lib/i18n";
 import { windowStore } from "@/lib/window-store";
 
 export const WEB_PREFIX = "www:";
@@ -117,7 +118,7 @@ export const useWebTab = (id: string) => useWebTabs()[id];
 
 /** A web tab's name in its tab: the page's title, else its site. */
 export function webTitle(m: WebMeta | undefined): string {
-  if (!m?.url) return "New web tab";
+  if (!m?.url) return t("notes.web.newTab");
   if (m.title.trim()) return m.title.trim();
   try {
     return new URL(m.url).hostname.replace(/^www\./, "");
@@ -289,6 +290,7 @@ function WebFrame({ id, host }: { id: string; host: HTMLDivElement }) {
 
 /** A web tab in its pane: the bar (back, forward, reload, the address, open in the browser) and the box the page sits over. */
 export function WebPage({ id, top, zoom = 1, onFocus }: { id: string; top: React.ReactNode; zoom?: number; onFocus(): void }) {
+  const { t } = useI18n();
   const meta = useWebTab(id);
   // The pane's zoom is the page's own (Chromium's), so the page lays itself out at that size.
   useEffect(() => {
@@ -329,13 +331,13 @@ export function WebPage({ id, top, zoom = 1, onFocus }: { id: string; top: React
     <div className="note-canvas-page note-web-page">
       {top}
       <div className="note-web-bar">
-        <button type="button" className="note-web-btn" aria-label="Back" title="Back" disabled={!meta?.back} onClick={() => v()?.goBack()}>
+        <button type="button" className="note-web-btn" aria-label={t("notes.web.back")} title={t("notes.web.back")} disabled={!meta?.back} onClick={() => v()?.goBack()}>
           <ArrowLeft className="size-4" />
         </button>
-        <button type="button" className="note-web-btn" aria-label="Forward" title="Forward" disabled={!meta?.forward} onClick={() => v()?.goForward()}>
+        <button type="button" className="note-web-btn" aria-label={t("notes.web.forward")} title={t("notes.web.forward")} disabled={!meta?.forward} onClick={() => v()?.goForward()}>
           <ArrowRight className="size-4" />
         </button>
-        <button type="button" className="note-web-btn" aria-label={meta?.loading ? "Stop" : "Reload"} title={meta?.loading ? "Stop" : "Reload"} disabled={!meta?.url} onClick={() => (meta?.loading ? v()?.stop() : v()?.reload())}>
+        <button type="button" className="note-web-btn" aria-label={meta?.loading ? t("notes.web.stop") : t("notes.web.reload")} title={meta?.loading ? t("notes.web.stop") : t("notes.web.reload")} disabled={!meta?.url} onClick={() => (meta?.loading ? v()?.stop() : v()?.reload())}>
           {meta?.loading ? <X className="size-4" /> : <RotateCw className="size-3.5" />}
         </button>
         <input
@@ -343,8 +345,8 @@ export function WebPage({ id, top, zoom = 1, onFocus }: { id: string; top: React
           className="note-web-address"
           value={shownUrl}
           spellCheck={false}
-          placeholder="Search or type a web address"
-          aria-label="Address"
+          placeholder={t("notes.web.addressPlaceholder")}
+          aria-label={t("notes.web.addressAria")}
           onChange={(e) => setTyped(e.target.value)}
           onFocus={(e) => e.currentTarget.select()}
           onBlur={() => setTyped(null)}
@@ -353,12 +355,12 @@ export function WebPage({ id, top, zoom = 1, onFocus }: { id: string; top: React
             else if (e.key === "Escape") (setTyped(null), e.currentTarget.blur());
           }}
         />
-        <button type="button" className="note-web-btn" aria-label="Open in your browser" title="Open in your browser" disabled={!meta?.url} onClick={() => meta?.url && void webBridge()?.outside(meta.url)}>
+        <button type="button" className="note-web-btn" aria-label={t("notes.web.openInBrowser")} title={t("notes.web.openInBrowser")} disabled={!meta?.url} onClick={() => meta?.url && void webBridge()?.outside(meta.url)}>
           <ArrowUpRight className="size-4" />
         </button>
       </div>
       <div ref={box} className={cn("note-web-box", !meta?.url && "is-blank")} onPointerDown={() => onFocus()}>
-        {!meta?.url && <p className="note-web-hint">Type an address, or words to search with {SEARCH_ENGINES[searchEngine()].name}.</p>}
+        {!meta?.url && <p className="note-web-hint">{t("notes.web.blankHint", { engine: SEARCH_ENGINES[searchEngine()].name })}</p>}
       </div>
     </div>
   );

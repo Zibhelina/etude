@@ -6,18 +6,24 @@ export const DEFAULT_BUYER_COUNTRIES = ["CA", "US"];
 
 const WITH_THE = new Set(["US", "GB", "NL", "AE", "CZ", "PH", "DO", "BS", "GM"]);
 
-/** "Canada", "the United States": a country's English name, as it reads inside a sentence. */
-export function countryName(code: string): string {
+function displayLocale(locale: string): string {
+  return locale === "en-XA" ? "en" : locale;
+}
+
+/** "Canada", "the United States": a country's localized name, as it reads inside a sentence. */
+export function countryName(code: string, locale = "en"): string {
   const c = code.toUpperCase();
+  const tag = displayLocale(locale);
   let name = c;
-  try { name = new Intl.DisplayNames(["en"], { type: "region" }).of(c) ?? c; } catch {}
-  return WITH_THE.has(c) ? `the ${name}` : name;
+  try { name = new Intl.DisplayNames([tag], { type: "region" }).of(c) ?? c; } catch {}
+  return tag.toLowerCase().startsWith("en") && WITH_THE.has(c) ? `the ${name}` : name;
 }
 
 /** "Canada and the United States", or with `or` "Canada or the United States" (one address is in one country). */
-export function countryList(codes: string[], join: "and" | "or" = "and"): string {
-  const names = codes.map(countryName);
-  try { return new Intl.ListFormat("en", { style: "long", type: join === "or" ? "disjunction" : "conjunction" }).format(names); } catch { return names.join(", "); }
+export function countryList(codes: string[], join: "and" | "or" = "and", locale = "en"): string {
+  const tag = displayLocale(locale);
+  const names = codes.map((c) => countryName(c, tag));
+  try { return new Intl.ListFormat(tag, { style: "long", type: join === "or" ? "disjunction" : "conjunction" }).format(names); } catch { return names.join(", "); }
 }
 
 /** The countries a paid deck is sold to, or null when it's sold everywhere (decks Etude sells itself). */

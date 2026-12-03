@@ -6,6 +6,7 @@ import { PluginKey } from "@tiptap/pm/state";
 import { createRoot, type Root } from "react-dom/client";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
+import { t as tr, useI18n } from "@/lib/i18n";
 import { slashThumb } from "./slash-thumbs";
 import { turnBlock } from "./note-list-turn";
 import { turnLineToToggle } from "./note-toggle";
@@ -34,6 +35,9 @@ export interface SlashItem {
   id: string;
   title: string;
   hint: string;
+  titleKey: string;
+  titleParams?: Record<string, number>;
+  hintKey: string;
   glyph: string;
   keys: string[];
   shortcut?: string;
@@ -41,28 +45,28 @@ export interface SlashItem {
 }
 
 export const SLASH_ITEMS: SlashItem[] = [
-  { id: "text", title: "Text", hint: "Plain paragraph", glyph: "¶", keys: ["paragraph", "p"], run: (e, r) => turnBlock(e, "text", (c) => c.setParagraph(), r) },
-  { id: "h1", title: "Heading 1", hint: "Big section title", glyph: "H1", keys: ["title", "#"], shortcut: "#", run: (e, r) => turnBlock(e, "text", (c) => c.setHeading({ level: 1 }), r, (c) => c.setHeading({ level: 1 })) },
-  { id: "h2", title: "Heading 2", hint: "Medium title", glyph: "H2", keys: ["subtitle", "##"], shortcut: "##", run: (e, r) => turnBlock(e, "text", (c) => c.setHeading({ level: 2 }), r, (c) => c.setHeading({ level: 2 })) },
-  { id: "h3", title: "Heading 3", hint: "Small title", glyph: "H3", keys: ["###"], shortcut: "###", run: (e, r) => turnBlock(e, "text", (c) => c.setHeading({ level: 3 }), r, (c) => c.setHeading({ level: 3 })) },
-  { id: "bullet", title: "Bulleted list", hint: "A simple list", glyph: "•", keys: ["ul", "list", "-"], shortcut: "-", run: (e, r) => turnBlock(e, "bulletList", (c) => c.toggleBulletList(), r) },
-  { id: "number", title: "Numbered list", hint: "1, 2, 3", glyph: "1.", keys: ["ol", "ordered", "1."], shortcut: "1.", run: (e, r) => turnBlock(e, "orderedList", (c) => c.toggleOrderedList(), r) },
-  { id: "todo", title: "To-do list", hint: "Checkboxes", glyph: "☐", keys: ["todo", "to-do", "task", "check", "checkbox", "[]"], shortcut: "[]", run: (e, r) => turnBlock(e, "taskList", (c) => c.toggleTaskList(), r) },
-  { id: "quote", title: "Quote", hint: "Set a passage apart", glyph: "❝", keys: ["blockquote", ">"], shortcut: ">", run: (e, r) => turnBlock(e, "text", (c) => c.toggleBlockquote(), r, (c) => c.toggleBlockquote()) },
-  { id: "code", title: "Code", hint: "Code with highlighting", glyph: "</>", keys: ["codeblock", "```", "snippet"], shortcut: "```", run: (e, r) => turnBlock(e, "text", (c) => c.toggleCodeBlock(), r, (c) => c.toggleCodeBlock()) },
-  { id: "pseudocode", title: "Pseudocode", hint: "Numbered algorithm with KaTeX math", glyph: "ƒ", keys: ["pseudocode", "pseudo", "algorithm", "algo", "clrs", "```pseudo"], shortcut: "```pseudo", run: (e, r) => turnBlock(e, "text", (c) => c.setCodeBlock({ language: "pseudocode" }), r, (c) => c.setCodeBlock({ language: "pseudocode" })) },
-  { id: "create-card", title: "Create card", hint: "Write a card here and answer it in the page", glyph: "＋", keys: ["create-card", "new card", "card", "flashcard", "cloze", "question"], run: (e, r) => e.chain().focus().deleteRange(r).insertCard().run() },
-  { id: "cards", title: "Study cards", hint: "A deck or a search, studied here", glyph: "🃏", keys: ["cards", "study", "deck", "review", "flashcards", "anki"], run: (e, r) => e.chain().focus().deleteRange(r).insertCards().run() },
-  { id: "canvas", title: "Canvas", hint: "A portal to a canvas, a whiteboard to draw on", glyph: "🎨", keys: ["canvas", "draw", "drawing", "whiteboard", "excalidraw", "sketch", "diagram"], run: (e, r) => e.chain().focus().deleteRange(r).insertCanvasEmbed().run() },
-  { id: "math", title: "Equation", hint: "A LaTeX block (or $x$ inline)", glyph: "∑", keys: ["math", "latex", "katex", "formula", "$$"], shortcut: "$$", run: (e, r) => e.chain().focus().deleteRange(r).insertBlockMath().run() },
-  { id: "inlinemath", title: "Inline equation", hint: "LaTeX in the line", glyph: "x²", keys: ["inline", "math", "$"], shortcut: "$x$", run: (e, r) => e.chain().focus().deleteRange(r).insertInlineMath().run() },
-  { id: "columns2", title: "2 columns", hint: "Blocks side by side", glyph: "▥", keys: ["columns", "side", "layout", "split", "two"], run: (e, r) => e.chain().focus().deleteRange(r).insertColumns(2).run() },
-  { id: "columns3", title: "3 columns", hint: "Three blocks side by side", glyph: "⫼", keys: ["columns", "three", "layout"], run: (e, r) => e.chain().focus().deleteRange(r).insertColumns(3).run() },
-  { id: "table", title: "Table", hint: "Rows and columns", glyph: "▦", keys: ["grid", "columns"], run: (e, r) => e.chain().focus().deleteRange(r).insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
-  { id: "callout", title: "Callout", hint: "A box that stands out", glyph: "💡", keys: ["note", "tip", "warning", "info", "box"], run: (e, r) => e.chain().focus().deleteRange(r).setCallout().run() },
-  { id: "toggle", title: "Toggle", hint: "Content that folds", glyph: "▸", keys: ["details", "collapse", "fold", "accordion"], run: (e, r) => e.chain().focus().deleteRange(r).setDetails().run() },
-  ...([1, 2, 3] as const).map((level) => ({ id: `toggleh${level}`, title: `Toggle heading ${level}`, hint: "A section that folds", glyph: `▸H${level}`, keys: ["toggle", "heading", "details", "collapse", "fold", `h${level}`], shortcut: `${"#".repeat(level)} >`, run: (e: Editor, r: Range) => turnLineToToggle(e, level, r) })),
-  { id: "image", title: "Image", hint: "Upload a picture", glyph: "🖼", keys: ["picture", "photo", "img"], run: (e, r) => {
+  { id: "text", title: "Text", hint: "Plain paragraph", titleKey: "notes.editor.block.text", hintKey: "notes.editor.slash.textHint", glyph: "¶", keys: ["paragraph", "p"], run: (e, r) => turnBlock(e, "text", (c) => c.setParagraph(), r) },
+  { id: "h1", title: "Heading 1", hint: "Big section title", titleKey: "notes.editor.block.heading", titleParams: { level: 1 }, hintKey: "notes.editor.slash.h1Hint", glyph: "H1", keys: ["title", "#"], shortcut: "#", run: (e, r) => turnBlock(e, "text", (c) => c.setHeading({ level: 1 }), r, (c) => c.setHeading({ level: 1 })) },
+  { id: "h2", title: "Heading 2", hint: "Medium title", titleKey: "notes.editor.block.heading", titleParams: { level: 2 }, hintKey: "notes.editor.slash.h2Hint", glyph: "H2", keys: ["subtitle", "##"], shortcut: "##", run: (e, r) => turnBlock(e, "text", (c) => c.setHeading({ level: 2 }), r, (c) => c.setHeading({ level: 2 })) },
+  { id: "h3", title: "Heading 3", hint: "Small title", titleKey: "notes.editor.block.heading", titleParams: { level: 3 }, hintKey: "notes.editor.slash.h3Hint", glyph: "H3", keys: ["###"], shortcut: "###", run: (e, r) => turnBlock(e, "text", (c) => c.setHeading({ level: 3 }), r, (c) => c.setHeading({ level: 3 })) },
+  { id: "bullet", title: "Bulleted list", hint: "A simple list", titleKey: "notes.editor.block.bulletList", hintKey: "notes.editor.slash.bulletHint", glyph: "•", keys: ["ul", "list", "-"], shortcut: "-", run: (e, r) => turnBlock(e, "bulletList", (c) => c.toggleBulletList(), r) },
+  { id: "number", title: "Numbered list", hint: "1, 2, 3", titleKey: "notes.editor.block.orderedList", hintKey: "notes.editor.slash.numberHint", glyph: "1.", keys: ["ol", "ordered", "1."], shortcut: "1.", run: (e, r) => turnBlock(e, "orderedList", (c) => c.toggleOrderedList(), r) },
+  { id: "todo", title: "To-do list", hint: "Checkboxes", titleKey: "notes.editor.block.todoList", hintKey: "notes.editor.slash.todoHint", glyph: "☐", keys: ["todo", "to-do", "task", "check", "checkbox", "[]"], shortcut: "[]", run: (e, r) => turnBlock(e, "taskList", (c) => c.toggleTaskList(), r) },
+  { id: "quote", title: "Quote", hint: "Set a passage apart", titleKey: "notes.editor.block.quote", hintKey: "notes.editor.slash.quoteHint", glyph: "❝", keys: ["blockquote", ">"], shortcut: ">", run: (e, r) => turnBlock(e, "text", (c) => c.toggleBlockquote(), r, (c) => c.toggleBlockquote()) },
+  { id: "code", title: "Code", hint: "Code with highlighting", titleKey: "notes.editor.block.code", hintKey: "notes.editor.slash.codeHint", glyph: "</>", keys: ["codeblock", "```", "snippet"], shortcut: "```", run: (e, r) => turnBlock(e, "text", (c) => c.toggleCodeBlock(), r, (c) => c.toggleCodeBlock()) },
+  { id: "pseudocode", title: "Pseudocode", hint: "Numbered algorithm with KaTeX math", titleKey: "notes.editor.block.pseudocode", hintKey: "notes.editor.slash.pseudocodeHint", glyph: "ƒ", keys: ["pseudocode", "pseudo", "algorithm", "algo", "clrs", "```pseudo"], shortcut: "```pseudo", run: (e, r) => turnBlock(e, "text", (c) => c.setCodeBlock({ language: "pseudocode" }), r, (c) => c.setCodeBlock({ language: "pseudocode" })) },
+  { id: "create-card", title: "Create card", hint: "Write a card here and answer it in the page", titleKey: "notes.editor.slash.createCard", hintKey: "notes.editor.slash.createCardHint", glyph: "＋", keys: ["create-card", "new card", "card", "flashcard", "cloze", "question"], run: (e, r) => e.chain().focus().deleteRange(r).insertCard().run() },
+  { id: "cards", title: "Study cards", hint: "A deck or a search, studied here", titleKey: "notes.editor.slash.cards", hintKey: "notes.editor.slash.cardsHint", glyph: "🃏", keys: ["cards", "study", "deck", "review", "flashcards", "anki"], run: (e, r) => e.chain().focus().deleteRange(r).insertCards().run() },
+  { id: "canvas", title: "Canvas", hint: "A portal to a canvas, a whiteboard to draw on", titleKey: "notes.editor.slash.canvas", hintKey: "notes.editor.slash.canvasHint", glyph: "🎨", keys: ["canvas", "draw", "drawing", "whiteboard", "excalidraw", "sketch", "diagram"], run: (e, r) => e.chain().focus().deleteRange(r).insertCanvasEmbed().run() },
+  { id: "math", title: "Equation", hint: "A LaTeX block (or $x$ inline)", titleKey: "notes.editor.slash.math", hintKey: "notes.editor.slash.mathHint", glyph: "∑", keys: ["math", "latex", "katex", "formula", "$$"], shortcut: "$$", run: (e, r) => e.chain().focus().deleteRange(r).insertBlockMath().run() },
+  { id: "inlinemath", title: "Inline equation", hint: "LaTeX in the line", titleKey: "notes.editor.slash.inlineMath", hintKey: "notes.editor.slash.inlineMathHint", glyph: "x²", keys: ["inline", "math", "$"], shortcut: "$x$", run: (e, r) => e.chain().focus().deleteRange(r).insertInlineMath().run() },
+  { id: "columns2", title: "2 columns", hint: "Blocks side by side", titleKey: "notes.editor.slash.columns2", hintKey: "notes.editor.slash.columns2Hint", glyph: "▥", keys: ["columns", "side", "layout", "split", "two"], run: (e, r) => e.chain().focus().deleteRange(r).insertColumns(2).run() },
+  { id: "columns3", title: "3 columns", hint: "Three blocks side by side", titleKey: "notes.editor.slash.columns3", hintKey: "notes.editor.slash.columns3Hint", glyph: "⫼", keys: ["columns", "three", "layout"], run: (e, r) => e.chain().focus().deleteRange(r).insertColumns(3).run() },
+  { id: "table", title: "Table", hint: "Rows and columns", titleKey: "notes.editor.slash.table", hintKey: "notes.editor.slash.tableHint", glyph: "▦", keys: ["grid", "columns"], run: (e, r) => e.chain().focus().deleteRange(r).insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
+  { id: "callout", title: "Callout", hint: "A box that stands out", titleKey: "notes.editor.slash.callout", hintKey: "notes.editor.slash.calloutHint", glyph: "💡", keys: ["note", "tip", "warning", "info", "box"], run: (e, r) => e.chain().focus().deleteRange(r).setCallout().run() },
+  { id: "toggle", title: "Toggle", hint: "Content that folds", titleKey: "notes.editor.block.toggle", hintKey: "notes.editor.slash.toggleHint", glyph: "▸", keys: ["details", "collapse", "fold", "accordion"], run: (e, r) => e.chain().focus().deleteRange(r).setDetails().run() },
+  ...([1, 2, 3] as const).map((level) => ({ id: `toggleh${level}`, title: `Toggle heading ${level}`, hint: "A section that folds", titleKey: "notes.editor.block.toggleHeading", titleParams: { level }, hintKey: "notes.editor.slash.toggleHeadingHint", glyph: `▸H${level}`, keys: ["toggle", "heading", "details", "collapse", "fold", `h${level}`], shortcut: `${"#".repeat(level)} >`, run: (e: Editor, r: Range) => turnLineToToggle(e, level, r) })),
+  { id: "image", title: "Image", hint: "Upload a picture", titleKey: "notes.editor.slash.image", hintKey: "notes.editor.slash.imageHint", glyph: "🖼", keys: ["picture", "photo", "img"], run: (e, r) => {
       e.chain().focus().deleteRange(r).run();
       const input = document.createElement("input");
       input.type = "file";
@@ -71,20 +75,26 @@ export const SLASH_ITEMS: SlashItem[] = [
       input.onchange = () => input.files && window.dispatchEvent(new CustomEvent<NoteImagesDetail>("etude:note-images", { detail: { editor: e, files: [...input.files] } }));
       input.click();
     } },
-  { id: "run", title: "Runnable code", hint: "Python or JavaScript you can run here", glyph: "▶", keys: ["run", "python", "py", "javascript", "js", "repl", "execute"], run: (e, r) => e.chain().focus().deleteRange(r).setCodeBlock({ language: "python" }).run() },
-  { id: "kanban", title: "Kanban", hint: "A board of cards in columns, like Trello", glyph: "▥", keys: ["kanban", "board", "trello", "columns", "tasks", "project", "sprint"], run: (e, r) => e.chain().focus().deleteRange(r).insertKanban().run() },
-  { id: "portal", title: "Portal", hint: "A window onto a web file: live here, open it full", glyph: "◈", keys: ["portal", "web", "widget", "app", "timeline", "chart", "dashboard", "game", "interactive"], run: (e, r) => e.chain().focus().deleteRange(r).insertPortal().run() },
-  { id: "html", title: "HTML", hint: "HTML that lives only in this page, sandboxed", glyph: "◇", keys: ["html", "embed", "iframe", "css", "custom"], run: (e, r) => e.chain().focus().deleteRange(r).insertHtmlBlock().run() },
-  { id: "video", title: "Video", hint: "A file, or a YouTube or Vimeo link", glyph: "▷", keys: ["video", "youtube", "vimeo", "movie", "mp4", "film"], run: (e, r) => e.chain().focus().deleteRange(r).insertVideo().run() },
-  { id: "pdf", title: "PDF", hint: "A document you can read in the page", glyph: "▤", keys: ["pdf", "document", "paper", "slides", "file"], run: (e, r) => e.chain().focus().deleteRange(r).insertPdf().run() },
-  { id: "divider", title: "Divider", hint: "A line across", glyph: "—", keys: ["hr", "line", "---", "separator"], shortcut: "---", run: (e, r) => e.chain().focus().deleteRange(r).setHorizontalRule().run() },
+  { id: "run", title: "Runnable code", hint: "Python or JavaScript you can run here", titleKey: "notes.editor.slash.run", hintKey: "notes.editor.slash.runHint", glyph: "▶", keys: ["run", "python", "py", "javascript", "js", "repl", "execute"], run: (e, r) => e.chain().focus().deleteRange(r).setCodeBlock({ language: "python" }).run() },
+  { id: "kanban", title: "Kanban", hint: "A board of cards in columns, like Trello", titleKey: "notes.editor.slash.kanban", hintKey: "notes.editor.slash.kanbanHint", glyph: "▥", keys: ["kanban", "board", "trello", "columns", "tasks", "project", "sprint"], run: (e, r) => e.chain().focus().deleteRange(r).insertKanban().run() },
+  { id: "portal", title: "Portal", hint: "A window onto a web file: live here, open it full", titleKey: "notes.editor.slash.portal", hintKey: "notes.editor.slash.portalHint", glyph: "◈", keys: ["portal", "web", "widget", "app", "timeline", "chart", "dashboard", "game", "interactive"], run: (e, r) => e.chain().focus().deleteRange(r).insertPortal().run() },
+  { id: "html", title: "HTML", hint: "HTML that lives only in this page, sandboxed", titleKey: "notes.editor.slash.html", hintKey: "notes.editor.slash.htmlHint", glyph: "◇", keys: ["html", "embed", "iframe", "css", "custom"], run: (e, r) => e.chain().focus().deleteRange(r).insertHtmlBlock().run() },
+  { id: "video", title: "Video", hint: "A file, or a YouTube or Vimeo link", titleKey: "notes.editor.embed.video", hintKey: "notes.editor.slash.videoHint", glyph: "▷", keys: ["video", "youtube", "vimeo", "movie", "mp4", "film"], run: (e, r) => e.chain().focus().deleteRange(r).insertVideo().run() },
+  { id: "pdf", title: "PDF", hint: "A document you can read in the page", titleKey: "notes.editor.pdf.label", hintKey: "notes.editor.slash.pdfHint", glyph: "▤", keys: ["pdf", "document", "paper", "slides", "file"], run: (e, r) => e.chain().focus().deleteRange(r).insertPdf().run() },
+  { id: "divider", title: "Divider", hint: "A line across", titleKey: "notes.editor.slash.divider", hintKey: "notes.editor.slash.dividerHint", glyph: "—", keys: ["hr", "line", "---", "separator"], shortcut: "---", run: (e, r) => e.chain().focus().deleteRange(r).setHorizontalRule().run() },
 ];
+
+const itemTitle = (i: SlashItem, translate = tr) => translate(i.titleKey, i.titleParams);
 
 export function filterSlash(query: string): SlashItem[] {
   const q = query.toLowerCase().trim();
   if (!q) return SLASH_ITEMS;
-  return SLASH_ITEMS.filter((i) => i.title.toLowerCase().includes(q) || i.keys.some((k) => k.startsWith(q))).sort(
-    (a, b) => Number(!a.title.toLowerCase().startsWith(q)) - Number(!b.title.toLowerCase().startsWith(q)),
+  return SLASH_ITEMS.filter(
+    (i) => itemTitle(i).toLowerCase().includes(q) || i.title.toLowerCase().includes(q) || i.keys.some((k) => k.startsWith(q)),
+  ).sort(
+    (a, b) =>
+      Number(!(itemTitle(a).toLowerCase().startsWith(q) || a.title.toLowerCase().startsWith(q))) -
+      Number(!(itemTitle(b).toLowerCase().startsWith(q) || b.title.toLowerCase().startsWith(q))),
   );
 }
 
@@ -93,6 +103,7 @@ interface MenuHandle {
 }
 
 function Menu({ items, onPick, handle }: { items: SlashItem[]; onPick(i: SlashItem): void; handle: React.MutableRefObject<MenuHandle | null> }) {
+  const { t } = useI18n();
   const [at, setAt] = useState(0);
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => setAt(0), [items]);
@@ -108,10 +119,10 @@ function Menu({ items, onPick, handle }: { items: SlashItem[]; onPick(i: SlashIt
       return false;
     },
   };
-  if (!items.length) return <div className="note-slash px-3 py-2.5 text-[13px] text-muted-foreground">Nothing called that</div>;
+  if (!items.length) return <div className="note-slash px-3 py-2.5 text-[13px] text-muted-foreground">{t("notes.editor.slash.noMatch")}</div>;
   return (
-    <div ref={list} role="listbox" aria-label="Turn into" className="note-slash">
-      <div className="px-2.5 pt-1.5 pb-1 text-[11px] font-[650] tracking-wide text-muted-foreground uppercase">Blocks</div>
+    <div ref={list} role="listbox" aria-label={t("notes.editor.blockMenu.turnInto")} className="note-slash">
+      <div className="px-2.5 pt-1.5 pb-1 text-[11px] font-[650] tracking-wide text-muted-foreground uppercase">{t("notes.editor.slash.blocksHeader")}</div>
       {items.map((it, i) => (
         <button
           key={it.id}
@@ -127,8 +138,8 @@ function Menu({ items, onPick, handle }: { items: SlashItem[]; onPick(i: SlashIt
         >
           <Thumb item={it} on={i === at} />
           <span className="min-w-0 flex-1">
-            <span className="block text-[14px] leading-tight">{it.title}</span>
-            <span className="block truncate text-[12px] text-muted-foreground">{it.hint}</span>
+            <span className="block text-[14px] leading-tight">{itemTitle(it, t)}</span>
+            <span className="block truncate text-[12px] text-muted-foreground">{t(it.hintKey)}</span>
           </span>
           {it.shortcut && <kbd className="text-muted-foreground opacity-70">{it.shortcut}</kbd>}
         </button>

@@ -10,6 +10,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { t as tr, useI18n } from "@/lib/i18n";
 
 export interface PageRef {
   id: string;
@@ -37,6 +38,7 @@ declare module "@tiptap/core" {
 }
 
 function LinkView({ node, extension, editor }: NodeViewProps) {
+  const { t } = useI18n();
   const opts = extension.options as NoteLinkOptions;
   const editable = editor.isEditable;
   const id = node.attrs.id as string | null;
@@ -47,7 +49,7 @@ function LinkView({ node, extension, editor }: NodeViewProps) {
   const onDisk = !!id && id.startsWith("fs:");
   const missing = !id || (current === null && !onDisk);
   return (
-    <NodeViewWrapper as="span" className={cn("note-link", missing && "is-missing")} data-note-link="" title={missing ? (editable ? `No page called “${node.attrs.title}” yet: click to make it` : `No page called “${node.attrs.title}”`) : undefined}>
+    <NodeViewWrapper as="span" className={cn("note-link", missing && "is-missing")} data-note-link="" title={missing ? (editable ? t("notes.editor.link.missingEditableTitle", { title: String(node.attrs.title) }) : t("notes.editor.link.missingReadOnlyTitle", { title: String(node.attrs.title) })) : undefined}>
       <span
         role="link"
         tabIndex={-1}
@@ -60,7 +62,7 @@ function LinkView({ node, extension, editor }: NodeViewProps) {
             void opts
               .create(String(node.attrs.title))
               .then((p) => opts.open(p.id))
-              .catch((err) => toast.error(`Couldn't create page: ${(err as Error).message}`));
+              .catch((err) => toast.error(t("notes.editor.link.createError", { error: (err as Error).message })));
           }
         }}
       >
@@ -76,6 +78,7 @@ interface PickerHandle {
 type Row = { kind: "page"; page: PageRef } | { kind: "new"; title: string };
 
 function Picker({ rows, query, onPick, handle }: { rows: Row[]; query: string; onPick(r: Row): void; handle: React.MutableRefObject<PickerHandle | null> }) {
+  const { t } = useI18n();
   const [at, setAt] = useState(0);
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => setAt(0), [rows]);
@@ -90,9 +93,9 @@ function Picker({ rows, query, onPick, handle }: { rows: Row[]; query: string; o
     },
   };
   return (
-    <div ref={list} role="listbox" aria-label="Link to a page" className="note-slash">
-      <div className="px-2.5 pt-1.5 pb-1 text-[11px] font-[650] tracking-wide text-muted-foreground uppercase">{query ? "Link to" : "Recent pages"}</div>
-      {!rows.length && <div className="px-2.5 py-2 text-[13px] text-muted-foreground">Type a page's name</div>}
+    <div ref={list} role="listbox" aria-label={t("notes.editor.link.pickerAria")} className="note-slash">
+      <div className="px-2.5 pt-1.5 pb-1 text-[11px] font-[650] tracking-wide text-muted-foreground uppercase">{query ? t("notes.editor.link.linkToHeader") : t("notes.editor.link.recentPagesHeader")}</div>
+      {!rows.length && <div className="px-2.5 py-2 text-[13px] text-muted-foreground">{t("notes.editor.link.emptyHint")}</div>}
       {rows.map((r, i) => (
         <button
           key={r.kind === "page" ? r.page.id : "new"}
@@ -110,14 +113,14 @@ function Picker({ rows, query, onPick, handle }: { rows: Row[]; query: string; o
             <>
               <span className="flex w-5 shrink-0 justify-center" aria-hidden><NoteIcon icon={r.page.icon} size={18} /></span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[14px]">{r.page.title || "Untitled"}</span>
+                <span className="block truncate text-[14px]">{r.page.title || t("notes.editor.common.untitled")}</span>
                 {r.page.path && <span className="block truncate text-[12px] text-muted-foreground">{r.page.path}</span>}
               </span>
             </>
           ) : (
             <>
               <span className="w-5 shrink-0 text-center text-muted-foreground" aria-hidden>+</span>
-              <span className="min-w-0 flex-1 truncate text-[14px]">New page “{r.title}”</span>
+              <span className="min-w-0 flex-1 truncate text-[14px]">{t("notes.editor.link.newPageOption", { title: r.title })}</span>
             </>
           )}
         </button>
@@ -198,7 +201,7 @@ export const NoteLink = Node.create<NoteLinkOptions>({
                 });
                 if (tr.docChanged) editor.view.dispatch(tr);
               })
-              .catch((err) => toast.error(`Couldn't create page: ${(err as Error).message}`));
+              .catch((err) => toast.error(tr("notes.editor.link.createError", { error: (err as Error).message })));
           }
         },
         render: () => {

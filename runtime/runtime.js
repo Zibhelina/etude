@@ -5,6 +5,7 @@ import katex from "./vendor/katex.js";
 import math from "./mathexpr.js";
 import { cardAudio } from "./audio.js";
 import { installDock } from "./dock.js";
+import { applyCardI18n } from "./i18n.js";
 
 // Sound: etude.play(), and in Chromium every <audio> routed through Web Audio (see audio.js for why).
 const audio = cardAudio(window);
@@ -57,6 +58,23 @@ function escapeHtml(s) {
   return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 }
 
+function formatCardString(entry, locale, params) {
+  let template;
+  if (typeof entry === "string") template = entry;
+  else if (entry && typeof entry === "object") {
+    const n = typeof params?.count === "number" ? params.count : typeof params?.n === "number" ? params.n : 0;
+    if (n === 0 && typeof entry.zero === "string") template = entry.zero;
+    else {
+      const tag = locale === "en-XA" ? "en" : (locale || "en");
+      let cat = "other";
+      try { cat = new Intl.PluralRules(tag).select(n); } catch {}
+      template = entry[cat] ?? entry.other ?? Object.values(entry).find((v) => typeof v === "string") ?? "";
+    }
+  } else return null;
+  if (!params) return template;
+  return template.replace(/\{([A-Za-z0-9_]+)\}/g, (whole, name) => (name in params ? String(params[name] ?? "") : whole));
+}
+
 /** `{{md:field}}` renders markdown, `{{field}}` inserts escaped text, `{{#field}}…{{/field}}` keeps a block only when the field is set. */
 function expand(template, data) {
   const get = (path) => path.split(".").reduce((o, k) => (o == null ? o : o[k]), data);
@@ -76,6 +94,7 @@ function createApi(init, assets = { type: "", files: {} }) {
   let getter = null;
   const assetNames = Object.keys(assets.files ?? {}).sort();
   let resultHandlers = [];
+  let localeHandlers = [];
   let screenHandlers = [];
   let progressHandlers = [];
   let midiStateHandlers = [];
@@ -83,6 +102,9 @@ function createApi(init, assets = { type: "", files: {} }) {
   const pendingMidi = new Map();
   let midiSeq = 0;
   let midiInputs = [];
+  let currentLocale = typeof init.locale === "string" && init.locale ? init.locale : "en";
+  let cardStrings = init.strings && typeof init.strings === "object" ? init.strings : {};
+  let stringLocales = init.stringLocales && typeof init.stringLocales === "object" ? init.stringLocales : {};
   const pendingRecords = new Map();
   let recordSeq = 0;
   let submitted = false;
@@ -92,6 +114,28 @@ function createApi(init, assets = { type: "", files: {} }) {
     mode: init.mode ?? "answer", // "answer" | "result" | "preview"
     answer: init.answer ?? null,
     result: init.result ?? null,
+    get locale() {
+      return currentLocale;
+    },
+    t(key, fallbackOrParams, maybeParams) {
+      const hasFallback = typeof fallbackOrParams === "string";
+      const fallback = hasFallback ? fallbackOrParams : key;
+      const params = hasFallback ? maybeParams : fallbackOrParams;
+      const entry = cardStrings?.[key];
+      if (entry !== undefined) {
+        const formatted = formatCardString(entry, stringLocales[key] || currentLocale, params);
+        if (formatted != null) return formatted;
+      }
+      return formatCardString(fallback, currentLocale, params) ?? fallback;
+    },
+    _locale(locale, strings, locales) {
+      if (typeof locale === "string" && locale) currentLocale = locale;
+      if (strings && typeof strings === "object") cardStrings = strings;
+      stringLocales = locales && typeof locales === "object" ? locales : {};
+      document.documentElement.lang = currentLocale === "en-XA" ? "en" : currentLocale;
+      applyCardI18n(api.root, api.t);
+      for (const fn of localeHandlers) fn(currentLocale);
+    },
     /** Scheduler-computed progress for this card (`cards.sched_state`), replayed from its attempt log. */
     progress: init.progress ?? null,
     /** Called whenever `etude.record()` updates `etude.progress`. */
@@ -229,6 +273,10 @@ function createApi(init, assets = { type: "", files: {} }) {
     onResult(fn) {
       resultHandlers.push(fn);
       if (api.result) fn(api.result);
+    },
+    /** Called when the device language changes. */
+    onLocale(fn) {
+      localeHandlers.push(fn);
     },
     /** What this card type saved for itself with `setPref` (a chosen character, a sound switch), shared by all its cards. */
     prefs: { ...(init.prefs ?? {}) },
@@ -611,7 +659,8 @@ export function boot(main, templateHtml, assets) {
     const h = Number(img.getAttribute("height")) || (img.clientHeight > 48 ? img.clientHeight : Math.round(w * 0.625));
     const ink = getComputedStyle(img.parentElement ?? document.body).color || "rgb(128, 128, 128)";
     const small = Math.min(w, h), size = Math.max(10, Math.min(15, Math.round(small / 7))), icon = Math.max(12, Math.min(28, Math.round(small / 4)));
-    const title = "Image on its way", sub = "Still syncing";
+    const title = api ? api.t("card.runtime.imageOnItsWay", "Image on its way") : "Image on its way";
+    const sub = api ? api.t("card.runtime.stillSyncing", "Still syncing") : "Still syncing";
     const words = h >= icon + size * 3.4 && title.length * size * 0.56 <= w - 16;
     const top = words ? (h - (icon + size * 3)) / 2 : (h - icon) / 2;
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">` +
@@ -620,8 +669,8 @@ export function boot(main, templateHtml, assets) {
       `<path d="M12 3v11M7.5 9.5 12 14l4.5-4.5M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15"/></g>` +
       (words
         ? `<g font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" text-anchor="middle" fill="${ink}">` +
-          `<text x="${w / 2}" y="${top + icon + size * 1.6}" font-size="${size}" font-weight="600" fill-opacity=".85">${title}</text>` +
-          `<text x="${w / 2}" y="${top + icon + size * 2.9}" font-size="${Math.round(size * 0.85)}" fill-opacity=".55">${sub}</text></g>`
+          `<text x="${w / 2}" y="${top + icon + size * 1.6}" font-size="${size}" font-weight="600" fill-opacity=".85">${escapeHtml(title)}</text>` +
+          `<text x="${w / 2}" y="${top + icon + size * 2.9}" font-size="${Math.round(size * 0.85)}" fill-opacity=".55">${escapeHtml(sub)}</text></g>`
         : "") +
       `</svg>`;
     return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
@@ -675,6 +724,7 @@ export function boot(main, templateHtml, assets) {
     if (msg.type === "init") {
       mediaPending = !!msg.mediaPending;
       applyTheme(msg.theme);
+      document.documentElement.lang = msg.locale === "en-XA" ? "en" : (msg.locale || "en");
       document.body.dataset.mode = msg.mode ?? "answer";
       const split = splitResultBlocks(templateHtml);
       blocks = split.blocks;
@@ -689,6 +739,7 @@ export function boot(main, templateHtml, assets) {
         el.setAttribute("data-autofocus", "");
       }
       api.root.replaceChildren(tpl.content);
+      applyCardI18n(api.root, api.t);
       watchCodeBlocks(api.root);
       const showResult = api._result;
       api._result = (result, opts = {}) => {
@@ -697,6 +748,7 @@ export function boot(main, templateHtml, assets) {
         const before = opts.morph !== false && api.morph !== false && !motionReduced() ? morphLeaves(api.root) : null;
         if (result?.preview) document.body.dataset.preview = "1";
         fillResultSlots({ ...api.view, ...(result?.key ?? {}), grade: result?.grade });
+        applyCardI18n(api.root, api.t);
         showResult(result);
         if (before && api.morph !== false) {
           const m = morph(before, api.root);
@@ -704,7 +756,10 @@ export function boot(main, templateHtml, assets) {
         }
       };
       if (msg.result?.preview) document.body.dataset.preview = "1";
-      if (msg.result) fillResultSlots({ ...api.view, ...(msg.result.key ?? {}), grade: msg.result.grade });
+      if (msg.result) {
+        fillResultSlots({ ...api.view, ...(msg.result.key ?? {}), grade: msg.result.grade });
+        applyCardI18n(api.root, api.t);
+      }
       if (msg.dock && api.mode === "answer") dock = installDock(api, send);
       try {
         await main(api);
@@ -725,6 +780,7 @@ export function boot(main, templateHtml, assets) {
     else if (msg.type === "result") api?._result(msg.result, { morph: msg.morph });
     else if (msg.type === "snapshot") send("snapshot", { req: msg.req, leaves: api && api.morph !== false && !motionReduced() ? serializeLeaves(morphLeaves(api.root)) : null });
     else if (msg.type === "theme") applyTheme(msg.theme);
+    else if (msg.type === "locale") api?._locale(msg.locale, msg.strings, msg.stringLocales);
     else if (msg.type === "screen") api?._screen(msg.height);
     else if (msg.type === "focus") {
       if (!dock?.docked) focusCard(api?.root);

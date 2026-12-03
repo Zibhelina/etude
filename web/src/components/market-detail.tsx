@@ -6,15 +6,30 @@ import { ChevronLeft, Eye, EyeOff, Flag, Link2, MoreHorizontal } from "lucide-re
 import { toast } from "sonner";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { openMail } from "@/lib/account";
+import { fmtDate, t, useI18n } from "@/lib/i18n";
 import { CONTACT_EMAIL, entryLink, reportMail } from "@/lib/contact";
+
+/** Renders a translated template where one placeholder was filled with `\0`, substituting a React node. */
+export function withSlot(rendered: string, node: React.ReactNode): React.ReactNode {
+  const i = rendered.indexOf("\0");
+  if (i < 0) return rendered;
+  return <>{rendered.slice(0, i)}{node}{rendered.slice(i + 1)}</>;
+}
 
 /** One fact under the action: a value over its label, like the App Store's ratings / age / size row. */
 export type InfoCell = { label: string; value: React.ReactNode; key?: string };
 
 /** Everything in the Market fits a 13+ rating, so every entry says so where the App Store shows its age. */
-export const AGE_CELL: InfoCell = { key: "age", label: "Age", value: <span data-age-rating>13+</span> };
+export const AGE_CELL: InfoCell = {
+  key: "age",
+  get label() {
+    return t("market.detail.age");
+  },
+  value: <span data-age-rating>13+</span>,
+};
 
 export function DetailLayout({ onBack, head, gallery, actions, info, menu, notice, children }: { onBack(): void; head: React.ReactNode; gallery: React.ReactNode; actions: React.ReactNode; info: InfoCell[]; menu?: React.ReactNode; notice?: React.ReactNode; children: React.ReactNode }) {
+  useI18n();
   return (
     <div className="mk-detail" data-market-detail>
       <div className="mk-top">
@@ -45,30 +60,31 @@ export function DetailLayout({ onBack, head, gallery, actions, info, menu, notic
  * from them, or to show it again when they're hidden.
  */
 export function EntryMenu({ name, entryKey, author, hidden, onHide, onShow }: { name: string; entryKey: string; author?: string | null; hidden?: boolean; onHide?(): void; onShow?(): void }) {
+  const { t } = useI18n();
   const copy = () =>
     navigator.clipboard.writeText(entryLink(entryKey)).then(
-      () => toast.success("Link copied", { description: "It opens this page in Etude." }),
-      () => toast.error("Couldn't copy", { description: "The browser blocked clipboard access." }),
+      () => toast.success(t("market.menu.linkCopied"), { description: t("market.menu.linkCopiedDesc") }),
+      () => toast.error(t("market.menu.copyFailed"), { description: t("market.menu.copyFailedDesc") }),
     );
   const report = () => {
     openMail(reportMail({ name, key: entryKey }));
-    toast("Write what's wrong and send it", { description: `The Etude team reads every report. No email app? Write to ${CONTACT_EMAIL}.` });
+    toast(t("market.menu.reportToast"), { description: t("market.menu.reportToastDesc", { email: CONTACT_EMAIL }) });
   };
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button type="button" className="mk-more" aria-label="More options" data-entry-menu><MoreHorizontal className="size-[18px]" /></button>
+        <button type="button" className="mk-more" aria-label={t("market.menu.moreOptions")} data-entry-menu><MoreHorizontal className="size-[18px]" /></button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuItem onSelect={() => void copy()} data-copy-link><Link2 className="size-4" />Copy link</DropdownMenuItem>
-        <DropdownMenuItem onSelect={report} data-report-entry><Flag className="size-4" />Report…</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => void copy()} data-copy-link><Link2 className="size-4" />{t("market.menu.copyLink")}</DropdownMenuItem>
+        <DropdownMenuItem onSelect={report} data-report-entry><Flag className="size-4" />{t("market.menu.report")}</DropdownMenuItem>
         {author && (
           <>
             <DropdownMenuSeparator />
             {hidden ? (
-              <DropdownMenuItem onSelect={onShow} data-show-author><Eye className="size-4" />Show {author}'s entries again</DropdownMenuItem>
+              <DropdownMenuItem onSelect={onShow} data-show-author><Eye className="size-4" />{t("market.menu.showAuthor", { author })}</DropdownMenuItem>
             ) : (
-              <DropdownMenuItem onSelect={onHide} data-hide-author><EyeOff className="size-4" />Hide everything from {author}</DropdownMenuItem>
+              <DropdownMenuItem onSelect={onHide} data-hide-author><EyeOff className="size-4" />{t("market.menu.hideAuthor", { author })}</DropdownMenuItem>
             )}
           </>
         )}
@@ -79,11 +95,12 @@ export function EntryMenu({ name, entryKey, author, hidden, onHide, onShow }: { 
 
 /** On the page of an author you hid (opened from a link or from Yours). */
 export function HiddenNotice({ author, onShow }: { author: string; onShow(): void }) {
+  const { t } = useI18n();
   return (
     <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl px-4 py-3 text-[13.5px] text-muted-foreground ring-1 ring-border ring-inset" data-hidden-notice>
       <EyeOff className="size-4 shrink-0" />
-      <span className="min-w-0 flex-1">You hid everything from {author}. Their entries are left out of the Market.</span>
-      <button type="button" className="font-semibold text-foreground underline-offset-2 hover:underline" onClick={onShow}>Show them again</button>
+      <span className="min-w-0 flex-1">{t("market.hidden.notice", { author })}</span>
+      <button type="button" className="font-semibold text-foreground underline-offset-2 hover:underline" onClick={onShow}>{t("market.hidden.showAgain")}</button>
     </div>
   );
 }
@@ -104,5 +121,5 @@ export function paragraphs(text: string): string[] {
 
 export function niceDate(iso: string): string {
   const d = new Date(`${iso.slice(0, 10)}T12:00:00`);
-  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  return Number.isNaN(d.getTime()) ? iso : fmtDate(d, { month: "short", day: "numeric", year: "numeric" });
 }

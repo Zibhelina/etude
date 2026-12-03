@@ -9,7 +9,10 @@ const input = etude.$("#answer");
 const preview = etude.$(".mx-preview");
 const note = etude.$(".mx-note");
 const { math } = etude;
-input.placeholder ||= "your final answer";
+if (!input.placeholder) {
+  input.placeholder = etude.t("card.math.placeholder", "your final answer");
+  input.setAttribute("data-i18n-placeholder", "card.math.placeholder");
+}
 if (etude.answer != null) input.value = String(etude.answer);
 
 // What renders is what gets graded: the parsed answer printed back as LaTeX. It stays quiet under the
@@ -19,20 +22,30 @@ const render = () => {
   preview.classList.remove("is-unread");
   note.classList.remove("is-error");
   note.textContent = "";
+  delete note.dataset.i18n;
+  delete note.dataset.i18nFallback;
+  delete note.dataset.i18nParams;
   if (!src) {
     preview.innerHTML = "";
     etude.setReady(false);
     return;
   }
+  const showPreview = (expression) => {
+    const text = etude.escape(etude.t("card.math.readsAs", "reads as {expression}", { expression: "\u0000" }));
+    preview.innerHTML = `<span class="mx-reads" data-i18n-slots="card.math.readsAs" data-i18n-fallback="reads as {expression}">${text.replace("\u0000", `<span class="mx-expression" data-i18n-slot="expression">${etude.tex(expression)}</span>`)}</span>`;
+  };
   try {
-    preview.innerHTML = `<span class="mx-reads">reads as</span>${etude.tex(math.toLatex(math.parse(src)))}`;
+    showPreview(math.toLatex(math.parse(src)));
     etude.setReady(true);
   } catch (e) {
     // Mid-typing ("\frac{1}{") or something the checker can't read: show what KaTeX makes of it.
-    preview.innerHTML = `<span class="mx-reads">reads as</span>${etude.tex(src)}`;
+    showPreview(src);
     preview.classList.add("is-unread");
     note.classList.add("is-error");
-    note.textContent = `Can't read this yet: ${e.message}`;
+    note.dataset.i18n = "card.math.cantRead";
+    note.dataset.i18nFallback = "Can't read this yet: {error}";
+    note.dataset.i18nParams = JSON.stringify({ error: e.message });
+    note.textContent = etude.t("card.math.cantRead", "Can't read this yet: {error}", { error: e.message });
     etude.setReady(true);
   }
 };
@@ -128,6 +141,9 @@ function workShot() {
   return out.toDataURL("image/png");
 }
 
+let refreshAccepted = () => {};
+etude.onLocale(() => refreshAccepted());
+
 etude.onResult(({ grade, key, answer }) => {
   input.disabled = true;
   const s = grade?.score;
@@ -140,13 +156,29 @@ etude.onResult(({ grade, key, answer }) => {
   const yours = etude.$(".mx-yours");
   if (yours) {
     const cls = s == null ? "" : s >= 1 ? "ok" : s > 0 ? "part" : "no";
-    yours.innerHTML = given ? `You wrote <b class="${cls}">${shown(given)}</b>` : document.body.dataset.preview ? "" : "You didn’t answer";
+    yours.innerHTML = given
+      ? `<span data-i18n-slots="card.math.youWrote" data-i18n-fallback="You wrote {answer}">${etude.escape(etude.t("card.math.youWrote", "You wrote {answer}", { answer: "\u0000" })).replace("\u0000", `<b data-i18n-slot="answer" class="${cls}">${shown(given)}</b>`)}</span>`
+      : document.body.dataset.preview
+        ? ""
+        : `<span data-i18n="card.math.noAnswer">${etude.escape(etude.t("card.math.noAnswer", "You didn’t answer"))}</span>`;
   }
   const fb = etude.$(".mx-fb");
   if (fb) fb.textContent = grade?.feedback && given ? grade.feedback : "";
   const box = etude.$(".mx-accepted");
-  if (box) box.innerHTML = (key?.answers ?? []).map((a) => `<span>${nice(a)}</span>`).join(`<i>or</i>`);
+  if (box) {
+    const items = (key?.answers ?? []).map((a) => `<span>${nice(a)}</span>`);
+    refreshAccepted = () => {
+      if (etude.locale === "en" || etude.locale === "en-XA") {
+        const orSep = `<i>${etude.escape(etude.t("card.math.or", "or"))}</i>`;
+        box.innerHTML = items.join(orSep);
+      } else {
+        const parts = new Intl.ListFormat(etude.locale, { type: "disjunction" }).formatToParts(items.map((_, i) => String(i)));
+        box.innerHTML = parts.map((part) => part.type === "element" ? items[Number(part.value)] : `<i>${etude.escape(part.value)}</i>`).join("");
+      }
+    };
+    refreshAccepted();
+  }
   const shot = workShot();
   const work = etude.$(".mx-work");
-  if (shot && work) { work.hidden = false; work.querySelector(".mx-shot").innerHTML = `<img alt="Your work" src="${shot}">`; }
+  if (shot && work) { work.hidden = false; work.querySelector(".mx-shot").innerHTML = `<img alt="${etude.escape(etude.t("card.math.yourWork", "Your work"))}" data-i18n-alt="card.math.yourWork" data-i18n-alt-fallback="Your work" src="${shot}">`; }
 });

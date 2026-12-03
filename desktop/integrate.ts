@@ -4,7 +4,41 @@ import { app, dialog, type BrowserWindow } from "electron";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import type { TranslateFn, TranslateParams } from "../src/i18n/index.ts";
+import { createDesktopI18n, type DesktopI18n } from "./i18n.ts";
 import { log } from "./log.ts";
+
+let fallbackI18n: DesktopI18n | null = null;
+function readLocalePref(): string {
+  try {
+    const s = JSON.parse(readFileSync(join(app.getPath("userData"), "window.json"), "utf8"));
+    return typeof s.locale === "string" ? s.locale : "auto";
+  } catch {
+    return "auto";
+  }
+}
+function tr(t: TranslateFn | undefined, key: string, fallback: string, params?: TranslateParams): string {
+  let fn = t;
+  if (!fn) {
+    const pref = readLocalePref();
+    if (!fallbackI18n) {
+      fallbackI18n = createDesktopI18n({
+        root: join(import.meta.dirname, ".."),
+        systemLocales: () => {
+          const list = typeof app.getPreferredSystemLanguages === "function" ? app.getPreferredSystemLanguages() : [];
+          return list.length ? list : [app.getLocale()];
+        },
+        allowPseudo: !app.isPackaged,
+        initialPref: pref,
+      });
+    } else if (fallbackI18n.pref() !== pref) {
+      fallbackI18n.setPref(pref);
+    }
+    fn = fallbackI18n.t;
+  }
+  const out = fn(key, params);
+  return out === key ? (params ? fallback.replace(/\{([A-Za-z0-9_]+)\}/g, (w, k) => (k in params ? String(params[k] ?? "") : w)) : fallback) : out;
+}
 
 const prefsPath = () => join(app.getPath("userData"), "desktop.json");
 
@@ -25,13 +59,13 @@ function decline(what: string) {
 }
 
 /** True when the app is moving (and restarting from Applications). */
-export async function offerApplicationsFolder(win: BrowserWindow): Promise<boolean> {
+export async function offerApplicationsFolder(win: BrowserWindow, t?: TranslateFn): Promise<boolean> {
   if (process.platform !== "darwin" || !app.isPackaged || app.isInApplicationsFolder() || prefs().declined?.includes("applications")) return false;
   const { response } = await dialog.showMessageBox(win, {
     type: "question",
-    message: "Move Etude to the Applications folder?",
-    detail: "Etude updates itself only from there. It opens again right after moving.",
-    buttons: ["Move to Applications", "Not now"],
+    message: tr(t, "desktop.integrate.moveAppsTitle", "Move Etude to the Applications folder?"),
+    detail: tr(t, "desktop.integrate.moveAppsDetail", "Etude updates itself only from there. It opens again right after moving."),
+    buttons: [tr(t, "desktop.integrate.moveAppsConfirm", "Move to Applications"), tr(t, "desktop.integrate.notNow", "Not now")],
     defaultId: 0,
     cancelId: 1,
   });
@@ -62,7 +96,7 @@ function writeEntry(appImage: string, root: string) {
 }
 
 /** Offers the app menu entry the first time; afterwards keeps it pointing at the AppImage if it moved. */
-export async function offerAppMenuEntry(win: BrowserWindow, root: string) {
+export async function offerAppMenuEntry(win: BrowserWindow, root: string, t?: TranslateFn) {
   const appImage = process.env.APPIMAGE;
   if (!appImage) return;
   if (existsSync(desktopEntry())) {
@@ -72,9 +106,9 @@ export async function offerAppMenuEntry(win: BrowserWindow, root: string) {
   if (prefs().declined?.includes("menu")) return;
   const { response } = await dialog.showMessageBox(win, {
     type: "question",
-    message: "Add Etude to your app menu?",
-    detail: "Then you can open it like any other app. If you move this file later, Etude updates the entry when it opens.",
-    buttons: ["Add to app menu", "Not now"],
+    message: tr(t, "desktop.integrate.appMenuTitle", "Add Etude to your app menu?"),
+    detail: tr(t, "desktop.integrate.appMenuDetail", "Then you can open it like any other app. If you move this file later, Etude updates the entry when it opens."),
+    buttons: [tr(t, "desktop.integrate.appMenuConfirm", "Add to app menu"), tr(t, "desktop.integrate.notNow", "Not now")],
     defaultId: 0,
     cancelId: 1,
   });

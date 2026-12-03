@@ -75,7 +75,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM ?? 
 let failed = false;
 let page: any = null;
 try {
-  page = await browser.newPage({ viewport: { width: 1500, height: 950 }, colorScheme: "dark" });
+  page = await browser.newPage({ viewport: { width: 1500, height: 950 }, colorScheme: "dark" , locale: "en-US"});
   const errors: string[] = [];
   page.on("pageerror", (e: Error) => errors.push(e.message));
   page.on("console", (m: any) => m.type() === "error" && !/favicon|Failed to load resource/.test(m.text()) && errors.push(`console: ${m.text()}`));

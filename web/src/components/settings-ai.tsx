@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Markdown } from "@/components/markdown";
 import { toast } from "sonner";
+import { fmtFixed, fmtNumber, fmtUsd, t as translate, useI18n, type TranslateFn } from "@/lib/i18n";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
 import { account, chatModelsOf, openOutsideAsync, walletWarning80, type AccountStatus, type CreditPackId } from "@/lib/account";
@@ -15,7 +16,7 @@ import { canBuyInApp, inAppCreditPackIds, STOREKIT_EVENT } from "@/lib/storekit"
 import { AppStoreCreditPacks } from "@/components/app-store-plans";
 import { ACCOUNT_EVENT } from "@/components/settings-account";
 import { cn } from "@/lib/utils";
-import { BigSwitch, Block, Disclosure, Field, Group, NumberField, Section, TextField } from "@/components/settings-ui";
+import { BigSwitch, Block, Disclosure, Field, Group, NumberField, Section, TextField, rich, translateSettingsError } from "@/components/settings-ui";
 import { ChatGptBlock } from "@/components/settings-chatgpt";
 import { AiConsentBlocks, useAiConsent } from "@/components/ai-consent";
 import {
@@ -39,18 +40,32 @@ import {
   type TestResult,
 } from "@/components/settings-model";
 
-const PRESETS: { id: PresetId; label: string; hint: string }[] = [
-  { id: "etude", label: "Etude AI (hosted)", hint: "Ready to use with your Etude account, no API key needed. Includes 1,000 free welcome credits." },
-  { id: "openrouter", label: "OpenRouter", hint: "Decision model for verdicts, a chat model for feedback. One key." },
-  { id: "openai", label: "OpenAI", hint: "OpenAI's chat API judges and writes feedback. Needs an OpenAI key." },
-  { id: "chatgpt", label: "ChatGPT", hint: "Grade with your ChatGPT Plus or Pro plan. No API key." },
-  { id: "local", label: "Local", hint: "An OpenAI-compatible server on this machine (llama.cpp, Ollama, vLLM). No key." },
+const PRESETS: { id: PresetId; label?: string; labelKey?: string; hintKey: string }[] = [
+  { id: "etude", labelKey: "settings.ai.preset.etudeLabel", hintKey: "settings.ai.preset.etudeHint" },
+  { id: "openrouter", label: "OpenRouter", hintKey: "settings.ai.preset.openrouterHint" },
+  { id: "openai", label: "OpenAI", hintKey: "settings.ai.preset.openaiHint" },
+  { id: "chatgpt", label: "ChatGPT", hintKey: "settings.ai.preset.chatgptHint" },
+  { id: "local", labelKey: "settings.ai.preset.localLabel", hintKey: "settings.ai.preset.localHint" },
 ];
+
+const USED_BY_KEYS: Record<string, string> = {
+  verdicts: "settings.ai.keys.usedBy.verdicts",
+  feedback: "settings.ai.keys.usedBy.feedback",
+  "verdicts and feedback": "settings.ai.keys.usedBy.verdictsAndFeedback",
+  drawings: "settings.ai.keys.usedBy.drawings",
+};
+
+const VERDICT_KEYS: Record<string, string> = {
+  correct: "settings.ai.test.verdict.correct",
+  partial: "settings.ai.test.verdict.partial",
+  incorrect: "settings.ai.test.verdict.incorrect",
+};
 
 const sec = (ms: number | undefined) => (ms == null ? undefined : ms / 1000);
 const ms = (s: number) => (Number.isNaN(s) ? NaN : Math.round(s * 1000));
 
 export function AiSection({ ai, saved, errors, onChange }: { ai: AiSettings; saved: SettingsResponse; errors: Errors; onChange(ai: AiSettings): void }) {
+  const { t } = useI18n();
   const defaults = saved.defaults?.ai;
   const preset = matchPreset(ai, defaults);
   const decisionOn = usesDecisionModel(ai);
@@ -66,13 +81,14 @@ export function AiSection({ ai, saved, errors, onChange }: { ai: AiSettings; sav
   // Endpoints stay folded unless something in them needs fixing or the setup matches no preset.
   const endpointError = Object.keys(errors).some((k) => /^(decision|feedback|vision)\./.test(k) && k !== "feedback.model");
   const presets = PRESETS.filter((p) => chatGptSignInHere() || p.id !== "chatgpt");
+  const err = (k: string) => translateSettingsError(errors[k], t);
 
   return (
-    <Section id="ai" title="AI grading" bare>
+    <Section id="ai" title={t("settings.ai.title")} bare>
       <div className="flex flex-col gap-7">
-        <Group title="Who grades your answers">
-          <div role="radiogroup" aria-label="Who grades your answers" data-settings-row className="settings-block relative first:rounded-t-[14px] last:rounded-b-[14px]">
-            <span data-settings-title className="sr-only">Quick setup</span>
+        <Group title={t("settings.ai.whoGrades")}>
+          <div role="radiogroup" aria-label={t("settings.ai.whoGrades")} data-settings-row className="settings-block relative first:rounded-t-[14px] last:rounded-b-[14px]">
+            <span data-settings-title className="sr-only">{t("settings.ai.quickSetup")}</span>
             {presets.map((p) => (
               <button
                 key={p.id}
@@ -88,8 +104,8 @@ export function AiSection({ ai, saved, errors, onChange }: { ai: AiSettings; sav
                   {preset === p.id && <span className="size-2 rounded-full bg-foreground" />}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className={cn("block text-[14.5px] font-semibold", preset === p.id ? "text-foreground" : "text-foreground/90")}>{p.label}</span>
-                  <span className="mt-0.5 block text-[13px] leading-[1.45] text-muted-foreground">{p.hint}</span>
+                  <span className={cn("block text-[14.5px] font-semibold", preset === p.id ? "text-foreground" : "text-foreground/90")}>{p.labelKey ? t(p.labelKey) : p.label}</span>
+                  <span className="mt-0.5 block text-[13px] leading-[1.45] text-muted-foreground">{t(p.hintKey)}</span>
                 </span>
               </button>
             ))}
@@ -102,7 +118,7 @@ export function AiSection({ ai, saved, errors, onChange }: { ai: AiSettings; sav
           )}
           {fbGpt && !chatGptSignInHere() && (
             <Block>
-              <p className="text-sm text-warning">Signing in with ChatGPT needs the desktop app. Pick Etude AI, OpenRouter or OpenAI above.</p>
+              <p className="text-sm text-warning">{t("settings.ai.chatgptDesktopOnly")}</p>
             </Block>
           )}
           {fbGpt && chatGptSignInHere() && (
@@ -116,61 +132,59 @@ export function AiSection({ ai, saved, errors, onChange }: { ai: AiSettings; sav
           <AiConsentBlocks savedAi={saved.ai} />
         </Group>
 
-        <Group title="Feedback">
+        <Group title={t("settings.ai.feedback.title")}>
           <Block>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Write feedback automatically" hint={fbEtude ? "With Etude AI, automatic feedback runs on wrong or partial answers by default to save credits." : undefined}>
+              <Field label={t("settings.ai.feedback.autoLabel")} hint={fbEtude ? t("settings.ai.feedback.autoHintEtude") : undefined}>
                 <Select value={ai.autoFeedback} onValueChange={(v) => set({ autoFeedback: v as AiSettings["autoFeedback"] })}>
                   <SelectTrigger className="phone:h-10 w-full h-9"><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="wrong-or-partial">Only when wrong or partial</SelectItem>
-                    <SelectItem value="ai-graded">After AI-graded answers</SelectItem>
-                    <SelectItem value="always">After every graded answer</SelectItem>
-                    <SelectItem value="never">Only when I ask</SelectItem>
+                    <SelectItem value="wrong-or-partial">{t("settings.ai.feedback.autoWrongOrPartial")}</SelectItem>
+                    <SelectItem value="ai-graded">{t("settings.ai.feedback.autoAiGraded")}</SelectItem>
+                    <SelectItem value="always">{t("settings.ai.feedback.autoAlways")}</SelectItem>
+                    <SelectItem value="never">{t("settings.ai.feedback.autoNever")}</SelectItem>
                   </SelectContent>
                 </Select>
               </Field>
               <TextField
-                label="Feedback language"
+                label={t("settings.ai.feedback.languageLabel")}
                 value={ai.language}
-                error={errors.language}
-                hint="Plain words, e.g. English, Portuguese, or “the language the card is written in”."
+                error={err("language")}
+                hint={t("settings.ai.feedback.languageHint")}
                 onChange={(v) => set({ language: v })}
               />
             </div>
           </Block>
         </Group>
 
-        <Group title="Try it">
+        <Group title={t("settings.ai.tryIt")}>
           <TestBlock ai={ai} saved={saved} />
         </Group>
 
-        <Disclosure id="ai-endpoints" title="Models and endpoints" open={endpointError} defaultOpen={!preset && !fbGpt && !fbEtude}>
+        <Disclosure id="ai-endpoints" title={t("settings.ai.endpoints.title")} open={endpointError} defaultOpen={!preset && !fbGpt && !fbEtude}>
           <Group
-            note={
-              <>
-                Open answers are graded in two steps. A small <em>decision model</em> reads the card, the reference and your answer and returns the verdict (correct, partial or
-                incorrect) in about a second for a fraction of a cent. A <em>language model</em> then writes a few lines of feedback. Drawings skip the decision model and go
-                to a <em>vision model</em>, which judges and explains in one call.
-              </>
-            }
+            note={rich(t("settings.ai.endpoints.note"), {
+              e1: (c) => <em>{c}</em>,
+              e2: (c) => <em>{c}</em>,
+              e3: (c) => <em>{c}</em>,
+            })}
           >
             <Block
-              title="Decision model"
+              title={t("settings.ai.decision.title")}
               description={
-                ai.decision?.kind === "etude-cloud" ? (
-                  "Managed by Etude AI. Verdicts run on Etude's fast decision model using your AI credits."
-                ) : decisionOn ? (
-                  <>Returns the verdict as calibrated probabilities, through OpenRouter's <code className="font-mono">openrouter-decisions</code> endpoint. Text answers only.</>
-                ) : (
-                  "Off. The feedback model judges the answer and writes feedback in one call."
-                )
+                ai.decision?.kind === "etude-cloud"
+                  ? t("settings.ai.decision.descriptionEtude")
+                  : decisionOn
+                    ? rich(t("settings.ai.decision.descriptionOpenRouter"), {
+                        code: (c) => <code className="font-mono">{c}</code>,
+                      })
+                    : t("settings.ai.decision.descriptionOff")
               }
               aside={
                 ai.decision?.kind === "etude-cloud" ? undefined : (
                   <BigSwitch
                     checked={decisionOn}
-                    aria-label="Use a decision model"
+                    aria-label={t("settings.ai.decision.switchAria")}
                     onCheckedChange={(on) =>
                       set({ decision: on ? { ...(defaults?.decision ?? { kind: "openrouter-decisions" }), ...(ai.decision?.kind === "openrouter-decisions" ? ai.decision : {}), kind: "openrouter-decisions" } : null })
                     }
@@ -180,55 +194,55 @@ export function AiSection({ ai, saved, errors, onChange }: { ai: AiSettings; sav
             >
               {decisionOn && ai.decision && (
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <TextField label="URL" mono className="sm:col-span-2" value={ai.decision.url ?? ""} error={errors["decision.url"]} onChange={(v) => set({ decision: { ...ai.decision!, url: v } })} />
-                  <TextField label="Model" mono value={ai.decision.model ?? ""} error={errors["decision.model"]} onChange={(v) => set({ decision: { ...ai.decision!, model: v } })} placeholder="liquid/d1-ultra" />
+                  <TextField label={t("settings.ai.field.url")} mono className="sm:col-span-2" value={ai.decision.url ?? ""} error={err("decision.url")} onChange={(v) => set({ decision: { ...ai.decision!, url: v } })} />
+                  <TextField label={t("settings.ai.field.model")} mono value={ai.decision.model ?? ""} error={err("decision.model")} onChange={(v) => set({ decision: { ...ai.decision!, model: v } })} placeholder="liquid/d1-ultra" />
                   <TextField
-                    label="API key variable"
+                    label={t("settings.ai.field.apiKeyVar")}
                     mono
                     value={ai.decision.apiKeyEnv ?? ""}
-                    error={errors["decision.apiKeyEnv"]}
+                    error={err("decision.apiKeyEnv")}
                     onChange={(v) => set({ decision: { ...ai.decision!, apiKeyEnv: v } })}
                     placeholder="OPENROUTER_API_KEY"
                   />
-                  <NumberField label="Timeout" suffix="s" value={sec(ai.decision.timeoutMs ?? 8000)} error={errors["decision.timeoutMs"]} onChange={(v) => set({ decision: { ...ai.decision!, timeoutMs: ms(v) } })} />
+                  <NumberField label={t("settings.ai.field.timeout")} suffix="s" value={sec(ai.decision.timeoutMs ?? 8000)} error={err("decision.timeoutMs")} onChange={(v) => set({ decision: { ...ai.decision!, timeoutMs: ms(v) } })} />
                 </div>
               )}
             </Block>
 
             <Block
-              title="Feedback model"
-              description={fbEtude ? "Grading and feedback run through Etude AI using your account credits." : fbGpt ? "Grading runs through your ChatGPT plan. The account and model are above." : "Any OpenAI-compatible chat completions endpoint."}
+              title={t("settings.ai.feedbackModel.title")}
+              description={fbEtude ? t("settings.ai.feedbackModel.descriptionEtude") : fbGpt ? t("settings.ai.feedbackModel.descriptionChatGpt") : t("settings.ai.feedbackModel.descriptionCustom")}
             >
               {fb ? (
                 fbEtude ? (
-                  <p className="text-sm text-muted-foreground">Managed by Etude AI. Drawings and retries are included automatically.</p>
+                  <p className="text-sm text-muted-foreground">{t("settings.ai.feedbackModel.managedNote")}</p>
                 ) : fbGpt ? (
                   <div className="flex items-center justify-between gap-4">
                     <label htmlFor="fb-vision" className="min-w-0">
-                      <span className="block text-sm">Accepts images</span>
-                      <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">On when the model can see, so drawings can be graded without a separate vision model.</span>
+                      <span className="block text-sm">{t("settings.ai.feedbackModel.acceptsImages")}</span>
+                      <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">{t("settings.ai.feedbackModel.acceptsImagesHintGpt")}</span>
                     </label>
                     <BigSwitch id="fb-vision" checked={fbGpt.vision !== false} onCheckedChange={(v) => set({ feedback: { ...fbGpt, vision: v } })} />
                   </div>
                 ) : (
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <TextField label="URL" mono className="sm:col-span-2" value={fbOpen?.url ?? ""} error={errors["feedback.url"]} onChange={(v) => setFb({ url: v })} placeholder="https://openrouter.ai/api/v1/chat/completions" />
-                  <TextField label="Model" mono value={fbOpen?.model ?? ""} error={errors["feedback.model"]} onChange={(v) => setFb({ model: v })} placeholder={preset === "local" ? "the name your server reports" : ""} />
+                  <TextField label={t("settings.ai.field.url")} mono className="sm:col-span-2" value={fbOpen?.url ?? ""} error={err("feedback.url")} onChange={(v) => setFb({ url: v })} placeholder="https://openrouter.ai/api/v1/chat/completions" />
+                  <TextField label={t("settings.ai.field.model")} mono value={fbOpen?.model ?? ""} error={err("feedback.model")} onChange={(v) => setFb({ model: v })} placeholder={preset === "local" ? t("settings.ai.field.localModelPlaceholder") : ""} />
                   <TextField
-                    label="API key variable"
+                    label={t("settings.ai.field.apiKeyVar")}
                     mono
                     value={fbOpen?.apiKeyEnv ?? ""}
-                    error={errors["feedback.apiKeyEnv"]}
-                    hint={!fbOpen?.apiKeyEnv ? "Empty: no Authorization header is sent." : undefined}
+                    error={err("feedback.apiKeyEnv")}
+                    hint={!fbOpen?.apiKeyEnv ? t("settings.ai.field.apiKeyVarEmptyHint") : undefined}
                     onChange={(v) => setFb({ apiKeyEnv: v })}
-                    placeholder="none"
+                    placeholder={t("settings.ai.field.nonePlaceholder")}
                   />
-                  <NumberField label="Timeout" suffix="s" value={sec(fbOpen?.timeoutMs ?? 45000)} error={errors["feedback.timeoutMs"]} onChange={(v) => setFb({ timeoutMs: ms(v) })} />
-                  <NumberField label="Temperature" step={0.1} value={fbOpen?.temperature ?? 0.3} error={errors["feedback.temperature"]} hint="0 to 2. Lower is steadier." onChange={(v) => setFb({ temperature: v })} />
+                  <NumberField label={t("settings.ai.field.timeout")} suffix="s" value={sec(fbOpen?.timeoutMs ?? 45000)} error={err("feedback.timeoutMs")} onChange={(v) => setFb({ timeoutMs: ms(v) })} />
+                  <NumberField label={t("settings.ai.field.temperature")} step={0.1} value={fbOpen?.temperature ?? 0.3} error={err("feedback.temperature")} hint={t("settings.ai.field.temperatureHint")} onChange={(v) => setFb({ temperature: v })} />
                   <div className="flex items-center justify-between gap-4 border-t pt-4 sm:col-span-2">
                     <label htmlFor="fb-vision" className="min-w-0">
-                      <span className="block text-sm">Accepts images</span>
-                      <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">On if this model can see, so drawings can be graded without a separate vision model.</span>
+                      <span className="block text-sm">{t("settings.ai.feedbackModel.acceptsImages")}</span>
+                      <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">{t("settings.ai.feedbackModel.acceptsImagesHintCustom")}</span>
                     </label>
                     <BigSwitch id="fb-vision" checked={!!fbOpen?.vision} onCheckedChange={(v) => setFb({ vision: v })} />
                   </div>
@@ -236,35 +250,35 @@ export function AiSection({ ai, saved, errors, onChange }: { ai: AiSettings; sav
                 )
               ) : (
                 <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
-                  No feedback model. AI-graded cards can't be graded without one.
-                  <Button size="sm" variant="outline" onClick={() => defaults?.feedback && set({ feedback: structuredClone(defaults.feedback) })}>Add the default</Button>
+                  {t("settings.ai.feedbackModel.missing")}
+                  <Button size="sm" variant="outline" onClick={() => defaults?.feedback && set({ feedback: structuredClone(defaults.feedback) })}>{t("settings.ai.feedbackModel.addDefault")}</Button>
                 </div>
               )}
             </Block>
 
             <Block
-              title="Vision model"
+              title={t("settings.ai.vision.title")}
               description={
                 ai.vision
-                  ? "Used for drawings and image answers instead of the feedback model."
+                  ? t("settings.ai.vision.descriptionSeparate")
                   : visionTarget
-                    ? "Drawings go to the feedback model, which accepts images."
-                    : "None. Drawing cards will fall back to self-rating until a model that accepts images is set."
+                    ? t("settings.ai.vision.descriptionFeedback")
+                    : t("settings.ai.vision.descriptionNone")
               }
               aside={
                 <BigSwitch
                   checked={!!ai.vision}
-                  aria-label="Use a separate vision model"
+                  aria-label={t("settings.ai.vision.switchAria")}
                   onCheckedChange={(on) => set({ vision: on ? { kind: "openai-chat", url: fbOpen?.url ?? "", model: "", apiKeyEnv: fbOpen?.apiKeyEnv, vision: true, temperature: 0.3, timeoutMs: 60000 } : null })}
                 />
               }
             >
               {visionOpen && (
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <TextField label="URL" mono className="sm:col-span-2" value={visionOpen.url} error={errors["vision.url"]} onChange={(v) => set({ vision: { ...visionOpen, url: v } })} />
-                  <TextField label="Model" mono value={visionOpen.model} error={errors["vision.model"]} onChange={(v) => set({ vision: { ...visionOpen, model: v } })} />
-                  <TextField label="API key variable" mono value={visionOpen.apiKeyEnv ?? ""} error={errors["vision.apiKeyEnv"]} onChange={(v) => set({ vision: { ...visionOpen, apiKeyEnv: v } })} placeholder="none" />
-                  <NumberField label="Timeout" suffix="s" value={sec(visionOpen.timeoutMs ?? 45000)} error={errors["vision.timeoutMs"]} onChange={(v) => set({ vision: { ...visionOpen, timeoutMs: ms(v) } })} />
+                  <TextField label={t("settings.ai.field.url")} mono className="sm:col-span-2" value={visionOpen.url} error={err("vision.url")} onChange={(v) => set({ vision: { ...visionOpen, url: v } })} />
+                  <TextField label={t("settings.ai.field.model")} mono value={visionOpen.model} error={err("vision.model")} onChange={(v) => set({ vision: { ...visionOpen, model: v } })} />
+                  <TextField label={t("settings.ai.field.apiKeyVar")} mono value={visionOpen.apiKeyEnv ?? ""} error={err("vision.apiKeyEnv")} onChange={(v) => set({ vision: { ...visionOpen, apiKeyEnv: v } })} placeholder={t("settings.ai.field.nonePlaceholder")} />
+                  <NumberField label={t("settings.ai.field.timeout")} suffix="s" value={sec(visionOpen.timeoutMs ?? 45000)} error={err("vision.timeoutMs")} onChange={(v) => set({ vision: { ...visionOpen, timeoutMs: ms(v) } })} />
                 </div>
               )}
             </Block>
@@ -278,6 +292,7 @@ export function AiSection({ ai, saved, errors, onChange }: { ai: AiSettings; sav
 }
 
 function EtudeAiBlock({ provider, onChange }: { provider: EtudeCloudProvider; onChange(patch: Partial<EtudeCloudProvider>): void }) {
+  const { t } = useI18n();
   const [st, setSt] = useState<AccountStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [buying, setBuying] = useState<CreditPackId | null>(null);
@@ -316,22 +331,25 @@ function EtudeAiBlock({ provider, onChange }: { provider: EtudeCloudProvider; on
     try {
       await openOutsideAsync(async () => (await account.creditsCheckout(pack)).url);
     } catch (e) {
-      toast.error("Couldn't open credit checkout", { description: (e as Error).message });
+      toast.error(t("settings.ai.etude.checkoutFailed"), { description: (e as Error).message });
     } finally {
       setBuying(null);
     }
   };
 
   return (
-    <Block title="Etude AI account" description="Uses your Etude account credits. Monthly credits refresh every billing cycle; prepaid credits never expire.">
+    <Block title={t("settings.ai.etude.title")} description={t("settings.ai.etude.description")}>
       {loading ? (
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2 className="size-4 animate-spin" /> Checking account…
+          <Loader2 className="size-4 animate-spin" /> {t("settings.ai.etude.checkingAccount")}
         </div>
       ) : !st?.signedIn ? (
         <div className="flex flex-col gap-2 text-sm">
           <p className="text-muted-foreground">
-            Sign in to your Etude account in <a href="#sync" className="font-medium text-foreground underline underline-offset-4">Settings → Sync</a> or <a href="#account" className="font-medium text-foreground underline underline-offset-4">Account</a> to use Etude AI and claim 1,000 free welcome credits.
+            {rich(t("settings.ai.etude.signInPrompt"), {
+              sync: (c) => <a href="#sync" className="font-medium text-foreground underline underline-offset-4">{c}</a>,
+              account: (c) => <a href="#account" className="font-medium text-foreground underline underline-offset-4">{c}</a>,
+            })}
           </p>
         </div>
       ) : (
@@ -341,22 +359,29 @@ function EtudeAiBlock({ provider, onChange }: { provider: EtudeCloudProvider; on
             <span className="font-medium">{st.email}</span>
             {wallet && (
               <span className="tabular-nums text-muted-foreground" data-ai-credits={wallet.totalRemaining}>
-                · <strong className="text-foreground">{wallet.totalRemaining.toLocaleString()}</strong> credits left
-                {wallet.purchasedBalance > 0 ? ` (${wallet.monthlyRemaining.toLocaleString()} monthly + ${wallet.purchasedBalance.toLocaleString()} prepaid)` : ""}
+                {rich(t("settings.ai.etude.creditsLeft", { count: wallet.totalRemaining, n: fmtNumber(wallet.totalRemaining) }), {
+                  b: (c) => <strong className="text-foreground">{c}</strong>,
+                })}
+                {wallet.purchasedBalance > 0
+                  ? t("settings.ai.etude.creditsBreakdown", {
+                      monthly: fmtNumber(wallet.monthlyRemaining),
+                      prepaid: fmtNumber(wallet.purchasedBalance),
+                    })
+                  : ""}
               </span>
             )}
           </div>
           {walletWarning80(wallet) && (
             <p className="text-xs text-warning" role="status">
-              You've used over 80% of your monthly AI credits. When credits run out, cards fall back to self-rating until renewal or top-up.
+              {t("settings.ai.etude.warning80")}
             </p>
           )}
           {models.length > 0 && (
-            <Field label="Chat model for Ask Etude" hint="Curated fast models available on Etude AI credits. Use your own API key or ChatGPT for other models.">
+            <Field label={t("settings.ai.etude.chatModelLabel")} hint={t("settings.ai.etude.chatModelHint")}>
               <Select value={provider.model || "__default__"} onValueChange={(v) => onChange({ model: v === "__default__" ? undefined : v })}>
                 <SelectTrigger className="phone:h-10 h-9 sm:max-w-sm"><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="__default__">Automatic (recommended)</SelectItem>
+                  <SelectItem value="__default__">{t("settings.ai.etude.chatModelAuto")}</SelectItem>
                   {models.map((m) => (
                     <SelectItem key={m.id} value={m.id}>{m.name}</SelectItem>
                   ))}
@@ -369,7 +394,7 @@ function EtudeAiBlock({ provider, onChange }: { provider: EtudeCloudProvider; on
               {webPacks.map((p) => (
                 <Button key={p.id} variant="outline" size="sm" className="phone:h-10 h-8 gap-1.5" disabled={buying !== null} onClick={() => void buyWebPack(p.id)}>
                   {buying === p.id ? <Loader2 className="size-3.5 animate-spin" /> : <ExternalLink className="size-3.5" />}
-                  Buy {p.credits.toLocaleString()} credits · US${(p.webPrice / 100).toFixed(0)}
+                  {t("settings.ai.etude.buyPack", { count: p.credits, credits: fmtNumber(p.credits), price: fmtUsd(p.webPrice / 100, 0) })}
                 </Button>
               ))}
             </div>
@@ -378,7 +403,7 @@ function EtudeAiBlock({ provider, onChange }: { provider: EtudeCloudProvider; on
             <AppStoreCreditPacks packs={storePacks} onBought={load} />
           )}
           <p className="text-xs leading-relaxed text-muted-foreground">
-            Privacy: unlike end-to-end encrypted Sync, Etude AI sends the card and your answer through Etude's server to OpenRouter so we can meter credits. We don't store your cards or answers on our server.
+            {t("settings.ai.etude.privacyNote")}
           </p>
         </div>
       )}
@@ -387,12 +412,13 @@ function EtudeAiBlock({ provider, onChange }: { provider: EtudeCloudProvider; on
 }
 
 function KeysBlock({ ai, saved }: { ai: AiSettings; saved: SettingsResponse }) {
+  const { t } = useI18n();
   const vars = keyVars(ai);
   if (serverless()) return <LocalKeysBlock ai={ai} vars={vars.length ? vars : [{ name: "OPENROUTER_API_KEY", usedBy: ["feedback"] }]} saved={saved} />;
   if (!vars.length)
     return (
-      <Block title="API keys">
-        <p className="text-sm text-muted-foreground">The current setup doesn't need any key.</p>
+      <Block title={t("settings.ai.keys.title")}>
+        <p className="text-sm text-muted-foreground">{t("settings.ai.keys.noneNeeded")}</p>
       </Block>
     );
   return (
@@ -400,18 +426,17 @@ function KeysBlock({ ai, saved }: { ai: AiSettings; saved: SettingsResponse }) {
       ai={ai}
       vars={vars}
       saved={saved}
-      description={
-        <>
-          Saved to <code className="font-mono text-foreground/90">~/.etude/.env</code>, readable only by you, and used right away. Etude never shows a key again after you save it.
-          {" "}From a terminal: <code className="font-mono text-foreground/90">etude settings key set NAME</code> reads the key from stdin.
-        </>
-      }
+      description={rich(t("settings.ai.keys.descriptionLocal"), {
+        c1: (c) => <code className="font-mono text-foreground/90">{c}</code>,
+        c2: (c) => <code className="font-mono text-foreground/90">{c}</code>,
+      })}
     />
   );
 }
 
 /** No server here (browser build, phone apps): keys are pasted in and kept in the app's private storage. */
 function LocalKeysBlock({ ai, vars, saved, description }: { ai: AiSettings; vars: { name: string; usedBy: string[] }[]; saved: SettingsResponse; description?: React.ReactNode }) {
+  const { t } = useI18n();
   const [status, setStatus] = useState<Record<string, boolean>>(saved.keyStatus);
   const [values, setValues] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
@@ -424,41 +449,45 @@ function LocalKeysBlock({ ai, vars, saved, description }: { ai: AiSettings; vars
       await saveApiKey(name, value);
       setStatus((s) => ({ ...s, [name]: !!value.trim() }));
       setValues((v) => ({ ...v, [name]: "" }));
-      toast.success(value.trim() ? (serverless() ? `${name} saved on this device` : `${name} saved`) : `${name} removed`);
+      toast.success(
+        value.trim()
+          ? (serverless() ? t("settings.ai.keys.savedOnDevice", { name }) : t("settings.ai.keys.saved", { name }))
+          : t("settings.ai.keys.removed", { name }),
+      );
     } catch (e) {
-      toast.error("Couldn't save the key", { description: (e as Error).message });
+      toast.error(t("settings.ai.keys.saveFailed"), { description: (e as Error).message });
     } finally {
       setBusy(null);
     }
   };
   return (
-    <Block title="API keys" description={description ?? "Stored only on this device, in the app's private storage. Etude never shows a key again after you save it."}>
+    <Block title={t("settings.ai.keys.title")} description={description ?? t("settings.ai.keys.descriptionDevice")}>
       <ul className="flex flex-col gap-4">
         {vars.map((v) => (
           <li key={v.name} className="flex flex-col gap-2" data-local-key={v.name}>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
               {status[v.name] ? <CircleCheck className="size-4 shrink-0 text-success" /> : <CircleAlert className="size-4 shrink-0 text-warning" />}
               <span className="font-mono text-[13px]">{v.name}</span>
-              <span className={cn("text-xs", status[v.name] ? "text-success" : "text-warning")}>{status[v.name] ? "set" : "missing"}</span>
-              <span className="text-xs text-muted-foreground">· {v.usedBy.join(", ")}</span>
+              <span className={cn("text-xs", status[v.name] ? "text-success" : "text-warning")}>{status[v.name] ? t("settings.ai.keys.statusSet") : t("settings.ai.keys.statusMissing")}</span>
+              <span className="text-xs text-muted-foreground">· {v.usedBy.map((u) => (USED_BY_KEYS[u] ? t(USED_BY_KEYS[u]) : u)).join(", ")}</span>
             </div>
             <div className="flex gap-2">
               <Input
                 type="password"
-                aria-label={`Value for ${v.name}`}
+                aria-label={t("settings.ai.keys.inputAria", { name: v.name })}
                 autoComplete="off"
                 spellCheck={false}
-                placeholder={status[v.name] ? "Paste a new key to replace it" : "Paste the key"}
+                placeholder={status[v.name] ? t("settings.ai.keys.placeholderReplace") : t("settings.ai.keys.placeholderPaste")}
                 className="phone:h-10 font-mono text-[13px] h-9"
                 value={values[v.name] ?? ""}
                 onChange={(e) => setValues((x) => ({ ...x, [v.name]: e.target.value }))}
               />
               <Button size="sm" className="phone:h-10 h-9" disabled={busy === v.name || !(values[v.name] ?? "").trim()} onClick={() => saveKey(v.name, values[v.name] ?? "")}>
-                Save
+                {t("settings.common.save")}
               </Button>
               {status[v.name] && (
                 <Button size="sm" variant="outline" className="phone:h-10 h-9" disabled={busy === v.name} onClick={() => save(v.name, "")}>
-                  Remove
+                  {t("settings.common.remove")}
                 </Button>
               )}
             </div>
@@ -471,6 +500,7 @@ function LocalKeysBlock({ ai, vars, saved, description }: { ai: AiSettings; vars
 }
 
 function TestBlock({ ai, saved }: { ai: AiSettings; saved: SettingsResponse }) {
+  const { t } = useI18n();
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<TestResult | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -501,13 +531,13 @@ function TestBlock({ ai, saved }: { ai: AiSettings; saved: SettingsResponse }) {
   const sameError = !!result?.verdictError && result.verdictError === result.feedbackError;
   return (
     <Block
-      title="Test"
-      description={<>Grades the answer “hypertext transfer protocol” to “What does HTTP stand for?” with the saved settings{unsaved ? ". Save first to test your edits" : ""}.</>}
+      title={t("settings.ai.test.title")}
+      description={unsaved ? t("settings.ai.test.descriptionUnsaved") : t("settings.ai.test.description")}
       stackAside
       aside={
         <Button size="sm" variant="outline" className="phone:h-10 gap-1.5 h-8" onClick={() => consent.confirm(aiProvidersOf(saved.ai), () => void run())} disabled={running || unsaved}>
           {running ? <Loader2 className="size-4 animate-spin" /> : <FlaskConical className="size-4" />}
-          {running ? "Testing…" : "Run test"}
+          {running ? t("settings.ai.test.testing") : t("settings.ai.test.runButton")}
         </Button>
       }
     >
@@ -518,24 +548,30 @@ function TestBlock({ ai, saved }: { ai: AiSettings; saved: SettingsResponse }) {
           <CircleAlert className="mt-0.5 size-4 shrink-0 text-destructive" />
           <div className="min-w-0">
             <p className="break-words text-destructive">{result.verdictError}</p>
-            {/ is not set$/.test(result.verdictError ?? "") && <p className="mt-1 text-xs text-muted-foreground">Paste it under API keys above, then run the test again.</p>}
+            {/ is not set$/.test(result.verdictError ?? "") && <p className="mt-1 text-xs text-muted-foreground">{t("settings.ai.test.missingKeyHint")}</p>}
           </div>
         </div>
       )}
       {result && !sameError && (
         <div className="grid gap-3 sm:grid-cols-2">
-          <TestPart title="Verdict" error={result.verdictError}>
+          <TestPart title={t("settings.ai.test.verdictTitle")} error={result.verdictError}>
             {v && (
               <>
                 <div className="flex items-baseline gap-2">
-                  <span className={cn("text-base font-medium capitalize", v.verdict === "correct" ? "text-success" : v.verdict === "partial" ? "text-warning" : "text-danger")}>{v.verdict}</span>
-                  <span className="tabular text-sm text-muted-foreground">score {v.score.toFixed(2)}{v.confidence != null ? `, confidence ${v.confidence.toFixed(2)}` : ""}</span>
+                  <span className={cn("text-base font-medium capitalize", v.verdict === "correct" ? "text-success" : v.verdict === "partial" ? "text-warning" : "text-danger")}>
+                    {VERDICT_KEYS[v.verdict] ? t(VERDICT_KEYS[v.verdict]) : v.verdict}
+                  </span>
+                  <span className="tabular text-sm text-muted-foreground">
+                    {v.confidence != null
+                      ? t("settings.ai.test.scoreConfidence", { score: fmtFixed(v.score, 2), confidence: fmtFixed(v.confidence, 2) })
+                      : t("settings.ai.test.score", { score: fmtFixed(v.score, 2) })}
+                  </span>
                 </div>
                 <Meta model={v.model} ms={v.ms} cost={v.cost} credits={v.credits} />
               </>
             )}
           </TestPart>
-          <TestPart title="Feedback" error={result.feedbackError}>
+          <TestPart title={t("settings.ai.feedback.title")} error={result.feedbackError}>
             {f && (
               <>
                 <Markdown className="text-sm">{f.feedback}</Markdown>
@@ -543,8 +579,20 @@ function TestBlock({ ai, saved }: { ai: AiSettings; saved: SettingsResponse }) {
               </>
             )}
           </TestPart>
-          {hasCredits && <p className="text-xs text-muted-foreground sm:col-span-2">This test used <span className="tabular text-foreground/85">{fmtCredits(credits)}</span> in total.</p>}
-          {hasCost && <p className="text-xs text-muted-foreground sm:col-span-2">This test cost <span className="tabular text-foreground/85">{fmtCost(cost)}</span> in total, as reported by the providers.</p>}
+          {hasCredits && (
+            <p className="text-xs text-muted-foreground sm:col-span-2">
+              {rich(t("settings.ai.test.totalCredits", { credits: fmtCredits(credits, t) }), {
+                v: (c) => <span className="tabular text-foreground/85">{c}</span>,
+              })}
+            </p>
+          )}
+          {hasCost && (
+            <p className="text-xs text-muted-foreground sm:col-span-2">
+              {rich(t("settings.ai.test.totalCost", { cost: fmtCost(cost) }), {
+                v: (c) => <span className="tabular text-foreground/85">{c}</span>,
+              })}
+            </p>
+          )}
         </div>
       )}
     </Block>
@@ -564,20 +612,21 @@ function TestPart({ title, error, children }: { title: string; error?: string; c
 }
 
 function Meta({ model, ms, cost, credits }: { model: string; ms: number; cost?: number; credits?: number }) {
+  const { t } = useI18n();
   return (
     <dl className="mt-auto grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 border-t pt-2.5 text-xs">
-      <dt className="text-muted-foreground">Model</dt>
+      <dt className="text-muted-foreground">{t("settings.ai.field.model")}</dt>
       <dd className="min-w-0 break-all font-mono text-foreground/85">{model}</dd>
-      <dt className="text-muted-foreground">Time</dt>
-      <dd className="tabular text-foreground/85">{fmtMs(ms)}</dd>
+      <dt className="text-muted-foreground">{t("settings.ai.test.metaTime")}</dt>
+      <dd className="tabular text-foreground/85">{fmtMs(ms, t)}</dd>
       {credits != null ? (
         <>
-          <dt className="text-muted-foreground">Cost</dt>
-          <dd className="tabular text-foreground/85">{fmtCredits(credits)}</dd>
+          <dt className="text-muted-foreground">{t("settings.ai.test.metaCost")}</dt>
+          <dd className="tabular text-foreground/85">{fmtCredits(credits, t)}</dd>
         </>
       ) : cost != null && (
         <>
-          <dt className="text-muted-foreground">Cost</dt>
+          <dt className="text-muted-foreground">{t("settings.ai.test.metaCost")}</dt>
           <dd className="tabular text-foreground/85">{fmtCost(cost)}</dd>
         </>
       )}
@@ -585,9 +634,9 @@ function Meta({ model, ms, cost, credits }: { model: string; ms: number; cost?: 
   );
 }
 
-const fmtCredits = (n: number) => `${n.toLocaleString()} ${n === 1 ? "credit" : "credits"}`;
+const fmtCredits = (n: number, t: TranslateFn = translate) => t("settings.ai.test.credits", { count: n, n: fmtNumber(n) });
 
 // Two significant digits, written out: $0.0000057 reads better than 5.7e-6.
-const fmtCost = (c: number) => (c <= 0 ? "$0" : `$${c.toFixed(Math.min(10, Math.max(2, 1 - Math.floor(Math.log10(c)))))}`);
+const fmtCost = (c: number) => c <= 0 ? fmtUsd(0, 0, "$") : fmtUsd(c, Math.min(10, Math.max(2, 1 - Math.floor(Math.log10(c)))), "$");
 
-const fmtMs = (ms: number) => `${(ms / 1000).toFixed(ms < 10_000 ? 2 : 1)} s`;
+const fmtMs = (ms: number, t: TranslateFn = translate) => t("settings.ai.test.seconds", { n: fmtFixed(ms / 1000, ms < 10_000 ? 2 : 1) });

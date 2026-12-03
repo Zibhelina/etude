@@ -8,6 +8,7 @@ import { ArrowDownToLine } from "lucide-react";
 import { etudeFetch, isLocal } from "@/lib/transport";
 import { MEDIA_EVENT, MEDIA_STATE_EVENT, mediaPending } from "@/lib/sync";
 import { cn } from "@/lib/utils";
+import { t, useI18n } from "@/lib/i18n";
 
 const OWN = /^\/(api|media|type-assets)\//;
 
@@ -182,7 +183,7 @@ export function etudeDownload(e: React.MouseEvent<HTMLAnchorElement>) {
     tmp.click();
     tmp.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
-  }).catch((err) => toast.error(`Couldn't save the file: ${err instanceof Error ? err.message : err}`));
+  }).catch((err) => toast.error(t("media.download.saveFailed", { error: err instanceof Error ? err.message : String(err) })));
 }
 
 /** <img> that also loads the app's own URLs when there's no server. */
@@ -202,11 +203,12 @@ export function EtudeImg({ src, onError, ...rest }: ComponentProps<"img">) {
 }
 
 function ImageOnItsWay({ className, width, height }: { className?: string; width?: number | string; height?: number | string }) {
+  const { t } = useI18n();
   return (
-    <span role="img" aria-label="Image on its way, still syncing" className={cn("inline-flex min-h-24 min-w-40 flex-col items-center justify-center gap-1 rounded-lg border border-dashed bg-muted/40 px-4 py-3 text-center text-xs text-muted-foreground", className, "bg-muted/40")} style={{ width, height }}>
+    <span role="img" aria-label={t("sync.media.imageOnItsWayAria")} className={cn("inline-flex min-h-24 min-w-40 flex-col items-center justify-center gap-1 rounded-lg border border-dashed bg-muted/40 px-4 py-3 text-center text-xs text-muted-foreground", className, "bg-muted/40")} style={{ width, height }}>
       <ArrowDownToLine className="size-5" aria-hidden />
-      <span className="font-medium text-foreground/80">Image on its way</span>
-      <span>Still syncing</span>
+      <span className="font-medium text-foreground/80">{t("sync.media.imageOnItsWay")}</span>
+      <span>{t("sync.media.stillSyncing")}</span>
     </span>
   );
 }

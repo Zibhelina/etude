@@ -8,6 +8,7 @@ import "katex/dist/katex.min.css";
 import { Code2, SquareKanban, FileCode2, FilePlus2, FileText, Folder, FolderInput, FolderPlus, Globe, PenTool, Pin, Plus, Search } from "lucide-react";
 import { api, type NoteDoc, type NotePreview, type NoteSummary } from "@/lib/api";
 import { useEtudeSrc } from "@/lib/local-url";
+import { fmtDate, fmtNumber, t, useI18n } from "@/lib/i18n";
 import { useScheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { highlight } from "@/editor/highlight";
@@ -58,17 +59,17 @@ const fallbackIcon = (n: { kind?: string }) => (n.kind === "canvas" ? "🎨" : n
 
 function ago(iso: string | null | undefined): string {
   if (!iso) return "";
-  const t = Date.parse(iso);
-  if (!Number.isFinite(t)) return "";
-  const m = Math.round((Date.now() - t) / 60000);
-  if (m < 1) return "just now";
-  if (m < 60) return `${m} min ago`;
+  const ts = Date.parse(iso);
+  if (!Number.isFinite(ts)) return "";
+  const m = Math.round((Date.now() - ts) / 60000);
+  if (m < 1) return t("notes.time.justNow");
+  if (m < 60) return t("notes.time.minutesAgo", { count: m, n: fmtNumber(m) });
   const h = Math.round(m / 60);
-  if (h < 24) return `${h} h ago`;
+  if (h < 24) return t("notes.time.hoursAgo", { count: h, n: fmtNumber(h) });
   const d = Math.round(h / 24);
-  if (d === 1) return "yesterday";
-  if (d < 30) return `${d} days ago`;
-  return new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric", year: new Date(t).getFullYear() === new Date().getFullYear() ? undefined : "numeric" });
+  if (d === 1) return t("notes.time.yesterday");
+  if (d < 30) return t("notes.time.daysAgo", { count: d, n: fmtNumber(d) });
+  return fmtDate(ts, { month: "short", day: "numeric", year: new Date(ts).getFullYear() === new Date().getFullYear() ? undefined : "numeric" });
 }
 
 function KindIcon({ n, size = 18 }: { n: NoteSummary; size?: number }) {
@@ -159,6 +160,7 @@ function Img({ src }: { src: string }) {
 
 /** One top-level block of a page, drawn read-only and small. */
 function Block({ n }: { n: NoteDoc }) {
+  const { t } = useI18n();
   const kids = n.content ?? [];
   switch (n.type) {
     case "paragraph":
@@ -207,8 +209,8 @@ function Block({ n }: { n: NoteDoc }) {
     case "noteCards":
       return (
         <div className="ns-cardblock">
-          <small>{n.type === "noteCard" ? "Card" : "Cards"}</small>
-          <div>{n.type === "noteCards" ? String(n.attrs?.deck || n.attrs?.q || "A few cards") : "Answer it in the page"}</div>
+          <small>{n.type === "noteCard" ? t("notes.start.block.card") : t("notes.start.block.cards")}</small>
+          <div>{n.type === "noteCards" ? String(n.attrs?.deck || n.attrs?.q || t("notes.start.block.aFewCards")) : t("notes.start.block.answerInPage")}</div>
         </div>
       );
     case "image":
@@ -224,7 +226,7 @@ function Block({ n }: { n: NoteDoc }) {
     case "htmlEmbed":
     case "noteVideo":
     case "notePdf":
-      return <div className="ns-cardblock"><small>{n.type === "canvasEmbed" ? "Canvas" : n.type === "portal" ? "Portal" : n.type === "htmlEmbed" ? "HTML" : n.type === "noteVideo" ? "Video" : "PDF"}</small><div>{String(n.attrs?.title || n.attrs?.name || "")}</div></div>;
+      return <div className="ns-cardblock"><small>{n.type === "canvasEmbed" ? t("notes.start.block.canvas") : n.type === "portal" ? t("notes.start.block.portal") : n.type === "htmlEmbed" ? t("notes.start.block.html") : n.type === "noteVideo" ? t("notes.start.block.video") : t("notes.start.block.pdf")}</small><div>{String(n.attrs?.title || n.attrs?.name || "")}</div></div>;
     default:
       return kids.length && kids.every((k) => k.type === "text") ? <p><Inline nodes={kids} /></p> : null;
   }
@@ -279,6 +281,7 @@ function PdfPeek({ id }: { id: string }) {
 
 /** The top of the note, small and read-only: icon, title, then its first blocks (or a file's first lines). */
 function Peek({ n, p }: { n: NoteSummary; p: NotePreview | undefined }) {
+  const { t, fmtNumber } = useI18n();
   const head = (one?: boolean) => (
     <>
       <span className="ns-pic"><KindIcon n={n} size={30} /></span>
@@ -325,7 +328,7 @@ function Peek({ n, p }: { n: NoteSummary; p: NotePreview | undefined }) {
     <div className="ns-top">
       <span className="ns-pic"><KindIcon n={n} size={30} /></span>
       <div className="ns-ttl">{display(n)}</div>
-      {n.kind === "folder" ? <p className="ns-muted">{n.children} {n.children === 1 ? "thing" : "things"} inside</p> : p?.blocks.map((b, i) => <Block key={i} n={b} />)}
+      {n.kind === "folder" ? <p className="ns-muted">{t("notes.folder.itemsInside", { count: n.children, n: fmtNumber(n.children) })}</p> : p?.blocks.map((b, i) => <Block key={i} n={b} />)}
     </div>
   );
 }
@@ -358,6 +361,7 @@ export function NoteStart({ bar, list, phone, onOpen, onCreate, onPin, actions }
   onPin(n: NoteSummary, on: boolean): void;
   actions: StartActions;
 }) {
+  const { t } = useI18n();
   const [q, setQ] = useState("");
   const [sel, setSel] = useState(0);
   const box = useRef<HTMLInputElement>(null);
@@ -465,14 +469,15 @@ export function NoteStart({ bar, list, phone, onOpen, onCreate, onPin, actions }
     const isPinned = !!n.pinned;
     // Where it lives: the folder or page it's in (the whole path is in the Earlier rows and the results).
     const parent = n.parentId ? by.get(n.parentId) : undefined;
-    const where = parent ? display(parent) : "Notebook";
+    const where = parent ? display(parent) : t("notes.notebook");
     const when = ago(n.opened ?? n.updated);
+    const title = display(n);
     return (
       <div
         key={n.id}
         role="link"
         tabIndex={0}
-        title={display(n)}
+        title={title}
         className="ns-card"
         data-note={n.id}
         {...dragProps(n)}
@@ -484,9 +489,9 @@ export function NoteStart({ bar, list, phone, onOpen, onCreate, onPin, actions }
         <button
           type="button"
           className={cn("ns-pin", isPinned && "is-on")}
-          aria-label={isPinned ? `Unpin ${display(n)}` : `Pin ${display(n)}`}
+          aria-label={isPinned ? t("notes.start.unpinAria", { title }) : t("notes.start.pinAria", { title })}
           aria-pressed={isPinned}
-          title={isPinned ? "Unpin" : "Pin to the start page"}
+          title={isPinned ? t("notes.menu.unpin") : t("notes.menu.pinToStart")}
           onClick={(e) => (e.stopPropagation(), onPin(n, !isPinned))}
           onKeyDown={(e) => e.stopPropagation()}
         >
@@ -514,8 +519,8 @@ export function NoteStart({ bar, list, phone, onOpen, onCreate, onPin, actions }
       <div className="ns-scroll">
         <div className="ns-in">
           <div className="ns-hero">
-            <h1 className="ns-title lib-title">Notebook</h1>
-            <p className="ns-date">{new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</p>
+            <h1 className="ns-title lib-title">{t("notes.notebook")}</h1>
+            <p className="ns-date">{fmtDate(new Date(), { weekday: "long", month: "long", day: "numeric" })}</p>
           </div>
           <label className={cn("ns-search", query && "is-typed")}>
             <Search className="size-5 shrink-0 text-muted-foreground" aria-hidden />
@@ -528,8 +533,8 @@ export function NoteStart({ bar, list, phone, onOpen, onCreate, onPin, actions }
                 setQ(e.target.value);
               }}
               onKeyDown={onKey}
-              placeholder="Find a page, or type a title for a new one"
-              aria-label="Find a page, or type a title for a new one"
+              placeholder={t("notes.start.searchPlaceholder")}
+              aria-label={t("notes.start.searchPlaceholder")}
               autoComplete="off"
               spellCheck={false}
               role="combobox"
@@ -537,11 +542,11 @@ export function NoteStart({ bar, list, phone, onOpen, onCreate, onPin, actions }
               aria-controls="ns-results"
               aria-activedescendant={query ? `ns-r-${sel}` : undefined}
             />
-            <span className="ns-search-ent" aria-hidden>↵ open</span>
+            <span className="ns-search-ent" aria-hidden>{t("notes.start.enterOpen")}</span>
           </label>
 
           {query ? (
-            <div ref={resRef} id="ns-results" role="listbox" aria-label="Pages" className="ns-results">
+            <div ref={resRef} id="ns-results" role="listbox" aria-label={t("notes.pagesAria")} className="ns-results">
               {hits.map((h, i) => (
                 <div
                   key={h.n.id}
@@ -557,7 +562,7 @@ export function NoteStart({ bar, list, phone, onOpen, onCreate, onPin, actions }
                   <span className="ns-row-ic"><KindIcon n={h.n} /></span>
                   <span className="ns-row-t"><Marked text={display(h.n)} marks={h.marks} /></span>
                   <span className="ns-row-p">{h.path}</span>
-                  <span className="ns-row-w">{h.n.kind === "pdf" ? "PDF" : h.n.kind === "canvas" ? "Canvas" : h.n.kind === "folder" ? "Folder" : h.n.kind === "file" ? "File" : h.n.kind === "web" ? "Web" : h.n.kind === "kanban" ? "Kanban" : ""}</span>
+                  <span className="ns-row-w">{h.n.kind === "pdf" ? t("notes.kind.pdf") : h.n.kind === "canvas" ? t("notes.kind.canvas") : h.n.kind === "folder" ? t("notes.kind.folder") : h.n.kind === "file" ? t("notes.kind.file") : h.n.kind === "web" ? t("notes.kind.web") : h.n.kind === "kanban" ? t("notes.kind.kanban") : ""}</span>
                 </div>
               ))}
               <div
@@ -571,7 +576,7 @@ export function NoteStart({ bar, list, phone, onOpen, onCreate, onPin, actions }
                 onClick={(e) => choose(hits.length, e.ctrlKey || e.metaKey)}
               >
                 <span className="ns-row-ic"><Plus className="size-4" /></span>
-                <span className="ns-row-t">New page “{query}”</span>
+                <span className="ns-row-t">{t("notes.start.newPageNamed", { title: query })}</span>
                 <span className="ns-row-p" />
                 <span className="ns-row-w">{phone ? "" : "↵"}</span>
               </div>
@@ -579,33 +584,33 @@ export function NoteStart({ bar, list, phone, onOpen, onCreate, onPin, actions }
           ) : (
             <>
               <div className="ns-acts">
-                {act("Page", <FilePlus2 className="size-4" />, actions.page, [MOD, ALT, "N"])}
-                {act("Canvas", <PenTool className="size-4" />, actions.canvas, [MOD, ALT, "C"])}
-                {act("File", <FileCode2 className="size-4" />, actions.file, [MOD, ALT, "F"])}
-                {act("Folder", <FolderPlus className="size-4" />, actions.folder)}
-                {act("PDF", <FileText className="size-4" />, actions.pdf)}
-                {actions.web && act("Web", <Globe className="size-4" />, actions.web)}
+                {act(t("notes.kind.page"), <FilePlus2 className="size-4" />, actions.page, [MOD, ALT, "N"])}
+                {act(t("notes.kind.canvas"), <PenTool className="size-4" />, actions.canvas, [MOD, ALT, "C"])}
+                {act(t("notes.kind.file"), <FileCode2 className="size-4" />, actions.file, [MOD, ALT, "F"])}
+                {act(t("notes.kind.folder"), <FolderPlus className="size-4" />, actions.folder)}
+                {act(t("notes.kind.pdf"), <FileText className="size-4" />, actions.pdf)}
+                {actions.web && act(t("notes.kind.web"), <Globe className="size-4" />, actions.web)}
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <button type="button" className="ns-act" title="Import Markdown files or a vault">
+                    <button type="button" className="ns-act" title={t("notes.start.importTooltip")}>
                       <span className="ns-act-ic" aria-hidden><FolderInput className="size-4" /></span>
-                      <span className="truncate">Import</span>
+                      <span className="truncate">{t("notes.start.import")}</span>
                     </button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="center" className="w-64">
-                    <DropdownMenuItem onSelect={actions.importMd}>Markdown, code or .excalidraw files…</DropdownMenuItem>
-                    <DropdownMenuItem onSelect={actions.importVault}>A folder (Obsidian vault)…</DropdownMenuItem>
-                    {actions.openFolder && <DropdownMenuItem onSelect={actions.openFolder}>Open a folder where it is, without importing…</DropdownMenuItem>}
+                    <DropdownMenuItem onSelect={actions.importMd}>{t("notes.start.importFiles")}</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={actions.importVault}>{t("notes.start.importVault")}</DropdownMenuItem>
+                    {actions.openFolder && <DropdownMenuItem onSelect={actions.openFolder}>{t("notes.start.openFolderNoImport")}</DropdownMenuItem>}
                   </DropdownMenuContent>
                 </DropdownMenu>
               </div>
 
               {nothing ? (
-                <p className="ns-none">Pages you open show up here.</p>
+                <p className="ns-none">{t("notes.start.empty")}</p>
               ) : (
                 <>
-                  <section className={cn("ns-sec ns-drop", dragFrom === "recent" && "is-target", over === "pinned" && "is-over")} aria-label="Pinned" {...dropProps("pinned")}>
-                    <div className="ns-lbl">Pinned</div>
+                  <section className={cn("ns-sec ns-drop", dragFrom === "recent" && "is-target", over === "pinned" && "is-over")} aria-label={t("notes.start.pinned")} {...dropProps("pinned")}>
+                    <div className="ns-lbl">{t("notes.start.pinned")}</div>
                     {pinned.length ? (
                       <div className="ns-shelf">
                         {pinned.map(card)}
@@ -613,26 +618,26 @@ export function NoteStart({ bar, list, phone, onOpen, onCreate, onPin, actions }
                         {Array.from({ length: (4 - (pinned.length % 4)) % 4 }, (_, i) => (
                           <div key={`ghost-${i}`} className={cn("ns-ghost", i >= (2 - (pinned.length % 2)) % 2 && "ns-ghost-wide")} aria-hidden>
                             <Pin className="size-4" />
-                            <span>{dragFrom === "recent" ? "Drop it here to pin it" : "Drag a page here to pin it"}</span>
+                            <span>{dragFrom === "recent" ? t("notes.start.dropToPin") : t("notes.start.dragToPin")}</span>
                           </div>
                         ))}
                       </div>
                     ) : (
                       <div className="ns-pinnone">
                         <Pin className="size-[18px] shrink-0" aria-hidden />
-                        {dragFrom === "recent" ? "Drop it here to pin it." : "Pin a page to keep it here: drag a card here, press its pin, or right-click a page."}
+                        {dragFrom === "recent" ? t("notes.start.dropToPinSentence") : t("notes.start.pinEmptyHint")}
                       </div>
                     )}
                   </section>
                   {jump.length > 0 && (
-                    <section className={cn("ns-sec ns-drop", dragFrom === "pinned" && "is-target", over === "recent" && "is-over")} aria-label="Jump back in" {...dropProps("recent")}>
-                      <div className="ns-lbl">Jump back in</div>
+                    <section className={cn("ns-sec ns-drop", dragFrom === "pinned" && "is-target", over === "recent" && "is-over")} aria-label={t("notes.start.jumpBackIn")} {...dropProps("recent")}>
+                      <div className="ns-lbl">{t("notes.start.jumpBackIn")}</div>
                       <div className="ns-shelf">{jump.map(card)}</div>
                     </section>
                   )}
                   {earlier.length > 0 && (
-                    <section className="ns-sec ns-earlier" aria-label="Earlier">
-                      <div className="ns-lbl">Earlier</div>
+                    <section className="ns-sec ns-earlier" aria-label={t("notes.start.earlier")}>
+                      <div className="ns-lbl">{t("notes.start.earlier")}</div>
                       <div className="ns-grid2">
                         {earlier.map((n) => (
                           <button

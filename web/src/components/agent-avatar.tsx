@@ -11,6 +11,8 @@ import { EtudeImg } from "@/lib/local-url";
 import { navigate } from "@/lib/router";
 import { mediaUrl, MINIMI_PROFILE_ID, useAgentProfiles, type ProfileView } from "@/lib/agent-profiles";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n";
+import { agentProfileNote } from "@/lib/agent-profile-note";
 
 /** Settings → AI → Agents. */
 export function openAgentSettings() {
@@ -43,6 +45,7 @@ export function AgentAvatar({ profile, size = 34, className }: { profile: Pick<P
 
 /** The avatar and name at the top of a chat; a click lists the profiles, and picking one starts a chat with it. */
 export function AgentSwitcher({ current, onPick, disabled, className, compact, avatar = true }: { current: ProfileView; onPick(id: string): void; disabled?: boolean; className?: string; compact?: boolean; avatar?: boolean }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   // No row is highlighted until the pointer or the arrow keys move: the current one is marked by its colour only.
   const [moved, setMoved] = useState(false);
@@ -54,7 +57,7 @@ export function AgentSwitcher({ current, onPick, disabled, className, compact, a
         <button
           type="button"
           disabled={disabled}
-          aria-label={`Talking to ${current.name}. Change who you talk to`}
+          aria-label={t("agent.switcher.changeAria", { name: current.name })}
           data-agent-switcher
           data-bare={avatar ? undefined : ""}
           className={cn("mchat-round flex h-9 max-w-[11rem] min-w-0 shrink-0 items-center gap-1.5 rounded-full pr-2.5 text-sm font-semibold transition-colors outline-ring focus-visible:outline-2 disabled:opacity-60 data-[state=open]:bg-accent", avatar ? "pl-1" : "pl-3", className)}
@@ -93,7 +96,7 @@ export function AgentSwitcher({ current, onPick, disabled, className, compact, a
                     <AgentAvatar profile={p} size={26} className={cn(!p.available && "opacity-50")} />
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className={cn("truncate text-sm", on ? "font-semibold text-highlight" : "text-foreground", !p.available && "text-muted-foreground")}>{p.name}</span>
-                      {!p.available && p.note && <span className="truncate text-[11.5px] leading-tight text-muted-foreground">{p.note}</span>}
+                      {!p.available && p.note && <span className="truncate text-[11.5px] leading-tight text-muted-foreground">{agentProfileNote(p.note, t)}</span>}
                     </span>
                   </CommandItem>
                 );
@@ -110,7 +113,7 @@ export function AgentSwitcher({ current, onPick, disabled, className, compact, a
                 className="gap-2.5 text-muted-foreground"
               >
                 <Settings2 className="size-4" />
-                Edit agents…
+                {t("settings.agents.editAgents")}
               </CommandItem>
             </CommandGroup>
           </CommandList>

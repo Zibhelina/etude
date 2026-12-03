@@ -4,11 +4,14 @@ import { AlertTriangle, Download, Loader2, Puzzle, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { Group } from "@/components/settings-ui";
+import { Group, rich } from "@/components/settings-ui";
 import { api, type BundledPluginInfo, type InstalledPluginInfo } from "@/lib/api";
+import { useI18n } from "@/lib/i18n";
 import { notifyPluginsChanged } from "@/lib/plugins";
+import { bundledPluginDescription, pluginPermissionLabel } from "@/lib/plugin-labels";
 
 export function PluginsSection() {
+  const { t } = useI18n();
   const [plugins, setPlugins] = useState<InstalledPluginInfo[]>([]);
   const [bundled, setBundled] = useState<BundledPluginInfo[]>([]);
   const [loading, setLoading] = useState(true);
@@ -20,11 +23,11 @@ export function PluginsSection() {
       setPlugins(res.plugins);
       setBundled(res.bundled);
     } catch (e) {
-      toast.error("Couldn't load plugins", { description: (e as Error).message });
+      toast.error(t("settings.plugins.loadFailed"), { description: (e as Error).message });
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     void load();
@@ -34,11 +37,11 @@ export function PluginsSection() {
     setBusy(b.id);
     try {
       await api.installBundledPlugin(b.id);
-      toast.success(`${b.manifest.name} installed`, { description: "Open it from Ctrl/⌘K or the right-click menu." });
+      toast.success(t("settings.plugins.installedToast", { name: b.manifest.name }), { description: t("settings.plugins.installedToastDetail", { shortcut: "Ctrl/⌘K" }) });
       await load();
       notifyPluginsChanged();
     } catch (e) {
-      toast.error("Couldn't install plugin", { description: (e as Error).message });
+      toast.error(t("settings.plugins.installFailed"), { description: (e as Error).message });
     } finally {
       setBusy(null);
     }
@@ -51,7 +54,7 @@ export function PluginsSection() {
       await load();
       notifyPluginsChanged();
     } catch (e) {
-      toast.error("Couldn't update plugin", { description: (e as Error).message });
+      toast.error(t("settings.plugins.updateFailed"), { description: (e as Error).message });
     } finally {
       setBusy(null);
     }
@@ -65,7 +68,7 @@ export function PluginsSection() {
       await load();
       notifyPluginsChanged();
     } catch (e) {
-      toast.error("Couldn't update permissions", { description: (e as Error).message });
+      toast.error(t("settings.plugins.permissionsFailed"), { description: (e as Error).message });
     } finally {
       setBusy(null);
     }
@@ -75,11 +78,11 @@ export function PluginsSection() {
     setBusy(p.id);
     try {
       await api.updatePlugin(p.id, { granted: p.manifest.permissions, enabled: true });
-      toast.success(`${p.manifest.name} resumed`);
+      toast.success(t("settings.plugins.resumedToast", { name: p.manifest.name }));
       await load();
       notifyPluginsChanged();
     } catch (e) {
-      toast.error("Couldn't resume plugin", { description: (e as Error).message });
+      toast.error(t("settings.plugins.resumeFailed"), { description: (e as Error).message });
     } finally {
       setBusy(null);
     }
@@ -89,11 +92,11 @@ export function PluginsSection() {
     setBusy(p.id);
     try {
       await api.uninstallPlugin(p.id);
-      toast.success(`${p.manifest.name} removed`);
+      toast.success(t("settings.plugins.removedToast", { name: p.manifest.name }));
       await load();
       notifyPluginsChanged();
     } catch (e) {
-      toast.error("Couldn't remove plugin", { description: (e as Error).message });
+      toast.error(t("settings.plugins.removeFailed"), { description: (e as Error).message });
     } finally {
       setBusy(null);
     }
@@ -103,16 +106,20 @@ export function PluginsSection() {
 
   return (
     <>
-      <Group title="Installed">
+      <Group title={t("settings.plugins.installedTitle")}>
         <div className="p-4">
           {loading ? (
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Loader2 className="size-4 animate-spin" /> Loading plugins…
+              <Loader2 className="size-4 animate-spin" /> {t("settings.plugins.loading")}
             </div>
           ) : plugins.length === 0 ? (
             <div className="flex items-center gap-3 py-2 text-sm text-muted-foreground">
               <Puzzle className="size-4 shrink-0" />
-              <span>No plugins installed yet. Install Pomodoro below, browse free plugins in the Market, or run <code>etude plugin install &lt;folder&gt;</code>.</span>
+              <span>
+                {rich(t("settings.plugins.empty"), {
+                  code: (c) => <code>{c}</code>,
+                })}
+              </span>
             </div>
           ) : (
             <div className="flex flex-col divide-y divide-border">
@@ -123,22 +130,22 @@ export function PluginsSection() {
                       <div className="flex items-center gap-2">
                         <span className="text-[15px] font-medium text-foreground">{p.manifest.name}</span>
                         <span className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">v{p.manifest.version}</span>
-                        <span className="text-xs text-muted-foreground">by {p.manifest.author}</span>
+                        <span className="text-xs text-muted-foreground">{t("settings.plugins.byAuthor", { author: p.manifest.author })}</span>
                       </div>
-                      {p.manifest.description && <p className="mt-0.5 text-[13.5px] text-muted-foreground">{p.manifest.description}</p>}
+                      {p.manifest.description && <p className="mt-0.5 text-[13.5px] text-muted-foreground">{bundledPluginDescription(p.manifest, p.source === "bundled", t)}</p>}
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
                       <Switch
                         checked={p.enabled}
                         disabled={busy === p.id}
-                        aria-label={`Enable ${p.manifest.name}`}
+                        aria-label={t("settings.plugins.enableAria", { name: p.manifest.name })}
                         onCheckedChange={(on) => void toggleEnabled(p, on)}
                       />
                       <Button
                         variant="ghost"
                         size="icon"
                         className="size-8 text-muted-foreground hover:text-destructive"
-                        aria-label={`Remove ${p.manifest.name}`}
+                        aria-label={t("settings.plugins.removeAria", { name: p.manifest.name })}
                         disabled={busy === p.id}
                         onClick={() => void uninstall(p)}
                       >
@@ -150,28 +157,28 @@ export function PluginsSection() {
                     <div className="flex items-center justify-between gap-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-foreground">
                       <span className="flex items-center gap-2">
                         <AlertTriangle className="size-3.5 shrink-0 text-amber-500" />
-                        Paused: asks for new permissions ({p.pendingPermissions.join(", ")}).
+                        {t("settings.plugins.pausedPermissions", { permissions: p.pendingPermissions.join(", ") })}
                       </span>
                       <Button size="sm" variant="secondary" className="h-7 text-xs" onClick={() => void approvePending(p)}>
-                        Approve &amp; resume
+                        {t("settings.plugins.approveResume")}
                       </Button>
                     </div>
                   )}
                   {p.manifest.permissions.length > 0 && (
                     <div className="flex flex-col gap-1.5 rounded-lg bg-muted/40 px-3 py-2.5">
-                      <div className="text-[11.5px] font-semibold tracking-wide text-muted-foreground uppercase">Permissions</div>
+                      <div className="text-[11.5px] font-semibold tracking-wide text-muted-foreground uppercase">{t("settings.plugins.permissionsTitle")}</div>
                       {p.manifest.permissions.map((perm) => {
                         const on = p.granted.includes(perm);
                         return (
                           <label key={perm} className="flex items-center justify-between gap-3 text-[13px]">
                             <span className="text-foreground/90">
-                              {p.permissionLabels?.[perm] ?? perm}{" "}
+                              {pluginPermissionLabel(perm, p.permissionLabels?.[perm], t)}{" "}
                               <code className="text-[11px] text-muted-foreground">{perm}</code>
                             </span>
                             <Switch
                               checked={on}
                               disabled={busy === `${p.id}:${perm}`}
-                              aria-label={`${perm} for ${p.manifest.name}`}
+                              aria-label={t("settings.plugins.permissionAria", { permission: perm, name: p.manifest.name })}
                               onCheckedChange={(v) => void togglePermission(p, perm, v)}
                             />
                           </label>
@@ -187,7 +194,7 @@ export function PluginsSection() {
       </Group>
 
       {availableBundled.length > 0 && (
-        <Group title="Starter plugins">
+        <Group title={t("settings.plugins.starterTitle")}>
           <div className="flex flex-col divide-y divide-border p-4">
             {availableBundled.map((b) => (
               <div key={b.id} className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0">
@@ -195,17 +202,17 @@ export function PluginsSection() {
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
                       <span className="text-[15px] font-medium text-foreground">{b.manifest.name}</span>
-                      <span className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">Free</span>
+                      <span className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">{t("settings.plugins.free")}</span>
                     </div>
-                    <p className="mt-0.5 text-[13.5px] text-muted-foreground">{b.manifest.description}</p>
+                    <p className="mt-0.5 text-[13.5px] text-muted-foreground">{bundledPluginDescription(b.manifest, true, t)}</p>
                   </div>
                   <Button size="sm" className="shrink-0 gap-1.5" disabled={busy === b.id} onClick={() => void installBundled(b)}>
                     {busy === b.id ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}
-                    Install
+                    {t("settings.plugins.install")}
                   </Button>
                 </div>
                 <div className="text-xs text-muted-foreground">
-                  Needs: {b.manifest.permissions.map((p) => b.permissionLabels?.[p] ?? p).join(" · ")}
+                  {t("settings.plugins.needs", { permissions: b.manifest.permissions.map((p) => pluginPermissionLabel(p, b.permissionLabels?.[p], t)).join(" · ") })}
                 </div>
               </div>
             ))}

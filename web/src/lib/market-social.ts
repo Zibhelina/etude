@@ -3,6 +3,7 @@
 // Reading is public; voting, commenting, reporting and blocking need a signed-in account.
 import { useCallback, useEffect, useState } from "react";
 import { jsonFetch } from "./http";
+import { currentLocale, fmtDate, fmtNumber, t, translateApiError } from "./i18n";
 
 export interface EntryCounts { likes: number; dislikes: number; downloads: number; comments: number }
 export interface EntryStats extends EntryCounts { myVote: -1 | 0 | 1 }
@@ -11,8 +12,10 @@ export interface MarketComment { id: string; author: string; authorId: string; b
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   const { res, data } = await jsonFetch<any>(method, path, body);
   if (!res.ok) {
-    const message = typeof data?.error === "string" ? data.error : data?.error?.message ?? (res.statusText || "The request failed.");
-    throw Object.assign(new Error(message), { status: res.status });
+    const message = typeof data?.error === "string" ? data.error : data?.error?.message ?? (res.statusText || t("market.error.requestFailed"));
+    const rawCode = data?.code ?? data?.error?.code;
+    const code = typeof rawCode === "string" ? rawCode : undefined;
+    throw Object.assign(new Error(translateApiError(message, code)), { status: res.status }, code ? { code } : {});
   }
   return data as T;
 }
@@ -47,6 +50,7 @@ export function useMarketStats() {
 
 /** "1.2k" style, for counts beside a tile. */
 export function compact(n: number): string {
+  if (currentLocale() !== "en" && currentLocale() !== "en-XA") return fmtNumber(n, { notation: "compact", maximumFractionDigits: 1 });
   if (n < 1000) return String(n);
   if (n < 10_000) return `${(n / 1000).toFixed(1).replace(/\.0$/, "")}k`;
   if (n < 1e6) return `${Math.round(n / 1000)}k`;
@@ -56,9 +60,18 @@ export function compact(n: number): string {
 export function ago(iso: string): string {
   const s = (Date.now() - Date.parse(iso)) / 1000;
   if (!Number.isFinite(s)) return "";
-  if (s < 60) return "just now";
-  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
-  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
-  if (s < 86400 * 30) return `${Math.floor(s / 86400)} d ago`;
-  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  if (s < 60) return t("market.time.justNow");
+  if (s < 3600) {
+    const m = Math.floor(s / 60);
+    return t("market.time.minutesAgo", { count: m, n: fmtNumber(m) });
+  }
+  if (s < 86400) {
+    const h = Math.floor(s / 3600);
+    return t("market.time.hoursAgo", { count: h, n: fmtNumber(h) });
+  }
+  if (s < 86400 * 30) {
+    const d = Math.floor(s / 86400);
+    return t("market.time.daysAgo", { count: d, n: fmtNumber(d) });
+  }
+  return fmtDate(iso, { month: "short", day: "numeric", year: "numeric" });
 }

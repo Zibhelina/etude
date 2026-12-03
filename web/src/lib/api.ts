@@ -3,6 +3,8 @@ import { jsonFetch } from "./http";
 import { withBase } from "./router";
 import { apiToken } from "./transport";
 import type { NoteShare } from "./share";
+import { fmtNumber, t, translateApiError } from "./i18n";
+import { localizedKanbanBoard } from "./kanban-template";
 
 export type Rating = 1 | 2 | 3 | 4;
 export type Verdict = "correct" | "partial" | "incorrect" | "ungraded";
@@ -555,9 +557,11 @@ export interface Preset {
 
 export class ApiError extends Error {
   status: number;
-  constructor(message: string, status: number) {
-    super(message);
+  code?: string;
+  constructor(message: string, status: number, code?: string) {
+    super(translateApiError(message, code));
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -588,8 +592,9 @@ export type ViewShell = { sidebar: "open" | "rail" | "none"; pages: boolean; pan
 async function call<T>(method: string, path: string, body?: unknown, raw?: Blob): Promise<T> {
   const { res, data } = await jsonFetch<any>(method, path, body, raw ? { raw } : undefined);
   if (!res.ok) {
-    const message = typeof data?.error === "string" ? data.error : data?.error?.message ?? (res.statusText || `Request failed (${res.status})`);
-    throw new ApiError(message, res.status);
+    const message = typeof data?.error === "string" ? data.error : data?.error?.message ?? (res.statusText || t("error.requestFailed", { status: res.status }));
+    const code = typeof data?.code === "string" ? data.code : typeof data?.error?.code === "string" ? data.error.code : undefined;
+    throw new ApiError(message, res.status, code);
   }
   return data as T;
 }
@@ -755,7 +760,7 @@ export const api = {
   viewState: (state: { route: string; panes: unknown[]; applied?: number; shell?: ViewShell; failed?: { seq: number; error: string } }) => call<{ ok: true }>("PUT", "/api/view/state", state),
   note: (id: string) => call<Note>("GET", `/api/notes/${encodeURIComponent(id)}`),
   searchNotes: (q: string, limit = 20) => call<(NoteSummary & { snippet: string })[]>("GET", `/api/notes/search${qs({ q, limit })}`),
-  createNote: (input: { /** In a folder on this computer: a name already taken gets a number instead of an error. */ unique?: boolean; title?: string; parentId?: string | null; doc?: NoteDoc; icon?: string | null; after?: string | null; kind?: "page" | "folder" | "canvas" | "pdf" | "file" | "web" | "kanban"; scene?: CanvasScene; file?: string; content?: string; board?: KanbanBoard; template?: "basic" | "week" | "empty" }) => call<Note>("POST", "/api/notes", input),
+  createNote: (input: { /** In a folder on this computer: a name already taken gets a number instead of an error. */ unique?: boolean; title?: string; parentId?: string | null; doc?: NoteDoc; icon?: string | null; after?: string | null; kind?: "page" | "folder" | "canvas" | "pdf" | "file" | "web" | "kanban"; scene?: CanvasScene; file?: string; content?: string; board?: KanbanBoard; template?: "basic" | "week" | "empty" }) => call<Note>("POST", "/api/notes", input.kind === "kanban" && input.board === undefined ? { ...input, board: localizedKanbanBoard(input.template ?? "basic", t) } : input),
   /** With `base` (the `updated` it last read), a body change refuses with 409 when the page was saved somewhere else since. */
   updateNote: (id: string, patch: { title?: string; pageTitle?: string | null; doc?: NoteDoc; icon?: string | null; look?: NoteLook; kind?: "page" | "folder"; scene?: CanvasScene; content?: string; board?: KanbanBoard; base?: string }) => call<Note>("PATCH", `/api/notes/${encodeURIComponent(id)}`, patch),
   noteStamp: (id: string) => call<{ updated: string }>("GET", `/api/notes/${encodeURIComponent(id)}/stamp`),
@@ -1209,19 +1214,19 @@ export const RATING_LABEL: Record<Rating, string> = { 1: "Again", 2: "Hard", 3: 
 export function humanInterval(toIso: string, from = new Date()): string {
   const ms = new Date(toIso).getTime() - from.getTime();
   const m = Math.max(1, Math.round(ms / 60000));
-  if (m < 60) return `${m}m`;
+  if (m < 60) return t("time.interval.minutes", { n: fmtNumber(m) });
   const h = m / 60;
-  if (h < 24) return `${Math.round(h)}h`;
+  if (h < 24) return t("time.interval.hours", { n: fmtNumber(Math.round(h)) });
   const d = h / 24;
-  if (d < 30) return `${d < 10 ? Math.round(d * 10) / 10 : Math.round(d)}d`.replace(".0d", "d");
+  if (d < 30) return t("time.interval.days", { n: fmtNumber(d < 10 ? Math.round(d * 10) / 10 : Math.round(d)) });
   const mo = d / 30.4;
-  if (mo < 12) return `${Math.round(mo * 10) / 10}mo`.replace(".0mo", "mo");
-  return `${Math.round((d / 365) * 10) / 10}y`.replace(".0y", "y");
+  if (mo < 12) return t("time.interval.months", { count: Math.round(mo * 10) / 10, n: fmtNumber(Math.round(mo * 10) / 10) });
+  return t("time.interval.years", { count: Math.round((d / 365) * 10) / 10, n: fmtNumber(Math.round((d / 365) * 10) / 10) });
 }
 
 export function relative(iso: string, from = new Date()): string {
   const ms = new Date(iso).getTime() - from.getTime();
   const past = ms < 0;
   const s = humanInterval(new Date(from.getTime() + Math.abs(ms)).toISOString(), from);
-  return past ? `${s} ago` : `in ${s}`;
+  return t(past ? "time.relative.past" : "time.relative.future", { interval: s });
 }

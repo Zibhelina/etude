@@ -37,7 +37,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM ?? 
 let failed = false;
 let page: any;
 try {
-  page = await browser.newPage({ viewport: { width: 1440, height: 900 }, colorScheme: "dark" });
+  page = await browser.newPage({ viewport: { width: 1440, height: 900 }, colorScheme: "dark" , locale: "en-US"});
   const errors: string[] = [];
   page.on("pageerror", (e: Error) => errors.push(e.message));
   await page.addInitScript(() => {

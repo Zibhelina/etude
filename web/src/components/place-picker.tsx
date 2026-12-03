@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { normalizeLayout, panes as layoutPanes, rects, MAX_PANES, type Side } from "@/lib/note-layout";
 import { viewNow, type ViewPane } from "@/lib/view-remote";
 import { cn } from "@/lib/utils";
+import { t, useI18n } from "@/lib/i18n";
 
 /** `before`: as a tab, in front of that tab (null: at the end); left out, next to the page in front. */
 export type Place = { pane: number; zone: "tab" | Side; before?: string | null } | { panel: true };
@@ -106,12 +107,14 @@ function zoneBox(p: Place, els: HTMLElement[]): Box | null {
 }
 
 export function describePlace(p: Place, what: string, tabTitle?: (id: string) => string): string {
-  if ("panel" in p) return `${what} in the Ask panel`;
+  if ("panel" in p) return t("notes.place.inAskPanel", { what });
   if (p.zone === "tab") {
-    const at = p.before === undefined || !tabTitle ? "" : p.before === null ? ", at the end" : `, before ${tabTitle(p.before)}`;
-    return `${what} as a tab in pane ${p.pane}${at}`;
+    if (p.before === undefined || !tabTitle) return t("notes.place.tabInPane", { what, pane: p.pane });
+    if (p.before === null) return t("notes.place.tabAtEnd", { what, pane: p.pane });
+    return t("notes.place.tabBefore", { what, pane: p.pane, tab: tabTitle(p.before) });
   }
-  return `${what} ${p.zone === "top" ? "above" : p.zone === "bottom" ? "below" : `to the ${p.zone} of`} pane ${p.pane}`;
+  const key = p.zone === "top" ? "notes.place.abovePane" : p.zone === "bottom" ? "notes.place.belowPane" : p.zone === "left" ? "notes.place.leftOfPane" : "notes.place.rightOfPane";
+  return t(key, { what, pane: p.pane });
 }
 
 export function PlacePicker({ what, panel, initial, slot = "next", live, titleOf, onPick, onBack }: {
@@ -128,6 +131,7 @@ export function PlacePicker({ what, panel, initial, slot = "next", live, titleOf
   onPick(p: Place): void;
   onBack(): void;
 }) {
+  const { t } = useI18n();
   const ps = useMemo(() => mapPanes(titleOf), []); // eslint-disable-line react-hooks/exhaustive-deps
   const full = ps.length >= MAX_PANES;
   const start = ps.find((p) => p.focused) ?? ps[0];
@@ -228,7 +232,10 @@ export function PlacePicker({ what, panel, initial, slot = "next", live, titleOf
     const same = (a: Place, b: Place) => ("panel" in a ? "panel" in b : !("panel" in b) && a.pane === b.pane && a.zone === b.zone && (a.zone !== "tab" || a.before === b.before));
     const z = zoneBox(sel, els);
     const line = !("panel" in sel) && sel.zone === "tab" ? slotLine(tabsIn(sel.pane), slotOf(tabsIn(sel.pane), sel.before, startSlot(sel.pane))) : null;
-    const tabTitle = (id: string) => document.querySelector(`.note-tab[data-tab="${CSS.escape(id)}"]`)?.getAttribute("title")?.replace(/ \(pinned\)$/, "") || "that tab";
+    const tabTitle = (id: string) => {
+      const el = document.querySelector(`.note-tab[data-tab="${CSS.escape(id)}"]`);
+      return el?.getAttribute("data-tab-title") || el?.getAttribute("title")?.replace(/ \(pinned\)$/, "") || t("notes.place.thatTab");
+    };
     return (
       <div
         ref={root}
@@ -261,11 +268,11 @@ export function PlacePicker({ what, panel, initial, slot = "next", live, titleOf
         <div className="place-live-bar" onClick={(e) => e.stopPropagation()}>
           <span className="min-w-0 truncate text-foreground/90">{describePlace(sel, what, tabTitle)}</span>
           <span className="flex shrink-0 items-center gap-3 text-muted-foreground">
-            <span><kbd className="deck-finder-kbd">←</kbd><kbd className="deck-finder-kbd">→</kbd><kbd className="deck-finder-kbd">↑</kbd><kbd className="deck-finder-kbd">↓</kbd> move</span>
-            <span><kbd className="deck-finder-kbd">tab</kbd> pane</span>
-            {panel && <span><kbd className="deck-finder-kbd">P</kbd> panel</span>}
-            <span><kbd className="deck-finder-kbd">↵</kbd> open</span>
-            <span><kbd className="deck-finder-kbd">esc</kbd> back</span>
+            <span><kbd className="deck-finder-kbd">←</kbd><kbd className="deck-finder-kbd">→</kbd><kbd className="deck-finder-kbd">↑</kbd><kbd className="deck-finder-kbd">↓</kbd> {t("notes.place.kbd.move")}</span>
+            <span><kbd className="deck-finder-kbd">tab</kbd> {t("notes.place.kbd.pane")}</span>
+            {panel && <span><kbd className="deck-finder-kbd">P</kbd> {t("notes.place.kbd.panel")}</span>}
+            <span><kbd className="deck-finder-kbd">↵</kbd> {t("notes.place.kbd.open")}</span>
+            <span><kbd className="deck-finder-kbd">esc</kbd> {t("notes.place.kbd.back")}</span>
           </span>
         </div>
       </div>
@@ -291,8 +298,8 @@ export function PlacePicker({ what, panel, initial, slot = "next", live, titleOf
                 onClick={(e) => onPick({ pane: p.n, zone: zoneAt(p, e) })}
               >
                 <div className="flex h-[18px] shrink-0 items-end gap-[3px] overflow-hidden px-1.5">
-                  {p.tabs.slice(0, 4).map((t, i) => (
-                    <span key={i} className={cn("place-tab truncate", i === p.front && here !== "tab" && "is-front")}>{t || "Untitled"}</span>
+                  {p.tabs.slice(0, 4).map((tab, i) => (
+                    <span key={i} className={cn("place-tab truncate", i === p.front && here !== "tab" && "is-front")}>{tab || t("notes.untitled.page")}</span>
                   ))}
                   {p.tabs.length > 4 && <span className="place-tab">+{p.tabs.length - 4}</span>}
                   {here === "tab" && <span className="place-tab is-new truncate">{what}</span>}
@@ -301,7 +308,7 @@ export function PlacePicker({ what, panel, initial, slot = "next", live, titleOf
                   <span className="absolute top-1.5 left-2 text-[10.5px] text-muted-foreground/70 tabular-nums">{p.n}</span>
                   {/* What's there now moves to the half that keeps it when a side is taken. */}
                   <div className={cn("place-rest absolute flex items-center justify-center", here && here !== "tab" ? `is-${opposite[here]}` : "inset-0")}>
-                    <span className="truncate px-2 text-[11.5px] text-muted-foreground">{here === "tab" ? what : p.tabs[p.front] || "New tab"}</span>
+                    <span className="truncate px-2 text-[11.5px] text-muted-foreground">{here === "tab" ? what : p.tabs[p.front] || t("notes.tabs.newTab")}</span>
                   </div>
                   {here && here !== "tab" && <div className={cn("place-ghost absolute flex items-center justify-center", `is-${here}`)}><span className="truncate px-1.5 text-[11.5px] font-medium">{what}</span></div>}
                 </div>
@@ -315,7 +322,7 @@ export function PlacePicker({ what, panel, initial, slot = "next", live, titleOf
             onMouseMove={() => !("panel" in sel) && setSel({ panel: true })}
             onClick={() => onPick({ panel: true })}
           >
-            <span className="text-[11px] font-medium text-muted-foreground">Ask panel</span>
+            <span className="text-[11px] font-medium text-muted-foreground">{t("notes.place.askPanel")}</span>
             {"panel" in sel && <span className="truncate px-1 text-[11px]">{what}</span>}
           </div>
         )}

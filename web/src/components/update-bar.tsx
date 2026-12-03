@@ -11,6 +11,7 @@ import { api, relative, type UpdateStatus } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { serverless } from "@/lib/native";
 import { desktopApp, type DesktopUpdateState } from "@/lib/platform";
+import { fmtNumber, t, useI18n } from "@/lib/i18n";
 
 type Phase = "idle" | "checking" | "updating" | "restarting";
 
@@ -22,7 +23,11 @@ const DOWNLOAD = "https://etude.study/download";
 
 /** The news in a few words: "3 updates available", "Etude 2.5.1 is out", "Etude 2.5.1 is ready". */
 const headline = (st: UpdateStatus) =>
-  st.kind === "git" ? (st.behind === 1 ? "1 update available" : `${st.behind} updates available`) : st.kind === "desktop" && st.ready ? `Etude ${st.latest} is ready` : `Etude ${st.latest} is out`;
+  st.kind === "git"
+    ? t("shell.update.availableCount", { count: st.behind, n: fmtNumber(st.behind) })
+    : st.kind === "desktop" && st.ready
+      ? t("shell.update.versionReady", { version: st.latest ?? "" })
+      : t("shell.update.versionOut", { version: st.latest ?? "" });
 
 function fromDesktop(d: DesktopUpdateState): Extract<UpdateStatus, { kind: "desktop" }> {
   return {
@@ -63,7 +68,7 @@ async function check(force = false) {
   try {
     set({ st: await fetchStatus(force) });
   } catch (e) {
-    if (force) toast.error("Couldn't check for updates", { description: (e as Error).message });
+    if (force) toast.error(t("shell.update.checkFailed"), { description: (e as Error).message });
   } finally {
     if (state.phase === "checking") set({ phase: "idle" });
   }
@@ -74,14 +79,14 @@ async function update(onDone?: () => void) {
   try {
     const r = await api.applyUpdate();
     if (r.result === "current") {
-      toast.success("Already up to date");
+      toast.success(t("shell.update.alreadyUpToDate"));
       onDone?.();
       set({ phase: "idle" });
       await check();
       return;
     }
     if (!r.restarting) {
-      toast.success(`Updated to ${r.to}`, { description: "Restart Etude to run the new version." });
+      toast.success(t("shell.update.updatedTo", { version: r.to }), { description: t("shell.update.restartToRun") });
       onDone?.();
       set({ phase: "idle" });
       await check();
@@ -99,10 +104,10 @@ async function update(onDone?: () => void) {
         }
       } catch {}
     }
-    toast.error("Etude hasn't come back yet", { description: "The update finished; reload the page in a moment." });
+    toast.error(t("shell.update.notBackYet"), { description: t("shell.update.notBackYetDesc") });
     set({ phase: "idle" });
   } catch (e) {
-    toast.error("Update failed", { description: (e as Error).message.slice(0, 400) });
+    toast.error(t("shell.update.failed"), { description: (e as Error).message.slice(0, 400) });
     set({ phase: "idle" });
     check();
   }
@@ -141,24 +146,25 @@ function openDownloadOutside(e: React.MouseEvent, url: string) {
 }
 
 function DesktopDetails({ st }: { st: Extract<UpdateStatus, { kind: "desktop" }> }) {
+  const { t } = useI18n();
   const text =
     st.mode === "self"
-      ? "Restart Etude to finish. Or keep going: it installs the next time you quit."
+      ? t("shell.update.desktopSelfDetail")
       : st.mode === "system"
-        ? "It comes with your system's updates (on Arch: yay -Syu)."
-        : "Download it and install it over this one. Your collection stays as it is.";
+        ? t("shell.update.desktopSystemDetail")
+        : t("shell.update.desktopLinkDetail");
   return (
     <div className="px-4 py-3 text-sm">
       <div className="font-medium">{headline(st)}</div>
       <div className="mt-1 text-xs text-muted-foreground">{text}</div>
       {st.mode === "self" ? (
         <Button size="sm" className="mt-3" onClick={() => void desktopApp()?.updates.restart()}>
-          Restart now
+          {t("shell.update.restartNow")}
         </Button>
       ) : st.mode === "link" ? (
         <Button size="sm" className="mt-3" asChild>
           <a href={st.url} target="_blank" rel="noreferrer" onClick={(e) => openDownloadOutside(e, st.url)}>
-            Download
+            {t("shell.update.download")}
           </a>
         </Button>
       ) : null}
@@ -167,28 +173,36 @@ function DesktopDetails({ st }: { st: Extract<UpdateStatus, { kind: "desktop" }>
 }
 
 function UpdateDetails({ st, onUpdate }: { st: UpdateStatus; onUpdate(): void }) {
+  const { t, fmtNumber } = useI18n();
   const version = versionOf(st);
   if (st.kind === "desktop") return <DesktopDetails st={st} />;
   if (st.kind !== "git")
     return (
       <div className="px-4 py-3 text-sm">
-        <div className="font-medium">Etude {st.latest} is out</div>
-        <div className="mt-1 text-xs text-muted-foreground">This copy wasn't installed from git, so it can't update itself. Download the new version from GitHub.</div>
+        <div className="font-medium">{t("shell.update.versionOut", { version: st.latest ?? "" })}</div>
+        <div className="mt-1 text-xs text-muted-foreground">{t("shell.update.packageDetail")}</div>
         <Button size="sm" className="mt-3" asChild>
           <a href={st.url} target="_blank" rel="noreferrer" onClick={(e) => openDownloadOutside(e, st.url)}>
-            Open releases
+            {t("shell.update.openReleases")}
           </a>
         </Button>
       </div>
     );
+  const keptCount = st.kept?.length ?? 0;
+  const gitNote =
+    st.blocked ??
+    (keptCount
+      ? t(st.canRestart ? "shell.update.gitKeptCanRestart" : "shell.update.gitKeptRestartAfter", { count: keptCount, n: fmtNumber(keptCount) })
+      : t(st.canRestart ? "shell.update.gitTakesMinute" : "shell.update.gitRestartAfter"));
+  const extraCount = st.behind - st.incoming.length;
   return (
     <>
       <div className="border-b px-4 py-3">
         <div className="text-sm font-medium">
-          {st.behind} new commit{st.behind === 1 ? "" : "s"} on {st.upstream}
+          {t("shell.update.gitCommitsHeader", { count: st.behind, n: fmtNumber(st.behind), upstream: st.upstream })}
         </div>
         <div className="mt-0.5 text-xs text-muted-foreground">
-          You're on {version}. Pulls {st.behind === 1 ? "it" : "them"}, rebuilds the app and restarts it. Your decks aren't touched.
+          {t("shell.update.gitCommitsDetail", { count: st.behind, version })}
         </div>
       </div>
       <ul className="max-h-56 overflow-y-auto px-4 py-2 text-xs">
@@ -198,14 +212,12 @@ function UpdateDetails({ st, onUpdate }: { st: UpdateStatus; onUpdate(): void })
             <span className="min-w-0 flex-1">{c.subject}</span>
           </li>
         ))}
-        {st.behind > st.incoming.length && <li className="py-1 text-muted-foreground">and {st.behind - st.incoming.length} more</li>}
+        {extraCount > 0 && <li className="py-1 text-muted-foreground">{t("shell.update.andMore", { count: extraCount, n: fmtNumber(extraCount) })}</li>}
       </ul>
       <div className="flex items-center justify-between gap-3 border-t px-4 py-3">
-        <span className="text-xs text-muted-foreground">
-          {st.blocked ?? `${st.kept?.length ? `Keeps your ${st.kept.length === 1 ? "local change" : `${st.kept.length} local changes`}. ` : ""}${st.canRestart ? "Takes about a minute." : "Restart Etude afterwards."}`}
-        </span>
+        <span className="text-xs text-muted-foreground">{gitNote}</span>
         <Button size="sm" className="shrink-0" disabled={!!st.blocked} onClick={onUpdate}>
-          Update
+          {t("shell.update.updateButton")}
         </Button>
       </div>
     </>
@@ -217,12 +229,12 @@ const TINT = "bg-sidebar-accent/70 text-foreground";
 
 /** Bottom of the sidebar, only while this install is behind. Collapsed: an icon with an accent dot. */
 export function SidebarUpdate({ collapsed }: { collapsed: boolean }) {
+  const { t, fmtNumber } = useI18n();
   const { st, busy, behind, phase } = useUpdater();
   const [open, setOpen] = useState(false);
   if (!st || (!behind && !busy)) return null;
-  const count = st.kind === "git" ? String(st.behind) : null;
-  const label = busy ? (phase === "updating" ? "Updating…" : "Restarting…") : st.kind === "git" ? "Update Etude" : headline(st);
-  const aria = busy ? label : st.kind === "git" ? `Update available: ${st.behind} new commit${st.behind === 1 ? "" : "s"}` : label;
+  const label = busy ? (phase === "updating" ? t("shell.update.updating") : t("shell.update.restarting")) : st.kind === "git" ? t("shell.update.updateEtude") : headline(st);
+  const aria = busy ? label : st.kind === "git" ? t("shell.update.gitAvailableAria", { count: st.behind, n: fmtNumber(st.behind) }) : label;
   const button = (
     <button
       type="button"
@@ -257,7 +269,7 @@ export function SidebarUpdate({ collapsed }: { collapsed: boolean }) {
         </TooltipTrigger>
         <TooltipContent side="right">
           {label}
-          {count && <span className="opacity-60"> · {count} new</span>}
+          {st.kind === "git" && <span className="opacity-60"> · {t("shell.update.newCount", { count: st.behind, n: fmtNumber(st.behind) })}</span>}
         </TooltipContent>
       </Tooltip>
       <PopoverContent side="right" align="end" sideOffset={10} className="w-[22rem] max-w-[calc(100vw-2rem)] p-0 shadow-lg" onOpenAutoFocus={(e) => e.preventDefault()}>
@@ -275,6 +287,7 @@ export function useUpdateDot() {
 
 /** Settings → About: whether Etude is current, and "Check for updates" / "Review update". */
 export function UpdateSettingsRow() {
+  const { t, fmtNumber } = useI18n();
   const { st, phase, busy, behind } = useUpdater();
   const [open, setOpen] = useState(false);
   if (serverless()) return null;
@@ -282,11 +295,11 @@ export function UpdateSettingsRow() {
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm" data-update-settings>
       <span className="flex min-w-0 items-center gap-1.5">
         {!st ? (
-          <span className="text-muted-foreground">Checking…</span>
+          <span className="text-muted-foreground">{t("shell.update.checking")}</span>
         ) : busy ? (
           <>
             <Loader2 className="size-3.5 animate-spin text-muted-foreground" />
-            {phase === "updating" ? "Updating…" : "Restarting…"}
+            {phase === "updating" ? t("shell.update.updating") : t("shell.update.restarting")}
           </>
         ) : behind ? (
           <>
@@ -296,15 +309,15 @@ export function UpdateSettingsRow() {
         ) : st.kind === "desktop" && st.mode === "self" && st.latest ? (
           <>
             <Loader2 className="size-3.5 animate-spin text-muted-foreground" />
-            Downloading Etude {st.latest}… {st.percent ?? 0}%
+            {t("shell.update.downloadingDesktop", { version: st.latest, percent: fmtNumber(st.percent ?? 0) })}
           </>
         ) : st.checkError ? (
-          <span className="text-muted-foreground">Couldn't check: {st.checkError}</span>
+          <span className="text-muted-foreground">{t("shell.update.checkError", { error: st.checkError })}</span>
         ) : (
           <>
             <Check className="size-3.5 text-muted-foreground" />
-            Up to date
-            {st.checked && <span className="text-muted-foreground">· checked {relative(st.checked)}</span>}
+            {t("shell.update.upToDate")}
+            {st.checked && <span className="text-muted-foreground">· {t("shell.update.checkedAgo", { when: relative(st.checked) })}</span>}
           </>
         )}
       </span>
@@ -314,7 +327,7 @@ export function UpdateSettingsRow() {
           <PopoverTrigger asChild>
             <Button size="sm" variant="outline">
               <ArrowDownToLine />
-              {st.kind === "git" && st.behind > 1 ? "Review updates" : "Review update"}
+              {t("shell.update.reviewButton", { count: st.kind === "git" ? st.behind : 1 })}
             </Button>
           </PopoverTrigger>
           <PopoverContent align="end" className="w-[22rem] max-w-[calc(100vw-2rem)] p-0 shadow-lg">
@@ -324,7 +337,7 @@ export function UpdateSettingsRow() {
       ) : (
         <Button size="sm" variant="outline" disabled={phase !== "idle"} onClick={() => check(true)}>
           {phase === "checking" ? <Loader2 className="animate-spin" /> : <RefreshCw />}
-          Check for updates
+          {t("shell.update.checkButton")}
         </Button>
       )}
     </div>

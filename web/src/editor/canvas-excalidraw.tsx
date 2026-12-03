@@ -6,6 +6,7 @@ import type { BoardChange } from "./canvas-board";
 import { presenceLabel, presenceStore, reportPresence } from "@/lib/presence";
 import { cssZoom } from "@/lib/pane-zoom";
 import type { SharePerson } from "@/lib/share";
+import { useI18n } from "@/lib/i18n";
 
 /** Excalidraw's default white (or nothing) means "the page's background": the board stays see-through. */
 const pageBg = (c: unknown) => (!c || c === "#ffffff" || c === "#fff" || c === "#121212" ? "transparent" : String(c));
@@ -107,6 +108,7 @@ export default function CanvasExcalidraw({ initial, theme, name, embedded, readO
  *  current colours, so it no longer covers the drawing. It opens on a click or on S/G and closes as soon as you
  *  touch the canvas again. The button sits beside the ☰ menu, or under it when the board is too narrow. */
 function StyleButton({ feed, dark }: { feed: StyleFeed; dark: boolean }) {
+  const { t } = useI18n();
   const ref = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [sw, setSw] = useState<Swatch>({ stroke: "#1e1e1e", fill: "transparent" });
@@ -168,8 +170,8 @@ function StyleButton({ feed, dark }: { feed: StyleFeed; dark: boolean }) {
       className={"exc-style-btn" + (open ? " is-open" : "")}
       style={at ? { left: at.x, top: at.y } : { visibility: "hidden" }}
       aria-expanded={open}
-      aria-label="Style"
-      title="Style: colours, stroke, layers (S, G)"
+      aria-label={t("notes.editor.canvas.styleAria")}
+      title={t("notes.editor.canvas.styleTitle", { keys: "S, G" })}
       onClick={() => setOpen((o) => !o)}
     >
       {/* Colours as the board draws them: in dark mode Excalidraw inverts its stored colours, so the swatch does too. */}

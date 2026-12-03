@@ -6,6 +6,7 @@ import { MINIMI_PROFILE_ID, type ProfileView } from "@/lib/agent-profiles";
 import { api } from "@/lib/api";
 import { safeDecodeURIComponent } from "@/lib/http";
 import { appPath, navigate } from "@/lib/router";
+import { fmtFixed, fmtNumber, t } from "@/lib/i18n";
 
 export const OPEN_KEY = "etude.agent.open";
 export const WIDTH_KEY = "etude.agent.width";
@@ -52,14 +53,19 @@ export function panelWidth(w: number, room: number): number {
   return Math.round(Math.max(280, Math.min(w, Math.max(280, room * 0.95))));
 }
 
-export const fmtBytes = (n: number) => (n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${(n / 1024).toFixed(0)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
+export const fmtBytes = (n: number) =>
+  n < 1024
+    ? t("agent.size.bytes", { n: fmtNumber(n) })
+    : n < 1024 * 1024
+      ? t("agent.size.kb", { n: fmtFixed(n / 1024, 0) })
+      : t("agent.size.mb", { n: fmtFixed(n / 1024 / 1024, 1) });
 
 /** The picker's display name for a model ref; a served model id is matched by its slug too. */
 export function modelLabel(ref: string | null, groups: ModelGroup[], served?: string) {
   for (const g of groups) for (const m of g.models) if (m.ref === ref) return m.name;
   const slug = (ref ?? "").replace(/^[a-z]+:/, "") || served || "";
   for (const g of groups) for (const m of g.models) if (m.ref.replace(/^[a-z]+:/, "") === slug || (served && m.ref.endsWith(`:${served}`))) return m.name;
-  return slug || "Default model";
+  return slug || t("agent.model.default");
 }
 
 /** Reloads what the page shows. A deck page whose deck was moved or deleted goes back to Decks instead of asking for it. */
@@ -104,10 +110,10 @@ export function savedTabs(): { tabs: PanelTab[]; active: string } {
 
 export function formatElapsed(startedAt: number, now: number): string {
   const sec = Math.max(0, Math.floor((now - startedAt) / 1000));
-  if (sec < 60) return `${sec}s`;
+  if (sec < 60) return t("agent.elapsed.seconds", { seconds: fmtNumber(sec) });
   const min = Math.floor(sec / 60);
   const rem = sec % 60;
-  return `${min}m ${String(rem).padStart(2, "0")}s`;
+  return t("agent.elapsed.minutesSeconds", { minutes: fmtNumber(min), seconds: String(rem).padStart(2, "0") });
 }
 
 /** "created deck A", "created deck B", "created deck C" reads as "created 3 decks". */
@@ -124,9 +130,13 @@ export function undoSummary(changes: string[]): string {
     const n = groups.get(k)!;
     if (n === 1) return changes.find((ch) => ch === k || ch.startsWith(`${k} `))!;
     const [verb, noun] = k.split(" ");
-    return `${verb} ${n} ${noun}s`;
+    return t(`agent.undo.group.${verb}.${noun}`, { count: n, n: fmtNumber(n) });
   });
-  return parts.length > 2 ? `${parts.slice(0, 2).join(", ")} and ${parts.length - 2} more` : parts.join(", ");
+  if (parts.length > 2) {
+    const extra = parts.length - 2;
+    return t("agent.undo.andMore", { items: parts.slice(0, 2).join(", "), count: extra, n: fmtNumber(extra) });
+  }
+  return parts.join(", ");
 }
 
 export type Block =
@@ -170,22 +180,22 @@ export function blocks(items: Item[], live: boolean): Block[] {
 }
 
 export function toolVerb(item: ToolItem, live = false) {
-  if (item.tool === "plan") return "Planned";
-  if (item.tool === "read_attachment") return live ? "Reading" : "Read";
-  if (item.tool === "read_screen") return live || item.status === "running" ? "Reading" : item.status === "error" ? "Couldn't read" : "Read";
-  if (item.tool === "screenshot") return live || item.status === "running" ? "Looking at" : item.status === "error" ? "Couldn't see" : "Looked at";
-  if (item.status === "running") return "Running";
-  if (item.status === "denied") return "Not run:";
-  if (item.status === "error") return "Failed:";
-  return "Ran";
+  if (item.tool === "plan") return t("agent.tool.verb.planned");
+  if (item.tool === "read_attachment") return live ? t("agent.tool.verb.reading") : t("agent.tool.verb.read");
+  if (item.tool === "read_screen") return live || item.status === "running" ? t("agent.tool.verb.reading") : item.status === "error" ? t("agent.tool.verb.couldNotRead") : t("agent.tool.verb.read");
+  if (item.tool === "screenshot") return live || item.status === "running" ? t("agent.tool.verb.lookingAt") : item.status === "error" ? t("agent.tool.verb.couldNotSee") : t("agent.tool.verb.lookedAt");
+  if (item.status === "running") return t("agent.tool.verb.running");
+  if (item.status === "denied") return t("agent.tool.verb.notRun");
+  if (item.status === "error") return t("agent.tool.verb.failed");
+  return t("agent.tool.verb.ran");
 }
 
 export function toolLabel(item: ToolItem) {
   if (item.tool === "acp" || item.tool === "plan") return item.label + (item.chose ? ` · ${item.chose}` : "");
   if (item.tool === "etude_run") return item.label.replace(/^etude /, "").replace(/ --yes\b/, "").replace(/ -(?= |$)/g, "");
   if (item.tool === "read_attachment") return item.label.replace(/^read /, "");
-  if (item.tool === "read_screen" || item.tool === "screenshot") return "your screen";
-  return item.label.replace(/^help ?/, "") || "commands";
+  if (item.tool === "read_screen" || item.tool === "screenshot") return t("agent.tool.label.yourScreen");
+  return item.label.replace(/^help ?/, "") || t("agent.tool.label.commands");
 }
 
 /** "Opened" + a readable name for an app path: the deck's own name, never the URL. */
@@ -193,12 +203,19 @@ export function pageLabel(path: string): { verb: string; name: string } {
   const u = new URL(path, location.origin);
   const deck = u.searchParams.get("name") ?? u.searchParams.get("deck");
   const leaf = (d: string) => d.split("::").pop() || d;
-  if (u.pathname === "/deck" && deck) return { verb: "Opened", name: leaf(deck) };
-  if ((u.pathname === "/study" || u.pathname === "/watch") && deck) return { verb: "Started practice:", name: leaf(deck) };
-  if (u.pathname === "/browse") return { verb: "Opened", name: u.searchParams.get("q") ? `Browse: ${u.searchParams.get("q")}` : "Browse" };
-  if (u.pathname.startsWith("/types/")) return { verb: "Opened card type", name: safeDecodeURIComponent(u.pathname.slice(7)) };
-  const pages: Record<string, string> = { "/": "Decks", "/types": "Card types", "/market": "Market", "/stats": "Stats", "/settings": "Settings", "/study": "Practice" };
-  return { verb: "Opened", name: pages[u.pathname] ?? "a page" };
+  if (u.pathname === "/deck" && deck) return { verb: t("agent.nav.verb.opened"), name: leaf(deck) };
+  if ((u.pathname === "/study" || u.pathname === "/watch") && deck) return { verb: t("agent.nav.verb.startedPractice"), name: leaf(deck) };
+  if (u.pathname === "/browse") return { verb: t("agent.nav.verb.opened"), name: u.searchParams.get("q") ? t("agent.nav.browseQuery", { query: u.searchParams.get("q")! }) : t("shell.nav.browse") };
+  if (u.pathname.startsWith("/types/")) return { verb: t("agent.nav.verb.openedCardType"), name: safeDecodeURIComponent(u.pathname.slice(7)) };
+  const pages: Record<string, string> = {
+    "/": t("agent.nav.page.decks"),
+    "/types": t("shell.nav.cardTypes"),
+    "/market": "Market",
+    "/stats": t("shell.nav.stats"),
+    "/settings": t("shell.nav.settings"),
+    "/study": t("agent.nav.page.practice"),
+  };
+  return { verb: t("agent.nav.verb.opened"), name: pages[u.pathname] ?? t("agent.nav.page.generic") };
 }
 
 /** The dry run's list of what goes, as names: `deleted` or `ids` arrays. Null when the preview isn't that shape. */
@@ -208,7 +225,7 @@ export function previewList(preview?: string): { label: string; names: string[] 
     const p = JSON.parse(preview);
     const names = Array.isArray(p.deleted) ? p.deleted : Array.isArray(p.ids) ? p.ids : typeof p.deleted === "string" ? [p.deleted] : null;
     if (!names?.length || !names.every((x: unknown) => typeof x === "string")) return null;
-    return { label: Array.isArray(p.ids) ? "Items that go:" : "What goes:", names };
+    return { label: Array.isArray(p.ids) ? t("agent.confirm.itemsThatGo") : t("agent.confirm.whatGoes"), names };
   } catch {
     return null;
   }

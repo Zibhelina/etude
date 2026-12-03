@@ -23,14 +23,31 @@ view.boxes.forEach((b) => {
 // ---- the answer row
 const ask = etude.$(".io-ask");
 let input = null;
+const askedCount = Math.max(1, Number(view.asked) || 0);
 if (view.removed) {
-  ask.innerHTML = '<div class="e-muted io-self">This card\'s box was removed from the image. Its history is kept; suspend or delete the card if you no longer need it.</div>';
+  ask.innerHTML = `<div class="e-muted io-self" data-i18n="card.occlusion.boxRemoved">${etude.escape(etude.t("card.occlusion.boxRemoved", "This card's box was removed from the image. Its history is kept; suspend or delete the card if you no longer need it."))}</div>`;
 } else if (view.selfGraded) {
-  ask.innerHTML = `<div class="e-muted io-self">Name the highlighted part${view.asked > 1 ? "s" : ""} to yourself, then show the answer.</div>`;
+  const prompt = etude.t(
+    "card.occlusion.selfGradedPrompt",
+    askedCount > 1 ? "Name the highlighted parts to yourself, then show the answer." : "Name the highlighted part to yourself, then show the answer.",
+    { count: askedCount },
+  );
+  ask.innerHTML = `<div class="e-muted io-self">${etude.escape(prompt)}</div>`;
+  const label = ask.querySelector(".io-self");
+  label.dataset.i18n = "card.occlusion.selfGradedPrompt";
+  label.dataset.i18nFallback = askedCount > 1 ? "Name the highlighted parts to yourself, then show the answer." : "Name the highlighted part to yourself, then show the answer.";
+  label.dataset.i18nParams = JSON.stringify({ count: askedCount });
 } else {
   ask.innerHTML = '<input class="e-input io-input" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="io-fix only-result"></div>';
   input = ask.querySelector("input");
-  input.placeholder = view.asked > 1 ? `Name the ${view.asked} highlighted boxes (one answer)` : "Name the highlighted box";
+  input.placeholder = etude.t(
+    "card.occlusion.inputPlaceholder",
+    askedCount > 1 ? "Name the {count} highlighted boxes (one answer)" : "Name the highlighted box",
+    { count: askedCount },
+  );
+  input.dataset.i18nPlaceholder = "card.occlusion.inputPlaceholder";
+  input.dataset.i18nPlaceholderFallback = askedCount > 1 ? "Name the {count} highlighted boxes (one answer)" : "Name the highlighted box";
+  input.dataset.i18nParams = JSON.stringify({ count: askedCount });
   if (typeof etude.answer === "string") input.value = etude.answer;
   input.addEventListener("keydown", (e) => {
     if (e.key === "Enter") { e.preventDefault(); etude.submit(); }
@@ -50,10 +67,11 @@ const apply = () => {
   canvas.style.transform = `translate(${tx}px, ${ty}px) scale(${z})`;
   canvas.style.setProperty("--z", z);
   stage.classList.toggle("is-zoomed", z > 1.001);
-  pct.textContent = `${Math.round(z * 100)}%`;
+  pct.textContent = new Intl.NumberFormat(etude.locale === "en-XA" ? "en" : etude.locale, { style: "percent", maximumFractionDigits: 0 }).format(z);
   etude.$('.io-zoom[data-z="out"]').disabled = z <= 1.001;
   etude.$('.io-zoom[data-z="in"]').disabled = z >= MAX_Z - 0.001;
 };
+etude.onLocale(apply);
 const zoomAt = (nz, px, py) => {
   nz = Math.min(MAX_Z, Math.max(1, nz));
   tx = px - (px - tx) * (nz / z);
@@ -82,7 +100,14 @@ function layout() {
 img.addEventListener("load", layout);
 img.addEventListener("error", () => {
   stage.classList.add("is-broken");
-  stage.setAttribute("data-msg", view.image ? "The image couldn't be loaded." : "No image yet.");
+  stage.dataset.i18nMsg = view.image ? "card.occlusion.imageLoadError" : "card.occlusion.noImage";
+  stage.dataset.i18nMsgFallback = view.image ? "The image couldn't be loaded." : "No image yet.";
+  stage.setAttribute(
+    "data-msg",
+    view.image
+      ? etude.t("card.occlusion.imageLoadError", "The image couldn't be loaded.")
+      : etude.t("card.occlusion.noImage", "No image yet."),
+  );
   layout();
 });
 img.src = view.image;
@@ -111,7 +136,11 @@ let gesture = null;
 let lastKind = "mouse";
 stage.addEventListener("pointerdown", (e) => {
   lastKind = e.pointerType;
-  if (e.pointerType === "touch") etude.$(".io-hint").textContent = "Pinch or double-tap to zoom";
+  if (e.pointerType === "touch") {
+    const hintEl = etude.$(".io-hint");
+    hintEl.setAttribute("data-i18n", "card.occlusion.hintTouch");
+    hintEl.textContent = etude.t("card.occlusion.hintTouch", "Pinch or double-tap to zoom");
+  }
   if (e.button !== 0 && e.pointerType === "mouse") return;
   pts.set(e.pointerId, local(e));
   stage.setPointerCapture?.(e.pointerId);
@@ -171,7 +200,11 @@ etude.$$(".io-zoom").forEach((b) => b.addEventListener("click", () => {
   if (b.dataset.z === "fit") { z = 1; tx = ty = 0; apply(); return; }
   zoomAt(b.dataset.z === "in" ? z * 1.5 : z / 1.5, W / 2, H / 2);
 }));
-etude.$(".io-hint").textContent = touchy ? "Pinch or double-tap to zoom" : "Ctrl + scroll or double-click to zoom";
+const hintEl = etude.$(".io-hint");
+hintEl.setAttribute("data-i18n", touchy ? "card.occlusion.hintTouch" : "card.occlusion.hintDesktop");
+hintEl.textContent = touchy
+  ? etude.t("card.occlusion.hintTouch", "Pinch or double-tap to zoom")
+  : etude.t("card.occlusion.hintDesktop", "Ctrl + scroll or double-click to zoom");
 
 // ---- after grading
 const chip = (el, text, cls) => {
@@ -204,7 +237,11 @@ etude.onResult(({ grade, key }) => {
     const fix = ask.querySelector(".io-fix");
     if (!right) fix.textContent = (key.answers ?? [])[0] ?? "";
   } else {
-    const none = view.asked > 1 ? "These boxes have no label." : "This box has no label.";
-    ask.innerHTML = `<div class="e-answer io-said">${etude.escape((key.answers ?? [])[0] ?? "") || `<span class="e-muted">${none} Rate how well you knew it.</span>`}</div>`;
+    const none = etude.t(
+      "card.occlusion.noLabel",
+      askedCount > 1 ? "These boxes have no label. Rate how well you knew it." : "This box has no label. Rate how well you knew it.",
+      { count: askedCount },
+    );
+    ask.innerHTML = `<div class="e-answer io-said">${etude.escape((key.answers ?? [])[0] ?? "") || `<span class="e-muted" data-i18n="card.occlusion.noLabel" data-i18n-fallback="${etude.escape(askedCount > 1 ? "These boxes have no label. Rate how well you knew it." : "This box has no label. Rate how well you knew it.")}" data-i18n-params="${etude.escape(JSON.stringify({ count: askedCount }))}">${etude.escape(none)}</span>`}</div>`;
   }
 });

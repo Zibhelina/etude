@@ -4,24 +4,30 @@ import { useEffect, useState } from "react";
 import { Check, Copy, FolderOpen, Loader2, Terminal } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { BigSwitch, Block, Section } from "@/components/settings-ui";
+import { BigSwitch, Block, Section, rich } from "@/components/settings-ui";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useI18n } from "@/lib/i18n";
 import { SEARCH_ENGINES, canWebTabs, linksInTabs, searchEngine, setLinksInTabs, setSearchEngine, useWebSettings, type SearchEngine } from "@/lib/web-tabs";
 import { desktopApp, type DesktopCommandState } from "@/lib/platform";
 
 function CommandStatus({ cmd }: { cmd: DesktopCommandState | null }) {
-  if (!cmd) return <p className="text-sm text-muted-foreground">Checking…</p>;
+  const { t } = useI18n();
+  if (!cmd) return <p className="text-sm text-muted-foreground">{t("settings.common.checking")}</p>;
   if (cmd.path && cmd.ours)
     return (
       <p className="flex items-center gap-1.5 text-sm">
         <Check className="size-3.5 text-muted-foreground" />
-        Installed: <code className="rounded bg-muted px-1 py-0.5 font-mono text-[12px]">{cmd.path}</code>
+        {rich(t("settings.desktop.command.installed", { path: cmd.path }), {
+          code: (c) => <code className="rounded bg-muted px-1 py-0.5 font-mono text-[12px]">{c}</code>,
+        })}
       </p>
     );
   if (cmd.path)
     return (
       <p className="text-sm text-muted-foreground">
-        There's already an etude at <code className="rounded bg-muted px-1 py-0.5 font-mono text-[12px] text-foreground/85">{cmd.path}</code>, from npm or a copy of the source code. Etude leaves it as it is.
+        {rich(t("settings.desktop.command.existing", { path: cmd.path }), {
+          code: (c) => <code className="rounded bg-muted px-1 py-0.5 font-mono text-[12px] text-foreground/85">{c}</code>,
+        })}
       </p>
     );
   return <p className="text-sm text-muted-foreground">{cmd.note}</p>;
@@ -29,14 +35,15 @@ function CommandStatus({ cmd }: { cmd: DesktopCommandState | null }) {
 
 /** How to hand the collection to an AI agent over MCP: one line per agent, ready to paste. */
 function AgentSetup({ cmd }: { cmd: DesktopCommandState | null }) {
+  const { t } = useI18n();
   const bin = cmd?.path && cmd.ours ? cmd.path : "etude";
   const json = `{\n  "mcpServers": {\n    "etude": { "command": ${JSON.stringify(bin)}, "args": ["mcp"] }\n  }\n}`;
   const lines: [string, string][] = [
     ["Claude Code", `claude mcp add etude -- ${bin} mcp`],
     ["Codex", `codex mcp add etude -- ${bin} mcp`],
-    ["Claude Desktop, Cursor and others (their MCP settings file)", json],
+    [t("settings.desktop.mcp.otherClients"), json],
   ];
-  const copy = (text: string) => void navigator.clipboard.writeText(text).then(() => toast.success("Copied"));
+  const copy = (text: string) => void navigator.clipboard.writeText(text).then(() => toast.success(t("settings.common.copied")));
   return (
     <div className="flex flex-col gap-3">
       {lines.map(([who, text]) => (
@@ -44,18 +51,24 @@ function AgentSetup({ cmd }: { cmd: DesktopCommandState | null }) {
           <span className="text-[12.5px] text-muted-foreground">{who}</span>
           <div className="flex items-start gap-2">
             <pre className="min-w-0 flex-1 overflow-x-auto rounded-lg bg-muted px-2.5 py-1.5 font-mono text-[12px] leading-relaxed">{text}</pre>
-            <Button variant="ghost" size="icon" className="phone:size-10 size-8 shrink-0" aria-label={`Copy the ${who} setup`} onClick={() => copy(text)}>
+            <Button variant="ghost" size="icon" className="phone:size-10 size-8 shrink-0" aria-label={t("settings.desktop.mcp.copyAria", { who })} onClick={() => copy(text)}>
               <Copy className="size-3.5" />
             </Button>
           </div>
         </div>
       ))}
-      <p className="text-[12.5px] text-muted-foreground">Add <code className="font-mono">--read-only</code> after <code className="font-mono">mcp</code> to let an agent look without changing anything.</p>
+      <p className="text-[12.5px] text-muted-foreground">
+        {rich(t("settings.desktop.mcp.readOnlyHint"), {
+          c1: (c) => <code className="font-mono">{c}</code>,
+          c2: (c) => <code className="font-mono">{c}</code>,
+        })}
+      </p>
     </div>
   );
 }
 
 export function DesktopSection() {
+  const { t } = useI18n();
   const app = desktopApp();
   const [cmd, setCmd] = useState<DesktopCommandState | null>(null);
   const [busy, setBusy] = useState(false);
@@ -69,24 +82,24 @@ export function DesktopSection() {
     try {
       const r = await app.command.install();
       setCmd(r);
-      if (r.error) toast.error("Couldn't install the etude command", { description: r.error });
-      else toast.success("The etude command is installed", { description: "Open a new terminal and try etude --help." });
+      if (r.error) toast.error(t("settings.desktop.command.installFailed"), { description: r.error });
+      else toast.success(t("settings.desktop.command.installedToast"), { description: t("settings.desktop.command.installedToastDetail") });
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <Section id="desktop" title="Desktop app">
+    <Section id="desktop" title={t("settings.desktop.title")}>
       <Block
-        title="The etude command"
-        description="The command line for scripts and agents, always the same version as this app. It needs no Node of its own."
+        title={t("settings.desktop.command.title")}
+        description={t("settings.desktop.command.description")}
         stackAside
         aside={
           cmd?.canInstall && !cmd.ours ? (
             <Button variant="outline" size="sm" className="phone:h-10 gap-1.5 h-8" disabled={busy} onClick={install}>
               {busy ? <Loader2 className="size-4 animate-spin" /> : <Terminal className="size-4" />}
-              Install the etude command
+              {t("settings.desktop.command.installButton")}
             </Button>
           ) : undefined
         }
@@ -94,17 +107,17 @@ export function DesktopSection() {
         <CommandStatus cmd={cmd} />
       </Block>
       {canWebTabs() && <WebBlocks />}
-      <Block title="Use with an AI agent" description="Agents like Claude Code, Codex and Cursor can find, read and edit your notes, draw on your canvases and use everything else in Etude through MCP. Changes show up live in pages you have open.">
+      <Block title={t("settings.desktop.mcp.title")} description={t("settings.desktop.mcp.description")}>
         <AgentSetup cmd={cmd} />
       </Block>
       <Block
-        title="Logs"
-        description="What the app and its engine wrote down. Attach them when you report a problem."
+        title={t("settings.desktop.logs.title")}
+        description={t("settings.desktop.logs.description")}
         stackAside
         aside={
           <Button variant="outline" size="sm" className="phone:h-10 gap-1.5 h-8" onClick={() => void app.showLogs()}>
             <FolderOpen className="size-4" />
-            Show logs
+            {t("settings.desktop.logs.showButton")}
           </Button>
         }
       />
@@ -114,21 +127,22 @@ export function DesktopSection() {
 
 /** Web pages in Notebook tabs: where links open, and what the address bar searches with. */
 function WebBlocks() {
+  const { t } = useI18n();
   useWebSettings();
   return (
     <>
       <Block
-        title="Open links in Etude"
-        description="A link you click in a chat or a page opens as a web tab beside it, to check a source without leaving. Shift-click opens it in your browser."
-        aside={<BigSwitch id="web-links" checked={linksInTabs()} onCheckedChange={setLinksInTabs} aria-label="Open links in Etude" />}
+        title={t("settings.desktop.web.openLinksTitle")}
+        description={t("settings.desktop.web.openLinksDescription")}
+        aside={<BigSwitch id="web-links" checked={linksInTabs()} onCheckedChange={setLinksInTabs} aria-label={t("settings.desktop.web.openLinksTitle")} />}
       />
       <Block
-        title="Search with"
-        description="What a web tab's address bar searches with when you type words instead of an address."
+        title={t("settings.desktop.web.searchWithTitle")}
+        description={t("settings.desktop.web.searchWithDescription")}
         stackAside
         aside={
           <Select value={searchEngine()} onValueChange={(v) => setSearchEngine(v as SearchEngine)}>
-            <SelectTrigger className="phone:h-10 h-8 w-44" aria-label="Search engine">
+            <SelectTrigger className="phone:h-10 h-8 w-44" aria-label={t("settings.desktop.web.searchEngineAria")}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

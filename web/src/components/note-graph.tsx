@@ -8,6 +8,7 @@ import { createPortal } from "react-dom";
 import { Pause, Play, Search, Settings2, X } from "lucide-react";
 import { api, type NoteGraph } from "@/lib/api";
 import { navigate } from "@/lib/router";
+import { fmtDate, t, useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export const NOTE_GRAPH_EVENT = "etude:note-graph";
@@ -83,7 +84,7 @@ function groupsOf(nodes: GNode[], by: ColorBy): Map<string, string | null> {
     let top = n;
     for (let i = 0; top.parentId && i < 64; i++) top = byId.get(top.parentId) ?? top;
     // A lone page at the top with nothing under it isn't in any folder.
-    out.set(n.id, top === n && !hasKids.has(n.id) && n.kind !== "folder" ? null : top.title || "Untitled");
+    out.set(n.id, top === n && !hasKids.has(n.id) && n.kind !== "folder" ? null : top.title || t("notes.untitled.page"));
   }
   return out;
 }
@@ -99,6 +100,7 @@ export function NoteGraphHost() {
 }
 
 function NoteGraphView({ onClose }: { onClose(): void }) {
+  const { t, fmtNumber } = useI18n();
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [data, setData] = useState<NoteGraph | null>(null);
@@ -209,7 +211,7 @@ function NoteGraphView({ onClose }: { onClose(): void }) {
       // A sunflower spiral to start from, so the first frames already look like a cloud.
       const a = i * 2.39996;
       const rad = spread * Math.sqrt((i + 0.5) / Math.max(1, n));
-      pts.set(d.id, { id: d.id, kind: d.kind, title: d.title || "Untitled", links: d.links, r: 4 + Math.min(10, Math.sqrt(d.links) * 2.2), x: Math.cos(a) * rad, y: Math.sin(a) * rad, vx: 0, vy: 0, fixed: false, order: timeline.order.get(d.id) ?? 0, group: null, born: 1 });
+      pts.set(d.id, { id: d.id, kind: d.kind, title: d.title || t("notes.untitled.page"), links: d.links, r: 4 + Math.min(10, Math.sqrt(d.links) * 2.2), x: Math.cos(a) * rad, y: Math.sin(a) * rad, vx: 0, vy: 0, fixed: false, order: timeline.order.get(d.id) ?? 0, group: null, born: 1 });
     });
     const all = [...pts.values()];
     const lines: L[] = data.links.flatMap((l) => {
@@ -645,37 +647,46 @@ function NoteGraphView({ onClose }: { onClose(): void }) {
   const linkCount = data?.links.filter((l) => l.kind === "link").length ?? 0;
   const hasGhosts = !!data?.nodes.some((d) => d.kind === "ghost");
   const lapse = shown !== null;
-  const lapseDate = lapse && shown! > 0 ? new Date(timeline.dates[shown! - 1]).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : null;
+  const lapseDate = lapse && shown! > 0 ? fmtDate(timeline.dates[shown! - 1], { day: "numeric", month: "short", year: "numeric" }) : null;
 
   return (
-    <div className="note-graph fixed inset-0 z-[80] flex items-stretch justify-center" data-closing={closing || undefined} role="dialog" aria-modal aria-label="Graph of your notes">
+    <div className="note-graph fixed inset-0 z-[80] flex items-stretch justify-center" data-closing={closing || undefined} role="dialog" aria-modal aria-label={t("notes.graph.dialogAria")}>
       <div className="note-graph-veil" onClick={close} />
       <div className="note-graph-box relative m-3 flex min-h-0 w-full max-w-[1400px] flex-col overflow-hidden rounded-[18px] bg-background sm:m-8">
         <div className="flex shrink-0 items-center gap-2 px-4 pt-3 pb-2">
           <div className="shrink-0">
-            <div className="text-[15px] font-[650]">Graph</div>
-            <div className="text-[12px] text-muted-foreground">{data ? `${pages} page${pages === 1 ? "" : "s"} · ${linkCount} link${linkCount === 1 ? "" : "s"}` : err ? "Couldn't load" : "Loading…"}</div>
+            <div className="text-[15px] font-[650]">{t("notes.graph.title")}</div>
+            <div className="text-[12px] text-muted-foreground">
+              {data
+                ? t("notes.graph.stats", {
+                    pages: t("notes.graph.pageCount", { count: pages, n: fmtNumber(pages) }),
+                    links: t("notes.graph.linkCount", { count: linkCount, n: fmtNumber(linkCount) }),
+                  })
+                : err
+                  ? t("notes.graph.loadError")
+                  : t("notes.graph.loading")}
+            </div>
           </div>
           <label className="ml-auto flex h-9 min-w-0 flex-1 items-center sm:max-w-[260px] gap-2 rounded-full bg-muted/60 px-3 text-[13px] focus-within:ring-2 focus-within:ring-ring">
             <Search className="size-4 shrink-0 text-muted-foreground" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={narrow ? "Find" : "Find a page"} className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={narrow ? t("notes.graph.findShort") : t("notes.graph.findPlaceholder")} className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground" />
           </label>
-          <button type="button" onClick={() => setPanel(!panel)} aria-label="Graph settings" aria-pressed={panel} className={cn("ng-gear grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground", panel && "bg-muted text-foreground")}>
+          <button type="button" onClick={() => setPanel(!panel)} aria-label={t("notes.graph.settingsAria")} aria-pressed={panel} className={cn("ng-gear grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground", panel && "bg-muted text-foreground")}>
             <Settings2 className="size-4" />
           </button>
-          <button type="button" onClick={close} aria-label="Close graph" className="grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+          <button type="button" onClick={close} aria-label={t("notes.graph.closeAria")} className="grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
             <X className="size-4" />
           </button>
         </div>
         <div ref={wrap} className="relative min-h-0 flex-1">
           <canvas ref={canvas} className="absolute inset-0 touch-none" />
-          {data && pages === 0 && <div className="absolute inset-0 grid place-items-center text-[14px] text-muted-foreground">No pages yet. Make one and link it with [[ to see it here.</div>}
+          {data && pages === 0 && <div className="absolute inset-0 grid place-items-center text-[14px] text-muted-foreground">{t("notes.graph.empty")}</div>}
           {err && <div className="absolute inset-0 grid place-items-center text-[14px] text-muted-foreground">{err}</div>}
 
           {/* Timelapse: ▶ grows the graph page by page in the order you made them; the slider scrubs. */}
           {total > 1 && !(panel && narrow) && (
             <div className="ng-lapse absolute bottom-3 left-3 flex max-w-[calc(100%-24px)] items-center gap-2 rounded-full border border-border bg-background/80 py-1 pr-3 pl-1 backdrop-blur">
-              <button type="button" onClick={play} aria-label={playing ? "Pause" : "Play how your notes grew"} className="grid size-8 shrink-0 place-items-center rounded-full bg-foreground/[0.07] text-foreground transition-colors hover:bg-foreground/[0.12]">
+              <button type="button" onClick={play} aria-label={playing ? t("notes.graph.pause") : t("notes.graph.playAria")} className="grid size-8 shrink-0 place-items-center rounded-full bg-foreground/[0.07] text-foreground transition-colors hover:bg-foreground/[0.12]">
                 {playing ? <Pause className="size-3.5" /> : <Play className="size-3.5 translate-x-px" />}
               </button>
               <input
@@ -683,7 +694,7 @@ function NoteGraphView({ onClose }: { onClose(): void }) {
                 min={0}
                 max={total}
                 value={shown ?? total}
-                aria-label="Pages shown"
+                aria-label={t("notes.graph.pagesShownAria")}
                 onChange={(e) => {
                   setPlaying(false);
                   const v = Number(e.target.value);
@@ -692,7 +703,13 @@ function NoteGraphView({ onClose }: { onClose(): void }) {
                 className="ng-range w-[min(220px,30vw)]"
                 style={{ "--ng-fill": `${((shown ?? total) / total) * 100}%` } as React.CSSProperties}
               />
-              <span className="min-w-[7.5rem] text-[12px] whitespace-nowrap text-muted-foreground tabular-nums">{lapse ? `${shown} of ${total}${lapseDate ? ` · ${lapseDate}` : ""}` : "How it grew"}</span>
+              <span className="min-w-[7.5rem] text-[12px] whitespace-nowrap text-muted-foreground tabular-nums">
+                {lapse
+                  ? lapseDate
+                    ? t("notes.graph.lapseCountWithDate", { shown: fmtNumber(shown!), total: fmtNumber(total), date: lapseDate })
+                    : t("notes.graph.lapseCount", { shown: fmtNumber(shown!), total: fmtNumber(total) })
+                  : t("notes.graph.howItGrew")}
+              </span>
             </div>
           )}
 
@@ -704,68 +721,68 @@ function NoteGraphView({ onClose }: { onClose(): void }) {
                   {g.name}
                 </span>
               ))}
-              {legend.length > 12 && <span className="text-[12px] text-muted-foreground">+{legend.length - 12} more</span>}
+              {legend.length > 12 && <span className="text-[12px] text-muted-foreground">{t("notes.graph.legendMore", { n: fmtNumber(legend.length - 12) })}</span>}
               {[...groups.values()].some((g) => g === null) && (
                 <span className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
                   <span className="size-2.5 rounded-full bg-muted-foreground/50" />
-                  {st.colorBy === "tag" ? "No #tag" : "Not in a folder"}
+                  {st.colorBy === "tag" ? t("notes.graph.noTag") : t("notes.graph.notInFolder")}
                 </span>
               )}
             </div>
           )}
 
-          {!panel && <div className="pointer-events-none absolute right-4 bottom-4 hidden text-[11.5px] text-muted-foreground lg:block">Scroll to zoom · drag to move · click a page to open it</div>}
+          {!panel && <div className="pointer-events-none absolute right-4 bottom-4 hidden text-[11.5px] text-muted-foreground lg:block">{t("notes.graph.hint")}</div>}
 
           {panel && (
-            <aside className="ng-panel absolute inset-x-2 bottom-2 flex max-h-[62%] flex-col overflow-y-auto rounded-[16px] border border-border bg-background/95 p-4 backdrop-blur sm:inset-x-auto sm:top-2 sm:right-3 sm:bottom-auto sm:max-h-[calc(100%-20px)] sm:w-[300px]" aria-label="Graph settings">
-              <Section title="Show">
-                <Row label="Arrows" hint="Which way each link points">
-                  <Switch on={st.arrows} onChange={(v) => set({ arrows: v })} label="Arrows" />
+            <aside className="ng-panel absolute inset-x-2 bottom-2 flex max-h-[62%] flex-col overflow-y-auto rounded-[16px] border border-border bg-background/95 p-4 backdrop-blur sm:inset-x-auto sm:top-2 sm:right-3 sm:bottom-auto sm:max-h-[calc(100%-20px)] sm:w-[300px]" aria-label={t("notes.graph.settingsAria")}>
+              <Section title={t("notes.graph.section.show")}>
+                <Row label={t("notes.graph.arrows")} hint={t("notes.graph.arrowsHint")}>
+                  <Switch on={st.arrows} onChange={(v) => set({ arrows: v })} label={t("notes.graph.arrows")} />
                 </Row>
-                <Row label="Page tree" hint="Dashed lines from a page to the pages inside it">
-                  <Switch on={st.tree} onChange={(v) => set({ tree: v })} label="Page tree" />
+                <Row label={t("notes.graph.pageTree")} hint={t("notes.graph.pageTreeHint")}>
+                  <Switch on={st.tree} onChange={(v) => set({ tree: v })} label={t("notes.graph.pageTree")} />
                 </Row>
                 {hasGhosts && (
-                  <Row label="Pages that don't exist yet" hint="Links to a page nobody made">
-                    <Switch on={st.ghosts} onChange={(v) => set({ ghosts: v })} label="Pages that don't exist yet" />
+                  <Row label={t("notes.graph.ghosts")} hint={t("notes.graph.ghostsHint")}>
+                    <Switch on={st.ghosts} onChange={(v) => set({ ghosts: v })} label={t("notes.graph.ghosts")} />
                   </Row>
                 )}
-                <Row label="Names">
-                  <Seg value={st.labels} onChange={(v) => set({ labels: v })} options={[["auto", "Zoom in"], ["always", "Always"], ["never", "Never"]]} />
+                <Row label={t("notes.graph.names")}>
+                  <Seg value={st.labels} onChange={(v) => set({ labels: v })} options={[["auto", t("notes.graph.namesAuto")], ["always", t("notes.graph.namesAlways")], ["never", t("notes.graph.namesNever")]]} />
                 </Row>
               </Section>
 
-              <Section title="Colours">
-                <Seg value={st.colorBy} onChange={(v) => set({ colorBy: v })} options={[["none", "None"], ["folder", "By folder"], ["tag", "By #tag"]]} full />
+              <Section title={t("notes.graph.section.colors")}>
+                <Seg value={st.colorBy} onChange={(v) => set({ colorBy: v })} options={[["none", t("notes.graph.colorNone")], ["folder", t("notes.graph.colorByFolder")], ["tag", t("notes.graph.colorByTag")]]} full />
                 {st.colorBy !== "none" && (
                   <div className="mt-2 flex flex-col gap-0.5">
-                    {legend.length === 0 && <p className="text-[12.5px] text-muted-foreground">{st.colorBy === "tag" ? "No #tags yet. Write #something in a page and it shows up here." : "Nothing is inside a folder yet."}</p>}
+                    {legend.length === 0 && <p className="text-[12.5px] text-muted-foreground">{st.colorBy === "tag" ? t("notes.graph.noTagsYet") : t("notes.graph.noFoldersYet")}</p>}
                     {legend.map((g) => (
                       <label key={g.name} className="flex h-8 cursor-pointer items-center gap-2.5 rounded-lg px-1 text-[13px] hover:bg-muted/60">
                         <span className="relative size-5 shrink-0 overflow-hidden rounded-full ring-1 ring-border" style={{ background: g.color }}>
-                          <input type="color" value={g.color} onChange={(e) => set({ colors: { ...st.colors, [g.name]: e.target.value } })} aria-label={`Colour for ${g.name}`} className="absolute inset-0 cursor-pointer opacity-0" />
+                          <input type="color" value={g.color} onChange={(e) => set({ colors: { ...st.colors, [g.name]: e.target.value } })} aria-label={t("notes.graph.colorForAria", { name: g.name })} className="absolute inset-0 cursor-pointer opacity-0" />
                         </span>
                         <span className="min-w-0 flex-1 truncate">{g.name}</span>
-                        <span className="text-[12px] text-muted-foreground tabular-nums">{g.n}</span>
+                        <span className="text-[12px] text-muted-foreground tabular-nums">{fmtNumber(g.n)}</span>
                       </label>
                     ))}
                     {legend.some((g) => st.colors[g.name]) && (
                       <button type="button" onClick={() => set({ colors: {} })} className="mt-1 self-start text-[12.5px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">
-                        Reset colours
+                        {t("notes.graph.resetColors")}
                       </button>
                     )}
                   </div>
                 )}
               </Section>
 
-              <Section title="Forces">
-                <Slide label="Dot size" value={st.size} min={0.5} max={2.5} onChange={(v) => set({ size: v })} />
-                <Slide label="Push apart" value={st.repel} min={0.2} max={3} onChange={(v) => set({ repel: v })} />
-                <Slide label="Link length" value={st.length} min={0.4} max={2.5} onChange={(v) => set({ length: v })} />
+              <Section title={t("notes.graph.section.forces")}>
+                <Slide label={t("notes.graph.dotSize")} value={st.size} min={0.5} max={2.5} onChange={(v) => set({ size: v })} />
+                <Slide label={t("notes.graph.pushApart")} value={st.repel} min={0.2} max={3} onChange={(v) => set({ repel: v })} />
+                <Slide label={t("notes.graph.linkLength")} value={st.length} min={0.4} max={2.5} onChange={(v) => set({ length: v })} />
               </Section>
 
               <button type="button" onClick={() => setSt({ ...DEFAULTS })} className="self-start rounded-md py-1 text-[12.5px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">
-                Back to defaults
+                {t("notes.graph.resetDefaults")}
               </button>
             </aside>
           )}
@@ -817,8 +834,9 @@ function Seg<T extends string>({ value, onChange, options, full }: { value: T; o
 }
 
 function Slide({ label, value, min, max, onChange }: { label: string; value: number; min: number; max: number; onChange(v: number): void }) {
+  const { t } = useI18n();
   return (
-    <label className="flex items-center gap-3 text-[13.5px]" title="Double-click to reset">
+    <label className="flex items-center gap-3 text-[13.5px]" title={t("notes.graph.doubleClickReset")}>
       <span className="w-24 shrink-0">{label}</span>
       <input type="range" min={min} max={max} step={0.05} value={value} style={{ "--ng-fill": `${((value - min) / (max - min)) * 100}%` } as React.CSSProperties} onChange={(e) => onChange(Number(e.target.value))} onDoubleClick={() => onChange(1)} className="ng-range min-w-0 flex-1" />
     </label>

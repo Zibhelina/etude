@@ -6,6 +6,18 @@ import { join } from "node:path";
 import { Etude } from "../src/core/engine.ts";
 import { BUILTIN_THEMES, DEFAULT_THEME, MAX_THEME_CSS, THEME_VARS, normalizeTheme, resolveTheme, sanitizeCss, themeCss } from "../src/core/themes.ts";
 import { run } from "../src/cli/run.ts";
+import { themeLabel } from "../web/src/lib/theme-label.ts";
+
+test("only built-in theme names are localized", () => {
+  const catalog = JSON.parse(readFileSync(new URL("../i18n/locales/en.json", import.meta.url), "utf8")) as Record<string, string>;
+  for (const theme of BUILTIN_THEMES) {
+    const key = themeLabel(theme, (k) => k);
+    assert.equal(key, `settings.appearance.builtinTheme.${theme.id}`);
+    assert.equal(catalog[key], theme.name);
+  }
+  assert.equal(themeLabel({ id: "system", name: "My theme", builtin: false }, () => "translated"), "My theme");
+  assert.equal(themeLabel({ id: "custom", name: "System", builtin: false }, () => "translated"), "System");
+});
 
 test("built-in themes set every variable and have distinct ids", () => {
   assert.equal(new Set(BUILTIN_THEMES.map((t) => t.id)).size, BUILTIN_THEMES.length);

@@ -4,7 +4,41 @@
 import { app, clipboard, Menu, nativeTheme, session, shell, webContents, type BrowserWindow, type WebContents } from "electron";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import type { TranslateFn, TranslateParams } from "../src/i18n/index.ts";
+import { createDesktopI18n, type DesktopI18n } from "./i18n.ts";
 import { log } from "./log.ts";
+
+let fallbackI18n: DesktopI18n | null = null;
+function readLocalePref(): string {
+  try {
+    const s = JSON.parse(readFileSync(join(app.getPath("userData"), "window.json"), "utf8"));
+    return typeof s.locale === "string" ? s.locale : "auto";
+  } catch {
+    return "auto";
+  }
+}
+function tr(t: TranslateFn | undefined, key: string, fallback: string, params?: TranslateParams): string {
+  let fn = t;
+  if (!fn) {
+    const pref = readLocalePref();
+    if (!fallbackI18n) {
+      fallbackI18n = createDesktopI18n({
+        root: join(import.meta.dirname, ".."),
+        systemLocales: () => {
+          const list = typeof app.getPreferredSystemLanguages === "function" ? app.getPreferredSystemLanguages() : [];
+          return list.length ? list : [app.getLocale()];
+        },
+        allowPseudo: !app.isPackaged,
+        initialPref: pref,
+      });
+    } else if (fallbackI18n.pref() !== pref) {
+      fallbackI18n.setPref(pref);
+    }
+    fn = fallbackI18n.t;
+  }
+  const out = fn(key, params);
+  return out === key ? (params ? fallback.replace(/\{([A-Za-z0-9_]+)\}/g, (w, k) => (k in params ? String(params[k] ?? "") : w)) : fallback) : out;
+}
 
 /** Every web tab shares this session, kept apart from Etude's: logins in it stay in it. */
 export const WEB_PARTITION = "persist:etude-web";
@@ -93,7 +127,7 @@ function writeAsked(list: string[]) {
  * Sets up the window to hold web tabs. `own` says whether an address is Etude's (those never load in a web tab,
  * nor does anything that isn't http/https), `outside` opens a link in the system's browser.
  */
-export function holdWebTabs(win: BrowserWindow, own: (url: string) => boolean, outside: (url: string) => void) {
+export function holdWebTabs(win: BrowserWindow, own: (url: string) => boolean, outside: (url: string) => void, t?: TranslateFn) {
   const host = win.webContents;
   host.on("will-attach-webview", (e, prefs, params) => {
     // Only Etude's own page in this window adds web tabs, and only in their session, as an ordinary page.
@@ -110,10 +144,10 @@ export function holdWebTabs(win: BrowserWindow, own: (url: string) => boolean, o
     prefs.allowRunningInsecureContent = false;
     prefs.spellcheck = true;
   });
-  host.on("did-attach-webview", (_e, guest) => guestRules(win, guest, own, outside));
+  host.on("did-attach-webview", (_e, guest) => guestRules(win, guest, own, outside, t));
 }
 
-function guestRules(win: BrowserWindow, guest: WebContents, own: (url: string) => boolean, outside: (url: string) => void) {
+function guestRules(win: BrowserWindow, guest: WebContents, own: (url: string) => boolean, outside: (url: string) => void, t?: TranslateFn) {
   const send = (channel: string, payload: object) => {
     if (!win.isDestroyed()) win.webContents.send(channel, { guest: guest.id, ...payload });
   };
@@ -151,22 +185,22 @@ function guestRules(win: BrowserWindow, guest: WebContents, own: (url: string) =
     const nav = guest.navigationHistory;
     if (p.linkURL && isWeb(p.linkURL)) {
       items.push(
-        { label: "Open Link in New Tab", click: () => send("etude:web-open", { url: p.linkURL, background: false }) },
-        { label: "Open Link in Browser", click: () => outside(p.linkURL) },
-        { label: "Copy Link", click: () => clipboard.writeText(p.linkURL) },
+        { label: tr(t, "desktop.web.openLinkInNewTab", "Open Link in New Tab"), click: () => send("etude:web-open", { url: p.linkURL, background: false }) },
+        { label: tr(t, "desktop.web.openLinkInBrowser", "Open Link in Browser"), click: () => outside(p.linkURL) },
+        { label: tr(t, "desktop.web.copyLink", "Copy Link"), click: () => clipboard.writeText(p.linkURL) },
         { type: "separator" },
       );
     }
     if (p.isEditable) items.push({ role: "cut", enabled: p.editFlags.canCut }, { role: "copy", enabled: p.editFlags.canCopy }, { role: "paste", enabled: p.editFlags.canPaste }, { type: "separator" });
     else if (p.selectionText) items.push({ role: "copy" }, { type: "separator" });
-    if (p.mediaType === "image" && p.srcURL) items.push({ label: "Copy Image Address", click: () => clipboard.writeText(p.srcURL) }, { type: "separator" });
+    if (p.mediaType === "image" && p.srcURL) items.push({ label: tr(t, "desktop.web.copyImageAddress", "Copy Image Address"), click: () => clipboard.writeText(p.srcURL) }, { type: "separator" });
     items.push(
-      { label: "Back", enabled: nav.canGoBack(), click: () => nav.goBack() },
-      { label: "Forward", enabled: nav.canGoForward(), click: () => nav.goForward() },
-      { label: "Reload", click: () => guest.reload() },
+      { label: tr(t, "desktop.menu.back", "Back"), enabled: nav.canGoBack(), click: () => nav.goBack() },
+      { label: tr(t, "desktop.menu.forward", "Forward"), enabled: nav.canGoForward(), click: () => nav.goForward() },
+      { label: tr(t, "desktop.menu.reload", "Reload"), click: () => guest.reload() },
       { type: "separator" },
-      { label: "Open Page in Browser", click: () => outside(guest.getURL()) },
-      { label: "Inspect", click: () => guest.inspectElement(p.x, p.y) },
+      { label: tr(t, "desktop.web.openPageInBrowser", "Open Page in Browser"), click: () => outside(guest.getURL()) },
+      { label: tr(t, "desktop.web.inspect", "Inspect"), click: () => guest.inspectElement(p.x, p.y) },
     );
     Menu.buildFromTemplate(items).popup({ window: win });
   });

@@ -3,6 +3,7 @@
 // the tab is a little browser of its own. The window's address is the route of the tab in front of the focused pane.
 import { useSyncExternalStore } from "react";
 import { windowStore } from "@/lib/window-store";
+import { t } from "@/lib/i18n";
 
 export const SCREEN_PREFIX = "screen:";
 export const isScreenTab = (id: string | null | undefined): id is string => typeof id === "string" && id.startsWith(SCREEN_PREFIX);
@@ -59,31 +60,32 @@ export const screenOf = (route: string) => {
 };
 
 const NAMES: Record<string, string> = {
-  "/": "Library",
-  "/archive": "Archive",
-  "/browse": "Browse",
-  "/stats": "Stats",
-  "/agenda": "Agenda",
-  "/settings": "Settings",
-  "/market": "Market",
-  "/types": "Card types",
-  "/agents": "Agents",
-  "/more": "More",
-  "/study": "Study",
-  "/watch": "Watch",
-  "/course": "Course",
+  "/": "shell.nav.library",
+  "/archive": "shell.nav.archive",
+  "/browse": "shell.nav.browse",
+  "/stats": "shell.nav.stats",
+  "/agenda": "shell.nav.agenda",
+  "/settings": "shell.nav.settings",
+  "/types": "notes.screen.cardTypes",
+  "/agents": "shell.nav.agents",
+  "/more": "notes.screen.more",
+  "/study": "notes.screen.study",
+  "/watch": "notes.screen.watch",
+  "/course": "notes.screen.course",
 };
 
 /** What a screen tab says: the screen's name, or the deck it's on. */
 export function screenTitle(route: string | null): string {
-  if (!route) return "Library";
+  if (!route) return t("shell.nav.library");
   const u = new URL(route, "http://x");
   const deck = u.searchParams.get("name") ?? u.searchParams.get("deck");
   const last = deck ? deck.split("::").pop()! : null;
-  if (u.pathname === "/deck" || u.pathname === "/home") return last || "Deck";
+  if (u.pathname === "/deck" || u.pathname === "/home") return last || t("notes.screen.deck");
   if ((u.pathname === "/study" || u.pathname === "/watch") && last) return last;
-  if (u.pathname === "/stats" && last) return `Stats · ${last}`;
-  return NAMES[screenOf(route)] ?? "Etude";
+  if (u.pathname === "/stats" && last) return t("notes.screen.statsForDeck", { deck: last });
+  if (u.pathname === "/market") return "Market";
+  const key = NAMES[screenOf(route)];
+  return key ? t(key) : "Etude";
 }
 
 // How a screen opens from the sidebar: in the tab in front (a plain click), in a new tab beside it, or in a pane to

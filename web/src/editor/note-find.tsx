@@ -8,6 +8,7 @@ import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { ArrowDown, ArrowUp, CaseSensitive, ChevronRight, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n";
 
 type Hit = { from: number; to: number };
 type FindState = { query: string; caseSensitive: boolean; hits: Hit[]; index: number; deco: DecorationSet };
@@ -118,6 +119,7 @@ export function FindBar({ editor, dock, mode, ask, onClose }: {
   ask: number;
   onClose(): void;
 }) {
+  const { t, fmtNumber } = useI18n();
   const [query, setQuery] = useState(() => findState(editor.state).query || lastQuery);
   const [replacing, setReplacing] = useState(mode === "replace");
   const [replacement, setReplacement] = useState(lastReplacement);
@@ -194,33 +196,33 @@ export function FindBar({ editor, dock, mode, ask, onClose }: {
       tick((n) => n + 1);
     }
   };
-  const count = !query ? "" : s.hits.length ? `${s.index + 1} of ${s.hits.length}${s.hits.length >= MAX_HITS ? "+" : ""}` : "No results";
+  const count = !query ? "" : s.hits.length ? t("notes.editor.find.matchCount", { current: fmtNumber(s.index + 1), total: `${fmtNumber(s.hits.length)}${s.hits.length >= MAX_HITS ? "+" : ""}` }) : t("notes.editor.find.noResults");
 
   return createPortal(
-    <div className="note-find" role="search" aria-label="Find in the page" onMouseDown={(e) => e.target instanceof HTMLInputElement || e.preventDefault()}>
+    <div className="note-find" role="search" aria-label={t("notes.editor.find.barAria")} onMouseDown={(e) => e.target instanceof HTMLInputElement || e.preventDefault()}>
       <div className="note-find-row">
         {editable ? (
-          <button type="button" className="note-find-btn" aria-label={replacing ? "Hide replace" : "Show replace"} aria-expanded={replacing} onClick={() => setReplacing((r) => !r)}>
+          <button type="button" className="note-find-btn" aria-label={replacing ? t("notes.editor.find.hideReplaceAria") : t("notes.editor.find.showReplaceAria")} aria-expanded={replacing} onClick={() => setReplacing((r) => !r)}>
             <ChevronRight className={cn("size-3.5 transition-transform", replacing && "rotate-90")} />
           </button>
         ) : <span className="w-1" />}
         <input
           ref={findInput}
           className="note-find-input"
-          placeholder="Find"
-          aria-label="Find"
+          placeholder={t("notes.editor.find.findPlaceholder")}
+          aria-label={t("notes.editor.find.findPlaceholder")}
           value={query}
           spellCheck={false}
           onChange={(e) => (setQuery(e.target.value), setFind(editor, { query: e.target.value }), show())}
           onKeyDown={(e) => keys(e, () => go(e.shiftKey ? -1 : 1))}
         />
         <span className={cn("note-find-count", query && !s.hits.length && "is-none")} aria-live="polite">{count}</span>
-        <button type="button" className={cn("note-find-btn", s.caseSensitive && "is-on")} aria-pressed={s.caseSensitive} aria-label="Match case" title="Match case" onClick={() => (setFind(editor, { caseSensitive: !s.caseSensitive }), show())}>
+        <button type="button" className={cn("note-find-btn", s.caseSensitive && "is-on")} aria-pressed={s.caseSensitive} aria-label={t("notes.editor.find.matchCase")} title={t("notes.editor.find.matchCase")} onClick={() => (setFind(editor, { caseSensitive: !s.caseSensitive }), show())}>
           <CaseSensitive className="size-4" />
         </button>
-        <button type="button" className="note-find-btn" aria-label="Previous match" title="Previous (Shift+Enter)" disabled={!s.hits.length} onClick={() => go(-1)}><ArrowUp className="size-3.5" /></button>
-        <button type="button" className="note-find-btn" aria-label="Next match" title="Next (Enter)" disabled={!s.hits.length} onClick={() => go(1)}><ArrowDown className="size-3.5" /></button>
-        <button type="button" className="note-find-btn" aria-label="Close" title="Close (Esc)" onClick={() => close(false)}><X className="size-3.5" /></button>
+        <button type="button" className="note-find-btn" aria-label={t("notes.editor.find.previousMatchAria")} title={t("notes.editor.find.previousTitle", { shortcut: "Shift+Enter" })} disabled={!s.hits.length} onClick={() => go(-1)}><ArrowUp className="size-3.5" /></button>
+        <button type="button" className="note-find-btn" aria-label={t("notes.editor.find.nextMatchAria")} title={t("notes.editor.find.nextTitle", { shortcut: "Enter" })} disabled={!s.hits.length} onClick={() => go(1)}><ArrowDown className="size-3.5" /></button>
+        <button type="button" className="note-find-btn" aria-label={t("notes.editor.common.close")} title={t("notes.editor.common.closeEsc", { key: "Esc" })} onClick={() => close(false)}><X className="size-3.5" /></button>
       </div>
       {replacing && editable && (
         <div className="note-find-row">
@@ -228,15 +230,15 @@ export function FindBar({ editor, dock, mode, ask, onClose }: {
           <input
             ref={replaceInput}
             className="note-find-input"
-            placeholder="Replace with"
-            aria-label="Replace with"
+            placeholder={t("notes.editor.find.replacePlaceholder")}
+            aria-label={t("notes.editor.find.replacePlaceholder")}
             value={replacement}
             spellCheck={false}
             onChange={(e) => setReplacement(e.target.value)}
             onKeyDown={(e) => keys(e, () => ((e.ctrlKey || e.metaKey) && e.altKey ? replaceAll() : replaceOne()))}
           />
-          <button type="button" className="note-find-text" disabled={!s.hits.length} title="Replace this one (Enter)" onClick={replaceOne}>Replace</button>
-          <button type="button" className="note-find-text" disabled={!s.hits.length} title={`Replace all (${/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘+⌥" : "Ctrl+Alt"}+Enter)`} onClick={replaceAll}>All</button>
+          <button type="button" className="note-find-text" disabled={!s.hits.length} title={t("notes.editor.find.replaceOneTitle", { shortcut: "Enter" })} onClick={replaceOne}>{t("notes.editor.find.replace")}</button>
+          <button type="button" className="note-find-text" disabled={!s.hits.length} title={t("notes.editor.find.replaceAllTitle", { shortcut: `${/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘+⌥" : "Ctrl+Alt"}+Enter` })} onClick={replaceAll}>{t("notes.editor.find.replaceAll")}</button>
         </div>
       )}
     </div>,

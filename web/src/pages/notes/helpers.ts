@@ -2,6 +2,7 @@
 // breadcrumbs, safe localStorage layout/preference readers, and tab-drop hit testing.
 import type { FolderStamps, NoteSummary } from "@/lib/api";
 import { safeJsonParse } from "@/lib/http";
+import { t } from "@/lib/i18n";
 import { isChatTab } from "@/lib/agent-dock";
 import {
   canSplitTo,
@@ -45,18 +46,18 @@ export function buildTree(list: NoteSummary[]): Tree {
 export const display = (n: { title: string; kind?: string }) =>
   n.title.trim() ||
   (n.kind === "folder"
-    ? "New folder"
+    ? t("notes.untitled.folder")
     : n.kind === "canvas"
-      ? "Untitled canvas"
+      ? t("notes.untitled.canvas")
       : n.kind === "pdf"
-        ? "Untitled PDF"
+        ? t("notes.untitled.pdf")
         : n.kind === "file"
-          ? "untitled.txt"
+          ? t("notes.untitled.file")
           : n.kind === "web"
-            ? "Untitled web file"
+            ? t("notes.untitled.web")
             : n.kind === "kanban"
-              ? "Untitled board"
-              : "Untitled");
+              ? t("notes.untitled.kanban")
+              : t("notes.untitled.page"));
 
 /** A note's glyph when it has no icon of its own. */
 export const fallbackIcon = (n: { kind?: string }) =>
@@ -69,7 +70,15 @@ export const isKanban = (n: { kind?: string } | null | undefined) => n?.kind ===
 
 /** The small grey tag after a name that isn't a plain page, as Obsidian marks PDF and CANVAS. A file's name already ends in its extension. */
 export const kindTag = (n: { kind?: string }): string | null =>
-  n.kind === "pdf" ? "PDF" : n.kind === "canvas" ? "CANVAS" : n.kind === "web" ? "WEB" : n.kind === "kanban" ? "KANBAN" : null;
+  n.kind === "pdf"
+    ? t("notes.kindTag.pdf")
+    : n.kind === "canvas"
+      ? t("notes.kindTag.canvas")
+      : n.kind === "web"
+        ? t("notes.kindTag.web")
+        : n.kind === "kanban"
+          ? t("notes.kindTag.kanban")
+          : null;
 
 /** A Markdown file (in the collection or on disk): it opens in the live editor, not the code one. */
 export const isMarkdownFile = (n: { title: string; local?: NoteSummary["local"] }) =>

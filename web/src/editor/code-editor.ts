@@ -12,6 +12,7 @@ export interface CodeEditorOptions {
   value?: string;
   language?: string;
   placeholder?: string;
+  ariaLabel?: string;
   readOnly?: boolean;
   /** Mark the editor as the card's first focus target. */
   autofocus?: boolean;
@@ -32,6 +33,8 @@ export interface EditorHandle {
   set(value: string): void;
   focus(): void;
   setReadOnly(readOnly: boolean): void;
+  setPlaceholder(value: string): void;
+  setAriaLabel(value: string): void;
   destroy(): void;
 }
 
@@ -58,6 +61,8 @@ export const leaveModEnter = Prec.highest(keymap.of([{ key: "Mod-Enter", run: ()
 export function createCodeEditor(parent: HTMLElement, opts: CodeEditorOptions = {}): EditorHandle {
   const lang = new Compartment();
   const ro = new Compartment();
+  const ph = new Compartment();
+  const aria = new Compartment();
   const language = (opts.language ?? "").toLowerCase();
   const unit = opts.indent ?? (language === "python" || language === "py" ? "    " : "  ");
   const minLines = opts.minLines ?? 6;
@@ -81,13 +86,13 @@ export function createCodeEditor(parent: HTMLElement, opts: CodeEditorOptions = 
         editorTheme,
         opts.wrap === false ? [] : EditorView.lineWrapping,
         EditorView.theme({ ".cm-content": { minHeight: `calc(${minLines} * 1.6em + 1.2rem)` } }),
-        opts.placeholder ? placeholderExt(opts.placeholder) : [],
+        ph.of(opts.placeholder ? placeholderExt(opts.placeholder) : []),
         lang.of([]),
         ro.of([EditorState.readOnly.of(!!opts.readOnly), EditorView.editable.of(!opts.readOnly)]),
         EditorView.updateListener.of((u) => {
           if (u.docChanged) opts.onChange?.(u.state.doc.toString());
         }),
-        EditorView.contentAttributes.of({ "aria-label": "Code", spellcheck: "false", autocapitalize: "off", autocorrect: "off", ...(opts.autofocus ? { autofocus: "" } : {}) }),
+        aria.of(EditorView.contentAttributes.of({ "aria-label": opts.ariaLabel ?? "Code", spellcheck: "false", autocapitalize: "off", autocorrect: "off", ...(opts.autofocus ? { autofocus: "" } : {}) })),
         ...(opts.extensions ?? []),
       ],
     }),
@@ -105,6 +110,12 @@ export function createCodeEditor(parent: HTMLElement, opts: CodeEditorOptions = 
     focus: () => view.focus(),
     setReadOnly(readOnly) {
       view.dispatch({ effects: ro.reconfigure([EditorState.readOnly.of(readOnly), EditorView.editable.of(!readOnly)]) });
+    },
+    setPlaceholder(value) {
+      view.dispatch({ effects: ph.reconfigure(value ? placeholderExt(value) : []) });
+    },
+    setAriaLabel(value) {
+      view.dispatch({ effects: aria.reconfigure(EditorView.contentAttributes.of({ "aria-label": value, spellcheck: "false", autocapitalize: "off", autocorrect: "off", ...(opts.autofocus ? { autofocus: "" } : {}) })) });
     },
     destroy: () => view.destroy(),
   };

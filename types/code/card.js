@@ -17,6 +17,9 @@ editor = await etude.codeEditor(host, {
   readOnly: etude.mode !== "answer",
   onChange(v) { text = v; ready(); },
 });
+const refreshEditorLocale = () => editor.setAriaLabel(etude.t("card.editor.codeAria", "Code"));
+etude.onLocale(refreshEditorLocale);
+refreshEditorLocale();
 host.querySelector(".e-editor-loading")?.remove();
 if (etude.mode === "answer") editor.focus();
 
@@ -32,13 +35,22 @@ etude.onResult(async ({ grade, key }) => {
   const list = etude.$(".code-tests");
   if (Array.isArray(tests) && tests.length) {
     const passed = tests.filter((t) => t.ok).length;
-    if (verdict) verdict.textContent = passed === tests.length ? `All ${tests.length} tests pass.` : `${passed} of ${tests.length} tests pass.`;
+    if (verdict) {
+      const allPass = passed === tests.length;
+      const key = allPass ? "card.code.allTestsPass" : "card.code.someTestsPass";
+      const fallback = allPass ? "All {count} tests pass." : "{passed} of {count} tests pass.";
+      const params = { passed, count: tests.length };
+      verdict.dataset.i18n = key;
+      verdict.dataset.i18nFallback = fallback;
+      verdict.dataset.i18nParams = JSON.stringify(params);
+      verdict.textContent = etude.t(key, fallback, params);
+    }
     const fails = tests.filter((t) => !t.ok);
     const rows = await Promise.all(fails.slice(0, 3).map(async (t) => {
       const expr = await etude.highlight(t.expr, language).catch(() => esc(t.expr));
-      return `<div class="code-test fail"><code class="expr">${expr}</code><span class="want">expected ${esc(t.expected)}</span><span class="got">got ${esc(t.got)}</span></div>`;
+      return `<div class="code-test fail"><code class="expr">${expr}</code><span class="want" data-i18n="card.code.expected" data-i18n-fallback="expected {value}" data-i18n-params="${esc(JSON.stringify({ value: t.expected }))}">${esc(etude.t("card.code.expected", "expected {value}", { value: t.expected }))}</span><span class="got" data-i18n="card.code.got" data-i18n-fallback="got {value}" data-i18n-params="${esc(JSON.stringify({ value: t.got }))}">${esc(etude.t("card.code.got", "got {value}", { value: t.got }))}</span></div>`;
     }));
-    if (list) list.innerHTML = rows.join("") + (fails.length > 3 ? `<div class="code-more">and ${fails.length - 3} more like this</div>` : "");
+    if (list) list.innerHTML = rows.join("") + (fails.length > 3 ? `<div class="code-more" data-i18n="card.code.moreFailures" data-i18n-fallback="and {count} more like this" data-i18n-params="${esc(JSON.stringify({ count: fails.length - 3 }))}">${esc(etude.t("card.code.moreFailures", "and {count} more like this", { count: fails.length - 3 }))}</div>` : "");
   } else if (verdict) verdict.remove();
 
   const view = etude.$(".code-view");

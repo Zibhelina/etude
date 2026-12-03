@@ -7,7 +7,9 @@ import { Button } from "@/components/ui/button";
 import { CardFrame, type CardFrameHandle, type CardResult } from "@/components/card-frame";
 import { AnswerRetry } from "@/components/answer-retry";
 import { Markdown } from "@/components/markdown";
-import { api, humanInterval, RATING_LABEL, type Counts, type Rating, type Scope, type StudyCard } from "@/lib/api";
+import { api, humanInterval, type Counts, type Rating, type Scope, type StudyCard } from "@/lib/api";
+import { ratingLabel } from "@/components/study-shell";
+import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 type Phase = "loading" | "answer" | "grading" | "result" | "done" | "error";
@@ -24,10 +26,10 @@ const RATING_STYLE: Record<Rating, string> = {
   3: "text-good border-good/30 hover:bg-good/10",
   4: "text-easy border-easy/30 hover:bg-easy/10",
 };
-const VERDICT: Record<string, { label: string; cls: string }> = {
-  correct: { label: "Correct", cls: "text-good" },
-  partial: { label: "Partly right", cls: "text-hard" },
-  incorrect: { label: "Not quite", cls: "text-again" },
+const VERDICT: Record<string, { labelKey: string; cls: string }> = {
+  correct: { labelKey: "study.verdict.correct", cls: "text-good" },
+  partial: { labelKey: "study.verdict.partial", cls: "text-hard" },
+  incorrect: { labelKey: "study.verdict.incorrect", cls: "text-again" },
 };
 
 const host = window.parent !== window ? window.parent : null;
@@ -77,6 +79,7 @@ function useHostBridge() {
 
 export function EmbedStudy({ scope, limit, cardId, title }: { scope: Scope; limit: number; cardId?: number; title: string }) {
   useHostBridge();
+  const { t, fmtNumber, fmtPercent } = useI18n();
   const [card, setCard] = useState<StudyCard | null>(null);
   const [counts, setCounts] = useState<Counts | null>(null);
   const [phase, setPhase] = useState<Phase>("loading");
@@ -120,7 +123,7 @@ export function EmbedStudy({ scope, limit, cardId, title }: { scope: Scope; limi
       setPhase(r.card ? "answer" : "done");
       shownAt.current = Date.now();
     } catch (e) {
-      setError((e as Error).message || "Couldn't load cards.");
+      setError((e as Error).message || t("study.embed.loadCardsError"));
       setPhase("error");
     }
   }, [scope.deck, scope.q, scope.ahead, scope.placement, limit]);
@@ -140,7 +143,7 @@ export function EmbedStudy({ scope, limit, cardId, title }: { scope: Scope; limi
         })
         .catch((e) => {
           if (!live) return;
-          setError((e as Error).message || "Couldn't load card.");
+          setError((e as Error).message || t("study.embed.loadCardError"));
           setPhase("error");
         });
     } else {
@@ -188,7 +191,7 @@ export function EmbedStudy({ scope, limit, cardId, title }: { scope: Scope; limi
       if (r.grade.feedback && card.showVerdict !== false) setFeedback({ text: r.grade.feedback });
       else if (r.wantsFeedback && r.attemptId !== null) askFeedback(r.attemptId);
     } catch (e) {
-      setError((e as Error).message || "Couldn't grade answer.");
+      setError((e as Error).message || t("study.embed.gradeError"));
       setPhase("answer");
     } finally {
       busy.current = false;
@@ -214,7 +217,7 @@ export function EmbedStudy({ scope, limit, cardId, title }: { scope: Scope; limi
         setCounts(await api.counts(scope));
       } else await load(card.cardId, next.length - doneBefore.current);
     } catch (e) {
-      setError((e as Error).message || "Couldn't save rating.");
+      setError((e as Error).message || t("study.embed.saveRatingError"));
     } finally {
       busy.current = false;
     }
@@ -242,12 +245,17 @@ export function EmbedStudy({ scope, limit, cardId, title }: { scope: Scope; limi
 
   const sendSummary = () => {
     const n = done.length;
-    const tally = ([1, 2, 3, 4] as Rating[]).map((r) => [RATING_LABEL[r], done.filter((d) => d.rating === r).length] as const).filter(([, c]) => c);
+    const tally = ([1, 2, 3, 4] as Rating[]).map((r) => [ratingLabel(r), done.filter((d) => d.rating === r).length] as const).filter(([, c]) => c);
     const missed = done.filter((d) => d.rating === 1 || d.verdict === "incorrect" || d.verdict === "partial");
     const lines = [
-      `[Etude] Finished ${n} card${n === 1 ? "" : "s"} in ${title}: ${tally.map(([l, c]) => `${c} ${l.toLowerCase()}`).join(", ")}.`,
-      ...(missed.length ? [`Struggled with: ${missed.map((d) => `${d.title.trim()} (${d.itemId})`).join("; ")}.`] : []),
-      counts ? `Still due here: ${counts.new} new, ${counts.learning} learning, ${counts.review} review.` : "",
+      t("study.embed.summaryFinished", {
+        count: n,
+        n: fmtNumber(n),
+        title,
+        tally: tally.map(([l, c]) => t("study.embed.ratingCount", { n: fmtNumber(c), rating: l.toLowerCase() })).join(", "),
+      }),
+      ...(missed.length ? [t("study.embed.summaryStruggled", { items: missed.map((d) => `${d.title.trim()} (${d.itemId})`).join("; ") })] : []),
+      counts ? t("study.embed.summaryDue", { newCount: fmtNumber(counts.new), learningCount: fmtNumber(counts.learning), reviewCount: fmtNumber(counts.review) }) : "",
     ].filter(Boolean);
     toHost({ type: "submit", text: lines.join("\n") });
     setSent(true);
@@ -255,7 +263,7 @@ export function EmbedStudy({ scope, limit, cardId, title }: { scope: Scope; limi
 
   const suggested = result?.grade.suggested ?? null;
   const verdict = card?.showVerdict !== false && result?.grade.verdict && VERDICT[result.grade.verdict];
-  const progress = cardId ? null : `${Math.min(done.length - doneBefore.current + (phase === "done" ? 0 : 1), limit)} / ${limit}`;
+  const progress = cardId ? null : `${fmtNumber(Math.min(done.length - doneBefore.current + (phase === "done" ? 0 : 1), limit))} / ${fmtNumber(limit)}`;
 
   return (
     <div className="flex flex-col gap-4 p-1">
@@ -265,9 +273,9 @@ export function EmbedStudy({ scope, limit, cardId, title }: { scope: Scope; limi
         <div className="flex-1" />
         {counts && (
           <span className="flex gap-2 tabular">
-            <span className="text-new">{counts.new}</span>
-            <span className="text-learn">{counts.learning}</span>
-            <span className="text-review">{counts.review}</span>
+            <span className="text-new">{fmtNumber(counts.new)}</span>
+            <span className="text-learn">{fmtNumber(counts.learning)}</span>
+            <span className="text-review">{fmtNumber(counts.review)}</span>
           </span>
         )}
       </div>
@@ -276,33 +284,33 @@ export function EmbedStudy({ scope, limit, cardId, title }: { scope: Scope; limi
 
       {phase === "error" ? (
         <div role="alert" className="flex flex-col gap-3 rounded-xl border border-destructive/40 p-4 text-sm">
-          <div className="text-destructive">{error ?? "Something went wrong."}</div>
+          <div className="text-destructive">{error ?? t("study.embed.genericError")}</div>
           <div>
             <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setRound((r) => r + 1)}>
-              <RotateCcw className="size-4" /> Try again
+              <RotateCcw className="size-4" /> {t("study.embed.tryAgain")}
             </Button>
           </div>
         </div>
       ) : phase === "done" ? (
         <div className="flex flex-col gap-3 rounded-xl border p-4">
-          <div className="font-medium">{done.length ? `Done: ${done.length} card${done.length === 1 ? "" : "s"}` : "Nothing due right now"}</div>
+          <div className="font-medium">{done.length ? t("study.embed.doneCount", { count: done.length, n: fmtNumber(done.length) }) : t("study.embed.nothingDue")}</div>
           {done.length > 0 && (
             <div className="flex flex-wrap gap-3 text-sm">
               {([1, 2, 3, 4] as Rating[]).map((r) => {
                 const c = done.filter((d) => d.rating === r).length;
-                return c ? <span key={r} className={cn("tabular", RATING_STYLE[r].split(" ")[0])}>{c} {RATING_LABEL[r].toLowerCase()}</span> : null;
+                return c ? <span key={r} className={cn("tabular", RATING_STYLE[r].split(" ")[0])}>{t("study.embed.ratingCount", { n: fmtNumber(c), rating: ratingLabel(r).toLowerCase() })}</span> : null;
               })}
             </div>
           )}
           <div className="flex flex-wrap gap-2">
             {done.length > 0 && host && (
               <Button size="sm" variant="outline" className="gap-1.5" disabled={sent} onClick={sendSummary}>
-                <Send className="size-4" /> {sent ? "Sent" : "Send results to chat"}
+                <Send className="size-4" /> {sent ? t("study.embed.sent") : t("study.embed.sendResults")}
               </Button>
             )}
             {!cardId && counts && counts.new + counts.learning + counts.review > 0 && (
               <Button size="sm" variant="outline" className="gap-1.5" onClick={() => { doneBefore.current = done.length; setSent(false); setRound((r) => r + 1); }}>
-                <RotateCcw className="size-4" /> {limit} more
+                <RotateCcw className="size-4" /> {t("study.embed.moreCards", { n: fmtNumber(limit) })}
               </Button>
             )}
           </div>
@@ -324,21 +332,21 @@ export function EmbedStudy({ scope, limit, cardId, title }: { scope: Scope; limi
             <div className="flex flex-col gap-2.5">
               {verdict && (
                 <div className="flex items-center gap-2 text-sm">
-                  <span className={cn("font-medium", verdict.cls)}>{verdict.label}</span>
-                  {result.grade.verdict === "partial" && result.grade.score != null && <span className="tabular text-muted-foreground">{Math.round(result.grade.score * 100)}%</span>}
+                  <span className={cn("font-medium", verdict.cls)}>{t(verdict.labelKey)}</span>
+                  {result.grade.verdict === "partial" && result.grade.score != null && <span className="tabular text-muted-foreground">{fmtPercent(result.grade.score, { maximumFractionDigits: 0 })}</span>}
                 </div>
               )}
-              {result.grade.adaptive?.reason && <div className="text-xs text-muted-foreground">Picked for you: {result.grade.adaptive.reason}.</div>}
-              {feedback?.loading && <div className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Writing feedback…</div>}
+              {result.grade.adaptive?.reason && <div className="text-xs text-muted-foreground">{t("study.result.pickedForYou", { reason: result.grade.adaptive.reason })}</div>}
+              {feedback?.loading && <div className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" /> {t("study.feedback.writing")}</div>}
               {feedback?.text && (
                 <div className="rounded-lg border px-3.5 py-2.5">
-                  <div className="mb-1 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">Feedback</div>
+                  <div className="mb-1 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">{t("study.feedback.label")}</div>
                   <Markdown className="text-[0.93rem]">{feedback.text}</Markdown>
                 </div>
               )}
               {!feedback && attemptId && card.showVerdict !== false && (
                 <Button variant="ghost" size="sm" className="self-start gap-1.5 text-muted-foreground" onClick={() => askFeedback(attemptId)}>
-                  <MessageSquareText className="size-4" /> Explain my answer
+                  <MessageSquareText className="size-4" /> {t("study.feedback.explainAnswer")}
                 </Button>
               )}
             </div>
@@ -347,10 +355,10 @@ export function EmbedStudy({ scope, limit, cardId, title }: { scope: Scope; limi
           <div className="flex gap-2">
             {phase !== "result" ? (
               <Button className="h-10 w-full sm:w-auto sm:min-w-40" disabled={phase === "grading" || (!ready && card.grader !== "self")} onClick={check}>
-                {phase === "grading" ? <><Loader2 className="size-4 animate-spin" /> Grading…</> : card.grader === "self" ? "Show answer" : "Check"}
+                {phase === "grading" ? <><Loader2 className="size-4 animate-spin" /> {t("study.embed.grading")}</> : card.grader === "self" ? t("study.showAnswer") : t("study.check")}
               </Button>
             ) : !card.scheduler.ratings ? (
-              <Button className="h-10 w-full sm:w-auto sm:min-w-40" onClick={() => rate(0)}>Next</Button>
+              <Button className="h-10 w-full sm:w-auto sm:min-w-40" onClick={() => rate(0)}>{t("study.next")}</Button>
             ) : (
               ([1, 2, 3, 4] as Rating[]).map((r) => (
                 <button
@@ -358,7 +366,7 @@ export function EmbedStudy({ scope, limit, cardId, title }: { scope: Scope; limi
                   onClick={() => rate(r)}
                   className={cn("flex min-w-0 flex-1 flex-col items-center rounded-lg border px-2 py-1.5 text-sm font-medium sm:max-w-32", RATING_STYLE[r], suggested === r && "ring-2 ring-current/60")}
                 >
-                  <span>{RATING_LABEL[r]}</span>
+                  <span>{ratingLabel(r)}</span>
                   <span className="tabular text-xs font-normal opacity-70">{humanInterval(card.intervals[r])}</span>
                 </button>
               ))

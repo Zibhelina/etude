@@ -21,6 +21,7 @@ import { chatTabId, dock } from "@/lib/agent-dock";
 import { chatToPanel } from "@/components/agent-panel";
 import { PlacePicker, canPlaceLive, type Place } from "@/components/place-picker";
 import { usePluginCommands, type PluginCommand } from "@/lib/plugins";
+import { t, useI18n } from "@/lib/i18n";
 
 /** Other parts of the app (a search button, a menu) can open it with this event. */
 export const DECK_FINDER_EVENT = "etude:deck-finder";
@@ -160,12 +161,13 @@ interface Command {
   run?(): void;
 }
 
-const fail = (e: unknown) => toast.error((e as Error)?.message || "That didn't work");
+const fail = (e: unknown) => toast.error((e as Error)?.message || t("decks.finder.commandFailed"));
 const where = (p: Extract<Place, { pane: number }>) => ({ where: p.zone, beside: { pane: p.pane }, ...(p.zone === "tab" && p.before !== undefined ? { before: p.before } : {}) }) as const;
 
 function commands(pluginCommands: PluginCommand[] = []): Command[] {
   const shell = viewNow().shell;
   const go = (route: string) => () => void applyView({ action: "go", route }).catch(fail);
+  const screenHint = t("decks.finder.hintScreen");
   const out: Command[] = [
     ...pluginCommands.map((pc): Command => ({
       id: `plugin:${pc.pluginId}:${pc.id}`,
@@ -176,10 +178,10 @@ function commands(pluginCommands: PluginCommand[] = []): Command[] {
     })),
     {
       id: "chat",
-      label: "New chat",
-      also: "ask agent minimi conversation",
+      label: t("decks.finder.cmdNewChat"),
+      also: "new chat ask agent minimi conversation",
       place: {
-        what: "New chat",
+        what: t("decks.finder.cmdNewChat"),
         panel: true,
         initial: "right",
         open: async (p) => {
@@ -192,26 +194,26 @@ function commands(pluginCommands: PluginCommand[] = []): Command[] {
     },
     {
       id: "tab",
-      label: "New tab",
-      also: "start page blank",
-      place: { what: "New tab", slot: "end", open: async (p) => void ("pane" in p && (await applyView({ action: "open", ...where(p) }))) },
+      label: t("decks.finder.cmdNewTab"),
+      also: "new tab start page blank",
+      place: { what: t("decks.finder.cmdNewTab"), slot: "end", open: async (p) => void ("pane" in p && (await applyView({ action: "open", ...where(p) }))) },
     },
     ...(canWebTabs()
       ? [
           {
             id: "web",
-            label: "New web tab",
-            also: "browser website internet url search link",
-            place: { what: "New web tab", slot: "end", open: async (p: Place) => void ("pane" in p && (await applyView({ action: "open", note: webTabs.create(WEB_HOME), ...where(p) }))) },
+            label: t("decks.finder.cmdNewWebTab"),
+            also: "new web tab browser website internet url search link",
+            place: { what: t("decks.finder.cmdNewWebTab"), slot: "end", open: async (p: Place) => void ("pane" in p && (await applyView({ action: "open", note: webTabs.create(WEB_HOME), ...where(p) }))) },
           } satisfies Command,
         ]
       : []),
     {
       id: "page",
-      label: "New page",
-      also: "note create write",
+      label: t("decks.finder.cmdNewPage"),
+      also: "new page note create write",
       place: {
-        what: "Untitled",
+        what: t("decks.finder.untitled"),
         open: async (p) => {
           if (!("pane" in p)) return;
           const n = await api.createNote({ title: "" });
@@ -219,15 +221,15 @@ function commands(pluginCommands: PluginCommand[] = []): Command[] {
         },
       },
     },
-    { id: "panel", label: shell?.panel ? "Close the Ask panel" : "Open the Ask panel", also: "chat side toggle", run: () => void applyView({ action: "panel", open: !shell?.panel }).catch(fail) },
-    { id: "sidebar", label: shell?.sidebar === "open" ? "Collapse the sidebar" : "Open the sidebar", also: "toggle rail", run: () => void applyView({ action: "sidebar", mode: shell?.sidebar === "open" ? "rail" : "open" }).catch(fail) },
-    { id: "go-library", label: "Go to Library", also: "decks home", hint: "Screen", run: go("/") },
-    { id: "go-notes", label: "Go to Notebook", also: "notes pages", hint: "Screen", run: go("/notes") },
-    { id: "go-browse", label: "Go to Browse", also: "cards search", hint: "Screen", run: go("/browse") },
-    { id: "go-stats", label: "Go to Stats", also: "statistics charts", hint: "Screen", run: go("/stats") },
-    { id: "go-agenda", label: "Go to Agenda", also: "calendar exams deadlines due tasks", hint: "Screen", run: go("/agenda") },
-    { id: "go-market", label: "Go to Market", also: "shop store", hint: "Screen", run: go("/market") },
-    { id: "go-settings", label: "Go to Settings", also: "preferences options", hint: "Screen", run: go("/settings") },
+    { id: "panel", label: shell?.panel ? t("decks.finder.cmdCloseAskPanel") : t("decks.finder.cmdOpenAskPanel"), also: "ask panel chat side toggle", run: () => void applyView({ action: "panel", open: !shell?.panel }).catch(fail) },
+    { id: "sidebar", label: shell?.sidebar === "open" ? t("decks.finder.cmdCollapseSidebar") : t("decks.finder.cmdOpenSidebar"), also: "sidebar toggle rail", run: () => void applyView({ action: "sidebar", mode: shell?.sidebar === "open" ? "rail" : "open" }).catch(fail) },
+    { id: "go-library", label: t("decks.finder.cmdGoLibrary"), also: "library decks home", hint: screenHint, run: go("/") },
+    { id: "go-notes", label: t("decks.finder.cmdGoNotebook"), also: "notebook notes pages", hint: screenHint, run: go("/notes") },
+    { id: "go-browse", label: t("decks.finder.cmdGoBrowse"), also: "browse cards search", hint: screenHint, run: go("/browse") },
+    { id: "go-stats", label: t("decks.finder.cmdGoStats"), also: "stats statistics charts", hint: screenHint, run: go("/stats") },
+    { id: "go-agenda", label: t("decks.finder.cmdGoAgenda"), also: "agenda calendar exams deadlines due tasks", hint: screenHint, run: go("/agenda") },
+    { id: "go-market", label: t("decks.finder.cmdGoMarket"), also: "market shop store", hint: screenHint, run: go("/market") },
+    { id: "go-settings", label: t("decks.finder.cmdGoSettings"), also: "settings preferences options", hint: screenHint, run: go("/settings") },
   ];
   // Phones have no panes to place things in.
   return isPhone() ? out.filter((c) => !c.place || c.id === "chat").map((c) => (c.place ? { ...c, place: undefined, run: () => chatToPanel({ key: Math.random().toString(36).slice(2, 9), conv: null }) } : c)) : out;
@@ -257,6 +259,7 @@ function findCommands(all: Command[], q: string): { c: Command; marks: number[] 
 }
 
 function FinderPanel({ first, onClose }: { first: string; onClose(): void }) {
+  const { t: tr, locale, fmtNumber } = useI18n();
   const [decks, setDecks] = useState<DeckNode[] | null>(null);
   const [pages, setPages] = useState<NoteSummary[]>([]);
   const [folders, setFolders] = useState<Map<string, string>>(() => new Map());
@@ -294,7 +297,7 @@ function FinderPanel({ first, onClose }: { first: string; onClose(): void }) {
   const pluginCommands = usePluginCommands();
   const cmdMode = q.trimStart().startsWith(">");
   const query = cmdMode ? "" : q.trim();
-  const cmdHits = useMemo(() => (cmdMode ? findCommands(commands(pluginCommands), q.trimStart().slice(1)) : []), [cmdMode, q, pluginCommands]);
+  const cmdHits = useMemo(() => (cmdMode ? findCommands(commands(pluginCommands), q.trimStart().slice(1)) : []), [cmdMode, q, pluginCommands, locale]);
   // Plain search (3+ chars) also surfaces matching plugin commands (e.g. typing "pomodoro").
   const pluginHits = useMemo(() => {
     if (cmdMode || query.length < 3 || !pluginCommands.length) return [];
@@ -320,13 +323,13 @@ function FinderPanel({ first, onClose }: { first: string; onClose(): void }) {
         .sort((a, b) => todo(b) - todo(a) || a.name.localeCompare(b.name))
         .slice(0, 6)
         .map((deck) => ({ deck, score: 0, marks: [] }));
-      if (picks.length) return { title: "Waiting for you today", rows: picks };
-      return { title: "Your decks", rows: all.filter((d) => d.depth === 0).slice(0, 8).map((deck) => ({ deck, score: 0, marks: [] })) };
+      if (picks.length) return { title: tr("decks.finder.sectionWaitingToday"), rows: picks };
+      return { title: tr("decks.finder.sectionYourDecks"), rows: all.filter((d) => d.depth === 0).slice(0, 8).map((deck) => ({ deck, score: 0, marks: [] })) };
     }
     const hits = all.map((d) => match(d, query)).filter((h): h is Hit => !!h);
     hits.sort((a, b) => b.score - a.score || a.deck.depth - b.deck.depth || a.deck.name.localeCompare(b.deck.name));
-    return { title: hits.length ? "Decks" : "", rows: hits.slice(0, 50) };
-  }, [decks, query]);
+    return { title: hits.length ? tr("decks.common.decks") : "", rows: hits.slice(0, 50) };
+  }, [decks, query, locale, tr]);
 
   // Pages found by their text (the server searches the bodies), a moment after typing stops.
   const [inText, setInText] = useState<{ q: string; hits: (NoteSummary & { snippet: string })[] }>({ q: "", hits: [] });
@@ -374,7 +377,7 @@ function FinderPanel({ first, onClose }: { first: string; onClose(): void }) {
   const goPage = (n: NoteSummary) => close(() => navigate(`/notes?id=${enc(n.id)}`));
   /** Tab on a page: pick where it opens. */
   const placePage = (n: NoteSummary) =>
-    setPlacing({ what: n.title.trim() || "Untitled", open: async (p) => void ("pane" in p && (await applyView({ action: "open", note: n.id, ...where(p) }))) });
+    setPlacing({ what: n.title.trim() || tr("decks.finder.untitled"), open: async (p) => void ("pane" in p && (await applyView({ action: "open", note: n.id, ...where(p) }))) });
   const runCommand = (c: Command) => {
     if (c.place) return setPlacing(c.place);
     close(() => c.run?.());
@@ -384,7 +387,14 @@ function FinderPanel({ first, onClose }: { first: string; onClose(): void }) {
     if (!job) return;
     close(() => void Promise.resolve(job.open(p)).catch(fail));
   };
-  const titleOf = (id: string) => (id.startsWith("chat:") ? "Chat" : id.startsWith("new:") ? "New tab" : isWebTab(id) ? webTitle(webTabs.get(id)) : pages.find((n) => n.id === id)?.title.trim() || "Untitled");
+  const titleOf = (id: string) =>
+    id.startsWith("chat:")
+      ? tr("decks.finder.tabChat")
+      : id.startsWith("new:")
+        ? tr("decks.finder.cmdNewTab")
+        : isWebTab(id)
+          ? webTitle(webTabs.get(id))
+          : pages.find((n) => n.id === id)?.title.trim() || tr("decks.finder.untitled");
   const go = (d: DeckNode, study: boolean) => {
     const to = !study
       ? `/deck?name=${enc(d.name)}`
@@ -462,9 +472,9 @@ function FinderPanel({ first, onClose }: { first: string; onClose(): void }) {
                       {parent && <span className="block truncate text-[12.5px] text-muted-foreground">{parent}</span>}
                     </span>
                     {d.mode === "watch" ? (
-                      <span className="shrink-0 text-[12.5px] text-muted-foreground">Tour</span>
+                      <span className="shrink-0 text-[12.5px] text-muted-foreground">{tr("decks.common.tour")}</span>
                     ) : n ? (
-                      <span className="shrink-0 text-[12.5px] text-muted-foreground tabular-nums">{n} today</span>
+                      <span className="shrink-0 text-[12.5px] text-muted-foreground tabular-nums">{tr("decks.finder.dueToday", { n: fmtNumber(n) })}</span>
                     ) : null}
                     <span className="deck-finder-enter shrink-0 text-[12px] text-muted-foreground" aria-hidden>↵</span>
                   </div>
@@ -474,9 +484,23 @@ function FinderPanel({ first, onClose }: { first: string; onClose(): void }) {
   );
   const pagesSection = (
     <>
-              {pageHits.length > 0 && <div className={cn("px-2.5 pb-1 text-[11.5px] font-semibold tracking-wide text-muted-foreground uppercase", pagesFirst ? "pt-1.5" : "pt-3")}>{query ? "Notebook" : "Jump back in"}</div>}
+              {pageHits.length > 0 && <div className={cn("px-2.5 pb-1 text-[11.5px] font-semibold tracking-wide text-muted-foreground uppercase", pagesFirst ? "pt-1.5" : "pt-3")}>{query ? tr("decks.finder.sectionNotebook") : tr("decks.finder.sectionJumpBackIn")}</div>}
               {pageHits.map((h, j) => {
                 const i = pagesFirst ? j : rows.length + j;
+                const kindLabel =
+                  h.n.kind === "file"
+                    ? tr("decks.finder.kindFile")
+                    : h.n.kind === "canvas"
+                      ? tr("decks.finder.kindCanvas")
+                      : h.n.kind === "web"
+                        ? tr("decks.finder.kindWeb")
+                        : h.n.kind === "kanban"
+                          ? tr("decks.finder.kindKanban")
+                          : h.n.kind === "pdf"
+                            ? tr("decks.finder.kindPdf")
+                            : h.n.kind === "folder"
+                              ? tr("decks.finder.kindFolder")
+                              : tr("decks.finder.kindPage");
                 return (
                   <div
                     key={h.n.id}
@@ -490,10 +514,10 @@ function FinderPanel({ first, onClose }: { first: string; onClose(): void }) {
                   >
                     <span className="flex size-8 shrink-0 items-center justify-center" aria-hidden><NoteIcon icon={h.n.icon} size={22} fallback={h.n.kind === "folder" ? "📁" : "📄"} /></span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[15px] text-foreground/85"><Marked text={h.n.title.trim() || "Untitled"} marks={h.marks} /></span>
+                      <span className="block truncate text-[15px] text-foreground/85"><Marked text={h.n.title.trim() || tr("decks.finder.untitled")} marks={h.marks} /></span>
                       {(h.snippet || h.path) && <span className="block truncate text-[12.5px] text-muted-foreground" data-finder-sub>{h.snippet ? `${h.path ? `${h.path} · ` : ""}${h.snippet}` : h.path}</span>}
                     </span>
-                    <span className="shrink-0 text-[12.5px] text-muted-foreground">{h.n.kind === "file" ? "File" : h.n.kind === "canvas" ? "Canvas" : h.n.kind === "web" ? "Web" : h.n.kind === "kanban" ? "Kanban" : h.n.kind === "pdf" ? "PDF" : h.n.kind === "folder" ? "Folder" : "Page"}</span>
+                    <span className="shrink-0 text-[12.5px] text-muted-foreground">{kindLabel}</span>
                     <span className="deck-finder-enter shrink-0 text-[12px] text-muted-foreground" aria-hidden>↵</span>
                   </div>
                 );
@@ -501,11 +525,13 @@ function FinderPanel({ first, onClose }: { first: string; onClose(): void }) {
     </>
   );
 
+  const deleteGtParts = tr("decks.finder.footerDeleteGt", { key: "\0" }).split("\0");
+
   return createPortal(
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Find a deck"
+      aria-label={tr("decks.finder.findDeckAria")}
       data-deck-finder=""
       data-closing={closing || undefined}
       data-placing-live={live || undefined}
@@ -525,8 +551,8 @@ function FinderPanel({ first, onClose }: { first: string; onClose(): void }) {
             ref={input}
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder={cmdMode ? "Run a command…" : "Find a deck or page, or > for commands…"}
-            aria-label="Find a deck"
+            placeholder={cmdMode ? tr("decks.finder.cmdPlaceholder") : tr("decks.finder.searchPlaceholder")}
+            aria-label={tr("decks.finder.findDeckAria")}
             role="combobox"
             aria-expanded="true"
             aria-controls="deck-finder-list"
@@ -541,12 +567,12 @@ function FinderPanel({ first, onClose }: { first: string; onClose(): void }) {
         {placing && !live ? (
           <PlacePicker what={placing.what} panel={placing.panel} initial={placing.initial} slot={placing.slot} titleOf={titleOf} onPick={placed} onBack={() => (setPlacing(null), requestAnimationFrame(() => input.current?.focus()))} />
         ) : cmdMode ? (
-          <div ref={list} id="deck-finder-list" role="listbox" aria-label="Commands" className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
+          <div ref={list} id="deck-finder-list" role="listbox" aria-label={tr("decks.finder.sectionCommands")} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
             {!cmdHits.length ? (
-              <div className="px-3 py-8 text-center text-sm text-muted-foreground">No command has “{q.trimStart().slice(1).trim()}”.</div>
+              <div className="px-3 py-8 text-center text-sm text-muted-foreground">{tr("decks.finder.noCommandMatch", { query: q.trimStart().slice(1).trim() })}</div>
             ) : (
               <>
-                <div className="px-2.5 pt-1.5 pb-1 text-[11.5px] font-semibold tracking-wide text-muted-foreground uppercase">Commands</div>
+                <div className="px-2.5 pt-1.5 pb-1 text-[11.5px] font-semibold tracking-wide text-muted-foreground uppercase">{tr("decks.finder.sectionCommands")}</div>
                 {cmdHits.map(({ c, marks }, i) => (
                   <div
                     key={c.id}
@@ -561,7 +587,7 @@ function FinderPanel({ first, onClose }: { first: string; onClose(): void }) {
                     onClick={() => runCommand(c)}
                   >
                     <span className="min-w-0 flex-1 truncate text-[15px] text-foreground/85"><Marked text={c.label} marks={marks} /></span>
-                    {c.place ? <span className="shrink-0 text-[12.5px] text-muted-foreground">Pick where</span> : c.hint ? <span className="shrink-0 text-[12.5px] text-muted-foreground">{c.hint}</span> : null}
+                    {c.place ? <span className="shrink-0 text-[12.5px] text-muted-foreground">{tr("decks.finder.pickWhere")}</span> : c.hint ? <span className="shrink-0 text-[12.5px] text-muted-foreground">{c.hint}</span> : null}
                     <span className="deck-finder-enter shrink-0 text-[12px] text-muted-foreground" aria-hidden>↵</span>
                   </div>
                 ))}
@@ -569,19 +595,19 @@ function FinderPanel({ first, onClose }: { first: string; onClose(): void }) {
             )}
           </div>
         ) : (
-        <div ref={list} id="deck-finder-list" role="listbox" aria-label={title || "Decks"} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
+        <div ref={list} id="deck-finder-list" role="listbox" aria-label={title || tr("decks.common.decks")} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
           {decks === null ? (
-            <div className="px-3 py-6 text-center text-sm text-muted-foreground">Loading your decks…</div>
+            <div className="px-3 py-6 text-center text-sm text-muted-foreground">{tr("decks.finder.loadingDecks")}</div>
           ) : !count ? (
             <div className="px-3 py-8 text-center text-sm text-muted-foreground">
-              {query ? <>No deck or page has “{query}”.</> : "No decks yet."}
+              {query ? tr("decks.finder.noMatch", { query }) : tr("decks.finder.noDecksYet")}
             </div>
           ) : (
             <>
               {pagesFirst ? <>{pagesSection}{decksSection}</> : <>{decksSection}{pagesSection}</>}
               {pluginHits.length > 0 && (
                 <>
-                  <div className="px-2.5 pt-3 pb-1 text-[11.5px] font-semibold tracking-wide text-muted-foreground uppercase">Plugins</div>
+                  <div className="px-2.5 pt-3 pb-1 text-[11.5px] font-semibold tracking-wide text-muted-foreground uppercase">{tr("decks.finder.sectionPlugins")}</div>
                   {pluginHits.map((c, j) => {
                     const i = rows.length + pageHits.length + j;
                     return (
@@ -611,25 +637,25 @@ function FinderPanel({ first, onClose }: { first: string; onClose(): void }) {
         <div className="hidden shrink-0 items-center gap-4 border-t px-4 py-2 text-[11.5px] text-muted-foreground sm:flex">
           {placing ? (
             <>
-              <span><kbd className="deck-finder-kbd">←</kbd><kbd className="deck-finder-kbd">→</kbd><kbd className="deck-finder-kbd">↑</kbd><kbd className="deck-finder-kbd">↓</kbd> edge, then next pane</span>
-              <span><kbd className="deck-finder-kbd">tab</kbd> pane</span>
-              {placing.panel && <span><kbd className="deck-finder-kbd">P</kbd> panel</span>}
-              <span><kbd className="deck-finder-kbd">↵</kbd> open here</span>
-              <span className="ml-auto"><kbd className="deck-finder-kbd">esc</kbd> back</span>
+              <span><kbd className="deck-finder-kbd">←</kbd><kbd className="deck-finder-kbd">→</kbd><kbd className="deck-finder-kbd">↑</kbd><kbd className="deck-finder-kbd">↓</kbd> {tr("decks.finder.footerEdgeNextPane")}</span>
+              <span><kbd className="deck-finder-kbd">tab</kbd> {tr("decks.finder.footerPane")}</span>
+              {placing.panel && <span><kbd className="deck-finder-kbd">P</kbd> {tr("decks.finder.footerPanel")}</span>}
+              <span><kbd className="deck-finder-kbd">↵</kbd> {tr("decks.finder.footerOpenHere")}</span>
+              <span className="ml-auto"><kbd className="deck-finder-kbd">esc</kbd> {tr("decks.finder.footerBack")}</span>
             </>
           ) : cmdMode ? (
             <>
-              <span><kbd className="deck-finder-kbd">↑</kbd><kbd className="deck-finder-kbd">↓</kbd> move</span>
-              <span><kbd className="deck-finder-kbd">↵</kbd> run</span>
-              <span className="ml-auto">delete the <kbd className="deck-finder-kbd">&gt;</kbd> to search</span>
+              <span><kbd className="deck-finder-kbd">↑</kbd><kbd className="deck-finder-kbd">↓</kbd> {tr("decks.finder.footerMove")}</span>
+              <span><kbd className="deck-finder-kbd">↵</kbd> {tr("decks.finder.footerRun")}</span>
+              <span className="ml-auto">{deleteGtParts[0]}<kbd className="deck-finder-kbd">&gt;</kbd>{deleteGtParts[1] ?? ""}</span>
             </>
           ) : (
             <>
-              <span><kbd className="deck-finder-kbd">↑</kbd><kbd className="deck-finder-kbd">↓</kbd> move</span>
-              <span><kbd className="deck-finder-kbd">↵</kbd> open</span>
-              {!isPhone() && <span><kbd className="deck-finder-kbd">tab</kbd> pick where</span>}
-              <span><kbd className="deck-finder-kbd">{mac ? "⌘" : "Ctrl"}</kbd><kbd className="deck-finder-kbd">↵</kbd> study</span>
-              <span className="ml-auto"><kbd className="deck-finder-kbd">&gt;</kbd> commands</span>
+              <span><kbd className="deck-finder-kbd">↑</kbd><kbd className="deck-finder-kbd">↓</kbd> {tr("decks.finder.footerMove")}</span>
+              <span><kbd className="deck-finder-kbd">↵</kbd> {tr("decks.finder.footerOpen")}</span>
+              {!isPhone() && <span><kbd className="deck-finder-kbd">tab</kbd> {tr("decks.finder.footerPickWhere")}</span>}
+              <span><kbd className="deck-finder-kbd">{mac ? "⌘" : "Ctrl"}</kbd><kbd className="deck-finder-kbd">↵</kbd> {tr("decks.finder.footerStudy")}</span>
+              <span className="ml-auto"><kbd className="deck-finder-kbd">&gt;</kbd> {tr("decks.finder.footerCommands")}</span>
             </>
           )}
         </div>

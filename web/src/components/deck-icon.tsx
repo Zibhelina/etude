@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ImagePlus, Search } from "lucide-react";
 import { toast } from "sonner";
 import { api, type DeckNode } from "@/lib/api";
+import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { artUrl, DECK_ART, EMOJI_SUGGESTIONS, parseDeckIcon } from "@/lib/deck-icons";
 import { leafOf } from "@/components/move-deck";
@@ -29,7 +30,26 @@ export function DeckIcon({ icon, size = 48, className }: { icon: string | null |
 }
 
 type Tab = "none" | "default" | "emoji" | "image" | "art";
-const TABS: [Tab, string][] = [["none", "None"], ["default", "Default"], ["emoji", "Emoji"], ["image", "Image"], ["art", "Illustration"]];
+const TABS: [Tab, string][] = [
+  ["none", "decks.common.none"],
+  ["default", "decks.icon.tabDefault"],
+  ["emoji", "decks.icon.tabEmoji"],
+  ["image", "decks.icon.tabImage"],
+  ["art", "decks.icon.tabIllustration"],
+];
+const ART_GROUP_KEYS: Record<string, string> = {
+  "Languages & writing": "decks.icon.artGroup.languages",
+  Math: "decks.icon.artGroup.math",
+  Science: "decks.icon.artGroup.science",
+  "Body & medicine": "decks.icon.artGroup.body",
+  Computing: "decks.icon.artGroup.computing",
+  "Arts & music": "decks.icon.artGroup.arts",
+  "History & society": "decks.icon.artGroup.history",
+  "Geography & travel": "decks.icon.artGroup.geography",
+  Nature: "decks.icon.artGroup.nature",
+  "Games, sport & life": "decks.icon.artGroup.games",
+  Study: "decks.icon.artGroup.study",
+};
 const tabOf = (icon: string | null): Tab => (icon === "none" ? "none" : icon?.startsWith("emoji:") ? "emoji" : icon?.startsWith("media:") ? "image" : icon?.startsWith("art:") ? "art" : "default");
 const IMAGE_TYPES = ".png,.jpg,.jpeg,.gif,.webp,.avif,.svg,.bmp";
 const MAX_ICON_BYTES = 8 * 1024 * 1024;
@@ -43,6 +63,7 @@ export function DeckBadge({ icon, d, size = 46 }: { icon: string | null | undefi
 const SAMPLE = { new: 4, learning: 2, review: 6, cards: 12, mode: "study" } as Pick<DeckNode, "new" | "learning" | "review" | "cards" | "mode">;
 
 export function ChangeIconDialog({ deck, icon, counts, open, onOpenChange, onSaved }: { deck: string | null; icon: string | null; counts?: Pick<DeckNode, "new" | "learning" | "review" | "cards" | "mode"> | null; open: boolean; onOpenChange(o: boolean): void; onSaved(icon: string | null): void }) {
+  const { t, locale, fmtNumber } = useI18n();
   const [tab, setTab] = useState<Tab>("default");
   // One pick per kind, so trying another tab doesn't lose the emoji, image or illustration chosen before.
   const [picks, setPicks] = useState<Partial<Record<Tab, string>>>({});
@@ -94,8 +115,22 @@ export function ChangeIconDialog({ deck, icon, counts, open, onOpenChange, onSav
 
   const groups = useMemo(() => {
     const s = q.trim().toLowerCase();
-    return DECK_ART.map((g) => ({ ...g, icons: g.icons.filter((i) => !s || i.label.toLowerCase().includes(s) || i.id.includes(s) || g.name.toLowerCase().includes(s)) })).filter((g) => g.icons.length);
-  }, [q]);
+    return DECK_ART.map((g) => {
+      const groupName = ART_GROUP_KEYS[g.name] ? t(ART_GROUP_KEYS[g.name]) : g.name;
+      const icons = g.icons
+        .map((i) => ({ ...i, displayLabel: t(`decks.icon.art.${i.id}`) }))
+        .filter(
+          (i) =>
+            !s ||
+            i.displayLabel.toLowerCase().includes(s) ||
+            i.label.toLowerCase().includes(s) ||
+            i.id.includes(s) ||
+            groupName.toLowerCase().includes(s) ||
+            g.name.toLowerCase().includes(s),
+        );
+      return { ...g, displayName: groupName, icons };
+    }).filter((g) => g.icons.length);
+  }, [q, locale, t]);
 
   // What Save stores for the tab on screen: a tab whose kind hasn't been picked yet saves nothing.
   const current = tab === "none" ? "none" : tab === "default" ? null : pick;
@@ -103,12 +138,12 @@ export function ChangeIconDialog({ deck, icon, counts, open, onOpenChange, onSav
 
   const upload = async (file: File | undefined) => {
     if (!file) return;
-    if (!/^image\//.test(file.type) && !/\.(png|jpe?g|gif|webp|avif|svg|bmp)$/i.test(file.name)) return void toast.error("Choose an image: PNG, JPEG, WebP, GIF, AVIF, SVG or BMP.");
-    if (file.size > MAX_ICON_BYTES) return void toast.error("That image is over 8 MB. A smaller one works better as an icon.");
+    if (!/^image\//.test(file.type) && !/\.(png|jpe?g|gif|webp|avif|svg|bmp)$/i.test(file.name)) return void toast.error(t("decks.icon.errorNotImage"));
+    if (file.size > MAX_ICON_BYTES) return void toast.error(t("decks.icon.errorTooLarge"));
     setUploading(true);
     try {
       const m = await api.uploadMedia(file);
-      if (m.kind !== "image") throw new Error("That file isn't an image.");
+      if (m.kind !== "image") throw new Error(t("decks.icon.errorUploadNotImage"));
       setPick(`media:${m.file}`);
     } catch (e) {
       toast.error((e as Error).message);
@@ -138,11 +173,11 @@ export function ChangeIconDialog({ deck, icon, counts, open, onOpenChange, onSav
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex max-h-[min(44rem,calc(100dvh-2rem))] flex-col gap-4 sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>Change icon</DialogTitle>
-          <DialogDescription>{deck ? `For ${leafOf(deck)}.` : ""} It shows next to the deck in the Library.</DialogDescription>
+          <DialogTitle>{t("decks.common.changeIcon")}</DialogTitle>
+          <DialogDescription>{deck ? t("decks.icon.descriptionForDeck", { name: leafOf(deck) }) : t("decks.icon.descriptionGeneric")}</DialogDescription>
         </DialogHeader>
         {/* The deck's Library row as it will look. */}
-        <div aria-label="Preview" className="flex min-h-[4.25rem] items-center rounded-2xl border border-border px-3.5 py-2.5" data-icon-preview>
+        <div aria-label={t("decks.icon.previewAria")} className="flex min-h-[4.25rem] items-center rounded-2xl border border-border px-3.5 py-2.5" data-icon-preview>
           <span className="icon-slot flex shrink-0 items-center justify-center" style={{ width: tab === "none" ? 0 : 46, marginRight: tab === "none" ? 0 : 14 }}>
             {tab === "none" ? null : (
               <span key={current ?? tab} className="icon-pop flex">
@@ -151,22 +186,32 @@ export function ChangeIconDialog({ deck, icon, counts, open, onOpenChange, onSav
             )}
           </span>
           <div className="min-w-0">
-            <div className="truncate text-[15.5px] font-semibold">{deck ? leafOf(deck) : "Deck"}</div>
-            <div className="mt-0.5 text-xs text-muted-foreground">{c.mode === "watch" ? "Tour" : !c.cards ? "No cards yet" : work ? `${c.new} new · ${c.learning} learning · ${c.review} due` : "Done for today"}</div>
+            <div className="truncate text-[15.5px] font-semibold">{deck ? leafOf(deck) : t("decks.icon.defaultDeckName")}</div>
+            <div className="mt-0.5 text-xs text-muted-foreground">
+              {c.mode === "watch"
+                ? t("decks.common.tour")
+                : !c.cards
+                  ? t("decks.icon.previewNoCards")
+                  : work
+                    ? t("decks.icon.previewCounts", { newCount: fmtNumber(c.new), learningCount: fmtNumber(c.learning), dueCount: fmtNumber(c.review) })
+                    : t("decks.common.doneForToday")}
+            </div>
           </div>
         </div>
-        <div role="tablist" aria-label="Icon kind" className="relative grid w-full grid-cols-[repeat(4,minmax(0,1fr))_minmax(0,1.45fr)] rounded-full bg-muted p-1 text-[12.5px] sm:text-sm">
-          {pill && <span aria-hidden className="icon-tab-pill absolute top-1 bottom-1 left-0 rounded-full bg-background shadow-sm" style={{ width: pill.w, transform: `translateX(${pill.x}px)` }} />}
-          {TABS.map(([k, label]) => (
-            <button key={k} ref={(el) => { if (el) tabRefs.current.set(k, el); else tabRefs.current.delete(k); }} role="tab" aria-selected={tab === k} onClick={() => choose(k)} className={cn("relative h-8 min-w-0 rounded-full px-1 whitespace-nowrap transition-colors duration-200 sm:px-2", tab === k ? "font-medium text-foreground" : "text-muted-foreground hover:text-foreground", !pill && tab === k && "bg-background shadow-sm")}>
-              {label}
-            </button>
-          ))}
+        <div className="min-w-0 overflow-x-auto">
+          <div role="tablist" aria-label={t("decks.icon.kindAria")} className="relative grid w-full min-w-[340px] grid-cols-[repeat(4,minmax(0,1fr))_minmax(0,1.45fr)] rounded-full bg-muted p-1 text-[12.5px] sm:text-sm">
+            {pill && <span aria-hidden className="icon-tab-pill absolute top-1 bottom-1 left-0 rounded-full bg-background shadow-sm" style={{ width: pill.w, transform: `translateX(${pill.x}px)` }} />}
+            {TABS.map(([k, key]) => (
+              <button key={k} ref={(el) => { if (el) tabRefs.current.set(k, el); else tabRefs.current.delete(k); }} role="tab" aria-selected={tab === k} onClick={() => choose(k)} className={cn("relative h-8 min-w-0 rounded-full px-1 whitespace-nowrap transition-colors duration-200 sm:px-2", tab === k ? "font-medium text-foreground" : "text-muted-foreground hover:text-foreground", !pill && tab === k && "bg-background shadow-sm")}>
+                {t(key)}
+              </button>
+            ))}
+          </div>
         </div>
         <div className="icon-body -mx-1 overflow-hidden px-1" style={bodyH != null ? { height: bodyH } : undefined}>
         <div ref={body} key={tab} className="icon-tab-in" style={{ ["--dx" as string]: `${dir * 18}px` }}>
-        {tab === "none" && <p className="text-sm text-muted-foreground">No picture and no rings: the deck shows its name only.</p>}
-        {tab === "default" && <p className="text-sm text-muted-foreground">Three rings for today's new, learning and due cards. A full green ring with a check means it's done for today.</p>}
+        {tab === "none" && <p className="text-sm text-muted-foreground">{t("decks.icon.noneHint")}</p>}
+        {tab === "default" && <p className="text-sm text-muted-foreground">{t("decks.icon.defaultHint")}</p>}
         {tab === "emoji" && (
           <div>
             <div className="grid grid-cols-8 gap-1">
@@ -177,14 +222,14 @@ export function ChangeIconDialog({ deck, icon, counts, open, onOpenChange, onSav
               ))}
             </div>
             <div className="mt-3 flex gap-2">
-              <Input value={custom} onChange={(e) => setCustom(e.target.value)} placeholder="Or type or paste any emoji" aria-label="Custom emoji" className="h-10" />
-              <Button variant="outline" className="h-10" disabled={!customEmoji} onClick={() => setPick(`emoji:${customEmoji}`)}>Use</Button>
+              <Input value={custom} onChange={(e) => setCustom(e.target.value)} placeholder={t("decks.icon.customEmojiPlaceholder")} aria-label={t("decks.icon.customEmojiAria")} className="h-10" />
+              <Button variant="outline" className="h-10" disabled={!customEmoji} onClick={() => setPick(`emoji:${customEmoji}`)}>{t("decks.icon.useEmoji")}</Button>
             </div>
           </div>
         )}
         {tab === "image" && (
           <div>
-            <input ref={fileInput} type="file" accept={IMAGE_TYPES} hidden aria-label="Image file" onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ""; }} />
+            <input ref={fileInput} type="file" accept={IMAGE_TYPES} hidden aria-label={t("decks.icon.imageFileAria")} onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ""; }} />
             <button
               type="button"
               data-icon-drop
@@ -196,8 +241,8 @@ export function ChangeIconDialog({ deck, icon, counts, open, onOpenChange, onSav
               className={cn("flex w-full flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-border px-4 py-7 text-center transition-colors hover:border-muted-foreground/60 hover:bg-accent/40", dropping && "border-foreground/60 bg-accent/60")}
             >
               {pick?.startsWith("media:") ? <DeckIcon icon={pick} size={64} /> : <ImagePlus className="size-7 text-muted-foreground" />}
-              <span className="text-sm font-medium">{uploading ? "Adding…" : pick?.startsWith("media:") ? "Choose another image" : "Choose an image"}</span>
-              <span className="text-xs text-muted-foreground">or drop one here. Square works best; it's cropped to a rounded square.</span>
+              <span className="text-sm font-medium">{uploading ? t("decks.icon.uploading") : pick?.startsWith("media:") ? t("decks.icon.chooseAnotherImage") : t("decks.icon.chooseImage")}</span>
+              <span className="text-xs text-muted-foreground">{t("decks.icon.dropHint")}</span>
             </button>
           </div>
         )}
@@ -205,30 +250,30 @@ export function ChangeIconDialog({ deck, icon, counts, open, onOpenChange, onSav
           <div className="flex flex-col gap-3">
             <div className="relative">
               <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search illustrations" aria-label="Search illustrations" className="h-10 pl-9" />
+              <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("decks.icon.searchIllustrations")} aria-label={t("decks.icon.searchIllustrations")} className="h-10 pl-9" />
             </div>
             <div className="max-h-[min(20rem,calc(100dvh-27rem))] min-h-32 overflow-y-auto pr-1">
               {groups.map((g) => (
                 <div key={g.name} className="mb-3">
-                  <div className="score-kicker mb-1.5 px-0.5">{g.name}</div>
+                  <div className="score-kicker mb-1.5 px-0.5">{g.displayName}</div>
                   <div className="grid grid-cols-5 gap-1 sm:grid-cols-7">
                     {g.icons.map((i) => (
-                      <button key={i.id} title={i.label} aria-label={i.label} aria-pressed={pick === `art:${i.id}`} onClick={() => setPick(`art:${i.id}`)} className={cn("flex aspect-square items-center justify-center rounded-xl p-1 transition-[background-color,box-shadow,transform] duration-150 hover:bg-accent active:scale-95", pick === `art:${i.id}` && "bg-accent ring-2 ring-foreground/70")}>
+                      <button key={i.id} title={i.displayLabel} aria-label={i.displayLabel} aria-pressed={pick === `art:${i.id}`} onClick={() => setPick(`art:${i.id}`)} className={cn("flex aspect-square items-center justify-center rounded-xl p-1 transition-[background-color,box-shadow,transform] duration-150 hover:bg-accent active:scale-95", pick === `art:${i.id}` && "bg-accent ring-2 ring-foreground/70")}>
                         <img src={artUrl(i.id)} alt="" className="size-full object-contain" draggable={false} />
                       </button>
                     ))}
                   </div>
                 </div>
               ))}
-              {!groups.length && <p className="py-6 text-center text-sm text-muted-foreground">No illustration matches “{q}”.</p>}
+              {!groups.length && <p className="py-6 text-center text-sm text-muted-foreground">{t("decks.icon.noIllustrationMatch", { query: q })}</p>}
             </div>
           </div>
         )}
         </div>
         </div>
         <DialogFooter>
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button onClick={save} disabled={busy || uploading || !ready}>Save</Button>
+          <Button variant="ghost" onClick={() => onOpenChange(false)}>{t("decks.common.cancel")}</Button>
+          <Button onClick={save} disabled={busy || uploading || !ready}>{t("decks.common.save")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

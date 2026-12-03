@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CardFrame, type CardResult } from "@/components/card-frame";
+import { useI18n } from "@/lib/i18n";
 import type { Theme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
@@ -51,59 +52,68 @@ export function ThemeSwatches({ theme, className }: { theme: Theme; className?: 
   );
 }
 
-const SAMPLE_VIEW = {
-  prompt: "Which planet is closest to the Sun?",
-  multiple: false,
-  options: [
-    { id: "o0", text: "Venus" },
-    { id: "o1", text: "Mercury" },
-    { id: "o2", text: "Mars" },
-  ],
-};
-const SAMPLE_RESULT: CardResult = {
-  grade: { score: 0, verdict: "incorrect", suggested: 1, grader: { kind: "script" } },
-  key: { correct: ["o1"], why: { o1: "About 58 million km out, on average." }, explanation: "Venus is closer to *Earth*, not to the Sun." },
-  answer: ["o0"],
-};
-
 const RATINGS = [
-  { label: "Again", cls: "text-again border-again/30 hover:bg-again/10" },
-  { label: "Hard", cls: "text-hard border-hard/30 hover:bg-hard/10" },
-  { label: "Good", cls: "text-good border-good/30 hover:bg-good/10" },
-  { label: "Easy", cls: "text-easy border-easy/30 hover:bg-easy/10" },
+  { key: "settings.appearance.preview.ratingAgain", cls: "text-again border-again/30 hover:bg-again/10" },
+  { key: "settings.appearance.preview.ratingHard", cls: "text-hard border-hard/30 hover:bg-hard/10" },
+  { key: "settings.appearance.preview.ratingGood", cls: "text-good border-good/30 hover:bg-good/10" },
+  { key: "settings.appearance.preview.ratingEasy", cls: "text-easy border-easy/30 hover:bg-easy/10" },
 ];
 
 /** What the editor shows beside the variables: a real card in a frame and the common controls. */
 export function ThemeSample() {
-  const view = useMemo(() => SAMPLE_VIEW, []);
+  const { t, locale, fmtNumber } = useI18n();
+  const view = useMemo(
+    () => ({
+      prompt: t("settings.appearance.preview.samplePrompt"),
+      multiple: false,
+      options: [
+        { id: "o0", text: t("settings.appearance.preview.sampleOptionVenus") },
+        { id: "o1", text: t("settings.appearance.preview.sampleOptionMercury") },
+        { id: "o2", text: t("settings.appearance.preview.sampleOptionMars") },
+      ],
+    }),
+    [t, locale],
+  );
+  const result = useMemo<CardResult>(
+    () => ({
+      grade: { score: 0, verdict: "incorrect", suggested: 1, grader: { kind: "script" } },
+      key: {
+        correct: ["o1"],
+        why: { o1: t("settings.appearance.preview.sampleWhyMercury") },
+        explanation: t("settings.appearance.preview.sampleExplanation"),
+      },
+      answer: ["o0"],
+    }),
+    [t, locale],
+  );
   return (
     <div className="flex flex-col gap-4">
       <div className="rounded-xl border bg-card px-4 py-4 text-card-foreground sm:px-5">
-        <CardFrame frameKey="theme-sample" src="/frame/mcq" view={view} mode="result" answer={SAMPLE_RESULT.answer} result={SAMPLE_RESULT} minHeight={180} autoFocus={false} />
+        <CardFrame frameKey={`theme-sample-${locale}`} src="/frame/mcq" view={view} mode="result" answer={result.answer} result={result} minHeight={180} autoFocus={false} />
         <div className="mt-4 grid grid-cols-4 gap-1.5">
           {RATINGS.map((r) => (
-            <button key={r.label} type="button" tabIndex={-1} className={cn("h-10 rounded-md border text-sm font-medium transition-colors", r.cls)}>
-              {r.label}
+            <button key={r.key} type="button" tabIndex={-1} className={cn("h-10 rounded-md border text-sm font-medium transition-colors", r.cls)}>
+              {t(r.key)}
             </button>
           ))}
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" tabIndex={-1}>Primary</Button>
-        <Button size="sm" variant="outline" tabIndex={-1}>Outline</Button>
-        <Button size="sm" variant="ghost" tabIndex={-1}>Ghost</Button>
-        <Button size="sm" variant="destructive" tabIndex={-1}>Delete</Button>
+        <Button size="sm" tabIndex={-1}>{t("settings.appearance.preview.btnPrimary")}</Button>
+        <Button size="sm" variant="outline" tabIndex={-1}>{t("settings.appearance.preview.btnOutline")}</Button>
+        <Button size="sm" variant="ghost" tabIndex={-1}>{t("settings.appearance.preview.btnGhost")}</Button>
+        <Button size="sm" variant="destructive" tabIndex={-1}>{t("settings.common.delete")}</Button>
       </div>
       <div className="flex flex-wrap items-center gap-2 text-xs">
-        <Badge variant="outline" className="border-new/40 text-new">12 new</Badge>
-        <Badge variant="outline" className="border-learn/40 text-learn">3 learning</Badge>
-        <Badge variant="outline" className="border-review/40 text-review">41 due</Badge>
-        <span className="text-highlight">accent</span>
-        <span className="text-success">success</span>
-        <span className="text-warning">warning</span>
-        <span className="text-danger">danger</span>
+        <Badge variant="outline" className="border-new/40 text-new">{t("settings.appearance.preview.badgeNew", { count: 12, n: fmtNumber(12) })}</Badge>
+        <Badge variant="outline" className="border-learn/40 text-learn">{t("settings.appearance.preview.badgeLearning", { count: 3, n: fmtNumber(3) })}</Badge>
+        <Badge variant="outline" className="border-review/40 text-review">{t("settings.appearance.preview.badgeDue", { count: 41, n: fmtNumber(41) })}</Badge>
+        <span className="text-highlight">{t("settings.appearance.preview.statusAccent")}</span>
+        <span className="text-success">{t("settings.appearance.preview.statusSuccess")}</span>
+        <span className="text-warning">{t("settings.appearance.preview.statusWarning")}</span>
+        <span className="text-danger">{t("settings.appearance.preview.statusDanger")}</span>
       </div>
-      <Input tabIndex={-1} placeholder="An input" className="phone:h-10 h-9" />
+      <Input tabIndex={-1} placeholder={t("settings.appearance.preview.inputPlaceholder")} className="phone:h-10 h-9" />
       <div className="flex gap-1.5" aria-hidden="true">
         {[1, 2, 3, 4, 5].map((i) => (
           <div key={i} className="h-8 flex-1 rounded" style={{ background: `var(--chart-${i})` }} />

@@ -1,3 +1,4 @@
+import { fmtFixed, fmtList, t as tr, useI18n } from "@/lib/i18n";
 // First-run setup: comfort level, AI grading, Sync, your picture and name, then something to study. Every step can
 // be skipped, and everything chosen here is in Settings afterwards. The comfort level only changes what this flow
 // offers; it doesn't hide anything elsewhere in the app.
@@ -28,12 +29,12 @@ import {
 import { toast } from "sonner";
 import { Logo, Wordmark } from "@/components/logo";
 import { Input } from "@/components/ui/input";
-import { CopyValue } from "@/components/settings-ui";
+import { CopyValue, rich } from "@/components/settings-ui";
 import { useChatGptSignIn } from "@/components/settings-chatgpt";
 import { ACCOUNT_EVENT } from "@/components/settings-account";
 import { ChooseFolder } from "@/components/settings-sync";
 import { aiProviderName, aiProvidersOf, presetAi, type AiSettings, type OnboardingLevel, type PresetId, type SettingsResponse, type TestResult } from "@/components/settings-model";
-import { asksAiConsent, useAiConsent, WHAT_IS_SENT } from "@/components/ai-consent";
+import { asksAiConsent, useAiConsent, whatIsSent } from "@/components/ai-consent";
 import { useImportPicker } from "@/pages/decks";
 import { announceDataChange } from "@/components/agent-panel";
 import { api, ApiError } from "@/lib/api";
@@ -43,7 +44,6 @@ import { chatGptSignInHere, inNativeShell, saveApiKey, serverless } from "@/lib/
 import { canShowPurchases, isNativeApp } from "@/lib/platform";
 import { navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
-import { NATIVE_COPY } from "@/lib/native-copy";
 import { AvatarStep } from "@/components/avatar-studio";
 import { AvatarPic } from "@/components/avatar";
 import { avatarLabel, useAvatar, useMyName } from "@/lib/avatar";
@@ -67,11 +67,11 @@ const OPENROUTER_KEYS = "https://openrouter.ai/keys";
 const OPENAI_KEYS = "https://platform.openai.com/api-keys";
 
 const LEVELS: { id: OnboardingLevel; icon: typeof Coffee; title: string; hint: string }[] = [
-  { id: "simple", icon: Coffee, title: "Keep it simple", hint: "Just let me study. Hide the knobs." },
-  { id: "standard", icon: SlidersHorizontal, title: "I know my way around", hint: "Show the useful settings, explain the new ones." },
-  { id: "tinker", icon: Terminal, title: "I like to tinker", hint: "Everything: custom card types, schedulers, API keys, the CLI." },
+  { id: "simple", icon: Coffee, title: "settings.onboarding.level.simple.title", hint: "settings.onboarding.level.simple.hint" },
+  { id: "standard", icon: SlidersHorizontal, title: "settings.onboarding.level.standard.title", hint: "settings.onboarding.level.standard.hint" },
+  { id: "tinker", icon: Terminal, title: "settings.onboarding.level.tinker.title", hint: "settings.onboarding.level.tinker.hint" },
 ];
-const levelTitle = (l: OnboardingLevel) => LEVELS.find((x) => x.id === l)!.title;
+const levelTitle = (l: OnboardingLevel) => tr(LEVELS.find((x) => x.id === l)!.title);
 
 const PRESET_LABEL: Record<PresetId, string> = { etude: "Etude AI", chatgpt: "ChatGPT", openrouter: "OpenRouter", openai: "OpenAI", local: "Local server" };
 const KEY_ENV: Record<"openrouter" | "openai", string> = { openrouter: "OPENROUTER_API_KEY", openai: "OPENAI_API_KEY" };
@@ -85,13 +85,14 @@ function pickPath(ticked: Set<Account>): Account {
 async function postJson<T>(path: string, body: Record<string, unknown>): Promise<T> {
   const { res, data } = await jsonFetch<any>("POST", path, body);
   if (!res.ok) {
-    const message = typeof data?.error === "string" ? data.error : data?.error?.message ?? (res.statusText || `Request failed (${res.status})`);
-    throw new ApiError(message, res.status);
+    const message = typeof data?.error === "string" ? data.error : data?.error?.message ?? (res.statusText || tr("settings.onboarding.requestFailed", { status: res.status }));
+    const rawCode = data?.code ?? data?.error?.code;
+    throw new ApiError(message, res.status, typeof rawCode === "string" ? rawCode : undefined);
   }
   return data as T;
 }
 
-const fmtSec = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
+const fmtSec = (ms: number) => `${fmtFixed(ms / 1000, 1)} s`;
 const reducedMotion = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const EASE_OUT = "cubic-bezier(.2,.8,.2,1)";
 
@@ -99,6 +100,7 @@ const EASE_OUT = "cubic-bezier(.2,.8,.2,1)";
 type Snap = { clone: HTMLElement; h: number; top: number; left: number; w: number; back: boolean };
 
 export function Onboarding({ onFinish }: { onFinish(): void }) {
+  useI18n();
   const [settings, setSettings] = useState<SettingsResponse | null>(null);
   const [history, setHistory] = useState<Step[]>(["welcome"]);
   const step = history[history.length - 1];
@@ -191,7 +193,7 @@ export function Onboarding({ onFinish }: { onFinish(): void }) {
       await api.saveSettings({ onboarding: { done: true, level }, ...(done ? { privacy: { usageStats: shareUsage } } : {}) });
       track(done ? "onboarding.finish" : "onboarding.skip");
     } catch (e) {
-      toast.error("Couldn't save setup", { description: (e as Error).message });
+      toast.error(tr("settings.onboarding.saveSetupFailed"), { description: (e as Error).message });
     }
     onFinish();
     then?.();
@@ -265,7 +267,7 @@ export function Onboarding({ onFinish }: { onFinish(): void }) {
             <header className="mx-auto flex h-[calc(58px+env(safe-area-inset-top))] w-full max-w-[604px] shrink-0 items-center gap-3.5 px-3.5 pt-[env(safe-area-inset-top)] md:h-16 md:px-5">
               <div className="flex w-16 shrink-0">
                 {step !== "welcome" && step !== "done" && (
-                  <button onClick={back} aria-label="Back" className="-ml-1.5 grid size-[38px] place-items-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
+                  <button onClick={back} aria-label={tr("settings.onboarding.back_76900f")} className="-ml-1.5 grid size-[38px] place-items-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
                     <ChevronLeft className="size-[18px]" />
                   </button>
                 )}
@@ -273,14 +275,14 @@ export function Onboarding({ onFinish }: { onFinish(): void }) {
               {step === "welcome" ? (
                 <div className="flex-1" />
               ) : (
-                <div className="ob-bar flex-1" role="progressbar" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={step === "done" ? steps.length : at} aria-label={step === "done" ? "Done" : `Step ${at + 1} of ${steps.length}`}>
+                <div className="ob-bar flex-1" role="progressbar" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={step === "done" ? steps.length : at} aria-label={step === "done" ? tr("settings.onboarding.done_11a676") : tr("settings.onboarding.stepProgress", { current: at + 1, total: steps.length })}>
                   <i style={{ width: `${(step === "done" ? 1 : Math.max(0, at) / steps.length) * 100}%` }} />
                 </div>
               )}
               <div className="flex w-16 shrink-0 justify-end">
                 {step !== "done" && (
                   <button onClick={step === "welcome" ? () => void finish() : skip} className="-mr-2 h-9 rounded-full px-2.5 text-[13.5px] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground" data-ob-skip>
-                    {step === "setup" || step === "accounts" ? "Later" : "Skip"}
+                    {step === "setup" || step === "accounts" ? tr("settings.onboarding.later_73b6e4") : tr("settings.onboarding.skip_28d035")}
                   </button>
                 )}
               </div>
@@ -341,12 +343,12 @@ function Welcome({ fun, onStart, onSignIn }: { fun: boolean; onStart(): void; on
     <>
       {fun ? <img src={holidayArt(cheer)} alt="" draggable={false} className="ob-cheer w-[92px] md:w-[110px]" /> : <Logo className="size-[84px]" />}
       <Wordmark className="mt-2.5 block text-[40px] leading-none" />
-      <h1 className="ob-serif mt-5 text-[28px] leading-[1.18] font-normal tracking-[-0.005em] text-balance md:mt-[22px] md:text-[34px]">Flashcards that check your answers.</h1>
+      <h1 className="ob-serif mt-5 text-[28px] leading-[1.18] font-normal tracking-[-0.005em] text-balance md:mt-[22px] md:text-[34px]">{tr("settings.onboarding.flashcards_that_check_your_26a31f")}</h1>
       <p className="mt-2.5 max-w-[26rem] text-[14px] leading-normal text-pretty text-muted-foreground md:text-[15px]">
-        Etude schedules your reviews, grades what you write and adapts to what you actually know.
+        {tr("settings.onboarding.etude_schedules_your_reviews_5c4c31")}
       </p>
-      <Foot ghost={<Ghost onClick={onSignIn}>I already use Etude · Sign in to Sync</Ghost>}>
-        <Primary onClick={onStart}>Get started</Primary>
+      <Foot ghost={<Ghost onClick={onSignIn}>{tr("settings.onboarding.i_already_use_etude_9a73cd")}</Ghost>}>
+        <Primary onClick={onStart}>{tr("settings.onboarding.get_started_61e8d4")}</Primary>
       </Foot>
     </>
   );
@@ -355,14 +357,14 @@ function Welcome({ fun, onStart, onSignIn }: { fun: boolean; onStart(): void; on
 function LevelStep({ level, onChange, onNext }: { level: OnboardingLevel; onChange(l: OnboardingLevel): void; onNext(): void }) {
   return (
     <>
-      <Title eyebrow="Setup" lead="We'll show more or fewer options. You can switch anytime.">How do you like your apps?</Title>
+      <Title eyebrow={tr("settings.onboarding.setup_7013af")} lead={tr("settings.onboarding.we_ll_show_more_0f9349")}>{tr("settings.onboarding.how_do_you_like_0019b9")}</Title>
       <Options role="radiogroup">
         {LEVELS.map((l) => (
-          <Option key={l.id} kind="radio" icon={l.icon} title={l.title} hint={l.hint} selected={level === l.id} onClick={() => onChange(l.id)} />
+          <Option key={l.id} kind="radio" icon={l.icon} title={tr(l.title)} hint={tr(l.hint)} selected={level === l.id} onClick={() => onChange(l.id)} />
         ))}
       </Options>
       <Foot>
-        <Primary onClick={onNext}>Continue</Primary>
+        <Primary onClick={onNext}>{tr("settings.onboarding.continue_31fbef")}</Primary>
       </Foot>
     </>
   );
@@ -371,21 +373,21 @@ function LevelStep({ level, onChange, onNext }: { level: OnboardingLevel; onChan
 function AiStep({ value, onChange, onNext }: { value: boolean | null; onChange(v: boolean): void; onNext(): void }) {
   return (
     <>
-      <Title eyebrow="AI grading" lead="It reads what you wrote, says if it's right and tells you what you missed. It needs an account with an AI service.">Want AI to grade your typed answers?</Title>
+      <Title eyebrow={tr("settings.onboarding.ai_grading_684241")} lead={tr("settings.onboarding.it_reads_what_you_f44864")}>{tr("settings.onboarding.want_ai_to_grade_671d69")}</Title>
       <Options role="radiogroup">
-        <Option kind="radio" icon={CircleCheck} title="Yes, use AI" hint="Grading and feedback on open answers and drawings." selected={value === true} onClick={() => onChange(true)} />
-        <Option kind="radio" icon={NotebookText} title="No AI" hint="Classic flashcards: you flip and rate yourself. Nothing leaves your device." selected={value === false} onClick={() => onChange(false)} />
+        <Option kind="radio" icon={CircleCheck} title={tr("settings.onboarding.yes_use_ai_3bf372")} hint={tr("settings.onboarding.grading_and_feedback_on_8e11c1")} selected={value === true} onClick={() => onChange(true)} />
+        <Option kind="radio" icon={NotebookText} title={tr("settings.onboarding.no_ai_8b86e9")} hint={tr("settings.onboarding.classic_flashcards_you_flip_746b10")} selected={value === false} onClick={() => onChange(false)} />
       </Options>
       <Note>
-        <b>Either way</b> you get spaced repetition, the Market, Anki import and Sync. AI can be turned on later in Settings.
+        {rich(tr("settings.onboarding.aiEitherWay"))}
       </Note>
       {value === true && asksAiConsent() && (
         <Note className="mt-2.5">
-          <b>What AI sees.</b> To grade and to run the assistant, Etude sends {WHAT_IS_SENT}. It goes straight from this device to the service you pick next: ChatGPT (OpenAI), OpenRouter or your own server. Etude's servers never see it. You agree when you connect it, and can take it back in Settings → AI grading.
+          {rich(tr("settings.onboarding.aiWhatItSees", { what: whatIsSent() }))}
         </Note>
       )}
       <Foot>
-        <Primary onClick={onNext} disabled={value === null}>Continue</Primary>
+        <Primary onClick={onNext} disabled={value === null}>{tr("settings.onboarding.continue_31fbef")}</Primary>
       </Foot>
     </>
   );
@@ -393,14 +395,14 @@ function AiStep({ value, onChange, onNext }: { value: boolean | null; onChange(v
 
 /** The iPhone app: what the Agree button on a connect screen agrees to, or that it was. */
 function AgreeNote({ ids, agreed }: { ids: string[]; agreed: boolean }) {
-  const who = ids.map(aiProviderName).join(" and ");
+  const who = fmtList(ids.map(aiProviderName));
   const hosted = ids.includes("etude-cloud");
   return (
     <Note className="mt-2.5">
       {agreed ? (
-        <>You agreed: Etude sends {WHAT_IS_SENT} from this device to {who}, for grading and the assistant. Take it back any time in Settings → AI grading.</>
+        tr("settings.onboarding.aiConsentAgreed", { what: whatIsSent(), who })
       ) : (
-        <><b>Agree</b> lets Etude send {WHAT_IS_SENT} from this device to {who}, for grading and the assistant. {hosted ? "Requests pass through Etude's server to meter credits (we don't store your cards or answers)." : "Etude's servers never see it."} Take it back any time in Settings → AI grading.</>
+        rich(tr(hosted ? "settings.onboarding.aiConsentHosted" : "settings.onboarding.aiConsentDirect", { what: whatIsSent(), who }))
       )}
     </Note>
   );
@@ -420,22 +422,22 @@ function AccountsStep({ level, ticked, onChange, onNext }: { level: OnboardingLe
   };
   const rows: { id: Account; icon: typeof Key; title: string; hint: string }[] = [
     // ChatGPT sign-in needs a 127.0.0.1 listener: the desktop server's, or the phone app's own.
-    ...(!chatGptSignInHere() ? [] : [{ id: "chatgpt" as const, icon: MessageCircle, title: "ChatGPT Plus or Pro", hint: "Sign in, no key. Uses your plan's limits." }]),
-    { id: "openrouter", icon: ArrowLeftRight, title: "OpenRouter", hint: "Paste a key. Pay per use, fractions of a cent." },
-    { id: "openai", icon: Key, title: "OpenAI API key", hint: "Not the same as ChatGPT. Pay per use." },
-    ...(level === "tinker" ? [{ id: "local" as const, icon: Server, title: "Local server", hint: "llama.cpp, Ollama or vLLM on this machine. No key." }] : []),
-    { id: "none", icon: CircleHelp, title: "None of these", hint: "We'll walk you through the easiest one." },
+    ...(!chatGptSignInHere() ? [] : [{ id: "chatgpt" as const, icon: MessageCircle, title: "ChatGPT Plus or Pro", hint: tr("settings.onboarding.account.chatgptHint") }]),
+    { id: "openrouter", icon: ArrowLeftRight, title: "OpenRouter", hint: tr("settings.onboarding.account.openrouterHint") },
+    { id: "openai", icon: Key, title: tr("settings.onboarding.account.openaiTitle"), hint: tr("settings.onboarding.account.openaiHint") },
+    ...(level === "tinker" ? [{ id: "local" as const, icon: Server, title: tr("settings.onboarding.account.localTitle"), hint: tr("settings.onboarding.account.localHint") }] : []),
+    { id: "none", icon: CircleHelp, title: tr("settings.onboarding.account.noneTitle"), hint: tr("settings.onboarding.account.noneHint") },
   ];
   return (
     <>
-      <Title eyebrow="AI grading" lead="Pick all that apply.">Do you have any of these?</Title>
+      <Title eyebrow={tr("settings.onboarding.ai_grading_684241")} lead={tr("settings.onboarding.pick_all_that_apply_6a12cb")}>{tr("settings.onboarding.do_you_have_any_d05636")}</Title>
       <Options>
         {rows.map((r) => (
           <Option key={r.id} kind="check" icon={r.icon} title={r.title} hint={r.hint} selected={ticked.has(r.id)} onClick={() => toggle(r.id)} />
         ))}
       </Options>
       <Foot>
-        <Primary onClick={onNext} disabled={ticked.size === 0}>Continue</Primary>
+        <Primary onClick={onNext} disabled={ticked.size === 0}>{tr("settings.onboarding.continue_31fbef")}</Primary>
       </Foot>
     </>
   );
@@ -453,7 +455,7 @@ function SetupStep({ path, level, settings, onSettings, onDone }: {
   // Applies a preset with the existing presetAi(), the same as Settings → AI grading → Quick setup.
   const apply = async (id: PresetId, patch?: (ai: AiSettings) => AiSettings) => {
     const defaults = settings.defaults?.ai;
-    if (!defaults) throw new Error("couldn't read the default AI settings");
+    if (!defaults) throw new Error(tr("settings.onboarding.noDefaults"));
     let next = presetAi(id, defaults, settings.ai);
     if (patch) next = patch(next);
     await api.saveSettings({ ai: next });
@@ -485,7 +487,7 @@ async function runTest(): Promise<{ ok: true; ms: number } | { ok: false; error:
   try {
     const r = (await api.testAi()) as TestResult;
     if (r.verdict) return { ok: true, ms: r.verdict.ms };
-    return { ok: false, error: r.verdictError ?? r.feedbackError ?? "the test didn't return a verdict" };
+    return { ok: false, error: r.verdictError ?? r.feedbackError ?? tr("settings.onboarding.testNoVerdict") };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
   }
@@ -497,7 +499,7 @@ function Verdict({ result }: { result: { ok: true; ms: number } | { ok: false; e
     return (
       <p className="mt-3 flex items-center gap-[7px] text-[13.5px] font-medium text-success" data-test-result="ok">
         <CircleCheck className="size-4" />
-        Works · sample answer graded in {fmtSec(result.ms)}
+        {tr("settings.onboarding.testWorked", { duration: fmtSec(result.ms) })}
       </p>
     );
   return <Problem>{result.error}</Problem>;
@@ -510,7 +512,7 @@ function ChatGptSetup({ apply, onDone }: { apply: Apply; onDone(o: AiOutcome): v
   const toAgree = consent.missing(["chatgpt"]).length > 0 || consent.agreed === null;
   // Elsewhere sign-in starts inside the tap, as before (a browser blocks the window it opens otherwise).
   const start = () => (consent.asks ? void consent.agree(["chatgpt"]).then((ok) => void (ok && signIn())) : void signIn());
-  const signInLabel = consent.asks ? "Agree and continue with ChatGPT" : "Sign in with ChatGPT";
+  const signInLabel = tr(consent.asks ? "settings.onboarding.agreeContinueChatGpt" : "settings.ai.chatgpt.signInButton");
   const [testing, setTesting] = useState(false);
   const [result, setResult] = useState<Awaited<ReturnType<typeof runTest>> | null>(null);
   const tested = useRef(false);
@@ -530,30 +532,30 @@ function ChatGptSetup({ apply, onDone }: { apply: Apply; onDone(o: AiOutcome): v
 
   return (
     <>
-      <Title eyebrow="AI grading" lead="A browser window opens, you sign in, and come back here. Etude never sees your password.">Connect ChatGPT</Title>
-      <Steps items={[<>Tap <b>{signInLabel}</b></>, <>Approve Etude on the OpenAI page</>, <>We grade a sample answer to make sure it works</>]} />
+      <Title eyebrow={tr("settings.onboarding.ai_grading_684241")} lead={tr("settings.onboarding.a_browser_window_opens_3289fb")}>{tr("settings.onboarding.connect_chatgpt_aa0234")}</Title>
+      <Steps items={[rich(tr("settings.onboarding.tapSignIn", { label: signInLabel })), tr("settings.onboarding.approveEtude"), tr("settings.onboarding.testSample")]} />
       {signedIn && status && (
         <p className="mt-3 flex items-center gap-1.5 text-[13.5px] text-foreground/90">
           <CircleCheck className="size-4 text-success" />
-          Signed in{status.email ? ` as ${status.email}` : ""}
-          {testing && <span className="text-muted-foreground"> · testing…</span>}
+          {status.email ? tr("settings.onboarding.signedInAs", { email: status.email }) : tr("settings.onboarding.signedIn")}
+          {testing && <span className="text-muted-foreground"> {tr("settings.onboarding.testing_4fcb11")}</span>}
         </p>
       )}
       <Verdict result={result} />
       {remote && (
         <div className="mt-3 flex flex-col gap-3 rounded-xl border border-warning/40 bg-warning/[0.04] px-3.5 py-3">
           <p className="text-[13px] leading-relaxed">{remote.message}</p>
-          {remote.cli && <CopyValue label="Run on the machine that runs Etude" value={remote.cli} />}
+          {remote.cli && <CopyValue label={tr("settings.onboarding.run_on_the_machine_752f55")} value={remote.cli} />}
         </div>
       )}
       {failure && <Problem>{failure}</Problem>}
       {waitingUrl && !signedIn && (
         <div className="mt-3 flex flex-wrap items-center gap-3 text-[13px]">
           {inNativeShell() ? (
-            <span className="text-muted-foreground">Finish signing in on the ChatGPT page.</span>
+            <span className="text-muted-foreground">{tr("settings.onboarding.finish_signing_in_on_c84df6")}</span>
           ) : (
             <a href={waitingUrl} target="_blank" rel="noreferrer" className="text-muted-foreground underline underline-offset-4 hover:text-foreground">
-              Waiting for the browser · open the sign-in page
+              {tr("settings.onboarding.waiting_for_the_browser_48d49f")}
             </a>
           )}
           <button
@@ -562,17 +564,17 @@ function ChatGptSetup({ apply, onDone }: { apply: Apply; onDone(o: AiOutcome): v
             disabled={busy !== null}
             className="text-foreground/80 underline underline-offset-4 hover:text-foreground disabled:opacity-50"
           >
-            Cancel
+            {tr("settings.onboarding.cancel_19766e")}
           </button>
         </div>
       )}
-      <Note>Grading counts toward your ChatGPT usage, like any chat. Free ChatGPT accounts don't work.</Note>
+      <Note>{tr("settings.onboarding.grading_counts_toward_your_3ae9b9")}</Note>
       {consent.asks && <AgreeNote ids={["chatgpt"]} agreed={!toAgree} />}
       <Foot>
         {signedIn && consent.asks && toAgree ? (
-          <Primary onClick={() => void consent.agree(["chatgpt"])}>Agree and test</Primary>
+          <Primary onClick={() => void consent.agree(["chatgpt"])}>{tr("settings.onboarding.agree_and_test_c97a0e")}</Primary>
         ) : signedIn ? (
-          <Primary onClick={() => onDone({ preset: "chatgpt", tested: !!result?.ok })} busy={testing}>Continue</Primary>
+          <Primary onClick={() => onDone({ preset: "chatgpt", tested: !!result?.ok })} busy={testing}>{tr("settings.onboarding.continue_31fbef")}</Primary>
         ) : (
           <Primary onClick={start} busy={busy === "login" || !!waitingUrl}>{signInLabel}</Primary>
         )}
@@ -614,27 +616,27 @@ function KeySetup({ provider, providers, newcomer, apply, onDone }: { provider: 
     try {
       setKey((await navigator.clipboard.readText()).trim());
     } catch {
-      toast.error("Couldn't read the clipboard", { description: "Paste into the box instead." });
+      toast.error(tr("settings.onboarding.clipboardFailed"), { description: tr("settings.onboarding.clipboardPaste") });
     }
   };
 
   return (
     <>
       <Title
-        eyebrow="AI grading"
+        eyebrow={tr("settings.onboarding.ai_grading_684241")}
         lead={
           provider === "openrouter" ? (
-            <>openrouter.ai → Keys → Create key. It starts with <span className="whitespace-nowrap"><span className="font-mono text-foreground">{prefix}</span>.</span></>
+            rich(tr("settings.onboarding.openRouterKeyHelp", { prefix }), { code: (c) => <span className="whitespace-nowrap"><span className="font-mono text-foreground">{c}</span>.</span> })
           ) : (
-            <>platform.openai.com → API keys → Create new secret key. It starts with <span className="whitespace-nowrap"><span className="font-mono text-foreground">{prefix}</span>.</span></>
+            rich(tr("settings.onboarding.openAiKeyHelp", { prefix }), { code: (c) => <span className="whitespace-nowrap"><span className="font-mono text-foreground">{c}</span>.</span> })
           )
         }
       >
-        Paste your {name}&nbsp;key
+        {tr("settings.onboarding.pasteProviderKey", { name })}
       </Title>
       {newcomer && (
         <button type="button" onClick={() => setHelp((h) => !h)} aria-expanded={help} className="mt-2.5 self-start text-[13.5px] font-medium text-primary underline-offset-4 hover:underline">
-          {help ? "Hide the steps" : "How do I get one?"}
+          {help ? tr("settings.onboarding.hide_the_steps_547411") : tr("settings.onboarding.how_do_i_get_3e8472")}
         </button>
       )}
       {help && <OpenRouterHowTo />}
@@ -649,7 +651,7 @@ function KeySetup({ provider, providers, newcomer, apply, onDone }: { provider: 
           else void test();
         }}
       >
-        <label htmlFor="ob-key" className="text-[12.5px] text-muted-foreground">API key</label>
+        <label htmlFor="ob-key" className="text-[12.5px] text-muted-foreground">{tr("settings.onboarding.api_key_16f0ee")}</label>
         <div className="relative mt-1.5">
           <Input
             id="ob-key"
@@ -661,12 +663,12 @@ function KeySetup({ provider, providers, newcomer, apply, onDone }: { provider: 
               setKey(e.target.value);
               setResult(null);
             }}
-            placeholder={result?.ok ? "Saved. Paste another to replace it" : `${prefix}…`}
+            placeholder={result?.ok ? tr("settings.onboarding.saved_paste_another_to_7983ce") : `${prefix}…`}
             className={cn(fieldClass, "pr-16 font-mono text-[13.5px] md:text-[13.5px]")}
           />
           {!key && "clipboard" in navigator && (
             <button type="button" onClick={paste} className="absolute top-1/2 right-1.5 h-8 -translate-y-1/2 rounded-lg px-2.5 text-[13px] text-muted-foreground hover:bg-accent hover:text-foreground">
-              Paste
+              {tr("settings.onboarding.paste_f3380f")}
             </button>
           )}
         </div>
@@ -674,20 +676,20 @@ function KeySetup({ provider, providers, newcomer, apply, onDone }: { provider: 
       </form>
       <Note>
         {provider === "openrouter" ? (
-          <><b>About the cost:</b> a graded answer costs a fraction of a cent, so a few dollars of credit goes a long way.</>
+          rich(tr("settings.onboarding.openRouterCost"))
         ) : (
-          <><b>About the cost:</b> OpenAI bills the API separately from ChatGPT. A graded answer costs a fraction of a cent.</>
+          rich(tr("settings.onboarding.openAiCost"))
         )}
       </Note>
       <p className="mt-2.5 text-[12px] leading-[1.45] text-muted-foreground">
-        {serverless() ? "Kept only on this device, in the app's private storage." : <>Saved to <span className="font-mono">~/.etude/.env</span> as <span className="font-mono">{env}</span>, readable only by you.</>}
+        {serverless() ? tr("settings.onboarding.kept_only_on_this_f8480d") : rich(tr("settings.onboarding.keySavedLocal", { env }), { code: (c) => <span className="font-mono">{c}</span>, variable: (c) => <span className="font-mono">{c}</span> })}
       </p>
       {consent.asks && <AgreeNote ids={providers} agreed={!toAgree} />}
-      <Foot ghost={!result?.ok ? <Ghost href={provider === "openrouter" ? OPENROUTER_KEYS : OPENAI_KEYS}>Open {provider === "openrouter" ? "openrouter.ai" : "platform.openai.com"}</Ghost> : undefined}>
+      <Foot ghost={!result?.ok ? <Ghost href={provider === "openrouter" ? OPENROUTER_KEYS : OPENAI_KEYS}> {tr("settings.onboarding.openSite", { site: provider === "openrouter" ? "openrouter.ai" : "platform.openai.com" })}</Ghost> : undefined}>
         {result?.ok ? (
-          <Primary onClick={() => onDone({ preset: provider, tested: true })}>Continue</Primary>
+          <Primary onClick={() => onDone({ preset: provider, tested: true })}>{tr("settings.onboarding.continue_31fbef")}</Primary>
         ) : (
-          <Primary form="ob-key-form" busy={busy} disabled={!key.trim()}>{toAgree ? "Agree and test" : result ? "Test again" : "Save and test"}</Primary>
+          <Primary form="ob-key-form" busy={busy} disabled={!key.trim()}>{toAgree ? tr("settings.onboarding.agree_and_test_c97a0e") : result ? tr("settings.onboarding.test_again_022f6c") : tr("settings.onboarding.save_and_test_7a6949")}</Primary>
         )}
       </Foot>
     </>
@@ -698,10 +700,10 @@ function OpenRouterHowTo() {
   return (
     <Steps
       items={[
-        <><b>Create an account</b> at openrouter.ai (Google login works)</>,
-        <><b>Add US$5 of credit</b>. It isn't a subscription; it only goes down when you study.</>,
-        <><b>Create a key</b> and copy it</>,
-        <>Come back and <b>paste it</b>. We'll test it for you.</>,
+        rich(tr("settings.onboarding.routerStepAccount")),
+        rich(tr("settings.onboarding.routerStepCredit")),
+        rich(tr("settings.onboarding.routerStepKey")),
+        rich(tr("settings.onboarding.routerStepPaste")),
       ]}
     />
   );
@@ -710,16 +712,16 @@ function OpenRouterHowTo() {
 function GuidedOpenRouter({ onOpened, onSkip }: { onOpened(): void; onSkip(): void }) {
   return (
     <>
-      <Title eyebrow="AI grading" lead="A site that sells access to AI models by the cent. About 3 minutes.">The easiest way: OpenRouter</Title>
+      <Title eyebrow={tr("settings.onboarding.ai_grading_684241")} lead={tr("settings.onboarding.a_site_that_sells_b343ff")}>{tr("settings.onboarding.the_easiest_way_openrouter_674bf3")}</Title>
       <OpenRouterHowTo />
-      <Foot ghost={<Ghost onClick={onSkip}>Skip for now, study without AI</Ghost>}>
+      <Foot ghost={<Ghost onClick={onSkip}>{tr("settings.onboarding.skip_for_now_study_6ae9f9")}</Ghost>}>
         <Primary
           onClick={() => {
             openOutside(OPENROUTER_KEYS);
             onOpened();
           }}
         >
-          Open openrouter.ai
+          {tr("settings.onboarding.open_openrouter_ai_7e71ab")}
         </Primary>
       </Foot>
     </>
@@ -750,24 +752,24 @@ function LocalSetup({ apply, onDone }: { apply: Apply; onDone(o: AiOutcome): voi
   };
   return (
     <>
-      <Title eyebrow="AI grading" lead="Any OpenAI-compatible chat endpoint: llama.cpp, Ollama, vLLM. No key is sent.">Use a local server</Title>
+      <Title eyebrow={tr("settings.onboarding.ai_grading_684241")} lead={tr("settings.onboarding.any_openai_compatible_chat_caff3a")}>{tr("settings.onboarding.use_a_local_server_a9098b")}</Title>
       <div className="mt-4 flex flex-col gap-3.5">
         <label className="text-[12.5px] text-muted-foreground">
-          URL
+          {tr("settings.ai.field.url")}
           <Input value={url} onChange={(e) => setUrl(e.target.value)} spellCheck={false} className={cn(fieldClass, "mt-1.5 font-mono text-[13.5px] text-foreground md:text-[13.5px]")} />
         </label>
         <label className="text-[12.5px] text-muted-foreground">
-          Model
-          <Input value={model} onChange={(e) => setModel(e.target.value)} spellCheck={false} placeholder="the name your server reports" className={cn(fieldClass, "mt-1.5 font-mono text-[13.5px] text-foreground md:text-[13.5px]")} />
+          {tr("settings.ai.field.model")}
+          <Input value={model} onChange={(e) => setModel(e.target.value)} spellCheck={false} placeholder={tr("settings.onboarding.the_name_your_server_376f90")} className={cn(fieldClass, "mt-1.5 font-mono text-[13.5px] text-foreground md:text-[13.5px]")} />
         </label>
       </div>
       <Verdict result={result} />
       {consent.asks && providers.length > 0 && <AgreeNote ids={providers} agreed={!toAgree} />}
       <Foot>
         {result?.ok ? (
-          <Primary onClick={() => onDone({ preset: "local", tested: true })}>Continue</Primary>
+          <Primary onClick={() => onDone({ preset: "local", tested: true })}>{tr("settings.onboarding.continue_31fbef")}</Primary>
         ) : (
-          <Primary onClick={check} busy={busy} disabled={!url.trim() || !model.trim()}>{toAgree ? "Agree and test" : result ? "Test again" : "Save and test"}</Primary>
+          <Primary onClick={check} busy={busy} disabled={!url.trim() || !model.trim()}>{toAgree ? tr("settings.onboarding.agree_and_test_c97a0e") : result ? tr("settings.onboarding.test_again_022f6c") : tr("settings.onboarding.save_and_test_7a6949")}</Primary>
         )}
       </Foot>
     </>
@@ -797,14 +799,14 @@ function SyncStep({ level, onDone }: { level: OnboardingLevel; onDone(o: SyncOut
     try {
       let body: Record<string, string>;
       if (choice === "folder") {
-        if (!folder.trim()) throw new Error("Enter the folder to sync through.");
+        if (!folder.trim()) throw new Error(tr("settings.onboarding.folderRequired"));
         body = { folder: folder.trim() };
       } else if (choice === "server") {
         const u = server.trim();
         try {
           if (!/^https?:$/.test(new URL(u).protocol)) throw new Error();
         } catch {
-          throw new Error("Enter a full http or https address.");
+          throw new Error(tr("settings.onboarding.serverRequired"));
         }
         body = { server: u };
       } else {
@@ -832,13 +834,13 @@ function SyncStep({ level, onDone }: { level: OnboardingLevel; onDone(o: SyncOut
 
   return (
     <>
-      <Title eyebrow="Sync" lead="Your cards and reviews stay the same on the phone and the computer.">Use Etude on more than one device?</Title>
+      <Title eyebrow={tr("settings.onboarding.sync_8d261a")} lead={tr("settings.onboarding.your_cards_and_reviews_ee5ba3")}>{tr("settings.onboarding.use_etude_on_more_3df135")}</Title>
       <Options role="radiogroup">
         <Option
           kind="radio"
           icon={CloudLock}
-          title="Etude account & Sync"
-          hint={canShowPurchases() ? "Free account (1,000 AI credits). Subscribe for encrypted Sync anytime in Settings." : "Free account included. Turn on encrypted Sync anytime in Settings."}
+          title={tr("settings.onboarding.etude_account_sync_4f2b25")}
+          hint={canShowPurchases() ? tr("settings.onboarding.free_account_1_000_75e67d") : tr("settings.onboarding.free_account_included_turn_aa416a")}
           selected={choice === "cloud"}
           onClick={() => setChoice("cloud")}
         />
@@ -846,33 +848,33 @@ function SyncStep({ level, onDone }: { level: OnboardingLevel; onDone(o: SyncOut
         {!isNativeApp() && <Option
             kind="radio"
             icon={FolderSync}
-            title="My own folder"
-            hint={noFolder ? "Desktop app only. Free: point it at Dropbox, iCloud Drive or Syncthing." : "Free: point it at Dropbox, iCloud Drive or Syncthing."}
+            title={tr("settings.onboarding.my_own_folder_33a26c")}
+            hint={noFolder ? tr("settings.onboarding.desktop_app_only_free_97517b") : tr("settings.onboarding.free_point_it_at_777303")}
             selected={choice === "folder"}
             disabled={noFolder}
             onClick={() => setChoice("folder")}
           >
             {choice === "folder" && (
               <div className="flex gap-2 px-3 pb-3 md:px-[15px]">
-                <Input autoFocus value={folder} onChange={(e) => setFolder(e.target.value)} placeholder="/home/you/Dropbox/Etude" spellCheck={false} aria-label="Folder" className="h-10 min-w-0 flex-1 rounded-xl bg-background font-mono text-[13px]" />
+                <Input autoFocus value={folder} onChange={(e) => setFolder(e.target.value)} placeholder="/home/you/Dropbox/Etude" spellCheck={false} aria-label={tr("settings.onboarding.folder_74ccd4")} className="h-10 min-w-0 flex-1 rounded-xl bg-background font-mono text-[13px]" />
                 <ChooseFolder onPick={setFolder} className="rounded-xl md:h-10" />
               </div>
             )}
           </Option>}
         {level === "tinker" && (
-          <Option kind="radio" icon={Server} title="My own server" hint="An Etude Sync server you run yourself." selected={choice === "server"} onClick={() => setChoice("server")}>
+          <Option kind="radio" icon={Server} title={tr("settings.onboarding.my_own_server_502555")} hint={tr("settings.onboarding.an_etude_sync_server_d53ed9")} selected={choice === "server"} onClick={() => setChoice("server")}>
             {choice === "server" && (
               <div className="px-3 pb-3 md:px-[15px]">
-                <Input autoFocus value={server} onChange={(e) => setServer(e.target.value)} placeholder="https://sync.example.com" spellCheck={false} aria-label="Server address" className="h-10 rounded-xl bg-background font-mono text-[13px]" />
+                <Input autoFocus value={server} onChange={(e) => setServer(e.target.value)} placeholder="https://sync.example.com" spellCheck={false} aria-label={tr("settings.onboarding.server_address_8be897")} className="h-10 rounded-xl bg-background font-mono text-[13px]" />
               </div>
             )}
           </Option>
         )}
-        <Option kind="radio" icon={Smartphone} title="Just this device" hint="No sync. You can turn it on later." selected={choice === "device"} onClick={() => setChoice("device")} />
+        <Option kind="radio" icon={Smartphone} title={tr("settings.onboarding.just_this_device_2db389")} hint={tr("settings.onboarding.no_sync_you_can_81599b")} selected={choice === "device"} onClick={() => setChoice("device")} />
       </Options>
       {error && <Problem>{error}</Problem>}
       <Foot>
-        <Primary onClick={next} disabled={!choice} busy={busy}>Continue</Primary>
+        <Primary onClick={next} disabled={!choice} busy={busy}>{tr("settings.onboarding.continue_31fbef")}</Primary>
       </Foot>
     </>
   );
@@ -933,17 +935,17 @@ function CloudSignup({ stage, onStage, onDone }: { stage: CloudStage; onStage(s:
   if (stage === "email")
     return (
       <>
-        <Title eyebrow="Etude account" lead="We'll email you a code. No password to remember — starts on the Free plan.">Sign in to Etude</Title>
+        <Title eyebrow={tr("settings.onboarding.etude_account_67d642")} lead={tr("settings.onboarding.we_ll_email_you_b27d6c")}>{tr("settings.onboarding.sign_in_to_etude_204943")}</Title>
         <form id="ob-email" className="mt-5" onSubmit={(e) => (e.preventDefault(), void run(async () => {
-          if (!email.trim()) throw new Error("Enter your email address.");
+          if (!email.trim()) throw new Error(tr("settings.onboarding.emailRequired"));
           await postJson("/api/sync/signin", { email: email.trim() });
           onStage("code");
         }))}>
-          <Input autoFocus type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" aria-label="Email" className={fieldClass} />
+          <Input autoFocus type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" aria-label={tr("settings.onboarding.email_969ccb")} className={fieldClass} />
         </form>
         {error && <Problem>{error}</Problem>}
         <Foot>
-          <Primary form="ob-email" busy={busy} disabled={!email.trim()}>Send code</Primary>
+          <Primary form="ob-email" busy={busy} disabled={!email.trim()}>{tr("settings.onboarding.send_code_66a5b4")}</Primary>
         </Foot>
       </>
     );
@@ -953,10 +955,10 @@ function CloudSignup({ stage, onStage, onDone }: { stage: CloudStage; onStage(s:
     const recovery = useRecovery || !hasApp;
     return (
       <>
-        <Title eyebrow="Etude account" lead={recovery ? "Two-step sign-in is on for this account. Enter one of the recovery codes you saved; each one works once." : "Two-step sign-in is on for this account. Enter the code your authenticator app shows for Etude."}>One more step</Title>
+        <Title eyebrow={tr("settings.onboarding.etude_account_67d642")} lead={recovery ? tr("settings.onboarding.two_step_sign_in_0e7abb") : tr("settings.onboarding.two_step_sign_in_47110f")}>{tr("settings.onboarding.one_more_step_7d9346")}</Title>
         <form id="ob-second" className="mt-5" onSubmit={(e) => (e.preventDefault(), void run(async () => {
           const v = secondValue.trim();
-          if (!v) throw new Error(recovery ? "Enter a recovery code." : "Enter the code from the app.");
+          if (!v) throw new Error(recovery ? tr("settings.onboarding.enter_a_recovery_code_9492cd") : tr("settings.onboarding.enter_the_code_from_49e378"));
           try {
             await postJson("/api/sync/second-factor", recovery ? { recoveryCode: v } : { code: v.replace(/\s+/g, "") });
           } catch (err) {
@@ -966,11 +968,11 @@ function CloudSignup({ stage, onStage, onDone }: { stage: CloudStage; onStage(s:
           setSecondRaw(null);
           await afterSignIn();
         }))}>
-          <Input key={recovery ? "recovery" : "code"} autoFocus inputMode={recovery ? "text" : "numeric"} autoComplete="one-time-code" spellCheck={false} value={secondValue} onChange={(e) => setSecondValue(e.target.value)} placeholder={recovery ? "xxxx-xxxx-xxxx" : "6-digit code"} aria-label={recovery ? "Recovery code" : "Code from the app"} className={cn(fieldClass, "text-center font-mono tracking-[0.3em] placeholder:font-sans placeholder:tracking-normal")} />
+          <Input key={recovery ? "recovery" : "code"} autoFocus inputMode={recovery ? "text" : "numeric"} autoComplete="one-time-code" spellCheck={false} value={secondValue} onChange={(e) => setSecondValue(e.target.value)} placeholder={recovery ? "xxxx-xxxx-xxxx" : tr("settings.onboarding.6_digit_code_0d1fa0")} aria-label={recovery ? tr("settings.onboarding.recovery_code_5bda83") : tr("settings.onboarding.code_from_the_app_109de3")} className={cn(fieldClass, "text-center font-mono tracking-[0.3em] placeholder:font-sans placeholder:tracking-normal")} />
         </form>
         {error && <Problem>{error}</Problem>}
-        <Foot ghost={hasApp ? <Ghost onClick={() => (setUseRecovery(!useRecovery), setSecondValue(""), setError(null))}>{recovery ? "Use the authenticator app" : "Use a recovery code"}</Ghost> : undefined}>
-          <Primary form="ob-second" busy={busy} disabled={!secondValue.trim()}>Continue</Primary>
+        <Foot ghost={hasApp ? <Ghost onClick={() => (setUseRecovery(!useRecovery), setSecondValue(""), setError(null))}>{recovery ? tr("settings.onboarding.use_the_authenticator_app_d33441") : tr("settings.onboarding.use_a_recovery_code_883b55")}</Ghost> : undefined}>
+          <Primary form="ob-second" busy={busy} disabled={!secondValue.trim()}>{tr("settings.onboarding.continue_31fbef")}</Primary>
         </Foot>
       </>
     );
@@ -978,18 +980,18 @@ function CloudSignup({ stage, onStage, onDone }: { stage: CloudStage; onStage(s:
 
   return (
     <>
-      <Title eyebrow="Etude account" lead={<>Sent to <span className="text-foreground">{email.trim()}</span>. It works for 15 minutes.</>}>Enter the code</Title>
+      <Title eyebrow={tr("settings.onboarding.etude_account_67d642")} lead={rich(tr("settings.onboarding.codeSent", { email: email.trim() }), { email: (c) => <span className="text-foreground">{c}</span> })}>{tr("settings.onboarding.enter_the_code_b0ed70")}</Title>
       <form id="ob-code" className="mt-5" onSubmit={(e) => (e.preventDefault(), void run(async () => {
-        if (!code.trim()) throw new Error("Enter the code from the email.");
+        if (!code.trim()) throw new Error(tr("settings.onboarding.codeRequired"));
         const r = await postJson<{ secondStep?: { methods: string[] } }>("/api/sync/verify", { code: code.trim() });
         if (r?.secondStep) return void (setSecond(r.secondStep.methods), setCode(""));
         await afterSignIn();
       }))}>
-        <Input autoFocus inputMode="numeric" autoComplete="one-time-code" spellCheck={false} value={code} onChange={(e) => setCode(e.target.value)} placeholder="6-digit code" aria-label="Sign-in code" className={cn(fieldClass, "text-center font-mono text-[18px] tracking-[0.35em] placeholder:font-sans placeholder:text-[15px] placeholder:tracking-normal md:text-[18px]")} />
+        <Input autoFocus inputMode="numeric" autoComplete="one-time-code" spellCheck={false} value={code} onChange={(e) => setCode(e.target.value)} placeholder={tr("settings.onboarding.6_digit_code_0d1fa0")} aria-label={tr("settings.onboarding.sign_in_code_fbff35")} className={cn(fieldClass, "text-center font-mono text-[18px] tracking-[0.35em] placeholder:font-sans placeholder:text-[15px] placeholder:tracking-normal md:text-[18px]")} />
       </form>
       {error && <Problem>{error}</Problem>}
-      <Foot ghost={<Ghost onClick={() => void run(async () => void (await postJson("/api/sync/signin", { email: email.trim() })))}>Send again</Ghost>}>
-        <Primary form="ob-code" busy={busy} disabled={!code.trim()}>Verify</Primary>
+      <Foot ghost={<Ghost onClick={() => void run(async () => void (await postJson("/api/sync/signin", { email: email.trim() })))}>{tr("settings.onboarding.send_again_feead9")}</Ghost>}>
+        <Primary form="ob-code" busy={busy} disabled={!code.trim()}>{tr("settings.onboarding.verify_eea274")}</Primary>
       </Foot>
     </>
   );
@@ -1010,16 +1012,17 @@ function DoneStep({ level, ai, sync, profile, onFinish, shareUsage, onShareUsage
   const avatar = useAvatar();
   const name = useMyName();
 
+  const { locale } = useI18n();
   const aiRow = useMemo(() => {
-    if (!ai || ai === "off") return { value: "Off", pill: null };
-    if (ai === "later" || !ai.preset) return { value: "Not set up", pill: "later" };
-    return { value: PRESET_LABEL[ai.preset], pill: ai.tested ? "tested" : "not tested" };
-  }, [ai]);
+    if (!ai || ai === "off") return { value: tr("settings.onboarding.off"), pill: null };
+    if (ai === "later" || !ai.preset) return { value: tr("settings.onboarding.notSetUp"), pill: "later" };
+    return { value: ai.preset === "local" ? tr("settings.onboarding.account.localTitle") : PRESET_LABEL[ai.preset], pill: ai.tested ? "tested" : "not tested" };
+  }, [ai, locale]);
   const syncRow = useMemo(() => {
-    if (!sync || sync === "skipped") return { value: "Not set up", pill: null };
-    const label = { cloud: "Etude Sync", folder: "My own folder", server: "My own server", device: "Just this device" }[sync.choice];
+    if (!sync || sync === "skipped") return { value: tr("settings.onboarding.notSetUp"), pill: null };
+    const label = { cloud: "Etude Sync", folder: tr("settings.onboarding.my_own_folder_33a26c"), server: tr("settings.onboarding.my_own_server_502555"), device: tr("settings.onboarding.just_this_device_2db389") }[sync.choice];
     return { value: label, pill: sync.next };
-  }, [sync]);
+  }, [sync, locale]);
 
   const showcase = async () => {
     setImporting(true);
@@ -1029,48 +1032,48 @@ function DoneStep({ level, ai, sync, profile, onFinish, shareUsage, onShareUsage
       await onFinish(() => navigate(`/deck?name=${encodeURIComponent(pack.decks?.[0]?.name ?? "Etude Showcase")}`));
     } catch (e) {
       setImporting(false);
-      toast.error("Couldn't add the Showcase deck", { description: (e as Error).message.slice(0, 300) });
+      toast.error(tr("settings.onboarding.showcaseFailed"), { description: (e as Error).message.slice(0, 300) });
     }
   };
 
   return (
     <>
-      <Title eyebrow="All set">You're set</Title>
+      <Title eyebrow={tr("settings.onboarding.all_set_e3650c")}>{tr("settings.onboarding.you_re_set_5a7978")}</Title>
       <div className="mt-4 divide-y overflow-hidden rounded-[14px] border text-[13.5px]" data-ob-summary>
         {profile && (
           <Row
-            label="Profile"
+            label={tr("settings.onboarding.profile_d696a3")}
             value={
               avatar || name.trim() ? (
                 <>
                   {avatar && <AvatarPic value={avatar} size={22} className="shrink-0" />}
-                  <span className="truncate" data-ob-profile-name>{name.trim() || avatarLabel(avatar)}</span>
+                  <span className="truncate" data-ob-profile-name>{name.trim() || avatarLabel(avatar, tr)}</span>
                 </>
               ) : (
-                "Not set"
+                tr("settings.onboarding.notSet")
               )
             }
           />
         )}
-        <Row label="Setup level" value={levelTitle(level)} />
-        <Row label="AI grading" value={aiRow.value} pill={aiRow.pill} ok={aiRow.pill === "tested"} onClick={ai && ai !== "off" && !(typeof ai === "object" && ai.tested) ? () => void onFinish(() => navigate("/settings#ai")) : undefined} />
-        <Row label="Sync" value={syncRow.value} pill={syncRow.pill} onClick={syncRow.pill ? () => void onFinish(() => navigate("/settings#sync")) : undefined} />
+        <Row label={tr("settings.onboarding.setup_level_98c30d")} value={levelTitle(level)} />
+        <Row label={tr("settings.onboarding.ai_grading_684241")} value={aiRow.value} pill={aiRow.pill} ok={aiRow.pill === "tested"} onClick={ai && ai !== "off" && !(typeof ai === "object" && ai.tested) ? () => void onFinish(() => navigate("/settings#ai")) : undefined} />
+        <Row label={tr("settings.onboarding.sync_8d261a")} value={syncRow.value} pill={syncRow.pill} onClick={syncRow.pill ? () => void onFinish(() => navigate("/settings#sync")) : undefined} />
       </div>
       <label className="mt-[18px] flex cursor-pointer items-start gap-[11px] text-[13.5px]">
         <input type="checkbox" className="mt-0.5 size-[17px] shrink-0 accent-primary" checked={shareUsage} onChange={(e) => onShareUsage(e.target.checked)} data-testid="share-usage" />
         <span>
-          <span className="block font-semibold">{NATIVE_COPY.privacyOnboarding}</span>
-          <span className="mt-0.5 block text-[12.5px] leading-[1.4] text-muted-foreground">{NATIVE_COPY.privacyOnboardingHint}</span>
+          <span className="block font-semibold">{tr("settings.onboarding.privacyUsageTitle")}</span>
+          <span className="mt-0.5 block text-[12.5px] leading-[1.4] text-muted-foreground">{tr("settings.onboarding.privacyUsageHint")}</span>
         </span>
       </label>
-      <p className="mt-[22px] text-[14.5px] font-semibold md:mt-7">Start with something</p>
+      <p className="mt-[22px] text-[14.5px] font-semibold md:mt-7">{tr("settings.onboarding.start_with_something_ebb347")}</p>
       <div className="mt-2.5 flex flex-col gap-2">
-        <Start icon={importing ? Spinner : Star} title="Try the Showcase deck" hint="Every card type in 5 minutes." onClick={importing ? undefined : showcase} />
-        <Start icon={Download} title="Browse the Market" hint="Countries, periodic table, Morse…" onClick={() => void onFinish(() => navigate("/market"))} />
+        <Start icon={importing ? Spinner : Star} title={tr("settings.onboarding.try_the_showcase_deck_15e1f2")} hint={tr("settings.onboarding.every_card_type_in_a9113f")} onClick={importing ? undefined : showcase} />
+        <Start icon={Download} title={tr("settings.onboarding.browse_the_market_26282d")} hint={tr("settings.onboarding.countries_periodic_table_morse_645db9")} onClick={() => void onFinish(() => navigate("/market"))} />
         <Start
           icon={FileInput}
-          title="Import from Anki"
-          hint="Bring your .apkg with history."
+          title={tr("settings.onboarding.import_from_anki_26d539")}
+          hint={tr("settings.onboarding.bring_your_apkg_with_b005d1")}
           onClick={() => {
             // The file picker has to open inside the click.
             pickFile();
@@ -1079,7 +1082,7 @@ function DoneStep({ level, ai, sync, profile, onFinish, shareUsage, onShareUsage
         />
       </div>
       <Foot>
-        <Primary onClick={() => void onFinish(() => navigate("/"))}>Go to my decks</Primary>
+        <Primary onClick={() => void onFinish(() => navigate("/"))}>{tr("settings.onboarding.go_to_my_decks_d65c7c")}</Primary>
       </Foot>
     </>
   );
@@ -1105,7 +1108,7 @@ function Row({ label, value, pill, ok, onClick }: { label: string; value: React.
       <span className="shrink-0 text-muted-foreground">{label}</span>
       <span className="flex min-w-0 items-center gap-[7px] text-right">
         {typeof value === "string" ? <span className="truncate">{value}</span> : value}
-        {pill && <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px]", ok ? "bg-primary/[0.14] text-primary" : "bg-muted text-muted-foreground")}>{pill}</span>}
+        {pill && <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px]", ok ? "bg-primary/[0.14] text-primary" : "bg-muted text-muted-foreground")}>{pill === "tested" ? tr("settings.onboarding.tested") : pill === "not tested" ? tr("settings.onboarding.notTested") : pill === "later" ? tr("settings.onboarding.later") : pill === "finish in Settings" ? tr("settings.onboarding.finishInSettings") : pill === "free plan · upgrade in Settings" ? tr("settings.onboarding.upgradeInSettings") : pill}</span>}
         {onClick && <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />}
       </span>
     </>

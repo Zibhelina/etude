@@ -4,7 +4,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CardFrame } from "@/components/card-frame";
 import { api, type TypeSummary } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { fieldDefaults } from "./starter";
+import { t as tr, useI18n } from "@/lib/i18n";
+import { builtinTypeName, fieldDefaults } from "./starter";
 
 export interface Sample {
   src: string;
@@ -30,7 +31,7 @@ async function fetchSample(t: TypeSummary, face?: string): Promise<Sample> {
   }
   const def = await api.type(t.id);
   const p = await api.previewType(def, fieldDefaults(def), { seed: 1, face });
-  if (!p.view) throw new Error(p.errors.join("\n") || "no preview");
+  if (!p.view) throw new Error(p.errors.join("\n") || tr("editor.types.noPreview"));
   return { src, view: p.view, key: p.key ?? {}, seed: p.seed ?? 1, face: face ?? def.faces?.[0] ?? "main" };
 }
 
@@ -66,6 +67,7 @@ const BASE = 540;
 
 /** A real card of the type, scaled to fit, loaded when it scrolls into view. Not interactive. */
 export function TypeThumb({ t, className, base = BASE }: { t: TypeSummary; className?: string; base?: number }) {
+  const { t: translate } = useI18n();
   const well = useRef<HTMLDivElement>(null);
   const inner = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(false);
@@ -109,7 +111,7 @@ export function TypeThumb({ t, className, base = BASE }: { t: TypeSummary; class
       )}
       {!sample && (
         <div className="absolute inset-0 flex items-center justify-center px-6 text-center text-[13px] text-muted-foreground/70">
-          {failed ? t.name : <span className="h-2 w-24 animate-pulse rounded-full bg-muted-foreground/10" />}
+          {failed ? builtinTypeName(t, translate) : <span className="h-2 w-24 animate-pulse rounded-full bg-muted-foreground/10" />}
         </div>
       )}
     </div>

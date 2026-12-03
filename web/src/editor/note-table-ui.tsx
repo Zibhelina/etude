@@ -8,6 +8,7 @@ import { CellSelection, TableMap, moveTableColumn, moveTableRow } from "@tiptap/
 import { TextSelection } from "@tiptap/pm/state";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Eraser, Heading, Plus, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n";
 
 type Hover = { pos: number; el: HTMLTableElement; wrap: HTMLElement; row: number; col: number; rows: number; cols: number };
 type Menu = { kind: "row" | "col"; index: number; x: number; y: number; pos: number };
@@ -47,6 +48,7 @@ function selectLine(editor: Editor, pos: number, kind: "row" | "col", index: num
 }
 
 export function TableControls({ editor }: { editor: Editor }) {
+  const { t, fmtNumber } = useI18n();
   const [hover, setHover] = useState<Hover | null>(null);
   const [menu, setMenu] = useState<Menu | null>(null);
   const [drag, setDrag] = useState<{ kind: "row" | "col"; from: number; to: number } | null>(null);
@@ -267,19 +269,19 @@ export function TableControls({ editor }: { editor: Editor }) {
       }}
     >
       {rb && (
-        <button type="button" className={cn("note-tbl-grip is-row", drag?.kind === "row" && "is-drag")} style={{ left: tb.left - 9, top: rb.top + rb.height / 2 - 12 }} onMouseDown={stop} onPointerDown={startDrag("row", hover.row)} title="Drag to move the row · click for options" aria-label={`Row ${hover.row + 1} options`}>
+        <button type="button" className={cn("note-tbl-grip is-row", drag?.kind === "row" && "is-drag")} style={{ left: tb.left - 9, top: rb.top + rb.height / 2 - 12 }} onMouseDown={stop} onPointerDown={startDrag("row", hover.row)} title={t("notes.editor.table.rowGripTitle")} aria-label={t("notes.editor.table.rowOptionsAria", { n: fmtNumber(hover.row + 1) })}>
           <svg viewBox="0 0 10 16" width="8" height="14" aria-hidden="true"><g fill="currentColor"><circle cx="2.5" cy="3" r="1.4" /><circle cx="7.5" cy="3" r="1.4" /><circle cx="2.5" cy="8" r="1.4" /><circle cx="7.5" cy="8" r="1.4" /><circle cx="2.5" cy="13" r="1.4" /><circle cx="7.5" cy="13" r="1.4" /></g></svg>
         </button>
       )}
       {cb && (
-        <button type="button" className={cn("note-tbl-grip is-col", drag?.kind === "col" && "is-drag")} style={{ left: cb.left + cb.width / 2 - 12, top: tb.top - 9 }} onMouseDown={stop} onPointerDown={startDrag("col", hover.col)} title="Drag to move the column · click for options" aria-label={`Column ${hover.col + 1} options`}>
+        <button type="button" className={cn("note-tbl-grip is-col", drag?.kind === "col" && "is-drag")} style={{ left: cb.left + cb.width / 2 - 12, top: tb.top - 9 }} onMouseDown={stop} onPointerDown={startDrag("col", hover.col)} title={t("notes.editor.table.colGripTitle")} aria-label={t("notes.editor.table.colOptionsAria", { n: fmtNumber(hover.col + 1) })}>
           <svg viewBox="0 0 16 10" width="14" height="8" aria-hidden="true"><g fill="currentColor"><circle cx="3" cy="2.5" r="1.4" /><circle cx="8" cy="2.5" r="1.4" /><circle cx="13" cy="2.5" r="1.4" /><circle cx="3" cy="7.5" r="1.4" /><circle cx="8" cy="7.5" r="1.4" /><circle cx="13" cy="7.5" r="1.4" /></g></svg>
         </button>
       )}
-      <button type="button" className="note-tbl-add is-row" style={{ left: tb.left, top: tb.bottom + 4, width: right - tb.left }} onMouseDown={stop} onClick={addRow} title="Add a row" aria-label="Add a row">
+      <button type="button" className="note-tbl-add is-row" style={{ left: tb.left, top: tb.bottom + 4, width: right - tb.left }} onMouseDown={stop} onClick={addRow} title={t("notes.editor.table.addRow")} aria-label={t("notes.editor.table.addRow")}>
         <Plus className="size-3.5" />
       </button>
-      <button type="button" className="note-tbl-add is-col" style={{ left: right + 4, top: tb.top, height: tb.height }} onMouseDown={stop} onClick={addCol} title="Add a column" aria-label="Add a column">
+      <button type="button" className="note-tbl-add is-col" style={{ left: right + 4, top: tb.top, height: tb.height }} onMouseDown={stop} onClick={addCol} title={t("notes.editor.table.addColumn")} aria-label={t("notes.editor.table.addColumn")}>
         <Plus className="size-3.5" />
       </button>
       {marker}
@@ -287,25 +289,25 @@ export function TableControls({ editor }: { editor: Editor }) {
         <div ref={menuBox} className="note-bm" style={{ left: menu.x, top: menu.y }} role="menu">
           {menu.kind === "row" ? (
             <>
-              <button type="button" className="note-bm-item" onMouseDown={stop} onClick={run(() => (at(menu, menu.index, 0), editor.chain().addRowBefore().run()))}><ArrowUp className="size-4" /> Insert above</button>
-              <button type="button" className="note-bm-item" onMouseDown={stop} onClick={run(() => (at(menu, menu.index, 0), editor.chain().addRowAfter().run()))}><ArrowDown className="size-4" /> Insert below</button>
-              {menu.index > 0 && <button type="button" className="note-bm-item" onMouseDown={stop} onClick={run(() => moveTableRow({ from: menu.index, to: menu.index - 1, pos: menu.pos + 1 })(editor.state, editor.view.dispatch))}><ArrowUp className="size-4" /> Move up</button>}
-              {menu.index < hover.rows - 1 && <button type="button" className="note-bm-item" onMouseDown={stop} onClick={run(() => moveTableRow({ from: menu.index, to: menu.index + 1, pos: menu.pos + 1 })(editor.state, editor.view.dispatch))}><ArrowDown className="size-4" /> Move down</button>}
-              {menu.index === 0 && <button type="button" className="note-bm-item" onMouseDown={stop} onClick={run(() => (at(menu, 0, 0), editor.chain().toggleHeaderRow().run()))}><Heading className="size-4" /> Header row on/off</button>}
+              <button type="button" className="note-bm-item" onMouseDown={stop} onClick={run(() => (at(menu, menu.index, 0), editor.chain().addRowBefore().run()))}><ArrowUp className="size-4" /> {t("notes.editor.table.insertAbove")}</button>
+              <button type="button" className="note-bm-item" onMouseDown={stop} onClick={run(() => (at(menu, menu.index, 0), editor.chain().addRowAfter().run()))}><ArrowDown className="size-4" /> {t("notes.editor.table.insertBelow")}</button>
+              {menu.index > 0 && <button type="button" className="note-bm-item" onMouseDown={stop} onClick={run(() => moveTableRow({ from: menu.index, to: menu.index - 1, pos: menu.pos + 1 })(editor.state, editor.view.dispatch))}><ArrowUp className="size-4" /> {t("notes.editor.table.moveUp")}</button>}
+              {menu.index < hover.rows - 1 && <button type="button" className="note-bm-item" onMouseDown={stop} onClick={run(() => moveTableRow({ from: menu.index, to: menu.index + 1, pos: menu.pos + 1 })(editor.state, editor.view.dispatch))}><ArrowDown className="size-4" /> {t("notes.editor.table.moveDown")}</button>}
+              {menu.index === 0 && <button type="button" className="note-bm-item" onMouseDown={stop} onClick={run(() => (at(menu, 0, 0), editor.chain().toggleHeaderRow().run()))}><Heading className="size-4" /> {t("notes.editor.table.headerRowToggle")}</button>}
             </>
           ) : (
             <>
-              <button type="button" className="note-bm-item" onMouseDown={stop} onClick={run(() => (at(menu, 0, menu.index), editor.chain().addColumnBefore().run()))}><ArrowLeft className="size-4" /> Insert left</button>
-              <button type="button" className="note-bm-item" onMouseDown={stop} onClick={run(() => (at(menu, 0, menu.index), editor.chain().addColumnAfter().run()))}><ArrowRight className="size-4" /> Insert right</button>
-              {menu.index > 0 && <button type="button" className="note-bm-item" onMouseDown={stop} onClick={run(() => moveTableColumn({ from: menu.index, to: menu.index - 1, pos: menu.pos + 1 })(editor.state, editor.view.dispatch))}><ArrowLeft className="size-4" /> Move left</button>}
-              {menu.index < hover.cols - 1 && <button type="button" className="note-bm-item" onMouseDown={stop} onClick={run(() => moveTableColumn({ from: menu.index, to: menu.index + 1, pos: menu.pos + 1 })(editor.state, editor.view.dispatch))}><ArrowRight className="size-4" /> Move right</button>}
-              {menu.index === 0 && <button type="button" className="note-bm-item" onMouseDown={stop} onClick={run(() => (at(menu, 0, 0), editor.chain().toggleHeaderColumn().run()))}><Heading className="size-4" /> Header column on/off</button>}
+              <button type="button" className="note-bm-item" onMouseDown={stop} onClick={run(() => (at(menu, 0, menu.index), editor.chain().addColumnBefore().run()))}><ArrowLeft className="size-4" /> {t("notes.editor.table.insertLeft")}</button>
+              <button type="button" className="note-bm-item" onMouseDown={stop} onClick={run(() => (at(menu, 0, menu.index), editor.chain().addColumnAfter().run()))}><ArrowRight className="size-4" /> {t("notes.editor.table.insertRight")}</button>
+              {menu.index > 0 && <button type="button" className="note-bm-item" onMouseDown={stop} onClick={run(() => moveTableColumn({ from: menu.index, to: menu.index - 1, pos: menu.pos + 1 })(editor.state, editor.view.dispatch))}><ArrowLeft className="size-4" /> {t("notes.editor.table.moveLeft")}</button>}
+              {menu.index < hover.cols - 1 && <button type="button" className="note-bm-item" onMouseDown={stop} onClick={run(() => moveTableColumn({ from: menu.index, to: menu.index + 1, pos: menu.pos + 1 })(editor.state, editor.view.dispatch))}><ArrowRight className="size-4" /> {t("notes.editor.table.moveRight")}</button>}
+              {menu.index === 0 && <button type="button" className="note-bm-item" onMouseDown={stop} onClick={run(() => (at(menu, 0, 0), editor.chain().toggleHeaderColumn().run()))}><Heading className="size-4" /> {t("notes.editor.table.headerColumnToggle")}</button>}
             </>
           )}
-          <button type="button" className="note-bm-item" onMouseDown={stop} onClick={run(() => (selectLine(editor, menu.pos, menu.kind, menu.index), editor.chain().deleteSelection().run()))}><Eraser className="size-4" /> Clear</button>
+          <button type="button" className="note-bm-item" onMouseDown={stop} onClick={run(() => (selectLine(editor, menu.pos, menu.kind, menu.index), editor.chain().deleteSelection().run()))}><Eraser className="size-4" /> {t("notes.editor.common.clear")}</button>
           <div className="note-bm-sep" />
-          <button type="button" className="note-bm-item is-danger" onMouseDown={stop} onClick={run(() => (at(menu, menu.kind === "row" ? menu.index : 0, menu.kind === "col" ? menu.index : 0), menu.kind === "row" ? editor.chain().deleteRow().run() : editor.chain().deleteColumn().run()))}><Trash2 className="size-4" /> Delete {menu.kind === "row" ? "row" : "column"}</button>
-          <button type="button" className="note-bm-item is-danger" onMouseDown={stop} onClick={run(() => (at(menu, 0, 0), editor.chain().deleteTable().run()))}><Trash2 className="size-4" /> Delete table</button>
+          <button type="button" className="note-bm-item is-danger" onMouseDown={stop} onClick={run(() => (at(menu, menu.kind === "row" ? menu.index : 0, menu.kind === "col" ? menu.index : 0), menu.kind === "row" ? editor.chain().deleteRow().run() : editor.chain().deleteColumn().run()))}><Trash2 className="size-4" /> {menu.kind === "row" ? t("notes.editor.table.deleteRow") : t("notes.editor.table.deleteColumn")}</button>
+          <button type="button" className="note-bm-item is-danger" onMouseDown={stop} onClick={run(() => (at(menu, 0, 0), editor.chain().deleteTable().run()))}><Trash2 className="size-4" /> {t("notes.editor.table.deleteTable")}</button>
         </div>
       )}
     </div>,

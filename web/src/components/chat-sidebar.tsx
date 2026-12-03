@@ -8,6 +8,7 @@ import { agentApi, agentKeptSession, DATA_EVENT, type Conversation } from "@/lib
 import { announceChat, CHAT_CHANGED_EVENT } from "@/lib/agent-dock";
 import { profileFrom, useAgentProfiles, type ProfileView } from "@/lib/agent-profiles";
 import { cn } from "@/lib/utils";
+import { fmtDate, t, useI18n } from "@/lib/i18n";
 
 type Hit = { id: string; snippet: string; role: "title" | "user" | "assistant" };
 
@@ -16,11 +17,11 @@ function when(iso: string, now: Date): string {
   const d = new Date(iso);
   const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const days = Math.round((day(now) - day(d)) / 86_400_000);
-  if (days <= 0) return "Today";
-  if (days === 1) return "Yesterday";
-  if (days < 7) return "Previous 7 days";
-  if (days < 30) return "Previous 30 days";
-  return d.toLocaleDateString(undefined, { month: "long", ...(d.getFullYear() !== now.getFullYear() ? { year: "numeric" } : {}) });
+  if (days <= 0) return t("agent.sidebar.group.today");
+  if (days === 1) return t("agent.sidebar.group.yesterday");
+  if (days < 7) return t("agent.sidebar.group.prev7Days");
+  if (days < 30) return t("agent.sidebar.group.prev30Days");
+  return fmtDate(d, { month: "long", ...(d.getFullYear() !== now.getFullYear() ? { year: "numeric" } : {}) });
 }
 
 /** The words that matched, in the foreground; the rest stays quiet. */
@@ -67,6 +68,7 @@ export function ChatSidebar({ convs, profiles, active, current, overlay, embedde
   onOpenNew?(id: string): void;
   onSettings(): void;
 }) {
+  const { t, locale, fmtNumber } = useI18n();
   const [polled, setRunning] = useState<string[]>([]);
   const running = runningProp ?? polled;
   const [pins, setPins] = useState<Record<string, boolean>>({});
@@ -133,7 +135,7 @@ export function ChatSidebar({ convs, profiles, active, current, overlay, embedde
     const now = new Date();
     const out: { label: string; items: Conversation[] }[] = [];
     const top = shown.filter(pinned);
-    if (top.length) out.push({ label: "Pinned", items: top });
+    if (top.length) out.push({ label: t("agent.sidebar.group.pinned"), items: top });
     for (const c of shown) {
       if (pinned(c)) continue;
       const label = when(c.updated, now);
@@ -142,7 +144,7 @@ export function ChatSidebar({ convs, profiles, active, current, overlay, embedde
       else out.push({ label, items: [c] });
     }
     return out;
-  }, [shown, pins]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [shown, pins, locale]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const pin = async (c: Conversation) => {
     const next = !pinned(c);
@@ -151,7 +153,7 @@ export function ChatSidebar({ convs, profiles, active, current, overlay, embedde
       onRenamed(await agentApi.pin(c.id, next));
     } catch (e) {
       setPins((p) => ({ ...p, [c.id]: !next }));
-      toast.error("Couldn't pin", { description: (e as Error).message });
+      toast.error(t("agent.sidebar.pinFailed"), { description: (e as Error).message });
     }
   };
   const rename = async (c: Conversation, title: string | null) => {
@@ -160,7 +162,7 @@ export function ChatSidebar({ convs, profiles, active, current, overlay, embedde
     try {
       onRenamed(await agentApi.rename(c.id, title.trim()));
     } catch (e) {
-      toast.error("Couldn't rename", { description: (e as Error).message });
+      toast.error(t("agent.rename.failed"), { description: (e as Error).message });
     }
   };
   const pick = useCallback((id: string) => {
@@ -172,33 +174,34 @@ export function ChatSidebar({ convs, profiles, active, current, overlay, embedde
     const on = c.id === active;
     const busy = running.includes(c.id);
     const p = profileFrom({ default: "", profiles }, c.profile);
-    if (editing === c.id) return <RenameField key={c.id} title={c.title || "New chat"} onDone={(t) => rename(c, t)} />;
+    const chatTitle = c.title || t("agent.newChat");
+    if (editing === c.id) return <RenameField key={c.id} title={chatTitle} onDone={(t) => rename(c, t)} />;
     return (
       <li key={c.id} className={cn("csb-row group/row", on && "is-on", snippet && "has-snippet")} data-chat-row={c.id}>
-        <button type="button" className="csb-row-main outline-ring focus-visible:outline-2" aria-current={on ? "true" : undefined} onClick={() => pick(c.id)} onDoubleClick={() => setEditing(c.id)} title={c.title || "New chat"}>
+        <button type="button" className="csb-row-main outline-ring focus-visible:outline-2" aria-current={on ? "true" : undefined} onClick={() => pick(c.id)} onDoubleClick={() => setEditing(c.id)} title={chatTitle}>
           {people.length > 1 && <AgentAvatar profile={p} size={16} className="csb-row-face" />}
           <span className="min-w-0 flex-1">
-            <span className="block truncate" data-chat-title>{snippet ? <Marked text={c.title || "New chat"} q={q} /> : c.title || "New chat"}</span>
+            <span className="block truncate" data-chat-title>{snippet ? <Marked text={chatTitle} q={q} /> : chatTitle}</span>
             {snippet && <span className="csb-snippet">{snippet}</span>}
           </span>
-          {busy && <Loader2 className="size-3.5 shrink-0 animate-spin text-muted-foreground" aria-label="Writing a reply" />}
+          {busy && <Loader2 className="size-3.5 shrink-0 animate-spin text-muted-foreground" aria-label={t("agent.sidebar.writingReplyAria")} />}
         </button>
         <DropdownMenu onOpenChange={(o) => !o && setSure(null)}>
           <DropdownMenuTrigger asChild>
-            <button type="button" aria-label={`Options for ${c.title || "New chat"}`} className="csb-row-more outline-ring focus-visible:outline-2">
+            <button type="button" aria-label={t("agent.sidebar.chatOptionsAria", { title: chatTitle })} className="csb-row-more outline-ring focus-visible:outline-2">
               <MoreHorizontal className="size-4" />
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" side="right" className="w-48" onCloseAutoFocus={(e) => e.preventDefault()}>
             <DropdownMenuItem onSelect={() => pin(c)}>
-              {pinned(c) ? <PinOff /> : <Pin />} {pinned(c) ? "Unpin" : "Pin"}
+              {pinned(c) ? <PinOff /> : <Pin />} {pinned(c) ? t("agent.sidebar.unpin") : t("agent.sidebar.pin")}
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => setEditing(c.id)}>
-              <Pencil /> Rename
+              <Pencil /> {t("agent.sidebar.rename")}
             </DropdownMenuItem>
             {onOpenNew && (
               <DropdownMenuItem onSelect={() => onOpenNew(c.id)}>
-                <SquareArrowOutUpRight /> Open in a new tab
+                <SquareArrowOutUpRight /> {t("shell.sidebar.menu.openNewTab")}
               </DropdownMenuItem>
             )}
             <DropdownMenuSeparator />
@@ -213,7 +216,7 @@ export function ChatSidebar({ convs, profiles, active, current, overlay, embedde
                 onDelete(c.id);
               }}
             >
-              <Trash2 /> {sure === c.id ? "Delete for good?" : "Delete"}
+              <Trash2 /> {sure === c.id ? t("agent.sidebar.deleteConfirm") : t("agent.sidebar.delete")}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -227,8 +230,8 @@ export function ChatSidebar({ convs, profiles, active, current, overlay, embedde
       <input
         ref={field}
         value={q}
-        placeholder="Search chats…"
-        aria-label="Search chats"
+        placeholder={t("agent.sidebar.searchPlaceholder")}
+        aria-label={t("agent.sidebar.searchChats")}
         onChange={(e) => setQ(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Escape") {
@@ -237,7 +240,7 @@ export function ChatSidebar({ convs, profiles, active, current, overlay, embedde
           } else if (e.key === "Enter" && hits?.[0] && byId.has(hits[0].id)) pick(hits[0].id);
         }}
       />
-      <button type="button" aria-label="Stop searching" className="csb-icon" onClick={() => setSearching(false)}>
+      <button type="button" aria-label={t("agent.sidebar.stopSearchingAria")} className="csb-icon" onClick={() => setSearching(false)}>
         <X className="size-4" />
       </button>
     </div>
@@ -246,25 +249,25 @@ export function ChatSidebar({ convs, profiles, active, current, overlay, embedde
   const showPeople = people.length > 0 && !noPeople;
 
   return (
-    <aside className={cn("csb", overlay && "is-overlay", embedded && "is-embedded")} data-chat-sidebar aria-label="Chats">
+    <aside className={cn("csb", overlay && "is-overlay", embedded && "is-embedded")} data-chat-sidebar aria-label={t("agent.chats")}>
       {!embedded && <div className="csb-head">
         {searching ? (
           searchBox
         ) : (
           <>
             {/* Where the button that opened it was, so closing is the same click in the same spot. */}
-            <button type="button" aria-label="Close the sidebar" title="Close the sidebar (Ctrl+Shift+S)" className="csb-icon" onClick={onClose}>
+            <button type="button" aria-label={t("agent.sidebar.closeSidebarAria")} title={t("agent.sidebar.closeSidebarTitle", { shortcut: "Ctrl+Shift+S" })} className="csb-icon" onClick={onClose}>
               <Menu className="size-[17px]" />
             </button>
             <span className="flex-1" />
-            <button type="button" aria-label="Search chats" title="Search chats" className="csb-icon" onClick={() => setSearching(true)}>
+            <button type="button" aria-label={t("agent.sidebar.searchChats")} title={t("agent.sidebar.searchChats")} className="csb-icon" onClick={() => setSearching(true)}>
               <Search className="size-[16px]" />
             </button>
-            <button type="button" aria-label="New chat" title="New chat" className="csb-icon" onClick={() => (onNew(), overlay && onClose())}>
+            <button type="button" aria-label={t("agent.newChat")} title={t("agent.newChat")} className="csb-icon" onClick={() => (onNew(), overlay && onClose())}>
               <SquarePen className="size-[16px]" />
             </button>
             {!showPeople && (
-              <button type="button" aria-label="Agents and models" title="Agents and models" className="csb-icon" onClick={onSettings}>
+              <button type="button" aria-label={t("agent.sidebar.agentsAndModels")} title={t("agent.sidebar.agentsAndModels")} className="csb-icon" onClick={onSettings}>
                 <Settings2 className="size-[16px]" />
               </button>
             )}
@@ -277,9 +280,9 @@ export function ChatSidebar({ convs, profiles, active, current, overlay, embedde
         {hits !== null ? (
           <ul className="csb-list" data-chat-search>
             {hits.filter((h) => byId.has(h.id)).length === 0 ? (
-              <li className="csb-empty">Nothing said “{q.trim()}” yet.</li>
+              <li className="csb-empty">{t("agent.sidebar.searchEmpty", { query: q.trim() })}</li>
             ) : (
-              hits.filter((h) => byId.has(h.id)).map((h) => row(byId.get(h.id)!, h.role === "title" ? <span>Title</span> : <><span className="csb-who">{h.role === "user" ? "You" : profileFrom({ default: "", profiles }, byId.get(h.id)!.profile).name}:</span> <Marked text={h.snippet.split(" · ").pop()!} q={q} /></>))
+              hits.filter((h) => byId.has(h.id)).map((h) => row(byId.get(h.id)!, h.role === "title" ? <span>{t("agent.sidebar.hitTitle")}</span> : <><span className="csb-who">{h.role === "user" ? t("agent.sidebar.hitYou") : profileFrom({ default: "", profiles }, byId.get(h.id)!.profile).name}:</span> <Marked text={h.snippet.split(" · ").pop()!} q={q} /></>))
             )}
           </ul>
         ) : (
@@ -287,10 +290,10 @@ export function ChatSidebar({ convs, profiles, active, current, overlay, embedde
             {embedded && (
               <nav className="csb-nav">
                 <button type="button" className="csb-nav-row" onClick={() => (onNew(), overlay && onClose())}>
-                  <SquarePen className="size-[17px]" /> <span className="flex-1">New chat</span>
+                  <SquarePen className="size-[17px]" /> <span className="flex-1">{t("agent.newChat")}</span>
                 </button>
                 <button type="button" className="csb-nav-row" onClick={() => setSearching(true)}>
-                  <Search className="size-[17px]" /> <span className="flex-1">Search chats</span>
+                  <Search className="size-[17px]" /> <span className="flex-1">{t("agent.sidebar.searchChats")}</span>
                 </button>
               </nav>
             )}
@@ -298,9 +301,9 @@ export function ChatSidebar({ convs, profiles, active, current, overlay, embedde
             {showPeople && (
               <section className="csb-section">
                 <div className="csb-sec-head">
-                  <h3 className="csb-label">Agents</h3>
+                  <h3 className="csb-label">{t("shell.nav.agents")}</h3>
                   {!embedded && (
-                    <button type="button" aria-label="Agents and models" title="Agents and models" className="csb-sec-act outline-ring focus-visible:outline-2" onClick={onSettings}>
+                    <button type="button" aria-label={t("agent.sidebar.agentsAndModels")} title={t("agent.sidebar.agentsAndModels")} className="csb-sec-act outline-ring focus-visible:outline-2" onClick={onSettings}>
                       <Settings2 className="size-3.5" />
                     </button>
                   )}
@@ -308,12 +311,12 @@ export function ChatSidebar({ convs, profiles, active, current, overlay, embedde
                 <ul className="csb-list">
                   {visiblePeople.map((p) => (
                     <li key={p.id} className={cn("csb-row group/row", who === p.id && "is-on")}>
-                      <button type="button" className="csb-row-main outline-ring focus-visible:outline-2" aria-pressed={who === p.id} title={who === p.id ? "Show everyone's chats" : `Only chats with ${p.name}`} onClick={() => setWho((w) => (w === p.id ? null : p.id))}>
+                      <button type="button" className="csb-row-main outline-ring focus-visible:outline-2" aria-pressed={who === p.id} title={who === p.id ? t("agent.sidebar.showEveryoneChats") : t("agent.sidebar.onlyChatsWith", { name: p.name })} onClick={() => setWho((w) => (w === p.id ? null : p.id))}>
                         <AgentAvatar profile={p} size={19} />
                         <span className="min-w-0 flex-1 truncate">{p.name}</span>
-                        {who === p.id ? <Check className="size-3.5 shrink-0" /> : <span className="csb-count">{counts[p.id] ?? 0}</span>}
+                        {who === p.id ? <Check className="size-3.5 shrink-0" /> : <span className="csb-count">{fmtNumber(counts[p.id] ?? 0)}</span>}
                       </button>
-                      <button type="button" aria-label={`New chat with ${p.name}`} title={`New chat with ${p.name}`} disabled={!p.available} className="csb-row-more outline-ring focus-visible:outline-2" onClick={() => (onNewWith(p.id), overlay && onClose())}>
+                      <button type="button" aria-label={t("agent.sidebar.newChatWith", { name: p.name })} title={t("agent.sidebar.newChatWith", { name: p.name })} disabled={!p.available} className="csb-row-more outline-ring focus-visible:outline-2" onClick={() => (onNewWith(p.id), overlay && onClose())}>
                         <Plus className="size-4" />
                       </button>
                     </li>
@@ -321,14 +324,14 @@ export function ChatSidebar({ convs, profiles, active, current, overlay, embedde
                 </ul>
                 {quietIds.size > 0 && (
                   <button type="button" className="csb-more-people outline-ring focus-visible:outline-2" onClick={() => setShowAllPeople((v) => !v)}>
-                    {showAllPeople ? "Show fewer" : `+${quietIds.size} more`}
+                    {showAllPeople ? t("agent.sidebar.showFewer") : t("agent.sidebar.morePeople", { count: quietIds.size, n: fmtNumber(quietIds.size) })}
                   </button>
                 )}
               </section>
             )}
 
             {groups.length === 0 ? (
-              <p className="csb-empty">{who ? "No chats with them yet." : "No chats yet."}</p>
+              <p className="csb-empty">{who ? t("agent.sidebar.emptyFiltered") : t("agent.sidebar.empty")}</p>
             ) : (
               groups.map((g) => (
                 <section key={g.label} className="csb-section">
@@ -346,6 +349,7 @@ export function ChatSidebar({ convs, profiles, active, current, overlay, embedde
 }
 
 function RenameField({ title, onDone }: { title: string; onDone(t: string | null): void }) {
+  const { t } = useI18n();
   const [v, setV] = useState(title);
   const done = useRef(false);
   const finish = (t: string | null) => {
@@ -358,7 +362,7 @@ function RenameField({ title, onDone }: { title: string; onDone(t: string | null
       <input
         autoFocus
         value={v}
-        aria-label="Chat name"
+        aria-label={t("agent.chatNameAria")}
         onFocus={(e) => e.currentTarget.select()}
         onChange={(e) => setV(e.target.value)}
         onBlur={() => finish(v)}

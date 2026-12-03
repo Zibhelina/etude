@@ -2,6 +2,7 @@
 // syncs; a localStorage copy shows it without a flash on load. src/core/banner.ts checks and describes the values.
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
+import { t } from "@/lib/i18n";
 import { BANNER_PRESETS, type Banner } from "../../../src/core/banner.ts";
 
 export type { Banner };
@@ -52,8 +53,8 @@ export const BANNER_MAX_WIDTH = 1600;
 
 /** Reads an image for the banner: downscaled to 1600 px wide at most, as WebP (PNG where the browser can't write WebP). */
 export async function readBannerImage(file: File): Promise<{ blob: Blob; src: string }> {
-  if (!/^image\//.test(file.type) && !/\.(png|jpe?g|gif|webp|avif|bmp)$/i.test(file.name)) throw new Error("Choose a picture: JPG, PNG, WebP, GIF or AVIF.");
-  if (file.size > 30 * 1024 * 1024) throw new Error("That picture is over 30 MB.");
+  if (!/^image\//.test(file.type) && !/\.(png|jpe?g|gif|webp|avif|bmp)$/i.test(file.name)) throw new Error(t("settings.banner.invalidFile"));
+  if (file.size > 30 * 1024 * 1024) throw new Error(t("settings.banner.tooLarge"));
   const url = URL.createObjectURL(file);
   try {
     const im = new Image();
@@ -61,7 +62,7 @@ export async function readBannerImage(file: File): Promise<{ blob: Blob; src: st
     try {
       await im.decode();
     } catch {
-      throw new Error("This browser can't open that picture. Try a JPG or PNG.");
+      throw new Error(t("settings.banner.decodeFailed"));
     }
     const k = Math.min(1, BANNER_MAX_WIDTH / im.naturalWidth);
     const c = document.createElement("canvas");
@@ -70,7 +71,7 @@ export async function readBannerImage(file: File): Promise<{ blob: Blob; src: st
     const ctx = c.getContext("2d")!;
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(im, 0, 0, c.width, c.height);
-    const blob = await new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("Couldn't read the picture."))), "image/webp", 0.88));
+    const blob = await new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error(t("settings.banner.readFailed")))), "image/webp", 0.88));
     return { blob, src: URL.createObjectURL(blob) };
   } finally {
     URL.revokeObjectURL(url);
@@ -81,6 +82,6 @@ export async function readBannerImage(file: File): Promise<{ blob: Blob; src: st
 export async function uploadBannerImage(blob: Blob): Promise<string> {
   const ext = blob.type === "image/webp" ? "webp" : "png";
   const m = await api.uploadMedia(new File([blob], `banner.${ext}`, { type: blob.type }));
-  if (m.kind !== "image") throw new Error("That file isn't a picture.");
+  if (m.kind !== "image") throw new Error(t("settings.banner.notImage"));
   return m.file;
 }

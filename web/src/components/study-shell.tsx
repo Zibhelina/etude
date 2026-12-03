@@ -5,7 +5,9 @@ import { forwardRef, useEffect, useLayoutEffect, useRef, useState, type ReactNod
 import { ChevronDown, ChevronLeft, ChevronRight, Loader2, Plus, SendHorizontal } from "lucide-react";
 import { Markdown } from "@/components/markdown";
 import { ChatGptReauthNotice, isChatGptReauthError } from "@/components/settings-chatgpt";
-import { humanInterval, RATING_LABEL, type Rating, type StudyCard } from "@/lib/api";
+import { api, humanInterval, type Rating, type StudyCard, type TypeSummary } from "@/lib/api";
+import { t, useI18n } from "@/lib/i18n";
+import { builtinTypeName } from "@/components/type-editor/starter";
 import { cn } from "@/lib/utils";
 import type { CardFrameHandle, CardResult, DockField } from "@/components/card-frame";
 import { faceSrc, minimiFaceId, useMinimiFace } from "@/lib/minimi-face";
@@ -16,6 +18,23 @@ import sitLegR from "@/assets/minimi/sit-legR.webp";
 import sitNeutral from "@/assets/minimi/sit-up-n.webp";
 import sitRight from "@/assets/minimi/sit-up-R.webp";
 import { useHolidayArt } from "@/lib/holiday";
+
+/** Translate only unchanged built-in types; custom and edited type identifiers stay as they are. */
+export function useStudyTypeLabel() {
+  const { locale, t: translate } = useI18n();
+  const [types, setTypes] = useState<TypeSummary[]>([]);
+  useEffect(() => {
+    if (locale === "en") return;
+    let alive = true;
+    api.types().then((items) => { if (alive) setTypes(items); }).catch(() => {});
+    return () => { alive = false; };
+  }, [locale]);
+  return (id: string) => {
+    if (locale === "en") return id;
+    const type = types.find((item) => item.id === id);
+    return type && type.builtin && !type.edited ? builtinTypeName(type, translate) : id;
+  };
+}
 
 /** The face Minimi wears right now (a snapshot; components that need live updates use useMinimiFace). */
 export const minimiFace = () => faceSrc(minimiFaceId());
@@ -34,11 +53,36 @@ export function crumbPath(cardDeck: string | undefined, scopeDeck?: string): str
   return inside ? parts.slice(base.length) : parts;
 }
 
+/** Splits a translated string at a `\0` sentinel so one interpolated slot can render as React JSX. */
+export function splitSlot(text: string, node: ReactNode): ReactNode {
+  const i = text.indexOf("\0");
+  if (i === -1) return text;
+  return (
+    <>
+      {text.slice(0, i)}
+      {node}
+      {text.slice(i + 1)}
+    </>
+  );
+}
+
+const RATING_KEY: Record<Rating, string> = {
+  1: "study.rating.again",
+  2: "study.rating.hard",
+  3: "study.rating.good",
+  4: "study.rating.easy",
+};
+
+export function ratingLabel(r: Rating): string {
+  return t(RATING_KEY[r]);
+}
+
 /** "Etude Showcase › Week 1 › Recall": the studied deck as the back button, the card's subdeck path beside it. */
 export function StudyTop({ title, crumb, onBack, children }: { title: string; crumb?: string[]; onBack(): void; children?: ReactNode }) {
+  const { t } = useI18n();
   return (
     <header className="st-top">
-      <button className="st-back" onClick={onBack} title="Back to the library" aria-label={`Back: ${title}`}>
+      <button className="st-back" onClick={onBack} title={t("study.backToLibrary")} aria-label={t("study.backAria", { title })}>
         <ChevronLeft className="size-5" strokeWidth={1.8} />
         <span>{title}</span>
       </button>
@@ -137,38 +181,44 @@ export function Eyebrow({ items }: { items: { text: string; strong?: boolean; hl
   );
 }
 
-export function cardEyebrow(card: StudyCard, extra: { ahead?: boolean; practice?: boolean } = {}) {
+export function cardEyebrow(card: StudyCard, extra: { ahead?: boolean; practice?: boolean; variant?: boolean; typeLabel?: string } = {}) {
   const items: { text: string; strong?: boolean; hl?: boolean; title?: string }[] = [];
-  if (card.state === 0) items.push({ text: "New", strong: true });
-  items.push({ text: card.type });
+  if (card.state === 0) items.push({ text: t("study.eyebrow.new"), strong: true });
+  items.push({ text: extra.typeLabel ?? card.type });
   if (card.scheduler.id !== "fsrs") items.push({ text: card.scheduler.name });
-  if (card.generated) items.push({ text: "Variant", title: "Generated: the numbers change every review" });
-  if (extra.ahead) items.push({ text: "Practicing ahead" });
-  if (card.placement) items.push({ text: "Finding your level", hl: true });
-  if (card.quickCheck) items.push({ text: "Quick check", title: "Your placement suggests you know this. Right on first sight sends it weeks away." });
-  if (extra.practice) items.push({ text: "Practice, not scheduled", hl: true });
+  if (card.generated && extra.variant !== false) items.push({ text: t("study.eyebrow.variant"), title: t("study.eyebrow.variantTitle") });
+  if (extra.ahead) items.push({ text: t("study.eyebrow.practicingAhead") });
+  if (card.placement) items.push({ text: t("study.eyebrow.findingLevel"), hl: true });
+  if (card.quickCheck) items.push({ text: t("study.eyebrow.quickCheck"), title: t("study.eyebrow.quickCheckTitle") });
+  if (extra.practice) items.push({ text: t("study.eyebrow.practiceNotScheduled"), hl: true });
   return items;
 }
 
-const VERDICT: Record<string, { label: string; cls: string; mark: string }> = {
-  correct: { label: "Correct", cls: "ok", mark: "✓" },
-  partial: { label: "Partly right", cls: "mid", mark: "~" },
-  incorrect: { label: "Not quite", cls: "no", mark: "×" },
+const VERDICT: Record<string, { labelKey: string; cls: string; mark: string }> = {
+  correct: { labelKey: "study.verdict.correct", cls: "ok", mark: "✓" },
+  partial: { labelKey: "study.verdict.partial", cls: "mid", mark: "~" },
+  incorrect: { labelKey: "study.verdict.incorrect", cls: "no", mark: "×" },
 };
 
 /** The grade's verdict when it's one the shell shows (correct, partial, incorrect), else null. */
 export const shownVerdict = (v: string | null | undefined) => (v && VERDICT[v] ? v : null);
 
 /** `late`: the card's own pieces are still clearing (the morph reported some leaving), so it pops a beat later. */
-export function Verdict({ verdict, score, prefix, late }: { verdict?: string | null; score?: number | null; prefix?: string; late?: boolean }) {
+export function Verdict({ verdict, score, prefix, example, late }: { verdict?: string | null; score?: number | null; prefix?: string; example?: boolean; late?: boolean }) {
+  const { t, fmtPercent } = useI18n();
   const v = verdict ? VERDICT[verdict] : null;
   if (!v) return null;
+  const label = t(v.labelKey);
   return (
     <span className={cn("st-verdict", v.cls, late && "late")} role="status">
       <span aria-hidden>{v.mark}</span>
-      {prefix}
-      {v.label}
-      {score != null && verdict === "partial" && <span className="tabular font-medium opacity-80">{Math.round(score * 100)}%</span>}
+      {example ? t("study.watch.exampleVerdict", { verdict: label }) : (
+        <>
+          {prefix}
+          {label}
+        </>
+      )}
+      {score != null && verdict === "partial" && <span className="tabular font-medium opacity-80">{fmtPercent(score, { maximumFractionDigits: 0 })}</span>}
     </span>
   );
 }
@@ -193,11 +243,12 @@ function SittingMinimi() {
 
 /** The grader's feedback: from Minimi's mouth in Fun mode, a plain labelled message otherwise. */
 export const Feedback = forwardRef<HTMLDivElement, { text: string; fun: boolean; label?: string }>(function Feedback({ text, fun, label }, ref) {
+  const { t } = useI18n();
   return (
     <div ref={ref} className={cn("st-fb st-rise", fun && "sit")}>
       {fun && <SittingMinimi />}
       <div className="st-msg">
-        <div className={cn("st-who", fun && "st-mini")}>{fun ? "Minimi" : (label ?? "Feedback")}</div>
+        <div className={cn("st-who", fun && "st-mini")}>{fun ? "Minimi" : (label ?? t("study.feedback.label"))}</div>
         <Markdown className="prose-etude">{text}</Markdown>
       </div>
     </div>
@@ -209,9 +260,11 @@ export interface ChatMsg {
   text: string;
   typing?: boolean;
   error?: boolean;
+  rawError?: string;
 }
 
 export function Thread({ msgs, fun }: { msgs: ChatMsg[]; fun: boolean }) {
+  const { t } = useI18n();
   if (!msgs.length) return null;
   return (
     <div className="st-thread">
@@ -222,11 +275,11 @@ export function Thread({ msgs, fun }: { msgs: ChatMsg[]; fun: boolean }) {
           <div key={i} className={cn("st-rise", fun ? "st-npc" : "")}>
             {fun && <img src={faceSrc(minimiFaceId())} alt="" />}
             {fun && <div className="st-who st-mini m-0">Minimi</div>}
-            <div className={cn("st-msg", m.error && !isChatGptReauthError(m.text) && "text-danger")}>
+            <div className={cn("st-msg", m.error && !isChatGptReauthError(m.rawError ?? m.text) && "text-danger")}>
               {m.typing && !m.text ? (
-                <span className="st-dots" aria-label="Writing"><i /><i /><i /></span>
-              ) : m.error && isChatGptReauthError(m.text) ? (
-                <ChatGptReauthNotice message={m.text.replace(/^Couldn't answer:\s*/i, "")} />
+                <span className="st-dots" aria-label={t("study.chat.writing")}><i /><i /><i /></span>
+              ) : m.error && isChatGptReauthError(m.rawError ?? m.text) ? (
+                <ChatGptReauthNotice message={m.rawError ?? m.text.replace(/^Couldn't answer:\s*/i, "")} />
               ) : (
                 <Markdown className="prose-etude">{m.text}</Markdown>
               )}
@@ -249,6 +302,7 @@ export function Composer({ fun, chips, busy, onSend, onAttach, attached, onBack,
   onBack(): void;
   inputRef?: React.RefObject<HTMLInputElement | null>;
 }) {
+  const { t } = useI18n();
   const [text, setText] = useState("");
   const send = (t: string) => {
     const v = t.trim();
@@ -267,7 +321,7 @@ export function Composer({ fun, chips, busy, onSend, onAttach, attached, onBack,
       )}
       <form className="st-pill" onSubmit={(e) => { e.preventDefault(); send(text); }}>
         {onAttach && (
-          <label className="attach" title={attached ? `Attached: ${attached}` : "Attach a photo or file"}>
+          <label className="attach" title={attached ? t("study.chat.attachedTitle", { name: attached }) : t("study.chat.attachTitle")}>
             <Plus className={cn("size-5", attached && "text-primary")} strokeWidth={2} />
             <input type="file" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) onAttach(f); e.target.value = ""; }} />
           </label>
@@ -278,15 +332,15 @@ export function Composer({ fun, chips, busy, onSend, onAttach, attached, onBack,
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); onBack(); } }}
-          placeholder={fun ? "Ask Minimi about your answer…" : "Ask about your answer…"}
-          aria-label="Ask about your answer"
+          placeholder={fun ? t("study.chat.placeholderFun") : t("study.chat.placeholder")}
+          aria-label={t("study.chat.inputAria")}
           autoComplete="off"
         />
-        <button type="submit" className={cn("send", text.trim() && "go")} title="Send" aria-label="Send" disabled={busy}>
+        <button type="submit" className={cn("send", text.trim() && "go")} title={t("study.chat.send")} aria-label={t("study.chat.send")} disabled={busy}>
           <SendHorizontal className="size-4" strokeWidth={2} />
         </button>
       </form>
-      <button className="st-backrate" onClick={onBack}>Back to rating</button>
+      <button className="st-backrate" onClick={onBack}>{t("study.chat.backToRating")}</button>
     </div>
   );
 }
@@ -314,6 +368,7 @@ export function AnswerField({ field, value, onChange, onCheck, onTyping, checkin
   pinned?: string;
   inputRef: React.RefObject<HTMLInputElement | null>;
 }) {
+  const { t } = useI18n();
   const hint = field.placeholder;
   const [long, setLong] = useState(false);
   useLayoutEffect(() => {
@@ -343,8 +398,8 @@ export function AnswerField({ field, value, onChange, onCheck, onTyping, checkin
           onChange={(e) => onChange(e.target.value)}
           onFocus={() => onTyping(true)}
           onBlur={() => onTyping(false)}
-          placeholder={hint && !long ? hint : "Your answer"}
-          aria-label={field.label || hint || "Your answer"}
+          placeholder={hint && !long ? hint : t("study.answer.placeholder")}
+          aria-label={field.label || hint || t("study.answer.placeholder")}
           aria-describedby={above ? "st-answer-hint" : undefined}
           inputMode={(field.inputMode || undefined) as React.HTMLAttributes<HTMLInputElement>["inputMode"]}
           autoCapitalize={field.autocapitalize || undefined}
@@ -355,8 +410,8 @@ export function AnswerField({ field, value, onChange, onCheck, onTyping, checkin
           enterKeyHint="send"
           readOnly={checking}
         />
-        <button type="submit" disabled={checking} aria-label={checking ? "Checking" : undefined}>
-          {checking ? <Loader2 className="size-4 animate-spin" /> : "Check"}
+        <button type="submit" disabled={checking} aria-label={checking ? t("study.checkingAria") : undefined}>
+          {checking ? <Loader2 className="size-4 animate-spin" /> : t("study.check")}
         </button>
       </form>
     </div>
@@ -368,6 +423,7 @@ export function AnswerField({ field, value, onChange, onCheck, onTyping, checkin
  * header, over the card's picture, with a button that puts the keyboard away.
  */
 export function PinnedPrompt({ kicker, kickerColor, question, onHide }: { kicker: string; kickerColor: string; question: string; onHide(): void }) {
+  const { t } = useI18n();
   return (
     <div className="st-pin">
       <div className="st-pin-text">
@@ -375,7 +431,7 @@ export function PinnedPrompt({ kicker, kickerColor, question, onHide }: { kicker
         <div className="st-pin-q">{question}</div>
       </div>
       {/* Pressed, it mustn't take the focus first: the field would lose it and the screen change under the tap. */}
-      <button type="button" className="st-pin-hide" aria-label="Hide keyboard" onPointerDown={(e) => e.preventDefault()} onClick={onHide}>
+      <button type="button" className="st-pin-hide" aria-label={t("study.hideKeyboard")} onPointerDown={(e) => e.preventDefault()} onClick={onHide}>
         <ChevronDown className="size-5" />
       </button>
     </div>
@@ -383,9 +439,10 @@ export function PinnedPrompt({ kicker, kickerColor, question, onHide }: { kicker
 }
 
 export function AskTab({ fun, onClick }: { fun: boolean; onClick(): void }) {
+  const { t } = useI18n();
   return (
     <button className="st-docktab" onClick={onClick}>
-      {fun ? <><img src={faceSrc(minimiFaceId())} alt="" />Ask Minimi</> : <span className="pl-2">Ask about it</span>}
+      {fun ? <><img src={faceSrc(minimiFaceId())} alt="" />{t("study.chat.askMinimi")}</> : <span className="pl-2">{t("study.chat.askAboutIt")}</span>}
       <ChevronDown className="size-4" strokeWidth={2.2} />
     </button>
   );
@@ -393,12 +450,13 @@ export function AskTab({ fun, onClick }: { fun: boolean; onClick(): void }) {
 
 /** Rating style A: outlined keys with the real interval, a ring in the colour of the highlighted one. */
 export function Ratings({ card, selected, practice, onRate }: { card: StudyCard; selected: Rating; practice?: boolean; onRate(r: Rating): void }) {
+  const { t } = useI18n();
   return (
-    <div className="st-rt" role="group" aria-label="Rate this card">
+    <div className="st-rt" role="group" aria-label={t("study.rating.groupAria")}>
       {([1, 2, 3, 4] as Rating[]).map((r) => (
         <button key={r} className={cn("st-rb", `r${r}`, selected === r && "sel")} onClick={() => onRate(r)} aria-keyshortcuts={String(r)}>
-          <span className="nm">{RATING_LABEL[r]}</span>
-          <small>{practice ? "practice" : humanInterval(card.intervals[r])}</small>
+          <span className="nm">{ratingLabel(r)}</span>
+          <small>{practice ? t("study.rating.practice") : humanInterval(card.intervals[r])}</small>
           <kbd>{r}</kbd>
         </button>
       ))}
@@ -407,11 +465,12 @@ export function Ratings({ card, selected, practice, onRate }: { card: StudyCard;
 }
 
 export function Suggestion({ suggested, extra }: { suggested: Rating | null; extra?: ReactNode }) {
+  const { t } = useI18n();
   return (
     <div className="st-sugg">
       <span>
-        {suggested ? <>Etude suggests <b>{RATING_LABEL[suggested]}</b></> : "How did it go?"}
-        <span className="st-kbd">&nbsp;· Space picks the highlighted one</span>
+        {suggested ? splitSlot(t("study.rating.suggests", { rating: "\0" }), <b>{ratingLabel(suggested)}</b>) : t("study.rating.howDidItGo")}
+        <span className="st-kbd">&nbsp;· {t("study.rating.spaceHint")}</span>
         {extra}
       </span>
     </div>

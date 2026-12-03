@@ -11,6 +11,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { playSound } from "@/lib/sounds";
 import { cssZoom } from "@/lib/pane-zoom";
 import { cn } from "@/lib/utils";
+import { fmtDate, t as tr, useI18n } from "@/lib/i18n";
 import type { NoteLinkOptions } from "./note-link";
 import { KANBAN_CHANGED, kanbanChanged, latestBoard } from "./kanban-events";
 
@@ -43,7 +44,7 @@ export function dueInfo(due: string | null, done: boolean): { text: string; tone
   const [y, m, d] = due.split("-").map(Number);
   const day = new Date(y, m - 1, d);
   const diff = Math.round((day.getTime() - today().getTime()) / 864e5);
-  const text = diff === 0 ? "Today" : diff === 1 ? "Tomorrow" : diff === -1 ? "Yesterday" : day.toLocaleDateString(undefined, { month: "short", day: "numeric", ...(day.getFullYear() !== today().getFullYear() ? { year: "numeric" } : {}) });
+  const text = diff === 0 ? tr("notes.editor.kanban.due.today") : diff === 1 ? tr("notes.editor.kanban.due.tomorrow") : diff === -1 ? tr("notes.editor.kanban.due.yesterday") : fmtDate(day, { month: "short", day: "numeric", ...(day.getFullYear() !== today().getFullYear() ? { year: "numeric" } : {}) });
   return { text, tone: done ? "ok" : diff < 0 ? "late" : diff <= 1 ? "soon" : "" };
 }
 /** The to-dos on a card's page: how many, how many ticked. */
@@ -106,8 +107,9 @@ function matches(b: KanbanBoard, card: KanbanCard, f: KanbanFilter | null | unde
 // ---------------------------------------------------------------- the card on the board
 
 const CardFace = memo(function CardFace({ card, labels, done, ph, hidden, onOpen, stamp }: { card: KanbanCard; labels: Map<string, KanbanLabel>; done: boolean; ph?: boolean; hidden?: boolean; onOpen(): void; stamp?: boolean }) {
+  const { t } = useI18n();
   const d = dueInfo(card.due, done);
-  const t = todosOf(card.doc);
+  const todos = todosOf(card.doc);
   const ls = card.labels.map((l) => labels.get(l)).filter(Boolean) as KanbanLabel[];
   return (
     <article
@@ -115,24 +117,24 @@ const CardFace = memo(function CardFace({ card, labels, done, ph, hidden, onOpen
       data-kc={card.id}
       tabIndex={0}
       role="button"
-      aria-label={card.title || "Untitled card"}
+      aria-label={card.title || t("notes.editor.kanban.untitledCard")}
       onClick={onOpen}
     >
       {card.cover && <div className="kb-cover" style={{ ["--kc" as any]: colorVar(card.cover) }} />}
       {ls.length > 0 && (
         <div className="kb-labels">
           {ls.map((l) => (
-            <span key={l.id} className="kb-label" style={{ ["--kc" as any]: colorVar(l.color) }}>{l.name || COLOR_NAME[l.color]}</span>
+            <span key={l.id} className="kb-label" style={{ ["--kc" as any]: colorVar(l.color) }}>{l.name || t(`notes.editor.kanban.color.${l.color}`)}</span>
           ))}
         </div>
       )}
-      <div className="kb-title">{card.title || <span className="kb-untitled">Untitled card</span>}</div>
-      {(d || t.all > 0 || hasBody(card.doc) || hasStudy(card.doc)) && (
+      <div className="kb-title">{card.title || <span className="kb-untitled">{t("notes.editor.kanban.untitledCard")}</span>}</div>
+      {(d || todos.all > 0 || hasBody(card.doc) || hasStudy(card.doc)) && (
         <div className="kb-badges">
           {d && <span className={cn("kb-badge kb-due", d.tone && `is-${d.tone}`)}><CalendarDays />{d.text}</span>}
-          {t.all > 0 && <span className={cn("kb-badge", t.done === t.all && "is-ok")}><CheckSquare />{t.done}/{t.all}</span>}
-          {hasBody(card.doc) && <span className="kb-badge" title="Has notes"><AlignLeft /></span>}
-          {hasStudy(card.doc) && <span className="kb-badge" title="Study cards inside"><Layers /></span>}
+          {todos.all > 0 && <span className={cn("kb-badge", todos.done === todos.all && "is-ok")}><CheckSquare />{todos.done}/{todos.all}</span>}
+          {hasBody(card.doc) && <span className="kb-badge" title={t("notes.editor.kanban.hasNotes")}><AlignLeft /></span>}
+          {hasStudy(card.doc) && <span className="kb-badge" title={t("notes.editor.kanban.studyCardsInside")}><Layers /></span>}
         </div>
       )}
       <span className="kb-stamp" aria-hidden><Check /></span>
@@ -143,6 +145,7 @@ const CardFace = memo(function CardFace({ card, labels, done, ph, hidden, onOpen
 // ---------------------------------------------------------------- inline add
 
 function AddCard({ onAdd, onClose, autoFocus }: { onAdd(title: string): void; onClose(): void; autoFocus?: boolean }) {
+  const { t } = useI18n();
   const [v, setV] = useState("");
   const ta = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
@@ -161,7 +164,7 @@ function AddCard({ onAdd, onClose, autoFocus }: { onAdd(title: string): void; on
         ref={ta}
         value={v}
         rows={2}
-        placeholder="What needs doing?"
+        placeholder={t("notes.editor.kanban.addCardPlaceholder")}
         spellCheck={false}
         onChange={(e) => setV(e.target.value)}
         onKeyDown={(e) => {
@@ -171,8 +174,8 @@ function AddCard({ onAdd, onClose, autoFocus }: { onAdd(title: string): void; on
         onBlur={() => !v.trim() && setTimeout(onClose, 120)}
       />
       <div className="kb-addf-row">
-        <button type="button" className="kb-btn" onMouseDown={(e) => e.preventDefault()} onClick={add}>Add card</button>
-        <button type="button" className="kb-btn is-ghost" onClick={onClose}>Cancel</button>
+        <button type="button" className="kb-btn" onMouseDown={(e) => e.preventDefault()} onClick={add}>{t("notes.editor.kanban.addCard")}</button>
+        <button type="button" className="kb-btn is-ghost" onClick={onClose}>{t("notes.editor.common.cancel")}</button>
         <span className="kb-key">Enter ↵</span>
       </div>
     </div>
@@ -180,6 +183,7 @@ function AddCard({ onAdd, onClose, autoFocus }: { onAdd(title: string): void; on
 }
 
 function AddColumn({ onAdd }: { onAdd(name: string): void }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [v, setV] = useState("");
   const inp = useRef<HTMLInputElement>(null);
@@ -187,13 +191,13 @@ function AddColumn({ onAdd }: { onAdd(name: string): void }) {
   if (!open)
     return (
       <button type="button" className="kb-addcol" onClick={() => setOpen(true)}>
-        <Plus className="size-4" /> Add column
+        <Plus className="size-4" /> {t("notes.editor.kanban.addColumn")}
       </button>
     );
   const add = () => {
-    const t = v.trim();
-    if (!t) return inp.current?.focus();
-    onAdd(t);
+    const trimmed = v.trim();
+    if (!trimmed) return inp.current?.focus();
+    onAdd(trimmed);
     setV("");
     inp.current?.focus();
   };
@@ -202,7 +206,7 @@ function AddColumn({ onAdd }: { onAdd(name: string): void }) {
       <input
         ref={inp}
         value={v}
-        placeholder="Column name"
+        placeholder={t("notes.editor.kanban.columnNamePlaceholder")}
         spellCheck={false}
         onChange={(e) => setV(e.target.value)}
         onKeyDown={(e) => {
@@ -212,8 +216,8 @@ function AddColumn({ onAdd }: { onAdd(name: string): void }) {
         onBlur={() => !v.trim() && setTimeout(() => setOpen(false), 120)}
       />
       <div className="kb-addf-row">
-        <button type="button" className="kb-btn" onMouseDown={(e) => e.preventDefault()} onClick={add}>Add column</button>
-        <button type="button" className="kb-btn is-ghost" onClick={() => setOpen(false)}>Cancel</button>
+        <button type="button" className="kb-btn" onMouseDown={(e) => e.preventDefault()} onClick={add}>{t("notes.editor.kanban.addColumn")}</button>
+        <button type="button" className="kb-btn is-ghost" onClick={() => setOpen(false)}>{t("notes.editor.common.cancel")}</button>
         <span className="kb-key">Enter ↵</span>
       </div>
     </div>
@@ -223,35 +227,37 @@ function AddColumn({ onAdd }: { onAdd(name: string): void }) {
 // ---------------------------------------------------------------- a column's menu
 
 function ColumnMenu({ col, onPatch, onSort, onArchive, onRename }: { col: KanbanColumn; onPatch(p: Partial<KanbanColumn>): void; onSort(): void; onArchive(): void; onRename(): void }) {
+  const { t, fmtNumber } = useI18n();
   const [open, setOpen] = useState(false);
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button type="button" className={cn("kb-icon kb-colmenu", open && "is-open")} aria-label="Column options" onPointerDown={(e) => e.stopPropagation()}>
+        <button type="button" className={cn("kb-icon kb-colmenu", open && "is-open")} aria-label={t("notes.editor.kanban.columnOptionsAria")} onPointerDown={(e) => e.stopPropagation()}>
           <MoreHorizontal className="size-4" />
         </button>
       </PopoverTrigger>
       <PopoverContent align="end" className="kb-pop w-[268px] p-1.5">
-        <div className="kb-pop-label">Limit</div>
+        <div className="kb-pop-label">{t("notes.editor.kanban.limit")}</div>
         <div className="kb-stepper">
-          <button type="button" aria-label="Fewer" onClick={() => onPatch({ limit: col.limit && col.limit > 1 ? col.limit - 1 : null })}>−</button>
-          <span>{col.limit ? `${col.limit} card${col.limit === 1 ? "" : "s"}` : "No limit"}</span>
-          <button type="button" aria-label="More" onClick={() => onPatch({ limit: Math.min(999, (col.limit ?? 0) + 1) })}>+</button>
+          <button type="button" aria-label={t("notes.editor.kanban.fewerAria")} onClick={() => onPatch({ limit: col.limit && col.limit > 1 ? col.limit - 1 : null })}>−</button>
+          <span>{col.limit ? t("notes.editor.kanban.limitCards", { count: col.limit, n: fmtNumber(col.limit) }) : t("notes.editor.kanban.noLimit")}</span>
+          <button type="button" aria-label={t("notes.editor.kanban.moreAria")} onClick={() => onPatch({ limit: Math.min(999, (col.limit ?? 0) + 1) })}>+</button>
         </div>
-        <div className="kb-pop-label">Colour</div>
+        <div className="kb-pop-label">{t("notes.editor.kanban.colour")}</div>
         <div className="kb-swatches">
-          {KANBAN_COLORS.map((c) => (
-            <button key={c} type="button" aria-label={COLOR_NAME[c]} title={COLOR_NAME[c]} className={cn("kb-swatch", col.color === c && "is-on")} style={{ ["--kc" as any]: colorVar(c) }} onClick={() => onPatch({ color: c })} />
-          ))}
+          {KANBAN_COLORS.map((c) => {
+            const label = t(`notes.editor.kanban.color.${c}`);
+            return <button key={c} type="button" aria-label={label} title={label} className={cn("kb-swatch", col.color === c && "is-on")} style={{ ["--kc" as any]: colorVar(c) }} onClick={() => onPatch({ color: c })} />;
+          })}
         </div>
         <div className="kb-pop-sep" />
         <button type="button" className="kb-pop-item" onClick={() => onPatch({ done: !col.done })}>
-          <Check className="size-4" /> <span className="flex-1">Cards here are done</span>
+          <Check className="size-4" /> <span className="flex-1">{t("notes.editor.kanban.cardsHereDone")}</span>
           <span className={cn("kb-toggle", col.done && "is-on")} />
         </button>
-        <button type="button" className="kb-pop-item" onClick={() => (setOpen(false), onRename())}>Rename <span className="kb-key ml-auto">double-click</span></button>
-        <button type="button" className="kb-pop-item" onClick={() => (setOpen(false), onSort())}>Sort by due date</button>
-        <button type="button" className="kb-pop-item is-danger" onClick={() => (setOpen(false), onArchive())}><Archive className="size-4" /> Archive column</button>
+        <button type="button" className="kb-pop-item" onClick={() => (setOpen(false), onRename())}>{t("notes.editor.kanban.rename")} <span className="kb-key ml-auto">{t("notes.editor.kanban.doubleClickHint")}</span></button>
+        <button type="button" className="kb-pop-item" onClick={() => (setOpen(false), onSort())}>{t("notes.editor.kanban.sortByDueDate")}</button>
+        <button type="button" className="kb-pop-item is-danger" onClick={() => (setOpen(false), onArchive())}><Archive className="size-4" /> {t("notes.editor.kanban.archiveColumn")}</button>
       </PopoverContent>
     </Popover>
   );
@@ -279,6 +285,7 @@ export interface KanbanViewProps {
 type Drag = { kind: "card" | "col"; id: string; from: string | null; to: string | null; index: number; done: boolean };
 
 export function KanbanView({ boardId, boardTitle, board, onChange, links, compact, filter, startAdding, readOnly, renderEditor }: KanbanViewProps) {
+  const { t, fmtNumber } = useI18n();
   const root = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
@@ -592,7 +599,7 @@ export function KanbanView({ boardId, boardTitle, board, onChange, links, compac
     if (!col) return;
     const prev = board;
     commit({ ...board, columns: board.columns.filter((c) => c.id !== id), archived: [...col.cards, ...board.archived] });
-    toast(`Archived “${col.name || "Untitled"}” with its ${col.cards.length} card${col.cards.length === 1 ? "" : "s"}`, { action: { label: "Undo", onClick: () => change.current(prev) } });
+    toast(t("notes.editor.kanban.archivedColumnToast", { name: col.name || t("notes.editor.common.untitled"), count: col.cards.length, n: fmtNumber(col.cards.length) }), { action: { label: t("notes.editor.common.undo"), onClick: () => change.current(prev) } });
   };
   const sortColumn = (id: string) => {
     snapshot();
@@ -691,10 +698,10 @@ export function KanbanView({ boardId, boardTitle, board, onChange, links, compac
                     }}
                   />
                 ) : (
-                  <span className="kb-colname">{col.name || "Untitled"}</span>
+                  <span className="kb-colname">{col.name || t("notes.editor.common.untitled")}</span>
                 )}
-                <span className={cn("kb-count", col.limit && n > col.limit && "is-over")} title={col.limit ? `Limit ${col.limit}` : undefined}>{col.limit ? `${n}/${col.limit}` : n}</span>
-                {col.done && <span className="kb-donemark" title="Cards here count as done"><Check /></span>}
+                <span className={cn("kb-count", col.limit && n > col.limit && "is-over")} title={col.limit ? t("notes.editor.kanban.limitTitle", { n: fmtNumber(col.limit) }) : undefined}>{col.limit ? `${n}/${col.limit}` : n}</span>
+                {col.done && <span className="kb-donemark" title={t("notes.editor.kanban.doneColumnTitle")}><Check /></span>}
                 <span className="flex-1" />
                 {!readOnly && <ColumnMenu col={col} onPatch={(p) => patchCol(col.id, p)} onSort={() => sortColumn(col.id)} onArchive={() => archiveColumn(col.id)} onRename={() => setRenaming(col.id)} />}
               </header>
@@ -709,7 +716,7 @@ export function KanbanView({ boardId, boardTitle, board, onChange, links, compac
                 <AddCard onAdd={(t) => addCard(col.id, t)} onClose={() => setAdding((a) => (a === col.id ? null : a))} />
               ) : (
                 <button type="button" className="kb-add" onClick={() => setAdding(col.id)}>
-                  <Plus className="size-4" /> Add card
+                  <Plus className="size-4" /> {t("notes.editor.kanban.addCard")}
                 </button>
               ))}
             </section>
@@ -743,6 +750,7 @@ export function KanbanView({ boardId, boardTitle, board, onChange, links, compac
 // ---------------------------------------------------------------- the card, open
 
 function LabelPicker({ board, card, onBoard, readOnly }: { board: KanbanBoard; card: KanbanCard; onBoard(b: KanbanBoard): void; readOnly?: boolean }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [col, setCol] = useState<KanbanColor>(KANBAN_COLORS[(board.labels.length + 1) % KANBAN_COLORS.length]);
@@ -769,39 +777,40 @@ function LabelPicker({ board, card, onBoard, readOnly }: { board: KanbanBoard; c
     <div className="kb-lrow">
       {board.labels.map((l) => (
         <button key={l.id} type="button" disabled={readOnly} className={cn("kb-chip", card.labels.includes(l.id) && "is-on")} style={{ ["--kc" as any]: colorVar(l.color) }} onClick={() => toggle(l.id)}>
-          {l.name || COLOR_NAME[l.color]}
+          {l.name || t(`notes.editor.kanban.color.${l.color}`)}
         </button>
       ))}
       {!readOnly && <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
-          <button type="button" className="kb-chip is-add" aria-label="Labels"><Plus className="size-3.5" />{board.labels.length ? "" : " Label"}</button>
+          <button type="button" className="kb-chip is-add" aria-label={t("notes.editor.kanban.labels")}><Plus className="size-3.5" />{board.labels.length ? null : <> {t("notes.editor.kanban.label")}</>}</button>
         </PopoverTrigger>
         <PopoverContent align="start" className="kb-pop w-64 p-2">
-          <div className="kb-pop-label">New label</div>
+          <div className="kb-pop-label">{t("notes.editor.kanban.newLabel")}</div>
           <input
             className="kb-pop-input"
             value={name}
-            placeholder="Name, then Enter"
+            placeholder={t("notes.editor.kanban.labelNamePlaceholder")}
             spellCheck={false}
             autoFocus
             onChange={(e) => setName(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), create())}
           />
           <div className="kb-swatches mt-2">
-            {KANBAN_COLORS.map((c) => (
-              <button key={c} type="button" aria-label={COLOR_NAME[c]} title={COLOR_NAME[c]} className={cn("kb-swatch", col === c && "is-on")} style={{ ["--kc" as any]: colorVar(c) }} onClick={() => setCol(c)} />
-            ))}
+            {KANBAN_COLORS.map((c) => {
+              const label = t(`notes.editor.kanban.color.${c}`);
+              return <button key={c} type="button" aria-label={label} title={label} className={cn("kb-swatch", col === c && "is-on")} style={{ ["--kc" as any]: colorVar(c) }} onClick={() => setCol(c)} />;
+            })}
           </div>
-          <button type="button" className="kb-btn mt-2 w-full justify-center" disabled={!name.trim()} onClick={create}>Add label</button>
+          <button type="button" className="kb-btn mt-2 w-full justify-center" disabled={!name.trim()} onClick={create}>{t("notes.editor.kanban.addLabel")}</button>
           {board.labels.length > 0 && (
             <>
               <div className="kb-pop-sep" />
-              <div className="kb-pop-label">On this board</div>
+              <div className="kb-pop-label">{t("notes.editor.kanban.onThisBoard")}</div>
               {board.labels.map((l) => (
                 <div key={l.id} className="kb-pop-item is-static">
                   <span className="kb-swatch is-small" style={{ ["--kc" as any]: colorVar(l.color) }} />
-                  <span className="flex-1 truncate">{l.name || COLOR_NAME[l.color]}</span>
-                  <button type="button" className="kb-icon" aria-label={`Delete ${l.name}`} title="Delete the label from the board" onClick={() => remove(l.id)}><X className="size-3.5" /></button>
+                  <span className="flex-1 truncate">{l.name || t(`notes.editor.kanban.color.${l.color}`)}</span>
+                  <button type="button" className="kb-icon" aria-label={t("notes.editor.kanban.deleteLabelAria", { name: l.name })} title={t("notes.editor.kanban.deleteLabelTitle")} onClick={() => remove(l.id)}><X className="size-3.5" /></button>
                 </div>
               ))}
             </>
@@ -813,6 +822,7 @@ function LabelPicker({ board, card, onBoard, readOnly }: { board: KanbanBoard; c
 }
 
 function CardSheet({ board, boardId, boardTitle, cardId, links, readOnly, renderEditor, onChange, onClose }: { board: KanbanBoard; boardId: string; boardTitle: string; cardId: string; links: NoteLinkOptions; readOnly?: boolean; renderEditor?(props: CardEditorProps): ReactNode; onChange(b: KanbanBoard): void; onClose(): void }) {
+  const { t, fmtNumber } = useI18n();
   const card = board.cards[cardId];
   const col = colOfCard(board, cardId);
   const [title, setTitle] = useState(card.title);
@@ -859,7 +869,7 @@ function CardSheet({ board, boardId, boardTitle, cardId, links, readOnly, render
   const closeRef = useRef(close);
   closeRef.current = close;
   const d = dueInfo(card.due, !!col?.done);
-  const t = todosOf(card.doc);
+  const todos = todosOf(card.doc);
   const moveTo = (id: string) => {
     if (readOnly) return;
     const b = boardRef.current;
@@ -878,13 +888,23 @@ function CardSheet({ board, boardId, boardTitle, cardId, links, readOnly, render
     b.archived = [cardId, ...b.archived.filter((k) => k !== cardId)];
     change.current(b);
     onClose();
-    toast("Card archived", { action: { label: "Undo", onClick: () => change.current(prev) } });
+    toast(t("notes.editor.kanban.cardArchivedToast"), { action: { label: t("notes.editor.common.undo"), onClick: () => change.current(prev) } });
   };
   const page = useMemo(() => ({ id: boardId, title: boardTitle }), [boardId, boardTitle]);
   const onDoc = useCallback((doc: NoteDoc) => patch({ doc }), [patch]);
+  const colSelect = (
+    <select key="col" disabled={readOnly} value={col?.id ?? ""} onChange={(e) => moveTo(e.target.value)} aria-label={t("notes.editor.kanban.columnAria")}>
+      {!col && <option value="">{t("notes.editor.kanban.archiveOption")}</option>}
+      {board.columns.map((c) => (
+        <option key={c.id} value={c.id}>{c.name || t("notes.editor.common.untitled")}</option>
+      ))}
+    </select>
+  );
+  const boardSpan = <span key="board" className="truncate">{boardTitle || t("notes.editor.kanban.untitledBoard")}</span>;
+  const locationParts = t("notes.editor.kanban.sheetLocation", { column: "\0COL\0", board: "\0BOARD\0" }).split(/(\0COL\0|\0BOARD\0)/);
   return createPortal(
     <div className="kb-scrim" onPointerDown={(e) => e.target === e.currentTarget && close()}>
-      <div className="kb-sheet" role="dialog" aria-label={card.title || "Card"}>
+      <div className="kb-sheet" role="dialog" aria-label={card.title || t("notes.editor.kanban.cardAria")}>
         {card.cover && <div className="kb-sheet-cover" style={{ ["--kc" as any]: colorVar(card.cover) }} />}
         <div className="kb-sheet-head">
           <textarea
@@ -893,46 +913,40 @@ function CardSheet({ board, boardId, boardTitle, cardId, links, readOnly, render
             readOnly={readOnly}
             value={title}
             rows={1}
-            placeholder="Card title"
+            placeholder={t("notes.editor.kanban.cardTitlePlaceholder")}
             spellCheck={false}
             onChange={(e) => !readOnly && setTitle(e.target.value)}
             onBlur={saveTitle}
             onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), saveTitle(), (e.currentTarget as HTMLTextAreaElement).blur())}
           />
-          <button type="button" className="kb-icon" aria-label="Close (Esc)" title="Close (Esc)" onClick={close}><X className="size-4" /></button>
+          <button type="button" className="kb-icon" aria-label={t("notes.editor.common.closeEsc", { key: "Esc" })} title={t("notes.editor.common.closeEsc", { key: "Esc" })} onClick={close}><X className="size-4" /></button>
         </div>
         <div className="kb-sheet-sub">
-          in
-          <select disabled={readOnly} value={col?.id ?? ""} onChange={(e) => moveTo(e.target.value)} aria-label="Column">
-            {!col && <option value="">Archive</option>}
-            {board.columns.map((c) => (
-              <option key={c.id} value={c.id}>{c.name || "Untitled"}</option>
-            ))}
-          </select>
-          on <span className="truncate">{boardTitle || "Untitled board"}</span>
+          {locationParts.map((part, i) => (part === "\0COL\0" ? colSelect : part === "\0BOARD\0" ? boardSpan : part ? <span key={i}>{part}</span> : null))}
         </div>
         <div className="kb-sheet-body">
           <div className="kb-props">
-            <span className="kb-prop">Labels</span>
+            <span className="kb-prop">{t("notes.editor.kanban.labels")}</span>
             <LabelPicker board={board} card={card} readOnly={readOnly} onBoard={(b) => change.current(b)} />
-            <span className="kb-prop">Due</span>
+            <span className="kb-prop">{t("notes.editor.kanban.dueLabel")}</span>
             <div className="kb-due-row">
-              <input type="date" disabled={readOnly} value={card.due ?? ""} onChange={(e) => patch({ due: e.target.value || null })} aria-label="Due date" />
-              {d && (d.tone || col?.done) && <span className={cn("kb-badge kb-due", d.tone && `is-${d.tone}`)}>{col?.done ? "Done" : d.tone === "late" ? "Late" : d.text}</span>}
-              {!readOnly && card.due && <button type="button" className="kb-link" onClick={() => patch({ due: null })}>Clear</button>}
+              <input type="date" disabled={readOnly} value={card.due ?? ""} onChange={(e) => patch({ due: e.target.value || null })} aria-label={t("notes.editor.kanban.dueDateAria")} />
+              {d && (d.tone || col?.done) && <span className={cn("kb-badge kb-due", d.tone && `is-${d.tone}`)}>{col?.done ? t("notes.editor.kanban.doneStatus") : d.tone === "late" ? t("notes.editor.kanban.lateStatus") : d.text}</span>}
+              {!readOnly && card.due && <button type="button" className="kb-link" onClick={() => patch({ due: null })}>{t("notes.editor.common.clear")}</button>}
             </div>
-            <span className="kb-prop">Cover</span>
+            <span className="kb-prop">{t("notes.editor.kanban.coverLabel")}</span>
             <div className="kb-swatches">
-              <button type="button" disabled={readOnly} aria-label="No cover" title="None" className={cn("kb-swatch is-none", !card.cover && "is-on")} onClick={() => patch({ cover: null })} />
-              {KANBAN_COLORS.map((c) => (
-                <button key={c} type="button" disabled={readOnly} aria-label={COLOR_NAME[c]} title={COLOR_NAME[c]} className={cn("kb-swatch", card.cover === c && "is-on")} style={{ ["--kc" as any]: colorVar(c) }} onClick={() => patch({ cover: c })} />
-              ))}
+              <button type="button" disabled={readOnly} aria-label={t("notes.editor.kanban.noCoverAria")} title={t("notes.editor.kanban.noneTitle")} className={cn("kb-swatch is-none", !card.cover && "is-on")} onClick={() => patch({ cover: null })} />
+              {KANBAN_COLORS.map((c) => {
+                const label = t(`notes.editor.kanban.color.${c}`);
+                return <button key={c} type="button" disabled={readOnly} aria-label={label} title={label} className={cn("kb-swatch", card.cover === c && "is-on")} style={{ ["--kc" as any]: colorVar(c) }} onClick={() => patch({ cover: c })} />;
+              })}
             </div>
           </div>
-          {t.all > 0 && (
-            <div className="kb-progress" aria-label={`${t.done} of ${t.all} to-dos done`}>
-              <span className={cn("kb-progress-n", t.done === t.all && "is-ok")}>{t.done}/{t.all}</span>
-              <span className="kb-progress-bar"><i style={{ width: `${(t.done / t.all) * 100}%` }} /></span>
+          {todos.all > 0 && (
+            <div className="kb-progress" aria-label={t("notes.editor.kanban.todosProgressAria", { count: todos.all, done: fmtNumber(todos.done), total: fmtNumber(todos.all) })}>
+              <span className={cn("kb-progress-n", todos.done === todos.all && "is-ok")}>{todos.done}/{todos.all}</span>
+              <span className="kb-progress-bar"><i style={{ width: `${(todos.done / todos.all) * 100}%` }} /></span>
             </div>
           )}
           <div className="kb-sheet-page note-body">
@@ -940,9 +954,9 @@ function CardSheet({ board, boardId, boardTitle, cardId, links, readOnly, render
           </div>
         </div>
         <div className="kb-sheet-foot">
-          {!readOnly && <button type="button" className="kb-btn is-ghost" onClick={archive}><Archive className="size-4" /> Archive</button>}
+          {!readOnly && <button type="button" className="kb-btn is-ghost" onClick={archive}><Archive className="size-4" /> {t("notes.editor.kanban.archive")}</button>}
           <span className="flex-1" />
-          <span className="kb-key">To-dos ([] or /to-do) show as n/m on the card · Esc to close</span>
+          <span className="kb-key">{t("notes.editor.kanban.sheetFootHint", { bracket: "[]", slash: "/to-do", key: "Esc" })}</span>
         </div>
       </div>
     </div>,
@@ -952,7 +966,8 @@ function CardSheet({ board, boardId, boardTitle, cardId, links, readOnly, render
 
 /** Archived cards, to bring back (the board's ⋯ menu). */
 export function ArchivedList({ board, onChange }: { board: KanbanBoard; onChange(b: KanbanBoard): void }) {
-  if (!board.archived.length) return <div className="px-2 py-3 text-[13px] text-muted-foreground">Nothing archived.</div>;
+  const { t } = useI18n();
+  if (!board.archived.length) return <div className="px-2 py-3 text-[13px] text-muted-foreground">{t("notes.editor.kanban.nothingArchived")}</div>;
   return (
     <div className="kb-archived">
       {board.archived.map((k) => {
@@ -960,7 +975,7 @@ export function ArchivedList({ board, onChange }: { board: KanbanBoard; onChange
         if (!c) return null;
         return (
           <div key={k} className="kb-pop-item is-static">
-            <span className="flex-1 truncate">{c.title || "Untitled card"}</span>
+            <span className="flex-1 truncate">{c.title || t("notes.editor.kanban.untitledCard")}</span>
             <button
               type="button"
               className="kb-link"
@@ -972,7 +987,7 @@ export function ArchivedList({ board, onChange }: { board: KanbanBoard; onChange
                 onChange(b);
               }}
             >
-              Restore
+              {t("notes.editor.kanban.restore")}
             </button>
           </div>
         );

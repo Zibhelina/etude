@@ -29,7 +29,7 @@ export const AGE_CELL: InfoCell = {
   value: <span data-age-rating>13+</span>,
 };
 
-export function DetailLayout({ onBack, head, gallery, actions, info, menu, notice, children }: { onBack(): void; head: React.ReactNode; gallery: React.ReactNode; actions: React.ReactNode; info: InfoCell[]; menu?: React.ReactNode; notice?: React.ReactNode; children: React.ReactNode }) {
+export function DetailLayout({ onBack, icon, head, gallery, actions, info, menu, notice, children }: { onBack(): void; icon?: React.ReactNode; head: React.ReactNode; gallery: React.ReactNode; actions: React.ReactNode; info: InfoCell[]; menu?: React.ReactNode; notice?: React.ReactNode; children: React.ReactNode }) {
   useI18n();
   const rootRef = useRef<HTMLDivElement>(null);
   // Ensure entering any detail page starts at the top in both window scroll and split-pane scroll containers.
@@ -48,9 +48,12 @@ export function DetailLayout({ onBack, head, gallery, actions, info, menu, notic
         {menu}
       </div>
       {notice}
-      <div className="mk-detail-hero">
-        <header className="mk-head">{head}</header>
-        <div className="mk-act">{actions}</div>
+      <div className={icon ? "mk-detail-hero with-icon" : "mk-detail-hero"}>
+        {icon && <div className="mk-detail-icon">{icon}</div>}
+        <div className="mk-detail-meta">
+          <header className="mk-head">{head}</header>
+          <div className="mk-act">{actions}</div>
+        </div>
       </div>
       {info.length > 0 && (
         <dl className="mk-info" data-market-info>

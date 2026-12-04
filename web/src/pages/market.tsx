@@ -2,8 +2,8 @@
 // Discover is a featured entry and one shelf per kind; each entry opens its own page (?entry=kind/id).
 // Themes can be tried on: the whole app repaints until you keep it or take it off. Publish opens a pull
 // request with the user's GitHub CLI.
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Blocks, Check, ChevronRight, Download, ExternalLink, Eye, GitPullRequest, GraduationCap, Layers, Loader2, Palette, Puzzle, RefreshCw, Search, Upload, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Blocks, Check, ChevronLeft, ChevronRight, CloudDownload, Download, ExternalLink, Eye, GitPullRequest, GraduationCap, Hourglass, Layers, Loader2, Palette, Puzzle, RefreshCw, Search, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,17 +21,17 @@ import { EtudeImg } from "@/lib/local-url";
 import { MarketGallery } from "@/components/market-gallery";
 import { AGE_CELL, DetailLayout, EntryMenu, HiddenNotice, niceDate, paragraphs, withSlot, type InfoCell } from "@/components/market-detail";
 import { sameAuthor } from "../../../src/core/util.ts";
-import { Comments, socialCells, TileCounts, useEntryStats, Votes } from "@/components/market-social";
-import { useMarketStats, type EntryCounts } from "@/lib/market-social";
+import { Comments, socialCells, useEntryStats, Votes } from "@/components/market-social";
+import { useMarketStats } from "@/lib/market-social";
 import { HArrows, nearestIndex, useHScroll } from "@/lib/hscroll";
 import { applyTheme, currentTheme, setPreviewing, type Theme } from "@/lib/theme";
 import { navigate, useLocation } from "@/lib/router";
 import { cn } from "@/lib/utils";
 import { serverless } from "@/lib/native";
-import { LibraryView, PaidDetail, PaidTile, SellingView, usePaidIndex } from "@/components/market-paid";
+import { LibraryView, PaidDetail, SellingView, usePaidIndex } from "@/components/market-paid";
 import { money, type PaidEntry } from "@/lib/account";
 import { canShowPurchases, isNativeApp } from "@/lib/platform";
-import { SoonDetail, SoonTile } from "@/components/market-soon";
+import { SoonDetail } from "@/components/market-soon";
 import { track } from "@/lib/telemetry";
 import { notifyPluginsChanged } from "@/lib/plugins";
 import { isOfficial, OfficialSeal } from "@/components/market-official";
@@ -48,7 +48,7 @@ const kindLabel = (k: MarketKind) => t(KIND_KEY[k]);
 const graderWord = (g: string) => (GRADER_KEY[g] ? t(GRADER_KEY[g]) : g);
 const kb = (b: number) => (b < 1e6 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${fmtFixed(b / 1e6, 1)} MB`);
 /** The shelves' order: these first, the rest after, what you already have last. */
-const FEATURED = ["piano-hero", "kanji-mage", "countries-of-the-world", "chess", "typing-test", "anatomy-3d", "flippy-bit", "periodic-table", "piano", "logic-puzzles", "geometry-puzzles", "etude-showcase", "morse-code-letters"];
+const FEATURED = ["anatomy-3d", "piano-hero", "kanji-mage", "countries-of-the-world", "chess", "typing-test", "flippy-bit", "periodic-table", "piano", "logic-puzzles", "geometry-puzzles", "etude-showcase", "morse-code-letters"];
 const official = (author: string) => isOfficial(author);
 
 type Filter = "all" | MarketKind;
@@ -64,19 +64,29 @@ const s_ = (e: MarketEntry) => e.summary as any;
 const parts = (decks: string[] = []) => decks.filter((d) => d.includes("::")).map((d) => d.split("::").pop()!);
 const words = (q: string) => q.toLowerCase().split(/\s+/).filter(Boolean);
 const matches = (e: { name: string; description: string; author: string; tags: string[]; tagline?: string }, w: string[]) => w.every((x) => [e.name, e.tagline ?? "", e.description, e.author, ...e.tags].join(" ").toLowerCase().includes(x));
-function firstSentence(d: string, max = 120) {
+function firstSentence(d: string, max = 96) {
   let s = (d || "").split(/(?<=[.!?])\s/)[0] ?? "";
   if (s.length > max) s = s.slice(0, max - 3).replace(/\s\S*$/, "") + "…";
   return s;
 }
-function pitch(d: string) {
-  const ss = (d || "").split(/(?<=[.!?])\s+/);
-  let out = "";
-  for (const s of ss) {
-    if (out && (out + " " + s).length > 200) break;
-    out += (out ? " " : "") + s;
+function itemMeta(it: AnyItem): string {
+  if (isSoon(it)) {
+    return it.e.facts.slice(0, 2).map((f) => `${f.value} ${f.label.toLowerCase()}`).join(" · ") || t("market.shelf.comingSoonTitle");
   }
-  return out;
+  if (it.paid) {
+    const n = it.e.summary?.items ?? 0;
+    const by = isOfficial(it.e.author, it.e.soldBy) ? "Etude" : it.e.author;
+    return `${t("market.count.cards", { count: n, n: fmtNumber(n) })} · ${by}`;
+  }
+  return metaLine(it.e);
+}
+function openInstalledEntry(e: MarketEntry) {
+  const s = s_(e);
+  if (e.kind === "deck") navigate(`/deck?name=${encodeURIComponent(s.decks[0])}`);
+  else if (e.kind === "course") navigate(`/course?id=${encodeURIComponent(e.installedIds[0] ?? e.id)}`);
+  else if (e.kind === "plugin") navigate("/settings#plugins");
+  else if (e.kind === "theme") navigate("/settings#appearance");
+  else navigate(`/types/${encodeURIComponent(s.types[0].id)}`);
 }
 function featRank(key: string, installed: boolean, kind: MarketKind) {
   const i = FEATURED.indexOf(key.split("/").pop()!);
@@ -105,7 +115,7 @@ function By({ author }: { author: string }) {
 }
 
 export function MarketPage() {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   // Usage count (only when the person turned usage stats on).
   useEffect(() => track("market.open"), []);
   const { params } = useLocation();
@@ -120,6 +130,7 @@ export function MarketPage() {
   const [query, setQuery] = useState("");
   const [publishing, setPublishing] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async (refresh = false) => {
@@ -236,13 +247,15 @@ export function MarketPage() {
   }, [items, soon]);
   const sorted = <T extends AnyItem>(list: T[]) => [...list].sort((a, b) => featRank(a.key, !!a.e.installed, kindOf(a)) - featRank(b.key, !!b.e.installed, kindOf(b)));
   const shown = useMemo(() => sorted([...items, ...soon].filter((it) => (filter === "all" || kindOf(it) === filter) && matches(it.e, words(query)))), [items, soon, filter, query]);
-  // Featured: the paid decks on sale first, then the free picks in FEATURED order (installed or not), then the most
+  // Featured: paid decks (Human Anatomy 3D, etc.) always lead, then the free picks in FEATURED order, then the most
   // liked of the rest, up to eight. Only entries with a cover, so every card has a picture.
   const featured = useMemo(() => {
-    const buyable = canShowPurchases() ? sorted(items.filter((it) => it.paid && !it.e.owned && it.e.cover)) : [];
+    const paidFeatured = canShowPurchases()
+      ? sorted(items.filter((it) => it.paid && it.e.cover)).sort((a, b) => Number(a.paid && a.e.owned) - Number(b.paid && b.e.owned))
+      : [];
     const picks = items.filter((it) => !it.paid && it.e.cover && FEATURED.includes(it.e.id)).sort((a, b) => FEATURED.indexOf(a.e.id) - FEATURED.indexOf(b.e.id));
     const liked = items.filter((it) => !it.paid && it.e.cover && !FEATURED.includes(it.e.id) && (stats[it.key]?.likes ?? 0) > 0).sort((a, b) => (stats[b.key]?.likes ?? 0) - (stats[a.key]?.likes ?? 0));
-    return [...buyable, ...picks, ...liked].slice(0, 8);
+    return [...paidFeatured, ...picks, ...liked].slice(0, 8);
   }, [items, stats]);
 
   const setTab = (next: Tab) => navigate(next === "browse" ? "/market" : `/market?tab=${next}`, { replace: true });
@@ -250,6 +263,40 @@ export function MarketPage() {
   const tabLabel: Record<Tab, string> = { browse: t("market.tab.discover"), library: t("market.tab.yours"), selling: t("market.tab.selling") };
   const yoursCount = (data?.entries ?? []).filter((e) => e.installed && e.kind !== "theme").length + paid.entries.filter((e) => e.owned).length;
   const detail = !!want && (openFree || openPaid || openSoon);
+
+  const filterKinds = useMemo<Filter[]>(() => {
+    const base: Filter[] = isNativeApp() ? ["all", "deck", "course", "type", "theme"] : ["all", "deck", "course", "plugin", "type", "theme"];
+    return data ? base.filter((k) => k === "all" || counts[k] > 0 || filter === k) : base.filter((k) => k === "all" || k !== "course");
+  }, [counts, data, filter]);
+
+  const handleQuickAction = useCallback(async (it: AnyItem) => {
+    if (isSoon(it)) return void open(it);
+    if (it.paid) {
+      if (it.e.installed === "installed") return void navigate("/");
+      return void open(it);
+    }
+    const f = it.e;
+    if (f.kind === "theme") {
+      if (f.installed === "installed") openInstalledEntry(f);
+      else tryOn(f);
+      return;
+    }
+    if (f.installed === "installed") return void openInstalledEntry(f);
+    setBusyKey(it.key);
+    try {
+      const r = await api.marketInstall(f.id, f.kind);
+      if (f.kind === "plugin") notifyPluginsChanged();
+      toast.success(r.result === "updated" ? t("market.toast.updatedEntry", { name: f.name }) : t("market.toast.installedEntry", { name: f.name }), {
+        description: f.kind === "deck" || f.kind === "course" ? t("market.toast.inLibrary") : undefined,
+      });
+      void load(true);
+      void reloadStats();
+    } catch (err) {
+      toast.error(t("market.toast.installFailed"), { description: (err as Error).message });
+    } finally {
+      setBusyKey(null);
+    }
+  }, [load, reloadStats, t]);
 
   // "/" searches; Esc takes a theme off, then leaves an entry's page.
   useEffect(() => {
@@ -312,34 +359,48 @@ export function MarketPage() {
       <>
         <header className="mk-head-bar">
           <div className="min-w-0 flex-1">
-            <h1 className="mk-serif">Market</h1>
-            <p className="mt-2 max-w-[560px] text-[14.5px] leading-snug text-muted-foreground">
-              {canShowPurchases()
-                ? isNativeApp()
-                  ? t("market.header.descPaidNative")
-                  : t("market.header.descPaidWeb")
-                : isNativeApp()
-                  ? t("market.header.descFreeNative")
-                  : t("market.header.descFreeWeb")}{" "}
-              {data && <a className="whitespace-nowrap underline decoration-muted-foreground/40 underline-offset-2 transition-colors hover:text-foreground" href={`https://github.com/${data.repo}`} target="_blank" rel="noreferrer">{t("market.header.browseOnGithub")}</a>}
-            </p>
+            {tab !== "browse" && (
+              <button type="button" className="mk-ghost-btn mk-back-top" onClick={() => setTab("browse")}>
+                <ChevronLeft className="size-4" />
+                Market
+              </button>
+            )}
+            <h1 className="mk-serif">{tab === "browse" ? "Market" : tabLabel[tab]}</h1>
           </div>
-          <button type="button" className="et-glass-btn size-10 shrink-0 disabled:opacity-45" aria-label={t("market.action.refresh")} onClick={() => load(true)} disabled={refreshing}>
-            <RefreshCw className={cn("size-4", refreshing && "animate-spin")} />
-          </button>
-          {/* Publishing opens a pull request with the GitHub CLI on the desktop. */}
-          {tab === "browse" && !serverless() && (
-            <Button variant="outline" className="h-10 gap-1.5 px-4 max-md:w-10 max-md:px-0" onClick={() => setPublishing(true)} aria-label={t("market.action.publish")}>
-              <Upload className="size-4" /> <span className="max-md:hidden">{t("market.action.publish")}</span>
-            </Button>
-          )}
+          <div className="mk-head-actions" data-market-tabs>
+            {tab === "browse" && (
+              <label className="mk-search">
+                <Search className="size-[15px]" />
+                <input ref={searchRef} value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("market.search.ariaLabel")} aria-label={t("market.search.ariaLabel")} autoComplete="off" />
+                {query ? <button type="button" aria-label={t("market.search.clear")} onClick={() => (setQuery(""), searchRef.current?.focus())}><X className="size-3.5" /></button> : <kbd>/</kbd>}
+              </label>
+            )}
+            {tab !== "library" && (
+              <button type="button" className="mk-ghost-btn" onClick={() => setTab("library")}>
+                {tabLabel.library}
+                {yoursCount > 0 && <span className="mk-ghost-count">{yoursCount}</span>}
+              </button>
+            )}
+            {tabs.includes("selling") && tab !== "selling" && (
+              <button type="button" className="mk-ghost-btn" onClick={() => setTab("selling")}>
+                {tabLabel.selling}
+              </button>
+            )}
+            {tab === "browse" && !serverless() && (
+              <button type="button" className="mk-ghost-btn max-md:w-9 max-md:px-0" onClick={() => setPublishing(true)} aria-label={t("market.action.publish")}>
+                <Upload className="size-4" />
+                <span className="max-md:hidden">{t("market.action.publish")}</span>
+              </button>
+            )}
+            <button type="button" className="mk-ghost-btn mk-ghost-icon" aria-label={t("market.action.refresh")} onClick={() => load(true)} disabled={refreshing}>
+              <RefreshCw className={cn("size-4", refreshing && "animate-spin")} />
+            </button>
+          </div>
         </header>
-
-        <MarketTabs tabs={tabs} tab={tab} labels={tabLabel} yoursCount={yoursCount} locale={locale} onSelect={setTab} ariaLabel={t("market.nav.ariaLabel")} />
 
         {tab === "library" && (
           <div key="mk-tab-library" className="mk-tab-in">
-            <Yours data={data} showBought={paid.available || paid.signedIn} onOpen={(e) => open({ paid: false, key: `${e.kind}/${e.id}`, e })} onChanged={() => void load(true)} onThemes={() => setFilter("theme")} />
+            <Yours data={data} showBought={paid.available || paid.signedIn} onOpen={(e) => open({ paid: false, key: `${e.kind}/${e.id}`, e })} onChanged={() => void load(true)} onThemes={() => (setTab("browse"), setFilter("theme"))} />
           </div>
         )}
         {tab === "selling" && (
@@ -350,22 +411,12 @@ export function MarketPage() {
 
         {tab === "browse" && (
           <div key="mk-tab-browse" className="mk-tab-in">
-            <label className="mk-search">
-              <Search className="size-[18px]" />
-              <input ref={searchRef} value={query} onChange={(e) => setQuery(e.target.value)} placeholder={isNativeApp() ? t("market.search.placeholderNative") : t("market.search.placeholderWeb")} aria-label={t("market.search.ariaLabel")} autoComplete="off" />
-              {query ? <button type="button" aria-label={t("market.search.clear")} onClick={() => (setQuery(""), searchRef.current?.focus())}><X className="size-4" /></button> : <kbd>/</kbd>}
-            </label>
             <div className="mk-chips" role="group" aria-label={t("market.filter.ariaLabel")}>
-              {((isNativeApp() ? ["all", "deck", "course", "type", "theme"] : ["all", "deck", "course", "type", "theme", "plugin"]) as Filter[]).map((f) => {
-                const Icon = f === "all" ? null : KIND_ICON[f];
-                return (
-                  <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)}>
-                    {Icon && <Icon className="size-[14px]" />}
-                    {t(FILTER_KEY[f])}
-                    {data && <span>{counts[f]}</span>}
-                  </button>
-                );
-              })}
+              {filterKinds.map((f) => (
+                <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)}>
+                  {t(FILTER_KEY[f])}
+                </button>
+              ))}
             </div>
 
             {error ? (
@@ -376,16 +427,24 @@ export function MarketPage() {
               </section>
             ) : !data ? (
               <div className="space-y-8" aria-busy="true">
-                <div className="et-shimmer h-[380px] rounded-[24px]" />
-                <div className="grid gap-[22px] sm:grid-cols-3">
-                  {[0, 1, 2].map((i) => (
-                    <div key={i} className="overflow-hidden rounded-[22px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)]">
-                      <div className="et-shimmer aspect-[16/10] w-full" />
-                      <div className="space-y-2.5 p-4">
-                        <div className="et-shimmer h-4 w-3/5 rounded-full" />
-                        <div className="et-shimmer h-3 w-4/5 rounded-full" />
-                        <div className="et-shimmer h-3 w-2/5 rounded-full" />
+                <div className="grid gap-5 md:grid-cols-2">
+                  {[0, 1].map((i) => (
+                    <div key={i} className="space-y-2.5">
+                      <div className="et-shimmer h-3 w-24 rounded-full" />
+                      <div className="et-shimmer h-5 w-44 rounded-full" />
+                      <div className="et-shimmer aspect-[16/10] w-full rounded-[20px]" />
+                    </div>
+                  ))}
+                </div>
+                <div className="grid gap-x-7 gap-y-2 md:grid-cols-2">
+                  {[0, 1, 2, 3, 4, 5].map((i) => (
+                    <div key={i} className="flex items-center gap-3.5 py-2.5">
+                      <div className="et-shimmer size-14 shrink-0 rounded-[13px]" />
+                      <div className="flex-1 space-y-2">
+                        <div className="et-shimmer h-4 w-2/5 rounded-full" />
+                        <div className="et-shimmer h-3 w-3/4 rounded-full" />
                       </div>
+                      <div className="et-shimmer h-[30px] w-[68px] shrink-0 rounded-full" />
                     </div>
                   ))}
                 </div>
@@ -404,46 +463,45 @@ export function MarketPage() {
                 ) : (
                   <>
                     <div className="mk-results-head">
-                      {query
-                        ? t("market.search.resultsForQuery", { count: shown.length, n: fmtNumber(shown.length), query })
-                        : t("market.search.results", { count: shown.length, n: fmtNumber(shown.length) })}
-                      {filter !== "all" && <Button variant="ghost" size="sm" className="text-foreground" onClick={() => setFilter("all")}>{t("market.search.showEverything")}</Button>}
+                      <span>
+                        {query
+                          ? t("market.search.resultsForQuery", { count: shown.length, n: fmtNumber(shown.length), query })
+                          : t("market.search.results", { count: shown.length, n: fmtNumber(shown.length) })}
+                      </span>
+                      {filter !== "all" && <button type="button" className="mk-ghost-btn h-8 px-3 text-[13px]" onClick={() => setFilter("all")}>{t("market.search.showEverything")}</button>}
                     </div>
-                    <div className="mk-grid">{shown.map((it) => <AnyTile key={it.key} it={it} counts={stats[it.key]} onOpen={() => open(it)} onTry={tryOn} />)}</div>
+                    <div className="mk-list-grid">
+                      {shown.map((it) => (
+                        <AppStoreRow key={it.key} it={it} busy={busyKey === it.key} onOpen={() => open(it)} onQuickAction={() => void handleQuickAction(it)} divider />
+                      ))}
+                    </div>
                   </>
                 )}
               </div>
             ) : (
               <div key="mk-home" className="mk-tab-in">
-                <Featured items={featured} stats={stats} onOpen={open} onChanged={() => (void load(true), void reloadStats())} />
-                <section className="mk-shelf" data-decks-grid>
-                  <div className="mk-shelf-head">
-                    <div className="min-w-0 flex-1">
-                      <h2 className="mk-serif">{t("market.filter.decks")}</h2>
-                      <p>{t("market.shelf.decksSub")}</p>
-                    </div>
-                  </div>
-                  <div className="mk-grid">{sorted(items.filter((it) => !it.paid && it.e.kind === "deck")).map((it) => <AnyTile key={it.key} it={it} counts={stats[it.key]} onOpen={() => open(it)} onTry={tryOn} />)}</div>
-                </section>
-                <Shelf title={t("market.filter.courses")} sub={t("market.shelf.coursesSub")} items={sorted(items.filter((it) => !it.paid && it.e.kind === "course"))} stats={stats} onAll={() => setFilter("course")} onOpen={open} onTry={tryOn} />
-                <Shelf
+                <Featured items={featured} busyKey={busyKey} onOpen={open} onQuickAction={(it) => void handleQuickAction(it)} />
+                <AppStoreShelf title={t("market.filter.decks")} items={sorted(items.filter((it) => !it.paid && it.e.kind === "deck"))} busyKey={busyKey} onAll={() => setFilter("deck")} onOpen={open} onQuickAction={(it) => void handleQuickAction(it)} data-decks-grid />
+                <AppStoreShelf title={t("market.filter.courses")} items={sorted(items.filter((it) => !it.paid && it.e.kind === "course"))} busyKey={busyKey} onAll={() => setFilter("course")} onOpen={open} onQuickAction={(it) => void handleQuickAction(it)} />
+                <SpotlightShelf
                   title={canShowPurchases() ? t("market.shelf.paidDecksTitle") : t("market.shelf.yourDecksTitle")}
-                  sub={canShowPurchases() ? t("market.shelf.paidDecksSub") : t("market.shelf.yourDecksSub")}
                   items={items.filter((it) => it.paid)}
-                  stats={stats}
+                  busyKey={busyKey}
                   onOpen={open}
-                  onTry={tryOn}
+                  onQuickAction={(it) => void handleQuickAction(it)}
                   data-paid-section
                 />
-                <Shelf title={t("market.shelf.comingSoonTitle")} sub={t("market.shelf.comingSoonSub")} items={soon} stats={stats} onOpen={open} onTry={tryOn} data-soon-section />
-                {!isNativeApp() && <Shelf title={t("market.filter.plugins")} sub={t("market.shelf.pluginsSub")} items={sorted(items.filter((it) => !it.paid && it.e.kind === "plugin"))} stats={stats} onAll={() => setFilter("plugin")} onOpen={open} onTry={tryOn} />}
-                <Shelf title={t("market.filter.themes")} sub={t("market.shelf.themesSub")} items={sorted(items.filter((it) => !it.paid && it.e.kind === "theme"))} stats={stats} onAll={() => setFilter("theme")} onOpen={open} onTry={tryOn} themes />
+                <VisualShelf title={t("market.filter.types")} items={sorted(items.filter((it) => !it.paid && it.e.kind === "type"))} busyKey={busyKey} onAll={() => setFilter("type")} onOpen={open} onQuickAction={(it) => void handleQuickAction(it)} />
+                {!isNativeApp() && <SpotlightShelf title={t("market.filter.plugins")} items={sorted(items.filter((it) => !it.paid && it.e.kind === "plugin"))} busyKey={busyKey} onAll={() => setFilter("plugin")} onOpen={open} onQuickAction={(it) => void handleQuickAction(it)} />}
+                <VisualShelf title={t("market.filter.themes")} items={sorted(items.filter((it) => !it.paid && it.e.kind === "theme"))} busyKey={busyKey} onAll={() => setFilter("theme")} onOpen={open} onQuickAction={(it) => void handleQuickAction(it)} themes />
+                <SpotlightShelf title={t("market.shelf.comingSoonTitle")} items={soon} busyKey={busyKey} onOpen={open} onQuickAction={(it) => void handleQuickAction(it)} data-soon-section />
               </div>
             )}
             {data && !error && (
               <p className="mk-fine mt-10" data-age-note>
-                {t("market.footer.ageRating")}
-                {hiddenAuthors.length > 0 && <>{" "}{withSlot(t("market.footer.hiddenAuthors", { count: hiddenAuthors.length, n: fmtNumber(hiddenAuthors.length), link: "\0" }), <a href="/settings#privacy" className="underline underline-offset-2 hover:text-foreground" onClick={(x) => (x.preventDefault(), navigate("/settings#privacy"))}>{t("market.footer.showAgainLink")}</a>)}</>}
+                {t("market.footer.ageRating")}{" "}
+                <a className="underline decoration-muted-foreground/35 underline-offset-2 transition-colors hover:text-foreground" href={`https://github.com/${data.repo}`} target="_blank" rel="noreferrer">{t("market.header.browseOnGithub")}</a>
+                {hiddenAuthors.length > 0 && <>{" · "}{withSlot(t("market.footer.hiddenAuthors", { count: hiddenAuthors.length, n: fmtNumber(hiddenAuthors.length), link: "\0" }), <a href="/settings#privacy" className="underline underline-offset-2 hover:text-foreground" onClick={(x) => (x.preventDefault(), navigate("/settings#privacy"))}>{t("market.footer.showAgainLink")}</a>)}</>}
               </p>
             )}
           </div>
@@ -483,224 +541,512 @@ export function MarketPage() {
   );
 }
 
-// ------------------------------------------------------------------ segmented tabs
+// ------------------------------------------------------------------ discover (App Store-inspired, flat matte)
 
-/** Sliding-lens pill segmented bar with ResizeObserver measurement and keyboard arrow navigation. */
-function MarketTabs({
-  tabs,
-  tab,
-  labels,
-  yoursCount,
-  locale,
-  onSelect,
-  ariaLabel,
-}: {
-  tabs: Tab[];
-  tab: Tab;
-  labels: Record<Tab, string>;
-  yoursCount: number;
-  locale: string;
-  onSelect(t: Tab): void;
-  ariaLabel: string;
-}) {
-  const navRef = useRef<HTMLElement>(null);
-  const btnRefs = useRef(new Map<Tab, HTMLButtonElement>());
-  const [lens, setLens] = useState<{ x: number; w: number } | null>(null);
-  const [ready, setReady] = useState(false);
-
-  useLayoutEffect(() => {
-    const place = () => {
-      const btn = btnRefs.current.get(tab);
-      if (btn) setLens({ x: btn.offsetLeft, w: btn.offsetWidth });
-    };
-    place();
-    const ro = new ResizeObserver(place);
-    if (navRef.current) ro.observe(navRef.current);
-    for (const el of btnRefs.current.values()) ro.observe(el);
-    return () => ro.disconnect();
-  }, [tab, tabs.length, yoursCount, locale]);
-
-  // Enable spring slide transitions after the initial resting position is painted.
-  useEffect(() => {
-    if (!lens || ready) return;
-    const id = requestAnimationFrame(() => setReady(true));
-    return () => cancelAnimationFrame(id);
-  }, [lens, ready]);
-
-  const onKeyDown = (e: React.KeyboardEvent, idx: number) => {
-    let next = -1;
-    if (e.key === "ArrowRight") next = (idx + 1) % tabs.length;
-    else if (e.key === "ArrowLeft") next = (idx - 1 + tabs.length) % tabs.length;
-    else if (e.key === "Home") next = 0;
-    else if (e.key === "End") next = tabs.length - 1;
-    if (next < 0) return;
-    e.preventDefault();
-    const target = tabs[next];
-    onSelect(target);
-    btnRefs.current.get(target)?.focus();
-  };
-
+/** 4-swatch square icon for themes at squircle size. */
+function ThemeSquircle({ theme }: { theme: Theme }) {
+  const v = theme.vars;
   return (
-    <nav ref={navRef} className="mk-tabs" aria-label={ariaLabel} data-market-tabs>
-      {lens && (
-        <span
-          aria-hidden="true"
-          className="mk-tabs-lens"
-          data-ready={ready || undefined}
-          style={{ width: lens.w, transform: `translate3d(${lens.x}px, 0, 0)` }}
-        />
-      )}
-      {tabs.map((tb, idx) => (
-        <button
-          key={tb}
-          type="button"
-          ref={(el) => {
-            if (el) btnRefs.current.set(tb, el);
-            else btnRefs.current.delete(tb);
-          }}
-          className={cn(!lens && "mk-tab-fallback")}
-          onClick={() => onSelect(tb)}
-          onKeyDown={(e) => onKeyDown(e, idx)}
-          aria-current={tab === tb ? "page" : undefined}
-        >
-          {labels[tb]}
-          {tb === "library" && yoursCount > 0 && <span>{yoursCount}</span>}
-        </button>
-      ))}
-    </nav>
+    <div className="relative grid size-full grid-cols-2 grid-rows-2 overflow-hidden">
+      <span style={{ background: v["--background"] }} />
+      <span style={{ background: v["--highlight"] ?? v["--primary"] }} />
+      <span style={{ background: v["--card"] }} />
+      <span style={{ background: v["--again"] ?? v["--accent"] }} />
+      <span className="pointer-events-none absolute inset-0 grid place-items-center">
+        <span className="grid size-6 place-items-center rounded-full" style={{ background: v["--card"], color: v["--primary"] }}>
+          <Palette className="size-3.5" />
+        </span>
+      </span>
+    </div>
   );
 }
 
-// ------------------------------------------------------------------ discover
-
-/** Featured: the big cards in one row that scrolls sideways, with dots under it and arrows on hover. */
-function Featured({ items, stats, onOpen, onChanged }: { items: Item[]; stats: Record<string, EntryCounts>; onOpen(it: Item): void; onChanged(): void }) {
-  const { t } = useI18n();
-  const row = useRef<HTMLDivElement>(null);
-  const [at, setAt] = useState(0);
-  const hs = useHScroll(row, { dep: items.length });
-  if (!items.length) return null;
-  return (
-    <section className={cn("mk-feat", items.length === 1 && "one")} aria-label={t("market.featured.title")} data-featured>
-      <div className="mk-shelf-head">
-        <div className="min-w-0 flex-1">
-          <h2 className="mk-serif">{t("market.featured.title")}</h2>
-          <p>{t("market.featured.sub")}</p>
-        </div>
+/** Rounded-squircle artwork icon for any Market item (44px, 56px, 80px, or 104px). */
+function MarketSquircle({ it, size = 56, className }: { it: AnyItem; size?: number; className?: string }) {
+  const radius = size >= 96 ? "rounded-[22px]" : size >= 72 ? "rounded-[18px]" : size >= 52 ? "rounded-[13px]" : "rounded-[10px]";
+  let content: React.ReactNode;
+  if (isSoon(it)) {
+    content = it.e.cover ? (
+      <EtudeImg src={api.comingSoonUrl(it.e.id, "cover")} alt="" loading="lazy" className="size-full object-cover object-[76%_50%]" />
+    ) : (
+      <div className="grid size-full place-items-center bg-gradient-to-br from-primary/20 via-card to-card text-primary">
+        <Hourglass className="size-[42%]" strokeWidth={1.9} />
       </div>
-      <div className="hs-wrap">
-        <div className="mk-feat-row" ref={row} {...hs.rowProps} aria-label={t("market.featured.rowAria")} onScroll={() => row.current && setAt(nearestIndex(row.current))} data-featured-row>
-          {items.map((it) => <Hero key={it.key} it={it} counts={stats[it.key]} onOpen={() => onOpen(it)} onChanged={onChanged} />)}
-        </div>
-        <HArrows edge={hs.edge} page={hs.page} label={t("market.featured.arrowLabel")} />
+    );
+  } else if (it.paid) {
+    content = it.e.cover ? (
+      <img src={it.e.cover} alt="" loading="lazy" className="size-full object-cover object-[76%_50%]" />
+    ) : (
+      <div className="grid size-full place-items-center bg-gradient-to-br from-primary/20 via-card to-card text-primary">
+        <Layers className="size-[42%]" strokeWidth={1.9} />
       </div>
-      {items.length > 1 && (
-        <div className="mk-feat-dots" role="tablist" aria-label={t("market.featured.title")}>
-          {items.map((it, i) => <button key={it.key} role="tab" aria-label={it.e.name} aria-current={i === at} aria-selected={i === at} onClick={() => hs.to(i)} />)}
-        </div>
-      )}
-    </section>
-  );
-}
-
-function Hero({ it, counts, onOpen, onChanged }: { it: Item; counts?: EntryCounts; onOpen(): void; onChanged(): void }) {
-  const { t } = useI18n();
-  const [busy, setBusy] = useState(false);
-  const e = it.e;
-  const stop = (x: React.MouseEvent) => x.stopPropagation();
-  let cover: React.ReactNode, meta: string, btn: React.ReactNode, eyebrow: string;
-  if (it.paid) {
-    const p = it.e;
-    const itemCount = p.summary?.items ?? 0;
-    cover = <img src={p.cover} alt="" />;
-    meta = t("market.count.cards", { count: itemCount, n: fmtNumber(itemCount) });
-    eyebrow = canShowPurchases() && !p.owned ? t("market.hero.newPaidDeck") : t("market.tab.yours");
-    btn = <Button className="mk-big gap-1.5" onClick={(x) => (stop(x), onOpen())}>{p.owned || !canShowPurchases() ? t("market.action.open") : t("market.paid.buyWithPrice", { price: money(p.price, p.currency) })}</Button>;
+    );
   } else {
-    const f = it.e;
-    cover = <EtudeImg src={api.marketCoverUrl(f.kind, f.id)} alt="" />;
-    meta = metaLine(f);
-    eyebrow = t(HERO_FEATURED_KEY[f.kind]);
-    const get = async () => {
-      setBusy(true);
-      try {
-        const r = await api.marketInstall(f.id, f.kind);
-        toast.success(r.result === "updated" ? t("market.toast.updatedEntry", { name: f.name }) : t("market.toast.installedEntry", { name: f.name }), { description: f.kind === "deck" || f.kind === "course" ? t("market.toast.inLibrary") : undefined });
-        onChanged();
-      } catch (err) {
-        toast.error(t("market.toast.installFailed"), { description: (err as Error).message });
-      } finally {
-        setBusy(false);
-      }
-    };
-    const goTo = () =>
-      navigate(
-        f.kind === "deck"
-          ? `/deck?name=${encodeURIComponent(s_(f).decks[0])}`
-          : f.kind === "course"
-            ? `/course?id=${encodeURIComponent(f.installedIds[0] ?? f.id)}`
-            : f.kind === "plugin"
-              ? "/settings#plugins"
-              : `/types/${encodeURIComponent(s_(f).types[0].id)}`,
+    const e = it.e;
+    if (e.kind === "theme") {
+      content = <ThemeSquircle theme={s_(e).theme} />;
+    } else if (e.cover) {
+      content = <EtudeImg src={api.marketCoverUrl(e.kind, e.id)} alt="" loading="lazy" className="size-full object-cover object-[76%_50%]" />;
+    } else {
+      const Icon = KIND_ICON[e.kind];
+      content = (
+        <div className="grid size-full place-items-center bg-gradient-to-br from-primary/18 via-card to-background text-primary">
+          <Icon className="size-[44%]" />
+        </div>
       );
-    btn = f.installed === "installed"
-      ? <Button className="mk-big" onClick={(x) => (stop(x), goTo())}>{t("market.action.open")}</Button>
-      : <Button className="mk-big gap-1.5" disabled={busy} onClick={(x) => (stop(x), void get())}>{busy ? <Loader2 className="size-4 animate-spin" /> : f.installed === "update" ? <RefreshCw className="size-4" /> : <Download className="size-4" />}{f.installed === "update" ? t("market.action.update") : t("market.action.getIt")}</Button>;
+    }
   }
   return (
-    <div className="mk-hero" role="link" tabIndex={0} onClick={onOpen} onKeyDown={(x) => x.key === "Enter" && x.target === x.currentTarget && onOpen()} data-market-hero={it.key}>
-      <div className="mk-hero-cover" data-hs-anchor>{cover}</div>
-      <div className="mk-hero-text">
-        <div className="mk-eyebrow">{eyebrow}</div>
-        <h2 className="mk-serif">{e.name}{(it.paid ? isOfficial(e.author, (e as PaidEntry).soldBy) : e.kind !== "theme" && official(e.author)) && <OfficialSeal size={26} className="mk-seal-title" />}</h2>
-        <p>{pitch(e.description)}</p>
-        <div className="mk-meta mb-[18px]">{meta}<span aria-hidden="true">·</span><By author={e.author} /><TileCounts c={counts} /></div>
-        <div className="mk-actions">
-          {btn}
-          <Button variant="ghost" className="mk-hero-ghost" onClick={(x) => (x.stopPropagation(), onOpen())}>{t("market.action.details")}</Button>
+    <div style={{ width: size, height: size }} className={cn("mk-squircle", radius, className)}>
+      {content}
+    </div>
+  );
+}
+
+/** Compact pill CTA button ("Get", "Open", "Update", "Try", price, or cloud download). */
+function RowActionPill({ it, busy, onAction, tone = "surface" }: { it: AnyItem; busy: boolean; onAction: (e: React.MouseEvent) => void; tone?: "surface" | "frosted" }) {
+  const { t } = useI18n();
+  if (isSoon(it)) {
+    return <span className="mk-row-soon">{t("market.shelf.comingSoonTitle")}</span>;
+  }
+  let label: React.ReactNode = t("market.action.getIt");
+  let iconOnly = false;
+  if (it.paid) {
+    const p = it.e;
+    if (p.installed === "installed") label = t("market.action.open");
+    else if (p.installed === "update") label = t("market.action.update");
+    else if (p.owned) {
+      iconOnly = true;
+      label = <CloudDownload className="size-5" strokeWidth={1.9} />;
+    } else if (canShowPurchases()) {
+      label = money(p.price, p.currency);
+    } else {
+      label = t("market.action.details");
+    }
+  } else {
+    const f = it.e;
+    if (f.kind === "theme") label = f.installed === "installed" ? t("market.action.open") : t("market.action.tryOn");
+    else if (f.installed === "installed") label = t("market.action.open");
+    else if (f.installed === "update") label = t("market.action.update");
+  }
+  if (iconOnly && tone === "surface") {
+    return (
+      <button type="button" aria-label={t("market.action.getIt")} disabled={busy} onClick={onAction} className="mk-ghost-btn mk-ghost-icon text-primary">
+        {busy ? <Loader2 className="size-4 animate-spin" /> : label}
+      </button>
+    );
+  }
+  return (
+    <button type="button" disabled={busy} onClick={onAction} className={cn("mk-row-cta", tone === "frosted" && "frosted")}>
+      {busy ? <Loader2 className="size-3.5 animate-spin" /> : label}
+    </button>
+  );
+}
+
+/** One App Store list row: 56px squircle + title & 1-line subtitle + right pill CTA. */
+function AppStoreRow({ it, busy, onOpen, onQuickAction, divider }: { it: AnyItem; busy: boolean; onOpen(): void; onQuickAction(): void; divider?: boolean }) {
+  const showSeal = !isSoon(it) && (it.paid ? isOfficial(it.e.author, it.e.soldBy) : it.e.kind !== "theme" && official(it.e.author));
+  const subtitle = isSoon(it) ? it.e.tagline || itemMeta(it) : firstSentence(it.e.description, 72) || itemMeta(it);
+  return (
+    <div
+      role="link"
+      tabIndex={0}
+      onClick={onOpen}
+      onKeyDown={(e) => e.key === "Enter" && e.target === e.currentTarget && onOpen()}
+      className={cn("mk-as-row", divider && "divided")}
+      data-entry={it.key}
+    >
+      <MarketSquircle it={it} size={56} />
+      <div className="mk-as-row-body">
+        <div className="min-w-0 flex-1">
+          <div className="mk-as-row-title">
+            <span>{it.e.name}</span>
+            {showSeal && <OfficialSeal size={15} className="shrink-0" />}
+          </div>
+          <p className="mk-as-row-sub">{subtitle}</p>
         </div>
+        <RowActionPill
+          it={it}
+          busy={busy}
+          onAction={(e) => {
+            e.stopPropagation();
+            onQuickAction();
+          }}
+        />
       </div>
     </div>
   );
 }
 
-function Shelf({ title, sub, items, stats, onAll, onOpen, onTry, themes, ...rest }: { title: string; sub?: string; items: AnyItem[]; stats: Record<string, EntryCounts>; onAll?(): void; onOpen(it: AnyItem): void; onTry(e: MarketEntry): void; themes?: boolean; "data-paid-section"?: boolean; "data-soon-section"?: boolean }) {
+/** Editorial Featured Card carousel (1 large hero card peeking the next, flat matte). */
+function Featured({ items, busyKey, onOpen, onQuickAction }: { items: Item[]; busyKey: string | null; onOpen(it: Item): void; onQuickAction(it: Item): void }) {
   const { t } = useI18n();
   const row = useRef<HTMLDivElement>(null);
-  const hs = useHScroll(row, { page: "view", dep: items.length });
+  const userScrolled = useRef(false);
+  const [at, setAt] = useState(0);
+  const hs = useHScroll(row, { dep: items.length });
+  const firstKey = items[0]?.key ?? "";
+  // Paid entries (e.g. Human Anatomy 3D) load asynchronously and prepend at index 0; keep scroll at 0 so they lead.
+  useEffect(() => {
+    if (userScrolled.current || !row.current) return;
+    row.current.scrollLeft = 0;
+    setAt(0);
+    row.current.dispatchEvent(new Event("scroll"));
+  }, [firstKey, items.length]);
+  if (!items.length) return null;
+  const markScrolled = () => { userScrolled.current = true; };
+  return (
+    <section className={cn("mk-feat", items.length === 1 && "one")} aria-label={t("market.featured.title")} data-featured>
+      <div className="hs-wrap">
+        <div
+          className="mk-feat-row"
+          ref={row}
+          {...hs.rowProps}
+          onPointerDown={markScrolled}
+          onWheel={markScrolled}
+          onScroll={() => row.current && setAt(nearestIndex(row.current))}
+          aria-label={t("market.featured.rowAria")}
+          data-featured-row
+        >
+          {items.map((it) => {
+            const e = it.e;
+            const kicker = it.paid
+              ? canShowPurchases() && !it.e.owned
+                ? t("market.hero.newPaidDeck")
+                : t("market.tab.yours")
+              : t(HERO_FEATURED_KEY[it.e.kind]);
+            const headline = firstSentence(e.description, 190) || e.name;
+            const showSeal = it.paid ? isOfficial(e.author, it.e.soldBy) : it.e.kind !== "theme" && official(e.author);
+            const primaryLabel = it.paid
+              ? it.e.installed === "installed"
+                ? t("market.action.open")
+                : it.e.installed === "update"
+                  ? t("market.action.update")
+                  : canShowPurchases() && !it.e.owned
+                    ? t("market.paid.buyWithPrice", { price: money(it.e.price, it.e.currency) })
+                    : t("market.action.open")
+              : it.e.kind === "theme"
+                ? it.e.installed === "installed"
+                  ? t("market.action.open")
+                  : t("market.action.tryOn")
+                : it.e.installed === "installed"
+                  ? t("market.action.open")
+                  : it.e.installed === "update"
+                    ? t("market.action.update")
+                    : t("market.action.getIt");
+            return (
+              <div
+                key={it.key}
+                role="link"
+                tabIndex={0}
+                onClick={() => onOpen(it)}
+                onKeyDown={(x) => x.key === "Enter" && x.target === x.currentTarget && onOpen(it)}
+                className="mk-fcard"
+                data-market-hero={it.key}
+              >
+                <div className="mk-fcard-art" data-hs-anchor>
+                  {it.paid ? (
+                    it.e.cover ? <img src={it.e.cover} alt="" /> : null
+                  ) : it.e.kind === "theme" ? (
+                    <ThemeMiniature theme={s_(it.e).theme} />
+                  ) : (
+                    <EtudeImg src={api.marketCoverUrl(it.e.kind, it.e.id)} alt="" />
+                  )}
+                  <div className="mk-fcard-scrim" aria-hidden="true" />
+                  <div className="mk-fcard-copy">
+                    <div className="mk-fcard-kicker">{kicker}</div>
+                    <h2 className="mk-serif">
+                      {e.name}
+                      {showSeal && <OfficialSeal size={24} className="mk-seal-title" />}
+                    </h2>
+                    <p>{headline}</p>
+                    <div className="mk-fcard-meta">{itemMeta(it)}</div>
+                    <div className="mk-fcard-acts">
+                      <button
+                        type="button"
+                        className="mk-fcard-primary"
+                        disabled={busyKey === it.key}
+                        onClick={(ev) => {
+                          ev.stopPropagation();
+                          onQuickAction(it);
+                        }}
+                      >
+                        {busyKey === it.key && <Loader2 className="size-4 animate-spin" />}
+                        {primaryLabel}
+                      </button>
+                      <button
+                        type="button"
+                        className="mk-fcard-details"
+                        onClick={(ev) => {
+                          ev.stopPropagation();
+                          onOpen(it);
+                        }}
+                      >
+                        {t("market.action.details")}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        <HArrows edge={hs.edge} page={(d) => (markScrolled(), hs.page(d))} label={t("market.featured.arrowLabel")} />
+      </div>
+      {items.length > 1 && (
+        <div className="mk-feat-dots" role="tablist" aria-label={t("market.featured.title")}>
+          {items.map((it, i) => <button key={it.key} role="tab" aria-label={it.e.name} aria-current={i === at} aria-selected={i === at} onClick={() => (markScrolled(), hs.to(i))} />)}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** Header controls for horizontally scrollable shelves: clean ghost-pill < > arrows + See all (never overlapping cards). */
+function ShelfHeader({
+  title,
+  onAll,
+  edge,
+  onPage,
+}: {
+  title: string;
+  onAll?(): void;
+  edge?: { start: boolean; end: boolean };
+  onPage?: (dir: -1 | 1) => void;
+}) {
+  const { t } = useI18n();
+  const canScroll = !!edge && !!onPage && (!edge.start || !edge.end);
+  return (
+    <div className="mk-shelf-head">
+      <h2 className="mk-serif">{title}</h2>
+      <div className="mk-shelf-head-right">
+        {canScroll && (
+          <div className="mk-shelf-nav">
+            <button type="button" className="mk-ghost-btn mk-ghost-icon" disabled={edge.start} onClick={() => onPage(-1)} aria-label="Previous">
+              <ChevronLeft className="size-4" />
+            </button>
+            <button type="button" className="mk-ghost-btn mk-ghost-icon" disabled={edge.end} onClick={() => onPage(1)} aria-label="Next">
+              <ChevronRight className="size-4" />
+            </button>
+          </div>
+        )}
+        {onAll && (
+          <button type="button" className="mk-ghost-btn h-8 gap-0.5 px-3 text-[13.5px]" onClick={onAll}>
+            {t("market.action.seeAll")}
+            <ChevronRight className="size-3.5 opacity-70" />
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** App Store horizontal snap-scrolling section with 3 stacked rows per column. */
+function AppStoreShelf({
+  title,
+  items,
+  busyKey,
+  onAll,
+  onOpen,
+  onQuickAction,
+  ...rest
+}: {
+  title: string;
+  items: AnyItem[];
+  busyKey: string | null;
+  onAll?(): void;
+  onOpen(it: AnyItem): void;
+  onQuickAction(it: AnyItem): void;
+  "data-decks-grid"?: boolean;
+  "data-paid-section"?: boolean;
+  "data-soon-section"?: boolean;
+}) {
+  const { t } = useI18n();
+  const row = useRef<HTMLDivElement>(null);
+  const pages = useMemo(() => {
+    const out: AnyItem[][] = [];
+    for (let i = 0; i < items.length; i += 3) out.push(items.slice(i, i + 3));
+    return out;
+  }, [items]);
+  const hs = useHScroll(row, { page: "view", dep: pages.length });
   if (!items.length) return null;
   return (
-    <section className={cn("mk-shelf", themes && "themes")} {...rest}>
-      <div className="mk-shelf-head">
-        <div className="min-w-0 flex-1">
-          <h2 className="mk-serif">{title}</h2>
-          {sub && <p>{sub}</p>}
-        </div>
-        {onAll && <Button variant="ghost" size="sm" className="text-foreground" onClick={onAll}>{t("market.action.seeAll")}</Button>}
-      </div>
-      <div className="hs-wrap mk-row-wrap">
-        <div className="mk-row" ref={row} {...hs.rowProps} aria-label={t("market.shelf.rowAria", { title })}>
-          {items.map((it) => <AnyTile key={it.key} it={it} counts={stats[it.key]} onOpen={() => onOpen(it)} onTry={onTry} />)}
-        </div>
-        <HArrows edge={hs.edge} page={hs.page} label={title.toLowerCase()} />
+    <section className="mk-shelf" {...rest}>
+      <ShelfHeader title={title} onAll={onAll} edge={hs.edge} onPage={hs.page} />
+      <div className={cn("mk-as-cols", pages.length === 1 && "single")} ref={row} {...hs.rowProps} aria-label={t("market.shelf.rowAria", { title })}>
+        {pages.map((chunk, pi) => (
+          <div key={pi} className="mk-as-col">
+            {chunk.map((it, ri) => (
+              <AppStoreRow
+                key={it.key}
+                it={it}
+                busy={busyKey === it.key}
+                onOpen={() => onOpen(it)}
+                onQuickAction={() => onQuickAction(it)}
+                divider={ri < chunk.length - 1}
+              />
+            ))}
+          </div>
+        ))}
       </div>
     </section>
   );
 }
 
-function AnyTile({ it, counts, onOpen, onTry }: { it: AnyItem; counts?: EntryCounts; onOpen(): void; onTry(e: MarketEntry): void }) {
-  if (isSoon(it)) return <SoonTile entry={it.e} onOpen={onOpen} />;
-  return it.paid ? <PaidTile entry={it.e} counts={counts} onOpen={onOpen} /> : <EntryTile entry={it.e} counts={counts} onOpen={onOpen} onTry={() => onTry(it.e)} />;
+/** Spotlight shelf: horizontal editorial feature banner(s) for small curated shelves (Plugins, Paid decks, Coming soon). */
+function SpotlightShelf({
+  title,
+  items,
+  busyKey,
+  onAll,
+  onOpen,
+  onQuickAction,
+  ...rest
+}: {
+  title: string;
+  items: AnyItem[];
+  busyKey: string | null;
+  onAll?(): void;
+  onOpen(it: AnyItem): void;
+  onQuickAction(it: AnyItem): void;
+  "data-paid-section"?: boolean;
+  "data-soon-section"?: boolean;
+}) {
+  if (!items.length) return null;
+  return (
+    <section className="mk-shelf" {...rest}>
+      <ShelfHeader title={title} onAll={onAll} />
+      <div className={cn("mk-spot-grid", items.length === 1 && "single")}>
+        {items.slice(0, 2).map((it) => {
+          const e = it.e;
+          const showSeal = !isSoon(it) && (it.paid ? isOfficial(e.author, it.e.soldBy) : e.kind !== "theme" && official(e.author));
+          const eyebrow = isSoon(it)
+            ? t("market.shelf.comingSoonTitle")
+            : it.paid
+              ? t("market.hero.newPaidDeck")
+              : kindLabel(e.kind);
+          const desc = isSoon(it) ? it.e.tagline || it.e.description : firstSentence(it.e.description, 150) || itemMeta(it);
+          return (
+            <div
+              key={it.key}
+              role="link"
+              tabIndex={0}
+              className="mk-spot-card"
+              onClick={() => onOpen(it)}
+              onKeyDown={(x) => x.key === "Enter" && x.target === x.currentTarget && onOpen(it)}
+              data-entry={it.key}
+            >
+              <div className="mk-spot-bg" aria-hidden="true">
+                {isSoon(it) ? (
+                  it.e.cover ? <EtudeImg src={api.comingSoonUrl(it.e.id, "cover")} alt="" loading="lazy" /> : null
+                ) : it.paid ? (
+                  it.e.cover ? <img src={it.e.cover} alt="" loading="lazy" /> : null
+                ) : (
+                  <Cover entry={it.e} />
+                )}
+              </div>
+              <div className="mk-spot-scrim" aria-hidden="true" />
+              <div className="mk-spot-body">
+                <div className="mk-spot-eyebrow">{eyebrow}</div>
+                <div className="mk-spot-title">
+                  <span>{e.name}</span>
+                  {showSeal && <OfficialSeal size={17} className="shrink-0" />}
+                </div>
+                <p className="mk-spot-desc">{desc}</p>
+                <div className="mk-spot-foot">
+                  <RowActionPill
+                    it={it}
+                    busy={busyKey === it.key}
+                    tone="frosted"
+                    onAction={(ev) => {
+                      ev.stopPropagation();
+                      onQuickAction(it);
+                    }}
+                  />
+                  <span className="mk-spot-meta">{itemMeta(it)}</span>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
 }
 
-function StateMark({ state }: { state: MarketEntry["installed"] }) {
+/** Visual card gallery shelf (borderless rounded artwork + editorial text directly on canvas, like macOS App Store). */
+function VisualShelf({
+  title,
+  items,
+  busyKey,
+  onAll,
+  onOpen,
+  onQuickAction,
+  themes,
+}: {
+  title: string;
+  items: AnyItem[];
+  busyKey: string | null;
+  onAll?(): void;
+  onOpen(it: AnyItem): void;
+  onQuickAction(it: AnyItem): void;
+  themes?: boolean;
+}) {
   const { t } = useI18n();
-  if (state === "installed") return <span className="mk-state"><Check className="size-3.5" strokeWidth={3} />{t("market.state.installed")}</span>;
-  if (state === "update") return <span className="mk-state update">{t("market.state.update")}</span>;
-  return <span className="mk-price">{t("market.state.free")}</span>;
+  const row = useRef<HTMLDivElement>(null);
+  const hs = useHScroll(row, { page: "view", dep: items.length });
+  if (!items.length) return null;
+  return (
+    <section className={cn("mk-shelf", themes && "themes")}>
+      <ShelfHeader title={title} onAll={onAll} edge={hs.edge} onPage={hs.page} />
+      <div className={cn("mk-vis-row", themes && "themes")} ref={row} {...hs.rowProps} aria-label={t("market.shelf.rowAria", { title })}>
+        {items.map((it) => {
+          const e = it.e;
+          const showSeal = !isSoon(it) && !themes && (it.paid ? isOfficial(e.author, it.e.soldBy) : official(e.author));
+          const eyebrow = !isSoon(it) && !it.paid ? kindLabel(it.e.kind) : "";
+          const sub = themes ? itemMeta(it) : firstSentence(e.description, 88) || itemMeta(it);
+          return (
+            <div
+              key={it.key}
+              role="link"
+              tabIndex={0}
+              className="mk-vis-card"
+              onClick={() => onOpen(it)}
+              onKeyDown={(x) => x.key === "Enter" && x.target === x.currentTarget && onOpen(it)}
+              data-entry={it.key}
+            >
+              <div className="mk-vis-art">
+                {!isSoon(it) && !it.paid ? <Cover entry={it.e} /> : null}
+              </div>
+              <div className="mk-vis-foot">
+                <div className="min-w-0 flex-1">
+                  {!themes && eyebrow && <div className="mk-vis-eyebrow">{eyebrow}</div>}
+                  <div className="mk-vis-title">
+                    <span>{e.name}</span>
+                    {showSeal && <OfficialSeal size={14} className="shrink-0" />}
+                  </div>
+                  <div className="mk-vis-sub">{sub}</div>
+                </div>
+                {themes && (
+                  <RowActionPill
+                    it={it}
+                    busy={busyKey === it.key}
+                    onAction={(ev) => {
+                      ev.stopPropagation();
+                      onQuickAction(it);
+                    }}
+                  />
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
 }
 
-/** The entry's cover: its image, its theme in miniature, or its first sample cards. */
+/** The entry's cover: its image, its theme in miniature, or its first sample cards (used by Yours & Detail). */
 function TitledEntryCover({ entry }: { entry: MarketEntry }) {
   useI18n();
   return <TitledCover src={api.marketCoverUrl(entry.kind, entry.id)} eyebrow={kindLabel(entry.kind)} name={entry.name} official={official(entry.author)} />;
@@ -721,31 +1067,6 @@ function Cover({ entry }: { entry: MarketEntry }) {
           <div key={i} className="mk-serif truncate rounded-[12px] border border-[var(--et-tile-border)] bg-[var(--et-tile-elevated)] px-3.5 py-2 text-[14.5px] text-foreground" style={{ marginLeft: i * 10, marginRight: -i * 10, opacity: 1 - i * 0.28 }}>{line}</div>
         ))}
       </div>
-    </div>
-  );
-}
-
-function EntryTile({ entry, counts, onOpen, onTry }: { entry: MarketEntry; counts?: EntryCounts; onOpen(): void; onTry(): void }) {
-  const { t } = useI18n();
-  const isTheme = entry.kind === "theme";
-  return (
-    <div role="link" tabIndex={0} className="mk-tile" onClick={onOpen} onKeyDown={(e) => e.key === "Enter" && e.target === e.currentTarget && onOpen()} data-entry={`${entry.kind}/${entry.id}`}>
-      <div className="mk-cover" data-hs-anchor>{entry.cover && !isTheme ? <TitledEntryCover entry={entry} /> : <Cover entry={entry} />}</div>
-      <div className="mk-tile-body">
-        <div className="mk-tile-title"><b>{entry.name}{!isTheme && official(entry.author) && <OfficialSeal className="mk-seal-title" />}</b><StateMark state={entry.installed} /></div>
-        <p>{firstSentence(entry.description) || kindLabel(entry.kind)}</p>
-        <div className="mk-tile-meta">
-          <span>{metaLine(entry)}</span>
-          {!isTheme && !official(entry.author) && <><span aria-hidden="true">·</span><span>{entry.author}</span></>}
-          <TileCounts c={counts} />
-          {isTheme && <ThemeSwatches theme={s_(entry).theme} className={counts?.likes || counts?.downloads ? undefined : "ml-auto"} />}
-        </div>
-      </div>
-      {isTheme ? (
-        <button type="button" className="mk-try" onClick={(e) => (e.stopPropagation(), onTry())} data-try-on={entry.id}>{t("market.action.tryOn")}</button>
-      ) : entry.kind === "type" ? (
-        <span className="mk-try" aria-hidden="true">{t("market.action.tryIt")}</span>
-      ) : null}
     </div>
   );
 }
@@ -958,6 +1279,7 @@ function EntryDetail({ entry, all, repo, inUse, trying, signedIn, menu, notice, 
       onBack={onBack}
       menu={menu}
       notice={notice}
+      icon={<MarketSquircle it={{ paid: false, key: `${entry.kind}/${entry.id}`, e: entry }} size={104} />}
       head={
         <>
           <div className="mk-eyebrow">{kindLabel(entry.kind)}</div>

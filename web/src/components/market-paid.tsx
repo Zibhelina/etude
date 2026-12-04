@@ -240,6 +240,17 @@ export function PaidDetail({ entry, signedIn, menu, notice, onBack, onChanged }:
       onBack={onBack}
       menu={menu}
       notice={notice}
+      icon={
+        <div className="mk-squircle rounded-[22px]" style={{ width: 104, height: 104 }}>
+          {entry.cover ? (
+            <img src={entry.cover} alt="" className="size-full object-cover object-[76%_50%]" />
+          ) : (
+            <div className="grid size-full place-items-center bg-gradient-to-br from-primary/20 via-card to-card text-primary">
+              <ShoppingBag className="size-10" />
+            </div>
+          )}
+        </div>
+      }
       head={
         <>
           <div className="mk-eyebrow">{canShowPurchases() ? t("market.paid.eyebrow") : t("market.kind.deck")}</div>

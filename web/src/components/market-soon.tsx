@@ -43,6 +43,17 @@ export function SoonDetail({ entry, menu, onBack }: { entry: ComingSoonEntry; me
     <DetailLayout
       onBack={onBack}
       menu={menu}
+      icon={
+        <div className="mk-squircle rounded-[22px]" style={{ width: 104, height: 104 }}>
+          {entry.cover ? (
+            <EtudeImg src={api.comingSoonUrl(entry.id, "cover")} alt="" className="size-full object-cover object-[76%_50%]" />
+          ) : (
+            <div className="grid size-full place-items-center bg-gradient-to-br from-primary/20 via-card to-card text-primary">
+              <Hourglass className="size-10" />
+            </div>
+          )}
+        </div>
+      }
       head={
         <>
           <div className="mk-eyebrow">{t("market.soon.eyebrow")}</div>

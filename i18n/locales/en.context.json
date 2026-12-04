@@ -26761,5 +26761,157 @@
     "description": "Primary confirm button in the buyer region dialog to open checkout.",
     "kind": "button",
     "maxChars": 28
+  },
+  "settings.ai.preset.anthropicHint": {
+    "description": "Settings interface, AI provider setup; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.preset.geminiHint": {
+    "description": "Settings interface, AI provider setup; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.direct.modelTitle": {
+    "description": "Settings interface, AI provider setup; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.direct.modelHint": {
+    "description": "Settings interface, AI provider setup; used in web/src/components/settings-ai.tsx.",
+    "kind": "label",
+    "vars": {
+      "provider": "Provider name such as Anthropic, OpenAI, or Google Gemini."
+    }
+  },
+  "settings.ai.local.title": {
+    "description": "Settings interface, AI provider setup; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.local.description": {
+    "description": "Settings interface, AI provider setup; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.local.detect": {
+    "description": "Settings interface, AI provider setup; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.local.detecting": {
+    "description": "Settings interface, AI provider setup; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.local.detectedModels": {
+    "description": "Settings interface, AI provider setup; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.local.noneFound": {
+    "description": "Settings interface, AI provider setup; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.field.protocol": {
+    "description": "Settings interface, AI provider setup; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.field.protocolOpenAi": {
+    "description": "Settings interface, AI provider setup; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.ai.field.protocolAnthropic": {
+    "description": "Settings interface, AI provider setup; used in web/src/components/settings-ai.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.brain.api": {
+    "description": "Settings interface, AI provider setup; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.brain.local": {
+    "description": "Settings interface, AI provider setup; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.brain.connectApiBelow": {
+    "description": "Settings interface, AI provider setup; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.brain.connectLocalBelow": {
+    "description": "Settings interface, AI provider setup; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.providers.apiTitle": {
+    "description": "Settings interface, AI provider setup; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.providers.apiDescDevice": {
+    "description": "Settings interface, AI provider setup; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.providers.apiDescLocal": {
+    "description": "Settings interface, AI provider setup; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.providers.connected": {
+    "description": "Settings interface, AI provider setup; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.providers.addKey": {
+    "description": "Settings interface, AI provider setup; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.providers.manageKey": {
+    "description": "Settings interface, AI provider setup; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.providers.getKey": {
+    "description": "Settings interface, AI provider setup; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.providers.keySaved": {
+    "description": "Settings interface, AI provider setup; used in web/src/components/settings-agents.tsx.",
+    "kind": "label",
+    "vars": {
+      "provider": "Provider name such as Anthropic, OpenAI, or OpenRouter."
+    }
+  },
+  "settings.agents.providers.keyRemoved": {
+    "description": "Settings interface, AI provider setup; used in web/src/components/settings-agents.tsx.",
+    "kind": "label",
+    "vars": {
+      "provider": "Provider name such as Anthropic, OpenAI, or OpenRouter."
+    }
+  },
+  "settings.agents.providers.localTitle": {
+    "description": "Settings interface, AI provider setup; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.providers.localDescription": {
+    "description": "Settings interface, AI provider setup; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.providers.localSaved": {
+    "description": "Settings interface, AI provider setup; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.providers.localCleared": {
+    "description": "Settings interface, AI provider setup; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.agents.providers.localModelsCount": {
+    "description": "Settings interface, AI provider setup; used in web/src/components/settings-agents.tsx.",
+    "kind": "label",
+    "vars": {
+      "count": "Number of loaded local models."
+    }
+  },
+  "settings.agents.providers.advancedEndpoints": {
+    "description": "Settings interface, AI provider setup; used in web/src/components/settings-agents.tsx.",
+    "kind": "label"
+  },
+  "settings.page.provider.anthropic": {
+    "description": "Settings page AI intro provider name; used in web/src/pages/settings.tsx.",
+    "kind": "label"
+  },
+  "settings.page.provider.gemini": {
+    "description": "Settings page AI intro provider name; used in web/src/pages/settings.tsx.",
+    "kind": "label"
+  },
+  "settings.validation.temperatureAnthropic": {
+    "description": "Settings validation error for Anthropic temperature; used in web/src/components/settings-ui.tsx.",
+    "kind": "label"
   }
 }

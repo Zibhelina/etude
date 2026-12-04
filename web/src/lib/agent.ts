@@ -99,8 +99,22 @@ export interface Conversation {
   profile: string;
 }
 
+export type ModelProvider =
+  | "etude"
+  | "chatgpt"
+  | "anthropic"
+  | "openai"
+  | "gemini"
+  | "groq"
+  | "deepseek"
+  | "xai"
+  | "openrouter"
+  | "local"
+  | "custom"
+  | "agent";
+
 export interface ModelGroup {
-  provider: "chatgpt" | "openrouter" | "custom" | "agent";
+  provider: ModelProvider;
   label: string;
   models: { ref: string; name: string; vision?: boolean }[];
   error?: string;

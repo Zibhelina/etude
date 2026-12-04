@@ -1,9 +1,30 @@
 // Shapes and validation for the settings page. Mirrors `Settings` in src/core/engine.ts
 // and `AiSettings` in src/core/ai.ts.
 import type { AcpAgentDef } from "../../../src/core/acp-agents.ts";
-import { aiProviderId } from "../../../src/core/ai-providers.ts";
+import {
+  aiProviderId,
+  DIRECT_PROVIDERS,
+  directProviderById,
+  directProviderForUrl,
+  isLocalUrl,
+  LOCAL_SERVER_PRESETS,
+} from "../../../src/core/ai-providers.ts";
 
-export { aiProviderId, aiProviderName, aiProvidersOf } from "../../../src/core/ai-providers.ts";
+export {
+  aiProviderId,
+  aiProviderName,
+  aiProvidersOf,
+  DIRECT_PROVIDERS,
+  directProviderById,
+  directProviderForUrl,
+  isLocalUrl,
+  LOCAL_SERVER_PRESETS,
+  modelsUrlForChatUrl,
+  normalizeChatCompletionsUrl,
+  type DirectProviderId,
+  type DirectProviderSpec,
+  type LocalServerPreset,
+} from "../../../src/core/ai-providers.ts";
 
 export interface DecisionProvider {
   kind: "openrouter-decisions" | "etude-cloud" | "llm";
@@ -22,6 +43,17 @@ export interface OpenAiChatProvider {
   timeoutMs?: number;
   vision?: boolean;
   temperature?: number;
+}
+
+export interface AnthropicProvider {
+  kind: "anthropic";
+  url?: string;
+  model: string;
+  apiKeyEnv?: string;
+  timeoutMs?: number;
+  vision?: boolean;
+  temperature?: number;
+  maxTokens?: number;
 }
 
 /** The user's ChatGPT plan, through the Responses API. No API key. */
@@ -43,11 +75,12 @@ export interface EtudeCloudProvider {
   temperature?: number;
 }
 
-export type ChatProvider = OpenAiChatProvider | ChatGptProvider | EtudeCloudProvider;
+export type ChatProvider = OpenAiChatProvider | AnthropicProvider | ChatGptProvider | EtudeCloudProvider;
 
 export const CHATGPT_DEFAULT_MODEL = "gpt-6.1-sol";
 
 export const isOpenAiChat = (p: ChatProvider | null | undefined): p is OpenAiChatProvider => p?.kind === "openai-chat";
+export const isAnthropic = (p: ChatProvider | null | undefined): p is AnthropicProvider => p?.kind === "anthropic";
 export const isChatGpt = (p: ChatProvider | null | undefined): p is ChatGptProvider => p?.kind === "chatgpt";
 export const isEtudeCloud = (p: ChatProvider | null | undefined): p is EtudeCloudProvider => p?.kind === "etude-cloud";
 
@@ -57,7 +90,9 @@ export interface AiSettings {
   vision: ChatProvider | null;
   autoFeedback: "ai-graded" | "wrong-or-partial" | "always" | "never";
   language: string;
-  /** The in-app assistant's default model ref (etude:…, chatgpt:…, openrouter:…, custom:…); null uses the feedback model. */
+  /** Optional local OpenAI-compatible server URL (Ollama, LM Studio, llama.cpp / vLLM) for Ask Etude. */
+  localUrl?: string;
+  /** The in-app assistant's default model ref (etude:…, chatgpt:…, anthropic:…, openai:…, gemini:…, openrouter:…, local:…, custom:…); null uses the feedback model. */
   agent?: { model: string | null; effort?: string };
   /** External agents over ACP, used as `agent:<id>`. */
   agents?: AcpAgentDef[];
@@ -101,10 +136,16 @@ export const draftOf = (s: SettingsResponse | SettingsDraft): SettingsDraft => (
 /** The decision provider "llm" grades with the chat model, same as having none. */
 export const usesDecisionModel = (ai: AiSettings) => ai.decision?.kind === "openrouter-decisions";
 
-export type PresetId = "etude" | "openrouter" | "openai" | "chatgpt" | "local";
+export type PresetId = "etude" | "openrouter" | "anthropic" | "openai" | "gemini" | "chatgpt" | "local";
 
 export function presetAi(id: PresetId, defaults: AiSettings, current: AiSettings): AiSettings {
-  const keep = { autoFeedback: current.autoFeedback, language: current.language, agent: current.agent, agents: current.agents };
+  const keep = {
+    autoFeedback: current.autoFeedback,
+    language: current.language,
+    localUrl: current.localUrl,
+    agent: current.agent,
+    agents: current.agents,
+  };
   if (id === "etude")
     return {
       ...keep,
@@ -121,17 +162,36 @@ export function presetAi(id: PresetId, defaults: AiSettings, current: AiSettings
       feedback: { kind: "chatgpt", model: CHATGPT_DEFAULT_MODEL, vision: true, timeoutMs: 60000 },
       vision: null,
     };
-  if (id === "openai")
+  if (id === "anthropic") {
+    const spec = directProviderById("anthropic")!;
     return {
       ...keep,
       decision: null,
-      feedback: { kind: "openai-chat", url: "https://api.openai.com/v1/chat/completions", model: "gpt-6-luna", apiKeyEnv: "OPENAI_API_KEY", vision: true, temperature: 0.3, timeoutMs: 45000 },
+      feedback: { kind: "anthropic", url: spec.url, model: spec.defaultModel, apiKeyEnv: spec.apiKeyEnv, vision: true, temperature: 0.3, timeoutMs: 45000 },
       vision: null,
     };
+  }
+  if (id === "openai" || id === "gemini") {
+    const spec = directProviderById(id)!;
+    return {
+      ...keep,
+      decision: null,
+      feedback: { kind: "openai-chat", url: spec.url, model: spec.defaultModel, apiKeyEnv: spec.apiKeyEnv, vision: true, temperature: 0.3, timeoutMs: 45000 },
+      vision: null,
+    };
+  }
+  const existingLocal = current.localUrl?.trim() || (isOpenAiChat(current.feedback) && isLocalUrl(current.feedback.url) ? current.feedback.url : "");
   return {
     ...keep,
     decision: null,
-    feedback: { kind: "openai-chat", url: "http://127.0.0.1:8080/v1/chat/completions", model: "", vision: false, temperature: 0.3, timeoutMs: 60000 },
+    feedback: {
+      kind: "openai-chat",
+      url: existingLocal || LOCAL_SERVER_PRESETS[0].chatUrl,
+      model: isOpenAiChat(current.feedback) && isLocalUrl(current.feedback.url) ? current.feedback.model : "",
+      vision: false,
+      temperature: 0.3,
+      timeoutMs: 60000,
+    },
     vision: null,
   };
 }
@@ -139,10 +199,12 @@ export function presetAi(id: PresetId, defaults: AiSettings, current: AiSettings
 export function matchPreset(ai: AiSettings, defaults: AiSettings | undefined): PresetId | null {
   if (ai.feedback?.kind === "etude-cloud") return "etude";
   if (!usesDecisionModel(ai) && ai.feedback?.kind === "chatgpt") return "chatgpt";
+  if (!usesDecisionModel(ai) && ai.feedback?.kind === "anthropic" && (!ai.feedback.url || directProviderForUrl(ai.feedback.url)?.id === "anthropic")) return "anthropic";
   const url = isOpenAiChat(ai.feedback) ? ai.feedback.url : "";
   if (defaults && usesDecisionModel(ai) && url === (isOpenAiChat(defaults.feedback) ? defaults.feedback.url : "")) return "openrouter";
-  if (!usesDecisionModel(ai) && url.startsWith("https://api.openai.com/")) return "openai";
-  if (!usesDecisionModel(ai) && /^https?:\/\/(127\.0\.0\.1|localhost)[:/]/.test(url)) return "local";
+  if (!usesDecisionModel(ai) && directProviderForUrl(url)?.id === "openai") return "openai";
+  if (!usesDecisionModel(ai) && directProviderForUrl(url)?.id === "gemini") return "gemini";
+  if (!usesDecisionModel(ai) && isLocalUrl(url)) return "local";
   return null;
 }
 
@@ -153,9 +215,10 @@ export function keyVars(ai: AiSettings): { name: string; usedBy: string[] }[] {
     if (!name) return;
     out.set(name, [...(out.get(name) ?? []), by]);
   };
+  const keyEnvOf = (p: ChatProvider | null | undefined) => (isOpenAiChat(p) || isAnthropic(p) ? p.apiKeyEnv : undefined);
   if (usesDecisionModel(ai)) add(ai.decision?.apiKeyEnv, "verdicts");
-  add(isOpenAiChat(ai.feedback) ? ai.feedback.apiKeyEnv : undefined, usesDecisionModel(ai) ? "feedback" : "verdicts and feedback");
-  add(isOpenAiChat(ai.vision) ? ai.vision.apiKeyEnv : undefined, "drawings");
+  add(keyEnvOf(ai.feedback), usesDecisionModel(ai) ? "feedback" : "verdicts and feedback");
+  add(keyEnvOf(ai.vision), "drawings");
   return [...out].map(([name, usedBy]) => ({ name, usedBy }));
 }
 
@@ -187,6 +250,14 @@ function checkChat(p: OpenAiChatProvider, prefix: string, e: Errors) {
   if (p.timeoutMs != null && !(p.timeoutMs >= 1000 && p.timeoutMs <= 600_000)) e[`${prefix}.timeoutMs`] = "Between 1 and 600 seconds";
 }
 
+function checkAnthropic(p: AnthropicProvider, prefix: string, e: Errors) {
+  if (p.url && !isUrl(p.url)) e[`${prefix}.url`] = "Enter a full http(s) URL";
+  if (!p.model?.trim()) e[`${prefix}.model`] = "Enter the model name your endpoint serves";
+  if (p.apiKeyEnv && !ENV_NAME.test(p.apiKeyEnv)) e[`${prefix}.apiKeyEnv`] = "Letters, digits and underscores only";
+  if (p.temperature != null && !(p.temperature >= 0 && p.temperature <= 1)) e[`${prefix}.temperature`] = "Between 0 and 1";
+  if (p.timeoutMs != null && !(p.timeoutMs >= 1000 && p.timeoutMs <= 600_000)) e[`${prefix}.timeoutMs`] = "Between 1 and 600 seconds";
+}
+
 function checkChatGpt(p: ChatGptProvider, prefix: string, e: Errors) {
   if (!p.model?.trim()) e[`${prefix}.model`] = "Pick a model your ChatGPT plan offers";
   if (p.baseUrl && !isUrl(p.baseUrl)) e[`${prefix}.baseUrl`] = "Enter a full http(s) URL";
@@ -197,6 +268,7 @@ function checkProvider(p: ChatProvider, prefix: string, e: Errors) {
   if (isEtudeCloud(p)) {
     if (p.timeoutMs != null && !(p.timeoutMs >= 1000 && p.timeoutMs <= 600_000)) e[`${prefix}.timeoutMs`] = "Between 1 and 600 seconds";
   } else if (isChatGpt(p)) checkChatGpt(p, prefix, e);
+  else if (isAnthropic(p)) checkAnthropic(p, prefix, e);
   else checkChat(p, prefix, e);
 }
 
@@ -211,6 +283,7 @@ export function validate(d: SettingsDraft): Errors {
   }
   if (d.ai.feedback) checkProvider(d.ai.feedback, "feedback", e);
   if (d.ai.vision) checkProvider(d.ai.vision, "vision", e);
+  if (d.ai.localUrl?.trim() && !isUrl(d.ai.localUrl)) e["localUrl"] = "Enter a full http(s) URL";
   (d.ai.agents ?? []).forEach((a, i) => {
     if (!a.command.trim()) e[`agents.${i}.command`] = "Enter the program to run";
     if (!a.name.trim()) e[`agents.${i}.name`] = "Give it a name";
@@ -233,10 +306,12 @@ export function normalize(d: SettingsDraft): SettingsDraft {
   };
   // `ai.agents` belongs to the agents' cards (saved at once by the server), never to the page's Save.
   const { agents: _cards, ...ai } = d.ai;
+  const localUrl = ai.localUrl?.trim() || undefined;
   return {
     ...d,
     ai: {
       ...ai,
+      ...(localUrl ? { localUrl } : { localUrl: undefined }),
       decision: d.ai.decision?.kind === "openrouter-decisions" || d.ai.decision?.kind === "etude-cloud" ? clean(d.ai.decision) : null,
       feedback: clean(d.ai.feedback),
       vision: clean(d.ai.vision),

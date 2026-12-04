@@ -4,6 +4,7 @@ import { DEFAULT_SETTINGS, EtudeError, type Etude } from "../core/engine.ts";
 import { DEFAULT_PRESET } from "../core/model.ts";
 import { MAX_MEDIA_BYTES, mediaType } from "../core/media.ts";
 import { chatProviderKeyEnv } from "../core/ai.ts";
+import { ALL_PROVIDER_KEY_ENVS, isLocalUrl, LOCAL_SERVER_PRESETS, modelsUrlForChatUrl, normalizeChatCompletionsUrl } from "../core/ai-providers.ts";
 import { chatGptNativeHost, readChatGptHostId } from "../core/chatgpt.ts";
 import { agentFor } from "../core/agent.ts";
 import { isEventName, telemetryAllowed, telemetryFor } from "../core/telemetry.ts";
@@ -103,11 +104,15 @@ export function settingsRoutes(app: Hono, etude: Etude) {
   // ------------------------------------------------------------ settings
   app.get("/api/settings", (c) => {
     const s = etude.settings();
-    // OpenRouter's key is also asked for by Settings → AI → Providers (agents' models), used for grading or not.
-    const keys = [...new Set([s.ai.decision?.apiKeyEnv, chatProviderKeyEnv(s.ai.feedback), chatProviderKeyEnv(s.ai.vision), "OPENROUTER_API_KEY"].filter(Boolean) as string[])];
+    // Report every built-in direct/router provider key alongside any custom env vars configured on grading providers.
+    const keys = [
+      ...new Set(
+        [s.ai.decision?.apiKeyEnv, chatProviderKeyEnv(s.ai.feedback), chatProviderKeyEnv(s.ai.vision), ...ALL_PROVIDER_KEY_ENVS].filter(Boolean) as string[],
+      ),
+    ];
     return c.json({
       ...s,
-      keyStatus: Object.fromEntries(keys.map((k) => [k, !!process.env[k]])),
+      keyStatus: Object.fromEntries(keys.map((k) => [k, !!process.env[k]?.trim()])),
       dbPath: etude.path,
       mediaDir: etude.mediaDir,
       version: VERSION,
@@ -116,6 +121,31 @@ export function settingsRoutes(app: Hono, etude: Etude) {
   });
   app.get("/api/defaults", (c) => c.json(DEFAULT_PRESET));
   app.post("/api/ai/test", async (c) => c.json(await etude.testAi()));
+  // Probe local OpenAI-compatible servers (Ollama, LM Studio, llama.cpp / vLLM, or an explicit localhost ?url=…) for live models.
+  app.get("/api/ai/local/detect", async (c) => {
+    const rawUrl = c.req.query("url")?.trim();
+    if (rawUrl) {
+      const chatUrl = normalizeChatCompletionsUrl(rawUrl);
+      if (!isLocalUrl(chatUrl)) throw new EtudeError("local detection only probes loopback URLs (localhost / 127.0.0.1)", 400);
+    }
+    const targets = rawUrl
+      ? [{ id: "custom", label: rawUrl, chatUrl: normalizeChatCompletionsUrl(rawUrl), modelsUrl: modelsUrlForChatUrl(rawUrl) }]
+      : LOCAL_SERVER_PRESETS.map((p) => ({ id: p.id, label: p.label, chatUrl: p.chatUrl, modelsUrl: p.modelsUrl }));
+    const probe = async (t: { id: string; label: string; chatUrl: string; modelsUrl: string }) => {
+      try {
+        const res = await fetch(t.modelsUrl, { signal: AbortSignal.timeout(900) });
+        if (!res.ok) return { ...t, reachable: false, models: [] as string[] };
+        const json = (await res.json()) as { data?: any[]; models?: any[] };
+        const rows = Array.isArray(json?.data) ? json.data : Array.isArray(json?.models) ? json.models : [];
+        const models = [...new Set(rows.map((r) => String(r?.id ?? r?.name ?? "").trim()).filter(Boolean))];
+        return { ...t, reachable: true, models };
+      } catch {
+        return { ...t, reachable: false, models: [] as string[] };
+      }
+    };
+    const servers = await Promise.all(targets.map(probe));
+    return c.json({ servers });
+  });
   // Your OK for each AI provider, for grading and Ask: in the iPhone app nothing goes to one you haven't agreed to.
   const askProviders = () => [agentFor(etude).askProvider()];
   // `ready` per provider (a key set, ChatGPT signed in) lets the iPhone app ask at launch only where AI is set up.
@@ -124,6 +154,7 @@ export function settingsRoutes(app: Hono, etude: Etude) {
   app.post("/api/ai/consent/withdraw", async (c) => (etude.withdrawAiConsent((await body(c)).provider), c.json(etude.aiConsentStatus(askProviders()))));
   app.patch("/api/settings", async (c) => {
     const next = etude.updateSettings(await body(c));
+    agentFor(etude).clearModelCache();
     // A Privacy toggle turned off drops what was waiting to be sent, at once.
     telemetryFor(etude).applyPrefs();
     return c.json(next);
@@ -148,7 +179,9 @@ export function settingsRoutes(app: Hono, etude: Etude) {
   app.post("/api/settings/key", async (c) => {
     const b = await body<{ name?: unknown; value?: unknown }>(c);
     if (b.value != null && typeof b.value !== "string") throw new EtudeError("value must be text");
-    return c.json(etude.setApiKey(String(b.name ?? ""), (b.value as string | null | undefined) ?? null));
+    const out = etude.setApiKey(String(b.name ?? ""), (b.value as string | null | undefined) ?? null);
+    agentFor(etude).clearModelCache();
+    return c.json(out);
   });
   app.get("/api/onboarding", (c) => c.json(etude.onboardingStatus()));
 

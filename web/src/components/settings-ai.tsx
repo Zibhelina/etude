@@ -1,6 +1,6 @@
 // Settings → AI: grading (providers, presets, key status and a live test), then Ask's agents and their providers.
 import { useCallback, useEffect, useState } from "react";
-import { CircleAlert, CircleCheck, ExternalLink, FlaskConical, Loader2, Sparkles } from "lucide-react";
+import { CircleAlert, CircleCheck, ExternalLink, FlaskConical, Loader2, RefreshCw, Sparkles } from "lucide-react";
 import { AskSettings } from "@/components/settings-agents";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -21,17 +21,23 @@ import { ChatGptBlock } from "@/components/settings-chatgpt";
 import { AiConsentBlocks, useAiConsent } from "@/components/ai-consent";
 import {
   aiProvidersOf,
+  directProviderById,
+  isAnthropic,
   isChatGpt,
   isEtudeCloud,
   isOpenAiChat,
   keyVars,
+  LOCAL_SERVER_PRESETS,
   matchPreset,
+  normalizeChatCompletionsUrl,
   presetAi,
   providersForKey,
   usesDecisionModel,
   type AiSettings,
+  type AnthropicProvider,
   type ChatGptProvider,
   type ChatProvider,
+  type DirectProviderSpec,
   type Errors,
   type EtudeCloudProvider,
   type OpenAiChatProvider,
@@ -40,10 +46,14 @@ import {
   type TestResult,
 } from "@/components/settings-model";
 
+export const AI_KEYS_EVENT = "etude:ai-keys-changed";
+
 const PRESETS: { id: PresetId; label?: string; labelKey?: string; hintKey: string }[] = [
   { id: "etude", labelKey: "settings.ai.preset.etudeLabel", hintKey: "settings.ai.preset.etudeHint" },
   { id: "openrouter", label: "OpenRouter", hintKey: "settings.ai.preset.openrouterHint" },
+  { id: "anthropic", label: "Anthropic", hintKey: "settings.ai.preset.anthropicHint" },
   { id: "openai", label: "OpenAI", hintKey: "settings.ai.preset.openaiHint" },
+  { id: "gemini", label: "Google Gemini", hintKey: "settings.ai.preset.geminiHint" },
   { id: "chatgpt", label: "ChatGPT", hintKey: "settings.ai.preset.chatgptHint" },
   { id: "local", labelKey: "settings.ai.preset.localLabel", hintKey: "settings.ai.preset.localHint" },
 ];
@@ -72,14 +82,17 @@ export function AiSection({ ai, saved, errors, onChange }: { ai: AiSettings; sav
   const set = (patch: Partial<AiSettings>) => onChange({ ...ai, ...patch });
   const fb = ai.feedback;
   const fbOpen = isOpenAiChat(fb) ? fb : null;
+  const fbAnth = isAnthropic(fb) ? fb : null;
   const fbGpt = isChatGpt(fb) ? fb : null;
   const fbEtude = isEtudeCloud(fb) ? fb : null;
   const setFb = (patch: Partial<OpenAiChatProvider>) => set({ feedback: { ...(fbOpen ?? { kind: "openai-chat", url: "", model: "" }), ...patch } });
+  const setFbAnth = (patch: Partial<AnthropicProvider>) => set({ feedback: { ...(fbAnth ?? { kind: "anthropic", url: "https://api.anthropic.com/v1/messages", model: "", apiKeyEnv: "ANTHROPIC_API_KEY" }), ...patch } });
+  const directSpec = preset === "anthropic" || preset === "openai" || preset === "gemini" ? directProviderById(preset) ?? null : null;
   const visionOpen = isOpenAiChat(ai.vision) ? ai.vision : null;
   const visionTarget = ai.vision ?? (fb?.vision ? fb : null);
 
   // Endpoints stay folded unless something in them needs fixing or the setup matches no preset.
-  const endpointError = Object.keys(errors).some((k) => /^(decision|feedback|vision)\./.test(k) && k !== "feedback.model");
+  const endpointError = Object.keys(errors).some((k) => /^(decision|feedback|vision)\./.test(k) && k !== "feedback.model" && !(preset === "local" && k === "feedback.url"));
   const presets = PRESETS.filter((p) => chatGptSignInHere() || p.id !== "chatgpt");
   const err = (k: string) => translateSettingsError(errors[k], t);
 
@@ -128,7 +141,24 @@ export function AiSection({ ai, saved, errors, onChange }: { ai: AiSettings; sav
               onChange={(patch: Partial<ChatGptProvider>) => set({ feedback: { ...fbGpt, ...patch } })}
             />
           )}
-          {!fbEtude && <KeysBlock ai={ai} saved={saved} />}
+          {directSpec && (fbOpen || fbAnth) && (
+            <DirectModelBlock
+              spec={directSpec}
+              model={(fbAnth ?? fbOpen)!.model}
+              error={err("feedback.model")}
+              onChange={(model) => (fbAnth ? setFbAnth({ model }) : setFb({ model }))}
+            />
+          )}
+          {preset === "local" && fbOpen && (
+            <LocalGradingBlock
+              url={fbOpen.url}
+              model={fbOpen.model}
+              urlError={err("feedback.url")}
+              modelError={err("feedback.model")}
+              onChange={(patch) => setFb(patch)}
+            />
+          )}
+          {!fbEtude && (preset !== "local" || keyVars(ai).length > 0) && <KeysBlock ai={ai} saved={saved} />}
           <AiConsentBlocks savedAi={saved.ai} />
         </Group>
 
@@ -224,8 +254,84 @@ export function AiSection({ ai, saved, errors, onChange }: { ai: AiSettings; sav
                     </label>
                     <BigSwitch id="fb-vision" checked={fbGpt.vision !== false} onCheckedChange={(v) => set({ feedback: { ...fbGpt, vision: v } })} />
                   </div>
+                ) : fbAnth ? (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label={t("settings.ai.field.protocol")} className="sm:col-span-2">
+                    <Select
+                      value="anthropic"
+                      onValueChange={(v) => {
+                        if (v === "openai-chat") {
+                          set({
+                            feedback: {
+                              kind: "openai-chat",
+                              url: "https://api.openai.com/v1/chat/completions",
+                              model: fbAnth.model,
+                              apiKeyEnv: fbAnth.apiKeyEnv === "ANTHROPIC_API_KEY" ? "OPENAI_API_KEY" : fbAnth.apiKeyEnv,
+                              vision: fbAnth.vision,
+                              temperature: fbAnth.temperature,
+                              timeoutMs: fbAnth.timeoutMs,
+                            },
+                          });
+                        }
+                      }}
+                    >
+                      <SelectTrigger className="phone:h-10 h-9 w-full"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="openai-chat">{t("settings.ai.field.protocolOpenAi")}</SelectItem>
+                        <SelectItem value="anthropic">{t("settings.ai.field.protocolAnthropic")}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                  <TextField label={t("settings.ai.field.url")} mono className="sm:col-span-2" value={fbAnth.url ?? ""} error={err("feedback.url")} onChange={(v) => setFbAnth({ url: v })} placeholder="https://api.anthropic.com/v1/messages" />
+                  <TextField label={t("settings.ai.field.model")} mono value={fbAnth.model} error={err("feedback.model")} onChange={(v) => setFbAnth({ model: v })} placeholder="claude-sonnet-4-6" />
+                  <TextField
+                    label={t("settings.ai.field.apiKeyVar")}
+                    mono
+                    value={fbAnth.apiKeyEnv ?? ""}
+                    error={err("feedback.apiKeyEnv")}
+                    hint={!fbAnth.apiKeyEnv ? t("settings.ai.field.apiKeyVarEmptyHint") : undefined}
+                    onChange={(v) => setFbAnth({ apiKeyEnv: v })}
+                    placeholder="ANTHROPIC_API_KEY"
+                  />
+                  <NumberField label={t("settings.ai.field.timeout")} suffix="s" value={sec(fbAnth.timeoutMs ?? 45000)} error={err("feedback.timeoutMs")} onChange={(v) => setFbAnth({ timeoutMs: ms(v) })} />
+                  <NumberField label={t("settings.ai.field.temperature")} step={0.1} value={fbAnth.temperature ?? 0.3} error={err("feedback.temperature")} hint={t("settings.ai.field.temperatureHint")} onChange={(v) => setFbAnth({ temperature: v })} />
+                  <div className="flex items-center justify-between gap-4 border-t pt-4 sm:col-span-2">
+                    <label htmlFor="fb-vision" className="min-w-0">
+                      <span className="block text-sm">{t("settings.ai.feedbackModel.acceptsImages")}</span>
+                      <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">{t("settings.ai.feedbackModel.acceptsImagesHintCustom")}</span>
+                    </label>
+                    <BigSwitch id="fb-vision" checked={fbAnth.vision !== false} onCheckedChange={(v) => setFbAnth({ vision: v })} />
+                  </div>
+                </div>
                 ) : (
                 <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label={t("settings.ai.field.protocol")} className="sm:col-span-2">
+                    <Select
+                      value="openai-chat"
+                      onValueChange={(v) => {
+                        if (v === "anthropic") {
+                          const spec = directProviderById("anthropic")!;
+                          set({
+                            feedback: {
+                              kind: "anthropic",
+                              url: spec.url,
+                              model: spec.defaultModel,
+                              apiKeyEnv: spec.apiKeyEnv,
+                              vision: true,
+                              temperature: Math.min(1, fbOpen?.temperature ?? 0.3),
+                              timeoutMs: fbOpen?.timeoutMs ?? 45000,
+                            },
+                          });
+                        }
+                      }}
+                    >
+                      <SelectTrigger className="phone:h-10 h-9 w-full"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="openai-chat">{t("settings.ai.field.protocolOpenAi")}</SelectItem>
+                        <SelectItem value="anthropic">{t("settings.ai.field.protocolAnthropic")}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </Field>
                   <TextField label={t("settings.ai.field.url")} mono className="sm:col-span-2" value={fbOpen?.url ?? ""} error={err("feedback.url")} onChange={(v) => setFb({ url: v })} placeholder="https://openrouter.ai/api/v1/chat/completions" />
                   <TextField label={t("settings.ai.field.model")} mono value={fbOpen?.model ?? ""} error={err("feedback.model")} onChange={(v) => setFb({ model: v })} placeholder={preset === "local" ? t("settings.ai.field.localModelPlaceholder") : ""} />
                   <TextField
@@ -288,6 +394,155 @@ export function AiSection({ ai, saved, errors, onChange }: { ai: AiSettings; sav
         <AskSettings saved={saved} />
       </div>
     </Section>
+  );
+}
+
+function DirectModelBlock({
+  spec,
+  model,
+  error,
+  onChange,
+}: {
+  spec: DirectProviderSpec;
+  model: string;
+  error?: string;
+  onChange(model: string): void;
+}) {
+  const { t } = useI18n();
+  return (
+    <Block title={t("settings.ai.direct.modelTitle")} description={t("settings.ai.direct.modelHint", { provider: spec.label })}>
+      <div className="flex flex-col gap-2.5">
+        <div className="flex flex-wrap gap-1.5">
+          {spec.fallbackModels.map((m) => {
+            const active = model === m.id;
+            return (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => onChange(m.id)}
+                className={cn(
+                  "rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
+                  active
+                    ? "border-foreground/50 bg-foreground/10 text-foreground"
+                    : "border-border/80 text-muted-foreground hover:border-foreground/30 hover:text-foreground",
+                )}
+              >
+                {m.name}
+              </button>
+            );
+          })}
+        </div>
+        <TextField label={t("settings.ai.field.model")} mono value={model} error={error} onChange={onChange} placeholder={spec.defaultModel} />
+      </div>
+    </Block>
+  );
+}
+
+function LocalGradingBlock({
+  url,
+  model,
+  urlError,
+  modelError,
+  onChange,
+}: {
+  url: string;
+  model: string;
+  urlError?: string;
+  modelError?: string;
+  onChange(patch: Partial<OpenAiChatProvider>): void;
+}) {
+  const { t } = useI18n();
+  const [detecting, setDetecting] = useState(false);
+  const [detected, setDetected] = useState<{ id: string; label: string; chatUrl: string; models: string[] }[] | null>(null);
+
+  const detect = async () => {
+    setDetecting(true);
+    try {
+      const res = await api.detectLocalAi();
+      const found = res.servers.filter((s) => s.reachable);
+      setDetected(found);
+      const first = found.find((s) => s.models.length > 0) ?? found[0];
+      if (first) {
+        onChange({ url: first.chatUrl, ...(first.models[0] ? { model: first.models[0] } : {}) });
+      }
+    } catch {
+      setDetected([]);
+    } finally {
+      setDetecting(false);
+    }
+  };
+
+  const models = detected?.flatMap((s) => s.models.map((m) => ({ server: s, model: m }))) ?? [];
+
+  return (
+    <Block
+      title={t("settings.ai.local.title")}
+      description={t("settings.ai.local.description")}
+      stackAside
+      aside={
+        !serverless() ? (
+          <Button size="sm" variant="outline" className="phone:h-10 h-8 gap-1.5" disabled={detecting} onClick={() => void detect()} data-local-detect>
+            {detecting ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}
+            {detecting ? t("settings.ai.local.detecting") : t("settings.ai.local.detect")}
+          </Button>
+        ) : undefined
+      }
+    >
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap gap-1.5">
+          {LOCAL_SERVER_PRESETS.map((p) => {
+            const active = normalizeChatCompletionsUrl(url) === p.chatUrl;
+            return (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => onChange({ url: p.chatUrl })}
+                className={cn(
+                  "rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
+                  active
+                    ? "border-foreground/50 bg-foreground/10 text-foreground"
+                    : "border-border/80 text-muted-foreground hover:border-foreground/30 hover:text-foreground",
+                )}
+              >
+                {p.label}
+              </button>
+            );
+          })}
+        </div>
+        {detected && models.length > 0 && (
+          <div className="flex flex-col gap-1.5">
+            <span className="text-xs font-medium text-muted-foreground">{t("settings.ai.local.detectedModels")}</span>
+            <div className="flex flex-wrap gap-1.5">
+              {models.map(({ server, model: m }) => {
+                const active = model === m && normalizeChatCompletionsUrl(url) === server.chatUrl;
+                return (
+                  <button
+                    key={`${server.chatUrl}:${m}`}
+                    type="button"
+                    onClick={() => onChange({ url: server.chatUrl, model: m })}
+                    className={cn(
+                      "rounded-full border px-2.5 py-1 font-mono text-xs transition-colors",
+                      active
+                        ? "border-foreground/50 bg-foreground/10 text-foreground"
+                        : "border-border/80 text-muted-foreground hover:border-foreground/30 hover:text-foreground",
+                    )}
+                  >
+                    {m}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+        {detected && detected.length === 0 && (
+          <p className="text-xs text-muted-foreground">{t("settings.ai.local.noneFound")}</p>
+        )}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <TextField label={t("settings.ai.field.url")} mono className="sm:col-span-2" value={url} error={urlError} onChange={(v) => onChange({ url: v })} placeholder={LOCAL_SERVER_PRESETS[0].chatUrl} />
+          <TextField label={t("settings.ai.field.model")} mono className="sm:col-span-2" value={model} error={modelError} onChange={(v) => onChange({ model: v })} placeholder={t("settings.ai.field.localModelPlaceholder")} />
+        </div>
+      </div>
+    </Block>
   );
 }
 
@@ -441,16 +696,27 @@ function LocalKeysBlock({ ai, vars, saved, description }: { ai: AiSettings; vars
   const [values, setValues] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const consent = useAiConsent();
+  useEffect(() => setStatus((prev) => ({ ...prev, ...saved.keyStatus })), [saved.keyStatus]);
+  useEffect(() => {
+    const onKeys = (e: Event) => {
+      const detail = (e as CustomEvent<{ name: string; set: boolean }>).detail;
+      if (detail?.name) setStatus((s) => ({ ...s, [detail.name]: detail.set }));
+    };
+    window.addEventListener(AI_KEYS_EVENT, onKeys);
+    return () => window.removeEventListener(AI_KEYS_EVENT, onKeys);
+  }, []);
   // A new key turns grading on with its provider: in the iPhone app the person agrees to that provider first.
   const saveKey = (name: string, value: string) => consent.confirm(providersForKey(ai, name), () => void save(name, value));
   const save = async (name: string, value: string) => {
     setBusy(name);
     try {
       await saveApiKey(name, value);
-      setStatus((s) => ({ ...s, [name]: !!value.trim() }));
+      const isSet = !!value.trim();
+      setStatus((s) => ({ ...s, [name]: isSet }));
       setValues((v) => ({ ...v, [name]: "" }));
+      window.dispatchEvent(new CustomEvent(AI_KEYS_EVENT, { detail: { name, set: isSet } }));
       toast.success(
-        value.trim()
+        isSet
           ? (serverless() ? t("settings.ai.keys.savedOnDevice", { name }) : t("settings.ai.keys.saved", { name }))
           : t("settings.ai.keys.removed", { name }),
       );

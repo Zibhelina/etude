@@ -3,7 +3,7 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "rea
 import { cn } from "@/lib/utils";
 
 /** Computer Modern for the big numerals, matching the wordmark. */
-export const SERIF = { fontFamily: "KaTeX_Main, 'Latin Modern Roman', 'CMU Serif', Georgia, serif" } as const;
+export const SERIF = { fontFamily: "var(--font-sans, 'Inter', ui-sans-serif, system-ui, sans-serif)", fontWeight: 660, letterSpacing: "-0.03em" } as const;
 
 /** Width of an element in CSS pixels. */
 export function useWidth<T extends HTMLElement>() {

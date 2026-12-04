@@ -3,23 +3,64 @@
 <!-- The social share image (site/src/assets/og.png). Render with site/tools/shoot.mjs after a build. -->
 <link rel="stylesheet" href="../../dist/assets/site.css">
 <style>
-  body { width: 1200px; height: 630px; overflow: hidden; margin: 0; }
-  .og { position: relative; height: 100%; display: grid; grid-template-columns: 1.1fr 0.9fr; align-items: center; gap: 3rem; padding: 0 4.5rem; isolation: isolate; }
-  .og .hero-bg { inset: 0; }
-  .og h1 { font-size: 4.1rem; line-height: 1.02; letter-spacing: -0.045em; font-weight: 640; margin: 1.6rem 0 0; }
-  .og h1 em { font-style: italic; font-family: var(--font-serif); font-weight: 400; color: var(--highlight); font-size: 1.08em; }
-  .og .wordmark { font-size: 2.6rem; }
-  .og p { color: var(--muted-foreground); font-size: 1.25rem; margin: 1.4rem 0 0; max-width: 30rem; }
-  .og .url { position: absolute; left: 4.5rem; bottom: 2.4rem; font: 0.95rem var(--font-mono); color: var(--muted-foreground); }
-  .og img { width: 100%; border-radius: 1rem; border: 1px solid var(--border); box-shadow: 0 30px 80px -30px #000; }
+  html, body { width: 1200px; height: 630px; overflow: hidden; margin: 0; background: oklch(0.13 0 0); }
+  .og {
+    position: relative; width: 1200px; height: 630px;
+    display: grid; grid-template-columns: 1.25fr 0.75fr; align-items: center; gap: 3.5rem;
+    padding: 0 4.5rem; isolation: isolate; overflow: hidden;
+    background:
+      radial-gradient(48% 65% at 78% 48%, rgb(125 176 179 / 18%), transparent 70%),
+      radial-gradient(42% 58% at 62% 28%, rgb(83 158 136 / 14%), transparent 72%),
+      oklch(0.13 0 0);
+  }
+  .og::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none; z-index: -1;
+    background-image: linear-gradient(oklch(1 0 0 / 3.5%) 1px, transparent 1px), linear-gradient(90deg, oklch(1 0 0 / 3.5%) 1px, transparent 1px);
+    background-size: 48px 48px;
+    mask-image: radial-gradient(75% 75% at 68% 50%, #000, transparent 85%);
+  }
+  .og-brand { display: inline-flex; align-items: center; gap: 0.9rem; }
+  .og-brand .wordmark { font-size: 2.35rem; color: var(--foreground); }
+  .og h1 {
+    font-size: 4.55rem; line-height: 0.99; letter-spacing: -0.042em; font-weight: 690;
+    margin: 1.4rem 0 0; color: var(--foreground);
+  }
+  .og h1 em { font-style: normal; color: var(--highlight); }
+  .og p { color: var(--muted-foreground); font-size: 1.32rem; line-height: 1.5; margin: 1.35rem 0 0; max-width: 34rem; }
+  .og-pills { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.85rem; }
+  .og-pills span {
+    padding: 0.42rem 0.95rem; border-radius: 9999px; font-size: 0.88rem; font-weight: 580;
+    color: var(--foreground); background: oklch(0.175 0 0 / 90%);
+    border: 1px solid oklch(1 0 0 / 11%); box-shadow: inset 0 0.5px 0 oklch(1 0 0 / 12%);
+  }
+  .og-art {
+    display: grid; place-items: center;
+  }
+  .og-art img {
+    width: 340px; height: 340px; display: block;
+    filter: drop-shadow(0 28px 48px oklch(0 0 0 / 55%)) drop-shadow(0 0 42px rgb(125 176 179 / 22%));
+  }
+  .og .url {
+    position: absolute; left: 4.5rem; bottom: 2.2rem;
+    font: 500 0.95rem var(--font-mono); color: var(--highlight); letter-spacing: 0.01em;
+  }
 </style></head>
 <body><div class="og">
-  <div class="hero-bg" aria-hidden="true"><div class="grid"></div><div class="glow"></div></div>
   <div>
-    <div class="wordmark"><span class="eps">ε</span>tude</div>
-    <h1>Flashcards that can be <em>anything</em> a web page can be.</h1>
-    <p>Programmable card types, AI grading, FSRS-6 and exam deadlines.</p>
+    <div class="og-brand">
+      <span class="wordmark">etude</span>
+    </div>
+    <h1>Practice <em>anything.</em></h1>
+    <p>Every card type is a small program. Compute, drag, play, draw or prove — graded by scripts or AI.</p>
+    <div class="og-pills">
+      <span>Programmable cards</span>
+      <span>FSRS-6 &amp; exams</span>
+      <span>AI grading</span>
+      <span>Open source</span>
+    </div>
   </div>
-  <img src="../../src/assets/cards/chess.webp" alt="">
-  <div class="url">github.com/Zibhelina/etude</div>
+  <div class="og-art">
+    <img src="../../src/assets/logo.svg" alt="">
+  </div>
+  <div class="url">etude.study</div>
 </div></body></html>

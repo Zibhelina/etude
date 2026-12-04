@@ -2,6 +2,9 @@
    every rule under .lv afterwards, so none of this reaches the rest of the site. */
 @import "tailwindcss" source(none);
 @source "./main.tsx";
+@source "./legacy/stats.tsx";
+@source "./legacy/stats-viz.tsx";
+@source "./legacy/stats-charts.tsx";
 @source "../../web/src/pages/stats.tsx";
 @source "../../web/src/components/stats-viz.tsx";
 @source "../../web/src/components/stats-charts.tsx";
@@ -51,8 +54,9 @@
 }
 
 :root {
-  /* the site has no chart tokens; these are the app's */
-  --chart-2: oklch(0.72 0.12 250);
+  /* Chart accents harmonized with Midnight + Pale Mineral Blue + Celadon Jade */
+  --chart-1: #7db0b3;
+  --chart-2: #539E88;
   --chart-3: oklch(0.8 0.14 85);
   container-type: inline-size;
   display: block;
@@ -68,6 +72,7 @@
 }
 
 .tabular { font-variant-numeric: tabular-nums; }
+.score-serif { font-family: var(--font-sans) !important; font-weight: 670 !important; letter-spacing: -0.032em !important; }
 @media (prefers-reduced-motion: reduce) { .viz-anim { transition: none !important; } }
 
 /* On the page, a panel is its content: no card box, no header, nothing between it and the page. */
@@ -86,7 +91,7 @@ section[aria-label="Overview"] > div > div:last-child { border-left: 0 !importan
   section[aria-label="Overview"] > div > div:first-child { display: grid; grid-template-columns: 1fr 1fr; column-gap: 1.75rem; align-items: center; }
 }
 @container (max-width: 26rem) {
-  section[aria-label="Overview"] > div > div:first-child { gap: 1.25rem; }
+  section[aria-label="Overview"] > div > div:first-child { gap: 1.1rem; flex-wrap: wrap; }
 }
 
 /* The tag chips and rows bleed a few pixels past their box in the app; here they stay inside it, so

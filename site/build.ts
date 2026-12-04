@@ -89,27 +89,30 @@ for (const page of ["index.html", "download.html", "404.html"]) {
   };
   const footerLangsHtml = (slug: string, currentLoc: string | null, ariaLabel: string) => {
     const items = [
-      `<a href="${pageRelHref(slug, currentLoc, null)}" hreflang="en" lang="en"${currentLoc === null ? ' aria-current="page"' : ""}>English</a>`,
+      `<a href="${pageRelHref(slug, currentLoc, null)}" hreflang="en" lang="en"${currentLoc === null ? ' aria-current="page"' : ""} onclick="try{localStorage.setItem('etude.site.lang','en')}catch{}">English</a>`,
       ...siteLocales.map((loc) => {
         const s = localeStrings.get(loc);
-        return `<a href="${pageRelHref(slug, currentLoc, loc)}" hreflang="${loc}" lang="${loc}"${currentLoc === loc ? ' aria-current="page"' : ""}>${attr(s.nativeName ?? loc)}</a>`;
+        return `<a href="${pageRelHref(slug, currentLoc, loc)}" hreflang="${loc}" lang="${loc}"${currentLoc === loc ? ' aria-current="page"' : ""} onclick="try{localStorage.setItem('etude.site.lang',${JSON.stringify(loc)})}catch{}">${attr(s.nativeName ?? loc)}</a>`;
       }),
     ];
     return `<span class="footer-langs" aria-label="${attr(ariaLabel)}">${items.join("")}</span>`;
   };
-  const navLangHtml = (slug: string, currentLoc: string | null) => {
-    if (!siteLocales.length) return "";
-    const targetLoc = currentLoc ? null : siteLocales[0];
-    const label = targetLoc ? (localeStrings.get(targetLoc)?.shortLabel ?? targetLoc) : "EN";
-    const aria = targetLoc ? (localeStrings.get(targetLoc)?.nativeName ?? targetLoc) : "English";
-    const langAttr = targetLoc ?? "en";
-    return `<a class="nav-lang" href="${pageRelHref(slug, currentLoc, targetLoc)}" hreflang="${langAttr}" lang="${langAttr}" aria-label="${attr(aria)}">${attr(label)}</a>`;
+  // Route visitors on default EN pages to their browser's matching locale automatically (unless they explicitly picked a language in the footer).
+  const autoLangScript = (slug: string, currentLoc: string | null) => {
+    if (currentLoc !== null || !siteLocales.length) return "";
+    const targets: Record<string, string> = {};
+    for (const loc of siteLocales) {
+      const href = pageRelHref(slug, null, loc);
+      targets[loc.toLowerCase()] = href;
+      const base = loc.split("-")[0]?.toLowerCase();
+      if (base && !targets[base]) targets[base] = href;
+    }
+    return `<script>(function(){try{if(localStorage.getItem("etude.site.lang"))return;var m=${JSON.stringify(targets)};var ls=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""];for(var i=0;i<ls.length;i++){var raw=String(ls[i]||"").toLowerCase();if(!raw)continue;var b=raw.split("-")[0];if(b==="en")return;var to=m[raw]||m[b];if(to){location.replace(to+location.search+location.hash);return;}}}catch(e){}})();</script>`;
   };
   const injectSeoAndLang = (html: string, slug: string, currentLoc: string | null, langAria = "Language") => {
     let outHtml = html.replace(/<link rel="canonical"[^>]*>\n?/g, "");
-    outHtml = outHtml.replace("</head>", `${hreflangTags(slug, currentLoc)}\n</head>`);
-    const navBtn = navLangHtml(slug, currentLoc);
-    if (navBtn) outHtml = outHtml.replace(/(<div class="nav-end">)/, `$1\n      ${navBtn}`);
+    const autoScript = autoLangScript(slug, currentLoc);
+    outHtml = outHtml.replace("</head>", `${hreflangTags(slug, currentLoc)}${autoScript ? `\n${autoScript}` : ""}\n</head>`);
     outHtml = outHtml.replace(/(<div class="fine">)/, `$1${footerLangsHtml(slug, currentLoc, langAria)}`);
     return outHtml;
   };
@@ -118,10 +121,10 @@ for (const page of ["index.html", "download.html", "404.html"]) {
     return `<footer class="footer">
   <div class="wrap">
     <div>
-      <a href="./" class="wordmark"><span class="eps">ε</span>tude</a>
+      <a href="./" class="wordmark wordmark-lockup"><img class="brand-mark" src="favicon.svg" alt="" width="26" height="26" aria-hidden="true"><span>etude</span></a>
       <p>${attr(f.tagline)}</p>
     </div>
-    <div><h4>${attr(f.product)}</h4><ul><li><a href="./#why">${attr(l.why)}</a></li><li><a href="./#cards">${attr(l.cards)}</a></li><li><a href="./#grading">${attr(l.grading)}</a></li><li><a href="./#exams">${attr(l.exams)}</a></li><li><a href="./#tempo">${attr(l.schedulers)}</a></li><li><a href="./#stats">${attr(l.stats)}</a></li><li><a href="./#decks">${attr(l.newDecks)}</a></li><li><a href="./#anki">${attr(l.anki)}</a></li><li><a href="./#market">${attr(l.market)}</a></li><li><a href="./#agents">${attr(l.agents)}</a></li><li><a href="sync">${attr(l.sync)}</a></li><li><a href="download.html">${attr(l.download)}</a></li><li><a href="../app/">${attr(l.webApp)}</a></li></ul></div>
+    <div><h4>${attr(f.product)}</h4><ul><li><a href="./#examples">${attr(l.examples)}</a></li><li><a href="./#agents">${attr(l.agents)}</a></li><li><a href="./#market">${attr(l.market)}</a></li><li><a href="./#plans">${attr(l.plans)}</a></li><li><a href="sync">${attr(l.sync)}</a></li><li><a href="download.html">${attr(l.download)}</a></li><li><a href="../app/">${attr(l.webApp)}</a></li></ul></div>
     <div><h4>${attr(f.docs)}</h4><ul><li><a href="https://github.com/Zibhelina/etude#readme">${attr(l.readme)}</a></li><li><a href="https://github.com/Zibhelina/etude/blob/main/docs/packs.md">${attr(l.packs)}</a></li><li><a href="https://github.com/Zibhelina/etude/blob/main/docs/types.md">${attr(l.cardTypes)}</a></li><li><a href="https://github.com/Zibhelina/etude/blob/main/docs/cli.md">${attr(l.cliRef)}</a></li></ul></div>
     <div><h4>${attr(f.project)}</h4><ul><li><a href="https://github.com/Zibhelina/etude">${attr(l.github)}</a></li><li><a href="https://www.youtube.com/@etudeapp">${attr(l.youtube)}</a></li><li><a href="https://github.com/Zibhelina/etude/blob/main/CHANGELOG.md">${attr(l.changelog)}</a></li><li><a href="https://github.com/Zibhelina/etude/blob/main/SECURITY.md">${attr(l.security)}</a></li><li><a href="https://github.com/Zibhelina/etude/issues">${attr(l.issues)}</a></li><li><a href="https://ko-fi.com/jhca">${attr(l.kofi)}</a></li></ul></div>
     <div><h4>${attr(f.helpLegal)}</h4><ul><li><a href="support">${attr(l.support)}</a></li><li><a href="mailto:hello@etude.study">hello@etude.study</a></li><li><a href="../terms">${attr(l.terms)}</a></li><li><a href="../privacy">${attr(l.privacy)}</a></li><li><a href="../refunds">${attr(l.refunds)}</a></li><li><a href="../creators">${attr(l.creators)}</a></li></ul></div>
@@ -135,12 +138,14 @@ for (const page of ["index.html", "download.html", "404.html"]) {
       .replace('<html lang="en">', `<html lang="${attr(s.locale)}" data-site-root="../">`)
       .replace('aria-label="Etude home"', `aria-label="${attr(n.homeAria)}"`)
       .replace('aria-label="Sections"', `aria-label="${attr(n.sectionsAria)}"`)
-      .replace('<a href="./#cards">Cards</a>', `<a href="./#cards">${attr(n.cards)}</a>`)
-      .replace('<a href="./#grading">Grading</a>', `<a href="./#grading">${attr(n.grading)}</a>`)
+      .replace('<a href="./#examples">Examples</a>', `<a href="./#examples">${attr(n.examples)}</a>`)
+      .replace('<a href="./#agents">Agents</a>', `<a href="./#agents">${attr(n.agents)}</a>`)
       .replace('<a href="./#market">Market</a>', `<a href="./#market">${attr(n.market)}</a>`)
-      .replace('<a href="sync"{{NAV_SYNC}}>Sync</a>', `<a href="sync"{{NAV_SYNC}}>${attr(n.sync)}</a>`)
+      .replace('<a href="./#plans"{{NAV_SYNC}}>Plans</a>', `<a href="./#plans"{{NAV_SYNC}}>${attr(n.plans)}</a>`)
       .replace('<a href="download.html">Download</a>', `<a href="download.html">${attr(n.download)}</a>`)
+      .replace('<a class="btn btn-ghost btn-sm nav-open" href="app/">Open app</a>', `<a class="btn btn-ghost btn-sm nav-open" href="app/">${attr(n.openApp)}</a>`)
       .replace('<a class="btn btn-ghost btn-sm" href="support"{{NAV_SUPPORT}}>Support</a>', `<a class="btn btn-ghost btn-sm" href="support"{{NAV_SUPPORT}}>${attr(n.support)}</a>`)
+      .replace('<a class="btn btn-primary btn-sm" href="download.html">Download</a>', `<a class="btn btn-primary btn-sm" href="download.html">${attr(n.download)}</a>`)
       .replace('aria-label="Etude on GitHub"', `aria-label="${attr(n.githubAria)}"`)
       .replaceAll("{{TITLE}}", attr(title))
       .replaceAll("{{DESCRIPTION}}", attr(description))

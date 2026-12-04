@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Not found · Etude</title>
+<meta name="theme-color" content="#0b1012">
 <script>
   // The web app is one page: a link to one of its screens (/app/study?deck=…) lands here, so hand
   // it back to the app, which opens that screen.
@@ -14,16 +15,59 @@
 </script>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <style>
-  @font-face { font-family: "Inter"; src: url("/assets/fonts/inter.woff2") format("woff2"); font-weight: 100 900; }
-  @font-face { font-family: "KaTeX_Math"; src: url("/runtime/vendor/fonts/KaTeX_Math-Italic.woff2") format("woff2"); font-style: italic; }
-  @font-face { font-family: "KaTeX_Main"; src: url("/runtime/vendor/fonts/KaTeX_Main-Regular.woff2") format("woff2"); }
-  html, body { margin: 0; height: 100%; background: oklch(0.13 0 0); color: oklch(0.97 0 0); font: 16px/1.6 Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
-  main { min-height: 100%; display: grid; place-items: center; text-align: center; padding: 2rem; }
-  .e { font: italic 9rem/1 KaTeX_Math, serif; color: oklch(0.75 0.15 350); }
-  h1 { font-weight: 600; letter-spacing: -0.03em; margin: 0.5rem 0 0; }
-  p { color: oklch(0.68 0 0); margin: 0.5rem 0 1.5rem; }
-  a { display: inline-block; padding: 0.6rem 1.1rem; border-radius: 0.6rem; background: oklch(0.96 0 0); color: oklch(0.18 0 0); text-decoration: none; font-weight: 500; font-size: 0.9rem; }
+  @font-face { font-family: "Inter"; src: url("/assets/fonts/inter.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+  @font-face { font-family: "KaTeX_Math"; src: url("/runtime/vendor/fonts/KaTeX_Math-Italic.woff2") format("woff2"); font-style: italic; font-display: swap; }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%;
+    background: oklch(0.13 0 0); color: oklch(0.97 0 0);
+    font: 16px/1.6 Inter, ui-sans-serif, system-ui, sans-serif;
+    font-feature-settings: "cv11", "ss01";
+    -webkit-font-smoothing: antialiased;
+  }
+  main {
+    min-height: 100%; display: grid; place-items: center; text-align: center; padding: 2rem;
+    background:
+      radial-gradient(40% 45% at 50% 35%, rgb(125 176 179 / 11%), transparent 72%),
+      radial-gradient(30% 35% at 62% 52%, rgb(83 158 136 / 7%), transparent 74%);
+  }
+  .card {
+    width: min(28rem, 100%);
+    padding: 2.5rem 2rem; border-radius: 24px;
+    background: oklch(0.17 0 0); border: 1px solid oklch(1 0 0 / 9%);
+    box-shadow: inset 0 0.5px 0 oklch(1 0 0 / 10%), 0 28px 64px -32px oklch(0 0 0 / 82%);
+  }
+  .mark {
+    width: 68px; height: 68px; margin: 0 auto 1.25rem; display: block;
+  }
+  .kicker {
+    margin: 0; font-size: 0.72rem; font-weight: 650; letter-spacing: 0.09em;
+    text-transform: uppercase; color: #7db0b3;
+  }
+  .e { font: italic 4.75rem/1 KaTeX_Math, serif; color: #7db0b3; margin: 0.35rem 0 0.25rem; }
+  h1 { font-size: 1.55rem; font-weight: 670; letter-spacing: -0.03em; line-height: 1.2; margin: 0.5rem 0 0; }
+  p { color: oklch(0.75 0 0); font-size: 0.96rem; margin: 0.6rem 0 1.75rem; }
+  a {
+    display: inline-flex; align-items: center; justify-content: center;
+    height: 2.85rem; padding: 0 1.5rem; border-radius: 9999px;
+    background: #7db0b3; color: #121516; text-decoration: none;
+    font-weight: 620; font-size: 0.92rem; letter-spacing: -0.01em;
+    box-shadow: inset 0 1px 0 oklch(1 0 0 / 32%);
+    transition: background 0.18s, transform 0.22s cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  a:hover { background: #92c3c6; }
+  a:active { transform: scale(0.965); }
 </style>
 </head>
-<body><main><div><div class="e">ε</div><h1>This page is a small quantity.</h1><p>Small enough not to exist.</p><a href="/">Back to Etude</a></div></main></body>
+<body>
+<main>
+  <div class="card">
+    <img class="mark" src="/favicon.svg" alt="" width="68" height="68" aria-hidden="true">
+    <p class="kicker">404 · Not found</p>
+    <h1>This page is a small quantity.</h1>
+    <p>Small enough not to exist.</p>
+    <a href="/">Back to Etude</a>
+  </div>
+</main>
+</body>
 </html>

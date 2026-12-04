@@ -113,7 +113,7 @@ function prefetchFrames() {
 
 // ------------------------------------------------------------------ page chrome
 const nav = $("#nav");
-const onScroll = () => nav.classList.toggle("scrolled", scrollY > 8);
+const onScroll = () => nav?.classList.toggle("scrolled", scrollY > 8);
 addEventListener("scroll", onScroll, { passive: true });
 onScroll();
 
@@ -309,7 +309,7 @@ if (stage) {
     cur.phase = "result";
     post({ type: "result", result: { grade: g, key: cur.prep.key, answer } });
     const pct = g.verdict === "partial" && g.score != null ? `<span class="m tabular">${Math.round(g.score * 100)}%</span>` : "";
-    verdictEl.innerHTML = `<span class="v ${g.verdict}">${VERDICT[g.verdict] ?? (SJ.rateYourself ?? "Rate yourself")}</span>${pct}<span class="m">${sf(SJ.checkedByScript ?? "· checked by the card's script in {ms} ms", { ms: g.grader.ms })}</span>`;
+    verdictEl.innerHTML = `<span class="v ${g.verdict}">${VERDICT[g.verdict] ?? (SJ.rateYourself ?? "Rate yourself")}</span>${pct}<span class="m">${sf(SJ.checkedByScript ?? "· checked in {ms} ms", { ms: g.grader.ms })}</span>`;
     verdictEl.classList.remove("pop"); void verdictEl.offsetWidth; verdictEl.classList.add("pop");
     // The answer and explanation grow the card: bring them into view inside the window.
     // The typing test puts its result (wpm, accuracy) at the top instead, so it stays there.
@@ -470,11 +470,13 @@ if (mini) {
 const ai = $("#ai-demo");
 if (ai) {
   fetch(`${SITE_ROOT}assets/ai-sample.json`).then((r) => r.json()).then((s) => {
-    $("[data-prompt]", ai).innerHTML = md(s.prompt.replace(/\n\nWrite it the way[\s\S]*$/, ""));
-    $("[data-answer]", ai).innerHTML = md(s.answer);
-    $("[data-model]", ai).innerHTML = sf(SJ.aiRealGrade ?? "A real grade, recorded from Etude: verdict by <code class=\"nowrap\">{model}</code> in {ms} ms, feedback by a chat model. Grading instructions came from the card's rubric.", { model: esc(s.model.split("/").pop()), ms: s.ms });
+    const promptEl = $("[data-prompt]", ai), answerEl = $("[data-answer]", ai), modelEl = $("[data-model]", ai);
+    if (promptEl) promptEl.innerHTML = md(s.prompt.replace(/\n\nWrite it the way[\s\S]*$/, ""));
+    if (answerEl) answerEl.innerHTML = md(s.answer);
+    if (modelEl) modelEl.innerHTML = sf(SJ.aiRealGrade ?? "Real AI feedback from Etude — catches missing steps, awards partial credit, and adapts your next review.", { model: esc(s.model.split("/").pop()), ms: s.ms });
     whenVisible(ai, async () => {
       const verdictEl = $("[data-verdict]", ai), scoreEl = $("[data-score]", ai), meter = $("[data-meter]", ai), fb = $("[data-feedback]", ai);
+      if (!verdictEl || !scoreEl || !meter || !fb) return;
       await sleep(300);
       verdictEl.textContent = VERDICT[s.verdict] ?? s.verdict;
       verdictEl.classList.add("on");
@@ -493,7 +495,7 @@ if (ai) {
       await sleep(1500);
       fb.classList.remove("caret");
     });
-  });
+  }).catch(() => {});
 }
 
 // ------------------------------------------------------------------ the generator
@@ -556,8 +558,8 @@ if (exam) {
     const pct = (r) => `${(Math.floor(Math.min(r, 0.999) * 1000) / 10).toFixed(1)}%`;
     // One chart, both schedules. It's drawn at the chart's real pixel width so the labels stay readable.
     function draw(D, off, on) {
-      const W = Math.max(300, Math.round(chart.clientWidth || 800)), small = W < 560;
-      const H = small ? 230 : 300, L = small ? 38 : 48, Rt = small ? 10 : 16, T = 22, B = 40;
+      const W = Math.max(260, Math.round(chart.clientWidth || 500)), small = W < 560;
+      const H = small ? 185 : 210, L = small ? 36 : 44, Rt = small ? 10 : 14, T = 16, B = 32;
       const span = D * DAY;
       // The y range follows the curves, so the dips are visible instead of a flat line near the top.
       let lo = 1;
@@ -577,14 +579,16 @@ if (exam) {
       const dots = (run, cls) => {
         const days = new Map();
         for (const r of run.reviews) days.set(Math.round((r.t - t0) / DAY), r);
-        return [...days.values()].map((r) => `<circle class="${cls}" cx="${x(r.t).toFixed(1)}" cy="${y(R(r.card, r.t + 1000)).toFixed(1)}" r="${cls === "d-on" ? 4 : 3.6}"/>`).join("");
+        return [...days.values()].map((r) => `<circle class="${cls}" cx="${x(r.t).toFixed(1)}" cy="${y(R(r.card, r.t + 1000)).toFixed(1)}" r="${cls === "d-on" ? 3.8 : 3.4}"/>`).join("");
       };
       let g = "";
       for (let r = ymin; r <= 1.0001; r += ystep) g += `<line class="grid" x1="${L}" x2="${W - Rt}" y1="${y(r)}" y2="${y(r)}"/><text x="${L - 8}" y="${y(r) + 4}" text-anchor="end">${Math.round(r * 100)}%</text>`;
       const step = D <= 14 ? 2 : D <= 30 ? 5 : 10;
       const ex = x(on.examAt);
-      for (let d = 0; d < D; d += step) if (ex - x(t0 + d * DAY) > 34) g += `<text x="${x(t0 + d * DAY)}" y="${H - 8}" text-anchor="middle">${d === 0 ? "day 0" : d}</text>`;
-      g += `<line class="examline" x1="${ex}" x2="${ex}" y1="${T}" y2="${H - B}"/><text class="serif" x="${ex}" y="${H - 8}" text-anchor="middle" style="fill:var(--foreground)">exam</text>`;
+      const day0Lbl = esc(SJ.examDay0 ?? "day 0");
+      const examLbl = esc(SJ.examLabel ?? "exam");
+      for (let d = 0; d < D; d += step) if (ex - x(t0 + d * DAY) > 34) g += `<text x="${x(t0 + d * DAY)}" y="${H - 8}" text-anchor="middle">${d === 0 ? day0Lbl : d}</text>`;
+      g += `<line class="examline" x1="${ex}" x2="${ex}" y1="${T}" y2="${H - B}"/><text class="serif" x="${ex}" y="${H - 8}" text-anchor="middle" style="fill:var(--foreground)">${examLbl}</text>`;
       // The recall the deadline buys back, shaded between the two curves' final values.
       g += `<path class="c-on" d="${curve(on)}"/><path class="c-off" d="${curve(off)}"/>` + dots(on, "d-on") + dots(off, "d-off");
       chart.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Predicted recall over time, with and without a deadline">${g}</svg>`;
@@ -1203,6 +1207,186 @@ if (rep && GALLERY?.length) {
   }
 }
 
+// --------------------------------------------------- subject examples playground
+{
+  const box = $("[data-examples]");
+  if (box && GALLERY?.length) {
+    const byType = new Map(GALLERY.map((e) => [e.type, e]));
+    const SUBJECTS = {
+      maps: ["country-map", "element", "balance", "timeline"],
+      math: ["math", "unit-circle", "plot", "numeric", "estimate"],
+      music: ["chord", "staff", "interval"],
+      chess: ["chess", "flippy", "sprint", "typing"],
+      code: ["bug-hunt", "code", "regex", "graph-walk", "bits"],
+      languages: ["cloze", "draw", "typed", "match", "free"],
+    };
+    const subTabs = $$("[data-subject]", box);
+    const chips = $("[data-ex-chips]", box), descEl = $("[data-ex-desc]", box);
+    const body = $(".ex-body", box), loader = $(".ex-loader", box);
+    const checkBtn = $("[data-ex-check]", box), nextBtn = $("[data-ex-next]", box), verdictEl = $(".ex-verdict", box);
+    const coarse = matchMedia("(pointer: coarse)").matches;
+    const AGAIN = SJ.again ?? { variant: "Another example", shuffle: "Shuffle again", reset: "Start over" };
+    const CHECK = SJ.check ?? { self: "Show answer", ai: "Show reference", default: "Check" };
+    const swap = frameSwapper(body, loader);
+    const variantIdx = new Map();
+    let cur = null;
+    const post = (msg) => cur?.frame.contentWindow?.postMessage({ etude: 1, ...msg }, "*");
+
+    function openType(type, { fresh = false, focus = false } = {}) {
+      const entry = byType.get(type);
+      if (!entry) return;
+      let k = variantIdx.get(type) ?? 0;
+      if (fresh && entry.items.length > 1) k = (k + 1) % entry.items.length;
+      variantIdx.set(type, k);
+      const item = entry.items[k];
+      const seed = (Math.random() * 2 ** 32) >>> 0;
+      $$("[data-ex-type]", chips).forEach((b) => b.setAttribute("aria-selected", String(b.dataset.exType === type)));
+      if (descEl) descEl.textContent = entry.desc;
+      if (verdictEl) verdictEl.innerHTML = "";
+      if (checkBtn) {
+        checkBtn.hidden = !!entry.auto;
+        checkBtn.disabled = true;
+        if (checkBtn.firstChild) checkBtn.firstChild.textContent = `${CHECK[entry.grader] ?? (CHECK.default ?? "Check")} `;
+      }
+      if (nextBtn) {
+        nextBtn.innerHTML = `${entry.auto ? (SJ.playAgain ?? "Play again") : (AGAIN[entry.again] ?? SJ.anotherCard ?? "Another example")} <span aria-hidden="true">↻</span>`;
+        nextBtn.classList.remove("btn-primary");
+        nextBtn.classList.add("btn-ghost");
+      }
+      let prep;
+      try { prep = prepare({ id: item.id, fields: item.fields, prepare: entry.prepare, private: entry.private }, seed, item.face ?? "main"); }
+      catch (e) { if (verdictEl) verdictEl.textContent = sf(SJ.prepareError ?? "Couldn't load the card: {message}", { message: e.message }); return; }
+      const old = cur?.frame;
+      const frame = document.createElement("iframe");
+      frame.title = sf(SJ.cardFrameTitle ?? "{name} card", { name: entry.name });
+      frame.setAttribute("sandbox", SANDBOX);
+      frame.className = "loading";
+      frame.style.height = old ? old.style.height : "420px";
+      frame.src = `${SITE_ROOT}frames/gallery/${entry.type}.html`;
+      cur = { type, entry, item, prep, frame, phase: "loading", ready: true, focus };
+      swap.add(frame);
+    }
+
+    function openSubject(sub, { focus = false } = {}) {
+      const types = (SUBJECTS[sub] ?? []).filter((t) => byType.has(t));
+      if (!types.length) return;
+      subTabs.forEach((b) => b.setAttribute("aria-selected", String(b.dataset.subject === sub)));
+      if (chips) {
+        chips.innerHTML = types.map((t, i) => `<button role="tab" type="button" class="ex-chip" aria-selected="${i === 0}" data-ex-type="${esc(t)}">${esc(byType.get(t).label)}</button>`).join("");
+      }
+      openType(types[0], { focus });
+    }
+
+    addEventListener("message", (e) => {
+      if (!cur || e.source !== cur.frame.contentWindow) return;
+      const msg = e.data;
+      if (!msg || msg.etude !== 1) return;
+      if (msg.type === "loaded") {
+        if (cur.focus && !coarse) post({ type: "rep-focus" });
+        post({ type: "init", view: cur.prep.view, mode: "answer", answer: null, result: null, theme: theme() });
+      } else if (msg.type === "mounted") {
+        cur.phase = "answer";
+        swap.mounted(cur.frame);
+        if (checkBtn) checkBtn.disabled = !cur.ready;
+      } else if (msg.type === "size" && typeof msg.height === "number") {
+        cur.frame.style.height = `${Math.max(160, Math.min(msg.height + 4, 2400))}px`;
+      } else if (msg.type === "ready-state") {
+        cur.ready = !!msg.ready;
+        if (cur.phase === "answer" && checkBtn) checkBtn.disabled = !cur.ready;
+      } else if (msg.type === "submit") {
+        onSubmit(msg.answer);
+      } else if (msg.type === "key" && msg.key === "Mod+Enter") {
+        if (cur.phase === "answer") post({ type: "collect" });
+        else if (cur.phase === "result") openType(cur.type, { fresh: true, focus: true });
+      } else if (msg.type === "error" && verdictEl) {
+        verdictEl.textContent = sf(SJ.cardError ?? "Card error: {message}", { message: msg.message });
+      }
+    });
+
+    function onSubmit(answer) {
+      if (!cur || cur.phase !== "answer") return;
+      cur.phase = "grading";
+      if (checkBtn) checkBtn.disabled = true;
+      const { entry, prep } = cur;
+      let g = { score: null, verdict: "ungraded", grader: { kind: entry.grader } }, line;
+      if (entry.grade) {
+        const t0 = performance.now();
+        try {
+          const out = runScript(entry.grade, ["answer", "view", "key", "fields"], { answer, view: prep.view, key: prep.key, fields: prep.fields }) ?? {};
+          const ms = Math.max(1, Math.round(performance.now() - t0));
+          if (out.defer) line = `<span class="v">${esc(SJ.notGradedHere ?? "Graded by AI in the app")}</span><span class="m">${esc(SJ.notGradedHereDetail ?? "· full feedback inside Etude")}</span>`;
+          else if (entry.quiet && entry.metrics) {
+            g = { score: out.score ?? null, verdict: verdictOf(out.score), details: out.details, grader: { kind: "script", ms } };
+            line = `<span class="v">${esc(SJ.runOver ?? "Run over")}</span><span class="m">${metricLine(entry.metrics, out.details)}</span>`;
+          } else {
+            const score = out.score == null ? null : Math.max(0, Math.min(1, Number(out.score)));
+            g = { score, verdict: verdictOf(score), feedback: out.feedback, details: out.details, suggested: suggest(score), grader: { kind: "script", ms } };
+            const pct = g.verdict === "partial" ? `<span class="m tabular">${Math.round(score * 100)}%</span>` : "";
+            line = `<span class="v ${g.verdict}">${VERDICT[g.verdict] ?? (SJ.graded ?? "Checked")}</span>${pct}<span class="m">${sf(SJ.byCardScript ?? "· checked in {ms} ms", { ms })}</span>`;
+          }
+        } catch (err) {
+          line = `<span class="v incorrect">${esc(SJ.graderError ?? "Check error")}</span><span class="m">${esc(err.message)}</span>`;
+        }
+      } else if (entry.grader === "ai") line = `<span class="v">${esc(SJ.gradedByAiApp ?? "Graded by AI in the app")}</span><span class="m">${esc(SJ.gradedByAiAppDetail ?? "· reference answer below")}</span>`;
+      else line = `<span class="v">${esc(SJ.howWell ?? "How well did you know it?")}</span><span class="m">${esc(SJ.howWellDetail ?? "· in the app you rate Again, Hard, Good or Easy")}</span>`;
+      cur.phase = "result";
+      post({ type: "result", result: { grade: g, key: prep.key, answer } });
+      if (verdictEl) {
+        verdictEl.innerHTML = line;
+        verdictEl.classList.remove("pop"); void verdictEl.offsetWidth; verdictEl.classList.add("pop");
+      }
+      if (checkBtn) checkBtn.hidden = true;
+      if (nextBtn) nextBtn.classList.replace("btn-ghost", "btn-primary");
+    }
+
+    checkBtn?.addEventListener("click", () => cur?.phase === "answer" && post({ type: "collect" }));
+    nextBtn?.addEventListener("click", () => cur && openType(cur.type, { fresh: true, focus: true }));
+    box.addEventListener("click", (e) => {
+      const s = e.target.closest("[data-subject]");
+      if (s) { openSubject(s.dataset.subject, { focus: e.detail > 0 }); return; }
+      const c = e.target.closest("[data-ex-type]");
+      if (c && c.dataset.exType !== cur?.type) openType(c.dataset.exType, { focus: e.detail > 0 });
+    });
+    box.addEventListener("keydown", (e) => {
+      if (!cur || !(e.ctrlKey || e.metaKey) || e.key !== "Enter") return;
+      e.preventDefault();
+      if (cur.phase === "answer") post({ type: "collect" });
+      else if (cur.phase === "result") openType(cur.type, { fresh: true, focus: true });
+    });
+    whenVisible(box, () => openSubject("maps"), "0px 0px 40% 0px");
+  }
+}
+
+// ------------------------------------------------------------ compact stats tabs
+{
+  const sm = $("[data-stats-mini]");
+  if (sm) {
+    const btns = $$("[data-sm]", sm), panes = $$("[data-sm-pane]", sm);
+    sm.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-sm]");
+      if (!b) return;
+      const name = b.dataset.sm;
+      btns.forEach((x) => x.setAttribute("aria-selected", String(x.dataset.sm === name)));
+      panes.forEach((p) => p.classList.toggle("on", p.dataset.smPane === name));
+    });
+  }
+}
+
+// ------------------------------------------------------------ agents preview tabs
+{
+  const aw = $("[data-agents-demo]");
+  if (aw) {
+    const btns = $$("[data-agent-tab]", aw), panes = $$("[data-agent-pane]", aw);
+    aw.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-agent-tab]");
+      if (!b) return;
+      const name = b.dataset.agentTab;
+      btns.forEach((x) => x.setAttribute("aria-selected", String(x.dataset.agentTab === name)));
+      panes.forEach((p) => p.classList.toggle("on", p.dataset.agentPane === name));
+    });
+  }
+}
+
 // ---------------------------------------------------------------- market
 // The section is filled from a snapshot of the catalogue shipped with the site, then refreshed
 // from the live index if it answers, so new entries show up without rebuilding the site.
@@ -1211,28 +1395,31 @@ if (rep && GALLERY?.length) {
   if (box) {
     const grid = $("[data-market-grid]", box), count = $("[data-market-count]", box), tabs = $$("[data-kind]", box);
     const RAW = "https://raw.githubusercontent.com/Zibhelina/etude-market/main";
-    let entries = [], kind = "theme";
+    let entries = [], kind = box.querySelector('[data-kind][aria-selected="true"]')?.dataset.kind ?? "deck";
     const v = (t, k, d) => t?.vars?.[k] ?? d;
     const themeTile = (t) => {
       const s = [["--t-bg", v(t, "--background", "#111")], ["--t-side", v(t, "--sidebar", v(t, "--background"))], ["--t-card", v(t, "--card", "#222")], ["--t-fg", v(t, "--foreground", "#eee")],
-        ["--t-muted", v(t, "--muted-foreground", "#999")], ["--t-hl", v(t, "--highlight", v(t, "--primary", "#f6a"))], ["--t-border", v(t, "--border", "#ffffff22")]]
+        ["--t-muted", v(t, "--muted-foreground", "#999")], ["--t-hl", v(t, "--highlight", v(t, "--primary", "#7db0b3"))], ["--t-border", v(t, "--border", "#ffffff22")]]
         .map(([k, val]) => `${k}:${val}`).join(";");
       const rate = ["--again", "--hard", "--good", "--easy"].map((k) => `<i style="background:${v(t, k, "#888")}"></i>`).join("");
-      const chips = ["--highlight", "--chart-2", "--chart-3", "--chart-4"].map((k) => `<i style="background:${v(t, k, v(t, "--highlight", "#f6a"))}"></i>`).join("");
-      return `<div class="mk-theme" style="${esc(s)}" aria-hidden="true"><div class="rail"><i></i><i></i><i></i><i></i></div><div class="pane"><div class="t1"><b>ε</b>tude</div><div class="t2">Mate in <b>one</b></div><div class="chips">${chips}</div><div class="rates">${rate}</div></div></div>`;
+      const chips = ["--highlight", "--chart-2", "--chart-3", "--chart-4"].map((k) => `<i style="background:${v(t, k, v(t, "--highlight", "#7db0b3"))}"></i>`).join("");
+      return `<div class="mk-theme" style="${esc(s)}" aria-hidden="true"><div class="rail"><i></i><i></i><i></i><i></i></div><div class="pane"><div class="t1"><b>etude</b></div><div class="t2">Mate in <b>one</b></div><div class="chips">${chips}</div><div class="rates">${rate}</div></div></div>`;
     };
     const coverUrl = (u) => (/^https?:/.test(u) ? u : `${SITE_ROOT}${u}`);
     const tile = (e, n) => `<article class="mk" style="--i:${n}">${e.kind === "theme" ? themeTile(e.theme) : e.cover ? `<div class="mk-cover"><img src="${esc(coverUrl(e.cover))}" alt="" loading="lazy"></div>` : ""}<div class="mk-body"><h3 class="mk-name">${esc(e.name)}</h3><p class="mk-desc">${esc(e.description)}</p>${e.tags?.length ? `<div class="mk-tags">${e.tags.slice(0, 3).map((t) => `<span>${esc(t)}</span>`).join("")}</div>` : ""}</div></article>`;
     const render = () => {
+      if (!grid) return;
       const shown = entries.filter((e) => e.kind === kind);
       grid.innerHTML = shown.map(tile).join("");
       const k = SJ.marketWords ?? { type: ["card type", "card types"], deck: ["deck", "decks"], theme: ["theme", "themes"] };
       const c = (x) => entries.filter((e) => e.kind === x).length;
-      count.textContent = sf(SJ.marketCount ?? "{themes} {themeWord}, {decks} {deckWord} and {types} {typeWord} so far.", {
-        themes: c("theme"), themeWord: k.theme[+(c("theme") !== 1)],
-        decks: c("deck"), deckWord: k.deck[+(c("deck") !== 1)],
-        types: c("type"), typeWord: k.type[+(c("type") !== 1)],
-      });
+      if (count) {
+        count.textContent = sf(SJ.marketCount ?? "{decks} {deckWord}, {types} {typeWord} and {themes} {themeWord} ready to install.", {
+          themes: c("theme"), themeWord: k.theme[+(c("theme") !== 1)],
+          decks: c("deck"), deckWord: k.deck[+(c("deck") !== 1)],
+          types: c("type"), typeWord: k.type[+(c("type") !== 1)],
+        });
+      }
       tabs.forEach((b) => b.setAttribute("aria-selected", String(b.dataset.kind === kind)));
     };
     box.addEventListener("click", (e) => { const b = e.target.closest("[data-kind]"); if (b) { kind = b.dataset.kind; render(); } });
@@ -1250,11 +1437,10 @@ if (rep && GALLERY?.length) {
 }
 
 // ------------------------------------------------------------- the phone edition
-// Below 640px (site.css "Score"): a dock that names the movement you're in and opens the programme,
-// rails with a position meter, and the long material folded behind a tap. Nothing here runs wider.
+// Below 640px: a dock that names the section you're in and opens the quick menu,
+// rails with a position meter, and folded material behind a tap.
 {
   const phone = matchMedia("(max-width: 640px)");
-  // the programme: every movement with an .opus label, in page order
   const movements = $$("main .opus").map((o) => {
     const sec = o.closest("section");
     const n = [...o.childNodes].filter((c) => c.nodeType === 3).map((c) => c.textContent).join("").replace(/\s+/g, " ").trim();
@@ -1262,24 +1448,25 @@ if (rep && GALLERY?.length) {
   }).filter((m) => m.sec?.id);
   const dock = $("[data-dock]"), dn = $("[data-dock-n]"), dt = $("[data-dock-t]");
   const back = $("[data-programme]"), list = $("[data-programme-list]");
-  if (dock && movements.length) {
-    $("#programme-h em").textContent = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen"][movements.length] ?? String(movements.length);
+  if (dock && back && list && movements.length) {
+    const phEm = $("#programme-h em");
+    if (phEm) phEm.textContent = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen"][movements.length] ?? String(movements.length);
     list.innerHTML = movements.map((m, i) => `<li><a href="#${m.sec.id}" data-i="${i}"><span class="pn">${esc(m.n)}</span><span class="pt">${esc(m.t)}</span></a></li>`).join("");
     let cur = -1;
     const set = (i) => {
       if (i === cur) return;
       cur = i;
       const m = movements[i];
-      for (const el of [dn, dt]) { el.classList.remove("swap"); void el.offsetWidth; el.classList.add("swap"); }
-      dn.textContent = m.n; dt.textContent = m.t;
+      for (const el of [dn, dt]) if (el) { el.classList.remove("swap"); void el.offsetWidth; el.classList.add("swap"); }
+      if (dn) dn.textContent = m.n;
+      if (dt) dt.textContent = m.t;
       $$("a", list).forEach((a) => a.toggleAttribute("aria-current", Number(a.dataset.i) === i));
     };
-    // the dock comes up once the hero's buttons have scrolled away, and steps aside for the closing CTA
     const hero = $(".hero .hero-cta"), cta = $(".cta");
     let pastHero = false, atEnd = false;
     const show = () => dock.classList.toggle("show", phone.matches && pastHero && !atEnd);
-    new IntersectionObserver(([e]) => { pastHero = !e.isIntersecting && e.boundingClientRect.top < 0; show(); }).observe(hero);
-    new IntersectionObserver(([e]) => { atEnd = e.isIntersecting; show(); }, { rootMargin: "0px 0px -20% 0px" }).observe(cta);
+    if (hero) new IntersectionObserver(([e]) => { pastHero = !e.isIntersecting && e.boundingClientRect.top < 0; show(); }).observe(hero);
+    if (cta) new IntersectionObserver(([e]) => { atEnd = e.isIntersecting; show(); }, { rootMargin: "0px 0px -20% 0px" }).observe(cta);
     const track = () => {
       if (!phone.matches) return;
       const y = innerHeight * 0.5;
@@ -1292,22 +1479,24 @@ if (rep && GALLERY?.length) {
     phone.addEventListener("change", () => { show(); track(); });
     track();
 
+    const openBtn = $("[data-programme-open]");
+    const closeBtn = $("[data-programme-close]", back);
     const open = () => {
       back.hidden = false;
-      $("[data-programme-open]").setAttribute("aria-expanded", "true");
+      openBtn?.setAttribute("aria-expanded", "true");
       document.documentElement.classList.add("sheet-open");
       requestAnimationFrame(() => requestAnimationFrame(() => back.classList.add("open")));
       $("a[aria-current]", list)?.scrollIntoView({ block: "center" });
-      $("[data-programme-close]", back).focus({ preventScroll: true });
+      closeBtn?.focus({ preventScroll: true });
     };
     const close = (then) => {
       back.classList.remove("open");
-      $("[data-programme-open]").setAttribute("aria-expanded", "false");
-      $("[data-programme-open]").focus({ preventScroll: true });
+      openBtn?.setAttribute("aria-expanded", "false");
+      openBtn?.focus({ preventScroll: true });
       document.documentElement.classList.remove("sheet-open");
       setTimeout(() => { back.hidden = true; then?.(); }, reduced ? 0 : 380);
     };
-    $("[data-programme-open]").addEventListener("click", open);
+    openBtn?.addEventListener("click", open);
     back.addEventListener("click", (e) => {
       const a = e.target.closest("a[href^='#']");
       if (a) { e.preventDefault(); const t = $(a.getAttribute("href")); close(() => t?.scrollIntoView({ behavior: reduced ? "auto" : "smooth" })); return; }
@@ -1318,16 +1507,15 @@ if (rep && GALLERY?.length) {
       if (e.key === "Escape") close();
       if (e.key === "Tab") {
         const links = $$("button, a[href]", back), first = links[0], last = links.at(-1);
-        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-        if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last?.focus(); }
+        if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus(); }
       }
     });
-    // swipe the sheet down to close it
     const sheet = $(".programme", back);
     let y0 = null;
-    sheet.addEventListener("touchstart", (e) => { y0 = sheet.scrollTop <= 0 ? e.touches[0].clientY : null; }, { passive: true });
-    sheet.addEventListener("touchmove", (e) => { if (y0 == null) return; const d = Math.max(0, e.touches[0].clientY - y0); sheet.style.transition = "none"; sheet.style.translate = `0 ${d}px`; }, { passive: true });
-    sheet.addEventListener("touchend", (e) => {
+    sheet?.addEventListener("touchstart", (e) => { y0 = sheet.scrollTop <= 0 ? e.touches[0].clientY : null; }, { passive: true });
+    sheet?.addEventListener("touchmove", (e) => { if (y0 == null) return; const d = Math.max(0, e.touches[0].clientY - y0); sheet.style.transition = "none"; sheet.style.translate = `0 ${d}px`; }, { passive: true });
+    sheet?.addEventListener("touchend", (e) => {
       if (y0 == null) return;
       const d = e.changedTouches[0].clientY - y0; y0 = null;
       sheet.style.transition = sheet.style.translate = "";
@@ -1348,7 +1536,6 @@ if (rep && GALLERY?.length) {
       if (isLetter) target.classList.toggle("folded", !open && phone.matches);
       else { target.classList.add("folds"); target.classList.toggle("open", open); }
     };
-    // the letter lives inside .letter, so put its button after it, where the fade ends
     if (isLetter) target.after(b);
     b.addEventListener("click", () => {
       const open = b.getAttribute("aria-expanded") !== "true";
@@ -1364,7 +1551,7 @@ if (rep && GALLERY?.length) {
     const meter = document.createElement("div");
     meter.className = "rail-meter ph-only";
     meter.setAttribute("aria-hidden", "true");
-    meter.innerHTML = `<span class="tabular" data-pos></span><span class="bar"><i></i></span><span class="hint">swipe</span>`;
+    meter.innerHTML = `<span class="tabular" data-pos></span><span class="bar"><i></i></span><span class="hint">${esc(SJ.swipe ?? "swipe")}</span>`;
     rail.after(meter);
     const pos = $("[data-pos]", meter), bar = $(".bar i", meter);
     const update = () => {
@@ -1375,7 +1562,7 @@ if (rep && GALLERY?.length) {
       const max = rail.scrollWidth - rail.clientWidth, f = max > 0 ? rail.scrollLeft / max : 0;
       const shown = Math.max(1, Math.round(rail.clientWidth / (items[0].offsetWidth + 14)));
       const first = Math.min(n - shown, Math.round(f * (n - shown))) + 1;
-      pos.textContent = `${first}${shown > 1 ? `–${Math.min(n, first + shown - 1)}` : ""} of ${n}`;
+      pos.textContent = `${first}${shown > 1 ? `–${Math.min(n, first + shown - 1)}` : ""} ${SJ.of ?? "of"} ${n}`;
       const w = Math.max(0.08, rail.clientWidth / rail.scrollWidth);
       bar.style.width = `${w * 100}%`; bar.style.left = `${f * (1 - w) * 100}%`;
       if (rail.scrollLeft > 8) meter.querySelector(".hint").hidden = true;
@@ -1386,7 +1573,6 @@ if (rep && GALLERY?.length) {
     update();
   }
 
-  // no. 9: on a phone each part opens on tap
   for (const dt of $$(".feats dt")) {
     dt.setAttribute("role", "button");
     dt.tabIndex = 0;
@@ -1395,10 +1581,9 @@ if (rep && GALLERY?.length) {
     dt.addEventListener("keydown", (e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), toggle()));
   }
 
-  // the hero's film button: go to the film and play it
   $("[data-play-film]")?.addEventListener("click", () => {
     const film = $("#film");
-    film.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" });
+    film?.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" });
     $(".film-play")?.click();
   });
 }

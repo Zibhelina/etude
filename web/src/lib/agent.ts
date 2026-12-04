@@ -45,6 +45,20 @@ export interface ContextUse {
   size: number | null;
 }
 
+/** Live local-model preload / prompt prefill telemetry polled while a local turn is waiting. */
+export interface LocalProgress {
+  phase: "idle" | "queued" | "loading" | "prefill" | "generating";
+  model: string | null;
+  progress: number | null;
+  etaSec: number | null;
+  elapsedSec: number | null;
+  processedTokens: number | null;
+  cachedTokens: number | null;
+  totalTokens: number | null;
+  tokensPerSec: number | null;
+  estimated?: boolean;
+}
+
 import type { ChatControl } from "./agent-control-types.ts";
 export type { ChatControl } from "./agent-control-types.ts";
 
@@ -172,6 +186,7 @@ const enc = encodeURIComponent;
 
 export const agentApi = {
   models: (force = false) => call<{ configured: boolean; default: string | null; groups: ModelGroup[] }>("GET", `/api/agent/models${force ? "?force=1" : ""}`),
+  localProgress: (model?: string | null) => call<LocalProgress>("GET", `/api/agent/local-progress${model ? `?model=${enc(model)}` : ""}`),
   list: () => call<{ conversations: Conversation[]; running: string[]; background?: string[] }>("GET", "/api/agent/conversations"),
   get: (id: string) => call<Conversation & { messages: Message[]; running: string | null; tasks?: BackgroundTask[] }>("GET", `/api/agent/conversations/${enc(id)}`),
   create: (model: string | null, profile?: string | null) => call<Conversation>("POST", "/api/agent/conversations", { model, ...(profile ? { profile } : {}) }),

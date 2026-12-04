@@ -1683,6 +1683,12 @@ body.note-dragging .sb-flyout {
 .achat-pill svg.lucide-chevron-down, .achat-pill-chev { width: 13px; height: 13px; flex: none; opacity: 0.6; transition: transform 320ms var(--et-liquid-spring), opacity 160ms ease; }
 .achat-pill[data-state="open"] svg.lucide-chevron-down, .achat-pill[data-state="open"] .achat-pill-chev, .achat-passive-who[data-state="open"] .achat-pill-chev { transform: rotate(180deg); opacity: 0.9; }
 .achat-ring { display: grid; width: 32px; height: 32px; flex: none; place-items: center; border-radius: 999px; transition: background-color 160ms ease, color 160ms ease, transform 340ms var(--et-liquid-snappy); }
+.achat-ring.is-local-eta { display: inline-flex; width: auto; align-items: center; gap: 5px; padding: 0 9px 0 5px; }
+.achat-ring-eta { font-size: 12px; font-weight: 560; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--foreground); }
+.achat-ring-spin { animation: achat-ring-spin 0.95s linear infinite; }
+@keyframes achat-ring-spin { from { transform: rotate(-90deg); } to { transform: rotate(270deg); } }
+.achat-bar-indet { animation: achat-bar-slide 1.25s ease-in-out infinite; }
+@keyframes achat-bar-slide { 0% { transform: translateX(-110%); } 100% { transform: translateX(260%); } }
 .achat-ring:hover, .achat-ring[data-state="open"] { background: color-mix(in oklab, var(--foreground) 8%, transparent); }
 .achat-ring:active:not(:disabled) { transform: scale(0.92); transition-duration: 100ms; transition-timing-function: var(--et-liquid-quick); }
 .achat-h { margin: 0 0 8px; font-family: var(--font-sans); font-size: 14px; font-weight: 650; letter-spacing: -0.015em; }

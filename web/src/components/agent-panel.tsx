@@ -1,7 +1,7 @@
 // "Ask Etude": the assistant's launcher and side panel. The panel pushes the page on desktop and is a full-screen sheet on phones.
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ControlPicker, ContextRing, PermissionPicker, PILL, type SessionFacts } from "@/components/agent-controls";
+import { ControlPicker, ContextRing, PermissionPicker, PILL, useLocalProgress, type SessionFacts } from "@/components/agent-controls";
 import { VoiceDictationDialog } from "@/components/voice-dictation-dialog";
 import {
   getSavedSttModel,
@@ -2083,10 +2083,11 @@ export function Composer({ chat, phone, compact = false, below = false, active =
             ))}
     </>
   );
+  const localProgress = useLocalProgress(busy, model, controls);
   const rightMetaOptions = (
     <>
             <PermissionPicker external={external ? profile.name : undefined} />
-            <ContextRing usage={usage} facts={facts} extra={extraControls} onPick={pickControl} onRename={conv ? rename : undefined} onDelete={onDelete} onSettings={openAiSettings} busy={busy} />
+            <ContextRing usage={usage} facts={facts} extra={extraControls} onPick={pickControl} onRename={conv ? rename : undefined} onDelete={onDelete} onSettings={openAiSettings} busy={busy} localProgress={localProgress} />
     </>
   );
   const options = (

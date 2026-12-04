@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { EtudeError, type Etude } from "../core/engine.ts";
 import { HARNESS_PRESETS, type HarnessPresetId } from "../core/agent-profiles.ts";
 import { agentFor, AgentError, AGENT_MAX_ATTACHMENT_BYTES, cleanView, type AgentEvent } from "../core/agent.ts";
+import { probeLocalProgress } from "../core/local-progress.ts";
 import { body, readBody } from "./http.ts";
 import { sendFile } from "./route-ctx.ts";
 
@@ -20,6 +21,12 @@ export function agentRoutes(app: Hono, etude: Etude) {
   const agent = agentFor(etude);
 
   app.get("/api/agent/models", async (c) => c.json(await agent.models(c.req.query("force") === "1")));
+  app.get("/api/agent/local-progress", async (c) => {
+    const ai = etude.settings().ai;
+    const localUrl = ai?.localUrl?.trim() || (ai?.feedback?.kind === "openai-chat" ? ai.feedback.url : undefined);
+    c.header("Cache-Control", "no-store");
+    return c.json(await probeLocalProgress({ model: c.req.query("model") || null, localUrl }));
+  });
   app.get("/api/agent/conversations/search", (c) => c.json({ results: agent.searchConversations(c.req.query("q") ?? "") }));
   app.get("/api/agent/conversations", (c) => {
     const conversations = agent.listConversations();

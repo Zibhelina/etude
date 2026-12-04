@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.5.3
+
+- **Desktop microphone permission:** allow audio-only microphone access for Etude's own top frame in Electron (requesting native macOS microphone permission via `systemPreferences.askForMediaAccess`), and add `com.apple.security.device.audio-input` and `NSMicrophoneUsageDescription` to the macOS bundle so voice dictation works inside the desktop app.
+- **Secondary sidebar morph:** cross-morph the Notebook and Agents secondary drawers in place with directional spring glide and optical blur instead of remounting when switching between them.
+- **Instant chat switching:** removed the bouncy `agent-rise` entrance animation when switching between agent chats and tabs, also fixing the brief horizontal avatar shift caused by transient scrollbars on empty chat tabs.
+
 ## 3.5.2
 
 - **Desktop voice dictation (OpenRouter STT):** wired the Ask composer microphone to real `MediaRecorder` 16 kHz WAV recording and `/api/agent/stt/transcribe` (matching mobile), with a live scrolling 36-bar waveform pill (`×` cancel, `■` stop to composer, `↑` instant send) and an OpenRouter STT model & API-key setup modal.

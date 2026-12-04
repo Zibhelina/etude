@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.5.0
+
+- **Desktop UI overhaul & Origami Tsuru branding:** refreshed the entire desktop app with the Midnight default palette (`#7db0b3` accent), Origami Tsuru app icon and lowercase `etude` wordmark, redesigned Library activity rings, tabbed Stats readiness dashboard, sliding-lens Market navigation, clean sidebar icon hover animations, and collapsible Notebook breadcrumbs.
+- **Notebook & Agents drawers:** hovering **Notebook** or **Agents** opens a floating glass peek below the tab strip protected by a safe-triangle corridor (switching smoothly between the two without closing on diagonal sweeps); clicking docks either drawer side-by-side without overlapping tabs, with a draggable right-edge resize handle remembered across sessions.
+- **Fluid desktop motion & shortcuts:** added smooth Notebook tab open/close animations, morphing split-pane drop zones, `⌘/Ctrl+1–9` tab switching across panes and web tabs, a unified morphing composer action button, a compact morphing background-tasks orb, and smooth animated folds for chat Thoughts and tool steps.
+- **Renderer performance:** switched folded chat Thoughts and tool steps to lazy-mounted animated folds (cutting DOM nodes by ~96% in long conversations), coalesced SSE streaming and drag/resize updates to display frames, memoized chat turns and sidebar rows, shared media listeners with lazy image decoding, and removed idle GPU blur layers.
+- **18 languages:** full internationalization runtime, locale picker, formatters, and catalogs for English, Brazilian Portuguese, and 16 additional languages.
+- **Study, Sync, Agenda & Ask upgrades:** added `.ics` export for Agenda deadlines, independent **Bury review siblings** deck option, passwordless Sync option and password change in Settings → Sync, upgraded native Ask charts (splines, area gradients, tooltips, combo, horizontal bars), local `file://` links in Ask, and the redesigned `etude.study` website with auto-locale routing.
+
 ## 3.4.2
 
 - **ChatGPT sign-in UX:** replace terminal-command auth errors in the UI with a clear re-authentication prompt and inline **Sign in with ChatGPT** button across Ask, Study, Settings, and Onboarding, plus **Cancel** and **Reopen sign-in** controls (`POST /api/chatgpt/cancel` and `restart` support) for in-flight sign-ins. CLI commands keep their terminal hint.

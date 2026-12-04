@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.5.2
+
+- **Desktop voice dictation (OpenRouter STT):** wired the Ask composer microphone to real `MediaRecorder` 16 kHz WAV recording and `/api/agent/stt/transcribe` (matching mobile), with a live scrolling 36-bar waveform pill (`×` cancel, `■` stop to composer, `↑` instant send) and an OpenRouter STT model & API-key setup modal.
+- **Ask composer & steering:** show `Steer <Agent>…` while a reply is streaming, keep the **Thinking Level** picker usable during streaming (queueing the change to apply as soon as the turn finishes), and clear pre-chat control picks once consumed so subsequent changes never snap back.
+- **Notebook & sidebar polish:** widened the Notebook start-page search bar (`760px`) to match the action row below and removed its drop shadow on dark themes; fixed the running-reply spinner and pin icon overlapping `···` on hover in the chat sidebar.
+
 ## 3.5.1
 
 - **Ask empty state & passive composer:** redesigned the blank Ask chat screen with a centered Quiet Presence layout (display sans heading, subtle avatar glow, centered composer, and three borderless quick actions below) and replaced the passive agent pill with an inline **Thinking Level** picker, microphone dictation button, and idle send button.

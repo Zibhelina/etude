@@ -3823,6 +3823,26 @@
     "other": "{n} chưa chạy"
   },
   "agent.tool.verb.planned": "Đã lên kế hoạch",
+  "agent.tool.verb.compacting": "Đang tóm tắt",
+  "agent.tool.verb.compacted": "Đã tóm tắt",
+  "agent.tool.verb.couldNotCompact": "Không thể tóm tắt",
+  "agent.tool.label.earlierMessages": "các tin nhắn trước",
+  "agent.tool.label.earlierMessagesCount": {
+    "other": "{n} tin nhắn trước"
+  },
+  "agent.tool.verb.cleared": "Đã xóa",
+  "agent.tool.label.context": "ngữ cảnh: bắt đầu lại từ đây",
+  "agent.plan.title": "Kế hoạch",
+  "agent.plan.progress": "{done}/{total}",
+  "agent.diff.newFile": "tệp mới",
+  "agent.diff.noChanges": "Không có thay đổi trong văn bản.",
+  "agent.diff.unchanged": {
+    "other": "{n} dòng không đổi"
+  },
+  "agent.diff.cut": "Tệp dài; chỉ phần đầu được so sánh.",
+  "agent.slash.aria": "Lệnh",
+  "agent.slash.builtin.compact": "Tóm tắt cuộc trò chuyện đến giờ để chiếm ít ngữ cảnh của mô hình hơn",
+  "agent.slash.builtin.clear": "Bắt đầu lại: các tin nhắn trước vẫn ở trên màn hình nhưng ra khỏi ngữ cảnh",
   "agent.tool.verb.reading": "Đang đọc",
   "agent.tool.verb.read": "Đã đọc",
   "agent.tool.verb.couldNotRead": "Không đọc được",
@@ -4914,6 +4934,8 @@
   "settings.agents.harness.customCommandLabel": "Lệnh ACP tùy chỉnh",
   "settings.agents.harness.customCommandHint": "Tùy chọn: thay thế trình chạy bằng bất kỳ chương trình nào giao tiếp ACP qua stdin và stdout.",
   "settings.agents.harness.envHint": "Các cặp NAME=value, chỉ dành cho chương trình của agent này.",
+  "settings.agents.harness.cwdLabel": "Thư mục làm việc",
+  "settings.agents.harness.cwdHint": "Nơi tác tử làm việc: dự án mà nó đọc hướng dẫn riêng (CLAUDE.md, AGENTS.md) và chỉnh sửa. Để trống là thư mục chính của bạn.",
   "settings.agents.effort.pickModelFirst": "Hãy chọn mô hình trước.",
   "settings.agents.createButton": "Tạo",
   "settings.agents.look.usePicture": "Dùng ảnh",

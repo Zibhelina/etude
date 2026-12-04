@@ -3823,6 +3823,26 @@
     "other": "{n}개 실행 안 됨"
   },
   "agent.tool.verb.planned": "계획함",
+  "agent.tool.verb.compacting": "요약하는 중",
+  "agent.tool.verb.compacted": "요약함",
+  "agent.tool.verb.couldNotCompact": "요약하지 못함",
+  "agent.tool.label.earlierMessages": "이전 메시지",
+  "agent.tool.label.earlierMessagesCount": {
+    "other": "이전 메시지 {n}개"
+  },
+  "agent.tool.verb.cleared": "비움",
+  "agent.tool.label.context": "컨텍스트: 여기서부터 새로 시작",
+  "agent.plan.title": "계획",
+  "agent.plan.progress": "{done}/{total}",
+  "agent.diff.newFile": "새 파일",
+  "agent.diff.noChanges": "텍스트에 변경 사항이 없습니다.",
+  "agent.diff.unchanged": {
+    "other": "변경되지 않은 {n}줄"
+  },
+  "agent.diff.cut": "파일이 길어서 앞부분만 비교합니다.",
+  "agent.slash.aria": "명령어",
+  "agent.slash.builtin.compact": "지금까지의 채팅을 요약해 모델의 컨텍스트를 덜 차지하게 합니다",
+  "agent.slash.builtin.clear": "새로 시작: 이전 메시지는 화면에 남지만 컨텍스트에서는 빠집니다",
   "agent.tool.verb.reading": "읽는 중",
   "agent.tool.verb.read": "읽음",
   "agent.tool.verb.couldNotRead": "읽지 못함",
@@ -4914,6 +4934,8 @@
   "settings.agents.harness.customCommandLabel": "사용자 지정 ACP 명령어",
   "settings.agents.harness.customCommandHint": "선택 사항: stdin과 stdout으로 ACP를 주고받는 임의의 프로그램으로 하네스를 대체할 수 있어요.",
   "settings.agents.harness.envHint": "NAME=value 형식의 쌍이며, 이 에이전트의 프로그램에만 적용돼요.",
+  "settings.agents.harness.cwdLabel": "작업 폴더",
+  "settings.agents.harness.cwdHint": "에이전트가 작업하는 곳: 자체 지침(CLAUDE.md, AGENTS.md)을 읽고 편집하는 프로젝트입니다. 비워 두면 홈 폴더입니다.",
   "settings.agents.effort.pickModelFirst": "먼저 모델을 선택하세요.",
   "settings.agents.createButton": "만들기",
   "settings.agents.look.usePicture": "사진 사용",

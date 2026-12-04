@@ -9,7 +9,7 @@ import { HARNESS_PRESETS, MINIMI_PROFILE, MINIMI_PROFILE_ID, type AgentProfile, 
 export { HARNESS_PRESETS, MINIMI_PROFILE_ID, type AgentBrain, type AgentProfile, type BrainPick, type ExternalVia, type HarnessPresetId } from "../../../src/core/agent-profiles.ts";
 
 /** A profile as the app shows it: whether it can answer on this device, its agent's own name, and its entry here. */
-export type ProfileView = AgentProfile & { available: boolean; note?: string; agentName?: string; setup?: { command: string; args: string[]; env?: Record<string, string>; via: ExternalVia } };
+export type ProfileView = AgentProfile & { available: boolean; note?: string; agentName?: string; setup?: { command: string; args: string[]; env?: Record<string, string>; cwd?: string; via: ExternalVia } };
 export interface ProfilesState {
   default: string;
   profiles: ProfileView[];

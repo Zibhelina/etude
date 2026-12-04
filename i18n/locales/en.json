@@ -4083,6 +4083,28 @@
     "other": "{n} not run"
   },
   "agent.tool.verb.planned": "Planned",
+  "agent.tool.verb.compacting": "Summarizing",
+  "agent.tool.verb.compacted": "Summarized",
+  "agent.tool.verb.couldNotCompact": "Couldn't summarize",
+  "agent.tool.label.earlierMessages": "earlier messages",
+  "agent.tool.label.earlierMessagesCount": {
+    "one": "{n} earlier message",
+    "other": "{n} earlier messages"
+  },
+  "agent.tool.verb.cleared": "Cleared",
+  "agent.tool.label.context": "the context: starting over from here",
+  "agent.plan.title": "Plan",
+  "agent.plan.progress": "{done}/{total}",
+  "agent.diff.newFile": "new file",
+  "agent.diff.noChanges": "No changes in the text.",
+  "agent.diff.unchanged": {
+    "one": "{n} unchanged line",
+    "other": "{n} unchanged lines"
+  },
+  "agent.diff.cut": "The file is long; only its start is compared.",
+  "agent.slash.aria": "Commands",
+  "agent.slash.builtin.compact": "Summarize the chat so far, so it takes less of the model's context",
+  "agent.slash.builtin.clear": "Start over: earlier messages stay on screen but leave the context",
   "agent.tool.verb.reading": "Reading",
   "agent.tool.verb.read": "Read",
   "agent.tool.verb.couldNotRead": "Couldn't read",
@@ -5190,6 +5212,8 @@
   "settings.agents.harness.customCommandLabel": "Custom ACP command",
   "settings.agents.harness.customCommandHint": "Optional: replace the harness with any program that speaks ACP on stdin and stdout.",
   "settings.agents.harness.envHint": "NAME=value pairs, for this agent's program only.",
+  "settings.agents.harness.cwdLabel": "Working folder",
+  "settings.agents.harness.cwdHint": "Where the agent works: the project it reads its own instructions from (CLAUDE.md, AGENTS.md) and edits. Empty is your home folder.",
   "settings.agents.effort.pickModelFirst": "Pick a model first.",
   "settings.agents.createButton": "Create",
   "settings.agents.look.usePicture": "Use picture",

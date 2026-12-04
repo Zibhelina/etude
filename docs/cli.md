@@ -9028,7 +9028,7 @@ etude agents list
 
 *read-only*
 
-Output: { default, profiles: [{ id, name, avatar, body, clips: { read, lookUp, look, lookDown } | null, banner, personality, brain: { kind: model, model, effort? } | { kind: external, agent, via?, hermes?, harnesses?: [{ agent, name }] }, default, available, note?, agentName?, setup?: { command, args, env?, via } }] }
+Output: { default, profiles: [{ id, name, avatar, body, clips: { read, lookUp, look, lookDown } | null, banner, personality, brain: { kind: model, model, effort? } | { kind: external, agent, via?, hermes?, harnesses?: [{ agent, name }] }, default, available, note?, agentName?, setup?: { command, args, env?, cwd?, via } }] }
 
 ```sh
 etude agents
@@ -9051,7 +9051,7 @@ etude agents show <id>
 | --- | --- |
 | `id` | Profile id (minimi, tutor…). |
 
-Output: { id, name, avatar, body, clips: { read, lookUp, look, lookDown } | null, banner, personality, brain: { kind: model, model, effort? } | { kind: external, agent, via?, hermes?, harnesses?: [{ agent, name }] }, default, available, note?, agentName?, setup?: { command, args, env?, via } }
+Output: { id, name, avatar, body, clips: { read, lookUp, look, lookDown } | null, banner, personality, brain: { kind: model, model, effort? } | { kind: external, agent, via?, hermes?, harnesses?: [{ agent, name }] }, default, available, note?, agentName?, setup?: { command, args, env?, cwd?, via } }
 
 ### etude agents add
 
@@ -9085,11 +9085,12 @@ etude agents add <name> [flags]
 | `--effort <EFFORT>` | string | How long a model brain thinks before acting: default, minimal, low, medium or high. |
 | `--hermes <PROFILE>` | string | Brain: Hermes with one of its profiles, run on this computer as `hermes -p <profile> acp`. Personality and memory come from Hermes. |
 | `--external <AGENT>` | string | Brain: an existing entry in this computer's ai.agents, by id (advanced; --hermes sets one up for you). |
+| `--cwd <DIR>` | string | For an external agent: its working folder on this computer (a full path or ~/…, or `none` to use your home folder). |
 | `--harness <NAME=AGENT> (repeatable)` | string | For an external brain: a harness it can also run in, as Name=agent (an entry in ai.agents), picked per chat in the message box. Repeat for several, list its own agent too to name it (Hermes=tutor), or `none` to keep only its own agent. |
 | `--default` | boolean | Make it the default for new chats and the corner. |
 | `--dry-run` | boolean | Show what would change without writing anything. |
 
-Output: { id, name, avatar, body, clips: { read, lookUp, look, lookDown } | null, banner, personality, brain: { kind: model, model, effort? } | { kind: external, agent, via?, hermes?, harnesses?: [{ agent, name }] }, default, available, note?, agentName?, setup?: { command, args, env?, via } }
+Output: { id, name, avatar, body, clips: { read, lookUp, look, lookDown } | null, banner, personality, brain: { kind: model, model, effort? } | { kind: external, agent, via?, hermes?, harnesses?: [{ agent, name }] }, default, available, note?, agentName?, setup?: { command, args, env?, cwd?, via } }
 
 ```sh
 etude agents add Tutor --avatar ~/tutor.png --body ~/tutor-body.png --clips ~/tutor-clips --hermes tutor --personality-file notes.md --default
@@ -9128,10 +9129,11 @@ etude agents edit <id> [flags]
 | `--effort <EFFORT>` | string | How long a model brain thinks before acting: default, minimal, low, medium or high. |
 | `--hermes <PROFILE>` | string | Brain: Hermes with one of its profiles, run on this computer as `hermes -p <profile> acp`. Personality and memory come from Hermes. |
 | `--external <AGENT>` | string | Brain: an existing entry in this computer's ai.agents, by id (advanced; --hermes sets one up for you). |
+| `--cwd <DIR>` | string | For an external agent: its working folder on this computer (a full path or ~/…, or `none` to use your home folder). |
 | `--harness <NAME=AGENT> (repeatable)` | string | For an external brain: a harness it can also run in, as Name=agent (an entry in ai.agents), picked per chat in the message box. Repeat for several, list its own agent too to name it (Hermes=tutor), or `none` to keep only its own agent. |
 | `--dry-run` | boolean | Show what would change without writing anything. |
 
-Output: { id, name, avatar, body, clips: { read, lookUp, look, lookDown } | null, banner, personality, brain: { kind: model, model, effort? } | { kind: external, agent, via?, hermes?, harnesses?: [{ agent, name }] }, default, available, note?, agentName?, setup?: { command, args, env?, via } }
+Output: { id, name, avatar, body, clips: { read, lookUp, look, lookDown } | null, banner, personality, brain: { kind: model, model, effort? } | { kind: external, agent, via?, hermes?, harnesses?: [{ agent, name }] }, default, available, note?, agentName?, setup?: { command, args, env?, cwd?, via } }
 
 ```sh
 etude agents edit minimi --personality "Speaks only in haiku."
@@ -9167,7 +9169,7 @@ etude agents duplicate <id> [flags]
 | `--name <NAME>` | string | The copy's name (default: "<name> copy"). |
 | `--dry-run` | boolean | Show what would change without writing anything. |
 
-Output: { id, name, avatar, body, clips: { read, lookUp, look, lookDown } | null, banner, personality, brain: { kind: model, model, effort? } | { kind: external, agent, via?, hermes?, harnesses?: [{ agent, name }] }, default, available, note?, agentName?, setup?: { command, args, env?, via } }
+Output: { id, name, avatar, body, clips: { read, lookUp, look, lookDown } | null, banner, personality, brain: { kind: model, model, effort? } | { kind: external, agent, via?, hermes?, harnesses?: [{ agent, name }] }, default, available, note?, agentName?, setup?: { command, args, env?, cwd?, via } }
 
 ### etude agents remove
 

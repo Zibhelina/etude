@@ -244,10 +244,10 @@ test("two chats work at the same time", async () => {
 
 test("an agent's pickers: read, picked before the first message, changed after, and refused mid-reply", async () => {
   const { e, a } = await setup();
-  // Nothing known yet: asking warm starts the agent and reads what it offers. The edit mode isn't a picker here.
+  // Nothing known yet: asking warm starts the agent and reads what it offers, its edit mode included.
   assert.deepEqual((await a.controls(null, "p-fake")).controls, []);
   const offered = await a.controls(null, "p-fake", true);
-  assert.deepEqual(offered.controls.map((c) => [c.id, c.currentValue]), [["model", "fake:small"], ["reasoning_effort", "medium"]]);
+  assert.deepEqual(offered.controls.map((c) => [c.id, c.currentValue]), [["edit_approval_policy", "ask"], ["model", "fake:small"], ["reasoning_effort", "medium"]]);
   assert.equal(offered.live, false);
   // A new chat takes the session that was opened to ask, and the picks made before it existed.
   const conv = a.createConversation(null, "p-fake");
@@ -264,13 +264,14 @@ test("an agent's pickers: read, picked before the first message, changed after, 
   let now = await a.controls(conv.id);
   assert.equal(now.live, true);
   assert.deepEqual(now.usage, { used: 52000, size: 200000 });
-  assert.deepEqual(now.controls.map((x) => x.currentValue), ["fake:big", "high"]);
+  assert.deepEqual(now.controls.map((x) => x.currentValue), ["session", "fake:big", "high"]);
   // Changing one mid-chat.
   now = await a.setControl(conv.id, "reasoning_effort", "low");
   assert.equal(now.controls.find((x) => x.id === "reasoning_effort")!.currentValue, "low");
   assert.equal(((await a.send(conv.id, { text: "think" })).content as AssistantContent).text, "Thought it through on fake:big at low.");
   await assert.rejects(a.setControl(conv.id, "reasoning_effort", "ultra"), /isn't one of/);
-  await assert.rejects(a.setControl(conv.id, "edit_approval_policy", "session"), /no "edit_approval_policy"/);
+  assert.equal((await a.setControl(conv.id, "edit_approval_policy", "ask")).controls.find((x) => x.id === "edit_approval_policy")!.currentValue, "ask");
+  await assert.rejects(a.setControl(conv.id, "nope", "x"), /no "nope"/);
   const going = a.send(conv.id, { text: "wait" });
   await new Promise((r) => setTimeout(r, 200));
   await assert.rejects(a.setControl(conv.id, "model", "fake:small"), /wait for the reply/);
@@ -284,10 +285,10 @@ test("an agent's pickers: read, picked before the first message, changed after, 
   const asked = await ask.json();
   assert.equal(asked.code, "confirm_pick");
   assert.match(asked.error, /150,000 tokens/);
-  assert.equal((await a.controls(conv.id)).controls[0].currentValue, "fake:big");
+  assert.equal((await a.controls(conv.id)).controls.find((x) => x.id === "model")!.currentValue, "fake:big");
   const put = await app.request(`/api/agent/conversations/${conv.id}/controls/model`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ value: "other:huge", confirmed: true }) });
   assert.equal(put.status, 200);
-  assert.equal((await put.json()).controls[0].currentValue, "other:huge");
+  assert.equal((await put.json()).controls.find((x: any) => x.id === "model").currentValue, "other:huge");
   const minimi = await (await app.request(`/api/agent/controls?profile=minimi`)).json();
   assert.deepEqual(minimi.controls.map((x: any) => x.id), ["effort"]);
   a.closeAgents();

@@ -100,7 +100,7 @@ function brain(flags: Record<string, any>, cur?: AgentBrain): { brain?: AgentBra
   return { pick: { kind: "model", model, ...(effort ? { effort } : {}) } };
 }
 
-const SHAPE = "{ id, name, avatar, body, clips: { read, lookUp, look, lookDown } | null, banner, personality, brain: { kind: model, model, effort? } | { kind: external, agent, via?, hermes?, harnesses?: [{ agent, name }] }, default, available, note?, agentName?, setup?: { command, args, env?, via } }";
+const SHAPE = "{ id, name, avatar, body, clips: { read, lookUp, look, lookDown } | null, banner, personality, brain: { kind: model, model, effort? } | { kind: external, agent, via?, hermes?, harnesses?: [{ agent, name }] }, default, available, note?, agentName?, setup?: { command, args, env?, cwd?, via } }";
 const redactSetup = (p: any, redact: boolean) =>
   redact && p?.setup?.env ? { ...p, setup: { ...p.setup, env: Object.fromEntries(Object.keys(p.setup.env).map((k) => [k, "[redacted]"])) } } : p;
 const shown = (e: Etude, id: string, redact = false) => {
@@ -121,6 +121,7 @@ const editFlags = [
   { name: "effort", type: "string" as const, description: "How long a model brain thinks before acting: default, minimal, low, medium or high.", placeholder: "EFFORT" },
   { name: "hermes", type: "string" as const, description: "Brain: Hermes with one of its profiles, run on this computer as `hermes -p <profile> acp`. Personality and memory come from Hermes.", placeholder: "PROFILE" },
   { name: "external", type: "string" as const, description: "Brain: an existing entry in this computer's ai.agents, by id (advanced; --hermes sets one up for you).", placeholder: "AGENT" },
+  { name: "cwd", type: "string" as const, description: "For an external agent: its working folder on this computer (a full path or ~/…, or `none` to use your home folder).", placeholder: "DIR" },
   { name: "harness", type: "string" as const, multiple: true, description: "For an external brain: a harness it can also run in, as Name=agent (an entry in ai.agents), picked per chat in the message box. Repeat for several, list its own agent too to name it (Hermes=tutor), or `none` to keep only its own agent.", placeholder: "NAME=AGENT" },
 ];
 
@@ -180,6 +181,7 @@ command({
     if (b.pick) e.setAgentBrain(p.id, b.pick);
     const hs = harnesses(ctx.flags.harness);
     if (hs) e.setAgentHarnesses(p.id, hs);
+    if (ctx.flags.cwd !== undefined) e.setAgentCwd(p.id, ["", "none", "null"].includes(String(ctx.flags.cwd).trim()) ? null : String(ctx.flags.cwd));
     return shown(e, p.id);
   },
 });
@@ -200,10 +202,12 @@ command({
     const b = brain(ctx.flags, e.agentProfile(ctx.args.id).brain);
     const patch: Partial<Omit<AgentProfile, "id">> = { name: ctx.flags.name, avatar: picture(e, ctx.flags.avatar, ctx.dry), body: picture(e, ctx.flags.body, ctx.dry, true), clips: clips(e, ctx.flags.clips, ctx.dry), banner: banner(e, ctx.flags.banner, ctx.dry), personality: personality(ctx.flags), brain: b.brain };
     const hs = harnesses(ctx.flags.harness);
-    if (Object.values(patch).every((v) => v === undefined) && !b.pick && !hs) throw new CliError("nothing to change: give --name, --avatar, --body, --clips, --banner, --personality, --hermes, --provider/--model/--effort, --external or --harness", "usage");
+    const hasCwd = ctx.flags.cwd !== undefined;
+    if (Object.values(patch).every((v) => v === undefined) && !b.pick && !hs && !hasCwd) throw new CliError("nothing to change: give --name, --avatar, --body, --clips, --banner, --personality, --hermes, --provider/--model/--effort, --external, --cwd or --harness", "usage");
     const id = Object.values(patch).some((v) => v !== undefined) ? e.editAgentProfile(ctx.args.id, patch, { clipsChecked: ctx.dry }).id : e.agentProfile(ctx.args.id).id;
     if (b.pick) e.setAgentBrain(id, b.pick);
     if (hs) e.setAgentHarnesses(id, hs);
+    if (hasCwd) e.setAgentCwd(id, ["", "none", "null"].includes(String(ctx.flags.cwd).trim()) ? null : String(ctx.flags.cwd));
     return shown(e, id);
   },
 });

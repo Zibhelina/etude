@@ -4083,6 +4083,28 @@
     "other": "{n} çalıştırılmadı"
   },
   "agent.tool.verb.planned": "Planlandı:",
+  "agent.tool.verb.compacting": "Özetleniyor:",
+  "agent.tool.verb.compacted": "Özetlendi:",
+  "agent.tool.verb.couldNotCompact": "Özetlenemedi:",
+  "agent.tool.label.earlierMessages": "önceki mesajlar",
+  "agent.tool.label.earlierMessagesCount": {
+    "one": "{n} önceki mesaj",
+    "other": "{n} önceki mesaj"
+  },
+  "agent.tool.verb.cleared": "Temizlendi:",
+  "agent.tool.label.context": "bağlam: buradan itibaren yeniden başlanıyor",
+  "agent.plan.title": "Plan",
+  "agent.plan.progress": "{done}/{total}",
+  "agent.diff.newFile": "yeni dosya",
+  "agent.diff.noChanges": "Metinde değişiklik yok.",
+  "agent.diff.unchanged": {
+    "one": "{n} değişmemiş satır",
+    "other": "{n} değişmemiş satır"
+  },
+  "agent.diff.cut": "Dosya uzun; yalnızca başlangıcı karşılaştırılıyor.",
+  "agent.slash.aria": "Komutlar",
+  "agent.slash.builtin.compact": "Şimdiye kadarki sohbeti özetleyin, böylece modelin bağlamından daha az yer kaplasın",
+  "agent.slash.builtin.clear": "Yeniden başlayın: önceki mesajlar ekranda kalır ama bağlamdan çıkar",
   "agent.tool.verb.reading": "Okunuyor:",
   "agent.tool.verb.read": "Okundu:",
   "agent.tool.verb.couldNotRead": "Okunamadı:",
@@ -5190,6 +5212,8 @@
   "settings.agents.harness.customCommandLabel": "Özel ACP komutu",
   "settings.agents.harness.customCommandHint": "İsteğe bağlı: yürütücüyü stdin ve stdout üzerinden ACP ile iletişim kuran herhangi bir programla değiştirin.",
   "settings.agents.harness.envHint": "Yalnızca bu ajanın programı için NAME=value çiftleri.",
+  "settings.agents.harness.cwdLabel": "Çalışma klasörü",
+  "settings.agents.harness.cwdHint": "Ajanın çalıştığı yer: kendi talimatlarını (CLAUDE.md, AGENTS.md) okuduğu ve düzenlediği proje. Boş bırakılırsa ana klasörünüz kullanılır.",
   "settings.agents.effort.pickModelFirst": "Önce bir model seçin.",
   "settings.agents.createButton": "Oluştur",
   "settings.agents.look.usePicture": "Resim kullan",

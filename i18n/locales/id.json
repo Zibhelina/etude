@@ -3823,6 +3823,26 @@
     "other": "{n} tidak dijalankan"
   },
   "agent.tool.verb.planned": "Merencanakan",
+  "agent.tool.verb.compacting": "Sedang meringkas",
+  "agent.tool.verb.compacted": "Meringkas",
+  "agent.tool.verb.couldNotCompact": "Tidak dapat meringkas",
+  "agent.tool.label.earlierMessages": "pesan sebelumnya",
+  "agent.tool.label.earlierMessagesCount": {
+    "other": "{n} pesan sebelumnya"
+  },
+  "agent.tool.verb.cleared": "Mengosongkan",
+  "agent.tool.label.context": "konteks: mulai lagi dari sini",
+  "agent.plan.title": "Rencana",
+  "agent.plan.progress": "{done}/{total}",
+  "agent.diff.newFile": "file baru",
+  "agent.diff.noChanges": "Tidak ada perubahan pada teks.",
+  "agent.diff.unchanged": {
+    "other": "{n} baris tidak berubah"
+  },
+  "agent.diff.cut": "File ini panjang; hanya bagian awalnya yang dibandingkan.",
+  "agent.slash.aria": "Perintah",
+  "agent.slash.builtin.compact": "Ringkas obrolan sejauh ini agar memakai lebih sedikit konteks model",
+  "agent.slash.builtin.clear": "Mulai lagi: pesan sebelumnya tetap di layar, tetapi keluar dari konteks",
   "agent.tool.verb.reading": "Sedang membaca",
   "agent.tool.verb.read": "Membaca",
   "agent.tool.verb.couldNotRead": "Gagal membaca",
@@ -4914,6 +4934,8 @@
   "settings.agents.harness.customCommandLabel": "Perintah ACP kustom",
   "settings.agents.harness.customCommandHint": "Opsional: ganti harness dengan program apa pun yang berkomunikasi melalui ACP di stdin dan stdout.",
   "settings.agents.harness.envHint": "Pasangan NAME=value, khusus untuk program agen ini.",
+  "settings.agents.harness.cwdLabel": "Folder kerja",
+  "settings.agents.harness.cwdHint": "Tempat agen bekerja: proyek tempat ia membaca instruksinya sendiri (CLAUDE.md, AGENTS.md) dan yang ia sunting. Jika kosong, folder home Anda.",
   "settings.agents.effort.pickModelFirst": "Pilih model terlebih dahulu.",
   "settings.agents.createButton": "Buat",
   "settings.agents.look.usePicture": "Gunakan gambar",

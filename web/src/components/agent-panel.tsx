@@ -1,5 +1,5 @@
 // "Ask Etude": the assistant's launcher and side panel. The panel pushes the page on desktop and is a full-screen sheet on phones.
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { ControlPicker, ContextRing, PermissionPicker, PILL, useLocalProgress, type SessionFacts } from "@/components/agent-controls";
 import { VoiceDictationDialog } from "@/components/voice-dictation-dialog";
@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { RichContext } from "@/components/agent-rich";
 import { Logo } from "@/components/logo";
-import { agentApi, agentKeptSession, type AgentEvent, type AssistantContent, type Attachment, type BackgroundTask, type ChatControls, type ContextUse, type Conversation, type Message, type ModelGroup, type ToolItem } from "@/lib/agent";
+import { agentApi, agentKeptSession, permissionStore, type AgentEvent, type AssistantContent, type Attachment, type BackgroundTask, type ChatControls, type ContextUse, type Conversation, type Message, type ModelGroup, type ToolItem } from "@/lib/agent";
 import { appPath, navigate } from "@/lib/router";
 import { inAskPanel, tabShortcut } from "@/lib/tab-keys";
 import { refreshTheme } from "@/lib/theme";
@@ -65,11 +65,13 @@ import {
   LiveView,
   MessageView,
   ModelPicker,
+  PlanBar,
   ProfileContext,
   useAgentToday,
   useReadableOn,
   YouContext,
 } from "./agent/message-list";
+import { useSlashMenu } from "./agent/slash-menu";
 
 export { AGENT_SHORTCUT, announceDataChange, askName, openAiSettings, WITH_KEY } from "./agent/helpers";
 export { AttachmentChip, BubbleContext, LiveView, MessageView, ModelPicker, YouContext } from "./agent/message-list";
@@ -416,6 +418,24 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
     };
   }, [convId, profile.id]);
 
+  // Refresh an external agent's pickers when Ask's permission level changes (modes that skip asking appear/disappear).
+  const permission = useSyncExternalStore(permissionStore.subscribe, permissionStore.get);
+  const prevPermission = useRef(permission);
+  useEffect(() => {
+    if (prevPermission.current === permission) return;
+    prevPermission.current = permission;
+    if (profileBrainKindRef.current !== "external") return;
+    const seq = ++controlsSeq.current;
+    const forConv = convRef.current?.id ?? null;
+    const forProfile = profileRef.current;
+    agentApi
+      .controls(forConv, forProfile, false, picksRef.current.harness)
+      .then((c) => {
+        if (seq === controlsSeq.current && (convRef.current?.id ?? null) === forConv && profileRef.current === forProfile) setOffered(c);
+      })
+      .catch(() => {});
+  }, [permission]);
+
   // Watch live background tasks (ACP background tool calls, Hermes subagents & shell jobs) for any open external chat.
   const isExternalChat = profile.brain.kind === "external";
   const bgTasks = convId && isExternalChat && bgState.convId === convId ? bgState.tasks : [];
@@ -640,6 +660,23 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
     if (c.usage) setUsage(c.usage);
   }, []);
   const controls = useMemo(() => (offered?.controls ?? []).map((c) => (picks[c.id] && c.options.some((o) => o.value === picks[c.id]) ? { ...c, currentValue: picks[c.id] } : c)), [offered, picks]);
+  const commands = offered?.commands ?? [];
+  // An agent lists its commands a moment after its session opens, maybe after the pickers were read: typing "/" with
+  // none known asks again (at most every few seconds), and only the commands are taken from the answer.
+  const commandsAsked = useRef(0);
+  const askCommands = () => {
+    if (profile.brain.kind !== "external" || commands.some((c) => !c.builtin) || !offered || Date.now() - commandsAsked.current < 3000) return;
+    commandsAsked.current = Date.now();
+    const forConv = convId;
+    const forProfile = profile.id;
+    agentApi
+      .controls(forConv, forProfile, false, picksRef.current.harness)
+      .then((c) => {
+        if (!c.commands?.length || (convRef.current?.id ?? null) !== forConv || profileRef.current !== forProfile) return;
+        setOffered((o) => (o ? { ...o, commands: c.commands } : o));
+      })
+      .catch(() => {});
+  };
 
   const pickModel = useCallback(async (ref: string) => {
     setModel(ref);
@@ -847,6 +884,12 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
         case "steer":
           state.items.push({ type: "steer", text: e.text, ...(e.attachments?.length ? { attachments: e.attachments } : {}) });
           break;
+        case "plan": {
+          const i = state.items.findIndex((x) => x.type === "plan");
+          if (i >= 0) state.items[i] = { type: "plan", entries: e.entries };
+          else state.items.push({ type: "plan", entries: e.entries });
+          break;
+        }
         case "usage":
           if (!state.detached) setUsage(e.usage);
           return;
@@ -1060,21 +1103,23 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
   const empty = !messages.length && !live;
   const canSend = (!!text.trim() || atts.length > 0) && ready && !notConfigured && !unavailable;
 
-  // A suggestion fills the composer, then sends on the next render (so `send` sees the text).
-  const pendingSend = useRef(false);
+  // A suggestion fills the composer, then sends on the next render (so `send` sees the text, even if it matched `text`).
+  const pendingSend = useRef<string | null>(null);
+  const [sendSeq, setSendSeq] = useState(0);
   const busyRef = useRef(busy);
   busyRef.current = busy;
   const suggest = useCallback((t: string) => {
     if (busyRef.current) return;
     setText(t);
-    pendingSend.current = true;
+    pendingSend.current = t;
+    setSendSeq((n) => n + 1);
   }, []);
   useEffect(() => {
-    if (pendingSend.current && text) {
-      pendingSend.current = false;
+    if (pendingSend.current !== null && text === pendingSend.current) {
+      pendingSend.current = null;
       send();
     }
-  }, [text]);
+  }, [text, sendSeq]);
   // Keep pinned to the bottom as lazy images, embeds, fonts, or composer resizes settle after paint.
   useEffect(() => {
     if (!active) return;
@@ -1100,7 +1145,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
     };
   }, [active, conv?.id, empty, scrollToBottom]);
 
-  return { phone, convs, conv, models, model: shownModel, profile, profiles, pickProfile, showModel, unavailable, text, setText, atts, setAtts, live, busy, bgTasks, ready, scroller, logRef, input, fileInput, stick, lastScrollTop, scrollToBottom, openConv, pickModel, addFiles, send, stop, steer, canSteer, answer, undo, rename, removeConv, touchConv, notConfigured, messages, empty, canSend, suggest, loadList, controls, pickControl, usage, reloadModels, reloadControls, consentDialog: consent.dialog };
+  return { phone, convs, conv, models, model: shownModel, profile, profiles, pickProfile, showModel, unavailable, text, setText, atts, setAtts, live, busy, bgTasks, ready, scroller, logRef, input, fileInput, stick, lastScrollTop, scrollToBottom, openConv, pickModel, addFiles, send, stop, steer, canSteer, answer, undo, rename, removeConv, touchConv, notConfigured, messages, empty, canSend, suggest, loadList, controls, commands, askCommands, pickControl, usage, reloadModels, reloadControls, consentDialog: consent.dialog };
 }
 
 /** A chat that was open in the Notebook goes back to the side panel as a tab; the panel opens if it was closed. */
@@ -1722,7 +1767,13 @@ const EMPTY_VOICE_BARS = new Array<number>(96).fill(0);
 /** The message box: morphs smoothly between a passive stadium pill and an active 2-row box with who, model, effort, permissions, context ring and send. The side panel, a docked chat and Minimi's mini chat share it. */
 export function Composer({ chat, phone, compact = false, below = false, active = true, onDelete }: { chat: ReturnType<typeof useAgentChat>; phone: boolean; /** Narrow (the mini chat): the pills shrink to their icons when there are several. */ compact?: boolean; /** The options sit in a row under the box (the mini chat), with only the text and Send inside it. */ below?: boolean; /** Whether this chat tab is currently in front. */ active?: boolean; onDelete?(): void }) {
   const { t } = useI18n();
-  const { conv, models, model, profile, pickProfile, showModel, text, setText, atts, setAtts, busy, input, fileInput, pickModel, addFiles, send, stop, steer, canSteer, suggest, rename, notConfigured, messages, canSend, controls, pickControl, usage, reloadModels, reloadControls } = chat;
+  const { conv, models, model, profile, pickProfile, showModel, text, setText, atts, setAtts, busy, input, fileInput, pickModel, addFiles, send, stop, steer, canSteer, suggest, rename, notConfigured, messages, canSend, controls, commands, askCommands, pickControl, usage, reloadModels, reloadControls, live } = chat;
+  useEffect(() => {
+    if (text.startsWith("/") && !/\s/.test(text)) askCommands();
+  }, [text]); // eslint-disable-line react-hooks/exhaustive-deps
+  const slash = useSlashMenu({ commands, text, setText, run: busy ? null : suggest, focus: () => input.current?.focus() });
+  const planItem = live?.items.find((i) => i.type === "plan");
+  const planBar = planItem?.type === "plan" && planItem.entries.length > 0 ? <PlanBar entries={planItem.entries} /> : null;
   const sendText = useReadableOn("--highlight");
   const fun = useFunMode();
   const composerRef = useRef<HTMLDivElement>(null);
@@ -2025,7 +2076,7 @@ export function Composer({ chat, phone, compact = false, below = false, active =
   const pillControls = useMemo(
     () =>
       controls
-        .filter((c) => c.category === "harness" || c.category === "model" || c.category === "thought_level")
+        .filter((c) => c.category === "harness" || c.category === "model" || c.category === "thought_level" || c.category === "mode")
         .map((c) => ({ id: c.id, category: c.category, control: localizedModelControl(c, external, t) })),
     [controls, external, t],
   );
@@ -2035,7 +2086,7 @@ export function Composer({ chat, phone, compact = false, below = false, active =
     return map;
   }, [pillControls, pickControl]);
   const extraControls = useMemo(
-    () => (external ? controls.filter((c) => c.category !== "harness" && c.category !== "model" && c.category !== "thought_level") : EMPTY_CONTROLS),
+    () => (external ? controls.filter((c) => c.category !== "harness" && c.category !== "model" && c.category !== "thought_level" && c.category !== "mode") : EMPTY_CONTROLS),
     [controls, external],
   );
   const effortItem = useMemo(() => pillControls.find((c) => c.category === "thought_level") ?? null, [pillControls]);
@@ -2169,14 +2220,16 @@ export function Composer({ chat, phone, compact = false, below = false, active =
   if (below)
     return (
       <div className="achat-composer-below">
+        {planBar}
         <div
           data-agent-composer
-          className="mchat-pill achat-composer is-below"
+          className="mchat-pill achat-composer is-below relative"
           onClick={(e) => {
             if (e.target === e.currentTarget) input.current?.focus();
           }}
         >
           {filePicker}
+          {slash.menu}
           {atts.length > 0 && (
             <div data-agent-atts className="achat-atts">
               {atts.map((a) => (
@@ -2193,6 +2246,7 @@ export function Composer({ chat, phone, compact = false, below = false, active =
             disabled={!!notConfigured}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
+              if (slash.onKeyDown(e)) return;
               if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault();
                 send();
@@ -2217,6 +2271,8 @@ export function Composer({ chat, phone, compact = false, below = false, active =
     );
   const labelName = askName(profile, fun);
   return (
+    <>
+        {planBar}
         <div
           ref={composerRef}
           data-agent-composer
@@ -2240,6 +2296,7 @@ export function Composer({ chat, phone, compact = false, below = false, active =
           }}
         >
           {filePicker}
+          {slash.menu}
           {atts.length > 0 && (
             <div data-agent-atts className="achat-atts">
               {atts.map((a) => (
@@ -2256,6 +2313,7 @@ export function Composer({ chat, phone, compact = false, below = false, active =
               onFocus={() => setFocused(true)}
               onChange={(e) => setText(e.target.value)}
               onKeyDown={(e) => {
+                if (slash.onKeyDown(e)) return;
                 if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                   e.preventDefault();
                   handlePrimarySubmit();
@@ -2421,5 +2479,6 @@ export function Composer({ chat, phone, compact = false, below = false, active =
             onClose={() => setVoiceDialogOpen(false)}
           />
         </div>
+    </>
   );
 }

@@ -4083,6 +4083,28 @@
     "other": "{n} nicht ausgeführt"
   },
   "agent.tool.verb.planned": "Geplant",
+  "agent.tool.verb.compacting": "Fasse zusammen",
+  "agent.tool.verb.compacted": "Zusammengefasst",
+  "agent.tool.verb.couldNotCompact": "Zusammenfassen fehlgeschlagen",
+  "agent.tool.label.earlierMessages": "frühere Nachrichten",
+  "agent.tool.label.earlierMessagesCount": {
+    "one": "{n} frühere Nachricht",
+    "other": "{n} frühere Nachrichten"
+  },
+  "agent.tool.verb.cleared": "Geleert",
+  "agent.tool.label.context": "den Kontext: Neuanfang ab hier",
+  "agent.plan.title": "Plan",
+  "agent.plan.progress": "{done}/{total}",
+  "agent.diff.newFile": "neue Datei",
+  "agent.diff.noChanges": "Keine Änderungen im Text.",
+  "agent.diff.unchanged": {
+    "one": "{n} unveränderte Zeile",
+    "other": "{n} unveränderte Zeilen"
+  },
+  "agent.diff.cut": "Die Datei ist lang; nur ihr Anfang wird verglichen.",
+  "agent.slash.aria": "Befehle",
+  "agent.slash.builtin.compact": "Den bisherigen Chat zusammenfassen, damit er weniger Kontext des Modells belegt",
+  "agent.slash.builtin.clear": "Neu anfangen: frühere Nachrichten bleiben sichtbar, verlassen aber den Kontext",
   "agent.tool.verb.reading": "Liest",
   "agent.tool.verb.read": "Gelesen",
   "agent.tool.verb.couldNotRead": "Konnte nicht lesen:",
@@ -5190,6 +5212,8 @@
   "settings.agents.harness.customCommandLabel": "Eigener ACP-Befehl",
   "settings.agents.harness.customCommandHint": "Optional: Ersetze das Harness durch ein beliebiges Programm, das ACP über stdin und stdout spricht.",
   "settings.agents.harness.envHint": "NAME=value-Paare, nur für das Programm dieses Agenten.",
+  "settings.agents.harness.cwdLabel": "Arbeitsordner",
+  "settings.agents.harness.cwdHint": "Wo der Agent arbeitet: das Projekt, aus dem er seine eigenen Anweisungen liest (CLAUDE.md, AGENTS.md) und das er bearbeitet. Leer heißt dein Home-Ordner.",
   "settings.agents.effort.pickModelFirst": "Wähle zuerst ein Modell.",
   "settings.agents.createButton": "Erstellen",
   "settings.agents.look.usePicture": "Bild verwenden",

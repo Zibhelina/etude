@@ -3823,6 +3823,26 @@
     "other": "{n} 件未実行"
   },
   "agent.tool.verb.planned": "計画:",
+  "agent.tool.verb.compacting": "要約中:",
+  "agent.tool.verb.compacted": "要約完了:",
+  "agent.tool.verb.couldNotCompact": "要約できませんでした:",
+  "agent.tool.label.earlierMessages": "以前のメッセージ",
+  "agent.tool.label.earlierMessagesCount": {
+    "other": "以前のメッセージ {n} 件"
+  },
+  "agent.tool.verb.cleared": "クリア:",
+  "agent.tool.label.context": "コンテキスト(ここから新しく始めます)",
+  "agent.plan.title": "プラン",
+  "agent.plan.progress": "{done}/{total}",
+  "agent.diff.newFile": "新規ファイル",
+  "agent.diff.noChanges": "テキストに変更はありません。",
+  "agent.diff.unchanged": {
+    "other": "変更のない {n} 行"
+  },
+  "agent.diff.cut": "ファイルが長いため、先頭部分のみを比較しています。",
+  "agent.slash.aria": "コマンド",
+  "agent.slash.builtin.compact": "ここまでのチャットを要約し、モデルのコンテキストの使用量を減らします",
+  "agent.slash.builtin.clear": "新しく始めます。以前のメッセージは画面に残りますが、コンテキストからは外れます",
   "agent.tool.verb.reading": "読み取り中:",
   "agent.tool.verb.read": "読み取り完了:",
   "agent.tool.verb.couldNotRead": "読み取り失敗:",
@@ -4914,6 +4934,8 @@
   "settings.agents.harness.customCommandLabel": "カスタム ACP コマンド",
   "settings.agents.harness.customCommandHint": "任意：標準入出力（stdin/stdout）で ACP 通信できる任意のプログラムにハーネスを置き換えます。",
   "settings.agents.harness.envHint": "このエージェントのプログラム専用に設定する NAME=value 形式のペアです。",
+  "settings.agents.harness.cwdLabel": "作業フォルダ",
+  "settings.agents.harness.cwdHint": "エージェントが作業する場所です。自身の指示(CLAUDE.md、AGENTS.md)を読み込み、編集するプロジェクトです。空の場合はホームフォルダになります。",
   "settings.agents.effort.pickModelFirst": "先にモデルを選択してください。",
   "settings.agents.createButton": "作成",
   "settings.agents.look.usePicture": "画像を使用",

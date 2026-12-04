@@ -7,8 +7,9 @@
 // the collection closes or this process exits.
 
 import { spawn, type ChildProcess } from "node:child_process";
+import { statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { basename } from "node:path";
+import { basename, join } from "node:path";
 import { homedir } from "node:os";
 import { ACP_PRESETS, type AcpAgentDef } from "./acp-agents.ts";
 
@@ -51,12 +52,54 @@ export interface AcpConfigOption {
   options: { value: string; name: string; description?: string }[];
 }
 
+/** One of the agent's slash commands, as `available_commands_update` lists it. */
+export interface AcpCommand {
+  name: string;
+  description?: string;
+  /** What goes after the name ("[instructions]"), when it takes words. */
+  hint?: string;
+}
+
+/** The id Etude gives the mode picker it makes from an agent's older `modes` (set with `session/set_mode`). */
+export const LEGACY_MODE_ID = "_mode";
+
 /** What's known about a session besides its messages: its pickers and how full its context window is. */
 export interface AcpSessionInfo {
   options: AcpConfigOption[];
   usage?: { used: number; size: number };
   /** The agent's own slash commands, by name ("steer", "compress"). */
   commands?: string[];
+  /** The same commands with what they do, for the message box's menu. */
+  commandList?: AcpCommand[];
+  /** Modes as the agent offered them before config options had a `mode` category: shown as one more picker. */
+  modes?: { current: string; available: { id: string; name: string; description?: string }[] };
+}
+
+function cleanModes(raw: any): AcpSessionInfo["modes"] {
+  if (!raw || !Array.isArray(raw.availableModes)) return undefined;
+  const available = raw.availableModes.filter((x: any) => x && typeof x.id === "string").map((x: any) => ({ id: x.id, name: String(x.name ?? x.id), ...(x.description ? { description: String(x.description) } : {}) }));
+  return available.length ? { current: String(raw.currentModeId ?? available[0].id), available } : undefined;
+}
+
+function cleanCommands(raw: unknown): AcpCommand[] {
+  if (!Array.isArray(raw)) return [];
+  const out: AcpCommand[] = [];
+  for (const c of raw) {
+    const name = String(c?.name ?? "").replace(/^\//, "").trim();
+    if (!name || /\s/.test(name) || out.some((x) => x.name === name)) continue;
+    const hint = c?.input?.hint;
+    out.push({ name, ...(c?.description ? { description: String(c.description).slice(0, 300) } : {}), ...(typeof hint === "string" && hint.trim() ? { hint: hint.trim().slice(0, 80) } : {}) });
+  }
+  return out.slice(0, 300);
+}
+
+/** The folder an agent works in: its `cwd` (a leading ~ is the home folder), else the home folder. */
+export function agentCwd(def: Pick<AcpAgentDef, "cwd">): string {
+  const c = def.cwd?.trim();
+  if (!c) return homedir();
+  if (c === "~") return homedir();
+  if (/^~[\\/]/.test(c)) return join(homedir(), c.slice(2));
+  return c;
 }
 
 /** A tool call still running in the background after its turn ended (or started out of turn). */
@@ -148,7 +191,7 @@ export function deleteAgentSession(def: AcpAgentDef, sessionId: string, timeoutM
     };
     let child: ChildProcess;
     try {
-      child = spawn(cmd.command, cmd.args, { cwd: def.cwd || homedir(), env: agentEnv(def), stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+      child = spawn(cmd.command, cmd.args, { cwd: agentCwd(def), env: agentEnv(def), stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
     } catch (e) {
       return end({ deleted: false, error: (e as Error).message });
     }
@@ -196,6 +239,7 @@ export class AcpConnection {
   /** In-flight tool calls per session; ones still running after a turn ends become visible background tasks. */
   private activeTools = new Map<string, Map<string, AcpBackgroundTask & { status: "pending" | "in_progress"; background: boolean }>>();
   private taskListeners = new Set<(sessionId: string, tasks: AcpBackgroundTask[]) => void>();
+  private infoListeners = new Set<(sessionId: string, info: AcpSessionInfo) => void>();
   private stderrTail = "";
   private exited: string | null = null;
   info: AcpInit | null = null;
@@ -223,8 +267,15 @@ export class AcpConnection {
     const def = this.def;
     this.exited = null;
     this.stderrTail = "";
+    if (def.cwd) {
+      let isDir = false;
+      try {
+        isDir = statSync(agentCwd(def)).isDirectory();
+      } catch {}
+      if (!isDir) throw new AcpError(`${def.name} works in ${def.cwd}, which doesn't exist on this computer; change the folder in Settings → AI → Agents`);
+    }
     const child = spawn(def.command, def.args, {
-      cwd: def.cwd || homedir(),
+      cwd: agentCwd(def),
       env: agentEnv(def),
       stdio: ["pipe", "pipe", "pipe"],
       // Its own process group, so stopping it also stops what it started (its MCP servers, shells).
@@ -318,10 +369,20 @@ export class AcpConnection {
         if (u.sessionUpdate === "config_option_update") info.options = cleanOptions(u.configOptions);
         this.sessionInfo.set(params.sessionId, info);
       }
-      if (u.sessionUpdate === "available_commands_update") {
+      if (u.sessionUpdate === "available_commands_update" || u.sessionUpdate === "current_mode_update") {
         const info = this.sessionInfo.get(params.sessionId) ?? { options: [] };
-        info.commands = (Array.isArray(u.availableCommands) ? u.availableCommands : []).map((c: any) => String(c?.name ?? "").replace(/^\//, "")).filter(Boolean);
+        if (u.sessionUpdate === "available_commands_update") {
+          info.commandList = cleanCommands(u.availableCommands);
+          info.commands = info.commandList.map((c) => c.name);
+        } else if (info.modes && typeof u.currentModeId === "string") info.modes = { ...info.modes, current: u.currentModeId };
         this.sessionInfo.set(params.sessionId, info);
+        for (const fn of this.infoListeners) {
+          try {
+            fn(params.sessionId, info);
+          } catch {}
+        }
+        // A running turn hears it too, so the message box can show the new list or mode at once.
+        if (!this.loading.has(params.sessionId)) this.turns.get(params.sessionId)?.handlers.onUpdate(u);
         return;
       }
       if (this.loading.has(params.sessionId)) {
@@ -388,10 +449,10 @@ export class AcpConnection {
   }
 
   async newSession(cwd: string, mcpServers: AcpMcpServer[]): Promise<string> {
-    const r = await this.request<{ sessionId: string; configOptions?: unknown }>("session/new", { cwd, mcpServers }, 120_000);
+    const r = await this.request<{ sessionId: string; configOptions?: unknown; modes?: unknown }>("session/new", { cwd, mcpServers }, 120_000);
     if (!r?.sessionId) throw new AcpError(`${this.def.name} didn't return a session`);
     this.sessions.add(r.sessionId);
-    this.sessionInfo.set(r.sessionId, { ...this.sessionInfo.get(r.sessionId), options: cleanOptions(r.configOptions) });
+    this.sessionInfo.set(r.sessionId, { ...this.sessionInfo.get(r.sessionId), options: cleanOptions(r.configOptions), modes: cleanModes(r.modes) });
     return r.sessionId;
   }
 
@@ -403,9 +464,9 @@ export class AcpConnection {
       sawReplay = true;
     });
     try {
-      const r = await this.request<{ configOptions?: unknown } | null>("session/load", { sessionId, cwd, mcpServers }, 120_000);
+      const r = await this.request<{ configOptions?: unknown; modes?: unknown } | null>("session/load", { sessionId, cwd, mcpServers }, 120_000);
       this.sessions.add(sessionId);
-      this.sessionInfo.set(sessionId, { ...this.sessionInfo.get(sessionId), options: cleanOptions(r?.configOptions) });
+      this.sessionInfo.set(sessionId, { ...this.sessionInfo.get(sessionId), options: cleanOptions(r?.configOptions), modes: cleanModes(r?.modes) });
       // Some agents (e.g. Antigravity `agy acp`) answer `session/load` while historical `session/update`
       // notifications are still flushing on stdout. Wait for replay updates to go quiet before leaving `loading`,
       // so the previous reply can never spill into the next prompt turn.
@@ -450,6 +511,12 @@ export class AcpConnection {
       if (t.background) out.push({ id: t.id, name: t.name, title: t.title, ...(t.kind ? { kind: t.kind } : {}), startedAt: t.startedAt });
     }
     return out;
+  }
+
+  /** Subscribes to a session's slash commands or mode changing outside a pick (the agent sends them when it likes). */
+  onSessionInfo(fn: (sessionId: string, info: AcpSessionInfo) => void): () => void {
+    this.infoListeners.add(fn);
+    return () => void this.infoListeners.delete(fn);
   }
 
   /** Subscribes to changes in any session's background tasks. */
@@ -547,6 +614,13 @@ export class AcpConnection {
   /** Picks a value in one of the session's pickers. Agents refuse while a turn is running. `onPermission` answers
    * what the agent asks before applying the pick (Hermes' warning before a costly model switch). */
   async setOption(sessionId: string, id: string, value: string, onPermission?: (req: AcpPermissionRequest) => Promise<AcpPermissionOutcome>): Promise<AcpSessionInfo> {
+    if (id === LEGACY_MODE_ID) {
+      await this.request("session/set_mode", { sessionId, modeId: value }, 60_000);
+      const info = this.sessionInfo.get(sessionId) ?? { options: [] };
+      if (info.modes) info.modes = { ...info.modes, current: value };
+      this.sessionInfo.set(sessionId, info);
+      return info;
+    }
     if (onPermission) this.picking.set(sessionId, onPermission);
     let r: { configOptions?: unknown } | null;
     try {
@@ -720,6 +794,13 @@ export function runningAgents(): AcpConnection[] {
 export class AcpPool {
   private conns = new Map<string, { key: string; conn: AcpConnection }>();
   private taskListeners = new Set<(agentId: string, sessionId: string, tasks: AcpBackgroundTask[]) => void>();
+  private infoListeners = new Set<(agentId: string, sessionId: string, info: AcpSessionInfo) => void>();
+
+  /** Subscribes to slash-command and mode updates across every connection in this pool. */
+  onSessionInfo(fn: (agentId: string, sessionId: string, info: AcpSessionInfo) => void): () => void {
+    this.infoListeners.add(fn);
+    return () => void this.infoListeners.delete(fn);
+  }
 
   /** Subscribes to background task updates across every connection in this pool. */
   onBackgroundTasks(fn: (agentId: string, sessionId: string, tasks: AcpBackgroundTask[]) => void): () => void {
@@ -742,6 +823,13 @@ export class AcpPool {
     }
     have?.conn.close();
     const conn = new AcpConnection(def);
+    conn.onSessionInfo((sessionId, info) => {
+      for (const fn of this.infoListeners) {
+        try {
+          fn(def.id, sessionId, info);
+        } catch {}
+      }
+    });
     conn.onBackgroundTasks((sessionId, tasks) => {
       for (const fn of this.taskListeners) {
         try {

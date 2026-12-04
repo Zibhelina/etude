@@ -55,9 +55,14 @@ export function saveSttModel(id: string | null) {
   }
 }
 
+export const isLocalSttModel = (id: string | null | undefined) => !!id && id.startsWith("local/");
+
 export function sortSttModels(models: SttModel[]): SttModel[] {
   const rank = new Map(RECOMMENDED_STT_IDS.map((id, idx) => [id, idx]));
   return [...models].sort((a, b) => {
+    const la = isLocalSttModel(a.id) ? -1 : 0;
+    const lb = isLocalSttModel(b.id) ? -1 : 0;
+    if (la !== lb) return la - lb;
     const ra = rank.get(a.id) ?? 999;
     const rb = rank.get(b.id) ?? 999;
     if (ra !== rb) return ra - rb;

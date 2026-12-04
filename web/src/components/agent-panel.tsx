@@ -1707,7 +1707,7 @@ const ChatTab = memo(function ChatTab({ tab, active, ask, phone, docked = false,
   );
 });
 
-const EMPTY_VOICE_BARS = new Array<number>(36).fill(0);
+const EMPTY_VOICE_BARS = new Array<number>(96).fill(0);
 
 /** The message box: morphs smoothly between a passive stadium pill and an active 2-row box with who, model, effort, permissions, context ring and send. The side panel, a docked chat and Minimi's mini chat share it. */
 export function Composer({ chat, phone, compact = false, below = false, active = true, onDelete }: { chat: ReturnType<typeof useAgentChat>; phone: boolean; /** Narrow (the mini chat): the pills shrink to their icons when there are several. */ compact?: boolean; /** The options sit in a row under the box (the mini chat), with only the text and Send inside it. */ below?: boolean; /** Whether this chat tab is currently in front. */ active?: boolean; onDelete?(): void }) {
@@ -1866,7 +1866,16 @@ export function Composer({ chat, phone, compact = false, below = false, active =
         setVoiceStartOnPick(true);
         setVoiceDialogOpen(true);
       } else {
-        toast.error("Transcription failed", { description: err.message });
+        toast.error("Transcription failed", {
+          description: err.message,
+          action: {
+            label: "Switch model",
+            onClick: () => {
+              setVoiceStartOnPick(false);
+              setVoiceDialogOpen(true);
+            },
+          },
+        });
       }
     }
   }, [sttModel, setText, input, busy, below, foldComposer, suggest]);
@@ -2279,7 +2288,7 @@ export function Composer({ chat, phone, compact = false, below = false, active =
                   <X className="size-[16px]" strokeWidth={2.1} />
                 </button>
                 <div
-                  className="flex h-6 min-w-0 flex-1 items-center justify-between gap-[3px] overflow-hidden px-1"
+                  className="flex h-6 min-w-0 flex-1 items-center justify-end gap-[3px] overflow-hidden px-1"
                   style={{
                     WebkitMaskImage: "linear-gradient(90deg, transparent 0%, #000 7%, #000 93%, transparent 100%)",
                     maskImage: "linear-gradient(90deg, transparent 0%, #000 7%, #000 93%, transparent 100%)",

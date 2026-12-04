@@ -7,6 +7,7 @@ import {
   DEVICE_TTS_ID,
   fetchSttCatalog,
   fetchTtsCatalog,
+  isLocalSttModel,
   RECOMMENDED_STT_IDS,
   RECOMMENDED_TTS_IDS,
   type SttCatalog,
@@ -85,6 +86,7 @@ export function VoiceDictationDialog({
   if (!open || typeof document === "undefined") return null;
 
   const hasKey = !!catalog?.hasKey;
+  const ready = isLocalSttModel(effectiveModel) || hasKey;
 
   return createPortal(
     <div
@@ -102,7 +104,7 @@ export function VoiceDictationDialog({
         <div className="flex shrink-0 items-center justify-between gap-2 px-5 pt-4 pb-3">
           <div>
             <h2 className="text-[17px] font-semibold tracking-[-0.02em] text-foreground">Voice dictation</h2>
-            <p className="mt-0.5 text-[12.5px] text-muted-foreground">Speech-to-text powered by OpenRouter</p>
+            <p className="mt-0.5 text-[12.5px] text-muted-foreground">Local offline voice or OpenRouter speech-to-text</p>
           </div>
           <button
             type="button"
@@ -231,7 +233,7 @@ export function VoiceDictationDialog({
           </button>
           <button
             type="button"
-            disabled={!hasKey}
+            disabled={!ready}
             onClick={() => {
               onSelectModel(effectiveModel);
               onClose();

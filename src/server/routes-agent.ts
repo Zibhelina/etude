@@ -1,7 +1,11 @@
 // Agent routes: models, conversations, profiles, harnesses, controls, attachments, shown files, SSE turns, and permissions.
 import type { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
-import { closeSync, openSync, readFileSync, readSync, statSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { closeSync, openSync, readFileSync, readSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { EtudeError, type Etude } from "../core/engine.ts";
 import { HARNESS_PRESETS, type HarnessPresetId } from "../core/agent-profiles.ts";
 import { agentFor, AgentError, AGENT_MAX_ATTACHMENT_BYTES, cleanView, type AgentEvent } from "../core/agent.ts";
@@ -278,7 +282,51 @@ export function agentRoutes(app: Hono, etude: Etude) {
     return c.json(agent.undo(c.req.param("id"), b.messageId ? Number(b.messageId) : undefined));
   });
 
-  // Speech-to-text dictation via OpenRouter (/api/v1/audio/transcriptions).
+  // Speech-to-text dictation via local offline engines (when installed, e.g. voxtype) or OpenRouter (/api/v1/audio/transcriptions).
+  let voxtypeChecked: boolean | null = null;
+  const hasVoxtype = () => {
+    if (voxtypeChecked === null) {
+      try {
+        const r = spawnSync("voxtype", ["--version"], { stdio: "ignore", timeout: 2000 });
+        voxtypeChecked = !r.error && r.status === 0;
+      } catch {
+        voxtypeChecked = false;
+      }
+    }
+    return voxtypeChecked;
+  };
+  const runVoxtype = (filePath: string) =>
+    new Promise<string>((resolve, reject) => {
+      const child = spawn("voxtype", ["transcribe", filePath], { stdio: ["ignore", "pipe", "pipe"] });
+      let out = "";
+      let err = "";
+      const timer = setTimeout(() => {
+        child.kill("SIGKILL");
+        reject(new Error("timed out after 45s"));
+      }, 45_000);
+      child.stdout?.on("data", (d: Buffer) => {
+        if (out.length < 4 * 1024 * 1024) out += d.toString("utf8");
+      });
+      child.stderr?.on("data", (d: Buffer) => {
+        if (err.length < 64 * 1024) err += d.toString("utf8");
+      });
+      child.on("error", (e) => {
+        clearTimeout(timer);
+        reject(e);
+      });
+      child.on("close", (code) => {
+        clearTimeout(timer);
+        if (code === 0) resolve(out);
+        else reject(new Error(err.trim() || `voxtype exited with code ${code}`));
+      });
+    });
+  const parseVoxtypeStdout = (stdout: string) => {
+    const lines = stdout.replace(/\r/g, "").split("\n");
+    const procIdx = lines.findIndex((l) => /^Processing \d+ samples\b/.test(l.trim()));
+    const rest = procIdx >= 0 ? lines.slice(procIdx + 1) : lines.filter((l) => !/^(Loading audio file:|Audio format:|Processing )/.test(l.trim()));
+    return rest.join("\n").trim();
+  };
+
   const FALLBACK_STT_MODELS = [
     { id: "elevenlabs/scribe-v2", name: "ElevenLabs: Scribe v2" },
     { id: "google/gemini-3.5-transcribe", name: "Google: Gemini 3.5 Transcribe" },
@@ -313,14 +361,11 @@ export function agentRoutes(app: Hono, etude: Etude) {
         // Offline or timeout: fall back cleanly below.
       }
     }
-    return c.json({ hasKey, models: sttCache?.models ?? FALLBACK_STT_MODELS });
+    const localModels = hasVoxtype() ? [{ id: "local/voxtype", name: "Local: Voxtype (offline)" }] : [];
+    return c.json({ hasKey, models: [...localModels, ...(sttCache?.models ?? FALLBACK_STT_MODELS)] });
   });
 
   app.post("/api/agent/stt/transcribe", async (c) => {
-    const key = process.env.OPENROUTER_API_KEY?.trim();
-    if (!key) {
-      return c.json({ error: "OpenRouter API key is not configured.", needsKey: true }, 400);
-    }
     const b = await body<{ data?: unknown; format?: unknown; model?: unknown }>(c);
     const data = typeof b.data === "string" ? b.data.trim() : "";
     const model = typeof b.model === "string" && b.model.trim() ? b.model.trim() : "elevenlabs/scribe-v2";
@@ -329,6 +374,28 @@ export function agentRoutes(app: Hono, etude: Etude) {
     const format = allowedFormats.has(fmtRaw) ? fmtRaw : "wav";
     if (!data) throw new EtudeError("audio data is required", 400);
     if (data.length > 24 * 1024 * 1024) throw new EtudeError("audio clip is too large (max ~18 MB)", 413);
+
+    if (model === "local/voxtype") {
+      if (!hasVoxtype()) return c.json({ error: "Local voxtype is not installed on this server." }, 400);
+      const tmp = join(tmpdir(), `etude-stt-${randomBytes(8).toString("hex")}.${format}`);
+      try {
+        writeFileSync(tmp, Buffer.from(data, "base64"));
+        const stdout = await runVoxtype(tmp);
+        return c.json({ text: parseVoxtypeStdout(stdout) });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        return c.json({ error: `Local transcription failed: ${msg.slice(0, 200)}` }, 500);
+      } finally {
+        try {
+          unlinkSync(tmp);
+        } catch {}
+      }
+    }
+
+    const key = process.env.OPENROUTER_API_KEY?.trim();
+    if (!key) {
+      return c.json({ error: "OpenRouter API key is not configured.", needsKey: true }, 400);
+    }
 
     const res = await fetch("https://openrouter.ai/api/v1/audio/transcriptions", {
       method: "POST",

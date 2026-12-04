@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.6.0
+
+- **Direct API & local AI providers:** added native Direct API providers (Anthropic, OpenAI, Gemini, Groq, DeepSeek, xAI) and local OpenAI-compatible model providers alongside OpenRouter and ChatGPT across Ask and AI grading.
+- **Multi-provider & local offline voice dictation:** expanded desktop speech-to-text with local offline `voxtype`, Groq, OpenAI, and Gemini Direct API backends in addition to OpenRouter, tightened waveform pill spacing, and refined the dictation setup modal and monochrome glass toast actions.
+- **Market & Browse flat matte redesign:** updated Market to an App Store-style layout with ghost-pill controls, seamless spotlight cards, opaque navigation arrows, showcase preview caching/prefetching with 1-up loading skeletons, and no horizontal dividers; aligned Browse to the same flat matte layout and synced screen-tab routes cleanly with the router.
+- **Compact Library deck tree & starter shelf:** redesigned desktop Library and subdeck rows into compact single-line rows with right-aligned metadata, tabular counts, typographic depth hierarchy, chevron-only hover highlights, and no tree elbow lines; added a compact starter session card and onboarding shelf in Library, and tightened Notebook sidebar tree margins and nesting.
+- **Ask AgentCoin & popover motion:** clicking the empty-state agent avatar spins it like a coin with pointer-tracking tilt to cycle agent profiles (with stabilized rapid-click spins and debounced control warming), and added liquid-spring morph animations and scrollbar alignment to Ask popovers.
+- **Settings, Desktop branding & Docs:** grouped Settings → Sync status, plan quotas, encryption, and account into clear rows; updated desktop starting and error pages to Origami Tsuru branding; launched the redesigned dark-first `etude.study` website with interactive card showcases, mini-games, and tour player; and refreshed README desktop and showcase card screenshots.
+
 ## 3.5.5
 
 - **macOS microphone prompt & avatar ring:** allow `"not-determined"` macOS microphone status and `"unknown"` mediaType in Electron's permission check so the native macOS microphone prompt fires on first click; added a crisp primary accent ring around the enlarged empty-state agent avatar.

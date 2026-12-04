@@ -752,25 +752,25 @@ function Subdecks({ parent, decks }: { parent: string; decks: DeckNode[] }) {
         const depth = d.name.split("::").length - depth0 - 1;
         const w = d.new + d.learning + d.review;
         const kids = decks.filter((o) => parentOf(o.name) === d.name).length;
+        const note = kids ? t("decks.common.subdecksCount", { count: kids, n: fn(kids) }) : t("decks.common.cardsCount", { count: d.cards, n: fn(d.cards) });
         return (
-          <div key={d.id} className="lib-row flex min-h-[3.5rem] items-center gap-3 rounded-[16px] py-1.5 pr-2.5" style={{ paddingLeft: 12 + depth * 20 }}>
+          <div key={d.id} className="lib-row group flex min-h-[2.65rem] items-center gap-3 rounded-[14px] py-1 pr-2.5" style={{ paddingLeft: 12 + depth * 18 }}>
             <button onClick={() => navigate(`/deck?name=${enc(d.name)}`)} className="min-w-0 flex-1 text-left">
-              <span className="block truncate text-[15px] font-medium hover:underline">{leafOf(d.name)}</span>
-              <DeckCounts
-                d={d}
-                note={kids ? t("decks.common.subdecksCount", { count: kids, n: fn(kids) }) : t("decks.common.cardsCount", { count: d.cards, n: fn(d.cards) })}
-                className="mt-0.5"
-              />
+              <span className={cn("block truncate transition-colors group-hover:text-foreground", kids ? "text-[14px] font-medium text-foreground/95" : "text-[13.5px] font-normal text-foreground/85")}>{leafOf(d.name)}</span>
             </button>
-            {!d.archived && d.cards > 0 && (
-              <button
-                className={cn("lib-play flex size-[38px] shrink-0 items-center justify-center rounded-full active:scale-90", !w && "dim")}
-                onClick={() => navigate(d.mode === "watch" ? `/watch?deck=${enc(d.name)}` : d.home && d.home !== "queue" ? `/home?deck=${enc(d.name)}` : `/study?deck=${enc(d.name)}${w ? "" : "&ahead=1"}`)}
-                aria-label={w ? t("decks.list.practiceDeckAria", { name: leafOf(d.name) }) : t("decks.list.practiceAheadDeckAria", { name: leafOf(d.name) })}
-              >
-                {w ? <Play className="size-3.5 translate-x-px fill-current" /> : <FastForward className="size-4" />}
-              </button>
-            )}
+            <div className="ml-auto flex shrink-0 items-center gap-3.5">
+              <span className="hidden text-[12px] whitespace-nowrap text-muted-foreground/75 tabular sm:inline">{note}</span>
+              <DeckCounts d={d} className="shrink-0 justify-end" />
+              {!d.archived && d.cards > 0 && (
+                <button
+                  className={cn("lib-play flex size-[32px] shrink-0 items-center justify-center rounded-full active:scale-90", !w && "dim")}
+                  onClick={() => navigate(d.mode === "watch" ? `/watch?deck=${enc(d.name)}` : d.home && d.home !== "queue" ? `/home?deck=${enc(d.name)}` : `/study?deck=${enc(d.name)}${w ? "" : "&ahead=1"}`)}
+                  aria-label={w ? t("decks.list.practiceDeckAria", { name: leafOf(d.name) }) : t("decks.list.practiceAheadDeckAria", { name: leafOf(d.name) })}
+                >
+                  {w ? <Play className="size-3 translate-x-px fill-current" /> : <FastForward className="size-3.5" />}
+                </button>
+              )}
+            </div>
           </div>
         );
       })}

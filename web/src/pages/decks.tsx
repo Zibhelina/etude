@@ -14,7 +14,7 @@ import { usePhone } from "@/lib/phone";
 import { PhoneDecks } from "@/components/phone-decks";
 import { DeckContextMenu, type DeckMenuEntry, useDeckActions } from "@/components/deck-actions";
 import { ChangeIconDialog, DeckBadge } from "@/components/deck-icon";
-import { DonePanel, SessionCard, StreakCelebration, useMilestone } from "@/components/library-session";
+import { DonePanel, isStarterLibrary, SessionCard, StarterShelf, StreakCelebration, useMilestone } from "@/components/library-session";
 import { ArchivePage } from "@/pages/archive";
 import { ArchiveLink, useArchiveCount } from "@/components/archive-link";
 import { FINDER_KEY, openDeckFinder } from "@/components/deck-finder";
@@ -62,6 +62,7 @@ function DesktopDecks() {
   const [creating, setCreating] = useState(false);
   const [iconFor, setIconFor] = useState<DeckNode | null>(null);
   const deckActions = useDeckActions(reload);
+  const pickImport = useImportPicker(reload);
 
   const toggle = (name: string) => {
     const next = new Set(collapsed);
@@ -307,7 +308,12 @@ function DesktopDecks() {
       )}
       {!decks && <div className="et-shimmer h-56 rounded-[24px]" />}
 
-      {decks && decks.length > 0 && <div className="@container" data-loaded-fade>{allDone ? <DonePanel decks={decks} stats={stats} /> : due > 0 ? <SessionCard decks={decks} stats={stats} /> : null}</div>}
+      {decks && decks.length > 0 && (
+        <div className="@container" data-loaded-fade>
+          {allDone ? <DonePanel decks={decks} stats={stats} /> : due > 0 ? <SessionCard decks={decks} stats={stats} /> : null}
+          {isStarterLibrary(decks, courses.length) && <StarterShelf onImport={pickImport} />}
+        </div>
+      )}
 
       {visible.length > 0 && (
         <section className="mt-10" aria-label={t("decks.common.decks")} data-loaded-fade>

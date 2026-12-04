@@ -6541,5 +6541,14 @@
   "settings.agents.providers.advancedEndpoints": "Advanced endpoints",
   "settings.page.provider.anthropic": "Anthropic",
   "settings.page.provider.gemini": "Google Gemini",
-  "settings.validation.temperatureAnthropic": "Between 0 and 1"
+  "settings.validation.temperatureAnthropic": "Between 0 and 1",
+  "decks.session.firstSessionReady": "İlk oturum hazır",
+  "decks.starter.title": "Başlarken",
+  "decks.starter.hide": "Gizle",
+  "decks.starter.marketTitle": "Market'i keşfet",
+  "decks.starter.marketDesc": "Dil, bilgisayar bilimi, müzik ve daha fazlası için etkileşimli desteler kur.",
+  "decks.starter.importTitle": "Anki'den içe aktar",
+  "decks.starter.importDesc": "Mevcut destelerini FSRS takviminle birlikte getir.",
+  "decks.starter.notesTitle": "Notlardan kartlar",
+  "decks.starter.notesDesc": "Herhangi bir sayfayı veya PDF'yi yapay zekâyla kartlara dönüştür."
 }

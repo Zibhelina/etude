@@ -7233,5 +7233,14 @@
   "settings.agents.providers.advancedEndpoints": "Advanced endpoints",
   "settings.page.provider.anthropic": "Anthropic",
   "settings.page.provider.gemini": "Google Gemini",
-  "settings.validation.temperatureAnthropic": "Between 0 and 1"
+  "settings.validation.temperatureAnthropic": "Between 0 and 1",
+  "decks.session.firstSessionReady": "Перша сесія готова",
+  "decks.starter.title": "З чого почати",
+  "decks.starter.hide": "Сховати",
+  "decks.starter.marketTitle": "Оглянути Market",
+  "decks.starter.marketDesc": "Встановлюйте інтерактивні колоди з мов, інформатики, музики тощо.",
+  "decks.starter.importTitle": "Імпорт з Anki",
+  "decks.starter.importDesc": "Перенесіть наявні колоди зі збереженням розкладу FSRS.",
+  "decks.starter.notesTitle": "Картки з нотаток",
+  "decks.starter.notesDesc": "Перетворюйте будь-яку сторінку чи PDF на картки за допомогою ШІ."
 }

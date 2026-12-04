@@ -6541,5 +6541,14 @@
   "settings.agents.providers.advancedEndpoints": "Advanced endpoints",
   "settings.page.provider.anthropic": "Anthropic",
   "settings.page.provider.gemini": "Google Gemini",
-  "settings.validation.temperatureAnthropic": "Between 0 and 1"
+  "settings.validation.temperatureAnthropic": "Between 0 and 1",
+  "decks.session.firstSessionReady": "पहला सत्र तैयार है",
+  "decks.starter.title": "शुरुआत करें",
+  "decks.starter.hide": "छिपाएँ",
+  "decks.starter.marketTitle": "Market देखें",
+  "decks.starter.marketDesc": "भाषाओं, कंप्यूटर विज्ञान, संगीत आदि के इंटरैक्टिव डेक इंस्टॉल करें।",
+  "decks.starter.importTitle": "Anki से इम्पोर्ट करें",
+  "decks.starter.importDesc": "अपने मौजूदा डेक लाएँ और अपना FSRS शेड्यूल बनाए रखें।",
+  "decks.starter.notesTitle": "नोट्स से कार्ड",
+  "decks.starter.notesDesc": "किसी भी पेज या PDF को AI से फ़्लैशकार्ड में बदलें।"
 }

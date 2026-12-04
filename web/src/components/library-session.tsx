@@ -1,7 +1,7 @@
 // The top of the Library: today's session (what's due and from where), the compact "done for today"
 // panel once it's all done, and a full-screen celebration on every fifth day of a streak, shown once.
 import { useEffect, useMemo, useState } from "react";
-import { Check, FastForward, Play, Sprout } from "lucide-react";
+import { ArrowUpRight, Check, FastForward, Play, Sprout, Upload } from "lucide-react";
 import type { DeckNode, Stats } from "@/lib/api";
 import { navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
@@ -9,6 +9,7 @@ import { useFunMode } from "@/lib/fun";
 import { fmtNumber, t as tr, useI18n } from "@/lib/i18n";
 import { Mark } from "@/components/phone-shell";
 import { DeckIcon } from "@/components/deck-icon";
+import { MarketIcon, NotesIcon } from "@/components/nav-icons";
 import { hasPicture } from "@/lib/deck-icons";
 import { leafOf } from "@/components/move-deck";
 import cheer from "@/assets/library/minimi-cheer.webp";
@@ -131,7 +132,63 @@ function SessionRings({ n, l, r, className, stroke = 3.4, center }: { n: number;
   );
 }
 
-/** Desktop and tablet: the total, its kinds, Start, and concentric activity rings beside a clean deck queue. */
+const STARTER_HIDE_KEY = "etude.starterShelfHidden";
+const STARTER_MAX_CARDS = 25;
+const STARTER_MAX_TOP_DECKS = 2;
+
+/** True when a library is still small enough that onboarding shortcuts are more useful than a full deck breakdown. */
+export function isStarterLibrary(decks: DeckNode[] | null, coursesCount = 0) {
+  if (!decks || decks.length === 0 || coursesCount > 0) return false;
+  const names = new Set(decks.map((d) => d.name));
+  const top = decks.filter((d) => !names.has(d.name.split("::").slice(0, -1).join("::")));
+  const totalCards = top.reduce((a, d) => a + d.cards, 0);
+  return top.length <= STARTER_MAX_TOP_DECKS && totalCards < STARTER_MAX_CARDS;
+}
+
+/** Single segmented ring for compact sessions: only draws arcs for states that actually have cards due. */
+function CompactRing({ n, l, r, due }: { n: number; l: number; r: number; due: number }) {
+  const { fmtNumber: fn } = useI18n();
+  const total = Math.max(1, n + l + r);
+  const rad = 19;
+  const circ = 2 * Math.PI * rad;
+  const segs = [
+    { v: n, color: "var(--new)" },
+    { v: l, color: "var(--learn)" },
+    { v: r, color: "var(--review)" },
+  ].filter((s) => s.v > 0);
+  const gap = segs.length > 1 ? 4 : 0;
+  let offset = 0;
+  return (
+    <div className="relative grid size-12 shrink-0 place-items-center" aria-hidden>
+      <svg viewBox="0 0 46 46" className="size-full">
+        <circle cx="23" cy="23" r={rad} fill="none" stroke="var(--new)" strokeOpacity={0.16} strokeWidth="3.6" />
+        {segs.map(({ v, color }, i) => {
+          const len = Math.max(4, (v / total) * circ - gap);
+          const dashOffset = -offset;
+          offset += (v / total) * circ;
+          return (
+            <circle
+              key={i}
+              cx="23"
+              cy="23"
+              r={rad}
+              fill="none"
+              stroke={color}
+              strokeWidth="3.6"
+              strokeLinecap="round"
+              strokeDasharray={`${len} ${circ}`}
+              strokeDashoffset={dashOffset}
+              transform="rotate(-90 23 23)"
+            />
+          );
+        })}
+      </svg>
+      <span className="pointer-events-none absolute text-[15.5px] leading-none font-bold text-foreground tabular">{fn(due)}</span>
+    </div>
+  );
+}
+
+/** Desktop and tablet: the total, its kinds, Start, and concentric activity rings beside a clean deck queue — or a compact single-row strip when there's only one small deck due. */
 function SessionBars({ decks, stats }: { decks: DeckNode[]; stats: Stats | null }) {
   const { t: i18n, fmtNumber: fn, fmtPercent } = useI18n();
   const names = new Set(decks.map((d) => d.name));
@@ -139,11 +196,55 @@ function SessionBars({ decks, stats }: { decks: DeckNode[]; stats: Stats | null 
   const study = top.filter((d) => d.mode !== "watch");
   const t = study.reduce((a, d) => ({ n: a.n + d.new, l: a.l + d.learning, r: a.r + d.review, done: a.done + d.doneToday }), { n: 0, l: 0, r: 0, done: 0 });
   const due = t.n + t.l + t.r;
+  const totalCards = top.reduce((a, d) => a + d.cards, 0);
   const from = study.filter((d) => work(d) > 0).sort((a, b) => work(b) - work(a));
   const shown = from.slice(0, 4);
   const rest = from.slice(shown.length);
   const done = stats?.today.reviews ?? t.done;
   const total = done + due;
+  const activeKinds = (t.n > 0 ? 1 : 0) + (t.l > 0 ? 1 : 0) + (t.r > 0 ? 1 : 0);
+  const compact = from.length <= 1 && (totalCards < STARTER_MAX_CARDS || (activeKinds === 1 && done === 0));
+  const isFirstSession = done === 0 && (stats?.streak ?? 0) === 0 && totalCards < STARTER_MAX_CARDS;
+
+  if (compact) {
+    const singleDeck = from[0] ? leafOf(from[0].name) : null;
+    return (
+      <section aria-label={i18n("decks.session.todayAria")} className="lib-panel relative flex flex-wrap items-center justify-between gap-4 rounded-[24px] px-5 py-4 sm:px-6">
+        <HolidayTrim />
+        <div className="flex min-w-0 items-center gap-4">
+          <CompactRing n={t.n} l={t.l} r={t.r} due={due} />
+          <div className="min-w-0">
+            <div className="text-[16px] leading-snug font-semibold tracking-[-0.015em] text-foreground">
+              {isFirstSession ? i18n("decks.session.firstSessionReady") : i18n("decks.session.todayTitle")}
+            </div>
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13.5px] text-muted-foreground tabular">
+              {t.n > 0 && <span className="font-semibold text-new">{i18n("decks.common.countNew", { n: fn(t.n) })}</span>}
+              {t.l > 0 && <span className="font-semibold text-learn">{i18n("decks.common.countLearning", { n: fn(t.l) })}</span>}
+              {t.r > 0 && <span className="font-semibold text-review">{i18n("decks.common.countDue", { n: fn(t.r) })}</span>}
+              <span aria-hidden className="text-muted-foreground/50">·</span>
+              <span>{minutes(due * perCard(stats))}</span>
+              {singleDeck && (
+                <>
+                  <span aria-hidden className="text-muted-foreground/50">·</span>
+                  <span className="truncate">{singleDeck}</span>
+                </>
+              )}
+              {done > 0 && (
+                <>
+                  <span aria-hidden className="text-muted-foreground/50">·</span>
+                  <span>{i18n("decks.session.cardsDoneToday", { count: done, n: fn(done) })}</span>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+        <PrimaryButton className="h-11 shrink-0 px-6 text-[15px]" onClick={() => navigate("/study")} aria-label={done > 0 ? i18n("decks.session.continueAria") : i18n("decks.session.startAria")}>
+          <Play className="size-3.5 fill-current" />{done > 0 ? i18n("decks.session.continue") : i18n("decks.session.start")}
+        </PrimaryButton>
+      </section>
+    );
+  }
+
   return (
     <section aria-label={i18n("decks.session.todayAria")} className={cn("lib-panel relative rounded-[24px] p-6 sm:p-8", "@3xl:grid @3xl:grid-cols-[minmax(0,1fr)_auto] @3xl:items-center @3xl:gap-10")}>
       <HolidayTrim />
@@ -212,6 +313,86 @@ function SessionBars({ decks, stats }: { decks: DeckNode[]; stats: Stats | null 
             ) : undefined
           }
         />
+      </div>
+    </section>
+  );
+}
+
+// ------------------------------------------------------------------ starter onboarding shelf
+
+/** Dismissible 3-tile onboarding shelf shown below the hero while the user's library is still tiny. */
+export function StarterShelf({ onImport }: { onImport(): void }) {
+  const { t } = useI18n();
+  const [hidden, setHidden] = useState(() => {
+    try {
+      return localStorage.getItem(STARTER_HIDE_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
+  if (hidden) return null;
+  const dismiss = () => {
+    setHidden(true);
+    try {
+      localStorage.setItem(STARTER_HIDE_KEY, "1");
+    } catch {
+      // ignore storage errors
+    }
+  };
+  const tiles = [
+    {
+      key: "market",
+      icon: MarketIcon,
+      title: t("decks.starter.marketTitle"),
+      desc: t("decks.starter.marketDesc"),
+      onClick: () => navigate("/market"),
+    },
+    {
+      key: "import",
+      icon: Upload,
+      title: t("decks.starter.importTitle"),
+      desc: t("decks.starter.importDesc"),
+      onClick: onImport,
+    },
+    {
+      key: "notes",
+      icon: NotesIcon,
+      title: t("decks.starter.notesTitle"),
+      desc: t("decks.starter.notesDesc"),
+      onClick: () => navigate("/notes"),
+    },
+  ] as const;
+
+  return (
+    <section aria-label={t("decks.starter.title")} className="mt-5" data-loaded-fade>
+      <div className="mb-2.5 flex items-center justify-between">
+        <span className="score-kicker font-semibold">{t("decks.starter.title")}</span>
+        <button
+          type="button"
+          onClick={dismiss}
+          className="rounded-md px-1.5 py-0.5 text-[12.5px] font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
+        >
+          {t("decks.starter.hide")}
+        </button>
+      </div>
+      <div className="grid grid-cols-1 gap-2.5 @min-[36rem]:grid-cols-3">
+        {tiles.map(({ key, icon: Icon, title, desc, onClick }) => (
+          <button
+            key={key}
+            type="button"
+            onClick={onClick}
+            className="lib-panel group flex flex-col gap-3 rounded-[20px] p-4 text-left transition-[background-color,border-color,transform] duration-150 hover:border-foreground/15 hover:bg-foreground/[0.04] active:scale-[0.99]"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <Icon className="size-[19px] text-muted-foreground transition-colors group-hover:text-foreground" strokeWidth={1.8} />
+              <ArrowUpRight className="size-4 text-muted-foreground/45 transition-[color,transform] duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-foreground" />
+            </div>
+            <div>
+              <div className="text-[14px] leading-snug font-semibold text-foreground">{title}</div>
+              <div className="mt-1 text-[12.5px] leading-[1.4] text-muted-foreground">{desc}</div>
+            </div>
+          </button>
+        ))}
       </div>
     </section>
   );

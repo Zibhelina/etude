@@ -6541,5 +6541,14 @@
   "settings.agents.providers.advancedEndpoints": "Advanced endpoints",
   "settings.page.provider.anthropic": "Anthropic",
   "settings.page.provider.gemini": "Google Gemini",
-  "settings.validation.temperatureAnthropic": "Between 0 and 1"
+  "settings.validation.temperatureAnthropic": "Between 0 and 1",
+  "decks.session.firstSessionReady": "First session ready",
+  "decks.starter.title": "Get started",
+  "decks.starter.hide": "Hide",
+  "decks.starter.marketTitle": "Explore Market",
+  "decks.starter.marketDesc": "Install interactive decks for languages, CS, music & more.",
+  "decks.starter.importTitle": "Import from Anki",
+  "decks.starter.importDesc": "Bring existing decks and keep your FSRS schedule.",
+  "decks.starter.notesTitle": "Cards from notes",
+  "decks.starter.notesDesc": "Turn any page or PDF into flashcards with AI."
 }

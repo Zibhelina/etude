@@ -6541,5 +6541,14 @@
   "settings.agents.providers.advancedEndpoints": "Erweiterte Endpunkte",
   "settings.page.provider.anthropic": "Anthropic",
   "settings.page.provider.gemini": "Google Gemini",
-  "settings.validation.temperatureAnthropic": "Zwischen 0 und 1"
+  "settings.validation.temperatureAnthropic": "Zwischen 0 und 1",
+  "decks.session.firstSessionReady": "Erste Sitzung bereit",
+  "decks.starter.title": "Erste Schritte",
+  "decks.starter.hide": "Ausblenden",
+  "decks.starter.marketTitle": "Market entdecken",
+  "decks.starter.marketDesc": "Interaktive Stapel für Sprachen, Informatik, Musik und mehr installieren.",
+  "decks.starter.importTitle": "Aus Anki importieren",
+  "decks.starter.importDesc": "Bestehende Stapel mit deinem FSRS-Lernplan übernehmen.",
+  "decks.starter.notesTitle": "Karten aus Notizen",
+  "decks.starter.notesDesc": "Jede Seite oder PDF mit KI in Lernkarten verwandeln."
 }

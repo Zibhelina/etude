@@ -6195,5 +6195,14 @@
   "settings.agents.providers.advancedEndpoints": "Advanced endpoints",
   "settings.page.provider.anthropic": "Anthropic",
   "settings.page.provider.gemini": "Google Gemini",
-  "settings.validation.temperatureAnthropic": "Between 0 and 1"
+  "settings.validation.temperatureAnthropic": "Between 0 and 1",
+  "decks.session.firstSessionReady": "最初のセッションの準備完了",
+  "decks.starter.title": "はじめに",
+  "decks.starter.hide": "非表示",
+  "decks.starter.marketTitle": "Marketを探す",
+  "decks.starter.marketDesc": "語学・CS・音楽などのインタラクティブなデッキを追加できます。",
+  "decks.starter.importTitle": "Ankiからインポート",
+  "decks.starter.importDesc": "既存のデッキをFSRSの学習履歴ごと取り込めます。",
+  "decks.starter.notesTitle": "ノートからカード作成",
+  "decks.starter.notesDesc": "ページやPDFからAIでフラッシュカードを作成できます。"
 }

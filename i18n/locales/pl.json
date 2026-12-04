@@ -7233,5 +7233,14 @@
   "settings.agents.providers.advancedEndpoints": "Advanced endpoints",
   "settings.page.provider.anthropic": "Anthropic",
   "settings.page.provider.gemini": "Google Gemini",
-  "settings.validation.temperatureAnthropic": "Between 0 and 1"
+  "settings.validation.temperatureAnthropic": "Between 0 and 1",
+  "decks.session.firstSessionReady": "Pierwsza sesja gotowa",
+  "decks.starter.title": "Na początek",
+  "decks.starter.hide": "Ukryj",
+  "decks.starter.marketTitle": "Odkryj Market",
+  "decks.starter.marketDesc": "Zainstaluj interaktywne talie do języków, informatyki, muzyki i nie tylko.",
+  "decks.starter.importTitle": "Importuj z Anki",
+  "decks.starter.importDesc": "Przenieś swoje talie i zachowaj harmonogram FSRS.",
+  "decks.starter.notesTitle": "Fiszki z notatek",
+  "decks.starter.notesDesc": "Zamień dowolną stronę lub PDF w fiszki dzięki AI."
 }

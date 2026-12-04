@@ -6195,5 +6195,14 @@
   "settings.agents.providers.advancedEndpoints": "Advanced endpoints",
   "settings.page.provider.anthropic": "Anthropic",
   "settings.page.provider.gemini": "Google Gemini",
-  "settings.validation.temperatureAnthropic": "Between 0 and 1"
+  "settings.validation.temperatureAnthropic": "Between 0 and 1",
+  "decks.session.firstSessionReady": "첫 학습 세션 준비 완료",
+  "decks.starter.title": "시작하기",
+  "decks.starter.hide": "숨기기",
+  "decks.starter.marketTitle": "Market 둘러보기",
+  "decks.starter.marketDesc": "언어, 컴퓨터 과학, 음악 등 인터랙티브 덱을 설치해 보세요.",
+  "decks.starter.importTitle": "Anki에서 가져오기",
+  "decks.starter.importDesc": "기존 덱과 FSRS 복습 일정을 그대로 가져옵니다.",
+  "decks.starter.notesTitle": "노트로 카드 만들기",
+  "decks.starter.notesDesc": "페이지나 PDF를 AI로 플래시카드로 바꿔 보세요."
 }

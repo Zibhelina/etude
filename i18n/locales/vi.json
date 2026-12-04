@@ -6195,5 +6195,14 @@
   "settings.agents.providers.advancedEndpoints": "Advanced endpoints",
   "settings.page.provider.anthropic": "Anthropic",
   "settings.page.provider.gemini": "Google Gemini",
-  "settings.validation.temperatureAnthropic": "Between 0 and 1"
+  "settings.validation.temperatureAnthropic": "Between 0 and 1",
+  "decks.session.firstSessionReady": "Phiên đầu tiên đã sẵn sàng",
+  "decks.starter.title": "Bắt đầu nhanh",
+  "decks.starter.hide": "Ẩn",
+  "decks.starter.marketTitle": "Khám phá Market",
+  "decks.starter.marketDesc": "Cài bộ thẻ tương tác cho ngoại ngữ, khoa học máy tính, âm nhạc và hơn nữa.",
+  "decks.starter.importTitle": "Nhập từ Anki",
+  "decks.starter.importDesc": "Đưa bộ thẻ sẵn có vào và giữ nguyên lịch FSRS của bạn.",
+  "decks.starter.notesTitle": "Tạo thẻ từ ghi chú",
+  "decks.starter.notesDesc": "Biến mọi trang hoặc tệp PDF thành thẻ ghi nhớ bằng AI."
 }

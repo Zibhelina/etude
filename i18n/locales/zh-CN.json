@@ -6195,5 +6195,14 @@
   "settings.agents.providers.advancedEndpoints": "Advanced endpoints",
   "settings.page.provider.anthropic": "Anthropic",
   "settings.page.provider.gemini": "Google Gemini",
-  "settings.validation.temperatureAnthropic": "Between 0 and 1"
+  "settings.validation.temperatureAnthropic": "Between 0 and 1",
+  "decks.session.firstSessionReady": "首次学习已就绪",
+  "decks.starter.title": "快速开始",
+  "decks.starter.hide": "隐藏",
+  "decks.starter.marketTitle": "探索 Market",
+  "decks.starter.marketDesc": "安装语言、计算机、音乐等互动牌组。",
+  "decks.starter.importTitle": "从 Anki 导入",
+  "decks.starter.importDesc": "导入现有牌组并保留你的 FSRS 复习计划。",
+  "decks.starter.notesTitle": "从笔记生成卡片",
+  "decks.starter.notesDesc": "用 AI 将任意页面或 PDF 转为记忆卡片。"
 }

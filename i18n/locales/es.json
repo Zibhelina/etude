@@ -6887,5 +6887,14 @@
   "settings.agents.providers.advancedEndpoints": "Endpoints avanzados",
   "settings.page.provider.anthropic": "Anthropic",
   "settings.page.provider.gemini": "Google Gemini",
-  "settings.validation.temperatureAnthropic": "Entre 0 y 1"
+  "settings.validation.temperatureAnthropic": "Entre 0 y 1",
+  "decks.session.firstSessionReady": "Primera sesión lista",
+  "decks.starter.title": "Para empezar",
+  "decks.starter.hide": "Ocultar",
+  "decks.starter.marketTitle": "Explorar Market",
+  "decks.starter.marketDesc": "Instala mazos interactivos de idiomas, informática, música y más.",
+  "decks.starter.importTitle": "Importar de Anki",
+  "decks.starter.importDesc": "Trae tus mazos y conserva tu programación FSRS.",
+  "decks.starter.notesTitle": "Tarjetas desde notas",
+  "decks.starter.notesDesc": "Convierte cualquier página o PDF en tarjetas con IA."
 }

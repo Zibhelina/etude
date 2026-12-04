@@ -26913,5 +26913,50 @@
   "settings.validation.temperatureAnthropic": {
     "description": "Settings validation error for Anthropic temperature; used in web/src/components/settings-ui.tsx.",
     "kind": "label"
+  },
+  "decks.session.firstSessionReady": {
+    "description": "Compact session card headline when a new user is ready for their first review.",
+    "kind": "heading",
+    "maxChars": 28
+  },
+  "decks.starter.title": {
+    "description": "Section kicker above the 3 onboarding starter tiles in the Library.",
+    "kind": "heading",
+    "maxChars": 20
+  },
+  "decks.starter.hide": {
+    "description": "Button that hides the Get started onboarding shelf in the Library.",
+    "kind": "button",
+    "maxChars": 12
+  },
+  "decks.starter.marketTitle": {
+    "description": "Title of the onboarding tile linking to the Market.",
+    "kind": "heading",
+    "maxChars": 24
+  },
+  "decks.starter.marketDesc": {
+    "description": "Short description on the Explore Market onboarding tile.",
+    "kind": "body",
+    "maxChars": 80
+  },
+  "decks.starter.importTitle": {
+    "description": "Title of the onboarding tile that opens the Anki/deck file importer.",
+    "kind": "heading",
+    "maxChars": 24
+  },
+  "decks.starter.importDesc": {
+    "description": "Short description on the Import from Anki onboarding tile.",
+    "kind": "body",
+    "maxChars": 80
+  },
+  "decks.starter.notesTitle": {
+    "description": "Title of the onboarding tile linking to Notes to turn pages/PDFs into flashcards.",
+    "kind": "heading",
+    "maxChars": 24
+  },
+  "decks.starter.notesDesc": {
+    "description": "Short description on the Cards from notes onboarding tile.",
+    "kind": "body",
+    "maxChars": 80
   }
 }

@@ -6887,5 +6887,14 @@
   "settings.agents.providers.advancedEndpoints": "Points de terminaison avancés",
   "settings.page.provider.anthropic": "Anthropic",
   "settings.page.provider.gemini": "Google Gemini",
-  "settings.validation.temperatureAnthropic": "Entre 0 et 1"
+  "settings.validation.temperatureAnthropic": "Entre 0 et 1",
+  "decks.session.firstSessionReady": "Première session prête",
+  "decks.starter.title": "Bien démarrer",
+  "decks.starter.hide": "Masquer",
+  "decks.starter.marketTitle": "Explorer le Market",
+  "decks.starter.marketDesc": "Installez des paquets interactifs de langues, informatique, musique et plus.",
+  "decks.starter.importTitle": "Importer d’Anki",
+  "decks.starter.importDesc": "Importez vos paquets en conservant votre planification FSRS.",
+  "decks.starter.notesTitle": "Cartes depuis des notes",
+  "decks.starter.notesDesc": "Transformez une page ou un PDF en cartes avec l’IA."
 }

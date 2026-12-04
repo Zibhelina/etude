@@ -6195,5 +6195,14 @@
   "settings.agents.providers.advancedEndpoints": "Advanced endpoints",
   "settings.page.provider.anthropic": "Anthropic",
   "settings.page.provider.gemini": "Google Gemini",
-  "settings.validation.temperatureAnthropic": "Between 0 and 1"
+  "settings.validation.temperatureAnthropic": "Between 0 and 1",
+  "decks.session.firstSessionReady": "Sesi pertama siap",
+  "decks.starter.title": "Mulai cepat",
+  "decks.starter.hide": "Sembunyikan",
+  "decks.starter.marketTitle": "Jelajahi Market",
+  "decks.starter.marketDesc": "Pasang dek interaktif untuk bahasa, ilmu komputer, musik, dan lainnya.",
+  "decks.starter.importTitle": "Impor dari Anki",
+  "decks.starter.importDesc": "Bawa dek yang ada dan pertahankan jadwal FSRS kamu.",
+  "decks.starter.notesTitle": "Kartu dari catatan",
+  "decks.starter.notesDesc": "Ubah halaman atau PDF apa pun jadi kartu belajar dengan AI."
 }

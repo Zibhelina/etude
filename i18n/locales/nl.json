@@ -6541,5 +6541,14 @@
   "settings.agents.providers.advancedEndpoints": "Advanced endpoints",
   "settings.page.provider.anthropic": "Anthropic",
   "settings.page.provider.gemini": "Google Gemini",
-  "settings.validation.temperatureAnthropic": "Between 0 and 1"
+  "settings.validation.temperatureAnthropic": "Between 0 and 1",
+  "decks.session.firstSessionReady": "Eerste sessie klaar",
+  "decks.starter.title": "Aan de slag",
+  "decks.starter.hide": "Verbergen",
+  "decks.starter.marketTitle": "Market verkennen",
+  "decks.starter.marketDesc": "Installeer interactieve sets voor talen, informatica, muziek en meer.",
+  "decks.starter.importTitle": "Importeren uit Anki",
+  "decks.starter.importDesc": "Breng bestaande sets mee met behoud van je FSRS-schema.",
+  "decks.starter.notesTitle": "Kaarten uit notities",
+  "decks.starter.notesDesc": "Zet elke pagina of PDF om in flashcards met AI."
 }

@@ -6887,5 +6887,14 @@
   "settings.agents.providers.advancedEndpoints": "Advanced endpoints",
   "settings.page.provider.anthropic": "Anthropic",
   "settings.page.provider.gemini": "Google Gemini",
-  "settings.validation.temperatureAnthropic": "Between 0 and 1"
+  "settings.validation.temperatureAnthropic": "Between 0 and 1",
+  "decks.session.firstSessionReady": "Prima sessione pronta",
+  "decks.starter.title": "Per iniziare",
+  "decks.starter.hide": "Nascondi",
+  "decks.starter.marketTitle": "Esplora Market",
+  "decks.starter.marketDesc": "Installa mazzi interattivi di lingue, informatica, musica e altro.",
+  "decks.starter.importTitle": "Importa da Anki",
+  "decks.starter.importDesc": "Porta i tuoi mazzi mantenendo la pianificazione FSRS.",
+  "decks.starter.notesTitle": "Carte dalle note",
+  "decks.starter.notesDesc": "Trasforma qualsiasi pagina o PDF in flashcard con l’IA."
 }

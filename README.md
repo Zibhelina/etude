@@ -1,4 +1,4 @@
-# εtude
+<h1><img src="web/public/logo.svg" width="30" height="30" align="absmiddle" alt=""> etude</h1>
 
 [![Mentioned in Awesome FSRS](https://awesome.re/mentioned-badge.svg)](https://github.com/open-spaced-repetition/awesome-fsrs#etude)
 
@@ -6,15 +6,15 @@
 
 Etude is a self-hosted spaced-repetition and study app where every card type is a small program. A card can generate fresh numbers to compute on every review, ask you to drag events onto a timeline, play a chord on a piano, find checkmate on a real board, write a proof that renders as you type, or draw a diagram that a vision model grades. Next to your decks sits a full Notebook — rich block pages with math, runnable code and pseudocode, Excalidraw canvases, Kanban boards, PDFs and folders opened straight from disk — alongside sandboxed Courses, an Agenda for deadlines and end-to-end encrypted Sync and shared folders. Scheduling runs on FSRS-6 (or pluggable schedulers), and every action in the app is also a CLI command with JSON output or an MCP tool, so any AI agent can build decks, edit notes, quiz you and track weak spots.
 
-![Library: today's session, decks with exam deadlines and the Notebook sidebar](docs/screenshots/decks.png)
+![Library: today's session with concentric activity rings and decks with exam deadlines](docs/screenshots/decks.png)
 
 ![Notebook: rich block pages with inline KaTeX math, numbered Pseudocode blocks and callouts](docs/screenshots/notebook.png)
 
 ![A proof by induction graded by AI, with feedback](docs/screenshots/study-feedback.png)
 
-![Browse: search, preview and edit, with a chess card open](docs/screenshots/browse.png)
+![Browse: search, filters, live preview and editor with a chess card open](docs/screenshots/browse.png)
 
-![Stats: recall now, true retention, streak and review activity](docs/screenshots/stats.png)
+![Stats: readiness ring, recall target, streak, consistency heatmap and review forecast](docs/screenshots/stats.png)
 
 ## Why another flashcard app
 
@@ -29,7 +29,7 @@ Classic flashcards test recognition: you see the front, think of the back, flip 
 | Math answers | Shown, never checked | Typed with live rendering, graded by equivalence (`x(x+1)` = `x^2+x`) |
 | Notes and courses | A separate app | Built-in Notebook (pages, canvases, Kanban, PDFs, disk folders) and Courses |
 | Exam dates | Intervals ignore them | Deadlines pull every card in before the exam and show up in Agenda |
-| Automation | Add-ons, or editing the database | 364 CLI commands with JSON output, plus `etude mcp` and in-app agents |
+| Automation | Add-ons, or editing the database | 366 CLI commands with JSON output, plus `etude mcp` and in-app agents |
 
 ## With AI or without it
 
@@ -44,7 +44,7 @@ AI is optional. Etude doesn't need an account, a key or an internet connection, 
 - **MCP and CLI automation.** Point Claude Code, Codex, Cursor or any MCP client at `etude mcp`, or hand an agent the bundled [skill](skill/SKILL.md) to work through the CLI directly.
 - **Knowing what to review next.** An agent can read `etude stats weak`, tell you which topics are slipping and quiz you right inside a chat with live interactive flashcards.
 
-AI grading works with Etude's hosted AI option, your ChatGPT Plus or Pro plan, OpenRouter, or any OpenAI-compatible endpoint (including a local llama.cpp or Ollama server).
+AI grading works with Etude's hosted AI option, your ChatGPT Plus or Pro plan, OpenRouter, direct API keys (Anthropic, OpenAI, Google Gemini, Groq, DeepSeek, xAI), or any local OpenAI-compatible server (llama.cpp, Ollama, LM Studio).
 
 ## What a card can be
 
@@ -137,7 +137,9 @@ Etude includes a full workspace alongside your decks so notes, boards, PDFs and 
 
 ## Ask Etude, external agents and MCP
 
-- **In-app Ask panel.** Press `Ctrl+J` (`⌘+J` on Mac) or click the corner launcher to chat with Minimi or your own agent profiles. Agents can run Etude commands, attach images/PDFs/Anki packages, stream rich replies (interactive HTML widgets, charts, inline reviewable flashcards and side-by-side layouts), accept mid-turn **Steer** instructions, and take automatic collection snapshots so any reply that changed data can be undone in one click. Destructive actions wait for your confirmation according to your permission level (`ask`, `dangerous` or `allow`).
+![Ask Etude: Quiet Presence assistant with voice dictation, thinking level controls and quick actions](docs/screenshots/ask.png)
+
+- **In-app Ask panel.** Press `Ctrl+J` (`⌘+J` on Mac) or click the corner launcher to chat with Etude or your own agent profiles. Agents can run Etude commands, attach images/PDFs/Anki packages, dictate prompts by voice (local offline or cloud STT), read replies aloud (TTS), stream rich replies (interactive HTML widgets, charts, inline reviewable flashcards and side-by-side layouts), accept mid-turn **Steer** instructions, and take automatic collection snapshots so any reply that changed data can be undone in one click. Destructive actions wait for your confirmation according to your permission level (`ask`, `dangerous` or `allow`).
 - **Bring your own computer agent (ACP).** Connect Hermes, Antigravity (`agy acp`), Claude Code, Codex, Gemini CLI or any custom Agent Client Protocol command directly inside Ask, complete with live tool steps, permission prompts and background-task tracking. See [docs/agent.md](docs/agent.md).
 - **MCP server.** Run `etude mcp` (for example `claude mcp add etude -- etude mcp`) to expose your collection, decks and Notebook directly to external MCP clients — even while the Etude desktop app is open. See [docs/mcp.md](docs/mcp.md).
 
@@ -170,8 +172,8 @@ Plugins extend Etude on desktop and web (mobile stays plugin-free). Every plugin
 - **Ask Etude, external ACP agents and MCP.** Customizable agent profiles, model or local-agent brains, mid-turn steering, rich interactive replies, collection undo snapshots and `etude mcp`.
 - **Sandboxed Plugins.** Desktop and web extensions with explicit permissions and bundled Pomodoro.
 - **Statistics and opt-in Activity.** Recall now against target, true retention, streaks, forgetting curve, memory strength, 24-hour study clock, exam forecast, recall per tag, per-scheduler metrics and optional local-only Activity time/typing stats (`etude activity`, off by default and never synced).
-- **Themes and zoom.** Nine built-in themes (`system`, `snow`, `night`, `midnight`, `graphite`, `dusk`, `contrast`, `daylight`, `paper`), nine preset accent colors (plus custom hex), custom CSS themes and global plus per-pane zoom.
-- **Complete CLI and Packs.** 364 CLI commands with stable JSON output, machine-readable `etude commands` catalog, `--dry-run` on 118 write commands, idempotent JSON Packs, Anki `.apkg`/`.colpkg` import ([docs/anki.md](docs/anki.md)), one-click GitHub updates (`etude update`) and the [Market](docs/market.md).
+- **Themes, languages and zoom.** Nine built-in themes (`midnight` default, `system`, `snow`, `night`, `graphite`, `dusk`, `contrast`, `daylight`, `paper`), nine preset accent colors (plus custom hex), custom CSS themes, **18 interface languages**, and global plus per-pane zoom.
+- **Complete CLI and Packs.** 366 CLI commands with stable JSON output, machine-readable `etude commands` catalog, `--dry-run` on 118 write commands, idempotent JSON Packs, Anki `.apkg`/`.colpkg` import ([docs/anki.md](docs/anki.md)), one-click GitHub updates (`etude update`) and the [Market](docs/market.md).
 
 ## Quick start
 
@@ -360,7 +362,7 @@ etude <group> <verb> [args] [flags]
   commands  every command as JSON: args, flags, defaults, examples, whether it writes
 ```
 
-Etude ships **364 CLI commands** with JSON output on stdout, structured `{"error", "code"}` errors on stderr with distinct exit codes, and `--dry-run` on 118 write commands (check `etude commands` for per-command flags). [docs/cli.md](docs/cli.md) has recipes and the full reference.
+Etude ships **366 CLI commands** with JSON output on stdout, structured `{"error", "code"}` errors on stderr with distinct exit codes, and `--dry-run` on 118 write commands (check `etude commands` for per-command flags). [docs/cli.md](docs/cli.md) has recipes and the full reference.
 
 Agents that use Etude should read [skill/SKILL.md](skill/SKILL.md). It can be dropped into an agent's skills folder as is.
 
@@ -413,7 +415,7 @@ src/core/     the engine, no HTTP: SQLite store (node:sqlite or WASM), FSRS and 
               folders, Sync, shared spaces, plugins, courses, Ask/ACP agents and packs
 src/server/   Hono HTTP API, strict CSRF/CSP middleware, card/plugin/course frame documents,
               static assets for the web app
-src/cli/      the etude CLI (364 commands) and stdio MCP server
+src/cli/      the etude CLI (366 commands) and stdio MCP server
 src/browser/  serverless WebAssembly build (SQLite WASM + worker running the same Hono API
               for etude.study/app and mobile shells)
 runtime/      runtime.js, mathexpr.js and card.css loaded inside every card frame

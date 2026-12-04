@@ -294,61 +294,130 @@ export const MAX_MEDIA_BYTES = 12 * 1024 * 1024;
  * one gives an empty list.
  */
 const paidMediaCache = new Map<string, { at: number; media: string[] }>();
+const paidMediaInflight = new Map<string, Promise<string[]>>();
+const PAID_MEDIA_TTL_MS = 10 * 60_000;
+
 export async function fetchPaidMedia(url: string, slug: string): Promise<string[]> {
   if (!ENTRY_ID.test(slug)) return [];
   const key = `${url}#${slug}`;
   const hit = paidMediaCache.get(key);
-  if (hit && Date.now() - hit.at < 60_000) return hit.media;
-  let media: string[] = [];
-  try {
-    const { text } = await readMarketFile(url, `media/paid/${slug}/list.json`);
-    const list = JSON.parse(text);
-    if (Array.isArray(list)) media = list.filter((f) => typeof f === "string").map((f) => `media/paid/${slug}/${f}`).filter((p) => MARKET_MEDIA_PATH.test(p)).slice(0, 24);
-  } catch {
-    media = [];
+  if (hit && Date.now() - hit.at < PAID_MEDIA_TTL_MS) return hit.media;
+  const pending = paidMediaInflight.get(key);
+  if (pending) return pending;
+  const p = (async () => {
+    let media: string[] = [];
+    try {
+      const { text } = await readMarketFile(url, `media/paid/${slug}/list.json`);
+      const list = JSON.parse(text);
+      if (Array.isArray(list)) media = list.filter((f) => typeof f === "string").map((f) => `media/paid/${slug}/${f}`).filter((p) => MARKET_MEDIA_PATH.test(p)).slice(0, 24);
+    } catch {
+      media = [];
+    }
+    paidMediaCache.set(key, { at: Date.now(), media });
+    return media;
+  })().finally(() => paidMediaInflight.delete(key));
+  paidMediaInflight.set(key, p);
+  return p;
+}
+
+// Bounded in-memory LRU cache + inflight deduplication for remote Market covers & showcase media (up to 64 MB, 30 min).
+const ASSET_CACHE_MAX_BYTES = 64 * 1024 * 1024;
+const ASSET_CACHE_TTL_MS = 30 * 60_000;
+const assetCache = new Map<string, { at: number; body: Buffer; type: string }>();
+const assetInflight = new Map<string, Promise<{ body: Buffer; type: string }>>();
+let assetCacheBytes = 0;
+
+function readAssetCache(key: string): { body: Buffer; type: string } | null {
+  const hit = assetCache.get(key);
+  if (!hit) return null;
+  if (Date.now() - hit.at > ASSET_CACHE_TTL_MS) {
+    assetCache.delete(key);
+    assetCacheBytes -= hit.body.length;
+    return null;
   }
-  paidMediaCache.set(key, { at: Date.now(), media });
-  return media;
+  // Refresh LRU order.
+  assetCache.delete(key);
+  assetCache.set(key, hit);
+  return { body: hit.body, type: hit.type };
+}
+
+function writeAssetCache(key: string, val: { body: Buffer; type: string }) {
+  if (val.body.length > ASSET_CACHE_MAX_BYTES / 4) return;
+  const prev = assetCache.get(key);
+  if (prev) {
+    assetCache.delete(key);
+    assetCacheBytes -= prev.body.length;
+  }
+  assetCache.set(key, { at: Date.now(), ...val });
+  assetCacheBytes += val.body.length;
+  for (const [k, v] of assetCache) {
+    if (assetCacheBytes <= ASSET_CACHE_MAX_BYTES) break;
+    assetCache.delete(k);
+    assetCacheBytes -= v.body.length;
+  }
+}
+
+async function fetchRemoteAssetCached(cacheKey: string, load: () => Promise<{ body: Buffer; type: string }>): Promise<{ body: Buffer; type: string }> {
+  const hit = readAssetCache(cacheKey);
+  if (hit) return hit;
+  const pending = assetInflight.get(cacheKey);
+  if (pending) return pending;
+  const p = load()
+    .then((val) => {
+      writeAssetCache(cacheKey, val);
+      return val;
+    })
+    .finally(() => assetInflight.delete(cacheKey));
+  assetInflight.set(cacheKey, p);
+  return p;
 }
 
 export async function fetchMarketMedia(url: string, path: string): Promise<{ body: Buffer; type: string }> {
   const m = MARKET_MEDIA_PATH.exec(path);
   if (!m) throw new MarketError(`unexpected media path ${path}`);
-  let body: Buffer;
+  const type = ({ ...COVER_TYPE, mp4: "video/mp4", webm: "video/webm" } as Record<string, string>)[m[2]];
   if (!isRemote(url)) {
     const p = join(localDir(url), path);
     if (!existsSync(p)) throw new MarketError(`the market has no ${path}`, 404);
-    body = readFileSync(p);
-  } else {
-    const res = await fetch(`${url.replace(/\/+$/, "")}/${path}`, { signal: AbortSignal.timeout(20_000) }).catch((e) => {
+    const body = readFileSync(p);
+    if (body.length > MAX_MEDIA_BYTES) throw new MarketError("media is too large");
+    return { body, type };
+  }
+  const full = `${url.replace(/\/+$/, "")}/${path}`;
+  return fetchRemoteAssetCached(`media:${full}`, async () => {
+    const res = await fetch(full, { signal: AbortSignal.timeout(20_000) }).catch((e) => {
       throw new MarketError(`couldn't reach the market (${(e as Error).message})`, 502);
     });
     if (!res.ok) throw new MarketError(`the market answered ${res.status} for ${path}`, res.status === 404 ? 404 : 502);
     if (Number(res.headers.get("content-length")) > MAX_MEDIA_BYTES) throw new MarketError("media is too large");
-    body = Buffer.from(await res.arrayBuffer());
-  }
-  if (body.length > MAX_MEDIA_BYTES) throw new MarketError("media is too large");
-  return { body, type: ({ ...COVER_TYPE, mp4: "video/mp4", webm: "video/webm" } as Record<string, string>)[m[2]] };
+    const body = Buffer.from(await res.arrayBuffer());
+    if (body.length > MAX_MEDIA_BYTES) throw new MarketError("media is too large");
+    return { body, type };
+  });
 }
 
 /** An entry's cover image, as bytes and a content type. */
 export async function fetchCover(url: string, cover: string): Promise<{ body: Buffer; type: string }> {
   const m = /^covers\/(themes|decks|types|plugins|courses)\/[a-z0-9-]+\.(webp|png|jpg)$/.exec(cover);
   if (!m) throw new MarketError(`unexpected cover path ${cover}`);
-  let body: Buffer;
+  const type = COVER_TYPE[m[2]];
   if (!isRemote(url)) {
     const p = join(localDir(url), cover);
     if (!existsSync(p)) throw new MarketError(`the market has no ${cover}`, 404);
-    body = readFileSync(p);
-  } else {
-    const res = await fetch(`${url.replace(/\/+$/, "")}/${cover}`, { signal: AbortSignal.timeout(20_000) }).catch((e) => {
+    const body = readFileSync(p);
+    if (body.length > MAX_COVER_BYTES) throw new MarketError(`${cover} is larger than ${MAX_COVER_BYTES} bytes`);
+    return { body, type };
+  }
+  const full = `${url.replace(/\/+$/, "")}/${cover}`;
+  return fetchRemoteAssetCached(`cover:${full}`, async () => {
+    const res = await fetch(full, { signal: AbortSignal.timeout(20_000) }).catch((e) => {
       throw new MarketError(`couldn't reach the market (${(e as Error).message})`, 502);
     });
     if (!res.ok) throw new MarketError(`the market answered ${res.status} for ${cover}`, res.status === 404 ? 404 : 502);
-    body = Buffer.from(await res.arrayBuffer());
-  }
-  if (body.length > MAX_COVER_BYTES) throw new MarketError(`${cover} is larger than ${MAX_COVER_BYTES} bytes`);
-  return { body, type: COVER_TYPE[m[2]] };
+    const body = Buffer.from(await res.arrayBuffer());
+    if (body.length > MAX_COVER_BYTES) throw new MarketError(`${cover} is larger than ${MAX_COVER_BYTES} bytes`);
+    return { body, type };
+  });
 }
 
 // ------------------------------------------------------------------ coming soon

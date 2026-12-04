@@ -13,14 +13,44 @@ const isVideo = (p: string) => /\.(mp4|webm)$/.test(p);
 /** Screens made for phones end in `-phone` (`03-wrong-answer-phone.webp`); the rest are desktop screens. Each device
  *  shows its own, and falls back to the other set when an entry only has one. Clips show on both. */
 const forPhone = (p: string) => /-phone\.[a-z0-9]+$/.test(p);
-function mediaForDevice(media: string[]): number[] {
+export function mediaForDevice(media: string[]): number[] {
   const all = media.map((_, i) => i);
   const phone = isPhone();
   const mine = all.filter((i) => isVideo(media[i]) || forPhone(media[i]) === phone);
   return mine.some((i) => !isVideo(media[i])) ? mine : all;
 }
 
-type Slide = { kind: "cover" } | { kind: "image"; src: string } | { kind: "video"; src: string };
+/** Deduped browser image warmer so hovering or opening a Market card has showcase photos decoded before click. */
+const prefetchedUrls = new Set<string>();
+export function prefetchMediaUrls(urls: string[], limit = 3) {
+  let warmed = 0;
+  for (const src of urls) {
+    if (warmed >= limit) break;
+    if (!src || prefetchedUrls.has(src)) continue;
+    prefetchedUrls.add(src);
+    warmed++;
+    const img = new Image();
+    img.decoding = "async";
+    img.src = src;
+  }
+}
+
+export function prefetchFreeGallery(entry: MarketEntry, limit = 3) {
+  const media = (entry as MarketEntry & { media?: string[] }).media ?? [];
+  if (!media.length) return;
+  const base = api.marketCoverUrl(entry.kind, entry.id);
+  const urls = mediaForDevice(media)
+    .filter((i) => !isVideo(media[i]))
+    .slice(0, limit)
+    .map((i) => {
+      const u = new URL(base, location.origin);
+      u.pathname = u.pathname.replace("/cover/", "/media/") + `/${i}`;
+      return u.pathname + u.search;
+    });
+  prefetchMediaUrls(urls, limit);
+}
+
+type Slide = { kind: "cover" } | { kind: "image"; src: string } | { kind: "video"; src: string } | { kind: "placeholder" };
 
 /**
  * The detail page's gallery: one large view with the cover first, then the entry's screenshots and clips,
@@ -37,15 +67,46 @@ export function MarketGallery({ entry, cover }: { entry: MarketEntry; cover: Rea
   return <Gallery name={entry.name} slides={slides} cover={cover} thumb={entry.kind === "theme" ? cover : entry.cover ? <EtudeImg src={api.marketCoverUrl(entry.kind, entry.id)} alt="" /> : cover} />;
 }
 
-/** The same gallery from catalog paths and a URL for each (Coming soon decks). */
+/** The same gallery from catalog paths and a URL for each (Coming soon & Paid decks). */
 export function MediaGallery({ name, media, url, cover }: { name: string; media: string[]; url(i: number): string; cover: React.ReactNode }) {
   const slides: Slide[] = [{ kind: "cover" }, ...mediaForDevice(media).map((i): Slide => (isVideo(media[i]) ? { kind: "video", src: url(i) } : { kind: "image", src: url(i) }))];
   return <Gallery name={name} slides={slides} cover={cover} />;
 }
 
-/** The same gallery for anything with just a cover (paid decks). */
-export function CoverGallery({ cover }: { cover: React.ReactNode }) {
-  return <Gallery name="" slides={[{ kind: "cover" }]} cover={cover} thumb={cover} />;
+/** The same gallery for anything with just a cover (or while paid gallery slots are still loading). */
+export function CoverGallery({ cover, loadingSlots = 0 }: { cover: React.ReactNode; loadingSlots?: number }) {
+  const slides: Slide[] = [{ kind: "cover" }, ...Array.from({ length: loadingSlots }, (): Slide => ({ kind: "placeholder" }))];
+  return <Gallery name="" slides={slides} cover={cover} thumb={cover} />;
+}
+
+/** One screenshot slide: holds full 16:10 shimmer space until decoded (no collapsed sliver) and fades in smoothly. */
+function GalleryShot({ src, alt, eager, onOpen }: { src: string; alt: string; eager: boolean; onOpen(): void }) {
+  const { t } = useI18n();
+  const [loaded, setLoaded] = useState(false);
+  const imgRef = useRef<HTMLImageElement>(null);
+  useEffect(() => {
+    const el = imgRef.current;
+    if (el && el.complete && el.naturalWidth > 0) setLoaded(true);
+    else setLoaded(false);
+  }, [src]);
+  return (
+    <div className="mk-gal-card" data-slide="image" data-loaded={loaded ? "true" : undefined}>
+      {!loaded && <div className="mk-gal-shimmer et-shimmer" aria-hidden="true" />}
+      <button type="button" className="mk-gal-shot" onClick={onOpen} aria-label={t("market.gallery.openScreenshot")}>
+        <EtudeImg
+          ref={imgRef}
+          src={src}
+          alt={alt}
+          loading={eager ? undefined : "lazy"}
+          decoding="async"
+          fetchPriority={eager ? "high" : undefined}
+          onLoad={() => setLoaded(true)}
+          onError={() => setLoaded(true)}
+        />
+        <span className="mk-gal-zoom" aria-hidden="true"><Maximize2 className="size-3.5" /></span>
+      </button>
+    </div>
+  );
 }
 
 /**
@@ -66,20 +127,21 @@ function Gallery({ name, slides, cover }: { name: string; slides: Slide[]; cover
         {...hs.rowProps}
         data-gallery-row
       >
-        {slides.map((s, j) => (
-          <div key={j} className="mk-gal-card" data-slide={s.kind}>
-            {s.kind === "cover" ? (
-              <div className="mk-gal-cover">{cover}</div>
-            ) : s.kind === "video" ? (
-              <Clip src={s.src} label={t("market.gallery.previewVideo", { name })} />
-            ) : (
-              <button type="button" className="mk-gal-shot" onClick={() => setZoom(j)} aria-label={t("market.gallery.openScreenshot")}>
-                <EtudeImg src={s.src} alt={t("market.gallery.screenshotAlt", { name, n: fmtNumber(j) })} loading={j > 2 ? "lazy" : undefined} />
-                <span className="mk-gal-zoom" aria-hidden="true"><Maximize2 className="size-3.5" /></span>
-              </button>
-            )}
-          </div>
-        ))}
+        {slides.map((s, j) =>
+          s.kind === "image" ? (
+            <GalleryShot key={s.src} src={s.src} alt={t("market.gallery.screenshotAlt", { name, n: fmtNumber(j) })} eager={j <= 3} onOpen={() => setZoom(j)} />
+          ) : (
+            <div key={j} className="mk-gal-card" data-slide={s.kind}>
+              {s.kind === "cover" ? (
+                <div className="mk-gal-cover">{cover}</div>
+              ) : s.kind === "placeholder" ? (
+                <div className="mk-gal-shimmer et-shimmer" aria-hidden="true" />
+              ) : (
+                <Clip src={s.src} label={t("market.gallery.previewVideo", { name })} />
+              )}
+            </div>
+          ),
+        )}
       </div>
       <HArrows edge={hs.edge} page={hs.page} label={t("market.gallery.arrowLabel")} className="inset" />
       {zoom !== null && <Lightbox srcs={shots.map((j) => (slides[j] as { src: string }).src)} start={shots.indexOf(zoom)} name={name} onClose={() => setZoom(null)} onMove={() => {}} />}

@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { fmtDate, fmtNumber, t, useI18n } from "@/lib/i18n";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { CoverGallery, MediaGallery } from "@/components/market-gallery";
+import { CoverGallery, MediaGallery, mediaForDevice, prefetchMediaUrls } from "@/components/market-gallery";
 import { AGE_CELL, DetailLayout, niceDate, paragraphs, withSlot, type InfoCell } from "@/components/market-detail";
 import { Comments, socialCells, TileCounts, useEntryStats, Votes } from "@/components/market-social";
 import type { EntryCounts } from "@/lib/market-social";
@@ -121,6 +121,39 @@ const firstSentence = (d: string) => {
   return s;
 };
 
+/** Module-level paid gallery cache + hover prefetcher so PaidDetail renders showcase screenshots with zero waterfall. */
+const paidShotsCache = new Map<string, string[]>();
+const paidShotsPending = new Map<string, Promise<string[]>>();
+
+export function getCachedPaidMedia(slug: string): string[] | null {
+  return paidShotsCache.get(slug) ?? null;
+}
+
+export function prefetchPaidGallery(slug: string, warmImages = 3): Promise<string[]> {
+  const cached = paidShotsCache.get(slug);
+  if (cached) {
+    if (warmImages > 0) {
+      prefetchMediaUrls(mediaForDevice(cached).filter((i) => !/\.(mp4|webm)$/.test(cached[i])).slice(0, warmImages).map((i) => api.paidMediaUrl(slug, i)), warmImages);
+    }
+    return Promise.resolve(cached);
+  }
+  let p = paidShotsPending.get(slug);
+  if (!p) {
+    p = api.paidMedia(slug)
+      .then((r) => {
+        paidShotsCache.set(slug, r.media);
+        if (warmImages > 0 && r.media.length) {
+          prefetchMediaUrls(mediaForDevice(r.media).filter((i) => !/\.(mp4|webm)$/.test(r.media[i])).slice(0, warmImages).map((i) => api.paidMediaUrl(slug, i)), warmImages);
+        }
+        return r.media;
+      })
+      .catch(() => [])
+      .finally(() => paidShotsPending.delete(slug));
+    paidShotsPending.set(slug, p);
+  }
+  return p;
+}
+
 /** A paid deck's page in the Market: the same layout as a free entry, with Buy where purchases may be shown. */
 export function PaidDetail({ entry, signedIn, menu, notice, onBack, onChanged }: { entry: PaidEntry; signedIn: boolean; menu?: React.ReactNode; notice?: React.ReactNode; onBack(): void; onChanged(): void }) {
   const { t, locale } = useI18n();
@@ -138,10 +171,15 @@ export function PaidDetail({ entry, signedIn, menu, notice, onBack, onChanged }:
   }, [entry.soldBy, entry.owned]);
   // In the iPhone app, a deck Etude also sells on the App Store is bought there, at the App Store's price.
   const [apple, setApple] = useState<AppleDeck | null>(null);
-  const [shots, setShots] = useState<string[]>([]);
+  const [shots, setShots] = useState<string[] | null>(() => getCachedPaidMedia(entry.id));
   useEffect(() => {
+    const cached = getCachedPaidMedia(entry.id);
+    if (cached) {
+      setShots(cached);
+      return;
+    }
     let live = true;
-    api.paidMedia(entry.id).then((r) => { if (live) setShots(r.media); }).catch(() => {});
+    prefetchPaidGallery(entry.id, 3).then((media) => { if (live) setShots(media); }).catch(() => { if (live) setShots([]); });
     return () => { live = false; };
   }, [entry.id]);
   useEffect(() => {
@@ -258,7 +296,7 @@ export function PaidDetail({ entry, signedIn, menu, notice, onBack, onChanged }:
           <div className="mk-by">{withSlot(t("market.detail.by", { author: "\0" }), isOfficial(entry.author, entry.soldBy) ? <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><OfficialSeal size={18} />Etude</span> : entry.author)}{entry.owned && <span className="mk-pill"><BadgeCheck className="size-3" />{t("market.state.owned")}</span>}{entry.installed === "update" && <span className="mk-pill update">{t("market.state.update")}</span>}</div>
         </>
       }
-      gallery={shots.length ? <MediaGallery name={entry.name} media={shots} url={(i) => api.paidMediaUrl(entry.id, i)} cover={<PaidCover entry={entry} />} /> : <CoverGallery cover={<PaidCover entry={entry} />} />}
+      gallery={shots === null ? <CoverGallery cover={<PaidCover entry={entry} />} loadingSlots={1} /> : shots.length ? <MediaGallery name={entry.name} media={shots} url={(i) => api.paidMediaUrl(entry.id, i)} cover={<PaidCover entry={entry} />} /> : <CoverGallery cover={<PaidCover entry={entry} />} />}
       actions={
         <>
           {canShowPurchases() && !entry.owned && (

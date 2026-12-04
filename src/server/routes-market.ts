@@ -73,7 +73,10 @@ export function marketRoutes(app: Hono, etude: Etude, opts: AppOptions = {}) {
     const path = /^\d+$/.test(slot) ? hit?.media?.[Number(slot)] : undefined;
     if (!path) return c.json({ error: "no media" }, 404);
     const { body, type } = await fetchMarketMedia(url, path);
-    return c.body(new Uint8Array(body), 200, { "Content-Type": type, "Cache-Control": "max-age=600", "X-Content-Type-Options": "nosniff" });
+    const etag = `"${createHash("sha1").update(body).digest("hex")}"`;
+    const headers = { "Cache-Control": "public, max-age=3600", ETag: etag, "X-Content-Type-Options": "nosniff" };
+    if (c.req.header("if-none-match") === etag) return c.body(null, 304, headers);
+    return c.body(new Uint8Array(body), 200, { ...headers, "Content-Type": type });
   });
   // Coming soon: decks being made, listed in the catalog's coming-soon.json. Pictures only by slot, never by path.
   app.get("/api/market/coming-soon", async (c) => c.json(await fetchComingSoon(marketSettings(etude).url, { refresh: c.req.query("refresh") === "1" })));
@@ -93,7 +96,10 @@ export function marketRoutes(app: Hono, etude: Etude, opts: AppOptions = {}) {
     const path = (await fetchPaidMedia(url, c.req.param("slug")))[Number(c.req.param("i"))];
     if (!path) return c.json({ error: "no media" }, 404);
     const { body, type } = await fetchMarketMedia(url, path);
-    return c.body(new Uint8Array(body), 200, { "Content-Type": type, "Cache-Control": "max-age=600", "X-Content-Type-Options": "nosniff" });
+    const etag = `"${createHash("sha1").update(body).digest("hex")}"`;
+    const headers = { "Cache-Control": "public, max-age=3600", ETag: etag, "X-Content-Type-Options": "nosniff" };
+    if (c.req.header("if-none-match") === etag) return c.body(null, 304, headers);
+    return c.body(new Uint8Array(body), 200, { ...headers, "Content-Type": type });
   });
   app.post("/api/market/install", async (c) => {
     const b = await body(c);

@@ -18,7 +18,7 @@ import { CardPreview } from "@/components/card-preview";
 import { download } from "@/components/type-editor/starter";
 import { api, ApiError, type CardType, type ComingSoonEntry, type MarketEntry, type MarketFile, type MarketKind, type PublishResult } from "@/lib/api";
 import { EtudeImg } from "@/lib/local-url";
-import { MarketGallery } from "@/components/market-gallery";
+import { MarketGallery, mediaForDevice, prefetchFreeGallery, prefetchMediaUrls } from "@/components/market-gallery";
 import { AGE_CELL, DetailLayout, EntryMenu, HiddenNotice, niceDate, paragraphs, withSlot, type InfoCell } from "@/components/market-detail";
 import { sameAuthor } from "../../../src/core/util.ts";
 import { Comments, socialCells, useEntryStats, Votes } from "@/components/market-social";
@@ -28,7 +28,7 @@ import { applyTheme, currentTheme, setPreviewing, type Theme } from "@/lib/theme
 import { navigate, useLocation } from "@/lib/router";
 import { cn } from "@/lib/utils";
 import { serverless } from "@/lib/native";
-import { LibraryView, PaidDetail, SellingView, usePaidIndex } from "@/components/market-paid";
+import { LibraryView, PaidDetail, prefetchPaidGallery, SellingView, usePaidIndex } from "@/components/market-paid";
 import { money, type PaidEntry } from "@/lib/account";
 import { canShowPurchases, isNativeApp } from "@/lib/platform";
 import { SoonDetail } from "@/components/market-soon";
@@ -87,6 +87,17 @@ function openInstalledEntry(e: MarketEntry) {
   else if (e.kind === "plugin") navigate("/settings#plugins");
   else if (e.kind === "theme") navigate("/settings#appearance");
   else navigate(`/types/${encodeURIComponent(s.types[0].id)}`);
+}
+function prefetchItem(it: AnyItem) {
+  if (isSoon(it)) {
+    const media = it.e.media ?? [];
+    if (media.length) {
+      prefetchMediaUrls(mediaForDevice(media).filter((i) => !/\.(mp4|webm)$/.test(media[i])).slice(0, 3).map((i) => api.comingSoonUrl(it.e.id, i)), 3);
+    }
+    return;
+  }
+  if (it.paid) void prefetchPaidGallery(it.e.id, 3);
+  else prefetchFreeGallery(it.e, 3);
 }
 function featRank(key: string, installed: boolean, kind: MarketKind) {
   const i = FEATURED.indexOf(key.split("/").pop()!);
@@ -264,6 +275,14 @@ export function MarketPage() {
   const yoursCount = (data?.entries ?? []).filter((e) => e.installed && e.kind !== "theme").length + paid.entries.filter((e) => e.owned).length;
   const detail = !!want && (openFree || openPaid || openSoon);
 
+  // Warm the lead featured entry's showcase gallery right after Browse loads so opening it is instant.
+  const leadFeatured = featured[0];
+  useEffect(() => {
+    if (!leadFeatured || detail) return;
+    const id = setTimeout(() => prefetchItem(leadFeatured), 200);
+    return () => clearTimeout(id);
+  }, [leadFeatured?.key, detail]);
+
   const filterKinds = useMemo<Filter[]>(() => {
     const base: Filter[] = isNativeApp() ? ["all", "deck", "course", "type", "theme"] : ["all", "deck", "course", "plugin", "type", "theme"];
     return data ? base.filter((k) => k === "all" || counts[k] > 0 || filter === k) : base.filter((k) => k === "all" || k !== "course");
@@ -427,26 +446,26 @@ export function MarketPage() {
               </section>
             ) : !data ? (
               <div className="space-y-8" aria-busy="true">
-                <div className="grid gap-5 md:grid-cols-2">
-                  {[0, 1].map((i) => (
-                    <div key={i} className="space-y-2.5">
-                      <div className="et-shimmer h-3 w-24 rounded-full" />
-                      <div className="et-shimmer h-5 w-44 rounded-full" />
-                      <div className="et-shimmer aspect-[16/10] w-full rounded-[20px]" />
-                    </div>
-                  ))}
+                <div className="mk-feat">
+                  <div className="mk-feat-row overflow-hidden">
+                    <div className="et-shimmer h-[clamp(320px,40cqw,400px)] w-full rounded-[22px]" />
+                    <div className="et-shimmer h-[clamp(320px,40cqw,400px)] w-full rounded-[22px]" />
+                  </div>
                 </div>
-                <div className="grid gap-x-7 gap-y-2 md:grid-cols-2">
-                  {[0, 1, 2, 3, 4, 5].map((i) => (
-                    <div key={i} className="flex items-center gap-3.5 py-2.5">
-                      <div className="et-shimmer size-14 shrink-0 rounded-[13px]" />
-                      <div className="flex-1 space-y-2">
-                        <div className="et-shimmer h-4 w-2/5 rounded-full" />
-                        <div className="et-shimmer h-3 w-3/4 rounded-full" />
+                <div className="border-t border-[var(--et-hairline)] pt-4">
+                  <div className="et-shimmer mb-4 h-5 w-24 rounded-full" />
+                  <div className="grid gap-x-6 gap-y-2 md:grid-cols-2 lg:grid-cols-3">
+                    {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
+                      <div key={i} className="flex items-center gap-3.5 py-2">
+                        <div className="et-shimmer size-14 shrink-0 rounded-[13px]" />
+                        <div className="flex-1 space-y-2">
+                          <div className="et-shimmer h-4 w-3/5 rounded-full" />
+                          <div className="et-shimmer h-3 w-4/5 rounded-full" />
+                        </div>
+                        <div className="et-shimmer h-[30px] w-[68px] shrink-0 rounded-full" />
                       </div>
-                      <div className="et-shimmer h-[30px] w-[68px] shrink-0 rounded-full" />
-                    </div>
-                  ))}
+                    ))}
+                  </div>
                 </div>
               </div>
             ) : query || filter !== "all" ? (
@@ -652,6 +671,8 @@ function AppStoreRow({ it, busy, onOpen, onQuickAction, divider }: { it: AnyItem
       role="link"
       tabIndex={0}
       onClick={onOpen}
+      onMouseEnter={() => prefetchItem(it)}
+      onFocus={() => prefetchItem(it)}
       onKeyDown={(e) => e.key === "Enter" && e.target === e.currentTarget && onOpen()}
       className={cn("mk-as-row", divider && "divided")}
       data-entry={it.key}
@@ -740,6 +761,8 @@ function Featured({ items, busyKey, onOpen, onQuickAction }: { items: Item[]; bu
                 role="link"
                 tabIndex={0}
                 onClick={() => onOpen(it)}
+                onMouseEnter={() => prefetchItem(it)}
+                onFocus={() => prefetchItem(it)}
                 onKeyDown={(x) => x.key === "Enter" && x.target === x.currentTarget && onOpen(it)}
                 className="mk-fcard"
                 data-market-hero={it.key}
@@ -933,6 +956,8 @@ function SpotlightShelf({
               tabIndex={0}
               className="mk-spot-card"
               onClick={() => onOpen(it)}
+              onMouseEnter={() => prefetchItem(it)}
+              onFocus={() => prefetchItem(it)}
               onKeyDown={(x) => x.key === "Enter" && x.target === x.currentTarget && onOpen(it)}
               data-entry={it.key}
             >
@@ -1012,6 +1037,8 @@ function VisualShelf({
               tabIndex={0}
               className="mk-vis-card"
               onClick={() => onOpen(it)}
+              onMouseEnter={() => prefetchItem(it)}
+              onFocus={() => prefetchItem(it)}
               onKeyDown={(x) => x.key === "Enter" && x.target === x.currentTarget && onOpen(it)}
               data-entry={it.key}
             >

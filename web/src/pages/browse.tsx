@@ -12,7 +12,7 @@ import { builtinTypeName } from "@/components/type-editor/starter";
 import { useImportPicker } from "@/pages/decks";
 import { api, relative, type DeckNode, type SearchRow, type TypeSummary } from "@/lib/api";
 import { DeckIcon } from "@/components/deck-icon";
-import { appPath, withBase } from "@/lib/router";
+import { useLocation, useReplaceRoute } from "@/lib/router";
 import { useLongPress, usePhone } from "@/lib/phone";
 import { useNarrow } from "@/lib/device";
 import { PhoneBrowseNav } from "@/components/phone-shell";
@@ -324,13 +324,18 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
     };
   }, [fullQuery, order, reverse, run]);
 
+  const { path: locPath, params: locParams } = useLocation();
+  const replaceRoute = useReplaceRoute();
+  const locUrlRef = useRef("");
+  locUrlRef.current = locPath + (locParams.toString() ? `?${locParams}` : "");
+
   useEffect(() => {
     const p = new URLSearchParams();
     if (query) p.set("q", query);
     if (selected) p.set("item", selected);
     const url = `/browse${p.toString() ? `?${p}` : ""}`;
-    if (appPath() + location.search !== url) history.replaceState(null, "", withBase(url));
-  }, [query, selected]);
+    if (locUrlRef.current !== url) replaceRoute(url);
+  }, [query, selected, replaceRoute]);
 
   const reloadMeta = useCallback(() => {
     api.decks().then(setDecks).catch(() => {});

@@ -14,7 +14,7 @@ import { DeckOptions, formatDeadline, type DeckFull } from "@/components/deck-op
 import { api, type DeckNode, type LearnerSummary, type Preset, type SearchRow, type TypeSummary } from "@/lib/api";
 import { etudeDownload } from "@/lib/local-url";
 import { fmtNumber, t as tr, useI18n } from "@/lib/i18n";
-import { navigate } from "@/lib/router";
+import { navigate, useLocation, useReplaceRoute } from "@/lib/router";
 import { cn } from "@/lib/utils";
 import { Block, Breadcrumb, EmptyState, LinkRow, Page, Section } from "@/components/page";
 import { DeckCounts } from "@/pages/decks";
@@ -48,17 +48,19 @@ export function DeckPage({ name }: { name: string }) {
   const [presets, setPresets] = useState<Preset[]>([]);
   const [tags, setTags] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState(() => new URLSearchParams(location.search).get("tab") ?? "overview");
+  const { params } = useLocation();
+  const replaceRoute = useReplaceRoute();
+  const [tab, setTab] = useState(() => params.get("tab") ?? "overview");
   const phone = usePhone();
 
   // Keep the open tab in the URL so reloads and links land on it.
   const switchTab = (t: string) => {
     setTab(t);
-    const p = new URLSearchParams(location.search);
+    const p = new URLSearchParams(params);
     if (t === "overview") p.delete("tab");
     else p.set("tab", t);
     if (t !== "cards") p.delete("item");
-    history.replaceState(null, "", `/deck?${p}`);
+    replaceRoute(`/deck?${p}`);
   };
 
   const loadTags = () =>
@@ -224,7 +226,9 @@ function DeckCards({ deck, hasChildren, active, onChanged }: { deck: string; has
   const [rows, setRows] = useState<SearchRow[]>([]);
   const [total, setTotal] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [selected, setSelected] = useState<string | null>(() => new URLSearchParams(location.search).get("item"));
+  const { params } = useLocation();
+  const replaceRoute = useReplaceRoute();
+  const [selected, setSelected] = useState<string | null>(() => params.get("item"));
   const [checked, setChecked] = useState<Set<string>>(new Set());
   const [creating, setCreating] = useState(false);
   const [decks, setDecks] = useState<string[]>([]);
@@ -261,10 +265,10 @@ function DeckCards({ deck, hasChildren, active, onChanged }: { deck: string; has
 
   const open = (id: string | null) => {
     setSelected(id);
-    const p = new URLSearchParams(location.search);
+    const p = new URLSearchParams(params);
     if (id) p.set("item", id);
     else p.delete("item");
-    history.replaceState(null, "", `/deck?${p}`);
+    replaceRoute(`/deck?${p}`);
   };
 
   useEffect(() => {
@@ -413,12 +417,16 @@ function DeckCards({ deck, hasChildren, active, onChanged }: { deck: string; has
 function Header({ deck, node, work, tags, onRenamed, onAddCards, onChanged, phone, subdecks = 0 }: { deck: DeckFull; node?: DeckNode; work: number; tags: string[]; onRenamed(to: string): void; onAddCards?(): void; onChanged(): void; phone?: boolean; subdecks?: number }) {
   const { t, fmtNumber: fn } = useI18n();
   const [iconOpen, setIconOpen] = useState(false);
+  const { params } = useLocation();
+  const replaceRoute = useReplaceRoute();
+  const paramsRef = useRef(params);
+  paramsRef.current = params;
   // The deck list's ⋯ → Rename lands here with ?rename=1.
-  const [editing, setEditing] = useState(() => new URLSearchParams(location.search).has("rename"));
+  const [editing, setEditing] = useState(() => params.has("rename"));
   useEffect(() => {
-    const p = new URLSearchParams(location.search);
-    if (p.has("rename")) { p.delete("rename"); history.replaceState(null, "", `/deck?${p}`); }
-  }, []);
+    const p = new URLSearchParams(paramsRef.current);
+    if (p.has("rename")) { p.delete("rename"); replaceRoute(`/deck?${p}`); }
+  }, [replaceRoute]);
   const leaf = deck.name.split("::").at(-1)!;
   const parent = deck.name.split("::").slice(0, -1).join("::");
   const [text, setText] = useState(leaf);

@@ -26,7 +26,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
           toast: "backdrop-blur-[18px] [box-shadow:var(--et-glass-shadow)]",
           title: "!text-foreground font-medium",
           description: "!text-muted-foreground",
-          actionButton: "!rounded-full !bg-primary !text-primary-foreground !font-semibold",
+          actionButton: "!h-7 !rounded-full !border !border-[var(--et-glass-border)] !bg-foreground/10 !px-3 !text-[12px] !font-medium !text-foreground hover:!bg-foreground/15 !whitespace-nowrap !shrink-0",
           cancelButton: "!rounded-full !bg-muted !text-foreground",
         },
       }}

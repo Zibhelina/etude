@@ -29,8 +29,8 @@ import { THEME_EVENT } from "@/lib/theme";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { useFunMode } from "@/lib/fun";
-import { mediaUrl, type ProfileView } from "@/lib/agent-profiles";
-import { AgentAvatar } from "@/components/agent-avatar";
+import { mediaUrl, useAgentProfiles, type ProfileView } from "@/lib/agent-profiles";
+import { AgentAvatar, AgentCoin } from "@/components/agent-avatar";
 import { ChatGptReauthNotice, isChatGptReauthError } from "@/components/settings-chatgpt";
 import {
   blocks,
@@ -278,15 +278,48 @@ function buildEmptyIdeas(today: AgentToday | null, t: ReturnType<typeof useI18n>
  * Otherwise, Quiet Presence: centered orb + avatar and display sans title above the composer, with up to three
  * quiet borderless action links below via EmptyStateLinks.
  */
-export const EmptyState = memo(function EmptyState({ today: todayProp }: { onPick?(t: string): void; onFile?(): void; today?: AgentToday | null }) {
+export const EmptyState = memo(function EmptyState({
+  today: todayProp,
+  onPickProfile,
+  flipping = false,
+  onFlipChange,
+}: {
+  onPick?(t: string): void;
+  onFile?(): void;
+  today?: AgentToday | null;
+  onPickProfile?(id: string): void;
+  flipping?: boolean;
+  onFlipChange?(flipping: boolean): void;
+}) {
   const { t } = useI18n();
   const profile = useContext(ProfileContext);
+  const { profiles } = useAgentProfiles();
   const fetched = useAgentToday(todayProp === undefined);
   const today = todayProp !== undefined ? todayProp : fetched;
-  if (profile?.banner && profile.available)
+  const nextAfterBanner = useMemo(() => {
+    if (!profile || !onPickProfile) return null;
+    const avail = profiles.filter((p) => p.available);
+    if (avail.length <= 1) return null;
+    const idx = avail.findIndex((p) => p.id === profile.id);
+    const next = avail[(idx + 1) % avail.length];
+    return next && next.id !== profile.id ? next : null;
+  }, [profiles, profile, onPickProfile]);
+  if (profile?.banner && profile.available && !flipping)
     return (
       <div className="my-auto w-full py-3" data-agent-empty>
-        <EtudeImg src={mediaUrl(profile.banner)} alt={profile.name} draggable={false} data-agent-banner={profile.id} className="agent-banner" />
+        {nextAfterBanner && onPickProfile ? (
+          <button
+            type="button"
+            onClick={() => onPickProfile(nextAfterBanner.id)}
+            aria-label={t("agent.switcher.changeAria", { name: profile.name })}
+            title={nextAfterBanner.name}
+            className="block w-full cursor-pointer rounded-xl outline-ring focus-visible:outline-2"
+          >
+            <EtudeImg src={mediaUrl(profile.banner)} alt={profile.name} draggable={false} data-agent-banner={profile.id} className="agent-banner" />
+          </button>
+        ) : (
+          <EtudeImg src={mediaUrl(profile.banner)} alt={profile.name} draggable={false} data-agent-banner={profile.id} className="agent-banner" />
+        )}
       </div>
     );
   const due = today?.due ?? 0;
@@ -295,7 +328,13 @@ export const EmptyState = memo(function EmptyState({ today: todayProp }: { onPic
     <div className="mt-auto flex flex-col items-center pb-6 text-center">
       <div className="agent-empty-orb">
         {profile ? (
-          <AgentAvatar profile={profile} size={72} className="ring-2 ring-primary/90 ring-offset-[3px] ring-offset-background" />
+          <AgentCoin
+            profile={profile}
+            onPick={onPickProfile}
+            onFlipChange={onFlipChange}
+            size={72}
+            avatarClassName="ring-2 ring-primary/90 ring-offset-[3px] ring-offset-background"
+          />
         ) : (
           <Logo tile className="size-16 rounded-[18px] ring-2 ring-primary/85 ring-offset-[3px] ring-offset-background" />
         )}

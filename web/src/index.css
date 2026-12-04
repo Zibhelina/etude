@@ -467,10 +467,23 @@ kbd { font-family: var(--font-mono); font-size: 0.72rem; }
   pointer-events: none;
 }
 .agent-empty-orb > * { position: relative; }
+/* Coin-flip avatar on an empty chat: 3D spin in place to the next agent (180°) or a full 360° spin when alone. */
+.agent-coin-btn { perspective: 360px; -webkit-tap-highlight-color: transparent; }
+.agent-coin-tilt, .agent-coin-rotor { transform-style: preserve-3d; }
+.agent-coin-tilt { transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+@media (hover: hover) {
+  .agent-coin-btn:hover .agent-coin-tilt { transform: rotateY(14deg); }
+}
+.agent-coin-rotor { transition-property: transform; transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1.06); will-change: transform; }
+.agent-coin-face { position: absolute; inset: 0; border-radius: 9999px; background: var(--background); backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.agent-coin-front { transform: translateZ(2px); }
+.agent-coin-back { transform: rotateY(180deg) translateZ(2px); }
+.agent-coin-core { position: absolute; inset: 1px; border-radius: 9999px; background: color-mix(in oklab, var(--primary) 55%, var(--card)); transform: translateZ(0); }
 @keyframes agent-breathe { 50% { transform: scaleY(1.025) translateY(-1px); } }
 .agent-breathe { transform-origin: 50% 100%; animation: agent-breathe 3.2s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) {
   .agent-panel-in, .agent-sheet-in, .agent-rise, .agent-user-launch, .agent-breathe { animation: none; }
+  .agent-coin-rotor, .agent-coin-tilt { transition: none; }
 }
 .agent-prose { font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
 .agent-prose p { margin: 0.45em 0; }

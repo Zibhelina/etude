@@ -1546,7 +1546,8 @@ const ChatTab = memo(function ChatTab({ tab, active, ask, phone, docked = false,
     return () => window.removeEventListener("keydown", h);
   }, [active, side, docked]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const quietEmpty = !notConfigured && empty && !(profile?.banner && profile.available);
+  const [coinFlipping, setCoinFlipping] = useState(false);
+  const quietEmpty = !notConfigured && empty && (!(profile?.banner && profile.available) || coinFlipping);
   const emptyToday = useAgentToday(quietEmpty);
 
   return (
@@ -1662,7 +1663,7 @@ const ChatTab = memo(function ChatTab({ tab, active, ask, phone, docked = false,
             </div>
           ) : empty ? (
             <div className="mx-auto flex w-full max-w-[608px] flex-1 flex-col">
-              <EmptyState onPick={suggest} onFile={() => fileInput.current?.click()} today={emptyToday} />
+              <EmptyState onPick={suggest} onFile={() => fileInput.current?.click()} today={emptyToday} onPickProfile={pickProfile} flipping={coinFlipping} onFlipChange={setCoinFlipping} />
             </div>
           ) : (
             <RichContext.Provider value={host}>

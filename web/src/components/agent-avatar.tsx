@@ -1,6 +1,6 @@
-// Who you're talking to in Ask: the round picture of an agent profile, and the switcher that opens from it
-// (the side panel's header and the mini chat). Picking another profile starts a new chat with it.
-import { memo, useRef, useState } from "react";
+// Who you're talking to in Ask: the round picture of an agent profile, the coin-flip cycler, and the switcher that
+// opens from it (the side panel's header and the mini chat). Picking another profile starts a new chat with it.
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, Settings2 } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandGroup, CommandItem, CommandList, CommandSeparator } from "@/components/ui/command";
@@ -23,20 +23,137 @@ export function openAgentSettings() {
 const displayProfileName = (p: Pick<ProfileView, "id" | "name">) => (p.id === MINIMI_PROFILE_ID && p.name === "Minimi" ? "Etude" : p.name);
 
 /** A profile's round picture: Etude's Origami Tsuru mark for the default profile, a picture from the media, or the name's first letter. */
-export const AgentAvatar = memo(function AgentAvatar({ profile, size = 34, className }: { profile: Pick<ProfileView, "id" | "name" | "avatar">; size?: number; className?: string }) {
+export const AgentAvatar = memo(function AgentAvatar({ profile, size = 34, className, mark = true }: { profile: Pick<ProfileView, "id" | "name" | "avatar">; size?: number; className?: string; mark?: boolean }) {
   const box = cn("shrink-0 rounded-full", className);
   const style = { width: size, height: size };
+  const marker = mark ? profile.id : undefined;
   if (profile.avatar === "minimi")
     return (
-      <span data-agent-avatar={profile.id} className={cn(box, "grid place-items-center")} style={style}>
+      <span data-agent-avatar={marker} className={cn(box, "grid place-items-center")} style={style}>
         <Logo className="size-[92%]" />
       </span>
     );
-  if (profile.avatar) return <EtudeImg src={mediaUrl(profile.avatar)} alt="" data-agent-avatar={profile.id} draggable={false} className={cn(box, "bg-muted object-cover shadow-[inset_0_0_0_1px_var(--border)]")} style={style} />;
+  if (profile.avatar) return <EtudeImg src={mediaUrl(profile.avatar)} alt="" data-agent-avatar={marker} draggable={false} className={cn(box, "bg-muted object-cover shadow-[inset_0_0_0_1px_var(--border)]")} style={style} />;
   return (
-    <span data-agent-avatar={profile.id} aria-hidden="true" className={cn(box, "grid place-items-center bg-muted font-semibold text-foreground shadow-[inset_0_0_0_1px_var(--border)] select-none")} style={{ ...style, fontSize: size * 0.44 }}>
+    <span data-agent-avatar={marker} aria-hidden="true" className={cn(box, "grid place-items-center bg-muted font-semibold text-foreground shadow-[inset_0_0_0_1px_var(--border)] select-none")} style={{ ...style, fontSize: size * 0.44 }}>
       {[...profile.name.trim()][0]?.toUpperCase() ?? "?"}
     </span>
+  );
+});
+
+/**
+ * Round profile coin on an empty chat: clicking flips it like a coin to the next available agent in a circular
+ * list (wrapping back to the start). When only one agent is available, it spins a full 360° and lands on itself.
+ */
+export const AgentCoin = memo(function AgentCoin({
+  profile,
+  onPick,
+  onFlipChange,
+  size = 72,
+  avatarClassName,
+  disabled,
+}: {
+  profile: ProfileView;
+  onPick?: (id: string) => void;
+  /** True while a flip is in flight (lets EmptyState finish a flip before swapping to a banner). */
+  onFlipChange?: (flipping: boolean) => void;
+  size?: number;
+  avatarClassName?: string;
+  disabled?: boolean;
+}) {
+  const { t } = useI18n();
+  const { profiles } = useAgentProfiles();
+  const cycle = useMemo(() => profiles.filter((p) => p.available), [profiles]);
+  const [halfTurns, setHalfTurns] = useState(0);
+  const [duration, setDuration] = useState(520);
+  const [faces, setFaces] = useState<[ProfileView, ProfileView]>([profile, profile]);
+  const timer = useRef<number | null>(null);
+  const activeSide = halfTurns % 2 === 0 ? 0 : 1;
+
+  // Keep the visible face synced when the profile changes externally (switcher dropdown or tab switch).
+  useEffect(() => {
+    setFaces((prev) => {
+      const cur = prev[activeSide];
+      if (cur.id === profile.id && cur.avatar === profile.avatar && cur.name === profile.name) return prev;
+      const next: [ProfileView, ProfileView] = [...prev] as [ProfileView, ProfileView];
+      next[activeSide] = profile;
+      return next;
+    });
+  }, [profile, activeSide]);
+
+  useEffect(() => () => {
+    if (timer.current != null) window.clearTimeout(timer.current);
+  }, []);
+
+  const nextProfile = useMemo(() => {
+    if (cycle.length <= 1) return null;
+    const idx = cycle.findIndex((p) => p.id === profile.id);
+    const candidate = cycle[(idx + 1) % cycle.length];
+    return candidate && candidate.id !== profile.id ? candidate : null;
+  }, [cycle, profile.id]);
+
+  const flip = () => {
+    if (disabled) return;
+    const reduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (nextProfile && onPick) {
+      const nextTurns = halfTurns + 1;
+      const nextSide = nextTurns % 2 === 0 ? 0 : 1;
+      const ms = 520;
+      setDuration(ms);
+      setFaces((prev) => {
+        const updated: [ProfileView, ProfileView] = [...prev] as [ProfileView, ProfileView];
+        updated[activeSide] = profile;
+        updated[nextSide] = nextProfile;
+        return updated;
+      });
+      setHalfTurns(nextTurns);
+      if (!reduced) {
+        onFlipChange?.(true);
+        if (timer.current != null) window.clearTimeout(timer.current);
+        timer.current = window.setTimeout(() => {
+          timer.current = null;
+          onFlipChange?.(false);
+        }, ms + 20);
+      }
+      onPick(nextProfile.id);
+    } else {
+      // Only one available agent: full 360° coin spin landing back on itself.
+      const ms = 620;
+      setDuration(ms);
+      setFaces([profile, profile]);
+      setHalfTurns((t) => t + 2);
+    }
+  };
+
+  const label = nextProfile ? t("agent.switcher.changeAria", { name: displayProfileName(profile) }) : displayProfileName(profile);
+  const title = nextProfile ? displayProfileName(nextProfile) : displayProfileName(profile);
+
+  return (
+    <button
+      type="button"
+      onClick={flip}
+      disabled={disabled}
+      aria-label={label}
+      title={title}
+      data-agent-coin={profile.id}
+      className="agent-coin-btn relative shrink-0 cursor-pointer rounded-full outline-ring focus-visible:outline-2 focus-visible:outline-offset-4 disabled:cursor-default disabled:opacity-60"
+      style={{ width: size, height: size }}
+    >
+      <span className="agent-coin-tilt block size-full">
+        <span
+          className="agent-coin-rotor relative block size-full"
+          style={{ transform: `rotateY(${halfTurns * 180}deg)`, transitionDuration: `${duration}ms` }}
+        >
+          <span className="agent-coin-face agent-coin-front" aria-hidden={activeSide !== 0 || undefined}>
+            <AgentAvatar profile={faces[0]} size={size} className={avatarClassName} mark={activeSide === 0} />
+          </span>
+          <span className="agent-coin-core" aria-hidden="true" />
+          <span className="agent-coin-face agent-coin-back" aria-hidden={activeSide !== 1 || undefined}>
+            <AgentAvatar profile={faces[1]} size={size} className={avatarClassName} mark={activeSide === 1} />
+          </span>
+        </span>
+      </span>
+    </button>
   );
 });
 

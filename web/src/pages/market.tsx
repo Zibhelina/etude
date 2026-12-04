@@ -391,7 +391,7 @@ export function MarketPage() {
               <label className="mk-search">
                 <Search className="size-[15px]" />
                 <input ref={searchRef} value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("market.search.ariaLabel")} aria-label={t("market.search.ariaLabel")} autoComplete="off" />
-                {query ? <button type="button" aria-label={t("market.search.clear")} onClick={() => (setQuery(""), searchRef.current?.focus())}><X className="size-3.5" /></button> : <kbd>/</kbd>}
+                {query && <button type="button" aria-label={t("market.search.clear")} onClick={() => (setQuery(""), searchRef.current?.focus())}><X className="size-3.5" /></button>}
               </label>
             )}
             {tab !== "library" && (

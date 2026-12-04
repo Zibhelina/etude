@@ -671,9 +671,6 @@ export function SettingsPage() {
         spellCheck={false}
         className={cn("w-full rounded-full border border-[var(--et-tile-border)] bg-[var(--et-input-bg)] pr-10 pl-10 text-[14.5px] phone:text-[16px] text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-primary/60 [&::-webkit-search-cancel-button]:hidden", big ? "h-12 pl-11 pr-12 text-[15.5px]" : "h-10")}
       />
-      {big && !q && (
-        <kbd className="pointer-events-none absolute top-1/2 right-3.5 grid h-6 min-w-6 -translate-y-1/2 place-items-center rounded-full border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] px-2 font-mono text-[11.5px] text-muted-foreground">/</kbd>
-      )}
       {q && (
         <button type="button" aria-label={tr("settings.page.clear_search_3b7ea5")} onClick={() => setQ("")} className="absolute top-1/2 right-2 grid size-7 -translate-y-1/2 place-items-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground">
           <X className="size-4" />

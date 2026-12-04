@@ -169,21 +169,11 @@
   transition: color 150ms ease;
 }
 .mk-search:focus-within > svg { color: var(--foreground); }
-.mk-search kbd, .mk-search > button {
+.mk-search > button {
   position: absolute;
   right: 8px;
   top: 50%;
   transform: translateY(-50%);
-}
-.mk-search kbd {
-  color: color-mix(in oklab, var(--muted-foreground) 58%, transparent);
-  background: none;
-  border: 0;
-  padding: 0 4px;
-  font-size: 11.5px;
-  font-family: var(--font-mono, monospace);
-}
-.mk-search > button {
   display: grid;
   place-items: center;
   width: 22px;
@@ -197,7 +187,6 @@
   background: var(--accent);
 }
 .mk-search > button:active { transform: translateY(-50%) scale(0.92); }
-@media (hover: none) { .mk-search kbd { display: none; } }
 
 @container (max-width: 760px) {
   .mk-head-bar {

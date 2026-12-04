@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.5.5
+
+- **macOS microphone prompt & avatar ring:** allow `"not-determined"` macOS microphone status and `"unknown"` mediaType in Electron's permission check so the native macOS microphone prompt fires on first click; added a crisp primary accent ring around the enlarged empty-state agent avatar.
+
 ## 3.5.4
 
 - **Copy & Read aloud on desktop:** added monochrome **Copy response** and **Read aloud** (OpenRouter TTS via `/api/agent/tts/models` & `/api/agent/tts/speak`, plus built-in device voice and a Liquid Glass voice/model setup dialog on right-click or first use) under every assistant reply.

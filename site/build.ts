@@ -136,7 +136,7 @@ for (const page of ["index.html", "download.html", "404.html"]) {
   const localizedLayout = (s: any, slug: string, title: string, description: string, body: string) => {
     const n = s.nav;
     return layout
-      .replace('<html lang="en" data-theme="light">', `<html lang="${attr(s.locale)}" data-theme="light" data-site-root="../">`)
+      .replace('<html lang="en" data-theme="dark">', `<html lang="${attr(s.locale)}" data-theme="dark" data-site-root="../">`)
       .replace('aria-label="Etude home"', `aria-label="${attr(n.homeAria)}"`)
       .replace('aria-label="Sections"', `aria-label="${attr(n.sectionsAria)}"`)
       .replace('<a href="./#practice">Practice</a>', `<a href="./#practice">${attr(n.examples)}</a>`)

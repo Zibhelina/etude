@@ -71,8 +71,8 @@ document.querySelector("[data-theme-toggle]")?.addEventListener("click", (e) => 
             <div class="nav-drawer-pref">
               <span class="nav-drawer-label">${PT ? "Aparência" : "Appearance"}</span>
               <div class="nav-seg" role="group" aria-label="${PT ? "Tema de cores" : "Color theme"}">
-                <button type="button" data-theme-set="light" aria-pressed="true">${PT ? "Claro" : "Light"}</button>
-                <button type="button" data-theme-set="dark" aria-pressed="false">${PT ? "Escuro" : "Dark"}</button>
+                <button type="button" data-theme-set="light" aria-pressed="false">${PT ? "Claro" : "Light"}</button>
+                <button type="button" data-theme-set="dark" aria-pressed="true">${PT ? "Escuro" : "Dark"}</button>
               </div>
             </div>
             <div class="nav-drawer-pref">

@@ -169,25 +169,6 @@ function SessionBars({ decks, stats }: { decks: DeckNode[]; stats: Stats | null 
       </div>
 
       <div className="mt-6 flex items-center gap-7 @3xl:mt-0">
-        <SessionRings
-          n={t.n}
-          l={t.l}
-          r={t.r}
-          stroke={3.2}
-          className="size-[136px] sm:size-[148px]"
-          center={
-            done > 0 && total > 0 ? (
-              <>
-                <span className="tabular text-[19px] leading-none font-semibold tracking-[-0.02em] text-foreground">
-                  {fmtPercent(done / total, { maximumFractionDigits: 0 })}
-                </span>
-                <span className="mt-1 text-[10px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">
-                  {fn(done)}/{fn(total)}
-                </span>
-              </>
-            ) : undefined
-          }
-        />
         {shown.length > 0 && (
           <ul className="flex min-w-[11rem] flex-1 flex-col gap-0.5 @3xl:min-w-[13.5rem]" aria-label={i18n("decks.session.sourcesAria")}>
             {shown.map((d) => (
@@ -212,6 +193,25 @@ function SessionBars({ decks, stats }: { decks: DeckNode[]; stats: Stats | null 
             )}
           </ul>
         )}
+        <SessionRings
+          n={t.n}
+          l={t.l}
+          r={t.r}
+          stroke={3.2}
+          className="size-[136px] sm:size-[148px]"
+          center={
+            done > 0 && total > 0 ? (
+              <>
+                <span className="tabular text-[19px] leading-none font-semibold tracking-[-0.02em] text-foreground">
+                  {fmtPercent(done / total, { maximumFractionDigits: 0 })}
+                </span>
+                <span className="mt-1 text-[10px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">
+                  {fn(done)}/{fn(total)}
+                </span>
+              </>
+            ) : undefined
+          }
+        />
       </div>
     </section>
   );

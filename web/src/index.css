@@ -657,8 +657,10 @@ html[data-keyboard="open"] [data-shell-tabs] { display: none; }
 .shell-sb[data-collapsed] .sb-rail-only { opacity: 1; transition: opacity 200ms ease 160ms; }
 .shell-sb .sb-profile { height: 56px; transition: height var(--sb-dur) var(--sb-ease); }
 .shell-sb[data-collapsed] .sb-profile { height: 56px; }
-.shell-sb[data-collapsed] .sb-avatar { transform: translate(-2px, 8px); }
+.shell-sb [data-shell-profile-button] { transition: top var(--sb-dur) var(--sb-ease), bottom var(--sb-dur) var(--sb-ease), border-radius var(--sb-dur) var(--sb-ease), background-color 150ms, color 150ms; }
+.shell-sb[data-collapsed] [data-shell-profile-button] { top: 4px; bottom: 4px; border-radius: 9999px; }
 .shell-sb .sb-avatar { transform: translateY(8px); transition: transform var(--sb-dur) var(--sb-ease); }
+.shell-sb[data-collapsed] .sb-avatar { transform: translate(-2px, 4px); }
 .shell-sb .sb-gear { transform: translate(calc(var(--sbw, 232px) - 62px), 10px); opacity: 1; transition: opacity 200ms ease 110ms, color 150ms; }
 .shell-sb[data-collapsed] .sb-gear { opacity: 0; transition: opacity 110ms ease; }
 @media (prefers-reduced-motion: reduce) {

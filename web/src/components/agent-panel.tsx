@@ -299,9 +299,18 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
   const [bgState, setBgState] = useState<{ convId: string; tasks: BackgroundTask[] }>({ convId: "", tasks: [] });
   const openSeq = useRef(0);
   const scroller = useRef<HTMLDivElement>(null);
+  const logRef = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const stick = useRef(true);
+  const lastScrollTop = useRef(0);
+
+  const scrollToBottom = useCallback(() => {
+    const el = scroller.current;
+    if (!el || el.clientHeight === 0) return;
+    el.scrollTop = el.scrollHeight;
+    lastScrollTop.current = el.scrollTop;
+  }, []);
 
   const loadList = useCallback(() => agentApi.list().then((r) => setConvs(r.conversations)).catch(() => {}), []);
 
@@ -359,7 +368,6 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
       .models()
       .then((m) => setModels(m))
       .catch(() => setModels({ configured: false, default: null, groups: [] }));
-    if (activeRef.current) requestAnimationFrame(() => input.current?.focus());
   }, []);
 
   // What this chat (or, before it exists, this profile) lets you pick. The first time ever, that starts the agent to ask.
@@ -471,9 +479,26 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
   }, [resume]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useLayoutEffect(() => {
-    const el = scroller.current;
-    if (el && stick.current) el.scrollTop = el.scrollHeight;
-  }, [conv?.id, conv?.messages, live, atts.length]);
+    if (active && stick.current) scrollToBottom();
+  }, [active, conv?.id, conv?.messages, live, atts.length, scrollToBottom]);
+
+  // Switching to a chat tab or opening another conversation always lands at the very bottom.
+  useLayoutEffect(() => {
+    if (!active) return;
+    stick.current = true;
+    scrollToBottom();
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => {
+      if (stick.current) scrollToBottom();
+      raf2 = requestAnimationFrame(() => {
+        if (stick.current) scrollToBottom();
+      });
+    });
+    return () => {
+      cancelAnimationFrame(raf1);
+      cancelAnimationFrame(raf2);
+    };
+  }, [active, conv?.id, scrollToBottom]);
 
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
@@ -507,7 +532,6 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
     setResume(null);
     setBgState({ convId: "", tasks: [] });
     kept.current.set(null);
-    requestAnimationFrame(() => input.current?.focus());
   }, []);
 
   /** Picks a value in one of the chat's pickers. Before the chat exists (and for a model's effort) it waits for the next message. */
@@ -982,7 +1006,32 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
       send();
     }
   }, [text]);
-  return { phone, convs, conv, models, model: shownModel, profile, profiles, pickProfile, showModel, unavailable, text, setText, atts, setAtts, live, busy, bgTasks, ready, scroller, input, fileInput, stick, openConv, pickModel, addFiles, send, stop, steer, canSteer, answer, undo, rename, removeConv, touchConv, notConfigured, messages, empty, canSend, suggest, loadList, controls, pickControl, usage, reloadModels, reloadControls, consentDialog: consent.dialog };
+  // Keep pinned to the bottom as lazy images, embeds, fonts, or composer resizes settle after paint.
+  useEffect(() => {
+    if (!active) return;
+    const el = scroller.current;
+    const log = logRef.current;
+    if (!el) return;
+    const keepBottom = () => {
+      if (stick.current && el.clientHeight > 0) scrollToBottom();
+    };
+    const ro = new ResizeObserver(keepBottom);
+    ro.observe(el);
+    if (log) ro.observe(log);
+    const onLoad = () => keepBottom();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") keepBottom();
+    };
+    el.addEventListener("load", onLoad, true);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      ro.disconnect();
+      el.removeEventListener("load", onLoad, true);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [active, conv?.id, empty, scrollToBottom]);
+
+  return { phone, convs, conv, models, model: shownModel, profile, profiles, pickProfile, showModel, unavailable, text, setText, atts, setAtts, live, busy, bgTasks, ready, scroller, logRef, input, fileInput, stick, lastScrollTop, scrollToBottom, openConv, pickModel, addFiles, send, stop, steer, canSteer, answer, undo, rename, removeConv, touchConv, notConfigured, messages, empty, canSend, suggest, loadList, controls, pickControl, usage, reloadModels, reloadControls, consentDialog: consent.dialog };
 }
 
 /** A chat that was open in the Notebook goes back to the side panel as a tab; the panel opens if it was closed. */
@@ -1341,15 +1390,14 @@ const ChatTab = memo(function ChatTab({ tab, active, ask, phone, docked = false,
   const { t } = useI18n();
   const store = useMemo<ConvStore>(() => ({ get: () => tab.conv, set: (id) => onConv(tab.key, id) }), [tab.key]); // eslint-disable-line react-hooks/exhaustive-deps
   const chat = useAgentChat({ onClose, onChanged, takeAsk: ask ? "mount" : false, store, active, lastWith: false });
-  const { convs, conv, profile, profiles, busy, live, scroller, input, fileInput, stick, openConv, addFiles, answer, undo, removeConv, touchConv, pickProfile, notConfigured, messages, empty, suggest, loadList } = chat;
+  const { convs, conv, profile, profiles, busy, live, scroller, logRef, fileInput, stick, lastScrollTop, openConv, addFiles, answer, undo, removeConv, touchConv, pickProfile, notConfigured, messages, empty, suggest, loadList } = chat;
   const host = useMemo(() => ({ conv: conv?.id ?? "", send: suggest }), [conv?.id, suggest]); // eslint-disable-line react-hooks/exhaustive-deps
   const title = conv?.title || "";
   useEffect(() => onMeta(tab.key, { title, profile: profile.id, busy: busy || chat.bgTasks.length > 0 }), [tab.key, title, profile.id, busy, chat.bgTasks.length]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Coming to the front: the keyboard goes to its box, and its history catches up with the other tabs.
+  // Coming to the front: its history catches up with the other tabs (composer stays passive unless it has a draft).
   useEffect(() => {
     if (!active) return;
     loadList();
-    requestAnimationFrame(() => input.current?.focus());
   }, [active]); // eslint-disable-line react-hooks/exhaustive-deps
   const remove = async (id: string) => {
     await removeConv(id);
@@ -1531,7 +1579,11 @@ const ChatTab = memo(function ChatTab({ tab, active, ask, phone, docked = false,
           className="flex h-full flex-col overflow-y-auto px-4 pt-3 pb-14 phone:px-3.5"
           onScroll={(e) => {
             const el = e.currentTarget;
-            stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+            if (el.clientHeight === 0) return;
+            const gap = el.scrollHeight - el.scrollTop - el.clientHeight;
+            if (gap < 40) stick.current = true;
+            else if (el.scrollTop < lastScrollTop.current) stick.current = false;
+            lastScrollTop.current = el.scrollTop;
             setScrolled(el.scrollTop > 4);
           }}
         >
@@ -1551,7 +1603,7 @@ const ChatTab = memo(function ChatTab({ tab, active, ask, phone, docked = false,
           ) : (
             <RichContext.Provider value={host}>
             <YouContext.Provider value>
-                <div className="mx-auto flex w-full max-w-[608px] flex-col gap-3" data-agent-log>
+                <div ref={logRef} className="mx-auto flex w-full max-w-[608px] flex-col gap-3" data-agent-log>
                   {messages.map((m, i) => (
                     <MessageView key={m.id} m={m} conv={conv!.id} last={i === messages.length - 1 && !live} onUndo={undo} />
                   ))}
@@ -1569,7 +1621,7 @@ const ChatTab = memo(function ChatTab({ tab, active, ask, phone, docked = false,
       </div>
 
       <div data-agent-composer-wrap className="mx-auto w-full max-w-[640px] shrink-0 px-4 pt-1 pb-[max(1rem,env(safe-area-inset-bottom))] phone:px-3.5 phone:pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-        <Composer chat={chat} phone={phone} onDelete={conv ? () => remove(conv.id) : undefined} />
+        <Composer chat={chat} phone={phone} active={active} onDelete={conv ? () => remove(conv.id) : undefined} />
       </div>
       </div>
     </div>
@@ -1578,7 +1630,7 @@ const ChatTab = memo(function ChatTab({ tab, active, ask, phone, docked = false,
 });
 
 /** The message box: morphs smoothly between a passive stadium pill and an active 2-row box with who, model, effort, permissions, context ring and send. The side panel, a docked chat and Minimi's mini chat share it. */
-export function Composer({ chat, phone, compact = false, below = false, onDelete }: { chat: ReturnType<typeof useAgentChat>; phone: boolean; /** Narrow (the mini chat): the pills shrink to their icons when there are several. */ compact?: boolean; /** The options sit in a row under the box (the mini chat), with only the text and Send inside it. */ below?: boolean; onDelete?(): void }) {
+export function Composer({ chat, phone, compact = false, below = false, active = true, onDelete }: { chat: ReturnType<typeof useAgentChat>; phone: boolean; /** Narrow (the mini chat): the pills shrink to their icons when there are several. */ compact?: boolean; /** The options sit in a row under the box (the mini chat), with only the text and Send inside it. */ below?: boolean; /** Whether this chat tab is currently in front. */ active?: boolean; onDelete?(): void }) {
   const { t } = useI18n();
   const { conv, models, model, profile, pickProfile, showModel, text, setText, atts, setAtts, busy, input, fileInput, pickModel, addFiles, send, stop, steer, canSteer, rename, notConfigured, messages, canSend, controls, pickControl, usage, reloadModels, reloadControls } = chat;
   const sendText = useReadableOn("--highlight");
@@ -1604,6 +1656,19 @@ export function Composer({ chat, phone, compact = false, below = false, onDelete
   );
 
   const expanded = below || focused || pinned || text.length > 0 || atts.length > 0;
+
+  // Switching chat tabs or opening another conversation keeps an empty composer in passive mode by default.
+  useEffect(() => {
+    if (below) return;
+    if (!textRef.current.trim() && attsLenRef.current === 0) {
+      pinnedRef.current = false;
+      setPinned(false);
+      setFocused(false);
+      if (composerRef.current?.contains(document.activeElement) && document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur();
+      }
+    }
+  }, [active, conv?.id, below]);
 
   const foldComposer = useCallback(() => {
     pinnedRef.current = false;

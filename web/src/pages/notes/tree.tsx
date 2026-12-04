@@ -83,8 +83,8 @@ export function TreeRow({ n, depth, tree, open, setOpen, current, onPick, onAdd,
         data-kind={folder ? "folder" : "page"}
         title={n.local?.root ? (n.local.root.missing ? t("notes.tree.folderMissingTooltip", { path: n.local.root.path }) : n.local.root.path) : undefined}
         onPointerDown={(e) => !editing && !ro && !n.local?.root && dnd.start(n, e)}
-        // In the sidebar the pages start under the word Notes and nest by indent only.
-        style={{ paddingLeft: (inSidebar ? 28 : 6) + depth * 16 }}
+        // Compact left gutter and 12 px per nesting level so deep folders keep room for titles.
+        style={{ paddingLeft: 6 + depth * 12 }}
         // A folder has no page of its own: clicking it opens or closes it.
         // Ctrl/⌘+click or a middle click opens the page in a new tab.
         // Shift+click picks a run of pages, from the last one picked (or the open page) to this one.

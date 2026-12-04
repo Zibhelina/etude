@@ -2013,7 +2013,6 @@ html[data-keyboard-lift] .st-slot { transform: translateY(calc(-1 * var(--keyboa
 .lib-play:active { transform: scale(0.94); }
 .lib-play.dim { color: var(--muted-foreground); }
 .lib-play.dim:hover { background: color-mix(in oklab, var(--foreground) 12%, transparent) !important; color: var(--foreground); }
-.lib-row:hover { background: color-mix(in oklab, var(--foreground) 2.8%, transparent); }
 .lib-row .lib-grip { opacity: 0; transition: opacity 0.12s; }
 .lib-elbows path { stroke: color-mix(in oklab, var(--muted-foreground) 20%, transparent); }
 .lib-row:hover .lib-grip, .lib-row:focus-within .lib-grip, .lib-coarse .lib-grip { opacity: 1; }

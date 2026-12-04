@@ -380,7 +380,7 @@ function DesktopDecks() {
                     </button>
                     {anyKids && (
                       <button
-                        className={cn("-mr-0.5 flex h-[30px] w-6 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:text-foreground", !d.hasChildren && "invisible")}
+                        className={cn("-mr-0.5 flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.08] hover:text-foreground", !d.hasChildren && "invisible")}
                         onClick={() => toggle(d.name)}
                         aria-label={open ? t("decks.list.collapseAria", { name }) : t("decks.list.expandAria", { name })}
                         aria-expanded={open}

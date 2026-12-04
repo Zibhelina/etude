@@ -460,20 +460,23 @@ kbd { font-family: var(--font-mono); font-size: 0.72rem; }
 .agent-empty-orb::before {
   content: "";
   position: absolute;
-  width: 164px;
-  height: 164px;
+  width: 200px;
+  height: 200px;
   border-radius: 999px;
-  background: radial-gradient(circle, color-mix(in oklab, var(--primary) 22%, transparent) 0%, color-mix(in oklab, var(--primary) 6%, transparent) 46%, transparent 72%);
+  background: radial-gradient(
+    circle,
+    color-mix(in oklab, var(--primary) 6%, transparent) 0%,
+    color-mix(in oklab, var(--primary) 2.2%, transparent) 36%,
+    transparent 76%
+  );
+  filter: blur(24px);
   pointer-events: none;
 }
 .agent-empty-orb > * { position: relative; }
 /* Coin-flip avatar on an empty chat: 3D spin in place to the next agent (180°) or a full 360° spin when alone. */
 .agent-coin-btn { perspective: 360px; -webkit-tap-highlight-color: transparent; }
 .agent-coin-tilt, .agent-coin-rotor { transform-style: preserve-3d; }
-.agent-coin-tilt { transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1); }
-@media (hover: hover) {
-  .agent-coin-btn:hover .agent-coin-tilt { transform: rotateY(14deg); }
-}
+.agent-coin-tilt { transition: transform 140ms cubic-bezier(0.2, 0.8, 0.2, 1); will-change: transform; }
 .agent-coin-rotor { transition-property: transform; transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1.06); will-change: transform; }
 .agent-coin-face { position: absolute; inset: 0; border-radius: 9999px; background: var(--background); backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 .agent-coin-front { transform: translateZ(2px); }

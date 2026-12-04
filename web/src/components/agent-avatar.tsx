@@ -67,6 +67,8 @@ export const AgentCoin = memo(function AgentCoin({
   const [halfTurns, setHalfTurns] = useState(0);
   const [duration, setDuration] = useState(520);
   const [faces, setFaces] = useState<[ProfileView, ProfileView]>([profile, profile]);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const tiltRef = useRef<HTMLSpanElement>(null);
   const timer = useRef<number | null>(null);
   const activeSide = halfTurns % 2 === 0 ? 0 : 1;
 
@@ -84,6 +86,77 @@ export const AgentCoin = memo(function AgentCoin({
   useEffect(() => () => {
     if (timer.current != null) window.clearTimeout(timer.current);
   }, []);
+
+  // Subtle 3D tilt toward the cursor relative to the coin's center, smoothly falling off with distance.
+  useEffect(() => {
+    if (disabled || typeof window === "undefined") return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    let raf = 0;
+    let lastX = 0;
+    let lastY = 0;
+    let tilted = false;
+    const reset = () => {
+      if (raf) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
+      if (tilted && tiltRef.current) {
+        tiltRef.current.style.transform = "";
+        tilted = false;
+      }
+    };
+    const update = () => {
+      raf = 0;
+      const btn = btnRef.current;
+      const tilt = tiltRef.current;
+      if (!btn || !tilt) return;
+      const rect = btn.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const dx = lastX - cx;
+      const dy = lastY - cy;
+      const dist = Math.hypot(dx, dy);
+      const r = rect.width / 2;
+      const maxRange = 160;
+      if (dist >= maxRange) {
+        if (tilted) {
+          tilt.style.transform = "";
+          tilted = false;
+        }
+        return;
+      }
+      let nx: number;
+      let ny: number;
+      if (dist <= r) {
+        nx = dx / r;
+        ny = dy / r;
+      } else {
+        const falloff = Math.pow(1 - (dist - r) / (maxRange - r), 1.6);
+        nx = (dx / dist) * falloff;
+        ny = (dy / dist) * falloff;
+      }
+      const ry = (nx * 9).toFixed(2);
+      const rx = (-ny * 6).toFixed(2);
+      tilt.style.transform = `rotateX(${rx}deg) rotateY(${ry}deg)`;
+      tilted = true;
+    };
+    const onMove = (e: PointerEvent) => {
+      if (e.pointerType === "touch") return;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      if (!raf) raf = requestAnimationFrame(update);
+    };
+    window.addEventListener("pointermove", onMove, { passive: true });
+    document.addEventListener("pointerleave", reset);
+    window.addEventListener("blur", reset);
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      document.removeEventListener("pointerleave", reset);
+      window.removeEventListener("blur", reset);
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, [disabled]);
 
   const nextProfile = useMemo(() => {
     if (cycle.length <= 1) return null;
@@ -130,6 +203,7 @@ export const AgentCoin = memo(function AgentCoin({
 
   return (
     <button
+      ref={btnRef}
       type="button"
       onClick={flip}
       disabled={disabled}
@@ -139,7 +213,7 @@ export const AgentCoin = memo(function AgentCoin({
       className="agent-coin-btn relative shrink-0 cursor-pointer rounded-full outline-ring focus-visible:outline-2 focus-visible:outline-offset-4 disabled:cursor-default disabled:opacity-60"
       style={{ width: size, height: size }}
     >
-      <span className="agent-coin-tilt block size-full">
+      <span ref={tiltRef} className="agent-coin-tilt block size-full">
         <span
           className="agent-coin-rotor relative block size-full"
           style={{ transform: `rotateY(${halfTurns * 180}deg)`, transitionDuration: `${duration}ms` }}

@@ -383,7 +383,10 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
 
   // What this chat (or, before it exists, this profile) lets you pick. The first time ever, that starts the agent to ask.
   const convId = conv?.id ?? null;
+  const controlsMounted = useRef(false);
   useEffect(() => {
+    const first = !controlsMounted.current;
+    controlsMounted.current = true;
     if (convId && skipControlsFor.current === convId) {
       skipControlsFor.current = null;
       return;
@@ -394,16 +397,22 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
     setUsage(null);
     if (!convId) setPicks({});
     const harness = convId ? picksRef.current.harness : undefined;
-    agentApi
-      .controls(convId, profile.id, true, harness)
-      .then((c) => {
-        if (!on || seq !== controlsSeq.current) return;
-        setOffered(c);
-        setUsage(c.usage ?? null);
-      })
-      .catch(() => {});
+    const run = () => {
+      agentApi
+        .controls(convId, profile.id, true, harness)
+        .then((c) => {
+          if (!on || seq !== controlsSeq.current) return;
+          setOffered(c);
+          setUsage(c.usage ?? null);
+        })
+        .catch(() => {});
+    };
+    // Debounce empty-chat profile switches so spinning through agents on the coin only warms the one you land on.
+    const t = !convId && !first ? window.setTimeout(run, 280) : null;
+    if (t == null) run();
     return () => {
       on = false;
+      if (t != null) window.clearTimeout(t);
     };
   }, [convId, profile.id]);
 

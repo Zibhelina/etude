@@ -64,15 +64,20 @@ export const AgentCoin = memo(function AgentCoin({
   const { t } = useI18n();
   const { profiles } = useAgentProfiles();
   const cycle = useMemo(() => profiles.filter((p) => p.available), [profiles]);
-  const [halfTurns, setHalfTurns] = useState(0);
-  const [duration, setDuration] = useState(520);
+  const [activeSide, setActiveSide] = useState<0 | 1>(0);
   const [faces, setFaces] = useState<[ProfileView, ProfileView]>([profile, profile]);
   const btnRef = useRef<HTMLButtonElement>(null);
   const tiltRef = useRef<HTMLSpanElement>(null);
-  const timer = useRef<number | null>(null);
-  const activeSide = halfTurns % 2 === 0 ? 0 : 1;
+  const rotorRef = useRef<HTMLSpanElement>(null);
+  const angleRef = useRef(0);
+  const targetRef = useRef(0);
+  const velRef = useRef(0);
+  const flipRafRef = useRef(0);
+  const flippingRef = useRef(false);
+  const onFlipChangeRef = useRef(onFlipChange);
+  onFlipChangeRef.current = onFlipChange;
 
-  // Keep the visible face synced when the profile changes externally (switcher dropdown or tab switch).
+  // Keep the target face synced when the profile changes externally (switcher dropdown or tab switch).
   useEffect(() => {
     setFaces((prev) => {
       const cur = prev[activeSide];
@@ -84,7 +89,11 @@ export const AgentCoin = memo(function AgentCoin({
   }, [profile, activeSide]);
 
   useEffect(() => () => {
-    if (timer.current != null) window.clearTimeout(timer.current);
+    if (flipRafRef.current) cancelAnimationFrame(flipRafRef.current);
+    if (flippingRef.current) {
+      flippingRef.current = false;
+      onFlipChangeRef.current?.(false);
+    }
   }, []);
 
   // Subtle 3D tilt toward the cursor relative to the coin's center, smoothly falling off with distance.
@@ -165,36 +174,87 @@ export const AgentCoin = memo(function AgentCoin({
     return candidate && candidate.id !== profile.id ? candidate : null;
   }, [cycle, profile.id]);
 
+  const startSpin = (newTarget: number, kick: boolean) => {
+    targetRef.current = newTarget;
+    if (kick && velRef.current < 360) velRef.current = 360;
+    if (!flippingRef.current) {
+      flippingRef.current = true;
+      onFlipChangeRef.current?.(true);
+    }
+    if (flipRafRef.current) return;
+    let lastTs = 0;
+    const K = 250;
+    const C = 23;
+    const step = (ts: number) => {
+      flipRafRef.current = 0;
+      const dt = lastTs ? Math.min((ts - lastTs) / 1000, 0.05) : 1 / 60;
+      lastTs = ts;
+      // Sub-step so spring dynamics stay identical across 60Hz–240Hz displays.
+      const subSteps = Math.max(1, Math.ceil(dt * 120));
+      const h = dt / subSteps;
+      let x = angleRef.current;
+      let v = velRef.current;
+      const target = targetRef.current;
+      for (let i = 0; i < subSteps; i++) {
+        v += (K * (target - x) - C * v) * h;
+        x += v * h;
+      }
+      if (Math.abs(target - x) < 0.25 && Math.abs(v) < 2) {
+        // Normalize settled angle to 0° or 180° so rapid flips never accumulate huge transforms.
+        const settled = ((Math.round(target / 180) % 2) + 2) % 2 === 0 ? 0 : 180;
+        angleRef.current = settled;
+        targetRef.current = settled;
+        velRef.current = 0;
+        if (rotorRef.current) rotorRef.current.style.transform = `rotateY(${settled}deg)`;
+        if (flippingRef.current) {
+          flippingRef.current = false;
+          onFlipChangeRef.current?.(false);
+        }
+        return;
+      }
+      angleRef.current = x;
+      velRef.current = v;
+      if (rotorRef.current) rotorRef.current.style.transform = `rotateY(${x.toFixed(2)}deg)`;
+      flipRafRef.current = requestAnimationFrame(step);
+    };
+    flipRafRef.current = requestAnimationFrame(step);
+  };
+
   const flip = () => {
     if (disabled) return;
     const reduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     if (nextProfile && onPick) {
-      const nextTurns = halfTurns + 1;
-      const nextSide = nextTurns % 2 === 0 ? 0 : 1;
-      const ms = 520;
-      setDuration(ms);
+      if (reduced) {
+        setFaces((prev) => {
+          const updated: [ProfileView, ProfileView] = [...prev] as [ProfileView, ProfileView];
+          updated[activeSide] = nextProfile;
+          return updated;
+        });
+        onPick(nextProfile.id);
+        return;
+      }
+      // Write the incoming profile onto whichever face is currently hidden from the camera
+      // and cap target lead to one half-turn ahead, preventing lag debt or mid-air face flashes.
+      const curSlot = Math.floor((angleRef.current + 90) / 180);
+      const facingSide: 0 | 1 = ((curSlot % 2) + 2) % 2 === 0 ? 0 : 1;
+      const hiddenSide: 0 | 1 = facingSide === 0 ? 1 : 0;
+      const wasFlipping = flippingRef.current;
       setFaces((prev) => {
         const updated: [ProfileView, ProfileView] = [...prev] as [ProfileView, ProfileView];
-        updated[activeSide] = profile;
-        updated[nextSide] = nextProfile;
+        if (!wasFlipping) updated[facingSide] = profile;
+        updated[hiddenSide] = nextProfile;
         return updated;
       });
-      setHalfTurns(nextTurns);
-      if (!reduced) {
-        onFlipChange?.(true);
-        if (timer.current != null) window.clearTimeout(timer.current);
-        timer.current = window.setTimeout(() => {
-          timer.current = null;
-          onFlipChange?.(false);
-        }, ms + 20);
-      }
+      setActiveSide(hiddenSide);
+      startSpin((curSlot + 1) * 180, wasFlipping);
       onPick(nextProfile.id);
-    } else {
+    } else if (!reduced) {
       // Only one available agent: full 360° coin spin landing back on itself.
-      const ms = 620;
-      setDuration(ms);
+      const curSlot = Math.floor((angleRef.current + 90) / 180);
+      const nextSide: 0 | 1 = (((curSlot + 2) % 2) + 2) % 2 === 0 ? 0 : 1;
       setFaces([profile, profile]);
-      setHalfTurns((t) => t + 2);
+      setActiveSide(nextSide);
+      startSpin((curSlot + 2) * 180, flippingRef.current);
     }
   };
 
@@ -214,10 +274,7 @@ export const AgentCoin = memo(function AgentCoin({
       style={{ width: size, height: size }}
     >
       <span ref={tiltRef} className="agent-coin-tilt block size-full">
-        <span
-          className="agent-coin-rotor relative block size-full"
-          style={{ transform: `rotateY(${halfTurns * 180}deg)`, transitionDuration: `${duration}ms` }}
-        >
+        <span ref={rotorRef} className="agent-coin-rotor relative block size-full">
           <span className="agent-coin-face agent-coin-front" aria-hidden={activeSide !== 0 || undefined}>
             <AgentAvatar profile={faces[0]} size={size} className={avatarClassName} mark={activeSide === 0} />
           </span>

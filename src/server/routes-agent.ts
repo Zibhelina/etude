@@ -327,6 +327,16 @@ export function agentRoutes(app: Hono, etude: Etude) {
     return rest.join("\n").trim();
   };
 
+  const DIRECT_STT_MODELS = [
+    { id: "direct:groq/whisper-large-v3-turbo", name: "Groq: Whisper Large v3 Turbo" },
+    { id: "direct:groq/whisper-large-v3", name: "Groq: Whisper Large v3" },
+    { id: "direct:openai/gpt-4o-mini-transcribe", name: "OpenAI: GPT-4o Mini Transcribe" },
+    { id: "direct:openai/gpt-4o-transcribe", name: "OpenAI: GPT-4o Transcribe" },
+    { id: "direct:openai/whisper-1", name: "OpenAI: Whisper 1" },
+    { id: "direct:gemini/gemini-2.5-flash", name: "Google: Gemini 2.5 Flash" },
+    { id: "direct:gemini/gemini-2.5-flash-lite", name: "Google: Gemini 2.5 Flash-Lite" },
+  ];
+
   const FALLBACK_STT_MODELS = [
     { id: "elevenlabs/scribe-v2", name: "ElevenLabs: Scribe v2" },
     { id: "google/gemini-3.5-transcribe", name: "Google: Gemini 3.5 Transcribe" },
@@ -341,7 +351,13 @@ export function agentRoutes(app: Hono, etude: Etude) {
   let sttCache: { at: number; models: { id: string; name: string }[] } | null = null;
 
   app.get("/api/agent/stt/models", async (c) => {
-    const hasKey = !!process.env.OPENROUTER_API_KEY?.trim();
+    const keys = {
+      openrouter: !!process.env.OPENROUTER_API_KEY?.trim(),
+      openai: !!process.env.OPENAI_API_KEY?.trim(),
+      groq: !!process.env.GROQ_API_KEY?.trim(),
+      gemini: !!process.env.GEMINI_API_KEY?.trim(),
+    };
+    const hasKey = keys.openrouter;
     const now = Date.now();
     if (!sttCache || now - sttCache.at > 10 * 60 * 1000) {
       try {
@@ -361,12 +377,15 @@ export function agentRoutes(app: Hono, etude: Etude) {
         // Offline or timeout: fall back cleanly below.
       }
     }
-    const localModels = hasVoxtype() ? [{ id: "local/voxtype", name: "Local: Voxtype (offline)" }] : [];
-    return c.json({ hasKey, models: [...localModels, ...(sttCache?.models ?? FALLBACK_STT_MODELS)] });
+    const localModels = [
+      ...(hasVoxtype() ? [{ id: "local/voxtype", name: "Local: Voxtype (offline)" }] : []),
+      { id: "local/custom", name: "Local: OpenAI-compatible server" },
+    ];
+    return c.json({ hasKey, keys, models: [...localModels, ...DIRECT_STT_MODELS, ...(sttCache?.models ?? FALLBACK_STT_MODELS)] });
   });
 
   app.post("/api/agent/stt/transcribe", async (c) => {
-    const b = await body<{ data?: unknown; format?: unknown; model?: unknown }>(c);
+    const b = await body<{ data?: unknown; format?: unknown; model?: unknown; localUrl?: unknown; localModel?: unknown }>(c);
     const data = typeof b.data === "string" ? b.data.trim() : "";
     const model = typeof b.model === "string" && b.model.trim() ? b.model.trim() : "elevenlabs/scribe-v2";
     const fmtRaw = typeof b.format === "string" ? b.format.toLowerCase().trim() : "wav";
@@ -375,25 +394,132 @@ export function agentRoutes(app: Hono, etude: Etude) {
     if (!data) throw new EtudeError("audio data is required", 400);
     if (data.length > 24 * 1024 * 1024) throw new EtudeError("audio clip is too large (max ~18 MB)", 413);
 
-    if (model === "local/voxtype") {
-      if (!hasVoxtype()) return c.json({ error: "Local voxtype is not installed on this server." }, 400);
+    const transcribeLocalVoxtype = async () => {
       const tmp = join(tmpdir(), `etude-stt-${randomBytes(8).toString("hex")}.${format}`);
       try {
         writeFileSync(tmp, Buffer.from(data, "base64"));
         const stdout = await runVoxtype(tmp);
-        return c.json({ text: parseVoxtypeStdout(stdout) });
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        return c.json({ error: `Local transcription failed: ${msg.slice(0, 200)}` }, 500);
+        return parseVoxtypeStdout(stdout);
       } finally {
         try {
           unlinkSync(tmp);
         } catch {}
       }
+    };
+
+    const transcribeMultipart = async (url: string, modelName: string, apiKey?: string) => {
+      const bytes = Buffer.from(data, "base64");
+      const form = new FormData();
+      form.append("file", new Blob([bytes], { type: `audio/${format}` }), `audio.${format}`);
+      if (modelName) form.append("model", modelName);
+      const headers: Record<string, string> = {};
+      if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
+      const res = await fetch(url, { method: "POST", headers, body: form, signal: AbortSignal.timeout(60_000) });
+      const rawText = await res.text();
+      let parsed: { text?: string; error?: { message?: string } | string } | null = null;
+      try {
+        parsed = JSON.parse(rawText);
+      } catch {
+        parsed = null;
+      }
+      if (!res.ok) {
+        const msg =
+          typeof parsed?.error === "string"
+            ? parsed.error
+            : parsed?.error?.message || rawText.slice(0, 200) || `Transcription error (${res.status})`;
+        return { ok: false as const, status: res.status, error: msg };
+      }
+      return { ok: true as const, text: typeof parsed?.text === "string" ? parsed.text.trim() : rawText.trim() };
+    };
+
+    if (model === "local/voxtype") {
+      if (!hasVoxtype()) return c.json({ error: "Local voxtype is not installed on this server." }, 400);
+      try {
+        return c.json({ text: await transcribeLocalVoxtype() });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        return c.json({ error: `Local transcription failed: ${msg.slice(0, 200)}` }, 500);
+      }
+    }
+
+    if (model === "local/custom") {
+      const rawUrl = typeof b.localUrl === "string" ? b.localUrl.trim() : "";
+      const localModel = typeof b.localModel === "string" ? b.localModel.trim() : "whisper-1";
+      let parsedUrl: URL;
+      try {
+        parsedUrl = new URL(rawUrl || "http://127.0.0.1:8000/v1/audio/transcriptions");
+      } catch {
+        return c.json({ error: "Invalid local server URL." }, 400);
+      }
+      if (parsedUrl.protocol !== "http:" || !["127.0.0.1", "localhost", "::1"].includes(parsedUrl.hostname)) {
+        return c.json({ error: "Local server URL must be http://127.0.0.1 or http://localhost." }, 400);
+      }
+      try {
+        const r = await transcribeMultipart(parsedUrl.toString(), localModel);
+        if (!r.ok) return c.json({ error: r.error }, r.status >= 400 && r.status < 600 ? (r.status as 400) : 502);
+        return c.json({ text: r.text });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        return c.json({ error: `Couldn't reach local server at ${parsedUrl.origin}: ${msg.slice(0, 160)}` }, 502);
+      }
+    }
+
+    if (model.startsWith("direct:groq/")) {
+      const apiKey = process.env.GROQ_API_KEY?.trim();
+      if (!apiKey) return c.json({ error: "Groq API key (GROQ_API_KEY) is not configured.", needsKey: true }, 400);
+      const r = await transcribeMultipart("https://api.groq.com/openai/v1/audio/transcriptions", model.slice("direct:groq/".length), apiKey);
+      if (!r.ok) return c.json({ error: r.error }, r.status >= 400 && r.status < 600 ? (r.status as 400) : 502);
+      return c.json({ text: r.text });
+    }
+
+    if (model.startsWith("direct:openai/")) {
+      const apiKey = process.env.OPENAI_API_KEY?.trim();
+      if (!apiKey) return c.json({ error: "OpenAI API key (OPENAI_API_KEY) is not configured.", needsKey: true }, 400);
+      const r = await transcribeMultipart("https://api.openai.com/v1/audio/transcriptions", model.slice("direct:openai/".length), apiKey);
+      if (!r.ok) return c.json({ error: r.error }, r.status >= 400 && r.status < 600 ? (r.status as 400) : 502);
+      return c.json({ text: r.text });
+    }
+
+    if (model.startsWith("direct:gemini/")) {
+      const apiKey = process.env.GEMINI_API_KEY?.trim();
+      if (!apiKey) return c.json({ error: "Gemini API key (GEMINI_API_KEY) is not configured.", needsKey: true }, 400);
+      const gModel = encodeURIComponent(model.slice("direct:gemini/".length));
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${gModel}:generateContent`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+        body: JSON.stringify({
+          contents: [
+            {
+              parts: [
+                { text: "Transcribe this audio verbatim. Return only the spoken words with punctuation and nothing else." },
+                { inline_data: { mime_type: `audio/${format}`, data } },
+              ],
+            },
+          ],
+        }),
+        signal: AbortSignal.timeout(60_000),
+      });
+      const rawText = await res.text();
+      let parsed: { candidates?: { content?: { parts?: { text?: string }[] } }[]; error?: { message?: string } } | null = null;
+      try {
+        parsed = JSON.parse(rawText);
+      } catch {
+        parsed = null;
+      }
+      if (!res.ok) {
+        return c.json({ error: parsed?.error?.message || rawText.slice(0, 200) || `Gemini error (${res.status})` }, res.status >= 400 && res.status < 600 ? (res.status as 400) : 502);
+      }
+      const text = (parsed?.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? "").join("").trim();
+      return c.json({ text });
     }
 
     const key = process.env.OPENROUTER_API_KEY?.trim();
     if (!key) {
+      if (hasVoxtype()) {
+        try {
+          return c.json({ text: await transcribeLocalVoxtype(), model: "local/voxtype" });
+        } catch {}
+      }
       return c.json({ error: "OpenRouter API key is not configured.", needsKey: true }, 400);
     }
 
@@ -420,6 +546,11 @@ export function agentRoutes(app: Hono, etude: Etude) {
       parsed = null;
     }
     if (!res.ok) {
+      if (res.status === 402 && hasVoxtype()) {
+        try {
+          return c.json({ text: await transcribeLocalVoxtype(), model: "local/voxtype" });
+        } catch {}
+      }
       const msg =
         typeof parsed?.error === "string"
           ? parsed.error

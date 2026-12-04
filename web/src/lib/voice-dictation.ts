@@ -9,12 +9,22 @@ export interface SttModel {
   name: string;
 }
 
+export interface SttKeys {
+  openrouter: boolean;
+  openai: boolean;
+  groq: boolean;
+  gemini: boolean;
+}
+
 export interface SttCatalog {
   hasKey: boolean;
+  keys?: SttKeys;
   models: SttModel[];
 }
 
 const STORAGE_KEY = "etude.stt.model";
+const LOCAL_URL_KEY = "etude.stt.localUrl";
+const LOCAL_MODEL_KEY = "etude.stt.localModel";
 
 export const RECOMMENDED_STT_IDS = [
   "elevenlabs/scribe-v2",
@@ -56,6 +66,39 @@ export function saveSttModel(id: string | null) {
 }
 
 export const isLocalSttModel = (id: string | null | undefined) => !!id && id.startsWith("local/");
+export const isDirectSttModel = (id: string | null | undefined) => !!id && id.startsWith("direct:");
+
+export function getSavedLocalSttUrl(): string {
+  try {
+    return localStorage.getItem(LOCAL_URL_KEY)?.trim() || "http://127.0.0.1:8000/v1/audio/transcriptions";
+  } catch {
+    return "http://127.0.0.1:8000/v1/audio/transcriptions";
+  }
+}
+
+export function saveLocalSttUrl(url: string) {
+  try {
+    const v = url.trim();
+    if (v) localStorage.setItem(LOCAL_URL_KEY, v);
+    else localStorage.removeItem(LOCAL_URL_KEY);
+  } catch {}
+}
+
+export function getSavedLocalSttModel(): string {
+  try {
+    return localStorage.getItem(LOCAL_MODEL_KEY)?.trim() || "whisper-1";
+  } catch {
+    return "whisper-1";
+  }
+}
+
+export function saveLocalSttModel(model: string) {
+  try {
+    const v = model.trim();
+    if (v) localStorage.setItem(LOCAL_MODEL_KEY, v);
+    else localStorage.removeItem(LOCAL_MODEL_KEY);
+  } catch {}
+}
 
 export function sortSttModels(models: SttModel[]): SttModel[] {
   const rank = new Map(RECOMMENDED_STT_IDS.map((id, idx) => [id, idx]));
@@ -74,9 +117,10 @@ export async function fetchSttCatalog(): Promise<SttCatalog> {
   try {
     const res = await etudeFetch("/api/agent/stt/models");
     if (res.ok) {
-      const data = (await res.json()) as { hasKey?: boolean; models?: SttModel[] };
+      const data = (await res.json()) as { hasKey?: boolean; keys?: SttKeys; models?: SttModel[] };
       return {
         hasKey: !!data.hasKey,
+        keys: data.keys,
         models: sortSttModels(Array.isArray(data.models) && data.models.length ? data.models : FALLBACK_MODELS),
       };
     }
@@ -110,10 +154,14 @@ export async function fetchSttCatalog(): Promise<SttCatalog> {
 }
 
 export async function transcribeAudio(opts: { data: string; format: string; model: string }): Promise<string> {
+  const payload =
+    opts.model === "local/custom"
+      ? { ...opts, localUrl: getSavedLocalSttUrl(), localModel: getSavedLocalSttModel() }
+      : opts;
   const res = await etudeFetch("/api/agent/stt/transcribe", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(opts),
+    body: JSON.stringify(payload),
   });
   const text = await res.text();
   let json: { text?: string; error?: string; needsKey?: boolean } | null = null;

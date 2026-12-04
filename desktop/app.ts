@@ -409,8 +409,10 @@ function allowPermissionRequest(permission: string, done: (grant: boolean) => vo
 
 function allowPermissionCheck(permission: string, mediaType?: string): boolean {
   if (permission === "media") {
-    if (mediaType && mediaType !== "audio") return false;
-    return !isMac || systemPreferences.getMediaAccessStatus("microphone") === "granted";
+    if (mediaType === "video") return false;
+    if (!isMac) return true;
+    const status = systemPreferences.getMediaAccessStatus("microphone");
+    return status !== "denied" && status !== "restricted";
   }
   return PERMISSIONS.has(permission);
 }

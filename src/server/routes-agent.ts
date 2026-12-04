@@ -361,4 +361,116 @@ export function agentRoutes(app: Hono, etude: Etude) {
     }
     return c.json({ text: typeof parsed?.text === "string" ? parsed.text.trim() : "" });
   });
+
+  // Text-to-speech ("Read aloud") via OpenRouter (/api/v1/audio/speech).
+  const FALLBACK_TTS_MODELS: { id: string; name: string; voices: string[] }[] = [
+    { id: "elevenlabs/eleven-v4-turbo", name: "ElevenLabs: Eleven v4 Turbo", voices: ["george", "sarah", "adam", "alice", "bella", "charlie", "liam", "lily"] },
+    { id: "elevenlabs/eleven-v4", name: "ElevenLabs: Eleven v4", voices: ["george", "sarah", "adam", "alice", "bella", "charlie", "liam", "lily"] },
+    { id: "google/gemini-3.8-flash-tts", name: "Google: Gemini 3.8 Flash TTS", voices: ["Zephyr", "Puck", "Charon", "Kore", "Fenrir", "Aoede"] },
+    { id: "x-ai/grok-voice-tts-1.0", name: "Grok Voice TTS 1.0", voices: ["eve", "ara", "rex", "sal", "leo"] },
+    { id: "minimax/speech-2.8-turbo", name: "MiniMax: Speech 2.8 Turbo", voices: ["English_expressive_narrator", "English_radiant_girl", "English_magnetic_voiced_man"] },
+    { id: "mistralai/voxtral-mini-tts-3-0", name: "Mistral: Voxtral TTS 3", voices: ["en_paul_neutral", "en_paul_happy"] },
+    { id: "hexgrad/kokoro-82m", name: "Kokoro 82M", voices: ["af_heart", "af_bella", "af_alloy", "am_adam"] },
+  ];
+  let ttsCache: { at: number; models: { id: string; name: string; voices: string[] }[] } | null = null;
+
+  app.get("/api/agent/tts/models", async (c) => {
+    const hasKey = !!process.env.OPENROUTER_API_KEY?.trim();
+    const now = Date.now();
+    if (!ttsCache || now - ttsCache.at > 10 * 60 * 1000) {
+      try {
+        const res = await fetch("https://openrouter.ai/api/v1/audio/speech/models", {
+          headers: { Accept: "application/json" },
+          signal: AbortSignal.timeout(8000),
+        });
+        if (res.ok) {
+          const json = (await res.json()) as {
+            data?: {
+              id?: string;
+              name?: string;
+              output_modalities?: { supported_parameters?: { voice?: { values?: unknown[] } } }[];
+            }[];
+          };
+          const raw = Array.isArray(json?.data) ? json.data : [];
+          const list = raw
+            .filter((m): m is NonNullable<typeof m> & { id: string } => typeof m?.id === "string" && m.id.length > 0)
+            .map((m) => {
+              const voices: string[] = [];
+              for (const om of m.output_modalities ?? []) {
+                const vals = om?.supported_parameters?.voice?.values;
+                if (Array.isArray(vals)) {
+                  for (const v of vals) if (typeof v === "string" && v && voices.length < 40) voices.push(v);
+                }
+              }
+              return {
+                id: m.id,
+                name: typeof m.name === "string" && m.name.trim() ? m.name.trim() : m.id,
+                voices,
+              };
+            });
+          if (list.length) ttsCache = { at: now, models: list };
+        }
+      } catch {
+        // Offline or timeout: fall back cleanly below.
+      }
+    }
+    return c.json({ hasKey, models: ttsCache?.models ?? FALLBACK_TTS_MODELS });
+  });
+
+  app.post("/api/agent/tts/speak", async (c) => {
+    const key = process.env.OPENROUTER_API_KEY?.trim();
+    if (!key) {
+      return c.json({ error: "OpenRouter API key is not configured.", needsKey: true }, 400);
+    }
+    const b = await body<{ text?: unknown; model?: unknown; voice?: unknown }>(c);
+    const rawInput = typeof b.text === "string" ? b.text.trim() : "";
+    if (!rawInput) throw new EtudeError("text is required", 400);
+    const input = rawInput.slice(0, 12_000);
+    const model = typeof b.model === "string" && b.model.trim() ? b.model.trim() : "elevenlabs/eleven-v4-turbo";
+    const voice = typeof b.voice === "string" && b.voice.trim() ? b.voice.trim() : undefined;
+
+    const payload: Record<string, unknown> = {
+      model,
+      input,
+      response_format: "mp3",
+    };
+    if (voice) payload.voice = voice;
+
+    const res = await fetch("https://openrouter.ai/api/v1/audio/speech", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${key}`,
+        "Content-Type": "application/json",
+        "HTTP-Referer": "https://etude.study",
+        "X-Title": "Etude",
+      },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(60_000),
+    });
+
+    if (!res.ok) {
+      const rawText = await res.text();
+      let parsed: { error?: { message?: string } | string } | null = null;
+      try {
+        parsed = JSON.parse(rawText);
+      } catch {
+        parsed = null;
+      }
+      const msg =
+        typeof parsed?.error === "string"
+          ? parsed.error
+          : parsed?.error?.message || rawText.slice(0, 200) || `OpenRouter TTS error (${res.status})`;
+      return c.json({ error: msg }, res.status >= 400 && res.status < 600 ? (res.status as 400) : 502);
+    }
+
+    const buf = await res.arrayBuffer();
+    const ct = res.headers.get("content-type") || "audio/mpeg";
+    return new Response(buf, {
+      status: 200,
+      headers: {
+        "Content-Type": ct,
+        "Cache-Control": "no-store",
+      },
+    });
+  });
 }

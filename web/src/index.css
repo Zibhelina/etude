@@ -460,8 +460,8 @@ kbd { font-family: var(--font-mono); font-size: 0.72rem; }
 .agent-empty-orb::before {
   content: "";
   position: absolute;
-  width: 128px;
-  height: 128px;
+  width: 164px;
+  height: 164px;
   border-radius: 999px;
   background: radial-gradient(circle, color-mix(in oklab, var(--primary) 22%, transparent) 0%, color-mix(in oklab, var(--primary) 6%, transparent) 46%, transparent 72%);
   pointer-events: none;
@@ -3292,10 +3292,10 @@ body.note-dragging .note-row:hover:not(.is-drop-into) { background: transparent;
   overflow: auto;
   overscroll-behavior: contain;
   transition:
-    left 360ms var(--et-liquid-spring),
-    top 360ms var(--et-liquid-spring),
-    width 360ms var(--et-liquid-spring),
-    height 360ms var(--et-liquid-spring);
+    left 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    top 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    width 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    height 280ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 body.note-split-resizing .notes-split.is-multi .note-pane-box,
 body.note-split-resizing .note-split-bar,
@@ -3331,10 +3331,10 @@ body.sb-dragging .note-split-bar { transition: none !important; }
   z-index: 8;
   touch-action: none;
   transition:
-    left 360ms var(--et-liquid-spring),
-    top 360ms var(--et-liquid-spring),
-    width 360ms var(--et-liquid-spring),
-    height 360ms var(--et-liquid-spring);
+    left 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    top 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    width 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    height 280ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .note-split-bar.is-row { width: 9px; margin-left: -4px; cursor: col-resize; }
 .note-split-bar.is-col { height: 9px; margin-top: -4px; cursor: row-resize; }
@@ -3364,13 +3364,13 @@ body.note-tab-dragging, body.note-tab-dragging * { cursor: grabbing !important; 
   opacity: 1;
   transform: scale(1);
   transition:
-    left 340ms var(--et-liquid-spring),
-    top 340ms var(--et-liquid-spring),
-    width 340ms var(--et-liquid-spring),
-    height 340ms var(--et-liquid-spring),
-    border-radius 300ms var(--et-liquid-spring),
-    opacity 180ms ease,
-    transform 300ms var(--et-liquid-spring);
+    left 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    top 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    width 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    height 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 160ms ease,
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .note-drop-zone.is-hidden {
   opacity: 0;
@@ -3388,11 +3388,11 @@ body.note-tab-dragging, body.note-tab-dragging * { cursor: grabbing !important; 
   opacity: 1;
   transform: scaleY(1);
   transition:
-    left 220ms var(--et-liquid-spring),
-    top 220ms var(--et-liquid-spring),
-    height 220ms var(--et-liquid-spring),
-    opacity 140ms ease,
-    transform 200ms var(--et-liquid-spring);
+    left 190ms cubic-bezier(0.22, 1, 0.36, 1),
+    top 190ms cubic-bezier(0.22, 1, 0.36, 1),
+    height 190ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 130ms ease,
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .note-drop-tabline.is-hidden {
   opacity: 0;

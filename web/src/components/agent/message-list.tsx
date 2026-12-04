@@ -2,8 +2,18 @@
 // folded work rows, tool groups/rows, navigation rows, confirmation/permission cards,
 // background tasks bar, empty state, attachment chips, and the model picker.
 import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Ban, Check, ChevronDown, ChevronRight, CornerDownRight, FileText, ImageIcon, Layers, ListChecks, Loader2, Package, RotateCcw, Sparkles, X } from "lucide-react";
+import { Ban, Check, ChevronDown, ChevronRight, Copy, CornerDownRight, FileText, ImageIcon, Layers, ListChecks, Loader2, Package, RotateCcw, Sparkles, Volume2, VolumeX, X } from "lucide-react";
+import { toast } from "sonner";
 import { PickerSearch, SmoothFold, ThoughtRow } from "@/components/agent-controls";
+import { ReadAloudDialog } from "@/components/voice-dictation-dialog";
+import {
+  DEVICE_TTS_ID,
+  getSavedTtsModel,
+  getSavedTtsVoice,
+  saveTtsModel,
+  saveTtsVoice,
+  synthesizeSpeech,
+} from "@/lib/voice-dictation";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useI18n } from "@/lib/i18n";
@@ -285,9 +295,9 @@ export const EmptyState = memo(function EmptyState({ today: todayProp }: { onPic
     <div className="mt-auto flex flex-col items-center pb-6 text-center">
       <div className="agent-empty-orb">
         {profile ? (
-          <AgentAvatar profile={profile} size={50} className="ring-1 ring-foreground/15" />
+          <AgentAvatar profile={profile} size={72} className="ring-1 ring-foreground/15" />
         ) : (
-          <Logo tile className="size-12 rounded-[14px] ring-1 ring-foreground/12" />
+          <Logo tile className="size-16 rounded-[18px] ring-1 ring-foreground/12" />
         )}
       </div>
       <p className="agent-empty-title mt-4 text-[25px] leading-[1.15] text-foreground phone:text-[22px]">
@@ -383,12 +393,46 @@ export const AttachmentChip = memo(function AttachmentChip({ a, conv, onRemove }
   );
 });
 
+const launchedOnce = new Set<string>();
+const TTS_CHANGED_EVENT = "etude:tts-changed";
+let stopActiveSpeech: (() => void) | null = null;
+
+function useOneShotLaunch(enabled: boolean, key: string): [boolean, () => void] {
+  const [anim, setAnim] = useState(() => enabled && !launchedOnce.has(key));
+  useEffect(() => {
+    if (!anim) return;
+    const t = window.setTimeout(() => {
+      launchedOnce.add(key);
+      setAnim(false);
+    }, 480);
+    return () => window.clearTimeout(t);
+  }, [anim, key]);
+  const done = useCallback(() => {
+    launchedOnce.add(key);
+    setAnim(false);
+  }, [key]);
+  return [anim, done];
+}
+
+function assistantPlainText(c: AssistantContent): string {
+  return c.items
+    .filter((i) => i.type === "text")
+    .map((i) => i.text)
+    .join("\n\n")
+    .trim();
+}
+
 function UserMessageView({ m, conv, launch }: { m: Message; conv: string; launch?: boolean }) {
   const bubble = useContext(BubbleContext);
   const you = useContext(YouContext) || bubble;
   const c = m.content as UserContent;
+  const [anim, finishAnim] = useOneShotLaunch(!!launch, `u:${m.id}`);
   return (
-    <div className={cn(launch && "agent-user-launch", "flex flex-col items-end gap-1.5")} data-agent-user>
+    <div
+      className={cn(anim && "agent-user-launch", "flex flex-col items-end gap-1.5")}
+      onAnimationEnd={anim ? finishAnim : undefined}
+      data-agent-user
+    >
       {c.attachments?.length > 0 && (
         <div className="flex flex-wrap justify-end gap-1.5">
           {c.attachments.map((a) => (
@@ -401,6 +445,238 @@ function UserMessageView({ m, conv, launch }: { m: Message; conv: string; launch
   );
 }
 
+function SteerBubble({ b, conv, live, you }: { b: Extract<Block, { kind: "steer" }>; conv: string; live: boolean; you: boolean }) {
+  const [anim, finishAnim] = useOneShotLaunch(live, `s:${b.key}`);
+  return (
+    <div
+      className={cn(anim && "agent-user-launch", "flex max-w-full flex-col items-end gap-1.5 self-end")}
+      onAnimationEnd={anim ? finishAnim : undefined}
+    >
+      {b.attachments?.length ? (
+        <div data-agent-steer-files className="flex flex-wrap justify-end gap-1.5">
+          {b.attachments.map((a) => (
+            <AttachmentChip key={a.id} a={a} conv={conv || undefined} />
+          ))}
+        </div>
+      ) : null}
+      {b.text && (
+        <div data-agent-steer className={cn("max-w-[85%] rounded-[20px] px-3.5 py-2 text-sm leading-normal whitespace-pre-wrap [overflow-wrap:anywhere]", you ? "mchat-you rounded-[20px] px-[14px] py-[9px] text-[14.5px] leading-[1.42]" : "bg-[var(--et-user-bg)] text-[var(--et-user-ink)]")}>
+          {b.text}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ReplyActionsRow({
+  m,
+  c,
+  plain,
+  bubble,
+  last,
+  undo,
+  undoLabel,
+  onUndo,
+}: {
+  m: Message;
+  c: AssistantContent;
+  plain: string;
+  bubble: boolean;
+  last?: boolean;
+  undo: boolean;
+  undoLabel: string;
+  onUndo?(m: Message): void;
+}) {
+  const { t } = useI18n();
+  const [copied, setCopied] = useState(false);
+  const [speakState, setSpeakState] = useState<"idle" | "loading" | "playing">("idle");
+  const [ttsModel, setTtsModel] = useState<string | null>(() => getSavedTtsModel());
+  const [ttsVoice, setTtsVoice] = useState<string | null>(() => getSavedTtsVoice());
+  const [ttsOpen, setTtsOpen] = useState(false);
+  const [speakOnSave, setSpeakOnSave] = useState(false);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioUrlRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const sync = () => {
+      setTtsModel(getSavedTtsModel());
+      setTtsVoice(getSavedTtsVoice());
+    };
+    window.addEventListener(TTS_CHANGED_EVENT, sync);
+    return () => window.removeEventListener(TTS_CHANGED_EVENT, sync);
+  }, []);
+
+  const stopAudio = useCallback(() => {
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.src = "";
+      audioRef.current = null;
+    }
+    if (audioUrlRef.current) {
+      URL.revokeObjectURL(audioUrlRef.current);
+      audioUrlRef.current = null;
+    }
+    if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
+    setSpeakState("idle");
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (stopActiveSpeech === stopAudio) stopActiveSpeech = null;
+      stopAudio();
+    };
+  }, [stopAudio]);
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(plain);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1600);
+    } catch {
+      toast.error("Couldn't copy response");
+    }
+  };
+
+  const speakWith = useCallback(
+    async (model: string, voice: string | null) => {
+      if (stopActiveSpeech && stopActiveSpeech !== stopAudio) stopActiveSpeech();
+      stopAudio();
+      stopActiveSpeech = stopAudio;
+      if (model === DEVICE_TTS_ID) {
+        if (typeof speechSynthesis === "undefined") {
+          toast("Device speech isn't available here");
+          return;
+        }
+        const u = new SpeechSynthesisUtterance(plain);
+        u.onend = () => setSpeakState("idle");
+        u.onerror = () => setSpeakState("idle");
+        setSpeakState("playing");
+        speechSynthesis.speak(u);
+        return;
+      }
+      setSpeakState("loading");
+      try {
+        const blob = await synthesizeSpeech({ text: plain, model, voice });
+        const url = URL.createObjectURL(blob);
+        audioUrlRef.current = url;
+        const audio = new Audio(url);
+        audioRef.current = audio;
+        audio.onended = () => stopAudio();
+        audio.onerror = () => {
+          stopAudio();
+          toast.error("Couldn't play audio");
+        };
+        setSpeakState("playing");
+        await audio.play();
+      } catch (e) {
+        stopAudio();
+        const err = e as Error & { needsKey?: boolean };
+        if (err.needsKey) {
+          toast.error("Add your OpenRouter API key for AI voices");
+          setSpeakOnSave(true);
+          setTtsOpen(true);
+        } else {
+          toast.error("Read aloud failed", { description: err.message });
+        }
+      }
+    },
+    [plain, stopAudio],
+  );
+
+  const toggleSpeak = () => {
+    if (speakState !== "idle") {
+      stopAudio();
+      return;
+    }
+    const model = getSavedTtsModel();
+    const voice = getSavedTtsVoice();
+    if (!model) {
+      setSpeakOnSave(true);
+      setTtsOpen(true);
+      return;
+    }
+    void speakWith(model, voice);
+  };
+
+  const keepVisible = last || speakState !== "idle" || copied;
+
+  return (
+    <>
+      <div
+        className={cn(
+          "-ml-1.5 flex min-h-7 min-w-0 flex-wrap items-center gap-0.5 text-xs text-muted-foreground transition-opacity",
+          bubble && "mchat-b ml-0 w-fit max-w-[88%] self-start px-1 py-0.5",
+          !keepVisible && "opacity-0 group-focus-within/reply:opacity-100 group-hover/reply:opacity-100 pointer-coarse:opacity-100",
+        )}
+      >
+        {plain && (
+          <button
+            type="button"
+            onClick={() => void handleCopy()}
+            title={copied ? "Copied" : "Copy response"}
+            aria-label={copied ? "Copied" : "Copy response"}
+            data-agent-copy
+            className="grid size-7 shrink-0 place-items-center rounded-md transition-colors outline-ring hover:bg-accent/70 hover:text-foreground focus-visible:outline-2"
+          >
+            {copied ? <Check className="size-3.5 text-primary" strokeWidth={2.2} /> : <Copy className="size-3.5" strokeWidth={1.85} />}
+          </button>
+        )}
+        {plain && (
+          <button
+            type="button"
+            onClick={toggleSpeak}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              setSpeakOnSave(false);
+              setTtsOpen(true);
+            }}
+            title={speakState !== "idle" ? "Stop reading aloud" : "Read aloud (right-click for voice settings)"}
+            aria-label={speakState !== "idle" ? "Stop reading aloud" : "Read aloud"}
+            data-agent-speak
+            className={cn(
+              "grid size-7 shrink-0 place-items-center rounded-md transition-colors outline-ring hover:bg-accent/70 hover:text-foreground focus-visible:outline-2",
+              speakState !== "idle" && "text-primary hover:text-primary",
+            )}
+          >
+            {speakState === "loading" ? (
+              <Loader2 className="size-3.5 animate-spin" strokeWidth={2} />
+            ) : speakState === "playing" ? (
+              <VolumeX className="size-[15px]" strokeWidth={1.9} />
+            ) : (
+              <Volume2 className="size-[15px]" strokeWidth={1.85} />
+            )}
+          </button>
+        )}
+        {undo ? (
+          <button type="button" onClick={() => onUndo?.(m)} title={undoLabel} className="ml-0.5 flex h-7 max-w-full min-w-0 items-center gap-1.5 rounded-md px-1.5 transition-colors outline-ring hover:bg-accent/70 hover:text-foreground focus-visible:outline-2">
+            <RotateCcw className="size-3 shrink-0" />
+            <span className="truncate">{undoLabel}</span>
+          </button>
+        ) : c.changed && m.undone ? (
+          <span className="px-1.5">{c.changes?.length ? t("agent.undo.undoneWithList", { list: c.changes.join(", ") }) : t("agent.undo.undone")}</span>
+        ) : null}
+      </div>
+      {ttsOpen && (
+        <ReadAloudDialog
+          open={ttsOpen}
+          selectedModel={ttsModel}
+          selectedVoice={ttsVoice}
+          speakOnPick={speakOnSave}
+          onSave={(model, voice) => {
+            saveTtsModel(model);
+            saveTtsVoice(voice);
+            setTtsModel(model);
+            setTtsVoice(voice);
+            window.dispatchEvent(new Event(TTS_CHANGED_EVENT));
+            if (speakOnSave) void speakWith(model, voice);
+          }}
+          onClose={() => setTtsOpen(false)}
+        />
+      )}
+    </>
+  );
+}
+
 function AssistantMessageView({ m, conv, last, onUndo }: { m: Message; conv: string; last?: boolean; onUndo?(m: Message): void }) {
   const { t } = useI18n();
   const bubble = useContext(BubbleContext);
@@ -408,31 +684,17 @@ function AssistantMessageView({ m, conv, last, onUndo }: { m: Message; conv: str
   const host = useContext(RichContext);
   const mine = useMemo(() => ({ ...host, conv, message: m.id }), [host, conv, m.id]);
   const cites = useMemo(() => citations(c.items.flatMap((i) => (i.type === "text" ? [i.text] : []))), [c.items]);
+  const plain = useMemo(() => assistantPlainText(c), [c]);
   const undoLabel = c.changes?.length ? t("agent.undo.summary", { summary: undoSummary(c.changes) }) : t("agent.undo.theseChanges");
-  const undo = c.changed && !m.undone && m.canUndo;
+  const undo = Boolean(c.changed && !m.undone && m.canUndo);
+  const showActions = Boolean(plain || undo || (c.changed && m.undone));
   return (
     <RichContext.Provider value={mine}>
     <div className={cn("group/reply flex flex-col", bubble ? "gap-2.5" : "gap-1.5")} data-agent-reply>
       <Said
-        below={(undo || (c.changed && m.undone)) && (
-        <div
-          className={cn(
-            "-ml-1.5 flex min-h-6 min-w-0 flex-wrap items-center gap-x-1 text-xs text-muted-foreground transition-opacity",
-            bubble && "mchat-b ml-0 w-fit max-w-[88%] self-start px-1 py-0.5",
-            // Hover-only on desktop, except the last reply's undo stays visible; always shown on touch.
-            !last && "opacity-0 group-focus-within/reply:opacity-100 group-hover/reply:opacity-100 pointer-coarse:opacity-100",
-          )}
-        >
-          {undo ? (
-            <button type="button" onClick={() => onUndo?.(m)} title={undoLabel} className="flex h-6 max-w-full min-w-0 items-center gap-1.5 rounded-md px-1.5 transition-colors outline-ring hover:bg-accent/70 hover:text-foreground focus-visible:outline-2">
-              <RotateCcw className="size-3 shrink-0" />
-              <span className="truncate">{undoLabel}</span>
-            </button>
-          ) : c.changed && m.undone ? (
-            <span className="px-1.5">{c.changes?.length ? t("agent.undo.undoneWithList", { list: c.changes.join(", ") }) : t("agent.undo.undone")}</span>
-          ) : null}
-        </div>
-      )}
+        below={showActions && (
+          <ReplyActionsRow m={m} c={c} plain={plain} bubble={bubble} last={last} undo={undo} undoLabel={undoLabel} onUndo={onUndo} />
+        )}
       >
         <Items items={c.items} />
         <SourceList items={cites} />
@@ -528,20 +790,7 @@ export const Items = memo(function Items({ items, onAnswer, live = false }: { it
           )
         ) : b.kind === "steer" ? (
           // What the user sent mid-reply, where it landed: their own balloon, on their side.
-          <div key={b.key} className={cn(live && "agent-user-launch", "flex max-w-full flex-col items-end gap-1.5 self-end")}>
-            {b.attachments?.length ? (
-              <div data-agent-steer-files className="flex flex-wrap justify-end gap-1.5">
-                {b.attachments.map((a) => (
-                  <AttachmentChip key={a.id} a={a} conv={rich.conv || undefined} />
-                ))}
-              </div>
-            ) : null}
-            {b.text && (
-              <div data-agent-steer className={cn("max-w-[85%] rounded-[20px] px-3.5 py-2 text-sm leading-normal whitespace-pre-wrap [overflow-wrap:anywhere]", you ? "mchat-you rounded-[20px] px-[14px] py-[9px] text-[14.5px] leading-[1.42]" : "bg-[var(--et-user-bg)] text-[var(--et-user-ink)]")}>
-                {b.text}
-              </div>
-            )}
-          </div>
+          <SteerBubble key={b.key} b={b} conv={rich.conv} live={live} you={you} />
         ) : b.kind === "ui" ? (
           bubble ? (
             <div key={b.key} data-mbub className="mchat-b max-w-[88%] self-start px-3 py-1">
@@ -738,7 +987,7 @@ export function ConfirmCard({ item, onAnswer }: { item: ToolItem; onAnswer(item:
   const affected = previewList(item.preview);
   const bubble = useContext(BubbleContext);
   return (
-    <div className={cn("agent-rise p-4", !bubble && "rounded-[20px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)]")} role="alertdialog" aria-label={t("agent.confirm.ariaLabel")} aria-describedby={`cf-${item.id}`}>
+    <div className={cn("p-4", !bubble && "rounded-[20px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)]")} role="alertdialog" aria-label={t("agent.confirm.ariaLabel")} aria-describedby={`cf-${item.id}`}>
       <p id={`cf-${item.id}`} className="text-sm leading-snug text-pretty text-foreground">
         {emphasize(summary.replace(/(\d) /g, "$1\u00a0").replace(/, (\d)/g, ",\u00a0$1"), item.target)}
       </p>
@@ -787,7 +1036,7 @@ export function PermissionCard({ item, onAnswer }: { item: ToolItem; onAnswer(it
   const options = item.options ?? [];
   const pick = (o: { id: string; kind: string }) => (setSent(true), onAnswer(item, o.kind.startsWith("allow"), o.id));
   return (
-    <div className={cn("agent-rise p-4", !bubble && "rounded-[20px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)]")} role="alertdialog" aria-label={t("agent.permission.cardAria")} aria-describedby={`pm-${item.id}`} data-agent-permission>
+    <div className={cn("p-4", !bubble && "rounded-[20px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)]")} role="alertdialog" aria-label={t("agent.permission.cardAria")} aria-describedby={`pm-${item.id}`} data-agent-permission>
       <p id={`pm-${item.id}`} className="text-sm leading-snug text-pretty text-foreground">
         {emphasize(item.summary ?? t("agent.permission.runFallback", { label: item.label }), item.target)}
       </p>

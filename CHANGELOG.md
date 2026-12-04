@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.5.4
+
+- **Copy & Read aloud on desktop:** added monochrome **Copy response** and **Read aloud** (OpenRouter TTS via `/api/agent/tts/models` & `/api/agent/tts/speak`, plus built-in device voice and a Liquid Glass voice/model setup dialog on right-click or first use) under every assistant reply.
+- **Ask & tab polish:** made the user message launch animation one-shot so switching tabs never replays it; enlarged the empty-state agent avatar (`72px`); switched split-pane drop-zone previews to a smooth critically-damped curve (`cubic-bezier(0.22, 1, 0.36, 1)`) with zero rebound overshoot.
+
 ## 3.5.3
 
 - **Desktop microphone permission:** allow audio-only microphone access for Etude's own top frame in Electron (requesting native macOS microphone permission via `systemPreferences.askForMediaAccess`), and add `com.apple.security.device.audio-input` and `NSMicrophoneUsageDescription` to the macOS bundle so voice dictation works inside the desktop app.

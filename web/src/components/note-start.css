@@ -9,12 +9,12 @@
 .ns-hero { margin: 0 0 26px; text-align: center; }
 .ns-title { margin: 0; font-family: var(--font-sans); font-size: 3.4rem; line-height: 1.04; font-weight: 660; letter-spacing: -0.035em; color: var(--foreground); }
 .ns-date { margin: 12px 0 0; font-size: 14px; color: var(--muted-foreground); }
-.ns-search, .ns-results { max-width: 600px; margin-inline: auto; }
+.ns-search, .ns-results { max-width: 760px; margin-inline: auto; }
 @container (max-width: 520px) { .ns-title { font-size: 2.5rem; } }
-.ns-search { display: flex; align-items: center; gap: 12px; height: 54px; padding: 0 20px; border-radius: 9999px; background: var(--et-glass-bg-strong); border: 1px solid var(--et-glass-border); box-shadow: var(--et-glass-shadow); backdrop-filter: blur(16px) saturate(145%); -webkit-backdrop-filter: blur(16px) saturate(145%); transition: border-color 0.16s, box-shadow 0.16s; cursor: text; }
-.dark .ns-search { box-shadow: var(--et-glass-shadow); }
-.ns-search.is-typed:focus-within { border-color: color-mix(in oklab, var(--primary) 60%, var(--et-glass-border)); box-shadow: 0 0 0 4px color-mix(in oklab, var(--primary) 16%, transparent), var(--et-glass-shadow); }
-.dark .ns-search.is-typed:focus-within { box-shadow: 0 0 0 4px color-mix(in oklab, var(--primary) 16%, transparent), var(--et-glass-shadow); }
+.ns-search { display: flex; align-items: center; gap: 12px; height: 54px; padding: 0 20px; border-radius: 9999px; background: var(--et-tile-bg); border: 1px solid var(--et-tile-border); box-shadow: none; transition: border-color 0.16s, box-shadow 0.16s; cursor: text; }
+.dark .ns-search { box-shadow: none; }
+.ns-search.is-typed:focus-within { border-color: color-mix(in oklab, var(--primary) 60%, var(--et-tile-border)); box-shadow: 0 0 0 4px color-mix(in oklab, var(--primary) 16%, transparent); }
+.dark .ns-search.is-typed:focus-within { box-shadow: 0 0 0 4px color-mix(in oklab, var(--primary) 16%, transparent); }
 .ns-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: 400 17px/1.3 var(--font-sans); color: var(--foreground); }
 .ns-search input::placeholder { color: color-mix(in oklab, var(--muted-foreground) 75%, transparent); }
 .ns-search:focus-within .ns-search-kb { display: none; }
@@ -38,7 +38,7 @@
 .ns-hit { background: transparent; color: var(--primary); font-weight: 650; }
 
 /* the six things you can make */
-.ns-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: 780px; margin: 14px auto 0; }
+.ns-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: 760px; margin: 14px auto 0; }
 .ns-act { display: flex; min-width: 0; align-items: center; gap: 7px; height: 34px; padding: 0 13px; border-radius: 9999px; border: 1px solid transparent; background: transparent; font: 540 13px var(--font-sans); color: var(--muted-foreground); cursor: pointer; transition: background 0.14s, border-color 0.14s, color 0.14s, transform 0.18s var(--et-spring); }
 .ns-act:hover { background: var(--et-tile-bg); border-color: var(--et-tile-border); color: var(--foreground); }
 .ns-act:active { transform: scale(0.96); }

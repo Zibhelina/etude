@@ -277,4 +277,88 @@ export function agentRoutes(app: Hono, etude: Etude) {
     const b = await body(c);
     return c.json(agent.undo(c.req.param("id"), b.messageId ? Number(b.messageId) : undefined));
   });
+
+  // Speech-to-text dictation via OpenRouter (/api/v1/audio/transcriptions).
+  const FALLBACK_STT_MODELS = [
+    { id: "elevenlabs/scribe-v2", name: "ElevenLabs: Scribe v2" },
+    { id: "google/gemini-3.5-transcribe", name: "Google: Gemini 3.5 Transcribe" },
+    { id: "mistralai/voxtral-small-transcribe-3-0", name: "Mistral: Voxtral Small Transcribe 3" },
+    { id: "mistralai/voxtral-mini-transcribe-3-0", name: "Mistral: Voxtral Mini Transcribe 3" },
+    { id: "x-ai/grok-stt-2.0", name: "Grok STT 2.0" },
+    { id: "openai/gpt-4o-transcribe", name: "OpenAI: GPT-4o Transcribe" },
+    { id: "openai/gpt-4o-mini-transcribe", name: "OpenAI: GPT-4o Mini Transcribe" },
+    { id: "openai/whisper-large-v3", name: "OpenAI: Whisper Large v3" },
+    { id: "assemblyai/universal-3-6-pro", name: "AssemblyAI: Universal-3.6 Pro" },
+  ];
+  let sttCache: { at: number; models: { id: string; name: string }[] } | null = null;
+
+  app.get("/api/agent/stt/models", async (c) => {
+    const hasKey = !!process.env.OPENROUTER_API_KEY?.trim();
+    const now = Date.now();
+    if (!sttCache || now - sttCache.at > 10 * 60 * 1000) {
+      try {
+        const res = await fetch("https://openrouter.ai/api/v1/audio/transcriptions/models", {
+          headers: { Accept: "application/json" },
+          signal: AbortSignal.timeout(8000),
+        });
+        if (res.ok) {
+          const json = (await res.json()) as { data?: { id?: string; name?: string }[] } | { id?: string; name?: string }[];
+          const raw = Array.isArray(json) ? json : Array.isArray(json?.data) ? json.data : [];
+          const list = raw
+            .filter((m): m is { id: string; name?: string } => typeof m?.id === "string" && m.id.length > 0)
+            .map((m) => ({ id: m.id, name: typeof m.name === "string" && m.name.trim() ? m.name.trim() : m.id }));
+          if (list.length) sttCache = { at: now, models: list };
+        }
+      } catch {
+        // Offline or timeout: fall back cleanly below.
+      }
+    }
+    return c.json({ hasKey, models: sttCache?.models ?? FALLBACK_STT_MODELS });
+  });
+
+  app.post("/api/agent/stt/transcribe", async (c) => {
+    const key = process.env.OPENROUTER_API_KEY?.trim();
+    if (!key) {
+      return c.json({ error: "OpenRouter API key is not configured.", needsKey: true }, 400);
+    }
+    const b = await body<{ data?: unknown; format?: unknown; model?: unknown }>(c);
+    const data = typeof b.data === "string" ? b.data.trim() : "";
+    const model = typeof b.model === "string" && b.model.trim() ? b.model.trim() : "elevenlabs/scribe-v2";
+    const fmtRaw = typeof b.format === "string" ? b.format.toLowerCase().trim() : "wav";
+    const allowedFormats = new Set(["wav", "mp3", "m4a", "webm", "ogg", "aac", "flac"]);
+    const format = allowedFormats.has(fmtRaw) ? fmtRaw : "wav";
+    if (!data) throw new EtudeError("audio data is required", 400);
+    if (data.length > 24 * 1024 * 1024) throw new EtudeError("audio clip is too large (max ~18 MB)", 413);
+
+    const res = await fetch("https://openrouter.ai/api/v1/audio/transcriptions", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${key}`,
+        "Content-Type": "application/json",
+        "HTTP-Referer": "https://etude.study",
+        "X-Title": "Etude",
+      },
+      body: JSON.stringify({
+        model,
+        input_audio: { data, format },
+      }),
+      signal: AbortSignal.timeout(60_000),
+    });
+
+    const rawText = await res.text();
+    let parsed: { text?: string; error?: { message?: string } | string } | null = null;
+    try {
+      parsed = JSON.parse(rawText);
+    } catch {
+      parsed = null;
+    }
+    if (!res.ok) {
+      const msg =
+        typeof parsed?.error === "string"
+          ? parsed.error
+          : parsed?.error?.message || rawText.slice(0, 200) || `OpenRouter error (${res.status})`;
+      return c.json({ error: msg }, res.status >= 400 && res.status < 600 ? (res.status as 400) : 502);
+    }
+    return c.json({ text: typeof parsed?.text === "string" ? parsed.text.trim() : "" });
+  });
 }

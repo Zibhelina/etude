@@ -2,6 +2,15 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ControlPicker, ContextRing, PermissionPicker, PILL, type SessionFacts } from "@/components/agent-controls";
+import { VoiceDictationDialog } from "@/components/voice-dictation-dialog";
+import {
+  getSavedSttModel,
+  RECOMMENDED_STT_IDS,
+  saveSttModel,
+  startVoiceRecording,
+  transcribeAudio,
+  type ActiveRecording,
+} from "@/lib/voice-dictation";
 import { localizedModelControl } from "@/lib/agent-control-labels";
 import { ArrowUp, ChevronLeft, ChevronsRight, CornerUpRight, Loader2, Mic, Plus, Square, X } from "lucide-react";
 import { toast } from "sonner";
@@ -551,12 +560,27 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
       }
       return;
     }
-    if (!curConv || profileBrainKindRef.current !== "external") return setPicks((p) => ({ ...p, [id]: value }));
+    if (!curConv || profileBrainKindRef.current !== "external" || liveRef.current) return setPicks((p) => ({ ...p, [id]: value }));
     const seq = ++controlsSeq.current;
+    setPicks((p) => ({ ...p, [id]: value }));
     try {
       const c = await agentApi.setControl(curConv.id, id, value, confirmed);
-      if (seq === controlsSeq.current) setOffered(c);
+      if (seq === controlsSeq.current) {
+        setOffered(c);
+        setPicks((p) => {
+          if (p[id] !== value) return p;
+          const next = { ...p };
+          delete next[id];
+          return next;
+        });
+      }
     } catch (e) {
+      setPicks((p) => {
+        if (p[id] !== value) return p;
+        const next = { ...p };
+        delete next[id];
+        return next;
+      });
       // The agent asks before a costly switch (a large context re-read at the new model's price): its words, and a yes.
       if ((e as { code?: string }).code === "confirm_pick" && !confirmed) {
         toast.warning((e as Error).message, { duration: 20_000, action: { label: t("agent.control.switchAnyway"), onClick: () => void pickControl(id, value, true) } });
@@ -565,6 +589,38 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
       toast.error((e as Error).message);
     }
   }, []);
+
+  // Flush effort/control picks queued while a reply was streaming once the turn finishes.
+  useEffect(() => {
+    if (live || !conv?.id || profile.brain.kind !== "external") return;
+    const entries = Object.entries(picksRef.current);
+    if (!entries.length) return;
+    const targetId = conv.id;
+    let cancelled = false;
+    void (async () => {
+      for (const [id, value] of entries) {
+        if (cancelled || liveRef.current || convRef.current?.id !== targetId) return;
+        const seq = ++controlsSeq.current;
+        try {
+          const c = await agentApi.setControl(targetId, id, value);
+          if (!cancelled && seq === controlsSeq.current) {
+            setOffered(c);
+            setPicks((p) => {
+              if (p[id] !== value) return p;
+              const next = { ...p };
+              delete next[id];
+              return next;
+            });
+          }
+        } catch (e) {
+          if (!cancelled) toast.error((e as Error).message);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [live, conv?.id, profile.brain.kind]);
   /** Asks again what can be picked: the providers' model lists, and an agent's choices (it restarts to read them). */
   const reloadModels = useCallback(async () => setModels(await agentApi.models(true)), []);
   const reloadControls = useCallback(async () => {
@@ -858,6 +914,8 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
       if (e.type === "done") ended = true;
       handle(e);
     };
+    const sentPicks = profile.brain.kind === "external" && Object.keys(picksRef.current).length ? { ...picksRef.current } : null;
+    if (sentPicks) setPicks({});
     try {
       await agentApi.send(
         id,
@@ -865,7 +923,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
           text: msg,
           attachments: done.map((a) => a.id),
           model: profile.brain.kind === "model" ? model : null,
-          ...(profile.brain.kind === "model" ? (picks.effort ? { effort: picks.effort } : {}) : Object.keys(picks).length ? { controls: picks } : {}),
+          ...(profile.brain.kind === "model" ? (picks.effort ? { effort: picks.effort } : {}) : sentPicks ? { controls: sentPicks } : {}),
           page: appPath() + location.search,
           view: currentView(),
         },
@@ -1649,17 +1707,25 @@ const ChatTab = memo(function ChatTab({ tab, active, ask, phone, docked = false,
   );
 });
 
+const EMPTY_VOICE_BARS = new Array<number>(36).fill(0);
+
 /** The message box: morphs smoothly between a passive stadium pill and an active 2-row box with who, model, effort, permissions, context ring and send. The side panel, a docked chat and Minimi's mini chat share it. */
 export function Composer({ chat, phone, compact = false, below = false, active = true, onDelete }: { chat: ReturnType<typeof useAgentChat>; phone: boolean; /** Narrow (the mini chat): the pills shrink to their icons when there are several. */ compact?: boolean; /** The options sit in a row under the box (the mini chat), with only the text and Send inside it. */ below?: boolean; /** Whether this chat tab is currently in front. */ active?: boolean; onDelete?(): void }) {
   const { t } = useI18n();
-  const { conv, models, model, profile, pickProfile, showModel, text, setText, atts, setAtts, busy, input, fileInput, pickModel, addFiles, send, stop, steer, canSteer, rename, notConfigured, messages, canSend, controls, pickControl, usage, reloadModels, reloadControls } = chat;
+  const { conv, models, model, profile, pickProfile, showModel, text, setText, atts, setAtts, busy, input, fileInput, pickModel, addFiles, send, stop, steer, canSteer, suggest, rename, notConfigured, messages, canSend, controls, pickControl, usage, reloadModels, reloadControls } = chat;
   const sendText = useReadableOn("--highlight");
   const fun = useFunMode();
   const composerRef = useRef<HTMLDivElement>(null);
   const [focused, setFocused] = useState(false);
   const [pinned, setPinned] = useState(false);
-  const [dictating, setDictating] = useState(false);
-  const recognitionRef = useRef<{ stop(): void; abort(): void } | null>(null);
+  const [sttModel, setSttModel] = useState<string | null>(() => getSavedSttModel());
+  const [voiceState, setVoiceState] = useState<"idle" | "recording" | "transcribing">("idle");
+  const [voiceAction, setVoiceAction] = useState<"stop" | "send">("stop");
+  const [voiceBars, setVoiceBars] = useState<number[]>(EMPTY_VOICE_BARS);
+  const [voiceDialogOpen, setVoiceDialogOpen] = useState(false);
+  const [voiceStartOnPick, setVoiceStartOnPick] = useState(false);
+  const activeRecRef = useRef<ActiveRecording | null>(null);
+  const lastBarTickRef = useRef(0);
   const [dragY, setDragY] = useState(0);
   const pinnedRef = useRef(false);
   pinnedRef.current = pinned;
@@ -1672,12 +1738,12 @@ export function Composer({ chat, phone, compact = false, below = false, active =
   const hasOpenOverlay = useCallback(
     () =>
       !!document.querySelector(
-        '[data-radix-popper-content-wrapper], [role="dialog"][data-state="open"], [data-slot="popover-content"][data-state="open"], [data-slot="dropdown-menu-content"][data-state="open"], [data-slot="context-menu-content"][data-state="open"], [data-slot="select-content"][data-state="open"]',
+        '[data-radix-popper-content-wrapper], [data-voice-dialog], [role="dialog"][data-state="open"], [data-slot="popover-content"][data-state="open"], [data-slot="dropdown-menu-content"][data-state="open"], [data-slot="context-menu-content"][data-state="open"], [data-slot="select-content"][data-state="open"]',
       ) || !!composerRef.current?.querySelector('[data-state="open"]'),
     [],
   );
 
-  const expanded = below || focused || pinned || text.length > 0 || atts.length > 0;
+  const expanded = voiceState === "idle" && (below || focused || pinned || text.length > 0 || atts.length > 0);
 
   // Switching chat tabs or opening another conversation keeps an empty composer in passive mode by default.
   useEffect(() => {
@@ -1703,62 +1769,124 @@ export function Composer({ chat, phone, compact = false, below = false, active =
     }
   }, [input]);
 
-  const stopDictation = useCallback(() => {
-    try {
-      recognitionRef.current?.stop();
-    } catch {}
-    recognitionRef.current = null;
-    setDictating(false);
+  const handleSelectSttModel = useCallback((id: string) => {
+    saveSttModel(id);
+    setSttModel(id);
   }, []);
 
-  useEffect(() => stopDictation, [stopDictation]);
+  const cancelDictation = useCallback(() => {
+    activeRecRef.current?.cancel();
+    activeRecRef.current = null;
+    setVoiceBars(EMPTY_VOICE_BARS);
+    setVoiceState("idle");
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      activeRecRef.current?.cancel();
+      activeRecRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (voiceState !== "recording") return;
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        cancelDictation();
+      }
+    };
+    window.addEventListener("keydown", onEsc);
+    return () => window.removeEventListener("keydown", onEsc);
+  }, [voiceState, cancelDictation]);
+
+  const startDictation = useCallback(async (modelOverride?: string) => {
+    const chosen = modelOverride || sttModel;
+    if (!chosen) {
+      setVoiceStartOnPick(true);
+      setVoiceDialogOpen(true);
+      return;
+    }
+    if (voiceState !== "idle") return;
+    try {
+      lastBarTickRef.current = 0;
+      setVoiceBars(EMPTY_VOICE_BARS);
+      const rec = await startVoiceRecording((lvl) => {
+        const now = performance.now();
+        if (now - lastBarTickRef.current < 58) return;
+        lastBarTickRef.current = now;
+        setVoiceBars((prev) => [...prev.slice(1), lvl]);
+      });
+      activeRecRef.current = rec;
+      setFocused(false);
+      input.current?.blur();
+      setVoiceState("recording");
+    } catch (e) {
+      toast.error("Couldn't start dictation", { description: (e as Error).message || "Microphone access was denied." });
+    }
+  }, [sttModel, voiceState, input]);
+
+  const finishDictation = useCallback(async (autoSend = false) => {
+    const rec = activeRecRef.current;
+    if (!rec) return;
+    activeRecRef.current = null;
+    setVoiceAction(autoSend ? "send" : "stop");
+    setVoiceState("transcribing");
+    try {
+      const payload = await rec.stop();
+      if (!payload) {
+        setVoiceState("idle");
+        setVoiceBars(EMPTY_VOICE_BARS);
+        toast("Didn't catch any audio");
+        return;
+      }
+      const chosen = sttModel || RECOMMENDED_STT_IDS[0];
+      const transcript = await transcribeAudio({ ...payload, model: chosen });
+      setVoiceState("idle");
+      setVoiceBars(EMPTY_VOICE_BARS);
+      if (transcript) {
+        const combined = textRef.current.trim() ? `${textRef.current.trimEnd()} ${transcript}` : transcript;
+        if (autoSend && !busy) {
+          if (!below) foldComposer();
+          suggest(combined);
+        } else {
+          setText(combined);
+          setFocused(true);
+          requestAnimationFrame(() => input.current?.focus());
+        }
+      } else {
+        toast("No speech detected");
+      }
+    } catch (e) {
+      setVoiceState("idle");
+      setVoiceBars(EMPTY_VOICE_BARS);
+      const err = e as Error & { needsKey?: boolean };
+      if (err.needsKey) {
+        toast.error("Add your OpenRouter API key to dictate");
+        setVoiceStartOnPick(true);
+        setVoiceDialogOpen(true);
+      } else {
+        toast.error("Transcription failed", { description: err.message });
+      }
+    }
+  }, [sttModel, setText, input, busy, below, foldComposer, suggest]);
 
   const toggleDictation = useCallback(() => {
-    if (dictating) {
-      stopDictation();
+    if (voiceState === "recording") {
+      void finishDictation(false);
       return;
     }
-    const w = window as unknown as { SpeechRecognition?: new () => any; webkitSpeechRecognition?: new () => any };
-    const SR = w.SpeechRecognition || w.webkitSpeechRecognition;
-    if (!SR) {
-      toast.info("Voice dictation isn't supported in this browser");
+    if (voiceState === "transcribing") return;
+    if (!sttModel) {
+      setVoiceStartOnPick(true);
+      setVoiceDialogOpen(true);
       return;
     }
-    try {
-      const rec = new SR();
-      rec.continuous = true;
-      rec.interimResults = false;
-      rec.onresult = (ev: any) => {
-        let heard = "";
-        for (let i = ev.resultIndex; i < ev.results.length; i++) {
-          if (ev.results[i].isFinal) heard += ev.results[i][0]?.transcript ?? "";
-        }
-        const chunk = heard.trim();
-        if (!chunk) return;
-        const prev = textRef.current;
-        setText(prev ? `${prev.trimEnd()} ${chunk}` : chunk);
-        setFocused(true);
-      };
-      rec.onerror = () => {
-        recognitionRef.current = null;
-        setDictating(false);
-      };
-      rec.onend = () => {
-        recognitionRef.current = null;
-        setDictating(false);
-      };
-      recognitionRef.current = rec;
-      setDictating(true);
-      rec.start();
-    } catch {
-      recognitionRef.current = null;
-      setDictating(false);
-      toast.error("Could not start microphone");
-    }
-  }, [dictating, stopDictation, setText]);
+    void startDictation(sttModel);
+  }, [voiceState, finishDictation, sttModel, startDictation]);
 
   const handlePrimarySubmit = useCallback(() => {
-    if (dictating) stopDictation();
+    if (voiceState === "recording") cancelDictation();
     if (canSteer) {
       if (!below) foldComposer();
       void steer();
@@ -1766,7 +1894,7 @@ export function Composer({ chat, phone, compact = false, below = false, active =
       if (!below) foldComposer();
       void send();
     }
-  }, [below, canSteer, canSend, dictating, stopDictation, foldComposer, steer, send]);
+  }, [below, canSteer, canSend, voiceState, cancelDictation, foldComposer, steer, send]);
 
   // Collapse back to passive pill when clicking outside the composer while no Radix popover/dialog is open.
   useEffect(() => {
@@ -1927,16 +2055,26 @@ export function Composer({ chat, phone, compact = false, below = false, active =
               <TooltipContent>{t("agent.composer.attachTip")}</TooltipContent>
             </Tooltip>
   );
-  const options = (
+  const leftOptions = (
     <>
             <AgentSwitcher current={profile} onPick={pickProfile} disabled={busy} avatar={false} compact={(phone || compact) && pillControls.length > 1} className={PILL} />
             {showModel && <ModelPicker models={models} value={model} onPick={pickModel} className={PILL} onReload={reloadModels} />}
             {pillControls.map((item) => (
-              <ControlPicker key={item.id} control={item.control} onPick={pillPickers.get(item.id)!} disabled={busy} onReload={item.category === "model" ? reloadControls : undefined} />
+              <ControlPicker key={item.id} control={item.control} onPick={pillPickers.get(item.id)!} disabled={busy && item.category !== "thought_level"} onReload={item.category === "model" ? reloadControls : undefined} />
             ))}
-            <div className="min-w-0 flex-1" />
+    </>
+  );
+  const rightMetaOptions = (
+    <>
             <PermissionPicker external={external ? profile.name : undefined} />
             <ContextRing usage={usage} facts={facts} extra={extraControls} onPick={pickControl} onRename={conv ? rename : undefined} onDelete={onDelete} onSettings={openAiSettings} busy={busy} />
+    </>
+  );
+  const options = (
+    <>
+            {leftOptions}
+            <div className="min-w-0 flex-1" />
+            {rightMetaOptions}
     </>
   );
   const micButton = (
@@ -1944,8 +2082,7 @@ export function Composer({ chat, phone, compact = false, below = false, active =
               <TooltipTrigger asChild>
                 <button
                   type="button"
-                  aria-label={dictating ? "Stop dictation" : "Voice input"}
-                  aria-pressed={dictating}
+                  aria-label="Voice dictation"
                   disabled={!!notConfigured}
                   data-passive-control
                   onMouseDown={(e) => e.preventDefault()}
@@ -1953,15 +2090,18 @@ export function Composer({ chat, phone, compact = false, below = false, active =
                     e.stopPropagation();
                     toggleDictation();
                   }}
-                  className={cn(
-                    "achat-ring grid size-8 shrink-0 place-items-center rounded-full outline-ring transition-colors focus-visible:outline-2 disabled:opacity-40 pointer-coarse:size-9",
-                    dictating ? "bg-destructive/15 text-destructive" : "text-muted-foreground hover:text-foreground",
-                  )}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setVoiceStartOnPick(false);
+                    setVoiceDialogOpen(true);
+                  }}
+                  className="achat-ring grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground outline-ring transition-colors hover:text-foreground focus-visible:outline-2 disabled:opacity-40 pointer-coarse:size-9"
                 >
-                  <Mic className={cn("size-[16.5px]", dictating && "animate-pulse")} strokeWidth={1.95} />
+                  <Mic className="size-[16.5px]" strokeWidth={1.95} />
                 </button>
               </TooltipTrigger>
-              <TooltipContent>{dictating ? "Stop dictation" : "Voice input"}</TooltipContent>
+              <TooltipContent>{sttModel ? "Dictate (right-click to change voice model)" : "Set up voice dictation"}</TooltipContent>
             </Tooltip>
   );
   // One persistent circular primary action button across Send / Stop / Steer and across passive <-> active states,
@@ -2045,7 +2185,7 @@ export function Composer({ chat, phone, compact = false, below = false, active =
                 addFiles(files);
               }
             }}
-            placeholder={t("agent.composer.placeholder", { name: askName(profile, fun) })}
+            placeholder={busy ? `Steer ${askName(profile, fun)}…` : t("agent.composer.placeholder", { name: askName(profile, fun) })}
             aria-label={t("agent.composer.messageAria")}
             className="achat-input block min-w-0 flex-1 max-h-52 w-full resize-none bg-transparent text-[14.5px] leading-[21px] text-foreground outline-none placeholder:text-muted-foreground/80 [field-sizing:content] phone:text-base"
           />
@@ -2111,13 +2251,99 @@ export function Composer({ chat, phone, compact = false, below = false, active =
                   addFiles(files);
                 }
               }}
-              placeholder={t("agent.composer.placeholder", { name: labelName })}
+              placeholder={busy ? `Steer ${labelName}…` : t("agent.composer.placeholder", { name: labelName })}
               aria-label={t("agent.composer.messageAria")}
               className={cn(
                 "achat-input block max-h-52 min-w-0 flex-1 w-full resize-none bg-transparent text-[14.5px] leading-[21px] text-foreground outline-none placeholder:text-muted-foreground/80 [field-sizing:content] phone:text-base",
                 expanded ? "is-expanded" : effortItem ? "is-collapsed is-collapsed-effort" : "is-collapsed",
+                voiceState !== "idle" && "pointer-events-none opacity-0",
               )}
             />
+            {voiceState !== "idle" && (
+              <div
+                data-voice-bar
+                data-passive-control
+                className="absolute inset-0 z-10 flex items-center gap-2.5 rounded-full"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <button
+                  type="button"
+                  aria-label="Cancel dictation"
+                  disabled={voiceState === "transcribing"}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    cancelDictation();
+                  }}
+                  className="grid size-8 shrink-0 place-items-center rounded-full bg-foreground/[0.11] text-foreground transition-colors hover:bg-foreground/[0.18] disabled:opacity-40"
+                >
+                  <X className="size-[16px]" strokeWidth={2.1} />
+                </button>
+                <div
+                  className="flex h-6 min-w-0 flex-1 items-center justify-between gap-[3px] overflow-hidden px-1"
+                  style={{
+                    WebkitMaskImage: "linear-gradient(90deg, transparent 0%, #000 7%, #000 93%, transparent 100%)",
+                    maskImage: "linear-gradient(90deg, transparent 0%, #000 7%, #000 93%, transparent 100%)",
+                  }}
+                  aria-hidden="true"
+                >
+                  {voiceBars.map((lvl, idx) => {
+                    const h =
+                      voiceState === "transcribing"
+                        ? 4 + Math.round((Math.sin(idx * 0.6) + 1) * 2.5)
+                        : Math.max(4, Math.min(20, Math.round(4 + lvl * 18)));
+                    return (
+                      <span
+                        key={idx}
+                        className={cn(
+                          "w-[2.5px] shrink-0 rounded-full transition-[height,opacity] duration-75",
+                          voiceState === "transcribing"
+                            ? "animate-pulse bg-foreground/55"
+                            : lvl > 0.08
+                              ? "bg-foreground/90"
+                              : "bg-foreground/45",
+                        )}
+                        style={{ height: h }}
+                      />
+                    );
+                  })}
+                </div>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <button
+                    type="button"
+                    aria-label="Stop and transcribe to composer"
+                    disabled={voiceState === "transcribing"}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void finishDictation(false);
+                    }}
+                    className="grid size-8 shrink-0 place-items-center rounded-full bg-foreground/[0.11] text-foreground transition-colors hover:bg-foreground/[0.18] disabled:opacity-50"
+                  >
+                    {voiceState === "transcribing" && voiceAction === "stop" ? (
+                      <Loader2 className="size-4 animate-spin" />
+                    ) : (
+                      <Square className="size-3 fill-current" />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Transcribe and send"
+                    disabled={voiceState === "transcribing"}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void finishDictation(true);
+                    }}
+                    style={{ color: sendText }}
+                    className="grid size-8 shrink-0 place-items-center rounded-full bg-highlight transition-opacity hover:brightness-105 disabled:opacity-50"
+                  >
+                    {voiceState === "transcribing" && voiceAction === "send" ? (
+                      <Loader2 className="size-4 animate-spin" />
+                    ) : (
+                      <ArrowUp className="size-[17px]" strokeWidth={2.2} />
+                    )}
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
           <div
             className={cn("achat-tray", expanded && "is-open")}
@@ -2129,25 +2355,51 @@ export function Composer({ chat, phone, compact = false, below = false, active =
           >
             <div className="achat-tray-inner">
               <div className="achat-ctl has-right-actions" onClick={focusOnBlank}>
-                {options}
+                {leftOptions}
               </div>
             </div>
           </div>
-          {attachButton}
-          <div className="achat-float-right">
-            {!expanded && effortItem && (
-              <div data-passive-control onClick={(e) => e.stopPropagation()}>
-                <ControlPicker
-                  control={effortItem.control}
-                  onPick={pillPickers.get(effortItem.id)!}
-                  disabled={busy}
-                  className="achat-passive-who outline-ring focus-visible:outline-2"
-                />
+          {voiceState === "idle" && attachButton}
+          {voiceState === "idle" && (
+            <div className="achat-float-right">
+              <div className="achat-right-morph">
+                {effortItem && (
+                  <div
+                    data-passive-control
+                    aria-hidden={expanded || undefined}
+                    className={cn("achat-morph-layer is-passive", !expanded && "is-on")}
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <ControlPicker
+                      control={effortItem.control}
+                      onPick={pillPickers.get(effortItem.id)!}
+                      className="achat-passive-who outline-ring focus-visible:outline-2"
+                    />
+                  </div>
+                )}
+                <div
+                  aria-hidden={!expanded || undefined}
+                  className={cn("achat-morph-layer is-active", expanded && "is-on")}
+                  onPointerDownCapture={() => {
+                    pinnedRef.current = true;
+                    setPinned(true);
+                  }}
+                >
+                  {rightMetaOptions}
+                </div>
               </div>
-            )}
-            {micButton}
-            {sendButton}
-          </div>
+              {micButton}
+              {sendButton}
+            </div>
+          )}
+          <VoiceDictationDialog
+            open={voiceDialogOpen}
+            selectedModel={sttModel}
+            startOnPick={voiceStartOnPick}
+            onSelectModel={handleSelectSttModel}
+            onStart={(id) => void startDictation(id)}
+            onClose={() => setVoiceDialogOpen(false)}
+          />
         </div>
   );
 }

@@ -3823,6 +3823,26 @@
     "other": "{n} 项未运行"
   },
   "agent.tool.verb.planned": "已规划",
+  "agent.tool.verb.compacting": "正在总结",
+  "agent.tool.verb.compacted": "已总结",
+  "agent.tool.verb.couldNotCompact": "无法总结",
+  "agent.tool.label.earlierMessages": "之前的消息",
+  "agent.tool.label.earlierMessagesCount": {
+    "other": "之前的 {n} 条消息"
+  },
+  "agent.tool.verb.cleared": "已清空",
+  "agent.tool.label.context": "上下文:从这里重新开始",
+  "agent.plan.title": "计划",
+  "agent.plan.progress": "{done}/{total}",
+  "agent.diff.newFile": "新文件",
+  "agent.diff.noChanges": "文本没有变化。",
+  "agent.diff.unchanged": {
+    "other": "{n} 行未变"
+  },
+  "agent.diff.cut": "文件较长,只比较开头部分。",
+  "agent.slash.aria": "命令",
+  "agent.slash.builtin.compact": "总结目前为止的聊天,减少占用模型的上下文",
+  "agent.slash.builtin.clear": "重新开始:之前的消息仍显示在屏幕上,但不再计入上下文",
   "agent.tool.verb.reading": "正在读取",
   "agent.tool.verb.read": "已读取",
   "agent.tool.verb.couldNotRead": "无法读取",
@@ -4914,6 +4934,8 @@
   "settings.agents.harness.customCommandLabel": "自定义 ACP 命令",
   "settings.agents.harness.customCommandHint": "可选：用任何通过 stdin 和 stdout 进行 ACP 通信的程序替换该运行框架。",
   "settings.agents.harness.envHint": "NAME=value 键值对，仅作用于此智能体的程序。",
+  "settings.agents.harness.cwdLabel": "工作文件夹",
+  "settings.agents.harness.cwdHint": "智能体工作的位置:它读取自身指令(CLAUDE.md、AGENTS.md)并进行编辑的项目。留空则为你的主文件夹。",
   "settings.agents.effort.pickModelFirst": "请先选择一个模型。",
   "settings.agents.createButton": "创建",
   "settings.agents.look.usePicture": "使用头像",

@@ -586,3 +586,82 @@ test("screen tools: offered only when the app sent the view", async () => {
     await fake.close();
   }
 });
+
+test("plan: the model's checklist is one plan item, updated in place, and doesn't count as a tool call", async () => {
+  const fake = await fakeModel("chat", [
+    { calls: [{ name: "plan", args: { steps: [{ content: "Make A", status: "in_progress" }, { content: "Make B", status: "pending" }] } }, run_(["deck", "create", "A"])] },
+    { calls: [{ name: "plan", args: { steps: [{ content: "Make A", status: "completed" }, { content: "Make B", status: "in_progress" }] } }, run_(["deck", "create", "B"])] },
+    { calls: [{ name: "plan", args: { steps: [{ content: "Make A", status: "completed" }, { content: "Make B", status: "completed" }] } }] },
+    { text: "Made A and B." },
+  ]);
+  const { e } = await collection({ kind: "openai-chat", url: `${fake.base}/v1/chat/completions`, model: "fake-chat" });
+  try {
+    const a = agentFor(e);
+    const conv = a.createConversation("custom:fake-chat");
+    const events: AgentEvent[] = [];
+    const c = (await a.send(conv.id, { text: "make decks A and B" }, (ev) => events.push(ev))).content as AssistantContent;
+    const plans = c.items.filter((i) => i.type === "plan") as any[];
+    assert.equal(plans.length, 1);
+    assert.deepEqual(plans[0].entries.map((x: any) => x.status), ["completed", "completed"]);
+    assert.equal(events.filter((x) => x.type === "plan").length, 3);
+    assert.ok(!c.items.some((i) => i.type === "tool" && i.tool === "plan"));
+    assert.ok(fake.bodies[0].tools.some((t: any) => t.function.name === "plan"), "the model is offered the plan tool");
+    assert.equal(c.text, "Made A and B.");
+  } finally {
+    e.close();
+    await fake.close();
+  }
+});
+
+test("compact: /compact summarizes the chat; later turns hear the summary instead of the old messages", async () => {
+  const fake = await fakeModel("chat", [
+    { text: "Sure, Spanish it is." },
+    { text: "SUMMARY: the user studies Spanish verbs." },
+    { text: "Still on it." },
+  ]);
+  const { e } = await collection({ kind: "openai-chat", url: `${fake.base}/v1/chat/completions`, model: "fake-chat" });
+  try {
+    const a = agentFor(e);
+    const conv = a.createConversation("custom:fake-chat");
+    assert.deepEqual((await a.controls(conv.id)).commands?.map((c) => c.name), ["clear", "compact"]);
+    await a.send(conv.id, { text: "I want to learn Spanish verbs, remember that" });
+    const c = (await a.send(conv.id, { text: "/compact keep the language" })).content as AssistantContent;
+    const it = c.items.find((i) => i.type === "tool") as any;
+    assert.equal(it.tool, "compact");
+    assert.equal(it.status, "done");
+    assert.equal(it.label, "2");
+    assert.match(fake.bodies[1].messages.at(-1).content, /Keep especially: keep the language[\s\S]*User: I want to learn Spanish verbs/);
+    assert.equal(fake.bodies[1].tools, undefined, "summarizing offers no tools");
+
+    await a.send(conv.id, { text: "what next?" });
+    const sent = JSON.stringify(fake.bodies[2].messages);
+    assert.match(sent, /SUMMARY: the user studies Spanish verbs/);
+    assert.ok(!sent.includes("remember that"), "the compacted messages aren't sent again");
+    assert.ok(!sent.includes("/compact"), "nor the /compact exchange itself");
+    assert.ok(sent.includes("what next?"));
+  } finally {
+    e.close();
+    await fake.close();
+  }
+});
+
+test("clear: /clear starts the chat over for the model; the messages before it aren't sent again", async () => {
+  const fake = await fakeModel("chat", [{ text: "Noted, you like Spanish." }, { text: "Fresh start." }]);
+  const { e } = await collection({ kind: "openai-chat", url: `${fake.base}/v1/chat/completions`, model: "fake-chat" });
+  try {
+    const a = agentFor(e);
+    const conv = a.createConversation("custom:fake-chat");
+    await a.send(conv.id, { text: "my secret word is pineapple" });
+    const c = (await a.send(conv.id, { text: "/clear" })).content as AssistantContent;
+    assert.equal(fake.bodies.length, 1, "/clear asks no model");
+    assert.equal((c.items[0] as any).tool, "clear");
+    await a.send(conv.id, { text: "what is my secret word?" });
+    const sent = JSON.stringify(fake.bodies[1].messages);
+    assert.ok(!sent.includes("pineapple") && !sent.includes("/clear"));
+    assert.ok(sent.includes("what is my secret word?"));
+    assert.equal(a.conversation(conv.id).messages.length, 6, "the chat still shows everything");
+  } finally {
+    e.close();
+    await fake.close();
+  }
+});

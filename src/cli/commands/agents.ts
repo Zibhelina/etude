@@ -100,7 +100,7 @@ function brain(flags: Record<string, any>, cur?: AgentBrain): { brain?: AgentBra
   return { pick: { kind: "model", model, ...(effort ? { effort } : {}) } };
 }
 
-const SHAPE = "{ id, name, avatar, body, clips: { read, lookUp, look, lookDown } | null, banner, personality, brain: { kind: model, model, effort? } | { kind: external, agent, via?, hermes?, harnesses?: [{ agent, name }] }, default, available, note?, agentName?, setup?: { command, args, env?, via } }";
+const SHAPE = "{ id, name, avatar, body, clips: { read, lookUp, look, lookDown } | null, banner, personality, brain: { kind: model, model, effort? } | { kind: external, agent, via?, hermes?, harnesses?: [{ agent, name }] }, default, available, note?, agentName?, setup?: { command, args, env?, cwd?, via } }";
 const redactSetup = (p: any, redact: boolean) =>
   redact && p?.setup?.env ? { ...p, setup: { ...p.setup, env: Object.fromEntries(Object.keys(p.setup.env).map((k) => [k, "[redacted]"])) } } : p;
 const shown = (e: Etude, id: string, redact = false) => {

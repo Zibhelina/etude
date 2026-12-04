@@ -27,6 +27,30 @@ export interface AttachmentMeta {
   url?: string;
 }
 
+/** A file an external agent changed in one step: the text before (none for a new file) and after. */
+export interface FileDiff {
+  path: string;
+  oldText: string | null;
+  newText: string;
+  /** The texts were cut to fit; the diff shows only their start. */
+  cut?: boolean;
+}
+
+/** One step of the plan an agent or model keeps while it works. */
+export interface PlanEntry {
+  content: string;
+  status: "pending" | "in_progress" | "completed";
+  priority?: "high" | "medium" | "low";
+}
+
+/** A slash command the message box offers: the agent's own, or one of Etude's (`builtin`). */
+export interface ChatCommand {
+  name: string;
+  description?: string;
+  hint?: string;
+  builtin?: boolean;
+}
+
 export type AgentItem =
   | { type: "text"; text: string }
   | {
@@ -54,7 +78,11 @@ export type AgentItem =
       options?: { id: string; name: string; kind: string }[];
       /** The option the user picked. */
       chose?: string;
+      /** Files the step changed (an external agent's edits). */
+      diffs?: FileDiff[];
     }
+  /** The plan the reply is working through, as it stands now (the latest one replaces the earlier ones). */
+  | { type: "plan"; entries: PlanEntry[] }
   | { type: "ui"; action: string; path?: string }
   /** Words (and files) the user sent while the reply was being written (Steer), where they landed in it. */
   | { type: "steer"; text: string; attachments?: Omit<AttachmentMeta, "path">[] }
@@ -73,6 +101,8 @@ export interface ChatControls {
   usage?: ContextUse;
   /** False when these are what the agent offered last time, not this chat's open session. */
   live: boolean;
+  /** Slash commands the message box offers when a message starts with "/". */
+  commands?: ChatCommand[];
 }
 
 export interface UserContent {
@@ -144,6 +174,7 @@ export type AgentEvent =
   | { type: "done"; message: AgentMessage }
   | { type: "error"; error: string }
   | { type: "thought"; delta: string; ms: number }
+  | { type: "plan"; entries: PlanEntry[] }
   | { type: "usage"; usage: ContextUse }
   | { type: "controls"; controls: ChatControls }
   | { type: "tasks"; tasks: BackgroundTask[] }

@@ -18,7 +18,7 @@ import type { Etude } from "./engine.ts";
 import { personaPrompt } from "./minimi.ts";
 import { acpAvailable, type AcpAgentDef } from "./acp-agents.ts";
 import { harnessesOf, HERMES_PROFILE, MINIMI_PROFILE_ID, viaOf, type AgentProfile, type ExternalVia } from "./agent-profiles.ts";
-import type { AcpConfigOption, AcpConnection, AcpPermissionOutcome, AcpPermissionRequest, AcpPool } from "./acp.ts";
+import type { AcpCommand, AcpConfigOption, AcpConnection, AcpPermissionOutcome, AcpPermissionRequest, AcpPool, AcpSessionInfo } from "./acp.ts";
 import { keepShown, localPath, showGuide, shownRefs, SHOW_MIME } from "./agent-show.ts";
 import {
   AgentError,
@@ -30,11 +30,14 @@ import {
   type AssistantContent,
   type AttachmentMeta,
   type BackgroundTask,
+  type ChatCommand,
   type ChatControls,
   type ContextUse,
   type Conversation,
+  type FileDiff,
   type LookResult,
   type ModelGroup,
+  type PlanEntry,
   type ScreenView,
   type SendInput,
   type UserContent,
@@ -48,12 +51,15 @@ export type {
   AssistantContent,
   AttachmentMeta,
   BackgroundTask,
+  ChatCommand,
   ChatControls,
   ContextUse,
   Conversation,
+  FileDiff,
   LookResult,
   ModelChoice,
   ModelGroup,
+  PlanEntry,
   ScreenView,
   SendInput,
   UserContent,
@@ -75,6 +81,20 @@ export { acpDangerous, changeLabel, cleanView, commandLine, consequence, packDec
 import { changedSinceSnapshot, createSnapshot, restoreSnapshot } from "./agent-snapshots.ts";
 
 export const AGENT_MAX_TOOL_CALLS = 25;
+/** History (in characters) past which a chat with a model is compacted before the next message: about 100k tokens. */
+export const AGENT_COMPACT_AT = 400_000;
+/** Messages kept as they are when a chat is compacted on its own (the latest exchanges). */
+const COMPACT_KEEP = 6;
+/** Etude's own slash commands, for a chat with a model. */
+const CLEAR_COMMAND: ChatCommand = { name: "clear", description: "Start over: the earlier messages stay on screen but leave the context", builtin: true };
+const MODEL_COMMANDS: ChatCommand[] = [CLEAR_COMMAND, { name: "compact", description: "Summarize the chat so far, so it takes less of the model's context", hint: "[what to keep]", builtin: true }];
+/** An agent's own commands plus Etude's /clear, unless the agent has a /clear of its own. */
+const withClear = (commands: AcpCommand[]): ChatCommand[] => (commands.some((c) => c.name === "clear") ? commands : [...commands, CLEAR_COMMAND]);
+/** Modes that let an external agent act without asking (Claude Code's bypassPermissions, Codex full access). */
+const UNASKED_MODE = /bypass|yolo|full[-_ ]?access|dangerous/i;
+/** Diffs kept per step, and the characters kept of each text. */
+const MAX_DIFFS = 8;
+const MAX_DIFF_CHARS = 60_000;
 export const AGENT_MAX_ATTACHMENT_BYTES = 50 * 1024 * 1024;
 const CHUNK = 12000;
 /** Characters of attached text put straight into the user's message. */
@@ -169,6 +189,27 @@ const TOOLS: ToolSpec[] = [
     },
   },
   {
+    name: "plan",
+    description:
+      "Show the user your plan for a request with several steps, as a checklist, and keep it current: send the whole list each time, with one step in_progress at a time and each finished one completed. Skip it for a request of one or two steps.",
+    parameters: {
+      type: "object",
+      properties: {
+        steps: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: { content: { type: "string", description: "The step, in a few words, in the user's language." }, status: { type: "string", enum: ["pending", "in_progress", "completed"] } },
+            required: ["content", "status"],
+            additionalProperties: false,
+          },
+        },
+      },
+      required: ["steps"],
+      additionalProperties: false,
+    },
+  },
+  {
     name: "ui",
     description:
       "Change what the user sees in the app. `navigate` opens a path: / (decks), /deck?name=<deck>, /browse?q=<search>, /types, /types/<id>, /market, /stats, /agenda, /settings, /study?deck=<deck>, /notes?id=<note id> (a Notebook page). `refresh` reloads the current page.",
@@ -196,6 +237,47 @@ const SCREEN_SPECS: ToolSpec[] = [
     parameters: { type: "object", properties: {}, additionalProperties: false },
   },
 ];
+
+/** A session's pickers, with its older `modes` (set with session/set_mode) as one more picker. */
+function sessionOptionsOf(info: AcpSessionInfo | undefined): AcpConfigOption[] {
+  const options = info?.options ?? [];
+  const m = info?.modes;
+  if (!m?.available.length || options.some((o) => o.category === "mode")) return options;
+  return [...options, { id: "_mode", name: "Mode", category: "mode", currentValue: m.current, options: m.available.map((x) => ({ value: x.id, name: x.name, ...(x.description ? { description: x.description } : {}) })) }];
+}
+
+/** A plan as a model or an agent sent it, cleaned: at most 50 steps of at most 300 characters. */
+export function cleanPlan(raw: unknown): PlanEntry[] {
+  if (!Array.isArray(raw)) return [];
+  const out: PlanEntry[] = [];
+  for (const e of raw.slice(0, 50)) {
+    const content = String(e?.content ?? "").replace(/\s+/g, " ").trim().slice(0, 300);
+    if (!content) continue;
+    const status = e?.status === "completed" || e?.status === "in_progress" ? e.status : "pending";
+    const priority = e?.priority === "high" || e?.priority === "medium" || e?.priority === "low" ? e.priority : undefined;
+    out.push({ content, status, ...(priority ? { priority } : {}) });
+  }
+  return out;
+}
+
+/** The reply's plan becomes `entries`: the one plan item is updated where it first appeared. */
+function setPlan(items: AgentItem[], entries: PlanEntry[]) {
+  const it = items.find((i): i is Extract<AgentItem, { type: "plan" }> => i.type === "plan");
+  if (it) it.entries = entries;
+  else items.push({ type: "plan", entries });
+}
+
+/** The files an ACP tool call says it changed, kept small enough to save with the reply. */
+export function diffsOf(content: unknown): FileDiff[] {
+  const out: FileDiff[] = [];
+  for (const c of Array.isArray(content) ? content : []) {
+    if (c?.type !== "diff" || typeof c.path !== "string" || typeof c.newText !== "string" || out.length >= MAX_DIFFS) continue;
+    const oldText = typeof c.oldText === "string" ? c.oldText : null;
+    const cut = c.newText.length > MAX_DIFF_CHARS || (oldText?.length ?? 0) > MAX_DIFF_CHARS;
+    out.push({ path: c.path, oldText: oldText === null ? null : oldText.slice(0, MAX_DIFF_CHARS), newText: c.newText.slice(0, MAX_DIFF_CHARS), ...(cut ? { cut: true } : {}) });
+  }
+  return out;
+}
 
 const ROUTES = ["/", "/deck", "/browse", "/types", "/market", "/stats", "/agenda", "/settings", "/study", "/watch", "/notes"];
 
@@ -428,7 +510,7 @@ export class Agent {
    * Profiles with whether each can answer here: an external brain needs its agent set up on this device.
    * `setup` is that agent's entry on this device (its command never syncs), for the agent's card in Settings.
    */
-  profiles(): { default: string; profiles: (AgentProfile & { available: boolean; note?: string; agentName?: string; setup?: { command: string; args: string[]; env?: Record<string, string>; via: ExternalVia } })[] } {
+  profiles(): { default: string; profiles: (AgentProfile & { available: boolean; note?: string; agentName?: string; setup?: { command: string; args: string[]; env?: Record<string, string>; cwd?: string; via: ExternalVia } })[] } {
     const { profiles, default: def } = this.etude.agentProfiles();
     const defs = this.agentDefs();
     const here = acpAvailable();
@@ -439,7 +521,7 @@ export class Agent {
         const brainAgent = p.brain.agent;
         const d = here ? defs.find((a) => a.id === brainAgent) : undefined;
         if (!d) return { ...p, available: false, note: "Runs on the computer where it's set up" };
-        return { ...p, available: true, agentName: this.agentName(d), setup: { command: d.command, args: d.args, ...(d.env ? { env: d.env } : {}), via: viaOf(d) } };
+        return { ...p, available: true, agentName: this.agentName(d), setup: { command: d.command, args: d.args, ...(d.env ? { env: d.env } : {}), ...(d.cwd ? { cwd: d.cwd } : {}), via: viaOf(d) } };
       }),
     };
   }
@@ -495,6 +577,8 @@ export class Agent {
     if (this.runningTurn(id)) throw new AgentError("wait for the reply to finish, then delete the chat", 409);
     const row = this.store.get("SELECT acp_agent, acp_session FROM agent_conversations WHERE id = ?", id) ?? {};
     this.store.run("DELETE FROM agent_conversations WHERE id = ?", id);
+    this.store.setKv(`compact:${id}`, null);
+    this.store.setKv(`cleared:${id}`, null);
     rmSync(join(this.attachmentDir, id), { recursive: true, force: true });
     const def = row.acp_agent && row.acp_session ? this.agentDefs().find((a) => a.id === row.acp_agent) : undefined;
     if (!def || !acpAvailable()) return { deleted: id };
@@ -680,6 +764,12 @@ export class Agent {
         .then(({ AcpPool }) => {
           const pool = new AcpPool();
           pool.onBackgroundTasks((agentId, sessionId, tasks) => this.emitBackgroundTasks(agentId, sessionId, tasks));
+          // The agent lists its slash commands when it likes (after session/new); a new chat shows the last list at once.
+          pool.onSessionInfo((agentId, _sid, info) => {
+            try {
+              if (info.commandList?.length) this.store.setKv(`acp-commands:${agentId}`, JSON.stringify(info.commandList));
+            } catch {}
+          });
           this.acp = pool;
           this.etude.onClose(() => pool.closeAll());
           return pool;
@@ -1180,6 +1270,7 @@ ${await cheatSheet(e)}
 
 Work fast:
 - Prefer the fewest steps. Call several tools in one step when they don't depend on each other (e.g. several deck creates).
+- For a request with several distinct steps (several decks or types, a reorganization, a multi-part job), call plan first and update it as steps finish. Don't plan simple requests.
 - After pack import the app opens the deck by itself. For other writes, finish in the same step when you can: your short reply AND ui navigate to the deck it touched, in one step; that ends the turn.
 - Use the cheat-sheet's syntax directly. Don't call etude_help or --help for commands listed there.
 - Run writes directly. Use --dry-run only when you're unsure what a bulk change would touch. Every reply's changes can be undone by the user.
@@ -1204,10 +1295,16 @@ Decks: ${deckList}
 Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewText(page, view)}` : ""}`;
   }
 
-  /** Model-level history: earlier turns as text plus their tool exchanges. */
-  private history(convId: string): LlmMessage[] {
+  /** Model-level history: earlier turns as text plus their tool exchanges. A compacted chat starts with the summary of what came before. Messages from `before` on are left out. */
+  private history(convId: string, before?: number): LlmMessage[] {
     const out: LlmMessage[] = [];
+    const cleared = this.clearedAt(convId);
+    const found = this.compaction(convId);
+    const compacted = found && found.upTo > cleared ? found : null;
+    if (compacted) out.push({ role: "user", content: `(Earlier messages in this chat were compacted to save context. This is their summary.)\n<summary>\n${compacted.summary}\n</summary>` }, { role: "assistant", content: "Noted. I'll carry on from that summary." });
     for (const m of this.messages(convId)) {
+      if (m.id <= cleared || (compacted && m.id <= compacted.upTo)) continue;
+      if (before !== undefined && m.id >= before) break;
       if (m.role === "user") {
         const c = m.content as UserContent;
         out.push({ role: "user", content: this.userText(c, convId) });
@@ -1219,6 +1316,64 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
       }
     }
     return out;
+  }
+
+  /** The last message before the chat's latest /clear (0 when it was never cleared): the brain hears nothing up to it. */
+  private clearedAt(convId: string): number {
+    return Number(this.store.kv(`cleared:${convId}`) ?? 0) || 0;
+  }
+
+  /** Where a compacted chat's summary stops: the messages up to `upTo` are in `summary`. */
+  private compaction(convId: string): { upTo: number; summary: string } | null {
+    try {
+      const j = JSON.parse(this.store.kv(`compact:${convId}`) ?? "null");
+      return j && typeof j.upTo === "number" && typeof j.summary === "string" ? j : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** About how much a history costs to send, in characters. */
+  private historySize(h: LlmMessage[]): number {
+    return h.reduce((n, m) => n + m.content.length + (m.role === "assistant" && m.toolCalls ? m.toolCalls.reduce((a, c) => a + c.arguments.length, 0) : 0), 0);
+  }
+
+  /**
+   * Summarizes the chat's messages before `before` (but the newest `keep`) with its model; from then on the model
+   * hears the summary in their place. The part summarized ends on a reply. Returns how many messages went in.
+   */
+  private async compact(convId: string, provider: ChatProvider, opts: { before?: number; keep?: number; focus?: string; signal?: AbortSignal }): Promise<number> {
+    const prev = this.compaction(convId);
+    const cleared = this.clearedAt(convId);
+    let rows = this.messages(convId).filter((m) => m.id > cleared && (!prev || m.id > prev.upTo) && (opts.before === undefined || m.id < opts.before));
+    if (opts.keep) rows = rows.slice(0, Math.max(0, rows.length - opts.keep));
+    while (rows.length && rows[rows.length - 1].role === "user") rows.pop();
+    if (!rows.length) return 0;
+    const upTo = rows[rows.length - 1].id;
+    const lines: string[] = [];
+    for (const m of this.history(convId, upTo + 1)) {
+      if (m.role === "tool") lines.push(`[${m.name} result] ${truncate(m.content, 600)}`);
+      else if (m.role === "assistant") {
+        if (m.content.trim()) lines.push(`Assistant: ${m.content.trim()}`);
+        for (const c of m.toolCalls ?? []) lines.push(`[called ${c.name} ${truncate(c.arguments, 400)}]`);
+      } else lines.push(`User: ${m.content.trim()}`);
+    }
+    let chat = lines.join("\n\n");
+    if (chat.length > 240_000) chat = `…\n${chat.slice(-240_000)}`;
+    const r = await llmTurn({
+      provider,
+      home: this.etude.home,
+      system:
+        "You compact a chat between a user and the assistant inside Etude (a spaced-repetition and notes app) so it can go on with less context. Write a summary the assistant can carry on from: what the user wants and asked for, decisions and preferences, the names that matter (decks, card types, notes, files), what was done and changed, and what is still open or planned next. Keep it short and complete, in markdown, in the language of the chat. Write only the summary.",
+      messages: [{ role: "user", content: `${opts.focus ? `Keep especially: ${opts.focus}\n\n` : ""}<chat>\n${chat}\n</chat>` }],
+      tools: [],
+      signal: opts.signal,
+      effort: "low",
+    });
+    const summary = r.text.trim();
+    if (!summary) throw new AgentError("the model returned an empty summary");
+    this.store.setKv(`compact:${convId}`, JSON.stringify({ upTo, summary }));
+    return rows.length;
   }
 
   /** The user's message for the model. Small text files and short PDFs go inline, so no read step is needed. */
@@ -1374,9 +1529,6 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
     try {
       emit({ type: "start", turnId: turn.id, conversation: this.conv(this.store.get("SELECT * FROM agent_conversations WHERE id = ?", convId)), userMessage: this.message(this.store.get("SELECT * FROM agent_messages WHERE id = ?", uid)) });
 
-      const images = !provider || provider.vision === false ? [] : atts.filter((a) => a.kind === "image").map((a) => `data:${a.mime};base64,${readFileSync(a.path).toString("base64")}`);
-      const messages: LlmMessage[] = [...history, { role: "user", content: this.userText(userContent, convId), ...(images.length ? { images } : {}) }];
-      const startLen = messages.length;
       const items: AgentItem[] = [];
       turn.items = items;
       let snapshot: string | null = null;
@@ -1387,6 +1539,42 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
       let stopped = false;
       let usage: ContextUse | undefined;
       const t0 = Date.now();
+      // Etude's own /clear (an agent with a /clear of its own gets the words instead): the chat starts over for the
+      // brain. An agent's next message opens a new session without the earlier messages; a model hears none of them.
+      const clearCmd = /^\/clear\s*$/i.test(text) && !(agentDef && this.agentCommands(agentDef, convId).includes("clear"));
+      if (clearCmd) {
+        this.store.setKv(`compact:${convId}`, null);
+        this.store.run("UPDATE agent_conversations SET acp_session = NULL WHERE id = ?", convId);
+        const it: AgentItem & { type: "tool" } = { type: "tool", id: "clear", tool: "clear", label: "", status: "done" };
+        items.push(it);
+        emit({ type: "tool_start", item: { ...it } });
+        emit({ type: "tool_end", item: { ...it } });
+        finalText = "(The chat was cleared: the messages before this point are no longer in your context.)";
+      }
+      // Etude's own /compact, or a chat with a model grown too long: the earlier messages become a summary first.
+      const compactCmd = provider && !agentDef && !clearCmd ? /^\/compact(?:\s+([\s\S]*))?$/i.exec(text) : null;
+      let compacted = 0;
+      if (provider && !agentDef && !clearCmd && (compactCmd || this.historySize(history) > AGENT_COMPACT_AT)) {
+        const it: AgentItem & { type: "tool" } = { type: "tool", id: "compact", tool: "compact", label: "", status: "running" };
+        items.push(it);
+        emit({ type: "tool_start", item: { ...it } });
+        try {
+          compacted = await this.compact(convId, provider, { before: uid, ...(compactCmd ? { focus: compactCmd[1]?.trim() } : { keep: COMPACT_KEEP }), signal: turn.abort.signal });
+          it.status = "done";
+          it.label = String(compacted);
+          history = this.history(convId, uid);
+        } catch (e) {
+          it.status = "error";
+          it.output = (e as Error).message;
+          if (compactCmd) error = turn.abort.signal.aborted ? undefined : (e as Error).message;
+          if (turn.abort.signal.aborted) stopped = true;
+        }
+        emit({ type: "tool_end", item: { ...it } });
+        if (compactCmd && !error && !stopped) finalText = compacted ? "(The earlier messages were compacted into a summary.)" : "(There was nothing to compact yet.)";
+      }
+      const images = !provider || provider.vision === false ? [] : atts.filter((a) => a.kind === "image").map((a) => `data:${a.mime};base64,${readFileSync(a.path).toString("base64")}`);
+      const messages: LlmMessage[] = [...history, { role: "user", content: this.userText(userContent, convId), ...(images.length ? { images } : {}) }];
+      const startLen = messages.length;
       let calls = 0;
       // The screen tools need the app to answer them, so they exist only for a message the app sent (it sends the view).
       const screen = !!input.view;
@@ -1471,7 +1659,7 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
       };
 
       try {
-        if (agentDef) {
+        if (agentDef && !clearCmd) {
           const r = await this.runAcp(agentDef, convId, history, input, atts, turn, items, emit, profile, () => {
             if (!snapshot) snapshot = this.snapshot(convId);
             return snapshot;
@@ -1485,7 +1673,7 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
           if (r.stopped) stopped = true;
           if (r.error) error = r.error;
         }
-        for (let round = 0; provider && round < AGENT_MAX_TOOL_CALLS + 2; round++) {
+        for (let round = 0; provider && !compactCmd && !clearCmd && !stopped && round < AGENT_MAX_TOOL_CALLS + 2; round++) {
           let textItem: { type: "text"; text: string } | null = null;
           const res = await llmTurn({
             provider,
@@ -1526,7 +1714,8 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
           const shots: string[] = [];
           const runOne = async (call: ToolCall): Promise<string> => {
             if (turn.abort.signal.aborted) throw new AiError("stopped");
-            calls++;
+            // Keeping the plan current isn't work: it doesn't count toward the limit.
+            if (call.name !== "plan") calls++;
             if (calls > AGENT_MAX_TOOL_CALLS) return `Tool-call limit (${AGENT_MAX_TOOL_CALLS}) reached for this message. Stop and tell the user what is done and what is left.`;
             const r = await this.execute(call, convId, turn, input, items, emit, () => {
               if (!snapshot) snapshot = this.snapshot(convId);
@@ -1565,6 +1754,13 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
         this.turns.delete(turn.id);
       }
       const saved = save();
+      // The /clear and its answer are behind the line too.
+      if (clearCmd) this.store.setKv(`cleared:${convId}`, String(saved.id));
+      // After /compact, its own question and answer are behind the summary too.
+      if (compactCmd && compacted) {
+        const c = this.compaction(convId);
+        if (c) this.store.setKv(`compact:${convId}`, JSON.stringify({ ...c, upTo: saved.id }));
+      }
       // A title still being written gets a few more seconds, so it reaches this stream.
       if (titling) {
         let titleTimer: ReturnType<typeof setTimeout> | null = null;
@@ -1649,24 +1845,30 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
     const sid = open.sessionId;
     // Picks made before the session existed (the model, the effort) are set now, before the message goes.
     for (const [id, value] of Object.entries(input.controls ?? {})) {
-      const opt = conn.sessionInfo.get(sid)?.options.find((o) => o.id === id);
-      if (!opt || opt.category === "mode" || opt.currentValue === value || !opt.options.some((o) => o.value === value)) continue;
+      const opt = this.safeOptions(sessionOptionsOf(conn.sessionInfo.get(sid))).find((o) => o.id === id);
+      if (!opt || opt.currentValue === value || !opt.options.some((o) => o.value === value)) continue;
       // Picked by hand before sending, so a switch the agent asks about (a costly one) is the person's choice: yes.
       await conn.setOption(sid, id, String(value), async (req) => {
         const yes = (req.options ?? []).find((o) => o.kind === "allow_once") ?? (req.options ?? []).find((o) => String(o.kind).startsWith("allow"));
         return yes ? { outcome: "selected", optionId: yes.optionId } : { outcome: "cancelled" };
       }).catch(() => {});
     }
-    this.rememberControls(def, conn.sessionInfo.get(sid)?.options ?? []);
-    emit({ type: "controls", controls: this.withHarness(profile, { model: null }, this.controlsOf(conn, sid), convId) });
+    this.rememberControls(def, sessionOptionsOf(conn.sessionInfo.get(sid)));
+    emit({ type: "controls", controls: this.withHarness(profile, { model: null }, this.controlsOf(conn, sid, def), convId) });
     if (signal.aborted) return stoppedEarly();
     let usage: ContextUse | undefined;
 
-    // The message: a short context block, the user's words, then the attachments the agent can take.
+    // The message: a short context block, the user's words, then the attachments the agent can take. One of the
+    // agent's slash commands goes alone and first, the way agents look for one.
     const caps = init.agentCapabilities?.promptCapabilities ?? {};
-    const prompt: any[] = [{ type: "text", text: this.acpContext(input.page, mcp[0].name, profile, input.view) }];
-    if (before) prompt.push({ type: "text", text: before });
-    if (input.text.trim()) prompt.push({ type: "text", text: input.text.trim() });
+    const words = input.text.trim();
+    const command = /^\/(\S+)/.exec(words)?.[1];
+    // A session just opened may not have listed its commands yet: the list it sent last time stands in.
+    const known = conn.sessionInfo.get(sid)?.commands ?? this.keptCommands(def).map((c) => c.name);
+    const slash = !!command && known.includes(command);
+    const prompt: any[] = slash ? [{ type: "text", text: words }] : [{ type: "text", text: this.acpContext(input.page, mcp[0].name, profile, input.view) }];
+    if (before && !slash) prompt.push({ type: "text", text: before });
+    if (words && !slash) prompt.push({ type: "text", text: words });
     for (const a of atts) {
       const uri = pathToFileURL(a.path).href;
       if (a.kind === "image" && caps.image) prompt.push({ type: "image", mimeType: a.mime, data: readFileSync(a.path).toString("base64"), uri });
@@ -1724,6 +1926,8 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
       if (st) it.status = st;
       const out = outputOf(u);
       if (out) it.output = out;
+      const diffs = diffsOf(u.content);
+      if (diffs.length) it.diffs = diffs;
       return it;
     };
 
@@ -1782,7 +1986,7 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
           return;
         }
         case "config_option_update": {
-          emit({ type: "controls", controls: this.withHarness(profile, { model: null }, this.controlsOf(conn, sid), convId) });
+          emit({ type: "controls", controls: this.withHarness(profile, { model: null }, this.controlsOf(conn, sid, def), convId) });
           return;
         }
         case "tool_call": {
@@ -1800,17 +2004,18 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
           return;
         }
         case "plan": {
-          const entries: any[] = Array.isArray(u.entries) ? u.entries : [];
-          let it = tools.get("plan");
-          if (!it) {
-            it = { type: "tool", id: "plan", tool: "plan", label: "", status: "done" };
-            tools.set("plan", it);
-            items.push(it);
+          const entries = cleanPlan(u.entries);
+          if (!items.some((i) => i.type === "plan")) {
             textItem = null;
+            thought = null;
           }
-          it.label = `plan · ${entries.length} step${entries.length === 1 ? "" : "s"}`;
-          it.output = entries.map((e) => `${e.status === "completed" ? "[x]" : e.status === "in_progress" ? "[~]" : "[ ]"} ${e.content}`).join("\n");
-          emit({ type: "tool_end", item: { ...it } });
+          setPlan(items, entries);
+          emit({ type: "plan", entries });
+          return;
+        }
+        case "available_commands_update":
+        case "current_mode_update": {
+          emit({ type: "controls", controls: this.withHarness(profile, { model: null }, this.controlsOf(conn, sid, def), convId) });
           return;
         }
       }
@@ -1910,11 +2115,11 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
 
   /** The chat's own session with its agent: still open in this process, reloaded if the agent can, else a new one. */
   private async acpSession(def: AcpAgentDef, convId: string): Promise<{ conn: AcpConnection; init: Awaited<ReturnType<AcpConnection["start"]>>; sessionId: string; fresh: boolean }> {
-    const { etudeMcpServer } = await import("./acp.ts");
+    const { agentCwd, etudeMcpServer } = await import("./acp.ts");
     const conn: AcpConnection = (await this.pool()).get(def);
     const init = await conn.start();
     const mcp = [etudeMcpServer(this.etude.path, this.etude.home)];
-    const cwd = def.cwd || homedir();
+    const cwd = agentCwd(def);
     const row = this.store.get("SELECT acp_agent, acp_session FROM agent_conversations WHERE id = ?", convId) ?? {};
     if (row.acp_agent === def.id && row.acp_session) {
       if (conn.sessions.has(row.acp_session)) return { conn, init, sessionId: row.acp_session, fresh: false };
@@ -1932,9 +2137,37 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
     return { conn, init, sessionId, fresh: true };
   }
 
-  private controlsOf(conn: AcpConnection, sessionId: string): ChatControls {
+  private controlsOf(conn: AcpConnection, sessionId: string, def: AcpAgentDef): ChatControls {
     const info = conn.sessionInfo.get(sessionId);
-    return { controls: (info?.options ?? []).filter((o) => o.category !== "mode"), ...(info?.usage ? { usage: info.usage } : {}), live: true };
+    const commands = withClear(info?.commandList?.length ? info.commandList : this.keptCommands(def));
+    return { controls: this.safeOptions(sessionOptionsOf(info)), ...(info?.usage ? { usage: info.usage } : {}), live: true, ...(commands.length ? { commands } : {}) };
+  }
+
+  /**
+   * An agent's mode picker without the modes that act without asking (Claude Code's bypassPermissions, Codex's full
+   * access), unless Ask's permission is Allow everything: under the other levels the person wants to be asked. The
+   * current mode stays listed, whatever it is.
+   */
+  private safeOptions(options: AcpConfigOption[]): AcpConfigOption[] {
+    if (this.permission() === "allow") return options;
+    return options.map((o) => (o.category !== "mode" ? o : { ...o, options: o.options.filter((x) => x.value === o.currentValue || !UNASKED_MODE.test(`${x.value} ${x.name}`)) }));
+  }
+
+  /** The names of the commands an agent offers in a chat: its open session's, else the ones it listed last time. */
+  private agentCommands(def: AcpAgentDef, convId: string): string[] {
+    const row = this.store.get("SELECT acp_agent, acp_session FROM agent_conversations WHERE id = ?", convId) ?? {};
+    const live = row.acp_agent === def.id && row.acp_session ? this.acp?.peek(def.id)?.sessionInfo.get(row.acp_session)?.commands : undefined;
+    return live ?? this.keptCommands(def).map((c) => c.name);
+  }
+
+  /** The slash commands an agent listed last time, so a chat that hasn't started offers them at once. */
+  private keptCommands(def: AcpAgentDef): AcpCommand[] {
+    try {
+      const j = JSON.parse(this.store.kv(`acp-commands:${def.id}`) ?? "[]");
+      return Array.isArray(j) ? j : [];
+    } catch {
+      return [];
+    }
   }
 
   /** What an agent offers is kept, so a chat that hasn't started shows its pickers at once. */
@@ -1962,7 +2195,7 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
     const last = convId ? this.lastUsage(convId) : undefined;
     if (profile.brain.kind !== "external") {
       const value = profile.brain.effort ?? this.etude.settings().ai.agent?.effort ?? "low";
-      return { controls: [{ id: "effort", name: "Reasoning effort", category: "thought_level", currentValue: value, options: EFFORTS.map((e) => ({ value: e, name: e })) }], ...(last ? { usage: last } : {}), live: false };
+      return { controls: [{ id: "effort", name: "Reasoning effort", category: "thought_level", currentValue: value, options: EFFORTS.map((e) => ({ value: e, name: e })) }], ...(last ? { usage: last } : {}), live: false, commands: MODEL_COMMANDS };
     }
     const agentId = this.chatAgent(profile, conv, harness);
     const def = this.agentDefs().find((a) => a.id === agentId);
@@ -1970,7 +2203,7 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
     const row = convId ? (this.store.get("SELECT acp_agent, acp_session FROM agent_conversations WHERE id = ?", convId) ?? {}) : {};
     const conn = this.acp?.peek(def.id) ?? null;
     if (conn && row.acp_agent === def.id && row.acp_session && conn.sessions.has(row.acp_session)) {
-      const c = this.controlsOf(conn, row.acp_session);
+      const c = this.controlsOf(conn, row.acp_session, def);
       return { ...c, usage: c.usage ?? last };
     }
     let kept: AcpConfigOption[] = [];
@@ -1978,20 +2211,24 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
       kept = JSON.parse(this.store.kv(`acp-controls:${def.id}`) ?? "[]");
     } catch {}
     if (!kept.length && warm) {
-      const { acpAvailable, etudeMcpServer } = await import("./acp.ts");
+      const { acpAvailable, agentCwd, etudeMcpServer } = await import("./acp.ts");
       if (acpAvailable()) {
         const c: AcpConnection = (await this.pool()).get(def);
         await c.start();
         let sid = this.spare.get(def.id);
         if (!sid || !c.sessions.has(sid)) {
-          sid = await c.newSession(def.cwd || homedir(), [etudeMcpServer(this.etude.path, this.etude.home)]);
+          sid = await c.newSession(agentCwd(def), [etudeMcpServer(this.etude.path, this.etude.home)]);
           this.spare.set(def.id, sid);
+          // Agents list their slash commands just after the session opens (Claude Code, Hermes): wait a moment for them.
+          const opened = sid;
+          for (let i = 0; i < 30 && !c.sessionInfo.get(opened)?.commandList; i++) await new Promise((r) => setTimeout(r, 100));
         }
-        kept = c.sessionInfo.get(sid)?.options ?? [];
+        kept = sessionOptionsOf(c.sessionInfo.get(sid));
         this.rememberControls(def, kept);
       }
     }
-    return { controls: kept.filter((o) => o.category !== "mode"), ...(last ? { usage: last } : {}), live: false };
+    const commands = withClear(this.keptCommands(def));
+    return { controls: this.safeOptions(kept), ...(last ? { usage: last } : {}), live: false, ...(commands.length ? { commands } : {}) };
   }
 
   /**
@@ -2020,8 +2257,8 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
     this.store.setKv(`acp-controls:${def.id}`, "[]");
     if (!convId) return this.controls(null, profile.id, true);
     const { conn, sessionId } = await this.acpSession(def, convId);
-    this.rememberControls(def, conn.sessionInfo.get(sessionId)?.options ?? []);
-    return this.withHarness(profile, conv ?? { model: null }, this.controlsOf(conn, sessionId), convId);
+    this.rememberControls(def, sessionOptionsOf(conn.sessionInfo.get(sessionId)));
+    return this.withHarness(profile, conv ?? { model: null }, this.controlsOf(conn, sessionId, def), convId);
   }
 
   /** Picks a value in one of a chat's pickers, opening its session with the agent when it isn't open. When the agent
@@ -2042,9 +2279,12 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
     const def = this.agentDefs().find((a) => a.id === agentId);
     if (!def) throw new AgentError(`${profile.name}'s agent isn't set up on this computer`, 404);
     const { conn, sessionId } = await this.acpSession(def, convId);
-    const opt = conn.sessionInfo.get(sessionId)?.options.find((o) => o.id === id);
-    if (!opt || opt.category === "mode") throw new AgentError(`${this.agentName(def)} has no "${id}" to pick`, 404);
-    if (!opt.options.some((o) => o.value === value)) throw new AgentError(`"${value}" isn't one of ${opt.name.toLowerCase()}'s choices`, 400);
+    const opt = this.safeOptions(sessionOptionsOf(conn.sessionInfo.get(sessionId))).find((o) => o.id === id);
+    if (!opt) throw new AgentError(`${this.agentName(def)} has no "${id}" to pick`, 404);
+    if (!opt.options.some((o) => o.value === value)) {
+      const unasked = opt.category === "mode" && UNASKED_MODE.test(value);
+      throw new AgentError(unasked ? `"${value}" lets ${this.agentName(def)} act without asking; set Ask's permissions to Allow everything first` : `"${value}" isn't one of ${opt.name.toLowerCase()}'s choices`, 400);
+    }
     let warning: string | null = null;
     try {
       await conn.setOption(sessionId, id, value, async (req) => {
@@ -2063,8 +2303,8 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
       }
       throw new AgentError((e as Error).message, 409);
     }
-    this.rememberControls(def, conn.sessionInfo.get(sessionId)?.options ?? []);
-    return this.withHarness(profile, conv ?? { model: null }, this.controlsOf(conn, sessionId), convId);
+    this.rememberControls(def, sessionOptionsOf(conn.sessionInfo.get(sessionId)));
+    return this.withHarness(profile, conv ?? { model: null }, this.controlsOf(conn, sessionId, def), convId);
   }
 
   /** A chat's pickers with the harness picker first, when its profile has more than one harness here. */
@@ -2086,7 +2326,7 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
 
   /** True for a call that only reads (help, attachments, read-only commands, dry runs). */
   private async isReadOnly(call: ToolCall): Promise<boolean> {
-    if (call.name === "etude_help" || call.name === "read_attachment" || SCREEN_TOOLS.has(call.name)) return true;
+    if (call.name === "etude_help" || call.name === "read_attachment" || call.name === "plan" || SCREEN_TOOLS.has(call.name)) return true;
     if (call.name !== "etude_run") return false;
     try {
       const args = JSON.parse(call.arguments || "{}");
@@ -2164,6 +2404,13 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
       item.output = mode === "image" ? out : truncate(out, 1500);
       emit({ type: "tool_end", item });
       return { output: out, wrote: false, ...(image ? { image } : {}) };
+    }
+    if (call.name === "plan") {
+      const entries = cleanPlan(args.steps);
+      if (!entries.length) return { output: "steps must be a non-empty list of { content, status }", wrote: false };
+      setPlan(items, entries);
+      emit({ type: "plan", entries });
+      return { output: "ok", wrote: false };
     }
     if (call.name === "ui") {
       const action = String(args.action ?? "");

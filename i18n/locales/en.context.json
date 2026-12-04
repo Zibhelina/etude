@@ -16846,6 +16846,87 @@
     "kind": "label",
     "maxChars": 18
   },
+  "agent.tool.verb.compacting": {
+    "description": "Leading verb on the tool row while the chat's earlier messages are being summarized to save context (followed by 'earlier messages').",
+    "kind": "label",
+    "maxChars": 18
+  },
+  "agent.tool.verb.compacted": {
+    "description": "Leading verb on the tool row once the chat's earlier messages were summarized to save context.",
+    "kind": "label",
+    "maxChars": 18
+  },
+  "agent.tool.verb.couldNotCompact": {
+    "description": "Leading verb on the tool row when summarizing the chat's earlier messages failed.",
+    "kind": "label",
+    "maxChars": 22
+  },
+  "agent.tool.label.earlierMessages": {
+    "description": "Object after Summarizing/Summarized on the context-compaction tool row.",
+    "kind": "label",
+    "maxChars": 24
+  },
+  "agent.tool.label.earlierMessagesCount": {
+    "description": "Object after Summarized on the context-compaction tool row, with how many messages went into the summary.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted number of messages summarized"
+    }
+  },
+  "agent.tool.verb.cleared": {
+    "description": "Leading verb on the row a /clear leaves in the chat, where the assistant's context starts over.",
+    "kind": "label",
+    "maxChars": 18
+  },
+  "agent.tool.label.context": {
+    "description": "Object after Cleared on the /clear row: the assistant forgets everything said before this point (the messages stay on screen).",
+    "kind": "label"
+  },
+  "agent.plan.title": {
+    "description": "Heading of the checklist an assistant shows for a multi-step task (its plan), in a reply and in the bar over the message box.",
+    "kind": "label",
+    "maxChars": 16
+  },
+  "agent.plan.progress": {
+    "description": "How many plan steps are done out of all of them, next to the Plan heading.",
+    "kind": "label",
+    "vars": {
+      "done": "Formatted number of completed steps",
+      "total": "Formatted number of steps"
+    }
+  },
+  "agent.diff.newFile": {
+    "description": "Small tag in a file diff's header when the agent created the file.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "agent.diff.noChanges": {
+    "description": "Shown in a file diff when the before and after texts are the same.",
+    "kind": "sentence"
+  },
+  "agent.diff.unchanged": {
+    "description": "Separator in a file diff standing for lines that didn't change and aren't shown.",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted number of hidden unchanged lines"
+    }
+  },
+  "agent.diff.cut": {
+    "description": "Note under a file diff when the file was too long to keep whole.",
+    "kind": "sentence"
+  },
+  "agent.slash.aria": {
+    "description": "Accessible label for the slash-command menu that opens when the message starts with '/'.",
+    "kind": "aria"
+  },
+  "agent.slash.builtin.compact": {
+    "description": "Description of Etude's own /compact command in the slash-command menu.",
+    "kind": "sentence"
+  },
+  "agent.slash.builtin.clear": {
+    "description": "Description of Etude's own /clear command in the slash-command menu: the chat starts over for the assistant.",
+    "kind": "sentence"
+  },
   "agent.tool.verb.reading": {
     "description": "Leading verb on a live tool row while reading an attachment or screen.",
     "kind": "status",
@@ -21443,6 +21524,14 @@
   "settings.agents.harness.envHint": {
     "description": "Settings interface, agents harness; used in web/src/components/settings-agents.tsx.",
     "kind": "label"
+  },
+  "settings.agents.harness.cwdLabel": {
+    "description": "Settings interface, agents harness; used in web/src/components/settings-agents.tsx. Label of the field for the folder an AI agent program runs in.",
+    "kind": "label"
+  },
+  "settings.agents.harness.cwdHint": {
+    "description": "Settings interface, agents harness; used in web/src/components/settings-agents.tsx. Help text under the working-folder field; CLAUDE.md and AGENTS.md are file names and stay as is.",
+    "kind": "sentence"
   },
   "settings.agents.effort.pickModelFirst": {
     "description": "Settings interface, agents effort; used in web/src/components/settings-agents.tsx.",

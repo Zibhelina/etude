@@ -4083,6 +4083,28 @@
     "other": "{n} niet uitgevoerd"
   },
   "agent.tool.verb.planned": "Gepland",
+  "agent.tool.verb.compacting": "Vat samen",
+  "agent.tool.verb.compacted": "Samengevat",
+  "agent.tool.verb.couldNotCompact": "Samenvatten mislukt",
+  "agent.tool.label.earlierMessages": "eerdere berichten",
+  "agent.tool.label.earlierMessagesCount": {
+    "one": "{n} eerder bericht",
+    "other": "{n} eerdere berichten"
+  },
+  "agent.tool.verb.cleared": "Gewist",
+  "agent.tool.label.context": "de context: vanaf hier opnieuw beginnen",
+  "agent.plan.title": "Plan",
+  "agent.plan.progress": "{done}/{total}",
+  "agent.diff.newFile": "nieuw bestand",
+  "agent.diff.noChanges": "Geen wijzigingen in de tekst.",
+  "agent.diff.unchanged": {
+    "one": "{n} ongewijzigde regel",
+    "other": "{n} ongewijzigde regels"
+  },
+  "agent.diff.cut": "Het bestand is lang; alleen het begin wordt vergeleken.",
+  "agent.slash.aria": "Opdrachten",
+  "agent.slash.builtin.compact": "Vat de chat tot nu toe samen, zodat die minder context van het model inneemt",
+  "agent.slash.builtin.clear": "Opnieuw beginnen: eerdere berichten blijven in beeld, maar vallen buiten de context",
   "agent.tool.verb.reading": "Leest",
   "agent.tool.verb.read": "Gelezen",
   "agent.tool.verb.couldNotRead": "Kon niet lezen",
@@ -5190,6 +5212,8 @@
   "settings.agents.harness.customCommandLabel": "Aangepaste ACP-opdracht",
   "settings.agents.harness.customCommandHint": "Optioneel: vervang het harness door een programma dat ACP spreekt via stdin en stdout.",
   "settings.agents.harness.envHint": "NAME=value-paren, alleen voor het programma van deze agent.",
+  "settings.agents.harness.cwdLabel": "Werkmap",
+  "settings.agents.harness.cwdHint": "Waar de agent werkt: het project waaruit hij zijn eigen instructies leest (CLAUDE.md, AGENTS.md) en dat hij bewerkt. Leeg is je thuismap.",
   "settings.agents.effort.pickModelFirst": "Kies eerst een model.",
   "settings.agents.createButton": "Aanmaken",
   "settings.agents.look.usePicture": "Afbeelding gebruiken",

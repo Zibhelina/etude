@@ -464,3 +464,23 @@ test("agent profiles: an external brain may list harnesses; each is a named agen
   assert.throws(() => checkProfile({ id: "pal", name: "Pal", brain: { kind: "external", agent: "pal", harnesses: [{ agent: "a", name: "A" }, { agent: "a", name: "B" }] } }), /twice/);
   assert.throws(() => checkProfile({ id: "pal", name: "Pal", brain: { kind: "external", agent: "pal", harnesses: [{ agent: "a", name: "" }] } }), /name must be/);
 });
+
+test("a harness's working folder: kept on this device's agent, shown in the card's setup, checked", async () => {
+  const { pickToBrain } = await import("../src/core/agent-profiles.ts");
+  const { agentCwd } = await import("../src/core/acp.ts");
+  const r = pickToBrain("tutor", "Tutor", { kind: "agent", preset: "claude", cwd: "~/Projects/site" });
+  assert.equal(r.agent?.cwd, "~/Projects/site");
+  assert.equal(agentCwd(r.agent!), join((await import("node:os")).homedir(), "Projects/site"));
+  assert.equal(pickToBrain("tutor", "Tutor", { kind: "agent", preset: "claude", cwd: "" }).agent?.cwd, undefined);
+  assert.throws(() => pickToBrain("tutor", "Tutor", { kind: "agent", preset: "claude", cwd: "relative/dir" }), /full folder path/);
+  const dir = temp();
+  const e = await Etude.open(join(dir, "etude.db"), { home: dir });
+  try {
+    e.updateSettings({ ai: { ...e.settings().ai, agents: [{ id: "p-site", name: "Site", command: "claude-agent-acp", args: [], cwd: dir, preset: "claude" }] } });
+    e.addAgentProfile({ id: "p-site", name: "Site", brain: { kind: "external", agent: "p-site" } });
+    const p = agentFor(e).profiles().profiles.find((x) => x.id === "p-site");
+    assert.equal(p?.setup?.cwd, dir);
+  } finally {
+    e.close();
+  }
+});

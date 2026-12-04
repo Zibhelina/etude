@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // A scripted ACP agent for tests: it answers initialize, session/new, session/load and session/prompt over
 // stdio, and logs every message it receives to $FAKE_ACP_LOG (one JSON line each). What a prompt does depends
-// on its last text block: "hello", "tool", "ask", "wait", "plan", "mcpread", "mcp <deck name>", "work" (waits for a "/steer <words>")
-// or "edit <path>".
+// on its last text block: "hello", "tool", "ask", "wait", "plan", "mcpread", "mcp <deck name>", "work" (waits for a "/steer <words>"),
+// "edit <path>", "planwork" (a plan that moves while the turn runs), "diff" (a step that changes two files) or "/help …" (its own slash command). FAKE_ACP_MODES=1 offers
+// its modes the older way (`modes` and session/set_mode) instead of as a config option.
 import { spawn } from "node:child_process";
 import { appendFileSync } from "node:fs";
 
@@ -25,8 +26,12 @@ const picks = new Map();
 const configOptions = (sessionId) => {
   const p = picks.get(sessionId) ?? picks.set(sessionId, { model: "fake:small", reasoning_effort: "medium", edit_approval_policy: "ask" }).get(sessionId);
   const select = (id, name, category, values) => ({ id, name, category, type: "select", currentValue: p[id], options: values.map(([value, n]) => ({ value, name: n })) });
+  if (process.env.FAKE_ACP_MODES === "1")
+    return [
+      select("model", "Model", "model", [["fake:small", "Fake · small"], ["fake:big", "Fake · big"], ["other:huge", "Other · huge"]]),
+    ];
   return [
-    select("edit_approval_policy", "Edits", "mode", [["ask", "Ask"], ["session", "Allow"]]),
+    select("edit_approval_policy", "Edits", "mode", [["ask", "Ask"], ["session", "Allow"], ["bypassPermissions", "Bypass permissions"]]),
     select("model", "Model", "model", [["fake:small", "Fake · small"], ["fake:big", "Fake · big"], ["other:huge", "Other · huge"]]),
     select("reasoning_effort", "Reasoning effort", "thought_level", [["low", "low"], ["medium", "medium"], ["high", "high"]]),
   ];
@@ -36,8 +41,10 @@ const cancels = new Map();
 // Turns that take words while they run (the "work" prompt), by session: what a /steer hands them.
 const steers = new Map();
 /** Like Hermes: the agent's slash commands, sent once a session exists. FAKE_ACP_STEER=0 leaves /steer out. */
-const commands = (sessionId) =>
-  update(sessionId, { sessionUpdate: "available_commands_update", availableCommands: [{ name: "help", description: "Help" }, ...(process.env.FAKE_ACP_STEER === "0" ? [] : [{ name: "steer", description: "Steer the running turn" }])] });
+const commands = (sessionId) => (process.env.FAKE_ACP_COMMANDS_MS ? setTimeout(() => listCommands(sessionId), Number(process.env.FAKE_ACP_COMMANDS_MS)) : listCommands(sessionId));
+/** FAKE_ACP_COMMANDS_MS: how long after the session opens the list comes (Claude Code's comes a moment later). */
+const listCommands = (sessionId) =>
+  update(sessionId, { sessionUpdate: "available_commands_update", availableCommands: [{ name: "help", description: "Help", input: { hint: "[topic]" } }, ...(process.env.FAKE_ACP_STEER === "0" ? [] : [{ name: "steer", description: "Steer the running turn" }])] });
 const editRequest = async (sessionId, path) => {
   const toolCall = { toolCallId: "t6", title: `Edit ${path}`, kind: "edit", locations: [{ path }], rawInput: { path } };
   update(sessionId, { sessionUpdate: "tool_call", ...toolCall, status: "pending" });
@@ -183,6 +190,36 @@ async function prompt(id, { sessionId, prompt }) {
     chunk(sessionId, "You have 3 decks.");
     return done();
   }
+  if (text.startsWith("/help")) {
+    chunk(sessionId, `helped (${prompt.length} block${prompt.length === 1 ? "" : "s"})`);
+    return done();
+  }
+  if (text === "diff") {
+    update(sessionId, {
+      sessionUpdate: "tool_call",
+      toolCallId: "t9",
+      title: "Edit files",
+      kind: "edit",
+      status: "completed",
+      content: [
+        { type: "diff", path: "/p/a.txt", oldText: "one\ntwo\nthree", newText: "one\n2\nthree" },
+        { type: "diff", path: "/p/new.txt", newText: "hi" },
+      ],
+    });
+    chunk(sessionId, "Changed two files.");
+    return done();
+  }
+  if (text === "planwork") {
+    const plan = (a, b, c) => update(sessionId, { sessionUpdate: "plan", entries: [{ content: "Read the decks", status: a, priority: "medium" }, { content: "Make the new deck", status: b, priority: "medium" }, { content: "Check the cards", status: c, priority: "low" }] });
+    const pause = () => new Promise((r) => setTimeout(r, Number(process.env.FAKE_PLAN_MS ?? 900)));
+    plan("in_progress", "pending", "pending");
+    await pause();
+    plan("completed", "in_progress", "pending");
+    await pause();
+    plan("completed", "completed", "completed");
+    chunk(sessionId, "All three steps are done.");
+    return done();
+  }
   if (text === "plan") {
     update(sessionId, { sessionUpdate: "plan", entries: [{ content: "Look", priority: "high", status: "completed" }, { content: "Make", priority: "high", status: "pending" }] });
     chunk(sessionId, "Planned.");
@@ -269,7 +306,8 @@ process.stdin.on("data", (d) => {
     else if (m.method === "session/new") {
       const sessionId = `s${++sessions}-${process.pid}`;
       mcpBySession.set(sessionId, p.mcpServers);
-      send({ jsonrpc: "2.0", id: m.id, result: { sessionId, configOptions: configOptions(sessionId) } });
+      const modes = process.env.FAKE_ACP_MODES === "1" ? { modes: { currentModeId: "default", availableModes: [{ id: "default", name: "Default" }, { id: "plan", name: "Plan" }, { id: "yolo", name: "YOLO" }] } } : {};
+      send({ jsonrpc: "2.0", id: m.id, result: { sessionId, configOptions: configOptions(sessionId), ...modes } });
       commands(sessionId);
     } else if (m.method === "session/load") {
       mcpBySession.set(p.sessionId, p.mcpServers);
@@ -300,6 +338,9 @@ process.stdin.on("data", (d) => {
       configOptions(p.sessionId);
       picks.get(p.sessionId)[p.configId] = p.value;
       send({ jsonrpc: "2.0", id: m.id, result: { configOptions: configOptions(p.sessionId) } });
+    } else if (m.method === "session/set_mode") {
+      send({ jsonrpc: "2.0", id: m.id, result: {} });
+      update(p.sessionId, { sessionUpdate: "current_mode_update", currentModeId: p.modeId });
     } else if (m.method === "session/prompt") prompt(m.id, p);
     else if (m.method === "_session/steering") {
       const text = [...(p.prompt ?? [])].reverse().find((b) => b.type === "text")?.text ?? "";

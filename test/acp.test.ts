@@ -114,10 +114,76 @@ test("acp: tool calls and their updates become tool steps; plans show as a step"
   assert.equal(c.text, "You have 3 decks.");
   assert.equal(c.changed, false);
 
-  const p = (await a.send(conv.id, { text: "plan" })).content as AssistantContent;
-  const plan = p.items.find((i) => i.type === "tool") as any;
-  assert.equal(plan.label, "plan · 2 steps");
-  assert.equal(plan.output, "[x] Look\n[ ] Make");
+  const planEvents: AgentEvent[] = [];
+  const p = (await a.send(conv.id, { text: "plan" }, (ev) => planEvents.push(ev))).content as AssistantContent;
+  const plan = p.items.find((i) => i.type === "plan") as any;
+  assert.deepEqual(plan.entries, [{ content: "Look", status: "completed", priority: "high" }, { content: "Make", status: "pending", priority: "high" }]);
+  assert.ok(!p.items.some((i) => i.type === "tool"), "a plan isn't a tool step");
+  assert.deepEqual((planEvents.find((x) => x.type === "plan") as any).entries.map((x: any) => x.status), ["completed", "pending"]);
+  e.close();
+});
+
+test("acp: a step's file changes are kept as diffs", async () => {
+  const { e, a } = await setup();
+  const conv = chat(e, a, "fake");
+  const c = (await a.send(conv.id, { text: "diff" })).content as AssistantContent;
+  const tool = c.items.find((i) => i.type === "tool") as any;
+  assert.deepEqual(tool.diffs, [
+    { path: "/p/a.txt", oldText: "one\ntwo\nthree", newText: "one\n2\nthree" },
+    { path: "/p/new.txt", oldText: null, newText: "hi" },
+  ]);
+  e.close();
+});
+
+test("acp: the agent's slash commands are offered, and one goes alone as the message", async () => {
+  const { e, a, received } = await setup();
+  const conv = chat(e, a, "fake");
+  await a.send(conv.id, { text: "hello" });
+  const ctl = await a.controls(conv.id);
+  assert.deepEqual(ctl.commands?.find((c) => c.name === "help"), { name: "help", description: "Help", hint: "[topic]" });
+  // A new chat with the same agent offers them before it has a session.
+  const fresh = await a.controls(null, "p-fake");
+  assert.ok(fresh.commands?.some((c) => c.name === "help"));
+
+  const c = (await a.send(conv.id, { text: "/help decks", page: "/" })).content as AssistantContent;
+  assert.equal(c.text, "helped (1 block)");
+  const pr = received().filter((x) => x.method === "session/prompt").at(-1);
+  assert.deepEqual(pr.params.prompt, [{ type: "text", text: "/help decks" }]);
+  // A slash that isn't one of its commands is an ordinary message, with the context first.
+  await a.send(conv.id, { text: "/nope hello" });
+  const pr2 = received().filter((x) => x.method === "session/prompt").at(-1);
+  assert.match(pr2.params.prompt[0].text, /<etude-context>/);
+  e.close();
+});
+
+test("acp: the mode is a picker; modes that act without asking need Allow everything", async () => {
+  const { e, a, received } = await setup();
+  const conv = chat(e, a, "fake");
+  await a.send(conv.id, { text: "hello" });
+  a.setPermission("dangerous");
+  let mode = (await a.controls(conv.id)).controls.find((c) => c.category === "mode")!;
+  assert.deepEqual(mode.options.map((o) => o.value), ["ask", "session"]);
+  await assert.rejects(a.setControl(conv.id, "edit_approval_policy", "bypassPermissions"), /Allow everything/);
+  mode = (await a.setControl(conv.id, "edit_approval_policy", "session")).controls.find((c) => c.category === "mode")!;
+  assert.equal(mode.currentValue, "session");
+  a.setPermission("allow");
+  mode = (await a.setControl(conv.id, "edit_approval_policy", "bypassPermissions")).controls.find((c) => c.category === "mode")!;
+  assert.equal(mode.currentValue, "bypassPermissions");
+  assert.ok(received().some((x) => x.method === "session/set_config_option" && x.params.configId === "edit_approval_policy" && x.params.value === "bypassPermissions"));
+  e.close();
+});
+
+test("acp: an agent's older modes show as a picker set with session/set_mode", async () => {
+  const { e, a, received } = await setup({ FAKE_ACP_MODES: "1" });
+  const conv = chat(e, a, "fake");
+  await a.send(conv.id, { text: "hello" });
+  a.setPermission("dangerous");
+  const mode = (await a.controls(conv.id)).controls.find((c) => c.category === "mode")!;
+  assert.equal(mode.id, "_mode");
+  assert.deepEqual(mode.options.map((o) => o.value), ["default", "plan"], "YOLO needs Allow everything");
+  const after = await a.setControl(conv.id, "_mode", "plan");
+  assert.equal(after.controls.find((c) => c.category === "mode")!.currentValue, "plan");
+  assert.deepEqual(received().find((x) => x.method === "session/set_mode").params, { sessionId: a.conversation(conv.id).acpSession, modeId: "plan" });
   e.close();
 });
 
@@ -750,4 +816,38 @@ test("hermes background tasks: reads live async_delegations subagents and proces
       { id: "proc_live", kind: "execute", title: "blender -b scene.blend" },
     ],
   );
+});
+
+test("acp: an agent works in its folder; a folder that's gone says so", async () => {
+  const { e, a, dir, received } = await setup();
+  const work = join(dir, "project");
+  (await import("node:fs")).mkdirSync(work);
+  const agents = e.settings().ai.agents!;
+  e.updateSettings({ ai: { ...e.settings().ai, agents: [{ ...agents[0], cwd: work }] } });
+  const conv = chat(e, a, "fake");
+  await a.send(conv.id, { text: "hello" });
+  assert.equal(received().find((x) => x.method === "session/new").params.cwd, work);
+  a.closeAgents();
+  e.updateSettings({ ai: { ...e.settings().ai, agents: [{ ...agents[0], cwd: join(dir, "gone") }] } });
+  const r = (await a.send(chat(e, a, "fake").id, { text: "hello" })).content as AssistantContent;
+  assert.match(r.error ?? "", /doesn't exist on this computer/);
+  e.close();
+});
+
+test("acp: /clear opens a new session for the chat's next message, without the earlier messages", async () => {
+  const { e, a, received } = await setup();
+  const conv = chat(e, a, "fake");
+  await a.send(conv.id, { text: "hello" });
+  const first = a.conversation(conv.id).acpSession;
+  assert.ok((await a.controls(conv.id)).commands?.some((c) => c.name === "clear" && c.builtin));
+  const prompts = () => received().filter((x) => x.method === "session/prompt");
+  const before = prompts().length;
+  const c = (await a.send(conv.id, { text: "/clear" })).content as AssistantContent;
+  assert.equal((c.items[0] as any).tool, "clear");
+  assert.equal(prompts().length, before, "/clear isn't sent to the agent");
+  await a.send(conv.id, { text: "hello" });
+  const last = prompts().at(-1);
+  assert.notEqual(last.params.sessionId, first);
+  assert.ok(!JSON.stringify(last.params.prompt).includes("earlier-in-this-chat"), "no transcript of the cleared messages");
+  e.close();
 });

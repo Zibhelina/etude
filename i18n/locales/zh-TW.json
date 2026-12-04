@@ -3823,6 +3823,26 @@
     "other": "{n} 項未執行"
   },
   "agent.tool.verb.planned": "已規劃",
+  "agent.tool.verb.compacting": "正在摘要",
+  "agent.tool.verb.compacted": "已摘要",
+  "agent.tool.verb.couldNotCompact": "無法摘要",
+  "agent.tool.label.earlierMessages": "先前的訊息",
+  "agent.tool.label.earlierMessagesCount": {
+    "other": "先前的 {n} 則訊息"
+  },
+  "agent.tool.verb.cleared": "已清除",
+  "agent.tool.label.context": "上下文:從這裡重新開始",
+  "agent.plan.title": "計畫",
+  "agent.plan.progress": "{done}/{total}",
+  "agent.diff.newFile": "新檔案",
+  "agent.diff.noChanges": "文字沒有變更。",
+  "agent.diff.unchanged": {
+    "other": "{n} 行未變更"
+  },
+  "agent.diff.cut": "檔案較長,只比較開頭部分。",
+  "agent.slash.aria": "指令",
+  "agent.slash.builtin.compact": "摘要目前為止的對話,減少占用模型的上下文",
+  "agent.slash.builtin.clear": "重新開始:先前的訊息仍顯示在畫面上,但不再計入上下文",
   "agent.tool.verb.reading": "正在讀取",
   "agent.tool.verb.read": "已讀取",
   "agent.tool.verb.couldNotRead": "無法讀取",
@@ -4914,6 +4934,8 @@
   "settings.agents.harness.customCommandLabel": "自訂 ACP 指令",
   "settings.agents.harness.customCommandHint": "選填：以任何透過 stdin 與 stdout 支援 ACP 協定的程式取代此執行環境。",
   "settings.agents.harness.envHint": "NAME=value 格式的配對，僅套用於此助理的程式。",
+  "settings.agents.harness.cwdLabel": "工作資料夾",
+  "settings.agents.harness.cwdHint": "代理程式工作的位置:它讀取自身指示(CLAUDE.md、AGENTS.md)並進行編輯的專案。留空則為你的主資料夾。",
   "settings.agents.effort.pickModelFirst": "請先選擇模型。",
   "settings.agents.createButton": "建立",
   "settings.agents.look.usePicture": "使用圖片",

@@ -13,6 +13,29 @@ export interface Attachment {
   url?: string;
 }
 
+/** A file an external agent changed in one step: before (null for a new file) and after. */
+export interface FileDiff {
+  path: string;
+  oldText: string | null;
+  newText: string;
+  cut?: boolean;
+}
+
+/** One step of the plan a reply works through. */
+export interface PlanEntry {
+  content: string;
+  status: "pending" | "in_progress" | "completed";
+  priority?: "high" | "medium" | "low";
+}
+
+/** A slash command the message box offers: the agent's own, or Etude's (`builtin`). */
+export interface ChatCommand {
+  name: string;
+  description?: string;
+  hint?: string;
+  builtin?: boolean;
+}
+
 export interface ToolItem {
   type: "tool";
   id: string;
@@ -32,9 +55,17 @@ export interface ToolItem {
   /** An external agent asking permission: its own choices. */
   options?: { id: string; name: string; kind: string }[];
   chose?: string;
+  /** Files the step changed. */
+  diffs?: FileDiff[];
 }
 
-export type Item = { type: "text"; text: string } | ToolItem | { type: "ui"; action: string; path?: string } | { type: "thought"; text: string; ms: number } | { type: "steer"; text: string; attachments?: Attachment[] };
+export type Item =
+  | { type: "text"; text: string }
+  | ToolItem
+  | { type: "ui"; action: string; path?: string }
+  | { type: "thought"; text: string; ms: number }
+  | { type: "steer"; text: string; attachments?: Attachment[] }
+  | { type: "plan"; entries: PlanEntry[] };
 
 /** How much Ask asks before it acts: before every change, only before what could do harm, or never. */
 export type Permission = "ask" | "dangerous" | "allow";
@@ -52,6 +83,7 @@ export interface ChatControls {
   controls: ChatControl[];
   usage?: ContextUse;
   live: boolean;
+  commands?: ChatCommand[];
 }
 
 export interface UserContent {
@@ -127,6 +159,7 @@ export type AgentEvent =
   | { type: "error"; error: string }
   | { type: "look"; id: string; mode: "text" | "image" }
   | { type: "thought"; delta: string; ms: number }
+  | { type: "plan"; entries: PlanEntry[] }
   | { type: "steer"; text: string; attachments?: Attachment[] }
   | { type: "usage"; usage: ContextUse }
   | { type: "controls"; controls: ChatControls }

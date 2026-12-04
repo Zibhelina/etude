@@ -55,10 +55,12 @@ import {
   LiveView,
   MessageView,
   ModelPicker,
+  PlanBar,
   ProfileContext,
   useReadableOn,
   YouContext,
 } from "./agent/message-list";
+import { useSlashMenu } from "./agent/slash-menu";
 
 export { AGENT_SHORTCUT, announceDataChange, askName, openAiSettings, WITH_KEY } from "./agent/helpers";
 export { AttachmentChip, BubbleContext, LiveView, MessageView, ModelPicker, YouContext } from "./agent/message-list";
@@ -549,6 +551,23 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
     if (c.usage) setUsage(c.usage);
   }, []);
   const controls = useMemo(() => (offered?.controls ?? []).map((c) => (picks[c.id] && c.options.some((o) => o.value === picks[c.id]) ? { ...c, currentValue: picks[c.id] } : c)), [offered, picks]);
+  const commands = offered?.commands ?? [];
+  // An agent lists its commands a moment after its session opens, maybe after the pickers were read: typing "/" with
+  // none known asks again (at most every few seconds), and only the commands are taken from the answer.
+  const commandsAsked = useRef(0);
+  const askCommands = () => {
+    if (commands.length || !offered || Date.now() - commandsAsked.current < 3000) return;
+    commandsAsked.current = Date.now();
+    const forConv = convId;
+    const forProfile = profile.id;
+    agentApi
+      .controls(forConv, forProfile, false, picksRef.current.harness)
+      .then((c) => {
+        if (!c.commands?.length || (convRef.current?.id ?? null) !== forConv || profileRef.current !== forProfile) return;
+        setOffered((o) => (o ? { ...o, commands: c.commands } : o));
+      })
+      .catch(() => {});
+  };
 
   const pickModel = useCallback(async (ref: string) => {
     setModel(ref);
@@ -756,6 +775,12 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
         case "steer":
           state.items.push({ type: "steer", text: e.text, ...(e.attachments?.length ? { attachments: e.attachments } : {}) });
           break;
+        case "plan": {
+          const i = state.items.findIndex((x) => x.type === "plan");
+          if (i >= 0) state.items[i] = { type: "plan", entries: e.entries };
+          else state.items.push({ type: "plan", entries: e.entries });
+          break;
+        }
         case "usage":
           if (!state.detached) setUsage(e.usage);
           return;
@@ -982,7 +1007,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
       send();
     }
   }, [text]);
-  return { phone, convs, conv, models, model: shownModel, profile, profiles, pickProfile, showModel, unavailable, text, setText, atts, setAtts, live, busy, bgTasks, ready, scroller, input, fileInput, stick, openConv, pickModel, addFiles, send, stop, steer, canSteer, answer, undo, rename, removeConv, touchConv, notConfigured, messages, empty, canSend, suggest, loadList, controls, pickControl, usage, reloadModels, reloadControls, consentDialog: consent.dialog };
+  return { phone, convs, conv, models, model: shownModel, profile, profiles, pickProfile, showModel, unavailable, text, setText, atts, setAtts, live, busy, bgTasks, ready, scroller, input, fileInput, stick, openConv, pickModel, addFiles, send, stop, steer, canSteer, answer, undo, rename, removeConv, touchConv, notConfigured, messages, empty, canSend, suggest, loadList, controls, commands, askCommands, pickControl, usage, reloadModels, reloadControls, consentDialog: consent.dialog };
 }
 
 /** A chat that was open in the Notebook goes back to the side panel as a tab; the panel opens if it was closed. */
@@ -1580,7 +1605,13 @@ const ChatTab = memo(function ChatTab({ tab, active, ask, phone, docked = false,
 /** The message box: morphs smoothly between a passive stadium pill and an active 2-row box with who, model, effort, permissions, context ring and send. The side panel, a docked chat and Minimi's mini chat share it. */
 export function Composer({ chat, phone, compact = false, below = false, onDelete }: { chat: ReturnType<typeof useAgentChat>; phone: boolean; /** Narrow (the mini chat): the pills shrink to their icons when there are several. */ compact?: boolean; /** The options sit in a row under the box (the mini chat), with only the text and Send inside it. */ below?: boolean; onDelete?(): void }) {
   const { t } = useI18n();
-  const { conv, models, model, profile, pickProfile, showModel, text, setText, atts, setAtts, busy, input, fileInput, pickModel, addFiles, send, stop, steer, canSteer, rename, notConfigured, messages, canSend, controls, pickControl, usage, reloadModels, reloadControls } = chat;
+  const { conv, models, model, profile, pickProfile, showModel, text, setText, atts, setAtts, busy, input, fileInput, pickModel, addFiles, send, stop, steer, canSteer, rename, notConfigured, messages, canSend, controls, commands, askCommands, pickControl, usage, reloadModels, reloadControls, suggest, live } = chat;
+  useEffect(() => {
+    if (text.startsWith("/") && !/\s/.test(text)) askCommands();
+  }, [text]); // eslint-disable-line react-hooks/exhaustive-deps
+  const slash = useSlashMenu({ commands, text, setText, run: busy ? null : suggest, focus: () => input.current?.focus() });
+  const planItem = live?.items.find((i) => i.type === "plan");
+  const planBar = planItem?.type === "plan" && planItem.entries.length > 0 ? <PlanBar entries={planItem.entries} /> : null;
   const sendText = useReadableOn("--highlight");
   const fun = useFunMode();
   const composerRef = useRef<HTMLDivElement>(null);
@@ -1736,7 +1767,7 @@ export function Composer({ chat, phone, compact = false, below = false, onDelete
   const pillControls = useMemo(
     () =>
       controls
-        .filter((c) => c.category === "harness" || c.category === "model" || c.category === "thought_level")
+        .filter((c) => c.category === "harness" || c.category === "model" || c.category === "thought_level" || c.category === "mode")
         .map((c) => ({ id: c.id, category: c.category, control: localizedModelControl(c, external, t) })),
     [controls, external, t],
   );
@@ -1746,7 +1777,7 @@ export function Composer({ chat, phone, compact = false, below = false, onDelete
     return map;
   }, [pillControls, pickControl]);
   const extraControls = useMemo(
-    () => (external ? controls.filter((c) => c.category !== "harness" && c.category !== "model" && c.category !== "thought_level") : EMPTY_CONTROLS),
+    () => (external ? controls.filter((c) => c.category !== "harness" && c.category !== "model" && c.category !== "thought_level" && c.category !== "mode") : EMPTY_CONTROLS),
     [controls, external],
   );
   const filePicker = <input ref={fileInput} type="file" multiple hidden accept={NATIVE_ATTACH} onChange={(e) => (addFiles([...(e.target.files ?? [])]), (e.target.value = ""))} />;
@@ -1843,14 +1874,16 @@ export function Composer({ chat, phone, compact = false, below = false, onDelete
   if (below)
     return (
       <div className="achat-composer-below">
+        {planBar}
         <div
           data-agent-composer
-          className="mchat-pill achat-composer is-below"
+          className="mchat-pill achat-composer is-below relative"
           onClick={(e) => {
             if (e.target === e.currentTarget) input.current?.focus();
           }}
         >
           {filePicker}
+          {slash.menu}
           {atts.length > 0 && (
             <div data-agent-atts className="achat-atts">
               {atts.map((a) => (
@@ -1867,6 +1900,7 @@ export function Composer({ chat, phone, compact = false, below = false, onDelete
             disabled={!!notConfigured}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
+              if (slash.onKeyDown(e)) return;
               if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault();
                 send();
@@ -1891,6 +1925,8 @@ export function Composer({ chat, phone, compact = false, below = false, onDelete
     );
   const labelName = askName(profile, fun);
   return (
+    <>
+        {planBar}
         <div
           ref={composerRef}
           data-agent-composer
@@ -1911,6 +1947,7 @@ export function Composer({ chat, phone, compact = false, below = false, onDelete
           }}
         >
           {filePicker}
+          {slash.menu}
           {atts.length > 0 && (
             <div data-agent-atts className="achat-atts">
               {atts.map((a) => (
@@ -1927,6 +1964,7 @@ export function Composer({ chat, phone, compact = false, below = false, onDelete
               onFocus={() => setFocused(true)}
               onChange={(e) => setText(e.target.value)}
               onKeyDown={(e) => {
+                if (slash.onKeyDown(e)) return;
                 if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                   e.preventDefault();
                   handlePrimarySubmit();
@@ -1988,5 +2026,6 @@ export function Composer({ chat, phone, compact = false, below = false, onDelete
           {attachButton}
           {sendButton}
         </div>
+    </>
   );
 }

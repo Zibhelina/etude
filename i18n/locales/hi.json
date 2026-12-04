@@ -4083,6 +4083,28 @@
     "other": "{n} नहीं चले"
   },
   "agent.tool.verb.planned": "योजना बनाई",
+  "agent.tool.verb.compacting": "सारांश बना रहा है",
+  "agent.tool.verb.compacted": "सारांश बनाया",
+  "agent.tool.verb.couldNotCompact": "सारांश नहीं बना सका",
+  "agent.tool.label.earlierMessages": "पिछले संदेश",
+  "agent.tool.label.earlierMessagesCount": {
+    "one": "{n} पिछला संदेश",
+    "other": "{n} पिछले संदेश"
+  },
+  "agent.tool.verb.cleared": "साफ़ किया",
+  "agent.tool.label.context": "संदर्भ: यहाँ से नई शुरुआत",
+  "agent.plan.title": "योजना",
+  "agent.plan.progress": "{done}/{total}",
+  "agent.diff.newFile": "नई फ़ाइल",
+  "agent.diff.noChanges": "टेक्स्ट में कोई बदलाव नहीं।",
+  "agent.diff.unchanged": {
+    "one": "{n} अपरिवर्तित पंक्ति",
+    "other": "{n} अपरिवर्तित पंक्तियाँ"
+  },
+  "agent.diff.cut": "फ़ाइल लंबी है; केवल उसकी शुरुआत की तुलना की गई है।",
+  "agent.slash.aria": "कमांड",
+  "agent.slash.builtin.compact": "अब तक की चैट का सारांश बनाएँ, ताकि वह मॉडल का कम संदर्भ ले",
+  "agent.slash.builtin.clear": "नई शुरुआत: पिछले संदेश स्क्रीन पर रहते हैं, पर संदर्भ से हट जाते हैं",
   "agent.tool.verb.reading": "पढ़ रहा है",
   "agent.tool.verb.read": "पढ़ा",
   "agent.tool.verb.couldNotRead": "पढ़ा नहीं जा सका",
@@ -5190,6 +5212,8 @@
   "settings.agents.harness.customCommandLabel": "कस्टम ACP कमांड",
   "settings.agents.harness.customCommandHint": "वैकल्पिक: हार्नेस को किसी ऐसे प्रोग्राम से बदलें जो stdin और stdout पर ACP बोलता हो।",
   "settings.agents.harness.envHint": "NAME=value जोड़े, केवल इस एजेंट के प्रोग्राम के लिए।",
+  "settings.agents.harness.cwdLabel": "कार्य फ़ोल्डर",
+  "settings.agents.harness.cwdHint": "एजेंट कहाँ काम करता है: वह प्रोजेक्ट जिससे वह अपने निर्देश पढ़ता है (CLAUDE.md, AGENTS.md) और जिसे संपादित करता है। खाली होने पर आपका होम फ़ोल्डर।",
   "settings.agents.effort.pickModelFirst": "पहले कोई मॉडल चुनें।",
   "settings.agents.createButton": "बनाएँ",
   "settings.agents.look.usePicture": "चित्र का उपयोग करें",

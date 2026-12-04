@@ -303,7 +303,7 @@ export function brainSummary(b: AgentBrain, agentName?: string): string {
 export type BrainPick =
   | { kind: "model"; model: string | null; effort?: BrainEffort }
   | { kind: "hermes"; profile: string }
-  | { kind: "agent"; preset: Exclude<ExternalVia, "hermes">; command?: string; args?: string[]; env?: Record<string, string> };
+  | { kind: "agent"; preset: Exclude<ExternalVia, "hermes">; command?: string; args?: string[]; env?: Record<string, string>; cwd?: string };
 
 /** The brain and this device's agent entry (or none) a pick makes for a profile. Throws ProfileError. */
 export function pickToBrain(profileId: string, name: string, raw: unknown): { brain: AgentBrain; agent: AcpAgentDef | null } {
@@ -330,6 +330,11 @@ export function pickToBrain(profileId: string, name: string, raw: unknown): { br
       const env = pick.env as Record<string, unknown>;
       if (typeof env !== "object" || Array.isArray(env) || Object.entries(env).some(([k, v]) => !/^[A-Za-z_][A-Za-z0-9_]*$/.test(k) || typeof v !== "string")) return fail("brain.env must map variable names to text");
       if (Object.keys(env).length) def.env = { ...(env as Record<string, string>) };
+    }
+    if (pick.cwd !== undefined && pick.cwd !== null && String(pick.cwd).trim()) {
+      const cwd = String(pick.cwd).trim();
+      if (!/^(~($|\/)|\/|[A-Za-z]:[\\/])/.test(cwd)) return fail("brain.cwd must be a full folder path (or start with ~)");
+      def.cwd = cwd;
     }
     return { brain: { kind: "external", agent: profileId, via: preset.id as ExternalVia }, agent: def };
   }

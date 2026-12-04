@@ -64,7 +64,7 @@ const tokens = (n: number) => currentLocale() !== "en" && currentLocale() !== "e
   : n >= 1e6 ? `${+(n / 1e6).toFixed(n % 1e6 ? 1 : 0)}M` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(n);
 
 /** One picker as a pill: its current value, and a menu of the rest (searchable and grouped when it's long). */
-export const ControlPicker = memo(function ControlPicker({ control, onPick, disabled, label, onReload }: { control: ChatControl; onPick(value: string): void; disabled?: boolean; label?: string; /** Asks the agent for its choices again (the model list). */ onReload?: () => Promise<unknown> }) {
+export const ControlPicker = memo(function ControlPicker({ control, onPick, disabled, label, onReload, className }: { control: ChatControl; onPick(value: string): void; disabled?: boolean; label?: string; /** Asks the agent for its choices again (the model list). */ onReload?: () => Promise<unknown>; className?: string }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const current = control.options.find((o) => o.value === control.currentValue);
@@ -84,7 +84,7 @@ export const ControlPicker = memo(function ControlPicker({ control, onPick, disa
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button type="button" disabled={disabled} aria-label={t("agent.control.pickerAria", { name: control.name, value: current ? short(current.name) : control.currentValue })} data-agent-control={control.id} className={PILL}>
+        <button type="button" disabled={disabled} aria-label={t("agent.control.pickerAria", { name: control.name, value: current ? short(current.name) : control.currentValue })} data-agent-control={control.id} className={className ?? PILL}>
           <span className="truncate">{label ?? (current ? short(current.name) : control.currentValue || control.name)}</span>
           <ChevronDown className="achat-pill-chev" />
         </button>

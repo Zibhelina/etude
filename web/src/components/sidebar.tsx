@@ -110,7 +110,8 @@ export function Sidebar({ path, mode, onMode }: { path: string; mode: "open" | "
   // - Hover (while nothing is docked): transient glass peek below the tab bar, protected by a geometric safe-triangle
   //   corridor so sweeping diagonally down-right toward a file at the bottom NEVER closes or hijacks the drawer;
   //   it only disappears once the pointer moves outside.
-  // - Click (or Pin): cleanly docks side-by-side beside the main sidebar, pushing content without overlapping it.
+  // - Click on Notebook / Agents: navigates straight to that screen's main page (Notebook home / blank chat).
+  // - Pin inside the peek header (or Ctrl+Shift+S): docks side-by-side beside the main sidebar without overlapping.
   type DrawerKind = "notes" | "agents";
   const [docked, setDocked] = useState<DrawerKind | null>(null);
   const [dockMounted, setDockMounted] = useState<DrawerKind | null>(null);
@@ -627,10 +628,6 @@ export function Sidebar({ path, mode, onMode }: { path: string; mode: "open" | "
                   <button
                     onClick={(e) => {
                       const modSplit = (e.metaKey || e.ctrlKey) && e.shiftKey;
-                      if (drawerKind && !modSplit) {
-                        toggleDock(drawerKind);
-                        return;
-                      }
                       const how: ScreenOpen = modSplit ? "side" : "new";
                       closePeek();
                       if (openScreen(n.to, how)) return;

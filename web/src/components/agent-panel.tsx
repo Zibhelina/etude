@@ -3,7 +3,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import { createPortal } from "react-dom";
 import { ControlPicker, ContextRing, PermissionPicker, PILL, type SessionFacts } from "@/components/agent-controls";
 import { localizedModelControl } from "@/lib/agent-control-labels";
-import { ArrowUp, ChevronDown, ChevronLeft, ChevronsRight, CornerUpRight, Loader2, Plus, Square, X } from "lucide-react";
+import { ArrowUp, ChevronLeft, ChevronsRight, CornerUpRight, Loader2, Mic, Plus, Square, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -52,10 +52,12 @@ import {
   AttachmentChip,
   BackgroundTasksBar,
   EmptyState,
+  EmptyStateLinks,
   LiveView,
   MessageView,
   ModelPicker,
   ProfileContext,
+  useAgentToday,
   useReadableOn,
   YouContext,
 } from "./agent/message-list";
@@ -1486,6 +1488,9 @@ const ChatTab = memo(function ChatTab({ tab, active, ask, phone, docked = false,
     return () => window.removeEventListener("keydown", h);
   }, [active, side, docked]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const quietEmpty = !notConfigured && empty && !(profile?.banner && profile.available);
+  const emptyToday = useAgentToday(quietEmpty);
+
   return (
     <ProfileContext.Provider value={profile}>
     {chat.consentDialog}
@@ -1571,12 +1576,13 @@ const ChatTab = memo(function ChatTab({ tab, active, ask, phone, docked = false,
           </div>
         )
       )}
-      <div className="relative min-h-0 flex-1">
+      <div className="relative flex min-h-0 flex-1 flex-col" data-agent-empty={quietEmpty ? "" : undefined}>
+      <div className={cn("relative min-h-0", quietEmpty ? "flex-[1_1_auto]" : "flex-1")}>
         <div aria-hidden data-agent-fade className={cn("pointer-events-none absolute inset-x-0 top-0 z-10 h-6 bg-gradient-to-b from-[var(--achat-bg)] to-transparent transition-opacity duration-200", scrolled ? "opacity-100" : "opacity-0")} />
         <div
           ref={scroller}
           data-agent-scroll
-          className="flex h-full flex-col overflow-y-auto px-4 pt-3 pb-14 phone:px-3.5"
+          className={cn("flex h-full flex-col overflow-y-auto px-4 pt-3 phone:px-3.5", quietEmpty ? "pb-0" : "pb-14")}
           onScroll={(e) => {
             const el = e.currentTarget;
             if (el.clientHeight === 0) return;
@@ -1598,7 +1604,7 @@ const ChatTab = memo(function ChatTab({ tab, active, ask, phone, docked = false,
             </div>
           ) : empty ? (
             <div className="mx-auto flex w-full max-w-[608px] flex-1 flex-col">
-              <EmptyState onPick={suggest} onFile={() => fileInput.current?.click()} />
+              <EmptyState onPick={suggest} onFile={() => fileInput.current?.click()} today={emptyToday} />
             </div>
           ) : (
             <RichContext.Provider value={host}>
@@ -1620,8 +1626,22 @@ const ChatTab = memo(function ChatTab({ tab, active, ask, phone, docked = false,
         </div>
       </div>
 
-      <div data-agent-composer-wrap className="mx-auto w-full max-w-[640px] shrink-0 px-4 pt-1 pb-[max(1rem,env(safe-area-inset-bottom))] phone:px-3.5 phone:pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <div
+        data-agent-composer-wrap
+        className={cn(
+          "mx-auto w-full shrink-0 px-4 phone:px-3.5",
+          quietEmpty
+            ? "max-w-[608px] py-0"
+            : "max-w-[640px] pt-1 pb-[max(1rem,env(safe-area-inset-bottom))] phone:pb-[max(0.75rem,env(safe-area-inset-bottom))]",
+        )}
+      >
         <Composer chat={chat} phone={phone} active={active} onDelete={conv ? () => remove(conv.id) : undefined} />
+      </div>
+      {quietEmpty && (
+        <div className="min-h-0 flex-[1.15_1_auto] shrink-0">
+          <EmptyStateLinks onPick={suggest} onFile={() => fileInput.current?.click()} today={emptyToday} />
+        </div>
+      )}
       </div>
       </div>
     </div>
@@ -1638,6 +1658,8 @@ export function Composer({ chat, phone, compact = false, below = false, active =
   const composerRef = useRef<HTMLDivElement>(null);
   const [focused, setFocused] = useState(false);
   const [pinned, setPinned] = useState(false);
+  const [dictating, setDictating] = useState(false);
+  const recognitionRef = useRef<{ stop(): void; abort(): void } | null>(null);
   const [dragY, setDragY] = useState(0);
   const pinnedRef = useRef(false);
   pinnedRef.current = pinned;
@@ -1681,7 +1703,62 @@ export function Composer({ chat, phone, compact = false, below = false, active =
     }
   }, [input]);
 
+  const stopDictation = useCallback(() => {
+    try {
+      recognitionRef.current?.stop();
+    } catch {}
+    recognitionRef.current = null;
+    setDictating(false);
+  }, []);
+
+  useEffect(() => stopDictation, [stopDictation]);
+
+  const toggleDictation = useCallback(() => {
+    if (dictating) {
+      stopDictation();
+      return;
+    }
+    const w = window as unknown as { SpeechRecognition?: new () => any; webkitSpeechRecognition?: new () => any };
+    const SR = w.SpeechRecognition || w.webkitSpeechRecognition;
+    if (!SR) {
+      toast.info("Voice dictation isn't supported in this browser");
+      return;
+    }
+    try {
+      const rec = new SR();
+      rec.continuous = true;
+      rec.interimResults = false;
+      rec.onresult = (ev: any) => {
+        let heard = "";
+        for (let i = ev.resultIndex; i < ev.results.length; i++) {
+          if (ev.results[i].isFinal) heard += ev.results[i][0]?.transcript ?? "";
+        }
+        const chunk = heard.trim();
+        if (!chunk) return;
+        const prev = textRef.current;
+        setText(prev ? `${prev.trimEnd()} ${chunk}` : chunk);
+        setFocused(true);
+      };
+      rec.onerror = () => {
+        recognitionRef.current = null;
+        setDictating(false);
+      };
+      rec.onend = () => {
+        recognitionRef.current = null;
+        setDictating(false);
+      };
+      recognitionRef.current = rec;
+      setDictating(true);
+      rec.start();
+    } catch {
+      recognitionRef.current = null;
+      setDictating(false);
+      toast.error("Could not start microphone");
+    }
+  }, [dictating, stopDictation, setText]);
+
   const handlePrimarySubmit = useCallback(() => {
+    if (dictating) stopDictation();
     if (canSteer) {
       if (!below) foldComposer();
       void steer();
@@ -1689,7 +1766,7 @@ export function Composer({ chat, phone, compact = false, below = false, active =
       if (!below) foldComposer();
       void send();
     }
-  }, [below, canSteer, canSend, foldComposer, steer, send]);
+  }, [below, canSteer, canSend, dictating, stopDictation, foldComposer, steer, send]);
 
   // Collapse back to passive pill when clicking outside the composer while no Radix popover/dialog is open.
   useEffect(() => {
@@ -1814,6 +1891,7 @@ export function Composer({ chat, phone, compact = false, below = false, active =
     () => (external ? controls.filter((c) => c.category !== "harness" && c.category !== "model" && c.category !== "thought_level") : EMPTY_CONTROLS),
     [controls, external],
   );
+  const effortItem = useMemo(() => pillControls.find((c) => c.category === "thought_level") ?? null, [pillControls]);
   const filePicker = <input ref={fileInput} type="file" multiple hidden accept={NATIVE_ATTACH} onChange={(e) => (addFiles([...(e.target.files ?? [])]), (e.target.value = ""))} />;
   const actionMode: "steer" | "stop" | "send" = canSteer ? "steer" : busy ? "stop" : "send";
   const showPrimary = canSteer || busy || canSend;
@@ -1861,6 +1939,31 @@ export function Composer({ chat, phone, compact = false, below = false, active =
             <ContextRing usage={usage} facts={facts} extra={extraControls} onPick={pickControl} onRename={conv ? rename : undefined} onDelete={onDelete} onSettings={openAiSettings} busy={busy} />
     </>
   );
+  const micButton = (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  aria-label={dictating ? "Stop dictation" : "Voice input"}
+                  aria-pressed={dictating}
+                  disabled={!!notConfigured}
+                  data-passive-control
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    toggleDictation();
+                  }}
+                  className={cn(
+                    "achat-ring grid size-8 shrink-0 place-items-center rounded-full outline-ring transition-colors focus-visible:outline-2 disabled:opacity-40 pointer-coarse:size-9",
+                    dictating ? "bg-destructive/15 text-destructive" : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  <Mic className={cn("size-[16.5px]", dictating && "animate-pulse")} strokeWidth={1.95} />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent>{dictating ? "Stop dictation" : "Voice input"}</TooltipContent>
+            </Tooltip>
+  );
   // One persistent circular primary action button across Send / Stop / Steer and across passive <-> active states,
   // so it never unmounts or snaps when the composer blooms or when streaming starts/steers.
   const sendButton = (
@@ -1868,8 +1971,7 @@ export function Composer({ chat, phone, compact = false, below = false, active =
               <TooltipTrigger asChild>
                 <button
                   type="button"
-                  aria-label={showPrimary ? primaryAria : undefined}
-                  aria-hidden={!showPrimary || undefined}
+                  aria-label={primaryAria}
                   tabIndex={showPrimary ? 0 : -1}
                   disabled={primaryDisabled}
                   data-agent-steer-send={actionMode === "steer" ? "" : undefined}
@@ -1880,11 +1982,10 @@ export function Composer({ chat, phone, compact = false, below = false, active =
                     if (actionMode === "stop") stop();
                     else handlePrimarySubmit();
                   }}
-                  style={{ color: sendText }}
+                  style={showPrimary ? { color: sendText } : undefined}
                   className={cn(
-                    "achat-send grid size-8 shrink-0 place-items-center rounded-full bg-highlight outline-ring focus-visible:outline-2 pointer-coarse:size-9",
-                    !below && "achat-float-right",
-                    !showPrimary && (below ? "is-below-hidden pointer-events-none" : "is-hidden pointer-events-none"),
+                    "achat-send grid size-8 shrink-0 place-items-center rounded-full outline-ring focus-visible:outline-2 pointer-coarse:size-9",
+                    showPrimary ? "bg-highlight" : below ? "is-below-hidden pointer-events-none bg-highlight" : "is-idle",
                     showPrimary && actionMode === "stop" && !!chat.live?.lost && "opacity-35",
                   )}
                 >
@@ -1962,7 +2063,10 @@ export function Composer({ chat, phone, compact = false, below = false, active =
           data-composer-state={expanded ? "expanded" : "collapsed"}
           className={cn("mchat-pill achat-composer", expanded ? "is-expanded" : "is-collapsed", dragY !== 0 && "is-dragging")}
           style={dragY !== 0 ? { transform: `translate3d(0, ${dragY}px, 0)` } : undefined}
-          onFocusCapture={() => setFocused(true)}
+          onFocusCapture={(e) => {
+            if (e.target instanceof Element && e.target.closest('[data-passive-control], [data-radix-popper-content-wrapper], [data-slot="popover-content"]')) return;
+            setFocused(true);
+          }}
           onBlurCapture={handleBlurCapture}
           onPointerDown={onComposerPointerDown}
           onPointerMove={onComposerPointerMove}
@@ -2011,30 +2115,9 @@ export function Composer({ chat, phone, compact = false, below = false, active =
               aria-label={t("agent.composer.messageAria")}
               className={cn(
                 "achat-input block max-h-52 min-w-0 flex-1 w-full resize-none bg-transparent text-[14.5px] leading-[21px] text-foreground outline-none placeholder:text-muted-foreground/80 [field-sizing:content] phone:text-base",
-                expanded ? "is-expanded" : showPrimary ? "is-collapsed-busy" : "is-collapsed",
+                expanded ? "is-expanded" : effortItem ? "is-collapsed is-collapsed-effort" : "is-collapsed",
               )}
             />
-            <button
-              type="button"
-              aria-label={!expanded && !showPrimary ? t("agent.switcher.changeAria", { name: labelName }) : undefined}
-              aria-hidden={expanded || showPrimary}
-              tabIndex={expanded || showPrimary ? -1 : 0}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={(e) => {
-                e.stopPropagation();
-                pinnedRef.current = true;
-                setPinned(true);
-                setFocused(true);
-                input.current?.focus();
-              }}
-              className={cn(
-                "achat-inline-btn achat-inline-right achat-passive-who outline-ring focus-visible:outline-2",
-                (expanded || showPrimary) && "is-gone",
-              )}
-            >
-              <span className="truncate">{labelName}</span>
-              <ChevronDown className="size-3 shrink-0 opacity-70" />
-            </button>
           </div>
           <div
             className={cn("achat-tray", expanded && "is-open")}
@@ -2045,13 +2128,26 @@ export function Composer({ chat, phone, compact = false, below = false, active =
             }}
           >
             <div className="achat-tray-inner">
-              <div className={cn("achat-ctl", showPrimary && "has-primary")} onClick={focusOnBlank}>
+              <div className="achat-ctl has-right-actions" onClick={focusOnBlank}>
                 {options}
               </div>
             </div>
           </div>
           {attachButton}
-          {sendButton}
+          <div className="achat-float-right">
+            {!expanded && effortItem && (
+              <div data-passive-control onClick={(e) => e.stopPropagation()}>
+                <ControlPicker
+                  control={effortItem.control}
+                  onPick={pillPickers.get(effortItem.id)!}
+                  disabled={busy}
+                  className="achat-passive-who outline-ring focus-visible:outline-2"
+                />
+              </div>
+            )}
+            {micButton}
+            {sendButton}
+          </div>
         </div>
   );
 }

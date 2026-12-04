@@ -449,7 +449,13 @@ export function ChatSidebar({ convs, profiles, active, current, overlay, embedde
                         <button type="button" className="csb-row-main !min-h-[34px] !rounded-[12px] !px-2.5 !py-1.5 outline-ring focus-visible:outline-2" aria-pressed={picked} title={picked ? t("agent.sidebar.showEveryoneChats") : t("agent.sidebar.onlyChatsWith", { name })} onClick={() => setWho((w) => (w === p.id ? null : p.id))}>
                           <AgentAvatar profile={p} size={20} />
                           <span className={cn("min-w-0 flex-1 truncate text-[13.5px]", picked ? "font-semibold text-foreground" : "text-foreground/88")}>{name}</span>
-                          {picked ? <Check className="size-3.5 shrink-0 text-primary" /> : <span className="csb-count">{fmtNumber(counts[p.id] ?? 0)}</span>}
+                          {picked ? (
+                            <Check className={cn("size-3.5 shrink-0 text-primary", p.available && "csb-count !text-primary")} />
+                          ) : (
+                            <span className={cn("text-[11.5px] tabular-nums text-muted-foreground", p.available && "csb-count")}>
+                              {fmtNumber(counts[p.id] ?? 0)}
+                            </span>
+                          )}
                         </button>
                         <button type="button" aria-label={t("agent.sidebar.newChatWith", { name })} title={t("agent.sidebar.newChatWith", { name })} disabled={!p.available} className="csb-row-more !rounded-full outline-ring focus-visible:outline-2" onClick={() => (onNewWith(p.id), overlay && onClose())}>
                           <Plus className="size-3.5" />

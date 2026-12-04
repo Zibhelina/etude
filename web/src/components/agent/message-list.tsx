@@ -2,7 +2,7 @@
 // folded work rows, tool groups/rows, navigation rows, confirmation/permission cards,
 // background tasks bar, empty state, attachment chips, and the model picker.
 import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Ban, Check, ChevronDown, ChevronRight, CornerDownRight, FileText, ImageIcon, Loader2, Package, RotateCcw, X } from "lucide-react";
+import { Ban, Check, ChevronDown, ChevronRight, CornerDownRight, FileText, ImageIcon, Layers, ListChecks, Loader2, Package, RotateCcw, Sparkles, X } from "lucide-react";
 import { PickerSearch, SmoothFold, ThoughtRow } from "@/components/agent-controls";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -223,12 +223,15 @@ export const BackgroundTasksBar = memo(function BackgroundTasksBar({ tasks }: { 
   );
 });
 
-type Idea = { label: string; say?: string; file?: boolean; hot?: boolean };
+type Idea = { label: string; say?: string; file?: boolean; hot?: boolean; kind: "plan" | "quiz" | "file" | "organize" | "type" };
+
+export type AgentToday = { due: number; decks: number; top: string | null };
 
 /** What's due today across the study decks (top level, Watch decks left out), and the deck carrying most of it. */
-function useToday() {
-  const [t, setT] = useState<{ due: number; decks: number; top: string | null } | null>(null);
+export function useAgentToday(enabled = true) {
+  const [t, setT] = useState<AgentToday | null>(null);
   useEffect(() => {
+    if (!enabled) return;
     let live = true;
     api
       .decks()
@@ -245,19 +248,31 @@ function useToday() {
     return () => {
       live = false;
     };
-  }, []);
+  }, [enabled]);
   return t;
+}
+
+function buildEmptyIdeas(today: AgentToday | null, t: ReturnType<typeof useI18n>["t"]): Idea[] {
+  const due = today?.due ?? 0;
+  return [
+    ...(due ? [{ label: t("agent.empty.idea.planDue", { count: due }), say: t("agent.empty.idea.planDuePrompt"), hot: true, kind: "plan" as const }] : []),
+    ...(today?.top ? [{ label: t("agent.empty.idea.quizMe", { deck: today.top }), say: t("agent.empty.idea.quizMePrompt", { deck: today.top }), kind: "quiz" as const }] : []),
+    { label: t("agent.empty.idea.makeDeckFromFile"), file: true, kind: "file" as const },
+    { label: t("agent.empty.idea.organizeDecks"), kind: "organize" as const },
+    { label: t("agent.empty.idea.makeCardType"), say: t("agent.empty.idea.makeCardTypePrompt"), kind: "type" as const },
+  ].slice(0, 3);
 }
 
 /**
  * Before the first message. An agent with a banner shows just that, in the middle, its edges fading into the page.
- * Otherwise, bottom-anchored above the composer: who you're talking to, a question, today's line and up to
- * three things to ask, as plain lines.
+ * Otherwise, Quiet Presence: centered orb + avatar and display sans title above the composer, with up to three
+ * quiet borderless action links below via EmptyStateLinks.
  */
-export const EmptyState = memo(function EmptyState({ onPick, onFile }: { onPick(t: string): void; onFile(): void }) {
-  const { t, fmtNumber } = useI18n();
+export const EmptyState = memo(function EmptyState({ today: todayProp }: { onPick?(t: string): void; onFile?(): void; today?: AgentToday | null }) {
+  const { t } = useI18n();
   const profile = useContext(ProfileContext);
-  const today = useToday();
+  const fetched = useAgentToday(todayProp === undefined);
+  const today = todayProp !== undefined ? todayProp : fetched;
   if (profile?.banner && profile.available)
     return (
       <div className="agent-rise my-auto w-full py-3" data-agent-empty>
@@ -265,62 +280,58 @@ export const EmptyState = memo(function EmptyState({ onPick, onFile }: { onPick(
       </div>
     );
   const due = today?.due ?? 0;
-  const n = fmtNumber(due);
-  const dueLine = (() => {
-    const cardsText = t("agent.empty.cardsCount", { count: due, n });
-    const tpl = today?.top
-      ? t("agent.empty.dueWaitingFrom", { count: due, cards: "\0", deck: today.top })
-      : t("agent.empty.dueWaiting", { count: due, cards: "\0" });
-    const idx = tpl.indexOf("\0");
-    if (idx < 0) return tpl;
-    return (
-      <>
-        {tpl.slice(0, idx)}
-        <b className="font-semibold text-foreground">{cardsText}</b>
-        {tpl.slice(idx + 1)}
-      </>
-    );
-  })();
-  const line =
-    profile && !profile.available ? (
-      <>{t("agent.profileUnavailable", { note: agentProfileNote(profile.note, t) })}</>
-    ) : !today ? null : !today.decks ? (
-      <>{t("agent.empty.noDecks")}</>
-    ) : due ? (
-      dueLine
-    ) : (
-      <>{t("agent.empty.allDone")}</>
-    );
-  const ideas: Idea[] = [
-    ...(due ? [{ label: t("agent.empty.idea.planDue", { count: due }), say: t("agent.empty.idea.planDuePrompt"), hot: true }] : []),
-    ...(today?.top ? [{ label: t("agent.empty.idea.quizMe", { deck: today.top }), say: t("agent.empty.idea.quizMePrompt", { deck: today.top }) }] : []),
-    { label: t("agent.empty.idea.makeDeckFromFile"), file: true },
-    { label: t("agent.empty.idea.organizeDecks") },
-    { label: t("agent.empty.idea.makeCardType"), say: t("agent.empty.idea.makeCardTypePrompt") },
-  ].slice(0, 3);
+  const unavailable = Boolean(profile && !profile.available);
   return (
-    <div className="agent-rise mt-auto flex flex-col items-start pb-4" data-agent-empty>
-      {profile ? <AgentAvatar profile={profile} size={42} /> : <Logo tile className="size-11 rounded-[13px]" />}
-      <p className="agent-empty-title mt-3.5 text-[23px] leading-tight">{today && !due && today.decks ? t("agent.empty.titleMake") : t("agent.empty.titlePractice")}</p>
-      {line && <p className="mt-1.5 text-[14px] leading-snug text-muted-foreground" data-agent-bubble>{line}</p>}
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        {ideas.map(({ label, say, file, hot }) => (
+    <div className="agent-rise mt-auto flex flex-col items-center pb-6 text-center">
+      <div className="agent-empty-orb">
+        {profile ? (
+          <AgentAvatar profile={profile} size={50} className="ring-1 ring-foreground/15" />
+        ) : (
+          <Logo tile className="size-12 rounded-[14px] ring-1 ring-foreground/12" />
+        )}
+      </div>
+      <p className="agent-empty-title mt-4 text-[25px] leading-[1.15] text-foreground phone:text-[22px]">
+        {today && !due && today.decks ? t("agent.empty.titleMake") : t("agent.empty.titlePractice")}
+      </p>
+      {unavailable && (
+        <p className="mt-2 max-w-[46ch] text-[13.5px] leading-relaxed text-foreground/75" data-agent-bubble>
+          {t("agent.profileUnavailable", { note: agentProfileNote(profile!.note, t) })}
+        </p>
+      )}
+    </div>
+  );
+});
+
+const IDEA_ICON = {
+  plan: ListChecks,
+  quiz: ListChecks,
+  file: FileText,
+  organize: Layers,
+  type: Sparkles,
+} as const;
+
+/** Quiet borderless links tucked directly below the centered empty-state composer. */
+export const EmptyStateLinks = memo(function EmptyStateLinks({ onPick, onFile, today }: { onPick(t: string): void; onFile(): void; today: AgentToday | null }) {
+  const { t } = useI18n();
+  const ideas = buildEmptyIdeas(today, t);
+  if (!ideas.length) return null;
+  return (
+    <div className="agent-rise mx-auto flex w-full max-w-[608px] flex-wrap items-center justify-center gap-x-5 gap-y-1.5 px-4 pt-3 pb-4 phone:gap-x-3.5 phone:px-3.5">
+      {ideas.map(({ label, say, file, kind }) => {
+        const Icon = IDEA_ICON[kind];
+        return (
           <button
             key={label}
             type="button"
             data-suggestion
             onClick={() => (file ? onFile() : onPick(say ?? label))}
-            className={cn(
-              "max-w-full truncate rounded-full border px-3.5 py-2 text-left text-[13.5px] font-medium transition-[background-color,color,border-color,transform] outline-ring active:scale-[0.97] focus-visible:outline-2 pointer-coarse:py-2.5",
-              hot
-                ? "border-primary/30 bg-primary/12 text-primary hover:bg-primary/18"
-                : "border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] text-foreground/85 hover:bg-[var(--et-tile-elevated)] hover:text-foreground",
-            )}
+            className="inline-flex max-w-full items-center gap-1.5 rounded-md px-1.5 py-1 text-[13px] font-medium text-foreground/75 transition-colors outline-ring hover:text-primary focus-visible:outline-2 pointer-coarse:py-2"
           >
-            {label}
+            <Icon className="size-3.5 shrink-0 opacity-85" strokeWidth={1.85} aria-hidden />
+            <span className="truncate">{label}</span>
           </button>
-        ))}
-      </div>
+        );
+      })}
     </div>
   );
 });

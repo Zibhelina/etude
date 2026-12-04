@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.5.1
+
+- **Ask empty state & passive composer:** redesigned the blank Ask chat screen with a centered Quiet Presence layout (display sans heading, subtle avatar glow, centered composer, and three borderless quick actions below) and replaced the passive agent pill with an inline **Thinking Level** picker, microphone dictation button, and idle send button.
+- **Sidebar & Agents polish:** clicking **Notebook** or **Agents** navigates directly to each screen's main page while hover opens its secondary drawer; fixed the active agent checkmark overlapping `+` on hover, rounded the collapsed rail profile highlight, and put deck counts on the left with concentric activity rings on the right in Library.
+- **Chat switching & notifications:** switching chat tabs or conversations now stays pinned to the bottom as media settles and keeps empty composers passive by default; added a top-right close (`×`) button to all toast notifications.
+
 ## 3.5.0
 
 - **Desktop UI overhaul & Origami Tsuru branding:** refreshed the entire desktop app with the Midnight default palette (`#7db0b3` accent), Origami Tsuru app icon and lowercase `etude` wordmark, redesigned Library activity rings, tabbed Stats readiness dashboard, sliding-lens Market navigation, clean sidebar icon hover animations, and collapsible Notebook breadcrumbs.

@@ -295,9 +295,9 @@ export const EmptyState = memo(function EmptyState({ today: todayProp }: { onPic
     <div className="mt-auto flex flex-col items-center pb-6 text-center">
       <div className="agent-empty-orb">
         {profile ? (
-          <AgentAvatar profile={profile} size={72} className="ring-1 ring-foreground/15" />
+          <AgentAvatar profile={profile} size={72} className="ring-2 ring-primary/90 ring-offset-[3px] ring-offset-background" />
         ) : (
-          <Logo tile className="size-16 rounded-[18px] ring-1 ring-foreground/12" />
+          <Logo tile className="size-16 rounded-[18px] ring-2 ring-primary/85 ring-offset-[3px] ring-offset-background" />
         )}
       </div>
       <p className="agent-empty-title mt-4 text-[25px] leading-[1.15] text-foreground phone:text-[22px]">

@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Etude } from "../src/core/engine.ts";
-import { BUILTIN_THEMES, DEFAULT_THEME, MAX_THEME_CSS, THEME_VARS, normalizeTheme, resolveTheme, sanitizeCss, themeCss } from "../src/core/themes.ts";
+import { BUILTIN_THEMES, DEFAULT_ACCENT, DEFAULT_THEME, MAX_THEME_CSS, THEME_VARS, normalizeTheme, resolveTheme, sanitizeCss, themeCss, withAccent } from "../src/core/themes.ts";
 import { run } from "../src/cli/run.ts";
 import { themeLabel } from "../web/src/lib/theme-label.ts";
 
@@ -29,18 +29,15 @@ test("built-in themes set every variable and have distinct ids", () => {
   }
 });
 
-test("the stylesheet defaults are Snow, and Night when the device is dark", () => {
+test("the stylesheet defaults are Midnight with the default accent", () => {
   const css = readFileSync(new URL("../web/src/index.css", import.meta.url), "utf8");
-  const block = (from: number) => css.slice(css.indexOf(":root {", from), css.indexOf("}", css.indexOf(":root {", from)));
-  const check = (id: string, root: string) => {
-    const t = BUILTIN_THEMES.find((x) => x.id === id)!;
-    const seen = [...root.matchAll(/(--[a-z0-9-]+):\s*([^;]+);/g)];
-    assert.ok(seen.length > 30, `${id}: no variables found`);
-    // The button edge isn't theme data: it's always a shade of --primary (see themeCss).
-    for (const m of seen) if (m[1] !== "--primary-edge") assert.equal(t.vars[m[1]], m[2].trim(), `${id}: ${m[1]} differs from index.css`);
-  };
-  check("snow", block(0));
-  check("night", block(css.indexOf("@media (prefers-color-scheme: dark)")));
+  const start = css.indexOf(":root {");
+  const root = css.slice(start, css.indexOf("}", start));
+  const t = withAccent(BUILTIN_THEMES.find((x) => x.id === DEFAULT_THEME)!, DEFAULT_ACCENT);
+  const seen = [...root.matchAll(/(--[a-z0-9-]+):\s*([^;]+);/g)];
+  assert.ok(seen.length > 30, "no variables found");
+  // The button edge isn't theme data: it's always a shade of --primary (see themeCss).
+  for (const m of seen) if (m[1] !== "--primary-edge") assert.equal(t.vars[m[1]], m[2].trim(), `${m[1]} differs from index.css`);
 });
 
 test("the primary button's edge follows the button, even in a theme saved with a stale one", () => {
@@ -51,9 +48,10 @@ test("the primary button's edge follows the button, even in a theme saved with a
   assert.ok(!css.includes("#2a7d39"));
 });
 
-test("System follows the device: Snow in light, Night in dark", () => {
-  const system = BUILTIN_THEMES.find((t) => t.id === DEFAULT_THEME)!;
-  assert.equal(DEFAULT_THEME, "system");
+test("System follows the device: Snow in light, Night in dark; default is Midnight", () => {
+  assert.equal(DEFAULT_THEME, "midnight");
+  assert.equal(DEFAULT_ACCENT, "#7db0b3");
+  const system = BUILTIN_THEMES.find((t) => t.id === "system")!;
   assert.deepEqual(system.pair, { light: "snow", dark: "night" });
   assert.equal(resolveTheme(system, false).id, "snow");
   assert.equal(resolveTheme(system, true).id, "night");
@@ -98,7 +96,7 @@ test("engine stores the selected theme and custom themes in settings", async () 
   const e = await Etude.open(":memory:");
   assert.equal(e.settings().theme, DEFAULT_THEME);
   assert.deepEqual(e.settings().themes, []);
-  assert.equal(e.currentTheme().id, "system");
+  assert.equal(e.currentTheme().id, "midnight");
 
   e.selectTheme("paper");
   assert.equal(e.settings().theme, "paper");
@@ -119,8 +117,8 @@ test("engine stores the selected theme and custom themes in settings", async () 
   assert.equal(e.settings().theme, "sea");
   assert.equal(e.settings().themes.length, 1);
 
-  assert.deepEqual(e.deleteTheme("sea"), { deleted: "sea", selected: "system" });
-  assert.equal(e.settings().theme, "system");
+  assert.deepEqual(e.deleteTheme("sea"), { deleted: "sea", selected: "midnight" });
+  assert.equal(e.settings().theme, "midnight");
   assert.throws(() => e.deleteTheme("paper"), /built in/);
   assert.throws(() => e.updateSettings({ theme: "gone" }), /unknown theme/);
   e.close();
@@ -142,7 +140,7 @@ test("CLI: theme list, set, create, edit, export, import, delete", async () => {
   const list = await cli(["theme", "list"]);
   ok(list);
   assert.deepEqual(list.json.map((t: any) => t.id), BUILTIN_THEMES.map((t) => t.id));
-  assert.equal(list.json.find((t: any) => t.selected).id, "system");
+  assert.equal(list.json.find((t: any) => t.selected).id, "midnight");
 
   ok(await cli(["theme", "set", "paper"]));
   assert.equal((await cli(["settings", "get", "theme"])).json.value, "paper");
@@ -200,7 +198,7 @@ test("CLI: theme list, set, create, edit, export, import, delete", async () => {
   assert.equal((await cli(["theme", "delete", "piped-2"])).code, 2);
   const del = await cli(["theme", "delete", "piped-2", "--yes"]);
   ok(del);
-  assert.equal(del.json.selected, "system");
+  assert.equal(del.json.selected, "midnight");
   assert.equal((await cli(["theme", "delete", "midnight", "--yes"])).code, 5);
   assert.deepEqual((await cli(["theme", "list"])).json.filter((t: any) => !t.builtin).map((t: any) => t.id), ["sea", "sea-2"]);
 });
@@ -232,7 +230,7 @@ test("accent: paints over any theme, validated, synced key, previews can skip it
 
   const e = await Etude.open(":memory:");
   {
-    assert.equal(e.settings().accent, null);
+    assert.equal(e.settings().accent, DEFAULT_ACCENT);
     assert.equal(e.updateSettings({ accent: "violet" }).accent, "violet");
     assert.equal(e.updateSettings({ accent: " #12AB34 " }).accent, "#12ab34");
     assert.equal(e.updateSettings({ accent: null }).accent, null);

@@ -19,8 +19,8 @@ import type { CreditPackId, Offering, SyncTier } from "@/lib/account";
 export const TERMS_URL = "https://etude.study/terms";
 export const PRIVACY_URL = "https://etude.study/privacy";
 
-/** Etude's pink (the ε in the icon), for the buttons that sell: the same in every theme. */
-export const BRAND_BUTTON = "bg-[#f472b6] text-[#1b1b1a] shadow-[0_2px_0_color-mix(in_oklab,#f472b6_70%,black)] hover:bg-[#f472b6] hover:brightness-105 active:translate-y-px";
+/** Primary pill button for Sync plans and credit packs. */
+export const BRAND_BUTTON = "rounded-full bg-primary text-primary-foreground hover:bg-primary/90 active:scale-[0.98]";
 
 /** One Sync tier as the plans page shows it; prices come from the store. */
 export interface PlanTier { id: SyncTier; name: string; quotaLabel: string; monthlyCredits: number }

@@ -544,7 +544,7 @@ function FinderPanel({ first, onClose }: { first: string; onClose(): void }) {
         <PlacePicker live what={placing.what} panel={placing.panel} initial={placing.initial} slot={placing.slot} titleOf={titleOf} onPick={placed} onBack={() => (setPlacing(null), requestAnimationFrame(() => input.current?.focus()))} />
       )}
       <div className="deck-finder-veil" aria-hidden style={{ backdropFilter: "blur(14px) saturate(0.9)", WebkitBackdropFilter: "blur(14px) saturate(0.9)" }} />
-      <div className="deck-finder-box relative flex max-h-[min(560px,70dvh)] w-full max-w-[620px] flex-col self-start overflow-hidden rounded-2xl bg-popover text-popover-foreground">
+      <div className="deck-finder-box et-glass-dialog relative flex max-h-[min(560px,70dvh)] w-full max-w-[620px] flex-col self-start overflow-hidden rounded-[24px] text-popover-foreground">
         <label className="flex h-14 shrink-0 items-center gap-3 px-4.5">
           <Search className="size-5 shrink-0 text-muted-foreground" aria-hidden />
           <input
@@ -561,9 +561,9 @@ function FinderPanel({ first, onClose }: { first: string; onClose(): void }) {
             spellCheck={false}
             className="h-full min-w-0 flex-1 bg-transparent text-[17px] outline-none placeholder:text-muted-foreground/80"
           />
-          <kbd className="hidden shrink-0 rounded-md border px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground sm:block">esc</kbd>
+          <kbd className="hidden shrink-0 rounded-full border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] px-2 py-0.5 text-[11px] font-medium text-muted-foreground sm:block">esc</kbd>
         </label>
-        <div className="h-px shrink-0 bg-border" />
+        <div className="h-px shrink-0 bg-[var(--et-hairline)]" />
         {placing && !live ? (
           <PlacePicker what={placing.what} panel={placing.panel} initial={placing.initial} slot={placing.slot} titleOf={titleOf} onPick={placed} onBack={() => (setPlacing(null), requestAnimationFrame(() => input.current?.focus()))} />
         ) : cmdMode ? (
@@ -634,7 +634,7 @@ function FinderPanel({ first, onClose }: { first: string; onClose(): void }) {
           )}
         </div>
         )}
-        <div className="hidden shrink-0 items-center gap-4 border-t px-4 py-2 text-[11.5px] text-muted-foreground sm:flex">
+        <div className="hidden shrink-0 items-center gap-4 border-t border-[var(--et-hairline)] px-4 py-2.5 text-[11.5px] text-muted-foreground sm:flex">
           {placing ? (
             <>
               <span><kbd className="deck-finder-kbd">←</kbd><kbd className="deck-finder-kbd">→</kbd><kbd className="deck-finder-kbd">↑</kbd><kbd className="deck-finder-kbd">↓</kbd> {tr("decks.finder.footerEdgeNextPane")}</span>

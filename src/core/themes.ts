@@ -22,8 +22,9 @@ export interface Theme {
 export const THEME_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
 export const MAX_THEME_CSS = 20_000;
 export const MAX_CUSTOM_THEMES = 100;
-/** New collections follow the device: Snow by day, Night by dark. */
-export const DEFAULT_THEME = "system";
+/** New collections start on Midnight with Etude's muted slate-blue accent. */
+export const DEFAULT_THEME = "midnight";
+export const DEFAULT_ACCENT = "#7db0b3";
 
 /** Every variable a theme sets, grouped the way the editor shows them. */
 export const THEME_GROUPS: { title: string; vars: { name: string; label: string; kind?: "color" | "length" | "font" }[] }[] = [

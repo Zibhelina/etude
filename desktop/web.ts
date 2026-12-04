@@ -56,6 +56,7 @@ const APP_KEYS: { key: string; mod?: boolean; alt?: boolean; shift?: boolean; ct
   { key: "<", mod: true },
   { key: "Tab", mod: true },
   { key: "n", ctrlAlt: true },
+  ...["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((key) => ({ key, mod: true })),
   ...["t", "w", "1", "2", "3", "4", "5", "6", "7", "8", "9"].map((key) => ({ key, alt: true })),
 ];
 

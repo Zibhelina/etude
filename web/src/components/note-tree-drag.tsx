@@ -76,7 +76,15 @@ export function useNoteTreeDrag<D = unknown>({ list, tree, open, setOpen, place,
     const walk = (id: string) => (t0.get(id) ?? []).forEach((k) => (banned.add(k.id), walk(k.id)));
     moving.forEach(walk);
     const sibsOf = (parent: string | null) => (live.current.tree.get(parent) ?? []).filter((s) => !movingSet.has(s.id));
-    const byId = (id: string) => live.current.list?.find((x) => x.id === id);
+    let cachedList = live.current.list;
+    let cachedById = new Map((cachedList ?? []).map((x) => [x.id, x]));
+    const byId = (id: string) => {
+      if (live.current.list !== cachedList) {
+        cachedList = live.current.list;
+        cachedById = new Map((cachedList ?? []).map((x) => [x.id, x]));
+      }
+      return cachedById.get(id);
+    };
     const fromParent = n.parentId ?? null;
     const fromIndex = (live.current.tree.get(fromParent) ?? []).findIndex((s) => s.id === n.id);
     // Where each one was, for Undo.
@@ -86,8 +94,7 @@ export function useNoteTreeDrag<D = unknown>({ list, tree, open, setOpen, place,
       return { id, parentId: p, index: (t0.get(p) ?? []).findIndex((s) => s.id === id) };
     });
 
-    const lineFor = (r: HTMLElement, y: number, depthPlus = 0) => {
-      const box = r.getBoundingClientRect();
+    const lineFor = (r: HTMLElement, box: DOMRect, y: number, depthPlus = 0) => {
       const pad = parseFloat(r.style.paddingLeft || "0") + depthPlus * 16;
       return { x: box.left + pad, y, w: box.width - pad - 4 };
     };
@@ -95,41 +102,43 @@ export function useNoteTreeDrag<D = unknown>({ list, tree, open, setOpen, place,
     const dropAt = (y: number): NoteDrop | null => {
       const rows = [...treeEl.querySelectorAll<HTMLElement>("[data-note-row]")].filter((r) => !banned.has(r.dataset.noteRow!));
       if (!rows.length) return null;
-      const first = rows[0].getBoundingClientRect();
-      const lastEl = rows[rows.length - 1];
+      const rects = rows.map((r) => r.getBoundingClientRect());
+      const first = rects[0];
+      const lastRect = rects[rects.length - 1];
       if (y < first.top) {
         const f = byId(rows[0].dataset.noteRow!);
-        return f ? { kind: "line", parent: f.parentId ?? null, index: sibsOf(f.parentId ?? null).findIndex((s) => s.id === f.id), target: null, line: lineFor(rows[0], first.top) } : null;
+        return f ? { kind: "line", parent: f.parentId ?? null, index: sibsOf(f.parentId ?? null).findIndex((s) => s.id === f.id), target: null, line: lineFor(rows[0], first, first.top) } : null;
       }
-      if (y > lastEl.getBoundingClientRect().bottom) {
+      if (y > lastRect.bottom) {
         // Past the last page: the end of the top level.
-        const r0 = rows.find((r) => byId(r.dataset.noteRow!)?.parentId == null) ?? rows[0];
-        return { kind: "line", parent: null, index: sibsOf(null).length, target: null, line: { ...lineFor(r0, lastEl.getBoundingClientRect().bottom) } };
+        const r0Idx = rows.findIndex((r) => byId(r.dataset.noteRow!)?.parentId == null);
+        const idx = r0Idx >= 0 ? r0Idx : 0;
+        return { kind: "line", parent: null, index: sibsOf(null).length, target: null, line: { ...lineFor(rows[idx], rects[idx], lastRect.bottom) } };
       }
       for (let i = 0; i < rows.length; i++) {
-        const r = rows[i], box = r.getBoundingClientRect();
+        const r = rows[i], box = rects[i];
         if (y < box.top || y > box.bottom) continue;
         const p = byId(r.dataset.noteRow!);
         if (!p) return null;
         const parent = p.parentId ?? null;
         const edge = Math.min(10, box.height * 0.3);
         const at = sibsOf(parent).findIndex((s) => s.id === p.id);
-        if (y < box.top + edge) return { kind: "line", parent, index: at, target: null, line: lineFor(r, box.top) };
+        if (y < box.top + edge) return { kind: "line", parent, index: at, target: null, line: lineFor(r, box, box.top) };
         if (y > box.bottom - edge) {
           // Under an open page that has pages showing: first one inside it.
           const kids = sibsOf(p.id);
-          if (kids.length && live.current.open.has(p.id)) return { kind: "line", parent: p.id, index: 0, target: null, line: lineFor(r, box.bottom, 1) };
-          return { kind: "line", parent, index: at + 1, target: null, line: lineFor(r, box.bottom) };
+          if (kids.length && live.current.open.has(p.id)) return { kind: "line", parent: p.id, index: 0, target: null, line: lineFor(r, box, box.bottom, 1) };
+          return { kind: "line", parent, index: at + 1, target: null, line: lineFor(r, box, box.bottom) };
         }
         return { kind: "into", parent: p.id, index: undefined, target: p.id };
       }
       // In the gap between two rows: the line between them.
       for (let i = 1; i < rows.length; i++) {
-        const a = rows[i - 1].getBoundingClientRect(), b = rows[i].getBoundingClientRect();
+        const a = rects[i - 1], b = rects[i];
         if (y > a.bottom && y < b.top) {
           const p = byId(rows[i].dataset.noteRow!);
           if (!p) return null;
-          return { kind: "line", parent: p.parentId ?? null, index: sibsOf(p.parentId ?? null).findIndex((s) => s.id === p.id), target: null, line: lineFor(rows[i], (a.bottom + b.top) / 2) };
+          return { kind: "line", parent: p.parentId ?? null, index: sibsOf(p.parentId ?? null).findIndex((s) => s.id === p.id), target: null, line: lineFor(rows[i], b, (a.bottom + b.top) / 2) };
         }
       }
       return null;
@@ -141,7 +150,8 @@ export function useNoteTreeDrag<D = unknown>({ list, tree, open, setOpen, place,
       lastX = x;
       lastY = y;
       // Off the tree, over the open pages: one page (not a folder) can open there.
-      const offTree = !treeEl.contains(document.elementFromPoint(x, y)) && !(scroller ?? treeEl).contains(document.elementFromPoint(x, y));
+      const hitEl = document.elementFromPoint(x, y);
+      const offTree = !treeEl.contains(hitEl) && !(scroller ?? treeEl).contains(hitEl);
       out = offTree && moving.length === 1 && n.kind !== "folder" ? (live.current.outside?.hit(n.id, x, y) ?? null) : null;
       if (offTree) {
         drop = null;
@@ -159,6 +169,15 @@ export function useNoteTreeDrag<D = unknown>({ list, tree, open, setOpen, place,
         }
       } else hover = null;
       setDrag({ id: n.id, count: moving.length, x, y, drop, out: null });
+    };
+
+    let moveRaf = 0;
+    let pendingPt: { x: number; y: number } | null = null;
+    const flushMove = () => {
+      moveRaf = 0;
+      const pt = pendingPt;
+      pendingPt = null;
+      if (pt) update(pt.x, pt.y);
     };
 
     const begin = () => {
@@ -195,7 +214,8 @@ export function useNoteTreeDrag<D = unknown>({ list, tree, open, setOpen, place,
         return;
       }
       ev.preventDefault();
-      update(ev.clientX, ev.clientY);
+      pendingPt = { x: ev.clientX, y: ev.clientY };
+      if (!moveRaf) moveRaf = requestAnimationFrame(flushMove);
     };
     // While dragging on touch, the page must not scroll.
     const onTouchMove = (ev: TouchEvent) => active && ev.preventDefault();
@@ -212,6 +232,17 @@ export function useNoteTreeDrag<D = unknown>({ list, tree, open, setOpen, place,
     };
 
     function finish(commit: boolean) {
+      if (moveRaf) {
+        cancelAnimationFrame(moveRaf);
+        moveRaf = 0;
+      }
+      if (commit && active && pendingPt) {
+        const pt = pendingPt;
+        pendingPt = null;
+        update(pt.x, pt.y);
+      } else {
+        pendingPt = null;
+      }
       clearTimeout(press);
       clearInterval(auto);
       window.removeEventListener("pointermove", onMove, true);
@@ -261,13 +292,37 @@ export function useNoteTreeDrag<D = unknown>({ list, tree, open, setOpen, place,
     if (touch) press = setTimeout(begin, LONG_PRESS);
   }, []);
 
+  const lastOutZone = useRef<{ x: number; y: number; w: number; h: number } | null>(null);
+  const lastOutLine = useRef<{ x: number; y: number; h: number } | null>(null);
+  if (!drag) {
+    lastOutZone.current = null;
+    lastOutLine.current = null;
+  } else {
+    if (drag.out?.zone) lastOutZone.current = drag.out.zone;
+    if (drag.out?.line) lastOutLine.current = drag.out.line;
+  }
+  const zoneRect = drag?.out?.zone ?? lastOutZone.current;
+  const lineRect = drag?.out?.line ?? lastOutLine.current;
+
   const dragged = drag ? live.current.list?.find((x) => x.id === drag.id) : undefined;
   const overlay =
     drag &&
     createPortal(
       <>
-        {drag.out?.zone && <div className="note-drop-zone" style={{ left: drag.out.zone.x, top: drag.out.zone.y, width: drag.out.zone.w, height: drag.out.zone.h }} aria-hidden />}
-        {drag.out?.line && <div className="note-drop-tabline" style={{ left: drag.out.line.x, top: drag.out.line.y, height: drag.out.line.h }} aria-hidden />}
+        {zoneRect && (
+          <div
+            className={cn("note-drop-zone", !drag.out?.zone && "is-hidden")}
+            style={{ left: zoneRect.x, top: zoneRect.y, width: zoneRect.w, height: zoneRect.h }}
+            aria-hidden
+          />
+        )}
+        {lineRect && (
+          <div
+            className={cn("note-drop-tabline", !drag.out?.line && "is-hidden")}
+            style={{ left: lineRect.x, top: lineRect.y, height: lineRect.h }}
+            aria-hidden
+          />
+        )}
         {drag.drop?.line && (
           <div className="note-tree-line" style={{ left: drag.drop.line.x, top: drag.drop.line.y, width: drag.drop.line.w }} aria-hidden />
         )}

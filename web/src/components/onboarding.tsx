@@ -341,9 +341,9 @@ const Loading = () => (
 function Welcome({ fun, onStart, onSignIn }: { fun: boolean; onStart(): void; onSignIn(): void }) {
   return (
     <>
-      {fun ? <img src={holidayArt(cheer)} alt="" draggable={false} className="ob-cheer w-[92px] md:w-[110px]" /> : <Logo className="size-[84px]" />}
-      <Wordmark className="mt-2.5 block text-[40px] leading-none" />
-      <h1 className="ob-serif mt-5 text-[28px] leading-[1.18] font-normal tracking-[-0.005em] text-balance md:mt-[22px] md:text-[34px]">{tr("settings.onboarding.flashcards_that_check_your_26a31f")}</h1>
+      <Logo className="size-[84px]" />
+      <Wordmark className="mt-3 block text-[38px] leading-none" />
+      <h1 className="ob-serif mt-5 text-[28px] leading-[1.15] text-balance md:mt-[22px] md:text-[34px]">{tr("settings.onboarding.flashcards_that_check_your_26a31f")}</h1>
       <p className="mt-2.5 max-w-[26rem] text-[14px] leading-normal text-pretty text-muted-foreground md:text-[15px]">
         {tr("settings.onboarding.etude_schedules_your_reviews_5c4c31")}
       </p>

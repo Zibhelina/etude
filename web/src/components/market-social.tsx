@@ -230,7 +230,7 @@ function CommentList({ k, signedIn, onCount }: CommentsProps) {
       {!list ? (
         <div className="mk-c-empty"><Loader2 className="size-4 animate-spin" /></div>
       ) : error && !list.length ? (
-        <div className="mk-c-empty">{t("market.social.commentsLoadFailed")} <button className="underline underline-offset-2" onClick={() => void load()}>{t("market.action.tryAgain")}</button></div>
+        <div className="mk-c-empty">{t("market.social.commentsLoadFailed")} <button type="button" className="font-semibold text-primary underline-offset-2 hover:underline" onClick={() => void load()}>{t("market.action.tryAgain")}</button></div>
       ) : !list.length ? (
         <div className="mk-c-empty">{signedIn ? t("market.social.noCommentsSignedIn") : t("market.social.noComments")}</div>
       ) : (
@@ -254,7 +254,7 @@ function CommentList({ k, signedIn, onCount }: CommentsProps) {
           ))}
         </ul>
       )}
-      {next && <Button variant="ghost" className="mt-1 text-foreground" onClick={() => void load(next)}>{t("market.social.showOlder")}</Button>}
+      {next && <Button variant="outline" size="sm" className="mt-3 text-foreground" onClick={() => void load(next)}>{t("market.social.showOlder")}</Button>}
       {reporting && <ReportDialog c={reporting} onClose={() => setReporting(null)} onReported={() => { setList((l) => l?.filter((x) => x.id !== reporting.id) ?? null); setReporting(null); }} />}
     </section>
   );
@@ -265,7 +265,7 @@ function CommentMenu({ c, signedIn, onEdit, onDelete, onReport, onBlock }: { c: 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button className="mk-c-more" aria-label={t("market.social.commentOptions")}><MoreHorizontal className="size-4" /></button>
+        <button type="button" className="mk-c-more" aria-label={t("market.social.commentOptions")}><MoreHorizontal className="size-4" /></button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         {c.mine ? (
@@ -341,7 +341,7 @@ function ReportDialog({ c, onClose, onReported }: { c: MarketComment; onClose():
         </DialogHeader>
         <div className="mk-reasons" role="radiogroup" aria-label={t("market.social.reportReasonAria")}>
           {REASONS.map((r) => (
-            <button key={r.value} role="radio" aria-checked={reason === r.value} className={cn(reason === r.value && "on")} onClick={() => setReason(r.value)}>{t(r.key)}</button>
+            <button key={r.value} type="button" role="radio" aria-checked={reason === r.value} className={cn(reason === r.value && "on")} onClick={() => setReason(r.value)}>{t(r.key)}</button>
           ))}
         </div>
         <DialogFooter>

@@ -2,19 +2,20 @@
 // for shadcn's dark: variants, the browser's color-scheme and theme-color, and a localStorage copy
 // that index.html applies before the first paint.
 import { useEffect, useState } from "react";
-import { ACCENTS, BUILTIN_THEMES, DEFAULT_THEME, accentColor, resolveTheme, themeCss, withAccent, type Scheme, type Theme } from "../../../src/core/themes.ts";
+import { ACCENTS, BUILTIN_THEMES, DEFAULT_ACCENT, DEFAULT_THEME, accentColor, resolveTheme, themeCss, withAccent, type Scheme, type Theme } from "../../../src/core/themes.ts";
 import { api } from "@/lib/api";
 import { appPath } from "@/lib/router";
 
-export { ACCENTS, BUILTIN_THEMES, DEFAULT_THEME, accentColor, resolveTheme, themeCss };
+export { ACCENTS, BUILTIN_THEMES, DEFAULT_ACCENT, DEFAULT_THEME, accentColor, resolveTheme, themeCss };
 export type { Scheme, Theme };
 
 export const THEME_EVENT = "etude:theme";
 const CACHE_KEY = "etude.theme";
 
-let current: Theme = BUILTIN_THEMES[0];
+const DEFAULT_THEME_OBJ = BUILTIN_THEMES.find((t) => t.id === DEFAULT_THEME) ?? BUILTIN_THEMES[0];
+let current: Theme = DEFAULT_THEME_OBJ;
 /** Settings → Appearance accent, painted over every theme (null: the theme's own). */
-let accent: string | null = null;
+let accent: string | null = DEFAULT_ACCENT;
 const darkQuery = typeof matchMedia === "function" ? matchMedia("(prefers-color-scheme: dark)") : null;
 const prefersDark = () => !!darkQuery?.matches;
 /** While the theme editor is open, background syncs leave its live draft alone. */
@@ -114,7 +115,7 @@ export async function loadTheme(): Promise<Theme> {
   const s = await api.settings();
   if (s.accent === null || typeof s.accent === "string") accent = s.accent;
   const list: Theme[] = [...BUILTIN_THEMES, ...((s.themes as Theme[]) ?? [])];
-  return list.find((t) => t.id === s.theme) ?? BUILTIN_THEMES[0];
+  return list.find((t) => t.id === s.theme) ?? DEFAULT_THEME_OBJ;
 }
 
 /** Re-reads the selected theme and applies it if it changed (after the assistant ran `theme set`). */

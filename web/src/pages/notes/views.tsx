@@ -60,15 +60,80 @@ export function NoteBreadcrumbs({
   currentClassName?: string;
 }) {
   const { t } = useI18n();
+  const navRef = useRef<HTMLElement>(null);
+  const [narrow, setNarrow] = useState(false);
+
+  useEffect(() => {
+    const el = navRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const host = el.parentElement ?? el;
+    const update = () => setNarrow(host.clientWidth > 0 && host.clientWidth < 520);
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(host);
+    return () => ro.disconnect();
+  }, []);
+
+  const { head, middle, tail } = useMemo(() => {
+    const totalChars = crumbs.reduce((n, c) => n + display(c).length, 0) + (current?.length ?? 0);
+    const shouldCollapse =
+      crumbs.length >= 4 ||
+      (crumbs.length === 3 && (narrow || totalChars > 52));
+    if (!shouldCollapse) {
+      return { head: null as NoteSummary | null, middle: [] as NoteSummary[], tail: crumbs };
+    }
+    const keepTail = narrow || crumbs.length <= 4 ? 1 : 2;
+    return {
+      head: crumbs[0] ?? null,
+      middle: crumbs.slice(1, Math.max(1, crumbs.length - keepTail)),
+      tail: crumbs.slice(Math.max(1, crumbs.length - keepTail)),
+    };
+  }, [crumbs, current, narrow]);
+
+  const crumbItem = (c: NoteSummary) => (
+    <span key={c.id} className="flex min-w-0 shrink items-center gap-1">
+      <button
+        type="button"
+        title={display(c)}
+        className="max-w-[180px] truncate rounded-md px-1 py-0.5 transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
+        onClick={() => onPick(c.id)}
+      >
+        {display(c)}
+      </button>
+      <ChevronRight className="size-3 shrink-0 opacity-60" />
+    </span>
+  );
+
   return (
-    <nav aria-label={t("notes.view.pathAria")} className={className}>
-      {crumbs.map((c) => (
-        <span key={c.id} className="flex min-w-0 items-center gap-1">
-          <button className="truncate rounded px-1 hover:text-foreground" onClick={() => onPick(c.id)}>{display(c)}</button>
+    <nav ref={navRef} aria-label={t("notes.view.pathAria")} className={cn("min-w-0", className)}>
+      {head && crumbItem(head)}
+      {middle.length > 0 && (
+        <span className="flex shrink-0 items-center gap-1">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                aria-label={middle.map(display).join(" / ")}
+                title={middle.map(display).join(" / ")}
+                className="inline-flex h-5 items-center justify-center rounded-md px-1.5 text-muted-foreground transition-colors hover:bg-foreground/[0.07] hover:text-foreground outline-ring focus-visible:outline-2"
+              >
+                <MoreHorizontal className="size-3.5" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="min-w-[180px] max-w-[280px]">
+              {middle.map((c) => (
+                <DropdownMenuItem key={c.id} onSelect={() => onPick(c.id)}>
+                  <NoteIcon icon={c.icon ?? fallbackIcon(c)} className="size-3.5 shrink-0 opacity-75" />
+                  <span className="truncate">{display(c)}</span>
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
           <ChevronRight className="size-3 shrink-0 opacity-60" />
         </span>
-      ))}
-      {current != null && <span className={cn("truncate px-1 text-foreground/80", currentClassName)}>{current}</span>}
+      )}
+      {tail.map(crumbItem)}
+      {current != null && <span className={cn("min-w-0 truncate px-1 text-foreground/80", currentClassName)}>{current}</span>}
     </nav>
   );
 }

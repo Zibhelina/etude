@@ -28,10 +28,15 @@ let state: ProfilesState = (() => {
   }
 })();
 
+let stateJson = JSON.stringify(state);
+
 function set(next: ProfilesState) {
+  const nextJson = JSON.stringify(next);
+  if (nextJson === stateJson) return state;
   state = next;
+  stateJson = nextJson;
   try {
-    localStorage.setItem(KEY, JSON.stringify(next));
+    localStorage.setItem(KEY, nextJson);
   } catch {}
   window.dispatchEvent(new Event(EVENT));
   return next;

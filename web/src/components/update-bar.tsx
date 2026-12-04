@@ -242,7 +242,7 @@ export function SidebarUpdate({ collapsed }: { collapsed: boolean }) {
       aria-label={aria}
       disabled={busy}
       className={cn(
-        "sb-item relative flex h-10 w-full shrink-0 items-center rounded-[10px] text-[13.5px] font-medium transition-colors outline-ring hover:bg-sidebar-accent focus-visible:outline-2 disabled:opacity-90",
+        "sb-item relative flex h-10 w-full shrink-0 items-center rounded-[12px] text-[13.5px] font-medium transition-colors outline-ring hover:bg-sidebar-accent focus-visible:outline-2 disabled:opacity-90",
         TINT,
         "gap-3 px-4",
       )}
@@ -272,7 +272,7 @@ export function SidebarUpdate({ collapsed }: { collapsed: boolean }) {
           {st.kind === "git" && <span className="opacity-60"> · {t("shell.update.newCount", { count: st.behind, n: fmtNumber(st.behind) })}</span>}
         </TooltipContent>
       </Tooltip>
-      <PopoverContent side="right" align="end" sideOffset={10} className="w-[22rem] max-w-[calc(100vw-2rem)] p-0 shadow-lg" onOpenAutoFocus={(e) => e.preventDefault()}>
+      <PopoverContent side="right" align="end" sideOffset={10} className="w-[22rem] max-w-[calc(100vw-2rem)] p-0" onOpenAutoFocus={(e) => e.preventDefault()}>
         <UpdateDetails st={st} onUpdate={() => update(() => setOpen(false))} />
       </PopoverContent>
     </Popover>
@@ -330,7 +330,7 @@ export function UpdateSettingsRow() {
               {t("shell.update.reviewButton", { count: st.kind === "git" ? st.behind : 1 })}
             </Button>
           </PopoverTrigger>
-          <PopoverContent align="end" className="w-[22rem] max-w-[calc(100vw-2rem)] p-0 shadow-lg">
+          <PopoverContent align="end" className="w-[22rem] max-w-[calc(100vw-2rem)] p-0">
             <UpdateDetails st={st} onUpdate={() => update(() => setOpen(false))} />
           </PopoverContent>
         </Popover>

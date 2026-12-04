@@ -41,12 +41,12 @@ export function CourseBadge({ course, size = 46 }: { course: InstalledCourseInfo
   const circ = 2 * Math.PI * r;
   return (
     <span
-      className="relative inline-flex shrink-0 items-center justify-center rounded-full bg-card/80 text-foreground"
+      className="relative inline-flex shrink-0 items-center justify-center rounded-full bg-[var(--et-tile-bg)] text-foreground"
       style={{ width: size, height: size }}
       aria-hidden
     >
       <svg viewBox="0 0 44 44" className="absolute inset-0 size-full -rotate-90">
-        <circle cx="22" cy="22" r={r} fill="none" stroke="var(--border)" strokeWidth="2.5" />
+        <circle cx="22" cy="22" r={r} fill="none" stroke="var(--et-tile-border)" strokeWidth="2.5" />
         {ratio > 0 && (
           <circle
             cx="22"
@@ -151,7 +151,7 @@ export function CoursesSection({
               <div
                 data-course={c.id}
                 className={cn(
-                  "lib-row group relative flex cursor-pointer items-center gap-3 rounded-xl select-none transition-colors",
+                  "lib-row group relative flex cursor-pointer items-center gap-3 rounded-[16px] select-none transition-colors",
                   phone ? "min-h-[4.25rem] py-2.5" : "-mx-2.5 min-h-[4.25rem] px-2.5 py-2",
                 )}
                 onClick={(e) => {
@@ -182,7 +182,7 @@ export function CoursesSection({
                     <button
                       type="button"
                       className={cn(
-                        "flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-opacity hover:bg-accent hover:text-foreground",
+                        "flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-opacity hover:bg-accent hover:text-foreground",
                         !phone && "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100",
                       )}
                       aria-label={tr("decks.courses.moreOptionsFor", { name: c.manifest.name })}

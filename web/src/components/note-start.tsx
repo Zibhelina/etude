@@ -17,6 +17,7 @@ import { NoteIcon } from "@/editor/note-icon";
 import { Preview as CanvasPreview } from "@/editor/note-canvas";
 import { pdfFirstPage } from "@/editor/note-embed";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { AgentsIcon } from "@/components/nav-icons";
 import { openDeckFinder } from "@/components/deck-finder";
 import { buildCrumbs, display } from "@/pages/notes/helpers";
 import "./note-start.css";
@@ -336,6 +337,7 @@ function Peek({ n, p }: { n: NoteSummary; p: NotePreview | undefined }) {
 // ---------------------------------------------------------------- the page
 
 export interface StartActions {
+  chat?(): void;
   page(): void;
   canvas(): void;
   file(): void;
@@ -584,6 +586,7 @@ export function NoteStart({ bar, list, phone, onOpen, onCreate, onPin, actions }
           ) : (
             <>
               <div className="ns-acts">
+                {actions.chat && act(t("agent.newChat"), <AgentsIcon className="size-4" />, actions.chat)}
                 {act(t("notes.kind.page"), <FilePlus2 className="size-4" />, actions.page, [MOD, ALT, "N"])}
                 {act(t("notes.kind.canvas"), <PenTool className="size-4" />, actions.canvas, [MOD, ALT, "C"])}
                 {act(t("notes.kind.file"), <FileCode2 className="size-4" />, actions.file, [MOD, ALT, "F"])}

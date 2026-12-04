@@ -21,6 +21,7 @@ import { uploadPdf } from "@/editor/note-embed";
 import { copyPath, diskPath, FolderSyncDialog, fsAncestors, fsParent, LocalMediaView, LocalOtherView, OpenFolderDialog } from "@/components/local-files";
 import { isTextFile } from "../../../src/core/text-files.ts";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
 import { ShareCtx, ShareDialog, ShareInvites, useShareStatus, type ShareCtxValue } from "@/components/note-share";
@@ -35,7 +36,7 @@ import { isScreenTab, registerScreenOpener, screenTabs, screenOf, type ScreenOpe
 import { chatToPanel } from "@/components/agent-panel";
 import { useNoteTreeDrag, type Placement } from "@/components/note-tree-drag";
 import { useScreenLines } from "@/lib/screen";
-import { inAskPanel, tabShortcut } from "@/lib/tab-keys";
+import { inAskPanel, tabShortcut, type TabShortcut } from "@/lib/tab-keys";
 import { WEB_HOME, WebLayer, WebPage, canWebTabs, focusAddress, isWebTab, linksInTabs, useWebSettings, webBridge, webTabOfGuest, webTabs, webTitle } from "@/lib/web-tabs";
 import { activate, dropPage, closeTab as closeLayoutTab, count, editGroup, findPane, focus as focusLayout, focusedPane, GROUP_COLORS, groupOf, isGroupColor, groupTabs, isPinned, MAX_PANES, moveGroup, moveTab, newGroupId, nextZoom, openIn, openSplit, panes, paneZoom, pinTab, prune, rects, renameTab, setPaneZoom, setRatio, setTabIcon, tabToEnd, ungroup, ungroupTab, type GroupColor, type Layout, type LayoutNode, type PaneNode, type Rect, type Side, type TabDrop, type TabGroup } from "@/lib/note-layout";
 import { anchorAt, keepAnchor, ownZoom, PaneIdCtx, wheelFactor, zoomKey, type ZoomBy } from "@/lib/pane-zoom";
@@ -175,11 +176,20 @@ async function importPicked(files: FileList, parentId: string | null) {
 // ---------------------------------------------------------------- a pane
 
 /** What every pane needs from the screen. */
+/** Creates a fresh docked blank AI chat tab and registers it with the dock. */
+function newBlankChat() {
+  const key = Math.random().toString(36).slice(2, 9);
+  dock.add({ key, conv: null });
+  return chatTabId(key);
+}
+
 type PaneCtx = {
   phone: boolean;
   list: NoteSummary[] | null;
   /** `list`, and the pinned and lately opened files of folders the tree doesn't list: what the start page shows. */
   startList: NoteSummary[] | null;
+  byId: Map<string, NoteSummary>;
+  byIdRef: React.MutableRefObject<Map<string, NoteSummary>>;
   tree: Tree;
   listRef: React.MutableRefObject<NoteSummary[] | null>;
   primed: Map<string, Note>;
@@ -477,7 +487,7 @@ function NotePane({ pane, noteId, ctx, focused, zoom, strip, plus }: {
       },
       open: (oid: string) => ctx.pick(pane, oid),
       titleOf: (oid: string) => {
-        const n = (ctx.listRef.current ?? []).find((x) => x.id === oid);
+        const n = ctx.byIdRef.current.get(oid);
         return n ? display(n) : null;
       },
     }),
@@ -506,7 +516,7 @@ function NotePane({ pane, noteId, ctx, focused, zoom, strip, plus }: {
   );
 
   // A rename in the sidebar shows here too (canvases and files show the name from the note).
-  const row = noteId ? list?.find((n) => n.id === noteId) : undefined;
+  const row = noteId ? ctx.byId.get(noteId) : undefined;
   const shown = note && note.id === noteId ? (row && row.title !== note.title ? { ...note, title: row.title } : note) : null;
   const back = phone ? () => navigate("/notes") : undefined;
   // The top bar of a file from disk that isn't text: its tabs (or its name), nothing to save.
@@ -587,6 +597,7 @@ function NotePane({ pane, noteId, ctx, focused, zoom, strip, plus }: {
                 onCreate={(title, nt) => void ctx.createFromStart(pane, title, nt)}
                 onPin={(n, on) => void ctx.setPinned([n.id], on)}
                 actions={{
+                  chat: () => ctx.pick(pane, newBlankChat(), "replace"),
                   page: () => void ctx.add(null),
                   canvas: () => void ctx.add(null, "canvas"),
                   file: ctx.newFile,
@@ -693,7 +704,7 @@ function NotePane({ pane, noteId, ctx, focused, zoom, strip, plus }: {
               }}
               onLook={(look) => {
                 // The page keeps its own copy of the look; the list icon may have changed in the sidebar since, so that part comes from the row.
-                const row = ctx.listRef.current?.find((x) => x.id === shown.id);
+                const row = ctx.byIdRef.current.get(shown.id);
                 const next: NoteLook = { ...look };
                 if (row?.look?.showIcon) next.showIcon = true;
                 else delete next.showIcon;
@@ -1031,11 +1042,6 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
   // The address went to a screen (the sidebar, a link, a button inside a screen, Back): the screen tab in front of
   // the focused pane goes there, the way a browser tab does. A chat in front keeps its place: the screen opens in
   // the pane beside it, or in a new tab next to it. Agents opens a chat tab directly (the blank chat start screen).
-  const newBlankChat = () => {
-    const key = Math.random().toString(36).slice(2, 9);
-    dock.add({ key, conv: null });
-    return chatTabId(key);
-  };
   useEffect(() => {
     if (phone || !route || !active) return;
     const l = layoutRef.current;
@@ -1383,6 +1389,15 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
 
   // Dragging a tab: to reorder it, to another pane's tabs or middle, or to a pane's edge to split it.
   const [tabDrag, setTabDrag] = useState<TabDragView | null>(null);
+  const lastDropZoneRef = useRef<TabDragView["zone"]>(null);
+  const lastDropLineRef = useRef<TabDragView["line"]>(null);
+  if (!tabDrag) {
+    lastDropZoneRef.current = null;
+    lastDropLineRef.current = null;
+  } else {
+    if (tabDrag.zone) lastDropZoneRef.current = tabDrag.zone;
+    if (tabDrag.line) lastDropLineRef.current = tabDrag.line;
+  }
   const dragEnded = useRef(0);
   /** A chat's tab goes back to the side panel (which opens for it). */
   const chatToSide = (pane: string, tid: string) => {
@@ -1407,8 +1422,26 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
     const sx = e.clientX;
     const sy = e.clientY;
     let on = false;
+    let moveRaf = 0;
+    let pendingPt: { x: number; y: number } | null = null;
     let hit: Pick<TabDragView, "drop" | "zone" | "line" | "tint" | "into"> = { drop: null, zone: null, line: null };
+    const flushMove = () => {
+      if (moveRaf) {
+        cancelAnimationFrame(moveRaf);
+        moveRaf = 0;
+      }
+      const pt = pendingPt;
+      pendingPt = null;
+      if (!pt) return;
+      hit = hitTabDrop(layoutRef.current, pane, note, pt.x, pt.y);
+      setTabDrag({ pane: pane ?? "", note, label, x: pt.x, y: pt.y, tint: undefined, into: undefined, ...hit });
+    };
     const detach = () => {
+      if (moveRaf) {
+        cancelAnimationFrame(moveRaf);
+        moveRaf = 0;
+      }
+      pendingPt = null;
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
       window.removeEventListener("pointercancel", cancel);
@@ -1422,10 +1455,15 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
         on = true;
         document.body.classList.add("note-tab-dragging");
       }
-      hit = hitTabDrop(layoutRef.current, pane, note, ev.clientX, ev.clientY);
-      setTabDrag({ pane: pane ?? "", note, label, x: ev.clientX, y: ev.clientY, tint: undefined, into: undefined, ...hit });
+      pendingPt = { x: ev.clientX, y: ev.clientY };
+      if (!moveRaf) moveRaf = requestAnimationFrame(flushMove);
     };
     const end = (ok: boolean) => {
+      if (ok && on && pendingPt) {
+        const pt = pendingPt;
+        pendingPt = null;
+        hit = hitTabDrop(layoutRef.current, pane, note, pt.x, pt.y);
+      }
       detach();
       setTabDrag(null);
       if (!on) return;
@@ -1500,12 +1538,29 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
     document.body.classList.add("note-split-resizing", bar.dir === "row" ? "is-row" : "is-col");
     const size = bar.dir === "row" ? bar.w * C.width : bar.h * C.height;
     const min = Math.min(0.45, 220 / Math.max(size, 1));
+    let resizeRaf = 0;
+    let pendingRatio: number | null = null;
+    const commitRatio = () => {
+      resizeRaf = 0;
+      const next = pendingRatio;
+      pendingRatio = null;
+      if (next !== null) setLayout((l) => ({ ...l, root: setRatio(l.root, bar.path, next) }));
+    };
     const move = (ev: PointerEvent) => {
       const f = bar.dir === "row" ? ((ev.clientX - C.left) / C.width - bar.x) / bar.w : ((ev.clientY - C.top) / C.height - bar.y) / bar.h;
-      const r = Math.max(min, Math.min(1 - min, f));
-      setLayout((l) => ({ ...l, root: setRatio(l.root, bar.path, r) }));
+      pendingRatio = Math.max(min, Math.min(1 - min, f));
+      if (!resizeRaf) resizeRaf = requestAnimationFrame(commitRatio);
     };
     const up = () => {
+      if (resizeRaf) {
+        cancelAnimationFrame(resizeRaf);
+        resizeRaf = 0;
+      }
+      if (pendingRatio !== null) {
+        const next = pendingRatio;
+        pendingRatio = null;
+        setLayout((l) => ({ ...l, root: setRatio(l.root, bar.path, next) }));
+      }
       el.removeEventListener("pointermove", move);
       el.removeEventListener("pointerup", up);
       el.removeEventListener("pointercancel", up);
@@ -1614,8 +1669,8 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
     [flushAll, reload],
   );
 
-  // Ctrl/⌘+T: a New tab in the pane you're in; Ctrl/⌘+W closes its tab in front. The Ask panel takes them when you're in it.
-  const tabKeysRef = useRef<(k: "new" | "close") => void>(() => {});
+  // Ctrl/⌘+T: a New tab in the pane you're in; Ctrl/⌘+W closes its tab in front; Ctrl/⌘+1…9 picks a tab (9 = last).
+  const tabKeysRef = useRef<(k: TabShortcut) => void>(() => {});
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       const k = tabShortcut(e);
@@ -2303,13 +2358,27 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
   };
   // The sidebar always shows the pages now; the chats live on the Agents screen and in each chat's own list.
   useEffect(() => setNotesView("pages"), []);
-  // The sidebar's screens: a plain click goes there in the tab in front; Ctrl/⌘-click, a middle click or its menu
-  // open it in a new tab or in a pane to the side. Agents opens a fresh blank chat tab.
+  // The sidebar's screens: a plain click opens a new tab (replacing an empty New tab if one is in front);
+  // Ctrl/⌘+Shift-click or its menu opens in a pane to the side, and right-click → Open here navigates in place.
+  // Agents always opens a fresh blank AI chat tab; Notebook opens a new Notebook tab.
   const openScreenRef = useRef<(route: string, how: ScreenOpen) => void>(() => {});
   openScreenRef.current = (r, how) => {
     if (how === "here") return navigate(r);
-    const tab = screenOf(r) === "/agents" ? newBlankChat() : screenTabs.create(r);
-    if (how === "new") return setLayout((x) => focusLayout(openIn(x, x.focus, tab, "new"), x.focus));
+    const screen = screenOf(r);
+    const makeTab = () => (screen === "/agents" ? newBlankChat() : screen === "/notes" ? newStartTab() : screenTabs.create(r));
+    if (how === "new") {
+      setLayout((x) => {
+        const front = findPane(x.root, x.focus)?.active ?? null;
+        if (screen === "/notes" && isStartTab(front)) return focusLayout(x, x.focus);
+        const tab = makeTab();
+        const mode = isStartTab(front) ? "replace" : "new";
+        const opened = openIn(x, x.focus, tab, mode);
+        const placed = mode === "new" ? tabToEnd(ungroupTab(opened, x.focus, tab), x.focus, tab) : opened;
+        return focusLayout(placed, x.focus);
+      });
+      return;
+    }
+    const tab = makeTab();
     const next = openSplit(layoutRef.current, layoutRef.current.focus, tab, "right");
     if (next) setLayout(() => next);
     else {
@@ -2350,8 +2419,17 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
   tabKeysRef.current = (k) => {
     const pane = layoutRef.current.focus;
     if (k === "new") return newTab(pane);
-    const front = findPane(layoutRef.current.root, pane)?.active;
-    if (front) closeTabIn(pane, front);
+    const node = findPane(layoutRef.current.root, pane);
+    if (!node) return;
+    if (typeof k === "object") {
+      // Follow the visible strip order (skipping tabs folded into collapsed tab groups); 9 jumps to the last tab.
+      const visible = node.tabs.filter((tid) => !groupOf(node, tid)?.collapsed);
+      const list = visible.length ? visible : node.tabs;
+      const target = k.pick === 9 ? list[list.length - 1] : list[k.pick - 1];
+      if (target) pickIn(pane, target);
+      return;
+    }
+    if (node.active) closeTabIn(pane, node.active);
   };
 
   // `etude view`: each command does what the same click, drag or menu item does.
@@ -2630,6 +2708,8 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
     phone,
     list,
     startList,
+    byId,
+    byIdRef,
     tree,
     listRef,
     primed,
@@ -2656,15 +2736,19 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
     createFromStart,
   };
 
-  const shownPanes = phone ? [{ k: "pane" as const, id: "phone", tabs: id ? [id] : [], active: id }] : panes(layout.root);
-  const geo = multi ? rects(layout.root) : null;
-  const existing = (t: string) => isStartTab(t) || isChatTab(t) || (isScreenTab(t) && screenTabs.has(t)) || (isWebTab(t) && webTabs.has(t)) || !!list?.some((n) => n.id === t);
-  const sharingNote = sharing ? list?.find((n) => n.id === sharing) : undefined;
+  const allPanes = useMemo(() => panes(layout.root), [layout.root]);
+  const shownPanes = useMemo(
+    () => (phone ? [{ k: "pane" as const, id: "phone", tabs: id ? [id] : [], active: id }] : allPanes),
+    [phone, id, allPanes],
+  );
+  const geo = useMemo(() => (multi ? rects(layout.root) : null), [multi, layout.root]);
+  const webTabIds = useMemo(() => allPanes.flatMap((p) => p.tabs).filter(isWebTab), [allPanes]);
+  const sharingNote = sharing ? byId.get(sharing) : undefined;
   return (
     <ShareCtx.Provider value={shareCtx}>
     <div className="notes-shell">
       {pickers}
-      {canWebTabs() && !phone && <WebLayer open={panes(layout.root).flatMap((p) => p.tabs).filter(isWebTab)} />}
+      {canWebTabs() && !phone && <WebLayer open={webTabIds} />}
       <ShareDialog noteId={sharing} noteTitle={sharingNote ? display(sharingNote) : ""} status={share.status} onClose={() => setSharing(null)} onChanged={shareChanged} />
       <OpenFolderDialog
         open={folderDialog}
@@ -2827,9 +2911,8 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
         <div ref={area} className={cn("notes-split", multi && "is-multi")} data-panes={shownPanes.length}>
           {shownPanes.map((p) => {
             const g = geo?.panes.find((r) => r.id === p.id);
-            const tabsShown = p.tabs.filter(existing).length;
-            // One pane shows its tabs once there are two; with several panes each shows its tabs, so they can move.
-            const strip = phone || (!multi && tabsShown < 2) ? null : (
+            // Desktop always shows the tab strip (even for one tab) so tabs and + are immediately clear.
+            const strip = phone ? null : (
               <NoteTabs
                 pane={p.id}
                 node={p}
@@ -2846,9 +2929,24 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
               />
             );
             const plus = phone ? null : (
-              <button type="button" className="note-tab-plus" onClick={() => newTab(p.id)} aria-label={tr("notes.tabs.newTab")} title={tr("notes.tabs.newTab")}>
-                <Plus className="size-4" />
-              </button>
+              <ContextMenu>
+                <ContextMenuTrigger asChild>
+                  <button type="button" className="note-tab-plus" onClick={() => newTab(p.id)} aria-label={tr("notes.tabs.newTab")} title={tr("notes.tabs.newTab")}>
+                    <Plus className="size-4" />
+                  </button>
+                </ContextMenuTrigger>
+                <ContextMenuContent className="w-48" onCloseAutoFocus={(e) => e.preventDefault()}>
+                  <ContextMenuItem onSelect={() => newTab(p.id)}>{tr("notes.tabs.newTab")}</ContextMenuItem>
+                  <ContextMenuItem onSelect={() => {
+                    const tab = newBlankChat();
+                    pickIn(p.id, tab, "new");
+                    setLayout((l) => tabToEnd(ungroupTab(l, p.id, tab), p.id, tab));
+                  }}>{tr("agent.newChat")}</ContextMenuItem>
+                  <ContextMenuSeparator />
+                  <ContextMenuItem onSelect={() => void add(null)}>{tr("shell.sidebar.notes.newPage")}</ContextMenuItem>
+                  <ContextMenuItem onSelect={() => void add(null, "canvas")}>{tr("shell.sidebar.notes.newCanvas")}</ContextMenuItem>
+                </ContextMenuContent>
+              </ContextMenu>
             );
             return (
               <div
@@ -2881,8 +2979,24 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
       {tabDrag &&
         createPortal(
           <>
-            {tabDrag.zone && <div className="note-drop-zone" style={{ left: tabDrag.zone.x, top: tabDrag.zone.y, width: tabDrag.zone.w, height: tabDrag.zone.h }} />}
-            {tabDrag.line && <div className="note-drop-tabline" style={{ left: tabDrag.line.x, top: tabDrag.line.y, height: tabDrag.line.h, ...(tabDrag.tint ? { background: tabDrag.tint } : {}) }} />}
+            {(tabDrag.zone ?? lastDropZoneRef.current) && (() => {
+              const z = (tabDrag.zone ?? lastDropZoneRef.current)!;
+              return (
+                <div
+                  className={cn("note-drop-zone", !tabDrag.zone && "is-hidden")}
+                  style={{ left: z.x, top: z.y, width: z.w, height: z.h }}
+                />
+              );
+            })()}
+            {(tabDrag.line ?? lastDropLineRef.current) && (() => {
+              const l = (tabDrag.line ?? lastDropLineRef.current)!;
+              return (
+                <div
+                  className={cn("note-drop-tabline", !tabDrag.line && "is-hidden")}
+                  style={{ left: l.x, top: l.y, height: l.h, ...(tabDrag.tint ? { background: tabDrag.tint } : {}) }}
+                />
+              );
+            })()}
             <div className="note-tab-ghost" style={{ transform: `translate(${Math.min(tabDrag.x + 14, window.innerWidth - 214)}px, ${Math.min(tabDrag.y + 12, window.innerHeight - 40)}px)` }}>{tabDrag.label}</div>
           </>,
           document.body,

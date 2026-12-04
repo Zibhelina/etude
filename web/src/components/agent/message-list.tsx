@@ -1,16 +1,16 @@
 // Leaf message/turn display components for Ask Etude: conversation messages, live streaming view,
 // folded work rows, tool groups/rows, navigation rows, confirmation/permission cards,
 // background tasks bar, empty state, attachment chips, and the model picker.
-import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Ban, Check, ChevronDown, ChevronRight, CornerDownRight, FileText, ImageIcon, Loader2, Package, RotateCcw, X } from "lucide-react";
-import { PickerSearch, ThoughtRow } from "@/components/agent-controls";
+import { PickerSearch, SmoothFold, ThoughtRow } from "@/components/agent-controls";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useI18n } from "@/lib/i18n";
 import { agentProfileNote } from "@/lib/agent-profile-note";
 import { Command, CommandEmpty, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
 import { citations, RichBlock, RichContext, RichMarkdown, SourceList, Zoom, richSegments } from "@/components/agent-rich";
-import { EPSILON_PATH, Logo } from "@/components/logo";
+import { Logo } from "@/components/logo";
 import { useMinimiFace } from "@/lib/minimi-face";
 import { agentApi, type AssistantContent, type Attachment, type BackgroundTask, type Item, type Message, type ModelGroup, type ToolItem, type UserContent } from "@/lib/agent";
 import { navigate } from "@/lib/router";
@@ -37,17 +37,28 @@ import {
   type Live,
 } from "./helpers";
 
+const readableCache = new Map<string, string>();
+
 /** Black or white, whichever reads better on a theme colour (light pinks on dark themes need black). */
 export function useReadableOn(cssVar: string) {
-  const [color, setColor] = useState<string | undefined>(undefined);
   const [rev, setRev] = useState(0);
-  const theme = typeof document !== "undefined" ? document.documentElement.dataset.theme : "";
+  const theme = typeof document !== "undefined" ? document.documentElement.dataset.theme ?? "" : "";
+  const cacheKey = `${theme}|${rev}|${cssVar}`;
+  const [color, setColor] = useState<string | undefined>(() => readableCache.get(cacheKey));
   useEffect(() => {
-    const onTheme = () => setRev((n) => n + 1);
+    const onTheme = () => {
+      readableCache.clear();
+      setRev((n) => n + 1);
+    };
     window.addEventListener(THEME_EVENT, onTheme);
     return () => window.removeEventListener(THEME_EVENT, onTheme);
   }, []);
   useLayoutEffect(() => {
+    const cached = readableCache.get(cacheKey);
+    if (cached) {
+      setColor(cached);
+      return;
+    }
     const probe = document.createElement("div");
     probe.style.cssText = `position:absolute;visibility:hidden;background:var(${cssVar})`;
     document.body.appendChild(probe);
@@ -58,10 +69,12 @@ export function useReadableOn(cssVar: string) {
       const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
       const lin = (v: number) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
       const L = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
-      setColor(1.05 / (L + 0.05) >= (L + 0.05) / 0.05 ? "#fff" : "oklch(0.16 0 0)");
+      const resolved = 1.05 / (L + 0.05) >= (L + 0.05) / 0.05 ? "#fff" : "oklch(0.16 0 0)";
+      readableCache.set(cacheKey, resolved);
+      setColor(resolved);
     }
     probe.remove();
-  }, [theme, rev, cssVar]);
+  }, [cacheKey, cssVar]);
   return color;
 }
 
@@ -81,12 +94,10 @@ function Avatar({ size = 34 }: { size?: number }) {
   const profile = useContext(ProfileContext);
   if (profile) return <AgentAvatar profile={profile} size={size} />;
   return fun ? (
-    <img src={minimiFace} alt="" data-agent-avatar className="shrink-0 rounded-full bg-card object-cover shadow-[inset_0_0_0_1px_var(--border),0_2px_6px_rgb(0_0_0/0.06)]" style={{ width: size, height: size, objectPosition: "50% 20%" }} />
+    <img src={minimiFace} alt="" loading="lazy" decoding="async" data-agent-avatar className="shrink-0 rounded-full bg-card object-cover shadow-[inset_0_0_0_1px_var(--border),0_2px_6px_rgb(0_0_0/0.06)]" style={{ width: size, height: size, objectPosition: "50% 20%" }} />
   ) : (
-    <span data-agent-avatar className="grid shrink-0 place-items-center rounded-full bg-foreground" style={{ width: size, height: size }}>
-      <svg viewBox="0 0 24 24" aria-hidden="true" style={{ width: size * 0.56, height: size * 0.56 }}>
-        <path d={EPSILON_PATH} className="fill-background" transform="translate(2.324 21.144) scale(0.04253 -0.04253)" />
-      </svg>
+    <span data-agent-avatar className="grid shrink-0 place-items-center" style={{ width: size, height: size }}>
+      <Logo className="size-[92%]" />
     </span>
   );
 }
@@ -105,56 +116,112 @@ function Said({ children, below }: { children: React.ReactNode; below?: React.Re
   );
 }
 
-/** Compact live bar above the composer whenever the external agent has background processes still running. */
-export function BackgroundTasksBar({ tasks }: { tasks: BackgroundTask[] }) {
+/** Top-right circular counter badge that smoothly morphs into a floating pill card listing running background tasks. */
+export const BackgroundTasksBar = memo(function BackgroundTasksBar({ tasks }: { tasks: BackgroundTask[] }) {
   const { t, fmtNumber } = useI18n();
   const [open, setOpen] = useState(false);
   const [now, setNow] = useState(() => Date.now());
+  const rootRef = useRef<HTMLDivElement>(null);
+  const hasTasks = tasks.length > 0;
+
+  // Elapsed timers are only visible while expanded; pause completely when collapsed, empty, or in a background tab.
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, []);
-  const oldest = Math.min(...tasks.map((t) => t.startedAt));
+    if (!open || !hasTasks) return;
+    setNow(Date.now());
+    const tick = () => {
+      if (document.visibilityState === "visible") setNow(Date.now());
+    };
+    const timer = window.setInterval(tick, 1000);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, [open, hasTasks]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown, true);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown, true);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
+  const oldest = Math.min(...tasks.map((task) => task.startedAt));
   const single = tasks.length === 1 ? tasks[0] : null;
+  const heading = single ? t("agent.bgTasks.running") : t("agent.bgTasks.count", { count: tasks.length, n: fmtNumber(tasks.length) });
+  const countLabel = fmtNumber(tasks.length);
+
   return (
-    <div data-agent-bg-tasks className="mb-2 overflow-hidden rounded-2xl border border-border/80 bg-card/85 text-[12.5px] text-muted-foreground shadow-xs backdrop-blur-sm">
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        aria-expanded={open}
-        className="flex w-full items-center gap-2 px-3 py-1.5 text-left transition-colors hover:bg-accent/50"
+    <div ref={rootRef} className="achat-bg-anchor">
+      <div
+        data-agent-bg-tasks
+        data-state={open ? "open" : "closed"}
+        className={cn("achat-bg-morph", open && "is-open")}
       >
-        <Loader2 className="size-3.5 shrink-0 animate-spin text-primary" aria-hidden />
-        <span className="shrink-0 font-medium text-foreground/90">
-          {single ? t("agent.bgTasks.running") : t("agent.bgTasks.count", { count: tasks.length, n: fmtNumber(tasks.length) })}
-        </span>
-        {single && (
-          <>
-            <span aria-hidden className="opacity-45">·</span>
-            <span className="min-w-0 flex-1 truncate text-muted-foreground">{single.title}</span>
-          </>
-        )}
-        {!single && <span className="min-w-0 flex-1" />}
-        <span className="shrink-0 tabular-nums text-[11.5px] opacity-75">{formatElapsed(oldest, now)}</span>
-        <ChevronDown className={cn("size-3.5 shrink-0 opacity-60 transition-transform", open && "rotate-180")} aria-hidden />
-      </button>
-      {open && (
-        <div className="flex flex-col gap-1.5 border-t border-border/60 px-3 py-2">
-          {tasks.map((task) => (
-            <div key={task.id} className="flex items-start gap-2 text-[12px]">
-              <Loader2 className="mt-0.5 size-3 shrink-0 animate-spin text-primary/80" aria-hidden />
-              <span className="min-w-0 flex-1 break-words text-foreground/85">
-                {task.kind === "subagent" && <span className="mr-1.5 rounded bg-muted px-1.5 py-0.5 text-[10.5px] font-medium text-muted-foreground">{t("agent.bgTasks.subagent")}</span>}
-                {task.title}
-              </span>
-              <span className="shrink-0 tabular-nums text-[11px] opacity-70">{formatElapsed(task.startedAt, now)}</span>
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          aria-label={heading}
+          title={open ? undefined : single ? `${heading} · ${single.title}` : heading}
+          className="achat-bg-head outline-ring focus-visible:outline-2"
+        >
+          <span className="achat-bg-head-copy" aria-hidden={!open || undefined}>
+            <span className="truncate font-semibold text-foreground">{heading}</span>
+            <span className="shrink-0 text-[11.5px] tabular-nums text-muted-foreground">{formatElapsed(oldest, now)}</span>
+          </span>
+          <span className="achat-bg-orb" aria-hidden="true">
+            <svg viewBox="0 0 32 32" className="achat-bg-ring" fill="none">
+              <circle cx="16" cy="16" r="14.2" stroke="currentColor" strokeOpacity="0.12" strokeWidth="1.6" />
+              <circle
+                cx="16"
+                cy="16"
+                r="14.2"
+                stroke="var(--primary)"
+                strokeWidth="1.85"
+                strokeLinecap="round"
+                strokeDasharray="24 66"
+                className="achat-bg-arc"
+              />
+            </svg>
+            <span className="achat-bg-count">{countLabel}</span>
+            <X className="achat-bg-close size-3.5" strokeWidth={2.2} />
+          </span>
+        </button>
+
+        <div className={cn("achat-bg-tray", open && "is-open")} aria-hidden={!open || undefined}>
+          <div className="achat-bg-tray-inner">
+            <div className="achat-bg-list">
+              {tasks.map((task) => (
+                <div key={task.id} className="flex items-start gap-2 text-[12.5px] leading-snug">
+                  <Loader2 className="mt-0.5 size-3 shrink-0 animate-spin text-primary/85" aria-hidden />
+                  <span className="min-w-0 flex-1 break-words text-foreground/88">
+                    {task.kind === "subagent" && (
+                      <span className="mr-1.5 rounded-full bg-muted px-1.5 py-0.5 text-[10.5px] font-medium text-muted-foreground">
+                        {t("agent.bgTasks.subagent")}
+                      </span>
+                    )}
+                    {task.title}
+                  </span>
+                  <span className="shrink-0 tabular-nums text-[11px] text-muted-foreground">{formatElapsed(task.startedAt, now)}</span>
+                </div>
+              ))}
             </div>
-          ))}
+          </div>
         </div>
-      )}
+      </div>
     </div>
   );
-}
+});
 
 type Idea = { label: string; say?: string; file?: boolean; hot?: boolean };
 
@@ -187,7 +254,7 @@ function useToday() {
  * Otherwise, bottom-anchored above the composer: who you're talking to, a question, today's line and up to
  * three things to ask, as plain lines.
  */
-export function EmptyState({ onPick, onFile }: { onPick(t: string): void; onFile(): void }) {
+export const EmptyState = memo(function EmptyState({ onPick, onFile }: { onPick(t: string): void; onFile(): void }) {
   const { t, fmtNumber } = useI18n();
   const profile = useContext(ProfileContext);
   const today = useToday();
@@ -233,17 +300,22 @@ export function EmptyState({ onPick, onFile }: { onPick(t: string): void; onFile
   ].slice(0, 3);
   return (
     <div className="agent-rise mt-auto flex flex-col items-start pb-4" data-agent-empty>
-      {profile ? <AgentAvatar profile={profile} size={40} /> : <Logo className="-ml-1.5 size-10" />}
-      <p className="agent-empty-title mt-3.5 text-[22px] leading-tight">{today && !due && today.decks ? t("agent.empty.titleMake") : t("agent.empty.titlePractice")}</p>
+      {profile ? <AgentAvatar profile={profile} size={42} /> : <Logo tile className="size-11 rounded-[13px]" />}
+      <p className="agent-empty-title mt-3.5 text-[23px] leading-tight">{today && !due && today.decks ? t("agent.empty.titleMake") : t("agent.empty.titlePractice")}</p>
       {line && <p className="mt-1.5 text-[14px] leading-snug text-muted-foreground" data-agent-bubble>{line}</p>}
-      <div className="mt-4 flex flex-col items-start">
+      <div className="mt-4 flex flex-wrap items-center gap-2">
         {ideas.map(({ label, say, file, hot }) => (
           <button
             key={label}
             type="button"
             data-suggestion
             onClick={() => (file ? onFile() : onPick(say ?? label))}
-            className={cn("max-w-full truncate rounded-md py-1.5 text-left text-[14.5px] text-foreground/75 transition-colors outline-ring hover:text-foreground focus-visible:outline-2 pointer-coarse:py-2.5", hot && "font-medium text-primary hover:text-primary")}
+            className={cn(
+              "max-w-full truncate rounded-full border px-3.5 py-2 text-left text-[13.5px] font-medium transition-[background-color,color,border-color,transform] outline-ring active:scale-[0.97] focus-visible:outline-2 pointer-coarse:py-2.5",
+              hot
+                ? "border-primary/30 bg-primary/12 text-primary hover:bg-primary/18"
+                : "border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] text-foreground/85 hover:bg-[var(--et-tile-elevated)] hover:text-foreground",
+            )}
           >
             {label}
           </button>
@@ -251,14 +323,14 @@ export function EmptyState({ onPick, onFile }: { onPick(t: string): void; onFile
       </div>
     </div>
   );
-}
+});
 
-export function AttachmentChip({ a, conv, onRemove }: { a: Attachment | { uploading: string; key: string }; conv?: string; onRemove?(): void }) {
+export const AttachmentChip = memo(function AttachmentChip({ a, conv, onRemove }: { a: Attachment | { uploading: string; key: string }; conv?: string; onRemove?(): void }) {
   const { t, fmtNumber } = useI18n();
   const [zoom, setZoom] = useState(false);
   if ("uploading" in a)
     return (
-      <span className="flex h-7 max-w-full items-center gap-1.5 rounded-lg border bg-background px-2 text-xs text-muted-foreground">
+      <span className="flex h-7 max-w-full items-center gap-1.5 rounded-full border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] px-2.5 text-xs text-muted-foreground">
         <Loader2 className="size-3 animate-spin" />
         <span className="truncate">{a.uploading}</span>
       </span>
@@ -281,7 +353,7 @@ export function AttachmentChip({ a, conv, onRemove }: { a: Attachment | { upload
       </span>
     );
   return (
-    <span className="flex h-7 max-w-full items-center gap-1.5 rounded-lg border bg-background pr-1 pl-2 text-xs" title={a.name}>
+    <span className="flex h-7 max-w-full items-center gap-1.5 rounded-full border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] pr-1.5 pl-2.5 text-xs" title={a.name}>
       <Icon className="size-3.5 text-muted-foreground" />
       {a.kind === "pdf" && src ? (
         <a href={src} target="_blank" rel="noopener noreferrer" className="max-w-40 truncate hover:underline">{a.name}</a>
@@ -298,30 +370,33 @@ export function AttachmentChip({ a, conv, onRemove }: { a: Attachment | { upload
       )}
     </span>
   );
-}
+});
 
-export function MessageView({ m, conv, last, onUndo }: { m: Message; conv: string; last?: boolean; groups?: ModelGroup[]; onUndo?(): void }) {
-  const { t } = useI18n();
+function UserMessageView({ m, conv, launch }: { m: Message; conv: string; launch?: boolean }) {
   const bubble = useContext(BubbleContext);
   const you = useContext(YouContext) || bubble;
-  if (m.role === "user") {
-    const c = m.content as UserContent;
-    return (
-      <div className="agent-rise flex flex-col items-end gap-1.5" data-agent-user>
-        {c.attachments?.length > 0 && (
-          <div className="flex flex-wrap justify-end gap-1.5">
-            {c.attachments.map((a) => (
-              <AttachmentChip key={a.id} a={a} conv={conv} />
-            ))}
-          </div>
-        )}
-        {c.text && <div className={cn("max-w-[85%] rounded-2xl px-3.5 py-2 text-sm leading-normal whitespace-pre-wrap [overflow-wrap:anywhere]", you ? "mchat-you rounded-[18px] px-[14px] py-[9px] text-[14.5px] leading-[1.42]" : "bg-[color-mix(in_oklab,var(--background),var(--foreground)_8%)]")}>{c.text}</div>}
-      </div>
-    );
-  }
+  const c = m.content as UserContent;
+  return (
+    <div className={cn(launch ? "agent-user-launch" : "agent-rise", "flex flex-col items-end gap-1.5")} data-agent-user>
+      {c.attachments?.length > 0 && (
+        <div className="flex flex-wrap justify-end gap-1.5">
+          {c.attachments.map((a) => (
+            <AttachmentChip key={a.id} a={a} conv={conv} />
+          ))}
+        </div>
+      )}
+      {c.text && <div className={cn("max-w-[85%] rounded-[20px] px-3.5 py-2 text-sm leading-normal whitespace-pre-wrap [overflow-wrap:anywhere]", you ? "mchat-you rounded-[20px] px-[14px] py-[9px] text-[14.5px] leading-[1.42]" : "bg-[var(--et-user-bg)] text-[var(--et-user-ink)]")}>{c.text}</div>}
+    </div>
+  );
+}
+
+function AssistantMessageView({ m, conv, last, onUndo }: { m: Message; conv: string; last?: boolean; onUndo?(m: Message): void }) {
+  const { t } = useI18n();
+  const bubble = useContext(BubbleContext);
   const c = m.content as AssistantContent;
   const host = useContext(RichContext);
   const mine = useMemo(() => ({ ...host, conv, message: m.id }), [host, conv, m.id]);
+  const cites = useMemo(() => citations(c.items.flatMap((i) => (i.type === "text" ? [i.text] : []))), [c.items]);
   const undoLabel = c.changes?.length ? t("agent.undo.summary", { summary: undoSummary(c.changes) }) : t("agent.undo.theseChanges");
   const undo = c.changed && !m.undone && m.canUndo;
   return (
@@ -338,7 +413,7 @@ export function MessageView({ m, conv, last, onUndo }: { m: Message; conv: strin
           )}
         >
           {undo ? (
-            <button type="button" onClick={onUndo} title={undoLabel} className="flex h-6 max-w-full min-w-0 items-center gap-1.5 rounded-md px-1.5 transition-colors outline-ring hover:bg-accent/70 hover:text-foreground focus-visible:outline-2">
+            <button type="button" onClick={() => onUndo?.(m)} title={undoLabel} className="flex h-6 max-w-full min-w-0 items-center gap-1.5 rounded-md px-1.5 transition-colors outline-ring hover:bg-accent/70 hover:text-foreground focus-visible:outline-2">
               <RotateCcw className="size-3 shrink-0" />
               <span className="truncate">{undoLabel}</span>
             </button>
@@ -349,12 +424,12 @@ export function MessageView({ m, conv, last, onUndo }: { m: Message; conv: strin
       )}
       >
         <Items items={c.items} />
-        <SourceList items={citations(c.items.flatMap((i) => (i.type === "text" ? [i.text] : [])))} />
+        <SourceList items={cites} />
         {c.error &&
           (isChatGptReauthError(c.error) ? (
             <ChatGptReauthNotice message={c.error} bubble={bubble} />
           ) : (
-            <div className={cn("rounded-[10px] border border-destructive/40 px-3 py-2 text-[13px] text-destructive", bubble && "max-w-[88%] self-start bg-card")}>{c.error}</div>
+            <div className={cn("rounded-[14px] border border-destructive/40 px-3 py-2 text-[13px] text-destructive", bubble && "max-w-[88%] self-start bg-card")}>{c.error}</div>
           ))}
         {c.stopped && <div className={cn("text-[13px] text-muted-foreground", bubble && "mchat-b self-start px-3 py-1.5")}>{t("agent.status.stopped")}</div>}
         {c.cut && <div data-agent-cut className={cn("text-[13px] text-muted-foreground", bubble && "mchat-b self-start px-3 py-1.5")}>{t("agent.status.cut")}</div>}
@@ -364,7 +439,12 @@ export function MessageView({ m, conv, last, onUndo }: { m: Message; conv: strin
   );
 }
 
-export function LiveView({ live, onAnswer }: { live: Live; onAnswer(item: ToolItem, allow: boolean, optionId?: string): void }) {
+export const MessageView = memo(function MessageView({ m, conv, last, launch, onUndo }: { m: Message; conv: string; last?: boolean; launch?: boolean; groups?: ModelGroup[]; onUndo?(m: Message): void }) {
+  if (m.role === "user") return <UserMessageView m={m} conv={conv} launch={launch} />;
+  return <AssistantMessageView m={m} conv={conv} last={last} onUndo={onUndo} />;
+});
+
+export const LiveView = memo(function LiveView({ live, onAnswer }: { live: Live; onAnswer(item: ToolItem, allow: boolean, optionId?: string): void }) {
   const { t } = useI18n();
   const bubble = useContext(BubbleContext);
   const waiting = live.items.some((i) => i.type === "tool" && i.status === "waiting");
@@ -378,7 +458,7 @@ export function LiveView({ live, onAnswer }: { live: Live; onAnswer(item: ToolIt
         (isChatGptReauthError(live.error) ? (
           <ChatGptReauthNotice message={live.error} bubble={bubble} />
         ) : (
-          <div className={cn("rounded-[10px] border border-destructive/40 px-3 py-2 text-[13px] text-destructive", bubble && "max-w-[88%] self-start bg-card")}>{live.error}</div>
+          <div className={cn("rounded-[14px] border border-destructive/40 px-3 py-2 text-[13px] text-destructive", bubble && "max-w-[88%] self-start bg-card")}>{live.error}</div>
         ))}
       {live.lost && <div data-agent-lost className={cn("text-[13px] text-muted-foreground", bubble && "mchat-b self-start px-3 py-1.5")}>{t("agent.status.lost")}</div>}
       {!live.lost && !waiting && !running && !lastIsText && (
@@ -390,23 +470,34 @@ export function LiveView({ live, onAnswer }: { live: Live; onAnswer(item: ToolIt
       </Said>
     </div>
   );
-}
+});
 
-export function Items({ items, onAnswer, live = false }: { items: Item[]; onAnswer?(item: ToolItem, allow: boolean, optionId?: string): void; live?: boolean }) {
+export const Items = memo(function Items({ items, onAnswer, live = false }: { items: Item[]; onAnswer?(item: ToolItem, allow: boolean, optionId?: string): void; live?: boolean }) {
   const bubble = useContext(BubbleContext);
   const you = useContext(YouContext) || bubble;
   const rich = useContext(RichContext);
-  const all = blocks(items, live && !!onAnswer);
-  // A finished reply folds its work (thoughts, tool calls, the text said along the way) into one row above the
-  // answer. The answer is all the text after the last step: a steer the turn answered after it had already
-  // replied leaves two answers with a thought between them, and both stay out.
-  let cut = all.length;
-  while (cut > 0 && (all[cut - 1].kind === "text" || all[cut - 1].kind === "thought" || all[cut - 1].kind === "steer")) cut--;
-  while (cut < all.length && all[cut].kind !== "text") cut++;
-  const tail = all.slice(cut);
-  const work = cut < all.length ? [...all.slice(0, cut), ...tail.filter((b) => b.kind === "thought")].filter((b) => b.kind !== "steer") : [];
-  const fold = !live && work.some((b) => b.kind === "tools") || !live && work.filter((b) => b.kind === "thought").length > 1;
-  const render = (b: Block) =>
+  const canConfirm = live && !!onAnswer;
+  const { all, steersBeforeCut, work, tailVisible, fold } = useMemo(() => {
+    const all = blocks(items, canConfirm);
+    // A finished reply folds its work (thoughts, tool calls, the text said along the way) into one row above the
+    // answer. The answer is all the text after the last step: a steer the turn answered after it had already
+    // replied leaves two answers with a thought between them, and both stay out.
+    let cut = all.length;
+    while (cut > 0 && (all[cut - 1].kind === "text" || all[cut - 1].kind === "thought" || all[cut - 1].kind === "steer")) cut--;
+    while (cut < all.length && all[cut].kind !== "text") cut++;
+    const tail = all.slice(cut);
+    const work = cut < all.length ? [...all.slice(0, cut), ...tail.filter((b) => b.kind === "thought")].filter((b) => b.kind !== "steer") : [];
+    const fold = (!live && work.some((b) => b.kind === "tools")) || (!live && work.filter((b) => b.kind === "thought").length > 1);
+    return {
+      all,
+      steersBeforeCut: fold ? all.slice(0, cut).filter((b) => b.kind === "steer") : [],
+      work,
+      tailVisible: fold ? tail.filter((b) => b.kind !== "thought") : [],
+      fold,
+    };
+  }, [items, canConfirm, live]);
+  const render = useCallback(
+    (b: Block) =>
         b.kind === "thought" ? (
           <ThoughtRow key={b.key} text={b.text} ms={b.ms} live={live && b.last} />
         ) : b.kind === "text" ? (
@@ -426,7 +517,7 @@ export function Items({ items, onAnswer, live = false }: { items: Item[]; onAnsw
           )
         ) : b.kind === "steer" ? (
           // What the user sent mid-reply, where it landed: their own balloon, on their side.
-          <div key={b.key} className="flex max-w-full flex-col items-end gap-1.5 self-end">
+          <div key={b.key} className={cn(live && "agent-user-launch", "flex max-w-full flex-col items-end gap-1.5 self-end")}>
             {b.attachments?.length ? (
               <div data-agent-steer-files className="flex flex-wrap justify-end gap-1.5">
                 {b.attachments.map((a) => (
@@ -435,7 +526,7 @@ export function Items({ items, onAnswer, live = false }: { items: Item[]; onAnsw
               </div>
             ) : null}
             {b.text && (
-              <div data-agent-steer className={cn("max-w-[85%] rounded-2xl px-3.5 py-2 text-sm leading-normal whitespace-pre-wrap [overflow-wrap:anywhere]", you ? "mchat-you rounded-[18px] px-[14px] py-[9px] text-[14.5px] leading-[1.42]" : "bg-[color-mix(in_oklab,var(--background),var(--foreground)_8%)]")}>
+              <div data-agent-steer className={cn("max-w-[85%] rounded-[20px] px-3.5 py-2 text-sm leading-normal whitespace-pre-wrap [overflow-wrap:anywhere]", you ? "mchat-you rounded-[20px] px-[14px] py-[9px] text-[14.5px] leading-[1.42]" : "bg-[var(--et-user-bg)] text-[var(--et-user-ink)]")}>
                 {b.text}
               </div>
             )}
@@ -462,19 +553,21 @@ export function Items({ items, onAnswer, live = false }: { items: Item[]; onAnsw
           </div>
         ) : (
           <ToolGroup key={b.key} tools={b.tools} live={live} />
-        );
+        ),
+    [live, bubble, you, rich.conv, onAnswer],
+  );
   if (!fold) return <>{all.map(render)}</>;
   return (
     <>
-      {all.slice(0, cut).filter((b) => b.kind === "steer").map(render)}
+      {steersBeforeCut.map(render)}
       <WorkFold blocks={work} render={render} />
-      {tail.filter((b) => b.kind !== "thought").map(render)}
+      {tailVisible.map(render)}
     </>
   );
-}
+});
 
 /** The work behind a finished answer, folded: one row that opens to every thought and step. */
-export function WorkFold({ blocks: work, render }: { blocks: Block[]; render(b: Block): React.ReactNode }) {
+export const WorkFold = memo(function WorkFold({ blocks: work, render }: { blocks: Block[]; render(b: Block): React.ReactNode }) {
   const { t, fmtNumber } = useI18n();
   const [open, setOpen] = useState(false);
   const bubble = useContext(BubbleContext);
@@ -497,10 +590,12 @@ export function WorkFold({ blocks: work, render }: { blocks: Block[]; render(b: 
   return (
     <div className="flex flex-col">
       {bubble ? <div data-mbub className="mchat-b max-w-[88%] self-start px-3 py-1">{row}</div> : row}
-      {open && <div className="mt-0.5 ml-[0.45rem] flex flex-col gap-1.5 border-l pl-2.5">{work.map(render)}</div>}
+      <SmoothFold open={open}>
+        {() => <div className="mt-0.5 ml-[0.45rem] flex flex-col gap-1.5 border-l pl-2.5">{work.map(render)}</div>}
+      </SmoothFold>
     </div>
   );
-}
+});
 
 /** One leading-icon row: the shape tool groups and navigation rows share. */
 function RowShell({ icon, children, trailing, onClick, expanded }: { icon?: React.ReactNode; children: React.ReactNode; trailing?: React.ReactNode; onClick?(): void; expanded?: boolean }) {
@@ -511,7 +606,7 @@ function RowShell({ icon, children, trailing, onClick, expanded }: { icon?: Reac
       {trailing}
     </>
   );
-  const cls = "-ml-1.5 flex h-7 w-[calc(100%+0.375rem)] min-w-0 items-center gap-2 rounded-md px-1.5 text-left text-[13px] text-muted-foreground";
+  const cls = "-ml-1.5 flex h-7 w-[calc(100%+0.375rem)] min-w-0 items-center gap-2 rounded-[10px] px-1.5 text-left text-[13px] text-muted-foreground";
   return onClick ? (
     <button type="button" onClick={onClick} aria-expanded={expanded} className={cn(cls, "transition-colors hover:bg-accent/60 hover:text-foreground")}>
       {inner}
@@ -521,46 +616,51 @@ function RowShell({ icon, children, trailing, onClick, expanded }: { icon?: Reac
   );
 }
 
-const Chevron = ({ open }: { open: boolean }) => <ChevronRight className={cn("size-3.5 shrink-0 transition-transform duration-150", open && "rotate-90")} />;
+const Chevron = ({ open }: { open: boolean }) => <ChevronRight className={cn("size-3.5 shrink-0 transition-transform duration-200 ease-[var(--et-liquid-spring)]", open && "rotate-90")} />;
 
-export function ToolGroup({ tools, live }: { tools: ToolItem[]; live: boolean }) {
-  const { t, fmtNumber } = useI18n();
-  const [open, setOpen] = useState(false);
-  const current = tools.find((t) => t.status === "running");
-  if (current && live) {
+export const ToolGroup = memo(
+  function ToolGroup({ tools, live }: { tools: ToolItem[]; live: boolean }) {
+    const { t, fmtNumber } = useI18n();
+    const [open, setOpen] = useState(false);
+    const current = tools.find((t) => t.status === "running");
+    if (current && live) {
+      return (
+        <RowShell icon={<Loader2 className="size-3.5 animate-spin" />}>
+          <span className="shrink-0">{toolVerb(current, true)}</span>
+          <code className="min-w-0 truncate font-mono text-xs text-foreground/75">{toolLabel(current)}</code>
+          <span className="shrink-0">…</span>
+        </RowShell>
+      );
+    }
+    if (tools.length === 1) return <ToolRow item={tools[0]} />;
+    const failed = tools.filter((t) => t.status === "error").length;
+    const denied = tools.filter((t) => t.status === "denied").length;
+    const icon = failed ? <X className="size-3.5 text-destructive" /> : <Check className="size-3.5" />;
     return (
-      <RowShell icon={<Loader2 className="size-3.5 animate-spin" />}>
-        <span className="shrink-0">{toolVerb(current, true)}</span>
-        <code className="min-w-0 truncate font-mono text-xs text-foreground/75">{toolLabel(current)}</code>
-        <span className="shrink-0">…</span>
-      </RowShell>
+      <div>
+        <RowShell icon={icon} onClick={() => setOpen((o) => !o)} expanded={open} trailing={<Chevron open={open} />}>
+          <span className="truncate">
+            {t("agent.tools.steps", { count: tools.length, n: fmtNumber(tools.length) })}
+            {failed ? <span className="text-destructive"> · {t("agent.tools.failed", { count: failed, n: fmtNumber(failed) })}</span> : null}
+            {denied ? ` · ${t("agent.tools.notRun", { count: denied, n: fmtNumber(denied) })}` : null}
+          </span>
+        </RowShell>
+        <SmoothFold open={open}>
+          {() => (
+            <div className="mt-0.5 ml-[0.45rem] flex flex-col border-l pl-2.5">
+              {tools.map((tool) => (
+                <ToolRow key={tool.id} item={tool} />
+              ))}
+            </div>
+          )}
+        </SmoothFold>
+      </div>
     );
-  }
-  if (tools.length === 1) return <ToolRow item={tools[0]} />;
-  const failed = tools.filter((t) => t.status === "error").length;
-  const denied = tools.filter((t) => t.status === "denied").length;
-  const icon = failed ? <X className="size-3.5 text-destructive" /> : <Check className="size-3.5" />;
-  return (
-    <div>
-      <RowShell icon={icon} onClick={() => setOpen((o) => !o)} expanded={open} trailing={<Chevron open={open} />}>
-        <span className="truncate">
-          {t("agent.tools.steps", { count: tools.length, n: fmtNumber(tools.length) })}
-          {failed ? <span className="text-destructive"> · {t("agent.tools.failed", { count: failed, n: fmtNumber(failed) })}</span> : null}
-          {denied ? ` · ${t("agent.tools.notRun", { count: denied, n: fmtNumber(denied) })}` : null}
-        </span>
-      </RowShell>
-      {open && (
-        <div className="mt-0.5 ml-[0.45rem] flex flex-col border-l pl-2.5">
-          {tools.map((tool) => (
-            <ToolRow key={tool.id} item={tool} />
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
+  },
+  (prev, next) => prev.live === next.live && prev.tools.length === next.tools.length && prev.tools.every((t, i) => t === next.tools[i]),
+);
 
-export function ToolRow({ item }: { item: ToolItem }) {
+export const ToolRow = memo(function ToolRow({ item }: { item: ToolItem }) {
   useI18n();
   const [open, setOpen] = useState(false);
   const Icon = item.status === "running" ? Loader2 : item.status === "denied" ? Ban : item.status === "error" ? X : Check;
@@ -577,12 +677,16 @@ export function ToolRow({ item }: { item: ToolItem }) {
       <RowShell icon={icon} onClick={() => setOpen((o) => !o)} expanded={open} trailing={<Chevron open={open} />}>
         {body}
       </RowShell>
-      {open && <pre className="mt-1 mb-1 max-h-64 overflow-auto rounded-[10px] border bg-[color-mix(in_oklab,var(--background),var(--foreground)_3.5%)] px-2.5 py-2 font-mono text-[11.5px] whitespace-pre-wrap">{item.output}</pre>}
+      <SmoothFold open={open}>
+        {() => (
+          <pre className="mt-1 mb-1 max-h-64 overflow-auto rounded-[14px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] px-3 py-2 font-mono text-[11.5px] whitespace-pre-wrap">{item.output}</pre>
+        )}
+      </SmoothFold>
     </div>
   );
-}
+});
 
-export function NavRow({ path }: { path: string }) {
+export const NavRow = memo(function NavRow({ path }: { path: string }) {
   useI18n();
   const { verb, name } = pageLabel(path);
   return (
@@ -593,7 +697,7 @@ export function NavRow({ path }: { path: string }) {
       </button>
     </RowShell>
   );
-}
+});
 
 /** The target's name in bold, where it appears in the sentence. */
 function emphasize(text: string, target?: string) {
@@ -623,7 +727,7 @@ export function ConfirmCard({ item, onAnswer }: { item: ToolItem; onAnswer(item:
   const affected = previewList(item.preview);
   const bubble = useContext(BubbleContext);
   return (
-    <div className={cn("agent-rise p-3.5", !bubble && "rounded-[14px] border border-foreground/20 bg-[color-mix(in_oklab,var(--background),var(--foreground)_3.5%)]")} role="alertdialog" aria-label={t("agent.confirm.ariaLabel")} aria-describedby={`cf-${item.id}`}>
+    <div className={cn("agent-rise p-4", !bubble && "rounded-[20px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)]")} role="alertdialog" aria-label={t("agent.confirm.ariaLabel")} aria-describedby={`cf-${item.id}`}>
       <p id={`cf-${item.id}`} className="text-sm leading-snug text-pretty text-foreground">
         {emphasize(summary.replace(/(\d) /g, "$1\u00a0").replace(/, (\d)/g, ",\u00a0$1"), item.target)}
       </p>
@@ -652,10 +756,10 @@ export function ConfirmCard({ item, onAnswer }: { item: ToolItem; onAnswer(item:
         </div>
       )}
       <div className="mt-3 flex justify-end gap-2">
-        <Button size="sm" variant="ghost" className="rounded-lg" disabled={sent} onClick={() => (setSent(true), onAnswer(item, false))}>
+        <Button size="sm" variant="ghost" disabled={sent} onClick={() => (setSent(true), onAnswer(item, false))}>
           {t("agent.confirm.cancel")}
         </Button>
-        <Button size="sm" variant="destructive" disabled={sent} className="rounded-lg bg-destructive hover:bg-destructive/90 dark:bg-destructive" style={{ color: dangerText }} onClick={() => (setSent(true), onAnswer(item, true))}>
+        <Button size="sm" variant="destructive" disabled={sent} className="bg-destructive hover:bg-destructive/90 dark:bg-destructive" style={{ color: dangerText }} onClick={() => (setSent(true), onAnswer(item, true))}>
           {item.action ?? t("agent.confirm.run")}
         </Button>
       </div>
@@ -672,7 +776,7 @@ export function PermissionCard({ item, onAnswer }: { item: ToolItem; onAnswer(it
   const options = item.options ?? [];
   const pick = (o: { id: string; kind: string }) => (setSent(true), onAnswer(item, o.kind.startsWith("allow"), o.id));
   return (
-    <div className={cn("agent-rise p-3.5", !bubble && "rounded-[14px] border border-foreground/20 bg-[color-mix(in_oklab,var(--background),var(--foreground)_3.5%)]")} role="alertdialog" aria-label={t("agent.permission.cardAria")} aria-describedby={`pm-${item.id}`} data-agent-permission>
+    <div className={cn("agent-rise p-4", !bubble && "rounded-[20px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)]")} role="alertdialog" aria-label={t("agent.permission.cardAria")} aria-describedby={`pm-${item.id}`} data-agent-permission>
       <p id={`pm-${item.id}`} className="text-sm leading-snug text-pretty text-foreground">
         {emphasize(item.summary ?? t("agent.permission.runFallback", { label: item.label }), item.target)}
       </p>
@@ -687,7 +791,7 @@ export function PermissionCard({ item, onAnswer }: { item: ToolItem; onAnswer(it
       )}
       <div className="mt-3 flex flex-wrap justify-end gap-2">
         {options.map((o) => (
-          <Button key={o.id} size="sm" variant={o.kind.startsWith("allow") ? (o.kind === "allow_once" ? "default" : "outline") : "ghost"} className="rounded-lg" disabled={sent} onClick={() => pick(o)}>
+          <Button key={o.id} size="sm" variant={o.kind.startsWith("allow") ? (o.kind === "allow_once" ? "default" : "outline") : "ghost"} disabled={sent} onClick={() => pick(o)}>
             {o.name}
           </Button>
         ))}
@@ -696,7 +800,7 @@ export function PermissionCard({ item, onAnswer }: { item: ToolItem; onAnswer(it
   );
 }
 
-export function ModelPicker({ models, value, onPick, side = "top", className, placeholder, onReload }: { models: { groups: ModelGroup[]; default: string | null } | null; value: string | null; onPick(ref: string): void; side?: "top" | "bottom"; className?: string; placeholder?: string; /** Fetches the providers' model lists again. */ onReload?: () => Promise<unknown> }) {
+export const ModelPicker = memo(function ModelPicker({ models, value, onPick, side = "top", className, placeholder, onReload }: { models: { groups: ModelGroup[]; default: string | null } | null; value: string | null; onPick(ref: string): void; side?: "top" | "bottom"; className?: string; placeholder?: string; /** Fetches the providers' model lists again. */ onReload?: () => Promise<unknown> }) {
   const { t, locale } = useI18n();
   const [open, setOpen] = useState(false);
   const groups = models?.groups ?? [];
@@ -714,7 +818,7 @@ export function ModelPicker({ models, value, onPick, side = "top", className, pl
           <ChevronDown className="size-3.5 shrink-0 opacity-80 transition-opacity group-hover/model:opacity-100 group-focus-visible/model:opacity-100 group-data-[state=open]/model:opacity-100 pointer-coarse:opacity-100" />
         </button>
       </PopoverTrigger>
-      <PopoverContent align={side === "top" ? "end" : "start"} side={side} sideOffset={8} className="w-[min(20rem,calc(100vw-1.5rem))] overflow-hidden rounded-xl p-0">
+      <PopoverContent align={side === "top" ? "end" : "start"} side={side} sideOffset={8} className="w-[min(20rem,calc(100vw-1.5rem))] overflow-hidden rounded-[18px] p-0">
         <Command filter={(v, s) => (v.toLowerCase().includes(s.toLowerCase()) ? 1 : 0)}>
           <PickerSearch placeholder={t("agent.model.searchPlaceholder")} onReload={onReload} />
           <CommandList className="max-h-72">
@@ -742,4 +846,4 @@ export function ModelPicker({ models, value, onPick, side = "top", className, pl
       </PopoverContent>
     </Popover>
   );
-}
+});

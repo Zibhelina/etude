@@ -72,7 +72,7 @@ const INDEX: { g: GroupId; label: string; words: string; fold?: string }[] = [
   { g: "ai", label: "API keys", words: "key token openrouter openai" },
   { g: "ai", label: "ChatGPT plan", words: "chatgpt plus pro sign in" },
   { g: "ai", label: "Feedback", words: "feedback automatically language explanation" },
-  { g: "ai", label: "Agents", words: "ask etude agents profiles minimi tutor personality avatar body picture brain model reasoning effort default switch hermes gemini claude code codex acp external command" },
+  { g: "ai", label: "Agents", words: "ask etude agents profiles tutor personality avatar body picture brain model reasoning effort default switch hermes gemini claude code codex acp external command" },
   { g: "ai", label: "Providers", words: "ask agents chatgpt openrouter key custom endpoint sign in" },
   { g: "ai", label: "Test", words: "test try check grading works" },
   { g: "ai", label: "Decision model", words: "decision verdict model url timeout endpoint advanced", fold: "ai-endpoints" },
@@ -80,8 +80,6 @@ const INDEX: { g: GroupId; label: string; words: string; fold?: string }[] = [
   { g: "ai", label: "Vision model", words: "vision drawings images endpoint advanced", fold: "ai-endpoints" },
   { g: "appearance", label: "Theme", words: "theme dark light mode system night snow paper midnight colour color" },
   { g: "appearance", label: "Accent color", words: "accent color colour highlight primary button tint brand" },
-  { g: "appearance", label: "Fun mode", words: "fun minimi cat mascot" },
-  { g: "appearance", label: "Minimi's personality", words: "minimi personality character behaviour behavior tone voice mascot prompt" },
   { g: "appearance", label: "Sounds", words: "sound audio pop chime todo to-do tick check mute quiet" },
   { g: "appearance", label: "Language", words: "language idioma locale translation english portuguese spanish french german japanese korean chinese auto" },
   { g: "appearance", label: "Zoom", words: "zoom scale size text interface display magnification bigger smaller" },
@@ -131,8 +129,6 @@ const SEARCH_LABEL_KEYS: Record<string, string> = {
   "Vision model": "settings.search.0a15fd3848",
   "Theme": "settings.search.efb52e7172",
   "Accent color": "settings.search.baeefbad50",
-  "Fun mode": "settings.search.4163fdbd39",
-  "Minimi's personality": "settings.search.99399aabdd",
   "Sounds": "settings.search.6f305c4b18",
   "Language": "settings.search.a4fe65264e",
   "Zoom": "settings.search.509c517ede",
@@ -483,9 +479,9 @@ export function SettingsPage() {
           </div>
         ) : (
           <div className="flex flex-col gap-4">
-            <Skeleton className="h-6 w-80 max-w-full" />
-            <Skeleton className="h-80 w-full rounded-[14px]" />
-            <Skeleton className="h-40 w-full rounded-[14px]" />
+            <Skeleton className="h-6 w-80 max-w-full rounded-full" />
+            <Skeleton className="h-80 w-full rounded-[24px]" />
+            <Skeleton className="h-40 w-full rounded-[24px]" />
           </div>
         )}
       </div>
@@ -584,7 +580,7 @@ export function SettingsPage() {
             <Group>
               <Block>
                 <div className="flex items-center gap-3.5">
-                  <Logo tile className="size-11 shrink-0 rounded-[12px]" />
+                  <Logo className="size-10 shrink-0" />
                   <div className="min-w-0 flex-1">
                     <span data-settings-title className="sr-only">{tr("settings.page.etude_6ae937")}</span>
                     <Wordmark className="text-[1.35rem] leading-none" />
@@ -673,13 +669,13 @@ export function SettingsPage() {
         aria-label={tr("settings.page.search_settings_255b07")}
         autoComplete="off"
         spellCheck={false}
-        className={cn("w-full rounded-[10px] bg-card pr-9 pl-9 text-[14.5px] phone:text-[16px] text-foreground ring-[1.5px] ring-border outline-none ring-inset placeholder:text-muted-foreground focus:ring-foreground/40 [&::-webkit-search-cancel-button]:hidden", big ? "h-12 rounded-[12px] pl-11 pr-12 text-[15.5px]" : "h-10")}
+        className={cn("w-full rounded-full border border-[var(--et-tile-border)] bg-[var(--et-input-bg)] pr-10 pl-10 text-[14.5px] phone:text-[16px] text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-primary/60 [&::-webkit-search-cancel-button]:hidden", big ? "h-12 pl-11 pr-12 text-[15.5px]" : "h-10")}
       />
       {big && !q && (
-        <kbd className="pointer-events-none absolute top-1/2 right-3 grid h-6 min-w-6 -translate-y-1/2 place-items-center rounded-md px-1.5 font-mono text-[12px] text-muted-foreground ring-1 ring-border ring-inset">/</kbd>
+        <kbd className="pointer-events-none absolute top-1/2 right-3.5 grid h-6 min-w-6 -translate-y-1/2 place-items-center rounded-full border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] px-2 font-mono text-[11.5px] text-muted-foreground">/</kbd>
       )}
       {q && (
-        <button type="button" aria-label={tr("settings.page.clear_search_3b7ea5")} onClick={() => setQ("")} className="absolute top-1/2 right-2 grid size-7 -translate-y-1/2 place-items-center rounded-md text-muted-foreground hover:text-foreground">
+        <button type="button" aria-label={tr("settings.page.clear_search_3b7ea5")} onClick={() => setQ("")} className="absolute top-1/2 right-2 grid size-7 -translate-y-1/2 place-items-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground">
           <X className="size-4" />
         </button>
       )}
@@ -710,7 +706,7 @@ export function SettingsPage() {
   const saveBar = (
     <div
       className={cn(
-        "sticky bottom-4 phone:bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 mt-10 flex items-center gap-2 rounded-[14px] bg-card/95 px-4 py-2.5 shadow-[0_8px_30px_rgb(0_0_0/0.12)] ring-1 ring-border backdrop-blur ring-inset transition-opacity",
+        "et-glass-popover sticky bottom-4 phone:bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 mt-10 flex items-center gap-2 rounded-full px-5 py-2.5 transition-opacity",
         dirty ? "opacity-100" : "pointer-events-none opacity-0",
       )}
       aria-hidden={!dirty}
@@ -748,7 +744,7 @@ export function SettingsPage() {
             <h1 className="score-serif score-display mb-4 text-[2rem] leading-[1.1] text-foreground">{tr("settings.page.settings_74a883")}</h1>
             {searchBox(tr("settings.page.search_settings_255b07"), "mb-3")}
             {q ? (
-              <div className="rounded-[14px] bg-card p-1.5 ring-1 ring-border ring-inset">{results}</div>
+              <div className="et-glass-popover rounded-[20px] p-1.5">{results}</div>
             ) : (
               <nav aria-label={tr("settings.page.sections_9bae91")} className="flex flex-col gap-[18px]">
                 <PhoneList>
@@ -790,8 +786,8 @@ export function SettingsPage() {
                     aria-current={cur === g.id ? "page" : undefined}
                     onClick={() => open(g.id)}
                     className={cn(
-                      "flex h-10 w-full items-center gap-2.5 rounded-[10px] px-2.5 text-left text-[14.5px] whitespace-nowrap text-muted-foreground transition-colors hover:bg-accent hover:text-foreground @max-[500px]:h-9 @max-[500px]:w-auto",
-                      cur === g.id && "font-semibold text-foreground @max-[500px]:bg-accent",
+                      "flex h-10 w-full items-center gap-2.5 rounded-[12px] px-3 text-left text-[14.5px] whitespace-nowrap text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground @max-[500px]:h-9 @max-[500px]:w-auto @max-[500px]:rounded-full",
+                      cur === g.id && "bg-sidebar-accent font-semibold text-foreground",
                     )}
                   >
                     <g.icon className="size-[18px] shrink-0" strokeWidth={1.9} />
@@ -817,7 +813,7 @@ export function SettingsPage() {
         <div className="relative mb-11">
           <h1 className="score-serif score-display mb-5 text-[2rem] leading-[1.1] text-foreground">{tr("settings.page.settings_74a883")}</h1>
           {searchBox(tr("settings.page.search_settings_255b07"), undefined, true)}
-          {q && <div className="absolute top-full right-0 left-0 z-30 mt-2 rounded-[14px] bg-popover p-1.5 shadow-[0_10px_30px_rgb(0_0_0/0.14)] ring-1 ring-border ring-inset">{results}</div>}
+          {q && <div className="et-glass-popover absolute top-full right-0 left-0 z-30 mt-2 rounded-[20px] p-1.5">{results}</div>}
         </div>
         <div className="col-start-1 row-start-2 flex min-w-0 flex-col gap-[54px]">
           {GROUPS.map((g) => sectionView(g.id))}
@@ -835,7 +831,7 @@ export function SettingsPage() {
                 e.preventDefault();
                 open(g.id);
               }}
-              className={cn("rounded-lg px-2.5 py-1.5 text-[14px] text-muted-foreground transition-colors hover:text-foreground", spy === g.id && "font-semibold text-foreground")}
+              className={cn("rounded-[10px] px-3 py-1.5 text-[14px] text-muted-foreground transition-colors hover:bg-sidebar-accent/70 hover:text-foreground", spy === g.id && "bg-sidebar-accent font-semibold text-foreground")}
             >
               {groupLabel(g.id)}
             </a>
@@ -848,7 +844,7 @@ export function SettingsPage() {
 }
 
 function PhoneList({ children }: { children: React.ReactNode }) {
-  return <div className="settings-card overflow-hidden rounded-[14px] bg-card ring-1 ring-border ring-inset">{children}</div>;
+  return <div className="settings-card overflow-hidden rounded-[24px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)]">{children}</div>;
 }
 
 function PhoneRow({ title, sub, Icon, icon, onClick }: { title: string; sub: string; Icon?: React.ComponentType<{ className?: string; strokeWidth?: number }>; icon?: React.ReactNode; onClick(): void }) {
@@ -859,8 +855,8 @@ function PhoneRow({ title, sub, Icon, icon, onClick }: { title: string; sub: str
       className="settings-block relative flex min-h-[66px] w-full items-center gap-3.5 px-4 py-3 text-left transition-colors active:bg-accent"
     >
       {icon ?? (Icon && (
-        <span className="grid size-8 shrink-0 place-items-center rounded-[9px] bg-muted text-foreground">
-          <Icon className="size-[18px]" strokeWidth={1.9} />
+        <span className="grid size-8 shrink-0 place-items-center text-muted-foreground">
+          <Icon className="size-[19px]" strokeWidth={1.85} />
         </span>
       ))}
       <span className="min-w-0 flex-1">

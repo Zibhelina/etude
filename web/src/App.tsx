@@ -89,27 +89,16 @@ const typing = (t: EventTarget | null) => {
 const NARROW = "(max-width: 1279px)";
 /** A desktop window this narrow shows the icon rail, whatever the sidebar was left as (it's still a desktop). Just under the iPad mini's 744, so tablets keep the sidebar they had. */
 const RAIL_ONLY = "(max-width: 739px)";
-/** Which screen a path is, for the page-in animation: a deck and its Library are different screens, /types/x stays /types. */
+/** Which screen a path is, for the screen entrance animation: a deck and its Library are different screens, /types/x stays /types. */
 const tabOf = (p: string) => (p.startsWith("/types") ? "/types" : p);
 const isStudy = (s: string) => s === "/study" || s === "/watch";
-const LEAVE_MS = 140;
-const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /**
- * Changing screens: the old one fades out first (it keeps its last render, so nothing inside it changes while it
- * goes), then the new one rises in. Scrolling to the top waits for the swap, so the old page doesn't jump.
+ * Changing screens: swaps immediately with a crisp GPU-composited liquid spring entrance (no fade-out stall),
+ * resetting scroll to top on screen change.
  */
 function ScreenSwap({ path, page }: { path: string; page: React.ReactNode }) {
   const screen = tabOf(path);
-  const [shown, setShown] = useState(screen);
-  const last = useRef(page);
-  const leaving = shown !== screen && !isStudy(screen) && !isStudy(shown) && !reducedMotion();
-  if (!leaving) last.current = page;
-  useEffect(() => {
-    if (shown === screen) return;
-    const t = setTimeout(() => setShown(screen), leaving ? LEAVE_MS : 0);
-    return () => clearTimeout(t);
-  }, [screen, shown, leaving]);
   const screenRef = useRef(screen);
   screenRef.current = screen;
   useEffect(() => {
@@ -118,22 +107,19 @@ function ScreenSwap({ path, page }: { path: string; page: React.ReactNode }) {
       if (next === screenRef.current || isStudy(next)) window.scrollTo(0, 0);
     };
   }, []);
-  // The old screen keeps its key while it fades, so it isn't rebuilt; the new one gets its own.
-  const key = leaving ? shown : screen;
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
-  }, [key]);
+  }, [screen]);
   // For a moment after a screen opens, rows that arrive with its data fade in; later ones (a new search) don't.
   const [fresh, setFresh] = useState(true);
   useEffect(() => {
-    if (leaving) return;
     setFresh(true);
     const t = setTimeout(() => setFresh(false), 2400);
     return () => clearTimeout(t);
-  }, [key, leaving]);
+  }, [screen]);
   return (
-    <div key={key} className={cn(leaving ? "page-out" : "page-in", !leaving && fresh && "is-fresh")} aria-hidden={leaving || undefined} inert={leaving || undefined}>
-      {leaving ? last.current : page}
+    <div key={screen} className={cn("page-in et-screen-in", fresh && "is-fresh")}>
+      {page}
     </div>
   );
 }
@@ -416,7 +402,7 @@ export function App() {
           <main key={phone ? dataKey : 0} className={cn("min-w-0 flex-1", phone && path === "/course" ? "pb-0 phone:overflow-x-clip" : "pb-32 phone:overflow-x-clip phone:pb-[calc(var(--tabbar-h)+2.5rem)]")}>
             {!inTabs && <ScreenSwap path={path} page={page} />}
             {!phone && (
-              <div hidden={!onNotes && !inTabs} className="page-in">
+              <div hidden={!onNotes && !inTabs} className="page-in et-screen-in">
                 <NotesPage id={onNotes ? notesId.current : null} route={inTabs ? route : null} active={onNotes || inTabs} />
               </div>
             )}

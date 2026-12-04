@@ -20,6 +20,23 @@ export type RenameProps = { id: string | null; done(id: string, title: string | 
 /** Several pages picked at once with Shift+click, to move, archive or open together. */
 export type SelectProps = { ids: Set<string>; shift(id: string): void; clear(): void };
 
+/** Evaluates tree context-menu items only while Radix actually mounts the open portal content. */
+function TreeContextMenuItems({ menuItems, note }: { menuItems(n: NoteSummary): MenuEntry[]; note: NoteSummary }) {
+  return (
+    <>
+      {menuItems(note).map((m, i) =>
+        m === "sep" ? (
+          <ContextMenuSeparator key={i} />
+        ) : (
+          <ContextMenuItem key={i} disabled={m.disabled} variant={m.danger ? "destructive" : "default"} onSelect={m.onSelect}>
+            {m.label}
+          </ContextMenuItem>
+        ),
+      )}
+    </>
+  );
+}
+
 /** The people mark on a shared root, saying so when this device is still getting the folder's key. */
 export function SharedMark({ space }: { space: string }) {
   const { t } = useI18n();
@@ -121,11 +138,7 @@ export function TreeRow({ n, depth, tree, open, setOpen, current, onPick, onAdd,
       </div>
       </ContextMenuTrigger>
       <ContextMenuContent className="w-60" onCloseAutoFocus={(e) => e.preventDefault()}>
-        {menuItems(n).map((m, i) =>
-          m === "sep" ? <ContextMenuSeparator key={i} /> : (
-            <ContextMenuItem key={i} disabled={m.disabled} variant={m.danger ? "destructive" : "default"} onSelect={m.onSelect}>{m.label}</ContextMenuItem>
-          ),
-        )}
+        <TreeContextMenuItems menuItems={menuItems} note={n} />
       </ContextMenuContent>
       </ContextMenu>
       {expanded && kids.map((k) => <TreeRow key={k.id} n={k} depth={depth + 1} tree={tree} open={open} setOpen={setOpen} current={current} onPick={onPick} onAdd={onAdd} onMenu={onMenu} menuItems={menuItems} inSidebar={inSidebar} dnd={dnd} rename={rename} sel={sel} />)}

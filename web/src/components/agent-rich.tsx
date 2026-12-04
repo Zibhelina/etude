@@ -1,7 +1,7 @@
 // What a reply in Ask shows besides text. The agent writes plain text; marks in it become widgets, charts,
 // flashcards, note blocks, stickers and media (pictures, a voice player, video, PDFs). The server's side of
 // this, and the words the agent is told, are in src/core/agent-show.ts.
-import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createContext, memo, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { FileText, Loader2, PanelRight, Pause, Play, X } from "lucide-react";
 import { Markdown } from "@/components/markdown";
@@ -132,7 +132,7 @@ function bars(seed: string, n: number): number[] {
   return out.map((v) => Math.max(0.16, Math.min(1, v)));
 }
 
-export function VoicePlayer({ src, name }: { src: string; name: string }) {
+export const VoicePlayer = memo(function VoicePlayer({ src, name }: { src: string; name: string }) {
   const { t } = useI18n();
   const url = useEtudeSrc(src);
   const audio = useRef<HTMLAudioElement>(null);
@@ -193,7 +193,7 @@ export function VoicePlayer({ src, name }: { src: string; name: string }) {
       </button>
     </div>
   );
-}
+});
 
 function Video({ src }: { src: string }) {
   const url = useEtudeSrc(src);
@@ -906,32 +906,83 @@ function Chart({ body }: { body: string }) {
 
 // ------------------------------------------------------------------ the reply
 
-/** One thing a reply shows that isn't text. */
-export function RichBlock({ seg }: { seg: Exclude<Seg, { kind: "md" }> }) {
-  const host = useContext(RichContext);
-  switch (seg.kind) {
+function segEqual(a: Seg, b: Seg): boolean {
+  if (a === b) return true;
+  if (a.kind !== b.kind) return false;
+  switch (a.kind) {
+    case "md":
+      return a.text === (b as typeof a).text;
     case "widget":
-      return <Widget body={seg.body} bare={seg.bare ?? true} />;
+      return a.body === (b as typeof a).body && a.bare === (b as typeof a).bare;
     case "chart":
-      return <Chart body={seg.body} />;
     case "note":
-      return <NoteBlocks body={seg.body} />;
+      return a.body === (b as typeof a).body;
     case "media":
-      return <Media key={seg.src} src={seg.src} alt={seg.alt} />;
+      return a.src === (b as typeof a).src && a.alt === (b as typeof a).alt;
     case "sticker":
-      return <Picture src={shownUrl(host, seg.src)} alt="" sticker />;
-    case "cards":
-      return <Cards attrs={seg.attrs} />;
+      return a.src === (b as typeof a).src;
     case "pending":
-      return <Pending what={seg.what} />;
+      return a.what === (b as typeof a).what;
     case "open":
-      return <OpenNote seg={seg} />;
-    case "row":
-      return <Row seg={seg} />;
-    case "aside":
-      return <Aside seg={seg} />;
+      return a.note === (b as typeof a).note && a.side === (b as typeof a).side;
+    case "cards": {
+      const ba = (b as typeof a).attrs;
+      const ak = Object.keys(a.attrs);
+      const bk = Object.keys(ba);
+      return ak.length === bk.length && ak.every((k) => a.attrs[k] === ba[k]);
+    }
+    case "row": {
+      const br = b as typeof a;
+      return (
+        a.widths.length === br.widths.length &&
+        a.widths.every((w, i) => w === br.widths[i]) &&
+        a.cols.length === br.cols.length &&
+        a.cols.every((col, i) => col.length === br.cols[i].length && col.every((s, j) => segEqual(s, br.cols[i][j])))
+      );
+    }
+    case "aside": {
+      const bs = b as typeof a;
+      return (
+        a.side === bs.side &&
+        a.width === bs.width &&
+        a.aside.length === bs.aside.length &&
+        a.body.length === bs.body.length &&
+        a.aside.every((s, i) => segEqual(s, bs.aside[i])) &&
+        a.body.every((s, i) => segEqual(s, bs.body[i]))
+      );
+    }
   }
 }
+
+/** One thing a reply shows that isn't text. */
+export const RichBlock = memo(
+  function RichBlock({ seg }: { seg: Exclude<Seg, { kind: "md" }> }) {
+    const host = useContext(RichContext);
+    switch (seg.kind) {
+      case "widget":
+        return <Widget body={seg.body} bare={seg.bare ?? true} />;
+      case "chart":
+        return <Chart body={seg.body} />;
+      case "note":
+        return <NoteBlocks body={seg.body} />;
+      case "media":
+        return <Media key={seg.src} src={seg.src} alt={seg.alt} />;
+      case "sticker":
+        return <Picture src={shownUrl(host, seg.src)} alt="" sticker />;
+      case "cards":
+        return <Cards attrs={seg.attrs} />;
+      case "pending":
+        return <Pending what={seg.what} />;
+      case "open":
+        return <OpenNote seg={seg} />;
+      case "row":
+        return <Row seg={seg} />;
+      case "aside":
+        return <Aside seg={seg} />;
+    }
+  },
+  (prev, next) => segEqual(prev.seg, next.seg),
+);
 
 export const OPEN_NOTE_EVENT = "etude:open-note";
 export type OpenNoteDetail = { note: string; side: "left" | "right" | "top" | "bottom"; conv: string; mode?: "split" | "tab"; handled?: boolean };
@@ -1028,7 +1079,7 @@ function loadLocalFolders(): Promise<LocalFolder[]> {
 }
 
 /** A run of the reply's Markdown. */
-export function RichMarkdown({ text, className }: { text: string; className?: string }) {
+export const RichMarkdown = memo(function RichMarkdown({ text, className }: { text: string; className?: string }) {
   const host = useContext(RichContext);
   const hasFileLink = /file:\/\//i.test(text);
   const [folders, setFolders] = useState<LocalFolder[]>(() => (hasFileLink && folderCache ? folderCache.folders : []));
@@ -1065,7 +1116,7 @@ export function RichMarkdown({ text, className }: { text: string; className?: st
     [host.conv],
   );
   return <Markdown className={className} decorate={markCitations} onClick={onClick}>{body}</Markdown>;
-}
+});
 
 /** A link whose text is just a number, [1](url "title"), is a citation: a small numbered chip. */
 function markCitations(el: HTMLElement) {
@@ -1101,7 +1152,7 @@ export function citations(texts: string[]): Citation[] {
 }
 
 /** The Sources list under a reply that cited pages. */
-export function SourceList({ items }: { items: Citation[] }) {
+export const SourceList = memo(function SourceList({ items }: { items: Citation[] }) {
   const { t } = useI18n();
   if (!items.length) return null;
   return (
@@ -1120,4 +1171,4 @@ export function SourceList({ items }: { items: Citation[] }) {
       </ol>
     </div>
   );
-}
+});

@@ -149,7 +149,7 @@ function TableRow({ r, typeName, icon, words, active, checked, selecting, dirty,
   const { t } = useI18n();
   const parts = r.deck.split("::");
   const R = r.retrievability;
-  const td = "h-[46px] px-2.5 shadow-[inset_0_-1px_0_var(--border)] whitespace-nowrap overflow-hidden text-ellipsis max-w-0";
+  const td = "h-[46px] px-2.5 shadow-[inset_0_-1px_0_var(--et-hairline)] whitespace-nowrap overflow-hidden text-ellipsis max-w-0";
   const none = <span className="text-muted-foreground/50">–</span>;
   return (
     <tr
@@ -469,13 +469,13 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
       </div>
       <div className="flex-1" />
       {(phone || tablet
-        ? <Button variant="outline" size="icon" className="size-10 rounded-[10px] bg-card shadow-xs phone:border-0 phone:bg-transparent phone:shadow-none phone:dark:bg-transparent" onClick={() => setCreating(true)} aria-label={t("editor.browse.newCard")} title={t("editor.browse.newCardTitle")}><Plus className="size-[22px]" /></Button>
-        : <Button variant="outline" className="h-10 gap-2 rounded-[10px] bg-card px-3.5 font-semibold" onClick={() => setCreating(true)} title={t("editor.browse.newCardTitle")}><Plus className="size-[17px]" />{t("editor.browse.newCard")}</Button>)}
+        ? <Button variant="outline" size="icon" className="size-10 phone:border-0 phone:bg-transparent phone:shadow-none phone:dark:bg-transparent" onClick={() => setCreating(true)} aria-label={t("editor.browse.newCard")} title={t("editor.browse.newCardTitle")}><Plus className="size-[22px]" /></Button>
+        : <Button variant="outline" className="h-10 gap-2 px-4 font-semibold" onClick={() => setCreating(true)} title={t("editor.browse.newCardTitle")}><Plus className="size-[17px]" />{t("editor.browse.newCard")}</Button>)}
     </header>
   );
   const syntax = /(^|\s|\()-?[a-z]+:/i.test(query);
   const search = (
-    <label className={cn("browse-search flex h-[46px] items-center gap-2 rounded-xl bg-card pr-1.5 pl-3.5 text-muted-foreground dark:bg-[color-mix(in_oklab,var(--card)_80%,var(--background))]")}>
+    <label className={cn("browse-search flex h-[44px] items-center gap-2.5 rounded-full bg-[var(--et-input-bg)] pr-2 pl-4 text-muted-foreground")}>
       <Search className="size-[18px] shrink-0" />
       <input
         ref={searchRef}
@@ -488,12 +488,12 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
         className={cn("min-w-0 flex-1 bg-transparent text-[15px] text-foreground outline-none placeholder:text-muted-foreground/70", syntax && "font-mono text-[13.5px]")}
       />
       {query
-        ? <button className="grid size-[30px] place-items-center rounded-lg hover:bg-accent hover:text-foreground" onClick={() => { setQuery(""); searchRef.current?.focus(); }} aria-label={t("editor.common.clearSearch")}><X className="size-[15px]" /></button>
-        : !phone && <kbd className="mr-1.5 rounded-[5px] px-1.5 py-0.5 font-sans text-[11px] font-medium text-muted-foreground/70 shadow-[inset_0_0_0_1px_var(--border)]">/</kbd>}
+        ? <button className="grid size-[30px] place-items-center rounded-full hover:bg-accent hover:text-foreground" onClick={() => { setQuery(""); searchRef.current?.focus(); }} aria-label={t("editor.common.clearSearch")}><X className="size-[15px]" /></button>
+        : !phone && <kbd className="mr-1.5 rounded-full border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] px-2 py-0.5 font-sans text-[11px] font-medium text-muted-foreground">/</kbd>}
     </label>
   );
-  const chip = "browse-chip inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13.5px] font-semibold whitespace-nowrap text-muted-foreground hover:text-foreground max-md:h-9 max-md:text-sm";
-  const chipOn = "bg-foreground text-background shadow-none hover:text-background";
+  const chip = "browse-chip inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold whitespace-nowrap text-muted-foreground hover:text-foreground max-md:h-9 max-md:text-sm";
+  const chipOn = "!bg-primary !text-primary-foreground !shadow-none hover:!text-primary-foreground";
   const chipRow = (wrap: boolean) => (
     <div className={cn("mt-3 flex gap-1.5", wrap ? "flex-wrap" : cn("browse-chips overflow-x-auto pr-[30px]", phone ? "-mx-5 px-5" : tablet ? "-mr-3" : "-mr-[22px]"))}>
       {deckF ? (
@@ -537,9 +537,9 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
       {selecting && <Box on={allChecked} label={t("editor.browse.selectAll")} onClick={() => setChecked(allChecked ? new Set() : new Set(items.map((r) => r.itemId)))} />}
       {count}
       <div className="flex-1" />
-      {items.length > 0 && <button className="page-fade shrink-0 rounded-lg px-2 py-1.5 font-semibold hover:bg-accent hover:text-foreground" onClick={() => (selecting ? endSelect() : setSelecting(true))}>{selecting ? t("editor.common.done") : t("editor.common.select")}</button>}
+      {items.length > 0 && <button className="page-fade shrink-0 rounded-full px-3 py-1.5 font-semibold hover:bg-accent hover:text-foreground" onClick={() => (selecting ? endSelect() : setSelecting(true))}>{selecting ? t("editor.common.done") : t("editor.common.select")}</button>}
       <DropdownMenu>
-        <DropdownMenuTrigger asChild><button className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1.5 font-semibold whitespace-nowrap hover:bg-accent hover:text-foreground"><ArrowUpDown className="size-[15px]" />{orderLabel}</button></DropdownMenuTrigger>
+        <DropdownMenuTrigger asChild><button className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 font-semibold whitespace-nowrap hover:bg-accent hover:text-foreground"><ArrowUpDown className="size-[15px]" />{orderLabel}</button></DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuLabel className="text-xs text-muted-foreground">{t("editor.browse.sortBy")}</DropdownMenuLabel>
           {ORDERS.map(([v]) => <DropdownMenuItem key={v} onClick={() => { setOrder(v); setReverse(false); }}>{t(`editor.order.${v}`)}{v === order && <Check className="ml-auto" />}</DropdownMenuItem>)}
@@ -549,9 +549,9 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
   );
 
   function bulkBar() {
-    const btn = cn("inline-flex shrink-0 items-center gap-1.5 rounded-lg whitespace-nowrap hover:bg-[rgb(127_127_127/0.25)]", phone ? "p-2" : tablet ? "px-1.5 py-[7px]" : "px-2 py-[7px]");
+    const btn = cn("inline-flex shrink-0 items-center gap-1.5 rounded-full whitespace-nowrap hover:bg-[rgb(127_127_127/0.25)]", phone ? "p-2" : tablet ? "px-2 py-[7px]" : "px-2.5 py-[7px]");
     return (
-      <div className={cn("browse-fi flex items-center rounded-xl bg-foreground py-1 pr-1.5 pl-3 text-[13.5px] font-semibold text-background", phone ? "fixed inset-x-3 bottom-[calc(var(--tabbar-h)+12px)] z-30 min-h-14 gap-0 rounded-[18px] shadow-[0_12px_30px_rgb(0_0_0/0.25)]" : cn("mt-2.5 min-h-10", tablet ? "gap-0" : "gap-1"))}>
+      <div className={cn("browse-fi flex items-center rounded-full bg-foreground py-1 pr-2 pl-4 text-[13.5px] font-semibold text-background", phone ? "fixed inset-x-3 bottom-[calc(var(--tabbar-h)+12px)] z-30 min-h-14 gap-0 rounded-full shadow-[0_12px_30px_rgb(0_0_0/0.25)]" : cn("mt-2.5 min-h-10", tablet ? "gap-0" : "gap-1"))}>
         <b className="mr-auto pr-2 whitespace-nowrap tabular">{t("editor.bulk.selectedCount", { n: fmtNumber(checked.size) })}</b>
         <button className={btn} onClick={() => setMoveOpen(true)} title={t("editor.common.move")}><FolderInput className="size-[17px]" /></button>
         <button className={btn} onClick={() => setTagOpen(true)} title={t("editor.common.tags")}><Tag className="size-[17px]" /></button>
@@ -576,12 +576,12 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
     <div className="flex flex-col items-center gap-2.5 px-5 py-[60px] text-center text-[14.5px] text-muted-foreground max-md:pt-[70px]">
       <h3 className="browse-serif mt-1.5 text-2xl leading-tight text-foreground">{t("editor.browse.noMatchTitle")}</h3>
       <span>{query ? (filtered ? t("editor.browse.noMatchQueryAndFilters", { query }) : t("editor.browse.noMatchQuery", { query })) : t("editor.browse.noMatchFilters")}</span>
-      <Button variant="outline" className="mt-2.5 h-10 rounded-[11px]" onClick={() => { setQuery(""); setChips(new Set()); setDeckF(""); setTypeF(""); }}>{t("editor.browse.clearSearchAndFilters")}</Button>
+      <Button variant="outline" className="mt-2.5 h-10" onClick={() => { setQuery(""); setChips(new Set()); setDeckF(""); setTypeF(""); }}>{t("editor.browse.clearSearchAndFilters")}</Button>
     </div>
   );
   const more = total > rows.length && (
     <div className="flex justify-center py-4">
-      <Button variant="outline" className="rounded-[11px]" onClick={() => run(fullQuery, rows.length + PAGE)}>{t("editor.browse.showMore", { n: fmtNumber(Math.min(PAGE, total - rows.length)) })}</Button>
+      <Button variant="outline" onClick={() => run(fullQuery, rows.length + PAGE)}>{t("editor.browse.showMore", { n: fmtNumber(Math.min(PAGE, total - rows.length)) })}</Button>
     </div>
   );
   const dialogs = (
@@ -618,8 +618,8 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
             <h3 className="browse-serif mt-1.5 text-2xl leading-tight text-foreground">{t("editor.browse.emptyTitle")}</h3>
             <span>{t("editor.browse.emptyDesc")}</span>
             <div className="mt-2.5 flex flex-wrap justify-center gap-2.5">
-              <Button className="h-10 gap-2 rounded-[11px] px-4 font-semibold" onClick={() => setCreating(true)}><Plus className="size-4" />{t("editor.browse.newCard")}</Button>
-              <Button variant="outline" className="h-10 gap-2 rounded-[11px] px-4" onClick={importFile}><Upload className="size-4" />{t("editor.common.import")}</Button>
+              <Button className="h-10 gap-2 px-5 font-semibold" onClick={() => setCreating(true)}><Plus className="size-4" />{t("editor.browse.newCard")}</Button>
+              <Button variant="outline" className="h-10 gap-2 px-5" onClick={importFile}><Upload className="size-4" />{t("editor.common.import")}</Button>
             </div>
           </div>
         </div>
@@ -698,13 +698,13 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
             </colgroup>
             <thead>
               <tr>
-                <th className="sticky top-0 z-[2] bg-background px-1.5 shadow-[inset_0_-1px_0_var(--border)]">
+                <th className="sticky top-0 z-[2] bg-background px-1.5 shadow-[inset_0_-1px_0_var(--et-hairline)]">
                   {selecting && <Box on={allChecked} label={t("editor.browse.selectAll")} onClick={() => setChecked(allChecked ? new Set() : new Set(items.map((r) => r.itemId)))} />}
                 </th>
                 {COLS.filter(([k]) => cols.has(k)).map(([k, labelKey, o, num]) => {
                   const on = order === o;
                   return (
-                    <th key={k} aria-sort={on ? (reverse ? "descending" : "ascending") : undefined} className={cn("sticky top-0 z-[2] bg-background p-0 shadow-[inset_0_-1px_0_var(--border)]", num ? "text-right" : "text-left")}>
+                    <th key={k} aria-sort={on ? (reverse ? "descending" : "ascending") : undefined} className={cn("sticky top-0 z-[2] bg-background p-0 shadow-[inset_0_-1px_0_var(--et-hairline)]", num ? "text-right" : "text-left")}>
                       <button onClick={() => sortBy(o)} className={cn("inline-flex min-h-9 w-full items-center gap-1 px-2.5 py-1 text-xs font-[650] hover:text-foreground", num && "justify-end", on ? "text-foreground" : "text-muted-foreground")} title={t(`editor.browse.sortBy.${k}`)}>
                         <span className="min-w-0 break-words">{t(labelKey)}</span>{on && (reverse ? <ArrowUp className="size-3 shrink-0" strokeWidth={2.5} /> : <ArrowDown className="size-3 shrink-0" strokeWidth={2.5} />)}
                       </button>

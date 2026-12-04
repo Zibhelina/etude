@@ -52,12 +52,12 @@ export function PointMenu({ x, y, items, onClose }: { x: number; y: number; item
       }}
       // React events bubble through portals; keep presses here from reaching Minimi (who'd start a drag).
       onPointerDown={(e) => e.stopPropagation()}
-      className="point-menu fixed z-[70] min-w-[9.5rem] rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
+      className="point-menu et-glass-popover fixed z-[70] min-w-[10rem] rounded-[16px] p-1.5 text-popover-foreground"
       style={at}
     >
       {items.map((it, i) =>
         it === "sep" ? (
-          <div key={`sep${i}`} role="separator" className="-mx-1 my-1 h-px bg-border" />
+          <div key={`sep${i}`} role="separator" className="mx-1.5 my-1 h-px bg-[var(--et-hairline)]" />
         ) : (
           <button
             key={it.label}
@@ -69,7 +69,7 @@ export function PointMenu({ x, y, items, onClose }: { x: number; y: number; item
               onClose();
               it.onSelect();
             }}
-            className="flex w-full cursor-default items-center gap-6 rounded-sm px-2 py-1.5 text-left text-sm outline-hidden select-none hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground disabled:pointer-events-none disabled:opacity-45"
+            className="flex w-full cursor-default items-center gap-6 rounded-[10px] px-2.5 py-1.5 text-left text-sm outline-hidden select-none transition-colors hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground disabled:pointer-events-none disabled:opacity-45"
           >
             {it.label}
             {it.hint && <span className="ml-auto text-xs tracking-wide text-muted-foreground">{it.hint}</span>}

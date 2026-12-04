@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight, Copy, Download, FolderInput, FolderOpen, FolderPlus, MoreHorizontal, Plus, Search, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Logo } from "@/components/logo";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -263,7 +264,7 @@ function TypeLibrary() {
 
       {/* search, filters and grouping */}
       <div className="mt-6 flex flex-wrap items-center gap-2.5">
-        <label className={cn("types-search relative flex h-11 items-center rounded-full border bg-background", searching || query ? "w-full sm:w-64" : "w-11 sm:w-64")}>
+        <label className={cn("types-search relative flex h-11 items-center rounded-full border border-[var(--et-tile-border)] bg-[var(--et-input-bg)]", searching || query ? "w-full sm:w-64" : "w-11 sm:w-64")}>
           <Search className="pointer-events-none absolute left-3.5 size-4 text-muted-foreground" />
           <input
             ref={search}
@@ -284,13 +285,13 @@ function TypeLibrary() {
           {query ? (
             <button className="absolute right-1.5 flex size-8 items-center justify-center rounded-full text-muted-foreground hover:text-foreground" onClick={() => setQuery("")} aria-label={tr("editor.common.clearSearch")}><X className="size-4" /></button>
           ) : (
-            <kbd className="pointer-events-none absolute right-3 hidden rounded-[5px] px-1.5 py-0.5 text-[11px] text-muted-foreground/70 shadow-[inset_0_0_0_1px_var(--border)] pointer-fine:sm:block">/</kbd>
+            <kbd className="pointer-events-none absolute right-3 hidden rounded-full border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] px-2 py-0.5 text-[11px] text-muted-foreground pointer-fine:sm:block">/</kbd>
           )}
         </label>
         <div className="flex gap-2 max-sm:min-w-0 max-sm:flex-1 max-sm:overflow-x-auto" role="group" aria-label={tr("editor.types.showFilterAria")}>
           {([["all", tr("editor.types.filterAll"), all.length], ["built", tr("editor.types.builtIn"), builtCount], ["yours", tr("editor.types.yours"), yours.length]] as const).map(([k, label, n]) => (
-            <button key={k} onClick={() => setChip(k)} aria-pressed={chip === k} className={cn("types-chip h-11 shrink-0 rounded-full border px-4 text-[15px] transition-colors", chip === k ? "border-transparent bg-muted font-semibold text-foreground" : "text-foreground/80 hover:bg-accent/50")}>
-              {label} <span className={cn("tabular", chip === k ? "text-foreground/70" : "text-muted-foreground")}>{fmtNumber(n)}</span>
+            <button key={k} onClick={() => setChip(k)} aria-pressed={chip === k} className={cn("types-chip h-10 shrink-0 rounded-full border px-4 text-[14px] font-semibold transition-colors", chip === k ? "border-transparent bg-primary text-primary-foreground" : "border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] text-muted-foreground hover:text-foreground")}>
+              {label} <span className={cn("tabular", chip === k ? "text-primary-foreground/80" : "text-muted-foreground")}>{fmtNumber(n)}</span>
             </button>
           ))}
         </div>
@@ -298,9 +299,9 @@ function TypeLibrary() {
           {!yoursEmpty && (
             <>
               <span className="max-sm:hidden">{tr("editor.types.groupBy")}</span>
-              <div className="flex rounded-lg bg-muted p-1" role="radiogroup" aria-label={tr("editor.types.groupBy")}>
+              <div className="flex rounded-full border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] p-1" role="radiogroup" aria-label={tr("editor.types.groupBy")}>
                 {([["act", tr("editor.types.groupAct")], ["folder", tr("editor.types.groupFolder")]] as const).map(([k, label]) => (
-                  <button key={k} role="radio" aria-checked={grouping === k} onClick={() => setGrouping(k)} className={cn("h-8 rounded-md px-3 text-[14px] transition-colors", grouping === k ? "bg-background font-medium text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground")}>
+                  <button key={k} role="radio" aria-checked={grouping === k} onClick={() => setGrouping(k)} className={cn("h-8 rounded-full px-3.5 text-[13.5px] font-semibold transition-colors", grouping === k ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
                     {label}
                   </button>
                 ))}
@@ -317,7 +318,7 @@ function TypeLibrary() {
 
       {!types && (
         <div className="mt-10 grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(16rem,1fr))]">
-          {Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-80 rounded-2xl" />)}
+          {Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-80 rounded-[22px]" />)}
         </div>
       )}
 
@@ -443,17 +444,17 @@ function MinimiLine({ types, onDescribe }: { types: TypeSummary[]; onDescribe():
 function YoursEmpty({ fun, onStart }: { fun: boolean; onStart(s: Start): void }) {
   const { t: tr } = useI18n();
   const starts: [Start, React.ReactNode, string, string][] = [
-    ["describe", fun ? <img src={faceSrc(minimiFaceId())} alt="" className="size-full object-cover" /> : <span className="score-serif text-[1.35rem] leading-none">ε</span>, tr("editor.types.startDescribeTitle"), tr("editor.types.startDescribeSub", { who: fun ? "Minimi" : "Etude" })],
+    ["describe", fun ? <img src={faceSrc(minimiFaceId())} alt="" className="size-full object-cover" /> : <Logo className="size-6" />, tr("editor.types.startDescribeTitle"), tr("editor.types.startDescribeSub", { who: fun ? "Minimi" : "Etude" })],
     ["copy", <Copy className="size-5" />, tr("editor.types.startCopyTitle"), tr("editor.types.startCopySub")],
     ["blank", <Plus className="size-5" />, tr("editor.types.startBlankTitle"), tr("editor.types.startBlankSub")],
   ];
   return (
-    <section className="mt-8 rounded-2xl border bg-card p-5 sm:p-6">
+    <section className="mt-8 rounded-[24px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] p-5 sm:p-6">
       <h2 className="types-kicker">{tr("editor.types.yours")}</h2>
       <p className="mt-2.5 text-[15px]">{tr("editor.types.yoursEmpty")}</p>
       <div className="mt-4 grid gap-2.5 sm:grid-cols-3">
         {starts.map(([k, icon, title, sub]) => (
-          <button key={k} onClick={() => onStart(k)} className="flex flex-col items-start gap-1.5 rounded-xl border p-3.5 text-left transition-colors hover:bg-accent/50">
+          <button key={k} onClick={() => onStart(k)} className="flex flex-col items-start gap-1.5 rounded-[18px] border border-[var(--et-tile-border)] p-4 text-left transition-colors hover:bg-[var(--et-tile-elevated)]">
             <span className={cn("flex size-11 items-center justify-center overflow-hidden rounded-xl bg-muted text-muted-foreground", k === "describe" && fun && "rounded-full bg-transparent")}>{icon}</span>
             <b className="text-[15px] font-semibold">{title}</b>
             <span className="text-[13px] leading-snug text-muted-foreground">{sub}</span>
@@ -523,7 +524,7 @@ function Tile({ t, drag, onMove, onDuplicate, onExport }: { t: TypeSummary; drag
   const desc = builtinTypeDesc(t, tr);
   const go = () => navigate(`/types/${encodeURIComponent(t.id)}`);
   return (
-    <div data-type={t.id} className="types-tile group relative flex min-w-0 flex-col overflow-hidden rounded-2xl border bg-card max-sm:w-[15rem] max-sm:shrink-0 max-sm:snap-start" {...drag}>
+    <div data-type={t.id} className="types-tile group relative flex min-w-0 flex-col overflow-hidden rounded-[22px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] max-sm:w-[15rem] max-sm:shrink-0 max-sm:snap-start" {...drag}>
       <button className="flex min-w-0 flex-1 flex-col text-left outline-none" onClick={go} aria-label={tr("editor.types.openTileAria", { name })}>
         <TypeThumb t={t} className="types-thumb h-[11.75rem] max-sm:h-[11rem]" />
         <div className="types-tile-body flex flex-1 flex-col px-4 pt-3 pb-3.5">

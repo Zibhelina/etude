@@ -9,7 +9,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { fmtDate, fmtNumber, t, useI18n } from "@/lib/i18n";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { CoverGallery, MediaGallery } from "@/components/market-gallery";
 import { AGE_CELL, DetailLayout, niceDate, paragraphs, withSlot, type InfoCell } from "@/components/market-detail";
@@ -23,8 +22,6 @@ import { api } from "@/lib/api";
 import { canShowPurchases } from "@/lib/platform";
 import { navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
-import { useFunMode } from "@/lib/fun";
-import minimiShop from "@/assets/market/minimi-shop.webp";
 import { isOfficial, OfficialSeal } from "@/components/market-official";
 import { TitledCover } from "@/components/market-titled";
 import { buyerCountriesFor, countryList, countryName } from "@/lib/market-region";
@@ -37,13 +34,12 @@ const openAccountSettings = () => navigate("/settings#account");
 /** The Selling tab before a Stripe account is set up: what selling means, in three steps, then the setup itself. */
 function SellPitch({ again, country, setCountry, busy, disabled, onStart }: { again?: boolean; country?: string; setCountry?(c: string): void; busy: boolean; disabled?: boolean; onStart?(): void }) {
   const { t } = useI18n();
-  const fun = useFunMode();
   return (
     <section className="mk-panel mk-sell" data-creator-setup={onStart ? (again ? "again" : "new") : undefined}>
       <div className="min-w-0">
         <div className="mk-eyebrow">{t("market.tab.selling")}</div>
         <h2 className="mk-serif">{again ? t("market.selling.setupAgainTitle") : t("market.selling.pitchTitle")}</h2>
-        {again && <p className="mb-4 max-w-prose rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-foreground/90" data-setup-again>{t("market.selling.setupAgainNotice")}</p>}
+        {again && <p className="mb-4 max-w-prose rounded-[14px] border border-warning/35 bg-warning/10 px-3.5 py-2.5 text-sm text-foreground/90" data-setup-again>{t("market.selling.setupAgainNotice")}</p>}
         <p className="mk-sell-lead">{t("market.selling.pitchLead")}</p>
         <ol className="mk-steps">
           <li><b>{t("market.selling.step1Title")}</b><span>{t("market.selling.step1Body")}</span></li>
@@ -52,7 +48,7 @@ function SellPitch({ again, country, setCountry, busy, disabled, onStart }: { ag
         </ol>
         {onStart && setCountry ? (
           <>
-            <div className="flex flex-wrap items-end gap-2">
+            <div className="flex flex-wrap items-end gap-2.5">
               <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">
                 {t("market.selling.countryLabel")}
                 <Select value={country} onValueChange={setCountry}>
@@ -73,12 +69,6 @@ function SellPitch({ again, country, setCountry, busy, disabled, onStart }: { ag
           </div>
         )}
       </div>
-      {fun && (
-        <div className="mk-keeper" aria-hidden="true">
-          <div className="mk-bubble">{withSlot(t("market.selling.mascotBubble", { naps: "\0" }), <b>{t("market.selling.mascotNaps")}</b>)}</div>
-          <img src={minimiShop} alt="" />
-        </div>
-      )}
     </section>
   );
 }
@@ -89,9 +79,9 @@ export function PaidCover({ entry }: { entry: PaidEntry }) {
   const { t } = useI18n();
   if (entry.cover) return <TitledCover src={entry.cover} local={false} eyebrow={t("market.kind.deck")} name={entry.name} official={isOfficial(entry.author, entry.soldBy)} />;
   return (
-    <div className="flex size-full min-w-0 flex-col justify-center gap-1.5 overflow-hidden p-4">
+    <div className="flex size-full min-w-0 flex-col justify-center gap-2 overflow-hidden bg-gradient-to-br from-primary/14 via-[var(--et-tile-bg)] to-[var(--et-tile-elevated)] p-4">
       {(entry.preview.length ? entry.preview : [{ fields: { front: entry.name } }]).slice(0, 2).map((p: any, i: number) => (
-        <div key={i} className="mk-serif truncate rounded-md border bg-card px-3 py-2 text-[15px] text-card-foreground shadow-sm" style={{ marginLeft: i * 10, opacity: 1 - i * 0.3 }}>
+        <div key={i} className="mk-serif truncate rounded-[12px] border border-[var(--et-tile-border)] bg-[var(--et-tile-elevated)] px-3.5 py-2.5 text-[14.5px] text-foreground" style={{ marginLeft: i * 10, opacity: 1 - i * 0.28 }}>
           {String(Object.values(p.fields ?? {})[0] ?? entry.name).replace(/<[^>]+>/g, "")}
         </div>
       ))}
@@ -111,7 +101,7 @@ export function PaidTile({ entry, counts, onOpen }: { entry: PaidEntry; counts?:
   const { t } = useI18n();
   const items = entry.summary?.items ?? 0;
   return (
-    <button onClick={onOpen} data-paid={entry.id} className="mk-tile">
+    <button type="button" onClick={onOpen} data-paid={entry.id} className="mk-tile">
       <div className="mk-cover" data-hs-anchor><PaidCover entry={entry} /></div>
       <div className="mk-tile-body">
         <div className="mk-tile-title">
@@ -281,8 +271,11 @@ export function PaidDetail({ entry, signedIn, menu, notice, onBack, onChanged }:
           <ul className="mk-samples">
             {entry.preview.map((p: any, i: number) => (
               <li key={i}>
-                {Object.entries(p.fields ?? {}).slice(0, 2).map(([k, v]) => (
-                  <div key={k} className="truncate"><span className="text-xs text-muted-foreground">{k} </span>{String(v).replace(/<[^>]+>/g, "")}</div>
+                {Object.entries(p.fields ?? {}).slice(0, 2).map(([k, v], fi) => (
+                  <div key={k} className={cn(fi > 0 && "mt-2 border-t border-[var(--et-hairline)] pt-2")}>
+                    <div className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">{k}</div>
+                    <div className="mt-0.5 truncate text-[14px] text-foreground">{String(v).replace(/<[^>]+>/g, "")}</div>
+                  </div>
                 ))}
               </li>
             ))}
@@ -372,11 +365,11 @@ export function LibraryView() {
       <div className="mk-li">
         <div className="mk-li-thumb"><ShoppingBag className="size-5" /></div>
         <div className="mk-li-text"><b>{t("market.library.signInTitle")}</b><small>{t("market.library.signInDesc")}</small></div>
-        <button className="mk-get" onClick={() => navigate("/settings#account")}>{t("market.action.signIn")}</button>
+        <button type="button" className="mk-get" onClick={() => navigate("/settings#account")}>{t("market.action.signIn")}</button>
       </div>
     );
   else if (error) body = <div className="px-3 py-3 text-sm text-destructive">{error}</div>;
-  else if (!lib) body = <Skeleton className="h-16 rounded-lg" />;
+  else if (!lib) body = <div className="et-shimmer m-1 h-16 rounded-[14px]" />;
   else if (!lib.length && !revoked.length)
     body = (
       <div className="px-3 py-3 text-sm text-muted-foreground" data-library-empty>
@@ -397,9 +390,9 @@ export function LibraryView() {
           </small>
         </div>
         <div className="mk-li-acts">
-          {l.installed && <button className="mk-get ghost" onClick={() => navigate("/")}>{t("market.action.open")}</button>}
+          {l.installed && <button type="button" className="mk-get ghost" onClick={() => navigate("/")}>{t("market.action.open")}</button>}
           {l.installed !== "installed" && (
-            <button className="mk-get" disabled={busy === l.listing} onClick={() => void install(l)} data-install={l.slug}>
+            <button type="button" className="mk-get" disabled={busy === l.listing} onClick={() => void install(l)} data-install={l.slug}>
               {busy === l.listing ? <Loader2 className="size-4 animate-spin" /> : l.installed === "update" ? <RefreshCw className="size-3.5" /> : <Download className="size-3.5" />}
               {l.installed === "update" ? t("market.action.update") : t("market.action.install")}
             </button>
@@ -472,8 +465,8 @@ export function SellingView() {
       setBusy(null);
     }
   };
-  if (error) return <div className="rounded-xl border p-6 text-sm text-destructive">{error}</div>;
-  if (!state) return <Skeleton className="h-48 rounded-xl" />;
+  if (error) return <div className="rounded-[22px] border border-destructive/30 bg-destructive/5 p-6 text-sm text-destructive">{error}</div>;
+  if (!state) return <div className="et-shimmer h-56 rounded-[24px]" />;
   const start = () => void act("start", async () => {
     await account.becomeCreator(country);
     await openOutsideAsync(async () => (await account.onboarding()).url);
@@ -497,11 +490,11 @@ export function SellingView() {
           </div>
           {!c.setupRequired && c.detailsSubmitted && <p className="-mt-3 text-xs text-muted-foreground">{t("market.selling.stripeDashboardNote")}</p>}
           {state.listings.length === 0 ? (
-            <div className="rounded-xl border px-5 py-8 text-center text-sm text-muted-foreground">{t("market.selling.noListings")}</div>
+            <div className="rounded-[22px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] px-5 py-8 text-center text-sm text-muted-foreground">{t("market.selling.noListings")}</div>
           ) : (
             <ul className="flex flex-col gap-3" data-listings>
               {state.listings.map((l) => (
-                <li key={l.id} className="flex flex-col gap-3 rounded-xl border p-3 sm:flex-row sm:items-center" data-listing={l.slug}>
+                <li key={l.id} className="flex flex-col gap-3 rounded-[20px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] p-3.5 sm:flex-row sm:items-center" data-listing={l.slug}>
                   <div className="h-16 w-24 shrink-0 overflow-hidden rounded-lg bg-muted">{l.cover && <img src={l.cover} alt="" className="size-full object-cover" />}</div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
@@ -527,21 +520,21 @@ export function SellingView() {
             </ul>
           )}
           {state.sales && state.sales.sales.length > 0 && (
-            <div className="overflow-hidden rounded-xl border">
+            <div className="overflow-hidden rounded-[22px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)]">
               <table className="w-full text-sm">
-                <thead className="bg-muted/40 text-xs text-muted-foreground"><tr><th className="px-3 py-2 text-left font-medium">{t("market.selling.colDate")}</th><th className="px-3 py-2 text-left font-medium">{t("market.kind.deck")}</th><th className="px-3 py-2 text-right font-medium">{t("market.selling.colPrice")}</th><th className="px-3 py-2 text-right font-medium" title={t("market.selling.yoursColTitle")}>{t("market.selling.colYours")}</th></tr></thead>
+                <thead className="bg-[var(--et-tile-elevated)] text-xs text-muted-foreground"><tr><th className="px-4 py-2.5 text-left font-medium">{t("market.selling.colDate")}</th><th className="px-4 py-2.5 text-left font-medium">{t("market.kind.deck")}</th><th className="px-4 py-2.5 text-right font-medium">{t("market.selling.colPrice")}</th><th className="px-4 py-2.5 text-right font-medium" title={t("market.selling.yoursColTitle")}>{t("market.selling.colYours")}</th></tr></thead>
                 <tbody>
                   {state.sales.sales.map((s) => (
-                    <tr key={s.order} className="border-t">
-                      <td className="px-3 py-2 text-muted-foreground">{fmtDate(s.at)}</td>
-                      <td className="max-w-40 truncate px-3 py-2">{state.listings.find((l) => l.id === s.listing)?.name ?? s.listing}</td>
-                      <td className="px-3 py-2 text-right tabular-nums">{money(s.amount, s.currency)}</td>
-                      <td className="px-3 py-2 text-right tabular-nums">{money(s.earnings, s.currency)}</td>
+                    <tr key={s.order} className="border-t border-[var(--et-hairline)]">
+                      <td className="px-4 py-2.5 text-muted-foreground">{fmtDate(s.at)}</td>
+                      <td className="max-w-40 truncate px-4 py-2.5">{state.listings.find((l) => l.id === s.listing)?.name ?? s.listing}</td>
+                      <td className="px-4 py-2.5 text-right tabular-nums">{money(s.amount, s.currency)}</td>
+                      <td className="px-4 py-2.5 text-right tabular-nums">{money(s.earnings, s.currency)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-              <div className="border-t px-3 py-2 text-xs text-muted-foreground">{t("market.selling.yoursFootnote")}</div>
+              <div className="border-t border-[var(--et-hairline)] px-4 py-2.5 text-xs text-muted-foreground">{t("market.selling.yoursFootnote")}</div>
             </div>
           )}
         </>
@@ -721,7 +714,7 @@ function EditListingDialog({ listing, onClose, onDone }: { listing: Listing; onC
 
 function Stat({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone?: "ok" | "warn" }) {
   return (
-    <div className="rounded-xl border p-4">
+    <div className="rounded-[22px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] p-5">
       <div className="text-xs text-muted-foreground">{label}</div>
       <div className={cn("mt-1 text-lg font-semibold tabular-nums", tone === "ok" && "text-success", tone === "warn" && "text-warning")}>{value}</div>
       {sub && <div className="text-xs text-muted-foreground">{sub}</div>}
@@ -878,16 +871,16 @@ function ReviewQueue({ server }: { server: string }) {
   const open = (path: string) => openOutside(`${server.replace(/\/$/, "")}/account/admin/review${path}`);
   const what = (l: any) => [l.review?.submission ? (l.review.submission.firstReview ? t("market.review.newDeck") : t("market.review.resubmitted")) : null, ...(l.review?.versions ?? []).map((v: any) => t("market.review.packVersion", { version: v.version })), l.review?.revision ? t("market.review.pageFields", { fields: l.review.revision.changed.map(fieldLabel).join(", ") }) : null].filter(Boolean).join(" · ");
   return (
-    <section className="rounded-xl border p-4" data-review>
+    <section className="rounded-[22px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] p-5" data-review>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-base font-semibold">{t("market.review.title")} <span className="text-sm font-normal text-muted-foreground">{queue?.length ?? 0}</span></h3>
         <Button variant="outline" size="sm" className="phone:h-10 gap-1.5 h-8" onClick={() => open("")}><ExternalLink className="size-4" />{t("market.review.openScreen")}</Button>
       </div>
       <p className="mt-1 text-xs text-muted-foreground">{t("market.review.description")}</p>
-      {!queue ? <Skeleton className="mt-3 h-16" /> : queue.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">{t("market.review.empty")}</p> : (
+      {!queue ? <div className="et-shimmer mt-3 h-16 rounded-[14px]" /> : queue.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">{t("market.review.empty")}</p> : (
         <ul className="mt-3 flex flex-col gap-2">
           {queue.map((l) => (
-            <li key={l.id} className="flex flex-wrap items-center gap-2 rounded-lg border p-3 text-sm" data-review-item={l.slug}>
+            <li key={l.id} className="flex flex-wrap items-center gap-2 rounded-[14px] border border-[var(--et-tile-border)] bg-[var(--et-tile-elevated)] p-3 text-sm" data-review-item={l.slug}>
               <span className="font-medium">{l.name}</span>
               <span className="min-w-0 flex-1 text-xs text-muted-foreground">{what(l)}</span>
               <Button size="sm" className="h-7 phone:h-9" onClick={() => open(`/${encodeURIComponent(l.id)}`)}>{t("market.review.action")}</Button>

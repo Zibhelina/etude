@@ -9,7 +9,7 @@ export function isOfficial(author?: string, soldBy?: string) {
   return soldBy === "etude" || TEAM.test((author ?? "").trim());
 }
 
-/** A small scalloped rosette with ε in it. `size` is in px; it sits on the text's baseline. */
+/** A small scalloped rosette with a check mark. `size` is in px; it sits on the text's baseline. */
 export function OfficialSeal({ size = 18, className }: { size?: number; className?: string }) {
   const { t } = useI18n();
   const n = 10, R = 11.6, r = 10.2;
@@ -22,7 +22,7 @@ export function OfficialSeal({ size = 18, className }: { size?: number; classNam
     <svg className={`mk-seal${className ? ` ${className}` : ""}`} width={size} height={size} viewBox="0 0 24 24" role="img" aria-label={t("market.official.ariaLabel")} data-official>
       <title>{t("market.official.title")}</title>
       <polygon points={pts.join(" ")} fill="var(--mk-seal, #22c55e)" stroke="var(--mk-seal, #22c55e)" strokeWidth="1" strokeLinejoin="round" />
-      <text x="12" y="17.2" textAnchor="middle" fontSize="16" fontWeight="700" fill="#fff" style={{ fontFamily: "Inter, system-ui, sans-serif" }}>ε</text>
+      <path d="M8.3 12.3l2.4 2.4 5-5.3" fill="none" stroke="#fff" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }

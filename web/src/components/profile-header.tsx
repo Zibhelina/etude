@@ -261,7 +261,7 @@ export function ProfileHeader({ acct, inner }: { acct: AccountStatus | null; inn
       <div className="group/cover relative h-[clamp(140px,14vw,184px)] phone:h-[calc(140px+env(safe-area-inset-top))]" data-profile-cover>
         <BannerFade value={banner} avatar={avatar} />
         <div className={cn("pointer-events-none absolute inset-x-0 bottom-3.5 z-[2] mx-auto flex w-full justify-end @max-[34rem]/ph:top-[calc(0.75rem+env(safe-area-inset-top))] @max-[34rem]/ph:bottom-auto", inner)}>
-          <button type="button" onClick={() => setBannerOpen(true)} aria-label={t("settings.profile.changeBanner")} data-banner-pill className="pointer-events-auto inline-flex h-8 translate-y-1 items-center gap-1.5 rounded-full bg-black/40 px-3 text-[12.5px] font-semibold text-white opacity-0 backdrop-blur-md transition-[opacity,translate,background-color] duration-200 hover:bg-black/55 focus-visible:translate-y-0 focus-visible:opacity-100 group-hover/cover:translate-y-0 group-hover/cover:opacity-100 motion-reduce:translate-y-0 motion-reduce:transition-none [@media(hover:none)]:translate-y-0 [@media(hover:none)]:opacity-100">
+          <button type="button" onClick={() => setBannerOpen(true)} aria-label={t("settings.profile.changeBanner")} data-banner-pill className="et-cover-glass pointer-events-auto inline-flex h-8 translate-y-1 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-semibold text-white opacity-0 transition-[opacity,translate,filter] duration-200 hover:brightness-110 focus-visible:translate-y-0 focus-visible:opacity-100 group-hover/cover:translate-y-0 group-hover/cover:opacity-100 motion-reduce:translate-y-0 motion-reduce:transition-none [@media(hover:none)]:translate-y-0 [@media(hover:none)]:opacity-100">
             <ImageIcon className="size-3.5" /> <span className="@max-[34rem]/ph:hidden">{t("settings.profile.changeBanner")}</span><span className="@min-[34rem]/ph:hidden">{t("settings.profile.banner")}</span>
           </button>
         </div>
@@ -302,7 +302,7 @@ export function ProfileHeader({ acct, inner }: { acct: AccountStatus | null; inn
                     <span aria-hidden className="ph-line pointer-events-none absolute inset-x-0 -bottom-[5px] h-[2px] origin-left rounded-full bg-primary" />
                   </span>
                   <span className="ph-acts ml-1 inline-flex shrink-0 items-center gap-1">
-                    <button type="button" aria-label={t("settings.profile.saveNameAria")} data-profile-name-save onMouseDown={(e) => e.preventDefault()} onClick={() => input.current?.blur()} className="grid size-7 place-items-center rounded-full bg-primary text-primary-foreground shadow-[0_1px_0_var(--primary-edge,rgb(0_0_0/0.18))] transition-transform hover:scale-105 active:scale-95">
+                    <button type="button" aria-label={t("settings.profile.saveNameAria")} data-profile-name-save onMouseDown={(e) => e.preventDefault()} onClick={() => input.current?.blur()} className="grid size-7 place-items-center rounded-full bg-primary text-primary-foreground transition-transform hover:scale-105 active:scale-95">
                       <Check className="size-4" strokeWidth={2.6} />
                     </button>
                     <button type="button" aria-label={t("settings.common.cancel")} data-profile-name-cancel onMouseDown={(e) => e.preventDefault()} onClick={() => ((cancelled.current = true), input.current?.blur())} className="grid size-7 place-items-center rounded-full bg-muted text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)] transition-[color,transform] hover:scale-105 hover:text-foreground active:scale-95">
@@ -352,8 +352,8 @@ export function ProfileHeader({ acct, inner }: { acct: AccountStatus | null; inn
 
 function Tile({ on, onClick, label, children, wide, dashed, data }: { on: boolean; onClick(): void; label: string; children: React.ReactNode; wide?: boolean; dashed?: boolean; data?: Record<string, string> }) {
   return (
-    <button type="button" role="radio" aria-checked={on} aria-label={label} onClick={onClick} {...data} className={cn("bn-tile relative h-[46px] rounded-[10px]", wide && "col-span-2", on && "is-on", dashed && "border-[1.5px] border-dashed border-foreground/25")}>
-      <span className="absolute inset-0 overflow-hidden rounded-[10px] dark:shadow-[inset_0_0_0_1px_rgb(255_255_255/0.22)]">{children}</span>
+    <button type="button" role="radio" aria-checked={on} aria-label={label} onClick={onClick} {...data} className={cn("bn-tile relative h-[46px] rounded-[14px]", wide && "col-span-2", on && "is-on", dashed && "border-[1.5px] border-dashed border-foreground/25")}>
+      <span className="absolute inset-0 overflow-hidden rounded-[14px] dark:shadow-[inset_0_0_0_1px_rgb(255_255_255/0.22)]">{children}</span>
     </button>
   );
 }
@@ -415,7 +415,7 @@ export function BannerDialog({ open, onOpenChange, avatar, saved, letter }: { op
 
   return (
     <Dialog open={open} onOpenChange={(o) => !busy && onOpenChange(o)}>
-      <DialogContent data-banner-dialog className="flex max-h-[86dvh] sm:max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 pb-[env(safe-area-inset-bottom)] sm:max-w-[600px] sm:rounded-[22px] sm:p-0 sm:data-[state=closed]:slide-out-to-bottom-3 sm:data-[state=open]:slide-in-from-bottom-3">
+      <DialogContent data-banner-dialog className="flex max-h-[86dvh] sm:max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 pb-[env(safe-area-inset-bottom)] sm:max-w-[600px] sm:rounded-[24px] sm:p-0 sm:data-[state=closed]:slide-out-to-bottom-3 sm:data-[state=open]:slide-in-from-bottom-3">
         <div aria-hidden className="mx-auto mt-2 h-[5px] w-[38px] shrink-0 rounded-full bg-border desktop:hidden" />
         <div className="shrink-0 px-5 pt-[3px] pb-3 pr-12 sm:px-[22px] sm:pt-[14px] sm:pr-14">
           <DialogTitle className="score-serif text-[22px] leading-tight font-semibold">{t("settings.profile.bannerDialog.title")}</DialogTitle>

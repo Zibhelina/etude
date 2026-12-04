@@ -62,7 +62,7 @@ export function GroupLabel({ children }: { children: React.ReactNode }) {
 
 /** The rounded panel rows sit in. */
 export function Card({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <div className={cn("settings-card rounded-[14px] bg-card ring-1 ring-border ring-inset", className)}>{children}</div>;
+  return <div className={cn("settings-card rounded-[24px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)]", className)}>{children}</div>;
 }
 
 /** A small line under a card, for context that doesn't need a row of its own. */
@@ -108,7 +108,7 @@ export function Disclosure({ id, title, open: forced, defaultOpen, children }: {
         type="button"
         aria-expanded={shown}
         onClick={() => setOpen(!shown)}
-        className="-ml-1 inline-flex phone:h-10 items-center gap-1.5 rounded-md px-1 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground h-8"
+        className="-ml-1.5 inline-flex phone:h-10 items-center gap-1.5 rounded-full px-2 text-sm font-semibold text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground h-8"
       >
         <ChevronRight className={cn("size-4 transition-transform duration-200", shown && "rotate-90")} />
         {title}
@@ -129,7 +129,7 @@ export function Block({ title, description, aside, stackAside, children, classNa
   className?: string;
 }) {
   return (
-    <div data-settings-row className={cn("settings-block relative flex flex-col gap-4 px-4 py-[15px] first:rounded-t-[14px] last:rounded-b-[14px] sm:px-[18px]", className)}>
+    <div data-settings-row className={cn("settings-block relative flex flex-col gap-4 px-5 py-4 first:rounded-t-[24px] last:rounded-b-[24px] sm:px-6", className)}>
       {(title || aside) && (
         <div className={cn("flex gap-x-4 gap-y-3", stackAside ? "flex-col sm:flex-row sm:items-center" : "items-center")}>
           <div className="min-w-0 flex-1">
@@ -244,7 +244,7 @@ export function CopyValue({ label, value }: { label: string; value: string }) {
       <div className="text-xs font-medium text-muted-foreground">{label}</div>
       <button
         onClick={copy}
-        className="group flex min-h-10 w-full items-center gap-3 rounded-md bg-background/70 px-3.5 py-2.5 text-left font-mono text-[13px] text-foreground/85 ring-1 ring-border transition-colors hover:bg-accent"
+        className="group flex min-h-10 w-full items-center gap-3 rounded-[14px] border border-[var(--et-tile-border)] bg-[var(--et-input-bg)] px-3.5 py-2.5 text-left font-mono text-[13px] text-foreground/85 transition-colors hover:bg-[var(--et-tile-elevated)]"
         title={t("settings.common.copy")}
       >
         <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
@@ -263,7 +263,7 @@ export function CopyValue({ label, value }: { label: string; value: string }) {
 }
 
 export function Kbd({ children }: { children: React.ReactNode }) {
-  return <kbd className="inline-flex h-6 min-w-6 items-center justify-center rounded border bg-secondary/60 px-1.5 text-xs text-foreground/90">{children}</kbd>;
+  return <kbd className="inline-flex h-6 min-w-6 items-center justify-center rounded-full border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] px-2 text-xs text-foreground/90">{children}</kbd>;
 }
 
 /** The shared switch with a hit area big enough for a finger. */

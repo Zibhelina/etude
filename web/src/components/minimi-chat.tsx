@@ -1,7 +1,7 @@
 // Minimi's mini chat (Fun mode, desktop and iPad): no panel, just speech balloons floating beside him wherever he
 // sits. His replies sit on the left, yours on the right, no tails (compact style). It is
 // Ask Etude, the same conversation as the side panel; ⤢ moves it there.
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Maximize2, SquarePen, X } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { RichContext } from "@/components/agent-rich";
@@ -63,7 +63,7 @@ function IconButton({ label, tip, onClick, disabled, children }: { label: string
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <button type="button" aria-label={label} disabled={disabled} onClick={onClick} className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors outline-ring hover:bg-accent hover:text-foreground focus-visible:outline-2 disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-[15px]">
+        <button type="button" aria-label={label} disabled={disabled} onClick={onClick} className="et-glass-pill flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors outline-ring hover:text-foreground focus-visible:outline-2 disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-[14px]">
           {children}
         </button>
       </TooltipTrigger>
@@ -77,7 +77,8 @@ export function MinimiChat({ onClose, onExpand, onChanged, onProfile }: { onClos
   const chat = useAgentChat({ onClose, onChanged, takeAsk: false });
   // The corner shows whoever this chat is with, while it's open (App.tsx).
   useEffect(() => onProfile?.(chat.profile.id), [chat.profile.id]);
-  const { conv, models, profile, live, busy, scroller, fileInput, stick, openConv, addFiles, answer, undo, removeConv, notConfigured, messages, empty, suggest } = chat;
+  const { conv, profile, live, busy, scroller, fileInput, stick, openConv, addFiles, answer, undo, removeConv, notConfigured, messages, empty, suggest } = chat;
+  const richHost = useMemo(() => ({ conv: conv?.id ?? "", send: suggest }), [conv?.id, suggest]);
   const fun = useFunMode();
   const minimi = profile.id === MINIMI_PROFILE_ID;
   const card = useRef<HTMLDivElement>(null);
@@ -142,10 +143,10 @@ export function MinimiChat({ onClose, onExpand, onChanged, onProfile }: { onClos
               <div className="self-start text-[14.5px] leading-[1.42]">{t("agent.minimiChat.greeting")}</div>
             ) : null
           ) : (
-            <RichContext.Provider value={{ conv: conv?.id ?? "", send: suggest }}>
+            <RichContext.Provider value={richHost}>
             <div className="flex flex-col gap-2.5">
               {messages.map((m, i) => (
-                <MessageView key={m.id} m={m} conv={conv!.id} last={i === messages.length - 1 && !live} groups={models?.groups} onUndo={() => undo(m)} />
+                <MessageView key={m.id} m={m} conv={conv!.id} last={i === messages.length - 1 && !live} onUndo={undo} />
               ))}
               {live && (
                 <>

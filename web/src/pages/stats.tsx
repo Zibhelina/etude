@@ -12,11 +12,9 @@ import { ForgettingCurve, Histogram, ProgressChart, crossing, spanWord } from "@
 import { api, type ActivityKind, type ActivitySummary, type ConceptMap, type DeckNode, type LearnerSummary, type PracticeCard, type StatsScheduler, type Stats, type StatsDeck } from "@/lib/api";
 import { navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
-import { useFunMode } from "@/lib/fun";
 import { fmtDate, fmtDateTime, fmtFixed, fmtFixedPercent, fmtNumber, t, translateApiError, useI18n } from "@/lib/i18n";
 import { useNarrow } from "@/lib/device";
 import { track } from "@/lib/telemetry";
-import { useMinimiFace } from "@/lib/minimi-face";
 
 /** The engine window: ratings, verdicts and the heatmap cover this many weeks. */
 const WEEKS = 26;
@@ -69,16 +67,11 @@ export function StatsPage({ deck }: { deck?: string }) {
 
   const empty = stats ? stats.schedulers.reduce((a, x) => a + x.cards, 0) === 0 : false;
   return (
-    <div className="@container mx-auto w-full max-w-5xl px-8 pt-[30px] max-md:px-3 phone:pt-[calc(1rem+env(safe-area-inset-top))] max-lg:px-8 max-md:pb-4">
+    <div className="@container mx-auto w-full max-w-5xl px-8 pt-[30px] pb-12 max-md:px-3 phone:pt-[calc(1rem+env(safe-area-inset-top))] max-lg:px-8 max-md:pb-6">
       <Header deck={deck} decks={decks} hideScope={empty && !deck} />
       {error && !stats && <div className="stats-card px-6 py-12 text-center text-muted-foreground">{error}</div>}
       {!stats && !error && <Loading />}
       {stats && <Body stats={stats} deck={deck} />}
-      {stats && !deck && (
-        <div className="mt-[22px] flex flex-col gap-[22px] max-md:mt-3 max-md:gap-3" data-activity-stats>
-          <ActivityStats />
-        </div>
-      )}
     </div>
   );
 }
@@ -88,7 +81,7 @@ function Header({ deck, decks, hideScope }: { deck?: string; decks: DeckNode[]; 
   const scope = (v: string) => navigate(v === "__all" ? "/stats" : `/stats?deck=${encodeURIComponent(v)}`, { replace: true });
   const live = decks.filter((d) => !d.archived);
   return (
-    <header className="mb-[26px] flex flex-wrap items-end gap-3.5 max-md:mb-[18px] max-md:px-1.5">
+    <header className="mb-5 flex flex-wrap items-end gap-3.5 max-md:mb-4 max-md:px-1.5">
       <div>
         <div className="text-xs font-bold tracking-[.13em] text-muted-foreground uppercase">{fmtDate(new Date(), { weekday: "long", month: "short", day: "numeric" })}</div>
         <h1 className="stats-serif mt-1.5 text-[32px] leading-[1.1] font-semibold tracking-[-.01em]">{t("stats.title")}</h1>
@@ -96,7 +89,7 @@ function Header({ deck, decks, hideScope }: { deck?: string; decks: DeckNode[]; 
       <div className="flex-1" />
       {!hideScope && (
         <Select value={deck ?? "__all"} onValueChange={scope}>
-          <SelectTrigger aria-label={t("stats.scope.aria")} className="h-auto max-w-[280px] gap-2.5 rounded-[11px] border-0 bg-card py-2 pr-3 pl-2.5 text-sm font-semibold shadow-[inset_0_0_0_1px_var(--border)] max-md:w-full max-md:max-w-none max-md:py-[11px] [&>svg:last-child]:hidden">
+          <SelectTrigger aria-label={t("stats.scope.aria")} className="h-auto max-w-[280px] gap-2.5 rounded-full border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] py-2 pr-3.5 pl-3 text-sm font-semibold shadow-none max-md:w-full max-md:max-w-none max-md:py-[11px] [&>svg:last-child]:hidden">
             <Library className="size-[18px] shrink-0 text-muted-foreground" />
             <span className="min-w-0 flex-1 truncate text-left"><SelectValue /></span>
             <ChevronDown className="size-[15px] shrink-0 text-muted-foreground" strokeWidth={2.2} />
@@ -120,9 +113,28 @@ function Header({ deck, decks, hideScope }: { deck?: string; decks: DeckNode[]; 
 function Loading() {
   return (
     <div className="flex flex-col gap-[22px] max-md:gap-3" aria-busy>
-      <div className="h-64 animate-pulse rounded-2xl bg-[var(--stats-track)]" />
-      <div className="h-72 animate-pulse rounded-2xl bg-[var(--stats-track)]" />
-      <div className="h-56 animate-pulse rounded-2xl bg-[var(--stats-track)]" />
+      <div className="et-shimmer h-11 w-full max-w-[380px] rounded-full" />
+      <div className="rounded-[24px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] p-6 max-md:rounded-[22px] max-md:p-5">
+        <div className="flex items-center justify-between">
+          <div className="et-shimmer h-3 w-20 rounded-full" />
+          <div className="et-shimmer h-6 w-32 rounded-full" />
+        </div>
+        <div className="mt-5 flex flex-col gap-5 md:flex-row md:items-center md:gap-8">
+          <div className="flex flex-1 items-center gap-5 md:gap-8">
+            <div className="et-shimmer size-[136px] shrink-0 rounded-full max-md:size-[120px]" />
+            <div className="flex flex-1 flex-col gap-3.5">
+              <div className="et-shimmer h-4 w-full rounded-full" />
+              <div className="et-shimmer h-4 w-[86%] rounded-full" />
+              <div className="et-shimmer h-4 w-[72%] rounded-full" />
+            </div>
+          </div>
+          <div className="et-shimmer h-11 w-44 shrink-0 rounded-full max-md:w-full" />
+        </div>
+      </div>
+      <div className="grid gap-[22px] max-md:gap-3 @min-[860px]:grid-cols-2">
+        <div className="et-shimmer h-64 rounded-[24px]" />
+        <div className="et-shimmer h-64 rounded-[24px]" />
+      </div>
     </div>
   );
 }
@@ -131,7 +143,7 @@ function Loading() {
 
 function Section({ q, a, aside, children, className, label }: { q: ReactNode; a?: ReactNode; aside?: ReactNode; children?: ReactNode; className?: string; label?: string }) {
   return (
-    <section aria-label={label ?? (typeof q === "string" ? q : undefined)} className={cn("stats-card @container min-w-0 px-[26px] py-6 max-md:rounded-[18px] max-md:px-4 max-md:pt-[18px] max-md:pb-4", className)}>
+    <section aria-label={label ?? (typeof q === "string" ? q : undefined)} className={cn("stats-card @container min-w-0 px-[26px] py-6 max-md:rounded-[22px] max-md:px-4 max-md:pt-[18px] max-md:pb-4", className)}>
       <Q aside={aside}>{q}</Q>
       {a && <A>{a}</A>}
       {children}
@@ -168,9 +180,9 @@ function Stack({ children }: { children: ReactNode }) {
 /** A two- or three-option switch in a section's corner. */
 function Seg<T extends string | number>({ value, options, onChange, label }: { value: T; options: [T, string][]; onChange(v: T): void; label: string }) {
   return (
-    <span className="inline-flex max-w-full flex-wrap gap-0.5 rounded-[9px] bg-[var(--stats-track)] p-[3px]" role="radiogroup" aria-label={label}>
+    <span className="inline-flex max-w-full flex-wrap gap-0.5 rounded-full border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] p-[3px]" role="radiogroup" aria-label={label}>
       {options.map(([v, l]) => (
-        <button key={String(v)} type="button" role="radio" aria-checked={value === v} onClick={() => onChange(v)} className={cn("rounded-[7px] px-2.5 py-[5px] text-[12.5px] font-semibold text-muted-foreground transition-colors", value === v ? "bg-card text-foreground shadow-sm" : "hover:text-foreground")}>
+        <button key={String(v)} type="button" role="radio" aria-checked={value === v} onClick={() => onChange(v)} className={cn("rounded-full px-3 py-[5px] text-[12.5px] font-semibold text-muted-foreground transition-colors", value === v ? "bg-primary text-primary-foreground" : "hover:text-foreground")}>
           {l}
         </button>
       ))}
@@ -206,52 +218,34 @@ function Concepts({ deck }: { deck: string }) {
   const name = (p: string) => (p.split("::").pop() ?? p).replace(/[-_]+/g, " ");
   const done = map.concepts.filter((c) => c.state === "mastered").length;
   return (
-    <div className="mb-6">
-      <Section q={t("stats.concepts.question")} aside={t("stats.concepts.aside", { done: num(done), total: num(map.concepts.length) })}>
-        <ul className="flex flex-col text-sm">
-          {map.concepts.map((c) => {
-            const stateLabel = CONCEPT_STATE_KEY[c.state] ? t(CONCEPT_STATE_KEY[c.state]) : c.state;
-            return (
-              <li key={c.concept} className="flex items-center gap-3 py-1.5" title={[c.concept, stateLabel, c.missing.length ? t("stats.concepts.needs", { items: c.missing.map(name).join(", ") }) : ""].filter(Boolean).join(" · ")}>
-                <span className={cn("size-2 shrink-0 rounded-full", CONCEPT_DOT[c.state])} aria-label={stateLabel} />
-                <span className={cn("min-w-0 flex-1 truncate", c.state === "in-progress" ? "text-highlight" : c.state === "locked" ? "text-muted-foreground" : "")} style={{ paddingLeft: `${Math.min(c.depth, 6) * 0.75}rem` }}>
-                  {name(c.concept)}
-                </span>
-                <span className="tabular shrink-0 text-muted-foreground">{c.mastered}/{c.cards}</span>
-              </li>
-            );
-          })}
-        </ul>
-        {(map.cycles.length > 0 || map.danglingNeeds.length > 0) && (
-          <p className="mt-3 text-xs text-muted-foreground">
-            {map.cycles.length > 0 && t("stats.concepts.cycles", { items: map.cycles.map((c) => c.map(name).join(" ↔ ")).join("; ") })}
-            {map.cycles.length > 0 && map.danglingNeeds.length > 0 && " "}
-            {map.danglingNeeds.length > 0 && t("stats.concepts.danglingNeeds", { items: map.danglingNeeds.map(name).join(", ") })}
-          </p>
-        )}
-      </Section>
-    </div>
+    <Section q={t("stats.concepts.question")} aside={t("stats.concepts.aside", { done: num(done), total: num(map.concepts.length) })}>
+      <ul className="flex flex-col text-sm">
+        {map.concepts.map((c) => {
+          const stateLabel = CONCEPT_STATE_KEY[c.state] ? t(CONCEPT_STATE_KEY[c.state]) : c.state;
+          return (
+            <li key={c.concept} className="flex items-center gap-3 py-1.5" title={[c.concept, stateLabel, c.missing.length ? t("stats.concepts.needs", { items: c.missing.map(name).join(", ") }) : ""].filter(Boolean).join(" · ")}>
+              <span className={cn("size-2 shrink-0 rounded-full", CONCEPT_DOT[c.state])} aria-label={stateLabel} />
+              <span className={cn("min-w-0 flex-1 truncate", c.state === "in-progress" ? "text-highlight" : c.state === "locked" ? "text-muted-foreground" : "")} style={{ paddingLeft: `${Math.min(c.depth, 6) * 0.75}rem` }}>
+                {name(c.concept)}
+              </span>
+              <span className="tabular shrink-0 text-muted-foreground">{c.mastered}/{c.cards}</span>
+            </li>
+          );
+        })}
+      </ul>
+      {(map.cycles.length > 0 || map.danglingNeeds.length > 0) && (
+        <p className="mt-3 text-xs text-muted-foreground">
+          {map.cycles.length > 0 && t("stats.concepts.cycles", { items: map.cycles.map((c) => c.map(name).join(" ↔ ")).join("; ") })}
+          {map.cycles.length > 0 && map.danglingNeeds.length > 0 && " "}
+          {map.danglingNeeds.length > 0 && t("stats.concepts.danglingNeeds", { items: map.danglingNeeds.map(name).join(", ") })}
+        </p>
+      )}
+    </Section>
   );
 }
 
 function Empty({ children }: { children: ReactNode }) {
-  return <div className="rounded-xl border border-dashed px-4 py-8 text-center text-sm text-muted-foreground">{children}</div>;
-}
-
-/** Minimi says the one useful thing in Fun mode; with Fun off it's a plain line, or nothing. */
-function MinimiLine({ text, plain }: { text: ReactNode; plain?: ReactNode }) {
-  const fun = useFunMode();
-  const minimiFace = useMinimiFace();
-  if (!fun) return plain ? <Foot className="mb-1.5">{plain}</Foot> : null;
-  return (
-    <div className="mt-3.5 mb-1.5 flex items-start gap-3">
-      <img src={minimiFace} alt="Minimi" className="size-11 shrink-0 rounded-full bg-[var(--stats-track)] object-cover max-md:size-9" />
-      <p className="relative mt-1 max-w-[560px] rounded-[4px_14px_14px_14px] bg-[var(--stats-bubble)] px-3.5 py-2.5 text-[14.5px] leading-[1.42] text-pretty max-md:px-3 max-md:py-[9px] max-md:text-[13.5px] [&_b]:font-semibold">
-        <span aria-hidden className="absolute top-3 -left-1.5 size-3 rotate-45 rounded-[2px] bg-[var(--stats-bubble)]" />
-        <span className="relative">{text}</span>
-      </p>
-    </div>
-  );
+  return <div className="rounded-[20px] border border-dashed border-[var(--et-tile-border)] px-4 py-8 text-center text-sm text-muted-foreground">{children}</div>;
 }
 
 // ------------------------------------------------------------------ derived numbers
@@ -322,12 +316,25 @@ type D = ReturnType<typeof derive>;
 
 // ------------------------------------------------------------------ the page
 
+type StatsTab = "overview" | "memory" | "drills" | "activity";
+
 function Body({ stats: s, deck }: { stats: Stats; deck?: string }) {
   const d = useMemo(() => derive(s), [s]);
   const allCards = s.schedulers.reduce((a, x) => a + x.cards, 0);
   const kind = s.scheduler ? (s.schedulers.find((x) => x.id === s.scheduler)?.kind ?? (s.scheduler === "fsrs" ? "fsrs" : null)) : null;
 
-  if (allCards === 0) return <EmptyState />;
+  if (allCards === 0) {
+    return (
+      <Stack>
+        <EmptyState />
+        {!deck && (
+          <div className="flex flex-col gap-[22px] max-md:gap-3" data-activity-stats>
+            <ActivityStats />
+          </div>
+        )}
+      </Stack>
+    );
+  }
   if (kind === "rated") return <RatedBody stats={s} d={d} deck={deck!} summary={s.schedulers[0]} />;
   if (s.scheduler && s.scheduler !== "fsrs") return <DrillBody stats={s} d={d} deck={deck!} />;
   return <FsrsBody stats={s} d={d} deck={deck} />;
@@ -336,7 +343,7 @@ function Body({ stats: s, deck }: { stats: Stats; deck?: string }) {
 function EmptyState() {
   const { t } = useI18n();
   return (
-    <section className="stats-card grid items-center gap-[30px] px-8 py-[34px] max-md:px-5 max-md:py-6 @min-[860px]:grid-cols-[1fr_280px]">
+    <section className="stats-card grid items-center gap-[30px] px-8 py-[34px] max-md:rounded-[22px] max-md:px-5 max-md:py-6 @min-[860px]:grid-cols-[1fr_280px]">
       <div>
         <div className="text-xs font-bold tracking-[.13em] text-muted-foreground uppercase">{t("stats.title")}</div>
         <h2 className="stats-serif mt-2 mb-2.5 text-[30px] leading-[1.15] font-semibold">{t("stats.empty.heading")}</h2>
@@ -350,22 +357,22 @@ function EmptyState() {
             const I = Icon as typeof Library;
             return (
               <li key={i} className="flex items-center gap-2.5">
-                <i className="grid size-[26px] shrink-0 place-items-center rounded-lg bg-[var(--stats-track)] text-muted-foreground"><I className="size-4" /></i>
+                <i className="grid size-[26px] shrink-0 place-items-center rounded-full bg-[var(--stats-track)] text-muted-foreground"><I className="size-4" /></i>
                 {text as string}
               </li>
             );
           })}
         </ul>
         <div className="flex flex-wrap gap-2.5">
-          <Button className="h-11 gap-2 px-5 text-[15px]" onClick={() => navigate("/market")}><Store className="size-[18px]" />{t("stats.empty.browseMarket")}</Button>
-          <Button variant="outline" className="h-11 px-5 text-[15px]" onClick={() => navigate("/")}>{t("stats.empty.goToDecks")}</Button>
+          <Button className="h-11 gap-2 rounded-full px-6 text-[15px] font-semibold" onClick={() => navigate("/market")}><Store className="size-[18px]" />{t("stats.empty.browseMarket")}</Button>
+          <Button variant="outline" className="h-11 rounded-full px-6 text-[15px] font-semibold" onClick={() => navigate("/")}>{t("stats.empty.goToDecks")}</Button>
         </div>
       </div>
       <div aria-hidden className="opacity-50 grayscale max-md:hidden">
         <div className="stats-card p-4">
           <div className="mt-1.5 mb-3.5 h-2 w-[70%] rounded-full bg-muted-foreground/40" />
           <div className="flex h-[60px] items-end gap-[5px]">
-            {[20, 34, 28, 50, 38, 60, 44].map((v, i) => <span key={i} className="flex-1 rounded bg-muted-foreground/30" style={{ height: v }} />)}
+            {[20, 34, 28, 50, 38, 60, 44].map((v, i) => <span key={i} className="flex-1 rounded-t bg-muted-foreground/30" style={{ height: v }} />)}
           </div>
         </div>
       </div>
@@ -373,218 +380,403 @@ function EmptyState() {
   );
 }
 
+/** Oura / Apple-Fitness-inspired tabbed Stats dashboard for FSRS decks and collection-wide metrics. */
 function FsrsBody({ stats: s, d, deck }: { stats: Stats; d: D; deck?: string }) {
   const { t } = useI18n();
   const phone = useNarrow();
+  const [tab, setTab] = useState<StatsTab>("overview");
+  const [drillIdx, setDrillIdx] = useState(0);
+
+  useEffect(() => {
+    setTab("overview");
+    setDrillIdx(0);
+  }, [deck]);
+
   const others = s.schedulers.filter((x) => x.kind !== "fsrs");
   const studied = s.cards.total - s.cards.new;
   const early = studied > 0 && d.activeDays < 4;
   const weak = weakDecks(s, d, deck);
-
-  if (studied === 0 && s.cards.total > 0) {
-    const firstN = Math.min(10, s.cards.new);
-    return (
-      <Stack>
-        <Section
-          q={t("stats.unstudied.question")}
-          a={rich(
-            deck
-              ? t("stats.unstudied.answerDeck", { count: s.cards.total, n: num(s.cards.total), deck: shortName(deck) })
-              : t("stats.unstudied.answerAll", { count: s.cards.total, n: num(s.cards.total) }),
-          )}
-        >
-          <Button className="h-12 gap-2.5 px-6 text-base" onClick={() => navigate(studyUrl(deck))}>
-            <Play className="size-[15px] fill-current" />
-            {t("stats.unstudied.learnFirst", { count: firstN, n: num(firstN) })}
-          </Button>
-        </Section>
-        {others.length > 0 && <Schedulers list={s.schedulers} />}
-        {s.practice.slice(0, 4).map((p) => <PracticePanel key={p.cardId} card={p} />)}
-      </Stack>
-    );
-  }
-
+  const due = s.forecast[0]?.due ?? 0;
+  const done = s.today.reviews;
+  const tomorrow = s.forecast[1]?.due ?? 0;
+  const canLearn = s.cards.new > 0;
   const target = d.target;
   const recall = s.recall ?? 0;
   const under = Math.round((target - recall) * 100);
-  const first = weak[0];
   const tr = s.trueRetention;
+  const hasDrills = s.practice.length > 0;
+
+  const tabs: { id: StatsTab; label: string }[] = [
+    { id: "overview", label: "Overview" },
+    { id: "memory", label: "Memory" },
+    ...(hasDrills ? [{ id: "drills" as const, label: "Drills" }] : []),
+    ...(!deck ? [{ id: "activity" as const, label: "Activity" }] : []),
+  ];
+  const activeTab = tabs.some((item) => item.id === tab) ? tab : "overview";
+  const activeIdx = Math.max(0, tabs.findIndex((item) => item.id === activeTab));
+  const activeDrill = s.practice[Math.min(drillIdx, Math.max(0, s.practice.length - 1))];
+  const tabBarWidth = tabs.length <= 2 ? "sm:max-w-[260px]" : tabs.length === 3 ? "sm:max-w-[380px]" : "sm:max-w-[480px]";
+
+  const todayIdx = (parseDay(s.today.day).getDay() + 6) % 7;
+  const daysThisWeek = Array.from({ length: 7 }, (_, i) => {
+    const k = i <= todayIdx ? d.back(todayIdx - i) : null;
+    const e = k ? d.byDay.get(k) : undefined;
+    return !!e && d.act(e) > 0;
+  }).filter(Boolean).length;
+
+  // Concentric dual-ring hero dial (136×136 viewBox; renders 136px on desktop, 120px on narrow).
+  const doneTot = done + due;
+  const doneFrac = doneTot > 0 ? done / doneTot : studied > 0 ? 1 : 0;
+  const outerR = 56;
+  const outerC = 2 * Math.PI * outerR;
+  const outerFrac = studied ? Math.max(0.05, Math.min(1, recall)) : 0;
+  const outerColor = !studied ? "var(--muted-foreground)" : recall < target - 0.005 ? "var(--learn)" : "var(--primary)";
+  const innerR = 41;
+  const innerC = 2 * Math.PI * innerR;
+  const innerFrac = done > 0 ? Math.max(0.08, Math.min(1, doneFrac)) : 0;
+  const targetAngle = target * 360 - 90;
+  const targetRad = (targetAngle * Math.PI) / 180;
+  const targetX = 68 + outerR * Math.cos(targetRad);
+  const targetY = 68 + outerR * Math.sin(targetRad);
+  const ptsBelow = Math.max(1, under);
+  const statusTone = !studied
+    ? "Ready to start"
+    : recall >= target - 0.005
+      ? `On target · ${Math.round(target * 100)}% goal`
+      : `${ptsBelow} ${ptsBelow === 1 ? "pt" : "pts"} below ${Math.round(target * 100)}% goal`;
+  const left = d.minutes(due);
+  const heatWeeks = phone ? 10 : 16;
+
   return (
-    <Stack>
-      {/* Memory and today */}
-      <section aria-label={t("stats.memory.question")} className="stats-card @container grid items-stretch gap-x-11 gap-y-6 px-[26px] py-6 max-md:!bg-transparent max-md:gap-3 max-md:p-0 max-md:!shadow-none @min-[860px]:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-        <div className="min-w-0 max-md:stats-card max-md:rounded-[18px] max-md:px-4 max-md:pt-[18px] max-md:pb-4">
-          <Q aside={early ? <span className="text-xs font-semibold">{t("stats.memory.earlyEstimate")}</span> : undefined}>{t("stats.memory.question")}</Q>
-          <A className="mb-1.5">
-            {rich(early ? t("stats.memory.rememberEarly", { pct: fmtFixedPercent(Math.round(recall * 20) / 20, 0) }) : t("stats.memory.remember", { pct: pct(recall) }))}{" "}
-            {recall >= target - 0.005
-              ? t("stats.memory.aboveTarget", { target: Math.round(target * 100) })
-              : rich(t("stats.memory.belowTarget", { count: Math.max(1, under), n: num(Math.max(1, under)), target: Math.round(target * 100) }), {
-                  warn: (c) => <span className="text-[var(--learn)]">{c}</span>,
-                })}
-          </A>
-          <Gauge value={recall} target={target} />
-          <Foot>
-            {early
-              ? t("stats.memory.footEarly", {
-                  cards: t("stats.count.cards", { count: studied, n: num(studied) }),
-                  days: t("stats.count.days", { count: d.activeDays, n: num(d.activeDays) }),
-                })
-              : tr.reviewed
-                ? rich(t("stats.memory.footTrueRetention", { rate: pct(tr.rate), passed: num(tr.passed), reviewed: num(tr.reviewed) }))
-                : t("stats.memory.footNoReviews")}
-          </Foot>
-          {!early && first && (
-            <MinimiLine
-              text={
-                <>
-                  {rich(t("stats.memory.minimiDragging", { deck: shortName(first.deck) }))}{" "}
-                  {first.due
-                    ? t("stats.memory.minimiDue", {
-                        count: d.minutes(first.due),
-                        n: num(d.minutes(first.due)),
-                        dueCards: t("stats.count.dueCards", { count: first.due, n: num(first.due) }),
-                      })
-                    : t("stats.memory.minimiNoDue")}
-                </>
-              }
-              plain={t("stats.memory.plainWeakest", { deck: shortName(first.deck), recall: pct(first.recall) })}
-            />
-          )}
-        </div>
-        <TodayPanel stats={s} d={d} deck={deck} />
-      </section>
+    <div className="flex flex-col gap-[22px] max-md:gap-3.5">
+      {/* Unified pill segmented tab bar with smooth sliding active lens */}
+      <div
+        role="tablist"
+        aria-label="Stats sections"
+        className={cn("relative grid w-full gap-0 rounded-full border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] p-1", tabBarWidth)}
+        style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}
+      >
+        <span
+          aria-hidden
+          className="pointer-events-none absolute top-1 bottom-1 left-1 rounded-full bg-foreground/14 shadow-[inset_0_0.5px_0_color-mix(in_oklab,var(--foreground)_14%,transparent)]"
+          style={{
+            width: `calc((100% - 8px) / ${tabs.length})`,
+            transform: `translate3d(${activeIdx * 100}%, 0, 0)`,
+            transition: "transform 420ms cubic-bezier(0.32, 1.18, 0.42, 1)",
+          }}
+        />
+        {tabs.map((item) => {
+          const on = activeTab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={on}
+              onClick={() => setTab(item.id)}
+              className={cn(
+                "relative z-10 h-9 rounded-full px-3 text-[13.5px] font-medium whitespace-nowrap transition-colors active:scale-[0.97]",
+                on ? "font-semibold text-foreground" : "text-muted-foreground hover:text-foreground/85",
+              )}
+            >
+              {item.label}
+            </button>
+          );
+        })}
+      </div>
 
-      {deck && <Skills deck={deck} />}
-      {deck && <Concepts deck={deck} />}
-
-      {/* Streak and heatmap */}
-      <Section q={t("stats.habits.question")} a={habitSentence(s, d)}>
-        <div className="mb-[22px] flex flex-wrap items-center gap-x-[26px] gap-y-3 max-md:mb-4 max-md:gap-x-4">
-          <div className="flex items-center gap-2">
-            <Flame className="size-10 fill-[var(--stats-streak)] text-[var(--stats-streak)] max-md:size-9" strokeWidth={1.5} />
-            <b className="tabular text-[40px] leading-none font-extrabold tracking-[-.03em] text-[var(--stats-streak)] max-md:text-[34px]">{s.streak}</b>
-            <span className="flex flex-col text-[12.5px] leading-tight font-semibold text-muted-foreground">
-              <i className="text-sm font-bold text-[var(--stats-streak-ink)] not-italic">{t("stats.habits.dayStreak", { count: s.streak })}</i>
-              {t("stats.habits.bestStreak", { n: num(s.bestStreak) })}
-            </span>
-          </div>
-          <WeekRow stats={s} d={d} />
-        </div>
-        {d.totalAnswers ? <Heatmap days={s.days} weeks={WEEKS} today={s.today.day} phone={phone} /> : <Empty>{t("stats.habits.heatmapEmpty", { count: WEEKS, n: num(WEEKS) })}</Empty>}
-      </Section>
-
-      <ForecastSection stats={s} d={d} deck={deck} />
-
-      {s.curve.length > 0 &&
-        (early ? (
-          <Section q={t("stats.curve.question")}>
-            <div className="relative mt-3">
-              <div style={{ height: 150 }} />
-              <div className="absolute inset-0 grid place-items-center rounded-[10px] bg-card/55 p-2.5 text-center text-[13.5px] font-medium text-muted-foreground">{t("stats.curve.early", { date: fmtDay(d.back(-(7 - d.activeDays))) })}</div>
-            </div>
-          </Section>
-        ) : (
-          <Section q={t("stats.curve.question")} a={stopSentence(s, target)}>
-            <ForgettingCurve curve={s.curve} target={target} height={210} />
-          </Section>
-        ))}
-
-      <WeakSection stats={s} d={d} deck={deck} weak={weak} early={early} />
-
-      {s.practice.length > 0 && s.practice.slice(0, 4).map((p) => <PracticePanel key={p.cardId} card={p} />)}
-
-      {d.totalAnswers > 0 && (
-        <Row2>
-          <HoursSection stats={s} d={d} />
-          <Section
-            q={t("stats.time.question")}
-            a={rich(
-              d.totalMs - d.weekMs < 60000
-                ? t("stats.time.answerWeekOnly", { week: fmtDuration(d.weekMs) })
-                : t("stats.time.answer", { week: fmtDuration(d.weekMs), total: fmtDuration(d.totalMs), count: WEEKS, n: num(WEEKS) }),
-            )}
+      {activeTab === "overview" && (
+        <div key="tab-overview" className="score-rise flex flex-col gap-[22px] max-md:gap-3.5">
+          {/* Readiness Hero Card: Concentric Dual-Ring Dial + Vitals Stack + Stadium CTA */}
+          <section
+            aria-label="Study readiness"
+            className="relative overflow-hidden rounded-[24px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] p-6 max-md:rounded-[22px] max-md:p-5"
           >
-            <DayBars stats={s} d={d} />
-            <Foot>{t("stats.time.foot")}</Foot>
-          </Section>
-        </Row2>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-bold tracking-[0.12em] text-muted-foreground uppercase">Readiness</span>
+              <button
+                type="button"
+                onClick={() => setTab("memory")}
+                className={cn(
+                  "cursor-pointer rounded-full px-3 py-1 text-[12px] font-semibold transition-opacity hover:opacity-90 active:opacity-75",
+                  studied && recall < target - 0.005
+                    ? "bg-[var(--learn)] text-background"
+                    : "bg-primary text-primary-foreground",
+                )}
+              >
+                {statusTone}
+              </button>
+            </div>
+
+            <div className="mt-5 flex flex-col gap-5 md:flex-row md:items-center md:gap-8">
+              <div className="flex min-w-0 flex-1 items-center gap-5 md:gap-8">
+                {/* Concentric Dual-Ring Dial */}
+                <button
+                  type="button"
+                  onClick={() => setTab("memory")}
+                  aria-label={`Memory ${studied ? pct(recall) : "not measured yet"}, ${num(done)} of ${num(doneTot)} due cards done today`}
+                  className="relative grid size-[136px] shrink-0 cursor-pointer place-items-center transition-transform hover:scale-[1.02] active:scale-[0.97] max-md:size-[120px]"
+                >
+                  <svg viewBox="0 0 136 136" className="block size-full" aria-hidden="true">
+                    {/* Outer Memory Recall Ring */}
+                    <circle cx={68} cy={68} r={outerR} fill="none" stroke="var(--foreground)" strokeOpacity={0.08} strokeWidth={10} />
+                    {studied > 0 && (
+                      <circle
+                        cx={68}
+                        cy={68}
+                        r={outerR}
+                        fill="none"
+                        stroke={outerColor}
+                        strokeWidth={10}
+                        strokeLinecap="round"
+                        strokeDasharray={`${outerC * outerFrac} ${outerC}`}
+                        transform="rotate(-90 68 68)"
+                        style={{ transition: "stroke-dasharray 500ms var(--et-spring)" }}
+                      />
+                    )}
+                    {/* Target Goal Notch */}
+                    <circle cx={targetX} cy={targetY} r={3.5} fill="var(--foreground)" stroke="var(--et-tile-bg)" strokeWidth={1.75} />
+
+                    {/* Inner Today Progress Ring */}
+                    <circle cx={68} cy={68} r={innerR} fill="none" stroke="var(--foreground)" strokeOpacity={0.06} strokeWidth={8} />
+                    {innerFrac > 0 && (
+                      <circle
+                        cx={68}
+                        cy={68}
+                        r={innerR}
+                        fill="none"
+                        stroke="var(--primary)"
+                        strokeWidth={8}
+                        strokeLinecap="round"
+                        strokeDasharray={`${innerC * innerFrac} ${innerC}`}
+                        transform="rotate(-90 68 68)"
+                        style={{ transition: "stroke-dasharray 500ms var(--et-spring)" }}
+                      />
+                    )}
+                  </svg>
+                  <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                    <span className="tabular text-[26px] leading-none font-semibold tracking-[-0.03em] text-foreground max-md:text-[23px]">
+                      {studied ? pct(recall) : "—"}
+                    </span>
+                    <span className="mt-1 text-[10px] font-semibold tracking-[0.09em] text-muted-foreground uppercase">
+                      Recall
+                    </span>
+                  </div>
+                </button>
+
+                {/* Oura-style Vitals Stack */}
+                <div className="flex min-w-0 flex-1 flex-col divide-y divide-foreground/[0.07]">
+                  <div className="flex items-baseline justify-between gap-3 pb-3 max-md:pb-2.5">
+                    <span className="text-[13.5px] text-muted-foreground max-md:text-[13px]">Due today</span>
+                    <div className="text-right">
+                      <span className="tabular text-[18px] font-semibold text-foreground max-md:text-[17px]">{num(due)}</span>
+                      {s.overdue > 0 ? (
+                        <span className="ml-1.5 text-[12px] font-medium text-[var(--again)] max-md:text-[11.5px]">{num(s.overdue)} late</span>
+                      ) : done > 0 ? (
+                        <span className="ml-1.5 text-[12px] text-muted-foreground max-md:text-[11.5px]">{num(done)} done</span>
+                      ) : null}
+                    </div>
+                  </div>
+                  <div className="flex items-baseline justify-between gap-3 py-3 max-md:py-2.5">
+                    <span className="text-[13.5px] text-muted-foreground max-md:text-[13px]">Streak</span>
+                    <div className="flex items-center gap-1.5 text-right">
+                      <Flame className={cn("size-4", s.streak > 0 ? "fill-[var(--stats-streak)] text-[var(--stats-streak)]" : "text-[var(--stats-streak)]/75")} strokeWidth={1.8} />
+                      <span className="tabular text-[18px] font-semibold text-foreground max-md:text-[17px]">{num(s.streak)}d</span>
+                      <span className="ml-0.5 text-[12px] text-muted-foreground max-md:text-[11.5px]">best {num(s.bestStreak)}d</span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={!!deck}
+                    onClick={() => {
+                      if (!deck) setTab("activity");
+                    }}
+                    className={cn(
+                      "flex w-full items-baseline justify-between gap-3 pt-3 text-left transition-opacity max-md:pt-2.5",
+                      !deck ? "cursor-pointer hover:opacity-80" : "cursor-default",
+                    )}
+                  >
+                    <span className="text-[13.5px] text-muted-foreground max-md:text-[13px]">{t("stats.habits.thisWeekAria")}</span>
+                    <div className="text-right">
+                      <span className="tabular text-[18px] font-semibold text-foreground max-md:text-[17px]">
+                        {d.weekMs ? fmtDuration(d.weekMs) : t("stats.duration.zeroMin")}
+                      </span>
+                    </div>
+                  </button>
+                </div>
+              </div>
+
+              {/* Primary Stadium Pill CTA */}
+              {(due > 0 || canLearn) ? (
+                <div className="flex shrink-0 flex-col items-stretch gap-2 md:items-end">
+                  <Button
+                    className="h-11 w-full gap-2 rounded-full px-7 text-[15px] font-semibold md:w-auto"
+                    onClick={() => navigate(studyUrl(deck))}
+                  >
+                    <Play className="size-[15px] fill-current" />
+                    {due ? `Review ${t("stats.count.cards", { count: due, n: num(due) })}` : t("stats.today.learnNewCards")}
+                  </Button>
+                  {due > 0 ? (
+                    <span className="text-center text-[12px] text-muted-foreground md:text-right">
+                      {left < 60
+                        ? t("stats.today.leftMinutes", { count: left, n: num(left) })
+                        : t("stats.today.leftDuration", { duration: fmtDuration(left * 60000) })}
+                    </span>
+                  ) : tomorrow > 0 ? (
+                    <span className="text-center text-[12px] text-muted-foreground md:text-right">
+                      {t("stats.today.tomorrow")}:{" "}
+                      {rich(t("stats.today.tomorrowCards", { count: tomorrow, n: num(tomorrow), duration: fmtDuration(d.minutes(tomorrow) * 60000) }), {
+                        b: (c) => <b className="tabular font-semibold text-foreground">{c}</b>,
+                      })}
+                    </span>
+                  ) : null}
+                </div>
+              ) : studied > 0 ? (
+                <div className="flex shrink-0 flex-col items-center gap-1 md:items-end">
+                  <span className="text-[13.5px] font-semibold text-foreground">{done ? t("stats.today.allDone") : t("stats.today.nothingWaiting")}</span>
+                  {tomorrow > 0 && (
+                    <span className="text-[12px] text-muted-foreground">
+                      {t("stats.today.tomorrow")}:{" "}
+                      {rich(t("stats.today.tomorrowCards", { count: tomorrow, n: num(tomorrow), duration: fmtDuration(d.minutes(tomorrow) * 60000) }), {
+                        b: (c) => <b className="tabular font-semibold text-foreground">{c}</b>,
+                      })}
+                    </span>
+                  )}
+                </div>
+              ) : null}
+            </div>
+          </section>
+
+          {deck && <Skills deck={deck} />}
+          {deck && <Concepts deck={deck} />}
+
+          {/* Consistency + Forecast balanced 2-column desktop pair */}
+          <Row2>
+            <Section
+              q="Consistency"
+              aside={<span className="tabular text-[12.5px] font-medium text-muted-foreground">{num(daysThisWeek)} / 7 this week</span>}
+            >
+              <div className="mt-3.5 mb-5 flex w-full justify-center">
+                <WeekRow stats={s} d={d} stretch />
+              </div>
+              {d.totalAnswers ? (
+                <div className="mx-auto w-full max-w-[560px]">
+                  <Heatmap days={s.days} weeks={heatWeeks} today={s.today.day} phone={phone} />
+                </div>
+              ) : (
+                <Empty>{t("stats.habits.heatmapEmpty", { count: heatWeeks, n: num(heatWeeks) })}</Empty>
+              )}
+            </Section>
+
+            <ForecastSection stats={s} d={d} deck={deck} compact={!phone} />
+          </Row2>
+
+          <WeakSection stats={s} d={d} deck={deck} weak={weak} early={early} />
+        </div>
       )}
 
-      <Row2>
-        <LibrarySection stats={s} deck={deck} others={others} />
-        <AnswersSection stats={s} d={d} />
-      </Row2>
+      {activeTab === "memory" && (
+        <div key="tab-memory" className="score-rise flex flex-col gap-[22px] max-md:gap-3.5">
+          <Section
+            q="Retention"
+            aside={early ? <span className="text-xs font-semibold text-muted-foreground">{t("stats.memory.earlyEstimate")}</span> : undefined}
+          >
+            <div className="mt-2.5 mb-2 flex items-baseline justify-between gap-2">
+              <span className="tabular text-[34px] leading-none font-semibold tracking-[-0.03em]">{studied ? pct(recall) : "—"}</span>
+              <span className="text-[13px] font-medium text-muted-foreground">Target {Math.round(target * 100)}%</span>
+            </div>
+            {studied > 0 ? (
+              <>
+                <Gauge value={recall} target={target} />
+                <Foot>
+                  {early
+                    ? t("stats.memory.footEarly", {
+                        cards: t("stats.count.cards", { count: studied, n: num(studied) }),
+                        days: t("stats.count.days", { count: d.activeDays, n: num(d.activeDays) }),
+                      })
+                    : tr.reviewed
+                      ? rich(t("stats.memory.footTrueRetention", { rate: pct(tr.rate), passed: num(tr.passed), reviewed: num(tr.reviewed) }))
+                      : t("stats.memory.footNoReviews")}
+                </Foot>
+              </>
+            ) : (
+              <Empty>{t("stats.memory.footNoReviews")}</Empty>
+            )}
+          </Section>
 
-      {studied > 0 && <StrengthSection stats={s} deck={deck} />}
+          {s.curve.length > 0 &&
+            (early ? (
+              <Section q={t("stats.curve.question")}>
+                <div className="relative mt-3">
+                  <div style={{ height: 150 }} />
+                  <div className="absolute inset-0 grid place-items-center rounded-[14px] bg-card/55 p-2.5 text-center text-[13.5px] font-medium text-muted-foreground">
+                    {t("stats.curve.early", { date: fmtDay(d.back(-(7 - d.activeDays))) })}
+                  </div>
+                </div>
+              </Section>
+            ) : (
+              <Section q={t("stats.curve.question")} a={stopSentence(s, target)}>
+                <ForgettingCurve curve={s.curve} target={target} height={210} />
+              </Section>
+            ))}
 
-      {!deck && <DecksSection stats={s} d={d} />}
-      {others.length > 0 && <Schedulers list={s.schedulers} />}
-    </Stack>
-  );
-}
+          <Row2>
+            <LibrarySection stats={s} deck={deck} others={others} />
+            <AnswersSection stats={s} d={d} />
+          </Row2>
 
-// ------------------------------------------------------------------ today
-
-function TodayPanel({ stats: s, d, deck }: { stats: Stats; d: D; deck?: string }) {
-  const { t } = useI18n();
-  const due = s.forecast[0]?.due ?? 0;
-  const done = s.today.reviews;
-  const tot = done + due;
-  const share = tot ? Math.round((100 * done) / tot) : 100;
-  const drills = s.schedulers.filter((x) => x.kind === "drill").reduce((a, x) => a + x.due, 0);
-  const left = d.minutes(due);
-  const tomorrow = s.forecast[1]?.due ?? 0;
-  const canLearn = s.cards.new > 0;
-  return (
-    <div aria-label={t("stats.today.title")} className="flex min-w-0 flex-col justify-between gap-5 rounded-[14px] bg-[var(--stats-inset)] px-5 py-[18px] max-md:stats-card max-md:gap-4 max-md:rounded-[18px] max-md:!bg-card max-md:px-4 max-md:pt-[18px] max-md:pb-4 @min-[560px]:@max-[859px]:flex-row @min-[560px]:@max-[859px]:items-center @min-[560px]:@max-[859px]:gap-8">
-      <div className="flex min-w-0 flex-col gap-3 @min-[560px]:@max-[859px]:flex-[1.25]">
-        <Q>{t("stats.today.title")}</Q>
-        <Kv
-          items={[
-            { value: num(due), label: t("stats.today.dueNow") },
-            { value: num(done), label: t("stats.today.doneToday") },
-            { value: <>{Math.round(s.today.ms / 60000)}<small className="ml-0.5 font-sans text-sm font-medium text-muted-foreground">{t("stats.today.minUnit")}</small></>, label: t("stats.today.studied") },
-          ]}
-        />
-        <div className="mt-1 h-2 overflow-hidden rounded bg-[var(--stats-track)]" role="progressbar" aria-valuenow={share} aria-valuemin={0} aria-valuemax={100} aria-label={t("stats.today.progressAria", { done: num(done), total: num(tot) })}>
-          <i className="stats-grow-x block h-full rounded-l bg-highlight" style={{ width: `${share}%` }} />
+          {studied > 0 && <StrengthSection stats={s} deck={deck} />}
+          {!deck && <DecksSection stats={s} d={d} />}
+          {others.length > 0 && <Schedulers list={s.schedulers} />}
         </div>
-        <p className="text-[13px] leading-[1.45] text-pretty text-muted-foreground">
-          {s.overdue > 0 && <span className="text-[var(--again)]">{t("stats.today.overdue", { count: s.overdue, n: num(s.overdue) })} </span>}
-          {due ? (
-            <>
-              {share >= 40 && share <= 60 ? `${t("stats.today.halfway")} ` : ""}
-              {left < 60
-                ? t("stats.today.leftMinutes", { count: left, n: num(left) })
-                : t("stats.today.leftDuration", { duration: fmtDuration(left * 60000) })}
-            </>
-          ) : done ? (
-            t("stats.today.allDone")
-          ) : (
-            t("stats.today.nothingWaiting")
+      )}
+
+      {activeTab === "drills" && hasDrills && (
+        <div key="tab-drills" className="score-rise flex flex-col gap-[22px] max-md:gap-3.5">
+          {s.practice.length > 1 && (
+            <div className="flex flex-wrap items-center gap-1.5 max-md:-mx-3 max-md:flex-nowrap max-md:overflow-x-auto max-md:px-3 max-md:pb-0.5 max-md:[scrollbar-width:none] max-md:[&::-webkit-scrollbar]:hidden">
+              {s.practice.map((p, idx) => (
+                <button
+                  key={p.cardId}
+                  type="button"
+                  onClick={() => setDrillIdx(idx)}
+                  className={cn(
+                    "h-9 shrink-0 rounded-full border px-4 text-[13px] font-medium transition-colors active:scale-[0.97]",
+                    idx === drillIdx
+                      ? "border-transparent bg-primary font-semibold text-primary-foreground"
+                      : "border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {shortName(p.deck)}
+                </button>
+              ))}
+            </div>
           )}
-          {drills > 0 && <> {t("stats.today.drillsReady", { count: drills, n: num(drills) })}</>}
-        </p>
-      </div>
-      <div className="flex min-w-0 flex-col gap-3 @min-[560px]:@max-[859px]:flex-1">
-        <Button className="h-12 w-full gap-2.5 text-base font-semibold" disabled={!due && !canLearn} onClick={() => navigate(studyUrl(deck))}>
-          <Play className="size-[15px] fill-current" />
-          {due ? t("stats.action.reviewCount", { n: num(due) }) : canLearn ? t("stats.today.learnNewCards") : t("stats.today.nothingDue")}
-        </Button>
-        <div className="flex items-baseline justify-center gap-2 text-[13px] text-muted-foreground">
-          <span className="font-semibold text-foreground">{t("stats.today.tomorrow")}</span>
-          {tomorrow ? (
-            <span>
-              {rich(t("stats.today.tomorrowCards", { count: tomorrow, n: num(tomorrow), duration: fmtDuration(d.minutes(tomorrow) * 60000) }), {
-                b: (c) => <b className="tabular text-sm font-semibold text-foreground">{c}</b>,
-              })}
-            </span>
-          ) : (
-            <span>{t("stats.today.tomorrowNothingDue")}</span>
-          )}
+          {activeDrill && <PracticePanel key={activeDrill.cardId} card={activeDrill} />}
         </div>
-      </div>
+      )}
+
+      {activeTab === "activity" && !deck && (
+        <div key="tab-activity" className="score-rise flex flex-col gap-[22px] max-md:gap-3.5" data-activity-stats>
+          {d.totalAnswers > 0 && (
+            <Row2>
+              <HoursSection stats={s} d={d} />
+              <Section
+                q="Daily study time"
+                a={rich(
+                  d.totalMs - d.weekMs < 60000
+                    ? t("stats.time.answerWeekOnly", { week: fmtDuration(d.weekMs) })
+                    : t("stats.time.answer", { week: fmtDuration(d.weekMs), total: fmtDuration(d.totalMs), count: WEEKS, n: num(WEEKS) }),
+                )}
+              >
+                <DayBars stats={s} d={d} />
+                <Foot>{t("stats.time.foot")}</Foot>
+              </Section>
+            </Row2>
+          )}
+          <ActivityStats />
+        </div>
+      )}
     </div>
   );
 }
@@ -599,12 +791,12 @@ function habitSentence(s: Stats, d: D): ReactNode {
 }
 
 /** This week, Monday first: a check for each study day, today ringed. */
-function WeekRow({ stats: s, d }: { stats: Stats; d: D }) {
+function WeekRow({ stats: s, d, stretch }: { stats: Stats; d: D; stretch?: boolean }) {
   const { t } = useI18n();
   const todayIdx = (parseDay(s.today.day).getDay() + 6) % 7;
   const weekdayLetters = Array.from({ length: 7 }, (_, i) => fmtDate(new Date(2024, 0, 1 + i), { weekday: "narrow" }));
   return (
-    <div className="flex gap-2.5 max-md:gap-1.5" aria-label={t("stats.habits.thisWeekAria")}>
+    <div className={cn("flex gap-2.5 max-md:gap-1.5", stretch && "w-full justify-between px-1")} aria-label={t("stats.habits.thisWeekAria")}>
       {weekdayLetters.map((l, i) => {
         const k = i <= todayIdx ? d.back(todayIdx - i) : null;
         const e = k ? d.byDay.get(k) : undefined;
@@ -614,7 +806,7 @@ function WeekRow({ stats: s, d }: { stats: Stats; d: D }) {
           <div key={i} className="flex flex-col items-center gap-1.5" title={k ? fmtDay(k) : undefined}>
             <span
               className={cn("grid size-[34px] place-items-center rounded-full max-md:size-[30px]", on ? "stats-pop bg-[var(--stats-streak)] text-white" : "bg-[var(--stats-track)] shadow-[inset_0_0_0_1.5px_color-mix(in_oklab,var(--muted-foreground)_25%,transparent)]")}
-              style={{ ...(on ? { animationDelay: `${i * 50}ms` } : {}), ...(today ? { boxShadow: "0 0 0 3px var(--card), 0 0 0 5px var(--stats-streak)" } : {}) }}
+              style={{ ...(on ? { animationDelay: `${i * 50}ms` } : {}), ...(today ? { boxShadow: "0 0 0 3px var(--et-tile-bg), 0 0 0 5px var(--stats-streak)" } : {}) }}
             >
               {on && <Check className="size-4" strokeWidth={3.2} />}
             </span>
@@ -628,12 +820,12 @@ function WeekRow({ stats: s, d }: { stats: Stats; d: D }) {
 
 // ------------------------------------------------------------------ forecast
 
-function ForecastSection({ stats: s, deck }: { stats: Stats; d?: D; deck?: string }) {
+function ForecastSection({ stats: s, deck, compact }: { stats: Stats; d?: D; deck?: string; compact?: boolean }) {
   const { t } = useI18n();
   const phone = useNarrow();
   const [range, setRange] = useState<14 | 30>(14);
   const f = s.forecast;
-  const n = range === 14 ? (phone ? 8 : 14) : 30;
+  const n = range === 14 ? (phone ? 7 : 14) : 30;
   const shown = f.slice(0, n);
   const total = f.reduce((a, x) => a + x.due, 0);
   const rest = f.slice(2, 8).reduce((a, x) => a + x.due, 0);
@@ -655,12 +847,12 @@ function ForecastSection({ stats: s, deck }: { stats: Stats; d?: D; deck?: strin
     }
     after = !mark && dl > parseDay(f[0].day);
   }
-  const narrow = phone || n > 14;
   const labels = shown.map((x, i) => {
     const day = parseDay(x.day);
     if (i === 0) return t("stats.day.today");
     if (n > 14) return i % 7 === 0 ? fmtDate(day, { month: "short", day: "numeric" }) : "";
-    if (narrow) return i % 2 === 0 ? fmtDate(day, { weekday: "narrow" }) : "";
+    if (phone) return fmtDate(day, { weekday: "short" });
+    if (compact) return fmtDate(day, { weekday: "narrow" });
     return i === 1 ? t("stats.day.tmrw") : fmtDate(day, { weekday: "short" });
   });
   const bd = parseDay(f[bi]?.day ?? f[0].day);
@@ -684,13 +876,13 @@ function ForecastSection({ stats: s, deck }: { stats: Stats; d?: D; deck?: strin
           label={t("stats.forecast.chartAria", { count: n, n: num(n) })}
           values={shown.map((x) => x.due)}
           labels={labels}
-          height={phone ? 170 : 150}
+          height={phone ? 176 : compact ? 186 : 165}
           capFirst
           mark={mark}
           startLabels={n > 14}
           hot={(i) => i === 0}
           strong={(i) => i < 2}
-          showValues={(i) => n <= 14 && (!phone || i < 2 || shown.length <= 8)}
+          showValues={() => n <= 14}
           tip={(i) => [
             i === 0 ? t("stats.day.today") : i === 1 ? t("stats.day.tomorrow") : fmtDay(shown[i].day),
             i === 0 && s.overdue
@@ -787,7 +979,7 @@ function WeakSection({ stats: s, d, deck, weak, early }: { stats: Stats; d: D; d
         })}
       </div>
       {weak.length > 5 && (
-        <button type="button" className="mt-2 h-10 rounded-[9px] px-3 text-[13px] font-semibold shadow-[inset_0_0_0_1px_var(--border)] hover:bg-accent" onClick={() => setAll(!all)}>
+        <button type="button" className="mt-2 h-9 rounded-full border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] px-4 text-[13px] font-semibold transition-colors hover:bg-[var(--et-tile-elevated)]" onClick={() => setAll(!all)}>
           {all ? t("stats.action.showFewer") : t("stats.action.showAll", { n: num(weak.length) })}
         </button>
       )}
@@ -807,7 +999,7 @@ function WeakRow({ name, sub, recall, target, action, onAction, onOpen, mono }: 
         <TargetBar value={recall} target={target} />
       </div>
       <span className="tabular text-right text-[15px] font-semibold max-md:text-base" style={recall < target - 0.1 ? { color: "var(--learn)" } : undefined}>{pct(recall)}</span>
-      <button type="button" onClick={onAction} className="h-[34px] rounded-[9px] px-3 text-[13px] font-semibold whitespace-nowrap shadow-[inset_0_0_0_1px_var(--border)] hover:bg-accent max-md:h-8 max-md:px-2.5 max-md:text-xs">
+      <button type="button" onClick={onAction} className="h-[34px] rounded-full border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] px-3.5 text-[13px] font-semibold whitespace-nowrap transition-colors hover:bg-[var(--et-tile-elevated)] max-md:h-8 max-md:px-3 max-md:text-xs">
         {action}
       </button>
     </div>
@@ -841,7 +1033,7 @@ function WeakTags({ stats: s, target, deck, aside }: { stats: Stats; target: num
       {roots.length > 0 && (
         <div className="mb-3 flex flex-wrap gap-1.5" role="radiogroup" aria-label={t("stats.weak.tagGroupAria")}>
           {[["__leaf", t("stats.weak.everyTag")], ...roots.map((r) => [r.tag, r.tag])].map(([k, l]) => (
-            <button key={k} type="button" role="radio" aria-checked={group === k} onClick={() => setGroup(k)} className={cn("h-9 rounded-full px-3.5 text-[13px] font-medium text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)] hover:text-foreground", group === k && "bg-accent text-foreground")}>
+            <button key={k} type="button" role="radio" aria-checked={group === k} onClick={() => setGroup(k)} className={cn("h-9 rounded-full border px-3.5 text-[13px] font-semibold transition-colors", group === k ? "border-transparent bg-primary text-primary-foreground" : "border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] text-muted-foreground hover:text-foreground")}>
               {l}
             </button>
           ))}
@@ -872,7 +1064,7 @@ function WeakTags({ stats: s, target, deck, aside }: { stats: Stats; target: num
       {!seen.length && <Empty>{t("stats.weak.tagsEmpty")}</Empty>}
       <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
         {seen.length > 5 && (
-          <button type="button" className="h-10 rounded-[9px] px-3 text-[13px] font-semibold text-foreground shadow-[inset_0_0_0_1px_var(--border)] hover:bg-accent" onClick={() => setAll(!all)}>
+          <button type="button" className="h-9 rounded-full border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] px-4 text-[13px] font-semibold text-foreground transition-colors hover:bg-[var(--et-tile-elevated)]" onClick={() => setAll(!all)}>
             {all ? t("stats.action.showFewer") : t("stats.action.showAll", { n: num(seen.length) })}
           </button>
         )}
@@ -899,7 +1091,7 @@ function HoursSection({ stats: s, d, q }: { stats: Stats; d: D; q?: string }) {
         values={s.hours.map((h) => h.reviews)}
         labels={s.hours.map((h) => (h.hour % 6 === 0 ? hourName(h.hour) : ""))}
         startLabels
-        height={120}
+        height={136}
         hot={hot}
         tip={(i) => {
           const h = s.hours[i];
@@ -936,7 +1128,7 @@ function DayBars({ stats: s, d }: { stats: Stats; d: D }) {
       label={t("stats.time.chartAria")}
       values={ms.map((v) => Math.round(v / 6000) / 10)}
       labels={days.map((k, i) => (i === 29 ? t("stats.day.todayLower") : (29 - i) % 7 === 0 && i > 2 ? fmtDay(k, { month: "short", day: "numeric" }) : ""))}
-      height={110}
+      height={136}
       hot={(i) => i === 29}
       strong={(i) => i === 29}
       tip={(i) => [i === 29 ? t("stats.day.today") : fmtDay(days[i]), ms[i] ? fmtDuration(ms[i]) : t("stats.heatmap.noStudy")]}
@@ -1268,7 +1460,7 @@ function DrillBody({ stats: s, d, deck }: { stats: Stats; d: D; deck: string }) 
         s.practice.map((p, i) => <PracticePanel key={p.cardId} card={p} q={s.practice.length === 1 && i === 0 ? t("stats.drill.question") : undefined} />)
       ) : (
         <Section q={t("stats.drill.question")} a={t("stats.drill.emptyAnswer")}>
-          <Button className="h-12 gap-2.5 px-6 text-base" onClick={() => navigate(studyUrl(deck))}><Play className="size-[15px] fill-current" />{t("stats.drill.practiceOnce")}</Button>
+          <Button className="h-11 gap-2 rounded-full px-6 text-[15px] font-semibold" onClick={() => navigate(studyUrl(deck))}><Play className="size-[15px] fill-current" />{t("stats.drill.practiceOnce")}</Button>
         </Section>
       )}
       {runs > 0 && (
@@ -1304,20 +1496,20 @@ function RatedBody({ stats: s, d, deck, summary }: { stats: Stats; d: D; deck: s
   const groupTotal = g ? g.bins.reduce((a, b) => a + b.cards, 0) + g.other : 0;
   return (
     <Stack>
-      <section aria-label={t("stats.rated.question")} className="stats-card @container grid items-stretch gap-x-11 gap-y-6 px-[26px] py-6 max-md:px-4 @min-[860px]:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+      <section aria-label={t("stats.rated.question")} className="stats-card @container grid items-stretch gap-x-11 gap-y-6 px-[26px] py-6 max-md:rounded-[22px] max-md:px-4 @min-[860px]:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <div className="min-w-0">
           <Q>{t("stats.rated.question")}</Q>
           <A>{summary.rated ? rich(t("stats.rated.answer", { pct: pct(summary.passRate), count: WEEKS, n: num(WEEKS) })) : t("stats.rated.noAnswers")}</A>
           {summary.passRate != null && <Gauge value={summary.passRate} target={d.target} />}
           <Foot>{t("stats.rated.foot", { name: summary.name })}</Foot>
         </div>
-        <div className="flex min-w-0 flex-col justify-between gap-5 rounded-[14px] bg-[var(--stats-inset)] px-5 py-[18px]">
+        <div className="flex min-w-0 flex-col justify-between gap-5 rounded-[20px] border border-[var(--et-tile-border)] bg-[var(--stats-inset)] px-5 py-[18px]">
           <div className="flex flex-col gap-3">
             <Q>{t("stats.today.title")}</Q>
             <Kv items={[{ value: num(due), label: t("stats.today.dueNow") }, { value: num(summary.cards), label: t("stats.rated.cardsLabel") }, { value: num(summary.new), label: t("stats.rated.notSeenYet") }]} />
             {s.overdue > 0 && <p className="text-[13px] text-[var(--again)]">{t("stats.today.overdue", { count: s.overdue, n: num(s.overdue) })}</p>}
           </div>
-          <Button className="h-12 w-full gap-2.5 text-base font-semibold" disabled={!due && !summary.new} onClick={() => navigate(studyUrl(deck))}>
+          <Button className="h-11 w-full gap-2 rounded-full text-[15px] font-semibold" disabled={!due && !summary.new} onClick={() => navigate(studyUrl(deck))}>
             <Play className="size-[15px] fill-current" />{due ? t("stats.action.practiceCount", { n: num(due) }) : t("stats.action.practice")}
           </Button>
         </div>
@@ -1471,7 +1663,7 @@ function ActivityStats() {
                 label={t("stats.activity.timeChartAria", { count: n, n: num(n) })}
                 values={days.map((d) => Math.round(d.ms / 6000) / 10)}
                 labels={days.map((_, i) => lab(i))}
-                height={110}
+                height={130}
                 hot={(i) => i === n - 1}
                 strong={(i) => i === n - 1}
                 tip={(i) => [
@@ -1495,8 +1687,8 @@ function ActivityStats() {
                 const Tag = item.missing ? "div" : "button";
                 return (
                   <li key={`${item.kind}:${item.ref}`}>
-                    <Tag {...(item.missing ? {} : { type: "button" as const, onClick: () => openActivity(item) })} className={cn("flex w-full items-center gap-3 rounded-[10px] px-2 py-[9px] text-left", !item.missing && "hover:bg-[var(--stats-track)]")}>
-                      <i className="grid size-8 shrink-0 place-items-center rounded-lg bg-[var(--stats-track)]"><Icon className="size-4" /></i>
+                    <Tag {...(item.missing ? {} : { type: "button" as const, onClick: () => openActivity(item) })} className={cn("flex w-full items-center gap-3 rounded-[14px] px-2.5 py-[9px] text-left transition-colors", !item.missing && "hover:bg-[var(--stats-track)]")}>
+                      <i className="grid size-8 shrink-0 place-items-center rounded-full bg-[var(--stats-track)]"><Icon className="size-4" /></i>
                       <span className="min-w-0 flex-1">
                         <span className={cn("block truncate text-[14.5px] font-semibold", item.missing && "line-through decoration-1")}>{item.title}</span>
                         <span className="block truncate text-[12.5px]">
@@ -1542,7 +1734,7 @@ function ActivityStats() {
             label={t("stats.activity.writeChartAria", { count: n, n: num(n) })}
             values={days.map((d) => d.words)}
             labels={days.map((_, i) => lab(i))}
-            height={110}
+            height={130}
             hot={(i) => i === n - 1}
             strong={(i) => i === n - 1}
             tip={(i) => [
@@ -1599,7 +1791,7 @@ function ActivityInvite() {
   return (
     <Section q={t("stats.activity.inviteQuestion")} a={t("stats.activity.inviteAnswer")}>
       <p className="mb-4 max-w-[640px] text-[14px] leading-normal text-pretty">{t("stats.activity.inviteBody")}</p>
-      <Button variant="outline" className="h-10" onClick={() => navigate("/settings#privacy")} data-activity-invite>{t("stats.activity.inviteButton")}</Button>
+      <Button variant="outline" className="h-10 rounded-full px-5" onClick={() => navigate("/settings#privacy")} data-activity-invite>{t("stats.activity.inviteButton")}</Button>
     </Section>
   );
 }

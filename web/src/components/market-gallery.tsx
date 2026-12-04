@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ChevronLeft, ChevronRight, Pause, Play, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Maximize2, Pause, Play, X } from "lucide-react";
 import { api, type MarketEntry } from "@/lib/api";
 import { EtudeImg, useEtudeSrc } from "@/lib/local-url";
 import { cn } from "@/lib/utils";
@@ -75,6 +75,7 @@ function Gallery({ name, slides, cover }: { name: string; slides: Slide[]; cover
             ) : (
               <button type="button" className="mk-gal-shot" onClick={() => setZoom(j)} aria-label={t("market.gallery.openScreenshot")}>
                 <EtudeImg src={s.src} alt={t("market.gallery.screenshotAlt", { name, n: fmtNumber(j) })} loading={j > 2 ? "lazy" : undefined} />
+                <span className="mk-gal-zoom" aria-hidden="true"><Maximize2 className="size-3.5" /></span>
               </button>
             )}
           </div>
@@ -103,11 +104,11 @@ function Lightbox({ srcs, start, name, onClose, onMove }: { srcs: string[]; star
   return createPortal(
     <div className="market-lightbox" role="dialog" aria-modal="true" aria-label={t("market.gallery.lightboxLabel", { name, current: fmtNumber(i + 1), total: fmtNumber(srcs.length) })} onClick={onClose}>
       <EtudeImg src={srcs[i]} alt={t("market.gallery.screenshotAlt", { name, n: fmtNumber(i + 1) })} onClick={(e) => e.stopPropagation()} />
-      <button className="market-lightbox-close" aria-label={t("market.action.close")} onClick={(e) => { e.stopPropagation(); onClose(); }}><X className="size-5" /></button>
+      <button type="button" className="market-lightbox-close" aria-label={t("market.action.close")} onClick={(e) => { e.stopPropagation(); onClose(); }}><X className="size-5" /></button>
       {srcs.length > 1 && (
         <>
-          <button className="market-lightbox-arrow left" disabled={i === 0} aria-label={t("market.gallery.prevScreenshot")} onClick={(e) => { e.stopPropagation(); setI(i - 1); }}><ChevronLeft className="size-6" /></button>
-          <button className="market-lightbox-arrow right" disabled={i === srcs.length - 1} aria-label={t("market.gallery.nextScreenshot")} onClick={(e) => { e.stopPropagation(); setI(i + 1); }}><ChevronRight className="size-6" /></button>
+          <button type="button" className="market-lightbox-arrow left" disabled={i === 0} aria-label={t("market.gallery.prevScreenshot")} onClick={(e) => { e.stopPropagation(); setI(i - 1); }}><ChevronLeft className="size-6" /></button>
+          <button type="button" className="market-lightbox-arrow right" disabled={i === srcs.length - 1} aria-label={t("market.gallery.nextScreenshot")} onClick={(e) => { e.stopPropagation(); setI(i + 1); }}><ChevronRight className="size-6" /></button>
           <div className="market-lightbox-count">{fmtNumber(i + 1)} / {fmtNumber(srcs.length)}</div>
         </>
       )}
@@ -143,7 +144,7 @@ function Clip({ src, label }: { src: string; label: string }) {
   return (
     <figure className="mk-gal-clip">
       <video ref={ref} src={useEtudeSrc(src)} muted loop playsInline preload="auto" aria-label={label} onPlay={() => setPaused(false)} onPause={() => setPaused(true)} onClick={toggle} />
-      <button className="market-clip-toggle" aria-label={paused ? t("market.gallery.playPreview") : t("market.gallery.pausePreview")} onClick={toggle}>
+      <button type="button" className="market-clip-toggle" data-paused={paused || undefined} aria-label={paused ? t("market.gallery.playPreview") : t("market.gallery.pausePreview")} onClick={toggle}>
         {paused ? <Play className="size-3.5 fill-current" /> : <Pause className="size-3.5 fill-current" />}
       </button>
     </figure>

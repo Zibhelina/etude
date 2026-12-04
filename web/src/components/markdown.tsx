@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { memo, useEffect, useMemo, useRef } from "react";
 import DOMPurify from "dompurify";
 import katex from "katex";
 import { highlightBlocks } from "@/editor/highlight";
@@ -27,7 +27,7 @@ export function renderMarkdown(text: string): string {
   return render(text, DOMPurify);
 }
 
-export function Markdown({ children, className, decorate, onClick }: { children: string; className?: string; decorate?(el: HTMLElement): void; onClick?: React.MouseEventHandler<HTMLDivElement> }) {
+export const Markdown = memo(function Markdown({ children, className, decorate, onClick }: { children: string; className?: string; decorate?(el: HTMLElement): void; onClick?: React.MouseEventHandler<HTMLDivElement> }) {
   const html = useMemo(() => parkLocalMedia(renderMarkdown(children ?? "")), [children]);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -38,4 +38,4 @@ export function Markdown({ children, className, decorate, onClick }: { children:
     return releaseMedia;
   }, [html, decorate]);
   return <div ref={ref} onClick={onClick} className={cn("prose-etude", className)} dangerouslySetInnerHTML={{ __html: html }} />;
-}
+});

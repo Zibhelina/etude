@@ -35,11 +35,11 @@ export function Primary({ children, onClick, disabled, busy, form }: { children:
       onClick={onClick}
       disabled={disabled || busy}
       data-ob-primary
-      className="ob-pri flex h-[50px] w-full shrink-0 items-center justify-center gap-2.5 rounded-[13px] px-6 text-[15.5px] font-semibold"
+      className="ob-pri flex h-[50px] w-full shrink-0 items-center justify-center gap-2.5 rounded-full px-6 text-[15.5px] font-semibold"
     >
       {busy && <Loader2 className="size-4 animate-spin" />}
       {children}
-      {!busy && <kbd className="ob-kbd hidden rounded-[5px] px-[7px] py-0.5 text-[12px] font-medium md:inline pointer-coarse:hidden">Enter</kbd>}
+      {!busy && <kbd className="ob-kbd hidden rounded-full px-2 py-0.5 text-[11.5px] font-medium md:inline pointer-coarse:hidden">Enter</kbd>}
     </button>
   );
 }
@@ -64,19 +64,19 @@ export function Title({ eyebrow, children, lead }: { eyebrow?: ReactNode; childr
   return (
     <>
       {eyebrow && <div className="text-[11.5px] font-bold tracking-[0.13em] text-muted-foreground uppercase">{eyebrow}</div>}
-      <h1 className={cn("ob-serif text-[28px] leading-[1.18] font-normal tracking-[-0.005em] text-balance md:text-[34px]", eyebrow && "mt-2.5")}>{children}</h1>
+      <h1 className={cn("ob-serif text-[28px] leading-[1.15] text-balance md:text-[34px]", eyebrow && "mt-2.5")}>{children}</h1>
       {lead && <p className="mt-2.5 text-[14px] leading-normal text-pretty text-muted-foreground md:text-[15px]">{lead}</p>}
     </>
   );
 }
 
 export function Note({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn("mt-3.5 rounded-xl bg-muted px-[13px] py-2.5 text-[12.5px] leading-[1.45] text-muted-foreground md:text-[12.8px] [&_b]:font-semibold [&_b]:text-foreground", className)}>{children}</div>;
+  return <div className={cn("mt-3.5 rounded-[16px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] px-4 py-3 text-[12.5px] leading-[1.45] text-muted-foreground md:text-[13px] [&_b]:font-semibold [&_b]:text-foreground", className)}>{children}</div>;
 }
 
 export function Problem({ children }: { children: ReactNode }) {
   return (
-    <div className="mt-3 flex gap-2 rounded-xl px-3 py-2.5 text-[13px] leading-[1.45] text-destructive shadow-[inset_0_0_0_1.5px_color-mix(in_oklab,var(--destructive)_45%,transparent)]">
+    <div className="mt-3 flex gap-2 rounded-[16px] px-3.5 py-2.5 text-[13px] leading-[1.45] text-destructive shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--destructive)_45%,transparent)]">
       <CircleAlert className="mt-px size-4 shrink-0" />
       <p className="min-w-0 break-words">{children}</p>
     </div>
@@ -112,7 +112,7 @@ type OptionProps = {
 /** One answer: a tile with a pressed edge. Radio and check tiles show their number key on a desktop. */
 export function Option({ icon: Icon, title, hint, selected, onClick, kind, disabled, children, k }: OptionProps) {
   return (
-    <div className={cn("ob-tile rounded-[14px]", selected && "is-on", disabled && "opacity-45")}>
+    <div className={cn("ob-tile rounded-[18px]", selected && "is-on", disabled && "opacity-45")}>
       <button
         type="button"
         onClick={onClick}
@@ -120,9 +120,9 @@ export function Option({ icon: Icon, title, hint, selected, onClick, kind, disab
         role={kind === "check" ? "checkbox" : kind === "radio" ? "radio" : undefined}
         aria-checked={kind ? !!selected : undefined}
         data-ob-opt={kind ? "" : undefined}
-        className="flex w-full items-center gap-[13px] rounded-[14px] px-3 py-[11px] text-left disabled:cursor-not-allowed md:px-[15px] md:py-[13px]"
+        className="flex w-full items-center gap-[13px] rounded-[18px] px-3.5 py-[12px] text-left disabled:cursor-not-allowed md:px-4 md:py-[14px]"
       >
-        <span className="ob-tile-ic grid size-9 shrink-0 place-items-center rounded-[10px]">
+        <span className="ob-tile-ic grid size-9 shrink-0 place-items-center rounded-[12px]">
           <Icon className="size-[18px]" />
         </span>
         <span className="min-w-0 flex-1">
@@ -130,7 +130,7 @@ export function Option({ icon: Icon, title, hint, selected, onClick, kind, disab
           {hint && <span className="mt-0.5 block text-[12.5px] leading-[1.4] text-pretty text-muted-foreground md:text-[13px]">{hint}</span>}
         </span>
         {kind && k !== undefined && (
-          <span className="ob-tile-k hidden h-[22px] min-w-[22px] shrink-0 place-items-center rounded-md px-1 text-[11.5px] font-semibold md:grid pointer-coarse:hidden">
+          <span className="ob-tile-k hidden h-[22px] min-w-[22px] shrink-0 place-items-center rounded-full px-1 text-[11.5px] font-semibold md:grid pointer-coarse:hidden">
             {kind === "check" && selected ? <Check className="size-3" strokeWidth={3} /> : k}
           </span>
         )}
@@ -149,5 +149,5 @@ export function Options({ children, className, role }: { children: ReactNode; cl
   );
 }
 
-/** A text field in setup's style: taller, a 1.5 px border that turns green when focused. */
-export const fieldClass = "h-[46px] rounded-xl border-[1.5px] bg-card px-3.5 text-[15px] shadow-none focus-visible:border-primary focus-visible:ring-0 md:text-[15px]";
+/** A text field in setup's style: taller, a crisp border that turns accent when focused. */
+export const fieldClass = "h-[46px] rounded-[14px] border border-[var(--et-tile-border)] bg-[var(--et-input-bg)] px-3.5 text-[15px] shadow-none focus-visible:border-primary focus-visible:ring-0 md:text-[15px]";

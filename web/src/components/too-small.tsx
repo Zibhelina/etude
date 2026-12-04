@@ -92,7 +92,7 @@ export function TooSmall({ pose, w, h }: { pose: Pose; w: number; h: number }) {
     <div className="too-small fixed inset-0 z-[200] overflow-hidden bg-background" role="alert">
       {fun && <Head w={w} h={h} pose={pose} />}
       <div className={fun ? "absolute inset-x-0 bottom-2 flex justify-center px-2" : "grid h-full place-items-center p-3"}>
-        <div className="max-w-[calc(100%-1rem)] rounded-2xl bg-background/85 px-3 py-1.5 text-center shadow-sm backdrop-blur-md">
+        <div className="et-glass-popover max-w-[calc(100%-1rem)] rounded-[20px] px-4 py-2 text-center">
           <p className="browse-serif text-[14px] leading-tight text-foreground">{line}</p>
           {(!fun || h >= 260) && <p className="text-balance text-[11px] leading-tight text-muted-foreground">{t("shell.tooSmall.help")}</p>}
         </div>

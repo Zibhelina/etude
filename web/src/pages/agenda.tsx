@@ -106,11 +106,11 @@ export function AgendaPage() {
           </label>
         )}
       </div>
-      {error && !agenda && <div className="rounded-xl border px-6 py-12 text-center text-sm text-muted-foreground">{error}</div>}
+      {error && !agenda && <div className="rounded-[22px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] px-6 py-12 text-center text-sm text-muted-foreground">{error}</div>}
       {!agenda && !error && (
         <div className="flex flex-col gap-4" aria-busy>
-          <div className="h-32 animate-pulse rounded-xl bg-muted" />
-          <div className="h-48 animate-pulse rounded-xl bg-muted" />
+          <div className="et-shimmer h-32 rounded-[22px]" />
+          <div className="et-shimmer h-48 rounded-[22px]" />
         </div>
       )}
       {agenda && !groups.length && (
@@ -147,7 +147,7 @@ function Row({ item, day, onClick }: { item: AgendaItem; day: string; onClick?: 
   return (
     <Tag
       {...(onClick ? { type: "button" as const, onClick } : {})}
-      className={cn("flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left sm:px-5", onClick && "outline-ring transition-colors hover:bg-accent/40 focus-visible:outline-2 focus-visible:-outline-offset-2")}
+      className={cn("flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left sm:px-5", onClick && "outline-ring transition-colors hover:bg-foreground/[0.04] focus-visible:outline-2 focus-visible:-outline-offset-2")}
     >
       <span className="tabular w-24 shrink-0 text-[13px] text-muted-foreground">{day}</span>
       <span className="w-10 shrink-0 text-xs font-semibold text-muted-foreground">{item.kind === "exam" ? t("decks.agenda.kindExam") : t("decks.agenda.kindTask")}</span>

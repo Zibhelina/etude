@@ -991,12 +991,7 @@ function LookEditor({ p }: { p: ProfileView }) {
                   {t("settings.agents.look.upload")}
                 </Button>
                 <div className="flex gap-1">
-                  {p.avatar !== "minimi" && minimi && (
-                    <Button size="sm" variant="ghost" className="h-7 px-2 text-[12.5px]" disabled={busy} onClick={() => void edit({ avatar: "minimi" }, t("settings.common.saved"))}>
-                      {t("settings.agents.look.hisFaces")}
-                    </Button>
-                  )}
-                  {p.avatar && (
+                  {p.avatar && p.avatar !== "minimi" && (
                     <Button size="sm" variant="ghost" className="h-7 gap-1 px-2 text-[12.5px]" disabled={busy} onClick={() => void edit({ avatar: null }, t("settings.common.saved"))}>
                       <ImageMinus className="size-3.5" />
                       {t("settings.agents.look.letter")}
@@ -1010,9 +1005,7 @@ function LookEditor({ p }: { p: ProfileView }) {
           <Field label={t("settings.agents.look.bodyLabel")} hint={p.body ? t("settings.agents.look.bodyHintSet") : t("settings.agents.look.bodyHintNone")}>
             <div className="flex items-end gap-3">
               <div className="agent-body-well grid h-[124px] w-[84px] place-items-end overflow-hidden rounded-xl" data-agent-body-preview>
-                {p.body === "minimi" ? (
-                  <img src={holidayArt(minimiLook)} alt="" className="size-full object-contain object-bottom" />
-                ) : p.body ? (
+                {p.body && p.body !== "minimi" ? (
                   <EtudeImg src={mediaUrl(p.body)} alt="" className="size-full object-contain object-bottom" />
                 ) : null}
               </div>
@@ -1021,12 +1014,7 @@ function LookEditor({ p }: { p: ProfileView }) {
                   <Upload className="size-3.5" />
                   PNG
                 </Button>
-                {p.body !== "minimi" && minimi && (
-                  <Button size="sm" variant="ghost" className="h-7 px-2 text-[12.5px]" disabled={busy} onClick={() => void edit({ body: "minimi" }, t("settings.common.saved"))}>
-                    {t("settings.agents.look.hisBody")}
-                  </Button>
-                )}
-                {p.body && (
+                {p.body && p.body !== "minimi" && (
                   <Button size="sm" variant="ghost" className="h-7 gap-1 px-2 text-[12.5px]" disabled={busy} onClick={() => void edit({ body: null }, t("settings.common.saved"))}>
                     <ImageMinus className="size-3.5" />
                     {t("settings.common.none")}

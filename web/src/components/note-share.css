@@ -1,7 +1,7 @@
 /* Sharing in the Notebook: the Share button, the dialog, invites in the sidebar. Theme tokens only (light and dark). */
 
 /* top bar */
-.share-btn { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border-radius: 7px; font: 550 13px/1 var(--font-sans); color: var(--foreground); flex-shrink: 0; transition: background-color 120ms; }
+.share-btn { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 12px; border-radius: 999px; font: 560 13px/1 var(--font-sans); color: var(--foreground); flex-shrink: 0; transition: background-color 140ms; }
 .share-btn:hover { background: color-mix(in oklab, var(--foreground) 8%, transparent); }
 .share-btn:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
 /* The icon is grey like the ⋯ beside it (shared or not); the accent colour looked loud there. */
@@ -17,7 +17,7 @@
 /* invites at the top of the pages */
 .share-invites { display: flex; flex-direction: column; gap: 8px; margin: 2px 6px 10px; }
 .sb-pages .share-invites { margin: 2px 0 8px; }
-.share-invite { display: flex; flex-direction: column; gap: 10px; padding: 11px 12px; border-radius: 10px; background: var(--card); border: 1px solid var(--border); box-shadow: 0 1px 0 var(--border); animation: share-in 0.28s cubic-bezier(0.32, 0.72, 0, 1); }
+.share-invite { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: 18px; background: var(--et-tile-bg); border: 1px solid var(--et-tile-border); box-shadow: none; animation: share-in 0.28s var(--et-spring); }
 @keyframes share-in { from { opacity: 0; transform: translateY(-4px); } }
 @media (prefers-reduced-motion: reduce) { .share-invite { animation: none; } }
 .share-invite.is-waiting { border-style: dashed; box-shadow: none; color: var(--muted-foreground); }
@@ -27,8 +27,8 @@
 .share-invite-icon { flex-shrink: 0; width: 15px; height: 15px; margin-top: 2px; color: var(--primary); }
 .share-invite-role { color: var(--muted-foreground); }
 .share-invite-acts { display: flex; justify-content: flex-end; gap: 6px; }
-.share-accept { height: 30px; padding: 0 12px; border-radius: 8px; font: 600 13px/1 var(--font-sans); }
-.share-quiet { height: 30px; padding: 0 10px; border-radius: 8px; font: 550 13px/1 var(--font-sans); color: var(--muted-foreground); }
+.share-accept { height: 32px; padding: 0 14px; border-radius: 999px; font: 600 13px/1 var(--font-sans); }
+.share-quiet { height: 32px; padding: 0 12px; border-radius: 999px; font: 550 13px/1 var(--font-sans); color: var(--muted-foreground); }
 .share-quiet:hover:not(:disabled) { background: color-mix(in oklab, var(--foreground) 8%, transparent); color: var(--foreground); }
 .share-quiet:focus-visible, .share-accept:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .share-invite button:disabled { opacity: 0.55; }
@@ -41,11 +41,11 @@
 .share-signin { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
 .share-invite-row { display: flex; gap: 8px; align-items: center; }
 .share-invite-ctl { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
-.share-email { flex: 1; min-width: 0; height: 40px; padding: 0 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); color: var(--foreground); font: 400 14px/1 var(--font-sans); outline: none; }
+.share-email { flex: 1; min-width: 0; height: 40px; padding: 0 14px; border: 1px solid var(--et-tile-border); border-radius: 14px; background: var(--et-input-bg); color: var(--foreground); font: 400 14px/1 var(--font-sans); outline: none; }
 .share-email::placeholder { color: color-mix(in oklab, var(--muted-foreground) 80%, transparent); }
 .share-email.is-bad, .share-email.is-bad:focus { border-color: var(--danger); box-shadow: 0 0 0 3px color-mix(in oklab, var(--danger) 16%, transparent); }
 .share-email:focus:not(.is-bad) { border-color: color-mix(in oklab, var(--primary) 65%, var(--border)); box-shadow: 0 0 0 3px color-mix(in oklab, var(--primary) 18%, transparent); }
-.share-primary { display: inline-flex; align-items: center; justify-content: center; height: 40px; padding: 0 16px; border-radius: 10px; font: 600 14px/1 var(--font-sans); white-space: nowrap; }
+.share-primary { display: inline-flex; align-items: center; justify-content: center; height: 40px; padding: 0 18px; border-radius: 999px; font: 600 14px/1 var(--font-sans); white-space: nowrap; }
 .share-primary:disabled { opacity: 0.5; }
 .share-role { display: inline-flex; align-items: center; gap: 3px; height: 32px; padding: 0 6px 0 9px; border-radius: 8px; font: 500 13px/1 var(--font-sans); color: var(--muted-foreground); white-space: nowrap; }
 .share-invite-ctl .share-role { height: 40px; }
@@ -73,7 +73,7 @@
 .share-link-danger:hover { background: color-mix(in oklab, var(--danger) 10%, transparent); }
 .share-confirm { display: flex; flex: 1; flex-direction: column; gap: 10px; }
 .share-confirm p { margin: 0; font-size: 13px; line-height: 1.45; color: var(--foreground); }
-.share-danger { height: 30px; padding: 0 12px; border-radius: 8px; font: 600 13px/1 var(--font-sans); background: var(--danger); color: white; }
+.share-danger { height: 32px; padding: 0 14px; border-radius: 999px; font: 600 13px/1 var(--font-sans); background: var(--danger); color: white; }
 .share-danger:disabled { opacity: 0.55; }
 .share-danger:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 

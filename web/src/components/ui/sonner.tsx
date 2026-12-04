@@ -10,7 +10,6 @@ import { Toaster as Sonner, type ToasterProps } from "sonner"
 const Toaster = ({ ...props }: ToasterProps) => {
   return (
     <Sonner
-      theme="dark"
       className="toaster group"
       icons={{
         success: <CircleCheckIcon className="size-4" />,
@@ -19,12 +18,21 @@ const Toaster = ({ ...props }: ToasterProps) => {
         error: <OctagonXIcon className="size-4" />,
         loading: <Loader2Icon className="size-4 animate-spin" />,
       }}
+      toastOptions={{
+        classNames: {
+          toast: "backdrop-blur-[18px] [box-shadow:var(--et-glass-shadow)]",
+          title: "!text-foreground font-medium",
+          description: "!text-muted-foreground",
+          actionButton: "!rounded-full !bg-primary !text-primary-foreground !font-semibold",
+          cancelButton: "!rounded-full !bg-muted !text-foreground",
+        },
+      }}
       style={
         {
-          "--normal-bg": "var(--popover)",
-          "--normal-text": "var(--popover-foreground)",
-          "--normal-border": "var(--border)",
-          "--border-radius": "var(--radius)",
+          "--normal-bg": "var(--et-glass-bg-strong)",
+          "--normal-text": "var(--foreground)",
+          "--normal-border": "var(--et-glass-border)",
+          "--border-radius": "20px",
         } as React.CSSProperties
       }
       {...props}

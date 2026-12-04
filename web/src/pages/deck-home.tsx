@@ -345,7 +345,7 @@ export function DeckHomePage({ name }: { name: string }) {
                         key={sub.name}
                         type="button"
                         onClick={() => openSubdeck(sub)}
-                        className="group flex items-center gap-3 rounded-xl border border-border bg-card p-3.5 text-left transition-colors hover:bg-accent/60"
+                        className="group flex items-center gap-3 rounded-[20px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] p-4 text-left transition-colors hover:bg-[var(--et-tile-elevated)]"
                       >
                         {sub.icon ? <DeckIcon icon={sub.icon} size={28} /> : <Folder className="size-5 shrink-0 text-muted-foreground" />}
                         <div className="min-w-0 flex-1">
@@ -392,7 +392,7 @@ export function DeckHomePage({ name }: { name: string }) {
                   )}
                 </div>
 
-                <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+                <div className="divide-y divide-[var(--et-hairline)] overflow-hidden rounded-[22px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)]">
                   {filteredCards.map((c) => {
                     const badge = progressBadge(c);
                     return (
@@ -412,7 +412,7 @@ export function DeckHomePage({ name }: { name: string }) {
                             </div>
                           )}
                         </div>
-                        {badge && <span className="shrink-0 rounded-md bg-muted px-2 py-0.5 text-[12px] font-medium tabular-nums">{badge}</span>}
+                        {badge && <span className="shrink-0 rounded-full bg-muted px-2.5 py-0.5 text-[12px] font-medium tabular-nums">{badge}</span>}
                         <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
                       </button>
                     );

@@ -46,7 +46,7 @@ function rich(template: string, node: React.ReactNode) {
 /** The pill button with the pressed edge, used for the main actions here. */
 export function PrimaryButton({ className, children, ...p }: React.ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
-    <button {...p} className={cn("lib-primary inline-flex h-12 items-center justify-center gap-2.5 rounded-xl px-6 text-[16px] font-semibold transition-[transform,box-shadow,filter] select-none disabled:opacity-50", className)}>
+    <button {...p} className={cn("lib-primary inline-flex h-12 items-center justify-center gap-2.5 rounded-full px-6 text-[15.5px] font-semibold transition-[transform,filter] select-none disabled:opacity-50", className)}>
       {children}
     </button>
   );
@@ -69,7 +69,7 @@ function SessionRingsCard({ decks, stats }: { decks: DeckNode[]; stats: Stats | 
   const total = done + due;
   const pct = total ? Math.round((done / total) * 100) : 0;
   return (
-    <section aria-label={i18n("decks.session.todayAria")} className="lib-panel relative rounded-2xl p-6 sm:p-8">
+    <section aria-label={i18n("decks.session.todayAria")} className="lib-panel relative rounded-[24px] p-6 sm:p-8">
       <HolidayTrim />
       <div className="mx-auto w-full max-w-[24rem]">
         <div className="score-kicker font-semibold">{i18n("decks.session.todayTitle")}</div>
@@ -106,43 +106,46 @@ function SessionRingsCard({ decks, stats }: { decks: DeckNode[]; stats: Stats | 
 }
 
 /** Today's work as three rings, the Library's deck-ring language at full size: each ring is that kind's share of what's left. */
-function SessionRings({ n, l, r, className }: { n: number; l: number; r: number; className?: string }) {
+function SessionRings({ n, l, r, className, stroke = 3.4, center }: { n: number; l: number; r: number; className?: string; stroke?: number; center?: React.ReactNode }) {
   const total = Math.max(1, n + l + r);
   const rings = [
     { v: n, color: "var(--new)", rad: 21 },
-    { v: l, color: "var(--learn)", rad: 16.6 },
-    { v: r, color: "var(--review)", rad: 12.2 },
+    { v: l, color: "var(--learn)", rad: 16.4 },
+    { v: r, color: "var(--review)", rad: 11.8 },
   ];
   return (
-    <svg viewBox="0 0 46 46" className={cn("aspect-square h-auto shrink-0", className)} aria-hidden>
-      {rings.map(({ v, color, rad }) => {
-        const circ = 2 * Math.PI * rad;
-        return (
-          <g key={rad}>
-            <circle cx="23" cy="23" r={rad} fill="none" stroke={color} strokeOpacity={0.18} strokeWidth="3.4" />
-            {v > 0 && <circle className="lib-ring-arc" cx="23" cy="23" r={rad} fill="none" stroke={color} strokeWidth="3.4" strokeLinecap="round" strokeDasharray={`${Math.max(v / total, 0.04) * circ} ${circ}`} transform="rotate(-90 23 23)" style={{ "--lib-ring-c": `${Math.max(v / total, 0.04) * circ}` } as React.CSSProperties} />}
-          </g>
-        );
-      })}
-    </svg>
+    <div className={cn("relative grid shrink-0 place-items-center", className)}>
+      <svg viewBox="0 0 46 46" className="size-full" aria-hidden>
+        {rings.map(({ v, color, rad }) => {
+          const circ = 2 * Math.PI * rad;
+          return (
+            <g key={rad}>
+              <circle cx="23" cy="23" r={rad} fill="none" stroke={color} strokeOpacity={0.16} strokeWidth={stroke} />
+              {v > 0 && <circle className="lib-ring-arc" cx="23" cy="23" r={rad} fill="none" stroke={color} strokeWidth={stroke} strokeLinecap="round" strokeDasharray={`${Math.max(v / total, 0.04) * circ} ${circ}`} transform="rotate(-90 23 23)" style={{ "--lib-ring-c": `${Math.max(v / total, 0.04) * circ}` } as React.CSSProperties} />}
+            </g>
+          );
+        })}
+      </svg>
+      {center && <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">{center}</div>}
+    </div>
   );
 }
 
-/** Desktop and tablet: the total, its kinds, Start, and the decks it comes from as bars. */
+/** Desktop and tablet: the total, its kinds, Start, and concentric activity rings beside a clean deck queue. */
 function SessionBars({ decks, stats }: { decks: DeckNode[]; stats: Stats | null }) {
-  const { t: i18n, fmtNumber: fn } = useI18n();
+  const { t: i18n, fmtNumber: fn, fmtPercent } = useI18n();
   const names = new Set(decks.map((d) => d.name));
   const top = decks.filter((d) => !names.has(d.name.split("::").slice(0, -1).join("::")));
   const study = top.filter((d) => d.mode !== "watch");
   const t = study.reduce((a, d) => ({ n: a.n + d.new, l: a.l + d.learning, r: a.r + d.review, done: a.done + d.doneToday }), { n: 0, l: 0, r: 0, done: 0 });
   const due = t.n + t.l + t.r;
   const from = study.filter((d) => work(d) > 0).sort((a, b) => work(b) - work(a));
-  const shown = from.slice(0, 5);
+  const shown = from.slice(0, 4);
   const rest = from.slice(shown.length);
-  const max = Math.max(1, ...shown.map(work));
   const done = stats?.today.reviews ?? t.done;
+  const total = done + due;
   return (
-    <section aria-label={i18n("decks.session.todayAria")} className={cn("lib-panel relative rounded-2xl p-6 sm:p-8", "@3xl:grid @3xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] @3xl:gap-10")}>
+    <section aria-label={i18n("decks.session.todayAria")} className={cn("lib-panel relative rounded-[24px] p-6 sm:p-8", "@3xl:grid @3xl:grid-cols-[minmax(0,1fr)_auto] @3xl:items-center @3xl:gap-10")}>
       <HolidayTrim />
       <div className="min-w-0 @min-[36rem]:grid @min-[36rem]:grid-cols-[minmax(0,1fr)_minmax(13rem,16rem)] @min-[36rem]:items-center @min-[36rem]:gap-x-8 @3xl:block">
         <div className="min-w-0">
@@ -158,55 +161,59 @@ function SessionBars({ decks, stats }: { decks: DeckNode[]; stats: Stats | null 
           </div>
         </div>
         <div className="mt-7 min-w-0 @min-[36rem]:mt-0 @3xl:mt-7">
-          <PrimaryButton className="w-full" onClick={() => navigate("/study")} aria-label={i18n("decks.session.startAria")}>
-            <Play className="size-4 fill-current" />{i18n("decks.session.start")}
+          <PrimaryButton className="w-full @3xl:max-w-[18rem]" onClick={() => navigate("/study")} aria-label={done > 0 ? i18n("decks.session.continueAria") : i18n("decks.session.startAria")}>
+            <Play className="size-4 fill-current" />{done > 0 ? i18n("decks.session.continue") : i18n("decks.session.start")}
           </PrimaryButton>
           {done > 0 && <p className="mt-3 text-[13.5px] text-muted-foreground @min-[36rem]:text-center @3xl:text-left">{i18n("decks.session.cardsDoneToday", { count: done, n: fn(done) })}</p>}
         </div>
       </div>
-      {shown.length > 0 && (
-        <ul className="mt-6 grid min-w-0 grid-cols-[1.5rem_fit-content(11rem)_minmax(0,1fr)_2.25rem] gap-x-3 self-center @min-[36rem]:mt-7 @min-[36rem]:grid-cols-[1.5rem_fit-content(14rem)_minmax(0,1fr)_2.5rem] @3xl:mt-0 @3xl:grid-cols-[1.5rem_fit-content(10rem)_minmax(0,1fr)_2.5rem]" aria-label={i18n("decks.session.sourcesAria")}>
-          {shown.map((d) => (
-            <li key={d.id} className="col-span-4 grid grid-cols-subgrid">
-              <button onClick={() => navigate(`/study?deck=${encodeURIComponent(d.name)}`)} className={cn(ROW, "group w-full rounded-lg text-left")}>
-                <span className="flex w-6 justify-center">{hasPicture(d.icon) ? <DeckIcon icon={d.icon} size={24} /> : <span className="size-1.5 rounded-full bg-muted-foreground/40" />}</span>
-                <span className="truncate group-hover:underline">{leafOf(d.name)}</span>
-                <Bar d={d} max={max} />
-                <span className="text-right text-muted-foreground tabular">{fn(work(d))}</span>
-              </button>
-            </li>
-          ))}
-          {rest.length > 0 && (
-            <li className={cn(ROW, "text-muted-foreground")}>
-              <span className="w-6" />
-              <span className="truncate">{i18n("decks.session.andMoreDecks", { count: rest.length, n: fn(rest.length) })}</span>
-              <span />
-              <span className="text-right tabular">{fn(rest.reduce((a, d) => a + work(d), 0))}</span>
-            </li>
-          )}
-        </ul>
-      )}
+
+      <div className="mt-6 flex items-center gap-7 @3xl:mt-0">
+        <SessionRings
+          n={t.n}
+          l={t.l}
+          r={t.r}
+          stroke={3.2}
+          className="size-[136px] sm:size-[148px]"
+          center={
+            done > 0 && total > 0 ? (
+              <>
+                <span className="tabular text-[19px] leading-none font-semibold tracking-[-0.02em] text-foreground">
+                  {fmtPercent(done / total, { maximumFractionDigits: 0 })}
+                </span>
+                <span className="mt-1 text-[10px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">
+                  {fn(done)}/{fn(total)}
+                </span>
+              </>
+            ) : undefined
+          }
+        />
+        {shown.length > 0 && (
+          <ul className="flex min-w-[11rem] flex-1 flex-col gap-0.5 @3xl:min-w-[13.5rem]" aria-label={i18n("decks.session.sourcesAria")}>
+            {shown.map((d) => (
+              <li key={d.id}>
+                <button
+                  onClick={() => navigate(`/study?deck=${encodeURIComponent(d.name)}`)}
+                  className="group flex h-8 w-full items-center gap-2.5 rounded-[10px] px-2 text-left text-[14px] transition-colors hover:bg-foreground/[0.05]"
+                >
+                  <span className="flex size-5 shrink-0 items-center justify-center">
+                    {hasPicture(d.icon) ? <DeckIcon icon={d.icon} size={20} /> : <span className="size-1.5 rounded-full bg-muted-foreground/45" />}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate font-medium text-foreground/90 group-hover:text-foreground">{leafOf(d.name)}</span>
+                  <span className="shrink-0 text-[13.5px] font-medium text-muted-foreground tabular">{fn(work(d))}</span>
+                </button>
+              </li>
+            ))}
+            {rest.length > 0 && (
+              <li className="flex h-7 items-center justify-between px-2 pl-[2.375rem] text-[13px] text-muted-foreground/80">
+                <span className="truncate">{i18n("decks.session.andMoreDecks", { count: rest.length, n: fn(rest.length) })}</span>
+                <span className="shrink-0 tabular">{fn(rest.reduce((a, d) => a + work(d), 0))}</span>
+              </li>
+            )}
+          </ul>
+        )}
+      </div>
     </section>
-  );
-}
-
-/**
- * One row of the "where from" list. Rows share the list's columns (subgrid), so the name column is as wide
- * as the longest name (capped), every bar starts right after it at the same x and takes the rest.
- */
-const ROW = "col-span-4 grid h-[2.15rem] grid-cols-subgrid items-center text-[15px]";
-
-/** One deck's share of the session: new, learning and due as one bar with straight joins. */
-function Bar({ d, max }: { d: DeckNode; max: number }) {
-  const w = work(d);
-  return (
-    <span className="lib-track h-1.5 overflow-hidden rounded-full" aria-hidden>
-      <span className="flex h-full overflow-hidden rounded-full" style={{ width: `${Math.max(6, (w / max) * 100)}%` }}>
-        {d.new > 0 && <span className="h-full bg-new" style={{ flexGrow: d.new }} />}
-        {d.learning > 0 && <span className="h-full bg-learn" style={{ flexGrow: d.learning }} />}
-        {d.review > 0 && <span className="h-full bg-review" style={{ flexGrow: d.review }} />}
-      </span>
-    </span>
   );
 }
 
@@ -301,7 +308,7 @@ export function DonePanel({ decks, stats, phone }: { decks: DeckNode[]; stats: S
         .join(" · ")
     : t("decks.session.nothingDueNow");
   return (
-    <section aria-label={t("decks.common.doneForToday")} className="lib-panel rounded-2xl px-6 py-5 sm:px-7">
+    <section aria-label={t("decks.common.doneForToday")} className="lib-panel rounded-[24px] px-6 py-5 sm:px-7">
       <div className={cn("flex gap-x-6 gap-y-4", phone ? "flex-col" : "flex-wrap items-center")}>
         <div className="flex min-w-0 flex-1 items-center gap-4">
           {streak > 0 && (
@@ -324,7 +331,7 @@ export function DonePanel({ decks, stats, phone }: { decks: DeckNode[]; stats: S
             <Sprout className="size-4" />{t("decks.session.learnNewCards")}
           </PrimaryButton>
         )}
-        <button onClick={() => navigate("/study?ahead=1")} className={cn("lib-dotted inline-flex h-11 items-center justify-center gap-2 rounded-xl px-5 text-[15px] font-semibold", phone && "w-full")}>
+        <button onClick={() => navigate("/study?ahead=1")} className={cn("lib-dotted inline-flex h-11 items-center justify-center gap-2 rounded-full px-5 text-[15px] font-semibold", phone && "w-full")}>
           <FastForward className="size-4" />{t("decks.common.practiceAhead")}
         </button>
         {tomorrow != null && (

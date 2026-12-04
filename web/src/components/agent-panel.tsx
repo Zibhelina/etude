@@ -1,9 +1,9 @@
 // "Ask Etude": the assistant's launcher and side panel. The panel pushes the page on desktop and is a full-screen sheet on phones.
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ControlPicker, ContextRing, PermissionPicker, PILL, type SessionFacts } from "@/components/agent-controls";
 import { localizedModelControl } from "@/lib/agent-control-labels";
-import { ArrowUp, ChevronLeft, ChevronsRight, CornerUpRight, Loader2, Menu, Plus, Square, X } from "lucide-react";
+import { ArrowUp, ChevronDown, ChevronLeft, ChevronsRight, CornerUpRight, Loader2, Plus, Square, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -25,6 +25,8 @@ import { currentView, look } from "@/lib/screen";
 import { asksAiConsent, consentProvider, useAiConsent } from "@/components/ai-consent";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { ChatSidebar } from "@/components/chat-sidebar";
+import { SidebarIcon } from "@/components/sidebar-icon";
+import { SHOW_CHATS_EVENT } from "@/lib/sidebar-slot";
 import { announceChat, CHAT_CHANGED_EVENT, CHAT_REQUEST_EVENT, takeChatRequest, type ChatChange, dock, dockNode, notebookSide, panelSide, registerPanel, useDock, type DockedChat } from "@/lib/agent-dock";
 import { t, useI18n } from "@/lib/i18n";
 import {
@@ -167,12 +169,12 @@ export function AgentLauncher({ onOpen, profile }: { onOpen(): void; profile?: P
         onContextMenu={hide}
         aria-label={t("agent.launcher.askWithShortcutAria", { name: targetName, shortcut: AGENT_SHORTCUT })}
         data-agent-launcher
-        className="group flex h-[52px] items-center rounded-full bg-card shadow-[0_1px_2px_rgb(0_0_0/0.08),0_8px_22px_rgb(0_0_0/0.10)] ring-1 ring-border transition-shadow duration-150 outline-ring hover:shadow-[0_1px_2px_rgb(0_0_0/0.08),0_14px_34px_rgb(0_0_0/0.14)] focus-visible:outline-2 dark:shadow-[0_10px_28px_rgb(0_0_0/0.6)]"
+        className="et-glass-pill group flex h-[52px] items-center rounded-full transition-[transform,filter] duration-150 outline-ring hover:brightness-105 active:scale-[0.97] focus-visible:outline-2"
       >
-        <span className="grid size-[52px] shrink-0 place-items-center">{other ? <AgentAvatar profile={other} size={40} /> : <Logo className="size-[28px]" />}</span>
+        <span className="grid size-[52px] shrink-0 place-items-center">{other ? <AgentAvatar profile={other} size={40} /> : <Logo className="size-[30px]" />}</span>
         <span className="max-w-0 overflow-hidden text-[14.5px] font-semibold whitespace-nowrap text-foreground transition-[max-width,padding] duration-250 ease-[cubic-bezier(0.3,0.7,0.2,1)] group-hover:max-w-[180px] group-hover:pr-5 group-focus-visible:max-w-[180px] group-focus-visible:pr-5 motion-reduce:transition-none">
           {t("agent.askName", { name: targetName })}
-          <kbd className="ml-2 rounded-[5px] bg-muted px-1.5 py-0.5 text-muted-foreground">{AGENT_SHORTCUT}</kbd>
+          <kbd className="ml-2 rounded-full bg-muted/80 px-2 py-0.5 text-[12px] text-muted-foreground">{AGENT_SHORTCUT}</kbd>
         </span>
       </button>
     </div>
@@ -202,7 +204,7 @@ function RoundButton({ label, tip, onClick, disabled, children }: { label: strin
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <button type="button" aria-label={label} disabled={disabled} onClick={onClick} className="flex size-8 shrink-0 items-center justify-center text-muted-foreground transition-colors outline-ring hover:text-foreground focus-visible:outline-2 disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-[17px]">
+        <button type="button" aria-label={label} disabled={disabled} onClick={onClick} className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors outline-ring hover:bg-accent/70 hover:text-foreground focus-visible:outline-2 disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-[17px]">
           {children}
         </button>
       </TooltipTrigger>
@@ -213,6 +215,17 @@ function RoundButton({ label, tip, onClick, disabled, children }: { label: strin
 
 /** One Ask Etude conversation: history, model, composer, attachments and the live turn. The side panel and Minimi's mini chat share it. */
 /** Where a chat remembers which conversation it has open: one place for the mini chat, one per tab in the panel. */
+const EMPTY_CONTROLS: ChatControls["controls"] = [];
+
+function sameBgTasks(a: BackgroundTask[], b: BackgroundTask[]): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i].id !== b[i].id || a[i].title !== b[i].title || a[i].startedAt !== b[i].startedAt || a[i].kind !== b[i].kind) return false;
+  }
+  return true;
+}
+
 export interface ConvStore {
   get(): string | null;
   set(id: string | null): void;
@@ -248,6 +261,10 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
   const profile = profileFrom(profiles, conv ? conv.profile : nextProfile);
   const profileRef = useRef(profile.id);
   profileRef.current = profile.id;
+  const profileBrainKindRef = useRef(profile.brain.kind);
+  profileBrainKindRef.current = profile.brain.kind;
+  const onChangedRef = useRef(onChanged);
+  onChangedRef.current = onChanged;
   const convRef = useRef(conv);
   convRef.current = conv;
   const [text, setText] = useState("");
@@ -387,7 +404,9 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
           await agentApi.watchTasks(
             convId,
             (next) => {
-              if (!ctl.signal.aborted) setBgState({ convId, tasks: next });
+              if (!ctl.signal.aborted) {
+                setBgState((prev) => (prev.convId === convId && sameBgTasks(prev.tasks, next) ? prev : { convId, tasks: next }));
+              }
             },
             ctl.signal,
           );
@@ -454,7 +473,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
   useLayoutEffect(() => {
     const el = scroller.current;
     if (el && stick.current) el.scrollTop = el.scrollHeight;
-  });
+  }, [conv?.id, conv?.messages, live, atts.length]);
 
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
@@ -478,7 +497,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
   };
 
   /** Talk to someone else: a new chat with that profile. The old one stays in the history. */
-  const pickProfile = (id: string) => {
+  const pickProfile = useCallback((id: string) => {
     openSeq.current++;
     setNextProfile(id);
     leaveReply(null);
@@ -489,26 +508,27 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
     setBgState({ convId: "", tasks: [] });
     kept.current.set(null);
     requestAnimationFrame(() => input.current?.focus());
-  };
+  }, []);
 
   /** Picks a value in one of the chat's pickers. Before the chat exists (and for a model's effort) it waits for the next message. */
-  const pickControl = async (id: string, value: string, confirmed = false) => {
+  const pickControl = useCallback(async (id: string, value: string, confirmed = false) => {
+    const curConv = convRef.current;
     // Another harness before the chat's first message: its own pickers (model, effort) replace the last one's.
-    if (id === "harness" && !conv) {
+    if (id === "harness" && !curConv) {
       const seq = ++controlsSeq.current;
       setPicks({ harness: value });
       try {
-        const c = await agentApi.controls(null, profile.id, true, value);
+        const c = await agentApi.controls(null, profileRef.current, true, value);
         if (seq === controlsSeq.current) setOffered(c);
       } catch (e) {
         toast.error((e as Error).message);
       }
       return;
     }
-    if (!conv || profile.brain.kind !== "external") return setPicks((p) => ({ ...p, [id]: value }));
+    if (!curConv || profileBrainKindRef.current !== "external") return setPicks((p) => ({ ...p, [id]: value }));
     const seq = ++controlsSeq.current;
     try {
-      const c = await agentApi.setControl(conv.id, id, value, confirmed);
+      const c = await agentApi.setControl(curConv.id, id, value, confirmed);
       if (seq === controlsSeq.current) setOffered(c);
     } catch (e) {
       // The agent asks before a costly switch (a large context re-read at the new model's price): its words, and a yes.
@@ -518,28 +538,29 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
       }
       toast.error((e as Error).message);
     }
-  };
+  }, []);
   /** Asks again what can be picked: the providers' model lists, and an agent's choices (it restarts to read them). */
-  const reloadModels = async () => setModels(await agentApi.models(true));
-  const reloadControls = async () => {
+  const reloadModels = useCallback(async () => setModels(await agentApi.models(true)), []);
+  const reloadControls = useCallback(async () => {
     const seq = ++controlsSeq.current;
-    const c = await agentApi.refreshControls(conv?.id ?? null, profile.id);
+    const c = await agentApi.refreshControls(convRef.current?.id ?? null, profileRef.current);
     if (seq !== controlsSeq.current) return;
     setOffered(c);
     if (c.usage) setUsage(c.usage);
-  };
+  }, []);
   const controls = useMemo(() => (offered?.controls ?? []).map((c) => (picks[c.id] && c.options.some((o) => o.value === picks[c.id]) ? { ...c, currentValue: picks[c.id] } : c)), [offered, picks]);
 
-  const pickModel = async (ref: string) => {
+  const pickModel = useCallback(async (ref: string) => {
     setModel(ref);
-    if (conv) {
+    const curConv = convRef.current;
+    if (curConv) {
       try {
-        await agentApi.setModel(conv.id, ref);
+        await agentApi.setModel(curConv.id, ref);
       } catch (e) {
         toast.error((e as Error).message);
       }
     }
-  };
+  }, []);
 
   const addFiles = async (files: File[]) => {
     if (!files.length) return;
@@ -594,7 +615,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
     if (!autoSend.current || !text.trim() || !models || busy) return;
     autoSend.current = false;
     if (models.configured) send();
-  });
+  }, [text, models, busy]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Steer: words typed while the reply is being written go to the model after the step it's on.
   const steerAtts = atts.filter((a): a is Attachment => !("uploading" in a));
@@ -631,16 +652,48 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
    * redraws: it doesn't navigate or refresh the page again.
    */
   const turnEvents = (state: Live, resumed = false) => {
-    const bump = () => mounted.current && !state.detached && setLive({ ...state, items: [...state.items] });
+    let rafId = 0;
+    let hiddenTimer: ReturnType<typeof setTimeout> | null = null;
+    const cancelBump = () => {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      if (hiddenTimer) {
+        clearTimeout(hiddenTimer);
+        hiddenTimer = null;
+      }
+    };
+    const flushBump = () => {
+      cancelBump();
+      if (mounted.current && !state.detached) setLive({ ...state, items: [...state.items] });
+    };
+    // Coalesce high-frequency streamed text/thought deltas to one commit per display frame.
+    const scheduleBump = () => {
+      if (!mounted.current || state.detached || rafId || hiddenTimer) return;
+      if (document.visibilityState === "visible") {
+        rafId = requestAnimationFrame(() => {
+          rafId = 0;
+          if (mounted.current && !state.detached) setLive({ ...state, items: [...state.items] });
+        });
+      } else {
+        hiddenTimer = setTimeout(() => {
+          hiddenTimer = null;
+          if (mounted.current && !state.detached) setLive({ ...state, items: [...state.items] });
+        }, 150);
+      }
+    };
     const mine = (c: Conversation | null) => !!c && !state.detached && (!state.conv || c.id === state.conv);
     // Writes mid-turn refresh the page shortly after, unless the agent navigates first.
     let pendingRefresh: ReturnType<typeof setTimeout> | null = null;
     const cancelRefresh = () => {
+      cancelBump();
       if (pendingRefresh) clearTimeout(pendingRefresh);
       pendingRefresh = null;
     };
     const onEvent = (e: AgentEvent, replay = false) => {
       if (!mounted.current) return;
+      let coalesce = false;
       switch (e.type) {
         case "start":
           state.turnId = e.turnId;
@@ -653,6 +706,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
           const last = state.items[state.items.length - 1];
           if (last?.type === "text") state.items[state.items.length - 1] = { type: "text", text: last.text + e.delta };
           else state.items.push({ type: "text", text: e.delta });
+          coalesce = true;
           break;
         }
         case "tool_start":
@@ -683,7 +737,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
           state.changed = true;
           if (replay) break;
           refreshTheme();
-          cancelRefresh();
+          if (pendingRefresh) clearTimeout(pendingRefresh);
           pendingRefresh = setTimeout(() => {
             pendingRefresh = null;
             if (mounted.current && !state.detached) void refreshPage(onChanged, false);
@@ -696,6 +750,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
           const last = state.items[state.items.length - 1];
           if (last?.type === "thought") state.items[state.items.length - 1] = { type: "thought", text: last.text + e.delta, ms: e.ms };
           else state.items.push({ type: "thought", text: e.delta, ms: e.ms });
+          coalesce = true;
           break;
         }
         case "steer":
@@ -711,7 +766,10 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
           setPicks({});
           return;
         case "tasks":
-          if (!state.detached && state.conv) setBgState({ convId: state.conv, tasks: e.tasks });
+          if (!state.detached && state.conv) {
+            const cid = state.conv;
+            setBgState((prev) => (prev.convId === cid && sameBgTasks(prev.tasks, e.tasks) ? prev : { convId: cid, tasks: e.tasks }));
+          }
           return;
         case "look":
           // The model asked to see the screen: answer from this window, not part of the chat.
@@ -736,7 +794,8 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
           loadList();
           return;
       }
-      bump();
+      if (coalesce) scheduleBump();
+      else flushBump();
     };
     return { onEvent, cancelRefresh };
   };
@@ -840,42 +899,46 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
     return null;
   };
 
-  const stop = async () => {
-    if (live?.turnId) await agentApi.stop(live.turnId).catch(() => {});
-  };
+  const stop = useCallback(async () => {
+    const turnId = liveRef.current?.turnId;
+    if (turnId) await agentApi.stop(turnId).catch(() => {});
+  }, []);
 
-  const answer = async (item: ToolItem, allow: boolean, optionId?: string) => {
-    if (!live?.turnId) return;
+  const answer = useCallback(async (item: ToolItem, allow: boolean, optionId?: string) => {
+    const turnId = liveRef.current?.turnId;
+    if (!turnId) return;
     try {
-      await agentApi.confirm(live.turnId, item.id, allow, optionId);
+      await agentApi.confirm(turnId, item.id, allow, optionId);
     } catch (e) {
       toast.error((e as Error).message);
     }
-  };
+  }, []);
 
-  const undo = async (m: Message) => {
-    if (!conv) return;
+  const undo = useCallback(async (m: Message) => {
+    const cur = convRef.current;
+    if (!cur) return;
     try {
-      const r = await agentApi.undo(conv.id, m.id);
-      setConv({ ...conv, messages: conv.messages.map((x) => (r.undone.includes(x.id) ? { ...x, undone: true, canUndo: false } : x)) });
+      const r = await agentApi.undo(cur.id, m.id);
+      setConv((c) => (c && c.id === cur.id ? { ...c, messages: c.messages.map((x) => (r.undone.includes(x.id) ? { ...x, undone: true, canUndo: false } : x)) } : c));
       await refreshTheme();
-      await refreshPage(onChanged, true);
+      await refreshPage(onChangedRef.current, true);
       toast.success(t("agent.undo.done"));
     } catch (e) {
       toast.error(t("agent.undo.failed"), { description: (e as Error).message });
     }
-  };
+  }, []);
 
-  const rename = async (title: string) => {
-    if (!conv || !title.trim() || title.trim() === conv.title) return;
+  const rename = useCallback(async (title: string) => {
+    const cur = convRef.current;
+    if (!cur || !title.trim() || title.trim() === cur.title) return;
     try {
-      const c = await agentApi.rename(conv.id, title.trim());
-      setConv({ ...conv, title: c.title, autoTitle: c.autoTitle });
+      const c = await agentApi.rename(cur.id, title.trim());
+      setConv((prev) => (prev && prev.id === c.id ? { ...prev, title: c.title, autoTitle: c.autoTitle } : prev));
       setConvs((cs) => cs.map((x) => (x.id === c.id ? c : x)));
     } catch (e) {
       toast.error(t("agent.rename.failed"), { description: (e as Error).message });
     }
-  };
+  }, []);
 
   /** A chat renamed or pinned somewhere else (the sidebar): this chat and the list catch up. */
   const touchConv = (c: Conversation) => {
@@ -1110,7 +1173,12 @@ export function AgentPanel({ width, setWidth, onClose, onChanged, onProfile }: {
       if (k && (inAskPanel() || !location.pathname.startsWith("/notes"))) {
         e.preventDefault();
         if (k === "new") add();
-        else byHand.current(activeRef.current);
+        else if (k === "close") byHand.current(activeRef.current);
+        else {
+          const list = tabsRef.current;
+          const target = k.pick === 9 ? list[list.length - 1] : list[k.pick - 1];
+          if (target) show(target.key);
+        }
         return;
       }
       if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
@@ -1252,7 +1320,7 @@ function useChatSidebar(): [boolean, (open: boolean) => void] {
 }
 
 /** One tab of the panel: a chat of its own, which keeps working while another tab is in front. */
-function ChatTab({ tab, active, ask, phone, docked = false, onClose, onChanged, onMeta, onConv, onPick, onDeleted, onOpenNew }: {
+const ChatTab = memo(function ChatTab({ tab, active, ask, phone, docked = false, onClose, onChanged, onMeta, onConv, onPick, onDeleted, onOpenNew }: {
   tab: PanelTab;
   active: boolean;
   /** Open among the Notebook's pages instead of in the panel: it's always drawn, its pane decides if it's seen. */
@@ -1273,7 +1341,7 @@ function ChatTab({ tab, active, ask, phone, docked = false, onClose, onChanged, 
   const { t } = useI18n();
   const store = useMemo<ConvStore>(() => ({ get: () => tab.conv, set: (id) => onConv(tab.key, id) }), [tab.key]); // eslint-disable-line react-hooks/exhaustive-deps
   const chat = useAgentChat({ onClose, onChanged, takeAsk: ask ? "mount" : false, store, active, lastWith: false });
-  const { convs, conv, models, profile, profiles, busy, live, scroller, input, fileInput, stick, openConv, addFiles, answer, undo, removeConv, touchConv, pickProfile, notConfigured, messages, empty, suggest, loadList } = chat;
+  const { convs, conv, profile, profiles, busy, live, scroller, input, fileInput, stick, openConv, addFiles, answer, undo, removeConv, touchConv, pickProfile, notConfigured, messages, empty, suggest, loadList } = chat;
   const host = useMemo(() => ({ conv: conv?.id ?? "", send: suggest }), [conv?.id, suggest]); // eslint-disable-line react-hooks/exhaustive-deps
   const title = conv?.title || "";
   useEffect(() => onMeta(tab.key, { title, profile: profile.id, busy: busy || chat.bgTasks.length > 0 }), [tab.key, title, profile.id, busy, chat.bgTasks.length]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -1327,8 +1395,28 @@ function ChatTab({ tab, active, ask, phone, docked = false, onClose, onChanged, 
     ro.observe(el);
     return () => ro.disconnect();
   }, [phone]);
-  // A chat in a Notebook tab has its own list too (the app sidebar shows pages).
-  const sideOpen = side && (active || docked);
+  // Docked chats on desktop use the main sidebar's Agents hover/click flyout; only the floating right-side Ask panel keeps its own inline chat sidebar.
+  const useInlineSidebar = !docked || phone;
+  const sideOpen = useInlineSidebar && side && (active || docked);
+  // Keep the sidebar mounted briefly while closing so it slides shut smoothly instead of vanishing on one frame.
+  const [sideMounted, setSideMounted] = useState(sideOpen);
+  const [sideVisible, setSideVisible] = useState(sideOpen);
+  useEffect(() => {
+    if (sideOpen) {
+      setSideMounted(true);
+      let raf2 = 0;
+      const raf1 = requestAnimationFrame(() => {
+        raf2 = requestAnimationFrame(() => setSideVisible(true));
+      });
+      return () => {
+        cancelAnimationFrame(raf1);
+        cancelAnimationFrame(raf2);
+      };
+    }
+    setSideVisible(false);
+    const timer = window.setTimeout(() => setSideMounted(false), 185);
+    return () => window.clearTimeout(timer);
+  }, [sideOpen]);
   useEffect(() => {
     if (sideOpen) loadList();
   }, [sideOpen, conv?.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -1340,6 +1428,10 @@ function ChatTab({ tab, active, ask, phone, docked = false, onClose, onChanged, 
       const a = document.activeElement;
       if (!panel.current || !(a && panel.current.contains(a))) return;
       e.preventDefault();
+      if (docked && !phone) {
+        window.dispatchEvent(new Event(SHOW_CHATS_EVENT));
+        return;
+      }
       setSide(!side);
     };
     window.addEventListener("keydown", h);
@@ -1371,49 +1463,66 @@ function ChatTab({ tab, active, ask, phone, docked = false, onClose, onChanged, 
         addFiles([...e.dataTransfer.files]);
       }}
     >
-      {sideOpen && !roomy && <div className="csb-scrim" aria-hidden onClick={() => setSide(false)} />}
-      {sideOpen && (
-        <ChatSidebar
-          convs={convs}
-          profiles={profiles.profiles}
-          active={conv?.id ?? null}
-          current={profile}
-          overlay={!roomy}
-          onClose={() => setSide(false)}
-          onPick={(id) => void (!onPick(id) && openConv(id))}
-          onNew={() => openConv(null)}
-          onNewWith={pickProfile}
-          onDelete={remove}
-          onRenamed={(c) => {
-            touchConv(c);
-            announceChat({ conv: c });
-          }}
-          onOpenNew={onOpenNew}
-          onSettings={openAgentSettings}
+      {sideMounted && !roomy && (
+        <div
+          className={cn("csb-scrim", sideVisible && "is-open")}
+          aria-hidden
+          onClick={() => setSide(false)}
         />
       )}
+      {sideMounted && (
+        <div className={cn("csb-shell", !roomy && "is-overlay", sideVisible && "is-open")} aria-hidden={!sideVisible || undefined}>
+          <ChatSidebar
+            convs={convs}
+            profiles={profiles.profiles}
+            active={conv?.id ?? null}
+            current={profile}
+            overlay={!roomy}
+            onClose={() => setSide(false)}
+            onPick={(id) => void (!onPick(id) && openConv(id))}
+            onNew={() => openConv(null)}
+            onNewWith={pickProfile}
+            onDelete={remove}
+            onRenamed={(c) => {
+              touchConv(c);
+              announceChat({ conv: c });
+            }}
+            onOpenNew={onOpenNew}
+            onSettings={openAgentSettings}
+          />
+        </div>
+      )}
 
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      {/* The row under the tabs: the chats' sidebar button, at the left. The open sidebar has its own in its head. */}
-      <div className="achat-bar" data-chat-bar>
-        {!(sideOpen && roomy) && (
-          <Tooltip>
+      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+      {useInlineSidebar ? (
+        <div className="achat-bar" data-chat-bar>
+          <Tooltip disabled={sideOpen && roomy}>
             <TooltipTrigger asChild>
               <button
                 type="button"
                 aria-label={t("agent.chats")}
                 aria-pressed={side}
+                aria-hidden={(sideOpen && roomy) || undefined}
+                tabIndex={sideOpen && roomy ? -1 : 0}
                 onClick={() => setSide(!side)}
-                className="csb-icon outline-ring focus-visible:outline-2"
+                className={cn("csb-icon csb-toggle outline-ring focus-visible:outline-2", sideOpen && roomy && "is-hidden")}
                 data-chat-sidebar-toggle
               >
-                <Menu className="size-[17px]" />
+                <SidebarIcon className="size-[19px]" />
               </button>
             </TooltipTrigger>
             <TooltipContent side="bottom">{t("agent.chats")} <span className="opacity-60">Ctrl+Shift+S</span></TooltipContent>
           </Tooltip>
-        )}
-      </div>
+          <div className="min-w-0 flex-1" />
+          {chat.bgTasks.length > 0 && <BackgroundTasksBar tasks={chat.bgTasks} />}
+        </div>
+      ) : (
+        chat.bgTasks.length > 0 && (
+          <div className="achat-bg-float" data-chat-bar>
+            <BackgroundTasksBar tasks={chat.bgTasks} />
+          </div>
+        )
+      )}
       <div className="relative min-h-0 flex-1">
         <div aria-hidden data-agent-fade className={cn("pointer-events-none absolute inset-x-0 top-0 z-10 h-6 bg-gradient-to-b from-[var(--achat-bg)] to-transparent transition-opacity duration-200", scrolled ? "opacity-100" : "opacity-0")} />
         <div
@@ -1428,7 +1537,7 @@ function ChatTab({ tab, active, ask, phone, docked = false, onClose, onChanged, 
         >
           {notConfigured ? (
             <div className="mt-auto flex flex-col items-start gap-3 pb-2">
-              <Logo className="size-11" />
+              <Logo tile className="size-12 rounded-[14px]" />
               <p className="text-[17px] font-semibold tracking-tight">{t("agent.notConfigured.title")}</p>
               <p className="text-[13px] text-muted-foreground">{t("agent.notConfigured.body")}</p>
               <Button size="sm" variant="outline" onClick={openAiSettings}>
@@ -1444,11 +1553,11 @@ function ChatTab({ tab, active, ask, phone, docked = false, onClose, onChanged, 
             <YouContext.Provider value>
                 <div className="mx-auto flex w-full max-w-[608px] flex-col gap-3" data-agent-log>
                   {messages.map((m, i) => (
-                    <MessageView key={m.id} m={m} conv={conv!.id} last={i === messages.length - 1 && !live} groups={models?.groups} onUndo={() => undo(m)} />
+                    <MessageView key={m.id} m={m} conv={conv!.id} last={i === messages.length - 1 && !live} onUndo={undo} />
                   ))}
                   {live && (
                     <>
-                      {live.user && <MessageView m={live.user} conv={conv?.id ?? ""} />}
+                      {live.user && <MessageView m={live.user} conv={conv?.id ?? ""} launch />}
                       <LiveView live={live} onAnswer={answer} />
                     </>
                   )}
@@ -1460,88 +1569,275 @@ function ChatTab({ tab, active, ask, phone, docked = false, onClose, onChanged, 
       </div>
 
       <div data-agent-composer-wrap className="mx-auto w-full max-w-[640px] shrink-0 px-4 pt-1 pb-[max(1rem,env(safe-area-inset-bottom))] phone:px-3.5 phone:pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-        {chat.bgTasks.length > 0 && <BackgroundTasksBar tasks={chat.bgTasks} />}
         <Composer chat={chat} phone={phone} onDelete={conv ? () => remove(conv.id) : undefined} />
       </div>
       </div>
     </div>
     </ProfileContext.Provider>
   );
-}
+});
 
-/** The message box: text on top, then who, model and effort as pills, permissions, the context ring and send. The side panel, a docked chat and Minimi's mini chat share it. */
+/** The message box: morphs smoothly between a passive stadium pill and an active 2-row box with who, model, effort, permissions, context ring and send. The side panel, a docked chat and Minimi's mini chat share it. */
 export function Composer({ chat, phone, compact = false, below = false, onDelete }: { chat: ReturnType<typeof useAgentChat>; phone: boolean; /** Narrow (the mini chat): the pills shrink to their icons when there are several. */ compact?: boolean; /** The options sit in a row under the box (the mini chat), with only the text and Send inside it. */ below?: boolean; onDelete?(): void }) {
   const { t } = useI18n();
   const { conv, models, model, profile, pickProfile, showModel, text, setText, atts, setAtts, busy, input, fileInput, pickModel, addFiles, send, stop, steer, canSteer, rename, notConfigured, messages, canSend, controls, pickControl, usage, reloadModels, reloadControls } = chat;
   const sendText = useReadableOn("--highlight");
   const fun = useFunMode();
+  const composerRef = useRef<HTMLDivElement>(null);
+  const [focused, setFocused] = useState(false);
+  const [pinned, setPinned] = useState(false);
+  const [dragY, setDragY] = useState(0);
+  const pinnedRef = useRef(false);
+  pinnedRef.current = pinned;
+  const textRef = useRef(text);
+  textRef.current = text;
+  const attsLenRef = useRef(atts.length);
+  attsLenRef.current = atts.length;
+  const dragRef = useRef<{ x: number; y: number; active: boolean; dir: "up" | "down" | null; fired: boolean } | null>(null);
+
+  const hasOpenOverlay = useCallback(
+    () =>
+      !!document.querySelector(
+        '[data-radix-popper-content-wrapper], [role="dialog"][data-state="open"], [data-slot="popover-content"][data-state="open"], [data-slot="dropdown-menu-content"][data-state="open"], [data-slot="context-menu-content"][data-state="open"], [data-slot="select-content"][data-state="open"]',
+      ) || !!composerRef.current?.querySelector('[data-state="open"]'),
+    [],
+  );
+
+  const expanded = below || focused || pinned || text.length > 0 || atts.length > 0;
+
+  const foldComposer = useCallback(() => {
+    pinnedRef.current = false;
+    setPinned(false);
+    setFocused(false);
+    if (composerRef.current?.contains(document.activeElement) && document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    } else {
+      input.current?.blur();
+    }
+  }, [input]);
+
+  const handlePrimarySubmit = useCallback(() => {
+    if (canSteer) {
+      if (!below) foldComposer();
+      void steer();
+    } else if (canSend) {
+      if (!below) foldComposer();
+      void send();
+    }
+  }, [below, canSteer, canSend, foldComposer, steer, send]);
+
+  // Collapse back to passive pill when clicking outside the composer while no Radix popover/dialog is open.
+  useEffect(() => {
+    if (below || !expanded) return;
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as Node | null;
+      if (!target) return;
+      if (composerRef.current?.contains(target)) return;
+      if (
+        target instanceof Element &&
+        target.closest(
+          '[data-radix-popper-content-wrapper], [role="dialog"], [data-slot="popover-content"], [data-slot="dropdown-menu-content"], [data-slot="context-menu-content"], [data-slot="select-content"]',
+        )
+      ) {
+        return;
+      }
+      if (hasOpenOverlay()) return;
+      pinnedRef.current = false;
+      setPinned(false);
+      setFocused(false);
+      if (composerRef.current?.contains(document.activeElement) && document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur();
+      }
+    };
+    document.addEventListener("pointerdown", onPointerDown, true);
+    return () => document.removeEventListener("pointerdown", onPointerDown, true);
+  }, [below, expanded, hasOpenOverlay]);
+
+  const handleBlurCapture = () => {
+    requestAnimationFrame(() => {
+      const el = composerRef.current;
+      if (!el) return;
+      const active = document.activeElement;
+      if (active && el.contains(active)) return;
+      if (hasOpenOverlay()) return;
+      const movedOutside = !!active && active !== document.body && active !== document.documentElement;
+      if (pinnedRef.current && !movedOutside) return;
+      if (!textRef.current.trim() && attsLenRef.current === 0) {
+        pinnedRef.current = false;
+        setPinned(false);
+        setFocused(false);
+      }
+    });
+  };
+
+  // Subtle vertical pull-to-expand / pull-to-fold without interfering with textarea selection or button clicks.
+  const onComposerPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    const target = e.target as HTMLElement | null;
+    if (!target) return;
+    if (e.pointerType === "mouse") {
+      if (target.closest("button, a, [role=button]")) return;
+      if (target instanceof HTMLTextAreaElement && (expanded || text.length > 0)) return;
+    }
+    dragRef.current = { x: e.clientX, y: e.clientY, active: false, dir: null, fired: false };
+  };
+
+  const onComposerPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = dragRef.current;
+    if (!d || d.fired) return;
+    const dx = e.clientX - d.x;
+    const dy = e.clientY - d.y;
+    if (!d.active) {
+      if (Math.abs(dy) < 12 || Math.abs(dy) <= Math.abs(dx) * 1.35) return;
+      if (dy < 0 && !expanded) {
+        d.active = true;
+        d.dir = "up";
+        try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
+      } else if (dy > 0 && expanded && !text.trim() && atts.length === 0) {
+        if (input.current && input.current.scrollTop > 2) return;
+        d.active = true;
+        d.dir = "down";
+        try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
+      } else {
+        return;
+      }
+    }
+    if (d.dir === "up") {
+      setDragY(Math.max(-10, dy * 0.25));
+      if (dy <= -22) {
+        d.fired = true;
+        setDragY(0);
+        pinnedRef.current = true;
+        setPinned(true);
+        setFocused(true);
+        input.current?.focus();
+      }
+    } else if (d.dir === "down") {
+      setDragY(Math.min(12, dy * 0.25));
+      if (dy >= 22) {
+        d.fired = true;
+        setDragY(0);
+        foldComposer();
+      }
+    }
+  };
+
+  const onComposerPointerEnd = () => {
+    dragRef.current = null;
+    setDragY(0);
+  };
+
   // What the ring's card says about this chat.
   const facts = useMemo<SessionFacts>(() => {
     const replies = messages.filter((m) => m.role === "assistant").map((m) => m.content as AssistantContent);
     return { title: conv?.title ?? "", started: conv?.created ?? null, workedMs: replies.reduce((a, c) => a + (c.ms || 0), 0), turns: replies.length, tools: replies.reduce((a, c) => a + c.items.filter((i) => i.type === "tool" && !i.lookup).length, 0), served: replies[replies.length - 1]?.model ?? "" };
   }, [messages, conv?.title, conv?.created]);
   const external = profile.brain.kind === "external";
-  const pill = (c: (typeof controls)[number]) => c.category === "harness" || c.category === "model" || c.category === "thought_level";
-  const attach = (
-    <>
-            <input ref={fileInput} type="file" multiple hidden accept={NATIVE_ATTACH} onChange={(e) => (addFiles([...(e.target.files ?? [])]), (e.target.value = ""))} />
+  const pillControls = useMemo(
+    () =>
+      controls
+        .filter((c) => c.category === "harness" || c.category === "model" || c.category === "thought_level")
+        .map((c) => ({ id: c.id, category: c.category, control: localizedModelControl(c, external, t) })),
+    [controls, external, t],
+  );
+  const pillPickers = useMemo(() => {
+    const map = new Map<string, (v: string) => void>();
+    for (const item of pillControls) map.set(item.id, (v: string) => pickControl(item.id, v));
+    return map;
+  }, [pillControls, pickControl]);
+  const extraControls = useMemo(
+    () => (external ? controls.filter((c) => c.category !== "harness" && c.category !== "model" && c.category !== "thought_level") : EMPTY_CONTROLS),
+    [controls, external],
+  );
+  const filePicker = <input ref={fileInput} type="file" multiple hidden accept={NATIVE_ATTACH} onChange={(e) => (addFiles([...(e.target.files ?? [])]), (e.target.value = ""))} />;
+  const actionMode: "steer" | "stop" | "send" = canSteer ? "steer" : busy ? "stop" : "send";
+  const showPrimary = canSteer || busy || canSend;
+  const primaryAria =
+    actionMode === "steer"
+      ? t("agent.composer.steerAria")
+      : actionMode === "stop"
+        ? t("agent.composer.stopAria")
+        : t("agent.composer.sendAria");
+  const primaryDisabled = !showPrimary || (actionMode === "stop" && !!chat.live?.lost);
+
+  const attachButton = (
             <Tooltip>
               <TooltipTrigger asChild>
                 <button
                   type="button"
                   aria-label={t("agent.composer.attachAria")}
+                  tabIndex={0}
                   disabled={!!notConfigured}
-                  onClick={() => fileInput.current?.click()}
-                  className="grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors outline-ring hover:bg-accent hover:text-foreground focus-visible:outline-2 disabled:opacity-40 pointer-coarse:size-9"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    fileInput.current?.click();
+                  }}
+                  className={cn(
+                    "achat-ring grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground outline-ring hover:text-foreground focus-visible:outline-2 disabled:opacity-40 pointer-coarse:size-9",
+                    !below && "achat-float-left",
+                  )}
                 >
                   <Plus className="size-[18px]" strokeWidth={2.2} />
                 </button>
               </TooltipTrigger>
               <TooltipContent>{t("agent.composer.attachTip")}</TooltipContent>
             </Tooltip>
-    </>
   );
   const options = (
     <>
-            <AgentSwitcher current={profile} onPick={pickProfile} disabled={busy} avatar={false} compact={(phone || compact) && controls.filter(pill).length > 1} className={PILL} />
+            <AgentSwitcher current={profile} onPick={pickProfile} disabled={busy} avatar={false} compact={(phone || compact) && pillControls.length > 1} className={PILL} />
             {showModel && <ModelPicker models={models} value={model} onPick={pickModel} className={PILL} onReload={reloadModels} />}
-            {controls.filter(pill).map((c) => (
-              <ControlPicker key={c.id} control={localizedModelControl(c, external, t)} onPick={(v) => pickControl(c.id, v)} disabled={busy} onReload={c.category === "model" ? reloadControls : undefined} />
+            {pillControls.map((item) => (
+              <ControlPicker key={item.id} control={item.control} onPick={pillPickers.get(item.id)!} disabled={busy} onReload={item.category === "model" ? reloadControls : undefined} />
             ))}
             <div className="min-w-0 flex-1" />
             <PermissionPicker external={external ? profile.name : undefined} />
-            <ContextRing usage={usage} facts={facts} extra={external ? controls.filter((c) => !pill(c)) : []} onPick={pickControl} onRename={conv ? rename : undefined} onDelete={onDelete} onSettings={openAiSettings} busy={busy} />
+            <ContextRing usage={usage} facts={facts} extra={extraControls} onPick={pickControl} onRename={conv ? rename : undefined} onDelete={onDelete} onSettings={openAiSettings} busy={busy} />
     </>
   );
+  // One persistent circular primary action button across Send / Stop / Steer and across passive <-> active states,
+  // so it never unmounts or snaps when the composer blooms or when streaming starts/steers.
   const sendButton = (
-    <>
-          {canSteer ? (
-            // Something typed while the reply is being written: Stop becomes Steer.
-            <Tooltip>
+            <Tooltip disabled={!canSteer}>
               <TooltipTrigger asChild>
-                <button type="button" aria-label={t("agent.composer.steerAria")} data-agent-steer-send onClick={steer} style={{ color: sendText }} className="grid size-8 shrink-0 place-items-center rounded-full bg-highlight transition-opacity outline-ring hover:opacity-90 focus-visible:outline-2 pointer-coarse:size-9">
-                  <CornerUpRight className="size-[17px]" strokeWidth={2.2} />
+                <button
+                  type="button"
+                  aria-label={showPrimary ? primaryAria : undefined}
+                  aria-hidden={!showPrimary || undefined}
+                  tabIndex={showPrimary ? 0 : -1}
+                  disabled={primaryDisabled}
+                  data-agent-steer-send={actionMode === "steer" ? "" : undefined}
+                  data-action-mode={actionMode}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (actionMode === "stop") stop();
+                    else handlePrimarySubmit();
+                  }}
+                  style={{ color: sendText }}
+                  className={cn(
+                    "achat-send grid size-8 shrink-0 place-items-center rounded-full bg-highlight outline-ring focus-visible:outline-2 pointer-coarse:size-9",
+                    !below && "achat-float-right",
+                    !showPrimary && (below ? "is-below-hidden pointer-events-none" : "is-hidden pointer-events-none"),
+                    showPrimary && actionMode === "stop" && !!chat.live?.lost && "opacity-35",
+                  )}
+                >
+                  <span className="achat-send-glyphs" aria-hidden="true">
+                    <span className={cn("achat-send-glyph", actionMode === "send" && "is-on")}>
+                      <ArrowUp className="size-[18px]" strokeWidth={2.2} />
+                    </span>
+                    <span className={cn("achat-send-glyph", actionMode === "steer" && "is-on")}>
+                      <CornerUpRight className="size-[17px]" strokeWidth={2.2} />
+                    </span>
+                    <span className={cn("achat-send-glyph", actionMode === "stop" && "is-on")}>
+                      <Square className="size-[13px] fill-current" />
+                    </span>
+                  </span>
                 </button>
               </TooltipTrigger>
               <TooltipContent>{t("agent.composer.steerTip", { name: profile.name })}</TooltipContent>
             </Tooltip>
-          ) : busy ? (
-            <button type="button" aria-label={t("agent.composer.stopAria")} onClick={stop} disabled={!!chat.live?.lost} style={{ color: sendText }} className="grid size-8 shrink-0 place-items-center rounded-full bg-highlight transition-opacity outline-ring hover:opacity-85 focus-visible:outline-2 disabled:opacity-35 pointer-coarse:size-9">
-              <Square className="size-[13px] fill-current" />
-            </button>
-          ) : (
-            <button
-              type="button"
-              aria-label={t("agent.composer.sendAria")}
-              disabled={!canSend}
-              onClick={send}
-              style={canSend ? { color: sendText } : undefined}
-              className={cn("grid size-8 shrink-0 place-items-center rounded-full transition-all outline-ring focus-visible:outline-2 pointer-coarse:size-9", canSend ? "bg-highlight hover:opacity-90" : "pointer-events-none -ml-1 w-0 scale-75 opacity-0")}
-            >
-              <ArrowUp className="size-[18px]" strokeWidth={2.2} />
-            </button>
-          )}
-    </>
   );
   const focusOnBlank = (e: React.MouseEvent) => e.target === e.currentTarget && input.current?.focus();
   if (below)
@@ -1554,6 +1850,7 @@ export function Composer({ chat, phone, compact = false, below = false, onDelete
             if (e.target === e.currentTarget) input.current?.focus();
           }}
         >
+          {filePicker}
           {atts.length > 0 && (
             <div data-agent-atts className="achat-atts">
               {atts.map((a) => (
@@ -1562,7 +1859,7 @@ export function Composer({ chat, phone, compact = false, below = false, onDelete
             </div>
           )}
           <div className="flex items-end gap-0.5 px-1.5 py-1.5" onClick={focusOnBlank}>
-          {attach}
+          {attachButton}
           <textarea
             ref={input}
             value={text}
@@ -1592,14 +1889,28 @@ export function Composer({ chat, phone, compact = false, below = false, onDelete
         <div className="achat-ctl is-below" onClick={focusOnBlank}>{options}</div>
       </div>
     );
+  const labelName = askName(profile, fun);
   return (
         <div
+          ref={composerRef}
           data-agent-composer
-          className="mchat-pill achat-composer"
+          data-composer-state={expanded ? "expanded" : "collapsed"}
+          className={cn("mchat-pill achat-composer", expanded ? "is-expanded" : "is-collapsed", dragY !== 0 && "is-dragging")}
+          style={dragY !== 0 ? { transform: `translate3d(0, ${dragY}px, 0)` } : undefined}
+          onFocusCapture={() => setFocused(true)}
+          onBlurCapture={handleBlurCapture}
+          onPointerDown={onComposerPointerDown}
+          onPointerMove={onComposerPointerMove}
+          onPointerUp={onComposerPointerEnd}
+          onPointerCancel={onComposerPointerEnd}
           onClick={(e) => {
-            if (e.target === e.currentTarget) input.current?.focus();
+            if (e.target === e.currentTarget) {
+              setFocused(true);
+              input.current?.focus();
+            }
           }}
         >
+          {filePicker}
           {atts.length > 0 && (
             <div data-agent-atts className="achat-atts">
               {atts.map((a) => (
@@ -1607,34 +1918,75 @@ export function Composer({ chat, phone, compact = false, below = false, onDelete
               ))}
             </div>
           )}
-          <textarea
-            ref={input}
-            value={text}
-            rows={1}
-            disabled={!!notConfigured}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                e.preventDefault();
-                send();
-              }
-            }}
-            onPaste={(e) => {
-              const files = [...e.clipboardData.files];
-              if (files.length) {
-                e.preventDefault();
-                addFiles(files);
-              }
-            }}
-            placeholder={t("agent.composer.placeholder", { name: askName(profile, fun) })}
-            aria-label={t("agent.composer.messageAria")}
-            className="achat-input block max-h-52 w-full resize-none bg-transparent text-[14.5px] leading-[21px] text-foreground outline-none placeholder:text-muted-foreground/80 [field-sizing:content] phone:text-base"
-          />
-          <div className="achat-ctl" onClick={focusOnBlank}>
-            {attach}
-            {options}
-            {sendButton}
+          <div className="achat-row" onClick={focusOnBlank}>
+            <textarea
+              ref={input}
+              value={text}
+              rows={1}
+              disabled={!!notConfigured}
+              onFocus={() => setFocused(true)}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  handlePrimarySubmit();
+                } else if (e.key === "Escape" && !e.nativeEvent.isComposing && !text.trim() && atts.length === 0 && !hasOpenOverlay()) {
+                  e.preventDefault();
+                  foldComposer();
+                }
+              }}
+              onPaste={(e) => {
+                const files = [...e.clipboardData.files];
+                if (files.length) {
+                  e.preventDefault();
+                  addFiles(files);
+                }
+              }}
+              placeholder={t("agent.composer.placeholder", { name: labelName })}
+              aria-label={t("agent.composer.messageAria")}
+              className={cn(
+                "achat-input block max-h-52 min-w-0 flex-1 w-full resize-none bg-transparent text-[14.5px] leading-[21px] text-foreground outline-none placeholder:text-muted-foreground/80 [field-sizing:content] phone:text-base",
+                expanded ? "is-expanded" : showPrimary ? "is-collapsed-busy" : "is-collapsed",
+              )}
+            />
+            <button
+              type="button"
+              aria-label={!expanded && !showPrimary ? t("agent.switcher.changeAria", { name: labelName }) : undefined}
+              aria-hidden={expanded || showPrimary}
+              tabIndex={expanded || showPrimary ? -1 : 0}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={(e) => {
+                e.stopPropagation();
+                pinnedRef.current = true;
+                setPinned(true);
+                setFocused(true);
+                input.current?.focus();
+              }}
+              className={cn(
+                "achat-inline-btn achat-inline-right achat-passive-who outline-ring focus-visible:outline-2",
+                (expanded || showPrimary) && "is-gone",
+              )}
+            >
+              <span className="truncate">{labelName}</span>
+              <ChevronDown className="size-3 shrink-0 opacity-70" />
+            </button>
           </div>
+          <div
+            className={cn("achat-tray", expanded && "is-open")}
+            aria-hidden={!expanded}
+            onPointerDownCapture={() => {
+              pinnedRef.current = true;
+              setPinned(true);
+            }}
+          >
+            <div className="achat-tray-inner">
+              <div className={cn("achat-ctl", showPrimary && "has-primary")} onClick={focusOnBlank}>
+                {options}
+              </div>
+            </div>
+          </div>
+          {attachButton}
+          {sendButton}
         </div>
   );
 }

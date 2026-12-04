@@ -257,11 +257,11 @@ export function CoursePage({ id }: { id: string }) {
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden bg-background phone:h-dvh" data-course-page={id}>
-      <header className="flex h-11 shrink-0 items-center gap-2 border-b bg-background/95 px-3">
+      <header className="flex h-12 shrink-0 items-center gap-2 border-b border-[var(--et-hairline)] bg-[var(--et-glass-bg)] px-3 backdrop-blur-xl">
         <button
           type="button"
           onClick={() => navigate("/")}
-          className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-[13px] font-medium text-foreground/85 hover:bg-accent hover:text-foreground"
+          className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-foreground/85 transition-colors hover:bg-accent hover:text-foreground"
         >
           <ArrowLeft className="size-4" />
           <span>{t("decks.common.library")}</span>
@@ -283,7 +283,7 @@ export function CoursePage({ id }: { id: string }) {
             <DropdownMenuTrigger asChild>
               <button
                 type="button"
-                className="flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground"
+                className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                 aria-label={t("decks.course.optionsAria")}
               >
                 <MoreHorizontal className="size-4" />

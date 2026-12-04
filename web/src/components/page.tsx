@@ -23,7 +23,7 @@ export function Breadcrumb({ items, className }: { items: Crumb[]; className?: s
       {items.map((c, i) => (
         <span key={i} className="flex min-w-0 items-center">
           {i > 0 && <ChevronRight className="size-3.5 shrink-0 opacity-60" />}
-          <button className="min-h-9 truncate rounded-md px-1.5 transition-colors hover:text-foreground" onClick={c.onClick}>{c.label}</button>
+          <button className="min-h-9 truncate rounded-full px-2 transition-colors hover:text-foreground" onClick={c.onClick}>{c.label}</button>
         </span>
       ))}
     </nav>
@@ -45,7 +45,7 @@ export function PageHeader({ title, description, actions, crumbs, titleAside, cl
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
         <div className="min-w-0 flex-1 basis-40">
           <div className="flex min-w-0 items-start gap-1">
-            <h1 className={cn("min-w-0 text-2xl font-semibold tracking-tight break-words", PHONE_H1)}>{title}</h1>
+            <h1 className={cn("min-w-0 text-[1.9rem] leading-[1.12] font-[660] tracking-[-0.03em] break-words", PHONE_H1)}>{title}</h1>
             {titleAside}
           </div>
           {description && <div className="mt-1 text-sm text-pretty text-muted-foreground">{description}</div>}
@@ -77,7 +77,7 @@ export function Section({ id, title, description, aside, tone, bare, divided, cl
       {(title || aside) && (
         <div className="mb-2.5 flex flex-wrap items-end justify-between gap-x-3 gap-y-1 px-1">
           <div className="min-w-0">
-            {title && <h2 className={cn("text-base font-semibold tracking-tight", tone === "danger" && "text-destructive")}>{title}</h2>}
+            {title && <h2 className={cn("text-[15.5px] font-[640] tracking-[-0.015em]", tone === "danger" && "text-destructive")}>{title}</h2>}
             {description && <div className="mt-0.5 text-[13px] leading-relaxed text-pretty text-muted-foreground">{description}</div>}
           </div>
           {aside && <div className="min-w-0 text-xs text-muted-foreground">{aside}</div>}
@@ -86,7 +86,7 @@ export function Section({ id, title, description, aside, tone, bare, divided, cl
       {bare ? (
         children
       ) : (
-        <div className={cn("rounded-xl border bg-card/40", clip && "overflow-hidden", divided && "divide-y", tone === "danger" && "border-destructive/30", bodyClassName)}>{children}</div>
+        <div className={cn("rounded-[22px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)]", clip && "overflow-hidden", divided && "divide-y divide-[var(--et-hairline)]", tone === "danger" && "border-destructive/30", bodyClassName)}>{children}</div>
       )}
     </section>
   );
@@ -105,7 +105,7 @@ export function Block({ title, description, aside, stackAside, children, classNa
   className?: string;
 }) {
   return (
-    <div className={cn("flex flex-col gap-4 border-b px-4 py-4 last:border-b-0 sm:px-5", className)}>
+    <div className={cn("flex flex-col gap-4 border-b border-[var(--et-hairline)] px-4 py-4 last:border-b-0 sm:px-5", className)}>
       {(title || aside) && (
         <div className={cn("flex gap-x-4 gap-y-3", stackAside ? "flex-col sm:flex-row sm:items-center" : "items-center")}>
           <div className="min-w-0 flex-1">
@@ -123,7 +123,7 @@ export function Block({ title, description, aside, stackAside, children, classNa
 /** A tappable row inside a section card: icon, title, description, trailing chevron. */
 export function LinkRow({ icon: Icon, title, description, onClick }: { icon?: React.ComponentType<{ className?: string }>; title: React.ReactNode; description?: React.ReactNode; onClick(): void }) {
   return (
-    <button onClick={onClick} className="flex min-h-14 w-full items-center gap-3 border-b px-4 py-3 text-left transition-colors last:border-b-0 hover:bg-accent/40 sm:px-5">
+    <button onClick={onClick} className="flex min-h-14 w-full items-center gap-3 border-b border-[var(--et-hairline)] px-4 py-3.5 text-left transition-colors last:border-b-0 hover:bg-foreground/[0.04] sm:px-5">
       {Icon && <Icon className="size-4 shrink-0 text-muted-foreground" />}
       <div className="min-w-0 flex-1">
         <div className="text-sm font-medium">{title}</div>
@@ -148,7 +148,7 @@ export function Field({ label, hint, error, children, className, htmlFor }: { la
 /** Nothing here yet: what it is, why it's empty, and the one action that fixes it. `inset` sits inside a section card. */
 export function EmptyState({ title, children, action, inset, className }: { title?: React.ReactNode; children?: React.ReactNode; action?: React.ReactNode; inset?: boolean; className?: string }) {
   return (
-    <div className={cn("flex flex-col items-center gap-1.5 px-6 text-center", inset ? "py-10" : "rounded-xl border border-dashed py-12", className)}>
+    <div className={cn("flex flex-col items-center gap-1.5 px-6 text-center", inset ? "py-10" : "rounded-[22px] border border-dashed border-[var(--et-tile-border)] bg-[var(--et-tile-bg)]/60 py-12", className)}>
       {title && <p className="text-sm font-medium">{title}</p>}
       {children && <div className="max-w-sm text-[13px] leading-relaxed text-pretty text-muted-foreground">{children}</div>}
       {action && <div className="mt-3 flex flex-wrap justify-center gap-2">{action}</div>}
@@ -173,7 +173,7 @@ export function SaveBar({ visible, message, children, overTabBar = true, safeAre
     <div
       aria-hidden={!visible}
       className={cn(
-        "sticky z-10 flex flex-wrap items-center gap-x-3 gap-y-2 border-t bg-background/95 py-3 backdrop-blur transition-opacity",
+        "sticky z-10 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-[var(--et-hairline)] bg-[var(--et-glass-bg-strong)] py-3 backdrop-blur-xl transition-opacity",
         overTabBar ? "bottom-[var(--tabbar-h)]" : "bottom-0",
         safeArea && "pb-[calc(0.75rem+env(safe-area-inset-bottom))]",
         visible ? "opacity-100" : "pointer-events-none opacity-0",

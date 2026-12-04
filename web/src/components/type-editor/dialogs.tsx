@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Check, Code2, Copy, FileJson, Loader2, Plus, Upload, WandSparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Logo } from "@/components/logo";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -140,7 +141,7 @@ export function NewTypeDialog({
   const starts: { k: Start; icon: React.ReactNode; title: string; sub: string }[] = [
     {
       k: "describe",
-      icon: fun ? <img src={faceSrc(minimiFaceId())} alt="" className="size-full object-cover" /> : <span className="score-serif text-[1.35rem] leading-none">ε</span>,
+      icon: fun ? <img src={faceSrc(minimiFaceId())} alt="" className="size-full object-cover" /> : <Logo className="size-6" />,
       title: t("editor.types.startDescribeTitle"),
       sub: t("editor.types.startDescribeSub", { who }),
     },

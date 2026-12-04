@@ -52,7 +52,7 @@ let prefs: HolidayPrefs = (() => {
 
 /** Nov 15 to Jan 6, in the device's own calendar. */
 export const inSeason = (d = new Date()) => (d.getMonth() === 10 && d.getDate() >= 15) || d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 6);
-export const holidayActive = () => prefs.holiday === "on" || (prefs.holiday === "auto" && inSeason());
+export const holidayActive = () => false;
 export const holidayPrefs = () => prefs;
 
 function apply() {

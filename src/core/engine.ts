@@ -72,7 +72,7 @@ import {
   type ChatGptModel,
   type ChatGptStatus,
 } from "./chatgpt.ts";
-import { ACCENTS, BUILTIN_THEMES, DEFAULT_THEME, isAccent, MAX_CUSTOM_THEMES, ThemeError, builtinTheme, normalizeTheme, type Theme } from "./themes.ts";
+import { ACCENTS, BUILTIN_THEMES, DEFAULT_ACCENT, DEFAULT_THEME, isAccent, MAX_CUSTOM_THEMES, ThemeError, builtinTheme, normalizeTheme, type Theme } from "./themes.ts";
 import type { AssetInfo } from "./assets.ts";
 import { DEFAULT_PRIVACY, type Privacy } from "./telemetry.ts";
 import { muted } from "./sync/log.ts";
@@ -206,7 +206,7 @@ export interface Onboarding {
   level: (typeof ONBOARDING_LEVELS)[number];
 }
 
-export const DEFAULT_SETTINGS: Settings = { ai: DEFAULT_AI, dayStartHour: 4, learnAheadMinutes: 20, theme: DEFAULT_THEME, themes: [], market: { url: "", repo: "" }, typePrefs: {}, onboarding: { done: false, level: "standard" }, privacy: DEFAULT_PRIVACY, fun: true, minimi: "", minimiFace: MINIMI_FACE_DEFAULT, accent: null, avatar: null, banner: null, name: "", vim: false, sounds: true, holiday: "auto", holidayDecor: "few", holidaySnow: false, agentProfiles: [MINIMI_PROFILE], agentProfile: MINIMI_PROFILE_ID, hiddenAuthors: {}, aiConsent: {} };
+export const DEFAULT_SETTINGS: Settings = { ai: DEFAULT_AI, dayStartHour: 4, learnAheadMinutes: 20, theme: DEFAULT_THEME, themes: [], market: { url: "", repo: "" }, typePrefs: {}, onboarding: { done: false, level: "standard" }, privacy: DEFAULT_PRIVACY, fun: true, minimi: "", minimiFace: MINIMI_FACE_DEFAULT, accent: DEFAULT_ACCENT, avatar: null, banner: null, name: "", vim: false, sounds: true, holiday: "off", holidayDecor: "none", holidaySnow: false, agentProfiles: [MINIMI_PROFILE], agentProfile: MINIMI_PROFILE_ID, hiddenAuthors: {}, aiConsent: {} };
 
 const plainRecord = (v: unknown): Record<string, string> => (v && typeof v === "object" && !Array.isArray(v) ? { ...(v as Record<string, string>) } : {});
 

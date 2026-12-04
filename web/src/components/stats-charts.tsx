@@ -80,47 +80,212 @@ export interface BarsProps {
   startLabels?: boolean;
 }
 
+/** Architectural bar path: flat bottom anchored on the baseline, crisp subtle rounding on top corners only. */
+function topRoundedBar(x: number, y: number, w: number, h: number, r: number): string {
+  const rad = Math.max(0, Math.min(r, w / 2, h));
+  const b = y + h;
+  return `M${x},${b} L${x},${y + rad} Q${x},${y} ${x + rad},${y} L${x + w - rad},${y} Q${x + w},${y} ${x + w},${y + rad} L${x + w},${b} Z`;
+}
+
 export function Bars({ values, labels, height, hot, strong, showValues, tip: tipOf, capFirst, mark, label, startLabels }: BarsProps) {
   const [ref, w] = useWidth<HTMLDivElement>();
   const [tip, setTip] = useState<Tip>(null);
+  const [hovered, setHovered] = useState<number | null>(null);
+  const [selected, setSelected] = useState<number | null>(null);
   const W = w || 600, n = values.length;
-  const pb = 22, pt = mark ? 26 : 18, gap = n > 20 ? 3 : n > 12 ? 4 : 6;
-  const bw = (W - gap * (n - 1)) / n;
+
+  useEffect(() => {
+    setSelected(null);
+    setHovered(null);
+    setTip(null);
+  }, [n]);
+
+  const compact = n <= 10;
+  const pb = 24;
+  const pt = mark ? 28 : 24;
+  const gap = n > 60 ? 1.5 : n > 20 ? 3 : n > 12 ? 4.5 : 8;
+  const bw = Math.max(1.5, (W - gap * (n - 1)) / n);
+  const topR = Math.min(compact ? 4.5 : 3, bw / 3);
+  const hasAny = values.some((v) => v > 0);
   // Capping only makes sense when there's something after the first bar to keep readable.
   if (capFirst && !values.slice(1).some((v) => v > 0)) capFirst = false;
   const rest = Math.max(1, ...values.slice(capFirst ? 1 : 0));
-  const mx = capFirst ? Math.max(rest * 1.15, Math.min(values[0], rest * 1.6)) : Math.max(1, ...values);
+  const mx = capFirst ? Math.max(rest * 1.15, Math.min(values[0], rest * 1.5)) : Math.max(1, ...values);
   const cut = capFirst && values[0] > mx;
   const avail = height - pb - pt;
+  const baseY = height - pb;
+  const scaleMax = cut ? rest : mx;
+  const fmtScale = (v: number) => (v >= 1000 ? `${(v / 1000).toFixed(1)}k` : fmtNumber(Math.round(v)));
+  const activeLines = selected !== null && selected < n ? tipOf(selected) : null;
+  const hideTopScale = Boolean(n > 0 && showValues?.(n - 1) && values[n - 1] >= scaleMax * 0.72);
+
   return (
-    <div ref={ref} className="stats-chart relative w-full" onPointerLeave={() => setTip(null)}>
-      {w > 0 && (
-        <svg width={W} height={height} className="block overflow-visible" role="img" aria-label={label}>
-          {values.map((v, i) => {
-            const bh = v ? Math.max(4, (avail * Math.min(v, mx)) / mx) : 2;
-            const x = i * (bw + gap), y = height - pb - bh;
-            const isHot = hot?.(i) ?? false;
-            const textX = startLabels ? x : x + bw / 2;
+    <div
+      ref={ref}
+      className="stats-chart relative w-full select-none"
+      onPointerLeave={() => {
+        setTip(null);
+        setHovered(null);
+      }}
+    >
+      {activeLines && (
+        <button
+          type="button"
+          onClick={() => setSelected(null)}
+          className="mb-2.5 flex w-full items-center justify-between gap-2 rounded-xl border border-[var(--et-tile-border)] bg-foreground/[0.04] px-3 py-1.5 text-left text-[12.5px] transition-colors hover:bg-foreground/[0.07]"
+        >
+          <span className="font-semibold text-foreground">{activeLines[0]}</span>
+          <span className="tabular truncate text-muted-foreground">
+            {activeLines.slice(1).map((line, idx) => (
+              <span key={idx}>
+                {idx > 0 && " · "}
+                {line}
+              </span>
+            ))}
+          </span>
+        </button>
+      )}
+      <div className="relative">
+        {w > 0 && (
+          <svg width={W} height={height} className="block overflow-visible" role="img" aria-label={label}>
+          {/* Clean architectural horizontal guides & anchored baseline */}
+          {[0, 0.5, 1].map((f) => {
+            const gy = Math.round(baseY - avail * f) + 0.5;
             return (
-              <g key={i} onPointerEnter={() => setTip({ x: x + bw / 2, y, lines: tipOf(i) })}>
+              <line
+                key={f}
+                x1={0}
+                x2={W}
+                y1={gy}
+                y2={gy}
+                stroke="var(--foreground)"
+                strokeOpacity={f === 0 ? 0.14 : 0.07}
+                strokeDasharray={f === 0 ? undefined : "2 4"}
+              />
+            );
+          })}
+          {hasAny && scaleMax >= 2 && (
+            <>
+              {!hideTopScale && (
+                <text x={W} y={pt - 5} textAnchor="end" fontSize={10} fill="var(--muted-foreground)" opacity={0.65}>
+                  {fmtScale(scaleMax)}
+                </text>
+              )}
+              <text x={W} y={Math.round(baseY - avail * 0.5) - 4} textAnchor="end" fontSize={10} fill="var(--muted-foreground)" opacity={0.5}>
+                {fmtScale(scaleMax / 2)}
+              </text>
+            </>
+          )}
+
+          {values.map((v, i) => {
+            const x = i * (bw + gap);
+            const isHot = hot?.(i) ?? false;
+            const isSel = selected === i;
+            const isHov = hovered === i;
+            const bh = v > 0 ? Math.max(4, (avail * Math.min(v, mx)) / mx) : 0;
+            const y = baseY - bh;
+            const textX = startLabels ? x : x + bw / 2;
+            const opacity =
+              selected !== null
+                ? isSel || isHov
+                  ? 1
+                  : 0.36
+                : hovered !== null
+                  ? isHov
+                    ? 1
+                    : 0.58
+                  : 1;
+            const fill = isHot
+              ? "var(--highlight)"
+              : isSel || isHov
+                ? "var(--foreground)"
+                : "color-mix(in oklab, var(--foreground) 34%, transparent)";
+
+            return (
+              <g
+                key={i}
+                className="cursor-pointer"
+                style={{ opacity, transition: "opacity 160ms ease" }}
+                onPointerEnter={(e) => {
+                  if (e.pointerType === "touch") return;
+                  setHovered(i);
+                  setTip({ x: x + bw / 2, y: v > 0 ? y : baseY - 2, lines: tipOf(i) });
+                }}
+                onClick={() => setSelected((cur) => (cur === i ? null : i))}
+              >
                 <rect x={x - gap / 2} y={0} width={bw + gap} height={height} fill="transparent" />
-                <rect className="stats-grow" style={{ transformOrigin: `0 ${height - pb}px`, animationDelay: `${i * 14}ms` }} x={x} y={y} width={bw} height={bh} rx={Math.min(4, bw / 3)} fill={!v ? "var(--stats-track)" : isHot ? "var(--highlight)" : "var(--stats-ink-bar)"} />
-                {i === 0 && cut && <path d={`M${x - 1},${y + 16} l${bw + 2},-6 v6 l${-bw - 2},6z`} fill="var(--card)" />}
-                {showValues?.(i) && v > 0 && <text x={x + bw / 2} y={y - 6} textAnchor="middle" className={strong?.(i) ? "lab" : ""}>{v}</text>}
-                {labels[i] && <text x={textX} y={height - 5} textAnchor={startLabels ? "start" : "middle"} className={strong?.(i) ? "lab" : ""}>{labels[i]}</text>}
+                {v > 0 ? (
+                  <path
+                    className="stats-grow"
+                    style={{ transformOrigin: `0 ${baseY}px`, animationDelay: `${Math.min(i, 24) * 14}ms` }}
+                    d={topRoundedBar(x, y, bw, bh, topR)}
+                    fill={fill}
+                  />
+                ) : (
+                  <rect
+                    x={x}
+                    y={baseY - 2}
+                    width={bw}
+                    height={2}
+                    rx={1}
+                    fill="var(--foreground)"
+                    fillOpacity={isSel || isHov ? 0.35 : 0.12}
+                  />
+                )}
+                {(showValues?.(i) || isSel || (i === 0 && cut)) && v > 0 && (
+                  <text
+                    x={x + bw / 2}
+                    y={y - 6}
+                    textAnchor="middle"
+                    fontSize={11}
+                    fontWeight={isHot || isSel ? 700 : 600}
+                    fill={isHot ? "var(--highlight)" : isSel ? "var(--foreground)" : "var(--muted-foreground)"}
+                  >
+                    {v}
+                  </text>
+                )}
+                {labels[i] && (
+                  <text
+                    x={textX}
+                    y={height - 5}
+                    textAnchor={startLabels ? "start" : "middle"}
+                    fontSize={11}
+                    fontWeight={strong?.(i) || isSel ? 600 : 500}
+                    fill={strong?.(i) || isSel ? "var(--foreground)" : "var(--muted-foreground)"}
+                  >
+                    {labels[i]}
+                  </text>
+                )}
               </g>
             );
           })}
+
           {mark && mark.at >= 0 && mark.at <= n && (
             <g pointerEvents="none">
-              <line x1={mark.at * (bw + gap) - gap / 2} x2={mark.at * (bw + gap) - gap / 2} y1={8} y2={height - pb} stroke="var(--foreground)" strokeOpacity={0.55} strokeDasharray="3 3" />
-              <text x={mark.at * (bw + gap) + (mark.at > n * 0.75 ? -8 : 4)} y={14} textAnchor={mark.at > n * 0.75 ? "end" : "start"} className="lab">{mark.label}</text>
+              <line
+                x1={mark.at * (bw + gap) - gap / 2}
+                x2={mark.at * (bw + gap) - gap / 2}
+                y1={8}
+                y2={baseY}
+                stroke="var(--foreground)"
+                strokeOpacity={0.55}
+                strokeDasharray="3 3"
+              />
+              <text
+                x={mark.at * (bw + gap) + (mark.at > n * 0.75 ? -8 : 4)}
+                y={14}
+                textAnchor={mark.at > n * 0.75 ? "end" : "start"}
+                className="lab"
+              >
+                {mark.label}
+              </text>
             </g>
           )}
         </svg>
       )}
-      {!w && <div style={{ height }} />}
-      <ChartTip tip={tip} width={W} />
+        {!w && <div style={{ height }} />}
+        <ChartTip tip={hovered !== null && hovered === selected ? null : tip} width={W} />
+      </div>
     </div>
   );
 }

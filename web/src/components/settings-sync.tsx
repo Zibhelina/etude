@@ -1668,7 +1668,7 @@ function PlanChooser({ st, onActive, onRefresh }: { st: AccountStatus; onActive(
   const priceLabel = (cents: number) => fmtUsd(cents / 100, cents % 100 === 0 ? 0 : 2);
   return (
     <div className="flex flex-col gap-4">
-      <div className="inline-flex self-start rounded-lg border bg-muted/40 p-0.5 text-xs" role="radiogroup" aria-label={t("sync.plan.billingIntervalAria")}>
+      <div className="inline-flex self-start rounded-full border border-[var(--et-tile-border)] bg-[var(--et-tile-elevated)] p-0.5 text-xs" role="radiogroup" aria-label={t("sync.plan.billingIntervalAria")}>
         {(["yearly", "monthly"] as const).map((interval) => (
           <button
             key={interval}
@@ -1678,8 +1678,8 @@ function PlanChooser({ st, onActive, onRefresh }: { st: AccountStatus; onActive(
             data-plan-option={interval}
             onClick={() => setPlan(interval)}
             className={cn(
-              "rounded-md px-3 py-1.5 font-medium transition-colors",
-              plan === interval ? "bg-background text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground",
+              "rounded-full px-3.5 py-1.5 font-medium transition-colors",
+              plan === interval ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
             )}
           >
             {interval === "yearly" ? t("sync.plan.yearlySave") : t("sync.plans.period.monthly")}
@@ -1699,8 +1699,8 @@ function PlanChooser({ st, onActive, onRefresh }: { st: AccountStatus; onActive(
               data-tier-option={item.id}
               onClick={() => setTier(item.id)}
               className={cn(
-                "flex flex-col items-start gap-1 rounded-xl border px-4 py-3 text-left transition-colors",
-                tier === item.id ? "border-highlight bg-highlight/5 ring-1 ring-highlight" : "hover:border-foreground/25",
+                "flex flex-col items-start gap-1 rounded-[20px] border bg-[var(--et-tile-bg)] px-4 py-3.5 text-left transition-colors",
+                tier === item.id ? "border-primary bg-primary/8 ring-1 ring-primary" : "border-[var(--et-tile-border)] hover:border-foreground/22",
               )}
             >
               <span className="flex w-full items-center gap-1.5">

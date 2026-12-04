@@ -2,6 +2,7 @@
 // in the App Store's order: back link, the title, the previews side by side in one sideways row, the action with
 // the entry's numbers under it, then the long text across the full width of the page.
 // Every entry has a menu: Copy link, Report (an email to the team) and, for other people's, Hide everything from them.
+import { useEffect, useRef } from "react";
 import { ChevronLeft, Eye, EyeOff, Flag, Link2, MoreHorizontal } from "lucide-react";
 import { toast } from "sonner";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -30,26 +31,38 @@ export const AGE_CELL: InfoCell = {
 
 export function DetailLayout({ onBack, head, gallery, actions, info, menu, notice, children }: { onBack(): void; head: React.ReactNode; gallery: React.ReactNode; actions: React.ReactNode; info: InfoCell[]; menu?: React.ReactNode; notice?: React.ReactNode; children: React.ReactNode }) {
   useI18n();
+  const rootRef = useRef<HTMLDivElement>(null);
+  // Ensure entering any detail page starts at the top in both window scroll and split-pane scroll containers.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    const pane = rootRef.current?.closest<HTMLElement>(".note-pane-box");
+    if (pane) pane.scrollTop = 0;
+  }, []);
   return (
-    <div className="mk-detail" data-market-detail>
+    <div ref={rootRef} className="mk-detail" data-market-detail>
       <div className="mk-top">
-        <button className="mk-back" onClick={onBack}><ChevronLeft className="size-[18px]" strokeWidth={2.2} />Market</button>
+        <button type="button" className="mk-back" onClick={onBack} data-market-back>
+          <ChevronLeft className="size-[17px]" strokeWidth={2.3} />
+          <span>Market</span>
+        </button>
         {menu}
       </div>
       {notice}
-      <header className="mk-head">{head}</header>
-      {gallery}
-      <div className="mk-act">{actions}</div>
+      <div className="mk-detail-hero">
+        <header className="mk-head">{head}</header>
+        <div className="mk-act">{actions}</div>
+      </div>
       {info.length > 0 && (
         <dl className="mk-info" data-market-info>
           {info.map((c) => (
             <div key={c.key ?? c.label}>
-              <dd>{c.value}</dd>
               <dt>{c.label}</dt>
+              <dd>{c.value}</dd>
             </div>
           ))}
         </dl>
       )}
+      {gallery}
       <div className="mk-body">{children}</div>
     </div>
   );
@@ -97,10 +110,10 @@ export function EntryMenu({ name, entryKey, author, hidden, onHide, onShow }: { 
 export function HiddenNotice({ author, onShow }: { author: string; onShow(): void }) {
   const { t } = useI18n();
   return (
-    <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl px-4 py-3 text-[13.5px] text-muted-foreground ring-1 ring-border ring-inset" data-hidden-notice>
+    <div className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[20px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] px-4 py-3 text-[13.5px] text-muted-foreground" data-hidden-notice>
       <EyeOff className="size-4 shrink-0" />
       <span className="min-w-0 flex-1">{t("market.hidden.notice", { author })}</span>
-      <button type="button" className="font-semibold text-foreground underline-offset-2 hover:underline" onClick={onShow}>{t("market.hidden.showAgain")}</button>
+      <button type="button" className="font-semibold text-primary underline-offset-2 hover:underline" onClick={onShow}>{t("market.hidden.showAgain")}</button>
     </div>
   );
 }

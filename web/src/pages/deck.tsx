@@ -99,9 +99,9 @@ export function DeckPage({ name }: { name: string }) {
   if (!deck)
     return (
       <Page>
-        <div className="h-4 w-40 animate-pulse rounded bg-muted" />
-        <div className="mt-4 h-8 w-72 animate-pulse rounded bg-muted" />
-        <div className="mt-8 h-24 animate-pulse rounded-xl bg-muted/60" />
+        <div className="et-shimmer h-4 w-40 rounded-full" />
+        <div className="et-shimmer mt-4 h-8 w-72 rounded-xl" />
+        <div className="et-shimmer mt-8 h-28 rounded-[24px]" />
       </Page>
     );
 
@@ -305,19 +305,19 @@ function DeckCards({ deck, hasChildren, active, onChanged }: { deck: string; has
               className={cn("h-10 pl-9", query && "pr-10 font-mono text-[13px]")}
             />
             {query && (
-              <button className="absolute top-1 right-1 flex size-8 items-center justify-center rounded text-muted-foreground hover:text-foreground" onClick={() => setQuery("")} aria-label={t("decks.detail.clearSearch")}>
+              <button className="absolute top-1 right-1 flex size-8 items-center justify-center rounded-full text-muted-foreground hover:text-foreground" onClick={() => setQuery("")} aria-label={t("decks.detail.clearSearch")}>
                 <X className="size-4" />
               </button>
             )}
           </div>
-          <Button variant="outline" className="h-10 gap-1.5 px-3" onClick={() => setCreating(true)} aria-label={t("decks.detail.addCard")}><Plus className="size-4" /><span className="hidden min-[420px]:inline">{t("decks.detail.addShort")}</span></Button>
+          <Button variant="outline" className="h-10 gap-1.5 px-3.5" onClick={() => setCreating(true)} aria-label={t("decks.detail.addCard")}><Plus className="size-4" /><span className="hidden min-[420px]:inline">{t("decks.detail.addShort")}</span></Button>
         </div>
         {!emptyDeck && <SearchHints onPick={(h) => setQuery((q) => (q ? `${q} ${h}` : h))} />}
       </div>
 
       {!emptyDeck && (
         <Section>
-          <div className="flex min-h-11 items-center gap-2.5 border-b px-3 text-xs text-muted-foreground sm:px-4">
+          <div className="flex min-h-11 items-center gap-2.5 border-b border-[var(--et-hairline)] px-3 text-xs text-muted-foreground sm:px-4">
             <CheckBox checked={allChecked} label={t("decks.detail.selectAll")} onClick={() => setChecked(allChecked ? new Set() : new Set(items.map((r) => r.itemId)))} />
             <span className="tabular min-w-0 truncate">
               {error ? (
@@ -364,7 +364,7 @@ function DeckCards({ deck, hasChildren, active, onChanged }: { deck: string; has
             <EmptyState inset title={t("decks.detail.noMatchesTitle")} action={<Button variant="outline" size="sm" onClick={() => setQuery("")}>{t("decks.detail.clearSearch")}</Button>}>{t("decks.detail.noMatchesBody")}</EmptyState>
           )}
           {total != null && total > rows.length && (
-            <button className="flex h-12 w-full items-center justify-center border-t text-sm text-muted-foreground hover:bg-accent/40 hover:text-foreground" onClick={() => setLimit((l) => Math.min(l + CARDS_PAGE, 1000))}>
+            <button className="flex h-12 w-full items-center justify-center border-t border-[var(--et-hairline)] text-sm text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground" onClick={() => setLimit((l) => Math.min(l + CARDS_PAGE, 1000))}>
               {t("decks.detail.showMore", { n: fn(Math.min(CARDS_PAGE, total - rows.length)) })}
             </button>
           )}
@@ -484,7 +484,10 @@ function Header({ deck, node, work, tags, onRenamed, onAddCards, onChanged, phon
       {phone && !editing && (
         <PhoneDeckHero deck={deck} node={node} work={work} subdecks={subdecks} onRename={() => setEditing(true)} onIcon={() => setIconOpen(true)} />
       )}
-      <div className={cn("mt-5 flex flex-col gap-5 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between", phone && "mt-4")}>
+      <div className={cn(
+        "mt-5 flex flex-col gap-5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between",
+        phone ? "mt-4" : "lib-panel rounded-[24px] px-6 py-5",
+      )}>
         <div className={cn("grid grid-cols-4 items-end gap-x-4 sm:flex sm:gap-x-8", phone && "hidden")}>
           {deck.resolved.mode !== "watch" && (
             <>
@@ -493,7 +496,7 @@ function Header({ deck, node, work, tags, onRenamed, onAddCards, onChanged, phon
               <Count label={t("decks.common.stateDue")} value={node?.review ?? 0} cls="text-review" />
             </>
           )}
-          <div className={cn(deck.resolved.mode !== "watch" && "border-l pl-4 sm:pl-8")}>
+          <div className={cn(deck.resolved.mode !== "watch" && "border-l border-[var(--et-hairline)] pl-4 sm:pl-8")}>
             <div className="tabular text-3xl leading-none font-semibold">{fn(node?.cards ?? 0)}</div>
             <div className="mt-1.5 text-xs text-muted-foreground">
               {t("decks.detail.cardsLabel")}
@@ -509,17 +512,17 @@ function Header({ deck, node, work, tags, onRenamed, onAddCards, onChanged, phon
           ) : (
             <>
               {node?.home && node.home !== "queue" && (
-                <Button size="lg" variant="outline" className={cn("flex-1 gap-2 px-5 sm:flex-none", phone && "h-[3.25rem] rounded-xl text-[15px]")} onClick={() => navigate(`/home?deck=${enc(deck.name)}`)}>
+                <Button size="lg" variant="outline" className={cn("flex-1 gap-2 px-5 sm:flex-none", phone && "h-[3.25rem] rounded-full text-[15px]")} onClick={() => navigate(`/home?deck=${enc(deck.name)}`)}>
                   <Library className="size-4" />{t("decks.detail.openHome")}
                 </Button>
               )}
               <CustomStudy deck={deck.name} tags={tags} disabled={!node?.cards} phone={phone} adaptive={deck.resolved.adaptiveChallenge || deck.resolved.adaptivePace} />
               {work || !node?.cards ? (
-                <Button size="lg" className={cn("flex-1 gap-2 px-6 sm:flex-none", phone && "h-[3.25rem] rounded-xl text-[16px] font-semibold shadow-[0_3px_0_var(--primary-edge)] pointer-coarse:h-[3.25rem]")} disabled={!work} onClick={() => navigate(`/study?deck=${enc(deck.name)}`)}>
+                <Button size="lg" className={cn("flex-1 gap-2 px-6 sm:flex-none", phone && "h-[3.25rem] rounded-full text-[16px] font-semibold pointer-coarse:h-[3.25rem]")} disabled={!work} onClick={() => navigate(`/study?deck=${enc(deck.name)}`)}>
                   <Play className="size-4 fill-current" />{phone && work ? t("decks.detail.studyCount", { n: fn(work) }) : t("decks.common.practice")}
                 </Button>
               ) : (
-                <Button size="lg" className={cn("flex-1 gap-2 px-6 sm:flex-none", phone && "h-[3.25rem] rounded-xl text-[16px] font-semibold shadow-[0_3px_0_var(--primary-edge)] pointer-coarse:h-[3.25rem]")} title={t("decks.detail.practiceAheadTitle")} onClick={() => navigate(`/study?deck=${enc(deck.name)}&ahead=1`)}>
+                <Button size="lg" className={cn("flex-1 gap-2 px-6 sm:flex-none", phone && "h-[3.25rem] rounded-full text-[16px] font-semibold pointer-coarse:h-[3.25rem]")} title={t("decks.detail.practiceAheadTitle")} onClick={() => navigate(`/study?deck=${enc(deck.name)}&ahead=1`)}>
                   <FastForward className="size-4" />{t("decks.common.practiceAhead")}
                 </Button>
               )}
@@ -608,7 +611,7 @@ function Countdown({ deadline, margin }: { deadline: string; margin: number }) {
   const untilParts = t("decks.detail.untilDeadline", { left: "\0", date: "\x01" }).split("\0");
   const afterLeft = (untilParts[1] ?? "").split("\x01");
   return (
-    <div className="mt-6 flex items-center gap-3 rounded-xl border border-highlight/25 bg-highlight/[0.06] px-4 py-3">
+    <div className="mt-6 flex items-center gap-3 rounded-[20px] border border-highlight/25 bg-highlight/[0.06] px-4 py-3.5">
       <CalendarClock className="size-5 shrink-0 text-highlight" />
       <div className="min-w-0 flex-1 text-sm">
         <span className="text-muted-foreground">
@@ -673,7 +676,7 @@ function CustomStudy({ deck, tags, disabled, phone, adaptive }: { deck: string; 
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="lg" className={cn("flex-1 gap-1.5 px-4 sm:flex-none", phone && "h-[3.25rem] flex-none rounded-xl px-4 text-[15px] pointer-coarse:h-[3.25rem]")} disabled={disabled}>{phone ? t("decks.detail.customShort") : t("decks.detail.customStudy")}<ChevronDown className="size-4" /></Button>
+          <Button variant="outline" size="lg" className={cn("flex-1 gap-1.5 px-4 sm:flex-none", phone && "h-[3.25rem] flex-none rounded-full px-4 text-[15px] pointer-coarse:h-[3.25rem]")} disabled={disabled}>{phone ? t("decks.detail.customShort") : t("decks.detail.customStudy")}<ChevronDown className="size-4" /></Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-64 sm:w-64" collisionPadding={16}>
           <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">{t("decks.detail.customMenuLabel")}</DropdownMenuLabel>
@@ -742,7 +745,7 @@ function Subdecks({ parent, decks }: { parent: string; decks: DeckNode[] }) {
         const w = d.new + d.learning + d.review;
         const kids = decks.filter((o) => parentOf(o.name) === d.name).length;
         return (
-          <div key={d.id} className="lib-row flex min-h-[3.4rem] items-center gap-3 rounded-xl py-1.5 pr-2.5" style={{ paddingLeft: 12 + depth * 20 }}>
+          <div key={d.id} className="lib-row flex min-h-[3.5rem] items-center gap-3 rounded-[16px] py-1.5 pr-2.5" style={{ paddingLeft: 12 + depth * 20 }}>
             <button onClick={() => navigate(`/deck?name=${enc(d.name)}`)} className="min-w-0 flex-1 text-left">
               <span className="block truncate text-[15px] font-medium hover:underline">{leafOf(d.name)}</span>
               <DeckCounts
@@ -802,7 +805,7 @@ function TextSection({ title, help, empty, value, markdown, mono, onSave }: { ti
       }
     >
       {editing ? (
-        <div className="rounded-xl border bg-card/40 p-3">
+        <div className="rounded-[22px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] p-4">
           {markdown ? (
             <Tabs value={tab} onValueChange={setTab}>
               <TabsList className="mb-3">
@@ -813,7 +816,7 @@ function TextSection({ title, help, empty, value, markdown, mono, onSave }: { ti
                 <Textarea autoFocus value={text} onChange={(e) => setText(e.target.value)} className="min-h-40" placeholder={t("decks.detail.markdownPlaceholder")} />
               </TabsContent>
               <TabsContent value="preview">
-                <div className="min-h-40 rounded-md border px-3 py-2 text-sm">{text.trim() ? <Markdown>{text}</Markdown> : <span className="text-muted-foreground">{t("decks.detail.nothingToPreview")}</span>}</div>
+                <div className="min-h-40 rounded-[14px] border border-[var(--et-tile-border)] px-3.5 py-2.5 text-sm">{text.trim() ? <Markdown>{text}</Markdown> : <span className="text-muted-foreground">{t("decks.detail.nothingToPreview")}</span>}</div>
               </TabsContent>
             </Tabs>
           ) : (
@@ -825,9 +828,9 @@ function TextSection({ title, help, empty, value, markdown, mono, onSave }: { ti
           </div>
         </div>
       ) : value.trim() ? (
-        <div className={cn("rounded-xl border bg-card/40 px-4 py-3 text-sm", mono && "font-mono text-[13px] whitespace-pre-wrap")}>{markdown ? <Markdown>{value}</Markdown> : value}</div>
+        <div className={cn("rounded-[22px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] px-5 py-4 text-sm", mono && "font-mono text-[13px] whitespace-pre-wrap")}>{markdown ? <Markdown>{value}</Markdown> : value}</div>
       ) : (
-        <button className="w-full rounded-xl border border-dashed px-4 py-4 text-left text-sm text-muted-foreground transition-colors hover:bg-accent/30 hover:text-foreground" onClick={() => setEditing(true)}>
+        <button className="w-full rounded-[22px] border border-dashed border-[var(--et-tile-border)] bg-[var(--et-tile-bg)]/50 px-5 py-4 text-left text-sm text-muted-foreground transition-colors hover:bg-[var(--et-tile-bg)] hover:text-foreground" onClick={() => setEditing(true)}>
           {empty}
         </button>
       )}

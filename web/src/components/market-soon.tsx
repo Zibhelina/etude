@@ -6,6 +6,7 @@ import { api, type ComingSoonEntry } from "@/lib/api";
 import { EtudeImg } from "@/lib/local-url";
 import { AGE_CELL, DetailLayout, paragraphs, withSlot, type InfoCell } from "@/components/market-detail";
 import { MediaGallery } from "@/components/market-gallery";
+import { Logo } from "@/components/logo";
 import { t, useI18n } from "@/lib/i18n";
 
 /** "1,026 kanji · 6 grades": the first two facts, for a tile. */
@@ -14,9 +15,9 @@ export const soonMeta = (e: ComingSoonEntry) => e.facts.slice(0, 2).map((f) => `
 export function SoonCover({ entry }: { entry: ComingSoonEntry }) {
   if (entry.cover) return <EtudeImg src={api.comingSoonUrl(entry.id, "cover")} alt="" loading="lazy" />;
   return (
-    <div className="flex size-full items-center justify-center gap-2 text-muted-foreground">
-      <Layers className="size-4" />
-      <span className="mk-serif text-[17px] text-foreground">{entry.name}</span>
+    <div className="flex size-full items-center justify-center gap-2.5 bg-gradient-to-br from-primary/15 via-[var(--et-tile-bg)] to-[var(--et-tile-elevated)] px-5 text-muted-foreground">
+      <Layers className="size-4 shrink-0 text-primary" />
+      <span className="mk-serif truncate text-[17px] text-foreground">{entry.name}</span>
     </div>
   );
 }
@@ -46,7 +47,7 @@ export function SoonDetail({ entry, menu, onBack }: { entry: ComingSoonEntry; me
         <>
           <div className="mk-eyebrow">{t("market.soon.eyebrow")}</div>
           <h1 className="mk-serif">{entry.name}</h1>
-          <div className="mk-by">{withSlot(t("market.detail.by", { author: "\0" }), <span className="inline-flex items-center gap-1 whitespace-nowrap"><span className="score-serif text-[15px] text-foreground">ε</span>Etude</span>)}</div>
+          <div className="mk-by">{withSlot(t("market.detail.by", { author: "\0" }), <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><Logo className="size-4 shrink-0" />Etude</span>)}</div>
         </>
       }
       gallery={<MediaGallery name={entry.name} media={entry.media} url={(i) => api.comingSoonUrl(entry.id, i)} cover={<SoonCover entry={entry} />} />}

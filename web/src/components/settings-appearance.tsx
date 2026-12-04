@@ -294,9 +294,6 @@ export function AppearanceSection() {
         />
       )}
 
-      {!editing && <FunBlock />}
-      {!editing && <HolidayBlock />}
-      {!editing && <PersonalityBlock />}
       {!editing && <SoundsBlock />}
       {!editing && <LanguageBlock />}
       {!editing && <ZoomBlock />}
@@ -396,8 +393,8 @@ function ThemeTile({ theme, selected, onUse, onCustomize, onDuplicate, onExport,
   const { t } = useI18n();
   const name = themeLabel(theme, t);
   return (
-    <div className={cn("group relative rounded-lg border p-1.5 transition-colors", selected ? "border-highlight ring-1 ring-highlight" : "border-foreground/12 hover:border-ring/70")}>
-      <button type="button" onClick={onUse} aria-pressed={selected} className="block w-full rounded-md text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+    <div className={cn("group relative rounded-[18px] border bg-[var(--et-tile-bg)] p-2 transition-colors", selected ? "border-primary ring-1 ring-primary" : "border-[var(--et-tile-border)] hover:border-foreground/22")}>
+      <button type="button" onClick={onUse} aria-pressed={selected} className="block w-full rounded-[12px] text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
         <ThemeMiniature theme={theme} />
         <div className="flex min-h-11 flex-col justify-center gap-1.5 pt-2 pr-10 pb-1 pl-0.5">
           <div className="truncate text-sm leading-tight font-medium">{name}</div>
@@ -408,7 +405,7 @@ function ThemeTile({ theme, selected, onUse, onCustomize, onDuplicate, onExport,
         </div>
       </button>
       {selected && (
-        <span className="pointer-events-none absolute -top-2 -right-2 flex size-6 items-center justify-center rounded-full bg-highlight text-background ring-4 ring-background" aria-hidden="true">
+        <span className="pointer-events-none absolute -top-2 -right-2 flex size-6 items-center justify-center rounded-full bg-primary text-primary-foreground ring-4 ring-background" aria-hidden="true">
           <Check className="size-3.5" strokeWidth={3} />
         </span>
       )}
@@ -622,7 +619,7 @@ function ZoomBlock() {
               <RotateCcw className="size-3.5" />{t("settings.common.reset")}
             </Button>
           )}
-          <div className="flex items-center rounded-lg border bg-card p-0.5">
+          <div className="flex items-center rounded-full border border-[var(--et-tile-border)] bg-[var(--et-tile-elevated)] p-0.5">
             <Button
               type="button"
               variant="ghost"
@@ -672,10 +669,10 @@ function ZoomBlock() {
                 aria-pressed={active}
                 onClick={() => setZoom(p)}
                 className={cn(
-                  "h-7 rounded-md border px-2.5 text-xs font-medium tabular-nums transition-colors",
+                  "h-7 rounded-full border px-3 text-xs font-medium tabular-nums transition-colors",
                   active
                     ? "border-primary bg-primary text-primary-foreground"
-                    : "border-border bg-card text-foreground hover:bg-accent",
+                    : "border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] text-foreground hover:bg-[var(--et-tile-elevated)]",
                 )}
               >
                 {label}

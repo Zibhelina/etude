@@ -305,7 +305,7 @@ function DesktopDecks() {
           {t("decks.list.emptyBody")}
         </EmptyState>
       )}
-      {!decks && <div className="h-56 animate-pulse rounded-2xl bg-muted/60" />}
+      {!decks && <div className="et-shimmer h-56 rounded-[24px]" />}
 
       {decks && decks.length > 0 && <div className="@container" data-loaded-fade>{allDone ? <DonePanel decks={decks} stats={stats} /> : due > 0 ? <SessionCard decks={decks} stats={stats} /> : null}</div>}
 
@@ -347,24 +347,24 @@ function DesktopDecks() {
                     ref={(el) => { if (el) rows.current.set(d.name, el); else rows.current.delete(d.name); }}
                     data-deck={d.name}
                     className={cn(
-                      "lib-row group relative -mx-2.5 flex cursor-pointer items-center gap-3 rounded-xl py-2 pr-2.5 select-none",
+                      "lib-row group relative -mx-3 flex cursor-pointer items-center gap-3 rounded-[14px] py-2 pr-3 select-none",
                       sub ? "min-h-[3.4rem]" : "min-h-[4.25rem]",
-                      !drag && "transition-colors",
+                      !drag && "transition-colors duration-150",
                       lifted && "opacity-35",
                       target && !targetBlocked && "bg-primary/10 ring-[1.5px] ring-primary ring-inset",
                       targetBlocked && "bg-destructive/10 ring-1 ring-destructive/50 ring-inset",
                     )}
-                    style={{ paddingLeft: 10 + d.displayDepth * (anyIcon ? ROW_INDENT : 14) }}
+                    style={{ paddingLeft: 12 + d.displayDepth * (anyIcon ? ROW_INDENT : 14) }}
                     onClick={(e) => { if (!(e.target as HTMLElement).closest("button,[role=menuitem]")) navigate(`/deck?name=${enc(d.name)}`); }}
                   >
                     <button
                       data-grip
                       className={cn(
                         "lib-grip absolute top-1/2 flex h-10 w-[22px] -translate-y-1/2 touch-none items-center justify-center rounded-md hover:!text-foreground",
-                        drag?.name === d.name ? "cursor-grabbing text-foreground" : "cursor-grab text-muted-foreground/60",
+                        drag?.name === d.name ? "cursor-grabbing text-foreground" : "cursor-grab text-muted-foreground/40",
                         (visible.length < 2 || (drag && drag.name !== d.name)) && "invisible",
                       )}
-                      style={{ left: d.displayDepth * (anyIcon ? ROW_INDENT : 14) - 16 }}
+                      style={{ left: d.displayDepth * (anyIcon ? ROW_INDENT : 14) - 20 }}
                       onPointerDown={(e) => startDrag(d.name, e)}
                       onKeyDown={(e) => keyMove(d.name, e)}
                       aria-label={t("decks.list.gripAria", { name })}
@@ -374,7 +374,7 @@ function DesktopDecks() {
                     </button>
                     {anyKids && (
                       <button
-                        className={cn("-mr-0.5 flex h-[30px] w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:text-foreground", !d.hasChildren && "invisible")}
+                        className={cn("-mr-0.5 flex h-[30px] w-6 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:text-foreground", !d.hasChildren && "invisible")}
                         onClick={() => toggle(d.name)}
                         aria-label={open ? t("decks.list.collapseAria", { name }) : t("decks.list.expandAria", { name })}
                         aria-expanded={open}
@@ -386,7 +386,7 @@ function DesktopDecks() {
                     <div className="min-w-0 flex-1">
                       <button
                         data-deck-name
-                        className={cn("block max-w-full truncate text-left hover:underline", sub ? "text-[15px] font-medium" : "text-[15.5px] font-semibold")}
+                        className={cn("block max-w-full truncate text-left text-foreground/95 transition-colors group-hover:text-foreground", sub ? "text-[15px] font-medium" : "text-[15.5px] font-semibold")}
                         onClick={() => navigate(`/deck?name=${enc(d.name)}`)}
                       >
                         {d.displayDepth === 0 ? d.name : name}
@@ -427,7 +427,7 @@ function DesktopDecks() {
       {drag && (
         <div
           aria-hidden
-          className="pointer-events-none fixed z-50 flex h-9 max-w-64 -translate-x-[17px] -translate-y-1/2 cursor-grabbing items-center gap-1.5 rounded-lg border bg-card pr-3 pl-2 text-sm font-medium shadow-xl"
+          className="et-glass-pill pointer-events-none fixed z-50 flex h-9 max-w-64 -translate-x-[17px] -translate-y-1/2 cursor-grabbing items-center gap-1.5 rounded-full pr-3.5 pl-2.5 text-sm font-medium"
           style={{ left: drag.x / zoomOf(), top: drag.y / zoomOf() }}
         >
           <GripVertical className="size-4 shrink-0 text-muted-foreground" />
@@ -435,7 +435,7 @@ function DesktopDecks() {
         </div>
       )}
       {drag?.drop && !isNoop(drag.name, drag.drop) && (
-        <div aria-live="polite" className={cn("pointer-events-none fixed bottom-[calc(var(--tabbar-h,0px)+1rem)] left-1/2 z-50 -translate-x-1/2 rounded-full border bg-card px-3.5 py-1.5 text-xs shadow-lg", blocked(drag.name, drag.drop) && "border-destructive/50 text-destructive")}>
+        <div aria-live="polite" className={cn("et-glass-pill pointer-events-none fixed bottom-[calc(var(--tabbar-h,0px)+1rem)] left-1/2 z-50 -translate-x-1/2 rounded-full px-4 py-1.5 text-xs", blocked(drag.name, drag.drop) && "border-destructive/50 text-destructive")}>
           {blocked(drag.name, drag.drop)
             ? drag.drop.parent
               ? t("decks.list.dropClashInParent", { parent: leafOf(drag.drop.parent), name: leafOf(drag.name) })
@@ -468,12 +468,12 @@ function LibraryHeader({ onImport, onNew, hasDecks }: { onImport(): void; onNew(
       </div>
       <div className="flex items-center gap-2">
         {hasDecks && (
-          <button className="flex size-10 items-center justify-center rounded-xl text-muted-foreground hover:bg-accent hover:text-foreground" onClick={() => openDeckFinder()} aria-label={t("decks.finder.findDeckAria")} title={t("decks.list.findDeckTitle", { shortcut: FINDER_KEY })}>
+          <button className="flex size-10 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground" onClick={() => openDeckFinder()} aria-label={t("decks.finder.findDeckAria")} title={t("decks.list.findDeckTitle", { shortcut: FINDER_KEY })}>
             <Search className="size-[18px]" />
           </button>
         )}
-        <button onClick={pick} className="lib-raised inline-flex h-10 items-center gap-2 rounded-xl px-3.5 text-sm font-semibold"><Upload className="size-4" />{t("decks.common.import")}</button>
-        <button onClick={onNew} className="lib-raised inline-flex h-10 items-center gap-2 rounded-xl px-3.5 text-sm font-semibold"><Plus className="size-4" />{t("decks.common.newDeck")}</button>
+        <button onClick={pick} className="lib-raised inline-flex h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold"><Upload className="size-4" />{t("decks.common.import")}</button>
+        <button onClick={onNew} className="lib-raised inline-flex h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold"><Plus className="size-4" />{t("decks.common.newDeck")}</button>
       </div>
     </header>
   );

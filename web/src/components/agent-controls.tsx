@@ -1,7 +1,7 @@
 // The controls in Ask's message box: the pickers an agent or model offers (model, reasoning effort, speed), the
 // ring that shows how full the context window is and opens the chat's details, and the row a reply's thinking
 // folds into. Nothing here is on screen until asked for, except the pills and the ring.
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { memo, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { Check, ChevronDown, ChevronRight, Pencil, RotateCw, Settings2, Shield, ShieldOff, ShieldQuestion, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -47,7 +47,7 @@ export function PickerSearch({ placeholder, onReload }: { placeholder: string; o
                   setBusy(false);
                 }
               }}
-              className="absolute top-1/2 right-1.5 grid size-7 -translate-y-1/2 place-items-center rounded-md text-muted-foreground transition-colors outline-ring hover:bg-accent hover:text-foreground focus-visible:outline-2 disabled:opacity-60"
+              className="absolute top-1/2 right-1.5 grid size-7 -translate-y-1/2 place-items-center rounded-full text-muted-foreground transition-colors outline-ring hover:bg-accent hover:text-foreground focus-visible:outline-2 disabled:opacity-60"
             >
               <RotateCw className={cn("size-3.5", busy && "animate-spin")} />
             </button>
@@ -64,7 +64,7 @@ const tokens = (n: number) => currentLocale() !== "en" && currentLocale() !== "e
   : n >= 1e6 ? `${+(n / 1e6).toFixed(n % 1e6 ? 1 : 0)}M` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(n);
 
 /** One picker as a pill: its current value, and a menu of the rest (searchable and grouped when it's long). */
-export function ControlPicker({ control, onPick, disabled, label, onReload }: { control: ChatControl; onPick(value: string): void; disabled?: boolean; label?: string; /** Asks the agent for its choices again (the model list). */ onReload?: () => Promise<unknown> }) {
+export const ControlPicker = memo(function ControlPicker({ control, onPick, disabled, label, onReload }: { control: ChatControl; onPick(value: string): void; disabled?: boolean; label?: string; /** Asks the agent for its choices again (the model list). */ onReload?: () => Promise<unknown> }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const current = control.options.find((o) => o.value === control.currentValue);
@@ -72,7 +72,9 @@ export function ControlPicker({ control, onPick, disabled, label, onReload }: { 
     const by = new Map<string, { value: string; label: string; description?: string }[]>();
     for (const o of control.options) {
       const s = split(o.name);
-      by.set(s.group, [...(by.get(s.group) ?? []), { value: o.value, label: s.label, description: o.description }]);
+      let arr = by.get(s.group);
+      if (!arr) by.set(s.group, (arr = []));
+      arr.push({ value: o.value, label: s.label, description: o.description });
     }
     // The group in use comes first.
     const mine = current ? split(current.name).group : "";
@@ -87,7 +89,7 @@ export function ControlPicker({ control, onPick, disabled, label, onReload }: { 
           <ChevronDown className="achat-pill-chev" />
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" side="top" sideOffset={10} className={cn("overflow-hidden rounded-[14px] p-0", long ? "w-[min(21rem,calc(100vw-1.5rem))]" : "w-52")} data-agent-control-list={control.id}>
+      <PopoverContent align="start" side="top" sideOffset={10} className={cn("overflow-hidden rounded-[18px] p-0", long ? "w-[min(21rem,calc(100vw-1.5rem))]" : "w-52")} data-agent-control-list={control.id}>
         <Command filter={(v, s) => (v.toLowerCase().includes(s.toLowerCase()) ? 1 : 0)}>
           {(long || onReload) && <PickerSearch placeholder={t("agent.control.searchPlaceholder", { name: control.name.toLowerCase() })} onReload={onReload} />}
           <CommandList className="max-h-80">
@@ -117,7 +119,7 @@ export function ControlPicker({ control, onPick, disabled, label, onReload }: { 
       </PopoverContent>
     </Popover>
   );
-}
+});
 
 const PERMISSIONS: { value: Permission; nameKey: string; saysKey: string; hintKey: string; Icon: typeof Shield }[] = [
   { value: "ask", nameKey: "agent.permission.ask.name", saysKey: "agent.permission.ask.desc", hintKey: "agent.permission.ask.hint", Icon: ShieldQuestion },
@@ -126,7 +128,7 @@ const PERMISSIONS: { value: Permission; nameKey: string; saysKey: string; hintKe
 ];
 
 /** How much Ask asks before it acts, as a shield in the message box. One pick for every chat; it can change mid-reply. */
-export function PermissionPicker({ external }: { /** The name of the external agent the chat is with, which decides for itself what needs a yes. */ external?: string }) {
+export const PermissionPicker = memo(function PermissionPicker({ external }: { /** The name of the external agent the chat is with, which decides for itself what needs a yes. */ external?: string }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const value = useSyncExternalStore(permissionStore.subscribe, permissionStore.get);
@@ -144,7 +146,7 @@ export function PermissionPicker({ external }: { /** The name of the external ag
         </TooltipTrigger>
         <TooltipContent>{hint}</TooltipContent>
       </Tooltip>
-      <PopoverContent align="end" side="top" sideOffset={10} className="w-[min(18.5rem,calc(100vw-1.5rem))] rounded-[16px] p-2" data-agent-permission-list>
+      <PopoverContent align="end" side="top" sideOffset={10} className="w-[min(18.5rem,calc(100vw-1.5rem))] rounded-[18px] p-2" data-agent-permission-list>
         <div role="radiogroup" aria-label={t("agent.permission.groupAria")} className="flex flex-col">
           {PERMISSIONS.map((p) => {
             const on = p.value === value;
@@ -175,7 +177,7 @@ export function PermissionPicker({ external }: { /** The name of the external ag
       </PopoverContent>
     </Popover>
   );
-}
+});
 
 export interface SessionFacts {
   title: string;
@@ -217,7 +219,7 @@ function Row({ k, children }: { k: string; children: React.ReactNode }) {
 }
 
 /** How full the context window is, as a ring; a click opens the chat's details. */
-export function ContextRing({ usage, facts, extra, onPick, onRename, onDelete, onSettings, busy }: {
+export const ContextRing = memo(function ContextRing({ usage, facts, extra, onPick, onRename, onDelete, onSettings, busy }: {
   usage: ContextUse | null;
   facts: SessionFacts;
   /** Pickers that have no pill of their own (the speed). */
@@ -257,7 +259,7 @@ export function ContextRing({ usage, facts, extra, onPick, onRename, onDelete, o
         </TooltipTrigger>
         <TooltipContent>{hint}</TooltipContent>
       </Tooltip>
-      <PopoverContent align="end" side="top" sideOffset={10} className="w-[min(19rem,calc(100vw-1.5rem))] rounded-[16px] p-3.5" data-agent-session>
+      <PopoverContent align="end" side="top" sideOffset={10} className="w-[min(19rem,calc(100vw-1.5rem))] rounded-[20px] p-4" data-agent-session>
         <h4 className="achat-h">{t("agent.context.heading")}</h4>
         {usage ? (
           <>
@@ -326,10 +328,41 @@ export function ContextRing({ usage, facts, extra, onPick, onRename, onDelete, o
       </PopoverContent>
     </Popover>
   );
+});
+
+/** Lazy-mounted animated fold: keeps zero DOM mounted while collapsed (critical for long chats with hundreds of tool steps)
+ *  and smoothly animates height + opacity on both expand and collapse. */
+export function SmoothFold({ open, children }: { open: boolean; children: () => React.ReactNode }) {
+  const [mounted, setMounted] = useState(open);
+  const [shown, setShown] = useState(open);
+
+  useEffect(() => {
+    if (open) {
+      setMounted(true);
+      let raf2 = 0;
+      const raf1 = requestAnimationFrame(() => {
+        raf2 = requestAnimationFrame(() => setShown(true));
+      });
+      return () => {
+        cancelAnimationFrame(raf1);
+        cancelAnimationFrame(raf2);
+      };
+    }
+    setShown(false);
+    const tm = window.setTimeout(() => setMounted(false), 300);
+    return () => window.clearTimeout(tm);
+  }, [open]);
+
+  if (!mounted) return null;
+  return (
+    <div className={cn("achat-fold", shown && "is-open")} aria-hidden={!shown || undefined}>
+      <div className="achat-fold-inner">{children()}</div>
+    </div>
+  );
 }
 
 /** What the model thought before a step: one quiet word until asked for, then its text under it. */
-export function ThoughtRow({ text, ms, live }: { text: string; ms: number; live: boolean }) {
+export const ThoughtRow = memo(function ThoughtRow({ text, ms, live }: { text: string; ms: number; live: boolean }) {
   const { t, fmtNumber } = useI18n();
   const [open, setOpen] = useState(false);
   const secs = Math.max(1, Math.round(ms / 1000));
@@ -342,9 +375,11 @@ export function ThoughtRow({ text, ms, live }: { text: string; ms: number; live:
     <div data-agent-thought className="achat-thought-row">
       <button type="button" aria-expanded={open} title={thoughtTitle} onClick={() => setOpen((o) => !o)} className={cn("achat-thought-toggle outline-ring focus-visible:outline-2", live && "animate-pulse")}>
         {live ? t("agent.thought.thinking") : t("agent.thought.thought")}
-        <ChevronRight className={cn("size-3 transition-transform duration-150", open && "rotate-90")} />
+        <ChevronRight className={cn("size-3 transition-transform duration-200 ease-[var(--et-liquid-spring)]", open && "rotate-90")} />
       </button>
-      {open && <div className="achat-thought">{text.trim()}</div>}
+      <SmoothFold open={open}>
+        {() => <div className="achat-thought">{text.trim()}</div>}
+      </SmoothFold>
     </div>
   );
-}
+});

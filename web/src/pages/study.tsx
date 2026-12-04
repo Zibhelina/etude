@@ -933,7 +933,7 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
           aria-label={t("study.action.leaveFocus")}
           title={t("study.action.leaveFocusTitle", { key: "Esc" })}
           className={cn(
-            "fixed right-[max(1rem,env(safe-area-inset-right))] z-30 flex size-10 items-center justify-center rounded-full border bg-background/80 text-muted-foreground shadow-sm backdrop-blur hover:text-foreground",
+            "et-glass-pill fixed right-[max(1rem,env(safe-area-inset-right))] z-30 flex size-10 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground",
             showBar ? "bottom-[calc(6.5rem+env(safe-area-inset-bottom))] sm:bottom-[calc(7.5rem+env(safe-area-inset-bottom))]" : phone ? "bottom-[max(0.5rem,env(safe-area-inset-bottom))]" : "bottom-[max(1rem,env(safe-area-inset-bottom))]",
           )}
         >
@@ -952,7 +952,7 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
               {phone && !hideTop && (
                 <div className="relative shrink-0">
                   {plus && (
-                    <div className="absolute bottom-[calc(100%+0.6rem)] left-0 z-20 w-60 rounded-[1.6rem] border bg-card p-1.5 shadow-2xl">
+                    <div className="et-glass-popover absolute bottom-[calc(100%+0.6rem)] left-0 z-20 w-60 rounded-[22px] p-1.5">
                       {[
                         { id: "scratchpad", label: t("study.action.scratchpad"), icon: Pencil, hl: true, onClick: () => { setPlus(false); sk.setOn(true); } },
                         { id: "prev", label: t("study.action.previousCard"), icon: ArrowLeftToLine, onClick: () => { setPlus(false); undo(); } },

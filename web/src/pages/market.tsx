@@ -2,13 +2,12 @@
 // Discover is a featured entry and one shelf per kind; each entry opens its own page (?entry=kind/id).
 // Themes can be tried on: the whole app repaints until you keep it or take it off. Publish opens a pull
 // request with the user's GitHub CLI.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Blocks, Check, ChevronRight, Download, ExternalLink, Eye, GitPullRequest, GraduationCap, Layers, Loader2, Palette, Puzzle, RefreshCw, Search, Store, Upload, X } from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Blocks, Check, ChevronRight, Download, ExternalLink, Eye, GitPullRequest, GraduationCap, Layers, Loader2, Palette, Puzzle, RefreshCw, Search, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -106,7 +105,7 @@ function By({ author }: { author: string }) {
 }
 
 export function MarketPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   // Usage count (only when the person turned usage stats on).
   useEffect(() => track("market.open"), []);
   const { params } = useLocation();
@@ -311,9 +310,9 @@ export function MarketPage() {
   } else {
     body = (
       <>
-        <header className="mb-[18px] flex items-end gap-3.5">
+        <header className="mk-head-bar">
           <div className="min-w-0 flex-1">
-            <h1 className="mk-serif text-[34px] leading-[1.1] font-semibold max-md:text-[30px]">Market</h1>
+            <h1 className="mk-serif">Market</h1>
             <p className="mt-2 max-w-[560px] text-[14.5px] leading-snug text-muted-foreground">
               {canShowPurchases()
                 ? isNativeApp()
@@ -322,46 +321,51 @@ export function MarketPage() {
                 : isNativeApp()
                   ? t("market.header.descFreeNative")
                   : t("market.header.descFreeWeb")}{" "}
-              {data && <a className="whitespace-nowrap underline decoration-muted-foreground/40 underline-offset-2 hover:text-foreground" href={`https://github.com/${data.repo}`} target="_blank" rel="noreferrer">{t("market.header.browseOnGithub")}</a>}
+              {data && <a className="whitespace-nowrap underline decoration-muted-foreground/40 underline-offset-2 transition-colors hover:text-foreground" href={`https://github.com/${data.repo}`} target="_blank" rel="noreferrer">{t("market.header.browseOnGithub")}</a>}
             </p>
           </div>
-          <Button variant="ghost" size="icon" aria-label={t("market.action.refresh")} onClick={() => load(true)} disabled={refreshing}>
+          <button type="button" className="et-glass-btn size-10 shrink-0 disabled:opacity-45" aria-label={t("market.action.refresh")} onClick={() => load(true)} disabled={refreshing}>
             <RefreshCw className={cn("size-4", refreshing && "animate-spin")} />
-          </Button>
+          </button>
           {/* Publishing opens a pull request with the GitHub CLI on the desktop. */}
           {tab === "browse" && !serverless() && (
-            <Button variant="outline" className="h-10 gap-1.5 shadow-[0_2px_0_var(--border)] max-md:w-10 max-md:px-0" onClick={() => setPublishing(true)} aria-label={t("market.action.publish")}>
+            <Button variant="outline" className="h-10 gap-1.5 px-4 max-md:w-10 max-md:px-0" onClick={() => setPublishing(true)} aria-label={t("market.action.publish")}>
               <Upload className="size-4" /> <span className="max-md:hidden">{t("market.action.publish")}</span>
             </Button>
           )}
         </header>
 
-        <nav className="mk-tabs" aria-label={t("market.nav.ariaLabel")} data-market-tabs>
-          {tabs.map((tb) => (
-            <button key={tb} onClick={() => setTab(tb)} aria-current={tab === tb ? "page" : undefined}>
-              {tabLabel[tb]}
-              {tb === "library" && yoursCount > 0 && <span>{yoursCount}</span>}
-            </button>
-          ))}
-        </nav>
+        <MarketTabs tabs={tabs} tab={tab} labels={tabLabel} yoursCount={yoursCount} locale={locale} onSelect={setTab} ariaLabel={t("market.nav.ariaLabel")} />
 
-        {tab === "library" && <Yours data={data} showBought={paid.available || paid.signedIn} onOpen={(e) => open({ paid: false, key: `${e.kind}/${e.id}`, e })} onChanged={() => void load(true)} onThemes={() => setFilter("theme")} />}
-        {tab === "selling" && <SellingView />}
+        {tab === "library" && (
+          <div key="mk-tab-library" className="mk-tab-in">
+            <Yours data={data} showBought={paid.available || paid.signedIn} onOpen={(e) => open({ paid: false, key: `${e.kind}/${e.id}`, e })} onChanged={() => void load(true)} onThemes={() => setFilter("theme")} />
+          </div>
+        )}
+        {tab === "selling" && (
+          <div key="mk-tab-selling" className="mk-tab-in">
+            <SellingView />
+          </div>
+        )}
 
         {tab === "browse" && (
-          <>
+          <div key="mk-tab-browse" className="mk-tab-in">
             <label className="mk-search">
               <Search className="size-[18px]" />
               <input ref={searchRef} value={query} onChange={(e) => setQuery(e.target.value)} placeholder={isNativeApp() ? t("market.search.placeholderNative") : t("market.search.placeholderWeb")} aria-label={t("market.search.ariaLabel")} autoComplete="off" />
               {query ? <button type="button" aria-label={t("market.search.clear")} onClick={() => (setQuery(""), searchRef.current?.focus())}><X className="size-4" /></button> : <kbd>/</kbd>}
             </label>
             <div className="mk-chips" role="group" aria-label={t("market.filter.ariaLabel")}>
-              {((isNativeApp() ? ["all", "deck", "course", "type", "theme"] : ["all", "deck", "course", "type", "theme", "plugin"]) as Filter[]).map((f) => (
-                <button key={f} aria-pressed={filter === f} onClick={() => setFilter(f)}>
-                  {t(FILTER_KEY[f])}
-                  {data && <span>{counts[f]}</span>}
-                </button>
-              ))}
+              {((isNativeApp() ? ["all", "deck", "course", "type", "theme"] : ["all", "deck", "course", "type", "theme", "plugin"]) as Filter[]).map((f) => {
+                const Icon = f === "all" ? null : KIND_ICON[f];
+                return (
+                  <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)}>
+                    {Icon && <Icon className="size-[14px]" />}
+                    {t(FILTER_KEY[f])}
+                    {data && <span>{counts[f]}</span>}
+                  </button>
+                );
+              })}
             </div>
 
             {error ? (
@@ -371,33 +375,46 @@ export function MarketPage() {
                 <div className="flex flex-wrap items-center gap-3"><Button variant="outline" onClick={() => load(true)}>{t("market.action.tryAgain")}</Button><Button variant="ghost" onClick={() => setTab("library")}>{t("market.error.seeWhatYouHave")}</Button></div>
               </section>
             ) : !data ? (
-              <>
-                <Skeleton className="mb-10 h-72 rounded-[18px]" />
-                <div className="grid gap-5 sm:grid-cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="aspect-[16/10] rounded-xl" />)}</div>
-              </>
+              <div className="space-y-8" aria-busy="true">
+                <div className="et-shimmer h-[380px] rounded-[24px]" />
+                <div className="grid gap-[22px] sm:grid-cols-3">
+                  {[0, 1, 2].map((i) => (
+                    <div key={i} className="overflow-hidden rounded-[22px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)]">
+                      <div className="et-shimmer aspect-[16/10] w-full" />
+                      <div className="space-y-2.5 p-4">
+                        <div className="et-shimmer h-4 w-3/5 rounded-full" />
+                        <div className="et-shimmer h-3 w-4/5 rounded-full" />
+                        <div className="et-shimmer h-3 w-2/5 rounded-full" />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
             ) : query || filter !== "all" ? (
-              shown.length === 0 ? (
-                <section className="mk-panel mk-none">
-                  <h3 className="mk-serif">{t("market.search.emptyTitle", { query })}</h3>
-                  <p>{t("market.search.emptyBody")}</p>
-                  <div className="flex flex-wrap items-center gap-3">
-                    <Button variant="outline" onClick={() => (setQuery(""), setFilter("all"))}>{t("market.search.clear")}</Button>
-                    {!serverless() && <Button variant="ghost" onClick={() => setPublishing(true)}>{t("market.search.publishOne")}</Button>}
-                  </div>
-                </section>
-              ) : (
-                <>
-                  <div className="mk-results-head">
-                    {query
-                      ? t("market.search.resultsForQuery", { count: shown.length, n: fmtNumber(shown.length), query })
-                      : t("market.search.results", { count: shown.length, n: fmtNumber(shown.length) })}
-                    {filter !== "all" && <Button variant="ghost" size="sm" className="text-foreground" onClick={() => setFilter("all")}>{t("market.search.showEverything")}</Button>}
-                  </div>
-                  <div className="mk-grid">{shown.map((it) => <AnyTile key={it.key} it={it} counts={stats[it.key]} onOpen={() => open(it)} onTry={tryOn} />)}</div>
-                </>
-              )
+              <div key={`mk-filter:${filter}:${query ? "q" : "all"}`} className="mk-tab-in">
+                {shown.length === 0 ? (
+                  <section className="mk-panel mk-none">
+                    <h3 className="mk-serif">{t("market.search.emptyTitle", { query })}</h3>
+                    <p>{t("market.search.emptyBody")}</p>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <Button variant="outline" onClick={() => (setQuery(""), setFilter("all"))}>{t("market.search.clear")}</Button>
+                      {!serverless() && <Button variant="ghost" onClick={() => setPublishing(true)}>{t("market.search.publishOne")}</Button>}
+                    </div>
+                  </section>
+                ) : (
+                  <>
+                    <div className="mk-results-head">
+                      {query
+                        ? t("market.search.resultsForQuery", { count: shown.length, n: fmtNumber(shown.length), query })
+                        : t("market.search.results", { count: shown.length, n: fmtNumber(shown.length) })}
+                      {filter !== "all" && <Button variant="ghost" size="sm" className="text-foreground" onClick={() => setFilter("all")}>{t("market.search.showEverything")}</Button>}
+                    </div>
+                    <div className="mk-grid">{shown.map((it) => <AnyTile key={it.key} it={it} counts={stats[it.key]} onOpen={() => open(it)} onTry={tryOn} />)}</div>
+                  </>
+                )}
+              </div>
             ) : (
-              <>
+              <div key="mk-home" className="mk-tab-in">
                 <Featured items={featured} stats={stats} onOpen={open} onChanged={() => (void load(true), void reloadStats())} />
                 <section className="mk-shelf" data-decks-grid>
                   <div className="mk-shelf-head">
@@ -421,7 +438,7 @@ export function MarketPage() {
                 <Shelf title={t("market.shelf.comingSoonTitle")} sub={t("market.shelf.comingSoonSub")} items={soon} stats={stats} onOpen={open} onTry={tryOn} data-soon-section />
                 {!isNativeApp() && <Shelf title={t("market.filter.plugins")} sub={t("market.shelf.pluginsSub")} items={sorted(items.filter((it) => !it.paid && it.e.kind === "plugin"))} stats={stats} onAll={() => setFilter("plugin")} onOpen={open} onTry={tryOn} />}
                 <Shelf title={t("market.filter.themes")} sub={t("market.shelf.themesSub")} items={sorted(items.filter((it) => !it.paid && it.e.kind === "theme"))} stats={stats} onAll={() => setFilter("theme")} onOpen={open} onTry={tryOn} themes />
-              </>
+              </div>
             )}
             {data && !error && (
               <p className="mk-fine mt-10" data-age-note>
@@ -429,7 +446,7 @@ export function MarketPage() {
                 {hiddenAuthors.length > 0 && <>{" "}{withSlot(t("market.footer.hiddenAuthors", { count: hiddenAuthors.length, n: fmtNumber(hiddenAuthors.length), link: "\0" }), <a href="/settings#privacy" className="underline underline-offset-2 hover:text-foreground" onClick={(x) => (x.preventDefault(), navigate("/settings#privacy"))}>{t("market.footer.showAgainLink")}</a>)}</>}
               </p>
             )}
-          </>
+          </div>
         )}
       </>
     );
@@ -445,12 +462,112 @@ export function MarketPage() {
           <Button variant="outline" onClick={() => navigate("/market")}>{t("market.notFound.back")}</Button>
         </section>
       ) : want && !detail && !error ? (
-        <Skeleton className="h-96 rounded-2xl" />
+        <div className="space-y-6" aria-busy="true">
+          <div className="flex items-center justify-between">
+            <div className="et-shimmer h-9 w-28 rounded-full" />
+            <div className="et-shimmer size-9 rounded-full" />
+          </div>
+          <div className="space-y-3">
+            <div className="et-shimmer h-3.5 w-20 rounded-full" />
+            <div className="et-shimmer h-10 w-64 rounded-xl" />
+            <div className="et-shimmer h-11 w-48 rounded-full" />
+          </div>
+          <div className="et-shimmer h-20 rounded-[22px]" />
+          <div className="et-shimmer h-80 rounded-[20px]" />
+        </div>
       ) : (
         body
       )}
       {publishing && <PublishDialog repo={repo} onClose={() => setPublishing(false)} />}
     </Page>
+  );
+}
+
+// ------------------------------------------------------------------ segmented tabs
+
+/** Sliding-lens pill segmented bar with ResizeObserver measurement and keyboard arrow navigation. */
+function MarketTabs({
+  tabs,
+  tab,
+  labels,
+  yoursCount,
+  locale,
+  onSelect,
+  ariaLabel,
+}: {
+  tabs: Tab[];
+  tab: Tab;
+  labels: Record<Tab, string>;
+  yoursCount: number;
+  locale: string;
+  onSelect(t: Tab): void;
+  ariaLabel: string;
+}) {
+  const navRef = useRef<HTMLElement>(null);
+  const btnRefs = useRef(new Map<Tab, HTMLButtonElement>());
+  const [lens, setLens] = useState<{ x: number; w: number } | null>(null);
+  const [ready, setReady] = useState(false);
+
+  useLayoutEffect(() => {
+    const place = () => {
+      const btn = btnRefs.current.get(tab);
+      if (btn) setLens({ x: btn.offsetLeft, w: btn.offsetWidth });
+    };
+    place();
+    const ro = new ResizeObserver(place);
+    if (navRef.current) ro.observe(navRef.current);
+    for (const el of btnRefs.current.values()) ro.observe(el);
+    return () => ro.disconnect();
+  }, [tab, tabs.length, yoursCount, locale]);
+
+  // Enable spring slide transitions after the initial resting position is painted.
+  useEffect(() => {
+    if (!lens || ready) return;
+    const id = requestAnimationFrame(() => setReady(true));
+    return () => cancelAnimationFrame(id);
+  }, [lens, ready]);
+
+  const onKeyDown = (e: React.KeyboardEvent, idx: number) => {
+    let next = -1;
+    if (e.key === "ArrowRight") next = (idx + 1) % tabs.length;
+    else if (e.key === "ArrowLeft") next = (idx - 1 + tabs.length) % tabs.length;
+    else if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = tabs.length - 1;
+    if (next < 0) return;
+    e.preventDefault();
+    const target = tabs[next];
+    onSelect(target);
+    btnRefs.current.get(target)?.focus();
+  };
+
+  return (
+    <nav ref={navRef} className="mk-tabs" aria-label={ariaLabel} data-market-tabs>
+      {lens && (
+        <span
+          aria-hidden="true"
+          className="mk-tabs-lens"
+          data-ready={ready || undefined}
+          style={{ width: lens.w, transform: `translate3d(${lens.x}px, 0, 0)` }}
+        />
+      )}
+      {tabs.map((tb, idx) => (
+        <button
+          key={tb}
+          type="button"
+          ref={(el) => {
+            if (el) btnRefs.current.set(tb, el);
+            else btnRefs.current.delete(tb);
+          }}
+          className={cn(!lens && "mk-tab-fallback")}
+          onClick={() => onSelect(tb)}
+          onKeyDown={(e) => onKeyDown(e, idx)}
+          aria-current={tab === tb ? "page" : undefined}
+        >
+          {labels[tb]}
+          {tb === "library" && yoursCount > 0 && <span>{yoursCount}</span>}
+        </button>
+      ))}
+    </nav>
   );
 }
 
@@ -528,7 +645,7 @@ function Hero({ it, counts, onOpen, onChanged }: { it: Item; counts?: EntryCount
       );
     btn = f.installed === "installed"
       ? <Button className="mk-big" onClick={(x) => (stop(x), goTo())}>{t("market.action.open")}</Button>
-      : <Button className="mk-big gap-1.5" disabled={busy} onClick={(x) => (stop(x), void get())}>{busy ? <Loader2 className="size-4 animate-spin" /> : f.installed === "update" ? <RefreshCw className="size-4" /> : <Check className="size-[18px]" strokeWidth={2.4} />}{f.installed === "update" ? t("market.action.update") : t("market.action.getIt")}</Button>;
+      : <Button className="mk-big gap-1.5" disabled={busy} onClick={(x) => (stop(x), void get())}>{busy ? <Loader2 className="size-4 animate-spin" /> : f.installed === "update" ? <RefreshCw className="size-4" /> : <Download className="size-4" />}{f.installed === "update" ? t("market.action.update") : t("market.action.getIt")}</Button>;
   }
   return (
     <div className="mk-hero" role="link" tabIndex={0} onClick={onOpen} onKeyDown={(x) => x.key === "Enter" && x.target === x.currentTarget && onOpen()} data-market-hero={it.key}>
@@ -597,11 +714,11 @@ function Cover({ entry }: { entry: MarketEntry }) {
   const Icon = KIND_ICON[entry.kind];
   const samples: string[] = s.samples ?? [];
   return (
-    <div className="flex size-full min-w-0 flex-col gap-2.5 overflow-hidden p-4">
-      <div className="mk-eyebrow flex items-center gap-1.5"><Icon className="size-3.5" />{kindLabel(entry.kind)}</div>
+    <div className="flex size-full min-w-0 flex-col gap-2.5 overflow-hidden bg-gradient-to-br from-primary/14 via-[var(--et-tile-bg)] to-[var(--et-tile-elevated)] p-4">
+      <div className="mk-eyebrow flex items-center gap-1.5 text-primary"><Icon className="size-3.5" />{kindLabel(entry.kind)}</div>
       <div className="flex min-h-0 flex-1 flex-col justify-center gap-1.5">
         {(samples.length ? samples : [entry.name]).slice(0, 2).map((line, i) => (
-          <div key={i} className="mk-serif truncate rounded-md border bg-card px-3 py-2 text-[15px] text-card-foreground shadow-sm" style={{ marginLeft: i * 10, marginRight: -i * 10, opacity: 1 - i * 0.3 }}>{line}</div>
+          <div key={i} className="mk-serif truncate rounded-[12px] border border-[var(--et-tile-border)] bg-[var(--et-tile-elevated)] px-3.5 py-2 text-[14.5px] text-foreground" style={{ marginLeft: i * 10, marginRight: -i * 10, opacity: 1 - i * 0.28 }}>{line}</div>
         ))}
       </div>
     </div>
@@ -648,7 +765,7 @@ function Palette4({ theme }: { theme: Theme }) {
 function Yours({ data, showBought, onOpen, onChanged, onThemes }: { data: { selectedTheme: string; entries: MarketEntry[] } | null; showBought: boolean; onOpen(e: MarketEntry): void; onChanged(): void; onThemes(): void }) {
   const { t } = useI18n();
   const [busy, setBusy] = useState<string | null>(null);
-  if (!data) return <Skeleton className="h-64 rounded-2xl" />;
+  if (!data) return <div className="et-shimmer h-64 rounded-[24px]" />;
   const inst = [...data.entries.filter((e) => e.installed && e.kind !== "theme")].sort((a, b) => featRank(a.id, false, a.kind) - featRank(b.id, false, b.kind));
   const themes = data.entries.filter((e) => e.installed && e.kind === "theme");
   const ups = inst.filter((e) => e.installed === "update");
@@ -700,9 +817,9 @@ function Yours({ data, showBought, onOpen, onChanged, onThemes }: { data: { sele
               <div className="mk-li-text"><b>{e.name}</b><small>{metaLine(e)} · v{e.version}{e.installed === "update" && <em> · {t("market.yours.newVersion")}</em>}</small></div>
               <div className="mk-li-acts" onClick={(x) => x.stopPropagation()}>
                 {e.installed === "update" ? (
-                  <button className="mk-get" disabled={!!busy} onClick={() => void install([e], e.id)}>{busy === e.id ? <Loader2 className="size-4 animate-spin" /> : t("market.action.update")}</button>
+                  <button type="button" className="mk-get" disabled={!!busy} onClick={() => void install([e], e.id)}>{busy === e.id ? <Loader2 className="size-4 animate-spin" /> : t("market.action.update")}</button>
                 ) : (
-                  <button className="mk-get ghost" onClick={() => goTo(e)}>{t("market.action.open")}</button>
+                  <button type="button" className="mk-get ghost" onClick={() => goTo(e)}>{t("market.action.open")}</button>
                 )}
               </div>
             </div>
@@ -720,7 +837,7 @@ function Yours({ data, showBought, onOpen, onChanged, onThemes }: { data: { sele
                 <div className="mk-li-thumb"><Palette4 theme={s_(e).theme} /></div>
                 <div className="mk-li-text"><b>{e.name}</b><small>{metaLine(e)}{e.installed === "update" && <em> · {t("market.yours.newVersion")}</em>}</small></div>
                 <div className="mk-li-acts" onClick={(x) => x.stopPropagation()}>
-                  <button className={cn("mk-get", inUse && "ghost")} disabled={inUse || !!busy} onClick={() => void install([e], e.id, true)}>{busy === e.id ? <Loader2 className="size-4 animate-spin" /> : inUse ? t("market.state.inUse") : t("market.action.use")}</button>
+                  <button type="button" className={cn("mk-get", inUse && "ghost")} disabled={inUse || !!busy} onClick={() => void install([e], e.id, true)}>{busy === e.id ? <Loader2 className="size-4 animate-spin" /> : inUse ? t("market.state.inUse") : t("market.action.use")}</button>
                 </div>
               </div>
             );
@@ -818,7 +935,7 @@ function EntryDetail({ entry, all, repo, inUse, trying, signedIn, menu, notice, 
   } else {
     actions = (
       <Button className="mk-big gap-2" disabled={!!busy} onClick={() => install(false)} data-install={entry.id}>
-        {busy ? spin : <Download className="size-4" />}{t("market.action.getIt")}<span className="rounded-[5px] bg-primary-foreground/20 px-1.5 py-0.5 text-[12.5px] font-semibold opacity-80">{t("market.state.free")}</span>
+        {busy ? spin : <Download className="size-4" />}{t("market.action.getIt")}<span className="rounded-full bg-primary-foreground/20 px-2 py-0.5 text-[12px] font-semibold opacity-90">{t("market.state.free")}</span>
       </Button>
     );
   }
@@ -937,8 +1054,8 @@ function TypePreview({ file }: { file: MarketFile | null }) {
     const r = await api.previewType(def, sample, { seed: d.seed, answer });
     return r.grade ?? null;
   }, [def, sample]);
-  if (err) return <div className="rounded-xl border p-4 text-sm text-destructive">{err}</div>;
-  if (!def || !html) return <Skeleton className="h-72 rounded-xl" />;
+  if (err) return <div className="rounded-[16px] border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">{err}</div>;
+  if (!def || !html) return <div className="et-shimmer h-72 rounded-[18px]" />;
   return (
     <div data-type-preview>
       <div className="mb-2 flex items-center gap-1.5 text-xs text-muted-foreground"><Eye className="size-3.5" /> {t("market.detail.typePreviewNote")}</div>

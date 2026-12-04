@@ -2,7 +2,7 @@
 // /api/export) load from the Etude server on the desktop. With no server (the web edition and the
 // phone apps, see transport.ts) the browser can't fetch them, so they're answered by the core worker
 // and handed to the page as blob: URLs.
-import { useEffect, useState, type ComponentProps } from "react";
+import { useEffect, useState, useSyncExternalStore, type ComponentProps } from "react";
 import { toast } from "sonner";
 import { ArrowDownToLine } from "lucide-react";
 import { etudeFetch, isLocal } from "@/lib/transport";
@@ -88,27 +88,59 @@ export function acquireBlobUrl(path: string): { promise: Promise<string>; releas
   };
 }
 
+const noopSubscribe = () => () => {};
+
+let mediaArrivalCount = 0;
+const mediaArrivalSubs = new Set<() => void>();
+let mediaArrivalListening = false;
+function onMediaArrival() {
+  mediaArrivalCount++;
+  for (const fn of mediaArrivalSubs) fn();
+}
+function subscribeMediaArrivals(fn: () => void) {
+  mediaArrivalSubs.add(fn);
+  if (!mediaArrivalListening) {
+    mediaArrivalListening = true;
+    window.addEventListener(MEDIA_EVENT, onMediaArrival);
+  }
+  return () => {
+    mediaArrivalSubs.delete(fn);
+    if (mediaArrivalSubs.size === 0 && mediaArrivalListening) {
+      mediaArrivalListening = false;
+      window.removeEventListener(MEDIA_EVENT, onMediaArrival);
+    }
+  };
+}
+const getMediaArrivalCount = () => mediaArrivalCount;
+
+const mediaPendingSubs = new Set<() => void>();
+let mediaPendingListening = false;
+function onMediaState() {
+  for (const fn of mediaPendingSubs) fn();
+}
+function subscribeMediaPending(fn: () => void) {
+  mediaPendingSubs.add(fn);
+  if (!mediaPendingListening) {
+    mediaPendingListening = true;
+    window.addEventListener(MEDIA_STATE_EVENT, onMediaState);
+  }
+  return () => {
+    mediaPendingSubs.delete(fn);
+    if (mediaPendingSubs.size === 0 && mediaPendingListening) {
+      mediaPendingListening = false;
+      window.removeEventListener(MEDIA_STATE_EVENT, onMediaState);
+    }
+  };
+}
+
 /** Counts media files arriving from another device (MEDIA_EVENT), so a missing image can ask again. */
-export function useMediaArrivals(): number {
-  const [n, setN] = useState(0);
-  useEffect(() => {
-    const h = () => setN((k) => k + 1);
-    window.addEventListener(MEDIA_EVENT, h);
-    return () => window.removeEventListener(MEDIA_EVENT, h);
-  }, []);
-  return n;
+export function useMediaArrivals(enabled = true): number {
+  return useSyncExternalStore(enabled ? subscribeMediaArrivals : noopSubscribe, getMediaArrivalCount, getMediaArrivalCount);
 }
 
 /** Whether media files are still on their way from the sync. */
-export function useMediaPending(): boolean {
-  const [pending, setPending] = useState(mediaPending);
-  useEffect(() => {
-    const h = () => setPending(mediaPending());
-    window.addEventListener(MEDIA_STATE_EVENT, h);
-    h();
-    return () => window.removeEventListener(MEDIA_STATE_EVENT, h);
-  }, []);
-  return pending;
+export function useMediaPending(enabled = true): boolean {
+  return useSyncExternalStore(enabled ? subscribeMediaPending : noopSubscribe, mediaPending, () => false);
 }
 
 /** `src` for an <img>, <video> or <audio>: the URL itself with a server, a blob: URL without one (undefined while it loads). */
@@ -122,7 +154,7 @@ function useEtudeMedia(url: string | null | undefined): { src: string | undefine
   const [src, setSrc] = useState<{ path: string; url: string } | null>(null);
   // A file that wasn't here may arrive with the media sync: then it's asked for again.
   const [missing, setMissing] = useState(false);
-  const arrivals = useMediaArrivals();
+  const arrivals = useMediaArrivals(!!path && missing);
   useEffect(() => {
     if (!path) return;
     let live = true;
@@ -187,19 +219,19 @@ export function etudeDownload(e: React.MouseEvent<HTMLAnchorElement>) {
 }
 
 /** <img> that also loads the app's own URLs when there's no server. */
-export function EtudeImg({ src, onError, ...rest }: ComponentProps<"img">) {
+export function EtudeImg({ src, onError, loading = "lazy", decoding = "async", ...rest }: ComponentProps<"img">) {
   // A collection image that isn't here yet says it's on its way while media files sync, and is drawn again when they arrive.
-  const arrivals = useMediaArrivals();
-  const pending = useMediaPending();
+  const collection = /^\/media\//.test(ownPath(src) ?? "");
+  const arrivals = useMediaArrivals(collection);
+  const pending = useMediaPending(collection);
   const [failed, setFailed] = useState<{ src: string | undefined; at: number } | null>(null);
   const failedAt = failed && failed.src === src ? failed.at : null;
   useEffect(() => {
     setFailed(null);
   }, [src]);
   const media = useEtudeMedia(src);
-  const collection = /^\/media\//.test(ownPath(src) ?? "");
   if (collection && pending && (media.missing || failedAt === arrivals)) return <ImageOnItsWay className={rest.className} width={rest.width} height={rest.height} />;
-  return <img {...rest} key={failedAt === null ? "first" : arrivals} src={media.src} onError={(e) => (setFailed({ src, at: arrivals }), onError?.(e))} />;
+  return <img {...rest} loading={loading} decoding={decoding} key={failedAt === null ? "first" : arrivals} src={media.src} onError={(e) => (setFailed({ src, at: arrivals }), onError?.(e))} />;
 }
 
 function ImageOnItsWay({ className, width, height }: { className?: string; width?: number | string; height?: number | string }) {

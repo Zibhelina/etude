@@ -1117,7 +1117,7 @@ export const ModelPicker = memo(function ModelPicker({ models, value, onPick, si
           <ChevronDown className="size-3.5 shrink-0 opacity-80 transition-opacity group-hover/model:opacity-100 group-focus-visible/model:opacity-100 group-data-[state=open]/model:opacity-100 pointer-coarse:opacity-100" />
         </button>
       </PopoverTrigger>
-      <PopoverContent align={side === "top" ? "end" : "start"} side={side} sideOffset={8} className="w-[min(20rem,calc(100vw-1.5rem))] overflow-hidden rounded-[18px] p-0">
+      <PopoverContent align={side === "top" ? "end" : "start"} side={side} sideOffset={8} className="et-liquid-morph-popover w-[min(20rem,calc(100vw-1.5rem))] overflow-hidden rounded-[18px] p-0">
         <Command filter={(v, s) => (v.toLowerCase().includes(s.toLowerCase()) ? 1 : 0)}>
           <PickerSearch placeholder={t("agent.model.searchPlaceholder")} onReload={onReload} />
           <CommandList className="max-h-72">

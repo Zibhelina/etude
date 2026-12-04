@@ -315,7 +315,7 @@ export const AgentSwitcher = memo(function AgentSwitcher({ current, onPick, disa
       <PopoverContent
         align="start"
         sideOffset={6}
-        className="w-[min(17rem,calc(100vw-1.5rem))] overflow-hidden rounded-[18px] p-0"
+        className="et-liquid-morph-popover w-[min(17rem,calc(100vw-1.5rem))] overflow-hidden rounded-[18px] p-0"
         data-agent-switcher-list
         // The arrow keys and Enter work at once: focus goes to the list, not the popover around it.
         onOpenAutoFocus={(e) => (e.preventDefault(), list.current?.focus())}

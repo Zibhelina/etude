@@ -89,7 +89,7 @@ export const ControlPicker = memo(function ControlPicker({ control, onPick, disa
           <ChevronDown className="achat-pill-chev" />
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" side="top" sideOffset={10} className={cn("overflow-hidden rounded-[18px] p-0", long ? "w-[min(21rem,calc(100vw-1.5rem))]" : "w-52")} data-agent-control-list={control.id}>
+      <PopoverContent align="start" side="top" sideOffset={10} className={cn("et-liquid-morph-popover overflow-hidden rounded-[18px] p-0", long ? "w-[min(21rem,calc(100vw-1.5rem))]" : "w-52")} data-agent-control-list={control.id}>
         <Command filter={(v, s) => (v.toLowerCase().includes(s.toLowerCase()) ? 1 : 0)}>
           {(long || onReload) && <PickerSearch placeholder={t("agent.control.searchPlaceholder", { name: control.name.toLowerCase() })} onReload={onReload} />}
           <CommandList className="max-h-80">
@@ -146,7 +146,7 @@ export const PermissionPicker = memo(function PermissionPicker({ external }: { /
         </TooltipTrigger>
         <TooltipContent>{hint}</TooltipContent>
       </Tooltip>
-      <PopoverContent align="end" side="top" sideOffset={10} className="w-[min(18.5rem,calc(100vw-1.5rem))] rounded-[18px] p-2" data-agent-permission-list>
+      <PopoverContent align="end" side="top" sideOffset={10} className="et-liquid-morph-popover w-[min(18.5rem,calc(100vw-1.5rem))] rounded-[18px] p-2" data-agent-permission-list>
         <div role="radiogroup" aria-label={t("agent.permission.groupAria")} className="flex flex-col">
           {PERMISSIONS.map((p) => {
             const on = p.value === value;
@@ -259,7 +259,7 @@ export const ContextRing = memo(function ContextRing({ usage, facts, extra, onPi
         </TooltipTrigger>
         <TooltipContent>{hint}</TooltipContent>
       </Tooltip>
-      <PopoverContent align="end" side="top" sideOffset={10} className="w-[min(19rem,calc(100vw-1.5rem))] rounded-[20px] p-4" data-agent-session>
+      <PopoverContent align="end" side="top" sideOffset={10} className="et-liquid-morph-popover w-[min(19rem,calc(100vw-1.5rem))] rounded-[20px] p-4 [--morph-r:20px]" data-agent-session>
         <h4 className="achat-h">{t("agent.context.heading")}</h4>
         {usage ? (
           <>

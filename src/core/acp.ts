@@ -7,7 +7,7 @@
 // the collection closes or this process exits.
 
 import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync } from "node:fs";
+import { statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { basename, join } from "node:path";
 import { homedir } from "node:os";
@@ -98,7 +98,7 @@ export function agentCwd(def: Pick<AcpAgentDef, "cwd">): string {
   const c = def.cwd?.trim();
   if (!c) return homedir();
   if (c === "~") return homedir();
-  if (c.startsWith("~/")) return join(homedir(), c.slice(2));
+  if (/^~[\\/]/.test(c)) return join(homedir(), c.slice(2));
   return c;
 }
 
@@ -267,7 +267,13 @@ export class AcpConnection {
     const def = this.def;
     this.exited = null;
     this.stderrTail = "";
-    if (def.cwd && !existsSync(agentCwd(def))) throw new AcpError(`${def.name} works in ${def.cwd}, which doesn't exist on this computer; change the folder in Settings → AI → Agents`);
+    if (def.cwd) {
+      let isDir = false;
+      try {
+        isDir = statSync(agentCwd(def)).isDirectory();
+      } catch {}
+      if (!isDir) throw new AcpError(`${def.name} works in ${def.cwd}, which doesn't exist on this computer; change the folder in Settings → AI → Agents`);
+    }
     const child = spawn(def.command, def.args, {
       cwd: agentCwd(def),
       env: agentEnv(def),

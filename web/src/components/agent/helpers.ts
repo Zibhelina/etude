@@ -269,7 +269,8 @@ export type DiffLine = { kind: "same" | "add" | "del" | "gap"; text: string; a?:
  * skipped. Common lines at both ends are matched first; a middle too large to compare line by line shows as
  * removed then added.
  */
-export function lineDiff(before: string | null, after: string, context = 3): DiffLine[] {
+export function lineDiff(before: string | null, after: string, context = 3, startLine = 1): DiffLine[] {
+  const offset = Math.max(0, startLine - 1);
   const a = before === null || before === "" ? [] : before.split("\n");
   const b = after === "" ? [] : after.split("\n");
   let head = 0;
@@ -279,7 +280,7 @@ export function lineDiff(before: string | null, after: string, context = 3): Dif
   const am = a.slice(head, a.length - tail);
   const bm = b.slice(head, b.length - tail);
   const all: DiffLine[] = [];
-  for (let i = 0; i < head; i++) all.push({ kind: "same", text: a[i], a: i + 1, b: i + 1 });
+  for (let i = 0; i < head; i++) all.push({ kind: "same", text: a[i], a: offset + i + 1, b: offset + i + 1 });
   if (am.length * bm.length <= 1_000_000) {
     // Longest common subsequence over the middle.
     const n = am.length;
@@ -290,22 +291,22 @@ export function lineDiff(before: string | null, after: string, context = 3): Dif
     let j = 0;
     while (i < n || j < m) {
       if (i < n && j < m && am[i] === bm[j]) {
-        all.push({ kind: "same", text: am[i], a: head + i + 1, b: head + j + 1 });
+        all.push({ kind: "same", text: am[i], a: offset + head + i + 1, b: offset + head + j + 1 });
         i++;
         j++;
       } else if (j < m && (i >= n || lcs[i][j + 1] >= lcs[i + 1][j])) {
-        all.push({ kind: "add", text: bm[j], b: head + j + 1 });
+        all.push({ kind: "add", text: bm[j], b: offset + head + j + 1 });
         j++;
       } else {
-        all.push({ kind: "del", text: am[i], a: head + i + 1 });
+        all.push({ kind: "del", text: am[i], a: offset + head + i + 1 });
         i++;
       }
     }
   } else {
-    am.forEach((text, i) => all.push({ kind: "del", text, a: head + i + 1 }));
-    bm.forEach((text, j) => all.push({ kind: "add", text, b: head + j + 1 }));
+    am.forEach((text, i) => all.push({ kind: "del", text, a: offset + head + i + 1 }));
+    bm.forEach((text, j) => all.push({ kind: "add", text, b: offset + head + j + 1 }));
   }
-  for (let k = 0; k < tail; k++) all.push({ kind: "same", text: a[a.length - tail + k], a: a.length - tail + k + 1, b: b.length - tail + k + 1 });
+  for (let k = 0; k < tail; k++) all.push({ kind: "same", text: a[a.length - tail + k], a: offset + a.length - tail + k + 1, b: offset + b.length - tail + k + 1 });
   // Only the changes and their context.
   const keep = new Array(all.length).fill(false);
   all.forEach((l, k) => {

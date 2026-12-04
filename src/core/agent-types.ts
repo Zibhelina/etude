@@ -32,6 +32,8 @@ export interface FileDiff {
   path: string;
   oldText: string | null;
   newText: string;
+  /** First 1-based line number of oldText/newText when leading unchanged lines were trimmed from a large file. */
+  startLine?: number;
   /** The texts were cut to fit; the diff shows only their start. */
   cut?: boolean;
 }
@@ -175,7 +177,7 @@ export type AgentEvent =
   | { type: "error"; error: string }
   | { type: "thought"; delta: string; ms: number }
   | { type: "plan"; entries: PlanEntry[] }
-  | { type: "usage"; usage: ContextUse }
+  | { type: "usage"; usage: ContextUse | null }
   | { type: "controls"; controls: ChatControls }
   | { type: "tasks"; tasks: BackgroundTask[] }
   /** The model asked to see the screen: the app answers with POST /api/agent/turns/:turn/look. */

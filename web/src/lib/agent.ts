@@ -18,6 +18,7 @@ export interface FileDiff {
   path: string;
   oldText: string | null;
   newText: string;
+  startLine?: number;
   cut?: boolean;
 }
 
@@ -161,7 +162,7 @@ export type AgentEvent =
   | { type: "thought"; delta: string; ms: number }
   | { type: "plan"; entries: PlanEntry[] }
   | { type: "steer"; text: string; attachments?: Attachment[] }
-  | { type: "usage"; usage: ContextUse }
+  | { type: "usage"; usage: ContextUse | null }
   | { type: "controls"; controls: ChatControls }
   | { type: "tasks"; tasks: BackgroundTask[] };
 

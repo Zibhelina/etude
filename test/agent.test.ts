@@ -626,6 +626,7 @@ test("compact: /compact summarizes the chat; later turns hear the summary instea
     assert.deepEqual((await a.controls(conv.id)).commands?.map((c) => c.name), ["clear", "compact"]);
     await a.send(conv.id, { text: "I want to learn Spanish verbs, remember that" });
     const c = (await a.send(conv.id, { text: "/compact keep the language" })).content as AssistantContent;
+    assert.equal(fake.titleBodies.length, 0, "/compact doesn't trigger retitle");
     const it = c.items.find((i) => i.type === "tool") as any;
     assert.equal(it.tool, "compact");
     assert.equal(it.status, "done");
@@ -654,12 +655,30 @@ test("clear: /clear starts the chat over for the model; the messages before it a
     await a.send(conv.id, { text: "my secret word is pineapple" });
     const c = (await a.send(conv.id, { text: "/clear" })).content as AssistantContent;
     assert.equal(fake.bodies.length, 1, "/clear asks no model");
+    assert.equal(fake.titleBodies.length, 0, "/clear doesn't trigger retitle");
     assert.equal((c.items[0] as any).tool, "clear");
     await a.send(conv.id, { text: "what is my secret word?" });
     const sent = JSON.stringify(fake.bodies[1].messages);
     assert.ok(!sent.includes("pineapple") && !sent.includes("/clear"));
     assert.ok(sent.includes("what is my secret word?"));
     assert.equal(a.conversation(conv.id).messages.length, 6, "the chat still shows everything");
+  } finally {
+    e.close();
+    await fake.close();
+  }
+});
+
+test("auto-compact: doesn't emit a 0-message compact step when history is huge but has too few messages to compact", async () => {
+  const big = "x".repeat(410_000);
+  const fake = await fakeModel("chat", [{ text: "Got it." }, { text: "Still here." }]);
+  const { e } = await collection({ kind: "openai-chat", url: `${fake.base}/v1/chat/completions`, model: "fake-chat" });
+  try {
+    const a = agentFor(e);
+    const conv = a.createConversation("custom:fake-chat");
+    await a.send(conv.id, { text: big });
+    const c = (await a.send(conv.id, { text: "follow up" })).content as AssistantContent;
+    assert.ok(!c.items.some((i) => i.type === "tool" && i.tool === "compact"), "no noisy 0-message compact step");
+    assert.equal(c.text, "Still here.");
   } finally {
     e.close();
     await fake.close();

@@ -27,6 +27,7 @@ import {
   diffCounts,
   lineDiff,
   planProgress,
+  type DiffLine,
   fmtBytes,
   formatElapsed,
   modelLabel,
@@ -688,19 +689,29 @@ export const ToolRow = memo(function ToolRow({ item }: { item: ToolItem }) {
     </>
   );
   const diffs = item.diffs ?? [];
+  const diffEntries = useMemo(() => diffs.map((d) => ({ diff: d, lines: lineDiff(d.oldText, d.newText, 3, d.startLine ?? 1) })), [diffs]);
+  const extraOutput = useMemo(() => {
+    if (!item.output) return "";
+    if (!diffs.length) return item.output;
+    const placeholders = new Set(diffs.map((d) => `${d.path} changed`));
+    return item.output.split("\n").filter((l) => !placeholders.has(l)).join("\n").trim();
+  }, [item.output, diffs]);
   if (!item.output && !diffs.length) return <RowShell icon={icon}>{body}</RowShell>;
   return (
     <div>
-      <RowShell icon={icon} onClick={() => setOpen((o) => !o)} expanded={open} trailing={<>{diffs.length > 0 && <DiffCount diffs={diffs} />}<Chevron open={open} /></>}>
+      <RowShell icon={icon} onClick={() => setOpen((o) => !o)} expanded={open} trailing={<>{diffEntries.length > 0 && <DiffCount entries={diffEntries} />}<Chevron open={open} /></>}>
         {body}
       </RowShell>
       <SmoothFold open={open}>
         {() =>
-          diffs.length ? (
+          diffEntries.length ? (
             <div className="mt-1 mb-1 flex flex-col gap-1.5">
-              {diffs.map((d, i) => (
-                <DiffView key={`${d.path}.${i}`} diff={d} />
+              {diffEntries.map(({ diff, lines }, i) => (
+                <DiffView key={`${diff.path}.${i}`} diff={diff} lines={lines} />
               ))}
+              {extraOutput && (
+                <pre className="max-h-64 overflow-auto rounded-[14px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] px-3 py-2 font-mono text-[11.5px] whitespace-pre-wrap">{extraOutput}</pre>
+              )}
             </div>
           ) : (
             <pre className="mt-1 mb-1 max-h-64 overflow-auto rounded-[14px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] px-3 py-2 font-mono text-[11.5px] whitespace-pre-wrap">{item.output}</pre>
@@ -712,13 +723,17 @@ export const ToolRow = memo(function ToolRow({ item }: { item: ToolItem }) {
 });
 
 /** "+12 −3" for the files a step changed. */
-function DiffCount({ diffs }: { diffs: FileDiff[] }) {
+function DiffCount({ entries }: { entries: { diff: FileDiff; lines: DiffLine[] }[] }) {
   const { added, removed } = useMemo(
-    () => diffs.reduce((n, d) => {
-      const c = diffCounts(lineDiff(d.oldText, d.newText, 0));
-      return { added: n.added + c.added, removed: n.removed + c.removed };
-    }, { added: 0, removed: 0 }),
-    [diffs],
+    () =>
+      entries.reduce(
+        (n, { lines }) => {
+          const c = diffCounts(lines);
+          return { added: n.added + c.added, removed: n.removed + c.removed };
+        },
+        { added: 0, removed: 0 },
+      ),
+    [entries],
   );
   return (
     <span className="shrink-0 font-mono text-[11px] tabular-nums" data-agent-diff-count>
@@ -728,9 +743,9 @@ function DiffCount({ diffs }: { diffs: FileDiff[] }) {
 }
 
 /** One changed file: its path, then the changed lines with a little context, as a unified diff. */
-export function DiffView({ diff }: { diff: FileDiff }) {
+export function DiffView({ diff, lines: precomputed }: { diff: FileDiff; lines?: DiffLine[] }) {
   const { t, fmtNumber } = useI18n();
-  const lines = useMemo(() => lineDiff(diff.oldText, diff.newText), [diff.oldText, diff.newText]);
+  const lines = useMemo(() => precomputed ?? lineDiff(diff.oldText, diff.newText, 3, diff.startLine ?? 1), [precomputed, diff.oldText, diff.newText, diff.startLine]);
   const slash = Math.max(diff.path.lastIndexOf("/"), diff.path.lastIndexOf("\\"));
   const counts = diffCounts(lines);
   return (

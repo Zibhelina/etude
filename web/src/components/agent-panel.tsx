@@ -1,5 +1,5 @@
 // "Ask Etude": the assistant's launcher and side panel. The panel pushes the page on desktop and is a full-screen sheet on phones.
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { ControlPicker, ContextRing, PermissionPicker, PILL, type SessionFacts } from "@/components/agent-controls";
 import { localizedModelControl } from "@/lib/agent-control-labels";
@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { RichContext } from "@/components/agent-rich";
 import { Logo } from "@/components/logo";
-import { agentApi, agentKeptSession, type AgentEvent, type AssistantContent, type Attachment, type BackgroundTask, type ChatControls, type ContextUse, type Conversation, type Message, type ModelGroup, type ToolItem } from "@/lib/agent";
+import { agentApi, agentKeptSession, permissionStore, type AgentEvent, type AssistantContent, type Attachment, type BackgroundTask, type ChatControls, type ContextUse, type Conversation, type Message, type ModelGroup, type ToolItem } from "@/lib/agent";
 import { appPath, navigate } from "@/lib/router";
 import { inAskPanel, tabShortcut } from "@/lib/tab-keys";
 import { refreshTheme } from "@/lib/theme";
@@ -390,6 +390,24 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
     };
   }, [convId, profile.id]);
 
+  // Refresh an external agent's pickers when Ask's permission level changes (modes that skip asking appear/disappear).
+  const permission = useSyncExternalStore(permissionStore.subscribe, permissionStore.get);
+  const prevPermission = useRef(permission);
+  useEffect(() => {
+    if (prevPermission.current === permission) return;
+    prevPermission.current = permission;
+    if (profileBrainKindRef.current !== "external") return;
+    const seq = ++controlsSeq.current;
+    const forConv = convRef.current?.id ?? null;
+    const forProfile = profileRef.current;
+    agentApi
+      .controls(forConv, forProfile, false, picksRef.current.harness)
+      .then((c) => {
+        if (seq === controlsSeq.current && (convRef.current?.id ?? null) === forConv && profileRef.current === forProfile) setOffered(c);
+      })
+      .catch(() => {});
+  }, [permission]);
+
   // Watch live background tasks (ACP background tool calls, Hermes subagents & shell jobs) for any open external chat.
   const isExternalChat = profile.brain.kind === "external";
   const bgTasks = convId && isExternalChat && bgState.convId === convId ? bgState.tasks : [];
@@ -556,7 +574,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
   // none known asks again (at most every few seconds), and only the commands are taken from the answer.
   const commandsAsked = useRef(0);
   const askCommands = () => {
-    if (commands.length || !offered || Date.now() - commandsAsked.current < 3000) return;
+    if (profile.brain.kind !== "external" || commands.some((c) => !c.builtin) || !offered || Date.now() - commandsAsked.current < 3000) return;
     commandsAsked.current = Date.now();
     const forConv = convId;
     const forProfile = profile.id;
@@ -992,21 +1010,23 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
   const empty = !messages.length && !live;
   const canSend = (!!text.trim() || atts.length > 0) && ready && !notConfigured && !unavailable;
 
-  // A suggestion fills the composer, then sends on the next render (so `send` sees the text).
-  const pendingSend = useRef(false);
+  // A suggestion fills the composer, then sends on the next render (so `send` sees the text, even if it matched `text`).
+  const pendingSend = useRef<string | null>(null);
+  const [sendSeq, setSendSeq] = useState(0);
   const busyRef = useRef(busy);
   busyRef.current = busy;
   const suggest = useCallback((t: string) => {
     if (busyRef.current) return;
     setText(t);
-    pendingSend.current = true;
+    pendingSend.current = t;
+    setSendSeq((n) => n + 1);
   }, []);
   useEffect(() => {
-    if (pendingSend.current && text) {
-      pendingSend.current = false;
+    if (pendingSend.current !== null && text === pendingSend.current) {
+      pendingSend.current = null;
       send();
     }
-  }, [text]);
+  }, [text, sendSeq]);
   return { phone, convs, conv, models, model: shownModel, profile, profiles, pickProfile, showModel, unavailable, text, setText, atts, setAtts, live, busy, bgTasks, ready, scroller, input, fileInput, stick, openConv, pickModel, addFiles, send, stop, steer, canSteer, answer, undo, rename, removeConv, touchConv, notConfigured, messages, empty, canSend, suggest, loadList, controls, commands, askCommands, pickControl, usage, reloadModels, reloadControls, consentDialog: consent.dialog };
 }
 

@@ -302,8 +302,17 @@ export function brainSummary(b: AgentBrain, agentName?: string): string {
  */
 export type BrainPick =
   | { kind: "model"; model: string | null; effort?: BrainEffort }
-  | { kind: "hermes"; profile: string }
+  | { kind: "hermes"; profile: string; env?: Record<string, string>; cwd?: string }
   | { kind: "agent"; preset: Exclude<ExternalVia, "hermes">; command?: string; args?: string[]; env?: Record<string, string>; cwd?: string };
+
+/** Checks a working folder path: absolute or starting with ~ (empty/null clears it). Throws ProfileError. */
+export function cleanCwd(raw: unknown): string | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  const cwd = String(raw).trim();
+  if (!cwd) return undefined;
+  if (!/^(~($|[\\/])|\/|[A-Za-z]:[\\/])/.test(cwd)) return fail("brain.cwd must be a full folder path (or start with ~)");
+  return cwd;
+}
 
 /** The brain and this device's agent entry (or none) a pick makes for a profile. Throws ProfileError. */
 export function pickToBrain(profileId: string, name: string, raw: unknown): { brain: AgentBrain; agent: AcpAgentDef | null } {
@@ -313,8 +322,15 @@ export function pickToBrain(profileId: string, name: string, raw: unknown): { br
   if (pick.kind === "hermes") {
     const p = String(pick.profile ?? "").trim() || "default";
     if (!HERMES_PROFILE.test(p)) return fail("brain.profile must be a Hermes profile name (letters, digits, - _ .)");
-    const def = ACP_PRESETS.find((x) => x.id === "hermes")!.make({ profile: p });
-    return { brain: { kind: "external", agent: profileId, via: "hermes", hermes: p }, agent: { ...def, id: profileId, name } };
+    const def: AcpAgentDef = { ...ACP_PRESETS.find((x) => x.id === "hermes")!.make({ profile: p }), id: profileId, name };
+    if (pick.env !== undefined && pick.env !== null) {
+      const env = pick.env as Record<string, unknown>;
+      if (typeof env !== "object" || Array.isArray(env) || Object.entries(env).some(([k, v]) => !/^[A-Za-z_][A-Za-z0-9_]*$/.test(k) || typeof v !== "string")) return fail("brain.env must map variable names to text");
+      if (Object.keys(env).length) def.env = { ...(env as Record<string, string>) };
+    }
+    const cwd = cleanCwd(pick.cwd);
+    if (cwd) def.cwd = cwd;
+    return { brain: { kind: "external", agent: profileId, via: "hermes", hermes: p }, agent: def };
   }
   if (pick.kind === "agent") {
     const preset = ACP_PRESETS.find((x) => x.id === pick.preset && x.id !== "hermes");
@@ -331,11 +347,8 @@ export function pickToBrain(profileId: string, name: string, raw: unknown): { br
       if (typeof env !== "object" || Array.isArray(env) || Object.entries(env).some(([k, v]) => !/^[A-Za-z_][A-Za-z0-9_]*$/.test(k) || typeof v !== "string")) return fail("brain.env must map variable names to text");
       if (Object.keys(env).length) def.env = { ...(env as Record<string, string>) };
     }
-    if (pick.cwd !== undefined && pick.cwd !== null && String(pick.cwd).trim()) {
-      const cwd = String(pick.cwd).trim();
-      if (!/^(~($|\/)|\/|[A-Za-z]:[\\/])/.test(cwd)) return fail("brain.cwd must be a full folder path (or start with ~)");
-      def.cwd = cwd;
-    }
+    const cwd = cleanCwd(pick.cwd);
+    if (cwd) def.cwd = cwd;
     return { brain: { kind: "external", agent: profileId, via: preset.id as ExternalVia }, agent: def };
   }
   return fail("brain.kind must be model, hermes or agent");

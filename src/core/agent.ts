@@ -90,8 +90,8 @@ const CLEAR_COMMAND: ChatCommand = { name: "clear", description: "Start over: th
 const MODEL_COMMANDS: ChatCommand[] = [CLEAR_COMMAND, { name: "compact", description: "Summarize the chat so far, so it takes less of the model's context", hint: "[what to keep]", builtin: true }];
 /** An agent's own commands plus Etude's /clear, unless the agent has a /clear of its own. */
 const withClear = (commands: AcpCommand[]): ChatCommand[] => (commands.some((c) => c.name === "clear") ? commands : [...commands, CLEAR_COMMAND]);
-/** Modes that let an external agent act without asking (Claude Code's bypassPermissions, Codex full access). */
-const UNASKED_MODE = /bypass|yolo|full[-_ ]?access|dangerous/i;
+/** Modes that let an external agent act without asking (Claude Code's bypassPermissions/dontAsk, Codex full-auto/full-access). */
+const UNASKED_MODE = /bypass|yolo|full[-_ ]?access|full[-_ ]?auto|dont[-_ ]?ask|dangerous/i;
 /** Diffs kept per step, and the characters kept of each text. */
 const MAX_DIFFS = 8;
 const MAX_DIFF_CHARS = 60_000;
@@ -272,9 +272,31 @@ export function diffsOf(content: unknown): FileDiff[] {
   const out: FileDiff[] = [];
   for (const c of Array.isArray(content) ? content : []) {
     if (c?.type !== "diff" || typeof c.path !== "string" || typeof c.newText !== "string" || out.length >= MAX_DIFFS) continue;
-    const oldText = typeof c.oldText === "string" ? c.oldText : null;
-    const cut = c.newText.length > MAX_DIFF_CHARS || (oldText?.length ?? 0) > MAX_DIFF_CHARS;
-    out.push({ path: c.path, oldText: oldText === null ? null : oldText.slice(0, MAX_DIFF_CHARS), newText: c.newText.slice(0, MAX_DIFF_CHARS), ...(cut ? { cut: true } : {}) });
+    let oldText = typeof c.oldText === "string" ? c.oldText : null;
+    let newText = c.newText;
+    let startLine: number | undefined;
+    let cut = false;
+    // For large files, trim unchanged leading/trailing lines first so edits late in the file still show up.
+    if (oldText !== null && (oldText.length > MAX_DIFF_CHARS || newText.length > MAX_DIFF_CHARS)) {
+      const a = oldText.split("\n");
+      const b = newText.split("\n");
+      let head = 0;
+      while (head < a.length && head < b.length && a[head] === b[head]) head++;
+      let tail = 0;
+      while (tail < a.length - head && tail < b.length - head && a[a.length - 1 - tail] === b[b.length - 1 - tail]) tail++;
+      const from = Math.max(0, head - 3);
+      const aEnd = Math.min(a.length, a.length - tail + 3);
+      const bEnd = Math.min(b.length, b.length - tail + 3);
+      oldText = a.slice(from, aEnd).join("\n");
+      newText = b.slice(from, bEnd).join("\n");
+      if (from > 0) startLine = from + 1;
+    }
+    if (newText.length > MAX_DIFF_CHARS || (oldText?.length ?? 0) > MAX_DIFF_CHARS) {
+      cut = true;
+      oldText = oldText === null ? null : oldText.slice(0, MAX_DIFF_CHARS);
+      newText = newText.slice(0, MAX_DIFF_CHARS);
+    }
+    out.push({ path: c.path, oldText, newText, ...(startLine ? { startLine } : {}), ...(cut ? { cut: true } : {}) });
   }
   return out;
 }
@@ -1338,16 +1360,22 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
     return h.reduce((n, m) => n + m.content.length + (m.role === "assistant" && m.toolCalls ? m.toolCalls.reduce((a, c) => a + c.arguments.length, 0) : 0), 0);
   }
 
-  /**
-   * Summarizes the chat's messages before `before` (but the newest `keep`) with its model; from then on the model
-   * hears the summary in their place. The part summarized ends on a reply. Returns how many messages went in.
-   */
-  private async compact(convId: string, provider: ChatProvider, opts: { before?: number; keep?: number; focus?: string; signal?: AbortSignal }): Promise<number> {
+  /** The messages eligible to be compacted before `before` (leaving out the newest `keep`, ending on a reply). */
+  private compactableRows(convId: string, opts: { before?: number; keep?: number }): AgentMessage[] {
     const prev = this.compaction(convId);
     const cleared = this.clearedAt(convId);
     let rows = this.messages(convId).filter((m) => m.id > cleared && (!prev || m.id > prev.upTo) && (opts.before === undefined || m.id < opts.before));
     if (opts.keep) rows = rows.slice(0, Math.max(0, rows.length - opts.keep));
     while (rows.length && rows[rows.length - 1].role === "user") rows.pop();
+    return rows;
+  }
+
+  /**
+   * Summarizes the chat's messages before `before` (but the newest `keep`) with its model; from then on the model
+   * hears the summary in their place. The part summarized ends on a reply. Returns how many messages went in.
+   */
+  private async compact(convId: string, provider: ChatProvider, opts: { before?: number; keep?: number; focus?: string; signal?: AbortSignal }): Promise<number> {
+    const rows = this.compactableRows(convId, opts);
     if (!rows.length) return 0;
     const upTo = rows[rows.length - 1].id;
     const lines: string[] = [];
@@ -1541,7 +1569,7 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
       const t0 = Date.now();
       // Etude's own /clear (an agent with a /clear of its own gets the words instead): the chat starts over for the
       // brain. An agent's next message opens a new session without the earlier messages; a model hears none of them.
-      const clearCmd = /^\/clear\s*$/i.test(text) && !(agentDef && this.agentCommands(agentDef, convId).includes("clear"));
+      const clearCmd = /^\/clear\s*$/i.test(text) && !(agentDef && this.agentCommands(agentDef, convId).some((k) => k.toLowerCase() === "clear"));
       if (clearCmd) {
         this.store.setKv(`compact:${convId}`, null);
         this.store.run("UPDATE agent_conversations SET acp_session = NULL WHERE id = ?", convId);
@@ -1549,12 +1577,14 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
         items.push(it);
         emit({ type: "tool_start", item: { ...it } });
         emit({ type: "tool_end", item: { ...it } });
+        emit({ type: "usage", usage: null });
         finalText = "(The chat was cleared: the messages before this point are no longer in your context.)";
       }
       // Etude's own /compact, or a chat with a model grown too long: the earlier messages become a summary first.
       const compactCmd = provider && !agentDef && !clearCmd ? /^\/compact(?:\s+([\s\S]*))?$/i.exec(text) : null;
+      const autoCompact = !compactCmd && this.historySize(history) > AGENT_COMPACT_AT && this.compactableRows(convId, { before: uid, keep: COMPACT_KEEP }).length > 0;
       let compacted = 0;
-      if (provider && !agentDef && !clearCmd && (compactCmd || this.historySize(history) > AGENT_COMPACT_AT)) {
+      if (provider && !agentDef && !clearCmd && (compactCmd || autoCompact)) {
         const it: AgentItem & { type: "tool" } = { type: "tool", id: "compact", tool: "compact", label: "", status: "running" };
         items.push(it);
         emit({ type: "tool_start", item: { ...it } });
@@ -1570,7 +1600,10 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
           if (turn.abort.signal.aborted) stopped = true;
         }
         emit({ type: "tool_end", item: { ...it } });
-        if (compactCmd && !error && !stopped) finalText = compacted ? "(The earlier messages were compacted into a summary.)" : "(There was nothing to compact yet.)";
+        if (compactCmd && !error && !stopped) {
+          if (compacted > 0) emit({ type: "usage", usage: null });
+          finalText = compacted ? "(The earlier messages were compacted into a summary.)" : "(There was nothing to compact yet.)";
+        }
       }
       const images = !provider || provider.vision === false ? [] : atts.filter((a) => a.kind === "image").map((a) => `data:${a.mime};base64,${readFileSync(a.path).toString("base64")}`);
       const messages: LlmMessage[] = [...history, { role: "user", content: this.userText(userContent, convId), ...(images.length ? { images } : {}) }];
@@ -1605,7 +1638,7 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
       // Retitle from the whole conversation after the 2nd and 4th message, alongside the turn.
       const userCount = (this.store.get("SELECT COUNT(*) AS n FROM agent_messages WHERE conversation_id = ? AND role = 'user'", convId)?.n ?? 0) as number;
       const titleText = [text, ...atts.map((a) => `[attached ${a.name}${a.kind === "text" ? `: ${readFileSync(a.path, "utf8").slice(0, 400)}` : ""}]`)].join("\n");
-      const titling = provider && conv.autoTitle && (userCount === 2 || userCount === 4) ? this.retitle(convId, provider, [...history, { role: "user", content: titleText }], emit) : null;
+      const titling = provider && !clearCmd && !compactCmd && conv.autoTitle && (userCount === 2 || userCount === 4) ? this.retitle(convId, provider, [...history, { role: "user", content: titleText }], emit) : null;
 
       // The reply is saved once: when the turn ends, or as far as it got when the collection closes under it.
       let cut = false;
@@ -1833,16 +1866,21 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
     const { conn, init, fresh } = open;
     const name = this.agentName(def) || name0;
     const mcp = [etudeMcpServer(this.etude.path, this.etude.home)];
+    const sid = open.sessionId;
+    const words = input.text.trim();
+    const command = /^\/(\S+)/.exec(words)?.[1];
+    // A session just opened may not have listed its commands yet: the list it sent last time stands in.
+    const known = conn.sessionInfo.get(sid)?.commands ?? this.keptCommands(def).map((c) => c.name);
+    const slash = !!command && known.some((k) => k.toLowerCase() === command.toLowerCase());
     // A new session in a chat that already has messages (another harness picked, or a session the agent couldn't
     // load): the agent gets the conversation so far as text with this message, so it carries on from it.
-    const before = fresh ? this.transcript(earlier, profile.name) : "";
+    const before = fresh && !slash ? this.transcript(earlier, profile.name) : "";
     if (before) {
       const harness = harnessesOf(profile.brain).find((h) => h.agent === def.id)?.name;
       const note = harness ? `_${profile.name} carries on in ${harness}, in a new session that gets the earlier messages as text._\n\n` : `_${name} picks this chat up in a new session, with the earlier messages as text._\n\n`;
       items.push({ type: "text", text: note });
       emit({ type: "text", delta: note });
     }
-    const sid = open.sessionId;
     // Picks made before the session existed (the model, the effort) are set now, before the message goes.
     for (const [id, value] of Object.entries(input.controls ?? {})) {
       const opt = this.safeOptions(sessionOptionsOf(conn.sessionInfo.get(sid))).find((o) => o.id === id);
@@ -1861,13 +1899,8 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
     // The message: a short context block, the user's words, then the attachments the agent can take. One of the
     // agent's slash commands goes alone and first, the way agents look for one.
     const caps = init.agentCapabilities?.promptCapabilities ?? {};
-    const words = input.text.trim();
-    const command = /^\/(\S+)/.exec(words)?.[1];
-    // A session just opened may not have listed its commands yet: the list it sent last time stands in.
-    const known = conn.sessionInfo.get(sid)?.commands ?? this.keptCommands(def).map((c) => c.name);
-    const slash = !!command && known.includes(command);
     const prompt: any[] = slash ? [{ type: "text", text: words }] : [{ type: "text", text: this.acpContext(input.page, mcp[0].name, profile, input.view) }];
-    if (before && !slash) prompt.push({ type: "text", text: before });
+    if (before) prompt.push({ type: "text", text: before });
     if (words && !slash) prompt.push({ type: "text", text: words });
     for (const a of atts) {
       const uri = pathToFileURL(a.path).href;
@@ -2279,10 +2312,12 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
     const def = this.agentDefs().find((a) => a.id === agentId);
     if (!def) throw new AgentError(`${profile.name}'s agent isn't set up on this computer`, 404);
     const { conn, sessionId } = await this.acpSession(def, convId);
-    const opt = this.safeOptions(sessionOptionsOf(conn.sessionInfo.get(sessionId))).find((o) => o.id === id);
+    const rawOptions = sessionOptionsOf(conn.sessionInfo.get(sessionId));
+    const opt = this.safeOptions(rawOptions).find((o) => o.id === id);
     if (!opt) throw new AgentError(`${this.agentName(def)} has no "${id}" to pick`, 404);
     if (!opt.options.some((o) => o.value === value)) {
-      const unasked = opt.category === "mode" && UNASKED_MODE.test(value);
+      const rawChoice = rawOptions.find((o) => o.id === id)?.options.find((o) => o.value === value);
+      const unasked = opt.category === "mode" && UNASKED_MODE.test(rawChoice ? `${rawChoice.value} ${rawChoice.name}` : value);
       throw new AgentError(unasked ? `"${value}" lets ${this.agentName(def)} act without asking; set Ask's permissions to Allow everything first` : `"${value}" isn't one of ${opt.name.toLowerCase()}'s choices`, 400);
     }
     let warning: string | null = null;
@@ -2314,9 +2349,10 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
     return h ? { ...c, controls: [h, ...c.controls] } : c;
   }
 
-  /** The context window after the chat's latest reply that reported it. */
+  /** The context window after the chat's latest reply that reported it (since any /clear or /compact). */
   private lastUsage(convId: string): ContextUse | undefined {
-    const rows = this.store.all("SELECT content FROM agent_messages WHERE conversation_id = ? AND role = 'assistant' ORDER BY id DESC LIMIT 8", convId) as { content: string }[];
+    const floor = Math.max(this.clearedAt(convId), this.compaction(convId)?.upTo ?? 0);
+    const rows = this.store.all("SELECT content FROM agent_messages WHERE conversation_id = ? AND role = 'assistant' AND id > ? ORDER BY id DESC LIMIT 8", convId, floor) as { content: string }[];
     for (const r of rows) {
       const u = (JSON.parse(r.content) as AssistantContent).usage;
       if (u) return u;

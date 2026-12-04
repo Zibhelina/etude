@@ -111,6 +111,8 @@ function pickOf(p: ProfileView): BrainPick {
     return {
       kind: "hermes",
       profile: b.hermes ?? (p.setup?.args[0] === "-p" ? p.setup.args[1] : "default"),
+      ...(p.setup?.env ? { env: p.setup.env } : {}),
+      ...(p.setup?.cwd ? { cwd: p.setup.cwd } : {}),
     };
   return {
     kind: "agent",
@@ -446,13 +448,13 @@ function HarnessBrain({
   }, [pick?.kind === "hermes" ? pick.profile : savedBrain?.hermes]);
 
   const [line, setLine] = useState(() => (pick?.kind === "agent" && pick.command ? joinWords([pick.command, ...(pick.args ?? [])]) : ""));
-  const [env, setEnv] = useState(() => (pick?.kind === "agent" ? envText(pick.env) : ""));
-  const [cwd, setCwd] = useState(() => (pick?.kind === "agent" ? (pick.cwd ?? "") : ""));
-  const [customOpen, setCustomOpen] = useState(() => primaryVia === "custom" || (pick?.kind === "agent" && (!!pick.env || !!pick.cwd)));
+  const [env, setEnv] = useState(() => (pick?.kind === "agent" || pick?.kind === "hermes" ? envText(pick.env) : ""));
+  const [cwd, setCwd] = useState(() => (pick?.kind === "agent" || pick?.kind === "hermes" ? (pick.cwd ?? "") : ""));
+  const [customOpen, setCustomOpen] = useState(() => primaryVia === "custom" || ((pick?.kind === "agent" || pick?.kind === "hermes") && (!!pick.env || !!pick.cwd)));
   useEffect(() => {
     setLine(pick?.kind === "agent" && pick.command ? joinWords([pick.command, ...(pick.args ?? [])]) : "");
-    setEnv(pick?.kind === "agent" ? envText(pick.env) : "");
-    setCwd(pick?.kind === "agent" ? (pick.cwd ?? "") : "");
+    setEnv(pick?.kind === "agent" || pick?.kind === "hermes" ? envText(pick.env) : "");
+    setCwd(pick?.kind === "agent" || pick?.kind === "hermes" ? (pick.cwd ?? "") : "");
     if (primaryVia === "custom") setCustomOpen(true);
   }, [JSON.stringify(pick), primaryVia]);
 
@@ -509,6 +511,8 @@ function HarnessBrain({
       if (!same) onPick({ kind: "agent", preset: "custom", command: words[0], args: words.slice(1), ...(parsed ? { env: parsed } : {}), ...(folder ? { cwd: folder } : {}) });
     } else if (pick?.kind === "agent" && pick.preset !== "custom") {
       if (envText(pick.env) !== envText(parsed) || (pick.cwd ?? "") !== folder) onPick({ kind: "agent", preset: pick.preset, ...(parsed ? { env: parsed } : {}), ...(folder ? { cwd: folder } : {}) });
+    } else if (pick?.kind === "hermes") {
+      if (envText(pick.env) !== envText(parsed) || (pick.cwd ?? "") !== folder) onPick({ kind: "hermes", profile: pick.profile, ...(parsed ? { env: parsed } : {}), ...(folder ? { cwd: folder } : {}) });
     }
   };
 
@@ -635,21 +639,19 @@ function HarnessBrain({
                 data-agent-command
               />
             </Field>
-            {primaryVia !== "hermes" && (
-              <Field label={t("settings.agents.harness.cwdLabel")} hint={t("settings.agents.harness.cwdHint")}>
-                <Input
-                  aria-label={t("settings.agents.harness.cwdLabel")}
-                  value={cwd}
-                  placeholder="~/Projects/my-project"
-                  spellCheck={false}
-                  className="phone:h-10 h-9 font-mono text-[13px]"
-                  onChange={(e) => setCwd(e.target.value)}
-                  onBlur={commitCustom}
-                  onKeyDown={(e) => e.key === "Enter" && commitCustom()}
-                  data-agent-cwd
-                />
-              </Field>
-            )}
+            <Field label={t("settings.agents.harness.cwdLabel")} hint={t("settings.agents.harness.cwdHint")}>
+              <Input
+                aria-label={t("settings.agents.harness.cwdLabel")}
+                value={cwd}
+                placeholder="~/Projects/my-project"
+                spellCheck={false}
+                className="phone:h-10 h-9 font-mono text-[13px]"
+                onChange={(e) => setCwd(e.target.value)}
+                onBlur={commitCustom}
+                onKeyDown={(e) => e.key === "Enter" && commitCustom()}
+                data-agent-cwd
+              />
+            </Field>
             <Field label={t("settings.agents.harness.envLabel")} hint={t("settings.agents.harness.envHint")}>
               <Input
                 aria-label={t("settings.agents.harness.envLabel")}

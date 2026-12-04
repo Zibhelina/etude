@@ -842,12 +842,52 @@ test("acp: /clear opens a new session for the chat's next message, without the e
   assert.ok((await a.controls(conv.id)).commands?.some((c) => c.name === "clear" && c.builtin));
   const prompts = () => received().filter((x) => x.method === "session/prompt");
   const before = prompts().length;
-  const c = (await a.send(conv.id, { text: "/clear" })).content as AssistantContent;
+  const events: AgentEvent[] = [];
+  const c = (await a.send(conv.id, { text: "/clear" }, (ev) => events.push(ev))).content as AssistantContent;
   assert.equal((c.items[0] as any).tool, "clear");
   assert.equal(prompts().length, before, "/clear isn't sent to the agent");
+  assert.ok(events.some((ev) => ev.type === "usage" && ev.usage === null), "/clear clears the live usage ring");
+  assert.equal((await a.controls(conv.id)).usage, undefined, "lastUsage ignores messages before /clear");
   await a.send(conv.id, { text: "hello" });
   const last = prompts().at(-1);
   assert.notEqual(last.params.sessionId, first);
   assert.ok(!JSON.stringify(last.params.prompt).includes("earlier-in-this-chat"), "no transcript of the cleared messages");
+  e.close();
+});
+
+test("acp: large-file diffs trim unchanged prefix/suffix so edits past 60k chars still show with real line numbers", async () => {
+  const { diffsOf } = await import("../src/core/agent.ts");
+  const lines = Array.from({ length: 2000 }, (_, i) => `line ${String(i + 1).padStart(4, "0")}: ${"x".repeat(40)}`);
+  const oldText = lines.join("\n");
+  assert.ok(oldText.length > 60_000);
+  const edited = [...lines];
+  edited[1950] = "line 1951: CHANGED HERE";
+  const [d] = diffsOf([{ type: "diff", path: "/p/big.ts", oldText, newText: edited.join("\n") }]);
+  assert.equal(d.cut, undefined);
+  assert.equal(d.startLine, 1948);
+  assert.match(d.newText, /CHANGED HERE/);
+  assert.ok(d.oldText!.includes("line 1951: xxxx"));
+});
+
+test("acp: cwd pointing to a file (not a folder) is rejected", async () => {
+  const { e, a, dir } = await setup();
+  const file = join(dir, "not-a-dir.txt");
+  (await import("node:fs")).writeFileSync(file, "hi");
+  const agents = e.settings().ai.agents!;
+  e.updateSettings({ ai: { ...e.settings().ai, agents: [{ ...agents[0], cwd: file }] } });
+  const r = (await a.send(chat(e, a, "fake").id, { text: "hello" })).content as AssistantContent;
+  assert.match(r.error ?? "", /doesn't exist on this computer/);
+  e.close();
+});
+
+test("acp: a slash command on a fresh session doesn't emit a false 'earlier messages as text' note", async () => {
+  const { e, a } = await setup();
+  const conv = chat(e, a, "fake");
+  await a.send(conv.id, { text: "hello" });
+  // Restart agent so the chat opens a fresh session on the next turn (fake agent doesn't advertise loadSession).
+  a.closeAgents();
+  const c = (await a.send(conv.id, { text: "/help decks" })).content as AssistantContent;
+  assert.equal(c.text, "helped (1 block)");
+  assert.ok(!c.text.includes("earlier messages as text"));
   e.close();
 });

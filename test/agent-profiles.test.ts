@@ -480,6 +480,29 @@ test("a harness's working folder: kept on this device's agent, shown in the card
     e.addAgentProfile({ id: "p-site", name: "Site", brain: { kind: "external", agent: "p-site" } });
     const p = agentFor(e).profiles().profiles.find((x) => x.id === "p-site");
     assert.equal(p?.setup?.cwd, dir);
+
+    // Enabling a second harness inherits cwd; promoting it to default and changing cwd preserves harnesses and syncs cwd across all of them.
+    e.toggleAgentHarness("p-site", "antigravity", { enabled: true });
+    assert.equal(e.settings().ai.agents?.find((a) => a.id === "p-site-agy")?.cwd, dir);
+    e.setDefaultAgentHarness("p-site", "antigravity");
+    const other = join(dir, "other");
+    e.setAgentBrain("p-site", { kind: "agent", preset: "antigravity", cwd: other });
+    const after = e.agentProfile("p-site");
+    assert.equal(after.brain.kind, "external");
+    assert.equal(after.brain.agent, "p-site-agy");
+    assert.equal(e.settings().ai.agents?.find((a) => a.id === "p-site-agy")?.cwd, other);
+    assert.equal(e.settings().ai.agents?.find((a) => a.id === "p-site")?.cwd, other);
+
+    // Clearing cwd clears it on all harnesses; CLI --cwd sets and clears it too.
+    e.setAgentBrain("p-site", { kind: "agent", preset: "antigravity" });
+    assert.equal(e.settings().ai.agents?.find((a) => a.id === "p-site-agy")?.cwd, undefined);
+    assert.equal(e.settings().ai.agents?.find((a) => a.id === "p-site")?.cwd, undefined);
+    const out: string[] = [];
+    assert.equal(await run(["--db", e.path, "agents", "edit", "p-site", "--cwd", dir], io(out, dir)), 0);
+    assert.equal(e.settings().ai.agents?.find((a) => a.id === "p-site-agy")?.cwd, dir);
+    assert.equal(e.settings().ai.agents?.find((a) => a.id === "p-site")?.cwd, dir);
+    assert.equal(await run(["--db", e.path, "agents", "edit", "p-site", "--cwd", "none"], io(out, dir)), 0);
+    assert.equal(e.settings().ai.agents?.find((a) => a.id === "p-site-agy")?.cwd, undefined);
   } finally {
     e.close();
   }

@@ -55,7 +55,7 @@ import { Prereqs } from "./prereqs.ts";
 import { deckParts, hashString, interleave, parse, sameAuthor } from "./util.ts";
 import { compile, isMediaRef, itemSearchText, QueryError, stripHtml, type Compiled } from "./query.ts";
 import { ACP_PRESETS, checkAgents, type AcpAgentDef } from "./acp-agents.ts";
-import { checkProfile, checkProfiles, clipFiles, clipProblem, HARNESS_PRESETS, isModelRef, MINIMI_PROFILE, MINIMI_PROFILE_ID, pickToBrain, ProfileError, profileId, viaLabel, viaOf, type AgentClips, type AgentProfile, type HarnessPresetId } from "./agent-profiles.ts";
+import { checkProfile, checkProfiles, cleanCwd, clipFiles, clipProblem, HARNESS_PRESETS, isModelRef, MINIMI_PROFILE, MINIMI_PROFILE_ID, pickToBrain, ProfileError, profileId, viaLabel, viaOf, type AgentClips, type AgentProfile, type HarnessPresetId } from "./agent-profiles.ts";
 import { AGENT_EFFORTS, aiEditFields, aiFeedback, aiProviderId, aiProviderName, aiVerdict, AiError, DEFAULT_AI, type AiSettings, type ChatProvider, type GradingContext } from "./ai.ts";
 import { AI_PROVIDER_ID } from "./ai-providers.ts";
 import {
@@ -853,9 +853,11 @@ export class Etude {
   setAgentBrain(id: string, pick: unknown): AgentProfile {
     const cur = this.agentProfile(id);
     const s = this.settings();
+    // Keep the profile's current primary agent id when it has harnesses (setDefaultAgentHarness may have promoted one).
+    const targetAgentId = cur.brain.kind === "external" && cur.brain.harnesses?.length ? cur.brain.agent : cur.id;
     let made: ReturnType<typeof pickToBrain>;
     try {
-      made = pickToBrain(cur.id, cur.name, pick);
+      made = pickToBrain(targetAgentId, cur.name, pick);
     } catch (e) {
       if (e instanceof ProfileError) throw new EtudeError(e.message);
       throw e;
@@ -863,12 +865,51 @@ export class Etude {
     // A new external brain keeps the profile's harnesses (the other programs it can run in) unless it names its own.
     const keep = cur.brain.kind === "external" && cur.brain.harnesses?.length && made.brain.kind === "external" && !made.brain.harnesses ? { harnesses: cur.brain.harnesses } : {};
     const after = s.agentProfiles.map((p) => (p.id === cur.id ? { ...p, brain: { ...made.brain, ...keep } as AgentProfile["brain"] } : p));
-    let agents = this.prunedAgents(s.agentProfiles, after, s.ai.agents ?? []);
+    const curAgents = s.ai.agents ?? [];
+    const prevPrimary = curAgents.find((a) => a.id === targetAgentId);
+    let agents = this.prunedAgents(s.agentProfiles, after, curAgents);
     if (made.agent) {
       const def = made.agent;
       agents = agents.some((a) => a.id === def.id) ? agents.map((a) => (a.id === def.id ? def : a)) : [...agents, def];
+      // Propagate working folder changes (set or cleared) to sibling harnesses of the same profile.
+      if (keep.harnesses && (prevPrimary?.cwd ?? "") !== (def.cwd ?? "")) {
+        const siblings = new Set(keep.harnesses.map((h) => h.agent).filter((a) => a !== def.id));
+        agents = agents.map((a) => {
+          if (!siblings.has(a.id)) return a;
+          const next = { ...a };
+          if (def.cwd) next.cwd = def.cwd;
+          else delete next.cwd;
+          return next;
+        });
+      }
     }
     const next = this.updateSettings({ agentProfiles: after, ai: { ...s.ai, agents } });
+    return next.agentProfiles.find((x) => x.id === cur.id)!;
+  }
+
+  /** Sets or clears the working folder for an external profile's agent (and its harnesses) on this computer. */
+  setAgentCwd(id: string, raw: string | null): AgentProfile {
+    const cur = this.agentProfile(id);
+    if (cur.brain.kind !== "external") throw new EtudeError(`${cur.name} runs on a chat model; working folder is for an external agent`);
+    let cwd: string | undefined;
+    try {
+      cwd = cleanCwd(raw);
+    } catch (e) {
+      if (e instanceof ProfileError) throw new EtudeError(e.message);
+      throw e;
+    }
+    const s = this.settings();
+    const curAgents = s.ai.agents ?? [];
+    const ids = new Set([cur.brain.agent, ...(cur.brain.harnesses ?? []).map((h) => h.agent)]);
+    if (!curAgents.some((a) => ids.has(a.id))) throw new EtudeError(`${cur.name}'s agent isn't set up on this computer`, 404);
+    const agents = curAgents.map((a) => {
+      if (!ids.has(a.id)) return a;
+      const next = { ...a };
+      if (cwd) next.cwd = cwd;
+      else delete next.cwd;
+      return next;
+    });
+    const next = this.updateSettings({ ai: { ...s.ai, agents } });
     return next.agentProfiles.find((x) => x.id === cur.id)!;
   }
 
@@ -912,7 +953,7 @@ export class Etude {
         if (harness === "hermes" && opts.hermesProfile) {
           const hp = opts.hermesProfile.trim() || cur.id;
           const made = preset.make({ profile: hp });
-          const def: AcpAgentDef = { ...made, id: curBrain.agent, name: cur.name };
+          const def: AcpAgentDef = { ...made, id: curBrain.agent, name: cur.name, ...(ownDef?.env ? { env: ownDef.env } : {}), ...(ownDef?.cwd ? { cwd: ownDef.cwd } : {}) };
           const nextAgents = curAgents.some((a) => a.id === def.id) ? curAgents.map((a) => (a.id === def.id ? def : a)) : [...curAgents, def];
           const brain = this.checkedProfile({ ...cur, brain: { ...curBrain, hermes: hp } }).brain;
           const after = s.agentProfiles.map((p) => (p.id === cur.id ? { ...p, brain } : p));
@@ -962,7 +1003,9 @@ export class Etude {
       const hp = harness === "hermes" ? (opts.hermesProfile ?? "").trim() || curBrain.hermes || cur.id : undefined;
       if (hp) nextHermes = hp;
       const made = preset.make(hp ? { profile: hp } : undefined);
-      const def: AcpAgentDef = { ...made, id: agentId, name: cur.name };
+      const prevDef = nextAgents.find((a) => a.id === agentId);
+      const inheritedCwd = prevDef?.cwd ?? ownDef?.cwd;
+      const def: AcpAgentDef = { ...made, id: agentId, name: cur.name, ...(prevDef?.env ? { env: prevDef.env } : {}), ...(inheritedCwd ? { cwd: inheritedCwd } : {}) };
       nextAgents = nextAgents.some((a) => a.id === agentId) ? nextAgents.map((a) => (a.id === agentId ? def : a)) : [...nextAgents, def];
       if (!nextHarnesses.some((h) => h.agent === curBrain.agent)) nextHarnesses.unshift({ agent: curBrain.agent, name: ownLabel });
       nextHarnesses.push({ agent: agentId, name: targetLabel });

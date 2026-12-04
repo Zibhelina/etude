@@ -1,531 +1,564 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Etude — Practice anything</title>
-<meta name="description" content="Interactive flashcards, notes, and AI agents in one calm workspace. Learn math, languages, music, chess, code, or prep for any exam — by actually doing it.">
-<meta name="theme-color" content="#0b1012">
-<meta property="og:title" content="Etude — Practice anything">
-<meta property="og:description" content="Interactive flashcards, notes, and AI agents in one calm workspace.">
-<meta property="og:type" content="website">
+<title>Etude — Learn &amp; practice anything.</title>
+<meta name="description" content="Play piano chords, solve math, practice chess, and keep your notes and AI tutor in one fast, offline study app.">
+<meta name="theme-color" content="#ffffff" id="meta-theme">
+<meta property="og:title" content="Etude — Learn &amp; practice anything.">
+<meta property="og:description" content="Play piano chords, solve math, practice chess, and keep your notes and AI tutor in one fast, offline study app.">
 <meta property="og:image" content="https://etude.study/assets/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="preload" href="assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/art/hero-canvas.webp" as="image" type="image/webp" fetchpriority="high">
+<link rel="preload" href="assets/video/yt-tour-poster.webp" as="image" type="image/webp" fetchpriority="high">
+<link rel="preload" href="runtime/vendor/fonts/KaTeX_Main-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="runtime/vendor/fonts/KaTeX_Math-Italic.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="modulepreload" href="runtime/vendor/katex.js">
-<link rel="modulepreload" href="runtime/mathexpr.js">
-<link rel="modulepreload" href="data.js">
-<link rel="modulepreload" href="runtime/runtime.js">
-<link rel="modulepreload" href="runtime/vendor/marked.js">
 <link rel="stylesheet" href="runtime/vendor/katex.css">
-<link rel="stylesheet" href="runtime/code.css">
 <link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/orbit.css">
+<link rel="stylesheet" href="assets/modularity.css">
+<link rel="stylesheet" href="assets/mobile.css">
+<script>(function(){try{var t=localStorage.getItem("etude.site.theme");if(t==="dark"||t==="light"){document.documentElement.dataset.theme=t;var m=document.getElementById("meta-theme");if(m)m.content=t==="dark"?"#0d0e10":"#ffffff";}}catch(e){}})();</script>
 <script type="module" src="assets/site.js"></script>
 </head>
 <body>
 
 <header class="nav" id="nav">
   <div class="wrap">
-    <a href="./" class="wordmark wordmark-lockup" aria-label="Etude home"><img class="brand-mark" src="favicon.svg" alt="" width="28" height="28" aria-hidden="true"><span>etude</span></a>
+    <a href="./" class="wordmark wordmark-lockup nav-brand" aria-label="Etude home">
+      <img class="brand-mark" src="favicon.svg" alt="" width="27" height="27" aria-hidden="true"><span>etude</span>
+    </a>
     <nav class="nav-links" aria-label="Sections">
-      <a href="#examples">Examples</a>
+      <a href="#practice">Practice</a>
+      <a href="#memory">Memory</a>
       <a href="#agents">Agents</a>
       <a href="#market">Market</a>
       <a href="#plans">Plans</a>
-      <a href="download.html">Download</a>
     </nav>
     <div class="nav-end">
       <a class="nav-gh" href="https://github.com/Zibhelina/etude" aria-label="Etude on GitHub">
         <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
         <span class="gh-stars" data-stars hidden></span>
       </a>
-      <a class="btn btn-ghost btn-sm nav-open" href="app/">Open app</a>
-      <a class="btn btn-primary btn-sm" href="download.html">Download</a>
+      <a class="btn btn-ghost btn-sm nav-open" href="app/">Web app</a>
+      <button type="button" class="theme-toggle" data-theme-toggle aria-label="Switch color theme" title="Switch light / dark theme">
+        <svg class="ic-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        <svg class="ic-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </button>
+      <a class="btn btn-primary btn-sm nav-dl" href="download.html">Download</a>
+      <button type="button" class="nav-menu-btn" data-nav-toggle aria-expanded="false" aria-controls="nav-drawer" aria-label="Open menu">
+        <span class="nav-menu-bars" aria-hidden="true"><i></i><i></i></span>
+      </button>
     </div>
   </div>
 </header>
 
-<main>
-<!-- ============================================================ hero -->
-<section class="hero">
-  <div class="wrap hero-grid">
-    <div class="hero-copy">
-      <p class="opus fade-up">étude, <i>n.</i> <span>a short piece written to master a skill</span></p>
-      <h1 class="fade-up" style="animation-delay:.08s"><span class="l">Practice</span> <span class="l"><em>anything.</em></span></h1>
-      <p class="lede fade-up" style="animation-delay:.18s">Interactive flashcards, notes, and AI agents in one calm workspace. Learn math, languages, music, chess, code, or prep for any exam — by actually doing it.</p>
-      <div class="hero-cta fade-up" style="animation-delay:.26s">
-        <a class="btn btn-primary btn-lg" href="download.html">Download Etude</a>
-        <a class="textlink" href="app/">Try in your browser <span aria-hidden="true">→</span></a>
-      </div>
-      <p class="colophon fade-up" style="animation-delay:.34s">Free forever locally · Works offline · macOS, Windows, Linux &amp; Web</p>
-    </div>
-
-    <div class="stage-wrap fade-up" style="animation-delay:.2s">
-      <div class="sheet stage" id="stage">
-        <div class="window-bar">
-          <div class="stage-tabs" role="tablist" aria-label="Interactive card examples">{{STAGE_TABS}}</div>
-        </div>
-        <div class="stage-body">
-          <div class="stage-loader" role="status"><div class="sk" aria-hidden="true"><i class="sk-eyebrow"></i><i class="sk-line"></i><i class="sk-line short"></i><i class="sk-block"></i></div><span class="sr-only">Loading card…</span></div>
-        </div>
-        <div class="stage-foot">
-          <div class="verdict" aria-live="polite"></div>
-          <div class="stage-actions"><button class="btn btn-primary" data-check type="button" disabled>Check <kbd>Ctrl ↵</kbd></button></div>
-          <div class="ratings" hidden></div>
+<div class="nav-drawer" id="nav-drawer" data-nav-drawer aria-hidden="true">
+  <div class="nav-drawer-backdrop" data-nav-close></div>
+  <div class="nav-drawer-panel" role="dialog" aria-modal="true" aria-label="Navigation menu">
+    <nav class="nav-drawer-links" aria-label="Sections">
+      <a href="#practice" data-nav-link><span>Practice</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
+      <a href="#memory" data-nav-link><span>Memory</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
+      <a href="#agents" data-nav-link><span>Agents</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
+      <a href="#market" data-nav-link><span>Market</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
+      <a href="#plans" data-nav-link><span>Plans</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
+    </nav>
+    <div class="nav-drawer-prefs">
+      <div class="nav-drawer-pref">
+        <span class="nav-drawer-label">Appearance</span>
+        <div class="nav-seg" role="group" aria-label="Color theme">
+          <button type="button" data-theme-set="light" aria-pressed="true">Light</button>
+          <button type="button" data-theme-set="dark" aria-pressed="false">Dark</button>
         </div>
       </div>
-      <p class="note note-stage" aria-hidden="true">plays itself automatically — click any card to try it yourself</p>
-    </div>
-  </div>
-</section>
-
-<!-- ====================================================== 1. examples -->
-<section class="section" id="examples">
-  <div class="wrap">
-    <header class="head" data-reveal>
-      <p class="opus">Examples <span>hands-on practice</span></p>
-      <div>
-        <h2>What you can actually&nbsp;practice.</h2>
-        <p class="sub">Stop squeezing every subject into front-and-back text cards. Pick a subject below and try real interactive Etude cards right here — maps, math, piano, chess, code, or languages.</p>
-      </div>
-    </header>
-
-    <!-- Interactive subject playground -->
-    <div class="ex-playground" data-examples data-reveal>
-      <div class="ex-subjects shots-tabs" role="tablist" aria-label="Subjects">
-        <button role="tab" type="button" aria-selected="true" data-subject="maps">Maps &amp; Science</button>
-        <button role="tab" type="button" aria-selected="false" data-subject="math">Math &amp; Physics</button>
-        <button role="tab" type="button" aria-selected="false" data-subject="music">Piano &amp; Music</button>
-        <button role="tab" type="button" aria-selected="false" data-subject="chess">Chess &amp; Games</button>
-        <button role="tab" type="button" aria-selected="false" data-subject="code">Coding</button>
-        <button role="tab" type="button" aria-selected="false" data-subject="languages">Languages &amp; Writing</button>
-      </div>
-
-      <div class="sheet ex-stage" id="ex-panel">
-        <div class="ex-top">
-          <div class="ex-chips" role="tablist" aria-label="Card examples" data-ex-chips></div>
-          <p class="ex-desc" data-ex-desc></p>
-        </div>
-        <div class="ex-body">
-          <div class="rep-loader ex-loader" role="status"><div class="sk" aria-hidden="true"><i class="sk-eyebrow"></i><i class="sk-line"></i><i class="sk-line short"></i><i class="sk-block"></i></div><span class="sr-only">Loading card…</span></div>
-        </div>
-        <div class="ex-foot">
-          <div class="verdict ex-verdict" aria-live="polite"></div>
-          <div class="rep-actions">
-            <button class="btn btn-ghost" type="button" data-ex-next>Another example <span aria-hidden="true">↻</span></button>
-            <button class="btn btn-primary" type="button" data-ex-check disabled>Check <kbd>Ctrl ↵</kbd></button>
-          </div>
+      <div class="nav-drawer-pref">
+        <span class="nav-drawer-label">Language</span>
+        <div class="nav-seg" aria-label="Language">
+          <a href="./" hreflang="en" lang="en" aria-current="page" onclick="try{localStorage.setItem('etude.site.lang','en')}catch{}">EN</a>
+          <a href="pt-BR/" hreflang="pt-BR" lang="pt-BR" onclick="try{localStorage.setItem('etude.site.lang','pt-BR')}catch{}">PT-BR</a>
         </div>
       </div>
     </div>
-
-    <!-- Plain-English AI Answer Checking -->
-    <div class="ai-showcase" data-reveal>
-      <div class="ai-copy">
-        <p class="kicker-pill">AI Answer Checking</p>
-        <h3>Write your answer in your own&nbsp;words.</h3>
-        <p class="sub-compact">Etude checks if you really understood it, explains what's missing, and adapts your next review — whether you type an explanation, write a proof, or draw by hand.</p>
-        <ul class="clean-points">
-          <li><b>Instant auto-check</b> for math, chess moves, piano chords, maps, and code.</li>
-          <li><b>Thoughtful AI feedback</b> for essays, explanations, proofs, and sketches.</li>
-          <li><b>Classic self-rating</b> anytime you just want fast recall cards.</li>
-        </ul>
-      </div>
-
-      <figure class="homework" id="ai-demo">
-        <div class="hw-q" data-prompt></div>
-        <div class="hw-a">
-          <span class="hw-tag" aria-hidden="true">Your answer</span>
-          <div data-answer></div>
-          <span class="note note-hw" aria-hidden="true">missing base case</span>
-        </div>
-        <div class="hw-grade"><span class="stamp" data-verdict></span><span class="tabular hw-score" data-score></span><span class="meter"><i data-meter></i></span></div>
-        <div class="feedback-text" data-feedback></div>
-        <figcaption class="fineprint" data-model></figcaption>
-      </figure>
+    <div class="nav-drawer-actions">
+      <a class="btn btn-primary btn-lg" href="download.html">Download free</a>
+      <a class="btn btn-lg" href="app/">Try web app</a>
     </div>
-
-    <!-- Compact 2-card highlight: Exam pacing + Notebook & Readiness -->
-    <div class="highlights">
-      <div class="hl-card" data-reveal>
-        <div class="hl-head">
-          <p class="kicker-pill">Exam &amp; Smart Review</p>
-          <h3>Have an exam in 2&nbsp;weeks?</h3>
-          <p>Pick your test date and Etude paces your reviews so you remember the most on exam day — nothing gets scheduled past it.</p>
-        </div>
-        <div class="exam exam-compact" id="exam">
-          <div class="exam-top">
-            <label for="days">Exam in <b data-days>30</b> days</label>
-            <input class="slider" id="days" type="range" min="7" max="60" value="30" step="1">
-          </div>
-          <div class="exam-chart" data-chart></div>
-          <div class="exam-legend exam-legend-compact">
-            <div class="lg off"><i></i><div><b>Standard schedule</b><span data-last-off></span></div></div>
-            <div class="lg on"><i></i><div><b>With exam date</b><span data-last-on></span></div></div>
-            <div class="lg deck"><div><b class="tabular"><span data-recall-off>–</span> <span class="to">→</span> <em data-recall-on>–</em></b><span>predicted recall on test day</span></div></div>
-          </div>
-        </div>
-      </div>
-
-      <div class="hl-card" data-reveal style="--d:.08s">
-        <div class="hl-head">
-          <p class="kicker-pill">Notebook + Stats</p>
-          <h3>Notes, whiteboards &amp; progress in one&nbsp;app.</h3>
-          <p>Write study notes with live flashcards, PDFs, whiteboards, and Kanban boards embedded right inside — plus clear readiness and streak stats so you always know what to review next.</p>
-        </div>
-        <div class="hl-panel">
-          <div class="readiness-row">
-            <div class="dial-box" aria-hidden="true">
-              <svg class="dial-svg" viewBox="0 0 120 120" width="116" height="116">
-                <circle class="dial-track" cx="60" cy="60" r="50"/>
-                <circle class="dial-arc-main" cx="60" cy="60" r="50" stroke-dasharray="289 315"/>
-                <circle class="dial-track-inner" cx="60" cy="60" r="41"/>
-                <circle class="dial-arc-inner" cx="60" cy="60" r="41" stroke-dasharray="232 258"/>
-              </svg>
-              <div class="dial-center">
-                <b class="tabular">92%</b>
-                <span>Recall</span>
-              </div>
-            </div>
-            <dl class="vitals-list">
-              <div><dt>Due today</dt><dd class="tabular">14 cards</dd></div>
-              <div><dt>Streak</dt><dd class="tabular">12 days</dd></div>
-              <div><dt>This week</dt><dd class="tabular">148 reviews</dd></div>
-            </dl>
-          </div>
-          <div class="nb-preview">
-            <div class="nb-preview-top">
-              <span class="nb-doc-title">Cellular Respiration · Study Note</span>
-              <span class="nb-doc-tag">3 live cards embedded</span>
-            </div>
-            <p class="nb-doc-line">Glycolysis splits glucose into two pyruvate molecules in the cytosol, netting 2 ATP and 2 NADH before the citric acid cycle.</p>
-            <div class="nb-pills" aria-label="Workspace tools">
-              <span>Live cards in notes</span>
-              <span>PDFs</span>
-              <span>Whiteboards</span>
-              <span>Kanban</span>
-            </div>
-          </div>
-        </div>
-      </div>
+    <div class="nav-drawer-meta">
+      <a href="sync">Sync</a>
+      <a href="support">Support</a>
+      <a href="https://github.com/Zibhelina/etude">GitHub</a>
     </div>
-  </div>
-</section>
-
-<!-- ======================================================== 2. agents -->
-<section class="section" id="agents">
-  <div class="wrap">
-    <header class="head" data-reveal>
-      <p class="opus">Agents <span>right inside Etude</span></p>
-      <div>
-        <h2>Your AI study partners, right inside the&nbsp;app.</h2>
-        <p class="sub">Open an AI chat tab right beside your decks and notes. Turn class slides into cards, talk through mistakes, or describe a brand-new interactive exercise in plain English.</p>
-      </div>
-    </header>
-
-    <!-- Realistic in-app Ask conversation preview -->
-    <div class="agents-window" data-agents-demo data-reveal>
-      <div class="aw-bar">
-        <div class="aw-tabs" aria-hidden="true">
-          <span class="aw-tab">Library</span>
-          <span class="aw-tab">Organic Chemistry</span>
-          <span class="aw-tab active"><i class="aw-dot"></i>Ask AI</span>
-          <span class="aw-plus">+</span>
-        </div>
-        <div class="aw-scenarios shots-tabs" role="tablist" aria-label="Agent examples">
-          <button role="tab" type="button" aria-selected="true" data-agent-tab="slides">Slides → Deck</button>
-          <button role="tab" type="button" aria-selected="false" data-agent-tab="coach">Quiz &amp; Coach</button>
-          <button role="tab" type="button" aria-selected="false" data-agent-tab="create">Create Card Type</button>
-        </div>
-      </div>
-
-      <div class="aw-body">
-        <!-- Scenario 1: Slides -> Deck -->
-        <div class="aw-pane on" data-agent-pane="slides">
-          <div class="aw-msg aw-user">
-            <span class="aw-file"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>Lecture-06-Spectroscopy.pdf</span>
-            <p>Turn these slides into interactive practice cards and link them to my Organic Chemistry notes. Focus on the peaks I kept missing yesterday.</p>
-          </div>
-          <div class="aw-msg aw-bot">
-            <div class="aw-steps">
-              <span><i class="ok"></i>Read 24 slides</span>
-              <span><i class="ok"></i>Checked 4 weak cards</span>
-              <span><i class="ok"></i>Added 12 cards to Organic Chemistry</span>
-            </div>
-            <p>Done — I created <strong>12 interactive cards</strong> focusing on carbonyl vs. O–H stretches and embedded a quick-review block into your <em>Lecture 06</em> note.</p>
-            <div class="aw-artifact">
-              <div class="aw-art-head">
-                <span class="aw-art-tag">New deck · Ready to review</span>
-                <b>Organic Chemistry · IR Spectroscopy</b>
-              </div>
-              <div class="aw-art-cards">
-                <div class="aw-mini-card"><span>Interactive match</span><b>Match 4 peak ranges to functional groups</b></div>
-                <div class="aw-mini-card"><span>Open explanation</span><b>Why is the O–H stretch broad at 3300 cm⁻¹?</b></div>
-                <div class="aw-mini-card"><span>Quick drill</span><b>Identify carbonyl peak shift in conjugated ketones</b></div>
-              </div>
-              <div class="aw-chips">
-                <span class="aw-chip hi">Start 8-min review</span>
-                <span class="aw-chip">Open linked note</span>
-                <span class="aw-chip">Add exam date</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Scenario 2: Quiz & Coach -->
-        <div class="aw-pane" data-agent-pane="coach">
-          <div class="aw-msg aw-user">
-            <p>Why did I get the induction proof wrong? Quiz me on the weak spots before Friday's midterm.</p>
-          </div>
-          <div class="aw-msg aw-bot">
-            <div class="aw-steps">
-              <span><i class="ok"></i>Reviewed last 30 attempts</span>
-              <span><i class="ok"></i>Found 3 weak topics</span>
-            </div>
-            <p>Your algebra in the inductive step was spotless — you only skipped the <strong>base case (<i>n</i> = 1)</strong>. Let's run a focused 10-minute session on the three topics below 80% readiness:</p>
-            <div class="aw-artifact">
-              <div class="aw-art-head">
-                <span class="aw-art-tag">Today's plan · Exam in 4 days</span>
-                <b>Discrete Math · Targeted Warmup</b>
-              </div>
-              <div class="aw-plan-rows">
-                <div><span>Base cases &amp; strong induction</span><b class="warn">68%</b></div>
-                <div><span>Recurrence relations</span><b class="warn">74%</b></div>
-                <div><span>Modular inverses</span><b class="good">89%</b></div>
-              </div>
-              <div class="aw-chips">
-                <span class="aw-chip hi">Quiz me in chat</span>
-                <span class="aw-chip">Drill 11 weak cards</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Scenario 3: Create Card Type -->
-        <div class="aw-pane" data-agent-pane="create">
-          <div class="aw-msg aw-user">
-            <p>Make me a guitar fretboard trainer where I tap the notes of a triad on strings 1–4 and it checks any valid shape.</p>
-          </div>
-          <div class="aw-msg aw-bot">
-            <div class="aw-steps">
-              <span><i class="ok"></i>Created card type: Guitar Fretboard</span>
-              <span><i class="ok"></i>Added 18 starter chords</span>
-            </div>
-            <p>Built and added to your collection. Tap any fret on the neck — it accepts any valid inversion and highlights root, third, and fifth after checking.</p>
-            <div class="aw-artifact aw-fret">
-              <div class="aw-art-head">
-                <span class="aw-art-tag">Custom card type · Live preview</span>
-                <b>Play a D major triad on strings 1–4</b>
-              </div>
-              <div class="fretboard" aria-hidden="true">
-                <div class="fb-strings">
-                  <i></i><i></i><i></i><i></i>
-                </div>
-                <div class="fb-frets">
-                  <span></span><span></span><span></span><span></span><span></span>
-                </div>
-                <span class="fb-dot" style="left:30%;top:16%">F#</span>
-                <span class="fb-dot root" style="left:50%;top:40%">D</span>
-                <span class="fb-dot" style="left:30%;top:64%">A</span>
-              </div>
-              <div class="aw-chips">
-                <span class="aw-chip hi">Try this card</span>
-                <span class="aw-chip">Add minor 7th chords</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="aw-composer" aria-hidden="true">
-        <span class="aw-placeholder">Ask an agent anything about your decks, notes, or upcoming exams…</span>
-        <div class="aw-providers">
-          <span>Etude AI</span>
-          <span>ChatGPT</span>
-          <span>Claude Code</span>
-          <span>Codex</span>
-          <span>Gemini CLI</span>
-          <span>Local</span>
-        </div>
-      </div>
-    </div>
-
-    <!-- 4 concrete things you can do with Agents -->
-    <div class="agent-bento">
-      <article class="bento-card" data-reveal>
-        <div class="bento-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M9 15h6"/><path d="M9 11h3"/></svg></div>
-        <h3>Turn PDFs &amp; notes into interactive decks</h3>
-        <p>Drop lecture slides, textbook chapters, or your own notes and ask an agent to generate interactive cards and study guides directly in your collection.</p>
-      </article>
-      <article class="bento-card" data-reveal style="--d:.06s">
-        <div class="bento-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 10h8"/><path d="M8 14h4"/></svg></div>
-        <h3>Quiz, explain &amp; coach you</h3>
-        <p>Ask why you got an answer wrong, drill weak topics in a chat tab, or have an agent plan today's study session from your real progress.</p>
-      </article>
-      <article class="bento-card" data-reveal style="--d:.12s">
-        <div class="bento-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg></div>
-        <h3>Create new card types in plain English</h3>
-        <p>Say "make me a piano chord recognition card" or "create a guitar fretboard trainer" — the agent builds a working interactive card for you.</p>
-      </article>
-      <article class="bento-card" data-reveal style="--d:.18s">
-        <div class="bento-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="3"/><path d="M8 20h8"/><path d="M12 18v2"/><path d="M9 11h6"/></svg></div>
-        <h3>Bring any AI or agent you already use</h3>
-        <p>Use Etude AI credits, connect your ChatGPT plan or API keys (OpenRouter, OpenAI, or local models), or plug in Claude Code, Codex, Gemini CLI, or Hermes — even side-by-side in multiple chat tabs.</p>
-      </article>
-    </div>
-  </div>
-</section>
-
-<!-- ======================================================== 3. market -->
-<section class="section" id="market">
-  <div class="wrap">
-    <header class="head" data-reveal>
-      <p class="opus">Market <span>ready to install</span></p>
-      <div>
-        <h2>Install ready-made decks, card types, themes &amp;&nbsp;plugins.</h2>
-        <p class="sub">Don't start from scratch. Browse curated decks, interactive card types, themes, and plugins made by the Etude team and community — install in one click, or publish and sell your own.</p>
-      </div>
-    </header>
-    <div class="market" data-market data-reveal>
-      <div class="market-tabs shots-tabs" role="tablist" aria-label="Market categories">
-        <button role="tab" aria-selected="true" data-kind="deck">Decks</button>
-        <button role="tab" aria-selected="false" data-kind="type">Card types</button>
-        <button role="tab" aria-selected="false" data-kind="theme">Themes</button>
-      </div>
-      <div class="market-grid" data-market-grid data-rail></div>
-      <div class="market-foot">
-        <p class="fineprint" data-market-count></p>
-        <a class="textlink" href="https://github.com/Zibhelina/etude-market">Browse the full Market catalogue <span aria-hidden="true">→</span></a>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- ========================================================= 4. plans -->
-<section class="section" id="plans">
-  <div class="wrap">
-    <header class="head" data-reveal>
-      <p class="opus">Plans <span>simple &amp; optional</span></p>
-      <div>
-        <h2>Free forever locally. Upgrade only if you want Sync &amp;&nbsp;AI.</h2>
-        <p class="sub">Everything in Etude works offline on your device for free. Subscribe anytime if you want encrypted Sync across devices and monthly Etude AI credits.</p>
-      </div>
-    </header>
-
-    <div class="plans-grid" data-reveal>
-      <article class="plan-card">
-        <div class="plan-top">
-          <h3>Free</h3>
-          <p class="plan-price"><b>US$0</b> <span>forever</span></p>
-          <p class="plan-sub">No account or card required</p>
-        </div>
-        <ul class="plan-list">
-          <li>Full desktop, web &amp; mobile app</li>
-          <li>Unlimited decks, notes &amp; card types</li>
-          <li>Market &amp; 1-click Anki import</li>
-          <li>Bring your own AI (ChatGPT, OpenRouter, OpenAI, local &amp; external agents)</li>
-          <li><b>1,000</b> welcome Etude AI credits + <b>100/month</b> free</li>
-        </ul>
-        <a class="btn btn-lg" href="download.html">Download free</a>
-      </article>
-
-      <article class="plan-card">
-        <div class="plan-top">
-          <h3>Basic</h3>
-          <p class="plan-price"><b>US$40</b> <span>/ year</span></p>
-          <p class="plan-sub">or US$5 / month · cancel anytime</p>
-        </div>
-        <ul class="plan-list">
-          <li>Everything in Free</li>
-          <li><b>2 GB</b> end-to-end encrypted Sync across all devices</li>
-          <li><b>5,000</b> Etude AI credits / month</li>
-          <li>Cancel anytime</li>
-        </ul>
-        <a class="btn btn-lg" href="https://sync.etude.study/account/sync?tier=basic&amp;plan=yearly">Choose Basic</a>
-      </article>
-
-      <article class="plan-card plan-best">
-        <div class="plan-top">
-          <h3>Plus <span class="plan-badge">Popular</span></h3>
-          <p class="plan-price"><b>US$80</b> <span>/ year</span></p>
-          <p class="plan-sub">or US$10 / month · save 33% yearly</p>
-        </div>
-        <ul class="plan-list">
-          <li>Everything in Free</li>
-          <li><b>20 GB</b> encrypted Sync across all devices</li>
-          <li><b>20,000</b> Etude AI credits / month</li>
-          <li>Cancel anytime</li>
-        </ul>
-        <a class="btn btn-primary btn-lg" href="https://sync.etude.study/account/sync?tier=plus&amp;plan=yearly">Choose Plus</a>
-      </article>
-
-      <article class="plan-card">
-        <div class="plan-top">
-          <h3>Max</h3>
-          <p class="plan-price"><b>US$160</b> <span>/ year</span></p>
-          <p class="plan-sub">or US$20 / month · cancel anytime</p>
-        </div>
-        <ul class="plan-list">
-          <li>Everything in Free</li>
-          <li><b>100 GB</b> encrypted Sync across all devices</li>
-          <li><b>60,000</b> Etude AI credits / month</li>
-          <li>Cancel anytime</li>
-        </ul>
-        <a class="btn btn-lg" href="https://sync.etude.study/account/sync?tier=max&amp;plan=yearly">Choose Max</a>
-      </article>
-    </div>
-
-    <p class="plans-footnote" data-reveal>Prepaid AI credit packs never expire (10,000 for US$5 · 50,000 for US$20). Self-hosting Sync is free and open source. <a href="sync">Compare Sync details →</a></p>
-  </div>
-</section>
-
-<!-- ================================================ 5. trust + closing -->
-<section class="cta">
-  <div class="wrap" data-reveal>
-    <ul class="trust-strip" aria-label="Core guarantees">
-      <li>Open source (AGPL-3.0)</li>
-      <li>Works 100% offline</li>
-      <li>1-click Anki import</li>
-      <li>Desktop, Web, iOS &amp; Android</li>
-    </ul>
-    <h2>Start practicing in under a&nbsp;minute.</h2>
-    <p class="cta-sub">Download Etude for your computer or try the full workspace right in your browser — free, calm, and ready to study.</p>
-    <div class="hero-cta">
-      <a class="btn btn-primary btn-lg" href="download.html">Download Etude</a>
-      <a class="btn btn-lg" href="app/">Open in browser</a>
-    </div>
-  </div>
-</section>
-</main>
-
-<footer class="footer">
-  <div class="wrap">
-    <div>
-      <a href="./" class="wordmark wordmark-lockup"><img class="brand-mark" src="favicon.svg" alt="" width="26" height="26" aria-hidden="true"><span>etude</span></a>
-      <p>Interactive flashcards, notes, and AI agents in one calm workspace.</p>
-    </div>
-    <div><h4>Product</h4><ul><li><a href="./#examples">Examples</a></li><li><a href="./#agents">Agents</a></li><li><a href="./#market">Market</a></li><li><a href="./#plans">Plans</a></li><li><a href="sync">Sync</a></li><li><a href="download.html">Download</a></li><li><a href="app/">Web app</a></li></ul></div>
-    <div><h4>Docs</h4><ul><li><a href="https://github.com/Zibhelina/etude#readme">README</a></li><li><a href="https://github.com/Zibhelina/etude/blob/main/docs/packs.md">Packs</a></li><li><a href="https://github.com/Zibhelina/etude/blob/main/docs/types.md">Card types</a></li><li><a href="https://github.com/Zibhelina/etude/blob/main/docs/cli.md">CLI reference</a></li></ul></div>
-    <div><h4>Project</h4><ul><li><a href="https://github.com/Zibhelina/etude">GitHub</a></li><li><a href="https://www.youtube.com/@etudeapp">YouTube</a></li><li><a href="https://github.com/Zibhelina/etude/blob/main/CHANGELOG.md">Changelog</a></li><li><a href="https://github.com/Zibhelina/etude/blob/main/SECURITY.md">Security</a></li><li><a href="https://github.com/Zibhelina/etude/issues">Issues</a></li><li><a href="https://ko-fi.com/jhca">Ko-fi</a></li></ul></div>
-    <div class="fine"><span>AGPL-3.0 · © 2026 João Henrique Costa Araujo and contributors</span><span>Made with <span class="wordmark" style="font-size:1em">etude</span> cards, of course.</span></div>
-  </div>
-</footer>
-
-<!-- mobile bottom dock -->
-<nav class="dock" aria-label="Page sections" data-dock>
-  <button class="dock-now" type="button" data-programme-open aria-haspopup="dialog"><span class="dock-n" data-dock-n>Examples</span><span class="dock-t" data-dock-t>hands-on practice</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-  <a class="dock-get" href="download.html">Download</a>
-</nav>
-<div class="programme-back" data-programme hidden>
-  <div class="programme" role="dialog" aria-modal="true" aria-labelledby="programme-h">
-    <i class="grab" aria-hidden="true"></i>
-    <button class="programme-x" type="button" aria-label="Close" data-programme-close><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
-    <p class="programme-k">Navigate</p>
-    <h3 id="programme-h">Jump to a section</h3>
-    <ol data-programme-list></ol>
   </div>
 </div>
+
+<main>
+
+  <!-- ======================================== ACT 1: HERO (CLEAN + ON-SCREEN WORKFLOW) -->
+  <section class="hero">
+    <div class="wrap">
+      <div class="hero-header">
+        <h1 class="hero-h1">Learn &amp; practice anything.</h1>
+        <p class="hero-sub">Interactive flashcards, living notes, and an AI tutor — fast, free, and offline.</p>
+        <div class="hero-cta">
+          <a class="btn btn-primary btn-lg" href="download.html">Download free</a>
+          <a class="btn btn-lg" href="app/">Try web app</a>
+        </div>
+      </div>
+
+      <!-- Painterly Frame holding the Official Etude YouTube Film (Click-to-Play, Cookie-Free) -->
+      <div class="showcase-wrap">
+        <div class="painterly-frame">
+          <img class="painterly-bg" src="assets/art/hero-canvas.webp" alt="" width="1600" height="900" fetchpriority="high" decoding="async" aria-hidden="true">
+          <div class="real-screen-deck hero-yt-deck" data-yt-embed="WqGrVgkUvTA" data-video-webm="assets/video/etude-tour.webm" data-video-src="assets/video/etude-tour.mp4" data-yt-title="Etude — practice anything">
+            <button type="button" class="yt-facade" aria-label="Play Etude overview video">
+              <img class="yt-poster" src="assets/video/yt-tour-poster.webp" alt="Etude — practice anything" width="1280" height="720" fetchpriority="high">
+              <span class="yt-center" aria-hidden="true">
+                <span class="yt-brand">
+                  <img class="yt-brand-mark" src="assets/logo.svg" alt="" width="44" height="44">
+                  <span class="yt-brand-word">etude</span>
+                </span>
+                <span class="yt-play-circle">
+                  <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.14v14l11-7-11-7z"/></svg>
+                </span>
+              </span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================== ACT 2: SEAMLESS PLAYGROUND -->
+  <section class="section" id="practice">
+    <div class="wrap">
+      <div class="sec-head-left">
+        <div>
+          <h2 class="sec-h2">Practice right on the card.<br>Try 28 of them live.</h2>
+          <p class="sec-lead">Pick a subject below to try playable pianos, chess boards, world maps, equations, and code right in your browser.</p>
+        </div>
+      </div>
+
+      <div class="ex-playground" data-examples>
+        <div class="ex-stage">
+          <div class="ex-body">
+            <div class="rep-loader ex-loader" aria-hidden="true">
+              <div class="sk"><i class="sk-eyebrow"></i><i class="sk-line"></i><i class="sk-line short"></i><i class="sk-block"></i></div>
+            </div>
+          </div>
+          <div class="ex-foot">
+            <button type="button" class="btn btn-ghost ex-next-btn" data-ex-next>Another example <span aria-hidden="true">↻</span></button>
+            <div class="verdict ex-verdict" aria-live="polite"></div>
+            <button type="button" class="btn btn-primary ex-check-btn" data-ex-check disabled>Check <kbd>⌘↵</kbd></button>
+          </div>
+        </div>
+
+        <aside class="ex-rail" aria-label="Card picker">
+          <div class="ex-rail-group">
+            <p class="ex-rail-label">Subject</p>
+            <div class="pill-tabs" role="tablist" aria-label="Subjects">
+              <button type="button" role="tab" data-subject="maps" aria-selected="true">Maps &amp; Science</button>
+              <button type="button" role="tab" data-subject="math" aria-selected="false">Math</button>
+              <button type="button" role="tab" data-subject="music" aria-selected="false">Music</button>
+              <button type="button" role="tab" data-subject="chess" aria-selected="false">Chess &amp; Speed</button>
+              <button type="button" role="tab" data-subject="code" aria-selected="false">Code</button>
+              <button type="button" role="tab" data-subject="languages" aria-selected="false">Languages &amp; Proofs</button>
+            </div>
+          </div>
+          <div class="ex-rail-group">
+            <p class="ex-rail-label">Card type</p>
+            <div class="ex-chips" data-ex-chips role="tablist" aria-label="Card types"></div>
+          </div>
+          <p class="ex-desc" data-ex-desc></p>
+        </aside>
+      </div>
+
+      <div class="tri-cols">
+        <div class="tri-col">
+          <h3>Fresh problems every time</h3>
+          <p>Cards can swap in new numbers, angles, or chords on every review, so you learn the skill instead of memorizing one example.</p>
+        </div>
+        <div class="tri-col">
+          <h3>Checked on the spot</h3>
+          <p>Maps, math, chords, and code check instantly offline. AI reads and grades open proofs, written answers, and handwritten kanji.</p>
+        </div>
+        <div class="tri-col">
+          <h3>Bring your Anki decks</h3>
+          <p>Drop in any Anki deck and keep your cards, audio, images, and full review history without starting over.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =================================== ACT 3: MEMORY ENGINE (CLEAN & SCANNABLE) -->
+  <section class="section" id="memory">
+    <div class="wrap">
+      <div class="sec-head-left">
+        <div>
+          <h2 class="sec-h2">Sharp on exam morning.<br>Graded on real reasoning.</h2>
+        </div>
+      </div>
+
+      <div class="memory-grid">
+        <article class="mem-col" id="exam">
+          <div>
+            <h3>Exam scheduling</h3>
+            <p class="spot-desc">Pulls late reviews forward so your whole deck peaks on test day.</p>
+          </div>
+          <div class="exam-box">
+            <div class="exam-top">
+              <label for="days">Exam in <b data-days>18</b> days</label>
+              <input class="slider" id="days" type="range" min="7" max="45" value="18">
+            </div>
+            <div class="exam-chart" data-chart></div>
+            <div class="exam-legend">
+              <div class="lg deck">
+                <b class="tabular"><span data-recall-off>—</span> → <em data-recall-on>—</em></b>
+                <span>Exam-day recall</span>
+              </div>
+              <div class="lg-keys">
+                <div class="lg off"><i></i><span data-last-off></span></div>
+                <div class="lg on"><i></i><span data-last-on></span></div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article class="mem-col" id="ai-demo">
+          <div>
+            <h3>Open-answer grading</h3>
+            <p class="spot-desc">Partial credit for written proofs and explanations.</p>
+          </div>
+          <div class="homework">
+            <div class="hw-q" data-prompt></div>
+            <div class="hw-a"><span class="hw-tag">Your answer</span><div data-answer></div></div>
+            <div class="hw-grade">
+              <span class="stamp" data-verdict>Partly right</span>
+              <span class="hw-score tabular" data-score>—</span>
+              <span class="meter"><i data-meter></i></span>
+            </div>
+            <div class="feedback-text" data-feedback></div>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================ ACT 4: TURN YOUR STUDIES INTO MINI-GAMES (LIVE!) -->
+  <section class="section" id="agents">
+    <div class="wrap">
+      <div class="sec-head-left">
+        <div>
+          <h2 class="sec-h2">Turn your studies<br>into mini-games.</h2>
+          <p class="sec-lead">Drop a lecture PDF or note into Ask Etude and generate custom playable simulations, quizzes, and card types tailored to your class.</p>
+        </div>
+      </div>
+
+      <div class="mg-showcase" data-minigames>
+        <div class="mg-sidebar">
+          <div class="mg-tabs" role="tablist" aria-label="AI-generated mini-game examples">
+            <button type="button" role="tab" class="mg-tab" data-mg-tab="arcade" aria-selected="true">
+              <span class="mg-tab-head">
+                <span class="mg-tab-name">Big-O Invaders</span>
+                <span class="mg-tab-num" aria-hidden="true">01</span>
+              </span>
+              <span class="mg-tab-detail">
+                <span class="mg-tab-detail-inner">
+                  <span class="mg-tab-course">Algorithms · 16-bit arcade</span>
+                  <span class="mg-tab-prompt">“Turn Big-O &amp; Master Theorem into a 16-bit space-invaders arcade game with 4 laser turrets, combos, and waves.”</span>
+                  <span class="mg-tab-src">Ask Etude · Algorithms-Ch2.pdf</span>
+                </span>
+              </span>
+            </button>
+            <button type="button" role="tab" class="mg-tab" data-mg-tab="mst" aria-selected="false">
+              <span class="mg-tab-head">
+                <span class="mg-tab-name">Archipelago MST</span>
+                <span class="mg-tab-num" aria-hidden="true">02</span>
+              </span>
+              <span class="mg-tab-detail">
+                <span class="mg-tab-detail-inner">
+                  <span class="mg-tab-course">Graph theory · Maritime puzzle</span>
+                  <span class="mg-tab-prompt">“Turn Kruskal's Minimum Spanning Tree into a maritime island-bridge puzzle with live cycle detection and optimal budgets.”</span>
+                  <span class="mg-tab-src">Ask Etude · Graph-Theory-MST.pdf</span>
+                </span>
+              </span>
+            </button>
+            <button type="button" role="tab" class="mg-tab" data-mg-tab="boss" aria-selected="false">
+              <span class="mg-tab-head">
+                <span class="mg-tab-name">The Derivative Hydra</span>
+                <span class="mg-tab-num" aria-hidden="true">03</span>
+              </span>
+              <span class="mg-tab-detail">
+                <span class="mg-tab-detail-inner">
+                  <span class="mg-tab-course">Calculus · RPG boss fight</span>
+                  <span class="mg-tab-prompt">“Turn differentiation rules into an RPG boss fight where every right spell lands a critical hit and misses trigger a counterattack.”</span>
+                  <span class="mg-tab-src">Ask Etude · Calculus-Exam-Review.pdf</span>
+                </span>
+              </span>
+            </button>
+          </div>
+          <p class="mg-mobile-caption" data-mg-mobile-caption aria-live="polite">
+            “Turn Big-O &amp; Master Theorem into a 16-bit space-invaders arcade game with 4 laser turrets, combos, and waves.” <span>Ask Etude · Algorithms-Ch2.pdf</span>
+          </p>
+        </div>
+
+        <div class="mg-stage" data-mg-stage></div>
+      </div>
+
+      <div class="tri-cols">
+        <div class="tri-col">
+          <h3>Slides to mini-games in seconds</h3>
+          <p>Drop a lecture PDF, chapter, or study sheet into Ask and embed interactive mini-games right inside your notes or decks.</p>
+        </div>
+        <div class="tri-col">
+          <h3>Bring your own AI</h3>
+          <p>Sign in with ChatGPT, connect Claude, Gemini, or a local model, or hook up your favorite external study and coding agents.</p>
+        </div>
+        <div class="tri-col">
+          <h3>Private and offline by default</h3>
+          <p>Your notes, mini-games, and decks live on your computer with no account required. Turn on encrypted Sync only when you want it.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================== ACT 4B: OPEN ARCHITECTURE & MODULARITY -->
+  <section class="section" id="architecture" data-architecture></section>
+
+  <!-- ============================ ACT 5: PAINTERLY DISCIPLINES + ETUDE MARKET -->
+  <section class="section" id="market">
+    <div class="wrap">
+      <div class="sec-head-left">
+        <div>
+          <h2 class="sec-h2">Built for whatever<br>you're learning next.</h2>
+          <p class="sec-lead">Click any subject to try a live card right here, or explore community decks, courses, plugins, and themes in the Market.</p>
+        </div>
+        <a class="textlink" href="app/">Open Market in app <span aria-hidden="true">→</span></a>
+      </div>
+
+      <!-- 6 Painterly Cards — clicking opens a LIVE GLASS PRACTICE MODAL right here! -->
+      <div data-gallery>
+        <div class="gallery-rail" data-gal-rail>
+          <button type="button" class="gal-card" data-try-subject="math" data-try-label="Math">
+            <img class="gal-bg" src="assets/art/gallery-math.webp" alt="" width="960" height="960" loading="lazy">
+            <div class="gal-scrim"></div>
+            <div class="gal-title">Math <span>Interactive</span></div>
+            <div class="gal-foot">
+              <p>Drag unit circles, plot roots, and check equations right as you type.</p>
+              <span class="gal-cta-pill">▶ Try a card</span>
+            </div>
+          </button>
+
+          <button type="button" class="gal-card" data-try-subject="music" data-try-label="Music">
+            <img class="gal-bg" src="assets/art/gallery-music.webp" alt="" width="960" height="960" loading="lazy">
+            <div class="gal-scrim"></div>
+            <div class="gal-title">Music <span>Live audio</span></div>
+            <div class="gal-foot">
+              <p>Build chords on a live keyboard and train your ear with real audio.</p>
+              <span class="gal-cta-pill">▶ Try a card</span>
+            </div>
+          </button>
+
+          <button type="button" class="gal-card" data-try-subject="maps" data-try-label="Maps & Science">
+            <img class="gal-bg" src="assets/art/gallery-med.webp" alt="" width="960" height="960" loading="lazy">
+            <div class="gal-scrim"></div>
+            <div class="gal-title">Maps &amp; Science <span>Hands-on</span></div>
+            <div class="gal-foot">
+              <p>Find countries on zoomable maps, tap all 118 elements, and balance equations.</p>
+              <span class="gal-cta-pill">▶ Try a card</span>
+            </div>
+          </button>
+
+          <button type="button" class="gal-card" data-try-subject="code" data-try-label="Code">
+            <img class="gal-bg" src="assets/art/gallery-code.webp" alt="" width="960" height="960" loading="lazy">
+            <div class="gal-scrim"></div>
+            <div class="gal-title">Code <span>Live tests</span></div>
+            <div class="gal-foot">
+              <p>Write functions against live tests, hunt down bugs, or trace algorithms step by step.</p>
+              <span class="gal-cta-pill">▶ Try a card</span>
+            </div>
+          </button>
+
+          <button type="button" class="gal-card" data-try-subject="languages" data-try-label="Languages">
+            <img class="gal-bg" src="assets/art/gallery-lang.webp" alt="" width="960" height="960" loading="lazy">
+            <div class="gal-scrim"></div>
+            <div class="gal-title">Languages <span>Draw &amp; AI</span></div>
+            <div class="gal-foot">
+              <p>Draw kanji by hand, or write open explanations that AI reads and grades.</p>
+              <span class="gal-cta-pill">▶ Try a card</span>
+            </div>
+          </button>
+
+          <button type="button" class="gal-card" data-try-subject="chess" data-try-label="Chess & Speed">
+            <img class="gal-bg" src="assets/art/gallery-chess.webp" alt="" width="960" height="960" loading="lazy">
+            <div class="gal-scrim"></div>
+            <div class="gal-title">Chess &amp; Speed <span>Timed</span></div>
+            <div class="gal-foot">
+              <p>Spot checkmates on a real board, plus timed mental math and typing sprints.</p>
+              <span class="gal-cta-pill">▶ Try a card</span>
+            </div>
+          </button>
+        </div>
+
+        <div class="gallery-controls">
+          <button type="button" class="ctrl-circle" data-gal-prev aria-label="Scroll subjects left">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+          </button>
+          <button type="button" class="ctrl-circle" data-gal-next aria-label="Scroll subjects right">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Live Etude Market Shelf (Decks · Courses · Card types · Plugins · Themes) -->
+      <div class="market-wrap" data-market>
+        <div class="market-head-row">
+          <div>
+            <h2 class="sec-h2">Share, collaborate, and earn<br>with Etude Market.</h2>
+            <p class="sec-lead" data-market-count>Ready to install in one click inside the app.</p>
+          </div>
+          <div class="pill-tabs" role="tablist" aria-label="Market catalog">
+            <button type="button" role="tab" data-kind="deck" aria-selected="true">Decks</button>
+            <button type="button" role="tab" data-kind="course" aria-selected="false">Courses</button>
+            <button type="button" role="tab" data-kind="type" aria-selected="false">Card types</button>
+            <button type="button" role="tab" data-kind="plugin" aria-selected="false">Plugins</button>
+            <button type="button" role="tab" data-kind="theme" aria-selected="false">Themes</button>
+          </div>
+        </div>
+        <div class="market-grid" data-market-grid></div>
+        <div class="market-foot">
+          <span class="fineprint">Share your own decks, courses, card types, plugins, or themes straight from Etude.</span>
+          <a class="textlink" href="https://github.com/Zibhelina/etude-market">Explore full catalog <span aria-hidden="true">→</span></a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================== ACT 6: PLANS & CTA -->
+  <section class="section" id="plans">
+    <div class="wrap">
+      <div class="sec-head-left">
+        <div>
+          <h2 class="sec-h2">Free forever.<br>Pay only for Sync and hosted AI.</h2>
+          <p class="sec-lead">The full desktop and web app is free and open source, with unlimited decks, notes, custom cards, and your own AI keys.</p>
+        </div>
+        <div class="billing-toggle" data-billing role="group" aria-label="Billing period">
+          <button type="button" data-bill="monthly" aria-pressed="true">Monthly</button>
+          <button type="button" data-bill="yearly" aria-pressed="false">Yearly <span class="billing-save">Save 33%</span></button>
+        </div>
+      </div>
+
+      <div class="plans-grid">
+        <article class="plan-card">
+          <div class="plan-top">
+            <h3>Free</h3>
+            <p class="plan-price"><b>$0</b><span>forever</span></p>
+            <p class="plan-sub">Offline, unlimited, yours to keep.</p>
+          </div>
+          <ul class="plan-list">
+            <li>Unlimited decks, cards, notes &amp; canvases</li>
+            <li>All 28+ interactive card types + build your own</li>
+            <li>Bring your own ChatGPT, Claude, Gemini, or local AI</li>
+            <li><b>1,000</b> welcome AI credits + <b>100</b>/mo included</li>
+          </ul>
+          <a class="btn" href="download.html">Download free</a>
+        </article>
+
+        <article class="plan-card">
+          <div class="plan-top">
+            <h3>Basic</h3>
+            <p class="plan-price"><b data-price-y="$40" data-price-m="$5">$5</b><span data-unit-y="/ year" data-unit-m="/ month">/ month</span></p>
+            <p class="plan-sub" data-sub-y="$3.33/mo billed yearly" data-sub-m="Billed monthly">Billed monthly</p>
+          </div>
+          <ul class="plan-list">
+            <li><b>2 GB</b> end-to-end encrypted Sync</li>
+            <li><b>5,000</b> hosted AI credits every month</li>
+            <li>Sync across Mac, Windows, Linux &amp; web</li>
+            <li>Encryption keys stay strictly on your devices</li>
+          </ul>
+          <a class="btn" data-plan-href-y="sync#plans" data-plan-href-m="sync#plans" href="sync#plans">Start Basic</a>
+        </article>
+
+        <article class="plan-card plan-best">
+          <div class="plan-top">
+            <h3>Plus <span class="plan-badge">Popular</span></h3>
+            <p class="plan-price"><b data-price-y="$80" data-price-m="$10">$10</b><span data-unit-y="/ year" data-unit-m="/ month">/ month</span></p>
+            <p class="plan-sub" data-sub-y="$6.67/mo billed yearly" data-sub-m="Billed monthly">Billed monthly</p>
+          </div>
+          <ul class="plan-list">
+            <li><b>20 GB</b> end-to-end encrypted Sync</li>
+            <li><b>20,000</b> hosted AI credits every month</li>
+            <li>Built for heavy PDF decks, audio &amp; daily AI tutoring</li>
+            <li>Priority support &amp; supports open-source development</li>
+          </ul>
+          <a class="btn btn-primary" data-plan-href-y="sync#plans" data-plan-href-m="sync#plans" href="sync#plans">Start Plus</a>
+        </article>
+
+        <article class="plan-card">
+          <div class="plan-top">
+            <h3>Max</h3>
+            <p class="plan-price"><b data-price-y="$160" data-price-m="$20">$20</b><span data-unit-y="/ year" data-unit-m="/ month">/ month</span></p>
+            <p class="plan-sub" data-sub-y="$13.33/mo billed yearly" data-sub-m="Billed monthly">Billed monthly</p>
+          </div>
+          <ul class="plan-list">
+            <li><b>100 GB</b> end-to-end encrypted Sync</li>
+            <li><b>60,000</b> hosted AI credits every month</li>
+            <li>Full media libraries, lectures &amp; multi-device archives</li>
+            <li>Same zero-knowledge encryption &amp; instant export</li>
+          </ul>
+          <a class="btn" data-plan-href-y="sync#plans" data-plan-href-m="sync#plans" href="sync#plans">Start Max</a>
+        </article>
+      </div>
+
+      <p class="plans-footnote">Want extra AI credits with no subscription? Prepaid packs never expire: <strong>10,000 credits for $5</strong> or <strong>50,000 for $20</strong>. Prefer to run your own server? <a href="sync">Self-hosting Etude Sync</a> is free and open source (AGPL-3.0).</p>
+    </div>
+  </section>
+
+  <!-- Monumental Closing CTA (with subtle Etude signature grid!) -->
+  <section class="cta">
+    <div class="wrap">
+      <h2>Start practicing today.</h2>
+      <p class="cta-sub">Try Etude right in your browser, or install the native app for Mac, Windows, and Linux.</p>
+      <div class="hero-cta">
+        <a class="btn btn-primary btn-lg" href="download.html">Download free</a>
+        <a class="btn btn-lg" href="app/">Open web app</a>
+      </div>
+      <p class="cta-trust">Open source (AGPL-3.0) · Export anytime · Import Anki decks in seconds</p>
+    </div>
+  </section>
+
+</main>
+
+<!-- Glass Live Practice Modal (launched by the 6 painterly gallery cards without scrolling away!) -->
+<dialog class="try-modal" data-try-modal aria-label="Try interactive Etude card">
+  <div class="try-modal-in">
+    <div class="try-modal-head">
+      <div class="try-modal-title">
+        <h3 data-try-title>Practice</h3>
+        <div class="ex-chips" data-ex-chips role="tablist" aria-label="Sample cards"></div>
+      </div>
+      <button type="button" class="try-modal-close" data-try-close aria-label="Close">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="try-modal-body" data-ex-body>
+      <div class="rep-loader" data-ex-loader aria-hidden="true">
+        <div class="sk"><i class="sk-eyebrow"></i><i class="sk-line"></i><i class="sk-block"></i></div>
+      </div>
+    </div>
+    <div class="try-modal-foot">
+      <div class="verdict" data-ex-verdict aria-live="polite"></div>
+      <div class="rep-actions">
+        <a class="btn btn-ghost btn-sm" href="app/">Open full app →</a>
+        <button type="button" class="btn btn-primary" data-ex-check disabled>Check <kbd>⌘↵</kbd></button>
+        <button type="button" class="btn btn-ghost" data-ex-next>Another example <span aria-hidden="true">↻</span></button>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<footer class="footer"></footer>
 </body>
 </html>

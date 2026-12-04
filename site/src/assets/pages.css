@@ -1,213 +1,151 @@
-/* Sync, Support and Legal pages — built on site.css tokens, Calm Liquid Glass nav,
-   Flat Matte Cards (22–24px), stadium pills, and crisp Inter display typography. */
+/* Sync, Support, and Legal pages — harmonized with the Notion-inspired light/dark Editorial Gallery system. */
 
 .nav-end .btn[aria-current] {
   color: var(--foreground);
-  background: color-mix(in oklab, var(--primary) 16%, oklch(1 0 0 / 5%));
-  border-color: color-mix(in oklab, var(--primary) 34%, transparent);
+  background: var(--surface);
+  font-weight: 580;
 }
-@media (max-width: 520px) { .nav-gh-label { display: none; } }
 
-.pg-hero { padding: 4.25rem 0 2.75rem; position: relative; }
+.pg-hero { padding: clamp(3rem, 6vw, 4.75rem) 0 2.5rem; position: relative; }
 .pg-hero h1 {
-  margin-top: 1.1rem;
-  font-size: clamp(2.4rem, 5.5vw, 4rem);
-  font-weight: 690; line-height: 1.04; letter-spacing: -0.038em;
+  margin-top: 0.9rem;
+  font-size: clamp(2.45rem, 5.5vw, 4.1rem);
+  font-weight: 550; line-height: 1.03; letter-spacing: -0.04em;
   text-wrap: balance; max-width: 18ch;
 }
-.pg-hero .lede { max-width: 39rem; }
+.pg-hero .lede { max-width: 40rem; }
+.pg-hero .hero-cta { justify-content: flex-start; }
 .pg-hero .lede a, .pg-prose a:not(.btn):not(.textlink), .faq a, .cta-sub a {
   color: var(--foreground);
-  text-decoration: underline; text-decoration-color: color-mix(in oklab, var(--primary) 55%, transparent);
-  text-underline-offset: 3px; transition: color 0.18s, text-decoration-color 0.18s;
+  text-decoration: underline; text-decoration-color: var(--brand-border);
+  text-underline-offset: 3px; transition: color 0.16s, text-decoration-color 0.16s;
 }
 .pg-hero .lede a:hover, .pg-prose a:not(.btn):not(.textlink):hover, .faq a:hover, .cta-sub a:hover {
-  color: var(--highlight); text-decoration-color: var(--highlight);
+  color: var(--brand); text-decoration-color: var(--brand);
 }
 .pg-mail { white-space: nowrap; }
 
-.pg-section { padding: 3.5rem 0; }
-.pg-grid { display: grid; gap: 1.75rem; border-top: 1px solid var(--divider); padding-top: 1.65rem; }
+.pg-section { padding: 3.25rem 0; }
+.pg-grid { display: grid; gap: 1.75rem; border-top: 1px solid var(--divider); padding-top: 1.75rem; }
 .pg-grid > * { min-width: 0; }
 @media (min-width: 900px) {
   .pg-grid { grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.25fr); gap: 3.5rem; }
   .pg-col { position: sticky; top: 5.5rem; align-self: start; }
 }
 .pg-col h2, .pg-h2 {
-  margin-top: 0.75rem;
+  margin-top: 0.7rem;
   font-size: clamp(1.75rem, 3.2vw, 2.45rem);
-  font-weight: 670; line-height: 1.1; letter-spacing: -0.032em;
+  font-weight: 550; line-height: 1.08; letter-spacing: -0.032em;
   text-wrap: balance; max-width: 18ch;
 }
 .pg-h2 { max-width: 26ch; }
-.pg-section > .wrap > .opus { border-top: 1px solid var(--divider); padding-top: 1.65rem; }
+.pg-section > .wrap > .opus { border-top: 1px solid var(--divider); padding-top: 1.75rem; }
 
 .pg-prose {
-  font-size: 0.98rem; line-height: 1.72; color: var(--muted-foreground); max-width: 44rem;
-  background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-card-lg);
+  font-size: 0.98rem; line-height: 1.72; color: var(--secondary-ink); max-width: 44rem;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 22px;
   padding: clamp(1.4rem, 2.8vw, 2rem);
-  box-shadow: inset 0 0.5px 0 oklch(1 0 0 / 8%);
 }
 .pg-prose p { margin: 0 0 1rem; text-wrap: pretty; }
 .pg-prose p:last-child { margin-bottom: 0; }
 .pg-prose b { color: var(--foreground); font-weight: 600; }
-.pg-prose .steps { margin: 1.4rem 0 1.6rem; }
-.pg-prose .steps p { font-size: 0.92rem; }
 .pg-prose code, .faq code {
   font-size: 0.85em; color: var(--foreground);
-  background: oklch(1 0 0 / 7%); padding: 0.1em 0.42em; border-radius: 6px;
+  background: var(--card); border: 1px solid var(--border); padding: 0.1em 0.42em; border-radius: 6px;
 }
 
 .pg-points {
   list-style: none; margin: 0; max-width: 44rem;
-  background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-card-lg);
+  background: var(--surface); border: 1px solid var(--border); border-radius: 22px;
   padding: 0.35rem 1.6rem;
-  box-shadow: inset 0 0.5px 0 oklch(1 0 0 / 8%);
 }
 .pg-points li {
-  color: var(--muted-foreground); line-height: 1.65;
-  padding: 1.1rem 0 1.1rem 1.35rem; position: relative;
+  color: var(--secondary-ink); line-height: 1.65;
+  padding: 1.1rem 0 1.1rem 1.3rem; position: relative;
   border-top: 1px solid var(--divider);
 }
 .pg-points li:first-child { border-top: 0; }
 .pg-points li::before {
   content: ""; position: absolute; left: 0; top: 1.68rem;
-  width: 6px; height: 6px; border-radius: 50%; background: var(--highlight);
+  width: 6px; height: 6px; border-radius: 50%; background: var(--brand);
 }
 .pg-points b { color: var(--foreground); font-weight: 600; }
 
-/* Pricing plans: crisp 3-column Flat Matte Cards */
-.plans { display: grid; gap: 1.25rem; margin-top: 2.25rem; }
-@media (min-width: 900px) { .plans { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.35rem; } }
+.plans { display: grid; gap: 1.15rem; margin-top: 2rem; }
+@media (min-width: 900px) { .plans { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .plan {
-  background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-card-lg);
-  padding: 1.75rem 1.65rem; display: flex; flex-direction: column;
-  box-shadow: inset 0 0.5px 0 oklch(1 0 0 / 8%);
-  transition: border-color 0.2s var(--ease);
+  background: var(--card); border: 1px solid var(--border); border-radius: 22px;
+  padding: 1.7rem 1.6rem; display: flex; flex-direction: column;
+  box-shadow: var(--shadow-card);
 }
-.plan:hover { border-color: var(--input); }
-.plan.plan-best {
-  background: var(--card);
-  border-color: color-mix(in oklab, var(--primary) 42%, var(--border));
-  box-shadow: inset 0 0.5px 0 oklch(1 0 0 / 10%);
-}
-.plan h3 {
-  font-size: 1.25rem; font-weight: 660; letter-spacing: -0.025em;
-  display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem 0.65rem;
-}
+.plan.plan-best { border-color: var(--brand-border); }
+.plan h3 { font-size: 1.22rem; font-weight: 600; display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem 0.65rem; }
 .plan .save {
-  font: 620 0.72rem var(--font-sans); letter-spacing: 0.04em; text-transform: uppercase;
-  color: var(--highlight); padding: 0.22rem 0.62rem; border-radius: var(--radius-pill);
-  background: color-mix(in oklab, var(--primary) 16%, transparent);
-  border: 1px solid color-mix(in oklab, var(--primary) 30%, transparent);
+  font-size: 0.7rem; font-weight: 640; letter-spacing: 0.04em; text-transform: uppercase;
+  color: var(--brand); padding: 0.2rem 0.6rem; border-radius: var(--radius-pill);
+  background: var(--brand-soft);
 }
-.price { margin: 1.05rem 0 0; display: flex; align-items: baseline; gap: 0.45rem; color: var(--muted-foreground); font-size: 0.92rem; }
-.price b {
-  font-family: var(--font-sans); font-weight: 700; font-size: 2.65rem; line-height: 1;
-  color: var(--foreground); letter-spacing: -0.04em; font-variant-numeric: tabular-nums;
-}
-.plan .reqs { margin: 1.35rem 0 1.75rem; padding-top: 1.25rem; border-top: 1px solid var(--divider); }
+.price { margin: 1rem 0 0; display: flex; align-items: baseline; gap: 0.4rem; color: var(--muted-foreground); font-size: 0.9rem; }
+.price b { font-weight: 660; font-size: 2.55rem; line-height: 1; color: var(--foreground); letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+.plan .reqs { margin: 1.3rem 0 1.65rem; padding-top: 1.2rem; border-top: 1px solid var(--divider); }
 .plan .btn { margin-top: auto; width: 100%; }
-.plans-note { margin-top: 1.6rem; max-width: 54rem; line-height: 1.65; }
+.plans-note { margin-top: 1.5rem; max-width: 54rem; line-height: 1.65; }
 .plans-note b { color: var(--foreground); font-weight: 600; }
 
-/* FAQ matte accordion card */
 .faq {
-  background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-card-lg);
+  background: var(--surface); border: 1px solid var(--border); border-radius: 22px;
   padding: 0.25rem 1.5rem; max-width: 46rem;
-  box-shadow: inset 0 0.5px 0 oklch(1 0 0 / 8%);
 }
 .faq details { border-bottom: 1px solid var(--divider); }
 .faq details:last-child { border-bottom: 0; }
 .faq summary {
   list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 1rem;
-  padding: 1.15rem 0; font-family: var(--font-sans); font-weight: 600; font-size: 1.02rem;
-  letter-spacing: -0.015em; line-height: 1.4; color: var(--foreground);
+  padding: 1.15rem 0; font-weight: 580; font-size: 1rem; color: var(--foreground);
 }
 .faq summary::-webkit-details-marker { display: none; }
 .faq summary::after {
   content: "+"; display: inline-grid; place-items: center; width: 1.65rem; height: 1.65rem;
-  border-radius: 50%; background: oklch(1 0 0 / 6%);
-  font-family: var(--font-sans); font-weight: 500; font-size: 1.05rem; line-height: 1;
-  color: var(--muted-foreground); flex: none;
-  transition: rotate 0.24s var(--ease), color 0.2s, background 0.2s;
+  border-radius: 50%; background: var(--card); border: 1px solid var(--border);
+  font-weight: 500; font-size: 1.05rem; color: var(--muted-foreground); flex: none;
+  transition: rotate 0.22s var(--ease);
 }
-.faq details[open] summary::after {
-  rotate: 45deg; color: var(--highlight);
-  background: color-mix(in oklab, var(--primary) 16%, transparent);
-}
-.faq summary:hover::after { color: var(--foreground); background: oklch(1 0 0 / 10%); }
-.faq summary:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 8px; }
-.faq details p { margin: 0 0 1.2rem; color: var(--muted-foreground); font-size: 0.94rem; line-height: 1.7; max-width: 42rem; }
+.faq details[open] summary::after { rotate: 45deg; color: var(--brand); }
+.faq details p { margin: 0 0 1.15rem; color: var(--secondary-ink); font-size: 0.94rem; line-height: 1.7; }
 
-/* Legal documents */
-.legal { padding: 4rem 0 4.5rem; }
+.legal { padding: 3.5rem 0 4.5rem; }
 .legal .wrap { max-width: 52rem; }
 .legal-meta { margin: 1.5rem 0 0; font-size: 0.85rem; color: var(--muted-foreground); }
-.legal-meta a { color: var(--foreground); text-decoration: underline; text-decoration-color: color-mix(in oklab, var(--primary) 55%, transparent); text-underline-offset: 3px; }
-.legal-meta a:hover { color: var(--highlight); }
+.legal-meta a { color: var(--foreground); text-decoration: underline; text-decoration-color: var(--brand-border); text-underline-offset: 3px; }
 .legal-nav {
   display: inline-flex; flex-wrap: wrap; gap: 0.25rem;
-  margin: 1.5rem 0 0; padding: 0.28rem;
-  border-radius: var(--radius-pill); background: oklch(1 0 0 / 5%); border: 1px solid var(--border);
-  font-size: 0.84rem; font-weight: 550; color: var(--muted-foreground);
+  margin: 1.35rem 0 0; padding: 0.26rem;
+  border-radius: var(--radius-pill); background: var(--surface); border: 1px solid var(--border);
+  font-size: 0.84rem; font-weight: 540; color: var(--secondary-ink);
 }
-.legal-nav a {
-  padding: 0.4rem 0.9rem; border-radius: var(--radius-pill); border: 1px solid transparent;
-  transition: color 0.18s, background 0.18s, border-color 0.18s;
-}
-.legal-nav a:hover { color: var(--foreground); background: oklch(1 0 0 / 5%); }
-.legal-nav a[aria-current] {
-  color: var(--foreground);
-  background: color-mix(in oklab, var(--primary) 18%, var(--secondary));
-  border-color: color-mix(in oklab, var(--primary) 34%, transparent);
-}
+.legal-nav a { padding: 0.38rem 0.9rem; border-radius: var(--radius-pill); transition: background 0.16s, color 0.16s; }
+.legal-nav a:hover { color: var(--foreground); background: var(--surface-hover); }
+.legal-nav a[aria-current] { background: var(--primary); color: var(--primary-foreground); }
 
-.doc { margin-top: 2.25rem; color: var(--muted-foreground); line-height: 1.76; font-size: 0.98rem; }
-.doc h1 { font-size: clamp(2.25rem, 5vw, 3.35rem); font-weight: 690; letter-spacing: -0.036em; line-height: 1.06; color: var(--foreground); margin: 0; }
-.doc h2 {
-  font-size: 1.45rem; font-weight: 660; letter-spacing: -0.025em; line-height: 1.25;
-  color: var(--foreground); margin: 2.6rem 0 0.85rem; padding-top: 1.4rem;
-  border-top: 1px solid var(--divider); scroll-margin-top: 5.5rem;
-}
-.doc h3 { font-size: 1.12rem; font-weight: 630; letter-spacing: -0.02em; color: var(--foreground); margin: 1.75rem 0 0.55rem; }
-.doc p { margin: 0 0 1rem; text-wrap: pretty; }
+.doc { margin-top: 2rem; color: var(--secondary-ink); line-height: 1.75; font-size: 0.98rem; }
+.doc h1 { font-size: clamp(2.2rem, 5vw, 3.3rem); font-weight: 560; letter-spacing: -0.036em; line-height: 1.06; color: var(--foreground); }
+.doc h2 { font-size: 1.4rem; font-weight: 580; letter-spacing: -0.024em; color: var(--foreground); margin: 2.4rem 0 0.85rem; padding-top: 1.35rem; border-top: 1px solid var(--divider); }
+.doc h3 { font-size: 1.1rem; font-weight: 580; color: var(--foreground); margin: 1.65rem 0 0.5rem; }
+.doc p { margin: 0 0 1rem; }
 .doc strong { color: var(--foreground); font-weight: 600; }
 .doc ul, .doc ol { margin: 0 0 1.15rem; padding-left: 1.35rem; display: grid; gap: 0.5rem; }
-.doc li::marker { color: var(--highlight); }
-.doc a {
-  color: var(--foreground); text-decoration: underline;
-  text-decoration-color: color-mix(in oklab, var(--primary) 50%, transparent);
-  text-underline-offset: 3px; overflow-wrap: anywhere;
-}
-.doc a:hover { color: var(--highlight); text-decoration-color: var(--highlight); }
-.doc code { font-size: 0.85em; color: var(--foreground); background: oklch(1 0 0 / 7%); padding: 0.1em 0.38em; border-radius: 6px; overflow-wrap: anywhere; }
-.doc .table-scroll {
-  overflow-x: auto; margin: 1.5rem 0 1.75rem;
-  background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-card);
-}
-.doc table.booktabs { font-size: 0.88rem; line-height: 1.55; min-width: 34rem; }
-.doc table.booktabs th, .doc table.booktabs td { padding: 0.8rem 1.15rem; vertical-align: top; }
-.doc table.booktabs thead th { font-size: 0.72rem; }
+.doc li::marker { color: var(--brand); }
+.doc a { color: var(--foreground); text-decoration: underline; text-decoration-color: var(--brand-border); text-underline-offset: 3px; }
+.doc code { font-size: 0.85em; color: var(--foreground); background: var(--surface); padding: 0.1em 0.38em; border-radius: 6px; }
+.doc .table-scroll { overflow-x: auto; margin: 1.4rem 0; background: var(--card); border: 1px solid var(--border); border-radius: 16px; }
+.doc table.booktabs { width: 100%; border-collapse: collapse; font-size: 0.88rem; min-width: 34rem; text-align: left; }
+.doc table.booktabs th, .doc table.booktabs td { padding: 0.8rem 1.1rem; vertical-align: top; }
+.doc table.booktabs thead th { font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted-foreground); background: var(--surface); border-bottom: 1px solid var(--divider); }
 .doc table.booktabs tbody td:first-child { color: var(--foreground); font-weight: 560; }
-.doc table.booktabs tbody td:nth-child(2) { color: var(--muted-foreground); }
 .doc table.booktabs tbody tr + tr > * { border-top: 1px solid var(--divider); }
 
 @media (max-width: 640px) {
   .pg-hero, .legal { padding-top: 2.25rem; }
-  .pg-section { padding: 2.35rem 0; }
+  .pg-section { padding: 2.25rem 0; }
   .pg-hero .hero-cta .btn { flex: 1 1 100%; }
-  .pg-prose, .faq { padding-inline: 1.2rem; }
-  .pg-points { padding-inline: 1.2rem; }
-  .legal-nav { border-radius: 18px; }
-  .doc .table-scroll { padding: 0.3rem 1.1rem; }
-  .doc table.booktabs { min-width: 0; width: 100%; }
-  .doc table.booktabs thead { display: none; }
-  .doc table.booktabs, .doc table.booktabs tbody, .doc table.booktabs tr, .doc table.booktabs td { display: block; }
-  .doc table.booktabs tr { padding: 0.85rem 0; }
-  .doc table.booktabs tbody tr + tr > * { border-top: 0; }
-  .doc table.booktabs tbody tr + tr { border-top: 1px solid var(--divider); }
-  .doc table.booktabs td { padding: 0.12rem 0; }
-  .doc table.booktabs td + td::before { content: attr(data-label) " · "; font-family: var(--font-sans); font-weight: 600; color: var(--highlight); }
-  .doc table.booktabs td:first-child { font-weight: 600; }
+  .pg-prose, .faq { padding-inline: 1.15rem; }
 }

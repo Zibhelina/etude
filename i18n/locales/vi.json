@@ -2539,7 +2539,7 @@
   "sync.storekit.period.year": {
     "other": "{n} năm"
   },
-  "sync.setup.signInAccountLead": "Đồng bộ sử dụng tài khoản Etude của bạn. Đăng nhập bên dưới rồi bật Đồng bộ tại đây.",
+  "sync.setup.signInAccountLead": "Đồng bộ sử dụng tài khoản Etude của bạn. Đăng nhập ở trên rồi bật Đồng bộ tại đây.",
   "sync.setup.signInAccount": "Đăng nhập",
   "sync.setup.signedInAccountLead": "Đã đăng nhập với {email}. Đồng bộ dùng cùng tài khoản đó nên bạn không cần chờ mã.",
   "sync.setup.turnOnSync": "Bật đồng bộ",

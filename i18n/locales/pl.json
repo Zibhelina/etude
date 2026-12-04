@@ -3013,7 +3013,7 @@
     "many": "{n} lat",
     "other": "{n} roku"
   },
-  "sync.setup.signInAccountLead": "Synchronizacja korzysta z twojego konta Etude. Zaloguj się na nie poniżej, a potem włącz tutaj synchronizację.",
+  "sync.setup.signInAccountLead": "Synchronizacja korzysta z twojego konta Etude. Zaloguj się powyżej, a potem włącz tutaj synchronizację.",
   "sync.setup.signInAccount": "Zaloguj się",
   "sync.setup.signedInAccountLead": "Zalogowano jako {email}. Synchronizacja korzysta z tego samego konta, więc nie trzeba czekać na kod.",
   "sync.setup.turnOnSync": "Włącz synchronizację",

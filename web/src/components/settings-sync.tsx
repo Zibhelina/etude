@@ -173,9 +173,13 @@ export function SyncSection() {
       void load(true);
       account.status().then((a) => {
         setAcct(a);
+        setAcctLoaded(true);
         // Not set up yet and not edited by hand: follow the account's server.
         setServer((cur) => (cur === DEFAULT_SERVER || cur === suggested.current ? (suggested.current = a.server) : cur));
-      }).catch(() => setAcct(null));
+      }).catch(() => {
+        setAcct(null);
+        setAcctLoaded(true);
+      });
     };
     window.addEventListener(ACCOUNT_EVENT, h);
     return () => window.removeEventListener(ACCOUNT_EVENT, h);
@@ -483,6 +487,8 @@ export function SyncSection() {
       setUseRecovery(false);
       setWithPassword(false);
       setProtecting(false);
+      setOtherEmail(false);
+      setAdvanced(false);
       setRecoveryKey(null);
       setRecoveryConfirmed(false);
       setCopied(false);
@@ -538,8 +544,15 @@ export function SyncSection() {
   // While signing in again to add or remove the password, the setup steps don't apply.
   const changing = reauth === "protect" || reauth === "unprotect" || reauth === "password";
   const syncing = !!status && (status.busy || busy === "now");
-  // Not signed in anywhere, on Etude's own server: one sign-in, the account's (below), instead of a second email form here.
-  const viaAccountSignin = stage === "setup" && !reauth && !otherEmail && !folder.trim() && acctLoaded && !acct?.signedIn && (acct?.server ?? DEFAULT_SERVER) === DEFAULT_SERVER;
+  const acctSignedIn = !!acct?.signedIn && !!acct.me;
+  const acctServer = (acct?.server ?? DEFAULT_SERVER).replace(/\/+$/, "");
+  const syncServer = (status?.server ?? "").replace(/\/+$/, "");
+  const sameServer = !status?.configured || (status.kind === "cloud" && syncServer === acctServer);
+  const usesAccountSignin = (stage === "setup" || (stage === "signin" && sameServer)) && !reauth && !otherEmail && !folder.trim();
+  const waitingForAccountOnEmail = usesAccountSignin && !acctLoaded;
+  // Not signed in to the Etude account: one sign-in, the account's (above), instead of a second email form here.
+  const viaAccountSignin = usesAccountSignin && acctLoaded && !!acct && !acctSignedIn;
+  const viaSignedInAccount = stage === "setup" && !reauth && !otherEmail && !folder.trim() && acctSignedIn && !!(acct?.me?.email ?? acct?.email);
   // One notice: this form's own error first, then the last sync run's. None while a new run is going.
   // A run that failed for want of a plan says so until the next run; once the plan is active that's stale.
   const lastRunError = status?.error && acct?.me?.sync.active && /needs an active subscription/i.test(status.error) ? null : (status?.error ?? null);
@@ -625,46 +638,46 @@ export function SyncSection() {
 
       {status && flow !== "ready" && flow !== "recovery" && (
         <Block>
-          {!changing && <StepBar steps={steps} current={flow === "loading" ? "plan" : flow} passwordLabel={serverVault || (newVault && status.passwordOptional) ? t("sync.step.start") : t("sync.step.password")} />}
+          {!changing && !viaAccountSignin && !waitingForAccountOnEmail && <StepBar steps={steps} current={flow === "loading" ? "plan" : flow} passwordLabel={serverVault || (newVault && status.passwordOptional) ? t("sync.step.start") : t("sync.step.password")} />}
+
+          {waitingForAccountOnEmail && (
+            <div className="flex flex-col gap-3">
+              <Skeleton className="h-4 w-44" />
+              <Skeleton className="h-9 w-56" />
+            </div>
+          )}
 
           {viaAccountSignin && (
             <div className="flex flex-col gap-4" data-sync-step="account-signin">
               <StepTitle title={t("sync.setup.title")} lead={t("sync.setup.signInAccountLead")} />
               <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  className="phone:h-10 h-8"
-                  onClick={() => {
-                    const input = document.querySelector<HTMLInputElement>("[data-account-signin] input[type=email]");
-                    input?.scrollIntoView({ block: "center", behavior: "smooth" });
-                    input?.focus({ preventScroll: true });
-                  }}
-                  data-sync-go-signin
-                >
-                  {t("sync.setup.signInAccount")}
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="phone:h-10 h-8"
-                  onClick={() => {
-                    setOtherEmail(true);
-                    setAdvanced(true);
-                  }}
-                >
-                  {!isLocal() && !isNativeApp() ? t("sync.setup.ownServerOrFolder") : t("sync.setup.ownServer")}
-                </Button>
+                {status.configured ? (
+                  <Button type="button" variant="outline" size="sm" className="phone:h-10 h-8" disabled={!!busy} onClick={() => void signOut()}>
+                    {t("sync.setup.changeServer")}
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="phone:h-10 h-8"
+                    onClick={() => {
+                      setOtherEmail(true);
+                      setAdvanced(true);
+                    }}
+                  >
+                    {!isLocal() && !isNativeApp() ? t("sync.setup.ownServerOrFolder") : t("sync.setup.ownServer")}
+                  </Button>
+                )}
               </div>
             </div>
           )}
 
-          {flow === "email" && stage === "setup" && !reauth && !otherEmail && !folder.trim() && acct?.signedIn && acct.email && (
+          {viaSignedInAccount && (
             <div className="flex flex-col gap-4" data-sync-step="account">
               <StepTitle
                 title={t("sync.setup.title")}
-                lead={withInline(t("sync.setup.signedInAccountLead", { email: "\u0000" }), "\u0000", <span className="text-foreground/90">{acct.email}</span>)}
+                lead={withInline(t("sync.setup.signedInAccountLead", { email: "\u0000" }), "\u0000", <span className="text-foreground/90">{acct!.me?.email ?? acct!.email}</span>)}
               />
               {problem && <Notice>{problem}</Notice>}
               <div className="flex flex-wrap items-center gap-2">
@@ -679,7 +692,7 @@ export function SyncSection() {
             </div>
           )}
 
-          {flow === "email" && stage !== "code" && !viaAccountSignin && !(stage === "setup" && !reauth && !otherEmail && !folder.trim() && acct?.signedIn && acct.email) && (
+          {flow === "email" && stage !== "code" && !waitingForAccountOnEmail && !viaAccountSignin && !viaSignedInAccount && (
             <form
               className="flex flex-col gap-4"
               onSubmit={(e) => {
@@ -736,9 +749,25 @@ export function SyncSection() {
                   >
                     {t("sync.action.cancel")}
                   </Button>
-                ) : status.configured && (
+                ) : status.configured ? (
                   <Button type="button" variant="ghost" size="sm" className="phone:h-10 h-8" disabled={!!busy} onClick={() => void signOut()}>
                     {t("sync.setup.changeServer")}
+                  </Button>
+                ) : otherEmail && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="phone:h-10 h-8"
+                    disabled={!!busy}
+                    onClick={() => {
+                      setOtherEmail(false);
+                      setAdvanced(false);
+                      setFolder("");
+                      setError(null);
+                    }}
+                  >
+                    {t("sync.action.cancel")}
                   </Button>
                 )}
               </div>

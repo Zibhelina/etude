@@ -2855,7 +2855,7 @@
     "many": "{n} años",
     "other": "{n} años"
   },
-  "sync.setup.signInAccountLead": "La sincronización usa tu cuenta de Etude. Inicia sesión abajo y luego activa la sincronización aquí.",
+  "sync.setup.signInAccountLead": "La sincronización usa tu cuenta de Etude. Inicia sesión arriba y luego activa la sincronización aquí.",
   "sync.setup.signInAccount": "Iniciar sesión",
   "sync.setup.signedInAccountLead": "Sesión iniciada como {email}. La sincronización usa la misma cuenta, así que no hay que esperar ningún código.",
   "sync.setup.turnOnSync": "Activar sincronización",

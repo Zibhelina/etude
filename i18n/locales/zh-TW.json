@@ -2539,7 +2539,7 @@
   "sync.storekit.period.year": {
     "other": "{n} 年"
   },
-  "sync.setup.signInAccountLead": "同步功能使用你的 Etude 帳號。請在下方登入，接著在此開啟同步。",
+  "sync.setup.signInAccountLead": "同步功能使用你的 Etude 帳號。請在上方登入，接著在此開啟同步。",
   "sync.setup.signInAccount": "登入",
   "sync.setup.signedInAccountLead": "已登入為 {email}。同步功能使用同一組帳號，無須再等待驗證碼。",
   "sync.setup.turnOnSync": "開啟同步",

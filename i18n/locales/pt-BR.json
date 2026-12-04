@@ -2746,7 +2746,7 @@
     "many": "{n} anos",
     "other": "{n} anos"
   },
-  "sync.setup.signInAccountLead": "O Sync usa sua conta do Etude. Entre nela abaixo e depois ative o Sync aqui.",
+  "sync.setup.signInAccountLead": "O Sync usa sua conta do Etude. Entre acima e depois ative o Sync aqui.",
   "sync.setup.signInAccount": "Entrar",
   "sync.setup.signedInAccountLead": "Você entrou como {email}. O Sync usa a mesma conta, então não há código para aguardar.",
   "sync.setup.turnOnSync": "Ativar o Sync",

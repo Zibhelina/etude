@@ -2697,7 +2697,7 @@
     "one": "jaar",
     "other": "{n} jaar"
   },
-  "sync.setup.signInAccountLead": "Synchronisatie gebruikt je Etude-account. Log hieronder in en schakel synchronisatie hier in.",
+  "sync.setup.signInAccountLead": "Synchronisatie gebruikt je Etude-account. Log hierboven in en schakel synchronisatie hier in.",
   "sync.setup.signInAccount": "Inloggen",
   "sync.setup.signedInAccountLead": "Ingelogd als {email}. Synchronisatie gebruikt hetzelfde account, dus je hoeft niet op een code te wachten.",
   "sync.setup.turnOnSync": "Synchronisatie inschakelen",

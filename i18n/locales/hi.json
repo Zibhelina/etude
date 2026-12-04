@@ -2697,7 +2697,7 @@
     "one": "साल",
     "other": "{n} साल"
   },
-  "sync.setup.signInAccountLead": "सिंक आपके Etude अकाउंट का उपयोग करता है। नीचे उसमें साइन इन करें, फिर यहाँ सिंक चालू करें।",
+  "sync.setup.signInAccountLead": "सिंक आपके Etude अकाउंट का उपयोग करता है। ऊपर साइन इन करें, फिर यहाँ सिंक चालू करें।",
   "sync.setup.signInAccount": "साइन इन करें",
   "sync.setup.signedInAccountLead": "{email} के रूप में साइन इन हैं। सिंक उसी अकाउंट का उपयोग करता है, इसलिए कोड का इंतज़ार नहीं करना होगा।",
   "sync.setup.turnOnSync": "सिंक चालू करें",

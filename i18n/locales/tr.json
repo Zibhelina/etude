@@ -2697,7 +2697,7 @@
     "one": "yıl",
     "other": "{n} yıl"
   },
-  "sync.setup.signInAccountLead": "Senkronizasyon, Etude hesabınızı kullanır. Aşağıdan oturum açın, ardından burada senkronizasyonu açın.",
+  "sync.setup.signInAccountLead": "Senkronizasyon, Etude hesabınızı kullanır. Yukarıdan oturum açın, ardından burada senkronizasyonu açın.",
   "sync.setup.signInAccount": "Oturum aç",
   "sync.setup.signedInAccountLead": "{email} olarak oturum açıldı. Senkronizasyon aynı hesabı kullandığı için kod beklemenize gerek yok.",
   "sync.setup.turnOnSync": "Senkronizasyonu aç",

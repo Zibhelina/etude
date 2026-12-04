@@ -2539,7 +2539,7 @@
   "sync.storekit.period.year": {
     "other": "{n}년"
   },
-  "sync.setup.signInAccountLead": "동기화는 Etude 계정을 사용해요. 아래에서 로그인한 뒤 여기서 동기화를 켜세요.",
+  "sync.setup.signInAccountLead": "동기화는 Etude 계정을 사용해요. 위에서 로그인한 뒤 여기서 동기화를 켜세요.",
   "sync.setup.signInAccount": "로그인",
   "sync.setup.signedInAccountLead": "{email} 계정으로 로그인했어요. 동기화도 같은 계정을 사용하므로 코드를 기다릴 필요가 없어요.",
   "sync.setup.turnOnSync": "동기화 켜기",

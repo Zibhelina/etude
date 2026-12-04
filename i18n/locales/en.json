@@ -2697,7 +2697,7 @@
     "one": "year",
     "other": "{n} years"
   },
-  "sync.setup.signInAccountLead": "Sync uses your Etude account. Sign in to it below, then turn Sync on here.",
+  "sync.setup.signInAccountLead": "Sync uses your Etude account. Sign in above, then turn Sync on here.",
   "sync.setup.signInAccount": "Sign in",
   "sync.setup.signedInAccountLead": "Signed in as {email}. Sync uses the same account, so there's no code to wait for.",
   "sync.setup.turnOnSync": "Turn on Sync",

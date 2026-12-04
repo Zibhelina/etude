@@ -2539,7 +2539,7 @@
   "sync.storekit.period.year": {
     "other": "{n} tahun"
   },
-  "sync.setup.signInAccountLead": "Sinkronisasi menggunakan akun Etude Anda. Masuk ke akun tersebut di bawah ini, lalu aktifkan Sinkronisasi di sini.",
+  "sync.setup.signInAccountLead": "Sinkronisasi menggunakan akun Etude Anda. Masuk di atas, lalu aktifkan Sinkronisasi di sini.",
   "sync.setup.signInAccount": "Masuk",
   "sync.setup.signedInAccountLead": "Masuk sebagai {email}. Sinkronisasi menggunakan akun yang sama, jadi tidak perlu menunggu kode.",
   "sync.setup.turnOnSync": "Aktifkan Sinkronisasi",

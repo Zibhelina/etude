@@ -2697,7 +2697,7 @@
     "one": "Jahr",
     "other": "{n} Jahre"
   },
-  "sync.setup.signInAccountLead": "Die Synchronisierung nutzt dein Etude-Konto. Melde dich unten an und aktiviere dann hier die Synchronisierung.",
+  "sync.setup.signInAccountLead": "Die Synchronisierung nutzt dein Etude-Konto. Melde dich oben an und aktiviere dann hier die Synchronisierung.",
   "sync.setup.signInAccount": "Anmelden",
   "sync.setup.signedInAccountLead": "Angemeldet als {email}. Die Synchronisierung nutzt dasselbe Konto, du musst also auf keinen Code warten.",
   "sync.setup.turnOnSync": "Synchronisierung aktivieren",

@@ -523,8 +523,9 @@ export function SettingsPage() {
       case "account":
         return (
           <SettingsPageContext.Provider value="account-sync">
-            <SyncSection />
-            <AccountSection />
+            {signedIn
+              ? [<SyncSection key="sync" />, <AccountSection key="account" />]
+              : [<AccountSection key="account" />, <SyncSection key="sync" />]}
           </SettingsPageContext.Provider>
         );
       case "study":

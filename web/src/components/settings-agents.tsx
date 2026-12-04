@@ -6,7 +6,7 @@
 // Hermes and other agents become the card's own entry in this device's `ai.agents` (the server does it, see
 // Etude.setAgentBrain): the user never manages that list, and the command never syncs.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, ChevronRight, CircleAlert, CircleCheck, Copy, Ellipsis, ExternalLink, Film, ImageMinus, Loader2, LogOut, Plus, Star, Trash2, Upload, X } from "lucide-react";
+import { Check, ChevronRight, CircleAlert, CircleCheck, Copy, Ellipsis, ExternalLink, Film, ImageMinus, Loader2, LogOut, Plus, RefreshCw, Star, Trash2, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,8 +21,9 @@ import { AgentAvatar } from "@/components/agent-avatar";
 import { ModelPicker } from "@/components/agent-panel";
 import { PhotoPanel, readPhoto, savePhoto, type PhotoDraft } from "@/components/avatar";
 import { useChatGptSignIn } from "@/components/settings-chatgpt";
-import type { SettingsResponse } from "@/components/settings-model";
-import { agentApi, type ModelGroup } from "@/lib/agent";
+import { DIRECT_PROVIDERS, isLocalUrl, isOpenAiChat, LOCAL_SERVER_PRESETS, normalizeChatCompletionsUrl, type SettingsResponse } from "@/components/settings-model";
+import { AI_KEYS_EVENT } from "@/components/settings-ai";
+import { agentApi, type ModelGroup, type ModelProvider } from "@/lib/agent";
 import { api } from "@/lib/api";
 import { chatGptSignInHere, saveApiKey, serverless } from "@/lib/native";
 import { EtudeImg } from "@/lib/local-url";
@@ -50,14 +51,17 @@ type Models = {
   groups: ModelGroup[];
 };
 type Hermes = { installed: boolean; available: boolean; profiles: string[]; presets?: Partial<Record<HarnessPresetId, boolean>> };
-type Provider = "chatgpt" | "openrouter" | "custom";
-type Seg = "harness" | Provider;
+type BrainGroupSeg = "chatgpt" | "api" | "local";
+type Seg = "harness" | BrainGroupSeg;
+
+const API_MODEL_PROVIDERS = new Set<ModelProvider>(["etude", "anthropic", "openai", "gemini", "openrouter", "groq", "deepseek", "xai"]);
+const LOCAL_MODEL_PROVIDERS = new Set<ModelProvider>(["local", "custom"]);
 
 const SEGS: { id: Seg; label?: string; labelKey?: string }[] = [
   { id: "harness", labelKey: "settings.agents.brain.harness" },
   { id: "chatgpt", label: "ChatGPT" },
-  { id: "openrouter", label: "OpenRouter" },
-  { id: "custom", labelKey: "settings.agents.brain.custom" },
+  { id: "api", labelKey: "settings.agents.brain.api" },
+  { id: "local", labelKey: "settings.agents.brain.local" },
 ];
 const HARNESS_LIST = HARNESS_PRESETS.map((id) => ACP_PRESETS.find((p) => p.id === id)!);
 const HERMES_URL = "https://hermes-agent.nousresearch.com/";
@@ -95,7 +99,24 @@ const slug = (s: string) =>
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
-const providerOf = (ref: string | null | undefined): Provider | null => (ref?.match(/^(chatgpt|openrouter|custom):/)?.[1] as Provider | undefined) ?? null;
+const refProvider = (ref: string | null | undefined): ModelProvider | null =>
+  (ref?.match(/^(etude|chatgpt|anthropic|openai|gemini|groq|deepseek|xai|openrouter|local|custom):/)?.[1] as ModelProvider | undefined) ?? null;
+
+const brainGroupOf = (ref: string | null | undefined): BrainGroupSeg | null => {
+  const p = refProvider(ref);
+  if (!p) return null;
+  if (p === "chatgpt") return "chatgpt";
+  if (LOCAL_MODEL_PROVIDERS.has(p)) return "local";
+  if (API_MODEL_PROVIDERS.has(p)) return "api";
+  return null;
+};
+
+const groupsForSeg = (seg: BrainGroupSeg, models: Models | null): ModelGroup[] => {
+  const all = models?.groups ?? [];
+  if (seg === "chatgpt") return all.filter((g) => g.provider === "chatgpt");
+  if (seg === "local") return all.filter((g) => LOCAL_MODEL_PROVIDERS.has(g.provider));
+  return all.filter((g) => API_MODEL_PROVIDERS.has(g.provider));
+};
 
 /** A card's brain as a pick (what the card shows and changes). */
 function pickOf(p: ProfileView): BrainPick {
@@ -125,7 +146,7 @@ function pickOf(p: ProfileView): BrainPick {
 
 function segOf(pick: BrainPick, models: Models | null): Seg {
   if (pick.kind === "hermes" || pick.kind === "agent") return "harness";
-  return providerOf(pick.model) ?? providerOf(models?.default) ?? "chatgpt";
+  return brainGroupOf(pick.model) ?? brainGroupOf(models?.default) ?? (groupsForSeg("api", models).length ? "api" : "chatgpt");
 }
 
 function brainWords(pick: BrainPick, models: Models | null): string {
@@ -147,6 +168,9 @@ export function AskSettings({ saved }: { saved: SettingsResponse }) {
   useEffect(() => {
     void loadModels();
     void profilesApi.hermes().then(setHermes);
+    const onKeys = () => void loadModels(true);
+    window.addEventListener(AI_KEYS_EVENT, onKeys);
+    return () => window.removeEventListener(AI_KEYS_EVENT, onKeys);
   }, []);
   return (
     <>
@@ -354,10 +378,10 @@ function BrainEditor({
       }
       return onPick({ kind: "agent", preset: firstInstalled });
     }
-    const group = models?.groups.find((g) => g.provider === s);
-    if (!group?.models.length) return;
-    // The model it had there before, or the default when it's this provider's; else it waits for a pick.
-    const model = remembered?.kind === "model" ? remembered.model : providerOf(models?.default) === s ? models!.default : null;
+    const groups = groupsForSeg(s, models);
+    if (!groups.some((g) => g.models.length > 0)) return;
+    // The model it had there before, or the default when it's in this group; else it waits for a pick.
+    const model = remembered?.kind === "model" ? remembered.model : brainGroupOf(models?.default) === s ? models!.default : null;
     if (model) onPick({ kind: "model", model, effort });
   };
 
@@ -403,7 +427,7 @@ function BrainEditor({
         ) : seg === "harness" ? (
           <HarnessBrain profile={profile} name={name} pick={pick.kind === "model" ? null : pick} hermes={hermes} onPick={onPick} />
         ) : (
-          <ModelBrain provider={seg} pick={pick.kind === "model" && providerOf(pick.model ?? models?.default) === seg ? pick : null} models={models} effort={effort} onPick={onPick} />
+          <ModelBrain seg={seg} pick={pick.kind === "model" && brainGroupOf(pick.model ?? models?.default) === seg ? pick : null} models={models} effort={effort} onPick={onPick} />
         )}
       </div>
     </div>
@@ -672,24 +696,24 @@ function HarnessBrain({
 }
 
 function ModelBrain({
-  provider,
+  seg,
   pick,
   models,
   effort,
   onPick,
 }: {
-  provider: Provider;
+  seg: BrainGroupSeg;
   pick: { kind: "model"; model: string | null; effort?: BrainEffort } | null;
   models: Models | null;
   effort: BrainEffort;
   onPick(p: BrainPick): void;
 }) {
   const { t } = useI18n();
-  const group = models?.groups.find((g) => g.provider === provider);
+  const groups = groupsForSeg(seg, models);
   if (!models) return <Loader2 className="size-4 animate-spin text-muted-foreground" />;
-  if (!group)
+  if (!groups.length)
     return (
-      <p className="text-[13px] text-muted-foreground" data-provider-missing={provider}>
+      <p className="text-[13px] text-muted-foreground" data-provider-missing={seg}>
         <a
           href="#ai-providers"
           onClick={(e) => {
@@ -698,25 +722,28 @@ function ModelBrain({
           }}
           className="text-foreground underline decoration-muted-foreground/50 underline-offset-4 hover:decoration-foreground"
         >
-          {provider === "custom"
-            ? t("settings.agents.brain.connectCustomBelow")
-            : t("settings.agents.brain.connectProviderBelow", { provider: provider === "chatgpt" ? "ChatGPT" : "OpenRouter" })}
+          {seg === "local"
+            ? t("settings.agents.brain.connectLocalBelow")
+            : seg === "api"
+              ? t("settings.agents.brain.connectApiBelow")
+              : t("settings.agents.brain.connectProviderBelow", { provider: "ChatGPT" })}
         </a>
       </p>
     );
-  const value = pick?.model ?? (providerOf(models.default) === provider ? models.default : null);
+  const value = pick?.model ?? (brainGroupOf(models.default) === seg ? models.default : null);
+  const firstError = groups.find((g) => g.error)?.error;
   return (
     <div className="grid gap-3 @[30rem]/agent:grid-cols-[minmax(0,1fr)_12rem]">
       <Field label={t("settings.ai.field.model")}>
         <ModelPicker
-          models={{ groups: [group], default: null }}
+          models={{ groups, default: null }}
           value={value}
           onPick={(ref) => onPick({ kind: "model", model: ref, effort })}
           placeholder={t("settings.agents.brain.pickModel")}
           side="bottom"
           className="phone:h-10 h-9 w-full max-w-none justify-between rounded-md border border-input px-3 text-[13.5px]"
         />
-        {group.error && <p className="text-xs text-destructive">{group.error}</p>}
+        {firstError && <p className="text-xs text-destructive">{firstError}</p>}
       </Field>
       <Field label={t("settings.agents.effort.label")} hint={!value ? t("settings.agents.effort.pickModelFirst") : undefined}>
         <Select value={effort} disabled={!value} onValueChange={(v) => value && onPick({ kind: "model", model: value, effort: v as BrainEffort })}>
@@ -787,9 +814,11 @@ function NewAgentCard({ models, hermes, onDone }: { models: Models | null; herme
   const [name, setName] = useState("");
   const [personality, setPersonality] = useState("");
   const [busy, setBusy] = useState(false);
-  const firstModel = (prov: Provider) => {
-    const g = models?.groups.find((x) => x.provider === prov);
-    return g?.models.length ? (providerOf(models?.default) === prov ? models!.default : g.models[0].ref) : null;
+  const firstModel = (seg: BrainGroupSeg) => {
+    const groups = groupsForSeg(seg, models);
+    if (brainGroupOf(models?.default) === seg && models?.default) return models.default;
+    const first = groups.find((g) => g.models.length > 0);
+    return first ? first.models[0].ref : null;
   };
   const initial = (): BrainPick => {
     const gpt = firstModel("chatgpt");
@@ -799,8 +828,8 @@ function NewAgentCard({ models, hermes, onDone }: { models: Models | null; herme
         kind: "hermes",
         profile: hermes.profiles.includes("default") ? "default" : hermes.profiles[0] ?? "default",
       };
-    for (const prov of ["openrouter", "custom"] as const) {
-      const m = firstModel(prov);
+    for (const seg of ["api", "local"] as const) {
+      const m = firstModel(seg);
       if (m) return { kind: "model", model: m, effort: "low" };
     }
     return { kind: "model", model: null, effort: "low" };
@@ -1229,39 +1258,14 @@ function AnimationField({ clips, poster, onClips, busy }: { clips: Partial<Agent
   );
 }
 
-/** Where model brains run: the ChatGPT sign-in, the OpenRouter key and a custom endpoint. */
+/** Where model brains run: ChatGPT sign-in, direct/router API keys, and local/custom servers. */
 function ProvidersCard({ saved, models, onChanged }: { saved: SettingsResponse; models: Models | null; onChanged(): void }) {
   const { t } = useI18n();
-  const custom = models?.groups.find((g) => g.provider === "custom");
   return (
     <Card>
       {chatGptSignInHere() ? <ChatGptRow onChanged={onChanged} /> : <Block title="ChatGPT" description={t("settings.agents.providers.chatgptDesktopOnly")} />}
-      <OpenRouterRow saved={saved} onChanged={onChanged} />
-      <Block
-        title={t("settings.agents.providers.customTitle")}
-        description={
-          custom
-            ? rich(t("settings.agents.providers.customConfigured", { label: custom.label, models: custom.models.map((m) => m.name).join(", ") }), {
-                mono: (c) => <span className="font-mono text-foreground/85">{c}</span>,
-              })
-            : t("settings.agents.providers.customEmpty")
-        }
-        stackAside
-        aside={
-          <Button
-            size="sm"
-            variant="outline"
-            className="phone:h-10 h-8"
-            onClick={() => {
-              window.dispatchEvent(new CustomEvent(REVEAL_EVENT, { detail: "ai-endpoints" }));
-              requestAnimationFrame(() => document.querySelector('[data-disclosure="ai-endpoints"]')?.scrollIntoView({ behavior: "smooth", block: "start" }));
-            }}
-            data-provider-custom
-          >
-            {custom ? t("settings.agents.providers.change") : t("settings.agents.providers.setup")}
-          </Button>
-        }
-      />
+      <ApiProvidersBlock saved={saved} onChanged={onChanged} />
+      <LocalProviderRow saved={saved} models={models} onChanged={onChanged} />
     </Card>
   );
 }
@@ -1335,66 +1339,289 @@ function ChatGptRow({ onChanged }: { onChanged(): void }) {
   );
 }
 
-function OpenRouterRow({ saved, onChanged }: { saved: SettingsResponse; onChanged(): void }) {
+type ApiProviderRowSpec = {
+  id: string;
+  label: string;
+  env: string;
+  placeholder: string;
+  docsUrl: string;
+};
+
+const API_PROVIDER_ROWS: ApiProviderRowSpec[] = [
+  {
+    id: "openrouter",
+    label: "OpenRouter",
+    env: "OPENROUTER_API_KEY",
+    placeholder: "sk-or-…",
+    docsUrl: "https://openrouter.ai/keys",
+  },
+  ...DIRECT_PROVIDERS.map((p) => ({
+    id: p.id,
+    label: p.label,
+    env: p.apiKeyEnv,
+    placeholder: p.keyPlaceholder,
+    docsUrl: p.docsUrl,
+  })),
+];
+
+function ApiProvidersBlock({ saved, onChanged }: { saved: SettingsResponse; onChanged(): void }) {
   const { t } = useI18n();
-  const NAME = "OPENROUTER_API_KEY";
-  const [set, setSet] = useState(!!saved.keyStatus?.[NAME]);
-  const [value, setValue] = useState("");
-  const [busy, setBusy] = useState(false);
-  const save = async (v: string) => {
-    setBusy(true);
+  const [status, setStatus] = useState<Record<string, boolean>>(() => ({ ...saved.keyStatus }));
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState<string | null>(null);
+
+  useEffect(() => setStatus((prev) => ({ ...prev, ...saved.keyStatus })), [saved.keyStatus]);
+  useEffect(() => {
+    const onKeys = (e: Event) => {
+      const detail = (e as CustomEvent<{ name: string; set: boolean }>).detail;
+      if (detail?.name) setStatus((s) => ({ ...s, [detail.name]: detail.set }));
+    };
+    window.addEventListener(AI_KEYS_EVENT, onKeys);
+    return () => window.removeEventListener(AI_KEYS_EVENT, onKeys);
+  }, []);
+
+  const save = async (row: ApiProviderRowSpec, v: string) => {
+    setBusy(row.id);
     try {
-      await saveApiKey(NAME, v);
-      setSet(!!v.trim());
-      setValue("");
-      toast.success(v.trim() ? t("settings.agents.providers.openRouterSaved") : t("settings.agents.providers.openRouterRemoved"));
+      await saveApiKey(row.env, v);
+      const isSet = !!v.trim();
+      setStatus((s) => ({ ...s, [row.env]: isSet }));
+      setValues((prev) => ({ ...prev, [row.id]: "" }));
+      window.dispatchEvent(new CustomEvent(AI_KEYS_EVENT, { detail: { name: row.env, set: isSet } }));
+      toast.success(
+        isSet
+          ? t("settings.agents.providers.keySaved", { provider: row.label })
+          : t("settings.agents.providers.keyRemoved", { provider: row.label }),
+      );
+      if (isSet) setOpenId(null);
       onChanged();
     } catch (e) {
       toast.error(t("settings.ai.keys.saveFailed"), {
         description: (e as Error).message,
       });
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
+
   return (
     <Block
-      title="OpenRouter"
+      title={t("settings.agents.providers.apiTitle")}
       description={
         serverless()
-          ? t("settings.agents.providers.openRouterDescDevice")
-          : rich(t("settings.agents.providers.openRouterDescLocal"), {
+          ? t("settings.agents.providers.apiDescDevice")
+          : rich(t("settings.agents.providers.apiDescLocal"), {
               code: (c) => <code className="font-mono text-foreground/90">{c}</code>,
             })
       }
     >
-      <div className="@container/key flex flex-col gap-2" data-provider-openrouter>
-        <div className="flex items-center gap-2 text-sm">
-          {set ? <CircleCheck className="size-4 shrink-0 text-success" /> : <CircleAlert className="size-4 shrink-0 text-muted-foreground" />}
-          <span className="font-mono text-[13px]">{NAME}</span>
-          <span className={cn("text-xs", set ? "text-success" : "text-muted-foreground")}>{set ? t("settings.ai.keys.statusSet") : t("settings.agents.providers.statusNotSet")}</span>
+      <div className="divide-y divide-border/60 rounded-lg border border-border/70 bg-background/40">
+        {API_PROVIDER_ROWS.map((row) => {
+          const isSet = !!status[row.env];
+          const expanded = openId === row.id;
+          const val = values[row.id] ?? "";
+          return (
+            <div key={row.id} className="flex flex-col gap-2.5 px-3.5 py-2.5" data-provider-row={row.id} {...(row.id === "openrouter" ? { "data-provider-openrouter": "" } : {})}>
+              <div className="flex items-center gap-2.5">
+                {isSet ? (
+                  <CircleCheck className="size-4 shrink-0 text-success" />
+                ) : (
+                  <CircleAlert className="size-4 shrink-0 text-muted-foreground/60" />
+                )}
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-baseline gap-x-2">
+                    <span className="text-[13.5px] font-medium text-foreground">{row.label}</span>
+                    <span className="font-mono text-[11.5px] text-muted-foreground">{row.env}</span>
+                  </div>
+                </div>
+                {isSet && (
+                  <span className="hidden text-xs text-success sm:inline">{t("settings.agents.providers.connected")}</span>
+                )}
+                <Button
+                  size="sm"
+                  variant={expanded ? "ghost" : "outline"}
+                  className="h-7 px-2.5 text-xs"
+                  onClick={() => setOpenId(expanded ? null : row.id)}
+                  data-provider-toggle={row.id}
+                >
+                  {expanded ? t("settings.common.cancel") : isSet ? t("settings.agents.providers.manageKey") : t("settings.agents.providers.addKey")}
+                </Button>
+              </div>
+              {expanded && (
+                <div className="@container/key flex flex-col gap-2 pl-6.5">
+                  <div className="flex flex-wrap gap-2">
+                    <Input
+                      type="password"
+                      aria-label={t("settings.ai.keys.inputAria", { name: row.env })}
+                      autoComplete="off"
+                      spellCheck={false}
+                      placeholder={isSet ? t("settings.ai.keys.placeholderReplace") : row.placeholder}
+                      className="phone:h-10 h-8.5 w-full font-mono text-[13px] @[24rem]/key:w-auto @[24rem]/key:flex-1"
+                      value={val}
+                      onChange={(e) => setValues((prev) => ({ ...prev, [row.id]: e.target.value }))}
+                      onKeyDown={(e) => e.key === "Enter" && val.trim() && void save(row, val)}
+                    />
+                    <Button size="sm" className="phone:h-10 h-8.5" disabled={busy === row.id || !val.trim()} onClick={() => void save(row, val)}>
+                      {busy === row.id ? <Loader2 className="size-3.5 animate-spin" /> : null}
+                      {t("settings.common.save")}
+                    </Button>
+                    {isSet && (
+                      <Button size="sm" variant="outline" className="phone:h-10 h-8.5" disabled={busy === row.id} onClick={() => void save(row, "")}>
+                        {t("settings.common.remove")}
+                      </Button>
+                    )}
+                  </div>
+                  <div>
+                    <a
+                      href={row.docsUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                    >
+                      {t("settings.agents.providers.getKey")}
+                      <ExternalLink className="size-3" />
+                    </a>
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </Block>
+  );
+}
+
+function LocalProviderRow({ saved, models, onChanged }: { saved: SettingsResponse; models: Models | null; onChanged(): void }) {
+  const { t } = useI18n();
+  const savedLocalUrl = saved.ai.localUrl?.trim() || (isOpenAiChat(saved.ai.feedback) && isLocalUrl(saved.ai.feedback.url) ? saved.ai.feedback.url : "");
+  const [url, setUrl] = useState(savedLocalUrl);
+  const [busy, setBusy] = useState(false);
+  const [detecting, setDetecting] = useState(false);
+  const [noneFound, setNoneFound] = useState(false);
+
+  useEffect(() => {
+    setUrl(savedLocalUrl);
+  }, [savedLocalUrl]);
+
+  const localGroup = models?.groups.find((g) => g.provider === "local");
+  const customGroup = models?.groups.find((g) => g.provider === "custom");
+
+  const persistUrl = async (nextUrl: string) => {
+    setBusy(true);
+    setNoneFound(false);
+    try {
+      const normalized = nextUrl.trim() ? normalizeChatCompletionsUrl(nextUrl) : undefined;
+      await api.saveSettings({ ai: { ...saved.ai, localUrl: normalized } });
+      setUrl(normalized ?? "");
+      toast.success(normalized ? t("settings.agents.providers.localSaved") : t("settings.agents.providers.localCleared"));
+      onChanged();
+    } catch (e) {
+      toast.error(t("settings.common.couldNotSave"), { description: (e as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const detect = async () => {
+    setDetecting(true);
+    setNoneFound(false);
+    try {
+      const res = await api.detectLocalAi();
+      const hit = res.servers.find((s) => s.reachable && s.models.length > 0) ?? res.servers.find((s) => s.reachable);
+      if (hit) {
+        await persistUrl(hit.chatUrl);
+      } else {
+        setNoneFound(true);
+      }
+    } catch {
+      setNoneFound(true);
+    } finally {
+      setDetecting(false);
+    }
+  };
+
+  const dirty = normalizeChatCompletionsUrl(url) !== normalizeChatCompletionsUrl(savedLocalUrl);
+
+  return (
+    <Block
+      title={t("settings.agents.providers.localTitle")}
+      description={
+        localGroup && localGroup.models.length > 0
+          ? `${localGroup.label} · ${t("settings.agents.providers.localModelsCount", { count: localGroup.models.length })}`
+          : customGroup
+            ? rich(t("settings.agents.providers.customConfigured", { label: customGroup.label, models: customGroup.models.map((m) => m.name).join(", ") }), {
+                mono: (c) => <span className="font-mono text-foreground/85">{c}</span>,
+              })
+            : t("settings.agents.providers.localDescription")
+      }
+      stackAside
+      aside={
+        <div className="flex items-center gap-1.5">
+          {!serverless() && (
+            <Button size="sm" variant="outline" className="phone:h-10 h-8 gap-1.5" disabled={detecting || busy} onClick={() => void detect()} data-provider-local-detect>
+              {detecting ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}
+              {detecting ? t("settings.ai.local.detecting") : t("settings.ai.local.detect")}
+            </Button>
+          )}
+          <Button
+            size="sm"
+            variant="ghost"
+            className="phone:h-10 h-8 text-muted-foreground hover:text-foreground"
+            onClick={() => {
+              window.dispatchEvent(new CustomEvent(REVEAL_EVENT, { detail: "ai-endpoints" }));
+              requestAnimationFrame(() => document.querySelector('[data-disclosure="ai-endpoints"]')?.scrollIntoView({ behavior: "smooth", block: "start" }));
+            }}
+            data-provider-custom
+          >
+            {t("settings.agents.providers.advancedEndpoints")}
+          </Button>
+        </div>
+      }
+    >
+      <div className="flex flex-col gap-2.5" data-provider-local>
+        <div className="flex flex-wrap gap-1.5">
+          {LOCAL_SERVER_PRESETS.map((p) => {
+            const active = normalizeChatCompletionsUrl(url) === p.chatUrl;
+            return (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => setUrl(p.chatUrl)}
+                className={cn(
+                  "rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
+                  active
+                    ? "border-foreground/50 bg-foreground/10 text-foreground"
+                    : "border-border/80 text-muted-foreground hover:border-foreground/30 hover:text-foreground",
+                )}
+              >
+                {p.label}
+              </button>
+            );
+          })}
         </div>
         <div className="flex flex-wrap gap-2">
           <Input
-            type="password"
-            aria-label={t("settings.ai.keys.inputAria", { name: NAME })}
-            autoComplete="off"
+            aria-label={t("settings.ai.field.url")}
             spellCheck={false}
-            placeholder={set ? t("settings.ai.keys.placeholderReplace") : t("settings.ai.keys.placeholderPaste")}
-            className="phone:h-10 h-9 w-full font-mono text-[13px] @[28rem]/key:w-auto @[28rem]/key:flex-1"
-            value={value}
-            onChange={(e) => setValue(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && value.trim() && void save(value)}
+            placeholder={LOCAL_SERVER_PRESETS[0].chatUrl}
+            className="phone:h-10 h-8.5 min-w-0 flex-1 font-mono text-[13px]"
+            value={url}
+            onChange={(e) => setUrl(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && url.trim() && void persistUrl(url)}
           />
-          <Button size="sm" className="phone:h-10 h-9" disabled={busy || !value.trim()} onClick={() => save(value)}>
+          <Button size="sm" className="phone:h-10 h-8.5" disabled={busy || (!dirty && !!savedLocalUrl) || !url.trim()} onClick={() => void persistUrl(url)}>
+            {busy ? <Loader2 className="size-3.5 animate-spin" /> : null}
             {t("settings.common.save")}
           </Button>
-          {set && (
-            <Button size="sm" variant="outline" className="phone:h-10 h-9" disabled={busy} onClick={() => save("")}>
+          {saved.ai.localUrl && (
+            <Button size="sm" variant="outline" className="phone:h-10 h-8.5" disabled={busy} onClick={() => void persistUrl("")}>
               {t("settings.common.remove")}
             </Button>
           )}
         </div>
+        {noneFound && <p className="text-xs text-muted-foreground">{t("settings.ai.local.noneFound")}</p>}
       </div>
     </Block>
   );

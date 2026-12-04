@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUpLeft, ArrowUpToLine, BarChart3, CalendarClock, ChevronRight, FastForward, FolderInput, GripVertical, Pencil, Play, Plus, Search, SlidersHorizontal, Smile, Upload, Eye } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -14,7 +14,7 @@ import { usePhone } from "@/lib/phone";
 import { PhoneDecks } from "@/components/phone-decks";
 import { DeckContextMenu, type DeckMenuEntry, useDeckActions } from "@/components/deck-actions";
 import { ChangeIconDialog, DeckBadge } from "@/components/deck-icon";
-import { DonePanel, SessionCard, StreakCelebration, useMilestone } from "@/components/library-session";
+import { DonePanel, isStarterLibrary, SessionCard, StarterShelf, StreakCelebration, useMilestone } from "@/components/library-session";
 import { ArchivePage } from "@/pages/archive";
 import { ArchiveLink, useArchiveCount } from "@/components/archive-link";
 import { FINDER_KEY, openDeckFinder } from "@/components/deck-finder";
@@ -62,6 +62,7 @@ function DesktopDecks() {
   const [creating, setCreating] = useState(false);
   const [iconFor, setIconFor] = useState<DeckNode | null>(null);
   const deckActions = useDeckActions(reload);
+  const pickImport = useImportPicker(reload);
 
   const toggle = (name: string) => {
     const next = new Set(collapsed);
@@ -233,54 +234,9 @@ function DesktopDecks() {
   // Pointer and rect positions come zoomed; the drop line and the dragged label are placed in unzoomed CSS px.
   const zoomOf = () => (listRef.current ? cssZoom(listRef.current) : 1);
 
-  // Tree elbows: a trunk hangs from each open deck's chevron, and every subdeck joins it with a rounded elbow
-  // that ends at its own chevron (or at its name when it has no subdecks). One SVG path over the list.
-  // Rects come zoomed (app zoom on <html>, or the Notebook pane's own zoom) while the SVG draws in the list's own
-  // CSS px, so every distance is divided by the zoom; unscaled, the elbows drift further below each row.
-  const [elbows, setElbows] = useState("");
-  useLayoutEffect(() => {
-    const list = listRef.current;
-    if (!list) return;
-    const measure = () => {
-      const base = list.getBoundingClientRect();
-      const z = cssZoom(list);
-      const X = (v: number) => (v - base.left) / z, Y = (v: number) => (v - base.top) / z;
-      const R = 7;
-      let path = "";
-      const at = (name: string) => rows.current.get(name);
-      for (const d of visible) {
-        if (!d.hasChildren || collapsed.has(d.name)) continue;
-        const chev = at(d.name)?.querySelector<SVGElement>("button[aria-expanded] svg")?.getBoundingClientRect();
-        if (!chev) continue;
-        const kids = visible.filter((k) => k.name.lastIndexOf("::") === d.name.length && k.name.startsWith(d.name + "::"));
-        if (!kids.length) continue;
-        const x = Math.round(X(chev.left + chev.width / 2)) + 0.5;
-        const top = Y(chev.bottom) + 2;
-        let lastMid = top;
-        for (const k of kids) {
-          const row = at(k.name);
-          if (!row) continue;
-          const r = row.getBoundingClientRect();
-          // Subdecks join at their chevron; leaves at the middle of their name, not between name and counts.
-          const own = k.hasChildren ? row.querySelector<SVGElement>("button[aria-expanded] svg")?.getBoundingClientRect() : null;
-          const nm = row.querySelector<HTMLElement>("[data-deck-name]")?.getBoundingClientRect();
-          const target = own ?? nm ?? r;
-          const mid = Math.round(Y(target.top + target.height / 2)) + 0.5;
-          const end = own ? X(own.left) - 1 : X(nm?.left ?? r.left) - 6;
-          path += `M${x} ${mid - R}Q${x} ${mid} ${x + R} ${mid}H${Math.round(end)}`;
-          lastMid = mid;
-        }
-        if (lastMid - R > top) path += `M${x} ${top}V${lastMid - R}`;
-      }
-      setElbows(path);
-    };
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(list);
-    return () => ro.disconnect();
-  }, [visible, collapsed]);
   // Top-level decks have a badge (their icon, or the count rings) unless set to None, so subdecks indent past it.
   const anyIcon = top.some((d) => d.icon !== "none");
+  const indentStep = anyIcon ? ROW_INDENT : 18;
   // No deck has subdecks: no chevron column, so names start at the page margin.
   const anyKids = visible.some((d) => d.hasChildren);
 
@@ -307,7 +263,12 @@ function DesktopDecks() {
       )}
       {!decks && <div className="et-shimmer h-56 rounded-[24px]" />}
 
-      {decks && decks.length > 0 && <div className="@container" data-loaded-fade>{allDone ? <DonePanel decks={decks} stats={stats} /> : due > 0 ? <SessionCard decks={decks} stats={stats} /> : null}</div>}
+      {decks && decks.length > 0 && (
+        <div className="@container" data-loaded-fade>
+          {allDone ? <DonePanel decks={decks} stats={stats} /> : due > 0 ? <SessionCard decks={decks} stats={stats} /> : null}
+          {isStarterLibrary(decks, courses.length) && <StarterShelf onImport={pickImport} />}
+        </div>
+      )}
 
       {visible.length > 0 && (
         <section className="mt-10" aria-label={t("decks.common.decks")} data-loaded-fade>
@@ -321,15 +282,15 @@ function DesktopDecks() {
             </span>
           </div>
           <div ref={listRef} className="relative">
-            {!drag && elbows && (
-              <svg aria-hidden className="lib-elbows pointer-events-none absolute inset-0 z-[1] size-full overflow-visible"><path d={elbows} fill="none" strokeWidth="1.5" strokeLinecap="round" /></svg>
-            )}
-            {visible.map((d) => {
+            {visible.map((d, idx) => {
               const name = leafOf(d.name);
               const w = work(d);
               const soon = d.displayDepth === 0 && d.deadline && new Date(d.deadline) > new Date();
               const watch = d.mode === "watch";
               const sub = d.displayDepth > 0;
+              const prev = idx > 0 ? visible[idx - 1] : null;
+              const topGap = !sub && idx > 0;
+              const groupBreak = sub && prev && prev.displayDepth > d.displayDepth;
               const lifted = dragged(d.name);
               const target = drag?.drop?.kind === "into" && drag.drop.parent === d.name && !isNoop(drag.name, drag.drop);
               const targetBlocked = target && blocked(drag!.name, drag!.drop!);
@@ -337,34 +298,37 @@ function DesktopDecks() {
               const study = () => navigate(watch ? `/watch?deck=${enc(d.name)}` : d.home && d.home !== "queue" ? `/home?deck=${enc(d.name)}` : `/study?deck=${enc(d.name)}${w ? "" : "&ahead=1"}`);
               const note = d.kids
                 ? t("decks.common.subdecksCount", { count: d.kids, n: fmtNumber(d.kids) })
-                : sub
+                : sub && !watch
                   ? t("decks.common.cardsCount", { count: d.cards, n: fmtNumber(d.cards) })
                   : undefined;
               const menu = { name: d.name, archived: false, disabled: deckActions.busy, onArchive: () => deckActions.archive(d.name, true), onDelete: () => deckActions.requestDelete(d.name), extra: menuFor(d) };
+              const hasBadge = !sub && d.icon !== "none";
               return (
                 <DeckContextMenu key={d.id} {...menu}>
                   <div
                     ref={(el) => { if (el) rows.current.set(d.name, el); else rows.current.delete(d.name); }}
                     data-deck={d.name}
                     className={cn(
-                      "lib-row group relative -mx-3 flex cursor-pointer items-center gap-3 rounded-[14px] py-2 pr-3 select-none",
-                      sub ? "min-h-[3.4rem]" : "min-h-[4.25rem]",
+                      "lib-row group relative -mx-3 flex cursor-pointer items-center gap-2.5 rounded-[14px] pr-3 select-none",
+                      hasBadge ? "min-h-[3.5rem] py-1.5" : sub ? "min-h-[2.5rem] py-1" : "min-h-[2.85rem] py-1.5",
+                      topGap && "mt-1.5",
+                      groupBreak && "mt-1",
                       !drag && "transition-colors duration-150",
                       lifted && "opacity-35",
                       target && !targetBlocked && "bg-primary/10 ring-[1.5px] ring-primary ring-inset",
                       targetBlocked && "bg-destructive/10 ring-1 ring-destructive/50 ring-inset",
                     )}
-                    style={{ paddingLeft: 12 + d.displayDepth * (anyIcon ? ROW_INDENT : 14) }}
+                    style={{ paddingLeft: 12 + d.displayDepth * indentStep }}
                     onClick={(e) => { if (!(e.target as HTMLElement).closest("button,[role=menuitem]")) navigate(`/deck?name=${enc(d.name)}`); }}
                   >
                     <button
                       data-grip
                       className={cn(
-                        "lib-grip absolute top-1/2 flex h-10 w-[22px] -translate-y-1/2 touch-none items-center justify-center rounded-md hover:!text-foreground",
+                        "lib-grip absolute top-1/2 flex h-9 w-[22px] -translate-y-1/2 touch-none items-center justify-center rounded-md hover:!text-foreground",
                         drag?.name === d.name ? "cursor-grabbing text-foreground" : "cursor-grab text-muted-foreground/40",
                         (visible.length < 2 || (drag && drag.name !== d.name)) && "invisible",
                       )}
-                      style={{ left: d.displayDepth * (anyIcon ? ROW_INDENT : 14) - 20 }}
+                      style={{ left: d.displayDepth * indentStep - 20 }}
                       onPointerDown={(e) => startDrag(d.name, e)}
                       onKeyDown={(e) => keyMove(d.name, e)}
                       aria-label={t("decks.list.gripAria", { name })}
@@ -374,7 +338,7 @@ function DesktopDecks() {
                     </button>
                     {anyKids && (
                       <button
-                        className={cn("-mr-0.5 flex h-[30px] w-6 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:text-foreground", !d.hasChildren && "invisible")}
+                        className={cn("-mr-0.5 flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors group-hover:text-foreground/80 hover:bg-foreground/[0.08] hover:!text-foreground", !d.hasChildren && "invisible")}
                         onClick={() => toggle(d.name)}
                         aria-label={open ? t("decks.list.collapseAria", { name }) : t("decks.list.expandAria", { name })}
                         aria-expanded={open}
@@ -382,29 +346,37 @@ function DesktopDecks() {
                         <ChevronRight className={cn("size-4 transition-transform duration-200", open && "rotate-90")} />
                       </button>
                     )}
-                    {!sub && <DeckBadge icon={d.icon} d={d} size={46} />}
-                    <div className="min-w-0 flex-1">
+                    {!sub && <DeckBadge icon={d.icon} d={d} size={40} />}
+                    <div className="flex min-w-0 flex-1 items-center gap-2.5">
                       <button
                         data-deck-name
-                        className={cn("block max-w-full truncate text-left text-foreground/95 transition-colors group-hover:text-foreground", sub ? "text-[15px] font-medium" : "text-[15.5px] font-semibold")}
+                        className={cn(
+                          "min-w-0 truncate text-left transition-colors group-hover:text-foreground",
+                          !sub
+                            ? "text-[15.5px] font-semibold text-foreground"
+                            : d.hasChildren
+                              ? "text-[14px] font-medium text-foreground/95"
+                              : "text-[13.5px] font-normal text-foreground/85",
+                        )}
                         onClick={() => navigate(`/deck?name=${enc(d.name)}`)}
                       >
                         {d.displayDepth === 0 ? d.name : name}
                       </button>
-                      <div className="mt-[3px] flex items-center gap-3">
-                        <DeckCounts d={d} note={note} />
-                        {soon && <span className="inline-flex shrink-0 items-center gap-1 text-xs text-highlight"><CalendarClock className="size-3.5" />{relative(d.deadline!)}</span>}
-                      </div>
+                      {soon && <span className="inline-flex shrink-0 items-center gap-1 text-xs text-highlight"><CalendarClock className="size-3.5" />{relative(d.deadline!)}</span>}
                     </div>
-                    <button
-                      className={cn("lib-play flex size-[38px] shrink-0 items-center justify-center rounded-full transition-[transform,background-color,color] active:scale-90 disabled:opacity-40", !w && !(watch && d.cards) && "dim")}
-                      disabled={!d.cards}
-                      onClick={study}
-                      title={!watch && !w && d.cards ? t("decks.list.practiceAheadTitle") : undefined}
-                      aria-label={watch ? t("decks.list.watchDeckAria", { name }) : w || !d.cards ? t("decks.list.practiceDeckAria", { name }) : t("decks.list.practiceAheadDeckAria", { name })}
-                    >
-                      {watch ? <Eye className="size-4" /> : w || !d.cards ? <Play className="size-3.5 translate-x-px fill-current" /> : <FastForward className="size-4" />}
-                    </button>
+                    <div className="ml-auto flex shrink-0 items-center gap-3.5">
+                      {note && <span className="hidden text-[12px] whitespace-nowrap text-muted-foreground/75 tabular sm:inline">{note}</span>}
+                      <DeckCounts d={d} className="shrink-0 justify-end" />
+                      <button
+                        className={cn("lib-play flex size-[34px] shrink-0 items-center justify-center rounded-full transition-[transform,background-color,color] active:scale-90 disabled:opacity-40", !w && !(watch && d.cards) && "dim")}
+                        disabled={!d.cards}
+                        onClick={study}
+                        title={!watch && !w && d.cards ? t("decks.list.practiceAheadTitle") : undefined}
+                        aria-label={watch ? t("decks.list.watchDeckAria", { name }) : w || !d.cards ? t("decks.list.practiceDeckAria", { name }) : t("decks.list.practiceAheadDeckAria", { name })}
+                      >
+                        {watch ? <Eye className="size-3.5" /> : w || !d.cards ? <Play className="size-3 translate-x-px fill-current" /> : <FastForward className="size-3.5" />}
+                      </button>
+                    </div>
                   </div>
                 </DeckContextMenu>
               );
@@ -413,7 +385,7 @@ function DesktopDecks() {
               <div
                 aria-hidden
                 className={cn("pointer-events-none absolute right-3 z-20 h-0.5 -translate-y-1/2 rounded-full", blocked(drag.name, drag.drop) ? "bg-destructive" : "bg-primary")}
-                style={{ top: (drag.drop.y - listTop()) / zoomOf(), left: drag.drop.depth * (anyIcon ? ROW_INDENT : 14) + (anyKids ? 24 : 0) }}
+                style={{ top: (drag.drop.y - listTop()) / zoomOf(), left: drag.drop.depth * indentStep + (anyKids ? 24 : 0) }}
               >
                 <span className={cn("absolute -top-[3px] -left-1.5 size-2 rounded-full border-2 bg-background", blocked(drag.name, drag.drop) ? "border-destructive" : "border-primary")} />
               </div>

@@ -110,7 +110,8 @@ export function Sidebar({ path, mode, onMode }: { path: string; mode: "open" | "
   // - Hover (while nothing is docked): transient glass peek below the tab bar, protected by a geometric safe-triangle
   //   corridor so sweeping diagonally down-right toward a file at the bottom NEVER closes or hijacks the drawer;
   //   it only disappears once the pointer moves outside.
-  // - Click (or Pin): cleanly docks side-by-side beside the main sidebar, pushing content without overlapping it.
+  // - Click on Notebook / Agents: navigates straight to that screen's main page (Notebook home / blank chat).
+  // - Pin inside the peek header (or Ctrl+Shift+S): docks side-by-side beside the main sidebar without overlapping.
   type DrawerKind = "notes" | "agents";
   const [docked, setDocked] = useState<DrawerKind | null>(null);
   const [dockMounted, setDockMounted] = useState<DrawerKind | null>(null);
@@ -483,79 +484,97 @@ export function Sidebar({ path, mode, onMode }: { path: string; mode: "open" | "
     }
   };
 
-  const renderDrawerBody = (kind: DrawerKind, isDocked: boolean) => (
-    <div key={kind} className="sb-drawer-swap flex h-full min-h-0 flex-col">
-      {kind === "agents" ? (
-        <SidebarChatsPanel
-          onClose={isDocked ? closeDock : closePeek}
-          onHeaderAction={isDocked ? closeDock : () => dockDrawer("agents")}
-          headerIcon={isDocked ? <SidebarIcon className="size-[19px]" /> : <Pin className="size-[16px]" />}
-          headerActionLabel={isDocked ? t("agent.sidebar.closeSidebarAria") : "Pin sidebar"}
-          closeOnPick={!isDocked}
-        />
-      ) : (
-        <div className="flex h-full min-h-0 flex-col">
-          <div className="flex shrink-0 items-center gap-2 px-3.5 pt-3.5 pb-2.5">
-            <button
-              type="button"
-              aria-label={isDocked ? t("shell.sidebar.notes.hidePages") : "Pin Notebook sidebar"}
-              title={isDocked ? t("shell.sidebar.notes.hidePages") : "Pin sidebar"}
-              onClick={isDocked ? closeDock : () => dockDrawer("notes")}
-              className="grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.07] hover:text-foreground outline-ring focus-visible:outline-2"
-            >
-              {isDocked ? <SidebarIcon className="size-[19px]" /> : <Pin className="size-[16px]" />}
-            </button>
-            <span className="min-w-0 flex-1 truncate text-[15px] font-semibold tracking-[-0.015em] text-foreground">
-              {t("shell.nav.notebook")}
-            </span>
-            <button
-              type="button"
-              aria-label={t("shell.sidebar.notes.newPage")}
-              title={`${t("shell.sidebar.notes.newPage")} (${mac ? "⌘⌥N" : "Ctrl+Alt+N"})`}
-              onClick={() => runNoteDrawerAction("new")}
-              className="grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.07] hover:text-foreground outline-ring focus-visible:outline-2"
-            >
-              <FilePlus2 className="size-[17px]" strokeWidth={1.85} />
-            </button>
-            <button
-              type="button"
-              aria-label={t("shell.sidebar.notes.newFolder")}
-              title={t("shell.sidebar.notes.newFolder")}
-              onClick={() => runNoteDrawerAction("new-folder")}
-              className="grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.07] hover:text-foreground outline-ring focus-visible:outline-2"
-            >
-              <FolderPlus className="size-[17px]" strokeWidth={1.85} />
-            </button>
-            <button
-              type="button"
-              aria-label={t("shell.sidebar.notes.viewGraph")}
-              title={t("shell.sidebar.notes.viewGraph")}
-              onClick={() => {
+  const renderDrawerBody = (kind: DrawerKind, isDocked: boolean) => {
+    const notesOn = kind === "notes";
+    const agentsOn = kind === "agents";
+    return (
+      <div className="sb-drawer-stage">
+        <div
+          className="sb-drawer-pane"
+          data-pane="notes"
+          data-active={notesOn ? "true" : "false"}
+          aria-hidden={!notesOn || undefined}
+          inert={!notesOn || undefined}
+        >
+          <div className="flex h-full min-h-0 flex-col">
+            <div className="flex shrink-0 items-center gap-2 px-3.5 pt-3.5 pb-2.5">
+              <button
+                type="button"
+                aria-label={isDocked ? t("shell.sidebar.notes.hidePages") : "Pin Notebook sidebar"}
+                title={isDocked ? t("shell.sidebar.notes.hidePages") : "Pin sidebar"}
+                onClick={isDocked ? closeDock : () => dockDrawer("notes")}
+                className="grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.07] hover:text-foreground outline-ring focus-visible:outline-2"
+              >
+                {isDocked ? <SidebarIcon className="size-[19px]" /> : <Pin className="size-[16px]" />}
+              </button>
+              <span className="min-w-0 flex-1 truncate text-[15px] font-semibold tracking-[-0.015em] text-foreground">
+                {t("shell.nav.notebook")}
+              </span>
+              <button
+                type="button"
+                aria-label={t("shell.sidebar.notes.newPage")}
+                title={`${t("shell.sidebar.notes.newPage")} (${mac ? "⌘⌥N" : "Ctrl+Alt+N"})`}
+                onClick={() => runNoteDrawerAction("new")}
+                className="grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.07] hover:text-foreground outline-ring focus-visible:outline-2"
+              >
+                <FilePlus2 className="size-[17px]" strokeWidth={1.85} />
+              </button>
+              <button
+                type="button"
+                aria-label={t("shell.sidebar.notes.newFolder")}
+                title={t("shell.sidebar.notes.newFolder")}
+                onClick={() => runNoteDrawerAction("new-folder")}
+                className="grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.07] hover:text-foreground outline-ring focus-visible:outline-2"
+              >
+                <FolderPlus className="size-[17px]" strokeWidth={1.85} />
+              </button>
+              <button
+                type="button"
+                aria-label={t("shell.sidebar.notes.viewGraph")}
+                title={t("shell.sidebar.notes.viewGraph")}
+                onClick={() => {
+                  closePeek();
+                  openNoteGraph();
+                }}
+                className="grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.07] hover:text-foreground outline-ring focus-visible:outline-2"
+              >
+                <Waypoints className="size-[17px]" strokeWidth={1.85} />
+              </button>
+            </div>
+            <div
+              className="min-h-0 flex-1 overflow-y-auto px-2.5 pt-1 pb-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              onClick={(e) => {
+                // In hover-peek mode, picking a page (not expanding a folder toggle) folds the peek cleanly.
+                if (isDocked) return;
+                const row = (e.target as HTMLElement | null)?.closest?.(".note-row");
+                if (!row || row.getAttribute("data-kind") === "folder") return;
+                if ((e.target as HTMLElement | null)?.closest?.(".note-row-fold, .note-row-acts")) return;
                 closePeek();
-                openNoteGraph();
               }}
-              className="grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.07] hover:text-foreground outline-ring focus-visible:outline-2"
             >
-              <Waypoints className="size-[17px]" strokeWidth={1.85} />
-            </button>
-          </div>
-          <div
-            className="min-h-0 flex-1 overflow-y-auto px-2.5 pt-1 pb-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-            onClick={(e) => {
-              // In hover-peek mode, picking a page (not expanding a folder toggle) folds the peek cleanly.
-              if (isDocked) return;
-              const row = (e.target as HTMLElement | null)?.closest?.(".note-row");
-              if (!row || row.getAttribute("data-kind") === "folder") return;
-              if ((e.target as HTMLElement | null)?.closest?.(".note-row-fold, .note-row-acts")) return;
-              closePeek();
-            }}
-          >
-            <div ref={setNotesSlot} data-notes-slot className="sb-pages-flyout" />
+              <div ref={setNotesSlot} data-notes-slot className="sb-pages-flyout" />
+            </div>
           </div>
         </div>
-      )}
-    </div>
-  );
+        <div
+          className="sb-drawer-pane"
+          data-pane="agents"
+          data-active={agentsOn ? "true" : "false"}
+          aria-hidden={!agentsOn || undefined}
+          inert={!agentsOn || undefined}
+        >
+          <SidebarChatsPanel
+            visible={agentsOn}
+            onClose={isDocked ? closeDock : closePeek}
+            onHeaderAction={isDocked ? closeDock : () => dockDrawer("agents")}
+            headerIcon={isDocked ? <SidebarIcon className="size-[19px]" /> : <Pin className="size-[16px]" />}
+            headerActionLabel={isDocked ? t("agent.sidebar.closeSidebarAria") : "Pin sidebar"}
+            closeOnPick={!isDocked}
+          />
+        </div>
+      </div>
+    );
+  };
 
   return (
     <>
@@ -627,10 +646,6 @@ export function Sidebar({ path, mode, onMode }: { path: string; mode: "open" | "
                   <button
                     onClick={(e) => {
                       const modSplit = (e.metaKey || e.ctrlKey) && e.shiftKey;
-                      if (drawerKind && !modSplit) {
-                        toggleDock(drawerKind);
-                        return;
-                      }
                       const how: ScreenOpen = modSplit ? "side" : "new";
                       closePeek();
                       if (openScreen(n.to, how)) return;

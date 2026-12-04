@@ -8,7 +8,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { currentLocale, fmtDate, fmtFixedPercent, fmtNumber, fmtTime, t, useI18n } from "@/lib/i18n";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { permissionStore, type ChatControl, type ContextUse, type Permission } from "@/lib/agent";
+import { agentApi, permissionStore, type ChatControl, type ContextUse, type LocalProgress, type Permission } from "@/lib/agent";
 import { cn } from "@/lib/utils";
 
 /** The pills in the message box share one shape. */
@@ -63,8 +63,105 @@ const tokens = (n: number) => currentLocale() !== "en" && currentLocale() !== "e
   ? fmtNumber(n, { notation: "compact", maximumFractionDigits: 1 })
   : n >= 1e6 ? `${+(n / 1e6).toFixed(n % 1e6 ? 1 : 0)}M` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(n);
 
+const LOCAL_MODEL_HINT = /^(local|ollama|llamacpp|lmstudio):|(^custom:.*local|\blocal\b|localhost|127\.0\.0\.1|ollama|llama\.?cpp|lmstudio|vllm)/i;
+
+/** Returns the active model id when the current chat targets a local model server, else null. */
+function activeLocalModel(model: string | null, controls: ChatControl[]): string | null {
+  if (model && model.startsWith("local:")) return model;
+  const mc = controls.find((c) => c.category === "model");
+  if (!mc?.currentValue) return null;
+  const opt = mc.options.find((o) => o.value === mc.currentValue);
+  const hay = `${mc.currentValue} ${opt?.name ?? ""}`;
+  return LOCAL_MODEL_HINT.test(hay) ? mc.currentValue : null;
+}
+
+/** Polls local llama.cpp preload / prefill progress while a local model turn is busy, with smooth client-side ticking. */
+export function useLocalProgress(busy: boolean, model: string | null, controls: ChatControl[]): LocalProgress | null {
+  const target = useMemo(() => activeLocalModel(model, controls), [model, controls]);
+  const [snap, setSnap] = useState<{ data: LocalProgress; at: number } | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (!busy || !target) {
+      setSnap(null);
+      return;
+    }
+    let dead = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const poll = async () => {
+      try {
+        const data = await agentApi.localProgress(target);
+        if (dead) return;
+        const tNow = Date.now();
+        setSnap({ data, at: tNow });
+        setNow(tNow);
+      } catch {
+        // Ignore transient probe failures; keep retrying while busy.
+      }
+      if (!dead) timer = setTimeout(poll, 700);
+    };
+    void poll();
+    return () => {
+      dead = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [busy, target]);
+
+  const activePhase = snap?.data.phase === "queued" || snap?.data.phase === "loading" || snap?.data.phase === "prefill";
+  useEffect(() => {
+    if (!activePhase) return;
+    const id = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(id);
+  }, [activePhase]);
+
+  if (!busy || !target || !snap) return null;
+  const d = snap.data;
+  if (d.phase !== "queued" && d.phase !== "loading" && d.phase !== "prefill") return null;
+
+  const dt = Math.max(0, Math.min(2.5, (now - snap.at) / 1000));
+  const elapsedSec = d.elapsedSec != null ? d.elapsedSec + dt : null;
+  const etaSec = d.etaSec != null ? Math.max(0, d.etaSec - dt) : null;
+  let progress = d.progress;
+  if (progress != null && dt > 0) {
+    if (d.phase === "prefill" && d.totalTokens && d.tokensPerSec) {
+      progress = Math.min(0.995, progress + (dt * d.tokensPerSec) / d.totalTokens);
+    } else if (d.phase === "loading" && d.elapsedSec != null && d.etaSec != null && d.elapsedSec + d.etaSec > 0) {
+      progress = Math.min(0.95, progress + dt / (d.elapsedSec + d.etaSec));
+    }
+  }
+  const processedTokens = d.processedTokens != null && d.phase === "prefill" && d.tokensPerSec
+    ? Math.min(d.totalTokens ? Math.max(0, d.totalTokens - (d.cachedTokens ?? 0)) : Infinity, Math.round(d.processedTokens + dt * d.tokensPerSec))
+    : d.processedTokens;
+
+  if (d.phase === "prefill") {
+    const substantial = (etaSec != null && etaSec >= 1.2)
+      || (progress != null && progress < 0.92)
+      || (elapsedSec != null && elapsedSec >= 0.85);
+    if (!substantial) return null;
+  }
+
+  return { ...d, progress, etaSec, elapsedSec, processedTokens };
+}
+
+function fmtEta(sec: number, approx = false): string {
+  const s = Math.max(0, sec);
+  if (s < 1) return "<1s";
+  const prefix = approx ? "~" : "";
+  if (s < 60) return `${prefix}${Math.ceil(s)}s`;
+  const total = Math.round(s);
+  const m = Math.floor(total / 60);
+  const r = total % 60;
+  return `${prefix}${m}m ${String(r).padStart(2, "0")}s`;
+}
+
+function fmtElapsed(sec: number): string {
+  const s = Math.max(0, Math.floor(sec));
+  if (s < 60) return `${s}s`;
+  return `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s`;
+}
+
 /** One picker as a pill: its current value, and a menu of the rest (searchable and grouped when it's long). */
-export const ControlPicker = memo(function ControlPicker({ control, onPick, disabled, label, onReload }: { control: ChatControl; onPick(value: string): void; disabled?: boolean; label?: string; /** Asks the agent for its choices again (the model list). */ onReload?: () => Promise<unknown> }) {
+export const ControlPicker = memo(function ControlPicker({ control, onPick, disabled, label, onReload, className }: { control: ChatControl; onPick(value: string): void; disabled?: boolean; label?: string; /** Asks the agent for its choices again (the model list). */ onReload?: () => Promise<unknown>; className?: string }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const current = control.options.find((o) => o.value === control.currentValue);
@@ -84,12 +181,12 @@ export const ControlPicker = memo(function ControlPicker({ control, onPick, disa
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button type="button" disabled={disabled} aria-label={t("agent.control.pickerAria", { name: control.name, value: current ? short(current.name) : control.currentValue })} data-agent-control={control.id} className={PILL}>
+        <button type="button" disabled={disabled} aria-label={t("agent.control.pickerAria", { name: control.name, value: current ? short(current.name) : control.currentValue })} data-agent-control={control.id} className={className ?? PILL}>
           <span className="truncate">{label ?? (current ? short(current.name) : control.currentValue || control.name)}</span>
           <ChevronDown className="achat-pill-chev" />
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" side="top" sideOffset={10} className={cn("overflow-hidden rounded-[18px] p-0", long ? "w-[min(21rem,calc(100vw-1.5rem))]" : "w-52")} data-agent-control-list={control.id}>
+      <PopoverContent align="start" side="top" sideOffset={10} className={cn("et-liquid-morph-popover overflow-hidden rounded-[18px] p-0", long ? "w-[min(21rem,calc(100vw-1.5rem))]" : "w-52")} data-agent-control-list={control.id}>
         <Command filter={(v, s) => (v.toLowerCase().includes(s.toLowerCase()) ? 1 : 0)}>
           {(long || onReload) && <PickerSearch placeholder={t("agent.control.searchPlaceholder", { name: control.name.toLowerCase() })} onReload={onReload} />}
           <CommandList className="max-h-80">
@@ -146,7 +243,7 @@ export const PermissionPicker = memo(function PermissionPicker({ external }: { /
         </TooltipTrigger>
         <TooltipContent>{hint}</TooltipContent>
       </Tooltip>
-      <PopoverContent align="end" side="top" sideOffset={10} className="w-[min(18.5rem,calc(100vw-1.5rem))] rounded-[18px] p-2" data-agent-permission-list>
+      <PopoverContent align="end" side="top" sideOffset={10} className="et-liquid-morph-popover w-[min(18.5rem,calc(100vw-1.5rem))] rounded-[18px] p-2" data-agent-permission-list>
         <div role="radiogroup" aria-label={t("agent.permission.groupAria")} className="flex flex-col">
           {PERMISSIONS.map((p) => {
             const on = p.value === value;
@@ -218,8 +315,8 @@ function Row({ k, children }: { k: string; children: React.ReactNode }) {
   );
 }
 
-/** How full the context window is, as a ring; a click opens the chat's details. */
-export const ContextRing = memo(function ContextRing({ usage, facts, extra, onPick, onRename, onDelete, onSettings, busy }: {
+/** How full the context window is, as a ring; transforms into a live preload/prefill ETA for local models. */
+export const ContextRing = memo(function ContextRing({ usage, facts, extra, onPick, onRename, onDelete, onSettings, busy, localProgress }: {
   usage: ContextUse | null;
   facts: SessionFacts;
   /** Pickers that have no pill of their own (the speed). */
@@ -229,6 +326,7 @@ export const ContextRing = memo(function ContextRing({ usage, facts, extra, onPi
   onDelete?(): void;
   onSettings(): void;
   busy: boolean;
+  localProgress?: LocalProgress | null;
 }) {
   const { t, fmtNumber } = useI18n();
   const [open, setOpen] = useState(false);
@@ -239,27 +337,114 @@ export const ContextRing = memo(function ContextRing({ usage, facts, extra, onPi
   const tone = frac == null ? "var(--muted-foreground)" : frac >= 0.9 ? "var(--danger, #d44c47)" : frac >= 0.7 ? "var(--nc-orange)" : "var(--highlight)";
   const R = 8;
   const C = 2 * Math.PI * R;
-  const hint = usage
-    ? pct != null
-      ? t("agent.context.pctHint", { pct: fmtFixedPercent(pct / 100, 0) })
-      : t("agent.context.tokensHint", { count: usage.used, tokens: tokens(usage.used) })
-    : t("agent.context.thisChat");
+
+  const lp = localProgress ?? null;
+  const lpPct = lp?.progress != null ? Math.round(lp.progress * 100) : null;
+  const lpTone = lp ? (lp.phase === "loading" || lp.phase === "queued" ? "var(--nc-orange)" : "var(--highlight)") : tone;
+  const lpLabel = lp
+    ? lp.phase === "queued"
+      ? "Queued"
+      : lp.etaSec != null
+        ? fmtEta(lp.etaSec, !!lp.estimated)
+        : lp.phase === "loading"
+          ? (lp.elapsedSec != null && lp.elapsedSec >= 1 ? `Load · ${fmtElapsed(lp.elapsedSec)}` : "Load")
+          : lp.processedTokens != null && lp.processedTokens > 0
+            ? `${tokens(lp.processedTokens)} tok`
+            : lp.elapsedSec != null && lp.elapsedSec >= 1
+              ? fmtElapsed(lp.elapsedSec)
+              : "Prefill"
+    : null;
+
+  const hint = lp
+    ? lp.phase === "queued"
+      ? `Waiting for GPU${lp.model ? ` · ${lp.model}` : ""}`
+      : lp.phase === "loading"
+        ? `Loading ${lp.model || "local model"}${lp.etaSec != null ? ` · ${fmtEta(lp.etaSec, !!lp.estimated)} left` : lp.elapsedSec != null ? ` · ${fmtElapsed(lp.elapsedSec)}` : ""}`
+        : `Prefilling${lpPct != null ? ` ${lpPct}%` : ""}${lp.etaSec != null ? ` · ${fmtEta(lp.etaSec)} left` : ""}${lp.tokensPerSec ? ` · ${fmtNumber(Math.round(lp.tokensPerSec))} tok/s` : ""}`
+    : usage
+      ? pct != null
+        ? t("agent.context.pctHint", { pct: fmtFixedPercent(pct / 100, 0) })
+        : t("agent.context.tokensHint", { count: usage.used, tokens: tokens(usage.used) })
+      : t("agent.context.thisChat");
+
+  const ringFrac = lp ? lp.progress : frac;
+  const ringIndeterminate = !!lp && ringFrac == null;
+  const lpDoneTokens = lp?.processedTokens != null ? lp.processedTokens + (lp.cachedTokens ?? 0) : null;
+
   return (
     <Popover open={open} onOpenChange={(o) => (setOpen(o), setNaming(null))}>
       <Tooltip>
         <TooltipTrigger asChild>
           <PopoverTrigger asChild>
-            <button type="button" aria-label={hint} data-agent-ring className="achat-ring outline-ring focus-visible:outline-2">
-              <svg viewBox="0 0 22 22" className="size-[22px] -rotate-90">
+            <button
+              type="button"
+              aria-label={hint}
+              data-agent-ring
+              data-local-phase={lp?.phase}
+              className={cn("achat-ring outline-ring focus-visible:outline-2", lp && "is-local-eta")}
+            >
+              <svg viewBox="0 0 22 22" className={cn("size-[22px] shrink-0", ringIndeterminate ? "achat-ring-spin" : "-rotate-90")}>
                 <circle cx="11" cy="11" r={R} fill="none" strokeWidth="2.6" className="stroke-[color-mix(in_oklab,var(--muted-foreground)_28%,transparent)]" />
-                {frac != null && <circle cx="11" cy="11" r={R} fill="none" strokeWidth="2.6" strokeLinecap="round" stroke={tone} strokeDasharray={`${Math.max(0.02, frac) * C} ${C}`} />}
+                {ringIndeterminate ? (
+                  <circle cx="11" cy="11" r={R} fill="none" strokeWidth="2.6" strokeLinecap="round" stroke={lpTone} strokeDasharray={`${0.28 * C} ${C}`} />
+                ) : ringFrac != null ? (
+                  <circle
+                    cx="11"
+                    cy="11"
+                    r={R}
+                    fill="none"
+                    strokeWidth="2.6"
+                    strokeLinecap="round"
+                    stroke={lpTone}
+                    strokeDasharray={`${Math.max(0.03, ringFrac) * C} ${C}`}
+                    style={lp ? { transition: "stroke-dasharray 0.25s linear" } : undefined}
+                  />
+                ) : null}
               </svg>
+              {lpLabel && <span className="achat-ring-eta">{lpLabel}</span>}
             </button>
           </PopoverTrigger>
         </TooltipTrigger>
         <TooltipContent>{hint}</TooltipContent>
       </Tooltip>
-      <PopoverContent align="end" side="top" sideOffset={10} className="w-[min(19rem,calc(100vw-1.5rem))] rounded-[20px] p-4" data-agent-session>
+      <PopoverContent align="end" side="top" sideOffset={10} className="et-liquid-morph-popover w-[min(19rem,calc(100vw-1.5rem))] rounded-[20px] p-4 [--morph-r:20px]" data-agent-session>
+        {lp && (
+          <div className="mb-4" data-local-progress-card>
+            <h4 className="achat-h">{lp.phase === "prefill" ? "Prompt prefill" : lp.phase === "queued" ? "GPU queue" : "Model preload"}</h4>
+            <Row
+              k={
+                lp.phase === "prefill"
+                  ? lp.totalTokens && lpDoneTokens != null
+                    ? `${tokens(lpDoneTokens)} of ${tokens(lp.totalTokens)} tokens`
+                    : lp.processedTokens != null
+                      ? `${tokens(lp.processedTokens)} tokens read`
+                      : "Reading prompt"
+                  : lp.phase === "queued"
+                    ? "Waiting for local GPU"
+                    : "Loading weights into GPU"
+              }
+            >
+              {lpPct != null && lp.etaSec != null
+                ? `${lpPct}% · ${fmtEta(lp.etaSec, !!lp.estimated)}`
+                : lp.etaSec != null
+                  ? fmtEta(lp.etaSec, !!lp.estimated)
+                  : lp.elapsedSec != null
+                    ? fmtElapsed(lp.elapsedSec)
+                    : "…"}
+            </Row>
+            <div className="mt-1.5 mb-1.5 h-2 overflow-hidden rounded-full bg-[color-mix(in_oklab,var(--muted-foreground)_22%,transparent)]">
+              {lp.progress != null ? (
+                <div className="h-full rounded-full transition-[width] duration-250 ease-linear" style={{ width: `${Math.max(2, lp.progress * 100)}%`, background: lpTone }} />
+              ) : (
+                <div className="achat-bar-indet h-full w-2/5 rounded-full" style={{ background: lpTone }} />
+              )}
+            </div>
+            {lp.cachedTokens != null && lp.cachedTokens > 0 && <Row k="KV cache hit">{tokens(lp.cachedTokens)} tokens</Row>}
+            {lp.tokensPerSec != null && lp.tokensPerSec > 0 && <Row k="Prefill speed">{fmtNumber(Math.round(lp.tokensPerSec))} tok/s</Row>}
+            {lp.model && <Row k="Model">{lp.model}</Row>}
+          </div>
+        )}
+
         <h4 className="achat-h">{t("agent.context.heading")}</h4>
         {usage ? (
           <>

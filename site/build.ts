@@ -118,13 +118,14 @@ for (const page of ["index.html", "download.html", "404.html"]) {
   };
   const localizedFooter = (s: any) => {
     const f = s.footer, l = f.links;
+    const tagline = f.tagline ?? "Interactive flashcards, living notes, and AI tutors — local-first, open source, and built for real practice.";
     return `<footer class="footer">
   <div class="wrap">
-    <div>
-      <a href="./" class="wordmark wordmark-lockup"><img class="brand-mark" src="favicon.svg" alt="" width="26" height="26" aria-hidden="true"><span>etude</span></a>
-      <p>${attr(f.tagline)}</p>
+    <div class="footer-brand-col">
+      <a href="./" class="wordmark wordmark-lockup" style="font-size:1.4rem"><img class="brand-mark" src="favicon.svg" alt="" width="28" height="28" aria-hidden="true"><span>etude</span></a>
+      <p class="footer-tagline">${attr(tagline)}</p>
     </div>
-    <div><h4>${attr(f.product)}</h4><ul><li><a href="./#examples">${attr(l.examples)}</a></li><li><a href="./#agents">${attr(l.agents)}</a></li><li><a href="./#market">${attr(l.market)}</a></li><li><a href="./#plans">${attr(l.plans)}</a></li><li><a href="sync">${attr(l.sync)}</a></li><li><a href="download.html">${attr(l.download)}</a></li><li><a href="../app/">${attr(l.webApp)}</a></li></ul></div>
+    <div><h4>${attr(f.product)}</h4><ul><li><a href="./#practice">${attr(l.examples)}</a></li><li><a href="./#memory">${attr(l.memory ?? "Memória")}</a></li><li><a href="./#agents">${attr(l.agents)}</a></li><li><a href="./#market">${attr(l.market)}</a></li><li><a href="./#plans">${attr(l.plans)}</a></li><li><a href="sync">${attr(l.sync)}</a></li><li><a href="download.html">${attr(l.download)}</a></li><li><a href="../app/">${attr(l.webApp)}</a></li></ul></div>
     <div><h4>${attr(f.docs)}</h4><ul><li><a href="https://github.com/Zibhelina/etude#readme">${attr(l.readme)}</a></li><li><a href="https://github.com/Zibhelina/etude/blob/main/docs/packs.md">${attr(l.packs)}</a></li><li><a href="https://github.com/Zibhelina/etude/blob/main/docs/types.md">${attr(l.cardTypes)}</a></li><li><a href="https://github.com/Zibhelina/etude/blob/main/docs/cli.md">${attr(l.cliRef)}</a></li></ul></div>
     <div><h4>${attr(f.project)}</h4><ul><li><a href="https://github.com/Zibhelina/etude">${attr(l.github)}</a></li><li><a href="https://www.youtube.com/@etudeapp">${attr(l.youtube)}</a></li><li><a href="https://github.com/Zibhelina/etude/blob/main/CHANGELOG.md">${attr(l.changelog)}</a></li><li><a href="https://github.com/Zibhelina/etude/blob/main/SECURITY.md">${attr(l.security)}</a></li><li><a href="https://github.com/Zibhelina/etude/issues">${attr(l.issues)}</a></li><li><a href="https://ko-fi.com/jhca">${attr(l.kofi)}</a></li></ul></div>
     <div><h4>${attr(f.helpLegal)}</h4><ul><li><a href="support">${attr(l.support)}</a></li><li><a href="mailto:hello@etude.study">hello@etude.study</a></li><li><a href="../terms">${attr(l.terms)}</a></li><li><a href="../privacy">${attr(l.privacy)}</a></li><li><a href="../refunds">${attr(l.refunds)}</a></li><li><a href="../creators">${attr(l.creators)}</a></li></ul></div>
@@ -135,15 +136,15 @@ for (const page of ["index.html", "download.html", "404.html"]) {
   const localizedLayout = (s: any, slug: string, title: string, description: string, body: string) => {
     const n = s.nav;
     return layout
-      .replace('<html lang="en">', `<html lang="${attr(s.locale)}" data-site-root="../">`)
+      .replace('<html lang="en" data-theme="dark">', `<html lang="${attr(s.locale)}" data-theme="dark" data-site-root="../">`)
       .replace('aria-label="Etude home"', `aria-label="${attr(n.homeAria)}"`)
       .replace('aria-label="Sections"', `aria-label="${attr(n.sectionsAria)}"`)
-      .replace('<a href="./#examples">Examples</a>', `<a href="./#examples">${attr(n.examples)}</a>`)
+      .replace('<a href="./#practice">Practice</a>', `<a href="./#practice">${attr(n.examples)}</a>`)
+      .replace('<a href="./#memory">Memory</a>', `<a href="./#memory">${attr(n.memory ?? "Memória")}</a>`)
       .replace('<a href="./#agents">Agents</a>', `<a href="./#agents">${attr(n.agents)}</a>`)
       .replace('<a href="./#market">Market</a>', `<a href="./#market">${attr(n.market)}</a>`)
       .replace('<a href="./#plans"{{NAV_SYNC}}>Plans</a>', `<a href="./#plans"{{NAV_SYNC}}>${attr(n.plans)}</a>`)
-      .replace('<a href="download.html">Download</a>', `<a href="download.html">${attr(n.download)}</a>`)
-      .replace('<a class="btn btn-ghost btn-sm nav-open" href="app/">Open app</a>', `<a class="btn btn-ghost btn-sm nav-open" href="app/">${attr(n.openApp)}</a>`)
+      .replace('<a class="btn btn-ghost btn-sm nav-open" href="app/">Web app</a>', `<a class="btn btn-ghost btn-sm nav-open" href="app/">${attr(n.openApp)}</a>`)
       .replace('<a class="btn btn-ghost btn-sm" href="support"{{NAV_SUPPORT}}>Support</a>', `<a class="btn btn-ghost btn-sm" href="support"{{NAV_SUPPORT}}>${attr(n.support)}</a>`)
       .replace('<a class="btn btn-primary btn-sm" href="download.html">Download</a>', `<a class="btn btn-primary btn-sm" href="download.html">${attr(n.download)}</a>`)
       .replace('aria-label="Etude on GitHub"', `aria-label="${attr(n.githubAria)}"`)
@@ -198,8 +199,8 @@ ${html}</div>
   for (const [f, slug] of [["index.html", "index"], ["download.html", "download"]] as const) {
     const p = join(out, f);
     const s = readFileSync(p, "utf8");
+    if (!/<footer class="footer">[\s\S]*?<\/footer>/.test(s)) throw new Error(`${f}: no footer to replace`);
     const swapped = s.replace(/<footer class="footer">[\s\S]*?<\/footer>/, () => footer);
-    if (swapped === s) throw new Error(`${f}: no footer to replace`);
     writeFileSync(p, injectSeoAndLang(swapped, slug, null));
   }
   for (const loc of siteLocales) {
@@ -213,8 +214,8 @@ ${html}</div>
       const srcPath = join(siteLocalesDir, loc, f);
       if (!existsSync(srcPath)) continue;
       let html = readFileSync(srcPath, "utf8").replaceAll("{{VERSION}}", pkg.version);
+      if (!/<footer class="footer">[\s\S]*?<\/footer>/.test(html)) throw new Error(`${loc}/${f}: no footer to replace`);
       const swapped = html.replace(/<footer class="footer">[\s\S]*?<\/footer>/, () => locFooter);
-      if (swapped === html) throw new Error(`${loc}/${f}: no footer to replace`);
       html = rewriteSubdirPaths(swapped);
       html = html.replace("</head>", `${i18nScript}\n</head>`);
       html = injectSeoAndLang(html, slug, loc, s.nav?.languageAria ?? "Language");
@@ -362,8 +363,9 @@ function loadSiteType(type: string): { def: any; assets?: { type: string; files:
 // The country map has two faces (name it / find it); the site picks one per item.
 const FACE: Record<string, string> = { "geo.country.jpn": "locate", "geo.country.egy": "locate", "geo.country.mng": "locate" };
 
-// In the repertoire the card has most of the content width, so only the tallest pieces are capped.
-const galleryFit = `<style>.ch-board svg{max-width:21rem}.uc-stage{max-width:300px}.gw-svg{max-width:340px}.pl-stage{max-width:330px}.st-staff svg{max-width:20rem}body[data-mode=result] .ch-board svg{max-width:15rem}</style>`;
+// In the repertoire the card has most of the content width; keep tall visuals compact and harmonize
+// micro-UI (circular map controls, bold readable map prompt, scoped map pill, refined inline blanks & underlines).
+const galleryFit = `<style>body{font-size:14.5px!important;line-height:1.5!important}#card{gap:0.82rem!important}.prose{font-size:0.95rem!important}.prose p{margin:0.35em 0!important}.ch-board svg{max-width:17.5rem!important}.uc-stage{max-width:240px!important}.gw-svg{max-width:255px!important;max-height:205px!important}.pl-stage{max-width:265px!important}.st-staff svg{max-width:18rem!important}.cm-svg{height:255px!important}canvas{max-height:225px!important}body[data-mode=result] .ch-board svg{max-width:14rem!important}.cm-stage{border-radius:14px!important}.cm-zoom{gap:0.34rem!important;right:0.55rem!important;top:0.55rem!important}.cm-zoom button{width:2rem!important;height:2rem!important;border-radius:999px!important;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:background-color 0.14s,transform 0.14s}.cm-zoom button:hover{transform:scale(1.06)}.cm-eyebrow{font-size:1.12rem!important;font-weight:700!important;letter-spacing:-0.025em!important;text-transform:none!important;color:var(--foreground)!important;line-height:1.22!important}[data-face="locate"] .cm-eyebrow{font-size:0.72rem!important;font-weight:600!important;letter-spacing:0.07em!important;text-transform:uppercase!important;color:var(--muted-foreground)!important}.cm-ask,.e-prompt,.e-q{font-weight:700!important;letter-spacing:-0.022em!important}.cm-input{border-radius:999px!important;padding:0.62rem 1.15rem!important;font-size:0.94rem!important;border:1px solid color-mix(in oklab,var(--foreground) 14%,transparent)!important;background:color-mix(in oklab,var(--foreground) 3%,transparent)!important;transition:border-color 0.16s,box-shadow 0.16s}.cm-input:focus{border-color:var(--highlight)!important;box-shadow:0 0 0 3px color-mix(in oklab,var(--highlight) 20%,transparent)!important}.cm-hint{font-size:0.76rem!important;opacity:0.72}.blank .e-input{border:0!important;border-bottom:1.5px solid color-mix(in oklab,var(--foreground) 30%,transparent)!important;border-radius:5px 5px 1px 1px!important;background:color-mix(in oklab,var(--foreground) 6%,transparent)!important;padding:1px 8px!important;min-width:2.6em;font:500 0.8em/1.35 var(--font-sans)!important;transition:border-color 0.15s,background-color 0.15s}.blank .e-input:focus{border-bottom-color:var(--highlight)!important;background:color-mix(in oklab,var(--highlight) 12%,transparent)!important;box-shadow:none!important;outline:none!important}#answer.e-input{border:0!important;border-bottom:1.5px solid color-mix(in oklab,var(--foreground) 22%,transparent)!important;border-radius:0!important;background:transparent!important;padding:0.45rem 0.2rem!important;box-shadow:none!important;transition:border-color 0.16s}#answer.e-input:focus{border-bottom-color:var(--highlight)!important;box-shadow:none!important;outline:none!important}</style>`;
 // A card focuses its first input when it mounts. Down here that would pull the keyboard (and on a
 // phone, the on-screen keyboard) into a card the visitor only scrolled past, so focus waits until
 // the page says they picked it.
@@ -478,16 +480,22 @@ writeFileSync(
 }
 
 // The live Stats panels: the app's own React components with the demo snapshots, into dist/live/.
-execFileSync(process.execPath, [join(root, "node_modules/vite/bin/vite.js"), "build", "--config", join(here, "stats-embed/vite.config.ts")], { cwd: root, stdio: "inherit" });
+const fastCache = process.env.ETUDE_SITE_FAST_CACHE;
+if (fastCache && existsSync(join(fastCache, "live")) && existsSync(join(fastCache, "app"))) {
+  cpSync(join(fastCache, "live"), join(out, "live"), { recursive: true });
+  cpSync(join(fastCache, "app"), join(out, "app"), { recursive: true });
+} else {
+  execFileSync(process.execPath, [join(root, "node_modules/vite/bin/vite.js"), "build", "--config", join(here, "stats-embed/vite.config.ts")], { cwd: root, stdio: "inherit" });
 
-// The web edition: the whole app running in the browser with no server, at /app/ (src/browser).
-// 404.html sends deep links under /app/ back to it.
-execFileSync(process.execPath, [join(root, "src/browser/tools/build-frame.mjs")], { cwd: root, stdio: "inherit" });
-execFileSync(process.execPath, [join(root, "node_modules/vite/bin/vite.js"), "build", "--config", join(root, "src/browser/vite.config.ts")], {
-  cwd: root,
-  stdio: "inherit",
-  env: { ...process.env, VITE_APP_BASE: "/app", ETUDE_BROWSER_OUT: join(out, "app") },
-});
+  // The web edition: the whole app running in the browser with no server, at /app/ (src/browser).
+  // 404.html sends deep links under /app/ back to it.
+  execFileSync(process.execPath, [join(root, "src/browser/tools/build-frame.mjs")], { cwd: root, stdio: "inherit" });
+  execFileSync(process.execPath, [join(root, "node_modules/vite/bin/vite.js"), "build", "--config", join(root, "src/browser/vite.config.ts")], {
+    cwd: root,
+    stdio: "inherit",
+    env: { ...process.env, VITE_APP_BASE: "/app", ETUDE_BROWSER_OUT: join(out, "app") },
+  });
+}
 
 // Content-hash cache busting (?v=<sha8>) so returning visitors never mix fresh HTML with stale cached CSS/JS/icons.
 {
@@ -499,8 +507,32 @@ execFileSync(process.execPath, [join(root, "node_modules/vite/bin/vite.js"), "bu
     writeFileSync(siteJsPath, readFileSync(siteJsPath, "utf8").replaceAll('"../data.js"', `"../data.js?v=${dataV}"`));
   }
   const versions = new Map<string, string>();
-  for (const rel of ["data.js", "assets/site.css", "assets/pages.css", "assets/site.js", "assets/page.js", "assets/demo-driver.js", "assets/og.png", "favicon.svg"]) {
+  for (const rel of [
+    "data.js", "assets/site.css", "assets/orbit.css", "assets/modularity.css", "assets/mobile.css", "assets/pages.css", "assets/site.js", "assets/orbit.js", "assets/modularity.js", "assets/minigames.js",
+    "assets/games/game-arcade.js", "assets/games/game-mst.js", "assets/games/game-boss.js",
+    "assets/page.js", "assets/download.js", "assets/demo-driver.js", "assets/og.png", "favicon.svg",
+    "assets/video/yt-tour-poster.webp", "assets/video/etude-tour.mp4", "assets/video/etude-tour.webm",
+  ]) {
     if (existsSync(join(out, rel))) versions.set(rel, hashOf(rel));
+  }
+  const mgPath = join(out, "assets/minigames.js");
+  if (existsSync(mgPath)) {
+    let mgSrc = readFileSync(mgPath, "utf8");
+    for (const mod of ["game-arcade.js", "game-mst.js", "game-boss.js"]) {
+      const v = versions.get(`assets/games/${mod}`);
+      if (v) mgSrc = mgSrc.replaceAll(`"./games/${mod}"`, `"./games/${mod}?v=${v}"`);
+    }
+    writeFileSync(mgPath, mgSrc);
+    versions.set("assets/minigames.js", hashOf("assets/minigames.js"));
+  }
+  if (existsSync(siteJsPath)) {
+    let sjs = readFileSync(siteJsPath, "utf8");
+    for (const mod of ["minigames.js", "orbit.js", "modularity.js"]) {
+      const v = versions.get(`assets/${mod}`);
+      if (v) sjs = sjs.replaceAll(`"./${mod}"`, `"./${mod}?v=${v}"`);
+    }
+    writeFileSync(siteJsPath, sjs);
+    versions.set("assets/site.js", hashOf("assets/site.js"));
   }
   const stamp = (html: string) => {
     let next = html;

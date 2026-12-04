@@ -282,10 +282,8 @@ function TypeLibrary() {
             aria-label={tr("editor.types.searchPlaceholder")}
             className="h-full w-full min-w-0 rounded-full bg-transparent pr-10 pl-10 text-[15px] outline-none placeholder:text-muted-foreground max-sm:placeholder:text-transparent max-sm:focus:placeholder:text-muted-foreground"
           />
-          {query ? (
+          {query && (
             <button className="absolute right-1.5 flex size-8 items-center justify-center rounded-full text-muted-foreground hover:text-foreground" onClick={() => setQuery("")} aria-label={tr("editor.common.clearSearch")}><X className="size-4" /></button>
-          ) : (
-            <kbd className="pointer-events-none absolute right-3 hidden rounded-full border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] px-2 py-0.5 text-[11px] text-muted-foreground pointer-fine:sm:block">/</kbd>
           )}
         </label>
         <div className="flex gap-2 max-sm:min-w-0 max-sm:flex-1 max-sm:overflow-x-auto" role="group" aria-label={tr("editor.types.showFilterAria")}>

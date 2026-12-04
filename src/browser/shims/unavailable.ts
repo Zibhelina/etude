@@ -4,6 +4,7 @@ const fail = (name: string) => () => {
   throw new Error(`${name} isn't available in the browser build`);
 };
 export const spawn = fail("child_process.spawn");
+export const execFile = fail("child_process.execFile");
 export const execFileSync = fail("child_process.execFileSync");
 export const spawnSync = fail("child_process.spawnSync");
 export const createServer = fail("http.createServer");

@@ -32,7 +32,8 @@ import { cn } from "@/lib/utils";
 import { t, useI18n } from "@/lib/i18n";
 import { EditedBy, ShareBits, ShareCtx, useReadOnly } from "@/components/note-share";
 import { chatKey, dock, dockNode, useDock } from "@/lib/agent-dock";
-import { screenTitle, useScreenRoutes } from "@/lib/screen-tabs";
+import { screenTabs, screenTitle, useScreenRoutes } from "@/lib/screen-tabs";
+import { navigate, ReplaceRouteContext } from "@/lib/router";
 import { ScreenView } from "@/components/screen-view";
 import { AgentAvatar } from "@/components/agent-avatar";
 import { profileFrom, useAgentProfiles } from "@/lib/agent-profiles";
@@ -1153,9 +1154,18 @@ export function NewFileDialog({ open, onClose, onCreate }: { open: boolean; onCl
 // ---------------------------------------------------------------- embedded screen & chat tabs
 
 /** A screen (Library, Browse, Stats…) in a tab: the pane's top bar with its tabs, then the screen. */
-export function ScreenPane({ id, strip, plus }: { id: string; strip: React.ReactNode; plus: React.ReactNode }) {
+export function ScreenPane({ id, focused = true, strip, plus }: { id: string; focused?: boolean; strip: React.ReactNode; plus: React.ReactNode }) {
   const routes = useScreenRoutes();
   const route = routes[id] ?? "/";
+  const focusedRef = useRef(focused);
+  focusedRef.current = focused;
+  const replaceRoute = useCallback(
+    (to: string) => {
+      screenTabs.go(id, to);
+      if (focusedRef.current) navigate(to, { replace: true });
+    },
+    [id],
+  );
   const top = (
     <div className="note-topbar">
       {strip ?? <span className="ns-tabname">{screenTitle(route)}</span>}
@@ -1163,7 +1173,11 @@ export function ScreenPane({ id, strip, plus }: { id: string; strip: React.React
       <span />
     </div>
   );
-  return <ScreenView route={route} top={top} />;
+  return (
+    <ReplaceRouteContext.Provider value={replaceRoute}>
+      <ScreenView route={route} top={top} />
+    </ReplaceRouteContext.Provider>
+  );
 }
 
 /** A chat open as a tab: the pane's top bar, and under it the chat's own box (it's drawn above the pages, so it

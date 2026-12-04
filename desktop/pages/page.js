@@ -1,7 +1,7 @@
 // The two pages the app shows without the engine: starting, and what went wrong. They take the
 // last theme's background from ?bg, so the window doesn't flash a different color.
 const q = new URLSearchParams(location.search);
-const bg = /^#[0-9a-f]{6}$/i.test(q.get("bg") ?? "") ? q.get("bg") : "#0f0f0f";
+const bg = /^#[0-9a-f]{6}$/i.test(q.get("bg") ?? "") ? q.get("bg") : "#070707";
 const lang = q.get("lang");
 if (lang && /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(lang)) document.documentElement.lang = lang;
 const [r, g, b] = [1, 3, 5].map((i) => parseInt(bg.slice(i, i + 2), 16));

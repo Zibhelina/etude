@@ -938,6 +938,11 @@ export const api = {
   defaults: () => call<PresetConfig>("GET", "/api/defaults"),
   schedulers: () => call<SchedulerSummary[]>("GET", "/api/schedulers"),
   testAi: () => call<any>("POST", "/api/ai/test", {}),
+  detectLocalAi: (url?: string) =>
+    call<{ servers: { id: string; label: string; chatUrl: string; modelsUrl: string; reachable: boolean; models: string[] }[] }>(
+      "GET",
+      `/api/ai/local/detect${qs({ url: url?.trim() || undefined })}`,
+    ),
   /** Your OK for each AI provider: grading sends nothing to one you haven't agreed to. */
   aiConsent: () => call<AiConsentStatus>("GET", "/api/ai/consent"),
   agreeToAi: (provider: string) => call<AiConsentStatus>("POST", "/api/ai/consent", { provider }),

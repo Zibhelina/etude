@@ -189,8 +189,22 @@ export interface ModelChoice {
   vision?: boolean;
 }
 
+export type ModelProvider =
+  | "etude"
+  | "chatgpt"
+  | "anthropic"
+  | "openai"
+  | "gemini"
+  | "groq"
+  | "deepseek"
+  | "xai"
+  | "openrouter"
+  | "local"
+  | "custom"
+  | "agent";
+
 export interface ModelGroup {
-  provider: "etude" | "chatgpt" | "openrouter" | "custom" | "agent";
+  provider: ModelProvider;
   label: string;
   models: ModelChoice[];
   error?: string;

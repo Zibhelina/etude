@@ -1,5 +1,41 @@
 # Changelog
 
+## 3.6.0
+
+- **Direct API & local AI providers:** added native Direct API providers (Anthropic, OpenAI, Gemini, Groq, DeepSeek, xAI) and local OpenAI-compatible model providers alongside OpenRouter and ChatGPT across Ask and AI grading.
+- **Multi-provider & local offline voice dictation:** expanded desktop speech-to-text with local offline `voxtype`, Groq, OpenAI, and Gemini Direct API backends in addition to OpenRouter, tightened waveform pill spacing, and refined the dictation setup modal and monochrome glass toast actions.
+- **Market & Browse flat matte redesign:** updated Market to an App Store-style layout with ghost-pill controls, seamless spotlight cards, opaque navigation arrows, showcase preview caching/prefetching with 1-up loading skeletons, and no horizontal dividers; aligned Browse to the same flat matte layout and synced screen-tab routes cleanly with the router.
+- **Compact Library deck tree & starter shelf:** redesigned desktop Library and subdeck rows into compact single-line rows with right-aligned metadata, tabular counts, typographic depth hierarchy, chevron-only hover highlights, and no tree elbow lines; added a compact starter session card and onboarding shelf in Library, and tightened Notebook sidebar tree margins and nesting.
+- **Ask AgentCoin & popover motion:** clicking the empty-state agent avatar spins it like a coin with pointer-tracking tilt to cycle agent profiles (with stabilized rapid-click spins and debounced control warming), and added liquid-spring morph animations and scrollbar alignment to Ask popovers.
+- **Settings, Desktop branding & Docs:** grouped Settings → Sync status, plan quotas, encryption, and account into clear rows; updated desktop starting and error pages to Origami Tsuru branding; launched the redesigned dark-first `etude.study` website with interactive card showcases, mini-games, and tour player; and refreshed README desktop and showcase card screenshots.
+
+## 3.5.5
+
+- **macOS microphone prompt & avatar ring:** allow `"not-determined"` macOS microphone status and `"unknown"` mediaType in Electron's permission check so the native macOS microphone prompt fires on first click; added a crisp primary accent ring around the enlarged empty-state agent avatar.
+
+## 3.5.4
+
+- **Copy & Read aloud on desktop:** added monochrome **Copy response** and **Read aloud** (OpenRouter TTS via `/api/agent/tts/models` & `/api/agent/tts/speak`, plus built-in device voice and a Liquid Glass voice/model setup dialog on right-click or first use) under every assistant reply.
+- **Ask & tab polish:** made the user message launch animation one-shot so switching tabs never replays it; enlarged the empty-state agent avatar (`72px`); switched split-pane drop-zone previews to a smooth critically-damped curve (`cubic-bezier(0.22, 1, 0.36, 1)`) with zero rebound overshoot.
+
+## 3.5.3
+
+- **Desktop microphone permission:** allow audio-only microphone access for Etude's own top frame in Electron (requesting native macOS microphone permission via `systemPreferences.askForMediaAccess`), and add `com.apple.security.device.audio-input` and `NSMicrophoneUsageDescription` to the macOS bundle so voice dictation works inside the desktop app.
+- **Secondary sidebar morph:** cross-morph the Notebook and Agents secondary drawers in place with directional spring glide and optical blur instead of remounting when switching between them.
+- **Instant chat switching:** removed the bouncy `agent-rise` entrance animation when switching between agent chats and tabs, also fixing the brief horizontal avatar shift caused by transient scrollbars on empty chat tabs.
+
+## 3.5.2
+
+- **Desktop voice dictation (OpenRouter STT):** wired the Ask composer microphone to real `MediaRecorder` 16 kHz WAV recording and `/api/agent/stt/transcribe` (matching mobile), with a live scrolling 36-bar waveform pill (`×` cancel, `■` stop to composer, `↑` instant send) and an OpenRouter STT model & API-key setup modal.
+- **Ask composer & steering:** show `Steer <Agent>…` while a reply is streaming, keep the **Thinking Level** picker usable during streaming (queueing the change to apply as soon as the turn finishes), and clear pre-chat control picks once consumed so subsequent changes never snap back.
+- **Notebook & sidebar polish:** widened the Notebook start-page search bar (`760px`) to match the action row below and removed its drop shadow on dark themes; fixed the running-reply spinner and pin icon overlapping `···` on hover in the chat sidebar.
+
+## 3.5.1
+
+- **Ask empty state & passive composer:** redesigned the blank Ask chat screen with a centered Quiet Presence layout (display sans heading, subtle avatar glow, centered composer, and three borderless quick actions below) and replaced the passive agent pill with an inline **Thinking Level** picker, microphone dictation button, and idle send button.
+- **Sidebar & Agents polish:** clicking **Notebook** or **Agents** navigates directly to each screen's main page while hover opens its secondary drawer; fixed the active agent checkmark overlapping `+` on hover, rounded the collapsed rail profile highlight, and put deck counts on the left with concentric activity rings on the right in Library.
+- **Chat switching & notifications:** switching chat tabs or conversations now stays pinned to the bottom as media settles and keeps empty composers passive by default; added a top-right close (`×`) button to all toast notifications.
+
 ## 3.5.0
 
 - **Desktop UI overhaul & Origami Tsuru branding:** refreshed the entire desktop app with the Midnight default palette (`#7db0b3` accent), Origami Tsuru app icon and lowercase `etude` wordmark, redesigned Library activity rings, tabbed Stats readiness dashboard, sliding-lens Market navigation, clean sidebar icon hover animations, and collapsible Notebook breadcrumbs.

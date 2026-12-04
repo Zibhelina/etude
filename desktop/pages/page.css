@@ -1,59 +1,200 @@
 html {
-  background: #0f0f0f;
-  color: #e5e5e5;
-  --muted: #8a8a8a;
-  --button: #262626;
+  background: #070707;
+  --fg: #f5f5f4;
+  --muted: rgba(245, 245, 244, 0.72);
+  --primary: #7db0b3;
+  --primary-fg: #111617;
+  --button-bg: rgba(255, 255, 255, 0.055);
+  --button-bg-hover: rgba(255, 255, 255, 0.1);
+  --button-border: rgba(255, 255, 255, 0.12);
+  --button-border-hover: rgba(255, 255, 255, 0.2);
+  --halo: radial-gradient(circle, rgba(125, 176, 179, 0.14) 0%, rgba(83, 158, 136, 0.06) 44%, transparent 72%);
+  color: var(--fg);
   color-scheme: dark;
 }
+
 html.light {
-  color: #171717;
-  --muted: #6b6b6b;
-  --button: #e8e8e8;
+  --fg: #1b1b1a;
+  --muted: rgba(27, 27, 26, 0.68);
+  --primary: #3d836e;
+  --primary-fg: #ffffff;
+  --button-bg: rgba(27, 27, 26, 0.045);
+  --button-bg-hover: rgba(27, 27, 26, 0.085);
+  --button-border: rgba(27, 27, 26, 0.12);
+  --button-border-hover: rgba(27, 27, 26, 0.2);
+  --halo: radial-gradient(circle, rgba(83, 158, 136, 0.13) 0%, rgba(121, 173, 181, 0.05) 45%, transparent 72%);
+  color: var(--fg);
   color-scheme: light;
 }
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
 body {
   margin: 0;
-  height: 100vh;
+  min-height: 100vh;
   display: flex;
   align-items: center;
   justify-content: center;
-  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  font: 14px/1.5 "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   -webkit-user-select: none;
   user-select: none;
 }
+
 main {
+  width: 100%;
   max-width: 440px;
-  padding: 0 24px;
+  padding: 0 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   text-align: center;
 }
+
 .mark {
-  font: 64px/1 "Times New Roman", serif;
-  color: #f472b6;
+  position: relative;
+  width: 60px;
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
+
+.mark::before {
+  content: "";
+  position: absolute;
+  inset: -30px;
+  background: var(--halo);
+  pointer-events: none;
+}
+
+.mark-svg {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  display: block;
+}
+
+html.light .mark-svg {
+  filter: drop-shadow(0 1px 2px rgba(15, 23, 26, 0.14));
+}
+
+body.is-starting .mark-svg {
+  width: 60px;
+  height: 60px;
+  animation: et-breathe 2.6s ease-in-out infinite;
+}
+
+@keyframes et-breathe {
+  0%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.86;
+  }
+  50% {
+    transform: translateY(-2px);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.is-starting .mark-svg {
+    animation: none;
+  }
+}
+
+#title {
+  margin: 20px 0 0;
+  font-size: 17px;
+  line-height: 1.35;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--fg);
+}
+
 #detail {
+  margin: 8px 0 0;
+  max-width: 376px;
+  font-size: 13.5px;
+  line-height: 1.55;
   color: var(--muted);
-  font-size: 13px;
   -webkit-user-select: text;
   user-select: text;
   overflow-wrap: anywhere;
 }
+
+#detail:empty {
+  display: none;
+}
+
+#starting {
+  margin: 18px 0 0;
+  font-size: 14px;
+  line-height: 1.4;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--muted);
+}
+
 .actions {
   display: flex;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 10px;
   justify-content: center;
-  margin-top: 20px;
+  margin-top: 24px;
 }
+
 button {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  padding: 0 18px;
+  border-radius: 9999px;
   font: inherit;
-  font-size: 13px;
-  color: inherit;
-  background: var(--button);
-  border: 0;
-  border-radius: 8px;
-  padding: 7px 14px;
+  font-size: 13.5px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  color: var(--fg);
+  background: var(--button-bg);
+  border: 1px solid var(--button-border);
   cursor: pointer;
+  transition:
+    transform 200ms cubic-bezier(0.32, 0.72, 0, 1),
+    background-color 160ms ease,
+    border-color 160ms ease,
+    filter 160ms ease;
 }
+
+button:hover {
+  background: var(--button-bg-hover);
+  border-color: var(--button-border-hover);
+}
+
+button:active {
+  transform: scale(0.97);
+}
+
+button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
 button.primary {
-  background: #f472b6;
-  color: #0f0f0f;
+  background: var(--primary);
+  border-color: transparent;
+  color: var(--primary-fg);
+  font-weight: 600;
+}
+
+button.primary:hover {
+  background: var(--primary);
+  border-color: transparent;
+  filter: brightness(1.06);
 }

@@ -94,9 +94,9 @@ const ID = /^[a-z0-9][a-z0-9-]{0,31}$/;
 const AVATAR_FILE = /^files\/[0-9a-f]{64}\.(?:png|jpg|webp|gif|avif)$/;
 const BODY_FILE = /^files\/[0-9a-f]{64}\.(?:png|webp)$/;
 const CLIP_FILE = /^files\/[0-9a-f]{64}\.webm$/;
-const MODEL_REF = /^(?:etude|chatgpt|openrouter|custom):\S.{0,199}$/;
+const MODEL_REF = /^(?:etude|chatgpt|anthropic|openai|gemini|groq|deepseek|xai|openrouter|local|custom):\S.{0,199}$/;
 export const HERMES_PROFILE = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
-/** A chat model ref a model brain can name: etude:…, chatgpt:…, openrouter:…, custom:… */
+/** A chat model ref a model brain can name: etude:…, chatgpt:…, anthropic:…, openai:…, gemini:…, groq:…, deepseek:…, xai:…, openrouter:…, local:…, custom:… */
 export const isModelRef = (s: unknown): s is string => typeof s === "string" && MODEL_REF.test(s);
 
 /** A free id for a new profile, from its name: tutor, tutor-2… */
@@ -196,7 +196,7 @@ function brain(v: unknown, at: string): AgentBrain {
   if (b.kind === "model") {
     const m = b.model === null || b.model === undefined || b.model === "" ? null : String(b.model).trim();
     if (m !== null && m.startsWith("agent:")) return fail(`${at}: an external agent is { kind: "external", agent: "${m.slice(6)}" }, not a model`);
-    if (m !== null && !MODEL_REF.test(m)) return fail(`${at}.model must be chatgpt:<model>, openrouter:<model>, custom:<model> or null for the default`);
+    if (m !== null && !MODEL_REF.test(m)) return fail(`${at}.model must be <provider>:<model> (e.g. anthropic:…, openai:…, gemini:…, openrouter:…, chatgpt:…, local:…, custom:…) or null for the default`);
     const out: AgentBrain = { kind: "model", model: m };
     if (b.effort !== undefined && b.effort !== null) {
       if (!BRAIN_EFFORTS.includes(b.effort as BrainEffort)) return fail(`${at}.effort must be one of ${BRAIN_EFFORTS.join(", ")}`);

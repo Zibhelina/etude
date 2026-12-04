@@ -2,8 +2,18 @@
 // folded work rows, tool groups/rows, navigation rows, confirmation/permission cards,
 // background tasks bar, empty state, attachment chips, and the model picker.
 import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Ban, Check, ChevronDown, ChevronRight, Circle, CircleDot, CornerDownRight, FileText, ImageIcon, ListChecks, Loader2, Package, RotateCcw, X } from "lucide-react";
+import { Ban, Check, ChevronDown, ChevronRight, Circle, CircleDot, Copy, CornerDownRight, FileText, ImageIcon, Layers, ListChecks, Loader2, Package, RotateCcw, Sparkles, Volume2, VolumeX, X } from "lucide-react";
+import { toast } from "sonner";
 import { PickerSearch, SmoothFold, ThoughtRow } from "@/components/agent-controls";
+import { ReadAloudDialog } from "@/components/voice-dictation-dialog";
+import {
+  DEVICE_TTS_ID,
+  getSavedTtsModel,
+  getSavedTtsVoice,
+  saveTtsModel,
+  saveTtsVoice,
+  synthesizeSpeech,
+} from "@/lib/voice-dictation";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useI18n } from "@/lib/i18n";
@@ -19,8 +29,8 @@ import { THEME_EVENT } from "@/lib/theme";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { useFunMode } from "@/lib/fun";
-import { mediaUrl, type ProfileView } from "@/lib/agent-profiles";
-import { AgentAvatar } from "@/components/agent-avatar";
+import { mediaUrl, useAgentProfiles, type ProfileView } from "@/lib/agent-profiles";
+import { AgentAvatar, AgentCoin } from "@/components/agent-avatar";
 import { ChatGptReauthNotice, isChatGptReauthError } from "@/components/settings-chatgpt";
 import {
   blocks,
@@ -227,12 +237,15 @@ export const BackgroundTasksBar = memo(function BackgroundTasksBar({ tasks }: { 
   );
 });
 
-type Idea = { label: string; say?: string; file?: boolean; hot?: boolean };
+type Idea = { label: string; say?: string; file?: boolean; hot?: boolean; kind: "plan" | "quiz" | "file" | "organize" | "type" };
+
+export type AgentToday = { due: number; decks: number; top: string | null };
 
 /** What's due today across the study decks (top level, Watch decks left out), and the deck carrying most of it. */
-function useToday() {
-  const [t, setT] = useState<{ due: number; decks: number; top: string | null } | null>(null);
+export function useAgentToday(enabled = true) {
+  const [t, setT] = useState<AgentToday | null>(null);
   useEffect(() => {
+    if (!enabled) return;
     let live = true;
     api
       .decks()
@@ -249,82 +262,129 @@ function useToday() {
     return () => {
       live = false;
     };
-  }, []);
+  }, [enabled]);
   return t;
+}
+
+function buildEmptyIdeas(today: AgentToday | null, t: ReturnType<typeof useI18n>["t"]): Idea[] {
+  const due = today?.due ?? 0;
+  return [
+    ...(due ? [{ label: t("agent.empty.idea.planDue", { count: due }), say: t("agent.empty.idea.planDuePrompt"), hot: true, kind: "plan" as const }] : []),
+    ...(today?.top ? [{ label: t("agent.empty.idea.quizMe", { deck: today.top }), say: t("agent.empty.idea.quizMePrompt", { deck: today.top }), kind: "quiz" as const }] : []),
+    { label: t("agent.empty.idea.makeDeckFromFile"), file: true, kind: "file" as const },
+    { label: t("agent.empty.idea.organizeDecks"), kind: "organize" as const },
+    { label: t("agent.empty.idea.makeCardType"), say: t("agent.empty.idea.makeCardTypePrompt"), kind: "type" as const },
+  ].slice(0, 3);
 }
 
 /**
  * Before the first message. An agent with a banner shows just that, in the middle, its edges fading into the page.
- * Otherwise, bottom-anchored above the composer: who you're talking to, a question, today's line and up to
- * three things to ask, as plain lines.
+ * Otherwise, Quiet Presence: centered orb + avatar and display sans title above the composer, with up to three
+ * quiet borderless action links below via EmptyStateLinks.
  */
-export const EmptyState = memo(function EmptyState({ onPick, onFile }: { onPick(t: string): void; onFile(): void }) {
-  const { t, fmtNumber } = useI18n();
+export const EmptyState = memo(function EmptyState({
+  today: todayProp,
+  onPickProfile,
+  flipping = false,
+  onFlipChange,
+}: {
+  onPick?(t: string): void;
+  onFile?(): void;
+  today?: AgentToday | null;
+  onPickProfile?(id: string): void;
+  flipping?: boolean;
+  onFlipChange?(flipping: boolean): void;
+}) {
+  const { t } = useI18n();
   const profile = useContext(ProfileContext);
-  const today = useToday();
-  if (profile?.banner && profile.available)
+  const { profiles } = useAgentProfiles();
+  const fetched = useAgentToday(todayProp === undefined);
+  const today = todayProp !== undefined ? todayProp : fetched;
+  const nextAfterBanner = useMemo(() => {
+    if (!profile || !onPickProfile) return null;
+    const avail = profiles.filter((p) => p.available);
+    if (avail.length <= 1) return null;
+    const idx = avail.findIndex((p) => p.id === profile.id);
+    const next = avail[(idx + 1) % avail.length];
+    return next && next.id !== profile.id ? next : null;
+  }, [profiles, profile, onPickProfile]);
+  if (profile?.banner && profile.available && !flipping)
     return (
-      <div className="agent-rise my-auto w-full py-3" data-agent-empty>
-        <EtudeImg src={mediaUrl(profile.banner)} alt={profile.name} draggable={false} data-agent-banner={profile.id} className="agent-banner" />
+      <div className="my-auto w-full py-3" data-agent-empty>
+        {nextAfterBanner && onPickProfile ? (
+          <button
+            type="button"
+            onClick={() => onPickProfile(nextAfterBanner.id)}
+            aria-label={t("agent.switcher.changeAria", { name: profile.name })}
+            title={nextAfterBanner.name}
+            className="block w-full cursor-pointer rounded-xl outline-ring focus-visible:outline-2"
+          >
+            <EtudeImg src={mediaUrl(profile.banner)} alt={profile.name} draggable={false} data-agent-banner={profile.id} className="agent-banner" />
+          </button>
+        ) : (
+          <EtudeImg src={mediaUrl(profile.banner)} alt={profile.name} draggable={false} data-agent-banner={profile.id} className="agent-banner" />
+        )}
       </div>
     );
   const due = today?.due ?? 0;
-  const n = fmtNumber(due);
-  const dueLine = (() => {
-    const cardsText = t("agent.empty.cardsCount", { count: due, n });
-    const tpl = today?.top
-      ? t("agent.empty.dueWaitingFrom", { count: due, cards: "\0", deck: today.top })
-      : t("agent.empty.dueWaiting", { count: due, cards: "\0" });
-    const idx = tpl.indexOf("\0");
-    if (idx < 0) return tpl;
-    return (
-      <>
-        {tpl.slice(0, idx)}
-        <b className="font-semibold text-foreground">{cardsText}</b>
-        {tpl.slice(idx + 1)}
-      </>
-    );
-  })();
-  const line =
-    profile && !profile.available ? (
-      <>{t("agent.profileUnavailable", { note: agentProfileNote(profile.note, t) })}</>
-    ) : !today ? null : !today.decks ? (
-      <>{t("agent.empty.noDecks")}</>
-    ) : due ? (
-      dueLine
-    ) : (
-      <>{t("agent.empty.allDone")}</>
-    );
-  const ideas: Idea[] = [
-    ...(due ? [{ label: t("agent.empty.idea.planDue", { count: due }), say: t("agent.empty.idea.planDuePrompt"), hot: true }] : []),
-    ...(today?.top ? [{ label: t("agent.empty.idea.quizMe", { deck: today.top }), say: t("agent.empty.idea.quizMePrompt", { deck: today.top }) }] : []),
-    { label: t("agent.empty.idea.makeDeckFromFile"), file: true },
-    { label: t("agent.empty.idea.organizeDecks") },
-    { label: t("agent.empty.idea.makeCardType"), say: t("agent.empty.idea.makeCardTypePrompt") },
-  ].slice(0, 3);
+  const unavailable = Boolean(profile && !profile.available);
   return (
-    <div className="agent-rise mt-auto flex flex-col items-start pb-4" data-agent-empty>
-      {profile ? <AgentAvatar profile={profile} size={42} /> : <Logo tile className="size-11 rounded-[13px]" />}
-      <p className="agent-empty-title mt-3.5 text-[23px] leading-tight">{today && !due && today.decks ? t("agent.empty.titleMake") : t("agent.empty.titlePractice")}</p>
-      {line && <p className="mt-1.5 text-[14px] leading-snug text-muted-foreground" data-agent-bubble>{line}</p>}
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        {ideas.map(({ label, say, file, hot }) => (
+    <div className="mt-auto flex flex-col items-center pb-6 text-center">
+      <div className="agent-empty-orb">
+        {profile ? (
+          <AgentCoin
+            profile={profile}
+            onPick={onPickProfile}
+            onFlipChange={onFlipChange}
+            size={72}
+            avatarClassName="ring-2 ring-primary/90 ring-offset-[3px] ring-offset-background"
+          />
+        ) : (
+          <Logo tile className="size-16 rounded-[18px] ring-2 ring-primary/85 ring-offset-[3px] ring-offset-background" />
+        )}
+      </div>
+      <p className="agent-empty-title mt-4 text-[25px] leading-[1.15] text-foreground phone:text-[22px]">
+        {today && !due && today.decks ? t("agent.empty.titleMake") : t("agent.empty.titlePractice")}
+      </p>
+      {unavailable && (
+        <p className="mt-2 max-w-[46ch] text-[13.5px] leading-relaxed text-foreground/75" data-agent-bubble>
+          {t("agent.profileUnavailable", { note: agentProfileNote(profile!.note, t) })}
+        </p>
+      )}
+    </div>
+  );
+});
+
+const IDEA_ICON = {
+  plan: ListChecks,
+  quiz: ListChecks,
+  file: FileText,
+  organize: Layers,
+  type: Sparkles,
+} as const;
+
+/** Quiet borderless links tucked directly below the centered empty-state composer. */
+export const EmptyStateLinks = memo(function EmptyStateLinks({ onPick, onFile, today }: { onPick(t: string): void; onFile(): void; today: AgentToday | null }) {
+  const { t } = useI18n();
+  const ideas = buildEmptyIdeas(today, t);
+  if (!ideas.length) return null;
+  return (
+    <div className="mx-auto flex w-full max-w-[608px] flex-wrap items-center justify-center gap-x-5 gap-y-1.5 px-4 pt-3 pb-4 phone:gap-x-3.5 phone:px-3.5">
+      {ideas.map(({ label, say, file, kind }) => {
+        const Icon = IDEA_ICON[kind];
+        return (
           <button
             key={label}
             type="button"
             data-suggestion
             onClick={() => (file ? onFile() : onPick(say ?? label))}
-            className={cn(
-              "max-w-full truncate rounded-full border px-3.5 py-2 text-left text-[13.5px] font-medium transition-[background-color,color,border-color,transform] outline-ring active:scale-[0.97] focus-visible:outline-2 pointer-coarse:py-2.5",
-              hot
-                ? "border-primary/30 bg-primary/12 text-primary hover:bg-primary/18"
-                : "border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] text-foreground/85 hover:bg-[var(--et-tile-elevated)] hover:text-foreground",
-            )}
+            className="inline-flex max-w-full items-center gap-1.5 rounded-md px-1.5 py-1 text-[13px] font-medium text-foreground/75 transition-colors outline-ring hover:text-primary focus-visible:outline-2 pointer-coarse:py-2"
           >
-            {label}
+            <Icon className="size-3.5 shrink-0 opacity-85" strokeWidth={1.85} aria-hidden />
+            <span className="truncate">{label}</span>
           </button>
-        ))}
-      </div>
+        );
+      })}
     </div>
   );
 });
@@ -376,12 +436,46 @@ export const AttachmentChip = memo(function AttachmentChip({ a, conv, onRemove }
   );
 });
 
+const launchedOnce = new Set<string>();
+const TTS_CHANGED_EVENT = "etude:tts-changed";
+let stopActiveSpeech: (() => void) | null = null;
+
+function useOneShotLaunch(enabled: boolean, key: string): [boolean, () => void] {
+  const [anim, setAnim] = useState(() => enabled && !launchedOnce.has(key));
+  useEffect(() => {
+    if (!anim) return;
+    const t = window.setTimeout(() => {
+      launchedOnce.add(key);
+      setAnim(false);
+    }, 480);
+    return () => window.clearTimeout(t);
+  }, [anim, key]);
+  const done = useCallback(() => {
+    launchedOnce.add(key);
+    setAnim(false);
+  }, [key]);
+  return [anim, done];
+}
+
+function assistantPlainText(c: AssistantContent): string {
+  return c.items
+    .filter((i) => i.type === "text")
+    .map((i) => i.text)
+    .join("\n\n")
+    .trim();
+}
+
 function UserMessageView({ m, conv, launch }: { m: Message; conv: string; launch?: boolean }) {
   const bubble = useContext(BubbleContext);
   const you = useContext(YouContext) || bubble;
   const c = m.content as UserContent;
+  const [anim, finishAnim] = useOneShotLaunch(!!launch, `u:${m.id}`);
   return (
-    <div className={cn(launch ? "agent-user-launch" : "agent-rise", "flex flex-col items-end gap-1.5")} data-agent-user>
+    <div
+      className={cn(anim && "agent-user-launch", "flex flex-col items-end gap-1.5")}
+      onAnimationEnd={anim ? finishAnim : undefined}
+      data-agent-user
+    >
       {c.attachments?.length > 0 && (
         <div className="flex flex-wrap justify-end gap-1.5">
           {c.attachments.map((a) => (
@@ -394,6 +488,238 @@ function UserMessageView({ m, conv, launch }: { m: Message; conv: string; launch
   );
 }
 
+function SteerBubble({ b, conv, live, you }: { b: Extract<Block, { kind: "steer" }>; conv: string; live: boolean; you: boolean }) {
+  const [anim, finishAnim] = useOneShotLaunch(live, `s:${b.key}`);
+  return (
+    <div
+      className={cn(anim && "agent-user-launch", "flex max-w-full flex-col items-end gap-1.5 self-end")}
+      onAnimationEnd={anim ? finishAnim : undefined}
+    >
+      {b.attachments?.length ? (
+        <div data-agent-steer-files className="flex flex-wrap justify-end gap-1.5">
+          {b.attachments.map((a) => (
+            <AttachmentChip key={a.id} a={a} conv={conv || undefined} />
+          ))}
+        </div>
+      ) : null}
+      {b.text && (
+        <div data-agent-steer className={cn("max-w-[85%] rounded-[20px] px-3.5 py-2 text-sm leading-normal whitespace-pre-wrap [overflow-wrap:anywhere]", you ? "mchat-you rounded-[20px] px-[14px] py-[9px] text-[14.5px] leading-[1.42]" : "bg-[var(--et-user-bg)] text-[var(--et-user-ink)]")}>
+          {b.text}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ReplyActionsRow({
+  m,
+  c,
+  plain,
+  bubble,
+  last,
+  undo,
+  undoLabel,
+  onUndo,
+}: {
+  m: Message;
+  c: AssistantContent;
+  plain: string;
+  bubble: boolean;
+  last?: boolean;
+  undo: boolean;
+  undoLabel: string;
+  onUndo?(m: Message): void;
+}) {
+  const { t } = useI18n();
+  const [copied, setCopied] = useState(false);
+  const [speakState, setSpeakState] = useState<"idle" | "loading" | "playing">("idle");
+  const [ttsModel, setTtsModel] = useState<string | null>(() => getSavedTtsModel());
+  const [ttsVoice, setTtsVoice] = useState<string | null>(() => getSavedTtsVoice());
+  const [ttsOpen, setTtsOpen] = useState(false);
+  const [speakOnSave, setSpeakOnSave] = useState(false);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioUrlRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const sync = () => {
+      setTtsModel(getSavedTtsModel());
+      setTtsVoice(getSavedTtsVoice());
+    };
+    window.addEventListener(TTS_CHANGED_EVENT, sync);
+    return () => window.removeEventListener(TTS_CHANGED_EVENT, sync);
+  }, []);
+
+  const stopAudio = useCallback(() => {
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.src = "";
+      audioRef.current = null;
+    }
+    if (audioUrlRef.current) {
+      URL.revokeObjectURL(audioUrlRef.current);
+      audioUrlRef.current = null;
+    }
+    if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
+    setSpeakState("idle");
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (stopActiveSpeech === stopAudio) stopActiveSpeech = null;
+      stopAudio();
+    };
+  }, [stopAudio]);
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(plain);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1600);
+    } catch {
+      toast.error("Couldn't copy response");
+    }
+  };
+
+  const speakWith = useCallback(
+    async (model: string, voice: string | null) => {
+      if (stopActiveSpeech && stopActiveSpeech !== stopAudio) stopActiveSpeech();
+      stopAudio();
+      stopActiveSpeech = stopAudio;
+      if (model === DEVICE_TTS_ID) {
+        if (typeof speechSynthesis === "undefined") {
+          toast("Device speech isn't available here");
+          return;
+        }
+        const u = new SpeechSynthesisUtterance(plain);
+        u.onend = () => setSpeakState("idle");
+        u.onerror = () => setSpeakState("idle");
+        setSpeakState("playing");
+        speechSynthesis.speak(u);
+        return;
+      }
+      setSpeakState("loading");
+      try {
+        const blob = await synthesizeSpeech({ text: plain, model, voice });
+        const url = URL.createObjectURL(blob);
+        audioUrlRef.current = url;
+        const audio = new Audio(url);
+        audioRef.current = audio;
+        audio.onended = () => stopAudio();
+        audio.onerror = () => {
+          stopAudio();
+          toast.error("Couldn't play audio");
+        };
+        setSpeakState("playing");
+        await audio.play();
+      } catch (e) {
+        stopAudio();
+        const err = e as Error & { needsKey?: boolean };
+        if (err.needsKey) {
+          toast.error("Add your OpenRouter API key for AI voices");
+          setSpeakOnSave(true);
+          setTtsOpen(true);
+        } else {
+          toast.error("Read aloud failed", { description: err.message });
+        }
+      }
+    },
+    [plain, stopAudio],
+  );
+
+  const toggleSpeak = () => {
+    if (speakState !== "idle") {
+      stopAudio();
+      return;
+    }
+    const model = getSavedTtsModel();
+    const voice = getSavedTtsVoice();
+    if (!model) {
+      setSpeakOnSave(true);
+      setTtsOpen(true);
+      return;
+    }
+    void speakWith(model, voice);
+  };
+
+  const keepVisible = last || speakState !== "idle" || copied;
+
+  return (
+    <>
+      <div
+        className={cn(
+          "-ml-1.5 flex min-h-7 min-w-0 flex-wrap items-center gap-0.5 text-xs text-muted-foreground transition-opacity",
+          bubble && "mchat-b ml-0 w-fit max-w-[88%] self-start px-1 py-0.5",
+          !keepVisible && "opacity-0 group-focus-within/reply:opacity-100 group-hover/reply:opacity-100 pointer-coarse:opacity-100",
+        )}
+      >
+        {plain && (
+          <button
+            type="button"
+            onClick={() => void handleCopy()}
+            title={copied ? "Copied" : "Copy response"}
+            aria-label={copied ? "Copied" : "Copy response"}
+            data-agent-copy
+            className="grid size-7 shrink-0 place-items-center rounded-md transition-colors outline-ring hover:bg-accent/70 hover:text-foreground focus-visible:outline-2"
+          >
+            {copied ? <Check className="size-3.5 text-primary" strokeWidth={2.2} /> : <Copy className="size-3.5" strokeWidth={1.85} />}
+          </button>
+        )}
+        {plain && (
+          <button
+            type="button"
+            onClick={toggleSpeak}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              setSpeakOnSave(false);
+              setTtsOpen(true);
+            }}
+            title={speakState !== "idle" ? "Stop reading aloud" : "Read aloud (right-click for voice settings)"}
+            aria-label={speakState !== "idle" ? "Stop reading aloud" : "Read aloud"}
+            data-agent-speak
+            className={cn(
+              "grid size-7 shrink-0 place-items-center rounded-md transition-colors outline-ring hover:bg-accent/70 hover:text-foreground focus-visible:outline-2",
+              speakState !== "idle" && "text-primary hover:text-primary",
+            )}
+          >
+            {speakState === "loading" ? (
+              <Loader2 className="size-3.5 animate-spin" strokeWidth={2} />
+            ) : speakState === "playing" ? (
+              <VolumeX className="size-[15px]" strokeWidth={1.9} />
+            ) : (
+              <Volume2 className="size-[15px]" strokeWidth={1.85} />
+            )}
+          </button>
+        )}
+        {undo ? (
+          <button type="button" onClick={() => onUndo?.(m)} title={undoLabel} className="ml-0.5 flex h-7 max-w-full min-w-0 items-center gap-1.5 rounded-md px-1.5 transition-colors outline-ring hover:bg-accent/70 hover:text-foreground focus-visible:outline-2">
+            <RotateCcw className="size-3 shrink-0" />
+            <span className="truncate">{undoLabel}</span>
+          </button>
+        ) : c.changed && m.undone ? (
+          <span className="px-1.5">{c.changes?.length ? t("agent.undo.undoneWithList", { list: c.changes.join(", ") }) : t("agent.undo.undone")}</span>
+        ) : null}
+      </div>
+      {ttsOpen && (
+        <ReadAloudDialog
+          open={ttsOpen}
+          selectedModel={ttsModel}
+          selectedVoice={ttsVoice}
+          speakOnPick={speakOnSave}
+          onSave={(model, voice) => {
+            saveTtsModel(model);
+            saveTtsVoice(voice);
+            setTtsModel(model);
+            setTtsVoice(voice);
+            window.dispatchEvent(new Event(TTS_CHANGED_EVENT));
+            if (speakOnSave) void speakWith(model, voice);
+          }}
+          onClose={() => setTtsOpen(false)}
+        />
+      )}
+    </>
+  );
+}
+
 function AssistantMessageView({ m, conv, last, onUndo }: { m: Message; conv: string; last?: boolean; onUndo?(m: Message): void }) {
   const { t } = useI18n();
   const bubble = useContext(BubbleContext);
@@ -401,31 +727,17 @@ function AssistantMessageView({ m, conv, last, onUndo }: { m: Message; conv: str
   const host = useContext(RichContext);
   const mine = useMemo(() => ({ ...host, conv, message: m.id }), [host, conv, m.id]);
   const cites = useMemo(() => citations(c.items.flatMap((i) => (i.type === "text" ? [i.text] : []))), [c.items]);
+  const plain = useMemo(() => assistantPlainText(c), [c]);
   const undoLabel = c.changes?.length ? t("agent.undo.summary", { summary: undoSummary(c.changes) }) : t("agent.undo.theseChanges");
-  const undo = c.changed && !m.undone && m.canUndo;
+  const undo = Boolean(c.changed && !m.undone && m.canUndo);
+  const showActions = Boolean(plain || undo || (c.changed && m.undone));
   return (
     <RichContext.Provider value={mine}>
-    <div className={cn("group/reply agent-rise flex flex-col", bubble ? "gap-2.5" : "gap-1.5")} data-agent-reply>
+    <div className={cn("group/reply flex flex-col", bubble ? "gap-2.5" : "gap-1.5")} data-agent-reply>
       <Said
-        below={(undo || (c.changed && m.undone)) && (
-        <div
-          className={cn(
-            "-ml-1.5 flex min-h-6 min-w-0 flex-wrap items-center gap-x-1 text-xs text-muted-foreground transition-opacity",
-            bubble && "mchat-b ml-0 w-fit max-w-[88%] self-start px-1 py-0.5",
-            // Hover-only on desktop, except the last reply's undo stays visible; always shown on touch.
-            !last && "opacity-0 group-focus-within/reply:opacity-100 group-hover/reply:opacity-100 pointer-coarse:opacity-100",
-          )}
-        >
-          {undo ? (
-            <button type="button" onClick={() => onUndo?.(m)} title={undoLabel} className="flex h-6 max-w-full min-w-0 items-center gap-1.5 rounded-md px-1.5 transition-colors outline-ring hover:bg-accent/70 hover:text-foreground focus-visible:outline-2">
-              <RotateCcw className="size-3 shrink-0" />
-              <span className="truncate">{undoLabel}</span>
-            </button>
-          ) : c.changed && m.undone ? (
-            <span className="px-1.5">{c.changes?.length ? t("agent.undo.undoneWithList", { list: c.changes.join(", ") }) : t("agent.undo.undone")}</span>
-          ) : null}
-        </div>
-      )}
+        below={showActions && (
+          <ReplyActionsRow m={m} c={c} plain={plain} bubble={bubble} last={last} undo={undo} undoLabel={undoLabel} onUndo={onUndo} />
+        )}
       >
         <Items items={c.items} />
         <SourceList items={cites} />
@@ -455,7 +767,7 @@ export const LiveView = memo(function LiveView({ live, onAnswer }: { live: Live;
   const running = live.items.some((i) => i.type === "tool" && i.status === "running" && !i.lookup);
   const lastIsText = live.items[live.items.length - 1]?.type === "text";
   return (
-    <div className={cn("agent-rise flex flex-col", bubble ? "gap-2.5" : "gap-1.5")}>
+    <div className={cn("flex flex-col", bubble ? "gap-2.5" : "gap-1.5")}>
       <Said>
         <Items items={live.items} onAnswer={onAnswer} live />
       {live.error &&
@@ -533,20 +845,7 @@ export const Items = memo(function Items({ items, onAnswer, live = false }: { it
           )
         ) : b.kind === "steer" ? (
           // What the user sent mid-reply, where it landed: their own balloon, on their side.
-          <div key={b.key} className={cn(live && "agent-user-launch", "flex max-w-full flex-col items-end gap-1.5 self-end")}>
-            {b.attachments?.length ? (
-              <div data-agent-steer-files className="flex flex-wrap justify-end gap-1.5">
-                {b.attachments.map((a) => (
-                  <AttachmentChip key={a.id} a={a} conv={rich.conv || undefined} />
-                ))}
-              </div>
-            ) : null}
-            {b.text && (
-              <div data-agent-steer className={cn("max-w-[85%] rounded-[20px] px-3.5 py-2 text-sm leading-normal whitespace-pre-wrap [overflow-wrap:anywhere]", you ? "mchat-you rounded-[20px] px-[14px] py-[9px] text-[14.5px] leading-[1.42]" : "bg-[var(--et-user-bg)] text-[var(--et-user-ink)]")}>
-                {b.text}
-              </div>
-            )}
-          </div>
+          <SteerBubble key={b.key} b={b} conv={rich.conv} live={live} you={you} />
         ) : b.kind === "ui" ? (
           bubble ? (
             <div key={b.key} data-mbub className="mchat-b max-w-[88%] self-start px-3 py-1">
@@ -898,7 +1197,7 @@ export function ConfirmCard({ item, onAnswer }: { item: ToolItem; onAnswer(item:
   const affected = previewList(item.preview);
   const bubble = useContext(BubbleContext);
   return (
-    <div className={cn("agent-rise p-4", !bubble && "rounded-[20px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)]")} role="alertdialog" aria-label={t("agent.confirm.ariaLabel")} aria-describedby={`cf-${item.id}`}>
+    <div className={cn("p-4", !bubble && "rounded-[20px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)]")} role="alertdialog" aria-label={t("agent.confirm.ariaLabel")} aria-describedby={`cf-${item.id}`}>
       <p id={`cf-${item.id}`} className="text-sm leading-snug text-pretty text-foreground">
         {emphasize(summary.replace(/(\d) /g, "$1\u00a0").replace(/, (\d)/g, ",\u00a0$1"), item.target)}
       </p>
@@ -947,7 +1246,7 @@ export function PermissionCard({ item, onAnswer }: { item: ToolItem; onAnswer(it
   const options = item.options ?? [];
   const pick = (o: { id: string; kind: string }) => (setSent(true), onAnswer(item, o.kind.startsWith("allow"), o.id));
   return (
-    <div className={cn("agent-rise p-4", !bubble && "rounded-[20px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)]")} role="alertdialog" aria-label={t("agent.permission.cardAria")} aria-describedby={`pm-${item.id}`} data-agent-permission>
+    <div className={cn("p-4", !bubble && "rounded-[20px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)]")} role="alertdialog" aria-label={t("agent.permission.cardAria")} aria-describedby={`pm-${item.id}`} data-agent-permission>
       <p id={`pm-${item.id}`} className="text-sm leading-snug text-pretty text-foreground">
         {emphasize(item.summary ?? t("agent.permission.runFallback", { label: item.label }), item.target)}
       </p>
@@ -989,7 +1288,7 @@ export const ModelPicker = memo(function ModelPicker({ models, value, onPick, si
           <ChevronDown className="size-3.5 shrink-0 opacity-80 transition-opacity group-hover/model:opacity-100 group-focus-visible/model:opacity-100 group-data-[state=open]/model:opacity-100 pointer-coarse:opacity-100" />
         </button>
       </PopoverTrigger>
-      <PopoverContent align={side === "top" ? "end" : "start"} side={side} sideOffset={8} className="w-[min(20rem,calc(100vw-1.5rem))] overflow-hidden rounded-[18px] p-0">
+      <PopoverContent align={side === "top" ? "end" : "start"} side={side} sideOffset={8} className="et-liquid-morph-popover w-[min(20rem,calc(100vw-1.5rem))] overflow-hidden rounded-[18px] p-0">
         <Command filter={(v, s) => (v.toLowerCase().includes(s.toLowerCase()) ? 1 : 0)}>
           <PickerSearch placeholder={t("agent.model.searchPlaceholder")} onReload={onReload} />
           <CommandList className="max-h-72">

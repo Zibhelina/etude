@@ -220,11 +220,12 @@ type PaneCtx = {
 };
 
 /** One open page and its own top bar, editor and saving. With one pane it scrolls with the window, as before. */
-function NotePane({ pane, noteId, ctx, focused, zoom, strip, plus }: {
+function NotePane({ pane, noteId, ctx, focused, activePane, zoom, strip, plus }: {
   pane: string;
   noteId: string | null;
   ctx: PaneCtx;
   focused: boolean;
+  activePane: boolean;
   zoom: number;
   strip: React.ReactNode;
   plus: React.ReactNode;
@@ -563,7 +564,7 @@ function NotePane({ pane, noteId, ctx, focused, zoom, strip, plus }: {
             </button>
           )}
           {isScreenTab(noteId) ? (
-            <ScreenPane id={noteId} strip={strip} plus={plus} />
+            <ScreenPane id={noteId} focused={activePane} strip={strip} plus={plus} />
           ) : isChatTab(noteId) ? (
             <ChatPage key={noteId} id={noteId} strip={strip} plus={plus} onFocus={() => ctx.focus(pane)} />
           ) : isWebTab(noteId) ? (
@@ -2954,7 +2955,7 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
                 className={cn("note-pane-box", g && g.x > 0.001 && "has-left", g && g.y > 0.001 && "has-top")}
                 style={g ? { left: `${g.x * 100}%`, top: `${g.y * 100}%`, width: `${g.w * 100}%`, height: `${g.h * 100}%` } : undefined}
               >
-                <NotePane pane={p.id} noteId={p.active} ctx={ctx} focused={multi && layout.focus === p.id} zoom={paneZoom(p)} strip={strip} plus={plus} />
+                <NotePane pane={p.id} noteId={p.active} ctx={ctx} focused={multi && layout.focus === p.id} activePane={layout.focus === p.id} zoom={paneZoom(p)} strip={strip} plus={plus} />
               </div>
             );
           })}

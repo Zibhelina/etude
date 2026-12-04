@@ -3,7 +3,7 @@
 // encryption, and Sync now / Manage / Sign out.
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { Check, CircleAlert, Copy, ExternalLink, Loader2, LogOut, RefreshCw } from "lucide-react";
+import { Check, CircleAlert, Copy, ExternalLink, Loader2, Lock, LogOut, RefreshCw, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
@@ -173,9 +173,13 @@ export function SyncSection() {
       void load(true);
       account.status().then((a) => {
         setAcct(a);
+        setAcctLoaded(true);
         // Not set up yet and not edited by hand: follow the account's server.
         setServer((cur) => (cur === DEFAULT_SERVER || cur === suggested.current ? (suggested.current = a.server) : cur));
-      }).catch(() => setAcct(null));
+      }).catch(() => {
+        setAcct(null);
+        setAcctLoaded(true);
+      });
     };
     window.addEventListener(ACCOUNT_EVENT, h);
     return () => window.removeEventListener(ACCOUNT_EVENT, h);
@@ -483,6 +487,8 @@ export function SyncSection() {
       setUseRecovery(false);
       setWithPassword(false);
       setProtecting(false);
+      setOtherEmail(false);
+      setAdvanced(false);
       setRecoveryKey(null);
       setRecoveryConfirmed(false);
       setCopied(false);
@@ -538,8 +544,15 @@ export function SyncSection() {
   // While signing in again to add or remove the password, the setup steps don't apply.
   const changing = reauth === "protect" || reauth === "unprotect" || reauth === "password";
   const syncing = !!status && (status.busy || busy === "now");
-  // Not signed in anywhere, on Etude's own server: one sign-in, the account's (below), instead of a second email form here.
-  const viaAccountSignin = stage === "setup" && !reauth && !otherEmail && !folder.trim() && acctLoaded && !acct?.signedIn && (acct?.server ?? DEFAULT_SERVER) === DEFAULT_SERVER;
+  const acctSignedIn = !!acct?.signedIn && !!acct.me;
+  const acctServer = (acct?.server ?? DEFAULT_SERVER).replace(/\/+$/, "");
+  const syncServer = (status?.server ?? "").replace(/\/+$/, "");
+  const sameServer = !status?.configured || (status.kind === "cloud" && syncServer === acctServer);
+  const usesAccountSignin = (stage === "setup" || (stage === "signin" && sameServer)) && !reauth && !otherEmail && !folder.trim();
+  const waitingForAccountOnEmail = usesAccountSignin && !acctLoaded;
+  // Not signed in to the Etude account: one sign-in, the account's (above), instead of a second email form here.
+  const viaAccountSignin = usesAccountSignin && acctLoaded && !!acct && !acctSignedIn;
+  const viaSignedInAccount = stage === "setup" && !reauth && !otherEmail && !folder.trim() && acctSignedIn && !!(acct?.me?.email ?? acct?.email);
   // One notice: this form's own error first, then the last sync run's. None while a new run is going.
   // A run that failed for want of a plan says so until the next run; once the plan is active that's stale.
   const lastRunError = status?.error && acct?.me?.sync.active && /needs an active subscription/i.test(status.error) ? null : (status?.error ?? null);
@@ -594,11 +607,13 @@ export function SyncSection() {
       id="sync"
       title={t("sync.title")}
       description={
-        endToEnd
-          ? t("sync.description.endToEnd")
-          : status?.mode === "server"
-            ? t("sync.description.serverKey")
-            : t("sync.description.default")
+        flow === "ready"
+          ? undefined
+          : endToEnd
+            ? t("sync.description.endToEnd")
+            : status?.mode === "server"
+              ? t("sync.description.serverKey")
+              : t("sync.description.default")
       }
     >
       {loading && !status && !loadError && (
@@ -623,46 +638,46 @@ export function SyncSection() {
 
       {status && flow !== "ready" && flow !== "recovery" && (
         <Block>
-          {!changing && <StepBar steps={steps} current={flow === "loading" ? "plan" : flow} passwordLabel={serverVault || (newVault && status.passwordOptional) ? t("sync.step.start") : t("sync.step.password")} />}
+          {!changing && !viaAccountSignin && !waitingForAccountOnEmail && <StepBar steps={steps} current={flow === "loading" ? "plan" : flow} passwordLabel={serverVault || (newVault && status.passwordOptional) ? t("sync.step.start") : t("sync.step.password")} />}
+
+          {waitingForAccountOnEmail && (
+            <div className="flex flex-col gap-3">
+              <Skeleton className="h-4 w-44" />
+              <Skeleton className="h-9 w-56" />
+            </div>
+          )}
 
           {viaAccountSignin && (
             <div className="flex flex-col gap-4" data-sync-step="account-signin">
               <StepTitle title={t("sync.setup.title")} lead={t("sync.setup.signInAccountLead")} />
               <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  className="phone:h-10 h-8"
-                  onClick={() => {
-                    const input = document.querySelector<HTMLInputElement>("[data-account-signin] input[type=email]");
-                    input?.scrollIntoView({ block: "center", behavior: "smooth" });
-                    input?.focus({ preventScroll: true });
-                  }}
-                  data-sync-go-signin
-                >
-                  {t("sync.setup.signInAccount")}
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="phone:h-10 h-8"
-                  onClick={() => {
-                    setOtherEmail(true);
-                    setAdvanced(true);
-                  }}
-                >
-                  {!isLocal() && !isNativeApp() ? t("sync.setup.ownServerOrFolder") : t("sync.setup.ownServer")}
-                </Button>
+                {status.configured ? (
+                  <Button type="button" variant="outline" size="sm" className="phone:h-10 h-8" disabled={!!busy} onClick={() => void signOut()}>
+                    {t("sync.setup.changeServer")}
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="phone:h-10 h-8"
+                    onClick={() => {
+                      setOtherEmail(true);
+                      setAdvanced(true);
+                    }}
+                  >
+                    {!isLocal() && !isNativeApp() ? t("sync.setup.ownServerOrFolder") : t("sync.setup.ownServer")}
+                  </Button>
+                )}
               </div>
             </div>
           )}
 
-          {flow === "email" && stage === "setup" && !reauth && !otherEmail && !folder.trim() && acct?.signedIn && acct.email && (
+          {viaSignedInAccount && (
             <div className="flex flex-col gap-4" data-sync-step="account">
               <StepTitle
                 title={t("sync.setup.title")}
-                lead={withInline(t("sync.setup.signedInAccountLead", { email: "\u0000" }), "\u0000", <span className="text-foreground/90">{acct.email}</span>)}
+                lead={withInline(t("sync.setup.signedInAccountLead", { email: "\u0000" }), "\u0000", <span className="text-foreground/90">{acct!.me?.email ?? acct!.email}</span>)}
               />
               {problem && <Notice>{problem}</Notice>}
               <div className="flex flex-wrap items-center gap-2">
@@ -677,7 +692,7 @@ export function SyncSection() {
             </div>
           )}
 
-          {flow === "email" && stage !== "code" && !viaAccountSignin && !(stage === "setup" && !reauth && !otherEmail && !folder.trim() && acct?.signedIn && acct.email) && (
+          {flow === "email" && stage !== "code" && !waitingForAccountOnEmail && !viaAccountSignin && !viaSignedInAccount && (
             <form
               className="flex flex-col gap-4"
               onSubmit={(e) => {
@@ -734,9 +749,25 @@ export function SyncSection() {
                   >
                     {t("sync.action.cancel")}
                   </Button>
-                ) : status.configured && (
+                ) : status.configured ? (
                   <Button type="button" variant="ghost" size="sm" className="phone:h-10 h-8" disabled={!!busy} onClick={() => void signOut()}>
                     {t("sync.setup.changeServer")}
+                  </Button>
+                ) : otherEmail && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="phone:h-10 h-8"
+                    disabled={!!busy}
+                    onClick={() => {
+                      setOtherEmail(false);
+                      setAdvanced(false);
+                      setFolder("");
+                      setError(null);
+                    }}
+                  >
+                    {t("sync.action.cancel")}
                   </Button>
                 )}
               </div>
@@ -995,10 +1026,52 @@ export function SyncSection() {
       {status && flow === "ready" && (
         <>
           <Block>
-            <div className="flex items-center gap-2.5" data-sync-state={syncing ? "syncing" : problem ? "problem" : "ok"}>
-              <span className={cn("size-2 shrink-0 rounded-full", syncing ? "animate-pulse bg-highlight" : problem || (cloud && billingOn && acct && !planActive) ? "bg-destructive" : "bg-success")} />
-              <h3 className="text-[15px] font-semibold">{cloud && billingOn && acct && !planActive ? t("sync.ready.offForAccount") : stateLabel}</h3>
-            </div>
+            <SyncRow
+              title={
+                <div className="flex items-center gap-2.5" data-sync-state={syncing ? "syncing" : problem ? "problem" : "ok"}>
+                  <span
+                    className={cn(
+                      "size-2 shrink-0 rounded-full",
+                      syncing
+                        ? "animate-pulse bg-highlight"
+                        : problem || (cloud && billingOn && acct && !planActive)
+                          ? "bg-destructive"
+                          : "bg-success",
+                    )}
+                  />
+                  <h3 className="text-[15.5px] font-semibold tracking-[-0.01em] text-foreground">
+                    {cloud && billingOn && acct && !planActive ? t("sync.ready.offForAccount") : stateLabel}
+                  </h3>
+                </div>
+              }
+              description={
+                <span className="inline-flex flex-wrap items-center gap-x-1.5 tabular-nums">
+                  <span>{t("sync.ready.lastSync")}</span>
+                  <span aria-hidden="true">·</span>
+                  {status.lastSync ? (
+                    <>
+                      <time className="text-foreground/85" dateTime={status.lastSync}>{relative(status.lastSync)}</time>
+                      <span aria-hidden="true">·</span>
+                      <span>{fmtDateTime(status.lastSync)}</span>
+                    </>
+                  ) : (
+                    <span>{t("sync.ready.never")}</span>
+                  )}
+                </span>
+              }
+              aside={
+                <Button
+                  type="button"
+                  size="sm"
+                  className="phone:h-10 gap-1.5 h-8"
+                  disabled={!!busy || status.busy || (cloud && billingOn && !!acct && !planActive)}
+                  onClick={() => void syncNow()}
+                >
+                  {syncing ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
+                  {t("sync.ready.syncNow")}
+                </Button>
+              }
+            />
             {problem && !protecting && !changingPassword && <Notice>{problem}</Notice>}
             {syncing && status.progress && <ProgressRow p={status.progress} />}
             {!syncing && status.media?.active && (
@@ -1012,181 +1085,229 @@ export function SyncSection() {
                 {t("sync.ready.mediaError", { error: localizedStoreSafeMessage(status.media.error) })}
               </p>
             )}
-            <dl className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-4 gap-y-2.5 text-sm">
-              <dt className="text-muted-foreground">{t("sync.ready.lastSync")}</dt>
-              <dd>
-                {status.lastSync ? (
-                  <>
-                    <time dateTime={status.lastSync}>{relative(status.lastSync)}</time>
-                    <span className="text-muted-foreground"> · {fmtDateTime(status.lastSync)}</span>
-                  </>
-                ) : (
-                  <span className="text-muted-foreground">{t("sync.ready.never")}</span>
-                )}
-              </dd>
-              {cloud && acct?.signedIn && acct.me && <PlanRows st={acct} onChanged={loadAccount} />}
-              {status.email && (
-                <>
-                  <dt className="text-muted-foreground">{t("sync.ready.account")}</dt>
-                  <dd className="[overflow-wrap:anywhere]">{status.email}</dd>
-                </>
-              )}
-              {status.mode && (
-                <>
-                  <dt className="text-muted-foreground">{t("sync.ready.encryption")}</dt>
-                  <dd data-sync-mode={status.mode}>
-                    {endToEnd ? t("sync.ready.encryptionEndToEnd") : t("sync.ready.encryptionServerKey")}
-                    <span className="block text-xs text-muted-foreground">
-                      {endToEnd ? t("sync.ready.encryptionEndToEndHint") : t("sync.ready.encryptionServerKeyHint")}
-                    </span>
-                    {cloud && !protecting && (status.mode === "server" || status.passwordOptional) && (
-                      <button
-                        type="button"
-                        className="mt-1 text-xs underline underline-offset-2 hover:text-foreground disabled:opacity-60"
-                        disabled={!!busy || status.busy}
-                        onClick={() => {
-                          if (endToEnd) return setConfirmUnprotect(true);
-                          setProtecting(true);
-                          setError(null);
-                        }}
-                      >
-                        {endToEnd ? t("sync.ready.removePassword") : t("sync.ready.addPassword")}
-                      </button>
+          </Block>
+
+          {cloud && acct?.signedIn && acct.me && (
+            <PlanBlock
+              st={acct}
+              showChooser={billingOn && !planActive}
+              onActive={afterPlan}
+              onChanged={loadAccount}
+            />
+          )}
+
+          {cloud && billingOn && acct && !planActive && !(acct.signedIn && acct.me) && (
+            <Block>
+              <PlanChooser st={acct} onActive={afterPlan} onRefresh={loadAccount} />
+            </Block>
+          )}
+
+          {status.mode && (
+            <Block>
+              <SyncRow
+                minWidth="15rem"
+                title={
+                  <span className="inline-flex items-start gap-2" data-sync-mode={status.mode}>
+                    {endToEnd ? (
+                      <ShieldCheck className="mt-[3px] size-4 shrink-0 text-success" />
+                    ) : (
+                      <Lock className="mt-[3px] size-4 shrink-0 text-muted-foreground" />
                     )}
-                    {endToEnd && !protecting && !changingPassword && (
-                      <button
-                        type="button"
-                        className="mt-1 block text-xs underline underline-offset-2 hover:text-foreground disabled:opacity-60"
-                        disabled={!!busy || status.busy}
-                        onClick={() => {
-                          setChangingPassword(true);
-                          setError(null);
-                        }}
-                        data-change-sync-password
-                      >
-                        {t("sync.ready.changePassword")}
-                      </button>
-                    )}
-                  </dd>
-                </>
+                    <span>{endToEnd ? t("sync.ready.encryptionEndToEnd") : t("sync.ready.encryptionServerKey")}</span>
+                  </span>
+                }
+                description={endToEnd ? t("sync.ready.encryptionEndToEndHint") : t("sync.ready.encryptionServerKeyHint")}
+                aside={
+                  !protecting && !changingPassword ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      {endToEnd && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="phone:h-10 h-8"
+                          disabled={!!busy || status.busy}
+                          onClick={() => {
+                            setChangingPassword(true);
+                            setError(null);
+                          }}
+                          data-change-sync-password
+                        >
+                          {t("sync.ready.changePassword")}
+                        </Button>
+                      )}
+                      {cloud && (status.mode === "server" || status.passwordOptional) && (
+                        <Button
+                          type="button"
+                          variant={endToEnd ? "ghost" : "outline"}
+                          size="sm"
+                          className="phone:h-10 h-8"
+                          disabled={!!busy || status.busy}
+                          onClick={() => {
+                            if (endToEnd) return setConfirmUnprotect(true);
+                            setProtecting(true);
+                            setError(null);
+                          }}
+                        >
+                          {endToEnd ? t("sync.ready.removePassword") : t("sync.ready.addPassword")}
+                        </Button>
+                      )}
+                    </div>
+                  ) : undefined
+                }
+              />
+              {changingPassword && (
+                <form
+                  className="flex flex-col gap-4 border-t border-[var(--et-hairline)] pt-4"
+                  data-sync-step="password"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void changePassword();
+                  }}
+                >
+                  <StepTitle title={t("sync.ready.changePassword")} lead={t("sync.password.changeLead")} />
+                  <div className="flex flex-col gap-1.5">
+                    <TextInput
+                      label={withRecovery ? t("sync.field.recoveryKey") : t("sync.password.currentLabel")}
+                      type={withRecovery ? "text" : "password"}
+                      mono={withRecovery}
+                      value={currentPassword}
+                      onChange={setCurrentPassword}
+                      autoComplete={withRecovery ? "off" : "current-password"}
+                      placeholder={withRecovery ? t("sync.field.recoveryKeyPlaceholder") : undefined}
+                    />
+                    <button
+                      type="button"
+                      className="self-start text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
+                      onClick={() => {
+                        setWithRecovery(!withRecovery);
+                        setCurrentPassword("");
+                        setError(null);
+                      }}
+                    >
+                      {withRecovery ? t("sync.password.useCurrentInstead") : t("sync.unlock.forgotUseRecovery")}
+                    </button>
+                  </div>
+                  <TextInput label={t("sync.password.newLabel")} type="password" value={password} onChange={setPassword} autoComplete="new-password" hint={t("sync.password.minLengthHint")} />
+                  <TextInput label={t("sync.password.confirmNewLabel")} type="password" value={confirm} onChange={setConfirm} autoComplete="new-password" />
+                  {error && <Notice>{localizedStoreSafeMessage(error)}</Notice>}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button type="submit" size="sm" className="phone:h-10 gap-1.5 h-8" disabled={!!busy}>
+                      {busy === "password" && <Loader2 className="size-4 animate-spin" />}
+                      {t("sync.password.changeButton")}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="phone:h-10 h-8"
+                      disabled={!!busy}
+                      onClick={() => {
+                        setChangingPassword(false);
+                        setCurrentPassword("");
+                        setPassword("");
+                        setConfirm("");
+                        setWithRecovery(false);
+                        setError(null);
+                      }}
+                    >
+                      {t("sync.action.cancel")}
+                    </Button>
+                  </div>
+                </form>
               )}
-              {(status.kind === "folder" || (status.server && status.server !== DEFAULT_SERVER)) && (
-                <>
-                  <dt className="text-muted-foreground">{status.kind === "folder" ? t("sync.ready.folder") : t("sync.field.server")}</dt>
-                  <dd className="font-mono text-[13px] [overflow-wrap:anywhere]" title={status.kind === "folder" ? (isNativeApp() ? t("sync.ready.folderNativeTitle") : t("sync.ready.folderTitle")) : undefined}>
+              {protecting && (
+                <form
+                  className="flex flex-col gap-4 border-t border-[var(--et-hairline)] pt-4"
+                  data-sync-step="protect"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void protect();
+                  }}
+                >
+                  <StepTitle title={t("sync.ready.addPassword")} lead={t("sync.password.addLead")} />
+                  <TextInput label={t("sync.field.syncPassword")} type="password" value={password} onChange={setPassword} autoComplete="new-password" hint={t("sync.password.minLengthHint")} />
+                  <TextInput label={t("sync.field.confirmPassword")} type="password" value={confirm} onChange={setConfirm} autoComplete="new-password" />
+                  {error && <Notice>{localizedStoreSafeMessage(error)}</Notice>}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button type="submit" size="sm" className="phone:h-10 gap-1.5 h-8" disabled={!!busy}>
+                      {busy === "protect" && <Loader2 className="size-4 animate-spin" />}
+                      {t("sync.password.addButton")}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="phone:h-10 h-8"
+                      disabled={!!busy}
+                      onClick={() => {
+                        setProtecting(false);
+                        setPassword("");
+                        setConfirm("");
+                        setError(null);
+                      }}
+                    >
+                      {t("sync.action.cancel")}
+                    </Button>
+                  </div>
+                </form>
+              )}
+            </Block>
+          )}
+
+          <Block>
+            <SyncRow
+              minWidth="14rem"
+              title={
+                status.email ? (
+                  <span className="[overflow-wrap:anywhere]">{status.email}</span>
+                ) : status.kind === "folder" || (status.server && status.server !== DEFAULT_SERVER) ? (
+                  <span
+                    className="font-mono text-[13px] font-medium [overflow-wrap:anywhere]"
+                    title={status.kind === "folder" ? (isNativeApp() ? t("sync.ready.folderNativeTitle") : t("sync.ready.folderTitle")) : undefined}
+                  >
                     {status.kind === "folder" ? status.folder ?? t("sync.ready.notSet") : status.server}
-                  </dd>
-                </>
-              )}
-            </dl>
-            {cloud && billingOn && acct && !planActive && <PlanChooser st={acct} onActive={afterPlan} onRefresh={loadAccount} />}
-            {changingPassword && (
-              <form
-                className="flex flex-col gap-4 border-t pt-4"
-                data-sync-step="password"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void changePassword();
-                }}
-              >
-                <StepTitle title={t("sync.ready.changePassword")} lead={t("sync.password.changeLead")} />
-                <div className="flex flex-col gap-1.5">
-                  <TextInput
-                    label={withRecovery ? t("sync.field.recoveryKey") : t("sync.password.currentLabel")}
-                    type={withRecovery ? "text" : "password"}
-                    mono={withRecovery}
-                    value={currentPassword}
-                    onChange={setCurrentPassword}
-                    autoComplete={withRecovery ? "off" : "current-password"}
-                    placeholder={withRecovery ? t("sync.field.recoveryKeyPlaceholder") : undefined}
-                  />
-                  <button
-                    type="button"
-                    className="self-start text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
-                    onClick={() => {
-                      setWithRecovery(!withRecovery);
-                      setCurrentPassword("");
-                      setError(null);
-                    }}
-                  >
-                    {withRecovery ? t("sync.password.useCurrentInstead") : t("sync.unlock.forgotUseRecovery")}
-                  </button>
-                </div>
-                <TextInput label={t("sync.password.newLabel")} type="password" value={password} onChange={setPassword} autoComplete="new-password" hint={t("sync.password.minLengthHint")} />
-                <TextInput label={t("sync.password.confirmNewLabel")} type="password" value={confirm} onChange={setConfirm} autoComplete="new-password" />
-                {error && <Notice>{localizedStoreSafeMessage(error)}</Notice>}
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button type="submit" size="sm" className="phone:h-10 gap-1.5 h-8" disabled={!!busy}>
-                    {busy === "password" && <Loader2 className="size-4 animate-spin" />}
-                    {t("sync.password.changeButton")}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="phone:h-10 h-8"
-                    disabled={!!busy}
-                    onClick={() => {
-                      setChangingPassword(false);
-                      setCurrentPassword("");
-                      setPassword("");
-                      setConfirm("");
-                      setWithRecovery(false);
-                      setError(null);
-                    }}
-                  >
-                    {t("sync.action.cancel")}
-                  </Button>
-                </div>
-              </form>
-            )}
-            {protecting && (
-              <form
-                className="flex flex-col gap-4 border-t pt-4"
-                data-sync-step="protect"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void protect();
-                }}
-              >
-                <StepTitle title={t("sync.ready.addPassword")} lead={t("sync.password.addLead")} />
-                <TextInput label={t("sync.field.syncPassword")} type="password" value={password} onChange={setPassword} autoComplete="new-password" hint={t("sync.password.minLengthHint")} />
-                <TextInput label={t("sync.field.confirmPassword")} type="password" value={confirm} onChange={setConfirm} autoComplete="new-password" />
-                {error && <Notice>{localizedStoreSafeMessage(error)}</Notice>}
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button type="submit" size="sm" className="phone:h-10 gap-1.5 h-8" disabled={!!busy}>
-                    {busy === "protect" && <Loader2 className="size-4 animate-spin" />}
-                    {t("sync.password.addButton")}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="phone:h-10 h-8"
-                    disabled={!!busy}
-                    onClick={() => {
-                      setProtecting(false);
-                      setPassword("");
-                      setConfirm("");
-                      setError(null);
-                    }}
-                  >
-                    {t("sync.action.cancel")}
-                  </Button>
-                </div>
-              </form>
-            )}
-            <div className="flex flex-wrap items-center gap-2 border-t pt-4">
-              <Button type="button" size="sm" className="phone:h-10 gap-1.5 h-8" disabled={!!busy || status.busy || (cloud && billingOn && !!acct && !planActive)} onClick={() => void syncNow()}>
-                {syncing ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
-                {t("sync.ready.syncNow")}
-              </Button>
-              {cloud && acct?.me && <ManagePlan st={acct} onChanged={loadAccount} />}
-              <Button type="button" variant="ghost" size="sm" className="phone:h-10 gap-1.5 h-8" disabled={!!busy || status.busy} onClick={() => setConfirmOff(true)}>
-                <LogOut className="size-4" />
-                {t("sync.action.signOut")}
-              </Button>
-            </div>
+                  </span>
+                ) : (
+                  t("sync.ready.account")
+                )
+              }
+              description={
+                status.email ? (
+                  <span className="inline-flex flex-wrap items-center gap-x-1.5">
+                    <span>{t("sync.ready.account")}</span>
+                    {(status.kind === "folder" || (status.server && status.server !== DEFAULT_SERVER)) && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span
+                          className="font-mono text-[12px] [overflow-wrap:anywhere]"
+                          title={status.kind === "folder" ? (isNativeApp() ? t("sync.ready.folderNativeTitle") : t("sync.ready.folderTitle")) : undefined}
+                        >
+                          {status.kind === "folder" ? status.folder ?? t("sync.ready.notSet") : status.server}
+                        </span>
+                      </>
+                    )}
+                  </span>
+                ) : status.kind === "folder" ? (
+                  t("sync.ready.folder")
+                ) : status.server && status.server !== DEFAULT_SERVER ? (
+                  t("sync.field.server")
+                ) : undefined
+              }
+              aside={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="phone:h-10 gap-1.5 h-8 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                  disabled={!!busy || status.busy}
+                  onClick={() => setConfirmOff(true)}
+                >
+                  <LogOut className="size-4" />
+                  {t("sync.action.signOut")}
+                </Button>
+              }
+            />
           </Block>
 
           <AlertDialog open={confirmUnprotect} onOpenChange={setConfirmUnprotect}>
@@ -1242,6 +1363,29 @@ function StepBar({ steps, current, passwordLabel }: { steps: Flow[]; current: Fl
         </li>
       ))}
     </ol>
+  );
+}
+
+/** Header row inside a Sync block that wraps cleanly based on the card's own width (including split-pane tablet), never crushing text beside a wide button. */
+function SyncRow({
+  title,
+  description,
+  aside,
+  minWidth = "13rem",
+}: {
+  title?: ReactNode;
+  description?: ReactNode;
+  aside?: ReactNode;
+  minWidth?: string;
+}) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+      <div className="flex-1" style={{ minWidth: `min(100%, ${minWidth})` }}>
+        {title && <div data-settings-title className="text-[14.5px] font-semibold text-foreground">{title}</div>}
+        {description && <div className="mt-[3px] text-[13px] leading-[1.45] text-pretty text-muted-foreground">{description}</div>}
+      </div>
+      {aside && <div className="shrink-0">{aside}</div>}
+    </div>
   );
 }
 
@@ -1308,8 +1452,18 @@ function tiersFrom(st: AccountStatus, t: (key: string, params?: Record<string, s
   }));
 }
 
-/** Plan, storage and AI credits, as rows of the Sync card. */
-function PlanRows({ st, onChanged }: { st: AccountStatus; onChanged(): Promise<void> }) {
+/** Plan, storage and AI credits, as a grouped block of the Sync card. */
+function PlanBlock({
+  st,
+  showChooser,
+  onActive,
+  onChanged,
+}: {
+  st: AccountStatus;
+  showChooser: boolean;
+  onActive(): void;
+  onChanged(): Promise<void>;
+}) {
   const { t } = useI18n();
   const [buyingPack, setBuyingPack] = useState<CreditPackId | null>(null);
   const [openingPortal, setOpeningPortal] = useState(false);
@@ -1327,6 +1481,7 @@ function PlanRows({ st, onChanged }: { st: AccountStatus; onChanged(): Promise<v
   const wallet = st.ai?.wallet ?? st.me?.ai ?? null;
   const purchases = canShowPurchases();
   const canPortal = !!st.offering?.billing && purchases && hasWebPortal(b);
+  const appStore = !!st.offering?.billing && !purchases && canBuyInApp() && !!inAppProductIds(st.offering).length;
   const storePacks = inAppCreditPackIds(st.offering);
   const when = b?.expires
     ? reason === "active"
@@ -1369,151 +1524,192 @@ function PlanRows({ st, onChanged }: { st: AccountStatus; onChanged(): Promise<v
     }
   };
   const reasonText = !purchases && NATIVE_REASON_KEYS[reason] ? t(NATIVE_REASON_KEYS[reason]) : REASON_KEYS[reason] ? t(REASON_KEYS[reason]) : reason;
+  const storeNote = purchases && active && storeManageNote(b) ? localizedStoreSource(b, t) : null;
+
+  const planAction =
+    appStore && active && b?.source === storeSource() ? (
+      <div className="flex flex-wrap items-center gap-2">
+        <ChangeStorePlan st={st} onChanged={onChanged} />
+      </div>
+    ) : canPortal ? (
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="phone:h-10 gap-1.5 h-8"
+        disabled={openingPortal}
+        onClick={() => void openPortal()}
+      >
+        {openingPortal ? <Loader2 className="size-3.5 animate-spin" /> : <ExternalLink className="size-3.5" />}
+        {openingPortal ? t("sync.plan.opening") : t("sync.plan.changeOrManage")}
+      </Button>
+    ) : !canPortal && purchases && active && !!st.offering?.billing && !storeManageNote(b) ? (
+      <>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="phone:h-10 h-8"
+          onClick={() => setChoosing(true)}
+          data-change-plan
+        >
+          {t("sync.plan.changePlan")}
+        </Button>
+        <Dialog open={choosing} onOpenChange={setChoosing}>
+          <DialogContent className="sm:max-w-2xl">
+            <DialogHeader>
+              <DialogTitle>{t("sync.plan.changePlan")}</DialogTitle>
+              <DialogDescription>{t("sync.plan.changeUnbilledDescription")}</DialogDescription>
+            </DialogHeader>
+            <PlanChooser
+              st={st}
+              onActive={() => {
+                setChoosing(false);
+                void onChanged();
+              }}
+              onRefresh={onChanged}
+            />
+          </DialogContent>
+        </Dialog>
+      </>
+    ) : undefined;
+
   return (
-    <>
-      <dt className="text-muted-foreground">{t("sync.ready.plan")}</dt>
-      <dd className={cn(active ? "text-foreground" : "text-muted-foreground")} data-plan-state={reason}>
-        {active && reason !== "billing_off" ? `${tierName} · ` : ""}
-        {reasonText}
-        {when && <span className="text-muted-foreground"> · {when}</span>}
-        {canPortal && (
-          <>
-            {" · "}
-            <button type="button" className="text-xs text-foreground underline underline-offset-2 hover:opacity-80 disabled:opacity-50" disabled={openingPortal} onClick={() => void openPortal()}>
-              {openingPortal ? t("sync.plan.opening") : t("sync.plan.changePlan")}
-            </button>
-          </>
-        )}
-        {/* Sync turned on without a website subscription (by hand, or by a test plan): no portal, so the plans themselves. */}
-        {!canPortal && purchases && active && !!st.offering?.billing && !storeManageNote(b) && (
-          <>
-            {" · "}
-            <button type="button" className="text-xs text-foreground underline underline-offset-2 hover:opacity-80" onClick={() => setChoosing(true)} data-change-plan>
-              {t("sync.plan.changePlan")}
-            </button>
-            <Dialog open={choosing} onOpenChange={setChoosing}>
-              <DialogContent className="sm:max-w-2xl">
-                <DialogHeader>
-                  <DialogTitle>{t("sync.plan.changePlan")}</DialogTitle>
-                  <DialogDescription>{t("sync.plan.changeUnbilledDescription")}</DialogDescription>
-                </DialogHeader>
-                <PlanChooser
-                  st={st}
-                  onActive={() => {
-                    setChoosing(false);
-                    void onChanged();
-                  }}
-                  onRefresh={onChanged}
-                />
-              </DialogContent>
-            </Dialog>
-          </>
-        )}
-        {purchases && active && storeManageNote(b) && <span className="block text-xs text-muted-foreground" data-store-source={b!.source}>{localizedStoreSource(b, t)}</span>}
-      </dd>
-      <dt className="text-muted-foreground">{t("sync.ready.storage")}</dt>
-      <dd>
-        {used == null ? (
-          <span className="text-muted-foreground" data-storage="unknown">
-            — <span className="text-xs">· {localizedStorageNote(st, active, t)}</span>
-          </span>
-        ) : (
-          <div className="flex flex-col gap-1">
-            <div className="flex flex-col items-start gap-1.5 sm:flex-row sm:items-center sm:gap-3">
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-foreground/10 sm:min-w-24 sm:max-w-56 sm:flex-1" role="meter" aria-valuemin={0} aria-valuemax={quota} aria-valuenow={used} aria-label={t("sync.storage.meterAria")}>
-                <div className={cn("h-full rounded-full", warning80 ? "bg-warning" : "bg-highlight")} style={{ width: `${Math.max(pct, used ? 1.5 : 0)}%` }} />
-              </div>
-              <span className="shrink-0 tabular-nums text-muted-foreground">{t("sync.storage.usedOfQuota", { used: bytes(used), quota: bytes(quota) })}</span>
-            </div>
-            {warning80 && (
-              <span className="text-xs text-warning">
-                {pct >= 100 ? t("sync.storage.fullWarning") : t("sync.storage.nearFullWarning")}
+    <Block>
+      <SyncRow
+        title={
+          <div className="flex flex-wrap items-center gap-2" data-plan-state={reason}>
+            <span>{active && reason !== "billing_off" ? tierName : t("sync.ready.plan")}</span>
+            <span
+              className={cn(
+                "inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold tracking-[0.01em]",
+                active ? "bg-success/12 text-success" : "bg-foreground/8 text-muted-foreground",
+              )}
+            >
+              {reasonText}
+            </span>
+          </div>
+        }
+        description={
+          when || storeNote ? (
+            <>
+              {when && <span>{when}</span>}
+              {storeNote && (
+                <span className={cn("block", when && "mt-0.5")} data-store-source={b!.source}>
+                  {storeNote}
+                </span>
+              )}
+            </>
+          ) : undefined
+        }
+        aside={planAction}
+      />
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-1.5">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+            <span className="text-[13px] font-medium text-muted-foreground">{t("sync.ready.storage")}</span>
+            {used == null ? (
+              <span className="text-[13px] text-muted-foreground" data-storage="unknown">
+                — <span className="text-xs">· {localizedStorageNote(st, active, t)}</span>
+              </span>
+            ) : (
+              <span className="text-[13px] font-medium tabular-nums text-foreground">
+                {t("sync.storage.usedOfQuota", { used: bytes(used), quota: bytes(quota) })}
               </span>
             )}
           </div>
-        )}
-      </dd>
-      {wallet && (
-        <>
-          <dt className="text-muted-foreground">{t("sync.ready.aiCredits")}</dt>
-          <dd className="flex flex-col gap-2">
-            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 tabular-nums">
-              <span className="font-medium text-foreground">{t("sync.credits.left", { n: fmtNumber(wallet.totalRemaining ?? 0) })}</span>
-              <span className="text-xs text-muted-foreground">
-                {(wallet.purchasedBalance ?? 0) > 0
-                  ? t("sync.credits.breakdownWithPrepaid", {
-                      remaining: fmtNumber(wallet.monthlyRemaining ?? 0),
-                      total: fmtNumber(walletQuota(wallet)),
-                      prepaid: fmtNumber(wallet.purchasedBalance ?? 0),
-                    })
-                  : t("sync.credits.breakdown", {
-                      remaining: fmtNumber(wallet.monthlyRemaining ?? 0),
-                      total: fmtNumber(walletQuota(wallet)),
-                    })}
+          {used != null && (
+            <>
+              <div
+                className="h-1.5 w-full overflow-hidden rounded-full bg-foreground/10"
+                role="meter"
+                aria-valuemin={0}
+                aria-valuemax={quota}
+                aria-valuenow={used}
+                aria-label={t("sync.storage.meterAria")}
+              >
+                <div
+                  className={cn("h-full rounded-full transition-[width] duration-500 ease-out", warning80 ? "bg-warning" : "bg-highlight")}
+                  style={{ width: `${Math.max(pct, used ? 1.5 : 0)}%` }}
+                />
+              </div>
+              {warning80 && (
+                <span className="text-xs text-warning">
+                  {pct >= 100 ? t("sync.storage.fullWarning") : t("sync.storage.nearFullWarning")}
+                </span>
+              )}
+            </>
+          )}
+        </div>
+
+        {wallet && (
+          <div className="flex flex-col gap-2">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+              <span className="text-[13px] font-medium text-muted-foreground">{t("sync.ready.aiCredits")}</span>
+              <span className="text-[13px] font-semibold tabular-nums text-foreground">
+                {t("sync.credits.left", { n: fmtNumber(wallet.totalRemaining ?? 0) })}
               </span>
             </div>
             {walletQuota(wallet) > 0 && (
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-foreground/10 sm:max-w-56" role="meter" aria-label={t("sync.credits.meterAria")} aria-valuemin={0} aria-valuemax={walletQuota(wallet)} aria-valuenow={wallet.monthlyRemaining ?? 0}>
-                <div className={cn("h-full rounded-full", walletWarning80(wallet) ? "bg-warning" : "bg-highlight")} style={{ width: `${Math.min(100, ((wallet.monthlyRemaining ?? 0) / walletQuota(wallet)) * 100)}%` }} />
+              <div
+                className="h-1.5 w-full overflow-hidden rounded-full bg-foreground/10"
+                role="meter"
+                aria-label={t("sync.credits.meterAria")}
+                aria-valuemin={0}
+                aria-valuemax={walletQuota(wallet)}
+                aria-valuenow={wallet.monthlyRemaining ?? 0}
+              >
+                <div
+                  className={cn("h-full rounded-full transition-[width] duration-500 ease-out", walletWarning80(wallet) ? "bg-warning" : "bg-highlight")}
+                  style={{ width: `${Math.min(100, ((wallet.monthlyRemaining ?? 0) / walletQuota(wallet)) * 100)}%` }}
+                />
               </div>
             )}
-            {walletWarning80(wallet) && (
-              <span className="text-xs text-warning">{t("sync.credits.nearFullWarning")}</span>
-            )}
-            {purchases && (
-              <div className="flex flex-wrap items-center gap-1.5">
-                {webPacks.map((p) => (
-                  <Button key={p.id} variant="outline" size="sm" className="h-7 px-2.5 text-xs gap-1" disabled={buyingPack !== null} onClick={() => void buyWebPack(p.id)}>
-                    {buyingPack === p.id ? <Loader2 className="size-3 animate-spin" /> : null}
-                    {t("sync.credits.packButton", { credits: fmtNumber(p.credits), price: fmtUsd(p.webPrice / 100, 0) })}
-                  </Button>
-                ))}
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+              <div className="flex flex-col gap-0.5">
+                <span className="text-xs tabular-nums text-muted-foreground">
+                  {(wallet.purchasedBalance ?? 0) > 0
+                    ? t("sync.credits.breakdownWithPrepaid", {
+                        remaining: fmtNumber(wallet.monthlyRemaining ?? 0),
+                        total: fmtNumber(walletQuota(wallet)),
+                        prepaid: fmtNumber(wallet.purchasedBalance ?? 0),
+                      })
+                    : t("sync.credits.breakdown", {
+                        remaining: fmtNumber(wallet.monthlyRemaining ?? 0),
+                        total: fmtNumber(walletQuota(wallet)),
+                      })}
+                </span>
+                {walletWarning80(wallet) && (
+                  <span className="text-xs text-warning">{t("sync.credits.nearFullWarning")}</span>
+                )}
               </div>
-            )}
+              {purchases && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {webPacks.map((p) => (
+                    <Button
+                      key={p.id}
+                      variant="outline"
+                      size="xs"
+                      className="tabular-nums"
+                      disabled={buyingPack !== null}
+                      onClick={() => void buyWebPack(p.id)}
+                    >
+                      {buyingPack === p.id ? <Loader2 className="size-3 animate-spin" /> : null}
+                      {t("sync.credits.packButton", { credits: fmtNumber(p.credits), price: fmtUsd(p.webPrice / 100, 0) })}
+                    </Button>
+                  ))}
+                </div>
+              )}
+            </div>
             {!purchases && canBuyInApp() && storePacks.length > 0 && (
               <AppStoreCreditPacks packs={storePacks} onBought={() => void window.dispatchEvent(new Event(ACCOUNT_EVENT))} />
             )}
-          </dd>
-        </>
-      )}
-    </>
-  );
-}
+          </div>
+        )}
+      </div>
 
-/** "Change or manage plan": the website portal for a Polar subscription, the store's own sheet in the phone apps. */
-function ManagePlan({ st, onChanged }: { st: AccountStatus; onChanged(): Promise<void> }) {
-  const { t } = useI18n();
-  const [busy, setBusy] = useState(false);
-  const b = st.billing;
-  const purchases = canShowPurchases();
-  const active = !!st.me?.sync.active;
-  const appStore = !!st.offering?.billing && !purchases && canBuyInApp() && !!inAppProductIds(st.offering).length;
-  if (appStore && active && b?.source === storeSource()) return <ChangeStorePlan st={st} onChanged={onChanged} />;
-  if (!(st.offering?.billing && purchases && hasWebPortal(b))) return null;
-  return (
-    <Button
-      variant="outline"
-      size="sm"
-      className="phone:h-10 gap-1.5 h-8"
-      disabled={busy}
-      onClick={async () => {
-        setBusy(true);
-        try {
-          await openOutsideAsync(async () => (await account.portal()).url);
-          const onReturn = () => {
-            window.removeEventListener("focus", onReturn);
-            void onChanged();
-          };
-          window.addEventListener("focus", onReturn);
-        } catch (e) {
-          toast.error(t("sync.error.openPage"), { description: errorMessage(e) });
-        } finally {
-          setBusy(false);
-        }
-      }}
-    >
-      {busy ? <Loader2 className="size-4 animate-spin" /> : <ExternalLink className="size-4" />} {t("sync.plan.changeOrManage")}
-    </Button>
+      {showChooser && <PlanChooser st={st} onActive={onActive} onRefresh={onChanged} />}
+    </Block>
   );
 }
 

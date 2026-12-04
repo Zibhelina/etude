@@ -14,7 +14,7 @@ import { DeckOptions, formatDeadline, type DeckFull } from "@/components/deck-op
 import { api, type DeckNode, type LearnerSummary, type Preset, type SearchRow, type TypeSummary } from "@/lib/api";
 import { etudeDownload } from "@/lib/local-url";
 import { fmtNumber, t as tr, useI18n } from "@/lib/i18n";
-import { navigate } from "@/lib/router";
+import { navigate, useLocation, useReplaceRoute } from "@/lib/router";
 import { cn } from "@/lib/utils";
 import { Block, Breadcrumb, EmptyState, LinkRow, Page, Section } from "@/components/page";
 import { DeckCounts } from "@/pages/decks";
@@ -48,17 +48,19 @@ export function DeckPage({ name }: { name: string }) {
   const [presets, setPresets] = useState<Preset[]>([]);
   const [tags, setTags] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState(() => new URLSearchParams(location.search).get("tab") ?? "overview");
+  const { params } = useLocation();
+  const replaceRoute = useReplaceRoute();
+  const [tab, setTab] = useState(() => params.get("tab") ?? "overview");
   const phone = usePhone();
 
   // Keep the open tab in the URL so reloads and links land on it.
   const switchTab = (t: string) => {
     setTab(t);
-    const p = new URLSearchParams(location.search);
+    const p = new URLSearchParams(params);
     if (t === "overview") p.delete("tab");
     else p.set("tab", t);
     if (t !== "cards") p.delete("item");
-    history.replaceState(null, "", `/deck?${p}`);
+    replaceRoute(`/deck?${p}`);
   };
 
   const loadTags = () =>
@@ -224,7 +226,9 @@ function DeckCards({ deck, hasChildren, active, onChanged }: { deck: string; has
   const [rows, setRows] = useState<SearchRow[]>([]);
   const [total, setTotal] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [selected, setSelected] = useState<string | null>(() => new URLSearchParams(location.search).get("item"));
+  const { params } = useLocation();
+  const replaceRoute = useReplaceRoute();
+  const [selected, setSelected] = useState<string | null>(() => params.get("item"));
   const [checked, setChecked] = useState<Set<string>>(new Set());
   const [creating, setCreating] = useState(false);
   const [decks, setDecks] = useState<string[]>([]);
@@ -261,10 +265,10 @@ function DeckCards({ deck, hasChildren, active, onChanged }: { deck: string; has
 
   const open = (id: string | null) => {
     setSelected(id);
-    const p = new URLSearchParams(location.search);
+    const p = new URLSearchParams(params);
     if (id) p.set("item", id);
     else p.delete("item");
-    history.replaceState(null, "", `/deck?${p}`);
+    replaceRoute(`/deck?${p}`);
   };
 
   useEffect(() => {
@@ -413,12 +417,16 @@ function DeckCards({ deck, hasChildren, active, onChanged }: { deck: string; has
 function Header({ deck, node, work, tags, onRenamed, onAddCards, onChanged, phone, subdecks = 0 }: { deck: DeckFull; node?: DeckNode; work: number; tags: string[]; onRenamed(to: string): void; onAddCards?(): void; onChanged(): void; phone?: boolean; subdecks?: number }) {
   const { t, fmtNumber: fn } = useI18n();
   const [iconOpen, setIconOpen] = useState(false);
+  const { params } = useLocation();
+  const replaceRoute = useReplaceRoute();
+  const paramsRef = useRef(params);
+  paramsRef.current = params;
   // The deck list's ⋯ → Rename lands here with ?rename=1.
-  const [editing, setEditing] = useState(() => new URLSearchParams(location.search).has("rename"));
+  const [editing, setEditing] = useState(() => params.has("rename"));
   useEffect(() => {
-    const p = new URLSearchParams(location.search);
-    if (p.has("rename")) { p.delete("rename"); history.replaceState(null, "", `/deck?${p}`); }
-  }, []);
+    const p = new URLSearchParams(paramsRef.current);
+    if (p.has("rename")) { p.delete("rename"); replaceRoute(`/deck?${p}`); }
+  }, [replaceRoute]);
   const leaf = deck.name.split("::").at(-1)!;
   const parent = deck.name.split("::").slice(0, -1).join("::");
   const [text, setText] = useState(leaf);
@@ -744,25 +752,25 @@ function Subdecks({ parent, decks }: { parent: string; decks: DeckNode[] }) {
         const depth = d.name.split("::").length - depth0 - 1;
         const w = d.new + d.learning + d.review;
         const kids = decks.filter((o) => parentOf(o.name) === d.name).length;
+        const note = kids ? t("decks.common.subdecksCount", { count: kids, n: fn(kids) }) : t("decks.common.cardsCount", { count: d.cards, n: fn(d.cards) });
         return (
-          <div key={d.id} className="lib-row flex min-h-[3.5rem] items-center gap-3 rounded-[16px] py-1.5 pr-2.5" style={{ paddingLeft: 12 + depth * 20 }}>
+          <div key={d.id} className="lib-row group flex min-h-[2.65rem] items-center gap-3 rounded-[14px] py-1 pr-2.5" style={{ paddingLeft: 12 + depth * 18 }}>
             <button onClick={() => navigate(`/deck?name=${enc(d.name)}`)} className="min-w-0 flex-1 text-left">
-              <span className="block truncate text-[15px] font-medium hover:underline">{leafOf(d.name)}</span>
-              <DeckCounts
-                d={d}
-                note={kids ? t("decks.common.subdecksCount", { count: kids, n: fn(kids) }) : t("decks.common.cardsCount", { count: d.cards, n: fn(d.cards) })}
-                className="mt-0.5"
-              />
+              <span className={cn("block truncate transition-colors group-hover:text-foreground", kids ? "text-[14px] font-medium text-foreground/95" : "text-[13.5px] font-normal text-foreground/85")}>{leafOf(d.name)}</span>
             </button>
-            {!d.archived && d.cards > 0 && (
-              <button
-                className={cn("lib-play flex size-[38px] shrink-0 items-center justify-center rounded-full active:scale-90", !w && "dim")}
-                onClick={() => navigate(d.mode === "watch" ? `/watch?deck=${enc(d.name)}` : d.home && d.home !== "queue" ? `/home?deck=${enc(d.name)}` : `/study?deck=${enc(d.name)}${w ? "" : "&ahead=1"}`)}
-                aria-label={w ? t("decks.list.practiceDeckAria", { name: leafOf(d.name) }) : t("decks.list.practiceAheadDeckAria", { name: leafOf(d.name) })}
-              >
-                {w ? <Play className="size-3.5 translate-x-px fill-current" /> : <FastForward className="size-4" />}
-              </button>
-            )}
+            <div className="ml-auto flex shrink-0 items-center gap-3.5">
+              <span className="hidden text-[12px] whitespace-nowrap text-muted-foreground/75 tabular sm:inline">{note}</span>
+              <DeckCounts d={d} className="shrink-0 justify-end" />
+              {!d.archived && d.cards > 0 && (
+                <button
+                  className={cn("lib-play flex size-[32px] shrink-0 items-center justify-center rounded-full active:scale-90", !w && "dim")}
+                  onClick={() => navigate(d.mode === "watch" ? `/watch?deck=${enc(d.name)}` : d.home && d.home !== "queue" ? `/home?deck=${enc(d.name)}` : `/study?deck=${enc(d.name)}${w ? "" : "&ahead=1"}`)}
+                  aria-label={w ? t("decks.list.practiceDeckAria", { name: leafOf(d.name) }) : t("decks.list.practiceAheadDeckAria", { name: leafOf(d.name) })}
+                >
+                  {w ? <Play className="size-3 translate-x-px fill-current" /> : <FastForward className="size-3.5" />}
+                </button>
+              )}
+            </div>
           </div>
         );
       })}

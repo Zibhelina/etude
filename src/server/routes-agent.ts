@@ -1,10 +1,15 @@
 // Agent routes: models, conversations, profiles, harnesses, controls, attachments, shown files, SSE turns, and permissions.
 import type { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
-import { closeSync, openSync, readFileSync, readSync, statSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { closeSync, openSync, readFileSync, readSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { EtudeError, type Etude } from "../core/engine.ts";
 import { HARNESS_PRESETS, type HarnessPresetId } from "../core/agent-profiles.ts";
 import { agentFor, AgentError, AGENT_MAX_ATTACHMENT_BYTES, cleanView, type AgentEvent } from "../core/agent.ts";
+import { probeLocalProgress } from "../core/local-progress.ts";
 import { body, readBody } from "./http.ts";
 import { sendFile } from "./route-ctx.ts";
 
@@ -16,6 +21,12 @@ export function agentRoutes(app: Hono, etude: Etude) {
   const agent = agentFor(etude);
 
   app.get("/api/agent/models", async (c) => c.json(await agent.models(c.req.query("force") === "1")));
+  app.get("/api/agent/local-progress", async (c) => {
+    const ai = etude.settings().ai;
+    const localUrl = ai?.localUrl?.trim() || (ai?.feedback?.kind === "openai-chat" ? ai.feedback.url : undefined);
+    c.header("Cache-Control", "no-store");
+    return c.json(await probeLocalProgress({ model: c.req.query("model") || null, localUrl }));
+  });
   app.get("/api/agent/conversations/search", (c) => c.json({ results: agent.searchConversations(c.req.query("q") ?? "") }));
   app.get("/api/agent/conversations", (c) => {
     const conversations = agent.listConversations();
@@ -276,5 +287,395 @@ export function agentRoutes(app: Hono, etude: Etude) {
   app.post("/api/agent/conversations/:id/undo", async (c) => {
     const b = await body(c);
     return c.json(agent.undo(c.req.param("id"), b.messageId ? Number(b.messageId) : undefined));
+  });
+
+  // Speech-to-text dictation via local offline engines (when installed, e.g. voxtype) or OpenRouter (/api/v1/audio/transcriptions).
+  let voxtypeChecked: boolean | null = null;
+  const hasVoxtype = () => {
+    if (voxtypeChecked === null) {
+      try {
+        const r = spawnSync("voxtype", ["--version"], { stdio: "ignore", timeout: 2000 });
+        voxtypeChecked = !r.error && r.status === 0;
+      } catch {
+        voxtypeChecked = false;
+      }
+    }
+    return voxtypeChecked;
+  };
+  const runVoxtype = (filePath: string) =>
+    new Promise<string>((resolve, reject) => {
+      const child = spawn("voxtype", ["transcribe", filePath], { stdio: ["ignore", "pipe", "pipe"] });
+      let out = "";
+      let err = "";
+      const timer = setTimeout(() => {
+        child.kill("SIGKILL");
+        reject(new Error("timed out after 45s"));
+      }, 45_000);
+      child.stdout?.on("data", (d: Buffer) => {
+        if (out.length < 4 * 1024 * 1024) out += d.toString("utf8");
+      });
+      child.stderr?.on("data", (d: Buffer) => {
+        if (err.length < 64 * 1024) err += d.toString("utf8");
+      });
+      child.on("error", (e) => {
+        clearTimeout(timer);
+        reject(e);
+      });
+      child.on("close", (code) => {
+        clearTimeout(timer);
+        if (code === 0) resolve(out);
+        else reject(new Error(err.trim() || `voxtype exited with code ${code}`));
+      });
+    });
+  const parseVoxtypeStdout = (stdout: string) => {
+    const lines = stdout.replace(/\r/g, "").split("\n");
+    const procIdx = lines.findIndex((l) => /^Processing \d+ samples\b/.test(l.trim()));
+    const rest = procIdx >= 0 ? lines.slice(procIdx + 1) : lines.filter((l) => !/^(Loading audio file:|Audio format:|Processing )/.test(l.trim()));
+    return rest.join("\n").trim();
+  };
+
+  const DIRECT_STT_MODELS = [
+    { id: "direct:groq/whisper-large-v3-turbo", name: "Groq: Whisper Large v3 Turbo" },
+    { id: "direct:groq/whisper-large-v3", name: "Groq: Whisper Large v3" },
+    { id: "direct:openai/gpt-4o-mini-transcribe", name: "OpenAI: GPT-4o Mini Transcribe" },
+    { id: "direct:openai/gpt-4o-transcribe", name: "OpenAI: GPT-4o Transcribe" },
+    { id: "direct:openai/whisper-1", name: "OpenAI: Whisper 1" },
+    { id: "direct:gemini/gemini-2.5-flash", name: "Google: Gemini 2.5 Flash" },
+    { id: "direct:gemini/gemini-2.5-flash-lite", name: "Google: Gemini 2.5 Flash-Lite" },
+  ];
+
+  const FALLBACK_STT_MODELS = [
+    { id: "elevenlabs/scribe-v2", name: "ElevenLabs: Scribe v2" },
+    { id: "google/gemini-3.5-transcribe", name: "Google: Gemini 3.5 Transcribe" },
+    { id: "mistralai/voxtral-small-transcribe-3-0", name: "Mistral: Voxtral Small Transcribe 3" },
+    { id: "mistralai/voxtral-mini-transcribe-3-0", name: "Mistral: Voxtral Mini Transcribe 3" },
+    { id: "x-ai/grok-stt-2.0", name: "Grok STT 2.0" },
+    { id: "openai/gpt-4o-transcribe", name: "OpenAI: GPT-4o Transcribe" },
+    { id: "openai/gpt-4o-mini-transcribe", name: "OpenAI: GPT-4o Mini Transcribe" },
+    { id: "openai/whisper-large-v3", name: "OpenAI: Whisper Large v3" },
+    { id: "assemblyai/universal-3-6-pro", name: "AssemblyAI: Universal-3.6 Pro" },
+  ];
+  let sttCache: { at: number; models: { id: string; name: string }[] } | null = null;
+
+  app.get("/api/agent/stt/models", async (c) => {
+    const keys = {
+      openrouter: !!process.env.OPENROUTER_API_KEY?.trim(),
+      openai: !!process.env.OPENAI_API_KEY?.trim(),
+      groq: !!process.env.GROQ_API_KEY?.trim(),
+      gemini: !!process.env.GEMINI_API_KEY?.trim(),
+    };
+    const hasKey = keys.openrouter;
+    const now = Date.now();
+    if (!sttCache || now - sttCache.at > 10 * 60 * 1000) {
+      try {
+        const res = await fetch("https://openrouter.ai/api/v1/audio/transcriptions/models", {
+          headers: { Accept: "application/json" },
+          signal: AbortSignal.timeout(8000),
+        });
+        if (res.ok) {
+          const json = (await res.json()) as { data?: { id?: string; name?: string }[] } | { id?: string; name?: string }[];
+          const raw = Array.isArray(json) ? json : Array.isArray(json?.data) ? json.data : [];
+          const list = raw
+            .filter((m): m is { id: string; name?: string } => typeof m?.id === "string" && m.id.length > 0)
+            .map((m) => ({ id: m.id, name: typeof m.name === "string" && m.name.trim() ? m.name.trim() : m.id }));
+          if (list.length) sttCache = { at: now, models: list };
+        }
+      } catch {
+        // Offline or timeout: fall back cleanly below.
+      }
+    }
+    const localModels = [
+      ...(hasVoxtype() ? [{ id: "local/voxtype", name: "Local: Voxtype (offline)" }] : []),
+      { id: "local/custom", name: "Local: OpenAI-compatible server" },
+    ];
+    return c.json({ hasKey, keys, models: [...localModels, ...DIRECT_STT_MODELS, ...(sttCache?.models ?? FALLBACK_STT_MODELS)] });
+  });
+
+  app.post("/api/agent/stt/transcribe", async (c) => {
+    const b = await body<{ data?: unknown; format?: unknown; model?: unknown; localUrl?: unknown; localModel?: unknown }>(c);
+    const data = typeof b.data === "string" ? b.data.trim() : "";
+    const model = typeof b.model === "string" && b.model.trim() ? b.model.trim() : "elevenlabs/scribe-v2";
+    const fmtRaw = typeof b.format === "string" ? b.format.toLowerCase().trim() : "wav";
+    const allowedFormats = new Set(["wav", "mp3", "m4a", "webm", "ogg", "aac", "flac"]);
+    const format = allowedFormats.has(fmtRaw) ? fmtRaw : "wav";
+    if (!data) throw new EtudeError("audio data is required", 400);
+    if (data.length > 24 * 1024 * 1024) throw new EtudeError("audio clip is too large (max ~18 MB)", 413);
+
+    const transcribeLocalVoxtype = async () => {
+      const tmp = join(tmpdir(), `etude-stt-${randomBytes(8).toString("hex")}.${format}`);
+      try {
+        writeFileSync(tmp, Buffer.from(data, "base64"));
+        const stdout = await runVoxtype(tmp);
+        return parseVoxtypeStdout(stdout);
+      } finally {
+        try {
+          unlinkSync(tmp);
+        } catch {}
+      }
+    };
+
+    const transcribeMultipart = async (url: string, modelName: string, apiKey?: string) => {
+      const bytes = Buffer.from(data, "base64");
+      const form = new FormData();
+      form.append("file", new Blob([bytes], { type: `audio/${format}` }), `audio.${format}`);
+      if (modelName) form.append("model", modelName);
+      const headers: Record<string, string> = {};
+      if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
+      const res = await fetch(url, { method: "POST", headers, body: form, signal: AbortSignal.timeout(60_000) });
+      const rawText = await res.text();
+      let parsed: { text?: string; error?: { message?: string } | string } | null = null;
+      try {
+        parsed = JSON.parse(rawText);
+      } catch {
+        parsed = null;
+      }
+      if (!res.ok) {
+        const msg =
+          typeof parsed?.error === "string"
+            ? parsed.error
+            : parsed?.error?.message || rawText.slice(0, 200) || `Transcription error (${res.status})`;
+        return { ok: false as const, status: res.status, error: msg };
+      }
+      return { ok: true as const, text: typeof parsed?.text === "string" ? parsed.text.trim() : rawText.trim() };
+    };
+
+    if (model === "local/voxtype") {
+      if (!hasVoxtype()) return c.json({ error: "Local voxtype is not installed on this server." }, 400);
+      try {
+        return c.json({ text: await transcribeLocalVoxtype() });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        return c.json({ error: `Local transcription failed: ${msg.slice(0, 200)}` }, 500);
+      }
+    }
+
+    if (model === "local/custom") {
+      const rawUrl = typeof b.localUrl === "string" ? b.localUrl.trim() : "";
+      const localModel = typeof b.localModel === "string" ? b.localModel.trim() : "whisper-1";
+      let parsedUrl: URL;
+      try {
+        parsedUrl = new URL(rawUrl || "http://127.0.0.1:8000/v1/audio/transcriptions");
+      } catch {
+        return c.json({ error: "Invalid local server URL." }, 400);
+      }
+      if (parsedUrl.protocol !== "http:" || !["127.0.0.1", "localhost", "::1"].includes(parsedUrl.hostname)) {
+        return c.json({ error: "Local server URL must be http://127.0.0.1 or http://localhost." }, 400);
+      }
+      try {
+        const r = await transcribeMultipart(parsedUrl.toString(), localModel);
+        if (!r.ok) return c.json({ error: r.error }, r.status >= 400 && r.status < 600 ? (r.status as 400) : 502);
+        return c.json({ text: r.text });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        return c.json({ error: `Couldn't reach local server at ${parsedUrl.origin}: ${msg.slice(0, 160)}` }, 502);
+      }
+    }
+
+    if (model.startsWith("direct:groq/")) {
+      const apiKey = process.env.GROQ_API_KEY?.trim();
+      if (!apiKey) return c.json({ error: "Groq API key (GROQ_API_KEY) is not configured.", needsKey: true }, 400);
+      const r = await transcribeMultipart("https://api.groq.com/openai/v1/audio/transcriptions", model.slice("direct:groq/".length), apiKey);
+      if (!r.ok) return c.json({ error: r.error }, r.status >= 400 && r.status < 600 ? (r.status as 400) : 502);
+      return c.json({ text: r.text });
+    }
+
+    if (model.startsWith("direct:openai/")) {
+      const apiKey = process.env.OPENAI_API_KEY?.trim();
+      if (!apiKey) return c.json({ error: "OpenAI API key (OPENAI_API_KEY) is not configured.", needsKey: true }, 400);
+      const r = await transcribeMultipart("https://api.openai.com/v1/audio/transcriptions", model.slice("direct:openai/".length), apiKey);
+      if (!r.ok) return c.json({ error: r.error }, r.status >= 400 && r.status < 600 ? (r.status as 400) : 502);
+      return c.json({ text: r.text });
+    }
+
+    if (model.startsWith("direct:gemini/")) {
+      const apiKey = process.env.GEMINI_API_KEY?.trim();
+      if (!apiKey) return c.json({ error: "Gemini API key (GEMINI_API_KEY) is not configured.", needsKey: true }, 400);
+      const gModel = encodeURIComponent(model.slice("direct:gemini/".length));
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${gModel}:generateContent`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+        body: JSON.stringify({
+          contents: [
+            {
+              parts: [
+                { text: "Transcribe this audio verbatim. Return only the spoken words with punctuation and nothing else." },
+                { inline_data: { mime_type: `audio/${format}`, data } },
+              ],
+            },
+          ],
+        }),
+        signal: AbortSignal.timeout(60_000),
+      });
+      const rawText = await res.text();
+      let parsed: { candidates?: { content?: { parts?: { text?: string }[] } }[]; error?: { message?: string } } | null = null;
+      try {
+        parsed = JSON.parse(rawText);
+      } catch {
+        parsed = null;
+      }
+      if (!res.ok) {
+        return c.json({ error: parsed?.error?.message || rawText.slice(0, 200) || `Gemini error (${res.status})` }, res.status >= 400 && res.status < 600 ? (res.status as 400) : 502);
+      }
+      const text = (parsed?.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? "").join("").trim();
+      return c.json({ text });
+    }
+
+    const key = process.env.OPENROUTER_API_KEY?.trim();
+    if (!key) {
+      if (hasVoxtype()) {
+        try {
+          return c.json({ text: await transcribeLocalVoxtype(), model: "local/voxtype" });
+        } catch {}
+      }
+      return c.json({ error: "OpenRouter API key is not configured.", needsKey: true }, 400);
+    }
+
+    const res = await fetch("https://openrouter.ai/api/v1/audio/transcriptions", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${key}`,
+        "Content-Type": "application/json",
+        "HTTP-Referer": "https://etude.study",
+        "X-Title": "Etude",
+      },
+      body: JSON.stringify({
+        model,
+        input_audio: { data, format },
+      }),
+      signal: AbortSignal.timeout(60_000),
+    });
+
+    const rawText = await res.text();
+    let parsed: { text?: string; error?: { message?: string } | string } | null = null;
+    try {
+      parsed = JSON.parse(rawText);
+    } catch {
+      parsed = null;
+    }
+    if (!res.ok) {
+      if (res.status === 402 && hasVoxtype()) {
+        try {
+          return c.json({ text: await transcribeLocalVoxtype(), model: "local/voxtype" });
+        } catch {}
+      }
+      const msg =
+        typeof parsed?.error === "string"
+          ? parsed.error
+          : parsed?.error?.message || rawText.slice(0, 200) || `OpenRouter error (${res.status})`;
+      return c.json({ error: msg }, res.status >= 400 && res.status < 600 ? (res.status as 400) : 502);
+    }
+    return c.json({ text: typeof parsed?.text === "string" ? parsed.text.trim() : "" });
+  });
+
+  // Text-to-speech ("Read aloud") via OpenRouter (/api/v1/audio/speech).
+  const FALLBACK_TTS_MODELS: { id: string; name: string; voices: string[] }[] = [
+    { id: "elevenlabs/eleven-v4-turbo", name: "ElevenLabs: Eleven v4 Turbo", voices: ["george", "sarah", "adam", "alice", "bella", "charlie", "liam", "lily"] },
+    { id: "elevenlabs/eleven-v4", name: "ElevenLabs: Eleven v4", voices: ["george", "sarah", "adam", "alice", "bella", "charlie", "liam", "lily"] },
+    { id: "google/gemini-3.8-flash-tts", name: "Google: Gemini 3.8 Flash TTS", voices: ["Zephyr", "Puck", "Charon", "Kore", "Fenrir", "Aoede"] },
+    { id: "x-ai/grok-voice-tts-1.0", name: "Grok Voice TTS 1.0", voices: ["eve", "ara", "rex", "sal", "leo"] },
+    { id: "minimax/speech-2.8-turbo", name: "MiniMax: Speech 2.8 Turbo", voices: ["English_expressive_narrator", "English_radiant_girl", "English_magnetic_voiced_man"] },
+    { id: "mistralai/voxtral-mini-tts-3-0", name: "Mistral: Voxtral TTS 3", voices: ["en_paul_neutral", "en_paul_happy"] },
+    { id: "hexgrad/kokoro-82m", name: "Kokoro 82M", voices: ["af_heart", "af_bella", "af_alloy", "am_adam"] },
+  ];
+  let ttsCache: { at: number; models: { id: string; name: string; voices: string[] }[] } | null = null;
+
+  app.get("/api/agent/tts/models", async (c) => {
+    const hasKey = !!process.env.OPENROUTER_API_KEY?.trim();
+    const now = Date.now();
+    if (!ttsCache || now - ttsCache.at > 10 * 60 * 1000) {
+      try {
+        const res = await fetch("https://openrouter.ai/api/v1/audio/speech/models", {
+          headers: { Accept: "application/json" },
+          signal: AbortSignal.timeout(8000),
+        });
+        if (res.ok) {
+          const json = (await res.json()) as {
+            data?: {
+              id?: string;
+              name?: string;
+              output_modalities?: { supported_parameters?: { voice?: { values?: unknown[] } } }[];
+            }[];
+          };
+          const raw = Array.isArray(json?.data) ? json.data : [];
+          const list = raw
+            .filter((m): m is NonNullable<typeof m> & { id: string } => typeof m?.id === "string" && m.id.length > 0)
+            .map((m) => {
+              const voices: string[] = [];
+              for (const om of m.output_modalities ?? []) {
+                const vals = om?.supported_parameters?.voice?.values;
+                if (Array.isArray(vals)) {
+                  for (const v of vals) if (typeof v === "string" && v && voices.length < 40) voices.push(v);
+                }
+              }
+              return {
+                id: m.id,
+                name: typeof m.name === "string" && m.name.trim() ? m.name.trim() : m.id,
+                voices,
+              };
+            });
+          if (list.length) ttsCache = { at: now, models: list };
+        }
+      } catch {
+        // Offline or timeout: fall back cleanly below.
+      }
+    }
+    return c.json({ hasKey, models: ttsCache?.models ?? FALLBACK_TTS_MODELS });
+  });
+
+  app.post("/api/agent/tts/speak", async (c) => {
+    const key = process.env.OPENROUTER_API_KEY?.trim();
+    if (!key) {
+      return c.json({ error: "OpenRouter API key is not configured.", needsKey: true }, 400);
+    }
+    const b = await body<{ text?: unknown; model?: unknown; voice?: unknown }>(c);
+    const rawInput = typeof b.text === "string" ? b.text.trim() : "";
+    if (!rawInput) throw new EtudeError("text is required", 400);
+    const input = rawInput.slice(0, 12_000);
+    const model = typeof b.model === "string" && b.model.trim() ? b.model.trim() : "elevenlabs/eleven-v4-turbo";
+    const voice = typeof b.voice === "string" && b.voice.trim() ? b.voice.trim() : undefined;
+
+    const payload: Record<string, unknown> = {
+      model,
+      input,
+      response_format: "mp3",
+    };
+    if (voice) payload.voice = voice;
+
+    const res = await fetch("https://openrouter.ai/api/v1/audio/speech", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${key}`,
+        "Content-Type": "application/json",
+        "HTTP-Referer": "https://etude.study",
+        "X-Title": "Etude",
+      },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(60_000),
+    });
+
+    if (!res.ok) {
+      const rawText = await res.text();
+      let parsed: { error?: { message?: string } | string } | null = null;
+      try {
+        parsed = JSON.parse(rawText);
+      } catch {
+        parsed = null;
+      }
+      const msg =
+        typeof parsed?.error === "string"
+          ? parsed.error
+          : parsed?.error?.message || rawText.slice(0, 200) || `OpenRouter TTS error (${res.status})`;
+      return c.json({ error: msg }, res.status >= 400 && res.status < 600 ? (res.status as 400) : 502);
+    }
+
+    const buf = await res.arrayBuffer();
+    const ct = res.headers.get("content-type") || "audio/mpeg";
+    return new Response(buf, {
+      status: 200,
+      headers: {
+        "Content-Type": ct,
+        "Cache-Control": "no-store",
+      },
+    });
   });
 }

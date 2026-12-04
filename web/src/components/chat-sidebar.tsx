@@ -87,14 +87,14 @@ const ChatRow = memo(function ChatRow({
   if (isEditing) return <RenameField title={chatTitle} onDone={(title) => onFinishRename(conv, title)} />;
   return (
     <li className={cn("csb-row group/row !rounded-[12px] transition-colors", isActive ? "!bg-foreground/[0.075]" : "hover:!bg-foreground/[0.045]", snippet && "has-snippet")} data-chat-row={conv.id}>
-      <button type="button" className="csb-row-main !min-h-[34px] !rounded-[12px] !px-2.5 !py-1.5 outline-ring focus-visible:outline-2" aria-current={isActive ? "true" : undefined} onClick={() => onPick(conv.id)} onDoubleClick={() => onStartEdit(conv.id)} title={chatTitle}>
+      <button type="button" className="csb-row-main !min-h-[34px] !rounded-[12px] !py-1.5 !pl-2.5 pr-2.5 outline-ring focus-visible:outline-2" aria-current={isActive ? "true" : undefined} onClick={() => onPick(conv.id)} onDoubleClick={() => onStartEdit(conv.id)} title={chatTitle}>
         {showFace && <AgentAvatar profile={profile} size={18} className="csb-row-face" />}
         <span className="min-w-0 flex-1">
           <span className={cn("block truncate text-[13.5px]", isActive ? "font-semibold text-foreground" : "text-foreground/85")} data-chat-title>{snippet && searchQuery ? <Marked text={chatTitle} q={searchQuery} /> : chatTitle}</span>
           {snippet && <span className="csb-snippet">{snippet}</span>}
         </span>
-        {isPinned && !isBusy && <Pin className="size-3 shrink-0 text-primary/80" />}
-        {isBusy && <Loader2 className="size-3.5 shrink-0 animate-spin text-primary" aria-label={t("agent.sidebar.writingReplyAria")} />}
+        {isPinned && !isBusy && <Pin className="csb-count size-3 shrink-0 !text-primary/80" />}
+        {isBusy && <Loader2 className="csb-count size-3.5 shrink-0 animate-spin !text-primary" aria-label={t("agent.sidebar.writingReplyAria")} />}
       </button>
       <DropdownMenu onOpenChange={(o) => !o && setSure(false)}>
         <DropdownMenuTrigger asChild>
@@ -446,10 +446,16 @@ export function ChatSidebar({ convs, profiles, active, current, overlay, embedde
                     const picked = who === p.id;
                     return (
                       <li key={p.id} className={cn("csb-row group/row !rounded-[12px] transition-colors", picked ? "!bg-primary/14 ring-1 ring-primary/30" : "hover:!bg-foreground/[0.045]")}>
-                        <button type="button" className="csb-row-main !min-h-[34px] !rounded-[12px] !px-2.5 !py-1.5 outline-ring focus-visible:outline-2" aria-pressed={picked} title={picked ? t("agent.sidebar.showEveryoneChats") : t("agent.sidebar.onlyChatsWith", { name })} onClick={() => setWho((w) => (w === p.id ? null : p.id))}>
+                        <button type="button" className="csb-row-main !min-h-[34px] !rounded-[12px] !py-1.5 !pl-2.5 pr-2.5 outline-ring focus-visible:outline-2" aria-pressed={picked} title={picked ? t("agent.sidebar.showEveryoneChats") : t("agent.sidebar.onlyChatsWith", { name })} onClick={() => setWho((w) => (w === p.id ? null : p.id))}>
                           <AgentAvatar profile={p} size={20} />
                           <span className={cn("min-w-0 flex-1 truncate text-[13.5px]", picked ? "font-semibold text-foreground" : "text-foreground/88")}>{name}</span>
-                          {picked ? <Check className="size-3.5 shrink-0 text-primary" /> : <span className="csb-count">{fmtNumber(counts[p.id] ?? 0)}</span>}
+                          {picked ? (
+                            <Check className={cn("size-3.5 shrink-0 text-primary", p.available && "csb-count !text-primary")} />
+                          ) : (
+                            <span className={cn("text-[11.5px] tabular-nums text-muted-foreground", p.available && "csb-count")}>
+                              {fmtNumber(counts[p.id] ?? 0)}
+                            </span>
+                          )}
                         </button>
                         <button type="button" aria-label={t("agent.sidebar.newChatWith", { name })} title={t("agent.sidebar.newChatWith", { name })} disabled={!p.available} className="csb-row-more !rounded-full outline-ring focus-visible:outline-2" onClick={() => (onNewWith(p.id), overlay && onClose())}>
                           <Plus className="size-3.5" />
@@ -524,6 +530,7 @@ export function SidebarChatsPanel({
   headerIcon,
   headerActionLabel,
   closeOnPick = false,
+  visible = true,
 }: {
   onClose(): void;
   onHeaderAction?(): void;
@@ -531,7 +538,10 @@ export function SidebarChatsPanel({
   headerActionLabel?: string;
   /** True in hover-peek mode so picking a chat folds the peek immediately; false while docked side-by-side. */
   closeOnPick?: boolean;
+  /** False while pre-mounted in the inactive layer of the morphing sidebar drawer (skips background polling). */
+  visible?: boolean;
 }) {
+  const isShown = visible;
   const profiles = useAgentProfiles();
   const docked = useDock();
   const [convs, setConvs] = useState<Conversation[]>([]);
@@ -548,10 +558,11 @@ export function SidebarChatsPanel({
           setRunning((prev) => (sameRunning(prev, r.running) ? prev : r.running));
         })
         .catch(() => {});
+    void load();
+    if (!isShown) return () => { alive = false; };
     const poll = () => {
       if (document.visibilityState === "visible") void load();
     };
-    void load();
     const timer = window.setInterval(poll, 4000);
     window.addEventListener(CHAT_CHANGED_EVENT, load);
     window.addEventListener(DATA_EVENT, load);
@@ -563,7 +574,7 @@ export function SidebarChatsPanel({
       window.removeEventListener(DATA_EVENT, load);
       document.removeEventListener("visibilitychange", poll);
     };
-  }, []);
+  }, [isShown]);
 
   const frontChat = docked.chats.find((c) => docked.shown[c.key]) ?? null;
   const active = frontChat?.conv ?? null;

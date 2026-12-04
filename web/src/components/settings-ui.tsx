@@ -32,6 +32,7 @@ const VALIDATION_KEYS: Record<string, string> = {
   "Enter the model name your endpoint serves": "settings.validation.endpointModel",
   "Letters, digits and underscores only": "settings.validation.envName",
   "Between 0 and 2": "settings.validation.temperature",
+  "Between 0 and 1": "settings.validation.temperatureAnthropic",
   "Between 1 and 600 seconds": "settings.validation.timeout",
   "Pick a model your ChatGPT plan offers": "settings.validation.chatgptModel",
   "Enter a model id": "settings.validation.decisionModel",

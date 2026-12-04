@@ -24,7 +24,7 @@ export interface DecisionProvider {
 }
 
 export interface OpenAiChatProvider {
-  /** Any OpenAI-compatible chat completions endpoint (OpenRouter, OpenAI, a local llama.cpp or vLLM server). */
+  /** Any OpenAI-compatible chat completions endpoint (OpenRouter, OpenAI, Google Gemini, Groq, DeepSeek, xAI, Ollama, LM Studio, llama.cpp, vLLM). */
   kind: "openai-chat";
   url: string;
   model: string;
@@ -32,6 +32,18 @@ export interface OpenAiChatProvider {
   timeoutMs?: number;
   vision?: boolean;
   temperature?: number;
+}
+
+export interface AnthropicProvider {
+  /** Anthropic's direct Messages API (`https://api.anthropic.com/v1/messages` or a compatible proxy). */
+  kind: "anthropic";
+  url?: string;
+  model: string;
+  apiKeyEnv?: string;
+  timeoutMs?: number;
+  vision?: boolean;
+  temperature?: number;
+  maxTokens?: number;
 }
 
 export interface ChatGptProvider {
@@ -56,11 +68,14 @@ export interface EtudeCloudProvider {
   temperature?: number;
 }
 
-export type ChatProvider = OpenAiChatProvider | ChatGptProvider | EtudeCloudProvider;
+export type ChatProvider = OpenAiChatProvider | AnthropicProvider | ChatGptProvider | EtudeCloudProvider;
 
 /** The env var a chat provider reads its key from (ChatGPT and Etude AI use none). */
 export function chatProviderKeyEnv(p: ChatProvider | null | undefined): string | undefined {
-  return p && p.kind === "openai-chat" ? p.apiKeyEnv : undefined;
+  if (!p) return undefined;
+  if (p.kind === "openai-chat") return p.apiKeyEnv;
+  if (p.kind === "anthropic") return p.apiKeyEnv;
+  return undefined;
 }
 
 export interface AiSettings {
@@ -71,7 +86,9 @@ export interface AiSettings {
   /** When to write feedback without being asked: on every AI-graded answer, only when wrong or partial, on every graded answer, or only on request. */
   autoFeedback: "ai-graded" | "wrong-or-partial" | "always" | "never";
   language: string;
-  /** The in-app agent. `model` is a model ref like `etude:<id>`, `chatgpt:gpt-6.1-sol`, `openrouter:<id>` or `custom:<id>`; null uses the feedback model. */
+  /** Optional OpenAI-compatible local server URL (Ollama, LM Studio, llama.cpp, vLLM) so local models appear in Ask even when grading uses a cloud provider. */
+  localUrl?: string;
+  /** The in-app agent. `model` is a model ref like `etude:<id>`, `chatgpt:<slug>`, `anthropic:<id>`, `openai:<id>`, `gemini:<id>`, `openrouter:<id>`, `local:<id>` or `custom:<id>`; null uses the feedback model. */
   agent?: { model: string | null; effort?: AgentEffort };
   /** External agents (ACP) the assistant can run as its brain, as `agent:<id>`. Only the user sets these. */
   agents?: AcpAgentDef[];
@@ -307,6 +324,44 @@ const FEEDBACK_STYLE = (lang: string) =>
 
 type HostedPurpose = "feedback" | "drawing" | "retry" | "chat";
 
+export const ANTHROPIC_MESSAGES_URL = "https://api.anthropic.com/v1/messages";
+export const ANTHROPIC_VERSION = "2023-06-01";
+
+/** Converts a data URL or http(s) URL into an Anthropic Messages image content block. */
+export function anthropicImageBlock(url: string): Record<string, unknown> {
+  const m = /^data:(image\/[a-z0-9.+-]+);base64,(.+)$/i.exec(url);
+  if (m) {
+    return { type: "image", source: { type: "base64", media_type: m[1].toLowerCase(), data: m[2] } };
+  }
+  return { type: "image", source: { type: "url", url } };
+}
+
+async function postAnthropic(url: string, body: unknown, apiKeyEnv: string | undefined, timeoutMs: number): Promise<any> {
+  const k = key(apiKeyEnv);
+  if (apiKeyEnv && !k) throw new AiError(`${apiKeyEnv} is not set`);
+  const res = await fetch(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "anthropic-version": ANTHROPIC_VERSION,
+      ...(k ? { "x-api-key": k } : {}),
+    },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(timeoutMs),
+  }).catch((e) => {
+    throw new AiError(e?.name === "TimeoutError" ? `timed out after ${timeoutMs} ms` : String(e?.message ?? e));
+  });
+  const text = await res.text().catch((e) => {
+    throw new AiError(e?.name === "TimeoutError" ? `timed out after ${timeoutMs} ms` : String(e?.message ?? e));
+  });
+  if (!res.ok) throw new AiError(`HTTP ${res.status}: ${text.slice(0, 300)}`);
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new AiError(`bad JSON from Anthropic: ${text.slice(0, 200)}`);
+  }
+}
+
 async function chat(p: ChatProvider, system: string, user: string, image: string | null, json: boolean, opts: AiRunOptions, purpose: HostedPurpose = "feedback") {
   const t0 = Date.now();
   allowed(p, opts);
@@ -326,6 +381,29 @@ async function chat(p: ChatProvider, system: string, user: string, image: string
       // The engine treats AiError as "grading failed, let the learner self-rate"; keep that path.
       throw new AiError((e as Error).message);
     }
+  }
+  if (p.kind === "anthropic") {
+    const url = p.url?.trim() || ANTHROPIC_MESSAGES_URL;
+    const content: unknown = image
+      ? [anthropicImageBlock(image), { type: "text", text: user }]
+      : user;
+    const reply = await postAnthropic(
+      url,
+      {
+        model: p.model,
+        max_tokens: p.maxTokens ?? 4096,
+        temperature: p.temperature ?? 0.3,
+        system,
+        messages: [{ role: "user", content }],
+      },
+      p.apiKeyEnv,
+      p.timeoutMs ?? 45_000,
+    );
+    const text: string = Array.isArray(reply?.content)
+      ? reply.content.filter((b: any) => b?.type === "text" && typeof b.text === "string").map((b: any) => b.text).join("")
+      : "";
+    if (!text.trim()) throw new AiError("language model returned no text");
+    return { text: text.trim(), model: reply.model ?? p.model, ms: Date.now() - t0, cost: undefined, credits: undefined };
   }
   const content: any = image
     ? [
@@ -360,21 +438,29 @@ async function chat(p: ChatProvider, system: string, user: string, image: string
       credits: typeof reply.etudeCredits?.charged === "number" ? reply.etudeCredits.charged : undefined,
     };
   }
-  const reply = await post(
-    p.url,
-    {
-      model: p.model,
-      temperature: p.temperature ?? 0.3,
-      messages: [
-        { role: "system", content: system },
-        { role: "user", content },
-      ],
-      ...(json ? { response_format: { type: "json_object" } } : {}),
-      usage: { include: true },
-    },
-    p.apiKeyEnv,
-    p.timeoutMs ?? 45000,
-  );
+  const openrouter = /openrouter\.ai/.test(p.url);
+  const reqBody: Record<string, unknown> = {
+    model: p.model,
+    temperature: p.temperature ?? 0.3,
+    messages: [
+      { role: "system", content: system },
+      { role: "user", content },
+    ],
+    ...(json ? { response_format: { type: "json_object" } } : {}),
+    ...(openrouter ? { usage: { include: true } } : {}),
+  };
+  let reply: any;
+  try {
+    reply = await post(p.url, reqBody, p.apiKeyEnv, p.timeoutMs ?? 45000);
+  } catch (e) {
+    // Some local OpenAI-compatible servers reject response_format: json_object; retry without it since parseJson extracts JSON anyway.
+    if (json && e instanceof AiError && /HTTP 400|response_format/i.test(e.message)) {
+      delete reqBody.response_format;
+      reply = await post(p.url, reqBody, p.apiKeyEnv, p.timeoutMs ?? 45000);
+    } else {
+      throw e;
+    }
+  }
   const text: string = reply?.choices?.[0]?.message?.content ?? "";
   if (!text.trim()) throw new AiError("language model returned no text");
   return { text: text.trim(), model: reply.model ?? p.model, ms: Date.now() - t0, cost: reply.usage?.cost as number | undefined, credits: undefined };

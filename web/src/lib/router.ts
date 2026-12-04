@@ -16,17 +16,26 @@ export function appPath(pathname = location.pathname): string {
 /** A screen's path ("/study?deck=X") as a URL path the browser can show. */
 export const withBase = (to: string) => (BASE && to.startsWith("/") ? BASE + to : to);
 
+const currentHref = () => appPath() + location.search + location.hash;
+let lastHref = currentHref();
 const listeners = new Set<() => void>();
-const notify = () => listeners.forEach((l) => l());
+const notify = () => {
+  lastHref = currentHref();
+  listeners.forEach((l) => l());
+};
 window.addEventListener("popstate", notify);
 
 /** Called after every navigation; the app swaps it to scroll only once the old screen has faded out. */
 export const navScroll = { top: (_to: string) => window.scrollTo(0, 0) };
 
 export function navigate(to: string, opts: { replace?: boolean } = {}) {
-  if (to === appPath() + location.search + location.hash) return;
-  if (opts.replace) history.replaceState(null, "", withBase(to));
-  else history.pushState(null, "", withBase(to));
+  const cur = currentHref();
+  if (to !== cur) {
+    if (opts.replace) history.replaceState(null, "", withBase(to));
+    else history.pushState(null, "", withBase(to));
+  } else if (to === lastHref) {
+    return;
+  }
   notify();
   navScroll.top(to);
 }
@@ -36,6 +45,18 @@ export function navigate(to: string, opts: { replace?: boolean } = {}) {
  * window's address, so a Library in one pane and a Browse in another each see where they are.
  */
 export const LocationContext = createContext<string | null>(null);
+
+/**
+ * How a screen updates its own query/sub-route in place (e.g. Browse's ?q= / ?item= or Deck's ?tab=).
+ * Inside a Notebook screen tab, ScreenPane provides a handler that updates that tab's stored route (and the
+ * browser URL only when focused) instead of mutating window.location behind the router's back.
+ */
+export const ReplaceRouteContext = createContext<((to: string) => void) | null>(null);
+const replaceWindowRoute = (to: string) => navigate(to, { replace: true });
+
+export function useReplaceRoute(): (to: string) => void {
+  return useContext(ReplaceRouteContext) ?? replaceWindowRoute;
+}
 
 export function useLocation() {
   const own = useContext(LocationContext);

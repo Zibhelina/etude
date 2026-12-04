@@ -454,4 +454,4 @@ Etude is free software under the [GNU Affero General Public License v3.0](LICENS
 
 **Commercial license.** If you want to build Etude into a closed-source product or run it as a service without the AGPL's obligations, write to hello@etude.study for a commercial license.
 
-**Name and logo.** The AGPL covers the code, not the Etude name or the ε logo. See [TRADEMARK.md](TRADEMARK.md).
+**Name and logo.** The AGPL covers the code, not the Etude name or logo. See [TRADEMARK.md](TRADEMARK.md).

@@ -1,6 +1,6 @@
 # Etude name and logo
 
-The code is AGPL-3.0, but the name **Etude**, the **ε** logo and the etude.study domain belong to João Henrique Costa Araujo and are not covered by the code license.
+The code is AGPL-3.0, but the name **Etude**, the Etude logo (the Origami Tsuru mark and legacy ε mark) and the etude.study domain belong to João Henrique Costa Araujo and are not covered by the code license.
 
 You can:
 
@@ -10,7 +10,7 @@ You can:
 
 You need written permission (hello@etude.study) to:
 
-- publish a modified version, fork or hosted service under the name Etude or with the ε logo;
+- publish a modified version, fork or hosted service under the name Etude or with the Etude logo;
 - use a name or logo that could be confused with Etude;
 - sell anything under the Etude name.
 

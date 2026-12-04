@@ -681,15 +681,13 @@
 }
 
 /* App Store Shelves & Squircle Rows (flat matte, zero shadows) */
-.mk-shelf { margin-bottom: 34px; }
+.mk-shelf { margin-bottom: 40px; }
 .mk-shelf-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
   margin-bottom: 12px;
-  padding-top: 14px;
-  border-top: 1px solid var(--et-hairline);
 }
 .mk-shelf-head h2 {
   font-size: 20px;
@@ -1013,21 +1011,6 @@
   min-width: 0;
   flex: 1;
   padding: 2px 0;
-}
-.mk-as-row.divided .mk-as-row-body::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -10px;
-  height: 1px;
-  background: var(--et-hairline);
-  pointer-events: none;
-  transition: opacity 140ms ease;
-}
-.mk-as-row:hover .mk-as-row-body::after,
-.mk-as-row:has(+ .mk-as-row:hover) .mk-as-row-body::after {
-  opacity: 0;
 }
 .mk-as-row-title {
   display: flex;

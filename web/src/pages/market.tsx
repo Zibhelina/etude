@@ -452,7 +452,7 @@ export function MarketPage() {
                     <div className="et-shimmer h-[clamp(320px,40cqw,400px)] w-full rounded-[22px]" />
                   </div>
                 </div>
-                <div className="border-t border-[var(--et-hairline)] pt-4">
+                <div>
                   <div className="et-shimmer mb-4 h-5 w-24 rounded-full" />
                   <div className="grid gap-x-6 gap-y-2 md:grid-cols-2 lg:grid-cols-3">
                     {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => (

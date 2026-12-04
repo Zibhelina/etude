@@ -22,7 +22,7 @@ const HERE = import.meta.dirname;
 const ROOT = join(HERE, "..");
 const PAGES = pathToFileURL(join(HERE, "pages")).href + "/";
 const VERSION: string = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).version;
-const DEFAULT_BG = "#0f0f0f";
+const DEFAULT_BG = "#070707";
 const isMac = process.platform === "darwin";
 /** What Etude's own pages may use (plus audio-only microphone for Ask dictation). Camera, location, notifications and card frames stay refused. */
 const PERMISSIONS = new Set(["clipboard-read", "clipboard-sanitized-write", "fullscreen", "midi", "midiSysex"]);

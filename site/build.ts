@@ -489,4 +489,42 @@ execFileSync(process.execPath, [join(root, "node_modules/vite/bin/vite.js"), "bu
   env: { ...process.env, VITE_APP_BASE: "/app", ETUDE_BROWSER_OUT: join(out, "app") },
 });
 
+// Content-hash cache busting (?v=<sha8>) so returning visitors never mix fresh HTML with stale cached CSS/JS/icons.
+{
+  const hashOf = (rel: string) =>
+    createHash("sha256").update(readFileSync(join(out, rel))).digest("hex").slice(0, 8);
+  const dataV = hashOf("data.js");
+  const siteJsPath = join(out, "assets/site.js");
+  if (existsSync(siteJsPath)) {
+    writeFileSync(siteJsPath, readFileSync(siteJsPath, "utf8").replaceAll('"../data.js"', `"../data.js?v=${dataV}"`));
+  }
+  const versions = new Map<string, string>();
+  for (const rel of ["data.js", "assets/site.css", "assets/pages.css", "assets/site.js", "assets/page.js", "assets/demo-driver.js", "assets/og.png", "favicon.svg"]) {
+    if (existsSync(join(out, rel))) versions.set(rel, hashOf(rel));
+  }
+  const stamp = (html: string) => {
+    let next = html;
+    for (const [rel, v] of versions) {
+      const esc = rel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      next = next.replace(new RegExp(`\\b(href|src|content)="((?:https://etude\\.study/|\\.\\./|/)?${esc})"`, "g"), `$1="$2?v=${v}"`);
+    }
+    return next;
+  };
+  const htmlDirs = [out];
+  const siteLocalesDir = join(here, "locales");
+  if (existsSync(siteLocalesDir)) {
+    for (const loc of readdirSync(siteLocalesDir)) {
+      if (existsSync(join(out, loc))) htmlDirs.push(join(out, loc));
+    }
+  }
+  if (existsSync(join(out, "frames"))) htmlDirs.push(join(out, "frames"));
+  for (const dir of htmlDirs) {
+    for (const f of readdirSync(dir)) {
+      if (!f.endsWith(".html")) continue;
+      const p = join(dir, f);
+      writeFileSync(p, stamp(readFileSync(p, "utf8")));
+    }
+  }
+}
+
 console.log(JSON.stringify({ out, version: pkg.version, demos: demos.map((d) => d.type), gallery: gallery.length }));

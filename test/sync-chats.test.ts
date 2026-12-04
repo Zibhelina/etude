@@ -64,7 +64,7 @@ test("fresh device joining existing vault does not clobber remote agentProfiles,
     // Time advances before Device B installs and completes onboarding (which writes a default settings row).
     await new Promise((r) => setTimeout(r, 25));
     b.updateSettings({ onboarding: { done: true, level: "standard" } });
-    assert.equal(b.settings().theme, "system");
+    assert.equal(b.settings().theme, "midnight");
     assert.equal(b.settings().vim, false);
     assert.deepEqual(b.settings().agentProfiles.map((p) => p.id), ["minimi"]);
 

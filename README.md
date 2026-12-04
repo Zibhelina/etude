@@ -64,11 +64,11 @@ Every card below is a real card type from the [showcase pack](examples/showcase/
 <tr>
 <td width="50%" valign="top">
 <p><b>Play chords on a piano.</b> A new root and quality every review. Any voicing or inversion counts, because the grader compares pitch classes. Hear your chord and the right one.</p>
-<img src="docs/screenshots/cards/chord.png" alt="Building an A major 7th chord on a piano keyboard, with each chord tone checked">
+<img src="docs/screenshots/cards/chord.png" alt="Building a B diminished triad on a piano keyboard, with each chord tone checked">
 </td>
 <td width="50%" valign="top">
 <p><b>Read music.</b> A new note on the treble or bass staff every review, ledger lines and accidentals included. Answer on the keyboard or with the letter keys.</p>
-<img src="docs/screenshots/cards/staff.png" alt="Middle C on a treble staff with a piano keyboard to answer on">
+<img src="docs/screenshots/cards/staff.png" alt="A note with ledger lines on a treble staff with a piano keyboard to answer on">
 </td>
 </tr>
 <tr>

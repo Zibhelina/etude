@@ -134,6 +134,9 @@ const config: Configuration = {
     // Absolute: codesign doesn't run from this folder.
     entitlements: join(DESKTOP, "build", "entitlements.mac.plist"),
     entitlementsInherit: join(DESKTOP, "build", "entitlements.mac.plist"),
+    extendInfo: {
+      NSMicrophoneUsageDescription: "Etude uses the microphone for voice dictation in Ask.",
+    },
     // Inside the app folder only native modules are code; the app's seal covers the other files.
     signIgnore: ["/Contents/Resources/app/(?!.*\\.node$)"],
     ...(signed ? { notarize: notarized } : { identity: "-" }),

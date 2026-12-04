@@ -530,6 +530,7 @@ export function SidebarChatsPanel({
   headerIcon,
   headerActionLabel,
   closeOnPick = false,
+  visible = true,
 }: {
   onClose(): void;
   onHeaderAction?(): void;
@@ -537,7 +538,10 @@ export function SidebarChatsPanel({
   headerActionLabel?: string;
   /** True in hover-peek mode so picking a chat folds the peek immediately; false while docked side-by-side. */
   closeOnPick?: boolean;
+  /** False while pre-mounted in the inactive layer of the morphing sidebar drawer (skips background polling). */
+  visible?: boolean;
 }) {
+  const isShown = visible;
   const profiles = useAgentProfiles();
   const docked = useDock();
   const [convs, setConvs] = useState<Conversation[]>([]);
@@ -554,10 +558,11 @@ export function SidebarChatsPanel({
           setRunning((prev) => (sameRunning(prev, r.running) ? prev : r.running));
         })
         .catch(() => {});
+    void load();
+    if (!isShown) return () => { alive = false; };
     const poll = () => {
       if (document.visibilityState === "visible") void load();
     };
-    void load();
     const timer = window.setInterval(poll, 4000);
     window.addEventListener(CHAT_CHANGED_EVENT, load);
     window.addEventListener(DATA_EVENT, load);
@@ -569,7 +574,7 @@ export function SidebarChatsPanel({
       window.removeEventListener(DATA_EVENT, load);
       document.removeEventListener("visibilitychange", poll);
     };
-  }, []);
+  }, [isShown]);
 
   const frontChat = docked.chats.find((c) => docked.shown[c.key]) ?? null;
   const active = frontChat?.conv ?? null;

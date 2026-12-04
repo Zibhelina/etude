@@ -275,14 +275,14 @@ export const EmptyState = memo(function EmptyState({ today: todayProp }: { onPic
   const today = todayProp !== undefined ? todayProp : fetched;
   if (profile?.banner && profile.available)
     return (
-      <div className="agent-rise my-auto w-full py-3" data-agent-empty>
+      <div className="my-auto w-full py-3" data-agent-empty>
         <EtudeImg src={mediaUrl(profile.banner)} alt={profile.name} draggable={false} data-agent-banner={profile.id} className="agent-banner" />
       </div>
     );
   const due = today?.due ?? 0;
   const unavailable = Boolean(profile && !profile.available);
   return (
-    <div className="agent-rise mt-auto flex flex-col items-center pb-6 text-center">
+    <div className="mt-auto flex flex-col items-center pb-6 text-center">
       <div className="agent-empty-orb">
         {profile ? (
           <AgentAvatar profile={profile} size={50} className="ring-1 ring-foreground/15" />
@@ -316,7 +316,7 @@ export const EmptyStateLinks = memo(function EmptyStateLinks({ onPick, onFile, t
   const ideas = buildEmptyIdeas(today, t);
   if (!ideas.length) return null;
   return (
-    <div className="agent-rise mx-auto flex w-full max-w-[608px] flex-wrap items-center justify-center gap-x-5 gap-y-1.5 px-4 pt-3 pb-4 phone:gap-x-3.5 phone:px-3.5">
+    <div className="mx-auto flex w-full max-w-[608px] flex-wrap items-center justify-center gap-x-5 gap-y-1.5 px-4 pt-3 pb-4 phone:gap-x-3.5 phone:px-3.5">
       {ideas.map(({ label, say, file, kind }) => {
         const Icon = IDEA_ICON[kind];
         return (
@@ -388,7 +388,7 @@ function UserMessageView({ m, conv, launch }: { m: Message; conv: string; launch
   const you = useContext(YouContext) || bubble;
   const c = m.content as UserContent;
   return (
-    <div className={cn(launch ? "agent-user-launch" : "agent-rise", "flex flex-col items-end gap-1.5")} data-agent-user>
+    <div className={cn(launch && "agent-user-launch", "flex flex-col items-end gap-1.5")} data-agent-user>
       {c.attachments?.length > 0 && (
         <div className="flex flex-wrap justify-end gap-1.5">
           {c.attachments.map((a) => (
@@ -412,7 +412,7 @@ function AssistantMessageView({ m, conv, last, onUndo }: { m: Message; conv: str
   const undo = c.changed && !m.undone && m.canUndo;
   return (
     <RichContext.Provider value={mine}>
-    <div className={cn("group/reply agent-rise flex flex-col", bubble ? "gap-2.5" : "gap-1.5")} data-agent-reply>
+    <div className={cn("group/reply flex flex-col", bubble ? "gap-2.5" : "gap-1.5")} data-agent-reply>
       <Said
         below={(undo || (c.changed && m.undone)) && (
         <div
@@ -462,7 +462,7 @@ export const LiveView = memo(function LiveView({ live, onAnswer }: { live: Live;
   const running = live.items.some((i) => i.type === "tool" && i.status === "running" && !i.lookup);
   const lastIsText = live.items[live.items.length - 1]?.type === "text";
   return (
-    <div className={cn("agent-rise flex flex-col", bubble ? "gap-2.5" : "gap-1.5")}>
+    <div className={cn("flex flex-col", bubble ? "gap-2.5" : "gap-1.5")}>
       <Said>
         <Items items={live.items} onAnswer={onAnswer} live />
       {live.error &&

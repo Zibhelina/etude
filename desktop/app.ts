@@ -2,7 +2,7 @@
 // tab can't do. The first window is the main one (its size and place are kept, errors show there); New window
 // (File, Ctrl+Shift+N, the page's right-click menu) opens more, each with its own tabs (web/src/lib/window-store.ts).
 // Card frames keep exactly the access they have in a browser.
-import { app, BrowserWindow, dialog, ipcMain, Menu, screen, session, shell, type IpcMainInvokeEvent, type MenuItemConstructorOptions } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, screen, session, shell, systemPreferences, type IpcMainInvokeEvent, type MenuItemConstructorOptions } from "electron";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -24,8 +24,10 @@ const PAGES = pathToFileURL(join(HERE, "pages")).href + "/";
 const VERSION: string = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).version;
 const DEFAULT_BG = "#0f0f0f";
 const isMac = process.platform === "darwin";
-/** What Etude's own pages may use. Everything else (camera, microphone, location, notifications…) is refused. */
+/** What Etude's own pages may use (plus audio-only microphone for Ask dictation). Camera, location, notifications and card frames stay refused. */
 const PERMISSIONS = new Set(["clipboard-read", "clipboard-sanitized-write", "fullscreen", "midi", "midiSysex"]);
+const isAudioMedia = (permission: string, mediaTypes?: string[]) =>
+  permission === "media" && (!mediaTypes?.length || mediaTypes.every((m) => m === "audio"));
 
 /** The main window. */
 let win: BrowserWindow | null = null;
@@ -391,12 +393,34 @@ function openOutside(url: string) {
 
 // ---------------------------------------------------------------- permissions and the bridge
 
+function allowPermissionRequest(permission: string, done: (grant: boolean) => void, mediaTypes?: string[]) {
+  if (isAudioMedia(permission, mediaTypes)) {
+    if (isMac) {
+      void systemPreferences.askForMediaAccess("microphone").then(
+        (ok) => done(ok),
+        () => done(false),
+      );
+      return;
+    }
+    return done(true);
+  }
+  done(PERMISSIONS.has(permission));
+}
+
+function allowPermissionCheck(permission: string, mediaType?: string): boolean {
+  if (permission === "media") {
+    if (mediaType && mediaType !== "audio") return false;
+    return !isMac || systemPreferences.getMediaAccessStatus("microphone") === "granted";
+  }
+  return PERMISSIONS.has(permission);
+}
+
 function protect() {
   protectWeb();
   const ses = session.defaultSession;
-  ses.setPermissionRequestHandler((_wc, permission, done, details) => done(PERMISSIONS.has(permission) && details.isMainFrame && !!engine?.contains(details.requestingUrl)));
+  ses.setPermissionRequestHandler((_wc, permission, done, details) => (details.isMainFrame && !!engine?.contains(details.requestingUrl) ? allowPermissionRequest(permission, done, "mediaTypes" in details ? details.mediaTypes : undefined) : done(false)));
   // Card frames are on the engine's address too, so "top frame only" is what keeps them out.
-  ses.setPermissionCheckHandler((_wc, permission, origin, details) => PERMISSIONS.has(permission) && details.isMainFrame && !!engine?.contains(details.requestingUrl || origin));
+  ses.setPermissionCheckHandler((_wc, permission, origin, details) => details.isMainFrame && !!engine?.contains(details.requestingUrl || origin) && allowPermissionCheck(permission, "mediaType" in details ? details.mediaType : undefined));
 }
 
 /** The requests in preload.cjs, taken only from a window's top frame showing Etude or the app's own pages. */

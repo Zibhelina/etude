@@ -22,6 +22,7 @@ import { Command, CommandEmpty, CommandGroup, CommandItem, CommandList } from "@
 import { citations, RichBlock, RichContext, RichMarkdown, SourceList, Zoom, richSegments } from "@/components/agent-rich";
 import { Logo } from "@/components/logo";
 import { useMinimiFace } from "@/lib/minimi-face";
+import { useAskWelcome } from "@/lib/use-ask-welcome";
 import { agentApi, type AssistantContent, type Attachment, type BackgroundTask, type FileDiff, type Item, type Message, type ModelGroup, type PlanEntry, type ToolItem, type UserContent } from "@/lib/agent";
 import { navigate } from "@/lib/router";
 import { EtudeImg } from "@/lib/local-url";
@@ -241,9 +242,11 @@ type Idea = { label: string; say?: string; file?: boolean; hot?: boolean; kind: 
 
 export type AgentToday = { due: number; decks: number; top: string | null };
 
+let cachedAgentToday: AgentToday | null = null;
+
 /** What's due today across the study decks (top level, Watch decks left out), and the deck carrying most of it. */
 export function useAgentToday(enabled = true) {
-  const [t, setT] = useState<AgentToday | null>(null);
+  const [t, setT] = useState<AgentToday | null>(() => cachedAgentToday);
   useEffect(() => {
     if (!enabled) return;
     let live = true;
@@ -256,9 +259,16 @@ export function useAgentToday(enabled = true) {
         const study = open.filter((d) => d.mode !== "watch" && !names.has(d.name.split("::").slice(0, -1).join("::")));
         const work = (d: (typeof study)[number]) => d.new + d.learning + d.review;
         const top = [...study].sort((a, b) => work(b) - work(a))[0];
-        setT({ due: study.reduce((a, d) => a + work(d), 0), decks: study.length, top: top && work(top) > 0 ? top.name : null });
+        const next: AgentToday = { due: study.reduce((a, d) => a + work(d), 0), decks: study.length, top: top && work(top) > 0 ? top.name : null };
+        cachedAgentToday = next;
+        setT(next);
       })
-      .catch(() => live && setT({ due: 0, decks: 0, top: null }));
+      .catch(() => {
+        if (!live) return;
+        const fallback: AgentToday = { due: 0, decks: 0, top: null };
+        cachedAgentToday = fallback;
+        setT(fallback);
+      });
     return () => {
       live = false;
     };
@@ -284,6 +294,7 @@ function buildEmptyIdeas(today: AgentToday | null, t: ReturnType<typeof useI18n>
  */
 export const EmptyState = memo(function EmptyState({
   today: todayProp,
+  seedKey,
   onPickProfile,
   flipping = false,
   onFlipChange,
@@ -291,6 +302,7 @@ export const EmptyState = memo(function EmptyState({
   onPick?(t: string): void;
   onFile?(): void;
   today?: AgentToday | null;
+  seedKey?: string | null;
   onPickProfile?(id: string): void;
   flipping?: boolean;
   onFlipChange?(flipping: boolean): void;
@@ -300,6 +312,7 @@ export const EmptyState = memo(function EmptyState({
   const { profiles } = useAgentProfiles();
   const fetched = useAgentToday(todayProp === undefined);
   const today = todayProp !== undefined ? todayProp : fetched;
+  const welcome = useAskWelcome({ today, seedKey: seedKey ?? null });
   const nextAfterBanner = useMemo(() => {
     if (!profile || !onPickProfile) return null;
     const avail = profiles.filter((p) => p.available);
@@ -326,10 +339,9 @@ export const EmptyState = memo(function EmptyState({
         )}
       </div>
     );
-  const due = today?.due ?? 0;
   const unavailable = Boolean(profile && !profile.available);
   return (
-    <div className="mt-auto flex flex-col items-center pb-6 text-center">
+    <div className="mt-auto flex flex-col items-center pb-6 text-center" data-ask-welcome={welcome.id}>
       <div className="agent-empty-orb">
         {profile ? (
           <AgentCoin
@@ -343,8 +355,11 @@ export const EmptyState = memo(function EmptyState({
           <Logo tile className="size-16 rounded-[18px] ring-2 ring-primary/85 ring-offset-[3px] ring-offset-background" />
         )}
       </div>
-      <p className="agent-empty-title mt-4 text-[25px] leading-[1.15] text-foreground phone:text-[22px]">
-        {today && !due && today.decks ? t("agent.empty.titleMake") : t("agent.empty.titlePractice")}
+      <h1 className="agent-empty-title mt-4 text-[25px] leading-[1.2] text-foreground phone:text-[22px]">
+        {welcome.title}
+      </h1>
+      <p className="mt-1.5 max-w-[36ch] text-[17px] leading-[1.35] font-normal tracking-[-0.015em] text-muted-foreground phone:text-[15.5px]">
+        {welcome.subtitle}
       </p>
       {unavailable && (
         <p className="mt-2 max-w-[46ch] text-[13.5px] leading-relaxed text-foreground/75" data-agent-bubble>

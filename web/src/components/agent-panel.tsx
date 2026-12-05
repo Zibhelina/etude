@@ -1717,7 +1717,7 @@ const ChatTab = memo(function ChatTab({ tab, active, ask, phone, docked = false,
             </div>
           ) : empty ? (
             <div className="mx-auto flex w-full max-w-[608px] flex-1 flex-col">
-              <EmptyState onPick={suggest} onFile={() => fileInput.current?.click()} today={emptyToday} onPickProfile={pickProfile} flipping={coinFlipping} onFlipChange={setCoinFlipping} />
+              <EmptyState onPick={suggest} onFile={() => fileInput.current?.click()} today={emptyToday} seedKey={conv?.id ?? "new"} onPickProfile={pickProfile} flipping={coinFlipping} onFlipChange={setCoinFlipping} />
             </div>
           ) : (
             <RichContext.Provider value={host}>

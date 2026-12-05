@@ -27047,5 +27047,325 @@
     "description": "Short description on the Cards from notes onboarding tile.",
     "kind": "body",
     "maxChars": 80
+  },
+  "agent.welcome.holiday.aprilFools.sub": {
+    "description": "Ask empty chat subtitle on April Fools' Day.",
+    "kind": "sentence"
+  },
+  "agent.welcome.holiday.aprilFools.title": {
+    "description": "Ask empty chat greeting title on April Fools' Day (April 1).",
+    "kind": "heading"
+  },
+  "agent.welcome.holiday.christmas.sub": {
+    "description": "Ask empty chat subtitle on Christmas Day.",
+    "kind": "sentence"
+  },
+  "agent.welcome.holiday.christmas.title": {
+    "description": "Ask empty chat greeting title on Christmas Day (December 25).",
+    "kind": "heading"
+  },
+  "agent.welcome.holiday.christmasEve.sub": {
+    "description": "Ask empty chat subtitle on Christmas Eve.",
+    "kind": "sentence"
+  },
+  "agent.welcome.holiday.christmasEve.title": {
+    "description": "Ask empty chat greeting title on Christmas Eve (December 24).",
+    "kind": "heading"
+  },
+  "agent.welcome.holiday.earthDay.sub": {
+    "description": "Ask empty chat subtitle on Earth Day.",
+    "kind": "sentence"
+  },
+  "agent.welcome.holiday.earthDay.title": {
+    "description": "Ask empty chat greeting title on Earth Day (April 22).",
+    "kind": "heading"
+  },
+  "agent.welcome.holiday.easter.sub": {
+    "description": "Ask empty chat subtitle on Easter Sunday.",
+    "kind": "sentence"
+  },
+  "agent.welcome.holiday.easter.title": {
+    "description": "Ask empty chat greeting title on Easter Sunday.",
+    "kind": "heading"
+  },
+  "agent.welcome.holiday.friday13.sub": {
+    "description": "Ask empty chat subtitle on Friday the 13th.",
+    "kind": "sentence"
+  },
+  "agent.welcome.holiday.friday13.title": {
+    "description": "Ask empty chat greeting title on Friday the 13th.",
+    "kind": "heading"
+  },
+  "agent.welcome.holiday.halloween.sub": {
+    "description": "Ask empty chat subtitle on Halloween.",
+    "kind": "sentence"
+  },
+  "agent.welcome.holiday.halloween.title": {
+    "description": "Ask empty chat greeting title on Halloween (October 31).",
+    "kind": "heading"
+  },
+  "agent.welcome.holiday.leapDay.sub": {
+    "description": "Ask empty chat subtitle on Leap Day.",
+    "kind": "sentence"
+  },
+  "agent.welcome.holiday.leapDay.title": {
+    "description": "Ask empty chat greeting title on Leap Day (February 29).",
+    "kind": "heading"
+  },
+  "agent.welcome.holiday.lunarNewYear.sub": {
+    "description": "Ask empty chat subtitle on Lunar New Year.",
+    "kind": "sentence"
+  },
+  "agent.welcome.holiday.lunarNewYear.title": {
+    "description": "Ask empty chat greeting title on Lunar New Year.",
+    "kind": "heading"
+  },
+  "agent.welcome.holiday.mayDay.sub": {
+    "description": "Ask empty chat subtitle on May Day.",
+    "kind": "sentence"
+  },
+  "agent.welcome.holiday.mayDay.title": {
+    "description": "Ask empty chat greeting title on May Day / Labor Day (May 1).",
+    "kind": "heading"
+  },
+  "agent.welcome.holiday.newYear.sub": {
+    "description": "Ask empty chat subtitle on New Year's Day.",
+    "kind": "sentence"
+  },
+  "agent.welcome.holiday.newYear.title": {
+    "description": "Ask empty chat greeting title on New Year's Day (January 1).",
+    "kind": "heading"
+  },
+  "agent.welcome.holiday.newYearsEve.sub": {
+    "description": "Ask empty chat subtitle on New Year's Eve.",
+    "kind": "sentence"
+  },
+  "agent.welcome.holiday.newYearsEve.title": {
+    "description": "Ask empty chat greeting title on New Year's Eve (December 31).",
+    "kind": "heading"
+  },
+  "agent.welcome.holiday.piDay.sub": {
+    "description": "Ask empty chat subtitle on Pi Day.",
+    "kind": "sentence"
+  },
+  "agent.welcome.holiday.piDay.title": {
+    "description": "Ask empty chat greeting title on Pi Day (March 14).",
+    "kind": "heading"
+  },
+  "agent.welcome.holiday.programmersDay.sub": {
+    "description": "Ask empty chat subtitle on Programmer's Day.",
+    "kind": "sentence"
+  },
+  "agent.welcome.holiday.programmersDay.title": {
+    "description": "Ask empty chat greeting title on Programmer's Day (256th day of the year).",
+    "kind": "heading"
+  },
+  "agent.welcome.holiday.valentines.sub": {
+    "description": "Ask empty chat subtitle on Valentine's Day.",
+    "kind": "sentence"
+  },
+  "agent.welcome.holiday.valentines.title": {
+    "description": "Ask empty chat greeting title on Valentine's Day (February 14).",
+    "kind": "heading"
+  },
+  "agent.welcome.holiday.womensDay.sub": {
+    "description": "Ask empty chat subtitle on International Women's Day.",
+    "kind": "sentence"
+  },
+  "agent.welcome.holiday.womensDay.title": {
+    "description": "Ask empty chat greeting title on International Women's Day (March 8).",
+    "kind": "heading"
+  },
+  "agent.welcome.milestone.firstOfMonth.title": {
+    "description": "Ask empty chat greeting title on the first day of a new month.",
+    "kind": "heading"
+  },
+  "agent.welcome.study.allDone.title": {
+    "description": "Ask empty chat greeting title when all due cards for today are done.",
+    "kind": "heading"
+  },
+  "agent.welcome.sub.allDone.1": {
+    "description": "Ask empty chat subtitle when all due cards for today are reviewed.",
+    "kind": "sentence"
+  },
+  "agent.welcome.sub.evening.1": {
+    "description": "Ask empty chat evening subtitle variant 1.",
+    "kind": "sentence"
+  },
+  "agent.welcome.sub.evening.2": {
+    "description": "Ask empty chat evening subtitle variant 2.",
+    "kind": "sentence"
+  },
+  "agent.welcome.sub.firstOfMonth.1": {
+    "description": "Ask empty chat first-of-the-month subtitle.",
+    "kind": "sentence"
+  },
+  "agent.welcome.sub.friday.1": {
+    "description": "Ask empty chat Friday subtitle variant 1.",
+    "kind": "sentence"
+  },
+  "agent.welcome.sub.friday.2": {
+    "description": "Ask empty chat Friday subtitle variant 2.",
+    "kind": "sentence"
+  },
+  "agent.welcome.sub.general.1": {
+    "description": "Ask empty chat general subtitle variant 1.",
+    "kind": "sentence"
+  },
+  "agent.welcome.sub.general.2": {
+    "description": "Ask empty chat general subtitle variant 2.",
+    "kind": "sentence"
+  },
+  "agent.welcome.sub.general.3": {
+    "description": "Ask empty chat general subtitle variant 3.",
+    "kind": "sentence"
+  },
+  "agent.welcome.sub.general.4": {
+    "description": "Ask empty chat general subtitle variant 4.",
+    "kind": "sentence"
+  },
+  "agent.welcome.sub.general.5": {
+    "description": "Ask empty chat general subtitle variant 5.",
+    "kind": "sentence"
+  },
+  "agent.welcome.sub.lateNight.1": {
+    "description": "Ask empty chat late-night subtitle variant 1.",
+    "kind": "sentence"
+  },
+  "agent.welcome.sub.lateNight.2": {
+    "description": "Ask empty chat late-night subtitle variant 2.",
+    "kind": "sentence"
+  },
+  "agent.welcome.sub.lateNight.3": {
+    "description": "Ask empty chat late-night subtitle variant 3.",
+    "kind": "sentence"
+  },
+  "agent.welcome.sub.monday.1": {
+    "description": "Ask empty chat Monday subtitle variant 1.",
+    "kind": "sentence"
+  },
+  "agent.welcome.sub.monday.2": {
+    "description": "Ask empty chat Monday subtitle variant 2.",
+    "kind": "sentence"
+  },
+  "agent.welcome.sub.morning.1": {
+    "description": "Ask empty chat morning subtitle variant 1.",
+    "kind": "sentence"
+  },
+  "agent.welcome.sub.morning.2": {
+    "description": "Ask empty chat morning subtitle variant 2.",
+    "kind": "sentence"
+  },
+  "agent.welcome.sub.weekend.1": {
+    "description": "Ask empty chat weekend subtitle variant 1.",
+    "kind": "sentence"
+  },
+  "agent.welcome.sub.weekend.2": {
+    "description": "Ask empty chat weekend subtitle variant 2.",
+    "kind": "sentence"
+  },
+  "agent.welcome.time.afternoon.1": {
+    "description": "Ask empty chat afternoon greeting (12:00–17:59) variant 1.",
+    "kind": "heading"
+  },
+  "agent.welcome.time.afternoon.2": {
+    "description": "Ask empty chat afternoon greeting (14:00–17:59) variant 2.",
+    "kind": "heading"
+  },
+  "agent.welcome.time.earlyMorning.1": {
+    "description": "Ask empty chat early-morning greeting (05:00–07:59).",
+    "kind": "heading"
+  },
+  "agent.welcome.time.evening.1": {
+    "description": "Ask empty chat evening greeting (18:00–21:59) variant 1.",
+    "kind": "heading"
+  },
+  "agent.welcome.time.evening.2": {
+    "description": "Ask empty chat evening greeting (18:00–21:59) variant 2.",
+    "kind": "heading"
+  },
+  "agent.welcome.time.lateNight.1": {
+    "description": "Ask empty chat late-night greeting (00:00–04:59) variant 1.",
+    "kind": "heading"
+  },
+  "agent.welcome.time.lateNight.2": {
+    "description": "Ask empty chat late-night greeting (00:00–04:59) variant 2.",
+    "kind": "heading"
+  },
+  "agent.welcome.time.midday.2": {
+    "description": "Ask empty chat midday greeting (12:00–13:59).",
+    "kind": "heading"
+  },
+  "agent.welcome.time.morning.1": {
+    "description": "Ask empty chat morning greeting (05:00–11:59) variant 1.",
+    "kind": "heading"
+  },
+  "agent.welcome.time.morning.2": {
+    "description": "Ask empty chat morning greeting (08:00–11:59) variant 2.",
+    "kind": "heading"
+  },
+  "agent.welcome.time.night.1": {
+    "description": "Ask empty chat night greeting (22:00–23:59) variant 1.",
+    "kind": "heading"
+  },
+  "agent.welcome.time.night.2": {
+    "description": "Ask empty chat night greeting (22:00–23:59) variant 2.",
+    "kind": "heading"
+  },
+  "agent.welcome.weekday.fri.1": {
+    "description": "Ask empty chat Friday greeting variant 1.",
+    "kind": "heading"
+  },
+  "agent.welcome.weekday.fri.2": {
+    "description": "Ask empty chat Friday greeting variant 2.",
+    "kind": "heading"
+  },
+  "agent.welcome.weekday.mon.1": {
+    "description": "Ask empty chat Monday greeting variant 1.",
+    "kind": "heading"
+  },
+  "agent.welcome.weekday.mon.2": {
+    "description": "Ask empty chat Monday greeting variant 2.",
+    "kind": "heading"
+  },
+  "agent.welcome.weekday.sat.1": {
+    "description": "Ask empty chat Saturday greeting variant 1.",
+    "kind": "heading"
+  },
+  "agent.welcome.weekday.sat.2": {
+    "description": "Ask empty chat Saturday greeting variant 2.",
+    "kind": "heading"
+  },
+  "agent.welcome.weekday.sun.1": {
+    "description": "Ask empty chat Sunday greeting variant 1.",
+    "kind": "heading"
+  },
+  "agent.welcome.weekday.sun.2": {
+    "description": "Ask empty chat Sunday greeting variant 2.",
+    "kind": "heading"
+  },
+  "agent.welcome.weekday.thu.1": {
+    "description": "Ask empty chat Thursday greeting variant 1.",
+    "kind": "heading"
+  },
+  "agent.welcome.weekday.thu.2": {
+    "description": "Ask empty chat Thursday greeting variant 2.",
+    "kind": "heading"
+  },
+  "agent.welcome.weekday.tue.1": {
+    "description": "Ask empty chat Tuesday greeting variant 1.",
+    "kind": "heading"
+  },
+  "agent.welcome.weekday.tue.2": {
+    "description": "Ask empty chat Tuesday greeting variant 2.",
+    "kind": "heading"
+  },
+  "agent.welcome.weekday.wed.1": {
+    "description": "Ask empty chat Wednesday greeting variant 1.",
+    "kind": "heading"
+  },
+  "agent.welcome.weekday.wed.2": {
+    "description": "Ask empty chat Wednesday greeting variant 2.",
+    "kind": "heading"
   }
 }

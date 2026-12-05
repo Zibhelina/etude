@@ -8,6 +8,7 @@ import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { ChevronRight, Code2, Download, FileText, Film, Maximize2, Menu, Minimize2, Minus, Play, Plus, RotateCw } from "lucide-react";
 import { api } from "@/lib/api";
+import { currentFrameNonce, stampScriptNonce } from "@/lib/frame-nonce";
 import { isLocal } from "@/lib/transport";
 import { useEtudeSrc } from "@/lib/local-url";
 import { pageScheme, THEME_EVENT, useScheme } from "@/lib/theme";
@@ -88,7 +89,7 @@ function htmlDoc(src: string, head = ""): string {
   // Its height, and how wide its content is against the frame (`min` is a width the page asked for itself, with
   // <meta name="etude-min-width" content="640">; 0 never shrinks it), so a page too narrow for it can show it as a
   // picture instead.
-  const size = `<script>(()=>{const m=()=>{const t=document.querySelector('meta[name="etude-min-width"]'),n=t?Number(t.content):NaN;return n>=0?n:null};const s=()=>{const d=document.documentElement;parent.postMessage({etudeEmbed:1,height:Math.ceil(d.getBoundingClientRect().height),width:d.scrollWidth,view:innerWidth,min:m()},"*")};new ResizeObserver(s).observe(document.documentElement);addEventListener("load",()=>{s();setTimeout(s,400);setTimeout(s,1500)});s()})()</script>`;
+  const size = `<script>(()=>{const m=()=>{const t=document.querySelector('meta[name="etude-min-width"]'),n=t?Number(t.content):NaN;return n>=0?n:null};const s=()=>{const d=document.documentElement,b=document.body;const h=Math.ceil(Math.max(d.getBoundingClientRect().height,b?b.getBoundingClientRect().height:0));parent.postMessage({etudeEmbed:1,height:h,width:d.scrollWidth,view:innerWidth,min:m()},"*")};const ro=new ResizeObserver(s);ro.observe(document.documentElement);const ob=()=>{if(document.body)ro.observe(document.body);s()};if(document.readyState==="loading")addEventListener("DOMContentLoaded",ob);else ob();addEventListener("load",()=>{ob();setTimeout(s,400);setTimeout(s,1500)});s()})()</script>`;
   const inject = `<meta http-equiv="Content-Security-Policy" content="${csp}"><base href="${origin}/"><style id="etude-host-theme">${themeCss(snap)}</style>${baseBodyCss ? `<style>${baseBodyCss}</style>` : ""}${themeBridge}${size}${head}`;
   if (fullDoc) {
     const cleaned = src.replace(/<meta[^>]+http-equiv\s*=\s*["']?content-security-policy["']?[^>]*>/gi, "").replace(/<base\b[^>]*>/gi, "");
@@ -102,9 +103,11 @@ function useFrameDoc(html: string, key: number, head = "") {
   const [url, setUrl] = useState<{ src?: string; srcDoc?: string } | null>(null);
   useEffect(() => {
     const doc = htmlDoc(html, head);
-    // Without a server the app page has no script policy, so the frame can be written in place. With one, a
-    // srcdoc frame would inherit the app's policy and its scripts wouldn't run: the server serves it instead.
-    if (isLocal()) return void setUrl({ srcDoc: doc });
+    // In serverless/mobile builds `src/browser/csp-boot.js` installs a nonce-only script policy that
+    // srcDoc iframes inherit, so stamp the page nonce onto every `<script>` tag before mounting.
+    // With a local server, a srcDoc frame would inherit `script-src 'self'` with no nonce, so the
+    // server serves the sandboxed document from its own `/frame-doc` URL instead.
+    if (isLocal()) return void setUrl({ srcDoc: stampScriptNonce(doc, currentFrameNonce()) });
     let live = true;
     const t = setTimeout(() => void api.frameDoc(doc).then((j) => live && setUrl({ src: j.url })).catch(() => live && setUrl(null)), 120);
     return () => {

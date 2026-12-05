@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Etude } from "../src/core/engine.ts";
 import { createApp } from "../src/server/app.ts";
+import { stampScriptNonce } from "../web/src/lib/frame-nonce.ts";
 
 test("app page has a strict CSP; card documents (saved and unsaved) are sandboxed", async (t) => {
   const dir = mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), "etude-csp-"));
@@ -47,4 +48,20 @@ test("app-build names the entry script the server hands out now, and notices a n
   assert.equal(await entry(), "/assets/index-BBB.js");
   assert.equal((await app.request("/api/app-build")).headers.get("cache-control"), "no-store");
   assert.equal(((await (await createApp(e, { webDist: null }).request("/api/app-build")).json()) as any).entry, null);
+});
+
+test("stampScriptNonce adds the serverless page nonce to every script tag while skipping comments and script bodies", () => {
+  const input = [
+    "<!doctype html><html><head>",
+    "<!-- <script>ignored()</script> -->",
+    "<script>boot()</script>",
+    '<script type="module" nonce="stale">const s = "<script>literal</script>";</script>',
+    '</head><body><script src="https://example.com/lib.js"></script></body></html>',
+  ].join("");
+  const out = stampScriptNonce(input, "TEST_NONCE_123");
+  assert.match(out, /<!-- <script>ignored\(\)<\/script> -->/);
+  assert.match(out, /<script nonce="TEST_NONCE_123">boot\(\)<\/script>/);
+  assert.match(out, /<script nonce="TEST_NONCE_123" type="module">const s = "<script>literal<\/script>";<\/script>/);
+  assert.match(out, /<script nonce="TEST_NONCE_123" src="https:\/\/example\.com\/lib\.js"><\/script>/);
+  assert.equal(stampScriptNonce(input, ""), input);
 });

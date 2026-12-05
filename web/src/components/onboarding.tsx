@@ -42,7 +42,7 @@ import { account, openOutside } from "@/lib/account";
 import { jsonFetch } from "@/lib/http";
 import { chatGptSignInHere, inNativeShell, saveApiKey, serverless } from "@/lib/native";
 import { canShowPurchases, isNativeApp } from "@/lib/platform";
-import { navigate } from "@/lib/router";
+import { appPath, navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
 import { AvatarStep } from "@/components/avatar-studio";
 import { AvatarPic } from "@/components/avatar";
@@ -109,6 +109,11 @@ type Snap = { clone: HTMLElement; h: number; top: number; left: number; w: numbe
 
 export function Onboarding({ onFinish }: { onFinish(): void }) {
   useI18n();
+  // Opened through a link to somewhere in particular (a Market entry, a deck): setup ends there, not in the Library.
+  const [link] = useState(() => {
+    const at = appPath() + location.search + location.hash;
+    return at === "/" || at === "/notes" ? null : at;
+  });
   const [settings, setSettings] = useState<SettingsResponse | null>(null);
   const [history, setHistory] = useState<Step[]>(["welcome"]);
   const step = history[history.length - 1];
@@ -323,7 +328,7 @@ export function Onboarding({ onFinish }: { onFinish(): void }) {
                 {step === "setup" && settings && <SetupStep path={pickPath(ticked)} level={level} settings={settings} onSettings={setSettings} onDone={afterAi} />}
                 {step === "setup" && !settings && <Loading />}
                 {step === "sync" && <SyncStep level={level} onDone={afterSync} />}
-                {step === "done" && <DoneStep level={level} ai={ai} sync={sync} profile={!syncOnly} onFinish={finish} shareUsage={shareUsage} onShareUsage={setShareUsage} />}
+                {step === "done" && <DoneStep level={level} ai={ai} sync={sync} profile={!syncOnly} onFinish={finish} link={link} shareUsage={shareUsage} onShareUsage={setShareUsage} />}
               </div>
             </div>
             <footer
@@ -1005,13 +1010,15 @@ function CloudSignup({ stage, onStage, onDone }: { stage: CloudStage; onStage(s:
   );
 }
 
-function DoneStep({ level, ai, sync, profile, onFinish, shareUsage, onShareUsage }: {
+function DoneStep({ level, ai, sync, profile, onFinish, link, shareUsage, onShareUsage }: {
   level: OnboardingLevel;
   ai: AiOutcome | null;
   sync: SyncOutcome | null;
   /** This run had the face step, so the summary shows the picture and name. */
   profile: boolean;
   onFinish(then?: () => void): Promise<void>;
+  /** Where the link that opened the app pointed, if anywhere: the main button goes on there. */
+  link: string | null;
   shareUsage: boolean;
   onShareUsage(v: boolean): void;
 }) {
@@ -1090,7 +1097,11 @@ function DoneStep({ level, ai, sync, profile, onFinish, shareUsage, onShareUsage
         />
       </div>
       <Foot>
-        <Primary onClick={() => void onFinish(() => navigate("/"))}>{tr("settings.onboarding.go_to_my_decks_d65c7c")}</Primary>
+        {link ? (
+          <Primary onClick={() => void onFinish(() => navigate(link))}>{tr("settings.onboarding.continue_31fbef")}</Primary>
+        ) : (
+          <Primary onClick={() => void onFinish(() => navigate("/"))}>{tr("settings.onboarding.go_to_my_decks_d65c7c")}</Primary>
+        )}
       </Foot>
     </>
   );

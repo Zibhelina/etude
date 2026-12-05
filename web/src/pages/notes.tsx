@@ -11,7 +11,7 @@ import { jsonFetch } from "@/lib/http";
 import { fmtFixedPercent, fmtNumber, t as tr, useI18n } from "@/lib/i18n";
 import { NoteSaver, type SaveHooks as SaverHooks, type SaveState } from "@/lib/note-saver";
 import { api, ApiError, isFsId, type FolderStamps, type ViewTarget, type ViewCommand, type CanvasScene, type KanbanBoard, type Note, type NoteDoc, type NoteLook, type NoteSummary } from "@/lib/api";
-import { navigate } from "@/lib/router";
+import { appPath, navigate } from "@/lib/router";
 import { usePhone } from "@/lib/phone";
 import type { NoteEditorHandle } from "@/editor/note-editor";
 import { merge3, mergeDocs } from "../../../src/core/doc-merge.ts";
@@ -1018,13 +1018,15 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
       return owner ? activate(l, owner.id, target) : openIn(l, l.focus, target, id ? "replace" : "new");
     });
   }, [id, list, phone, active, route]);
-  // Just added: its folder unfolds and Start here opens, unless the address asked for another page.
+  // Just added: its folder unfolds and Start here opens, unless the address asked for something else: another page,
+  // or a screen (a link to a Market entry or a deck opened for the first time goes where it points).
   useEffect(() => {
     const s = seeded.current;
     if (!s || !list) return;
     seeded.current = null;
     setOpen(s.root, true);
-    if (!id && s.start) navigate(`/notes?id=${encodeURIComponent(s.start)}`, { replace: true });
+    const at = appPath() + location.search + location.hash;
+    if (!id && s.start && (at === "/" || at === "/notes")) navigate(`/notes?id=${encodeURIComponent(s.start)}`, { replace: true });
   }, [list]);
   // …and the address follows the focused pane's page, so a reload comes back to it.
   const lastActive = useRef(current);

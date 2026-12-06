@@ -4,7 +4,7 @@
 import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 import type { UtilityProcess } from "electron";
-import { choose, collectionPath, freePort, lastError, probe, probeAt, usualPort } from "./find.ts";
+import { choose, collectionPath, freePort, lastError, portUnusable, probe, probeAt, usualPort } from "./find.ts";
 import { StartupError } from "./startup-error.ts";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -79,8 +79,11 @@ export class Engine {
     try {
       return await Engine.spawn(o, port, collection);
     } catch (e) {
-      // Something took the usual port between the check and the start.
-      if (port === usual && /EADDRINUSE/.test(String((e as Error).message))) return Engine.spawn(o, await freePort(), collection);
+      // Something took the usual port between the check and the start, or Windows reserves it.
+      if (port === usual && portUnusable(String((e as Error).message))) {
+        o.log(`port ${port} can't be used (${(e as Error).message}); trying another`);
+        return Engine.spawn(o, await freePort(), collection);
+      }
       throw e;
     }
   }

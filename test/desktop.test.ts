@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import { choose, collectionPath, lastError, samePath, usualPort } from "../desktop/find.ts";
+import { choose, collectionPath, lastError, portUnusable, samePath, usualPort } from "../desktop/find.ts";
 import { parseShellEnv } from "../desktop/shell-env.ts";
 
 test("desktop: the collection is the one the CLI would open", () => {
@@ -30,6 +30,34 @@ test("desktop: the error page shows the engine's own error line", () => {
   assert.equal(lastError(out), "Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'hash-wasm'");
   assert.equal(lastError("listening\n"), "listening");
   assert.equal(lastError(""), null);
+});
+
+test("desktop: a port Windows reserves gives the listen error, not a stack frame, and another port is tried", () => {
+  // Issue #197: the engine's output when 4610 is in a Windows excluded port range.
+  const out = `node:events:505
+    throw er; // Unhandled 'error' event
+    ^
+
+Error: listen EACCES: permission denied 127.0.0.1:4610
+    at Server.setupListenHandle [as _listen2] (node:net:2368:21)
+    at listenInCluster (node:net:2499:12)
+Emitted 'error' event on Server instance at:
+    at emitErrorNT (node:net:2478:8)
+    at process.processTicksAndRejections (node:internal/process/task_queues:90:21) {
+  code: 'EACCES',
+  errno: -4092,
+  syscall: 'listen',
+  address: '127.0.0.1',
+  port: 4610
+}
+
+Node.js v24.22.1
+`;
+  const line = lastError(out);
+  assert.equal(line, "Error: listen EACCES: permission denied 127.0.0.1:4610");
+  assert.ok(portUnusable(line!));
+  assert.ok(portUnusable("Error: listen EADDRINUSE: address already in use 127.0.0.1:4610"));
+  assert.ok(!portUnusable("Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'hash-wasm'"));
 });
 
 test("desktop: the login shell's environment is read between the marks, whatever the shell printed around it", () => {

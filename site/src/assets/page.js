@@ -6,6 +6,7 @@ onScroll();
 
 const PT = document.documentElement.lang?.toLowerCase().startsWith("pt");
 const SITE_ROOT = document.documentElement.dataset.siteRoot ?? "";
+const LOCALE_ROOT = document.documentElement.dataset.localeRoot ?? "";
 
 function syncThemeControls() {
   const cur = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
@@ -85,8 +86,9 @@ document.querySelector("[data-theme-toggle]")?.addEventListener("click", (e) => 
             <a class="btn btn-lg" href="${appHref}">${PT ? "Testar no navegador" : "Try web app"}</a>
           </div>
           <div class="nav-drawer-meta">
-            <a href="sync">Sync</a>
-            <a href="support">${PT ? "Suporte" : "Support"}</a>
+            <a href="${LOCALE_ROOT}compare">${PT ? "Comparar" : "Compare"}</a>
+            <a href="${LOCALE_ROOT}sync">Sync</a>
+            <a href="${LOCALE_ROOT}support">${PT ? "Suporte" : "Support"}</a>
             <a href="https://github.com/Zibhelina/etude">GitHub</a>
           </div>
         </div>`;

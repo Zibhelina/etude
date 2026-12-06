@@ -27,7 +27,7 @@ mkdirSync(out, { recursive: true });
 
 // Pages and assets. {{VERSION}} is filled in from package.json.
 cpSync(join(here, "src"), out, { recursive: true });
-for (const page of ["index.html", "download.html", "404.html"]) {
+for (const page of ["index.html", "download.html", "404.html", "llms.txt"]) {
   const p = join(out, page);
   if (existsSync(p)) writeFileSync(p, readFileSync(p, "utf8").replaceAll("{{VERSION}}", pkg.version));
 }
@@ -45,7 +45,7 @@ for (const page of ["index.html", "download.html", "404.html"]) {
     layout
       .replaceAll("{{TITLE}}", attr(title))
       .replaceAll("{{DESCRIPTION}}", attr(description))
-      .replaceAll("{{SLUG}}", slug)
+      .replaceAll("{{SLUG}}", slug.replace(/[^a-z0-9-]/g, "-"))
       .replace("{{NAV_SYNC}}", slug === "sync" ? ' aria-current="page"' : "")
       .replace("{{NAV_SUPPORT}}", slug === "support" ? ' aria-current="page"' : "")
       .replace("{{BODY}}", body.trim())
@@ -58,6 +58,14 @@ for (const page of ["index.html", "download.html", "404.html"]) {
     return { meta, rest: src.slice(m[0].length) };
   };
   const LEGAL = [["terms", "Terms"], ["privacy", "Privacy"], ["refunds", "Refunds"], ["creators", "Creator terms"]] as const;
+  const COMPARE = [
+    ["index", "compare", "Overview", "Visão geral"],
+    ["anki", "vs/anki", "vs Anki", "vs Anki"],
+    ["remnote", "vs/remnote", "vs RemNote", "vs RemNote"],
+    ["quizlet", "vs/quizlet", "vs Quizlet", "vs Quizlet"],
+    ["notion", "vs/notion", "vs Notion", "vs Notion"],
+    ["obsidian", "vs/obsidian", "vs Obsidian", "vs Obsidian"],
+  ] as const;
   const siteLocalesDir = join(here, "locales");
   const siteLocales = existsSync(siteLocalesDir)
     ? readdirSync(siteLocalesDir).filter((d) => existsSync(join(siteLocalesDir, d, "strings.json"))).sort()
@@ -72,10 +80,10 @@ for (const page of ["index.html", "download.html", "404.html"]) {
   };
   const pageRelHref = (slug: string, fromLoc: string | null, toLoc: string | null) => {
     const file = slug === "index" ? "" : slug === "download" ? "download.html" : slug;
-    if (fromLoc === toLoc) return file || "./";
-    if (!fromLoc && toLoc) return `${toLoc}/${file}`;
-    if (fromLoc && !toLoc) return `../${file}`;
-    return `../${toLoc}/${file}`;
+    if (fromLoc === toLoc) return file ? file.split("/").pop()! : "./";
+    const fromDirDepth = (fromLoc ? 1 : 0) + slug.split("/").length - 1;
+    const toPath = pageUrlPath(slug, toLoc).slice(1);
+    return `${"../".repeat(fromDirDepth)}${toPath}` || "./";
   };
   const hreflangTags = (slug: string, currentLoc: string | null) => {
     const canonical = `${SITE_ORIGIN}${pageUrlPath(slug, currentLoc)}`;
@@ -86,6 +94,160 @@ for (const page of ["index.html", "download.html", "404.html"]) {
       `<link rel="alternate" hreflang="x-default" href="${SITE_ORIGIN}${pageUrlPath(slug, null)}">`,
     ];
     return alts.join("\n");
+  };
+  const safeJsonLd = (obj: unknown) => JSON.stringify(obj).replace(/</g, "\\u003c");
+  const stripTags = (s: string) =>
+    s
+      .replace(/<[^>]+>/g, " ")
+      .replace(/&amp;/g, "&")
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;|&apos;/g, "'")
+      .replace(/&nbsp;/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  const extractFaqItems = (html: string) => {
+    const items: { q: string; a: string }[] = [];
+    for (const block of html.matchAll(/<div class="faq">([\s\S]*?)<\/div>/g)) {
+      for (const m of block[1].matchAll(/<details>\s*<summary>([\s\S]*?)<\/summary>([\s\S]*?)<\/details>/g)) {
+        const q = stripTags(m[1]);
+        const a = stripTags(m[2]);
+        if (q && a) items.push({ q, a });
+      }
+    }
+    return items;
+  };
+  const faqSchema = (items: { q: string; a: string }[]) =>
+    items.length
+      ? {
+          "@context": "https://schema.org",
+          "@type": "FAQPage",
+          mainEntity: items.map(({ q, a }) => ({
+            "@type": "Question",
+            name: q,
+            acceptedAnswer: { "@type": "Answer", text: a },
+          })),
+        }
+      : null;
+  const homeSchemas = (loc: string | null) => {
+    const pt = loc === "pt-BR";
+    const url = `${SITE_ORIGIN}${pageUrlPath("index", loc)}`;
+    return [
+      {
+        "@context": "https://schema.org",
+        "@type": "Organization",
+        name: "Etude",
+        url: SITE_ORIGIN,
+        logo: `${SITE_ORIGIN}/favicon.svg`,
+        email: "mailto:hello@etude.study",
+        sameAs: ["https://github.com/Zibhelina/etude", "https://www.youtube.com/@etudeapp"],
+      },
+      {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        name: "Etude",
+        url,
+        inLanguage: pt ? "pt-BR" : "en",
+      },
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        name: "Etude",
+        url,
+        inLanguage: pt ? "pt-BR" : "en",
+        applicationCategory: "EducationalApplication",
+        applicationSubCategory: pt ? "Flashcards, repetição espaçada e notas locais" : "Spaced repetition flashcards and local-first notes",
+        operatingSystem: "macOS, Windows, Linux, Web",
+        softwareVersion: pkg.version,
+        license: "https://www.gnu.org/licenses/agpl-3.0.html",
+        isAccessibleForFree: true,
+        downloadUrl: `${SITE_ORIGIN}${pageUrlPath("download", loc)}`,
+        screenshot: `${SITE_ORIGIN}/assets/og.png`,
+        description: pt
+          ? "App grátis e open source de flashcards com repetição espaçada (FSRS-6), cards programáveis, notas locais em Markdown, quadros Kanban, canvas e agentes de IA embutidos."
+          : "Free, open-source spaced-repetition flashcard and local-first note-taking app with programmable card types, FSRS-6 scheduling, exam deadlines, Markdown notebooks, and built-in AI agents.",
+        featureList: pt
+          ? [
+              "Repetição espaçada FSRS-6 com prazos de prova",
+              "Mais de 28 tipos de card interativos e programáveis (HTML/CSS/JS)",
+              "Notebook local com blocos estilo Notion, Markdown, matemática KaTeX, código, Excalidraw, Kanban e PDFs",
+              "Importação de baralhos do Anki (.apkg e .colpkg) com histórico de revisões",
+              "Correção opcional por IA para respostas abertas, demonstrações e escrita à mão",
+              "Agente Ask Etude embutido, servidor MCP e mais de 360 comandos CLI",
+              "Compartilhamento de baralhos via Etude Market, pacotes JSON, links e pastas compartilhadas",
+              "Sync opcional criptografado de ponta a ponta ou auto-hospedagem gratuita",
+            ]
+          : [
+              "FSRS-6 spaced repetition with exam-date deadline scheduling",
+              "28+ interactive programmable HTML/CSS/JS card types",
+              "Local-first Notebook with Notion-style block pages, plain Markdown folders, KaTeX math, code, Excalidraw canvases, Kanban boards, and PDFs",
+              "Anki .apkg and .colpkg import preserving media and review history",
+              "Optional AI grading for open answers, math proofs, and handwritten drawings",
+              "Built-in Ask Etude AI agent, MCP server, ACP support, and 360+ CLI commands",
+              "One-click sharing via Etude Market, JSON packs, links, and shared folders",
+              "Optional end-to-end encrypted Sync or free self-hosting",
+            ],
+        offers: [
+          {
+            "@type": "Offer",
+            name: pt ? "Grátis (Desktop, Web e auto-hospedado)" : "Free (Desktop, Web & self-hosted)",
+            price: "0",
+            priceCurrency: "USD",
+          },
+          {
+            "@type": "Offer",
+            name: "Etude Sync Basic",
+            price: "5",
+            priceCurrency: "USD",
+            priceSpecification: { "@type": "UnitPriceSpecification", price: "5", priceCurrency: "USD", billingDuration: 1, unitCode: "MON" },
+          },
+          {
+            "@type": "Offer",
+            name: "Etude Sync Plus",
+            price: "10",
+            priceCurrency: "USD",
+            priceSpecification: { "@type": "UnitPriceSpecification", price: "10", priceCurrency: "USD", billingDuration: 1, unitCode: "MON" },
+          },
+          {
+            "@type": "Offer",
+            name: "Etude Sync Max",
+            price: "20",
+            priceCurrency: "USD",
+            priceSpecification: { "@type": "UnitPriceSpecification", price: "20", priceCurrency: "USD", billingDuration: 1, unitCode: "MON" },
+          },
+        ],
+      },
+    ];
+  };
+  const compareSchemas = (slug: string, title: string, description: string, loc: string | null) => {
+    const pt = loc === "pt-BR";
+    const url = `${SITE_ORIGIN}${pageUrlPath(slug, loc)}`;
+    const homeUrl = `${SITE_ORIGIN}${pageUrlPath("index", loc)}`;
+    const compareUrl = `${SITE_ORIGIN}${pageUrlPath("compare", loc)}`;
+    const crumbs = [
+      { "@type": "ListItem", position: 1, name: "Etude", item: homeUrl },
+      { "@type": "ListItem", position: 2, name: pt ? "Comparar" : "Compare", item: compareUrl },
+    ];
+    if (slug !== "compare") {
+      crumbs.push({ "@type": "ListItem", position: 3, name: title, item: url });
+    }
+    return [
+      {
+        "@context": "https://schema.org",
+        "@type": "WebPage",
+        name: `${title} · Etude`,
+        description,
+        url,
+        inLanguage: pt ? "pt-BR" : "en",
+        isPartOf: { "@type": "WebSite", name: "Etude", url: homeUrl },
+      },
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        itemListElement: crumbs,
+      },
+    ];
   };
   const footerLangsHtml = (slug: string, currentLoc: string | null, ariaLabel: string) => {
     const items = [
@@ -109,10 +271,21 @@ for (const page of ["index.html", "download.html", "404.html"]) {
     }
     return `<script>(function(){try{if(localStorage.getItem("etude.site.lang"))return;var m=${JSON.stringify(targets)};var ls=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""];for(var i=0;i<ls.length;i++){var raw=String(ls[i]||"").toLowerCase();if(!raw)continue;var b=raw.split("-")[0];if(b==="en")return;var to=m[raw]||m[b];if(to){location.replace(to+location.search+location.hash);return;}}}catch(e){}})();</script>`;
   };
-  const injectSeoAndLang = (html: string, slug: string, currentLoc: string | null, langAria = "Language") => {
+  const injectSeoAndLang = (html: string, slug: string, currentLoc: string | null, langAria = "Language", extraSchemas: unknown[] = []) => {
     let outHtml = html.replace(/<link rel="canonical"[^>]*>\n?/g, "");
+    const canonical = `${SITE_ORIGIN}${pageUrlPath(slug, currentLoc)}`;
+    const ogExtras: string[] = [];
+    if (!/property="og:type"/.test(outHtml)) ogExtras.push('<meta property="og:type" content="website">');
+    if (!/property="og:url"/.test(outHtml)) ogExtras.push(`<meta property="og:url" content="${canonical}">`);
+    if (!/property="og:locale"/.test(outHtml)) ogExtras.push(`<meta property="og:locale" content="${currentLoc === "pt-BR" ? "pt_BR" : "en_US"}">`);
+    if (!/property="og:site_name"/.test(outHtml)) ogExtras.push('<meta property="og:site_name" content="Etude">');
+    if (!/name="twitter:card"/.test(outHtml)) ogExtras.push('<meta name="twitter:card" content="summary_large_image">');
+    const faq = faqSchema(extractFaqItems(outHtml));
+    const ldBlocks = [...extraSchemas, ...(faq ? [faq] : [])]
+      .map((obj) => `<script type="application/ld+json">${safeJsonLd(obj)}</script>`);
     const autoScript = autoLangScript(slug, currentLoc);
-    outHtml = outHtml.replace("</head>", `${hreflangTags(slug, currentLoc)}${autoScript ? `\n${autoScript}` : ""}\n</head>`);
+    const inject = [...ogExtras, hreflangTags(slug, currentLoc), ...ldBlocks, ...(autoScript ? [autoScript] : [])].join("\n");
+    outHtml = outHtml.replace("</head>", `${inject}\n</head>`);
     outHtml = outHtml.replace(/(<div class="fine">)/, `$1${footerLangsHtml(slug, currentLoc, langAria)}`);
     return outHtml;
   };
@@ -125,10 +298,11 @@ for (const page of ["index.html", "download.html", "404.html"]) {
       <a href="./" class="wordmark wordmark-lockup" style="font-size:1.4rem"><img class="brand-mark" src="favicon.svg" alt="" width="28" height="28" aria-hidden="true"><span>etude</span></a>
       <p class="footer-tagline">${attr(tagline)}</p>
     </div>
-    <div><h4>${attr(f.product)}</h4><ul><li><a href="./#practice">${attr(l.examples)}</a></li><li><a href="./#memory">${attr(l.memory ?? "Memória")}</a></li><li><a href="./#agents">${attr(l.agents)}</a></li><li><a href="./#market">${attr(l.market)}</a></li><li><a href="./#plans">${attr(l.plans)}</a></li><li><a href="sync">${attr(l.sync)}</a></li><li><a href="download.html">${attr(l.download)}</a></li><li><a href="../app/">${attr(l.webApp)}</a></li></ul></div>
-    <div><h4>${attr(f.docs)}</h4><ul><li><a href="https://github.com/Zibhelina/etude#readme">${attr(l.readme)}</a></li><li><a href="https://github.com/Zibhelina/etude/blob/main/docs/packs.md">${attr(l.packs)}</a></li><li><a href="https://github.com/Zibhelina/etude/blob/main/docs/types.md">${attr(l.cardTypes)}</a></li><li><a href="https://github.com/Zibhelina/etude/blob/main/docs/cli.md">${attr(l.cliRef)}</a></li></ul></div>
+    <div><h4>${attr(f.product)}</h4><ul><li><a href="./#practice">${attr(l.examples)}</a></li><li><a href="./#memory">${attr(l.memory ?? "Memória")}</a></li><li><a href="./#agents">${attr(l.agents)}</a></li><li><a href="./#market">${attr(l.market)}</a></li><li><a href="./#plans">${attr(l.plans)}</a></li><li><a href="sync">${attr(l.sync)}</a></li><li><a href="download.html">${attr(l.download)}</a></li><li><a href="app/">${attr(l.webApp)}</a></li></ul></div>
+    <div class="footer-compare"><h4>${attr(f.compare ?? "Comparar")}</h4><ul><li><a href="compare">${attr(l.compareAll ?? "Ver comparativo")}</a></li><li><a href="vs/anki">${attr(l.vsAnki ?? "Etude vs Anki")}</a></li><li><a href="vs/remnote">${attr(l.vsRemnote ?? "Etude vs RemNote")}</a></li><li><a href="vs/quizlet">${attr(l.vsQuizlet ?? "Etude vs Quizlet")}</a></li><li><a href="vs/notion">${attr(l.vsNotion ?? "Etude vs Notion")}</a></li><li><a href="vs/obsidian">${attr(l.vsObsidian ?? "Etude vs Obsidian")}</a></li></ul></div>
+    <div><h4>${attr(f.docs)}</h4><ul><li><a href="https://github.com/Zibhelina/etude#readme">${attr(l.readme)}</a></li><li><a href="https://github.com/Zibhelina/etude/blob/main/docs/packs.md">${attr(l.packs)}</a></li><li><a href="https://github.com/Zibhelina/etude/blob/main/docs/types.md">${attr(l.cardTypes)}</a></li><li><a href="https://github.com/Zibhelina/etude/blob/main/docs/cli.md">${attr(l.cliRef)}</a></li><li><a href="llms.txt">llms.txt</a></li></ul></div>
     <div><h4>${attr(f.project)}</h4><ul><li><a href="https://github.com/Zibhelina/etude">${attr(l.github)}</a></li><li><a href="https://www.youtube.com/@etudeapp">${attr(l.youtube)}</a></li><li><a href="https://github.com/Zibhelina/etude/blob/main/CHANGELOG.md">${attr(l.changelog)}</a></li><li><a href="https://github.com/Zibhelina/etude/blob/main/SECURITY.md">${attr(l.security)}</a></li><li><a href="https://github.com/Zibhelina/etude/issues">${attr(l.issues)}</a></li><li><a href="https://ko-fi.com/jhca">${attr(l.kofi)}</a></li></ul></div>
-    <div><h4>${attr(f.helpLegal)}</h4><ul><li><a href="support">${attr(l.support)}</a></li><li><a href="mailto:hello@etude.study">hello@etude.study</a></li><li><a href="../terms">${attr(l.terms)}</a></li><li><a href="../privacy">${attr(l.privacy)}</a></li><li><a href="../refunds">${attr(l.refunds)}</a></li><li><a href="../creators">${attr(l.creators)}</a></li></ul></div>
+    <div><h4>${attr(f.helpLegal)}</h4><ul><li><a href="support">${attr(l.support)}</a></li><li><a href="mailto:hello@etude.study">hello@etude.study</a></li><li><a href="terms">${attr(l.terms)}</a></li><li><a href="privacy">${attr(l.privacy)}</a></li><li><a href="refunds">${attr(l.refunds)}</a></li><li><a href="creators">${attr(l.creators)}</a></li></ul></div>
     <div class="fine"><span>AGPL-3.0 · © 2026 João Henrique Costa Araujo</span><span>${f.madeWith}</span></div>
   </div>
 </footer>`;
@@ -136,7 +310,7 @@ for (const page of ["index.html", "download.html", "404.html"]) {
   const localizedLayout = (s: any, slug: string, title: string, description: string, body: string) => {
     const n = s.nav;
     return layout
-      .replace('<html lang="en" data-theme="dark">', `<html lang="${attr(s.locale)}" data-theme="dark" data-site-root="../">`)
+      .replace('<html lang="en" data-theme="dark">', `<html lang="${attr(s.locale)}" data-theme="dark">`)
       .replace('aria-label="Etude home"', `aria-label="${attr(n.homeAria)}"`)
       .replace('aria-label="Sections"', `aria-label="${attr(n.sectionsAria)}"`)
       .replace('<a href="./#practice">Practice</a>', `<a href="./#practice">${attr(n.examples)}</a>`)
@@ -150,17 +324,79 @@ for (const page of ["index.html", "download.html", "404.html"]) {
       .replace('aria-label="Etude on GitHub"', `aria-label="${attr(n.githubAria)}"`)
       .replaceAll("{{TITLE}}", attr(title))
       .replaceAll("{{DESCRIPTION}}", attr(description))
-      .replaceAll("{{SLUG}}", slug)
+      .replaceAll("{{SLUG}}", slug.replace(/[^a-z0-9-]/g, "-"))
       .replace("{{NAV_SYNC}}", slug === "sync" ? ' aria-current="page"' : "")
       .replace("{{NAV_SUPPORT}}", slug === "support" ? ' aria-current="page"' : "")
       .replace("{{BODY}}", body.trim())
       .replace("{{FOOTER}}", localizedFooter(s));
   };
-  const rewriteSubdirPaths = (html: string) =>
-    html
-      .replace(/(<html\b[^>]*?)(>)/, (m, open, close) => (open.includes("data-site-root") ? m : `${open} data-site-root="../"${close}`))
-      .replace(/\b(href|src|poster)="(assets\/|runtime\/|frames\/|vendor\/|live\/|data\.js|favicon\.svg|app\/)/g, '$1="../$2')
-      .replace(/\bhref="(terms|privacy|refunds|creators)(#[^"]*)?"/g, 'href="../$1$2"');
+  const rewritePagePaths = (html: string, siteDepth: number, localeDepth: number) => {
+    const siteP = "../".repeat(siteDepth);
+    const locP = "../".repeat(localeDepth);
+    let next = html.replace(/(<html\b[^>]*?)(>)/, (m, open, close) => {
+      let tag = open;
+      if (siteP && !tag.includes("data-site-root")) tag += ` data-site-root="${siteP}"`;
+      if (locP && !tag.includes("data-locale-root")) tag += ` data-locale-root="${locP}"`;
+      return `${tag}${close}`;
+    });
+    if (siteP) {
+      next = next
+        .replace(/\b(href|src|poster)="(assets\/|runtime\/|frames\/|vendor\/|live\/|data\.js|favicon\.svg|app\/|llms\.txt)/g, `$1="${siteP}$2`)
+        .replace(/\bhref="(terms|privacy|refunds|creators)(#[^"]*)?"/g, `href="${siteP}$1$2"`);
+    }
+    if (locP) {
+      next = next
+        .replace(/\bhref="\.\/(#[^"]*)?"/g, (_, hash) => `href="${locP}${hash ?? ""}"`)
+        .replace(/\bhref="(download\.html|sync|support|compare|vs\/[a-z0-9-]+)(#[^"]*)?"/g, `href="${locP}$1$2"`);
+    }
+    return next;
+  };
+  const renderCompareBody = (slug: string, meta: Record<string, string>, rest: string, loc: string | null) => {
+    const pt = loc === "pt-BR";
+    const faqSplit = /^## (?:FAQ|Frequently asked questions|Perguntas frequentes)\s*$/m.exec(rest);
+    const mainMd = faqSplit ? rest.slice(0, faqSplit.index).trim() : rest.trim();
+    const faqMd = faqSplit ? rest.slice(faqSplit.index + faqSplit[0].length).trim() : "";
+    const faqTitle = faqSplit ? faqSplit[0].replace(/^##\s+/, "").trim() : "";
+    const mainHtml = (md.parse(mainMd) as string).replaceAll('<a href="http', '<a rel="noopener" href="http');
+    let faqHtml = "";
+    if (faqMd) {
+      const qaBlocks = faqMd.split(/^###\s+/m).map((b) => b.trim()).filter(Boolean);
+      const details = qaBlocks.map((b) => {
+        const nl = b.indexOf("\n");
+        const q = (nl === -1 ? b : b.slice(0, nl)).trim();
+        const aMd = (nl === -1 ? "" : b.slice(nl + 1)).trim();
+        const aHtml = (md.parse(aMd) as string).replaceAll('<a href="http', '<a rel="noopener" href="http').trim();
+        return `<details><summary>${attr(q)}</summary>${aHtml}</details>`;
+      }).join("\n");
+      if (details) {
+        faqHtml = `\n<section class="cmp-faq-wrap"><h2 id="faq">${attr(faqTitle)}</h2><div class="faq">\n${details}\n</div></section>`;
+      }
+    }
+    const nav = COMPARE.map(([, cSlug, labelEn, labelPt]) =>
+      `<a href="${cSlug}"${cSlug === slug ? ' aria-current="page"' : ""}>${attr(pt ? labelPt : labelEn)}</a>`
+    ).join("");
+    const updated = meta["last-updated"]
+      ? `<p class="legal-meta">${pt ? "Atualizado em" : "Last updated"} ${new Date(`${meta["last-updated"]}T12:00:00Z`).toLocaleDateString(pt ? "pt-BR" : "en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}. ${pt ? "Preços e recursos dos concorrentes refletem planos públicos; algo mudou?" : "Competitor pricing and features reflect public plans; spot something outdated?"} <a href="mailto:hello@etude.study">${pt ? "Avise a gente" : "Let us know"}</a>.</p>`
+      : "";
+    return `<article class="legal cmp-page"><div class="wrap">
+<p class="opus">${attr(meta.kicker ?? (pt ? "Comparar" : "Compare"))} <span>${attr(meta["kicker-sub"] ?? meta.title.toLowerCase())}</span></p>
+<nav class="legal-nav cmp-nav" aria-label="${pt ? "Páginas de comparação" : "Comparison pages"}">${nav}</nav>
+<div class="doc cmp-doc">
+${mainHtml}${faqHtml}</div>
+${updated}
+</div></article>
+<section class="cta">
+  <div class="wrap">
+    <h2>${pt ? "Teste o Etude na prática." : "Try Etude for yourself."}</h2>
+    <p class="cta-sub">${pt ? "Abra direto no navegador sem criar conta ou baixe o app grátis para Mac, Windows e Linux." : "Open it right in your browser with no account, or install the free desktop app for Mac, Windows, and Linux."}</p>
+    <div class="hero-cta">
+      <a class="btn btn-primary btn-lg" href="download.html">${pt ? "Baixar grátis" : "Download free"}</a>
+      <a class="btn btn-lg" href="app/">${pt ? "Abrir no navegador" : "Open web app"}</a>
+    </div>
+    <p class="cta-trust">${pt ? "Open source (AGPL-3.0) · Arquivos locais · Importe do Anki (.apkg) em segundos" : "Open source (AGPL-3.0) · Local-first files · Import Anki (.apkg) in seconds"}</p>
+  </div>
+</section>`;
+  };
 
   for (const slug of ["sync", "support"]) {
     const { meta, rest } = frontMatter(readFileSync(join(here, "pages", `${slug}.html`), "utf8"));
@@ -183,6 +419,24 @@ for (const page of ["index.html", "download.html", "404.html"]) {
     },
   });
   const date = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  const compareDir = join(here, "compare");
+  const builtCompareSlugs: string[] = [];
+  if (existsSync(compareDir)) {
+    for (const [file, slug] of COMPARE) {
+      const srcPath = join(compareDir, `${file}.md`);
+      if (!existsSync(srcPath)) continue;
+      const { meta, rest } = frontMatter(readFileSync(srcPath, "utf8"));
+      const body = renderCompareBody(slug, meta, rest, null);
+      const depth = slug.split("/").length - 1;
+      let html = page(slug, meta.title, meta.description, body);
+      html = rewritePagePaths(html, depth, depth);
+      html = injectSeoAndLang(html, slug, null, "Language", compareSchemas(slug, meta.title, meta.description, null));
+      const dest = join(out, `${slug}.html`);
+      mkdirSync(dirname(dest), { recursive: true });
+      writeFileSync(dest, html);
+      builtCompareSlugs.push(slug);
+    }
+  }
   for (const [slug] of LEGAL) {
     const { meta, rest } = frontMatter(readFileSync(join(here, "legal", `${slug}.md`), "utf8"));
     const html = (md.parse(rest) as string).replaceAll('<a href="http', '<a rel="noopener" href="http');
@@ -201,7 +455,7 @@ ${html}</div>
     const s = readFileSync(p, "utf8");
     if (!/<footer class="footer">[\s\S]*?<\/footer>/.test(s)) throw new Error(`${f}: no footer to replace`);
     const swapped = s.replace(/<footer class="footer">[\s\S]*?<\/footer>/, () => footer);
-    writeFileSync(p, injectSeoAndLang(swapped, slug, null));
+    writeFileSync(p, injectSeoAndLang(swapped, slug, null, "Language", slug === "index" ? homeSchemas(null) : []));
   }
   for (const loc of siteLocales) {
     const s = localeStrings.get(loc);
@@ -216,9 +470,9 @@ ${html}</div>
       let html = readFileSync(srcPath, "utf8").replaceAll("{{VERSION}}", pkg.version);
       if (!/<footer class="footer">[\s\S]*?<\/footer>/.test(html)) throw new Error(`${loc}/${f}: no footer to replace`);
       const swapped = html.replace(/<footer class="footer">[\s\S]*?<\/footer>/, () => locFooter);
-      html = rewriteSubdirPaths(swapped);
+      html = rewritePagePaths(swapped, 1, 0);
       html = html.replace("</head>", `${i18nScript}\n</head>`);
-      html = injectSeoAndLang(html, slug, loc, s.nav?.languageAria ?? "Language");
+      html = injectSeoAndLang(html, slug, loc, s.nav?.languageAria ?? "Language", slug === "index" ? homeSchemas(loc) : []);
       writeFileSync(join(locDir, f), html);
     }
     for (const slug of ["sync", "support"]) {
@@ -226,10 +480,64 @@ ${html}</div>
       if (!existsSync(srcPath)) continue;
       const { meta, rest } = frontMatter(readFileSync(srcPath, "utf8"));
       let html = localizedLayout(s, slug, meta.title, meta.description, rest);
-      html = rewriteSubdirPaths(html);
+      html = rewritePagePaths(html, 1, 0);
       html = injectSeoAndLang(html, slug, loc, s.nav?.languageAria ?? "Language");
       writeFileSync(join(locDir, `${slug}.html`), html);
     }
+    const locCompareDir = join(siteLocalesDir, loc, "compare");
+    if (existsSync(locCompareDir)) {
+      for (const [file, slug] of COMPARE) {
+        const srcPath = join(locCompareDir, `${file}.md`);
+        if (!existsSync(srcPath)) continue;
+        const { meta, rest } = frontMatter(readFileSync(srcPath, "utf8"));
+        const body = renderCompareBody(slug, meta, rest, loc);
+        const locDepth = slug.split("/").length - 1;
+        let html = localizedLayout(s, slug, meta.title, meta.description, body);
+        html = rewritePagePaths(html, 1 + locDepth, locDepth);
+        html = injectSeoAndLang(html, slug, loc, s.nav?.languageAria ?? "Language", compareSchemas(slug, meta.title, meta.description, loc));
+        const dest = join(locDir, `${slug}.html`);
+        mkdirSync(dirname(dest), { recursive: true });
+        writeFileSync(dest, html);
+      }
+    }
+  }
+  // Generate sitemap.xml with hreflang alternates for every public HTML route.
+  {
+    const today = new Date().toISOString().slice(0, 10);
+    const localizedSlugs: { slug: string; priority: string }[] = [
+      { slug: "index", priority: "1.0" },
+      { slug: "download", priority: "0.9" },
+      ...builtCompareSlugs.map((slug) => ({ slug, priority: slug === "compare" ? "0.9" : "0.8" })),
+      { slug: "sync", priority: "0.8" },
+      { slug: "support", priority: "0.6" },
+    ];
+    const urlEntry = (locUrl: string, priority: string, alts: { lang: string; href: string }[] = []) => {
+      const altLines = alts.map((a) => `    <xhtml:link rel="alternate" hreflang="${a.lang}" href="${a.href}"/>`).join("\n");
+      return `  <url>\n    <loc>${locUrl}</loc>\n    <lastmod>${today}</lastmod>\n    <priority>${priority}</priority>${altLines ? `\n${altLines}` : ""}\n  </url>`;
+    };
+    const entries: string[] = [];
+    for (const { slug, priority } of localizedSlugs) {
+      const enUrl = `${SITE_ORIGIN}${pageUrlPath(slug, null)}`;
+      const activeLocs = siteLocales.filter((loc) => existsSync(join(out, loc, slug === "index" ? "index.html" : slug === "download" ? "download.html" : `${slug}.html`)));
+      const alts = activeLocs.length
+        ? [
+            { lang: "en", href: enUrl },
+            ...activeLocs.map((loc) => ({ lang: loc, href: `${SITE_ORIGIN}${pageUrlPath(slug, loc)}` })),
+            { lang: "x-default", href: enUrl },
+          ]
+        : [];
+      entries.push(urlEntry(enUrl, priority, alts));
+      for (const loc of activeLocs) {
+        entries.push(urlEntry(`${SITE_ORIGIN}${pageUrlPath(slug, loc)}`, priority, alts));
+      }
+    }
+    for (const [slug] of LEGAL) {
+      entries.push(urlEntry(`${SITE_ORIGIN}/${slug}`, "0.3"));
+    }
+    writeFileSync(
+      join(out, "sitemap.xml"),
+      `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${entries.join("\n")}\n</urlset>\n`,
+    );
   }
 }
 
@@ -538,15 +846,17 @@ if (fastCache && existsSync(join(fastCache, "live")) && existsSync(join(fastCach
     let next = html;
     for (const [rel, v] of versions) {
       const esc = rel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      next = next.replace(new RegExp(`\\b(href|src|content)="((?:https://etude\\.study/|\\.\\./|/)?${esc})"`, "g"), `$1="$2?v=${v}"`);
+      next = next.replace(new RegExp(`\\b(href|src|content)="((?:https://etude\\.study/|(?:\\.\\./)+|/)?${esc})"`, "g"), `$1="$2?v=${v}"`);
     }
     return next;
   };
   const htmlDirs = [out];
+  if (existsSync(join(out, "vs"))) htmlDirs.push(join(out, "vs"));
   const siteLocalesDir = join(here, "locales");
   if (existsSync(siteLocalesDir)) {
     for (const loc of readdirSync(siteLocalesDir)) {
       if (existsSync(join(out, loc))) htmlDirs.push(join(out, loc));
+      if (existsSync(join(out, loc, "vs"))) htmlDirs.push(join(out, loc, "vs"));
     }
   }
   if (existsSync(join(out, "frames"))) htmlDirs.push(join(out, "frames"));

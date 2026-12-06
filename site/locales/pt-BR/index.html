@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Etude — Estude na prática. Lembre de verdade.</title>
-<meta name="description" content="Toque acordes, resolva matemática, treine xadrez e reúna suas notas e um tutor de IA em um app rápido e offline.">
+<title>Etude — App de Flashcards Open Source, Notas Locais e IA</title>
+<meta name="description" content="App grátis e open source de flashcards com repetição espaçada (FSRS-6) e notas locais em Markdown. Alternativa ao Anki, RemNote, Notion e Obsidian com IA.">
 <meta name="theme-color" content="#0d0e10" id="meta-theme">
-<meta property="og:title" content="Etude — Estude na prática. Lembre de verdade.">
-<meta property="og:description" content="Toque acordes, resolva matemática, treine xadrez e reúna suas notas e um tutor de IA em um app rápido e offline.">
+<meta property="og:title" content="Etude — App de Flashcards Open Source, Notas Locais e IA">
+<meta property="og:description" content="App grátis e open source de flashcards com repetição espaçada (FSRS-6) e notas locais em Markdown. Alternativa ao Anki, RemNote, Notion e Obsidian com IA.">
 <meta property="og:image" content="https://etude.study/assets/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
@@ -87,6 +87,7 @@
       <a class="btn btn-lg" href="app/">Testar no navegador</a>
     </div>
     <div class="nav-drawer-meta">
+      <a href="compare">Comparar</a>
       <a href="sync">Sync</a>
       <a href="support">Suporte</a>
       <a href="https://github.com/Zibhelina/etude">GitHub</a>
@@ -101,7 +102,7 @@
     <div class="wrap">
       <div class="hero-header">
         <h1 class="hero-h1">Aprenda e pratique qualquer coisa.</h1>
-        <p class="hero-sub">Cards interativos, notas vivas e um tutor de IA — rápido, grátis e offline.</p>
+        <p class="hero-sub">Flashcards interativos, notas locais em Markdown e um agente de IA para estudar — grátis, open source e offline.</p>
         <div class="hero-cta">
           <a class="btn btn-primary btn-lg" href="download.html">Baixar grátis</a>
           <a class="btn btn-lg" href="app/">Testar no navegador</a>
@@ -436,6 +437,109 @@
     </div>
   </section>
 
+  <!-- ================================================== ATO 5B: COMPARATIVO HONESTO -->
+  <section class="section" id="compare">
+    <div class="wrap">
+      <div class="sec-head-left">
+        <div>
+          <h2 class="sec-h2">Como o Etude se compara.</h2>
+          <p class="sec-lead">Repetição espaçada estilo Anki, editor em blocos limpo como o Notion e arquivos locais como o Obsidian — com cards programáveis e agentes de IA embutidos para você focar em praticar, não em montar cards na mão.</p>
+        </div>
+        <a class="textlink" href="compare">Comparativo completo <span aria-hidden="true">→</span></a>
+      </div>
+
+      <div class="cmp-table-wrap">
+        <table class="cmp-matrix">
+          <thead>
+            <tr>
+              <th>Recurso</th>
+              <th class="cmp-etude">Etude</th>
+              <th>Anki</th>
+              <th>RemNote</th>
+              <th>Notion</th>
+              <th>Obsidian</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Foco principal</td>
+              <td class="cmp-etude">Flashcards interativos, notas limpas e agentes de IA</td>
+              <td>Flashcards de texto e mídia</td>
+              <td>Notas em tópicos e flashcards</td>
+              <td>Workspace e wikis na nuvem</td>
+              <td>Cofre local em Markdown</td>
+            </tr>
+            <tr>
+              <td>Cards e correção</td>
+              <td class="cmp-etude">28+ tipos programáveis (HTML/CSS/JS), scripts e IA</td>
+              <td>Templates HTML, autoavaliação</td>
+              <td>Básico, lacuna e oclusão, autoavaliação</td>
+              <td>Sem flashcards nativos</td>
+              <td>Via plugins da comunidade</td>
+            </tr>
+            <tr>
+              <td>Repetição espaçada</td>
+              <td class="cmp-etude">FSRS-6 padrão, datas de prova e algoritmos plugáveis</td>
+              <td>FSRS (opcional) e SM-2</td>
+              <td>FSRS e SM-2 (modo prova no Pro)</td>
+              <td>Sem recurso nativo</td>
+              <td>Via plugins da comunidade</td>
+            </tr>
+            <tr>
+              <td>Anotações</td>
+              <td class="cmp-etude">Blocos, matemática, código, canvas, Kanban e PDFs</td>
+              <td>Não tem (só cards)</td>
+              <td>Outliner e PDFs (3 grátis)</td>
+              <td>Blocos ricos e bancos de dados</td>
+              <td>Markdown puro e canvas</td>
+            </tr>
+            <tr>
+              <td>Arquivos e privacidade</td>
+              <td class="cmp-etude">SQLite local + pastas no disco; Sync E2E opcional</td>
+              <td>SQLite local + AnkiWeb grátis (sem E2E)</td>
+              <td>Nuvem com cache offline</td>
+              <td>Nuvem com páginas em cache</td>
+              <td>Markdown local; Sync E2E opcional</td>
+            </tr>
+            <tr>
+              <td>IA e automação</td>
+              <td class="cmp-etude">Agente Ask embutido, MCP, 360+ comandos CLI, sua chave</td>
+              <td>Add-ons de terceiros</td>
+              <td>IA inclusa nos planos Pro / AI</td>
+              <td>Notion AI no Business (US$ 20+/mês)</td>
+              <td>Plugins de terceiros</td>
+            </tr>
+            <tr>
+              <td>Compartilhar decks</td>
+              <td class="cmp-etude">Etude Market, pacotes JSON, links e import <code>.apkg</code></td>
+              <td>Biblioteca enorme no AnkiWeb</td>
+              <td>Decks e docs compartilhados</td>
+              <td>Colaboração em tempo real</td>
+              <td>Publish pago ou sync de pasta</td>
+            </tr>
+            <tr>
+              <td>Preço e licença</td>
+              <td class="cmp-etude">App grátis (AGPL-3.0); Sync opcional a partir de US$ 5/mês</td>
+              <td>Grátis no PC/Android, US$ 24,99 iOS (AGPL-3.0)</td>
+              <td>Plano grátis; Pro US$ 8–10, AI US$ 18–20/mês</td>
+              <td>Plano grátis; Plus US$ 10–12, Business US$ 20–24/mês</td>
+              <td>App grátis; Sync US$ 4–10/mês (fechado)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="cmp-links" aria-label="Comparações detalhadas">
+        <a class="cmp-chip" href="vs/anki">Etude vs Anki <span aria-hidden="true">→</span></a>
+        <a class="cmp-chip" href="vs/remnote">Etude vs RemNote <span aria-hidden="true">→</span></a>
+        <a class="cmp-chip" href="vs/quizlet">Etude vs Quizlet <span aria-hidden="true">→</span></a>
+        <a class="cmp-chip" href="vs/notion">Etude vs Notion <span aria-hidden="true">→</span></a>
+        <a class="cmp-chip" href="vs/obsidian">Etude vs Obsidian <span aria-hidden="true">→</span></a>
+      </div>
+      <p class="cmp-note">Cada comparativo também mostra com transparência onde os apps veteranos ainda ganham, como a biblioteca antiga de baralhos do Anki, os bancos de dados em equipe do Notion e os mais de 2.000 plugins do Obsidian. Preços conferidos em dezembro de 2026.</p>
+    </div>
+  </section>
+
   <!-- ================================================== ATO 6: PLANOS & CTA -->
   <section class="section" id="plans">
     <div class="wrap">
@@ -513,6 +617,42 @@
       </div>
 
       <p class="plans-footnote">Quer créditos extras de IA sem assinatura? Pacotes pré-pagos nunca expiram: <strong>10.000 créditos por US$ 5</strong> ou <strong>50.000 por US$ 20</strong>. Prefere rodar no seu próprio servidor? <a href="sync">Hospedar o Etude Sync</a> é grátis e open source (AGPL-3.0).</p>
+    </div>
+  </section>
+
+  <!-- ================================================== ATO 6B: PERGUNTAS FREQUENTES -->
+  <section class="section" id="faq">
+    <div class="wrap home-faq-grid">
+      <div class="home-faq-head">
+        <h2 class="sec-h2">Perguntas frequentes.</h2>
+        <p class="sec-lead">Respostas diretas sobre preço, privacidade, importação do Anki e anotações.</p>
+      </div>
+      <div class="faq">
+        <details>
+          <summary>O Etude é realmente grátis e open source?</summary>
+          <p>Sim. O aplicativo completo para computador (macOS, Windows e Linux) e o app web offline são gratuitos sob licença AGPL-3.0, com baralhos, cards, notas, PDFs, canvas e oclusão de imagem ilimitados. Os planos pagos cobrem apenas o Sync criptografado opcional e créditos de IA hospedada, e auto-hospedar o Sync é grátis.</p>
+        </details>
+        <details>
+          <summary>Consigo importar meus baralhos e histórico do Anki?</summary>
+          <p>Sim. O Etude importa arquivos <code>.apkg</code> e <code>.colpkg</code> do Anki preservando tipos de nota, baralhos, tags, áudio, imagens e todo o histórico de revisões para você continuar de onde parou. Veja a página <a href="vs/anki">Etude vs Anki</a>.</p>
+        </details>
+        <details>
+          <summary>Qual a diferença do Etude para Anki, RemNote e Quizlet?</summary>
+          <p>Apps clássicos tratam todo flashcard como texto estático que você vira e avalia sozinho. No Etude, cada tipo de card é um pequeno programa web (tocar acordes, resolver matemática com verificação de equivalência, arrastar linhas do tempo, rodar testes de código ou corrigir demonstrações com IA), com algoritmo FSRS-6, datas de prova e agentes que criam cards a partir das suas notas.</p>
+        </details>
+        <details>
+          <summary>O Etude substitui o Notion ou o Obsidian para anotações?</summary>
+          <p>Para estudos e uso pessoal, sim. Ele traz um Notebook em blocos limpo como o Notion (matemática KaTeX, código executável, canvas Excalidraw, Kanban, callouts e PDFs) abrindo pastas em Markdown direto do seu disco, sem conta obrigatória. Para grandes equipes e bancos de dados relacionais, o <a href="vs/notion">Notion</a> ainda é melhor; para milhares de plugins, veja <a href="vs/obsidian">Etude vs Obsidian</a>.</p>
+        </details>
+        <details>
+          <summary>Preciso criar conta ou pagar assinatura de IA?</summary>
+          <p>Não. O Etude funciona 100% offline sem conta e não envia seus dados para lugar nenhum se você não ativar IA ou Sync. Quando quiser usar IA, pode conectar sua conta ChatGPT Plus ou Pro, suas próprias chaves de API (OpenRouter, Anthropic, OpenAI, Gemini, DeepSeek) ou um modelo local via Ollama ou llama.cpp sem taxa extra.</p>
+        </details>
+        <details>
+          <summary>Como compartilhar baralhos com amigos?</summary>
+          <p>Você pode exportar qualquer baralho como um único arquivo JSON (pack), compartilhar por link ou pasta compartilhada com o Etude Sync, ou publicar no Etude Market para colegas instalarem em um clique.</p>
+        </details>
+      </div>
     </div>
   </section>
 

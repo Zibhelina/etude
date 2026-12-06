@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /frames/
+
+Sitemap: https://etude.study/sitemap.xml
+# Machine-readable overview for AI systems: https://etude.study/llms.txt

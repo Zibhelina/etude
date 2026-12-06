@@ -143,6 +143,30 @@
 .doc table.booktabs tbody td:first-child { color: var(--foreground); font-weight: 560; }
 .doc table.booktabs tbody tr + tr > * { border-top: 1px solid var(--divider); }
 
+.cmp-page .wrap { max-width: 62rem; }
+.cmp-doc table.booktabs { font-size: 0.87rem; line-height: 1.52; }
+.cmp-doc table.booktabs thead th:nth-child(2),
+.cmp-doc table.booktabs tbody td:nth-child(2) {
+  background: var(--brand-soft);
+  color: var(--foreground);
+}
+.cmp-doc table.booktabs thead th:nth-child(2) {
+  color: var(--brand);
+  border-bottom-color: var(--brand-border);
+}
+.cmp-doc table.booktabs tbody td:nth-child(2) { font-weight: 500; }
+.cmp-faq-wrap .faq { max-width: none; margin-top: 1rem; }
+.cmp-doc blockquote {
+  margin: 1.35rem 0;
+  padding: 1rem 1.25rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--brand);
+  border-radius: 14px;
+  color: var(--secondary-ink);
+}
+.cmp-doc blockquote p:last-child { margin-bottom: 0; }
+
 @media (max-width: 640px) {
   .pg-hero, .legal { padding-top: 2.25rem; }
   .pg-section { padding: 2.25rem 0; }

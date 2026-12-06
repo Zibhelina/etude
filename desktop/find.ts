@@ -67,9 +67,16 @@ export function freePort(): Promise<number> {
   });
 }
 
+/** Whether the engine couldn't listen on a port and another one may work: taken (EADDRINUSE), or reserved by Windows (EACCES, e.g. by Hyper-V or WSL). */
+export function portUnusable(message: string): boolean {
+  return /\b(EADDRINUSE|EACCES)\b/.test(message);
+}
+
 /** The line of the engine's output that says what went wrong, for the error page. */
 export function lastError(output: string): string | null {
   const lines = output.split("\n").map((l) => l.trim()).filter(Boolean);
-  const line = [...lines].reverse().find((l) => /error/i.test(l)) ?? lines.at(-1);
+  const back = [...lines].reverse();
+  // A thrown error's own line ("Error: ...", "TypeError [CODE]: ..."), before stack frames like "at emitErrorNT (...)".
+  const line = back.find((l) => /^\w*Error\b/.test(l)) ?? back.find((l) => /error/i.test(l) && !l.startsWith("at ")) ?? lines.at(-1);
   return line ? line.slice(0, 300) : null;
 }

@@ -2,9 +2,13 @@
 
 [![Mentioned in Awesome FSRS](https://awesome.re/mentioned-badge.svg)](https://github.com/open-spaced-repetition/awesome-fsrs#etude)
 
-**Programmable flashcards, a local-first Notebook, interactive Courses and built-in AI agents — in one app.**
+**Free, open-source flashcards, a local-first Notebook, interactive Courses and built-in AI agents — in one offline app.**
 
-Etude is a self-hosted spaced-repetition and study app where every card type is a small program. A card can generate fresh numbers to compute on every review, ask you to drag events onto a timeline, play a chord on a piano, find checkmate on a real board, write a proof that renders as you type, or draw a diagram that a vision model grades. Next to your decks sits a full Notebook — rich block pages with math, runnable code and pseudocode, Excalidraw canvases, Kanban boards, PDFs and folders opened straight from disk — alongside sandboxed Courses, an Agenda for deadlines and end-to-end encrypted Sync and shared folders. Scheduling runs on FSRS-6 (or pluggable schedulers), and every action in the app is also a CLI command with JSON output or an MCP tool, so any AI agent can build decks, edit notes, quiz you and track weak spots.
+Etude is a self-hosted, local-first spaced-repetition and note-taking app — built as an open-source alternative to Anki, RemNote, Quizlet, Notion and Obsidian. It brings together Anki's spaced repetition (`FSRS-6`), a clean Notion-style block editor, and Obsidian's plain-file privacy on your own disk, with programmable cards and agentic automation so you can spend your time practicing instead of manually creating cards.
+
+Every card type is a small web program: generate fresh numbers to compute on every review, drag events onto a timeline, play a chord on a piano, find checkmate on a real board, write a proof that renders as you type, or draw kanji that a vision model grades. Next to your decks sits a full Notebook — clean block pages with KaTeX math, runnable code and pseudocode, Excalidraw canvases, Kanban boards, PDFs and plain Markdown folders opened straight from disk — alongside sandboxed Courses, an Agenda for exam deadlines, easy deck sharing with friends (via [Etude Market](https://github.com/Zibhelina/etude-market), JSON packs, shared links and folders), and optional end-to-end encrypted Sync. Every action in the app is also a CLI command with JSON output or an MCP tool (`etude mcp`), so any AI agent can build decks, edit notes, quiz you and track weak spots.
+
+Website & live card playground: **[etude.study](https://etude.study)** · Browser app: **[etude.study/app](https://etude.study/app/)** · Comparisons: **[etude.study/compare](https://etude.study/compare)** · AI overview: **[llms.txt](https://etude.study/llms.txt)**
 
 ![Library: today's session with concentric activity rings and decks with exam deadlines](docs/screenshots/decks.png)
 
@@ -30,6 +34,22 @@ Classic flashcards test recognition: you see the front, think of the back, flip 
 | Notes and courses | A separate app | Built-in Notebook (pages, canvases, Kanban, PDFs, disk folders) and Courses |
 | Exam dates | Intervals ignore them | Deadlines pull every card in before the exam and show up in Agenda |
 | Automation | Add-ons, or editing the database | 366 CLI commands with JSON output, plus `etude mcp` and in-app agents |
+
+## How Etude compares
+
+| Feature | Etude | Anki | RemNote | Quizlet | Notion | Obsidian |
+|---|---|---|---|---|---|---|
+| Primary role | Flashcards, local notes & AI agents | Spaced-repetition flashcards | Outliner notes & flashcards | Quick vocab sets | Cloud workspace & wikis | Local Markdown vault |
+| Cards & grading | 28+ programmable HTML/CSS/JS types; script & AI grading | HTML templates; self-rating | Basic, cloze & occlusion; self-rating | Term/definition & games | None native | Via community plugins |
+| Spaced repetition | **FSRS-6** default, exam deadlines & pluggable schedulers | FSRS (opt-in) & SM-2 | FSRS & SM-2 (exam mode on Pro) | Adaptive Learn (not long-term SRS) | None native | Via community plugins |
+| Note-taking | Clean block pages, math, code, canvas, Kanban, PDFs | None | Outliner + PDFs (3 free) | None | Rich blocks & databases | Plain Markdown & canvas |
+| Storage & privacy | Local SQLite + plain disk folders; optional E2E Sync | Local SQLite; AnkiWeb (not E2E) | Cloud-first with offline cache | Cloud-only | Cloud-first with cached pages | Local Markdown; optional E2E Sync |
+| AI & automation | Built-in Ask, ACP, `etude mcp`, 366 CLI commands, free BYOK | Third-party add-ons | Built-in AI on paid plans | Built-in AI on Plus plans | Notion AI on Business ($20/mo+) | Third-party plugins |
+| Sharing & import | Market, JSON packs, links, shared folders & `.apkg` import | Huge AnkiWeb deck library | Shared decks & docs | Huge library of user sets | Real-time team sharing | Paid Publish or folder sync |
+| License | **AGPL-3.0** (open source) | AGPL-3.0 desktop/Android | Proprietary | Proprietary | Proprietary | Proprietary |
+| Core pricing | Free forever; optional Sync + AI from $5/mo | Free desktop/Android; $24.99 iOS | Free tier; Pro $8–10/mo, AI $18–20/mo | Free (capped); Plus ~$8–10/mo | Free tier; Plus $10–12/mo, Business $20–24/mo | Free core; Sync $4–10/mo |
+
+*Where older tools still win:* Anki has a 15-year catalog of pre-made decks (like AnKing), legacy add-ons, free centralized AnkiWeb sync and mature native mobile apps; RemNote excels at inline bullet-to-card outlining; Quizlet has millions of casual pre-made school sets; Notion leads for real-time team wikis and relational databases; Obsidian has 2,000+ community plugins and a backlink graph. Detailed breakdowns: [All comparisons](https://etude.study/compare) · [vs Anki](https://etude.study/vs/anki) · [vs RemNote](https://etude.study/vs/remnote) · [vs Quizlet](https://etude.study/vs/quizlet) · [vs Notion](https://etude.study/vs/notion) · [vs Obsidian](https://etude.study/vs/obsidian) *(public pricing checked December 2026)*.
 
 ## With AI or without it
 

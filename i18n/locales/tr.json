@@ -992,6 +992,11 @@
     "other": "“{query}” için {n} sonuç"
   },
   "market.search.showEverything": "Tümünü göster",
+  "market.sort.label": "Sırala",
+  "market.sort.popular": "En popüler",
+  "market.sort.liked": "En çok beğenilen",
+  "market.sort.new": "En yeni",
+  "market.sort.name": "Ada göre (A–Z)",
   "market.shelf.decksSub": "Birini kurduğunuzda Kitaplığınızda görünür.",
   "market.shelf.coursesSub": "Kitaplığınızda yer alan ve temanıza uyan etkileşimli, adım adım kurslar.",
   "market.shelf.paidDecksTitle": "Ücretli desteler",

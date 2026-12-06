@@ -992,6 +992,11 @@
     "other": "{n} results for “{query}”"
   },
   "market.search.showEverything": "Show everything",
+  "market.sort.label": "Sort by",
+  "market.sort.popular": "Most popular",
+  "market.sort.liked": "Most liked",
+  "market.sort.new": "Newest",
+  "market.sort.name": "Name (A–Z)",
   "market.shelf.decksSub": "Install one and it shows up in your Library.",
   "market.shelf.coursesSub": "Interactive step-by-step courses that live in your Library and follow your theme.",
   "market.shelf.paidDecksTitle": "Paid decks",

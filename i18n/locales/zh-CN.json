@@ -908,6 +908,11 @@
     "other": "“{query}”有 {n} 条结果"
   },
   "market.search.showEverything": "显示全部",
+  "market.sort.label": "排序方式",
+  "market.sort.popular": "最受欢迎",
+  "market.sort.liked": "最多点赞",
+  "market.sort.new": "最新",
+  "market.sort.name": "名称（A–Z）",
   "market.shelf.decksSub": "安装后就会出现在你的资料库中。",
   "market.shelf.coursesSub": "循序渐进的互动课程，保存在你的资料库中并跟随你的主题。",
   "market.shelf.paidDecksTitle": "付费牌组",

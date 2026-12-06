@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { Etude } from "../../core/engine.ts";
 import { initSandbox } from "../../core/sandbox.ts";
 import {
+  DEFAULT_MARKET,
   MARKET_KINDS,
   buildIndex,
   buildSubmission,
@@ -26,6 +27,7 @@ import {
 } from "../../core/market.ts";
 import { accountFor, AccountError, pingFreeInstall } from "../../core/account.ts";
 import { sameAuthor } from "../../core/util.ts";
+import { DEFAULT_MARKET_SORT, MARKET_SORTS, sortMarket, type MarketSort } from "../../core/market-sort.ts";
 import { command, group, CliError, Failed } from "../registry.ts";
 import { parseJson, readSource } from "../input.ts";
 
@@ -36,29 +38,46 @@ const URL_FLAG = { name: "url", type: "string" as const, description: "Read the 
 
 command({
   name: "market list",
-  summary: "Entries in the market, newest first, with whether each is installed here. Entries by authors you hid are left out.",
+  summary: "Entries in the market, most downloaded first, with whether each is installed here. Entries by authors you hid are left out.",
   flags: [
     KIND_FLAG,
     { name: "query", type: "string", alias: ["q"], description: "Only entries whose name, description, author or tags contain these words.", placeholder: "WORDS" },
     { name: "refresh", type: "boolean", description: "Skip the one-minute cache of the index." },
     { name: "all", type: "boolean", description: "Include entries by authors you hid (`market hide-author`)." },
+    { name: "sort", type: "string", description: "popular (most downloads, the default), liked (most likes), new (latest update) or name (A to Z). Counts come from the Etude server and only exist for the default market; without them the index order stays.", values: [...MARKET_SORTS] },
     URL_FLAG,
   ],
-  examples: ["etude market list", "etude market list --kind theme", 'etude market list -q "japanese"'],
-  output: "array of { id, kind, name, description, author, tags, version, updated, bytes, installed: installed|update|null }",
+  examples: ["etude market list", "etude market list --kind deck --sort new", 'etude market list -q "japanese"'],
+  output: "array of { id, kind, name, description, author, tags, version, updated, bytes, downloads, likes, installed: installed|update|null } (downloads and likes are null when the counts couldn't be read)",
   async run(ctx) {
     const url = ctx.flags.url ?? marketSettings(ctx.e).url;
     const index = await fetchIndex(url, { refresh: ctx.flags.refresh });
     const words = String(ctx.flags.query ?? "").toLowerCase().split(/\s+/).filter(Boolean);
     const installed = installedEntries(ctx.e);
     const hidden = ctx.flags.all ? [] : ctx.e.hiddenAuthors().map((h) => h.author);
-    return index.entries
+    const counts = await marketCounts(ctx.e, url);
+    const list = index.entries
       .filter((x) => !hidden.some((a) => sameAuthor(a, x.author)))
       .filter((x) => !ctx.flags.kind || x.kind === ctx.flags.kind)
       .filter((x) => words.every((w) => [x.name, x.description, x.author, ...x.tags].join(" ").toLowerCase().includes(w)))
-      .map(({ summary: _s, path: _p, ...x }) => ({ ...x, installed: installState(ctx.e, x, installed) }));
+      .map(({ summary: _s, path: _p, ...x }) => {
+        const c = counts?.[`${x.kind}/${x.id}`];
+        return { ...x, downloads: counts ? c?.downloads ?? 0 : null, likes: counts ? c?.likes ?? 0 : null, installed: installState(ctx.e, x, installed) };
+      });
+    return sortMarket(list, (ctx.flags.sort as MarketSort | undefined) ?? DEFAULT_MARKET_SORT, (x) => ({ name: x.name, updated: x.updated, downloads: x.downloads ?? 0, likes: x.likes ?? 0 }));
   },
 });
+
+/** Downloads and likes per entry key, from the Etude server. Only the default market has them; null when unreachable. */
+async function marketCounts(e: Etude, url: string): Promise<Record<string, { downloads?: number; likes?: number }> | null> {
+  if (url.replace(/\/+$/, "") !== DEFAULT_MARKET.url) return null;
+  try {
+    const r = await Promise.race([accountFor(e).marketStats(), new Promise<null>((ok) => setTimeout(ok, 5000, null).unref?.())]);
+    return (r as any)?.entries ?? null;
+  } catch {
+    return null;
+  }
+}
 
 command({
   name: "market coming-soon",

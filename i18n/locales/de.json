@@ -992,6 +992,11 @@
     "other": "{n} Ergebnisse für „{query}“"
   },
   "market.search.showEverything": "Alles anzeigen",
+  "market.sort.label": "Sortieren nach",
+  "market.sort.popular": "Am beliebtesten",
+  "market.sort.liked": "Am meisten gemocht",
+  "market.sort.new": "Neueste",
+  "market.sort.name": "Name (A–Z)",
   "market.shelf.decksSub": "Installiere einen, und er erscheint in deiner Bibliothek.",
   "market.shelf.coursesSub": "Interaktive Schritt-für-Schritt-Kurse, die in deiner Bibliothek liegen und deinem Design folgen.",
   "market.shelf.paidDecksTitle": "Bezahlte Stapel",

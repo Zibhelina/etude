@@ -531,7 +531,7 @@ These work on every command, before or after the command words.
   - [`media prune`](#media-prune) Delete media files nothing in the collection names any more.
   - [`media add`](#media-add) Copy an image, audio or video file into the collection's media folder.
 - **market**: Market: browse, install and publish shared themes, decks, courses, card types and plugins (`etude market` alone runs `list`)
-  - [`market list`](#market-list) Entries in the market, newest first, with whether each is installed here. Entries by authors you hid are left out.
+  - [`market list`](#market-list) Entries in the market, most downloaded first, with whether each is installed here. Entries by authors you hid are left out.
   - [`market coming-soon`](#market-coming-soon) Decks the catalog lists as coming soon: names, descriptions and previews, nothing to install yet.
   - [`market show`](#market-show) One entry: its details from the index and what it contains.
   - [`market install`](#market-install) Add an entry to your collection. Installing again updates it; decks keep your scheduling.
@@ -7961,7 +7961,7 @@ Market: browse, install and publish shared themes, decks, courses, card types an
 
 <a id="market-list"></a>
 
-Entries in the market, newest first, with whether each is installed here. Entries by authors you hid are left out.
+Entries in the market, most downloaded first, with whether each is installed here. Entries by authors you hid are left out.
 
 ```
 etude market list [flags]
@@ -7975,13 +7975,14 @@ etude market list [flags]
 | `--query <WORDS>` | string | Only entries whose name, description, author or tags contain these words. Also `--q`. |
 | `--refresh` | boolean | Skip the one-minute cache of the index. |
 | `--all` | boolean | Include entries by authors you hid (`market hide-author`). |
+| `--sort <popular\|liked\|new\|name>` | string | popular (most downloads, the default), liked (most likes), new (latest update) or name (A to Z). Counts come from the Etude server and only exist for the default market; without them the index order stays. |
 | `--url <URL>` | string | Read the market from this URL or folder instead of the configured one (`settings set market.url=…`). |
 
-Output: array of { id, kind, name, description, author, tags, version, updated, bytes, installed: installed|update|null }
+Output: array of { id, kind, name, description, author, tags, version, updated, bytes, downloads, likes, installed: installed|update|null } (downloads and likes are null when the counts couldn't be read)
 
 ```sh
 etude market list
-etude market list --kind theme
+etude market list --kind deck --sort new
 etude market list -q "japanese"
 ```
 

@@ -960,7 +960,7 @@
   gap: 0 28px;
 }
 @container (max-width: 760px) {
-  .mk-list-grid { grid-template-columns: 1fr; }
+  .mk-list-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
 .mk-squircle {
@@ -1275,12 +1275,21 @@
 /* Results & panels */
 .mk-results-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 8px 10px;
   margin: 0 0 16px;
   font-size: 13.5px;
   font-weight: 600;
   color: var(--muted-foreground);
+}
+/* Narrow screens: the count stays on one line and the sort wraps below instead of being cut off. */
+.mk-results-head > span { white-space: nowrap; }
+.mk-sort {
+  border-radius: 9999px;
+  font-size: 13px;
+  font-weight: 520;
+  color: var(--foreground);
 }
 .mk-grid {
   display: grid;

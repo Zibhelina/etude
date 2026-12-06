@@ -908,6 +908,11 @@
     "other": "{n} kết quả cho \"{query}\""
   },
   "market.search.showEverything": "Hiện tất cả",
+  "market.sort.label": "Sắp xếp theo",
+  "market.sort.popular": "Phổ biến nhất",
+  "market.sort.liked": "Được thích nhiều nhất",
+  "market.sort.new": "Mới nhất",
+  "market.sort.name": "Tên (A–Z)",
   "market.shelf.decksSub": "Cài đặt một bộ thẻ và nó sẽ hiện trong Thư viện của bạn.",
   "market.shelf.coursesSub": "Các khóa học tương tác từng bước nằm trong Thư viện của bạn và tuân theo giao diện bạn chọn.",
   "market.shelf.paidDecksTitle": "Bộ thẻ trả phí",

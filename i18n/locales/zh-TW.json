@@ -908,6 +908,11 @@
     "other": "「{query}」共有 {n} 筆結果"
   },
   "market.search.showEverything": "顯示全部",
+  "market.sort.label": "排序方式",
+  "market.sort.popular": "最受歡迎",
+  "market.sort.liked": "最多按讚",
+  "market.sort.new": "最新",
+  "market.sort.name": "名稱（A–Z）",
   "market.shelf.decksSub": "安裝後就會出現在您的收藏庫中。",
   "market.shelf.coursesSub": "互動式逐步課程，會儲存在您的收藏庫並跟隨您的佈景主題。",
   "market.shelf.paidDecksTitle": "付費牌組",

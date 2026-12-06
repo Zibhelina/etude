@@ -158,11 +158,10 @@
 .cmp-faq-wrap .faq { max-width: none; margin-top: 1rem; }
 .cmp-doc blockquote {
   margin: 1.35rem 0;
-  padding: 1rem 1.25rem;
+  padding: 1.1rem 1.35rem;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-left: 3px solid var(--brand);
-  border-radius: 14px;
+  border-radius: 16px;
   color: var(--secondary-ink);
 }
 .cmp-doc blockquote p:last-child { margin-bottom: 0; }

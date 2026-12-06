@@ -992,6 +992,11 @@
     "other": "“{query}” के लिए {n} परिणाम"
   },
   "market.search.showEverything": "सब कुछ दिखाएँ",
+  "market.sort.label": "इसके अनुसार क्रमबद्ध करें",
+  "market.sort.popular": "सबसे लोकप्रिय",
+  "market.sort.liked": "सबसे ज़्यादा पसंद किए गए",
+  "market.sort.new": "सबसे नए",
+  "market.sort.name": "नाम (A–Z)",
   "market.shelf.decksSub": "कोई भी इंस्टॉल करें और वह आपकी लाइब्रेरी में दिखाई देगा।",
   "market.shelf.coursesSub": "इंटरैक्टिव चरण-दर-चरण कोर्स जो आपकी लाइब्रेरी में रहते हैं और आपकी थीम के अनुसार चलते हैं।",
   "market.shelf.paidDecksTitle": "भुगतान वाले डेक",

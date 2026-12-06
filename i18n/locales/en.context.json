@@ -3950,6 +3950,31 @@
     "kind": "button",
     "maxChars": 22
   },
+  "market.sort.label": {
+    "description": "Accessible label of the dropdown that orders the Market's list of entries.",
+    "kind": "aria",
+    "maxChars": 24
+  },
+  "market.sort.popular": {
+    "description": "Market sort option: entries with the most downloads first. The default order.",
+    "kind": "menu",
+    "maxChars": 24
+  },
+  "market.sort.liked": {
+    "description": "Market sort option: entries with the most likes first.",
+    "kind": "menu",
+    "maxChars": 24
+  },
+  "market.sort.new": {
+    "description": "Market sort option: most recently updated entries first.",
+    "kind": "menu",
+    "maxChars": 24
+  },
+  "market.sort.name": {
+    "description": "Market sort option: alphabetical by entry name.",
+    "kind": "menu",
+    "maxChars": 24
+  },
   "market.shelf.decksSub": {
     "description": "Subtitle under the Decks section on the Market Discover tab.",
     "kind": "sentence"

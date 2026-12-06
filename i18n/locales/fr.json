@@ -1076,6 +1076,11 @@
     "other": "{n} résultats pour « {query} »"
   },
   "market.search.showEverything": "Tout afficher",
+  "market.sort.label": "Trier par",
+  "market.sort.popular": "Les plus populaires",
+  "market.sort.liked": "Les plus aimés",
+  "market.sort.new": "Les plus récents",
+  "market.sort.name": "Nom (A–Z)",
   "market.shelf.decksSub": "Installez-en un et il apparaîtra dans votre Bibliothèque.",
   "market.shelf.coursesSub": "Des cours interactifs étape par étape qui s’intègrent à votre Bibliothèque et suivent votre thème.",
   "market.shelf.paidDecksTitle": "Paquets payants",

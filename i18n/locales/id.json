@@ -908,6 +908,11 @@
     "other": "{n} hasil untuk \"{query}\""
   },
   "market.search.showEverything": "Tampilkan semua",
+  "market.sort.label": "Urutkan menurut",
+  "market.sort.popular": "Paling populer",
+  "market.sort.liked": "Paling disukai",
+  "market.sort.new": "Terbaru",
+  "market.sort.name": "Nama (A–Z)",
   "market.shelf.decksSub": "Pasang satu dek dan dek itu akan muncul di Perpustakaan Anda.",
   "market.shelf.coursesSub": "Kursus interaktif langkah demi langkah yang tersimpan di Perpustakaan Anda dan mengikuti tema Anda.",
   "market.shelf.paidDecksTitle": "Dek berbayar",

@@ -2908,6 +2908,11 @@
     "other": "{n} resultados para “{query}”"
   },
   "market.search.showEverything": "Mostrar tudo",
+  "market.sort.label": "Ordenar por",
+  "market.sort.popular": "Mais populares",
+  "market.sort.liked": "Mais curtidos",
+  "market.sort.new": "Mais recentes",
+  "market.sort.name": "Nome (A–Z)",
   "market.shelf.decksSub": "Instale um deck e ele aparecerá na sua biblioteca.",
   "market.shelf.coursesSub": "Cursos interativos passo a passo que ficam na sua biblioteca e seguem seu tema.",
   "market.shelf.paidDecksTitle": "Decks pagos",

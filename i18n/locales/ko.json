@@ -908,6 +908,11 @@
     "other": "“{query}” 검색 결과 {n}개"
   },
   "market.search.showEverything": "전체 보기",
+  "market.sort.label": "정렬",
+  "market.sort.popular": "인기순",
+  "market.sort.liked": "좋아요순",
+  "market.sort.new": "최신순",
+  "market.sort.name": "이름순(A–Z)",
   "market.shelf.decksSub": "설치하면 라이브러리에 표시돼요.",
   "market.shelf.coursesSub": "라이브러리에 저장되고 테마에 맞춰 표시되는 단계별 대화형 코스예요.",
   "market.shelf.paidDecksTitle": "유료 덱",

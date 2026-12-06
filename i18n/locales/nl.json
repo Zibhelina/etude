@@ -992,6 +992,11 @@
     "other": "{n} resultaten voor “{query}”"
   },
   "market.search.showEverything": "Alles tonen",
+  "market.sort.label": "Sorteren op",
+  "market.sort.popular": "Populairst",
+  "market.sort.liked": "Meest geliked",
+  "market.sort.new": "Nieuwste",
+  "market.sort.name": "Naam (A–Z)",
   "market.shelf.decksSub": "Installeer er een en deze verschijnt in je Bibliotheek.",
   "market.shelf.coursesSub": "Interactieve stap-voor-stapcursussen in je Bibliotheek die je thema volgen.",
   "market.shelf.paidDecksTitle": "Betaalde sets",

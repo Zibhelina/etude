@@ -1160,6 +1160,11 @@
     "other": "{n} результату за запитом «{query}»"
   },
   "market.search.showEverything": "Показати все",
+  "market.sort.label": "Сортування",
+  "market.sort.popular": "Найпопулярніші",
+  "market.sort.liked": "Найбільше вподобань",
+  "market.sort.new": "Найновіші",
+  "market.sort.name": "Назва (А–Я)",
   "market.shelf.decksSub": "Встановіть колоду, і вона з’явиться у вашій Бібліотеці.",
   "market.shelf.coursesSub": "Інтерактивні покрокові курси, які зберігаються у вашій Бібліотеці та підлаштовуються під вашу тему.",
   "market.shelf.paidDecksTitle": "Платні колоди",

@@ -3,7 +3,7 @@
 // Themes can be tried on: the whole app repaints until you keep it or take it off. Publish opens a pull
 // request with the user's GitHub CLI.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Blocks, Check, ChevronLeft, ChevronRight, CloudDownload, Download, ExternalLink, Eye, GitPullRequest, GraduationCap, Hourglass, Layers, Loader2, Palette, Puzzle, RefreshCw, Search, Upload, X } from "lucide-react";
+import { ArrowDownUp, Blocks, Check, ChevronLeft, ChevronRight, CloudDownload, Download, ExternalLink, Eye, GitPullRequest, GraduationCap, Hourglass, Layers, Loader2, Palette, Puzzle, RefreshCw, Search, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,6 +21,7 @@ import { EtudeImg } from "@/lib/local-url";
 import { MarketGallery, mediaForDevice, prefetchFreeGallery, prefetchMediaUrls } from "@/components/market-gallery";
 import { AGE_CELL, DetailLayout, EntryMenu, HiddenNotice, niceDate, paragraphs, withSlot, type InfoCell } from "@/components/market-detail";
 import { sameAuthor } from "../../../src/core/util.ts";
+import { DEFAULT_MARKET_SORT, isMarketSort, MARKET_SORTS, sortMarket, type MarketSort } from "../../../src/core/market-sort.ts";
 import { Comments, socialCells, useEntryStats, Votes } from "@/components/market-social";
 import { useMarketStats } from "@/lib/market-social";
 import { HArrows, nearestIndex, useHScroll } from "@/lib/hscroll";
@@ -131,6 +132,15 @@ export function MarketPage() {
   useEffect(() => track("market.open"), []);
   const { params } = useLocation();
   const filter = (params.get("kind") as Filter) || "all";
+  const sortParam = params.get("sort");
+  const sort: MarketSort = isMarketSort(sortParam) ? sortParam : DEFAULT_MARKET_SORT;
+  /** The list's address: ?kind= and ?sort= when they aren't the defaults. */
+  const listUrl = (f: Filter, s: MarketSort) => {
+    const q = new URLSearchParams();
+    if (f !== "all") q.set("kind", f);
+    if (s !== DEFAULT_MARKET_SORT) q.set("sort", s);
+    return q.size ? `/market?${q}` : "/market";
+  };
   // Store apps never sell, so they don't get the Selling tab.
   const tabs: Tab[] = isNativeApp() ? ["browse", "library"] : ["browse", "library", "selling"];
   const tab: Tab = tabs.includes(params.get("tab") as Tab) ? (params.get("tab") as Tab) : "browse";
@@ -217,7 +227,7 @@ export function MarketPage() {
   const openSoon = useMemo(() => (want?.startsWith("soon/") ? soon.find((x) => x.e.id === want.slice(5))?.e ?? null : null), [soon, want]);
   // Keys are the ?entry= value: kind/id, paid/<listing> or soon/<id>.
   const open = (it: AnyItem) => navigate(`/market?entry=${it.key}`);
-  const leaveDetail = () => navigate(filter === "all" ? "/market" : `/market?kind=${filter}`);
+  const leaveDetail = () => navigate(listUrl(filter, sort));
 
   // ---- authors you hid: left out of every list here (Discover, shelves, search); Yours and a direct link still reach them.
   const hiddenAuthors = data?.hiddenAuthors ?? [];
@@ -257,7 +267,10 @@ export function MarketPage() {
     return c;
   }, [items, soon]);
   const sorted = <T extends AnyItem>(list: T[]) => [...list].sort((a, b) => featRank(a.key, !!a.e.installed, kindOf(a)) - featRank(b.key, !!b.e.installed, kindOf(b)));
-  const shown = useMemo(() => sorted([...items, ...soon].filter((it) => (filter === "all" || kindOf(it) === filter) && matches(it.e, words(query)))), [items, soon, filter, query]);
+  // Curated order first, then the chosen sort on top of it (stable, so ties and entries without counts stay curated).
+  const ordered = <T extends AnyItem>(list: T[], by: MarketSort) =>
+    sortMarket(sorted(list), by, (it) => ({ name: it.e.name, updated: "updated" in it.e ? it.e.updated : undefined, downloads: stats[it.key]?.downloads, likes: stats[it.key]?.likes }));
+  const shown = useMemo(() => ordered([...items, ...soon].filter((it) => (filter === "all" || kindOf(it) === filter) && matches(it.e, words(query))), sort), [items, soon, filter, query, sort, stats]);
   // Featured: paid decks (Human Anatomy 3D, etc.) always lead, then the free picks in FEATURED order, then the most
   // liked of the rest, up to eight. Only entries with a cover, so every card has a picture.
   const featured = useMemo(() => {
@@ -270,7 +283,9 @@ export function MarketPage() {
   }, [items, stats]);
 
   const setTab = (next: Tab) => navigate(next === "browse" ? "/market" : `/market?tab=${next}`, { replace: true });
-  const setFilter = (f: Filter) => navigate(f === "all" ? "/market" : `/market?kind=${f}`, { replace: true });
+  const setFilter = (f: Filter) => navigate(listUrl(f, sort), { replace: true });
+  const setSort = (s: MarketSort) => navigate(listUrl(filter, s), { replace: true });
+  const sortLabel: Record<MarketSort, string> = { popular: t("market.sort.popular"), liked: t("market.sort.liked"), new: t("market.sort.new"), name: t("market.sort.name") };
   const tabLabel: Record<Tab, string> = { browse: t("market.tab.discover"), library: t("market.tab.yours"), selling: t("market.tab.selling") };
   const yoursCount = (data?.entries ?? []).filter((e) => e.installed && e.kind !== "theme").length + paid.entries.filter((e) => e.owned).length;
   const detail = !!want && (openFree || openPaid || openSoon);
@@ -488,6 +503,17 @@ export function MarketPage() {
                           : t("market.search.results", { count: shown.length, n: fmtNumber(shown.length) })}
                       </span>
                       {filter !== "all" && <button type="button" className="mk-ghost-btn h-8 px-3 text-[13px]" onClick={() => setFilter("all")}>{t("market.search.showEverything")}</button>}
+                      {shown.length > 1 && (
+                        <Select value={sort} onValueChange={(v) => setSort(v as MarketSort)}>
+                          <SelectTrigger size="sm" className="mk-sort ml-auto" aria-label={t("market.sort.label")} data-market-sort>
+                            <ArrowDownUp className="size-3.5" />
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent position="popper" align="end">
+                            {MARKET_SORTS.map((s) => <SelectItem key={s} value={s}>{sortLabel[s]}</SelectItem>)}
+                          </SelectContent>
+                        </Select>
+                      )}
                     </div>
                     <div className="mk-list-grid">
                       {shown.map((it) => (
@@ -500,7 +526,7 @@ export function MarketPage() {
             ) : (
               <div key="mk-home" className="mk-tab-in">
                 <Featured items={featured} busyKey={busyKey} onOpen={open} onQuickAction={(it) => void handleQuickAction(it)} />
-                <AppStoreShelf title={t("market.filter.decks")} items={sorted(items.filter((it) => !it.paid && it.e.kind === "deck"))} busyKey={busyKey} onAll={() => setFilter("deck")} onOpen={open} onQuickAction={(it) => void handleQuickAction(it)} data-decks-grid />
+                <AppStoreShelf title={t("market.filter.decks")} items={ordered(items.filter((it) => !it.paid && it.e.kind === "deck"), DEFAULT_MARKET_SORT)} busyKey={busyKey} onAll={() => setFilter("deck")} onOpen={open} onQuickAction={(it) => void handleQuickAction(it)} data-decks-grid />
                 <AppStoreShelf title={t("market.filter.courses")} items={sorted(items.filter((it) => !it.paid && it.e.kind === "course"))} busyKey={busyKey} onAll={() => setFilter("course")} onOpen={open} onQuickAction={(it) => void handleQuickAction(it)} />
                 <SpotlightShelf
                   title={canShowPurchases() ? t("market.shelf.paidDecksTitle") : t("market.shelf.yourDecksTitle")}

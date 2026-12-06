@@ -1160,6 +1160,11 @@
     "other": "{n} wyniku dla „{query}”"
   },
   "market.search.showEverything": "Pokaż wszystko",
+  "market.sort.label": "Sortuj według",
+  "market.sort.popular": "Najpopularniejsze",
+  "market.sort.liked": "Najbardziej lubiane",
+  "market.sort.new": "Najnowsze",
+  "market.sort.name": "Nazwa (A–Z)",
   "market.shelf.decksSub": "Zainstaluj talię, a pojawi się w Bibliotece.",
   "market.shelf.coursesSub": "Interaktywne kursy krok po kroku, które mieszkają w Bibliotece i dopasowują się do motywu.",
   "market.shelf.paidDecksTitle": "Płatne talie",

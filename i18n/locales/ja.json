@@ -908,6 +908,11 @@
     "other": "「{query}」の検索結果 {n}件"
   },
   "market.search.showEverything": "すべて表示",
+  "market.sort.label": "並べ替え",
+  "market.sort.popular": "人気順",
+  "market.sort.liked": "高評価順",
+  "market.sort.new": "新しい順",
+  "market.sort.name": "名前順（A–Z）",
   "market.shelf.decksSub": "インストールするとライブラリに表示されます。",
   "market.shelf.coursesSub": "ライブラリに保存され、現在のテーマに合わせて表示されるステップ形式のインタラクティブコースです。",
   "market.shelf.paidDecksTitle": "有料デッキ",

@@ -1076,6 +1076,11 @@
     "other": "{n} risultati per “{query}”"
   },
   "market.search.showEverything": "Mostra tutto",
+  "market.sort.label": "Ordina per",
+  "market.sort.popular": "Più popolari",
+  "market.sort.liked": "Più apprezzati",
+  "market.sort.new": "Più recenti",
+  "market.sort.name": "Nome (A–Z)",
   "market.shelf.decksSub": "Installane uno e compare nella tua Libreria.",
   "market.shelf.coursesSub": "Corsi interattivi passo dopo passo che restano nella tua Libreria e seguono il tuo tema.",
   "market.shelf.paidDecksTitle": "Mazzi a pagamento",

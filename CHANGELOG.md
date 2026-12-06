@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.6.1
+
+- **Windows reserved port fallback:** the desktop app now falls back to another free port when Windows reserves the default port (`4610`, e.g., for Hyper-V, WSL, or Docker) with `EACCES`, and shows the actual error line instead of a stack frame (`at emitErrorNT`) on startup failure.
+- **Ask agent parity & local-model preload:** added slash commands, mode picker, live plans, file diffs, conversation compaction, and agent working folder selection in Ask; turned the context ring into a live local-model preload and prefill ETA indicator; added contextual welcome messages by holiday, weekday, and time of day; and stamped the page CSP nonce on sandboxed `HtmlFrame` scripts in Ask and Notes.
+- **Market sorting, shared links & Settings:** added Market sorting (most downloaded first by default), fixed shared links so first-time visits open directly at the linked target, and placed Account above Sync when signed out with a single email sign-in flow.
+- **Site & docs:** added comparison pages, sitemap, `robots.txt`, `llms.txt`, and JSON-LD to `etude.study`, plus a side-by-side comparison table in the README.
+
 ## 3.6.0
 
 - **Direct API & local AI providers:** added native Direct API providers (Anthropic, OpenAI, Gemini, Groq, DeepSeek, xAI) and local OpenAI-compatible model providers alongside OpenRouter and ChatGPT across Ask and AI grading.

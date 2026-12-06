@@ -38,7 +38,8 @@ async function loadTransport(name: string, w: Win) {
   const replaced: string[] = [];
   const g = globalThis as Record<string, unknown>;
   const saved = ["location", "history", "localStorage"].map((k) => [k, Object.getOwnPropertyDescriptor(g, k)] as const);
-  Object.defineProperty(g, "location", { configurable: true, value: { search: w.search, pathname: "/study", hash: "#top", href: `http://127.0.0.1:4610/study${w.search}#top`, origin: "http://127.0.0.1:4610" } });
+  const mockLoc = { search: w.search, pathname: "/study", hash: "#top", href: `http://127.0.0.1:4610/study${w.search}#top`, origin: "http://127.0.0.1:4610" };
+  Object.defineProperty(g, "location", { configurable: true, value: mockLoc });
   Object.defineProperty(g, "history", { configurable: true, value: { state: { n: 1 }, replaceState: (_s: unknown, _t: string, url: string) => replaced.push(url) } });
   Object.defineProperty(g, "localStorage", {
     configurable: true,
@@ -52,7 +53,16 @@ async function loadTransport(name: string, w: Win) {
   });
   try {
     const mod = await import(`../web/src/lib/transport.ts?${name}`);
-    return { token: mod.apiToken() as string | null, replaced };
+    const withApiToken = (url: string): string => {
+      const prev = Object.getOwnPropertyDescriptor(g, "location");
+      Object.defineProperty(g, "location", { configurable: true, value: mockLoc });
+      try {
+        return mod.withApiToken(url);
+      } finally {
+        prev ? Object.defineProperty(g, "location", prev) : delete g.location;
+      }
+    };
+    return { token: mod.apiToken() as string | null, replaced, withApiToken };
   } finally {
     for (const [k, d] of saved) d ? Object.defineProperty(g, k, d) : delete g[k];
   }
@@ -77,4 +87,48 @@ test("the app keeps a ?token= from the address and takes it out, leaving the res
   const blocked = await loadTransport("blocked", { search: "?token=s3cret", storage: new Map(), failSet: true });
   assert.equal(blocked.token, "s3cret");
   assert.deepEqual(blocked.replaced, []);
+});
+
+test("withApiToken appends ?token= to same-origin /api/ URLs only, and lets /api/folders/raw load", async (t) => {
+  const authed = await loadTransport("with-token", { search: "?token=s3cret+1", storage: new Map() });
+  assert.equal(
+    authed.withApiToken("/api/folders/raw?id=fs%3Aabc%2Fnotes%20here%2Fdoc.pdf"),
+    "/api/folders/raw?id=fs%3Aabc%2Fnotes%20here%2Fdoc.pdf&token=s3cret%201",
+  );
+  assert.equal(authed.withApiToken("/api/export"), "/api/export?token=s3cret%201");
+  assert.equal(authed.withApiToken("/api/folders/raw?id=x#page=2"), "/api/folders/raw?id=x&token=s3cret%201#page=2");
+  assert.equal(authed.withApiToken("/api/folders/raw?id=x&token=keep"), "/api/folders/raw?id=x&token=keep");
+  assert.equal(authed.withApiToken("/media/files/sample.pdf"), "/media/files/sample.pdf");
+  assert.equal(authed.withApiToken("https://evil.example/api/steal"), "https://evil.example/api/steal");
+  assert.equal(authed.withApiToken("blob:http://127.0.0.1:4610/abc"), "blob:http://127.0.0.1:4610/abc");
+
+  const open = await loadTransport("no-token", { search: "", storage: new Map() });
+  assert.equal(open.withApiToken("/api/folders/raw?id=x"), "/api/folders/raw?id=x");
+
+  // End-to-end against a token-guarded server serving a local folder PDF.
+  const dir = mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), "etude-folder-token-"));
+  const folder = join(dir, "docs");
+  mkdirSync(folder, { recursive: true });
+  const pdfBytes = Buffer.from("%PDF-1.4\n%%EOF\n");
+  writeFileSync(join(folder, "sample.pdf"), pdfBytes);
+  const e = await Etude.open(join(dir, "etude.db"));
+  t.after(() => { e.close(); rmSync(dir, { recursive: true, force: true }); });
+  const app = createApp(e, { token: "s3cret 1" });
+  const opened = await app.request("/api/folders", {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: "Bearer s3cret 1" },
+    body: JSON.stringify({ path: folder }),
+  });
+  assert.equal(opened.status, 200);
+  const { id: fid } = (await opened.json()) as { id: string };
+  const noteId = `fs:${fid}/sample.pdf`;
+  const noteRes = await app.request(`/api/notes/${encodeURIComponent(noteId)}`, {
+    headers: { authorization: "Bearer s3cret 1" },
+  });
+  assert.equal(noteRes.status, 200);
+  const note = (await noteRes.json()) as { src: string };
+  assert.equal((await app.request(note.src)).status, 401);
+  const rawRes = await app.request(authed.withApiToken(note.src));
+  assert.equal(rawRes.status, 200);
+  assert.deepEqual(Buffer.from(await rawRes.arrayBuffer()), pdfBytes);
 });

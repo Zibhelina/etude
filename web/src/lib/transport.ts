@@ -24,9 +24,22 @@ const TOKEN = (() => {
 export const apiToken = () => TOKEN;
 
 const isApi = (input: RequestInfo | URL) => {
-  const u = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url, location.href);
-  return u.origin === location.origin && u.pathname.startsWith("/api/");
+  try {
+    const u = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url, location.href);
+    return u.origin === location.origin && u.pathname.startsWith("/api/");
+  } catch {
+    return false;
+  }
 };
+
+/** Appends `?token=…` to a same-origin `/api/…` URL when the server needs one (for `<img>`, `<video>`, `<a>`, pdf.js). */
+export function withApiToken(url: string): string {
+  if (!TOKEN || !isApi(url)) return url;
+  const u = new URL(url, location.href);
+  if (u.searchParams.has("token")) return url;
+  const [head, hash = ""] = url.split("#", 2);
+  return `${head}${head.includes("?") ? "&" : "?"}token=${encodeURIComponent(TOKEN)}${hash ? `#${hash}` : ""}`;
+}
 
 /** `fetch` for Etude's own URLs, with the server's token on API calls. */
 export const etudeFetch: Transport = (input, init) => {

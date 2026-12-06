@@ -1,7 +1,7 @@
 // Typed client for the Etude API.
 import { jsonFetch } from "./http";
 import { withBase } from "./router";
-import { apiToken } from "./transport";
+import { apiToken, withApiToken } from "./transport";
 import type { NoteShare } from "./share";
 import { fmtNumber, t, translateApiError } from "./i18n";
 import { localizedKanbanBoard } from "./kanban-template";
@@ -777,7 +777,7 @@ export const api = {
   noteBacklinks: (id: string) => call<(NoteSummary & { snippet: string })[]>("GET", `/api/notes/${encodeURIComponent(id)}/backlinks`),
   importNotes: (files: { path: string; text: string }[], media: Record<string, string>, parentId: string | null = null, pdfs: { path: string; file: string }[] = []) =>
     call<{ pages: number; folders: number; files?: number; links: number; unresolved: number; pdfs: number; root: string | null; ids: string[] }>("POST", "/api/notes/import", { files, media, parentId, pdfs }),
-  noteExportUrl: (id: string, format: "md" | "html") => `/api/notes/${encodeURIComponent(id)}/export?format=${format}`,
+  noteExportUrl: (id: string, format: "md" | "html") => withApiToken(`/api/notes/${encodeURIComponent(id)}/export?format=${format}`),
   pinNote: (id: string, pinned: boolean) => call<NoteSummary>("POST", `/api/notes/${encodeURIComponent(id)}/pin`, { pinned }),
   noteOpened: (id: string) => call<NoteSummary>("POST", `/api/notes/${encodeURIComponent(id)}/opened`),
   /** What's pinned and what was opened last: the collection's notes and the files of folders on this computer. */
@@ -923,7 +923,7 @@ export const api = {
       undefined,
       pkg,
     ),
-  exportUrl: (s: Scope) => `/api/export${qs({ deck: s.deck, q: s.q })}`,
+  exportUrl: (s: Scope) => withApiToken(`/api/export${qs({ deck: s.deck, q: s.q })}`),
   settings: () => call<any>("GET", "/api/settings"),
   /** Anonymous error reports and usage counts (Settings → Privacy): whether this app sends them, and what waits. */
   telemetry: () => call<{ active: boolean; allowed: boolean; forced: boolean; prefs: { errorReports: boolean; usageStats: boolean }; pending: { errors: number; counters: number } }>("GET", "/api/telemetry"),

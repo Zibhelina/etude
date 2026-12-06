@@ -5,7 +5,7 @@
 import { useEffect, useState, useSyncExternalStore, type ComponentProps } from "react";
 import { toast } from "sonner";
 import { ArrowDownToLine } from "lucide-react";
-import { etudeFetch, isLocal } from "@/lib/transport";
+import { etudeFetch, isLocal, withApiToken } from "@/lib/transport";
 import { MEDIA_EVENT, MEDIA_STATE_EVENT, mediaPending } from "@/lib/sync";
 import { cn } from "@/lib/utils";
 import { t, useI18n } from "@/lib/i18n";
@@ -168,7 +168,7 @@ function useEtudeMedia(url: string | null | undefined): { src: string | undefine
       handle.release();
     };
   }, [path, missing ? arrivals : 0]);
-  if (!path) return { src: url ?? undefined, missing: false };
+  if (!path) return { src: url ? withApiToken(url) : undefined, missing: false };
   return { src: src?.path === path ? src.url : undefined, missing };
 }
 

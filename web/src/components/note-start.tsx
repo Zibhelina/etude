@@ -262,14 +262,14 @@ function CanvasPeek({ id }: { id: string }) {
 
 function PdfPeek({ id }: { id: string }) {
   const [ref, seen] = useSeen<HTMLDivElement>();
-  const [file, setFile] = useState<string | null>(null);
+  const [src, setSrc] = useState<string | null>(null);
   useEffect(() => {
     if (!seen) return;
     let live = true;
-    void api.note(id).then((n) => live && setFile(n.file), () => {});
+    void api.note(id).then((n) => live && setSrc(n.src ?? (n.file ? `/media/${n.file}` : null)), () => {});
     return () => void (live = false);
   }, [seen, id]);
-  const url = useEtudeSrc(file ? `/media/${file}` : null);
+  const url = useEtudeSrc(src);
   useEffect(() => {
     if (!url) return;
     let live = true;

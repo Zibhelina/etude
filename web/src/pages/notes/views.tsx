@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Archive, ArrowUpRight, Check, ChevronRight, Code2, Download, FileCode2, FilePlus2, Folder, FolderOpen, FolderPlus, HardDrive, ImagePlus, MoreHorizontal, RotateCw, Search, Smile } from "lucide-react";
 import katex from "katex";
 import type { NoteLinkOptions } from "@/editor/note-link";
-import { etudeFetch } from "@/lib/transport";
+import { etudeFetch, withApiToken } from "@/lib/transport";
 import type { SaveState } from "@/lib/note-saver";
 import { api, type CanvasScene, type KanbanBoard, type Note, type NoteDoc, type NoteLook, type NoteSummary } from "@/lib/api";
 import { BANNER_PRESETS } from "@/lib/banner";
@@ -906,7 +906,7 @@ export function FileView({ note, all, onTitle, onContent, saveState, onPick, onS
           onTitle: (name) => cb.current.onTitle(name + extRef.current),
           onLink: (l, nt) => cb.current.onLink?.(l, nt),
           // Pictures named in a file on disk load from its folder: beside the file, from the folder's top, or by name.
-          imageUrl: note.local ? (target) => `/api/folders/raw?from=${encodeURIComponent(note.id)}&target=${encodeURIComponent(target)}` : undefined,
+          imageUrl: note.local ? (target) => withApiToken(`/api/folders/raw?from=${encodeURIComponent(note.id)}&target=${encodeURIComponent(target)}`) : undefined,
         })
       : createFileEditor(host.current, { ...common, name: fileName, wrap });
     ed.current = h;

@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { ChevronRight, Code2, Download, FileText, Film, Maximize2, Menu, Minimize2, Minus, Play, Plus, RotateCw } from "lucide-react";
 import { api } from "@/lib/api";
 import { currentFrameNonce, stampScriptNonce } from "@/lib/frame-nonce";
-import { isLocal } from "@/lib/transport";
+import { isLocal, withApiToken } from "@/lib/transport";
 import { useEtudeSrc } from "@/lib/local-url";
 import { pageScheme, THEME_EVENT, useScheme } from "@/lib/theme";
 import { AnyCodeEditor } from "@/components/live-editor";
@@ -515,7 +515,7 @@ function destroyPdf(doc?: any, task?: { destroy?(): Promise<void> } | null) {
 export async function pdfFirstPage(url: string, width: number): Promise<HTMLCanvasElement> {
   const pdfjs = await loadPdfjs();
   const origin = location.origin;
-  const task = pdfjs.getDocument({ url, isEvalSupported: false, standardFontDataUrl: `${origin}/runtime/pdfjs/standard_fonts/`, cMapUrl: `${origin}/runtime/pdfjs/cmaps/`, cMapPacked: true, wasmUrl: `${origin}/runtime/pdfjs/wasm/` } as any);
+  const task = pdfjs.getDocument({ url: withApiToken(url), isEvalSupported: false, standardFontDataUrl: `${origin}/runtime/pdfjs/standard_fonts/`, cMapUrl: `${origin}/runtime/pdfjs/cmaps/`, cMapPacked: true, wasmUrl: `${origin}/runtime/pdfjs/wasm/` } as any);
   const doc: any = await task.promise;
   try {
     const page = await doc.getPage(1);
@@ -622,7 +622,7 @@ function PdfView({ node, updateAttributes, deleteNode, selected, editor }: NodeV
       .then(async (pdfjs) => {
         if (!live) return;
         const origin = location.origin;
-        task = pdfjs.getDocument({ url, isEvalSupported: false, standardFontDataUrl: `${origin}/runtime/pdfjs/standard_fonts/`, cMapUrl: `${origin}/runtime/pdfjs/cmaps/`, cMapPacked: true, wasmUrl: `${origin}/runtime/pdfjs/wasm/` } as any);
+        task = pdfjs.getDocument({ url: withApiToken(url), isEvalSupported: false, standardFontDataUrl: `${origin}/runtime/pdfjs/standard_fonts/`, cMapUrl: `${origin}/runtime/pdfjs/cmaps/`, cMapPacked: true, wasmUrl: `${origin}/runtime/pdfjs/wasm/` } as any);
         const d: any = await task.promise;
         if (!live) {
           destroyPdf(d, task);
@@ -814,7 +814,7 @@ export function PdfDocument({ url, name, className, controls }: { url: string | 
       .then(async (pdfjs) => {
         if (!live) return;
         const origin = location.origin;
-        task = pdfjs.getDocument({ url, isEvalSupported: false, standardFontDataUrl: `${origin}/runtime/pdfjs/standard_fonts/`, cMapUrl: `${origin}/runtime/pdfjs/cmaps/`, cMapPacked: true, wasmUrl: `${origin}/runtime/pdfjs/wasm/` } as any);
+        task = pdfjs.getDocument({ url: withApiToken(url), isEvalSupported: false, standardFontDataUrl: `${origin}/runtime/pdfjs/standard_fonts/`, cMapUrl: `${origin}/runtime/pdfjs/cmaps/`, cMapPacked: true, wasmUrl: `${origin}/runtime/pdfjs/wasm/` } as any);
         const d: any = await task.promise;
         if (!live) {
           destroyPdf(d, task);

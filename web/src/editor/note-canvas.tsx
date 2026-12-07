@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ArrowUpRight, Maximize2, Minimize2 } from "lucide-react";
 import { api, type CanvasScene, type Note, type NoteSummary } from "@/lib/api";
+import { isLocal } from "@/lib/transport";
 import { navigate } from "@/lib/router";
 import { useScheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
@@ -55,7 +56,12 @@ export function Preview({ scene, dark }: { scene: CanvasScene; dark: boolean }) 
     })().catch(() => {});
     return () => void (live = false);
   }, [scene, dark]);
-  return empty ? <div className="note-canvas-empty">{t("notes.editor.canvas.emptyPrompt")}</div> : <div ref={box} className="note-canvas-svg" aria-hidden />;
+  return (
+    <>
+      {empty && <div className="note-canvas-empty">{t("notes.editor.canvas.emptyPrompt")}</div>}
+      <div ref={box} className={cn("note-canvas-svg", empty && "hidden")} aria-hidden />
+    </>
+  );
 }
 
 function Picker({ onPick, onNew, onCancel }: { onPick(n: NoteSummary): void; onNew(): void; onCancel(): void }) {
@@ -91,20 +97,68 @@ function CanvasView({ node, updateAttributes, deleteNode, selected, extension, e
   const [editing, setEditing] = useState(false);
   // Full screen over the page, for real drawing; Esc or the button brings it back.
   const [full, setFull] = useState(false);
+  const [rev, setRev] = useState(0);
   const rs = useResizable(node.attrs, (a) => editable && updateAttributes(a));
   const wrap = useRef<HTMLDivElement>(null);
   const pending = useRef<CanvasScene | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stamp = useRef<string | null>(null);
+  const saving = useRef(false);
 
   useEffect(() => {
     if (!editable) setEditing(false);
   }, [editable]);
 
   useEffect(() => {
-    if (!id) return setNote(null);
+    if (!id) {
+      stamp.current = null;
+      return setNote(null);
+    }
     let live = true;
-    api.note(id).then((n) => live && setNote(n.kind === "canvas" && !n.archived ? n : "missing")).catch(() => live && setNote("missing"));
+    api
+      .note(id)
+      .then((n) => {
+        if (!live) return;
+        stamp.current = n.updated;
+        setNote(n.kind === "canvas" && !n.archived ? n : "missing");
+      })
+      .catch(() => live && setNote("missing"));
     return () => void (live = false);
+  }, [id]);
+
+  // Reload when the canvas changes outside this block (CLI, an agent, another tab), even if left open.
+  useEffect(() => {
+    if (!id || isLocal()) return;
+    let live = true;
+    let checking = false;
+    const check = async () => {
+      if (checking || document.visibilityState !== "visible" || saving.current || pending.current || timer.current || !stamp.current) return;
+      checking = true;
+      try {
+        const { updated } = await api.noteStamp(id);
+        if (!live || updated === stamp.current || saving.current || pending.current || timer.current) return;
+        const latest = await api.note(id);
+        if (!live || saving.current || pending.current || timer.current) return;
+        stamp.current = latest.updated;
+        setNote(latest.kind === "canvas" && !latest.archived ? latest : "missing");
+        setRev((r) => r + 1);
+      } catch {
+      } finally {
+        checking = false;
+      }
+    };
+    const iv = setInterval(() => void check(), 2000);
+    const now = () => void check();
+    window.addEventListener("focus", now);
+    window.addEventListener("etude:notes-changed", now);
+    document.addEventListener("visibilitychange", now);
+    return () => {
+      live = false;
+      clearInterval(iv);
+      window.removeEventListener("focus", now);
+      window.removeEventListener("etude:notes-changed", now);
+      document.removeEventListener("visibilitychange", now);
+    };
   }, [id]);
 
   const flush = useCallback(async () => {
@@ -113,11 +167,15 @@ function CanvasView({ node, updateAttributes, deleteNode, selected, extension, e
     const s = pending.current;
     if (!s || !id) return;
     pending.current = null;
+    saving.current = true;
     try {
       const n = await api.updateNote(id, { scene: s });
-      setNote((cur) => (cur && cur !== "missing" ? { ...cur, scene: n.scene, title: n.title } : cur));
+      stamp.current = n.updated;
+      setNote((cur) => (cur && cur !== "missing" ? { ...cur, scene: n.scene, title: n.title, updated: n.updated } : cur));
     } catch (e) {
       toast.error(t("notes.editor.canvas.saveError", { error: (e as Error).message }));
+    } finally {
+      saving.current = false;
     }
   }, [id]);
   useEffect(() => () => void flush(), [flush]);
@@ -233,7 +291,7 @@ function CanvasView({ node, updateAttributes, deleteNode, selected, extension, e
         <div className="note-canvas-empty" contentEditable={false} style={{ height }}>{t("notes.editor.common.loading")}</div>
       ) : showBoard ? (
         <div className="note-cards-frame" contentEditable={false} style={full ? undefined : { height }}>
-          <CanvasBoard scene={note.scene!} onChange={editable ? queue : () => {}} name={title} embedded readOnly={!editable} />
+          <CanvasBoard key={`${id}:${rev}`} scene={note.scene!} onChange={editable ? queue : () => {}} name={title} embedded readOnly={!editable} />
         </div>
       ) : (
         <button type="button" className="note-cards-frame note-canvas-rest" contentEditable={false} style={{ height }} onClick={() => editable && setEditing(true)} aria-label={editable ? t("notes.editor.canvas.drawOnAria", { title }) : title}>

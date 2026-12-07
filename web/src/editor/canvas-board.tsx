@@ -93,6 +93,7 @@ export interface BoardChange {
  */
 export function useSceneSaver(initial: CanvasScene | null, save: (s: CanvasScene) => void) {
   const known = useRef<Record<string, { mimeType: string; media: string; created?: number }>>({ ...(initial?.files ?? {}) });
+  const initialEls = useRef<string>(JSON.stringify((initial?.elements ?? []).filter((e) => !e.isDeleted).map((e) => [e.id, e.version, e.versionNonce])));
   const last = useRef<string>("");
   const saveRef = useRef(save);
   saveRef.current = save;
@@ -101,9 +102,13 @@ export function useSceneSaver(initial: CanvasScene | null, save: (s: CanvasScene
     const elements = c.elements.filter((e) => !e.isDeleted);
     const appState = { viewBackgroundColor: c.appState.viewBackgroundColor, gridSize: c.appState.gridSize ?? null, gridModeEnabled: !!c.appState.gridModeEnabled };
     const used = new Set(elements.filter((e) => e.type === "image" && e.fileId).map((e) => String(e.fileId)));
-    const key = JSON.stringify([elements.map((e) => [e.id, e.version, e.versionNonce]), appState, [...used].sort()]);
+    const elKey = JSON.stringify(elements.map((e) => [e.id, e.version, e.versionNonce]));
+    const key = JSON.stringify([elKey, appState, [...used].sort()]);
     if (key === last.current) return;
+    const first = !last.current;
     last.current = key;
+    // Excalidraw fires onChange once on mount after normalizing the initial scene; don't overwrite newer edits with it.
+    if (first && elKey === initialEls.current) return;
     pending.current = pending.current.then(async () => {
       for (const id of used) {
         if (known.current[id]) continue;

@@ -201,6 +201,67 @@ test("levels: new cards come from the learner's level, and the next opens once i
   done();
 });
 
+test("levels: check cards wait until every card of their level has been seen and the level is ready to advance", async () => {
+  const { e, done } = await setup({ perLevel: 5 });
+  const sentences = [{ id: "a", de: "boss", difficulty: 0.5, requires: [] }];
+  e.upsertItem({ id: "boss1", type: "ctx", deck: "Course::Unit", tags: ["level::1", "check::1"], fields: { word: "boss1", sentences } });
+  e.upsertItem({ id: "boss2", type: "ctx", deck: "Course::Unit", tags: ["level::2", "check::2"], fields: { word: "boss2", sentences } });
+  e.updateDeck("Course", {
+    config: {
+      adaptiveChallenge: true,
+      levels: [{ tag: "level::1", check: "check::1" }, { tag: "level::2", check: "check::2" }, { tag: "level::3" }],
+      levelAdvanceAt: 0.8,
+      levelMix: 0.2,
+      newPerDay: 20,
+      newPerFace: { read: 2, listen: 2 },
+      burySiblings: false,
+    },
+  });
+  const items = () => e.queue({ deck: "Course" }).news.map((c) => `${c.item_id}:${c.face}`);
+  assert.ok(!items().some((x) => x.startsWith("boss")), `no boss at the start: ${items().join(",")}`);
+  // 4 of 5 cards stable (80% = levelAdvanceAt), but w5 is still unseen: boss1 must still wait.
+  const now = new Date().toISOString();
+  e.db.run("UPDATE cards SET state = 2, stability = 30, last_review = ? WHERE item_id IN ('w1', 'w2', 'w3', 'w4')", now);
+  assert.ok(!items().some((x) => x.startsWith("boss1")), `boss1 waits while w5 is unseen: ${items().join(",")}`);
+  assert.ok(!items().some((x) => x.startsWith("boss2")), `boss2 waits even while level 2 mixes in: ${items().join(",")}`);
+  // Once w5 has been seen on reading (still learning, not stable), boss1:read unlocks; boss1:listen still waits for w5:listen.
+  e.db.run("UPDATE cards SET state = 1, last_review = ? WHERE item_id = 'w5' AND face = 'read'", now);
+  assert.ok(items().includes("boss1:read"), `boss1:read opens once level 1 reading is all seen and 80% stable: ${items().join(",")}`);
+  assert.ok(!items().includes("boss1:listen"), `boss1:listen still waits for unseen w5:listen: ${items().join(",")}`);
+  // If level 1 is all seen on listen too, but under 80% stable, boss1:listen still waits.
+  e.db.run("UPDATE cards SET stability = 5 WHERE item_id = 'w4' AND face = 'listen'");
+  e.db.run("UPDATE cards SET state = 1, last_review = ? WHERE item_id = 'w5' AND face = 'listen'", now);
+  assert.ok(!items().includes("boss1:listen"), `boss1:listen waits below levelAdvanceAt: ${items().join(",")}`);
+  // Even with a boss-only face and leadFaces + newPerFace, the check stays gated while stages remain unseen.
+  e.saveType({
+    id: "game",
+    name: "Game",
+    faces: ["learn", "write", "read"],
+    facesWhen: 'return fields.boss ? ["write", "read"] : ["learn", "read"];',
+    leadFaces: ["learn"],
+    skills: { learn: "writing", write: "writing", read: "reading" },
+    fields: [{ name: "boss", kind: "boolean" as const }],
+    template: { html: "x" },
+    grader: { kind: "self" as const },
+  });
+  e.upsertItem({ id: "g1", type: "game", deck: "Game", tags: ["level::1"], fields: { boss: false } });
+  e.upsertItem({ id: "g2", type: "game", deck: "Game", tags: ["level::1"], fields: { boss: false } });
+  e.upsertItem({ id: "gboss", type: "game", deck: "Game", tags: ["level::1", "check::1"], fields: { boss: true } });
+  e.updateDeck("Game", {
+    config: {
+      adaptiveChallenge: true,
+      levels: [{ tag: "level::1", check: "check::1" }],
+      levelAdvanceAt: 0.5,
+      newPerDay: 8,
+      newPerFace: { learn: 1, write: 1, read: 1 },
+      burySiblings: false,
+    },
+  });
+  const gameNews = () => e.queue({ deck: "Game" }).news.map((c) => `${c.item_id}:${c.face}`);
+  assert.deepEqual(gameNews(), ["g1:learn"], "boss does not leak into day 1 through an unused face or leadFaces");
+  done();
+});
+
 test("placement finds the level with real reviews; earlier cards become quick checks that suggest Easy", async () => {
   const { e, done } = await setup({ perLevel: 10 });
   e.updateDeck("Course", { config: { adaptiveChallenge: true, levels: LEVELS.map((tag) => ({ tag })), burySiblings: false } });

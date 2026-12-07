@@ -91,6 +91,8 @@ interface Props {
   fitTop?(): number | null;
   /** The card asked to leave focus mode (`etude.leaveFocus()`). */
   onLeaveFocus?(): void;
+  /** `etude.reportProblem(kind)`: the card asks for the app's report dialog (study passes it for Market cards). */
+  onReportProblem?(kind: "content" | "translation" | "bug"): void;
   /** Height to start at instead of `minHeight`, e.g. the frame this one replaces. */
   initialHeight?: number;
   /** A `snapshot()` of the frame this one replaces: the card animates from it once mounted. */
@@ -364,6 +366,9 @@ export const CardFrame = forwardRef<CardFrameHandle, Props>(function CardFrame(p
           break;
         case "leave-focus":
           p.onLeaveFocus?.();
+          break;
+        case "report-problem":
+          p.onReportProblem?.(msg.kind === "translation" || msg.kind === "bug" ? msg.kind : "content");
           break;
         case "track": {
           if (deckEventsSent >= 30) break;

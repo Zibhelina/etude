@@ -298,6 +298,10 @@ function createApi(init, assets = { type: "", files: {} }) {
     leaveFocus() {
       send("leave-focus");
     },
+    /** Opens the app's "Report a problem with this card" (cards from Market decks only; elsewhere it does nothing). `kind`: "content", "translation" or "bug". */
+    reportProblem(kind) {
+      send("report-problem", { kind: kind === "translation" || kind === "bug" ? kind : "content" });
+    },
     /** Records an anonymous deck interaction event (action token + optional numeric/boolean/token props). */
     track(action, props) {
       if (typeof action !== "string" || !/^[a-z0-9][a-z0-9_.:/-]{0,63}$/i.test(action.trim())) return;

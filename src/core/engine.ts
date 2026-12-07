@@ -75,6 +75,7 @@ import {
 import { ACCENTS, BUILTIN_THEMES, DEFAULT_ACCENT, DEFAULT_THEME, isAccent, MAX_CUSTOM_THEMES, ThemeError, builtinTheme, normalizeTheme, type Theme } from "./themes.ts";
 import type { AssetInfo } from "./assets.ts";
 import { DEFAULT_PRIVACY, type Privacy } from "./telemetry.ts";
+import { buildFeedback, marketDeckFor, sendFeedback, type FeedbackInput } from "./feedback.ts";
 import { muted } from "./sync/log.ts";
 import { MINIMI_FACE_DEFAULT, MINIMI_FACES, MINIMI_MAX, type MinimiFace } from "./minimi.ts";
 import { AvatarError, normalizeAvatar, type Avatar } from "./avatar.ts";
@@ -343,6 +344,8 @@ export interface StudyCard {
   quickCheck?: boolean;
   /** Scheduler-computed progress for this card (`cards.sched_state`), replayed from its attempt log. */
   progress?: unknown;
+  /** The Market deck this card came from (its slug): the study screen offers "Report a problem with this card". */
+  market?: string;
 }
 
 const TEX_SYMBOLS: Record<string, string> = { times: "×", cdot: "·", div: "÷", pm: "±", le: "≤", leq: "≤", ge: "≥", geq: "≥", ne: "≠", neq: "≠", approx: "≈", equiv: "≡", to: "→", rightarrow: "→", Rightarrow: "⇒", iff: "⇔", infty: "∞", partial: "∂", nabla: "∇", in: "∈", forall: "∀", exists: "∃", cup: "∪", cap: "∩", sum: "Σ", prod: "Π", int: "∫", sqrt: "√", ldots: "…", dots: "…", cdots: "⋯", circ: "°", deg: "°", flat: "♭", sharp: "♯", natural: "♮" };
@@ -3183,6 +3186,7 @@ export class Etude {
     const adapt = this.adaptContext(cardId, asOf, opts);
     const p = this.prepare(c.item_id, c.face, s, adapt);
     const def = this.type(c.type);
+    const market = marketDeckFor(this, c.deck);
     return {
       cardId: c.id,
       itemId: c.item_id,
@@ -3203,7 +3207,18 @@ export class Etude {
       title: this.titleOf(c.type, p.fields),
       progress: parse(c.sched_state ?? null, null),
       ...(adapt ? { asOf, ...(adapt.session ? { placement: adapt.session } : {}), ...(adapt.learner.quickCheck ? { quickCheck: true } : {}) } : {}),
+      ...(market ? { market: market.slug } : {}),
     };
+  }
+
+  /** A report to the Etude team exactly as `sendFeedback` would send it (src/core/feedback.ts). */
+  feedbackPreview(input: FeedbackInput) {
+    return buildFeedback(this, input);
+  }
+
+  /** Sends a report (a content or translation error on a Market card, an app bug, an idea) to the Etude team. */
+  sendFeedback(input: FeedbackInput) {
+    return sendFeedback(this, input);
   }
 
   /**

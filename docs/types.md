@@ -123,6 +123,7 @@ The body gets `data-mode="answer"` or `data-mode="result"`, so `.only-answer` an
 | `etude.screen` | `{ height }`: how much of the screen the card can fill, in CSS pixels, while the learner studies in focus mode; `{ height: null }` otherwise (the page scrolls). Also set as the CSS variable `--etude-screen-height` |
 | `etude.onScreen(fn)` | called with `etude.screen` whenever it changes: focus mode turned on or off, the window resized |
 | `etude.leaveFocus()` | asks the app to leave focus mode, for a card that offers its own way out (see `fitScreen`) |
+| `etude.reportProblem(kind?)` | opens the app's "Report a problem with this card" dialog, for a game that shows no app buttons; `kind` is `"content"` (default), `"translation"` or `"bug"`. Only cards from Market decks get it; elsewhere it does nothing |
 | `etude.prefs` | what this card type saved for itself with `setPref`, shared by all its cards (an object; `{}` until something is saved) |
 | `etude.setPref(key, value)` | saves one preference for the type: a short key (letters, digits, `_ . -`, up to 64) and a JSON value, `null` to remove it. At most 4 KB per type |
 | `etude.morph` | `true` by default: when the card goes from answer to result the app animates it (see below). Set it to `false` to have the result just appear |

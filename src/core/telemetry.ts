@@ -309,7 +309,8 @@ export function telemetryAllowed(env: Record<string, string | undefined> = proce
 }
 
 let appVersion: string | null = null;
-function version(): string {
+/** This build's version (package.json), for reports to Etude's server. */
+export function version(): string {
   if (appVersion) return appVersion;
   try {
     appVersion = String(JSON.parse(String(readFileSync(join(ETUDE_ROOT, "package.json"), "utf8"))).version);

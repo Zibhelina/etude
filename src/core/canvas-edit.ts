@@ -369,6 +369,72 @@ export function listElements(scene: CanvasScene) {
     }));
 }
 
+/** Apply a sequence of add / edit / delete operations atomically; `as` on an add names a local alias for later ops. */
+export type CanvasBatchOp =
+  | ({ action: "add"; type: string; as?: string } & Record<string, any>)
+  | ({ action: "edit"; element: string } & Record<string, any>)
+  | { action: "delete"; elements?: string[]; element?: string };
+
+function normalizeOpSpec(raw: Record<string, any>, alias: Map<string, string>): Record<string, any> {
+  const resolveRef = (v: unknown) => (typeof v === "string" && alias.has(v) ? alias.get(v)! : v);
+  const out: Record<string, any> = {};
+  const map: Record<string, string> = {
+    x: "x", y: "y", width: "width", height: "height", dx: "dx", dy: "dy",
+    text: "text", color: "color", background: "background", fill: "fill",
+    strokeWidth: "strokeWidth", stroke_width: "strokeWidth",
+    strokeStyle: "strokeStyle", stroke_style: "strokeStyle",
+    roughness: "roughness", opacity: "opacity",
+    fontSize: "fontSize", font_size: "fontSize",
+    font: "font", align: "align", points: "points", head: "head",
+    link: "link", rounded: "rounded", order: "order", image: "image",
+  };
+  for (const [k, v] of Object.entries(raw)) {
+    if (v === undefined) continue;
+    if (k === "from" || k === "to" || k === "frame") out[k] = resolveRef(v);
+    else if (map[k]) out[map[k]] = v;
+  }
+  return out;
+}
+
+export function applyCanvasOps(scene: CanvasScene, ops: CanvasBatchOp[]): { scene: CanvasScene; results: Record<string, unknown>[]; elements: ReturnType<typeof listElements> } {
+  if (!Array.isArray(ops) || !ops.length) throw new EtudeError("ops must be a non-empty array of { action: 'add' | 'edit' | 'delete', ... }");
+  let cur = scene;
+  const alias = new Map<string, string>();
+  const results: Record<string, unknown>[] = [];
+  for (let i = 0; i < ops.length; i++) {
+    const op = ops[i];
+    if (!op || typeof op !== "object") throw new EtudeError(`ops[${i}] must be an object`);
+    const act = op.action ?? ("type" in op ? "add" : "elements" in op ? "delete" : "edit");
+    if (act === "add") {
+      const a = op as Record<string, any>;
+      if (!a.type) throw new EtudeError(`ops[${i}]: add needs type`);
+      const r = addElement(cur, a.type, normalizeOpSpec(a, alias));
+      cur = r.scene;
+      if (typeof a.as === "string" && a.as) alias.set(a.as, r.id);
+      results.push({ action: "add", id: r.id, ...(r.label ? { label: r.label } : {}), ...(a.as ? { as: a.as } : {}) });
+    } else if (act === "edit") {
+      const e = op as Record<string, any>;
+      if (!e.element) throw new EtudeError(`ops[${i}]: edit needs element`);
+      const target = alias.get(e.element) ?? e.element;
+      const patch = normalizeOpSpec(e, alias);
+      if (!Object.keys(patch).length) throw new EtudeError(`ops[${i}]: edit needs at least one property to change`);
+      const r = editElement(cur, target, patch);
+      cur = r.scene;
+      results.push({ action: "edit", id: r.id });
+    } else if (act === "delete") {
+      const d = op as { elements?: string[]; element?: string };
+      const ids = (Array.isArray(d.elements) ? d.elements : d.element ? [d.element] : []).map((id) => alias.get(id) ?? id);
+      if (!ids.length) throw new EtudeError(`ops[${i}]: delete needs elements`);
+      const r = deleteElements(cur, ids);
+      cur = r.scene;
+      results.push({ action: "delete", removed: r.removed });
+    } else {
+      throw new EtudeError(`ops[${i}]: unknown action "${String(act)}" (use add, edit or delete)`);
+    }
+  }
+  return { scene: cur, results, elements: listElements(cur) };
+}
+
 /** A picture's size in pixels, read from its first bytes (PNG, GIF, JPEG, WebP), or null. */
 export function imageSize(d: Uint8Array): { width: number; height: number } | null {
   const b = Buffer.from(d.buffer, d.byteOffset, d.byteLength);

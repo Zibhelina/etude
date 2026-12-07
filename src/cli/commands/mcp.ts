@@ -20,7 +20,7 @@ interface Tool {
 const str = (description: string) => ({ type: "string", description });
 const num = (description: string) => ({ type: "number", description });
 const bool = (description: string) => ({ type: "boolean", description });
-const NOTE = str('The note: its id (or the first 8 characters of it, as notes_tree shows), its exact title, or its path through the folders ("Journal/2026-11-08").');
+const NOTE = str('The note: its id (or first 8 chars), title, path ("Journal/2026-11-08"), or a local-folder fs: id / path on disk inside an open folder.');
 /** `--name=value`, so a value starting with "-" (a Markdown list) isn't read as a flag. */
 const flag = (name: string, v: unknown) => (v === undefined || v === null || v === false ? [] : v === true ? [`--${name}`] : [`--${name}=${v}`]);
 
@@ -144,16 +144,28 @@ const TOOLS: Tool[] = [
   {
     name: "notes_canvas",
     description:
-      "Draw on a canvas (an Excalidraw whiteboard), element by element. list: every element (id, type, box, words, what arrows connect). add: a rectangle, ellipse, diamond, text, arrow, line, image or frame; shapes take a label with text, arrows tie two elements together with from/to and follow them when they move. edit: change an element's words, colours, size or place (x/y or dx/dy), or order it front/back; a shape's label and its arrows follow. delete: remove elements (their labels go too).",
+      "Draw on a canvas (an Excalidraw whiteboard in the collection or an open local folder), element by element or in one batch. list: every element (id, type, box, words, what arrows connect). add: a rectangle, ellipse, diamond, text, arrow, line, image or frame; shapes take a label with text, arrows tie two elements together with from/to and follow them when they move. edit: change an element's words, colours, size or place (x/y or dx/dy), or order it front/back; a shape's label and its arrows follow. delete: remove elements (their labels go too). batch: apply a list of add/edit/delete ops in one save (`as` on add sets a local alias usable in from/to/element).",
     inputSchema: {
       type: "object",
-      properties: { canvas: str("The canvas: id (or its start), title or path."), action: { type: "string", enum: ["list", "add", "edit", "delete"] }, type: { type: "string", enum: ["rectangle", "ellipse", "diamond", "text", "arrow", "line", "image", "frame"], description: "add: what to draw." }, element: str("edit: the element's id (or its first 4+ characters)."), elements: { type: "array", items: { type: "string" }, description: "delete: element ids." }, ...ELEMENT_PROPS },
+      properties: {
+        canvas: str("The canvas: id (or its start), title, path, or fs: id / local path in an open folder."),
+        action: { type: "string", enum: ["list", "add", "edit", "delete", "batch"] },
+        type: { type: "string", enum: ["rectangle", "ellipse", "diamond", "text", "arrow", "line", "image", "frame"], description: "add: what to draw." },
+        element: str("edit: the element's id (or its first 4+ characters)."),
+        elements: { type: "array", items: { type: "string" }, description: "delete: element ids." },
+        ops: { type: "array", items: { type: "object" }, description: "batch: array of { action: 'add'|'edit'|'delete', ... } operations applied in one atomic save." },
+        ...ELEMENT_PROPS,
+      },
       required: ["canvas"],
     },
     argv: (a) => {
-      const act = a.action ?? "list";
+      const act = a.action ?? (Array.isArray(a.ops) ? "batch" : "list");
       if (act === "list") return { argv: ["note", "canvas", "--", a.canvas] };
       if (act === "delete") return { argv: ["note", "canvas", "delete", "--", a.canvas, ...(a.elements ?? (a.element ? [a.element] : []))] };
+      if (act === "batch") {
+        if (!Array.isArray(a.ops) || !a.ops.length) throw new CliError("batch needs a non-empty ops array");
+        return { argv: ["note", "canvas", "batch", "--ops=-", "--", a.canvas], stdin: JSON.stringify(a.ops) };
+      }
       const props: string[] = [];
       let stdin: string | undefined;
       for (const k of Object.keys(ELEMENT_PROPS)) {

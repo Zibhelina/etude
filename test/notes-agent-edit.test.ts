@@ -311,3 +311,85 @@ test("notes: the tree stamp changes when the tree does, not when a page's text d
   e.notes.delete(b.id);
   assert.equal(e.notes.treeStamp(), s1);
 });
+
+test("notes-edit: etude mcp creates, batch-edits, embeds and trashes fs: canvases in open folders", async (t) => {
+  const { existsSync, mkdirSync, realpathSync } = await import("node:fs");
+  const { spawn } = await import("node:child_process");
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "etude-mcp-fs-")));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const vault = join(dir, "vault");
+  mkdirSync(vault);
+  const db = join(dir, "etude.db");
+  const e = await Etude.open(db);
+  const folder = e.folders.open(vault, { name: "Vault" });
+  const rootId = `fs:${folder.id}`;
+  e.close();
+
+  const child = spawn(process.execPath, [join(process.cwd(), "src/cli/main.ts"), "mcp", "--db", db], { stdio: ["pipe", "pipe", "pipe"] });
+  t.after(() => child.kill());
+  let buf = "";
+  const wait = new Map<number, (m: any) => void>();
+  child.stdout.on("data", (d) => {
+    buf += d.toString("utf8");
+    for (let i; (i = buf.indexOf("\n")) >= 0; ) {
+      const line = buf.slice(0, i).trim();
+      buf = buf.slice(i + 1);
+      if (!line) continue;
+      const m = JSON.parse(line);
+      wait.get(m.id)?.(m);
+      wait.delete(m.id);
+    }
+  });
+  let id = 1;
+  const rpc = (method: string, params: any = {}) =>
+    new Promise<any>((res) => {
+      const n = id++;
+      wait.set(n, res);
+      child.stdin.write(JSON.stringify({ jsonrpc: "2.0", id: n, method, params }) + "\n");
+    });
+  const tool = async (name: string, args: any) => (await rpc("tools/call", { name, arguments: args })).result;
+
+  await rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "0" } });
+  child.stdin.write(JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) + "\n");
+
+  // Create a local-folder page and a canvas beside it whose title contains a slash.
+  const pageRes = await tool("notes_create", { title: "Log 03/04/2026", parent: rootId, markdown: "Intro\n\n[placeholder]" });
+  assert.equal(pageRes.isError, false, pageRes.content[0].text);
+  const page = JSON.parse(pageRes.content[0].text);
+  assert.equal(page.local.name, "Log 03-04-2026.etude");
+
+  const canvasRes = await tool("notes_create", { title: "Log 03/04/2026 · canvas", parent: page.id, kind: "canvas" });
+  assert.equal(canvasRes.isError, false, canvasRes.content[0].text);
+  const canvas = JSON.parse(canvasRes.content[0].text);
+  assert.equal(canvas.local.name, "Log 03-04-2026 · canvas.etude");
+
+  // Batch-draw shapes + connecting line with aliases, then edit & delete in one call.
+  const batchRes = await tool("notes_canvas", {
+    canvas: canvas.id,
+    action: "batch",
+    ops: [
+      { action: "add", type: "ellipse", as: "u", x: 0, y: 0, width: 70, height: 70, text: "A" },
+      { action: "add", type: "ellipse", as: "v", x: 200, y: 0, width: 70, height: 70, text: "B" },
+      { action: "add", type: "line", as: "e1", from: "u", to: "v" },
+      { action: "add", type: "text", as: "w1", x: 110, y: -30, text: "4", font_size: 32 },
+      { action: "edit", element: "w1", text: "5" },
+    ],
+  });
+  assert.equal(batchRes.isError, false, batchRes.content[0].text);
+  const batch = JSON.parse(batchRes.content[0].text);
+  assert.deepEqual(batch.elements.map((el: any) => [el.type, el.text ?? null]), [["ellipse", "A"], ["ellipse", "B"], ["line", null], ["text", "5"]]);
+
+  // Embed the fs: canvas into the fs: page via portal, verify via notes_read --blocks, and patch text.
+  const portalRes = await tool("notes_organize", { note: canvas.id, action: "portal", page: page.id, at: 1 });
+  assert.equal(portalRes.isError, false, portalRes.content[0].text);
+  const blocksRes = await tool("notes_read", { note: page.id, blocks: true });
+  assert.equal(blocksRes.isError, false, blocksRes.content[0].text);
+  assert.match(blocksRes.content[0].text, /\[1\*\] \(canvasEmbed\)/);
+  assert.equal((await tool("notes_patch", { note: page.id, old: "[placeholder]", new: "Done." })).isError, false);
+
+  // Deleting an fs: canvas moves it cleanly to the folder's trash.
+  const delRes = await tool("notes_organize", { note: canvas.id, action: "delete", confirm: true });
+  assert.equal(delRes.isError, false, delRes.content[0].text);
+  assert.equal(existsSync(join(vault, "Log 03-04-2026 · canvas.etude")), false);
+  child.stdin.end();
+});

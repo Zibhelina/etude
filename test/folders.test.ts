@@ -500,6 +500,16 @@ test("folders: a canvas and a kanban board are .etude files too, and an .html fi
   const kb = await json("POST", "/api/notes", { parentId: root, kind: "kanban", title: "Sprint" });
   assert.equal((await json("PATCH", `/api/notes/${enc(kb.body.id)}`, { board: withCard })).body.board.cards.c1.title, "Write the plan");
   assert.equal((await json("PATCH", `/api/notes/${enc(web.id)}`, { content: "<p>saved</p>" })).body.content, "<p>saved</p>");
+
+  // Titles with slashes or colons (e.g. a page whose own title holds a date) sanitize for disk instead of failing.
+  const slashCanvas = await json("POST", "/api/notes", { parentId: page.id, kind: "canvas", title: "Log - 03/04/2026 · canvas", unique: true });
+  assert.deepEqual([slashCanvas.status, slashCanvas.body.local.name, slashCanvas.body.kind], [200, "Log - 03-04-2026 · canvas.etude", "canvas"]);
+  const slashCanvas2 = await json("POST", "/api/notes", { parentId: page.id, kind: "canvas", title: "Log - 03/04/2026 · canvas", unique: true });
+  assert.deepEqual([slashCanvas2.status, slashCanvas2.body.local.name], [200, "Log - 03-04-2026 · canvas 1.etude"]);
+  const slashWeb = await json("POST", "/api/notes", { parentId: page.id, kind: "web", title: "Log - 03/04/2026 · widget", unique: true });
+  assert.deepEqual([slashWeb.status, slashWeb.body.local.name, slashWeb.body.kind], [200, "Log - 03-04-2026 · widget.html", "web"]);
+  const slashBoard = await json("POST", "/api/notes", { parentId: root, kind: "kanban", title: "Q1/Q2: Plan" });
+  assert.deepEqual([slashBoard.status, slashBoard.body.local.name, slashBoard.body.local.pageTitle], [200, "Q1-Q2 - Plan.etude", "Q1/Q2: Plan"]);
 });
 
 test("folders: the routes and the CLI read and write pages kept as files", async (t) => {

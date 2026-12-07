@@ -134,7 +134,7 @@ function PortalView({ node, updateAttributes, deleteNode, selected, extension, e
     if (!editor.isEditable) return;
     const page = (extension.options as PortalOptions).page();
     try {
-      const n = await api.createNote({ kind: "web", title: page?.title ? t("notes.editor.portal.newTitleFromPage", { page: page.title }) : t("notes.editor.portal.defaultTitle"), parentId: page?.id ?? null });
+      const n = await api.createNote({ unique: true, kind: "web", title: page?.title ? t("notes.editor.portal.newTitleFromPage", { page: page.title }) : t("notes.editor.portal.defaultTitle"), parentId: page?.id ?? null });
       window.dispatchEvent(new Event("etude:notes-changed"));
       updateAttributes({ id: n.id, title: n.title });
       setNote(n);

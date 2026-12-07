@@ -10,7 +10,8 @@
 import fs from "node:fs";
 import { dirname, join } from "node:path";
 import { EtudeError, type Etude } from "./engine.ts";
-import { cleanTitle, fsId, nativeFromText, nativeToText, PAGE_EXT, parseFsId, type NativeFile } from "./folders.ts";
+import { cleanTitle, diskName, fsId, nativeFromText, nativeToText, PAGE_EXT, parseFsId, type NativeFile } from "./folders.ts";
+export { diskName };
 import type { NoteSummary } from "./notes.ts";
 import { sha256Hex } from "./sync/crypto.ts";
 
@@ -27,20 +28,6 @@ export interface TakeReport {
   relinked: { files: number; notes: number };
   /** Notes archived in the collection once their files were checked (0 with `keep`, or on a dry run). */
   archived: number;
-}
-
-/** A title as a name every disk (and Obsidian) takes: no slashes, colons or control characters, no leading dot. */
-export function diskName(title: string, fallback = "Untitled"): string {
-  let n = String(title ?? "")
-    .replace(/[\u0000-\u001f\u007f]+/g, " ")
-    .replace(/\s*:\s+/g, " - ")
-    .replace(/[\\/:*?"<>|]/g, "-")
-    .replace(/\s+/g, " ")
-    .trim()
-    .replace(/^\.+/, "_")
-    .replace(/[. ]+$/, "");
-  while (new TextEncoder().encode(n).length > 180) n = n.slice(0, -1).trimEnd();
-  return n || fallback;
 }
 
 /** Every string in a value that is one of `ids` becomes what it maps to. Returns how many changed. */

@@ -211,6 +211,20 @@ const hasBom = (b: Uint8Array) => b.length >= 3 && b[0] === 0xef && b[1] === 0xb
 /** Windows line ends throughout: kept that way on a save. */
 const isCrlf = (text: string) => text.includes("\r\n") && !/(^|[^\r])\n/.test(text);
 
+/** A title as a name every disk (and Obsidian) takes: no slashes, colons or control characters, no leading dot. */
+export function diskName(title: string, fallback = "Untitled"): string {
+  let n = String(title ?? "")
+    .replace(/[\u0000-\u001f\u007f]+/g, " ")
+    .replace(/\s*:\s+/g, " - ")
+    .replace(/[\\/:*?"<>|]/g, "-")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/^\.+/, "_")
+    .replace(/[. ]+$/, "");
+  while (new TextEncoder().encode(n).length > 180) n = n.slice(0, -1).trimEnd();
+  return n || fallback;
+}
+
 /** A file or folder name the disk takes. */
 function cleanName(raw: unknown, what = "name"): string {
   const name = String(raw ?? "").trim();
@@ -723,9 +737,19 @@ export class Folders {
     if (!["page", "canvas", "kanban", "web", "file", "folder"].includes(kind)) throw new EtudeError(`a ${kind} can't be made in a folder on this computer: make a page, a canvas, a kanban board, a web file, a file or a folder`);
     const native = NATIVE.includes(kind as NativeKind);
     const given = String(input.title ?? "").trim();
-    let name = given || { folder: "New folder", page: "Untitled", canvas: "Untitled canvas", kanban: "Untitled board", web: "Untitled.html", file: "untitled.txt" }[kind]!;
-    if (native && !PAGE.test(name)) name += PAGE_EXT;
-    if (kind === "web" && !WEB.test(name)) name += ".html";
+    const fallback = { folder: "New folder", page: "Untitled", canvas: "Untitled canvas", kanban: "Untitled board", web: "Untitled.html", file: "untitled.txt" }[kind]!;
+    let name = given || fallback;
+    let pageTitle: string | null = null;
+    if (native) {
+      const rawStem = PAGE.test(name) ? name.replace(PAGE, "") : name;
+      const safeStem = diskName(rawStem, fallback);
+      if (given && kind !== "canvas" && safeStem !== rawStem) pageTitle = cleanTitle(rawStem);
+      name = `${safeStem}${PAGE_EXT}`;
+    } else if (kind === "web") {
+      const ext = WEB.exec(name)?.[0] ?? ".html";
+      const rawStem = WEB.test(name) ? name.slice(0, -ext.length) : name;
+      name = `${diskName(rawStem, "Untitled")}${ext}`;
+    }
     name = cleanName(name);
     if (!folder.hidden && name.startsWith(".")) throw new EtudeError(`"${folder.name}" doesn't show names that start with a dot`, 400);
     if (input.unique || !given) name = freeName(full, name);
@@ -734,7 +758,7 @@ export class Folders {
     if (kind === "folder") fs.mkdirSync(target);
     else if (native) {
       if (input.content !== undefined && input.content !== null) throw new EtudeError(`a ${kind === "kanban" ? "kanban board" : kind} isn't text: make a file for text (name.md, name.txt)`);
-      const head = { icon: typeof input.icon === "string" && input.icon ? input.icon : null, look: normalizeLook(input.look ?? {}) };
+      const head = { ...(pageTitle ? { title: pageTitle } : {}), icon: typeof input.icon === "string" && input.icon ? input.icon : null, look: normalizeLook(input.look ?? {}) };
       const file: NativeFile =
         kind === "canvas"
           ? { kind, ...head, scene: input.scene === undefined || input.scene === null ? emptyScene() : checkScene(input.scene) }

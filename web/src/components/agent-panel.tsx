@@ -25,7 +25,7 @@ import { refreshTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { isNativeApp } from "@/lib/platform";
 import { useNarrow, usePhone } from "@/lib/device";
-import { track } from "@/lib/telemetry";
+import { track, trackEvent } from "@/lib/telemetry";
 import { useFunMode } from "@/lib/fun";
 import { setMinimiHidden } from "@/lib/minimi-hidden";
 import { MINIMI_PROFILE_ID, profileFrom, useAgentProfiles, type ProfileView } from "@/lib/agent-profiles";
@@ -133,7 +133,10 @@ export function useAgentPanel(preferMini: () => boolean = () => false) {
   });
   useEffect(() => localStorage.setItem(OPEN_KEY, open ? "1" : "0"), [open]);
   useEffect(() => {
-    if (open) track("ask.open");
+    if (open) {
+      track("ask.open");
+      trackEvent("ask.open");
+    }
   }, [open]);
   useEffect(() => localStorage.setItem(WIDTH_KEY, String(width)), [width]);
   useEffect(() => {

@@ -6659,5 +6659,9 @@
   "agent.welcome.weekday.tue.1": "शुभ मंगलवार ✨",
   "agent.welcome.weekday.tue.2": "मंगलवार की रफ़्तार ⚡",
   "agent.welcome.weekday.wed.1": "शुभ बुधवार ✨",
-  "agent.welcome.weekday.wed.2": "सप्ताह के बीच में ✨"
+  "agent.welcome.weekday.wed.2": "सप्ताह के बीच में ✨",
+  "settings.privacy.resetIdTitle": "गुमनाम इंस्टॉल ID",
+  "settings.privacy.resetIdDescription": "इस डिवाइस पर सहेजी गई रैंडम ID को बदलता है और कतार में मौजूद उपयोग इवेंट हटाता है। यह कभी आपके Etude खाते से लिंक या सिंक नहीं होती।",
+  "settings.privacy.resetIdAction": "ID रीसेट करें",
+  "settings.privacy.resetIdToast": "गुमनाम ID रीसेट हो गई"
 }

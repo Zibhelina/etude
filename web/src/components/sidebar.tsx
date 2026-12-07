@@ -657,6 +657,7 @@ export function Sidebar({ path, mode, onMode }: { path: string; mode: "open" | "
                     aria-current={on ? "page" : undefined}
                     aria-expanded={drawerKind ? drawerOn : undefined}
                     data-sidebar-flyout-trigger={drawerKind ?? undefined}
+                    data-track={`nav.${n.to === "/" ? "library" : n.to.slice(1)}`}
                     className="sb-item flex h-10 w-full shrink-0 items-center gap-3 rounded-[12px] px-4 text-[14.5px] whitespace-nowrap text-muted-foreground transition-colors outline-ring hover:bg-sidebar-accent hover:text-foreground focus-visible:outline-2"
                   >
                     <n.icon className="size-5 shrink-0" />

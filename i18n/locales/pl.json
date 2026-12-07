@@ -7355,5 +7355,9 @@
   "agent.welcome.weekday.tue.1": "Dobrego wtorku ✨",
   "agent.welcome.weekday.tue.2": "Wtorkowy rozpęd ⚡",
   "agent.welcome.weekday.wed.1": "Dobrej środy ✨",
-  "agent.welcome.weekday.wed.2": "Półmetek tygodnia ✨"
+  "agent.welcome.weekday.wed.2": "Półmetek tygodnia ✨",
+  "settings.privacy.resetIdTitle": "Anonimowy identyfikator instalacji",
+  "settings.privacy.resetIdDescription": "Zastępuje losowy identyfikator zapisany na tym urządzeniu i usuwa oczekujące zdarzenia użycia. Nigdy nie jest powiązany z Twoim kontem Etude ani synchronizowany.",
+  "settings.privacy.resetIdAction": "Zresetuj ID",
+  "settings.privacy.resetIdToast": "Zresetowano anonimowy ID"
 }

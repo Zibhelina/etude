@@ -7,7 +7,7 @@ import { chatProviderKeyEnv } from "../core/ai.ts";
 import { ALL_PROVIDER_KEY_ENVS, isLocalUrl, LOCAL_SERVER_PRESETS, modelsUrlForChatUrl, normalizeChatCompletionsUrl } from "../core/ai-providers.ts";
 import { chatGptNativeHost, readChatGptHostId } from "../core/chatgpt.ts";
 import { agentFor } from "../core/agent.ts";
-import { isEventName, telemetryAllowed, telemetryFor } from "../core/telemetry.ts";
+import { isEventName, isStreamEventName, telemetryAllowed, telemetryFor, type DeckSource, type TrackEventInput } from "../core/telemetry.ts";
 import { viewCommandsAfter, viewDir, viewQueueStamp, writeViewState, type ViewPane, type ViewShell } from "../core/view-remote.ts";
 import { bundledPlugin, bundledPlugins, describePermission, pluginsFor, type PluginPackage } from "../core/plugins.ts";
 import { coursesFor, packageFromHtml, type CoursePackage } from "../core/courses.ts";
@@ -174,6 +174,37 @@ export function settingsRoutes(app: Hono, etude: Etude) {
     if (!isEventName(b.name)) throw new EtudeError(`unknown event "${String(b.name)}"`);
     return c.json({ counted: telemetryFor(etude).count(b.name) });
   });
+  app.post("/api/telemetry/track", async (c) => {
+    const b = await body<TrackEventInput & { events?: TrackEventInput[] }>(c);
+    const t = telemetryFor(etude);
+    const list = Array.isArray(b.events) ? b.events.slice(0, 50) : [b];
+    let queued = 0;
+    for (const item of list) {
+      if (!item || typeof item !== "object" || !isStreamEventName(item.event)) continue;
+      if (
+        t.record({
+          event: item.event,
+          screen: typeof item.screen === "string" ? item.screen : undefined,
+          target: typeof item.target === "string" ? item.target : undefined,
+          deckName: typeof item.deckName === "string" ? item.deckName : undefined,
+          deckSource: typeof item.deckSource === "string" ? (item.deckSource as DeckSource) : undefined,
+          deckId: typeof item.deckId === "string" ? item.deckId : undefined,
+          props: item.props && typeof item.props === "object" && !Array.isArray(item.props) ? item.props : undefined,
+          ts: typeof item.ts === "number" ? item.ts : undefined,
+        })
+      )
+        queued++;
+    }
+    return c.json({ queued });
+  });
+  app.post("/api/telemetry/session/end", async (c) => {
+    const b = await body<{ reason?: unknown; screen?: unknown; props?: Record<string, unknown>; flush?: unknown }>(c);
+    const t = telemetryFor(etude);
+    const ended = t.endSession(typeof b.reason === "string" ? b.reason : "close", typeof b.screen === "string" ? b.screen : "", b.props);
+    if (b.flush !== false) void t.flush().catch(() => {});
+    return c.json({ ended });
+  });
+  app.post("/api/telemetry/reset-id", (c) => c.json(telemetryFor(etude).resetId()));
   app.post("/api/telemetry/flush", async (c) => c.json(await telemetryFor(etude).flush()));
   // One API key into $ETUDE_HOME/.env. The answer says whether it is set, never what it is.
   app.post("/api/settings/key", async (c) => {

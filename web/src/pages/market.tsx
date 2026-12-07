@@ -33,7 +33,7 @@ import { LibraryView, PaidDetail, prefetchPaidGallery, SellingView, usePaidIndex
 import { money, type PaidEntry } from "@/lib/account";
 import { canShowPurchases, isNativeApp } from "@/lib/platform";
 import { SoonDetail } from "@/components/market-soon";
-import { track } from "@/lib/telemetry";
+import { track, trackEvent } from "@/lib/telemetry";
 import { notifyPluginsChanged } from "@/lib/plugins";
 import { isOfficial, OfficialSeal } from "@/components/market-official";
 import { TitledCover } from "@/components/market-titled";
@@ -129,7 +129,10 @@ function By({ author }: { author: string }) {
 export function MarketPage() {
   const { t } = useI18n();
   // Usage count (only when the person turned usage stats on).
-  useEffect(() => track("market.open"), []);
+  useEffect(() => {
+    track("market.open");
+    trackEvent("market.open", { screen: "market" });
+  }, []);
   const { params } = useLocation();
   const filter = (params.get("kind") as Filter) || "all";
   const sortParam = params.get("sort");

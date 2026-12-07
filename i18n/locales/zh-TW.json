@@ -6311,5 +6311,9 @@
   "agent.welcome.weekday.tue.1": "週二愉快 ✨",
   "agent.welcome.weekday.tue.2": "週二衝勁滿滿 ⚡",
   "agent.welcome.weekday.wed.1": "週三愉快 ✨",
-  "agent.welcome.weekday.wed.2": "一週已經過半 ✨"
+  "agent.welcome.weekday.wed.2": "一週已經過半 ✨",
+  "settings.privacy.resetIdTitle": "匿名安裝 ID",
+  "settings.privacy.resetIdDescription": "取代此裝置上儲存的隨機 ID 並清除佇列中的使用事件。它絕不會與你的 Etude 帳號關聯，也不會同步。",
+  "settings.privacy.resetIdAction": "重設 ID",
+  "settings.privacy.resetIdToast": "已重設匿名 ID"
 }

@@ -298,6 +298,11 @@ function createApi(init, assets = { type: "", files: {} }) {
     leaveFocus() {
       send("leave-focus");
     },
+    /** Records an anonymous deck interaction event (action token + optional numeric/boolean/token props). */
+    track(action, props) {
+      if (typeof action !== "string" || !/^[a-z0-9][a-z0-9_.:/-]{0,63}$/i.test(action.trim())) return;
+      send("track", { action: action.trim().toLowerCase(), props: props && typeof props === "object" && !Array.isArray(props) ? props : undefined });
+    },
     _screen(height) {
       api.screen = { height: typeof height === "number" && height > 0 ? Math.round(height) : null };
       setScreenVar(api.screen.height);
@@ -844,6 +849,10 @@ export function bootHome(main, templateHtml, assets) {
       },
       study(opts = {}) {
         send("study", { deck: typeof opts?.deck === "string" ? opts.deck : undefined, q: typeof opts?.q === "string" ? opts.q : undefined, ahead: opts?.ahead === true });
+      },
+      track(action, props) {
+        if (typeof action !== "string" || !/^[a-z0-9][a-z0-9_.:/-]{0,63}$/i.test(action.trim())) return;
+        send("track", { action: action.trim().toLowerCase(), props: props && typeof props === "object" && !Array.isArray(props) ? props : undefined });
       },
       onUpdate(fn) {
         updateHandlers.push(fn);

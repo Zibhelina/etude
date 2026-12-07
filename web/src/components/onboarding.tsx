@@ -48,7 +48,7 @@ import { AvatarStep } from "@/components/avatar-studio";
 import { AvatarPic } from "@/components/avatar";
 import { avatarLabel, useAvatar, useMyName } from "@/lib/avatar";
 import { useFunMode } from "@/lib/fun";
-import { track } from "@/lib/telemetry";
+import { track, trackEvent } from "@/lib/telemetry";
 import { BackCtx, FootSlot, Foot, Ghost, MorphCtx, Note, Option, Options, Primary, Problem, Steps, Title, fieldClass, useMorph } from "@/components/onboarding-ui";
 import cheer from "@/assets/library/minimi-cheer.webp";
 import { holidayArt } from "@/lib/holiday";
@@ -186,6 +186,7 @@ export function Onboarding({ onFinish }: { onFinish(): void }) {
   const go = (s: Step) => {
     morph(false);
     setHistory((h) => [...h, s]);
+    trackEvent("onboarding.step", { screen: "onboarding", props: { step: s } });
   };
   const back = () => {
     if (backHandler.current?.()) return;
@@ -205,6 +206,7 @@ export function Onboarding({ onFinish }: { onFinish(): void }) {
       const done = history[history.length - 1] === "done";
       await api.saveSettings({ onboarding: { done: true, level }, ...(done ? { privacy: { usageStats: shareUsage } } : {}) });
       track(done ? "onboarding.finish" : "onboarding.skip");
+      trackEvent(done ? "onboarding.finish" : "onboarding.skip", { screen: "onboarding", props: { share_usage: shareUsage } });
     } catch (e) {
       toast.error(tr("settings.onboarding.saveSetupFailed"), { description: (e as Error).message });
     }

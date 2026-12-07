@@ -70,6 +70,9 @@ export async function startNativeShell() {
     const path = routeOf(url);
     if (path) go(path);
   });
+  App.addListener("appStateChange", ({ isActive }) => {
+    window.dispatchEvent(new CustomEvent("etude:app-state", { detail: { isActive } }));
+  });
   const launch = await App.getLaunchUrl().catch(() => undefined);
   if (launch?.url) {
     const path = routeOf(launch.url);

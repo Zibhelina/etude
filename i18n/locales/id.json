@@ -6311,5 +6311,9 @@
   "agent.welcome.weekday.tue.1": "Selamat hari Selasa ✨",
   "agent.welcome.weekday.tue.2": "Semangat Selasa ⚡",
   "agent.welcome.weekday.wed.1": "Selamat hari Rabu ✨",
-  "agent.welcome.weekday.wed.2": "Pertengahan pekan ✨"
+  "agent.welcome.weekday.wed.2": "Pertengahan pekan ✨",
+  "settings.privacy.resetIdTitle": "ID instalasi anonim",
+  "settings.privacy.resetIdDescription": "Mengganti ID acak yang tersimpan di perangkat ini dan menghapus peristiwa penggunaan dalam antrean. Tidak pernah ditautkan ke akun Etude Anda atau disinkronkan.",
+  "settings.privacy.resetIdAction": "Atur ulang ID",
+  "settings.privacy.resetIdToast": "ID anonim diatur ulang"
 }

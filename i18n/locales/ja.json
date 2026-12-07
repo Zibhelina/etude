@@ -6311,5 +6311,9 @@
   "agent.welcome.weekday.tue.1": "よい火曜日を ✨",
   "agent.welcome.weekday.tue.2": "火曜日のリズム ⚡",
   "agent.welcome.weekday.wed.1": "よい水曜日を ✨",
-  "agent.welcome.weekday.wed.2": "週の折り返し地点 ✨"
+  "agent.welcome.weekday.wed.2": "週の折り返し地点 ✨",
+  "settings.privacy.resetIdTitle": "匿名インストール ID",
+  "settings.privacy.resetIdDescription": "この端末に保存されているランダムな ID を置き換え、送信待ちの利用イベントを削除します。Etude アカウントに紐づけられたり同期されたりすることはありません。",
+  "settings.privacy.resetIdAction": "ID をリセット",
+  "settings.privacy.resetIdToast": "匿名 ID をリセットしました"
 }

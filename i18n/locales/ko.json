@@ -6311,5 +6311,9 @@
   "agent.welcome.weekday.tue.1": "좋은 화요일이에요 ✨",
   "agent.welcome.weekday.tue.2": "화요일의 추진력 ⚡",
   "agent.welcome.weekday.wed.1": "좋은 수요일이에요 ✨",
-  "agent.welcome.weekday.wed.2": "한 주의 절반을 지났어요 ✨"
+  "agent.welcome.weekday.wed.2": "한 주의 절반을 지났어요 ✨",
+  "settings.privacy.resetIdTitle": "익명 설치 ID",
+  "settings.privacy.resetIdDescription": "이 기기에 저장된 무작위 ID를 교체하고 대기 중인 사용 이벤트를 삭제합니다. Etude 계정과 연결되거나 동기화되지 않습니다.",
+  "settings.privacy.resetIdAction": "ID 재설정",
+  "settings.privacy.resetIdToast": "익명 ID를 재설정했습니다"
 }

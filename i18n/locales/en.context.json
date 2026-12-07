@@ -27392,5 +27392,21 @@
   "agent.welcome.weekday.wed.2": {
     "description": "Ask empty chat Wednesday greeting variant 2.",
     "kind": "heading"
+  },
+  "settings.privacy.resetIdTitle": {
+    "description": "Settings interface, privacy; used in web/src/components/settings-privacy.tsx.",
+    "kind": "label"
+  },
+  "settings.privacy.resetIdDescription": {
+    "description": "Settings interface, privacy; used in web/src/components/settings-privacy.tsx.",
+    "kind": "sentence"
+  },
+  "settings.privacy.resetIdAction": {
+    "description": "Settings interface, privacy button; used in web/src/components/settings-privacy.tsx.",
+    "kind": "button"
+  },
+  "settings.privacy.resetIdToast": {
+    "description": "Settings interface, privacy toast; used in web/src/components/settings-privacy.tsx.",
+    "kind": "toast"
   }
 }

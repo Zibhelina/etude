@@ -7007,5 +7007,9 @@
   "agent.welcome.weekday.tue.1": "Bon mardi ✨",
   "agent.welcome.weekday.tue.2": "Élan du mardi ⚡",
   "agent.welcome.weekday.wed.1": "Bon mercredi ✨",
-  "agent.welcome.weekday.wed.2": "Déjà le milieu de semaine ✨"
+  "agent.welcome.weekday.wed.2": "Déjà le milieu de semaine ✨",
+  "settings.privacy.resetIdTitle": "ID d’installation anonyme",
+  "settings.privacy.resetIdDescription": "Remplace l’ID aléatoire stocké sur cet appareil et supprime les événements en attente. Il n’est jamais lié à votre compte Etude ni synchronisé.",
+  "settings.privacy.resetIdAction": "Réinitialiser l’ID",
+  "settings.privacy.resetIdToast": "ID anonyme réinitialisé"
 }

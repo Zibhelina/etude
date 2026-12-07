@@ -6659,5 +6659,9 @@
   "agent.welcome.weekday.tue.1": "Fijne dinsdag ✨",
   "agent.welcome.weekday.tue.2": "Dinsdagtempo ⚡",
   "agent.welcome.weekday.wed.1": "Fijne woensdag ✨",
-  "agent.welcome.weekday.wed.2": "Halverwege de week ✨"
+  "agent.welcome.weekday.wed.2": "Halverwege de week ✨",
+  "settings.privacy.resetIdTitle": "Anonieme installatie-ID",
+  "settings.privacy.resetIdDescription": "Vervangt de willekeurige ID op dit apparaat en verwijdert wachtende gebruiksgebeurtenissen. Deze wordt nooit aan je Etude-account gekoppeld of gesynchroniseerd.",
+  "settings.privacy.resetIdAction": "ID opnieuw instellen",
+  "settings.privacy.resetIdToast": "Anonieme ID opnieuw ingesteld"
 }

@@ -1,7 +1,7 @@
 import { autoSync } from "@/lib/sync";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { ArrowLeftToLine, EyeOff, FastForward, Loader2, Maximize2, MessageSquareText, Minimize2, MoreHorizontal, Pause, Pencil, Plus, RotateCcw, Undo2, X as XIcon } from "lucide-react";
+import { ArrowLeftToLine, EyeOff, FastForward, Flag, Loader2, Maximize2, MessageSquareText, Minimize2, MoreHorizontal, Pause, Pencil, Plus, RotateCcw, Undo2, X as XIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -25,6 +25,7 @@ import {
   type ChatMsg, type FlipSide,
 } from "@/components/study-shell";
 import { useI18n } from "@/lib/i18n";
+import { openFeedback } from "@/components/feedback-dialog";
 
 type Phase = "loading" | "answer" | "grading" | "result" | "done";
 
@@ -901,9 +902,15 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
         fitTop={live && bare ? fitTop : undefined}
         fitMargin={live && bare && !showBar ? (fullBleed ? safeBottom() : phone ? PHONE_FOCUS_STRIP : BARE_BOTTOM) : undefined}
         onLeaveFocus={live ? leaveFocus : undefined}
+        onReportProblem={live && c.market ? (kind) => openFeedback({ kind, card: { cardId: c.cardId, market: c.market!, deck: c.deck, title: c.title, side: phase === "result" ? "back" : "front" }, screen: "study" }) : undefined}
       />
     </CardStage>
   );
+
+  // Cards from Market decks: a wrong word, a bad translation or a broken card goes to the Etude team with the card.
+  const reportCard = card?.market
+    ? () => openFeedback({ card: { cardId: card.cardId, market: card.market!, deck: card.deck, title: card.title, side: phase === "result" ? "back" : "front" }, screen: "study" })
+    : null;
 
   const stageCards: React.ReactNode[] = [];
   if (leaving) stageCards.push(renderCard(leaving.card, leaving.key, false, leaving.paper, { left: leaving.rect.left, top: leaving.rect.top, width: leaving.rect.width }));
@@ -939,6 +946,11 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
             {card && !phone && (
               <IconButton label={t("study.action.editCard")} className="phone:hidden" disabled={!canAct} onClick={() => navigate(`/browse?item=${encodeURIComponent(card.itemId)}`)}>
                 <Pencil className="size-5" strokeWidth={1.8} />
+              </IconButton>
+            )}
+            {reportCard && !phone && (
+              <IconButton label={t("feedback.reportCard")} disabled={!canAct} onClick={reportCard}>
+                <Flag className="size-[18px]" strokeWidth={1.8} />
               </IconButton>
             )}
             {phone ? (
@@ -1119,6 +1131,7 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
               { label: t("study.action.focusCard"), icon: Maximize2, hint: t("study.action.hideEverythingElse"), onClick: enterFocus },
               { label: t("study.action.editCard"), icon: Pencil, onClick: () => navigate(`/browse?item=${encodeURIComponent(card.itemId)}`) },
             ],
+            ...(reportCard ? [[{ label: t("feedback.reportCard"), icon: Flag, onClick: reportCard }]] : []),
           ]}
         />
       )}

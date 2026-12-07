@@ -594,6 +594,8 @@ These work on every command, before or after the command words.
   - [`db check`](#db-check) Run SQLite's integrity and foreign-key checks. Exits 4 when something is wrong.
   - [`db info`](#db-info) Schema version, SQLite version, journal mode, sizes and row counts.
   - [`db restore`](#db-restore) Replace the database with a backup. The current file is backed up first. Stop the server before restoring.
+- **feedback**: Feedback: tell the Etude team about a wrong or mistranslated card in a Market deck, an app bug, or an idea
+  - [`feedback send`](#feedback-send) Send a report to the Etude team (sync.etude.study). With --card, a card from a Market deck sends its deck, version and fields; cards from your own decks send nothing of theirs.
 - **top level**
   - [`mcp`](#mcp) Serve the collection to an AI agent over the Model Context Protocol (stdio): tools to find, read, create and edit notes, plus etude_help and etude_run for every other command.
   - [`serve`](#serve) Run the web app and HTTP API.
@@ -9347,6 +9349,44 @@ Output: { restored, previous }
 
 ```sh
 etude db restore ~/.etude/backups/etude-20261020-190000.db --yes
+```
+
+## feedback
+
+Feedback: tell the Etude team about a wrong or mistranslated card in a Market deck, an app bug, or an idea.
+
+### etude feedback send
+
+<a id="feedback-send"></a>
+
+Send a report to the Etude team (sync.etude.study). With --card, a card from a Market deck sends its deck, version and fields; cards from your own decks send nothing of theirs.
+
+Nothing is sent with --dry-run: it prints the report as it would go. The reply address is optional and used only to answer this report.
+
+```
+etude feedback send <message...> [flags]
+```
+
+*writes · `--dry-run`*
+
+| Argument | Description |
+| --- | --- |
+| `message...` | What is wrong or what you'd like (3 to 2000 characters). `-` reads it from stdin. |
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--kind <content\|translation\|bug\|idea>` | string | content: wrong card content; translation: a wrong translation; bug: something in the app; idea: a suggestion. Default `"bug"`. |
+| `--card <ID>` | number | The card the report is about (from a Market deck). |
+| `--side <front\|back>` | string | Which side of the card was showing. |
+| `--contact <EMAIL>` | string | An email address to answer you at. |
+| `--dry-run` | boolean | Show what would change without writing anything. |
+
+Output: { id, sent: { kind, message, contact?, version, platform, os, locale?, screen?, card?: { deckId, deckVersion, deck, item, type, side?, fields } } } (with --dry-run: { dryRun: true, sent })
+
+```sh
+etude feedback send --kind translation --card 812 "谢谢 means thank you, not thanks a lot"
+etude feedback send --kind bug "Study freezes after an undo on iPad" --contact ana@example.com
+etude feedback send --dry-run --kind content --card 812 'The audio says a different word'
 ```
 
 ## Top-level commands

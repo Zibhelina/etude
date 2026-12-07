@@ -27442,5 +27442,168 @@
   "settings.privacy.resetIdToast": {
     "description": "Settings interface, privacy toast; used in web/src/components/settings-privacy.tsx.",
     "kind": "toast"
+  },
+  "feedback.reportCard": {
+    "description": "Study screen button/menu item that opens the report dialog for the card on screen (Market decks only).",
+    "kind": "button",
+    "maxChars": 34
+  },
+  "feedback.cardTitle": {
+    "description": "Title of the dialog for reporting a problem with a card from a Market deck.",
+    "kind": "heading",
+    "maxChars": 40
+  },
+  "feedback.cardDescription": {
+    "description": "Sentence under the card report dialog title.",
+    "kind": "sentence"
+  },
+  "feedback.appTitle": {
+    "description": "Title of the dialog for sending a bug report or idea about the app.",
+    "kind": "heading",
+    "maxChars": 30
+  },
+  "feedback.appDescription": {
+    "description": "Sentence under the app feedback dialog title.",
+    "kind": "sentence"
+  },
+  "feedback.thisCard": {
+    "description": "Fallback label for the reported card when it has no title.",
+    "kind": "label",
+    "maxChars": 20
+  },
+  "feedback.kindLabel": {
+    "description": "Accessible label of the group of report kinds (content, translation, bug, idea).",
+    "kind": "aria"
+  },
+  "feedback.kind.content": {
+    "description": "Report kind: the card's content is wrong (a wrong word, audio, example).",
+    "kind": "label",
+    "maxChars": 18
+  },
+  "feedback.kind.translation": {
+    "description": "Report kind: a translation on the card is wrong.",
+    "kind": "label",
+    "maxChars": 18
+  },
+  "feedback.kind.bug": {
+    "description": "Report kind: something in the app or the card doesn't work.",
+    "kind": "label",
+    "maxChars": 18
+  },
+  "feedback.kind.idea": {
+    "description": "Report kind: a suggestion for the app.",
+    "kind": "label",
+    "maxChars": 18
+  },
+  "feedback.messageLabel": {
+    "description": "Label of the text box where the person writes the report.",
+    "kind": "label",
+    "maxChars": 30
+  },
+  "feedback.placeholder.content": {
+    "description": "Placeholder in the report text box for a wrong-content report.",
+    "kind": "placeholder"
+  },
+  "feedback.placeholder.translation": {
+    "description": "Placeholder in the report text box for a wrong-translation report.",
+    "kind": "placeholder"
+  },
+  "feedback.placeholder.bug": {
+    "description": "Placeholder in the report text box for a bug report.",
+    "kind": "placeholder"
+  },
+  "feedback.placeholder.idea": {
+    "description": "Placeholder in the report text box for an idea.",
+    "kind": "placeholder"
+  },
+  "feedback.contactLabel": {
+    "description": "Label of the optional email field the team can answer at.",
+    "kind": "label",
+    "maxChars": 30
+  },
+  "feedback.optional": {
+    "description": "Marker after a field label saying the field can stay empty.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "feedback.contactPlaceholder": {
+    "description": "Example email address shown in the empty contact field.",
+    "kind": "placeholder"
+  },
+  "feedback.contactInvalid": {
+    "description": "Error under the contact field when the text isn't an email address.",
+    "kind": "sentence"
+  },
+  "feedback.whatIsSent": {
+    "description": "Toggle that shows exactly what the report sends.",
+    "kind": "button",
+    "maxChars": 30
+  },
+  "feedback.sentCard": {
+    "description": "Explains what a card report sends. Keep Market as is.",
+    "kind": "sentence"
+  },
+  "feedback.sentApp": {
+    "description": "Explains what an app bug/idea report sends.",
+    "kind": "sentence"
+  },
+  "feedback.preview.version": {
+    "description": "Row label in the 'what is sent' list: the app version and platform.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "feedback.preview.language": {
+    "description": "Row label in the 'what is sent' list: interface language.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "feedback.preview.deck": {
+    "description": "Row label in the 'what is sent' list: the Market deck slug and version.",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "feedback.notSent": {
+    "description": "Says what a report never sends.",
+    "kind": "sentence"
+  },
+  "feedback.cancel": {
+    "description": "Button that closes the report dialog without sending.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "feedback.send": {
+    "description": "Button that sends the report.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "feedback.sent": {
+    "description": "Toast after a report was sent.",
+    "kind": "toast"
+  },
+  "feedback.sentRef": {
+    "description": "Toast description with the report's reference code.",
+    "kind": "toast",
+    "vars": {
+      "id": "Short reference code the server gave the report, e.g. fb_k3m9q2xw7a"
+    }
+  },
+  "feedback.settingsTitle": {
+    "description": "Settings → About block title for sending feedback.",
+    "kind": "heading",
+    "maxChars": 24
+  },
+  "feedback.settingsDescription": {
+    "description": "Settings → About block description for sending feedback. Keep Market as is.",
+    "kind": "sentence"
+  },
+  "feedback.reportBug": {
+    "description": "Settings button that opens the bug report dialog.",
+    "kind": "button",
+    "maxChars": 22
+  },
+  "feedback.suggestIdea": {
+    "description": "Settings button that opens the idea dialog.",
+    "kind": "button",
+    "maxChars": 22
   }
 }

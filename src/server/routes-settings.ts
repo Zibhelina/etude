@@ -7,6 +7,7 @@ import { chatProviderKeyEnv } from "../core/ai.ts";
 import { ALL_PROVIDER_KEY_ENVS, isLocalUrl, LOCAL_SERVER_PRESETS, modelsUrlForChatUrl, normalizeChatCompletionsUrl } from "../core/ai-providers.ts";
 import { chatGptNativeHost, readChatGptHostId } from "../core/chatgpt.ts";
 import { agentFor } from "../core/agent.ts";
+import type { FeedbackInput } from "../core/feedback.ts";
 import { isEventName, isStreamEventName, telemetryAllowed, telemetryFor, type DeckSource, type TrackEventInput } from "../core/telemetry.ts";
 import { viewCommandsAfter, viewDir, viewQueueStamp, writeViewState, type ViewPane, type ViewShell } from "../core/view-remote.ts";
 import { bundledPlugin, bundledPlugins, describePermission, pluginsFor, type PluginPackage } from "../core/plugins.ts";
@@ -168,6 +169,13 @@ export function settingsRoutes(app: Hono, etude: Etude) {
     const b = await body<{ kind?: unknown; message?: unknown; stack?: unknown }>(c);
     const kind = typeof b.kind === "string" ? b.kind : "window.error";
     return c.json({ queued: telemetryFor(etude).report({ kind, message: String(b.message ?? "").slice(0, 2000), stack: String(b.stack ?? "").slice(0, 16_000) }) });
+  });
+  // Reports the person writes to the Etude team (src/core/feedback.ts). `preview: true` answers with what would be sent.
+  app.post("/api/feedback", async (c) => {
+    const b = await body<FeedbackInput & { preview?: boolean }>(c);
+    const input: FeedbackInput = { kind: b.kind, message: String(b.message ?? ""), contact: typeof b.contact === "string" ? b.contact : undefined, cardId: typeof b.cardId === "number" ? b.cardId : undefined, side: b.side === "front" || b.side === "back" ? b.side : undefined, screen: typeof b.screen === "string" ? b.screen : undefined, locale: typeof b.locale === "string" ? b.locale : undefined };
+    if (b.preview) return c.json({ sent: etude.feedbackPreview(input) });
+    return c.json(await etude.sendFeedback(input));
   });
   app.post("/api/telemetry/event", async (c) => {
     const b = await body<{ name?: unknown }>(c);

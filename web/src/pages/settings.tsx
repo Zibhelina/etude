@@ -1,6 +1,6 @@
 import { currentLocale, fmtHour, t as tr, useI18n } from "@/lib/i18n";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { BookOpen, ChevronLeft, ChevronRight, Clock, Database, Globe, Info, Keyboard, Loader2, Mail, MessageSquareCheck, Palette, Puzzle, RotateCcw, Save, Search, Shield, UserRound, X } from "lucide-react";
+import { BookOpen, Bug, ChevronLeft, ChevronRight, Clock, Database, Globe, Info, Keyboard, Lightbulb, Loader2, Mail, MessageSquareCheck, Palette, Puzzle, RotateCcw, Save, Search, Shield, UserRound, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { MyAvatar } from "@/components/avatar";
@@ -28,6 +28,7 @@ import { isPhone, usePhone } from "@/lib/device";
 import { useLocation } from "@/lib/router";
 import { account, openMail, type AccountStatus } from "@/lib/account";
 import { CONTACT_EMAIL, contactMail } from "@/lib/contact";
+import { openFeedback } from "@/components/feedback-dialog";
 import { currentTheme, THEME_EVENT } from "@/lib/theme";
 import { themeLabel } from "@/lib/theme-label";
 import { Block, Group, NumberField, REVEAL_EVENT, SettingsPageContext, rich } from "@/components/settings-ui";
@@ -613,6 +614,23 @@ export function SettingsPage() {
                   </p>
                 )}
               </Block>
+              <Block
+                title={tr("feedback.settingsTitle")}
+                description={tr("feedback.settingsDescription")}
+                stackAside
+                aside={
+                  <div className="flex gap-2" data-feedback-buttons>
+                    <Button variant="outline" size="sm" className="phone:h-10 h-8 gap-1.5" onClick={() => openFeedback({ kind: "bug", screen: "settings" })}>
+                      <Bug className="size-4" />
+                      {tr("feedback.reportBug")}
+                    </Button>
+                    <Button variant="outline" size="sm" className="phone:h-10 h-8 gap-1.5" onClick={() => openFeedback({ kind: "idea", screen: "settings" })}>
+                      <Lightbulb className="size-4" />
+                      {tr("feedback.suggestIdea")}
+                    </Button>
+                  </div>
+                }
+              />
               <Block
                 title={tr("settings.page.first_run_setup_10135e")}
                 description={tr("settings.page.firstRunDescription")}

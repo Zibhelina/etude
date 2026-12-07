@@ -29,4 +29,5 @@ import "./agent.ts";
 import "./agents.ts";
 import "./mcp.ts";
 import "./db.ts";
+import "./feedback.ts";
 import "./misc.ts";

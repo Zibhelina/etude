@@ -37,6 +37,7 @@ import { MorePage } from "@/pages/more";
 import { usePhone } from "@/lib/phone";
 import { Onboarding, ONBOARDING_EVENT } from "@/components/onboarding";
 import { AiConsentAtLaunch } from "@/components/ai-consent";
+import { FeedbackHost } from "@/components/feedback-dialog";
 import { api } from "@/lib/api";
 import { safeDecodeURIComponent } from "@/lib/http";
 import { loadAvatar } from "@/lib/avatar";
@@ -461,6 +462,7 @@ export function App() {
         />
       )}
       {path !== "/embed" && <AvatarDialogHost />}
+      {path !== "/embed" && <FeedbackHost />}
       {/* The iPhone app: AI set up before it asked for an OK gets asked once, after setup and once the collection is ready. */}
       <AiConsentAtLaunch enabled={onboardingChecked && !onboarding && !sawOnboarding.current && path !== "/embed"} />
       {/* Ctrl/⌘K: find a deck. Browse and a deck's page keep the key for their own card search. */}

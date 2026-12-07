@@ -1,14 +1,14 @@
 ---
 title: Privacy Policy
 description: What the Etude app, the website and Etude's server collect, who processes it, how long it's kept and how to delete it.
-last-updated: 2026-12-02
+last-updated: 2026-12-07
 ---
 
 # Privacy Policy
 
 Etude is run by João Henrique Costa Araujo, a sole proprietor in British Columbia, Canada ("Etude", "we"). He is the person responsible for your personal information. Contact: hello@etude.study.
 
-The short version: the app works without an account. It sends us anonymous error reports when something breaks, unless you turn them off, and anonymous counts of which features you use only if you turn them on; neither carries your cards or anything that identifies you. If you use Sync with a Sync password, your collection is encrypted on your device and we can't read it; without one, it's still encrypted, but we keep the key, so we could. We keep the minimum needed to run accounts and payments, and we don't sell data, show ads or use outside analytics services. The website has no analytics at all.
+The short version: the app works without an account. It sends us anonymous error reports when something breaks and anonymous usage telemetry (screens visited, feature clicks and study session stats under a random local ID) unless you turn either off; neither carries your cards, private deck names or anything that identifies you. If you use Sync with a Sync password, your collection is encrypted on your device and we can't read it; without one, it's still encrypted, but we keep the key, so we could. We keep the minimum needed to run accounts and payments, and we don't sell data, show ads or use outside analytics services. The website has no analytics at all.
 
 ## 1. The app
 
@@ -24,17 +24,17 @@ The Etude app stores your collection (decks, cards, reviews, media, settings) on
 | you open the Sync plans, subscribe or restore purchases in the iPhone or iPad app | Apple's App Store | the App Store's own requests, plus a random token that links the purchase to your Etude account |
 | you open the Sync plans, subscribe or restore purchases in the Android app | Google Play | Google Play's own requests, plus a random identifier that links the purchase to your Etude account |
 | something breaks in the app, unless you turned off **Send error reports** | our server (sync.etude.study) | an anonymous error report (below) |
-| you turned on **Share usage stats** (off unless you do) | our server (sync.etude.study) | anonymous daily feature counts (below) |
+| you leave **Share usage stats** on (on unless you turn it off in setup or Settings) | our server (sync.etude.study) | anonymous usage events and daily feature counts (below) |
 | you use an account, Sync or the paid Market | our server (sync.etude.study) | see sections 3 to 5 |
 
 **AI providers.** AI features are off until you choose a provider. You can bring your own provider — OpenRouter, OpenAI (through an API key or your ChatGPT sign-in), or any compatible server, including one on your own computer — in which case content goes straight from your device to that provider under your own account and Etude never receives it. Alternatively, you can choose **Etude AI (hosted)** using your Etude account credits: in that case, the card, your answer, or your Ask Etude message passes through our server (sync.etude.study) to OpenRouter so we can meter credits and forward the response. Unlike Sync with a Sync password, hosted AI requests are decrypted in memory on our server during transit; we do not store your prompts, cards, or answers, and keep only the credit usage ledger (account id, timestamp, purpose, model id, and credits charged). OpenRouter passes each request on to the company that runs the model you picked. That provider's privacy policy applies.
 
-**Error reports and usage counts.** Both are anonymous and go to our own server (sync.etude.study, hosted by DigitalOcean in Toronto), even if your Sync uses a server of your own. They're never linked to your Etude account, and they carry no device or install id.
+**Error reports and usage telemetry.** Both are anonymous and go to our own server (sync.etude.study, hosted by DigitalOcean in Toronto), even if your Sync uses a server of your own. They're never linked to your Etude account or synced across devices.
 
-- *Error reports* (on unless you turn them off): the kind of error, its message and where in Etude's code it happened, how many times, the app version, and your platform and system version (for example "macOS", "iOS 26.1"). Before anything leaves your device, home-folder paths become `~`, and email addresses, web addresses' query strings, long numbers and anything in quotes are removed, so card and deck text, answers, emails and file names stay out. The server checks this again. We keep each kind of error 90 days after it last happened.
-- *Usage counts* (off unless you turn them on, in the last step of setup or in Settings): how many times a day features were used (cards reviewed, decks made, Market installs, Ask Etude opened, and the like, from a fixed list), with the app version and platform. Never what's in them, and no record of what one person did. The app sends "opened today" at most once a day, which is how we count how many copies were used that day. We keep the daily counts 13 months.
+- *Error reports* (on unless you turn them off): the kind of error, its message and where in Etude's code it happened, how many times, the app version, and your platform and system version (for example "macOS", "iOS 26.1"). Error reports carry no install or device id. Before anything leaves your device, home-folder paths become `~`, and email addresses, web addresses' query strings, long numbers and anything in quotes are removed, so card and deck text, answers, emails and file names stay out. The server checks this again. We keep each kind of error 90 days after it last happened.
+- *Usage stats* (on unless you turn them off, in setup or in Settings → Privacy): anonymous behavioral events from a fixed list — sessions, screens visited, button clicks and impressions, study progress and session drop-off, and sanitized in-deck actions from programmable card types — together with the app version, platform, system version, a random session id and a random local install id stored only on this device. For decks installed from the Market, the public Market slug is included; for private or imported decks, the deck name is replaced on your device with an irreversible salted hash so private deck names, cards, notes and answers never leave your device. You can reset the random install id and hash salt at any time in Settings → Privacy. Legacy daily feature counts are kept 13 months; structured usage events are kept 180 days.
 - Your IP address reaches the server with each batch, as with any request. It's used only to limit abuse, in memory, and is never stored or logged with them.
-- Turn either off in Settings → Privacy; what's waiting to be sent is deleted at once. Unsent reports are deleted after 7 days. The `etude` command and agents never send any, and `ETUDE_TELEMETRY=0` turns both off everywhere.
+- Turn either off in Settings → Privacy; what's waiting to be sent (and the random install id when usage stats are turned off) is deleted at once. Unsent reports are deleted after 7 days. The `etude` command and agents never send any, and `ETUDE_TELEMETRY=0` turns both off everywhere.
 
 **Card types.** Card types, including ones from the Market, run in a sandbox that can't reach the internet. They can only load files from Etude itself.
 
@@ -77,7 +77,7 @@ An account is optional. You need one only for Sync and the paid Market.
 
 | Provider | What it does | Where |
 |---|---|---|
-| DigitalOcean | hosts the server, database and encrypted storage, its backups, and the anonymous error reports and usage counts | Toronto, Canada |
+| DigitalOcean | hosts the server, database and encrypted storage, its backups, and the anonymous error reports and usage telemetry | Toronto, Canada |
 | OpenRouter | processes hosted Etude AI requests forwarded by our server (only if you choose Etude AI) | United States |
 | Resend | sends sign-in and account email (your address and the message) | United States |
 | Porkbun and Google | Porkbun forwards mail sent to hello@etude.study to a Gmail inbox, where it's read and stored | United States |
@@ -102,7 +102,7 @@ We don't sell or rent personal information, and we don't share it for advertisin
 
 You can ask us to access, correct, export or delete your personal information, or ask questions about how we handle it, by writing to hello@etude.study. We answer within 30 days. Once you're signed in you can also do most of it yourself: change your email or display name, see and revoke devices, download a copy of your account data, and delete your account. Your collection lives on your devices, and you can export any deck as a pack at any time.
 
-If you're in Canada, you can also complain to the Office of the Privacy Commissioner of Canada or, in British Columbia, the Office of the Information and Privacy Commissioner for BC. If you're in the EU or UK, the legal bases we rely on are performing our contract with you (accounts, Sync, purchases), legal obligation (tax records), legitimate interest (security logs and anonymous error reports) and consent (usage counts, which you turn on), and you can complain to your local data protection authority.
+If you're in Canada, you can also complain to the Office of the Privacy Commissioner of Canada or, in British Columbia, the Office of the Information and Privacy Commissioner for BC. If you're in the EU or UK, the legal bases we rely on are performing our contract with you (accounts, Sync, purchases), legal obligation (tax records), legitimate interest (security logs, anonymous error reports and first-party anonymous usage telemetry, which you can turn off at any time in setup or Settings → Privacy), and you can complain to your local data protection authority.
 
 ## 7. Security
 

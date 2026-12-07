@@ -6666,5 +6666,9 @@
   "agent.welcome.weekday.tue.1": "Schönen Dienstag ✨",
   "agent.welcome.weekday.tue.2": "Dienstagsschwung ⚡",
   "agent.welcome.weekday.wed.1": "Schönen Mittwoch ✨",
-  "agent.welcome.weekday.wed.2": "Halbzeit der Woche ✨"
+  "agent.welcome.weekday.wed.2": "Halbzeit der Woche ✨",
+  "settings.privacy.resetIdTitle": "Anonyme Installations-ID",
+  "settings.privacy.resetIdDescription": "Ersetzt die auf diesem Gerät gespeicherte Zufalls-ID und verwirft ausstehende Nutzungsereignisse. Sie wird nie mit deinem Etude-Konto verknüpft oder synchronisiert.",
+  "settings.privacy.resetIdAction": "ID zurücksetzen",
+  "settings.privacy.resetIdToast": "Anonyme ID zurückgesetzt"
 }

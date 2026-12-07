@@ -6,7 +6,7 @@ import { EtudeError, type Etude } from "../core/engine.ts";
 import { ScriptError } from "../core/sandbox.ts";
 import { AgentError } from "../core/agent.ts";
 import { UpdateError } from "../core/update.ts";
-import { telemetryFor, usageEventFor } from "../core/telemetry.ts";
+import { streamEventFor, telemetryFor, usageEventFor } from "../core/telemetry.ts";
 import { body, mimeEssence } from "./http.ts";
 import { ROOT, type AppOptions } from "./route-ctx.ts";
 import { syncRoutes } from "./sync.ts";
@@ -138,11 +138,25 @@ export function createApp(etude: Etude, opts: AppOptions = {}) {
     const t = telemetryFor(etude);
     if (c.res.status >= 300 || !t.active || !t.prefs().usageStats) return;
     const name = usageEventFor(c.req.method, c.req.path);
-    if (!name) return;
-    t.count(name);
-    if (c.req.path === "/api/study/submit") {
-      const j = await c.res.clone().json().catch(() => null);
-      if (j?.grade?.grader?.kind === "ai") t.count("ai.grade");
+    if (name) {
+      t.count(name);
+      if (c.req.path === "/api/study/submit") {
+        const j = await c.res.clone().json().catch(() => null);
+        if (j?.grade?.grader?.kind === "ai") t.count("ai.grade");
+      }
+    }
+    const streamEv = streamEventFor(c.req.method, c.req.path);
+    if (streamEv) {
+      let deckSource: "market" | undefined;
+      let deckId: string | undefined;
+      if (streamEv === "market.install") {
+        const j = await c.res.clone().json().catch(() => null);
+        if (typeof j?.id === "string") {
+          deckSource = "market";
+          deckId = j.id;
+        }
+      }
+      t.record({ event: streamEv, deckSource, deckId });
     }
   });
 

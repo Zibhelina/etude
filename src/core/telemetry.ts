@@ -1,19 +1,23 @@
-// Anonymous error reports and opt-in usage counts, sent to Etude's own server (sync.etude.study), never to the
-// Sync server the person set up. What is sent, and only that:
+// Anonymous error reports, legacy daily counters (v1) and structured usage events (v2), sent to Etude's own
+// server (sync.etude.study), never to a self-hosted Sync server. What is sent, and only that:
 //   errors: kind, a scrubbed message (≤300) and stack (≤4 KB), a fingerprint, a count, app version, platform, OS
-//   usage:  daily counts of the event names in EVENT_NAMES, app version, platform
-// No account, device or install id; no card, deck, answer or collection text; no emails or file names.
-// Settings → Privacy: "Send error reports" (on unless turned off), "Share usage stats" (off unless turned on).
+//   usage (v1): daily counts of EVENT_NAMES, app version, platform
+//   usage (v2): allowlisted behavioral events keyed by a local random install_id, session_id and seq; private
+//     deck names are replaced with a salted local hash before queueing; string props accept only short tokens
+//     without spaces or PII. Never linked to an Etude account or synced across devices.
+// Settings → Privacy: "Send error reports" (on by default), "Share usage stats" (on by default, opt-out in
+// onboarding or Settings, with an option to reset the anonymous install id).
 //
 // Only the app sends: `etude serve` started by the desktop app (ETUDE_APP=desktop) and the core in the browser and
 // phone apps call startTelemetry(). The `etude` command, agents and tests never do, and ETUDE_TELEMETRY=0 turns it
 // off everywhere. The queue lives in $ETUDE_HOME/telemetry-queue.json; anything older than 7 days is dropped.
-// etude-cloud has the same EVENT_NAMES and scrub() (src/lib/telemetry.ts) and scrubs again.
-import { randomBytes } from "node:crypto";
+// etude-cloud has the same allowlists and scrub() (src/lib/telemetry.ts) and validates/scrubs again.
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import os from "node:os";
 import type { Etude } from "./engine.ts";
+import { installedEntries } from "./market.ts";
 import { ETUDE_ROOT } from "./update.ts";
 
 export const TELEMETRY_SERVER = "https://sync.etude.study";
@@ -44,6 +48,45 @@ export const EVENT_NAMES = [
 export type EventName = (typeof EVENT_NAMES)[number];
 export const isEventName = (s: unknown): s is EventName => typeof s === "string" && (EVENT_NAMES as readonly string[]).includes(s);
 
+/** Structured behavioral events (v2), kept in lockstep with etude-cloud/src/lib/telemetry.ts. */
+export const STREAM_EVENT_NAMES = [
+  "session.start",
+  "session.end",
+  "onboarding.step",
+  "onboarding.finish",
+  "onboarding.skip",
+  "screen.view",
+  "ui.click",
+  "ui.impression",
+  "deck.open",
+  "deck.action",
+  "study.start",
+  "study.complete",
+  "study.abandon",
+  "card.shown",
+  "card.answered",
+  "deck.event",
+  "ask.open",
+  "ask.message",
+  "market.open",
+  "market.view",
+  "market.install",
+  "sync.setup",
+  "ai.setup",
+  "import.anki",
+  "import.pack",
+  "note.create",
+] as const;
+export type StreamEventName = (typeof STREAM_EVENT_NAMES)[number];
+const STREAM_EVENT_SET = new Set<string>(STREAM_EVENT_NAMES);
+export const isStreamEventName = (s: unknown): s is StreamEventName => typeof s === "string" && STREAM_EVENT_SET.has(s);
+
+export const DECK_SOURCES = ["", "market", "custom", "anki"] as const;
+export type DeckSource = (typeof DECK_SOURCES)[number];
+const DECK_SOURCE_SET = new Set<string>(DECK_SOURCES);
+
+export type PropValue = string | number | boolean;
+
 /** The usage counter an app route stands for (POST /api/decks → deck.create), or null. AI grades are counted from the answer. */
 export function usageEventFor(method: string, path: string): EventName | null {
   const m = method.toUpperCase();
@@ -65,20 +108,46 @@ export function usageEventFor(method: string, path: string): EventName | null {
   return null;
 }
 
+/** High-level v2 stream event triggered directly by an app API write, or null. */
+export function streamEventFor(method: string, path: string): StreamEventName | null {
+  const m = method.toUpperCase();
+  if (m === "POST") {
+    if (path === "/api/anki/import") return "import.anki";
+    if (path === "/api/import") return "import.pack";
+    if (path === "/api/market/install") return "market.install";
+    if (path === "/api/sync/setup") return "sync.setup";
+    if (path === "/api/notes") return "note.create";
+    if (/^\/api\/agent\/conversations\/[^/]+\/messages$/.test(path)) return "ask.message";
+  }
+  return null;
+}
+
 export type Platform = "mac" | "win" | "linux" | "ios" | "android" | "web";
 
 export interface Privacy {
   /** Send anonymous error reports (on unless turned off). */
   errorReports: boolean;
-  /** Share anonymous usage counts (off unless turned on). */
+  /** Share anonymous usage telemetry (on unless turned off). */
   usageStats: boolean;
 }
-export const DEFAULT_PRIVACY: Privacy = { errorReports: true, usageStats: false };
+export const DEFAULT_PRIVACY: Privacy = { errorReports: true, usageStats: true };
 
 const KEEP_MS = 7 * 86400_000;
 const MAX_ERRORS = 50;
+const MAX_EVENTS = 2_000;
+const BATCH_IMMEDIATE = 50;
 const FLUSH_EVERY_MS = 5 * 60_000;
+const FLUSH_EVENTS_MS = 60_000;
 const FIRST_FLUSH_MS = 15_000;
+const SESSION_IDLE_MS = 30 * 60_000;
+
+const SCREEN_RE = /^[a-z0-9][a-z0-9_.:/-]{0,47}$/;
+const TARGET_RE = /^[a-z0-9][a-z0-9_.:/-]{0,63}$/;
+const DECK_ID_RE = /^[a-z0-9][a-z0-9_.:-]{0,63}$/;
+const PROP_KEY_RE = /^[a-z][a-z0-9_]{0,31}$/;
+const PROP_TOKEN_RE = /^[a-zA-Z0-9_.:/-]{1,64}$/;
+const MAX_PROP_KEYS = 12;
+const MAX_PROPS_BYTES = 512;
 
 /**
  * Removes what could point to a person: the inside of quoted strings (errors often quote the card or deck text that
@@ -101,6 +170,35 @@ export function scrub(text: string): string {
 }
 
 const cut = (s: string, max: number) => (s.length <= max ? s : s.slice(0, max).replace(/[\uD800-\uDBFF]$/, ""));
+
+/** Keeps only safe token/number/boolean properties (never free text, emails, URLs or user content). */
+export function sanitizeProps(raw: unknown): Record<string, PropValue> {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const out: Record<string, PropValue> = {};
+  let count = 0;
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (count >= MAX_PROP_KEYS) break;
+    if (!PROP_KEY_RE.test(k) || v === undefined || v === null) continue;
+    let val: PropValue | undefined;
+    if (typeof v === "boolean") val = v;
+    else if (typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= 1e12) val = Number.isInteger(v) ? v : Math.round(v * 10_000) / 10_000;
+    else if (typeof v === "string" && PROP_TOKEN_RE.test(v) && !v.includes("://") && !/^\d{6,}$/.test(v)) val = v;
+    if (val === undefined) continue;
+    out[k] = val;
+    if (Buffer.byteLength(JSON.stringify(out), "utf8") > MAX_PROPS_BYTES) {
+      delete out[k];
+      break;
+    }
+    count++;
+  }
+  return out;
+}
+
+const cleanToken = (v: unknown, re: RegExp): string => {
+  if (typeof v !== "string") return "";
+  const s = v.trim().toLowerCase();
+  return re.test(s) ? s : "";
+};
 
 /** FNV-1a, two 32-bit halves: 16 hex digits. Same error, same fingerprint, on every platform. */
 function fnv(s: string): string {
@@ -130,6 +228,18 @@ export interface ReportInput {
   stack?: string;
 }
 
+export interface TrackEventInput {
+  event: string;
+  screen?: string;
+  target?: string;
+  /** Local deck name: resolved to a Market slug or a salted local hash before queueing (never stored raw). */
+  deckName?: string;
+  deckSource?: DeckSource;
+  deckId?: string;
+  props?: Record<string, unknown>;
+  ts?: number;
+}
+
 interface QueuedError {
   kind: string;
   message: string;
@@ -141,12 +251,32 @@ interface QueuedError {
   os: string;
   at: number;
 }
+interface QueuedEvent {
+  session_id: string;
+  seq: number;
+  ts: number;
+  event: StreamEventName;
+  screen?: string;
+  target?: string;
+  deck_source?: DeckSource;
+  deck_id?: string;
+  props?: Record<string, PropValue>;
+  version: string;
+  platform: Platform;
+  os: string;
+}
 interface Queue {
   errors: QueuedError[];
-  /** `day|name|version|platform` → count */
+  /** `day|name|version|platform` → count (legacy v1) */
   counters: Record<string, number>;
   /** UTC day app.open was last counted, so it counts once per install per day. */
   openDay?: string;
+  /** Random per-install UUID (v2), never linked to an account or synced. */
+  installId?: string;
+  /** Random local salt for hashing private deck names so they never leave the device. */
+  deckSalt?: string;
+  /** Structured behavioral events (v2). */
+  events: QueuedEvent[];
 }
 
 type FetchLike = (url: string, init: { method: string; headers: Record<string, string>; body: string; signal?: AbortSignal }) => Promise<{ status: number }>;
@@ -196,6 +326,10 @@ export class Telemetry {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private sending: Promise<unknown> | null = null;
   private closeHooked = false;
+  private sessionId: string | null = null;
+  private sessionSeq = 0;
+  private sessionStartedAt = 0;
+  private lastActivityAt = 0;
   constructor(e: Etude) {
     this.e = e;
   }
@@ -231,11 +365,18 @@ export class Telemetry {
   }
   private load(): Queue {
     if (this.q) return this.q;
-    let q: Queue = { errors: [], counters: {} };
+    let q: Queue = { errors: [], counters: {}, events: [] };
     try {
       if (existsSync(this.file)) {
         const j = JSON.parse(String(readFileSync(this.file, "utf8")));
-        q = { errors: Array.isArray(j.errors) ? j.errors : [], counters: j.counters && typeof j.counters === "object" ? j.counters : {}, openDay: typeof j.openDay === "string" ? j.openDay : undefined };
+        q = {
+          errors: Array.isArray(j.errors) ? j.errors : [],
+          counters: j.counters && typeof j.counters === "object" ? j.counters : {},
+          openDay: typeof j.openDay === "string" ? j.openDay : undefined,
+          installId: typeof j.installId === "string" ? j.installId : undefined,
+          deckSalt: typeof j.deckSalt === "string" ? j.deckSalt : undefined,
+          events: Array.isArray(j.events) ? j.events : [],
+        };
       }
     } catch {}
     return (this.q = q);
@@ -255,6 +396,67 @@ export class Telemetry {
         } catch {}
       }
     }
+  }
+
+  private ensureIdentity(q: Queue): { installId: string; deckSalt: string } {
+    let changed = false;
+    if (!q.installId) {
+      q.installId = randomUUID().toLowerCase();
+      changed = true;
+    }
+    if (!q.deckSalt) {
+      q.deckSalt = randomBytes(32).toString("hex");
+      changed = true;
+    }
+    if (changed) this.save();
+    return { installId: q.installId, deckSalt: q.deckSalt };
+  }
+
+  private ensureSession(now: number, forceNew = false): { sessionId: string; seq: number } {
+    if (forceNew || !this.sessionId || (this.lastActivityAt && now - this.lastActivityAt > SESSION_IDLE_MS)) {
+      this.sessionId = randomUUID().toLowerCase();
+      this.sessionSeq = 0;
+      this.sessionStartedAt = now;
+    }
+    this.lastActivityAt = now;
+    const seq = this.sessionSeq++;
+    return { sessionId: this.sessionId, seq };
+  }
+
+  /** Resolves a local deck name to either a public Market slug or an irreversible per-install salted hash. */
+  resolveDeck(deckName: string, hint?: DeckSource): { deckSource: DeckSource; deckId: string } {
+    const trimmed = deckName.trim();
+    if (!trimmed) return { deckSource: "", deckId: "" };
+    try {
+      const installed = installedEntries(this.e);
+      for (const [slug, rec] of Object.entries(installed)) {
+        if (rec.kind !== "deck" && rec.kind !== "course") continue;
+        const tops = rec.ids ?? [];
+        const matched = tops.some((top) => trimmed === top || trimmed.startsWith(top + "::"));
+        if (matched) {
+          const cleanSlug = cleanToken(slug, DECK_ID_RE);
+          if (cleanSlug) return { deckSource: "market", deckId: cleanSlug };
+        }
+      }
+    } catch {}
+    const { deckSalt } = this.ensureIdentity(this.load());
+    const topDeck = trimmed.split("::")[0];
+    const hash = createHash("sha256").update(`${deckSalt}\0${topDeck}`).digest("hex").slice(0, 16);
+    return { deckSource: hint === "anki" ? "anki" : "custom", deckId: `h_${hash}` };
+  }
+
+  /** Rotates the anonymous install id and local deck hash salt, dropping queued usage events. */
+  resetId(): { installId: string } {
+    const q = this.load();
+    q.installId = randomUUID().toLowerCase();
+    q.deckSalt = randomBytes(32).toString("hex");
+    q.events = [];
+    this.sessionId = null;
+    this.sessionSeq = 0;
+    this.sessionStartedAt = 0;
+    this.lastActivityAt = 0;
+    this.save();
+    return { installId: q.installId };
   }
 
   /** Queues an error report (scrubbed here, before it is stored or sent). False when reports are off. */
@@ -277,7 +479,7 @@ export class Telemetry {
     return true;
   }
 
-  /** Adds to today's counter for an allowlisted event. False when usage stats are off or the name isn't allowed. */
+  /** Adds to today's counter for an allowlisted v1 event. False when usage stats are off or the name isn't allowed. */
   count(name: string, n = 1): boolean {
     if (!this.active || !this.prefs().usageStats || !isEventName(name)) return false;
     const q = this.load();
@@ -294,6 +496,69 @@ export class Telemetry {
     return true;
   }
 
+  /** Queues a structured behavioral event (v2). Private deck names are hashed locally before storage. */
+  record(input: TrackEventInput): boolean {
+    if (!this.active || !this.prefs().usageStats || !isStreamEventName(input.event)) return false;
+    const now = typeof input.ts === "number" && Number.isInteger(input.ts) && Math.abs(input.ts - this.now()) <= 86400_000 ? input.ts : this.now();
+    const q = this.load();
+    this.ensureIdentity(q);
+    const forceNew = input.event === "session.start" && (!this.sessionId || this.sessionSeq > 0);
+    const { sessionId, seq } = this.ensureSession(now, forceNew);
+
+    const screen = cleanToken(input.screen, SCREEN_RE);
+    const target = cleanToken(input.target, TARGET_RE);
+    let deckSource: DeckSource = "";
+    let deckId = "";
+    if (typeof input.deckName === "string" && input.deckName.trim()) {
+      const resolved = this.resolveDeck(input.deckName, input.deckSource);
+      deckSource = resolved.deckSource;
+      deckId = resolved.deckId;
+    } else if (input.deckId) {
+      const ds = input.deckSource && DECK_SOURCE_SET.has(input.deckSource) ? input.deckSource : "";
+      const di = cleanToken(input.deckId, DECK_ID_RE);
+      if (ds && di) {
+        deckSource = ds;
+        deckId = di;
+      }
+    }
+    const props = sanitizeProps(input.props);
+    if (input.event === "session.end" && props.duration_ms === undefined && this.sessionStartedAt > 0) {
+      props.duration_ms = Math.max(0, now - this.sessionStartedAt);
+    }
+
+    const item: QueuedEvent = {
+      session_id: sessionId,
+      seq,
+      ts: now,
+      event: input.event,
+      ...(screen ? { screen } : {}),
+      ...(target ? { target } : {}),
+      ...(deckSource ? { deck_source: deckSource } : {}),
+      ...(deckId ? { deck_id: deckId } : {}),
+      ...(Object.keys(props).length ? { props } : {}),
+      version: version(),
+      platform: this.host!.platform,
+      os: this.host!.os,
+    };
+    q.events.push(item);
+    if (q.events.length > MAX_EVENTS) q.events.splice(0, q.events.length - MAX_EVENTS);
+    if (input.event === "session.end") {
+      this.sessionId = null;
+      this.sessionSeq = 0;
+      this.sessionStartedAt = 0;
+    }
+    this.save();
+    if (q.events.length >= BATCH_IMMEDIATE) void this.flush().catch(() => {});
+    else this.kick();
+    return true;
+  }
+
+  /** Ends the active session (if any), recording session.end with elapsed duration. */
+  endSession(reason = "close", screen = "", extraProps?: Record<string, unknown>): boolean {
+    if (!this.sessionId) return false;
+    return this.record({ event: "session.end", screen, props: { ...extraProps, reason } });
+  }
+
   /** After the Privacy toggles change: drops what is queued for anything now off, at once. */
   applyPrefs() {
     const p = this.safePrefs();
@@ -301,14 +566,23 @@ export class Telemetry {
     const q = this.load();
     let changed = false;
     if (!p.errorReports && q.errors.length) (q.errors = []), (changed = true);
-    if (!p.usageStats && Object.keys(q.counters).length) (q.counters = {}), (changed = true);
+    if (!p.usageStats && (Object.keys(q.counters).length || q.events.length || q.installId || q.deckSalt)) {
+      q.counters = {};
+      q.events = [];
+      delete q.installId;
+      delete q.deckSalt;
+      this.sessionId = null;
+      this.sessionSeq = 0;
+      this.sessionStartedAt = 0;
+      changed = true;
+    }
     if (changed) this.save();
   }
 
   /** What is waiting to be sent (Settings can show it; tests read it). */
-  pending(): { errors: number; counters: number } {
+  pending(): { errors: number; counters: number; events: number } {
     const q = this.load();
-    return { errors: q.errors.length, counters: Object.keys(q.counters).length };
+    return { errors: q.errors.length, counters: Object.keys(q.counters).length, events: q.events.length };
   }
 
   /** Sends soon (15 s) if nothing is scheduled yet. */
@@ -322,7 +596,7 @@ export class Telemetry {
       void this.flush()
         .catch(() => {})
         .finally(() => {
-          if (this.host) this.schedule(FLUSH_EVERY_MS);
+          if (this.host) this.schedule(this.load().events.length ? FLUSH_EVENTS_MS : FLUSH_EVERY_MS);
         });
     }, ms);
     (this.timer as { unref?: () => void }).unref?.();
@@ -335,7 +609,7 @@ export class Telemetry {
   }
 
   /** Sends what is queued. Kept on network errors, 429 and 5xx; dropped once sent or refused (4xx). */
-  async flush(): Promise<{ sentErrors: number; sentCounters: number }> {
+  async flush(): Promise<{ sentErrors: number; sentCounters: number; sentEvents: number }> {
     if (this.sending) await this.sending.catch(() => {});
     const run = this.flushNow();
     this.sending = run;
@@ -346,8 +620,8 @@ export class Telemetry {
     }
   }
 
-  private async flushNow(): Promise<{ sentErrors: number; sentCounters: number }> {
-    const out = { sentErrors: 0, sentCounters: 0 };
+  private async flushNow(): Promise<{ sentErrors: number; sentCounters: number; sentEvents: number }> {
+    const out = { sentErrors: 0, sentCounters: 0, sentEvents: 0 };
     const p = this.safePrefs();
     if (!p) return out;
     const q = this.load();
@@ -356,6 +630,7 @@ export class Telemetry {
     const oldestDay = new Date(now - KEEP_MS).toISOString().slice(0, 10);
     const before = JSON.stringify(q);
     q.errors = q.errors.filter((x) => now - x.at < KEEP_MS);
+    q.events = q.events.filter((x) => now - x.ts < KEEP_MS);
     for (const k of Object.keys(q.counters)) if (k.slice(0, 10) < oldestDay) delete q.counters[k];
     this.applyPrefs();
     if (JSON.stringify(q) !== before) this.save();
@@ -418,6 +693,44 @@ export class Telemetry {
         }
       }
     }
+    if (!this.active) return out;
+    const afterStreamPrefs = this.safePrefs();
+    if (afterStreamPrefs?.usageStats && q.events.length && q.installId) {
+      const installId = q.installId;
+      const groups = new Map<string, QueuedEvent[]>();
+      for (const ev of q.events) {
+        const k = `${ev.version}|${ev.platform}|${ev.os}`;
+        (groups.get(k) ?? groups.set(k, []).get(k)!).push(ev);
+      }
+      for (const list of groups.values()) {
+        for (let i = 0; i < list.length; i += 200) {
+          if (!this.active) return out;
+          const chunk = list.slice(i, i + 200);
+          const r = await post("/v1/telemetry/batch", {
+            version: chunk[0].version,
+            platform: chunk[0].platform,
+            os: chunk[0].os,
+            install_id: installId,
+            events: chunk.map(({ session_id, seq, ts, event, screen, target, deck_source, deck_id, props }) => ({
+              session_id,
+              seq,
+              ts,
+              event,
+              ...(screen ? { screen } : {}),
+              ...(target ? { target } : {}),
+              ...(deck_source ? { deck_source } : {}),
+              ...(deck_id ? { deck_id } : {}),
+              ...(props ? { props } : {}),
+            })),
+          });
+          if (r === "retry") break;
+          const sent = new Set(chunk);
+          this.load().events = this.load().events.filter((x) => !sent.has(x));
+          out.sentEvents += chunk.length;
+          this.save();
+        }
+      }
+    }
     return out;
   }
 }
@@ -436,7 +749,7 @@ export function startTelemetry(e: Etude, host: Partial<TelemetryHost> = {}): Tel
   t.hookClose();
   if (t.active) {
     const p = t.pending();
-    if (p.errors || p.counters) t.kick();
+    if (p.errors || p.counters || p.events) t.kick();
   }
   return t;
 }

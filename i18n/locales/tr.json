@@ -6666,5 +6666,9 @@
   "agent.welcome.weekday.tue.1": "Mutlu salılar ✨",
   "agent.welcome.weekday.tue.2": "Salı ivmesi ⚡",
   "agent.welcome.weekday.wed.1": "Mutlu çarşambalar ✨",
-  "agent.welcome.weekday.wed.2": "Haftanın yarısına geldik ✨"
+  "agent.welcome.weekday.wed.2": "Haftanın yarısına geldik ✨",
+  "settings.privacy.resetIdTitle": "Anonim kurulum kimliği",
+  "settings.privacy.resetIdDescription": "Bu cihazda saklanan rastgele kimliği değiştirir ve kuyruktaki kullanım olaylarını siler. Asla Etude hesabınızla ilişkilendirilmez veya senkronize edilmez.",
+  "settings.privacy.resetIdAction": "Kimliği sıfırla",
+  "settings.privacy.resetIdToast": "Anonim kimlik sıfırlandı"
 }

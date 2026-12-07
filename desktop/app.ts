@@ -70,7 +70,25 @@ else {
     w.focus();
   });
   app.on("window-all-closed", () => app.quit());
-  app.on("before-quit", stopEngine);
+  let quitting = false;
+  app.on("before-quit", (e) => {
+    if (quitting || !engine?.owned) return stopEngine();
+    quitting = true;
+    e.preventDefault();
+    const headers: Record<string, string> = { "content-type": "application/json" };
+    if (engine.token) headers.authorization = `Bearer ${engine.token}`;
+    fetch(`${engine.origin}/api/telemetry/session/end`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ reason: "close", flush: true }),
+      signal: AbortSignal.timeout(600),
+    })
+      .catch(() => {})
+      .finally(() => {
+        stopEngine();
+        app.quit();
+      });
+  });
   app.setAboutPanelOptions({ applicationName: "Etude", applicationVersion: VERSION, website: "https://etude.study" });
   app.whenReady().then(async () => {
     log(`Etude ${VERSION} starting (Electron ${process.versions.electron}, ${process.platform})`);

@@ -52,6 +52,7 @@ import { isScreenPath } from "@/lib/screen-tabs";
 import { isChatTab } from "@/lib/agent-dock";
 import { ScreenDataKey } from "@/components/screen-view";
 import { useI18n } from "@/lib/i18n";
+import { screenFromPath, trackScreen } from "@/lib/telemetry";
 
 /** First-run setup: shown when the collection has no decks and setup wasn't finished or skipped, or on request. */
 function useOnboarding(skip: boolean) {
@@ -231,6 +232,9 @@ export function App() {
   useEffect(() => {
     if (phone && path === "/notes") navigate("/", { replace: true });
   }, [phone, path]);
+  useEffect(() => {
+    trackScreen(screenFromPath(path));
+  }, [path]);
   const studying = path === "/study" || path === "/watch";
   // Desktops: every screen (Library, Browse, a study session…) is a tab among the Notebook's panes. Phones keep
   // their screens one at a time, and a study session fills the phone.

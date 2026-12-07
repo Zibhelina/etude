@@ -25,6 +25,7 @@ import { usePhone } from "@/lib/phone";
 import { DeckList } from "@/components/phone-decks";
 import { Mark, PhoneTitle } from "@/components/phone-shell";
 import { useDeckActions } from "@/components/deck-actions";
+import { trackEvent } from "@/lib/telemetry";
 
 const enc = encodeURIComponent;
 
@@ -81,6 +82,7 @@ export function DeckPage({ name }: { name: string }) {
     }
   };
   useEffect(() => {
+    trackEvent("deck.open", { screen: "deck", deckName: name });
     reload();
     // Only tags used inside this deck are useful for custom study.
     loadTags();

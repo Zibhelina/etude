@@ -7362,5 +7362,9 @@
   "agent.welcome.weekday.tue.1": "Гарного вівторка ✨",
   "agent.welcome.weekday.tue.2": "Ритм вівторка ⚡",
   "agent.welcome.weekday.wed.1": "Гарної середи ✨",
-  "agent.welcome.weekday.wed.2": "Середина тижня ✨"
+  "agent.welcome.weekday.wed.2": "Середина тижня ✨",
+  "settings.privacy.resetIdTitle": "Анонімний ID інсталяції",
+  "settings.privacy.resetIdDescription": "Замінює випадковий ID на цьому пристрої та видаляє події використання з черги. Він ніколи не пов’язується з обліковим записом Etude і не синхронізується.",
+  "settings.privacy.resetIdAction": "Скинути ID",
+  "settings.privacy.resetIdToast": "Анонімний ID скинуто"
 }

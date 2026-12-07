@@ -17,7 +17,7 @@ import { KEYBOARD_LIFT_EVENT } from "@/lib/device";
 import { useFunMode } from "@/lib/fun";
 import { ActionSheet, Tally } from "@/components/phone-shell";
 import { SketchBar, SketchLayer, sketchTransform, useSketch } from "@/components/sketch-pad";
-import { track } from "@/lib/telemetry";
+import { track, trackEvent } from "@/lib/telemetry";
 import { emitPluginReview } from "@/lib/plugins";
 import { currentView, useScreenLines } from "@/lib/screen";
 import {
@@ -100,6 +100,58 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
   const shownAt = useRef(Date.now());
   const lastCard = useRef<number | undefined>(undefined);
   const busy = useRef(false);
+  const studyRef = useRef({
+    started: false,
+    completed: false,
+    startedAt: 0,
+    deckName: scope.deck ?? "",
+    cardsShown: 0,
+    cardsDone: 0,
+    cardsRemaining: 0,
+    lastRating: 0,
+    lastCardMs: 0,
+    againCount: 0,
+  });
+  const cardStateName = (s: number) => (s === 0 ? "new" : s === 1 ? "learning" : s === 2 ? "review" : "relearning");
+  const recordShown = (c: StudyCard, cnt: Counts | null) => {
+    const st = studyRef.current;
+    const rem = cnt ? cnt.new + cnt.learning + cnt.review : 0;
+    st.deckName = c.deck || st.deckName;
+    st.cardsRemaining = rem;
+    if (!st.started) {
+      st.started = true;
+      st.startedAt = Date.now();
+      trackEvent("study.start", {
+        screen: "study",
+        deckName: st.deckName,
+        props: { queue_size: rem, mode: scope.placement ? "placement" : scope.ahead ? "ahead" : "review" },
+      });
+    }
+    const idx = st.cardsShown++;
+    trackEvent("card.shown", {
+      screen: "study",
+      deckName: st.deckName,
+      props: { card_index: idx, card_state: cardStateName(c.state) },
+    });
+  };
+  useEffect(() => {
+    return () => {
+      const st = studyRef.current;
+      if (st.started && !st.completed && st.cardsShown > 0) {
+        trackEvent("study.abandon", {
+          screen: "study",
+          deckName: st.deckName,
+          props: {
+            card_index: Math.max(0, st.cardsShown - 1),
+            cards_done: st.cardsDone,
+            cards_remaining: st.cardsRemaining,
+            ...(st.lastRating ? { last_rating: st.lastRating } : {}),
+            last_card_ms: Math.max(0, Date.now() - shownAt.current),
+          },
+        });
+      }
+    };
+  }, []);
   const sk = useSketch(card ? `${card.cardId}:${card.seed}` : null);
   const currentKeyRef = useRef<string | null>(null);
 
@@ -171,6 +223,23 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
       setPractice(false);
       setPhase(r.card ? "answer" : "done");
       shownAt.current = Date.now();
+      if (r.card) {
+        recordShown(r.card, r.counts);
+      } else {
+        const st = studyRef.current;
+        if (st.started && !st.completed && st.cardsDone > 0) {
+          st.completed = true;
+          trackEvent("study.complete", {
+            screen: "study",
+            deckName: st.deckName,
+            props: {
+              cards_done: st.cardsDone,
+              duration_ms: Math.max(0, Date.now() - st.startedAt),
+              again_count: st.againCount,
+            },
+          });
+        }
+      }
       scrollPage(0);
     } catch (e) {
       toast.error((e as Error).message);
@@ -189,6 +258,7 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
         setCounts(cnt);
         setPhase("answer");
         shownAt.current = Date.now();
+        recordShown(c, cnt);
       })
       .catch((e) => toast.error((e as Error).message));
   }, [load, startCard]);
@@ -341,6 +411,23 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
     const el = currentKey ? cardEls.current.get(currentKey) : null;
     const motion = !!el && !!currentKey && !reducedMotion() && !bare;
     const dur = Date.now() - shownAt.current;
+    const st = studyRef.current;
+    st.cardsDone++;
+    st.lastRating = rating;
+    st.lastCardMs = dur;
+    if (rating === 1) st.againCount++;
+    trackEvent("card.answered", {
+      screen: "study",
+      deckName: card.deck,
+      props: {
+        card_index: Math.max(0, st.cardsShown - 1),
+        rating,
+        answer_ms: dur,
+        used_hint: !!retry,
+        used_ai_grade: result?.grade?.grader?.kind === "ai",
+        used_ai_feedback: !!feedback?.text,
+      },
+    });
     const rated = api.rate(card.cardId, rating, { attemptId: attemptId ?? undefined, durationMs: dur, practice });
     rated.then(() => emitPluginReview({ cardId: card.cardId, rating, deck: card.deck, durationMs: dur }), () => {}); // handled below; this keeps a fast failure from being reported as unhandled during the beat
     if (motion) await sleep(RATE_BEAT_MS);
@@ -781,6 +868,7 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
           ref={live ? backFrame : undefined}
           src={src(c)}
           frameKey={`${key}:back`}
+          deckName={c.deck}
           view={c.view}
           autoFocus={false}
           onKey={live ? onKey : undefined}
@@ -793,6 +881,7 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
         ref={live ? frame : undefined}
         src={src(c)}
         frameKey={key}
+        deckName={c.deck}
         view={c.view}
         progress={c.progress}
         onRecord={live ? async (answer, durationMs) => {

@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { Etude } from "../src/core/engine.ts";
 import { createApp } from "../src/server/app.ts";
 import { run } from "../src/cli/run.ts";
-import { EVENT_NAMES, fingerprint, osFromUserAgent, scrub, startTelemetry, telemetryAllowed, telemetryFor, usageEventFor } from "../src/core/telemetry.ts";
+import { EVENT_NAMES, STREAM_EVENT_NAMES, fingerprint, osFromUserAgent, sanitizeProps, scrub, startTelemetry, telemetryAllowed, telemetryFor, usageEventFor } from "../src/core/telemetry.ts";
 
 const home = () => mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), "etude-telemetry-"));
 const open = (dir: string) => Etude.open(join(dir, "etude.db"), { home: dir });
@@ -89,21 +89,24 @@ test("telemetry: the etude command and agents never start it", async () => {
   });
 });
 
-test("telemetry: error reports on by default, usage counts off by default, both sent anonymously in batches", async () => {
+test("telemetry: error reports and usage stats on by default, both sent anonymously in batches", async () => {
   await withEnv("1", async () => {
     const dir = home();
     const e = await open(dir);
-    assert.deepEqual(e.settings().privacy, { errorReports: true, usageStats: false });
+    assert.deepEqual(e.settings().privacy, { errorReports: true, usageStats: true });
+    // Turning usageStats off stops counters/events while keeping error reports active.
+    e.updateSettings({ privacy: { errorReports: true, usageStats: false } });
     const srv = fakeServer();
     let clock = Date.parse("2026-11-04T08:00:00Z");
     const t = startTelemetry(e, { platform: "mac", os: "Darwin 25.1", fetch: srv.fetch, now: () => clock, server: "https://telemetry.test" });
     assert.equal(t.report({ kind: "window.error", message: 'TypeError: card "Hola" broke', stack: "at f (/Users/alex/x.js:1:2)" }), true);
     t.report({ kind: "window.error", message: 'TypeError: card "Hola" broke', stack: "at f (/Users/alex/x.js:1:2)" });
     assert.equal(t.count("card.reviewed"), false); // usage off
+    assert.equal(t.record({ event: "screen.view", screen: "decks" }), false); // usage off
     const queued = readFileSync(join(dir, "telemetry-queue.json"), "utf8");
     assert.ok(!queued.includes("Hola") && !queued.includes("alex"), queued);
     let r = await t.flush();
-    assert.deepEqual(r, { sentErrors: 1, sentCounters: 0 });
+    assert.deepEqual(r, { sentErrors: 1, sentCounters: 0, sentEvents: 0 });
     assert.equal(srv.got.length, 1);
     assert.equal(srv.got[0].url, "https://telemetry.test/v1/telemetry/errors");
     const body = srv.got[0].body;
@@ -113,7 +116,7 @@ test("telemetry: error reports on by default, usage counts off by default, both 
     assert.equal(body.errors[0].stack, "at f (~/x.js:1:2)");
     assert.equal(body.errors[0].count, 2);
     assert.deepEqual(Object.keys(body.errors[0]).sort(), ["count", "fingerprint", "kind", "message", "stack"]);
-    assert.deepEqual(t.pending(), { errors: 0, counters: 0 });
+    assert.deepEqual(t.pending(), { errors: 0, counters: 0, events: 0 });
 
     // Usage turned on: daily counters, app.open once a day, unknown names refused.
     e.updateSettings({ privacy: { errorReports: true, usageStats: true } });
@@ -152,12 +155,12 @@ test("telemetry: kept on network errors, 429 and 5xx; dropped on a refusal; drop
     t.report({ kind: "core.error", message: "boom" });
     t.count("deck.create");
     for (status of [0, 429, 503]) {
-      assert.deepEqual(await t.flush(), { sentErrors: 0, sentCounters: 0 });
-      assert.deepEqual(t.pending(), { errors: 1, counters: 1 });
+      assert.deepEqual(await t.flush(), { sentErrors: 0, sentCounters: 0, sentEvents: 0 });
+      assert.deepEqual(t.pending(), { errors: 1, counters: 1, events: 0 });
     }
     status = 422;
     await t.flush();
-    assert.deepEqual(t.pending(), { errors: 0, counters: 0 });
+    assert.deepEqual(t.pending(), { errors: 0, counters: 0, events: 0 });
     // A week offline: dropped unsent.
     status = 0;
     t.report({ kind: "core.error", message: "later" });
@@ -165,9 +168,9 @@ test("telemetry: kept on network errors, 429 and 5xx; dropped on a refusal; drop
     clock += 8 * 86400_000;
     status = 200;
     const before = srv.got.length;
-    assert.deepEqual(await t.flush(), { sentErrors: 0, sentCounters: 0 });
+    assert.deepEqual(await t.flush(), { sentErrors: 0, sentCounters: 0, sentEvents: 0 });
     assert.equal(srv.got.length, before);
-    assert.deepEqual(t.pending(), { errors: 0, counters: 0 });
+    assert.deepEqual(t.pending(), { errors: 0, counters: 0, events: 0 });
     t.stop();
     e.close();
   });
@@ -189,10 +192,10 @@ test("telemetry: turning a switch off drops what was queued at once and stops se
     assert.equal((await req("POST", "/api/decks", { name: "French" })).status < 300, true);
     const status = await (await req("GET", "/api/telemetry")).json();
     assert.equal(status.active, true);
-    assert.deepEqual(status.pending, { errors: 1, counters: 2 });
+    assert.deepEqual(status.pending, { errors: 1, counters: 2, events: 0 });
     // Off in Settings → Privacy: gone from the queue before anything is sent.
     await req("PATCH", "/api/settings", { privacy: { errorReports: false, usageStats: false } });
-    assert.deepEqual((await (await req("GET", "/api/telemetry")).json()).pending, { errors: 0, counters: 0 });
+    assert.deepEqual((await (await req("GET", "/api/telemetry")).json()).pending, { errors: 0, counters: 0, events: 0 });
     assert.equal(JSON.parse(readFileSync(join(dir, "telemetry-queue.json"), "utf8")).errors.length, 0);
     assert.deepEqual(await (await req("POST", "/api/telemetry/report", { message: "again" })).json(), { queued: false });
     await req("POST", "/api/decks", { name: "German" });
@@ -252,8 +255,100 @@ test("telemetry: AcpError returns 409 without queueing a core.error crash report
     assert.equal(res.status, 409);
     const body = (await res.json()) as { error?: string };
     assert.match(body.error ?? "", /isn't installed or isn't on the PATH/);
-    assert.deepEqual(telemetryFor(e).pending(), { errors: 0, counters: 0 });
+    assert.deepEqual(telemetryFor(e).pending(), { errors: 0, counters: 0, events: 0 });
     telemetryFor(e).stop();
+    e.close();
+  });
+});
+
+test("telemetry v2: structured events, Market vs hashed private decks, props guardrails, resetId and /api/telemetry/track", async () => {
+  await withEnv("1", async () => {
+    const dir = home();
+    const e = await open(dir);
+    // Register a Market deck so resolveDeck maps it to its public slug.
+    e.db.setSetting("market", {
+      installed: {
+        "hanzi-daoshi": { kind: "deck", name: "Hanzi Daoshi", version: "1.0.0", updated: "2026-12-01", at: "2026-12-01", ids: ["Hanzi Daoshi"] },
+      },
+    });
+    const srv = fakeServer();
+    let clock = Date.parse("2026-12-07T12:00:00Z");
+    const t = startTelemetry(e, { platform: "ios", os: "iOS 26.1", fetch: srv.fetch, now: () => clock, server: "https://telemetry.test" });
+    const app = createApp(e);
+    const req = (method: string, path: string, body?: unknown) =>
+      app.request(path, { method, headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+
+    // Sanitizer strips spaces/PII/URLs/long digits while keeping safe tokens, numbers and booleans.
+    assert.deepEqual(
+      sanitizeProps({
+        ok_token: "lesson-3",
+        rating: 3,
+        used_hint: true,
+        bad_prose: "my secret card text",
+        bad_email: "ana@example.com",
+        bad_url: "https://secret.example/a",
+        bad_digits: "123456789",
+        bad_obj: { a: 1 },
+      }),
+      { ok_token: "lesson-3", rating: 3, used_hint: true },
+    );
+
+    // Queue via HTTP routes: Market subdeck resolves to slug; private deck resolves to salted hash.
+    assert.deepEqual(
+      await (
+        await req("POST", "/api/telemetry/track", {
+          events: [
+            { event: "session.start", screen: "decks", props: { trigger: "cold_launch" } },
+            { event: "deck.open", screen: "decks", deckName: "Hanzi Daoshi::Unit 1" },
+            { event: "study.start", screen: "study", deckName: "My Secret Therapy Notes::Session 4", props: { queue_size: 5, leak: "do not send spaces" } },
+            { event: "deck.event", screen: "study", target: "stroke_replay", deckName: "Hanzi Daoshi", props: { stage: "lesson-1" } },
+            { event: "unknown.future.event", screen: "study" },
+          ],
+        })
+      ).json(),
+      { queued: 4 },
+    );
+    clock += 10_000;
+    assert.deepEqual(await (await req("POST", "/api/telemetry/session/end", { reason: "background", screen: "study", flush: false })).json(), { ended: true });
+
+    // Private deck name must never appear in telemetry-queue.json on disk.
+    const rawQueue = readFileSync(join(dir, "telemetry-queue.json"), "utf8");
+    assert.ok(!rawQueue.includes("Therapy") && !rawQueue.includes("do not send"), rawQueue);
+    assert.deepEqual(t.pending(), { errors: 0, counters: 0, events: 5 });
+
+    const flushed = await t.flush();
+    assert.deepEqual(flushed, { sentErrors: 0, sentCounters: 0, sentEvents: 5 });
+    assert.equal(srv.got.length, 1);
+    assert.equal(srv.got[0].url, "https://telemetry.test/v1/telemetry/batch");
+    const batch = srv.got[0].body;
+    assert.match(batch.install_id, /^[0-9a-f-]{36}$/);
+    assert.equal(batch.platform, "ios");
+    assert.equal(batch.events.length, 5);
+    assert.deepEqual(batch.events.map((x: any) => x.seq), [0, 1, 2, 3, 4]);
+    assert.equal(batch.events[1].deck_source, "market");
+    assert.equal(batch.events[1].deck_id, "hanzi-daoshi");
+    assert.equal(batch.events[2].deck_source, "custom");
+    assert.match(batch.events[2].deck_id, /^h_[0-9a-f]{16}$/);
+    assert.deepEqual(batch.events[2].props, { queue_size: 5 });
+    assert.equal(batch.events[4].event, "session.end");
+    assert.equal(batch.events[4].props.duration_ms, 10_000);
+    assert.equal(batch.events[4].props.reason, "background");
+
+    // Resetting the anonymous ID rotates both install_id and private deck hashes, and drops queued events.
+    const firstInstallId = batch.install_id;
+    const firstPrivateHash = batch.events[2].deck_id;
+    t.record({ event: "screen.view", screen: "notes" });
+    assert.equal(t.pending().events, 1);
+    const resetRes = await (await req("POST", "/api/telemetry/reset-id")).json();
+    assert.notEqual(resetRes.installId, firstInstallId);
+    assert.equal(t.pending().events, 0);
+    t.record({ event: "deck.open", screen: "decks", deckName: "My Secret Therapy Notes" });
+    await t.flush();
+    assert.equal(srv.got[1].body.install_id, resetRes.installId);
+    assert.notEqual(srv.got[1].body.events[0].deck_id, firstPrivateHash);
+    assert.equal(new Set(STREAM_EVENT_NAMES).size, STREAM_EVENT_NAMES.length);
+
+    t.stop();
     e.close();
   });
 });

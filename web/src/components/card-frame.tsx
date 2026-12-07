@@ -10,6 +10,7 @@ import { safeDecodeURIComponent } from "@/lib/http";
 import { MEDIA_EVENT, MEDIA_STATE_EVENT, mediaPending } from "@/lib/sync";
 import { useFieldOnScreen } from "@/lib/field-on-screen";
 import { connectMidi, subscribeMidi } from "@/lib/midi";
+import { trackEvent } from "@/lib/telemetry";
 
 // Where the serverless builds keep the editor kit, from this bundle file (assets/…). A variable, so
 // the bundler leaves it alone: the kit is built after the app.
@@ -104,6 +105,8 @@ interface Props {
   dock?: boolean;
   /** The card's field the app now shows, or null when the card shows its own again. */
   onDock?(field: DockField | null): void;
+  /** Optional deck name for anonymous programmable-deck telemetry (`etude.track`); hashed locally by the core for private decks. */
+  deckName?: string;
   onKey?(key: string): void;
   onError?(message: string): void;
 }
@@ -283,6 +286,7 @@ export const CardFrame = forwardRef<CardFrameHandle, Props>(function CardFrame(p
   useEffect(() => {
     setLoaded(false);
     let midiUnsub: (() => void) | null = null;
+    let deckEventsSent = 0;
     const onMessage = (e: MessageEvent) => {
       if (e.source !== iframe.current?.contentWindow) return;
       const msg = e.data;
@@ -361,6 +365,15 @@ export const CardFrame = forwardRef<CardFrameHandle, Props>(function CardFrame(p
         case "leave-focus":
           p.onLeaveFocus?.();
           break;
+        case "track": {
+          if (deckEventsSent >= 30) break;
+          const action = typeof msg.action === "string" ? msg.action.trim().toLowerCase() : "";
+          if (!action || !/^[a-z0-9][a-z0-9_.:/-]{0,63}$/.test(action)) break;
+          deckEventsSent++;
+          const rawProps = msg.props && typeof msg.props === "object" && !Array.isArray(msg.props) ? (msg.props as Record<string, unknown>) : undefined;
+          trackEvent("deck.event", { target: action, deckName: p.deckName, props: rawProps });
+          break;
+        }
         case "midi-connect": {
           const req = msg.req;
           if (!midiUnsub) {

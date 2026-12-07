@@ -925,10 +925,15 @@ export const api = {
     ),
   exportUrl: (s: Scope) => withApiToken(`/api/export${qs({ deck: s.deck, q: s.q })}`),
   settings: () => call<any>("GET", "/api/settings"),
-  /** Anonymous error reports and usage counts (Settings → Privacy): whether this app sends them, and what waits. */
-  telemetry: () => call<{ active: boolean; allowed: boolean; forced: boolean; prefs: { errorReports: boolean; usageStats: boolean }; pending: { errors: number; counters: number } }>("GET", "/api/telemetry"),
+  /** Anonymous error reports and usage telemetry (Settings → Privacy): whether this app sends them, and what waits. */
+  telemetry: () => call<{ active: boolean; allowed: boolean; forced: boolean; prefs: { errorReports: boolean; usageStats: boolean }; pending: { errors: number; counters: number; events: number } }>("GET", "/api/telemetry"),
   telemetryReport: (r: { kind: string; message: string; stack?: string }) => call<{ queued: boolean }>("POST", "/api/telemetry/report", r),
   telemetryEvent: (name: string) => call<{ counted: boolean }>("POST", "/api/telemetry/event", { name }),
+  telemetryTrack: (ev: { event: string; screen?: string; target?: string; deckName?: string; deckSource?: "" | "market" | "custom" | "anki"; deckId?: string; props?: Record<string, unknown>; ts?: number }) =>
+    call<{ queued: number }>("POST", "/api/telemetry/track", ev),
+  telemetryEndSession: (body: { reason?: string; screen?: string; props?: Record<string, unknown>; flush?: boolean }) =>
+    call<{ ended: boolean }>("POST", "/api/telemetry/session/end", body),
+  telemetryResetId: () => call<{ installId: string }>("POST", "/api/telemetry/reset-id", {}),
   /** Your own activity for Stats (Settings → Privacy → Activity): off unless turned on, kept on this device only. */
   activity: () => call<ActivityStatus>("GET", "/api/activity"),
   saveActivity: (p: { on?: boolean; keepDays?: number; deleteAll?: boolean }) => call<{ on: boolean; keepDays: number }>("PATCH", "/api/activity", p),

@@ -2,7 +2,7 @@
 // own time and typing for Stats, kept on this device: src/core/activity.ts), and the Market authors you hid.
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Trash2 } from "lucide-react";
+import { RotateCcw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { api, type ActivityStatus } from "@/lib/api";
@@ -17,6 +17,7 @@ export function PrivacySection() {
   const { t } = useI18n();
   const [prefs, setPrefs] = useState<Prefs | null>(null);
   const [active, setActive] = useState(true);
+  const [resetting, setResetting] = useState(false);
   useEffect(() => {
     api.telemetry().then(
       (res) => {
@@ -41,6 +42,18 @@ export function PrivacySection() {
     }
   };
 
+  const resetId = async () => {
+    setResetting(true);
+    try {
+      await api.telemetryResetId();
+      toast.success(t("settings.privacy.resetIdToast"));
+    } catch (e) {
+      toast.error(t("settings.common.couldNotSave"), { description: (e as Error).message });
+    } finally {
+      setResetting(false);
+    }
+  };
+
   return (
     <Section id="privacy" title={t("settings.privacy.title")} description={t("settings.privacy.description")}>
       <Block
@@ -51,8 +64,20 @@ export function PrivacySection() {
       <Block
         title={<label htmlFor="privacy-usage">{t("settings.privacy.usageTitle")}</label>}
         description={t("settings.privacy.usageDescription")}
-        aside={<BigSwitch id="privacy-usage" checked={prefs?.usageStats ?? false} disabled={!prefs} onCheckedChange={(v) => void set({ usageStats: v })} />}
+        aside={<BigSwitch id="privacy-usage" checked={prefs?.usageStats ?? true} disabled={!prefs} onCheckedChange={(v) => void set({ usageStats: v })} />}
       />
+      {prefs?.usageStats && (
+        <Block
+          title={t("settings.privacy.resetIdTitle")}
+          description={t("settings.privacy.resetIdDescription")}
+          aside={
+            <Button size="sm" variant="outline" className="phone:h-10 h-8" disabled={resetting} onClick={() => void resetId()} data-telemetry-reset-id>
+              <RotateCcw className="size-4" />
+              {t("settings.privacy.resetIdAction")}
+            </Button>
+          }
+        />
+      )}
       {prefs && !active && (
         <Block description={t("settings.privacy.inactiveNote")} />
       )}

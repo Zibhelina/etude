@@ -6318,5 +6318,9 @@
   "agent.welcome.weekday.tue.1": "Thứ Ba vui vẻ ✨",
   "agent.welcome.weekday.tue.2": "Đà tiến Thứ Ba ⚡",
   "agent.welcome.weekday.wed.1": "Thứ Tư vui vẻ ✨",
-  "agent.welcome.weekday.wed.2": "Đi nửa tuần rồi ✨"
+  "agent.welcome.weekday.wed.2": "Đi nửa tuần rồi ✨",
+  "settings.privacy.resetIdTitle": "ID cài đặt ẩn danh",
+  "settings.privacy.resetIdDescription": "Thay thế ID ngẫu nhiên lưu trên thiết bị này và xóa các sự kiện sử dụng đang chờ. ID này không bao giờ được liên kết với tài khoản Etude hay đồng bộ hóa.",
+  "settings.privacy.resetIdAction": "Đặt lại ID",
+  "settings.privacy.resetIdToast": "Đã đặt lại ID ẩn danh"
 }

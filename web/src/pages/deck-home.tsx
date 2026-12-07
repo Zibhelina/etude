@@ -15,6 +15,7 @@ import { etudeFetch, isLocal } from "@/lib/transport";
 import { safeDecodeURIComponent } from "@/lib/http";
 import { fmtFixedPercent, fmtNumber, t, useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { trackEvent } from "@/lib/telemetry";
 
 const enc = encodeURIComponent;
 const NONCE_PLACEHOLDER = 'nonce="%ETUDE_NONCE%"';
@@ -104,6 +105,7 @@ function DeckHomeFrame({
 
   useEffect(() => {
     setLoaded(false);
+    let deckEventsSent = 0;
     const onMessage = (e: MessageEvent) => {
       if (e.source !== iframe.current?.contentWindow) return;
       const msg = e.data;
@@ -148,6 +150,15 @@ function DeckHomeFrame({
         case "set-pref": {
           const typeId = cur.data.deck.typeId;
           if (typeId && typeof msg.key === "string") void api.setTypePref(typeId, msg.key, msg.value ?? null).catch(() => {});
+          break;
+        }
+        case "track": {
+          if (deckEventsSent >= 50) break;
+          const action = typeof msg.action === "string" ? msg.action.trim().toLowerCase() : "";
+          if (!action || !/^[a-z0-9][a-z0-9_.:/-]{0,63}$/.test(action)) break;
+          deckEventsSent++;
+          const rawProps = msg.props && typeof msg.props === "object" && !Array.isArray(msg.props) ? (msg.props as Record<string, unknown>) : undefined;
+          trackEvent("deck.event", { screen: "home", target: action, deckName: cur.data.deck.name, props: rawProps });
           break;
         }
         case "error":
@@ -221,6 +232,9 @@ export function DeckHomePage({ name }: { name: string }) {
     }
   }, [name]);
 
+  useEffect(() => {
+    trackEvent("deck.open", { screen: "home", deckName: name });
+  }, [name]);
   useEffect(() => {
     reload();
     const onFocus = () => reload();

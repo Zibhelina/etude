@@ -627,5 +627,5 @@ test("core hardening: Argon2id bounds, abortable 429 sleep, zip bounds, symlink 
   const tel = startTelemetry(e, { platform: "linux", os: "Linux", fetch: async () => ({ status: 200 }) });
   e.close();
   assert.equal(tel.host, null, "e.close() must stop telemetry");
-  assert.deepEqual(await tel.flush(), { sentErrors: 0, sentCounters: 0 }, "telemetry.flush() after DB close must not throw");
+  assert.deepEqual(await tel.flush(), { sentErrors: 0, sentCounters: 0, sentEvents: 0 }, "telemetry.flush() after DB close must not throw");
 });

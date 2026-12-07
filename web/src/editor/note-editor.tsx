@@ -523,7 +523,7 @@ function focusEnd(editor: Editor) {
 /** Marks a change that came from a save made somewhere else: it's shown, not saved again. */
 const EXTERNAL = "etude-external";
 
-export function NoteEditor({ doc, onChange, editorRef, onEscapeUp, links, page, editable = true, shared = false, findDock }: {
+export function NoteEditor({ doc, onChange, editorRef, onEscapeUp, onSubmit, placeholder, links, page, editable = true, shared = false, findDock }: {
   /** Where the find bar goes (the page's top right). Without it the editor has no find. */
   findDock?: React.RefObject<HTMLElement | null>;
   /** In a shared folder: others' cursors show here and this one's goes to them. */
@@ -539,6 +539,10 @@ export function NoteEditor({ doc, onChange, editorRef, onEscapeUp, links, page, 
   editorRef?: React.MutableRefObject<NoteEditorHandle | null>;
   /** ArrowUp at the very start of the page: back to the title. */
   onEscapeUp?(): void;
+  /** Ctrl/⌘+Enter outside runnable/pseudocode code blocks. */
+  onSubmit?(): void;
+  /** Overrides the default empty-paragraph placeholder when set. */
+  placeholder?: string;
 }) {
   const { t, locale } = useI18n();
   const change = useRef(onChange);
@@ -551,6 +555,10 @@ export function NoteEditor({ doc, onChange, editorRef, onEscapeUp, links, page, 
   linkRef.current = links;
   const up = useRef(onEscapeUp);
   up.current = onEscapeUp;
+  const submit = useRef(onSubmit);
+  submit.current = onSubmit;
+  const placeholderRef = useRef(placeholder);
+  placeholderRef.current = placeholder;
   const editor = useEditor({
     editable,
     immediatelyRender: true,
@@ -577,7 +585,7 @@ export function NoteEditor({ doc, onChange, editorRef, onEscapeUp, links, page, 
                 ? tr("notes.editor.block.toggleHeading", { level: node.attrs.level })
                 : tr("notes.editor.block.toggle")
               : node.type.name === "paragraph"
-                ? tr("notes.editor.placeholder.paragraph")
+                ? (placeholderRef.current ?? tr("notes.editor.placeholder.paragraph"))
                 : "",
       }),
       NoteCodeHighlight,
@@ -676,6 +684,11 @@ export function NoteEditor({ doc, onChange, editorRef, onEscapeUp, links, page, 
             (view.dom as HTMLElement).blur();
             return true;
           }
+          if (submit.current) {
+            e.preventDefault();
+            submit.current();
+            return true;
+          }
         }
         if (e.key === "Escape") {
           const { $from } = view.state.selection;
@@ -689,6 +702,11 @@ export function NoteEditor({ doc, onChange, editorRef, onEscapeUp, links, page, 
               }
             }
             (view.dom as HTMLElement).blur();
+            return true;
+          }
+          if (submit.current) {
+            e.preventDefault();
+            submit.current();
             return true;
           }
         }

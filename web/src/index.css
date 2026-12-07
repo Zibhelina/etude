@@ -1828,6 +1828,27 @@ body.note-dragging .sb-flyout {
 .achat-note .note-editor .note-prose { min-height: 0; font-size: 14.5px; line-height: 1.55; }
 /* The empty line a page keeps at its end for typing has no use in a reply. */
 .achat-note .note-prose > p:last-child:not(:first-child):has(> br.ProseMirror-trailingBreak:only-child) { display: none; }
+/* Editable Markdown + KaTeX answer card inside a reply (uses the same NoteEditor as Etude notes). */
+.achat-answer { overflow: visible; transition: border-color 140ms ease; }
+.achat-answer:focus-within { border-color: color-mix(in oklab, var(--foreground) 22%, transparent); }
+.achat-answer-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 10px 2px 14px; font-size: 12.5px; font-weight: 560; color: var(--muted-foreground); }
+.achat-answer-sent { flex: none; font-size: 11.5px; font-weight: 550; color: var(--primary); }
+.achat-answer-prompt { padding: 6px 14px 2px; }
+.achat-answer-prompt .prose-etude > :first-child { margin-top: 0; }
+.achat-answer-prompt .prose-etude > :last-child { margin-bottom: 0; }
+.achat-answer-note.note-sheet { max-width: none; margin: 0; padding: 6px 14px 4px; background: transparent; }
+.achat-answer-note .note-editor .note-prose { min-height: calc(var(--answer-min-lines, 3) * 1.6em); font-size: 14.5px; line-height: 1.6; }
+.achat-answer-note .note-handle { display: none; }
+.achat-answer.is-submitted .achat-answer-note.note-sheet { padding-bottom: 12px; }
+.achat-answer.is-submitted .achat-answer-note .note-editor .note-prose { min-height: 0; }
+.achat-answer.is-submitted .achat-answer-note .note-prose > p:last-child:not(:first-child):has(> br.ProseMirror-trailingBreak:only-child) { display: none; }
+.achat-answer-foot { display: flex; align-items: center; justify-content: flex-end; gap: 6px; padding: 4px 10px 10px 14px; }
+.achat-answer-ghost { display: inline-flex; flex: none; align-items: center; gap: 5px; height: 26px; padding: 0 9px; border-radius: 7px; font-size: 12px; font-weight: 550; color: var(--muted-foreground); cursor: pointer; transition: background-color 120ms, color 120ms; }
+.achat-answer-ghost:hover { background: color-mix(in oklab, var(--foreground) 7%, transparent); color: var(--foreground); }
+.achat-answer-submit { display: inline-flex; flex: none; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 999px; background: var(--primary); color: var(--primary-foreground); font-size: 12.5px; font-weight: 600; cursor: pointer; transition: filter 120ms, opacity 120ms, transform 140ms var(--et-spring); }
+.achat-answer-submit:hover:not(:disabled) { filter: brightness(1.06); }
+.achat-answer-submit:active:not(:disabled) { transform: scale(0.97); }
+.achat-answer-submit:disabled { opacity: 0.42; cursor: default; }
 @media (prefers-reduced-motion: reduce) { .achat-sticker { animation: none; } }
 @keyframes mchat-pop { from { opacity: 0; transform: scale(0.94) translate3d(0, 10px, 0); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .mchat { animation: none; } }

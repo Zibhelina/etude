@@ -14,16 +14,8 @@ import { BANNER_PRESETS } from "./banner.ts";
 import { dropEmptyText } from "./doc-clean.ts";
 import { findByPath } from "./notes-edit.ts";
 import { boardDocs, boardText, checkBoard, emptyBoard, type KanbanBoard, type KanbanTemplate } from "./kanban.ts";
-
-
-/** A document node as the editor stores it. */
-export interface DocNode {
-  type: string;
-  attrs?: Record<string, unknown>;
-  content?: DocNode[];
-  text?: string;
-  marks?: { type: string; attrs?: Record<string, unknown> }[];
-}
+import type { DocNode } from "./notes-md.ts";
+export type { DocNode };
 
 /** A page you write in, or a folder that only holds pages (it has no body of its own). */
 export type NoteKind = "page" | "folder" | "canvas" | "pdf" | "file" | "web" | "kanban";

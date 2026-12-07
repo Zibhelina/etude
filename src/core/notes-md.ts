@@ -2,7 +2,15 @@
 // In: CommonMark + GFM (marked's lexer) plus Obsidian's [[Page]], [[Page|alias]], [[Page#heading]] and
 // ![[image.png]] embeds. Out: Markdown with [[Page]] links, or standalone HTML.
 import { marked, type Token, type Tokens } from "marked";
-import type { DocNode } from "./notes.ts";
+
+/** A document node as the editor stores it. */
+export interface DocNode {
+  type: string;
+  attrs?: Record<string, unknown>;
+  content?: DocNode[];
+  text?: string;
+  marks?: { type: string; attrs?: Record<string, unknown> }[];
+}
 
 type Mark = { type: string; attrs?: Record<string, unknown> };
 

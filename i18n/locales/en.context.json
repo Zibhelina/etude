@@ -16534,9 +16534,43 @@
     "description": "Streaming placeholder text while a chat reply is loading a file block.",
     "kind": "status"
   },
+  "agent.rich.pendingAnswer": {
+    "description": "Streaming placeholder text while an assistant reply is generating an inline Markdown answer card.",
+    "kind": "status"
+  },
   "agent.rich.pendingWidget": {
     "description": "Streaming placeholder text while an assistant reply is building an interactive widget.",
     "kind": "status"
+  },
+  "agent.rich.answerTitle": {
+    "description": "Default header title of an inline Markdown answer card inside an assistant reply.",
+    "kind": "label",
+    "maxChars": 24
+  },
+  "agent.rich.answerPlaceholder": {
+    "description": "Default placeholder inside the live Markdown and LaTeX editor of an inline answer card.",
+    "kind": "placeholder",
+    "maxChars": 48
+  },
+  "agent.rich.answerEdit": {
+    "description": "Tab or action button label to edit the Markdown source inside an inline answer card.",
+    "kind": "button",
+    "maxChars": 12
+  },
+  "agent.rich.answerSubmit": {
+    "description": "Default primary button label on an inline answer card that sends the written Markdown answer as the user's reply.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "agent.rich.answerSubmitted": {
+    "description": "Short status label beside the header title after an inline answer card has been submitted.",
+    "kind": "status",
+    "maxChars": 16
+  },
+  "agent.rich.answerCancel": {
+    "description": "Button label to cancel re-editing a previously submitted inline answer card and return to its rendered preview.",
+    "kind": "button",
+    "maxChars": 12
   },
   "agent.rich.chartTotal": {
     "description": "Short subtitle under the center number of a donut chart when no slice is hovered and no unit word is set.",

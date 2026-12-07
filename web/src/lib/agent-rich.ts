@@ -7,6 +7,7 @@ export type Seg =
   | { kind: "widget"; body: string; bare?: boolean }
   | { kind: "chart"; body: string }
   | { kind: "note"; body: string }
+  | { kind: "answer"; body: string }
   | { kind: "media"; src: string; alt: string }
   | { kind: "sticker"; src: string }
   | { kind: "cards"; attrs: Record<string, string> }
@@ -46,7 +47,7 @@ function collect(lines: string[], from: number, stop: (l: string) => boolean, ta
 }
 
 const FENCE = /^(`{3,}|~{3,})[ \t]*([\w-]*)[^\n]*$/;
-const RICH_FENCE = new Set(["widget", "chart", "note"]);
+const RICH_FENCE = new Set(["widget", "chart", "note", "answer"]);
 const DIRECTIVE = /^[ \t]*::([a-z]+)\{([^\n]*)\}[ \t]*$/;
 const MEDIA_LINE = /^[ \t]*MEDIA:[ \t]*(.+?)[ \t]*$/;
 const IMAGE_LINE = /^[ \t]*!\[([^\]]*)\]\(<?([^)\s>]+)>?(?:\s+"[^"]*")?\)[ \t]*$/;
@@ -121,7 +122,7 @@ export function richSegments(text: string, live = false): Seg[] {
         if (!closed && live) out.push({ kind: "pending", what: f[2] });
         // A widget sits on the chat itself; ```widget card (or frame=card) puts it in a card.
         else if (f[2] === "widget") out.push({ kind: "widget", body, bare: !/\b(?:card|frame=card)\b/.test(line) });
-        else out.push({ kind: f[2] as "widget" | "chart" | "note", body });
+        else out.push({ kind: f[2] as "widget" | "chart" | "note" | "answer", body });
       }
       i = end;
       continue;
@@ -143,6 +144,7 @@ export function richSegments(text: string, live = false): Seg[] {
       else if ((d[1] === "card" && a.id) || (d[1] === "cards" && (a.deck || a.q))) seg = { kind: "cards", attrs: a };
       else if (d[1] === "preview" && src) seg = { kind: "widget", body: JSON.stringify({ file: src, height: a.height ? Number(a.height) : undefined }) };
       else if (d[1] === "widget" && src) seg = { kind: "widget", body: JSON.stringify(a.url ? { url: a.url, height: a.height ? Number(a.height) : undefined } : { file: src }) };
+      else if (d[1] === "answer") seg = { kind: "answer", body: JSON.stringify(a) };
       else if (["image", "audio", "voice", "video", "pdf", "file", "media"].includes(d[1]) && src) seg = { kind: "media", src, alt: a.alt ?? a.title ?? "" };
       if (seg) {
         flush();
@@ -373,5 +375,56 @@ export function chartSpec(body: string): ChartSpec | null {
     values: !!j.values,
     ...(annotations.length ? { annotations } : {}),
     ...(target ? { target } : {}),
+  };
+}
+
+// ------------------------------------------------------------------ answer cards
+
+export interface AnswerSpec {
+  title?: string;
+  prompt?: string;
+  placeholder?: string;
+  initial: string;
+  submit?: string;
+  minLines: number;
+}
+
+const clampLines = (n: number) => Math.max(2, Math.min(12, Math.round(n)));
+
+/** Parses an ```answer fence or ::answer{...} directive into an editable Markdown answer card spec.
+ *  Accepts either JSON options ({ title, prompt, placeholder, initial, submit, minLines }) or plain Markdown starter text. */
+export function answerSpec(body: string): AnswerSpec {
+  const trimmed = body.trim();
+  if (trimmed.startsWith("{")) {
+    try {
+      const j = JSON.parse(trimmed);
+      if (j && typeof j === "object" && !Array.isArray(j)) {
+        const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : undefined);
+        const initial =
+          typeof j.initial === "string"
+            ? j.initial
+            : typeof j.value === "string"
+              ? j.value
+              : typeof j.template === "string"
+                ? j.template
+                : "";
+        const autoLines = Math.max(3, Math.min(8, initial ? initial.split("\n").length + 1 : 3));
+        const rawLines = j.minLines ?? j.lines;
+        const parsedLines = typeof rawLines === "number" ? rawLines : typeof rawLines === "string" && rawLines.trim() ? Number(rawLines) : NaN;
+        return {
+          title: str(j.title),
+          prompt: str(j.prompt),
+          placeholder: str(j.placeholder),
+          initial,
+          submit: str(j.submit ?? j.button),
+          minLines: Number.isFinite(parsedLines) ? clampLines(parsedLines) : autoLines,
+        };
+      }
+    } catch {}
+  }
+  const initial = body.replace(/^\n+|\n+$/g, "");
+  return {
+    initial,
+    minLines: Math.max(3, Math.min(8, initial ? initial.split("\n").length + 1 : 3)),
   };
 }

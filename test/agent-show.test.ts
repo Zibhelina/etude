@@ -8,8 +8,8 @@ import { Etude } from "../src/core/engine.ts";
 import { agentFor, type AgentEvent, type AssistantContent } from "../src/core/agent.ts";
 import { runningAgents } from "../src/core/acp.ts";
 import { createApp } from "../src/server/app.ts";
-import { keepShown, localPath, shownRefs } from "../src/core/agent-show.ts";
-import { chartSpec, isLocalPath, localFileLinks, localFileNoteId, richSegments } from "../web/src/lib/agent-rich.ts";
+import { keepShown, localPath, showGuide, shownRefs } from "../src/core/agent-show.ts";
+import { answerSpec, chartSpec, isLocalPath, localFileLinks, localFileNoteId, richSegments } from "../web/src/lib/agent-rich.ts";
 
 afterEach(() => {
   for (const c of runningAgents()) c.close();
@@ -82,6 +82,45 @@ test("a widget sits on the chat unless its fence asks for a card", () => {
 
 test("::open asks for a note beside the chat", () => {
   assert.deepEqual(richSegments('::open{note="abc" side="below"}\n::open{note="d"}'), [{ kind: "open", note: "abc", side: "bottom" }, { kind: "open", note: "d", side: "right" }]);
+});
+
+test("an answer block parses fenced Markdown, JSON options, streaming pending state, and ::answer directive", () => {
+  assert.deepEqual(richSegments("Q:\n```answer\n1. \n2. ", true).map((s) => s.kind), ["md", "pending"]);
+  const segs = richSegments([
+    "Answer below:",
+    "```answer",
+    "1. $c = $",
+    "2. ",
+    "```",
+    '::answer{title="Quick check" placeholder="Type $x$…" minLines="4"}',
+  ].join("\n"));
+  assert.deepEqual(segs.map((s) => s.kind), ["md", "answer", "answer"]);
+
+  const plain = answerSpec((segs[1] as Extract<typeof segs[number], { kind: "answer" }>).body);
+  assert.equal(plain.initial, "1. $c = $\n2. ");
+  assert.equal(plain.title, undefined);
+  assert.equal(plain.minLines, 3);
+
+  const dir = answerSpec((segs[2] as Extract<typeof segs[number], { kind: "answer" }>).body);
+  assert.equal(dir.title, "Quick check");
+  assert.equal(dir.placeholder, "Type $x$…");
+  assert.equal(dir.minLines, 4);
+
+  const json = answerSpec(JSON.stringify({
+    title: "Level set check",
+    prompt: "Give $c$ and another point.",
+    initial: "1. $\\nabla f = $\n2. ",
+    submit: "Check",
+    minLines: 5,
+  }));
+  assert.equal(json.title, "Level set check");
+  assert.equal(json.prompt, "Give $c$ and another point.");
+  assert.equal(json.initial, "1. $\\nabla f = $\n2. ");
+  assert.equal(json.submit, "Check");
+  assert.equal(json.minLines, 5);
+
+  assert.match(showGuide(true), /```answer/);
+  assert.match(showGuide(false), /```answer/);
 });
 
 test("Lotus directives read the same way", () => {

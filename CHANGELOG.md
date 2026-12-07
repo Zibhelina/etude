@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.7.0
+
+- **Per-chat working folder for Ask agents:** choose or enter a specific local working directory per conversation with external ACP agents via the new composer folder picker (native OS picker on desktop, manual path input, recent folders, and open Notebook folders), session details display, `--cwd` on `etude agent ask`, and `etude agent cwd`.
+- **Ask inline Markdown & LaTeX answer cards:** render rich inline Markdown and KaTeX math answer cards directly inside Ask replies.
+- **In-app feedback reporting:** report issues with Market cards, bugs, or feature ideas directly from Study, Settings, and the `etude feedback` CLI command.
+- **Local-folder notes, canvases & exports:** added CLI and MCP support for local-folder notes and batch canvas edits, live reload for embedded canvases without phantom saves on mount, sanitized disk note titles for native and web files, and server token attachment on raw folder file and export URLs.
+- **Adaptive level-check gating & Telemetry v2:** gated adaptive level-check cards until all cards in the level have been seen and are ready, and added structured Telemetry v2 usage tracking across web, desktop, mobile, and programmable decks.
+
 ## 3.6.1
 
 - **Windows reserved port fallback:** the desktop app now falls back to another free port when Windows reserves the default port (`4610`, e.g., for Hyper-V, WSL, or Docker) with `EACCES`, and shows the actual error line instead of a stack frame (`at emitErrorNT`) on startup failure.

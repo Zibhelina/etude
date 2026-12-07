@@ -48,6 +48,8 @@ interface RootCard {
   skills: string[];
   /** Index in the deck's levels, or -1. */
   level: number;
+  /** Index of the level this card checks (`levels[i].check`), or -1. */
+  checkLevel: number;
   /** Placement band, or -1. */
   band: number;
   /** On FSRS, which measures memory. Other schedulers are judged by `answers` instead of stability. */
@@ -77,6 +79,8 @@ interface RootData {
   /** Any session's state, for picking its next probe. */
   placementOf: (session: string) => Map<string, { bands: number[]; state: learn.PlacementState }>;
   levels: Map<string, learn.LevelState> | null;
+  /** Per skill, active unseen non-check cards left in each level. */
+  levelUnseen: Map<string, number[]> | null;
   /** In a band a placement showed to be known. */
   passed: (c: RootCard) => boolean;
 }
@@ -152,7 +156,8 @@ export class Adaptive {
       const skills = [t?.skills?.[r.face] ?? "general", ...tags.filter((x) => x.startsWith("skill::")).map((x) => x.slice(7))];
       const fsrs = onFsrs(r.deck, r.type);
       const passAt = t?.passAt ?? null;
-      cards.set(r.id, { id: r.id, itemId: r.item_id, state: r.state, stability: r.stability, active: !r.suspended && !r.archived, tags, skills, level: learn.levelIndex(cfg.levels, tags), band: -1, fsrs, passAt, pass: passAt ?? target, answers: [] });
+      const checkLevel = cfg.levels.reduce((m, l, i) => (l.check && tags.some((x) => x === l.check || x.startsWith(l.check + "::")) ? i : m), -1);
+      cards.set(r.id, { id: r.id, itemId: r.item_id, state: r.state, stability: r.stability, active: !r.suspended && !r.archived, tags, skills, level: learn.levelIndex(cfg.levels, tags), checkLevel, band: -1, fsrs, passAt, pass: passAt ?? target, answers: [] });
     }
     if ([...cards.values()].some((c) => !c.fsrs))
       for (const r of this.host.db.all<{ card_id: number; ts: string; rating: number; score: number | null }>(
@@ -254,14 +259,17 @@ export class Adaptive {
     for (const c of cards.values()) if (!known.has(c.itemId) && !failed.has(c.itemId) && passed(c)) assumed.add(c.itemId);
     for (const id of assumed) known.add(id);
     let levels: Map<string, learn.LevelState> | null = null;
+    let levelUnseen: Map<string, number[]> | null = null;
     if (cfg.levels.length) {
       levels = new Map();
+      levelUnseen = new Map();
       const isCheck = (c: RootCard, i: number) => {
         const tag = cfg.levels[i].check;
         return !!tag && c.tags.some((t) => t === tag || t.startsWith(tag + "::"));
       };
       for (const skill of bySkill.keys()) {
         const counts = cfg.levels.map(() => ({ total: 0, stable: 0, checks: 0, checksPassed: 0 }));
+        const unseen = cfg.levels.map(() => 0);
         for (const c of bySkill.get(skill)!) {
           cfg.levels.forEach((_, i) => {
             if (!isCheck(c, i)) return;
@@ -269,8 +277,9 @@ export class Adaptive {
             const last = scores.get(c.id)?.at(-1)?.score;
             if (last !== undefined && last >= c.pass) counts[i].checksPassed++;
           });
-          if (c.level < 0 || isCheck(c, c.level)) continue;
+          if (c.level < 0 || c.checkLevel >= 0) continue;
           counts[c.level].total++;
+          if (c.state === 0) unseen[c.level]++;
           // Stable: three weeks of FSRS stability, or, on a scheduler without a memory model, held.
           if (c.fsrs ? c.state === 2 && c.stability >= learn.KNOWN_STABILITY : learn.held(c.answers)) counts[c.level].stable++;
         }
@@ -278,9 +287,10 @@ export class Adaptive {
         // Past every band: the highest level that has cards, not the last level of the list.
         const floor = p && p.state.probes > 0 ? (p.bands[p.frontier] ?? p.bands.at(-1) ?? 0) : 0;
         levels.set(skill, learn.levelState(cfg.levels, counts, cfg, floor));
+        levelUnseen.set(skill, unseen);
       }
     }
-    const data: RootData = { root, cfg, cards, attempts, model: learn.fitSkills(attempts.map((x) => x.a)), maxTs, known, assumed: assumed.size, seen, scores, placement, placementOf, levels, passed };
+    const data: RootData = { root, cfg, cards, attempts, model: learn.fitSkills(attempts.map((x) => x.a)), maxTs, known, assumed: assumed.size, seen, scores, placement, placementOf, levels, levelUnseen, passed };
     this.rootCache.set(root, { stamp, version, data });
     return data;
   }
@@ -398,17 +408,27 @@ export class Adaptive {
     return { cfg, news, quick, firsts: firsts.filter((r) => !passed(r.id)) };
   }
 
-  /** New cards up to the learner's level for each skill, with the next level's mixed in once it opens. Higher ones wait. */
+  /** New cards up to the learner's level for each skill, with the next level's mixed in once it opens. Level checks wait until every card of their level has been seen and the level is ready to advance; higher levels wait. */
   private levelFrontier<T extends CardRow>(A: RootData, news: T[]): T[] {
-    const at = (c: T) => A.cards.get(c.id)?.level ?? -1;
+    const at = (c: T) => {
+      const rc = A.cards.get(c.id);
+      return rc ? (rc.checkLevel >= 0 ? rc.checkLevel : rc.level) : -1;
+    };
+    const isCheck = (c: T) => (A.cards.get(c.id)?.checkLevel ?? -1) >= 0;
     const main: T[] = [], next: T[] = [];
     for (const c of news) {
       const rc = A.cards.get(c.id);
       const st = rc && A.levels!.get(rc.skills[0]);
-      if (!rc || !st || rc.level < 0 || rc.level <= st.index) main.push(c);
+      if (!rc || !st) { main.push(c); continue; }
+      if (rc.checkLevel >= 0) {
+        const unseen = A.levelUnseen?.get(rc.skills[0])?.[rc.checkLevel] ?? 0;
+        if (rc.checkLevel < st.index || (rc.checkLevel === st.index && unseen === 0 && st.progress >= A.cfg.levelAdvanceAt)) main.push(c);
+        continue;
+      }
+      if (rc.level < 0 || rc.level <= st.index) main.push(c);
       else if (rc.level === st.index + 1 && st.nextOpen) next.push(c);
     }
-    main.sort((a, b) => at(a) - at(b));
+    main.sort((a, b) => at(a) - at(b) || Number(isCheck(a)) - Number(isCheck(b)));
     const every = A.cfg.levelMix > 0 ? Math.max(1, Math.round(1 / A.cfg.levelMix)) : Infinity;
     const out: T[] = [];
     while (main.length || (next.length && every !== Infinity)) {

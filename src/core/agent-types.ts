@@ -159,6 +159,8 @@ export interface Conversation {
   pinned?: boolean;
   /** The agent profile the chat is with. Chats from before profiles are Minimi's. */
   profile: string;
+  /** Working folder on this computer for an external agent, when this chat overrides the agent's default. */
+  cwd?: string;
 }
 
 export type BackgroundTask = AcpBackgroundTask;

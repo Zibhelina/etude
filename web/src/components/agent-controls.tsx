@@ -2,12 +2,13 @@
 // ring that shows how full the context window is and opens the chat's details, and the row a reply's thinking
 // folds into. Nothing here is on screen until asked for, except the pills and the ring.
 import { memo, useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { Check, ChevronDown, ChevronRight, Pencil, RotateCw, Settings2, Shield, ShieldOff, ShieldQuestion, Trash2 } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Folder, FolderOpen, Pencil, RotateCw, Settings2, Shield, ShieldOff, ShieldQuestion, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { currentLocale, fmtDate, fmtFixedPercent, fmtNumber, fmtTime, t, useI18n } from "@/lib/i18n";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { api, type LocalFolder } from "@/lib/api";
 import { agentApi, permissionStore, type ChatControl, type ContextUse, type LocalProgress, type Permission } from "@/lib/agent";
 import { cn } from "@/lib/utils";
 
@@ -276,6 +277,232 @@ export const PermissionPicker = memo(function PermissionPicker({ external }: { /
   );
 });
 
+/** Last path segment for compact display ("/home/u/Projects/etude" -> "etude", "/" -> "/"). */
+export function folderBase(path: string): string {
+  const clean = path.trim().replace(/[\\/]+$/, "");
+  if (!clean) return "/";
+  if (clean === "~") return "~";
+  const parts = clean.split(/[\\/]/).filter(Boolean);
+  return parts[parts.length - 1] || clean;
+}
+
+type DesktopFolderApi = { pickFolder?: () => Promise<string | null> };
+const desktopPickFolder = (): (() => Promise<string | null>) | undefined => (globalThis as { etudeDesktop?: DesktopFolderApi }).etudeDesktop?.pickFolder;
+
+/** Per-chat working directory picker for external agents: native OS folder dialog, path input, recent and Notebook folders. */
+export const FolderPicker = memo(function FolderPicker({
+  value,
+  defaultCwd,
+  recent,
+  onPick,
+  disabled,
+  className,
+}: {
+  value: string | null;
+  defaultCwd: string | null;
+  recent: string[];
+  onPick(path: string | null): Promise<void>;
+  disabled?: boolean;
+  className?: string;
+}) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [notebook, setNotebook] = useState<LocalFolder[]>([]);
+
+  useEffect(() => {
+    if (!open) return;
+    setDraft(value ?? "");
+    setError(null);
+    let alive = true;
+    api
+      .folders()
+      .then((r) => {
+        if (!alive) return;
+        setNotebook(r.available && Array.isArray(r.folders) ? r.folders.filter((f) => !f.missing && !f.elsewhere) : []);
+      })
+      .catch(() => {
+        if (alive) setNotebook([]);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [open, value]);
+
+  const browse = desktopPickFolder();
+  const apply = async (next: string | null) => {
+    if (saving) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await onPick(next);
+      setOpen(false);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const recentSet = useMemo(() => new Set(recent), [recent]);
+  const notebookUnique = useMemo(() => notebook.filter((f) => !recentSet.has(f.path)), [notebook, recentSet]);
+  const effectiveLabel = value ? folderBase(value) : defaultCwd ? folderBase(defaultCwd) : t("agent.folder.button");
+  const fullDisplay = value ?? defaultCwd ?? "~";
+  const tip = t("agent.folder.pickerAria", { folder: fullDisplay });
+  const Icon = value ? FolderOpen : Folder;
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              disabled={disabled}
+              aria-label={tip}
+              data-agent-folder-pick
+              data-folder-custom={value ? "true" : undefined}
+              className={cn(className ?? PILL, "max-w-[11rem]", value && "text-foreground")}
+            >
+              <Icon className="size-[14px] shrink-0 opacity-80" strokeWidth={2} />
+              <span className="truncate">{effectiveLabel}</span>
+              <ChevronDown className="achat-pill-chev" />
+            </button>
+          </PopoverTrigger>
+        </TooltipTrigger>
+        <TooltipContent>{tip}</TooltipContent>
+      </Tooltip>
+      <PopoverContent align="start" side="top" sideOffset={10} className="et-liquid-morph-popover w-[min(21rem,calc(100vw-1.5rem))] rounded-[18px] p-2.5" data-agent-folder-popover>
+        <div className="mb-2 flex items-center justify-between gap-2 px-1">
+          <span className="text-[12px] font-semibold text-muted-foreground">{t("settings.agents.harness.cwdLabel")}</span>
+          {browse && (
+            <button
+              type="button"
+              disabled={saving}
+              data-agent-folder-browse
+              onClick={async () => {
+                const picked = await browse().catch(() => null);
+                if (picked) await apply(picked);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[color-mix(in_oklab,var(--foreground)_8%,transparent)] px-2.5 py-1 text-[12px] font-medium text-foreground transition-colors outline-ring hover:bg-[color-mix(in_oklab,var(--foreground)_14%,transparent)] focus-visible:outline-2 disabled:opacity-50"
+            >
+              <FolderOpen className="size-3.5" strokeWidth={2} />
+              {t("agent.folder.choose")}
+            </button>
+          )}
+        </div>
+
+        <form
+          className="flex items-center gap-1.5"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const trimmed = draft.trim();
+            void apply(trimmed ? trimmed : null);
+          }}
+        >
+          <input
+            value={draft}
+            onChange={(e) => {
+              setDraft(e.target.value);
+              if (error) setError(null);
+            }}
+            placeholder="~/Projects/my-project"
+            aria-label={t("notes.local.folderPathAria")}
+            spellCheck={false}
+            autoComplete="off"
+            disabled={saving}
+            data-agent-folder-input
+            className="h-8 min-w-0 flex-1 rounded-[10px] bg-[color-mix(in_oklab,var(--muted-foreground)_14%,transparent)] px-2.5 font-mono text-[12.5px] text-foreground outline-none placeholder:text-muted-foreground/70 focus:ring-1 focus:ring-ring"
+          />
+          <button
+            type="submit"
+            disabled={saving}
+            data-agent-folder-submit
+            className="h-8 shrink-0 rounded-[10px] bg-[color-mix(in_oklab,var(--foreground)_10%,transparent)] px-2.5 text-[12.5px] font-medium text-foreground transition-colors outline-ring hover:bg-[color-mix(in_oklab,var(--foreground)_16%,transparent)] focus-visible:outline-2 disabled:opacity-50"
+          >
+            {t("agent.folder.open")}
+          </button>
+        </form>
+
+        {error && (
+          <p className="mt-1.5 px-1 text-[12px] leading-snug text-destructive" role="alert" data-agent-folder-error>
+            {error}
+          </p>
+        )}
+
+        <div className="mt-2 max-h-60 overflow-y-auto">
+          <button
+            type="button"
+            disabled={saving}
+            data-agent-folder-default
+            onClick={() => void apply(null)}
+            className="flex w-full items-center gap-2 rounded-[10px] px-2 py-1.5 text-left transition-colors outline-ring hover:bg-accent focus-visible:outline-2 disabled:opacity-50"
+          >
+            <Folder className={cn("size-3.5 shrink-0", !value ? "text-highlight" : "text-muted-foreground")} strokeWidth={2} />
+            <span className="min-w-0 flex-1">
+              <span className={cn("block truncate text-[12.5px]", !value ? "font-semibold text-highlight" : "font-medium text-foreground")}>{t("agent.folder.default")}</span>
+              <span className="block truncate font-mono text-[11px] text-muted-foreground">{defaultCwd || "~"}</span>
+            </span>
+            {!value && <Check className="size-3.5 shrink-0 text-highlight" />}
+          </button>
+
+          {recent.length > 0 && (
+            <div className="mt-2">
+              <div className="px-2 pb-1 text-[11px] font-medium text-muted-foreground">{t("agent.folder.recent")}</div>
+              {recent.map((p) => {
+                const on = value === p;
+                return (
+                  <button
+                    key={p}
+                    type="button"
+                    disabled={saving}
+                    onClick={() => void apply(p)}
+                    className="flex w-full items-center gap-2 rounded-[10px] px-2 py-1.5 text-left transition-colors outline-ring hover:bg-accent focus-visible:outline-2 disabled:opacity-50"
+                  >
+                    <FolderOpen className={cn("size-3.5 shrink-0", on ? "text-highlight" : "text-muted-foreground")} strokeWidth={2} />
+                    <span className="min-w-0 flex-1">
+                      <span className={cn("block truncate text-[12.5px]", on ? "font-semibold text-highlight" : "font-medium text-foreground")}>{folderBase(p)}</span>
+                      <span className="block truncate font-mono text-[11px] text-muted-foreground">{p}</span>
+                    </span>
+                    {on && <Check className="size-3.5 shrink-0 text-highlight" />}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {notebookUnique.length > 0 && (
+            <div className="mt-2">
+              <div className="px-2 pb-1 text-[11px] font-medium text-muted-foreground">{t("agent.folder.notebook")}</div>
+              {notebookUnique.map((f) => {
+                const on = value === f.path;
+                return (
+                  <button
+                    key={f.id}
+                    type="button"
+                    disabled={saving}
+                    onClick={() => void apply(f.path)}
+                    className="flex w-full items-center gap-2 rounded-[10px] px-2 py-1.5 text-left transition-colors outline-ring hover:bg-accent focus-visible:outline-2 disabled:opacity-50"
+                  >
+                    <FolderOpen className={cn("size-3.5 shrink-0", on ? "text-highlight" : "text-muted-foreground")} strokeWidth={2} />
+                    <span className="min-w-0 flex-1">
+                      <span className={cn("block truncate text-[12.5px]", on ? "font-semibold text-highlight" : "font-medium text-foreground")}>{f.name}</span>
+                      <span className="block truncate font-mono text-[11px] text-muted-foreground">{f.path}</span>
+                    </span>
+                    {on && <Check className="size-3.5 shrink-0 text-highlight" />}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+});
+
 export interface SessionFacts {
   title: string;
   started: string | null;
@@ -285,6 +512,8 @@ export interface SessionFacts {
   tools: number;
   /** The model the last reply came from, as the provider named it. */
   served: string;
+  /** Working folder for an external agent chat. */
+  folder?: string;
 }
 
 const clock = (iso: string) => fmtTime(iso, { hour: "2-digit", minute: "2-digit" });
@@ -466,9 +695,13 @@ export const ContextRing = memo(function ContextRing({ usage, facts, extra, onPi
             <Row k={t("agent.session.workingTime")}>{facts.workedMs ? span(facts.workedMs) : "–"}</Row>
             <Row k={t("agent.session.repliesTools")}>{fmtNumber(facts.turns)} · {fmtNumber(facts.tools)}</Row>
             {facts.served && <Row k={t("agent.session.answeredBy")}>{facts.served}</Row>}
+            {facts.folder && <Row k={t("agent.session.folder")}><span title={facts.folder} className="font-mono text-[12px]">{folderBase(facts.folder)}</span></Row>}
           </>
         ) : (
-          <p className="text-[13px] text-muted-foreground">{t("agent.session.nothingSent")}</p>
+          <>
+            <p className="text-[13px] text-muted-foreground">{t("agent.session.nothingSent")}</p>
+            {facts.folder && <Row k={t("agent.session.folder")}><span title={facts.folder} className="font-mono text-[12px]">{folderBase(facts.folder)}</span></Row>}
+          </>
         )}
 
         {extra.map((c) => (

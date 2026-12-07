@@ -7401,5 +7401,14 @@
   "feedback.settingsTitle": "Відгуки",
   "feedback.settingsDescription": "Знайшли помилку чи маєте ідею? Надішліть її просто команді Etude. Щоб повідомити про картку з колоди Market, натисніть прапорець на картці під час навчання.",
   "feedback.reportBug": "Повідомити про помилку",
-  "feedback.suggestIdea": "Запропонувати ідею"
+  "feedback.suggestIdea": "Запропонувати ідею",
+  "agent.folder.button": "Тека",
+  "agent.folder.pickerAria": "Робоча тека: {folder}",
+  "agent.folder.default": "Типова",
+  "agent.folder.choose": "Вибрати теку…",
+  "agent.folder.open": "Відкрити",
+  "agent.folder.recent": "Нещодавні",
+  "agent.folder.notebook": "Відкриті в записнику",
+  "agent.folder.switchedToast": "Наступна відповідь виконається в {name}",
+  "agent.session.folder": "Робоча тека"
 }

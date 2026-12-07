@@ -6357,5 +6357,14 @@
   "feedback.settingsTitle": "Masukan",
   "feedback.settingsDescription": "Menemukan bug atau punya ide? Kirim langsung ke tim Etude. Untuk melaporkan kartu dari dek Market, gunakan bendera di kartu saat belajar.",
   "feedback.reportBug": "Laporkan bug",
-  "feedback.suggestIdea": "Usulkan ide"
+  "feedback.suggestIdea": "Usulkan ide",
+  "agent.folder.button": "Folder",
+  "agent.folder.pickerAria": "Folder kerja: {folder}",
+  "agent.folder.default": "Default",
+  "agent.folder.choose": "Pilih folder…",
+  "agent.folder.open": "Buka",
+  "agent.folder.recent": "Terbaru",
+  "agent.folder.notebook": "Terbuka di Buku Catatan",
+  "agent.folder.switchedToast": "Balasan berikutnya akan berjalan di {name}",
+  "agent.session.folder": "Folder kerja"
 }

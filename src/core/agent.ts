@@ -149,6 +149,8 @@ CREATE TABLE IF NOT EXISTS agent_kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     if (!cols.includes("profile")) this.sql.exec("ALTER TABLE agent_conversations ADD COLUMN profile TEXT");
     // Pinned to the top of the chat list.
     if (!cols.includes("pinned")) this.sql.exec("ALTER TABLE agent_conversations ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0");
+    // Per-chat working folder for external agents (overrides the agent profile's default cwd).
+    if (!cols.includes("cwd")) this.sql.exec("ALTER TABLE agent_conversations ADD COLUMN cwd TEXT");
   }
   all(q: string, ...p: any[]) {
     return this.sql.prepare(q).all(...p) as any[];
@@ -453,7 +455,45 @@ export class Agent {
   // ------------------------------------------------------------ conversations
 
   private conv(row: any): Conversation {
-    return { id: row.id, title: row.title, autoTitle: row.auto_title !== 0, model: row.model ?? null, created: row.created, updated: row.updated, profile: row.profile || MINIMI_PROFILE_ID, ...(row.pinned ? { pinned: true } : {}), ...(row.acp_session ? { acpSession: row.acp_session } : {}) };
+    return {
+      id: row.id,
+      title: row.title,
+      autoTitle: row.auto_title !== 0,
+      model: row.model ?? null,
+      created: row.created,
+      updated: row.updated,
+      profile: row.profile || MINIMI_PROFILE_ID,
+      ...(row.pinned ? { pinned: true } : {}),
+      ...(row.acp_session ? { acpSession: row.acp_session } : {}),
+      ...(row.cwd ? { cwd: row.cwd } : {}),
+    };
+  }
+
+  /** Expands `~` and checks that `raw` is an existing directory on this computer; returns the resolved path. */
+  checkCwd(raw: string): string {
+    if (!acpAvailable()) throw new AgentError("working folders are only available in the desktop app or with a local Etude server", 409);
+    const trimmed = String(raw ?? "").trim();
+    if (!trimmed) throw new AgentError("folder path is empty");
+    const expanded = trimmed === "~" ? homedir() : /^~[\\/]/.test(trimmed) ? join(homedir(), trimmed.slice(2)) : resolve(trimmed);
+    let isDir = false;
+    try {
+      isDir = statSync(expanded).isDirectory();
+    } catch {}
+    if (!isDir) throw new AgentError(`"${trimmed}" is not an existing folder on this computer`);
+    return expanded;
+  }
+
+  /** Sets or clears a conversation's working folder; resets any open ACP session so the next turn starts there. */
+  setConversationCwd(id: string, cwd: string | null): Conversation {
+    const conv = this.conversation(id);
+    if (this.runningTurn(id)) throw new AgentError("wait for the reply to finish, then change the folder", 409);
+    const profile = this.profileOf(conv.profile);
+    if (profile.brain.kind !== "external") throw new AgentError("only external agents have a working folder", 400);
+    const next = cwd && cwd.trim() ? this.checkCwd(cwd) : null;
+    if ((conv.cwd ?? null) !== next) {
+      this.store.run("UPDATE agent_conversations SET cwd = ?, acp_session = NULL WHERE id = ?", next, id);
+    }
+    return this.conv(this.store.get("SELECT * FROM agent_conversations WHERE id = ?", id));
   }
 
   /** Pins a chat to the top of the list, or lets it go back among the others. Its place in time doesn't change. */
@@ -504,12 +544,17 @@ export class Agent {
    * A new chat with a profile (default: the default one). A model brain starts on `model`, else the profile's
    * own model, else the default; an external brain keeps `agent:<id>` as its model, for lists.
    */
-  createConversation(model?: string | null, profileId?: string | null): Conversation {
+  createConversation(model?: string | null, profileId?: string | null, cwd?: string | null): Conversation {
     const id = randomUUID().slice(0, 8);
     const t = now();
     const profile = profileId ? this.etude.agentProfile(profileId) : this.profileOf(null);
+    let cleanCwd: string | null = null;
+    if (cwd && cwd.trim()) {
+      if (profile.brain.kind !== "external") throw new AgentError("only external agents have a working folder", 400);
+      cleanCwd = this.checkCwd(cwd);
+    }
     const ref = profile.brain.kind === "external" ? `agent:${profile.brain.agent}` : (model && !model.startsWith("agent:") ? model : null) ?? profile.brain.model ?? this.defaultChatModel();
-    this.store.run("INSERT INTO agent_conversations (id, title, model, created, updated, profile) VALUES (?, '', ?, ?, ?, ?)", id, ref, t, t, profile.id);
+    this.store.run("INSERT INTO agent_conversations (id, title, model, created, updated, profile, cwd) VALUES (?, '', ?, ?, ?, ?, ?)", id, ref, t, t, profile.id, cleanCwd);
     return this.conversation(id);
   }
 
@@ -626,7 +671,7 @@ export class Agent {
     // Another chat on the same session (none should be) keeps it.
     if (!sessionDeleteCommand(def, row.acp_session) || this.store.get("SELECT 1 AS x FROM agent_conversations WHERE acp_session = ?", row.acp_session)) return { deleted: id };
     this.acp?.peek(def.id)?.sessions.delete(row.acp_session);
-    for (const [k, v] of this.spare) if (v === row.acp_session) this.spare.delete(k);
+    for (const [k, v] of this.spare) if (v.sessionId === row.acp_session) this.spare.delete(k);
     const r = await deleteAgentSession(def, row.acp_session);
     return { deleted: id, agentSession: { id: row.acp_session, ...r } };
   }
@@ -2020,10 +2065,11 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
   // ------------------------------------------------------------ external agents (ACP)
 
   /** What an external agent hears with each message: where it is and what the user is looking at. */
-  private acpContext(page: string | undefined, server: string, profile?: AgentProfile, view?: ScreenView): string {
+  private acpContext(page: string | undefined, server: string, profile?: AgentProfile, view?: ScreenView, cwd?: string): string {
     const lines = [
       `You're answering in the Ask panel of Etude, a spaced-repetition and notes app. The MCP server "${server}" that Etude gave this session (your tool names may show it with a prefix) is the collection the user has open now: use its tools to read or change decks, cards and notes, not any other Etude server you have, which may point at another collection. Today is ${new Date().toISOString().slice(0, 10)}.`,
     ];
+    if (cwd) lines.push(`The user opened this chat in the folder ${cwd}: work in that directory.`);
     lines.push(showGuide(true));
     const where = this.viewText(page, view);
     if (where) lines.push(where);
@@ -2098,7 +2144,7 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
     // The message: a short context block, the user's words, then the attachments the agent can take. One of the
     // agent's slash commands goes alone and first, the way agents look for one.
     const caps = init.agentCapabilities?.promptCapabilities ?? {};
-    const prompt: any[] = slash ? [{ type: "text", text: words }] : [{ type: "text", text: this.acpContext(input.page, mcp[0].name, profile, input.view) }];
+    const prompt: any[] = slash ? [{ type: "text", text: words }] : [{ type: "text", text: this.acpContext(input.page, mcp[0].name, profile, input.view, open.customCwd) }];
     if (before) prompt.push({ type: "text", text: before });
     if (words && !slash) prompt.push({ type: "text", text: words });
     for (const a of atts) {
@@ -2342,31 +2388,44 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
 
   // ------------------------------------------------------------ a chat's pickers (model, effort, speed)
 
-  /** Sessions opened to read an agent's pickers before any chat needed one; the next new chat with that agent takes it. */
-  private spare = new Map<string, string>();
+  /** Sessions opened to read an agent's pickers before any chat needed one; the next new chat with that agent and cwd takes it. */
+  private spare = new Map<string, { sessionId: string; cwd: string }>();
 
   /** The chat's own session with its agent: still open in this process, reloaded if the agent can, else a new one. */
-  private async acpSession(def: AcpAgentDef, convId: string): Promise<{ conn: AcpConnection; init: Awaited<ReturnType<AcpConnection["start"]>>; sessionId: string; fresh: boolean }> {
+  private async acpSession(def: AcpAgentDef, convId: string): Promise<{ conn: AcpConnection; init: Awaited<ReturnType<AcpConnection["start"]>>; sessionId: string; fresh: boolean; customCwd?: string }> {
     const { agentCwd, etudeMcpServer } = await import("./acp.ts");
     const conn: AcpConnection = (await this.pool()).get(def);
     const init = await conn.start();
     const mcp = [etudeMcpServer(this.etude.path, this.etude.home)];
-    const cwd = agentCwd(def);
-    const row = this.store.get("SELECT acp_agent, acp_session FROM agent_conversations WHERE id = ?", convId) ?? {};
+    const row = this.store.get("SELECT acp_agent, acp_session, cwd FROM agent_conversations WHERE id = ?", convId) ?? {};
+    const customCwd = typeof row.cwd === "string" && row.cwd.trim() ? agentCwd({ cwd: row.cwd }) : undefined;
+    if (customCwd) {
+      let isDir = false;
+      try {
+        isDir = statSync(customCwd).isDirectory();
+      } catch {}
+      if (!isDir) throw new AgentError(`this chat's folder (${row.cwd}) doesn't exist on this computer anymore; pick another folder`);
+    }
+    const cwd = customCwd ?? agentCwd(def);
     if (row.acp_agent === def.id && row.acp_session) {
-      if (conn.sessions.has(row.acp_session)) return { conn, init, sessionId: row.acp_session, fresh: false };
+      if (conn.sessions.has(row.acp_session)) return { conn, init, sessionId: row.acp_session, fresh: false, customCwd };
       if (init.agentCapabilities?.loadSession) {
         try {
           await conn.loadSession(row.acp_session, cwd, mcp);
-          return { conn, init, sessionId: row.acp_session, fresh: false };
+          return { conn, init, sessionId: row.acp_session, fresh: false, customCwd };
         } catch {}
       }
     }
     const waiting = this.spare.get(def.id);
-    this.spare.delete(def.id);
-    const sessionId = waiting && conn.sessions.has(waiting) ? waiting : await conn.newSession(cwd, mcp);
+    let sessionId: string;
+    if (waiting && waiting.cwd === cwd && conn.sessions.has(waiting.sessionId)) {
+      this.spare.delete(def.id);
+      sessionId = waiting.sessionId;
+    } else {
+      sessionId = await conn.newSession(cwd, mcp);
+    }
     this.store.run("UPDATE agent_conversations SET acp_agent = ?, acp_session = ? WHERE id = ?", def.id, sessionId, convId);
-    return { conn, init, sessionId, fresh: true };
+    return { conn, init, sessionId, fresh: true, customCwd };
   }
 
   private controlsOf(conn: AcpConnection, sessionId: string, def: AcpAgentDef): ChatControls {
@@ -2432,7 +2491,7 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
     const agentId = this.chatAgent(profile, conv, harness);
     const def = this.agentDefs().find((a) => a.id === agentId);
     if (!def) return { controls: [], live: false };
-    const row = convId ? (this.store.get("SELECT acp_agent, acp_session FROM agent_conversations WHERE id = ?", convId) ?? {}) : {};
+    const row = convId ? (this.store.get("SELECT acp_agent, acp_session, cwd FROM agent_conversations WHERE id = ?", convId) ?? {}) : {};
     const conn = this.acp?.peek(def.id) ?? null;
     if (conn && row.acp_agent === def.id && row.acp_session && conn.sessions.has(row.acp_session)) {
       const c = this.controlsOf(conn, row.acp_session, def);
@@ -2447,10 +2506,12 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
       if (acpAvailable()) {
         const c: AcpConnection = (await this.pool()).get(def);
         await c.start();
-        let sid = this.spare.get(def.id);
-        if (!sid || !c.sessions.has(sid)) {
-          sid = await c.newSession(agentCwd(def), [etudeMcpServer(this.etude.path, this.etude.home)]);
-          this.spare.set(def.id, sid);
+        const warmCwd = typeof row.cwd === "string" && row.cwd.trim() ? agentCwd({ cwd: row.cwd }) : agentCwd(def);
+        const waiting = this.spare.get(def.id);
+        let sid = waiting && waiting.cwd === warmCwd && c.sessions.has(waiting.sessionId) ? waiting.sessionId : undefined;
+        if (!sid) {
+          sid = await c.newSession(warmCwd, [etudeMcpServer(this.etude.path, this.etude.home)]);
+          this.spare.set(def.id, { sessionId: sid, cwd: warmCwd });
           // Agents list their slash commands just after the session opens (Claude Code, Hermes): wait a moment for them.
           const opened = sid;
           for (let i = 0; i < 30 && !c.sessionInfo.get(opened)?.commandList; i++) await new Promise((r) => setTimeout(r, 100));

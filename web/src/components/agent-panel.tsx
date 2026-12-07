@@ -1,7 +1,7 @@
 // "Ask Etude": the assistant's launcher and side panel. The panel pushes the page on desktop and is a full-screen sheet on phones.
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { ControlPicker, ContextRing, PermissionPicker, PILL, useLocalProgress, type SessionFacts } from "@/components/agent-controls";
+import { ControlPicker, ContextRing, folderBase, FolderPicker, PermissionPicker, PILL, useLocalProgress, type SessionFacts } from "@/components/agent-controls";
 import { VoiceDictationDialog } from "@/components/voice-dictation-dialog";
 import {
   getSavedSttModel,
@@ -248,6 +248,23 @@ export interface ConvStore {
 }
 const LAST_CONV: ConvStore = { get: () => localStorage.getItem(CONV_KEY), set: (id) => (id ? localStorage.setItem(CONV_KEY, id) : localStorage.removeItem(CONV_KEY)) };
 
+const RECENT_FOLDERS_KEY = "etude:agent-recent-folders";
+function readRecentFolders(): string[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(RECENT_FOLDERS_KEY) ?? "[]");
+    return Array.isArray(raw) ? raw.filter((x): x is string => typeof x === "string" && x.trim().length > 0).slice(0, 8) : [];
+  } catch {
+    return [];
+  }
+}
+function rememberRecentFolder(path: string): string[] {
+  const next = [path, ...readRecentFolders().filter((p) => p !== path)].slice(0, 8);
+  try {
+    localStorage.setItem(RECENT_FOLDERS_KEY, JSON.stringify(next));
+  } catch {}
+  return next;
+}
+
 export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_CONV, active = true, lastWith = true }: {
   /** A new chat starts with whoever you talked to last (Minimi's mini chat, beside that one in the corner); false starts it with the default profile (a new tab). */
   lastWith?: boolean;
@@ -306,6 +323,11 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
   const [picks, setPicks] = useState<Record<string, string>>({});
   const picksRef = useRef(picks);
   picksRef.current = picks;
+  // Working folder picked on an empty chat before the conversation row exists.
+  const [pendingCwd, setPendingCwd] = useState<string | null>(null);
+  const pendingCwdRef = useRef(pendingCwd);
+  pendingCwdRef.current = pendingCwd;
+  const [savedFolders, setSavedFolders] = useState<string[]>(() => readRecentFolders());
   // Monotonic counter so an older GET /controls can never overwrite a newer pick, refresh, or live turn event.
   const controlsSeq = useRef(0);
   // Set when deliver() creates a brand-new conversation so the [convId] effect doesn't flash or race against send().
@@ -354,6 +376,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
       if (convRef.current) setNextProfile(convRef.current.profile);
       setConv(null);
       setModel(null);
+      setPendingCwd(null);
       setResume(null);
       setBgState({ convId: "", tasks: [] });
       kept.current.set(null);
@@ -364,6 +387,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
       if (seq !== openSeq.current) return;
       setConv(c);
       setModel(c.model);
+      setPendingCwd(null);
       setBgState({ convId: c.id, tasks: c.tasks ?? [] });
       kept.current.set(id);
       stick.current = true;
@@ -555,14 +579,54 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
 
   const ensureConv = async (forSend = false): Promise<string> => {
     if (conv) return conv.id;
-    const c = await agentApi.create(profile.brain.kind === "model" ? model : null, profile.id);
+    const chatCwd = profile.brain.kind === "external" ? pendingCwdRef.current : null;
+    const c = await agentApi.create(profile.brain.kind === "model" ? model : null, profile.id, chatCwd);
     const full = { ...c, messages: [] };
     if (forSend) skipControlsFor.current = c.id;
     setConv(full);
+    setPendingCwd(null);
     kept.current.set(c.id);
     loadList();
     return c.id;
   };
+
+  /** Sets or clears the working folder for this chat (validated on the server). */
+  const pickCwd = useCallback(async (raw: string | null) => {
+    const clean = raw?.trim() ? raw.trim() : null;
+    const curConv = convRef.current;
+    if (curConv) {
+      const hadMessages = curConv.messages.length > 0;
+      const prev = curConv.cwd ?? null;
+      const updated = await agentApi.setCwd(curConv.id, clean);
+      setConv((c) => (c && c.id === updated.id ? { ...c, cwd: updated.cwd, acpSession: updated.acpSession } : c));
+      setConvs((cs) => cs.map((x) => (x.id === updated.id ? { ...x, cwd: updated.cwd } : x)));
+      if (updated.cwd) setSavedFolders(rememberRecentFolder(updated.cwd));
+      if (hadMessages && prev !== (updated.cwd ?? null)) {
+        const dest = updated.cwd ? folderBase(updated.cwd) : t("agent.folder.default");
+        toast(t("agent.folder.switchedToast", { name: dest }));
+      }
+      return;
+    }
+    if (!clean) {
+      setPendingCwd(null);
+      return;
+    }
+    const { path } = await agentApi.checkCwd(clean);
+    setPendingCwd(path);
+    setSavedFolders(rememberRecentFolder(path));
+  }, []);
+
+  const recentFolders = useMemo(() => {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const p of savedFolders) {
+      if (!seen.has(p)) (seen.add(p), out.push(p));
+    }
+    for (const c of convs) {
+      if (c.cwd && !seen.has(c.cwd)) (seen.add(c.cwd), out.push(c.cwd));
+    }
+    return out.slice(0, 8);
+  }, [savedFolders, convs]);
 
   /** Talk to someone else: a new chat with that profile. The old one stays in the history. */
   const pickProfile = useCallback((id: string) => {
@@ -571,6 +635,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
     leaveReply(null);
     setConv(null);
     setModel(null);
+    setPendingCwd(null);
     setLive(null);
     setResume(null);
     setBgState({ convId: "", tasks: [] });
@@ -1148,7 +1213,8 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
     };
   }, [active, conv?.id, empty, scrollToBottom]);
 
-  return { phone, convs, conv, models, model: shownModel, profile, profiles, pickProfile, showModel, unavailable, text, setText, atts, setAtts, live, busy, bgTasks, ready, scroller, logRef, input, fileInput, stick, lastScrollTop, scrollToBottom, openConv, pickModel, addFiles, send, stop, steer, canSteer, answer, undo, rename, removeConv, touchConv, notConfigured, messages, empty, canSend, suggest, loadList, controls, commands, askCommands, pickControl, usage, reloadModels, reloadControls, consentDialog: consent.dialog };
+  const cwd = conv ? (conv.cwd ?? null) : (profile.brain.kind === "external" ? pendingCwd : null);
+  return { phone, convs, conv, models, model: shownModel, profile, profiles, pickProfile, showModel, unavailable, text, setText, atts, setAtts, live, busy, bgTasks, ready, scroller, logRef, input, fileInput, stick, lastScrollTop, scrollToBottom, openConv, pickModel, cwd, pickCwd, recentFolders, addFiles, send, stop, steer, canSteer, answer, undo, rename, removeConv, touchConv, notConfigured, messages, empty, canSend, suggest, loadList, controls, commands, askCommands, pickControl, usage, reloadModels, reloadControls, consentDialog: consent.dialog };
 }
 
 /** A chat that was open in the Notebook goes back to the side panel as a tab; the panel opens if it was closed. */
@@ -1770,7 +1836,7 @@ const EMPTY_VOICE_BARS = new Array<number>(96).fill(0);
 /** The message box: morphs smoothly between a passive stadium pill and an active 2-row box with who, model, effort, permissions, context ring and send. The side panel, a docked chat and Minimi's mini chat share it. */
 export function Composer({ chat, phone, compact = false, below = false, active = true, onDelete }: { chat: ReturnType<typeof useAgentChat>; phone: boolean; /** Narrow (the mini chat): the pills shrink to their icons when there are several. */ compact?: boolean; /** The options sit in a row under the box (the mini chat), with only the text and Send inside it. */ below?: boolean; /** Whether this chat tab is currently in front. */ active?: boolean; onDelete?(): void }) {
   const { t } = useI18n();
-  const { conv, models, model, profile, pickProfile, showModel, text, setText, atts, setAtts, busy, input, fileInput, pickModel, addFiles, send, stop, steer, canSteer, suggest, rename, notConfigured, messages, canSend, controls, commands, askCommands, pickControl, usage, reloadModels, reloadControls, live } = chat;
+  const { conv, models, model, profile, pickProfile, showModel, text, setText, atts, setAtts, busy, input, fileInput, pickModel, cwd, pickCwd, recentFolders, addFiles, send, stop, steer, canSteer, suggest, rename, notConfigured, messages, canSend, controls, commands, askCommands, pickControl, usage, reloadModels, reloadControls, live } = chat;
   useEffect(() => {
     if (text.startsWith("/") && !/\s/.test(text)) askCommands();
   }, [text]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -2071,11 +2137,19 @@ export function Composer({ chat, phone, compact = false, below = false, active =
   };
 
   // What the ring's card says about this chat.
+  const external = profile.brain.kind === "external";
   const facts = useMemo<SessionFacts>(() => {
     const replies = messages.filter((m) => m.role === "assistant").map((m) => m.content as AssistantContent);
-    return { title: conv?.title ?? "", started: conv?.created ?? null, workedMs: replies.reduce((a, c) => a + (c.ms || 0), 0), turns: replies.length, tools: replies.reduce((a, c) => a + c.items.filter((i) => i.type === "tool" && !i.lookup).length, 0), served: replies[replies.length - 1]?.model ?? "" };
-  }, [messages, conv?.title, conv?.created]);
-  const external = profile.brain.kind === "external";
+    return {
+      title: conv?.title ?? "",
+      started: conv?.created ?? null,
+      workedMs: replies.reduce((a, c) => a + (c.ms || 0), 0),
+      turns: replies.length,
+      tools: replies.reduce((a, c) => a + c.items.filter((i) => i.type === "tool" && !i.lookup).length, 0),
+      served: replies[replies.length - 1]?.model ?? "",
+      folder: external && profile.available ? (cwd ?? profile.setup?.cwd ?? "~") : undefined,
+    };
+  }, [messages, conv?.title, conv?.created, external, profile.available, profile.setup?.cwd, cwd]);
   const pillControls = useMemo(
     () =>
       controls
@@ -2135,6 +2209,9 @@ export function Composer({ chat, phone, compact = false, below = false, active =
             {pillControls.map((item) => (
               <ControlPicker key={item.id} control={item.control} onPick={pillPickers.get(item.id)!} disabled={busy && item.category !== "thought_level"} onReload={item.category === "model" ? reloadControls : undefined} />
             ))}
+            {external && profile.available && (
+              <FolderPicker value={cwd} defaultCwd={profile.setup?.cwd ?? null} recent={recentFolders} onPick={pickCwd} disabled={busy} />
+            )}
     </>
   );
   const localProgress = useLocalProgress(busy, model, controls);

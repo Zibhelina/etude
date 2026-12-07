@@ -6357,5 +6357,14 @@
   "feedback.settingsTitle": "Phản hồi",
   "feedback.settingsDescription": "Gặp lỗi hoặc có ý tưởng? Gửi thẳng cho nhóm Etude. Để báo lỗi một thẻ từ bộ thẻ Market, dùng lá cờ trên thẻ khi học.",
   "feedback.reportBug": "Báo lỗi",
-  "feedback.suggestIdea": "Đề xuất ý tưởng"
+  "feedback.suggestIdea": "Đề xuất ý tưởng",
+  "agent.folder.button": "Thư mục",
+  "agent.folder.pickerAria": "Thư mục làm việc: {folder}",
+  "agent.folder.default": "Mặc định",
+  "agent.folder.choose": "Chọn thư mục…",
+  "agent.folder.open": "Mở",
+  "agent.folder.recent": "Gần đây",
+  "agent.folder.notebook": "Đang mở trong Sổ tay",
+  "agent.folder.switchedToast": "Phản hồi tiếp theo sẽ chạy trong {name}",
+  "agent.session.folder": "Thư mục làm việc"
 }

@@ -6705,5 +6705,14 @@
   "feedback.settingsTitle": "Feedback",
   "feedback.settingsDescription": "Fehler gefunden oder eine Idee? Schick sie direkt an das Etude-Team. Um eine Karte aus einem Market-Deck zu melden, nutze beim Lernen die Fahne auf der Karte.",
   "feedback.reportBug": "Fehler melden",
-  "feedback.suggestIdea": "Idee vorschlagen"
+  "feedback.suggestIdea": "Idee vorschlagen",
+  "agent.folder.button": "Ordner",
+  "agent.folder.pickerAria": "Arbeitsordner: {folder}",
+  "agent.folder.default": "Standard",
+  "agent.folder.choose": "Ordner wählen…",
+  "agent.folder.open": "Öffnen",
+  "agent.folder.recent": "Zuletzt verwendet",
+  "agent.folder.notebook": "Im Notizbuch geöffnet",
+  "agent.folder.switchedToast": "Die nächste Antwort läuft in {name}",
+  "agent.session.folder": "Arbeitsordner"
 }

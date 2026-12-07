@@ -6357,5 +6357,14 @@
   "feedback.settingsTitle": "反馈",
   "feedback.settingsDescription": "发现故障或有想法？直接发给 Etude 团队。要报告 Market 卡组中的卡片，请在学习时点卡片上的旗帜。",
   "feedback.reportBug": "报告故障",
-  "feedback.suggestIdea": "提出想法"
+  "feedback.suggestIdea": "提出想法",
+  "agent.folder.button": "文件夹",
+  "agent.folder.pickerAria": "工作文件夹：{folder}",
+  "agent.folder.default": "默认",
+  "agent.folder.choose": "选择文件夹…",
+  "agent.folder.open": "打开",
+  "agent.folder.recent": "最近使用",
+  "agent.folder.notebook": "笔记本中已打开",
+  "agent.folder.switchedToast": "下次回复将在 {name} 中运行",
+  "agent.session.folder": "工作文件夹"
 }

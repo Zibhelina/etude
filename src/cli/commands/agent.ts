@@ -19,15 +19,18 @@ command({
     { name: "profile", type: "string", short: "p", description: "Who to talk to, a profile id from `etude agents` (default: the default profile). Only for a new conversation.", placeholder: "ID" },
     { name: "model", type: "string", short: "m", description: "Model ref for a profile whose brain is a model: chatgpt:<model>, openrouter:<model> or custom:<model>. Default: the conversation's, then the profile's, then the last used, then the agent setting, then the feedback model.", placeholder: "REF" },
     { name: "attach", type: "string", multiple: true, description: "Attach a file (image, PDF, text, .apkg). Repeat for several.", placeholder: "FILE" },
+    { name: "cwd", type: "string", description: "For an external agent: working folder on this computer for this chat (a full path or ~/…, or `none` to use the agent's default).", placeholder: "DIR" },
     { name: "yes", type: "boolean", short: "y", description: "Allow destructive commands without asking." },
   ],
   writes: true,
-  examples: ['etude agent ask "make a deck from these notes" --attach notes.md', 'etude agent ask -c 1a2b3c4d "now move it under Languages"', 'etude agent ask --model openrouter:deepseek/deepseek-v4.1-flash-1017 "switch to the Nord theme"'],
-  output: "{ conversation, profile, reply, commands: [{ command, status, exit }], changed, canUndo, model, ms, error? }",
+  examples: ['etude agent ask "make a deck from these notes" --attach notes.md', 'etude agent ask -c 1a2b3c4d "now move it under Languages"', 'etude agent ask --profile tutor --cwd ~/Projects/my-app "inspect this repo"', 'etude agent ask --model openrouter:deepseek/deepseek-v4.1-flash-1017 "switch to the Nord theme"'],
+  output: "{ conversation, profile, cwd?, reply, commands: [{ command, status, exit }], changed, canUndo, model, ms, error? }",
   async run(ctx) {
     const a = agentFor(ctx.e);
     try {
-      const conv = ctx.flags.conversation ? a.conversation(ctx.flags.conversation) : a.createConversation(ctx.flags.model ?? null, ctx.flags.profile ?? null);
+      const cwdArg = ctx.flags.cwd !== undefined ? (["", "none", "null"].includes(String(ctx.flags.cwd).trim()) ? null : String(ctx.flags.cwd)) : undefined;
+      let conv = ctx.flags.conversation ? a.conversation(ctx.flags.conversation) : a.createConversation(ctx.flags.model ?? null, ctx.flags.profile ?? null, cwdArg ?? null);
+      if (ctx.flags.conversation && cwdArg !== undefined) conv = { ...conv, ...a.setConversationCwd(conv.id, cwdArg) };
       const ids: string[] = [];
       for (const f of ctx.flags.attach ?? []) ids.push((await a.addAttachmentFile(conv.id, f)).id);
       const msg = await a.send(conv.id, { text: ctx.args.message.join(" "), attachments: ids, model: ctx.flags.model ?? undefined, autoConfirm: ctx.flags.yes ? true : "deny" }, (e: AgentEvent) => {
@@ -38,6 +41,7 @@ command({
       return {
         conversation: conv.id,
         profile: conv.profile,
+        ...(conv.cwd ? { cwd: conv.cwd } : {}),
         reply: c.text,
         commands: c.items.filter((i) => i.type === "tool" && i.tool === "etude_run").map((i: any) => ({ command: i.label, status: i.status, exit: i.exit ?? null })),
         changed: c.changed,
@@ -55,7 +59,7 @@ command({
 command({
   name: "agent list",
   summary: "Conversations with the assistant, newest first.",
-  output: "array of { id, title, model, profile, created, updated }",
+  output: "array of { id, title, model, profile, cwd?, created, updated }",
   run: (ctx) => agentFor(ctx.e).listConversations(),
 });
 
@@ -63,10 +67,31 @@ command({
   name: "agent show",
   summary: "One conversation with all its messages, the commands run and their output.",
   args: [{ name: "id", description: "Conversation id.", required: true }],
-  output: "{ id, title, model, profile, created, updated, messages: [{ id, role, content, created, snapshot, undone, canUndo }] }",
+  output: "{ id, title, model, profile, cwd?, created, updated, messages: [{ id, role, content, created, snapshot, undone, canUndo }] }",
   run(ctx) {
     try {
       return agentFor(ctx.e).conversation(ctx.args.id);
+    } catch (e) {
+      throw agentError(e);
+    }
+  },
+});
+
+command({
+  name: "agent cwd",
+  summary: "Set or clear the working folder for a conversation with an external agent.",
+  args: [
+    { name: "id", description: "Conversation id.", required: true },
+    { name: "dir", description: "Folder path on this computer (a full path or ~/…), or `none` to reset to the agent's default.", required: true },
+  ],
+  writes: true,
+  examples: ["etude agent cwd 1a2b3c4d ~/Projects/my-app", "etude agent cwd 1a2b3c4d none"],
+  output: "{ id, title, model, profile, cwd?, created, updated }",
+  run(ctx) {
+    if (ctx.agent || ctx.mcp) throw new CliError("the assistant can't change a chat's working folder on this computer (`etude agent cwd`). Ask the user to run it themselves if they want it.", "validation");
+    try {
+      const raw = String(ctx.args.dir ?? "").trim();
+      return agentFor(ctx.e).setConversationCwd(ctx.args.id, ["", "none", "null"].includes(raw) ? null : raw);
     } catch (e) {
       throw agentError(e);
     }

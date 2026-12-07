@@ -891,3 +891,133 @@ test("acp: a slash command on a fresh session doesn't emit a false 'earlier mess
   assert.ok(!c.text.includes("earlier messages as text"));
   e.close();
 });
+
+test("acp: per-chat cwd overrides agent default, skips mismatched spare session, and switches mid-chat", async () => {
+  const { mkdirSync } = await import("node:fs");
+  const { e, a, dir, received } = await setup();
+  const defaultDir = join(dir, "default-dir");
+  const dirA = join(dir, "proj-a");
+  const dirB = join(dir, "proj-b");
+  mkdirSync(defaultDir);
+  mkdirSync(dirA);
+  mkdirSync(dirB);
+  const agents = e.settings().ai.agents!;
+  e.updateSettings({ ai: { ...e.settings().ai, agents: [{ ...agents[0], cwd: defaultDir }] } });
+
+  const profileId = e.addAgentProfile({ name: "Coder", brain: { kind: "external", agent: "fake" } }).id;
+  // Warm controls first so a spare session exists for defaultDir; a chat opened in dirA must NOT reuse it.
+  await a.controls(null, profileId, true);
+  const conv = a.createConversation(null, profileId, dirA);
+  assert.equal(conv.cwd, dirA);
+
+  await a.send(conv.id, { text: "hello" });
+  const newSessions = () => received().filter((x) => x.method === "session/new");
+  assert.equal(newSessions().at(-1).params.cwd, dirA);
+  const firstSid = a.conversation(conv.id).acpSession;
+  assert.ok(firstSid);
+
+  // Switch folder mid-chat: resets acp_session and next turn starts a fresh session in dirB.
+  const moved = a.setConversationCwd(conv.id, dirB);
+  assert.equal(moved.cwd, dirB);
+  assert.equal(moved.acpSession, undefined);
+
+  await a.send(conv.id, { text: "hello" });
+  assert.equal(newSessions().at(-1).params.cwd, dirB);
+  assert.notEqual(a.conversation(conv.id).acpSession, firstSid);
+  const lastPrompt = received().filter((x) => x.method === "session/prompt").at(-1);
+  assert.ok(JSON.stringify(lastPrompt.params.prompt).includes(dirB));
+
+  // Clear folder override: falls back to the agent's defaultDir (reusing the waiting defaultDir spare session!).
+  const reset = a.setConversationCwd(conv.id, null);
+  assert.equal(reset.cwd, undefined);
+  await a.send(conv.id, { text: "hello" });
+  const resetSid = a.conversation(conv.id).acpSession;
+  assert.ok(resetSid);
+  assert.notEqual(resetSid, firstSid);
+  // The session used after reset must be the one opened with defaultDir (reused from the initial warm spare).
+  assert.equal(newSessions()[0].params.cwd, defaultDir);
+  assert.equal(received().filter((x) => x.method === "session/prompt").at(-1).params.sessionId, resetSid);
+  // Opening a fresh chat after the spare is consumed creates a new session in defaultDir.
+  const conv2 = a.createConversation(null, profileId);
+  await a.send(conv2.id, { text: "hello" });
+  assert.equal(newSessions().at(-1).params.cwd, defaultDir);
+  e.close();
+});
+
+test("acp: per-chat cwd validation, HTTP routes, and CLI commands", async () => {
+  const { mkdirSync, writeFileSync } = await import("node:fs");
+  const { createApp } = await import("../src/server/app.ts");
+  const { e, a, dir, received } = await setup();
+  const proj = join(dir, "workspace");
+  const proj2 = join(dir, "workspace-2");
+  const file = join(dir, "plain.txt");
+  mkdirSync(proj);
+  mkdirSync(proj2);
+  writeFileSync(file, "not a directory");
+
+  const profileId = e.addAgentProfile({ name: "Coder", brain: { kind: "external", agent: "fake" } }).id;
+  // Model-brain profile (Minimi) rejects cwd.
+  assert.throws(() => a.createConversation(null, "minimi", proj), /only external agents/);
+  // Missing folder or file rejected.
+  assert.throws(() => a.checkCwd(join(dir, "missing")), /not an existing folder/);
+  assert.throws(() => a.checkCwd(file), /not an existing folder/);
+
+  // HTTP: checkCwd, create with cwd, patch cwd, clear cwd.
+  const app = createApp(e);
+  const checkOk = await app.request("/api/agent/cwd/check", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: proj }) });
+  assert.equal(checkOk.status, 200);
+  assert.equal((await checkOk.json()).path, proj);
+
+  const checkBad = await app.request("/api/agent/cwd/check", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: file }) });
+  assert.equal(checkBad.status, 400);
+
+  const created = await app.request("/api/agent/conversations", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ model: null, profile: profileId, cwd: proj }),
+  });
+  assert.equal(created.status, 200);
+  const conv = await created.json();
+  assert.equal(conv.cwd, proj);
+
+  const patched = await app.request(`/api/agent/conversations/${conv.id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ cwd: proj2 }),
+  });
+  assert.equal(patched.status, 200);
+  assert.equal((await patched.json()).cwd, proj2);
+
+  const cleared = await app.request(`/api/agent/conversations/${conv.id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ cwd: null }),
+  });
+  assert.equal(cleared.status, 200);
+  assert.equal((await cleared.json()).cwd, undefined);
+
+  // CLI: `agent ask --cwd`, `agent cwd`, and guard refusal for agent/mcp callers.
+  const runJson = async (argv: string[], opts?: { agent?: boolean; mcp?: boolean }) => {
+    let out = "";
+    let err = "";
+    const code = await run(argv, { stdout: (x) => (out += x), stderr: (x) => (err += x), stdin: () => "", isTTY: false, env: process.env }, { etude: e, ...opts });
+    return { code, out: out ? JSON.parse(out) : null, err };
+  };
+
+  const askRes = await runJson(["agent", "ask", "--profile", profileId, "--cwd", proj, "hello"]);
+  assert.equal(askRes.code, 0, askRes.err);
+  assert.equal(askRes.out.cwd, proj);
+  assert.equal(received().filter((x) => x.method === "session/new").at(-1).params.cwd, proj);
+
+  const setRes = await runJson(["agent", "cwd", askRes.out.conversation, proj2]);
+  assert.equal(setRes.code, 0, setRes.err);
+  assert.equal(setRes.out.cwd, proj2);
+
+  const blockedMcp = await runJson(["agent", "cwd", askRes.out.conversation, proj], { mcp: true });
+  assert.notEqual(blockedMcp.code, 0);
+
+  const clearRes = await runJson(["agent", "cwd", askRes.out.conversation, "none"]);
+  assert.equal(clearRes.code, 0, clearRes.err);
+  assert.equal(clearRes.out.cwd, undefined);
+  e.close();
+});

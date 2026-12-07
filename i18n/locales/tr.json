@@ -6705,5 +6705,14 @@
   "feedback.settingsTitle": "Geri bildirim",
   "feedback.settingsDescription": "Bir hata mı buldun, bir fikrin mi var? Doğrudan Etude ekibine gönder. Market destesindeki bir kartı bildirmek için çalışırken karttaki bayrağı kullan.",
   "feedback.reportBug": "Hata bildir",
-  "feedback.suggestIdea": "Fikir öner"
+  "feedback.suggestIdea": "Fikir öner",
+  "agent.folder.button": "Klasör",
+  "agent.folder.pickerAria": "Çalışma klasörü: {folder}",
+  "agent.folder.default": "Varsayılan",
+  "agent.folder.choose": "Klasör seç…",
+  "agent.folder.open": "Aç",
+  "agent.folder.recent": "Son kullanılanlar",
+  "agent.folder.notebook": "Defterde açık",
+  "agent.folder.switchedToast": "Sonraki yanıt {name} içinde çalışacak",
+  "agent.session.folder": "Çalışma klasörü"
 }

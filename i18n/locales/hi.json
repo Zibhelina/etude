@@ -6705,5 +6705,14 @@
   "feedback.settingsTitle": "फ़ीडबैक",
   "feedback.settingsDescription": "कोई बग मिला या कोई आइडिया है? सीधे Etude टीम को भेजें। Market डेक का कोई कार्ड रिपोर्ट करने के लिए पढ़ते समय कार्ड पर झंडा दबाएँ।",
   "feedback.reportBug": "बग बताएँ",
-  "feedback.suggestIdea": "आइडिया सुझाएँ"
+  "feedback.suggestIdea": "आइडिया सुझाएँ",
+  "agent.folder.button": "फ़ोल्डर",
+  "agent.folder.pickerAria": "कार्य फ़ोल्डर: {folder}",
+  "agent.folder.default": "डिफ़ॉल्ट",
+  "agent.folder.choose": "फ़ोल्डर चुनें…",
+  "agent.folder.open": "खोलें",
+  "agent.folder.recent": "हाल के",
+  "agent.folder.notebook": "नोटबुक में खुले",
+  "agent.folder.switchedToast": "अगला उत्तर {name} में चलेगा",
+  "agent.session.folder": "कार्य फ़ोल्डर"
 }

@@ -27605,5 +27605,47 @@
     "description": "Settings button that opens the idea dialog.",
     "kind": "button",
     "maxChars": 22
+  },
+  "agent.folder.button": {
+    "description": "Short label on the working folder picker pill in the agent chat composer when no custom folder is set.",
+    "kind": "button"
+  },
+  "agent.folder.pickerAria": {
+    "description": "Accessible label and tooltip for the working folder picker pill in the agent chat composer.",
+    "kind": "label",
+    "vars": {
+      "folder": "Full path or display string of the active working folder (e.g. ~/Projects/etude or ~)."
+    }
+  },
+  "agent.folder.default": {
+    "description": "Option in the chat working folder picker that resets the chat to the agent profile default folder.",
+    "kind": "label"
+  },
+  "agent.folder.choose": {
+    "description": "Button in the chat working folder popover that opens the native OS folder chooser dialog.",
+    "kind": "button"
+  },
+  "agent.folder.open": {
+    "description": "Submit button next to the manual folder path input in the chat working folder popover.",
+    "kind": "button"
+  },
+  "agent.folder.recent": {
+    "description": "Section heading for recently used working folders in the chat working folder popover.",
+    "kind": "label"
+  },
+  "agent.folder.notebook": {
+    "description": "Section heading for local folders currently open in Etude Notebook inside the chat working folder popover.",
+    "kind": "label"
+  },
+  "agent.folder.switchedToast": {
+    "description": "Toast shown when the user changes the working folder on an existing chat with messages.",
+    "kind": "toast",
+    "vars": {
+      "name": "Short name of the newly selected folder, or the localized word for Default."
+    }
+  },
+  "agent.session.folder": {
+    "description": "Row label for the working folder inside the chat session details popover.",
+    "kind": "label"
   }
 }

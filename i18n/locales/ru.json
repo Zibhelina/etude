@@ -7401,5 +7401,14 @@
   "feedback.settingsTitle": "Отзывы",
   "feedback.settingsDescription": "Нашли ошибку или есть идея? Отправьте её прямо команде Etude. Чтобы сообщить о карточке из колоды Market, нажмите флажок на карточке во время занятия.",
   "feedback.reportBug": "Сообщить об ошибке",
-  "feedback.suggestIdea": "Предложить идею"
+  "feedback.suggestIdea": "Предложить идею",
+  "agent.folder.button": "Папка",
+  "agent.folder.pickerAria": "Рабочая папка: {folder}",
+  "agent.folder.default": "По умолчанию",
+  "agent.folder.choose": "Выбрать папку…",
+  "agent.folder.open": "Открыть",
+  "agent.folder.recent": "Недавние",
+  "agent.folder.notebook": "Открытые в блокноте",
+  "agent.folder.switchedToast": "Следующий ответ выполнится в {name}",
+  "agent.session.folder": "Рабочая папка"
 }

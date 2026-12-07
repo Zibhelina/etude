@@ -7401,5 +7401,14 @@
   "feedback.settingsTitle": "Opinie",
   "feedback.settingsDescription": "Znalazłeś błąd albo masz pomysł? Wyślij go prosto do zespołu Etude. Aby zgłosić kartę z talii z Market, użyj flagi na karcie podczas nauki.",
   "feedback.reportBug": "Zgłoś błąd",
-  "feedback.suggestIdea": "Zaproponuj pomysł"
+  "feedback.suggestIdea": "Zaproponuj pomysł",
+  "agent.folder.button": "Folder",
+  "agent.folder.pickerAria": "Folder roboczy: {folder}",
+  "agent.folder.default": "Domyślny",
+  "agent.folder.choose": "Wybierz folder…",
+  "agent.folder.open": "Otwórz",
+  "agent.folder.recent": "Ostatnie",
+  "agent.folder.notebook": "Otwarte w notesie",
+  "agent.folder.switchedToast": "Następna odpowiedź zostanie uruchomiona w {name}",
+  "agent.session.folder": "Folder roboczy"
 }

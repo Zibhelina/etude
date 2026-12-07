@@ -6705,5 +6705,14 @@
   "feedback.settingsTitle": "Feedback",
   "feedback.settingsDescription": "Een bug gevonden of een idee? Stuur het direct naar het Etude-team. Om een kaart uit een Market-deck te melden, gebruik je tijdens het leren het vlaggetje op de kaart.",
   "feedback.reportBug": "Bug melden",
-  "feedback.suggestIdea": "Idee voorstellen"
+  "feedback.suggestIdea": "Idee voorstellen",
+  "agent.folder.button": "Map",
+  "agent.folder.pickerAria": "Werkmap: {folder}",
+  "agent.folder.default": "Standaard",
+  "agent.folder.choose": "Map kiezen…",
+  "agent.folder.open": "Openen",
+  "agent.folder.recent": "Recent",
+  "agent.folder.notebook": "Geopend in notitieboek",
+  "agent.folder.switchedToast": "Het volgende antwoord wordt uitgevoerd in {name}",
+  "agent.session.folder": "Werkmap"
 }

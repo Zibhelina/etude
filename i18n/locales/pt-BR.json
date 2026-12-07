@@ -7353,5 +7353,14 @@
   "feedback.settingsTitle": "Feedback",
   "feedback.settingsDescription": "Encontrou um bug ou tem uma ideia? Mande direto para a equipe do Etude. Para reportar um card de um deck do Market, use a bandeira no card enquanto estuda.",
   "feedback.reportBug": "Reportar bug",
-  "feedback.suggestIdea": "Sugerir ideia"
+  "feedback.suggestIdea": "Sugerir ideia",
+  "agent.folder.button": "Pasta",
+  "agent.folder.pickerAria": "Pasta de trabalho: {folder}",
+  "agent.folder.default": "Padrão",
+  "agent.folder.choose": "Escolher pasta…",
+  "agent.folder.open": "Abrir",
+  "agent.folder.recent": "Recentes",
+  "agent.folder.notebook": "Abertas no Caderno",
+  "agent.folder.switchedToast": "A próxima resposta será executada em {name}",
+  "agent.session.folder": "Pasta de trabalho"
 }

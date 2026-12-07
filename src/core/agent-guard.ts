@@ -156,6 +156,7 @@ function sharedUserOnlyRefusal(name: string): string | null {
   const profile = profileCommandRefusal(name);
   if (profile) return profile;
   if (FOLDER_USER_ONLY.has(name)) return `the assistant can't choose which folders on this computer are open in the Notebook (\`etude ${name}\`). ${user}`;
+  if (name === "agent cwd") return `the assistant can't change a chat's working folder on this computer (\`etude ${name}\`). ${user}`;
   if (ACTIVITY_USER_ONLY.has(name)) return `the assistant can't turn Activity on or off, change how long it's kept or delete it (\`etude ${name}\`): that's the user's choice, in Settings → Privacy or with the etude CLI.`;
   if (PLUGIN_USER_ONLY.has(name)) return `the assistant can't install, enable, disable, uninstall or change permissions for plugins (\`etude ${name}\`): that's the user's choice, in Settings → Plugins or with the etude CLI.`;
   if (SHARE_USER_ONLY.has(name)) return `the assistant can't share notes, invite people or change share membership (\`etude ${name}\`). ${user}`;

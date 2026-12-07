@@ -6705,5 +6705,14 @@
   "feedback.settingsTitle": "Feedback",
   "feedback.settingsDescription": "Found a bug or have an idea? Send it straight to the Etude team. To report a card from a Market deck, use the flag on the card while you study.",
   "feedback.reportBug": "Report a bug",
-  "feedback.suggestIdea": "Suggest an idea"
+  "feedback.suggestIdea": "Suggest an idea",
+  "agent.folder.button": "Folder",
+  "agent.folder.pickerAria": "Working folder: {folder}",
+  "agent.folder.default": "Default",
+  "agent.folder.choose": "Choose folder…",
+  "agent.folder.open": "Open",
+  "agent.folder.recent": "Recent",
+  "agent.folder.notebook": "Open in Notebook",
+  "agent.folder.switchedToast": "Next reply will run in {name}",
+  "agent.session.folder": "Working folder"
 }

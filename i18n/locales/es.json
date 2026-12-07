@@ -7053,5 +7053,14 @@
   "feedback.settingsTitle": "Comentarios",
   "feedback.settingsDescription": "¿Has encontrado un fallo o tienes una idea? Envíalo directamente al equipo de Etude. Para informar de una tarjeta de un mazo del Market, usa la bandera de la tarjeta mientras estudias.",
   "feedback.reportBug": "Informar de un fallo",
-  "feedback.suggestIdea": "Sugerir una idea"
+  "feedback.suggestIdea": "Sugerir una idea",
+  "agent.folder.button": "Carpeta",
+  "agent.folder.pickerAria": "Carpeta de trabajo: {folder}",
+  "agent.folder.default": "Predeterminada",
+  "agent.folder.choose": "Elegir carpeta…",
+  "agent.folder.open": "Abrir",
+  "agent.folder.recent": "Recientes",
+  "agent.folder.notebook": "Abiertas en el cuaderno",
+  "agent.folder.switchedToast": "La próxima respuesta se ejecutará en {name}",
+  "agent.session.folder": "Carpeta de trabajo"
 }

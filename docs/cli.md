@@ -299,6 +299,7 @@ These work on every command, before or after the command words.
   - [`note canvas add`](#note-canvas-add) Draw on a canvas: a rectangle, ellipse, diamond, text, arrow, line, picture or frame. Shapes take a label with --text; arrows connect two elements with --from and --to.
   - [`note canvas edit`](#note-canvas-edit) Change an element: its words, colours, size, place (--x/--y, or --dx/--dy to nudge), ends (arrows), or bring it to the front or send it to the back. A shape's label and the arrows tied to it follow.
   - [`note canvas delete`](#note-canvas-delete) Remove elements from a canvas, with their labels; arrows that pointed at them stay, let go.
+  - [`note canvas batch`](#note-canvas-batch) Apply a JSON list of add, edit and delete operations to a canvas in one save (`as` on add sets a local alias usable in from/to/element).
   - [`note portal`](#note-portal) Open a portal in a page: a window onto a web file (live), a canvas or a kanban board, at the end of the page or at --at. Edits to the note show through every portal to it.
   - [`note move`](#note-move) Put a page inside another page, or at the top level with --top.
   - [`note archive`](#note-archive) Archive a page and the pages inside it. Nothing is deleted.
@@ -575,6 +576,7 @@ These work on every command, before or after the command words.
   - [`agent ask`](#agent-ask) Send a message to the assistant and wait for its reply. It can run Etude commands on the collection.
   - [`agent list`](#agent-list) Conversations with the assistant, newest first.
   - [`agent show`](#agent-show) One conversation with all its messages, the commands run and their output.
+  - [`agent cwd`](#agent-cwd) Set or clear the working folder for a conversation with an external agent.
   - [`agent rename`](#agent-rename) Give a conversation your own title. Automatic titles stop for it.
   - [`agent delete`](#agent-delete) Delete a conversation and its attachments, and its session in the agent's own history when the agent keeps one (Hermes). Changes it made to the collection stay.
   - [`agent undo`](#agent-undo) Put the collection back as it was before one of the assistant's replies (default: its latest reply that changed something). Changes made after it are undone too.
@@ -2838,6 +2840,33 @@ Output: { removed: [ids] }
 
 ```sh
 etude note canvas delete Board k3Fh2 Qp81a
+```
+
+### etude note canvas batch
+
+<a id="note-canvas-batch"></a>
+
+Apply a JSON list of add, edit and delete operations to a canvas in one save (`as` on add sets a local alias usable in from/to/element).
+
+```
+etude note canvas batch <canvas> [flags]
+```
+
+*writes · `--dry-run`*
+
+| Argument | Description |
+| --- | --- |
+| `canvas` | The canvas: id (or its start), exact title, or path (collection or fs:). |
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--ops <JSON>` | string | JSON array of { action: 'add' \| 'edit' \| 'delete', ... }. `-` reads stdin. |
+| `--dry-run` | boolean | Show what would change without writing anything. |
+
+Output: { results, elements }
+
+```sh
+etude note canvas batch Board --ops '[{"action":"add","type":"ellipse","as":"a","x":0,"y":0,"text":"A"},{"action":"add","type":"ellipse","as":"b","x":200,"y":0,"text":"B"},{"action":"add","type":"line","from":"a","to":"b"}]'
 ```
 
 ### etude note portal
@@ -8889,13 +8918,15 @@ etude agent ask <message...> [flags]
 | `-p, --profile <ID>` | string | Who to talk to, a profile id from `etude agents` (default: the default profile). Only for a new conversation. |
 | `-m, --model <REF>` | string | Model ref for a profile whose brain is a model: chatgpt:<model>, openrouter:<model> or custom:<model>. Default: the conversation's, then the profile's, then the last used, then the agent setting, then the feedback model. |
 | `--attach <FILE> (repeatable)` | string | Attach a file (image, PDF, text, .apkg). Repeat for several. |
+| `--cwd <DIR>` | string | For an external agent: working folder on this computer for this chat (a full path or ~/…, or `none` to use the agent's default). |
 | `-y, --yes` | boolean | Allow destructive commands without asking. |
 
-Output: { conversation, profile, reply, commands: [{ command, status, exit }], changed, canUndo, model, ms, error? }
+Output: { conversation, profile, cwd?, reply, commands: [{ command, status, exit }], changed, canUndo, model, ms, error? }
 
 ```sh
 etude agent ask "make a deck from these notes" --attach notes.md
 etude agent ask -c 1a2b3c4d "now move it under Languages"
+etude agent ask --profile tutor --cwd ~/Projects/my-app "inspect this repo"
 etude agent ask --model openrouter:deepseek/deepseek-v4.1-flash-1017 "switch to the Nord theme"
 ```
 
@@ -8911,7 +8942,7 @@ etude agent list
 
 *read-only*
 
-Output: array of { id, title, model, profile, created, updated }
+Output: array of { id, title, model, profile, cwd?, created, updated }
 
 ### etude agent show
 
@@ -8929,7 +8960,31 @@ etude agent show <id>
 | --- | --- |
 | `id` | Conversation id. |
 
-Output: { id, title, model, profile, created, updated, messages: [{ id, role, content, created, snapshot, undone, canUndo }] }
+Output: { id, title, model, profile, cwd?, created, updated, messages: [{ id, role, content, created, snapshot, undone, canUndo }] }
+
+### etude agent cwd
+
+<a id="agent-cwd"></a>
+
+Set or clear the working folder for a conversation with an external agent.
+
+```
+etude agent cwd <id> <dir>
+```
+
+*writes*
+
+| Argument | Description |
+| --- | --- |
+| `id` | Conversation id. |
+| `dir` | Folder path on this computer (a full path or ~/…), or `none` to reset to the agent's default. |
+
+Output: { id, title, model, profile, cwd?, created, updated }
+
+```sh
+etude agent cwd 1a2b3c4d ~/Projects/my-app
+etude agent cwd 1a2b3c4d none
+```
 
 ### etude agent rename
 

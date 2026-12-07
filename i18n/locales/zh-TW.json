@@ -6357,5 +6357,14 @@
   "feedback.settingsTitle": "意見回饋",
   "feedback.settingsDescription": "發現錯誤或有想法？直接傳給 Etude 團隊。要回報 Market 牌組中的卡片，請在學習時點卡片上的旗幟。",
   "feedback.reportBug": "回報錯誤",
-  "feedback.suggestIdea": "提出想法"
+  "feedback.suggestIdea": "提出想法",
+  "agent.folder.button": "資料夾",
+  "agent.folder.pickerAria": "工作資料夾：{folder}",
+  "agent.folder.default": "預設",
+  "agent.folder.choose": "選擇資料夾…",
+  "agent.folder.open": "開啟",
+  "agent.folder.recent": "最近使用",
+  "agent.folder.notebook": "筆記本中已開啟",
+  "agent.folder.switchedToast": "下次回覆將在 {name} 中執行",
+  "agent.session.folder": "工作資料夾"
 }

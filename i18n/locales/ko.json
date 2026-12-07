@@ -6357,5 +6357,14 @@
   "feedback.settingsTitle": "피드백",
   "feedback.settingsDescription": "버그를 찾았거나 아이디어가 있나요? Etude 팀에 바로 보내 주세요. Market 덱의 카드를 신고하려면 학습 중에 카드의 깃발을 누르세요.",
   "feedback.reportBug": "버그 신고",
-  "feedback.suggestIdea": "아이디어 제안"
+  "feedback.suggestIdea": "아이디어 제안",
+  "agent.folder.button": "폴더",
+  "agent.folder.pickerAria": "작업 폴더: {folder}",
+  "agent.folder.default": "기본값",
+  "agent.folder.choose": "폴더 선택…",
+  "agent.folder.open": "열기",
+  "agent.folder.recent": "최근",
+  "agent.folder.notebook": "노트북에 열려 있음",
+  "agent.folder.switchedToast": "다음 응답은 {name}에서 실행됩니다",
+  "agent.session.folder": "작업 폴더"
 }

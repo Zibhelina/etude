@@ -38,7 +38,11 @@ export function agentRoutes(app: Hono, etude: Etude) {
   });
   app.post("/api/agent/conversations", async (c) => {
     const b = await body(c);
-    return c.json(agent.createConversation(b.model ?? null, typeof b.profile === "string" ? b.profile : null));
+    return c.json(agent.createConversation(b.model ?? null, typeof b.profile === "string" ? b.profile : null, typeof b.cwd === "string" ? b.cwd : null));
+  });
+  app.post("/api/agent/cwd/check", async (c) => {
+    const b = await body(c);
+    return c.json({ path: agent.checkCwd(typeof b.path === "string" ? b.path : "") });
   });
   // Agent profiles (who you talk to). The server is the user's own app; the assistant goes through the CLI guard.
   app.get("/api/agent/profiles", async (c) => c.json(agent.profiles()));
@@ -131,6 +135,7 @@ export function agentRoutes(app: Hono, etude: Etude) {
     if (typeof b.model === "string") agent.setConversationModel(c.req.param("id"), b.model);
     if (typeof b.title === "string") agent.renameConversation(c.req.param("id"), b.title);
     if (typeof b.pinned === "boolean") agent.pinConversation(c.req.param("id"), b.pinned);
+    if (b.cwd === null || typeof b.cwd === "string") agent.setConversationCwd(c.req.param("id"), b.cwd);
     return c.json(agent.conversation(c.req.param("id")));
   });
   // A chat's pickers besides who it's with (model, effort, speed) and how full its context is. `warm=1` may start the agent to ask.

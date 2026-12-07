@@ -6357,5 +6357,14 @@
   "feedback.settingsTitle": "フィードバック",
   "feedback.settingsDescription": "不具合を見つけた、またはアイデアがある？Etude チームに直接送ってください。Market のデッキのカードを報告するには、学習中にカードの旗ボタンを使います。",
   "feedback.reportBug": "不具合を報告",
-  "feedback.suggestIdea": "アイデアを提案"
+  "feedback.suggestIdea": "アイデアを提案",
+  "agent.folder.button": "フォルダ",
+  "agent.folder.pickerAria": "作業フォルダ: {folder}",
+  "agent.folder.default": "デフォルト",
+  "agent.folder.choose": "フォルダを選択…",
+  "agent.folder.open": "開く",
+  "agent.folder.recent": "最近",
+  "agent.folder.notebook": "ノートブックで開いているフォルダ",
+  "agent.folder.switchedToast": "次の応答は {name} で実行されます",
+  "agent.session.folder": "作業フォルダ"
 }

@@ -7053,5 +7053,14 @@
   "feedback.settingsTitle": "Avis",
   "feedback.settingsDescription": "Un bug ou une idée ? Envoyez-le directement à l’équipe Etude. Pour signaler une carte d’un paquet du Market, utilisez le drapeau sur la carte pendant l’étude.",
   "feedback.reportBug": "Signaler un bug",
-  "feedback.suggestIdea": "Proposer une idée"
+  "feedback.suggestIdea": "Proposer une idée",
+  "agent.folder.button": "Dossier",
+  "agent.folder.pickerAria": "Dossier de travail : {folder}",
+  "agent.folder.default": "Par défaut",
+  "agent.folder.choose": "Choisir un dossier…",
+  "agent.folder.open": "Ouvrir",
+  "agent.folder.recent": "Récents",
+  "agent.folder.notebook": "Ouverts dans le carnet",
+  "agent.folder.switchedToast": "La prochaine réponse s’exécutera dans {name}",
+  "agent.session.folder": "Dossier de travail"
 }

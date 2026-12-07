@@ -144,6 +144,8 @@ export interface Conversation {
   pinned?: boolean;
   /** The agent profile the chat is with (settings.agentProfiles); older chats are Minimi's. */
   profile: string;
+  /** Working folder on this computer for an external agent, when this chat overrides the agent's default. */
+  cwd?: string;
 }
 
 export type ModelProvider =
@@ -223,10 +225,13 @@ export const agentApi = {
   localProgress: (model?: string | null) => call<LocalProgress>("GET", `/api/agent/local-progress${model ? `?model=${enc(model)}` : ""}`),
   list: () => call<{ conversations: Conversation[]; running: string[]; background?: string[] }>("GET", "/api/agent/conversations"),
   get: (id: string) => call<Conversation & { messages: Message[]; running: string | null; tasks?: BackgroundTask[] }>("GET", `/api/agent/conversations/${enc(id)}`),
-  create: (model: string | null, profile?: string | null) => call<Conversation>("POST", "/api/agent/conversations", { model, ...(profile ? { profile } : {}) }),
+  create: (model: string | null, profile?: string | null, cwd?: string | null) =>
+    call<Conversation>("POST", "/api/agent/conversations", { model, ...(profile ? { profile } : {}), ...(cwd ? { cwd } : {}) }),
   /** `agentSession`: the chat's session in the agent's own history (Hermes), deleted with it or why not. */
   remove: (id: string) => call<{ deleted: string; agentSession?: { id: string; deleted: boolean; error?: string } }>("DELETE", `/api/agent/conversations/${enc(id)}`),
   setModel: (id: string, model: string) => call<Conversation>("PATCH", `/api/agent/conversations/${enc(id)}`, { model }),
+  setCwd: (id: string, cwd: string | null) => call<Conversation>("PATCH", `/api/agent/conversations/${enc(id)}`, { cwd }),
+  checkCwd: (path: string) => call<{ path: string }>("POST", "/api/agent/cwd/check", { path }),
   pin: (id: string, pinned: boolean) => call<Conversation>("PATCH", `/api/agent/conversations/${enc(id)}`, { pinned }),
   search: (q: string) => call<{ results: { id: string; snippet: string; role: "title" | "user" | "assistant" }[] }>("GET", `/api/agent/conversations/search?q=${enc(q)}`),
   rename: (id: string, title: string) => call<Conversation>("PATCH", `/api/agent/conversations/${enc(id)}`, { title }),

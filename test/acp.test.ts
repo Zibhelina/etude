@@ -925,7 +925,7 @@ test("acp: per-chat cwd overrides agent default, skips mismatched spare session,
   assert.equal(newSessions().at(-1).params.cwd, dirB);
   assert.notEqual(a.conversation(conv.id).acpSession, firstSid);
   const lastPrompt = received().filter((x) => x.method === "session/prompt").at(-1);
-  assert.ok(JSON.stringify(lastPrompt.params.prompt).includes(dirB));
+  assert.ok(lastPrompt.params.prompt.some((b: any) => typeof b.text === "string" && b.text.includes(dirB)));
 
   // Clear folder override: falls back to the agent's defaultDir (reusing the waiting defaultDir spare session!).
   const reset = a.setConversationCwd(conv.id, null);

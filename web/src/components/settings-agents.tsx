@@ -1214,7 +1214,7 @@ function AnimationField({ clips, poster, onClips, busy }: { clips: Partial<Agent
           <ul className="flex flex-col">
             {CLIP_NAMES.map((k) => (
               <li key={k} className="flex min-h-8 items-center gap-2 py-1 text-[13px] @[30rem]/agent:py-0.5" data-clip-slot={k}>
-                {clips[k] ? <Check className="size-3.5 shrink-0 text-primary" aria-label={t("settings.agents.look.clipAddedAria")} /> : <Film className="size-3.5 shrink-0 text-muted-foreground/60" aria-hidden />}
+                {clips[k] ? <Check className="size-3.5 shrink-0 text-primary" aria-label={t("settings.agents.look.clipAddedAria")} /> : <Film className="size-3.5 shrink-0 text-muted-foreground opacity-60" aria-hidden />}
                 {/* One line on a wide card; on a narrow one what the clip does goes under its name. */}
                 <span className="min-w-0 flex-1 @[30rem]/agent:truncate">
                   {t(CLIP_LABEL_KEY[k])} <span className="block text-[12px] text-muted-foreground @[30rem]/agent:inline @[30rem]/agent:text-[13px]"><span className="hidden @[30rem]/agent:inline">· </span>{t(CLIP_HINT_KEY[k])}</span>
@@ -1427,7 +1427,7 @@ function ApiProvidersBlock({ saved, onChanged }: { saved: SettingsResponse; onCh
                 {isSet ? (
                   <CircleCheck className="size-4 shrink-0 text-success" />
                 ) : (
-                  <CircleAlert className="size-4 shrink-0 text-muted-foreground/60" />
+                  <CircleAlert className="size-4 shrink-0 text-muted-foreground opacity-60" />
                 )}
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-baseline gap-x-2">

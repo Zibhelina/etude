@@ -663,7 +663,7 @@ function WorkspaceSidebarBlock() {
                 )}
               >
                 <span className="flex min-w-0 items-center gap-2.5">
-                  <Icon className={cn("size-4 shrink-0", visible ? "text-foreground/85" : "text-muted-foreground/70")} />
+                  <Icon className={cn("size-4 shrink-0", visible ? "text-foreground opacity-85" : "text-muted-foreground opacity-70")} />
                   <span className="truncate font-medium">{label}</span>
                 </span>
                 <Switch

@@ -385,7 +385,7 @@ export function StarterShelf({ onImport }: { onImport(): void }) {
           >
             <div className="flex items-center justify-between gap-2">
               <Icon className="size-[19px] text-muted-foreground transition-colors group-hover:text-foreground" strokeWidth={1.8} />
-              <ArrowUpRight className="size-4 text-muted-foreground/45 transition-[color,transform] duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-foreground" />
+              <ArrowUpRight className="size-4 text-muted-foreground opacity-45 transition-[color,opacity,transform] duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-foreground group-hover:opacity-100" />
             </div>
             <div>
               <div className="text-[14px] leading-snug font-semibold text-foreground">{title}</div>

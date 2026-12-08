@@ -188,7 +188,7 @@ function Blank({ plus, className }: { plus?: boolean; className?: string }) {
     <div className={cn("relative h-[126px] w-[180px]", className)} aria-hidden>
       <i className="absolute inset-x-5 top-0 h-[70%] rotate-[-6deg] rounded-xl bg-secondary shadow-[0_0_0_1px_var(--border)]" />
       <i className="absolute inset-x-3 top-2 h-[74%] rotate-[4deg] rounded-xl bg-secondary shadow-[0_0_0_1px_var(--border)]" />
-      <i className="browse-paper absolute inset-x-0 top-5 grid h-[78%] place-items-center text-muted-foreground/60">{plus && <Plus className="size-7" />}</i>
+      <i className="browse-paper absolute inset-x-0 top-5 grid h-[78%] place-items-center text-muted-foreground">{plus && <Plus className="size-7 opacity-60" />}</i>
     </div>
   );
 }

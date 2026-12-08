@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.7.1
+
+- **Ask composer layout:** redesigned the Ask composer into a cleaner two-tier layout — a full-width prompt card with attach, agent, model, voice dictation, and send inside, and a quiet session status rail underneath for harness, reasoning effort, mode, and working folder with horizontal scroll, edge fade, and pinned permission and context indicators.
+
 ## 3.7.0
 
 - **Per-chat working folder for Ask agents:** choose or enter a specific local working directory per conversation with external ACP agents via the new composer folder picker (native OS picker on desktop, manual path input, recent folders, and open Notebook folders), session details display, `--cwd` on `etude agent ask`, and `etude agent cwd`.

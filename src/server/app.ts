@@ -14,6 +14,7 @@ import { shareRoutes } from "./share.ts";
 import { accountRoutes } from "./account.ts";
 import { folderRoutes } from "./folders.ts";
 import { collectionRoutes } from "./routes-collection.ts";
+import { calendarRoutes } from "./routes-calendar.ts";
 import { studyRoutes } from "./routes-study.ts";
 import { settingsRoutes } from "./routes-settings.ts";
 import { agentRoutes } from "./routes-agent.ts";
@@ -210,6 +211,7 @@ export function createApp(etude: Etude, opts: AppOptions = {}) {
   accountRoutes(app as any, etude);
   folderRoutes(app, etude, body);
   collectionRoutes(app, etude);
+  calendarRoutes(app, etude);
   studyRoutes(app, etude);
   settingsRoutes(app, etude);
   agentRoutes(app, etude);

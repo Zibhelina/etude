@@ -1,0 +1,1143 @@
+// Unified local-first Calendar screen served at both /calendar and /agenda.
+// Supports Day, Week (7-day or 5-day workweek), Month, Year, and Agenda views,
+// collapsible sidebar rail, .ics import/export & subscription sync, Etude overlays
+// (Exams, Board tasks, FSRS Due cards), live search, and keyboard shortcuts.
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  PanelLeft,
+  Plus,
+  Search,
+  X,
+} from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import {
+  api,
+  type Agenda,
+  type AgendaItem,
+  type CalendarEditScope,
+  type CalendarEventInput,
+  type CalendarInfo,
+  type CalendarOccurrence,
+} from "@/lib/api";
+import { useI18n } from "@/lib/i18n";
+import { usePhone } from "@/lib/phone";
+import { navigate } from "@/lib/router";
+import { etudeFetch } from "@/lib/transport";
+import { CalendarRail } from "./calendar-rail";
+import { TimeGrid } from "./time-grid";
+import { MonthView } from "./month-view";
+import { YearView } from "./year-view";
+import { AgendaView } from "./agenda-view";
+import { EventPopover } from "./event-popover";
+import { EventDialog, type EventEditorSeed } from "./event-dialog";
+import {
+  CalendarFormDialog,
+  DeleteCalendarDialog,
+  ScopeDialog,
+  SubscribeDialog,
+} from "./calendar-dialogs";
+import {
+  CALENDAR_SWATCHES,
+  EXAM_COLOR,
+  TASK_COLOR,
+  addDaysKey,
+  dayKey,
+  diffDaysKey,
+  eventColor,
+  eventDaySpan,
+  formatEventWhen,
+  formatViewHeading,
+  fromDayKey,
+  safeTag,
+  stepAnchor,
+  threeDayWindowOf,
+  viewQueryWindow,
+  weekDaysOf,
+  type CalendarView,
+  type OverlayPrefs,
+} from "./calendar-utils";
+import "./calendar.css";
+
+const VIEW_KEY = "etude.calendar.view";
+const OVERLAY_KEY = "etude.calendar.overlays";
+const WEEKENDS_KEY = "etude.calendar.weekends";
+const RAIL_KEY = "etude.calendar.rail";
+
+const VIEWS: { id: CalendarView; label: string; short: string; key: string }[] = [
+  { id: "day", label: "Day", short: "Day", key: "D" },
+  { id: "week", label: "Week", short: "Wk", key: "W" },
+  { id: "month", label: "Month", short: "Mo", key: "M" },
+  { id: "year", label: "Year", short: "Yr", key: "Y" },
+  { id: "agenda", label: "Agenda", short: "List", key: "A" },
+];
+
+function readInitialView(isPhone: boolean): CalendarView {
+  if (isPhone || (typeof window !== "undefined" && window.innerWidth <= 680)) {
+    return "day";
+  }
+  try {
+    const raw = localStorage.getItem(VIEW_KEY);
+    if (raw === "day" || raw === "week" || raw === "month" || raw === "year" || raw === "agenda") return raw;
+  } catch {}
+  return "week";
+}
+
+function readOverlays(): OverlayPrefs {
+  try {
+    const raw = JSON.parse(localStorage.getItem(OVERLAY_KEY) ?? "{}");
+    return {
+      exams: raw.exams !== false,
+      tasks: raw.tasks !== false,
+      due: raw.due !== false,
+    };
+  } catch {
+    return { exams: true, tasks: true, due: true };
+  }
+}
+
+function readWeekends(): boolean {
+  try {
+    return localStorage.getItem(WEEKENDS_KEY) !== "0";
+  } catch {
+    return true;
+  }
+}
+
+function readRailOpen(): boolean {
+  if (typeof window !== "undefined" && window.innerWidth <= 980) return false;
+  try {
+    return localStorage.getItem(RAIL_KEY) !== "0";
+  } catch {
+    return true;
+  }
+}
+
+function isTypingTarget(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null;
+  if (!el) return false;
+  return (
+    el.isContentEditable ||
+    /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) ||
+    Boolean(el.closest?.("[contenteditable=true], .cm-editor, iframe, .excalidraw"))
+  );
+}
+
+async function downloadIcs(url: string, fallbackName: string) {
+  const res = await etudeFetch(url);
+  if (!res.ok) throw new Error(res.statusText || `HTTP ${res.status}`);
+  const blob = await res.blob();
+  const objUrl = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = objUrl;
+  a.download = fallbackName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  window.setTimeout(() => URL.revokeObjectURL(objUrl), 60_000);
+}
+
+type PendingMove = {
+  event: CalendarOccurrence;
+  startAt: string;
+  endAt: string;
+  allDay?: boolean;
+};
+
+type SearchHit =
+  | { kind: "event"; key: string; title: string; subtitle: string; color: string; date: Date; event: CalendarOccurrence }
+  | { kind: "agenda"; key: string; title: string; subtitle: string; color: string; date: Date; item: AgendaItem };
+
+export function CalendarPage() {
+  const { locale } = useI18n();
+  const isPhone = usePhone();
+  const tag = safeTag(locale);
+
+  const [view, setViewState] = useState<CalendarView>(() => readInitialView(isPhone));
+  const [anchor, setAnchor] = useState<Date>(() => new Date());
+  const [railOpen, setRailOpen] = useState<boolean>(readRailOpen);
+  const [overlays, setOverlays] = useState<OverlayPrefs>(readOverlays);
+  const [showWeekends, setShowWeekends] = useState<boolean>(readWeekends);
+  const [showPastAgenda, setShowPastAgenda] = useState(false);
+
+  const [calendars, setCalendars] = useState<CalendarInfo[]>([]);
+  const [events, setEvents] = useState<CalendarOccurrence[]>([]);
+  const [forecast, setForecast] = useState<Record<string, number>>({});
+  const [agenda, setAgenda] = useState<Agenda | null>(null);
+  const [miniDensity, setMiniDensity] = useState<Record<string, number>>({});
+  const [decks, setDecks] = useState<string[]>([]);
+  const [notes, setNotes] = useState<{ id: string; title: string }[]>([]);
+  const [syncingIds, setSyncingIds] = useState<Set<string>>(() => new Set());
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
+
+  // Interactive overlays & dialogs
+  const [popover, setPopover] = useState<{ event: CalendarOccurrence; rect: DOMRect } | null>(null);
+  const [editorSeed, setEditorSeed] = useState<EventEditorSeed | null>(null);
+  const [calForm, setCalForm] = useState<{ open: boolean; editing: CalendarInfo | null }>({ open: false, editing: null });
+  const [subOpen, setSubOpen] = useState(false);
+  const [deletingCal, setDeletingCal] = useState<CalendarInfo | null>(null);
+  const [pendingMove, setPendingMove] = useState<PendingMove | null>(null);
+
+  // Live toolbar search
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const [searchHits, setSearchHits] = useState<SearchHit[]>([]);
+  const [searchBusy, setSearchBusy] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  // Live container width tracking so split-pane / narrow-window layouts adapt to the
+  // calendar's own pane width (not window.innerWidth).
+  const shellRef = useRef<HTMLDivElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
+  const [shellWidth, setShellWidth] = useState<number>(() => (typeof window !== "undefined" ? window.innerWidth : 1200));
+  const [mainWidth, setMainWidth] = useState<number>(() => (typeof window !== "undefined" ? window.innerWidth : 1200));
+  const prevOverlayRef = useRef<boolean | null>(null);
+
+  useLayoutEffect(() => {
+    const shell = shellRef.current;
+    const main = mainRef.current;
+    if (!shell) return;
+    const measure = () => {
+      const sw = Math.round(shell.getBoundingClientRect().width);
+      const mw = main ? Math.round(main.getBoundingClientRect().width) : sw;
+      if (sw > 0) setShellWidth(sw);
+      if (mw > 0) setMainWidth(mw);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(shell);
+    if (main) ro.observe(main);
+    return () => ro.disconnect();
+  }, []);
+
+  const isRailOverlay = shellWidth <= 900;
+  const isCompactSearch = shellWidth <= 880;
+  const isCompactHeading = shellWidth <= 460;
+  const isCompactWeek = isPhone || mainWidth < 600;
+  const isCompactMonth = isPhone || mainWidth < 560;
+
+  // Automatically collapse an open docked rail when the pane starts narrow or shrinks into overlay mode.
+  useEffect(() => {
+    const prev = prevOverlayRef.current;
+    prevOverlayRef.current = isRailOverlay;
+    if (isRailOverlay && (prev === null || prev === false)) {
+      setRailOpen(false);
+    }
+  }, [isRailOverlay]);
+
+  const todayKey = dayKey(new Date());
+
+  const setView = useCallback(
+    (next: CalendarView) => {
+      setViewState(next);
+      if (shellWidth > 680) {
+        try {
+          localStorage.setItem(VIEW_KEY, next);
+        } catch {}
+      }
+    },
+    [shellWidth],
+  );
+
+  const toggleRail = useCallback(() => {
+    setRailOpen((prev) => {
+      const next = !prev;
+      if (!isRailOverlay) {
+        try {
+          localStorage.setItem(RAIL_KEY, next ? "1" : "0");
+        } catch {}
+      }
+      return next;
+    });
+  }, [isRailOverlay]);
+
+  const toggleOverlay = useCallback((key: keyof OverlayPrefs) => {
+    setOverlays((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      try {
+        localStorage.setItem(OVERLAY_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  }, []);
+
+  const toggleWeekends = useCallback(() => {
+    setShowWeekends((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(WEEKENDS_KEY, next ? "1" : "0");
+      } catch {}
+      return next;
+    });
+  }, []);
+
+  const refresh = useCallback(() => setReloadTick((n) => n + 1), []);
+
+  const calMap = useMemo(() => new Map(calendars.map((c) => [c.id, c])), [calendars]);
+  const noteTitleMap = useMemo(() => new Map(notes.map((n) => [n.id, n.title])), [notes]);
+  const visibleCalIds = useMemo(() => calendars.filter((c) => c.visible).map((c) => c.id), [calendars]);
+  const defaultColor = useMemo(
+    () => calendars.find((c) => c.isDefault)?.color ?? calendars[0]?.color ?? CALENDAR_SWATCHES[0].hex,
+    [calendars],
+  );
+
+  // Fetch deck & note lists lazily for the Event Editor link selectors and popover labels.
+  useEffect(() => {
+    let alive = true;
+    api
+      .decks()
+      .then((list) => alive && setDecks(list.map((d) => d.name)))
+      .catch(() => {});
+    api
+      .notes()
+      .then((list) => alive && setNotes(list.filter((n) => n.kind !== "folder").map((n) => ({ id: n.id, title: n.title }))))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [reloadTick]);
+
+  // Fetch calendars + active window events + due-card forecast + agenda overlays.
+  const win = useMemo(
+    () => viewQueryWindow(anchor, view, showPastAgenda, isCompactWeek),
+    [anchor, view, showPastAgenda, isCompactWeek],
+  );
+
+  useEffect(() => {
+    let alive = true;
+    const needForecast = overlays.due && (view === "day" || view === "week" || view === "month");
+    const needPastAgenda = view !== "agenda" || showPastAgenda;
+    Promise.all([
+      api.calendars(),
+      api.calendarEvents({ start: win.start, end: win.end, forecast: needForecast }),
+      api.agenda(needPastAgenda),
+    ])
+      .then(([cals, evRes, ag]) => {
+        if (!alive) return;
+        setCalendars(cals);
+        setEvents(evRes.events);
+        setForecast(evRes.forecast ?? {});
+        setAgenda(ag);
+        setLoadError(null);
+      })
+      .catch((err) => {
+        if (!alive) return;
+        const msg = (err as Error).message;
+        setLoadError(msg);
+        toast.error(msg);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [win.start, win.end, overlays.due, view, showPastAgenda, reloadTick]);
+
+  // Reload on window focus so CLI/MCP/other-tab changes appear immediately.
+  useEffect(() => {
+    const onFocus = () => setReloadTick((n) => n + 1);
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, []);
+
+  // Build visible events (instant optimistic filtering when toggling a calendar checkbox).
+  const visibleIdSet = useMemo(() => new Set(visibleCalIds), [visibleCalIds]);
+  const visibleEvents = useMemo(
+    () => events.filter((ev) => visibleIdSet.has(ev.calendarId)),
+    [events, visibleIdSet],
+  );
+  const agendaItems = agenda?.items ?? [];
+
+  // Mini-month event dots around the active anchor's month.
+  useEffect(() => {
+    const map: Record<string, number> = {};
+    const bump = (dk: string) => {
+      map[dk] = (map[dk] ?? 0) + 1;
+    };
+    for (const ev of visibleEvents) {
+      const { startDay, endDay } = eventDaySpan(ev);
+      const span = Math.min(45, Math.max(1, diffDaysKey(startDay, endDay)));
+      for (let i = 0; i < span; i++) bump(addDaysKey(startDay, i));
+    }
+    for (const item of agendaItems) {
+      if (item.kind === "exam" && !overlays.exams) continue;
+      if (item.kind === "task" && !overlays.tasks) continue;
+      bump(item.date);
+    }
+    setMiniDensity(map);
+  }, [visibleEvents, agendaItems, overlays.exams, overlays.tasks]);
+
+  // Debounced live search across events (-180d..+365d) + exams + tasks.
+  useEffect(() => {
+    const q = searchQuery.trim();
+    if (!q) {
+      setSearchHits([]);
+      setSearchBusy(false);
+      return;
+    }
+    let alive = true;
+    setSearchBusy(true);
+    const timer = window.setTimeout(async () => {
+      try {
+        const now = new Date();
+        const start = new Date(now.getFullYear(), now.getMonth() - 6, 1).toISOString();
+        const end = new Date(now.getFullYear(), now.getMonth() + 12, 1).toISOString();
+        const res = await api.calendarEvents({ start, end, q });
+        if (!alive) return;
+        const low = q.toLowerCase();
+        const hits: SearchHit[] = [];
+        for (const ev of res.events.slice(0, 24)) {
+          const dt = ev.allDay ? fromDayKey(ev.startAt) : new Date(ev.startAt);
+          hits.push({
+            kind: "event",
+            key: `ev:${ev.id}:${ev.occurrenceKey}`,
+            title: ev.title,
+            subtitle: formatEventWhen(ev, tag),
+            color: eventColor(ev, calMap),
+            date: dt,
+            event: ev,
+          });
+        }
+        for (const item of agendaItems) {
+          const text = item.kind === "exam" ? `${item.title} ${item.deck}` : `${item.title} ${item.board} ${item.column}`;
+          if (!text.toLowerCase().includes(low)) continue;
+          hits.push({
+            kind: "agenda",
+            key: item.kind === "exam" ? `exam:${item.deck}` : `task:${item.noteId}:${item.cardId}`,
+            title: item.kind === "exam" ? `Exam: ${item.title}` : item.title,
+            subtitle: item.date,
+            color: item.kind === "exam" ? EXAM_COLOR : TASK_COLOR,
+            date: fromDayKey(item.date),
+            item,
+          });
+        }
+        setSearchHits(hits.slice(0, 30));
+      } catch {
+        if (alive) setSearchHits([]);
+      } finally {
+        if (alive) setSearchBusy(false);
+      }
+    }, 180);
+    return () => {
+      alive = false;
+      window.clearTimeout(timer);
+    };
+  }, [searchQuery, agendaItems, calMap, tag]);
+
+  // Keyboard shortcuts (inactive while typing or when a dialog is open).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+      if (e.key === "Escape") {
+        if (popover) {
+          setPopover(null);
+          return;
+        }
+        if (searchOpen || mobileSearchOpen) {
+          setSearchOpen(false);
+          setMobileSearchOpen(false);
+          searchRef.current?.blur();
+          return;
+        }
+        if (isRailOverlay && railOpen) {
+          setRailOpen(false);
+        }
+        return;
+      }
+      if (isTypingTarget(e.target)) return;
+      if (document.querySelector('[role="dialog"]')) return;
+
+      const low = e.key.toLowerCase();
+      if (low === "d") {
+        e.preventDefault();
+        setView("day");
+      } else if (low === "w") {
+        e.preventDefault();
+        setView("week");
+      } else if (low === "m") {
+        e.preventDefault();
+        setView("month");
+      } else if (low === "y") {
+        e.preventDefault();
+        setView("year");
+      } else if (low === "a") {
+        e.preventDefault();
+        setView("agenda");
+      } else if (low === "t") {
+        e.preventDefault();
+        setAnchor(new Date());
+      } else if (e.key === "ArrowLeft" || low === "k") {
+        e.preventDefault();
+        setAnchor((prev) => stepAnchor(prev, view, -1, isCompactWeek));
+      } else if (e.key === "ArrowRight" || low === "j") {
+        e.preventDefault();
+        setAnchor((prev) => stepAnchor(prev, view, 1, isCompactWeek));
+      } else if (low === "c" || low === "n") {
+        e.preventDefault();
+        setEditorSeed({ mode: "create" });
+      } else if (e.key === "/") {
+        e.preventDefault();
+        if (isCompactSearch) setMobileSearchOpen(true);
+        window.setTimeout(() => {
+          searchRef.current?.focus();
+          setSearchOpen(true);
+        }, 0);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [view, popover, searchOpen, mobileSearchOpen, railOpen, setView, isRailOverlay, isCompactWeek, isCompactSearch]);
+
+  // ---------------------------------------------------------------- Handlers
+
+  const handleToggleCalendar = async (cal: CalendarInfo) => {
+    const next = !cal.visible;
+    setCalendars((prev) => prev.map((c) => (c.id === cal.id ? { ...c, visible: next } : c)));
+    try {
+      await api.updateCalendar(cal.id, { visible: next });
+    } catch (err) {
+      setCalendars((prev) => prev.map((c) => (c.id === cal.id ? { ...c, visible: cal.visible } : c)));
+      toast.error((err as Error).message);
+    }
+  };
+
+  const handleSubmitCalendarForm = async (data: { name: string; color: string; description: string; isDefault?: boolean }) => {
+    if (calForm.editing) {
+      await api.updateCalendar(calForm.editing.id, data);
+      toast.success(`Updated “${data.name}”`);
+    } else {
+      await api.createCalendar(data);
+      toast.success(`Created “${data.name}”`);
+    }
+    refresh();
+  };
+
+  const handleSubscribe = async (data: { url: string; name: string; color: string }) => {
+    const fallbackName = (() => {
+      try {
+        return new URL(data.url.replace(/^webcals?:\/\//i, "https://")).hostname;
+      } catch {
+        return "Subscribed calendar";
+      }
+    })();
+    const cal = await api.createCalendar({
+      name: data.name || fallbackName,
+      color: data.color,
+      source: "ics",
+      sourceUrl: data.url,
+    });
+    setSyncingIds((prev) => new Set(prev).add(cal.id));
+    try {
+      const res = await api.syncCalendar(cal.id);
+      toast.success(`Subscribed to “${res.calendar.name}” (${res.created} imported)`);
+    } catch (err) {
+      toast.error(`Saved subscription, but sync failed: ${(err as Error).message}`);
+    } finally {
+      setSyncingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(cal.id);
+        return next;
+      });
+      refresh();
+    }
+  };
+
+  const handleSyncCalendar = async (cal: CalendarInfo) => {
+    setSyncingIds((prev) => new Set(prev).add(cal.id));
+    try {
+      const res = await api.syncCalendar(cal.id);
+      toast.success(`Synced “${cal.name}”: ${res.created} added, ${res.updated} updated`);
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setSyncingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(cal.id);
+        return next;
+      });
+      refresh();
+    }
+  };
+
+  const handleDeleteCalendar = async (cal: CalendarInfo) => {
+    try {
+      await api.deleteCalendar(cal.id);
+      toast.success(`Deleted “${cal.name}”`);
+      setPopover(null);
+      refresh();
+    } catch (err) {
+      toast.error((err as Error).message);
+    }
+  };
+
+  const handleImportFile = async (file: File) => {
+    try {
+      const text = await file.text();
+      const targetId = calendars.find((c) => c.isDefault && c.source === "local")?.id ?? calendars.find((c) => c.source === "local")?.id;
+      const res = await api.importCalendarIcs({ calendarId: targetId, ics: text });
+      toast.success(`Imported into “${res.calendar.name}”: ${res.created} added, ${res.updated} updated, ${res.skipped} unchanged`);
+      refresh();
+    } catch (err) {
+      toast.error((err as Error).message);
+    }
+  };
+
+  const handleExportCalendar = async (cal?: CalendarInfo) => {
+    try {
+      const name = cal ? `${cal.name.replace(/[\\/:*?"<>|]+/g, " ").trim() || "calendar"}.ics` : "etude-calendar.ics";
+      await downloadIcs(api.calendarExportIcsUrl(cal?.id), name);
+    } catch (err) {
+      toast.error((err as Error).message);
+    }
+  };
+
+  const handleExportAgendaIcs = async (kind?: "exam" | "task") => {
+    try {
+      await downloadIcs(api.agendaIcsUrl(showPastAgenda, kind), "etude-agenda.ics");
+    } catch (err) {
+      toast.error((err as Error).message);
+    }
+  };
+
+  const handleSaveEvent = async (input: CalendarEventInput, scope: CalendarEditScope) => {
+    if (editorSeed?.mode === "edit" && editorSeed.event) {
+      const ev = editorSeed.event;
+      await api.updateCalendarEvent(ev.id, {
+        ...input,
+        scope,
+        occurrenceKey: ev.occurrenceKey,
+      });
+      toast.success("Event updated");
+    } else {
+      await api.createCalendarEvent(input);
+      toast.success("Event created");
+    }
+    setPopover(null);
+    refresh();
+  };
+
+  const handleDeleteEvent = async (ev: CalendarOccurrence, scope: CalendarEditScope) => {
+    try {
+      await api.deleteCalendarEvent(ev.id, { scope, occurrenceKey: ev.occurrenceKey });
+      toast.success("Event deleted");
+      setPopover(null);
+      refresh();
+    } catch (err) {
+      toast.error((err as Error).message);
+    }
+  };
+
+  const handleDuplicateEvent = async (ev: CalendarOccurrence) => {
+    try {
+      await api.createCalendarEvent({
+        calendarId: ev.calendarId,
+        title: `${ev.title} (copy)`,
+        description: ev.description,
+        location: ev.location,
+        url: ev.url,
+        startAt: ev.startAt,
+        endAt: ev.endAt,
+        allDay: ev.allDay,
+        timezone: ev.timezone,
+        rrule: null,
+        status: ev.status,
+        color: ev.color,
+        reminders: ev.reminders,
+        linkedNoteId: ev.linkedNoteId,
+        linkedDeck: ev.linkedDeck,
+      });
+      toast.success("Event duplicated");
+      setPopover(null);
+      refresh();
+    } catch (err) {
+      toast.error((err as Error).message);
+    }
+  };
+
+  const applyMove = async (move: PendingMove, scope: CalendarEditScope) => {
+    try {
+      await api.updateCalendarEvent(move.event.id, {
+        startAt: move.startAt,
+        endAt: move.endAt,
+        allDay: move.allDay,
+        scope,
+        occurrenceKey: move.event.occurrenceKey,
+      });
+      refresh();
+    } catch (err) {
+      toast.error((err as Error).message);
+    }
+  };
+
+  const handleMoveOrResizeTimed = (ev: CalendarOccurrence, startIso: string, endIso: string) => {
+    const move: PendingMove = { event: ev, startAt: startIso, endAt: endIso };
+    if (ev.isRecurring && !ev.isOverride) {
+      setPendingMove(move);
+    } else {
+      void applyMove(move, ev.isOverride ? "this" : "all");
+    }
+  };
+
+  const handleMoveEventToDay = (ev: CalendarOccurrence, targetDayKey: string) => {
+    let startAt: string;
+    let endAt: string;
+    if (ev.allDay) {
+      const span = Math.max(1, diffDaysKey(ev.startAt, ev.endAt));
+      if (targetDayKey === ev.startAt) return;
+      startAt = targetDayKey;
+      endAt = addDaysKey(targetDayKey, span);
+    } else {
+      const oldStart = new Date(ev.startAt);
+      const oldDay = dayKey(oldStart);
+      if (targetDayKey === oldDay) return;
+      const durMs = Math.max(0, Date.parse(ev.endAt) - Date.parse(ev.startAt));
+      const targetDate = fromDayKey(targetDayKey);
+      const nextStart = new Date(
+        targetDate.getFullYear(),
+        targetDate.getMonth(),
+        targetDate.getDate(),
+        oldStart.getHours(),
+        oldStart.getMinutes(),
+        oldStart.getSeconds(),
+      );
+      startAt = nextStart.toISOString();
+      endAt = new Date(nextStart.getTime() + durMs).toISOString();
+    }
+    const move: PendingMove = { event: ev, startAt, endAt, allDay: ev.allDay };
+    if (ev.isRecurring && !ev.isOverride) setPendingMove(move);
+    else void applyMove(move, ev.isOverride ? "this" : "all");
+  };
+
+  const openAgendaItem = (item: AgendaItem) => {
+    if (item.kind === "exam") navigate(`/deck?name=${encodeURIComponent(item.deck)}`);
+    else if (!isPhone) navigate(`/notes?id=${encodeURIComponent(item.noteId)}`);
+  };
+
+  const weekDays = useMemo(() => {
+    if (isCompactWeek) return threeDayWindowOf(anchor);
+    const all = weekDaysOf(anchor, 0);
+    return showWeekends ? all : all.filter((d) => d.getDay() !== 0 && d.getDay() !== 6);
+  }, [anchor, showWeekends, isCompactWeek]);
+
+  const heading = useMemo(
+    () => formatViewHeading(anchor, view, tag, { compactWeek: isCompactWeek, compactHeading: isCompactHeading }),
+    [anchor, view, tag, isCompactWeek, isCompactHeading],
+  );
+
+  return (
+    <div ref={shellRef} className="cal-shell" data-calendar-root>
+      {/* Top Toolbar */}
+      <header className="cal-toolbar">
+        <div className="cal-toolbar-left">
+          <button
+            type="button"
+            className="cal-icon-btn"
+            data-active={railOpen}
+            onClick={toggleRail}
+            aria-label={railOpen ? "Hide calendar sidebar" : "Show calendar sidebar"}
+            title={railOpen ? "Hide sidebar" : "Show sidebar"}
+          >
+            <PanelLeft className="size-4" />
+          </button>
+
+          {view !== "agenda" && (
+            <div className="cal-nav-group">
+              <button
+                type="button"
+                className="cal-nav-btn"
+                onClick={() => setAnchor((d) => stepAnchor(d, view, -1, isCompactWeek))}
+                aria-label="Previous period"
+                title="Previous (← / K)"
+              >
+                <ChevronLeft className="size-4" />
+              </button>
+              <button
+                type="button"
+                className="cal-nav-btn cal-nav-today"
+                onClick={() => setAnchor(new Date())}
+                title="Jump to today (T)"
+              >
+                Today
+              </button>
+              <button
+                type="button"
+                className="cal-nav-btn"
+                onClick={() => setAnchor((d) => stepAnchor(d, view, 1, isCompactWeek))}
+                aria-label="Next period"
+                title="Next (→ / J)"
+              >
+                <ChevronRight className="size-4" />
+              </button>
+            </div>
+          )}
+
+          <h1 className="cal-heading">{heading}</h1>
+        </div>
+
+        <div className="cal-toolbar-right">
+          {/* Quick 5d / 7d Weekends toggle when in full Week view */}
+          {view === "week" && !isCompactWeek && !isPhone && (
+            <button
+              type="button"
+              className="cal-chip-btn cal-weekends-btn cal-tabular"
+              data-active={!showWeekends}
+              onClick={toggleWeekends}
+              title={showWeekends ? "Hide weekends (show Mon–Fri)" : "Show weekends (Sun–Sat)"}
+              aria-pressed={showWeekends}
+            >
+              {showWeekends ? "Weekends" : "Mon–Fri"}
+            </button>
+          )}
+
+          {/* Compact search trigger (shown via container query when pane is <= 880px) */}
+          <button
+            type="button"
+            className="cal-icon-btn cal-mobile-search-btn"
+            data-active={mobileSearchOpen}
+            onClick={() => {
+              setMobileSearchOpen((v) => !v);
+              window.setTimeout(() => searchRef.current?.focus(), 0);
+            }}
+            aria-label="Search events"
+            title="Search events (/)"
+          >
+            <Search className="size-4" />
+          </button>
+
+          {/* Live search box */}
+          <div className="cal-search-wrap" data-mobile-open={mobileSearchOpen}>
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+            <input
+              ref={searchRef}
+              type="text"
+              className="cal-search-input"
+              placeholder="Search  /"
+              value={searchQuery}
+              onFocus={() => setSearchOpen(true)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setSearchOpen(true);
+              }}
+              aria-label="Search calendar events, exams, and tasks"
+            />
+            {(searchQuery || mobileSearchOpen) && (
+              <button
+                type="button"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground"
+                onClick={() => {
+                  if (searchQuery) {
+                    setSearchQuery("");
+                    setSearchHits([]);
+                  } else {
+                    setMobileSearchOpen(false);
+                    setSearchOpen(false);
+                  }
+                }}
+                aria-label={searchQuery ? "Clear search" : "Close search"}
+              >
+                <X className="size-3" />
+              </button>
+            )}
+
+            {searchOpen && searchQuery.trim().length > 0 && (
+              <>
+                <div className="fixed inset-0 z-50" onClick={() => setSearchOpen(false)} />
+                <div className="cal-search-results" role="listbox" aria-label="Search results">
+                  {searchBusy && searchHits.length === 0 ? (
+                    <div className="px-3 py-4 text-center text-xs text-muted-foreground">Searching…</div>
+                  ) : searchHits.length === 0 ? (
+                    <div className="px-3 py-4 text-center text-xs text-muted-foreground">
+                      No matches for “{searchQuery.trim()}”
+                    </div>
+                  ) : (
+                    searchHits.map((hit) => (
+                      <button
+                        key={hit.key}
+                        type="button"
+                        className="cal-search-row"
+                        onClick={() => {
+                          setSearchOpen(false);
+                          setMobileSearchOpen(false);
+                          if (hit.kind === "agenda") {
+                            setAnchor(hit.date);
+                            openAgendaItem(hit.item);
+                          } else {
+                            setAnchor(hit.date);
+                            if (view === "year" || view === "agenda") setView("day");
+                            setEditorSeed({ mode: "edit", event: hit.event });
+                          }
+                        }}
+                      >
+                        <span
+                          className="mt-1.5 size-2 shrink-0 rounded-full"
+                          style={{ background: hit.color }}
+                        />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-xs font-medium text-foreground">{hit.title}</span>
+                          <span className="cal-tabular block truncate text-[11px] text-muted-foreground">{hit.subtitle}</span>
+                        </span>
+                      </button>
+                    ))
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+
+          {/* View switcher */}
+          <div className="cal-view-switch" role="tablist" aria-label="Calendar view">
+            {VIEWS.map((v) => (
+              <button
+                key={v.id}
+                type="button"
+                role="tab"
+                aria-selected={view === v.id}
+                className="cal-view-tab"
+                data-active={view === v.id}
+                onClick={() => setView(v.id)}
+                title={`${v.label} (${v.key})`}
+              >
+                <span className="cal-view-label-full">{v.label}</span>
+                <span className="cal-view-label-short">{v.short}</span>
+              </button>
+            ))}
+          </div>
+
+          {/* Primary + New button */}
+          <Button
+            size="sm"
+            className="cal-new-btn h-[30px] gap-1 rounded-lg px-2.5 text-xs font-medium phone:min-h-[40px] phone:px-3"
+            onClick={() => setEditorSeed({ mode: "create" })}
+            title="New event (C or N)"
+          >
+            <Plus className="size-3.5" />
+            <span className="cal-new-label">New</span>
+          </Button>
+        </div>
+      </header>
+
+      {/* Main split body: collapsible left rail + active calendar view */}
+      <div className="cal-body">
+        <CalendarRail
+          open={railOpen}
+          isOverlay={isRailOverlay}
+          onCloseMobile={() => setRailOpen(false)}
+          locale={tag}
+          todayKey={todayKey}
+          anchor={anchor}
+          view={view}
+          calendars={calendars}
+          overlays={overlays}
+          showWeekends={showWeekends}
+          density={miniDensity}
+          syncingIds={syncingIds}
+          onSelectDay={(d) => {
+            setAnchor(d);
+            if (view === "year") setView("day");
+          }}
+          onToggleCalendar={(c) => void handleToggleCalendar(c)}
+          onCreateCalendar={() => setCalForm({ open: true, editing: null })}
+          onSubscribeCalendar={() => setSubOpen(true)}
+          onEditCalendar={(c) => setCalForm({ open: true, editing: c })}
+          onDeleteCalendar={(c) => setDeletingCal(c)}
+          onSyncCalendar={(c) => void handleSyncCalendar(c)}
+          onExportCalendar={(c) => void handleExportCalendar(c)}
+          onImportFile={(f) => void handleImportFile(f)}
+          onToggleOverlay={toggleOverlay}
+          onToggleWeekends={toggleWeekends}
+        />
+
+        <main ref={mainRef} className="cal-main" aria-label="Calendar content">
+          {loadError && calendars.length === 0 ? (
+            <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
+              <p className="text-sm text-muted-foreground">{loadError}</p>
+              <Button variant="outline" size="sm" onClick={refresh}>
+                Retry
+              </Button>
+            </div>
+          ) : view === "day" ? (
+            <TimeGrid
+              mode="day"
+              compact={isCompactWeek}
+              days={[new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate())]}
+              locale={tag}
+              todayKey={todayKey}
+              events={visibleEvents}
+              agendaItems={agendaItems}
+              forecast={forecast}
+              overlays={overlays}
+              calMap={calMap}
+              defaultColor={defaultColor}
+              onSelectDay={(d) => setAnchor(d)}
+              onOpenStudy={() => navigate("/study")}
+              onOpenAgendaItem={openAgendaItem}
+              onClickEvent={(ev, rect) => setPopover({ event: ev, rect })}
+              onCreateRange={(startAt, endAt) => setEditorSeed({ mode: "create", startAt, endAt, allDay: false })}
+              onCreateAllDay={(dk) => setEditorSeed({ mode: "create", startAt: dk, allDay: true })}
+              onMoveOrResizeEvent={handleMoveOrResizeTimed}
+            />
+          ) : view === "week" ? (
+            <TimeGrid
+              mode="week"
+              compact={isCompactWeek}
+              days={weekDays}
+              locale={tag}
+              todayKey={todayKey}
+              events={visibleEvents}
+              agendaItems={agendaItems}
+              forecast={forecast}
+              overlays={overlays}
+              calMap={calMap}
+              defaultColor={defaultColor}
+              onSelectDay={(d) => {
+                setAnchor(d);
+                setView("day");
+              }}
+              onOpenStudy={() => navigate("/study")}
+              onOpenAgendaItem={openAgendaItem}
+              onClickEvent={(ev, rect) => setPopover({ event: ev, rect })}
+              onCreateRange={(startAt, endAt) => setEditorSeed({ mode: "create", startAt, endAt, allDay: false })}
+              onCreateAllDay={(dk) => setEditorSeed({ mode: "create", startAt: dk, allDay: true })}
+              onMoveOrResizeEvent={handleMoveOrResizeTimed}
+            />
+          ) : view === "month" ? (
+            <MonthView
+              anchor={anchor}
+              compact={isCompactMonth}
+              locale={tag}
+              todayKey={todayKey}
+              events={visibleEvents}
+              agendaItems={agendaItems}
+              forecast={forecast}
+              overlays={overlays}
+              calMap={calMap}
+              onSelectDay={(d) => {
+                setAnchor(d);
+                setView("day");
+              }}
+              onCreateAllDay={(dk) => setEditorSeed({ mode: "create", startAt: dk, allDay: true })}
+              onOpenStudy={() => navigate("/study")}
+              onOpenAgendaItem={openAgendaItem}
+              onClickEvent={(ev, rect) => setPopover({ event: ev, rect })}
+              onMoveEventToDay={handleMoveEventToDay}
+            />
+          ) : view === "year" ? (
+            <YearView
+              year={anchor.getFullYear()}
+              locale={tag}
+              todayKey={todayKey}
+              events={visibleEvents}
+              agendaItems={agendaItems}
+              overlays={overlays}
+              onSelectMonth={(mo) => {
+                setAnchor(new Date(anchor.getFullYear(), mo, 1));
+                setView("month");
+              }}
+              onSelectDay={(d) => {
+                setAnchor(d);
+                setView("day");
+              }}
+            />
+          ) : (
+            <AgendaView
+              locale={tag}
+              todayKey={todayKey}
+              events={visibleEvents}
+              agendaItems={agendaItems}
+              calMap={calMap}
+              showPast={showPastAgenda}
+              onTogglePast={setShowPastAgenda}
+              onClickEvent={(ev, rect) => setPopover({ event: ev, rect })}
+              onOpenAgendaItem={openAgendaItem}
+              onExportCalendarIcs={() => void handleExportCalendar(undefined)}
+              onExportAgendaIcs={(k) => void handleExportAgendaIcs(k)}
+              onNewEvent={() => setEditorSeed({ mode: "create" })}
+              isPhone={isPhone}
+            />
+          )}
+        </main>
+      </div>
+
+      {/* Anchored inline Event Detail Popover */}
+      {popover && (
+        <EventPopover
+          event={popover.event}
+          anchorRect={popover.rect}
+          locale={tag}
+          calMap={calMap}
+          noteTitle={popover.event.linkedNoteId ? noteTitleMap.get(popover.event.linkedNoteId) : null}
+          onClose={() => setPopover(null)}
+          onEdit={(ev) => {
+            setPopover(null);
+            setEditorSeed({ mode: "edit", event: ev });
+          }}
+          onDuplicate={(ev) => void handleDuplicateEvent(ev)}
+          onDelete={(ev, scope) => void handleDeleteEvent(ev, scope)}
+          onOpenNote={(id) => {
+            setPopover(null);
+            navigate(`/notes?id=${encodeURIComponent(id)}`);
+          }}
+          onOpenDeck={(deck) => {
+            setPopover(null);
+            navigate(`/deck?name=${encodeURIComponent(deck)}`);
+          }}
+          isPhone={isPhone}
+        />
+      )}
+
+      {/* Full Event Editor Dialog */}
+      <EventDialog
+        seed={editorSeed}
+        calendars={calendars}
+        decks={decks}
+        notes={notes}
+        locale={tag}
+        onClose={() => setEditorSeed(null)}
+        onSave={handleSaveEvent}
+        onDelete={handleDeleteEvent}
+        onDuplicate={async (input) => {
+          await api.createCalendarEvent({ ...input, title: `${input.title} (copy)` });
+          toast.success("Event duplicated");
+          refresh();
+        }}
+      />
+
+      {/* Calendar Create / Edit Dialog */}
+      <CalendarFormDialog
+        open={calForm.open}
+        editing={calForm.editing}
+        onClose={() => setCalForm({ open: false, editing: null })}
+        onSubmit={handleSubmitCalendarForm}
+      />
+
+      {/* Subscribe via .ics / webcal:// URL Dialog */}
+      <SubscribeDialog
+        open={subOpen}
+        onClose={() => setSubOpen(false)}
+        onSubscribe={handleSubscribe}
+      />
+
+      {/* Recurring Move / Resize Scope Dialog */}
+      <ScopeDialog
+        open={pendingMove !== null}
+        title="Move recurring event"
+        description={pendingMove ? `Apply the new time for “${pendingMove.event.title}” to:` : ""}
+        onCancel={() => setPendingMove(null)}
+        onChoose={(scope) => {
+          if (pendingMove) void applyMove(pendingMove, scope);
+          setPendingMove(null);
+        }}
+      />
+
+      {/* Delete Calendar Confirmation */}
+      <DeleteCalendarDialog
+        calendar={deletingCal}
+        onCancel={() => setDeletingCal(null)}
+        onConfirm={handleDeleteCalendar}
+      />
+    </div>
+  );
+}

@@ -20,6 +20,8 @@ import { useI18n } from "@/lib/i18n";
 import { agentProfileNote } from "@/lib/agent-profile-note";
 import { Command, CommandEmpty, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
 import { citations, RichBlock, RichContext, RichMarkdown, SourceList, Zoom, richSegments } from "@/components/agent-rich";
+import { Markdown } from "@/components/markdown";
+import { splitQuotedMessage } from "@/lib/selection-text";
 import { Logo } from "@/components/logo";
 import { useMinimiFace } from "@/lib/minimi-face";
 import { useAskWelcome } from "@/lib/use-ask-welcome";
@@ -481,6 +483,31 @@ function assistantPlainText(c: AssistantContent): string {
     .trim();
 }
 
+function UserBubbleText({ text, you, steer }: { text: string; you: boolean; steer?: boolean }) {
+  const parts = useMemo(() => splitQuotedMessage(text), [text]);
+  return (
+    <div
+      data-agent-steer={steer ? "" : undefined}
+      className={cn(
+        "max-w-[85%] rounded-[20px] px-3.5 py-2 text-sm leading-normal whitespace-pre-wrap [overflow-wrap:anywhere]",
+        you ? "mchat-you rounded-[20px] px-[14px] py-[9px] text-[14.5px] leading-[1.42]" : "bg-[var(--et-user-bg)] text-[var(--et-user-ink)]",
+      )}
+    >
+      {parts ? (
+        <div className="flex flex-col gap-1.5">
+          <div className="achat-user-quote" data-agent-user-quote>
+            <CornerDownRight className="mt-0.5 size-3.5 shrink-0 opacity-65" aria-hidden="true" />
+            <Markdown className="achat-quote-md min-w-0 flex-1 whitespace-normal">{parts.quote}</Markdown>
+          </div>
+          <div className="whitespace-pre-wrap [overflow-wrap:anywhere]">{parts.body}</div>
+        </div>
+      ) : (
+        text
+      )}
+    </div>
+  );
+}
+
 function UserMessageView({ m, conv, launch }: { m: Message; conv: string; launch?: boolean }) {
   const bubble = useContext(BubbleContext);
   const you = useContext(YouContext) || bubble;
@@ -500,7 +527,7 @@ function UserMessageView({ m, conv, launch }: { m: Message; conv: string; launch
           ))}
         </div>
       )}
-      {c.text && <div className={cn("max-w-[85%] rounded-[20px] px-3.5 py-2 text-sm leading-normal whitespace-pre-wrap [overflow-wrap:anywhere]", you ? "mchat-you rounded-[20px] px-[14px] py-[9px] text-[14.5px] leading-[1.42]" : "bg-[var(--et-user-bg)] text-[var(--et-user-ink)]")}>{c.text}</div>}
+      {c.text && <UserBubbleText text={c.text} you={you} />}
     </div>
   );
 }
@@ -519,11 +546,7 @@ function SteerBubble({ b, conv, live, you }: { b: Extract<Block, { kind: "steer"
           ))}
         </div>
       ) : null}
-      {b.text && (
-        <div data-agent-steer className={cn("max-w-[85%] rounded-[20px] px-3.5 py-2 text-sm leading-normal whitespace-pre-wrap [overflow-wrap:anywhere]", you ? "mchat-you rounded-[20px] px-[14px] py-[9px] text-[14.5px] leading-[1.42]" : "bg-[var(--et-user-bg)] text-[var(--et-user-ink)]")}>
-          {b.text}
-        </div>
-      )}
+      {b.text && <UserBubbleText text={b.text} you={you} steer />}
     </div>
   );
 }

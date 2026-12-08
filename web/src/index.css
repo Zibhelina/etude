@@ -1774,6 +1774,78 @@ body.note-dragging .sb-flyout {
 .achat-composer.is-card:focus-within { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 24%, transparent), var(--mchat-shadow); }
 .achat-composer.is-below .achat-atts,
 .achat-composer.is-card .achat-atts { padding: 12px 14px 0; }
+.achat-quote-wrap { padding: 10px 10px 0; }
+.achat-quote-bar {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 7px 8px 7px 10px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in oklab, var(--foreground) 10%, transparent);
+  background: color-mix(in oklab, var(--foreground) 4.5%, transparent);
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--foreground);
+}
+.achat-quote-x {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  border-radius: 7px;
+  color: var(--muted-foreground);
+  transition: background-color 140ms ease, color 140ms ease;
+}
+.achat-quote-x:hover { background: color-mix(in oklab, var(--foreground) 8%, transparent); color: var(--foreground); }
+.achat-user-quote {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 6px 9px;
+  border-radius: 11px;
+  border: 1px solid color-mix(in oklab, var(--foreground) 10%, transparent);
+  background: color-mix(in oklab, var(--foreground) 4.5%, transparent);
+  font-size: 13px;
+  line-height: 1.4;
+  color: color-mix(in oklab, var(--foreground) 84%, transparent);
+}
+.achat-quote-md { font-size: inherit; line-height: inherit; color: inherit; }
+.achat-quote-md > :first-child { margin-top: 0; }
+.achat-quote-md > :last-child { margin-bottom: 0; }
+.achat-quote-md p { margin: 0; }
+.achat-quote-md .katex-display { margin: 0.25em 0; text-align: left; }
+.achat-sel-reply {
+  position: fixed;
+  z-index: 60;
+  transform: translate(-50%, -100%);
+  padding: 3px;
+  border-radius: 10px;
+  border: 1px solid var(--et-glass-border);
+  background: var(--et-glass-bg-strong);
+  box-shadow: var(--et-glass-shadow);
+  backdrop-filter: blur(16px) saturate(150%);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  user-select: none;
+  -webkit-user-select: none;
+  animation: note-pop 120ms var(--et-spring);
+}
+.achat-sel-reply.is-below { transform: translate(-50%, 0); }
+.achat-sel-reply-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 7px;
+  font-size: 12.5px;
+  font-weight: 560;
+  color: var(--foreground);
+  user-select: none;
+  -webkit-user-select: none;
+  transition: background-color 120ms ease;
+}
+.achat-sel-reply-btn:hover { background: var(--accent); }
 .achat-composer.is-below .achat-input { min-height: 32px; padding: 5.5px 6px; transition: none; }
 .achat-composer.is-card .achat-card-input { min-height: 40px; padding: 12px 15px 4px; transition: none; }
 .achat-card-bar { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 2px 8px 8px; }

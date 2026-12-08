@@ -7,6 +7,7 @@ import "katex/dist/katex.min.css";
 import { renderMarkdown as render } from "@/lib/render-markdown";
 import { cn } from "@/lib/utils";
 import { loadLocalMedia, parkLocalMedia } from "@/lib/local-url";
+import { extractRangeText, rangeHasKatex } from "@/lib/selection-text";
 
 const renderPseudoMath: PseudoMathRender = (latex) => {
   try {
@@ -37,5 +38,15 @@ export const Markdown = memo(function Markdown({ children, className, decorate, 
     decorate?.(ref.current);
     return releaseMedia;
   }, [html, decorate]);
-  return <div ref={ref} onClick={onClick} className={cn("prose-etude", className)} dangerouslySetInnerHTML={{ __html: html }} />;
+  const onCopy: React.ClipboardEventHandler<HTMLDivElement> = (e) => {
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed || sel.rangeCount === 0) return;
+    const range = sel.getRangeAt(0);
+    if (!rangeHasKatex(range)) return;
+    const clean = extractRangeText(range);
+    if (!clean) return;
+    e.preventDefault();
+    e.clipboardData.setData("text/plain", clean);
+  };
+  return <div ref={ref} onClick={onClick} onCopy={onCopy} className={cn("prose-etude", className)} dangerouslySetInnerHTML={{ __html: html }} />;
 });

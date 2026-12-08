@@ -12,11 +12,13 @@ import {
   type ActiveRecording,
 } from "@/lib/voice-dictation";
 import { localizedModelControl } from "@/lib/agent-control-labels";
-import { ArrowUp, ChevronLeft, ChevronsRight, CornerUpRight, Loader2, Mic, Plus, Square, X } from "lucide-react";
+import { ArrowUp, ChevronLeft, ChevronsRight, CornerDownRight, CornerUpRight, Loader2, Mic, Plus, Square, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { RichContext } from "@/components/agent-rich";
+import { Markdown } from "@/components/markdown";
+import { extractRangeText, formatQuotedMessage, rangeHasKatex } from "@/lib/selection-text";
 import { Logo } from "@/components/logo";
 import { agentApi, agentKeptSession, permissionStore, type AgentEvent, type AssistantContent, type Attachment, type BackgroundTask, type ChatControls, type ContextUse, type Conversation, type Message, type ModelGroup, type ToolItem } from "@/lib/agent";
 import { appPath, navigate } from "@/lib/router";
@@ -303,6 +305,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
   const convRef = useRef(conv);
   convRef.current = conv;
   const [text, setText] = useState("");
+  const [quote, setQuote] = useState<string | null>(null);
   const [atts, setAtts] = useState<(Attachment | { uploading: string; key: string })[]>([]);
   const [live, setLive] = useState<Live | null>(null);
   const liveRef = useRef(live);
@@ -373,6 +376,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
   const openConv = useCallback(async (id: string | null) => {
     const seq = ++openSeq.current;
     leaveReply(id);
+    setQuote(null);
     if (!id) {
       // A new chat stays with whoever you were talking to.
       if (convRef.current) setNextProfile(convRef.current.profile);
@@ -827,18 +831,22 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
   // Words an agent couldn't take mid-reply: they go as the next message, unless the box changed meanwhile.
   const afterReply = useRef<string | null>(null);
   const steer = async () => {
-    const msg = text.trim();
+    const raw = text.trim();
+    const quoted = quote;
+    const msg = quoted ? formatQuotedMessage(quoted, raw) : raw;
     const turnId = live?.turnId;
     const files = steerAtts;
     if ((!msg && !files.length) || !turnId || atts.some((a) => "uploading" in a)) return;
     setText("");
+    setQuote(null);
     setAtts([]);
     stick.current = true;
     const ok = await agentApi.steer(turnId, msg, files.map((a) => a.id)).then((r) => r.steered, () => false);
     if (ok) return;
-    setText(msg);
+    setText(raw);
+    if (quoted) setQuote(quoted);
     setAtts((x) => [...files, ...x]);
-    afterReply.current = msg;
+    afterReply.current = raw;
     toast(t("agent.steer.unsupported", { name: profile.name }), { description: t("agent.steer.unsupportedDesc") });
   };
   useEffect(() => {
@@ -1012,13 +1020,15 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
 
   const send = async () => {
     if (busy) return steer();
-    const msg = text.trim();
+    const raw = text.trim();
+    const quoted = quote;
+    const msg = quoted ? formatQuotedMessage(quoted, raw) : raw;
     const done = atts.filter((a): a is Attachment => !("uploading" in a));
-    if ((!msg && !done.length) || !ready) return;
-    await deliver(msg, done);
+    if ((!raw && !done.length) || !ready) return;
+    await deliver(msg, done, { raw, quoted });
   };
 
-  const deliver = async (msg: string, done: Attachment[]) => {
+  const deliver = async (msg: string, done: Attachment[], draft?: { raw: string; quoted: string | null }) => {
     let id: string;
     try {
       id = await ensureConv(true);
@@ -1028,6 +1038,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
     }
     if (!mounted.current) return;
     setText("");
+    setQuote(null);
     setAtts([]);
     stick.current = true;
     const state: Live = { turnId: null, user: null, items: [], changed: false, error: null, conv: id };
@@ -1068,7 +1079,8 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
       if (!state.turnId) {
         if (sending.current === state) sending.current = null;
         setLive(null);
-        setText(msg);
+        setText(draft ? draft.raw : msg);
+        if (draft?.quoted) setQuote(draft.quoted);
         // The iPhone app: its provider wasn't agreed to, so nothing went. Ask; I agree sends it, Not now keeps the draft.
         const provider = asksAiConsent() ? consentProvider(e) : null;
         if (provider) {
@@ -1221,8 +1233,15 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
     };
   }, [active, conv?.id, empty, scrollToBottom]);
 
+  const replyTo = useCallback((excerpt: string) => {
+    const clean = excerpt.trim();
+    if (!clean) return;
+    setQuote(clean);
+    requestAnimationFrame(() => input.current?.focus());
+  }, []);
+
   const cwd = conv ? (conv.cwd ?? null) : (profile.brain.kind === "external" ? pendingCwd : null);
-  return { phone, convs, conv, models, model: shownModel, profile, profiles, pickProfile, showModel, unavailable, text, setText, atts, setAtts, live, busy, bgTasks, ready, scroller, logRef, input, fileInput, stick, lastScrollTop, scrollToBottom, openConv, pickModel, cwd, pickCwd, recentFolders, addFiles, send, stop, steer, canSteer, answer, undo, rename, removeConv, touchConv, notConfigured, messages, empty, canSend, suggest, loadList, controls, commands, askCommands, pickControl, usage, reloadModels, reloadControls, consentDialog: consent.dialog };
+  return { phone, convs, conv, models, model: shownModel, profile, profiles, pickProfile, showModel, unavailable, text, setText, quote, setQuote, replyTo, atts, setAtts, live, busy, bgTasks, ready, scroller, logRef, input, fileInput, stick, lastScrollTop, scrollToBottom, openConv, pickModel, cwd, pickCwd, recentFolders, addFiles, send, stop, steer, canSteer, answer, undo, rename, removeConv, touchConv, notConfigured, messages, empty, canSend, suggest, loadList, controls, commands, askCommands, pickControl, usage, reloadModels, reloadControls, consentDialog: consent.dialog };
 }
 
 /** A chat that was open in the Notebook goes back to the side panel as a tab; the panel opens if it was closed. */
@@ -1812,7 +1831,21 @@ const ChatTab = memo(function ChatTab({ tab, active, ask, phone, docked = false,
           ) : (
             <RichContext.Provider value={host}>
             <YouContext.Provider value>
-                <div ref={logRef} className="mx-auto flex w-full max-w-[608px] flex-col gap-3" data-agent-log>
+                <div
+                  ref={logRef}
+                  className="mx-auto flex w-full max-w-[608px] flex-col gap-3"
+                  data-agent-log
+                  onCopy={(e) => {
+                    const sel = window.getSelection();
+                    if (!sel || sel.isCollapsed || sel.rangeCount === 0) return;
+                    const range = sel.getRangeAt(0);
+                    if (!rangeHasKatex(range)) return;
+                    const clean = extractRangeText(range);
+                    if (!clean) return;
+                    e.preventDefault();
+                    e.clipboardData.setData("text/plain", clean);
+                  }}
+                >
                   {messages.map((m, i) => (
                     <MessageView key={m.id} m={m} conv={conv!.id} last={i === messages.length - 1 && !live} onUndo={undo} />
                   ))}
@@ -1827,6 +1860,9 @@ const ChatTab = memo(function ChatTab({ tab, active, ask, phone, docked = false,
             </RichContext.Provider>
           )}
         </div>
+        {!notConfigured && !empty && active && (
+          <SelectionReplyPill logRef={logRef} scrollerRef={scroller} onReply={chat.replyTo} />
+        )}
         {!notConfigured && !empty && queryItems.length >= 2 && (
           <QueryRail items={queryItems} scrollerRef={scroller} onBeforeJump={stopStick} />
         )}
@@ -1856,6 +1892,139 @@ const ChatTab = memo(function ChatTab({ tab, active, ask, phone, docked = false,
 });
 
 const EMPTY_VOICE_BARS = new Array<number>(96).fill(0);
+
+/** Floating "Reply" pill over selected text in a chat reply: captures clean text (preserving KaTeX as $...$) and
+ *  attaches it as a quoted excerpt in the composer so the user can immediately write their follow-up query. */
+function SelectionReplyPill({
+  logRef,
+  scrollerRef,
+  onReply,
+}: {
+  logRef: React.RefObject<HTMLDivElement | null>;
+  scrollerRef: React.RefObject<HTMLDivElement | null>;
+  onReply(text: string): void;
+}) {
+  const [pop, setPop] = useState<{ x: number; y: number; flip: boolean; text: string } | null>(null);
+  const replyRef = useRef(onReply);
+  replyRef.current = onReply;
+
+  useEffect(() => {
+    let raf = 0;
+    let dragging = false;
+    const hide = () => setPop(null);
+    const insideAllowed = (node: Node | null, log: HTMLElement): boolean => {
+      if (!node || !log.contains(node)) return false;
+      const el = node instanceof Element ? node : node.parentElement;
+      if (!el) return false;
+      if (el.closest("input, textarea, button, [contenteditable='true']")) return false;
+      return !!el.closest("[data-agent-reply], [data-agent-user]");
+    };
+    const compute = () => {
+      raf = 0;
+      if (dragging) return hide();
+      const log = logRef.current;
+      if (!log || !log.isConnected) return hide();
+      const sel = window.getSelection();
+      if (!sel || sel.isCollapsed || sel.rangeCount === 0) return hide();
+      if (!insideAllowed(sel.anchorNode, log) || !insideAllowed(sel.focusNode, log)) return hide();
+      const range = sel.getRangeAt(0);
+      const text = extractRangeText(range);
+      if (!text) return hide();
+      const rects = [...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0);
+      const box = rects[0] ?? range.getBoundingClientRect();
+      if (box.width === 0 && box.height === 0) return hide();
+      // Keep the pill within the visible scroll box vertically.
+      const scRect = scrollerRef.current?.getBoundingClientRect();
+      if (scRect && (box.bottom < scRect.top || box.top > scRect.bottom)) return hide();
+      const midX = Math.max(52, Math.min(window.innerWidth - 52, box.left + box.width / 2));
+      const flip = box.top < 52;
+      const y = flip ? box.bottom + 8 : box.top - 8;
+      setPop({ x: Math.round(midX), y: Math.round(y), flip, text });
+    };
+    const schedule = () => {
+      if (dragging) return;
+      if (raf) cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(compute);
+    };
+    const onSelectionChange = () => {
+      const sel = window.getSelection();
+      if (!sel || sel.isCollapsed) hide();
+      else if (!dragging) schedule();
+    };
+    const onPointerDown = (e: Event) => {
+      if ((e.target as Element | null)?.closest?.("[data-agent-sel-reply]")) return;
+      dragging = true;
+      if (raf) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
+      hide();
+    };
+    const onPointerUp = () => {
+      if (!dragging) return;
+      dragging = false;
+      schedule();
+    };
+    const onBlur = () => {
+      dragging = false;
+      hide();
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") hide();
+    };
+    const sc = scrollerRef.current;
+    window.addEventListener("mouseup", onPointerUp);
+    window.addEventListener("pointerup", onPointerUp);
+    window.addEventListener("pointercancel", onPointerUp);
+    window.addEventListener("blur", onBlur);
+    document.addEventListener("keyup", schedule);
+    document.addEventListener("selectionchange", onSelectionChange);
+    document.addEventListener("mousedown", onPointerDown, true);
+    document.addEventListener("pointerdown", onPointerDown, true);
+    document.addEventListener("keydown", onKeyDown);
+    sc?.addEventListener("scroll", hide, { passive: true });
+    window.addEventListener("resize", hide, { passive: true });
+    return () => {
+      if (raf) cancelAnimationFrame(raf);
+      window.removeEventListener("mouseup", onPointerUp);
+      window.removeEventListener("pointerup", onPointerUp);
+      window.removeEventListener("pointercancel", onPointerUp);
+      window.removeEventListener("blur", onBlur);
+      document.removeEventListener("keyup", schedule);
+      document.removeEventListener("selectionchange", onSelectionChange);
+      document.removeEventListener("mousedown", onPointerDown, true);
+      document.removeEventListener("pointerdown", onPointerDown, true);
+      document.removeEventListener("keydown", onKeyDown);
+      sc?.removeEventListener("scroll", hide);
+      window.removeEventListener("resize", hide);
+    };
+  }, [logRef, scrollerRef]);
+
+  if (!pop) return null;
+  return createPortal(
+    <div
+      data-agent-sel-reply
+      className={cn("achat-sel-reply", pop.flip && "is-below")}
+      style={{ left: pop.x, top: pop.y }}
+      onMouseDown={(e) => e.preventDefault()}
+    >
+      <button
+        type="button"
+        className="achat-sel-reply-btn"
+        onClick={() => {
+          const picked = pop.text;
+          setPop(null);
+          window.getSelection()?.removeAllRanges();
+          replyRef.current(picked);
+        }}
+      >
+        <CornerDownRight className="size-3.5 shrink-0" strokeWidth={2} />
+        <span>Reply</span>
+      </button>
+    </div>,
+    document.body,
+  );
+}
 
 /** Horizontally scrollable session status rail below the composer, with edge fade when overflowing. */
 function ComposerControlsBar({
@@ -1930,7 +2099,7 @@ function ComposerControlsBar({
 /** The message box: clean input pill with attachments, mic and send inside, and a scrollable faded control strip below. */
 export function Composer({ chat, phone: _phone, compact = false, below = false, active: _active = true, onDelete }: { chat: ReturnType<typeof useAgentChat>; phone: boolean; /** Narrow (the mini chat): the pills shrink to their icons when there are several. */ compact?: boolean; /** Compact mini-chat variant (no mic button, send hides when empty). */ below?: boolean; /** Whether this chat tab is currently in front. */ active?: boolean; onDelete?(): void }) {
   const { t } = useI18n();
-  const { conv, models, model, profile, pickProfile, showModel, text, setText, atts, setAtts, busy, input, fileInput, pickModel, cwd, pickCwd, recentFolders, addFiles, send, stop, steer, canSteer, suggest, rename, notConfigured, messages, canSend, controls, commands, askCommands, pickControl, usage, reloadModels, reloadControls, live } = chat;
+  const { conv, models, model, profile, pickProfile, showModel, text, setText, quote, setQuote, atts, setAtts, busy, input, fileInput, pickModel, cwd, pickCwd, recentFolders, addFiles, send, stop, steer, canSteer, suggest, rename, notConfigured, messages, canSend, controls, commands, askCommands, pickControl, usage, reloadModels, reloadControls, live } = chat;
   useEffect(() => {
     if (text.startsWith("/") && !/\s/.test(text)) askCommands();
   }, [text]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -2255,6 +2424,11 @@ export function Composer({ chat, phone: _phone, compact = false, below = false, 
       onChange={(e) => setText(e.target.value)}
       onKeyDown={(e) => {
         if (slash.onKeyDown(e)) return;
+        if (e.key === "Escape" && quote && !text.trim()) {
+          e.preventDefault();
+          setQuote(null);
+          return;
+        }
         if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
           e.preventDefault();
           handlePrimarySubmit();
@@ -2277,6 +2451,27 @@ export function Composer({ chat, phone: _phone, compact = false, below = false, 
     />
   );
 
+  const quoteBar = quote ? (
+    <div data-agent-quote className="achat-quote-wrap">
+      <div className="achat-quote-bar">
+        <CornerDownRight className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" strokeWidth={1.9} aria-hidden="true" />
+        <Markdown className="achat-quote-md min-w-0 flex-1 line-clamp-2">{quote}</Markdown>
+        <button
+          type="button"
+          aria-label="Clear quote"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => {
+            setQuote(null);
+            input.current?.focus();
+          }}
+          className="achat-quote-x"
+        >
+          <X className="size-3.5" strokeWidth={2} />
+        </button>
+      </div>
+    </div>
+  ) : null;
+
   if (below) {
     return (
       <div className="achat-composer-below">
@@ -2290,6 +2485,7 @@ export function Composer({ chat, phone: _phone, compact = false, below = false, 
         >
           {filePicker}
           {slash.menu}
+          {quoteBar}
           {atts.length > 0 && (
             <div data-agent-atts className="achat-atts">
               {atts.map((a) => (
@@ -2320,6 +2516,7 @@ export function Composer({ chat, phone: _phone, compact = false, below = false, 
       >
         {filePicker}
         {slash.menu}
+        {quoteBar}
         {atts.length > 0 && (
           <div data-agent-atts className="achat-atts">
             {atts.map((a) => (

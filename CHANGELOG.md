@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.8.1
+
+- **Unified `Ctrl/⌘K` command palette:** redesigned the finder into a single palette searching decks, Notebook pages, plugins, and commands simultaneously without requiring a `>` prefix, with clickable `All` / `Decks` / `Pages` / `Commands` scope tabs (`Alt+1–4`), shortcut keycaps, direct Plugins access, plugin quick actions above the fold, and ARIA combobox accessibility.
+- **Interface Studio enabled by default:** bundled **Interface Studio** is now pre-installed and enabled automatically on first open via a one-time tombstone (`default_plugin:interface-studio`), respecting explicit uninstall or disable choices across reopens.
+- **Website, docs & discovery polish:** added onboarding, UI customization, and local-ownership documentation across `etude.study` (EN and `pt-BR`), comparison pages, `/llms.txt`, FAQ, and `README.md`, shipped multi-resolution raster favicons (`favicon.ico`, `48x48`, `192x192`, `apple-touch-icon`, `icon-512`), and linked Wikidata (`Q142410076`) and AlternativeTo in structured `Organization` metadata.
+
 ## 3.8.0
 
 - **Local-first Calendar & unified Agenda:** added a full local SQLite Calendar (`/calendar` and `/agenda`) with Day, Week, Month, Year, and Agenda views, drag-to-create/move/resize, overlap column packing, RFC 5545 `RRULE` recurrence with scoped `this`/`following`/`all` edits, `.ics` import/export, live time indicator, container-query responsive layout for split panes and mobile, `etude calendar` CLI commands, and `calendar_read`/`calendar_write` MCP tools.

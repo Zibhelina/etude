@@ -4,6 +4,7 @@
 // open beside it: an open page takes outside edits live.
 import { command, CliError } from "../registry.ts";
 import { mcpRefusal, PROFILE_WRITES } from "../../core/agent-guard.ts";
+import { widgetUiGuide } from "../../core/widget-ui-guide.ts";
 
 const DENY = ["serve", "update", "mcp", "agent", "db restore", "settings chatgpt login", "settings chatgpt logout", "settings chatgpt import", "settings key set", "settings key unset", "market publish", "media prune", ...PROFILE_WRITES];
 
@@ -638,10 +639,26 @@ const TOOLS: Tool[] = [
     },
   },
   {
+    name: "widget_ui",
+    description:
+      "Read-only reference for Etude's built-in Widget UI Kit (automatically injected into every ```widget iframe — zero imports or build step). Returns the 3-tier typography contract (Inter for UI chrome, Computer Modern .ew-math/.ew-var/.ew-tuple for math/tuples/captions, monospace strictly for code/commands), --ew-* design tokens, .ew-* component classes, pedagogy rules, and copy-pasteable HTML templates.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        section: {
+          type: "string",
+          enum: ["all", "tokens", "components", "examples"],
+          description: "Which part of the Widget UI Kit guide to return (default: all).",
+        },
+      },
+    },
+    argv: () => ({ argv: [] }),
+  },
+  {
     name: "etude_help",
     description:
-      "Look up Etude CLI commands (decks, cards, calendar, agenda, practice, stats, settings, themes, plugins, view/sidebar/workspace presets, Market…): with no query the command groups, with words the matching commands with their arguments, flags and examples. Use it before etude_run. For direct calendar access, prefer calendar_read and calendar_write. Note: plugin mutations (install/enable/disable/permissions/uninstall/new) are user-only; read-only inspection and ui.style/ui.layout validation are available via plugins_info or `plugin list|show|validate-ui`.",
-    inputSchema: { type: "object", properties: { query: str("A group name or words.") } },
+      "Look up Etude CLI commands (decks, cards, calendar, agenda, practice, stats, settings, themes, plugins, view/sidebar/workspace presets, Market…) or the built-in Widget UI Kit (query: \"widget\"): with no query the command groups, with words the matching commands with their arguments, flags and examples. Use it before etude_run. For direct calendar access, prefer calendar_read and calendar_write; for interactive chat widget design tokens/classes/templates, prefer widget_ui. Note: plugin mutations (install/enable/disable/permissions/uninstall/new) are user-only; read-only inspection and ui.style/ui.layout validation are available via plugins_info or `plugin list|show|validate-ui`.",
+    inputSchema: { type: "object", properties: { query: str("A group name, words, or \"widget\" for the built-in Widget UI Kit.") } },
     argv: () => ({ argv: [] }),
   },
   {
@@ -654,7 +671,7 @@ const TOOLS: Tool[] = [
 
 const DEFERRED_TOOLS = new Set(["notes_block", "notes_kanban", "notes_organize", "notes_view"]);
 const CORE_HELP_DESCRIPTION =
-  "Look up Etude CLI commands (decks, cards, calendar, agenda, practice, stats, settings, themes, plugins, Market, plus note block/canvas/kanban/move/archive/pin/portal and view panes/tabs/sidebar-items/workspace presets): with no query the command groups, with words the matching commands with their arguments, flags and examples. Use it before etude_run. For direct calendar access, prefer calendar_read and calendar_write; for read-only plugin inspection and ui.style/ui.layout validation, prefer plugins_info.";
+  "Look up Etude CLI commands (decks, cards, calendar, agenda, practice, stats, settings, themes, plugins, Market, plus note block/canvas/kanban/move/archive/pin/portal and view panes/tabs/sidebar-items/workspace presets) or the built-in Widget UI Kit (query: \"widget\"): with no query the command groups, with words the matching commands with their arguments, flags and examples. Use it before etude_run. For direct calendar access, prefer calendar_read and calendar_write; for read-only plugin inspection and ui.style/ui.layout validation, prefer plugins_info; for chat widget classes/tokens/templates, prefer widget_ui.";
 
 command({
   name: "mcp",
@@ -688,6 +705,7 @@ command({
     const call = async (name: string, a: Json): Promise<{ text: string; isError: boolean }> => {
       const t = tools.find((x) => x.name === name);
       if (!t) return { text: `unknown tool "${name}"`, isError: true };
+      if (name === "widget_ui") return { text: widgetUiGuide(a.section ? String(a.section) : "all"), isError: false };
       if (name === "etude_help") return { text: await helpText(String(a.query ?? "")), isError: false };
       let inv: { argv: string[]; stdin?: string };
       try {
@@ -738,8 +756,8 @@ command({
           capabilities: { tools: { listChanged: false } },
           serverInfo: { name: "etude", version: VERSION },
           instructions: coreOnly
-            ? 'Etude\'s notes, calendar and practice collection. Core tools listed: notes_tree, notes_search, notes_read, notes_create, notes_append, notes_patch, notes_canvas, notes_edit, calendar_read, calendar_write, plugins_info. Read calendars, expanded recurring events, due-card forecasts and exam/task agenda with calendar_read; add, edit, delete or import local events and calendars with calendar_write (external URL subscribe/sync is user-only). Inspect installed/bundled plugins and validate ui.style CSS or ui.layout JSON read-only with plugins_info (plugin install/enable/disable/permissions/uninstall is user-only in Settings → Plugins or the CLI; Safe Mode recovery is Ctrl+Shift+Alt+0 or ?safe-ui=1). For raw page blocks, kanban boards, moving/archiving/pinning/portals, open panes/tabs, sidebar visibility (`view sidebar-items`), workspace focus presets (`view workspace`), decks, cards, practice and everything else: call etude_help, then etude_run. In Ask replies, when asking the user to answer questions with math, symbols, code or structured Markdown, include an ```answer fence (starter Markdown or JSON {"title"?, "prompt"?, "placeholder"?, "initial"?, "submit"?, "minLines"?}) or ::answer{...} to show an inline live-preview Markdown/LaTeX editor card with Submit.'
-            : 'Etude\'s notes, calendar and practice collection. Find notes with notes_tree or notes_search and read them with notes_read. Change pages and files with notes_patch (find-and-replace) and notes_append, and anything Markdown can\'t say with notes_block. Draw on canvases with notes_canvas and work kanban boards with notes_kanban. notes_edit changes titles, icons, looks or a whole body; notes_organize moves, archives, deletes, pins and opens portals. notes_view shows what the open app has on screen, opens, splits, closes or focuses notes (or switches screens including calendar), customizes visible sidebar items (sidebar-items), and switches workspace focus presets (workspace: study, agents, calendar, flashcards, notes). Read calendars, expanded recurring events, due-card forecasts and exam/task agenda with calendar_read; add, edit, delete or import local events and calendars with calendar_write. Interface plugins (ui.style safe CSS, ui.layout declarative shell overrides, ui.screen sandboxed full-screen views): inspect installed/bundled plugins and validate CSS or layout JSON read-only with plugins_info (or plugin list/show/validate-ui); installing, enabling, disabling, changing permissions, or uninstalling plugins is user-only (ask the user to do it in Settings → Plugins or the CLI; Safe Mode recovery is Ctrl+Shift+Alt+0 or ?safe-ui=1). Decks, cards, practice and everything else: etude_help, then etude_run. In Ask replies, when asking the user to answer questions with math, symbols, code or structured Markdown, include an ```answer fence (starter Markdown or JSON {"title"?, "prompt"?, "placeholder"?, "initial"?, "submit"?, "minLines"?}) or ::answer{...} to show an inline live-preview Markdown/LaTeX editor card with Submit.',
+            ? 'Etude\'s notes, calendar and practice collection. Core tools listed: notes_tree, notes_search, notes_read, notes_create, notes_append, notes_patch, notes_canvas, notes_edit, calendar_read, calendar_write, plugins_info, widget_ui. Read calendars, expanded recurring events, due-card forecasts and exam/task agenda with calendar_read; add, edit, delete or import local events and calendars with calendar_write (external URL subscribe/sync is user-only). Inspect installed/bundled plugins and validate ui.style CSS or ui.layout JSON read-only with plugins_info (plugin install/enable/disable/permissions/uninstall is user-only in Settings → Plugins or the CLI; Safe Mode recovery is Ctrl+Shift+Alt+0 or ?safe-ui=1). Call widget_ui (or etude_help("widget")) before authoring ```widget HTML to use Etude\'s built-in .ew-* classes, --ew-* tokens, and Computer Modern math typography. For raw page blocks, kanban boards, moving/archiving/pinning/portals, open panes/tabs, sidebar visibility (`view sidebar-items`), workspace focus presets (`view workspace`), decks, cards, practice and everything else: call etude_help, then etude_run. In Ask replies, when asking the user to answer questions with math, symbols, code or structured Markdown, include an ```answer fence (starter Markdown or JSON {"title"?, "prompt"?, "placeholder"?, "initial"?, "submit"?, "minLines"?}) or ::answer{...} to show an inline live-preview Markdown/LaTeX editor card with Submit.'
+            : 'Etude\'s notes, calendar and practice collection. Find notes with notes_tree or notes_search and read them with notes_read. Change pages and files with notes_patch (find-and-replace) and notes_append, and anything Markdown can\'t say with notes_block. Draw on canvases with notes_canvas and work kanban boards with notes_kanban. notes_edit changes titles, icons, looks or a whole body; notes_organize moves, archives, deletes, pins and opens portals. notes_view shows what the open app has on screen, opens, splits, closes or focuses notes (or switches screens including calendar), customizes visible sidebar items (sidebar-items), and switches workspace focus presets (workspace: study, agents, calendar, flashcards, notes). Read calendars, expanded recurring events, due-card forecasts and exam/task agenda with calendar_read; add, edit, delete or import local events and calendars with calendar_write. Interface plugins (ui.style safe CSS, ui.layout declarative shell overrides, ui.screen sandboxed full-screen views): inspect installed/bundled plugins and validate CSS or layout JSON read-only with plugins_info (or plugin list/show/validate-ui); installing, enabling, disabling, changing permissions, or uninstalling plugins is user-only (ask the user to do it in Settings → Plugins or the CLI; Safe Mode recovery is Ctrl+Shift+Alt+0 or ?safe-ui=1). Call widget_ui (or etude_help("widget")) before authoring ```widget HTML to use Etude\'s built-in .ew-* classes, --ew-* tokens, and Computer Modern math typography. Decks, cards, practice and everything else: etude_help, then etude_run. In Ask replies, when asking the user to answer questions with math, symbols, code or structured Markdown, include an ```answer fence (starter Markdown or JSON {"title"?, "prompt"?, "placeholder"?, "initial"?, "submit"?, "minLines"?}) or ::answer{...} to show an inline live-preview Markdown/LaTeX editor card with Submit.',
         });
       }
       if (method === "ping") return reply({});

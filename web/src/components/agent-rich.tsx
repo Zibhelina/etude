@@ -15,6 +15,7 @@ import { navigate, withBase } from "@/lib/router";
 import { cssZoom } from "@/lib/pane-zoom";
 import { api, type LocalFolder, type NoteDoc } from "@/lib/api";
 import { answerSpec, chartSpec, isLocalPath, localFileLinks, PALETTE, richSegments, shownFileName, type Seg } from "@/lib/agent-rich";
+import { widgetLookCss } from "./widget-ui-kit";
 
 export { richSegments };
 import { cn } from "@/lib/utils";
@@ -229,10 +230,9 @@ function FileLink({ src, name }: { src: string; name: string }) {
 }
 
 // The frame a widget runs in speaks to the chat through etude.send (and hermes.send, so a widget written for
-// Lotus works as it is).
-// A widget starts out looking like the app: its buttons, fields and headings need no CSS of their own.
-const LOOK = `<style>body{padding:10px 12px}button,input,select,textarea{font:inherit;color:inherit}button{padding:7px 14px;border-radius:12px;border:1px solid var(--border);border-bottom-width:3px;background:var(--card);font-weight:550;cursor:pointer;transition:transform .08s,border-bottom-width .08s}button:active{transform:translateY(2px);border-bottom-width:1px;margin-bottom:2px}button.primary{background:var(--primary);border-color:color-mix(in oklab,var(--primary) 72%,#000);color:var(--primary-foreground)}button:disabled{opacity:.5;cursor:default}input,select,textarea{padding:7px 10px;border-radius:10px;border:1px solid var(--border);background:transparent}input[type=range],input[type=checkbox],input[type=radio]{padding:0;accent-color:var(--primary)}h1,h2,h3{margin:.2em 0 .4em;font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;font-weight:650;letter-spacing:-.01em}h1{font-size:1.35em}h2{font-size:1.15em}h3{font-size:1em}a{color:var(--primary)}</style>`;
-const BRIDGE = LOOK + `<script>(()=>{const send=t=>{if(navigator.userActivation&&!navigator.userActivation.hasBeenActive)return;parent.postMessage({etudeEmbed:1,send:String(t)},"*")};window.etude=Object.assign(window.etude||{},{send});window.hermes=Object.assign(window.hermes||{},{send});addEventListener("click",e=>{const el=e.target&&e.target.closest&&e.target.closest("[data-etude-send],[data-hermes-send]");if(el)send(el.getAttribute("data-etude-send")||el.getAttribute("data-hermes-send"))})})()</script>`;
+// Lotus works as it is), and automatically loads Etude's native Widget UI Kit (.ew-* classes, Computer Modern
+// math fonts, and flat zero-specificity base controls).
+const BRIDGE_SCRIPT = `<script>(()=>{const send=t=>{if(navigator.userActivation&&!navigator.userActivation.hasBeenActive)return;parent.postMessage({etudeEmbed:1,send:String(t)},"*")};window.etude=Object.assign(window.etude||{},{send});window.hermes=Object.assign(window.hermes||{},{send});addEventListener("click",e=>{const el=e.target&&e.target.closest&&e.target.closest("[data-etude-send],[data-hermes-send]");if(el)send(el.getAttribute("data-etude-send")||el.getAttribute("data-hermes-send"))})})()</script>`;
 
 function useSend() {
   const host = useContext(RichContext);
@@ -245,12 +245,17 @@ function useSend() {
 /** Without a card (`bare`): no box, no padding of its own, the chat's background showing through. */
 const BARE = `<style>body{padding:0}</style>`;
 
+function widgetBridge(bare: boolean): string {
+  return widgetLookCss() + BRIDGE_SCRIPT + (bare ? BARE : "");
+}
+
 function HtmlWidget({ html, height, bare = false }: { html: string; height?: number; bare?: boolean }) {
   const { t } = useI18n();
   const send = useSend();
+  const head = useMemo(() => widgetBridge(bare), [bare]);
   return (
     <div className={bare ? "achat-bare" : "achat-card"} data-agent-widget>
-      <HtmlFrame html={html} height={height ?? null} title={t("agent.rich.widgetTitle")} head={bare ? BRIDGE + BARE : BRIDGE} onMessage={(d) => "send" in d && send(d.send)} />
+      <HtmlFrame html={html} height={height ?? null} title={t("agent.rich.widgetTitle")} head={head} onMessage={(d) => "send" in d && send(d.send)} />
     </div>
   );
 }

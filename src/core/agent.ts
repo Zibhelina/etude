@@ -40,6 +40,7 @@ import { acpAvailable, type AcpAgentDef } from "./acp-agents.ts";
 import { harnessesOf, HERMES_PROFILE, MINIMI_PROFILE_ID, viaOf, type AgentProfile, type ExternalVia } from "./agent-profiles.ts";
 import type { AcpCommand, AcpConfigOption, AcpConnection, AcpPermissionOutcome, AcpPermissionRequest, AcpPool, AcpSessionInfo } from "./acp.ts";
 import { keepShown, localPath, showGuide, shownRefs, SHOW_MIME } from "./agent-show.ts";
+import { widgetUiGuide } from "./widget-ui-guide.ts";
 import {
   AgentError,
   AGENT_PERMISSIONS,
@@ -2875,15 +2876,20 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
 }
 
 /** The catalog search behind etude_help. */
+const WIDGET_UI_QUERY = /^(?:widgets?|widget[-_ ]?ui|ui[-_ ]?kit|ew-[a-z-]*|ew-)(?:\s+(tokens|components|examples|all))?$/i;
+
 export async function helpText(query: string): Promise<string> {
+  const q = query.trim().toLowerCase().replace(/^etude\s+/, "");
+  const widgetMatch = WIDGET_UI_QUERY.exec(q);
+  if (widgetMatch) return widgetUiGuide(widgetMatch[1] ?? "all");
   const { COMMANDS, GROUPS, flagsOf } = await import("../cli/registry.ts");
   await import("../cli/commands/index.ts");
   const visible = COMMANDS.filter((c) => !c.legacy && !AGENT_DENY.some((d) => c.name === d || c.name.startsWith(d + " ")));
-  const q = query.trim().toLowerCase().replace(/^etude\s+/, "");
   if (!q) {
     return [
       "Command groups (run etude_help with a group or words to see commands):",
       ...GROUPS.filter((g) => g.name !== "agent").map((g) => `- ${g.name}: ${g.summary}. Commands: ${visible.filter((c) => c.name.startsWith(g.name + " ")).map((c) => c.name.slice(g.name.length + 1)).join(", ")}`),
+      `- widget-ui: Built-in Etude Widget UI Kit (classes, tokens, Computer Modern math typography & templates). Run etude_help("widget").`,
       `Other: ${visible.filter((c) => !c.name.includes(" ")).map((c) => c.name).join(", ")}`,
     ].join("\n");
   }

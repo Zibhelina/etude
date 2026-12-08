@@ -142,7 +142,7 @@ test("notes-edit: etude mcp answers over stdio and edits notes", async (t) => {
   assert.equal(init.result.serverInfo.name, "etude");
   child.stdin.write(JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) + "\n");
   const names = (await rpc("tools/list")).result.tools.map((x: any) => x.name);
-  assert.deepEqual(names, ["notes_tree", "notes_search", "notes_read", "notes_create", "notes_append", "notes_patch", "notes_block", "notes_canvas", "notes_kanban", "notes_edit", "notes_organize", "notes_view", "calendar_read", "calendar_write", "plugins_info", "etude_help", "etude_run"]);
+  assert.deepEqual(names, ["notes_tree", "notes_search", "notes_read", "notes_create", "notes_append", "notes_patch", "notes_block", "notes_canvas", "notes_kanban", "notes_edit", "notes_organize", "notes_view", "calendar_read", "calendar_write", "plugins_info", "widget_ui", "etude_help", "etude_run"]);
 
   const listed = await tool("notes_canvas", { canvas: "-Board" });
   assert.equal(listed.isError, false, JSON.stringify(listed));

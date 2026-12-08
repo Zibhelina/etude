@@ -78,7 +78,7 @@ function htmlDoc(src: string, head = ""): string {
     "style-src 'unsafe-inline' https:",
     `img-src data: blob: https: ${origin}`,
     `media-src data: blob: https: ${origin}`,
-    "font-src data: https:",
+    `font-src data: https: ${origin}`,
     "connect-src https:",
     "worker-src blob:",
   ].join("; ");

@@ -144,6 +144,7 @@ function pluginBridgeScript(pluginId: string, mode: "controller" | "view", view:
   const msgHandlers = [];
   const actionHandlers = [];
   const reviewHandlers = [];
+  const uiResetHandlers = [];
 
   function call(op, args) {
     const id = ++seq;
@@ -190,6 +191,10 @@ function pluginBridgeScript(pluginId: string, mode: "controller" | "view", view:
     }
     if (d.kind === "review") {
       for (const fn of reviewHandlers) try { fn(d.review); } catch {}
+      return;
+    }
+    if (d.kind === "uiReset") {
+      for (const fn of uiResetHandlers) try { fn(); } catch {}
     }
   });
 
@@ -210,6 +215,16 @@ function pluginBridgeScript(pluginId: string, mode: "controller" | "view", view:
       isOpen: () => call("floating.isOpen", []),
       resize: (opts) => call("floating.resize", [opts ?? {}]),
       post: (payload) => call("floating.post", [payload]),
+    }),
+    ui: Object.freeze({
+      setStyle: (css) => call("ui.setStyle", [String(css ?? "")]),
+      clearStyle: () => call("ui.clearStyle", []),
+      getStyle: () => call("ui.getStyle", []),
+      setLayout: (layout) => call("ui.setLayout", [layout ?? {}]),
+      clearLayout: () => call("ui.clearLayout", []),
+      getLayout: () => call("ui.getLayout", []),
+      openScreen: (screenId) => call("ui.openScreen", [String(screenId ?? "")]),
+      navigate: (route) => call("ui.navigate", [String(route ?? "")]),
     }),
     storage: Object.freeze({
       get: (key) => call("storage.get", [String(key)]),
@@ -232,6 +247,7 @@ function pluginBridgeScript(pluginId: string, mode: "controller" | "view", view:
     onMessage: (fn) => { if (typeof fn === "function") msgHandlers.push(fn); },
     onAction: (fn) => { if (typeof fn === "function") actionHandlers.push(fn); },
     onReview: (fn) => { if (typeof fn === "function") reviewHandlers.push(fn); },
+    onUiReset: (fn) => { if (typeof fn === "function") uiResetHandlers.push(fn); },
   });
 
   window.parent.postMessage({ etudePlugin: META.pluginId, kind: "ready", mode: META.mode, view: META.view }, "*");

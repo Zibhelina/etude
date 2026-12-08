@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -23,6 +24,20 @@ import { useMinimiFace } from "@/lib/minimi-face";
 import { setFunMode, useFunMode } from "@/lib/fun";
 import { playSound, setSounds, useSounds } from "@/lib/sounds";
 import { APP_ZOOM_MAX, APP_ZOOM_MIN, APP_ZOOM_PRESETS, stepAppZoom, useAppZoom } from "@/lib/app-zoom";
+import { AgendaIcon, AgentsIcon, ArchiveIcon, BrowseIcon, LibraryIcon, MarketIcon, NotesIcon, StatsIcon, TypesIcon } from "@/components/nav-icons";
+import {
+  SIDEBAR_ITEMS,
+  SIDEBAR_ITEM_BY_ROUTE,
+  WORKSPACE_HOME_CHOICES,
+  WORKSPACE_PRESETS,
+  WORKSPACE_PRESETS_BY_ID,
+  applyWorkspacePreset,
+  resetSidebarItems,
+  setSidebarItemVisible,
+  setWorkspaceHome,
+  useSidebarPrefs,
+  type SidebarRoute,
+} from "@/lib/sidebar-prefs";
 import { PSEUDO_LOCALE, fmtFixedPercent, fmtNumber, useI18n, type LocalePreference, type TranslateFn } from "@/lib/i18n";
 import { setMinimiHidden, useMinimiHidden } from "@/lib/minimi-hidden";
 import { ThemeMiniature, ThemeSample, ThemeSwatches } from "@/components/settings-theme-preview";
@@ -294,6 +309,7 @@ export function AppearanceSection() {
         />
       )}
 
+      {!editing && <WorkspaceSidebarBlock />}
       {!editing && <SoundsBlock />}
       {!editing && <LanguageBlock />}
       {!editing && <ZoomBlock />}
@@ -549,6 +565,146 @@ function FunBlock() {
         </div>
       }
     />
+  );
+}
+
+const SIDEBAR_ROUTE_ICON: Record<SidebarRoute, React.ComponentType<{ className?: string }>> = {
+  "/": LibraryIcon,
+  "/notes": NotesIcon,
+  "/agents": AgentsIcon,
+  "/browse": BrowseIcon,
+  "/stats": StatsIcon,
+  "/agenda": AgendaIcon,
+  "/archive": ArchiveIcon,
+  "/types": TypesIcon,
+  "/market": MarketIcon,
+};
+
+/** Desktop sidebar presets, per-item visibility toggles, and default start screen. */
+function WorkspaceSidebarBlock() {
+  const { t } = useI18n();
+  const prefs = useSidebarPrefs();
+  const hiddenSet = useMemo(() => new Set<SidebarRoute>(prefs.hidden), [prefs.hidden]);
+  const visibleCount = SIDEBAR_ITEMS.length - hiddenSet.size;
+  const isDefault = prefs.hidden.length === 0 && prefs.mode === "study" && prefs.home === "/";
+  const activePreset = prefs.mode === "custom" ? null : WORKSPACE_PRESETS_BY_ID[prefs.mode];
+  const labelFor = (route: SidebarRoute) => {
+    const meta = SIDEBAR_ITEM_BY_ROUTE[route];
+    return meta.labelKey ? t(meta.labelKey) : meta.label;
+  };
+  const homeOptions: SidebarRoute[] = (WORKSPACE_HOME_CHOICES as readonly SidebarRoute[]).includes(prefs.home)
+    ? [...WORKSPACE_HOME_CHOICES]
+    : [...WORKSPACE_HOME_CHOICES, prefs.home];
+
+  return (
+    <Block
+      title={
+        <span className="inline-flex items-center gap-2">
+          <span>Workspace &amp; sidebar</span>
+          {prefs.mode === "custom" && (
+            <span className="inline-flex h-5 items-center rounded-full border border-[var(--et-tile-border)] bg-[var(--et-tile-elevated)] px-2 text-[11px] font-medium text-muted-foreground">
+              Custom
+            </span>
+          )}
+        </span>
+      }
+      description="Choose a workspace preset or pick which items appear in the desktop sidebar."
+      stackAside
+      aside={
+        <Button variant="outline" size="sm" className="phone:h-10 gap-1.5 h-8" disabled={isDefault} onClick={resetSidebarItems}>
+          <RotateCcw className="size-3.5" />
+          Reset to show all
+        </Button>
+      }
+    >
+      <div className="flex flex-col gap-4" data-workspace-sidebar-settings>
+        <div className="flex flex-col gap-2">
+          <div role="radiogroup" aria-label="Workspace preset" className="flex flex-wrap gap-1.5">
+            {WORKSPACE_PRESETS.map((preset) => {
+              const active = prefs.mode === preset.id;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => applyWorkspacePreset(preset.id)}
+                  className={cn(
+                    "h-8 rounded-full border px-3.5 text-[12.5px] font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+                    active
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] text-foreground hover:bg-[var(--et-tile-elevated)]",
+                  )}
+                >
+                  {preset.shortLabel}
+                </button>
+              );
+            })}
+          </div>
+          <p className="text-[12.5px] text-muted-foreground">
+            {activePreset ? activePreset.description : `Custom selection · ${fmtNumber(visibleCount)} of ${fmtNumber(SIDEBAR_ITEMS.length)} items visible.`}
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3" role="group" aria-label="Sidebar items">
+          {SIDEBAR_ITEMS.map((item) => {
+            const Icon = SIDEBAR_ROUTE_ICON[item.route];
+            const visible = !hiddenSet.has(item.route);
+            const locked = visible && visibleCount <= 1;
+            const label = labelFor(item.route);
+            return (
+              <label
+                key={item.route}
+                title={locked ? "Keep at least one sidebar item visible" : undefined}
+                className={cn(
+                  "flex items-center justify-between gap-2.5 rounded-[14px] border border-[var(--et-tile-border)] px-3 py-2.5 text-[13.5px] transition-colors select-none",
+                  visible ? "bg-[var(--et-tile-elevated)]/65 text-foreground" : "bg-[var(--et-tile-bg)] text-muted-foreground",
+                  locked ? "cursor-not-allowed" : "cursor-pointer hover:border-foreground/20",
+                )}
+              >
+                <span className="flex min-w-0 items-center gap-2.5">
+                  <Icon className={cn("size-4 shrink-0", visible ? "text-foreground/85" : "text-muted-foreground/70")} />
+                  <span className="truncate font-medium">{label}</span>
+                </span>
+                <Switch
+                  checked={visible}
+                  disabled={locked}
+                  aria-label={label}
+                  onCheckedChange={(checked) => void setSidebarItemVisible(item.route, checked)}
+                />
+              </label>
+            );
+          })}
+        </div>
+
+        <div className="flex flex-col gap-2 border-t border-[var(--et-tile-border)]/70 pt-3.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <div className="text-[13.5px] font-medium text-foreground">Default start screen</div>
+            <div className="text-[12.5px] text-muted-foreground">Where Etude opens when launched on the home address.</div>
+          </div>
+          <Select value={prefs.home} onValueChange={(v) => void setWorkspaceHome(v as SidebarRoute)}>
+            <SelectTrigger aria-label="Default start screen" className="w-[190px] max-w-full shrink-0">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent align="end">
+              {homeOptions.map((route) => {
+                const isHidden = hiddenSet.has(route);
+                const label = labelFor(route);
+                return (
+                  <SelectItem key={route} value={route} disabled={isHidden}>
+                    {isHidden ? `${label} (hidden)` : label}
+                  </SelectItem>
+                );
+              })}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <p className="text-[12.5px] text-muted-foreground">
+          Tip: Right-click the sidebar anytime to show or hide items.
+        </p>
+      </div>
+    </Block>
   );
 }
 

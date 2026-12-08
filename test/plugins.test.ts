@@ -307,7 +307,7 @@ describe("plugins core, sandbox, permissions, and bundled Pomodoro", () => {
   it("blocks Ask Etude from mutating plugins across all plugin CLI commands", () => {
     const pluginCmds = COMMANDS.filter((c) => c.name.startsWith("plugin "));
     assert.ok(pluginCmds.length >= 9);
-    const readonly = new Set(["plugin list", "plugin show", "plugin check"]);
+    const readonly = new Set(["plugin list", "plugin show", "plugin check", "plugin validate-ui"]);
     for (const cmd of pluginCmds) {
       const refusal = agentRefusal({ cmd, values: {}, named: {}, attachmentDir: "" });
       if (readonly.has(cmd.name)) assert.equal(refusal, null, `${cmd.name} should stay readable`);

@@ -14,6 +14,8 @@ import { fileURLToPath } from "node:url";
 import { EtudeError, type Etude } from "./engine.ts";
 import type { Db } from "./db.ts";
 import { canonicalJson } from "./util.ts";
+import { checkPluginCss, sanitizePluginCss } from "./plugin-css.ts";
+import { sanitizePluginLayout, type PluginLayoutConfig } from "./plugin-layout.ts";
 
 export const PLUGIN_ID = /^[a-z0-9][a-z0-9-]{1,63}$/;
 export const MAX_PLUGIN_FILES = 64;
@@ -28,6 +30,9 @@ export const STATIC_PERMISSIONS = [
   "ui.sidebar",
   "ui.tab",
   "ui.block",
+  "ui.style",
+  "ui.layout",
+  "ui.screen",
   "storage",
   "notify",
   "read.decks",
@@ -53,6 +58,9 @@ export const PERMISSION_LABELS: Record<string, string> = {
   "ui.sidebar": "Add a sidebar panel",
   "ui.tab": "Open a tab in the Notebook",
   "ui.block": "Provide an embeddable block for Notebook pages",
+  "ui.style": "Customize Etude's appearance with safe CSS stylesheets",
+  "ui.layout": "Adjust shell layout (sidebar side, spacing, radii, fonts, chrome)",
+  "ui.screen": "Register custom full-screen interface views inside a sandboxed frame",
   storage: "Keep its own settings and event log in your collection",
   notify: "Show notifications and play a sound",
   "read.decks": "Read your deck names and due counts",
@@ -86,6 +94,13 @@ export function netConnectOrigins(granted: string[]): string[] {
   return [...new Set(out)].sort();
 }
 
+export interface PluginScreenDef {
+  id: string;
+  title: string;
+  view: string;
+  replaceHome?: boolean;
+}
+
 export interface PluginManifest {
   etude: "plugin/1";
   id: string;
@@ -95,6 +110,9 @@ export interface PluginManifest {
   description: string;
   main: string;
   views?: Record<string, string>;
+  styles?: string[];
+  layout?: PluginLayoutConfig;
+  screens?: PluginScreenDef[];
   permissions: string[];
   platforms: PluginPlatform[];
 }
@@ -171,13 +189,13 @@ export function checkPlugin(pkg: unknown): string[] {
   if (typeof m.description !== "string" || m.description.length > 500) errors.push("manifest.description must be text (up to 500 chars)");
   if (typeof m.main !== "string" || !cleanRelPath(m.main) || !m.main.endsWith(".js")) errors.push('manifest.main must be a relative .js file (e.g. "main.js")');
 
+  const declaredPerms = new Set<string>();
   if (!Array.isArray(m.permissions)) errors.push("manifest.permissions must be an array");
   else {
-    const seen = new Set<string>();
     for (const p of m.permissions) {
       if (!isValidPermission(p)) errors.push(`unknown or invalid permission "${String(p)}"`);
-      else if (seen.has(p)) errors.push(`duplicate permission "${p}"`);
-      else seen.add(p);
+      else if (declaredPerms.has(p)) errors.push(`duplicate permission "${p}"`);
+      else declaredPerms.add(p);
     }
   }
   if (!Array.isArray(m.platforms) || !m.platforms.length || !m.platforms.every((p: unknown) => typeof p === "string" && ALLOWED_PLATFORMS.has(p))) {
@@ -189,6 +207,73 @@ export function checkPlugin(pkg: unknown): string[] {
       for (const [k, v] of Object.entries(m.views)) {
         if (!/^[a-z0-9][a-z0-9_-]{0,40}$/.test(k)) errors.push(`invalid view id "${k}"`);
         if (typeof v !== "string" || !cleanRelPath(v) || !v.endsWith(".html")) errors.push(`view "${k}" must point to a relative .html file`);
+      }
+    }
+  }
+  if (m.styles !== undefined) {
+    if (!Array.isArray(m.styles)) errors.push("manifest.styles must be an array of relative .css file paths");
+    else {
+      if (m.styles.length > 16) errors.push("manifest.styles cannot exceed 16 files");
+      const seenStyles = new Set<string>();
+      for (const s of m.styles) {
+        const clean = typeof s === "string" ? cleanRelPath(s) : null;
+        if (!clean || clean !== s || !clean.endsWith(".css")) {
+          errors.push(`invalid style path "${String(s)}" (must be a relative .css file)`);
+        } else if (seenStyles.has(clean)) {
+          errors.push(`duplicate style path "${clean}"`);
+        } else {
+          seenStyles.add(clean);
+        }
+      }
+      if (m.styles.length > 0 && !declaredPerms.has("ui.style")) {
+        errors.push('manifest.styles requires "ui.style" permission');
+      }
+    }
+  }
+  if (m.layout !== undefined) {
+    const { layout: cleanLayout, warnings } = sanitizePluginLayout(m.layout);
+    for (const w of warnings) errors.push(`manifest.layout: ${w}`);
+    if (!declaredPerms.has("ui.layout")) {
+      errors.push('manifest.layout requires "ui.layout" permission');
+    }
+    if (cleanLayout.homeScreen) {
+      if (!declaredPerms.has("ui.screen")) {
+        errors.push('manifest.layout.homeScreen requires "ui.screen" permission');
+      }
+      if (!m.views || typeof m.views !== "object" || Array.isArray(m.views) || !(cleanLayout.homeScreen.view in m.views)) {
+        errors.push(`manifest.layout.homeScreen.view "${cleanLayout.homeScreen.view}" is missing from manifest.views`);
+      }
+    }
+  }
+  if (m.screens !== undefined) {
+    if (!Array.isArray(m.screens)) errors.push("manifest.screens must be an array of { id, title, view, replaceHome? }");
+    else {
+      if (m.screens.length > 16) errors.push("manifest.screens cannot exceed 16 entries");
+      const seenScreens = new Set<string>();
+      for (const sc of m.screens) {
+        if (!sc || typeof sc !== "object" || Array.isArray(sc)) {
+          errors.push("manifest.screens entries must be objects");
+          continue;
+        }
+        if (typeof sc.id !== "string" || !/^[a-z0-9][a-z0-9_-]{0,40}$/.test(sc.id)) {
+          errors.push(`invalid screen id "${String(sc.id)}"`);
+        } else if (seenScreens.has(sc.id)) {
+          errors.push(`duplicate screen id "${sc.id}"`);
+        } else {
+          seenScreens.add(sc.id);
+        }
+        if (typeof sc.title !== "string" || !sc.title.trim() || sc.title.length > 64) {
+          errors.push(`screen "${String(sc.id ?? "")}" requires a title (1-64 chars)`);
+        }
+        if (typeof sc.view !== "string" || !m.views || typeof m.views !== "object" || Array.isArray(m.views) || !(sc.view in m.views)) {
+          errors.push(`screen "${String(sc.id ?? "")}" references unknown view "${String(sc.view)}"`);
+        }
+        if (sc.replaceHome !== undefined && typeof sc.replaceHome !== "boolean") {
+          errors.push(`screen "${String(sc.id ?? "")}" replaceHome must be a boolean`);
+        }
+      }
+      if (m.screens.length > 0 && !declaredPerms.has("ui.screen")) {
+        errors.push('manifest.screens requires "ui.screen" permission');
       }
     }
   }
@@ -227,12 +312,31 @@ export function checkPlugin(pkg: unknown): string[] {
         errors.push(`${name}: syntax error: ${(e as Error).message}`);
       }
     }
+    if (name.endsWith(".css")) {
+      for (const w of checkPluginCss(content)) {
+        errors.push(`${name}: ${w}`);
+      }
+    }
   }
   if (totalBytes > MAX_PLUGIN_BYTES) errors.push(`plugin exceeds max size (${MAX_PLUGIN_BYTES} bytes)`);
   if (typeof m.main === "string" && !(m.main in files)) errors.push(`manifest.main "${m.main}" is missing from files`);
   if (m.views && typeof m.views === "object" && !Array.isArray(m.views)) {
     for (const [k, v] of Object.entries(m.views)) {
       if (typeof v === "string" && !(v in files)) errors.push(`view "${k}" file "${v}" is missing from files`);
+    }
+  }
+  if (Array.isArray(m.styles) && m.styles.length > 0) {
+    const chunks: string[] = [];
+    for (const s of m.styles) {
+      if (typeof s !== "string") continue;
+      if (!(s in files)) errors.push(`style file "${s}" is missing from files`);
+      else if (typeof files[s] === "string") chunks.push(files[s]);
+    }
+    if (chunks.length > 1) {
+      const combined = checkPluginCss(chunks.join("\n"));
+      for (const w of combined) {
+        if (w.includes("max size")) errors.push(`manifest.styles: ${w}`);
+      }
     }
   }
   return errors;
@@ -493,6 +597,20 @@ export class PluginStore {
     if (!cur) throw new EtudeError(`unknown plugin "${id}"`, 404);
     this.db.run("DELETE FROM plugins WHERE id = ?", id);
     return { removed: id };
+  }
+
+  manifestStyles(id: string): { css: string; warnings: string[] } {
+    const pkg = this.packageOf(id);
+    if (!pkg) throw new EtudeError(`unknown plugin "${id}"`, 404);
+    if (!pkg.enabled) throw new EtudeError(`plugin "${id}" is disabled`, 403);
+    if (!pkg.granted.includes("ui.style")) throw new EtudeError(`plugin "${id}" lacks "ui.style" permission`, 403);
+    const list = pkg.manifest.styles;
+    if (!Array.isArray(list) || list.length === 0) return { css: "", warnings: [] };
+    const raw = list
+      .map((rel) => (typeof pkg.files[rel] === "string" ? pkg.files[rel] : ""))
+      .filter(Boolean)
+      .join("\n");
+    return sanitizePluginCss(raw);
   }
 
   private assertStorage(id: string) {

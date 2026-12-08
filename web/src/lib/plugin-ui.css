@@ -1,0 +1,246 @@
+/* Structural layout rules for declarative `ui.layout` plugins (`data-etude-ui-*` on <html>)
+   and the defensive, un-hideable Safe Mode recovery pill (`[data-plugin-safe-mode]`). */
+
+/* ---------------------------------------------------------------- sidebar position & width */
+html[data-etude-ui-sidebar="right"] [data-shell-root] {
+  flex-direction: row-reverse;
+}
+html[data-etude-ui-sidebar="right"] .shell-sb {
+  border-left: 1px solid var(--sidebar-border);
+  border-right: 0;
+}
+html[data-etude-ui-sidebar="right"] .shell-sb .sb-grip {
+  left: -4px;
+  right: auto;
+}
+html[data-etude-ui-sidebar="right"] .sb-edge {
+  left: auto;
+  right: 0;
+  cursor: w-resize;
+}
+html[data-etude-ui-sidebar="right"] .sb-flyout {
+  left: auto !important;
+  right: calc(var(--etude-ui-sidebar-width, var(--sbw, 232px)) + 8px);
+}
+html[data-etude-ui-sidebar="right"] .sb-flyout > .sb-drawer-grip {
+  right: auto;
+  left: -4px;
+}
+html[data-etude-ui-sidebar="right"] [data-shell-root] > div:has(> [data-agent-launcher]) {
+  right: calc(var(--etude-ui-sidebar-width, var(--sbw, 232px)) + 20px);
+}
+html[data-etude-ui-sidebar="right"] [data-shell-root]:has(> .shell-sb[data-collapsed]) > div:has(> [data-agent-launcher]) {
+  right: 78px;
+}
+html[data-etude-ui-sidebar="right"] [data-shell-root]:has(> .shell-sb[data-none]) > div:has(> [data-agent-launcher]) {
+  right: 20px;
+}
+
+html[data-etude-ui-sidebar="hidden"] .shell-sb,
+html[data-etude-ui-sidebar="hidden"] .sb-dock-slot,
+html[data-etude-ui-sidebar="hidden"] .sb-edge {
+  display: none !important;
+}
+
+html[data-etude-ui-sidebar-width="1"] .shell-sb:not([data-collapsed]):not([data-none]):not([data-resizing]) {
+  width: var(--etude-ui-sidebar-width) !important;
+  --sbw: var(--etude-ui-sidebar-width);
+}
+
+/* ---------------------------------------------------------------- density */
+html[data-etude-ui-density="compact"] {
+  --etude-ui-density-scale: 0.85;
+}
+html[data-etude-ui-density="compact"] .shell-sb {
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+html[data-etude-ui-density="compact"] .shell-sb .sb-item {
+  height: 32px;
+  font-size: 13px;
+  gap: 9px;
+  padding-left: 12px;
+  padding-right: 12px;
+}
+html[data-etude-ui-density="compact"] .shell-sb .sb-group {
+  height: 24px;
+}
+html[data-etude-ui-density="compact"] .shell-sb .shell-group-label {
+  padding-top: 6px;
+  padding-bottom: 2px;
+  font-size: 10px;
+}
+html[data-etude-ui-density="compact"] .shell-sb .sb-profile {
+  height: 48px;
+}
+html[data-etude-ui-density="compact"] .lib-row {
+  padding-top: 5px !important;
+  padding-bottom: 5px !important;
+  min-height: 42px;
+}
+html[data-etude-ui-density="compact"] .note-topbar {
+  height: 40px;
+}
+
+html[data-etude-ui-density="spacious"] {
+  --etude-ui-density-scale: 1.15;
+}
+html[data-etude-ui-density="spacious"] .shell-sb {
+  padding-top: 18px;
+  padding-bottom: 18px;
+}
+html[data-etude-ui-density="spacious"] .shell-sb .sb-item {
+  height: 46px;
+  font-size: 15px;
+  gap: 14px;
+}
+html[data-etude-ui-density="spacious"] .shell-sb .sb-group {
+  height: 44px;
+}
+html[data-etude-ui-density="spacious"] .lib-row {
+  padding-top: 14px !important;
+  padding-bottom: 14px !important;
+}
+html[data-etude-ui-density="spacious"] .note-topbar {
+  height: 54px;
+}
+
+/* ---------------------------------------------------------------- corner radii */
+html[data-etude-ui-radius="sharp"] {
+  --radius: 0px;
+}
+html[data-etude-ui-radius="sharp"] .shell-sb .sb-item,
+html[data-etude-ui-radius="sharp"] [data-shell-profile-button],
+html[data-etude-ui-radius="sharp"] .lib-row,
+html[data-etude-ui-radius="sharp"] .note-tab,
+html[data-etude-ui-radius="sharp"] .et-glass-dialog,
+html[data-etude-ui-radius="sharp"] .et-glass-popover,
+html[data-etude-ui-radius="sharp"] [data-slot="card"],
+html[data-etude-ui-radius="sharp"] [data-slot="button"],
+html[data-etude-ui-radius="sharp"] [data-slot="input"],
+html[data-etude-ui-radius="sharp"] [data-plugin-floating],
+html[data-etude-ui-radius="sharp"] .rounded-2xl,
+html[data-etude-ui-radius="sharp"] .rounded-xl,
+html[data-etude-ui-radius="sharp"] .rounded-lg,
+html[data-etude-ui-radius="sharp"] .rounded-md {
+  border-radius: 0px !important;
+}
+
+html[data-etude-ui-radius="round"] {
+  --radius: 1rem;
+}
+html[data-etude-ui-radius="round"] .shell-sb .sb-item {
+  border-radius: 14px;
+}
+html[data-etude-ui-radius="round"] .lib-row {
+  border-radius: 18px;
+}
+
+html[data-etude-ui-radius="pill"] {
+  --radius: 1.25rem;
+}
+html[data-etude-ui-radius="pill"] .shell-sb .sb-item,
+html[data-etude-ui-radius="pill"] [data-shell-profile-button],
+html[data-etude-ui-radius="pill"] [data-slot="button"],
+html[data-etude-ui-radius="pill"] [data-slot="input"] {
+  border-radius: 9999px;
+}
+html[data-etude-ui-radius="pill"] .lib-row {
+  border-radius: 22px;
+}
+
+/* ---------------------------------------------------------------- surfaces */
+html[data-etude-ui-surface="flat"] {
+  --et-glass-bg: var(--card);
+  --et-glass-bg-strong: var(--card);
+  --et-glass-shadow: none;
+  --et-glass-shadow-lg: none;
+  --et-glass-border: var(--border);
+}
+html[data-etude-ui-surface="flat"] .shell-sb {
+  border-right: 1px solid var(--sidebar-border);
+}
+html[data-etude-ui-surface="flat"][data-etude-ui-sidebar="right"] .shell-sb {
+  border-right: 0;
+  border-left: 1px solid var(--sidebar-border);
+}
+html[data-etude-ui-surface="flat"] .et-glass-dialog,
+html[data-etude-ui-surface="flat"] .et-glass-popover,
+html[data-etude-ui-surface="flat"] .et-glass-pill,
+html[data-etude-ui-surface="flat"] [data-plugin-floating],
+html[data-etude-ui-surface="flat"] .note-topbar {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: none !important;
+}
+
+html[data-etude-ui-surface="glass"] {
+  --et-glass-bg: color-mix(in oklab, var(--card) 68%, transparent);
+  --et-glass-bg-strong: color-mix(in oklab, var(--card) 82%, transparent);
+  --et-glass-border: color-mix(in oklab, var(--foreground) 16%, transparent);
+  --et-glass-shine: color-mix(in oklab, var(--foreground) 20%, transparent);
+}
+html[data-etude-ui-surface="glass"] .shell-sb {
+  background: color-mix(in oklab, var(--sidebar) 76%, transparent);
+  backdrop-filter: blur(22px) saturate(155%);
+  -webkit-backdrop-filter: blur(22px) saturate(155%);
+  border-right: 1px solid var(--et-glass-border);
+}
+html[data-etude-ui-surface="glass"][data-etude-ui-sidebar="right"] .shell-sb {
+  border-right: 0;
+  border-left: 1px solid var(--et-glass-border);
+}
+
+/* ---------------------------------------------------------------- chrome visibility */
+html[data-etude-ui-hide-group-labels="1"] .shell-sb .sb-group {
+  display: none !important;
+}
+html[data-etude-ui-hide-update-bar="1"] .shell-sb [data-update-button] {
+  display: none !important;
+}
+html[data-etude-ui-hide-profile-name="1"] .shell-sb .sb-who {
+  display: none !important;
+}
+html[data-etude-ui-hide-deck-icons="1"] .lib-art,
+html[data-etude-ui-hide-deck-icons="1"] [data-deck-ring] {
+  display: none !important;
+}
+html[data-etude-ui-hide-tab-bar="1"] .note-topbar:has(.note-tabs),
+html[data-etude-ui-hide-tab-bar="1"] .note-tabs {
+  display: none !important;
+}
+html[data-etude-ui-hide-tab-bar="1"] .screen-fill,
+html[data-etude-ui-hide-tab-bar="1"] .screen-study {
+  height: 100dvh;
+}
+
+/* ---------------------------------------------------------------- sidebar nav reordering */
+html[data-etude-ui-nav-order="1"] .shell-sb [data-nav-group] {
+  display: contents;
+}
+html[data-etude-ui-nav-order="1"] .shell-sb .sb-group {
+  display: none;
+}
+
+/* ---------------------------------------------------------------- font pairing */
+html[data-etude-ui-active="1"] body {
+  font-family: var(--font-sans);
+}
+html[data-etude-ui-active="1"] code,
+html[data-etude-ui-active="1"] pre,
+html[data-etude-ui-active="1"] kbd {
+  font-family: var(--font-mono);
+}
+
+/* ---------------------------------------------------------------- Safe Mode recovery pill */
+[data-plugin-safe-mode] {
+  position: fixed !important;
+  bottom: 16px !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  z-index: 2147483647 !important;
+  display: inline-flex !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  pointer-events: auto !important;
+}

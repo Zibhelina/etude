@@ -2,11 +2,13 @@
 // Desktop + Web only (never mounted on iOS/Android native apps).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { GripHorizontal, X } from "lucide-react";
+import { GripHorizontal, Maximize2, Minimize2, ShieldAlert, X } from "lucide-react";
 import { toast } from "sonner";
 import { api, type InstalledPluginInfo } from "@/lib/api";
 import { apiToken, etudeFetch, isLocal } from "@/lib/transport";
 import { THEME_EVENT } from "@/lib/theme";
+import { navigate } from "@/lib/router";
+import { isAllowedPluginRoute } from "../../../src/core/plugin-layout.ts";
 import {
   addPluginCommand,
   clearPluginCommands,
@@ -15,7 +17,32 @@ import {
   PLUGIN_REVIEW_EVENT,
   PLUGINS_EVENT,
 } from "@/lib/plugins";
+import {
+  allPluginScreenFrames,
+  applyPluginUiToDom,
+  clearPluginRuntimeLayout,
+  clearPluginRuntimeStyle,
+  getPluginRuntimeLayout,
+  getPluginRuntimeStyle,
+  isPluginScreenWindow,
+  PLUGIN_UI_CHANGED_EVENT,
+  PLUGIN_UI_RESET_EVENT,
+  prunePluginUi,
+  setPluginManifestLayout,
+  setPluginManifestStyle,
+  setPluginRuntimeLayout,
+  setPluginRuntimeStyle,
+  setPluginSafeMode,
+  setPluginScreens,
+  togglePluginSafeMode,
+  usePluginUiState,
+  type PluginScreenMeta,
+} from "@/lib/plugin-ui";
 import { useI18n } from "@/lib/i18n";
+
+const UI_STYLE_KV_KEY = "__etude_ui_style";
+const UI_LAYOUT_KV_KEY = "__etude_ui_layout";
+const UI_NAV_PERMS = ["ui.screen", "ui.floating", "ui.commands", "ui.sidebar", "ui.tab", "ui.block"];
 
 interface FloatingState {
   pluginId: string;
@@ -25,6 +52,7 @@ interface FloatingState {
   height: number;
   x: number;
   y: number;
+  fullscreen?: boolean;
 }
 
 const THEME_VARS = [
@@ -32,13 +60,32 @@ const THEME_VARS = [
   "--background",
   "--card",
   "--card-foreground",
+  "--popover",
+  "--popover-foreground",
+  "--sidebar",
+  "--sidebar-foreground",
+  "--sidebar-border",
+  "--sidebar-accent",
+  "--secondary",
+  "--secondary-foreground",
   "--border",
+  "--input",
   "--primary",
   "--primary-foreground",
   "--accent",
+  "--accent-foreground",
   "--muted",
   "--muted-foreground",
+  "--new",
+  "--learn",
+  "--review",
+  "--success",
+  "--warning",
+  "--danger",
+  "--radius",
   "--font-sans",
+  "--font-serif",
+  "--font-mono",
 ];
 
 function readThemeVars(): { vars: Record<string, string>; colorScheme: string } {
@@ -69,7 +116,7 @@ function applyNonce(html: string): string {
 }
 
 /** Loads a plugin frame either by URL (desktop server) or fetched srcdoc with nonce (serverless web). */
-function usePluginFrameSrc(path: string | null) {
+export function usePluginFrameSrc(path: string | null) {
   const [srcDoc, setSrcDoc] = useState<string | null>(null);
   const local = isLocal();
   useEffect(() => {
@@ -100,9 +147,11 @@ function matchShortcut(e: KeyboardEvent, shortcut?: string): boolean {
 }
 
 export function PluginHost() {
+  const uiState = usePluginUiState();
   const [plugins, setPlugins] = useState<InstalledPluginInfo[]>([]);
   const [floating, setFloating] = useState<Record<string, FloatingState>>({});
   const pluginsRef = useRef<Map<string, InstalledPluginInfo>>(new Map());
+  const hydratedUiRef = useRef<Set<string>>(new Set());
   const controllerFrames = useRef<Map<string, HTMLIFrameElement>>(new Map());
   const viewFrames = useRef<Map<string, HTMLIFrameElement>>(new Map());
   const floatingRef = useRef(floating);
@@ -114,9 +163,81 @@ export function PluginHost() {
       const enabled = res.plugins.filter((p) => p.enabled);
       const activeIds = new Set(enabled.map((p) => p.id));
       for (const prevId of pluginsRef.current.keys()) {
-        if (!activeIds.has(prevId)) clearPluginCommands(prevId);
+        if (!activeIds.has(prevId)) {
+          clearPluginCommands(prevId);
+          hydratedUiRef.current.delete(prevId);
+        }
       }
       pluginsRef.current = new Map(enabled.map((p) => [p.id, p]));
+      prunePluginUi(enabled);
+
+      for (const p of enabled) {
+        const perms = new Set(p.granted);
+        if (perms.has("ui.screen")) {
+          const screens: PluginScreenMeta[] = [...(p.manifest.screens ?? [])];
+          const home = p.manifest.layout?.homeScreen;
+          if (home && p.manifest.views && home.view in p.manifest.views && !screens.some((s) => s.id === "home")) {
+            screens.push({ id: "home", title: home.title ?? p.manifest.name, view: home.view, replaceHome: true });
+          }
+          setPluginScreens(p.id, screens);
+        } else {
+          setPluginScreens(p.id, []);
+        }
+
+        if (perms.has("ui.layout") && p.manifest.layout) {
+          setPluginManifestLayout(p.id, p.manifest.layout);
+        } else {
+          setPluginManifestLayout(p.id, null);
+        }
+
+        if (perms.has("ui.style") && p.manifest.styles && p.manifest.styles.length > 0) {
+          void api
+            .pluginStyles(p.id)
+            .then((st) => {
+              const cur = pluginsRef.current.get(p.id);
+              if (cur && cur.enabled && cur.granted.includes("ui.style")) {
+                setPluginManifestStyle(p.id, st.css);
+              }
+            })
+            .catch(() => {});
+        } else {
+          setPluginManifestStyle(p.id, "");
+        }
+
+        const hydrateKey = `${p.id}:${p.hash}`;
+        if (perms.has("storage") && !hydratedUiRef.current.has(hydrateKey)) {
+          hydratedUiRef.current.add(hydrateKey);
+          if (perms.has("ui.style") && !getPluginRuntimeStyle(p.id)) {
+            void api
+              .pluginKvGet(p.id, UI_STYLE_KV_KEY)
+              .then((r) => {
+                const cur = pluginsRef.current.get(p.id);
+                if (typeof r.value === "string" && r.value && cur?.granted.includes("ui.style") && !getPluginRuntimeStyle(p.id)) {
+                  setPluginRuntimeStyle(p.id, r.value);
+                }
+              })
+              .catch(() => {});
+          }
+          if (perms.has("ui.layout") && Object.keys(getPluginRuntimeLayout(p.id)).length === 0) {
+            void api
+              .pluginKvGet(p.id, UI_LAYOUT_KV_KEY)
+              .then((r) => {
+                const cur = pluginsRef.current.get(p.id);
+                if (
+                  r.value &&
+                  typeof r.value === "object" &&
+                  !Array.isArray(r.value) &&
+                  cur?.granted.includes("ui.layout") &&
+                  Object.keys(getPluginRuntimeLayout(p.id)).length === 0
+                ) {
+                  setPluginRuntimeLayout(p.id, r.value);
+                }
+              })
+              .catch(() => {});
+          }
+        }
+      }
+
       setPlugins(enabled);
       setFloating((prev) => {
         const next: Record<string, FloatingState> = {};
@@ -135,7 +256,7 @@ export function PluginHost() {
     return () => window.removeEventListener(PLUGINS_EVENT, h);
   }, [loadPlugins]);
 
-  // Push live theme CSS variables into all mounted plugin iframes.
+  // Push live theme CSS variables into all mounted plugin iframes (controllers, floating views, screens).
   const broadcastTheme = useCallback(() => {
     const { vars, colorScheme } = readThemeVars();
     for (const [id, frame] of controllerFrames.current) {
@@ -144,11 +265,38 @@ export function PluginHost() {
     for (const [id, frame] of viewFrames.current) {
       frame.contentWindow?.postMessage({ etudePlugin: id, kind: "theme", vars, colorScheme }, "*");
     }
+    for (const { pluginId, frame } of allPluginScreenFrames()) {
+      frame.contentWindow?.postMessage({ etudePlugin: pluginId, kind: "theme", vars, colorScheme }, "*");
+    }
   }, []);
 
   useEffect(() => {
-    window.addEventListener(THEME_EVENT, broadcastTheme);
-    return () => window.removeEventListener(THEME_EVENT, broadcastTheme);
+    const onTheme = () => {
+      applyPluginUiToDom();
+      broadcastTheme();
+    };
+    const onUiChanged = () => broadcastTheme();
+    const onUiReset = () => {
+      for (const [id, p] of pluginsRef.current) {
+        if (p.granted.includes("storage")) {
+          void api.pluginKvSet(id, UI_STYLE_KV_KEY, null).catch(() => {});
+          void api.pluginKvSet(id, UI_LAYOUT_KV_KEY, null).catch(() => {});
+        }
+        controllerFrames.current.get(id)?.contentWindow?.postMessage({ etudePlugin: id, kind: "uiReset" }, "*");
+        viewFrames.current.get(id)?.contentWindow?.postMessage({ etudePlugin: id, kind: "uiReset" }, "*");
+      }
+      for (const { pluginId, frame } of allPluginScreenFrames()) {
+        frame.contentWindow?.postMessage({ etudePlugin: pluginId, kind: "uiReset" }, "*");
+      }
+    };
+    window.addEventListener(THEME_EVENT, onTheme);
+    window.addEventListener(PLUGIN_UI_CHANGED_EVENT, onUiChanged);
+    window.addEventListener(PLUGIN_UI_RESET_EVENT, onUiReset);
+    return () => {
+      window.removeEventListener(THEME_EVENT, onTheme);
+      window.removeEventListener(PLUGIN_UI_CHANGED_EVENT, onUiChanged);
+      window.removeEventListener(PLUGIN_UI_RESET_EVENT, onUiReset);
+    };
   }, [broadcastTheme]);
 
   // Forward review events to plugins with `events.review`.
@@ -164,10 +312,32 @@ export function PluginHost() {
     return () => window.removeEventListener(PLUGIN_REVIEW_EVENT, onRev);
   }, []);
 
-  // Global keyboard shortcut listener for plugin commands.
+  // Global keyboard shortcut listener: emergency Safe Mode (Ctrl+Shift+Alt+0), Escape to exit floating fullscreen, and plugin commands.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey && e.shiftKey && e.altKey && (e.code === "Digit0" || e.key === "0" || e.key === ")")) {
+        e.preventDefault();
+        const nowSafe = togglePluginSafeMode();
+        toast(nowSafe ? "Interface plugins paused (Safe Mode)" : "Interface plugins resumed");
+        return;
+      }
       if (e.defaultPrevented) return;
+      if (e.key === "Escape") {
+        const fsIds = Object.values(floatingRef.current)
+          .filter((f) => f.fullscreen)
+          .map((f) => f.pluginId);
+        if (fsIds.length) {
+          e.preventDefault();
+          setFloating((prev) => {
+            const next = { ...prev };
+            for (const id of fsIds) {
+              if (next[id]) next[id] = { ...next[id], fullscreen: false };
+            }
+            return next;
+          });
+          return;
+        }
+      }
       const t = e.target as HTMLElement | null;
       if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
       for (const cmd of getPluginCommands()) {
@@ -195,7 +365,8 @@ export function PluginHost() {
       const viewWin = viewFrames.current.get(pluginId)?.contentWindow ?? null;
       const fromCtrl = !!ctrlWin && ev.source === ctrlWin;
       const fromView = !!viewWin && ev.source === viewWin;
-      if (!fromCtrl && !fromView) return;
+      const fromScreen = isPluginScreenWindow(pluginId, ev.source);
+      if (!fromCtrl && !fromView && !fromScreen) return;
       const sender = ev.source as Window;
 
       if (d.kind === "ready") {
@@ -205,6 +376,10 @@ export function PluginHost() {
       }
       if (d.kind === "error") {
         console.warn(`[plugin:${pluginId}]`, d.message);
+        return;
+      }
+      if (d.kind === "exitFullscreen") {
+        setFloating((prev) => (prev[pluginId]?.fullscreen ? { ...prev, [pluginId]: { ...prev[pluginId], fullscreen: false } } : prev));
         return;
       }
       if (d.kind !== "call") return;
@@ -260,7 +435,7 @@ export function PluginHost() {
             setFloating((prev) => {
               const cur = prev[pluginId];
               const x = cur ? cur.x : Math.max(16, window.innerWidth - width - 24);
-              const y = cur ? cur.y : Math.max(16, window.innerHeight - height - 72);
+              const y = cur ? cur.y : Math.max(16, window.innerHeight - height - 116);
               return { ...prev, [pluginId]: { pluginId, view, title, width, height, x, y } };
             });
             return reply(true, true);
@@ -291,9 +466,78 @@ export function PluginHost() {
           }
           case "floating.post": {
             requirePerm("ui.floating");
-            const target = fromCtrl ? viewWin : ctrlWin;
-            target?.postMessage({ etudePlugin: pluginId, kind: "message", payload: args[0] }, "*");
+            if (fromCtrl) {
+              viewWin?.postMessage({ etudePlugin: pluginId, kind: "message", payload: args[0] }, "*");
+              for (const { pluginId: sid, frame } of allPluginScreenFrames()) {
+                if (sid === pluginId) frame.contentWindow?.postMessage({ etudePlugin: pluginId, kind: "message", payload: args[0] }, "*");
+              }
+            } else {
+              ctrlWin?.postMessage({ etudePlugin: pluginId, kind: "message", payload: args[0] }, "*");
+            }
             return reply(true, true);
+          }
+          case "ui.setStyle": {
+            requirePerm("ui.style");
+            const res = setPluginRuntimeStyle(pluginId, String(args[0] ?? ""));
+            if (granted.has("storage")) {
+              void api.pluginKvSet(pluginId, UI_STYLE_KV_KEY, res.css || null).catch(() => {});
+            }
+            return reply(true, res);
+          }
+          case "ui.clearStyle": {
+            requirePerm("ui.style");
+            clearPluginRuntimeStyle(pluginId);
+            if (granted.has("storage")) {
+              void api.pluginKvSet(pluginId, UI_STYLE_KV_KEY, null).catch(() => {});
+            }
+            return reply(true, true);
+          }
+          case "ui.getStyle": {
+            requirePerm("ui.style");
+            return reply(true, getPluginRuntimeStyle(pluginId));
+          }
+          case "ui.setLayout": {
+            requirePerm("ui.layout");
+            const res = setPluginRuntimeLayout(pluginId, args[0] ?? {});
+            if (granted.has("storage")) {
+              const hasKeys = Object.keys(res.layout).length > 0;
+              void api.pluginKvSet(pluginId, UI_LAYOUT_KV_KEY, hasKeys ? res.layout : null).catch(() => {});
+            }
+            return reply(true, res);
+          }
+          case "ui.clearLayout": {
+            requirePerm("ui.layout");
+            clearPluginRuntimeLayout(pluginId);
+            if (granted.has("storage")) {
+              void api.pluginKvSet(pluginId, UI_LAYOUT_KV_KEY, null).catch(() => {});
+            }
+            return reply(true, true);
+          }
+          case "ui.getLayout": {
+            requirePerm("ui.layout");
+            return reply(true, getPluginRuntimeLayout(pluginId));
+          }
+          case "ui.openScreen": {
+            requirePerm("ui.screen");
+            const screenId = String(args[0] ?? "").trim();
+            const declared = plugin.manifest.screens?.find((s) => s.id === screenId);
+            const homeView = screenId === "home" ? plugin.manifest.layout?.homeScreen?.view : undefined;
+            const targetView = declared?.view ?? homeView;
+            if (!targetView || !plugin.manifest.views || !(targetView in plugin.manifest.views)) {
+              throw new Error(`unknown screen "${screenId}"`);
+            }
+            const route = `/plugin/${encodeURIComponent(pluginId)}/${encodeURIComponent(screenId)}`;
+            navigate(route);
+            return reply(true, route);
+          }
+          case "ui.navigate": {
+            if (!UI_NAV_PERMS.some((p) => granted.has(p))) {
+              throw new Error('missing UI permission for "ui.navigate"');
+            }
+            const raw = String(args[0] ?? "").trim();
+            if (!isAllowedPluginRoute(raw)) throw new Error(`disallowed route "${raw}"`);
+            navigate(raw);
+            return reply(true, raw);
           }
           case "storage.get": {
             requirePerm("storage");
@@ -415,6 +659,9 @@ export function PluginHost() {
   const moveFloating = (id: string, x: number, y: number) =>
     setFloating((prev) => (prev[id] ? { ...prev, [id]: { ...prev[id], x, y } } : prev));
 
+  const toggleFullscreen = (id: string) =>
+    setFloating((prev) => (prev[id] ? { ...prev, [id]: { ...prev[id], fullscreen: !prev[id].fullscreen } } : prev));
+
   return (
     <>
       {plugins.map((p) => (
@@ -437,6 +684,7 @@ export function PluginHost() {
             plugin={plugin}
             onClose={() => closeFloating(f.pluginId)}
             onMove={(x, y) => moveFloating(f.pluginId, x, y)}
+            onToggleFullscreen={() => toggleFullscreen(f.pluginId)}
             onFrameRef={(el) => {
               if (el) viewFrames.current.set(f.pluginId, el);
               else viewFrames.current.delete(f.pluginId);
@@ -444,6 +692,35 @@ export function PluginHost() {
           />
         );
       })}
+      {uiState.safeMode &&
+        createPortal(
+          <div
+            role="status"
+            aria-live="polite"
+            data-plugin-safe-mode="1"
+            className="items-center gap-2 rounded-full border border-border bg-card/95 px-3.5 py-1.5 text-xs text-foreground shadow-[0_10px_30px_rgb(0_0_0/0.22)] ring-1 ring-amber-600/35 backdrop-blur-md dark:shadow-[0_10px_30px_rgb(0_0_0/0.45)] dark:ring-amber-400/35"
+          >
+            <ShieldAlert className="size-3.5 shrink-0 text-amber-700 dark:text-amber-400" aria-hidden />
+            <span className="font-medium text-foreground">Interface plugins paused</span>
+            <span className="text-muted-foreground" aria-hidden>·</span>
+            <button
+              type="button"
+              onClick={() => navigate("/settings#plugins")}
+              className="font-medium text-foreground underline-offset-2 transition-colors hover:underline motion-reduce:transition-none"
+            >
+              Open Plugins
+            </button>
+            <span className="text-muted-foreground" aria-hidden>·</span>
+            <button
+              type="button"
+              onClick={() => setPluginSafeMode(false)}
+              className="rounded-full border border-border bg-background px-2.5 py-0.5 font-medium text-foreground transition-colors hover:bg-primary hover:text-primary-foreground motion-reduce:transition-none"
+            >
+              Exit Safe Mode
+            </button>
+          </div>,
+          document.body,
+        )}
     </>
   );
 }
@@ -470,12 +747,14 @@ function FloatingPanel({
   plugin,
   onClose,
   onMove,
+  onToggleFullscreen,
   onFrameRef,
 }: {
   panel: FloatingState;
   plugin: InstalledPluginInfo;
   onClose(): void;
   onMove(x: number, y: number): void;
+  onToggleFullscreen(): void;
   onFrameRef(el: HTMLIFrameElement | null): void;
 }) {
   const { t } = useI18n();
@@ -483,8 +762,10 @@ function FloatingPanel({
   const [dragging, setDragging] = useState(false);
   const dragCleanup = useRef<(() => void) | null>(null);
   useEffect(() => () => dragCleanup.current?.(), []);
+  const full = !!panel.fullscreen;
 
   const startDrag = (e: React.PointerEvent) => {
+    if (full) return;
     if ((e.target as HTMLElement).closest("button")) return;
     e.preventDefault();
     dragCleanup.current?.();
@@ -517,15 +798,37 @@ function FloatingPanel({
       role="region"
       aria-label={panel.title}
       data-plugin-floating={panel.pluginId}
-      className="fixed z-40 overflow-hidden rounded-2xl border border-border bg-card/95 shadow-[0_14px_38px_rgb(0_0_0/0.24)] backdrop-blur-md"
-      style={{ left: panel.x, top: panel.y, width: panel.width }}
+      data-fullscreen={full ? "true" : undefined}
+      className={
+        full
+          ? "fixed inset-0 z-50 flex flex-col overflow-hidden bg-background"
+          : "fixed z-40 overflow-hidden rounded-2xl border border-border bg-card/95 shadow-[0_14px_38px_rgb(0_0_0/0.24)] backdrop-blur-md"
+      }
+      style={full ? undefined : { left: panel.x, top: panel.y, width: panel.width }}
     >
       <div
         onPointerDown={startDrag}
-        className="flex h-8 cursor-grab items-center gap-1.5 border-b border-border/70 px-2.5 select-none active:cursor-grabbing"
+        onDoubleClick={(e) => {
+          if ((e.target as HTMLElement).closest("button")) return;
+          onToggleFullscreen();
+        }}
+        className={
+          full
+            ? "flex h-9 shrink-0 items-center gap-1.5 border-b border-border/50 px-3 select-none"
+            : "flex h-8 cursor-grab items-center gap-1.5 border-b border-border/70 px-2.5 select-none active:cursor-grabbing"
+        }
       >
-        <GripHorizontal className="size-3.5 text-muted-foreground/70" aria-hidden />
+        {!full && <GripHorizontal className="size-3.5 text-muted-foreground/70" aria-hidden />}
         <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-foreground/90">{panel.title}</span>
+        <button
+          type="button"
+          aria-label={t("desktop.menu.role.toggleFullScreen")}
+          title={t("desktop.menu.role.toggleFullScreen")}
+          onClick={onToggleFullscreen}
+          className="grid size-5 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+        >
+          {full ? <Minimize2 className="size-3.5" /> : <Maximize2 className="size-3.5" />}
+        </button>
         <button
           type="button"
           aria-label={t("shell.plugin.closeFloatingAria", { title: panel.title })}
@@ -540,7 +843,11 @@ function FloatingPanel({
           ref={onFrameRef}
           title={t("shell.plugin.viewTitle", { plugin: plugin.manifest.name, title: panel.title })}
           sandbox="allow-scripts"
-          style={{ width: panel.width, height: panel.height, display: "block", border: 0, pointerEvents: dragging ? "none" : "auto" }}
+          style={
+            full
+              ? { width: "100%", height: "100%", flex: 1, display: "block", border: 0 }
+              : { width: panel.width, height: panel.height, display: "block", border: 0, pointerEvents: dragging ? "none" : "auto" }
+          }
           {...frameProps}
         />
       )}

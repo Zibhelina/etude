@@ -1,17 +1,27 @@
 // Settings -> Plugins: install bundled free plugins (Pomodoro), enable/disable, review permissions, uninstall.
 import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, Download, Loader2, Puzzle, Trash2 } from "lucide-react";
+import { AlertTriangle, Download, ExternalLink, Loader2, Puzzle, RotateCcw, ShieldAlert, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Group, rich } from "@/components/settings-ui";
 import { api, type BundledPluginInfo, type InstalledPluginInfo } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
+import { navigate } from "@/lib/router";
 import { notifyPluginsChanged } from "@/lib/plugins";
+import {
+  resetAllPluginUi,
+  setPluginHomeScreen,
+  setPluginSafeMode,
+  usePluginUiState,
+} from "@/lib/plugin-ui";
 import { bundledPluginDescription, pluginPermissionLabel } from "@/lib/plugin-labels";
+
+const UI_CUSTOM_PERMS = ["ui.style", "ui.layout", "ui.screen"];
 
 export function PluginsSection() {
   const { t } = useI18n();
+  const uiState = usePluginUiState();
   const [plugins, setPlugins] = useState<InstalledPluginInfo[]>([]);
   const [bundled, setBundled] = useState<BundledPluginInfo[]>([]);
   const [loading, setLoading] = useState(true);
@@ -103,9 +113,138 @@ export function PluginsSection() {
   };
 
   const availableBundled = bundled.filter((b) => !b.installed);
+  const uiPlugins = plugins.filter((p) => p.enabled && UI_CUSTOM_PERMS.some((perm) => p.granted.includes(perm)));
+  const summaryById = new Map(uiState.summaries.map((s) => [s.pluginId, s]));
+  const homeCandidates = uiPlugins.flatMap((p) => {
+    if (!p.granted.includes("ui.screen")) return [];
+    const screens = (p.manifest.screens ?? []).filter((s) => s.replaceHome);
+    const out = screens.map((s) => ({ pluginId: p.id, pluginName: p.manifest.name, screenId: s.id, title: s.title }));
+    if (p.manifest.layout?.homeScreen && !out.some((x) => x.screenId === "home")) {
+      out.push({
+        pluginId: p.id,
+        pluginName: p.manifest.name,
+        screenId: "home",
+        title: p.manifest.layout.homeScreen.title ?? p.manifest.name,
+      });
+    }
+    return out;
+  });
+
+  const handleResetStyles = () => {
+    resetAllPluginUi();
+    toast.success("Reset all runtime interface overrides");
+  };
 
   return (
     <>
+      {(uiPlugins.length > 0 || uiState.safeMode) && (
+        <Group title="Interface customization">
+          <div className="flex flex-col gap-3 p-4">
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 text-[14px] font-medium text-foreground">
+                  {uiState.safeMode && <ShieldAlert className="size-3.5 shrink-0 text-amber-700 dark:text-amber-400" />}
+                  <span>Pause overrides (Safe Mode)</span>
+                </div>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Temporarily suspends all plugin CSS, layout rules, and custom home screens. Shortcut:{" "}
+                  <kbd className="rounded border border-border bg-muted px-1 py-0.5 font-mono text-[10.5px]">Ctrl+Shift+Alt+0</kbd>{" "}
+                  or <code className="text-[11px]">?safe-ui=1</code>.
+                </p>
+              </div>
+              <Switch
+                checked={uiState.safeMode}
+                aria-label="Pause interface plugin overrides (Safe Mode)"
+                onCheckedChange={(on) => setPluginSafeMode(on)}
+              />
+            </div>
+
+            {uiPlugins.length > 0 && (
+              <div className="flex flex-col divide-y divide-border rounded-lg border border-border bg-muted/30">
+                {uiPlugins.map((p) => {
+                  const sum = summaryById.get(p.id);
+                  const screens = p.granted.includes("ui.screen") ? (p.manifest.screens ?? []) : [];
+                  const badges: string[] = [];
+                  if (sum?.hasStyle) badges.push("CSS active");
+                  if (sum?.hasLayout) badges.push("Layout active");
+                  if (screens.length > 0) badges.push(`${screens.length} screen${screens.length === 1 ? "" : "s"}`);
+                  return (
+                    <div key={p.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-xs">
+                      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                        <span className="font-medium text-foreground">{p.manifest.name}</span>
+                        {badges.length > 0 ? (
+                          badges.map((b) => (
+                            <span key={b} className="rounded border border-border bg-background px-1.5 py-0.5 font-mono text-[10.5px] text-muted-foreground tabular-nums">
+                              {b}
+                            </span>
+                          ))
+                        ) : (
+                          <span className="text-muted-foreground">Default (no active overrides)</span>
+                        )}
+                        {sum && sum.warningCount > 0 && (
+                          <span
+                            className="rounded border border-amber-600/30 bg-amber-500/12 px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-amber-800 tabular-nums dark:border-amber-400/30 dark:text-amber-300"
+                            title={sum.warnings.join("\n")}
+                          >
+                            {sum.warningCount} blocked
+                          </span>
+                        )}
+                      </div>
+                      {screens.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {screens.map((sc) => (
+                            <Button
+                              key={sc.id}
+                              size="sm"
+                              variant="outline"
+                              className="h-7 gap-1 px-2 text-xs"
+                              onClick={() => navigate(`/plugin/${encodeURIComponent(p.id)}/${encodeURIComponent(sc.id)}`)}
+                            >
+                              <ExternalLink className="size-3" />
+                              {sc.title}
+                            </Button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {homeCandidates.map((hc) => {
+              const active = uiState.homeScreen?.pluginId === hc.pluginId && uiState.homeScreen?.screenId === hc.screenId;
+              return (
+                <label key={`${hc.pluginId}:${hc.screenId}`} className="flex items-center justify-between gap-3 text-[13px]">
+                  <span className="text-foreground/90">
+                    Use <span className="font-medium text-foreground">{hc.title}</span> as Home screen{" "}
+                    <span className="text-xs text-muted-foreground">({hc.pluginName})</span>
+                  </span>
+                  <Switch
+                    checked={active}
+                    aria-label={`Use ${hc.title} as Home screen`}
+                    onCheckedChange={(on) => setPluginHomeScreen(on ? { pluginId: hc.pluginId, screenId: hc.screenId } : null)}
+                  />
+                </label>
+              );
+            })}
+
+            <div className="flex items-center justify-end border-t border-border pt-2.5">
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7 gap-1.5 text-xs"
+                disabled={!uiState.hasAnyRuntimeOverride && !uiState.homeScreen}
+                onClick={handleResetStyles}
+              >
+                <RotateCcw className="size-3" />
+                Reset all interface styles
+              </Button>
+            </div>
+          </div>
+        </Group>
+      )}
+
       <Group title={t("settings.plugins.installedTitle")}>
         <div className="p-4">
           {loading ? (

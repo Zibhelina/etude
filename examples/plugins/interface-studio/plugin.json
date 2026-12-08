@@ -1,0 +1,36 @@
+{
+  "etude": "plugin/1",
+  "id": "interface-studio",
+  "name": "Interface Studio",
+  "version": "1.0.0",
+  "author": "Etude",
+  "description": "Customize Etude's layout, density, colors, fonts, and safe CSS live with 1-click presets, a custom Focus Dashboard, and standalone plugin export.",
+  "main": "main.js",
+  "views": {
+    "studio": "studio.html",
+    "dashboard": "dashboard.html"
+  },
+  "screens": [
+    {
+      "id": "studio",
+      "title": "Interface Studio",
+      "view": "studio"
+    },
+    {
+      "id": "dashboard",
+      "title": "Focus Dashboard",
+      "view": "dashboard",
+      "replaceHome": true
+    }
+  ],
+  "permissions": [
+    "ui.commands",
+    "ui.floating",
+    "ui.style",
+    "ui.layout",
+    "ui.screen",
+    "read.decks",
+    "storage"
+  ],
+  "platforms": ["desktop", "web"]
+}

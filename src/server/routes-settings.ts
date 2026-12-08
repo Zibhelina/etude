@@ -360,6 +360,7 @@ export function settingsRoutes(app: Hono, etude: Etude) {
     return c.json(out);
   });
   app.delete("/api/plugins/:id", (c) => c.json(plugins.uninstall(c.req.param("id"))));
+  app.get("/api/plugins/:id/styles", (c) => c.json(plugins.manifestStyles(c.req.param("id"))));
   app.get("/api/plugins/:id/kv", (c) => c.json({ kv: plugins.kvGetAll(c.req.param("id")) }));
   app.get("/api/plugins/:id/kv/:key", (c) => c.json({ key: c.req.param("key"), value: plugins.kvGet(c.req.param("id"), c.req.param("key")) }));
   app.put("/api/plugins/:id/kv/:key", async (c) => {

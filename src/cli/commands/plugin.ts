@@ -1,6 +1,8 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { bundledPlugin, bundledPlugins, checkPlugin, loadPluginDir, pluginHash, pluginsFor, scaffoldPlugin, type PluginPackage } from "../../core/plugins.ts";
+import { sanitizePluginCss } from "../../core/plugin-css.ts";
+import { layoutDataAttributes, layoutToCss, sanitizePluginLayout } from "../../core/plugin-layout.ts";
 import { command, group, CliError } from "../registry.ts";
 
 group({ name: "plugin", summary: "Plugins: sandboxed extensions for Desktop and Web (install, check, permissions, scaffold)", defaultVerb: "list" });
@@ -32,6 +34,9 @@ command({
         description: p.manifest.description,
         permissions: p.manifest.permissions,
         platforms: p.manifest.platforms,
+        styles: p.manifest.styles ?? [],
+        hasLayout: Boolean(p.manifest.layout),
+        screens: p.manifest.screens ?? [],
         hash: p.hash,
       })),
     };
@@ -40,14 +45,72 @@ command({
 
 command({
   name: "plugin show",
-  summary: "Details, granted permissions and hash of one installed plugin.",
+  summary: "Details, granted permissions, declared styles/layout/screens, and hash of one installed plugin.",
   args: [{ name: "id", description: "Plugin id.", required: true }],
-  examples: ["etude plugin show pomodoro"],
-  output: "installed plugin metadata",
+  examples: ["etude plugin show pomodoro", "etude plugin show interface-studio"],
+  output: "installed plugin metadata including manifest, permissions, styles, layout, and screens",
   run(ctx) {
     const p = pluginsFor(ctx.e).get(ctx.args.id);
     if (!p) throw new CliError(`unknown plugin "${ctx.args.id}"`, "not_found");
-    return p;
+    return {
+      ...p,
+      styles: p.manifest.styles ?? [],
+      layout: p.manifest.layout ?? null,
+      screens: p.manifest.screens ?? [],
+    };
+  },
+});
+
+command({
+  name: "plugin validate-ui",
+  summary: "Validate and sanitize plugin CSS and/or declarative layout JSON without touching disk.",
+  description:
+    "Pass inline values or '-' to read from stdin (no filesystem paths are read). Useful for verifying `ui.style` stylesheets and `ui.layout` JSON against Etude's sanitizer before packaging a plugin.",
+  flags: [
+    { name: "css", type: "string", description: "CSS text to sanitize, or '-' to read from stdin.", placeholder: "CSS|-" },
+    { name: "layout", type: "string", description: "Layout JSON object string to validate, or '-' to read from stdin.", placeholder: "JSON|-" },
+  ],
+  noDb: true,
+  examples: [
+    "echo '.lib-row { border: 1px solid var(--border); }' | etude plugin validate-ui --css=-",
+    "echo '{\"sidebarPosition\":\"right\",\"density\":\"compact\"}' | etude plugin validate-ui --layout=-",
+  ],
+  output: "{ ok, sanitized, warnings }",
+  run(ctx) {
+    const rawCssFlag = ctx.flags.css as string | undefined;
+    const rawLayoutFlag = ctx.flags.layout as string | undefined;
+    if (rawCssFlag === undefined && rawLayoutFlag === undefined) {
+      throw new CliError("give --css or --layout (inline text or '-' for stdin)", "usage");
+    }
+    if (rawCssFlag === "-" && rawLayoutFlag === "-") {
+      throw new CliError("only one of --css or --layout may read from stdin (-)", "usage");
+    }
+    const warnings: string[] = [];
+    const sanitized: Record<string, unknown> = {};
+
+    if (rawCssFlag !== undefined) {
+      const cssInput = rawCssFlag === "-" ? ctx.stdin() : rawCssFlag;
+      const res = sanitizePluginCss(cssInput);
+      sanitized.css = res.css;
+      warnings.push(...res.warnings);
+    }
+
+    if (rawLayoutFlag !== undefined) {
+      const layoutText = rawLayoutFlag === "-" ? ctx.stdin() : rawLayoutFlag;
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(layoutText);
+      } catch (e) {
+        throw new CliError(`layout is invalid JSON: ${(e as Error).message}`, "usage");
+      }
+      const res = sanitizePluginLayout(parsed);
+      sanitized.layout = res.layout;
+      sanitized.attributes = layoutDataAttributes(res.layout);
+      sanitized.layoutCss = layoutToCss("preview", res.layout);
+      warnings.push(...res.warnings.map((w) => `layout: ${w}`));
+    }
+
+    return { ok: warnings.length === 0, sanitized, warnings };
   },
 });
 

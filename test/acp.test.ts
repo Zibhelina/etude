@@ -824,7 +824,14 @@ test("hermes background tasks (batched): matches single-conversation semantics a
   const { hermesBackgroundSessions, hermesBackgroundTasks, hermesHasBackgroundTask } = await import("../src/core/hermes-tasks.ts");
   const { createApp } = await import("../src/server/app.ts");
   const root = mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), "etude-hermes-batch-"));
-  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
+  let e: Etude | null = null;
+  t.after(() => {
+    try {
+      e?.close();
+    } finally {
+      rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+    }
+  });
 
   const prof = join(root, "profiles", "helper");
   mkdirSync(prof, { recursive: true });
@@ -919,8 +926,7 @@ test("hermes background tasks (batched): matches single-conversation semantics a
   // Verify Agent.backgroundConversationIds() and GET /api/agent/conversations equivalence
   const etudeDir = join(root, "etude");
   mkdirSync(etudeDir, { recursive: true });
-  const e = await Etude.open(join(etudeDir, "etude.db"), { home: etudeDir });
-  t.after(() => e.close());
+  e = await Etude.open(join(etudeDir, "etude.db"), { home: etudeDir });
   e.updateSettings({ ai: { ...e.settings().ai, agents: [def, emptyDef] } });
   const a = agentFor(e);
   // Wait for Agent's async hermes-tasks module import to settle

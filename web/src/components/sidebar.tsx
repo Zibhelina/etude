@@ -704,7 +704,7 @@ export function Sidebar({ path, mode, onMode }: { path: string; mode: "open" | "
                     aria-expanded={drawerKind ? drawerOn : undefined}
                     data-sidebar-flyout-trigger={drawerKind ?? undefined}
                     data-track={`nav.${n.to === "/" ? "library" : n.to.slice(1)}`}
-                    className="sb-item flex h-10 w-full shrink-0 items-center gap-3 rounded-[12px] px-4 text-[14.5px] whitespace-nowrap text-muted-foreground transition-colors outline-ring hover:bg-sidebar-accent hover:text-foreground focus-visible:outline-2"
+                    className="sb-item flex h-10 w-full shrink-0 items-center gap-3 rounded-[12px] px-4 text-[14.5px] whitespace-nowrap text-muted-foreground outline-ring hover:bg-sidebar-accent hover:text-foreground focus-visible:outline-2"
                   >
                     <n.icon className="size-5 shrink-0" />
                     <span className="sb-fade sb-slide flex-1 text-left">{itemLabel}</span>
@@ -1273,7 +1273,7 @@ function ProfileRow({ collapsed, settingsOn }: { collapsed: boolean; settingsOn:
             </span>
           </span>
           <span aria-hidden className="sb-gear absolute top-0 left-0 flex size-9 items-center justify-center text-muted-foreground transition-colors duration-150 group-hover/prof:text-foreground">
-            <SettingsIcon className="size-[18px] transition-transform duration-[350ms] ease-[cubic-bezier(.3,.7,.2,1)] group-hover/prof:rotate-45 motion-reduce:transition-none" />
+            <SettingsIcon className="size-[18px] will-change-transform transition-transform duration-[280ms] ease-[cubic-bezier(.34,1.4,.64,1)] group-hover/prof:rotate-45 motion-reduce:transition-none" />
           </span>
         </button>
       </Tip>

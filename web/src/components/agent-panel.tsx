@@ -1781,7 +1781,7 @@ const ChatTab = memo(function ChatTab({ tab, active, ask, phone, docked = false,
       )}
       <div className="relative flex min-h-0 flex-1 flex-col" data-agent-empty={quietEmpty ? "" : undefined}>
       <div className={cn("relative min-h-0", quietEmpty ? "flex-[1_1_auto]" : "flex-1")}>
-        <div aria-hidden data-agent-fade className={cn("achat-top-fade pointer-events-none absolute inset-x-0 top-0 z-10 h-7 transition-opacity duration-200", scrolled ? "opacity-100" : "opacity-0")} />
+        <div aria-hidden data-agent-fade className={cn("achat-top-fade pointer-events-none absolute inset-x-0 top-0 z-[4] h-7 transition-opacity duration-200", scrolled ? "opacity-100" : "opacity-0")} />
         <div
           ref={scroller}
           data-agent-scroll

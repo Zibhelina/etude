@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.8.0
+
+- **Local-first Calendar & unified Agenda:** added a full local SQLite Calendar (`/calendar` and `/agenda`) with Day, Week, Month, Year, and Agenda views, drag-to-create/move/resize, overlap column packing, RFC 5545 `RRULE` recurrence with scoped `this`/`following`/`all` edits, `.ics` import/export, live time indicator, container-query responsive layout for split panes and mobile, `etude calendar` CLI commands, and `calendar_read`/`calendar_write` MCP tools.
+- **UI customization plugins & Interface Studio:** plugins can now declare sanitized CSS (`ui.style`), declarative layout overrides (`ui.layout`), and full plugin screens (`ui.screen`) with fullscreen support, Safe Mode (`Ctrl+Shift+Alt+0` or `?safe-ui=1`), the bundled **Interface Studio** starter plugin, and the `plugins_info` MCP tool.
+- **Customizable sidebar, workspace presets & onboarding:** right-click sidebar items to hide, reorder, or reset navigation; save and switch workspace presets via UI, `etude view`, and MCP; and choose a tailored setup in the redesigned multi-audience onboarding flow.
+- **Ask & Notebook polish:** added the Ask query-navigation dot rail for jumping across prompts in long threads, fixed Ask work-folding so partial replies before tool calls stay visible, added tri-state partial to-dos (`[~]`) in Markdown and rich Notebook pages, tightened the selection toolbar radius, and enabled Ask chat sync with preserved remote settings on first sync.
+- **Documentation portal (`etude.study/docs/`):** launched the full user and developer documentation portal with 3-column navigation, `⌘K` client-side search, live auto-generated per-group CLI references, companion `.md` mirrors on every page, `/llms-full.txt`, `/docs/sitemap.md`, and structured JSON-LD.
+
 ## 3.7.1
 
 - **Ask composer layout:** redesigned the Ask composer into a cleaner two-tier layout — a full-width prompt card with attach, agent, model, voice dictation, and send inside, and a quiet session status rail underneath for harness, reasoning effort, mode, and working folder with horizontal scroll, edge fade, and pinned permission and context indicators.

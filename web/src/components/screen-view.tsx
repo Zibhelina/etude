@@ -67,7 +67,8 @@ export function ScreenView({ route, top }: { route: string; top: React.ReactNode
     <LocationContext.Provider value={route}>
       {top}
       {/* A study session scrolls inside a paint-contained shell, so its fixed bottom bar stays pinned to the bottom of this pane while the inner box scrolls under it. */}
-      <div key={`${screen}:${data}`} className={cn("screen-body page-in", study && "screen-study", fill && "screen-fill")} data-screen={screen}>
+      {/* Keep Settings mounted across background ScreenDataKey bumps so syncs or Ask turns don't flash skeletons or discard scroll/drafts. */}
+      <div key={screen === "/settings" ? screen : `${screen}:${data}`} className={cn("screen-body page-in", study && "screen-study", fill && "screen-fill")} data-screen={screen}>
         {study ? <div className="screen-study-scroll" data-study-scroll>{page(route, t)}</div> : page(route, t)}
       </div>
     </LocationContext.Provider>

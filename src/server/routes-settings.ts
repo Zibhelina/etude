@@ -30,15 +30,26 @@ export function settingsRoutes(app: Hono, etude: Etude) {
   app.post("/api/media/import", async (c) => c.json(etude.importMedia((await body(c)).path)));
 
   // ------------------------------------------------------------ clean up
+  let cleanupCache: { stamp: string; at: number; body: { leftover: ReturnType<Etude["leftoverReport"]>; media: { count: number; bytes: number; files: { path: string; bytes: number }[] } } } | null = null;
   app.get("/api/cleanup", (c) => {
+    const stamp = etude.db.changeStamp();
+    if (cleanupCache && cleanupCache.stamp === stamp && Date.now() - cleanupCache.at < 30_000) {
+      return c.json(cleanupCache.body);
+    }
     const media = etude.unusedMedia();
-    return c.json({ leftover: etude.leftoverReport(), media: { count: media.length, bytes: media.reduce((n, f) => n + f.bytes, 0), files: media.slice(0, 200) } });
+    const resBody = { leftover: etude.leftoverReport(), media: { count: media.length, bytes: media.reduce((n, f) => n + f.bytes, 0), files: media.slice(0, 200) } };
+    cleanupCache = { stamp: etude.db.changeStamp(), at: Date.now(), body: resBody };
+    return c.json(resBody);
   });
   app.post("/api/cleanup/cards", async (c) => {
+    cleanupCache = null;
     const b = await body(c);
     return c.json(etude.deleteLeftoverCards({ type: b.type || undefined, face: b.face || undefined }));
   });
-  app.post("/api/cleanup/media", (c) => c.json(etude.deleteUnusedMedia()));
+  app.post("/api/cleanup/media", (c) => {
+    cleanupCache = null;
+    return c.json(etude.deleteUnusedMedia());
+  });
 
   // --------------------------------------------------------- view remote
   // The Notebook's panes, for `etude view` (the CLI, `etude mcp`): the page says what it shows, and waits here

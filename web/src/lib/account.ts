@@ -211,23 +211,58 @@ export type SecondStepInput = { code?: string; recoveryCode?: string };
 /** Two-step sign-in on the account: an authenticator app, and one-time recovery codes. */
 export interface TwoFactor { enabled: boolean; since: string | null; authenticator: boolean; authenticatorAdded: string | null; recoveryCodesLeft: number; passkeys: number }
 
+let statusInflight: Promise<AccountStatus> | null = null;
+let statusCache: { at: number; value: AccountStatus } | null = null;
+
+export function invalidateAccountStatusCache() {
+  statusCache = null;
+}
+
+export function peekAccountStatus(): AccountStatus | null {
+  return statusCache?.value ?? null;
+}
+
+if (typeof window !== "undefined") {
+  window.addEventListener("etude:account", invalidateAccountStatusCache);
+}
+
+function mutate<T>(method: string, path: string, body?: unknown): Promise<T> {
+  return call<T>(method, path, body).then((r) => {
+    statusCache = null;
+    return r;
+  });
+}
+
 export const account = {
-  status: () => call<AccountStatus>("GET", "/api/account"),
+  status: (opts?: { fresh?: boolean }) => {
+    if (!opts?.fresh && statusCache && Date.now() - statusCache.at < 3000) return Promise.resolve(statusCache.value);
+    if (!opts?.fresh && statusInflight) return statusInflight;
+    const p = call<AccountStatus>("GET", "/api/account")
+      .then((value) => {
+        statusCache = { at: Date.now(), value };
+        return value;
+      })
+      .finally(() => {
+        if (statusInflight === p) statusInflight = null;
+      });
+    statusInflight = p;
+    return p;
+  },
   /** The name shown beside your Market comments. */
-  setName: (displayName: string) => call<Me>("PATCH", "/api/account/me", { displayName }),
-  setServer: (server: string) => call<{ server: string }>("PUT", "/api/account/server", { server }),
-  signin: (email: string) => call<{ ok: boolean; email: string }>("POST", "/api/account/signin", { email }),
+  setName: (displayName: string) => mutate<Me>("PATCH", "/api/account/me", { displayName }),
+  setServer: (server: string) => mutate<{ server: string }>("PUT", "/api/account/server", { server }),
+  signin: (email: string) => mutate<{ ok: boolean; email: string }>("POST", "/api/account/signin", { email }),
   /** `email` is the address the code was sent to (the server falls back to the last sign-in it started). */
-  verify: (code: string, email?: string) => call<SignedIn & { secondStep?: { methods: string[] } }>("POST", "/api/account/verify", { code, email }),
+  verify: (code: string, email?: string) => mutate<SignedIn & { secondStep?: { methods: string[] } }>("POST", "/api/account/verify", { code, email }),
   /** The second step of an email sign-in with two-step sign-in on: the authenticator code, or a recovery code. */
-  secondStep: (input: SecondStepInput) => call<SignedIn>("POST", "/api/account/second-factor", input),
+  secondStep: (input: SecondStepInput) => mutate<SignedIn>("POST", "/api/account/second-factor", input),
   twoFactor: () => call<TwoFactor>("GET", "/api/account/two-factor"),
   authenticatorStart: () => call<{ secret: string; uri: string; qrSvg: string; expiresIn: number }>("POST", "/api/account/authenticator"),
-  authenticatorConfirm: (code: string) => call<TwoFactor>("POST", "/api/account/authenticator/confirm", { code }),
+  authenticatorConfirm: (code: string) => mutate<TwoFactor>("POST", "/api/account/authenticator/confirm", { code }),
   /** On returns 10 recovery codes, shown once; off removes the authenticator and the codes. */
-  setTwoFactor: (enabled: boolean) => call<TwoFactor & { recoveryCodes: string[] | null }>("PUT", "/api/account/two-factor", { enabled }),
+  setTwoFactor: (enabled: boolean) => mutate<TwoFactor & { recoveryCodes: string[] | null }>("PUT", "/api/account/two-factor", { enabled }),
   newRecoveryCodes: () => call<TwoFactor & { recoveryCodes: string[] }>("POST", "/api/account/recovery-codes"),
-  signout: () => call<{ signedIn: false }>("POST", "/api/account/signout"),
+  signout: () => mutate<{ signedIn: false }>("POST", "/api/account/signout"),
   devices: () => call<{ devices: Device[] }>("GET", "/api/account/devices"),
   renameDevice: (id: string, name: string) => call<Device>("PATCH", `/api/account/devices/${encodeURIComponent(id)}`, { name }),
   revokeDevice: (id: string) => call<{ ok: boolean }>("DELETE", `/api/account/devices/${encodeURIComponent(id)}`),

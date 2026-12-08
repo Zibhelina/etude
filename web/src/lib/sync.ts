@@ -25,10 +25,12 @@ export function setMediaPending(p: boolean) {
  * Returns once the collection is in step (media files follow in the background), with the status, or null offline.
  */
 export async function autoSync(o: { pendingOnly?: boolean } = {}): Promise<SyncSeen | null> {
+  syncStatusCache = null;
   try {
     const r = await etudeFetch("/api/sync/auto", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(o) });
     if (!r.ok) return null;
     const st: SyncSeen = await r.json();
+    syncStatusCache = { at: Date.now(), value: st };
     shareStatus(st);
     return st;
   } catch {
@@ -36,12 +38,25 @@ export async function autoSync(o: { pendingOnly?: boolean } = {}): Promise<SyncS
   }
 }
 
+let syncStatusInflight: Promise<SyncSeen | null> | null = null;
+let syncStatusCache: { at: number; value: SyncSeen | null } | null = null;
+
 /** The sync status, or null when it can't be read. */
-export async function syncStatus(): Promise<SyncSeen | null> {
-  try {
-    const r = await etudeFetch("/api/sync/status");
-    return r.ok ? await r.json() : null;
-  } catch {
-    return null;
-  }
+export async function syncStatus(fresh = false): Promise<SyncSeen | null> {
+  if (!fresh && syncStatusCache && Date.now() - syncStatusCache.at < 1500) return syncStatusCache.value;
+  if (!fresh && syncStatusInflight) return syncStatusInflight;
+  const p = (async () => {
+    try {
+      const r = await etudeFetch("/api/sync/status");
+      const val = r.ok ? ((await r.json()) as SyncSeen) : null;
+      if (val) syncStatusCache = { at: Date.now(), value: val };
+      return val;
+    } catch {
+      return null;
+    }
+  })().finally(() => {
+    if (syncStatusInflight === p) syncStatusInflight = null;
+  });
+  syncStatusInflight = p;
+  return p;
 }

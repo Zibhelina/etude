@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { MyAvatar } from "@/components/avatar";
 import { ProfileHeader } from "@/components/profile-header";
 import { Skeleton } from "@/components/ui/skeleton";
-import { api } from "@/lib/api";
+import { api, peekSettings } from "@/lib/api";
 import { safeDecodeURIComponent } from "@/lib/http";
 import { UpdateSettingsRow } from "@/components/update-bar";
 import { Logo, Wordmark } from "@/components/logo";
@@ -26,7 +26,7 @@ import { PluginsSection } from "@/components/settings-plugins";
 import { canShowPurchases, desktopApp, isNativeApp } from "@/lib/platform";
 import { isPhone, usePhone } from "@/lib/device";
 import { useLocation } from "@/lib/router";
-import { account, openMail, type AccountStatus } from "@/lib/account";
+import { account, openMail, peekAccountStatus, type AccountStatus } from "@/lib/account";
 import { CONTACT_EMAIL, contactMail } from "@/lib/contact";
 import { openFeedback } from "@/components/feedback-dialog";
 import { currentTheme, THEME_EVENT } from "@/lib/theme";
@@ -241,11 +241,12 @@ function findRow(g: GroupId, label: string): Element | null {
 
 export function SettingsPage() {
   useI18n();
-  const [saved, setSaved] = useState<SettingsResponse | null>(null);
-  const [draft, setDraft] = useState<SettingsDraft | null>(null);
+  const initialSettings = useMemo(() => peekSettings<SettingsResponse>(), []);
+  const [saved, setSaved] = useState<SettingsResponse | null>(initialSettings);
+  const [draft, setDraft] = useState<SettingsDraft | null>(() => (initialSettings ? draftOf(initialSettings) : null));
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [acct, setAcct] = useState<AccountStatus | null>(null);
+  const [acct, setAcct] = useState<AccountStatus | null>(() => peekAccountStatus());
   const [theme, setTheme] = useState(() => currentTheme());
   const themeName = themeLabel(theme, tr);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -258,15 +259,16 @@ export function SettingsPage() {
   const [spy, setSpy] = useState<GroupId>(initialGroup ?? "account");
   const [q, setQ] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
+  const dirtyRef = useRef(false);
 
   const load = useCallback(async () => {
     try {
-      const s = (await api.settings()) as SettingsResponse;
+      const s = (await api.settings({ fresh: true })) as SettingsResponse;
       setSaved(s);
-      setDraft(draftOf(s));
+      if (!dirtyRef.current) setDraft(draftOf(s));
       setLoadError(null);
     } catch (e) {
-      setLoadError((e as Error).message);
+      if (!peekSettings()) setLoadError((e as Error).message);
     }
   }, []);
   useEffect(() => {
@@ -275,10 +277,11 @@ export function SettingsPage() {
 
   // Only for the opening sentence and the phone's account row; the Account section loads its own.
   useEffect(() => {
-    const get = () => account.status().then(setAcct, () => setAcct(null));
-    void get();
-    window.addEventListener(ACCOUNT_EVENT, get);
-    return () => window.removeEventListener(ACCOUNT_EVENT, get);
+    const get = (fresh = false) => account.status({ fresh }).then(setAcct, () => setAcct(null));
+    void get(false);
+    const onChange = () => void get(true);
+    window.addEventListener(ACCOUNT_EVENT, onChange);
+    return () => window.removeEventListener(ACCOUNT_EVENT, onChange);
   }, []);
   useEffect(() => {
     const h = () => setTheme(currentTheme());
@@ -288,6 +291,7 @@ export function SettingsPage() {
 
   const errors = useMemo(() => (draft ? validate(draft) : {}), [draft]);
   const dirty = !!saved && !!draft && JSON.stringify(normalize(draft)) !== JSON.stringify(normalize(draftOf(saved)));
+  dirtyRef.current = dirty;
   const invalid = Object.keys(errors).length > 0;
 
   const save = useCallback(async () => {

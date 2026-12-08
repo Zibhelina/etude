@@ -862,6 +862,44 @@ export interface KanbanBoard { type: "kanban"; version: 1; columns: KanbanColumn
 /** The catalog index the Market last read (its `generated` time), for the cover URLs. */
 let marketRev = "";
 
+/** Short-lived in-flight dedup & cache for hot read-only endpoints (Settings, Themes, Plugins, etc.). */
+const getInflight = new Map<string, Promise<unknown>>();
+const getCache = new Map<string, { at: number; value: unknown }>();
+let lastSettingsSnapshot: any = null;
+
+function dedupeGet<T>(key: string, ttlMs: number, loader: () => Promise<T>, fresh = false): Promise<T> {
+  if (!fresh) {
+    const hit = getCache.get(key);
+    if (hit && Date.now() - hit.at < ttlMs) return Promise.resolve(hit.value as T);
+  }
+  const existing = getInflight.get(key);
+  if (existing && !fresh) return existing as Promise<T>;
+  const p = loader()
+    .then((value) => {
+      getCache.set(key, { at: Date.now(), value });
+      if (key === "settings") lastSettingsSnapshot = value;
+      return value;
+    })
+    .finally(() => {
+      if (getInflight.get(key) === p) getInflight.delete(key);
+    });
+  getInflight.set(key, p);
+  return p;
+}
+
+export function invalidateApiCache(...keys: string[]) {
+  if (!keys.length) {
+    getCache.clear();
+    return;
+  }
+  for (const k of keys) getCache.delete(k);
+}
+
+/** Most recently fetched `/api/settings` payload (for instant Settings render while revalidating). */
+export function peekSettings<T = any>(): T | null {
+  return (lastSettingsSnapshot as T) ?? null;
+}
+
 export const api = {
   notes: (archived = false) => call<NoteSummary[]>("GET", `/api/notes${qs({ archived: archived ? 1 : undefined })}`),
   viewCommands: (after?: number) => call<{ seq: number; commands: (ViewCommand & { seq: number })[]; owner?: string | null }>("GET", `/api/view/commands${qs({ after })}`),
@@ -1058,9 +1096,14 @@ export const api = {
       pkg,
     ),
   exportUrl: (s: Scope) => withApiToken(`/api/export${qs({ deck: s.deck, q: s.q })}`),
-  settings: () => call<any>("GET", "/api/settings"),
+  settings: (opts?: { fresh?: boolean }) => dedupeGet<any>("settings", 2500, () => call<any>("GET", "/api/settings"), !!opts?.fresh),
   /** Anonymous error reports and usage telemetry (Settings → Privacy): whether this app sends them, and what waits. */
-  telemetry: () => call<{ active: boolean; allowed: boolean; forced: boolean; prefs: { errorReports: boolean; usageStats: boolean }; pending: { errors: number; counters: number; events: number } }>("GET", "/api/telemetry"),
+  telemetry: () =>
+    dedupeGet<{ active: boolean; allowed: boolean; forced: boolean; prefs: { errorReports: boolean; usageStats: boolean }; pending: { errors: number; counters: number; events: number } }>(
+      "telemetry",
+      2000,
+      () => call("GET", "/api/telemetry"),
+    ),
   telemetryReport: (r: { kind: string; message: string; stack?: string }) => call<{ queued: boolean }>("POST", "/api/telemetry/report", r),
   /** Reports to the Etude team: what would be sent, and sending it. */
   feedbackPreview: (input: FeedbackInput) => call<{ sent: FeedbackPayload }>("POST", "/api/feedback", { ...input, preview: true }),
@@ -1089,18 +1132,50 @@ export const api = {
   aiConsent: () => call<AiConsentStatus>("GET", "/api/ai/consent"),
   agreeToAi: (provider: string) => call<AiConsentStatus>("POST", "/api/ai/consent", { provider }),
   withdrawAiConsent: (provider: string) => call<AiConsentStatus>("POST", "/api/ai/consent/withdraw", { provider }),
-  saveSettings: (patch: unknown) => call<any>("PATCH", "/api/settings", patch),
+  saveSettings: (patch: unknown) =>
+    call<any>("PATCH", "/api/settings", patch).then((r) => {
+      invalidateApiCache("settings", "telemetry");
+      return r;
+    }),
   /** Writes one API key to $ETUDE_HOME/.env on the server; the reply never carries the key. Empty removes it. */
-  saveKey: (name: string, value: string) => call<{ name: string; set: boolean }>("POST", "/api/settings/key", { name, value }),
+  saveKey: (name: string, value: string) =>
+    call<{ name: string; set: boolean }>("POST", "/api/settings/key", { name, value }).then((r) => {
+      invalidateApiCache("settings");
+      return r;
+    }),
   onboarding: () => call<{ done: boolean; level: "simple" | "standard" | "tinker"; show: boolean; decks: number }>("GET", "/api/onboarding"),
-  chatgptStatus: () => call<any>("GET", "/api/chatgpt/status"),
-  chatgptLogin: (opts?: { restart?: boolean }) => call<any>("POST", "/api/chatgpt/login", opts ?? {}),
-  chatgptCancel: () => call<any>("POST", "/api/chatgpt/cancel", {}),
-  chatgptLogout: () => call<any>("POST", "/api/chatgpt/logout", {}),
-  themes: () => call<{ selected: string; themes: (ThemeData & { builtin: boolean; selected: boolean })[] }>("GET", "/api/themes"),
-  saveTheme: (t: ThemeData) => call<{ theme: ThemeData; removed: string[]; created: boolean }>("PUT", `/api/themes/${encodeURIComponent(t.id)}`, t),
-  deleteTheme: (id: string) => call<{ deleted: string; selected: string }>("DELETE", `/api/themes/${encodeURIComponent(id)}`),
-  selectTheme: (id: string) => call<ThemeData>("PUT", "/api/theme", { id }),
+  chatgptStatus: () => dedupeGet<any>("chatgptStatus", 2000, () => call<any>("GET", "/api/chatgpt/status")),
+  chatgptLogin: (opts?: { restart?: boolean }) =>
+    call<any>("POST", "/api/chatgpt/login", opts ?? {}).then((r) => {
+      invalidateApiCache("chatgptStatus", "settings");
+      return r;
+    }),
+  chatgptCancel: () =>
+    call<any>("POST", "/api/chatgpt/cancel", {}).then((r) => {
+      invalidateApiCache("chatgptStatus");
+      return r;
+    }),
+  chatgptLogout: () =>
+    call<any>("POST", "/api/chatgpt/logout", {}).then((r) => {
+      invalidateApiCache("chatgptStatus", "settings");
+      return r;
+    }),
+  themes: () => dedupeGet<{ selected: string; themes: (ThemeData & { builtin: boolean; selected: boolean })[] }>("themes", 2000, () => call("GET", "/api/themes")),
+  saveTheme: (t: ThemeData) =>
+    call<{ theme: ThemeData; removed: string[]; created: boolean }>("PUT", `/api/themes/${encodeURIComponent(t.id)}`, t).then((r) => {
+      invalidateApiCache("themes", "settings");
+      return r;
+    }),
+  deleteTheme: (id: string) =>
+    call<{ deleted: string; selected: string }>("DELETE", `/api/themes/${encodeURIComponent(id)}`).then((r) => {
+      invalidateApiCache("themes", "settings");
+      return r;
+    }),
+  selectTheme: (id: string) =>
+    call<ThemeData>("PUT", "/api/theme", { id }).then((r) => {
+      invalidateApiCache("themes", "settings");
+      return r;
+    }),
 
   updateStatus: (check = false, force = false) => call<UpdateStatus>("GET", `/api/update${qs({ check: check ? 1 : undefined, force: force ? 1 : undefined })}`),
   applyUpdate: () => call<{ result: "updated" | "current"; from: string; to: string; commits: UpdateCommit[]; restarting: boolean }>("POST", "/api/update", {}),
@@ -1125,12 +1200,22 @@ export const api = {
   publishStatus: () => call<{ ok: boolean; login?: string; reason?: string; repo: string }>("GET", "/api/market/publish/status"),
   publish: (input: PublishInput & { dryRun?: boolean; full?: boolean }) => call<PublishResult>("POST", "/api/market/publish", input),
 
-  plugins: () => call<{ plugins: InstalledPluginInfo[]; bundled: BundledPluginInfo[] }>("GET", "/api/plugins"),
+  plugins: () => dedupeGet<{ plugins: InstalledPluginInfo[]; bundled: BundledPluginInfo[] }>("plugins", 1500, () => call("GET", "/api/plugins")),
   installBundledPlugin: (id: string, grant?: string[]) =>
-    call<{ plugin: InstalledPluginInfo; status: string; pausedForPermissions: boolean }>("POST", "/api/plugins/install-bundled", { id, ...(grant ? { grant } : {}) }),
+    call<{ plugin: InstalledPluginInfo; status: string; pausedForPermissions: boolean }>("POST", "/api/plugins/install-bundled", { id, ...(grant ? { grant } : {}) }).then((r) => {
+      invalidateApiCache("plugins");
+      return r;
+    }),
   updatePlugin: (id: string, patch: { enabled?: boolean; granted?: string[] }) =>
-    call<InstalledPluginInfo>("PATCH", `/api/plugins/${encodeURIComponent(id)}`, patch),
-  uninstallPlugin: (id: string) => call<{ removed: string }>("DELETE", `/api/plugins/${encodeURIComponent(id)}`),
+    call<InstalledPluginInfo>("PATCH", `/api/plugins/${encodeURIComponent(id)}`, patch).then((r) => {
+      invalidateApiCache("plugins");
+      return r;
+    }),
+  uninstallPlugin: (id: string) =>
+    call<{ removed: string }>("DELETE", `/api/plugins/${encodeURIComponent(id)}`).then((r) => {
+      invalidateApiCache("plugins");
+      return r;
+    }),
   pluginStyles: (id: string) => call<{ css: string; warnings: string[] }>("GET", `/api/plugins/${encodeURIComponent(id)}/styles`),
   pluginKvGetAll: (id: string) => call<{ kv: Record<string, unknown> }>("GET", `/api/plugins/${encodeURIComponent(id)}/kv`),
   pluginKvGet: (id: string, key: string) => call<{ key: string; value: unknown }>("GET", `/api/plugins/${encodeURIComponent(id)}/kv/${encodeURIComponent(key)}`),

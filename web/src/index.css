@@ -1060,17 +1060,17 @@ body.minimi-resizing, body.minimi-resizing * { cursor: nwse-resize !important; u
 /* Tabs: chats side by side in the panel (agent-panel.tsx). The one in front is a card; the rest are quiet. */
 .achat-tabs { scrollbar-width: none; padding: 3px 1px; scroll-padding-right: 36px; }
 .achat-tabs::-webkit-scrollbar { display: none; }
-.achat-tab { position: relative; display: flex; flex: 0 1 9.5rem; min-width: 2.75rem; height: 32px; align-items: center; border-radius: 999px; color: var(--muted-foreground); transition: transform 300ms var(--et-liquid-quick), background-color 160ms ease, color 160ms ease; }
+.achat-tab { position: relative; display: flex; flex: 0 1 9.5rem; min-width: 2.75rem; height: 32px; align-items: center; border-radius: 8px; color: var(--muted-foreground); transition: transform 300ms var(--et-liquid-quick), background-color 160ms ease, color 160ms ease; }
 .achat-tab:hover { background: color-mix(in oklab, var(--foreground) 3.5%, transparent); color: var(--foreground); }
 .achat-tab:active { transform: scale(0.97); transition-duration: 100ms; }
 .achat-tab.is-on { flex-shrink: 0; background: color-mix(in oklab, var(--foreground) 5.5%, transparent); color: var(--foreground); border: 0; box-shadow: none; }
 .dark .achat-tab.is-on { box-shadow: none; }
-.achat-tab-main { display: flex; min-width: 0; flex: 1; height: 100%; align-items: center; gap: 6px; padding: 0 11px; border-radius: 999px; font-size: 12.5px; font-weight: 560; text-align: left; }
-.achat-tab-add { position: sticky; right: 0; display: grid; width: 30px; height: 30px; flex: none; place-items: center; border-radius: 999px; color: var(--muted-foreground); background: var(--achat-bg); transition: background-color 150ms ease, color 150ms ease, transform 360ms var(--et-liquid-snappy); }
+.achat-tab-main { display: flex; min-width: 0; flex: 1; height: 100%; align-items: center; gap: 6px; padding: 0 10px; border-radius: 8px; font-size: 12.5px; font-weight: 560; text-align: left; }
+.achat-tab-add { position: sticky; right: 0; display: grid; width: 30px; height: 30px; flex: none; place-items: center; border-radius: 8px; color: var(--muted-foreground); background: var(--achat-bg); transition: background-color 150ms ease, color 150ms ease, transform 360ms var(--et-liquid-snappy); }
 .achat-tab-add:hover { background: color-mix(in oklab, var(--foreground) 6%, transparent); color: var(--foreground); transform: scale(1.05); }
 .achat-tab-add:active { transform: scale(0.92); transition-duration: 100ms; transition-timing-function: var(--et-liquid-quick); }
 .achat-tab-dot { width: 6px; height: 6px; flex: none; border-radius: 50%; background: var(--primary); }
-.achat-tab-x { display: none; width: 20px; height: 20px; flex: none; margin: 0 6px 0 -4px; place-items: center; border-radius: 999px; color: var(--muted-foreground); }
+.achat-tab-x { display: none; width: 20px; height: 20px; flex: none; margin: 0 6px 0 -4px; place-items: center; border-radius: 6px; color: var(--muted-foreground); }
 .achat-tab-x:hover { background: var(--accent); color: var(--foreground); }
 .achat-tab.is-on .achat-tab-x, .achat-tab:hover .achat-tab-x, .achat-tab:focus-within .achat-tab-x { display: grid; }
 @media (pointer: coarse) { .achat-tab { height: 36px; } .achat-tab:not(.is-on) .achat-tab-x { display: none; } }
@@ -3264,13 +3264,13 @@ body.note-dragging .note-row:hover:not(.is-drop-into) { background: transparent;
 .note-tabs.fade-r { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), rgb(0 0 0 / 0.82) calc(100% - 28px), rgb(0 0 0 / 0.45) calc(100% - 17px), rgb(0 0 0 / 0.12) calc(100% - 7px), transparent 100%); mask-image: linear-gradient(to right, #000 calc(100% - 40px), rgb(0 0 0 / 0.82) calc(100% - 28px), rgb(0 0 0 / 0.45) calc(100% - 17px), rgb(0 0 0 / 0.12) calc(100% - 7px), transparent 100%); }
 .note-tabs.fade-l { -webkit-mask-image: linear-gradient(to right, transparent 0%, rgb(0 0 0 / 0.12) 7px, rgb(0 0 0 / 0.45) 17px, rgb(0 0 0 / 0.82) 28px, #000 40px); mask-image: linear-gradient(to right, transparent 0%, rgb(0 0 0 / 0.12) 7px, rgb(0 0 0 / 0.45) 17px, rgb(0 0 0 / 0.82) 28px, #000 40px); }
 .note-tabs.fade-l.fade-r { -webkit-mask-image: linear-gradient(to right, transparent 0%, rgb(0 0 0 / 0.12) 7px, rgb(0 0 0 / 0.45) 17px, rgb(0 0 0 / 0.82) 28px, #000 40px, #000 calc(100% - 40px), rgb(0 0 0 / 0.82) calc(100% - 28px), rgb(0 0 0 / 0.45) calc(100% - 17px), rgb(0 0 0 / 0.12) calc(100% - 7px), transparent 100%); mask-image: linear-gradient(to right, transparent 0%, rgb(0 0 0 / 0.12) 7px, rgb(0 0 0 / 0.45) 17px, rgb(0 0 0 / 0.82) 28px, #000 40px, #000 calc(100% - 40px), rgb(0 0 0 / 0.82) calc(100% - 28px), rgb(0 0 0 / 0.45) calc(100% - 17px), rgb(0 0 0 / 0.12) calc(100% - 7px), transparent 100%); }
-.note-tab { position: relative; display: flex; flex: 0 0 180px; width: 180px; align-items: center; gap: 7px; height: 32px; padding: 0 30px 0 12px; font-size: 13px; color: var(--muted-foreground); border-radius: 999px; cursor: default; user-select: none; transition: transform 300ms var(--et-liquid-quick), background-color 160ms ease, color 160ms ease; }
+.note-tab { position: relative; display: flex; flex: 0 0 180px; width: 180px; align-items: center; gap: 7px; height: 32px; padding: 0 30px 0 10px; font-size: 13px; color: var(--muted-foreground); border-radius: 8px; cursor: default; user-select: none; transition: transform 300ms var(--et-liquid-quick), background-color 160ms ease, color 160ms ease; }
 .note-tab:hover { color: var(--foreground); background: color-mix(in oklab, var(--foreground) 3.5%, transparent); }
 .note-tab:active:not(.is-dragging) { transform: scale(0.97); transition-duration: 100ms; }
 .note-tab.is-on { color: var(--foreground); background: color-mix(in oklab, var(--foreground) 5.5%, transparent); font-weight: 600; }
 .note-tab:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .note-tab-icon { display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 16px; height: 16px; }
-.note-tab-x { position: absolute; right: 5px; top: 5px; display: flex; align-items: center; justify-content: center; width: 22px; height: 22px; background: transparent; border-radius: 999px; color: var(--muted-foreground); opacity: 0; transition: opacity 120ms, background 120ms; }
+.note-tab-x { position: absolute; right: 5px; top: 5px; display: flex; align-items: center; justify-content: center; width: 22px; height: 22px; background: transparent; border-radius: 6px; color: var(--muted-foreground); opacity: 0; transition: opacity 120ms, background 120ms; }
 .note-tab:hover .note-tab-x, .note-tab.is-on .note-tab-x, .note-tab-x:focus-visible { opacity: 1; }
 .note-tab-x:hover { background: color-mix(in oklab, var(--foreground) 10%, var(--sidebar-accent)); color: var(--foreground); }
 /* On a hovered background tab the × covers the end of the name, with a short fade so it doesn't cut a letter. */
@@ -3329,7 +3329,7 @@ body.note-dragging .note-row:hover:not(.is-drop-into) { background: transparent;
 .note-tab-group.is-folded::after { width: 0; transition: width var(--tw, 240ms) cubic-bezier(.4,.55,.3,1); }
 .note-tab.in-group.is-on { background: color-mix(in oklab, var(--tg) 15%, var(--sidebar-accent)); }
 .note-tab.in-group .note-tab-x { background: transparent; }
-.note-tab-group { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 5px; height: 22px; max-width: 150px; margin: 0 3px 0 5px; padding: 0 9px; font-size: 12px; font-weight: 650; line-height: 1; color: var(--tgf, var(--background)); background: var(--tg); border-radius: 999px; cursor: default; user-select: none; transition: filter 120ms; }
+.note-tab-group { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 5px; height: 22px; max-width: 150px; margin: 0 3px 0 5px; padding: 0 9px; font-size: 12px; font-weight: 650; line-height: 1; color: var(--tgf, var(--background)); background: var(--tg); border-radius: 7px; cursor: default; user-select: none; transition: filter 120ms; }
 .note-tab-group:hover { filter: brightness(1.08); }
 .note-tab-group:active { filter: brightness(0.92); }
 .note-tab-group:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
@@ -3361,7 +3361,7 @@ body.note-dragging .note-row:hover:not(.is-drop-into) { background: transparent;
 .note-tab-swatch.is-on { box-shadow: 0 0 0 2px var(--popover, var(--card)), 0 0 0 4px var(--tg); }
 .note-tab-swatch:focus-visible { outline: 2px solid var(--ring); outline-offset: 4px; }
 .note-tab-dot { display: inline-block; flex: 0 0 auto; width: 9px; height: 9px; border-radius: 50%; }
-.note-tab-plus { display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 999px; color: var(--muted-foreground); opacity: 0.78; transition: opacity 150ms ease, background-color 150ms ease, color 150ms ease, transform 360ms var(--et-liquid-snappy); }
+.note-tab-plus { display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 8px; color: var(--muted-foreground); opacity: 0.78; transition: opacity 150ms ease, background-color 150ms ease, color 150ms ease, transform 360ms var(--et-liquid-snappy); }
 .note-topbar:hover .note-tab-plus, .note-tab-plus:hover, .note-tab-plus:focus-visible { opacity: 1; }
 .note-tab-plus:hover { background: var(--sidebar-accent); color: var(--foreground); transform: scale(1.05); }
 .note-tab-plus:active { transform: scale(0.92); transition-duration: 100ms; transition-timing-function: var(--et-liquid-quick); }
@@ -3800,7 +3800,7 @@ body.note-tab-dragging, body.note-tab-dragging * { cursor: grabbing !important; 
   opacity: 0;
   transform: scaleY(0.5);
 }
-.note-tab-ghost { position: fixed; left: 0; top: 0; z-index: 61; pointer-events: none; max-width: 200px; padding: 6px 13px; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--foreground); background: var(--et-glass-bg-strong); border: 1px solid var(--et-glass-border); border-radius: 999px; backdrop-filter: blur(18px) saturate(145%); -webkit-backdrop-filter: blur(18px) saturate(145%); box-shadow: var(--et-glass-shadow); }
+.note-tab-ghost { position: fixed; left: 0; top: 0; z-index: 61; pointer-events: none; max-width: 200px; padding: 6px 13px; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--foreground); background: var(--et-glass-bg-strong); border: 1px solid var(--et-glass-border); border-radius: 8px; backdrop-filter: blur(18px) saturate(145%); -webkit-backdrop-filter: blur(18px) saturate(145%); box-shadow: var(--et-glass-shadow); }
 @media (prefers-reduced-motion: reduce) { .note-drop-zone, .note-drop-tabline, .notes-split.is-multi .note-pane-box, .note-split-bar { transition: none !important; } }
 /* A canvas in a narrow pane: Excalidraw's desktop toolbar is ~550 px, so it tightens instead of running off the edge. */
 .note-canvas-board { container-type: inline-size; }

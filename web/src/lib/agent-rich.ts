@@ -247,6 +247,23 @@ export function localFileLinks(text: string, folders: readonly FolderRoot[]): st
   return out + rewrite(text.slice(last));
 }
 
+/** File name to display for a local path, URL, or `/api/agent/conversations/:id/shown?path=...` URL. */
+export function shownFileName(src: string): string {
+  const decode = (s: string) => {
+    try {
+      return decodeURIComponent(s);
+    } catch {
+      return s;
+    }
+  };
+  const q = src.indexOf("?");
+  if (q >= 0 && /\/shown$/.test(src.slice(0, q))) {
+    const p = new URLSearchParams(src.slice(q + 1).split("#")[0]).get("path");
+    if (p) return decode(p.split(/[?#]/)[0].split(/[\\/]/).pop() || p);
+  }
+  return decode(src.split(/[?#]/)[0].split(/[\\/]/).pop() || src);
+}
+
 // ------------------------------------------------------------------ charts
 
 export type Series = {

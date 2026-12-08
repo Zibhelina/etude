@@ -9,12 +9,12 @@ import { HtmlFrame, PdfDocument } from "@/editor/note-embed";
 import { NoteEditor, type NoteEditorHandle } from "@/editor/note-editor";
 import { docToMarkdown, markdownToDoc } from "../../../src/core/notes-md.ts";
 import { apiToken, etudeFetch } from "@/lib/transport";
-import { safeDecodeURIComponent, safeJsonParse } from "@/lib/http";
+import { safeJsonParse } from "@/lib/http";
 import { EtudeImg, useEtudeSrc } from "@/lib/local-url";
 import { navigate, withBase } from "@/lib/router";
 import { cssZoom } from "@/lib/pane-zoom";
 import { api, type LocalFolder, type NoteDoc } from "@/lib/api";
-import { answerSpec, chartSpec, isLocalPath, localFileLinks, PALETTE, richSegments, type Seg } from "@/lib/agent-rich";
+import { answerSpec, chartSpec, isLocalPath, localFileLinks, PALETTE, richSegments, shownFileName, type Seg } from "@/lib/agent-rich";
 
 export { richSegments };
 import { cn } from "@/lib/utils";
@@ -56,7 +56,7 @@ function mediaKind(src: string): MediaKind {
   return /^(https?:|data:image\/)/.test(src) ? "image" : "file";
 }
 
-const fileName = (src: string) => safeDecodeURIComponent(src.split(/[?#]/)[0].split("/").pop() || src);
+const fileName = shownFileName;
 
 /** Markdown inside a reply: pictures written as local paths load through the chat. */
 function localImages(text: string, host: RichHost): string {
@@ -93,6 +93,9 @@ function Picture({ src, alt, sticker = false }: { src: string; alt: string; stic
   const { t } = useI18n();
   const [zoom, setZoom] = useState(false);
   const [gone, setGone] = useState(false);
+  useEffect(() => {
+    setGone(false);
+  }, [src]);
   if (gone) return <Missing name={alt || fileName(src)} />;
   if (sticker) return <EtudeImg src={src} alt={alt} draggable={false} onError={() => setGone(true)} className="achat-sticker" />;
   return (
@@ -142,6 +145,9 @@ export const VoicePlayer = memo(function VoicePlayer({ src, name }: { src: strin
   const [len, setLen] = useState(NaN);
   const [speed, setSpeed] = useState(1);
   const [gone, setGone] = useState(false);
+  useEffect(() => {
+    setGone(false);
+  }, [src]);
   const shape = useMemo(() => bars(src, 44), [src]);
   if (gone) return <Missing name={name} />;
   const frac = len > 0 ? Math.min(1, at / len) : 0;
@@ -254,6 +260,8 @@ function FileWidget({ src, height, bare = false }: { src: string; height?: numbe
   const [err, setErr] = useState(false);
   useEffect(() => {
     let on = true;
+    setErr(false);
+    setHtml(null);
     etudeFetch(src)
       .then((r) => (r.ok ? r.text() : Promise.reject(new Error(String(r.status)))))
       .then((t) => on && setHtml(t))

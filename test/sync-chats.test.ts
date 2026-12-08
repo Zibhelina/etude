@@ -208,7 +208,7 @@ test("Ask chats sync bidirectionally: compact wire payload, local traces/snapsho
 
     await both(a, b);
 
-    // Wire register stripped bulky `items`, `llm`, and `shown`.
+    // Wire register stripped bulky `items` and `llm`, while keeping compact `shown` file pointers.
     const syncedMsgs = [...rows(a.db, "agent_messages").values()];
     const wireAssistant = syncedMsgs.find((m) => m.role === "assistant")!;
     assert.ok(wireAssistant.content.length < 1000, `expected compact wire content, got ${wireAssistant.content.length} bytes`);
@@ -219,7 +219,7 @@ test("Ask chats sync bidirectionally: compact wire payload, local traces/snapsho
     assert.deepEqual(wireParsed.usage, { used: 1200, size: 128000 });
     assert.equal("items" in wireParsed, false);
     assert.equal("llm" in wireParsed, false);
-    assert.equal("shown" in wireParsed, false);
+    assert.deepEqual(wireParsed.shown, { "/local/path/chart.png": "chart.png" });
 
     // Device B received the conversation & ordered messages with renderable `items`, and no local ACP/snapshot state.
     const convB = agB.conversation(conv.id);
@@ -237,6 +237,7 @@ test("Ask chats sync bidirectionally: compact wire payload, local traces/snapsho
     const assistantB = convB.messages[1];
     assert.deepEqual((assistantB.content as any).items, [{ type: "text", text: "Here is your study plan." }]);
     assert.deepEqual((assistantB.content as any).llm, []);
+    assert.deepEqual((assistantB.content as any).shown, { "/local/path/chart.png": "chart.png" });
     assert.equal(assistantB.snapshot, null);
 
     // Device A preserved its local ACP binding, full tool trace `items`, `llm`, `shown`, and `snapshot`.

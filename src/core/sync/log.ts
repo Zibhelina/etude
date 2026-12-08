@@ -57,8 +57,9 @@ const DEFAULT_SYNC_SETTINGS = {
 };
 
 /**
- * Strips bulky/machine-local fields (`items` tool traces, `llm` replay turns, `shown` local file copies) from an
- * assistant message's JSON content so Sync carries compact chat history. User messages pass through as-is.
+ * Strips bulky/machine-local fields (`items` tool traces, `llm` replay turns) from an assistant message's JSON
+ * content so Sync carries compact chat history while keeping `shown` file references for synced attachments.
+ * User messages pass through as-is.
  */
 export function compactMessageContent(role: string, raw: string): string {
   if (role !== "assistant" || typeof raw !== "string") return raw;
@@ -85,6 +86,12 @@ export function compactMessageContent(role: string, raw: string): string {
   if (parsed.stopped) out.stopped = true;
   if (parsed.cut) out.cut = true;
   if (parsed.usage && typeof parsed.usage === "object") out.usage = parsed.usage;
+  if (parsed.shown && typeof parsed.shown === "object" && !Array.isArray(parsed.shown)) {
+    const entries = Object.entries(parsed.shown)
+      .filter((e): e is [string, string] => typeof e[1] === "string" && /^[\w.-]+$/.test(e[1]))
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    if (entries.length) out.shown = Object.fromEntries(entries);
+  }
   return JSON.stringify(out);
 }
 

@@ -9,7 +9,7 @@ import { agentFor, type AgentEvent, type AssistantContent } from "../src/core/ag
 import { runningAgents } from "../src/core/acp.ts";
 import { createApp } from "../src/server/app.ts";
 import { keepShown, localPath, showGuide, shownRefs } from "../src/core/agent-show.ts";
-import { answerSpec, chartSpec, isLocalPath, localFileLinks, localFileNoteId, richSegments } from "../web/src/lib/agent-rich.ts";
+import { answerSpec, chartSpec, isLocalPath, localFileLinks, localFileNoteId, richSegments, shownFileName } from "../web/src/lib/agent-rich.ts";
 
 afterEach(() => {
   for (const c of runningAgents()) c.close();
@@ -155,6 +155,9 @@ test("what counts as a file on this computer", () => {
   for (const p of ["/tmp/a.png", "~/a.png", fileUrl]) assert.ok(isLocalPath(p) && localPath(p), p);
   for (const p of ["https://x.test/a.png", "/media/files/ab.png", "/api/agent/conversations/x", "//x.test/a.png", "a.png"]) assert.ok(!isLocalPath(p) && !localPath(p), p);
   assert.deepEqual(shownRefs('MEDIA:/tmp/a.png\n![x](/tmp/b.jpg) ::sticker{file="/tmp/c.webp"} {"file": "/tmp/d.html"} MEDIA:/etc/passwd\n![y](https://x.test/e.png)'), ["/tmp/a.png", "/tmp/b.jpg", "/tmp/c.webp", "/tmp/d.html"]);
+  assert.equal(shownFileName("/api/agent/conversations/conv1/shown?path=%2Ftmp%2Fwidgets%2Fchart-demo.html&m=42"), "chart-demo.html");
+  assert.equal(shownFileName("/api/agent/conversations/abc/shown?path=C%3A%5CUsers%5Cme%5Cpic%201.png&token=t"), "pic 1.png");
+  assert.equal(shownFileName("https://x.test/a/b%20c.png?v=1"), "b c.png");
 });
 
 test("file:// links inside opened local folders rewrite to Notebook note links", () => {

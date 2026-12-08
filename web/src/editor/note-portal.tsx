@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ArrowUpRight, Code2, RotateCw, Square, SquareDashed } from "lucide-react";
 import { api, type Note, type NoteSummary } from "@/lib/api";
+import { isLocal } from "@/lib/transport";
 import { navigate } from "@/lib/router";
 import { AnyCodeEditor } from "@/components/live-editor";
 import { cn } from "@/lib/utils";
@@ -53,27 +54,79 @@ function Picker({ onPick, onNew, onCancel }: { onPick(n: NoteSummary): void; onN
   );
 }
 
-/** A web file's HTML, kept current: it reloads when it's saved anywhere in this window, or the window comes back. */
+/** A web file's HTML, kept current: it reloads when it's saved anywhere in this window, or when its stamp changes on return. */
 export function useWebNote(id: string | null) {
   const [note, setNote] = useState<Note | null | "missing">(null);
   const seqRef = useRef(0);
+  const stampRef = useRef<string | null>(null);
+  const checkingRef = useRef(false);
   const load = useCallback(() => {
     const seq = ++seqRef.current;
-    if (!id) return setNote(null);
+    if (!id) {
+      stampRef.current = null;
+      return setNote(null);
+    }
     api
       .note(id)
-      .then((n) => seq === seqRef.current && setNote(n.kind === "web" && !n.archived ? n : "missing"))
-      .catch(() => seq === seqRef.current && setNote("missing"));
+      .then((n) => {
+        if (seq !== seqRef.current) return;
+        if (n.kind === "web" && !n.archived) {
+          stampRef.current = n.updated;
+          setNote((cur) =>
+            cur && cur !== "missing" && cur.id === n.id && cur.updated === n.updated && cur.content === n.content && cur.title === n.title ? cur : n,
+          );
+        } else {
+          stampRef.current = null;
+          setNote("missing");
+        }
+      })
+      .catch(() => {
+        if (seq !== seqRef.current) return;
+        stampRef.current = null;
+        setNote("missing");
+      });
   }, [id]);
   useEffect(() => {
+    let live = true;
+    stampRef.current = null;
+    checkingRef.current = false;
     load();
+    if (!id) {
+      return () => {
+        live = false;
+        seqRef.current++;
+      };
+    }
     const changed = (e: Event) => (e as CustomEvent).detail === id && load();
-    const back = () => document.visibilityState === "visible" && load();
+    const back = () => {
+      if (document.visibilityState !== "visible") return;
+      if (!stampRef.current || isLocal()) {
+        load();
+        return;
+      }
+      if (checkingRef.current) return;
+      checkingRef.current = true;
+      const seq = seqRef.current;
+      api
+        .noteStamp(id)
+        .then(({ updated }) => {
+          if (!live || seq !== seqRef.current) return;
+          if (updated !== stampRef.current) load();
+        })
+        .catch(() => {
+          if (live && seq === seqRef.current) load();
+        })
+        .finally(() => {
+          if (live) checkingRef.current = false;
+        });
+    };
     window.addEventListener(WEB_CHANGED, changed);
     window.addEventListener("focus", back);
     document.addEventListener("visibilitychange", back);
     return () => {
+      live = false;
       seqRef.current++;
+      checkingRef.current = false;
       window.removeEventListener(WEB_CHANGED, changed);
       window.removeEventListener("focus", back);
       document.removeEventListener("visibilitychange", back);
@@ -86,13 +139,35 @@ function PortalView({ node, updateAttributes, deleteNode, selected, extension, e
   const { t } = useI18n();
   const editable = editor.isEditable;
   const { id, bare } = node.attrs as { id: string | null; bare: boolean };
-  const [note, setNote] = useWebNote(id);
   const [editing, setEditing] = useState(false);
   const editingRef = useRef(editing);
   editingRef.current = editing;
   const [draft, setDraft] = useState<string | null>(null);
   const [run, setRun] = useState(0);
   const rs = useResizable(node.attrs, (a) => editable && updateAttributes(a));
+  // Latch once near the viewport so off-screen portals don't load iframes until scrolled close, while keeping state after.
+  const [near, setNear] = useState(() => !id || typeof IntersectionObserver === "undefined");
+  const active = near || editing || !id;
+  useEffect(() => {
+    if (active) return;
+    const el = rs.box.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      setNear(true);
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setNear(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: "600px 0px" },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [active, rs.box]);
+  const [note, setNote] = useWebNote(active ? id : null);
   const room = useWidgetRoom(rs.box, `${id}${run}`, editing);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pending = useRef<string | null>(null);
@@ -155,6 +230,8 @@ function PortalView({ node, updateAttributes, deleteNode, selected, extension, e
         ) : (
           <div className="note-canvas-empty" contentEditable={false}>{t("notes.editor.portal.emptyReadOnly")}</div>
         )
+      ) : !active ? (
+        <div className="note-canvas-empty" contentEditable={false} style={{ height: rs.height ?? 160 }}>{node.attrs.title || t("notes.editor.portal.defaultTitle")}</div>
       ) : note === "missing" ? (
         <div className="note-canvas-empty" contentEditable={false}>{t("notes.editor.portal.missing")}</div>
       ) : note === null ? (

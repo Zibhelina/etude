@@ -104,6 +104,7 @@ function CanvasView({ node, updateAttributes, deleteNode, selected, extension, e
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const stamp = useRef<string | null>(null);
   const saving = useRef(false);
+  const inViewRef = useRef(typeof IntersectionObserver === "undefined");
 
   useEffect(() => {
     if (!editable) setEditing(false);
@@ -147,13 +148,31 @@ function CanvasView({ node, updateAttributes, deleteNode, selected, extension, e
         checking = false;
       }
     };
-    const iv = setInterval(() => void check(), 2000);
+    let io: IntersectionObserver | null = null;
+    if (typeof IntersectionObserver !== "undefined" && wrap.current) {
+      io = new IntersectionObserver(
+        (entries) => {
+          const visible = entries.some((e) => e.isIntersecting);
+          const was = inViewRef.current;
+          inViewRef.current = visible;
+          if (visible && !was) void check();
+        },
+        { rootMargin: "300px 0px" },
+      );
+      io.observe(wrap.current);
+    } else {
+      inViewRef.current = true;
+    }
+    const iv = setInterval(() => {
+      if (inViewRef.current) void check();
+    }, 2000);
     const now = () => void check();
     window.addEventListener("focus", now);
     window.addEventListener("etude:notes-changed", now);
     document.addEventListener("visibilitychange", now);
     return () => {
       live = false;
+      io?.disconnect();
       clearInterval(iv);
       window.removeEventListener("focus", now);
       window.removeEventListener("etude:notes-changed", now);

@@ -54,6 +54,92 @@ function cleanTitle(raw: unknown, fallback: string): string {
   return (s || fallback).slice(0, 120);
 }
 
+export interface HermesBackgroundSessions {
+  /** Exact session IDs (parent_session_id / origin_session_id) with live background work. */
+  exact: Set<string>;
+  /** Full origin_session / session_key strings matched by substring (`s.includes(sessionId)`). */
+  substrings: string[];
+  /** Quick short-circuit when the profile has no live background work at all. */
+  hasAny: boolean;
+}
+
+/**
+ * Inspects a Hermes profile directory once (`state.db` + `processes.json`) and returns live background session
+ * identifiers for batched matching across many conversations (read-only, never throws).
+ */
+export function hermesBackgroundSessions(def: AcpAgentDef): HermesBackgroundSessions {
+  const exact = new Set<string>();
+  const subSet = new Set<string>();
+  if (!isHermesAgent(def)) return { exact, substrings: [], hasAny: false };
+  const dir = hermesProfileDir(def);
+
+  // 1. Live async_delegations in state.db
+  const dbPath = join(dir, "state.db");
+  if (existsSync(dbPath)) {
+    let db: any = null;
+    try {
+      const { DatabaseSync } = require("node:sqlite");
+      db = new DatabaseSync(dbPath, { readOnly: true });
+      const rows = db
+        .prepare(
+          `SELECT parent_session_id, origin_session_id, origin_session, owner_pid
+           FROM async_delegations
+           WHERE state IN ('running', 'finalizing')`,
+        )
+        .all() as {
+        parent_session_id: string | null;
+        origin_session_id: string | null;
+        origin_session: string | null;
+        owner_pid: number | null;
+      }[];
+      for (const row of rows) {
+        if (row.owner_pid && !isPidAlive(Number(row.owner_pid))) continue;
+        if (typeof row.parent_session_id === "string" && row.parent_session_id) exact.add(row.parent_session_id);
+        if (typeof row.origin_session_id === "string" && row.origin_session_id) exact.add(row.origin_session_id);
+        if (typeof row.origin_session === "string" && row.origin_session) subSet.add(row.origin_session);
+      }
+    } catch {
+      // Missing tables, older Hermes schema, or busy/inaccessible db: stay silent.
+    } finally {
+      try {
+        db?.close();
+      } catch {}
+    }
+  }
+
+  // 2. Live background terminal processes in processes.json
+  const procPath = join(dir, "processes.json");
+  if (existsSync(procPath)) {
+    try {
+      const list = JSON.parse(readFileSync(procPath, "utf8"));
+      if (Array.isArray(list)) {
+        for (const p of list) {
+          if (!p || typeof p !== "object") continue;
+          if (p.pid && !isPidAlive(Number(p.pid))) continue;
+          const id = String(p.task_id || (p.pid ? `proc:${p.pid}` : ""));
+          if (!id) continue;
+          if (typeof p.parent_session_id === "string" && p.parent_session_id) exact.add(p.parent_session_id);
+          const key = String(p.session_key ?? "");
+          if (key) subSet.add(key);
+        }
+      }
+    } catch {}
+  }
+
+  const substrings = [...subSet];
+  return { exact, substrings, hasAny: exact.size > 0 || substrings.length > 0 };
+}
+
+/** Tests whether `sessionId` has live background work in a batched snapshot from `hermesBackgroundSessions`. */
+export function hermesHasBackgroundTask(sessions: HermesBackgroundSessions, sessionId: string): boolean {
+  if (!sessionId || !sessions.hasAny) return false;
+  if (sessions.exact.has(sessionId)) return true;
+  for (const s of sessions.substrings) {
+    if (s.includes(sessionId)) return true;
+  }
+  return false;
+}
+
 /** Returns live background subagents and processes belonging to a Hermes ACP session (read-only, never throws). */
 export function hermesBackgroundTasks(def: AcpAgentDef, sessionId: string): AcpBackgroundTask[] {
   if (!sessionId || !isHermesAgent(def)) return [];

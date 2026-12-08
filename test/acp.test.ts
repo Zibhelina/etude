@@ -818,6 +818,142 @@ test("hermes background tasks: reads live async_delegations subagents and proces
   );
 });
 
+test("hermes background tasks (batched): matches single-conversation semantics and powers backgroundConversationIds()", async (t) => {
+  const { mkdirSync, rmSync, writeFileSync } = await import("node:fs");
+  const { DatabaseSync } = await import("node:sqlite");
+  const { hermesBackgroundSessions, hermesBackgroundTasks, hermesHasBackgroundTask } = await import("../src/core/hermes-tasks.ts");
+  const { createApp } = await import("../src/server/app.ts");
+  const root = mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), "etude-hermes-batch-"));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
+
+  const prof = join(root, "profiles", "helper");
+  mkdirSync(prof, { recursive: true });
+  const db = new DatabaseSync(join(prof, "state.db"));
+  db.exec(`
+    CREATE TABLE async_delegations (
+      delegation_id TEXT PRIMARY KEY,
+      origin_session TEXT NOT NULL,
+      parent_session_id TEXT,
+      state TEXT NOT NULL,
+      dispatched_at REAL NOT NULL,
+      updated_at REAL NOT NULL,
+      owner_pid INTEGER,
+      task_json TEXT,
+      origin_session_id TEXT
+    );
+    CREATE TABLE sessions (
+      id TEXT PRIMARY KEY,
+      title TEXT,
+      parent_session_id TEXT,
+      started_at REAL,
+      ended_at REAL
+    );
+  `);
+  const nowSec = Date.now() / 1000;
+  const ins = db.prepare(
+    "INSERT INTO async_delegations (delegation_id, origin_session, parent_session_id, state, dispatched_at, updated_at, owner_pid, task_json, origin_session_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+  );
+  // 1. Live match via parent_session_id (running)
+  ins.run("d_parent", "unrelated:origin", "sid-parent", "running", nowSec - 10, nowSec, process.pid, JSON.stringify({ goal: "A" }), null);
+  // 2. Live match via origin_session_id (finalizing)
+  ins.run("d_origin_id", "unrelated:origin2", null, "finalizing", nowSec - 10, nowSec, process.pid, JSON.stringify({ goal: "B" }), "sid-origin-id");
+  // 3. Live match via origin_session substring
+  ins.run("d_origin_sub", "agent:helper:local:dm:sid-origin-sub", null, "running", nowSec - 10, nowSec, process.pid, JSON.stringify({ goal: "C" }), null);
+  // 4. Dead owner_pid: must be ignored
+  ins.run("d_dead", "agent:helper:local:dm:sid-dead-deleg", "sid-dead-deleg", "running", nowSec - 10, nowSec, 9999999, JSON.stringify({ goal: "Dead" }), "sid-dead-deleg");
+  // 5. Completed state: must be ignored
+  ins.run("d_done", "agent:helper:local:dm:sid-completed", "sid-completed", "completed", nowSec - 10, nowSec, process.pid, JSON.stringify({ goal: "Done" }), "sid-completed");
+  db.close();
+
+  writeFileSync(
+    join(prof, "processes.json"),
+    JSON.stringify([
+      { task_id: "p_parent", command: "sleep 10", pid: process.pid, started_at: nowSec - 5, parent_session_id: "sid-proc-parent" },
+      { task_id: "p_key", command: "sleep 20", pid: process.pid, started_at: nowSec - 5, session_key: "agent:helper:local:dm:sid-proc-key" },
+      { task_id: "p_dead", command: "stale", pid: 9999999, started_at: nowSec - 5, parent_session_id: "sid-proc-dead", session_key: "sid-proc-dead" },
+      { command: "no-id-entry", parent_session_id: "sid-proc-noid" },
+    ]),
+  );
+
+  const def = { id: "helper", name: "Helper", command: "hermes", args: ["-p", "helper", "acp"], preset: "hermes" as const, env: { HERMES_HOME: root } };
+  const snap = hermesBackgroundSessions(def);
+  assert.equal(snap.hasAny, true);
+
+  const allSids = [
+    "sid-parent",
+    "sid-origin-id",
+    "sid-origin-sub",
+    "sid-dead-deleg",
+    "sid-completed",
+    "sid-proc-parent",
+    "sid-proc-key",
+    "sid-proc-dead",
+    "sid-proc-noid",
+    "sid-idle",
+    "",
+  ];
+  for (const sid of allSids) {
+    assert.equal(
+      hermesHasBackgroundTask(snap, sid),
+      hermesBackgroundTasks(def, sid).length > 0,
+      `batched match must equal single-conversation check for ${JSON.stringify(sid)}`,
+    );
+  }
+  assert.equal(hermesHasBackgroundTask(snap, "sid-parent"), true);
+  assert.equal(hermesHasBackgroundTask(snap, "sid-origin-id"), true);
+  assert.equal(hermesHasBackgroundTask(snap, "sid-origin-sub"), true);
+  assert.equal(hermesHasBackgroundTask(snap, "sid-proc-parent"), true);
+  assert.equal(hermesHasBackgroundTask(snap, "sid-proc-key"), true);
+  assert.equal(hermesHasBackgroundTask(snap, "sid-dead-deleg"), false);
+  assert.equal(hermesHasBackgroundTask(snap, "sid-completed"), false);
+  assert.equal(hermesHasBackgroundTask(snap, "sid-proc-dead"), false);
+  assert.equal(hermesHasBackgroundTask(snap, "sid-proc-noid"), false);
+  assert.equal(hermesHasBackgroundTask(snap, "sid-idle"), false);
+
+  // Missing profile directory and non-Hermes definitions return empty snapshots silently
+  const emptyDef = { id: "missing", name: "Missing", command: "hermes", args: ["-p", "nope", "acp"], preset: "hermes" as const, env: { HERMES_HOME: root } };
+  assert.equal(hermesBackgroundSessions(emptyDef).hasAny, false);
+  const nonHermes = { id: "other", name: "Other", command: "claude-agent-acp", args: [] };
+  assert.equal(hermesBackgroundSessions(nonHermes).hasAny, false);
+
+  // Verify Agent.backgroundConversationIds() and GET /api/agent/conversations equivalence
+  const etudeDir = join(root, "etude");
+  mkdirSync(etudeDir, { recursive: true });
+  const e = await Etude.open(join(etudeDir, "etude.db"), { home: etudeDir });
+  t.after(() => e.close());
+  e.updateSettings({ ai: { ...e.settings().ai, agents: [def, emptyDef] } });
+  const a = agentFor(e);
+  // Wait for Agent's async hermes-tasks module import to settle
+  assert.ok(await waitFor(() => a.backgroundTasks("nonexistent").length === 0 && (a as any).hermesTasksMod !== null, 2000));
+
+  const convBySid = new Map<string, string>();
+  for (const sid of allSids.filter(Boolean)) {
+    const c = chat(e, a, def.id);
+    a.store.run("UPDATE agent_conversations SET acp_agent = ?, acp_session = ? WHERE id = ?", def.id, sid, c.id);
+    convBySid.set(sid, c.id);
+  }
+  // Also add a conversation with no acp_session and one on an empty profile
+  const plainConv = a.createConversation();
+  const emptyProfConv = chat(e, a, emptyDef.id);
+  a.store.run("UPDATE agent_conversations SET acp_agent = ?, acp_session = ? WHERE id = ?", emptyDef.id, "sid-parent", emptyProfConv.id);
+
+  const expectedIds = new Set(
+    [...convBySid.values(), plainConv.id, emptyProfConv.id].filter((id) => a.backgroundTasks(id).length > 0),
+  );
+  const batchedIds = a.backgroundConversationIds();
+  assert.deepEqual(new Set(batchedIds), expectedIds);
+  assert.equal(batchedIds.length, 5);
+
+  const app = createApp(e);
+  const res = await app.request("/api/agent/conversations");
+  assert.equal(res.status, 200);
+  const body = (await res.json()) as { conversations: { id: string }[]; background: string[] };
+  assert.deepEqual(
+    body.background,
+    body.conversations.filter((c) => expectedIds.has(c.id)).map((c) => c.id),
+  );
+});
+
 test("acp: an agent works in its folder; a folder that's gone says so", async () => {
   const { e, a, dir, received } = await setup();
   const work = join(dir, "project");

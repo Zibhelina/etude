@@ -1046,6 +1046,36 @@ export class Agent {
     return [...fromAcp, ...fromHermes.filter((t) => !seen.has(t.id))];
   }
 
+  /** Conversation IDs currently running background tasks, queried in a single batched pass. */
+  backgroundConversationIds(): string[] {
+    const rows = this.store.all(
+      "SELECT id, acp_agent, acp_session FROM agent_conversations WHERE acp_agent IS NOT NULL AND acp_session IS NOT NULL ORDER BY updated DESC",
+    ) as { id: string; acp_agent: string; acp_session: string }[];
+    if (!rows.length) return [];
+    const defs = new Map(this.agentDefs().map((d) => [d.id, d]));
+    const hermesMod = this.hermesTasksMod;
+    const hermesCache = new Map<string, ReturnType<NonNullable<typeof hermesMod>["hermesBackgroundSessions"]>>();
+    const out: string[] = [];
+    for (const row of rows) {
+      if (!row.acp_agent || !row.acp_session) continue;
+      if (this.acp && this.acp.backgroundTasks(row.acp_agent, row.acp_session).length > 0) {
+        out.push(row.id);
+        continue;
+      }
+      if (!hermesMod) continue;
+      const def = defs.get(row.acp_agent);
+      if (!def || !hermesMod.isHermesAgent(def)) continue;
+      const dir = hermesMod.hermesProfileDir(def);
+      let snap = hermesCache.get(dir);
+      if (!snap) {
+        snap = hermesMod.hermesBackgroundSessions(def);
+        hermesCache.set(dir, snap);
+      }
+      if (hermesMod.hermesHasBackgroundTask(snap, row.acp_session)) out.push(row.id);
+    }
+    return out;
+  }
+
   /** Subscribes to live updates of a conversation's background processes. Calls `on` immediately with the current list. */
   followTasks(convId: string, on: (tasks: BackgroundTask[]) => void): () => void {
     let set = this.taskSubs.get(convId);

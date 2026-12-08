@@ -30,10 +30,11 @@ export function agentRoutes(app: Hono, etude: Etude) {
   app.get("/api/agent/conversations/search", (c) => c.json({ results: agent.searchConversations(c.req.query("q") ?? "") }));
   app.get("/api/agent/conversations", (c) => {
     const conversations = agent.listConversations();
+    const bg = new Set(agent.backgroundConversationIds());
     return c.json({
       conversations,
       running: conversations.filter((x) => agent.runningTurn(x.id)).map((x) => x.id),
-      background: conversations.filter((x) => agent.backgroundTasks(x.id).length > 0).map((x) => x.id),
+      background: conversations.filter((x) => bg.has(x.id)).map((x) => x.id),
     });
   });
   app.post("/api/agent/conversations", async (c) => {

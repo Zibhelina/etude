@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.8.3
+
+- **Static Ask chat tabs & widgets:** kept background Ask chat tabs mounted in their Notebook panes and side panel so embedded widgets no longer reload or jump into view on tab switches, preserved each chat's scroll position when returning to the same conversation, ignored hidden `0px` resize reports, and cached widget heights and file HTML for instant remounts.
+- **Reliable Notebook list shortcuts:** caught DOM-inserted and fast-batched bullet (`- `, `* `, `+ `) and ordered (`1. `, `1) `) list prefixes after Return (such as Wayland/IME typing) alongside to-dos, while leaving paste, `Ctrl+Z` undo, deletions, and inline code untouched.
+- **UI & Settings polish:** eliminated 8-bit gradient and dark shadow banding, prevented stroke-overlap brightening on translucent icons, moved sidebar nav icon hover animations onto GPU-composited layers with smooth cubic-bezier spring timing and zero exit delay, kept the Ask top scroll fade below the Notebook split-pane divider, deduplicated/cached Settings boot requests while keeping the Settings page mounted across data bumps, and fixed a Windows CI cleanup race in the batched Hermes tasks test.
+
 ## 3.8.2
 
 - **Faster Notebook portals & embedded canvases:** web portals now verify their server stamp before refetching on window focus/visibility changes (preserving iframe identity when unchanged) and lazy-load off-screen widgets as you scroll near them, while off-screen embedded canvases pause background polling until scrolled into view.

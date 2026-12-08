@@ -141,7 +141,7 @@ for (const page of ["index.html", "download.html", "404.html", "llms.txt"]) {
         "@type": "Organization",
         name: "Etude",
         url: SITE_ORIGIN,
-        logo: `${SITE_ORIGIN}/favicon.svg`,
+        logo: `${SITE_ORIGIN}/icon-512.png`,
         email: "mailto:hello@etude.study",
         sameAs: ["https://github.com/Zibhelina/etude", "https://www.youtube.com/@etudeapp"],
       },
@@ -171,6 +171,9 @@ for (const page of ["index.html", "download.html", "404.html", "llms.txt"]) {
           : "Free, open-source spaced-repetition flashcard and local-first note-taking app with programmable card types, FSRS-6 scheduling, exam deadlines, Markdown notebooks, and built-in AI agents.",
         featureList: pt
           ? [
+              "Onboarding adaptável com 5 presets de workspace (incluindo Flashcards Simples), 18 idiomas de interface e ocultação de abas com botão direito",
+              "Customização profunda de interface: 7 temas nativos, editor CSS ao vivo, plugins declarativos de layout/tela (Interface Studio) com Modo Seguro e atalhos personalizáveis",
+              "Calendário local-first em SQLite com recorrência RRULE, importação/exportação ICS e integração com prazos de provas",
               "Repetição espaçada FSRS-6 com prazos de prova",
               "Mais de 28 tipos de card interativos e programáveis (HTML/CSS/JS)",
               "Notebook local com blocos estilo Notion, Markdown, matemática KaTeX, código, Excalidraw, Kanban e PDFs",
@@ -181,6 +184,9 @@ for (const page of ["index.html", "download.html", "404.html", "llms.txt"]) {
               "Sync opcional criptografado de ponta a ponta ou auto-hospedagem gratuita",
             ]
           : [
+              "Adaptive onboarding with 5 workspace presets (including Simple Flashcards), 18 UI languages, and right-click sidebar simplification",
+              "Deep UI customization: 7 built-in themes, live CSS editor, declarative UI plugins (Interface Studio) with one-key Safe Mode, and customizable keyboard shortcuts",
+              "Local-first SQLite Calendar with RRULE recurrence, ICS import/export, and exam-deadline integration",
               "FSRS-6 spaced repetition with exam-date deadline scheduling",
               "28+ interactive programmable HTML/CSS/JS card types",
               "Local-first Notebook with Notion-style block pages, plain Markdown folders, KaTeX math, code, Excalidraw canvases, Kanban boards, and PDFs",
@@ -344,7 +350,7 @@ for (const page of ["index.html", "download.html", "404.html", "llms.txt"]) {
     });
     if (siteP) {
       next = next
-        .replace(/\b(href|src|poster)="(assets\/|runtime\/|frames\/|vendor\/|live\/|data\.js|favicon\.svg|app\/|llms\.txt|llms-full\.txt|docs\/)/g, `$1="${siteP}$2`)
+        .replace(/\b(href|src|poster)="(assets\/|runtime\/|frames\/|vendor\/|live\/|data\.js|favicon\.svg|favicon\.ico|favicon-48x48\.png|favicon-192x192\.png|apple-touch-icon\.png|icon-512\.png|app\/|llms\.txt|llms-full\.txt|docs\/)/g, `$1="${siteP}$2`)
         .replace(/\bhref="(terms|privacy|refunds|creators)(#[^"]*)?"/g, `href="${siteP}$1$2"`);
     }
     if (locP) {
@@ -834,7 +840,7 @@ if (fastCache && existsSync(join(fastCache, "live")) && existsSync(join(fastCach
   for (const rel of [
     "data.js", "assets/site.css", "assets/orbit.css", "assets/modularity.css", "assets/mobile.css", "assets/pages.css", "assets/docs.css", "assets/site.js", "assets/orbit.js", "assets/modularity.js", "assets/minigames.js",
     "assets/games/game-arcade.js", "assets/games/game-mst.js", "assets/games/game-boss.js",
-    "assets/page.js", "assets/docs.js", "assets/download.js", "assets/demo-driver.js", "assets/og.png", "favicon.svg",
+    "assets/page.js", "assets/docs.js", "assets/download.js", "assets/demo-driver.js", "assets/og.png", "favicon.svg", "favicon.ico", "favicon-48x48.png", "favicon-192x192.png", "apple-touch-icon.png", "icon-512.png",
     "assets/video/yt-tour-poster.webp", "assets/video/etude-tour.mp4", "assets/video/etude-tour.webm",
   ]) {
     if (existsSync(join(out, rel))) versions.set(rel, hashOf(rel));

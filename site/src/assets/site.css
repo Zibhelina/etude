@@ -2359,6 +2359,100 @@ html.theme-fading .homework {
   text-decoration-color: var(--brand);
 }
 
+/* ------------------------------------------- ACT 4C: APPROACHABLE & YOURS TO SHAPE */
+.own-grid {
+  display: grid;
+  gap: 1.1rem;
+  margin-top: clamp(1.8rem, 3.2vw, 2.4rem);
+}
+@media (min-width: 780px) {
+  .own-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.25rem;
+  }
+}
+.own-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: clamp(1.35rem, 2.4vw, 1.75rem);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  transition: border-color 0.18s var(--ease), background-color 0.18s var(--ease);
+}
+.own-card:hover {
+  border-color: var(--border-strong);
+}
+.own-card .own-eyebrow {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 560;
+  letter-spacing: 0.02em;
+  color: var(--brand);
+}
+.own-card h3 {
+  font-size: 1.12rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.28;
+}
+.own-card p {
+  margin: 0;
+  font-size: 0.94rem;
+  line-height: 1.62;
+  color: var(--secondary-ink);
+  text-wrap: pretty;
+}
+.own-card a {
+  color: var(--foreground);
+  text-decoration: underline;
+  text-decoration-color: var(--brand-border);
+  text-underline-offset: 3px;
+}
+.own-card a:hover {
+  color: var(--brand);
+  text-decoration-color: var(--brand);
+}
+.own-card code {
+  font-size: 0.84em;
+  padding: 0.08em 0.36em;
+  border-radius: 4px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--foreground);
+}
+.own-principle {
+  margin-top: 1.25rem;
+  padding: 1.15rem clamp(1.25rem, 2.4vw, 1.65rem);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 2rem;
+}
+.own-principle p {
+  margin: 0;
+  flex: 1 1 30rem;
+  font-size: 0.93rem;
+  line-height: 1.6;
+  color: var(--secondary-ink);
+}
+.own-principle strong {
+  color: var(--foreground);
+  font-weight: 600;
+}
+.own-principle-meta {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+
 /* -------------------------------------------------- SCROLL CHOREOGRAPHY & READING HAIRLINE */
 .scroll-progress {
   position: fixed;

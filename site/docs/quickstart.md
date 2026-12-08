@@ -37,7 +37,9 @@ To install the `etude` command globally on your `PATH`, either use **Settings �
 > ```
 > It opens in **Watch mode**, letting you step through graded examples before turning on scheduling.
 
-## 2. Create your first deck and add cards
+## 2. Choose your workspace & create your first deck
+
+On first launch, Etude lets you pick a **workspace preset** (*Simple Flashcards*, *Note-Taking*, *Calendar*, *AI Agents*, or *Full Study*) and a **comfort level** (*Simple*, *Standard*, or *Tinker*) — every step is skippable, and you can hide or restore any sidebar screen later by right-clicking it (non-destructive). You can also switch between **18 interface languages**, **7 built-in themes**, custom CSS, or declarative UI plugins (**Interface Studio**, with `Ctrl+Shift+Alt+0` Safe Mode) in **Settings → Appearance**.
 
 In the app, open **Library**, click **New deck** (use `::` for subdecks, such as `Spanish::Basics` or `Networks::Delay`), then click **Add** to create a card. Pick any of the 12 built-in [card types](card-types) — for example `basic` (front/back), `cloze` (fill-in-the-blank), `numeric` (auto-graded numbers with units), `math` (algebraic equivalence), or `code`.
 

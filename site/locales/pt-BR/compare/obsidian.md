@@ -3,7 +3,7 @@ title: Etude vs Obsidian — Notas Locais Open Source + Flashcards
 description: Compare Etude e Obsidian: ambos são local-first com arquivos Markdown no disco; veja como o Etude soma código open source (AGPL-3.0), editor visual estilo Notion, flashcards FSRS-6 nativos e agentes de IA.
 kicker: Comparar
 kicker-sub: etude vs obsidian
-last-updated: 2026-12-06
+last-updated: 2026-12-08
 ---
 
 # Etude vs Obsidian
@@ -24,6 +24,7 @@ Na prática você nem precisa migrar tudo para testar: o Etude abre pastas locai
 | Repetição espaçada | Motor **FSRS-6** nativo, datas de prova, estatísticas e 28+ cards interativos | Apenas via plugins (cards simples, sem motor de provas) |
 | Cards programáveis | Cards HTML/CSS/JS em sandbox com correção por script e IA | Não nativo |
 | IA e agentes | Painel Ask nativo, ACP (Claude Code, Codex, Gemini CLI), MCP e 360+ comandos CLI | Via plugins de terceiros |
+| Customização da interface | 5 presets de workspace, ocultar abas com botão direito, 7 temas + CSS ao vivo + plugins declarativos (**Interface Studio** + Modo Seguro), 18 idiomas | Snippets CSS, temas e plugins da comunidade |
 | Plugins da comunidade | Sistema de plugins inicial + Market de decks, cards, cursos e temas | Catálogo maduro com 2.000+ plugins |
 | Visualização em grafo | Não tem | Grafo interativo clássico de backlinks |
 | Sync criptografado | Sync E2E opcional: US$ 5 (2 GB) · US$ 10 (20 GB) · US$ 20 (100 GB) + IA, ou auto-hospedado grátis | Obsidian Sync: US$ 4–5 (1 GB) · US$ 8–10 (10 GB), servidor fechado |
@@ -32,7 +33,7 @@ Na prática você nem precisa migrar tudo para testar: o Etude abre pastas locai
 
 ## Onde o Etude se destaca
 
-- **Realmente open source.** O Obsidian é local-first, mas tanto o app quanto o servidor de Sync têm código fechado. No Etude, tanto o aplicativo quanto o servidor de Sync são open source (AGPL-3.0).
+- **Realmente open source e feito para ampliar seu controle.** O Obsidian é local-first, mas tanto o app quanto o servidor de Sync têm código fechado. No Etude, tanto o aplicativo quanto o servidor de Sync são open source (AGPL-3.0), e cada camada — presets de workspace, barra lateral, temas, plugins declarativos de layout (Interface Studio + Modo Seguro `Ctrl+Shift+Alt+0`), tipos de card e agendadores — evolui para ampliar a flexibilidade do usuário em vez de prendê-lo.
 - **Estudo completo sem caçar plugin.** Transformar o Obsidian em um substituto do Anki costuma exigir costurar vários plugins (ou sincronizar para fora). O Etude já traz FSRS-6, curva de esquecimento, previsão de prova, importação `.apkg` e 28+ cards interativos prontos de fábrica.
 - **Visual limpo estilo Notion em cima de arquivos locais.** Colunas, callouts, toggles, tabelas, matemática KaTeX, pseudocódigo numerado, Kanban e Excalidraw funcionam bem sem editar snippets de CSS.
 - **Feito para agentes de IA desde a base.** Toda ação da interface existe na CLI (JSON) e no servidor MCP (`etude mcp`), permitindo que agentes leiam notas, criem baralhos validados e façam revisões no chat com segurança.

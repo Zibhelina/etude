@@ -3,7 +3,7 @@ title: Etude vs Notion — Alternativa Grátis, Open Source e Local
 description: Compare Etude e Notion para estudos e anotações pessoais: interface limpa estilo Notion, mas com arquivos locais, privados, offline, open source e flashcards FSRS-6 embutidos.
 kicker: Comparar
 kicker-sub: etude vs notion
-last-updated: 2026-12-06
+last-updated: 2026-12-08
 ---
 
 # Etude vs Notion
@@ -17,6 +17,7 @@ O Notion acertou em cheio na clareza visual, por isso tantos estudantes organiza
 | Recurso | Etude | Notion |
 |---|---|---|
 | Visual e editor | Editor em blocos limpo e minimalista estilo Notion | Editor visual em blocos bem polido |
+| Customização e atualizações | 5 presets de workspace, oculta qualquer aba, 7 temas + CSS ao vivo + plugins Interface Studio (Modo Seguro), AGPL-3.0 | Interface fixa na nuvem; não dá para recusar mudanças de design ou preço |
 | Armazenamento e privacidade | SQLite local + pastas Markdown no seu disco | Nuvem SaaS (nos servidores do Notion) |
 | Modo offline | 100% offline por padrão, PC e web, sem configurar | Cache no PC/celular (manual no grátis; sem offline na web) |
 | Criptografia ponta a ponta | Sim, com senha no Etude Sync opcional (AES-256-GCM) | Não (servidor consegue ler o conteúdo) |
@@ -36,7 +37,7 @@ O Notion acertou em cheio na clareza visual, por isso tantos estudantes organiza
 - **Rápido e offline de verdade.** Abre instantaneamente sem esperar internet, sem marcar página por página para ficar offline e sem limite de 5 MB para subir PDFs de aula.
 - **Notas que viram memória.** Em vez de escrever resumos bonitos e esquecer em duas semanas, suas páginas ficam ao lado de um motor FSRS-6 completo — e o agente embutido gera flashcards direto das suas notas.
 - **Sem assinatura de US$ 20/mês só para ter IA.** Plugue sua conta ChatGPT Plus/Pro, chaves de API ou um modelo local privado no Ollama sem taxa extra.
-- **Open source e auto-hospedável.** Mesmo que o Etude sumisse amanhã, seus arquivos continuam no seu disco e o código AGPL-3.0 continua rodando.
+- **Seu espaço, sua direção — sem ficar refém de mudanças forçadas.** Seus arquivos ficam no seu disco (imunes a falhas ou encerramento de serviço) e, diferente de apps proprietários na nuvem em que você só pode aceitar cada mudança na interface, o Etude oferece preset *Anotações*, ocultação de abas, edição de temas/CSS, layouts no Interface Studio (com Modo Seguro `Ctrl+Shift+Alt+0`) e código AGPL-3.0 que amplia o controle do usuário a cada atualização.
 
 ## Onde o Notion ainda ganha
 

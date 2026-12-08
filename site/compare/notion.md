@@ -3,7 +3,7 @@ title: Etude vs Notion — Free, Open-Source, Local-First Alternative
 description: Compare Etude and Notion for students and personal note-taking. Get a clean Notion-style block interface where your files stay local, private, offline, and paired with real FSRS-6 flashcards.
 kicker: Compare
 kicker-sub: etude vs notion
-last-updated: 2026-12-06
+last-updated: 2026-12-08
 ---
 
 # Etude vs Notion
@@ -17,6 +17,7 @@ Notion nails aesthetics and approachability, which is why so many students build
 | Feature | Etude | Notion |
 |---|---|---|
 | Interface feel | Clean, minimal Notion-style block editor | Polished visual block editor |
+| UI customization & updates | 5 workspace presets, hide any sidebar tab, 7 themes + live CSS + Interface Studio UI plugins (Safe Mode), AGPL-3.0 | Fixed cloud UI; forced redesigns or pricing changes cannot be opted out of |
 | Storage & privacy | Local-first SQLite + plain Markdown folders on your disk | Cloud-first SaaS (stored on Notion servers) |
 | Offline mode | 100% offline by default, zero setup, desktop & web | Desktop/mobile caching (manual per-page on Free; auto on paid; no web offline) |
 | End-to-end encryption | Yes, with optional Etude Sync password (AES-256-GCM) | No (server-readable cloud storage) |
@@ -36,7 +37,7 @@ Notion nails aesthetics and approachability, which is why so many students build
 - **Fast and offline on every plane and subway.** No waiting for cloud pages to load, no manually toggling "Available offline" before leaving Wi-Fi, and no 5 MB upload cap on lecture PDFs.
 - **Notes actually turn into memory.** Instead of writing pretty notes you forget two weeks later, Etude sits right beside a full FSRS-6 flashcard engine. Embed live cards or interactive widgets straight inside your workflow, or ask the built-in AI agent to turn a page into a practice deck in seconds.
 - **No $20/mo AI wall.** Use your own ChatGPT Plus/Pro plan, API keys, or a completely private local LLM via Ollama for free — or grab starter credits / affordable prepaid packs.
-- **Open source & self-hostable.** If Etude disappeared tomorrow, your files would still sit right on your disk and the AGPL-3.0 code would still run.
+- **Your space, your direction — never locked into forced changes.** Your files live locally on disk (immune to service disruptions), and unlike proprietary cloud apps where you have to accept every redesign or removed workflow, Etude lets you pick a *Note-Taking* workspace preset, hide unused tabs, edit themes/CSS, build layouts in Interface Studio (with `Ctrl+Shift+Alt+0` Safe Mode), and rely on AGPL-3.0 code that expands user control rather than narrowing it.
 
 ## Where Notion still wins
 

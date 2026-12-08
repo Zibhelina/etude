@@ -10,7 +10,11 @@
 <meta property="og:description" content="Free, open-source flashcards and local-first notes app. Programmable cards, FSRS-6, Markdown notebooks, and AI agents — an Anki, Notion &amp; Obsidian alternative.">
 <meta property="og:image" content="https://etude.study/assets/og.png">
 <meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.ico" sizes="48x48">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="icon" type="image/png" sizes="48x48" href="favicon-48x48.png">
+<link rel="icon" type="image/png" sizes="192x192" href="favicon-192x192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <link rel="preload" href="assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/art/hero-canvas.webp" as="image" type="image/webp" fetchpriority="high">
 <link rel="preload" href="assets/video/yt-tour-poster.webp" as="image" type="image/webp" fetchpriority="high">
@@ -330,6 +334,50 @@
   <!-- ================================== ACT 4B: OPEN ARCHITECTURE & MODULARITY -->
   <section class="section" id="architecture" data-architecture></section>
 
+  <!-- ==================================== ACT 4C: APPROACHABLE & YOURS TO SHAPE -->
+  <section class="section" id="customizable">
+    <div class="wrap">
+      <div class="sec-head-left">
+        <div>
+          <h2 class="sec-h2">Simple on day one.<br>Yours to reshape forever.</h2>
+          <p class="sec-lead">Start studying in seconds with zero setup, then adapt the workspace, visual styling, and engines as your needs grow — without ever losing your files or your workflow to an update.</p>
+        </div>
+        <a class="textlink" href="docs/quickstart">Read Quick Start <span aria-hidden="true">→</span></a>
+      </div>
+
+      <div class="own-grid">
+        <article class="own-card">
+          <p class="own-eyebrow">01 · Zero-friction onboarding</p>
+          <h3>Starts as simple as you want</h3>
+          <p>Open the full offline app at <a href="app/">etude.study/app</a> with no account and no install, or launch desktop onboarding with <strong>5 workspace presets</strong> (<em>Simple Flashcards</em>, <em>Note-Taking</em>, <em>Calendar</em>, <em>AI Agents</em>, or <em>Full Study</em>) and <strong>3 comfort levels</strong> (<em>Simple</em>, <em>Standard</em>, <em>Tinker</em>). Every step is skippable, and the UI ships in <strong>18 languages</strong>.</p>
+        </article>
+
+        <article class="own-card">
+          <p class="own-eyebrow">02 · Interface &amp; layout control</p>
+          <h3>Make it your personal space</h3>
+          <p>Right-click any sidebar item to hide screens you don't use (non-destructive). Pick from <strong>7 built-in themes</strong>, edit CSS variables live, remap keyboard shortcuts, or restyle layouts and screens with <strong>Interface Studio</strong> UI plugins — protected by one-key <strong>Safe Mode</strong> (<code>Ctrl+Shift+Alt+0</code>) and <code>prefers-reduced-motion</code> support.</p>
+        </article>
+
+        <article class="own-card">
+          <p class="own-eyebrow">03 · Optional AI without the setup wall</p>
+          <h3>AI removes busywork, never required</h3>
+          <p>AI stays off by default. Turn it on when you want to draft decks from a PDF or grade open proofs: free accounts include <strong>1,000 welcome credits</strong> (+ 100/mo), or connect your existing ChatGPT Plus/Pro account, your own API key, or local Ollama with zero Etude markup.</p>
+        </article>
+
+        <article class="own-card">
+          <p class="own-eyebrow">04 · Local ownership &amp; user direction</p>
+          <h3>Never trapped by a service or an update</h3>
+          <p>Your decks and notes live on your own machine as SQLite and plain Markdown / <code>.etude</code> files, immune to cloud shutdowns. Unlike traditional software where a forced redesign leaves you stuck accepting it, every Etude layer — sidebar, themes, layouts, card types, and schedulers (<code>schedule.js</code>) — stays user-swappable under <strong>AGPL-3.0</strong>.</p>
+        </article>
+      </div>
+
+      <div class="own-principle">
+        <p><strong>Design principle:</strong> Etude ships updates to widen flexibility, access, and user customization — never to narrow them or lock you in.</p>
+        <span class="own-principle-meta">32 public releases in 6 weeks (v2.0.0 → v3.8.0)</span>
+      </div>
+    </div>
+  </section>
+
   <!-- ============================ ACT 5: PAINTERLY DISCIPLINES + ETUDE MARKET -->
   <section class="section" id="market">
     <div class="wrap">
@@ -496,6 +544,14 @@
               <td>Plain Markdown &amp; canvas</td>
             </tr>
             <tr>
+              <td>Onboarding &amp; UI</td>
+              <td class="cmp-etude">5 workspace presets, hide any tab, 7 themes + Interface Studio UI plugins, Safe Mode, 18 languages</td>
+              <td>Steep setup; styling &amp; UI tweaks rely on third-party add-ons</td>
+              <td>Fixed outliner UI</td>
+              <td>Fixed cloud UI (updates can't be reverted)</td>
+              <td>CSS snippets &amp; community themes</td>
+            </tr>
+            <tr>
               <td>Files &amp; privacy</td>
               <td class="cmp-etude">Local SQLite + plain disk folders; optional E2E Sync</td>
               <td>Local SQLite + free AnkiWeb sync (not E2E)</td>
@@ -630,6 +686,14 @@
         <p class="sec-lead">Straight answers about pricing, privacy, Anki imports, and note-taking.</p>
       </div>
       <div class="faq">
+        <details>
+          <summary>Is Etude easy to start if I just want simple flashcards?</summary>
+          <p>Yes. You can open <a href="app/">etude.study/app</a> straight in your browser with no account or install, or pick the <strong>Simple Flashcards</strong> preset and <strong>Simple</strong> comfort level during first-run setup (every step is skippable). Right-click any sidebar item to hide screens you don't need, and switch across 18 interface languages anytime — the advanced tools stay out of your way until you want them.</p>
+        </details>
+        <details>
+          <summary>How customizable is Etude — and what if I dislike a future update?</summary>
+          <p>Etude is built around local ownership and swappable layers: your data stays in local SQLite and plain Markdown / <code>.etude</code> files immune to service disruptions, while your sidebar, 7 built-in themes, live CSS, shortcuts, declarative UI plugins (Interface Studio with <code>Ctrl+Shift+Alt+0</code> Safe Mode), card types, and schedulers (<code>schedule.js</code>) are all under your control. Its core update principle is widening flexibility rather than forcing one rigid workflow — and because it's AGPL-3.0 open source, you are never locked in.</p>
+        </details>
         <details>
           <summary>Is Etude really free and open source?</summary>
           <p>Yes. The full desktop app (macOS, Windows, Linux) and offline web app are free and released under the AGPL-3.0 license, with unlimited decks, cards, notes, PDFs, canvases, and image occlusion. Paid plans only cover optional end-to-end encrypted Sync and hosted AI credits, and self-hosting Sync is free.</p>

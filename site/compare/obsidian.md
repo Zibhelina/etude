@@ -3,7 +3,7 @@ title: Etude vs Obsidian — Open-Source Local Notes + Flashcards
 description: Compare Etude and Obsidian. Both put local-first privacy and plain Markdown files first; see how Etude adds AGPL-3.0 open-source licensing, a Notion-style block editor, native FSRS-6 flashcards, and built-in AI agents.
 kicker: Compare
 kicker-sub: etude vs obsidian
-last-updated: 2026-12-06
+last-updated: 2026-12-08
 ---
 
 # Etude vs Obsidian
@@ -24,6 +24,7 @@ In fact, you don't even have to choose exclusively: Etude opens existing local f
 | Spaced repetition | Native **FSRS-6** engine, exam deadlines, stats & 28+ interactive card types | Via community plugins (basic Markdown cards, no exam engine) |
 | Programmable cards | First-class HTML/CSS/JS sandboxed cards with script & AI grading | Not native |
 | AI & external agents | Built-in Ask panel, ACP (Claude Code, Codex, Gemini CLI), MCP server & 360+ CLI commands | Via third-party community plugins |
+| UI customization | 5 workspace presets, right-click sidebar hiding, 7 themes + live CSS + declarative UI plugins (**Interface Studio** + Safe Mode), 18 UI languages | CSS snippets, community themes & community plugins |
 | Community plugins | Early plugin system + Market for decks, card types, courses & themes | Mature catalog of 2,000+ community plugins |
 | Graph view | No | Signature interactive backlink graph |
 | Encrypted sync | Optional E2E Sync: $5/mo (2 GB) · $10/mo (20 GB) · $20/mo (100 GB) + AI credits, or free self-host | Obsidian Sync: $4–5/mo (1 GB) · $8–10/mo (10 GB), proprietary server |
@@ -32,7 +33,7 @@ In fact, you don't even have to choose exclusively: Etude opens existing local f
 
 ## Where Etude stands out
 
-- **Actually open source.** Obsidian is beloved and local-first, yet its application source code and Sync server remain closed-source. Both Etude and Etude's Sync server are open source under AGPL-3.0.
+- **Actually open source, built to widen user control.** Obsidian is beloved and local-first, yet its application source code and Sync server remain closed-source. Both Etude and Etude's Sync server are open source under AGPL-3.0, and every layer — workspace presets, sidebar tabs, themes, declarative UI layouts (Interface Studio + `Ctrl+Shift+Alt+0` Safe Mode), card types, and schedulers — is designed so updates expand flexibility rather than locking users in.
 - **No plugin assembly required for studying.** Trying to turn Obsidian into a real Anki replacement usually means gluing together three fragile plugins (or syncing back out to Anki). Etude ships native FSRS-6, forgetting curves, exam forecasts, Anki `.apkg` import, and 28+ interactive card types out of the box.
 - **Notion-like clarity on top of local files.** Columns, callouts, toggles, clean tables, inline KaTeX math, numbered pseudocode blocks, Kanban boards, and Excalidraw canvases work nicely right away without tweaking CSS snippets.
 - **Built for AI agents from the ground up.** Every UI action mirrors a JSON CLI command and MCP tool (`etude mcp`), so agents can read your notes, edit blocks surgically, generate validated flashcard decks, and quiz you inside chat without brittle workarounds.

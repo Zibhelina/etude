@@ -3,7 +3,7 @@ title: Etude vs Anki — Open-Source Flashcard Alternative
 description: Compare Etude and Anki side by side. Both are open source (AGPL-3.0) with FSRS spaced repetition; see how Etude adds a clean UI, programmable interactive cards, AI grading, local notes, and built-in agents — plus lossless .apkg import.
 kicker: Compare
 kicker-sub: etude vs anki
-last-updated: 2026-12-06
+last-updated: 2026-12-08
 ---
 
 # Etude vs Anki
@@ -22,7 +22,8 @@ Anki proved that spaced repetition works better than rereading notes. Etude keep
 | Grading | Self-rate, deterministic scripts (math equivalence, code tests, maps, chess, chords), AI, or hybrid | Self-rating (`Again / Hard / Good / Easy`) |
 | Open-answer & proof grading | Optional AI verdict + short feedback explaining what you missed (handwriting/kanji too) | Not built in (via add-ons) |
 | Built-in note-taking | Full local-first Notebook (block pages, Markdown folders, math, code, canvas, Kanban, PDFs) | None |
-| User interface | Modern, minimal light/dark UI designed for speed and focus | Classic utilitarian Qt desktop interface |
+| Onboarding & learning curve | Guided first-run with 5 workspace presets (*Simple Flashcards* to *Full Study*), 3 comfort levels, skippable steps, instant zero-account web trial, 18 UI languages | Steep initial setup; beginners often need tutorials and add-ons for modern ergonomics |
+| User interface & customization | Clean light/dark UI, 7 built-in themes, right-click sidebar hiding, live CSS, declarative UI plugins (**Interface Studio** + `Ctrl+Shift+Alt+0` Safe Mode), remappable shortcuts | Classic utilitarian Qt desktop interface; styling requires third-party add-ons |
 | Agent & automation API | 360+ CLI commands (JSON), MCP server (`etude mcp`), ACP & in-app Ask assistant | Python add-ons / AnkiConnect plugin |
 | Sharing decks | Etude Market (one-click), single-file JSON packs, shared links & folders | AnkiWeb shared decks (huge catalog) & `.apkg` files |
 | Anki deck import | Native `.apkg` and `.colpkg` import (notetypes, decks, tags, media & review history) | Native format |
@@ -35,7 +36,8 @@ Anki proved that spaced repetition works better than rereading notes. Etude keep
 
 - **Practice skills, not just memorization.** Classic front/back cards work well for vocabulary, poorly for calculus, algorithms, chemistry, chess, or music theory. Etude's cards generate new numbers every review, check algebraic equivalence (`x(x+1)` = `x^2+x`), run hidden code tests, play live piano audio, and grade drawn kanji or written proofs with AI.
 - **Spend time practicing, not creating cards.** Drop lecture slides, a textbook chapter, or a PDF into Ask Etude (or point Claude Code / Codex at `etude mcp`) to draft validated packs, split cards you keep failing, and inspect `etude stats weak`.
-- **Clean interface from day one.** You don't need to install ten styling add-ons to get dark mode, readable typography, heatmaps, forgetting curves, exam forecasts, or image occlusion.
+- **Approachable from minute one, endlessly customizable.** Start in the browser with zero account, pick the *Simple Flashcards* preset during onboarding, hide any unused sidebar tab with a right-click, and use Etude in 18 languages — no ten-add-on setup just to get dark mode, readable typography, heatmaps, forgetting curves, exam forecasts, or image occlusion. When you want deeper control, edit CSS live or reshape layouts with Interface Studio UI plugins protected by Safe Mode (`Ctrl+Shift+Alt+0`).
+- **Your workspace grows without locking you in.** Your decks and notes stay in local SQLite and plain Markdown/`.etude` files, immune to cloud shutdowns, and every core boundary (sidebar, themes, UI plugins, card types, `schedule.js` schedulers, AI providers) is swappable under AGPL-3.0 — backed by 32 public releases shipped in 6 weeks (`v2.0.0` → `v3.8.0`).
 - **Notes and decks in one place.** Keep lecture notes, annotated diagrams, Kanban boards, and PDFs right beside the flashcards they came from — all stored locally on your machine.
 - **Switch in seconds.** Import `.apkg` and `.colpkg` exports directly in Decks or with `etude anki import`. Your tags, media, card templates, and scheduling history come with you.
 
@@ -46,6 +48,9 @@ Anki proved that spaced repetition works better than rereading notes. Etude keep
 - **Native mobile apps & add-on history.** AnkiDroid and AnkiMobile are battle-tested native phone apps, and Anki has over a decade of niche Python add-ons.
 
 ## FAQ
+
+### Is Etude easier to start and customize than Anki?
+Yes for most learners. Etude opens immediately in the browser (`etude.study/app/`) with no install or account, includes a skippable onboarding flow with 5 workspace presets (including *Simple Flashcards* for zero extra clutter) and 18 UI languages, and ships modern stats, dark/light themes, image occlusion, and FSRS-6 out of the box. For customization, right-clicking hides any sidebar screen, 7 themes + live CSS + declarative UI plugins (**Interface Studio**) reshape the interface safely with `Ctrl+Shift+Alt+0` Safe Mode, and card types and `schedule.js` schedulers remain open under AGPL-3.0.
 
 ### Will importing my Anki deck keep my review history?
 Yes. Etude reads Anki's `.apkg` and `.colpkg` exports and preserves your decks, subdecks, tags, notetypes, images, audio, and past review logs so FSRS-6 picks up where you left off.

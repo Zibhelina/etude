@@ -3,7 +3,7 @@ title: Etude vs Quizlet — Alternativa Grátis e Open Source
 description: Compare Etude e Quizlet: flashcards grátis, sem anúncios, com repetição espaçada real (FSRS-6), sessões ilimitadas, compartilhamento fácil com amigos e uso offline.
 kicker: Comparar
 kicker-sub: etude vs quizlet
-last-updated: 2026-12-06
+last-updated: 2026-12-08
 ---
 
 # Etude vs Quizlet
@@ -21,6 +21,7 @@ Muita gente procura uma alternativa ao Quizlet quando os modos Aprender e Avalia
 | Interatividade dos cards | 28+ tipos (digitar, lacunas, ligar pares, ordem, matemática, código, mapas, áudio, jogos) | Termo/definição, múltipla escolha, combinar e diagramas |
 | Matemática, código e ciências | KaTeX corrigido por equivalência, testes de código, tabela periódica e balanceamento | Texto/imagem estáticos e associação simples |
 | Anotações | Notebook local embutido (blocos, canvas, Kanban, PDFs) | Não tem |
+| Onboarding e flexibilidade | App web offline sem conta, preset *Flashcards Simples*, 18 idiomas, 7 temas + customização no Interface Studio (Modo Seguro) | Exige conta; layout fixo com anúncios no grátis e zero customização |
 | Modo offline | 100% offline no PC e no navegador, sem conta | Exige plano pago / cache limitado; exige conta |
 | Compartilhar com amigos | Etude Market, arquivo JSON (pack), links e pastas compartilhadas | Links públicos e de turma |
 | IA para criar cards | Envie slides ou PDFs no Ask Etude (1.000 créditos grátis + sua chave/ChatGPT/Ollama) | Recursos de IA travados no Quizlet Plus / Unlimited |
@@ -31,6 +32,7 @@ Muita gente procura uma alternativa ao Quizlet quando os modos Aprender e Avalia
 ## Onde o Etude se destaca
 
 - **Feito para lembrar de verdade.** O Quizlet ajuda a revisar na véspera; o FSRS-6 do Etude espaça cada card em dias, semanas e meses para você chegar na prova lembrando sem gastar horas extras.
+- **Fácil de começar como o Quizlet, mas cresce com você.** Abra [etude.study/app](app/) sem criar conta ou escolha o preset *Flashcards Simples* para manter a tela limpa — e depois personalize temas, ative Notebook/Calendário/IA quando quiser e guarde seus arquivos localmente no disco para nenhuma mudança de preço ou produto tirar seus baralhos de você.
 - **Zero anúncios e zero limite no meio do estudo.** Você nunca é barrado no meio da revisão por um aviso de assinatura.
 - **Muito além de termo e definição.** Pratique em mapas com zoom, escreva expressões matemáticas equivalentes, percorra grafos, toque acordes no piano, programe contra testes reais ou treine com mini-games.
 - **Crie rápido e compartilhe com a turma.** Deixe o Ask Etude montar o baralho a partir do PDF da aula e envie o pacote ou link direto para seus amigos.

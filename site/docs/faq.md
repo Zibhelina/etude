@@ -19,6 +19,25 @@ Yes. Etude's core desktop apps, web app, CLI, MCP server, and sync server are **
 
 Yes. Etude requires no account, no API key, and no internet connection. AI is off by default and nothing leaves your device until you explicitly turn on AI or Sync. Every self-graded and script-graded card type (`basic`, `typed`, `cloze`, `numeric`, `math`, `mcq`, `match`, `order`, `occlusion`, JavaScript `code` tests, and all 20 showcase types), FSRS-6 scheduling, the Notebook, local folders, Courses, and Agenda all work 100% offline.
 
+### Is Etude beginner-friendly if I just want simple flashcards (without coding or self-hosting)?
+
+Yes. Etude installs like a normal desktop app (macOS, Windows, Linux) or opens instantly in your browser — you never need to self-host a server, write code, edit templates, or install add-ons:
+
+- **Zero-account instant trial:** Open [etude.study/app/](../app/) straight in your browser (full offline SQLite/WASM engine, no sign-up or install).
+- **Works great for everyday memorization too:** Built-in `basic` (front/back), `cloze`, `typed`, `mcq`, and `occlusion` cards work out of the box for languages, vocabulary, medicine, anatomy, and humanities — not just STEM or coding.
+- **Adaptive first-run onboarding:** Desktop setup asks what you want to use Etude for (**5 workspace presets:** *Simple Flashcards*, *Note-Taking*, *Calendar*, *AI Agents*, or *Full Study*) and your comfort level (*Simple*, *Standard*, *Tinker*). Picking *Simple Flashcards* shows only decks, browsing, stats, and Market — and every onboarding step is skippable.
+- **Non-destructive UI simplification:** Right-click any sidebar item at any time to hide screens you do not use, or switch across **18 interface languages**.
+- **Optional AI help:** Free accounts include 1,000 welcome AI credits (+ 100/month), or connect your existing ChatGPT Plus/Pro plan, so you can turn a lecture PDF into flashcards — or generate interactive cards from plain English without touching code.
+
+### How customizable is Etude, and what happens if I dislike a future design change?
+
+Etude is built around two guarantees: **local file ownership** and **user-swappable layers**. Your collection lives locally in SQLite and plain Markdown / `.etude` files on your own disk, so a cloud outage or service change can never lock you out of your data. And unlike traditional software where a forced UI redesign or removed workflow leaves you stuck accepting it, every layer in Etude can be adapted:
+
+- **Workspace & navigation:** 5 workspace presets plus right-click sidebar hiding and customizable keyboard shortcuts.
+- **Appearance & layouts:** 7 built-in light/dark themes, a live CSS variable editor, and declarative UI plugins (**Interface Studio**) for custom styles, layouts, and screens — protected by one-key **Safe Mode** (`Ctrl+Shift+Alt+0` or `?safe-ui=1`).
+- **Core engines:** Editable HTML/CSS/JS card types, pluggable schedulers (`fsrs`, `drill`, `leitner`, or your own `schedule.js`), and any AI provider (or none).
+- **Evolution principle & license:** Etude's updates follow a strict design rule — expanding user flexibility, access, and customization rather than locking users into one rigid workflow (with 32 open-source releases shipped in 6 weeks from `v2.0.0` to `v3.8.0`, licensed AGPL-3.0).
+
 ### What platforms does Etude support?
 
 Etude ships native desktop installers for **macOS** (Apple Silicon and Intel), **Windows**, and **Linux** (`.deb`, `.rpm`, and `AppImage`), plus an offline-capable **Web App** at [etude.study/app/](../app/) that runs the full SQLite engine in WebAssembly. On **iOS and Android**, you can install `etude.study/app/` to your home screen as a PWA or connect to your desktop `etude serve --host 0.0.0.0 --token ...` over LAN or Tailscale. Note that opening local folders directly from disk is available on desktop and `etude serve` only (not in the browser/phone edition).
@@ -27,7 +46,7 @@ Etude ships native desktop installers for **macOS** (Apple Silicon and Intel), *
 
 ### How does Etude compare to Anki?
 
-Etude uses the same **FSRS-6** algorithm (via `ts-fsrs` and `fsrs-rs` optimization) and imports Anki `.apkg`/`.colpkg` decks with history, while adding programmable interactive card types (math equivalence, code tests, generators, piano, chess, maps), exam-date deadline pull-in, optional AI grading, a built-in Notebook, 356 CLI commands, and MCP. **Where Anki still wins:** Anki has a 15-year catalog of massive shared decks (like AnKing), legacy add-ons, free centralized AnkiWeb sync, and mature native iOS/Android apps. See the full [Etude vs Anki](../vs/anki) breakdown.
+Etude uses the same **FSRS-6** algorithm (via `ts-fsrs` and `fsrs-rs` optimization) and imports Anki `.apkg`/`.colpkg` decks with history, while lowering the day-one barrier with a clean interface in 18 languages, 5 workspace presets (including *Simple Flashcards*), instant zero-account browser use, right-click sidebar simplification, 7 built-in themes + Interface Studio UI plugins (with Safe Mode), programmable interactive card types (math equivalence, code tests, generators, piano, chess, maps), exam-date deadline pull-in, optional AI grading, a built-in Notebook and local Calendar, 356+ CLI commands, and MCP. **Where Anki still wins:** Anki has a 15-year catalog of massive shared decks (like AnKing), legacy add-ons, free centralized AnkiWeb sync, and mature native iOS/Android apps. See the full [Etude vs Anki](../vs/anki) breakdown.
 
 ### How does Etude compare to RemNote?
 

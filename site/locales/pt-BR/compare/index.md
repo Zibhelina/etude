@@ -3,7 +3,7 @@ title: Comparar Etude com Anki, RemNote, Quizlet, Notion e Obsidian
 description: Comparativo honesto entre Etude, Anki, RemNote, Quizlet, Notion e Obsidian: flashcards com FSRS-6, cards programáveis, notas locais em Markdown, agentes de IA, privacidade e preços.
 kicker: Comparar
 kicker-sub: flashcards, notas e estudo local-first
-last-updated: 2026-12-06
+last-updated: 2026-12-08
 ---
 
 # Como o Etude se compara a Anki, RemNote, Quizlet, Notion e Obsidian
@@ -21,6 +21,7 @@ Quase todo estudante acaba dividido entre dois ou três aplicativos: um para ano
 | Correção automática | Scripts, equivalência matemática, testes de código e IA | Autoavaliação (1–4) | Autoavaliação (IA no plano topo) | Comparação simples / sessão | Não tem | Autoavaliação via plugins |
 | Repetição espaçada | FSRS-6 padrão, datas de prova e algoritmos plugáveis | FSRS (opcional) e SM-2 | FSRS e SM-2 (modo prova no Pro) | Modo Aprender adaptativo (não é SRS longo) | Não tem nativo | Via plugins da comunidade |
 | Anotações | Blocos limpos, matemática, código, canvas, Kanban e PDFs | Não tem (só cards) | Outliner + anotações em PDF | Não tem | Blocos ricos e bancos relacionais | Markdown puro e canvas |
+| Onboarding e customização | 5 presets de workspace (*Flashcards Simples* a *Estudo Completo*), oculta qualquer aba, 7 temas + CSS ao vivo + plugins Interface Studio (Modo Seguro), 18 idiomas | Curva inicial íngreme; ajustes de UI dependem de add-ons | Interface fixa em outliner | Início rápido, anúncios no grátis, zero customização | Interface fixa na nuvem (sem reverter mudanças) | Snippets CSS e temas da comunidade |
 | Arquivos e privacidade | SQLite local + pastas no disco; sem conta obrigatória | SQLite local; AnkiWeb não é E2E | Nuvem com cache offline | Só nuvem, exige conta | Nuvem com cache de páginas | Pastas Markdown locais; sem conta |
 | Criptografia do sync | Sync E2E opcional (AES-256-GCM) ou auto-hospedado | AnkiWeb grátis (legível no servidor) | Sync em nuvem (sem E2E) | Sync em nuvem | Sync em nuvem | Obsidian Sync E2E opcional |
 | IA e automação | Agente Ask embutido, MCP, ACP, 360+ comandos CLI, sua chave | Add-ons de terceiros | IA inclusa nos planos pagos | IA nos planos Plus | Notion AI no Business (US$ 20+/mês) | Plugins de terceiros |
@@ -39,7 +40,7 @@ Quase todo estudante acaba dividido entre dois ou três aplicativos: um para ano
 
 ## Qual app escolher?
 
-- **Escolha o Etude** se você estuda matérias que exigem *fazer* (matemática, computação, física, música, xadrez, geografia, idiomas), quer notas limpas e locais ao lado dos flashcards e quer agentes de IA para gerar e organizar cards enquanto você foca na prática.
+- **Escolha o Etude** tanto se você quer um app limpo e fácil de começar para memorização do dia a dia (idiomas, anatomia, provas, frente e verso, lacunas e oclusão de imagem — sem programar nem hospedar servidor) quanto para matérias que exigem *fazer* (matemática, computação, física, música, xadrez, geografia), com notas locais, customização profunda e IA opcional no mesmo app.
 - **Escolha o Anki** se você depende de baralhos legados gigantes (como o AnKing de medicina), add-ons antigos, sync grátis no AnkiWeb ou apps móveis nativos maduros.
 - **Escolha o RemNote** se você prefere escrever em tópicos aninhados onde cada linha vira um flashcard automaticamente.
 - **Escolha o Quizlet** se você só quer revisar rápido listas de vocabulário escolar já prontas.
@@ -49,7 +50,10 @@ Quase todo estudante acaba dividido entre dois ou três aplicativos: um para ano
 ## Perguntas frequentes
 
 ### Qual é o melhor app de flashcards grátis?
-Depende do seu objetivo. O **Anki** é a escolha mais segura se você precisa de 15 anos de baralhos estáticos prontos e sync gratuito no AnkiWeb. O **Etude** foi feito para quem quer interface limpa e intuitiva, cards interativos programáveis (matemática, código, mapas, música, diagramas), correção opcional por IA, notas locais integradas e licença open source sem travas pagas — além de importar seus baralhos `.apkg` do Anki direto.
+Depende do seu objetivo. O **Anki** é a escolha mais segura se você precisa de 15 anos de baralhos estáticos prontos e sync gratuito no AnkiWeb. O **Etude** foi feito para quem quer uma interface moderna acessível desde o primeiro minuto (teste offline no navegador sem conta, 5 presets de workspace incluindo *Flashcards Simples*, 18 idiomas), customização profunda de interface e motor (7 temas, plugins declarativos Interface Studio com Modo Seguro, cards e agendadores próprios), correção opcional por IA, notas e calendário locais e licença open source sem travas pagas — além de importar seus baralhos `.apkg` do Anki direto.
+
+### O Etude é fácil para iniciantes — e quanto controle eu tenho sobre o app?
+Sim. O onboarding se adapta ao seu objetivo com 5 presets de workspace e 3 níveis de conforto (cada passo pulável), clicar com o botão direito oculta qualquer aba da barra lateral e o app web roda offline sem conta. Ao mesmo tempo, todas as camadas — SQLite local e arquivos Markdown reais, temas, CSS, plugins de interface, atalhos, tipos de card e agendadores `schedule.js` — ficam sob seu controle. Ao contrário de softwares proprietários em que mudanças forçadas engessam o fluxo, o Etude evolui ampliando a flexibilidade e a customização do usuário (32 releases públicos em 6 semanas, da `v2.0.0` à `v3.8.0`).
 
 ### O Etude substitui tanto o app de flashcards quanto o de anotações?
 Sim, para estudos e organização pessoal. Ele une repetição espaçada FSRS-6 a um Notebook local-first com páginas em blocos, matemática KaTeX, código executável, quadros Excalidraw, Kanban, PDFs e pastas em Markdown direto no disco.

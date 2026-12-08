@@ -673,7 +673,7 @@ function buildPageSchemas(
         "@type": "Organization",
         name: "Etude",
         url: SITE_ORIGIN,
-        logo: { "@type": "ImageObject", url: `${SITE_ORIGIN}/favicon.svg` },
+        logo: { "@type": "ImageObject", url: `${SITE_ORIGIN}/icon-512.png` },
       },
       isPartOf: { "@type": "WebSite", name: "Etude Documentation", url: docsHome },
     },
@@ -824,7 +824,7 @@ function renderDocHtml(
 
   const footerRewritten = footerHtml
     .replace(/\b(href|src)="\.\/(#[^"]*)?"/g, (_, attrName, hash) => `${attrName}="${siteRoot}${hash ?? ""}"`)
-    .replace(/\b(href|src)="(favicon\.svg|app\/|download\.html|sync|support|compare|vs\/[a-z0-9-]+|terms|privacy|refunds|creators|llms\.txt|llms-full\.txt|docs\/[^"]*)"/g, `$1="${siteRoot}$2"`);
+    .replace(/\b(href|src)="(favicon\.svg|favicon\.ico|favicon-48x48\.png|favicon-192x192\.png|apple-touch-icon\.png|icon-512\.png|app\/|download\.html|sync|support|compare|vs\/[a-z0-9-]+|terms|privacy|refunds|creators|llms\.txt|llms-full\.txt|docs\/[^"]*)"/g, `$1="${siteRoot}$2"`);
 
   const titleTag = p.slug === "index" ? "Etude Documentation — Guides, Card Types, CLI & MCP" : `${p.title} · Etude Docs`;
   const ldTags = schemas.map((obj) => `<script type="application/ld+json">${safeJsonLd(obj)}</script>`).join("\n");
@@ -848,7 +848,11 @@ function renderDocHtml(
 <link rel="canonical" href="${canonicalUrl}">
 <link rel="alternate" type="text/markdown" title="${escAttr(p.title)} (Markdown)" href="${mdAbsUrl}">
 <link rel="describedby" type="text/plain" title="Etude LLM Documentation Index" href="${SITE_ORIGIN}/llms.txt">
+<link rel="icon" href="${siteRoot}favicon.ico" sizes="48x48">
 <link rel="icon" type="image/svg+xml" href="${siteRoot}favicon.svg">
+<link rel="icon" type="image/png" sizes="48x48" href="${siteRoot}favicon-48x48.png">
+<link rel="icon" type="image/png" sizes="192x192" href="${siteRoot}favicon-192x192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="${siteRoot}apple-touch-icon.png">
 <link rel="preload" href="${siteRoot}assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="${siteRoot}assets/fonts/jetbrains-mono.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${siteRoot}assets/site.css">

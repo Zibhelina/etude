@@ -3,7 +3,7 @@ title: Etude vs Quizlet — Free, Open-Source Flashcard Alternative
 description: Compare Etude and Quizlet. Get a free, ad-free, open-source flashcard app with real FSRS-6 spaced repetition, unlimited active study modes, easy deck sharing with friends, and offline access.
 kicker: Compare
 kicker-sub: etude vs quizlet
-last-updated: 2026-12-06
+last-updated: 2026-12-08
 ---
 
 # Etude vs Quizlet
@@ -21,6 +21,7 @@ Many students leave Quizlet once adaptive Learn and Test modes hit paywalls or w
 | Card interactivity | 28+ interactive types (typed, cloze, match, order, math, code, maps, audio, mini-games) | Term/definition pairs, multiple choice, matching & diagrams |
 | Math, code & science | Live KaTeX math graded by equivalence, runnable code tests, periodic table, equation balancing | Static text/images and simple matching |
 | Note-taking | Built-in local Notebook (block pages, canvases, Kanban, PDFs) | None |
+| Onboarding & UI flexibility | Instant zero-account web app, *Simple Flashcards* preset, 18 UI languages, 7 themes + Interface Studio UI customization (Safe Mode) | Account required; fixed layout with ads on free tier, zero customization |
 | Offline mode | 100% offline on desktop and web app, no account needed | Requires paid plan / limited caching; account required |
 | Sharing with friends | One-click Etude Market, JSON pack files, shared links & folders | Instant public/class set links |
 | AI card generation | Drop slides/PDFs into Ask Etude (1,000 free welcome credits + BYOK/ChatGPT/local AI) | Built-in AI features gated to Quizlet Plus / Unlimited |
@@ -31,6 +32,7 @@ Many students leave Quizlet once adaptive Learn and Test modes hit paywalls or w
 ## Where Etude stands out
 
 - **Actually built for long-term memory.** Quizlet's Learn mode helps you cram tonight; Etude's FSRS-6 scheduler spaces every card out over days, weeks, and months so you still know it on the final exam — with less total study time.
+- **Just as easy to start, with room to grow.** Open [etude.study/app](app/) with no sign-up or pick the *Simple Flashcards* preset to keep the screen distraction-free — then customize themes, hide or reveal Notebook/Calendar/AI tools, and keep your files locally on disk forever so a pricing or product change can never take your decks away.
 - **Zero ads, zero study paywalls.** You will never get cut off mid-session and asked to upgrade just to finish reviewing your own cards.
 - **Way richer than term-and-definition pairs.** Practice on zoomable world maps, type algebraic expressions in any equivalent form, trace graph algorithms, play piano chords, write functions against real tests, or even drill with arcade mini-games.
 - **Create decks fast and share with classmates.** Hand your class notes or PDF to Ask Etude to draft the deck for you, then share a pack file, link, or shared folder straight with friends.

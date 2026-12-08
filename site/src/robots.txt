@@ -4,3 +4,5 @@ Disallow: /frames/
 
 Sitemap: https://etude.study/sitemap.xml
 # Machine-readable overview for AI systems: https://etude.study/llms.txt
+# Complete single-file documentation corpus: https://etude.study/llms-full.txt
+# Markdown documentation index: https://etude.study/docs/sitemap.md

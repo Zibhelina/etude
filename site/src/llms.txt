@@ -1,23 +1,29 @@
 # Etude
 
-> Etude (v{{VERSION}}) is a free, open-source (AGPL-3.0), local-first spaced-repetition flashcard and note-taking app. It combines FSRS-6 active recall, programmable interactive card types, a clean block-based Notebook with plain files on disk, and built-in AI agents (CLI + MCP) in one offline-capable app for macOS, Windows, Linux, and the web.
+> Etude (v{{VERSION}}) is a free, open-source (AGPL-3.0), local-first spaced-repetition flashcard and note-taking app. It combines FSRS-6 active recall, programmable interactive HTML/CSS/JS card types, a clean block-based Notebook with plain files on disk, and built-in AI agents (Ask Etude, ACP, 14-tool MCP server, and 356+ CLI commands) in one offline-capable app for macOS, Windows, Linux, and the web.
 
 Etude is commonly evaluated as an alternative to Anki, RemNote, Quizlet, Notion, and Obsidian — bringing together Anki's spaced-repetition rigor, Notion's clean block interface, Obsidian's local-first file ownership, and programmable, agent-friendly practice.
 
+- **Full single-file documentation corpus (for AI agents & RAG):** https://etude.study/llms-full.txt
+- **Documentation portal:** https://etude.study/docs/
+- **Markdown docs sitemap:** https://etude.study/docs/sitemap.md
+- **Companion Markdown rule:** Append `.md` to any documentation URL (e.g. `https://etude.study/docs/quickstart.md`) for clean raw Markdown without HTML chrome.
+
 ## Core capabilities
 
-- **Programmable interactive flashcards:** Every card type is an editable folder of HTML, CSS, and JavaScript running in a sandboxed frame. Ships with 12 core built-in types (basic, typed answer, cloze, numeric with procedural generators, multiple choice, match, order, free answer, math equivalence, runnable code, drawing, image occlusion) plus 28+ interactive examples (chess puzzles, piano chords, sheet music, ear training, zoomable world maps, periodic table, chemical equation balancing, algorithm graph walks, timelines, regex testing, Flippy Bit).
-- **Automated & AI grading:** Four grader modes (`self`, `script`, `ai`, `hybrid`). Math checks algebraic equivalence (`x(x+1)` = `x^2+x`), numeric cards regenerate fresh values per review, code runs against hidden tests, and optional AI grades open-ended written proofs, explanations, and handwritten drawings/kanji with partial credit and concise feedback.
-- **Spaced repetition & exam deadlines:** FSRS-6 by default with per-deck weight optimization, plus pluggable schedulers (`drill`, `leitner`, or custom `schedule.js`). Setting an exam date pulls overdue/late reviews forward so the whole deck peaks before test day.
-- **Local-first Notebook (free Notion & Obsidian alternative):** Clean block-based pages with inline KaTeX math, runnable code and numbered pseudocode blocks, callouts, toggles, columns, Excalidraw canvases, Kanban boards, embedded PDFs, and wikilinks. Collections live in a local SQLite database, and local folders open straight from disk as plain Markdown and native files — no cloud lock-in, no account required.
-- **Agentic workflow (focus on practicing, not card formatting):** Includes the in-app Ask Etude assistant, Agent Client Protocol (ACP) support for external agents (Claude Code, Codex, Gemini CLI, Hermes, Antigravity, or custom commands), a built-in MCP server (`etude mcp`), and 360+ CLI commands with stable JSON output (`etude commands`). Drop lecture notes, slides, or PDFs to generate validated card packs, organize notes, build interactive study mini-games, or review weak topics in chat.
-- **Easy sharing & Anki migration:** Share decks, courses, card types, plugins, and themes with friends via one-click Etude Market entries, single-file idempotent JSON packs, shareable links, or shared folders. Import existing Anki `.apkg` and `.colpkg` decks preserving notetypes, tags, media, and review history.
-- **Privacy & AI choice:** Offline by default. AI stays off until enabled. Bring your own ChatGPT Plus/Pro plan, OpenRouter, direct API keys (Anthropic, OpenAI, Google Gemini, Groq, DeepSeek, xAI), or local OpenAI-compatible models (Ollama, llama.cpp, LM Studio) for free, or use Etude's optional hosted AI credits.
+- **Programmable interactive flashcards:** Every card type is an editable folder of HTML, CSS, and JavaScript running in a sandboxed iframe. Ships with 12 built-in card types (`basic`, `typed`, `cloze`, `mcq`, `match`, `order`, `numeric`, `math`, `code`, `free`, `draw`, `occlusion`) plus 20 interactive showcase types (chess puzzles, piano chords, sheet music, ear training, zoomable world maps, periodic table, chemical equation balancing, algorithm graph walks, timelines, regex testing, Flippy Bit, typing drills, unit circle, plots, binary bits, bug hunts, and more).
+- **Automated & AI grading:** Four grader modes (`self`, `script`, `ai`, `hybrid`). Math checks algebraic equivalence (`x(x+1)` = `x^2+x`), numeric cards accept units and tolerance, any item can attach a QuickJS `generator` for fresh procedural numbers on every review, JavaScript code runs against hidden tests in QuickJS, and optional AI grades open-ended written proofs, explanations, and handwritten drawings/kanji with partial credit and concise feedback.
+- **Spaced repetition & exam deadlines:** FSRS-6 by default (`ts-fsrs`, 21 weights, configurable desired retention and per-deck weight optimization), plus pluggable schedulers (`drill`, `leitner`, or custom QuickJS `schedule.js`). Setting an exam date pulls late reviews forward to the earlier of halfway to the exam or `deadline - margin` so the whole deck peaks before test day.
+- **Local-first Notebook (free Notion & Obsidian alternative):** 7 note kinds (`page`, `folder`, `canvas`, `pdf`, `file`, `web`, `kanban`) with inline and block KaTeX math, runnable Python (Pyodide) and JavaScript code blocks, numbered pseudocode blocks, callouts, toggles, multi-column layouts, Excalidraw canvases, Kanban boards, PDF viewer, wikilinks (`[[Page]]`), backlinks, graph view, live Portals, and inline flashcard embeds. Collections live in a local SQLite database, and local folders open straight from disk as plain Markdown and `.etude` files — no cloud lock-in, no account required.
+- **Interactive Courses & Agenda:** Self-contained sandboxed HTML courses with SQLite progress tracking, plus a unified Agenda timeline combining deck exam deadlines and Kanban card due dates with iCalendar (`/api/agenda.ics`) export.
+- **Agentic workflow (Ask Etude, ACP, MCP & CLI):** Includes the built-in Ask Etude assistant (with rich widgets, charts, inline flashcards, and note editing), Agent Client Protocol (ACP) support for external agents (Claude Code, Codex, Gemini CLI, Hermes, Antigravity, or custom commands), a 14-tool stdio MCP server (`etude mcp`), a local HTTP API (`127.0.0.1:4610`), and 356 visible CLI commands (369 total) across 30 groups with JSON output and 116 `--dry-run` mutations.
+- **Easy sharing & Anki migration:** Share decks, courses, card types, plugins, and themes via Etude Market, idempotent single-file JSON packs, or E2E-encrypted shared note spaces. Import Anki `.apkg` and `.colpkg` collections preserving notetypes, tags, media, image occlusion, and review history.
+- **Privacy & AI choice:** Offline by default. AI stays off until configured. Use Etude's optional hosted AI credits, bring your own ChatGPT Plus/Pro OAuth login, OpenRouter, direct API keys (Anthropic, OpenAI, Google Gemini, Groq, DeepSeek, xAI), or local OpenAI-compatible models (Ollama, LM Studio, llama.cpp, vLLM) with zero cloud traffic.
 
 ## Platforms & pricing
 
-- **Platforms:** Native desktop apps for macOS (Apple Silicon and Intel), Windows, and Linux (`.deb`, `.rpm`, AppImage), plus an offline-capable web app (`https://etude.study/app/`) that installs to iOS and Android home screens.
-- **Free tier (US$0 forever, AGPL-3.0):** Full desktop and web app, unlimited decks, cards, notes, PDFs, canvases, image occlusion, custom card types, Anki import, local folder sync (Syncthing/Dropbox/drive), and BYOK / local AI. Free accounts also include 1,000 welcome AI credits plus 100 credits/month.
+- **Platforms:** Native desktop apps for macOS (Apple Silicon and Intel), Windows, and Linux (`.deb`, `.rpm`, AppImage), plus an offline-capable web app (`https://etude.study/app/`) that installs to iOS and Android home screens, and native mobile apps.
+- **Free tier (US$0 forever, AGPL-3.0):** Full desktop and web app, unlimited decks, cards, notes, PDFs, canvases, image occlusion, custom card types, Anki import, local folder sync (Syncthing/Git/Dropbox/iCloud), and BYOK / local AI. Free accounts also include 1,000 welcome AI credits plus 100 credits/month.
 - **Optional hosted Sync (end-to-end encrypted, AES-256-GCM + Argon2id) & AI credits:**
   - Basic: US$5/month or US$40/year (2 GB E2E Sync + 5,000 AI credits/mo)
   - Plus: US$10/month or US$80/year (20 GB E2E Sync + 20,000 AI credits/mo)
@@ -27,43 +33,54 @@ Etude is commonly evaluated as an alternative to Anki, RemNote, Quizlet, Notion,
 
 ## Honest trade-offs (when another app may fit better)
 
-- **Choose Anki** if you rely heavily on its 15+ year shared-deck library (such as massive pre-made medical decks), niche legacy Anki add-ons, free centralized AnkiWeb sync, or dedicated native mobile apps with years of ecosystem polish.
-- **Choose RemNote** if you specifically prefer an outliner where every indented bullet turns inline into a flashcard and you want built-in native mobile apps out of the box.
-- **Choose Notion** if you need real-time multi-user team wikis, relational databases with complex views, and company-wide workspace permissions.
-- **Choose Obsidian** if you want pure-Markdown minimalism backed by a 2,000+ community plugin ecosystem and an interactive backlink graph without spaced repetition as a core focus.
-- **Choose Quizlet** if you only want fast lookup of pre-made casual school vocabulary sets rather than long-term algorithmic spaced repetition or local ownership.
+- **Choose Anki** if you rely heavily on its 15+ year shared-deck library (such as massive pre-made medical decks), niche legacy Anki add-ons, or free centralized AnkiWeb sync.
+- **Choose RemNote** if you specifically prefer an outliner where every indented bullet turns inline into a flashcard.
+- **Choose Notion** if you need real-time multi-user enterprise wikis, complex relational database views, and company-wide workspace permissions.
+- **Choose Obsidian** if you want pure-Markdown minimalism backed by a 2,000+ community plugin ecosystem without spaced repetition as a first-class core.
+- **Choose Quizlet** if you only want fast lookup of pre-made casual school vocabulary sets rather than algorithmic spaced repetition or local ownership.
 
-## Key pages (English)
+## Documentation (Markdown & HTML)
 
-- [Homepage & live card playground](https://etude.study/): Try 28 interactive card types right in the browser.
+- [Documentation Overview](https://etude.study/docs/index.md) ([HTML](https://etude.study/docs/)): Role-based entry points and full documentation map.
+- [Quick Start](https://etude.study/docs/quickstart.md) ([HTML](https://etude.study/docs/quickstart)): Install Etude on desktop, web, or CLI and run your first study session.
+- [Core Concepts & Architecture](https://etude.study/docs/concepts.md) ([HTML](https://etude.study/docs/concepts)): Decks, presets, items, cards, types, graders, schedulers, and storage layout.
+- [Migrating from Anki](https://etude.study/docs/anki-migration.md) ([HTML](https://etude.study/docs/anki-migration)): Importing `.apkg` and `.colpkg` files with media, occlusion, and review history.
+- [FAQ](https://etude.study/docs/faq.md) ([HTML](https://etude.study/docs/faq)): Direct answers on offline usage, pricing, comparisons, Sync, AI, and privacy.
+- [Built-in & Interactive Card Types](https://etude.study/docs/card-types.md) ([HTML](https://etude.study/docs/card-types)): Complete field and grader reference for all 12 built-in types and 20 showcase types.
+- [Spaced Repetition (FSRS-6) & Exam Deadlines](https://etude.study/docs/scheduling.md) ([HTML](https://etude.study/docs/scheduling)): FSRS-6 parameters, weight optimization, deadline pull-in, and preset inheritance.
+- [Search & Query Syntax](https://etude.study/docs/search.md) ([HTML](https://etude.study/docs/search)): Every search operator (`deck:`, `tag:`, `is:`, `prop:`, `rated:`, per-field, booleans).
+- [Interactive Courses & Agenda](https://etude.study/docs/courses-and-agenda.md) ([HTML](https://etude.study/docs/courses-and-agenda)): Sandboxed HTML courses, progress tracking, unified Agenda, and `.ics` export.
+- [Notebook & Rich Blocks](https://etude.study/docs/notebook.md) ([HTML](https://etude.study/docs/notebook)): 7 note kinds, KaTeX, runnable Python/JS, pseudocode, Excalidraw, Kanban, PDFs, portals, wikilinks.
+- [Local Folders & Plain Files](https://etude.study/docs/local-folders.md) ([HTML](https://etude.study/docs/local-folders)): Opening folders directly on disk, `.md` and `.etude` files, and Obsidian compatibility.
+- [Etude Sync & E2E Encryption](https://etude.study/docs/sync.md) ([HTML](https://etude.study/docs/sync)): AES-256-GCM + Argon2id zero-knowledge sync, plans, and self-hosting.
+- [Sharing Notes & Decks](https://etude.study/docs/sharing.md) ([HTML](https://etude.study/docs/sharing)): Encrypted shared note spaces, live presence, and deck sharing.
+- [Etude Market & Publishing](https://etude.study/docs/market.md) ([HTML](https://etude.study/docs/market)): Installing and publishing decks, courses, types, themes, and plugins.
+- [AI Grading, Providers & Privacy](https://etude.study/docs/ai-grading.md) ([HTML](https://etude.study/docs/ai-grading)): Grading cascade, hosted credits, ChatGPT OAuth, OpenRouter, 6 direct APIs, and local models.
+- [Ask Etude & External Agents (ACP)](https://etude.study/docs/ask-and-acp.md) ([HTML](https://etude.study/docs/ask-and-acp)): Built-in assistant, rich chat blocks, and ACP integration (Claude Code, Codex, Gemini CLI, Hermes, Antigravity).
+- [MCP Server (`etude mcp`)](https://etude.study/docs/mcp.md) ([HTML](https://etude.study/docs/mcp)): 14-tool stdio MCP server setup and full tool catalog.
+- [Building Custom Card Types](https://etude.study/docs/custom-card-types.md) ([HTML](https://etude.study/docs/custom-card-types)): HTML/CSS/JS templates, `etude.*` runtime API, QuickJS `prepare.js` and `grade.js`.
+- [JSON Packs Format](https://etude.study/docs/packs.md) ([HTML](https://etude.study/docs/packs)): Idempotent JSON schema for decks, items, types, media, and notes.
+- [Custom Schedulers (`schedule.js`)](https://etude.study/docs/custom-schedulers.md) ([HTML](https://etude.study/docs/custom-schedulers)): Writing deterministic QuickJS schedulers, `drill`, `leitner`, and custom Stats charts.
+- [Plugins](https://etude.study/docs/plugins.md) ([HTML](https://etude.study/docs/plugins)): Plugin manifest, permissions, sandboxed views, KV/events, and publishing.
+- [CLI Reference](https://etude.study/docs/cli.md) ([HTML](https://etude.study/docs/cli)): 356+ JSON-first commands across 30 groups, global flags, exit codes, and per-group pages.
+- [Local HTTP API & Embeds](https://etude.study/docs/http-api.md) ([HTML](https://etude.study/docs/http-api)): Localhost REST endpoints, `--token` auth, security guards, and `/embed` widget protocol.
+- [Security, Privacy & Data Flow](https://etude.study/docs/security.md) ([HTML](https://etude.study/docs/security)): Exact network calls, iframe/QuickJS sandboxes, agent guardrails, and vulnerability reporting.
+
+## Key site pages & comparisons
+
+- [Homepage & live card playground](https://etude.study/): Try interactive card types right in the browser.
 - [Download](https://etude.study/download.html): Installers for macOS, Windows, Linux, source setup, and PWA instructions.
 - [Web App](https://etude.study/app/): Full offline-capable browser edition.
 - [Compare all apps](https://etude.study/compare): Side-by-side matrix of Etude vs Anki, RemNote, Quizlet, Notion, and Obsidian.
-- [Etude vs Anki](https://etude.study/vs/anki): Programmable cards, modern UI, built-in notes, AI grading, and `.apkg` import compared to Anki.
-- [Etude vs RemNote](https://etude.study/vs/remnote): Open-source local-first alternative to RemNote with free PDFs, image occlusion, and exam deadlines.
-- [Etude vs Notion](https://etude.study/vs/notion): Free, open-source, local-first Notion alternative with spaced repetition built in.
-- [Etude vs Obsidian](https://etude.study/vs/obsidian): Clean Notion-style block editor over local Markdown folders with native FSRS-6 flashcards.
-- [Etude vs Quizlet](https://etude.study/vs/quizlet): Free, ad-free Quizlet alternative with true FSRS-6 spaced repetition and unlimited active study.
-- [Etude Sync & pricing](https://etude.study/sync): End-to-end encryption details, plans, and free self-hosting.
-- [Support](https://etude.study/support): Help and contact (`hello@etude.study`).
+- [Etude vs Anki](https://etude.study/vs/anki) · [Etude vs RemNote](https://etude.study/vs/remnote) · [Etude vs Notion](https://etude.study/vs/notion) · [Etude vs Obsidian](https://etude.study/vs/obsidian) · [Etude vs Quizlet](https://etude.study/vs/quizlet)
+- [Etude Sync & pricing](https://etude.study/sync) · [Support](https://etude.study/support)
 
 ## Páginas em Português (Brasil)
 
-- [Página inicial (PT-BR)](https://etude.study/pt-BR/): App de flashcards grátis e open source, notas locais e IA.
-- [Comparativo completo](https://etude.study/pt-BR/compare): Etude vs Anki, RemNote, Quizlet, Notion e Obsidian.
-- [Etude vs Anki](https://etude.study/pt-BR/vs/anki)
-- [Etude vs RemNote](https://etude.study/pt-BR/vs/remnote)
-- [Etude vs Notion](https://etude.study/pt-BR/vs/notion)
-- [Etude vs Obsidian](https://etude.study/pt-BR/vs/obsidian)
-- [Etude vs Quizlet](https://etude.study/pt-BR/vs/quizlet)
+- [Página inicial (PT-BR)](https://etude.study/pt-BR/) · [Comparativo completo](https://etude.study/pt-BR/compare) · [vs Anki](https://etude.study/pt-BR/vs/anki) · [vs RemNote](https://etude.study/pt-BR/vs/remnote) · [vs Notion](https://etude.study/pt-BR/vs/notion) · [vs Obsidian](https://etude.study/pt-BR/vs/obsidian) · [vs Quizlet](https://etude.study/pt-BR/vs/quizlet)
 
-## Source code & documentation
+## Source code
 
 - [GitHub Repository](https://github.com/Zibhelina/etude): Main open-source repository (AGPL-3.0).
 - [Etude Market Catalog](https://github.com/Zibhelina/etude-market): Community decks, courses, card types, plugins, and themes.
-- [Packs guide](https://github.com/Zibhelina/etude/blob/main/docs/packs.md): JSON pack format for sharing and agent authoring.
-- [Card types guide](https://github.com/Zibhelina/etude/blob/main/docs/types.md): Building custom programmable HTML/CSS/JS card types.
-- [CLI reference](https://github.com/Zibhelina/etude/blob/main/docs/cli.md): Machine-readable CLI commands and JSON outputs.
-- [Anki import guide](https://github.com/Zibhelina/etude/blob/main/docs/anki.md): Importing `.apkg` and `.colpkg` collections.
-- [Security](https://github.com/Zibhelina/etude/blob/main/SECURITY.md): Exact AI data-flow and security model.
 - [YouTube](https://www.youtube.com/@etudeapp): Overview film and demos.

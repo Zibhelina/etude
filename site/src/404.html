@@ -11,6 +11,8 @@
   if (/^\/app(\/|$)/.test(location.pathname)) {
     try { sessionStorage.setItem("etude.route", location.pathname + location.search + location.hash); } catch (e) {}
     location.replace("/app/");
+  } else if (/^\/documentation(\/|$)/.test(location.pathname)) {
+    location.replace(location.pathname.replace(/^\/documentation/, "/docs") + location.search + location.hash);
   }
 </script>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">

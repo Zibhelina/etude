@@ -13,12 +13,14 @@ import { fileURLToPath } from "node:url";
 import { cardFrame } from "../src/server/frame.ts";
 import { fieldDefaults, loadTypeDir } from "../src/core/types.ts";
 import { checkPublicContent } from "./public-content.ts";
+import { buildDocsSite, type BuiltDocsResult } from "./docs-build.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
 const out = join(here, "dist");
 const require = createRequire(import.meta.url);
 const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+let builtDocs: BuiltDocsResult | null = null;
 
 checkPublicContent(here);
 if (!existsSync(join(root, "web/dist/kit/kit.js"))) throw new Error("web/dist/kit is missing: run `npm run build` first");
@@ -284,7 +286,7 @@ for (const page of ["index.html", "download.html", "404.html", "llms.txt"]) {
     const ldBlocks = [...extraSchemas, ...(faq ? [faq] : [])]
       .map((obj) => `<script type="application/ld+json">${safeJsonLd(obj)}</script>`);
     const autoScript = autoLangScript(slug, currentLoc);
-    const inject = [...ogExtras, hreflangTags(slug, currentLoc), ...ldBlocks, ...(autoScript ? [autoScript] : [])].join("\n");
+    const inject = [...ogExtras, `<link rel="describedby" type="text/plain" title="Etude LLM Documentation Index" href="${SITE_ORIGIN}/llms.txt">`, hreflangTags(slug, currentLoc), ...ldBlocks, ...(autoScript ? [autoScript] : [])].join("\n");
     outHtml = outHtml.replace("</head>", `${inject}\n</head>`);
     outHtml = outHtml.replace(/(<div class="fine">)/, `$1${footerLangsHtml(slug, currentLoc, langAria)}`);
     return outHtml;
@@ -300,7 +302,7 @@ for (const page of ["index.html", "download.html", "404.html", "llms.txt"]) {
     </div>
     <div><h4>${attr(f.product)}</h4><ul><li><a href="./#practice">${attr(l.examples)}</a></li><li><a href="./#memory">${attr(l.memory ?? "Memória")}</a></li><li><a href="./#agents">${attr(l.agents)}</a></li><li><a href="./#market">${attr(l.market)}</a></li><li><a href="./#plans">${attr(l.plans)}</a></li><li><a href="sync">${attr(l.sync)}</a></li><li><a href="download.html">${attr(l.download)}</a></li><li><a href="app/">${attr(l.webApp)}</a></li></ul></div>
     <div class="footer-compare"><h4>${attr(f.compare ?? "Comparar")}</h4><ul><li><a href="compare">${attr(l.compareAll ?? "Ver comparativo")}</a></li><li><a href="vs/anki">${attr(l.vsAnki ?? "Etude vs Anki")}</a></li><li><a href="vs/remnote">${attr(l.vsRemnote ?? "Etude vs RemNote")}</a></li><li><a href="vs/quizlet">${attr(l.vsQuizlet ?? "Etude vs Quizlet")}</a></li><li><a href="vs/notion">${attr(l.vsNotion ?? "Etude vs Notion")}</a></li><li><a href="vs/obsidian">${attr(l.vsObsidian ?? "Etude vs Obsidian")}</a></li></ul></div>
-    <div><h4>${attr(f.docs)}</h4><ul><li><a href="https://github.com/Zibhelina/etude#readme">${attr(l.readme)}</a></li><li><a href="https://github.com/Zibhelina/etude/blob/main/docs/packs.md">${attr(l.packs)}</a></li><li><a href="https://github.com/Zibhelina/etude/blob/main/docs/types.md">${attr(l.cardTypes)}</a></li><li><a href="https://github.com/Zibhelina/etude/blob/main/docs/cli.md">${attr(l.cliRef)}</a></li><li><a href="llms.txt">llms.txt</a></li></ul></div>
+    <div><h4>${attr(f.docs)}</h4><ul><li><a href="docs/">${attr(l.docsHome ?? "Documentação (EN)")}</a></li><li><a href="docs/quickstart">${attr(l.quickstart ?? "Início rápido")}</a></li><li><a href="docs/card-types">${attr(l.cardTypes)}</a></li><li><a href="docs/packs">${attr(l.packs)}</a></li><li><a href="docs/cli">${attr(l.cliRef)}</a></li><li><a href="docs/mcp">${attr(l.mcp ?? "Servidor MCP")}</a></li><li><a href="llms.txt">llms.txt</a></li><li><a href="llms-full.txt">llms-full.txt</a></li></ul></div>
     <div><h4>${attr(f.project)}</h4><ul><li><a href="https://github.com/Zibhelina/etude">${attr(l.github)}</a></li><li><a href="https://www.youtube.com/@etudeapp">${attr(l.youtube)}</a></li><li><a href="https://github.com/Zibhelina/etude/blob/main/CHANGELOG.md">${attr(l.changelog)}</a></li><li><a href="https://github.com/Zibhelina/etude/blob/main/SECURITY.md">${attr(l.security)}</a></li><li><a href="https://github.com/Zibhelina/etude/issues">${attr(l.issues)}</a></li><li><a href="https://ko-fi.com/jhca">${attr(l.kofi)}</a></li></ul></div>
     <div><h4>${attr(f.helpLegal)}</h4><ul><li><a href="support">${attr(l.support)}</a></li><li><a href="mailto:hello@etude.study">hello@etude.study</a></li><li><a href="terms">${attr(l.terms)}</a></li><li><a href="privacy">${attr(l.privacy)}</a></li><li><a href="refunds">${attr(l.refunds)}</a></li><li><a href="creators">${attr(l.creators)}</a></li></ul></div>
     <div class="fine"><span>AGPL-3.0 · © 2026 João Henrique Costa Araujo</span><span>${f.madeWith}</span></div>
@@ -318,6 +320,7 @@ for (const page of ["index.html", "download.html", "404.html", "llms.txt"]) {
       .replace('<a href="./#agents">Agents</a>', `<a href="./#agents">${attr(n.agents)}</a>`)
       .replace('<a href="./#market">Market</a>', `<a href="./#market">${attr(n.market)}</a>`)
       .replace('<a href="./#plans"{{NAV_SYNC}}>Plans</a>', `<a href="./#plans"{{NAV_SYNC}}>${attr(n.plans)}</a>`)
+      .replace('<a href="docs/">Docs</a>', `<a href="docs/">${attr(n.docs ?? "Docs")}</a>`)
       .replace('<a class="btn btn-ghost btn-sm nav-open" href="app/">Web app</a>', `<a class="btn btn-ghost btn-sm nav-open" href="app/">${attr(n.openApp)}</a>`)
       .replace('<a class="btn btn-ghost btn-sm" href="support"{{NAV_SUPPORT}}>Support</a>', `<a class="btn btn-ghost btn-sm" href="support"{{NAV_SUPPORT}}>${attr(n.support)}</a>`)
       .replace('<a class="btn btn-primary btn-sm" href="download.html">Download</a>', `<a class="btn btn-primary btn-sm" href="download.html">${attr(n.download)}</a>`)
@@ -341,7 +344,7 @@ for (const page of ["index.html", "download.html", "404.html", "llms.txt"]) {
     });
     if (siteP) {
       next = next
-        .replace(/\b(href|src|poster)="(assets\/|runtime\/|frames\/|vendor\/|live\/|data\.js|favicon\.svg|app\/|llms\.txt)/g, `$1="${siteP}$2`)
+        .replace(/\b(href|src|poster)="(assets\/|runtime\/|frames\/|vendor\/|live\/|data\.js|favicon\.svg|app\/|llms\.txt|llms-full\.txt|docs\/)/g, `$1="${siteP}$2`)
         .replace(/\bhref="(terms|privacy|refunds|creators)(#[^"]*)?"/g, `href="${siteP}$1$2"`);
     }
     if (locP) {
@@ -501,6 +504,14 @@ ${html}</div>
       }
     }
   }
+  // Build the documentation portal (/docs/, /docs/*.html, /docs/*.md, /docs/cli/*, /llms-full.txt, /documentation redirect).
+  builtDocs = buildDocsSite({
+    siteDir: here,
+    outDir: out,
+    footerHtml: footer,
+    version: pkg.version,
+  });
+
   // Generate sitemap.xml with hreflang alternates for every public HTML route.
   {
     const today = new Date().toISOString().slice(0, 10);
@@ -533,6 +544,11 @@ ${html}</div>
     }
     for (const [slug] of LEGAL) {
       entries.push(urlEntry(`${SITE_ORIGIN}/${slug}`, "0.3"));
+    }
+    if (builtDocs) {
+      for (const { url, priority } of builtDocs.sitemapEntries) {
+        entries.push(urlEntry(url, priority));
+      }
     }
     writeFileSync(
       join(out, "sitemap.xml"),
@@ -816,9 +832,9 @@ if (fastCache && existsSync(join(fastCache, "live")) && existsSync(join(fastCach
   }
   const versions = new Map<string, string>();
   for (const rel of [
-    "data.js", "assets/site.css", "assets/orbit.css", "assets/modularity.css", "assets/mobile.css", "assets/pages.css", "assets/site.js", "assets/orbit.js", "assets/modularity.js", "assets/minigames.js",
+    "data.js", "assets/site.css", "assets/orbit.css", "assets/modularity.css", "assets/mobile.css", "assets/pages.css", "assets/docs.css", "assets/site.js", "assets/orbit.js", "assets/modularity.js", "assets/minigames.js",
     "assets/games/game-arcade.js", "assets/games/game-mst.js", "assets/games/game-boss.js",
-    "assets/page.js", "assets/download.js", "assets/demo-driver.js", "assets/og.png", "favicon.svg",
+    "assets/page.js", "assets/docs.js", "assets/download.js", "assets/demo-driver.js", "assets/og.png", "favicon.svg",
     "assets/video/yt-tour-poster.webp", "assets/video/etude-tour.mp4", "assets/video/etude-tour.webm",
   ]) {
     if (existsSync(join(out, rel))) versions.set(rel, hashOf(rel));
@@ -852,6 +868,9 @@ if (fastCache && existsSync(join(fastCache, "live")) && existsSync(join(fastCach
   };
   const htmlDirs = [out];
   if (existsSync(join(out, "vs"))) htmlDirs.push(join(out, "vs"));
+  if (builtDocs) {
+    for (const d of builtDocs.htmlDirs) if (existsSync(d)) htmlDirs.push(d);
+  }
   const siteLocalesDir = join(here, "locales");
   if (existsSync(siteLocalesDir)) {
     for (const loc of readdirSync(siteLocalesDir)) {
@@ -869,4 +888,4 @@ if (fastCache && existsSync(join(fastCache, "live")) && existsSync(join(fastCach
   }
 }
 
-console.log(JSON.stringify({ out, version: pkg.version, demos: demos.map((d) => d.type), gallery: gallery.length }));
+console.log(JSON.stringify({ out, version: pkg.version, demos: demos.map((d) => d.type), gallery: gallery.length, docsPages: builtDocs?.pageCount ?? 0, cliGroups: builtDocs?.cliGroupCount ?? 0 }));

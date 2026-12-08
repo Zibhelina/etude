@@ -47,6 +47,9 @@ Na prática você nem precisa migrar tudo para testar: o Etude abre pastas locai
 
 ## Perguntas frequentes
 
+### O Etude é mais intuitivo do que o Obsidian se eu não quiser mexer com Markdown ou plugins?
+Sim. Você não precisa decorar sintaxe de Markdown, instalar plugins da comunidade nem editar CSS para ter notas bonitas, tabelas, callouts, quadros Kanban, canvas Excalidraw e flashcards de repetição espaçada. Tudo funciona de forma visual pronta de fábrica, sem programar — mantendo seus arquivos `.md` normais no seu próprio computador.
+
 ### Posso abrir meu cofre atual do Obsidian no Etude?
 Sim. O Etude abre pastas locais direto no disco e edita arquivos `.md` padrão no próprio lugar, mantendo suas pastas intactas. Páginas com blocos exclusivos ficam em arquivos `.etude` ao lado do Markdown.
 

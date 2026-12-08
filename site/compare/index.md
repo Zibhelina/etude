@@ -49,11 +49,17 @@ Most students end up juggling two or three separate tools: one for clean notes, 
 
 ## FAQ
 
+### Is Etude hard to use, or do I need to know how to code?
+No — Etude is designed to be simple, clean, and intuitive on day one, with **zero coding required**. Install the desktop app or open [etude.study/app](app/) straight in your browser with no account, pick a workspace preset (*Simple Flashcards* or *Note-Taking* if you want a distraction-free screen), and create everyday front/back cards, cloze blanks, image occlusion, and Notion-style notes with clicks and typing. Terminal tools, custom code, and self-hosting stay completely out of sight unless you go looking for them.
+
+### Is Etude more intuitive than Anki, Obsidian, RemNote, Notion, or Quizlet?
+For everyday students who want one app that simply works out of the box, yes. Compared to **Anki**, it gives you a modern interface in 18 languages, FSRS-6 on by default, image occlusion, stats, and exam dates with zero add-on hunting. Compared to **Obsidian**, it offers a visual Notion-style block editor and native flashcards without assembling Markdown plugins. Compared to **RemNote**, it uses clean document pages with free unlimited PDFs and image occlusion. And compared to **Notion** and **Quizlet**, it starts just as quickly — 100% offline, with zero ads and zero study paywalls.
+
 ### What is the best free flashcard app overall?
 It depends on what you study. **Anki** is the safest pick if you need 15 years of community-made static decks (especially for medical school) and free AnkiWeb sync. **Etude** is built for learners who want an immediately approachable modern interface (zero-account web trial, 5 workspace presets including *Simple Flashcards*, 18 languages), deep UI and engine customization (7 themes, Interface Studio UI plugins with Safe Mode, custom card types and schedulers), optional AI grading, built-in local notes and calendar, and an open-source license with zero paywalls — plus direct `.apkg` Anki import.
 
 ### Is Etude beginner-friendly — and how much control do I have over the app?
-Yes. First-run onboarding adapts to your goal with 5 workspace presets and 3 comfort levels (every step skippable), right-clicking the sidebar hides screens you don't use, and the web app runs offline with no account. At the same time, every layer — local SQLite and plain Markdown files, themes, CSS, UI plugins, keyboard shortcuts, card types, and `schedule.js` schedulers — stays under your control. Unlike proprietary software where forced updates can break your workflow, Etude is built so updates widen flexibility and customization instead of locking you in (32 public releases shipped in 6 weeks from `v2.0.0` to `v3.8.0`).
+Yes. First-run onboarding adapts to your goal with 5 workspace presets and 3 comfort levels (every step skippable), right-clicking the sidebar hides screens you don't use, and the web app runs offline with no account. At the same time, every layer — local SQLite and plain Markdown files, themes, CSS, UI plugins, keyboard shortcuts, card types, and `schedule.js` schedulers — stays under your control. Unlike proprietary software where forced updates can break your workflow, Etude is built so updates widen flexibility and customization instead of locking you in (36 public releases shipped in 6 weeks from `v2.0.0` to `v3.8.4`).
 
 ### Can Etude replace both my flashcard app and my note-taking app?
 Yes, for individual study and personal knowledge management. Etude combines FSRS-6 spaced repetition with a local-first Notebook supporting rich block pages, inline KaTeX math, runnable code, Excalidraw canvases, Kanban boards, PDFs, and plain Markdown folders directly on disk.

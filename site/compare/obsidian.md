@@ -47,6 +47,9 @@ In fact, you don't even have to choose exclusively: Etude opens existing local f
 
 ## FAQ
 
+### Is Etude more intuitive than Obsidian if I don't want to mess with Markdown or plugins?
+Yes. You do not need to memorize Markdown syntax, install community plugins, or edit CSS snippets just to get clean notes, tables, callouts, Kanban boards, Excalidraw canvases, or spaced-repetition flashcards. Everything works visually out of the box with zero coding — while still storing plain `.md` files right on your own computer.
+
 ### Can I open my existing Obsidian vault in Etude?
 Yes. Etude opens local folders directly on disk and edits standard `.md` files in place, preserving your folder structure. Rich Etude-only layouts are stored as `.etude` files beside your Markdown notes rather than locking everything inside a closed blob.
 

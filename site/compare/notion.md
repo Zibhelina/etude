@@ -47,6 +47,9 @@ Notion nails aesthetics and approachability, which is why so many students build
 
 ## FAQ
 
+### Is Etude as simple and intuitive as Notion — without needing to code?
+Yes. Etude uses the same familiar `/` block editor (headings, to-dos, callouts, toggles, columns, tables, Kanban boards, PDFs) with zero coding and zero setup — except it opens instantly 100% offline with no account, no 5 MB upload limit, no $20/month AI paywall, and real FSRS-6 flashcards built right in.
+
 ### Is Etude a good free Notion alternative for students?
 Yes — especially if you want clean semester hubs, lecture notes, math/code blocks, PDFs, Kanban task boards, and real flashcards in one offline place without paying for upload limits or AI.
 

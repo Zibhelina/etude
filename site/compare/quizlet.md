@@ -44,6 +44,9 @@ Many students leave Quizlet once adaptive Learn and Test modes hit paywalls or w
 
 ## FAQ
 
+### Is Etude as easy and intuitive to start as Quizlet?
+Yes. Open [etude.study/app](app/) straight in your browser with zero sign-up (or install the desktop app and pick the *Simple Flashcards* preset), create a deck, and start studying in seconds — with no coding, no ads, no session limits, and true long-term spaced repetition (FSRS-6) built in.
+
 ### Why is FSRS better than Quizlet's Learn mode for exams?
 Quizlet tracks what you missed inside a session, which works for short-term review. FSRS-6 models how fast *your* memory decays for each individual card and schedules the next review right before you would forget — plus Etude's exam-deadline setting pulls every card forward so nothing gets left unreviewed before test day.
 

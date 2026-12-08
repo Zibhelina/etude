@@ -7,15 +7,15 @@ schema: collection
 last-updated: 2026-12-08
 ---
 
-Etude (v{{VERSION}}) is a free, open-source (**AGPL-3.0**), local-first spaced-repetition and note-taking app for **macOS, Windows, Linux, and the Web**. It combines **FSRS-6** active recall with exam deadlines, programmable interactive card types (HTML/CSS/JS), a clean block-based Notebook with plain files on disk, and optional AI grading and agent automation. Everything stays offline on your own device in a local SQLite database unless you enable AI or end-to-end encrypted Sync.
+Etude (v{{VERSION}}) is a **simple, intuitive, free, open-source (AGPL-3.0)** spaced-repetition and note-taking app for **macOS, Windows, Linux, and the Web**. You do not need to know how to code, use a terminal, create an account, or self-host anything: open it and start studying everyday flashcards or writing clean Notion-style local notes in under two minutes, with **FSRS-6** and exam deadlines working out of the box. Under the hood — completely optional and out of your way until you want them — Etude also supports programmable interactive card types (HTML/CSS/JS), plain Markdown folders on disk, optional AI grading, and agent automation. Everything stays offline on your own device unless you turn on AI or end-to-end encrypted Sync.
 
 ## Start here
 
 :::cards
-- [Quick Start](quickstart) — Install Etude on desktop, web, or CLI and review your first cards in under two minutes.
+- [Quick Start](quickstart) — Install Etude on desktop or open the browser app with zero setup and review your first cards in under two minutes.
 - [Core Concepts & Architecture](concepts) — Decks, presets, items, cards, programmable card types, graders, schedulers, and on-disk storage.
 - [Migrating from Anki](anki-migration) — Import .apkg and .colpkg collections with media, tags, image occlusion, and review history intact.
-- [Frequently Asked Questions](faq) — Licensing, offline use, pricing, encryption, platforms, and honest comparisons with Anki, RemNote, Notion, Obsidian, and Quizlet.
+- [Frequently Asked Questions](faq) — Is Etude hard to use? Do I need to code? How it compares in simplicity and intuitiveness to Anki, Obsidian, RemNote, Notion, and Quizlet, plus pricing, privacy, and offline use.
 :::
 
 ## Study & Cards

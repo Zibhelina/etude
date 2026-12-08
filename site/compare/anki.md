@@ -49,8 +49,8 @@ Anki proved that spaced repetition works better than rereading notes. Etude keep
 
 ## FAQ
 
-### Is Etude easier to start and customize than Anki?
-Yes for most learners. Etude opens immediately in the browser (`etude.study/app/`) with no install or account, includes a skippable onboarding flow with 5 workspace presets (including *Simple Flashcards* for zero extra clutter) and 18 UI languages, and ships modern stats, dark/light themes, image occlusion, and FSRS-6 out of the box. For customization, right-clicking hides any sidebar screen, 7 themes + live CSS + declarative UI plugins (**Interface Studio**) reshape the interface safely with `Ctrl+Shift+Alt+0` Safe Mode, and card types and `schedule.js` schedulers remain open under AGPL-3.0.
+### Is Etude more intuitive than Anki — and do I need to know how to code?
+Yes for most students, and **zero coding is required**. Etude opens immediately in the browser (`etude.study/app/`) with no install or account, includes a skippable onboarding flow with 5 workspace presets (including *Simple Flashcards* for zero extra clutter) and 18 UI languages, and ships modern stats, dark/light themes, free image occlusion, exam deadlines, and FSRS-6 turned on by default — so you never have to watch setup tutorials, hunt for add-ons, or touch HTML templates. Whenever you do want deeper customization, right-clicking hides any sidebar screen, 7 themes + live CSS + declarative UI plugins (**Interface Studio**) reshape the interface safely with `Ctrl+Shift+Alt+0` Safe Mode, and card types and `schedule.js` schedulers remain open under AGPL-3.0.
 
 ### Will importing my Anki deck keep my review history?
 Yes. Etude reads Anki's `.apkg` and `.colpkg` exports and preserves your decks, subdecks, tags, notetypes, images, audio, and past review logs so FSRS-6 picks up where you left off.

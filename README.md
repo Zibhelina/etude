@@ -58,7 +58,7 @@ You never need to write HTML/JS, configure templates, or self-host a server to u
 
 - **Instant start for everyday flashcards:** Open [etude.study/app](https://etude.study/app/) with zero account or install the native desktop app. First-run onboarding offers **5 workspace presets** (*Simple Flashcards*, *Note-Taking*, *Calendar*, *AI Agents*, or *Full Study*) and **3 comfort levels** (*Simple*, *Standard*, *Tinker*) — every step is skippable, and built-in `basic`, `cloze`, `typed`, and `occlusion` cards work out of the box for languages, medicine, anatomy, and general study.
 - **Zero-clutter interface in 18 languages:** Right-click any sidebar item to hide screens you don't use (non-destructive). Even if you want a custom interactive card or mini-game, Ask Etude can generate it from plain English so non-technical learners never touch code.
-- **Make it your personal space without lock-in:** Customize across **7 built-in themes**, a live CSS editor, remappable shortcuts, and declarative UI plugins (**Interface Studio** for custom styles, layouts, and screens) protected by one-key **Safe Mode** (`Ctrl+Shift+Alt+0`). Your data lives locally in SQLite and plain Markdown / `.etude` files, immune to cloud shutdowns — and Etude's core update principle is widening flexibility and user control rather than forcing rigid redesigns (32 public releases shipped in 6 weeks from `v2.0.0` to `v3.8.0`, AGPL-3.0).
+- **Make it your personal space without lock-in:** Customize across **7 built-in themes**, a live CSS editor, remappable shortcuts, and declarative UI plugins (**Interface Studio** for custom styles, layouts, and screens) protected by one-key **Safe Mode** (`Ctrl+Shift+Alt+0`). Your data lives locally in SQLite and plain Markdown / `.etude` files, immune to cloud shutdowns — and Etude's core update principle is widening flexibility and user control rather than forcing rigid redesigns (36 public releases shipped in 6 weeks from `v2.0.0` to `v3.8.4`, AGPL-3.0).
 
 ## With AI or without it
 
@@ -464,6 +464,16 @@ The desktop app, web edition, CLI and MCP server all run over the same core engi
 ## Security
 
 Card, course and plugin code runs in sandboxed iframes with opaque origins and strict Content-Security-Policy headers, user scripts run in QuickJS inside a WebAssembly sandbox, mutating local API routes enforce strict JSON MIME and same-origin checks, and the server only listens on localhost unless you set a token. [SECURITY.md](SECURITY.md) explains the trust model, what AI grading sends and how to report a vulnerability.
+
+## Frequently Asked Questions
+
+- **Is Etude hard to use?** No. Install the desktop app or open [etude.study/app](https://etude.study/app/) in your browser with no account, pick a preset (*Simple Flashcards* or *Note-Taking* to hide everything else), and start studying in under two minutes — FSRS-6 is already turned on with smart defaults.
+- **Do I need to know how to code or use the terminal?** Never. You create decks, front-and-back cards, cloze blanks, multiple choice, image occlusion, and Notion-style notes purely with clicks and typing. CLI, MCP, custom card code, and self-hosting stay out of sight unless you want them.
+- **Is Etude only for programmers or STEM students?** No. It works out of the box in 18 languages for medicine and anatomy (free unlimited image occlusion + AnKing `.apkg` import), languages, law, humanities, high school, and university.
+- **Is Etude more intuitive than Anki, Obsidian, RemNote, Notion, or Quizlet?** For everyday students who want one app that simply works right away: cleaner and simpler out of the box than Anki (modern UI, FSRS-6 on by default, no add-on hunting) and Obsidian (visual block editor + built-in flashcards, no plugin assembly), calmer than RemNote's nested bullets (with free PDFs and image occlusion), and just as quick to start as Notion or Quizlet — 100% offline, with zero ads and zero study paywalls.
+- **Is Etude really free and open source?** Yes — **AGPL-3.0**, US$0 forever for the full desktop and offline web app (installable free on iPhone and Android home screens), with unlimited decks, cards, notes, PDFs, canvases, image occlusion, and exam deadlines. Optional paid plans only cover hosted E2E Sync and extra hosted AI credits (self-hosting Sync is free).
+
+See the full [FAQ](https://etude.study/docs/faq) and [side-by-side comparisons](https://etude.study/compare).
 
 ## Support
 

@@ -3,7 +3,7 @@ title: Etude vs RemNote — Alternativa Open Source e Local-First
 description: Comparação honesta entre Etude e RemNote para notas e flashcards: licença open source AGPL-3.0, arquivos locais, PDFs e oclusão de imagem grátis, cards programáveis, FSRS-6 e preços.
 kicker: Comparar
 kicker-sub: etude vs remnote
-last-updated: 2026-12-06
+last-updated: 2026-12-08
 ---
 
 # Etude vs RemNote
@@ -44,6 +44,9 @@ Muita gente testa o RemNote para parar de alternar entre Notion e Anki, mas esba
 - **Apps nativos no celular.** O RemNote oferece aplicativos nativos consolidados no iOS e Android; o Etude roda no celular pelo app web offline.
 
 ## Perguntas frequentes
+
+### O Etude é mais simples e intuitivo do que o RemNote?
+Para estudantes que preferem páginas limpas no lugar de listas de tópicos aninhados, sim. Você escreve suas anotações naturalmente (como no Notion) e cria flashcards clicando e digitando — sem programar, sem precisar de sintaxe especial de tópicos e sem travas pagas em PDFs, oclusão de imagem ou datas de prova.
 
 ### Oclusão de imagem, PDFs e data de prova são grátis no Etude?
 Sim. Todos os recursos de estudo — PDFs ilimitados, oclusão de imagem, FSRS-6, datas de prova e cards programáveis — fazem parte da versão gratuita e open source.

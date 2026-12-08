@@ -47,6 +47,9 @@ O Notion acertou em cheio na clareza visual, por isso tantos estudantes organiza
 
 ## Perguntas frequentes
 
+### O Etude é tão simples e intuitivo quanto o Notion — sem precisar programar?
+Sim. O Etude usa o mesmo editor em blocos familiar com `/` (títulos, listas de tarefas, callouts, toggles, colunas, tabelas, Kanban e PDFs) sem programar nem configurar nada — só que abre instantaneamente 100% offline, sem conta obrigatória, sem limite de 5 MB por arquivo, sem pagar US$ 20/mês por IA e com flashcards FSRS-6 de verdade embutidos.
+
 ### O Etude é uma boa alternativa grátis ao Notion para estudantes?
 Sim — especialmente para organizar matérias, anotações com matemática/código, PDFs grandes, quadros Kanban e flashcards no mesmo lugar offline, sem pagar por upload nem IA.
 

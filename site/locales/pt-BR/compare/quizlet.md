@@ -44,6 +44,9 @@ Muita gente procura uma alternativa ao Quizlet quando os modos Aprender e Avalia
 
 ## Perguntas frequentes
 
+### O Etude é tão fácil e intuitivo de começar quanto o Quizlet?
+Sim. Abra [etude.study/app](app/) direto no navegador sem criar conta (ou instale o app e escolha o preset *Flashcards Simples*), crie um baralho e comece a estudar em segundos — sem programar, sem anúncios, sem limites de sessão e com repetição espaçada real (FSRS-6) pronta de fábrica.
+
 ### Por que o FSRS é melhor que o modo Aprender do Quizlet para provas?
 O Quizlet foca no que você errou dentro da mesma sessão. O FSRS-6 calcula o ritmo em que *sua* memória esquece cada card individualmente e agenda a próxima revisão pouco antes do esquecimento — e a data de prova do Etude puxa todo o baralho para antes do exame.
 

@@ -49,8 +49,8 @@ O Anki provou que repetição espaçada vence reler resumo. O Etude preserva ess
 
 ## Perguntas frequentes
 
-### O Etude é mais fácil de começar e customizar do que o Anki?
-Para a maioria das pessoas, sim. O Etude abre na hora no navegador (`etude.study/app/`) sem conta nem instalação, traz onboarding pulável com 5 presets (incluindo *Flashcards Simples* sem abas extras) e 18 idiomas, além de estatísticas modernas, temas claro/escuro, oclusão de imagem e FSRS-6 prontos de fábrica. Na customização, o botão direito esconde qualquer tela da barra lateral, 7 temas + CSS ao vivo + plugins declarativos (**Interface Studio**) moldam a interface com Modo Seguro (`Ctrl+Shift+Alt+0`), e cards e agendadores `schedule.js` permanecem abertos sob AGPL-3.0.
+### O Etude é mais intuitivo do que o Anki — e preciso saber programar?
+Para a maioria dos estudantes, sim, e **você nunca precisa saber programar**. O Etude abre na hora no navegador (`etude.study/app/`) sem conta nem instalação, traz onboarding pulável com 5 presets (incluindo *Flashcards Simples* sem abas extras) e 18 idiomas, além de estatísticas modernas, temas claro/escuro, oclusão de imagem grátis, datas de prova e FSRS-6 já ligados por padrão — sem precisar assistir tutoriais longos, instalar add-ons ou mexer em HTML. Quando quiser customizar mais, o botão direito esconde qualquer tela da barra lateral, 7 temas + CSS ao vivo + plugins declarativos (**Interface Studio**) moldam a interface com Modo Seguro (`Ctrl+Shift+Alt+0`), e cards e agendadores `schedule.js` permanecem abertos sob AGPL-3.0.
 
 ### Importar meu baralho do Anki mantém o histórico de revisões?
 Sim. O Etude lê arquivos `.apkg` e `.colpkg` preservando baralhos, sub-baralhos, tags, tipos de nota, imagens, áudio e revisões anteriores para o FSRS-6 continuar de onde você parou.

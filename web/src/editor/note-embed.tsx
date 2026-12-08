@@ -89,7 +89,7 @@ function htmlDoc(src: string, head = ""): string {
   // Its height, and how wide its content is against the frame (`min` is a width the page asked for itself, with
   // <meta name="etude-min-width" content="640">; 0 never shrinks it), so a page too narrow for it can show it as a
   // picture instead.
-  const size = `<script>(()=>{const m=()=>{const t=document.querySelector('meta[name="etude-min-width"]'),n=t?Number(t.content):NaN;return n>=0?n:null};const s=()=>{const d=document.documentElement,b=document.body;const h=Math.ceil(Math.max(d.getBoundingClientRect().height,b?b.getBoundingClientRect().height:0));parent.postMessage({etudeEmbed:1,height:h,width:d.scrollWidth,view:innerWidth,min:m()},"*")};const ro=new ResizeObserver(s);ro.observe(document.documentElement);const ob=()=>{if(document.body)ro.observe(document.body);s()};if(document.readyState==="loading")addEventListener("DOMContentLoaded",ob);else ob();addEventListener("load",()=>{ob();setTimeout(s,400);setTimeout(s,1500)});s()})()</script>`;
+  const size = `<script>(()=>{const m=()=>{const t=document.querySelector('meta[name="etude-min-width"]'),n=t?Number(t.content):NaN;return n>=0?n:null};const s=()=>{if(innerWidth===0)return;const d=document.documentElement,b=document.body;const h=Math.ceil(Math.max(d.getBoundingClientRect().height,b?b.getBoundingClientRect().height:0));if(h<=0)return;parent.postMessage({etudeEmbed:1,height:h,width:d.scrollWidth,view:innerWidth,min:m()},"*")};const ro=new ResizeObserver(s);ro.observe(document.documentElement);const ob=()=>{if(document.body)ro.observe(document.body);s()};if(document.readyState==="loading")addEventListener("DOMContentLoaded",ob);else ob();addEventListener("load",()=>{ob();setTimeout(s,400);setTimeout(s,1500)});s()})()</script>`;
   const inject = `<meta http-equiv="Content-Security-Policy" content="${csp}"><base href="${origin}/"><style id="etude-host-theme">${themeCss(snap)}</style>${baseBodyCss ? `<style>${baseBodyCss}</style>` : ""}${themeBridge}${size}${head}`;
   if (fullDoc) {
     const cleaned = src.replace(/<meta[^>]+http-equiv\s*=\s*["']?content-security-policy["']?[^>]*>/gi, "").replace(/<base\b[^>]*>/gi, "");
@@ -99,17 +99,47 @@ function htmlDoc(src: string, head = ""): string {
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${inject}</head><body>${src}</body></html>`;
 }
 
+/** Remember last measured height per widget HTML so remounting a note/chat starts at the real height without jumping. */
+const frameHeightCache = new Map<string, number>();
+function heightKeyOf(html: string, head = ""): string {
+  let h = 2166136261;
+  for (let i = 0; i < html.length; i++) h = Math.imul(h ^ html.charCodeAt(i), 16777619);
+  for (let i = 0; i < head.length; i++) h = Math.imul(h ^ head.charCodeAt(i), 16777619);
+  return `${html.length}:${head.length}:${(h >>> 0).toString(36)}`;
+}
+function rememberFrameHeight(key: string, height: number) {
+  frameHeightCache.delete(key);
+  frameHeightCache.set(key, height);
+  while (frameHeightCache.size > 200) frameHeightCache.delete(frameHeightCache.keys().next().value!);
+}
+
 function useFrameDoc(html: string, key: number, head = "") {
-  const [url, setUrl] = useState<{ src?: string; srcDoc?: string } | null>(null);
+  const [url, setUrl] = useState<{ src?: string; srcDoc?: string } | null>(() => {
+    if (!isLocal()) return null;
+    return { srcDoc: stampScriptNonce(htmlDoc(html, head), currentFrameNonce()) };
+  });
+  const mounted = useRef(false);
   useEffect(() => {
     const doc = htmlDoc(html, head);
     // In serverless/mobile builds `src/browser/csp-boot.js` installs a nonce-only script policy that
     // srcDoc iframes inherit, so stamp the page nonce onto every `<script>` tag before mounting.
     // With a local server, a srcDoc frame would inherit `script-src 'self'` with no nonce, so the
     // server serves the sandboxed document from its own `/frame-doc` URL instead.
-    if (isLocal()) return void setUrl({ srcDoc: stampScriptNonce(doc, currentFrameNonce()) });
+    if (isLocal()) {
+      mounted.current = true;
+      return void setUrl({ srcDoc: stampScriptNonce(doc, currentFrameNonce()) });
+    }
     let live = true;
-    const t = setTimeout(() => void api.frameDoc(doc).then((j) => live && setUrl({ src: j.url })).catch(() => live && setUrl(null)), 120);
+    const load = () => void api.frameDoc(doc).then((j) => live && setUrl({ src: j.url })).catch(() => live && setUrl(null));
+    // First mount loads immediately; subsequent HTML changes while mounted (live editing code) debounce 120ms.
+    if (!mounted.current) {
+      mounted.current = true;
+      load();
+      return () => {
+        live = false;
+      };
+    }
+    const t = setTimeout(load, 120);
     return () => {
       live = false;
       clearTimeout(t);
@@ -126,7 +156,15 @@ export function HtmlFrame({ html, run = 0, height, title, className, minHeight =
   const { t } = useI18n();
   const frameTitle = title ?? t("notes.editor.portal.defaultTitle");
   const scheme = useScheme();
-  const [h, setH] = useState(160);
+  const hKey = heightKeyOf(html, head);
+  const cachedHeight = frameHeightCache.get(hKey);
+  const [h, setH] = useState(() => cachedHeight ?? 160);
+  const hKeyRef = useRef(hKey);
+  hKeyRef.current = hKey;
+  useEffect(() => {
+    const next = frameHeightCache.get(hKey);
+    if (next != null) setH(next);
+  }, [hKey]);
   const frame = useRef<HTMLIFrameElement>(null);
   const doc = useFrameDoc(html, run, head);
   const heard = useRef({ onMessage, onSize });
@@ -156,11 +194,12 @@ export function HtmlFrame({ html, run = 0, height, title, className, minHeight =
       } else if (e.data.midi === "disconnect") {
         midiUnsub?.();
         midiUnsub = null;
-      } else if (typeof e.data.height === "number") {
-        const height = Math.max(minHeight, Math.min(2400, e.data.height));
-        setH(height);
-        heard.current.onSize?.({ ...e.data, height });
-      } else heard.current.onMessage?.(e.data);
+      } else if (typeof e.data.height === "number" && e.data.height > 0 && e.data.view !== 0) {
+        const nextHeight = Math.max(minHeight, Math.min(2400, e.data.height));
+        rememberFrameHeight(hKeyRef.current, nextHeight);
+        setH(nextHeight);
+        heard.current.onSize?.({ ...e.data, height: nextHeight });
+      } else if (typeof e.data.height !== "number") heard.current.onMessage?.(e.data);
     };
     window.addEventListener("message", on);
     return () => {
@@ -171,8 +210,10 @@ export function HtmlFrame({ html, run = 0, height, title, className, minHeight =
   }, [minHeight]);
   return doc ? (
     <iframe key={`${doc.src ?? ""}${run}`} ref={frame} onLoad={pushTheme} sandbox="allow-scripts allow-pointer-lock" src={doc.src} srcDoc={doc.srcDoc} title={frameTitle} className={cn("note-embed-frame note-cards-frame", className)} style={{ height: height ?? h, colorScheme: scheme, ...style }} />
+  ) : cachedHeight != null ? (
+    <div style={{ height: height ?? h }} aria-hidden />
   ) : (
-    <div className="px-4 py-3 text-[13px] text-muted-foreground">{t("notes.editor.common.loading")}</div>
+    <div className="px-4 py-3 text-[13px] text-muted-foreground" style={{ height: height ?? h }}>{t("notes.editor.common.loading")}</div>
   );
 }
 

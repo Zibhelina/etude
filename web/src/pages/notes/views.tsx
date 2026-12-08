@@ -1180,24 +1180,27 @@ export function ScreenPane({ id, focused = true, strip, plus }: { id: string; fo
   );
 }
 
-/** A chat open as a tab: the pane's top bar, and under it the chat's own box (it's drawn above the pages, so it
- *  keeps going when its tab moves to another pane). */
-export function ChatPage({ id, strip, plus, onFocus }: { id: string; strip: React.ReactNode; plus: React.ReactNode; onFocus(): void }) {
+/** A chat open as a tab: the pane's top bar, and under it the chat's own box (kept mounted in its pane while
+ *  backgrounded so widget iframes never reload and scroll position never jumps on tab switch). */
+export function ChatPage({ id, active = true, strip, plus, onFocus }: { id: string; active?: boolean; strip: React.ReactNode; plus: React.ReactNode; onFocus(): void }) {
   const { t } = useI18n();
   const key = chatKey(id);
   const meta = useDock().metas[key];
   const profiles = useAgentProfiles();
+  const pageRef = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const focusPane = useRef(onFocus);
   focusPane.current = onFocus;
   useLayoutEffect(() => {
     const el = host.current!;
     const node = dockNode(key);
-    el.appendChild(node);
-    dock.setShown(key, true);
-    // A box that moved starts at its top: back to the newest message.
-    const log = node.querySelector<HTMLElement>("[data-agent-scroll]");
-    if (log) log.scrollTop = log.scrollHeight;
+    const moved = node.parentElement !== el;
+    if (moved) {
+      el.appendChild(node);
+      // A box that just mounted or moved from another pane starts at its top: back to the newest message.
+      const log = node.querySelector<HTMLElement>("[data-agent-scroll]");
+      if (log) log.scrollTop = log.scrollHeight;
+    }
     // The chat isn't this pane's child for React, so the pane hears about clicks and focus from the box itself.
     const f = () => focusPane.current();
     el.addEventListener("pointerdown", f, true);
@@ -1205,21 +1208,41 @@ export function ChatPage({ id, strip, plus, onFocus }: { id: string; strip: Reac
     return () => {
       el.removeEventListener("pointerdown", f, true);
       el.removeEventListener("focusin", f);
-      dock.setShown(key, false);
-      if (node.parentElement === el) node.remove();
+      if (node.parentElement === el) {
+        dock.setShown(key, false);
+        node.remove();
+      }
     };
   }, [key]);
-  const slot = useCallback((el: HTMLElement | null) => dock.setSlot(key, el), [key]);
+  useLayoutEffect(() => {
+    const box = pageRef.current;
+    dock.setShown(key, active);
+    if (!box) return;
+    if (active) {
+      box.style.height = "";
+      box.inert = false;
+    } else {
+      // Freeze to the pane's visible height so a tall scrollable note in the same pane never stretches hidden chats.
+      const paneH = box.closest<HTMLElement>(".note-pane-box")?.clientHeight || box.offsetHeight;
+      if (paneH > 0) box.style.height = `${paneH}px`;
+      box.inert = true;
+    }
+  }, [key, active]);
+  const slot = useCallback((el: HTMLElement | null) => dock.setSlot(key, active ? el : null), [key, active]);
   return (
-    <div className="note-canvas-page note-chat-page">
+    <div ref={pageRef} className={cn("note-canvas-page note-chat-page", !active && "is-hidden")} aria-hidden={!active || undefined}>
       <div className="note-topbar">
-        {strip ?? (
-          <span className="ns-tabname">
-            <AgentAvatar profile={profileFrom(profiles, meta?.profile || null)} size={16} /> {meta?.title || t("notes.tabs.newChat")}
-          </span>
-        )}
-        {plus}
-        <span ref={slot} className="note-chat-slot" />
+        {active ? (
+          <>
+            {strip ?? (
+              <span className="ns-tabname">
+                <AgentAvatar profile={profileFrom(profiles, meta?.profile || null)} size={16} /> {meta?.title || t("notes.tabs.newChat")}
+              </span>
+            )}
+            {plus}
+            <span ref={slot} className="note-chat-slot" />
+          </>
+        ) : null}
       </div>
       <div ref={host} className="note-chat-host" />
     </div>

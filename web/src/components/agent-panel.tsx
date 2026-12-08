@@ -551,10 +551,16 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
     if (active && stick.current) scrollToBottom();
   }, [active, conv?.id, conv?.messages, live, atts.length, scrollToBottom]);
 
-  // Switching to a chat tab or opening another conversation always lands at the very bottom.
+  // Opening a conversation lands at the bottom; returning to the same tab keeps where you scrolled
+  // (or stays pinned to the bottom if you were already there).
+  const scrolledConv = useRef<string | null>(null);
   useLayoutEffect(() => {
     if (!active) return;
-    stick.current = true;
+    const nextId = conv?.id ?? null;
+    const changed = scrolledConv.current !== nextId;
+    scrolledConv.current = nextId;
+    if (changed) stick.current = true;
+    if (!stick.current) return;
     scrollToBottom();
     let raf2 = 0;
     const raf1 = requestAnimationFrame(() => {
@@ -1529,9 +1535,11 @@ export function AgentPanel({ width, setWidth, onClose, onChanged, onProfile }: {
           </RoundButton>
         )}
       </div>
-      {tabs.map((t) => (
-        <ChatTab key={t.key} tab={t} active={t.key === active} ask={askTab.current === t.key} phone={phone} onClose={onClose} onChanged={onChanged} onMeta={onMeta} onConv={onConv} onPick={onPick} onDeleted={onDeleted} onOpenNew={openInTab} />
-      ))}
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        {tabs.map((t) => (
+          <ChatTab key={t.key} tab={t} active={t.key === active} ask={askTab.current === t.key} phone={phone} onClose={onClose} onChanged={onChanged} onMeta={onMeta} onConv={onConv} onPick={onPick} onDeleted={onDeleted} onOpenNew={openInTab} />
+        ))}
+      </div>
     </div>
   );
 }
@@ -1678,6 +1686,9 @@ const ChatTab = memo(function ChatTab({ tab, active, ask, phone, docked = false,
   const [coinFlipping, setCoinFlipping] = useState(false);
   const quietEmpty = !notConfigured && empty && (!(profile?.banner && profile.available) || coinFlipping);
   const emptyToday = useAgentToday(quietEmpty);
+  useLayoutEffect(() => {
+    if (panel.current) panel.current.inert = !active && !docked;
+  }, [active, docked]);
 
   return (
     <ProfileContext.Provider value={profile}>
@@ -1687,8 +1698,12 @@ const ChatTab = memo(function ChatTab({ tab, active, ask, phone, docked = false,
       role="tabpanel"
       data-agent-tab={active ? "on" : "off"}
       data-chat={conv?.id ?? ""}
-      hidden={!active && !docked}
-      className={cn("relative min-h-0 flex-1", active || docked ? "flex" : "hidden", dragging && "outline-2 -outline-offset-2 outline-ring/60")}
+      aria-hidden={(!active && !docked) || undefined}
+      className={cn(
+        "flex min-h-0 flex-1",
+        active || docked ? "relative" : "pointer-events-none invisible absolute inset-0 -z-10",
+        dragging && "outline-2 -outline-offset-2 outline-ring/60",
+      )}
       onDragOver={(e) => {
         if (e.dataTransfer.types.includes("Files")) {
           e.preventDefault();

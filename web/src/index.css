@@ -3315,6 +3315,7 @@ body.note-dragging .note-row:hover:not(.is-drop-into) { background: transparent;
 .note-canvas-page .note-topbar, .notes-main:has(> .note-tabs) .note-canvas-page .note-topbar { position: relative; top: 0; }
 .note-canvas-page .note-topbar { flex-shrink: 0; }
 /* A chat open as a tab fills its pane the same way; its messages keep a readable width in a wide one. */
+.note-chat-page.is-hidden { position: absolute; top: 0; left: 0; right: 0; visibility: hidden; pointer-events: none; z-index: -1; overflow: hidden; }
 .note-chat-host { display: flex; min-height: 0; flex: 1; flex-direction: column; }
 /* Beside the pages the side panel has a hairline on its edge, like the one between two panes. */
 .achat[data-agent-panel]:not(.fixed) { box-shadow: inset 1px 0 0 var(--border); }
@@ -3638,7 +3639,7 @@ body.sb-dragging .notes-split.is-multi .note-pane-box,
 body.sb-dragging .note-split-bar { transition: none !important; }
 .notes-split.is-multi .note-pane { min-height: 100%; }
 /* A canvas, PDF or code file fills its pane (a percentage of min-height gives the board no height at all). */
-.notes-split.is-multi .note-pane:has(> .note-canvas-page) { height: 100%; }
+.notes-split.is-multi .note-pane:has(> .note-canvas-page:not(.is-hidden)) { height: 100%; }
 .notes-split.is-multi .note-canvas-page { height: 100%; }
 .notes-split.is-multi .note-sheet { padding: 32px 28px 30vh; }
 .notes-split.is-multi .note-topbar { padding: 0 12px 0 16px; }

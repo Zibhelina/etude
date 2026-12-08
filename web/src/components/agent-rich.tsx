@@ -255,17 +255,28 @@ function HtmlWidget({ html, height, bare = false }: { html: string; height?: num
   );
 }
 
+const fileHtmlCache = new Map<string, string>();
+function cacheFileHtml(src: string, html: string) {
+  fileHtmlCache.delete(src);
+  fileHtmlCache.set(src, html);
+  while (fileHtmlCache.size > 60) fileHtmlCache.delete(fileHtmlCache.keys().next().value!);
+}
+
 function FileWidget({ src, height, bare = false }: { src: string; height?: number; bare?: boolean }) {
-  const [html, setHtml] = useState<string | null>(null);
+  const [html, setHtml] = useState<string | null>(() => fileHtmlCache.get(src) ?? null);
   const [err, setErr] = useState(false);
   useEffect(() => {
     let on = true;
+    const cached = fileHtmlCache.get(src) ?? null;
     setErr(false);
-    setHtml(null);
+    setHtml(cached);
     etudeFetch(src)
       .then((r) => (r.ok ? r.text() : Promise.reject(new Error(String(r.status)))))
-      .then((t) => on && setHtml(t))
-      .catch(() => on && setErr(true));
+      .then((t) => {
+        cacheFileHtml(src, t);
+        if (on && t !== cached) setHtml(t);
+      })
+      .catch(() => on && !cached && setErr(true));
     return () => {
       on = false;
     };
@@ -288,9 +299,9 @@ function UrlWidget({ url, height, bare = false }: { url: string; height?: number
     const on = (e: MessageEvent) => {
       if (e.source !== frame.current?.contentWindow) return;
       const d = e.data;
-      if (d?.lotus === 1 && d.type === "resize" && typeof d.height === "number") setH(Math.max(80, Math.min(1400, d.height)));
+      if (d?.lotus === 1 && d.type === "resize" && typeof d.height === "number" && d.height > 0 && d.view !== 0) setH(Math.max(80, Math.min(1400, d.height)));
       else if (d?.lotus === 1 && d.type === "submit" && typeof d.text === "string") sendRef.current(d.text);
-      else if (d?.etudeEmbed === 1 && typeof d.height === "number") setH(Math.max(80, Math.min(1400, d.height)));
+      else if (d?.etudeEmbed === 1 && typeof d.height === "number" && d.height > 0 && d.view !== 0) setH(Math.max(80, Math.min(1400, d.height)));
     };
     window.addEventListener("message", on);
     return () => window.removeEventListener("message", on);

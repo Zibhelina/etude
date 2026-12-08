@@ -220,9 +220,10 @@ type PaneCtx = {
 };
 
 /** One open page and its own top bar, editor and saving. With one pane it scrolls with the window, as before. */
-function NotePane({ pane, noteId, ctx, focused, activePane, zoom, strip, plus }: {
+function NotePane({ pane, noteId, tabs, ctx, focused, activePane, zoom, strip, plus }: {
   pane: string;
   noteId: string | null;
+  tabs: string[];
   ctx: PaneCtx;
   focused: boolean;
   activePane: boolean;
@@ -563,11 +564,19 @@ function NotePane({ pane, noteId, ctx, focused, activePane, zoom, strip, plus }:
               {fmtFixedPercent(zoom, 0)}
             </button>
           )}
+          {tabs.filter(isChatTab).map((tid) => (
+            <ChatPage
+              key={tid}
+              id={tid}
+              active={tid === noteId}
+              strip={tid === noteId ? strip : null}
+              plus={tid === noteId ? plus : null}
+              onFocus={() => ctx.focus(pane)}
+            />
+          ))}
           {isScreenTab(noteId) ? (
             <ScreenPane id={noteId} focused={activePane} strip={strip} plus={plus} />
-          ) : isChatTab(noteId) ? (
-            <ChatPage key={noteId} id={noteId} strip={strip} plus={plus} onFocus={() => ctx.focus(pane)} />
-          ) : isWebTab(noteId) ? (
+          ) : isChatTab(noteId) ? null : isWebTab(noteId) ? (
             <WebPage
               key={noteId}
               id={noteId}
@@ -2976,7 +2985,7 @@ export function NotesPage({
                 className={cn("note-pane-box", g && g.x > 0.001 && "has-left", g && g.y > 0.001 && "has-top")}
                 style={g ? { left: `${g.x * 100}%`, top: `${g.y * 100}%`, width: `${g.w * 100}%`, height: `${g.h * 100}%` } : undefined}
               >
-                <NotePane pane={p.id} noteId={p.active} ctx={ctx} focused={multi && layout.focus === p.id} activePane={layout.focus === p.id} zoom={paneZoom(p)} strip={strip} plus={plus} />
+                <NotePane pane={p.id} noteId={p.active} tabs={p.tabs} ctx={ctx} focused={multi && layout.focus === p.id} activePane={layout.focus === p.id} zoom={paneZoom(p)} strip={strip} plus={plus} />
               </div>
             );
           })}

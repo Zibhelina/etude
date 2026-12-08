@@ -104,12 +104,19 @@
 }
 .faq summary::-webkit-details-marker { display: none; }
 .faq summary::after {
-  content: "+"; display: inline-grid; place-items: center; width: 1.65rem; height: 1.65rem;
-  border-radius: 50%; background: var(--card); border: 1px solid var(--border);
-  font-weight: 500; font-size: 1.05rem; color: var(--muted-foreground); flex: none;
-  transition: rotate 0.22s var(--ease);
+  content: ""; display: inline-block; width: 1.65rem; height: 1.65rem;
+  border-radius: 50%; border: 1px solid var(--border); flex: none;
+  color: var(--muted-foreground);
+  background-color: var(--card);
+  background-image:
+    linear-gradient(currentColor, currentColor),
+    linear-gradient(currentColor, currentColor);
+  background-size: 0.625rem 1.5px, 1.5px 0.625rem;
+  background-position: center;
+  background-repeat: no-repeat;
+  transition: rotate 0.22s var(--ease), color 0.16s, border-color 0.16s;
 }
-.faq details[open] summary::after { rotate: 45deg; color: var(--brand); }
+.faq details[open] summary::after { rotate: 45deg; color: var(--brand); border-color: var(--brand-border); }
 .faq details p { margin: 0 0 1.15rem; color: var(--secondary-ink); font-size: 0.94rem; line-height: 1.7; }
 
 .legal { padding: 3.5rem 0 4.5rem; }

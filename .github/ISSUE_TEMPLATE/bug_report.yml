@@ -1,0 +1,68 @@
+name: Bug report
+description: Report something that broke or behaves unexpectedly
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug. For security vulnerabilities, please open a [private security advisory](https://github.com/Zibhelina/etude/security/advisories/new) instead.
+
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Describe the bug and what you expected to happen instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Minimal steps so we can reproduce the issue locally.
+      placeholder: |
+        1. Open ...
+        2. Click / run ...
+        3. See error ...
+    validations:
+      required: true
+
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Where did this happen?
+      options:
+        - Desktop app (macOS)
+        - Desktop app (Windows)
+        - Desktop app (Linux)
+        - Self-hosted server (etude serve)
+        - Web edition (etude.study/app)
+        - CLI or MCP
+        - Mobile app (iOS / Android)
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Etude version
+      description: App version (Settings → About) or output of `etude --version`.
+      placeholder: e.g. 3.8.3
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: OS, browser, and Node version
+      description: Optional details if relevant (e.g. macOS 15, Chrome 135, Node 24.x).
+    validations:
+      required: false
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: Logs, screenshots, or sample pack
+      description: Paste any relevant console output, screenshots, or a minimal `.pack.json` (please remove any personal data first).
+    validations:
+      required: false

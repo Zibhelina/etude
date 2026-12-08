@@ -1474,7 +1474,7 @@ export function AgentPanel({ width, setWidth, onClose, onChanged, onProfile }: {
       data-agent-panel
       className={cn(
         "achat flex flex-col text-foreground",
-        phone ? "agent-sheet-in fixed inset-x-0 top-0 z-50 h-dvh pt-[env(safe-area-inset-top)]" : cramped ? "agent-panel-in fixed top-0 right-0 z-40 h-dvh max-w-full bg-background shadow-[-24px_0_60px_rgb(0_0_0/0.18)]" : "agent-panel-in sticky top-0 h-dvh shrink-0",
+        phone ? "agent-sheet-in fixed inset-x-0 top-0 z-50 h-dvh pt-[env(safe-area-inset-top)]" : cramped ? "agent-panel-in fixed top-0 right-0 z-40 h-dvh max-w-full bg-background shadow-[-1px_0_0_var(--et-hairline),-4px_0_12px_-2px_rgb(0_0_0/0.22),-10px_0_20px_-8px_rgb(0_0_0/0.18)]" : "agent-panel-in sticky top-0 h-dvh shrink-0",
       )}
       style={phone ? (vv ? { height: vv.h, top: vv.top } : undefined) : { width: shown }}
     >
@@ -1766,7 +1766,7 @@ const ChatTab = memo(function ChatTab({ tab, active, ask, phone, docked = false,
       )}
       <div className="relative flex min-h-0 flex-1 flex-col" data-agent-empty={quietEmpty ? "" : undefined}>
       <div className={cn("relative min-h-0", quietEmpty ? "flex-[1_1_auto]" : "flex-1")}>
-        <div aria-hidden data-agent-fade className={cn("pointer-events-none absolute inset-x-0 top-0 z-10 h-6 bg-gradient-to-b from-[var(--achat-bg)] to-transparent transition-opacity duration-200", scrolled ? "opacity-100" : "opacity-0")} />
+        <div aria-hidden data-agent-fade className={cn("achat-top-fade pointer-events-none absolute inset-x-0 top-0 z-10 h-7 transition-opacity duration-200", scrolled ? "opacity-100" : "opacity-0")} />
         <div
           ref={scroller}
           data-agent-scroll
@@ -2354,8 +2354,8 @@ export function Composer({ chat, phone: _phone, compact = false, below = false, 
               <div
                 className="flex h-6 min-w-0 flex-1 items-center justify-end gap-[3px] overflow-hidden px-1"
                 style={{
-                  WebkitMaskImage: "linear-gradient(90deg, transparent 0%, #000 7%, #000 93%, transparent 100%)",
-                  maskImage: "linear-gradient(90deg, transparent 0%, #000 7%, #000 93%, transparent 100%)",
+                  WebkitMaskImage: "linear-gradient(90deg, transparent 0%, rgb(0 0 0 / 0.25) 2.5%, rgb(0 0 0 / 0.72) 5%, #000 8%, #000 92%, rgb(0 0 0 / 0.72) 95%, rgb(0 0 0 / 0.25) 97.5%, transparent 100%)",
+                  maskImage: "linear-gradient(90deg, transparent 0%, rgb(0 0 0 / 0.25) 2.5%, rgb(0 0 0 / 0.72) 5%, #000 8%, #000 92%, rgb(0 0 0 / 0.72) 95%, rgb(0 0 0 / 0.25) 97.5%, transparent 100%)",
                 }}
                 aria-hidden="true"
               >

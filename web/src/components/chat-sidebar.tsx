@@ -485,7 +485,7 @@ export function ChatSidebar({ convs, profiles, active, current, overlay, embedde
           </>
         )}
       </div>
-      {!embedded && <div className="pointer-events-none absolute inset-x-0 bottom-0 h-7 bg-gradient-to-t from-[var(--et-tile-bg)] to-transparent" aria-hidden="true" />}
+      {!embedded && <div className="csb-tile-fade" aria-hidden="true" />}
     </aside>
   );
 }

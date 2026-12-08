@@ -187,7 +187,7 @@ export function VoiceDictationDialog({
     >
       <div className="fixed inset-0 bg-black/55 backdrop-blur-sm" onClick={onClose} />
       <div
-        className="relative z-10 flex max-h-[82vh] w-full max-w-[440px] flex-col overflow-hidden rounded-[22px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] shadow-[0_24px_64px_rgb(0_0_0/0.45)]"
+        className="relative z-10 flex max-h-[82vh] w-full max-w-[440px] flex-col overflow-hidden rounded-[22px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] shadow-[var(--et-glass-shadow-lg)]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex shrink-0 items-center justify-between gap-2 px-5 pt-4 pb-3">
@@ -601,7 +601,7 @@ export function ReadAloudDialog({
     >
       <div className="fixed inset-0 bg-black/55 backdrop-blur-sm" onClick={onClose} />
       <div
-        className="relative z-10 flex max-h-[82vh] w-full max-w-[440px] flex-col overflow-hidden rounded-[22px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] shadow-[0_24px_64px_rgb(0_0_0/0.45)]"
+        className="relative z-10 flex max-h-[82vh] w-full max-w-[440px] flex-col overflow-hidden rounded-[22px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] shadow-[var(--et-glass-shadow-lg)]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex shrink-0 items-center justify-between gap-2 px-5 pt-4 pb-3">

@@ -452,7 +452,7 @@ export function BannerDialog({ open, onOpenChange, avatar, saved, letter }: { op
           <div role="radiogroup" aria-label={t("settings.profile.bannerDialog.fromPicture")} className={cn("grid gap-2.5", phone ? "grid-cols-3" : "grid-cols-6")}>
             <Tile on={sameDraft(null)} onClick={() => setDraft(null)} label={t("settings.profile.bannerDialog.matchPicture")} wide data={{ "data-banner-tile": "match" }}>
               <MatchArt avatar={avatar} />
-              <span aria-hidden className="absolute inset-0 bg-gradient-to-r from-black/35 via-black/10 to-transparent" />
+              <span aria-hidden className="absolute inset-0 bg-[linear-gradient(90deg,rgb(0_0_0/0.35)_0%,rgb(0_0_0/0.24)_28%,rgb(0_0_0/0.11)_55%,rgb(0_0_0/0.03)_80%,transparent_100%)]" />
               <span className="absolute inset-y-0 left-2 flex items-center gap-2 text-[12px] font-semibold whitespace-nowrap text-white [text-shadow:0_1px_3px_rgb(0_0_0/0.4)]">
                 <span className="rounded-full shadow-[0_0_0_1.5px_rgb(255_255_255/0.85)]"><AvatarPic value={avatar} size={24} initial={letter || undefined} /></span>
                 {t("settings.profile.bannerDialog.matchPicture")}

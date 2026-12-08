@@ -79,7 +79,7 @@ export function PaidCover({ entry }: { entry: PaidEntry }) {
   const { t } = useI18n();
   if (entry.cover) return <TitledCover src={entry.cover} local={false} eyebrow={t("market.kind.deck")} name={entry.name} official={isOfficial(entry.author, entry.soldBy)} />;
   return (
-    <div className="flex size-full min-w-0 flex-col justify-center gap-2 overflow-hidden bg-gradient-to-br from-primary/14 via-[var(--et-tile-bg)] to-[var(--et-tile-elevated)] p-4">
+    <div className="flex size-full min-w-0 flex-col justify-center gap-2 overflow-hidden bg-[linear-gradient(135deg,color-mix(in_oklab,var(--primary)_14%,var(--et-tile-bg))_0%,var(--et-tile-bg)_52%,var(--et-tile-elevated)_100%)] p-4">
       {(entry.preview.length ? entry.preview : [{ fields: { front: entry.name } }]).slice(0, 2).map((p: any, i: number) => (
         <div key={i} className="mk-serif truncate rounded-[12px] border border-[var(--et-tile-border)] bg-[var(--et-tile-elevated)] px-3.5 py-2.5 text-[14.5px] text-foreground" style={{ marginLeft: i * 10, opacity: 1 - i * 0.28 }}>
           {String(Object.values(p.fields ?? {})[0] ?? entry.name).replace(/<[^>]+>/g, "")}
@@ -283,7 +283,7 @@ export function PaidDetail({ entry, signedIn, menu, notice, onBack, onChanged }:
           {entry.cover ? (
             <img src={entry.cover} alt="" className="size-full object-cover object-[76%_50%]" />
           ) : (
-            <div className="grid size-full place-items-center bg-gradient-to-br from-primary/20 via-card to-card text-primary">
+            <div className="grid size-full place-items-center bg-[linear-gradient(135deg,color-mix(in_oklab,var(--primary)_20%,var(--card))_0%,var(--card)_58%,var(--card)_100%)] text-primary">
               <ShoppingBag className="size-10" />
             </div>
           )}

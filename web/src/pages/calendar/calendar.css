@@ -1440,13 +1440,13 @@ html:not(.dark) .cal-span-bar {
   padding: 14px 16px;
   background: color-mix(in oklab, var(--popover) 96%, var(--foreground) 2%);
   border: 1px solid color-mix(in oklab, var(--foreground) 12%, transparent);
-  box-shadow: 0 12px 32px -12px rgb(0 0 0 / 0.28), 0 1px 4px rgb(0 0 0 / 0.1);
+  box-shadow: var(--et-glass-shadow);
 }
 
 html:not(.dark) .cal-popover-card {
   background: var(--popover);
   border-color: color-mix(in oklab, var(--foreground) 10%, transparent);
-  box-shadow: 0 10px 28px -10px rgb(0 0 0 / 0.14), 0 1px 3px rgb(0 0 0 / 0.06);
+  box-shadow: var(--et-glass-shadow);
 }
 
 /* Mobile >= 44px touch targets */

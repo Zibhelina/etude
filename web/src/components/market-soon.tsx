@@ -15,7 +15,7 @@ export const soonMeta = (e: ComingSoonEntry) => e.facts.slice(0, 2).map((f) => `
 export function SoonCover({ entry }: { entry: ComingSoonEntry }) {
   if (entry.cover) return <EtudeImg src={api.comingSoonUrl(entry.id, "cover")} alt="" loading="lazy" />;
   return (
-    <div className="flex size-full items-center justify-center gap-2.5 bg-gradient-to-br from-primary/15 via-[var(--et-tile-bg)] to-[var(--et-tile-elevated)] px-5 text-muted-foreground">
+    <div className="flex size-full items-center justify-center gap-2.5 bg-[linear-gradient(135deg,color-mix(in_oklab,var(--primary)_15%,var(--et-tile-bg))_0%,var(--et-tile-bg)_52%,var(--et-tile-elevated)_100%)] px-5 text-muted-foreground">
       <Layers className="size-4 shrink-0 text-primary" />
       <span className="mk-serif truncate text-[17px] text-foreground">{entry.name}</span>
     </div>
@@ -48,7 +48,7 @@ export function SoonDetail({ entry, menu, onBack }: { entry: ComingSoonEntry; me
           {entry.cover ? (
             <EtudeImg src={api.comingSoonUrl(entry.id, "cover")} alt="" className="size-full object-cover object-[76%_50%]" />
           ) : (
-            <div className="grid size-full place-items-center bg-gradient-to-br from-primary/20 via-card to-card text-primary">
+            <div className="grid size-full place-items-center bg-[linear-gradient(135deg,color-mix(in_oklab,var(--primary)_20%,var(--card))_0%,var(--card)_58%,var(--card)_100%)] text-primary">
               <Hourglass className="size-10" />
             </div>
           )}

@@ -698,7 +698,7 @@ export function PluginHost() {
             role="status"
             aria-live="polite"
             data-plugin-safe-mode="1"
-            className="items-center gap-2 rounded-full border border-border bg-card/95 px-3.5 py-1.5 text-xs text-foreground shadow-[0_10px_30px_rgb(0_0_0/0.22)] ring-1 ring-amber-600/35 backdrop-blur-md dark:shadow-[0_10px_30px_rgb(0_0_0/0.45)] dark:ring-amber-400/35"
+            className="items-center gap-2 rounded-full border border-border bg-card/95 px-3.5 py-1.5 text-xs text-foreground shadow-[var(--et-glass-shadow)] ring-1 ring-amber-600/35 backdrop-blur-md dark:ring-amber-400/35"
           >
             <ShieldAlert className="size-3.5 shrink-0 text-amber-700 dark:text-amber-400" aria-hidden />
             <span className="font-medium text-foreground">Interface plugins paused</span>
@@ -802,7 +802,7 @@ function FloatingPanel({
       className={
         full
           ? "fixed inset-0 z-50 flex flex-col overflow-hidden bg-background"
-          : "fixed z-40 overflow-hidden rounded-2xl border border-border bg-card/95 shadow-[0_14px_38px_rgb(0_0_0/0.24)] backdrop-blur-md"
+          : "fixed z-40 overflow-hidden rounded-2xl border border-border bg-card/95 shadow-[var(--et-glass-shadow-lg)] backdrop-blur-md"
       }
       style={full ? undefined : { left: panel.x, top: panel.y, width: panel.width }}
     >

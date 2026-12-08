@@ -67,7 +67,23 @@
 .ns-card:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .ns-card, .ns-card:hover { transition: none; transform: none; } }
 .ns-pv { position: relative; height: 168px; overflow: hidden; background: var(--background); border-bottom: 1px solid var(--et-hairline); container-type: inline-size; }
-.ns-pv::after { content: ""; position: absolute; inset: auto 0 0; height: 64px; background: linear-gradient(transparent, var(--background)); pointer-events: none; }
+.ns-pv::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 72px;
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    color-mix(in oklab, var(--background) 5%, transparent) 16%,
+    color-mix(in oklab, var(--background) 19%, transparent) 34%,
+    color-mix(in oklab, var(--background) 42%, transparent) 52%,
+    color-mix(in oklab, var(--background) 69%, transparent) 70%,
+    color-mix(in oklab, var(--background) 90%, transparent) 86%,
+    var(--background) 100%
+  );
+  pointer-events: none;
+}
 .ns-foot { padding: 11px 16px 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; color: var(--muted-foreground); }
 .ns-pin { position: absolute; top: 9px; right: 9px; z-index: 3; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 999px; border: 1px solid var(--et-glass-border); background: var(--et-glass-bg-strong); color: var(--muted-foreground); cursor: pointer; opacity: 0; transition: opacity 0.14s, color 0.14s, transform 200ms var(--et-spring); }
 .ns-card:hover .ns-pin, .ns-card:focus-within .ns-pin, .ns-pin.is-on { opacity: 1; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }

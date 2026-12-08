@@ -617,7 +617,7 @@ function MarketSquircle({ it, size = 56, className }: { it: AnyItem; size?: numb
     content = it.e.cover ? (
       <EtudeImg src={api.comingSoonUrl(it.e.id, "cover")} alt="" loading="lazy" className="size-full object-cover object-[76%_50%]" />
     ) : (
-      <div className="grid size-full place-items-center bg-gradient-to-br from-primary/20 via-card to-card text-primary">
+      <div className="grid size-full place-items-center bg-[linear-gradient(135deg,color-mix(in_oklab,var(--primary)_20%,var(--card))_0%,var(--card)_58%,var(--card)_100%)] text-primary">
         <Hourglass className="size-[42%]" strokeWidth={1.9} />
       </div>
     );
@@ -625,7 +625,7 @@ function MarketSquircle({ it, size = 56, className }: { it: AnyItem; size?: numb
     content = it.e.cover ? (
       <img src={it.e.cover} alt="" loading="lazy" className="size-full object-cover object-[76%_50%]" />
     ) : (
-      <div className="grid size-full place-items-center bg-gradient-to-br from-primary/20 via-card to-card text-primary">
+      <div className="grid size-full place-items-center bg-[linear-gradient(135deg,color-mix(in_oklab,var(--primary)_20%,var(--card))_0%,var(--card)_58%,var(--card)_100%)] text-primary">
         <Layers className="size-[42%]" strokeWidth={1.9} />
       </div>
     );
@@ -638,7 +638,7 @@ function MarketSquircle({ it, size = 56, className }: { it: AnyItem; size?: numb
     } else {
       const Icon = KIND_ICON[e.kind];
       content = (
-        <div className="grid size-full place-items-center bg-gradient-to-br from-primary/18 via-card to-background text-primary">
+        <div className="grid size-full place-items-center bg-[linear-gradient(135deg,color-mix(in_oklab,var(--primary)_18%,var(--card))_0%,var(--card)_52%,var(--background)_100%)] text-primary">
           <Icon className="size-[44%]" />
         </div>
       );
@@ -1116,7 +1116,7 @@ function Cover({ entry }: { entry: MarketEntry }) {
   const Icon = KIND_ICON[entry.kind];
   const samples: string[] = s.samples ?? [];
   return (
-    <div className="flex size-full min-w-0 flex-col gap-2.5 overflow-hidden bg-gradient-to-br from-primary/14 via-[var(--et-tile-bg)] to-[var(--et-tile-elevated)] p-4">
+    <div className="flex size-full min-w-0 flex-col gap-2.5 overflow-hidden bg-[linear-gradient(135deg,color-mix(in_oklab,var(--primary)_14%,var(--et-tile-bg))_0%,var(--et-tile-bg)_52%,var(--et-tile-elevated)_100%)] p-4">
       <div className="mk-eyebrow flex items-center gap-1.5 text-primary"><Icon className="size-3.5" />{kindLabel(entry.kind)}</div>
       <div className="flex min-h-0 flex-1 flex-col justify-center gap-1.5">
         {(samples.length ? samples : [entry.name]).slice(0, 2).map((line, i) => (

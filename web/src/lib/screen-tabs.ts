@@ -4,6 +4,7 @@
 import { useSyncExternalStore } from "react";
 import { windowStore } from "@/lib/window-store";
 import { t } from "@/lib/i18n";
+import { getPluginScreenTitle } from "@/lib/plugin-ui";
 
 export const SCREEN_PREFIX = "screen:";
 export const isScreenTab = (id: string | null | undefined): id is string => typeof id === "string" && id.startsWith(SCREEN_PREFIX);
@@ -84,6 +85,17 @@ export function screenTitle(route: string | null): string {
   if ((u.pathname === "/study" || u.pathname === "/watch") && last) return last;
   if (u.pathname === "/stats" && last) return t("notes.screen.statsForDeck", { deck: last });
   if (u.pathname === "/market") return "Market";
+  if (u.pathname === "/calendar") return "Calendar";
+  if (u.pathname.startsWith("/plugin/")) {
+    const parts = u.pathname.slice("/plugin/".length).split("/");
+    if (parts.length === 2 && parts[0] && parts[1]) {
+      try {
+        const pid = decodeURIComponent(parts[0]);
+        const sid = decodeURIComponent(parts[1]);
+        return getPluginScreenTitle(pid, sid) ?? sid;
+      } catch {}
+    }
+  }
   const key = NAMES[screenOf(route)];
   return key ? t(key) : "Etude";
 }

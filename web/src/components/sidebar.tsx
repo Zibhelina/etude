@@ -1,9 +1,10 @@
 // The desktop and iPad sidebar ("Panel"): attached full height on the left, the wordmark and its toggle on top,
 // the screens in two groups (Study, Make), and at the bottom the update button and who you are with Sync's state.
 // Collapsed it folds to a rail of icons, in one motion (see Sidebar). Only desktops (the desktop app, browsers, iPad) get it, at any width; phones get the tab island.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { FilePlus2, FolderPlus, Pin, Waypoints } from "lucide-react";
+import { Check, FilePlus2, FolderPlus, Pin, Waypoints } from "lucide-react";
+import { toast } from "sonner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { SidebarIcon } from "@/components/sidebar-icon";
 import { Wordmark } from "@/components/logo";
@@ -20,7 +21,28 @@ import { openNoteGraph } from "@/components/note-graph";
 import { etudeFetch, isLocal } from "@/lib/transport";
 import { navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
-import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu";
+import {
+  ContextMenu,
+  ContextMenuCheckboxItem,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuLabel,
+  ContextMenuSeparator,
+  ContextMenuSub,
+  ContextMenuSubContent,
+  ContextMenuSubTrigger,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu";
+import {
+  SIDEBAR_ROUTES,
+  WORKSPACE_PRESETS,
+  applyWorkspacePreset,
+  resetSidebarItems,
+  setSidebarItemVisible,
+  toggleSidebarItem,
+  useSidebarPrefs,
+  type SidebarRoute,
+} from "@/lib/sidebar-prefs";
 import { SB_DEFAULT, SB_FOLD, SB_RAIL, SB_MAX, SB_MIN, SHOW_CHATS_EVENT, runNotesAction, setNotesPagesOpen, setNotesSlot, setSidebarWidth, useNotesPagesOpen, useSidebarWidth, type NotesAction } from "@/lib/sidebar-slot";
 
 type Item = { to: string; label: string; labelKey?: string; beta?: boolean; icon: (p: { className?: string }) => React.ReactNode; match(p: string): boolean };
@@ -35,7 +57,7 @@ export const NAV_GROUPS: { label: string; labelKey: string; items: Item[] }[] = 
       { to: "/agents", label: "Agents", labelKey: "shell.nav.agents", icon: AgentsIcon, match: (p) => p === "/agents" },
       { to: "/browse", label: "Browse", labelKey: "shell.nav.browse", icon: BrowseIcon, match: (p) => p === "/browse" },
       { to: "/stats", label: "Stats", labelKey: "shell.nav.stats", icon: StatsIcon, match: (p) => p === "/stats" },
-      { to: "/agenda", label: "Agenda", labelKey: "shell.nav.agenda", icon: AgendaIcon, match: (p) => p === "/agenda" },
+      { to: "/agenda", label: "Calendar", labelKey: "shell.nav.agenda", icon: AgendaIcon, match: (p) => p === "/agenda" || p === "/calendar" },
       { to: "/archive", label: "Archive", labelKey: "shell.nav.archive", icon: ArchiveIcon, match: (p) => p === "/archive" },
     ],
   },
@@ -103,6 +125,15 @@ export function Sidebar({ path, mode, onMode }: { path: string; mode: "open" | "
   const hide = collapsed ? { "aria-hidden": true, tabIndex: -1 } : {};
   const width = useSidebarWidth();
   const pagesOpen = useNotesPagesOpen();
+  const prefs = useSidebarPrefs();
+  const hiddenSet = useMemo(() => new Set<SidebarRoute>(prefs.hidden), [prefs.hidden]);
+  const visibleGroups = useMemo(
+    () =>
+      NAV_GROUPS
+        .map((g) => ({ ...g, items: g.items.filter((n) => !hiddenSet.has(n.to as SidebarRoute)) }))
+        .filter((g) => g.items.length > 0),
+    [hiddenSet],
+  );
   const [drag, setDrag] = useState<number | null>(null);
   const shown = drag ?? (none ? 0 : collapsed ? SB_RAIL : width);
 
@@ -449,6 +480,18 @@ export function Sidebar({ path, mode, onMode }: { path: string; mode: "open" | "
 
   useEffect(() => () => clearTimers(), [clearTimers]);
 
+  // Automatically close any active Notebook / Agents drawer if its sidebar route is hidden.
+  useEffect(() => {
+    if (hiddenSet.has("/notes")) {
+      if (docked === "notes") closeDock();
+      if (peek === "notes") closePeek();
+    }
+    if (hiddenSet.has("/agents")) {
+      if (docked === "agents") closeDock();
+      if (peek === "agents") closePeek();
+    }
+  }, [hiddenSet, docked, peek, closeDock, closePeek]);
+
   // Ctrl+Shift+S from a docked chat toggles the docked Agents sidebar.
   useEffect(() => {
     const onShowChats = () => toggleDock("agents");
@@ -578,6 +621,8 @@ export function Sidebar({ path, mode, onMode }: { path: string; mode: "open" | "
 
   return (
     <>
+    <ContextMenu onOpenChange={(open) => open && closePeek()}>
+      <ContextMenuTrigger asChild>
     <aside
       ref={sidebarRef}
       aria-label={t("shell.nav.mainAria")}
@@ -591,7 +636,7 @@ export function Sidebar({ path, mode, onMode }: { path: string; mode: "open" | "
     >
       {!none && <ResizeGrip collapsed={collapsed} width={width} onToggle={onToggle} onDrag={setDrag} />}
       <div className="relative mb-3.5 h-10 shrink-0">
-        <button {...hide} onClick={() => navigate("/")} aria-label={t("shell.sidebar.homeAria")} className="sb-fade absolute inset-y-0 left-0 flex w-[144px] items-center rounded-[12px] pl-2.5 text-left outline-ring focus-visible:outline-2">
+        <button {...hide} onClick={() => navigate(prefs.home || "/")} aria-label={t("shell.sidebar.homeAria")} className="sb-fade absolute inset-y-0 left-0 flex w-[144px] items-center rounded-[12px] pl-2.5 text-left outline-ring focus-visible:outline-2">
           <Wordmark withMark className="text-[1.35rem] leading-none whitespace-nowrap" markClassName="size-[26px] shrink-0" />
         </button>
         <Tooltip>
@@ -612,8 +657,8 @@ export function Sidebar({ path, mode, onMode }: { path: string; mode: "open" | "
       </div>
 
       <nav ref={navRef} className="sb-nav -mx-2.5 flex min-h-0 flex-1 flex-col gap-0.5 overflow-x-hidden overflow-y-auto px-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {NAV_GROUPS.map((g, gi) => (
-          <div key={g.label} className="flex flex-col gap-0.5">
+        {visibleGroups.map((g, gi) => (
+          <div key={g.label} data-nav-group={g.label.toLowerCase()} className="flex flex-col gap-0.5">
             {/* Open: the group's title. Rail: nothing above the first group, a small gap above the others. */}
             <div className={cn("sb-group shrink-0 overflow-hidden", gi === 0 && "sb-group-first")}>
               <div aria-hidden={collapsed || undefined} className="sb-fade shell-group-label px-4 pt-[14px] pb-[6px] leading-4 whitespace-nowrap">
@@ -630,6 +675,7 @@ export function Sidebar({ path, mode, onMode }: { path: string; mode: "open" | "
               const button = (
                 <div
                   ref={drawerKind ? (el) => { triggerRefs.current[drawerKind] = el; } : undefined}
+                  data-nav-route={n.to}
                   className="group/sbrow relative flex w-full shrink-0 items-center"
                   onMouseEnter={drawerKind ? (e) => schedulePeekOpen(drawerKind, e) : undefined}
                   onMouseLeave={
@@ -669,7 +715,11 @@ export function Sidebar({ path, mode, onMode }: { path: string; mode: "open" | "
               return (
                 <div key={n.to} className="contents">
                   <Tip show={collapsed && !peek && !docked} label={itemLabel}>
-                    {isNotes ? <NotesMenu pagesOpen={pagesOpen}>{button}</NotesMenu> : <ScreenMenu to={n.to}>{button}</ScreenMenu>}
+                    {isNotes ? (
+                      <NotesMenu pagesOpen={pagesOpen} label={itemLabel} onOpenMenu={closePeek}>{button}</NotesMenu>
+                    ) : (
+                      <ScreenMenu to={n.to as SidebarRoute} label={itemLabel} onOpenMenu={closePeek}>{button}</ScreenMenu>
+                    )}
                   </Tip>
                 </div>
               );
@@ -683,6 +733,11 @@ export function Sidebar({ path, mode, onMode }: { path: string; mode: "open" | "
         <ProfileRow collapsed={collapsed} settingsOn={path === "/settings"} />
       </div>
     </aside>
+      </ContextMenuTrigger>
+      <ContextMenuContent className="w-56" data-sidebar-items-menu onCloseAutoFocus={(e) => e.preventDefault()}>
+        <SidebarItemsMenuBody showPresets />
+      </ContextMenuContent>
+    </ContextMenu>
 
     {/* Docked (clicked/pinned) drawer: smoothly pushes workspace side-by-side without overlapping tabs or content. */}
     {dockMounted && (
@@ -728,12 +783,112 @@ export function SidebarEdge({ onMode }: { onMode(m: "open" | "rail" | "none"): v
   );
 }
 
-/** Right-click a screen: where it opens. */
-function ScreenMenu({ to, children }: { to: string; children: React.ReactElement }) {
+function hideSidebarItemWithUndo(to: SidebarRoute, label: string) {
+  if (!setSidebarItemVisible(to, false)) return;
+  toast(`Hid ${label} from sidebar`, {
+    description: "Right-click the sidebar anytime to bring it back.",
+    action: {
+      label: "Undo",
+      onClick: () => void setSidebarItemVisible(to, true),
+    },
+  });
+}
+
+/** Multi-click checkbox list shared by the sidebar background context menu and per-item submenu. */
+function SidebarItemsMenuBody({ showHeader = true, showPresets = false }: { showHeader?: boolean; showPresets?: boolean }) {
+  const { t } = useI18n();
+  const prefs = useSidebarPrefs();
+  const hiddenSet = new Set<SidebarRoute>(prefs.hidden);
+  const visibleCount = SIDEBAR_ROUTES.length - hiddenSet.size;
+  return (
+    <>
+      {showHeader && <ContextMenuLabel>Sidebar items</ContextMenuLabel>}
+      {NAV_GROUPS.map((g, gi) => (
+        <Fragment key={g.label}>
+          {gi > 0 && <ContextMenuSeparator />}
+          {g.items.map((n) => {
+            const route = n.to as SidebarRoute;
+            const checked = !hiddenSet.has(route);
+            const locked = checked && visibleCount <= 1;
+            const label = n.labelKey ? t(n.labelKey) : n.label;
+            return (
+              <ContextMenuCheckboxItem
+                key={n.to}
+                checked={checked}
+                disabled={locked}
+                title={locked ? "Keep at least one sidebar item visible" : undefined}
+                onSelect={(e) => {
+                  // Keep menu open so multiple checkboxes can be toggled rapidly in one pass.
+                  e.preventDefault();
+                  if (!locked) toggleSidebarItem(route);
+                }}
+              >
+                <n.icon className="size-4 shrink-0 text-muted-foreground group-data-[state=checked]/cb:text-foreground/80" />
+                <span className="flex-1 truncate">{label}</span>
+                {locked && <span className="ml-auto text-[11px] text-muted-foreground">Last</span>}
+              </ContextMenuCheckboxItem>
+            );
+          })}
+        </Fragment>
+      ))}
+      <ContextMenuSeparator />
+      {showPresets && (
+        <ContextMenuSub>
+          <ContextMenuSubTrigger className="text-[13.5px]">Workspace preset</ContextMenuSubTrigger>
+          <ContextMenuSubContent className="w-48">
+            {WORKSPACE_PRESETS.map((preset) => (
+              <ContextMenuItem key={preset.id} className="text-[13.5px]" onSelect={() => applyWorkspacePreset(preset.id)}>
+                <span className="flex-1 truncate">{preset.shortLabel}</span>
+                {prefs.mode === preset.id && <Check className="size-3.5 shrink-0 text-foreground!" strokeWidth={2.5} />}
+              </ContextMenuItem>
+            ))}
+          </ContextMenuSubContent>
+        </ContextMenuSub>
+      )}
+      <ContextMenuItem
+        className="text-[13.5px]"
+        disabled={prefs.hidden.length === 0}
+        onSelect={(e) => {
+          e.preventDefault();
+          resetSidebarItems();
+        }}
+      >
+        Show all
+      </ContextMenuItem>
+    </>
+  );
+}
+
+function SidebarItemVisibilityActions({ to, label }: { to: SidebarRoute; label: string }) {
+  const prefs = useSidebarPrefs();
+  const visibleCount = SIDEBAR_ROUTES.length - prefs.hidden.length;
+  const locked = !prefs.hidden.includes(to) && visibleCount <= 1;
+  return (
+    <>
+      <ContextMenuSeparator />
+      <ContextMenuItem
+        disabled={locked}
+        title={locked ? "Keep at least one sidebar item visible" : undefined}
+        onSelect={() => hideSidebarItemWithUndo(to, label)}
+      >
+        Hide from sidebar
+      </ContextMenuItem>
+      <ContextMenuSub>
+        <ContextMenuSubTrigger>Customize sidebar</ContextMenuSubTrigger>
+        <ContextMenuSubContent className="w-56">
+          <SidebarItemsMenuBody showHeader={false} />
+        </ContextMenuSubContent>
+      </ContextMenuSub>
+    </>
+  );
+}
+
+/** Right-click a screen: where it opens, plus sidebar visibility controls. */
+function ScreenMenu({ to, label, onOpenMenu, children }: { to: SidebarRoute; label: string; onOpenMenu(): void; children: React.ReactElement }) {
   const { t } = useI18n();
   const go = (how: ScreenOpen) => void (openScreen(to, how) || navigate(to));
   return (
-    <ContextMenu>
+    <ContextMenu onOpenChange={(open) => open && onOpenMenu()}>
       <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
       <ContextMenuContent className="w-60" onCloseAutoFocus={(e) => e.preventDefault()}>
         <ContextMenuItem onSelect={() => go("new")}>{t("shell.sidebar.menu.openNewTab")}</ContextMenuItem>
@@ -741,13 +896,14 @@ function ScreenMenu({ to, children }: { to: string; children: React.ReactElement
         <ContextMenuItem onSelect={() => go("side")}>
           {t("shell.sidebar.menu.openToSide")} <span className="ml-auto text-[12px] text-muted-foreground">{mac ? t("shell.sidebar.menu.modShiftClickMac") : t("shell.sidebar.menu.modShiftClick")}</span>
         </ContextMenuItem>
+        <SidebarItemVisibilityActions to={to} label={label} />
       </ContextMenuContent>
     </ContextMenu>
   );
 }
 
 /** Right-click Notes: what used to be the buttons on its row. From another tab, Notes opens and then does it. */
-function NotesMenu({ pagesOpen, children }: { pagesOpen: boolean; children: React.ReactElement }) {
+function NotesMenu({ pagesOpen, label, onOpenMenu, children }: { pagesOpen: boolean; label: string; onOpenMenu(): void; children: React.ReactElement }) {
   const { t } = useI18n();
   const run = (a: NotesAction) => {
     if (!runNotesAction(a)) {
@@ -756,7 +912,7 @@ function NotesMenu({ pagesOpen, children }: { pagesOpen: boolean; children: Reac
     }
   };
   return (
-    <ContextMenu>
+    <ContextMenu onOpenChange={(open) => open && onOpenMenu()}>
       <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
       <ContextMenuContent className="w-60" onCloseAutoFocus={(e) => e.preventDefault()}>
         <ContextMenuItem onSelect={() => run("new")}>
@@ -785,6 +941,7 @@ function NotesMenu({ pagesOpen, children }: { pagesOpen: boolean; children: Reac
         <ContextMenuSeparator />
         <ContextMenuItem onSelect={() => openNoteGraph()}>{t("shell.sidebar.notes.viewGraph")}</ContextMenuItem>
         <ContextMenuItem onSelect={() => run("tutorial")}>{t("shell.sidebar.notes.tutorial")}</ContextMenuItem>
+        <SidebarItemVisibilityActions to="/notes" label={label} />
       </ContextMenuContent>
     </ContextMenu>
   );

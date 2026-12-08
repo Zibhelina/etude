@@ -133,7 +133,7 @@ export function screenIcon(route: string, className?: string) {
   const I =
     path === "/browse" ? BrowseIcon
     : path === "/stats" ? StatsIcon
-    : path === "/agenda" ? AgendaIcon
+    : path === "/agenda" || path === "/calendar" ? AgendaIcon
     : path === "/archive" ? ArchiveIcon
     : path.startsWith("/types") ? TypesIcon
     : path === "/market" ? MarketIcon

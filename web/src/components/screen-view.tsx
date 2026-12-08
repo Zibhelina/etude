@@ -17,6 +17,7 @@ import { SettingsPage } from "@/pages/settings";
 import { MarketPage } from "@/pages/market";
 import { MorePage } from "@/pages/more";
 import { CoursePage } from "@/pages/course";
+import { parsePluginScreenRoute, PluginScreenPage } from "@/pages/plugin-screen";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
 
@@ -42,11 +43,15 @@ function page(route: string, t: ReturnType<typeof useI18n>["t"]): React.ReactNod
   if (path === "/browse") return <BrowsePage key="browse" initialQuery={q ?? ""} openItem={params.get("item")} />;
   if (path.startsWith("/types")) return <TypesPage key="types" id={path.split("/")[2] ? decodeURIComponent(path.split("/")[2]) : null} />;
   if (path === "/stats") return <StatsPage key={`st|${deck}`} deck={deck} />;
-  if (path === "/agenda") return <AgendaPage key="agenda" />;
+  if (path === "/agenda" || path === "/calendar") return <AgendaPage key="calendar" />;
   if (path === "/settings") return <SettingsPage key="settings" />;
   if (path === "/market") return <MarketPage key="market" />;
   if (path === "/more") return <MorePage key="more" />;
   if (path === "/course") return <CoursePage key={`c|${params.get("id")}`} id={params.get("id") ?? ""} />;
+  const pluginScreen = parsePluginScreenRoute(path);
+  if (pluginScreen) {
+    return <PluginScreenPage key={`p|${pluginScreen.pluginId}|${pluginScreen.screenId}`} pluginId={pluginScreen.pluginId} screenId={pluginScreen.screenId} />;
+  }
   // /agents opens a chat tab directly (handled in NotesPage).
   if (path === "/agents") return null;
   return <DecksPage key={`lib|${path}`} archived={path === "/archive"} />;
@@ -57,7 +62,7 @@ export function ScreenView({ route, top }: { route: string; top: React.ReactNode
   const data = useContext(ScreenDataKey);
   const screen = screenOf(route);
   const study = screen === "/study" || screen === "/watch" || screen === "/course";
-  const fill = screen === "/browse";
+  const fill = screen === "/browse" || screen === "/agenda" || screen === "/calendar" || screen.startsWith("/plugin/");
   return (
     <LocationContext.Provider value={route}>
       {top}

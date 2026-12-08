@@ -1,0 +1,401 @@
+// Desktop sidebar item visibility and workspace presets. Pure, reactive (useSyncExternalStore),
+// safe when localStorage/window are absent (Node unit tests), and synced across browser tabs.
+// Hiding a sidebar item never deletes data or blocks direct navigation.
+import { useSyncExternalStore } from "react";
+
+export const SIDEBAR_ROUTES = [
+  "/",
+  "/notes",
+  "/agents",
+  "/browse",
+  "/stats",
+  "/agenda",
+  "/archive",
+  "/types",
+  "/market",
+] as const;
+
+export type SidebarRoute = (typeof SIDEBAR_ROUTES)[number];
+
+export const WORKSPACE_HOME_CHOICES = ["/", "/notes", "/agents", "/agenda"] as const;
+export type WorkspaceHomeChoice = (typeof WORKSPACE_HOME_CHOICES)[number];
+
+export type SidebarGroupId = "study" | "make";
+
+export interface SidebarItemMeta {
+  readonly route: SidebarRoute;
+  readonly label: string;
+  readonly labelKey?: string;
+  readonly group: SidebarGroupId;
+}
+
+export const SIDEBAR_ITEMS: readonly SidebarItemMeta[] = [
+  { route: "/", label: "Library", labelKey: "shell.nav.library", group: "study" },
+  { route: "/notes", label: "Notebook", labelKey: "shell.nav.notebook", group: "study" },
+  { route: "/agents", label: "Agents", labelKey: "shell.nav.agents", group: "study" },
+  { route: "/browse", label: "Browse", labelKey: "shell.nav.browse", group: "study" },
+  { route: "/stats", label: "Stats", labelKey: "shell.nav.stats", group: "study" },
+  { route: "/agenda", label: "Agenda", labelKey: "shell.nav.agenda", group: "study" },
+  { route: "/archive", label: "Archive", labelKey: "shell.nav.archive", group: "study" },
+  { route: "/types", label: "Card types", labelKey: "shell.nav.cardTypes", group: "make" },
+  { route: "/market", label: "Market", group: "make" },
+];
+
+export const SIDEBAR_ITEM_BY_ROUTE: Readonly<Record<SidebarRoute, SidebarItemMeta>> = Object.fromEntries(
+  SIDEBAR_ITEMS.map((item) => [item.route, item]),
+) as Record<SidebarRoute, SidebarItemMeta>;
+
+export type WorkspacePresetId = "study" | "agents" | "calendar" | "flashcards" | "notes";
+export type WorkspaceMode = WorkspacePresetId | "custom";
+
+export interface WorkspacePreset {
+  readonly id: WorkspacePresetId;
+  readonly label: string;
+  readonly shortLabel: string;
+  readonly description: string;
+  readonly onboardingTitle: string;
+  readonly onboardingHint: string;
+  readonly visible: readonly SidebarRoute[];
+  readonly home: WorkspaceHomeChoice;
+}
+
+export const WORKSPACE_PRESETS: readonly WorkspacePreset[] = [
+  {
+    id: "study",
+    label: "Study (Full Etude)",
+    shortLabel: "Study",
+    description: "Flashcards, notes, AI agents, calendar, and stats working together.",
+    onboardingTitle: "Study (Full suite)",
+    onboardingHint: "Flashcards, notes, AI agents, calendar, and stats together.",
+    visible: SIDEBAR_ROUTES,
+    home: "/",
+  },
+  {
+    id: "agents",
+    label: "AI Agents",
+    shortLabel: "AI Agents",
+    description: "A clean workspace built around talking to AI agents alongside your notes.",
+    onboardingTitle: "AI Agents",
+    onboardingHint: "A faster, richer desktop workspace for your AI agents and chats.",
+    visible: ["/agents", "/notes"],
+    home: "/agents",
+  },
+  {
+    id: "calendar",
+    label: "Calendar",
+    shortLabel: "Calendar",
+    description: "Deadlines, schedules, tasks, and optional quick notes without study clutter.",
+    onboardingTitle: "Calendar",
+    onboardingHint: "Schedules, deadlines, and tasks in a focused calendar.",
+    visible: ["/agenda", "/notes"],
+    home: "/agenda",
+  },
+  {
+    id: "flashcards",
+    label: "Simple Flashcards",
+    shortLabel: "Flashcards",
+    description: "Just spaced repetition, card browsing, stats, and Market decks.",
+    onboardingTitle: "Simple Flashcards",
+    onboardingHint: "Clean spaced repetition without the extra tabs.",
+    visible: ["/", "/browse", "/stats", "/market"],
+    home: "/",
+  },
+  {
+    id: "notes",
+    label: "Note-Taking",
+    shortLabel: "Notes",
+    description: "Local-first Markdown pages, canvases, PDFs, and boards.",
+    onboardingTitle: "Note-Taking",
+    onboardingHint: "Local-first Markdown pages, canvases, boards, and PDFs.",
+    visible: ["/notes", "/archive"],
+    home: "/notes",
+  },
+];
+
+export const WORKSPACE_PRESETS_BY_ID: Readonly<Record<WorkspacePresetId, WorkspacePreset>> = Object.fromEntries(
+  WORKSPACE_PRESETS.map((p) => [p.id, p]),
+) as Record<WorkspacePresetId, WorkspacePreset>;
+
+export const SIDEBAR_HIDDEN_KEY = "etude.sidebar.hidden";
+export const WORKSPACE_MODE_KEY = "etude.workspace.mode";
+export const WORKSPACE_HOME_KEY = "etude.workspace.home";
+
+export interface SidebarPrefs {
+  readonly hidden: readonly SidebarRoute[];
+  readonly mode: WorkspaceMode;
+  readonly home: SidebarRoute;
+}
+
+type StorageLike = {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+};
+
+type StorageEventLike = { key?: string | null };
+type WindowLike = {
+  addEventListener?: (type: string, listener: (e: StorageEventLike) => void) => void;
+};
+
+const ROUTE_SET = new Set<string>(SIDEBAR_ROUTES);
+
+export function isSidebarRoute(value: string): value is SidebarRoute {
+  return ROUTE_SET.has(value);
+}
+
+function getStorage(): StorageLike | null {
+  try {
+    const s = (globalThis as { localStorage?: StorageLike }).localStorage;
+    return s && typeof s.getItem === "function" && typeof s.setItem === "function" ? s : null;
+  } catch {
+    return null;
+  }
+}
+
+function safeGet(key: string): string | null {
+  try {
+    return getStorage()?.getItem(key) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function safeSet(key: string, value: string): void {
+  try {
+    getStorage()?.setItem(key, value);
+  } catch {}
+}
+
+/** Canonical hidden list in SIDEBAR_ROUTES order, ensuring at least one route stays visible. */
+function normalizeHidden(routes: Iterable<string>): SidebarRoute[] {
+  const picked = new Set<SidebarRoute>();
+  for (const r of routes) {
+    if (isSidebarRoute(r)) picked.add(r);
+  }
+  if (picked.size >= SIDEBAR_ROUTES.length) {
+    // Keep Library ("/") visible if storage tried to hide every item.
+    picked.delete("/");
+  }
+  return SIDEBAR_ROUTES.filter((r) => picked.has(r));
+}
+
+function parseHidden(raw: string | null): SidebarRoute[] {
+  if (!raw) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return normalizeHidden(parsed.filter((item): item is string => typeof item === "string"));
+  } catch {
+    return [];
+  }
+}
+
+export function hiddenForPreset(presetId: WorkspacePresetId): SidebarRoute[] {
+  const visible = new Set<SidebarRoute>(WORKSPACE_PRESETS_BY_ID[presetId].visible);
+  return SIDEBAR_ROUTES.filter((r) => !visible.has(r));
+}
+
+/** Returns the preset whose visible set matches `hidden` (ignoring order), or null if custom. */
+export function matchWorkspacePreset(hidden: readonly SidebarRoute[]): WorkspacePresetId | null {
+  const hiddenSet = new Set<SidebarRoute>(hidden);
+  const visibleCount = SIDEBAR_ROUTES.length - hiddenSet.size;
+  for (const preset of WORKSPACE_PRESETS) {
+    if (preset.visible.length !== visibleCount) continue;
+    if (preset.visible.every((r) => !hiddenSet.has(r))) return preset.id;
+  }
+  return null;
+}
+
+function firstVisibleRoute(hidden: readonly SidebarRoute[]): SidebarRoute {
+  const hiddenSet = new Set<SidebarRoute>(hidden);
+  for (const r of SIDEBAR_ROUTES) {
+    if (!hiddenSet.has(r)) return r;
+  }
+  return "/";
+}
+
+function readPrefsFromStorage(): SidebarPrefs {
+  const hidden = parseHidden(safeGet(SIDEBAR_HIDDEN_KEY));
+  const matched = matchWorkspacePreset(hidden);
+  const mode: WorkspaceMode = matched ?? "custom";
+  const rawHome = safeGet(WORKSPACE_HOME_KEY);
+  const hiddenSet = new Set<SidebarRoute>(hidden);
+  let home: SidebarRoute;
+  if (rawHome && isSidebarRoute(rawHome) && !hiddenSet.has(rawHome)) {
+    home = rawHome;
+  } else if (matched) {
+    home = WORKSPACE_PRESETS_BY_ID[matched].home;
+  } else {
+    home = firstVisibleRoute(hidden);
+  }
+  return { hidden, mode, home };
+}
+
+function samePrefs(a: SidebarPrefs, b: SidebarPrefs): boolean {
+  if (a.mode !== b.mode || a.home !== b.home || a.hidden.length !== b.hidden.length) return false;
+  for (let i = 0; i < a.hidden.length; i++) {
+    if (a.hidden[i] !== b.hidden[i]) return false;
+  }
+  return true;
+}
+
+let snapshot: SidebarPrefs = readPrefsFromStorage();
+const listeners = new Set<() => void>();
+
+function emit(): void {
+  for (const fn of listeners) fn();
+}
+
+function commit(next: SidebarPrefs, persist = true): boolean {
+  if (persist) {
+    safeSet(SIDEBAR_HIDDEN_KEY, JSON.stringify(next.hidden));
+    safeSet(WORKSPACE_MODE_KEY, next.mode);
+    safeSet(WORKSPACE_HOME_KEY, next.home);
+  }
+  if (samePrefs(snapshot, next)) return false;
+  snapshot = next;
+  emit();
+  return true;
+}
+
+/** Re-reads sidebar preferences from localStorage (used by cross-tab sync and tests). */
+export function syncSidebarPrefsFromStorage(): void {
+  const next = readPrefsFromStorage();
+  if (!samePrefs(snapshot, next)) {
+    snapshot = next;
+    emit();
+  }
+}
+
+const win = (globalThis as { window?: WindowLike }).window;
+if (win && typeof win.addEventListener === "function") {
+  win.addEventListener("storage", (e) => {
+    if (e.key == null || e.key === SIDEBAR_HIDDEN_KEY || e.key === WORKSPACE_MODE_KEY || e.key === WORKSPACE_HOME_KEY) {
+      syncSidebarPrefsFromStorage();
+    }
+  });
+}
+
+export function subscribeSidebarPrefs(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+export function getSidebarPrefs(): SidebarPrefs {
+  return snapshot;
+}
+
+export function getHiddenSidebarRoutes(): readonly SidebarRoute[] {
+  return snapshot.hidden;
+}
+
+export function getVisibleSidebarRoutes(): SidebarRoute[] {
+  const hiddenSet = new Set<SidebarRoute>(snapshot.hidden);
+  return SIDEBAR_ROUTES.filter((r) => !hiddenSet.has(r));
+}
+
+export function isSidebarItemVisible(route: string): boolean {
+  if (!isSidebarRoute(route)) return true;
+  return !snapshot.hidden.includes(route);
+}
+
+export function getWorkspaceMode(): WorkspaceMode {
+  return snapshot.mode;
+}
+
+export function getWorkspaceHome(): SidebarRoute {
+  return snapshot.home;
+}
+
+/** Shows or hides a single desktop sidebar route. Never hides the last remaining visible item. */
+export function setSidebarItemVisible(route: SidebarRoute, visible: boolean): boolean {
+  if (!isSidebarRoute(route)) return false;
+  const hiddenSet = new Set<SidebarRoute>(snapshot.hidden);
+  const currentlyVisible = !hiddenSet.has(route);
+  if (currentlyVisible === visible) return false;
+  if (!visible) {
+    const visibleCount = SIDEBAR_ROUTES.length - hiddenSet.size;
+    if (visibleCount <= 1) return false;
+    hiddenSet.add(route);
+  } else {
+    hiddenSet.delete(route);
+  }
+  const hidden = SIDEBAR_ROUTES.filter((r) => hiddenSet.has(r));
+  const mode: WorkspaceMode = matchWorkspacePreset(hidden) ?? "custom";
+  const home: SidebarRoute = hiddenSet.has(snapshot.home) ? firstVisibleRoute(hidden) : snapshot.home;
+  return commit({ hidden, mode, home });
+}
+
+/** Toggles a single desktop sidebar route. Returns false if blocked by the min-1 visible item guard. */
+export function toggleSidebarItem(route: SidebarRoute): boolean {
+  if (!isSidebarRoute(route)) return false;
+  return setSidebarItemVisible(route, snapshot.hidden.includes(route));
+}
+
+/** Applies one of the built-in workspace presets (hidden items, mode, and default home route). */
+export function applyWorkspacePreset(presetId: WorkspacePresetId): void {
+  const preset = WORKSPACE_PRESETS_BY_ID[presetId];
+  if (!preset) return;
+  const hidden = hiddenForPreset(presetId);
+  commit({ hidden, mode: preset.id, home: preset.home });
+}
+
+/** Updates the default landing route (must be a currently visible sidebar route). */
+export function setWorkspaceHome(route: SidebarRoute): boolean {
+  if (!isSidebarRoute(route)) return false;
+  if (snapshot.hidden.includes(route)) return false;
+  if (snapshot.home === route) return false;
+  return commit({ ...snapshot, home: route });
+}
+
+/** Shows all 9 sidebar items and resets workspace mode to "study" with home "/". */
+export function resetSidebarItems(): void {
+  commit({ hidden: [], mode: "study", home: "/" });
+}
+
+/**
+ * Applies a batch visibility update (`reset`, `only`, or `show`/`hide`) atomically.
+ * Throws if an unknown route is passed or if the resulting visible set would be empty (min-1 guard).
+ */
+export function applySidebarItemsPatch(patch: {
+  show?: readonly string[];
+  hide?: readonly string[];
+  only?: readonly string[];
+  reset?: boolean;
+}): SidebarPrefs {
+  if (patch.reset) {
+    resetSidebarItems();
+    return snapshot;
+  }
+  const check = (raw: string): SidebarRoute => {
+    if (!isSidebarRoute(raw)) throw new Error(`unknown sidebar route "${raw}"`);
+    return raw;
+  };
+  const hiddenSet = new Set<SidebarRoute>(snapshot.hidden);
+  if (patch.only !== undefined) {
+    const keep = new Set<SidebarRoute>(patch.only.map(check));
+    if (keep.size === 0) throw new Error("at least one sidebar item must stay visible");
+    hiddenSet.clear();
+    for (const r of SIDEBAR_ROUTES) {
+      if (!keep.has(r)) hiddenSet.add(r);
+    }
+  } else {
+    for (const r of patch.show ?? []) hiddenSet.delete(check(r));
+    for (const r of patch.hide ?? []) hiddenSet.add(check(r));
+    if (hiddenSet.size >= SIDEBAR_ROUTES.length) {
+      throw new Error("at least one sidebar item must stay visible");
+    }
+  }
+  const hidden = SIDEBAR_ROUTES.filter((r) => hiddenSet.has(r));
+  const mode: WorkspaceMode = matchWorkspacePreset(hidden) ?? "custom";
+  const home: SidebarRoute = hiddenSet.has(snapshot.home) ? firstVisibleRoute(hidden) : snapshot.home;
+  commit({ hidden, mode, home });
+  return snapshot;
+}
+
+export const useSidebarPrefs = (): SidebarPrefs => useSyncExternalStore(subscribeSidebarPrefs, getSidebarPrefs);
+export const useHiddenSidebarRoutes = (): readonly SidebarRoute[] => useSyncExternalStore(subscribeSidebarPrefs, getHiddenSidebarRoutes);
+export const useWorkspaceMode = (): WorkspaceMode => useSyncExternalStore(subscribeSidebarPrefs, getWorkspaceMode);
+export const useWorkspaceHome = (): SidebarRoute => useSyncExternalStore(subscribeSidebarPrefs, getWorkspaceHome);

@@ -50,17 +50,43 @@ import { avatarLabel, useAvatar, useMyName } from "@/lib/avatar";
 import { useFunMode } from "@/lib/fun";
 import { track, trackEvent } from "@/lib/telemetry";
 import { BackCtx, FootSlot, Foot, Ghost, MorphCtx, Note, Option, Options, Primary, Problem, Steps, Title, fieldClass, useMorph } from "@/components/onboarding-ui";
+import { AgendaIcon, AgentsIcon, ArchiveIcon, BrowseIcon, LibraryIcon, MarketIcon, NotesIcon, StatsIcon, StudyIcon, TypesIcon } from "@/components/nav-icons";
+import { SIDEBAR_ITEMS, SIDEBAR_ITEM_BY_ROUTE, WORKSPACE_PRESETS, WORKSPACE_PRESETS_BY_ID, applyWorkspacePreset, getWorkspaceHome, getWorkspaceMode, type SidebarRoute, type WorkspacePresetId } from "@/lib/sidebar-prefs";
 import cheer from "@/assets/library/minimi-cheer.webp";
 import { holidayArt } from "@/lib/holiday";
 
 /** Settings → About → Run setup again. */
 export const ONBOARDING_EVENT = "etude:onboarding";
 
-type Step = "welcome" | "avatar" | "level" | "ai" | "accounts" | "setup" | "sync" | "done";
+type Step = "welcome" | "audience" | "avatar" | "level" | "ai" | "accounts" | "setup" | "sync" | "done";
 type Account = "chatgpt" | "openrouter" | "openai" | "local" | "none";
 type SyncChoice = "cloud" | "folder" | "server" | "device";
 type AiOutcome = { preset: PresetId | null; tested: boolean } | "off" | "later";
 type SyncOutcome = { choice: SyncChoice; next: string | null } | "skipped";
+
+const AUDIENCE_ICON: Record<WorkspacePresetId, React.ComponentType<{ className?: string }>> = {
+  study: LibraryIcon,
+  agents: AgentsIcon,
+  calendar: AgendaIcon,
+  flashcards: StudyIcon,
+  notes: NotesIcon,
+};
+
+const PREVIEW_ROUTE_ICON: Record<SidebarRoute, React.ComponentType<{ className?: string }>> = {
+  "/": LibraryIcon,
+  "/notes": NotesIcon,
+  "/agents": AgentsIcon,
+  "/browse": BrowseIcon,
+  "/stats": StatsIcon,
+  "/agenda": AgendaIcon,
+  "/archive": ArchiveIcon,
+  "/types": TypesIcon,
+  "/market": MarketIcon,
+};
+
+const hasLevelStep = (a: WorkspacePresetId) => a === "study" || a === "flashcards";
+const hasAiStep = (a: WorkspacePresetId) => a === "study" || a === "flashcards" || a === "agents";
+const nextAfterAudience = (a: WorkspacePresetId): Step => (hasLevelStep(a) ? "level" : hasAiStep(a) ? "ai" : "sync");
 
 const DEFAULT_SYNC_SERVER = "https://sync.etude.study";
 const OPENROUTER_KEYS = "https://openrouter.ai/keys";
@@ -107,16 +133,21 @@ const EASE_OUT = "cubic-bezier(.2,.8,.2,1)";
 /** What the column looked like right before a change, for the morph. */
 type Snap = { clone: HTMLElement; h: number; top: number; left: number; w: number; back: boolean };
 
-export function Onboarding({ onFinish }: { onFinish(): void }) {
+export function Onboarding({ onFinish, initialHref }: { onFinish(): void; initialHref?: string }) {
   useI18n();
-  // Opened through a link to somewhere in particular (a Market entry, a deck): setup ends there, not in the Library.
+  // Opened through a link to somewhere in particular (a Market entry, a deck): setup ends there, not on workspace home.
   const [link] = useState(() => {
-    const at = appPath() + location.search + location.hash;
-    return at === "/" || at === "/notes" ? null : at;
+    const at = initialHref ?? appPath() + location.search + location.hash;
+    return at === "/" || at === "/notes" || at === "/agents" || at === "/agenda" ? null : at;
   });
   const [settings, setSettings] = useState<SettingsResponse | null>(null);
   const [history, setHistory] = useState<Step[]>(["welcome"]);
   const step = history[history.length - 1];
+  const [audience, setAudience] = useState<WorkspacePresetId>(() => {
+    const cur = getWorkspaceMode();
+    return cur === "custom" ? "study" : cur;
+  });
+  const [pickedAudience, setPickedAudience] = useState(false);
   const [level, setLevel] = useState<OnboardingLevel>("standard");
   const [wantsAi, setWantsAi] = useState<boolean | null>(true);
   const [ticked, setTicked] = useState<Set<Account>>(new Set());
@@ -179,8 +210,18 @@ export function Onboarding({ onFinish }: { onFinish(): void }) {
     );
   });
 
-  // The steps this run goes through, for the progress bar.
-  const steps: Step[] = syncOnly ? ["sync"] : wantsAi === false ? ["level", "ai", "sync", "avatar"] : ["level", "ai", "accounts", "setup", "sync", "avatar"];
+  // The steps this run goes through, tailored to the chosen workspace audience, for the progress bar.
+  const steps: Step[] = syncOnly
+    ? ["sync"]
+    : !hasAiStep(audience)
+      ? ["audience", "sync", "avatar"]
+      : hasLevelStep(audience)
+        ? wantsAi === false
+          ? ["audience", "level", "ai", "sync", "avatar"]
+          : ["audience", "level", "ai", "accounts", "setup", "sync", "avatar"]
+        : wantsAi === false
+          ? ["audience", "ai", "sync", "avatar"]
+          : ["audience", "ai", "accounts", "setup", "sync", "avatar"];
   const at = steps.indexOf(step);
 
   const go = (s: Step) => {
@@ -202,11 +243,14 @@ export function Onboarding({ onFinish }: { onFinish(): void }) {
   const [shareUsage, setShareUsage] = useState(true);
 
   const finish = async (then?: () => void) => {
+    if (!syncOnly && pickedAudience) {
+      applyWorkspacePreset(audience);
+    }
     try {
       const done = history[history.length - 1] === "done";
       await api.saveSettings({ onboarding: { done: true, level }, ...(done ? { privacy: { usageStats: shareUsage } } : {}) });
       track(done ? "onboarding.finish" : "onboarding.skip");
-      trackEvent(done ? "onboarding.finish" : "onboarding.skip", { screen: "onboarding", props: { share_usage: shareUsage } });
+      trackEvent(done ? "onboarding.finish" : "onboarding.skip", { screen: "onboarding", props: { share_usage: shareUsage, audience } });
     } catch (e) {
       toast.error(tr("settings.onboarding.saveSetupFailed"), { description: (e as Error).message });
     }
@@ -228,7 +272,10 @@ export function Onboarding({ onFinish }: { onFinish(): void }) {
   };
 
   const skip = () => {
-    if (step === "avatar") go("done");
+    if (step === "audience") {
+      setPickedAudience(true);
+      go(nextAfterAudience(audience));
+    } else if (step === "avatar") go("done");
     else if (step === "level") go("ai");
     else if (step === "ai") {
       setWantsAi(false);
@@ -303,14 +350,32 @@ export function Onboarding({ onFinish }: { onFinish(): void }) {
               </div>
             </header>
             <div ref={stage} className="ob-stage relative flex min-h-0 flex-1 flex-col items-center overflow-x-hidden overflow-y-auto px-4 pt-3.5 pb-10 md:px-5 md:pt-6">
-              <div ref={col} data-ob-col className={cn("relative flex w-full max-w-[520px] flex-col px-0.5 my-auto md:mt-[6vh] md:mb-auto md:px-1", step === "welcome" && "items-center text-center")}>
+              <div
+                ref={col}
+                data-ob-col
+                className={cn(
+                  "relative flex w-full flex-col px-0.5 my-auto md:mb-auto md:px-1",
+                  step === "audience" ? "max-w-[820px] md:mt-[4.5vh]" : "max-w-[520px] md:mt-[6vh]",
+                  step === "welcome" && "items-center text-center",
+                )}
+              >
                 {step === "welcome" && (
                   <Welcome
                     fun={fun}
-                    onStart={() => go("level")}
+                    onStart={() => go("audience")}
                     onSignIn={() => {
                       setSyncOnly(true);
                       go("sync");
+                    }}
+                  />
+                )}
+                {step === "audience" && (
+                  <AudienceStep
+                    audience={audience}
+                    onChange={setAudience}
+                    onNext={() => {
+                      setPickedAudience(true);
+                      go(nextAfterAudience(audience));
                     }}
                   />
                 )}
@@ -319,6 +384,7 @@ export function Onboarding({ onFinish }: { onFinish(): void }) {
                 {step === "ai" && (
                   <AiStep
                     value={wantsAi}
+                    forAgents={audience === "agents"}
                     onChange={setWantsAi}
                     onNext={() => {
                       if (wantsAi) go("accounts");
@@ -326,11 +392,11 @@ export function Onboarding({ onFinish }: { onFinish(): void }) {
                     }}
                   />
                 )}
-                {step === "accounts" && <AccountsStep level={level} ticked={ticked} onChange={setTicked} onNext={() => go("setup")} />}
+                {step === "accounts" && <AccountsStep level={level} forAgents={audience === "agents"} ticked={ticked} onChange={setTicked} onNext={() => go("setup")} />}
                 {step === "setup" && settings && <SetupStep path={pickPath(ticked)} level={level} settings={settings} onSettings={setSettings} onDone={afterAi} />}
                 {step === "setup" && !settings && <Loading />}
-                {step === "sync" && <SyncStep level={level} onDone={afterSync} />}
-                {step === "done" && <DoneStep level={level} ai={ai} sync={sync} profile={!syncOnly} onFinish={finish} link={link} shareUsage={shareUsage} onShareUsage={setShareUsage} />}
+                {step === "sync" && <SyncStep level={level} studyCopy={syncOnly || hasLevelStep(audience)} onDone={afterSync} />}
+                {step === "done" && <DoneStep audience={audience} syncOnly={syncOnly} level={level} ai={ai} sync={sync} profile={!syncOnly} onFinish={finish} link={link} shareUsage={shareUsage} onShareUsage={setShareUsage} />}
               </div>
             </div>
             <footer
@@ -369,6 +435,253 @@ function Welcome({ fun, onStart, onSignIn }: { fun: boolean; onStart(): void; on
   );
 }
 
+function AudienceStep({ audience, onChange, onNext }: { audience: WorkspacePresetId; onChange(a: WorkspacePresetId): void; onNext(): void }) {
+  const active = WORKSPACE_PRESETS_BY_ID[audience];
+  const visibleSet = useMemo(() => new Set<SidebarRoute>(active.visible), [active]);
+  const labelFor = (route: SidebarRoute) => {
+    const meta = SIDEBAR_ITEM_BY_ROUTE[route];
+    return meta.labelKey ? tr(meta.labelKey) : meta.label;
+  };
+  const tabNames = active.visible.map(labelFor);
+  const studyItems = SIDEBAR_ITEMS.filter((i) => i.group === "study");
+  const makeItems = SIDEBAR_ITEMS.filter((i) => i.group === "make");
+  const hasMake = makeItems.some((i) => visibleSet.has(i.route));
+  const homeLabel = labelFor(active.home);
+
+  return (
+    <>
+      <Title eyebrow="Workspace" lead="We'll shape your sidebar around it. Everything else stays one right-click away.">
+        What do you want from Etude?
+      </Title>
+
+      <div className="mt-5 grid grid-cols-1 gap-5 md:mt-6 md:grid-cols-[minmax(0,1fr)_272px] md:items-stretch">
+        <div role="radiogroup" aria-label="Workspace preset" className="flex flex-col gap-2">
+          {WORKSPACE_PRESETS.map((preset, idx) => {
+            const Icon = AUDIENCE_ICON[preset.id];
+            const selected = audience === preset.id;
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                data-ob-opt=""
+                onClick={() => onChange(preset.id)}
+                className={cn(
+                  "group flex w-full items-center gap-3 rounded-[15px] border px-3.5 py-3 text-left transition-[background-color,border-color,transform] duration-150 active:scale-[0.99] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground/60",
+                  selected
+                    ? "border-foreground/45 bg-accent/85 text-foreground"
+                    : "border-border bg-card/65 text-foreground hover:border-foreground/22 hover:bg-accent/45",
+                )}
+              >
+                <span
+                  className={cn(
+                    "grid size-8 shrink-0 place-items-center rounded-[9px] border transition-colors duration-150",
+                    selected
+                      ? "border-foreground/20 bg-foreground/[0.09] text-foreground"
+                      : "border-border/80 bg-foreground/[0.035] text-muted-foreground group-hover:text-foreground",
+                  )}
+                >
+                  <Icon className="size-[17px]" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[14.5px] leading-[1.3] font-medium tracking-[-0.01em] text-foreground">
+                    {preset.onboardingTitle}
+                  </span>
+                  <span className="mt-0.5 block text-[12.5px] leading-[1.38] font-normal text-pretty text-muted-foreground">
+                    {preset.onboardingHint}
+                  </span>
+                </span>
+                <span
+                  className={cn(
+                    "hidden h-[22px] min-w-[22px] shrink-0 place-items-center rounded-full border px-1 text-[11px] font-medium transition-colors duration-150 md:grid pointer-coarse:hidden",
+                    selected
+                      ? "border-foreground bg-foreground text-background"
+                      : "border-border text-muted-foreground",
+                  )}
+                >
+                  {idx + 1}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Live miniature Etude shell preview showing the exact sidebar rows and home screen */}
+        <div className="flex flex-col" aria-label="Live sidebar preview">
+          <div className="flex min-h-[280px] flex-1 overflow-hidden rounded-[15px] border border-border bg-card md:min-h-0">
+            {/* Mini sidebar */}
+            <div className="flex w-[144px] shrink-0 flex-col border-r border-border bg-sidebar px-2 py-2.5">
+              <div className="mb-2 flex items-center gap-1.5 px-1.5">
+                <Logo className="size-3.5 shrink-0 text-foreground" />
+                <span className="text-[11.5px] font-medium tracking-[-0.02em] text-foreground/90">etude</span>
+              </div>
+
+              <div className="flex min-h-0 flex-1 flex-col">
+                <div className="px-1.5 pt-1 pb-1 text-[9px] font-medium tracking-[0.09em] text-muted-foreground uppercase">
+                  {tr("shell.nav.group.study")}
+                </div>
+                {studyItems.map((item) => {
+                  const Icon = PREVIEW_ROUTE_ICON[item.route];
+                  const shown = visibleSet.has(item.route);
+                  const isHome = active.home === item.route;
+                  return (
+                    <div
+                      key={item.route}
+                      className={cn(
+                        "grid transition-[grid-template-rows,opacity] duration-200 ease-out",
+                        shown ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
+                      )}
+                      aria-hidden={!shown || undefined}
+                    >
+                      <div className="overflow-hidden">
+                        <div
+                          className={cn(
+                            "my-px flex h-[23px] items-center gap-1.5 rounded-[6px] px-1.5 text-[11px] leading-none transition-colors duration-150",
+                            isHome ? "bg-sidebar-accent font-medium text-foreground" : "font-normal text-muted-foreground",
+                          )}
+                        >
+                          <Icon className={cn("size-[12px] shrink-0", isHome ? "text-foreground" : "text-muted-foreground")} />
+                          <span className="truncate">{labelFor(item.route)}</span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+
+                <div
+                  className={cn(
+                    "grid transition-[grid-template-rows,opacity] duration-200 ease-out",
+                    hasMake ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
+                  )}
+                  aria-hidden={!hasMake || undefined}
+                >
+                  <div className="overflow-hidden">
+                    <div className="px-1.5 pt-2.5 pb-1 text-[9px] font-medium tracking-[0.09em] text-muted-foreground uppercase">
+                      {tr("shell.nav.group.make")}
+                    </div>
+                    {makeItems.map((item) => {
+                      const Icon = PREVIEW_ROUTE_ICON[item.route];
+                      const shown = visibleSet.has(item.route);
+                      const isHome = active.home === item.route;
+                      return (
+                        <div
+                          key={item.route}
+                          className={cn(
+                            "grid transition-[grid-template-rows,opacity] duration-200 ease-out",
+                            shown ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
+                          )}
+                          aria-hidden={!shown || undefined}
+                        >
+                          <div className="overflow-hidden">
+                            <div
+                              className={cn(
+                                "my-px flex h-[23px] items-center gap-1.5 rounded-[6px] px-1.5 text-[11px] leading-none transition-colors duration-150",
+                                isHome ? "bg-sidebar-accent font-medium text-foreground" : "font-normal text-muted-foreground",
+                              )}
+                            >
+                              <Icon className={cn("size-[12px] shrink-0", isHome ? "text-foreground" : "text-muted-foreground")} />
+                              <span className="truncate">{labelFor(item.route)}</span>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-2 flex items-center gap-1.5 border-t border-border/60 px-1 pt-2">
+                <span className="size-4 shrink-0 rounded-full bg-foreground/[0.12]" />
+                <span className="h-1.5 w-12 rounded-full bg-foreground/[0.12]" />
+              </div>
+            </div>
+
+            {/* Quiet mini workspace canvas mirroring the landing home screen */}
+            <div className="flex min-w-0 flex-1 flex-col bg-background p-2.5">
+              <div className="mb-3 flex items-center justify-between gap-1 border-b border-border/60 pb-2">
+                <span className="truncate rounded-[5px] bg-foreground/[0.06] px-1.5 py-0.5 text-[9.5px] font-medium text-foreground/80">
+                  {homeLabel}
+                </span>
+                <span className="size-1.5 shrink-0 rounded-full bg-foreground/[0.16]" />
+              </div>
+              {active.home === "/agents" ? (
+                <div className="flex flex-1 flex-col justify-between gap-2">
+                  <div className="flex flex-col gap-2 pt-3">
+                    <div className="h-2 w-16 rounded-full bg-foreground/[0.11]" />
+                    <div className="h-1.5 w-full rounded-full bg-foreground/[0.06]" />
+                    <div className="h-1.5 w-4/5 rounded-full bg-foreground/[0.06]" />
+                    <div className="mt-2 self-end rounded-[7px] border border-border/70 bg-card px-2 py-1.5">
+                      <div className="h-1.5 w-14 rounded-full bg-foreground/[0.10]" />
+                    </div>
+                  </div>
+                  <div className="rounded-[9px] border border-border bg-card p-2">
+                    <div className="h-1.5 w-12 rounded-full bg-foreground/[0.09]" />
+                    <div className="mt-2 flex justify-end">
+                      <span className="size-3 rounded-full bg-foreground/[0.18]" />
+                    </div>
+                  </div>
+                </div>
+              ) : active.home === "/agenda" ? (
+                <div className="flex flex-1 flex-col gap-2">
+                  <div className="grid grid-cols-4 gap-1">
+                    {[0, 1, 2, 3].map((d) => (
+                      <div key={d} className="h-1.5 rounded-full bg-foreground/[0.09]" />
+                    ))}
+                  </div>
+                  <div className="grid flex-1 grid-cols-4 grid-rows-4 gap-1">
+                    {Array.from({ length: 16 }).map((_, cell) => (
+                      <div key={cell} className="rounded-[4px] border border-border/60 bg-card/50 p-0.5">
+                        {(cell === 2 || cell === 5 || cell === 10) && <div className="h-1.5 w-full rounded-[2px] bg-foreground/[0.18]" />}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : active.home === "/notes" ? (
+                <div className="flex flex-1 flex-col gap-2 pt-1">
+                  <div className="h-2.5 w-20 rounded-full bg-foreground/[0.14]" />
+                  <div className="mt-1 h-1.5 w-full rounded-full bg-foreground/[0.07]" />
+                  <div className="h-1.5 w-11/12 rounded-full bg-foreground/[0.07]" />
+                  <div className="h-1.5 w-3/4 rounded-full bg-foreground/[0.07]" />
+                  <div className="mt-2 rounded-[7px] border border-border/70 bg-card/70 p-2">
+                    <div className="h-1.5 w-4/5 rounded-full bg-foreground/[0.09]" />
+                    <div className="mt-1.5 h-1.5 w-3/5 rounded-full bg-foreground/[0.06]" />
+                  </div>
+                </div>
+              ) : (
+                <div className="flex flex-1 flex-col gap-1.5 pt-0.5">
+                  {[0.72, 0.54, 0.85].map((w, i) => (
+                    <div key={i} className="rounded-[7px] border border-border/70 bg-card/70 px-2 py-2">
+                      <div className="h-1.5 rounded-full bg-foreground/[0.12]" style={{ width: `${Math.round(w * 100)}%` }} />
+                      <div className="mt-1.5 h-1 w-8 rounded-full bg-foreground/[0.07]" />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          <p
+            data-ob-sidebar-preview
+            aria-live="polite"
+            className="mt-2 px-0.5 text-[11.5px] leading-[1.4] text-muted-foreground tabular-nums"
+          >
+            <span className="font-medium text-foreground/80">
+              {active.visible.length} of {SIDEBAR_ITEMS.length} tabs
+            </span>
+            {" · "}Starts on {homeLabel}
+            <span className="sr-only">. Visible sidebar items: {tabNames.join(", ")}</span>
+          </p>
+        </div>
+      </div>
+
+      <Foot>
+        <Primary onClick={onNext}>{tr("settings.onboarding.continue_31fbef")}</Primary>
+      </Foot>
+    </>
+  );
+}
+
 function LevelStep({ level, onChange, onNext }: { level: OnboardingLevel; onChange(l: OnboardingLevel): void; onNext(): void }) {
   return (
     <>
@@ -385,17 +698,38 @@ function LevelStep({ level, onChange, onNext }: { level: OnboardingLevel; onChan
   );
 }
 
-function AiStep({ value, onChange, onNext }: { value: boolean | null; onChange(v: boolean): void; onNext(): void }) {
+function AiStep({ value, forAgents, onChange, onNext }: { value: boolean | null; forAgents?: boolean; onChange(v: boolean): void; onNext(): void }) {
   return (
     <>
-      <Title eyebrow={tr("settings.onboarding.ai_grading_684241")} lead={tr("settings.onboarding.it_reads_what_you_f44864")}>{tr("settings.onboarding.want_ai_to_grade_671d69")}</Title>
+      <Title
+        eyebrow={forAgents ? "AI setup" : tr("settings.onboarding.ai_grading_684241")}
+        lead={forAgents ? "Connect your own account, API key, or local server to power your agents." : tr("settings.onboarding.it_reads_what_you_f44864")}
+      >
+        {forAgents ? "Connect an AI provider?" : tr("settings.onboarding.want_ai_to_grade_671d69")}
+      </Title>
       <Options role="radiogroup">
-        <Option kind="radio" icon={CircleCheck} title={tr("settings.onboarding.yes_use_ai_3bf372")} hint={tr("settings.onboarding.grading_and_feedback_on_8e11c1")} selected={value === true} onClick={() => onChange(true)} />
-        <Option kind="radio" icon={NotebookText} title={tr("settings.onboarding.no_ai_8b86e9")} hint={tr("settings.onboarding.classic_flashcards_you_flip_746b10")} selected={value === false} onClick={() => onChange(false)} />
+        <Option
+          kind="radio"
+          icon={CircleCheck}
+          title={forAgents ? "Yes, connect a provider" : tr("settings.onboarding.yes_use_ai_3bf372")}
+          hint={forAgents ? "ChatGPT plan, OpenRouter, OpenAI, or a local server." : tr("settings.onboarding.grading_and_feedback_on_8e11c1")}
+          selected={value === true}
+          onClick={() => onChange(true)}
+        />
+        <Option
+          kind="radio"
+          icon={NotebookText}
+          title={forAgents ? "Set up later" : tr("settings.onboarding.no_ai_8b86e9")}
+          hint={forAgents ? "You can add models or external agents in Settings anytime." : tr("settings.onboarding.classic_flashcards_you_flip_746b10")}
+          selected={value === false}
+          onClick={() => onChange(false)}
+        />
       </Options>
-      <Note>
-        {rich(tr("settings.onboarding.aiEitherWay"))}
-      </Note>
+      {!forAgents && (
+        <Note>
+          {rich(tr("settings.onboarding.aiEitherWay"))}
+        </Note>
+      )}
       {value === true && asksAiConsent() && (
         <Note className="mt-2.5">
           {rich(tr("settings.onboarding.aiWhatItSees", { what: whatIsSent() }))}
@@ -423,7 +757,7 @@ function AgreeNote({ ids, agreed }: { ids: string[]; agreed: boolean }) {
   );
 }
 
-function AccountsStep({ level, ticked, onChange, onNext }: { level: OnboardingLevel; ticked: Set<Account>; onChange(s: Set<Account>): void; onNext(): void }) {
+function AccountsStep({ level, forAgents, ticked, onChange, onNext }: { level: OnboardingLevel; forAgents?: boolean; ticked: Set<Account>; onChange(s: Set<Account>): void; onNext(): void }) {
   const toggle = (a: Account) => {
     const next = new Set(ticked);
     if (a === "none") {
@@ -440,12 +774,12 @@ function AccountsStep({ level, ticked, onChange, onNext }: { level: OnboardingLe
     ...(!chatGptSignInHere() ? [] : [{ id: "chatgpt" as const, icon: MessageCircle, title: "ChatGPT Plus or Pro", hint: tr("settings.onboarding.account.chatgptHint") }]),
     { id: "openrouter", icon: ArrowLeftRight, title: "OpenRouter", hint: tr("settings.onboarding.account.openrouterHint") },
     { id: "openai", icon: Key, title: tr("settings.onboarding.account.openaiTitle"), hint: tr("settings.onboarding.account.openaiHint") },
-    ...(level === "tinker" ? [{ id: "local" as const, icon: Server, title: tr("settings.onboarding.account.localTitle"), hint: tr("settings.onboarding.account.localHint") }] : []),
+    ...(level === "tinker" || forAgents ? [{ id: "local" as const, icon: Server, title: tr("settings.onboarding.account.localTitle"), hint: tr("settings.onboarding.account.localHint") }] : []),
     { id: "none", icon: CircleHelp, title: tr("settings.onboarding.account.noneTitle"), hint: tr("settings.onboarding.account.noneHint") },
   ];
   return (
     <>
-      <Title eyebrow={tr("settings.onboarding.ai_grading_684241")} lead={tr("settings.onboarding.pick_all_that_apply_6a12cb")}>{tr("settings.onboarding.do_you_have_any_d05636")}</Title>
+      <Title eyebrow={forAgents ? "AI setup" : tr("settings.onboarding.ai_grading_684241")} lead={tr("settings.onboarding.pick_all_that_apply_6a12cb")}>{tr("settings.onboarding.do_you_have_any_d05636")}</Title>
       <Options>
         {rows.map((r) => (
           <Option key={r.id} kind="check" icon={r.icon} title={r.title} hint={r.hint} selected={ticked.has(r.id)} onClick={() => toggle(r.id)} />
@@ -791,7 +1125,7 @@ function LocalSetup({ apply, onDone }: { apply: Apply; onDone(o: AiOutcome): voi
   );
 }
 
-function SyncStep({ level, onDone }: { level: OnboardingLevel; onDone(o: SyncOutcome): void }) {
+function SyncStep({ level, studyCopy = true, onDone }: { level: OnboardingLevel; studyCopy?: boolean; onDone(o: SyncOutcome): void }) {
   const morph = useMorph();
   const [choice, setChoice] = useState<SyncChoice | null>(null);
   const [folder, setFolder] = useState("");
@@ -849,7 +1183,12 @@ function SyncStep({ level, onDone }: { level: OnboardingLevel; onDone(o: SyncOut
 
   return (
     <>
-      <Title eyebrow={tr("settings.onboarding.sync_8d261a")} lead={tr("settings.onboarding.your_cards_and_reviews_ee5ba3")}>{tr("settings.onboarding.use_etude_on_more_3df135")}</Title>
+      <Title
+        eyebrow={tr("settings.onboarding.sync_8d261a")}
+        lead={studyCopy ? tr("settings.onboarding.your_cards_and_reviews_ee5ba3") : "Keep your workspace encrypted and in sync across your devices."}
+      >
+        {tr("settings.onboarding.use_etude_on_more_3df135")}
+      </Title>
       <Options role="radiogroup">
         <Option
           kind="radio"
@@ -1012,7 +1351,9 @@ function CloudSignup({ stage, onStage, onDone }: { stage: CloudStage; onStage(s:
   );
 }
 
-function DoneStep({ level, ai, sync, profile, onFinish, link, shareUsage, onShareUsage }: {
+function DoneStep({ audience, syncOnly, level, ai, sync, profile, onFinish, link, shareUsage, onShareUsage }: {
+  audience: WorkspacePresetId;
+  syncOnly: boolean;
   level: OnboardingLevel;
   ai: AiOutcome | null;
   sync: SyncOutcome | null;
@@ -1028,6 +1369,18 @@ function DoneStep({ level, ai, sync, profile, onFinish, link, shareUsage, onShar
   const pickFile = useImportPicker(() => announceDataChange());
   const avatar = useAvatar();
   const name = useMyName();
+  const preset = WORKSPACE_PRESETS_BY_ID[audience];
+  const showStudyExtras = syncOnly || hasLevelStep(audience);
+  const showAiRow = syncOnly || hasAiStep(audience);
+  const landingRoute = syncOnly ? getWorkspaceHome() : preset.home;
+  const landingLabel =
+    landingRoute === "/agents"
+      ? "Open Agents"
+      : landingRoute === "/agenda"
+        ? "Open Calendar"
+        : landingRoute === "/notes"
+          ? "Open Notebook"
+          : tr("settings.onboarding.go_to_my_decks_d65c7c");
 
   const { locale } = useI18n();
   const aiRow = useMemo(() => {
@@ -1072,8 +1425,17 @@ function DoneStep({ level, ai, sync, profile, onFinish, link, shareUsage, onShar
             }
           />
         )}
-        <Row label={tr("settings.onboarding.setup_level_98c30d")} value={levelTitle(level)} />
-        <Row label={tr("settings.onboarding.ai_grading_684241")} value={aiRow.value} pill={aiRow.pill} ok={aiRow.pill === "tested"} onClick={ai && ai !== "off" && !(typeof ai === "object" && ai.tested) ? () => void onFinish(() => navigate("/settings#ai")) : undefined} />
+        {!syncOnly && <Row label="Workspace" value={preset.label} />}
+        {showStudyExtras && <Row label={tr("settings.onboarding.setup_level_98c30d")} value={levelTitle(level)} />}
+        {showAiRow && (
+          <Row
+            label={audience === "agents" && !syncOnly ? "AI provider" : tr("settings.onboarding.ai_grading_684241")}
+            value={aiRow.value}
+            pill={aiRow.pill}
+            ok={aiRow.pill === "tested"}
+            onClick={ai && ai !== "off" && !(typeof ai === "object" && ai.tested) ? () => void onFinish(() => navigate("/settings#ai")) : undefined}
+          />
+        )}
         <Row label={tr("settings.onboarding.sync_8d261a")} value={syncRow.value} pill={syncRow.pill} onClick={syncRow.pill ? () => void onFinish(() => navigate("/settings#sync")) : undefined} />
       </div>
       <label className="mt-[18px] flex cursor-pointer items-start gap-[11px] text-[13.5px]">
@@ -1083,26 +1445,34 @@ function DoneStep({ level, ai, sync, profile, onFinish, link, shareUsage, onShar
           <span className="mt-0.5 block text-[12.5px] leading-[1.4] text-muted-foreground">{tr("settings.onboarding.privacyUsageHint")}</span>
         </span>
       </label>
-      <p className="mt-[22px] text-[14.5px] font-semibold md:mt-7">{tr("settings.onboarding.start_with_something_ebb347")}</p>
-      <div className="mt-2.5 flex flex-col gap-2">
-        <Start icon={importing ? Spinner : Star} title={tr("settings.onboarding.try_the_showcase_deck_15e1f2")} hint={tr("settings.onboarding.every_card_type_in_a9113f")} onClick={importing ? undefined : showcase} />
-        <Start icon={Download} title={tr("settings.onboarding.browse_the_market_26282d")} hint={tr("settings.onboarding.countries_periodic_table_morse_645db9")} onClick={() => void onFinish(() => navigate("/market"))} />
-        <Start
-          icon={FileInput}
-          title={tr("settings.onboarding.import_from_anki_26d539")}
-          hint={tr("settings.onboarding.bring_your_apkg_with_b005d1")}
-          onClick={() => {
-            // The file picker has to open inside the click.
-            pickFile();
-            void onFinish(() => navigate("/"));
-          }}
-        />
-      </div>
+      {showStudyExtras ? (
+        <>
+          <p className="mt-[22px] text-[14.5px] font-semibold md:mt-7">{tr("settings.onboarding.start_with_something_ebb347")}</p>
+          <div className="mt-2.5 flex flex-col gap-2">
+            <Start icon={importing ? Spinner : Star} title={tr("settings.onboarding.try_the_showcase_deck_15e1f2")} hint={tr("settings.onboarding.every_card_type_in_a9113f")} onClick={importing ? undefined : showcase} />
+            <Start icon={Download} title={tr("settings.onboarding.browse_the_market_26282d")} hint={tr("settings.onboarding.countries_periodic_table_morse_645db9")} onClick={() => void onFinish(() => navigate("/market"))} />
+            <Start
+              icon={FileInput}
+              title={tr("settings.onboarding.import_from_anki_26d539")}
+              hint={tr("settings.onboarding.bring_your_apkg_with_b005d1")}
+              onClick={() => {
+                // The file picker has to open inside the click.
+                pickFile();
+                void onFinish(() => navigate("/"));
+              }}
+            />
+          </div>
+        </>
+      ) : (
+        <Note className="mt-5">
+          Your sidebar is trimmed to this workspace. Right-click the sidebar anytime to show or hide any tab.
+        </Note>
+      )}
       <Foot>
         {link ? (
           <Primary onClick={() => void onFinish(() => navigate(link))}>{tr("settings.onboarding.continue_31fbef")}</Primary>
         ) : (
-          <Primary onClick={() => void onFinish(() => navigate("/"))}>{tr("settings.onboarding.go_to_my_decks_d65c7c")}</Primary>
+          <Primary onClick={() => void onFinish(() => navigate(landingRoute))}>{landingLabel}</Primary>
         )}
       </Foot>
     </>

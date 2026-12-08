@@ -48,7 +48,7 @@ export function DeckRing({ d, size = 46, className }: { d: Pick<DeckNode, "new" 
     });
   }
   return (
-    <svg viewBox="0 0 46 46" width={size} height={size} role="img" aria-label={label} className={cn("shrink-0", className)}>
+    <svg data-deck-ring viewBox="0 0 46 46" width={size} height={size} role="img" aria-label={label} className={cn("shrink-0", className)}>
       {body}
     </svg>
   );

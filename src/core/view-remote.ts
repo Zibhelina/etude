@@ -11,6 +11,11 @@ export type ViewSide = "left" | "right" | "top" | "bottom";
 export type ViewWhere = ViewSide | "tab" | "replace";
 
 export type SidebarMode = "open" | "rail" | "none";
+export const SIDEBAR_ROUTES = ["/", "/notes", "/agents", "/browse", "/stats", "/agenda", "/archive", "/types", "/market"] as const;
+export type SidebarRoute = (typeof SIDEBAR_ROUTES)[number];
+export const WORKSPACE_PRESET_IDS = ["study", "agents", "calendar", "flashcards", "notes"] as const;
+export type WorkspacePresetId = (typeof WORKSPACE_PRESET_IDS)[number];
+export type WorkspaceMode = WorkspacePresetId | "custom";
 /** Everything a person can do to the Notebook's layout and the app around it, asked from outside. A tab is a
  *  note id, a chat tab (`chat:…`) or a New tab (`new:…`), as `view show` lists them. A group is its id or name. */
 export type ViewCommand =
@@ -41,7 +46,11 @@ export type ViewCommand =
   /** The Ask side panel. */
   | { action: "panel"; open: boolean }
   /** Another screen of the app: /notes, /study?deck=…, /browse, /stats, /settings… */
-  | { action: "go"; route: string };
+  | { action: "go"; route: string }
+  /** Show, hide, keep only specific routes, or reset all desktop sidebar items (min-1 visible guard). */
+  | { action: "sidebar-items"; show?: SidebarRoute[]; hide?: SidebarRoute[]; only?: SidebarRoute[]; reset?: boolean }
+  /** Switch the desktop workspace preset, optionally navigating to its home route. */
+  | { action: "workspace"; preset: WorkspacePresetId; go?: boolean };
 /** A pane by its number (1 first, as `view show` counts them), the pane a note is open in, or the pane with an Ask chat. */
 export type ViewTarget = { pane: number } | { note: string } | { chat: true } | { panel: true };
 
@@ -76,6 +85,9 @@ export interface ViewShell {
   sidebar: SidebarMode;
   pages: boolean;
   panel: boolean;
+  sidebarHidden?: SidebarRoute[];
+  workspaceMode?: WorkspaceMode;
+  workspaceHome?: SidebarRoute;
 }
 export interface ViewState {
   /** When the app last said what it shows. */

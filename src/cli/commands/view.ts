@@ -4,7 +4,22 @@
 // Notes' pages and the Ask panel, and go to another screen. The app and these commands meet through files in the
 // Etude home (core/view-remote.ts).
 import { command, group, CliError, type Ctx } from "../registry.ts";
-import { pushViewCommand, readViewState, viewDir, type SidebarMode, type ViewCommand, type ViewSide, type ViewTarget, type ViewWhere } from "../../core/view-remote.ts";
+import {
+  SIDEBAR_ROUTES,
+  WORKSPACE_PRESET_IDS,
+  pushViewCommand,
+  readViewState,
+  viewDir,
+  type SidebarMode,
+  type SidebarRoute,
+  type ViewCommand,
+  type ViewSide,
+  type ViewState,
+  type ViewTarget,
+  type ViewWhere,
+  type WorkspaceMode,
+  type WorkspacePresetId,
+} from "../../core/view-remote.ts";
 
 group({ name: "view", summary: "What the open app shows, and changing it like a person would: tabs, panes, groups, sidebar, Ask panel", defaultVerb: "show" });
 
@@ -12,6 +27,57 @@ const WHERE: ViewWhere[] = ["tab", "replace", "right", "left", "top", "bottom"];
 const SIDES: ViewSide[] = ["right", "left", "top", "bottom"];
 const MODES: SidebarMode[] = ["open", "rail", "none"];
 const COLORS = ["gray", "blue", "red", "yellow", "green", "pink", "purple", "orange"];
+const SIDEBAR_ROUTE_ALIASES: Record<string, SidebarRoute> = {
+  "/": "/",
+  library: "/",
+  home: "/",
+  "/notes": "/notes",
+  notes: "/notes",
+  notebook: "/notes",
+  "/agents": "/agents",
+  agents: "/agents",
+  "/browse": "/browse",
+  browse: "/browse",
+  "/stats": "/stats",
+  stats: "/stats",
+  "/agenda": "/agenda",
+  agenda: "/agenda",
+  "/calendar": "/agenda",
+  calendar: "/agenda",
+  "/archive": "/archive",
+  archive: "/archive",
+  "/types": "/types",
+  types: "/types",
+  "card-types": "/types",
+  cardtypes: "/types",
+  "/market": "/market",
+  market: "/market",
+};
+
+function sidebarRoute(raw: string): SidebarRoute {
+  const key = raw.trim().toLowerCase();
+  const hit = SIDEBAR_ROUTE_ALIASES[key];
+  if (!hit) throw new CliError(`unknown sidebar item "${raw}". Valid routes: ${SIDEBAR_ROUTES.join(", ")}`);
+  return hit;
+}
+
+function flagList(v: unknown): string[] {
+  if (v === undefined || v === null) return [];
+  return (Array.isArray(v) ? v : [v]).map((x) => String(x));
+}
+
+function sidebarSnapshot(s: ViewState | null): { visible: SidebarRoute[]; hidden: SidebarRoute[]; mode: WorkspaceMode; home: SidebarRoute } {
+  const hiddenSet = new Set<SidebarRoute>();
+  for (const r of s?.shell?.sidebarHidden ?? []) {
+    if ((SIDEBAR_ROUTES as readonly string[]).includes(r)) hiddenSet.add(r);
+  }
+  const hidden = SIDEBAR_ROUTES.filter((r) => hiddenSet.has(r));
+  const visible = SIDEBAR_ROUTES.filter((r) => !hiddenSet.has(r));
+  const mode: WorkspaceMode = s?.shell?.workspaceMode ?? (hidden.length === 0 ? "study" : "custom");
+  const rawHome = s?.shell?.workspaceHome;
+  const home: SidebarRoute = rawHome && (SIDEBAR_ROUTES as readonly string[]).includes(rawHome) && !hiddenSet.has(rawHome) ? rawHome : visible[0] ?? "/";
+  return { visible, hidden, mode, home };
+}
 
 function dir(ctx: Ctx) {
   return viewDir(ctx.home, ctx.dbPath);
@@ -76,11 +142,20 @@ const groupArg = { name: "group", description: "The group: its id or its name.",
 
 command({
   name: "view show",
-  summary: "What the open app shows: the screen, its Notebook panes (numbered from 1) with their tabs, groups, pins and sizes, and the sidebar, Notes' pages and the Ask panel.",
-  output: "{ live, at, route, shell: { sidebar, pages, panel }, panes: [{ n, focused, box, front, tabs: [{ id, kind, title, pinned?, icon?, group? }], groups: [{ id, name, color, collapsed, tabs }] }] }",
+  summary: "What the open app shows: the screen, its Notebook panes (numbered from 1) with their tabs, groups, pins and sizes, the sidebar visibility and workspace preset, Notes' pages and the Ask panel.",
+  output: "{ live, at, route, sidebarHidden, workspaceMode, workspaceHome, shell: { sidebar, pages, panel, sidebarHidden, workspaceMode, workspaceHome }, panes: [{ n, focused, box, front, tabs: [{ id, kind, title, pinned?, icon?, group? }], groups: [{ id, name, color, collapsed, tabs }] }] }",
   examples: ["etude view", "etude view show"],
   run(ctx) {
-    return readViewState(dir(ctx)) ?? { live: false, panes: [] };
+    const s = readViewState(dir(ctx));
+    if (!s) return { live: false, panes: [], sidebarHidden: [], workspaceMode: "study" as WorkspaceMode, workspaceHome: "/" as SidebarRoute };
+    const snap = sidebarSnapshot(s);
+    return {
+      ...s,
+      sidebarHidden: snap.hidden,
+      workspaceMode: snap.mode,
+      workspaceHome: snap.home,
+      ...(s.shell ? { shell: { ...s.shell, sidebarHidden: snap.hidden, workspaceMode: snap.mode, workspaceHome: snap.home } } : {}),
+    };
   },
 });
 
@@ -354,15 +429,113 @@ command({
 });
 
 command({
+  name: "view sidebar-items",
+  summary: "Inspect or change which desktop sidebar items are visible on the open window (at least one item always stays visible).",
+  flags: [
+    { name: "show", type: "string", multiple: true, description: "Show this sidebar route or screen name (repeatable; e.g. /agents, calendar, notes).", placeholder: "ROUTE" },
+    { name: "hide", type: "string", multiple: true, description: "Hide this sidebar route or screen name (repeatable; e.g. /market, types).", placeholder: "ROUTE" },
+    { name: "only", type: "string", description: "Comma-separated sidebar routes or names to keep visible; hides all others.", placeholder: "ROUTES" },
+    { name: "reset", type: "boolean", description: "Show all 9 sidebar items and reset workspace mode to study." },
+  ],
+  writes: true,
+  examples: [
+    "etude view sidebar-items",
+    "etude view sidebar-items --hide=/market --hide=/types",
+    "etude view sidebar-items --show=/agenda --hide=/archive",
+    "etude view sidebar-items --only=/agents,/notes",
+    "etude view sidebar-items --reset",
+  ],
+  output: "{ visible, hidden, mode, home } (plus { done, note? } when updated)",
+  async run(ctx) {
+    const reset = !!ctx.flags.reset;
+    const show = [...new Set(flagList(ctx.flags.show).map(sidebarRoute))];
+    const hide = [...new Set(flagList(ctx.flags.hide).map(sidebarRoute))];
+    const hasOnly = ctx.flags.only !== undefined;
+    const onlyRaw = hasOnly
+      ? String(ctx.flags.only)
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : [];
+    const only = hasOnly ? [...new Set(onlyRaw.map(sidebarRoute))] : undefined;
+
+    if (reset && (show.length || hide.length || hasOnly)) throw new CliError("--reset cannot be combined with --show, --hide, or --only");
+    if (hasOnly && (show.length || hide.length)) throw new CliError("--only cannot be combined with --show or --hide");
+    if (hasOnly && (!only || only.length === 0)) throw new CliError("--only needs at least one sidebar route (at least one item must stay visible)");
+
+    const cur = liveState(ctx);
+    if (!reset && !hasOnly && !show.length && !hide.length) {
+      return sidebarSnapshot(cur);
+    }
+
+    if (!reset && !hasOnly) {
+      const nextHidden = new Set<SidebarRoute>(sidebarSnapshot(cur).hidden);
+      for (const r of show) nextHidden.delete(r);
+      for (const r of hide) nextHidden.add(r);
+      if (nextHidden.size >= SIDEBAR_ROUTES.length) {
+        throw new CliError("cannot hide all sidebar items: at least one item must stay visible");
+      }
+    }
+
+    const cmd: ViewCommand = reset
+      ? { action: "sidebar-items", reset: true }
+      : only
+        ? { action: "sidebar-items", only }
+        : { action: "sidebar-items", ...(show.length ? { show } : {}), ...(hide.length ? { hide } : {}) };
+    const res = await send(ctx, cmd);
+    const snap = sidebarSnapshot(res.view);
+    return { done: res.done, ...(res.note ? { note: res.note } : {}), ...snap };
+  },
+});
+
+command({
+  name: "view workspace",
+  summary: "Show the current workspace focus preset, or switch to study, agents, calendar, flashcards, or notes.",
+  args: [{ name: "preset", description: "Workspace preset: study, agents, calendar, flashcards, or notes. Leave out to inspect the current workspace." }],
+  flags: [{ name: "go", type: "boolean", description: "Also navigate the open window to that preset's default home route." }],
+  writes: true,
+  examples: ["etude view workspace", "etude view workspace agents", "etude view workspace calendar --go", "etude view workspace study"],
+  output: "{ mode, home, visible, hidden } (plus { done, note? } when updated)",
+  async run(ctx) {
+    const raw = ctx.args.preset === undefined ? "" : String(ctx.args.preset).trim().toLowerCase();
+    const go = !!ctx.flags.go;
+    if (!raw) {
+      if (go) throw new CliError("give a workspace preset with --go");
+      const snap = sidebarSnapshot(liveState(ctx));
+      return { mode: snap.mode, home: snap.home, visible: snap.visible, hidden: snap.hidden };
+    }
+    if (!(WORKSPACE_PRESET_IDS as readonly string[]).includes(raw)) {
+      throw new CliError(`preset is one of ${WORKSPACE_PRESET_IDS.join(", ")}`);
+    }
+    const preset = raw as WorkspacePresetId;
+    const res = await send(ctx, { action: "workspace", preset, ...(go ? { go: true } : {}) });
+    const snap = sidebarSnapshot(res.view);
+    return { done: res.done, ...(res.note ? { note: res.note } : {}), mode: snap.mode, home: snap.home, visible: snap.visible, hidden: snap.hidden };
+  },
+});
+
+command({
   name: "view go",
-  summary: "Go to another screen of the app: notes, library, study (with ?deck=…), browse, stats, agenda, market, settings, or any path.",
+  summary: "Go to another screen of the app: notes, library, agents, calendar, agenda, study (with ?deck=…), browse, stats, archive, types, market, settings, or any path.",
   args: [{ name: "route", description: "A screen name or a path like /study?deck=CMPT%20371.", required: true }],
   writes: true,
-  examples: ["etude view go stats", "etude view go notes", 'etude view go "/browse?q=tag:week3"'],
+  examples: ["etude view go stats", "etude view go agents", "etude view go calendar", "etude view go notes", 'etude view go "/browse?q=tag:week3"'],
   output: "{ done, view }",
   run(ctx) {
     const r = String(ctx.args.route).trim();
-    const route = r.startsWith("/") ? r : r === "library" || r === "home" ? "/" : `/${r}`;
+    const lower = r.toLowerCase();
+    const route =
+      lower === "library" || lower === "home"
+        ? "/"
+        : lower === "calendar" || lower === "/calendar" || lower === "agenda"
+          ? "/agenda"
+          : lower === "agents"
+            ? "/agents"
+            : lower === "notebook"
+              ? "/notes"
+              : r.startsWith("/")
+                ? r
+                : `/${r}`;
     return send(ctx, { action: "go", route });
   },
 });

@@ -18,7 +18,7 @@ let heard = false;
 let started = false;
 
 /** What the app itself does, without the Notebook. */
-const SHELL = new Set<ViewCommand["action"]>(["sidebar", "pages", "panel", "go"]);
+const SHELL = new Set<ViewCommand["action"]>(["sidebar", "pages", "panel", "go", "sidebar-items", "workspace"]);
 
 // With more than one window open (lib/window-store.ts; or on another computer showing the same engine), the one used
 // last answers: it carries out the commands and says what it shows. The others keep counting so they don't replay old

@@ -1,4 +1,4 @@
-// Sharing and presence through the real UI: a fake Etude cloud, two `etude serve` (João, Victor) and Chromium.
+// Sharing and presence through the real UI: a fake Etude cloud, two `etude serve` instances and Chromium.
 // Not part of `npm test` (it needs Chromium, playwright-core and a built web app). From an etude2 worktree:
 //   npm run build && node test/e2e/share-ui.ts [<etude-cloud worktree>] [<screenshot dir>]
 import { spawn, type ChildProcess } from "node:child_process";

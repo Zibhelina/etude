@@ -1,7 +1,7 @@
 // Copies the new Market decks' card types and a few of their items into site/decks/, and the
 // assets those items use into site/src/type-assets/, so the landing page can run them.
 // The deck folders are only read.
-//   node site/tools/new-decks.mjs [etude-projects-dir=~/main/projects/etude]
+//   node site/tools/new-decks.mjs <etude-projects-dir>
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { PUBLIC_DEMO_TYPES, checkPublicContent } from "../public-content.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const src = process.argv[2] ?? join(homedir(), "main/projects/etude");
+const src = process.argv[2] ?? process.env.ETUDE_PROJECTS_DIR ?? join(homedir(), "etude-projects");
 const out = join(here, "../decks");
 mkdirSync(out, { recursive: true });
 

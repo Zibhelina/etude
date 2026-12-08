@@ -179,7 +179,7 @@ try {
   };
 
   await scenario("single");
-  // Split: a second page on the right, so each pane scrolls inside its own box (João's usual layout).
+  // Split: a second page on the right, so each pane scrolls inside its own box (side-by-side layout).
   await page.evaluate((note: string) => window.dispatchEvent(new CustomEvent("etude:open-note", { detail: { note, side: "right" } })), id2);
   await page.locator(".notes-split.is-multi").waitFor({ timeout: 5000 });
   await sleep(500);

@@ -573,7 +573,7 @@ test("the HTTP routes point a remote browser at the CLI", async () => {
     const app = createApp(e);
     const remote = await app.request("/api/chatgpt/login", {
       method: "POST",
-      headers: { "content-type": "application/json", "x-forwarded-host": "athanor.tailnet.example" },
+      headers: { "content-type": "application/json", "x-forwarded-host": "desktop.tailnet.example" },
       body: "{}",
     });
     assert.equal(remote.status, 200);

@@ -14,7 +14,7 @@ async function collection() {
 }
 
 test("hostAllowed: loopback and tailnet names pass, anything else is refused", () => {
-  for (const h of ["localhost:4610", "127.0.0.1:4610", "127.0.0.1", "[::1]:4610", "LOCALHOST", "app.localhost:4610", "athanor.taila36162.ts.net:10006", "athanor.taila36162.ts.net"])
+  for (const h of ["localhost:4610", "127.0.0.1:4610", "127.0.0.1", "[::1]:4610", "LOCALHOST", "app.localhost:4610", "desktop.tail00000.ts.net:10006", "desktop.tail00000.ts.net"])
     assert.ok(hostAllowed(h), h);
   for (const h of ["evil.example:4610", "evil.example", "127.0.0.1.evil.example", "localhost.evil.example:4610", "ts.net.evil.example", "10.0.0.5:4610", "0.0.0.0:4610", "[::ffff:7f00:1]:4610"])
     assert.ok(!hostAllowed(h), h);
@@ -36,7 +36,7 @@ test("DNS rebinding: a foreign Host header gets 421 on API and pages; allowed na
 
     assert.equal((await app.request("/api/settings", { headers: { host: "127.0.0.1:4610" } })).status, 200);
     assert.equal((await app.request("/api/settings", { headers: { host: "localhost:4610" } })).status, 200);
-    assert.equal((await app.request("/api/settings", { headers: { host: "athanor.taila36162.ts.net:10006" } })).status, 200);
+    assert.equal((await app.request("/api/settings", { headers: { host: "desktop.tail00000.ts.net:10006" } })).status, 200);
 
     const lan = createApp(e, { allowHosts: ["etude.lan"] });
     assert.equal((await lan.request("/api/settings", { headers: { host: "etude.lan:4610" } })).status, 200);
@@ -52,7 +52,7 @@ test("DNS rebinding: a foreign Host header gets 421 on API and pages; allowed na
     assert.equal((await local.request("/api/settings", { headers: { host: "127.0.0.1:4610", authorization: "Bearer s3cret" } })).status, 200);
     assert.equal((await local.request("/api/settings", { headers: { host: "127.0.0.1:4610" } })).status, 401);
     assert.equal((await local.request("/media/x.png", { headers: { host: "evil.example:4610" } })).status, 421);
-    assert.equal((await local.request("/api/settings", { headers: { host: "athanor.taila36162.ts.net", authorization: "Bearer s3cret" } })).status, 200);
+    assert.equal((await local.request("/api/settings", { headers: { host: "desktop.tail00000.ts.net", authorization: "Bearer s3cret" } })).status, 200);
   } finally {
     e.close();
   }

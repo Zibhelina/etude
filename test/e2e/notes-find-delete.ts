@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import assert from "node:assert/strict";
 import { Etude } from "../../src/core/engine.ts";
 import { run } from "../../src/cli/run.ts";
-const require = createRequire(join(process.env.PLAYWRIGHT_FROM ?? "/home/joao/dev/lotus", "package.json"));
+const require = createRequire(join(process.env.PLAYWRIGHT_FROM ?? process.cwd(), "package.json"));
 const { chromium } = require("playwright-core");
 
 const WT = resolve(import.meta.dirname, "../..");

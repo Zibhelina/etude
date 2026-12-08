@@ -38,7 +38,7 @@ function fakeServer(status: number | (() => number) = 200) {
 
 test("telemetry: scrubs paths, emails, query strings, digits and quoted user text", () => {
   assert.equal(
-    scrub('Error: no deck named "Spanish verbs" for ana.costa@gmail.com at https://sync.etude.study/v1/x?token=SECRET (card 1234567)'),
+    scrub('Error: no deck named "Spanish verbs" for alex.rivera@example.com at https://sync.etude.study/v1/x?token=SECRET (card 1234567)'),
     'Error: no deck named "…" for <email> at https://sync.etude.study/v1/x?… (card <n>)',
   );
   assert.equal(scrub("at /Users/alex/.etude/x.js:1:2 / C:\\Users\\Alex\\AppData\\y / /home/ana/z"), "at ~/.etude/x.js:1:2 / ~\\AppData\\y / ~/z");

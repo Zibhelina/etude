@@ -1,4 +1,4 @@
-// Two browsers on one engine (the Mac's Etude and Athanor's, both showing Athanor's collection): only the window
+// Two browsers on one engine (a laptop and a desktop both showing the same collection): only the window
 // used last carries out `etude view` commands, and the other takes over once that one is used. They don't share
 // localStorage, so the server decides (/api/view/owner). `etude serve` on a scratch collection, Chromium. Not part of
 // `npm test`. From an etude2 worktree:
@@ -31,7 +31,7 @@ const ids: Record<string, string> = {};
   const e = await Etude.open(db, { home: scratch });
   e.updateSettings({ onboarding: { ...e.settings().onboarding, done: true } });
   e.close();
-  for (const [k, t] of [["a", "Start"], ["b", "For the Mac"], ["c", "For Athanor"]]) ids[k] = (await cli("note", "new", t, "--text", "Hi.")).json.id;
+  for (const [k, t] of [["a", "Start"], ["b", "For laptop"], ["c", "For desktop"]]) ids[k] = (await cli("note", "new", t, "--text", "Hi.")).json.id;
 }
 const server = spawn(process.execPath, [join(WT, "src/cli/main.ts"), "--db", db, "serve", "--port", String(port)], { cwd: WT, env, stdio: ["ignore", "ignore", "inherit"] });
 const base = `http://127.0.0.1:${port}`;
@@ -55,24 +55,24 @@ try {
     return out;
   });
   const has = async (p: any, id: string) => { for (let i = 0; i < 60; i++) { if ((await tabs(p)).includes(id)) return true; await sleep(150); } return false; };
-  const mac = await open();
-  const athanor = await open();
-  // The Mac's window is used: it answers.
-  await mac.evaluate(() => dispatchEvent(new Event("focus")));
+  const laptop = await open();
+  const desktop = await open();
+  // The laptop window is used: it answers.
+  await laptop.evaluate(() => dispatchEvent(new Event("focus")));
   await sleep(600);
   let r = await cli("view", "open", ids.b);
   assert.equal(r.code, 0, r.err);
-  assert.ok(await has(mac, ids.b), "the window used last didn't open it");
+  assert.ok(await has(laptop, ids.b), "the window used last didn't open it");
   await sleep(800);
-  assert.ok(!(await tabs(athanor)).includes(ids.b), "the other browser opened it too");
-  // Then Athanor's: it answers, and the Mac's doesn't.
-  await athanor.evaluate(() => dispatchEvent(new Event("focus")));
+  assert.ok(!(await tabs(desktop)).includes(ids.b), "the other browser opened it too");
+  // Then the desktop window: it answers, and the laptop doesn't.
+  await desktop.evaluate(() => dispatchEvent(new Event("focus")));
   await sleep(600);
   r = await cli("view", "open", ids.c);
   assert.equal(r.code, 0, r.err);
-  assert.ok(await has(athanor, ids.c), "the window used last didn't open it");
+  assert.ok(await has(desktop, ids.c), "the window used last didn't open it");
   await sleep(800);
-  assert.ok(!(await tabs(mac)).includes(ids.c), "the window used before opened it too");
+  assert.ok(!(await tabs(laptop)).includes(ids.c), "the window used before opened it too");
   const shown = await cli("view", "show");
   assert.ok(JSON.stringify(shown.json).includes(ids.c), "view show reports another window");
   console.log("ok view owner");

@@ -1,0 +1,79 @@
+---
+title: Security, Privacy & Data Flow
+description: Complete security architecture of Etude v3.7.1—every outbound network call, local credential permissions, iframe and QuickJS sandboxing, local HTTP protections, Ask/MCP agent guardrails, E2E Sync cryptography, and vulnerability reporting.
+section: Reference
+order: 23
+schema: article
+last-updated: 2026-12-08
+---
+
+Etude is **local-first and offline by default**: your collection lives in a local SQLite database on your own machine, and AI grading, cloud Sync, shared spaces, and anonymous telemetry all stay off until you explicitly enable them. Untrusted card types, plugins, courses, and AI agents are isolated behind sandboxed iframes, a WebAssembly QuickJS runtime, and strict command guardrails.
+
+## Complete network data-flow matrix
+
+Every outbound network request Etude can make—and its default state:
+
+| Feature | Default | Destination | What leaves your device |
+| --- | --- | --- | --- |
+| **Core study, Notebook, deterministic grading** | Active | None (100% local) | Nothing. Math, numeric, code (JS), cloze, MCQ, match, order, and occlusion grade locally. |
+| **Local AI (Ollama / LM Studio / llama.cpp / vLLM)** | Off | `127.0.0.1` / `localhost` | Nothing leaves your machine. |
+| **BYOK Direct AI (Anthropic, OpenAI, Google Gemini, Groq, DeepSeek, xAI) & OpenRouter** | Off | Selected provider's HTTPS API | For grading: only that card's prepared fields, instruction cascade, and answer (plus drawing image if applicable; never `generator` or other cards). For Ask: chat messages and tool outputs you authorize. |
+| **ChatGPT Plus/Pro OAuth** | Off | `auth.openai.com`, `api.openai.com/v1/{models,responses}` | Same per-card grading context or Ask chat messages, authenticated via PKCE OAuth tokens. |
+| **Etude AI (hosted credits)** | Off | `sync.etude.study/v1/ai/*` → OpenRouter | Same per-card grading context or Ask messages, proxied to meter credits (cards and answers are not stored by Etude). |
+| **Voice STT / TTS in Ask** | Off | Local STT, direct STT, or OpenRouter audio endpoints | Only audio recorded for dictation or reply text you click **Read aloud** on. |
+| **Etude Sync (cloud)** | Off | `sync.etude.study` (or `$ETUDE_CLOUD_URL`) | AES-256-GCM ciphertext of events, snapshots, and blobs. With a Sync password (`mode: "password"`), zero-knowledge; server sees only email, storage size, and sync timing. |
+| **Shared Notebook spaces** | Off | `sync.etude.study` (or `$ETUDE_CLOUD_URL`) | Per-device ECDH P-256 public keys and AES-256-GCM encrypted space events, media, and ephemeral presence payloads. |
+| **Etude Market** | On demand (when you open Market) | `raw.githubusercontent.com/Zibhelina/etude-market` + `sync.etude.study` (official stats/paid index) | Read-only catalog fetches; anonymous install ping on free installs; signed-in votes/comments/purchases only when you act. |
+| **Anonymous crash reports & usage counts** | Opt-in / desktop settings | Etude telemetry endpoint (desktop app or `ETUDE_TELEMETRY=1` only; plain `etude serve` sends nothing) | Anonymous error stacks or feature counters—never card text, notes, filenames, or card-script errors. |
+| **External media embeds in Notes** | On demand (when embedded in a note) | `youtube-nocookie.com`, `player.vimeo.com` | Only when you explicitly embed a YouTube or Vimeo video in a Notebook page (`frame-src` blocks all other third-party hosts). |
+
+## Local files & credential storage
+
+All collection data resides in your SQLite database (`etude.db`, WAL mode) and adjacent `media/` folder. Sensitive credentials are stored strictly outside SQLite and never sync across devices:
+
+- **`$ETUDE_HOME/.env` (`0600`):** Stores BYOK API keys written via Settings or `etude settings key set`. Never returned by `/api/settings` or `etude settings get` (only boolean `keyStatus` is reported).
+- **`$ETUDE_HOME/chatgpt.json` (`0600`, atomic write) & `chatgpt-host-id`:** Stores ChatGPT OAuth access, rotated refresh, and ID tokens (or iOS Keychain / Android Keystore on mobile). Tokens never enter the browser page.
+- **`$ETUDE_HOME/account.json` (`0600`):** Stores your revocable Etude account device token; the web UI accesses account features exclusively via `/api/account/*` on the local server.
+- **`$ETUDE_HOME/sync/` (dir `0700`, files `0600`):** Stores per-collection Sync device tokens and the unwrapped 256-bit vault key (OPFS-backed worker store in browser builds). Neither your Sync password nor your recovery key is ever written to disk.
+- **`$ETUDE_HOME/share/<account-id>.json` (`0600`):** Stores your device's ECDH P-256 private key and unwrapped shared-space keys.
+
+## Sandboxing: iframes & QuickJS
+
+Because packs, Market entries, plugins, and courses can contain third-party HTML, CSS, and JavaScript, Etude treats all of them as **untrusted code**:
+
+- **Card & Deck Home iframes:** Rendered in `<iframe sandbox="allow-scripts">` with an opaque origin (no `allow-same-origin`), so card JavaScript cannot read the host DOM, cookies, storage, or `/api/*`. Communication is strictly a fixed `postMessage` schema. `frameCsp` sets `default-src 'none'`, `frame-src 'none'`, `form-action 'none'`, and restricts `connect-src`, `img-src`, and `media-src` to Etude's own origin (`data:`/`blob:`) so a Market card type cannot exfiltrate answers to an external host. Private fields (`back`, `reference`, `answers`, `rubric`) are withheld from the frame until after submission.
+- **Plugin iframes:** Controller (`main.js`) and UI views run in `<iframe sandbox="allow-scripts">` with host-enforced `pluginCsp`: `default-src 'none'`, `connect-src 'none'` unless the user explicitly granted `net:<host>`, and static rejection of remote `<script src>`, dynamic remote `import()`, `importScripts()`, and remote `<link href>`. Updates requesting new permissions automatically pause the plugin until approved.
+- **Course iframes:** Run in `<iframe sandbox="allow-scripts">` with `connect-src 'none'`, `frame-src 'none'`, and a `postMessage` progress/theme bridge (`window.etudeCourse`).
+- **QuickJS WebAssembly sandbox:** All card `prepare.js`, `grade.js`, `demo.js`, item `generator`, and custom `schedule.js` scripts execute inside QuickJS WebAssembly—never in Node.js—with **64 MB memory**, **1 MB stack**, **500 ms timeout** (`1,000 ms` for grading), no filesystem, no network, no timers, and JSON-only inputs/outputs.
+
+## Local HTTP server & serverless CSP protections
+
+- **Network boundary:** `etude serve` binds to `127.0.0.1` by default and refuses to listen on any non-loopback address unless `--token` (`ETUDE_TOKEN`) is configured.
+- **DNS rebinding guard:** Requests carrying an unrecognized `Host` header (anything other than `localhost`, `*.localhost`, `127.x.x.x`, `[::1]`, `*.ts.net`, or `--allow-host`) receive `421`.
+- **Cross-site write protection:** Mutating `/api/*` requests require `Content-Type: application/json` (except explicit binary upload routes) and reject `Origin: null` or foreign non-loopback `Origin` headers with `403`.
+- **App Content-Security-Policy & Referrer-Policy:** The local server sends `APP_CSP` (`script-src 'self'`, `connect-src 'self'`, `object-src 'none'`) and `Referrer-Policy: no-referrer` on every response (stripping `?token=` from URLs immediately). Serverless builds (`etude.study/app` and mobile WebViews) enforce an equivalent CSP using per-load script nonces.
+- **TLS behind a reverse proxy:** Etude speaks plain HTTP. Always terminate TLS in front of any non-local deployment; Etude honors `X-Forwarded-Proto` and `X-Forwarded-Host`.
+
+## Ask Etude & MCP agent guardrails
+
+`src/core/agent-guard.ts` enforces deterministic server-side checks before any command from Ask Etude or `etude mcp` executes:
+
+- **Permission levels & `--yes`:** Destructive commands require confirmation (dry-run preview + Allow/Deny in UI, or explicit `--yes` in CLI). `etude mcp --read-only` strips all write tools and blocks writing CLI commands.
+- **Immutable security boundaries:** Neither Ask Etude nor `etude mcp` can modify `ai.agents`, agent profiles (`etude agents add/edit/remove/default/permission`), AI provider consent, plugin installation/permissions, Sync credentials/setup, shared space membership, mounted local folders, Activity privacy settings, `settings key`, `settings chatgpt`, `db restore`, `market publish`, `--db`, or `--url` Market overrides.
+- **Attachment-scoped file access:** Model-backed Ask chats can only read files explicitly attached to that conversation (verified via `realpathSync` containment) and cannot write files to arbitrary disk paths.
+
+## End-to-end encryption summary
+
+- **Etude Sync (`mode: "password"`):** Random 256-bit vault key; Argon2id (64 MiB, 3 passes, 1 lane) password wrapping; checksummed 240-bit recovery key; HKDF subkeys; AES-256-GCM encryption for events, snapshots, and SHA-256 content-addressed ciphertext blobs with bound AAD. See [Etude Sync & End-to-End Encryption](sync).
+- **Shared Spaces:** Per-device ECDH P-256 identity keys, per-epoch 256-bit space keys wrapped per device with ECIES (P-256 ECDH + HKDF + AES-256-GCM), automatic key rotation on member removal, and encrypted note events, media, and presence. See [Sharing Notes & Decks](sharing).
+
+## Reporting a vulnerability
+
+Please report sandbox escapes, authentication bypasses, privilege escalations in Ask/MCP guardrails, or cryptographic issues privately through a [GitHub Private Security Advisory](https://github.com/Zibhelina/etude/security/advisories/new) rather than a public issue. Include your Etude version, how the server or app was launched, and minimal reproduction steps or a minimal pack.
+
+## Related docs
+
+- [Etude Sync & End-to-End Encryption](sync) — vault encryption, recovery keys, and 2FA/passkeys
+- [AI Grading, Providers & Privacy](ai-grading) — per-provider data flow, `.env` keys, and consent
+- [Local HTTP API & Embeds](http-api) — server flags, auth, and route surface
+- [MCP Server (etude mcp)](mcp) — complete MCP deny-list and read-only mode

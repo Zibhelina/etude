@@ -752,7 +752,19 @@ function NotePane({ pane, noteId, ctx, focused, activePane, zoom, strip, plus }:
 /** The page whose place in the tree was last shown; kept outside the screen so coming back doesn't unfold it again. */
 let revealedPage: string | null = null;
 
-export function NotesPage({ id, route = null, active = true }: { id: string | null; /** A screen's route (Library, Browse…) the window's address is on, shown in a tab. */ route?: string | null; active?: boolean }) {
+export function NotesPage({
+  id,
+  route = null,
+  active = true,
+  deferTutorial = false,
+}: {
+  id: string | null;
+  /** A screen's route (Library, Browse…) the window's address is on, shown in a tab. */
+  route?: string | null;
+  active?: boolean;
+  /** Wait until first-run onboarding check completes so tutorial deck import does not suppress onboarding. */
+  deferTutorial?: boolean;
+}) {
   const { t: tr, fmtNumber } = useI18n();
   const routeRef = useRef(route);
   routeRef.current = route;
@@ -818,13 +830,20 @@ export function NotesPage({ id, route = null, active = true }: { id: string | nu
   const reload = useCallback(() => reloadFor(), [reloadFor]);
   // The first time Notes opens on a collection it gets the tutorial (once: archived or deleted, it stays gone).
   const seeded = useRef<{ root: string; start: string | null } | null>(null);
+  const tutorialTried = useRef(false);
   useEffect(() => {
+    if (deferTutorial) {
+      void reload().catch(() => {});
+      return;
+    }
+    if (tutorialTried.current) return;
+    tutorialTried.current = true;
     void api
       .notesTutorial(true)
       .then((r) => void (r.added && r.root && (seeded.current = { root: r.root, start: r.start })), () => {})
       .then(reload)
       .catch((e) => toast.error((e as Error).message));
-  }, [reload]);
+  }, [deferTutorial, reload]);
   // A canvas made from a page's /canvas block shows up in the tree.
   useEffect(() => {
     const h = () => void reload().catch(() => {});

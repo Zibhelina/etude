@@ -174,12 +174,16 @@ function Block({ n }: { n: NoteDoc }) {
       const L = n.type === "orderedList" ? "ol" : "ul";
       return (
         <L className={n.type === "taskList" ? "ns-tasks" : undefined}>
-          {kids.slice(0, 6).map((li, i) => (
-            <li key={i} className={n.type === "taskList" && li.attrs?.checked ? "is-done" : undefined}>
-              {n.type === "taskList" && <span className="ns-box" aria-hidden />}
-              <span className="ns-li-t"><Inline nodes={li.content?.[0]?.content} /></span>
-            </li>
-          ))}
+          {kids.slice(0, 6).map((li, i) => {
+            const done = n.type === "taskList" && !!li.attrs?.checked;
+            const partial = n.type === "taskList" && !done && !!li.attrs?.partial;
+            return (
+              <li key={i} className={done ? "is-done" : partial ? "is-partial" : undefined}>
+                {n.type === "taskList" && <span className="ns-box" aria-hidden />}
+                <span className="ns-li-t"><Inline nodes={li.content?.[0]?.content} /></span>
+              </li>
+            );
+          })}
         </L>
       );
     }

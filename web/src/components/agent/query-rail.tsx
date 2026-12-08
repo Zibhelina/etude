@@ -1,0 +1,294 @@
+// Minimal vertical dot rail beside the Ask chat to jump quickly across older user queries.
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useI18n } from "@/lib/i18n";
+import { pickActiveQueryIndex, type QueryRailEntry } from "./query-rail-model";
+import "./query-rail.css";
+
+interface QueryRailProps {
+  items: readonly QueryRailEntry[];
+  scrollerRef: React.RefObject<HTMLDivElement | null>;
+  onBeforeJump?: () => void;
+}
+
+const MIN_VISIBLE_WIDTH = 340;
+const TIGHT_WIDTH = 680;
+const DENSE_THRESHOLD = 20;
+
+function reducedMotion(): boolean {
+  return typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function findUserNode(scroller: HTMLElement, id: string): HTMLElement | null {
+  const nodes = scroller.querySelectorAll<HTMLElement>("[data-agent-msg-id]");
+  for (const node of nodes) {
+    if (node.dataset.agentMsgId === id) return node;
+  }
+  return null;
+}
+
+function relativeTop(node: HTMLElement, scroller: HTMLElement): number {
+  const nRect = node.getBoundingClientRect();
+  const sRect = scroller.getBoundingClientRect();
+  return nRect.top - sRect.top + scroller.scrollTop;
+}
+
+export const QueryRail = memo(function QueryRail({ items, scrollerRef, onBeforeJump }: QueryRailProps) {
+  const { fmtTime } = useI18n();
+  const railRef = useRef<HTMLElement>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const btnRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const flashTimer = useRef<number | null>(null);
+  const rafId = useRef<number | null>(null);
+
+  const [active, setActive] = useState(() => Math.max(0, items.length - 1));
+  const [hovered, setHovered] = useState<{ index: number; top: number } | null>(null);
+  const [containerWidth, setContainerWidth] = useState<number>(800);
+  const [overflowing, setOverflowing] = useState(false);
+
+  const count = items.length;
+  const dense = count > DENSE_THRESHOLD;
+  const tight = containerWidth < TIGHT_WIDTH;
+  const hidden = count < 2 || containerWidth < MIN_VISIBLE_WIDTH;
+
+  const idList = useMemo(() => items.map((it) => it.id), [items]);
+
+  const computeActive = useCallback(() => {
+    const scroller = scrollerRef.current;
+    if (!scroller || idList.length < 2 || scroller.clientHeight === 0) return;
+
+    const nodes = scroller.querySelectorAll<HTMLElement>("[data-agent-msg-id]");
+    const byId = new Map<string, HTMLElement>();
+    for (const node of nodes) {
+      const id = node.dataset.agentMsgId;
+      if (id) byId.set(id, node);
+    }
+
+    const sRect = scroller.getBoundingClientRect();
+    const sTop = scroller.scrollTop;
+    const tops: number[] = [];
+    let last = 0;
+    for (const id of idList) {
+      const node = byId.get(id);
+      if (node) {
+        last = node.getBoundingClientRect().top - sRect.top + sTop;
+      }
+      tops.push(last);
+    }
+
+    const next = pickActiveQueryIndex(tops, sTop, scroller.clientHeight, scroller.scrollHeight);
+    if (next >= 0) setActive((prev) => (prev === next ? prev : next));
+  }, [idList, scrollerRef]);
+
+  const scheduleCompute = useCallback(() => {
+    if (rafId.current !== null) return;
+    rafId.current = window.requestAnimationFrame(() => {
+      rafId.current = null;
+      computeActive();
+    });
+  }, [computeActive]);
+
+  // Track scroller width, scroll position, and message height mutations cleanly without layout thrash.
+  useEffect(() => {
+    const scroller = scrollerRef.current;
+    if (!scroller) return;
+
+    const updateWidth = () => setContainerWidth(scroller.clientWidth || 800);
+    updateWidth();
+    scheduleCompute();
+
+    scroller.addEventListener("scroll", scheduleCompute, { passive: true });
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== "undefined") {
+      ro = new ResizeObserver(() => {
+        updateWidth();
+        scheduleCompute();
+      });
+      ro.observe(scroller);
+      const log = scroller.querySelector("[data-agent-log]");
+      if (log) ro.observe(log);
+    }
+
+    return () => {
+      scroller.removeEventListener("scroll", scheduleCompute);
+      ro?.disconnect();
+      if (rafId.current !== null) {
+        window.cancelAnimationFrame(rafId.current);
+        rafId.current = null;
+      }
+    };
+  }, [scrollerRef, scheduleCompute, count]);
+
+  // Keep track overflow mask updated & center the active pip in very long chats.
+  useEffect(() => {
+    const track = trackRef.current;
+    if (!track || hidden) {
+      setOverflowing(false);
+      return;
+    }
+    const isOver = track.scrollHeight > track.clientHeight + 2;
+    setOverflowing(isOver);
+    if (!isOver) return;
+    const btn = btnRefs.current[active];
+    if (!btn) return;
+    const target = btn.offsetTop - track.clientHeight / 2 + btn.clientHeight / 2;
+    track.scrollTo({ top: Math.max(0, target), behavior: reducedMotion() ? "auto" : "smooth" });
+  }, [active, count, hidden]);
+
+  useEffect(() => {
+    return () => {
+      if (flashTimer.current !== null) window.clearTimeout(flashTimer.current);
+    };
+  }, []);
+
+  // Dismiss hover tooltip if item count shrinks out from under it.
+  useEffect(() => {
+    setHovered((cur) => (cur && cur.index >= count ? null : cur));
+  }, [count]);
+
+  const showTipFor = useCallback((index: number, el: HTMLButtonElement) => {
+    const rail = railRef.current;
+    if (!rail) return;
+    const rRect = rail.getBoundingClientRect();
+    const bRect = el.getBoundingClientRect();
+    const rawTop = bRect.top - rRect.top + bRect.height / 2;
+    const clampedTop = Math.max(18, Math.min(Math.max(18, rRect.height - 18), rawTop));
+    setHovered({ index, top: clampedTop });
+  }, []);
+
+  const jumpTo = useCallback(
+    (index: number) => {
+      const entry = items[index];
+      const scroller = scrollerRef.current;
+      if (!entry || !scroller) return;
+      const node = findUserNode(scroller, entry.id);
+      if (!node) return;
+
+      onBeforeJump?.();
+      setActive(index);
+      const top = Math.max(0, relativeTop(node, scroller) - 20);
+      scroller.scrollTo({ top, behavior: reducedMotion() ? "auto" : "smooth" });
+
+      if (flashTimer.current !== null) window.clearTimeout(flashTimer.current);
+      for (const prev of scroller.querySelectorAll(".agent-query-flash")) {
+        prev.classList.remove("agent-query-flash");
+      }
+      // Restart animation if re-clicking the same message.
+      void node.offsetWidth;
+      node.classList.add("agent-query-flash");
+      flashTimer.current = window.setTimeout(() => {
+        node.classList.remove("agent-query-flash");
+        flashTimer.current = null;
+      }, 980);
+    },
+    [items, scrollerRef, onBeforeJump],
+  );
+
+  const onKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setHovered(null);
+        e.currentTarget.blur();
+        return;
+      }
+      let next = -1;
+      if (e.key === "ArrowDown" || e.key === "j") next = Math.min(count - 1, index + 1);
+      else if (e.key === "ArrowUp" || e.key === "k") next = Math.max(0, index - 1);
+      else if (e.key === "Home") next = 0;
+      else if (e.key === "End") next = count - 1;
+      if (next < 0 || next === index) return;
+      e.preventDefault();
+      const target = btnRefs.current[next];
+      target?.focus();
+      if (target) showTipFor(next, target);
+    },
+    [count, showTipFor],
+  );
+
+  if (hidden) return null;
+
+  const preview = hovered !== null ? items[hovered.index] : null;
+  const previewTime = preview?.created
+    ? (() => {
+        const ms = Date.parse(preview.created);
+        return Number.isFinite(ms) ? fmtTime(ms, { hour: "numeric", minute: "2-digit" }) : null;
+      })()
+    : null;
+
+  return (
+    <nav
+      ref={railRef}
+      aria-label="Jump to message"
+      data-agent-query-rail
+      data-dense={dense ? "true" : undefined}
+      data-tight={tight ? "true" : undefined}
+      className="agent-qrail phone:hidden"
+      onMouseLeave={() => setHovered(null)}
+    >
+      <div
+        ref={trackRef}
+        data-overflow={overflowing ? "true" : undefined}
+        className="agent-qrail-track"
+        onScroll={() => {
+          if (hovered !== null) {
+            const el = btnRefs.current[hovered.index];
+            if (el) showTipFor(hovered.index, el);
+          }
+        }}
+      >
+        {items.map((item, i) => {
+          const isActive = i === active;
+          return (
+            <button
+              key={item.id}
+              ref={(el) => {
+                btnRefs.current[i] = el;
+              }}
+              type="button"
+              data-query-dot={i}
+              data-active={isActive ? "true" : undefined}
+              aria-current={isActive ? "location" : undefined}
+              aria-label={`Query ${i + 1} of ${count}: ${item.label}`}
+              className="agent-qrail-btn"
+              onMouseEnter={(e) => showTipFor(i, e.currentTarget)}
+              onFocus={(e) => showTipFor(i, e.currentTarget)}
+              onBlur={() => setHovered((cur) => (cur?.index === i ? null : cur))}
+              onClick={() => jumpTo(i)}
+              onKeyDown={(e) => onKeyDown(e, i)}
+            >
+              <span className="agent-qrail-pip" aria-hidden="true" />
+            </button>
+          );
+        })}
+      </div>
+
+      {preview && hovered && (
+        <div
+          role="tooltip"
+          data-query-rail-tip
+          className="agent-qrail-tip"
+          style={{ top: hovered.top }}
+        >
+          <div className="agent-qrail-tip-meta">
+            <span
+              className="agent-qrail-tip-dot"
+              data-active={hovered.index === active ? "true" : undefined}
+              aria-hidden="true"
+            />
+            <span>{hovered.index + 1} / {count}</span>
+            {previewTime && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>{previewTime}</span>
+              </>
+            )}
+            {hovered.index === active && (
+              <span className="agent-qrail-tip-now">In view</span>
+            )}
+          </div>
+          <div className="agent-qrail-tip-text">{preview.label}</div>
+        </div>
+      )}
+    </nav>
+  );
+});

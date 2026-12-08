@@ -35,6 +35,8 @@ import { asksAiConsent, consentProvider, useAiConsent } from "@/components/ai-co
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { ChatSidebar } from "@/components/chat-sidebar";
 import { SidebarIcon } from "@/components/sidebar-icon";
+import { QueryRail } from "@/components/agent/query-rail";
+import { buildQueryRailEntries } from "@/components/agent/query-rail-model";
 import { SHOW_CHATS_EVENT } from "@/lib/sidebar-slot";
 import { announceChat, CHAT_CHANGED_EVENT, CHAT_REQUEST_EVENT, takeChatRequest, type ChatChange, dock, dockNode, notebookSide, panelSide, registerPanel, useDock, type DockedChat } from "@/lib/agent-dock";
 import { t, useI18n } from "@/lib/i18n";
@@ -1574,6 +1576,10 @@ const ChatTab = memo(function ChatTab({ tab, active, ask, phone, docked = false,
   const store = useMemo<ConvStore>(() => ({ get: () => tab.conv, set: (id) => onConv(tab.key, id) }), [tab.key]); // eslint-disable-line react-hooks/exhaustive-deps
   const chat = useAgentChat({ onClose, onChanged, takeAsk: ask ? "mount" : false, store, active, lastWith: false });
   const { convs, conv, profile, profiles, busy, live, scroller, logRef, fileInput, stick, lastScrollTop, openConv, addFiles, answer, undo, removeConv, touchConv, pickProfile, notConfigured, messages, empty, suggest, loadList } = chat;
+  const queryItems = useMemo(() => buildQueryRailEntries(messages, live?.user), [messages, live?.user]);
+  const stopStick = useCallback(() => {
+    stick.current = false;
+  }, [stick]);
   const host = useMemo(() => ({ conv: conv?.id ?? "", send: suggest }), [conv?.id, suggest]); // eslint-disable-line react-hooks/exhaustive-deps
   const title = conv?.title || "";
   useEffect(() => onMeta(tab.key, { title, profile: profile.id, busy: busy || chat.bgTasks.length > 0 }), [tab.key, title, profile.id, busy, chat.bgTasks.length]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -1764,7 +1770,7 @@ const ChatTab = memo(function ChatTab({ tab, active, ask, phone, docked = false,
         <div
           ref={scroller}
           data-agent-scroll
-          className={cn("flex h-full flex-col overflow-y-auto px-4 pt-3 phone:px-3.5", quietEmpty ? "pb-0" : "pb-14")}
+          className={cn("flex h-full flex-col overflow-y-auto px-4 pt-3 phone:px-3.5", queryItems.length >= 2 && "pr-7 phone:pr-3.5", quietEmpty ? "pb-0" : "pb-14")}
           onScroll={(e) => {
             const el = e.currentTarget;
             if (el.clientHeight === 0) return;
@@ -1806,6 +1812,9 @@ const ChatTab = memo(function ChatTab({ tab, active, ask, phone, docked = false,
             </RichContext.Provider>
           )}
         </div>
+        {!notConfigured && !empty && queryItems.length >= 2 && (
+          <QueryRail items={queryItems} scrollerRef={scroller} onBeforeJump={stopStick} />
+        )}
       </div>
 
       <div

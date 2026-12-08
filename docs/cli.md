@@ -347,7 +347,7 @@ These work on every command, before or after the command words.
   - [`folder sync off`](#folder-sync-off) Stop carrying a folder on this computer. Its files stay on disk as they are, here and on the other devices. --everywhere ends it for every device and takes it out of the vault's list.
   - [`folder sync go`](#folder-sync-go) Let through the removals Sync is holding back for a folder (a lot of its files went missing here at once, so the other devices kept theirs). They go on the sync that follows.
 - **view**: What the open app shows, and changing it like a person would: tabs, panes, groups, sidebar, Ask panel (`etude view` alone runs `show`)
-  - [`view show`](#view-show) What the open app shows: the screen, its Notebook panes (numbered from 1) with their tabs, groups, pins and sizes, and the sidebar, Notes' pages and the Ask panel.
+  - [`view show`](#view-show) What the open app shows: the screen, its Notebook panes (numbered from 1) with their tabs, groups, pins and sizes, the sidebar visibility and workspace preset, Notes' pages and the Ask panel.
   - [`view open`](#view-open) Open a note in the app (or, with no note, a New tab): in a pane of its own beside another (right, left, top, bottom), as a new tab, or in place of the front page. An open tab moves there.
   - [`view close`](#view-close) Close a tab in the app, or with --pane every tab in that pane.
   - [`view close-others`](#view-close-others) Close every other tab in that tab's pane. Pinned tabs stay, like in a browser.
@@ -365,7 +365,9 @@ These work on every command, before or after the command words.
   - [`view sidebar`](#view-sidebar) The app's sidebar: open wide, folded to its icons (rail), or hidden (none).
   - [`view pages`](#view-pages) Show or hide Notes' page tree under the Notes row in the sidebar.
   - [`view panel`](#view-panel) Open or close the Ask side panel.
-  - [`view go`](#view-go) Go to another screen of the app: notes, library, study (with ?deck=…), browse, stats, agenda, market, settings, or any path.
+  - [`view sidebar-items`](#view-sidebar-items) Inspect or change which desktop sidebar items are visible on the open window (at least one item always stays visible).
+  - [`view workspace`](#view-workspace) Show the current workspace focus preset, or switch to study, agents, calendar, flashcards, or notes.
+  - [`view go`](#view-go) Go to another screen of the app: notes, library, agents, calendar, agenda, study (with ?deck=…), browse, stats, archive, types, market, settings, or any path.
 - **type**: Card types: fields, template (HTML/CSS/JS), prepare script and grader (`etude type` alone runs `list`)
   - [`type list`](#type-list) Card types with their grader, item count and whether they are shipped, edited or custom.
   - [`type decks`](#type-decks) Where a type is used: each deck holding its items (archived ones left out), with item and card counts, most cards first.
@@ -414,6 +416,20 @@ These work on every command, before or after the command words.
 - **agenda**: What's coming and what's late: exam deadlines and kanban due dates (`etude agenda` alone runs `list`)
   - [`agenda list`](#agenda-list) Exam deadlines of active decks and due kanban cards, by day, late tasks included.
   - [`agenda export`](#agenda-export) The agenda as an iCalendar (.ics) file, to import into a calendar app.
+- **calendar**: Local-first calendars, recurring events, and .ics import/export/subscriptions (`etude calendar` alone runs `list`)
+  - [`calendar list`](#calendar-list) List all calendars (seeds a default Personal calendar on first access).
+  - [`calendar create`](#calendar-create) Create a new local calendar.
+  - [`calendar edit`](#calendar-edit) Update a calendar's name, color, description, visibility, or default status.
+  - [`calendar delete`](#calendar-delete) Delete a calendar and all of its events (the last local calendar cannot be deleted).
+  - [`calendar events`](#calendar-events) List expanded event occurrences in a date or timestamp range.
+  - [`calendar get`](#calendar-get) Read a single raw calendar event by ID (master or recurring override).
+  - [`calendar add`](#calendar-add) Create a new calendar event.
+  - [`calendar update`](#calendar-update) Edit an event, or one/following occurrences of a recurring series.
+  - [`calendar remove`](#calendar-remove) Delete an event, or one/following occurrences of a recurring series.
+  - [`calendar import`](#calendar-import) Import an RFC 5545 .ics file (idempotent upsert by UID and RECURRENCE-ID).
+  - [`calendar export`](#calendar-export) Export one or all calendars as an RFC 5545 .ics file.
+  - [`calendar subscribe`](#calendar-subscribe) Subscribe to an external .ics or webcal:// feed URL (SSRF-checked).
+  - [`calendar sync`](#calendar-sync) Refresh one subscribed .ics calendar or all subscriptions.
 - **activity**: Your own activity in the app (time and typing per page, file, chat and screen), for Stats. Off unless you turn it on (`etude activity` alone runs `status`)
   - [`activity status`](#activity-status) Whether Activity is on, how long it's kept, and how much is recorded.
   - [`activity on`](#activity-on) Start recording your activity on this device.
@@ -564,7 +580,8 @@ These work on every command, before or after the command words.
   - [`course remove`](#course-remove) Remove an installed course and its progress from your Library.
 - **plugin**: Plugins: sandboxed extensions for Desktop and Web (install, check, permissions, scaffold) (`etude plugin` alone runs `list`)
   - [`plugin list`](#plugin-list) Installed plugins and bundled free plugins ready to install.
-  - [`plugin show`](#plugin-show) Details, granted permissions and hash of one installed plugin.
+  - [`plugin show`](#plugin-show) Details, granted permissions, declared styles/layout/screens, and hash of one installed plugin.
+  - [`plugin validate-ui`](#plugin-validate-ui) Validate and sanitize plugin CSS and/or declarative layout JSON without touching disk.
   - [`plugin check`](#plugin-check) Validate a plugin folder or JSON package (manifest, permissions, static safety checks, SHA-256).
   - [`plugin new`](#plugin-new) Create a starter plugin folder with plugin.json, main.js and a floating view.
   - [`plugin install`](#plugin-install) Install a plugin from a folder, JSON package, or bundled free plugin id (user-only).
@@ -599,7 +616,7 @@ These work on every command, before or after the command words.
 - **feedback**: Feedback: tell the Etude team about a wrong or mistranslated card in a Market deck, an app bug, or an idea
   - [`feedback send`](#feedback-send) Send a report to the Etude team (sync.etude.study). With --card, a card from a Market deck sends its deck, version and fields; cards from your own decks send nothing of theirs.
 - **top level**
-  - [`mcp`](#mcp) Serve the collection to an AI agent over the Model Context Protocol (stdio): tools to find, read, create and edit notes, plus etude_help and etude_run for every other command.
+  - [`mcp`](#mcp) Serve the collection to an AI agent over the Model Context Protocol (stdio): tools for notes, calendars and read-only plugin info, plus etude_help and etude_run for every other command.
   - [`serve`](#serve) Run the web app and HTTP API.
   - [`update`](#update) Update this copy of Etude from its GitHub repo: fetch, fast-forward, install dependencies, rebuild the web app.
   - [`search`](#search) Find cards with the search language (one row per card). Same as `etude card list`.
@@ -3992,7 +4009,7 @@ What the open app shows, and changing it like a person would: tabs, panes, group
 
 <a id="view-show"></a>
 
-What the open app shows: the screen, its Notebook panes (numbered from 1) with their tabs, groups, pins and sizes, and the sidebar, Notes' pages and the Ask panel.
+What the open app shows: the screen, its Notebook panes (numbered from 1) with their tabs, groups, pins and sizes, the sidebar visibility and workspace preset, Notes' pages and the Ask panel.
 
 ```
 etude view show
@@ -4000,7 +4017,7 @@ etude view show
 
 *read-only*
 
-Output: { live, at, route, shell: { sidebar, pages, panel }, panes: [{ n, focused, box, front, tabs: [{ id, kind, title, pinned?, icon?, group? }], groups: [{ id, name, color, collapsed, tabs }] }] }
+Output: { live, at, route, sidebarHidden, workspaceMode, workspaceHome, shell: { sidebar, pages, panel, sidebarHidden, workspaceMode, workspaceHome }, panes: [{ n, focused, box, front, tabs: [{ id, kind, title, pinned?, icon?, group? }], groups: [{ id, name, color, collapsed, tabs }] }] }
 
 ```sh
 etude view
@@ -4453,11 +4470,69 @@ etude view panel close
 etude view panel open
 ```
 
+### etude view sidebar-items
+
+<a id="view-sidebar-items"></a>
+
+Inspect or change which desktop sidebar items are visible on the open window (at least one item always stays visible).
+
+```
+etude view sidebar-items [flags]
+```
+
+*writes*
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--show <ROUTE> (repeatable)` | string | Show this sidebar route or screen name (repeatable; e.g. /agents, calendar, notes). |
+| `--hide <ROUTE> (repeatable)` | string | Hide this sidebar route or screen name (repeatable; e.g. /market, types). |
+| `--only <ROUTES>` | string | Comma-separated sidebar routes or names to keep visible; hides all others. |
+| `--reset` | boolean | Show all 9 sidebar items and reset workspace mode to study. |
+
+Output: { visible, hidden, mode, home } (plus { done, note? } when updated)
+
+```sh
+etude view sidebar-items
+etude view sidebar-items --hide=/market --hide=/types
+etude view sidebar-items --show=/agenda --hide=/archive
+etude view sidebar-items --only=/agents,/notes
+etude view sidebar-items --reset
+```
+
+### etude view workspace
+
+<a id="view-workspace"></a>
+
+Show the current workspace focus preset, or switch to study, agents, calendar, flashcards, or notes.
+
+```
+etude view workspace [preset] [flags]
+```
+
+*writes*
+
+| Argument | Description |
+| --- | --- |
+| `preset` (optional) | Workspace preset: study, agents, calendar, flashcards, or notes. Leave out to inspect the current workspace. |
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--go` | boolean | Also navigate the open window to that preset's default home route. |
+
+Output: { mode, home, visible, hidden } (plus { done, note? } when updated)
+
+```sh
+etude view workspace
+etude view workspace agents
+etude view workspace calendar --go
+etude view workspace study
+```
+
 ### etude view go
 
 <a id="view-go"></a>
 
-Go to another screen of the app: notes, library, study (with ?deck=…), browse, stats, agenda, market, settings, or any path.
+Go to another screen of the app: notes, library, agents, calendar, agenda, study (with ?deck=…), browse, stats, archive, types, market, settings, or any path.
 
 ```
 etude view go <route>
@@ -4473,6 +4548,8 @@ Output: { done, view }
 
 ```sh
 etude view go stats
+etude view go agents
+etude view go calendar
 etude view go notes
 etude view go "/browse?q=tag:week3"
 ```
@@ -5616,6 +5693,399 @@ Output: the .ics text (or { file } with -o)
 ```sh
 etude agenda export -o agenda.ics
 etude agenda export --kind exam --past
+```
+
+## calendar
+
+Local-first calendars, recurring events, and .ics import/export/subscriptions.
+
+### etude calendar list
+
+<a id="calendar-list"></a>
+
+List all calendars (seeds a default Personal calendar on first access).
+
+```
+etude calendar list
+```
+
+*read-only*
+
+Output: [{ id, name, color, description, visible, source, sourceUrl, lastSyncedAt, syncError, isDefault, sortOrder, createdAt, updatedAt }]
+
+```sh
+etude calendar
+etude calendar list
+```
+
+### etude calendar create
+
+<a id="calendar-create"></a>
+
+Create a new local calendar.
+
+```
+etude calendar create <name> [flags]
+```
+
+*writes · `--dry-run`*
+
+| Argument | Description |
+| --- | --- |
+| `name` | Display name of the calendar. |
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--color <HEX>` | string | Hex color (#rrggbb). |
+| `--description <VALUE>` | string | Optional calendar description. |
+| `--hidden` | boolean | Create the calendar hidden initially. |
+| `--default` | boolean | Make this the default calendar. |
+| `--dry-run` | boolean | Show what would change without writing anything. |
+
+Output: the created calendar object
+
+```sh
+etude calendar create "Classes" --color "#6ca389"
+etude calendar create "Work" --default
+```
+
+### etude calendar edit
+
+<a id="calendar-edit"></a>
+
+Update a calendar's name, color, description, visibility, or default status.
+
+```
+etude calendar edit <calendar> [flags]
+```
+
+*writes · `--dry-run`*
+
+| Argument | Description |
+| --- | --- |
+| `calendar` | Calendar ID or unique name. |
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--name <VALUE>` | string | New display name. |
+| `--color <HEX>` | string | New hex color (#rrggbb). |
+| `--description <VALUE>` | string | New description. |
+| `--visible` | boolean | Show this calendar. |
+| `--hidden` | boolean | Hide this calendar. |
+| `--default` | boolean | Make this the default local calendar. |
+| `--order <N>` | number | Sort order integer. |
+| `--dry-run` | boolean | Show what would change without writing anything. |
+
+Output: the updated calendar object
+
+```sh
+etude calendar edit Classes --color "#c49a5a"
+etude calendar edit Work --hidden
+```
+
+### etude calendar delete
+
+<a id="calendar-delete"></a>
+
+Delete a calendar and all of its events (the last local calendar cannot be deleted).
+
+```
+etude calendar delete <calendar> [flags]
+```
+
+*writes · `--dry-run` · needs `--yes`*
+
+| Argument | Description |
+| --- | --- |
+| `calendar` | Calendar ID or unique name. |
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--dry-run` | boolean | Show what would change without writing anything. |
+| `-y, --yes` | boolean | Confirm a destructive operation. |
+
+Output: { ok: true, id, deletedEvents }
+
+```sh
+etude calendar delete Work --yes
+```
+
+### etude calendar events
+
+<a id="calendar-events"></a>
+
+List expanded event occurrences in a date or timestamp range.
+
+Defaults to the 30-day window starting today. All-day events use inclusive `startAt` and exclusive `endAt` (`YYYY-MM-DD`). Timed events use UTC ISO-8601 timestamps.
+
+```
+etude calendar events [flags]
+```
+
+*read-only*
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--start <DATE>` | string | Range start (YYYY-MM-DD or ISO-8601). Defaults to today. |
+| `--end <DATE>` | string | Range end (YYYY-MM-DD or ISO-8601). Defaults to 30 days after start. |
+| `-c, --calendar <VALUE> (repeatable)` | string | Limit to one or more calendar IDs or names. |
+| `-q, --query <VALUE>` | string | Filter by substring in title, description, location, URL, or linked deck. |
+| `--include-cancelled` | boolean | Include cancelled events. |
+| `--forecast` | boolean | Include daily FSRS due-card counts for the window. |
+
+Output: { events: [occurrence], forecast?: { 'YYYY-MM-DD': number } }
+
+```sh
+etude calendar events --start 2026-12-01 --end 2026-12-31
+etude calendar events --calendar Classes --query "lecture" --forecast
+```
+
+### etude calendar get
+
+<a id="calendar-get"></a>
+
+Read a single raw calendar event by ID (master or recurring override).
+
+```
+etude calendar get <id>
+```
+
+*read-only*
+
+| Argument | Description |
+| --- | --- |
+| `id` | Event ID. |
+
+Output: the event object
+
+```sh
+etude calendar get <id>
+```
+
+### etude calendar add
+
+<a id="calendar-add"></a>
+
+Create a new calendar event.
+
+```
+etude calendar add <title> [flags]
+```
+
+*writes · `--dry-run`*
+
+| Argument | Description |
+| --- | --- |
+| `title` | Event title. |
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `-c, --calendar <VALUE>` | string | Target calendar ID or name (defaults to default calendar). |
+| `--start <WHEN>` | string | Start timestamp (ISO-8601) or date (YYYY-MM-DD for all-day). |
+| `--end <WHEN>` | string | End timestamp (ISO-8601) or exclusive date (YYYY-MM-DD). |
+| `--all-day` | boolean | Mark as an all-day event. |
+| `--timezone <VALUE>` | string | IANA timezone for recurring timed events (e.g. America/Vancouver). |
+| `--rrule <VALUE>` | string | RFC 5545 recurrence rule (e.g. FREQ=WEEKLY;BYDAY=MO,WE,FR). |
+| `--location <VALUE>` | string | Event location. |
+| `--url <VALUE>` | string | Related link (http, https, or mailto). |
+| `--description <VALUE>` | string | Event notes/description. |
+| `--status <confirmed\|tentative\|cancelled>` | string | Event status. |
+| `--color <HEX>` | string | Optional event color override (#rrggbb). |
+| `--reminder <VALUE> (repeatable)` | string | Reminder minutes before start (repeatable or comma-separated). |
+| `--note <VALUE>` | string | Linked Etude note ID. |
+| `--deck <VALUE>` | string | Linked Etude deck name. |
+| `--dry-run` | boolean | Show what would change without writing anything. |
+
+Output: the created event object
+
+```sh
+etude calendar add "Linear Algebra" --start 2026-12-08T17:00:00Z --end 2026-12-08T18:15:00Z --rrule "FREQ=WEEKLY;BYDAY=TU,TH"
+etude calendar add "Reading Week" --all-day --start 2026-12-14 --end 2026-12-19
+```
+
+### etude calendar update
+
+<a id="calendar-update"></a>
+
+Edit an event, or one/following occurrences of a recurring series.
+
+```
+etude calendar update <id> [flags]
+```
+
+*writes · `--dry-run`*
+
+| Argument | Description |
+| --- | --- |
+| `id` | Event ID (master or override). |
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--scope <this\|following\|all>` | string | Recurring edit scope. Default `"all"`. |
+| `--occurrence <VALUE>` | string | Original occurrence key (required for --scope this or following). |
+| `-c, --calendar <VALUE>` | string | Move to another calendar ID or name. |
+| `--title <VALUE>` | string | New title. |
+| `--start <VALUE>` | string | New start timestamp or date. |
+| `--end <VALUE>` | string | New end timestamp or exclusive date. |
+| `--all-day` | boolean | Convert to all-day. |
+| `--timed` | boolean | Convert to timed. |
+| `--timezone <VALUE>` | string | New IANA timezone. |
+| `--rrule <VALUE>` | string | New RRULE (empty string clears recurrence). |
+| `--location <VALUE>` | string | New location. |
+| `--url <VALUE>` | string | New URL (empty clears). |
+| `--description <VALUE>` | string | New description. |
+| `--status <confirmed\|tentative\|cancelled>` | string | New status. |
+| `--color <VALUE>` | string | New hex color override (empty clears). |
+| `--reminder <VALUE> (repeatable)` | string | Replace reminders (minutes before start; pass empty to clear). |
+| `--note <VALUE>` | string | Linked note ID (empty clears). |
+| `--deck <VALUE>` | string | Linked deck name (empty clears). |
+| `--dry-run` | boolean | Show what would change without writing anything. |
+
+Output: the updated (or newly created override/split) event object
+
+```sh
+etude calendar update <id> --title "Review Session" --scope this --occurrence 2026-12-10T17:00:00.000Z
+etude calendar update <id> --location "Room 204" --scope following --occurrence 2026-12-15T17:00:00.000Z
+```
+
+### etude calendar remove
+
+<a id="calendar-remove"></a>
+
+Delete an event, or one/following occurrences of a recurring series.
+
+```
+etude calendar remove <id> [flags]
+```
+
+*writes · `--dry-run` · needs `--yes`*
+
+| Argument | Description |
+| --- | --- |
+| `id` | Event ID. |
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--scope <this\|following\|all>` | string | Recurring deletion scope. Default `"all"`. |
+| `--occurrence <VALUE>` | string | Original occurrence key (required for --scope this or following). |
+| `--dry-run` | boolean | Show what would change without writing anything. |
+| `-y, --yes` | boolean | Confirm a destructive operation. |
+
+Output: { ok: true, deleted, scope }
+
+```sh
+etude calendar remove <id> --yes
+etude calendar remove <id> --scope this --occurrence 2026-12-10 --yes
+```
+
+### etude calendar import
+
+<a id="calendar-import"></a>
+
+Import an RFC 5545 .ics file (idempotent upsert by UID and RECURRENCE-ID).
+
+```
+etude calendar import <file> [flags]
+```
+
+*writes · `--dry-run`*
+
+| Argument | Description |
+| --- | --- |
+| `file` | Path to the .ics file, or `-` to read from stdin. |
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `-c, --calendar <VALUE>` | string | Existing calendar ID or name to import into. |
+| `--name <VALUE>` | string | Create a new calendar with this name for the import. |
+| `--color <HEX>` | string | Hex color (#rrggbb) when creating a new calendar. |
+| `--dry-run` | boolean | Show what would change without writing anything. |
+
+Output: { calendar, created, updated, skipped }
+
+```sh
+etude calendar import schedule.ics --name "Term"
+cat export.ics | etude calendar import - --calendar Personal
+```
+
+### etude calendar export
+
+<a id="calendar-export"></a>
+
+Export one or all calendars as an RFC 5545 .ics file.
+
+```
+etude calendar export [flags]
+```
+
+*writes*
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `-c, --calendar <VALUE>` | string | Export only this calendar ID or name (default: all calendars). |
+| `-o, --output <PATH>` | string | Write to this file instead of stdout. |
+
+Output: the .ics text (or { file } with -o)
+
+```sh
+etude calendar export -o calendar.ics
+etude calendar export --calendar Personal
+```
+
+### etude calendar subscribe
+
+<a id="calendar-subscribe"></a>
+
+Subscribe to an external .ics or webcal:// feed URL (SSRF-checked).
+
+```
+etude calendar subscribe <url> [flags]
+```
+
+*writes*
+
+| Argument | Description |
+| --- | --- |
+| `url` | Feed URL (https://, http://, or webcal://). |
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--name <VALUE>` | string | Display name (defaults to feed title or hostname). |
+| `--color <HEX>` | string | Hex color (#rrggbb). |
+| `--description <VALUE>` | string | Optional description. |
+| `--no-sync` | boolean | Create the subscription without fetching immediately. |
+
+Output: { calendar, created, updated, skipped }
+
+```sh
+etude calendar subscribe "https://example.org/holidays.ics" --name "Holidays"
+```
+
+### etude calendar sync
+
+<a id="calendar-sync"></a>
+
+Refresh one subscribed .ics calendar or all subscriptions.
+
+```
+etude calendar sync [calendar] [flags]
+```
+
+*writes*
+
+| Argument | Description |
+| --- | --- |
+| `calendar` (optional) | Subscribed calendar ID or name (omit with --all). |
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--all` | boolean | Sync every subscribed .ics calendar. |
+
+Output: { calendar, created, updated, skipped } (or { results: [...] } with --all)
+
+```sh
+etude calendar sync Holidays
+etude calendar sync --all
 ```
 
 ## activity
@@ -8704,7 +9174,7 @@ etude plugin list
 
 <a id="plugin-show"></a>
 
-Details, granted permissions and hash of one installed plugin.
+Details, granted permissions, declared styles/layout/screens, and hash of one installed plugin.
 
 ```
 etude plugin show <id>
@@ -8716,10 +9186,37 @@ etude plugin show <id>
 | --- | --- |
 | `id` | Plugin id. |
 
-Output: installed plugin metadata
+Output: installed plugin metadata including manifest, permissions, styles, layout, and screens
 
 ```sh
 etude plugin show pomodoro
+etude plugin show interface-studio
+```
+
+### etude plugin validate-ui
+
+<a id="plugin-validate-ui"></a>
+
+Validate and sanitize plugin CSS and/or declarative layout JSON without touching disk.
+
+Pass inline values or '-' to read from stdin (no filesystem paths are read). Useful for verifying `ui.style` stylesheets and `ui.layout` JSON against Etude's sanitizer before packaging a plugin.
+
+```
+etude plugin validate-ui [flags]
+```
+
+*read-only · no database*
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `--css <CSS\|->` | string | CSS text to sanitize, or '-' to read from stdin. |
+| `--layout <JSON\|->` | string | Layout JSON object string to validate, or '-' to read from stdin. |
+
+Output: { ok, sanitized, warnings }
+
+```sh
+echo '.lib-row { border: 1px solid var(--border); }' | etude plugin validate-ui --css=-
+echo '{"sidebarPosition":"right","density":"compact"}' | etude plugin validate-ui --layout=-
 ```
 
 ### etude plugin check
@@ -9450,9 +9947,9 @@ etude feedback send --dry-run --kind content --card 812 'The audio says a differ
 
 <a id="mcp"></a>
 
-Serve the collection to an AI agent over the Model Context Protocol (stdio): tools to find, read, create and edit notes, plus etude_help and etude_run for every other command.
+Serve the collection to an AI agent over the Model Context Protocol (stdio): tools for notes, calendars and read-only plugin info, plus etude_help and etude_run for every other command.
 
-Add it to an agent's MCP servers as the command `etude mcp --db <collection>` (or with ETUDE_DB set). Each tool call opens the collection, runs one command and closes it, so the app can stay open: a page open in it takes the change live. With --read-only, tools that write are left out and etude_run refuses commands that write. serve, update, agent, db restore, key or sign-in commands and changes to agent profiles (`etude agents add`, `edit`…) aren't available.
+Add it to an agent's MCP servers as the command `etude mcp --db <collection>` (or with ETUDE_DB set). Each tool call opens the collection, runs one command and closes it, so the app can stay open: a page open in it takes the change live. With --read-only, tools that write are left out and etude_run refuses commands that write. With --core (or ETUDE_MCP_PROFILE=core), everyday note tools, calendar_read/calendar_write, plugins_info, and etude_help/etude_run are listed upfront while block, kanban, organize and view (incl. view sidebar-items and view workspace) stay reachable via etude_help + etude_run (or direct tool call). serve, update, agent, db restore, external calendar feed fetches, mutating plugin commands, key or sign-in commands and changes to agent profiles (`etude agents add`, `edit`…) aren't available.
 
 ```
 etude mcp [flags]
@@ -9463,6 +9960,7 @@ etude mcp [flags]
 | Flag | Type | Description |
 | --- | --- | --- |
 | `--read-only` | boolean | Only tools that read. |
+| `--core` | boolean | List everyday note, calendar, and plugin-info tools plus etude_help and etude_run. |
 
 Output: JSON-RPC messages on stdout until stdin closes
 

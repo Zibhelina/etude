@@ -26699,6 +26699,21 @@
     "kind": "label",
     "vars": {}
   },
+  "settings.plugins.permission.ui.style": {
+    "description": "Permission description for plugin capability ui.style, shown before installation and in the installed plugin permissions list. The capability identifier is shown separately.",
+    "kind": "label",
+    "vars": {}
+  },
+  "settings.plugins.permission.ui.layout": {
+    "description": "Permission description for plugin capability ui.layout, shown before installation and in the installed plugin permissions list. The capability identifier is shown separately.",
+    "kind": "label",
+    "vars": {}
+  },
+  "settings.plugins.permission.ui.screen": {
+    "description": "Permission description for plugin capability ui.screen, shown before installation and in the installed plugin permissions list. The capability identifier is shown separately.",
+    "kind": "label",
+    "vars": {}
+  },
   "settings.plugins.permission.storage": {
     "description": "Permission description for plugin capability storage, shown before installation and in the installed plugin permissions list. The capability identifier is shown separately.",
     "kind": "label",
@@ -26757,6 +26772,11 @@
     "vars": {
       "shortcut": "The Ctrl/⌘K keyboard shortcut; do not translate it."
     }
+  },
+  "settings.plugins.bundled.interfaceStudioDescription": {
+    "description": "Description of the unmodified Interface Studio starter plugin bundled with Etude, shown in Settings.",
+    "kind": "sentence",
+    "vars": {}
   },
   "desktop.startup.webNotBuilt": {
     "description": "Desktop startup error shown only in an unpackaged development build when web assets are missing.",

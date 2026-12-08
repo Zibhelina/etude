@@ -1,6 +1,7 @@
 import { openSql, type SqlConnection, type SqlDriver, type SqlStatement, type SqlValue } from "./sql.ts";
 import { registerSearchFunctions } from "./query.ts";
 import { install as installSync } from "./sync/log.ts";
+import { ensureCalendarSchema } from "./calendar-schema.ts";
 
 const SCHEMA_VERSION = 1;
 
@@ -169,6 +170,7 @@ export class Db {
     this.sql = sql;
     this.sql.exec("PRAGMA foreign_keys = ON;");
     this.sql.exec(SCHEMA);
+    ensureCalendarSchema(this);
     // Columns added after a table first shipped.
     if (!this.all("PRAGMA table_info(decks)").some((c) => c.name === "position")) this.sql.exec("ALTER TABLE decks ADD COLUMN position INTEGER");
     if (!this.all("PRAGMA table_info(cards)").some((c) => c.name === "sched_state")) this.sql.exec("ALTER TABLE cards ADD COLUMN sched_state TEXT");

@@ -85,7 +85,7 @@ const INDEX: { g: GroupId; label: string; words: string; fold?: string }[] = [
   { g: "appearance", label: "Language", words: "language idioma locale translation english portuguese spanish french german japanese korean chinese auto" },
   { g: "appearance", label: "Zoom", words: "zoom scale size text interface display magnification bigger smaller" },
   { g: "appearance", label: "Custom themes", words: "custom theme css editor import market" },
-  { g: "plugins", label: "Installed", words: "plugin plugins pomodoro extensions timer permissions sandbox" },
+  { g: "plugins", label: "Installed", words: "plugin plugins pomodoro interface studio css layout screen safe mode extensions timer permissions sandbox" },
   { g: "data", label: "Backup", words: "backup download restore copy database" },
   { g: "data", label: "Import packs", words: "import anki apkg colpkg pack" },
   { g: "data", label: "Export", words: "export pack share" },

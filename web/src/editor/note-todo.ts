@@ -146,6 +146,24 @@ export function playUncheck(li: HTMLElement) {
   for (const p of texts) strike(p, 0, true);
 }
 
+export function playPartial(li: HTMLElement, fromChecked: boolean) {
+  const { box, texts } = parts(li);
+  if (!box) return;
+  box.animate([{ transform: "scale(1)" }, { transform: "scale(.84)", offset: 0.35 }, { transform: "scale(1.12)", offset: 0.7 }, { transform: "scale(1)" }], { duration: 300, easing: "ease-out" });
+  if (fromChecked) {
+    for (const p of texts) strike(p, 0, true);
+  } else {
+    box.animate([{ transform: "scale(0)" }, { transform: "scale(1)" }], { duration: 240, easing: SPRING, pseudoElement: "::before" });
+  }
+}
+
+export function playClearPartial(li: HTMLElement) {
+  const { box } = parts(li);
+  if (!box) return;
+  box.animate([{ transform: "scale(1)" }, { transform: "scale(.9)" }, { transform: "scale(1)" }], { duration: 180 });
+  box.animate([{ transform: "scale(1)" }, { transform: "scale(0)" }], { duration: 160, easing: "ease-in", pseudoElement: "::before" });
+}
+
 function victoryLap(view: EditorView, t: Todos, root: number, delay: number) {
   playSound("done", { delay });
   if (reduced()) return;
@@ -173,12 +191,20 @@ function animate(view: EditorView, prev: EditorState, direct: number[]) {
   const still = reduced();
   for (const t of ticks) {
     const li = view.nodeDOM(items[t.i].pos) as HTMLElement | null;
-    if (items[t.i].checked) {
+    const prevItem = a.items[t.i];
+    const nextItem = items[t.i];
+    if (nextItem.checked) {
       playSound("tick", { delay: t.delay, step: t.step });
       if (li && !still) playCheck(li, t.delay);
-    } else {
+    } else if (nextItem.partial) {
+      if (isDirect.has(t.i)) playSound("tick", { step: -2, gain: 0.5 });
+      if (li && !still) playPartial(li, prevItem.checked);
+    } else if (prevItem.checked) {
       if (isDirect.has(t.i)) playSound("tick", { step: -5, gain: 0.45 });
       if (li && !still) playUncheck(li);
+    } else if (prevItem.partial) {
+      if (isDirect.has(t.i)) playSound("tick", { step: -5, gain: 0.35 });
+      if (li && !still) playClearPartial(li);
     }
   }
   b.roots.forEach((list, r) => {
@@ -200,7 +226,22 @@ export const TodoPop = Extension.create({
           if (node.type.name !== "taskItem") continue;
           const pos = $from.before(d);
           return this.editor.commands.command(({ tr }) => {
-            tr.setNodeMarkup(pos, undefined, { ...node.attrs, checked: !node.attrs.checked });
+            tr.setNodeMarkup(pos, undefined, { ...node.attrs, checked: !node.attrs.checked, partial: false });
+            return true;
+          });
+        }
+        return false;
+      },
+      "Mod-Shift-Enter": () => {
+        const { state } = this.editor;
+        const $from = state.selection.$from;
+        for (let d = $from.depth; d > 0; d--) {
+          const node = $from.node(d);
+          if (node.type.name !== "taskItem") continue;
+          const pos = $from.before(d);
+          const partial = !node.attrs.checked && !!node.attrs.partial;
+          return this.editor.commands.command(({ tr }) => {
+            tr.setNodeMarkup(pos, undefined, { ...node.attrs, checked: false, partial: !partial });
             return true;
           });
         }
@@ -224,15 +265,16 @@ export const TodoPop = Extension.create({
         },
         appendTransaction(trs, oldState, newState) {
           if (!trs.some((t) => t.docChanged) || trs.some((t) => t.getMeta(EXTERNAL) || t.getMeta(CASCADE) || fromHistory(t))) return null;
+          const prev = todosOf(oldState.doc);
           const t = todosOf(newState.doc);
-          const direct = tickFlips(oldState.doc, newState.doc, todosOf(oldState.doc).items, t.items);
+          const direct = tickFlips(oldState.doc, newState.doc, prev.items, t.items);
           if (!direct?.length) return null;
-          const more = cascade(t.items, direct);
+          const more = cascade(t.items, direct, prev.items);
           if (!more.size) return null;
           const tr = newState.tr;
           for (const [i, v] of more) {
             const node = tr.doc.nodeAt(t.items[i].pos);
-            if (node) tr.setNodeMarkup(t.items[i].pos, undefined, { ...node.attrs, checked: v });
+            if (node) tr.setNodeMarkup(t.items[i].pos, undefined, { ...node.attrs, checked: v, partial: false });
           }
           return tr.setMeta(CASCADE, true);
         },

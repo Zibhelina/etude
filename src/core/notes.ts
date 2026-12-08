@@ -289,11 +289,13 @@ export function docFromText(text: string): DocNode {
   let list: DocNode | null = null;
   for (const raw of text.replace(/\r\n?/g, "\n").split("\n")) {
     const h = /^(#{1,3})\s+(.*)$/.exec(raw);
-    const task = /^\s*[-*]\s+\[( |x|X)\]\s+(.*)$/.exec(raw);
+    const task = /^\s*[-*]\s+\[( |\/|x|X)\](?:\s+(.*)|$)/.exec(raw);
     const bullet = !task && /^\s*[-*]\s+(.*)$/.exec(raw);
     if (task) {
       if (list?.type !== "taskList") content.push((list = { type: "taskList", content: [] }));
-      list.content!.push({ type: "taskItem", attrs: { checked: task[1] !== " " }, content: [para(task[2])] });
+      const checked = task[1] === "x" || task[1] === "X";
+      const partial = task[1] === "/";
+      list.content!.push({ type: "taskItem", attrs: partial ? { checked: false, partial: true } : { checked }, content: [para(task[2] ?? "")] });
       continue;
     }
     if (bullet) {

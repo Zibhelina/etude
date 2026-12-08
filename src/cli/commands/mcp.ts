@@ -315,11 +315,11 @@ const TOOLS: Tool[] = [
   {
     name: "notes_view",
     description:
-      "What the open Etude app shows, and changing it the way the person could with the mouse. show: the screen, the Notebook's panes (numbered from 1, each with its tabs, tab groups, pins and size) and the sidebar, Notes' pages and the Ask panel. open: a note (or, with no note, a New tab) as a tab, in place of the front page, or in a pane of its own on a side (right, left, top, bottom) of another. close: a tab, or a whole pane. close-others: every other unpinned tab in that tab's pane. focus: a tab or a pane. pin / unpin a tab; icon: a pinned tab's icon (an emoji; clear for the page's own). move: a tab into a pane's tabs (before a tab) or, with side, to a side of a pane. group: tabs into a new group (name, color) or an existing one (group). group-edit: rename, recolour, fold or unfold a group. ungroup: a whole group, or one tab out of its group. group-close: a group and its tabs. group-move: a whole group along its strip (before) or into another pane. resize: a pane's share of its split (size 0.05–0.95). zoom: a pane's own zoom (in, out, reset, or a size like 1.25), the rest of the window as it is. sidebar: open, rail or none. pages: show or hide Notes' page tree. panel: open or close the Ask side panel. go: another screen (notes, library, study, browse, stats, market, settings, or a path). Tabs are notes (id, its start, title or path) or the chat:… / new:… ids show lists; panes are a number, an open tab or \"chat\". Needs the app open on this computer.",
+      "What the open Etude app shows, and changing it the way the person could with the mouse. show: the screen, the Notebook's panes (numbered from 1, each with its tabs, tab groups, pins and size), the sidebar mode, hidden sidebar items, workspace preset and default home, Notes' pages and the Ask panel. open: a note (or, with no note, a New tab) as a tab, in place of the front page, or in a pane of its own on a side (right, left, top, bottom) of another. close: a tab, or a whole pane. close-others: every other unpinned tab in that tab's pane. focus: a tab or a pane. pin / unpin a tab; icon: a pinned tab's icon (an emoji; clear for the page's own). move: a tab into a pane's tabs (before a tab) or, with side, to a side of a pane. group: tabs into a new group (name, color) or an existing one (group). group-edit: rename, recolour, fold or unfold a group. ungroup: a whole group, or one tab out of its group. group-close: a group and its tabs. group-move: a whole group along its strip (before) or into another pane. resize: a pane's share of its split (size 0.05–0.95). zoom: a pane's own zoom (in, out, reset, or a size like 1.25), the rest of the window as it is. sidebar: open, rail or none. sidebar-items: inspect or toggle visible desktop sidebar items (show, hide, only, or reset; keeps at least one item visible). workspace: inspect or switch workspace focus preset (study, agents, calendar, flashcards, or notes; optional go navigates straight to its home route). pages: show or hide Notes' page tree. panel: open or close the Ask side panel. go: another screen (notes, library, agents, calendar, agenda, study, browse, stats, archive, types, market, settings, or a path). Tabs are notes (id, its start, title or path) or the chat:… / new:… ids show lists; panes are a number, an open tab or \"chat\". Needs the app open on this computer.",
     inputSchema: {
       type: "object",
       properties: {
-        action: { type: "string", enum: ["show", "open", "close", "close-others", "focus", "pin", "unpin", "icon", "move", "group", "group-edit", "ungroup", "group-close", "group-move", "resize", "zoom", "sidebar", "pages", "panel", "go"] },
+        action: { type: "string", enum: ["show", "open", "close", "close-others", "focus", "pin", "unpin", "icon", "move", "group", "group-edit", "ungroup", "group-close", "group-move", "resize", "zoom", "sidebar", "sidebar-items", "workspace", "pages", "panel", "go"] },
         note: str("The tab or note it acts on (open: leave out for a New tab)."),
         tabs: { type: "array", items: { type: "string" }, description: "group: the tabs to put in it." },
         where: { type: "string", enum: ["right", "left", "top", "bottom", "tab", "replace"], description: "open: a pane on that side, a new tab (default), or in place of the front page." },
@@ -335,8 +335,14 @@ const TOOLS: Tool[] = [
         size: { type: "number", description: "resize: the pane's share of its split, 0.05 to 0.95." },
         zoom: str("zoom: in, out, reset, or a size (1.25 or 125%, from 50% to 300%)."),
         mode: { type: "string", enum: ["open", "rail", "none"], description: "sidebar: open wide, folded to icons, or hidden." },
+        show: { type: "array", items: { type: "string" }, description: "sidebar-items: routes or screen names to show in the sidebar (e.g. [\"/agents\", \"/notes\"])." },
+        hide: { type: "array", items: { type: "string" }, description: "sidebar-items: routes or screen names to hide from the sidebar (keeps at least one item visible)." },
+        only: { type: "array", items: { type: "string" }, description: "sidebar-items: keep only these sidebar routes or screen names visible and hide the rest." },
+        reset: bool("sidebar-items: true shows all 9 sidebar items and resets workspace mode to study."),
+        preset: { type: "string", enum: ["study", "agents", "calendar", "flashcards", "notes"], description: "workspace: focus preset to apply (leave out to inspect the current workspace)." },
+        go: bool("workspace: true also navigates the open window to the preset's default home route."),
         open: { type: "boolean", description: "pages, panel: show (true) or hide (false)." },
-        route: str("go: a screen or path."),
+        route: str("go: a screen name (library, notes, agents, calendar, agenda, browse, stats, market, settings) or path."),
       },
       required: ["action"],
     },
@@ -384,6 +390,14 @@ const TOOLS: Tool[] = [
           return { argv: ["view", "zoom", String(a.pane ?? a.note ?? need("pane")), need("zoom")] };
         case "sidebar":
           return { argv: ["view", "sidebar", need("mode")] };
+        case "sidebar-items": {
+          const show = Array.isArray(a.show) ? a.show.map((x: unknown) => `--show=${String(x)}`) : [];
+          const hide = Array.isArray(a.hide) ? a.hide.map((x: unknown) => `--hide=${String(x)}`) : [];
+          const only = Array.isArray(a.only) ? [`--only=${a.only.map(String).join(",")}`] : typeof a.only === "string" ? [`--only=${a.only}`] : [];
+          return { argv: ["view", "sidebar-items", ...show, ...hide, ...only, ...(a.reset === true ? ["--reset"] : [])] };
+        }
+        case "workspace":
+          return { argv: ["view", "workspace", ...(a.preset ? [String(a.preset)] : []), ...(a.go === true ? ["--go"] : [])] };
         case "pages":
         case "panel":
           if (typeof a.open !== "boolean") throw new CliError(`${a.action} needs open`);
@@ -397,8 +411,236 @@ const TOOLS: Tool[] = [
     writes: true,
   },
   {
+    name: "calendar_read",
+    description:
+      "Read Etude's local-first calendar and agenda (read-only). calendars: list calendars. events: list expanded recurring & single event occurrences across [start, end) with optional calendar filter, text query, and daily FSRS due-card forecast. get: fetch one raw event by id. agenda: list deck exam deadlines and open kanban board due dates.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        action: { type: "string", enum: ["calendars", "events", "get", "agenda"], description: "Operation to perform (default: events)." },
+        start: str("events: range start (YYYY-MM-DD or ISO-8601). Defaults to today."),
+        end: str("events: range end (YYYY-MM-DD or ISO-8601). Defaults to 30 days after start."),
+        calendar: str("events: filter to one calendar (id or exact name)."),
+        query: str("events: case-insensitive substring search across title, description, location, URL, and linked deck."),
+        id: str("get: event id."),
+        past: bool("agenda: also include past exam deadlines."),
+        forecast: bool("events: include daily FSRS due-card counts across the requested window."),
+      },
+    },
+    argv: (a) => {
+      const act = a.action ?? "events";
+      switch (act) {
+        case "calendars":
+          return { argv: ["calendar", "list"] };
+        case "events":
+          return {
+            argv: [
+              "calendar",
+              "events",
+              ...flag("start", a.start),
+              ...flag("end", a.end),
+              ...flag("calendar", a.calendar),
+              ...flag("query", a.query),
+              ...flag("forecast", a.forecast),
+            ],
+          };
+        case "get":
+          if (!a.id) throw new CliError("get needs id");
+          return { argv: ["calendar", "get", "--", String(a.id)] };
+        case "agenda":
+          return { argv: ["agenda", "list", ...flag("past", a.past)] };
+        default:
+          throw new CliError(`no action ${act}`);
+      }
+    },
+  },
+  {
+    name: "calendar_write",
+    description:
+      "Create, update, delete, or import local calendars and events (all-day events use inclusive start and exclusive end YYYY-MM-DD; timed events use ISO-8601). Actions: add_event, update_event, remove_event (use scope: this|following|all and occurrence for recurring series), create_calendar, edit_calendar, delete_calendar (requires confirm: true), import_ics (raw RFC 5545 text via `ics`, idempotent upsert). External URL subscriptions/sync remain user-only via CLI or UI.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        action: {
+          type: "string",
+          enum: ["add_event", "update_event", "remove_event", "create_calendar", "edit_calendar", "delete_calendar", "import_ics"],
+          description: "Write operation to perform.",
+        },
+        id: str("update_event / remove_event: event id."),
+        calendar: str("Calendar id or exact name (target for add_event / update_event / import_ics, or subject for edit_calendar / delete_calendar)."),
+        name: str("create_calendar / edit_calendar / import_ics (new calendar name): display name."),
+        title: str("add_event / update_event: event title."),
+        start: str("add_event / update_event: start ISO-8601 timestamp or YYYY-MM-DD (all-day)."),
+        end: str("add_event / update_event: end ISO-8601 timestamp or exclusive YYYY-MM-DD (all-day)."),
+        all_day: bool("add_event / update_event: true for all-day, false for timed."),
+        rrule: str("add_event / update_event: RFC 5545 recurrence rule (e.g. FREQ=WEEKLY;BYDAY=TU,TH). Empty string clears on update."),
+        scope: { type: "string", enum: ["this", "following", "all"], description: "update_event / remove_event: recurring edit scope (default: all)." },
+        occurrence: str("update_event / remove_event: original occurrenceKey (required for scope this or following)."),
+        location: str("add_event / update_event: location."),
+        url: str("add_event / update_event: related link (http, https, or mailto). Empty string clears on update."),
+        description: str("Event or calendar description."),
+        color: str("Hex color (#rrggbb). Empty string clears event color override on update."),
+        visible: bool("create_calendar / edit_calendar: show (true) or hide (false) the calendar."),
+        reminders: { type: "array", items: { type: "number" }, description: "add_event / update_event: reminder minutes before start (e.g. [15, 60]; [] clears on update)." },
+        status: { type: "string", enum: ["confirmed", "tentative", "cancelled"], description: "add_event / update_event: event status." },
+        linked_note: str("add_event / update_event: linked Etude note id (empty string clears on update)."),
+        linked_deck: str("add_event / update_event: linked Etude deck name (empty string clears on update)."),
+        ics: str("import_ics: raw RFC 5545 iCalendar text (never a disk path)."),
+        confirm: bool("delete_calendar: required true to delete a calendar and all of its events."),
+      },
+      required: ["action"],
+    },
+    argv: (a) => {
+      const act = String(a.action ?? "");
+      const need = (k: string) => {
+        if (a[k] === undefined || a[k] === null || a[k] === "") throw new CliError(`${act} needs ${k}`);
+        return String(a[k]);
+      };
+      const optClear = (flagName: string, v: unknown) => (v === undefined ? [] : [`--${flagName}=${v ?? ""}`]);
+      const reminderArgs = Array.isArray(a.reminders)
+        ? a.reminders.length
+          ? [`--reminder=${a.reminders.map(String).join(",")}`]
+          : ["--reminder="]
+        : [];
+      switch (act) {
+        case "add_event":
+          return {
+            argv: [
+              "calendar",
+              "add",
+              ...flag("calendar", a.calendar),
+              `--start=${need("start")}`,
+              ...flag("end", a.end),
+              ...(a.all_day === true ? ["--all-day"] : []),
+              ...flag("rrule", a.rrule),
+              ...flag("location", a.location),
+              ...flag("url", a.url),
+              ...flag("description", a.description),
+              ...flag("color", a.color),
+              ...flag("status", a.status),
+              ...flag("note", a.linked_note),
+              ...flag("deck", a.linked_deck),
+              ...reminderArgs,
+              "--",
+              need("title"),
+            ],
+          };
+        case "update_event":
+          return {
+            argv: [
+              "calendar",
+              "update",
+              ...flag("scope", a.scope),
+              ...flag("occurrence", a.occurrence),
+              ...flag("calendar", a.calendar),
+              ...flag("title", a.title),
+              ...flag("start", a.start),
+              ...flag("end", a.end),
+              ...(a.all_day === true ? ["--all-day"] : a.all_day === false ? ["--timed"] : []),
+              ...optClear("rrule", a.rrule),
+              ...(a.location !== undefined ? [`--location=${a.location ?? ""}`] : []),
+              ...optClear("url", a.url),
+              ...(a.description !== undefined ? [`--description=${a.description ?? ""}`] : []),
+              ...optClear("color", a.color),
+              ...flag("status", a.status),
+              ...optClear("note", a.linked_note),
+              ...optClear("deck", a.linked_deck),
+              ...reminderArgs,
+              "--",
+              need("id"),
+            ],
+          };
+        case "remove_event":
+          return {
+            argv: [
+              "calendar",
+              "remove",
+              ...flag("scope", a.scope),
+              ...flag("occurrence", a.occurrence),
+              "--yes",
+              "--",
+              need("id"),
+            ],
+          };
+        case "create_calendar":
+          return {
+            argv: [
+              "calendar",
+              "create",
+              ...flag("color", a.color),
+              ...flag("description", a.description),
+              ...(a.visible === false ? ["--hidden"] : []),
+              "--",
+              need("name"),
+            ],
+          };
+        case "edit_calendar":
+          return {
+            argv: [
+              "calendar",
+              "edit",
+              ...flag("name", a.name),
+              ...flag("color", a.color),
+              ...(a.description !== undefined ? [`--description=${a.description ?? ""}`] : []),
+              ...(a.visible === true ? ["--visible"] : a.visible === false ? ["--hidden"] : []),
+              "--",
+              need("calendar"),
+            ],
+          };
+        case "delete_calendar":
+          if (!a.confirm) throw new CliError("deleting a calendar removes all its events: set confirm: true");
+          return { argv: ["calendar", "delete", "--yes", "--", need("calendar")] };
+        case "import_ics": {
+          const text = need("ics");
+          return {
+            argv: ["calendar", "import", "-", ...flag("calendar", a.calendar), ...flag("name", a.name), ...flag("color", a.color)],
+            stdin: text,
+          };
+        }
+        default:
+          throw new CliError(`no action ${act}`);
+      }
+    },
+    writes: true,
+  },
+  {
+    name: "plugins_info",
+    description:
+      "Read-only plugin inspection and UI customization validator (never modifies plugins or reads arbitrary disk paths). list: installed and bundled starter plugins (including Interface Studio) with permissions and declared UI surfaces. show: one installed plugin's manifest, granted/pending permissions, styles, layout, and screens. validate_ui: run Etude's safe CSS sanitizer (`ui.style`) and/or layout validator (`ui.layout`) on inline CSS or layout JSON. Installing, enabling, disabling, changing permissions, scaffolding, or uninstalling plugins is user-only in Settings → Plugins or the CLI; Safe Mode shortcut is Ctrl+Shift+Alt+0 (or ?safe-ui=1).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        action: { type: "string", enum: ["list", "show", "validate_ui"], description: "list by default." },
+        id: str("show: installed plugin id (e.g. interface-studio, pomodoro)."),
+        css: str("validate_ui: raw CSS text to sanitize against Etude's ui.style rules (remote url(), data:, @import, expression(), [data-plugin-safe-mode] are blocked)."),
+        layout: { description: "validate_ui: declarative PluginLayoutConfig object (or JSON string) to validate against ui.layout rules." },
+      },
+    },
+    argv: (a) => {
+      const act = a.action ?? (a.css !== undefined || a.layout !== undefined ? "validate_ui" : a.id ? "show" : "list");
+      if (act === "list") return { argv: ["plugin", "list"] };
+      if (act === "show") {
+        if (!a.id) throw new CliError("show needs id");
+        return { argv: ["plugin", "show", String(a.id)] };
+      }
+      if (act === "validate_ui") {
+        const hasCss = a.css !== undefined;
+        const hasLayout = a.layout !== undefined;
+        if (!hasCss && !hasLayout) throw new CliError("validate_ui needs css or layout");
+        const layoutStr = hasLayout ? (typeof a.layout === "string" ? a.layout : JSON.stringify(a.layout)) : undefined;
+        if (hasCss && hasLayout) {
+          return { argv: ["plugin", "validate-ui", "--css=-", `--layout=${layoutStr}`], stdin: String(a.css) };
+        }
+        if (hasCss) return { argv: ["plugin", "validate-ui", "--css=-"], stdin: String(a.css) };
+        return { argv: ["plugin", "validate-ui", "--layout=-"], stdin: layoutStr };
+      }
+      throw new CliError(`no action ${act}`);
+    },
+  },
+  {
     name: "etude_help",
-    description: "Look up Etude CLI commands (decks, cards, practice, stats, settings, themes, Market…): with no query the command groups, with words the matching commands with their arguments, flags and examples. Use it before etude_run.",
+    description:
+      "Look up Etude CLI commands (decks, cards, calendar, agenda, practice, stats, settings, themes, plugins, view/sidebar/workspace presets, Market…): with no query the command groups, with words the matching commands with their arguments, flags and examples. Use it before etude_run. For direct calendar access, prefer calendar_read and calendar_write. Note: plugin mutations (install/enable/disable/permissions/uninstall/new) are user-only; read-only inspection and ui.style/ui.layout validation are available via plugins_info or `plugin list|show|validate-ui`.",
     inputSchema: { type: "object", properties: { query: str("A group name or words.") } },
     argv: () => ({ argv: [] }),
   },
@@ -410,12 +652,19 @@ const TOOLS: Tool[] = [
   },
 ];
 
+const DEFERRED_TOOLS = new Set(["notes_block", "notes_kanban", "notes_organize", "notes_view"]);
+const CORE_HELP_DESCRIPTION =
+  "Look up Etude CLI commands (decks, cards, calendar, agenda, practice, stats, settings, themes, plugins, Market, plus note block/canvas/kanban/move/archive/pin/portal and view panes/tabs/sidebar-items/workspace presets): with no query the command groups, with words the matching commands with their arguments, flags and examples. Use it before etude_run. For direct calendar access, prefer calendar_read and calendar_write; for read-only plugin inspection and ui.style/ui.layout validation, prefer plugins_info.";
+
 command({
   name: "mcp",
-  summary: "Serve the collection to an AI agent over the Model Context Protocol (stdio): tools to find, read, create and edit notes, plus etude_help and etude_run for every other command.",
+  summary: "Serve the collection to an AI agent over the Model Context Protocol (stdio): tools for notes, calendars and read-only plugin info, plus etude_help and etude_run for every other command.",
   description:
-    "Add it to an agent's MCP servers as the command `etude mcp --db <collection>` (or with ETUDE_DB set). Each tool call opens the collection, runs one command and closes it, so the app can stay open: a page open in it takes the change live. With --read-only, tools that write are left out and etude_run refuses commands that write. serve, update, agent, db restore, key or sign-in commands and changes to agent profiles (`etude agents add`, `edit`…) aren't available.",
-  flags: [{ name: "read-only", type: "boolean", description: "Only tools that read." }],
+    "Add it to an agent's MCP servers as the command `etude mcp --db <collection>` (or with ETUDE_DB set). Each tool call opens the collection, runs one command and closes it, so the app can stay open: a page open in it takes the change live. With --read-only, tools that write are left out and etude_run refuses commands that write. With --core (or ETUDE_MCP_PROFILE=core), everyday note tools, calendar_read/calendar_write, plugins_info, and etude_help/etude_run are listed upfront while block, kanban, organize and view (incl. view sidebar-items and view workspace) stay reachable via etude_help + etude_run (or direct tool call). serve, update, agent, db restore, external calendar feed fetches, mutating plugin commands, key or sign-in commands and changes to agent profiles (`etude agents add`, `edit`…) aren't available.",
+  flags: [
+    { name: "read-only", type: "boolean", description: "Only tools that read." },
+    { name: "core", type: "boolean", description: "List everyday note, calendar, and plugin-info tools plus etude_help and etude_run." },
+  ],
   noDb: true,
   examples: ["etude mcp --db ~/Etude/etude.db", "claude mcp add etude -- etude mcp --db ~/Etude/etude.db"],
   output: "JSON-RPC messages on stdout until stdin closes",
@@ -423,7 +672,13 @@ command({
     const { run, resolveCommand, parseInvocation, wantsHelp, VERSION } = await import("../run.ts");
     const { helpText } = await import("../../core/agent.ts");
     const readOnly = !!ctx.flags["read-only"];
+    const coreOnly = !!ctx.flags["core"] || process.env.ETUDE_MCP_PROFILE === "core";
     const tools = TOOLS.filter((t) => !(readOnly && t.writes));
+    const listedTools = coreOnly
+      ? tools
+          .filter((t) => !DEFERRED_TOOLS.has(t.name))
+          .map((t) => (t.name === "etude_help" ? { ...t, description: CORE_HELP_DESCRIPTION } : t))
+      : tools;
     const send = (m: Json) => process.stdout.write(JSON.stringify(m) + "\n");
     const exec = async (argv: string[], stdin = "") => {
       let out = "", err = "";
@@ -482,11 +737,13 @@ command({
           protocolVersion: typeof params?.protocolVersion === "string" ? params.protocolVersion : "2025-06-18",
           capabilities: { tools: { listChanged: false } },
           serverInfo: { name: "etude", version: VERSION },
-          instructions: 'Etude\'s notes and practice collection. Find notes with notes_tree or notes_search and read them with notes_read. Change pages and files with notes_patch (find-and-replace) and notes_append, and anything Markdown can\'t say with notes_block. Draw on canvases with notes_canvas and work kanban boards with notes_kanban. notes_edit changes titles, icons, looks or a whole body; notes_organize moves, archives, deletes, pins and opens portals. notes_view shows what the open app has on screen and opens, splits, closes or focuses notes there. Decks, cards, practice and everything else: etude_help, then etude_run. In Ask replies, when asking the user to answer questions with math, symbols, code or structured Markdown, include an ```answer fence (starter Markdown or JSON {"title"?, "prompt"?, "placeholder"?, "initial"?, "submit"?, "minLines"?}) or ::answer{...} to show an inline live-preview Markdown/LaTeX editor card with Submit.',
+          instructions: coreOnly
+            ? 'Etude\'s notes, calendar and practice collection. Core tools listed: notes_tree, notes_search, notes_read, notes_create, notes_append, notes_patch, notes_canvas, notes_edit, calendar_read, calendar_write, plugins_info. Read calendars, expanded recurring events, due-card forecasts and exam/task agenda with calendar_read; add, edit, delete or import local events and calendars with calendar_write (external URL subscribe/sync is user-only). Inspect installed/bundled plugins and validate ui.style CSS or ui.layout JSON read-only with plugins_info (plugin install/enable/disable/permissions/uninstall is user-only in Settings → Plugins or the CLI; Safe Mode recovery is Ctrl+Shift+Alt+0 or ?safe-ui=1). For raw page blocks, kanban boards, moving/archiving/pinning/portals, open panes/tabs, sidebar visibility (`view sidebar-items`), workspace focus presets (`view workspace`), decks, cards, practice and everything else: call etude_help, then etude_run. In Ask replies, when asking the user to answer questions with math, symbols, code or structured Markdown, include an ```answer fence (starter Markdown or JSON {"title"?, "prompt"?, "placeholder"?, "initial"?, "submit"?, "minLines"?}) or ::answer{...} to show an inline live-preview Markdown/LaTeX editor card with Submit.'
+            : 'Etude\'s notes, calendar and practice collection. Find notes with notes_tree or notes_search and read them with notes_read. Change pages and files with notes_patch (find-and-replace) and notes_append, and anything Markdown can\'t say with notes_block. Draw on canvases with notes_canvas and work kanban boards with notes_kanban. notes_edit changes titles, icons, looks or a whole body; notes_organize moves, archives, deletes, pins and opens portals. notes_view shows what the open app has on screen, opens, splits, closes or focuses notes (or switches screens including calendar), customizes visible sidebar items (sidebar-items), and switches workspace focus presets (workspace: study, agents, calendar, flashcards, notes). Read calendars, expanded recurring events, due-card forecasts and exam/task agenda with calendar_read; add, edit, delete or import local events and calendars with calendar_write. Interface plugins (ui.style safe CSS, ui.layout declarative shell overrides, ui.screen sandboxed full-screen views): inspect installed/bundled plugins and validate CSS or layout JSON read-only with plugins_info (or plugin list/show/validate-ui); installing, enabling, disabling, changing permissions, or uninstalling plugins is user-only (ask the user to do it in Settings → Plugins or the CLI; Safe Mode recovery is Ctrl+Shift+Alt+0 or ?safe-ui=1). Decks, cards, practice and everything else: etude_help, then etude_run. In Ask replies, when asking the user to answer questions with math, symbols, code or structured Markdown, include an ```answer fence (starter Markdown or JSON {"title"?, "prompt"?, "placeholder"?, "initial"?, "submit"?, "minLines"?}) or ::answer{...} to show an inline live-preview Markdown/LaTeX editor card with Submit.',
         });
       }
       if (method === "ping") return reply({});
-      if (method === "tools/list") return reply({ tools: tools.map(({ name, description, inputSchema }) => ({ name, description, inputSchema })) });
+      if (method === "tools/list") return reply({ tools: listedTools.map(({ name, description, inputSchema }) => ({ name, description, inputSchema })) });
       if (method === "tools/call") {
         try {
           const r = await call(String(params?.name), params?.arguments ?? {});

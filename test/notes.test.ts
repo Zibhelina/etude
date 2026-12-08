@@ -81,6 +81,28 @@ test("notes: an Obsidian vault imports with its folders, [[links]], backlinks, a
   assert.equal(markdownToDoc("[x](other.md)").content?.[0].content?.[0].type, "noteLink");
 });
 
+test("notes: partial to-dos (* [/] and - [/]) round-trip through Markdown, plain text, and HTML", async () => {
+  const { markdownToDoc, docToMarkdown, docToHtml } = await import("../src/core/notes-md.ts");
+  const d = markdownToDoc("* [x] video 1\n* [/] video 3\n* [/] **bold** task\n* [/]\n* [ ] next\n* [/](other.md)\n");
+  assert.equal(d.content![0].type, "taskList");
+  const items = d.content![0].content!;
+  assert.equal(items.length, 5);
+  assert.deepEqual(items[0].attrs, { checked: true });
+  assert.deepEqual(items[1].attrs, { checked: false, partial: true });
+  assert.deepEqual(items[2].attrs, { checked: false, partial: true });
+  assert.equal(items[2].content![0].content![0].marks?.[0].type, "bold");
+  assert.deepEqual(items[3].attrs, { checked: false, partial: true });
+  assert.deepEqual(items[4].attrs, { checked: false });
+  // A markdown link whose text happens to be "/" stays a bullet link, not a partial to-do.
+  assert.equal(d.content![1].type, "bulletList");
+  const out = docToMarkdown(d);
+  assert.match(out, /^- \[x\] video 1\n- \[\/\] video 3\n- \[\/\] \*\*bold\*\* task\n- \[\/\] \n- \[ \] next/m);
+  const html = docToHtml(d);
+  assert.match(html, /<li data-partial="true"><input type="checkbox" disabled aria-checked="mixed">/);
+  const plain = docFromText("* [/] metade\n- [x] feito\n- [ ] depois");
+  assert.deepEqual(plain.content![0].content!.map((n) => n.attrs), [{ checked: false, partial: true }, { checked: true }, { checked: false }]);
+});
+
 test("notes: equations, callouts and tables survive Markdown in and out; prices stay text", async () => {
   const { markdownToDoc, docToMarkdown } = await import("../src/core/notes-md.ts");
   const d = markdownToDoc("Euler $e^{i\\pi}+1=0$ costs $5 and $6.\n\n$$\n\\int_0^1 x^2 dx\n$$\n\n> [!warning] Careful\n> greedy fails here\n\n| a | b |\n|---|---|\n| 1 | $n$ |\n");

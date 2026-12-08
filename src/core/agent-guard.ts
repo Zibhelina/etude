@@ -57,6 +57,8 @@ export function agentSettingRefusal(key: string): string | null {
 
 /** Account commands the assistant may run: read-only views. */
 const AGENT_ACCOUNT_READS = new Set(["account status", "account library", "account market", "account listings", "account sales", "account devices", "account passkeys", "account creator"]);
+/** Open-window shell layout commands safe for Ask Etude and MCP (non-destructive local preferences, no disk/network/credential access). */
+export const AGENT_VIEW_LAYOUT_WRITES = new Set(["view sidebar-items", "view workspace"]);
 /** Market commands that speak for the user in public; reading stats and comments stays open. */
 const AGENT_MARKET_SOCIAL_WRITES = new Set(["market vote", "market comment", "market comment-edit", "market comment-delete", "market report", "market block", "market unblock"]);
 
@@ -67,6 +69,7 @@ const FOLDER_USER_ONLY = new Set(["folder open", "folder close", "folder edit"])
 export const ACTIVITY_USER_ONLY = new Set(["activity on", "activity off", "activity keep", "activity clear"]);
 
 /** Plugins run code and hold granted permissions: only the user installs, enables, changes permissions or removes them. */
+export const PLUGIN_READ_ONLY = new Set(["plugin list", "plugin show", "plugin check", "plugin validate-ui"]);
 export const PLUGIN_USER_ONLY = new Set(["plugin install", "plugin enable", "plugin disable", "plugin permissions", "plugin uninstall", "plugin new"]);
 
 /** Sharing exposes private notes to other people: only the user creates, invites, changes roles, accepts, declines, leaves or stops shares. */
@@ -77,6 +80,9 @@ export const SYNC_USER_ONLY = new Set(["sync setup", "sync signin", "sync verify
 
 /** AI provider consent belongs to the user alone (`settings consent list` stays allowed). */
 export const CONSENT_USER_ONLY = new Set(["settings consent agree", "settings consent withdraw"]);
+
+/** External calendar subscriptions perform outbound network fetches to user-supplied URLs. */
+export const CALENDAR_NET_USER_ONLY = new Set(["calendar subscribe", "calendar sync"]);
 
 /** Commands that write files somewhere even without an output flag. */
 const DEFAULT_WRITERS: Record<string, (values: Record<string, any>) => boolean> = {
@@ -158,10 +164,11 @@ function sharedUserOnlyRefusal(name: string): string | null {
   if (FOLDER_USER_ONLY.has(name)) return `the assistant can't choose which folders on this computer are open in the Notebook (\`etude ${name}\`). ${user}`;
   if (name === "agent cwd") return `the assistant can't change a chat's working folder on this computer (\`etude ${name}\`). ${user}`;
   if (ACTIVITY_USER_ONLY.has(name)) return `the assistant can't turn Activity on or off, change how long it's kept or delete it (\`etude ${name}\`): that's the user's choice, in Settings → Privacy or with the etude CLI.`;
-  if (PLUGIN_USER_ONLY.has(name)) return `the assistant can't install, enable, disable, uninstall or change permissions for plugins (\`etude ${name}\`): that's the user's choice, in Settings → Plugins or with the etude CLI.`;
+  if (PLUGIN_USER_ONLY.has(name) || (name.startsWith("plugin ") && !PLUGIN_READ_ONLY.has(name))) return `the assistant can't install, enable, disable, uninstall or change permissions for plugins (\`etude ${name}\`): that's the user's choice, in Settings → Plugins or with the etude CLI.`;
   if (SHARE_USER_ONLY.has(name)) return `the assistant can't share notes, invite people or change share membership (\`etude ${name}\`). ${user}`;
   if (SYNC_USER_ONLY.has(name)) return `the assistant can't change Sync settings or credentials (\`etude ${name}\`). ${user}`;
   if (CONSENT_USER_ONLY.has(name)) return `the assistant can't agree to or withdraw AI provider consent (\`etude ${name}\`): only the user can, in Settings → AI grading or with the etude CLI.`;
+  if (CALENDAR_NET_USER_ONLY.has(name)) return `the assistant can't subscribe to or fetch external calendar URLs (\`etude ${name}\`). ${user}`;
   if (name.startsWith("folder sync ") && name !== "folder sync list") return `the assistant can't choose which folders Sync carries to other devices (\`etude ${name}\`). ${user}`;
   if (name.startsWith("account ") && !AGENT_ACCOUNT_READS.has(name)) return `the assistant can't change the Etude account, buy, sell or sign in. ${user}`;
   if (AGENT_MARKET_SOCIAL_WRITES.has(name)) return `the assistant can't vote, comment, report or block on the Market in your name. ${user}`;

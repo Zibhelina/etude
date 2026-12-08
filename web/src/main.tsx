@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./index.css";
 import "./agent-type.css";
+import "./lib/plugin-ui.css";
 import { App } from "./App";
 import { startThemeSync } from "@/lib/theme";
 import { startAppZoom } from "@/lib/app-zoom";

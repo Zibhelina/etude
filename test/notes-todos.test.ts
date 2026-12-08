@@ -3,14 +3,14 @@ import assert from "node:assert/strict";
 import { getSchema } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import TaskList from "@tiptap/extension-task-list";
-import TaskItem from "@tiptap/extension-task-item";
+import { NoteTaskItem } from "../web/src/editor/note-task-item.ts";
 import { cascade, flips, tickFlips, todos } from "../web/src/editor/todo-logic.ts";
 
-const schema = getSchema([StarterKit, TaskList, TaskItem.configure({ nested: true })]);
-type T = [string, boolean, T[]?];
-const item = ([text, checked, kids]: T): any => ({
+const schema = getSchema([StarterKit, TaskList, NoteTaskItem.configure({ nested: true })]);
+type T = [string, boolean | "partial", T[]?];
+const item = ([text, state, kids]: T): any => ({
   type: "taskItem",
-  attrs: { checked },
+  attrs: state === "partial" ? { checked: false, partial: true } : { checked: state, partial: false },
   content: [{ type: "paragraph", content: [{ type: "text", text }] }, ...(kids ? [{ type: "taskList", content: kids.map(item) }] : [])],
 });
 const doc = (...lists: T[][]) => schema.nodeFromJSON({ type: "doc", content: lists.flatMap((l) => [{ type: "paragraph" }, { type: "taskList", content: l.map(item) }]) });
@@ -62,4 +62,25 @@ test("tickFlips: only a change that just ticks counts, not a new page with the s
   const other = doc([["x", true], ["y", false]]);
   assert.deepEqual(tickFlips(a, ticked, todos(a).items, todos(ticked).items), [0]);
   assert.equal(tickFlips(a, other, todos(a).items, todos(other).items), null);
+});
+
+test("partial todos: flip detection and cascade rules", () => {
+  const base = doc([["p", false, [["k1", true], ["k2", false]]]]);
+  const withPartial = doc([["p", false, [["k1", true], ["k2", "partial"]]]]);
+  const prevItems = todos(base).items;
+  const nextItems = todos(withPartial).items;
+  assert.equal(nextItems[2].partial, true);
+  assert.equal(nextItems[2].checked, false);
+  assert.deepEqual(tickFlips(base, withPartial, prevItems, nextItems), [2]);
+  // Marking a child partial does not auto-check its parent.
+  assert.equal(cascade(nextItems, [2], prevItems).size, 0);
+
+  // Marking a checked parent partial does not wipe its children, and unchecks checked ancestors.
+  const allDone = doc([["top", true, [["p", true, [["k1", true], ["k2", true]]]]]]) ;
+  const pPartial = doc([["top", true, [["p", "partial", [["k1", true], ["k2", true]]]]]]) ;
+  assert.deepEqual(new Map(cascade(todos(pPartial).items, [1], todos(allDone).items)), new Map([[0, false]]));
+
+  // Checking a parent clears partial children too.
+  const pChecked = doc([["p", true, [["k1", true], ["k2", "partial"]]]]);
+  assert.deepEqual(new Map(cascade(todos(pChecked).items, [0], nextItems)), new Map([[2, true]]));
 });

@@ -51,6 +51,7 @@ import {
   type Block,
   type Live,
 } from "./helpers";
+import { foldWorkBlocks, type DisplaySegment } from "./work-fold";
 
 const readableCache = new Map<string, string>();
 
@@ -490,6 +491,7 @@ function UserMessageView({ m, conv, launch }: { m: Message; conv: string; launch
       className={cn(anim && "agent-user-launch", "flex flex-col items-end gap-1.5")}
       onAnimationEnd={anim ? finishAnim : undefined}
       data-agent-user
+      data-agent-msg-id={String(m.id)}
     >
       {c.attachments?.length > 0 && (
         <div className="flex flex-wrap justify-end gap-1.5">
@@ -808,28 +810,18 @@ export const Items = memo(function Items({ items, onAnswer, live = false }: { it
   const you = useContext(YouContext) || bubble;
   const rich = useContext(RichContext);
   const canConfirm = live && !!onAnswer;
-  const { all, plans, steersBeforeCut, work, tailVisible, fold } = useMemo(() => {
+  const { plans, segments } = useMemo(() => {
     // The plan stands apart: above the reply once it's done, and in the bar over the message box while it's written.
     const blocksAll = blocks(items, canConfirm);
     const plans = live ? [] : blocksAll.filter((b) => b.kind === "plan");
     const all = blocksAll.filter((b) => b.kind !== "plan");
-    // A finished reply folds its work (thoughts, tool calls, the text said along the way) into one row above the
-    // answer. The answer is all the text after the last step: a steer the turn answered after it had already
-    // replied leaves two answers with a thought between them, and both stay out.
-    let cut = all.length;
-    while (cut > 0 && (all[cut - 1].kind === "text" || all[cut - 1].kind === "thought" || all[cut - 1].kind === "steer")) cut--;
-    while (cut < all.length && all[cut].kind !== "text") cut++;
-    const tail = all.slice(cut);
-    const work = cut < all.length ? [...all.slice(0, cut), ...tail.filter((b) => b.kind === "thought")].filter((b) => b.kind !== "steer") : [];
-    const fold = (!live && work.some((b) => b.kind === "tools")) || (!live && work.filter((b) => b.kind === "thought").length > 1);
-    return {
-      all,
-      plans,
-      steersBeforeCut: fold ? all.slice(0, cut).filter((b) => b.kind === "steer") : [],
-      work,
-      tailVisible: fold ? tail.filter((b) => b.kind !== "thought") : [],
-      fold,
-    };
+    // While streaming, every block renders inline in order. Once finished, each contiguous run of work
+    // (thoughts, tool groups, navigation rows) folds into one collapsible row, while every assistant text
+    // and user steer stays visible right where it landed.
+    const segments: DisplaySegment<Block>[] = live
+      ? all.map((block) => ({ kind: "block", block }))
+      : foldWorkBlocks(all);
+    return { plans, segments };
   }, [items, canConfirm, live]);
   const render = useCallback(
     (b: Block) =>
@@ -886,13 +878,16 @@ export const Items = memo(function Items({ items, onAnswer, live = false }: { it
         ),
     [live, bubble, you, rich.conv, onAnswer],
   );
-  if (!fold) return <>{plans.map(render)}{all.map(render)}</>;
   return (
     <>
       {plans.map(render)}
-      {steersBeforeCut.map(render)}
-      <WorkFold blocks={work} render={render} />
-      {tailVisible.map(render)}
+      {segments.map((seg) =>
+        seg.kind === "work" ? (
+          <WorkFold key={seg.key} blocks={seg.blocks} render={render} />
+        ) : (
+          render(seg.block)
+        ),
+      )}
     </>
   );
 });

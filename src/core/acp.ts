@@ -150,6 +150,7 @@ export function etudeMcpServer(dbPath: string, home: string): AcpMcpServer {
   const env: AcpMcpServer["env"] = [
     { name: "ETUDE_DB", value: dbPath },
     { name: "ETUDE_HOME", value: home },
+    { name: "ETUDE_MCP_PROFILE", value: "core" },
     { name: "NODE_NO_WARNINGS", value: "1" },
   ];
   // Inside the desktop app this program is Electron; it runs scripts as Node with this set.

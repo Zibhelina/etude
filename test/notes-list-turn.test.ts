@@ -3,14 +3,14 @@ import assert from "node:assert/strict";
 import { getSchema } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import TaskList from "@tiptap/extension-task-list";
-import TaskItem from "@tiptap/extension-task-item";
+import { NoteTaskItem } from "../web/src/editor/note-task-item.ts";
 import { EditorState, TextSelection } from "@tiptap/pm/state";
 import { backspaceAtStart, turnItem, wrapInTodo } from "../web/src/editor/list-turn.ts";
 
-const schema = getSchema([StarterKit, TaskList, TaskItem.configure({ nested: true })]);
+const schema = getSchema([StarterKit, TaskList, NoteTaskItem.configure({ nested: true })]);
 const p = (text: string) => ({ type: "paragraph", content: text ? [{ type: "text", text }] : [] });
 const li = (text: string, ...kids: any[]) => ({ type: "listItem", content: [p(text), ...kids] });
-const ti = (text: string, checked = false, ...kids: any[]) => ({ type: "taskItem", attrs: { checked }, content: [p(text), ...kids] });
+const ti = (text: string, checked = false, ...kids: any[]) => ({ type: "taskItem", attrs: { checked, partial: false }, content: [p(text), ...kids] });
 const ul = (...items: any[]) => ({ type: "bulletList", content: items });
 const tl = (...items: any[]) => ({ type: "taskList", content: items });
 const ol = (...items: any[]) => ({ type: "orderedList", content: items });
@@ -32,7 +32,7 @@ function shape(n: any): any {
   if (n.type.name === "paragraph") return n.textContent;
   if (n.type.name === "listItem" || n.type.name === "taskItem") {
     const [first, ...rest] = n.content.content;
-    const mark = n.type.name === "taskItem" ? (n.attrs.checked ? "[x] " : "[ ] ") : "";
+    const mark = n.type.name === "taskItem" ? (n.attrs.checked ? "[x] " : n.attrs.partial ? "[/] " : "[ ] ") : "";
     return rest.length ? [mark + first.textContent, ...rest.map(shape)] : mark + first.textContent;
   }
   return { [n.type.name]: n.content.content.map(shape) };
@@ -148,4 +148,27 @@ test("an item's turn keeps the cursor on its text, through the cut and the join"
   turnItem(t2, "taskList");
   assert.deepEqual(shape(t2.doc), [{ taskList: ["[ ] a", "[ ] b"] }]);
   assert.equal(`${t2.selection.$from.parent.textContent}@${t2.selection.$from.parentOffset}`, "b@1");
+});
+
+test("partial to-dos: bullet, plain paragraph, and existing to-do turn into [/] in place", () => {
+  const tr1 = stateAt([ul(li("video 3"))], "video 3").tr;
+  assert.equal(turnItem(tr1, "taskList", { checked: false, partial: true }), "done");
+  assert.deepEqual(shape(tr1.doc), [{ taskList: ["[/] video 3"] }]);
+
+  const tr2 = stateAt([p("halfway")], "halfway").tr;
+  assert.equal(wrapInTodo(tr2, false, true), true);
+  assert.deepEqual(shape(tr2.doc), [{ taskList: ["[/] halfway"] }]);
+
+  const tr3 = stateAt([tl(ti("video 3"))], "video 3").tr;
+  assert.equal(turnItem(tr3, "taskList", { checked: false, partial: true }), "done");
+  assert.deepEqual(shape(tr3.doc), [{ taskList: ["[/] video 3"] }]);
+
+  // Plain turnItem(tr, "taskList") with no explicit state still reports "same".
+  assert.equal(turnItem(stateAt([tl(ti("video 3"))], "video 3").tr, "taskList"), "same");
+
+  // A plain paragraph nested under a taskItem (e.g. after Backspacing a nested to-do) wraps back into the sibling taskList.
+  const nestedDoc = [tl(ti("chapter 5", false, tl(ti("video 1", true), ti("video 2", true)), p("video 3")))];
+  const tr4 = stateAt(nestedDoc, "video 3").tr;
+  assert.equal(wrapInTodo(tr4, false, true), true);
+  assert.deepEqual(shape(tr4.doc), [{ taskList: [["[ ] chapter 5", { taskList: ["[x] video 1", "[x] video 2", "[/] video 3"] }]] }]);
 });

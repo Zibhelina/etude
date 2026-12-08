@@ -2666,10 +2666,13 @@ body.sb-dragging, body.sb-dragging * { cursor: col-resize !important; user-selec
 .note-prose ul[data-type=taskList] > li > label input[type=checkbox]::before { content: ""; position: absolute; inset: -1.6px; border-radius: 50%; background: var(--primary); transform: scale(0); }
 .note-prose ul[data-type=taskList] > li > label input[type=checkbox]::after { content: ""; position: relative; width: 0.52em; height: 0.28em; border: 2px solid var(--primary-foreground); border-top: 0; border-right: 0; opacity: 0; transform: translateY(-1px) rotate(-45deg) scale(0); }
 .note-prose ul[data-type=taskList] > li > label:hover input[type=checkbox] { border-color: color-mix(in oklab, var(--foreground) 55%, transparent); }
-.note-prose ul[data-type=taskList] > li > label:hover input[type=checkbox]:not(:checked)::after { opacity: 0.45; border-color: var(--muted-foreground); transform: translateY(-1px) rotate(-45deg); }
+.note-prose ul[data-type=taskList] > li:not([data-partial=true]) > label:hover input[type=checkbox]:not(:checked)::after { opacity: 0.45; border-color: var(--muted-foreground); transform: translateY(-1px) rotate(-45deg); }
 .note-prose ul[data-type=taskList] > li > label:active input[type=checkbox] { transform: scale(0.88); }
+.note-prose ul[data-type=taskList] > li[data-partial=true] > label input[type=checkbox] { border-color: var(--primary); }
+.note-prose ul[data-type=taskList] > li[data-partial=true] > label input[type=checkbox]::before { transform: none; clip-path: inset(0 50% 0 0); }
+.note-prose ul[data-type=taskList] > li[data-partial=true] > label:hover input[type=checkbox] { border-color: var(--primary); }
 .note-prose ul[data-type=taskList] > li > label input[type=checkbox]:checked { border-color: var(--primary); }
-.note-prose ul[data-type=taskList] > li > label input[type=checkbox]:checked::before { transform: none; }
+.note-prose ul[data-type=taskList] > li > label input[type=checkbox]:checked::before { transform: none; clip-path: none; }
 .note-prose ul[data-type=taskList] > li > label input[type=checkbox]:checked::after { opacity: 1; transform: translateY(-1px) rotate(-45deg); }
 /* Only a ticked to-do has the line: a transparent one on the others would show through a selection in Chromium. */
 .note-prose ul[data-type=taskList] > li[data-checked=true] > div > p { color: var(--muted-foreground); text-decoration: line-through color-mix(in oklab, var(--muted-foreground) 70%, transparent); text-decoration-thickness: 1.5px; }
@@ -2727,7 +2730,7 @@ body.sb-dragging, body.sb-dragging * { cursor: col-resize !important; user-selec
 .note-prose p.is-empty:not(.has-focus)::before { content: none; }
 .note-prose:has(> p.is-empty:only-child) > p.is-empty::before { content: attr(data-placeholder); }
 .note-prose ::selection { background: color-mix(in oklab, var(--highlight) 24%, transparent); }
-.note-bubble { display: flex; gap: 2px; padding: 4px; border-radius: 999px; border: 1px solid var(--et-glass-border); background: var(--et-glass-bg-strong); box-shadow: var(--et-glass-shadow); backdrop-filter: blur(16px) saturate(150%); -webkit-backdrop-filter: blur(16px) saturate(150%); z-index: 50; }
+.note-bubble { display: flex; gap: 2px; padding: 4px; border-radius: 10px; border: 1px solid var(--et-glass-border); background: var(--et-glass-bg-strong); box-shadow: var(--et-glass-shadow); backdrop-filter: blur(16px) saturate(150%); -webkit-backdrop-filter: blur(16px) saturate(150%); z-index: 50; }
 .note-slash-host { position: fixed; z-index: 60; }
 .note-slash { width: 312px; max-height: 356px; overflow-y: auto; padding: 6px; border-radius: 20px; border: 1px solid var(--et-glass-border); background: var(--et-glass-bg-strong); color: var(--foreground); box-shadow: var(--et-glass-shadow-lg); backdrop-filter: blur(18px) saturate(150%); -webkit-backdrop-filter: blur(18px) saturate(150%); animation: note-pop 160ms var(--et-spring); }
 @keyframes note-pop { from { opacity: 0; transform: translateY(-3px) scale(0.98); } to { opacity: 1; transform: none; } }
@@ -3937,8 +3940,10 @@ body.kb-dragging, body.kb-dragging * { cursor: grabbing !important; user-select:
 .note-md-editor input.cm-md-check::after { content: ""; position: absolute; left: 50%; top: 50%; width: 0.52em; height: 0.28em; margin: -0.2em 0 0 -0.26em; box-sizing: border-box; border: 2px solid var(--primary-foreground); border-top: 0; border-right: 0; opacity: 0; transform: rotate(-45deg) scale(0); transition: opacity 120ms, transform 150ms; }
 .note-md-editor input.cm-md-check:hover { border-color: color-mix(in oklab, var(--foreground) 55%, transparent); }
 .note-md-editor input.cm-md-check:active { transform: scale(0.88); }
+.note-md-editor input.cm-md-check[data-partial=true] { border-color: var(--primary); }
+.note-md-editor input.cm-md-check[data-partial=true]::before { transform: none; clip-path: inset(0 50% 0 0); }
 .note-md-editor input.cm-md-check:checked { border-color: var(--primary); }
-.note-md-editor input.cm-md-check:checked::before { transform: none; }
+.note-md-editor input.cm-md-check:checked::before { transform: none; clip-path: none; }
 .note-md-editor input.cm-md-check:checked::after { opacity: 1; transform: rotate(-45deg); }
 .local-file-page .local-media { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 20px; overflow: auto; }
 .local-media img, .local-media video { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 8px; }

@@ -27,6 +27,9 @@ export const CHEATSHEET_COMMANDS = [
   "theme list",
   "theme set",
   "theme create",
+  "plugin list",
+  "plugin show",
+  "plugin validate-ui",
   "market list",
   "market install",
   "pack import",
@@ -35,6 +38,12 @@ export const CHEATSHEET_COMMANDS = [
   "media add",
   "stats overview",
   "stats weak",
+  "calendar list",
+  "calendar create",
+  "calendar events",
+  "calendar add",
+  "calendar update",
+  "calendar remove",
 ];
 
 /** Types with a short example item in the cheat-sheet. Only ones that exist get one. */

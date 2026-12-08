@@ -159,27 +159,43 @@ class ChipWidget extends WidgetType {
   }
 }
 
+type CheckState = "todo" | "partial" | "done";
+
 class CheckWidget extends WidgetType {
-  constructor(readonly on: boolean, readonly at: number) {
+  constructor(readonly state: CheckState, readonly at: number) {
     super();
   }
   eq(o: CheckWidget) {
-    return o.on === this.on && o.at === this.at;
+    return o.state === this.state && o.at === this.at;
   }
   toDOM(view: EditorView) {
     const box = document.createElement("input");
     box.type = "checkbox";
-    box.checked = this.on;
+    box.checked = this.state === "done";
+    box.indeterminate = this.state === "partial";
+    if (this.state === "partial") box.dataset.partial = "true";
     box.className = "cm-md-check";
-    box.setAttribute("aria-label", this.on ? t("notes.editor.markdown.taskDoneAria") : t("notes.editor.markdown.taskTodoAria"));
+    box.setAttribute("aria-checked", this.state === "done" ? "true" : this.state === "partial" ? "mixed" : "false");
+    box.setAttribute("aria-label", this.state === "done" ? t("notes.editor.markdown.taskDoneAria") : t("notes.editor.markdown.taskTodoAria"));
     box.onmousedown = (e) => e.preventDefault();
-    box.onclick = (e) => {
-      e.preventDefault();
+    const apply = (togglePartial: boolean) => {
       if (view.state.readOnly) return;
       // The mark may have moved since this box was drawn: find it again from where the box sits.
       const pos = view.posAtDOM(box);
       const text = view.state.doc.sliceString(pos, pos + 3);
-      if (/^\[[ xX]\]$/.test(text)) view.dispatch({ changes: { from: pos + 1, to: pos + 2, insert: text[1] === " " ? "x" : " " } });
+      if (/^\[[ xX/]\]$/.test(text)) {
+        const next = togglePartial ? (text[1] === "/" ? " " : "/") : text[1] === " " || text[1] === "/" ? "x" : " ";
+        view.dispatch({ changes: { from: pos + 1, to: pos + 2, insert: next } });
+      }
+    };
+    box.onclick = (e) => {
+      e.preventDefault();
+      apply(e.altKey);
+    };
+    box.oncontextmenu = (e) => {
+      if (view.state.readOnly) return;
+      e.preventDefault();
+      apply(true);
     };
     return box;
   }
@@ -462,7 +478,8 @@ function drawing(opts: MarkdownFileOptions) {
         if (!mark || mark.name !== "ListMark" || mark.from < line.from || mark.from > line.to) return;
         let depth = 0;
         for (let p = node.node.parent; p; p = p.parent) if (p.name === "ListItem") depth++;
-        const w = depth * INDENT_EM + markWidth(node.node.parent?.name === "OrderedList", mark.to - mark.from, mark.nextSibling?.name === "Task");
+        const isPartialTask = mark.nextSibling?.name !== "Task" && mark.to + 4 <= line.to && doc.sliceString(mark.to, mark.to + 4) === " [/]" && (mark.to + 4 === line.to || doc.sliceString(mark.to + 4, mark.to + 5) === " ");
+        const w = depth * INDENT_EM + markWidth(node.node.parent?.name === "OrderedList", mark.to - mark.from, mark.nextSibling?.name === "Task" || isPartialTask);
         cx.push(Decoration.line({ attributes: { style: `padding-left: calc(${GUTTER} + ${w}em); text-indent: -${w}em` } }).range(line.from));
         if (mark.from > line.from) cx.push(Decoration.mark({ class: "cm-md-indent", attributes: { style: `width: ${depth * INDENT_EM}em` } }).range(line.from, mark.from));
         return;
@@ -470,9 +487,19 @@ function drawing(opts: MarkdownFileOptions) {
       case "ListMark": {
         const end = doc.sliceString(to, to + 1) === " " ? to + 1 : to;
         const ordered = node.node.parent?.parent?.name === "OrderedList";
+        const lineEnd = doc.lineAt(from).to;
+        const isPartialTask = !ordered && node.node.nextSibling?.name !== "Task" && to + 4 <= lineEnd && doc.sliceString(to, to + 4) === " [/]" && (to + 4 === lineEnd || doc.sliceString(to + 4, to + 5) === " ");
         // A to-do's dash steps aside for its box.
         if (node.node.nextSibling?.name === "Task") cx.push(cx.lineActive(from) ? Decoration.mark({ class: "cm-md-listmark" }).range(from, to) : hide.range(from, end));
-        else if (!ordered && !cx.lineActive(from)) {
+        else if (isPartialTask) {
+          if (cx.lineActive(from)) cx.push(Decoration.mark({ class: "cm-md-listmark" }).range(from, to));
+          else {
+            cx.push(hide.range(from, end));
+            const mFrom = to + 1;
+            const mTo = to + 4 < lineEnd ? to + 5 : to + 4;
+            cx.push(Decoration.replace({ widget: new CheckWidget("partial", mFrom) }).range(mFrom, mTo));
+          }
+        } else if (!ordered && !cx.lineActive(from)) {
           // A disc, and a ring for the lists inside it, as on a page.
           let depth = 0;
           for (let p = node.node.parent?.parent; p; p = p.parent) if (p.name === "ListItem") depth++;
@@ -488,7 +515,7 @@ function drawing(opts: MarkdownFileOptions) {
       case "TaskMarker": {
         if (cx.lineActive(from)) return;
         // The box takes the space after it too, so the text starts where a bullet's does and wraps under itself.
-        cx.push(Decoration.replace({ widget: new CheckWidget(/x/i.test(doc.sliceString(from, to)), from) }).range(from, doc.sliceString(to, to + 1) === " " ? to + 1 : to));
+        cx.push(Decoration.replace({ widget: new CheckWidget(/x/i.test(doc.sliceString(from, to)) ? "done" : "todo", from) }).range(from, doc.sliceString(to, to + 1) === " " ? to + 1 : to));
         return true;
       }
       case "Blockquote": {

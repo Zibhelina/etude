@@ -506,6 +506,82 @@ export interface Agenda {
   items: AgendaItem[];
 }
 
+export type CalendarSource = "local" | "ics";
+export type CalendarEventStatus = "confirmed" | "tentative" | "cancelled";
+export type CalendarEditScope = "this" | "following" | "all";
+
+export interface CalendarInfo {
+  id: string;
+  name: string;
+  color: string;
+  description: string;
+  visible: boolean;
+  source: CalendarSource;
+  sourceUrl: string | null;
+  lastSyncedAt: string | null;
+  syncError: string | null;
+  isDefault: boolean;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CalendarEvent {
+  id: string;
+  calendarId: string;
+  uid: string;
+  title: string;
+  description: string;
+  location: string;
+  url: string;
+  startAt: string;
+  endAt: string;
+  allDay: boolean;
+  timezone: string;
+  rrule: string | null;
+  exdates: string[];
+  recurrenceId: string | null;
+  status: CalendarEventStatus;
+  color: string | null;
+  reminders: number[];
+  linkedNoteId: string | null;
+  linkedDeck: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CalendarOccurrence extends CalendarEvent {
+  masterId: string;
+  occurrenceKey: string;
+  isRecurring: boolean;
+  isOverride: boolean;
+}
+
+export interface CalendarEventInput {
+  calendarId?: string;
+  title: string;
+  description?: string;
+  location?: string;
+  url?: string;
+  startAt: string;
+  endAt?: string;
+  allDay?: boolean;
+  timezone?: string;
+  rrule?: string | null;
+  status?: CalendarEventStatus;
+  color?: string | null;
+  reminders?: number[];
+  linkedNoteId?: string | null;
+  linkedDeck?: string | null;
+}
+
+export interface CalendarImportResult {
+  calendar: CalendarInfo;
+  created: number;
+  updated: number;
+  skipped: number;
+}
+
 export interface Stats {
   cards: { total: number; new: number; learning: number; review: number; mature: number };
   /** Pass rate on review-state cards over the requested window. */
@@ -611,8 +687,17 @@ export type ViewCommand =
   | { action: "sidebar"; mode: "open" | "rail" | "none" }
   | { action: "pages"; open: boolean }
   | { action: "panel"; open: boolean }
-  | { action: "go"; route: string };
-export type ViewShell = { sidebar: "open" | "rail" | "none"; pages: boolean; panel: boolean };
+  | { action: "go"; route: string }
+  | { action: "sidebar-items"; show?: string[]; hide?: string[]; only?: string[]; reset?: boolean }
+  | { action: "workspace"; preset: "study" | "agents" | "calendar" | "flashcards" | "notes"; go?: boolean };
+export type ViewShell = {
+  sidebar: "open" | "rail" | "none";
+  pages: boolean;
+  panel: boolean;
+  sidebarHidden?: string[];
+  workspaceMode?: "study" | "agents" | "calendar" | "flashcards" | "notes" | "custom";
+  workspaceHome?: string;
+};
 
 async function call<T>(method: string, path: string, body?: unknown, raw?: Blob): Promise<T> {
   const { res, data } = await jsonFetch<any>(method, path, body, raw ? { raw } : undefined);
@@ -933,6 +1018,30 @@ export const api = {
 
   agenda: (past = false) => call<Agenda>("GET", `/api/agenda${qs({ past: past ? 1 : undefined })}`),
   agendaIcsUrl: (past: boolean, kind?: AgendaItem["kind"]) => `/api/agenda.ics${qs({ past: past ? 1 : undefined, kind })}`,
+  calendars: () => call<CalendarInfo[]>("GET", "/api/calendars"),
+  createCalendar: (input: { name: string; color?: string; description?: string; visible?: boolean; source?: CalendarSource; sourceUrl?: string | null; isDefault?: boolean }) =>
+    call<CalendarInfo>("POST", "/api/calendars", input),
+  updateCalendar: (id: string, patch: { name?: string; color?: string; description?: string; visible?: boolean; sourceUrl?: string | null; isDefault?: boolean; sortOrder?: number }) =>
+    call<CalendarInfo>("PATCH", `/api/calendars/${encodeURIComponent(id)}`, patch),
+  deleteCalendar: (id: string) => call<{ ok: true; id: string; deletedEvents: number }>("DELETE", `/api/calendars/${encodeURIComponent(id)}`, {}),
+  syncCalendar: (id: string) => call<CalendarImportResult>("POST", `/api/calendars/${encodeURIComponent(id)}/sync`, {}),
+  calendarEvents: (opts: { start: string; end: string; calendarIds?: string[]; q?: string; forecast?: boolean; includeCancelled?: boolean }) => {
+    const p = new URLSearchParams({ start: opts.start, end: opts.end });
+    if (opts.calendarIds !== undefined) p.set("calendars", opts.calendarIds.join(","));
+    if (opts.q) p.set("q", opts.q);
+    if (opts.forecast) p.set("forecast", "1");
+    if (opts.includeCancelled) p.set("includeCancelled", "1");
+    return call<{ events: CalendarOccurrence[]; forecast?: Record<string, number> }>("GET", `/api/calendar/events?${p.toString()}`);
+  },
+  calendarEvent: (id: string) => call<CalendarEvent>("GET", `/api/calendar/events/${encodeURIComponent(id)}`),
+  createCalendarEvent: (input: CalendarEventInput) => call<CalendarEvent>("POST", "/api/calendar/events", input),
+  updateCalendarEvent: (id: string, patch: Partial<CalendarEventInput> & { scope?: CalendarEditScope; occurrenceKey?: string }) =>
+    call<CalendarEvent>("PATCH", `/api/calendar/events/${encodeURIComponent(id)}`, patch),
+  deleteCalendarEvent: (id: string, opts: { scope?: CalendarEditScope; occurrenceKey?: string } = {}) =>
+    call<{ ok: true; deleted: number; scope: CalendarEditScope }>("DELETE", `/api/calendar/events/${encodeURIComponent(id)}`, opts),
+  importCalendarIcs: (input: { calendarId?: string; calendarName?: string; color?: string; ics: string }) =>
+    call<CalendarImportResult>("POST", "/api/calendar/import", input),
+  calendarExportIcsUrl: (calendarId?: string) => `/api/calendar/export.ics${qs({ calendarId })}`,
   stats: (s: Scope, days = 30) => call<Stats>("GET", `/api/stats${qs({ deck: s.deck, q: s.q, days })}`),
   skills: (deck: string) => call<LearnerSummary>("GET", `/api/stats/skills${qs({ deck })}`),
   concepts: (deck: string) => call<ConceptMap>("GET", `/api/stats/concepts${qs({ deck })}`),
@@ -1022,6 +1131,7 @@ export const api = {
   updatePlugin: (id: string, patch: { enabled?: boolean; granted?: string[] }) =>
     call<InstalledPluginInfo>("PATCH", `/api/plugins/${encodeURIComponent(id)}`, patch),
   uninstallPlugin: (id: string) => call<{ removed: string }>("DELETE", `/api/plugins/${encodeURIComponent(id)}`),
+  pluginStyles: (id: string) => call<{ css: string; warnings: string[] }>("GET", `/api/plugins/${encodeURIComponent(id)}/styles`),
   pluginKvGetAll: (id: string) => call<{ kv: Record<string, unknown> }>("GET", `/api/plugins/${encodeURIComponent(id)}/kv`),
   pluginKvGet: (id: string, key: string) => call<{ key: string; value: unknown }>("GET", `/api/plugins/${encodeURIComponent(id)}/kv/${encodeURIComponent(key)}`),
   pluginKvSet: (id: string, key: string, value: unknown) => call<{ key: string; value: unknown }>("PUT", `/api/plugins/${encodeURIComponent(id)}/kv/${encodeURIComponent(key)}`, { value }),
@@ -1104,6 +1214,13 @@ export interface InstalledCourseInfo {
   progress: CourseProgressInfo;
 }
 
+export interface PluginScreenInfo {
+  id: string;
+  title: string;
+  view: string;
+  replaceHome?: boolean;
+}
+
 export interface PluginManifestInfo {
   etude: "plugin/1";
   id: string;
@@ -1113,6 +1230,9 @@ export interface PluginManifestInfo {
   description: string;
   main: string;
   views?: Record<string, string>;
+  styles?: string[];
+  layout?: import("../../../src/core/plugin-layout.ts").PluginLayoutConfig;
+  screens?: PluginScreenInfo[];
   permissions: string[];
   platforms: ("desktop" | "web")[];
 }

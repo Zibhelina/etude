@@ -2,6 +2,7 @@
 // The HTTP server and the CLI are thin layers over this class.
 import { chmodSync, existsSync, readFileSync } from "node:fs";
 import { Notes } from "./notes.ts";
+import { CalendarStore } from "./calendar.ts";
 import { Folders } from "./folders.ts";
 import { buildAgenda, type Agenda } from "./agenda.ts";
 import { agendaToIcs } from "./ics.ts";
@@ -480,6 +481,17 @@ export class Etude {
       installShareGuard(this.notesStore, this.db);
     }
     return this.notesStore;
+  }
+  private calendarStore: CalendarStore | null = null;
+  /** Local-first calendars, recurring events, .ics import/export, subscriptions, and due-card forecasts. */
+  get calendar(): CalendarStore {
+    if (!this.calendarStore) {
+      this.calendarStore = new CalendarStore(this.db, {
+        dayStartHour: () => this.settings().dayStartHour,
+        now,
+      });
+    }
+    return this.calendarStore;
   }
   private foldersStore: Folders | null = null;
   /** Folders on this computer that the Notebook shows, read where they are (desktop and `etude serve`). */

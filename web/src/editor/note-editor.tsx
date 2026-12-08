@@ -7,7 +7,7 @@ import { BubbleMenu } from "@tiptap/react/menus";
 import StarterKit from "@tiptap/starter-kit";
 import CodeBlock from "@tiptap/extension-code-block";
 import TaskList from "@tiptap/extension-task-list";
-import TaskItem from "@tiptap/extension-task-item";
+import { NoteTaskItem } from "./note-task-item";
 import { TodoPop } from "./note-todo";
 import { ListTurn } from "./note-list-turn";
 import { DividerDashes } from "./note-divider";
@@ -571,7 +571,7 @@ export function NoteEditor({ doc, onChange, editorRef, onEscapeUp, onSubmit, pla
       }),
       CodeBlockWithLang,
       TaskList,
-      TaskItem.configure({ nested: true }),
+      NoteTaskItem.configure({ nested: true }),
       TodoPop,
       ListTurn,
       DividerDashes,

@@ -98,6 +98,7 @@
 .ns-box { flex: none; width: 15px; height: 15px; border-radius: 4px; border: 1.5px solid var(--muted-foreground); }
 .ns-tasks li.is-done { color: var(--muted-foreground); text-decoration: line-through; }
 .ns-tasks li.is-done .ns-box { background: var(--primary); border-color: var(--primary); }
+.ns-tasks li.is-partial .ns-box { border-color: var(--primary); background: linear-gradient(90deg, var(--primary) 50%, transparent 50%); }
 .ns-top blockquote { margin: 0 0 10px; padding-left: 12px; border-left: 3px solid var(--border); color: var(--muted-foreground); }
 .ns-top code { font: 0.88em var(--font-mono); padding: 1px 5px; border-radius: 5px; background: var(--muted); }
 .ns-top .ns-a { color: var(--primary); }

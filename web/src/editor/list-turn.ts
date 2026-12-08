@@ -27,9 +27,11 @@ export function ownItem(tr: Transaction): { depth: number; list: PMNode; item: P
 
 /** Same attributes where the new type has them (a to-do's tick, say), new ones from `extra`. */
 function attrsFor(type: NodeType, from: Record<string, unknown>, extra?: Record<string, unknown>) {
+  const spec = type.spec.attrs ?? {};
   const out: Record<string, unknown> = {};
-  for (const k of Object.keys(type.spec.attrs ?? {})) if (k in from) out[k] = from[k];
-  return { ...out, ...extra };
+  for (const k of Object.keys(spec)) if (k in from) out[k] = from[k];
+  if (extra) for (const [k, v] of Object.entries(extra)) if (k in spec) out[k] = v;
+  return out;
 }
 
 /** Joins the two lists of one kind that meet at `pos`, if they do. */
@@ -42,13 +44,23 @@ function joinLists(tr: Transaction, pos: number) {
 
 /**
  * Turns the item under the selection into `kind`: "same" when it already is one, "done" after the change, null when
- * the selection isn't on an item's own line (the caller then does its usual thing). `checked` ticks a new to-do.
+ * the selection isn't on an item's own line (the caller then does its usual thing). `checked` / `partial` set a
+ * to-do's state (also updating an existing to-do in place when explicitly given).
  */
-export function turnItem(tr: Transaction, kind: TurnKind, opts: { checked?: boolean; start?: number } = {}): "same" | "done" | null {
+export function turnItem(tr: Transaction, kind: TurnKind, opts: { checked?: boolean; partial?: boolean; start?: number } = {}): "same" | "done" | null {
   const own = ownItem(tr);
   if (!own) return null;
   const { depth: d, list, item } = own;
-  if (kind === list.type.name) return "same";
+  if (kind === list.type.name) {
+    if (kind === "taskList" && (opts.checked !== undefined || opts.partial !== undefined)) {
+      const checked = !!opts.checked;
+      const partial = !checked && !!opts.partial;
+      const next = attrsFor(item.type, item.attrs, { checked, partial });
+      tr.setNodeMarkup(tr.selection.$from.before(d), undefined, next);
+      return "done";
+    }
+    return "same";
+  }
   const schema = tr.doc.type.schema;
   const { $from } = tr.selection;
   const at = $from.index(d - 1);
@@ -73,7 +85,7 @@ export function turnItem(tr: Transaction, kind: TurnKind, opts: { checked?: bool
     tr.step(new ReplaceAroundStep(lp, lEnd, ip + 1, iEnd - 1, Slice.empty, 0, true));
     joinLists(tr, lp + item.content.size);
   } else {
-    const extra = kind === "taskList" ? { checked: !!opts.checked } : undefined;
+    const extra = kind === "taskList" ? { checked: !!opts.checked, partial: !opts.checked && !!opts.partial } : undefined;
     const wrap = L!.create(kind === "orderedList" && opts.start ? { start: opts.start } : null, I!.create(attrsFor(I!, item.attrs, extra)));
     tr.step(new ReplaceAroundStep(lp, lEnd, ip + 1, iEnd - 1, new Slice(Fragment.from(wrap), 0, 0), 2, true));
     // 3. A list of the same kind right after or right before takes it in (the later seam first).
@@ -83,16 +95,23 @@ export function turnItem(tr: Transaction, kind: TurnKind, opts: { checked?: bool
   return "done";
 }
 
-/** A plain paragraph (not in a list) turned into a to-do, with its text kept. False when it can't be. */
-export function wrapInTodo(tr: Transaction, checked: boolean): boolean {
+/** A plain paragraph (top-level or nested under a list item, never an item's own first line) turned into a to-do. */
+export function wrapInTodo(tr: Transaction, checked: boolean, partial = false): boolean {
   const { $from, $to } = tr.selection;
   if ($from.parent.type.name !== "paragraph" || !$from.sameParent($to)) return false;
-  for (let d = $from.depth - 1; d > 0; d--) if (ITEMS.has($from.node(d).type.name)) return false;
+  if (ownItem(tr)) return false;
   const range = $from.blockRange($to);
   const item = tr.doc.type.schema.nodes.taskItem;
-  const wrap = range && item && findWrapping(range, item, { checked });
+  const attrs = item ? attrsFor(item, {}, { checked, partial: !checked && partial }) : undefined;
+  const wrap = range && item && findWrapping(range, item, attrs);
   if (!range || !wrap) return false;
+  const start = range.start;
+  const end = range.end;
   tr.wrap(range, wrap);
+  if (wrap[0]?.type.name === "taskList") {
+    joinLists(tr, end + wrap.length * 2);
+    joinLists(tr, start);
+  }
   return true;
 }
 

@@ -215,7 +215,7 @@ const TOOLS: ToolSpec[] = [
   {
     name: "ui",
     description:
-      "Change what the user sees in the app. `navigate` opens a path: / (decks), /deck?name=<deck>, /browse?q=<search>, /types, /types/<id>, /market, /stats, /agenda, /settings, /study?deck=<deck>, /notes?id=<note id> (a Notebook page). `refresh` reloads the current page.",
+      "Change what the user sees in the app. `navigate` opens a path: / (decks), /deck?name=<deck>, /browse?q=<search>, /types, /types/<id>, /market, /stats, /calendar, /agenda, /settings, /study?deck=<deck>, /notes?id=<note id> (a Notebook page). `refresh` reloads the current page.",
     parameters: {
       type: "object",
       properties: { action: { type: "string", enum: ["navigate", "refresh"] }, path: { type: "string" } },
@@ -304,7 +304,7 @@ export function diffsOf(content: unknown): FileDiff[] {
   return out;
 }
 
-const ROUTES = ["/", "/deck", "/browse", "/types", "/market", "/stats", "/agenda", "/settings", "/study", "/watch", "/notes"];
+const ROUTES = ["/", "/deck", "/browse", "/types", "/market", "/stats", "/agenda", "/calendar", "/settings", "/study", "/watch", "/notes"];
 
 /** Tools that need the app on screen (not the CLI). */
 const SCREEN_TOOLS = new Set(["read_screen", "screenshot"]);

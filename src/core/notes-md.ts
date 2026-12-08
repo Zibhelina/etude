@@ -205,10 +205,24 @@ function blocks(tokens: Token[], ctx: MdContext): DocNode[] {
         for (const i of l.items) {
           const body = blocks(i.tokens.filter((k) => k.type !== "checkbox"), ctx);
           const content = body.length && body[0].type === "paragraph" ? body : [{ type: "paragraph" }, ...body];
-          const task = !!i.task;
+          let partial = false;
+          if (!i.task && !l.ordered) {
+            const p0 = content[0];
+            const t0 = p0?.type === "paragraph" ? p0.content?.[0] : undefined;
+            if (t0?.type === "text" && typeof t0.text === "string" && !t0.marks?.length) {
+              const pm = /^\[\/\](?: ([\s\S]*))?$/.exec(t0.text);
+              if (pm) {
+                partial = true;
+                const rest = pm[1] ?? "";
+                if (rest) t0.text = rest;
+                else p0.content!.shift();
+              }
+            }
+          }
+          const task = !!i.task || partial;
           if (run && (run as { task: boolean }).task !== task) flush();
           run ??= { task, items: [] };
-          run.items.push(task ? { type: "taskItem", attrs: { checked: !!i.checked }, content } : { type: "listItem", content });
+          run.items.push(task ? { type: "taskItem", attrs: partial ? { checked: false, partial: true } : { checked: !!i.checked }, content } : { type: "listItem", content });
         }
         flush();
         break;
@@ -331,7 +345,8 @@ function blockMd(n: DocNode, indent = ""): string {
     case "taskList":
       return kids
         .map((li, i) => {
-          const bullet = n.type === "orderedList" ? `${Number(n.attrs?.start ?? 1) + i}.` : n.type === "taskList" ? `- [${li.attrs?.checked ? "x" : " "}]` : "-";
+          const mark = li.attrs?.checked ? "x" : li.attrs?.partial ? "/" : " ";
+          const bullet = n.type === "orderedList" ? `${Number(n.attrs?.start ?? 1) + i}.` : n.type === "taskList" ? `- [${mark}]` : "-";
           const parts = (li.content ?? []).map((k, j) => (j === 0 && k.type === "paragraph" ? inlineMd(k.content) : blockMd(k, indent + "  ")));
           const [first, ...rest] = parts;
           return [`${indent}${bullet} ${first ?? ""}`, ...rest.map((r) => (r.startsWith(indent + "  ") ? r : r.split("\n").map((l) => indent + "  " + l).join("\n")))].join("\n");
@@ -451,8 +466,10 @@ function blockHtml(n: DocNode): string {
       return `<ul class="tasks">${inner()}</ul>`;
     case "listItem":
       return `<li>${inner()}</li>`;
-    case "taskItem":
-      return `<li><input type="checkbox" disabled${n.attrs?.checked ? " checked" : ""}> ${inner()}</li>`;
+    case "taskItem": {
+      const partial = !n.attrs?.checked && !!n.attrs?.partial;
+      return `<li${partial ? ' data-partial="true"' : ""}><input type="checkbox" disabled${n.attrs?.checked ? " checked" : ""}${partial ? ' aria-checked="mixed"' : ""}> ${inner()}</li>`;
+    }
     default:
       return inner();
   }

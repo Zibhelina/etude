@@ -20,4 +20,5 @@ export class IncomingMessage {}
 export class Agent {}
 export const request = fail("http.request");
 export const get = fail("http.get");
+export const lookup = fail("dns.lookup");
 export default {};

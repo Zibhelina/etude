@@ -1,15 +1,18 @@
 // Markdown-style shortcuts that turn the list item you're typing in into another kind, in place:
-//   [] or [ ] (or [x]) at the start of a bullet or numbered item makes it a to-do, as soon as the ] is typed;
+//   [] or [ ] (or [x], [/]) at the start of a bullet or numbered item makes it a to-do, as soon as the ] is typed;
 //   "- " (or * +) at the start of a to-do or numbered item makes it a bullet, "1. " makes it a numbered item.
 // "[]" at the start of a plain paragraph makes it a to-do too, like Notion. Backspace at the start of an item makes
 // it plain text where it is, and the next one joins it to the line above (see backspaceAtStart). The / menu and the block menu use
 // turnBlock, so "Turn into" on a nested item changes that item and nothing around it.
 import { Extension, InputRule, type ChainedCommands, type Editor, type Range } from "@tiptap/core";
-import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { Plugin, PluginKey, TextSelection, type Transaction } from "@tiptap/pm/state";
 import { backspaceAtStart, turnItem, wrapInTodo, type TurnKind } from "./list-turn";
 
 /** Set by the "[]" rule: a space typed right after it (the habit from "[ ] ") is swallowed, not put before the text. */
 const justTurned = new PluginKey<number | null>("listTurnSpace");
+const TODO_PREFIX = /^\s*(?:[-+*]\s*)?\[([ xX/]?)\](\s?)$/;
+const skipAuto = (tr: Transaction) =>
+  tr.getMeta("etude-external") || tr.getMeta("history$") != null || tr.getMeta("uiEvent") === "paste" || tr.getMeta("uiEvent") === "drop" || tr.getMeta("addToHistory") === false;
 
 export const ListTurn = Extension.create({
   name: "listTurn",
@@ -18,18 +21,20 @@ export const ListTurn = Extension.create({
   addInputRules() {
     return [
       new InputRule({
-        find: /^\s*\[([ xX]?)\]$/,
+        find: TODO_PREFIX,
         // Backspace right after doesn't bring the "[]" back: it goes on to make the line plain text, like Notion.
         undoable: false,
         handler: ({ state, range, match }) => {
           const tr = state.tr;
-          const checked = /x/i.test(match[1] ?? "");
+          const mark = match[1] ?? "";
+          const checked = /x/i.test(mark);
+          const partial = mark === "/";
           const $from = tr.doc.resolve(range.from);
           if ($from.parent.type.name !== "paragraph") return null;
           // A rule that returns null has its transaction thrown away, so trying is free.
           tr.delete(range.from, range.to);
-          if (turnItem(tr, "taskList", { checked }) !== "done" && !wrapInTodo(tr, checked)) return null;
-          tr.setMeta(justTurned, tr.selection.head);
+          if (turnItem(tr, "taskList", { checked, partial }) !== "done" && !wrapInTodo(tr, checked, partial)) return null;
+          if (!match[2]) tr.setMeta(justTurned, tr.selection.head);
         },
       }),
       ...([
@@ -77,6 +82,28 @@ export const ListTurn = Extension.create({
             const at = tr.mapping.map(was, -1);
             return tr.selection.empty && tr.selection.head === at ? at : null;
           },
+        },
+        // Catch DOM-inserted typing (e.g. fcitx5 on Wayland) where TipTap's InputRule doesn't fire on handleTextInput.
+        appendTransaction(trs, oldState, state) {
+          if (!trs.some((t) => t.docChanged) || trs.some(skipAuto)) return null;
+          const $c = (state.selection as TextSelection).$cursor;
+          if (!$c || $c.parent.type.name !== "paragraph" || $c.parentOffset === 0) return null;
+          const before = $c.parent.textBetween(0, $c.parentOffset, "\0", "\0");
+          const match = TODO_PREFIX.exec(before);
+          if (!match) return null;
+          // Only trigger when this edit actually produced the prefix (not cursor movement or edits elsewhere).
+          let back = $c.before();
+          for (let i = trs.length - 1; i >= 0; i--) back = trs[i].mapping.invert().map(back);
+          const was = oldState.doc.nodeAt(back);
+          if (was?.type.name === "paragraph" && was.textContent === $c.parent.textContent) return null;
+          const mark = match[1] ?? "";
+          const checked = /x/i.test(mark);
+          const partial = mark === "/";
+          const tr = state.tr;
+          tr.delete($c.start(), $c.pos);
+          if (turnItem(tr, "taskList", { checked, partial }) !== "done" && !wrapInTodo(tr, checked, partial)) return null;
+          if (!match[2]) tr.setMeta(justTurned, tr.selection.head);
+          return tr.scrollIntoView();
         },
       }),
     ];

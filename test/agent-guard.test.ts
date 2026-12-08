@@ -191,6 +191,10 @@ test("registry-wide agent-guard and MCP security invariants across all commands"
     assert.ok(checkAsk(["db", "restore", outside]), "db restore outside attachmentDir must be refused");
     assert.equal(checkAsk(["type", "folder", "create", "Networks::DNS"]), null, "type folder create uses logical path, not disk");
     assert.equal(checkAsk(["note", "read", "SomePage"]), null, "note read remains allowed");
+    assert.equal(checkAsk(["view", "sidebar-items", "--hide=/market", "--show=/agents"]), null, "view sidebar-items route flags are not disk paths");
+    assert.equal(checkAsk(["view", "workspace", "agents", "--go"]), null, "view workspace is allowed for Ask Etude");
+    assert.equal(mcpRefusal(resolveCommand(["view", "sidebar-items"])!), null, "view sidebar-items is allowed over MCP");
+    assert.equal(mcpRefusal(resolveCommand(["view", "workspace"])!), null, "view workspace is allowed over MCP");
 
     // 4. `/media/` traversal paths cannot bypass attachment-dir containment, while safe `/media/...` URLs stay allowed.
     assert.ok(checkAsk(["media", "add", "/media/../../etc/passwd"]), "/media/../../etc/passwd must be refused");

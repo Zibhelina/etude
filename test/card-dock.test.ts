@@ -4,7 +4,13 @@ import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 import { dockableField, installDock, pictureOf, promptOf, wrapperOf } from "../runtime/dock.js";
 
-const tick = () => new Promise((r) => setTimeout(r, 5));
+// Yield past jsdom's MutationObserver microtask first so dock.js queues its View.setTimeout(check, 0)
+// before our macrotask timer registers behind it (prevents timer-order races on busy CI runners).
+const tick = async () => {
+  await Promise.resolve();
+  await new Promise((r) => setTimeout(r, 0));
+  await new Promise((r) => setTimeout(r, 20));
+};
 // jsdom lays nothing out: a field counts as showing unless it, or a box around it, has display: none.
 const visible = (el: any) => {
   for (let e = el; e; e = e.parentElement) if (e.ownerDocument.defaultView.getComputedStyle(e).display === "none") return false;

@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.8.2
+
+- **Faster Notebook portals & embedded canvases:** web portals now verify their server stamp before refetching on window focus/visibility changes (preserving iframe identity when unchanged) and lazy-load off-screen widgets as you scroll near them, while off-screen embedded canvases pause background polling until scrolled into view.
+- **Batched Ask chat list background-task check:** `GET /api/agent/conversations` now inspects live background tasks across conversations in a single batched pass instead of per-conversation lookups, removing periodic server stalls on large chat histories.
+- **Ask & Sync shown-file resilience:** preserved shown file pointers across Sync and surfaced real filenames when a shown file fails to load.
+
 ## 3.8.1
 
 - **Unified `Ctrl/⌘K` command palette:** redesigned the finder into a single palette searching decks, Notebook pages, plugins, and commands simultaneously without requiring a `>` prefix, with clickable `All` / `Decks` / `Pages` / `Commands` scope tabs (`Alt+1–4`), shortcut keycaps, direct Plugins access, plugin quick actions above the fold, and ARIA combobox accessibility.

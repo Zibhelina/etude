@@ -143,7 +143,12 @@ for (const page of ["index.html", "download.html", "404.html", "llms.txt"]) {
         url: SITE_ORIGIN,
         logo: `${SITE_ORIGIN}/icon-512.png`,
         email: "mailto:hello@etude.study",
-        sameAs: ["https://github.com/Zibhelina/etude", "https://www.youtube.com/@etudeapp"],
+        sameAs: [
+          "https://github.com/Zibhelina/etude",
+          "https://www.youtube.com/@etudeapp",
+          "https://www.wikidata.org/wiki/Q142410076",
+          "https://alternativeto.net/software/etude/about/",
+        ],
       },
       {
         "@context": "https://schema.org",

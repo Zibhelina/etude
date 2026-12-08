@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.8.4
+
+- **Clean Ask KaTeX copy-paste & Reply quoting:** copying rendered math from Ask messages now extracts clean LaTeX from KaTeX annotations instead of duplicated visual spans, and selecting text in an Ask reply surfaces a Reply action that quotes the selection cleanly into the composer.
+- **Built-in Widget UI Kit & `widget_ui` MCP guide:** every Ask widget iframe and embedded web portal now receives Etude's `--ew-*` design tokens, `.ew-*` component classes, and 3-tier typography system (Inter UI chrome, Computer Modern `.ew-math`/`.ew-var`/`.ew-tuple` math, and monospace code) automatically with zero imports, alongside the read-only `widget_ui` MCP tool and `etude_help("widget")` guide.
+- **UI, CI & community polish:** tightened Notebook and Ask chat tab corners to squarish rounded rectangles, eliminated a jsdom `MutationObserver` timer race in `card-dock.test.ts`, and added `CODE_OF_CONDUCT.md`, `ACCESSIBILITY.md`, and structured GitHub issue templates.
+
 ## 3.8.3
 
 - **Static Ask chat tabs & widgets:** kept background Ask chat tabs mounted in their Notebook panes and side panel so embedded widgets no longer reload or jump into view on tab switches, preserved each chat's scroll position when returning to the same conversation, ignored hidden `0px` resize reports, and cached widget heights and file HTML for instant remounts.

@@ -5,14 +5,11 @@
 // it plain text where it is, and the next one joins it to the line above (see backspaceAtStart). The / menu and the block menu use
 // turnBlock, so "Turn into" on a nested item changes that item and nothing around it.
 import { Extension, InputRule, type ChainedCommands, type Editor, type Range } from "@tiptap/core";
-import { Plugin, PluginKey, TextSelection, type Transaction } from "@tiptap/pm/state";
-import { backspaceAtStart, turnItem, wrapInTodo, type TurnKind } from "./list-turn";
+import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { TODO_PREFIX, autoTurnList, backspaceAtStart, turnItem, wrapInTodo, type TurnKind } from "./list-turn";
 
 /** Set by the "[]" rule: a space typed right after it (the habit from "[ ] ") is swallowed, not put before the text. */
 const justTurned = new PluginKey<number | null>("listTurnSpace");
-const TODO_PREFIX = /^\s*(?:[-+*]\s*)?\[([ xX/]?)\](\s?)$/;
-const skipAuto = (tr: Transaction) =>
-  tr.getMeta("etude-external") || tr.getMeta("history$") != null || tr.getMeta("uiEvent") === "paste" || tr.getMeta("uiEvent") === "drop" || tr.getMeta("addToHistory") === false;
 
 export const ListTurn = Extension.create({
   name: "listTurn",
@@ -83,27 +80,12 @@ export const ListTurn = Extension.create({
             return tr.selection.empty && tr.selection.head === at ? at : null;
           },
         },
-        // Catch DOM-inserted typing (e.g. fcitx5 on Wayland) where TipTap's InputRule doesn't fire on handleTextInput.
+        // Catch DOM-inserted typing (e.g. fcitx5 on Wayland) or fast batched typing after Return where TipTap's InputRule doesn't fire.
         appendTransaction(trs, oldState, state) {
-          if (!trs.some((t) => t.docChanged) || trs.some(skipAuto)) return null;
-          const $c = (state.selection as TextSelection).$cursor;
-          if (!$c || $c.parent.type.name !== "paragraph" || $c.parentOffset === 0) return null;
-          const before = $c.parent.textBetween(0, $c.parentOffset, "\0", "\0");
-          const match = TODO_PREFIX.exec(before);
-          if (!match) return null;
-          // Only trigger when this edit actually produced the prefix (not cursor movement or edits elsewhere).
-          let back = $c.before();
-          for (let i = trs.length - 1; i >= 0; i--) back = trs[i].mapping.invert().map(back);
-          const was = oldState.doc.nodeAt(back);
-          if (was?.type.name === "paragraph" && was.textContent === $c.parent.textContent) return null;
-          const mark = match[1] ?? "";
-          const checked = /x/i.test(mark);
-          const partial = mark === "/";
-          const tr = state.tr;
-          tr.delete($c.start(), $c.pos);
-          if (turnItem(tr, "taskList", { checked, partial }) !== "done" && !wrapInTodo(tr, checked, partial)) return null;
-          if (!match[2]) tr.setMeta(justTurned, tr.selection.head);
-          return tr.scrollIntoView();
+          const hit = autoTurnList(trs, oldState, state);
+          if (!hit) return null;
+          if (hit.swallowSpace) hit.tr.setMeta(justTurned, hit.tr.selection.head);
+          return hit.tr;
         },
       }),
     ];

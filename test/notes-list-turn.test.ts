@@ -4,8 +4,8 @@ import { getSchema } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import TaskList from "@tiptap/extension-task-list";
 import { NoteTaskItem } from "../web/src/editor/note-task-item.ts";
-import { EditorState, TextSelection } from "@tiptap/pm/state";
-import { backspaceAtStart, turnItem, wrapInTodo } from "../web/src/editor/list-turn.ts";
+import { EditorState, Plugin, TextSelection } from "@tiptap/pm/state";
+import { autoTurnList, backspaceAtStart, turnItem, wrapInList, wrapInTodo } from "../web/src/editor/list-turn.ts";
 
 const schema = getSchema([StarterKit, TaskList, NoteTaskItem.configure({ nested: true })]);
 const p = (text: string) => ({ type: "paragraph", content: text ? [{ type: "text", text }] : [] });
@@ -171,4 +171,117 @@ test("partial to-dos: bullet, plain paragraph, and existing to-do turn into [/] 
   const tr4 = stateAt(nestedDoc, "video 3").tr;
   assert.equal(wrapInTodo(tr4, false, true), true);
   assert.deepEqual(shape(tr4.doc), [{ taskList: [["[ ] chapter 5", { taskList: ["[x] video 1", "[x] video 2", "[/] video 3"] }]] }]);
+});
+
+/** State with the autoTurnList appendTransaction plugin active (simulating DOM-inserted / IME typing without handleTextInput). */
+function autoState(content: any[], line: string, at = 0) {
+  const base = stateAt(content, line, at);
+  return base.reconfigure({
+    plugins: [
+      new Plugin({
+        appendTransaction: (trs, oldState, state) => autoTurnList(trs, oldState, state)?.tr ?? null,
+      }),
+    ],
+  });
+}
+
+test("autoTurnList: DOM-inserted bullet and ordered prefixes after Return convert cleanly", () => {
+  // Paragraph -> Return -> "* " -> "Idea 1"
+  let s = autoState([p("Ideas:"), p("*")], "*", 1);
+  s = s.apply(s.tr.insertText(" "));
+  assert.deepEqual(shape(s.doc), ["Ideas:", { bulletList: [""] }]);
+  s = s.apply(s.tr.insertText("Idea 1"));
+  assert.deepEqual(shape(s.doc), ["Ideas:", { bulletList: ["Idea 1"] }]);
+
+  // Fast batched typing where "* Idea 1" or " Idea 1" arrives in a single DOM mutation / IME commit
+  let batched = autoState([p("Header:"), p("")], "", 0);
+  batched = batched.apply(batched.tr.insertText("* Idea 1"));
+  assert.deepEqual(shape(batched.doc), ["Header:", { bulletList: ["Idea 1"] }]);
+  assert.equal(batched.selection.$from.parentOffset, 6, "cursor stays at end of Idea 1");
+
+  let batchedAfterStar = autoState([p("Header:"), p("*")], "*", 1);
+  batchedAfterStar = batchedAfterStar.apply(batchedAfterStar.tr.insertText(" Idea 1"));
+  assert.deepEqual(shape(batchedAfterStar.doc), ["Header:", { bulletList: ["Idea 1"] }]);
+  assert.equal(batchedAfterStar.selection.$from.parentOffset, 6);
+
+  // Dash, plus, non-breaking space, and ordered prefixes (1. and 2) )
+  for (const [init, typed, expected] of [
+    ["-", " ", [{ bulletList: [""] }]],
+    ["+", "\u00A0", [{ bulletList: [""] }]],
+    ["1.", " ", [{ orderedList: [""] }]],
+    ["3)", " ", [{ orderedList: [""] }]],
+  ] as const) {
+    let cur = autoState([p(init)], init, init.length);
+    cur = cur.apply(cur.tr.insertText(typed));
+    assert.deepEqual(shape(cur.doc), expected);
+    if (init === "3)") assert.equal(cur.doc.firstChild?.attrs.start, 3);
+  }
+});
+
+test("autoTurnList: joins adjacent lists, converts task items, and never double-wraps bullets", () => {
+  // Joins preceding bulletList
+  let s = autoState([ul(li("first")), p("*")], "*", 1);
+  s = s.apply(s.tr.insertText(" "));
+  assert.deepEqual(shape(s.doc), [{ bulletList: ["first", ""] }]);
+
+  // Continues preceding orderedList when number matches, stays separate when it doesn't
+  let olJoin = autoState([ol(li("one"), li("two")), p("3.")], "3.", 2);
+  olJoin = olJoin.apply(olJoin.tr.insertText(" "));
+  assert.deepEqual(shape(olJoin.doc), [{ orderedList: ["one", "two", ""] }]);
+
+  let olSep = autoState([ol(li("one"), li("two")), p("1.")], "1.", 2);
+  olSep = olSep.apply(olSep.tr.insertText(" "));
+  assert.deepEqual(shape(olSep.doc), [{ orderedList: ["one", "two"] }, { orderedList: [""] }]);
+
+  // Inside a taskItem: "* " converts the taskItem to a bullet in place
+  let fromTodo = autoState([tl(ti("*"))], "*", 1);
+  fromTodo = fromTodo.apply(fromTodo.tr.insertText(" "));
+  assert.deepEqual(shape(fromTodo.doc), [{ bulletList: [""] }]);
+
+  // Inside an existing bulletList item: "* " stays literal text and never nests
+  let inBullet = autoState([ul(li("*"))], "*", 1);
+  inBullet = inBullet.apply(inBullet.tr.insertText(" "));
+  assert.deepEqual(shape(inBullet.doc), [{ bulletList: ["* "] }]);
+});
+
+test("autoTurnList: ignores paste, undo, external edits, deletions, inline code, and typing after an existing prefix", () => {
+  // Paste
+  let pasted = autoState([p("")], "", 0);
+  pasted = pasted.apply(pasted.tr.insertText("* Idea 1").setMeta("uiEvent", "paste"));
+  assert.deepEqual(shape(pasted.doc), ["* Idea 1"]);
+
+  // Undo (history$)
+  let undone = autoState([p("*")], "*", 1);
+  undone = undone.apply(undone.tr.insertText(" ").setMeta("history$", { redo: false }));
+  assert.deepEqual(shape(undone.doc), ["* "]);
+
+  // Typing after an already-existing "* " (e.g. after Ctrl+Z undo) must NOT re-trigger
+  let afterUndo = undone.apply(undone.tr.insertText("Idea 1"));
+  assert.deepEqual(shape(afterUndo.doc), ["* Idea 1"]);
+
+  // External sync/file edit
+  let ext = autoState([p("")], "", 0);
+  ext = ext.apply(ext.tr.insertText("* Idea 1").setMeta("etude-external", true));
+  assert.deepEqual(shape(ext.doc), ["* Idea 1"]);
+
+  // Backspacing inside "* x" back to "* " must NOT trigger
+  let del = autoState([p("* x")], "* x", 3);
+  del = del.apply(del.tr.delete(3, 4));
+  assert.deepEqual(shape(del.doc), ["* "]);
+
+  // Inline code mark must NOT trigger
+  const codeMark = schema.marks.code.create();
+  let inCode = autoState([p("*")], "*", 1);
+  inCode = inCode.apply(inCode.tr.addMark(1, 2, codeMark).insertText(" ", 2).addMark(2, 3, codeMark));
+  assert.deepEqual(shape(inCode.doc), ["* "]);
+
+  // *italic* / **bold** (no space after *) must NOT trigger
+  let italic = autoState([p("*")], "*", 1);
+  italic = italic.apply(italic.tr.insertText("italic*"));
+  assert.deepEqual(shape(italic.doc), ["*italic*"]);
+
+  // wrapInList directly for bulletList
+  const tr = stateAt([p("item")], "item").tr;
+  assert.equal(wrapInList(tr, "bulletList"), true);
+  assert.deepEqual(shape(tr.doc), [{ bulletList: ["item"] }]);
 });

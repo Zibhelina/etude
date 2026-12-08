@@ -5,7 +5,8 @@
 // cursor, undo and other people's cursors in a shared page all follow it exactly.
 // Pure ProseMirror, so the tests run it without a browser.
 import { ReplaceAroundStep, canJoin, findWrapping } from "@tiptap/pm/transform";
-import { Selection, TextSelection, type Transaction } from "@tiptap/pm/state";
+import { Selection, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
+import { closeHistory } from "@tiptap/pm/history";
 import { Fragment, Slice, type Node as PMNode, type NodeType } from "@tiptap/pm/model";
 
 export type ListKind = "bulletList" | "orderedList" | "taskList";
@@ -95,24 +96,130 @@ export function turnItem(tr: Transaction, kind: TurnKind, opts: { checked?: bool
   return "done";
 }
 
-/** A plain paragraph (top-level or nested under a list item, never an item's own first line) turned into a to-do. */
-export function wrapInTodo(tr: Transaction, checked: boolean, partial = false): boolean {
+/** A plain paragraph (top-level or nested under a list item, never an item's own first line) turned into a list item. */
+export function wrapInList(
+  tr: Transaction,
+  kind: ListKind,
+  opts: { checked?: boolean; partial?: boolean; start?: number } = {},
+): boolean {
   const { $from, $to } = tr.selection;
   if ($from.parent.type.name !== "paragraph" || !$from.sameParent($to)) return false;
   if (ownItem(tr)) return false;
   const range = $from.blockRange($to);
-  const item = tr.doc.type.schema.nodes.taskItem;
-  const attrs = item ? attrsFor(item, {}, { checked, partial: !checked && partial }) : undefined;
-  const wrap = range && item && findWrapping(range, item, attrs);
-  if (!range || !wrap) return false;
+  const schema = tr.doc.type.schema;
+  const listType = schema.nodes[kind];
+  const itemType = schema.nodes[ITEM_OF[kind]];
+  if (!range || !listType || !itemType) return false;
+  const wrap =
+    kind === "taskList"
+      ? findWrapping(range, itemType, attrsFor(itemType, {}, { checked: !!opts.checked, partial: !opts.checked && !!opts.partial }))
+      : findWrapping(range, listType, kind === "orderedList" && opts.start ? { start: opts.start } : undefined);
+  if (!wrap) return false;
   const start = range.start;
   const end = range.end;
   tr.wrap(range, wrap);
-  if (wrap[0]?.type.name === "taskList") {
-    joinLists(tr, end + wrap.length * 2);
-    joinLists(tr, start);
+  if (wrap[0]?.type.name === kind) {
+    if (kind === "orderedList") {
+      // Join a preceding ordered list only when the typed number continues it (matching TipTap's OrderedList rule).
+      const before = tr.doc.resolve(start).nodeBefore;
+      const expected = before && before.type === listType ? before.childCount + (Number(before.attrs.start) || 1) : -1;
+      if (expected === (opts.start ?? 1) && canJoin(tr.doc, start)) tr.join(start);
+    } else {
+      joinLists(tr, end + wrap.length * 2);
+      joinLists(tr, start);
+    }
   }
   return true;
+}
+
+/** A plain paragraph (top-level or nested under a list item, never an item's own first line) turned into a to-do. */
+export function wrapInTodo(tr: Transaction, checked: boolean, partial = false): boolean {
+  return wrapInList(tr, "taskList", { checked, partial });
+}
+
+export const TODO_PREFIX = /^\s*(?:[-+*]\s*)?\[([ xX/]?)\](\s?)$/;
+export const BULLET_PREFIX = /^\s*([-+*])\s/;
+export const ORDERED_PREFIX = /^\s*(\d+)[.)]\s/;
+
+const skipAuto = (tr: Transaction) =>
+  tr.getMeta("etude-external") ||
+  tr.getMeta("history$") != null ||
+  tr.getMeta("uiEvent") === "paste" ||
+  tr.getMeta("uiEvent") === "drop" ||
+  tr.getMeta("addToHistory") === false;
+
+function hasInsertion(trs: readonly Transaction[]): boolean {
+  for (const tr of trs) {
+    for (const step of tr.steps) {
+      const slice = (step as { slice?: { size: number } }).slice;
+      if (slice && slice.size > 0) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Fallback for Markdown list shortcuts ("- ", "* ", "+ ", "1. ", "1) ", "[]", "[ ]", "[x]", "[/]") when typed text
+ * lands through the DOM or IME composition (e.g. fcitx5 on Wayland) or batches with the next character after Return,
+ * bypassing TipTap's handleTextInput InputRules.
+ */
+export function autoTurnList(
+  trs: readonly Transaction[],
+  oldState: EditorState,
+  state: EditorState,
+): { tr: Transaction; swallowSpace: boolean } | null {
+  if (!trs.some((t) => t.docChanged) || trs.some(skipAuto) || !hasInsertion(trs)) return null;
+  const $c = (state.selection as TextSelection).$cursor;
+  if (!$c || $c.parent.type.name !== "paragraph" || $c.parentOffset === 0) return null;
+  const before = $c.parent.textBetween(0, $c.parentOffset, "\0", "\0");
+
+  // Map this paragraph back to oldState so edits elsewhere, undos, or typing after an existing prefix never re-trigger.
+  let back = $c.before();
+  for (let i = trs.length - 1; i >= 0; i--) back = trs[i].mapping.invert().map(back);
+  const was = oldState.doc.nodeAt(back);
+  const wasText = was?.type.name === "paragraph" ? was.textContent : null;
+  if (wasText !== null && wasText === $c.parent.textContent) return null;
+
+  const codeMark = state.schema.marks.code;
+
+  const todoMatch = TODO_PREFIX.exec(before);
+  if (todoMatch) {
+    if (wasText !== null && TODO_PREFIX.test(wasText)) return null;
+    if (codeMark && $c.parent.rangeHasMark(0, todoMatch[0].length, codeMark)) return null;
+    const mark = todoMatch[1] ?? "";
+    const checked = /x/i.test(mark);
+    const partial = mark === "/";
+    const tr = state.tr;
+    tr.delete($c.start(), $c.pos);
+    const turned = turnItem(tr, "taskList", { checked, partial });
+    if (turned !== "done" && (turned !== null || !wrapInList(tr, "taskList", { checked, partial }))) return null;
+    return { tr: tr.scrollIntoView(), swallowSpace: !todoMatch[2] };
+  }
+
+  const bulletMatch = BULLET_PREFIX.exec(before);
+  if (bulletMatch) {
+    if (wasText !== null && BULLET_PREFIX.test(wasText)) return null;
+    if (codeMark && $c.parent.rangeHasMark(0, bulletMatch[0].length, codeMark)) return null;
+    const tr = state.tr;
+    tr.delete($c.start(), $c.start() + bulletMatch[0].length);
+    const turned = turnItem(tr, "bulletList");
+    if (turned !== "done" && (turned !== null || !wrapInList(tr, "bulletList"))) return null;
+    return { tr: closeHistory(tr).scrollIntoView(), swallowSpace: false };
+  }
+
+  const orderedMatch = ORDERED_PREFIX.exec(before);
+  if (orderedMatch) {
+    if (wasText !== null && ORDERED_PREFIX.test(wasText)) return null;
+    if (codeMark && $c.parent.rangeHasMark(0, orderedMatch[0].length, codeMark)) return null;
+    const start = Number(orderedMatch[1]);
+    const tr = state.tr;
+    tr.delete($c.start(), $c.start() + orderedMatch[0].length);
+    const turned = turnItem(tr, "orderedList", { start });
+    if (turned !== "done" && (turned !== null || !wrapInList(tr, "orderedList", { start }))) return null;
+    return { tr: closeHistory(tr).scrollIntoView(), swallowSpace: false };
+  }
+
+  return null;
 }
 
 /**

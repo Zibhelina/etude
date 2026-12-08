@@ -362,7 +362,7 @@ describe("plugin package checks, permission gating, HTTP style route, and bundle
     }
   });
 
-  it("ships bundled Interface Studio valid, hash-stable, opt-in (not auto-enabled), and localized", async () => {
+  it("ships bundled Interface Studio valid, hash-stable, pre-installed by default (respecting uninstall), and localized", async () => {
     const list = bundledPlugins();
     const studio = bundledPlugin("interface-studio");
     assert.ok(studio, "interface-studio bundled plugin must exist");
@@ -387,12 +387,24 @@ describe("plugin package checks, permission gating, HTTP style route, and bundle
 
     const tmp = makeTemp();
     try {
-      const e = await Etude.open(join(tmp.dir, "etude.db"), { home: tmp.dir });
+      const dbPath = join(tmp.dir, "etude.db");
+      const e = await Etude.open(dbPath, { home: tmp.dir });
       const store = pluginsFor(e);
-      // Never auto-installed on a new collection
-      assert.equal(store.get("interface-studio"), null);
+      // Pre-installed and enabled by default on a fresh collection (with no active overrides yet)
+      const initial = store.get("interface-studio");
+      assert.ok(initial, "interface-studio should be pre-installed by default");
+      assert.equal(initial!.enabled, true);
+      assert.equal(initial!.source, "bundled");
+      assert.deepEqual(initial!.pendingPermissions, []);
 
-      const app = createApp(e);
+      // Uninstalling is respected across collection re-opens
+      assert.deepEqual(store.uninstall("interface-studio"), { removed: "interface-studio" });
+      e.close();
+
+      const e2 = await Etude.open(dbPath, { home: tmp.dir });
+      assert.equal(pluginsFor(e2).get("interface-studio"), null, "uninstalled default plugin must stay uninstalled");
+
+      const app = createApp(e2);
       const inst = await app.fetch(
         new Request("http://localhost/api/plugins/install-bundled", {
           method: "POST",
@@ -409,7 +421,7 @@ describe("plugin package checks, permission gating, HTTP style route, and bundle
       assert.equal(dashView.status, 200);
       assert.ok((await dashView.text()).includes("Focus Dashboard"));
 
-      e.close();
+      e2.close();
     } finally {
       tmp.cleanup();
     }

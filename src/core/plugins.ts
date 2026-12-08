@@ -11,7 +11,8 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, normalize, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { EtudeError, type Etude } from "./engine.ts";
+import { EtudeError } from "./errors.ts";
+import type { Etude } from "./engine.ts";
 import type { Db } from "./db.ts";
 import { canonicalJson } from "./util.ts";
 import { checkPluginCss, sanitizePluginCss } from "./plugin-css.ts";
@@ -464,11 +465,29 @@ export function matchesMarketPluginHash(actual: string, expected: string): boole
   return actual === expected || (expected === LEGACY_MARKET_POMODORO_OLD_HASH && actual === LEGACY_MARKET_POMODORO_NEW_HASH);
 }
 
+export const DEFAULT_BUNDLED_PLUGINS = ["interface-studio"] as const;
+
 export class PluginStore {
   readonly db: Db;
   constructor(db: Db) {
     this.db = db;
     ensurePluginSchema(db);
+    this.seedDefaults();
+  }
+
+  /** Pre-installs default bundled plugins once per collection; respects explicit uninstall/disable afterwards. */
+  private seedDefaults() {
+    for (const id of DEFAULT_BUNDLED_PLUGINS) {
+      const key = `default_plugin:${id}`;
+      const seen = this.db.get("SELECT value FROM meta WHERE key = ?", key);
+      if (seen) continue;
+      const b = bundledPlugin(id);
+      if (!b) continue;
+      if (!this.get(id)) {
+        this.install({ manifest: b.manifest, files: b.files }, { source: "bundled", expectedHash: b.hash, enable: true });
+      }
+      this.db.run("INSERT OR IGNORE INTO meta (key, value) VALUES (?, '1')", key);
+    }
   }
 
   private toView(row: any): InstalledPlugin {

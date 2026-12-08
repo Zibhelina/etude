@@ -3,6 +3,7 @@
 import { chmodSync, existsSync, readFileSync } from "node:fs";
 import { Notes } from "./notes.ts";
 import { CalendarStore } from "./calendar.ts";
+import { pluginsFor } from "./plugins.ts";
 import { Folders } from "./folders.ts";
 import { buildAgenda, type Agenda } from "./agenda.ts";
 import { agendaToIcs } from "./ics.ts";
@@ -588,6 +589,7 @@ export class Etude {
     if (path !== ":memory:") keepPrivate([path, `${path}-wal`, `${path}-shm`], [home, media]);
     e.syncBuiltinTypes(opts.builtinTypesDir ?? BUILTIN_TYPES_DIR);
     e.syncBuiltinSchedulers(opts.builtinSchedulersDir ?? BUILTIN_SCHEDULERS_DIR);
+    pluginsFor(e);
     // Rows saved by an older version (still running elsewhere, or restored) have blank titles and search text.
     e.reindexItems(db.get("SELECT value FROM meta WHERE key = 'item_index'")?.value === ITEM_INDEX_VERSION ? { blank: true } : {});
     return e;

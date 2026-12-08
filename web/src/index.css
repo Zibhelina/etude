@@ -1667,12 +1667,37 @@ body.note-dragging .sb-flyout {
   opacity: 1;
   transform: scale(1) rotate(0deg);
 }
-/* Options under the box (the mini chat): the box keeps the text and Send, the pills get the full width below. */
-.achat-composer-below { display: flex; flex-direction: column; gap: 4px; }
-.achat-composer.is-below { border-radius: 22px; padding: 0; transition: box-shadow 180ms ease; }
-.achat-composer.is-below .achat-atts { padding: 12px 14px 0; }
-.achat-composer.is-below .achat-input { min-height: 32px; padding: 6px 6px 5px; transition: none; }
-.achat-ctl.is-below { padding: 0 2px; transition: none; }
+/* Two-tier composer: clean card (prompt + attach/agent/model/mic/send) with a quiet scrollable status rail below. */
+.achat-composer-below { display: flex; width: 100%; flex-direction: column; gap: 6px; }
+.achat-composer.is-below,
+.achat-composer.is-card { border-radius: 22px; padding: 0; transition: box-shadow 180ms ease; }
+.achat-composer.is-card { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 11%, transparent), var(--mchat-shadow); }
+.achat-composer.is-below:focus-within,
+.achat-composer.is-card:focus-within { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 24%, transparent), var(--mchat-shadow); }
+.achat-composer.is-below .achat-atts,
+.achat-composer.is-card .achat-atts { padding: 12px 14px 0; }
+.achat-composer.is-below .achat-input { min-height: 32px; padding: 5.5px 6px; transition: none; }
+.achat-composer.is-card .achat-card-input { min-height: 40px; padding: 12px 15px 4px; transition: none; }
+.achat-card-bar { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 2px 8px 8px; }
+.achat-card-primary { display: flex; min-width: 0; flex: 1 1 auto; align-items: center; gap: 2px; }
+.achat-card-primary .achat-pill { min-width: 0; padding: 0 7px 0 9px; gap: 4px; }
+.achat-card-primary .achat-pill[data-agent-switcher][data-bare] { padding-left: 9px; }
+.achat-card-actions { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 3px; }
+.achat-ctl.is-below { display: flex; min-width: 0; align-items: center; gap: 6px; padding: 0 4px; transition: opacity 160ms ease; }
+.achat-ctl-scroll { display: flex; flex: 1 1 auto; min-width: 0; align-items: center; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+.achat-ctl-scroll::-webkit-scrollbar { display: none; }
+.achat-ctl-scroll.fade-r { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); }
+.achat-ctl-scroll.fade-l { -webkit-mask-image: linear-gradient(to right, transparent, #000 32px); mask-image: linear-gradient(to right, transparent, #000 32px); }
+.achat-ctl-scroll.fade-l.fade-r { -webkit-mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent); }
+.achat-ctl-scroll .achat-pill { flex: 0 0 auto; height: 28px; padding: 0 7px 0 9px; gap: 4px; font-size: 12px; font-weight: 500; color: color-mix(in oklab, var(--muted-foreground) 86%, transparent); }
+.achat-ctl-scroll .achat-pill:hover,
+.achat-ctl-scroll .achat-pill[data-state="open"] { background: color-mix(in oklab, var(--foreground) 7%, transparent); color: var(--foreground); }
+.achat-ctl-scroll .achat-pill svg.lucide-chevron-down,
+.achat-ctl-scroll .achat-pill .achat-pill-chev { width: 11.5px; height: 11.5px; opacity: 0.52; }
+.achat-ctl-sep { flex: 0 0 auto; width: 1px; height: 14px; background: color-mix(in oklab, var(--foreground) 12%, transparent); }
+.achat-ctl-meta { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 2px; }
+.achat-ctl-meta .achat-ring { width: 28px; height: 28px; }
+.achat-ctl-meta .achat-ring.is-local-eta { width: auto; padding: 0 8px 0 5px; }
 .achat-pill { display: flex; min-width: 0; height: 32px; flex: 0 1 auto; align-items: center; gap: 6px; padding: 0 10px 0 12px; border: 0; border-radius: 999px; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; font-size: 13px; font-weight: 540; color: var(--muted-foreground); white-space: nowrap; transition: background-color 160ms ease, color 160ms ease, transform 340ms var(--et-liquid-snappy); }
 .achat-pill:hover, .achat-pill[data-state="open"] { background: color-mix(in oklab, var(--foreground) 8%, transparent); color: var(--foreground); }
 .achat-pill:active:not(:disabled) { transform: scale(0.96); transition-duration: 100ms; transition-timing-function: var(--et-liquid-quick); }
@@ -1731,11 +1756,14 @@ body.note-dragging .sb-flyout {
 }
 @media (pointer: coarse) {
   .achat-pill, .achat-ring, .achat-passive-who { height: 36px; }
+  .achat-ctl-scroll .achat-pill { height: 34px; }
+  .achat-ctl-meta .achat-ring { width: 34px; height: 34px; }
+  .achat-ctl-meta .achat-ring.is-local-eta { width: auto; }
   .achat-row { min-height: 36px; }
   .achat-composer.is-collapsed { padding: 8px 10px; }
-  .achat-ctl { padding-left: 40px; }
-  .achat-ctl.has-primary { padding-right: 46px; }
-  .achat-ctl.has-right-actions { padding-right: 164px; }
+  .achat-ctl:not(.is-below) { padding-left: 40px; }
+  .achat-ctl:not(.is-below).has-primary { padding-right: 46px; }
+  .achat-ctl:not(.is-below).has-right-actions { padding-right: 164px; }
   .achat-input.is-collapsed { padding-left: 42px; padding-right: 92px; }
   .achat-input.is-collapsed-effort { padding-right: 170px; }
 }
@@ -3173,7 +3201,7 @@ body.note-dragging .note-row:hover:not(.is-drop-into) { background: transparent;
 /* Beside the pages the side panel has a hairline on its edge, like the one between two panes. */
 .achat[data-agent-panel]:not(.fixed) { box-shadow: inset 1px 0 0 var(--border); }
 .achat-docked { display: flex; min-height: 0; flex: 1; flex-direction: column; }
-.achat-docked [data-agent-scroll] > *, .achat-docked [data-agent-composer] { width: 100%; max-width: 46rem; margin-left: auto; margin-right: auto; }
+.achat-docked [data-agent-scroll] > *, .achat-docked .achat-composer-below, .achat-docked [data-agent-composer] { width: 100%; max-width: 46rem; margin-left: auto; margin-right: auto; }
 .achat-docked [data-agent-composer-wrap] { max-width: none; }
 .note-chat-slot { display: flex; align-items: center; }
 /* A web tab (desktop app): a bar with back, forward, reload and the address, then the page. The page is a <webview>

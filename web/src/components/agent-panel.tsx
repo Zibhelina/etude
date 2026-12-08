@@ -1814,13 +1814,13 @@ const ChatTab = memo(function ChatTab({ tab, active, ask, phone, docked = false,
           "mx-auto w-full shrink-0 px-4 phone:px-3.5",
           quietEmpty
             ? "max-w-[608px] py-0"
-            : "max-w-[640px] pt-1 pb-[max(1rem,env(safe-area-inset-bottom))] phone:pb-[max(0.75rem,env(safe-area-inset-bottom))]",
+            : "max-w-[640px] pt-1 pb-[max(0.65rem,env(safe-area-inset-bottom))] phone:pb-[max(0.5rem,env(safe-area-inset-bottom))]",
         )}
       >
         <Composer chat={chat} phone={phone} active={active} onDelete={conv ? () => remove(conv.id) : undefined} />
       </div>
       {quietEmpty && (
-        <div className="min-h-0 flex-[1.15_1_auto] shrink-0">
+        <div className="mt-2.5 min-h-0 flex-[1.15_1_auto] shrink-0">
           <EmptyStateLinks onPick={suggest} onFile={() => fileInput.current?.click()} today={emptyToday} />
         </div>
       )}
@@ -1833,8 +1833,78 @@ const ChatTab = memo(function ChatTab({ tab, active, ask, phone, docked = false,
 
 const EMPTY_VOICE_BARS = new Array<number>(96).fill(0);
 
-/** The message box: morphs smoothly between a passive stadium pill and an active 2-row box with who, model, effort, permissions, context ring and send. The side panel, a docked chat and Minimi's mini chat share it. */
-export function Composer({ chat, phone, compact = false, below = false, active = true, onDelete }: { chat: ReturnType<typeof useAgentChat>; phone: boolean; /** Narrow (the mini chat): the pills shrink to their icons when there are several. */ compact?: boolean; /** The options sit in a row under the box (the mini chat), with only the text and Send inside it. */ below?: boolean; /** Whether this chat tab is currently in front. */ active?: boolean; onDelete?(): void }) {
+/** Horizontally scrollable session status rail below the composer, with edge fade when overflowing. */
+function ComposerControlsBar({
+  left,
+  right,
+  hasLeft,
+  onBlankClick,
+  dimmed,
+}: {
+  left: React.ReactNode;
+  right: React.ReactNode;
+  hasLeft: boolean;
+  onBlankClick: (e: React.MouseEvent) => void;
+  dimmed?: boolean;
+}) {
+  const stripRef = useRef<HTMLDivElement>(null);
+  const [over, setOver] = useState<{ l: boolean; r: boolean }>({ l: false, r: false });
+
+  useEffect(() => {
+    const el = stripRef.current;
+    if (!el) return;
+    const measure = () => {
+      const realOverflow = el.scrollWidth - el.clientWidth > 4;
+      const l = realOverflow && el.scrollLeft > 3;
+      const r = realOverflow && el.scrollLeft + el.clientWidth < el.scrollWidth - 3;
+      setOver((prev) => (prev.l === l && prev.r === r ? prev : { l, r }));
+    };
+    const onWheel = (e: WheelEvent) => {
+      if (el.scrollWidth <= el.clientWidth + 4) return;
+      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        el.scrollLeft += e.deltaY;
+        e.preventDefault();
+      }
+    };
+    measure();
+    el.addEventListener("scroll", measure, { passive: true });
+    el.addEventListener("wheel", onWheel, { passive: false });
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    for (const c of el.children) ro.observe(c);
+    const mo = new MutationObserver(() => {
+      ro.disconnect();
+      ro.observe(el);
+      for (const c of el.children) ro.observe(c);
+      measure();
+    });
+    mo.observe(el, { childList: true, subtree: true, characterData: true });
+    return () => {
+      el.removeEventListener("scroll", measure);
+      el.removeEventListener("wheel", onWheel);
+      ro.disconnect();
+      mo.disconnect();
+    };
+  }, []);
+
+  return (
+    <div className={cn("achat-ctl is-below", dimmed && "pointer-events-none opacity-45")} onClick={onBlankClick}>
+      <div
+        ref={stripRef}
+        data-agent-ctl-scroll
+        className={cn("achat-ctl-scroll", over.l && "fade-l", over.r && "fade-r")}
+        onClick={onBlankClick}
+      >
+        {left}
+      </div>
+      {hasLeft && <span aria-hidden className="achat-ctl-sep" />}
+      <div className="achat-ctl-meta">{right}</div>
+    </div>
+  );
+}
+
+/** The message box: clean input pill with attachments, mic and send inside, and a scrollable faded control strip below. */
+export function Composer({ chat, phone: _phone, compact = false, below = false, active: _active = true, onDelete }: { chat: ReturnType<typeof useAgentChat>; phone: boolean; /** Narrow (the mini chat): the pills shrink to their icons when there are several. */ compact?: boolean; /** Compact mini-chat variant (no mic button, send hides when empty). */ below?: boolean; /** Whether this chat tab is currently in front. */ active?: boolean; onDelete?(): void }) {
   const { t } = useI18n();
   const { conv, models, model, profile, pickProfile, showModel, text, setText, atts, setAtts, busy, input, fileInput, pickModel, cwd, pickCwd, recentFolders, addFiles, send, stop, steer, canSteer, suggest, rename, notConfigured, messages, canSend, controls, commands, askCommands, pickControl, usage, reloadModels, reloadControls, live } = chat;
   useEffect(() => {
@@ -1845,9 +1915,6 @@ export function Composer({ chat, phone, compact = false, below = false, active =
   const planBar = planItem?.type === "plan" && planItem.entries.length > 0 ? <PlanBar entries={planItem.entries} /> : null;
   const sendText = useReadableOn("--highlight");
   const fun = useFunMode();
-  const composerRef = useRef<HTMLDivElement>(null);
-  const [focused, setFocused] = useState(false);
-  const [pinned, setPinned] = useState(false);
   const [sttModel, setSttModel] = useState<string | null>(() => getSavedSttModel());
   const [voiceState, setVoiceState] = useState<"idle" | "recording" | "transcribing">("idle");
   const [voiceAction, setVoiceAction] = useState<"stop" | "send">("stop");
@@ -1856,48 +1923,8 @@ export function Composer({ chat, phone, compact = false, below = false, active =
   const [voiceStartOnPick, setVoiceStartOnPick] = useState(false);
   const activeRecRef = useRef<ActiveRecording | null>(null);
   const lastBarTickRef = useRef(0);
-  const [dragY, setDragY] = useState(0);
-  const pinnedRef = useRef(false);
-  pinnedRef.current = pinned;
   const textRef = useRef(text);
   textRef.current = text;
-  const attsLenRef = useRef(atts.length);
-  attsLenRef.current = atts.length;
-  const dragRef = useRef<{ x: number; y: number; active: boolean; dir: "up" | "down" | null; fired: boolean } | null>(null);
-
-  const hasOpenOverlay = useCallback(
-    () =>
-      !!document.querySelector(
-        '[data-radix-popper-content-wrapper], [data-voice-dialog], [role="dialog"][data-state="open"], [data-slot="popover-content"][data-state="open"], [data-slot="dropdown-menu-content"][data-state="open"], [data-slot="context-menu-content"][data-state="open"], [data-slot="select-content"][data-state="open"]',
-      ) || !!composerRef.current?.querySelector('[data-state="open"]'),
-    [],
-  );
-
-  const expanded = voiceState === "idle" && (below || focused || pinned || text.length > 0 || atts.length > 0);
-
-  // Switching chat tabs or opening another conversation keeps an empty composer in passive mode by default.
-  useEffect(() => {
-    if (below) return;
-    if (!textRef.current.trim() && attsLenRef.current === 0) {
-      pinnedRef.current = false;
-      setPinned(false);
-      setFocused(false);
-      if (composerRef.current?.contains(document.activeElement) && document.activeElement instanceof HTMLElement) {
-        document.activeElement.blur();
-      }
-    }
-  }, [active, conv?.id, below]);
-
-  const foldComposer = useCallback(() => {
-    pinnedRef.current = false;
-    setPinned(false);
-    setFocused(false);
-    if (composerRef.current?.contains(document.activeElement) && document.activeElement instanceof HTMLElement) {
-      document.activeElement.blur();
-    } else {
-      input.current?.blur();
-    }
-  }, [input]);
 
   const handleSelectSttModel = useCallback((id: string) => {
     saveSttModel(id);
@@ -1948,7 +1975,6 @@ export function Composer({ chat, phone, compact = false, below = false, active =
         setVoiceBars((prev) => [...prev.slice(1), lvl]);
       });
       activeRecRef.current = rec;
-      setFocused(false);
       input.current?.blur();
       setVoiceState("recording");
     } catch (e) {
@@ -1977,11 +2003,9 @@ export function Composer({ chat, phone, compact = false, below = false, active =
       if (transcript) {
         const combined = textRef.current.trim() ? `${textRef.current.trimEnd()} ${transcript}` : transcript;
         if (autoSend && !busy) {
-          if (!below) foldComposer();
           suggest(combined);
         } else {
           setText(combined);
-          setFocused(true);
           requestAnimationFrame(() => input.current?.focus());
         }
       } else {
@@ -2008,7 +2032,7 @@ export function Composer({ chat, phone, compact = false, below = false, active =
         });
       }
     }
-  }, [sttModel, setText, input, busy, below, foldComposer, suggest]);
+  }, [sttModel, setText, input, busy, suggest]);
 
   const toggleDictation = useCallback(() => {
     if (voiceState === "recording") {
@@ -2027,114 +2051,11 @@ export function Composer({ chat, phone, compact = false, below = false, active =
   const handlePrimarySubmit = useCallback(() => {
     if (voiceState === "recording") cancelDictation();
     if (canSteer) {
-      if (!below) foldComposer();
       void steer();
     } else if (canSend) {
-      if (!below) foldComposer();
       void send();
     }
-  }, [below, canSteer, canSend, voiceState, cancelDictation, foldComposer, steer, send]);
-
-  // Collapse back to passive pill when clicking outside the composer while no Radix popover/dialog is open.
-  useEffect(() => {
-    if (below || !expanded) return;
-    const onPointerDown = (e: PointerEvent) => {
-      const target = e.target as Node | null;
-      if (!target) return;
-      if (composerRef.current?.contains(target)) return;
-      if (
-        target instanceof Element &&
-        target.closest(
-          '[data-radix-popper-content-wrapper], [role="dialog"], [data-slot="popover-content"], [data-slot="dropdown-menu-content"], [data-slot="context-menu-content"], [data-slot="select-content"]',
-        )
-      ) {
-        return;
-      }
-      if (hasOpenOverlay()) return;
-      pinnedRef.current = false;
-      setPinned(false);
-      setFocused(false);
-      if (composerRef.current?.contains(document.activeElement) && document.activeElement instanceof HTMLElement) {
-        document.activeElement.blur();
-      }
-    };
-    document.addEventListener("pointerdown", onPointerDown, true);
-    return () => document.removeEventListener("pointerdown", onPointerDown, true);
-  }, [below, expanded, hasOpenOverlay]);
-
-  const handleBlurCapture = () => {
-    requestAnimationFrame(() => {
-      const el = composerRef.current;
-      if (!el) return;
-      const active = document.activeElement;
-      if (active && el.contains(active)) return;
-      if (hasOpenOverlay()) return;
-      const movedOutside = !!active && active !== document.body && active !== document.documentElement;
-      if (pinnedRef.current && !movedOutside) return;
-      if (!textRef.current.trim() && attsLenRef.current === 0) {
-        pinnedRef.current = false;
-        setPinned(false);
-        setFocused(false);
-      }
-    });
-  };
-
-  // Subtle vertical pull-to-expand / pull-to-fold without interfering with textarea selection or button clicks.
-  const onComposerPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.pointerType === "mouse" && e.button !== 0) return;
-    const target = e.target as HTMLElement | null;
-    if (!target) return;
-    if (e.pointerType === "mouse") {
-      if (target.closest("button, a, [role=button]")) return;
-      if (target instanceof HTMLTextAreaElement && (expanded || text.length > 0)) return;
-    }
-    dragRef.current = { x: e.clientX, y: e.clientY, active: false, dir: null, fired: false };
-  };
-
-  const onComposerPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    const d = dragRef.current;
-    if (!d || d.fired) return;
-    const dx = e.clientX - d.x;
-    const dy = e.clientY - d.y;
-    if (!d.active) {
-      if (Math.abs(dy) < 12 || Math.abs(dy) <= Math.abs(dx) * 1.35) return;
-      if (dy < 0 && !expanded) {
-        d.active = true;
-        d.dir = "up";
-        try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
-      } else if (dy > 0 && expanded && !text.trim() && atts.length === 0) {
-        if (input.current && input.current.scrollTop > 2) return;
-        d.active = true;
-        d.dir = "down";
-        try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
-      } else {
-        return;
-      }
-    }
-    if (d.dir === "up") {
-      setDragY(Math.max(-10, dy * 0.25));
-      if (dy <= -22) {
-        d.fired = true;
-        setDragY(0);
-        pinnedRef.current = true;
-        setPinned(true);
-        setFocused(true);
-        input.current?.focus();
-      }
-    } else if (d.dir === "down") {
-      setDragY(Math.min(12, dy * 0.25));
-      if (dy >= 22) {
-        d.fired = true;
-        setDragY(0);
-        foldComposer();
-      }
-    }
-  };
-
-  const onComposerPointerEnd = () => {
-    dragRef.current = null;
-    setDragY(0);
-  };
+  }, [canSteer, canSend, voiceState, cancelDictation, steer, send]);
 
   // What the ring's card says about this chat.
   const external = profile.brain.kind === "external";
@@ -2166,7 +2087,6 @@ export function Composer({ chat, phone, compact = false, below = false, active =
     () => (external ? controls.filter((c) => c.category !== "harness" && c.category !== "model" && c.category !== "thought_level" && c.category !== "mode") : EMPTY_CONTROLS),
     [controls, external],
   );
-  const effortItem = useMemo(() => pillControls.find((c) => c.category === "thought_level") ?? null, [pillControls]);
   const filePicker = <input ref={fileInput} type="file" multiple hidden accept={NATIVE_ATTACH} onChange={(e) => (addFiles([...(e.target.files ?? [])]), (e.target.value = ""))} />;
   const actionMode: "steer" | "stop" | "send" = canSteer ? "steer" : busy ? "stop" : "send";
   const showPrimary = canSteer || busy || canSend;
@@ -2191,10 +2111,7 @@ export function Composer({ chat, phone, compact = false, below = false, active =
                     e.stopPropagation();
                     fileInput.current?.click();
                   }}
-                  className={cn(
-                    "achat-ring grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground outline-ring hover:text-foreground focus-visible:outline-2 disabled:opacity-40 pointer-coarse:size-9",
-                    !below && "achat-float-left",
-                  )}
+                  className="achat-ring grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground outline-ring hover:text-foreground focus-visible:outline-2 disabled:opacity-40 pointer-coarse:size-9"
                 >
                   <Plus className="size-[18px]" strokeWidth={2.2} />
                 </button>
@@ -2202,14 +2119,29 @@ export function Composer({ chat, phone, compact = false, below = false, active =
               <TooltipContent>{t("agent.composer.attachTip")}</TooltipContent>
             </Tooltip>
   );
-  const leftOptions = (
+  const primaryModelItem = useMemo(() => pillControls.find((c) => c.category === "model") ?? null, [pillControls]);
+  const sessionControls = useMemo(() => pillControls.filter((c) => c.category !== "model"), [pillControls]);
+  const hasFolderControl = external && profile.available;
+  const hasSessionLeft = sessionControls.length > 0 || hasFolderControl;
+
+  const miniLeftOptions = (
     <>
-            <AgentSwitcher current={profile} onPick={pickProfile} disabled={busy} avatar={false} compact={(phone || compact) && pillControls.length > 1} className={PILL} />
+            <AgentSwitcher current={profile} onPick={pickProfile} disabled={busy} avatar={false} compact={compact && pillControls.length > 1} className={PILL} />
             {showModel && <ModelPicker models={models} value={model} onPick={pickModel} className={PILL} onReload={reloadModels} />}
             {pillControls.map((item) => (
               <ControlPicker key={item.id} control={item.control} onPick={pillPickers.get(item.id)!} disabled={busy && item.category !== "thought_level"} onReload={item.category === "model" ? reloadControls : undefined} />
             ))}
-            {external && profile.available && (
+            {hasFolderControl && (
+              <FolderPicker value={cwd} defaultCwd={profile.setup?.cwd ?? null} recent={recentFolders} onPick={pickCwd} disabled={busy} />
+            )}
+    </>
+  );
+  const sessionLeftOptions = (
+    <>
+            {sessionControls.map((item) => (
+              <ControlPicker key={item.id} control={item.control} onPick={pillPickers.get(item.id)!} disabled={busy && item.category !== "thought_level"} />
+            ))}
+            {hasFolderControl && (
               <FolderPicker value={cwd} defaultCwd={profile.setup?.cwd ?? null} recent={recentFolders} onPick={pickCwd} disabled={busy} />
             )}
     </>
@@ -2221,13 +2153,6 @@ export function Composer({ chat, phone, compact = false, below = false, active =
             <ContextRing usage={usage} facts={facts} extra={extraControls} onPick={pickControl} onRename={conv ? rename : undefined} onDelete={onDelete} onSettings={openAiSettings} busy={busy} localProgress={localProgress} />
     </>
   );
-  const options = (
-    <>
-            {leftOptions}
-            <div className="min-w-0 flex-1" />
-            {rightMetaOptions}
-    </>
-  );
   const micButton = (
             <Tooltip>
               <TooltipTrigger asChild>
@@ -2235,7 +2160,6 @@ export function Composer({ chat, phone, compact = false, below = false, active =
                   type="button"
                   aria-label="Voice dictation"
                   disabled={!!notConfigured}
-                  data-passive-control
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={(e) => {
                     e.stopPropagation();
@@ -2255,8 +2179,7 @@ export function Composer({ chat, phone, compact = false, below = false, active =
               <TooltipContent>{sttModel ? "Dictate (right-click to change voice model)" : "Set up voice dictation"}</TooltipContent>
             </Tooltip>
   );
-  // One persistent circular primary action button across Send / Stop / Steer and across passive <-> active states,
-  // so it never unmounts or snaps when the composer blooms or when streaming starts/steers.
+  // One persistent circular primary action button across Send / Stop / Steer.
   const sendButton = (
             <Tooltip disabled={!canSteer}>
               <TooltipTrigger asChild>
@@ -2297,7 +2220,40 @@ export function Composer({ chat, phone, compact = false, below = false, active =
             </Tooltip>
   );
   const focusOnBlank = (e: React.MouseEvent) => e.target === e.currentTarget && input.current?.focus();
-  if (below)
+  const labelName = askName(profile, fun);
+
+  const textareaEl = (
+    <textarea
+      ref={input}
+      value={text}
+      rows={1}
+      disabled={!!notConfigured}
+      onChange={(e) => setText(e.target.value)}
+      onKeyDown={(e) => {
+        if (slash.onKeyDown(e)) return;
+        if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+          e.preventDefault();
+          handlePrimarySubmit();
+        }
+      }}
+      onPaste={(e) => {
+        const files = [...e.clipboardData.files];
+        if (files.length) {
+          e.preventDefault();
+          addFiles(files);
+        }
+      }}
+      placeholder={busy ? `Steer ${labelName}…` : t("agent.composer.placeholder", { name: labelName })}
+      aria-label={t("agent.composer.messageAria")}
+      className={cn(
+        "achat-input block min-w-0 flex-1 max-h-52 w-full resize-none bg-transparent text-[14.5px] leading-[21px] text-foreground outline-none placeholder:text-muted-foreground/80 [field-sizing:content] phone:text-base",
+        !below && "achat-card-input",
+        voiceState !== "idle" && "pointer-events-none opacity-0",
+      )}
+    />
+  );
+
+  if (below) {
     return (
       <div className="achat-composer-below">
         {planBar}
@@ -2318,247 +2274,151 @@ export function Composer({ chat, phone, compact = false, below = false, active =
             </div>
           )}
           <div className="flex items-end gap-0.5 px-1.5 py-1.5" onClick={focusOnBlank}>
-          {attachButton}
-          <textarea
-            ref={input}
-            value={text}
-            rows={1}
-            disabled={!!notConfigured}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => {
-              if (slash.onKeyDown(e)) return;
-              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                e.preventDefault();
-                send();
-              }
-            }}
-            onPaste={(e) => {
-              const files = [...e.clipboardData.files];
-              if (files.length) {
-                e.preventDefault();
-                addFiles(files);
-              }
-            }}
-            placeholder={busy ? `Steer ${askName(profile, fun)}…` : t("agent.composer.placeholder", { name: askName(profile, fun) })}
-            aria-label={t("agent.composer.messageAria")}
-            className="achat-input block min-w-0 flex-1 max-h-52 w-full resize-none bg-transparent text-[14.5px] leading-[21px] text-foreground outline-none placeholder:text-muted-foreground/80 [field-sizing:content] phone:text-base"
-          />
+            {attachButton}
+            {textareaEl}
             {sendButton}
           </div>
         </div>
-        <div className="achat-ctl is-below" onClick={focusOnBlank}>{options}</div>
+        <ComposerControlsBar left={miniLeftOptions} right={rightMetaOptions} hasLeft onBlankClick={focusOnBlank} />
       </div>
     );
-  const labelName = askName(profile, fun);
+  }
+
   return (
-    <>
-        {planBar}
-        <div
-          ref={composerRef}
-          data-agent-composer
-          data-composer-state={expanded ? "expanded" : "collapsed"}
-          className={cn("mchat-pill achat-composer", expanded ? "is-expanded" : "is-collapsed", dragY !== 0 && "is-dragging")}
-          style={dragY !== 0 ? { transform: `translate3d(0, ${dragY}px, 0)` } : undefined}
-          onFocusCapture={(e) => {
-            if (e.target instanceof Element && e.target.closest('[data-passive-control], [data-radix-popper-content-wrapper], [data-slot="popover-content"]')) return;
-            setFocused(true);
-          }}
-          onBlurCapture={handleBlurCapture}
-          onPointerDown={onComposerPointerDown}
-          onPointerMove={onComposerPointerMove}
-          onPointerUp={onComposerPointerEnd}
-          onPointerCancel={onComposerPointerEnd}
-          onClick={(e) => {
-            if (e.target === e.currentTarget) {
-              setFocused(true);
-              input.current?.focus();
-            }
-          }}
-        >
-          {filePicker}
-          {slash.menu}
-          {atts.length > 0 && (
-            <div data-agent-atts className="achat-atts">
-              {atts.map((a) => (
-                <AttachmentChip key={"key" in a ? a.key : a.id} a={a} conv={conv?.id} onRemove={"id" in a ? () => setAtts((x) => x.filter((y) => !("id" in y) || y.id !== a.id)) : undefined} />
-              ))}
-            </div>
-          )}
-          <div className="achat-row" onClick={focusOnBlank}>
-            <textarea
-              ref={input}
-              value={text}
-              rows={1}
-              disabled={!!notConfigured}
-              onFocus={() => setFocused(true)}
-              onChange={(e) => setText(e.target.value)}
-              onKeyDown={(e) => {
-                if (slash.onKeyDown(e)) return;
-                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                  e.preventDefault();
-                  handlePrimarySubmit();
-                } else if (e.key === "Escape" && !e.nativeEvent.isComposing && !text.trim() && atts.length === 0 && !hasOpenOverlay()) {
-                  e.preventDefault();
-                  foldComposer();
-                }
-              }}
-              onPaste={(e) => {
-                const files = [...e.clipboardData.files];
-                if (files.length) {
-                  e.preventDefault();
-                  addFiles(files);
-                }
-              }}
-              placeholder={busy ? `Steer ${labelName}…` : t("agent.composer.placeholder", { name: labelName })}
-              aria-label={t("agent.composer.messageAria")}
-              className={cn(
-                "achat-input block max-h-52 min-w-0 flex-1 w-full resize-none bg-transparent text-[14.5px] leading-[21px] text-foreground outline-none placeholder:text-muted-foreground/80 [field-sizing:content] phone:text-base",
-                expanded ? "is-expanded" : effortItem ? "is-collapsed is-collapsed-effort" : "is-collapsed",
-                voiceState !== "idle" && "pointer-events-none opacity-0",
+    <div className="achat-composer-below">
+      {planBar}
+      <div
+        data-agent-composer
+        className="mchat-pill achat-composer is-card relative"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) input.current?.focus();
+        }}
+      >
+        {filePicker}
+        {slash.menu}
+        {atts.length > 0 && (
+          <div data-agent-atts className="achat-atts">
+            {atts.map((a) => (
+              <AttachmentChip key={"key" in a ? a.key : a.id} a={a} conv={conv?.id} onRemove={"id" in a ? () => setAtts((x) => x.filter((y) => !("id" in y) || y.id !== a.id)) : undefined} />
+            ))}
+          </div>
+        )}
+        <div className="relative" onClick={focusOnBlank}>
+          {textareaEl}
+          <div className={cn("achat-card-bar", voiceState !== "idle" && "pointer-events-none opacity-0")} onClick={focusOnBlank}>
+            <div className="achat-card-primary" onClick={focusOnBlank}>
+              {attachButton}
+              <AgentSwitcher current={profile} onPick={pickProfile} disabled={busy} avatar={false} className={PILL} />
+              {showModel && <ModelPicker models={models} value={model} onPick={pickModel} className={PILL} onReload={reloadModels} />}
+              {primaryModelItem && (
+                <ControlPicker
+                  control={primaryModelItem.control}
+                  onPick={pillPickers.get(primaryModelItem.id)!}
+                  disabled={busy}
+                  onReload={reloadControls}
+                />
               )}
-            />
-            {voiceState !== "idle" && (
-              <div
-                data-voice-bar
-                data-passive-control
-                className="absolute inset-0 z-10 flex items-center gap-2.5 rounded-full"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <button
-                  type="button"
-                  aria-label="Cancel dictation"
-                  disabled={voiceState === "transcribing"}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    cancelDictation();
-                  }}
-                  className="grid size-8 shrink-0 place-items-center rounded-full bg-foreground/[0.11] text-foreground transition-colors hover:bg-foreground/[0.18] disabled:opacity-40"
-                >
-                  <X className="size-[16px]" strokeWidth={2.1} />
-                </button>
-                <div
-                  className="flex h-6 min-w-0 flex-1 items-center justify-end gap-[3px] overflow-hidden px-1"
-                  style={{
-                    WebkitMaskImage: "linear-gradient(90deg, transparent 0%, #000 7%, #000 93%, transparent 100%)",
-                    maskImage: "linear-gradient(90deg, transparent 0%, #000 7%, #000 93%, transparent 100%)",
-                  }}
-                  aria-hidden="true"
-                >
-                  {voiceBars.map((lvl, idx) => {
-                    const h =
-                      voiceState === "transcribing"
-                        ? 4 + Math.round((Math.sin(idx * 0.6) + 1) * 2.5)
-                        : Math.max(4, Math.min(20, Math.round(4 + lvl * 18)));
-                    return (
-                      <span
-                        key={idx}
-                        className={cn(
-                          "w-[2.5px] shrink-0 rounded-full transition-[height,opacity] duration-75",
-                          voiceState === "transcribing"
-                            ? "animate-pulse bg-foreground/55"
-                            : lvl > 0.08
-                              ? "bg-foreground/90"
-                              : "bg-foreground/45",
-                        )}
-                        style={{ height: h }}
-                      />
-                    );
-                  })}
-                </div>
-                <div className="flex shrink-0 items-center gap-1.5">
-                  <button
-                    type="button"
-                    aria-label="Stop and transcribe to composer"
-                    disabled={voiceState === "transcribing"}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      void finishDictation(false);
-                    }}
-                    className="grid size-8 shrink-0 place-items-center rounded-full bg-foreground/[0.11] text-foreground transition-colors hover:bg-foreground/[0.18] disabled:opacity-50"
-                  >
-                    {voiceState === "transcribing" && voiceAction === "stop" ? (
-                      <Loader2 className="size-4 animate-spin" />
-                    ) : (
-                      <Square className="size-3 fill-current" />
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Transcribe and send"
-                    disabled={voiceState === "transcribing"}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      void finishDictation(true);
-                    }}
-                    style={{ color: sendText }}
-                    className="grid size-8 shrink-0 place-items-center rounded-full bg-highlight transition-opacity hover:brightness-105 disabled:opacity-50"
-                  >
-                    {voiceState === "transcribing" && voiceAction === "send" ? (
-                      <Loader2 className="size-4 animate-spin" />
-                    ) : (
-                      <ArrowUp className="size-[17px]" strokeWidth={2.2} />
-                    )}
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-          <div
-            className={cn("achat-tray", expanded && "is-open")}
-            aria-hidden={!expanded}
-            onPointerDownCapture={() => {
-              pinnedRef.current = true;
-              setPinned(true);
-            }}
-          >
-            <div className="achat-tray-inner">
-              <div className="achat-ctl has-right-actions" onClick={focusOnBlank}>
-                {leftOptions}
-              </div>
             </div>
-          </div>
-          {voiceState === "idle" && attachButton}
-          {voiceState === "idle" && (
-            <div className="achat-float-right">
-              <div className="achat-right-morph">
-                {effortItem && (
-                  <div
-                    data-passive-control
-                    aria-hidden={expanded || undefined}
-                    className={cn("achat-morph-layer is-passive", !expanded && "is-on")}
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <ControlPicker
-                      control={effortItem.control}
-                      onPick={pillPickers.get(effortItem.id)!}
-                      className="achat-passive-who outline-ring focus-visible:outline-2"
-                    />
-                  </div>
-                )}
-                <div
-                  aria-hidden={!expanded || undefined}
-                  className={cn("achat-morph-layer is-active", expanded && "is-on")}
-                  onPointerDownCapture={() => {
-                    pinnedRef.current = true;
-                    setPinned(true);
-                  }}
-                >
-                  {rightMetaOptions}
-                </div>
-              </div>
+            <div className="achat-card-actions">
               {micButton}
               {sendButton}
             </div>
+          </div>
+          {voiceState !== "idle" && (
+            <div
+              data-voice-bar
+              className="absolute inset-x-2.5 inset-y-2 z-10 flex items-center gap-2.5 rounded-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <button
+                type="button"
+                aria-label="Cancel dictation"
+                disabled={voiceState === "transcribing"}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  cancelDictation();
+                }}
+                className="grid size-8 shrink-0 place-items-center rounded-full bg-foreground/[0.11] text-foreground transition-colors hover:bg-foreground/[0.18] disabled:opacity-40"
+              >
+                <X className="size-[16px]" strokeWidth={2.1} />
+              </button>
+              <div
+                className="flex h-6 min-w-0 flex-1 items-center justify-end gap-[3px] overflow-hidden px-1"
+                style={{
+                  WebkitMaskImage: "linear-gradient(90deg, transparent 0%, #000 7%, #000 93%, transparent 100%)",
+                  maskImage: "linear-gradient(90deg, transparent 0%, #000 7%, #000 93%, transparent 100%)",
+                }}
+                aria-hidden="true"
+              >
+                {voiceBars.map((lvl, idx) => {
+                  const h =
+                    voiceState === "transcribing"
+                      ? 4 + Math.round((Math.sin(idx * 0.6) + 1) * 2.5)
+                      : Math.max(4, Math.min(20, Math.round(4 + lvl * 18)));
+                  return (
+                    <span
+                      key={idx}
+                      className={cn(
+                        "w-[2.5px] shrink-0 rounded-full transition-[height,opacity] duration-75",
+                        voiceState === "transcribing"
+                          ? "animate-pulse bg-foreground/55"
+                          : lvl > 0.08
+                            ? "bg-foreground/90"
+                            : "bg-foreground/45",
+                      )}
+                      style={{ height: h }}
+                    />
+                  );
+                })}
+              </div>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <button
+                  type="button"
+                  aria-label="Stop and transcribe to composer"
+                  disabled={voiceState === "transcribing"}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    void finishDictation(false);
+                  }}
+                  className="grid size-8 shrink-0 place-items-center rounded-full bg-foreground/[0.11] text-foreground transition-colors hover:bg-foreground/[0.18] disabled:opacity-50"
+                >
+                  {voiceState === "transcribing" && voiceAction === "stop" ? (
+                    <Loader2 className="size-4 animate-spin" />
+                  ) : (
+                    <Square className="size-3 fill-current" />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  aria-label="Transcribe and send"
+                  disabled={voiceState === "transcribing"}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    void finishDictation(true);
+                  }}
+                  style={{ color: sendText }}
+                  className="grid size-8 shrink-0 place-items-center rounded-full bg-highlight transition-opacity hover:brightness-105 disabled:opacity-50"
+                >
+                  {voiceState === "transcribing" && voiceAction === "send" ? (
+                    <Loader2 className="size-4 animate-spin" />
+                  ) : (
+                    <ArrowUp className="size-[17px]" strokeWidth={2.2} />
+                  )}
+                </button>
+              </div>
+            </div>
           )}
-          <VoiceDictationDialog
-            open={voiceDialogOpen}
-            selectedModel={sttModel}
-            startOnPick={voiceStartOnPick}
-            onSelectModel={handleSelectSttModel}
-            onStart={(id) => void startDictation(id)}
-            onClose={() => setVoiceDialogOpen(false)}
-          />
         </div>
-    </>
+      </div>
+      <ComposerControlsBar left={sessionLeftOptions} right={rightMetaOptions} hasLeft={hasSessionLeft} onBlankClick={focusOnBlank} dimmed={voiceState !== "idle"} />
+      <VoiceDictationDialog
+        open={voiceDialogOpen}
+        selectedModel={sttModel}
+        startOnPick={voiceStartOnPick}
+        onSelectModel={handleSelectSttModel}
+        onStart={(id) => void startDictation(id)}
+        onClose={() => setVoiceDialogOpen(false)}
+      />
+    </div>
   );
 }

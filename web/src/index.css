@@ -2807,22 +2807,28 @@ html:not(.dark) .achat-spell-flash {
 .dark { --study-shadow: rgb(0 0 0 / 0.45); --etude-purple: #a99cf0; --etude-purple-foreground: #141414; }
 
 .st-top { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 12px; height: calc(64px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 20px 0 16px; background: color-mix(in oklab, var(--background) 86%, transparent); backdrop-filter: blur(16px) saturate(140%); -webkit-backdrop-filter: blur(16px) saturate(140%); }
-.st-back { flex: 0 0 auto; max-width: 40%; display: inline-flex; align-items: center; gap: 5px; height: 38px; padding: 0 14px 0 10px; border-radius: 999px; background: var(--et-glass-bg); border: 1px solid var(--et-glass-border); box-shadow: var(--et-glass-shadow); font-weight: 560; font-size: 14px; color: var(--foreground); white-space: nowrap; min-width: 0; cursor: pointer; transition: background-color 150ms, transform 200ms var(--et-spring); }
-.st-back:hover { background: color-mix(in oklab, var(--foreground) 8%, var(--et-glass-bg)); }
-.st-back:active { transform: scale(0.96); }
-.st-back svg { color: var(--muted-foreground); flex: none; }
+.st-back { flex: 0 0 auto; max-width: 40%; display: inline-flex; align-items: center; gap: 4px; height: 34px; padding: 0 8px 0 4px; margin-left: -4px; border-radius: 8px; background: transparent; border: 0; box-shadow: none; font-weight: 560; font-size: 14px; color: var(--foreground); white-space: nowrap; min-width: 0; cursor: pointer; transition: background-color 140ms, color 140ms, transform 200ms var(--et-spring); }
+.st-back:hover { background: color-mix(in oklab, var(--foreground) 8%, transparent); color: var(--foreground); }
+.st-back:active { transform: scale(0.97); }
+.st-back:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--ring); }
+.st-back svg { color: var(--muted-foreground); flex: none; transition: color 140ms, transform 160ms var(--et-spring); }
+.st-back:hover svg { color: var(--foreground); transform: translateX(-1px); }
 .st-back span { overflow: hidden; text-overflow: ellipsis; }
-.st-crumb { display: flex; align-items: center; color: var(--muted-foreground); font-size: 14px; white-space: nowrap; overflow: hidden; margin-left: -12px; min-width: 0; flex: 0 1 auto; }
+@media (min-width: 768px) {
+  .st-back:has(+ .st-crumb) { color: var(--muted-foreground); font-weight: 500; }
+  .st-back:has(+ .st-crumb):hover { color: var(--foreground); }
+}
+.st-crumb { display: flex; align-items: center; color: var(--muted-foreground); font-size: 14px; white-space: nowrap; overflow: hidden; margin-left: -14px; min-width: 0; flex: 0 1 auto; }
 .st-crumb-seg { display: contents; }
 .st-crumb-txt { overflow: hidden; text-overflow: ellipsis; min-width: 1.5em; flex: 0 10 auto; }
-.st-crumb-last .st-crumb-txt { flex-shrink: 1; min-width: 3em; color: var(--foreground); }
+.st-crumb-last .st-crumb-txt { flex-shrink: 1; min-width: 3em; color: var(--foreground); font-weight: 560; }
 .st-crumb-more { display: none; }
 /* Not enough room for the whole path: keep where the card is, fold what's between into "…". */
 @media (max-width: 1100px) {
   .st-crumb-seg:not(.st-crumb-last):not(.st-crumb-more) { display: none; }
   .st-crumb-more { display: contents; }
 }
-.st-crumb-sep { width: 14px; height: 14px; margin: 0 6px; flex: none; opacity: 0.7; }
+.st-crumb-sep { width: 14px; height: 14px; margin: 0 5px; flex: none; opacity: 0.55; }
 .st-tag { flex: none; font-size: 11px; font-weight: 650; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted-foreground); border: 1px solid var(--et-tile-border); background: var(--et-tile-bg); border-radius: 999px; padding: 4px 10px; white-space: nowrap; max-width: 14rem; overflow: hidden; text-overflow: ellipsis; }
 .st-prog { display: flex; align-items: center; gap: 10px; font-size: 13.5px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .st-track { width: 96px; height: 5px; border-radius: 999px; background: color-mix(in oklab, var(--foreground) 10%, transparent); overflow: hidden; }
@@ -2996,6 +3002,7 @@ html[data-keyboard-lift] .st-slot { transform: translateY(calc(-1 * var(--keyboa
 
 @media (max-width: 767px) {
   .st-top { height: calc(54px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 10px 0 8px; gap: 4px; }
+  .st-back { margin-left: 0; height: 36px; max-width: 55%; }
   .st-stage { padding: 18px 22px 24px; }
   .st-stage.st-bare { padding: 0; }
   .st-stage.st-bare .st-col > :not(.st-bare-card, .st-stack) { padding-inline: 22px; }

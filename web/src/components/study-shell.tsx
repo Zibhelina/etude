@@ -84,7 +84,7 @@ export function StudyTop({ title, crumb, onBack, children }: { title: string; cr
   return (
     <header className="st-top">
       <button className="st-back" onClick={onBack} title={t("study.backToLibrary")} aria-label={t("study.backAria", { title })}>
-        <ChevronLeft className="size-5" strokeWidth={1.8} />
+        <ChevronLeft className="size-4" strokeWidth={2} />
         <span>{title}</span>
       </button>
       {!!crumb?.length && (

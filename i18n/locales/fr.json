@@ -7181,6 +7181,7 @@
   "study.leech.tagged": "Carte marquée comme sangsue ({n} oublis)",
   "study.leech.suspended": "Carte suspendue comme sangsue ({n} oublis)",
   "settings.onboarding.account.etudeTitle": "Etude AI",
+  "settings.onboarding.recommended": "(recommandé)",
   "settings.onboarding.account.etudeHint": "Quota gratuit prêt à l’emploi. Aucune clé API requise.",
   "settings.onboarding.etudeAiTitle": "Connecter Etude AI",
   "settings.onboarding.etudeAiLead": "Connectez-vous avec votre compte Etude pour utiliser immédiatement votre quota d’IA gratuit, sans clé API.",

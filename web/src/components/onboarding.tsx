@@ -777,8 +777,8 @@ function AccountsStep({ level, forAgents, ticked, onChange, onNext }: { level: O
     else next.add(a);
     onChange(next);
   };
-  const rows: { id: Account; icon: typeof Key; title: string; hint: string }[] = [
-    { id: "etude", icon: Sparkles, title: tr("settings.onboarding.account.etudeTitle"), hint: tr("settings.onboarding.account.etudeHint") },
+  const rows: { id: Account; icon: typeof Key; title: string; badge?: string; hint: string; featured?: boolean }[] = [
+    { id: "etude", icon: Sparkles, title: tr("settings.onboarding.account.etudeTitle"), badge: tr("settings.onboarding.recommended"), hint: tr("settings.onboarding.account.etudeHint"), featured: true },
     // ChatGPT sign-in needs a 127.0.0.1 listener: the desktop server's, or the phone app's own.
     ...(!chatGptSignInHere() ? [] : [{ id: "chatgpt" as const, icon: MessageCircle, title: "ChatGPT Plus or Pro", hint: tr("settings.onboarding.account.chatgptHint") }]),
     { id: "openrouter", icon: ArrowLeftRight, title: "OpenRouter", hint: tr("settings.onboarding.account.openrouterHint") },
@@ -791,7 +791,7 @@ function AccountsStep({ level, forAgents, ticked, onChange, onNext }: { level: O
       <Title eyebrow={forAgents ? "AI setup" : tr("settings.onboarding.ai_grading_684241")} lead={tr("settings.onboarding.pick_all_that_apply_6a12cb")}>{tr("settings.onboarding.do_you_have_any_d05636")}</Title>
       <Options>
         {rows.map((r) => (
-          <Option key={r.id} kind="check" icon={r.icon} title={r.title} hint={r.hint} selected={ticked.has(r.id)} onClick={() => toggle(r.id)} />
+          <Option key={r.id} kind="check" icon={r.icon} title={r.title} badge={r.badge} hint={r.hint} featured={r.featured} selected={ticked.has(r.id)} onClick={() => toggle(r.id)} />
         ))}
       </Options>
       <Foot>

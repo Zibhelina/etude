@@ -6833,6 +6833,7 @@
   "study.leech.tagged": "Karte als Lernbremse markiert ({n} Fehlversuche)",
   "study.leech.suspended": "Karte als Lernbremse ausgesetzt ({n} Fehlversuche)",
   "settings.onboarding.account.etudeTitle": "Etude AI",
+  "settings.onboarding.recommended": "(empfohlen)",
   "settings.onboarding.account.etudeHint": "Kostenloses Kontingent, sofort einsatzbereit. Kein API-Schlüssel nötig.",
   "settings.onboarding.etudeAiTitle": "Etude AI verbinden",
   "settings.onboarding.etudeAiLead": "Melde dich mit deinem Etude-Konto an, um dein kostenloses KI-Kontingent sofort zu nutzen – kein API-Schlüssel nötig.",

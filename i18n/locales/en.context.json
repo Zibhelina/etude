@@ -28159,6 +28159,10 @@
     "description": "Onboarding AI provider option title for hosted Etude AI.",
     "kind": "label"
   },
+  "settings.onboarding.recommended": {
+    "description": "Short parenthetical badge next to the recommended Etude AI option in onboarding",
+    "kind": "label"
+  },
   "settings.onboarding.account.etudeHint": {
     "description": "Onboarding AI provider option hint explaining Etude AI has a ready-to-use free quota with no API key.",
     "kind": "label"

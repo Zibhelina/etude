@@ -6485,6 +6485,7 @@
   "study.leech.tagged": "Đã gắn nhãn thẻ khó ({n} lần quên)",
   "study.leech.suspended": "Đã tạm ngưng thẻ khó ({n} lần quên)",
   "settings.onboarding.account.etudeTitle": "Etude AI",
+  "settings.onboarding.recommended": "(khuyên dùng)",
   "settings.onboarding.account.etudeHint": "Hạn mức miễn phí, sẵn sàng sử dụng. Không cần khóa API.",
   "settings.onboarding.etudeAiTitle": "Kết nối Etude AI",
   "settings.onboarding.etudeAiLead": "Đăng nhập tài khoản Etude để dùng ngay hạn mức AI miễn phí — không cần khóa API.",

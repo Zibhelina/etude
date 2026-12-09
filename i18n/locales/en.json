@@ -6378,6 +6378,7 @@
   "settings.onboarding.level.tinker.title": "I like to tinker",
   "settings.onboarding.level.tinker.hint": "Everything: custom card types, schedulers, API keys, the CLI.",
   "settings.onboarding.account.etudeTitle": "Etude AI",
+  "settings.onboarding.recommended": "(recommended)",
   "settings.onboarding.account.etudeHint": "Free quota, ready to use. No API key needed.",
   "settings.onboarding.etudeAiTitle": "Connect Etude AI",
   "settings.onboarding.etudeAiLead": "Sign in with your Etude account to use your free AI quota right away — no API key needed.",

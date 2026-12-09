@@ -1046,7 +1046,6 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, multi, zoom, s
                   hash: <kbd>#</kbd>,
                 })}
               </p>
-              <p className="max-w-sm text-[13px] text-muted-foreground/80">{tr("notes.empty.betaNote")}</p>
               <div className="mt-2 flex flex-wrap justify-center gap-2">
                 <button type="button" onClick={() => void ctx.add(null)} className="lib-raised inline-flex h-10 items-center gap-2 rounded-[10px] px-4 text-[14px] font-[600]">
                   <FilePlus2 className="size-4" /> {tr("notes.menu.newPage")}

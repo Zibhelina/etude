@@ -213,9 +213,10 @@ export function App() {
   const fun = useFunMode();
   const phone = usePhone();
   const workspaceHome = getWorkspaceHome();
+  const resolvedHome = phone && workspaceHome === "/agents" ? "/ask" : workspaceHome;
   const pendingHome =
-    !initialHomeDone && path === "/" && params.size === 0 && !hash && workspaceHome !== "/" && !(phone && workspaceHome === "/notes")
-      ? workspaceHome
+    !initialHomeDone && path === "/" && params.size === 0 && !hash && resolvedHome !== "/" && !(phone && resolvedHome === "/notes")
+      ? resolvedHome
       : null;
   useLayoutEffect(() => {
     if (initialHomeDone) return;
@@ -250,8 +251,10 @@ export function App() {
   useEffect(() => void loadHoliday(), []);
   useEffect(() => void loadMinimiFace(), []);
   // Notes isn't on phones yet (it needs screens of its own): an old link to it opens the Library.
+  // On phone layout, /agents maps cleanly to /ask so the Agents preset never dead-ends.
   useEffect(() => {
     if (phone && path === "/notes") navigate("/", { replace: true });
+    else if (phone && path === "/agents") navigate("/ask", { replace: true });
   }, [phone, path]);
   useEffect(() => {
     trackScreen(screenFromPath(path));

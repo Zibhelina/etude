@@ -12,12 +12,13 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Block, Field, Section } from "@/components/settings-ui";
 import { download } from "@/components/type-editor/starter";
+import { saveBlobFile } from "@/lib/local-url";
 import { account, AccountApiError, createPasskey, getPasskey, openOutsideAsync, passkeysHere, walletQuota, type AccountStatus, type Device, type Passkey, type SecondStepInput, type TwoFactor } from "@/lib/account";
 import { hasWebPortal, storeManageNote } from "@/lib/billing-ui";
 import { relative } from "@/lib/api";
-import { canShowPurchases, isNativeApp } from "@/lib/platform";
-import { canBuyInApp, inAppProductIds, storeSource } from "@/lib/storekit";
-import { AppStoreManage } from "@/components/app-store-plans";
+import { canShowPurchases, isIOSApp, isNativeApp } from "@/lib/platform";
+import { canBuyInApp, inAppCreditPackIds, inAppProductIds, storeSource, STOREKIT_EVENT } from "@/lib/storekit";
+import { AppStoreCreditPacks, AppStoreManage } from "@/components/app-store-plans";
 import { navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
 import { useRetainedValue } from "@/lib/motion-presence";
@@ -71,7 +72,11 @@ export function AccountSection() {
     void load();
     const h = () => void load();
     window.addEventListener(ACCOUNT_EVENT, h);
-    return () => window.removeEventListener(ACCOUNT_EVENT, h);
+    window.addEventListener(STOREKIT_EVENT, h);
+    return () => {
+      window.removeEventListener(ACCOUNT_EVENT, h);
+      window.removeEventListener(STOREKIT_EVENT, h);
+    };
   }, [load]);
   const changed = useCallback(async () => {
     await load();
@@ -117,7 +122,7 @@ export function AccountSection() {
       {st && signedIn && (
         <>
           <Profile st={st} onChanged={changed} guarded={guarded} />
-          {(st.offering?.billing || st.ai?.wallet || st.me?.ai) && <SubscriptionBlock st={st} onChanged={changed} />}
+          {(st.offering?.billing || st.ai?.wallet || st.me?.ai || (isNativeApp() && inAppCreditPackIds(st.offering).length > 0)) && <SubscriptionBlock st={st} onChanged={changed} />}
           <Passkeys rpId={st.offering?.passkeys.rpId} guarded={guarded} />
           <TwoStep email={st.me!.email} guarded={guarded} />
           <Devices guarded={guarded} onSelfRevoked={changed} />
@@ -343,6 +348,7 @@ function SubscriptionBlock({ st, onChanged }: { st: AccountStatus; onChanged(): 
   const wallet = st.ai?.wallet ?? st.me?.ai ?? null;
   const purchases = canShowPurchases();
   const appStore = !!st.offering?.billing && !purchases && canBuyInApp() && !!inAppProductIds(st.offering).length;
+  const storePacks = inAppCreditPackIds(st.offering);
   const webPortal = !!st.offering?.billing && purchases && hasWebPortal(b);
   const when = b?.expires
     ? reason === "active"
@@ -412,6 +418,9 @@ function SubscriptionBlock({ st, onChanged }: { st: AccountStatus; onChanged(): 
                 })}
           </span>
         </p>
+      )}
+      {isNativeApp() && storePacks.length > 0 && (
+        <AppStoreCreditPacks packs={storePacks} onBought={onChanged} />
       )}
       {purchases && active && storeManageNote(b) && <p className="text-xs text-muted-foreground">{localizedStoreSource(b, t)}</p>}
     </Block>
@@ -558,7 +567,7 @@ function DataAndDeletion({ st, confirmFresh, onDeleted }: { st: AccountStatus; c
   const email = st.me!.email;
   const matches = typed.trim().toLowerCase() === email.toLowerCase();
   const deleteBodyKey =
-    st.billing?.source === "apple"
+    st.billing?.source === "apple" || (isIOSApp() && !st.billing?.source)
       ? "sync.account.delete.dialogBodyApple"
       : st.billing?.source === "google"
         ? "sync.account.delete.dialogBodyGoogle"
@@ -569,7 +578,7 @@ function DataAndDeletion({ st, confirmFresh, onDeleted }: { st: AccountStatus; c
         <Button variant="outline" size="sm" className="phone:h-10 h-8" disabled={busy} onClick={async () => {
           setBusy(true);
           try {
-            download(`etude-account-${new Date().toISOString().slice(0, 10)}.json`, await account.exportData());
+            await download(`etude-account-${new Date().toISOString().slice(0, 10)}.json`, await account.exportData());
           } catch (e) {
             toast.error(t("sync.account.data.exportFailed"), { description: msg(e) });
           } finally {
@@ -870,14 +879,9 @@ function TwoStep({ email, guarded }: { email: string; guarded: Guarded }) {
 }
 
 function saveText(name: string, text: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  void saveBlobFile(new Blob([text], { type: "text/plain" }), name).catch((e) => {
+    toast.error(translate("sync.account.data.exportFailed"), { description: msg(e) });
+  });
 }
 
 /** The recovery codes, shown once: copy or download them, and say they're saved. */

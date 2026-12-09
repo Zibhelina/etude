@@ -144,6 +144,10 @@ export function SyncPlansPage({ open, onOpenChange, offering, tiers, current, su
         toast.success(t("sync.plans.toast.active"));
         onOpenChange(false);
         await onActive();
+      } else if (r.restoredDecks > 0) {
+        toast.success(t("sync.plans.restore.decksRestored", { count: r.restoredDecks, n: fmtNumber(r.restoredDecks) }));
+        onOpenChange(false);
+        await onActive();
       } else if (r.errors.length) setError(r.errors[0]);
       else setError(t(r.found ? (isGoogle ? "sync.plans.restore.endedGoogle" : "sync.plans.restore.endedApple") : (isGoogle ? "sync.plans.restore.noneGoogle" : "sync.plans.restore.noneApple")));
     } catch (e) {
@@ -287,8 +291,8 @@ export function SyncPlansPage({ open, onOpenChange, offering, tiers, current, su
               {isCurrent ? t("sync.plans.swipeMore") : t(isGoogle ? "sync.plans.renewsNoteGoogle" : "sync.plans.renewsNoteApple")}
             </p>
             <div className="flex justify-center gap-5 pt-1 text-[13px]">
-              <button type="button" className="text-muted-foreground underline-offset-4 hover:underline" onClick={() => openOutside(TERMS_URL)}>{t("sync.plans.termsOfUse")}</button>
-              <button type="button" className="text-muted-foreground underline-offset-4 hover:underline" onClick={() => openOutside(PRIVACY_URL)}>{t("sync.plans.privacyPolicy")}</button>
+              <button type="button" className="text-muted-foreground underline underline-offset-4" onClick={() => openOutside(TERMS_URL)}>{t("sync.plans.termsOfUse")}</button>
+              <button type="button" className="text-muted-foreground underline underline-offset-4" onClick={() => openOutside(PRIVACY_URL)}>{t("sync.plans.privacyPolicy")}</button>
             </div>
             <p className="pt-2 text-[12px] leading-relaxed text-muted-foreground" data-subscription-terms>
               {sel?.product ? `${t("sync.plans.termsPricePrefix", { name: sel.name, price: sel.product.displayPrice, period: periodLabel(sel.product.period) })} ` : ""}
@@ -319,7 +323,12 @@ export function AppStoreManage({ onChanged }: { onChanged(): void | Promise<void
           setBusy(true);
           try {
             const r = await restore();
-            if (!r.cancelled) await onChanged();
+            if (!r.cancelled) {
+              if (r.active) toast.success(t("sync.plans.toast.active"));
+              else if (r.restoredDecks > 0) toast.success(t("sync.plans.restore.decksRestored", { count: r.restoredDecks, n: fmtNumber(r.restoredDecks) }));
+              else if (r.errors.length) toast.error(t("sync.plans.error.restore"), { description: r.errors[0] });
+              await onChanged();
+            }
           } catch (e) {
             toast.error(t("sync.plans.error.restore"), { description: (e as Error).message });
           } finally {
@@ -442,8 +451,8 @@ export function AppStoreCreditPacks({ packs, onBought }: { packs: { productId: s
               <p>{t("sync.plans.credits.usageNote")}</p>
               <p>{t(isGoogle ? "sync.plans.credits.chargeNoteGoogle" : "sync.plans.credits.chargeNoteApple")}</p>
               <div className="flex justify-center gap-5 pt-1">
-                <button type="button" className="underline-offset-4 hover:underline" onClick={() => openOutside(TERMS_URL)}>{t("sync.plans.termsOfUse")}</button>
-                <button type="button" className="underline-offset-4 hover:underline" onClick={() => openOutside(PRIVACY_URL)}>{t("sync.plans.privacyPolicy")}</button>
+                <button type="button" className="underline underline-offset-4" onClick={() => openOutside(TERMS_URL)}>{t("sync.plans.termsOfUse")}</button>
+                <button type="button" className="underline underline-offset-4" onClick={() => openOutside(PRIVACY_URL)}>{t("sync.plans.privacyPolicy")}</button>
               </div>
             </div>
           </DialogPrimitive.Content>

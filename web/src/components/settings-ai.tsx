@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
 import { account, chatModelsOf, openOutsideAsync, walletWarning80, type AccountStatus, type CreditPackId } from "@/lib/account";
 import { chatGptSignInHere, saveApiKey, serverless } from "@/lib/native";
-import { canShowPurchases } from "@/lib/platform";
+import { canShowPurchases, isNativeApp } from "@/lib/platform";
 import { canBuyInApp, inAppCreditPackIds, STOREKIT_EVENT } from "@/lib/storekit";
 import { AppStoreCreditPacks } from "@/components/app-store-plans";
 import { ACCOUNT_EVENT } from "@/components/settings-account";
@@ -93,7 +93,7 @@ export function AiSection({ ai, saved, errors, onChange }: { ai: AiSettings; sav
 
   // Endpoints stay folded unless something in them needs fixing or the setup matches no preset.
   const endpointError = Object.keys(errors).some((k) => /^(decision|feedback|vision)\./.test(k) && k !== "feedback.model" && !(preset === "local" && k === "feedback.url"));
-  const presets = PRESETS.filter((p) => chatGptSignInHere() || p.id !== "chatgpt");
+  const presets = PRESETS.filter((p) => (chatGptSignInHere() || p.id !== "chatgpt") && (!isNativeApp() || p.id !== "local"));
   const err = (k: string) => translateSettingsError(errors[k], t);
 
   return (
@@ -149,7 +149,7 @@ export function AiSection({ ai, saved, errors, onChange }: { ai: AiSettings; sav
               onChange={(model) => (fbAnth ? setFbAnth({ model }) : setFb({ model }))}
             />
           )}
-          {preset === "local" && fbOpen && (
+          {preset === "local" && fbOpen && !isNativeApp() && (
             <LocalGradingBlock
               url={fbOpen.url}
               model={fbOpen.model}
@@ -573,6 +573,7 @@ function EtudeAiBlock({ provider, onChange }: { provider: EtudeCloudProvider; on
   }, [load]);
 
   const wallet = st?.ai?.wallet ?? st?.me?.ai ?? null;
+  const welcomeCredits = st?.offering?.catalog?.plans?.find((p) => p.id === "free")?.welcomeCredits ?? 0;
   const models = chatModelsOf(st?.ai?.models?.chat ?? st?.offering?.ai?.models?.chat);
   const purchases = canShowPurchases();
   const storePacks = inAppCreditPackIds(st?.offering);
@@ -601,10 +602,15 @@ function EtudeAiBlock({ provider, onChange }: { provider: EtudeCloudProvider; on
       ) : !st?.signedIn ? (
         <div className="flex flex-col gap-2 text-sm">
           <p className="text-muted-foreground">
-            {rich(t("settings.ai.etude.signInPrompt"), {
-              sync: (c) => <a href="#sync" className="font-medium text-foreground underline underline-offset-4">{c}</a>,
-              account: (c) => <a href="#account" className="font-medium text-foreground underline underline-offset-4">{c}</a>,
-            })}
+            {rich(
+              welcomeCredits > 0
+                ? t("settings.ai.etude.signInPromptCredits", { credits: fmtNumber(welcomeCredits) })
+                : t("settings.ai.etude.signInPrompt"),
+              {
+                sync: (c) => <a href="#sync" className="font-medium text-foreground underline underline-offset-4">{c}</a>,
+                account: (c) => <a href="#account" className="font-medium text-foreground underline underline-offset-4">{c}</a>,
+              },
+            )}
           </p>
         </div>
       ) : (

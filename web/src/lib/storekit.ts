@@ -163,7 +163,14 @@ export interface AppleDeck { listing: string; productId: string; product: StoreP
 /** The decks this iPhone app sells, with their App Store price ([] outside the iPhone app or when none are set up). */
 export async function appleDecks(): Promise<AppleDeck[]> {
   if (storeSource() !== "apple") return [];
-  const decks = (await account.appleInfo()).decks ?? [];
+  const info = await account.serverInfo().catch(() => null);
+  let decks: { listing: string; productId: string }[];
+  if (Array.isArray(info?.appleDecks)) {
+    decks = info.appleDecks;
+  } else {
+    // Fallback for older servers that only return decks on the authenticated `/v1/billing/apple` route.
+    decks = (await account.appleInfo().catch(() => ({ decks: [] }))).decks ?? [];
+  }
   if (!decks.length) return [];
   const products = await loadProducts(decks.map((d) => d.productId)).catch(() => [] as StoreProduct[]);
   return decks.map((d) => ({ listing: d.listing, productId: d.productId, product: products.find((p) => p.id === d.productId) ?? null }));
@@ -185,20 +192,23 @@ export async function buyDeck(productId: string): Promise<{ status: "purchased";
 }
 
 /** Restore Purchases: the App Store's current subscriptions and decks for this Apple ID, sent to the Sync server. */
-export async function restore(): Promise<{ cancelled: boolean; found: number; active: boolean; errors: string[] }> {
+export async function restore(): Promise<{ cancelled: boolean; found: number; active: boolean; restoredDecks: number; errors: string[] }> {
   const p = storeKit();
   if (!p) throw new Error(t("sync.storekit.appStoreUnavailable"));
   const r = await p.restore();
   let active = false;
+  let restoredDecks = 0;
   const errors: string[] = [];
   for (const tx of r.transactions) {
     try {
-      active = !!(await submitTransaction(tx)).sync?.active || active;
+      const res = await submitTransaction(tx);
+      if (res.sync?.active) active = true;
+      if (res.deck) restoredDecks++;
     } catch (e) {
       errors.push((e as Error).message);
     }
   }
-  return { cancelled: r.cancelled, found: r.transactions.length, active, errors };
+  return { cancelled: r.cancelled, found: r.transactions.length, active, restoredDecks, errors };
 }
 
 export const manageSubscriptions = () => storeKit()?.manageSubscriptions();
@@ -207,14 +217,17 @@ export const manageSubscriptions = () => storeKit()?.manageSubscriptions();
 export const unavailableHere = (e: unknown) => (e as { code?: string })?.code === "unavailable";
 
 let started = false;
-/** On launch: send transactions StoreKit still holds unfinished, and every new one as it arrives. Signed out, they wait. */
+/** On launch and sign-in: send transactions StoreKit still holds unfinished, and every new one as it arrives. */
 export function startStoreKit() {
   const p = storeKit();
   if (!p || started) return;
   started = true;
   const send = (t: StoreTransaction) => void submitTransaction(t).catch(() => {});
+  const drain = () => void p.unfinished().then((r) => r.transactions.forEach(send)).catch(() => {});
   void Promise.resolve(p.addListener("transaction", send)).catch(() => {});
-  void p.unfinished().then((r) => r.transactions.forEach(send)).catch(() => {});
+  drain();
+  // Re-drain when ACCOUNT_EVENT fires so Ask-to-Buy / interrupted transactions settle immediately on sign-in.
+  if (typeof window !== "undefined") window.addEventListener("etude:account", drain);
 }
 
 /** { unit: "year", value: 1 } → "year", { unit: "month", value: 3 } → "3 months". */

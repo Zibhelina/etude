@@ -110,12 +110,15 @@ export interface Offering {
   appleProductTiers?: Record<string, SyncTier | { tier: SyncTier; interval: "monthly" | "yearly" }>;
   /** Pack → product id, as the server sends it ({ pack_10k: "study.etude.credits.10k" }). */
   appleCreditPacks?: Record<string, string>;
+  /** Public list of App Store non-consumable deck listings so signed-out iOS users can discover them. */
+  appleDecks?: { listing: string; productId: string }[];
   /** Google Play subscription and base plans for Sync, when the server takes Google Play purchases. */
   googleProducts?: { productIds: string[]; basePlans: string[] };
   googleBasePlanTiers?: Record<string, SyncTier | { tier: SyncTier; interval: "monthly" | "yearly" }>;
   googleCreditPacks?: Record<string, string>;
   marketRules?: { minPrice: number; feeBps: number; currency: string; buyerCountries: string[]; immediateAccess?: { version: string; text: string } };
 }
+export type ServerInfo = Offering;
 
 /**
  * The box a buyer ticks before the first download of a deck sold by Etude. In the EU and the UK it's what ends the
@@ -248,6 +251,8 @@ export const account = {
     statusInflight = p;
     return p;
   },
+  /** Public server capabilities (`GET /v1/server`), backed by the cached `/api/account` status. */
+  serverInfo: () => account.status().then((st) => st.offering),
   /** The name shown beside your Market comments. */
   setName: (displayName: string) => mutate<Me>("PATCH", "/api/account/me", { displayName }),
   setServer: (server: string) => mutate<{ server: string }>("PUT", "/api/account/server", { server }),

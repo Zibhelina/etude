@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { Check, Cpu, Globe, KeyRound, Loader2, Mic, RotateCw, Search, Server, Volume2, X } from "lucide-react";
 import { toast } from "sonner";
 import { saveApiKey } from "@/lib/native";
+import { isNativeApp } from "@/lib/platform";
 import {
   DEVICE_TTS_ID,
   fetchSttCatalog,
@@ -30,9 +31,10 @@ const DIRECT_PROVIDERS = [
   { id: "gemini" as const, label: "Gemini", env: "GEMINI_API_KEY", placeholder: "AIza…", hint: "Gemini 2.5 Flash audio" },
 ];
 
-function tabOfModel(id: string | null): SttTab {
-  if (isLocalSttModel(id)) return "local";
+function tabOfModel(id: string | null, allowLocal: boolean): SttTab {
+  if (allowLocal && isLocalSttModel(id)) return "local";
   if (isDirectSttModel(id)) return "direct";
+  if (!allowLocal && (!id || isLocalSttModel(id))) return "direct";
   return "openrouter";
 }
 
@@ -58,10 +60,17 @@ export function VoiceDictationDialog({
   onClose(): void;
 }) {
   const presence = usePresence(open, EXIT_MS.modal);
+  const allowLocal = !isNativeApp();
   const [catalog, setCatalog] = useState<SttCatalog | null>(null);
   const [loading, setLoading] = useState(false);
-  const [tab, setTab] = useState<SttTab>(() => tabOfModel(selectedModel));
-  const [draftModel, setDraftModel] = useState<string>(selectedModel || "local/voxtype");
+  const [tab, setTab] = useState<SttTab>(() => tabOfModel(selectedModel, allowLocal));
+  const [draftModel, setDraftModel] = useState<string>(
+    selectedModel && (allowLocal || !isLocalSttModel(selectedModel))
+      ? selectedModel
+      : allowLocal
+        ? "local/voxtype"
+        : RECOMMENDED_STT_IDS.find((id) => !isLocalSttModel(id)) || "direct:groq/whisper-large-v3-turbo",
+  );
   const [filter, setFilter] = useState("");
   const [editingKey, setEditingKey] = useState(false);
   const [keyDraft, setKeyDraft] = useState("");
@@ -74,19 +83,20 @@ export function VoiceDictationDialog({
     try {
       const cat = await fetchSttCatalog();
       setCatalog(cat);
+      const pool = allowLocal ? cat.models : cat.models.filter((m) => !isLocalSttModel(m.id));
       setDraftModel((cur) => {
-        if (cur && cat.models.some((m) => m.id === cur)) return cur;
-        return cat.models[0]?.id || RECOMMENDED_STT_IDS[0];
+        if (cur && pool.some((m) => m.id === cur)) return cur;
+        return pool[0]?.id || RECOMMENDED_STT_IDS.find((id) => allowLocal || !isLocalSttModel(id)) || "";
       });
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [allowLocal]);
 
   useEffect(() => {
     if (!open) return;
-    setTab(tabOfModel(selectedModel));
-    if (selectedModel) setDraftModel(selectedModel);
+    setTab(tabOfModel(selectedModel, allowLocal));
+    if (selectedModel && (allowLocal || !isLocalSttModel(selectedModel))) setDraftModel(selectedModel);
     setLocalUrl(getSavedLocalSttUrl());
     setLocalModel(getSavedLocalSttModel());
     setEditingKey(false);
@@ -97,7 +107,7 @@ export function VoiceDictationDialog({
     };
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
-  }, [open, selectedModel, load, onClose]);
+  }, [open, selectedModel, allowLocal, load, onClose]);
 
   const keys: SttKeys = catalog?.keys ?? {
     openrouter: !!catalog?.hasKey,
@@ -203,7 +213,9 @@ export function VoiceDictationDialog({
         <div className="flex shrink-0 items-center justify-between gap-2 px-5 pt-4 pb-3">
           <div>
             <h2 className="text-[16px] font-semibold tracking-[-0.02em] text-foreground">Voice dictation</h2>
-            <p className="mt-0.5 text-[12.5px] text-muted-foreground">Choose local offline, direct API, or OpenRouter</p>
+            <p className="mt-0.5 text-[12.5px] text-muted-foreground">
+              {allowLocal ? "Choose local offline, direct API, or OpenRouter" : "Choose direct API or OpenRouter"}
+            </p>
           </div>
           <button
             type="button"
@@ -217,13 +229,13 @@ export function VoiceDictationDialog({
 
         {/* Segmented provider tabs */}
         <div className="px-5 pb-3">
-          <div className="grid grid-cols-3 gap-1 rounded-[12px] bg-foreground/[0.05] p-1">
+          <div className={cn("grid gap-1 rounded-[12px] bg-foreground/[0.05] p-1", allowLocal ? "grid-cols-3" : "grid-cols-2")}>
             {(
               [
-                { id: "local", label: "Local", Icon: Cpu },
-                { id: "direct", label: "Direct API", Icon: KeyRound },
-                { id: "openrouter", label: "OpenRouter", Icon: Globe },
-              ] as const
+                ...(allowLocal ? [{ id: "local" as const, label: "Local", Icon: Cpu }] : []),
+                { id: "direct" as const, label: "Direct API", Icon: KeyRound },
+                { id: "openrouter" as const, label: "OpenRouter", Icon: Globe },
+              ]
             ).map(({ id, label, Icon }) => {
               const on = tab === id;
               return (
@@ -245,7 +257,7 @@ export function VoiceDictationDialog({
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-3">
-          {tab === "local" && (
+          {allowLocal && tab === "local" && (
             <div className="flex flex-col gap-1.5">
               {localModels.map((m) => {
                 const on = m.id === effectiveModel;

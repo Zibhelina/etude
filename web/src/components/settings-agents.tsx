@@ -22,11 +22,13 @@ import { AgentAvatar } from "@/components/agent-avatar";
 import { ModelPicker } from "@/components/agent-panel";
 import { PhotoPanel, readPhoto, savePhoto, type PhotoDraft } from "@/components/avatar";
 import { useChatGptSignIn } from "@/components/settings-chatgpt";
+import { useAiConsent } from "@/components/ai-consent";
 import { DIRECT_PROVIDERS, isLocalUrl, isOpenAiChat, LOCAL_SERVER_PRESETS, normalizeChatCompletionsUrl, type SettingsResponse } from "@/components/settings-model";
 import { AI_KEYS_EVENT } from "@/components/settings-ai";
 import { agentApi, type ModelGroup, type ModelProvider } from "@/lib/agent";
 import { api } from "@/lib/api";
 import { chatGptSignInHere, saveApiKey, serverless } from "@/lib/native";
+import { canShowPurchases, isNativeApp } from "@/lib/platform";
 import { EtudeImg } from "@/lib/local-url";
 import { HARNESS_PRESETS, mediaUrl, MINIMI_PROFILE_ID, profilesApi, useAgentProfiles, type BrainPick, type ExternalVia, type HarnessPresetId, type ProfileView } from "@/lib/agent-profiles";
 import { cn } from "@/lib/utils";
@@ -147,7 +149,8 @@ function pickOf(p: ProfileView): BrainPick {
 
 function segOf(pick: BrainPick, models: Models | null): Seg {
   if (pick.kind === "hermes" || pick.kind === "agent") return "harness";
-  return brainGroupOf(pick.model) ?? brainGroupOf(models?.default) ?? (groupsForSeg("api", models).length ? "api" : "chatgpt");
+  const g = brainGroupOf(pick.model) ?? brainGroupOf(models?.default) ?? (groupsForSeg("api", models).length ? "api" : "chatgpt");
+  return isNativeApp() && g === "local" ? "api" : g;
 }
 
 function brainWords(pick: BrainPick, models: Models | null): string {
@@ -168,7 +171,7 @@ export function AskSettings({ saved }: { saved: SettingsResponse }) {
   const loadModels = (force = false) => agentApi.models(force).then(setModels, () => setModels({ configured: false, default: null, groups: [] }));
   useEffect(() => {
     void loadModels();
-    void profilesApi.hermes().then(setHermes);
+    if (!isNativeApp()) void profilesApi.hermes().then(setHermes);
     const onKeys = () => void loadModels(true);
     window.addEventListener(AI_KEYS_EVENT, onKeys);
     return () => window.removeEventListener(AI_KEYS_EVENT, onKeys);
@@ -356,6 +359,8 @@ function BrainEditor({
   unavailable?: { setupHere?: () => void };
 }) {
   const { t } = useI18n();
+  const native = isNativeApp();
+  const segs = useMemo(() => (native ? SEGS.filter((s) => s.id !== "harness" && s.id !== "local") : SEGS), [native]);
   const [seg, setSeg] = useState<Seg>(() => segOf(pick, models));
   // What each choice was last, so going Harness → OpenRouter → Harness comes back to the same setup.
   const last = useRef<Partial<Record<Seg, BrainPick>>>({});
@@ -393,8 +398,8 @@ function BrainEditor({
       {/* Segments when the card has room for all four on one line, else a select (phones, a narrow settings column). */}
       <div className="flex items-center gap-3">
         <span className="hidden w-24 shrink-0 text-xs font-medium text-muted-foreground @[38rem]/agent:block">{t("settings.agents.brain.label")}</span>
-        <ToggleGroup type="single" variant="outline" value={seg} onValueChange={(v) => v && choose(v as Seg)} aria-label={t("settings.agents.brain.label")} className="hidden @[38rem]/agent:flex">
-          {SEGS.map((s) => (
+        <ToggleGroup type="single" variant="outline" value={segs.some((s) => s.id === seg) ? seg : ""} onValueChange={(v) => v && choose(v as Seg)} aria-label={t("settings.agents.brain.label")} className="hidden @[38rem]/agent:flex">
+          {segs.map((s) => (
             <ToggleGroupItem key={s.id} value={s.id} className="h-8 px-3 text-[13px]" data-brain-seg={s.id}>
               {s.labelKey ? t(s.labelKey) : s.label}
             </ToggleGroupItem>
@@ -402,12 +407,12 @@ function BrainEditor({
         </ToggleGroup>
         <div className="w-full @[38rem]/agent:hidden">
           <Field label={t("settings.agents.brain.label")}>
-            <Select value={seg} onValueChange={(v) => choose(v as Seg)}>
+            <Select value={segs.some((s) => s.id === seg) ? seg : undefined} onValueChange={(v) => choose(v as Seg)}>
               <SelectTrigger className="phone:h-10 h-9 w-full" aria-label={t("settings.agents.brain.label")} data-brain-select>
-                <SelectValue />
+                <SelectValue placeholder={t("settings.agents.brain.label")} />
               </SelectTrigger>
               <SelectContent>
-                {SEGS.map((s) => (
+                {segs.map((s) => (
                   <SelectItem key={s.id} value={s.id}>
                     {s.labelKey ? t(s.labelKey) : s.label}
                   </SelectItem>
@@ -418,10 +423,10 @@ function BrainEditor({
         </div>
       </div>
       <div className="flex flex-col gap-2 @[38rem]/agent:pl-[108px]">
-        {unavailable && seg === "harness" ? (
+        {seg === "harness" && (unavailable || native) ? (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px] text-muted-foreground" data-agent-elsewhere>
             <span>{t("settings.agents.brain.runsElsewhere")}</span>
-            {unavailable.setupHere && (
+            {!native && unavailable?.setupHere && (
               <Button size="sm" variant="outline" className="h-8 rounded-lg" onClick={unavailable.setupHere}>
                 {t("settings.agents.brain.setupHere")}
               </Button>
@@ -430,7 +435,7 @@ function BrainEditor({
         ) : seg === "harness" ? (
           <HarnessBrain profile={profile} name={name} pick={pick.kind === "model" ? null : pick} hermes={hermes} onPick={onPick} />
         ) : (
-          <ModelBrain seg={seg} pick={pick.kind === "model" && brainGroupOf(pick.model ?? models?.default) === seg ? pick : null} models={models} effort={effort} onPick={onPick} />
+          <ModelBrain seg={native && seg === "local" ? "api" : seg} pick={pick.kind === "model" && brainGroupOf(pick.model ?? models?.default) === seg ? pick : null} models={models} effort={effort} onPick={onPick} />
         )}
       </div>
     </div>
@@ -826,12 +831,12 @@ function NewAgentCard({ models, hermes, onDone }: { models: Models | null; herme
   const initial = (): BrainPick => {
     const gpt = firstModel("chatgpt");
     if (gpt) return { kind: "model", model: gpt, effort: "low" };
-    if (hermes?.installed)
+    if (!isNativeApp() && hermes?.installed)
       return {
         kind: "hermes",
         profile: hermes.profiles.includes("default") ? "default" : hermes.profiles[0] ?? "default",
       };
-    for (const seg of ["api", "local"] as const) {
+    for (const seg of isNativeApp() ? (["api"] as const) : (["api", "local"] as const)) {
       const m = firstModel(seg);
       if (m) return { kind: "model", model: m, effort: "low" };
     }
@@ -1268,14 +1273,16 @@ function ProvidersCard({ saved, models, onChanged }: { saved: SettingsResponse; 
     <Card>
       {chatGptSignInHere() ? <ChatGptRow onChanged={onChanged} /> : <Block title="ChatGPT" description={t("settings.agents.providers.chatgptDesktopOnly")} />}
       <ApiProvidersBlock saved={saved} onChanged={onChanged} />
-      <LocalProviderRow saved={saved} models={models} onChanged={onChanged} />
+      {!isNativeApp() && <LocalProviderRow saved={saved} models={models} onChanged={onChanged} />}
     </Card>
   );
 }
 
 function ChatGptRow({ onChanged }: { onChanged(): void }) {
   const { t } = useI18n();
-  const { status, busy, failure, remote, waitingUrl, start, cancel, signOut } = useChatGptSignIn();
+  const { status, busy, failure, remote, waitingUrl, start: signIn, cancel, signOut } = useChatGptSignIn();
+  const consent = useAiConsent();
+  const start = () => consent.confirm(["chatgpt"], () => void signIn());
   const signedIn = !!status?.signedIn;
   const was = useRef<boolean | null>(null);
   useEffect(() => {
@@ -1338,6 +1345,7 @@ function ChatGptRow({ onChanged }: { onChanged(): void }) {
         </p>
       )}
       {failure && <p className="text-[13px] text-destructive">{failure}</p>}
+      {consent.dialog}
     </Block>
   );
 }
@@ -1345,6 +1353,7 @@ function ChatGptRow({ onChanged }: { onChanged(): void }) {
 type ApiProviderRowSpec = {
   id: string;
   label: string;
+  host: string;
   env: string;
   placeholder: string;
   docsUrl: string;
@@ -1354,6 +1363,7 @@ const API_PROVIDER_ROWS: ApiProviderRowSpec[] = [
   {
     id: "openrouter",
     label: "OpenRouter",
+    host: "openrouter.ai",
     env: "OPENROUTER_API_KEY",
     placeholder: "sk-or-…",
     docsUrl: "https://openrouter.ai/keys",
@@ -1361,6 +1371,7 @@ const API_PROVIDER_ROWS: ApiProviderRowSpec[] = [
   ...DIRECT_PROVIDERS.map((p) => ({
     id: p.id,
     label: p.label,
+    host: p.host,
     env: p.apiKeyEnv,
     placeholder: p.keyPlaceholder,
     docsUrl: p.docsUrl,
@@ -1369,6 +1380,7 @@ const API_PROVIDER_ROWS: ApiProviderRowSpec[] = [
 
 function ApiProvidersBlock({ saved, onChanged }: { saved: SettingsResponse; onChanged(): void }) {
   const { t } = useI18n();
+  const consent = useAiConsent();
   const [status, setStatus] = useState<Record<string, boolean>>(() => ({ ...saved.keyStatus }));
   const [openId, setOpenId] = useState<string | null>(null);
   const [values, setValues] = useState<Record<string, string>>({});
@@ -1383,6 +1395,11 @@ function ApiProvidersBlock({ saved, onChanged }: { saved: SettingsResponse; onCh
     window.addEventListener(AI_KEYS_EVENT, onKeys);
     return () => window.removeEventListener(AI_KEYS_EVENT, onKeys);
   }, []);
+
+  const saveKey = (row: ApiProviderRowSpec, v: string) => {
+    if (!v.trim()) return void save(row, v);
+    consent.confirm([row.host], () => void save(row, v));
+  };
 
   const save = async (row: ApiProviderRowSpec, v: string) => {
     setBusy(row.id);
@@ -1463,9 +1480,9 @@ function ApiProvidersBlock({ saved, onChanged }: { saved: SettingsResponse; onCh
                       className="phone:h-10 h-8.5 w-full font-mono text-[13px] @[24rem]/key:w-auto @[24rem]/key:flex-1"
                       value={val}
                       onChange={(e) => setValues((prev) => ({ ...prev, [row.id]: e.target.value }))}
-                      onKeyDown={(e) => e.key === "Enter" && val.trim() && void save(row, val)}
+                      onKeyDown={(e) => e.key === "Enter" && val.trim() && saveKey(row, val)}
                     />
-                    <Button size="sm" className="phone:h-10 h-8.5" disabled={busy === row.id || !val.trim()} onClick={() => void save(row, val)}>
+                    <Button size="sm" className="phone:h-10 h-8.5" disabled={busy === row.id || !val.trim()} onClick={() => saveKey(row, val)}>
                       {busy === row.id ? <Loader2 className="size-3.5 animate-spin" /> : null}
                       {t("settings.common.save")}
                     </Button>
@@ -1475,23 +1492,26 @@ function ApiProvidersBlock({ saved, onChanged }: { saved: SettingsResponse; onCh
                       </Button>
                     )}
                   </div>
-                  <div>
-                    <a
-                      href={row.docsUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-                    >
-                      {t("settings.agents.providers.getKey")}
-                      <ExternalLink className="size-3" />
-                    </a>
-                  </div>
+                  {canShowPurchases() && (
+                    <div>
+                      <a
+                        href={row.docsUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                      >
+                        {t("settings.agents.providers.getKey")}
+                        <ExternalLink className="size-3" />
+                      </a>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
           );
         })}
       </div>
+      {consent.dialog}
     </Block>
   );
 }

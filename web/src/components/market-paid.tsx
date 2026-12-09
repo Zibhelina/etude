@@ -15,11 +15,12 @@ import { AGE_CELL, DetailLayout, niceDate, paragraphs, withSlot, type InfoCell }
 import { Comments, socialCells, TileCounts, useEntryStats, Votes } from "@/components/market-social";
 import type { EntryCounts } from "@/lib/market-social";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { appleDecks, buyDeck, type AppleDeck } from "@/lib/storekit";
+import { appleDecks, buyDeck, restore, STOREKIT_EVENT, type AppleDeck } from "@/lib/storekit";
 import { account, bytes, IMMEDIATE_ACCESS_TEXT, money, openOutside, openOutsideAsync, type Creator, type LibraryItem, type Listing, type PaidEntry, type RevokedItem, type Sales } from "@/lib/account";
+import { ACCOUNT_EVENT } from "@/components/settings-account";
 import { etudeFetch } from "@/lib/transport";
 import { api } from "@/lib/api";
-import { canShowPurchases } from "@/lib/platform";
+import { canShowPurchases, isIOSApp } from "@/lib/platform";
 import { navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
 import { isOfficial, OfficialSeal } from "@/components/market-official";
@@ -158,7 +159,7 @@ export function prefetchPaidGallery(slug: string, warmImages = 3): Promise<strin
 /** A paid deck's page in the Market: the same layout as a free entry, with Buy where purchases may be shown. */
 export function PaidDetail({ entry, signedIn, menu, notice, onBack, onChanged }: { entry: PaidEntry; signedIn: boolean; menu?: React.ReactNode; notice?: React.ReactNode; onBack(): void; onChanged(): void }) {
   const { t, locale } = useI18n();
-  const [busy, setBusy] = useState<null | "buy" | "install">(null);
+  const [busy, setBusy] = useState<null | "buy" | "install" | "restore">(null);
   const [confirming, setConfirming] = useState(false);
   const [askingRegion, setAskingRegion] = useState(false);
   // Creators' decks are sold only to some countries (the server's marketRules); null when sold everywhere.
@@ -188,7 +189,34 @@ export function PaidDetail({ entry, signedIn, menu, notice, onBack, onChanged }:
     let live = true;
     appleDecks().then((ds) => { if (live) setApple(ds.find((d) => d.listing === entry.listing && d.product) ?? null); }).catch(() => {});
     return () => { live = false; };
-  }, [entry.listing, entry.owned]);
+  }, [entry.listing, entry.owned, signedIn]);
+  const restorePurchases = async () => {
+    if (!signedIn) {
+      toast(t("market.paid.restoreSignIn"));
+      navigate("/settings#account");
+      return;
+    }
+    setBusy("restore");
+    try {
+      const r = await restore();
+      if (r.cancelled) return;
+      if (r.restoredDecks > 0) {
+        toast.success(t("sync.plans.restore.decksRestored", { count: r.restoredDecks, n: fmtNumber(r.restoredDecks) }));
+        onChanged();
+      } else if (r.active) {
+        toast.success(t("sync.plans.toast.active"));
+        onChanged();
+      } else if (r.errors.length) {
+        toast.error(t("sync.plans.error.restore"), { description: r.errors[0] });
+      } else {
+        toast(t("market.paid.restoreNone"));
+      }
+    } catch (e) {
+      toast.error(t("sync.plans.error.restore"), { description: msg(e) });
+    } finally {
+      setBusy(null);
+    }
+  };
   const buyInApp = async () => {
     if (!apple) return;
     if (!signedIn) return navigate("/settings#account");
@@ -261,10 +289,18 @@ export function PaidDetail({ entry, signedIn, menu, notice, onBack, onChanged }:
       <DeliveryConfirmDialog open={confirming} name={entry.name} onClose={() => setConfirming(false)} onConfirm={() => void install(true)} />
     </>
   ) : apple?.product ? (
-    <Button className="mk-big gap-1.5" disabled={!!busy} onClick={() => void buyInApp()} data-buy-in-app>
-      {busy ? <Loader2 className="size-4 animate-spin" /> : <ShoppingBag className="size-4" />}
-      {signedIn ? t("market.paid.buyWithPrice", { price: apple.product.displayPrice }) : t("market.paid.signInToBuy")}
-    </Button>
+    <>
+      <Button className="mk-big gap-1.5" disabled={!!busy} onClick={() => void buyInApp()} data-buy-in-app>
+        {busy === "buy" ? <Loader2 className="size-4 animate-spin" /> : <ShoppingBag className="size-4" />}
+        {signedIn ? t("market.paid.buyWithPrice", { price: apple.product.displayPrice }) : t("market.paid.signInToBuy")}
+      </Button>
+      {isIOSApp() && (
+        <Button variant="outline" className="mk-big gap-1.5" disabled={!!busy} onClick={() => void restorePurchases()} data-restore-purchases>
+          {busy === "restore" && <Loader2 className="size-4 animate-spin" />}
+          {t("sync.plans.restorePurchases")}
+        </Button>
+      )}
+    </>
   ) : canShowPurchases() ? (
     <>
       <Button className="mk-big gap-1.5" disabled={!!busy} onClick={() => void buy()} data-buy>
@@ -273,6 +309,11 @@ export function PaidDetail({ entry, signedIn, menu, notice, onBack, onChanged }:
       </Button>
       <BuyerRegionDialog open={Boolean(askingRegion && regions)} name={entry.name} countries={regions} onClose={() => setAskingRegion(false)} onContinue={() => void buy(true)} />
     </>
+  ) : isIOSApp() ? (
+    <Button variant="outline" className="mk-big gap-1.5" disabled={!!busy} onClick={() => void restorePurchases()} data-restore-purchases>
+      {busy === "restore" && <Loader2 className="size-4 animate-spin" />}
+      {t("sync.plans.restorePurchases")}
+    </Button>
   ) : null;
   return (
     <DetailLayout
@@ -360,7 +401,16 @@ export function usePaidIndex() {
       setLoaded(true);
     }
   }, []);
-  useEffect(() => void load(), [load]);
+  useEffect(() => {
+    void load();
+    const onChange = () => void load();
+    window.addEventListener(ACCOUNT_EVENT, onChange);
+    window.addEventListener(STOREKIT_EVENT, onChange);
+    return () => {
+      window.removeEventListener(ACCOUNT_EVENT, onChange);
+      window.removeEventListener(STOREKIT_EVENT, onChange);
+    };
+  }, [load]);
   return { entries, signedIn, available, loaded, reload: load };
 }
 
@@ -387,8 +437,44 @@ export function LibraryView() {
       setError(msg(e));
     }
   }, [t]);
-  useEffect(() => void load(), [load]);
+  useEffect(() => {
+    void load();
+    const onChange = () => void load();
+    window.addEventListener(ACCOUNT_EVENT, onChange);
+    window.addEventListener(STOREKIT_EVENT, onChange);
+    return () => {
+      window.removeEventListener(ACCOUNT_EVENT, onChange);
+      window.removeEventListener(STOREKIT_EVENT, onChange);
+    };
+  }, [load]);
   const [confirming, setConfirming] = useState<LibraryItem | null>(null);
+  const restorePurchases = async () => {
+    if (!signedIn) {
+      toast(t("market.paid.restoreSignIn"));
+      navigate("/settings#account");
+      return;
+    }
+    setBusy("restore");
+    try {
+      const r = await restore();
+      if (r.cancelled) return;
+      if (r.restoredDecks > 0) {
+        toast.success(t("sync.plans.restore.decksRestored", { count: r.restoredDecks, n: fmtNumber(r.restoredDecks) }));
+        await load();
+      } else if (r.active) {
+        toast.success(t("sync.plans.toast.active"));
+        await load();
+      } else if (r.errors.length) {
+        toast.error(t("sync.plans.error.restore"), { description: r.errors[0] });
+      } else {
+        toast(t("market.paid.restoreNone"));
+      }
+    } catch (e) {
+      toast.error(t("sync.plans.error.restore"), { description: msg(e) });
+    } finally {
+      setBusy(null);
+    }
+  };
   const install = async (l: LibraryItem, immediateAccess = false) => {
     if (l.needsDeliveryConfirmation && !immediateAccess) return setConfirming(l);
     setConfirming(null);
@@ -406,7 +492,14 @@ export function LibraryView() {
   const head = (
     <div className="mk-lhead">
       <span>{t("market.library.boughtHeading")}{lib && lib.length > 0 && <i>{lib.length}</i>}</span>
-      <small>{t("market.library.boughtSub")}</small>
+      {isIOSApp() ? (
+        <Button variant="ghost" size="sm" className="gap-1.5 text-foreground" disabled={busy === "restore"} onClick={() => void restorePurchases()} data-restore-purchases>
+          {busy === "restore" && <Loader2 className="size-3.5 animate-spin" />}
+          {t("sync.plans.restorePurchases")}
+        </Button>
+      ) : (
+        <small>{t("market.library.boughtSub")}</small>
+      )}
     </div>
   );
   let body: React.ReactNode;

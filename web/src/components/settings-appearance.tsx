@@ -71,6 +71,8 @@ import { MINIMI_MAX } from "../../../src/core/minimi.ts";
 import { profilesApi } from "@/lib/agent-profiles";
 import { BUILTIN_THEMES, MAX_THEME_CSS, accentText, THEME_GROUPS, exportTheme, freeThemeId, normalizeTheme, parseThemeFile, sanitizeCss } from "../../../src/core/themes.ts";
 import { cn } from "@/lib/utils";
+import { usePhone } from "@/lib/phone";
+import { saveBlobFile } from "@/lib/local-url";
 import { useRetainedValue } from "@/lib/motion-presence";
 import { SmoothFold } from "@/components/ui/smooth-fold";
 
@@ -90,12 +92,7 @@ const stripMeta = (t: Theme & { builtin?: boolean; selected?: boolean }): Theme 
 };
 
 function download(name: string, data: unknown) {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2) + "\n"], { type: "application/json" }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  void saveBlobFile(new Blob([JSON.stringify(data, null, 2) + "\n"], { type: "application/json" }), name).catch(() => {});
 }
 
 const ACCENT_LABEL_KEYS: Record<string, string> = {
@@ -174,6 +171,7 @@ const themeVarLabel = (name: string, fallback: string, t: TranslateFn) => (THEME
 
 export function AppearanceSection() {
   const { t } = useI18n();
+  const phone = usePhone();
   const [themes, setThemes] = useState<ListedTheme[] | null>(null);
   const [selected, setSelected] = useState<string>(currentTheme().id);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -335,7 +333,7 @@ export function AppearanceSection() {
         />
       )}
 
-      {!editing && <WorkspaceSidebarBlock />}
+      {!editing && !phone && <WorkspaceSidebarBlock />}
       {!editing && <SoundsBlock />}
       {!editing && <ReduceMotionBlock />}
       {!editing && <LanguageBlock />}

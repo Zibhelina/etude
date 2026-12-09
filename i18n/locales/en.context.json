@@ -28154,5 +28154,233 @@
     "vars": {
       "n": "Formatted number of lapses"
     }
+  },
+  "market.paid.restoreNone": {
+    "description": "Toast shown in Market on iOS when Restore Purchases finds no App Store purchases.",
+    "kind": "sentence"
+  },
+  "market.paid.restoreSignIn": {
+    "description": "Toast shown when a signed-out iOS user taps Restore Purchases in Market.",
+    "kind": "sentence"
+  },
+  "settings.ai.etude.signInPromptCredits": {
+    "description": "Prompt shown in Etude AI settings when signed out and server advertises welcome credits. Preserve <sync> and <account> tags.",
+    "kind": "sentence",
+    "vars": {
+      "credits": "Formatted number of free welcome AI credits"
+    }
+  },
+  "settings.onboarding.account.openaiHintNative": {
+    "description": "Hint under OpenAI API key in onboarding on store apps (no pricing copy).",
+    "kind": "sentence"
+  },
+  "settings.onboarding.account.openrouterHintNative": {
+    "description": "Hint under OpenRouter in onboarding on store apps (no pricing copy).",
+    "kind": "sentence"
+  },
+  "settings.onboarding.agentsAiEyebrow": {
+    "description": "Eyebrow label for AI setup step when onboarding for AI Agents.",
+    "kind": "label"
+  },
+  "settings.onboarding.agentsAiLeadDesktop": {
+    "description": "Subtitle for AI setup step when onboarding for AI Agents on desktop.",
+    "kind": "sentence"
+  },
+  "settings.onboarding.agentsAiLeadNative": {
+    "description": "Subtitle for AI setup step when onboarding for AI Agents on mobile apps (no local server mention).",
+    "kind": "sentence"
+  },
+  "settings.onboarding.agentsAiNoHint": {
+    "description": "Hint under Set up later option in Agents AI onboarding step.",
+    "kind": "sentence"
+  },
+  "settings.onboarding.agentsAiNoTitle": {
+    "description": "Option title to skip AI provider setup during Agents onboarding.",
+    "kind": "label"
+  },
+  "settings.onboarding.agentsAiTitle": {
+    "description": "Heading for AI setup step when onboarding for AI Agents.",
+    "kind": "heading"
+  },
+  "settings.onboarding.agentsAiYesHintDesktop": {
+    "description": "Hint under Yes, connect a provider on desktop.",
+    "kind": "sentence"
+  },
+  "settings.onboarding.agentsAiYesHintNative": {
+    "description": "Hint under Yes, connect a provider on mobile apps (no local server).",
+    "kind": "sentence"
+  },
+  "settings.onboarding.agentsAiYesTitle": {
+    "description": "Option title to connect an AI provider during Agents onboarding.",
+    "kind": "label"
+  },
+  "settings.onboarding.agreeUseEtudeAi": {
+    "description": "Primary button in iOS onboarding that records AI consent and selects Etude AI.",
+    "kind": "button"
+  },
+  "settings.onboarding.aiProvider": {
+    "description": "Summary row label for chosen AI provider on Done step.",
+    "kind": "label"
+  },
+  "settings.onboarding.audience.eyebrow": {
+    "description": "Eyebrow and summary row label for workspace selection in onboarding.",
+    "kind": "label"
+  },
+  "settings.onboarding.audience.groupAria": {
+    "description": "ARIA label for workspace preset radio group.",
+    "kind": "label"
+  },
+  "settings.onboarding.audience.leadDesktop": {
+    "description": "Lead sentence on workspace step on desktop and iPad (with sidebar).",
+    "kind": "sentence"
+  },
+  "settings.onboarding.audience.leadPhone": {
+    "description": "Lead sentence on workspace step on phones (no sidebar or right-click mention).",
+    "kind": "sentence"
+  },
+  "settings.onboarding.audience.preset.agents.hint": {
+    "description": "Description for AI Agents workspace preset on desktop/iPad.",
+    "kind": "sentence"
+  },
+  "settings.onboarding.audience.preset.agents.hintPhone": {
+    "description": "Description for AI Agents workspace preset on phone.",
+    "kind": "sentence"
+  },
+  "settings.onboarding.audience.preset.agents.title": {
+    "description": "Title for AI Agents workspace preset.",
+    "kind": "label"
+  },
+  "settings.onboarding.audience.preset.calendar.hint": {
+    "description": "Description for Calendar workspace preset.",
+    "kind": "sentence"
+  },
+  "settings.onboarding.audience.preset.calendar.title": {
+    "description": "Title for Calendar workspace preset.",
+    "kind": "label"
+  },
+  "settings.onboarding.audience.preset.flashcards.hint": {
+    "description": "Description for Simple Flashcards workspace preset on desktop/iPad.",
+    "kind": "sentence"
+  },
+  "settings.onboarding.audience.preset.flashcards.hintPhone": {
+    "description": "Description for Simple Flashcards workspace preset on phone.",
+    "kind": "sentence"
+  },
+  "settings.onboarding.audience.preset.flashcards.title": {
+    "description": "Title for Simple Flashcards workspace preset.",
+    "kind": "label"
+  },
+  "settings.onboarding.audience.preset.notes.hint": {
+    "description": "Description for Note-Taking workspace preset.",
+    "kind": "sentence"
+  },
+  "settings.onboarding.audience.preset.notes.title": {
+    "description": "Title for Note-Taking workspace preset.",
+    "kind": "label"
+  },
+  "settings.onboarding.audience.preset.study.hint": {
+    "description": "Description for Study (Full suite) workspace preset.",
+    "kind": "sentence"
+  },
+  "settings.onboarding.audience.preset.study.title": {
+    "description": "Title for Study (Full suite) workspace preset.",
+    "kind": "label"
+  },
+  "settings.onboarding.audience.previewAria": {
+    "description": "ARIA label for live sidebar preview card in onboarding.",
+    "kind": "label"
+  },
+  "settings.onboarding.audience.startsOn": {
+    "description": "Caption showing which home screen the selected preset opens on.",
+    "kind": "label",
+    "vars": {
+      "home": "Name of the starting screen"
+    }
+  },
+  "settings.onboarding.audience.tabsOfTotal": {
+    "description": "Caption showing how many sidebar tabs are visible out of the total.",
+    "kind": "label",
+    "vars": {
+      "shown": "Number of visible tabs",
+      "total": "Total number of tabs"
+    }
+  },
+  "settings.onboarding.audience.title": {
+    "description": "Main heading on the onboarding workspace step.",
+    "kind": "heading"
+  },
+  "settings.onboarding.audience.visibleItemsSr": {
+    "description": "Screen-reader text listing visible sidebar items for the selected preset.",
+    "kind": "sentence",
+    "vars": {
+      "items": "Comma-separated list of visible sidebar item names"
+    }
+  },
+  "settings.onboarding.doneSidebarNote": {
+    "description": "Note on onboarding Done step on desktop/iPad explaining how to customize sidebar tabs.",
+    "kind": "sentence"
+  },
+  "settings.onboarding.existingKeyHelp": {
+    "description": "Neutral instructions in store apps to paste an existing API key. Preserve <code> tags.",
+    "kind": "sentence",
+    "vars": {
+      "name": "Provider name",
+      "prefix": "Expected API key prefix"
+    }
+  },
+  "settings.onboarding.nativeAiEtudeHint": {
+    "description": "Hint under Etude AI option in store-app onboarding when user picks None of these.",
+    "kind": "sentence"
+  },
+  "settings.onboarding.nativeAiEtudeTitle": {
+    "description": "Title for Etude AI option in store-app onboarding.",
+    "kind": "label"
+  },
+  "settings.onboarding.nativeAiKeyHint": {
+    "description": "Hint under Paste an existing API key option in store-app onboarding.",
+    "kind": "sentence"
+  },
+  "settings.onboarding.nativeAiKeyTitle": {
+    "description": "Title for Paste an existing API key option in store-app onboarding.",
+    "kind": "label"
+  },
+  "settings.onboarding.nativeAiLead": {
+    "description": "Lead sentence on store-app AI choice screen when user picks None of these.",
+    "kind": "sentence"
+  },
+  "settings.onboarding.nativeAiTitle": {
+    "description": "Heading on store-app AI choice screen when user picks None of these.",
+    "kind": "heading"
+  },
+  "settings.onboarding.openAgents": {
+    "description": "Primary finish button when landing on Agents on desktop/iPad.",
+    "kind": "button"
+  },
+  "settings.onboarding.openAsk": {
+    "description": "Primary finish button when landing on Ask on phone.",
+    "kind": "button"
+  },
+  "settings.onboarding.openCalendar": {
+    "description": "Primary finish button when landing on Calendar.",
+    "kind": "button"
+  },
+  "settings.onboarding.openNotebook": {
+    "description": "Primary finish button when landing on Notebook.",
+    "kind": "button"
+  },
+  "settings.onboarding.syncLeadWorkspace": {
+    "description": "Lead sentence on onboarding Sync step for non-study workspaces.",
+    "kind": "sentence"
+  },
+  "settings.onboarding.useEtudeAi": {
+    "description": "Primary button in store-app onboarding to select Etude AI.",
+    "kind": "button"
+  },
+  "sync.plans.restore.decksRestored": {
+    "description": "Toast shown when Restore Purchases restores one or more purchased decks.",
+    "kind": "sentence",
+    "vars": {
+      "n": "Formatted count of restored decks"
+    }
   }
 }

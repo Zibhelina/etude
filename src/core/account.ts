@@ -45,6 +45,23 @@ interface Saved {
 export type SyncTier = "basic" | "plus" | "max";
 export type CreditPackId = "pack_10k" | "pack_50k";
 
+/** Public capabilities and store product catalog returned by `GET /v1/server`. */
+export interface ServerInfo {
+  billing?: boolean;
+  market?: boolean;
+  quotaBytes?: number;
+  passkeys?: { rpId: string };
+  appleProducts?: string[];
+  appleProductTiers?: Record<string, SyncTier | { tier: SyncTier; interval: "monthly" | "yearly" }>;
+  appleCreditPacks?: Record<string, string>;
+  /** Public list of non-consumable App Store decks so signed-out iOS users can discover them. */
+  appleDecks?: { listing: string; productId: string }[];
+  googleProducts?: { productIds: string[]; basePlans: string[] };
+  googleBasePlanTiers?: Record<string, SyncTier | { tier: SyncTier; interval: "monthly" | "yearly" }>;
+  googleCreditPacks?: Record<string, string>;
+  [key: string]: unknown;
+}
+
 /** The ticket from a 401 `second_factor_required`, or null for any other error. */
 export function secondStepFrom(e: unknown): PendingSecondStep | null {
   if (!(e instanceof AccountError) || e.code !== "second_factor_required" || typeof e.data.ticket !== "string") return null;
@@ -239,6 +256,8 @@ export class AccountClient {
   }
 
   // ── status ────────────────────────────────────────────────────
+  /** Public server capabilities (`GET /v1/server`), callable while signed out. */
+  serverInfo = (): Promise<ServerInfo> => this.json("GET", "/v1/server", undefined, false);
   /** What the app shows in Settings → Account. Never throws for a server that is down; reports `offline` instead. */
   /** Several screens ask at once (Settings has four): they share one answer while it's on its way. */
   status() {

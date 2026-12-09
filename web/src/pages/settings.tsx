@@ -210,9 +210,10 @@ function searchHits(q: string) {
   const w = q.toLowerCase().trim().split(/\s+/).filter(Boolean);
   if (!w.length) return [];
   return INDEX.filter((e) => desktopApp() || !["The etude command", "Use with an AI agent", "Logs"].includes(e.label))
-    // Notes isn't on phones yet, nor its file editor's keys. Plugins are desktop and web only.
-    .filter((e) => !isPhone() || (e.label !== "Vim keys" && e.label !== "Notes files"))
+    // Notes isn't on phones yet, nor its file editor's keys or desktop sidebar shortcuts. Plugins are desktop and web only.
+    .filter((e) => !isPhone() || (e.label !== "Vim keys" && e.label !== "Notes files" && e.label !== "Anywhere"))
     .filter((e) => !isNativeApp() || e.g !== "plugins")
+    .filter((e) => canShowPurchases() || e.label !== "Selling decks")
     .filter((e) => {
       const t = `${e.label} ${searchLabel(e.label)} ${e.words} ${ALL_GROUPS.find((group) => group.id === e.g)?.label ?? ""} ${groupLabel(e.g)}`.toLowerCase();
       return w.every((v) => t.includes(v));

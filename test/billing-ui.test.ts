@@ -57,3 +57,56 @@ test("Store plans: read the server's tier and credit-pack maps as it sends them"
   ]);
   assert.deepEqual(storeCreditPacks({ "etude_credits_10k": "pack_10k" }), [{ productId: "etude_credits_10k", pack: "pack_10k" }]);
 });
+
+test("App Store review invariants: no external AI purchase steering, iOS restore & credits, clean native surfaces", () => {
+  const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+  const onboarding = read("web/src/components/onboarding.tsx");
+  const agents = read("web/src/components/settings-agents.tsx");
+  const chatgpt = read("web/src/components/settings-chatgpt.tsx");
+  const account = read("web/src/components/settings-account.tsx");
+  const plans = read("web/src/components/app-store-plans.tsx");
+  const paid = read("web/src/components/market-paid.tsx");
+  const storekit = read("web/src/lib/storekit.ts");
+  const notes = read("web/src/pages/notes.tsx");
+  const settings = read("web/src/pages/settings.tsx");
+  const ai = read("web/src/components/settings-ai.tsx");
+  const voice = read("web/src/components/voice-dictation-dialog.tsx");
+  const app = read("web/src/App.tsx");
+  const appearance = read("web/src/components/settings-appearance.tsx");
+  const shortcuts = read("web/src/components/settings-shortcuts.tsx");
+
+  // 1. No external AI purchase steering on store apps
+  assert.match(onboarding, /if \(purchases\) \{\s*return \(\s*<GuidedOpenRouter/);
+  assert.match(onboarding, /\{purchases && \(\s*<Note>[\s\S]*openRouterCost[\s\S]*openAiCost/);
+  assert.match(onboarding, /!result\?\.ok && purchases \? <Ghost href=/);
+  assert.match(agents, /\{canShowPurchases\(\) && \([\s\S]*settings\.agents\.providers\.getKey/);
+  assert.match(chatgpt, /signedIn && status && canShowPurchases\(\) \?/);
+
+  // 2. Paid deck discovery while signed out, restore counts decks, re-drain on sign-in, always-underlined legal links
+  assert.match(storekit, /account\.serverInfo\(\)/);
+  assert.match(storekit, /Array\.isArray\(info\?\.appleDecks\)/);
+  assert.match(storekit, /if \(res\.deck\) restoredDecks\+\+;/);
+  assert.match(storekit, /window\.addEventListener\("etude:account", drain\)/);
+  assert.match(plans, /else if \(r\.restoredDecks > 0\)/);
+  assert.doesNotMatch(plans, /hover:underline/);
+  assert.match(paid, /window\.addEventListener\(ACCOUNT_EVENT, onChange\)/);
+  assert.ok((paid.match(/data-restore-purchases/g) ?? []).length >= 3, "Restore Purchases in PaidDetail (with & without product) and LibraryView");
+
+  // 3. Free accounts can buy AI credits in Account & Sync, and iOS account deletion always reminds about Apple subscriptions
+  assert.match(account, /isNativeApp\(\) && storePacks\.length > 0 && \(\s*<AppStoreCreditPacks/);
+  assert.match(account, /st\.billing\?\.source === "apple" \|\| \(isIOSApp\(\) && !st\.billing\?\.source\)/);
+
+  // 4. No beta disclaimer in Notes
+  assert.doesNotMatch(notes, /notes\.empty\.betaNote/);
+
+  // 5. Desktop leaks hidden on native/phone + AI consent in settings-agents
+  assert.match(app, /if \(phone && path === "\/agents"\) navigate\("\/ask", \{ replace: true \}\)/);
+  assert.match(appearance, /!editing && !phone && <WorkspaceSidebarBlock \/>/);
+  assert.match(shortcuts, /g\.id !== "anywhere"/);
+  assert.match(settings, /canShowPurchases\(\) \|\| e\.label !== "Selling decks"/);
+  assert.match(ai, /\(!isNativeApp\(\) \|\| p\.id !== "local"\)/);
+  assert.match(agents, /!isNativeApp\(\) && <LocalProviderRow/);
+  assert.match(agents, /consent\.confirm\(\["chatgpt"\]/);
+  assert.match(agents, /consent\.confirm\(\[row\.host\]/);
+  assert.match(voice, /const allowLocal = !isNativeApp\(\);/);
+});

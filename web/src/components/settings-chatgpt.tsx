@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { api } from "@/lib/api";
 import { chatGptSignInHere, inNativeShell } from "@/lib/native";
+import { canShowPurchases } from "@/lib/platform";
 import { t as translate, useI18n } from "@/lib/i18n";
 import { navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
@@ -279,7 +280,7 @@ export function ChatGptBlock({ provider, error, onChange }: { provider: ChatGptP
       }
       stackAside
       aside={
-        signedIn && status ? (
+        signedIn && status && canShowPurchases() ? (
           <a href={status.usageUrl} target="_blank" rel="noreferrer" className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
             {t("settings.ai.chatgpt.manageUsage")}
           </a>

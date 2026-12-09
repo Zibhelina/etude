@@ -22,6 +22,7 @@ import {
   Server,
   SlidersHorizontal,
   Smartphone,
+  Sparkles,
   Star,
   Terminal,
   ChevronRight,
@@ -42,6 +43,7 @@ import { account, openOutside } from "@/lib/account";
 import { jsonFetch } from "@/lib/http";
 import { chatGptSignInHere, inNativeShell, saveApiKey, serverless } from "@/lib/native";
 import { canShowPurchases, isNativeApp } from "@/lib/platform";
+import { usePhone } from "@/lib/phone";
 import { appPath, navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
 import type { PresenceProps } from "@/lib/motion-presence";
@@ -323,6 +325,7 @@ export function Onboarding({ onFinish, initialHref, presenceProps }: { onFinish(
   }, []);
 
   const fun = useFunMode();
+  const phone = usePhone();
 
   return (
     <MorphCtx.Provider value={morph}>
@@ -358,7 +361,7 @@ export function Onboarding({ onFinish, initialHref, presenceProps }: { onFinish(
                 data-ob-col
                 className={cn(
                   "relative flex w-full flex-col px-0.5 my-auto md:mb-auto md:px-1",
-                  step === "audience" ? "max-w-[820px] md:mt-[4.5vh]" : "max-w-[520px] md:mt-[6vh]",
+                  step === "audience" && !phone ? "max-w-[820px] md:mt-[4.5vh]" : "max-w-[520px] md:mt-[6vh]",
                   step === "welcome" && "items-center text-center",
                 )}
               >
@@ -438,7 +441,16 @@ function Welcome({ fun, onStart, onSignIn }: { fun: boolean; onStart(): void; on
   );
 }
 
+function presetTitle(id: WorkspacePresetId) {
+  return tr(`settings.onboarding.audience.preset.${id}.title`);
+}
+function presetHint(id: WorkspacePresetId, phone: boolean) {
+  if (phone && (id === "agents" || id === "flashcards")) return tr(`settings.onboarding.audience.preset.${id}.hintPhone`);
+  return tr(`settings.onboarding.audience.preset.${id}.hint`);
+}
+
 function AudienceStep({ audience, onChange, onNext }: { audience: WorkspacePresetId; onChange(a: WorkspacePresetId): void; onNext(): void }) {
+  const phone = usePhone();
   const active = WORKSPACE_PRESETS_BY_ID[audience];
   const visibleSet = useMemo(() => new Set<SidebarRoute>(active.visible), [active]);
   const labelFor = (route: SidebarRoute) => {
@@ -453,12 +465,15 @@ function AudienceStep({ audience, onChange, onNext }: { audience: WorkspacePrese
 
   return (
     <>
-      <Title eyebrow="Workspace" lead="We'll shape your sidebar around it. Everything else stays one right-click away.">
-        What do you want from Etude?
+      <Title
+        eyebrow={tr("settings.onboarding.audience.eyebrow")}
+        lead={tr(phone ? "settings.onboarding.audience.leadPhone" : "settings.onboarding.audience.leadDesktop")}
+      >
+        {tr("settings.onboarding.audience.title")}
       </Title>
 
-      <div className="mt-5 grid grid-cols-1 gap-5 md:mt-6 md:grid-cols-[minmax(0,1fr)_272px] md:items-stretch">
-        <div role="radiogroup" aria-label="Workspace preset" className="flex flex-col gap-2">
+      <div className={cn("mt-5 gap-5 md:mt-6", phone ? "flex flex-col" : "grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_272px] md:items-stretch")}>
+        <div role="radiogroup" aria-label={tr("settings.onboarding.audience.groupAria")} className="flex flex-col gap-2">
           {WORKSPACE_PRESETS.map((preset, idx) => {
             const Icon = AUDIENCE_ICON[preset.id];
             const selected = audience === preset.id;
@@ -489,10 +504,10 @@ function AudienceStep({ audience, onChange, onNext }: { audience: WorkspacePrese
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-[14.5px] leading-[1.3] font-medium tracking-[-0.01em] text-foreground">
-                    {preset.onboardingTitle}
+                    {presetTitle(preset.id)}
                   </span>
                   <span className="mt-0.5 block text-[12.5px] leading-[1.38] font-normal text-pretty text-muted-foreground">
-                    {preset.onboardingHint}
+                    {presetHint(preset.id, phone)}
                   </span>
                 </span>
                 <span
@@ -510,8 +525,9 @@ function AudienceStep({ audience, onChange, onNext }: { audience: WorkspacePrese
           })}
         </div>
 
-        {/* Live miniature Etude shell preview showing the exact sidebar rows and home screen */}
-        <div className="flex flex-col" aria-label="Live sidebar preview">
+        {/* Live miniature Etude shell preview showing the exact sidebar rows and home screen (desktop & iPad only) */}
+        {!phone && (
+        <div className="flex flex-col" aria-label={tr("settings.onboarding.audience.previewAria")}>
           <div className="flex min-h-[280px] flex-1 overflow-hidden rounded-[15px] border border-border bg-card md:min-h-0">
             {/* Mini sidebar */}
             <div className="flex w-[144px] shrink-0 flex-col border-r border-border bg-sidebar px-2 py-2.5">
@@ -670,12 +686,14 @@ function AudienceStep({ audience, onChange, onNext }: { audience: WorkspacePrese
             className="mt-2 px-0.5 text-[11.5px] leading-[1.4] text-muted-foreground tabular-nums"
           >
             <span className="font-medium text-foreground/80">
-              {active.visible.length} of {SIDEBAR_ITEMS.length} tabs
+              {tr("settings.onboarding.audience.tabsOfTotal", { shown: active.visible.length, total: SIDEBAR_ITEMS.length })}
             </span>
-            {" · "}Starts on {homeLabel}
-            <span className="sr-only">. Visible sidebar items: {tabNames.join(", ")}</span>
+            {" · "}
+            {tr("settings.onboarding.audience.startsOn", { home: homeLabel })}
+            <span className="sr-only">. {tr("settings.onboarding.audience.visibleItemsSr", { items: tabNames.join(", ") })}</span>
           </p>
         </div>
+        )}
       </div>
 
       <Foot>
@@ -702,28 +720,29 @@ function LevelStep({ level, onChange, onNext }: { level: OnboardingLevel; onChan
 }
 
 function AiStep({ value, forAgents, onChange, onNext }: { value: boolean | null; forAgents?: boolean; onChange(v: boolean): void; onNext(): void }) {
+  const native = isNativeApp();
   return (
     <>
       <Title
-        eyebrow={forAgents ? "AI setup" : tr("settings.onboarding.ai_grading_684241")}
-        lead={forAgents ? "Connect your own account, API key, or local server to power your agents." : tr("settings.onboarding.it_reads_what_you_f44864")}
+        eyebrow={forAgents ? tr("settings.onboarding.agentsAiEyebrow") : tr("settings.onboarding.ai_grading_684241")}
+        lead={forAgents ? tr(native ? "settings.onboarding.agentsAiLeadNative" : "settings.onboarding.agentsAiLeadDesktop") : tr("settings.onboarding.it_reads_what_you_f44864")}
       >
-        {forAgents ? "Connect an AI provider?" : tr("settings.onboarding.want_ai_to_grade_671d69")}
+        {forAgents ? tr("settings.onboarding.agentsAiTitle") : tr("settings.onboarding.want_ai_to_grade_671d69")}
       </Title>
       <Options role="radiogroup">
         <Option
           kind="radio"
           icon={CircleCheck}
-          title={forAgents ? "Yes, connect a provider" : tr("settings.onboarding.yes_use_ai_3bf372")}
-          hint={forAgents ? "ChatGPT plan, OpenRouter, OpenAI, or a local server." : tr("settings.onboarding.grading_and_feedback_on_8e11c1")}
+          title={forAgents ? tr("settings.onboarding.agentsAiYesTitle") : tr("settings.onboarding.yes_use_ai_3bf372")}
+          hint={forAgents ? tr(native ? "settings.onboarding.agentsAiYesHintNative" : "settings.onboarding.agentsAiYesHintDesktop") : tr("settings.onboarding.grading_and_feedback_on_8e11c1")}
           selected={value === true}
           onClick={() => onChange(true)}
         />
         <Option
           kind="radio"
           icon={NotebookText}
-          title={forAgents ? "Set up later" : tr("settings.onboarding.no_ai_8b86e9")}
-          hint={forAgents ? "You can add models or external agents in Settings anytime." : tr("settings.onboarding.classic_flashcards_you_flip_746b10")}
+          title={forAgents ? tr("settings.onboarding.agentsAiNoTitle") : tr("settings.onboarding.no_ai_8b86e9")}
+          hint={forAgents ? tr("settings.onboarding.agentsAiNoHint") : tr("settings.onboarding.classic_flashcards_you_flip_746b10")}
           selected={value === false}
           onClick={() => onChange(false)}
         />
@@ -772,17 +791,18 @@ function AccountsStep({ level, forAgents, ticked, onChange, onNext }: { level: O
     else next.add(a);
     onChange(next);
   };
+  const purchases = canShowPurchases();
   const rows: { id: Account; icon: typeof Key; title: string; hint: string }[] = [
     // ChatGPT sign-in needs a 127.0.0.1 listener: the desktop server's, or the phone app's own.
     ...(!chatGptSignInHere() ? [] : [{ id: "chatgpt" as const, icon: MessageCircle, title: "ChatGPT Plus or Pro", hint: tr("settings.onboarding.account.chatgptHint") }]),
-    { id: "openrouter", icon: ArrowLeftRight, title: "OpenRouter", hint: tr("settings.onboarding.account.openrouterHint") },
-    { id: "openai", icon: Key, title: tr("settings.onboarding.account.openaiTitle"), hint: tr("settings.onboarding.account.openaiHint") },
-    ...(level === "tinker" || forAgents ? [{ id: "local" as const, icon: Server, title: tr("settings.onboarding.account.localTitle"), hint: tr("settings.onboarding.account.localHint") }] : []),
+    { id: "openrouter", icon: ArrowLeftRight, title: "OpenRouter", hint: tr(purchases ? "settings.onboarding.account.openrouterHint" : "settings.onboarding.account.openrouterHintNative") },
+    { id: "openai", icon: Key, title: tr("settings.onboarding.account.openaiTitle"), hint: tr(purchases ? "settings.onboarding.account.openaiHint" : "settings.onboarding.account.openaiHintNative") },
+    ...(!isNativeApp() && (level === "tinker" || forAgents) ? [{ id: "local" as const, icon: Server, title: tr("settings.onboarding.account.localTitle"), hint: tr("settings.onboarding.account.localHint") }] : []),
     { id: "none", icon: CircleHelp, title: tr("settings.onboarding.account.noneTitle"), hint: tr("settings.onboarding.account.noneHint") },
   ];
   return (
     <>
-      <Title eyebrow={forAgents ? "AI setup" : tr("settings.onboarding.ai_grading_684241")} lead={tr("settings.onboarding.pick_all_that_apply_6a12cb")}>{tr("settings.onboarding.do_you_have_any_d05636")}</Title>
+      <Title eyebrow={forAgents ? tr("settings.onboarding.agentsAiEyebrow") : tr("settings.onboarding.ai_grading_684241")} lead={tr("settings.onboarding.pick_all_that_apply_6a12cb")}>{tr("settings.onboarding.do_you_have_any_d05636")}</Title>
       <Options>
         {rows.map((r) => (
           <Option key={r.id} kind="check" icon={r.icon} title={r.title} hint={r.hint} selected={ticked.has(r.id)} onClick={() => toggle(r.id)} />
@@ -803,7 +823,8 @@ function SetupStep({ path, level, settings, onSettings, onDone }: {
   onDone(outcome: AiOutcome): void;
 }) {
   const morph = useMorph();
-  const [guided, setGuided] = useState(path === "none" && level === "simple");
+  const purchases = canShowPurchases();
+  const [guided, setGuided] = useState(path === "none" && (!purchases || level === "simple"));
   // Applies a preset with the existing presetAi(), the same as Settings → AI grading → Quick setup.
   const apply = async (id: PresetId, patch?: (ai: AiSettings) => AiSettings) => {
     const defaults = settings.defaults?.ai;
@@ -817,19 +838,32 @@ function SetupStep({ path, level, settings, onSettings, onDone }: {
   // Who a preset sends answers to, for the person's OK before the first one goes.
   const providersOf = (id: PresetId) => (settings.defaults?.ai ? aiProvidersOf(presetAi(id, settings.defaults.ai, settings.ai)) : []);
   if (path === "chatgpt") return <ChatGptSetup apply={apply} onDone={onDone} />;
-  if (path === "local") return <LocalSetup apply={apply} onDone={onDone} />;
-  if (guided)
+  if (path === "local" && !isNativeApp()) return <LocalSetup apply={apply} onDone={onDone} />;
+  if (guided) {
+    if (purchases) {
+      return (
+        <GuidedOpenRouter
+          onOpened={() => {
+            morph();
+            setGuided(false);
+          }}
+          onSkip={() => onDone("off")}
+        />
+      );
+    }
     return (
-      <GuidedOpenRouter
-        onOpened={() => {
+      <NativeNoAccountSetup
+        apply={apply}
+        onPasteKey={() => {
           morph();
           setGuided(false);
         }}
-        onSkip={() => onDone("off")}
+        onDone={onDone}
       />
     );
+  }
   const keyProvider = path === "openai" ? "openai" : "openrouter";
-  return <KeySetup provider={keyProvider} providers={providersOf(keyProvider)} newcomer={path === "none"} apply={apply} onDone={onDone} />;
+  return <KeySetup provider={keyProvider} providersOf={providersOf} newcomer={path === "none"} apply={apply} onDone={onDone} />;
 }
 
 type Apply = (id: PresetId, patch?: (ai: AiSettings) => AiSettings) => Promise<void>;
@@ -935,7 +969,10 @@ function ChatGptSetup({ apply, onDone }: { apply: Apply; onDone(o: AiOutcome): v
   );
 }
 
-function KeySetup({ provider, providers, newcomer, apply, onDone }: { provider: "openrouter" | "openai"; providers: string[]; newcomer: boolean; apply: Apply; onDone(o: AiOutcome): void }) {
+function KeySetup({ provider: initialProvider, providersOf, newcomer, apply, onDone }: { provider: "openrouter" | "openai"; providersOf(id: PresetId): string[]; newcomer: boolean; apply: Apply; onDone(o: AiOutcome): void }) {
+  const purchases = canShowPurchases();
+  const [provider, setProvider] = useState<"openrouter" | "openai">(initialProvider);
+  const providers = providersOf(provider);
   const consent = useAiConsent();
   const toAgree = consent.asks && (consent.agreed === null || consent.missing(providers).length > 0);
   const [key, setKey] = useState("");
@@ -977,7 +1014,9 @@ function KeySetup({ provider, providers, newcomer, apply, onDone }: { provider: 
       <Title
         eyebrow={tr("settings.onboarding.ai_grading_684241")}
         lead={
-          provider === "openrouter" ? (
+          !purchases ? (
+            rich(tr("settings.onboarding.existingKeyHelp", { name, prefix }), { code: (c) => <span className="whitespace-nowrap"><span className="font-mono text-foreground">{c}</span>.</span> })
+          ) : provider === "openrouter" ? (
             rich(tr("settings.onboarding.openRouterKeyHelp", { prefix }), { code: (c) => <span className="whitespace-nowrap"><span className="font-mono text-foreground">{c}</span>.</span> })
           ) : (
             rich(tr("settings.onboarding.openAiKeyHelp", { prefix }), { code: (c) => <span className="whitespace-nowrap"><span className="font-mono text-foreground">{c}</span>.</span> })
@@ -986,14 +1025,38 @@ function KeySetup({ provider, providers, newcomer, apply, onDone }: { provider: 
       >
         {tr("settings.onboarding.pasteProviderKey", { name })}
       </Title>
-      {newcomer && (
+      {newcomer && !purchases && (
+        <div role="radiogroup" className="mt-3 flex gap-2">
+          {(["openrouter", "openai"] as const).map((id) => (
+            <button
+              key={id}
+              type="button"
+              role="radio"
+              aria-checked={provider === id}
+              onClick={() => {
+                setProvider(id);
+                setResult(null);
+              }}
+              className={cn(
+                "h-8 rounded-full border px-3 text-[13px] font-medium transition-colors",
+                provider === id ? "border-foreground/50 bg-accent text-foreground" : "border-border text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {id === "openrouter" ? "OpenRouter" : "OpenAI"}
+            </button>
+          ))}
+        </div>
+      )}
+      {newcomer && purchases && (
         <button type="button" onClick={() => setHelp((h) => !h)} aria-expanded={help} className="mt-2.5 self-start text-[13.5px] font-medium text-primary underline-offset-4 hover:underline">
           {help ? tr("settings.onboarding.hide_the_steps_547411") : tr("settings.onboarding.how_do_i_get_3e8472")}
         </button>
       )}
-      <SmoothFold open={help} unmountWhenClosed>
-        <OpenRouterHowTo />
-      </SmoothFold>
+      {purchases && (
+        <SmoothFold open={help} unmountWhenClosed>
+          <OpenRouterHowTo />
+        </SmoothFold>
+      )}
       <form
         id="ob-key-form"
         className="mt-4"
@@ -1028,22 +1091,87 @@ function KeySetup({ provider, providers, newcomer, apply, onDone }: { provider: 
         </div>
         <Verdict result={result} />
       </form>
-      <Note>
-        {provider === "openrouter" ? (
-          rich(tr("settings.onboarding.openRouterCost"))
-        ) : (
-          rich(tr("settings.onboarding.openAiCost"))
-        )}
-      </Note>
+      {purchases && (
+        <Note>
+          {provider === "openrouter" ? (
+            rich(tr("settings.onboarding.openRouterCost"))
+          ) : (
+            rich(tr("settings.onboarding.openAiCost"))
+          )}
+        </Note>
+      )}
       <p className="mt-2.5 text-[12px] leading-[1.45] text-muted-foreground">
         {serverless() ? tr("settings.onboarding.kept_only_on_this_f8480d") : rich(tr("settings.onboarding.keySavedLocal", { env }), { code: (c) => <span className="font-mono">{c}</span>, variable: (c) => <span className="font-mono">{c}</span> })}
       </p>
       {consent.asks && <AgreeNote ids={providers} agreed={!toAgree} />}
-      <Foot ghost={!result?.ok ? <Ghost href={provider === "openrouter" ? OPENROUTER_KEYS : OPENAI_KEYS}> {tr("settings.onboarding.openSite", { site: provider === "openrouter" ? "openrouter.ai" : "platform.openai.com" })}</Ghost> : undefined}>
+      <Foot ghost={!result?.ok && purchases ? <Ghost href={provider === "openrouter" ? OPENROUTER_KEYS : OPENAI_KEYS}> {tr("settings.onboarding.openSite", { site: provider === "openrouter" ? "openrouter.ai" : "platform.openai.com" })}</Ghost> : undefined}>
         {result?.ok ? (
           <Primary onClick={() => onDone({ preset: provider, tested: true })}>{tr("settings.onboarding.continue_31fbef")}</Primary>
         ) : (
           <Primary form="ob-key-form" busy={busy} disabled={!key.trim()}>{toAgree ? tr("settings.onboarding.agree_and_test_c97a0e") : result ? tr("settings.onboarding.test_again_022f6c") : tr("settings.onboarding.save_and_test_7a6949")}</Primary>
+        )}
+      </Foot>
+    </>
+  );
+}
+
+/** Store apps ("None of these"): offer Etude AI (free welcome credits) or pasting an existing key, with no external purchase links. */
+function NativeNoAccountSetup({ apply, onPasteKey, onDone }: { apply: Apply; onPasteKey(): void; onDone(o: AiOutcome): void }) {
+  const [pick, setPick] = useState<"etude" | "key">("etude");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const consent = useAiConsent();
+  const toAgree = consent.asks && (consent.agreed === null || consent.missing(["etude-cloud"]).length > 0);
+
+  const useEtude = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      if (consent.asks) {
+        const ok = await consent.agree(["etude-cloud"]);
+        if (!ok) return;
+      }
+      await apply("etude");
+      onDone({ preset: "etude", tested: false });
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <Title eyebrow={tr("settings.onboarding.ai_grading_684241")} lead={tr("settings.onboarding.nativeAiLead")}>
+        {tr("settings.onboarding.nativeAiTitle")}
+      </Title>
+      <Options role="radiogroup">
+        <Option
+          kind="radio"
+          icon={Sparkles}
+          title={tr("settings.onboarding.nativeAiEtudeTitle")}
+          hint={tr("settings.onboarding.nativeAiEtudeHint")}
+          selected={pick === "etude"}
+          onClick={() => setPick("etude")}
+        />
+        <Option
+          kind="radio"
+          icon={Key}
+          title={tr("settings.onboarding.nativeAiKeyTitle")}
+          hint={tr("settings.onboarding.nativeAiKeyHint")}
+          selected={pick === "key"}
+          onClick={() => setPick("key")}
+        />
+      </Options>
+      {error && <Problem>{error}</Problem>}
+      {pick === "etude" && consent.asks && <AgreeNote ids={["etude-cloud"]} agreed={!toAgree} />}
+      <Foot ghost={<Ghost onClick={() => onDone("off")}>{tr("settings.onboarding.skip_for_now_study_6ae9f9")}</Ghost>}>
+        {pick === "etude" ? (
+          <Primary onClick={() => void useEtude()} busy={busy}>
+            {toAgree ? tr("settings.onboarding.agreeUseEtudeAi") : tr("settings.onboarding.useEtudeAi")}
+          </Primary>
+        ) : (
+          <Primary onClick={onPasteKey}>{tr("settings.onboarding.continue_31fbef")}</Primary>
         )}
       </Foot>
     </>
@@ -1190,7 +1318,7 @@ function SyncStep({ level, studyCopy = true, onDone }: { level: OnboardingLevel;
     <>
       <Title
         eyebrow={tr("settings.onboarding.sync_8d261a")}
-        lead={studyCopy ? tr("settings.onboarding.your_cards_and_reviews_ee5ba3") : "Keep your workspace encrypted and in sync across your devices."}
+        lead={studyCopy ? tr("settings.onboarding.your_cards_and_reviews_ee5ba3") : tr("settings.onboarding.syncLeadWorkspace")}
       >
         {tr("settings.onboarding.use_etude_on_more_3df135")}
       </Title>
@@ -1370,6 +1498,7 @@ function DoneStep({ audience, syncOnly, level, ai, sync, profile, onFinish, link
   shareUsage: boolean;
   onShareUsage(v: boolean): void;
 }) {
+  const phone = usePhone();
   const [importing, setImporting] = useState(false);
   const pickFile = useImportPicker(() => announceDataChange());
   const avatar = useAvatar();
@@ -1377,15 +1506,18 @@ function DoneStep({ audience, syncOnly, level, ai, sync, profile, onFinish, link
   const preset = WORKSPACE_PRESETS_BY_ID[audience];
   const showStudyExtras = syncOnly || hasLevelStep(audience);
   const showAiRow = syncOnly || hasAiStep(audience);
-  const landingRoute = syncOnly ? getWorkspaceHome() : preset.home;
+  const rawLandingRoute = syncOnly ? getWorkspaceHome() : preset.home;
+  const landingRoute = phone && rawLandingRoute === "/agents" ? "/ask" : rawLandingRoute;
   const landingLabel =
-    landingRoute === "/agents"
-      ? "Open Agents"
-      : landingRoute === "/agenda"
-        ? "Open Calendar"
-        : landingRoute === "/notes"
-          ? "Open Notebook"
-          : tr("settings.onboarding.go_to_my_decks_d65c7c");
+    landingRoute === "/ask"
+      ? tr("settings.onboarding.openAsk")
+      : landingRoute === "/agents"
+        ? tr("settings.onboarding.openAgents")
+        : landingRoute === "/agenda"
+          ? tr("settings.onboarding.openCalendar")
+          : landingRoute === "/notes"
+            ? tr("settings.onboarding.openNotebook")
+            : tr("settings.onboarding.go_to_my_decks_d65c7c");
 
   const { locale } = useI18n();
   const aiRow = useMemo(() => {
@@ -1430,11 +1562,11 @@ function DoneStep({ audience, syncOnly, level, ai, sync, profile, onFinish, link
             }
           />
         )}
-        {!syncOnly && <Row label="Workspace" value={preset.label} />}
+        {!syncOnly && <Row label={tr("settings.onboarding.audience.eyebrow")} value={presetTitle(preset.id)} />}
         {showStudyExtras && <Row label={tr("settings.onboarding.setup_level_98c30d")} value={levelTitle(level)} />}
         {showAiRow && (
           <Row
-            label={audience === "agents" && !syncOnly ? "AI provider" : tr("settings.onboarding.ai_grading_684241")}
+            label={audience === "agents" && !syncOnly ? tr("settings.onboarding.aiProvider") : tr("settings.onboarding.ai_grading_684241")}
             value={aiRow.value}
             pill={aiRow.pill}
             ok={aiRow.pill === "tested"}
@@ -1468,11 +1600,11 @@ function DoneStep({ audience, syncOnly, level, ai, sync, profile, onFinish, link
             />
           </div>
         </>
-      ) : (
+      ) : !phone ? (
         <Note className="mt-5">
-          Your sidebar is trimmed to this workspace. Right-click the sidebar anytime to show or hide any tab.
+          {tr("settings.onboarding.doneSidebarNote")}
         </Note>
-      )}
+      ) : null}
       <Foot>
         {link ? (
           <Primary onClick={() => void onFinish(() => navigate(link))}>{tr("settings.onboarding.continue_31fbef")}</Primary>

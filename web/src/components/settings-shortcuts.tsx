@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { BigSwitch, Block, Kbd, Section, rich } from "@/components/settings-ui";
 import { useI18n } from "@/lib/i18n";
 import { setVimMode, useVimMode } from "@/lib/vim";
-import { isPhone } from "@/lib/device";
+import { usePhone } from "@/lib/device";
 
 const mod = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl";
 
@@ -140,11 +140,12 @@ function VimBlock() {
 
 export function ShortcutsSection() {
   const { t } = useI18n();
+  const phone = usePhone();
   return (
     <Section id="keys" title={t("settings.shortcuts.title")}>
-      {/* Notes and its file editor aren't on phones yet. */}
-      {!isPhone() && <VimBlock />}
-      {GROUPS.filter((g) => !isPhone() || (g.id !== "notes-files" && g.id !== "notebook-pages")).map((g) => (
+      {/* Notes, its file editor, and desktop sidebar shortcuts aren't on phones. */}
+      {!phone && <VimBlock />}
+      {GROUPS.filter((g) => !phone || (g.id !== "notes-files" && g.id !== "notebook-pages" && g.id !== "anywhere")).map((g) => (
         <Block key={g.id} title={t(g.titleKey)} description={g.descriptionKey ? t(g.descriptionKey) : undefined}>
           <dl className="flex flex-col">
             {g.rows.map((r, i) => (

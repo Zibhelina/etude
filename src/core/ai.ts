@@ -10,7 +10,7 @@ import { aiProviderId, aiProviderName } from "./ai-providers.ts";
 export { aiProviderId, aiProviderName, aiProvidersOf } from "./ai-providers.ts";
 
 export const DEFAULT_ETUDE_AI_SERVER = "https://sync.etude.study";
-export const DEFAULT_ETUDE_AI_CHAT_MODEL = "deepseek/deepseek-v4.1-flash-1017";
+export const DEFAULT_ETUDE_AI_CHAT_MODEL = "meta/muse-ember-1.1";
 
 export interface DecisionProvider {
   /** "openrouter-decisions": OpenRouter's typed decisions endpoint. "etude-cloud": Etude's hosted AI credits proxy. "llm": ask the chat model for JSON. */

@@ -9,6 +9,7 @@ import { CardFrame, type CardFrameHandle, type CardResult, type DockField } from
 import { AnswerRetry } from "@/components/answer-retry";
 import { ChatGptReauthNotice, isChatGptReauthError } from "@/components/settings-chatgpt";
 import { api, peekSettings, relative, type Counts, type LearnerSummary, type Rating, type Scope, type StudyCard } from "@/lib/api";
+import { studyRemainingCounts } from "@/lib/study-counts";
 import { agentApi } from "@/lib/agent";
 import { cn } from "@/lib/utils";
 import { EXIT_MS, usePresence } from "@/lib/motion-presence";
@@ -327,7 +328,7 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
     "study",
     card
       ? [
-          `Practising ${title}: card ${card.cardId} (item ${card.itemId}, ${card.type}, deck "${card.deck}")${counts ? `, ${counts.new + counts.learning + counts.review} left` : ""}`,
+          `Practising ${title}: card ${card.cardId} (item ${card.itemId}, ${card.type}, deck "${card.deck}")${counts ? `, ${studyRemainingCounts(counts).total} left` : ""}`,
           phase === "result" && result
             ? `The card was answered${result.grade?.verdict ? ` (${result.grade.verdict})` : ""}; its answer is showing`
             : "The user is answering it now: don't look up or give away its answer",
@@ -898,7 +899,8 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
   }, [onKey, focused, leaveFocus, chatting, backToRating]);
 
   const suggested = result?.grade.suggested ?? null;
-  const total = counts ? counts.new + counts.learning + counts.review : 0;
+  const remaining = studyRemainingCounts(counts);
+  const total = remaining.total;
   const done = counts?.doneToday ?? 0;
   // In focus mode the header and the card's badges go, and the bottom bar only shows when it has
   // something to press: not while grading, nor while a card that submits by itself keeps Check disabled.
@@ -1033,9 +1035,9 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
 
   const tallyTip = counts && (
     <span className="flex items-center gap-2.5 tabular">
-      <Tooltip><TooltipTrigger asChild><span className="text-new">{fmtNumber(counts.new)}</span></TooltipTrigger><TooltipContent>{t("study.counts.new")}</TooltipContent></Tooltip>
-      <Tooltip><TooltipTrigger asChild><span className="text-learn">{fmtNumber(counts.learning)}</span></TooltipTrigger><TooltipContent>{t("study.counts.learning")}</TooltipContent></Tooltip>
-      <Tooltip><TooltipTrigger asChild><span className="text-review">{fmtNumber(counts.review)}</span></TooltipTrigger><TooltipContent>{t("study.counts.review")}</TooltipContent></Tooltip>
+      <Tooltip><TooltipTrigger asChild><span className="text-new">{fmtNumber(remaining.new)}</span></TooltipTrigger><TooltipContent>{t("study.counts.new")}</TooltipContent></Tooltip>
+      <Tooltip><TooltipTrigger asChild><span className="text-learn">{fmtNumber(remaining.learning)}</span></TooltipTrigger><TooltipContent>{t("study.counts.learning")}</TooltipContent></Tooltip>
+      <Tooltip><TooltipTrigger asChild><span className="text-review">{fmtNumber(remaining.review)}</span></TooltipTrigger><TooltipContent>{t("study.counts.review")}</TooltipContent></Tooltip>
     </span>
   );
 
@@ -1055,7 +1057,7 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
           )}
           {counts && (
             <div className="st-prog">
-              {studyPrefs.showRemainingCount && total > 0 && (phone ? <Tally n={counts.new} l={counts.learning} r={counts.review} className="text-[12px]" /> : tallyTip)}
+              {studyPrefs.showRemainingCount && total > 0 && (phone ? <Tally n={remaining.new} l={remaining.learning} r={remaining.review} className="text-[12px]" /> : tallyTip)}
               <Track value={done + total ? done / (done + total) : 0} />
             </div>
           )}

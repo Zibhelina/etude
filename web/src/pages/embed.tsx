@@ -8,6 +8,7 @@ import { CardFrame, type CardFrameHandle, type CardResult } from "@/components/c
 import { AnswerRetry } from "@/components/answer-retry";
 import { Markdown } from "@/components/markdown";
 import { api, humanInterval, type Counts, type Rating, type Scope, type StudyCard } from "@/lib/api";
+import { studyRemainingCounts } from "@/lib/study-counts";
 import { ratingLabel } from "@/components/study-shell";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -255,13 +256,14 @@ export function EmbedStudy({ scope, limit, cardId, title }: { scope: Scope; limi
         tally: tally.map(([l, c]) => t("study.embed.ratingCount", { n: fmtNumber(c), rating: l.toLowerCase() })).join(", "),
       }),
       ...(missed.length ? [t("study.embed.summaryStruggled", { items: missed.map((d) => `${d.title.trim()} (${d.itemId})`).join("; ") })] : []),
-      counts ? t("study.embed.summaryDue", { newCount: fmtNumber(counts.new), learningCount: fmtNumber(counts.learning), reviewCount: fmtNumber(counts.review) }) : "",
+      counts ? t("study.embed.summaryDue", { newCount: fmtNumber(remaining.new), learningCount: fmtNumber(remaining.learning), reviewCount: fmtNumber(remaining.review) }) : "",
     ].filter(Boolean);
     toHost({ type: "submit", text: lines.join("\n") });
     setSent(true);
   };
 
   const suggested = result?.grade.suggested ?? null;
+  const remaining = studyRemainingCounts(counts);
   const verdict = card?.showVerdict !== false && result?.grade.verdict && VERDICT[result.grade.verdict];
   const progress = cardId ? null : `${fmtNumber(Math.min(done.length - doneBefore.current + (phase === "done" ? 0 : 1), limit))} / ${fmtNumber(limit)}`;
 
@@ -273,9 +275,9 @@ export function EmbedStudy({ scope, limit, cardId, title }: { scope: Scope; limi
         <div className="flex-1" />
         {counts && (
           <span className="flex gap-2 tabular">
-            <span className="text-new">{fmtNumber(counts.new)}</span>
-            <span className="text-learn">{fmtNumber(counts.learning)}</span>
-            <span className="text-review">{fmtNumber(counts.review)}</span>
+            <span className="text-new">{fmtNumber(remaining.new)}</span>
+            <span className="text-learn">{fmtNumber(remaining.learning)}</span>
+            <span className="text-review">{fmtNumber(remaining.review)}</span>
           </span>
         )}
       </div>
@@ -308,7 +310,7 @@ export function EmbedStudy({ scope, limit, cardId, title }: { scope: Scope; limi
                 <Send className="size-4" /> {sent ? t("study.embed.sent") : t("study.embed.sendResults")}
               </Button>
             )}
-            {!cardId && counts && counts.new + counts.learning + counts.review > 0 && (
+            {!cardId && counts && remaining.total > 0 && (
               <Button size="sm" variant="outline" className="gap-1.5" onClick={() => { doneBefore.current = done.length; setSent(false); setRound((r) => r + 1); }}>
                 <RotateCcw className="size-4" /> {t("study.embed.moreCards", { n: fmtNumber(limit) })}
               </Button>

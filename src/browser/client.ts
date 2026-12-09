@@ -6,6 +6,7 @@
 // starts its worker. A second tab says Etude is open elsewhere and waits; "Use it here" asks the
 // other tab to let go, and that one steps aside the same way.
 import { nativeError, type NativeHandler } from "./native-chatgpt.ts";
+import type { StorageProblem } from "./storage-check.ts";
 
 const LOCK = "etude-collection";
 
@@ -221,6 +222,31 @@ function showCover(movedAway: boolean, useHere: () => void): HTMLElement {
     <button type="button" style="font:inherit;font-weight:600;padding:10px 22px;border:0;border-radius:999px;background:var(--foreground,#f2f2f2);color:var(--background,#0b0b0b);cursor:pointer">Use it here</button>
   </div>`;
   el.querySelector("button")!.addEventListener("click", useHere);
+  document.body.appendChild(el);
+  return el;
+}
+
+/** Covers the page: this window has no storage for the collection. */
+export function showStorageCover(problem: StorageProblem): HTMLElement {
+  const el = document.createElement("div");
+  el.setAttribute("role", "dialog");
+  el.setAttribute("aria-modal", "true");
+  el.setAttribute("aria-labelledby", "etude-storage-cover-h");
+  el.dataset.etudeStorageCover = problem;
+  el.style.cssText =
+    "position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;padding:24px;background:var(--background,#0b0b0b);color:var(--foreground,#f2f2f2);font:15px/1.5 Inter,system-ui,sans-serif;text-align:center";
+  const why =
+    problem === "unsupported"
+      ? "This browser doesn't give websites the private storage Etude keeps your collection in. Try a recent Firefox, Chrome, Edge or Safari."
+      : "This window doesn't let websites keep data, so your collection has nowhere to live. Private windows do this, and so does blocking cookies and site data for this site. Open Etude in a normal window, or allow site data here.";
+  el.innerHTML = `<div style="max-width:380px">
+    <img src="${import.meta.env.BASE_URL}logo.svg" alt="" width="72" height="72" style="display:block;margin:0 auto 16px">
+    <h1 id="etude-storage-cover-h" style="font-size:20px;font-weight:600;margin:0 0 6px">Etude can't save in this window</h1>
+    <p style="margin:0 0 20px;opacity:.65"></p>
+    <button type="button" style="font:inherit;font-weight:600;padding:10px 22px;border:0;border-radius:999px;background:var(--foreground,#f2f2f2);color:var(--background,#0b0b0b);cursor:pointer">Try again</button>
+  </div>`;
+  el.querySelector("p")!.textContent = why;
+  el.querySelector("button")!.addEventListener("click", () => location.reload());
   document.body.appendChild(el);
   return el;
 }

@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.8.7
+
+- **Study header back button polish:** replaced the elevated pill back button in the Study header with a flat, borderless ghost control that aligns cleanly with the subdeck breadcrumb and action icons across desktop and mobile.
+- **Notebook tab scroll preservation:** preserved per-pane scroll and viewport positions across tab switches for Markdown/rich notes, CodeMirror files, PDF notes, Kanban boards, Excalidraw canvases, and screen tabs without jumping on remount.
+
 ## 3.8.6
 
 - **Collection-wide FSRS & study defaults in Settings:** expanded **Settings → Study** with configurable collection defaults for desired retention, learning/relearning steps, new/review ordering, sibling burying, `New cards ignore review limit`, leeches, max answer timer, and card audio autoplay (all cascading to decks without overrides and indexed in Settings search).

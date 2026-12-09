@@ -28,6 +28,112 @@
     "description": "Accessible label for the interface language select dropdown.",
     "kind": "aria"
   },
+  "settings.spelling.title": {
+    "description": "Settings -> Appearance block title for offline inline typing suggestions in the Ask composer.",
+    "kind": "heading",
+    "maxChars": 32
+  },
+  "settings.spelling.description": {
+    "description": "Helper sentence under Typing suggestions explaining offline spelling and accent fixes accepted with Tab in Ask.",
+    "kind": "sentence"
+  },
+  "settings.spelling.languagesLabel": {
+    "description": "Subheading above the active writing language chips in Typing suggestions.",
+    "kind": "label",
+    "maxChars": 28
+  },
+  "settings.spelling.add": {
+    "description": "Short button label to add a writing language or an ignored word.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "settings.spelling.searchPlaceholder": {
+    "description": "Placeholder text inside the filter input of the add-language popover.",
+    "kind": "placeholder",
+    "maxChars": 32
+  },
+  "settings.spelling.noMatch": {
+    "description": "Empty-state message shown when the language filter matches no remaining languages.",
+    "kind": "label"
+  },
+  "settings.spelling.sizeKb": {
+    "description": "Approximate offline dictionary size shown beside each language option in kilobytes.",
+    "kind": "label",
+    "vars": {
+      "kb": "Formatted integer size in kilobytes, e.g. 142"
+    }
+  },
+  "settings.spelling.imeHeading": {
+    "description": "Muted footer label in the language picker listing CJK languages handled natively by the OS input method editor.",
+    "kind": "label"
+  },
+  "settings.spelling.removeLanguageAria": {
+    "description": "Accessible label for the remove button on an active writing language chip.",
+    "kind": "aria",
+    "vars": {
+      "language": "Native name of the language to remove, e.g. Español"
+    }
+  },
+  "settings.spelling.statusReady": {
+    "description": "Tooltip on the green status dot indicating a language dictionary is loaded and cached offline.",
+    "kind": "tooltip"
+  },
+  "settings.spelling.statusError": {
+    "description": "Fallback tooltip on the red status dot when a language dictionary failed to load.",
+    "kind": "tooltip"
+  },
+  "settings.spelling.retry": {
+    "description": "Inline button label beside a failed language chip to re-fetch its dictionary.",
+    "kind": "button",
+    "maxChars": 16
+  },
+  "settings.spelling.manyLatinHint": {
+    "description": "One-line advisory shown when more than three Latin-script writing languages are active simultaneously.",
+    "kind": "sentence"
+  },
+  "settings.spelling.vietnameseHint": {
+    "description": "One-line note shown when Vietnamese is active, explaining conservative phrase and high-confidence tone restoration.",
+    "kind": "sentence"
+  },
+  "settings.spelling.accentsTitle": {
+    "description": "Toggle label enabling restoration of missing diacritics and accents.",
+    "kind": "label",
+    "maxChars": 36
+  },
+  "settings.spelling.accentsDesc": {
+    "description": "Short helper text under the Restore missing accents toggle.",
+    "kind": "sentence"
+  },
+  "settings.spelling.typosTitle": {
+    "description": "Toggle label enabling spelling typo and contraction suggestions.",
+    "kind": "label",
+    "maxChars": 36
+  },
+  "settings.spelling.typosDesc": {
+    "description": "Short helper text under the Spelling & contractions toggle.",
+    "kind": "sentence"
+  },
+  "settings.spelling.ignoredTitle": {
+    "description": "Disclosure row heading for the user's local list of ignored words.",
+    "kind": "label",
+    "maxChars": 28
+  },
+  "settings.spelling.ignoredPlaceholder": {
+    "description": "Placeholder text inside the input for adding a word to the ignored list.",
+    "kind": "placeholder",
+    "maxChars": 36
+  },
+  "settings.spelling.ignoredEmpty": {
+    "description": "Single-line hint shown when the ignored words list is empty.",
+    "kind": "sentence"
+  },
+  "settings.spelling.removeWordAria": {
+    "description": "Accessible label for the remove button on an ignored word chip.",
+    "kind": "aria",
+    "vars": {
+      "word": "The ignored word to remove"
+    }
+  },
   "desktop.menu.settings": {
     "description": "Desktop File menu item opening Settings on Windows/Linux.",
     "kind": "menu",

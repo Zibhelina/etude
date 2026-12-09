@@ -1,0 +1,115 @@
+{
+  "version": 1,
+  "locales": {
+    "en": {
+      "mode": "plain",
+      "file": "en.dict",
+      "words": 30000,
+      "bytes": 132997,
+      "sha256": "ab1d3772ca47722fab3d000679d709585f941d07f7cb2d99c662460c17547227"
+    },
+    "pt-BR": {
+      "mode": "latin-fold",
+      "file": "pt-BR.dict",
+      "words": 30000,
+      "bytes": 131187,
+      "sha256": "7897320bdd4faef0404f80f91675af8194e9473671e8fa7960ad31ee9c9d8192"
+    },
+    "es": {
+      "mode": "latin-fold",
+      "file": "es.dict",
+      "words": 25000,
+      "bytes": 108193,
+      "sha256": "6fc29a7f402f6c4554af86f4a1c54331e73acd2d9d0d178af4c0f301c53084d0"
+    },
+    "fr": {
+      "mode": "latin-fold",
+      "file": "fr.dict",
+      "words": 25000,
+      "bytes": 109433,
+      "sha256": "91f204628aa30f597b3cef8caea153c05d54a17131252613cfcf89d87847d80c"
+    },
+    "de": {
+      "mode": "latin-fold",
+      "file": "de.dict",
+      "words": 25000,
+      "bytes": 121570,
+      "sha256": "5fa01530a925b2c00e69d9de33c060d99baa995928febae6d4c8420c84151bc7"
+    },
+    "it": {
+      "mode": "latin-fold",
+      "file": "it.dict",
+      "words": 25000,
+      "bytes": 106107,
+      "sha256": "3e111909135eec16fbd1214ef10a13eeed378498e12eb6ecc4ccb96665581fa0"
+    },
+    "nl": {
+      "mode": "latin-fold",
+      "file": "nl.dict",
+      "words": 25000,
+      "bytes": 114696,
+      "sha256": "52a833d8727e4527dab725b81c889b3670f7ad49e423c9d34ea06c72e6b16648"
+    },
+    "pl": {
+      "mode": "latin-fold",
+      "file": "pl.dict",
+      "words": 25000,
+      "bytes": 109979,
+      "sha256": "1b2a5588d50d7171755dc4c55e095f9df02cc661be7b920797304d3c82c35616"
+    },
+    "tr": {
+      "mode": "latin-fold",
+      "file": "tr.dict",
+      "words": 25000,
+      "bytes": 107867,
+      "sha256": "353ca30c7cfda3ed515c4cb105c791f9a2052448b0c756c5bbd3b14f59b1459d"
+    },
+    "vi": {
+      "mode": "vi-conservative",
+      "file": "vi.dict",
+      "words": 6618,
+      "bytes": 22449,
+      "sha256": "ddfeb9b3ed45f06f925087d29002a4d6f05cf45379699dbaf977c6cd1cf7da86"
+    },
+    "id": {
+      "mode": "plain",
+      "file": "id.dict",
+      "words": 17525,
+      "bytes": 74691,
+      "sha256": "357bd94439683db83cb544e61da8eb3f966c93f3dfcfb60e7c706d87d04a20d1"
+    },
+    "ru": {
+      "mode": "cyrillic-yo",
+      "file": "ru.dict",
+      "words": 25000,
+      "bytes": 125610,
+      "sha256": "41b0ee5e0c1eb0e8be691e1c627f9c7603e59b5a989b435c808d20fb8a35573a"
+    },
+    "uk": {
+      "mode": "cyrillic",
+      "file": "uk.dict",
+      "words": 25000,
+      "bytes": 126591,
+      "sha256": "45fff4ed94b8d69fb1770cd4bdf9f1f3b6521451ed4186cb5161e28c1c17b5d7"
+    },
+    "hi": {
+      "mode": "indic",
+      "file": "hi.dict",
+      "words": 21233,
+      "bytes": 107565,
+      "sha256": "e5e65207652693f650918a3ccc2d57bc4332e9a809a43f199e6e56929da2a87e"
+    },
+    "ja": {
+      "mode": "ime"
+    },
+    "ko": {
+      "mode": "ime"
+    },
+    "zh-CN": {
+      "mode": "ime"
+    },
+    "zh-TW": {
+      "mode": "ime"
+    }
+  }
+}

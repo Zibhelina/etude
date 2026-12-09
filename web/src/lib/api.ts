@@ -699,8 +699,8 @@ export type ViewShell = {
   workspaceHome?: string;
 };
 
-async function call<T>(method: string, path: string, body?: unknown, raw?: Blob): Promise<T> {
-  const { res, data } = await jsonFetch<any>(method, path, body, raw ? { raw } : undefined);
+async function call<T>(method: string, path: string, body?: unknown, raw?: Blob, signal?: AbortSignal): Promise<T> {
+  const { res, data } = await jsonFetch<any>(method, path, body, raw || signal ? { ...(raw ? { raw } : {}), ...(signal ? { signal } : {}) } : undefined);
   if (!res.ok) {
     const message = typeof data?.error === "string" ? data.error : data?.error?.message ?? (res.statusText || t("error.requestFailed", { status: res.status }));
     const code = typeof data?.code === "string" ? data.code : typeof data?.error?.code === "string" ? data.error.code : undefined;
@@ -906,7 +906,7 @@ export const api = {
   /** This window was used last, of all the windows on every computer showing this collection. */
   viewOwner: (who: string) => call<{ owner: string }>("PUT", "/api/view/owner", { who }),
   viewState: (state: { route: string; panes: unknown[]; applied?: number; shell?: ViewShell; failed?: { seq: number; error: string } }) => call<{ ok: true }>("PUT", "/api/view/state", state),
-  note: (id: string) => call<Note>("GET", `/api/notes/${encodeURIComponent(id)}`),
+  note: (id: string, opts?: { signal?: AbortSignal }) => call<Note>("GET", `/api/notes/${encodeURIComponent(id)}`, undefined, undefined, opts?.signal),
   searchNotes: (q: string, limit = 20) => call<(NoteSummary & { snippet: string })[]>("GET", `/api/notes/search${qs({ q, limit })}`),
   createNote: (input: { /** In a folder on this computer: a name already taken gets a number instead of an error. */ unique?: boolean; title?: string; parentId?: string | null; doc?: NoteDoc; icon?: string | null; after?: string | null; kind?: "page" | "folder" | "canvas" | "pdf" | "file" | "web" | "kanban"; scene?: CanvasScene; file?: string; content?: string; board?: KanbanBoard; template?: "basic" | "week" | "empty" }) => call<Note>("POST", "/api/notes", input.kind === "kanban" && input.board === undefined ? { ...input, board: localizedKanbanBoard(input.template ?? "basic", t) } : input),
   /** With `base` (the `updated` it last read), a body change refuses with 409 when the page was saved somewhere else since. */

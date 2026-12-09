@@ -4,7 +4,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
-import { ChevronRight, Code2, FileCode2, FilePlus2, FolderInput, FolderPlus, GraduationCap, MoreHorizontal, PenTool, Plus, SquareKanban } from "lucide-react";
+import { ChevronRight, Code2, FileCode2, FilePlus2, FolderInput, FolderPlus, GraduationCap, Loader2, MoreHorizontal, PenTool, Plus, RotateCw, SquareKanban } from "lucide-react";
 import type { NoteLinkOptions, PageRef } from "@/editor/note-link";
 import { isLocal } from "@/lib/transport";
 import { jsonFetch } from "@/lib/http";
@@ -193,6 +193,10 @@ type PaneCtx = {
   tree: Tree;
   listRef: React.MutableRefObject<NoteSummary[] | null>;
   primed: Map<string, Note>;
+  getCachedNote(id: string): Note | undefined;
+  cacheNote(n: Note): void;
+  patchCache(id: string, patch: SavePatch): void;
+  evictNote(id: string): void;
   bumps: Record<string, number>;
   flushers: Set<() => Promise<void>>;
   patchRow(id: string, p: Partial<NoteSummary>): void;
@@ -234,41 +238,27 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, zoom, strip, p
   const { t: tr } = useI18n();
   const { list, tree, phone } = ctx;
   const [note, setNote] = useState<Note | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadingSlow, setLoadingSlow] = useState(false);
+  const [retryNonce, setRetryNonce] = useState(0);
   const bump = noteId ? (ctx.bumps[noteId] ?? 0) : 0;
-  const seen = useRef<{ id: string | null; bump: number }>({ id: null, bump: 0 });
-  useEffect(() => {
-    if (!noteId || isStartTab(noteId) || isChatTab(noteId) || isWebTab(noteId) || isScreenTab(noteId)) return setNote(null);
-    const p = ctx.primed.get(noteId);
-    if (p) {
-      ctx.primed.delete(noteId);
-      seen.current = { id: noteId, bump };
-      return setNote(p);
-    }
-    if (seen.current.id === noteId && seen.current.bump === bump && note?.id === noteId) return;
-    seen.current = { id: noteId, bump };
-    let live = true;
-    api.note(noteId).then((n) => live && setNote(n)).catch(() => live && ctx.missing(pane, noteId));
-    return () => void (live = false);
-  }, [noteId, bump]);
+  const seen = useRef<{ id: string | null; bump: number; retry: number }>({ id: null, bump: 0, retry: 0 });
+  const isNoteTab = !!noteId && !isStartTab(noteId) && !isChatTab(noteId) && !isWebTab(noteId) && !isScreenTab(noteId);
+  // Instant tab switching: if this note was already opened or primed in this session, render it immediately
+  // while revalidating in the background instead of blanking the pane over network latency.
+  const loaded = isNoteTab
+    ? (note && note.id === noteId ? note : (ctx.primed.get(noteId) ?? ctx.getCachedNote(noteId) ?? null))
+    : null;
 
   // The page as this pane last read or wrote it: its time and body, the base for merging a save made somewhere else.
   const base = useRef<{ id: string; updated: string; doc: NoteDoc } | null>(null);
-  useEffect(() => {
-    if (note && note.kind === "page") base.current = { id: note.id, updated: note.updated, doc: note.doc };
-  }, [note]);
   // Boards, files, web files and canvases: when this pane last read or wrote one, and a count that opens the view
   // again on a version saved somewhere else.
   const stamp = useRef<{ id: string; updated: string } | null>(null);
   const [rev, setRev] = useState(0);
-  useEffect(() => {
-    if (note && note.kind !== "page") stamp.current = { id: note.id, updated: note.updated };
-  }, [note]);
   // A file on this computer: its text as this pane last read or wrote it, the base for putting together what was
   // typed here and what another program wrote to the file meanwhile.
   const fileText = useRef<{ id: string; text: string } | null>(null);
-  useEffect(() => {
-    if (note?.local && typeof note.content === "string") fileText.current = { id: note.id, text: note.content.replace(/\r\n/g, "\n") };
-  }, [note]);
   const noteIdRef = useRef(noteId);
   noteIdRef.current = noteId;
   // Per-target snapshots kept while a note is active or still draining in handover, so conflict merges after a page switch keep their own base.
@@ -278,6 +268,7 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, zoom, strip, p
   const saver = useSaver(
     noteId,
     (n, sent) => {
+      ctx.cacheNote(n);
       const prev = bases.current.get(n.id);
       bases.current.set(n.id, {
         updated: n.updated,
@@ -291,17 +282,42 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, zoom, strip, p
     },
     hooks,
   );
+  const queueSave = useCallback(
+    (id: string, patch: SavePatch) => {
+      ctx.patchCache(id, patch);
+      saver.queue(patch);
+    },
+    [ctx.patchCache, saver.queue],
+  );
   useEffect(() => {
-    if (!note) return;
-    if (!saver.has(note.id)) {
-      bases.current.set(note.id, {
-        updated: note.updated,
-        doc: note.kind === "page" ? note.doc : undefined,
-        text: note.local && typeof note.content === "string" ? note.content.replace(/\r\n/g, "\n") : undefined,
+    if (loaded && loaded.kind === "page") {
+      const savedBase = saver.has(loaded.id) ? bases.current.get(loaded.id) : undefined;
+      base.current = { id: loaded.id, updated: savedBase?.updated ?? loaded.updated, doc: savedBase?.doc ?? loaded.doc };
+    }
+  }, [loaded, saver.has]);
+  useEffect(() => {
+    if (loaded && loaded.kind !== "page") {
+      const savedBase = saver.has(loaded.id) ? bases.current.get(loaded.id) : undefined;
+      stamp.current = { id: loaded.id, updated: savedBase?.updated ?? loaded.updated };
+    }
+  }, [loaded, saver.has]);
+  useEffect(() => {
+    if (loaded?.local && typeof loaded.content === "string") {
+      const savedBase = saver.has(loaded.id) ? bases.current.get(loaded.id) : undefined;
+      fileText.current = { id: loaded.id, text: savedBase?.text ?? loaded.content.replace(/\r\n/g, "\n") };
+    }
+  }, [loaded, saver.has]);
+  useEffect(() => {
+    if (!loaded) return;
+    if (!saver.has(loaded.id)) {
+      bases.current.set(loaded.id, {
+        updated: loaded.updated,
+        doc: loaded.kind === "page" ? loaded.doc : undefined,
+        text: loaded.local && typeof loaded.content === "string" ? loaded.content.replace(/\r\n/g, "\n") : undefined,
       });
     }
-    for (const k of bases.current.keys()) if (k !== note.id && !saver.has(k)) bases.current.delete(k);
-  }, [note, saver.has]);
+    for (const k of bases.current.keys()) if (k !== loaded.id && !saver.has(k)) bases.current.delete(k);
+  }, [loaded, saver.has]);
   /** Puts the newest saved page in the editor with this pane's unsaved edits merged in. Returns the body to write, or null when nothing of ours is left to save. */
   const takeTheirs = useCallback((latest: Note): NoteDoc | null => {
     const ed = edRef.current;
@@ -317,6 +333,141 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, zoom, strip, p
     if (conflicts) toast(tr("notes.toast.pageConflict"));
     return JSON.stringify(merged) === JSON.stringify(theirs) ? null : merged;
   }, []);
+  useEffect(() => {
+    if (!isNoteTab || !noteId) {
+      setNote(null);
+      setLoadError(null);
+      setLoadingSlow(false);
+      return;
+    }
+    const p = ctx.primed.get(noteId);
+    if (p) {
+      ctx.primed.delete(noteId);
+      ctx.cacheNote(p);
+      seen.current = { id: noteId, bump, retry: retryNonce };
+      setNote(p);
+      setLoadError(null);
+      setLoadingSlow(false);
+      return;
+    }
+    const cached = ctx.getCachedNote(noteId) ?? (note?.id === noteId ? note : null);
+    if (cached && note?.id !== noteId) setNote(cached);
+    if (seen.current.id === noteId && seen.current.bump === bump && seen.current.retry === retryNonce && note?.id === noteId) return;
+    seen.current = { id: noteId, bump, retry: retryNonce };
+    setLoadError(null);
+    let live = true;
+    let slowTimer: number | null = null;
+    if (!cached) {
+      setLoadingSlow(false);
+      slowTimer = window.setTimeout(() => {
+        if (live) setLoadingSlow(true);
+      }, 180);
+    } else {
+      setLoadingSlow(false);
+    }
+    let activeCtrl: AbortController | null = null;
+    let retryTimer: number | null = null;
+    const fetchOnce = async (): Promise<Note> => {
+      const ctrl = new AbortController();
+      activeCtrl = ctrl;
+      let timedOut = false;
+      const timer = window.setTimeout(() => {
+        timedOut = true;
+        ctrl.abort();
+      }, 10_000);
+      try {
+        return await api.note(noteId, { signal: ctrl.signal });
+      } catch (e) {
+        if (timedOut) throw new Error(tr("market.error.requestFailed"));
+        throw e;
+      } finally {
+        window.clearTimeout(timer);
+        if (activeCtrl === ctrl) activeCtrl = null;
+      }
+    };
+    const load = async () => {
+      let lastErr: unknown = null;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        if (!live) return;
+        try {
+          const fresh = await fetchOnce();
+          if (!live) return;
+          if (slowTimer !== null) {
+            window.clearTimeout(slowTimer);
+            slowTimer = null;
+          }
+          setLoadingSlow(false);
+          setLoadError(null);
+          if (saver.has(noteId)) return;
+          ctx.cacheNote(fresh);
+          if (!cached) {
+            setNote(fresh);
+            return;
+          }
+          if (fresh.updated === cached.updated) {
+            setNote((cur) => (cur?.id === fresh.id ? cur : fresh));
+            return;
+          }
+          if (fresh.kind === "page" && edRef.current && base.current?.id === fresh.id) {
+            const doc = takeTheirs(fresh);
+            ctx.patchRow(fresh.id, { title: fresh.title, updated: fresh.updated });
+            if (doc) queueSave(fresh.id, { doc });
+            return;
+          }
+          if (fresh.kind === "kanban" && fresh.board) kanbanChanged(fresh.id, fresh.board, "outside");
+          else if (fresh.kind === "canvas" || fresh.kind === "web" || (fresh.kind === "file" && fresh.content === null)) setRev((r) => r + 1);
+          setNote(fresh);
+          ctx.patchRow(fresh.id, { title: fresh.title, updated: fresh.updated });
+          return;
+        } catch (e) {
+          if (!live) return;
+          // Only close the tab when the server explicitly says the note or file is gone (404), never on a transient network error.
+          if (e instanceof ApiError && e.status === 404) {
+            ctx.evictNote(noteId);
+            ctx.missing(pane, noteId);
+            return;
+          }
+          lastErr = e;
+          if (attempt === 0) {
+            await new Promise<void>((resolve) => {
+              retryTimer = window.setTimeout(() => {
+                retryTimer = null;
+                resolve();
+              }, 400);
+            });
+          }
+        }
+      }
+      if (!live) return;
+      if (slowTimer !== null) {
+        window.clearTimeout(slowTimer);
+        slowTimer = null;
+      }
+      setLoadingSlow(false);
+      if (!cached) {
+        const msg = lastErr instanceof Error && lastErr.message ? lastErr.message : tr("market.error.requestFailed");
+        setLoadError(msg);
+      }
+    };
+    void load();
+    return () => {
+      live = false;
+      if (slowTimer !== null) window.clearTimeout(slowTimer);
+      if (retryTimer !== null) window.clearTimeout(retryTimer);
+      activeCtrl?.abort();
+    };
+  }, [noteId, isNoteTab, bump, retryNonce]);
+  // If a transient network error hit while opening a tab, retry automatically when the connection or window comes back.
+  useEffect(() => {
+    if (!loadError) return;
+    const retry = () => setRetryNonce((n) => n + 1);
+    window.addEventListener("online", retry);
+    window.addEventListener("focus", retry);
+    return () => {
+      window.removeEventListener("online", retry);
+      window.removeEventListener("focus", retry);
+    };
+  }, [loadError]);
   hooks.current = {
     base: (target) => bases.current.get(target)?.updated ?? (base.current?.id === target ? base.current.updated : undefined),
     conflict: async (target, p) => {
@@ -386,7 +537,7 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, zoom, strip, p
     },
   };
   // A page saved somewhere else (the CLI, an agent, another window) shows up here on its own, without reopening it.
-  const isPage = !!note && note.id === noteId && note.kind === "page";
+  const isPage = !!loaded && loaded.id === noteId && loaded.kind === "page";
   useEffect(() => {
     if (!isPage || !noteId || isLocal()) return;
     let live = true;
@@ -401,9 +552,10 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, zoom, strip, p
         if (!live || updated === b.updated || saver.busy()) return;
         const latest = await api.note(noteId);
         if (!live || saver.busy()) return;
+        ctx.cacheNote(latest);
         const doc = takeTheirs(latest);
         ctx.patchRow(latest.id, { title: latest.title, updated: latest.updated });
-        if (doc) saver.queue({ doc });
+        if (doc) queueSave(latest.id, { doc });
       } catch {
         // Offline or the page went away: the next look or save says so.
       } finally {
@@ -424,7 +576,7 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, zoom, strip, p
   // A board, file, web file or canvas changed somewhere else (the CLI, an agent, another window) shows up here too.
   // A board takes the new version in place, like a change from one of its portals; the others open again on it.
   // Nothing is taken while this pane has a change of its own waiting to be written.
-  const watchOther = !!note && note.id === noteId && (note.kind === "kanban" || note.kind === "file" || note.kind === "web" || note.kind === "canvas");
+  const watchOther = !!loaded && loaded.id === noteId && (loaded.kind === "kanban" || loaded.kind === "file" || loaded.kind === "web" || loaded.kind === "canvas");
   useEffect(() => {
     if (!watchOther || !noteId || isLocal()) return;
     let live = true;
@@ -439,6 +591,7 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, zoom, strip, p
         if (!live || updated === s.updated || saver.busy()) return;
         const latest = await api.note(noteId);
         if (!live || saver.busy() || latest.id !== noteId) return;
+        ctx.cacheNote(latest);
         stamp.current = { id: latest.id, updated: latest.updated };
         ctx.patchRow(latest.id, { title: latest.title, updated: latest.updated });
         if (latest.kind === "kanban" && latest.board) kanbanChanged(latest.id, latest.board, "outside");
@@ -519,7 +672,7 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, zoom, strip, p
 
   // A rename in the sidebar shows here too (canvases and files show the name from the note).
   const row = noteId ? ctx.byId.get(noteId) : undefined;
-  const shown = note && note.id === noteId ? (row && row.title !== note.title ? { ...note, title: row.title } : note) : null;
+  const shown = loaded ? (row && row.title !== loaded.title ? { ...loaded, title: row.title } : loaded) : null;
   const back = phone ? () => navigate("/notes") : undefined;
   // The top bar of a file from disk that isn't text: its tabs (or its name), nothing to save.
   const localTop = (n: Note) => (
@@ -530,6 +683,19 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, zoom, strip, p
         </button>
       )}
       {strip ?? <span className="ns-tabname">{n.local?.name ?? display(n)}</span>}
+      {plus}
+      <span className="flex-1" />
+    </div>
+  );
+  // Keep the tab bar mounted while a note loads, retries after a network error, or waits for the list.
+  const fallbackTop = (
+    <div className="note-topbar">
+      {back && (
+        <button type="button" className="note-back" onClick={back} aria-label={tr("notes.view.backToNotebookAria")}>
+          <ChevronRight className="size-4 rotate-180" /> {tr("notes.notebook")}
+        </button>
+      )}
+      {strip ?? (row ? <span className="ns-tabname">{display(row)}</span> : null)}
       {plus}
       <span className="flex-1" />
     </div>
@@ -576,7 +742,7 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, zoom, strip, p
           ))}
           {isScreenTab(noteId) ? (
             <ScreenPane id={noteId} focused={activePane} strip={strip} plus={plus} />
-          ) : isChatTab(noteId) ? null : isWebTab(noteId) ? (
+          ) : isChatTab(noteId) && tabs.includes(noteId) ? null : isWebTab(noteId) ? (
             <WebPage
               key={noteId}
               id={noteId}
@@ -591,7 +757,7 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, zoom, strip, p
               }
             />
           ) : isStartTab(noteId) ? (
-            list && (
+            list ? (
               <NoteStart
                 key={noteId}
                 list={ctx.startList ?? list}
@@ -620,6 +786,10 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, zoom, strip, p
                   web: canWebTabs() ? () => ctx.pick(pane, webTabs.create(WEB_HOME), "replace") : undefined,
                 }}
               />
+            ) : (
+              <article className="note-page" data-note-loading>
+                {fallbackTop}
+              </article>
             )
           ) : shown && shown.local && shown.kind === "file" && shown.content === null ? (
             shown.local.type === "image" || shown.local.type === "audio" || shown.local.type === "video" ? (
@@ -639,14 +809,14 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, zoom, strip, p
                 // A file on this computer is renamed on disk, and its tab follows it to its new name.
                 if (isFsId(shown.id)) return ctx.renameNote(shown.id, title);
                 ctx.patchRow(shown.id, { title });
-                saver.queue({ title });
+                queueSave(shown.id, { title });
               }}
-              onContent={(content) => saver.queue({ content })}
+              onContent={(content) => queueSave(shown.id, { content })}
               onSave={() => void saver.flush()}
               onBack={back}
             />
           ) : shown && isWeb(shown) ? (
-            <WebNoteView key={`${shown.id}:${rev}`} note={shown} all={list ?? []} saveState={saver.state} onPick={onPick} onContent={(content) => saver.queue({ content })} onBack={back} />
+            <WebNoteView key={`${shown.id}:${rev}`} note={shown} all={list ?? []} saveState={saver.state} onPick={onPick} onContent={(content) => queueSave(shown.id, { content })} onBack={back} />
           ) : shown && isKanban(shown) ? (
             <KanbanNoteView
               key={shown.id}
@@ -659,10 +829,10 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, zoom, strip, p
               onTitle={(title) => {
                 if (isFsId(shown.id)) return ctx.renameNote(shown.id, title);
                 ctx.patchRow(shown.id, { title });
-                saver.queue({ title });
+                queueSave(shown.id, { title });
               }}
-              onPageTitle={(pageTitle) => saver.queue({ pageTitle })}
-              onBoard={(board) => saver.queue({ board })}
+              onPageTitle={(pageTitle) => queueSave(shown.id, { pageTitle })}
+              onBoard={(board) => queueSave(shown.id, { board })}
             />
           ) : shown && shown.kind === "pdf" ? (
             <PdfNoteView key={shown.id} note={shown} all={list ?? []} onPick={onPick} />
@@ -675,9 +845,9 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, zoom, strip, p
               onPick={onPick}
               onTitle={(title) => {
                 ctx.patchRow(shown.id, { title });
-                saver.queue({ title });
+                queueSave(shown.id, { title });
               }}
-              onScene={(scene) => saver.queue({ scene })}
+              onScene={(scene) => queueSave(shown.id, { scene })}
             />
           ) : shown && isFolder(shown) ? (
             <FolderView
@@ -704,13 +874,13 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, zoom, strip, p
               onTitle={(title) => {
                 if (isFsId(shown.id)) return ctx.renameNote(shown.id, title);
                 ctx.patchRow(shown.id, { title });
-                saver.queue({ title });
+                queueSave(shown.id, { title });
               }}
-              onPageTitle={(pageTitle) => saver.queue({ pageTitle })}
-              onDoc={(doc) => saver.queue({ doc })}
+              onPageTitle={(pageTitle) => queueSave(shown.id, { pageTitle })}
+              onDoc={(doc) => queueSave(shown.id, { doc })}
               onIcon={(icon) => {
                 ctx.patchRow(shown.id, { icon });
-                void api.updateNote(shown.id, { icon }).catch((e) => toast.error((e as Error).message));
+                void api.updateNote(shown.id, { icon }).then((n) => ctx.cacheNote(n), (e) => toast.error((e as Error).message));
               }}
               onLook={(look) => {
                 // The page keeps its own copy of the look; the list icon may have changed in the sidebar since, so that part comes from the row.
@@ -719,11 +889,34 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, zoom, strip, p
                 if (row?.look?.showIcon) next.showIcon = true;
                 else delete next.showIcon;
                 ctx.patchRow(shown.id, { look: next });
-                void api.updateNote(shown.id, { look: next }).catch((e) => toast.error((e as Error).message));
+                void api.updateNote(shown.id, { look: next }).then((n) => ctx.cacheNote(n), (e) => toast.error((e as Error).message));
               }}
               links={links}
               onBack={back}
             />
+          ) : isNoteTab ? (
+            <article className="note-page" data-note-loading={loadError ? undefined : ""} data-note-load-error={loadError ? "" : undefined}>
+              {fallbackTop}
+              {loadError ? (
+                <div className="notes-empty">
+                  <p className="max-w-sm text-[14px] text-muted-foreground">{loadError}</p>
+                  <button
+                    type="button"
+                    onClick={() => setRetryNonce((n) => n + 1)}
+                    className="lib-raised mt-1 inline-flex h-9 items-center gap-2 rounded-[10px] px-4 text-[13.5px] font-[600]"
+                  >
+                    <RotateCw className="size-3.5" /> {tr("market.action.tryAgain")}
+                  </button>
+                </div>
+              ) : loadingSlow ? (
+                <div className="notes-empty">
+                  <div className="inline-flex items-center gap-2 text-[13.5px] text-muted-foreground">
+                    <Loader2 className="size-4 animate-spin" />
+                    <span>{tr("decks.common.loading")}</span>
+                  </div>
+                </div>
+              ) : null}
+            </article>
           ) : list && list.length === 0 ? (
             <div className="notes-empty">
               <div className="text-[2.4rem]" aria-hidden>📝</div>
@@ -748,7 +941,9 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, zoom, strip, p
                 </button>
               </div>
             </div>
-          ) : null}
+          ) : (
+            <article className="note-page">{fallbackTop}</article>
+          )}
         </section>
       </NotePlusCtx.Provider>
     </NoteTabsCtx.Provider>
@@ -800,9 +995,59 @@ export function NotesPage({
   const [newFileIn, setNewFileIn] = useState<string | null | undefined>(undefined);
   // A note just made, handed to the pane that opens it so it shows without a reload.
   const primed = useRef(new Map<string, Note>()).current;
+  // Session cache of recently opened notes (LRU, 32 entries) so switching tabs never flashes blank over network latency.
+  const noteCache = useRef(new Map<string, Note>()).current;
+  const getCachedNote = useCallback((nid: string) => noteCache.get(nid), [noteCache]);
+  const cacheNote = useCallback(
+    (n: Note) => {
+      noteCache.delete(n.id);
+      noteCache.set(n.id, n);
+      if (noteCache.size > 32) {
+        const oldest = noteCache.keys().next().value;
+        if (oldest !== undefined) noteCache.delete(oldest);
+      }
+    },
+    [noteCache],
+  );
+  const patchCache = useCallback(
+    (nid: string, patch: SavePatch) => {
+      const cur = noteCache.get(nid);
+      if (!cur) return;
+      let nextLocal = cur.local;
+      if (patch.pageTitle !== undefined && cur.local) {
+        const local = { ...cur.local };
+        const trimmed = patch.pageTitle?.trim() ?? "";
+        if (trimmed) local.pageTitle = trimmed;
+        else delete local.pageTitle;
+        nextLocal = local;
+      }
+      const next: Note = {
+        ...cur,
+        ...(patch.title !== undefined ? { title: patch.title } : {}),
+        ...(patch.doc !== undefined ? { doc: patch.doc } : {}),
+        ...(patch.scene !== undefined ? { scene: patch.scene } : {}),
+        ...(patch.content !== undefined ? { content: patch.content } : {}),
+        ...(patch.board !== undefined ? { board: patch.board } : {}),
+        ...(nextLocal !== cur.local ? { local: nextLocal } : {}),
+      };
+      noteCache.delete(nid);
+      noteCache.set(nid, next);
+    },
+    [noteCache],
+  );
+  const evictNote = useCallback(
+    (nid: string) => {
+      noteCache.delete(nid);
+      for (const k of [...noteCache.keys()]) if (k.startsWith(`${nid}/`)) noteCache.delete(k);
+    },
+    [noteCache],
+  );
   // Bumping a note's number makes the pane showing it read it again (it turned into a folder or a page).
   const [bumps, setBumps] = useState<Record<string, number>>({});
-  const bumpNote = (nid: string) => setBumps((b) => ({ ...b, [nid]: (b[nid] ?? 0) + 1 }));
+  const bumpNote = (nid: string) => {
+    evictNote(nid);
+    setBumps((b) => ({ ...b, [nid]: (b[nid] ?? 0) + 1 }));
+  };
   // Each pane's saver; flushed before tabs move between panes, so the new pane reads what was typed.
   const flushers = useRef(new Set<() => Promise<void>>()).current;
   const flushAll = useCallback(() => Promise.all([...flushers].map((f) => f())).then(() => {}), [flushers]);
@@ -870,7 +1115,7 @@ export function NotesPage({
       try {
         const { stamp } = await api.notesTreeStamp();
         if (!live) return;
-        if (last !== null && stamp !== last) await reload();
+        if (!listRef.current || (last !== null && stamp !== last)) await reload();
         last = stamp;
         // Folders on this computer: a file added, removed or renamed in a listed folder, by any program, shows up too.
         const now = await api.folderStamps(Object.keys(diskRef.current.dirs));
@@ -1157,7 +1402,14 @@ export function NotesPage({
       const kids = parent ? d.dirs[parent] : undefined;
       return !!kids && !kids.some((n) => n.id === x);
     };
-    setLayout((l) => prune(l, (x) => ids.has(x) || isStartTab(x) || (isScreenTab(x) && screenTabs.has(x)) || (isChatTab(x) && dock.has(chatKey(x))) || (isWebTab(x) && webTabs.has(x)) || (isFsId(x) && !diskGone(x))));
+    setLayout((l) => {
+      const next = prune(l, (x) => ids.has(x) || isStartTab(x) || (isScreenTab(x) && screenTabs.has(x)) || (isChatTab(x) && dock.has(chatKey(x))) || (isWebTab(x) && webTabs.has(x)) || (isFsId(x) && !diskGone(x)));
+      if (!phone && list.length > 0 && count(next.root) === 1) {
+        const only = panes(next.root)[0];
+        if (only.tabs.length === 0) return openIn(next, only.id, newStartTab(), "new");
+      }
+      return next;
+    });
   }, [list]);
   // Chats open here as tabs: one sent over from another screen opens now, and one whose tab closed leaves.
   useEffect(() => {
@@ -1220,6 +1472,7 @@ export function NotesPage({
 
   /** Tabs showing something that's gone (a file moved to the trash, or anything in a folder that was) close. A pane left with none shows the start page. */
   const closeGone = useCallback((ids: string[]) => {
+    for (const id of ids) evictNote(id);
     const gone = (tid: string) => ids.some((id) => tid === id || tid.startsWith(`${id}/`));
     setLayout((l) => {
       let next = l;
@@ -1653,6 +1906,7 @@ export function NotesPage({
   // strip and the folders unfolded inside it follow.
   const diskMoved = useCallback((from: string, to: string) => {
     if (from === to) return;
+    evictNote(from);
     const map = (x: string) => (x === from ? to : x.startsWith(from + "/") ? to + x.slice(from.length) : x);
     setLayout((l) => renameTab(l, from, to));
     setOpenSet((o) => {
@@ -2744,6 +2998,10 @@ export function NotesPage({
     tree,
     listRef,
     primed,
+    getCachedNote,
+    cacheNote,
+    patchCache,
+    evictNote,
     bumps,
     flushers,
     patchRow,
@@ -2751,7 +3009,14 @@ export function NotesPage({
     pick: pickIn,
     focus: focusPane,
     zoom: zoomPane,
-    missing: (pane, nid) => (phone ? navigate("/notes", { replace: true }) : setLayout((l) => (count(l.root) === 1 && (findPane(l.root, pane)?.tabs.length ?? 0) <= 1 ? { ...l, root: { ...(l.root as PaneNode), tabs: [], active: null } } : closeLayoutTab(l, pane, nid)))),
+    missing: (pane, nid) =>
+      phone
+        ? navigate("/notes", { replace: true })
+        : setLayout((l) =>
+            count(l.root) === 1 && (findPane(l.root, pane)?.tabs.length ?? 0) <= 1
+              ? openIn(l, pane, newStartTab(), "replace")
+              : closeLayoutTab(l, pane, nid),
+          ),
     add,
     addFolder,
     setKind,

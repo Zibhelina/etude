@@ -7181,6 +7181,7 @@
   "study.leech.tagged": "Carta etichettata come sanguisuga ({n} errori)",
   "study.leech.suspended": "Carta sospesa come sanguisuga ({n} errori)",
   "settings.onboarding.account.etudeTitle": "Etude AI",
+  "settings.onboarding.recommended": "(consigliato)",
   "settings.onboarding.account.etudeHint": "Quota gratuita, pronta all’uso. Nessuna chiave API richiesta.",
   "settings.onboarding.etudeAiTitle": "Connetti Etude AI",
   "settings.onboarding.etudeAiLead": "Accedi con il tuo account Etude per usare subito la quota AI gratuita, senza chiave API.",

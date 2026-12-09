@@ -7181,6 +7181,7 @@
   "study.leech.tagged": "Tarjeta etiquetada como sanguijuela ({n} fallos)",
   "study.leech.suspended": "Tarjeta suspendida como sanguijuela ({n} fallos)",
   "settings.onboarding.account.etudeTitle": "Etude AI",
+  "settings.onboarding.recommended": "(recomendado)",
   "settings.onboarding.account.etudeHint": "Cuota gratuita, lista para usar. Sin clave de API.",
   "settings.onboarding.etudeAiTitle": "Conectar Etude AI",
   "settings.onboarding.etudeAiLead": "Inicia sesión con tu cuenta de Etude para usar tu cuota gratuita de IA al instante, sin clave de API.",

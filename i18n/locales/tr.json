@@ -6833,6 +6833,7 @@
   "study.leech.tagged": "Kart zor kart olarak etiketlendi ({n} unutma)",
   "study.leech.suspended": "Kart zor kart olarak askıya alındı ({n} unutma)",
   "settings.onboarding.account.etudeTitle": "Etude AI",
+  "settings.onboarding.recommended": "(önerilen)",
   "settings.onboarding.account.etudeHint": "Ücretsiz kota, kullanıma hazır. API anahtarı gerekmez.",
   "settings.onboarding.etudeAiTitle": "Etude AI’ya Bağlan",
   "settings.onboarding.etudeAiLead": "API anahtarı olmadan ücretsiz yapay zeka kotanızı hemen kullanmak için Etude hesabınızla giriş yapın.",

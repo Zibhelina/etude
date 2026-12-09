@@ -6485,6 +6485,7 @@
   "study.leech.tagged": "Kartu ditandai sebagai lintah ({n} kali lupa)",
   "study.leech.suspended": "Kartu ditangguhkan sebagai lintah ({n} kali lupa)",
   "settings.onboarding.account.etudeTitle": "Etude AI",
+  "settings.onboarding.recommended": "(disarankan)",
   "settings.onboarding.account.etudeHint": "Kuota gratis, siap digunakan. Tanpa kunci API.",
   "settings.onboarding.etudeAiTitle": "Hubungkan Etude AI",
   "settings.onboarding.etudeAiLead": "Masuk dengan akun Etude Anda untuk langsung memakai kuota AI gratis — tanpa kunci API.",

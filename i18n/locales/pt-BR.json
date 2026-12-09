@@ -4909,6 +4909,7 @@
   "settings.onboarding.level.tinker.title": "Gosto de explorar",
   "settings.onboarding.level.tinker.hint": "Tudo: tipos de card personalizados, agendadores, chaves de API e CLI.",
   "settings.onboarding.account.etudeTitle": "Etude AI",
+  "settings.onboarding.recommended": "(recomendado)",
   "settings.onboarding.account.etudeHint": "Cota grátis, pronta para usar. Sem chave de API.",
   "settings.onboarding.etudeAiTitle": "Conectar Etude AI",
   "settings.onboarding.etudeAiLead": "Entre com sua conta do Etude para usar sua cota grátis de IA na hora — sem chave de API.",

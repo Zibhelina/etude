@@ -45,6 +45,13 @@ export interface CardFrameHandle {
   stopAudio(): void;
 }
 
+export interface CardPrompt {
+  kicker: string;
+  kickerColor: string;
+  question: string;
+  bottom: number;
+}
+
 /** The card's one text field, as the app shows it instead at the bottom of a phone screen (runtime/dock.js). */
 export interface DockField {
   placeholder: string;
@@ -113,6 +120,8 @@ interface Props {
   dock?: boolean;
   /** The card's field the app now shows, or null when the card shows its own again. */
   onDock?(field: DockField | null): void;
+  /** The card's top prompt and its bottom edge inside the frame, for sticky scroll. */
+  onPrompt?(prompt: CardPrompt | null): void;
   /** Optional deck name for anonymous programmable-deck telemetry (`etude.track`); hashed locally by the core for private decks. */
   deckName?: string;
   onKey?(key: string): void;
@@ -167,6 +176,22 @@ function theme() {
 
 // What a card sent as its field, kept to plain strings, numbers and booleans: the card's code is anyone's.
 const str = (v: unknown, max = 200) => (typeof v === "string" ? v.slice(0, max) : "");
+const COLOR_RE = /^(rgba?|hsla?|oklab|oklch|lab|lch|color)\([\w\s.,%/+-]+\)$/;
+function cardPrompt(raw: unknown): CardPrompt | null {
+  if (!raw || typeof raw !== "object") return null;
+  const p = raw as Record<string, unknown>;
+  const kicker = str(p.kicker, 80);
+  const question = str(p.question, 300);
+  if (!kicker && !question) return null;
+  const kickerColor = str(p.kickerColor, 80);
+  return {
+    kicker,
+    kickerColor: COLOR_RE.test(kickerColor) ? kickerColor : "",
+    question,
+    bottom: typeof p.bottom === "number" && Number.isFinite(p.bottom) && p.bottom >= 0 ? p.bottom : 0,
+  };
+}
+
 function dockField(raw: unknown): DockField | null {
   if (!raw || typeof raw !== "object") return null;
   const f = raw as Record<string, unknown>;
@@ -185,7 +210,7 @@ function dockField(raw: unknown): DockField | null {
     question: str(f.question, 400),
     kicker: str(f.kicker, 80),
     // A colour the card's styles computed (rgb(), oklab(), color(srgb …)…), and nothing else: it goes into a style.
-    kickerColor: /^(rgba?|hsla?|oklab|oklch|lab|lch|color)\([\w\s.,%/+-]+\)$/.test(str(f.kickerColor, 80)) ? str(f.kickerColor, 80) : "",
+    kickerColor: COLOR_RE.test(str(f.kickerColor, 80)) ? str(f.kickerColor, 80) : "",
     picture: f.picture === true,
   };
 }
@@ -371,6 +396,9 @@ export const CardFrame = forwardRef<CardFrameHandle, Props>(function CardFrame(p
           break;
         case "dock":
           p.onDock?.(dockField(msg.field));
+          break;
+        case "prompt":
+          p.onPrompt?.(cardPrompt(msg.prompt));
           break;
         case "key":
           p.onKey?.(String(msg.key));

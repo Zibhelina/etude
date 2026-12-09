@@ -439,6 +439,28 @@ export function PinnedPrompt({ kicker, kickerColor, question, onHide }: { kicker
   );
 }
 
+/**
+ * Sticky scroll header for tall cards: once the card's question scrolls behind the top bar,
+ * keeps it visible right below the header without shifting the scroll position.
+ */
+export function StickyPrompt({ kicker, kickerColor, question, visible, onJumpTop }: { kicker: string; kickerColor: string; question: string; visible: boolean; onJumpTop(): void }) {
+  if (!kicker && !question) return null;
+  return (
+    <div className={cn("st-sticky-wrap", visible && "on")} aria-hidden={!visible}>
+      <button type="button" className="st-sticky" tabIndex={visible ? 0 : -1} onClick={onJumpTop}>
+        <div className="st-sticky-in">
+          {kicker && (
+            <div className={cn("st-sticky-kicker", !question && "solo")} style={kickerColor ? { color: kickerColor } : undefined}>
+              {kicker}
+            </div>
+          )}
+          {question && <div className="st-sticky-q">{question}</div>}
+        </div>
+      </button>
+    </div>
+  );
+}
+
 export function AskTab({ fun, onClick }: { fun: boolean; onClick(): void }) {
   const { t } = useI18n();
   return (

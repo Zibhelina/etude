@@ -4,7 +4,7 @@ import { marked } from "./vendor/marked.js";
 import katex from "./vendor/katex.js";
 import math from "./mathexpr.js";
 import { cardAudio, markFrontAudio, selectCardAudio } from "./audio.js";
-import { installDock } from "./dock.js";
+import { installDock, installStickyPrompt } from "./dock.js";
 import { applyCardI18n } from "./i18n.js";
 
 // Sound: etude.play(), and in Chromium every <audio> routed through Web Audio (see audio.js for why).
@@ -638,6 +638,7 @@ export function boot(main, templateHtml, assets) {
   let api = null;
   // On a phone the app may show the card's one text field at the bottom of the screen instead (dock.js).
   let dock = null;
+  let stickyPrompt = null;
   let blocks = [];
   const fillResultSlots = (data) => {
     for (const slot of api.root.querySelectorAll("[data-result-slot]")) {
@@ -828,13 +829,17 @@ export function boot(main, templateHtml, assets) {
           const m = morph(before, api.root);
           if (m) send("morph", { leaving: m.leaving });
         }
+        stickyPrompt?.check();
       };
       if (msg.result?.preview) document.body.dataset.preview = "1";
       if (msg.result) {
         fillResultSlots({ ...api.view, ...(msg.result.key ?? {}), grade: msg.result.grade });
         applyCardI18n(api.root, api.t);
       }
+      stickyPrompt?.stop();
+      stickyPrompt = null;
       if (msg.dock && api.mode === "answer") dock = installDock(api, send);
+      if (api.mode !== "preview") stickyPrompt = installStickyPrompt(api, send);
       try {
         await main(api);
       } catch (err) {
@@ -847,6 +852,7 @@ export function boot(main, templateHtml, assets) {
         send("audio-srcs", { srcs: frontAudioSrcs });
       }
       dock?.check();
+      stickyPrompt?.check();
       observeSize();
       // Handed over from another frame showing the same card (Watch filling in an example answer):
       // animate from where that frame's pieces were.

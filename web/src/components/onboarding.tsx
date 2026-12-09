@@ -924,10 +924,11 @@ function EtudeAiSetup({ apply, providers, onDone }: { apply: Apply; providers: s
     return (
       <CloudSignup
         stage={cloud}
+        mode="account"
         onStage={setCloud}
         onDone={async () => {
           setCloud(null);
-          const st = await account.status().catch(() => null);
+          const st = await account.status({ fresh: true }).catch(() => null);
           setSignedInEmail(st?.signedIn ? st.email ?? "" : "");
           await activate();
         }}
@@ -1352,7 +1353,7 @@ function SyncStep({ level, studyCopy = true, onDone }: { level: OnboardingLevel;
 type CloudStage = "email" | "code";
 
 /** Etude account sign-in inside setup: email code (and 2FA if enabled). Users stay on the Free plan by default and subscribe in Settings. */
-function CloudSignup({ stage, onStage, onDone }: { stage: CloudStage; onStage(s: CloudStage | null, back?: boolean): void; onDone(next: string | null): void }) {
+function CloudSignup({ stage, mode = "sync", onStage, onDone }: { stage: CloudStage; mode?: "sync" | "account"; onStage(s: CloudStage | null, back?: boolean): void; onDone(next: string | null): void }) {
   const morph = useMorph();
   const backer = useContext(BackCtx);
   const [email, setEmail] = useState("");
@@ -1367,6 +1368,11 @@ function CloudSignup({ stage, onStage, onDone }: { stage: CloudStage; onStage(s:
   };
   const [useRecovery, setUseRecovery] = useState(false);
   const [secondValue, setSecondValue] = useState("");
+  const sendCode = (addr: string) => (mode === "account" ? account.signin(addr) : postJson("/api/sync/signin", { email: addr }));
+  const verifyCode = (c: string, addr: string) =>
+    mode === "account" ? account.verify(c, addr) : postJson<{ secondStep?: { methods: string[] } }>("/api/sync/verify", { code: c });
+  const verifySecond = (input: { code?: string; recoveryCode?: string }) =>
+    mode === "account" ? account.secondStep(input) : postJson("/api/sync/second-factor", input);
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
     setError(null);
@@ -1396,7 +1402,7 @@ function CloudSignup({ stage, onStage, onDone }: { stage: CloudStage; onStage(s:
   /** Signed in: leave users on the Free plan by default; Sync and AI can be configured in Settings. */
   const afterSignIn = async () => {
     window.dispatchEvent(new Event(ACCOUNT_EVENT));
-    const a = await account.status().catch(() => null);
+    const a = await account.status({ fresh: true }).catch(() => null);
     if (a?.me?.sync.active || !a?.offering?.billing) return onDone("finish in Settings");
     onDone(null);
   };
@@ -1407,7 +1413,7 @@ function CloudSignup({ stage, onStage, onDone }: { stage: CloudStage; onStage(s:
         <Title eyebrow={tr("settings.onboarding.etude_account_67d642")} lead={tr("settings.onboarding.we_ll_email_you_b27d6c")}>{tr("settings.onboarding.sign_in_to_etude_204943")}</Title>
         <form id="ob-email" className="mt-5" onSubmit={(e) => (e.preventDefault(), void run(async () => {
           if (!email.trim()) throw new Error(tr("settings.onboarding.emailRequired"));
-          await postJson("/api/sync/signin", { email: email.trim() });
+          await sendCode(email.trim());
           onStage("code");
         }))}>
           <Input autoFocus type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" aria-label={tr("settings.onboarding.email_969ccb")} className={fieldClass} />
@@ -1429,7 +1435,7 @@ function CloudSignup({ stage, onStage, onDone }: { stage: CloudStage; onStage(s:
           const v = secondValue.trim();
           if (!v) throw new Error(recovery ? tr("settings.onboarding.enter_a_recovery_code_9492cd") : tr("settings.onboarding.enter_the_code_from_49e378"));
           try {
-            await postJson("/api/sync/second-factor", recovery ? { recoveryCode: v } : { code: v.replace(/\s+/g, "") });
+            await verifySecond(recovery ? { recoveryCode: v } : { code: v.replace(/\s+/g, "") });
           } catch (err) {
             if (/expired|too many/i.test((err as Error).message)) (setSecond(null), setSecondValue(""), onStage("email"));
             throw err;
@@ -1452,14 +1458,14 @@ function CloudSignup({ stage, onStage, onDone }: { stage: CloudStage; onStage(s:
       <Title eyebrow={tr("settings.onboarding.etude_account_67d642")} lead={rich(tr("settings.onboarding.codeSent", { email: email.trim() }), { email: (c) => <span className="text-foreground">{c}</span> })}>{tr("settings.onboarding.enter_the_code_b0ed70")}</Title>
       <form id="ob-code" className="mt-5" onSubmit={(e) => (e.preventDefault(), void run(async () => {
         if (!code.trim()) throw new Error(tr("settings.onboarding.codeRequired"));
-        const r = await postJson<{ secondStep?: { methods: string[] } }>("/api/sync/verify", { code: code.trim() });
+        const r = await verifyCode(code.trim(), email.trim());
         if (r?.secondStep) return void (setSecond(r.secondStep.methods), setCode(""));
         await afterSignIn();
       }))}>
         <Input autoFocus inputMode="numeric" autoComplete="one-time-code" spellCheck={false} value={code} onChange={(e) => setCode(e.target.value)} placeholder={tr("settings.onboarding.6_digit_code_0d1fa0")} aria-label={tr("settings.onboarding.sign_in_code_fbff35")} className={cn(fieldClass, "text-center font-mono text-[18px] tracking-[0.35em] placeholder:font-sans placeholder:text-[15px] placeholder:tracking-normal md:text-[18px]")} />
       </form>
       {error && <Problem>{error}</Problem>}
-      <Foot ghost={<Ghost onClick={() => void run(async () => void (await postJson("/api/sync/signin", { email: email.trim() })))}>{tr("settings.onboarding.send_again_feead9")}</Ghost>}>
+      <Foot ghost={<Ghost onClick={() => void run(async () => void (await sendCode(email.trim())))}>{tr("settings.onboarding.send_again_feead9")}</Ghost>}>
         <Primary form="ob-code" busy={busy} disabled={!code.trim()}>{tr("settings.onboarding.verify_eea274")}</Primary>
       </Foot>
     </>

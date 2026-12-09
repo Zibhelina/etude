@@ -5,6 +5,7 @@
 import { command, CliError } from "../registry.ts";
 import { mcpRefusal, PROFILE_WRITES } from "../../core/agent-guard.ts";
 import { widgetUiGuide } from "../../core/widget-ui-guide.ts";
+import { validateWidgetSpec } from "../../core/widget-spec-schema.ts";
 
 const DENY = ["serve", "update", "mcp", "agent", "db restore", "settings chatgpt login", "settings chatgpt logout", "settings chatgpt import", "settings key set", "settings key unset", "market publish", "media prune", ...PROFILE_WRITES];
 
@@ -641,14 +642,19 @@ const TOOLS: Tool[] = [
   {
     name: "widget_ui",
     description:
-      "Read-only reference for Etude's built-in Widget UI Kit (automatically injected into every ```widget iframe — zero imports or build step). Returns the 3-tier typography contract (Inter for UI chrome, Computer Modern .ew-math/.ew-var/.ew-tuple for math/tuples/captions, monospace strictly for code/commands), --ew-* design tokens, .ew-* component classes, pedagogy rules, and copy-pasteable HTML templates.",
+      "Etude's built-in Widget UI library (zero setup, model-agnostic). Call with section='specs'|'tokens'|'components'|'examples'|'all' for declarative JSON widget schemas (`kind: tree | graph | plane | trace | plot | surface3d | equation | manim` — rendered natively with collision-free layout, Manim-TS WebGL2 math & Notion × 3Blue1Brown polish) and frameless `.ew-*` HTML classes. Pass `validate` (a JSON widget spec object) to validate your spec before emitting it in a ```widget fence.",
     inputSchema: {
       type: "object",
       properties: {
         section: {
           type: "string",
-          enum: ["all", "tokens", "components", "examples"],
+          enum: ["all", "specs", "tokens", "components", "examples"],
           description: "Which part of the Widget UI Kit guide to return (default: all).",
+        },
+        validate: {
+          type: "object",
+          description:
+            "Optional declarative JSON widget spec (kind: tree | graph | plane | trace | plot | surface3d | equation | manim) to validate before sending.",
         },
       },
     },
@@ -705,7 +711,13 @@ command({
     const call = async (name: string, a: Json): Promise<{ text: string; isError: boolean }> => {
       const t = tools.find((x) => x.name === name);
       if (!t) return { text: `unknown tool "${name}"`, isError: true };
-      if (name === "widget_ui") return { text: widgetUiGuide(a.section ? String(a.section) : "all"), isError: false };
+      if (name === "widget_ui") {
+        if (a && typeof a === "object" && "validate" in a && a.validate !== undefined) {
+          const res = validateWidgetSpec(a.validate);
+          return { text: JSON.stringify(res.ok ? { ok: true, kind: res.spec.kind } : { ok: false, errors: res.errors }, null, 2), isError: false };
+        }
+        return { text: widgetUiGuide(a.section ? String(a.section) : "all"), isError: false };
+      }
       if (name === "etude_help") return { text: await helpText(String(a.query ?? "")), isError: false };
       let inv: { argv: string[]; stdin?: string };
       try {

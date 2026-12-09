@@ -2876,7 +2876,7 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
 }
 
 /** The catalog search behind etude_help. */
-const WIDGET_UI_QUERY = /^(?:widgets?|widget[-_ ]?ui|ui[-_ ]?kit|ew-[a-z-]*|ew-)(?:\s+(tokens|components|examples|all))?$/i;
+const WIDGET_UI_QUERY = /^(?:widgets?|widget[-_ ]?ui|ui[-_ ]?kit|ew-[a-z-]*|ew-)(?:\s+(specs|tokens|components|examples|all))?$/i;
 
 export async function helpText(query: string): Promise<string> {
   const q = query.trim().toLowerCase().replace(/^etude\s+/, "");
@@ -2889,7 +2889,7 @@ export async function helpText(query: string): Promise<string> {
     return [
       "Command groups (run etude_help with a group or words to see commands):",
       ...GROUPS.filter((g) => g.name !== "agent").map((g) => `- ${g.name}: ${g.summary}. Commands: ${visible.filter((c) => c.name.startsWith(g.name + " ")).map((c) => c.name.slice(g.name.length + 1)).join(", ")}`),
-      `- widget-ui: Built-in Etude Widget UI Kit (classes, tokens, Computer Modern math typography & templates). Run etude_help("widget").`,
+      `- widget-ui: Built-in Etude Widget UI Kit (declarative kinds: tree | graph | plane | trace | plot | surface3d | equation | manim, classes, tokens, Computer Modern math typography & templates). Run etude_help("widget").`,
       `Other: ${visible.filter((c) => !c.name.includes(" ")).map((c) => c.name).join(", ")}`,
     ].join("\n");
   }

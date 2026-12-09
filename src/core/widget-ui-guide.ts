@@ -1,185 +1,256 @@
-// Built-in reference for Etude's native Widget UI Kit, served to agents via the `widget_ui` MCP tool
-// and `etude_help("widget")`. Matches the stylesheet injected by web/src/components/widget-ui-kit.ts.
+// Generated from @zibhelina/etude-widgets — do not hand-edit.
 
-export type WidgetUiSection = "all" | "tokens" | "components" | "examples";
+// Built-in reference for the Etude Widget UI Kit and declarative JSON spec runtime.
+// Pure zero-dependency TypeScript module compatible with agent help tools and bundlers.
+
+export type WidgetUiSection = "all" | "specs" | "tokens" | "components" | "examples";
 
 const HEADER = `# Etude Widget UI Kit
 
-Every \`\`\`widget fence in Ask automatically receives Etude's live host theme tokens, Computer Modern fonts (KaTeX_Main + KaTeX_Math), modernized flat base controls, and the \`.ew-*\` component stylesheet — zero imports, CDN fetches, or build steps needed.`;
+Every \`\`\`widget fence automatically receives live host theme tokens (dark & light), Computer Modern fonts (KaTeX_Main + KaTeX_Math), flat base controls, the frameless Notion x 3Blue1Brown \`.ew-*\` stylesheet, and the zero-setup declarative JSON widget runtime.`;
 
-const TOKENS_SECTION = `## Typography Contract (Strict 3-Tier)
+const SPECS_SECTION = `## Tier 1 Default: Declarative JSON Specs (Recommended for All Models)
 
-1. **UI chrome → Inter (\`var(--font-sans)\` / \`var(--ew-font-ui)\`)**
-   Tabs, segmented controls, buttons, stage headers, slider verbs, section labels, and interaction hints.
-2. **All mathematics & explanatory captions → Computer Modern (\`var(--ew-font-cm)\`, \`var(--ew-font-math)\`)**
-   Use \`.ew-math\`, \`.ew-var\` (with \`<sub>\`/\`<sup>\`), \`.ew-tuple\`, \`.ew-readout\`, \`.ew-data-val\`, and \`.ew-caption\` for ALL mathematical objects, variable names, tuples \`(0, 1, 2)\`, edges \`v_0–v_1\`, coordinates, numeric readouts, equations, and explanatory captions.
-   - NEVER use monospace for tuples, coordinates, indices, vectors, or math formulas.
-   - NEVER use raw Unicode subscripts like \`v₀\` in sans-serif UI text — write \`<span class="ew-var">v<sub>0</sub></span>\` instead.
-3. **Code only → Monospace (\`var(--font-mono)\` / \`var(--ew-font-mono)\`)**
-   STRICTLY for source code, pseudocode, CLI commands, file paths, and raw identifiers (\`.ew-code\` or \`<code>\`).
+Before writing custom HTML, CSS, or hand-placed SVG coordinates, emit a JSON object with a \`kind\` field inside a plain \`\`\`widget fence (never \`\`\`widget card). The built-in runtime handles collision-free layout, Notion x 3Blue1Brown framing, Computer Modern math typography, and dark/light theme sync automatically.
 
-## Pedagogy & UI/UX Discipline
+Supported \`kind\` values:
 
-- **Non-degenerate opening state (orientation-first):** Open on an immediately meaningful configuration (e.g., lifted/bent/mid-step, never flat at \`z = 0\` or empty).
-- **Calm visual hierarchy (85–90% neutral surface):** Rely on Etude's neutral card/border surfaces + **1 focal accent** (\`--ew-blue\`) and at most **1 contrasting accent** (\`--ew-peach\`, \`--ew-green\`, or \`--ew-rose\`). Use quiet \`7px\` \`.ew-dot\` status indicators instead of loud colored slabs or thick left-bordered callouts.
-- **Real 3D for spatial geometry:** When depicting 3D objects, use real perspective projection, pointer drag-to-orbit, a side/profile camera preset button, a subtle reference plane, and vertical height stems.
-- **Native \`\`\`answer cards for typed replies:** When asking the user to type Markdown, LaTeX, derivations, or multi-part answers, emit an \`\`\`answer fence instead of building a custom \`<textarea>\` + \`<button class="primary">\` widget.
+1. **\`"tree"\`** — auto-laid-out hierarchy (\`d3-hierarchy\`, zero manual node coordinates)
+   \`\`\`json
+   {
+     "kind": "tree",
+     "title": "Binary space partition",
+     "subtitle": "2 levels",
+     "root": {
+       "label": "Root · 6",
+       "children": [
+         { "label": "Left · 5", "tone": "blue" },
+         { "label": "Right · 1", "tone": "peach" }
+       ]
+     },
+     "properties": [{ "key": "Balance", "value": "5 : 1" }],
+     "caption": "Each internal node stores an axis-aligned box enclosing its children."
+   }
+   \`\`\`
+   Optional: \`orientation: "vertical" | "horizontal"\`, \`tabs: [{ id, label, root, caption?, properties? }]\`, node \`sub\`, \`dashed\`, \`edgeLabel\`.
+
+2. **\`"graph"\`** — auto-laid-out DAG, pipeline, or state machine (\`dagre\` / \`elkjs\`)
+   \`\`\`json
+   {
+     "kind": "graph",
+     "title": "Ray traversal pipeline",
+     "direction": "LR",
+     "nodes": [
+       { "id": "ray", "label": "Cast ray", "tone": "gold" },
+       { "id": "box", "label": "Test AABB", "tone": "blue" },
+       { "id": "skip", "label": "Prune subtree", "tone": "muted", "dashed": true },
+       { "id": "tri", "label": "Intersect leaf", "tone": "green" }
+     ],
+     "edges": [
+       { "from": "ray", "to": "box" },
+       { "from": "box", "to": "skip", "label": "miss", "dashed": true },
+       { "from": "box", "to": "tri", "label": "hit", "tone": "blue" }
+     ],
+     "caption": "Missed bounding boxes discard entire subtrees without touching leaf triangles."
+   }
+   \`\`\`
+   Optional: \`direction: "LR" | "TB"\`, node \`group\`, \`sub\`, \`tabs\`.
+
+3. **\`"plane"\`** — Manim-TS WebGL2 interactive 2D math scene (GPU Bezier \`curves\`, \`GlowDot\`/\`TrueDot\` \`points\`, \`vectors\`, \`segments\`, \`polygons\`, \`vectorField\`, \`labels\`, sliders, preset \`modes\`/\`tabs\`, optional draggable \`splitLine\` and live \`partition\` AABB + side tree)
+   \`\`\`json
+   {
+     "kind": "plane",
+     "title": "Cubic tangent line",
+     "viewBox": { "x": [-3, 3], "y": [-2.2, 2.2] },
+     "sliders": [{ "id": "x0", "label": "Point", "symbol": "x0", "min": -2.2, "max": 2.2, "step": 0.05, "value": 1.4 }],
+     "curves": [{ "expr": "0.25 * x^3 - x", "range": [-2.6, 2.6], "tone": "blue", "animate": "create" }],
+     "points": [{ "x": "x0", "y": "0.25 * x0^3 - x0", "tone": "gold", "glow": true }],
+     "properties": [{ "key": "slope", "value": "{{round(0.75 * x0^2 - 1, 2)}}", "tone": "gold" }],
+     "caption": "Drag x0 to trace how the tangent slope changes along the cubic."
+   }
+   \`\`\`
+
+4. **\`"trace"\`** — interactive 1-line-per-click code and live variable state stepper
+   \`\`\`json
+   {
+     "kind": "trace",
+     "title": "In-place swap",
+     "code": ["let tmp = a[i];", "a[i] = a[j];", "a[j] = tmp;"],
+     "steps": [
+       { "line": 1, "note": "tmp = 4", "state": [{ "key": "tmp", "value": 4, "tone": "blue" }], "caption": "Save a[i] before overwriting." },
+       { "line": 2, "note": "a[i] = 9", "state": [{ "key": "a[i]", "value": 9, "tone": "gold" }, { "key": "tmp", "value": 4 }], "caption": "Move a[j] into slot i." },
+       { "line": 3, "note": "a[j] = 4", "state": [{ "key": "a[i]", "value": 9 }, { "key": "a[j]", "value": 4, "tone": "green" }], "caption": "Restore saved value into slot j." }
+     ]
+   }
+   \`\`\`
+
+5. **\`"plot"\`** — editorial SVG data chart (\`mark: "line" | "bar" | "dot" | "area"\`)
+   \`\`\`json
+   {
+     "kind": "plot",
+     "title": "Traversal cost vs scene size",
+     "mark": "line",
+     "xLabel": "Triangles (log10 N)",
+     "yLabel": "Box tests",
+     "series": [
+       { "name": "BVH", "tone": "blue", "data": [{ "x": 2, "y": 7 }, { "x": 4, "y": 14 }, { "x": 6, "y": 20 }] },
+       { "name": "Linear", "tone": "peach", "dashed": true, "data": [{ "x": 2, "y": 25 }, { "x": 4, "y": 60 }, { "x": 6, "y": 95 }] }
+     ],
+     "caption": "Hierarchical pruning turns linear scans into logarithmic traversal."
+   }
+   \`\`\`
+
+6. **\`"surface3d"\`** — interactive WebGL2 Manim-TS 3D surface (\`ThreeDScene\`, two-pass translucent \`Surface3D\`, \`SurfaceMesh\`, orbit/pan/zoom camera, optional \`sliders\`, \`points3d\`, \`vectors3d\`)
+   \`\`\`json
+   {
+     "kind": "surface3d",
+     "title": "Saddle surface",
+     "expr": "a * (x^2 - y^2) * 0.2",
+     "uRange": [-2.4, 2.4],
+     "vRange": [-2.4, 2.4],
+     "tone": "blue",
+     "sliders": [{ "id": "a", "label": "Curvature", "symbol": "a", "min": -1.5, "max": 1.5, "step": 0.1, "value": 1.0 }],
+     "caption": "Drag to orbit, scroll to zoom, and adjust curvature a."
+   }
+   \`\`\`
+
+7. **\`"equation"\`** — offline MathJax vector \`MathTex\` stepper with \`t2c\` semantic coloring, \`TransformMatchingTex\` morphing (\`keyMap\` + LCS), and \`FlashAround\`
+   \`\`\`json
+   {
+     "kind": "equation",
+     "title": "Pythagorean identity",
+     "steps": [
+       { "latex": "a^2 + b^2 = c^2", "label": "Squares", "isolate": ["a^2", "b^2", "c^2", "+", "="], "t2c": { "a^2": "blue", "c^2": "gold" } },
+       { "latex": "c = \\\\sqrt{a^2 + b^2}", "label": "Solve for c", "isolate": ["a^2", "b^2", "c", "+", "="], "t2c": { "a^2": "blue", "c": "gold" }, "keyMap": { "c^2": "c" }, "flash": "c" }
+     ],
+     "caption": "Step or morph between algebraic forms while tracking matching terms."
+   }
+   \`\`\`
+
+8. **\`"manim"\`** — general declarative 2D/3D Manim-TS scene uniting \`axes\`, \`curves\`, \`surfaces\`, \`vectors\`, \`segments\`, \`polygons\`, \`points\`, \`equations\`, \`vectorField\`, \`sliders\`, \`tabs\`, and \`animate: "create"\`
+   \`\`\`json
+   {
+     "kind": "manim",
+     "title": "Harmonic wave and vector field",
+     "mode": "2d",
+     "axes": { "xRange": [-3, 3, 1], "yRange": [-2, 2, 1] },
+     "sliders": [{ "id": "k", "label": "Frequency", "symbol": "k", "min": 0.5, "max": 2.5, "step": 0.1, "value": 1.2 }],
+     "curves": [{ "expr": "sin(k * x)", "tone": "blue", "animate": "create" }],
+     "equations": [{ "latex": "y = \\\\sin(k x)", "position": [1.8, 1.4], "t2c": { "k": "gold" } }],
+     "animate": "create",
+     "caption": "Adjust frequency k or replay the stroke creation animation."
+   }
+   \`\`\`
+
+Allowed semantic \`tone\` values everywhere: \`"neutral"\`, \`"blue"\`, \`"gold"\`, \`"peach"\`, \`"green"\`, \`"rose"\`, \`"muted"\`.`;
+
+const TOKENS_SECTION = `## Aesthetic Contract (Notion x 3Blue1Brown)
+
+1. **Frameless by default:** Use \`.ew-frame\` (transparent canvas + hairline top/bottom rules). NEVER wrap \`.ew-frame\`, \`.ew-root\`, or \`.ew-surface\` inside \`\`\`widget card (no card-in-a-card).
+2. **Calm monochrome + 1 to 2 accents:** Keep 85-90% of the canvas warm neutral ink and hairlines. Reserve \`--ew-blue\` (primary structure/hit) and \`--ew-gold\` (focal ray/highlight) plus \`--ew-peach\`, \`--ew-green\`, or \`--ew-rose\` for intentional meaning only.
+3. **Strict 3-tier typography:**
+   - **UI chrome -> Inter (\`var(--ew-font-ui)\`):** Titles, tabs, buttons, property keys, slider labels.
+   - **Math, variables, tuples, readouts, captions -> Computer Modern (\`var(--ew-font-cm)\`, \`var(--ew-font-math)\`):** Use \`.ew-math\`, \`.ew-var\` (with \`<sub>\`/\`<sup>\`), \`.ew-tuple\`, \`.ew-prop-val\`, \`.ew-readout\`, and \`.ew-caption\`. Never use monospace for math or raw Unicode subscripts like \`v₀\`.
+   - **Code only -> Monospace (\`var(--ew-font-mono)\`):** Strictly inside \`.ew-code\` or \`<code>\` for source code, commands, and paths.
+4. **Hard anti-slop bans:**
+   - NEVER put hardcoded hex colors in HTML \`style="..."\` attributes; always use CSS tokens (\`var(--ew-blue)\`, \`var(--ew-fg)\`, \`var(--ew-muted)\`).
+   - NEVER place decorative colored dots on every header.
+   - NEVER use thick colored \`border-left\` accent bars (\`>= 3px\`) on callouts or cards.
+   - NEVER use em dashes in UI titles, labels, or captions.
+   - NEVER hand-eyeball complex graph, tree, curve, or 3D surface SVG coordinates when a declarative spec (\`tree\`, \`graph\`, \`plane\`, \`plot\`, \`surface3d\`, \`equation\`, \`manim\`) applies.
 
 ## Design Tokens (\`--ew-*\` & Host Theme)
 
-Host tokens injected live on \`:root\` (auto-synced on dark/light switch):
+Host tokens synced live on \`:root\` for dark and light themes:
 - Surfaces & ink: \`--background\`, \`--foreground\`, \`--card\`, \`--popover\`, \`--muted-foreground\`, \`--border\`, \`--accent\`, \`--primary\`, \`--primary-foreground\`
 
-Widget UI Kit tokens (adapt automatically to dark Mocha / light Latte):
+Widget UI Kit tokens (auto-switching dark / light):
 - Fonts: \`--ew-font-ui\`, \`--ew-font-cm\`, \`--ew-font-math\`, \`--ew-font-mono\`
-- Geometry: \`--ew-radius\` (\`12px\`), \`--ew-radius-sm\` (\`8px\`)
-- Surfaces: \`--ew-surface\`, \`--ew-surface-subtle\`, \`--ew-control-bg\`, \`--ew-control-active\`, \`--ew-border\`, \`--ew-border-strong\`, \`--ew-halo\` (SVG text halo matching card background)
-- Semantic accents (each has \`-bg\` tint and \`-bd\` border):
-  - \`--ew-blue\` / \`--ew-blue-bg\` / \`--ew-blue-bd\` (primary focal accent)
-  - \`--ew-peach\` / \`--ew-peach-bg\` / \`--ew-peach-bd\` (contrasting/secondary accent)
-  - \`--ew-green\` / \`--ew-green-bg\` / \`--ew-green-bd\` (valid/pass state)
-  - \`--ew-rose\` / \`--ew-rose-bg\` / \`--ew-rose-bd\` (conflict/error state)`;
+- Ink & borders: \`--ew-fg\`, \`--ew-muted\`, \`--ew-border\`, \`--ew-border-strong\`, \`--ew-halo\`
+- Subtle surfaces: \`--ew-surface\`, \`--ew-surface-subtle\`, \`--ew-control-bg\`, \`--ew-control-active\`
+- Semantic accents (each provides \`-bg\` and \`-bd\`):
+  - \`--ew-blue\` / \`--ew-blue-bg\` / \`--ew-blue-bd\`
+  - \`--ew-gold\` / \`--ew-gold-bg\` / \`--ew-gold-bd\`
+  - \`--ew-peach\` / \`--ew-peach-bg\` / \`--ew-peach-bd\`
+  - \`--ew-green\` / \`--ew-green-bg\` / \`--ew-green-bd\`
+  - \`--ew-rose\` / \`--ew-rose-bg\` / \`--ew-rose-bd\``;
 
-const COMPONENTS_SECTION = `## Component Classes (\`.ew-*\`)
+const COMPONENTS_SECTION = `## Frameless Editorial HTML Classes (\`.ew-*\`)
 
-Layout & chrome (Inter):
-- \`.ew-root\` — centered \`max-width: 600px\` vertical flex stack (\`gap: 10px\`)
-- \`.ew-topbar\` — wrapping \`min-height: 32px\` top toolbar (\`justify-content: space-between\`)
-- \`.ew-tabs\` / \`.ew-tab\` — 32px pill-in-rail tab strip; active state via \`aria-selected="true"\` or \`.is-active\`
-- \`.ew-seg\` / \`.ew-seg-btn\` — 32px segmented control; active state via \`aria-pressed="true"\` or \`.is-active\`
-- \`.ew-icon-btn\` — \`32×32px\` square icon button (e.g., reset view)
-- \`.ew-btn\` — \`28px\` flat secondary button (\`.ew-btn.is-primary\` for primary action)
-- \`.ew-split\` — responsive 1-col / 2-col (\`@media (min-width: 500px)\`) side-by-side comparison grid
+Default frameless layout (preferred whenever custom HTML/JS is needed):
+- \`.ew-frame\` — frameless \`max-width: 640px\` transparent container with top/bottom \`1px\` hairlines
+- \`.ew-frame-head\` — quiet top bar with \`.ew-frame-titles\` (\`.ew-frame-title\` + optional \`.ew-frame-sub\`) on the left and \`.ew-frame-meta\` or \`.ew-tabs\` on the right
+- \`.ew-tabs\` / \`.ew-tab\` — Notion straight-underline tabs (\`aria-selected="true"\` or \`.is-active\`)
+- \`.ew-frame-stage\` — transparent stage container for \`<svg>\` or \`<canvas>\`
+- \`.ew-frame-split\` / \`.ew-frame-side\` — responsive main stage + right side panel (\`>= 520px\`)
+- \`.ew-props\` / \`.ew-prop-row\` / \`.ew-prop-key\` / \`.ew-prop-val\` — Notion property list with tabular Computer Modern values (\`.is-inline\` for horizontal strip)
+- \`.ew-controls\` / \`.ew-slider-row\` / \`.ew-readout\` — hairline-separated slider rows
+- \`.ew-caption\` — Computer Modern editorial caption below the stage
 
-Surface & stage:
-- \`.ew-surface\` — \`12px\` bordered card container (\`overflow: hidden\`)
-- \`.ew-head\` — compact header row with \`.ew-head-title\` (left) and \`.ew-head-meta\` (right)
-- \`.ew-dot\` — quiet \`7px\` status indicator dot (\`style="background:var(--ew-peach)"\` or \`.is-peach\`, \`.is-green\`, \`.is-rose\`)
-- \`.ew-stage\` — centered visual container for \`<svg>\` or \`<canvas>\`
-- \`.ew-controls\` — subtle top-bordered footer bar for interactive controls
-- \`.ew-slider-row\` — \`label\` + \`<input type="range">\` + \`.ew-readout\` (tabular Computer Modern)
-- \`.ew-data-row\` — subtle top-bordered key/value strip with \`.ew-data-key\` (Inter) and \`.ew-data-val\` (Computer Modern)
-- \`.ew-caption\` — Computer Modern editorial caption below the surface
+Compact controls & code traces:
+- \`.ew-seg\` / \`.ew-seg-btn\` — compact segmented control (\`aria-pressed="true"\`)
+- \`.ew-btn\` (\`.is-primary\`) and \`.ew-icon-btn\` — flat \`28px\` controls
+- \`.ew-code\` / \`.ew-code-line\` (\`.is-active\`) / \`.ew-code-num\` / \`.ew-code-note\` — monospace code trace with Computer Modern inline notes
+- \`.ew-stepper\` / \`.ew-step-dots\` / \`.ew-step-dot\` — step-through navigation bar
+- \`.ew-math\`, \`.ew-var\` (with \`<sub>\`/\`<sup>\`), \`.ew-tuple\` — inline Computer Modern math typography
 
-Traces & code:
-- \`.ew-stepper\` — previous/next buttons + \`.ew-step-dots\` (\`.ew-step-dot\` with \`aria-selected="true"\` / \`.is-active\`) + step counter
-- \`.ew-code\` — code/pseudocode container (ONLY home of monospace)
-  - \`.ew-code-line\` (\`.is-active\` highlights active line with \`--ew-blue-bg\`)
-  - \`.ew-code-num\` (tabular line number) + \`<code>...</code>\` + optional \`.ew-code-note\` (Computer Modern inline annotation)
+Offline CLI workflow (optional, for standalone single-file widgets or Typst figures):
+- \`etude-widget-render <spec.json> <out.html>\` — render any JSON spec to a self-contained HTML file
+- \`etude-typst-figure <in.typ> <out.html>\` — compile dark + light Typst/CeTZ figures into a frameless HTML shell
+- \`etude-widget-build <entry.tsx> <out.html>\` — bundle a Tier 2 React + Manim-TS widget into one HTML file
+- \`etude-manim-build <entry.ts> <out.html>\` — bundle a custom TypeScript Manim-TS WebGL2 scene into one HTML file
+- \`etude-widget-check <file.html>\` — deterministic static + headless Chromium overlap, clipping, overflow, and contrast gate`;
 
-Math typography helpers (Computer Modern):
-- \`.ew-math\` — inline upright Computer Modern math span (e.g. \`<span class="ew-math"><span class="ew-var">v<sub>0</sub></span>–<span class="ew-var">v<sub>1</sub></span></span>\`)
-- \`.ew-var\` — italic math variable (\`KaTeX_Math\`) with upright \`<sub>\` / \`<sup>\` (\`KaTeX_Main\`)
-- \`.ew-tuple\` — ordered tuple / coordinate triple in Computer Modern (e.g. \`<span class="ew-tuple">(0, 1, 2)</span>\`)
-- In SVG diagrams: use \`font-family="var(--ew-font-math)" font-style="italic"\` for variables, \`font-family="var(--ew-font-cm)"\` for numbers/subscripts, and \`stroke="var(--ew-halo)" stroke-width="3.5" paint-order="stroke"\` for crisp halos over geometry.
-
-Chat bridge:
-- Call \`etude.send("text")\` or put \`data-etude-send="text"\` on a button to send a user turn back to the chat (only on direct user click).`;
-
-const EXAMPLES_SECTION = `## Copy-Pasteable HTML Skeletons
-
-### (a) Interactive Stage (Topbar + Tabs + Segmented View + Surface + Slider + Caption)
+const EXAMPLES_SECTION = `## Frameless HTML Copy-Paste Skeleton
 
 \`\`\`html
-<div class="ew-root">
-  <div class="ew-topbar">
-    <div class="ew-tabs" role="tablist">
-      <button class="ew-tab" role="tab" aria-selected="true" data-mode="bent">Bent fold</button>
+<div class="ew-frame">
+  <div class="ew-frame-head">
+    <div class="ew-frame-titles">
+      <span class="ew-frame-title">Hinge fold along <span class="ew-math"><span class="ew-var">v<sub>0</sub></span>–<span class="ew-var">v<sub>2</sub></span></span></span>
+      <span class="ew-frame-sub">Interactive plane</span>
+    </div>
+    <div class="ew-tabs" role="tablist" aria-label="View mode">
+      <button class="ew-tab" role="tab" aria-selected="true" data-mode="bent">Bent</button>
       <button class="ew-tab" role="tab" aria-selected="false" data-mode="flat">Planar</button>
     </div>
-    <div style="display:inline-flex;gap:6px;align-items:center">
-      <div class="ew-seg" role="group">
-        <button class="ew-seg-btn" aria-pressed="true" data-cam="iso">3D</button>
-        <button class="ew-seg-btn" aria-pressed="false" data-cam="side">Side</button>
-      </div>
-      <button class="ew-icon-btn" id="reset" title="Reset view" aria-label="Reset view">↺</button>
+  </div>
+
+  <div class="ew-frame-stage">
+    <svg id="stage" viewBox="0 0 560 210" aria-label="Interactive diagram"></svg>
+  </div>
+
+  <div class="ew-controls">
+    <div class="ew-slider-row">
+      <label for="lift">Lift <span class="ew-var">z</span></label>
+      <input id="lift" type="range" min="0" max="1.6" step="0.05" value="1.1">
+      <span class="ew-readout" id="lift-out">+1.10</span>
     </div>
   </div>
 
-  <div class="ew-surface">
-    <div class="ew-head">
-      <span class="ew-head-title"><span class="ew-dot"></span>Hinge lift along <span class="ew-math"><span class="ew-var">v<sub>0</sub></span>–<span class="ew-var">v<sub>2</sub></span></span></span>
-      <span class="ew-head-meta">Drag to orbit</span>
+  <div class="ew-props is-inline">
+    <div class="ew-prop-row">
+      <span class="ew-prop-key">Diagonal</span>
+      <span class="ew-prop-val"><span class="ew-tuple">(0, 2)</span></span>
     </div>
-    <div class="ew-stage">
-      <svg id="stage" viewBox="0 0 560 240" aria-label="Interactive diagram"></svg>
-    </div>
-    <div class="ew-controls">
-      <div class="ew-slider-row">
-        <label for="lift">Lift <span class="ew-var">z</span></label>
-        <input id="lift" type="range" min="0" max="1.6" step="0.05" value="1.1">
-        <span class="ew-readout" id="lift-out">+1.10</span>
-      </div>
+    <div class="ew-prop-row">
+      <span class="ew-prop-key">Dihedral</span>
+      <span class="ew-prop-val" id="angle-out">42 deg</span>
     </div>
   </div>
 
-  <div class="ew-caption">
-    <span>Lifting <span class="ew-var">v<sub>3</sub></span> out of the <span class="ew-math"><span class="ew-var">xy</span></span>-plane splits the quad along <span class="ew-tuple">(0, 2)</span>.</span>
-  </div>
-</div>
-\`\`\`
-
-### (b) Side-by-Side Comparison + Stepper + Active Code Trace
-
-\`\`\`html
-<div class="ew-root">
-  <div class="ew-split">
-    <div class="ew-surface">
-      <div class="ew-head">
-        <span class="ew-head-title"><span class="ew-dot"></span>Before swap</span>
-        <span class="ew-head-meta">Step 1</span>
-      </div>
-      <div class="ew-stage">
-        <svg viewBox="0 0 280 150"></svg>
-      </div>
-      <div class="ew-data-row">
-        <span class="ew-data-key">Triple</span>
-        <span class="ew-data-val"><span class="ew-tuple">(0, 1, 2)</span></span>
-      </div>
-    </div>
-    <div class="ew-surface">
-      <div class="ew-head">
-        <span class="ew-head-title"><span class="ew-dot is-peach"></span>After swap</span>
-        <span class="ew-head-meta">Step 2</span>
-      </div>
-      <div class="ew-stage">
-        <svg viewBox="0 0 280 150"></svg>
-      </div>
-      <div class="ew-data-row">
-        <span class="ew-data-key">Triple</span>
-        <span class="ew-data-val"><span class="ew-tuple">(0, 2, 1)</span></span>
-      </div>
-    </div>
-  </div>
-
-  <div class="ew-code">
-    <div class="ew-code-line"><span class="ew-code-num">1</span><code>let tmp = a[i];</code></div>
-    <div class="ew-code-line is-active"><span class="ew-code-num">2</span><code>a[i] = a[j];</code><span class="ew-code-note"><span class="ew-var">a<sub>1</sub></span> ← 2</span></div>
-    <div class="ew-code-line"><span class="ew-code-num">3</span><code>a[j] = tmp;</code></div>
-  </div>
-
-  <div class="ew-stepper">
-    <div style="display:inline-flex;gap:6px">
-      <button class="ew-btn" id="prev">Prev</button>
-      <button class="ew-btn" id="next">Next</button>
-    </div>
-    <div style="display:inline-flex;align-items:center;gap:10px">
-      <div class="ew-step-dots" role="tablist" aria-label="Steps">
-        <button class="ew-step-dot" role="tab" aria-selected="false" aria-label="Step 1"></button>
-        <button class="ew-step-dot" role="tab" aria-selected="true" aria-label="Step 2"></button>
-        <button class="ew-step-dot" role="tab" aria-selected="false" aria-label="Step 3"></button>
-      </div>
-      <span class="ew-math" style="font-size:13px;color:var(--muted-foreground)">2 / 3</span>
-    </div>
-  </div>
+  <p class="ew-caption">
+    Lifting <span class="ew-var">v<sub>3</sub></span> out of the <span class="ew-math"><span class="ew-var">xy</span></span>-plane splits the quad cleanly along <span class="ew-tuple">(0, 2)</span>.
+  </p>
 </div>
 \`\`\``;
 
-/** Returns Etude's built-in Widget UI Kit reference for agents (`"all"`, `"tokens"`, `"components"`, or `"examples"`). */
+/** Returns the built-in Widget UI Kit reference (`"all"`, `"specs"`, `"tokens"`, `"components"`, or `"examples"`). */
 export function widgetUiGuide(section?: string): string {
   const key = (section ?? "all").trim().toLowerCase();
+  if (key === "specs") return `${HEADER}\n\n${SPECS_SECTION}`;
   if (key === "tokens") return `${HEADER}\n\n${TOKENS_SECTION}`;
   if (key === "components") return `${HEADER}\n\n${COMPONENTS_SECTION}`;
   if (key === "examples") return `${HEADER}\n\n${EXAMPLES_SECTION}`;
-  return `${HEADER}\n\n${TOKENS_SECTION}\n\n${COMPONENTS_SECTION}\n\n${EXAMPLES_SECTION}`;
+  return `${HEADER}\n\n${SPECS_SECTION}\n\n${TOKENS_SECTION}\n\n${COMPONENTS_SECTION}\n\n${EXAMPLES_SECTION}`;
 }

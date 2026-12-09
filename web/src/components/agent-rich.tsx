@@ -15,7 +15,7 @@ import { navigate, withBase } from "@/lib/router";
 import { cssZoom } from "@/lib/pane-zoom";
 import { api, type LocalFolder, type NoteDoc } from "@/lib/api";
 import { answerSpec, chartSpec, isLocalPath, localFileLinks, PALETTE, richSegments, shownFileName, type Seg } from "@/lib/agent-rich";
-import { widgetLookCss } from "./widget-ui-kit";
+import { IN_CARD_FLATTEN_CSS, widgetLookCss } from "./widget-ui-kit";
 
 export { richSegments };
 import { cn } from "@/lib/utils";
@@ -261,11 +261,125 @@ function useSend() {
   };
 }
 
-/** Without a card (`bare`): no box, no padding of its own, the chat's background showing through. */
+/** Without a card (`bare`): no box, no padding of its own, the chat's background showing through.
+ *  Inside a card (`!bare`): flatten inner `.ew-surface` cards so nested card-in-a-card borders never appear. */
 const BARE = `<style>body{padding:0}</style>`;
 
 function widgetBridge(bare: boolean): string {
-  return widgetLookCss() + BRIDGE_SCRIPT + (bare ? BARE : "");
+  return widgetLookCss() + BRIDGE_SCRIPT + (bare ? BARE : IN_CARD_FLATTEN_CSS);
+}
+
+const DECLARATIVE_SPEC_KINDS = new Set([
+  "tree",
+  "graph",
+  "plane",
+  "trace",
+  "plot",
+  "surface3d",
+  "equation",
+  "manim",
+]);
+const MANIM_SPEC_KINDS = new Set(["plane", "surface3d", "equation", "manim"]);
+
+function escapeInlineScript(s: string): string {
+  return s.replace(/<\/script/gi, "<\\/script");
+}
+
+function escapeInlineJson(s: string): string {
+  return s.replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
+}
+
+let runtimeModulePromise: Promise<string> | null = null;
+function loadEtudeWidgetsRuntime(): Promise<string> {
+  if (!runtimeModulePromise) {
+    runtimeModulePromise = import("../lib/etude-widgets-runtime")
+      .then((m) => m.ETUDE_WIDGETS_RUNTIME_JS)
+      .catch((err) => {
+        runtimeModulePromise = null;
+        throw err;
+      });
+  }
+  return runtimeModulePromise;
+}
+
+let manimRuntimePromise: Promise<string> | null = null;
+function loadEtudeManimRuntime(): Promise<string> {
+  if (!manimRuntimePromise) {
+    const url = withBase("/etude-widgets/manim-runtime.js");
+    manimRuntimePromise = fetch(url)
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status} loading Manim runtime`);
+        return res.text();
+      })
+      .catch((err) => {
+        manimRuntimePromise = null;
+        throw err;
+      });
+  }
+  return manimRuntimePromise;
+}
+
+/** Lazy-loaded renderer for model-agnostic declarative JSON widget specs (`kind: tree | graph | plane | trace | plot | surface3d | equation | manim`). */
+function SpecWidget({ spec, height, bare = true }: { spec: Record<string, unknown>; height?: number; bare?: boolean }) {
+  const kind = typeof spec.kind === "string" ? spec.kind : "";
+  const wantsManim = MANIM_SPEC_KINDS.has(kind);
+  const [loaded, setLoaded] = useState<{ js: string; engine: "manim" | "base" } | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    setLoaded(null);
+    setLoadError(null);
+
+    if (wantsManim) {
+      loadEtudeManimRuntime()
+        .then((js) => {
+          if (alive) setLoaded({ js, engine: "manim" });
+        })
+        .catch((err) => {
+          if (!alive) return;
+          if (kind === "plane") {
+            loadEtudeWidgetsRuntime()
+              .then((js) => {
+                if (alive) setLoaded({ js, engine: "base" });
+              })
+              .catch((e2) => {
+                if (alive) setLoadError(e2 instanceof Error ? e2.message : String(e2));
+              });
+          } else {
+            setLoadError(err instanceof Error ? err.message : String(err));
+          }
+        });
+    } else {
+      loadEtudeWidgetsRuntime()
+        .then((js) => {
+          if (alive) setLoaded({ js, engine: "base" });
+        })
+        .catch((err) => {
+          if (alive) setLoadError(err instanceof Error ? err.message : String(err));
+        });
+    }
+
+    return () => {
+      alive = false;
+    };
+  }, [kind, wantsManim]);
+
+  const html = useMemo(() => {
+    if (loadError) {
+      const safeErr = loadError.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div class="ew-frame"><div class="ew-error">Widget runtime error: ${safeErr}</div></div></body></html>`;
+    }
+    if (!loaded) return null;
+    const payload = escapeInlineJson(JSON.stringify(spec));
+    const safeRuntime = escapeInlineScript(loaded.js);
+    const runtimeGlobal = loaded.engine === "manim" ? "EtudeManimWidgets" : "EtudeWidgets";
+    const mountCall = `if(!window.${runtimeGlobal})throw new Error("${runtimeGlobal} failed to initialize");window.${runtimeGlobal}.mount(document.getElementById("ew-spec-root"),${payload})`;
+    return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div id="ew-spec-root"></div><script>${safeRuntime}</script><script>(()=>{try{${mountCall};}catch(e){var d=document.getElementById("ew-spec-root");if(d){d.className="ew-frame";d.textContent="Widget render error: "+(e&&e.message?e.message:String(e));}}})()</script></body></html>`;
+  }, [loaded, loadError, spec]);
+
+  if (!html) return <Pending what="widget" />;
+  return <HtmlWidget html={html} height={height} bare={bare} />;
 }
 
 function HtmlWidget({ html, height, bare = false }: { html: string; height?: number; bare?: boolean }) {
@@ -362,10 +476,11 @@ function Widget({ body, bare = true }: { body: string; bare?: boolean }) {
   const t = body.trim();
   if (t.startsWith("{")) {
     try {
-      const j = JSON.parse(t) as { url?: string; file?: string; html?: string; height?: number; frame?: string; seamless?: boolean };
+      const j = JSON.parse(t) as Record<string, unknown> & { url?: string; file?: string; html?: string; height?: number; frame?: string; seamless?: boolean; kind?: string };
       const height = typeof j.height === "number" && j.height > 0 ? j.height : undefined;
       const asked = j.frame === "card" || j.seamless === false ? false : j.frame === "none" || j.seamless === true ? true : null;
       const b = asked ?? (typeof j.url === "string" && !j.file && !j.html ? false : bare);
+      if (typeof j.kind === "string" && DECLARATIVE_SPEC_KINDS.has(j.kind)) return <SpecWidget spec={j} height={height} bare={asked ?? true} />;
       if (typeof j.html === "string") return <HtmlWidget html={j.html} height={height} bare={b} />;
       if (typeof j.file === "string" && isLocalPath(j.file)) return <FileWidget src={shownUrl(host, j.file)} height={height} bare={b} />;
       if (typeof j.url === "string") return <UrlWidget url={j.url} height={height} bare={b} />;

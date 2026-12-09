@@ -7235,5 +7235,20 @@
     "one": "{n} paquet acheté restauré.",
     "many": "{n} paquets achetés restaurés.",
     "other": "{n} paquets achetés restaurés."
-  }
+  },
+  "settings.onboarding.account.etudeTitle": "Etude AI",
+  "settings.onboarding.recommended": "(recommandé)",
+  "settings.onboarding.account.etudeHint": "Quota gratuit prêt à l’emploi. Aucune clé API requise.",
+  "settings.onboarding.etudeAiTitle": "Connecter Etude AI",
+  "settings.onboarding.etudeAiLead": "Connectez-vous avec votre compte Etude pour utiliser immédiatement votre quota d’IA gratuit, sans clé API.",
+  "settings.onboarding.doneSettingsHint": "Vous pouvez configurer Sync et l’IA à tout moment dans les Paramètres.",
+  "ai.quota.exhaustedTitle": "Votre quota Etude AI est épuisé",
+  "ai.quota.exhaustedDescription": "Choisissez un forfait pour continuer à utiliser Etude AI, ou ajoutez votre propre clé API dans les Paramètres.",
+  "ai.quota.viewPlans": "Voir les forfaits",
+  "settings.onboarding.community.eyebrow": "Les 100 premiers utilisateurs",
+  "settings.onboarding.community.title": "Merci d’être parmi les premiers",
+  "settings.onboarding.community.lead": "Vous faites partie des 100 premières personnes à essayer Etude. Rejoignez notre Discord pour demander des conseils, partager vos idées et profiter de coupons.",
+  "settings.onboarding.community.discordTitle": "Communauté Discord Etude",
+  "settings.onboarding.community.discordHint": "discord.gg/zJzT8MQVc · Conseils, idées et coupons",
+  "settings.onboarding.community.open": "Ouvrir"
 }

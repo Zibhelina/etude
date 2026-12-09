@@ -6886,5 +6886,20 @@
   "sync.plans.restore.decksRestored": {
     "one": "{n} Stapelkauf wiederhergestellt.",
     "other": "{n} Stapelkäufe wiederhergestellt."
-  }
+  },
+  "settings.onboarding.account.etudeTitle": "Etude AI",
+  "settings.onboarding.recommended": "(empfohlen)",
+  "settings.onboarding.account.etudeHint": "Kostenloses Kontingent, sofort einsatzbereit. Kein API-Schlüssel nötig.",
+  "settings.onboarding.etudeAiTitle": "Etude AI verbinden",
+  "settings.onboarding.etudeAiLead": "Melde dich mit deinem Etude-Konto an, um dein kostenloses KI-Kontingent sofort zu nutzen – kein API-Schlüssel nötig.",
+  "settings.onboarding.doneSettingsHint": "Du kannst Sync und KI jederzeit in den Einstellungen konfigurieren.",
+  "ai.quota.exhaustedTitle": "Dein Etude AI-Kontingent ist aufgebraucht",
+  "ai.quota.exhaustedDescription": "Wähle einen Plan, um Etude AI weiter zu nutzen, oder hinterlege deinen eigenen API-Schlüssel in den Einstellungen.",
+  "ai.quota.viewPlans": "Pläne ansehen",
+  "settings.onboarding.community.eyebrow": "Die ersten 100 Nutzer",
+  "settings.onboarding.community.title": "Danke, dass du früh dabei bist",
+  "settings.onboarding.community.lead": "Du gehörst zu den ersten 100 Menschen, die Etude ausprobieren. Komm auf unseren Discord für Tipps, Vorschläge und gelegentliche Gutscheine.",
+  "settings.onboarding.community.discordTitle": "Etude-Discord-Community",
+  "settings.onboarding.community.discordHint": "discord.gg/zJzT8MQVc · Tipps, Ideen & Gutscheine",
+  "settings.onboarding.community.open": "Öffnen"
 }

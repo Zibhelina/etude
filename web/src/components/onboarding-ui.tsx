@@ -99,7 +99,9 @@ export function Steps({ items }: { items: ReactNode[] }) {
 type OptionProps = {
   icon: React.ComponentType<{ className?: string }>;
   title: ReactNode;
+  badge?: ReactNode;
   hint?: ReactNode;
+  featured?: boolean;
   selected?: boolean;
   onClick?: () => void;
   kind?: "radio" | "check";
@@ -110,9 +112,9 @@ type OptionProps = {
 };
 
 /** One answer: a tile with a pressed edge. Radio and check tiles show their number key on a desktop. */
-export function Option({ icon: Icon, title, hint, selected, onClick, kind, disabled, children, k }: OptionProps) {
+export function Option({ icon: Icon, title, badge, hint, featured, selected, onClick, kind, disabled, children, k }: OptionProps) {
   return (
-    <div className={cn("ob-tile rounded-[18px]", selected && "is-on", disabled && "opacity-45")}>
+    <div className={cn("ob-tile rounded-[18px]", featured && "is-featured", selected && "is-on", disabled && "opacity-45")}>
       <button
         type="button"
         onClick={onClick}
@@ -126,7 +128,10 @@ export function Option({ icon: Icon, title, hint, selected, onClick, kind, disab
           <Icon className="size-[18px]" />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-[15px] font-semibold">{title}</span>
+          <span className="flex flex-wrap items-baseline gap-x-1.5 text-[15px] font-semibold">
+            <span>{title}</span>
+            {badge && <span className="text-[13px] font-medium text-primary">{badge}</span>}
+          </span>
           {hint && <span className="mt-0.5 block text-[12.5px] leading-[1.4] text-pretty text-muted-foreground md:text-[13px]">{hint}</span>}
         </span>
         {kind && k !== undefined && (

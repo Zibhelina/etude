@@ -618,7 +618,7 @@ function EtudeAiBlock({ provider, onChange }: { provider: EtudeCloudProvider; on
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
             <Sparkles className="size-4 shrink-0 text-highlight" />
             <span className="font-medium">{st.email}</span>
-            {wallet && (
+            {wallet && wallet.plan !== "free" && (
               <span className="tabular-nums text-muted-foreground" data-ai-credits={wallet.totalRemaining}>
                 {rich(t("settings.ai.etude.creditsLeft", { count: wallet.totalRemaining, n: fmtNumber(wallet.totalRemaining) }), {
                   b: (c) => <strong className="text-foreground">{c}</strong>,
@@ -632,7 +632,7 @@ function EtudeAiBlock({ provider, onChange }: { provider: EtudeCloudProvider; on
               </span>
             )}
           </div>
-          {walletWarning80(wallet) && (
+          {wallet && wallet.plan !== "free" && walletWarning80(wallet) && (
             <p className="text-xs text-warning" role="status">
               {t("settings.ai.etude.warning80")}
             </p>

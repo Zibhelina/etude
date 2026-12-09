@@ -3436,10 +3436,13 @@ body.browse-resizing iframe { pointer-events: none; }
 .ob-tile { border-radius: 22px !important; background: var(--et-tile-bg); border: 1px solid var(--et-tile-border); box-shadow: none; transition: transform 280ms var(--et-liquid-snappy), border-color 160ms, background-color 160ms; }
 .ob-tile:hover { border-color: color-mix(in oklab, var(--foreground) 18%, transparent); }
 .ob-tile:has(> button:active:not(:disabled)) { transform: scale(0.98); box-shadow: none; }
+.ob-tile.is-featured { border-color: color-mix(in oklab, var(--primary) 42%, var(--et-tile-border)); background: color-mix(in oklab, var(--primary) 5%, var(--et-tile-bg)); }
+.ob-tile.is-featured:hover { border-color: color-mix(in oklab, var(--primary) 65%, var(--et-tile-border)); }
 .ob-tile.is-on { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); background: color-mix(in oklab, var(--primary) 9%, var(--et-tile-bg)); }
 .ob-tile.is-on:has(> button:active) { box-shadow: 0 0 0 1px var(--primary); }
 .ob-tile > button:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
 .ob-tile-ic { background: color-mix(in oklab, var(--foreground) 7%, transparent); transition: background-color 160ms, color 160ms; }
+.ob-tile.is-featured .ob-tile-ic { background: color-mix(in oklab, var(--primary) 16%, transparent); color: var(--primary); }
 .ob-tile.is-on .ob-tile-ic { background: var(--primary); color: var(--primary-foreground); }
 .ob-tile-k { color: var(--muted-foreground); box-shadow: inset 0 0 0 1px var(--et-tile-border); }
 .ob-tile.is-on .ob-tile-k { background: var(--primary); color: var(--primary-foreground); box-shadow: none; }

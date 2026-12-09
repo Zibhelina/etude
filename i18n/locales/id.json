@@ -6537,5 +6537,20 @@
   "settings.onboarding.useEtudeAi": "Gunakan Etude AI",
   "sync.plans.restore.decksRestored": {
     "other": "{n} pembelian dek dipulihkan."
-  }
+  },
+  "settings.onboarding.account.etudeTitle": "Etude AI",
+  "settings.onboarding.recommended": "(disarankan)",
+  "settings.onboarding.account.etudeHint": "Kuota gratis, siap digunakan. Tanpa kunci API.",
+  "settings.onboarding.etudeAiTitle": "Hubungkan Etude AI",
+  "settings.onboarding.etudeAiLead": "Masuk dengan akun Etude Anda untuk langsung memakai kuota AI gratis — tanpa kunci API.",
+  "settings.onboarding.doneSettingsHint": "Anda dapat mengatur Sync dan AI kapan saja di Pengaturan.",
+  "ai.quota.exhaustedTitle": "Kuota Etude AI Anda telah habis",
+  "ai.quota.exhaustedDescription": "Pilih paket untuk terus menggunakan Etude AI, atau tambahkan kunci API Anda sendiri di Pengaturan.",
+  "ai.quota.viewPlans": "Lihat paket",
+  "settings.onboarding.community.eyebrow": "100 pengguna pertama",
+  "settings.onboarding.community.title": "Terima kasih sudah bergabung lebih awal",
+  "settings.onboarding.community.lead": "Anda termasuk 100 orang pertama yang mencoba Etude. Gabung ke Discord kami untuk meminta tips, berbagi saran, dan mendapatkan kupon menarik.",
+  "settings.onboarding.community.discordTitle": "Komunitas Discord Etude",
+  "settings.onboarding.community.discordHint": "discord.gg/zJzT8MQVc · Tips, saran & kupon",
+  "settings.onboarding.community.open": "Buka"
 }

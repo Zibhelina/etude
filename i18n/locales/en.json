@@ -5375,7 +5375,7 @@
   "settings.agents.effort.high": "High (slowest)",
   "settings.agents.effort.default": "The model's default",
   "settings.ai.preset.etudeLabel": "Etude AI (hosted)",
-  "settings.ai.preset.etudeHint": "Ready to use with your Etude account, no API key needed. Includes free welcome credits.",
+  "settings.ai.preset.etudeHint": "Ready to use with your Etude account, no API key needed. Includes a free quota to get started.",
   "settings.ai.preset.openrouterHint": "Decision model for verdicts, a chat model for feedback. One key.",
   "settings.ai.preset.openaiHint": "OpenAI's chat API judges and writes feedback. Needs an OpenAI key.",
   "settings.ai.preset.chatgptHint": "Grade with your ChatGPT Plus or Pro plan. No API key.",
@@ -5775,7 +5775,7 @@
   "settings.ai.field.localModelPlaceholder": "the name your server reports",
   "settings.ai.field.temperature": "Temperature",
   "settings.ai.field.temperatureHint": "0 to 2. Lower is steadier.",
-  "settings.ai.etude.signInPrompt": "Sign in to your Etude account in <sync>Settings → Sync</sync> or <account>Account</account> to use Etude AI and claim your free welcome credits.",
+  "settings.ai.etude.signInPrompt": "Sign in to your Etude account in <sync>Settings → Sync</sync> or <account>Account</account> to use your free Etude AI quota.",
   "settings.ai.etude.creditsLeft": {
     "one": "· <b>{n}</b> credits left",
     "other": "· <b>{n}</b> credits left"
@@ -6235,7 +6235,7 @@
   "settings.onboarding.kept_only_on_this_f8480d": "Kept only on this device, in the app's private storage.",
   "settings.onboarding.test_again_022f6c": "Test again",
   "settings.onboarding.save_and_test_7a6949": "Save and test",
-  "settings.onboarding.free_account_1_000_75e67d": "Free account with welcome AI credits. Subscribe for encrypted Sync anytime in Settings.",
+  "settings.onboarding.free_account_1_000_75e67d": "Free account included. Configure Sync and AI anytime in Settings.",
   "settings.onboarding.free_account_included_turn_aa416a": "Free account included. Turn on encrypted Sync anytime in Settings.",
   "settings.onboarding.desktop_app_only_free_97517b": "Desktop app only. Free: point it at Dropbox, iCloud Drive or Syncthing.",
   "settings.onboarding.free_point_it_at_777303": "Free: point it at Dropbox, iCloud Drive or Syncthing.",
@@ -6886,5 +6886,20 @@
   "sync.plans.restore.decksRestored": {
     "one": "Restored {n} deck purchase.",
     "other": "Restored {n} deck purchases."
-  }
+  },
+  "settings.onboarding.account.etudeTitle": "Etude AI",
+  "settings.onboarding.recommended": "(recommended)",
+  "settings.onboarding.account.etudeHint": "Free quota, ready to use. No API key needed.",
+  "settings.onboarding.etudeAiTitle": "Connect Etude AI",
+  "settings.onboarding.etudeAiLead": "Sign in with your Etude account to use your free AI quota right away — no API key needed.",
+  "settings.onboarding.doneSettingsHint": "You can configure Sync and AI anytime in Settings.",
+  "ai.quota.exhaustedTitle": "You’ve used your Etude AI quota",
+  "ai.quota.exhaustedDescription": "Choose a plan to keep using Etude AI, or add your own API key in Settings.",
+  "ai.quota.viewPlans": "View plans",
+  "settings.onboarding.community.eyebrow": "First 100 users",
+  "settings.onboarding.community.title": "Thank you for joining early",
+  "settings.onboarding.community.lead": "You’re one of the first 100 people trying Etude. Join our Discord to ask for tips, share suggestions, and catch occasional coupons and perks.",
+  "settings.onboarding.community.discordTitle": "Etude Discord community",
+  "settings.onboarding.community.discordHint": "discord.gg/zJzT8MQVc · Tips, suggestions & coupons",
+  "settings.onboarding.community.open": "Open"
 }

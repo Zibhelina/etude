@@ -75,10 +75,12 @@ test("App Store review invariants: no external AI purchase steering, iOS restore
   const appearance = read("web/src/components/settings-appearance.tsx");
   const shortcuts = read("web/src/components/settings-shortcuts.tsx");
 
-  // 1. No external AI purchase steering on store apps
+  // 1. No external AI purchase steering or coupon/perk Discord links on store apps
   assert.match(onboarding, /if \(purchases\) \{\s*return \(\s*<GuidedOpenRouter/);
   assert.match(onboarding, /\{purchases && \(\s*<Note>[\s\S]*openRouterCost[\s\S]*openAiCost/);
   assert.match(onboarding, /!result\?\.ok && purchases \? <Ghost href=/);
+  assert.match(onboarding, /onNext=\{!syncOnly && canShowPurchases\(\) \? \(\) => go\("community"\) : undefined\}/);
+  assert.match(onboarding, /step === "community" && canShowPurchases\(\) && <CommunityStep/);
   assert.match(agents, /\{canShowPurchases\(\) && \([\s\S]*settings\.agents\.providers\.getKey/);
   assert.match(chatgpt, /signedIn && status && canShowPurchases\(\) \?/);
 

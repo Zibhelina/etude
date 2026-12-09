@@ -148,7 +148,7 @@ test("the iPhone app asks once per provider before the first answer goes (first-
   // First-run setup asks in the step itself: the connect buttons say they agree and record the OK, with no dialog.
   const onboarding = read("web/src/components/onboarding.tsx");
   assert.doesNotMatch(onboarding, /consent\.confirm\(|consent\.dialog/);
-  assert.equal(onboarding.match(/consent\.agree\(/g)?.length, 5, "ChatGPT sign-in, Agree and test after an earlier sign-in, a pasted key, Etude AI, a server elsewhere");
+  assert.equal(onboarding.match(/consent\.agree\(/g)?.length, 6, "Etude AI setup, ChatGPT sign-in, Agree and test after an earlier sign-in, a pasted key, native no-account Etude AI, a server elsewhere");
   const catalog = JSON.parse(read("i18n/locales/en.json"));
   for (const [key, label] of [["settings.onboarding.agreeContinueChatGpt", "Agree and continue with ChatGPT"], ["settings.onboarding.agree_and_test_c97a0e", "Agree and test"]]) {
     assert.ok(onboarding.includes(key), key);

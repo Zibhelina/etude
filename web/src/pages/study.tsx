@@ -8,6 +8,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { CardFrame, type CardFrameHandle, type CardPrompt, type CardResult, type DockField } from "@/components/card-frame";
 import { AnswerRetry } from "@/components/answer-retry";
 import { ChatGptReauthNotice, isChatGptReauthError } from "@/components/settings-chatgpt";
+import { notifyEtudeAiQuotaExhausted } from "@/lib/ai-quota-toast";
 import { api, peekSettings, relative, type Counts, type LearnerSummary, type Rating, type Scope, type StudyCard } from "@/lib/api";
 import { studyRemainingCounts } from "@/lib/study-counts";
 import { agentApi } from "@/lib/agent";
@@ -350,7 +351,9 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
       holdCard();
       setFeedback({ text: f.feedback });
     } catch (e) {
-      setFeedback({ error: (e as Error).message });
+      const msg = (e as Error).message;
+      notifyEtudeAiQuotaExhausted(msg);
+      setFeedback({ error: msg });
     }
   }, []);
 
@@ -398,7 +401,9 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
       if (r.grade.feedback && card.showVerdict !== false) setFeedback({ text: r.grade.feedback });
       else if (r.wantsFeedback && r.attemptId !== null) askFeedback(r.attemptId);
       if (r.grade.grader.error) {
-        if (isChatGptReauthError(r.grade.grader.error)) {
+        if (notifyEtudeAiQuotaExhausted(r.grade.grader.error)) {
+          // Compact toast with link to Plans already shown.
+        } else if (isChatGptReauthError(r.grade.grader.error)) {
           toast.warning(t("study.toast.chatgptExpiredTitle"), {
             description: t("study.toast.chatgptExpiredDescription"),
             action: { label: t("study.toast.signIn"), onClick: () => navigate("/settings#ai") },
@@ -819,9 +824,12 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
       });
       c.primed = true;
       setAttached(null);
+      if (failed && !acc) notifyEtudeAiQuotaExhausted(failed);
       setLast(() => (failed && !acc ? { text: t("study.chat.answerError", { error: failed }), rawError: failed, error: true } : { text: acc || "…" }));
     } catch (e) {
-      setLast(() => ({ text: (e as Error).message, error: true }));
+      const msg = (e as Error).message;
+      notifyEtudeAiQuotaExhausted(msg);
+      setLast(() => ({ text: msg, error: true }));
     } finally {
       setAsking(false);
       requestAnimationFrame(() => { sizePad(); glide(maxScroll()); });

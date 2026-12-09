@@ -1,6 +1,6 @@
 {
   "name": "@zibhelina/etude",
-  "version": "3.8.5",
+  "version": "3.8.6",
   "description": "Free, open-source, local-first spaced-repetition flashcards and Markdown note-taking app with programmable card types, FSRS-6, AI grading, CLI, and MCP.",
   "keywords": [
     "spaced-repetition",

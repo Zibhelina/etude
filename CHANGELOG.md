@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.8.6
+
+- **Collection-wide FSRS & study defaults in Settings:** expanded **Settings → Study** with configurable collection defaults for desired retention, learning/relearning steps, new/review ordering, sibling burying, `New cards ignore review limit`, leeches, max answer timer, and card audio autoplay (all cascading to decks without overrides and indexed in Settings search).
+- **Review screen & accessibility controls:** added toggles in **Settings → Study** for showing next review intervals on rating buttons, showing remaining card counts, live elapsed card timer, Spacebar/Enter answer gating, interrupting audio on answer, and minimal review chrome, plus a **Reduce motion** (`System` / `On` / `Off`) control in **Settings → Appearance** and the `R` audio replay shortcut.
+- **Easy Days, Load Balance, Leeches, Today-only limits & FSRS history filter:** added per-weekday **Easy Days** (`Normal` / `Reduced` / `Minimum`) and **Load Balance** in Deck Options (with deterministic Sync replay & reschedule support), **Today only** temporary daily limits (UI + `etude deck set/unset --today`), **Leech detection** (`Tag only` or `Suspend`, with undo restore and review toasts), `Maximum answer timer` clamping for accurate study stats, `Ignore reviews before` for the FSRS optimizer, `Newest first` / `Highest recall first` queue orders, and full CLI, MCP, Sync, and 18-locale support.
+
 ## 3.8.5
 
 - **Default daily limits in Settings (#204):** moved global **New cards per day** (default `20`) and **Maximum reviews per day** (default `200`) into **Settings → Study → Default daily limits**, wired through `etude settings`, `/api/defaults`, Sync, and all 18 locales so every deck without its own override or preset inherits your collection defaults automatically.

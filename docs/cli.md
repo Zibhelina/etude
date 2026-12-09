@@ -248,7 +248,7 @@ These work on every command, before or after the command words.
   - [`preset delete`](#preset-delete) Delete a preset no deck uses (archived decks count).
   - [`preset decks`](#preset-decks) Decks that use a preset.
   - [`preset optimize`](#preset-optimize) Fit the preset's FSRS weights to the review history of the decks using it (Anki's Optimize).
-  - [`preset defaults`](#preset-defaults) The built-in default for every scheduling setting (what applies when no deck or preset sets it).
+  - [`preset defaults`](#preset-defaults) The default for every scheduling setting (including the collection's default daily limits; what applies when no deck or preset sets it).
 - **item**: Items: the content (fields, tags, source) behind one or more cards (`etude item` alone runs `list`)
   - [`item list`](#item-list) Items matching a search (one row per item, not per card).
   - [`item show`](#item-show) An item with its fields, cards, scheduling, reviews and attempts.
@@ -437,7 +437,7 @@ These work on every command, before or after the command words.
   - [`activity keep`](#activity-keep) How many days of activity to keep: 30, 90, 365, or forever.
   - [`activity show`](#activity-show) What Stats shows: time and typing per day, per kind and hour, and the pages, files and chats you spent the most time in.
   - [`activity clear`](#activity-clear) Delete everything Activity recorded. Recording goes on if it's on.
-- **settings**: App settings: AI providers and models, day start, learn-ahead, ChatGPT sign-in (`etude settings` alone runs `get`)
+- **settings**: App settings: AI providers and models, day start, learn-ahead, default daily limits, ChatGPT sign-in (`etude settings` alone runs `get`)
   - [`settings get`](#settings-get) Current settings, or one dotted key. Key values are never printed: only whether each key's env var is set.
   - [`settings set`](#settings-set) Change settings with dotted key=value pairs (JSON values when they parse).
   - [`settings unset`](#settings-unset) Reset dotted keys to their defaults.
@@ -1413,13 +1413,13 @@ etude preset optimize exam --apply --reschedule
 
 <a id="preset-defaults"></a>
 
-The built-in default for every scheduling setting (what applies when no deck or preset sets it).
+The default for every scheduling setting (including the collection's default daily limits; what applies when no deck or preset sets it).
 
 ```
 etude preset defaults
 ```
 
-*read-only · no database*
+*read-only*
 
 Output: the default settings object
 
@@ -6208,7 +6208,7 @@ Output: { deleted }
 
 ## settings
 
-App settings: AI providers and models, day start, learn-ahead, ChatGPT sign-in.
+App settings: AI providers and models, day start, learn-ahead, default daily limits, ChatGPT sign-in.
 
 ### etude settings get
 
@@ -6241,7 +6241,7 @@ etude settings get ai.feedback.model
 
 Change settings with dotted key=value pairs (JSON values when they parse).
 
-Examples of keys: dayStartHour, learnAheadMinutes, ai.autoFeedback (ai-graded|wrong-or-partial|always|never), ai.language, ai.decision (null disables the decision model), ai.decision.model, ai.feedback.model, ai.feedback.url, ai.feedback.apiKeyEnv, ai.vision, onboarding.level (simple|standard|tinker), onboarding.done, fun (true shows Minimi, the mascot; false keeps the plain ε), minimi (Minimi's personality in your words, the same text as his profile's in `etude agents`; empty keeps his usual one), agentProfiles and agentProfile (who you talk to in Ask and the default one; easier with `etude agents`), minimiFace (the face he wears: deadpan, wink, proud, smug, hi, wand, close, curious, reading, sleepy, shocked or thinking), accent (the app's accent over any theme: green, teal, blue, violet, pink, red, orange, amber, graphite, a #rrggbb color, or null for the theme's own), avatar (your picture: {kind:"char",id}, {kind:"emoji",e,bg}, {kind:"photo",media}, or null for your initial; see `etude settings avatar`), banner (the cover behind your picture: a preset id like sky or night, image:files/<sha>.<ext>[:y], or null to match your picture; see `etude settings banner`), name (your name in the app, up to 40 characters; empty uses the account's), vim (true turns on Vim keys in Notes' file editor), sounds (false silences the pop when you tick a to-do and the chime when a list is done), holiday (auto puts Minimi in his Christmas outfit with the extras from Nov 15 to Jan 6; on or off forces it), holidayDecor (none, few for a garland and a holly sprig on today's session, or cozy for a warm glow too), holidaySnow (true lets a few slow flakes fall outside the study screen), ai.agents (the external agents Ask Etude can use over ACP: a JSON list of { id, name, command, args, env?, cwd? }; only you can set it, never the assistant or `etude mcp`). API keys themselves live in the environment or $ETUDE_HOME/.env (see `etude settings key set`), never in settings.
+Examples of keys: dayStartHour, learnAheadMinutes, newPerDay (default new cards per day for decks without their own limit; whole number, 0 or more), reviewsPerDay (default maximum reviews per day for decks without their own limit; whole number, 0 or more), ai.autoFeedback (ai-graded|wrong-or-partial|always|never), ai.language, ai.decision (null disables the decision model), ai.decision.model, ai.feedback.model, ai.feedback.url, ai.feedback.apiKeyEnv, ai.vision, onboarding.level (simple|standard|tinker), onboarding.done, fun (true shows Minimi, the mascot; false keeps the plain ε), minimi (Minimi's personality in your words, the same text as his profile's in `etude agents`; empty keeps his usual one), agentProfiles and agentProfile (who you talk to in Ask and the default one; easier with `etude agents`), minimiFace (the face he wears: deadpan, wink, proud, smug, hi, wand, close, curious, reading, sleepy, shocked or thinking), accent (the app's accent over any theme: green, teal, blue, violet, pink, red, orange, amber, graphite, a #rrggbb color, or null for the theme's own), avatar (your picture: {kind:"char",id}, {kind:"emoji",e,bg}, {kind:"photo",media}, or null for your initial; see `etude settings avatar`), banner (the cover behind your picture: a preset id like sky or night, image:files/<sha>.<ext>[:y], or null to match your picture; see `etude settings banner`), name (your name in the app, up to 40 characters; empty uses the account's), vim (true turns on Vim keys in Notes' file editor), sounds (false silences the pop when you tick a to-do and the chime when a list is done), holiday (auto puts Minimi in his Christmas outfit with the extras from Nov 15 to Jan 6; on or off forces it), holidayDecor (none, few for a garland and a holly sprig on today's session, or cozy for a warm glow too), holidaySnow (true lets a few slow flakes fall outside the study screen), ai.agents (the external agents Ask Etude can use over ACP: a JSON list of { id, name, command, args, env?, cwd? }; only you can set it, never the assistant or `etude mcp`). API keys themselves live in the environment or $ETUDE_HOME/.env (see `etude settings key set`), never in settings.
 
 ```
 etude settings set <pairs...> [flags]
@@ -6261,6 +6261,7 @@ Output: { changed: { key: { from, to } }, settings }
 
 ```sh
 etude settings set dayStartHour=4
+etude settings set newPerDay=30 reviewsPerDay=250
 etude settings set ai.feedback.model=deepseek/deepseek-v4.1-flash-1017
 etude settings set ai.decision=null
 etude settings set accent=blue

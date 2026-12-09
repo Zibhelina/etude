@@ -31,11 +31,13 @@ const id = (s: string) => `"${s}"`;
 const REF = "field IN ('/deck_id','/preset_id','/item_id','/card_id','/review_id','/attempt_id','/type','/conversation_id')";
 /** Fields a card's schedule depends on, by table. A change to one is recorded with its key, so the projection replays the cards it reaches. */
 export const SCHEDULING: Record<string, string[]> = { decks: ["/name", "/preset_id", "/config"], presets: ["/config"], items: ["/deck_id", "/type", "/created"], types: ["/def/scheduler", "/def/schedulerOptions"], settings: ["/value/dayStartHour"] };
-const SETTINGS = new Set(["dayStartHour", "learnAheadMinutes", "theme", "themes", "typePrefs", "fun", "minimi","minimiFace", "accent", "avatar", "banner", "name", "vim", "sounds", "holiday", "holidayDecor", "holidaySnow", "agentProfiles", "agentProfile", "hiddenAuthors"]);
+const SETTINGS = new Set(["dayStartHour", "learnAheadMinutes", "newPerDay", "reviewsPerDay", "theme", "themes", "typePrefs", "fun", "minimi","minimiFace", "accent", "avatar", "banner", "name", "vim", "sounds", "holiday", "holidayDecor", "holidaySnow", "agentProfiles", "agentProfile", "hiddenAuthors"]);
 export const safeSettings = (s: any) => Object.fromEntries(Object.entries(s ?? {}).filter(([k]) => SETTINGS.has(k)));
 const DEFAULT_SYNC_SETTINGS = {
   dayStartHour: 4,
   learnAheadMinutes: 20,
+  newPerDay: 20,
+  reviewsPerDay: 200,
   theme: DEFAULT_THEME,
   themes: [],
   typePrefs: {},

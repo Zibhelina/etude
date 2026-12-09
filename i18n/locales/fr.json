@@ -6648,9 +6648,9 @@
   "settings.section.about": "À propos",
   "settings.page.introAccountSignedIn": "La synchronisation garde la même collection sur chaque appareil où vous vous connectez, de manière chiffrée.",
   "settings.page.introAccountSignedOut": "Vous n’êtes pas connecté, et c’est très bien. Tout fonctionne sans compte. Vous n’en avez besoin que pour la <b>synchronisation</b>, <b>Etude AI</b> et les <b>paquets payants</b>.",
-  "settings.page.introStudy": "Votre journée commence à <b>{hour}</b>. Le nombre de nouvelles cartes par jour et le planificateur se règlent dans chaque paquet.",
-  "settings.page.introStudyEarly": "Votre journée commence à <b>{hour}</b> ; une session juste après minuit compte donc encore pour la veille. Le nombre de nouvelles cartes par jour et le planificateur se règlent dans chaque paquet.",
-  "settings.page.introStudyDefault": "L’heure à laquelle commence votre journée d’étude et le délai d’anticipation des cartes en apprentissage. Le nombre de nouvelles cartes par jour et le planificateur se règlent dans chaque paquet.",
+  "settings.page.introStudy": "Votre journée commence à <b>{hour}</b>. Définissez ici vos limites quotidiennes par défaut ; les réglages propres à un paquet et le planificateur se règlent dans chaque paquet.",
+  "settings.page.introStudyEarly": "Votre journée commence à <b>{hour}</b> ; une session juste après minuit compte donc encore pour la veille. Définissez ici vos limites quotidiennes par défaut ; les réglages propres à un paquet et le planificateur se règlent dans chaque paquet.",
+  "settings.page.introStudyDefault": "L’heure à laquelle commence votre journée d’étude, le délai d’anticipation des cartes en apprentissage et vos limites quotidiennes par défaut. Les réglages propres à un paquet et le planificateur se règlent dans chaque paquet.",
   "settings.page.introAiOff": "La correction par IA est <b>désactivée</b>. Les réponses ouvertes affichent la référence et vous vous évaluez vous-même.",
   "settings.page.introAiPreset": "Les réponses saisies et les dessins sont corrigés par <b>{provider}</b>. Vous pouvez changer à tout moment ; vos cartes ne changent pas.",
   "settings.page.introAiCustom": "Les réponses saisies et les dessins sont corrigés par votre propre configuration. Ses modèles et points de terminaison se trouvent tout en bas.",
@@ -7088,5 +7088,12 @@
   "agent.folder.recent": "Récents",
   "agent.folder.notebook": "Ouverts dans le carnet",
   "agent.folder.switchedToast": "La prochaine réponse s’exécutera dans {name}",
-  "agent.session.folder": "Dossier de travail"
+  "agent.session.folder": "Dossier de travail",
+  "settings.validation.nonNegativeInt": "Un nombre entier, 0 ou plus",
+  "settings.page.dailyLimitsGroup": "Limites quotidiennes par défaut",
+  "settings.page.dailyLimitsNote": "S’applique à chaque paquet qui ne définit pas sa propre limite ni n’utilise un préréglage qui en fixe une.",
+  "settings.page.newPerDayTitle": "Nouvelles cartes par jour",
+  "settings.page.newPerDayDescription": "Nombre de nouvelles cartes que chaque paquet introduit par jour d’étude par défaut.",
+  "settings.page.reviewsPerDayTitle": "Nombre maximal de révisions par jour",
+  "settings.page.reviewsPerDayDescription": "Nombre de cartes à réviser que chaque paquet programme par jour d’étude par défaut."
 }

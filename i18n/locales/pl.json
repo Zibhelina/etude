@@ -6989,9 +6989,9 @@
   "settings.section.about": "O aplikacji",
   "settings.page.introAccountSignedIn": "Synchronizacja utrzymuje tę samą kolekcję na każdym urządzeniu, na którym się zalogujesz — w formie zaszyfrowanej.",
   "settings.page.introAccountSignedOut": "Nie zalogowano konta — i nie trzeba. Wszystko działa bez konta. Potrzebujesz go tylko do <b>Synchronizacji</b>, <b>Etude AI</b> i <b>płatnych talii</b>.",
-  "settings.page.introStudy": "Twój dzień zaczyna się o <b>{hour}</b>. Liczba nowych kart dziennie i algorytm planowania są ustawiane osobno dla każdej talii.",
-  "settings.page.introStudyEarly": "Twój dzień zaczyna się o <b>{hour}</b>, więc sesja tuż po północy wciąż liczy się do poprzedniego dnia. Liczba nowych kart dziennie i algorytm planowania są ustawiane osobno dla każdej talii.",
-  "settings.page.introStudyDefault": "Kiedy zaczyna się twój dzień nauki i jak wcześnie wracają uczone karty. Liczba nowych kart dziennie i algorytm planowania są ustawiane osobno dla każdej talii.",
+  "settings.page.introStudy": "Twój dzień zaczyna się o <b>{hour}</b>. Tutaj ustawisz domyślne limity dzienne; wyjątki dla poszczególnych talii i algorytm planowania ustawia się osobno dla każdej talii.",
+  "settings.page.introStudyEarly": "Twój dzień zaczyna się o <b>{hour}</b>, więc sesja tuż po północy wciąż liczy się do poprzedniego dnia. Tutaj ustawisz domyślne limity dzienne; wyjątki dla poszczególnych talii i algorytm planowania ustawia się osobno dla każdej talii.",
+  "settings.page.introStudyDefault": "Kiedy zaczyna się twój dzień nauki, jak wcześnie wracają uczone karty oraz domyślne limity dzienne. Wyjątki dla poszczególnych talii i algorytm planowania ustawia się osobno dla każdej talii.",
   "settings.page.introAiOff": "Ocenianie przez AI jest <b>wyłączone</b>. Przy odpowiedziach otwartych zobaczysz wzorzec i ocenisz się samodzielnie.",
   "settings.page.introAiPreset": "Wpisane odpowiedzi i rysunki ocenia <b>{provider}</b>. Możesz to zmienić w dowolnej chwili; twoje karty pozostaną bez zmian.",
   "settings.page.introAiCustom": "Wpisane odpowiedzi i rysunki ocenia twoja własna konfiguracja. Jej modele i punkty końcowe znajdują się na dole.",
@@ -7436,5 +7436,12 @@
   "agent.folder.recent": "Ostatnie",
   "agent.folder.notebook": "Otwarte w notesie",
   "agent.folder.switchedToast": "Następna odpowiedź zostanie uruchomiona w {name}",
-  "agent.session.folder": "Folder roboczy"
+  "agent.session.folder": "Folder roboczy",
+  "settings.validation.nonNegativeInt": "Liczba całkowita, 0 lub więcej",
+  "settings.page.dailyLimitsGroup": "Domyślne limity dzienne",
+  "settings.page.dailyLimitsNote": "Dotyczy każdej talii, która nie ma własnego limitu ani zestawu określającego taki limit.",
+  "settings.page.newPerDayTitle": "Nowe karty dziennie",
+  "settings.page.newPerDayDescription": "Ile nowych kart każda talia domyślnie wprowadza w ciągu dnia nauki.",
+  "settings.page.reviewsPerDayTitle": "Maksymalna liczba powtórek dziennie",
+  "settings.page.reviewsPerDayDescription": "Ile zaplanowanych powtórek każda talia domyślnie wyznacza w ciągu dnia nauki."
 }

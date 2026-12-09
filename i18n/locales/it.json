@@ -6648,9 +6648,9 @@
   "settings.section.about": "Informazioni",
   "settings.page.introAccountSignedIn": "La sincronizzazione mantiene la stessa collezione su ogni dispositivo a cui accedi, cifrata.",
   "settings.page.introAccountSignedOut": "Non hai effettuato l'accesso e va benissimo così. Tutto funziona senza account. Ti serve solo per la <b>Sincronizzazione</b>, <b>Etude AI</b> e i <b>mazzi a pagamento</b>.",
-  "settings.page.introStudy": "La tua giornata inizia alle <b>{hour}</b>. Le nuove carte al giorno e il pianificatore si impostano per singolo mazzo.",
-  "settings.page.introStudyEarly": "La tua giornata inizia alle <b>{hour}</b>, quindi una sessione subito dopo mezzanotte conta ancora come il giorno precedente. Le nuove carte al giorno e il pianificatore si impostano per singolo mazzo.",
-  "settings.page.introStudyDefault": "Quando inizia la tua giornata di studio e quanto in anticipo tornano le carte in apprendimento. Le nuove carte al giorno e il pianificatore si impostano per singolo mazzo.",
+  "settings.page.introStudy": "La tua giornata inizia alle <b>{hour}</b>. Imposta qui i limiti giornalieri predefiniti; le personalizzazioni per mazzo e il pianificatore si impostano per singolo mazzo.",
+  "settings.page.introStudyEarly": "La tua giornata inizia alle <b>{hour}</b>, quindi una sessione subito dopo mezzanotte conta ancora come il giorno precedente. Imposta qui i limiti giornalieri predefiniti; le personalizzazioni per mazzo e il pianificatore si impostano per singolo mazzo.",
+  "settings.page.introStudyDefault": "Quando inizia la tua giornata di studio, quanto in anticipo tornano le carte in apprendimento e i limiti giornalieri predefiniti. Le personalizzazioni per mazzo e il pianificatore si impostano per singolo mazzo.",
   "settings.page.introAiOff": "La valutazione AI è <b>disattivata</b>. Le risposte aperte mostrano il riferimento e ti autovaluti tu.",
   "settings.page.introAiPreset": "Le risposte scritte e i disegni vengono valutati tramite <b>{provider}</b>. Puoi cambiare in qualsiasi momento; le tue carte non cambiano.",
   "settings.page.introAiCustom": "Le risposte scritte e i disegni vengono valutati dalla tua configurazione. I modelli e gli endpoint si trovano in fondo.",
@@ -7088,5 +7088,12 @@
   "agent.folder.recent": "Recenti",
   "agent.folder.notebook": "Aperte nel taccuino",
   "agent.folder.switchedToast": "La prossima risposta verrà eseguita in {name}",
-  "agent.session.folder": "Cartella di lavoro"
+  "agent.session.folder": "Cartella di lavoro",
+  "settings.validation.nonNegativeInt": "Un numero intero, 0 o maggiore",
+  "settings.page.dailyLimitsGroup": "Limiti giornalieri predefiniti",
+  "settings.page.dailyLimitsNote": "Si applica a ogni mazzo che non imposta un proprio limite né usa una preimpostazione che ne definisce uno.",
+  "settings.page.newPerDayTitle": "Carte nuove al giorno",
+  "settings.page.newPerDayDescription": "Quante carte nuove ogni mazzo introduce per impostazione predefinita in un giorno di studio.",
+  "settings.page.reviewsPerDayTitle": "Massimo di ripassi al giorno",
+  "settings.page.reviewsPerDayDescription": "Quanti ripassi in scadenza ogni mazzo programma per impostazione predefinita in un giorno di studio."
 }

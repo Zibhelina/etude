@@ -6307,9 +6307,9 @@
   "settings.section.about": "Over",
   "settings.page.introAccountSignedIn": "Synchronisatie houdt op elk apparaat waarop je inlogt dezelfde collectie bij, versleuteld.",
   "settings.page.introAccountSignedOut": "Je bent niet ingelogd, en dat is prima. Alles werkt zonder account. Je hebt er alleen een nodig voor <b>synchronisatie</b>, <b>Etude AI</b> en <b>betaalde sets</b>.",
-  "settings.page.introStudy": "Je dag begint om <b>{hour}</b>. Nieuwe kaarten per dag en de planner stel je per set in.",
-  "settings.page.introStudyEarly": "Je dag begint om <b>{hour}</b>, zodat een sessie vlak na middernacht nog meetelt voor de vorige dag. Nieuwe kaarten per dag en de planner stel je per set in.",
-  "settings.page.introStudyDefault": "Wanneer je studiedag begint en hoe vroeg kaarten in de leerfase terugkomen. Nieuwe kaarten per dag en de planner stel je per set in.",
+  "settings.page.introStudy": "Je dag begint om <b>{hour}</b>. Stel hier je standaard daglimieten in; uitzonderingen per set en de planner stel je per set in.",
+  "settings.page.introStudyEarly": "Je dag begint om <b>{hour}</b>, zodat een sessie vlak na middernacht nog meetelt voor de vorige dag. Stel hier je standaard daglimieten in; uitzonderingen per set en de planner stel je per set in.",
+  "settings.page.introStudyDefault": "Wanneer je studiedag begint, hoe vroeg kaarten in de leerfase terugkomen en je standaard daglimieten. Uitzonderingen per set en de planner stel je per set in.",
   "settings.page.introAiOff": "AI-beoordeling staat <b>uit</b>. Open antwoorden tonen de referentie en je beoordeelt jezelf.",
   "settings.page.introAiPreset": "Getypte antwoorden en tekeningen worden beoordeeld door <b>{provider}</b>. Je kunt op elk moment wisselen; je kaarten veranderen niet.",
   "settings.page.introAiCustom": "Getypte antwoorden en tekeningen worden beoordeeld door je eigen configuratie. De modellen en eindpunten staan onderaan.",
@@ -6740,5 +6740,12 @@
   "agent.folder.recent": "Recent",
   "agent.folder.notebook": "Geopend in notitieboek",
   "agent.folder.switchedToast": "Het volgende antwoord wordt uitgevoerd in {name}",
-  "agent.session.folder": "Werkmap"
+  "agent.session.folder": "Werkmap",
+  "settings.validation.nonNegativeInt": "Een geheel getal, 0 of meer",
+  "settings.page.dailyLimitsGroup": "Standaard daglimieten",
+  "settings.page.dailyLimitsNote": "Geldt voor elke set zonder eigen limiet en zonder voorinstelling die er een vastlegt.",
+  "settings.page.newPerDayTitle": "Nieuwe kaarten per dag",
+  "settings.page.newPerDayDescription": "Hoeveel nieuwe kaarten elke set standaard op een studiedag introduceert.",
+  "settings.page.reviewsPerDayTitle": "Maximaal aantal herhalingen per dag",
+  "settings.page.reviewsPerDayDescription": "Hoeveel geplande herhalingen elke set standaard op een studiedag inplant."
 }

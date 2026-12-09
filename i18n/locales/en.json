@@ -6311,9 +6311,9 @@
   "settings.section.about": "About",
   "settings.page.introAccountSignedIn": "Sync keeps the same collection on every device you sign in on, encrypted.",
   "settings.page.introAccountSignedOut": "You're not signed in, and that's fine. Everything works without an account. You only need one for <b>Sync</b>, <b>Etude AI</b> and <b>paid decks</b>.",
-  "settings.page.introStudy": "Your day starts at <b>{hour}</b>. New cards a day and the scheduler live with each deck.",
-  "settings.page.introStudyEarly": "Your day starts at <b>{hour}</b>, so a session just after midnight still counts as the day before. New cards a day and the scheduler live with each deck.",
-  "settings.page.introStudyDefault": "When your study day starts, and how early learning cards come back. New cards a day and the scheduler live with each deck.",
+  "settings.page.introStudy": "Your day starts at <b>{hour}</b>. Set your default daily limits here; per-deck overrides and the scheduler live with each deck.",
+  "settings.page.introStudyEarly": "Your day starts at <b>{hour}</b>, so a session just after midnight still counts as the day before. Set your default daily limits here; per-deck overrides and the scheduler live with each deck.",
+  "settings.page.introStudyDefault": "When your study day starts, how early learning cards come back, and your default daily limits. Per-deck overrides and the scheduler live with each deck.",
   "settings.page.introAiOff": "AI grading is <b>off</b>. Open answers show the reference and you rate yourself.",
   "settings.page.introAiPreset": "Typed answers and drawings are graded by <b>{provider}</b>. You can switch any time; your cards don't change.",
   "settings.page.introAiCustom": "Typed answers and drawings are graded by your own setup. Its models and endpoints are at the bottom.",
@@ -6740,5 +6740,12 @@
   "agent.folder.recent": "Recent",
   "agent.folder.notebook": "Open in Notebook",
   "agent.folder.switchedToast": "Next reply will run in {name}",
-  "agent.session.folder": "Working folder"
+  "agent.session.folder": "Working folder",
+  "settings.validation.nonNegativeInt": "A whole number, 0 or more",
+  "settings.page.dailyLimitsGroup": "Default daily limits",
+  "settings.page.dailyLimitsNote": "Applies to every deck that doesn't set its own limit or use a preset that sets one.",
+  "settings.page.newPerDayTitle": "New cards per day",
+  "settings.page.newPerDayDescription": "How many new cards each deck introduces in a study day by default.",
+  "settings.page.reviewsPerDayTitle": "Maximum reviews per day",
+  "settings.page.reviewsPerDayDescription": "How many due reviews each deck schedules in a study day by default."
 }

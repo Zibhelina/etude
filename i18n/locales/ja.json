@@ -5966,9 +5966,9 @@
   "settings.section.about": "このアプリについて",
   "settings.page.introAccountSignedIn": "同期を有効にすると、サインインしたすべてのデバイスで同じコレクションが暗号化されて保たれます。",
   "settings.page.introAccountSignedOut": "サインインしていませんが、問題ありません。アカウントなしでもすべての機能を使えます。アカウントが必要なのは、<b>同期</b>、<b>Etude AI</b>、<b>有料デッキ</b>だけです。",
-  "settings.page.introStudy": "1 日の開始時刻は <b>{hour}</b> です。1 日あたりの新規カード数とスケジューラーはデッキごとに設定します。",
-  "settings.page.introStudyEarly": "1 日の開始時刻は <b>{hour}</b> なので、深夜 0 時を少し過ぎた学習も前日分として数えられます。1 日あたりの新規カード数とスケジューラーはデッキごとに設定します。",
-  "settings.page.introStudyDefault": "学習の 1 日が始まる時刻と、習得中カードをどのくらい前倒しで出題するかを設定します。1 日あたりの新規カード数とスケジューラーはデッキごとに設定します。",
+  "settings.page.introStudy": "1 日の開始時刻は <b>{hour}</b> です。1 日の既定上限はここで設定し、デッキごとの個別設定とスケジューラーは各デッキで設定します。",
+  "settings.page.introStudyEarly": "1 日の開始時刻は <b>{hour}</b> なので、深夜 0 時を少し過ぎた学習も前日分として数えられます。1 日の既定上限はここで設定し、デッキごとの個別設定とスケジューラーは各デッキで設定します。",
+  "settings.page.introStudyDefault": "学習の 1 日が始まる時刻、習得中カードをどのくらい前倒しで出題するか、1 日の既定上限を設定します。デッキごとの個別設定とスケジューラーは各デッキで設定します。",
   "settings.page.introAiOff": "AI 採点は<b>オフ</b>です。自由記述の回答では正解例が表示され、自分で評価します。",
   "settings.page.introAiPreset": "入力した回答と手書きは <b>{provider}</b> が採点します。いつでも切り替えられ、カードの内容は変わりません。",
   "settings.page.introAiCustom": "入力した回答と手書きは、ご自身の設定で採点されます。モデルとエンドポイントは一番下にあります。",
@@ -6392,5 +6392,12 @@
   "agent.folder.recent": "最近",
   "agent.folder.notebook": "ノートブックで開いているフォルダ",
   "agent.folder.switchedToast": "次の応答は {name} で実行されます",
-  "agent.session.folder": "作業フォルダ"
+  "agent.session.folder": "作業フォルダ",
+  "settings.validation.nonNegativeInt": "0以上の整数で入力してください",
+  "settings.page.dailyLimitsGroup": "1日の既定上限",
+  "settings.page.dailyLimitsNote": "独自の上限を設定しておらず、上限付きのプリセットも使っていないすべてのデッキに適用されます。",
+  "settings.page.newPerDayTitle": "1日の新規カード数",
+  "settings.page.newPerDayDescription": "既定で各デッキが1学習日に新しく出題するカード枚数です。",
+  "settings.page.reviewsPerDayTitle": "1日の最大復習数",
+  "settings.page.reviewsPerDayDescription": "既定で各デッキが1学習日に予定する復習待ちカードの上限枚数です。"
 }

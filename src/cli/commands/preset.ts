@@ -1,6 +1,5 @@
 import { TYPE_ID } from "../../core/types.ts";
 import { resolveConfig } from "../../core/scheduler.ts";
-import { DEFAULT_PRESET } from "../../core/model.ts";
 import { command, group, CliError } from "../registry.ts";
 import { applyConfigPairs, optimizeCommand, unsetConfigKeys, CONFIG_KEYS, OPTIMIZE_DESCRIPTION, OPTIMIZE_FLAGS, OPTIMIZE_OUTPUT } from "../common.ts";
 import { slug as slugOf } from "../input.ts";
@@ -25,7 +24,7 @@ command({
   output: "{ id, name, config, resolved, decks: [{ deck, archived }] }",
   run(ctx) {
     const p = ctx.e.preset(ctx.args.id);
-    return { ...p, resolved: resolveConfig(p.config), decks: users(ctx.e, p.id) };
+    return { ...p, resolved: resolveConfig(ctx.e.defaultPreset(), p.config), decks: users(ctx.e, p.id) };
   },
 });
 
@@ -174,8 +173,7 @@ command({
 
 command({
   name: "preset defaults",
-  summary: "The built-in default for every scheduling setting (what applies when no deck or preset sets it).",
-  noDb: true,
+  summary: "The default for every scheduling setting (including the collection's default daily limits; what applies when no deck or preset sets it).",
   output: "the default settings object",
-  run: () => DEFAULT_PRESET,
+  run: (ctx) => ctx.e.defaultPreset(),
 });

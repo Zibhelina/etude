@@ -157,6 +157,10 @@ export interface Settings {
   dayStartHour: number;
   /** Learning cards due within this many minutes are shown when nothing else is left. */
   learnAheadMinutes: number;
+  /** Default new cards introduced per study day for decks that don't set their own limit. */
+  newPerDay: number;
+  /** Default maximum due reviews scheduled per study day for decks that don't set their own limit. */
+  reviewsPerDay: number;
   /** Selected theme id: a built-in (see src/core/themes.ts) or one of `themes`. */
   theme: string;
   /** Custom themes. */
@@ -209,7 +213,7 @@ export interface Onboarding {
   level: (typeof ONBOARDING_LEVELS)[number];
 }
 
-export const DEFAULT_SETTINGS: Settings = { ai: DEFAULT_AI, dayStartHour: 4, learnAheadMinutes: 20, theme: DEFAULT_THEME, themes: [], market: { url: "", repo: "" }, typePrefs: {}, onboarding: { done: false, level: "standard" }, privacy: DEFAULT_PRIVACY, fun: true, minimi: "", minimiFace: MINIMI_FACE_DEFAULT, accent: DEFAULT_ACCENT, avatar: null, banner: null, name: "", vim: false, sounds: true, holiday: "off", holidayDecor: "none", holidaySnow: false, agentProfiles: [MINIMI_PROFILE], agentProfile: MINIMI_PROFILE_ID, hiddenAuthors: {}, aiConsent: {} };
+export const DEFAULT_SETTINGS: Settings = { ai: DEFAULT_AI, dayStartHour: 4, learnAheadMinutes: 20, newPerDay: DEFAULT_PRESET.newPerDay, reviewsPerDay: DEFAULT_PRESET.reviewsPerDay, theme: DEFAULT_THEME, themes: [], market: { url: "", repo: "" }, typePrefs: {}, onboarding: { done: false, level: "standard" }, privacy: DEFAULT_PRIVACY, fun: true, minimi: "", minimiFace: MINIMI_FACE_DEFAULT, accent: DEFAULT_ACCENT, avatar: null, banner: null, name: "", vim: false, sounds: true, holiday: "off", holidayDecor: "none", holidaySnow: false, agentProfiles: [MINIMI_PROFILE], agentProfile: MINIMI_PROFILE_ID, hiddenAuthors: {}, aiConsent: {} };
 
 const plainRecord = (v: unknown): Record<string, string> => (v && typeof v === "object" && !Array.isArray(v) ? { ...(v as Record<string, string>) } : {});
 
@@ -796,6 +800,8 @@ export class Etude {
     if (typeof next.market.url !== "string" || typeof next.market.repo !== "string") throw new EtudeError("market.url and market.repo must be text");
     if (next.market.repo && !/^[\w.-]+\/[\w.-]+$/.test(next.market.repo)) throw new EtudeError("market.repo must look like owner/name");
     if (!(next.dayStartHour >= 0 && next.dayStartHour < 24)) throw new EtudeError("dayStartHour must be 0 to 23");
+    if (!(typeof next.newPerDay === "number" && Number.isInteger(next.newPerDay) && next.newPerDay >= 0)) throw new EtudeError("newPerDay must be a whole number, 0 or more");
+    if (!(typeof next.reviewsPerDay === "number" && Number.isInteger(next.reviewsPerDay) && next.reviewsPerDay >= 0)) throw new EtudeError("reviewsPerDay must be a whole number, 0 or more");
     const effort = next.ai.agent?.effort;
     if (effort !== undefined && !AGENT_EFFORTS.includes(effort)) throw new EtudeError(`ai.agent.effort must be one of ${AGENT_EFFORTS.join(", ")}`);
     try {
@@ -2280,6 +2286,16 @@ export class Etude {
     this.db.run("DELETE FROM presets WHERE id = ?", id);
   }
 
+  /** Collection-wide scheduling defaults: built-in defaults layered with Settings' daily limits. */
+  defaultPreset(): PresetConfig {
+    return sched.resolveConfig(this.defaultPresetLayer());
+  }
+
+  private defaultPresetLayer(): Partial<PresetConfig> {
+    const s = this.settings();
+    return { newPerDay: s.newPerDay, reviewsPerDay: s.reviewsPerDay };
+  }
+
   /** Settings for a deck: defaults, then each ancestor's preset and own overrides, root first. */
   configFor(deckName: string, opts: { excludeOwn?: boolean; excludePreset?: boolean } = {}): PresetConfig {
     return sched.resolveConfig(...this.configLayers(deckName, opts));
@@ -2307,7 +2323,7 @@ export class Etude {
 
   private configLayers(deckName: string, opts: { excludeOwn?: boolean; excludePreset?: boolean } = {}): Partial<PresetConfig>[] {
     const parts = deckParts(deckName);
-    const layers: Partial<PresetConfig>[] = [];
+    const layers: Partial<PresetConfig>[] = [this.defaultPresetLayer()];
     for (let i = 1; i <= parts.length; i++) {
       const r = this.db.get("SELECT preset_id, config FROM decks WHERE name = ?", parts.slice(0, i).join("::"));
       if (!r) continue;

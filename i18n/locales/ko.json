@@ -5966,9 +5966,9 @@
   "settings.section.about": "정보",
   "settings.page.introAccountSignedIn": "동기화를 통해 로그인한 모든 기기에서 같은 컬렉션을 암호화해 유지해요.",
   "settings.page.introAccountSignedOut": "로그인하지 않아도 괜찮아요. 계정 없이도 모든 기능이 작동해요. 계정은 <b>동기화</b>, <b>Etude AI</b>, <b>유료 덱</b>에만 필요해요.",
-  "settings.page.introStudy": "하루는 <b>{hour}</b>에 시작해요. 하루 새 카드 수와 스케줄러는 각 덱별로 설정돼요.",
-  "settings.page.introStudyEarly": "하루가 <b>{hour}</b>에 시작되므로 자정 직후 학습도 전날로 기록돼요. 하루 새 카드 수와 스케줄러는 각 덱별로 설정돼요.",
-  "settings.page.introStudyDefault": "학습 하루가 시작되는 시각과 학습 카드를 얼마나 미리 가져올지 정해요. 하루 새 카드 수와 스케줄러는 각 덱별로 설정돼요.",
+  "settings.page.introStudy": "하루는 <b>{hour}</b>에 시작해요. 기본 일일 한도는 여기에서 정하고, 덱별 개별 설정과 스케줄러는 각 덱별로 설정돼요.",
+  "settings.page.introStudyEarly": "하루가 <b>{hour}</b>에 시작되므로 자정 직후 학습도 전날로 기록돼요. 기본 일일 한도는 여기에서 정하고, 덱별 개별 설정과 스케줄러는 각 덱별로 설정돼요.",
+  "settings.page.introStudyDefault": "학습 하루가 시작되는 시각, 학습 카드를 얼마나 미리 가져올지, 기본 일일 한도를 정해요. 덱별 개별 설정과 스케줄러는 각 덱별로 설정돼요.",
   "settings.page.introAiOff": "AI 채점이 <b>꺼져</b> 있어요. 서술형 답변에서는 참고 답안을 보고 직접 평가해요.",
   "settings.page.introAiPreset": "입력한 답변과 그림은 <b>{provider}</b>에서 채점해요. 언제든 바꿀 수 있으며 카드는 바뀌지 않아요.",
   "settings.page.introAiCustom": "입력한 답변과 그림을 직접 설정한 방식으로 채점해요. 모델과 엔드포인트는 아래쪽에 있어요.",
@@ -6392,5 +6392,12 @@
   "agent.folder.recent": "최근",
   "agent.folder.notebook": "노트북에 열려 있음",
   "agent.folder.switchedToast": "다음 응답은 {name}에서 실행됩니다",
-  "agent.session.folder": "작업 폴더"
+  "agent.session.folder": "작업 폴더",
+  "settings.validation.nonNegativeInt": "0 이상의 정수를 입력하세요",
+  "settings.page.dailyLimitsGroup": "기본 일일 한도",
+  "settings.page.dailyLimitsNote": "자체 한도를 설정하지 않았거나 한도가 지정된 사전 설정을 쓰지 않는 모든 덱에 적용돼요.",
+  "settings.page.newPerDayTitle": "하루 새 카드 수",
+  "settings.page.newPerDayDescription": "기본값으로 각 덱이 학습 하루에 새로 시작하는 카드 수예요.",
+  "settings.page.reviewsPerDayTitle": "하루 최대 복습 수",
+  "settings.page.reviewsPerDayDescription": "기본값으로 각 덱이 학습 하루에 배정하는 복습 예정 카드 수예요."
 }

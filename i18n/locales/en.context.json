@@ -27773,5 +27773,33 @@
   "agent.session.folder": {
     "description": "Row label for the working folder inside the chat session details popover.",
     "kind": "label"
+  },
+  "settings.validation.nonNegativeInt": {
+    "description": "Validation message in Settings for a non-negative whole number field (such as default daily card limits).",
+    "kind": "error"
+  },
+  "settings.page.dailyLimitsGroup": {
+    "description": "Group heading in Settings -> Study for the collection-wide default daily card limits.",
+    "kind": "heading"
+  },
+  "settings.page.dailyLimitsNote": {
+    "description": "Footnote beneath the Default daily limits card in Settings -> Study explaining inheritance.",
+    "kind": "sentence"
+  },
+  "settings.page.newPerDayTitle": {
+    "description": "Row label in Settings -> Study for the default daily new-card limit.",
+    "kind": "label"
+  },
+  "settings.page.newPerDayDescription": {
+    "description": "Helper text in Settings -> Study under New cards per day.",
+    "kind": "sentence"
+  },
+  "settings.page.reviewsPerDayTitle": {
+    "description": "Row label in Settings -> Study for the default daily maximum review limit.",
+    "kind": "label"
+  },
+  "settings.page.reviewsPerDayDescription": {
+    "description": "Helper text in Settings -> Study under Maximum reviews per day.",
+    "kind": "sentence"
   }
 }

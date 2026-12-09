@@ -5966,9 +5966,9 @@
   "settings.section.about": "关于",
   "settings.page.introAccountSignedIn": "同步会在你登录的每台设备上加密保存同一个集合。",
   "settings.page.introAccountSignedOut": "你尚未登录，这完全没关系——所有本地功能无需账号即可使用。只有在需要<b>同步</b>、<b>Etude AI</b> 和<b>付费牌组</b>时才需要账号。",
-  "settings.page.introStudy": "你的学习日从 <b>{hour}</b> 开始。每日新卡片上限与排程器均保存在各个牌组中。",
-  "settings.page.introStudyEarly": "你的学习日从 <b>{hour}</b> 开始，因此刚过午夜的学习仍会计入前一天。每日新卡片上限与排程器均保存在各个牌组中。",
-  "settings.page.introStudyDefault": "设置学习日何时开始，以及学习中卡片可提前多久出现。每日新卡片上限与排程器均保存在各个牌组中。",
+  "settings.page.introStudy": "你的学习日从 <b>{hour}</b> 开始。可在此设置默认每日上限；各牌组的单独设置与排程器均保存在对应牌组中。",
+  "settings.page.introStudyEarly": "你的学习日从 <b>{hour}</b> 开始，因此刚过午夜的学习仍会计入前一天。可在此设置默认每日上限；各牌组的单独设置与排程器均保存在对应牌组中。",
+  "settings.page.introStudyDefault": "设置学习日何时开始、学习中卡片可提前多久出现以及默认每日上限。各牌组的单独设置与排程器均保存在对应牌组中。",
   "settings.page.introAiOff": "AI 批改已<b>关闭</b>。开放式作答将直接显示参考答案，由你自行评分。",
   "settings.page.introAiPreset": "输入的答案和绘图将由 <b>{provider}</b> 批改。你随时可以切换，卡片本身不会受影响。",
   "settings.page.introAiCustom": "输入的答案和绘图将由你自己的配置批改。相关模型与端点设置位于页面底部。",
@@ -6392,5 +6392,12 @@
   "agent.folder.recent": "最近使用",
   "agent.folder.notebook": "笔记本中已打开",
   "agent.folder.switchedToast": "下次回复将在 {name} 中运行",
-  "agent.session.folder": "工作文件夹"
+  "agent.session.folder": "工作文件夹",
+  "settings.validation.nonNegativeInt": "请输入不小于 0 的整数",
+  "settings.page.dailyLimitsGroup": "默认每日上限",
+  "settings.page.dailyLimitsNote": "适用于未单独设置上限且未使用含上限预设配置的所有牌组。",
+  "settings.page.newPerDayTitle": "每日新卡片上限",
+  "settings.page.newPerDayDescription": "默认情况下，每个牌组在一个学习日内引入的新卡片数量。",
+  "settings.page.reviewsPerDayTitle": "每日最大复习上限",
+  "settings.page.reviewsPerDayDescription": "默认情况下，每个牌组在一个学习日内安排的待复习卡片数量。"
 }

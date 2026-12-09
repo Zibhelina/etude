@@ -6648,9 +6648,9 @@
   "settings.section.about": "Acerca de",
   "settings.page.introAccountSignedIn": "La sincronización mantiene la misma colección en cada dispositivo donde inicias sesión, de forma cifrada.",
   "settings.page.introAccountSignedOut": "No has iniciado sesión, y no pasa nada. Todo funciona sin cuenta. Solo necesitas una para la <b>sincronización</b>, <b>Etude AI</b> y los <b>mazos de pago</b>.",
-  "settings.page.introStudy": "Tu día empieza a las <b>{hour}</b>. Las tarjetas nuevas por día y el programador se configuran en cada mazo.",
-  "settings.page.introStudyEarly": "Tu día empieza a las <b>{hour}</b>, así que una sesión justo después de medianoche sigue contando como del día anterior. Las tarjetas nuevas por día y el programador se configuran en cada mazo.",
-  "settings.page.introStudyDefault": "Cuándo empieza tu día de estudio y con qué antelación vuelven las tarjetas en aprendizaje. Las tarjetas nuevas por día y el programador se configuran en cada mazo.",
+  "settings.page.introStudy": "Tu día empieza a las <b>{hour}</b>. Configura aquí tus límites diarios predeterminados; los ajustes por mazo y el programador se configuran en cada mazo.",
+  "settings.page.introStudyEarly": "Tu día empieza a las <b>{hour}</b>, así que una sesión justo después de medianoche sigue contando como del día anterior. Configura aquí tus límites diarios predeterminados; los ajustes por mazo y el programador se configuran en cada mazo.",
+  "settings.page.introStudyDefault": "Cuándo empieza tu día de estudio, con qué antelación vuelven las tarjetas en aprendizaje y tus límites diarios predeterminados. Los ajustes por mazo y el programador se configuran en cada mazo.",
   "settings.page.introAiOff": "La evaluación con IA está <b>desactivada</b>. Las respuestas abiertas muestran la referencia y te calificas tú mismo.",
   "settings.page.introAiPreset": "Las respuestas escritas y los dibujos son evaluados por <b>{provider}</b>. Puedes cambiar en cualquier momento; tus tarjetas no cambian.",
   "settings.page.introAiCustom": "Las respuestas escritas y los dibujos se evalúan con tu propia configuración. Sus modelos y endpoints están abajo.",
@@ -7088,5 +7088,12 @@
   "agent.folder.recent": "Recientes",
   "agent.folder.notebook": "Abiertas en el cuaderno",
   "agent.folder.switchedToast": "La próxima respuesta se ejecutará en {name}",
-  "agent.session.folder": "Carpeta de trabajo"
+  "agent.session.folder": "Carpeta de trabajo",
+  "settings.validation.nonNegativeInt": "Un número entero, 0 o más",
+  "settings.page.dailyLimitsGroup": "Límites diarios predeterminados",
+  "settings.page.dailyLimitsNote": "Se aplica a cada mazo que no defina su propio límite ni use un preajuste que lo establezca.",
+  "settings.page.newPerDayTitle": "Tarjetas nuevas por día",
+  "settings.page.newPerDayDescription": "Cuántas tarjetas nuevas presenta cada mazo por día de estudio de forma predeterminada.",
+  "settings.page.reviewsPerDayTitle": "Máximo de repasos por día",
+  "settings.page.reviewsPerDayDescription": "Cuántos repasos pendientes programa cada mazo por día de estudio de forma predeterminada."
 }

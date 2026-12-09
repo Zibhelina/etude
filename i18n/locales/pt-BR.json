@@ -4842,9 +4842,9 @@
   "settings.section.about": "Sobre",
   "settings.page.introAccountSignedIn": "O Sync mantém a mesma coleção criptografada em todos os aparelhos nos quais você entra.",
   "settings.page.introAccountSignedOut": "Você não entrou na conta, e tudo bem. Tudo funciona sem uma conta. Você só precisa de uma para <b>Sync</b>, <b>Etude AI</b> e <b>decks pagos</b>.",
-  "settings.page.introStudy": "Seu dia começa às <b>{hour}</b>. Os cards novos por dia e o agendamento são configurados em cada deck.",
-  "settings.page.introStudyEarly": "Seu dia começa às <b>{hour}</b>, então uma sessão logo após a meia-noite ainda conta para o dia anterior. Os cards novos por dia e o agendamento são configurados em cada deck.",
-  "settings.page.introStudyDefault": "Quando seu dia de estudo começa e com quanta antecedência os cards em aprendizado voltam. Os cards novos por dia e o agendamento são configurados em cada deck.",
+  "settings.page.introStudy": "Seu dia começa às <b>{hour}</b>. Defina seus limites diários padrão aqui; ajustes individuais e o agendamento são configurados em cada deck.",
+  "settings.page.introStudyEarly": "Seu dia começa às <b>{hour}</b>, então uma sessão logo após a meia-noite ainda conta para o dia anterior. Defina seus limites diários padrão aqui; ajustes individuais e o agendamento são configurados em cada deck.",
+  "settings.page.introStudyDefault": "Quando seu dia de estudo começa, com quanta antecedência os cards em aprendizado voltam e seus limites diários padrão. Ajustes individuais e o agendamento são configurados em cada deck.",
   "settings.page.introAiOff": "A avaliação por IA está <b>desativada</b>. Respostas abertas mostram a referência e você se avalia.",
   "settings.page.introAiPreset": "Respostas digitadas e desenhos são avaliados por <b>{provider}</b>. Você pode mudar quando quiser; seus cards não mudam.",
   "settings.page.introAiCustom": "Respostas digitadas e desenhos são avaliados pela sua própria configuração. Seus modelos e endpoints estão no fim da página.",
@@ -7388,5 +7388,12 @@
   "agent.folder.recent": "Recentes",
   "agent.folder.notebook": "Abertas no Caderno",
   "agent.folder.switchedToast": "A próxima resposta será executada em {name}",
-  "agent.session.folder": "Pasta de trabalho"
+  "agent.session.folder": "Pasta de trabalho",
+  "settings.validation.nonNegativeInt": "Um número inteiro, 0 ou mais",
+  "settings.page.dailyLimitsGroup": "Limites diários padrão",
+  "settings.page.dailyLimitsNote": "Vale para todo deck que não define o próprio limite nem usa uma predefinição que defina um.",
+  "settings.page.newPerDayTitle": "Cards novos por dia",
+  "settings.page.newPerDayDescription": "Quantos cards novos cada deck apresenta em um dia de estudo por padrão.",
+  "settings.page.reviewsPerDayTitle": "Máximo de revisões por dia",
+  "settings.page.reviewsPerDayDescription": "Quantas revisões prontas cada deck agenda em um dia de estudo por padrão."
 }

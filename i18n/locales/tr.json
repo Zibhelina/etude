@@ -6307,9 +6307,9 @@
   "settings.section.about": "Hakkında",
   "settings.page.introAccountSignedIn": "Senkronizasyon, giriş yaptığınız her cihazda aynı koleksiyonu şifreli olarak güncel tutar.",
   "settings.page.introAccountSignedOut": "Giriş yapmadınız ve sorun değil. Hesap olmadan da her şey çalışır. Yalnızca <b>Senkronizasyon</b>, <b>Etude AI</b> ve <b>ücretli desteler</b> için bir hesaba ihtiyacınız vardır.",
-  "settings.page.introStudy": "Gününüz saat <b>{hour}</b> itibarıyla başlar. Günlük yeni kart sayısı ve zamanlayıcı her destede ayrı tutulur.",
-  "settings.page.introStudyEarly": "Gününüz saat <b>{hour}</b> itibarıyla başlar; böylece gece yarısından hemen sonraki bir oturum hâlâ bir önceki güne sayılır. Günlük yeni kart sayısı ve zamanlayıcı her destede ayrı tutulur.",
-  "settings.page.introStudyDefault": "Çalışma gününüzün ne zaman başlayacağı ve öğrenme kartlarının ne kadar erken geri geleceği. Günlük yeni kart sayısı ve zamanlayıcı her destede ayrı tutulur.",
+  "settings.page.introStudy": "Gününüz saat <b>{hour}</b> itibarıyla başlar. Varsayılan günlük sınırlarınızı buradan ayarlayın; deste bazlı değişiklikler ve zamanlayıcı her destede ayrı tutulur.",
+  "settings.page.introStudyEarly": "Gününüz saat <b>{hour}</b> itibarıyla başlar; böylece gece yarısından hemen sonraki bir oturum hâlâ bir önceki güne sayılır. Varsayılan günlük sınırlarınızı buradan ayarlayın; deste bazlı değişiklikler ve zamanlayıcı her destede ayrı tutulur.",
+  "settings.page.introStudyDefault": "Çalışma gününüzün ne zaman başlayacağı, öğrenme kartlarının ne kadar erken geri geleceği ve varsayılan günlük sınırlarınız. Deste bazlı değişiklikler ve zamanlayıcı her destede ayrı tutulur.",
   "settings.page.introAiOff": "Yapay zeka değerlendirmesi <b>kapalı</b>. Açık uçlu cevaplarda referans gösterilir ve kendiniz puanlarsınız.",
   "settings.page.introAiPreset": "Yazılan cevaplar ve çizimler <b>{provider}</b> tarafından değerlendirilir. İstediğiniz zaman değiştirebilirsiniz; kartlarınız değişmez.",
   "settings.page.introAiCustom": "Yazılan cevaplar ve çizimler kendi kurulumunuz tarafından değerlendirilir. Modelleri ve uç noktaları en alttadır.",
@@ -6740,5 +6740,12 @@
   "agent.folder.recent": "Son kullanılanlar",
   "agent.folder.notebook": "Defterde açık",
   "agent.folder.switchedToast": "Sonraki yanıt {name} içinde çalışacak",
-  "agent.session.folder": "Çalışma klasörü"
+  "agent.session.folder": "Çalışma klasörü",
+  "settings.validation.nonNegativeInt": "0 veya daha büyük bir tam sayı",
+  "settings.page.dailyLimitsGroup": "Varsayılan günlük sınırlar",
+  "settings.page.dailyLimitsNote": "Kendi sınırını belirlemeyen ve sınır içeren bir ön ayar kullanmayan her deste için geçerlidir.",
+  "settings.page.newPerDayTitle": "Günlük yeni kart",
+  "settings.page.newPerDayDescription": "Her destenin varsayılan olarak bir çalışma gününde kaç yeni kart tanıtacağı.",
+  "settings.page.reviewsPerDayTitle": "Günlük en fazla tekrar",
+  "settings.page.reviewsPerDayDescription": "Her destenin varsayılan olarak bir çalışma gününde zamanı gelen kaç tekrarı planlayacağı."
 }

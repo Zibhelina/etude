@@ -11,6 +11,8 @@ import type { CommandSpec } from "../cli/registry.ts";
 export const AGENT_SETTINGS = [
   "dayStartHour",
   "learnAheadMinutes",
+  "newPerDay",
+  "reviewsPerDay",
   "theme",
   "ai.autoFeedback",
   "ai.language",

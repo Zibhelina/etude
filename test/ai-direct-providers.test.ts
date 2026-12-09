@@ -313,16 +313,16 @@ test("settings-model presets, matchPreset, keyVars, and validation cover Anthrop
   assert.equal(anth.feedback?.kind, "anthropic");
   assert.equal(matchPreset(anth, base), "anthropic");
   assert.deepEqual(keyVars(anth).map((k) => k.name), ["ANTHROPIC_API_KEY"]);
-  assert.deepEqual(validate({ ai: anth, dayStartHour: 4, learnAheadMinutes: 20 }), {});
+  assert.deepEqual(validate({ ai: anth, dayStartHour: 4, learnAheadMinutes: 20, newPerDay: 20, reviewsPerDay: 200 }), {});
 
   const gem = presetAi("gemini", base, base);
   assert.equal(matchPreset(gem, base), "gemini");
   assert.deepEqual(keyVars(gem).map((k) => k.name), ["GEMINI_API_KEY"]);
-  assert.deepEqual(validate({ ai: gem, dayStartHour: 4, learnAheadMinutes: 20 }), {});
+  assert.deepEqual(validate({ ai: gem, dayStartHour: 4, learnAheadMinutes: 20, newPerDay: 20, reviewsPerDay: 200 }), {});
 
   const loc = presetAi("local", base, base);
   assert.equal(matchPreset(loc, base), "local");
   assert.deepEqual(keyVars(loc), []);
-  const norm = normalize({ ai: { ...anth, localUrl: "   " }, dayStartHour: 4, learnAheadMinutes: 20 });
+  const norm = normalize({ ai: { ...anth, localUrl: "   " }, dayStartHour: 4, learnAheadMinutes: 20, newPerDay: 20, reviewsPerDay: 200 });
   assert.equal(norm.ai.localUrl, undefined);
 });

@@ -102,6 +102,8 @@ export interface SettingsDraft {
   ai: AiSettings;
   dayStartHour: number;
   learnAheadMinutes: number;
+  newPerDay: number;
+  reviewsPerDay: number;
 }
 
 /** First-run setup. `level` only changes what setup itself offers. */
@@ -131,6 +133,8 @@ export const draftOf = (s: SettingsResponse | SettingsDraft): SettingsDraft => (
   ai: structuredClone(s.ai),
   dayStartHour: s.dayStartHour,
   learnAheadMinutes: s.learnAheadMinutes,
+  newPerDay: s.newPerDay ?? 20,
+  reviewsPerDay: s.reviewsPerDay ?? 200,
 });
 
 /** The decision provider "llm" grades with the chat model, same as having none. */
@@ -291,6 +295,8 @@ export function validate(d: SettingsDraft): Errors {
   if (!d.ai.language.trim()) e.language = "Say which language feedback should use";
   if (!(Number.isInteger(d.dayStartHour) && d.dayStartHour >= 0 && d.dayStartHour <= 23)) e.dayStartHour = "A whole hour from 0 to 23";
   if (!(Number.isInteger(d.learnAheadMinutes) && d.learnAheadMinutes >= 0 && d.learnAheadMinutes <= 1440)) e.learnAheadMinutes = "Whole minutes from 0 to 1440";
+  if (!(Number.isInteger(d.newPerDay) && d.newPerDay >= 0)) e.newPerDay = "A whole number, 0 or more";
+  if (!(Number.isInteger(d.reviewsPerDay) && d.reviewsPerDay >= 0)) e.reviewsPerDay = "A whole number, 0 or more";
   return e;
 }
 

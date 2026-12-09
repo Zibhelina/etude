@@ -6307,9 +6307,9 @@
   "settings.section.about": "Über Etude",
   "settings.page.introAccountSignedIn": "Die Synchronisierung hält auf jedem Gerät, auf dem du angemeldet bist, dieselbe Sammlung verschlüsselt aktuell.",
   "settings.page.introAccountSignedOut": "Du bist nicht angemeldet, und das ist völlig in Ordnung. Alles funktioniert auch ohne Konto. Du brauchst nur eines für <b>Synchronisierung</b>, <b>Etude AI</b> und <b>kostenpflichtige Stapel</b>.",
-  "settings.page.introStudy": "Dein Tag beginnt um <b>{hour}</b>. Neue Karten pro Tag und der Zeitplan sind direkt am jeweiligen Stapel gespeichert.",
-  "settings.page.introStudyEarly": "Dein Tag beginnt um <b>{hour}</b>, sodass eine Sitzung kurz nach Mitternacht noch zum Vortag zählt. Neue Karten pro Tag und der Zeitplan sind direkt am jeweiligen Stapel gespeichert.",
-  "settings.page.introStudyDefault": "Wann dein Lerntag beginnt und wie früh Lernkarten wiederkommen. Neue Karten pro Tag und der Zeitplan sind direkt am jeweiligen Stapel gespeichert.",
+  "settings.page.introStudy": "Dein Tag beginnt um <b>{hour}</b>. Lege hier deine Standard-Tageslimits fest; stapelspezifische Abweichungen und der Zeitplan sind direkt am jeweiligen Stapel gespeichert.",
+  "settings.page.introStudyEarly": "Dein Tag beginnt um <b>{hour}</b>, sodass eine Sitzung kurz nach Mitternacht noch zum Vortag zählt. Lege hier deine Standard-Tageslimits fest; stapelspezifische Abweichungen und der Zeitplan sind direkt am jeweiligen Stapel gespeichert.",
+  "settings.page.introStudyDefault": "Wann dein Lerntag beginnt, wie früh Lernkarten wiederkommen und deine Standard-Tageslimits. Stapelspezifische Abweichungen und der Zeitplan sind direkt am jeweiligen Stapel gespeichert.",
   "settings.page.introAiOff": "Die KI-Bewertung ist <b>aus</b>. Bei offenen Antworten siehst du die Musterlösung und bewertest dich selbst.",
   "settings.page.introAiPreset": "Eingetippte Antworten und Zeichnungen werden von <b>{provider}</b> bewertet. Du kannst jederzeit wechseln; deine Karten ändern sich dadurch nicht.",
   "settings.page.introAiCustom": "Eingetippte Antworten und Zeichnungen werden über deine eigene Konfiguration bewertet. Ihre Modelle und Endpunkte stehen ganz unten.",
@@ -6740,5 +6740,12 @@
   "agent.folder.recent": "Zuletzt verwendet",
   "agent.folder.notebook": "Im Notizbuch geöffnet",
   "agent.folder.switchedToast": "Die nächste Antwort läuft in {name}",
-  "agent.session.folder": "Arbeitsordner"
+  "agent.session.folder": "Arbeitsordner",
+  "settings.validation.nonNegativeInt": "Eine ganze Zahl, 0 oder mehr",
+  "settings.page.dailyLimitsGroup": "Standard-Tageslimits",
+  "settings.page.dailyLimitsNote": "Gilt für jeden Stapel, der kein eigenes Limit festlegt und keine Voreinstellung mit einem Limit verwendet.",
+  "settings.page.newPerDayTitle": "Neue Karten pro Tag",
+  "settings.page.newPerDayDescription": "Wie viele neue Karten jeder Stapel standardmäßig an einem Lerntag einführt.",
+  "settings.page.reviewsPerDayTitle": "Maximale Wiederholungen pro Tag",
+  "settings.page.reviewsPerDayDescription": "Wie viele fällige Wiederholungen jeder Stapel standardmäßig an einem Lerntag einplant."
 }

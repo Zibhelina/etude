@@ -5966,9 +5966,9 @@
   "settings.section.about": "Tentang",
   "settings.page.introAccountSignedIn": "Sinkronisasi menjaga koleksi tetap sama di setiap perangkat yang Anda masuki, secara terenkripsi.",
   "settings.page.introAccountSignedOut": "Anda belum masuk, dan tidak masalah. Semuanya berfungsi tanpa akun. Anda hanya memerlukannya untuk <b>Sinkronisasi</b>, <b>Etude AI</b>, dan <b>dek berbayar</b>.",
-  "settings.page.introStudy": "Hari Anda dimulai pukul <b>{hour}</b>. Jumlah kartu baru per hari dan penjadwal diatur di masing-masing dek.",
-  "settings.page.introStudyEarly": "Hari Anda dimulai pukul <b>{hour}</b>, jadi sesi tepat setelah tengah malam tetap dihitung sebagai hari sebelumnya. Jumlah kartu baru per hari dan penjadwal diatur di masing-masing dek.",
-  "settings.page.introStudyDefault": "Kapan hari belajar Anda dimulai, dan seberapa awal kartu yang sedang dipelajari kembali muncul. Jumlah kartu baru per hari dan penjadwal diatur di masing-masing dek.",
+  "settings.page.introStudy": "Hari Anda dimulai pukul <b>{hour}</b>. Atur batas harian bawaan Anda di sini; penyesuaian per dek dan penjadwal diatur di masing-masing dek.",
+  "settings.page.introStudyEarly": "Hari Anda dimulai pukul <b>{hour}</b>, jadi sesi tepat setelah tengah malam tetap dihitung sebagai hari sebelumnya. Atur batas harian bawaan Anda di sini; penyesuaian per dek dan penjadwal diatur di masing-masing dek.",
+  "settings.page.introStudyDefault": "Kapan hari belajar Anda dimulai, seberapa awal kartu yang sedang dipelajari kembali muncul, dan batas harian bawaan Anda. Penyesuaian per dek dan penjadwal diatur di masing-masing dek.",
   "settings.page.introAiOff": "Penilaian AI <b>nonaktif</b>. Jawaban terbuka menampilkan referensi dan Anda menilai diri sendiri.",
   "settings.page.introAiPreset": "Jawaban ketikan dan gambar dinilai oleh <b>{provider}</b>. Anda dapat menggantinya kapan saja; kartu Anda tidak berubah.",
   "settings.page.introAiCustom": "Jawaban ketikan dan gambar dinilai oleh pengaturan Anda sendiri. Model dan endpoint-nya ada di bagian bawah.",
@@ -6392,5 +6392,12 @@
   "agent.folder.recent": "Terbaru",
   "agent.folder.notebook": "Terbuka di Buku Catatan",
   "agent.folder.switchedToast": "Balasan berikutnya akan berjalan di {name}",
-  "agent.session.folder": "Folder kerja"
+  "agent.session.folder": "Folder kerja",
+  "settings.validation.nonNegativeInt": "Bilangan bulat, 0 atau lebih",
+  "settings.page.dailyLimitsGroup": "Batas harian bawaan",
+  "settings.page.dailyLimitsNote": "Berlaku untuk setiap dek yang tidak menetapkan batasnya sendiri atau menggunakan prasetel yang menentukannya.",
+  "settings.page.newPerDayTitle": "Kartu baru per hari",
+  "settings.page.newPerDayDescription": "Berapa banyak kartu baru yang diperkenalkan setiap dek dalam satu hari belajar secara bawaan.",
+  "settings.page.reviewsPerDayTitle": "Maksimum peninjauan per hari",
+  "settings.page.reviewsPerDayDescription": "Berapa banyak peninjauan jatuh tempo yang dijadwalkan setiap dek dalam satu hari belajar secara bawaan."
 }

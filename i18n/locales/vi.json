@@ -5966,9 +5966,9 @@
   "settings.section.about": "Giới thiệu",
   "settings.page.introAccountSignedIn": "Đồng bộ giữ nguyên bộ sưu tập trên mọi thiết bị bạn đăng nhập, ở dạng mã hóa.",
   "settings.page.introAccountSignedOut": "Bạn chưa đăng nhập, và điều đó hoàn toàn ổn. Mọi thứ đều hoạt động không cần tài khoản. Bạn chỉ cần tài khoản cho <b>Đồng bộ</b>, <b>Etude AI</b> và <b>bộ thẻ trả phí</b>.",
-  "settings.page.introStudy": "Ngày của bạn bắt đầu lúc <b>{hour}</b>. Số thẻ mới mỗi ngày và bộ lập lịch được thiết lập riêng cho từng bộ thẻ.",
-  "settings.page.introStudyEarly": "Ngày của bạn bắt đầu lúc <b>{hour}</b>, nên buổi học ngay sau nửa đêm vẫn tính vào ngày hôm trước. Số thẻ mới mỗi ngày và bộ lập lịch được thiết lập riêng cho từng bộ thẻ.",
-  "settings.page.introStudyDefault": "Thời điểm ngày học của bạn bắt đầu và cách các thẻ đang học quay lại sớm. Số thẻ mới mỗi ngày và bộ lập lịch được thiết lập riêng cho từng bộ thẻ.",
+  "settings.page.introStudy": "Ngày của bạn bắt đầu lúc <b>{hour}</b>. Đặt giới hạn hằng ngày mặc định tại đây; các tùy chỉnh riêng và bộ lập lịch được thiết lập cho từng bộ thẻ.",
+  "settings.page.introStudyEarly": "Ngày của bạn bắt đầu lúc <b>{hour}</b>, nên buổi học ngay sau nửa đêm vẫn tính vào ngày hôm trước. Đặt giới hạn hằng ngày mặc định tại đây; các tùy chỉnh riêng và bộ lập lịch được thiết lập cho từng bộ thẻ.",
+  "settings.page.introStudyDefault": "Thời điểm ngày học bắt đầu, mức độ quay lại sớm của thẻ đang học và giới hạn hằng ngày mặc định. Các tùy chỉnh riêng và bộ lập lịch được thiết lập cho từng bộ thẻ.",
   "settings.page.introAiOff": "Chấm điểm AI đang <b>tắt</b>. Câu trả lời mở sẽ hiện đáp án tham khảo để bạn tự đánh giá.",
   "settings.page.introAiPreset": "Câu trả lời bạn gõ và hình vẽ được chấm bởi <b>{provider}</b>. Bạn có thể đổi bất cứ lúc nào; các thẻ của bạn không thay đổi.",
   "settings.page.introAiCustom": "Câu trả lời bạn gõ và hình vẽ được chấm theo thiết lập riêng của bạn. Các mô hình và điểm cuối nằm ở phía dưới.",
@@ -6392,5 +6392,12 @@
   "agent.folder.recent": "Gần đây",
   "agent.folder.notebook": "Đang mở trong Sổ tay",
   "agent.folder.switchedToast": "Phản hồi tiếp theo sẽ chạy trong {name}",
-  "agent.session.folder": "Thư mục làm việc"
+  "agent.session.folder": "Thư mục làm việc",
+  "settings.validation.nonNegativeInt": "Một số nguyên, từ 0 trở lên",
+  "settings.page.dailyLimitsGroup": "Giới hạn hằng ngày mặc định",
+  "settings.page.dailyLimitsNote": "Áp dụng cho mọi bộ thẻ không đặt giới hạn riêng hoặc không dùng cài đặt sẵn có giới hạn.",
+  "settings.page.newPerDayTitle": "Thẻ mới mỗi ngày",
+  "settings.page.newPerDayDescription": "Số thẻ mới mà mỗi bộ thẻ mặc định giới thiệu trong một ngày học.",
+  "settings.page.reviewsPerDayTitle": "Lượt ôn tập tối đa mỗi ngày",
+  "settings.page.reviewsPerDayDescription": "Số lượt ôn tập đến hạn mà mỗi bộ thẻ mặc định lên lịch trong một ngày học."
 }

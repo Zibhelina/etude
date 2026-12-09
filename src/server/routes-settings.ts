@@ -1,7 +1,6 @@
 // Settings, themes, media, cleanup, packs/Anki import-export, view remote, ChatGPT plan, telemetry, plugins, and courses API routes.
 import type { Context, Hono } from "hono";
 import { DEFAULT_SETTINGS, EtudeError, type Etude } from "../core/engine.ts";
-import { DEFAULT_PRESET } from "../core/model.ts";
 import { MAX_MEDIA_BYTES, mediaType } from "../core/media.ts";
 import { chatProviderKeyEnv } from "../core/ai.ts";
 import { ALL_PROVIDER_KEY_ENVS, isLocalUrl, LOCAL_SERVER_PRESETS, modelsUrlForChatUrl, normalizeChatCompletionsUrl } from "../core/ai-providers.ts";
@@ -131,7 +130,7 @@ export function settingsRoutes(app: Hono, etude: Etude) {
       defaults: DEFAULT_SETTINGS,
     });
   });
-  app.get("/api/defaults", (c) => c.json(DEFAULT_PRESET));
+  app.get("/api/defaults", (c) => c.json(etude.defaultPreset()));
   app.post("/api/ai/test", async (c) => c.json(await etude.testAi()));
   // Probe local OpenAI-compatible servers (Ollama, LM Studio, llama.cpp / vLLM, or an explicit localhost ?url=…) for live models.
   app.get("/api/ai/local/detect", async (c) => {

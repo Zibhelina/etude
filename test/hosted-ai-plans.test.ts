@@ -336,7 +336,7 @@ describe("hosted Etude AI & tiered Sync plans", () => {
     assert.equal(picked.feedback?.kind, "etude-cloud");
     assert.equal(picked.autoFeedback, "wrong-or-partial");
     assert.equal(matchPreset(picked, base), "etude");
-    const draft = { ai: picked, dayStartHour: 4, learnAheadMinutes: 20 };
+    const draft = { ai: picked, dayStartHour: 4, learnAheadMinutes: 20, newPerDay: 20, reviewsPerDay: 200 };
     assert.deepEqual(validate(draft), {});
     const norm = normalize(draft);
     assert.equal(norm.ai.decision?.kind, "etude-cloud");

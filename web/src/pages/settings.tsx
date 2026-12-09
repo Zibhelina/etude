@@ -31,7 +31,7 @@ import { CONTACT_EMAIL, contactMail } from "@/lib/contact";
 import { openFeedback } from "@/components/feedback-dialog";
 import { currentTheme, THEME_EVENT } from "@/lib/theme";
 import { themeLabel } from "@/lib/theme-label";
-import { Block, Group, NumberField, REVEAL_EVENT, SettingsPageContext, rich } from "@/components/settings-ui";
+import { Block, Group, NumberField, REVEAL_EVENT, SettingsPageContext, rich, translateSettingsError } from "@/components/settings-ui";
 import { draftOf, matchPreset, normalize, validate, type SettingsDraft, type SettingsResponse } from "@/components/settings-model";
 
 // Desktop shows every section on one scrolling page with a table of contents; iPad (or a narrow window) shows
@@ -69,6 +69,8 @@ const INDEX: { g: GroupId; label: string; words: string; fold?: string }[] = [
   { g: "account", label: "Selling decks", words: "sell market creator payouts" },
   { g: "study", label: "Next day starts at", words: "midnight hour late night day start reviews count" },
   { g: "study", label: "Learn-ahead limit", words: "learn ahead early learning cards minutes" },
+  { g: "study", label: "New cards per day", words: "new cards daily limit default 20 per day quota" },
+  { g: "study", label: "Maximum reviews per day", words: "maximum reviews daily limit default 200 per day cap" },
   { g: "ai", label: "Who grades your answers", words: "provider openrouter openai chatgpt local ollama preset quick setup" },
   { g: "ai", label: "API keys", words: "key token openrouter openai" },
   { g: "ai", label: "ChatGPT plan", words: "chatgpt plus pro sign in" },
@@ -119,6 +121,8 @@ const SEARCH_LABEL_KEYS: Record<string, string> = {
   "Selling decks": "settings.search.089770f288",
   "Next day starts at": "settings.search.a836434c2a",
   "Learn-ahead limit": "settings.search.aaed19ecbc",
+  "New cards per day": "settings.page.newPerDayTitle",
+  "Maximum reviews per day": "settings.page.reviewsPerDayTitle",
   "Who grades your answers": "settings.search.eef31012a2",
   "API keys": "settings.search.98aae89721",
   "ChatGPT plan": "settings.search.17db35179c",
@@ -537,20 +541,58 @@ export function SettingsPage() {
         );
       case "study":
         return (
-          <Group>
-            <Block
-              title={tr("settings.page.next_day_starts_at_a83643")}
-              description={tr("settings.page.dayStartDescription")}
-              stackAside
-              aside={<NumberField label={tr("settings.page.next_day_starts_at_a83643")} hideLabel className="sm:w-32" suffix="h" value={draft.dayStartHour} error={shown.dayStartHour} onChange={(v) => setDraft({ ...draft, dayStartHour: v })} />}
-            />
-            <Block
-              title={tr("settings.page.learn_ahead_limit_aaed19")}
-              description={tr("settings.page.learnAheadDescription")}
-              stackAside
-              aside={<NumberField label={tr("settings.page.learn_ahead_limit_aaed19")} hideLabel className="sm:w-32" suffix="min" value={draft.learnAheadMinutes} error={shown.learnAheadMinutes} onChange={(v) => setDraft({ ...draft, learnAheadMinutes: v })} />}
-            />
-          </Group>
+          <>
+            <Group>
+              <Block
+                title={tr("settings.page.next_day_starts_at_a83643")}
+                description={tr("settings.page.dayStartDescription")}
+                stackAside
+                aside={<NumberField label={tr("settings.page.next_day_starts_at_a83643")} hideLabel className="sm:w-36" suffix="h" value={draft.dayStartHour} error={translateSettingsError(shown.dayStartHour, tr)} onChange={(v) => setDraft({ ...draft, dayStartHour: v })} />}
+              />
+              <Block
+                title={tr("settings.page.learn_ahead_limit_aaed19")}
+                description={tr("settings.page.learnAheadDescription")}
+                stackAside
+                aside={<NumberField label={tr("settings.page.learn_ahead_limit_aaed19")} hideLabel className="sm:w-36" suffix="min" value={draft.learnAheadMinutes} error={translateSettingsError(shown.learnAheadMinutes, tr)} onChange={(v) => setDraft({ ...draft, learnAheadMinutes: v })} />}
+              />
+            </Group>
+            <Group title={tr("settings.page.dailyLimitsGroup")} note={tr("settings.page.dailyLimitsNote")}>
+              <Block
+                title={tr("settings.page.newPerDayTitle")}
+                description={tr("settings.page.newPerDayDescription")}
+                stackAside
+                aside={
+                  <NumberField
+                    label={tr("settings.page.newPerDayTitle")}
+                    hideLabel
+                    min={0}
+                    className="sm:w-36"
+                    suffix={tr("decks.options.suffixCards", { count: Number.isFinite(draft.newPerDay) ? draft.newPerDay : 0 })}
+                    value={draft.newPerDay}
+                    error={translateSettingsError(shown.newPerDay, tr)}
+                    onChange={(v) => setDraft({ ...draft, newPerDay: v })}
+                  />
+                }
+              />
+              <Block
+                title={tr("settings.page.reviewsPerDayTitle")}
+                description={tr("settings.page.reviewsPerDayDescription")}
+                stackAside
+                aside={
+                  <NumberField
+                    label={tr("settings.page.reviewsPerDayTitle")}
+                    hideLabel
+                    min={0}
+                    className="sm:w-36"
+                    suffix={tr("decks.options.suffixCards", { count: Number.isFinite(draft.reviewsPerDay) ? draft.reviewsPerDay : 0 })}
+                    value={draft.reviewsPerDay}
+                    error={translateSettingsError(shown.reviewsPerDay, tr)}
+                    onChange={(v) => setDraft({ ...draft, reviewsPerDay: v })}
+                  />
+                }
+              />
+            </Group>
+          </>
         );
       case "ai":
         return (

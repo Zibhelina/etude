@@ -37,6 +37,8 @@ import { navigate, ReplaceRouteContext } from "@/lib/router";
 import { ScreenView } from "@/components/screen-view";
 import { AgentAvatar } from "@/components/agent-avatar";
 import { profileFrom, useAgentProfiles } from "@/lib/agent-profiles";
+import { PaneIdCtx } from "@/lib/pane-zoom";
+import { startElementScrollRestore, tabScroll } from "@/lib/tab-scroll";
 import { buildCrumbs, display, fallbackIcon, isFile, isFolder, isMarkdownFile, isWeb, saveSource, saveWrap, sourceOf, wrapOf, type Tree } from "./helpers";
 
 /** The open-page tabs, when two or more are open. They sit in the page's top bar, where the path would be. */
@@ -593,12 +595,27 @@ function mark(text: string, word: string) {
   return <>{text.slice(0, at)}<mark>{text.slice(at, at + word.length)}</mark>{text.slice(at + word.length)}</>;
 }
 
+const backlinksCache = new Map<string, (NoteSummary & { snippet: string })[]>();
+function rememberBacklinks(id: string, rows: (NoteSummary & { snippet: string })[]) {
+  backlinksCache.delete(id);
+  backlinksCache.set(id, rows);
+  while (backlinksCache.size > 64) {
+    const oldest = backlinksCache.keys().next().value;
+    if (oldest === undefined) break;
+    backlinksCache.delete(oldest);
+  }
+}
+
 export function Backlinks({ id, title, onPick }: { id: string; title: string; onPick(id: string): void }) {
   const { t, fmtNumber } = useI18n();
-  const [rows, setRows] = useState<(NoteSummary & { snippet: string })[]>([]);
+  const [rows, setRows] = useState<(NoteSummary & { snippet: string })[]>(() => backlinksCache.get(id) ?? []);
   useEffect(() => {
     let live = true;
-    api.noteBacklinks(id).then((r) => live && setRows(r)).catch(() => {});
+    setRows(backlinksCache.get(id) ?? []);
+    api.noteBacklinks(id).then((r) => {
+      rememberBacklinks(id, r);
+      if (live) setRows(r);
+    }).catch(() => {});
     return () => void (live = false);
   }, [id]);
   if (!rows.length) return null;
@@ -657,7 +674,7 @@ export function CanvasView({ note, all, onScene, saveState, onPick }: {
           </DropdownMenu>
         </span>
       </div>
-      <CanvasBoard key={`${note.id}:${ro}`} scene={note.scene!} onChange={onScene} name={noteTitle} onApi={(a) => (xapi.current = a)} className="note-canvas-full" readOnly={ro} presenceNote={canvasShared ? note.id : undefined} />
+      <CanvasBoard key={`${note.id}:${ro}`} scene={note.scene!} onChange={onScene} name={noteTitle} onApi={(a) => (xapi.current = a)} className="note-canvas-full" readOnly={ro} presenceNote={canvasShared ? note.id : undefined} stateKey={note.id} />
     </article>
   );
 }
@@ -838,7 +855,7 @@ export function PdfNoteView({ note, all, onPick }: { note: Note; all: NoteSummar
           </DropdownMenu>
         </span>
       </div>
-      {note.file || note.src ? <PdfDocument url={url ?? null} name={display(note)} className="note-canvas-full" controls={ctl} /> : <div className="px-6 py-5 text-[14px] text-[var(--danger)]">{t("notes.view.pdfMissing")}</div>}
+      {note.file || note.src ? <PdfDocument url={url ?? null} name={display(note)} className="note-canvas-full" controls={ctl} stateKey={note.id} /> : <div className="px-6 py-5 text-[14px] text-[var(--danger)]">{t("notes.view.pdfMissing")}</div>}
     </article>
   );
 }
@@ -888,12 +905,15 @@ export function FileView({ note, all, onTitle, onContent, saveState, onPick, onS
   titleRef.current = mdExt ? fileName.slice(0, -mdExt.length) : fileName;
   const extRef = useRef(mdExt);
   extRef.current = mdExt;
+  const pane = useContext(PaneIdCtx);
+  const paneRef = useRef(pane);
+  paneRef.current = pane;
   const crumbs = useMemo(() => buildCrumbs(all, note.parentId), [all, note.parentId]);
   const strip = useContext(NoteTabsCtx);
   const plus = useContext(NotePlusCtx);
   const ro = useReadOnly(note) || !!note.local?.locked;
   const path = diskPath(note, all);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!host.current) return;
     const common = {
       readOnly: ro,
@@ -925,12 +945,67 @@ export function FileView({ note, all, onTitle, onContent, saveState, onPick, onS
       const line = st.doc.lineAt(r.head);
       setPos({ line: line.number, col: r.head - line.from + 1, sel: Math.abs(r.to - r.from) });
     };
+    const scrollDom = h.view.scrollDOM;
+    const saved = tabScroll.getFile(paneRef.current, note.id);
+    if (saved && saved.anchor != null && saved.head != null) {
+      const len = h.view.state.doc.length;
+      const anchor = Math.max(0, Math.min(len, saved.anchor));
+      const head = Math.max(0, Math.min(len, saved.head));
+      if (anchor !== 0 || head !== 0) {
+        h.view.dispatch({ selection: { anchor, head } });
+        where();
+      }
+    }
+    let restoringFile = false;
+    let restoreHandle: ReturnType<typeof startElementScrollRestore> | null = null;
+    const recordScroll = () => {
+      if (restoringFile) return;
+      const r = h.view.state.selection.main;
+      const topBlock = h.view.lineBlockAtHeight(scrollDom.scrollTop);
+      tabScroll.saveFile(paneRef.current, note.id, {
+        top: scrollDom.scrollTop,
+        left: scrollDom.scrollLeft,
+        topPos: topBlock.from,
+        topOffset: Math.round(scrollDom.scrollTop - topBlock.top),
+        anchor: r.anchor,
+        head: r.head,
+      });
+    };
+    const onCursor = () => {
+      where();
+      recordScroll();
+    };
+    if (saved && (saved.top > 0 || saved.left > 0 || (saved.topPos ?? 0) > 0)) {
+      const computeTarget = () => {
+        if (saved.topPos != null) {
+          const pos = Math.max(0, Math.min(h.view.state.doc.length, saved.topPos));
+          const blk = h.view.lineBlockAt(pos);
+          return { top: Math.max(0, blk.top + (saved.topOffset ?? 0)), left: saved.left };
+        }
+        return { top: saved.top, left: saved.left };
+      };
+      restoringFile = true;
+      restoreHandle = startElementScrollRestore(scrollDom, computeTarget, () => {
+        restoringFile = false;
+      });
+      h.view.requestMeasure({
+        read() {},
+        write() {
+          if (restoringFile) restoreHandle?.sync();
+        },
+      });
+    }
+    scrollDom.addEventListener("scroll", recordScroll, { passive: true });
     const obs = h.view.dom.addEventListener.bind(h.view.dom);
-    obs("keyup", where);
-    obs("mouseup", where);
+    obs("keyup", onCursor);
+    obs("mouseup", onCursor);
     // A new, empty file starts with the cursor in it; one with something in it waits for a click.
     if (!text.current && !ro) setTimeout(() => h.focus(), 0);
     return () => {
+      restoreHandle?.cancel();
+      scrollDom.removeEventListener("scroll", recordScroll);
+      h.view.dom.removeEventListener("keyup", onCursor);
+      h.view.dom.removeEventListener("mouseup", onCursor);
       h.destroy();
       ed.current = null;
     };

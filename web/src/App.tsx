@@ -275,6 +275,9 @@ export function App() {
   const onNotes = path === "/notes";
   const notesId = useRef<string | null>(null);
   if (onNotes) notesId.current = params.get("id");
+  useLayoutEffect(() => {
+    if (!phone) navScroll.top = () => {};
+  }, [phone]);
   const studyingRef = useRef(studying);
   studyingRef.current = studying;
   useEffect(() => {
@@ -477,7 +480,7 @@ export function App() {
           {/* Room under the last row for the corner Minimi or ε, and on a phone for the tab island and its fade. */}
           <ScreenDataKey.Provider value={dataKey}>
           <main key={phone ? dataKey : 0} className={cn("min-w-0 flex-1", phone && (path === "/course" || path === "/agenda" || path === "/calendar") ? "pb-0 phone:overflow-x-clip" : "pb-32 phone:overflow-x-clip phone:pb-[calc(var(--tabbar-h)+2.5rem)]")}>
-            {!inTabs && <ScreenSwap path={path} page={page} />}
+            {phone && <ScreenSwap path={path} page={page} />}
             {!phone && (
               <div hidden={!onNotes && !inTabs} className="page-in et-screen-in">
                 <NotesPage id={onNotes ? notesId.current : null} route={inTabs ? route : null} active={onNotes || inTabs} deferTutorial={!onboardingChecked || onboarding} />

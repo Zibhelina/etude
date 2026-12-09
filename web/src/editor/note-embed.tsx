@@ -3,7 +3,7 @@
 // text). The HTML runs in a sandboxed frame with an opaque origin: it can't read the app, its data or its API.
 import { Node, mergeAttributes } from "@tiptap/core";
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { ChevronRight, Code2, Download, FileText, Film, Maximize2, Menu, Minimize2, Minus, Play, Plus, RotateCw } from "lucide-react";
@@ -15,7 +15,8 @@ import { pageScheme, THEME_EVENT, useScheme } from "@/lib/theme";
 import { AnyCodeEditor } from "@/components/live-editor";
 import { RESIZE_ATTRS, useResizable } from "./note-resize";
 import { cn } from "@/lib/utils";
-import { cssZoom, useOwnZoom, zoomKey, type Anchor } from "@/lib/pane-zoom";
+import { cssZoom, PaneIdCtx, useOwnZoom, zoomKey, type Anchor } from "@/lib/pane-zoom";
+import { startElementScrollRestore, tabScroll } from "@/lib/tab-scroll";
 import { connectMidi, subscribeMidi } from "@/lib/midi";
 import { t as tr, useI18n } from "@/lib/i18n";
 
@@ -632,6 +633,17 @@ function PdfPage({ doc, n, scale, pdfjs, ratio, base = 612 }: { doc: any; n: num
   return <div ref={box} className="note-pdf-page" style={{ width: w, height: h }} data-page={n} />;
 }
 
+const pdfMetaCache = new Map<string, { base: number; ratio: number }>();
+function rememberPdfMeta(key: string, base: number, ratio: number) {
+  pdfMetaCache.delete(key);
+  pdfMetaCache.set(key, { base, ratio });
+  while (pdfMetaCache.size > 64) {
+    const oldest = pdfMetaCache.keys().next().value;
+    if (oldest === undefined) break;
+    pdfMetaCache.delete(oldest);
+  }
+}
+
 function PdfView({ node, updateAttributes, deleteNode, selected, editor }: NodeViewProps) {
   const { t, fmtPercent } = useI18n();
   const editable = editor.isEditable;
@@ -673,7 +685,9 @@ function PdfView({ node, updateAttributes, deleteNode, selected, editor }: NodeV
         const p1 = await d.getPage(1);
         if (!live) return;
         const vp = p1.getViewport({ scale: 1 });
-        setPdf({ doc: d, pdfjs, base: vp.width, ratio: vp.height / vp.width });
+        const ratio = vp.height / vp.width;
+        if (src) rememberPdfMeta(src, vp.width, ratio);
+        setPdf({ doc: d, pdfjs, base: vp.width, ratio });
       })
       .catch((e) => live && setErr(String(e?.message ?? e)));
     return () => {
@@ -681,7 +695,9 @@ function PdfView({ node, updateAttributes, deleteNode, selected, editor }: NodeV
       destroyPdf(doc, task);
     };
   }, [url]);
-  const scale = pdf ? Math.max(0.3, ((width - 24) / pdf.base) * zoom) : 1;
+  const cachedMeta = src ? pdfMetaCache.get(src) : undefined;
+  const effMeta = pdf ?? cachedMeta;
+  const scale = effMeta ? Math.max(0.3, ((width - 24) / effMeta.base) * zoom) : 1;
   const pages = pdf ? Array.from({ length: pdf.doc.numPages }, (_, i) => i + 1) : [];
   return (
     <NodeViewWrapper ref={rs.box} className={cn("note-embed note-pdf-box", selected && "is-on", rs.resizing && "is-resizing")} style={{ width: rs.width ?? undefined }} data-drag-handle="">
@@ -724,7 +740,7 @@ function PdfView({ node, updateAttributes, deleteNode, selected, editor }: NodeV
           ref={scroller}
           className="note-pdf"
           contentEditable={false}
-          style={{ height: rs.height ?? (pdf ? Math.min(Math.round(scale * pdf.base * pdf.ratio) + 26, Math.round(window.innerHeight * 0.8)) : 240) }}
+          style={{ height: rs.height ?? (effMeta ? Math.min(Math.round(scale * effMeta.base * effMeta.ratio) + 26, Math.round(window.innerHeight * 0.8)) : 240) }}
           onScroll={(e) => {
             const el = e.currentTarget;
             const kids = el.querySelectorAll<HTMLElement>("[data-page]");
@@ -822,27 +838,56 @@ const PANEL_KEY = "etude.notes.pdfPanel";
  * go into `controls` (the note's top bar) with ☰, which opens a panel on the left: the PDF's chapters and
  * sections when it has them, or its pages as pictures. Ctrl/⌘ + and − zoom, Ctrl/⌘ 0 fits the width.
  */
-export function PdfDocument({ url, name, className, controls }: { url: string | null; name: string; className?: string; controls?: HTMLElement | null }) {
+export function PdfDocument({ url, name, className, controls, stateKey }: { url: string | null; name: string; className?: string; controls?: HTMLElement | null; stateKey?: string }) {
   const { t, fmtPercent } = useI18n();
+  const pane = useContext(PaneIdCtx);
+  const savedInit = stateKey ? tabScroll.getPdf(pane, stateKey) : undefined;
   const scroller = useRef<HTMLDivElement>(null);
   const [pdf, setPdf] = useState<{ doc: any; pdfjs: Pdfjs; base: number; ratio: number } | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [zoom, setZoom] = useState(1);
+  const [zoom, setZoom] = useState(() => savedInit?.zoom ?? 1);
   const [width, setWidth] = useState(900);
-  const [at, setAt] = useState(1);
+  const [at, setAt] = useState(() => savedInit?.at ?? 1);
   const [toc, setToc] = useState<Section[]>([]);
   const [panel, setPanel] = useState(() => localStorage.getItem(PANEL_KEY) === "1");
   const [view, setView] = useState<"toc" | "pages">("toc");
   const [shut, setShut] = useState<Set<string>>(new Set());
   const side = useRef<HTMLDivElement>(null);
+  const restoringPdf = useRef(false);
+  const restoredKeyRef = useRef<string | null>(null);
   useEffect(() => localStorage.setItem(PANEL_KEY, panel ? "1" : "0"), [panel]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = scroller.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
+    if (el.clientWidth > 0) setWidth(el.clientWidth);
+    const ro = new ResizeObserver(() => {
+      if (el.clientWidth > 0) setWidth(el.clientWidth);
+    });
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (!pdf || !el || !stateKey) return;
+    if (restoredKeyRef.current === stateKey) return;
+    restoredKeyRef.current = stateKey;
+    const saved = tabScroll.getPdf(pane, stateKey);
+    if (!saved || (saved.top <= 0 && saved.left <= 0)) return;
+    restoringPdf.current = true;
+    const restore = startElementScrollRestore(el, { top: saved.top, left: saved.left }, () => {
+      restoringPdf.current = false;
+    });
+    return () => {
+      restore.cancel();
+      restoringPdf.current = false;
+    };
+  }, [pdf, pane, stateKey]);
+  useEffect(() => {
+    if (!stateKey || !pdf) return;
+    const el = scroller.current;
+    if (!el || restoringPdf.current) return;
+    tabScroll.savePdf(pane, stateKey, { top: el.scrollTop, left: el.scrollLeft, zoom, at });
+  }, [pane, stateKey, pdf, zoom, at]);
   useEffect(() => {
     if (!url) return;
     let live = true;
@@ -1014,7 +1059,17 @@ export function PdfDocument({ url, name, className, controls }: { url: string | 
           const el = e.currentTarget;
           const kids = el.querySelectorAll<HTMLElement>("[data-page]");
           const mid = el.scrollTop + el.clientHeight / 3;
-          for (const k of kids) if (k.offsetTop + k.offsetHeight > mid) return setAt(Number(k.dataset.page));
+          let nextAt = at;
+          for (const k of kids) {
+            if (k.offsetTop + k.offsetHeight > mid) {
+              nextAt = Number(k.dataset.page);
+              setAt(nextAt);
+              break;
+            }
+          }
+          if (stateKey && !restoringPdf.current && pdf) {
+            tabScroll.savePdf(pane, stateKey, { top: el.scrollTop, left: el.scrollLeft, zoom, at: nextAt });
+          }
         }}
       >
         {err ? (

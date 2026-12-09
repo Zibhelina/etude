@@ -1,7 +1,7 @@
 // Notes (beta): a tree of pages on the left, the open page on the right. Every change saves on its own
 // (a short pause after you stop typing, and when you leave the page). On a phone the tree is the list
 // screen and a page opens on its own.
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { ChevronRight, Code2, FileCode2, FilePlus2, FolderInput, FolderPlus, GraduationCap, Loader2, MoreHorizontal, PenTool, Plus, RotateCw, SquareKanban } from "lucide-react";
@@ -32,7 +32,7 @@ import { NoteStart, StartTabIcon, isStartTab, newStartTab, startShortcut } from 
 import { reportView, setViewHandler } from "@/lib/view-remote";
 import { OPEN_NOTE_EVENT, type OpenNoteDetail } from "@/components/agent-rich";
 import { chatKey, chatTabId, dock, dockState, isChatTab, registerNotebook, requestChat, takeWaiting, type ChatMeta, type DockedChat } from "@/lib/agent-dock";
-import { isScreenTab, registerScreenOpener, screenTabs, screenOf, type ScreenOpen } from "@/lib/screen-tabs";
+import { isScreenTab, registerScreenOpener, screenTabs, screenOf, useScreenRoutes, type ScreenOpen } from "@/lib/screen-tabs";
 import { chatToPanel } from "@/components/agent-panel";
 import { useNoteTreeDrag, type Placement } from "@/components/note-tree-drag";
 import { useScreenLines } from "@/lib/screen";
@@ -40,6 +40,7 @@ import { inAskPanel, tabShortcut, type TabShortcut } from "@/lib/tab-keys";
 import { WEB_HOME, WebLayer, WebPage, canWebTabs, focusAddress, isWebTab, linksInTabs, useWebSettings, webBridge, webTabOfGuest, webTabs, webTitle } from "@/lib/web-tabs";
 import { activate, dropPage, closeTab as closeLayoutTab, count, editGroup, findPane, focus as focusLayout, focusedPane, GROUP_COLORS, groupOf, isGroupColor, groupTabs, isPinned, MAX_PANES, moveGroup, moveTab, newGroupId, nextZoom, openIn, openSplit, panes, paneZoom, pinTab, prune, rects, renameTab, setPaneZoom, setRatio, setTabIcon, tabToEnd, ungroup, ungroupTab, type GroupColor, type Layout, type LayoutNode, type PaneNode, type Rect, type Side, type TabDrop, type TabGroup } from "@/lib/note-layout";
 import { anchorAt, keepAnchor, ownZoom, PaneIdCtx, wheelFactor, zoomKey, type ZoomBy } from "@/lib/pane-zoom";
+import { capturePaneScroll, primaryScroller, startScrollRestore, tabScroll, tabScrollKey } from "@/lib/tab-scroll";
 import { canOpenWindows, openNewWindow, windowStore } from "@/lib/window-store";
 import {
   buildCrumbs,
@@ -200,6 +201,7 @@ type PaneCtx = {
   evictNote(id: string): void;
   bumps: Record<string, number>;
   flushers: Set<() => Promise<void>>;
+  captureScroll: Map<string, () => void>;
   patchRow(id: string, p: Partial<NoteSummary>): void;
   /** A new name, as typing one in the sidebar gives: a file on this computer is renamed on disk and its tabs follow. */
   renameNote(id: string, title: string): void;
@@ -225,19 +227,22 @@ type PaneCtx = {
 };
 
 /** One open page and its own top bar, editor and saving. With one pane it scrolls with the window, as before. */
-function NotePane({ pane, noteId, tabs, ctx, focused, activePane, zoom, strip, plus }: {
+function NotePane({ pane, noteId, tabs, ctx, focused, activePane, multi, zoom, strip, plus }: {
   pane: string;
   noteId: string | null;
   tabs: string[];
   ctx: PaneCtx;
   focused: boolean;
   activePane: boolean;
+  multi: boolean;
   zoom: number;
   strip: React.ReactNode;
   plus: React.ReactNode;
 }) {
   const { t: tr } = useI18n();
   const { list, tree, phone } = ctx;
+  const screenRoutes = useScreenRoutes();
+  const paneRef = useRef<HTMLElement>(null);
   const [note, setNote] = useState<Note | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loadingSlow, setLoadingSlow] = useState(false);
@@ -683,6 +688,88 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, zoom, strip, p
   // A rename in the sidebar shows here too (canvases and files show the name from the note).
   const row = noteId ? ctx.byId.get(noteId) : undefined;
   const shown = loaded ? (row && row.title !== loaded.title ? { ...loaded, title: row.title } : loaded) : null;
+  const screenRoute = isScreenTab(noteId) ? (screenRoutes[noteId] ?? "/") : null;
+  const scrollKey = noteId ? tabScrollKey(noteId, screenRoute) : null;
+  const scrollReady = !noteId ? false : isNoteTab ? Boolean(shown) : isStartTab(noteId) ? Boolean(list) : true;
+  const restoringScrollRef = useRef(false);
+  const committedScrollKeyRef = useRef<string | null>(null);
+  const latestScrollRef = useRef({ scrollKey, ready: scrollReady, multi });
+  latestScrollRef.current = { scrollKey, ready: scrollReady, multi };
+  const captureNow = useCallback(
+    (includeAnchor = true) => {
+      const el = paneRef.current;
+      const { scrollKey: key, ready: isReady, multi: isMulti } = latestScrollRef.current;
+      if (phone || !el || !key || !isReady || restoringScrollRef.current || committedScrollKeyRef.current !== key) return;
+      const snap = capturePaneScroll(el, isMulti, includeAnchor);
+      if (snap) tabScroll.save(pane, key, snap);
+    },
+    [pane, phone],
+  );
+  useEffect(() => {
+    if (phone) return;
+    const fn = () => captureNow(true);
+    ctx.captureScroll.set(pane, fn);
+    return () => {
+      if (ctx.captureScroll.get(pane) === fn) ctx.captureScroll.delete(pane);
+    };
+  }, [ctx.captureScroll, pane, phone, captureNow]);
+  useEffect(() => {
+    if (phone || !scrollKey || !scrollReady) return;
+    const el = paneRef.current;
+    if (!el) return;
+    const scroller = primaryScroller(el, multi);
+    let anchorTimer: number | null = null;
+    const record = (includeAnchor: boolean) => {
+      if (restoringScrollRef.current || committedScrollKeyRef.current !== scrollKey) return;
+      const snap = capturePaneScroll(el, multi, includeAnchor);
+      if (!snap) return;
+      if (!includeAnchor) {
+        const prev = tabScroll.get(pane, scrollKey);
+        if (prev?.anchor && Math.abs(prev.top - snap.top) <= 2) snap.anchor = prev.anchor;
+      }
+      tabScroll.save(pane, scrollKey, snap);
+    };
+    const onScroll = (e: Event) => {
+      const t = e.target;
+      if (t instanceof Element && t.closest(".is-hidden")) return;
+      record(false);
+      if (anchorTimer !== null) window.clearTimeout(anchorTimer);
+      anchorTimer = window.setTimeout(() => {
+        anchorTimer = null;
+        record(true);
+      }, 120);
+    };
+    scroller?.addEventListener("scroll", onScroll, { passive: true });
+    el.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    return () => {
+      if (anchorTimer !== null) window.clearTimeout(anchorTimer);
+      scroller?.removeEventListener("scroll", onScroll);
+      el.removeEventListener("scroll", onScroll, true);
+    };
+  }, [pane, phone, multi, scrollKey, scrollReady]);
+  useLayoutEffect(() => {
+    if (phone || !scrollKey) return;
+    const el = paneRef.current;
+    if (!el) return;
+    if (!scrollReady) {
+      restoringScrollRef.current = true;
+      return;
+    }
+    committedScrollKeyRef.current = scrollKey;
+    restoringScrollRef.current = true;
+    const snap = tabScroll.get(pane, scrollKey);
+    const cancel = startScrollRestore({
+      paneEl: el,
+      multi,
+      snap,
+      onDone: () => {
+        restoringScrollRef.current = false;
+      },
+    });
+    return () => {
+      cancel();
+    };
+  }, [pane, phone, scrollKey, scrollReady, multi]);
   const back = phone ? () => navigate("/notes") : undefined;
   // The top bar of a file from disk that isn't text: its tabs (or its name), nothing to save.
   const localTop = (n: Note) => (
@@ -726,6 +813,7 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, zoom, strip, p
     <NoteTabsCtx.Provider value={strip}>
       <NotePlusCtx.Provider value={plus}>
         <section
+          ref={paneRef}
           data-pane={pane}
           data-pane-note={noteId ?? ""}
           data-pane-kind={shown?.kind ?? ""}
@@ -1081,6 +1169,11 @@ export function NotesPage({
   // Each pane's saver; flushed before tabs move between panes, so the new pane reads what was typed.
   const flushers = useRef(new Set<() => Promise<void>>()).current;
   const flushAll = useCallback(() => Promise.all([...flushers].map((f) => f())).then(() => {}), [flushers]);
+  // Each pane's live scroll capturer, called right before tab switches or layout changes.
+  const captureScroll = useRef(new Map<string, () => void>()).current;
+  const captureAllScrolls = useCallback(() => {
+    for (const fn of captureScroll.values()) fn();
+  }, [captureScroll]);
 
   // Files of folders on this computer that are pinned or were opened lately. The tree only knows the folders that
   // are unfolded, so the start page gets these from the server: a pinned file shows there whether or not its
@@ -1292,6 +1385,7 @@ export function NotesPage({
     if (!id && panes(l.root).some((p) => p.tabs.length > 0)) {
       let front = focusedPane(l)?.active ?? null;
       if (isScreenTab(front) || isChatTab(front)) {
+        captureAllScrolls();
         const isPage = (t: string) => !isScreenTab(t) && !isChatTab(t);
         const here = focusedPane(l)!;
         const other = panes(l.root).find((p) => p.id !== l.focus && p.active && isPage(p.active));
@@ -1316,6 +1410,7 @@ export function NotesPage({
     }
     // Nothing open: a New tab.
     const target = id ?? panes(l.root).flatMap((p) => p.tabs).find(isStartTab) ?? newStartTab();
+    captureAllScrolls();
     setLayout((l) => {
       const owner = panes(l.root).find((p) => p.tabs.includes(target));
       return owner ? activate(l, owner.id, target) : openIn(l, l.focus, target, id ? "replace" : "new");
@@ -1353,6 +1448,7 @@ export function NotesPage({
     const l = layoutRef.current;
     const front = findPane(l.root, l.focus)?.active ?? null;
     if (screenOf(route) === "/agents") {
+      captureAllScrolls();
       if (isChatTab(front)) {
         const k = chatKey(front);
         if (dockState().chats.find((c) => c.key === k)?.conv) requestChat(k, { open: null });
@@ -1377,6 +1473,7 @@ export function NotesPage({
       return;
     }
     const stays = (t: string | null) => isChatTab(t);
+    captureAllScrolls();
     if (isScreenTab(front) && !stays(front)) return screenTabs.go(front, route);
     // Already in front of another pane (the focus moved there): nothing to open.
     const there = panes(l.root).find((p) => p.active && isScreenTab(p.active) && screenTabs.route(p.active) === route);
@@ -1433,7 +1530,9 @@ export function NotesPage({
       return !!kids && !kids.some((n) => n.id === x);
     };
     setLayout((l) => {
-      const next = prune(l, (x) => ids.has(x) || isStartTab(x) || (isScreenTab(x) && screenTabs.has(x)) || (isChatTab(x) && dock.has(chatKey(x))) || (isWebTab(x) && webTabs.has(x)) || (isFsId(x) && !diskGone(x)));
+      const keep = (x: string) => ids.has(x) || isStartTab(x) || (isScreenTab(x) && screenTabs.has(x)) || (isChatTab(x) && dock.has(chatKey(x))) || (isWebTab(x) && webTabs.has(x)) || (isFsId(x) && !diskGone(x));
+      for (const p of panes(l.root)) for (const t of p.tabs) if (!keep(t)) tabScroll.clear(p.id, t);
+      const next = prune(l, keep);
       if (!phone && list.length > 0 && count(next.root) === 1) {
         const only = panes(next.root)[0];
         if (only.tabs.length === 0) return openIn(next, only.id, newStartTab(), "new");
@@ -1445,7 +1544,10 @@ export function NotesPage({
   useEffect(() => {
     if (phone) return;
     const coming = takeWaiting().map(chatTabId);
-    if (coming.length) return setLayout((l) => coming.reduce((acc, t) => (panes(acc.root).some((p) => p.tabs.includes(t)) ? acc : openIn(acc, acc.focus, t, "new")), l));
+    if (coming.length) {
+      captureAllScrolls();
+      return setLayout((l) => coming.reduce((acc, t) => (panes(acc.root).some((p) => p.tabs.includes(t)) ? acc : openIn(acc, acc.focus, t, "new")), l));
+    }
     dock.keep(new Set(panes(layout.root).flatMap((p) => p.tabs).filter(isChatTab).map(chatKey)));
     // A web tab that closed forgets its page (in the desktop app; elsewhere they stay for when it's opened there).
     if (canWebTabs()) webTabs.keep(new Set(panes(layout.root).flatMap((p) => p.tabs).filter(isWebTab)));
@@ -1479,6 +1581,7 @@ export function NotesPage({
   const pickIn = useCallback(
     (pane: string, pid: string, mode: "replace" | "new" | "background" = "replace") => {
       if (phone) return navigate(`/notes?id=${encodeURIComponent(pid)}`);
+      if (mode !== "background") captureAllScrolls();
       setLayout((l) => {
         const owner = panes(l.root).find((p) => p.tabs.includes(pid));
         if (owner) return mode === "background" ? l : activate(l, owner.id, pid);
@@ -1486,11 +1589,13 @@ export function NotesPage({
         return mode === "background" ? next : focusLayout(next, pane);
       });
     },
-    [phone],
+    [phone, captureAllScrolls],
   );
   const pick = useCallback((pid: string, tab?: TabMode) => pickIn(layoutRef.current.focus, pid, tab ?? "replace"), [pickIn]);
   const focusPane = useCallback((pane: string) => setLayout((l) => focusLayout(l, pane)), []);
   const closeTabIn = useCallback((pane: string, tid: string) => {
+    captureAllScrolls();
+    tabScroll.clear(pane, tid);
     setLayout((l) => {
       const p = findPane(l.root, pane);
       if (!p) return l;
@@ -1498,10 +1603,11 @@ export function NotesPage({
       if (count(l.root) === 1 && p.tabs.length <= 1) return isStartTab(tid) ? l : openIn(l, pane, newStartTab(), "replace");
       return closeLayoutTab(l, pane, tid);
     });
-  }, []);
+  }, [captureAllScrolls]);
 
   /** Tabs showing something that's gone (a file moved to the trash, or anything in a folder that was) close. A pane left with none shows the start page. */
   const closeGone = useCallback((ids: string[]) => {
+    captureAllScrolls();
     for (const id of ids) evictNote(id);
     const gone = (tid: string) => ids.some((id) => tid === id || tid.startsWith(`${id}/`));
     setLayout((l) => {
@@ -1509,13 +1615,14 @@ export function NotesPage({
       for (const p of panes(l.root))
         for (const tid of p.tabs) {
           if (!gone(tid)) continue;
+          tabScroll.clear(p.id, tid);
           const cur = findPane(next.root, p.id);
           if (!cur?.tabs.includes(tid)) continue;
           next = count(next.root) === 1 && cur.tabs.length <= 1 ? openIn(next, p.id, newStartTab(), "replace") : closeLayoutTab(next, p.id, tid);
         }
       return next;
     });
-  }, []);
+  }, [captureAllScrolls]);
 
   /** A page in a new pane beside one (the focused pane unless said), moving it there if it's open elsewhere. */
   const sideLayout = (pid: string, side: Side, beside?: string): Layout | null => {
@@ -1529,6 +1636,7 @@ export function NotesPage({
       toast(count(layoutRef.current.root) >= MAX_PANES ? tr("notes.toast.maxPagesSplit") : tr("notes.toast.alreadyOpenAlone"));
       return;
     }
+    captureAllScrolls();
     await flushAll();
     const next = sideLayout(pid, side, beside);
     if (next) setLayout(() => next);
@@ -1541,6 +1649,7 @@ export function NotesPage({
   openSideRef.current = openSide;
   const openTabBesideRef = useRef<(pid: string, beside?: string) => void>(() => {});
   openTabBesideRef.current = (pid, beside) => {
+    captureAllScrolls();
     const l = layoutRef.current;
     const ps = panes(l.root);
     const show = () => !activeRef.current && navigate(`/notes?id=${encodeURIComponent(pid)}`);
@@ -1581,6 +1690,7 @@ export function NotesPage({
   // new-window links open as a tab next to it. The same address already open just comes to the front.
   const openWebRef = useRef<(url: string, from: string | null, opts?: { after?: string; background?: boolean }) => void>(() => {});
   openWebRef.current = (url, from, opts) => {
+    if (!opts?.background) captureAllScrolls();
     const l = layoutRef.current;
     const ps = panes(l.root);
     const there = webTabs.find(url, ps.flatMap((p) => p.tabs));
@@ -1805,6 +1915,7 @@ export function NotesPage({
     const label = n ? tabDisplay(n) : isChatTab(note) ? dockState().metas[chatKey(note)]?.title || tr("notes.tabs.newChat") : tr("notes.kind.page");
     runTabDrag(pane, note, label, e, (drop) => {
       if (drop === "panel") return chatToSide(pane, note);
+      captureAllScrolls();
       void flushAll().then(() => setLayout((l) => moveTab(l, pane, note, drop) ?? l));
     });
   };
@@ -1813,6 +1924,7 @@ export function NotesPage({
     if (phone || e.button !== 0) return;
     runTabDrag(pane, GROUP_DRAG + g.id, groupLabel(g), e, (drop) => {
       if (drop === "panel" || "side" in drop) return;
+      captureAllScrolls();
       void flushAll().then(() => setLayout((l) => moveGroup(l, pane, g.id, drop) ?? l));
     });
   };
@@ -1822,11 +1934,13 @@ export function NotesPage({
     dragIn: (chat, meta, e, taken) =>
       runTabDrag(null, chatTabId(chat.key), meta?.title || tr("notes.tabs.newChat"), e, (drop) => {
         if (drop === "panel") return;
+        captureAllScrolls();
         dock.add(chat, meta);
         taken();
         void flushAll().then(() => setLayout((l) => dropPage(l, chatTabId(chat.key), drop) ?? l));
       }),
     open: (chat, meta) => {
+      captureAllScrolls();
       dock.add(chat, meta);
       setLayout((l) => openIn(l, l.focus, chatTabId(chat.key), "new"));
     },
@@ -1936,7 +2050,9 @@ export function NotesPage({
   // strip and the folders unfolded inside it follow.
   const diskMoved = useCallback((from: string, to: string) => {
     if (from === to) return;
+    captureAllScrolls();
     evictNote(from);
+    tabScroll.rename(from, to);
     const map = (x: string) => (x === from ? to : x.startsWith(from + "/") ? to + x.slice(from.length) : x);
     setLayout((l) => renameTab(l, from, to));
     setOpenSet((o) => {
@@ -2537,7 +2653,15 @@ export function NotesPage({
         label: tr("notes.menu.closeOtherTabs"),
         disabled: !others,
         // Pinned tabs stay, like in a browser.
-        onSelect: () => setLayout((l) => (findPane(l.root, pane)?.tabs ?? []).filter((t) => t !== tid && !isPinned(findPane(l.root, pane), t)).reduce((acc, t) => closeLayoutTab(acc, pane, t), activate(l, pane, tid))),
+        onSelect: () => {
+          captureAllScrolls();
+          setLayout((l) => {
+            const p = findPane(l.root, pane);
+            const drop = (p?.tabs ?? []).filter((t) => t !== tid && !isPinned(p, t));
+            for (const t of drop) tabScroll.clear(pane, t);
+            return drop.reduce((acc, t) => closeLayoutTab(acc, pane, t), activate(l, pane, tid));
+          });
+        },
       },
     ];
   };
@@ -2635,8 +2759,10 @@ export function NotesPage({
           const h = hitTabDrop(layoutRef.current, null, nid, x, y);
           return h.drop ? h : null;
         },
-        drop: (nid: string, d: TabDrop) =>
-          void flushAll().then(() => setLayout((l) => dropPage(l, nid, d) ?? l)),
+        drop: (nid: string, d: TabDrop) => {
+          captureAllScrolls();
+          void flushAll().then(() => setLayout((l) => dropPage(l, nid, d) ?? l));
+        },
       };
   const dnd = useNoteTreeDrag({ list, tree, open, setOpen, place, selected: () => pickedRef.current(), outside });
 
@@ -2689,6 +2815,7 @@ export function NotesPage({
     const screen = screenOf(r);
     const makeTab = () => (screen === "/agents" ? newBlankChat() : screen === "/notes" ? newStartTab() : screenTabs.create(r));
     if (how === "new") {
+      captureAllScrolls();
       setLayout((x) => {
         const front = findPane(x.root, x.focus)?.active ?? null;
         if (screen === "/notes" && isStartTab(front)) return focusLayout(x, x.focus);
@@ -2700,6 +2827,7 @@ export function NotesPage({
       });
       return;
     }
+    captureAllScrolls();
     const tab = makeTab();
     const next = openSplit(layoutRef.current, layoutRef.current.focus, tab, "right");
     if (next) setLayout(() => next);
@@ -2800,6 +2928,7 @@ export function NotesPage({
           if (c.where === "tab" || c.where === "replace") return newTab(pane);
           const t = newStartTab();
           if (!sideLayout(t, c.where, pane)) throw new Error(count(layoutRef.current.root) >= MAX_PANES ? "up to four panes side by side" : "it can't split there");
+          captureAllScrolls();
           return void setLayout(() => sideLayout(t, c.where as Side, pane)!);
         }
         if (!isChatTab(c.note) && !isStartTab(c.note) && !isWebTab(c.note) && !byIdRef.current.has(c.note))
@@ -2820,10 +2949,17 @@ export function NotesPage({
       }
       case "close-others": {
         const pane = tabPane(c.tab);
-        return void setLayout((l) => (findPane(l.root, pane)?.tabs ?? []).filter((t) => t !== c.tab && !isPinned(findPane(l.root, pane), t)).reduce((acc, t) => closeLayoutTab(acc, pane, t), activate(l, pane, c.tab)));
+        captureAllScrolls();
+        return void setLayout((l) => {
+          const p = findPane(l.root, pane);
+          const drop = (p?.tabs ?? []).filter((t) => t !== c.tab && !isPinned(p, t));
+          for (const t of drop) tabScroll.clear(pane, t);
+          return drop.reduce((acc, t) => closeLayoutTab(acc, pane, t), activate(l, pane, c.tab));
+        });
       }
       case "focus": {
         const pane = must(c.target, "tab");
+        if ("note" in c.target) captureAllScrolls();
         return void setLayout((l) => ("note" in c.target ? activate(l, pane, c.target.note) : focusLayout(l, pane)));
       }
       case "pin": {
@@ -2843,6 +2979,7 @@ export function NotesPage({
         }
         const to = must(c.to);
         const drop: TabDrop = c.side ? { pane: to, side: c.side } : { pane: to, before: c.before ?? null };
+        captureAllScrolls();
         await flushAll();
         const next = moveTab(layoutRef.current, from, c.tab, drop);
         if (!next) throw new Error(c.side ? (count(layoutRef.current.root) >= MAX_PANES ? "up to four panes side by side" : "it can't split there") : "it can't go there");
@@ -2884,6 +3021,7 @@ export function NotesPage({
       case "group-move": {
         const at = groupAt(c.group);
         const to = must(c.to);
+        captureAllScrolls();
         await flushAll();
         const next = moveGroup(layoutRef.current, at.pane, at.g.id, { pane: to, before: c.before ?? null });
         if (!next) throw new Error("the group can't go there");
@@ -3041,19 +3179,21 @@ export function NotesPage({
     evictNote,
     bumps,
     flushers,
+    captureScroll,
     patchRow,
     renameNote: (rid, title) => rename.done(rid, title),
     pick: pickIn,
     focus: focusPane,
     zoom: zoomPane,
-    missing: (pane, nid) =>
-      phone
-        ? navigate("/notes", { replace: true })
-        : setLayout((l) =>
-            count(l.root) === 1 && (findPane(l.root, pane)?.tabs.length ?? 0) <= 1
-              ? openIn(l, pane, newStartTab(), "replace")
-              : closeLayoutTab(l, pane, nid),
-          ),
+    missing: (pane, nid) => {
+      tabScroll.clear(pane, nid);
+      if (phone) return navigate("/notes", { replace: true });
+      setLayout((l) =>
+        count(l.root) === 1 && (findPane(l.root, pane)?.tabs.length ?? 0) <= 1
+          ? openIn(l, pane, newStartTab(), "replace")
+          : closeLayoutTab(l, pane, nid),
+      );
+    },
     add,
     addFolder,
     setKind,
@@ -3287,7 +3427,7 @@ export function NotesPage({
                 className={cn("note-pane-box", g && g.x > 0.001 && "has-left", g && g.y > 0.001 && "has-top")}
                 style={g ? { left: `${g.x * 100}%`, top: `${g.y * 100}%`, width: `${g.w * 100}%`, height: `${g.h * 100}%` } : undefined}
               >
-                <NotePane pane={p.id} noteId={p.active} tabs={p.tabs} ctx={ctx} focused={multi && layout.focus === p.id} activePane={layout.focus === p.id} zoom={paneZoom(p)} strip={strip} plus={plus} />
+                <NotePane pane={p.id} noteId={p.active} tabs={p.tabs} ctx={ctx} focused={multi && layout.focus === p.id} activePane={layout.focus === p.id} multi={multi} zoom={paneZoom(p)} strip={strip} plus={plus} />
               </div>
             );
           })}

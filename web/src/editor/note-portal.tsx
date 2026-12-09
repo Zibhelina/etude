@@ -6,7 +6,7 @@ import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tip
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ArrowUpRight, Code2, RotateCw, Square, SquareDashed } from "lucide-react";
-import { api, type Note, type NoteSummary } from "@/lib/api";
+import { api, ApiError, type Note, type NoteSummary } from "@/lib/api";
 import { isLocal } from "@/lib/transport";
 import { navigate } from "@/lib/router";
 import { AnyCodeEditor } from "@/components/live-editor";
@@ -31,6 +31,32 @@ export const WEB_CHANGED = "etude:web-changed";
 export const webChanged = (id: string) => window.dispatchEvent(new CustomEvent(WEB_CHANGED, { detail: id }));
 
 const SAVE_MS = 500;
+const WEB_CACHE_MAX = 64;
+const PORTAL_H_MAX = 128;
+const webNoteCache = new Map<string, Note>();
+const portalHeightCache = new Map<string, number>();
+
+function rememberWebNote(n: Note) {
+  webNoteCache.delete(n.id);
+  webNoteCache.set(n.id, n);
+  while (webNoteCache.size > WEB_CACHE_MAX) {
+    const oldest = webNoteCache.keys().next().value;
+    if (oldest === undefined) break;
+    webNoteCache.delete(oldest);
+  }
+}
+
+function rememberPortalHeight(id: string, height: number) {
+  if (!Number.isFinite(height) || height <= 0) return;
+  const rounded = Math.round(height);
+  portalHeightCache.delete(id);
+  portalHeightCache.set(id, rounded);
+  while (portalHeightCache.size > PORTAL_H_MAX) {
+    const oldest = portalHeightCache.keys().next().value;
+    if (oldest === undefined) break;
+    portalHeightCache.delete(oldest);
+  }
+}
 
 function Picker({ onPick, onNew, onCancel }: { onPick(n: NoteSummary): void; onNew(): void; onCancel(): void }) {
   const { t } = useI18n();
@@ -56,9 +82,10 @@ function Picker({ onPick, onNew, onCancel }: { onPick(n: NoteSummary): void; onN
 
 /** A web file's HTML, kept current: it reloads when it's saved anywhere in this window, or when its stamp changes on return. */
 export function useWebNote(id: string | null) {
-  const [note, setNote] = useState<Note | null | "missing">(null);
+  const cached = id ? (webNoteCache.get(id) ?? null) : null;
+  const [note, setNote] = useState<Note | null | "missing">(cached);
   const seqRef = useRef(0);
-  const stampRef = useRef<string | null>(null);
+  const stampRef = useRef<string | null>(cached?.updated ?? null);
   const checkingRef = useRef(false);
   const load = useCallback(() => {
     const seq = ++seqRef.current;
@@ -72,23 +99,32 @@ export function useWebNote(id: string | null) {
         if (seq !== seqRef.current) return;
         if (n.kind === "web" && !n.archived) {
           stampRef.current = n.updated;
+          rememberWebNote(n);
           setNote((cur) =>
             cur && cur !== "missing" && cur.id === n.id && cur.updated === n.updated && cur.content === n.content && cur.title === n.title ? cur : n,
           );
         } else {
           stampRef.current = null;
+          webNoteCache.delete(id);
           setNote("missing");
         }
       })
-      .catch(() => {
+      .catch((e) => {
         if (seq !== seqRef.current) return;
         stampRef.current = null;
-        setNote("missing");
+        if (e instanceof ApiError && e.status === 404) {
+          webNoteCache.delete(id);
+          setNote("missing");
+        } else if (!webNoteCache.has(id)) {
+          setNote("missing");
+        }
       });
   }, [id]);
   useEffect(() => {
     let live = true;
-    stampRef.current = null;
+    const hit = id ? (webNoteCache.get(id) ?? null) : null;
+    stampRef.current = hit?.updated ?? null;
+    if (hit) setNote((cur) => (cur && cur !== "missing" && cur.id === hit.id && cur.updated === hit.updated ? cur : hit));
     checkingRef.current = false;
     load();
     if (!id) {
@@ -176,6 +212,20 @@ function PortalView({ node, updateAttributes, deleteNode, selected, extension, e
     if (!editable) setEditing(false);
   }, [editable]);
 
+  useEffect(() => {
+    if (!id || !active || !note || note === "missing" || room.overlay || editing) return;
+    const el = rs.box.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const record = () => {
+      const h = el.offsetHeight;
+      if (h > 0) rememberPortalHeight(id, h);
+    };
+    record();
+    const ro = new ResizeObserver(record);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [id, active, note, room.overlay, editing, rs.box]);
+
   const flush = useCallback(async () => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
@@ -184,6 +234,7 @@ function PortalView({ node, updateAttributes, deleteNode, selected, extension, e
     pending.current = null;
     try {
       const n = await api.updateNote(id, { content: html });
+      rememberWebNote(n);
       setNote(n);
       webChanged(id);
     } catch (e) {
@@ -231,11 +282,11 @@ function PortalView({ node, updateAttributes, deleteNode, selected, extension, e
           <div className="note-canvas-empty" contentEditable={false}>{t("notes.editor.portal.emptyReadOnly")}</div>
         )
       ) : !active ? (
-        <div className="note-canvas-empty" contentEditable={false} style={{ height: rs.height ?? 160 }}>{node.attrs.title || t("notes.editor.portal.defaultTitle")}</div>
+        <div className="note-canvas-empty" contentEditable={false} style={{ height: rs.height ?? (id ? portalHeightCache.get(id) : undefined) ?? 160 }}>{node.attrs.title || t("notes.editor.portal.defaultTitle")}</div>
       ) : note === "missing" ? (
         <div className="note-canvas-empty" contentEditable={false}>{t("notes.editor.portal.missing")}</div>
       ) : note === null ? (
-        <div className="note-canvas-empty" contentEditable={false} style={{ height: rs.height ?? 160 }}>{t("notes.editor.common.loading")}</div>
+        <div className="note-canvas-empty" contentEditable={false} style={{ height: rs.height ?? (id ? portalHeightCache.get(id) : undefined) ?? 160 }}>{t("notes.editor.common.loading")}</div>
       ) : (
         <>
           <div className="note-embed-head" contentEditable={false}>

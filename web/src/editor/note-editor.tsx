@@ -387,11 +387,34 @@ function RunOutput({ state, onClear }: { state: RunState; onClear(): void }) {
   );
 }
 
+/** Remembers natural dimensions of loaded images so remounting a note reserves the exact box before decode. */
+const imageSizeCache = new Map<string, { w: number; h: number }>();
+function rememberImageSize(src: string, w: number, h: number) {
+  if (w <= 0 || h <= 0) return;
+  imageSizeCache.delete(src);
+  imageSizeCache.set(src, { w, h });
+  while (imageSizeCache.size > 256) {
+    const oldest = imageSizeCache.keys().next().value;
+    if (oldest === undefined) break;
+    imageSizeCache.delete(oldest);
+  }
+}
+
 /** A picture as a plain <img> (so selection and styles stay as they were), its src through the core when there's no server. */
 function imageView({ node }: { node: { type: unknown; attrs: Record<string, any> } }) {
   const img = document.createElement("img");
   let shown: string | null = null;
   let held: { release: () => void } | null = null;
+  const clearReserve = () => {
+    img.style.aspectRatio = "";
+    img.style.width = "";
+  };
+  const onLoad = () => {
+    if (shown && img.naturalWidth > 0 && img.naturalHeight > 0) rememberImageSize(shown, img.naturalWidth, img.naturalHeight);
+    clearReserve();
+  };
+  img.addEventListener("load", onLoad);
+  img.addEventListener("error", clearReserve);
   const release = () => {
     held?.release();
     held = null;
@@ -402,12 +425,26 @@ function imageView({ node }: { node: { type: unknown; attrs: Record<string, any>
     if (src === shown) return;
     shown = src;
     release();
+    const cached = src && attrs.width == null && attrs.height == null ? imageSizeCache.get(src) : undefined;
+    if (cached) {
+      img.style.aspectRatio = `${cached.w} / ${cached.h}`;
+      img.style.width = `min(100%, ${cached.w}px)`;
+    } else {
+      clearReserve();
+    }
     const own = isLocal() ? ownPath(src) : null;
-    if (!own) return void (src ? img.setAttribute("src", src) : img.removeAttribute("src"));
+    if (!own) {
+      if (src) img.setAttribute("src", src);
+      else img.removeAttribute("src");
+      if (img.complete && img.naturalWidth > 0) onLoad();
+      return;
+    }
     img.removeAttribute("src");
     const handle = acquireBlobUrl(own);
     held = handle;
-    handle.promise.then((u) => shown === src && img.setAttribute("src", u), () => {});
+    handle.promise.then((u) => shown === src && img.setAttribute("src", u), () => {
+      if (shown === src) clearReserve();
+    });
   };
   set(node.attrs);
   return {
@@ -415,6 +452,8 @@ function imageView({ node }: { node: { type: unknown; attrs: Record<string, any>
     update: (n: { type: unknown; attrs: Record<string, any> }) => n.type === node.type && (set(n.attrs), true),
     destroy: () => {
       shown = null;
+      img.removeEventListener("load", onLoad);
+      img.removeEventListener("error", clearReserve);
       release();
     },
   };

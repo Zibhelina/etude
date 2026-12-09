@@ -1,10 +1,11 @@
 // The Excalidraw component itself, in its own chunk so the rest of the app never pays for it.
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { Excalidraw, MainMenu } from "@excalidraw/excalidraw";
 import "@excalidraw/excalidraw/index.css";
 import type { BoardChange } from "./canvas-board";
 import { presenceLabel, presenceStore, reportPresence } from "@/lib/presence";
-import { cssZoom } from "@/lib/pane-zoom";
+import { cssZoom, PaneIdCtx } from "@/lib/pane-zoom";
+import { tabScroll } from "@/lib/tab-scroll";
 import type { SharePerson } from "@/lib/share";
 import { useI18n } from "@/lib/i18n";
 import { EXIT_MS, prefersReducedMotion } from "@/lib/motion-presence";
@@ -15,9 +16,11 @@ const pageBg = (c: unknown) => (!c || c === "#ffffff" || c === "#fff" || c === "
 type Swatch = { stroke: string; fill: string };
 type StyleFeed = { swatch?(s: Swatch): void; popup?(): void };
 
-export default function CanvasExcalidraw({ initial, theme, name, embedded, readOnly, onChange, onApi, presenceNote }: {
+export default function CanvasExcalidraw({ initial, theme, name, embedded, readOnly, onChange, onApi, presenceNote, stateKey }: {
   /** A shared canvas: others' pointers show here (Excalidraw's collaborators) and this one's goes to them. */
   presenceNote?: string;
+  /** Session key for restoring pan and zoom across tab switches. */
+  stateKey?: string;
   initial: { elements: readonly Record<string, unknown>[]; appState: Record<string, unknown>; files: Record<string, unknown> };
   theme: "light" | "dark";
   name?: string;
@@ -26,6 +29,8 @@ export default function CanvasExcalidraw({ initial, theme, name, embedded, readO
   onChange(c: BoardChange): void;
   onApi?(api: any): void;
 }) {
+  const pane = useContext(PaneIdCtx);
+  const [savedView] = useState(() => (stateKey ? tabScroll.getCanvas(pane, stateKey) : undefined));
   // The style button listens here, so a new colour re-renders the button and never Excalidraw.
   const feed = useRef<StyleFeed>({});
   const api = useRef<any>(null);
@@ -70,12 +75,26 @@ export default function CanvasExcalidraw({ initial, theme, name, embedded, readO
     <>
       <span ref={host} hidden />
       <Excalidraw
-        initialData={{ elements: initial.elements as any, appState: { ...initial.appState, viewBackgroundColor: pageBg(initial.appState.viewBackgroundColor), theme } as any, files: initial.files as any, scrollToContent: true }}
+        initialData={{
+          elements: initial.elements as any,
+          appState: {
+            ...initial.appState,
+            viewBackgroundColor: pageBg(initial.appState.viewBackgroundColor),
+            theme,
+            ...(savedView ? { scrollX: savedView.scrollX, scrollY: savedView.scrollY, zoom: { value: savedView.zoom } } : {}),
+          } as any,
+          files: initial.files as any,
+          scrollToContent: !savedView,
+        }}
         theme={theme}
         name={name}
         excalidrawAPI={(a) => ((api.current = a), onApi?.(a))}
         onPointerUpdate={presenceNote ? ({ pointer }) => reportPresence({ note: presenceNote, sel: { x: pointer.x, y: pointer.y } }) : undefined}
         onChange={(elements, appState, files) => {
+          if (stateKey && typeof appState.scrollX === "number" && typeof appState.scrollY === "number") {
+            const zoomVal = typeof appState.zoom?.value === "number" ? appState.zoom.value : 1;
+            tabScroll.saveCanvas(pane, stateKey, { scrollX: appState.scrollX, scrollY: appState.scrollY, zoom: zoomVal });
+          }
           onChange({ elements: elements as any, appState: appState as any, files: files as any });
           const picked = elements.find((e) => appState.selectedElementIds[e.id] && !e.isDeleted);
           feed.current.swatch?.({ stroke: picked?.strokeColor ?? appState.currentItemStrokeColor, fill: picked?.backgroundColor ?? appState.currentItemBackgroundColor });

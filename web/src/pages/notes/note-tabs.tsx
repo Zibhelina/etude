@@ -259,9 +259,15 @@ export function NoteTabs({ pane, node, groupAct, iconAct, tabs, all, current, on
       ro.disconnect();
     };
   }, [tabs.length, shown.length, animRev]);
-  // The current tab stays in view when the strip scrolls.
+  // The current tab stays in view when the strip scrolls (horizontal only, so vertical page scroll never jumps).
   useEffect(() => {
-    strip.current?.querySelector<HTMLElement>(".note-tab.is-on")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    const el = strip.current;
+    const active = el?.querySelector<HTMLElement>(".note-tab.is-on");
+    if (!el || !active) return;
+    const er = el.getBoundingClientRect();
+    const ar = active.getBoundingClientRect();
+    if (ar.left < er.left) el.scrollLeft -= er.left - ar.left;
+    else if (ar.right > er.right) el.scrollLeft += ar.right - er.right;
   }, [current, tabs.length]);
 
   const resolveTab = (tid: string) => {

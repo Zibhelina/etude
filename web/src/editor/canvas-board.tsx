@@ -141,6 +141,8 @@ export interface CanvasBoardProps {
   readOnly?: boolean;
   /** In a shared folder: the note id, for others' pointers. */
   presenceNote?: string;
+  /** Session key for restoring pan and zoom across tab switches. */
+  stateKey?: string;
 }
 
 /** The board, with a quiet placeholder while Excalidraw loads. */
@@ -162,7 +164,7 @@ export function CanvasBoard(props: CanvasBoardProps) {
   const loading = (w: string) => <div className="note-canvas-loading" data-wait={w}>{t("notes.editor.canvas.loading")}</div>;
   return (
     <div className={cn("note-canvas-board", props.embedded && "is-embedded", props.className)} data-canvas-board="">
-      {data && Board ? <Board initial={data} theme={scheme} name={props.name} embedded={!!props.embedded} readOnly={!!props.readOnly} onChange={props.readOnly ? () => {} : saver} onApi={props.onApi} presenceNote={props.presenceNote} /> : loading(Board ? "scene" : "chunk")}
+      {data && Board ? <Board initial={data} theme={scheme} name={props.name} embedded={!!props.embedded} readOnly={!!props.readOnly} onChange={props.readOnly ? () => {} : saver} onApi={props.onApi} presenceNote={props.presenceNote} stateKey={props.stateKey} /> : loading(Board ? "scene" : "chunk")}
     </div>
   );
 }

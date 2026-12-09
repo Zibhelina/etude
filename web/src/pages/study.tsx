@@ -5,7 +5,7 @@ import { ArrowLeftToLine, EyeOff, FastForward, Flag, Loader2, Maximize2, Message
 import { toast } from "sonner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { CardFrame, type CardFrameHandle, type CardResult, type DockField } from "@/components/card-frame";
+import { CardFrame, type CardFrameHandle, type CardPrompt, type CardResult, type DockField } from "@/components/card-frame";
 import { AnswerRetry } from "@/components/answer-retry";
 import { ChatGptReauthNotice, isChatGptReauthError } from "@/components/settings-chatgpt";
 import { api, peekSettings, relative, type Counts, type LearnerSummary, type Rating, type Scope, type StudyCard } from "@/lib/api";
@@ -23,7 +23,7 @@ import { track, trackEvent } from "@/lib/telemetry";
 import { emitPluginReview } from "@/lib/plugins";
 import { currentView, useScreenLines } from "@/lib/screen";
 import {
-  AnswerField, AskTab, CardStage, cardEyebrow, fixedRect, flyOff, studyScroller, turnOver, useGlide, useStudyTypeLabel, Composer, crumbPath, shownVerdict, Eyebrow, Feedback, IconButton, modKey, PinnedPrompt, Ratings, reducedMotion, Slot, splitSlot, StudyTop, Suggestion, Thread, Track, useSwapIn, Verdict,
+  AnswerField, AskTab, CardStage, cardEyebrow, fixedRect, flyOff, studyScroller, turnOver, useGlide, useStudyTypeLabel, Composer, crumbPath, shownVerdict, Eyebrow, Feedback, IconButton, modKey, PinnedPrompt, Ratings, reducedMotion, Slot, splitSlot, StickyPrompt, StudyTop, Suggestion, Thread, Track, useSwapIn, Verdict,
   type ChatMsg, type FlipSide,
 } from "@/components/study-shell";
 import { useI18n } from "@/lib/i18n";
@@ -244,6 +244,8 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
   const [dock, setDock] = useState<DockField | null>(null);
   const [dockText, setDockText] = useState("");
   const [typing, setTyping] = useState(false);
+  const [cardPrompt, setCardPrompt] = useState<CardPrompt | null>(null);
+  const [stuck, setStuck] = useState(false);
   const dockInput = useRef<HTMLInputElement>(null);
   const onDock = useCallback((f: DockField | null) => {
     // The same field again (its question changed): what's being typed stays as it is.
@@ -267,6 +269,8 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
     setFlipping(false);
     setLateVerdict(false);
     setElapsedSec(0);
+    setCardPrompt(null);
+    setStuck(false);
     flipPending.current = false;
     frontAudioSrcsRef.current = [];
     conv.current = null;
@@ -915,6 +919,29 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
   // shows only the picture, down to the field; a card without one shows whole, from its top.
   const hideTop = docked && typing;
   const pin = hideTop && dock?.picture && dock.question ? dock : null;
+  const stickyPrompt = !pin && !bare && !hideTop && phase !== "done" && !exiting && cardPrompt && (cardPrompt.kicker || cardPrompt.question) ? cardPrompt : null;
+  useEffect(() => {
+    if (!stickyPrompt) {
+      setStuck(false);
+      return;
+    }
+    const check = () => {
+      const iframe = frame.current?.frameElement();
+      if (!iframe) return setStuck(false);
+      if (scrollY() <= 4) return setStuck(false);
+      const headerBottom = viewTop() + headerH();
+      const promptBottom = iframe.getBoundingClientRect().top + stickyPrompt.bottom;
+      setStuck((was) => (was ? promptBottom <= headerBottom + 10 : promptBottom <= headerBottom + 2));
+    };
+    check();
+    const target: EventTarget = scroller() ?? window;
+    target.addEventListener("scroll", check, { passive: true });
+    window.addEventListener("resize", check);
+    return () => {
+      target.removeEventListener("scroll", check);
+      window.removeEventListener("resize", check);
+    };
+  }, [stickyPrompt, currentKey]);
   const onTyping = (on: boolean) => {
     setTyping(on);
     if (on) requestAnimationFrame(() => scrollPage(0));
@@ -1013,6 +1040,7 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
         onReady={live ? setReady : undefined}
         dock={live && phone && c.grader !== "self"}
         onDock={live ? onDock : undefined}
+        onPrompt={live ? setCardPrompt : undefined}
         onKey={live ? onKey : undefined}
         onError={live ? (m) => toast.error(t("study.toast.cardError"), { description: m }) : undefined}
         fitScreen={live && bare}
@@ -1098,6 +1126,15 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
             )}
           </div>
         </StudyTop>
+      )}
+      {stickyPrompt && (
+        <StickyPrompt
+          kicker={stickyPrompt.kicker}
+          kickerColor={stickyPrompt.kickerColor}
+          question={stickyPrompt.question}
+          visible={stuck}
+          onJumpTop={() => scrollPage(0, reducedMotion() ? "auto" : "smooth")}
+        />
       )}
 
       {phase === "done" && (scope.placement ? <PlacementDone deck={scope.deck ?? ""} /> : <Done counts={counts} scope={scope} />)}

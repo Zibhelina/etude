@@ -140,7 +140,7 @@ export function pictureOf(root, field, visible = shown) {
   }
   if (!best) return null;
   let box = best;
-  for (let p = box.parentElement; p && p !== root && !p.contains(field) && !wordsBeside(p, box, visible); p = p.parentElement) box = p;
+  for (let p = box.parentElement; p && p !== root && !(field && p.contains(field)) && !wordsBeside(p, box, visible); p = p.parentElement) box = p;
   if (box.parentElement && [...box.parentElement.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) return null;
   return { el: best, box };
 }
@@ -349,6 +349,166 @@ export function installDock(api, send, visible = shown) {
       // The picture takes what's left once the card's own padding (around it, now alone) is counted.
       const rest = doc.body.getBoundingClientRect().height - staged.box.getBoundingClientRect().height;
       doc.documentElement.style.setProperty("--etude-stage-height", `${Math.max(MIN_PICTURE, Math.floor(height - rest))}px`);
+    },
+  };
+}
+
+/** Where a card's interactive body starts: everything before this is the question. */
+const BODY_STOP = "input:not([type='hidden']), textarea, [contenteditable='true'], [role='group'], [role='radiogroup'], [role='listbox'], pre, .cm-editor, .e-reveal, hr";
+
+/**
+ * Extracts the card's top prompt and its bottom Y edge inside the frame so the study screen can pin it
+ * like sticky scroll once the learner scrolls past it.
+ */
+export function stickyPromptOf(root, visible = shown) {
+  const doc = root.ownerDocument;
+  const View = doc.defaultView;
+  const explicit = root.querySelector("[data-etude-prompt]");
+  const scope = explicit && visible(explicit) ? explicit : root;
+  const pic = scope === root ? pictureOf(root, null, visible) : null;
+  const stopBox = pic?.box ?? null;
+  const blocks = [];
+  let words = "";
+  let owner = null;
+  let lastText = null;
+  let done = false;
+  let hitStop = false;
+
+  const bottomOf = (el, textNode) => {
+    if (el && el !== root) return el.getBoundingClientRect().bottom;
+    if (textNode) {
+      const range = doc.createRange();
+      range.selectNodeContents(textNode);
+      return range.getBoundingClientRect().bottom;
+    }
+    return 0;
+  };
+
+  const flush = () => {
+    const text = words.replace(/\s+/g, " ").trim();
+    if (text) {
+      const style = owner ? View.getComputedStyle(owner) : null;
+      blocks.push({
+        text,
+        upper: style?.textTransform === "uppercase",
+        color: style?.color ?? "",
+        bottom: bottomOf(owner, lastText),
+      });
+    }
+    words = "";
+    owner = null;
+    lastText = null;
+  };
+
+  const walk = (node, block) => {
+    for (const n of node.childNodes) {
+      if (done) return;
+      if (n.nodeType === 1) {
+        if (n === stopBox || (scope === root && n.matches(BODY_STOP) && visible(n))) {
+          hitStop = true;
+          done = true;
+          return;
+        }
+        if (n.matches(UNSAID) || layered(n) || !visible(n)) continue;
+        if (n.classList.contains("katex")) {
+          owner ??= block;
+          words += ` ${n.querySelector("annotation")?.textContent ?? ""} `;
+          continue;
+        }
+        if (n.localName === "br") {
+          words += " ";
+          continue;
+        }
+        if (inline(n)) {
+          walk(n, block);
+          continue;
+        }
+        flush();
+        if (scope === root && !stopBox && blocks.length >= 2) {
+          done = true;
+          return;
+        }
+        walk(n, n);
+        flush();
+        if (scope === root && !stopBox && blocks.length >= 2) {
+          done = true;
+          return;
+        }
+        continue;
+      }
+      if (n.nodeType === 3 && n.textContent.trim()) {
+        owner ??= block;
+        lastText = n;
+        words += n.textContent;
+      }
+    }
+  };
+
+  walk(scope, scope);
+  flush();
+  if (!blocks.length) return null;
+
+  // For pure-prose cards with no body boundary, keep the sticky header short (at most the opening lead).
+  const picked = !hitStop && scope === root && blocks.length > 1 && blocks[0].text.length >= 120 ? blocks.slice(0, 1) : blocks;
+  const bottom = Math.max(0, Math.ceil(picked[picked.length - 1].bottom));
+  const list = [...picked];
+  if (list.length > 1 && list[0].upper) {
+    const kicker = list.shift();
+    return {
+      kicker: kicker.text.slice(0, 80),
+      kickerColor: kicker.color,
+      question: list.map((b) => b.text).join(" ").slice(0, 300),
+      bottom,
+    };
+  }
+  if (list.length === 1 && list[0].upper) {
+    return {
+      kicker: list[0].text.slice(0, 80),
+      kickerColor: list[0].color,
+      question: "",
+      bottom,
+    };
+  }
+  return {
+    kicker: "",
+    kickerColor: "",
+    question: list.map((b) => b.text).join(" ").slice(0, 300),
+    bottom,
+  };
+}
+
+/** Reports the card's sticky prompt to the host whenever the card's DOM or layout changes. */
+export function installStickyPrompt(api, send, visible = shown) {
+  const root = api.root;
+  const View = root.ownerDocument.defaultView;
+  let lastKey = "";
+  let timer = null;
+
+  const check = () => {
+    timer = null;
+    const prompt = stickyPromptOf(root, visible);
+    const key = prompt ? `${prompt.kicker}\0${prompt.kickerColor}\0${prompt.question}\0${prompt.bottom}` : "";
+    if (key === lastKey) return;
+    lastKey = key;
+    send("prompt", { prompt });
+  };
+
+  const schedule = () => {
+    timer ??= View.setTimeout(check, 0);
+  };
+
+  const observer = new View.MutationObserver(schedule);
+  observer.observe(root, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["hidden", "class", "style"] });
+  const sized = View.ResizeObserver ? new View.ResizeObserver(schedule) : null;
+  sized?.observe(root);
+
+  return {
+    check,
+    stop() {
+      observer.disconnect();
+      sized?.disconnect();
+      if (timer !== null) View.clearTimeout(timer);
+      timer = null;
     },
   };
 }

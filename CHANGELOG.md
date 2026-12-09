@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.8.10
+
+- **Etude AI onboarding, default model & Free-tier polish (#207, #208, #210):** set the default hosted Etude AI chat model to `meta/muse-ember-1.1`, added a highlighted **Etude AI (recommended)** onboarding path with integrated account sign-in, hid raw credit counts on the Free tier while surfacing a compact out-of-quota toast linking to Plans in Settings, and added an end-of-setup Settings note and desktop/web community invite step.
+- **Web app storage check (#209):** checked browser private storage (OPFS) before starting the web core so Firefox private windows and browsers with blocked site data show a clear explanation instead of cascading storage errors.
+- **Mobile App Store billing, StoreKit restore & native export polish:** discovered StoreKit-linked Market decks directly from public server metadata, restored both non-consumable decks and Sync subscriptions cleanly (with instant account cache invalidation and unfinished transaction settlement on sign-in), exposed prepaid AI credit packs on free accounts under **Settings → Account & Sync**, and routed mobile backups and exports through the native Share Sheet.
+- **Mobile UI & AI consent hardening:** enforced explicit per-provider AI consent on speech-to-text, text-to-speech, Etude AI onboarding, and custom remote hosts (with full review and withdrawal in **Settings → AI grading**), hid desktop-only sidebar/harness/local-server controls and external purchase/coupon links on native mobile apps, redirected phone `/agents` cleanly to `/ask`, removed the Notebook empty-state beta note, and allowed `capacitor://localhost` in card frame `base-uri` CSP while preserving strict sandbox isolation.
+
 ## 3.8.9
 
 - **Seamless Ask widget UI & full-width auto-height:** stopped declarative widget specs from locking the outer iframe to their inner canvas height (eliminating clipped controls and inner scrollbars), removed the 640px width cap so widgets fill the chat/note column edge-to-edge, matched Manim WebGL2 canvas backgrounds seamlessly to the active theme's `--background`, and refreshed default widget chrome with Etude pill segmented tabs, filled `--primary` range sliders, rounded matte control docks, and zero stacked horizontal borders.

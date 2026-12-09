@@ -6491,5 +6491,11 @@
   "settings.onboarding.doneSettingsHint": "你可以随时在设置中配置 Sync 和 AI。",
   "ai.quota.exhaustedTitle": "你的 Etude AI 额度已用完",
   "ai.quota.exhaustedDescription": "选择方案以继续使用 Etude AI，或在设置中添加你自己的 API 密钥。",
-  "ai.quota.viewPlans": "查看方案"
+  "ai.quota.viewPlans": "查看方案",
+  "settings.onboarding.community.eyebrow": "前 100 位用户",
+  "settings.onboarding.community.title": "感谢你的抢先体验",
+  "settings.onboarding.community.lead": "你是首批体验 Etude 的 100 位用户之一。欢迎加入我们的 Discord 交流学习技巧、提交建议，并领取不定期优惠券。",
+  "settings.onboarding.community.discordTitle": "Etude Discord 社区",
+  "settings.onboarding.community.discordHint": "discord.gg/zJzT8MQVc · 技巧、建议与优惠券",
+  "settings.onboarding.community.open": "打开"
 }

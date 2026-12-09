@@ -7187,5 +7187,11 @@
   "settings.onboarding.doneSettingsHint": "Puedes configurar Sync y la IA en cualquier momento en Ajustes.",
   "ai.quota.exhaustedTitle": "Has agotado tu cuota de Etude AI",
   "ai.quota.exhaustedDescription": "Elige un plan para seguir usando Etude AI o añade tu propia clave de API en Ajustes.",
-  "ai.quota.viewPlans": "Ver planes"
+  "ai.quota.viewPlans": "Ver planes",
+  "settings.onboarding.community.eyebrow": "Primeros 100 usuarios",
+  "settings.onboarding.community.title": "Gracias por unirte tan pronto",
+  "settings.onboarding.community.lead": "Eres una de las primeras 100 personas en probar Etude. Únete a nuestro Discord para pedir consejos, compartir sugerencias y conseguir cupones ocasionales.",
+  "settings.onboarding.community.discordTitle": "Comunidad de Etude en Discord",
+  "settings.onboarding.community.discordHint": "discord.gg/zJzT8MQVc · Consejos, sugerencias y cupones",
+  "settings.onboarding.community.open": "Abrir"
 }

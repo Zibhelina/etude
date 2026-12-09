@@ -7535,5 +7535,11 @@
   "settings.onboarding.doneSettingsHint": "Sync i AI możesz skonfigurować w dowolnym momencie w Ustawieniach.",
   "ai.quota.exhaustedTitle": "Limit Etude AI został wyczerpany",
   "ai.quota.exhaustedDescription": "Wybierz plan, aby nadal korzystać z Etude AI, lub dodaj własny klucz API w Ustawieniach.",
-  "ai.quota.viewPlans": "Zobacz plany"
+  "ai.quota.viewPlans": "Zobacz plany",
+  "settings.onboarding.community.eyebrow": "Pierwszych 100 użytkowników",
+  "settings.onboarding.community.title": "Dziękujemy, że dołączasz wcześnie",
+  "settings.onboarding.community.lead": "Jesteś jedną z pierwszych 100 osób testujących Etude. Dołącz do naszego Discorda po wskazówki, sugestie i okazjonalne kupony.",
+  "settings.onboarding.community.discordTitle": "Społeczność Etude na Discordzie",
+  "settings.onboarding.community.discordHint": "discord.gg/zJzT8MQVc · Wskazówki, pomysły i kupony",
+  "settings.onboarding.community.open": "Otwórz"
 }

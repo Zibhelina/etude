@@ -6839,5 +6839,11 @@
   "study.leech.suspended": "Card suspended as a leech ({n} lapses)",
   "ai.quota.exhaustedTitle": "You’ve used your Etude AI quota",
   "ai.quota.exhaustedDescription": "Choose a plan to keep using Etude AI, or add your own API key in Settings.",
-  "ai.quota.viewPlans": "View plans"
+  "ai.quota.viewPlans": "View plans",
+  "settings.onboarding.community.eyebrow": "First 100 users",
+  "settings.onboarding.community.title": "Thank you for joining early",
+  "settings.onboarding.community.lead": "You’re one of the first 100 people trying Etude. Join our Discord to ask for tips, share suggestions, and catch occasional coupons and perks.",
+  "settings.onboarding.community.discordTitle": "Etude Discord community",
+  "settings.onboarding.community.discordHint": "discord.gg/zJzT8MQVc · Tips, suggestions & coupons",
+  "settings.onboarding.community.open": "Open"
 }

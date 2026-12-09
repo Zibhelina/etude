@@ -7535,5 +7535,11 @@
   "settings.onboarding.doneSettingsHint": "Sync и ИИ можно настроить в любое время в Настройках.",
   "ai.quota.exhaustedTitle": "Квота Etude AI исчерпана",
   "ai.quota.exhaustedDescription": "Выберите план, чтобы продолжить пользоваться Etude AI, или добавьте свой ключ API в Настройках.",
-  "ai.quota.viewPlans": "Смотреть планы"
+  "ai.quota.viewPlans": "Смотреть планы",
+  "settings.onboarding.community.eyebrow": "Первые 100 пользователей",
+  "settings.onboarding.community.title": "Спасибо, что вы с нами с самого начала",
+  "settings.onboarding.community.lead": "Вы среди первых 100 человек, пробующих Etude. Заходите в наш Discord за советами, идеями и периодическими купонами.",
+  "settings.onboarding.community.discordTitle": "Сообщество Etude в Discord",
+  "settings.onboarding.community.discordHint": "discord.gg/zJzT8MQVc · Советы, идеи и купоны",
+  "settings.onboarding.community.open": "Открыть"
 }

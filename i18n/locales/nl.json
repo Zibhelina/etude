@@ -6839,5 +6839,11 @@
   "settings.onboarding.doneSettingsHint": "Je kunt Sync en AI op elk moment instellen via Instellingen.",
   "ai.quota.exhaustedTitle": "Je Etude AI-tegoed is op",
   "ai.quota.exhaustedDescription": "Kies een abonnement om Etude AI te blijven gebruiken, of voeg je eigen API-sleutel toe in Instellingen.",
-  "ai.quota.viewPlans": "Bekijk plannen"
+  "ai.quota.viewPlans": "Bekijk plannen",
+  "settings.onboarding.community.eyebrow": "Eerste 100 gebruikers",
+  "settings.onboarding.community.title": "Bedankt dat je er vroeg bij bent",
+  "settings.onboarding.community.lead": "Je bent een van de eerste 100 mensen die Etude proberen. Kom naar onze Discord voor tips, suggesties en af en toe kortingscodes.",
+  "settings.onboarding.community.discordTitle": "Etude Discord-community",
+  "settings.onboarding.community.discordHint": "discord.gg/zJzT8MQVc · Tips, ideeën & coupons",
+  "settings.onboarding.community.open": "Openen"
 }

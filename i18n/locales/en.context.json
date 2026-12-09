@@ -28186,5 +28186,29 @@
   "ai.quota.viewPlans": {
     "description": "Action button label on the out-of-credits toast that opens the Plans section in Settings.",
     "kind": "button"
+  },
+  "settings.onboarding.community.eyebrow": {
+    "description": "Small uppercase badge label on the final onboarding thank-you screen for early adopters.",
+    "kind": "label"
+  },
+  "settings.onboarding.community.title": {
+    "description": "Main heading thanking the user for being among the first 100 Etude users.",
+    "kind": "heading"
+  },
+  "settings.onboarding.community.lead": {
+    "description": "Subtitle inviting the user to the Etude Discord server for tips, suggestions, and occasional coupons.",
+    "kind": "description"
+  },
+  "settings.onboarding.community.discordTitle": {
+    "description": "Title of the clickable Discord invite card on the final onboarding screen.",
+    "kind": "label"
+  },
+  "settings.onboarding.community.discordHint": {
+    "description": "Subtitle of the Discord invite card showing the invite URL and topics.",
+    "kind": "description"
+  },
+  "settings.onboarding.community.open": {
+    "description": "Short action label on the right side of the Discord invite card.",
+    "kind": "button"
   }
 }

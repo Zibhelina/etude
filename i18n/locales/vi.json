@@ -6491,5 +6491,11 @@
   "settings.onboarding.doneSettingsHint": "Bạn có thể thiết lập Sync và AI bất cứ lúc nào trong Cài đặt.",
   "ai.quota.exhaustedTitle": "Bạn đã dùng hết hạn mức Etude AI",
   "ai.quota.exhaustedDescription": "Chọn một gói để tiếp tục dùng Etude AI, hoặc thêm khóa API riêng trong Cài đặt.",
-  "ai.quota.viewPlans": "Xem các gói"
+  "ai.quota.viewPlans": "Xem các gói",
+  "settings.onboarding.community.eyebrow": "100 người dùng đầu tiên",
+  "settings.onboarding.community.title": "Cảm ơn bạn đã tham gia sớm",
+  "settings.onboarding.community.lead": "Bạn là một trong 100 người đầu tiên trải nghiệm Etude. Tham gia Discord của chúng tôi để hỏi mẹo học, góp ý và nhận các mã ưu đãi.",
+  "settings.onboarding.community.discordTitle": "Cộng đồng Etude trên Discord",
+  "settings.onboarding.community.discordHint": "discord.gg/zJzT8MQVc · Mẹo, góp ý & mã ưu đãi",
+  "settings.onboarding.community.open": "Mở"
 }

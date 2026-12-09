@@ -6839,5 +6839,11 @@
   "settings.onboarding.doneSettingsHint": "Sync ve yapay zeka ayarlarını istediğiniz zaman Ayarlar’dan yapılandırabilirsiniz.",
   "ai.quota.exhaustedTitle": "Etude AI kotanız doldu",
   "ai.quota.exhaustedDescription": "Etude AI kullanmaya devam etmek için bir plan seçin veya Ayarlar’dan kendi API anahtarınızı ekleyin.",
-  "ai.quota.viewPlans": "Planları gör"
+  "ai.quota.viewPlans": "Planları gör",
+  "settings.onboarding.community.eyebrow": "İlk 100 kullanıcı",
+  "settings.onboarding.community.title": "Erken katıldığınız için teşekkürler",
+  "settings.onboarding.community.lead": "Etude’ü deneyen ilk 100 kişiden birisiniz. İpuçları sormak, öneri paylaşmak ve zaman zaman kuponlar yakalamak için Discord’umuza katılın.",
+  "settings.onboarding.community.discordTitle": "Etude Discord topluluğu",
+  "settings.onboarding.community.discordHint": "discord.gg/zJzT8MQVc · İpuçları, öneriler ve kuponlar",
+  "settings.onboarding.community.open": "Aç"
 }

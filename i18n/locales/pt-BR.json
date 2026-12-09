@@ -7487,5 +7487,11 @@
   "study.leech.suspended": "Card suspenso como sanguessuga ({n} lapsos)",
   "ai.quota.exhaustedTitle": "Sua cota do Etude AI acabou",
   "ai.quota.exhaustedDescription": "Escolha um plano para continuar usando o Etude AI, ou adicione sua própria chave de API em Configurações.",
-  "ai.quota.viewPlans": "Ver planos"
+  "ai.quota.viewPlans": "Ver planos",
+  "settings.onboarding.community.eyebrow": "Primeiros 100 usuários",
+  "settings.onboarding.community.title": "Obrigado por chegar cedo",
+  "settings.onboarding.community.lead": "Você é um dos 100 primeiros usuários do Etude. Entre no nosso Discord para pedir dicas, enviar sugestões e aproveitar cupons e vantagens exclusivas.",
+  "settings.onboarding.community.discordTitle": "Comunidade Etude no Discord",
+  "settings.onboarding.community.discordHint": "discord.gg/zJzT8MQVc · Dicas, sugestões e cupons",
+  "settings.onboarding.community.open": "Abrir"
 }

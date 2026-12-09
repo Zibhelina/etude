@@ -1222,9 +1222,11 @@ export function ChatPage({ id, active = true, strip, plus, onFocus }: { id: stri
       box.style.height = "";
       box.inert = false;
     } else {
-      // Freeze to the pane's visible height so a tall scrollable note in the same pane never stretches hidden chats.
-      const paneH = box.closest<HTMLElement>(".note-pane-box")?.clientHeight || box.offsetHeight;
-      if (paneH > 0) box.style.height = `${paneH}px`;
+      // In split panes, freeze hidden chats to the pane's visible height (scaled by live pane zoom)
+      // so a tall scrollable note in the same pane never stretches them and zoom never overflows past the viewport.
+      const multi = !!box.closest(".notes-split.is-multi");
+      const paneH = multi ? (box.closest<HTMLElement>(".note-pane-box")?.clientHeight || 0) : 0;
+      box.style.height = paneH > 0 ? `calc(${paneH}px / var(--pane-zoom, 1))` : "";
       box.inert = true;
     }
   }, [key, active]);

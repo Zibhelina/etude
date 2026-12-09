@@ -110,16 +110,28 @@ export function cleanTitle(v: unknown): string | null {
   return t || null;
 }
 /** Which kind a .etude file says it is, from its first bytes (the kind is written first), without reading it whole. */
-function peekKind(path: string): NativeKind {
+function peekHead(path: string): { kind: NativeKind; pageTitle?: string } {
   let fd: number | null = null;
   try {
     fd = fs.openSync(path, "r");
-    const buf = Buffer.alloc(160);
-    const n = fs.readSync(fd, buf, 0, 160, 0);
-    const kind = /"kind"\s*:\s*"(page|canvas|kanban)"/.exec(buf.toString("utf8", 0, n))?.[1];
-    return (kind as NativeKind | undefined) ?? "page";
+    const buf = Buffer.alloc(512);
+    const n = fs.readSync(fd, buf, 0, 512, 0);
+    const raw = buf.toString("utf8", 0, n);
+    const kind = (/"kind"\s*:\s*"(page|canvas|kanban)"/.exec(raw)?.[1] as NativeKind | undefined) ?? "page";
+    // Only inspect header keys before the body ("doc" / "scene" / "board") so nested block/card titles never match.
+    const bodyAt = raw.search(/"(?:doc|scene|board)"\s*:/);
+    const head = bodyAt >= 0 ? raw.slice(0, bodyAt) : raw;
+    const tm = /"title"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(head);
+    let pageTitle: string | undefined;
+    if (tm) {
+      try {
+        const parsed = JSON.parse(`"${tm[1]}"`);
+        if (typeof parsed === "string" && parsed.trim()) pageTitle = parsed.trim();
+      } catch {}
+    }
+    return pageTitle ? { kind, pageTitle } : { kind };
   } catch {
-    return "page";
+    return { kind: "page" };
   } finally {
     if (fd !== null) fs.closeSync(fd);
   }
@@ -440,9 +452,10 @@ export class Folders {
     const dir = !rel || !!st?.isDirectory();
     const type: LocalType = dir ? "dir" : localType(name);
     const at = st ? st.mtimeMs : 0;
+    const head = !dir && type === "etude" && st ? peekHead(rel ? join(resolve(folder.path), ...rel.split("/")) : folder.path) : null;
     return {
       id: fsId(folder.id, rel),
-      kind: dir ? "folder" : type === "pdf" ? "pdf" : type === "web" ? "web" : type === "etude" ? (st ? peekKind(rel ? join(resolve(folder.path), ...rel.split("/")) : folder.path) : "page") : "file",
+      kind: dir ? "folder" : type === "pdf" ? "pdf" : type === "web" ? "web" : type === "etude" ? (head?.kind ?? "page") : "file",
       parentId: rel ? fsId(folder.id, parentRel(rel)) : null,
       title: type === "markdown" || type === "etude" ? name.replace(TITLED, "") : name,
       icon: null,
@@ -455,7 +468,15 @@ export class Folders {
       ...(dir ? {} : { empty: st?.size === 0 }),
       pinned: null,
       opened: null,
-      local: { folder: folder.id, path: rel, name: rel ? name : basename(folder.path) || folder.path, type, size: dir || !st ? 0 : st.size, ...(rel ? {} : { root: { path: folder.path, missing: folder.missing, hidden: folder.hidden } }) },
+      local: {
+        folder: folder.id,
+        path: rel,
+        name: rel ? name : basename(folder.path) || folder.path,
+        type,
+        size: dir || !st ? 0 : st.size,
+        ...(head?.pageTitle ? { pageTitle: head.pageTitle } : {}),
+        ...(rel ? {} : { root: { path: folder.path, missing: folder.missing, hidden: folder.hidden } }),
+      },
     };
   }
 

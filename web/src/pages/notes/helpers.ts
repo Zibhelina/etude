@@ -59,6 +59,10 @@ export const display = (n: { title: string; kind?: string }) =>
               ? t("notes.untitled.kanban")
               : t("notes.untitled.page"));
 
+/** A tab's label: a page or board kept as a file shows its page title when set, otherwise its filename. */
+export const tabDisplay = (n: { title: string; kind?: string; local?: { pageTitle?: string } }) =>
+  n.local?.pageTitle?.trim() || display(n);
+
 /** A note's glyph when it has no icon of its own. */
 export const fallbackIcon = (n: { kind?: string }) =>
   n.kind === "canvas" ? "🎨" : n.kind === "pdf" ? "📕" : n.kind === "web" ? "◈" : n.kind === "kanban" ? "▥" : "📄";

@@ -417,6 +417,7 @@ test("folders: a page is a .etude file: made, read, saved and renamed where it i
   assert.equal(titled.id, renamed.id);
   assert.equal(titled.title, "Reading list");
   assert.equal(titled.local.pageTitle, "Books I mean to read");
+  assert.equal(e.folders.children(fsId(f.id, "Journal")).find((r) => r.id === renamed.id)?.local.pageTitle, "Books I mean to read");
   const onDisk = JSON.parse(readFileSync(join(dir, "Journal", "Reading list.etude"), "utf8"));
   assert.deepEqual(Object.keys(onDisk), ["etude", "kind", "title", "icon", "look", "doc"]);
   assert.equal(onDisk.title, "Books I mean to read");

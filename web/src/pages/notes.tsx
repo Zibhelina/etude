@@ -46,6 +46,7 @@ import {
   buildTree,
   diskRows,
   display,
+  tabDisplay,
   GROUP_DRAG,
   hitTabDrop,
   isFile,
@@ -244,7 +245,7 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, zoom, strip, p
   const bump = noteId ? (ctx.bumps[noteId] ?? 0) : 0;
   const seen = useRef<{ id: string | null; bump: number; retry: number }>({ id: null, bump: 0, retry: 0 });
   const isNoteTab = !!noteId && !isStartTab(noteId) && !isChatTab(noteId) && !isWebTab(noteId) && !isScreenTab(noteId);
-  // Instant tab switching: if this note was already opened or primed in this session, render it immediately
+  // Instant tab switching: if this note was already opened or primed in this session, render it on frame 0
   // while revalidating in the background instead of blanking the pane over network latency.
   const loaded = isNoteTab
     ? (note && note.id === noteId ? note : (ctx.primed.get(noteId) ?? ctx.getCachedNote(noteId) ?? null))
@@ -278,7 +279,7 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, zoom, strip, p
       if (base.current?.id === n.id) base.current = { id: n.id, updated: n.updated, doc: n.doc ?? sent.doc ?? base.current.doc };
       if (stamp.current?.id === n.id) stamp.current = { id: n.id, updated: n.updated };
       if (fileText.current?.id === n.id && typeof n.content === "string") fileText.current = { id: n.id, text: n.content.replace(/\r\n/g, "\n") };
-      ctx.patchRow(n.id, { title: n.title, updated: n.updated });
+      ctx.patchRow(n.id, { title: n.title, updated: n.updated, ...(n.local ? { local: n.local } : {}) });
     },
     hooks,
   );
@@ -309,6 +310,15 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, zoom, strip, p
   }, [loaded, saver.has]);
   useEffect(() => {
     if (!loaded) return;
+    if (loaded.local) {
+      const row = ctx.byIdRef.current.get(loaded.id);
+      if (row?.local && row.local.pageTitle !== loaded.local.pageTitle) {
+        const local = { ...row.local };
+        if (loaded.local.pageTitle) local.pageTitle = loaded.local.pageTitle;
+        else delete local.pageTitle;
+        ctx.patchRow(loaded.id, { local });
+      }
+    }
     if (!saver.has(loaded.id)) {
       bases.current.set(loaded.id, {
         updated: loaded.updated,
@@ -457,7 +467,7 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, zoom, strip, p
       activeCtrl?.abort();
     };
   }, [noteId, isNoteTab, bump, retryNonce]);
-  // If a transient network error hit while opening a tab, retry automatically when the connection or window comes back.
+  // If a transient network error hit while opening a tab, retry automatically as soon as the connection or window comes back.
   useEffect(() => {
     if (!loadError) return;
     const retry = () => setRetryNonce((n) => n + 1);
@@ -687,7 +697,7 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, zoom, strip, p
       <span className="flex-1" />
     </div>
   );
-  // Keep the tab bar mounted while a note loads, retries after a network error, or waits for the list.
+  // Keep the tab bar mounted while a note loads, retries after a network blip, or waits for the list.
   const fallbackTop = (
     <div className="note-topbar">
       {back && (
@@ -695,7 +705,7 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, zoom, strip, p
           <ChevronRight className="size-4 rotate-180" /> {tr("notes.notebook")}
         </button>
       )}
-      {strip ?? (row ? <span className="ns-tabname">{display(row)}</span> : null)}
+      {strip ?? (row ? <span className="ns-tabname">{tabDisplay(row)}</span> : null)}
       {plus}
       <span className="flex-1" />
     </div>
@@ -831,7 +841,17 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, zoom, strip, p
                 ctx.patchRow(shown.id, { title });
                 queueSave(shown.id, { title });
               }}
-              onPageTitle={(pageTitle) => queueSave(shown.id, { pageTitle })}
+              onPageTitle={(pageTitle) => {
+                const row = ctx.byIdRef.current.get(shown.id);
+                if (row?.local) {
+                  const trimmed = pageTitle.trim();
+                  const local = { ...row.local };
+                  if (trimmed) local.pageTitle = trimmed;
+                  else delete local.pageTitle;
+                  ctx.patchRow(shown.id, { local });
+                }
+                queueSave(shown.id, { pageTitle });
+              }}
               onBoard={(board) => queueSave(shown.id, { board })}
             />
           ) : shown && shown.kind === "pdf" ? (
@@ -876,7 +896,17 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, zoom, strip, p
                 ctx.patchRow(shown.id, { title });
                 queueSave(shown.id, { title });
               }}
-              onPageTitle={(pageTitle) => queueSave(shown.id, { pageTitle })}
+              onPageTitle={(pageTitle) => {
+                const row = ctx.byIdRef.current.get(shown.id);
+                if (row?.local) {
+                  const trimmed = pageTitle.trim();
+                  const local = { ...row.local };
+                  if (trimmed) local.pageTitle = trimmed;
+                  else delete local.pageTitle;
+                  ctx.patchRow(shown.id, { local });
+                }
+                queueSave(shown.id, { pageTitle });
+              }}
               onDoc={(doc) => queueSave(shown.id, { doc })}
               onIcon={(icon) => {
                 ctx.patchRow(shown.id, { icon });
@@ -995,7 +1025,7 @@ export function NotesPage({
   const [newFileIn, setNewFileIn] = useState<string | null | undefined>(undefined);
   // A note just made, handed to the pane that opens it so it shows without a reload.
   const primed = useRef(new Map<string, Note>()).current;
-  // Session cache of recently opened notes (LRU, 32 entries) so switching tabs never flashes blank over network latency.
+  // Session cache of recently opened notes (LRU, 32 entries) so switching tabs never flashes blank over remote latency.
   const noteCache = useRef(new Map<string, Note>()).current;
   const getCachedNote = useCallback((nid: string) => noteCache.get(nid), [noteCache]);
   const cacheNote = useCallback(
@@ -1637,7 +1667,7 @@ export function NotesPage({
       : isStartTab(t)
         ? { id: t, kind: "new", title: "New tab" }
         : byIdRef.current.get(t)
-          ? { id: t, kind: byIdRef.current.get(t)!.kind, title: display(byIdRef.current.get(t)!) }
+          ? { id: t, kind: byIdRef.current.get(t)!.kind, title: tabDisplay(byIdRef.current.get(t)!) }
           : null;
     if (!base || !p) return base;
     const g = groupOf(p, t);
@@ -1772,7 +1802,7 @@ export function NotesPage({
   const startTabDrag = (pane: string, note: string, e: React.PointerEvent<HTMLElement>) => {
     if (phone || e.button !== 0) return;
     const n = listRef.current?.find((x) => x.id === note);
-    const label = n ? display(n) : isChatTab(note) ? dockState().metas[chatKey(note)]?.title || tr("notes.tabs.newChat") : tr("notes.kind.page");
+    const label = n ? tabDisplay(n) : isChatTab(note) ? dockState().metas[chatKey(note)]?.title || tr("notes.tabs.newChat") : tr("notes.kind.page");
     runTabDrag(pane, note, label, e, (drop) => {
       if (drop === "panel") return chatToSide(pane, note);
       void flushAll().then(() => setLayout((l) => moveTab(l, pane, note, drop) ?? l));
@@ -1929,7 +1959,14 @@ export function NotesPage({
         if (isFsId(rid)) {
           void flushAll()
             .then(() => api.updateNote(rid, { title }))
-            .then((n) => (diskMoved(rid, n.id), reload()))
+            .then((n) => {
+              primed.set(n.id, n);
+              const swap = (rows: NoteSummary[]) => (rows.some((x) => x.id === rid) ? rows.map((x) => (x.id === rid ? n : x)) : rows);
+              setDisk((d) => ({ roots: swap(d.roots), dirs: Object.fromEntries(Object.entries(d.dirs).map(([k, v]) => [k, swap(v)])) }));
+              setMarked(swap);
+              diskMoved(rid, n.id);
+              return reload();
+            })
             .catch((e) => (toast.error((e as Error).message), void reload().catch(() => {})));
           return;
         }

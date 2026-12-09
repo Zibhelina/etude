@@ -200,13 +200,15 @@ export function Sidebar({ path, mode, onMode }: { path: string; mode: "open" | "
     }
   }, []);
 
-  const hasOpenOverlay = useCallback(
-    () =>
-      !!document.querySelector(
-        '[data-radix-popper-content-wrapper], [role="dialog"][data-state="open"], [data-slot="popover-content"][data-state="open"], [data-slot="dropdown-menu-content"][data-state="open"], [data-slot="context-menu-content"][data-state="open"], [data-slot="select-content"][data-state="open"]',
-      ),
-    [],
-  );
+  const OVERLAY_SELECTOR =
+    '[data-radix-popper-content-wrapper], [role="menu"][data-state="open"], [role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"], [data-slot="popover-content"][data-state="open"], [data-slot="dropdown-menu-content"][data-state="open"], [data-slot="dropdown-menu-sub-content"][data-state="open"], [data-slot="context-menu-content"][data-state="open"], [data-slot="context-menu-sub-content"][data-state="open"], [data-slot="select-content"][data-state="open"], [data-slot="dialog-content"][data-state="open"], [data-slot="dialog-overlay"][data-state="open"], [data-slot="alert-dialog-content"][data-state="open"], [data-slot="alert-dialog-overlay"][data-state="open"]';
+
+  const hasOpenOverlay = useCallback(() => !!document.querySelector(OVERLAY_SELECTOR), []);
+
+  const isInOverlay = useCallback((target: Node | null) => {
+    const el = target instanceof Element ? target : target?.parentElement;
+    return !!el?.closest(OVERLAY_SELECTOR);
+  }, []);
 
   const closePeek = useCallback(() => {
     clearTimers();
@@ -342,7 +344,7 @@ export function Sidebar({ path, mode, onMode }: { path: string; mode: "open" | "
     const otherKind: DrawerKind = peek === "notes" ? "agents" : "notes";
 
     const onMove = (e: PointerEvent) => {
-      if (drawerDragRef.current !== null) {
+      if (drawerDragRef.current !== null || hasOpenOverlay() || isInOverlay(e.target as Node | null)) {
         cancelPeekClose();
         clearSwitch();
         return;
@@ -430,6 +432,7 @@ export function Sidebar({ path, mode, onMode }: { path: string; mode: "open" | "
       schedulePeekClose(150);
     };
     const onDocLeave = () => {
+      if (hasOpenOverlay()) return;
       clearSwitch();
       schedulePeekClose(150);
     };
@@ -440,7 +443,7 @@ export function Sidebar({ path, mode, onMode }: { path: string; mode: "open" | "
       document.removeEventListener("pointermove", onMove, true);
       document.removeEventListener("mouseleave", onDocLeave);
     };
-  }, [peek, cancelPeekClose, cancelPeekOpen, schedulePeekClose]);
+  }, [peek, cancelPeekClose, cancelPeekOpen, schedulePeekClose, hasOpenOverlay, isInOverlay]);
 
   // Animated mount/unmount for docked drawer (width 0 <-> 284px).
   useEffect(() => {
@@ -506,7 +509,7 @@ export function Sidebar({ path, mode, onMode }: { path: string; mode: "open" | "
       if (drawerDragRef.current !== null) return;
       const target = e.target as Node | null;
       if (!target) return;
-      if (peekRef.current?.contains(target) || sidebarRef.current?.contains(target)) return;
+      if (peekRef.current?.contains(target) || sidebarRef.current?.contains(target) || isInOverlay(target)) return;
       closePeek();
     };
     const onKeyDown = (e: KeyboardEvent) => {
@@ -518,7 +521,7 @@ export function Sidebar({ path, mode, onMode }: { path: string; mode: "open" | "
       document.removeEventListener("pointerdown", onPointerDown, true);
       document.removeEventListener("keydown", onKeyDown);
     };
-  }, [peek, closePeek, hasOpenOverlay]);
+  }, [peek, closePeek, hasOpenOverlay, isInOverlay]);
 
   const runNoteDrawerAction = (a: NotesAction) => {
     if (!runNotesAction(a)) {
@@ -591,7 +594,7 @@ export function Sidebar({ path, mode, onMode }: { path: string; mode: "open" | "
                 if (isDocked) return;
                 const row = (e.target as HTMLElement | null)?.closest?.(".note-row");
                 if (!row || row.getAttribute("data-kind") === "folder") return;
-                if ((e.target as HTMLElement | null)?.closest?.(".note-row-fold, .note-row-acts")) return;
+                if ((e.target as HTMLElement | null)?.closest?.(".note-row-chev, .note-row-fold, .note-row-acts, .note-row-rename")) return;
                 closePeek();
               }}
             >

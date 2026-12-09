@@ -82,8 +82,8 @@ document.querySelector("[data-theme-toggle]")?.addEventListener("click", (e) => 
             </div>
           </div>
           <div class="nav-drawer-actions">
-            <a class="btn btn-primary btn-lg" href="${dlHref}">${PT ? "Baixar grátis" : "Download free"}</a>
-            <a class="btn btn-lg" href="${appHref}">${PT ? "Testar no navegador" : "Try web app"}</a>
+            <a class="btn btn-primary btn-lg cta-dl" href="${dlHref}"><span class="cta-desk">${PT ? "Baixar grátis" : "Download free"}</span><span class="cta-mob">${PT ? "App desktop" : "Desktop app"}</span></a>
+            <a class="btn btn-lg cta-web" href="${appHref}"><span class="cta-desk">${PT ? "Testar no navegador" : "Try web app"}</span><span class="cta-mob">${PT ? "Abrir no navegador" : "Open web app"}</span></a>
           </div>
           <div class="nav-drawer-meta">
             <a href="${LOCALE_ROOT}compare">${PT ? "Comparar" : "Compare"}</a>
@@ -97,25 +97,129 @@ document.querySelector("[data-theme-toggle]")?.addEventListener("click", (e) => 
     drawer.querySelectorAll("[data-theme-set]").forEach((b) => {
       b.addEventListener("click", () => applyTheme(b.dataset.themeSet === "dark" ? "dark" : "light"));
     });
+    const panel = drawer.querySelector(".nav-drawer-panel");
     const openLabel = PT ? "Abrir menu" : "Open menu";
     const closeLabel = PT ? "Fechar menu" : "Close menu";
+    const bgEls = () => [...document.querySelectorAll("main, footer, .docs-shell, .docs-mobile-bar")];
+    const focusables = () =>
+      panel
+        ? [...panel.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+            .filter((el) => el.offsetParent !== null && getComputedStyle(el).visibility !== "hidden")
+        : [];
     const setOpen = (open, { restoreFocus = false } = {}) => {
       drawer.classList.toggle("is-open", open);
       drawer.setAttribute("aria-hidden", String(!open));
       toggle.setAttribute("aria-expanded", String(open));
       toggle.setAttribute("aria-label", open ? closeLabel : openLabel);
       document.documentElement.classList.toggle("nav-locked", open);
-      if (!open && restoreFocus) toggle.focus();
+      bgEls().forEach((el) => { if ("inert" in el) el.inert = open; });
+      if (open) {
+        requestAnimationFrame(() => focusables()[0]?.focus());
+      } else if (restoreFocus) {
+        toggle.focus();
+      }
     };
     toggle.addEventListener("click", () => setOpen(!drawer.classList.contains("is-open")));
     drawer.addEventListener("click", (e) => {
-      if (e.target.closest("[data-nav-close], [data-nav-link]")) setOpen(false);
+      if (e.target.closest("[data-nav-close]")) setOpen(false, { restoreFocus: true });
+      else if (e.target.closest("[data-nav-link]")) setOpen(false);
     });
     addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && drawer.classList.contains("is-open")) setOpen(false, { restoreFocus: true });
+      if (!drawer.classList.contains("is-open")) return;
+      if (e.key === "Escape") {
+        setOpen(false, { restoreFocus: true });
+        return;
+      }
+      if (e.key === "Tab") {
+        const list = focusables();
+        if (!list.length) return;
+        const first = list[0], last = list[list.length - 1];
+        if (e.shiftKey) {
+          if (document.activeElement === first || !panel?.contains(document.activeElement)) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else if (document.activeElement === last || !panel?.contains(document.activeElement)) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
     });
     matchMedia("(min-width: 980px)").addEventListener?.("change", (e) => {
       if (e.matches && drawer.classList.contains("is-open")) setOpen(false);
     });
   }
+}
+
+// /sync billing toggle + ?bill=monthly|yearly URL query sync
+{
+  const bar = document.querySelector("[data-billing]");
+  if (bar) {
+    const setMode = (mode, { updateUrl = true } = {}) => {
+      const m = mode === "monthly" ? "monthly" : "yearly";
+      const y = m === "yearly";
+      bar.querySelectorAll("[data-bill]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.bill === m)));
+      document.querySelectorAll("[data-price-y]").forEach((el) => (el.textContent = y ? el.dataset.priceY : el.dataset.priceM));
+      document.querySelectorAll("[data-unit-y]").forEach((el) => (el.textContent = y ? el.dataset.unitY : el.dataset.unitM));
+      document.querySelectorAll("[data-sub-y]").forEach((el) => (el.textContent = y ? el.dataset.subY : el.dataset.subM));
+      document.querySelectorAll("[data-plan-href-y]").forEach((el) => (el.href = y ? el.dataset.planHrefY : el.dataset.planHrefM));
+      if (updateUrl) {
+        try {
+          const url = new URL(location.href);
+          url.searchParams.set("bill", m);
+          history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+        } catch {}
+      }
+    };
+    const param = new URLSearchParams(location.search).get("bill");
+    setMode(param === "monthly" ? "monthly" : "yearly", { updateUrl: false });
+    bar.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-bill]");
+      if (b) setMode(b.dataset.bill, { updateUrl: true });
+    });
+  }
+}
+
+// /sync responsive E2E disclosure: open on desktop (>= 641px), collapsed by default on mobile (<= 640px)
+{
+  const detailsList = [...document.querySelectorAll("details.pg-more-details")];
+  if (detailsList.length) {
+    const mqDesk = matchMedia("(min-width: 641px)");
+    const syncDetails = () => {
+      detailsList.forEach((d) => { d.open = mqDesk.matches; });
+    };
+    syncDetails();
+    mqDesk.addEventListener?.("change", syncDetails);
+  }
+}
+
+// Compact mobile accordion footer (<= 640px; desktop/tablet stay open via CSS)
+{
+  const groups = [...document.querySelectorAll(".footer .wrap > div:not(.footer-brand-col):not(.fine)")];
+  const mqMobile = matchMedia("(max-width: 640px)");
+  groups.forEach((group) => {
+    const h4 = group.querySelector("h4");
+    const ul = group.querySelector("ul");
+    if (!h4 || !ul || h4.querySelector(".footer-acc-btn")) return;
+    const label = h4.textContent.trim();
+    group.dataset.footerGroup = "false";
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "footer-acc-btn";
+    btn.setAttribute("aria-expanded", "false");
+    const textSpan = document.createElement("span");
+    textSpan.textContent = label;
+    const icSpan = document.createElement("span");
+    icSpan.className = "footer-acc-ic";
+    icSpan.setAttribute("aria-hidden", "true");
+    btn.append(textSpan, icSpan);
+    h4.textContent = "";
+    h4.appendChild(btn);
+    btn.addEventListener("click", () => {
+      if (!mqMobile.matches) return;
+      const open = group.dataset.footerGroup !== "true";
+      group.dataset.footerGroup = String(open);
+      btn.setAttribute("aria-expanded", String(open));
+    });
+  });
 }

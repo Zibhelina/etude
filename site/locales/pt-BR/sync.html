@@ -37,9 +37,12 @@ description: O Etude Sync mantém sua coleção igual no celular e nos computado
     </div>
     <div class="pg-prose">
       <p>Ao configurar o Sync, seu dispositivo cria uma chave aleatória. Tudo que sai do dispositivo é protegido com ela antes: texto dos cards, respostas, revisões, imagens e até nomes dos decks. Nosso servidor recebe apenas a cópia protegida.</p>
-      <p>A chave em si nunca chega até nós. Para que seus outros dispositivos possam abri-la, o Etude protege a chave novamente com sua <b>senha do Sync</b> e também com uma <b>chave de recuperação</b> que você anota. Um celular novo baixa a chave protegida e a abre com sua senha. Não temos a senha, então não podemos abri-la; o mesmo vale para quem invadir o servidor ou nos pedir seus dados.</p>
-      <p>Entrar na sua conta (com um link enviado por e-mail ou uma chave de acesso) apenas confirma sua identidade. Desbloquear sua coleção é uma etapa separada, realizada no seu dispositivo.</p>
-      <p><b>Ou sincronize sem senha.</b> Se preferir não guardar uma senha, o servidor pode guardar a chave para você, protegida por uma chave que só ele possui, e entregá-la aos seus dispositivos depois que você entrar. Tudo continua criptografado em trânsito e em repouso, mas não mais de ponta a ponta: nós poderíamos ler sua coleção, assim como quem tiver acesso ao seu e-mail. Você pode adicionar uma senha depois em Configurações → Sync, e a cópia da chave no servidor será excluída na mesma etapa.</p>
+      <details class="pg-more-details" open>
+        <summary>Como funcionam a criptografia e a chave de recuperação</summary>
+        <p>A chave em si nunca chega até nós. Para que seus outros dispositivos possam abri-la, o Etude protege a chave novamente com sua <b>senha do Sync</b> e também com uma <b>chave de recuperação</b> que você anota. Um celular novo baixa a chave protegida e a abre com sua senha. Não temos a senha, então não podemos abri-la; o mesmo vale para quem invadir o servidor ou nos pedir seus dados.</p>
+        <p>Entrar na sua conta (com um link enviado por e-mail ou uma chave de acesso) apenas confirma sua identidade. Desbloquear sua coleção é uma etapa separada, realizada no seu dispositivo.</p>
+        <p><b>Ou sincronize sem senha.</b> Se preferir não guardar uma senha, o servidor pode guardar a chave para você, protegida por uma chave que só ele possui, e entregá-la aos seus dispositivos depois que você entrar. Tudo continua criptografado em trânsito e em repouso, mas não mais de ponta a ponta: nós poderíamos ler sua coleção, assim como quem tiver acesso ao seu e-mail. Você pode adicionar uma senha depois em Configurações → Sync, e a cópia da chave no servidor será excluída na mesma etapa.</p>
+      </details>
       <p class="fineprint">O que o servidor vê: seu endereço de e-mail, quanto você armazena e quando seus dispositivos enviam dados. Os detalhes estão na <a href="privacy">Política de Privacidade</a>. O esquema usa AES-256-GCM, com a senha reforçada por Argon2id.</p>
     </div>
   </div>
@@ -48,37 +51,43 @@ description: O Etude Sync mantém sua coleção igual no celular e nos computado
 <section class="pg-section" id="plans">
   <div class="wrap">
     <p class="opus">III. <span>planos</span></p>
-    <h2 class="pg-h2">Escolha o armazenamento e os créditos de IA de que precisa.</h2>
+    <div class="sync-plans-head">
+      <h2 class="pg-h2">Escolha o armazenamento e os créditos de IA de que precisa.</h2>
+      <div class="billing-toggle" data-billing role="group" aria-label="Período de cobrança">
+        <button type="button" data-bill="monthly" aria-pressed="false">Mensal</button>
+        <button type="button" data-bill="yearly" aria-pressed="true">Anual <span class="billing-save">Economize 33%</span></button>
+      </div>
+    </div>
     <div class="plans">
       <div class="plan">
         <h3>Basic</h3>
-        <p class="price"><b>US$40</b> <span>/ ano</span></p>
+        <p class="price"><b data-price-y="US$40" data-price-m="US$5">US$40</b> <span data-unit-y="/ ano" data-unit-m="/ mês">/ ano</span></p>
         <ul class="reqs">
           <li><span><b>2 GB</b> de armazenamento criptografado</span></li>
-          <li><span><b>5,000</b> créditos de IA do Etude / mês</span></li>
-          <li><span>Ou US$5 / mês · cancele quando quiser</span></li>
+          <li><span><b>5.000</b> créditos de IA do Etude / mês</span></li>
+          <li><span data-sub-y="Ou US$5 / mês · cancele quando quiser" data-sub-m="Ou US$40 / ano (economize 33%) · cancele quando quiser">Ou US$5 / mês · cancele quando quiser</span></li>
         </ul>
-        <a class="btn btn-lg" href="https://sync.etude.study/account/sync?tier=basic&amp;plan=yearly">Escolha Basic</a>
+        <a class="btn btn-lg" data-plan-href-y="https://sync.etude.study/account/sync?tier=basic&amp;plan=yearly" data-plan-href-m="https://sync.etude.study/account/sync?tier=basic&amp;plan=monthly" href="https://sync.etude.study/account/sync?tier=basic&amp;plan=yearly">Escolha Basic</a>
       </div>
       <div class="plan plan-best">
         <h3>Plus <span class="save">economize 33% no plano anual</span></h3>
-        <p class="price"><b>US$80</b> <span>/ ano</span></p>
+        <p class="price"><b data-price-y="US$80" data-price-m="US$10">US$80</b> <span data-unit-y="/ ano" data-unit-m="/ mês">/ ano</span></p>
         <ul class="reqs">
           <li><span><b>20 GB</b> de armazenamento criptografado</span></li>
-          <li><span><b>20,000</b> créditos de IA do Etude / mês</span></li>
-          <li><span>Ou US$10 / mês · cancele quando quiser</span></li>
+          <li><span><b>20.000</b> créditos de IA do Etude / mês</span></li>
+          <li><span data-sub-y="Ou US$10 / mês · cancele quando quiser" data-sub-m="Ou US$80 / ano (economize 33%) · cancele quando quiser">Ou US$10 / mês · cancele quando quiser</span></li>
         </ul>
-        <a class="btn btn-primary btn-lg" href="https://sync.etude.study/account/sync?tier=plus&amp;plan=yearly">Escolha Plus</a>
+        <a class="btn btn-primary btn-lg" data-plan-href-y="https://sync.etude.study/account/sync?tier=plus&amp;plan=yearly" data-plan-href-m="https://sync.etude.study/account/sync?tier=plus&amp;plan=monthly" href="https://sync.etude.study/account/sync?tier=plus&amp;plan=yearly">Escolha Plus</a>
       </div>
       <div class="plan">
         <h3>Max</h3>
-        <p class="price"><b>US$160</b> <span>/ ano</span></p>
+        <p class="price"><b data-price-y="US$160" data-price-m="US$20">US$160</b> <span data-unit-y="/ ano" data-unit-m="/ mês">/ ano</span></p>
         <ul class="reqs">
           <li><span><b>100 GB</b> de armazenamento criptografado</span></li>
-          <li><span><b>60,000</b> créditos de IA do Etude / mês</span></li>
-          <li><span>Ou US$20 / mês · cancele quando quiser</span></li>
+          <li><span><b>60.000</b> créditos de IA do Etude / mês</span></li>
+          <li><span data-sub-y="Ou US$20 / mês · cancele quando quiser" data-sub-m="Ou US$160 / ano (economize 33%) · cancele quando quiser">Ou US$20 / mês · cancele quando quiser</span></li>
         </ul>
-        <a class="btn btn-lg" href="https://sync.etude.study/account/sync?tier=max&amp;plan=yearly">Escolha Max</a>
+        <a class="btn btn-lg" data-plan-href-y="https://sync.etude.study/account/sync?tier=max&amp;plan=yearly" data-plan-href-m="https://sync.etude.study/account/sync?tier=max&amp;plan=monthly" href="https://sync.etude.study/account/sync?tier=max&amp;plan=yearly">Escolha Max</a>
       </div>
     </div>
     <p class="fineprint plans-note">Toda conta gratuita recebe <b>1.000 créditos de IA de boas-vindas</b> (uma vez) e mais <b>100 créditos/mês</b>, sem precisar de cartão. Precisa de créditos extras em qualquer plano? Pacotes pré-pagos nunca expiram: <b>10.000 créditos por US$5</b> ou <b>50.000 créditos por US$20</b>. Usar sua própria chave de API (OpenRouter, OpenAI, ChatGPT ou modelos locais) continua grátis em todos os planos. Os preços estão em dólares americanos, acrescidos de impostos quando aplicáveis. Os pagamentos são processados pela Polar, responsável pela venda. Consulte os <a href="terms">Termos</a> e a <a href="refunds">Política de Reembolso</a>.</p>

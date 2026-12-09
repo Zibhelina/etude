@@ -87,10 +87,11 @@ $("[data-theme-toggle]")?.addEventListener("click", (e) => {
             </div>
           </div>
           <div class="nav-drawer-actions">
-            <a class="btn btn-primary btn-lg" href="download.html">${PT ? "Baixar grátis" : "Download free"}</a>
-            <a class="btn btn-lg" href="${appHref}">${PT ? "Testar no navegador" : "Try web app"}</a>
+            <a class="btn btn-primary btn-lg cta-dl" href="download.html"><span class="cta-desk">${PT ? "Baixar grátis" : "Download free"}</span><span class="cta-mob">${PT ? "App desktop" : "Desktop app"}</span></a>
+            <a class="btn btn-lg cta-web" href="${appHref}"><span class="cta-desk">${PT ? "Testar no navegador" : "Try web app"}</span><span class="cta-mob">${PT ? "Abrir no navegador" : "Open web app"}</span></a>
           </div>
           <div class="nav-drawer-meta">
+            <a href="compare">${PT ? "Comparar" : "Compare"}</a>
             <a href="sync">Sync</a>
             <a href="support">${PT ? "Suporte" : "Support"}</a>
             <a href="https://github.com/Zibhelina/etude">GitHub</a>
@@ -101,22 +102,53 @@ $("[data-theme-toggle]")?.addEventListener("click", (e) => {
     $$("[data-theme-set]", drawer).forEach((b) => {
       b.addEventListener("click", () => applyTheme(b.dataset.themeSet === "dark" ? "dark" : "light"));
     });
+    const panel = $(".nav-drawer-panel", drawer);
     const openLabel = PT ? "Abrir menu" : "Open menu";
     const closeLabel = PT ? "Fechar menu" : "Close menu";
+    const bgEls = () => $$("main, footer");
+    const focusables = () =>
+      panel
+        ? [...panel.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+            .filter((el) => el.offsetParent !== null && getComputedStyle(el).visibility !== "hidden")
+        : [];
     const setOpen = (open, { restoreFocus = false } = {}) => {
       drawer.classList.toggle("is-open", open);
       drawer.setAttribute("aria-hidden", String(!open));
       toggle.setAttribute("aria-expanded", String(open));
       toggle.setAttribute("aria-label", open ? closeLabel : openLabel);
       document.documentElement.classList.toggle("nav-locked", open);
-      if (!open && restoreFocus) toggle.focus();
+      bgEls().forEach((el) => { if ("inert" in el) el.inert = open; });
+      if (open) {
+        requestAnimationFrame(() => focusables()[0]?.focus());
+      } else if (restoreFocus) {
+        toggle.focus();
+      }
     };
     toggle.addEventListener("click", () => setOpen(!drawer.classList.contains("is-open")));
     drawer.addEventListener("click", (e) => {
-      if (e.target.closest("[data-nav-close], [data-nav-link]")) setOpen(false);
+      if (e.target.closest("[data-nav-close]")) setOpen(false, { restoreFocus: true });
+      else if (e.target.closest("[data-nav-link]")) setOpen(false);
     });
     addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && drawer.classList.contains("is-open")) setOpen(false, { restoreFocus: true });
+      if (!drawer.classList.contains("is-open")) return;
+      if (e.key === "Escape") {
+        setOpen(false, { restoreFocus: true });
+        return;
+      }
+      if (e.key === "Tab") {
+        const list = focusables();
+        if (!list.length) return;
+        const first = list[0], last = list[list.length - 1];
+        if (e.shiftKey) {
+          if (document.activeElement === first || !panel?.contains(document.activeElement)) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else if (document.activeElement === last || !panel?.contains(document.activeElement)) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
     });
     matchMedia("(min-width: 980px)").addEventListener?.("change", (e) => {
       if (e.matches && drawer.classList.contains("is-open")) setOpen(false);
@@ -153,7 +185,13 @@ const OS = {
 
 function detect() {
   // Phones and tablets have no desktop app: the browser edition is the one that runs there.
-  if (navigator.userAgentData?.mobile || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) return "web";
+  const ua = navigator.userAgent || "";
+  if (
+    navigator.userAgentData?.mobile ||
+    /iPhone|iPad|iPod|Android|Mobile/i.test(ua) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1) ||
+    matchMedia?.("(pointer: coarse) and (max-width: 640px)")?.matches
+  ) return "web";
   return detectComputer();
 }
 
@@ -234,5 +272,100 @@ for (const b of $$(".cmd .copy-btn")) {
     try { await navigator.clipboard.writeText(text); } catch { return; }
     b.classList.add("done");
     setTimeout(() => b.classList.remove("done"), 1400);
+  });
+}
+
+// Send desktop download link to computer (Web Share API with clipboard fallback)
+{
+  const shareBtn = $("[data-share-desktop]");
+  const statusEl = $("[data-share-status]");
+  if (shareBtn) {
+    const shareUrl = PT ? "https://etude.study/pt-BR/download.html" : "https://etude.study/download.html";
+    const shareTitle = PT ? "Etude — Flashcards grátis e notas locais" : "Etude — Free flashcards & local notes";
+    const shareText = PT ? "Instale o Etude no seu computador:" : "Install Etude on your computer:";
+    const copiedMsg = PT ? "Link copiado — cole no seu computador" : "Link copied — paste it on your computer";
+    const copyFallback = (text) => {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.cssText = "position:fixed;top:-9999px;opacity:0";
+      document.body.appendChild(ta);
+      ta.select();
+      let ok = false;
+      try { ok = document.execCommand("copy"); } catch {}
+      ta.remove();
+      return ok;
+    };
+    let statusTimer = null;
+    const showStatus = (msg) => {
+      if (!statusEl) return;
+      statusEl.textContent = msg;
+      statusEl.classList.add("is-visible");
+      clearTimeout(statusTimer);
+      statusTimer = setTimeout(() => statusEl.classList.remove("is-visible"), 4500);
+    };
+    shareBtn.addEventListener("click", async () => {
+      if (typeof navigator.share === "function") {
+        try {
+          await navigator.share({ title: shareTitle, text: shareText, url: shareUrl });
+          return;
+        } catch (err) {
+          if (err?.name === "AbortError") return;
+        }
+      }
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+        showStatus(copiedMsg);
+        return;
+      } catch {}
+      if (copyFallback(shareUrl)) showStatus(copiedMsg);
+    });
+  }
+}
+
+// Mobile disclosure fold for desktop requirements, source & CLI tools
+{
+  const foldBtn = $("[data-dl-fold]");
+  const bodySec = $("[data-dl-extras]");
+  if (foldBtn && bodySec) {
+    foldBtn.addEventListener("click", () => {
+      const open = bodySec.dataset.dlExtras !== "true";
+      bodySec.dataset.dlExtras = String(open);
+      foldBtn.setAttribute("aria-expanded", String(open));
+      if (open) {
+        $$(".more-ways [data-reveal]", bodySec).forEach((el) => el.classList.add("in"));
+      }
+    });
+  }
+}
+
+// Compact mobile accordion footer (<= 640px; desktop/tablet stay open via CSS)
+{
+  const groups = $$(".footer .wrap > div:not(.footer-brand-col):not(.fine)");
+  const mqMobile = matchMedia("(max-width: 640px)");
+  groups.forEach((group) => {
+    const h4 = group.querySelector("h4");
+    const ul = group.querySelector("ul");
+    if (!h4 || !ul || h4.querySelector(".footer-acc-btn")) return;
+    const label = h4.textContent.trim();
+    group.dataset.footerGroup = "false";
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "footer-acc-btn";
+    btn.setAttribute("aria-expanded", "false");
+    const textSpan = document.createElement("span");
+    textSpan.textContent = label;
+    const icSpan = document.createElement("span");
+    icSpan.className = "footer-acc-ic";
+    icSpan.setAttribute("aria-hidden", "true");
+    btn.append(textSpan, icSpan);
+    h4.textContent = "";
+    h4.appendChild(btn);
+    btn.addEventListener("click", () => {
+      if (!mqMobile.matches) return;
+      const open = group.dataset.footerGroup !== "true";
+      group.dataset.footerGroup = String(open);
+      btn.setAttribute("aria-expanded", String(open));
+    });
   });
 }

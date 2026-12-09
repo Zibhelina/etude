@@ -37,9 +37,12 @@ description: Etude Sync keeps your collection the same on your phone and your co
     </div>
     <div class="pg-prose">
       <p>When you set up Sync, your device makes a random key. Everything that leaves the device is locked with it first: card text, answers, reviews, images, even deck names. Our server only ever receives the locked copy.</p>
-      <p>The key itself never reaches us. To let your other devices open it, Etude locks the key again with your <b>Sync password</b>, and once more with a <b>recovery key</b> that you write down. A new phone downloads the locked key and opens it with your password. We don't have the password, so we can't open it, and neither can anyone who breaks into the server or asks us for your data.</p>
-      <p>Signing in to your account (with a link sent to your email, or a passkey) only proves who you are. Unlocking your collection is a separate step that happens on your device.</p>
-      <p><b>Or sync without a password.</b> If you'd rather not keep one, the server can keep the key for you, locked with a key only it holds, and hand it to your devices after you sign in. Everything still travels and rests encrypted, but it's no longer end-to-end: we could read your collection, and so could anyone who gets into your email. You can add a password later in Settings → Sync, and the server's copy of the key is deleted in the same step.</p>
+      <details class="pg-more-details" open>
+        <summary>How encryption &amp; recovery keys work</summary>
+        <p>The key itself never reaches us. To let your other devices open it, Etude locks the key again with your <b>Sync password</b>, and once more with a <b>recovery key</b> that you write down. A new phone downloads the locked key and opens it with your password. We don't have the password, so we can't open it, and neither can anyone who breaks into the server or asks us for your data.</p>
+        <p>Signing in to your account (with a link sent to your email, or a passkey) only proves who you are. Unlocking your collection is a separate step that happens on your device.</p>
+        <p><b>Or sync without a password.</b> If you'd rather not keep one, the server can keep the key for you, locked with a key only it holds, and hand it to your devices after you sign in. Everything still travels and rests encrypted, but it's no longer end-to-end: we could read your collection, and so could anyone who gets into your email. You can add a password later in Settings → Sync, and the server's copy of the key is deleted in the same step.</p>
+      </details>
       <p class="fineprint">What the server does see: your email address, how much you store, and when your devices upload. The details are in the <a href="privacy">Privacy Policy</a>. The scheme is AES-256-GCM, with the password stretched by Argon2id.</p>
     </div>
   </div>
@@ -48,37 +51,43 @@ description: Etude Sync keeps your collection the same on your phone and your co
 <section class="pg-section" id="plans">
   <div class="wrap">
     <p class="opus">III. <span>plans</span></p>
-    <h2 class="pg-h2">Pick the storage and AI credits you need.</h2>
+    <div class="sync-plans-head">
+      <h2 class="pg-h2">Pick the storage and AI credits you need.</h2>
+      <div class="billing-toggle" data-billing role="group" aria-label="Billing period">
+        <button type="button" data-bill="monthly" aria-pressed="false">Monthly</button>
+        <button type="button" data-bill="yearly" aria-pressed="true">Yearly <span class="billing-save">Save 33%</span></button>
+      </div>
+    </div>
     <div class="plans">
       <div class="plan">
         <h3>Basic</h3>
-        <p class="price"><b>US$40</b> <span>/ year</span></p>
+        <p class="price"><b data-price-y="US$40" data-price-m="US$5">US$40</b> <span data-unit-y="/ year" data-unit-m="/ month">/ year</span></p>
         <ul class="reqs">
           <li><span><b>2 GB</b> of encrypted storage</span></li>
           <li><span><b>5,000</b> Etude AI credits / month</span></li>
-          <li><span>Or US$5 / month · cancel any time</span></li>
+          <li><span data-sub-y="Or US$5 / month · cancel any time" data-sub-m="Or US$40 / year (save 33%) · cancel any time">Or US$5 / month · cancel any time</span></li>
         </ul>
-        <a class="btn btn-lg" href="https://sync.etude.study/account/sync?tier=basic&amp;plan=yearly">Choose Basic</a>
+        <a class="btn btn-lg" data-plan-href-y="https://sync.etude.study/account/sync?tier=basic&amp;plan=yearly" data-plan-href-m="https://sync.etude.study/account/sync?tier=basic&amp;plan=monthly" href="https://sync.etude.study/account/sync?tier=basic&amp;plan=yearly">Choose Basic</a>
       </div>
       <div class="plan plan-best">
         <h3>Plus <span class="save">save 33% yearly</span></h3>
-        <p class="price"><b>US$80</b> <span>/ year</span></p>
+        <p class="price"><b data-price-y="US$80" data-price-m="US$10">US$80</b> <span data-unit-y="/ year" data-unit-m="/ month">/ year</span></p>
         <ul class="reqs">
           <li><span><b>20 GB</b> of encrypted storage</span></li>
           <li><span><b>20,000</b> Etude AI credits / month</span></li>
-          <li><span>Or US$10 / month · cancel any time</span></li>
+          <li><span data-sub-y="Or US$10 / month · cancel any time" data-sub-m="Or US$80 / year (save 33%) · cancel any time">Or US$10 / month · cancel any time</span></li>
         </ul>
-        <a class="btn btn-primary btn-lg" href="https://sync.etude.study/account/sync?tier=plus&amp;plan=yearly">Choose Plus</a>
+        <a class="btn btn-primary btn-lg" data-plan-href-y="https://sync.etude.study/account/sync?tier=plus&amp;plan=yearly" data-plan-href-m="https://sync.etude.study/account/sync?tier=plus&amp;plan=monthly" href="https://sync.etude.study/account/sync?tier=plus&amp;plan=yearly">Choose Plus</a>
       </div>
       <div class="plan">
         <h3>Max</h3>
-        <p class="price"><b>US$160</b> <span>/ year</span></p>
+        <p class="price"><b data-price-y="US$160" data-price-m="US$20">US$160</b> <span data-unit-y="/ year" data-unit-m="/ month">/ year</span></p>
         <ul class="reqs">
           <li><span><b>100 GB</b> of encrypted storage</span></li>
           <li><span><b>60,000</b> Etude AI credits / month</span></li>
-          <li><span>Or US$20 / month · cancel any time</span></li>
+          <li><span data-sub-y="Or US$20 / month · cancel any time" data-sub-m="Or US$160 / year (save 33%) · cancel any time">Or US$20 / month · cancel any time</span></li>
         </ul>
-        <a class="btn btn-lg" href="https://sync.etude.study/account/sync?tier=max&amp;plan=yearly">Choose Max</a>
+        <a class="btn btn-lg" data-plan-href-y="https://sync.etude.study/account/sync?tier=max&amp;plan=yearly" data-plan-href-m="https://sync.etude.study/account/sync?tier=max&amp;plan=monthly" href="https://sync.etude.study/account/sync?tier=max&amp;plan=yearly">Choose Max</a>
       </div>
     </div>
     <p class="fineprint plans-note">Every free account gets <b>1,000 welcome AI credits</b> (once) plus <b>100 credits/month</b> — no card required. Need extra credits on any plan? Prepaid packs never expire: <b>10,000 credits for US$5</b> or <b>50,000 credits for US$20</b>. Bring your own API key (OpenRouter, OpenAI, ChatGPT, or local models) stays free on every plan. Prices are in US dollars, plus tax where it applies. Payments are handled by Polar, our merchant of record. See the <a href="terms">Terms</a> and the <a href="refunds">Refund Policy</a>.</p>

@@ -163,31 +163,180 @@ $$("[data-theme-set]").forEach((b) => {
   b.addEventListener("click", (e) => applyTheme(b.dataset.themeSet === "dark" ? "dark" : "light", e.currentTarget, e));
 });
 
-// Mobile glass navigation drawer (slide-down sheet with ESC, backdrop click, scroll lock, resize cleanup)
+// Mobile glass navigation drawer (slide-down sheet with ESC, backdrop click, focus trap, inert, scroll lock, resize cleanup)
 {
   const toggle = $("[data-nav-toggle]");
   const drawer = $("[data-nav-drawer]");
   if (toggle && drawer) {
+    const panel = $(".nav-drawer-panel", drawer);
     const openLabel = PT ? "Abrir menu" : "Open menu";
     const closeLabel = PT ? "Fechar menu" : "Close menu";
+    const bgEls = () => $$("main, footer");
+    const focusables = () =>
+      panel
+        ? [...panel.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+            .filter((el) => el.offsetParent !== null && getComputedStyle(el).visibility !== "hidden")
+        : [];
     const setOpen = (open, { restoreFocus = false } = {}) => {
       drawer.classList.toggle("is-open", open);
       drawer.setAttribute("aria-hidden", String(!open));
       toggle.setAttribute("aria-expanded", String(open));
       toggle.setAttribute("aria-label", open ? closeLabel : openLabel);
       document.documentElement.classList.toggle("nav-locked", open);
-      if (!open && restoreFocus) toggle.focus();
+      bgEls().forEach((el) => { if ("inert" in el) el.inert = open; });
+      if (open) {
+        requestAnimationFrame(() => focusables()[0]?.focus());
+      } else if (restoreFocus) {
+        toggle.focus();
+      }
     };
     toggle.addEventListener("click", () => setOpen(!drawer.classList.contains("is-open")));
     drawer.addEventListener("click", (e) => {
-      if (e.target.closest("[data-nav-close], [data-nav-link]")) setOpen(false);
+      if (e.target.closest("[data-nav-close]")) setOpen(false, { restoreFocus: true });
+      else if (e.target.closest("[data-nav-link]")) setOpen(false);
     });
     addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && drawer.classList.contains("is-open")) setOpen(false, { restoreFocus: true });
+      if (!drawer.classList.contains("is-open")) return;
+      if (e.key === "Escape") {
+        setOpen(false, { restoreFocus: true });
+        return;
+      }
+      if (e.key === "Tab") {
+        const list = focusables();
+        if (!list.length) return;
+        const first = list[0], last = list[list.length - 1];
+        if (e.shiftKey) {
+          if (document.activeElement === first || !panel?.contains(document.activeElement)) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else if (document.activeElement === last || !panel?.contains(document.activeElement)) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
     });
     const mq = matchMedia("(min-width: 980px)");
     mq.addEventListener?.("change", (e) => { if (e.matches && drawer.classList.contains("is-open")) setOpen(false); });
   }
+}
+
+// Act 3 (#memory): 2-tab mobile switcher (Exam scheduling | Open-answer grading)
+{
+  const bar = $(".mem-mobile-tabs");
+  const grid = $("#memory .memory-grid");
+  if (bar && grid) {
+    const tabs = $$("[data-mem-tab]", bar);
+    const select = (id) => {
+      grid.dataset.memActive = id;
+      tabs.forEach((b) => b.setAttribute("aria-selected", String(b.dataset.memTab === id)));
+      const panel = document.getElementById(id);
+      if (panel) panel.classList.add("is-in");
+      if (id === "exam") requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
+    };
+    bar.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-mem-tab]");
+      if (b) select(b.dataset.memTab);
+    });
+  }
+}
+
+// Act 4C (#customizable): 4-dot progress indicator synced with horizontal peek carousel
+{
+  const rail = $("#customizable .own-grid");
+  const dotsWrap = $("[data-own-dots]");
+  if (rail && dotsWrap) {
+    const cards = $$(".own-card", rail);
+    if (cards.length > 1) {
+      const dots = cards.map((card, idx) => {
+        const d = document.createElement("button");
+        d.type = "button";
+        d.className = "own-dot";
+        d.setAttribute("aria-label", card.querySelector("h3")?.textContent?.trim() || String(idx + 1));
+        if (idx === 0) d.setAttribute("aria-current", "true");
+        d.addEventListener("click", () => {
+          rail.scrollTo({ left: card.offsetLeft - rail.offsetLeft, behavior: reduced ? "auto" : "smooth" });
+        });
+        dotsWrap.appendChild(d);
+        return d;
+      });
+      let raf = 0;
+      rail.addEventListener("scroll", () => {
+        if (raf) return;
+        raf = requestAnimationFrame(() => {
+          raf = 0;
+          const left = rail.scrollLeft;
+          let best = 0, bestDist = Infinity;
+          cards.forEach((c, i) => {
+            const dist = Math.abs((c.offsetLeft - rail.offsetLeft) - left);
+            if (dist < bestDist) { bestDist = dist; best = i; }
+          });
+          dots.forEach((d, i) => d.setAttribute("aria-current", String(i === best)));
+        });
+      }, { passive: true });
+    }
+  }
+}
+
+// Act 5B (#compare): 1-vs-1 mobile competitor picker + 4-row default disclosure + data-label fallback
+{
+  const wrap = $("#compare .cmp-table-wrap");
+  const bar = $("#compare .cmp-mobile-tabs");
+  const expandBtn = $("#compare [data-cmp-expand]");
+  if (wrap) {
+    const headers = $$("thead th", wrap).map((th) => th.textContent.trim());
+    $$("tbody tr", wrap).forEach((tr) => {
+      $$("td", tr).forEach((td, i) => {
+        if (i > 0 && !td.hasAttribute("data-label") && headers[i]) td.setAttribute("data-label", headers[i]);
+      });
+    });
+    if (bar) {
+      const tabs = $$("[data-cmp-tab]", bar);
+      bar.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-cmp-tab]");
+        if (!b) return;
+        const key = b.dataset.cmpTab;
+        wrap.dataset.cmpActive = key;
+        tabs.forEach((t) => t.setAttribute("aria-selected", String(t === b)));
+      });
+    }
+    if (expandBtn) {
+      const moreLabel = PT ? "Ver todos os 9 critérios" : "Show all 9 comparisons";
+      const lessLabel = PT ? "Mostrar menos" : "Show fewer";
+      expandBtn.addEventListener("click", () => {
+        const expanded = wrap.dataset.cmpExpanded !== "true";
+        wrap.dataset.cmpExpanded = String(expanded);
+        expandBtn.setAttribute("aria-expanded", String(expanded));
+        expandBtn.textContent = expanded ? lessLabel : moreLabel;
+      });
+    }
+  }
+}
+
+// Compact mobile accordion footer (<= 640px; desktop/tablet stay open via CSS)
+{
+  const groups = $$(".footer .wrap > div:not(.footer-brand-col):not(.fine)");
+  const mqMobile = matchMedia("(max-width: 640px)");
+  groups.forEach((group) => {
+    const h4 = group.querySelector("h4");
+    const ul = group.querySelector("ul");
+    if (!h4 || !ul || h4.querySelector(".footer-acc-btn")) return;
+    const label = h4.textContent.trim();
+    group.dataset.footerGroup = "false";
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "footer-acc-btn";
+    btn.setAttribute("aria-expanded", "false");
+    btn.innerHTML = `<span>${esc(label)}</span><span class="footer-acc-ic" aria-hidden="true"></span>`;
+    h4.textContent = "";
+    h4.appendChild(btn);
+    btn.addEventListener("click", () => {
+      if (!mqMobile.matches) return;
+      const open = group.dataset.footerGroup !== "true";
+      group.dataset.footerGroup = String(open);
+      btn.setAttribute("aria-expanded", String(open));
+    });
+  });
 }
 
 // Center tapped pills purely horizontally inside scrollable rails (never scrolls the page vertically)
@@ -844,7 +993,7 @@ if (exam) {
   }
 }
 
-// -------------------------------------------------- ACT 6: BILLING SWITCHER
+// -------------------------------------------------- ACT 6: BILLING SWITCHER & MOBILE TIER JUMP
 {
   const bar = $("[data-billing]");
   if (bar) {
@@ -856,7 +1005,41 @@ if (exam) {
       $$("[data-sub-y]").forEach((el) => (el.textContent = y ? el.dataset.subY : el.dataset.subM));
       $$("[data-plan-href-y]").forEach((el) => (el.href = y ? el.dataset.planHrefY : el.dataset.planHrefM));
     };
+    const initial = bar.querySelector('[data-bill][aria-pressed="true"]')?.dataset.bill ?? "monthly";
+    setMode(initial);
     bar.addEventListener("click", (e) => { const b = e.target.closest("[data-bill]"); if (b) setMode(b.dataset.bill); });
+  }
+
+  const jumpBar = $("[data-plans-jump]");
+  const grid = $("#plans .plans-grid");
+  if (jumpBar && grid) {
+    const pills = $$("[data-plan-jump]", jumpBar);
+    const cards = $$(".plan-card", grid);
+    jumpBar.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-plan-jump]");
+      if (!b) return;
+      const idx = Number(b.dataset.planJump);
+      const card = cards[idx];
+      if (!card) return;
+      card.classList.add("is-in");
+      grid.scrollTo({ left: card.offsetLeft - grid.offsetLeft, behavior: reduced ? "auto" : "smooth" });
+      pills.forEach((p, i) => p.setAttribute("aria-selected", String(i === idx)));
+    });
+    let raf = 0;
+    grid.addEventListener("scroll", () => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        const left = grid.scrollLeft;
+        let best = 0, bestDist = Infinity;
+        cards.forEach((c, i) => {
+          c.classList.add("is-in");
+          const dist = Math.abs((c.offsetLeft - grid.offsetLeft) - left);
+          if (dist < bestDist) { bestDist = dist; best = i; }
+        });
+        pills.forEach((p, i) => p.setAttribute("aria-selected", String(i === best)));
+      });
+    }, { passive: true });
   }
 }
 
@@ -1189,6 +1372,7 @@ $$("[data-yt-embed]").forEach((box) => {
   bar.setAttribute("aria-hidden", "true");
   document.body.appendChild(bar);
 
+  const navEl = $("#nav");
   const heroFrame = $(".hero .painterly-frame");
   const navLinks = $$('.nav-links a[href^="#"]');
   const trackedSections = navLinks
@@ -1204,6 +1388,7 @@ $$("[data-yt-embed]").forEach((box) => {
 
     sweepAbove(y >= maxScroll - 140);
 
+    navEl?.classList.toggle("scrolled", y > 10);
     bar.style.transform = `scaleX(${prog.toFixed(4)})`;
     bar.classList.toggle("is-active", y > 40);
 

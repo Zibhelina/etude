@@ -53,6 +53,7 @@
         <svg class="ic-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
         <svg class="ic-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
       </button>
+      <a class="btn btn-sm nav-mobile-app" href="app/">Open app</a>
       <a class="btn btn-primary btn-sm nav-dl" href="download.html">Download</a>
       <button type="button" class="nav-menu-btn" data-nav-toggle aria-expanded="false" aria-controls="nav-drawer" aria-label="Open menu">
         <span class="nav-menu-bars" aria-hidden="true"><i></i><i></i></span>
@@ -89,8 +90,8 @@
       </div>
     </div>
     <div class="nav-drawer-actions">
-      <a class="btn btn-primary btn-lg" href="download.html">Download free</a>
-      <a class="btn btn-lg" href="app/">Try web app</a>
+      <a class="btn btn-primary btn-lg cta-dl" href="download.html"><span class="cta-desk">Download free</span><span class="cta-mob">Desktop app</span></a>
+      <a class="btn btn-lg cta-web" href="app/"><span class="cta-desk">Try web app</span><span class="cta-mob">Open web app</span></a>
     </div>
     <div class="nav-drawer-meta">
       <a href="compare">Compare</a>
@@ -110,9 +111,10 @@
         <h1 class="hero-h1">Learn &amp; practice anything.</h1>
         <p class="hero-sub">Free, open-source flashcards, local-first Markdown notes, and an AI study agent — offline on desktop and web.</p>
         <div class="hero-cta">
-          <a class="btn btn-primary btn-lg" href="download.html">Download free</a>
-          <a class="btn btn-lg" href="app/">Try web app</a>
+          <a class="btn btn-primary btn-lg cta-dl" href="download.html"><span class="cta-desk">Download free</span><span class="cta-mob">Desktop app</span></a>
+          <a class="btn btn-lg cta-web" href="app/"><span class="cta-desk">Try web app</span><span class="cta-mob">Open web app</span></a>
         </div>
+        <p class="hero-trust">No account · Works offline on your phone · Imports Anki (.apkg)</p>
       </div>
 
       <!-- Painterly Frame holding the Official Etude YouTube Film (Click-to-Play, Cookie-Free) -->
@@ -208,7 +210,12 @@
         </div>
       </div>
 
-      <div class="memory-grid">
+      <div class="mem-mobile-tabs" role="tablist" aria-label="Memory features">
+        <button type="button" role="tab" data-mem-tab="exam" aria-selected="true" aria-controls="exam">Exam scheduling</button>
+        <button type="button" role="tab" data-mem-tab="ai-demo" aria-selected="false" aria-controls="ai-demo">Open-answer grading</button>
+      </div>
+
+      <div class="memory-grid" data-mem-active="exam">
         <article class="mem-col" id="exam">
           <div>
             <h3>Exam scheduling</h3>
@@ -266,48 +273,48 @@
       <div class="mg-showcase" data-minigames>
         <div class="mg-sidebar">
           <div class="mg-tabs" role="tablist" aria-label="AI-generated mini-game examples">
-            <button type="button" role="tab" class="mg-tab" data-mg-tab="arcade" aria-selected="true">
+            <button type="button" role="tab" class="mg-tab" data-mg-tab="mst" aria-selected="true">
               <span class="mg-tab-head">
-                <span class="mg-tab-name">Big-O Invaders</span>
+                <span class="mg-tab-name">Archipelago MST</span>
                 <span class="mg-tab-num" aria-hidden="true">01</span>
               </span>
               <span class="mg-tab-detail">
                 <span class="mg-tab-detail-inner">
-                  <span class="mg-tab-course">Algorithms · 16-bit arcade</span>
-                  <span class="mg-tab-prompt">“Turn Big-O &amp; Master Theorem into a 16-bit space-invaders arcade game with 4 laser turrets, combos, and waves.”</span>
-                  <span class="mg-tab-src">Ask Etude · Algorithms-Ch2.pdf</span>
-                </span>
-              </span>
-            </button>
-            <button type="button" role="tab" class="mg-tab" data-mg-tab="mst" aria-selected="false">
-              <span class="mg-tab-head">
-                <span class="mg-tab-name">Archipelago MST</span>
-                <span class="mg-tab-num" aria-hidden="true">02</span>
-              </span>
-              <span class="mg-tab-detail">
-                <span class="mg-tab-detail-inner">
                   <span class="mg-tab-course">Graph theory · Maritime puzzle</span>
-                  <span class="mg-tab-prompt">“Turn Kruskal's Minimum Spanning Tree into a maritime island-bridge puzzle with live cycle detection and optimal budgets.”</span>
+                  <span class="mg-tab-prompt">“Turn Kruskal's Minimum Spanning Tree into a sunlit island-bridge puzzle with live cycle detection and optimal budgets.”</span>
                   <span class="mg-tab-src">Ask Etude · Graph-Theory-MST.pdf</span>
                 </span>
               </span>
             </button>
-            <button type="button" role="tab" class="mg-tab" data-mg-tab="boss" aria-selected="false">
+            <button type="button" role="tab" class="mg-tab" data-mg-tab="optics" aria-selected="false">
               <span class="mg-tab-head">
-                <span class="mg-tab-name">The Derivative Hydra</span>
+                <span class="mg-tab-name">Prism Observatory</span>
+                <span class="mg-tab-num" aria-hidden="true">02</span>
+              </span>
+              <span class="mg-tab-detail">
+                <span class="mg-tab-detail-inner">
+                  <span class="mg-tab-course">Physics · Ray optics puzzle</span>
+                  <span class="mg-tab-prompt">“Turn reflection and beam-splitting optics into a rotatable brass mirror puzzle on a celestial drafting table.”</span>
+                  <span class="mg-tab-src">Ask Etude · Physics-Optics-Ch4.pdf</span>
+                </span>
+              </span>
+            </button>
+            <button type="button" role="tab" class="mg-tab" data-mg-tab="glider" aria-selected="false">
+              <span class="mg-tab-head">
+                <span class="mg-tab-name">Origami Glider</span>
                 <span class="mg-tab-num" aria-hidden="true">03</span>
               </span>
               <span class="mg-tab-detail">
                 <span class="mg-tab-detail-inner">
-                  <span class="mg-tab-course">Calculus · RPG boss fight</span>
-                  <span class="mg-tab-prompt">“Turn differentiation rules into an RPG boss fight where every right spell lands a critical hit and misses trigger a counterattack.”</span>
-                  <span class="mg-tab-src">Ask Etude · Calculus-Exam-Review.pdf</span>
+                  <span class="mg-tab-course">Calculus · Slopes &amp; tangents</span>
+                  <span class="mg-tab-prompt">“Turn derivatives and tangent slopes into a twilight alpine flight where you sculpt f(x) so an origami crane rides through every wind ring.”</span>
+                  <span class="mg-tab-src">Ask Etude · Calculus-Derivatives.pdf</span>
                 </span>
               </span>
             </button>
           </div>
           <p class="mg-mobile-caption" data-mg-mobile-caption aria-live="polite">
-            “Turn Big-O &amp; Master Theorem into a 16-bit space-invaders arcade game with 4 laser turrets, combos, and waves.” <span>Ask Etude · Algorithms-Ch2.pdf</span>
+            “Turn Kruskal's Minimum Spanning Tree into a sunlit island-bridge puzzle with live cycle detection and optimal budgets.” <span>Ask Etude · Graph-Theory-MST.pdf</span>
           </p>
         </div>
 
@@ -371,9 +378,11 @@
         </article>
       </div>
 
+      <div class="own-dots" data-own-dots aria-label="Customization highlights"></div>
+
       <div class="own-principle">
         <p><strong>Design principle:</strong> Etude ships updates to widen flexibility, access, and user customization — never to narrow them or lock you in.</p>
-        <span class="own-principle-meta">32 public releases in 6 weeks (v2.0.0 → v3.8.0)</span>
+        <span class="own-principle-meta">42 public releases (v2.0.0 → v3.8.10)</span>
       </div>
     </div>
   </section>
@@ -384,7 +393,7 @@
       <div class="sec-head-left">
         <div>
           <h2 class="sec-h2">Built for whatever<br>you're learning next.</h2>
-          <p class="sec-lead">Click any subject to try a live card right here, or explore community decks, courses, plugins, and themes in the Market.</p>
+          <p class="sec-lead">Try any subject to test a live card right here, or explore community decks, courses, plugins, and themes in the Market.</p>
         </div>
         <a class="textlink" href="app/">Open Market in app <span aria-hidden="true">→</span></a>
       </div>
@@ -498,7 +507,14 @@
         <a class="textlink" href="compare">Full comparison <span aria-hidden="true">→</span></a>
       </div>
 
-      <div class="cmp-table-wrap">
+      <div class="cmp-mobile-tabs" role="tablist" aria-label="Compare Etude with">
+        <button type="button" role="tab" data-cmp-tab="anki" aria-selected="true">Anki</button>
+        <button type="button" role="tab" data-cmp-tab="remnote" aria-selected="false">RemNote</button>
+        <button type="button" role="tab" data-cmp-tab="notion" aria-selected="false">Notion</button>
+        <button type="button" role="tab" data-cmp-tab="obsidian" aria-selected="false">Obsidian</button>
+      </div>
+
+      <div class="cmp-table-wrap" data-cmp-active="anki" data-cmp-expanded="false">
         <table class="cmp-matrix">
           <thead>
             <tr>
@@ -513,79 +529,80 @@
           <tbody>
             <tr>
               <td>Core focus</td>
-              <td class="cmp-etude">Interactive flashcards, clean notes &amp; AI agents</td>
-              <td>Text &amp; media flashcards</td>
-              <td>Outliner notes &amp; flashcards</td>
-              <td>Cloud workspace &amp; team wikis</td>
-              <td>Local Markdown vault</td>
+              <td class="cmp-etude" data-label="Etude">Interactive flashcards, clean notes &amp; AI agents</td>
+              <td data-label="Anki">Text &amp; media flashcards</td>
+              <td data-label="RemNote">Outliner notes &amp; flashcards</td>
+              <td data-label="Notion">Cloud workspace &amp; team wikis</td>
+              <td data-label="Obsidian">Local Markdown vault</td>
             </tr>
             <tr>
               <td>Cards &amp; grading</td>
-              <td class="cmp-etude">28+ programmable HTML/CSS/JS types, scripts &amp; AI grading</td>
-              <td>HTML templates, self-rating</td>
-              <td>Basic, cloze &amp; occlusion, self-rating</td>
-              <td>None built in</td>
-              <td>Via community plugins</td>
+              <td class="cmp-etude" data-label="Etude">28+ programmable HTML/CSS/JS types, scripts &amp; AI grading</td>
+              <td data-label="Anki">HTML templates, self-rating</td>
+              <td data-label="RemNote">Basic, cloze &amp; occlusion, self-rating</td>
+              <td data-label="Notion">None built in</td>
+              <td data-label="Obsidian">Via community plugins</td>
             </tr>
             <tr>
               <td>Spaced repetition</td>
-              <td class="cmp-etude">FSRS-6 default, exam deadlines &amp; custom schedulers</td>
-              <td>FSRS (opt-in) &amp; SM-2</td>
-              <td>FSRS &amp; SM-2 (exam mode on Pro)</td>
-              <td>None built in</td>
-              <td>Via community plugins</td>
+              <td class="cmp-etude" data-label="Etude">FSRS-6 default, exam deadlines &amp; custom schedulers</td>
+              <td data-label="Anki">FSRS (opt-in) &amp; SM-2</td>
+              <td data-label="RemNote">FSRS &amp; SM-2 (exam mode on Pro)</td>
+              <td data-label="Notion">None built in</td>
+              <td data-label="Obsidian">Via community plugins</td>
             </tr>
             <tr>
               <td>Note-taking</td>
-              <td class="cmp-etude">Block pages, math, code, canvas, Kanban &amp; PDFs</td>
-              <td>None (cards only)</td>
-              <td>Outliner notes &amp; PDFs (3 free)</td>
-              <td>Rich blocks &amp; relational databases</td>
-              <td>Plain Markdown &amp; canvas</td>
+              <td class="cmp-etude" data-label="Etude">Block pages, math, code, canvas, Kanban &amp; PDFs</td>
+              <td data-label="Anki">None (cards only)</td>
+              <td data-label="RemNote">Outliner notes &amp; PDFs (3 free)</td>
+              <td data-label="Notion">Rich blocks &amp; relational databases</td>
+              <td data-label="Obsidian">Plain Markdown &amp; canvas</td>
             </tr>
             <tr>
               <td>Onboarding &amp; UI</td>
-              <td class="cmp-etude">5 workspace presets, hide any tab, 7 themes + Interface Studio UI plugins, Safe Mode, 18 languages</td>
-              <td>Steep setup; styling &amp; UI tweaks rely on third-party add-ons</td>
-              <td>Fixed outliner UI</td>
-              <td>Fixed cloud UI (updates can't be reverted)</td>
-              <td>CSS snippets &amp; community themes</td>
+              <td class="cmp-etude" data-label="Etude">5 workspace presets, hide any tab, 7 themes + Interface Studio UI plugins, Safe Mode, 18 languages</td>
+              <td data-label="Anki">Steep setup; styling &amp; UI tweaks rely on third-party add-ons</td>
+              <td data-label="RemNote">Fixed outliner UI</td>
+              <td data-label="Notion">Fixed cloud UI (updates can't be reverted)</td>
+              <td data-label="Obsidian">CSS snippets &amp; community themes</td>
             </tr>
             <tr>
               <td>Files &amp; privacy</td>
-              <td class="cmp-etude">Local SQLite + plain disk folders; optional E2E Sync</td>
-              <td>Local SQLite + free AnkiWeb sync (not E2E)</td>
-              <td>Cloud-first with offline cache</td>
-              <td>Cloud-first with cached pages</td>
-              <td>Local Markdown; optional E2E Sync</td>
+              <td class="cmp-etude" data-label="Etude">Local SQLite + plain disk folders; optional E2E Sync</td>
+              <td data-label="Anki">Local SQLite + free AnkiWeb sync (not E2E)</td>
+              <td data-label="RemNote">Cloud-first with offline cache</td>
+              <td data-label="Notion">Cloud-first with cached pages</td>
+              <td data-label="Obsidian">Local Markdown; optional E2E Sync</td>
             </tr>
             <tr>
               <td>AI &amp; automation</td>
-              <td class="cmp-etude">Built-in Ask agent, MCP server, 360+ CLI commands, BYOK</td>
-              <td>Third-party add-ons</td>
-              <td>Built-in AI on Pro / AI plans</td>
-              <td>Notion AI on Business ($20/mo+)</td>
-              <td>Third-party plugins</td>
+              <td class="cmp-etude" data-label="Etude">Built-in Ask agent, MCP server, 360+ CLI commands, BYOK</td>
+              <td data-label="Anki">Third-party add-ons</td>
+              <td data-label="RemNote">Built-in AI on Pro / AI plans</td>
+              <td data-label="Notion">Notion AI on Business ($20/mo+)</td>
+              <td data-label="Obsidian">Third-party plugins</td>
             </tr>
             <tr>
               <td>Deck sharing</td>
-              <td class="cmp-etude">Etude Market, JSON packs, shared links &amp; <code>.apkg</code> import</td>
-              <td>Huge AnkiWeb shared library</td>
-              <td>Shared decks &amp; public docs</td>
-              <td>Real-time workspace sharing</td>
-              <td>Paid Publish or folder sync</td>
+              <td class="cmp-etude" data-label="Etude">Etude Market, JSON packs, shared links &amp; <code>.apkg</code> import</td>
+              <td data-label="Anki">Huge AnkiWeb shared library</td>
+              <td data-label="RemNote">Shared decks &amp; public docs</td>
+              <td data-label="Notion">Real-time workspace sharing</td>
+              <td data-label="Obsidian">Paid Publish or folder sync</td>
             </tr>
             <tr>
               <td>Price &amp; license</td>
-              <td class="cmp-etude">Free core (AGPL-3.0); optional Sync from $5/mo</td>
-              <td>Free desktop/Android, $24.99 iOS (AGPL-3.0)</td>
-              <td>Free tier; Pro $8–10/mo, AI $18–20/mo</td>
-              <td>Free tier; Plus $10–12/mo, Business $20–24/mo</td>
-              <td>Free core; Sync $4–10/mo (proprietary)</td>
+              <td class="cmp-etude" data-label="Etude">Free core (AGPL-3.0); optional Sync from $5/mo</td>
+              <td data-label="Anki">Free desktop/Android, $24.99 iOS (AGPL-3.0)</td>
+              <td data-label="RemNote">Free tier; Pro $8–10/mo, AI $18–20/mo</td>
+              <td data-label="Notion">Free tier; Plus $10–12/mo, Business $20–24/mo</td>
+              <td data-label="Obsidian">Free core; Sync $4–10/mo (proprietary)</td>
             </tr>
           </tbody>
         </table>
       </div>
+      <button type="button" class="cmp-expand-btn" data-cmp-expand aria-expanded="false">Show all 9 comparisons</button>
 
       <div class="cmp-links" aria-label="Detailed comparisons">
         <a class="cmp-chip" href="vs/anki">Etude vs Anki <span aria-hidden="true">→</span></a>
@@ -612,6 +629,13 @@
         </div>
       </div>
 
+      <div class="plans-jump" data-plans-jump role="tablist" aria-label="Jump to plan">
+        <button type="button" role="tab" data-plan-jump="0" aria-selected="true">Free</button>
+        <button type="button" role="tab" data-plan-jump="1" aria-selected="false">Basic</button>
+        <button type="button" role="tab" data-plan-jump="2" aria-selected="false">Plus</button>
+        <button type="button" role="tab" data-plan-jump="3" aria-selected="false">Max</button>
+      </div>
+
       <div class="plans-grid">
         <article class="plan-card">
           <div class="plan-top">
@@ -625,7 +649,8 @@
             <li>Bring your own ChatGPT, Claude, Gemini, or local AI</li>
             <li><b>1,000</b> welcome AI credits + <b>100</b>/mo included</li>
           </ul>
-          <a class="btn" href="download.html">Download free</a>
+          <a class="btn plan-cta-desk" href="download.html">Download free</a>
+          <a class="btn plan-cta-mob" href="app/">Open free web app</a>
         </article>
 
         <article class="plan-card">
@@ -640,7 +665,7 @@
             <li>Sync across Mac, Windows, Linux &amp; web</li>
             <li>Encryption keys stay strictly on your devices</li>
           </ul>
-          <a class="btn" data-plan-href-y="sync#plans" data-plan-href-m="sync#plans" href="sync#plans">Start Basic</a>
+          <a class="btn" data-plan-href-y="sync?bill=yearly#plans" data-plan-href-m="sync?bill=monthly#plans" href="sync?bill=monthly#plans">Start Basic</a>
         </article>
 
         <article class="plan-card plan-best">
@@ -655,7 +680,7 @@
             <li>Built for heavy PDF decks, audio &amp; daily AI tutoring</li>
             <li>Priority support &amp; supports open-source development</li>
           </ul>
-          <a class="btn btn-primary" data-plan-href-y="sync#plans" data-plan-href-m="sync#plans" href="sync#plans">Start Plus</a>
+          <a class="btn btn-primary" data-plan-href-y="sync?bill=yearly#plans" data-plan-href-m="sync?bill=monthly#plans" href="sync?bill=monthly#plans">Start Plus</a>
         </article>
 
         <article class="plan-card">
@@ -670,7 +695,7 @@
             <li>Full media libraries, lectures &amp; multi-device archives</li>
             <li>Same zero-knowledge encryption &amp; instant export</li>
           </ul>
-          <a class="btn" data-plan-href-y="sync#plans" data-plan-href-m="sync#plans" href="sync#plans">Start Max</a>
+          <a class="btn" data-plan-href-y="sync?bill=yearly#plans" data-plan-href-m="sync?bill=monthly#plans" href="sync?bill=monthly#plans">Start Max</a>
         </article>
       </div>
 
@@ -716,7 +741,7 @@
         </details>
         <details>
           <summary>Is Etude safe long-term — what if I dislike an update or want to leave?</summary>
-          <p>You are never locked in. Your decks stay locally in standard SQLite with one-click JSON export, and local notes stay as ordinary Markdown / <code>.etude</code> files on your own disk — so even without the website, everything keeps working offline forever. Every UI layer (sidebar, 7 themes, live CSS, shortcuts, Interface Studio plugins with <code>Ctrl+Shift+Alt+0</code> Safe Mode, card types, and schedulers) is customizable under AGPL-3.0, with <a href="https://github.com/Zibhelina/etude/releases">36 public releases shipped in 6 weeks</a>.</p>
+          <p>You are never locked in. Your decks stay locally in standard SQLite with one-click JSON export, and local notes stay as ordinary Markdown / <code>.etude</code> files on your own disk — so even without the website, everything keeps working offline forever. Every UI layer (sidebar, 7 themes, live CSS, shortcuts, Interface Studio plugins with <code>Ctrl+Shift+Alt+0</code> Safe Mode, card types, and schedulers) is customizable under AGPL-3.0, with <a href="https://github.com/Zibhelina/etude/releases">42 public releases shipped (v2.0.0 → v3.8.10)</a>.</p>
         </details>
         <details>
           <summary>How do I share decks and study material with friends?</summary>
@@ -732,8 +757,8 @@
       <h2>Start practicing today.</h2>
       <p class="cta-sub">Try Etude right in your browser, or install the native app for Mac, Windows, and Linux.</p>
       <div class="hero-cta">
-        <a class="btn btn-primary btn-lg" href="download.html">Download free</a>
-        <a class="btn btn-lg" href="app/">Open web app</a>
+        <a class="btn btn-primary btn-lg cta-dl" href="download.html"><span class="cta-desk">Download free</span><span class="cta-mob">Desktop app</span></a>
+        <a class="btn btn-lg cta-web" href="app/">Open web app</a>
       </div>
       <p class="cta-trust">Open source (AGPL-3.0) · Export anytime · Import Anki decks in seconds</p>
     </div>

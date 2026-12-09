@@ -563,7 +563,7 @@ function docRelativeHref(fromSlug: string, toSlug: string): string {
   return `${prefix}${toSlug}`;
 }
 
-function buildSidebarHtml(pages: DocPage[], currentSlug: string, siteRoot: string, docsRoot: string): string {
+function buildSidebarHtml(pages: DocPage[], currentSlug: string, siteRoot: string, docsRoot: string, fromSlug = currentSlug): string {
   const mainPages = pages.filter((p) => !p.isCliGroup);
   const cliGroupPages = pages.filter((p) => p.isCliGroup);
   const inCli = currentSlug === "cli" || currentSlug.startsWith("cli/");
@@ -572,7 +572,7 @@ function buildSidebarHtml(pages: DocPage[], currentSlug: string, siteRoot: strin
     const secPages = mainPages.filter((p) => p.section === section).sort((a, b) => a.order - b.order);
     if (!secPages.length) return "";
     const links = secPages.map((p) => {
-      const href = docRelativeHref(currentSlug, p.slug);
+      const href = docRelativeHref(fromSlug, p.slug);
       const cur = p.slug === currentSlug ? ' aria-current="page"' : "";
       const label = p.slug === "index" ? "Overview" : p.title;
       return `<li><a href="${href}"${cur}>${escHtml(label)}</a></li>`;
@@ -582,7 +582,7 @@ function buildSidebarHtml(pages: DocPage[], currentSlug: string, siteRoot: strin
     if (section === "Reference" && cliGroupPages.length) {
       const cliLinks = cliGroupPages
         .map((p) => {
-          const href = docRelativeHref(currentSlug, p.slug);
+          const href = docRelativeHref(fromSlug, p.slug);
           const cur = p.slug === currentSlug ? ' aria-current="page"' : "";
           return `<li><a href="${href}"${cur}><span>${escHtml(p.cliGroupName ?? p.title)}</span><span class="docs-nav-cli-count">${p.cliCount}</span></a></li>`;
         })
@@ -758,22 +758,30 @@ function renderDocHtml(
   next: DocPage | null,
   footerHtml: string,
   version: string,
+  asDirIndex = false,
 ): { html: string; plainBody: string; headings: TocHeading[] } {
-  const isNested = p.slug.includes("/");
+  const fromSlug = asDirIndex ? `${p.slug}/index` : p.slug;
+  const isNested = fromSlug.includes("/");
   const siteRoot = isNested ? "../../" : "../";
   const docsRoot = isNested ? "../" : "./";
-  const mdRelHref = p.slug === "index" ? "index.md" : `${p.slug.split("/").pop()}.md`;
+  const mdRelHref = asDirIndex
+    ? `../${p.slug}.md`
+    : p.slug === "index"
+      ? "index.md"
+      : `${p.slug.split("/").pop()}.md`;
   const canonicalUrl = `${SITE_ORIGIN}${docCanonicalPath(p.slug)}`;
   const mdAbsUrl = `${SITE_ORIGIN}${docMarkdownPath(p.slug)}`;
   const editUrl = `${REPO_URL}/blob/main/${p.editPath}`;
 
-  const bodySource = p.bodyMd.replaceAll("{{VERSION}}", version);
+  const bodySource = asDirIndex
+    ? p.bodyMd.replaceAll("{{VERSION}}", version).replaceAll(`](${p.slug}/`, "](")
+    : p.bodyMd.replaceAll("{{VERSION}}", version);
   const { html: contentHtml, headings, faqItems, howToSteps } = renderMarkdown(bodySource, {
     faqMode: p.schema === "faq",
   });
   const schemas = buildPageSchemas(p, version, faqItems, howToSteps);
 
-  const sidebarHtml = buildSidebarHtml(pages, p.slug, siteRoot, docsRoot);
+  const sidebarHtml = buildSidebarHtml(pages, p.slug, siteRoot, docsRoot, fromSlug);
 
   const tocHtml = headings.length
     ? `<aside class="docs-toc" aria-label="On this page">
@@ -817,8 +825,8 @@ function renderDocHtml(
   const pagerHtml =
     prev || next
       ? `<nav class="docs-pager" aria-label="Pagination">
-          ${prev ? `<a class="docs-pager-link" href="${docRelativeHref(p.slug, prev.slug)}"><span class="docs-pager-dir">← Previous</span><span class="docs-pager-title">${escHtml(prev.title)}</span></a>` : "<span></span>"}
-          ${next ? `<a class="docs-pager-link docs-pager-link--next" href="${docRelativeHref(p.slug, next.slug)}"><span class="docs-pager-dir">Next →</span><span class="docs-pager-title">${escHtml(next.title)}</span></a>` : ""}
+          ${prev ? `<a class="docs-pager-link" href="${docRelativeHref(fromSlug, prev.slug)}"><span class="docs-pager-dir">← Previous</span><span class="docs-pager-title">${escHtml(prev.title)}</span></a>` : "<span></span>"}
+          ${next ? `<a class="docs-pager-link docs-pager-link--next" href="${docRelativeHref(fromSlug, next.slug)}"><span class="docs-pager-dir">Next →</span><span class="docs-pager-title">${escHtml(next.title)}</span></a>` : ""}
         </nav>`
       : "";
 
@@ -858,6 +866,7 @@ function renderDocHtml(
 <link rel="stylesheet" href="${siteRoot}assets/site.css">
 <link rel="stylesheet" href="${siteRoot}assets/pages.css">
 <link rel="stylesheet" href="${siteRoot}assets/docs.css">
+<link rel="stylesheet" href="${siteRoot}assets/mobile.css">
 ${ldTags}
 <script>(function(){try{var t=localStorage.getItem("etude.site.theme");if(t==="dark"||t==="light"){document.documentElement.dataset.theme=t;var m=document.getElementById("meta-theme");if(m)m.content=t==="dark"?"#0d0e10":"#ffffff";}}catch(e){}})();</script>
 <script type="module" src="${siteRoot}assets/page.js"></script>
@@ -884,7 +893,8 @@ ${ldTags}
         <svg class="ic-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
         <svg class="ic-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
       </button>
-      <a class="btn btn-primary btn-sm" href="${siteRoot}download.html">Download</a>
+      <a class="btn btn-sm nav-mobile-app" href="${siteRoot}app/">Open app</a>
+      <a class="btn btn-primary btn-sm nav-dl" href="${siteRoot}download.html">Download</a>
       <button type="button" class="nav-menu-btn" data-nav-toggle aria-expanded="false" aria-controls="nav-drawer" aria-label="Menu">
         <span class="nav-menu-bars" aria-hidden="true"><i></i><i></i></span>
       </button>
@@ -1116,10 +1126,24 @@ function verifyInternalLinks(outDir: string, docsOutDir: string, pages: DocPage[
     const htmlPath = p.slug === "index" ? join(docsOutDir, "index.html") : join(docsOutDir, `${p.slug}.html`);
     const html = readFileSync(htmlPath, "utf8");
     const contentMatch = /<div class="docs-content">([\s\S]*?)<\/div>\s*(?:<nav class="docs-pager"|<div class="docs-page-meta")/.exec(html);
-    if (!contentMatch) continue;
-    for (const m of contentMatch[1].matchAll(/\bhref="([^"]+)"/g)) {
-      const err = resolveTarget(p.slug, m[1]);
-      if (err) errors.push(err);
+    if (contentMatch) {
+      for (const m of contentMatch[1].matchAll(/\bhref="([^"]+)"/g)) {
+        const err = resolveTarget(p.slug, m[1]);
+        if (err) errors.push(err);
+      }
+    }
+    if (p.slug === "cli") {
+      const dirIndexPath = join(docsOutDir, "cli", "index.html");
+      if (existsSync(dirIndexPath)) {
+        const dirHtml = readFileSync(dirIndexPath, "utf8");
+        const dirMatch = /<div class="docs-content">([\s\S]*?)<\/div>\s*(?:<nav class="docs-pager"|<div class="docs-page-meta")/.exec(dirHtml);
+        if (dirMatch) {
+          for (const m of dirMatch[1].matchAll(/\bhref="([^"]+)"/g)) {
+            const err = resolveTarget("cli/index", m[1]);
+            if (err) errors.push(err);
+          }
+        }
+      }
     }
   }
   if (errors.length) {
@@ -1192,6 +1216,10 @@ export function buildDocsSite(opts: {
     const mdDest = p.slug === "index" ? join(docsOutDir, "index.md") : join(docsOutDir, `${p.slug}.md`);
     mkdirSync(dirname(htmlDest), { recursive: true });
     writeFileSync(htmlDest, html);
+    if (p.slug === "cli") {
+      const dirIndex = renderDocHtml(p, allPages, prev, next, footerHtml, version, true);
+      writeFileSync(join(cliOutDir, "index.html"), dirIndex.html);
+    }
     writeFileSync(mdDest, buildCompanionMarkdown(p, version));
 
     searchIndex.push({

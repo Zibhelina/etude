@@ -1,18 +1,20 @@
 // Live playable bespoke indie mini-games for Act 4 ("Turn your studies into mini-games.")
-// Each game is a self-contained art-directed module under ./games/:
-//   1. game-arcade.js — BIG-O INVADERS (16-bit CRT space-invaders arcade cabinet)
-//   2. game-mst.js    — ARCHIPELAGO MST (cozy maritime cartography Kruskal bridge puzzle)
-//   3. game-boss.js   — THE DERIVATIVE HYDRA (dark-fantasy RPG boss fight)
+// Each game is a self-contained, zero-MCQ tactile ES module under ./games/:
+//   1. game-mst.js    — ARCHIPELAGO MST (Studio Ghibli maritime Kruskal bridge puzzle)
+//   2. game-optics.js — PRISM OBSERVATORY (antique brass & slate reflection + prism puzzle)
+//   3. game-glider.js — ORIGAMI GLIDER (Alto's Odyssey twilight Calculus curve & tangent sculpting)
 
-import { mountGame as mountArcade } from "./games/game-arcade.js";
 import { mountGame as mountMST } from "./games/game-mst.js";
-import { mountGame as mountBoss } from "./games/game-boss.js";
+import { mountGame as mountOptics } from "./games/game-optics.js";
+import { mountGame as mountGlider } from "./games/game-glider.js";
 
 const MOUNTERS = {
-  arcade: mountArcade,
   mst: mountMST,
-  boss: mountBoss,
+  optics: mountOptics,
+  glider: mountGlider,
 };
+
+const DEFAULT_KIND = "mst";
 
 export function initMiniGames(root, PT = false) {
   if (!root) return;
@@ -26,13 +28,11 @@ export function initMiniGames(root, PT = false) {
 
   let cleanup = () => {};
   let activeKind = null;
+  let pendingKind = MOUNTERS[DEFAULT_KIND] ? DEFAULT_KIND : Object.keys(MOUNTERS)[0];
+  let mounted = false;
+  let mountObserver = null;
 
-  function select(kind) {
-    if (!MOUNTERS[kind] || activeKind === kind) return;
-    try { cleanup(); } catch {}
-    cleanup = () => {};
-    activeKind = kind;
-
+  function syncTabUI(kind) {
     tabs.forEach((t) => {
       const on = t.dataset.mgTab === kind;
       t.setAttribute("aria-selected", String(on));
@@ -47,11 +47,49 @@ export function initMiniGames(root, PT = false) {
         }
       }
     });
+  }
+
+  function mountKind(kind) {
+    if (!MOUNTERS[kind] || activeKind === kind) return;
+    mounted = true;
+    if (mountObserver) {
+      mountObserver.disconnect();
+      mountObserver = null;
+    }
+    try {
+      cleanup();
+    } catch {}
+    cleanup = () => {};
+    activeKind = kind;
+    pendingKind = kind;
+    syncTabUI(kind);
 
     const teardown = MOUNTERS[kind](stage, { pt: PT, assetBase });
     if (typeof teardown === "function") cleanup = teardown;
   }
 
-  tabs.forEach((t) => t.addEventListener("click", () => select(t.dataset.mgTab)));
-  select("arcade");
+  tabs.forEach((t) => {
+    t.addEventListener("click", () => {
+      const kind = t.dataset.mgTab;
+      if (MOUNTERS[kind]) mountKind(kind);
+    });
+  });
+
+  // Sync initial selected tab & caption immediately without running canvas/RAF above the fold
+  syncTabUI(pendingKind);
+
+  // Lazy-mount via IntersectionObserver (200px pre-warm) so initial mobile page load is instant
+  if (typeof IntersectionObserver !== "undefined") {
+    mountObserver = new IntersectionObserver(
+      (entries) => {
+        if (!mounted && entries.some((e) => e.isIntersecting)) {
+          mountKind(pendingKind);
+        }
+      },
+      { rootMargin: "200px 0px" }
+    );
+    mountObserver.observe(root);
+  } else {
+    mountKind(pendingKind);
+  }
 }

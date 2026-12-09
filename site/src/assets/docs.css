@@ -744,6 +744,7 @@
 }
 @media (min-width: 620px) {
   .docs-pager { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .docs-pager-link--next { text-align: right; grid-column: 2; }
 }
 .docs-pager-link {
   display: flex;
@@ -756,7 +757,6 @@
   transition: border-color 0.16s, background-color 0.16s;
 }
 .docs-pager-link:hover { border-color: var(--brand-border); background: var(--surface); }
-.docs-pager-link--next { text-align: right; grid-column: 2; }
 .docs-pager-dir {
   font-size: 0.74rem;
   font-weight: 600;

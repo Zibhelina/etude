@@ -15,6 +15,8 @@ const ICONS = {
   memory: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>`,
   agents: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="12" r="2.2"/><circle cx="18" cy="6.5" r="2.2"/><circle cx="18" cy="17.5" r="2.2"/><path d="M8 11.1 15.9 7.4"/><path d="M8 12.9l7.9 3.7"/></svg>`,
   check: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3.5 8.2 3 3 6-6.2"/></svg>`,
+  pause: `<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="4" y="3" width="2.8" height="10" rx="1"/><rect x="9.2" y="3" width="2.8" height="10" rx="1"/></svg>`,
+  play: `<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M5 3.4v9.2a.6.6 0 0 0 .92.5l7.2-4.6a.6.6 0 0 0 0-1l-7.2-4.6A.6.6 0 0 0 5 3.4Z"/></svg>`,
 };
 
 function getCopy(PT) {
@@ -22,6 +24,8 @@ function getCopy(PT) {
     return {
       heading: "Arquitetura aberta. Feito para estender.",
       ariaDiagram: "Diagrama interativo da arquitetura modular do Etude",
+      pauseLabel: "Pausar animação do diagrama",
+      playLabel: "Reproduzir animação do diagrama",
       pillars: [
         {
           title: "Qualquer agente de IA conectado",
@@ -158,6 +162,8 @@ function getCopy(PT) {
   return {
     heading: "Built modular. Ready for anything.",
     ariaDiagram: "Interactive diagram of Etude's modular open architecture",
+    pauseLabel: "Pause diagram animation",
+    playLabel: "Play diagram animation",
     pillars: [
       {
         title: "Any AI harness, linked in",
@@ -315,7 +321,7 @@ export function initArchitecture(root, PT = false) {
     <div class="wrap">
       <div class="arch-head">
         <h2 class="sec-h2 arch-h2">${esc(copy.heading)}</h2>
-        <div class="arch-pillars">
+        <div class="arch-pillars" data-arch-pillars>
           ${copy.pillars
             .map(
               (p) => `
@@ -326,9 +332,10 @@ export function initArchitecture(root, PT = false) {
             )
             .join("")}
         </div>
+        <div class="arch-dots" data-arch-dots aria-label="${PT ? "Destaques da arquitetura" : "Architecture highlights"}"></div>
       </div>
 
-      <div class="arch-stage" data-arch-stage role="region" aria-label="${esc(copy.ariaDiagram)}">
+      <div class="arch-stage" id="arch-stage-panel" data-arch-stage role="region" aria-label="${esc(copy.ariaDiagram)}">
         <svg class="arch-wires" data-arch-wires aria-hidden="true"></svg>
 
         <div class="arch-inputs" role="group" aria-label="${PT ? "Camadas modulares" : "Modular layers"}">
@@ -353,10 +360,11 @@ export function initArchitecture(root, PT = false) {
             .join("")}
         </div>
 
-        <div class="arch-hub-col" aria-hidden="true">
+        <div class="arch-hub-col" data-arch-hub-col aria-hidden="true">
           <svg class="arch-vbridge" viewBox="0 0 24 120" preserveAspectRatio="none">
             <line x1="12" y1="0" x2="12" y2="120" />
           </svg>
+          <svg class="arch-mob-conduit" data-arch-mob-conduit aria-hidden="true"></svg>
           <div class="arch-hub" data-arch-hub>
             <img class="arch-hub-mark" src="${esc(hubSrc)}" alt="" width="44" height="44" decoding="async">
           </div>
@@ -413,6 +421,7 @@ export function initArchitecture(root, PT = false) {
             <span class="arch-foot-badge">MCP</span>
           </span>
           <span class="arch-foot-text">${esc(copy.footnote)}</span>
+          <button type="button" class="arch-mob-pause" data-arch-mob-pause aria-pressed="${String(reduced)}" aria-label="${esc(reduced ? copy.playLabel : copy.pauseLabel)}">${reduced ? ICONS.play : ICONS.pause}</button>
         </div>
       </div>
     </div>
@@ -420,6 +429,9 @@ export function initArchitecture(root, PT = false) {
 
   const stage = root.querySelector("[data-arch-stage]");
   const svg = root.querySelector("[data-arch-wires]");
+  const hubColEl = root.querySelector("[data-arch-hub-col]");
+  const mobSvg = root.querySelector("[data-arch-mob-conduit]");
+  const mobPauseBtn = root.querySelector("[data-arch-mob-pause]");
   const hubEl = root.querySelector("[data-arch-hub]");
   const osEl = root.querySelector("[data-arch-os]");
   const routeEl = root.querySelector("[data-arch-route]");
@@ -431,6 +443,7 @@ export function initArchitecture(root, PT = false) {
   // Port mapping: 4 evenly balanced outgoing ports on .arch-os left edge
   const OUT_FRACS = [0.17, 0.39, 0.61, 0.83];
   const MOD_ORDER = ["notes", "cards", "memory", "agents"];
+  const mobileMQ = matchMedia("(max-width: 640px)");
 
   // Wire element references rebuilt on resize
   const wireRefs = {
@@ -444,23 +457,58 @@ export function initArchitecture(root, PT = false) {
     outDot: new Map(),
   };
 
+  // Mobile radial conduit references (<= 640px)
+  const mobRefs = {
+    width: 0,
+    inBase: new Map(),
+    inHi: new Map(),
+    inDot: new Map(),
+    outBase: new Map(),
+    outHi: new Map(),
+    outDot: new Map(),
+  };
+
   let pinned = null; // { kind: 'node' | 'mod', id: string } | null
   let hovered = null; // { kind: 'node' | 'mod', id: string } | null
 
+  // Mobile 3D deck state (strictly active <= 640px)
+  let deckIndex = 0;
+  let userPaused = reduced;
+  let inView = true;
+  let cycleTimer = 0;
+
   function activeSelection() {
+    if (mobileMQ.matches) {
+      return { kind: "node", id: copy.nodes[deckIndex]?.id ?? copy.nodes[0].id };
+    }
     return hovered ?? pinned;
   }
 
+  function syncDeckPositions() {
+    const total = nodeEls.length;
+    if (!mobileMQ.matches) {
+      nodeEls.forEach((el) => el.removeAttribute("data-deck-pos"));
+      return;
+    }
+    nodeEls.forEach((el, idx) => {
+      const pos = (idx - deckIndex + total) % total;
+      el.dataset.deckPos = String(pos);
+    });
+  }
+
   function applyState() {
+    syncDeckPositions();
     const sel = activeSelection();
     const activeNodes = new Set();
     const activeMods = new Set();
+    let activeTint = "var(--brand)";
 
     if (sel?.kind === "node") {
       const n = nodeById.get(sel.id);
       if (n) {
         activeNodes.add(n.id);
         n.targets.forEach((t) => activeMods.add(t));
+        activeTint = n.tint;
         routeEl.textContent = n.route;
         tagEl.textContent = n.tag;
         previewEl.textContent = n.preview;
@@ -470,6 +518,7 @@ export function initArchitecture(root, PT = false) {
       if (m) {
         activeMods.add(m.id);
         m.sources.forEach((s) => activeNodes.add(s));
+        activeTint = m.tint;
         routeEl.textContent = m.route;
         tagEl.textContent = m.tag;
         previewEl.textContent = m.preview;
@@ -482,17 +531,20 @@ export function initArchitecture(root, PT = false) {
 
     const hasActive = activeNodes.size > 0 || activeMods.size > 0;
     stage.classList.toggle("has-active", hasActive);
+    stage.style.setProperty("--arch-active-tint", activeTint);
 
     nodeEls.forEach((el) => {
       const id = el.dataset.archNode;
       el.classList.toggle("is-active", activeNodes.has(id));
-      el.setAttribute("aria-pressed", String(pinned?.kind === "node" && pinned.id === id));
+      const pressed = mobileMQ.matches ? activeNodes.has(id) : pinned?.kind === "node" && pinned.id === id;
+      el.setAttribute("aria-pressed", String(pressed));
     });
 
     modEls.forEach((el) => {
       const id = el.dataset.archMod;
       el.classList.toggle("is-active", activeMods.has(id));
-      el.setAttribute("aria-pressed", String(pinned?.kind === "mod" && pinned.id === id));
+      const pressed = !mobileMQ.matches && pinned?.kind === "mod" && pinned.id === id;
+      el.setAttribute("aria-pressed", String(pressed));
     });
 
     for (const [id, el] of wireRefs.inBase) el.classList.toggle("is-active", activeNodes.has(id));
@@ -504,6 +556,26 @@ export function initArchitecture(root, PT = false) {
     for (const [id, el] of wireRefs.outHi) el.classList.toggle("is-active", activeMods.has(id));
     for (const [id, el] of wireRefs.outPort) el.classList.toggle("is-active", activeMods.has(id));
     for (const [id, el] of wireRefs.outDot) el.classList.toggle("is-active", activeMods.has(id));
+
+    for (const [id, el] of mobRefs.inBase) el.classList.toggle("is-active", activeNodes.has(id));
+    for (const [id, el] of mobRefs.inHi) {
+      el.classList.toggle("is-active", activeNodes.has(id));
+      el.style.stroke = activeTint;
+    }
+    for (const [id, el] of mobRefs.inDot) {
+      el.classList.toggle("is-active", activeNodes.has(id));
+      el.setAttribute("fill", activeTint);
+    }
+
+    for (const [id, el] of mobRefs.outBase) el.classList.toggle("is-active", activeMods.has(id));
+    for (const [id, el] of mobRefs.outHi) {
+      el.classList.toggle("is-active", activeMods.has(id));
+      el.style.stroke = activeTint;
+    }
+    for (const [id, el] of mobRefs.outDot) {
+      el.classList.toggle("is-active", activeMods.has(id));
+      el.setAttribute("fill", activeTint);
+    }
   }
 
   function addMotionDot(parent, pathId, color, durSec, beginSec, cls, radius = 3.2) {
@@ -628,32 +700,164 @@ export function initArchitecture(root, PT = false) {
     applyState();
   }
 
+  function syncMobPlayback() {
+    const shouldPlay = mobileMQ.matches && !reduced && !userPaused && inView && !document.hidden;
+    stage.classList.toggle("is-mob-paused", !shouldPlay);
+    if (mobSvg) {
+      try {
+        if (shouldPlay) mobSvg.unpauseAnimations?.();
+        else mobSvg.pauseAnimations?.();
+      } catch {}
+    }
+    if (cycleTimer) {
+      clearInterval(cycleTimer);
+      cycleTimer = 0;
+    }
+    if (shouldPlay) {
+      cycleTimer = window.setInterval(() => {
+        deckIndex = (deckIndex + 1) % copy.nodes.length;
+        applyState();
+      }, 2800);
+    }
+  }
+
+  function drawMobConduit() {
+    if (!mobSvg || !mobileMQ.matches || getComputedStyle(mobSvg).display === "none") return;
+
+    const rect = (hubColEl || stage).getBoundingClientRect();
+    const w = Math.max(240, Math.round(rect.width));
+    const h = 142;
+    if (mobRefs.width === w && mobSvg.childNodes.length > 0) {
+      applyState();
+      return;
+    }
+    mobRefs.width = w;
+
+    const cx = w / 2;
+    const cy = h / 2;
+    const topFracs = [0.09, 0.295, 0.5, 0.705, 0.91];
+    const botFracs = [0.14, 0.38, 0.62, 0.86];
+
+    mobSvg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+    mobSvg.replaceChildren();
+
+    mobRefs.inBase.clear();
+    mobRefs.inHi.clear();
+    mobRefs.inDot.clear();
+    mobRefs.outBase.clear();
+    mobRefs.outHi.clear();
+    mobRefs.outDot.clear();
+
+    const defs = svgEl("defs");
+    const gBase = svgEl("g");
+    const gHi = svgEl("g");
+    const gDots = svgEl("g");
+    mobSvg.append(defs, gBase, gHi, gDots);
+
+    // 5 Top converging radial dotted rays (bottom of 3D deck -> circular hub)
+    copy.nodes.forEach((n, idx) => {
+      const x1 = w * topFracs[idx];
+      const d = `M ${x1.toFixed(1)} 0 L ${cx.toFixed(1)} ${cy.toFixed(1)}`;
+      const pid = `arch-mob-in-${idx}`;
+      defs.appendChild(svgEl("path", { id: pid, d }));
+
+      const base = svgEl("path", { d, class: "arch-mob-ray" });
+      const hi = svgEl("path", { d, class: "arch-mob-ray-hi" });
+      gBase.appendChild(base);
+      gHi.appendChild(hi);
+      mobRefs.inBase.set(n.id, base);
+      mobRefs.inHi.set(n.id, hi);
+
+      if (reduced) {
+        const dot = svgEl("circle", {
+          cx: ((x1 + cx) / 2).toFixed(1),
+          cy: (cy * 0.52).toFixed(1),
+          r: 3.2,
+          fill: n.tint,
+          class: "arch-mob-dot is-focus",
+        });
+        gDots.appendChild(dot);
+        mobRefs.inDot.set(n.id, dot);
+      } else {
+        const dot = addMotionDot(gDots, pid, n.tint, 2.3, -0.35 * idx, "arch-mob-dot is-focus", 3.2);
+        mobRefs.inDot.set(n.id, dot);
+      }
+    });
+
+    // 4 Bottom fanning radial dotted rays (circular hub -> Workspace OS card)
+    MOD_ORDER.forEach((modId, idx) => {
+      const x2 = w * botFracs[idx];
+      const d = `M ${cx.toFixed(1)} ${cy.toFixed(1)} L ${x2.toFixed(1)} ${h}`;
+      const pid = `arch-mob-out-${idx}`;
+      defs.appendChild(svgEl("path", { id: pid, d }));
+
+      const base = svgEl("path", { d, class: "arch-mob-ray" });
+      const hi = svgEl("path", { d, class: "arch-mob-ray-hi" });
+      gBase.appendChild(base);
+      gHi.appendChild(hi);
+      mobRefs.outBase.set(modId, base);
+      mobRefs.outHi.set(modId, hi);
+
+      if (reduced) {
+        const dot = svgEl("circle", {
+          cx: ((cx + x2) / 2).toFixed(1),
+          cy: (cy + (h - cy) * 0.48).toFixed(1),
+          r: 3.2,
+          fill: "var(--brand)",
+          class: "arch-mob-dot is-focus",
+        });
+        gDots.appendChild(dot);
+        mobRefs.outDot.set(modId, dot);
+      } else {
+        const dot = addMotionDot(gDots, pid, "var(--brand)", 2.3, -1.1 - 0.25 * idx, "arch-mob-dot is-focus", 3.2);
+        mobRefs.outDot.set(modId, dot);
+      }
+    });
+
+    // Subtle ambient accent dots on non-active rays (Notion Screen 3 feel)
+    if (!reduced) {
+      addMotionDot(gDots, "arch-mob-in-2", "var(--arch-dot-2)", 4.2, -1.4, "arch-mob-dot is-ambient", 3.1);
+      addMotionDot(gDots, "arch-mob-out-3", "var(--arch-dot-4)", 4.6, -2.5, "arch-mob-dot is-ambient", 3.1);
+    }
+
+    applyState();
+    syncMobPlayback();
+  }
+
   // Wire up pointer + keyboard interactions
-  nodeEls.forEach((el) => {
+  nodeEls.forEach((el, idx) => {
     const id = el.dataset.archNode;
     el.addEventListener("pointerenter", (e) => {
-      if (e.pointerType === "touch") return;
+      if (e.pointerType === "touch" || mobileMQ.matches) return;
       hovered = { kind: "node", id };
       applyState();
     });
     el.addEventListener("pointerleave", (e) => {
-      if (e.pointerType === "touch") return;
+      if (e.pointerType === "touch" || mobileMQ.matches) return;
       if (hovered?.kind === "node" && hovered.id === id) {
         hovered = null;
         applyState();
       }
     });
     el.addEventListener("focus", () => {
+      if (mobileMQ.matches) return;
       hovered = { kind: "node", id };
       applyState();
     });
     el.addEventListener("blur", () => {
+      if (mobileMQ.matches) return;
       if (hovered?.kind === "node" && hovered.id === id) {
         hovered = null;
         applyState();
       }
     });
     el.addEventListener("click", () => {
+      if (mobileMQ.matches) {
+        deckIndex = el.dataset.deckPos === "0" ? (deckIndex + 1) % copy.nodes.length : idx;
+        applyState();
+        syncMobPlayback();
+        return;
+      }
       pinned = pinned?.kind === "node" && pinned.id === id ? null : { kind: "node", id };
       hovered = null;
       applyState();
@@ -663,33 +867,56 @@ export function initArchitecture(root, PT = false) {
   modEls.forEach((el) => {
     const id = el.dataset.archMod;
     el.addEventListener("pointerenter", (e) => {
-      if (e.pointerType === "touch") return;
+      if (e.pointerType === "touch" || mobileMQ.matches) return;
       hovered = { kind: "mod", id };
       applyState();
     });
     el.addEventListener("pointerleave", (e) => {
-      if (e.pointerType === "touch") return;
+      if (e.pointerType === "touch" || mobileMQ.matches) return;
       if (hovered?.kind === "mod" && hovered.id === id) {
         hovered = null;
         applyState();
       }
     });
     el.addEventListener("focus", () => {
+      if (mobileMQ.matches) return;
       hovered = { kind: "mod", id };
       applyState();
     });
     el.addEventListener("blur", () => {
+      if (mobileMQ.matches) return;
       if (hovered?.kind === "mod" && hovered.id === id) {
         hovered = null;
         applyState();
       }
     });
     el.addEventListener("click", () => {
+      if (mobileMQ.matches) {
+        const m = modById.get(id);
+        const srcId = m?.sources?.[0];
+        const srcNode = srcId ? nodeById.get(srcId) : null;
+        if (srcNode) {
+          deckIndex = srcNode.idx;
+          applyState();
+          syncMobPlayback();
+        }
+        return;
+      }
       pinned = pinned?.kind === "mod" && pinned.id === id ? null : { kind: "mod", id };
       hovered = null;
       applyState();
     });
   });
+
+  if (mobPauseBtn) {
+    mobPauseBtn.addEventListener("click", () => {
+      userPaused = !userPaused;
+      mobPauseBtn.setAttribute("aria-pressed", String(userPaused));
+      mobPauseBtn.setAttribute("aria-label", userPaused ? copy.playLabel : copy.pauseLabel);
+      mobPauseBtn.innerHTML = userPaused ? ICONS.play : ICONS.pause;
+      syncMobPlayback();
+    });
+  }
 
   stage.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && (pinned || hovered)) {
@@ -705,7 +932,12 @@ export function initArchitecture(root, PT = false) {
     if (raf) return;
     raf = requestAnimationFrame(() => {
       raf = 0;
-      drawWires();
+      if (mobileMQ.matches) {
+        drawMobConduit();
+      } else {
+        drawWires();
+        syncMobPlayback();
+      }
     });
   };
 
@@ -713,6 +945,57 @@ export function initArchitecture(root, PT = false) {
   ro.observe(stage);
   ro.observe(osEl);
   window.addEventListener("resize", scheduleDraw, { passive: true });
+  mobileMQ.addEventListener?.("change", () => {
+    applyState();
+    scheduleDraw();
+    syncMobPlayback();
+  });
+
+  if (typeof IntersectionObserver !== "undefined") {
+    const io = new IntersectionObserver(
+      (entries) => {
+        inView = entries.some((e) => e.isIntersecting);
+        syncMobPlayback();
+      },
+      { threshold: 0.12 }
+    );
+    io.observe(stage);
+  }
+  document.addEventListener("visibilitychange", syncMobPlayback);
+
+  const pillarsRail = root.querySelector("[data-arch-pillars]");
+  const pillarsDotsWrap = root.querySelector("[data-arch-dots]");
+  if (pillarsRail && pillarsDotsWrap) {
+    const pillarCards = [...pillarsRail.querySelectorAll(".arch-pillar")];
+    if (pillarCards.length > 1) {
+      const dots = pillarCards.map((card, idx) => {
+        const d = document.createElement("button");
+        d.type = "button";
+        d.className = "arch-dot";
+        d.setAttribute("aria-label", card.querySelector("h3")?.textContent?.trim() || String(idx + 1));
+        if (idx === 0) d.setAttribute("aria-current", "true");
+        d.addEventListener("click", () => {
+          pillarsRail.scrollTo({ left: card.offsetLeft - pillarsRail.offsetLeft, behavior: reduced ? "auto" : "smooth" });
+        });
+        pillarsDotsWrap.appendChild(d);
+        return d;
+      });
+      let pRaf = 0;
+      pillarsRail.addEventListener("scroll", () => {
+        if (pRaf) return;
+        pRaf = requestAnimationFrame(() => {
+          pRaf = 0;
+          const left = pillarsRail.scrollLeft;
+          let best = 0, bestDist = Infinity;
+          pillarCards.forEach((c, i) => {
+            const dist = Math.abs((c.offsetLeft - pillarsRail.offsetLeft) - left);
+            if (dist < bestDist) { bestDist = dist; best = i; }
+          });
+          dots.forEach((d, i) => d.setAttribute("aria-current", String(i === best)));
+        });
+      }, { passive: true });
+    }
+  }
 
   scheduleDraw();
   document.fonts?.ready?.then(scheduleDraw);

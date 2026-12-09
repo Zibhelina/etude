@@ -333,8 +333,9 @@ for (const page of ["index.html", "download.html", "404.html", "llms.txt"]) {
       .replace('<a href="./#plans"{{NAV_SYNC}}>Plans</a>', `<a href="./#plans"{{NAV_SYNC}}>${attr(n.plans)}</a>`)
       .replace('<a href="docs/">Docs</a>', `<a href="docs/">${attr(n.docs ?? "Docs")}</a>`)
       .replace('<a class="btn btn-ghost btn-sm nav-open" href="app/">Web app</a>', `<a class="btn btn-ghost btn-sm nav-open" href="app/">${attr(n.openApp)}</a>`)
-      .replace('<a class="btn btn-ghost btn-sm" href="support"{{NAV_SUPPORT}}>Support</a>', `<a class="btn btn-ghost btn-sm" href="support"{{NAV_SUPPORT}}>${attr(n.support)}</a>`)
-      .replace('<a class="btn btn-primary btn-sm" href="download.html">Download</a>', `<a class="btn btn-primary btn-sm" href="download.html">${attr(n.download)}</a>`)
+      .replace('<a class="btn btn-ghost btn-sm nav-support" href="support"{{NAV_SUPPORT}}>Support</a>', `<a class="btn btn-ghost btn-sm nav-support" href="support"{{NAV_SUPPORT}}>${attr(n.support)}</a>`)
+      .replace('<a class="btn btn-sm nav-mobile-app" href="app/">Open app</a>', `<a class="btn btn-sm nav-mobile-app" href="app/">${attr(n.mobileApp ?? "Abrir app")}</a>`)
+      .replace('<a class="btn btn-primary btn-sm nav-dl" href="download.html">Download</a>', `<a class="btn btn-primary btn-sm nav-dl" href="download.html">${attr(n.download)}</a>`)
       .replace('aria-label="Etude on GitHub"', `aria-label="${attr(n.githubAria)}"`)
       .replaceAll("{{TITLE}}", attr(title))
       .replaceAll("{{DESCRIPTION}}", attr(description))
@@ -404,8 +405,8 @@ ${updated}
     <h2>${pt ? "Teste o Etude na prática." : "Try Etude for yourself."}</h2>
     <p class="cta-sub">${pt ? "Abra direto no navegador sem criar conta ou baixe o app grátis para Mac, Windows e Linux." : "Open it right in your browser with no account, or install the free desktop app for Mac, Windows, and Linux."}</p>
     <div class="hero-cta">
-      <a class="btn btn-primary btn-lg" href="download.html">${pt ? "Baixar grátis" : "Download free"}</a>
-      <a class="btn btn-lg" href="app/">${pt ? "Abrir no navegador" : "Open web app"}</a>
+      <a class="btn btn-primary btn-lg cta-dl" href="download.html"><span class="cta-desk">${pt ? "Baixar grátis" : "Download free"}</span><span class="cta-mob">${pt ? "App desktop" : "Desktop app"}</span></a>
+      <a class="btn btn-lg cta-web" href="app/">${pt ? "Abrir no navegador" : "Open web app"}</a>
     </div>
     <p class="cta-trust">${pt ? "Open source (AGPL-3.0) · Arquivos locais · Importe do Anki (.apkg) em segundos" : "Open source (AGPL-3.0) · Local-first files · Import Anki (.apkg) in seconds"}</p>
   </div>
@@ -844,7 +845,7 @@ if (fastCache && existsSync(join(fastCache, "live")) && existsSync(join(fastCach
   const versions = new Map<string, string>();
   for (const rel of [
     "data.js", "assets/site.css", "assets/orbit.css", "assets/modularity.css", "assets/mobile.css", "assets/pages.css", "assets/docs.css", "assets/site.js", "assets/orbit.js", "assets/modularity.js", "assets/minigames.js",
-    "assets/games/game-arcade.js", "assets/games/game-mst.js", "assets/games/game-boss.js",
+    "assets/games/game-mst.js", "assets/games/game-optics.js", "assets/games/game-glider.js",
     "assets/page.js", "assets/docs.js", "assets/download.js", "assets/demo-driver.js", "assets/og.png", "favicon.svg", "favicon.ico", "favicon-48x48.png", "favicon-192x192.png", "apple-touch-icon.png", "icon-512.png",
     "assets/video/yt-tour-poster.webp", "assets/video/etude-tour.mp4", "assets/video/etude-tour.webm",
   ]) {
@@ -853,7 +854,7 @@ if (fastCache && existsSync(join(fastCache, "live")) && existsSync(join(fastCach
   const mgPath = join(out, "assets/minigames.js");
   if (existsSync(mgPath)) {
     let mgSrc = readFileSync(mgPath, "utf8");
-    for (const mod of ["game-arcade.js", "game-mst.js", "game-boss.js"]) {
+    for (const mod of ["game-mst.js", "game-optics.js", "game-glider.js"]) {
       const v = versions.get(`assets/games/${mod}`);
       if (v) mgSrc = mgSrc.replaceAll(`"./games/${mod}"`, `"./games/${mod}?v=${v}"`);
     }

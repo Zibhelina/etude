@@ -7527,5 +7527,10 @@
   "decks.options.suffixLapses": "pomyłek",
   "study.timer.aria": "Stoper czasu karty",
   "study.leech.tagged": "Karta oznaczona jako pijawka ({n} pomyłek)",
-  "study.leech.suspended": "Karta zawieszona jako pijawka ({n} pomyłek)"
+  "study.leech.suspended": "Karta zawieszona jako pijawka ({n} pomyłek)",
+  "settings.onboarding.account.etudeTitle": "Etude AI",
+  "settings.onboarding.account.etudeHint": "Darmowy limit, gotowy do użycia. Bez klucza API.",
+  "settings.onboarding.etudeAiTitle": "Połącz z Etude AI",
+  "settings.onboarding.etudeAiLead": "Zaloguj się na swoje konto Etude, aby od razu korzystać z darmowego limitu AI — bez klucza API.",
+  "settings.onboarding.doneSettingsHint": "Sync i AI możesz skonfigurować w dowolnym momencie w Ustawieniach."
 }

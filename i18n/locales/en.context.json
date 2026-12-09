@@ -28154,5 +28154,25 @@
     "vars": {
       "n": "Formatted number of lapses"
     }
+  },
+  "settings.onboarding.account.etudeTitle": {
+    "description": "Onboarding AI provider option title for hosted Etude AI.",
+    "kind": "label"
+  },
+  "settings.onboarding.account.etudeHint": {
+    "description": "Onboarding AI provider option hint explaining Etude AI has a ready-to-use free quota with no API key.",
+    "kind": "label"
+  },
+  "settings.onboarding.etudeAiTitle": {
+    "description": "Onboarding setup heading for connecting Etude AI.",
+    "kind": "label"
+  },
+  "settings.onboarding.etudeAiLead": {
+    "description": "Onboarding setup description explaining signing in unlocks the ready-to-use free AI quota without an API key.",
+    "kind": "label"
+  },
+  "settings.onboarding.doneSettingsHint": {
+    "description": "Onboarding final screen note mentioning Sync and AI can be configured anytime in Settings.",
+    "kind": "label"
   }
 }

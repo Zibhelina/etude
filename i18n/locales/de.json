@@ -6831,5 +6831,10 @@
   "decks.options.suffixLapses": "Fehlversuche",
   "study.timer.aria": "Vergangene Kartenzeit",
   "study.leech.tagged": "Karte als Lernbremse markiert ({n} Fehlversuche)",
-  "study.leech.suspended": "Karte als Lernbremse ausgesetzt ({n} Fehlversuche)"
+  "study.leech.suspended": "Karte als Lernbremse ausgesetzt ({n} Fehlversuche)",
+  "settings.onboarding.account.etudeTitle": "Etude AI",
+  "settings.onboarding.account.etudeHint": "Kostenloses Kontingent, sofort einsatzbereit. Kein API-Schlüssel nötig.",
+  "settings.onboarding.etudeAiTitle": "Etude AI verbinden",
+  "settings.onboarding.etudeAiLead": "Melde dich mit deinem Etude-Konto an, um dein kostenloses KI-Kontingent sofort zu nutzen – kein API-Schlüssel nötig.",
+  "settings.onboarding.doneSettingsHint": "Du kannst Sync und KI jederzeit in den Einstellungen konfigurieren."
 }

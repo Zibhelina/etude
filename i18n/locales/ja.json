@@ -6483,5 +6483,10 @@
   "decks.options.suffixLapses": "回",
   "study.timer.aria": "カード経過タイマー",
   "study.leech.tagged": "カードをリーチとしてタグ付けしました（忘却 {n} 回）",
-  "study.leech.suspended": "カードをリーチとして一時停止しました（忘却 {n} 回）"
+  "study.leech.suspended": "カードをリーチとして一時停止しました（忘却 {n} 回）",
+  "settings.onboarding.account.etudeTitle": "Etude AI",
+  "settings.onboarding.account.etudeHint": "無料枠ですぐに使えます。APIキーは不要です。",
+  "settings.onboarding.etudeAiTitle": "Etude AI に接続",
+  "settings.onboarding.etudeAiLead": "Etude アカウントでサインインすると、APIキーなしで無料AI枠をすぐ使えます。",
+  "settings.onboarding.doneSettingsHint": "Sync と AI はいつでも設定から変更できます。"
 }

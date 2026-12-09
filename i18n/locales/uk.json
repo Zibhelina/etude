@@ -7527,5 +7527,10 @@
   "decks.options.suffixLapses": "зривів",
   "study.timer.aria": "Таймер картки",
   "study.leech.tagged": "Картку позначено як проблемну ({n} зривів)",
-  "study.leech.suspended": "Картку призупинено як проблемну ({n} зривів)"
+  "study.leech.suspended": "Картку призупинено як проблемну ({n} зривів)",
+  "settings.onboarding.account.etudeTitle": "Etude AI",
+  "settings.onboarding.account.etudeHint": "Безкоштовна квота, готово до використання. Ключ API не потрібен.",
+  "settings.onboarding.etudeAiTitle": "Підключити Etude AI",
+  "settings.onboarding.etudeAiLead": "Увійдіть у свій обліковий запис Etude, щоб одразу користуватися безкоштовною квотою ШІ без ключа API.",
+  "settings.onboarding.doneSettingsHint": "Sync і ШІ можна налаштувати будь-коли в Налаштуваннях."
 }

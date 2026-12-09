@@ -7527,5 +7527,10 @@
   "decks.options.suffixLapses": "срывов",
   "study.timer.aria": "Таймер карточки",
   "study.leech.tagged": "Карточка помечена как проблемная ({n} срывов)",
-  "study.leech.suspended": "Карточка приостановлена как проблемная ({n} срывов)"
+  "study.leech.suspended": "Карточка приостановлена как проблемная ({n} срывов)",
+  "settings.onboarding.account.etudeTitle": "Etude AI",
+  "settings.onboarding.account.etudeHint": "Бесплатная квота, готово к работе. Ключ API не нужен.",
+  "settings.onboarding.etudeAiTitle": "Подключить Etude AI",
+  "settings.onboarding.etudeAiLead": "Войдите в аккаунт Etude, чтобы сразу использовать бесплатную квоту ИИ без ключа API.",
+  "settings.onboarding.doneSettingsHint": "Sync и ИИ можно настроить в любое время в Настройках."
 }

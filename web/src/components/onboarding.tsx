@@ -22,6 +22,7 @@ import {
   Server,
   SlidersHorizontal,
   Smartphone,
+  Sparkles,
   Star,
   Terminal,
   ChevronRight,
@@ -61,7 +62,7 @@ import { holidayArt } from "@/lib/holiday";
 export const ONBOARDING_EVENT = "etude:onboarding";
 
 type Step = "welcome" | "audience" | "avatar" | "level" | "ai" | "accounts" | "setup" | "sync" | "done";
-type Account = "chatgpt" | "openrouter" | "openai" | "local" | "none";
+type Account = "etude" | "chatgpt" | "openrouter" | "openai" | "local" | "none";
 type SyncChoice = "cloud" | "folder" | "server" | "device";
 type AiOutcome = { preset: PresetId | null; tested: boolean } | "off" | "later";
 type SyncOutcome = { choice: SyncChoice; next: string | null } | "skipped";
@@ -112,9 +113,9 @@ const PRESET_LABEL: Record<PresetId, string> = {
 };
 const KEY_ENV: Record<"openrouter" | "openai", string> = { openrouter: "OPENROUTER_API_KEY", openai: "OPENAI_API_KEY" };
 
-/** The one path the ticked boxes lead to: ChatGPT, then OpenRouter, then OpenAI, then a local server. */
+/** The one path the ticked boxes lead to: Etude AI, ChatGPT, OpenRouter, OpenAI, then a local server. */
 function pickPath(ticked: Set<Account>): Account {
-  for (const a of ["chatgpt", "openrouter", "openai", "local"] as const) if (ticked.has(a)) return a;
+  for (const a of ["etude", "chatgpt", "openrouter", "openai", "local"] as const) if (ticked.has(a)) return a;
   return "none";
 }
 
@@ -773,6 +774,7 @@ function AccountsStep({ level, forAgents, ticked, onChange, onNext }: { level: O
     onChange(next);
   };
   const rows: { id: Account; icon: typeof Key; title: string; hint: string }[] = [
+    { id: "etude", icon: Sparkles, title: tr("settings.onboarding.account.etudeTitle"), hint: tr("settings.onboarding.account.etudeHint") },
     // ChatGPT sign-in needs a 127.0.0.1 listener: the desktop server's, or the phone app's own.
     ...(!chatGptSignInHere() ? [] : [{ id: "chatgpt" as const, icon: MessageCircle, title: "ChatGPT Plus or Pro", hint: tr("settings.onboarding.account.chatgptHint") }]),
     { id: "openrouter", icon: ArrowLeftRight, title: "OpenRouter", hint: tr("settings.onboarding.account.openrouterHint") },
@@ -816,6 +818,7 @@ function SetupStep({ path, level, settings, onSettings, onDone }: {
   };
   // Who a preset sends answers to, for the person's OK before the first one goes.
   const providersOf = (id: PresetId) => (settings.defaults?.ai ? aiProvidersOf(presetAi(id, settings.defaults.ai, settings.ai)) : []);
+  if (path === "etude") return <EtudeAiSetup apply={apply} providers={providersOf("etude")} onDone={onDone} />;
   if (path === "chatgpt") return <ChatGptSetup apply={apply} onDone={onDone} />;
   if (path === "local") return <LocalSetup apply={apply} onDone={onDone} />;
   if (guided)
@@ -855,6 +858,109 @@ function Verdict({ result }: { result: { ok: true; ms: number } | { ok: false; e
       </p>
     );
   return <Problem>{result.error}</Problem>;
+}
+
+function EtudeAiSetup({ apply, providers, onDone }: { apply: Apply; providers: string[]; onDone(o: AiOutcome): void }) {
+  const morph = useMorph();
+  const consent = useAiConsent();
+  const toAgree = consent.asks && (consent.agreed === null || consent.missing(providers).length > 0);
+  const [signedInEmail, setSignedInEmail] = useState<string | null>(null);
+  const [checking, setChecking] = useState(true);
+  const [cloud, setCloudRaw] = useState<CloudStage | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<Awaited<ReturnType<typeof runTest>> | null>(null);
+  const setCloud = (s: CloudStage | null, back = false) => {
+    morph(back);
+    setCloudRaw(s);
+  };
+
+  useEffect(() => {
+    let alive = true;
+    account
+      .status()
+      .then((st) => {
+        if (!alive) return;
+        setSignedInEmail(st.signedIn ? st.email ?? "" : null);
+      })
+      .catch(() => {
+        if (alive) setSignedInEmail(null);
+      })
+      .finally(() => {
+        if (alive) setChecking(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const activate = async () => {
+    setBusy(true);
+    setResult(null);
+    try {
+      await apply("etude");
+      const r = await runTest();
+      setResult(r);
+    } catch (e) {
+      setResult({ ok: false, error: (e as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const start = () => {
+    const go = () => {
+      if (signedInEmail !== null) void activate();
+      else setCloud("email");
+    };
+    if (toAgree) void consent.agree(providers).then((ok) => void (ok && go()));
+    else go();
+  };
+
+  if (cloud) {
+    return (
+      <CloudSignup
+        stage={cloud}
+        onStage={setCloud}
+        onDone={async () => {
+          setCloud(null);
+          const st = await account.status().catch(() => null);
+          setSignedInEmail(st?.signedIn ? st.email ?? "" : "");
+          await activate();
+        }}
+      />
+    );
+  }
+
+  return (
+    <>
+      <Title eyebrow={tr("settings.onboarding.ai_grading_684241")} lead={tr("settings.onboarding.etudeAiLead")}>
+        {tr("settings.onboarding.etudeAiTitle")}
+      </Title>
+      {checking ? (
+        <Loading />
+      ) : (
+        <>
+          {signedInEmail !== null && (
+            <p className="mt-3 flex items-center gap-1.5 text-[13.5px] text-foreground/90">
+              <CircleCheck className="size-4 text-success" />
+              {signedInEmail ? tr("settings.onboarding.signedInAs", { email: signedInEmail }) : tr("settings.onboarding.signedIn")}
+            </p>
+          )}
+          <Verdict result={result} />
+          {consent.asks && <AgreeNote ids={providers} agreed={!toAgree} />}
+          <Foot ghost={!result?.ok ? <Ghost onClick={() => onDone("later")}>{tr("settings.onboarding.skip_for_now_study_6ae9f9")}</Ghost> : undefined}>
+            {result?.ok ? (
+              <Primary onClick={() => onDone({ preset: "etude", tested: true })}>{tr("settings.onboarding.continue_31fbef")}</Primary>
+            ) : (
+              <Primary onClick={start} busy={busy}>
+                {toAgree ? tr("settings.onboarding.agree_and_test_c97a0e") : result ? tr("settings.onboarding.test_again_022f6c") : tr("settings.onboarding.continue_31fbef")}
+              </Primary>
+            )}
+          </Foot>
+        </>
+      )}
+    </>
+  );
 }
 
 function ChatGptSetup({ apply, onDone }: { apply: Apply; onDone(o: AiOutcome): void }) {
@@ -1174,7 +1280,7 @@ function SyncStep({ level, studyCopy = true, onDone }: { level: OnboardingLevel;
         if (!st.signedIn) return setCloud("email");
         const a = await account.status().catch(() => null);
         const active = !!a?.me?.sync.active || !a?.offering?.billing;
-        return onDone({ choice: "cloud", next: active ? "finish in Settings" : "free plan · upgrade in Settings" });
+        return onDone({ choice: "cloud", next: active ? "finish in Settings" : null });
       }
       onDone({ choice, next: !st.unlocked ? "finish in Settings" : null });
     } catch (e) {
@@ -1283,12 +1389,12 @@ function CloudSignup({ stage, onStage, onDone }: { stage: CloudStage; onStage(s:
     };
   });
 
-  /** Signed in: leave users on the Free plan by default; subscriptions live in Settings → Sync. */
+  /** Signed in: leave users on the Free plan by default; Sync and AI can be configured in Settings. */
   const afterSignIn = async () => {
     window.dispatchEvent(new Event(ACCOUNT_EVENT));
     const a = await account.status().catch(() => null);
     if (a?.me?.sync.active || !a?.offering?.billing) return onDone("finish in Settings");
-    onDone("free plan · upgrade in Settings");
+    onDone(null);
   };
 
   if (stage === "email")
@@ -1443,6 +1549,7 @@ function DoneStep({ audience, syncOnly, level, ai, sync, profile, onFinish, link
         )}
         <Row label={tr("settings.onboarding.sync_8d261a")} value={syncRow.value} pill={syncRow.pill} onClick={syncRow.pill ? () => void onFinish(() => navigate("/settings#sync")) : undefined} />
       </div>
+      <Note className="mt-3.5">{tr("settings.onboarding.doneSettingsHint")}</Note>
       <label className="mt-[18px] flex cursor-pointer items-start gap-[11px] text-[13.5px]">
         <input type="checkbox" className="mt-0.5 size-[17px] shrink-0 accent-primary" checked={shareUsage} onChange={(e) => onShareUsage(e.target.checked)} data-testid="share-usage" />
         <span>

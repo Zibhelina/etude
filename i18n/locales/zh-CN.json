@@ -6483,5 +6483,10 @@
   "decks.options.suffixLapses": "次遗忘",
   "study.timer.aria": "卡片已用时间",
   "study.leech.tagged": "已将卡片标记为难点卡片（遗忘 {n} 次）",
-  "study.leech.suspended": "已将卡片作为难点卡片暂停（遗忘 {n} 次）"
+  "study.leech.suspended": "已将卡片作为难点卡片暂停（遗忘 {n} 次）",
+  "settings.onboarding.account.etudeTitle": "Etude AI",
+  "settings.onboarding.account.etudeHint": "提供免费额度，开箱即用，无需 API 密钥。",
+  "settings.onboarding.etudeAiTitle": "连接 Etude AI",
+  "settings.onboarding.etudeAiLead": "登录你的 Etude 账号即可立即使用免费 AI 额度，无需 API 密钥。",
+  "settings.onboarding.doneSettingsHint": "你可以随时在设置中配置 Sync 和 AI。"
 }

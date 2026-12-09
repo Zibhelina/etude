@@ -6831,5 +6831,10 @@
   "decks.options.suffixLapses": "fouten",
   "study.timer.aria": "Verstreken kaarttimer",
   "study.leech.tagged": "Kaart getagd als probleemkaart ({n} fouten)",
-  "study.leech.suspended": "Kaart opgeschort als probleemkaart ({n} fouten)"
+  "study.leech.suspended": "Kaart opgeschort als probleemkaart ({n} fouten)",
+  "settings.onboarding.account.etudeTitle": "Etude AI",
+  "settings.onboarding.account.etudeHint": "Gratis tegoed, direct klaar voor gebruik. Geen API-sleutel nodig.",
+  "settings.onboarding.etudeAiTitle": "Etude AI verbinden",
+  "settings.onboarding.etudeAiLead": "Log in met je Etude-account om direct je gratis AI-tegoed te gebruiken — geen API-sleutel nodig.",
+  "settings.onboarding.doneSettingsHint": "Je kunt Sync en AI op elk moment instellen via Instellingen."
 }

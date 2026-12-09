@@ -5775,7 +5775,7 @@
   "settings.ai.field.localModelPlaceholder": "the name your server reports",
   "settings.ai.field.temperature": "Temperature",
   "settings.ai.field.temperatureHint": "0 to 2. Lower is steadier.",
-  "settings.ai.etude.signInPrompt": "Sign in to your Etude account in <sync>Settings → Sync</sync> or <account>Account</account> to use Etude AI and claim 1,000 free welcome credits.",
+  "settings.ai.etude.signInPrompt": "Sign in to your Etude account in <sync>Settings → Sync</sync> or <account>Account</account> to use your free Etude AI quota.",
   "settings.ai.etude.creditsLeft": {
     "one": "· <b>{n}</b> credits left",
     "other": "· <b>{n}</b> credits left"

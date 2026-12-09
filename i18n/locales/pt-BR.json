@@ -4500,7 +4500,7 @@
   "settings.ai.field.localModelPlaceholder": "o nome informado pelo seu servidor",
   "settings.ai.field.temperature": "Temperatura",
   "settings.ai.field.temperatureHint": "De 0 a 2. Quanto menor, mais estável.",
-  "settings.ai.etude.signInPrompt": "Entre na sua conta do Etude em <sync>Configurações → Sync</sync> ou <account>Conta</account> para usar o Etude AI e receber 1.000 créditos gratuitos de boas-vindas.",
+  "settings.ai.etude.signInPrompt": "Entre na sua conta do Etude em <sync>Configurações → Sync</sync> ou <account>Conta</account> para usar sua cota gratuita do Etude AI.",
   "settings.ai.etude.creditsLeft": {
     "zero": "· <b>{n}</b> créditos restantes",
     "one": "· <b>{n}</b> crédito restante",

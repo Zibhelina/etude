@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.8.8
+
+- **Zero-setup declarative Ask widgets & Manim-TS WebGL2 engine:** added built-in declarative JSON widget rendering across desktop, web edition, and mobile (`tree`, `graph`, `plane`, `trace`, `plot`, `surface3d`, `equation`, and `manim`), pairing a lightweight lazy runtime for trees, DAGs, code traces, and charts with an on-demand Manim-TS WebGL2 runtime featuring GPU Bezier curves, interactive 2D planes and sliders, offline MathJax vector equation morphs (`TransformMatchingTex` + `FlashAround`), and interactive two-pass translucent 3D surfaces (`Surface3D` + `SurfaceMesh`) with automatic dark/light theme sync and `widget_ui` schema validation.
+- **Frameless Widget UI Kit refinement:** flattened nested card surfaces automatically, tightened `.ew-frame` / `.ew-tabs` / `.ew-props` editorial spacing, and aligned light and dark contrast tokens.
+- **Study queue & tall card ergonomics (#205, #206):** included learn-ahead learning cards in the Study remaining count and pinned card questions to the top while scrolling tall flashcards.
+
 ## 3.8.7
 
 - **Study header back button polish:** replaced the elevated pill back button in the Study header with a flat, borderless ghost control that aligns cleanly with the subdeck breadcrumb and action icons across desktop and mobile.

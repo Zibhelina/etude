@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.8.5
+
+- **Default daily limits in Settings (#204):** moved global **New cards per day** (default `20`) and **Maximum reviews per day** (default `200`) into **Settings → Study → Default daily limits**, wired through `etude settings`, `/api/defaults`, Sync, and all 18 locales so every deck without its own override or preset inherits your collection defaults automatically.
+- **Offline 18-locale Ask typing suggestions:** added a native offline spelling and diacritic corrector to the Ask composer with 14 compact dictionary packs, per-language controls in Settings, and inline Tab-accept suggestions.
+- **Notebook, sidebar & motion polish:** aligned Notebook page header breadcrumbs, addons, and vertical rhythm; cached opened Notebook tabs and displayed `.etude` page titles in tabs; preserved sidebar flyout menus over nested menus; capped zoomed chat height; and added smooth Genie-shrink animations and hover-reveal query rail transitions.
+- **Website & docs:** expanded learner Q&A and AI discovery guides on `etude.study` and centered FAQ toggle icons.
+
 ## 3.8.4
 
 - **Clean Ask KaTeX copy-paste & Reply quoting:** copying rendered math from Ask messages now extracts clean LaTeX from KaTeX annotations instead of duplicated visual spans, and selecting text in an Ask reply surfaces a Reply action that quotes the selection cleanly into the composer.

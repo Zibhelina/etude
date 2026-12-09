@@ -3605,11 +3605,20 @@ body.sb-dragging, body.sb-dragging * { cursor: col-resize !important; user-selec
 .note-save { font-size: 12px; color: var(--muted-foreground); transition: opacity 300ms; flex-shrink: 0; }
 .note-save.saved { opacity: 0.6; }
 .note-save.error { color: var(--danger); }
-.note-sheet { max-width: 720px; margin: 0 auto; padding: 40px 32px 30vh; }
-.note-title { display: block; width: 100%; resize: none; overflow: hidden; border: 0; outline: none; background: transparent; color: var(--foreground); font: 700 2.5rem/1.15 var(--font-sans); letter-spacing: -0.025em; padding: 0; margin-bottom: 26px; }
+.note-sheet {
+  --sheet-top: 48px;
+  --sheet-top-path: 20px;
+  --sheet-x: 32px;
+  --path-gap: 20px;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: var(--sheet-top) var(--sheet-x) 30vh;
+}
+.note-sheet.has-path { padding-top: var(--sheet-top-path); }
+.note-title { display: block; width: 100%; resize: none; overflow: hidden; border: 0; outline: none; background: transparent; color: var(--foreground); font: 700 2.5rem/1.15 var(--font-sans); letter-spacing: -0.025em; padding: 0; margin: 0; }
 .note-title::placeholder { color: color-mix(in oklab, var(--muted-foreground) 55%, transparent); }
 /* A page kept as a file: its name on disk, shown faintly where the title goes until it has one (Tab takes it). */
-.note-title-box { position: relative; }
+.note-title-box { position: relative; margin-bottom: 24px; }
 .note-title-hint { position: absolute; inset: 0 0 auto 0; margin: 0; pointer-events: none; white-space: pre-wrap; overflow-wrap: break-word; color: color-mix(in oklab, var(--muted-foreground) 55%, transparent); }
 .note-title-typed { color: transparent; }
 .note-editor .note-prose { outline: none; font-size: 16.5px; line-height: 1.7; color: var(--foreground); caret-color: var(--foreground); min-height: 40vh; }
@@ -3860,13 +3869,15 @@ body.sb-dragging, body.sb-dragging * { cursor: col-resize !important; user-selec
   & .note-row { min-height: 44px; font-size: 16px; }
   & .note-row-acts { display: flex; }
   & .note-topbar { padding: 0 14px; }
-  & .note-sheet { padding: 20px 18px 40vh; }
+  & .note-sheet { --sheet-top: 20px; --sheet-x: 18px; padding-bottom: 40vh; }
   /* above 16px, so iOS doesn't zoom; beats the inputs-at-16px rule that shrank the title */
   & .note-sheet .note-title { font-size: 2rem !important; }
+  & .note-sheet .note-title-box { margin-bottom: 20px; }
 }
 /* A narrow desktop window keeps the desktop Notes; the page only gives up some of its side padding. */
 @media (max-width: 767px) {
-  [data-device="desktop"] .note-sheet { padding-left: 22px; padding-right: 22px; }
+  [data-device="desktop"] .note-sheet,
+  [data-device="desktop"] .note-sheet.is-full { --sheet-x: 22px; }
 }
 /* "/" menu pictures: a neutral picture with its accent parts painted in --primary, so they follow the user's accent.
    The picked row's picture only gets an accent edge. */
@@ -3890,7 +3901,7 @@ body.sb-dragging, body.sb-dragging * { cursor: col-resize !important; user-selec
 }
 .note-prose span[style*="background-color"] { border-radius: 3px; padding: 0 2px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 .note-sheet.is-wide { max-width: 1000px; }
-.note-sheet.is-full { max-width: none; padding-left: 72px; padding-right: 72px; }
+.note-sheet.is-full { max-width: none; --sheet-x: 72px; }
 .note-sheet.font-serif .note-prose, .note-sheet.font-serif .note-title { font-family: var(--nf-serif); }
 .note-sheet.font-serif .note-title { font-weight: 650; letter-spacing: -0.01em; }
 .note-sheet.font-mono .note-prose, .note-sheet.font-mono .note-title { font-family: var(--nf-mono); }
@@ -3927,20 +3938,117 @@ body.sb-dragging, body.sb-dragging * { cursor: col-resize !important; user-selec
 .note-back:hover { color: var(--foreground); }
 .note-page:has(.note-cover) .note-topbar > .note-back { padding: 0 10px 0 4px; color: var(--foreground); }
 .note-page:has(.note-cover) .note-topbar > nav:empty { display: none; }
-.note-sheet.has-cover { padding-top: 0; }
-.note-page-icon { display: block; font-size: 64px; line-height: 1; margin: 18px 0 6px -4px; padding: 4px; border-radius: 12px; transition: background-color 120ms; }
-.note-page-icon:hover { background: color-mix(in oklab, var(--foreground) 6%, transparent); }
-.note-sheet.has-cover .note-page-icon { margin-top: -42px; position: relative; z-index: 1; }
-.note-addons { display: flex; gap: 2px; height: 30px; margin: 0 0 4px -8px; opacity: 0; transition: opacity 150ms; }
-.note-page:has(.note-head:hover, .note-cover:hover, .note-topbar:hover, .note-crumbs-corner:hover) .note-addons, .note-addons:has([data-state=open]), .note-addons:focus-within { opacity: 1; }
-/* The head reaches up through the sheet's top padding, so "above the title" counts as near the top too. */
-.note-head { margin-top: -40px; padding-top: 40px; }
-.note-sheet.has-cover .note-head { margin-top: 0; padding-top: 0; }
-.note-sheet.has-cover:not(.has-icon) .note-addons { margin-top: 14px; }
-.note-sheet.has-icon.has-cover .note-addons, .note-sheet.has-icon .note-addons { margin-top: 0; }
+/* In-flow ancestor path aligned to the reading column (no cover), or smoked-glass pill inside cover. */
+.note-path {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: 24px;
+  margin: 0 0 0 -6px;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  font-weight: 450;
+  line-height: 1.4;
+  letter-spacing: -0.005em;
+  color: color-mix(in oklab, var(--muted-foreground) 88%, transparent);
+}
+.note-cover-path {
+  position: absolute;
+  top: 12px;
+  left: 16px;
+  right: 16px;
+  z-index: 2;
+  display: flex;
+  pointer-events: none;
+}
+.note-path.on-cover {
+  pointer-events: auto;
+  cursor: default;
+  max-width: 100%;
+  margin: 0;
+  height: 28px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgb(16 18 24 / 0.50);
+  border: 1px solid rgb(255 255 255 / 0.16);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.18), inset 0 1px 0.5px rgb(255 255 255 / 0.18);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  color: rgb(255 255 255 / 0.90);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.24);
+}
+.note-path.on-cover button { color: inherit; }
+.note-path.on-cover button:hover { background: rgb(255 255 255 / 0.15); color: #fff; }
+.note-path.on-cover svg { color: rgb(255 255 255 / 0.72); }
+
+/* Page head: hover-revealed addons → optional page icon → display title. */
+.note-sheet.has-cover { padding-top: 16px; }
+.note-sheet.has-cover.has-icon { padding-top: 0; }
+.note-sheet.has-cover:not(.has-icon):not(:has(.note-addons)) { padding-top: 32px; }
+
+.note-head {
+  margin-top: calc(var(--sheet-top) * -1);
+  padding-top: var(--sheet-top);
+}
+.note-sheet.has-path .note-head {
+  margin-top: 0;
+  padding-top: var(--path-gap);
+}
+.note-sheet.has-cover .note-head {
+  margin-top: 0;
+  padding-top: 0;
+}
+
+.note-addons {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  margin: 0 0 8px -8px;
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+.note-page:has(.note-head:hover, .note-cover:hover) .note-addons,
+.note-addons:has([data-state=open]),
+.note-addons:focus-within { opacity: 1; }
 .note-addons:empty { display: none; }
-.note-addon { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 8px; border-radius: 7px; font-size: 13px; color: var(--muted-foreground); }
-.note-addon:hover { background: var(--accent); color: var(--foreground); }
+@media (hover: none) { .note-addons { opacity: 1; } }
+
+.note-addon {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 7px;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1;
+  color: color-mix(in oklab, var(--muted-foreground) 85%, transparent);
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.note-addon:hover {
+  background: color-mix(in oklab, var(--foreground) 6%, transparent);
+  color: var(--foreground);
+}
+.note-addon:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+
+.note-page-icon {
+  display: inline-flex;
+  line-height: 1;
+  margin: 0 0 16px -4px;
+  padding: 4px;
+  border-radius: 12px;
+  transition: background-color 120ms ease;
+}
+.note-page-icon:hover { background: color-mix(in oklab, var(--foreground) 6%, transparent); }
+.note-page-icon:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.note-sheet.has-cover .note-page-icon {
+  margin-top: -40px;
+  position: relative;
+  z-index: 1;
+}
 /* the block handle */
 .note-handle-host { position: relative; }
 .note-handle { position: absolute; left: 0; top: 0; z-index: 6; display: flex; align-items: center; gap: 1px; opacity: 0; pointer-events: none; transition: opacity 90ms ease-out; }
@@ -4025,11 +4133,11 @@ body.sb-dragging, body.sb-dragging * { cursor: col-resize !important; user-selec
   & .note-cover { height: calc(160px + env(safe-area-inset-top)); margin-top: calc(-48px - env(safe-area-inset-top)); }
   & .note-topbar > nav, & .note-page:has(.note-cover) .note-topbar > nav { display: none; }
   & .note-page:has(.note-cover) .note-topbar > * { height: 32px; display: inline-flex; align-items: center; }
-  & .note-sheet.is-full { padding-left: 18px; padding-right: 18px; }
+  & .note-sheet.is-full { --sheet-x: 18px; }
   & .note-handle { display: none; }
   & .note-addons { opacity: 1; }
 }
-@media (prefers-reduced-motion: reduce) { .note-handle, .note-sheet, .note-fmt-pop, .note-bm { transition: none; animation: none; } }
+@media (prefers-reduced-motion: reduce) { .note-handle, .note-sheet, .note-addons, .note-addon, .note-page-icon, .note-fmt-pop, .note-bm { transition: none; animation: none; } }
 /* Notes: resizable blocks */
 .note-cards { position: relative; margin-left: auto; margin-right: auto; max-width: 100%; }
 .note-rs { position: absolute; z-index: 3; opacity: 0; transition: opacity 120ms; }
@@ -4069,8 +4177,7 @@ body.note-resizing-y, body.note-resizing-y * { cursor: ns-resize !important; use
 .note-prose .tableWrapper { padding: 0 0 2px; }
 .note-prose td, .note-prose th { transition: background-color 120ms; }
 .note-prose td:focus-within, .note-prose th:focus-within { background: color-mix(in oklab, var(--foreground) 3%, transparent); }
-/* Page icon */
-.note-page-icon { display: inline-flex; }
+/* Row icon */
 .note-row-icon { display: inline-flex; align-items: center; justify-content: center; }
 
 
@@ -4092,7 +4199,7 @@ body.note-dragging .note-row:hover:not(.is-drop-into) { background: transparent;
 .note-row[data-kind=folder] .note-row-icon { color: var(--muted-foreground); }
 .note-row[data-kind=folder]:hover .note-row-icon, .note-row[data-kind=folder].is-drop-into .note-row-icon { color: var(--foreground); }
 .note-row-rename { min-width: 0; flex: 1; height: 24px; margin: 0 2px 0 -3px; padding: 0 3px; border-radius: 5px; font: inherit; color: var(--foreground); background: var(--background); border: none; outline: none; box-shadow: 0 0 0 1.5px var(--primary); }
-.note-folder { padding-top: 56px; }
+.note-folder { --sheet-top: 56px; }
 .note-folder-head { display: flex; flex-direction: column; gap: 8px; margin-bottom: 18px; }
 .note-folder-icon { color: var(--muted-foreground); }
 .note-folder-title { font-size: 32px; line-height: 1.15; font-weight: 700; letter-spacing: -0.01em; }
@@ -4225,8 +4332,6 @@ body.note-dragging .note-row:hover:not(.is-drop-into) { background: transparent;
 .note-page:has(.note-cover) .note-topbar > .note-tab-plus { padding: 0; border-radius: 8px; background: color-mix(in oklab, var(--background) 82%, transparent); }
 @media (hover: none) { .note-tab-plus { opacity: 1; } }
 .note-page { position: relative; }
-.note-crumbs-corner { position: absolute; top: 54px; left: 20px; z-index: 4; display: flex; max-width: calc(100% - 40px); min-width: 0; align-items: center; gap: 2px; height: 26px; font-size: 13px; color: var(--muted-foreground); }
-.note-page:has(.note-cover) .note-crumbs-corner { top: 60px; padding: 0 6px 0 4px; border-radius: 8px; background: color-mix(in oklab, var(--background) 90%, transparent); box-shadow: 0 1px 3px rgb(0 0 0 / 0.18); }
 @media (prefers-reduced-motion: reduce) { .note-tab, .note-tab-x, .note-tab-plus { transition: none; } .note-tab.is-fresh, .note-tab.is-opening, .note-tab.is-opening > *, .note-tab.is-closing, .note-tab.is-closing > * { animation: none; } }
 /* Notes: canvases (Excalidraw). A canvas note fills the screen under its top bar; in a page it's a block. */
 .note-canvas-page { display: flex; flex-direction: column; height: 100dvh; min-height: 0; }
@@ -4600,7 +4705,13 @@ body.sb-dragging .note-split-bar { transition: none !important; }
 /* A canvas, PDF or code file fills its pane (a percentage of min-height gives the board no height at all). */
 .notes-split.is-multi .note-pane:has(> .note-canvas-page:not(.is-hidden)) { height: 100%; overflow: clip; }
 .notes-split.is-multi .note-canvas-page { height: 100%; }
-.notes-split.is-multi .note-sheet { padding: 32px 28px 30vh; }
+.notes-split.is-multi .note-sheet {
+  --sheet-top: 36px;
+  --sheet-top-path: 16px;
+  --sheet-x: 28px;
+  --path-gap: 16px;
+}
+.notes-split.is-multi .note-sheet.is-full { --sheet-x: 32px; }
 .notes-split.is-multi .note-topbar { padding: 0 12px 0 16px; }
 /* In a pane that isn't the one you're in, its open tab reads quieter. */
 .notes-split.is-multi .note-pane:not(.is-focus) .note-tab.is-on { background: color-mix(in oklab, var(--foreground) 3.5%, transparent); font-weight: 550; }

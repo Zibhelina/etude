@@ -555,7 +555,7 @@ const pageTheme = EditorView.theme({
   ".cm-line": { padding: `0 ${GUTTER}` },
   // Nothing drawn in the editor has a top or bottom margin: the editor measures boxes and can't see margins, and a
   // click or an arrow key below one would land lines away. Space around a block is padding.
-  ".cm-md-title-box": { padding: `0 ${GUTTER} 26px` },
+  ".cm-md-title-box": { padding: `0 ${GUTTER} 24px` },
   ".cm-md-title": { margin: "0", fontFamily: "var(--font-sans)" },
   ".cm-md-blank": { fontSize: "0.45em" },
   ".cm-md-h": { fontWeight: "650", letterSpacing: "-0.015em" },

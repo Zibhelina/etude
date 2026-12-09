@@ -51,14 +51,16 @@ export function NoteBreadcrumbs({
   crumbs,
   current,
   onPick,
-  className = "flex min-w-0 items-center gap-1 text-[13px] text-muted-foreground",
+  className = "flex min-w-0 items-center gap-0.5 text-[13px] text-muted-foreground",
   currentClassName,
+  onPointerDown,
 }: {
   crumbs: NoteSummary[];
   current?: string | null;
   onPick(id: string): void;
   className?: string;
   currentClassName?: string;
+  onPointerDown?: React.PointerEventHandler<HTMLElement>;
 }) {
   const { t } = useI18n();
   const navRef = useRef<HTMLElement>(null);
@@ -91,25 +93,25 @@ export function NoteBreadcrumbs({
     };
   }, [crumbs, current, narrow]);
 
-  const crumbItem = (c: NoteSummary) => (
-    <span key={c.id} className="flex min-w-0 shrink items-center gap-1">
+  const crumbItem = (c: NoteSummary, showSep: boolean) => (
+    <span key={c.id} className="flex min-w-0 shrink items-center gap-0.5">
       <button
         type="button"
         title={display(c)}
-        className="max-w-[180px] truncate rounded-md px-1 py-0.5 transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
+        className="max-w-[180px] truncate rounded-md px-1.5 py-0.5 transition-colors hover:bg-foreground/[0.06] hover:text-foreground outline-ring focus-visible:outline-2"
         onClick={() => onPick(c.id)}
       >
         {display(c)}
       </button>
-      <ChevronRight className="size-3 shrink-0 opacity-60" />
+      {showSep && <ChevronRight className="size-3 shrink-0 opacity-45" aria-hidden="true" />}
     </span>
   );
 
   return (
-    <nav ref={navRef} aria-label={t("notes.view.pathAria")} className={cn("min-w-0", className)}>
-      {head && crumbItem(head)}
+    <nav ref={navRef} aria-label={t("notes.view.pathAria")} className={cn("min-w-0", className)} onPointerDown={onPointerDown}>
+      {head && crumbItem(head, middle.length > 0 || tail.length > 0 || current != null)}
       {middle.length > 0 && (
-        <span className="flex shrink-0 items-center gap-1">
+        <span className="flex shrink-0 items-center gap-0.5">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button
@@ -130,11 +132,11 @@ export function NoteBreadcrumbs({
               ))}
             </DropdownMenuContent>
           </DropdownMenu>
-          <ChevronRight className="size-3 shrink-0 opacity-60" />
+          {(tail.length > 0 || current != null) && <ChevronRight className="size-3 shrink-0 opacity-45" aria-hidden="true" />}
         </span>
       )}
-      {tail.map(crumbItem)}
-      {current != null && <span className={cn("min-w-0 truncate px-1 text-foreground/80", currentClassName)}>{current}</span>}
+      {tail.map((c, i) => crumbItem(c, i < tail.length - 1 || current != null))}
+      {current != null && <span className={cn("min-w-0 truncate px-1.5 text-foreground/80", currentClassName)}>{current}</span>}
     </nav>
   );
 }
@@ -381,7 +383,8 @@ export function PageView({ note, tree, all, onTitle, onPageTitle, onDoc, saveSta
   const strip = useContext(NoteTabsCtx);
   const plus = useContext(NotePlusCtx);
   const shareNow = useContext(ShareCtx)?.shareOf(note.id) ?? note.share;
-  const lookClass = cn("note-sheet", look.width && look.width !== "normal" && `is-${look.width}`, look.font && `font-${look.font}`, look.size && `size-${look.size}`, look.cover && "has-cover", icon && "has-icon");
+  const showPath = !!strip && crumbs.length > 0;
+  const lookClass = cn("note-sheet", look.width && look.width !== "normal" && `is-${look.width}`, look.font && `font-${look.font}`, look.size && `size-${look.size}`, look.cover && "has-cover", icon && "has-icon", showPath && !look.cover && "has-path");
   return (
     <article className={cn("note-page", strip && "has-tabs")}>
       <div className="note-topbar">
@@ -436,11 +439,14 @@ export function PageView({ note, tree, all, onTitle, onPageTitle, onDoc, saveSta
         </span>
       </div>
       <div ref={findDock} className="note-find-dock" />
-      {/* With tabs in the top bar, the page's folder path sits in the page's top-left corner, under them. */}
-      {strip && crumbs.length > 0 && <NoteBreadcrumbs crumbs={crumbs} current={display({ title: titleText })} onPick={onPick} className="note-crumbs-corner" />}
       {look.cover && (
         <div className={cn("note-cover group/cover", look.cover.kind === "image" && "is-image")} onPointerDown={ro ? undefined : dragCover}>
           <CoverArt cover={look.cover} />
+          {showPath && (
+            <div className="note-cover-path">
+              <NoteBreadcrumbs crumbs={crumbs} onPick={onPick} className="note-path on-cover" onPointerDown={(e) => e.stopPropagation()} />
+            </div>
+          )}
           {!ro && <div className="note-cover-acts">
             <Popover open={coverOpen} onOpenChange={setCoverOpen}>
               <PopoverTrigger asChild>
@@ -462,9 +468,34 @@ export function PageView({ note, tree, all, onTitle, onPageTitle, onDoc, saveSta
           ed.current?.focusEnd();
         }}
       >
-        {/* The page's head: icon, Add icon / Add cover and the title. The add buttons show while the pointer is here,
-            on the cover or the top bar (near the top of the page), not anywhere on the page. */}
+        {/* With tabs in the top bar, the ancestor path sits in-flow on the reading column's left spine. */}
+        {showPath && !look.cover && (
+          <NoteBreadcrumbs crumbs={crumbs} onPick={onPick} className="note-path" />
+        )}
+        {/* The page's head: Add icon / Add cover (on hover), optional icon, and title. */}
         <div className="note-head">
+        {!ro && <div className="note-addons">
+          {!icon && (
+            <Popover open={iconOpen} onOpenChange={setIconOpen}>
+              <PopoverTrigger asChild>
+                <button type="button" className="note-addon"><Smile className="size-3.5" /> {t("notes.view.addIcon")}</button>
+              </PopoverTrigger>
+              <PopoverContent align="start" className="w-auto p-2">
+                <NoteIconPicker icon={null} onPick={pickIcon} onRemove={() => pickIcon(null)} />
+              </PopoverContent>
+            </Popover>
+          )}
+          {!look.cover && (
+            <Popover open={coverOpen} onOpenChange={setCoverOpen}>
+              <PopoverTrigger asChild>
+                <button type="button" className="note-addon"><ImagePlus className="size-3.5" /> {t("notes.view.addCover")}</button>
+              </PopoverTrigger>
+              <PopoverContent align="start" className="w-auto p-3">
+                <CoverPicker hasCover={false} onPick={(id) => (setL({ cover: { kind: "preset", id } }), setCoverOpen(false))} onUpload={(f) => void upload(f)} />
+              </PopoverContent>
+            </Popover>
+          )}
+        </div>}
         {icon && ro && <span className="note-page-icon"><NoteIcon icon={icon} size={72} /></span>}
         {icon && !ro && (
           <Popover open={iconOpen} onOpenChange={setIconOpen}>
@@ -476,28 +507,6 @@ export function PageView({ note, tree, all, onTitle, onPageTitle, onDoc, saveSta
             </PopoverContent>
           </Popover>
         )}
-        {!ro && <div className="note-addons">
-          {!icon && (
-            <Popover open={iconOpen} onOpenChange={setIconOpen}>
-              <PopoverTrigger asChild>
-                <button type="button" className="note-addon"><Smile className="size-4" /> {t("notes.view.addIcon")}</button>
-              </PopoverTrigger>
-              <PopoverContent align="start" className="w-auto p-2">
-                <NoteIconPicker icon={null} onPick={pickIcon} onRemove={() => pickIcon(null)} />
-              </PopoverContent>
-            </Popover>
-          )}
-          {!look.cover && (
-            <Popover open={coverOpen} onOpenChange={setCoverOpen}>
-              <PopoverTrigger asChild>
-                <button type="button" className="note-addon"><ImagePlus className="size-4" /> {t("notes.view.addCover")}</button>
-              </PopoverTrigger>
-              <PopoverContent align="start" className="w-auto p-3">
-                <CoverPicker hasCover={false} onPick={(id) => (setL({ cover: { kind: "preset", id } }), setCoverOpen(false))} onUpload={(f) => void upload(f)} />
-              </PopoverContent>
-            </Popover>
-          )}
-        </div>}
         <div className="note-title-box">
         {hint && (
           <div ref={hintRef} className="note-title note-title-hint" aria-hidden="true">

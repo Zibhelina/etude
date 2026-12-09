@@ -6488,5 +6488,8 @@
   "settings.onboarding.account.etudeHint": "提供免费额度，开箱即用，无需 API 密钥。",
   "settings.onboarding.etudeAiTitle": "连接 Etude AI",
   "settings.onboarding.etudeAiLead": "登录你的 Etude 账号即可立即使用免费 AI 额度，无需 API 密钥。",
-  "settings.onboarding.doneSettingsHint": "你可以随时在设置中配置 Sync 和 AI。"
+  "settings.onboarding.doneSettingsHint": "你可以随时在设置中配置 Sync 和 AI。",
+  "ai.quota.exhaustedTitle": "你的 Etude AI 额度已用完",
+  "ai.quota.exhaustedDescription": "选择方案以继续使用 Etude AI，或在设置中添加你自己的 API 密钥。",
+  "ai.quota.viewPlans": "查看方案"
 }

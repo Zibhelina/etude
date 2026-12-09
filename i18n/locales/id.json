@@ -6488,5 +6488,8 @@
   "settings.onboarding.account.etudeHint": "Kuota gratis, siap digunakan. Tanpa kunci API.",
   "settings.onboarding.etudeAiTitle": "Hubungkan Etude AI",
   "settings.onboarding.etudeAiLead": "Masuk dengan akun Etude Anda untuk langsung memakai kuota AI gratis — tanpa kunci API.",
-  "settings.onboarding.doneSettingsHint": "Anda dapat mengatur Sync dan AI kapan saja di Pengaturan."
+  "settings.onboarding.doneSettingsHint": "Anda dapat mengatur Sync dan AI kapan saja di Pengaturan.",
+  "ai.quota.exhaustedTitle": "Kuota Etude AI Anda telah habis",
+  "ai.quota.exhaustedDescription": "Pilih paket untuk terus menggunakan Etude AI, atau tambahkan kunci API Anda sendiri di Pengaturan.",
+  "ai.quota.viewPlans": "Lihat paket"
 }

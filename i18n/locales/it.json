@@ -7184,5 +7184,8 @@
   "settings.onboarding.account.etudeHint": "Quota gratuita, pronta all’uso. Nessuna chiave API richiesta.",
   "settings.onboarding.etudeAiTitle": "Connetti Etude AI",
   "settings.onboarding.etudeAiLead": "Accedi con il tuo account Etude per usare subito la quota AI gratuita, senza chiave API.",
-  "settings.onboarding.doneSettingsHint": "Puoi configurare Sync e AI in qualsiasi momento nelle Impostazioni."
+  "settings.onboarding.doneSettingsHint": "Puoi configurare Sync e AI in qualsiasi momento nelle Impostazioni.",
+  "ai.quota.exhaustedTitle": "Hai esaurito la tua quota Etude AI",
+  "ai.quota.exhaustedDescription": "Scegli un piano per continuare a usare Etude AI oppure aggiungi la tua chiave API nelle Impostazioni.",
+  "ai.quota.viewPlans": "Vedi piani"
 }

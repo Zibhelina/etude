@@ -28174,5 +28174,17 @@
   "settings.onboarding.doneSettingsHint": {
     "description": "Onboarding final screen note mentioning Sync and AI can be configured anytime in Settings.",
     "kind": "label"
+  },
+  "ai.quota.exhaustedTitle": {
+    "description": "Toast heading shown when the user runs out of free or hosted Etude AI quota.",
+    "kind": "toast"
+  },
+  "ai.quota.exhaustedDescription": {
+    "description": "Toast body shown when hosted Etude AI quota is exhausted, guiding user to plans or own API key.",
+    "kind": "toast"
+  },
+  "ai.quota.viewPlans": {
+    "description": "Action button label on the out-of-credits toast that opens the Plans section in Settings.",
+    "kind": "button"
   }
 }

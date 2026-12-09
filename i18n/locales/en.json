@@ -6836,5 +6836,8 @@
   "decks.options.suffixLapses": "lapses",
   "study.timer.aria": "Elapsed card timer",
   "study.leech.tagged": "Card tagged as a leech ({n} lapses)",
-  "study.leech.suspended": "Card suspended as a leech ({n} lapses)"
+  "study.leech.suspended": "Card suspended as a leech ({n} lapses)",
+  "ai.quota.exhaustedTitle": "You’ve used your Etude AI quota",
+  "ai.quota.exhaustedDescription": "Choose a plan to keep using Etude AI, or add your own API key in Settings.",
+  "ai.quota.viewPlans": "View plans"
 }

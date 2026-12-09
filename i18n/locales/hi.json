@@ -6836,5 +6836,8 @@
   "settings.onboarding.account.etudeHint": "मुफ़्त कोटा, उपयोग के लिए तैयार। किसी API कुंजी की आवश्यकता नहीं।",
   "settings.onboarding.etudeAiTitle": "Etude AI कनेक्ट करें",
   "settings.onboarding.etudeAiLead": "बिना API कुंजी के अपना मुफ़्त AI कोटा तुरंत उपयोग करने के लिए अपने Etude खाते से साइन इन करें।",
-  "settings.onboarding.doneSettingsHint": "आप Settings में कभी भी Sync और AI कॉन्फ़िगर कर सकते हैं।"
+  "settings.onboarding.doneSettingsHint": "आप Settings में कभी भी Sync और AI कॉन्फ़िगर कर सकते हैं।",
+  "ai.quota.exhaustedTitle": "आपका Etude AI कोटा समाप्त हो गया है",
+  "ai.quota.exhaustedDescription": "Etude AI का उपयोग जारी रखने के लिए कोई प्लान चुनें, या Settings में अपनी API कुंजी जोड़ें।",
+  "ai.quota.viewPlans": "प्लान देखें"
 }

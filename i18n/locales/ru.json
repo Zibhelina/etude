@@ -7532,5 +7532,8 @@
   "settings.onboarding.account.etudeHint": "Бесплатная квота, готово к работе. Ключ API не нужен.",
   "settings.onboarding.etudeAiTitle": "Подключить Etude AI",
   "settings.onboarding.etudeAiLead": "Войдите в аккаунт Etude, чтобы сразу использовать бесплатную квоту ИИ без ключа API.",
-  "settings.onboarding.doneSettingsHint": "Sync и ИИ можно настроить в любое время в Настройках."
+  "settings.onboarding.doneSettingsHint": "Sync и ИИ можно настроить в любое время в Настройках.",
+  "ai.quota.exhaustedTitle": "Квота Etude AI исчерпана",
+  "ai.quota.exhaustedDescription": "Выберите план, чтобы продолжить пользоваться Etude AI, или добавьте свой ключ API в Настройках.",
+  "ai.quota.viewPlans": "Смотреть планы"
 }

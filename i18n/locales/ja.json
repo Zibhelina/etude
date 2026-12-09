@@ -6488,5 +6488,8 @@
   "settings.onboarding.account.etudeHint": "無料枠ですぐに使えます。APIキーは不要です。",
   "settings.onboarding.etudeAiTitle": "Etude AI に接続",
   "settings.onboarding.etudeAiLead": "Etude アカウントでサインインすると、APIキーなしで無料AI枠をすぐ使えます。",
-  "settings.onboarding.doneSettingsHint": "Sync と AI はいつでも設定から変更できます。"
+  "settings.onboarding.doneSettingsHint": "Sync と AI はいつでも設定から変更できます。",
+  "ai.quota.exhaustedTitle": "Etude AI の利用枠を使い切りました",
+  "ai.quota.exhaustedDescription": "Etude AI を続けて使うにはプランを選ぶか、設定でご自身の API キーを追加してください。",
+  "ai.quota.viewPlans": "プランを見る"
 }

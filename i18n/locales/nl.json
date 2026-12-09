@@ -6836,5 +6836,8 @@
   "settings.onboarding.account.etudeHint": "Gratis tegoed, direct klaar voor gebruik. Geen API-sleutel nodig.",
   "settings.onboarding.etudeAiTitle": "Etude AI verbinden",
   "settings.onboarding.etudeAiLead": "Log in met je Etude-account om direct je gratis AI-tegoed te gebruiken — geen API-sleutel nodig.",
-  "settings.onboarding.doneSettingsHint": "Je kunt Sync en AI op elk moment instellen via Instellingen."
+  "settings.onboarding.doneSettingsHint": "Je kunt Sync en AI op elk moment instellen via Instellingen.",
+  "ai.quota.exhaustedTitle": "Je Etude AI-tegoed is op",
+  "ai.quota.exhaustedDescription": "Kies een abonnement om Etude AI te blijven gebruiken, of voeg je eigen API-sleutel toe in Instellingen.",
+  "ai.quota.viewPlans": "Bekijk plannen"
 }

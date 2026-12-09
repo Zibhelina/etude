@@ -7532,5 +7532,8 @@
   "settings.onboarding.account.etudeHint": "Безкоштовна квота, готово до використання. Ключ API не потрібен.",
   "settings.onboarding.etudeAiTitle": "Підключити Etude AI",
   "settings.onboarding.etudeAiLead": "Увійдіть у свій обліковий запис Etude, щоб одразу користуватися безкоштовною квотою ШІ без ключа API.",
-  "settings.onboarding.doneSettingsHint": "Sync і ШІ можна налаштувати будь-коли в Налаштуваннях."
+  "settings.onboarding.doneSettingsHint": "Sync і ШІ можна налаштувати будь-коли в Налаштуваннях.",
+  "ai.quota.exhaustedTitle": "Вашу квоту Etude AI вичерпано",
+  "ai.quota.exhaustedDescription": "Оберіть план, щоб продовжити користуватися Etude AI, або додайте власний ключ API в Налаштуваннях.",
+  "ai.quota.viewPlans": "Переглянути плани"
 }

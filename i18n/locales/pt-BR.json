@@ -7484,5 +7484,8 @@
   "decks.options.suffixLapses": "lapsos",
   "study.timer.aria": "Cronômetro decorrido do card",
   "study.leech.tagged": "Card marcado como sanguessuga ({n} lapsos)",
-  "study.leech.suspended": "Card suspenso como sanguessuga ({n} lapsos)"
+  "study.leech.suspended": "Card suspenso como sanguessuga ({n} lapsos)",
+  "ai.quota.exhaustedTitle": "Sua cota do Etude AI acabou",
+  "ai.quota.exhaustedDescription": "Escolha um plano para continuar usando o Etude AI, ou adicione sua própria chave de API em Configurações.",
+  "ai.quota.viewPlans": "Ver planos"
 }

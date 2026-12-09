@@ -6483,5 +6483,19 @@
   "decks.options.suffixLapses": "lần quên",
   "study.timer.aria": "Thời gian đã trôi qua của thẻ",
   "study.leech.tagged": "Đã gắn nhãn thẻ khó ({n} lần quên)",
-  "study.leech.suspended": "Đã tạm ngưng thẻ khó ({n} lần quên)"
+  "study.leech.suspended": "Đã tạm ngưng thẻ khó ({n} lần quên)",
+  "settings.onboarding.account.etudeTitle": "Etude AI",
+  "settings.onboarding.account.etudeHint": "Hạn mức miễn phí, sẵn sàng sử dụng. Không cần khóa API.",
+  "settings.onboarding.etudeAiTitle": "Kết nối Etude AI",
+  "settings.onboarding.etudeAiLead": "Đăng nhập tài khoản Etude để dùng ngay hạn mức AI miễn phí — không cần khóa API.",
+  "settings.onboarding.doneSettingsHint": "Bạn có thể thiết lập Sync và AI bất cứ lúc nào trong Cài đặt.",
+  "ai.quota.exhaustedTitle": "Bạn đã dùng hết hạn mức Etude AI",
+  "ai.quota.exhaustedDescription": "Chọn một gói để tiếp tục dùng Etude AI, hoặc thêm khóa API riêng trong Cài đặt.",
+  "ai.quota.viewPlans": "Xem các gói",
+  "settings.onboarding.community.eyebrow": "100 người dùng đầu tiên",
+  "settings.onboarding.community.title": "Cảm ơn bạn đã tham gia sớm",
+  "settings.onboarding.community.lead": "Bạn là một trong 100 người đầu tiên trải nghiệm Etude. Tham gia Discord của chúng tôi để hỏi mẹo học, góp ý và nhận các mã ưu đãi.",
+  "settings.onboarding.community.discordTitle": "Cộng đồng Etude trên Discord",
+  "settings.onboarding.community.discordHint": "discord.gg/zJzT8MQVc · Mẹo, góp ý & mã ưu đãi",
+  "settings.onboarding.community.open": "Mở"
 }

@@ -7527,5 +7527,19 @@
   "decks.options.suffixLapses": "зривів",
   "study.timer.aria": "Таймер картки",
   "study.leech.tagged": "Картку позначено як проблемну ({n} зривів)",
-  "study.leech.suspended": "Картку призупинено як проблемну ({n} зривів)"
+  "study.leech.suspended": "Картку призупинено як проблемну ({n} зривів)",
+  "settings.onboarding.account.etudeTitle": "Etude AI",
+  "settings.onboarding.account.etudeHint": "Безкоштовна квота, готово до використання. Ключ API не потрібен.",
+  "settings.onboarding.etudeAiTitle": "Підключити Etude AI",
+  "settings.onboarding.etudeAiLead": "Увійдіть у свій обліковий запис Etude, щоб одразу користуватися безкоштовною квотою ШІ без ключа API.",
+  "settings.onboarding.doneSettingsHint": "Sync і ШІ можна налаштувати будь-коли в Налаштуваннях.",
+  "ai.quota.exhaustedTitle": "Вашу квоту Etude AI вичерпано",
+  "ai.quota.exhaustedDescription": "Оберіть план, щоб продовжити користуватися Etude AI, або додайте власний ключ API в Налаштуваннях.",
+  "ai.quota.viewPlans": "Переглянути плани",
+  "settings.onboarding.community.eyebrow": "Перші 100 користувачів",
+  "settings.onboarding.community.title": "Дякуємо, що приєдналися рано",
+  "settings.onboarding.community.lead": "Ви серед перших 100 людей, які тестують Etude. Приєднуйтесь до нашого Discord, щоб питати поради, ділитися ідеями й отримувати купони.",
+  "settings.onboarding.community.discordTitle": "Спільнота Etude у Discord",
+  "settings.onboarding.community.discordHint": "discord.gg/zJzT8MQVc · Поради, ідеї та купони",
+  "settings.onboarding.community.open": "Відкрити"
 }

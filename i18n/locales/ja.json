@@ -6483,5 +6483,19 @@
   "decks.options.suffixLapses": "回",
   "study.timer.aria": "カード経過タイマー",
   "study.leech.tagged": "カードをリーチとしてタグ付けしました（忘却 {n} 回）",
-  "study.leech.suspended": "カードをリーチとして一時停止しました（忘却 {n} 回）"
+  "study.leech.suspended": "カードをリーチとして一時停止しました（忘却 {n} 回）",
+  "settings.onboarding.account.etudeTitle": "Etude AI",
+  "settings.onboarding.account.etudeHint": "無料枠ですぐに使えます。APIキーは不要です。",
+  "settings.onboarding.etudeAiTitle": "Etude AI に接続",
+  "settings.onboarding.etudeAiLead": "Etude アカウントでサインインすると、APIキーなしで無料AI枠をすぐ使えます。",
+  "settings.onboarding.doneSettingsHint": "Sync と AI はいつでも設定から変更できます。",
+  "ai.quota.exhaustedTitle": "Etude AI の利用枠を使い切りました",
+  "ai.quota.exhaustedDescription": "Etude AI を続けて使うにはプランを選ぶか、設定でご自身の API キーを追加してください。",
+  "ai.quota.viewPlans": "プランを見る",
+  "settings.onboarding.community.eyebrow": "先着100名のユーザー",
+  "settings.onboarding.community.title": "いち早くご参加ありがとうございます",
+  "settings.onboarding.community.lead": "あなたは Etude を試す最初の100名のひとりです。学習のコツの質問や改善提案、限定クーポン情報のために Discord に参加しませんか。",
+  "settings.onboarding.community.discordTitle": "Etude Discord コミュニティ",
+  "settings.onboarding.community.discordHint": "discord.gg/zJzT8MQVc · コツ・提案・クーポン",
+  "settings.onboarding.community.open": "開く"
 }

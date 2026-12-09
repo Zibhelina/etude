@@ -7527,5 +7527,19 @@
   "decks.options.suffixLapses": "pomyłek",
   "study.timer.aria": "Stoper czasu karty",
   "study.leech.tagged": "Karta oznaczona jako pijawka ({n} pomyłek)",
-  "study.leech.suspended": "Karta zawieszona jako pijawka ({n} pomyłek)"
+  "study.leech.suspended": "Karta zawieszona jako pijawka ({n} pomyłek)",
+  "settings.onboarding.account.etudeTitle": "Etude AI",
+  "settings.onboarding.account.etudeHint": "Darmowy limit, gotowy do użycia. Bez klucza API.",
+  "settings.onboarding.etudeAiTitle": "Połącz z Etude AI",
+  "settings.onboarding.etudeAiLead": "Zaloguj się na swoje konto Etude, aby od razu korzystać z darmowego limitu AI — bez klucza API.",
+  "settings.onboarding.doneSettingsHint": "Sync i AI możesz skonfigurować w dowolnym momencie w Ustawieniach.",
+  "ai.quota.exhaustedTitle": "Limit Etude AI został wyczerpany",
+  "ai.quota.exhaustedDescription": "Wybierz plan, aby nadal korzystać z Etude AI, lub dodaj własny klucz API w Ustawieniach.",
+  "ai.quota.viewPlans": "Zobacz plany",
+  "settings.onboarding.community.eyebrow": "Pierwszych 100 użytkowników",
+  "settings.onboarding.community.title": "Dziękujemy, że dołączasz wcześnie",
+  "settings.onboarding.community.lead": "Jesteś jedną z pierwszych 100 osób testujących Etude. Dołącz do naszego Discorda po wskazówki, sugestie i okazjonalne kupony.",
+  "settings.onboarding.community.discordTitle": "Społeczność Etude na Discordzie",
+  "settings.onboarding.community.discordHint": "discord.gg/zJzT8MQVc · Wskazówki, pomysły i kupony",
+  "settings.onboarding.community.open": "Otwórz"
 }

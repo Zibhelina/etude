@@ -22,8 +22,10 @@ import {
   Server,
   SlidersHorizontal,
   Smartphone,
+  Sparkles,
   Star,
   Terminal,
+  Ticket,
   ChevronRight,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -60,8 +62,8 @@ import { holidayArt } from "@/lib/holiday";
 /** Settings → About → Run setup again. */
 export const ONBOARDING_EVENT = "etude:onboarding";
 
-type Step = "welcome" | "audience" | "avatar" | "level" | "ai" | "accounts" | "setup" | "sync" | "done";
-type Account = "chatgpt" | "openrouter" | "openai" | "local" | "none";
+type Step = "welcome" | "audience" | "avatar" | "level" | "ai" | "accounts" | "setup" | "sync" | "done" | "community";
+type Account = "etude" | "chatgpt" | "openrouter" | "openai" | "local" | "none";
 type SyncChoice = "cloud" | "folder" | "server" | "device";
 type AiOutcome = { preset: PresetId | null; tested: boolean } | "off" | "later";
 type SyncOutcome = { choice: SyncChoice; next: string | null } | "skipped";
@@ -93,6 +95,7 @@ const nextAfterAudience = (a: WorkspacePresetId): Step => (hasLevelStep(a) ? "le
 const DEFAULT_SYNC_SERVER = "https://sync.etude.study";
 const OPENROUTER_KEYS = "https://openrouter.ai/keys";
 const OPENAI_KEYS = "https://platform.openai.com/api-keys";
+const DISCORD_INVITE = "https://discord.gg/zJzT8MQVc";
 
 const LEVELS: { id: OnboardingLevel; icon: typeof Coffee; title: string; hint: string }[] = [
   { id: "simple", icon: Coffee, title: "settings.onboarding.level.simple.title", hint: "settings.onboarding.level.simple.hint" },
@@ -112,9 +115,9 @@ const PRESET_LABEL: Record<PresetId, string> = {
 };
 const KEY_ENV: Record<"openrouter" | "openai", string> = { openrouter: "OPENROUTER_API_KEY", openai: "OPENAI_API_KEY" };
 
-/** The one path the ticked boxes lead to: ChatGPT, then OpenRouter, then OpenAI, then a local server. */
+/** The one path the ticked boxes lead to: Etude AI, ChatGPT, OpenRouter, OpenAI, then a local server. */
 function pickPath(ticked: Set<Account>): Account {
-  for (const a of ["chatgpt", "openrouter", "openai", "local"] as const) if (ticked.has(a)) return a;
+  for (const a of ["etude", "chatgpt", "openrouter", "openai", "local"] as const) if (ticked.has(a)) return a;
   return "none";
 }
 
@@ -249,7 +252,8 @@ export function Onboarding({ onFinish, initialHref, presenceProps }: { onFinish(
       applyWorkspacePreset(audience);
     }
     try {
-      const done = history[history.length - 1] === "done";
+      const last = history[history.length - 1];
+      const done = last === "done" || last === "community";
       await api.saveSettings({ onboarding: { done: true, level }, ...(done ? { privacy: { usageStats: shareUsage } } : {}) });
       track(done ? "onboarding.finish" : "onboarding.skip");
       trackEvent(done ? "onboarding.finish" : "onboarding.skip", { screen: "onboarding", props: { share_usage: shareUsage, audience } });
@@ -311,7 +315,7 @@ export function Onboarding({ onFinish, initialHref, presenceProps }: { onFinish(
       const opts = col.current?.querySelectorAll<HTMLButtonElement>("[data-ob-opt]:not(:disabled)");
       const b = opts?.[+e.key - 1];
       if (b) (e.preventDefault(), b.click(), b.focus());
-    } else if (e.key === "Escape" && step !== "welcome" && step !== "done") {
+    } else if (e.key === "Escape" && step !== "welcome" && step !== "done" && step !== "community") {
       e.preventDefault();
       back();
     }
@@ -340,12 +344,12 @@ export function Onboarding({ onFinish, initialHref, presenceProps }: { onFinish(
               {step === "welcome" ? (
                 <div className="flex-1" />
               ) : (
-                <div className="ob-bar flex-1" role="progressbar" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={step === "done" ? steps.length : at} aria-label={step === "done" ? tr("settings.onboarding.done_11a676") : tr("settings.onboarding.stepProgress", { current: at + 1, total: steps.length })}>
-                  <i style={{ width: `${(step === "done" ? 1 : Math.max(0, at) / steps.length) * 100}%` }} />
+                <div className="ob-bar flex-1" role="progressbar" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={step === "done" || step === "community" ? steps.length : at} aria-label={step === "done" || step === "community" ? tr("settings.onboarding.done_11a676") : tr("settings.onboarding.stepProgress", { current: at + 1, total: steps.length })}>
+                  <i style={{ width: `${(step === "done" || step === "community" ? 1 : Math.max(0, at) / steps.length) * 100}%` }} />
                 </div>
               )}
               <div className="flex w-16 shrink-0 justify-end">
-                {step !== "done" && (
+                {step !== "done" && step !== "community" && (
                   <button onClick={step === "welcome" ? () => void finish() : skip} className="-mr-2 h-9 rounded-full px-2.5 text-[13.5px] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground" data-ob-skip>
                     {step === "setup" || step === "accounts" ? tr("settings.onboarding.later_73b6e4") : tr("settings.onboarding.skip_28d035")}
                   </button>
@@ -359,7 +363,7 @@ export function Onboarding({ onFinish, initialHref, presenceProps }: { onFinish(
                 className={cn(
                   "relative flex w-full flex-col px-0.5 my-auto md:mb-auto md:px-1",
                   step === "audience" ? "max-w-[820px] md:mt-[4.5vh]" : "max-w-[520px] md:mt-[6vh]",
-                  step === "welcome" && "items-center text-center",
+                  (step === "welcome" || step === "community") && "items-center text-center",
                 )}
               >
                 {step === "welcome" && (
@@ -399,7 +403,8 @@ export function Onboarding({ onFinish, initialHref, presenceProps }: { onFinish(
                 {step === "setup" && settings && <SetupStep path={pickPath(ticked)} level={level} settings={settings} onSettings={setSettings} onDone={afterAi} />}
                 {step === "setup" && !settings && <Loading />}
                 {step === "sync" && <SyncStep level={level} studyCopy={syncOnly || hasLevelStep(audience)} onDone={afterSync} />}
-                {step === "done" && <DoneStep audience={audience} syncOnly={syncOnly} level={level} ai={ai} sync={sync} profile={!syncOnly} onFinish={finish} link={link} shareUsage={shareUsage} onShareUsage={setShareUsage} />}
+                {step === "done" && <DoneStep audience={audience} syncOnly={syncOnly} level={level} ai={ai} sync={sync} profile={!syncOnly} onNext={!syncOnly ? () => go("community") : undefined} onFinish={finish} link={link} shareUsage={shareUsage} onShareUsage={setShareUsage} />}
+                {step === "community" && <CommunityStep audience={audience} syncOnly={syncOnly} link={link} onFinish={finish} />}
               </div>
             </div>
             <footer
@@ -773,6 +778,7 @@ function AccountsStep({ level, forAgents, ticked, onChange, onNext }: { level: O
     onChange(next);
   };
   const rows: { id: Account; icon: typeof Key; title: string; hint: string }[] = [
+    { id: "etude", icon: Sparkles, title: tr("settings.onboarding.account.etudeTitle"), hint: tr("settings.onboarding.account.etudeHint") },
     // ChatGPT sign-in needs a 127.0.0.1 listener: the desktop server's, or the phone app's own.
     ...(!chatGptSignInHere() ? [] : [{ id: "chatgpt" as const, icon: MessageCircle, title: "ChatGPT Plus or Pro", hint: tr("settings.onboarding.account.chatgptHint") }]),
     { id: "openrouter", icon: ArrowLeftRight, title: "OpenRouter", hint: tr("settings.onboarding.account.openrouterHint") },
@@ -816,6 +822,7 @@ function SetupStep({ path, level, settings, onSettings, onDone }: {
   };
   // Who a preset sends answers to, for the person's OK before the first one goes.
   const providersOf = (id: PresetId) => (settings.defaults?.ai ? aiProvidersOf(presetAi(id, settings.defaults.ai, settings.ai)) : []);
+  if (path === "etude") return <EtudeAiSetup apply={apply} providers={providersOf("etude")} onDone={onDone} />;
   if (path === "chatgpt") return <ChatGptSetup apply={apply} onDone={onDone} />;
   if (path === "local") return <LocalSetup apply={apply} onDone={onDone} />;
   if (guided)
@@ -855,6 +862,109 @@ function Verdict({ result }: { result: { ok: true; ms: number } | { ok: false; e
       </p>
     );
   return <Problem>{result.error}</Problem>;
+}
+
+function EtudeAiSetup({ apply, providers, onDone }: { apply: Apply; providers: string[]; onDone(o: AiOutcome): void }) {
+  const morph = useMorph();
+  const consent = useAiConsent();
+  const toAgree = consent.asks && (consent.agreed === null || consent.missing(providers).length > 0);
+  const [signedInEmail, setSignedInEmail] = useState<string | null>(null);
+  const [checking, setChecking] = useState(true);
+  const [cloud, setCloudRaw] = useState<CloudStage | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<Awaited<ReturnType<typeof runTest>> | null>(null);
+  const setCloud = (s: CloudStage | null, back = false) => {
+    morph(back);
+    setCloudRaw(s);
+  };
+
+  useEffect(() => {
+    let alive = true;
+    account
+      .status()
+      .then((st) => {
+        if (!alive) return;
+        setSignedInEmail(st.signedIn ? st.email ?? "" : null);
+      })
+      .catch(() => {
+        if (alive) setSignedInEmail(null);
+      })
+      .finally(() => {
+        if (alive) setChecking(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const activate = async () => {
+    setBusy(true);
+    setResult(null);
+    try {
+      await apply("etude");
+      const r = await runTest();
+      setResult(r);
+    } catch (e) {
+      setResult({ ok: false, error: (e as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const start = () => {
+    const go = () => {
+      if (signedInEmail !== null) void activate();
+      else setCloud("email");
+    };
+    if (toAgree) void consent.agree(providers).then((ok) => void (ok && go()));
+    else go();
+  };
+
+  if (cloud) {
+    return (
+      <CloudSignup
+        stage={cloud}
+        onStage={setCloud}
+        onDone={async () => {
+          setCloud(null);
+          const st = await account.status().catch(() => null);
+          setSignedInEmail(st?.signedIn ? st.email ?? "" : "");
+          await activate();
+        }}
+      />
+    );
+  }
+
+  return (
+    <>
+      <Title eyebrow={tr("settings.onboarding.ai_grading_684241")} lead={tr("settings.onboarding.etudeAiLead")}>
+        {tr("settings.onboarding.etudeAiTitle")}
+      </Title>
+      {checking ? (
+        <Loading />
+      ) : (
+        <>
+          {signedInEmail !== null && (
+            <p className="mt-3 flex items-center gap-1.5 text-[13.5px] text-foreground/90">
+              <CircleCheck className="size-4 text-success" />
+              {signedInEmail ? tr("settings.onboarding.signedInAs", { email: signedInEmail }) : tr("settings.onboarding.signedIn")}
+            </p>
+          )}
+          <Verdict result={result} />
+          {consent.asks && <AgreeNote ids={providers} agreed={!toAgree} />}
+          <Foot ghost={!result?.ok ? <Ghost onClick={() => onDone("later")}>{tr("settings.onboarding.skip_for_now_study_6ae9f9")}</Ghost> : undefined}>
+            {result?.ok ? (
+              <Primary onClick={() => onDone({ preset: "etude", tested: true })}>{tr("settings.onboarding.continue_31fbef")}</Primary>
+            ) : (
+              <Primary onClick={start} busy={busy}>
+                {toAgree ? tr("settings.onboarding.agree_and_test_c97a0e") : result ? tr("settings.onboarding.test_again_022f6c") : tr("settings.onboarding.continue_31fbef")}
+              </Primary>
+            )}
+          </Foot>
+        </>
+      )}
+    </>
+  );
 }
 
 function ChatGptSetup({ apply, onDone }: { apply: Apply; onDone(o: AiOutcome): void }) {
@@ -1174,7 +1284,7 @@ function SyncStep({ level, studyCopy = true, onDone }: { level: OnboardingLevel;
         if (!st.signedIn) return setCloud("email");
         const a = await account.status().catch(() => null);
         const active = !!a?.me?.sync.active || !a?.offering?.billing;
-        return onDone({ choice: "cloud", next: active ? "finish in Settings" : "free plan · upgrade in Settings" });
+        return onDone({ choice: "cloud", next: active ? "finish in Settings" : null });
       }
       onDone({ choice, next: !st.unlocked ? "finish in Settings" : null });
     } catch (e) {
@@ -1283,12 +1393,12 @@ function CloudSignup({ stage, onStage, onDone }: { stage: CloudStage; onStage(s:
     };
   });
 
-  /** Signed in: leave users on the Free plan by default; subscriptions live in Settings → Sync. */
+  /** Signed in: leave users on the Free plan by default; Sync and AI can be configured in Settings. */
   const afterSignIn = async () => {
     window.dispatchEvent(new Event(ACCOUNT_EVENT));
     const a = await account.status().catch(() => null);
     if (a?.me?.sync.active || !a?.offering?.billing) return onDone("finish in Settings");
-    onDone("free plan · upgrade in Settings");
+    onDone(null);
   };
 
   if (stage === "email")
@@ -1356,7 +1466,7 @@ function CloudSignup({ stage, onStage, onDone }: { stage: CloudStage; onStage(s:
   );
 }
 
-function DoneStep({ audience, syncOnly, level, ai, sync, profile, onFinish, link, shareUsage, onShareUsage }: {
+function DoneStep({ audience, syncOnly, level, ai, sync, profile, onNext, onFinish, link, shareUsage, onShareUsage }: {
   audience: WorkspacePresetId;
   syncOnly: boolean;
   level: OnboardingLevel;
@@ -1364,6 +1474,7 @@ function DoneStep({ audience, syncOnly, level, ai, sync, profile, onFinish, link
   sync: SyncOutcome | null;
   /** This run had the face step, so the summary shows the picture and name. */
   profile: boolean;
+  onNext?(): void;
   onFinish(then?: () => void): Promise<void>;
   /** Where the link that opened the app pointed, if anywhere: the main button goes on there. */
   link: string | null;
@@ -1443,6 +1554,7 @@ function DoneStep({ audience, syncOnly, level, ai, sync, profile, onFinish, link
         )}
         <Row label={tr("settings.onboarding.sync_8d261a")} value={syncRow.value} pill={syncRow.pill} onClick={syncRow.pill ? () => void onFinish(() => navigate("/settings#sync")) : undefined} />
       </div>
+      <Note className="mt-3.5">{tr("settings.onboarding.doneSettingsHint")}</Note>
       <label className="mt-[18px] flex cursor-pointer items-start gap-[11px] text-[13.5px]">
         <input type="checkbox" className="mt-0.5 size-[17px] shrink-0 accent-primary" checked={shareUsage} onChange={(e) => onShareUsage(e.target.checked)} data-testid="share-usage" />
         <span>
@@ -1473,6 +1585,65 @@ function DoneStep({ audience, syncOnly, level, ai, sync, profile, onFinish, link
           Your sidebar is trimmed to this workspace. Right-click the sidebar anytime to show or hide any tab.
         </Note>
       )}
+      <Foot>
+        {onNext ? (
+          <Primary onClick={onNext}>{tr("settings.onboarding.continue_31fbef")}</Primary>
+        ) : link ? (
+          <Primary onClick={() => void onFinish(() => navigate(link))}>{tr("settings.onboarding.continue_31fbef")}</Primary>
+        ) : (
+          <Primary onClick={() => void onFinish(() => navigate(landingRoute))}>{landingLabel}</Primary>
+        )}
+      </Foot>
+    </>
+  );
+}
+
+function CommunityStep({ audience, syncOnly, link, onFinish }: {
+  audience: WorkspacePresetId;
+  syncOnly: boolean;
+  link: string | null;
+  onFinish(then?: () => void): Promise<void>;
+}) {
+  const preset = WORKSPACE_PRESETS_BY_ID[audience];
+  const landingRoute = syncOnly ? getWorkspaceHome() : preset.home;
+  const landingLabel =
+    landingRoute === "/agents"
+      ? "Open Agents"
+      : landingRoute === "/agenda"
+        ? "Open Calendar"
+        : landingRoute === "/notes"
+          ? "Open Notebook"
+          : tr("settings.onboarding.go_to_my_decks_d65c7c");
+
+  return (
+    <>
+      <div
+        className="mb-5 grid size-[76px] place-items-center rounded-[22px] border border-amber-400/45 bg-gradient-to-br from-amber-300/25 via-amber-400/10 to-amber-600/15 shadow-[0_0_40px_-8px_rgba(245,194,73,0.45),inset_0_1px_1px_rgba(255,255,255,0.25)]"
+        aria-hidden
+      >
+        <Ticket className="size-[34px] text-amber-400" strokeWidth={1.75} />
+      </div>
+      <p className="text-[11px] font-bold tracking-[0.12em] text-amber-400 uppercase">{tr("settings.onboarding.community.eyebrow")}</p>
+      <h1 className="ob-serif mt-2 text-[28px] leading-[1.15] text-balance md:text-[32px]">{tr("settings.onboarding.community.title")}</h1>
+      <p className="mt-2.5 max-w-[26rem] text-[14.5px] leading-relaxed text-pretty text-muted-foreground">
+        {tr("settings.onboarding.community.lead")}
+      </p>
+      <button
+        type="button"
+        onClick={() => openOutside(DISCORD_INVITE)}
+        className="mt-6 flex w-full max-w-[440px] cursor-pointer items-center gap-3 rounded-[15px] border border-border bg-card/80 px-4 py-3.5 text-left transition-colors hover:border-amber-400/45 hover:bg-accent/55"
+      >
+        <span className="grid size-10 shrink-0 place-items-center rounded-[11px] bg-[#5865F2]/15 text-[#7984f5]" aria-hidden>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028z" />
+          </svg>
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[14px] font-semibold text-foreground">{tr("settings.onboarding.community.discordTitle")}</span>
+          <span className="block truncate text-[12px] text-muted-foreground">{tr("settings.onboarding.community.discordHint")}</span>
+        </span>
+        <span className="shrink-0 text-[12.5px] font-semibold text-amber-400">{tr("settings.onboarding.community.open")} ↗</span>
+      </button>
       <Foot>
         {link ? (
           <Primary onClick={() => void onFinish(() => navigate(link))}>{tr("settings.onboarding.continue_31fbef")}</Primary>

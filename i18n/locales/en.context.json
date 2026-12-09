@@ -28154,5 +28154,61 @@
     "vars": {
       "n": "Formatted number of lapses"
     }
+  },
+  "settings.onboarding.account.etudeTitle": {
+    "description": "Onboarding AI provider option title for hosted Etude AI.",
+    "kind": "label"
+  },
+  "settings.onboarding.account.etudeHint": {
+    "description": "Onboarding AI provider option hint explaining Etude AI has a ready-to-use free quota with no API key.",
+    "kind": "label"
+  },
+  "settings.onboarding.etudeAiTitle": {
+    "description": "Onboarding setup heading for connecting Etude AI.",
+    "kind": "label"
+  },
+  "settings.onboarding.etudeAiLead": {
+    "description": "Onboarding setup description explaining signing in unlocks the ready-to-use free AI quota without an API key.",
+    "kind": "label"
+  },
+  "settings.onboarding.doneSettingsHint": {
+    "description": "Onboarding final screen note mentioning Sync and AI can be configured anytime in Settings.",
+    "kind": "label"
+  },
+  "ai.quota.exhaustedTitle": {
+    "description": "Toast heading shown when the user runs out of free or hosted Etude AI quota.",
+    "kind": "toast"
+  },
+  "ai.quota.exhaustedDescription": {
+    "description": "Toast body shown when hosted Etude AI quota is exhausted, guiding user to plans or own API key.",
+    "kind": "toast"
+  },
+  "ai.quota.viewPlans": {
+    "description": "Action button label on the out-of-credits toast that opens the Plans section in Settings.",
+    "kind": "button"
+  },
+  "settings.onboarding.community.eyebrow": {
+    "description": "Small uppercase badge label on the final onboarding thank-you screen for early adopters.",
+    "kind": "label"
+  },
+  "settings.onboarding.community.title": {
+    "description": "Main heading thanking the user for being among the first 100 Etude users.",
+    "kind": "heading"
+  },
+  "settings.onboarding.community.lead": {
+    "description": "Subtitle inviting the user to the Etude Discord server for tips, suggestions, and occasional coupons.",
+    "kind": "description"
+  },
+  "settings.onboarding.community.discordTitle": {
+    "description": "Title of the clickable Discord invite card on the final onboarding screen.",
+    "kind": "label"
+  },
+  "settings.onboarding.community.discordHint": {
+    "description": "Subtitle of the Discord invite card showing the invite URL and topics.",
+    "kind": "description"
+  },
+  "settings.onboarding.community.open": {
+    "description": "Short action label on the right side of the Discord invite card.",
+    "kind": "button"
   }
 }

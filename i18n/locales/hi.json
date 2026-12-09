@@ -6831,5 +6831,19 @@
   "decks.options.suffixLapses": "भूलें",
   "study.timer.aria": "कार्ड का बीता हुआ समय",
   "study.leech.tagged": "कार्ड को लीच के रूप में टैग किया गया ({n} भूलें)",
-  "study.leech.suspended": "कार्ड को लीच के रूप में निलंबित किया गया ({n} भूलें)"
+  "study.leech.suspended": "कार्ड को लीच के रूप में निलंबित किया गया ({n} भूलें)",
+  "settings.onboarding.account.etudeTitle": "Etude AI",
+  "settings.onboarding.account.etudeHint": "मुफ़्त कोटा, उपयोग के लिए तैयार। किसी API कुंजी की आवश्यकता नहीं।",
+  "settings.onboarding.etudeAiTitle": "Etude AI कनेक्ट करें",
+  "settings.onboarding.etudeAiLead": "बिना API कुंजी के अपना मुफ़्त AI कोटा तुरंत उपयोग करने के लिए अपने Etude खाते से साइन इन करें।",
+  "settings.onboarding.doneSettingsHint": "आप Settings में कभी भी Sync और AI कॉन्फ़िगर कर सकते हैं।",
+  "ai.quota.exhaustedTitle": "आपका Etude AI कोटा समाप्त हो गया है",
+  "ai.quota.exhaustedDescription": "Etude AI का उपयोग जारी रखने के लिए कोई प्लान चुनें, या Settings में अपनी API कुंजी जोड़ें।",
+  "ai.quota.viewPlans": "प्लान देखें",
+  "settings.onboarding.community.eyebrow": "पहले 100 उपयोगकर्ता",
+  "settings.onboarding.community.title": "शुरुआत में जुड़ने के लिए धन्यवाद",
+  "settings.onboarding.community.lead": "आप Etude आज़माने वाले पहले 100 लोगों में से हैं। टिप्स पूछने, सुझाव देने और कभी-कभी कूपन पाने के लिए हमारे Discord से जुड़ें।",
+  "settings.onboarding.community.discordTitle": "Etude Discord समुदाय",
+  "settings.onboarding.community.discordHint": "discord.gg/zJzT8MQVc · टिप्स, सुझाव और कूपन",
+  "settings.onboarding.community.open": "खोलें"
 }

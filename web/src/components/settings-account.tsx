@@ -396,7 +396,7 @@ function SubscriptionBlock({ st, onChanged }: { st: AccountStatus; onChanged(): 
       }
       stackAside
     >
-      {wallet && (
+      {wallet && wallet.plan !== "free" && (
         <p className="text-sm tabular-nums">
           <span className="font-medium">{t("sync.account.plan.creditsLeft", { count: wallet.totalRemaining ?? 0, n: fmtNumber(wallet.totalRemaining ?? 0) })}</span>{" "}
           <span className="text-xs text-muted-foreground">

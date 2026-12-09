@@ -7179,5 +7179,19 @@
   "decks.options.suffixLapses": "errori",
   "study.timer.aria": "Timer trascorso della carta",
   "study.leech.tagged": "Carta etichettata come sanguisuga ({n} errori)",
-  "study.leech.suspended": "Carta sospesa come sanguisuga ({n} errori)"
+  "study.leech.suspended": "Carta sospesa come sanguisuga ({n} errori)",
+  "settings.onboarding.account.etudeTitle": "Etude AI",
+  "settings.onboarding.account.etudeHint": "Quota gratuita, pronta all’uso. Nessuna chiave API richiesta.",
+  "settings.onboarding.etudeAiTitle": "Connetti Etude AI",
+  "settings.onboarding.etudeAiLead": "Accedi con il tuo account Etude per usare subito la quota AI gratuita, senza chiave API.",
+  "settings.onboarding.doneSettingsHint": "Puoi configurare Sync e AI in qualsiasi momento nelle Impostazioni.",
+  "ai.quota.exhaustedTitle": "Hai esaurito la tua quota Etude AI",
+  "ai.quota.exhaustedDescription": "Scegli un piano per continuare a usare Etude AI oppure aggiungi la tua chiave API nelle Impostazioni.",
+  "ai.quota.viewPlans": "Vedi piani",
+  "settings.onboarding.community.eyebrow": "Primi 100 utenti",
+  "settings.onboarding.community.title": "Grazie per esserti unito presto",
+  "settings.onboarding.community.lead": "Sei tra le prime 100 persone a provare Etude. Unisciti al nostro Discord per chiedere consigli, condividere suggerimenti e trovare coupon occasionali.",
+  "settings.onboarding.community.discordTitle": "Community Discord di Etude",
+  "settings.onboarding.community.discordHint": "discord.gg/zJzT8MQVc · Consigli, idee e coupon",
+  "settings.onboarding.community.open": "Apri"
 }

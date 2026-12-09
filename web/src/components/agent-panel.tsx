@@ -22,6 +22,7 @@ import { extractRangeText, formatQuotedMessage, rangeHasKatex } from "@/lib/sele
 import { Logo } from "@/components/logo";
 import { agentApi, agentKeptSession, permissionStore, type AgentEvent, type AssistantContent, type Attachment, type BackgroundTask, type ChatControls, type ContextUse, type Conversation, type Message, type ModelGroup, type ToolItem } from "@/lib/agent";
 import { appPath, navigate } from "@/lib/router";
+import { notifyEtudeAiQuotaExhausted } from "@/lib/ai-quota-toast";
 import { inAskPanel, tabShortcut } from "@/lib/tab-keys";
 import { refreshTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
@@ -963,6 +964,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
           break;
         case "error":
           state.error = e.error;
+          if (!replay) notifyEtudeAiQuotaExhausted(e.error);
           break;
         case "thought": {
           const last = state.items[state.items.length - 1];

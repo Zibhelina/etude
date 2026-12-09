@@ -4,7 +4,14 @@
 // or not, so new Image() and new Audio(url) work too), and a FontFace with such a url() is made from
 // the bytes.
 (() => {
-  const BASE = document.baseURI;
+  const BASE = (() => {
+    try {
+      const u = new URL(document.baseURI);
+      if (u.origin && u.origin !== "null") return u.origin + "/";
+      if (u.protocol && u.host) return u.protocol + "//" + u.host + "/";
+    } catch {}
+    return document.baseURI.replace(/[?#].*$/, "").replace(/\/?$/, "/");
+  })();
   const PREFIXES = [BASE + "media/", BASE + "type-assets/"];
   let n = 0;
   const waits = new Map();

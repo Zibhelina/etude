@@ -19,11 +19,23 @@ const esc = (s: string) => s.replace(/<\/(script|style)/gi, "<\\/$1");
  */
 export function frameCsp(base: string): string {
   let origin: string;
+  let baseUri: string;
   try {
-    origin = new URL(base).origin;
+    const u = new URL(base);
+    origin = u.origin;
+    // Capacitor's capacitor://localhost/ parses with an opaque "null" origin; keep resource
+    // directives locked to 'none', while allowing the shell's own scheme+host in base-uri so
+    // <base href="capacitor://localhost/"> isn't blocked in WKWebView.
+    baseUri =
+      origin !== "null"
+        ? origin
+        : u.protocol === "capacitor:" && u.host && !/[\s;,'"]/.test(u.host)
+          ? `${u.protocol}//${u.host}`
+          : "'none'";
   } catch {
     // A relative base (the static website's prebuilt frames) is served from the page's own origin.
     origin = "'self'";
+    baseUri = "'self'";
   }
   const self = origin === "null" ? "'none'" : origin;
   return [
@@ -37,7 +49,7 @@ export function frameCsp(base: string): string {
     `worker-src ${self} blob:`,
     "frame-src 'none'",
     "form-action 'none'",
-    `base-uri ${self}`,
+    `base-uri ${baseUri}`,
   ].join("; ");
 }
 

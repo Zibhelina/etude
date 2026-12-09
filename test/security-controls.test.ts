@@ -23,9 +23,29 @@ test("card frames: the policy keeps a card's code to the Etude server and data i
   assert.equal(d["frame-src"], "'none'", "no frames inside a card");
   assert.equal(d["form-action"], "'none'", "no form posts out");
   assert.doesNotMatch(frameCsp("http://127.0.0.1:4610/"), /\*|https?:\/\/(?!127\.0\.0\.1:4610)/, "no wildcard, no other host");
-  // An opaque base (the iPhone app's capacitor://) allows no origin at all; a relative one means the page's own.
-  assert.equal(directives(frameCsp("capacitor://localhost/"))["connect-src"], "'none' data: blob:");
+  // Capacitor's capacitor://localhost/ has an opaque origin: keep resource/network origins locked
+  // to 'none' while allowing base-uri capacitor://localhost so <base href="capacitor://localhost/">
+  // works in WKWebView. Other opaque schemes stay 'none', and relative bases use 'self'.
+  const cap = directives(frameCsp("capacitor://localhost/"));
+  assert.equal(cap["base-uri"], "capacitor://localhost");
+  assert.equal(cap["connect-src"], "'none' data: blob:");
+  assert.equal(cap["frame-src"], "'none'");
+  assert.equal(directives(frameCsp("capacitor://localhost/study?deck=Geography"))["base-uri"], "capacitor://localhost");
+  assert.equal(directives(frameCsp("data:text/html,x"))["base-uri"], "'none'");
   assert.equal(directives(frameCsp("./"))["connect-src"], "'self' data: blob:");
+  assert.equal(directives(frameCsp("./"))["base-uri"], "'self'");
+});
+
+test("card frame shim: derives root BASE cleanly even when document.baseURI carries a path or query", () => {
+  const shim = read("src/browser/frame-shim.js");
+  // Extract the IIFE that computes BASE and evaluate it against representative baseURI values.
+  const match = shim.match(/const BASE = (\(\(\) => \{[\s\S]*?\}\)\(\));/);
+  assert.ok(match, "BASE initializer present in frame-shim.js");
+  const evalBase = (baseURI: string) => new Function("document", `return ${match[1]};`)({ baseURI }) as string;
+  assert.equal(evalBase("capacitor://localhost/"), "capacitor://localhost/");
+  assert.equal(evalBase("capacitor://localhost/study?deck=Geography"), "capacitor://localhost/");
+  assert.equal(evalBase("https://etude.study/app/study?deck=Geo"), "https://etude.study/");
+  assert.equal(evalBase("http://127.0.0.1:4610/frame/basic"), "http://127.0.0.1:4610/");
 });
 
 test("card frames: the policy comes first in every frame document, and a type's code can't close its script early", () => {

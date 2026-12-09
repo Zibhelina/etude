@@ -2,6 +2,7 @@
 import { Fragment, createElement, type ReactNode } from "react";
 import type { CardType } from "@/lib/api";
 import { t as defaultT, type TranslateParams } from "@/lib/i18n";
+import { saveBlobFile } from "@/lib/local-url";
 
 export const TYPE_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
 export const FIELD_NAME = /^[A-Za-z_]\w*$/;
@@ -136,16 +137,9 @@ export function fieldDefaults(def: CardType): Record<string, unknown> {
   return Object.fromEntries(def.fields.filter((f) => f.default !== undefined).map((f) => [f.name, f.default]));
 }
 
-export function download(name: string, data: unknown) {
+export async function download(name: string, data: unknown): Promise<void> {
   const blob = new Blob([JSON.stringify(data, null, 2) + "\n"], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  await saveBlobFile(blob, name);
 }
 
 /** A type that hasn't been saved yet travels from the "new" dialog to the editor through sessionStorage, so a reload keeps it. */

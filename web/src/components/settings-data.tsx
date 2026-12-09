@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { api } from "@/lib/api";
-import { etudeDownload } from "@/lib/local-url";
+import { etudeDownload, saveBlobFile } from "@/lib/local-url";
 import { localCore, serverless } from "@/lib/native";
 import { Block, CopyValue, Section, rich } from "@/components/settings-ui";
 import { fmtNumber, useI18n } from "@/lib/i18n";
@@ -146,15 +146,9 @@ function BrowserBackup() {
     setBusy("backup");
     try {
       const zip = await core.call<Uint8Array>("_backup");
-      const url = URL.createObjectURL(new Blob([zip as BlobPart], { type: "application/zip" }));
-      const a = document.createElement("a");
-      a.href = url;
       const d = new Date();
-      a.download = `etude-backup-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}.zip`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      const filename = `etude-backup-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}.zip`;
+      await saveBlobFile(new Blob([zip as BlobPart], { type: "application/zip" }), filename);
     } catch (e) {
       toast.error(t("settings.data.backup.failed", { error: (e as Error).message }));
     } finally {

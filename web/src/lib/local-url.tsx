@@ -6,6 +6,7 @@ import { useEffect, useState, useSyncExternalStore, type ComponentProps } from "
 import { toast } from "sonner";
 import { ArrowDownToLine } from "lucide-react";
 import { etudeFetch, isLocal, withApiToken } from "@/lib/transport";
+import { isNativeApp } from "@/lib/platform";
 import { MEDIA_EVENT, MEDIA_STATE_EVENT, mediaPending } from "@/lib/sync";
 import { cn } from "@/lib/utils";
 import { t, useI18n } from "@/lib/i18n";
@@ -16,8 +17,17 @@ const OWN = /^\/(api|media|type-assets)\//;
 export function ownPath(url: string | null | undefined): string | null {
   if (!url) return null;
   try {
+    if (url.startsWith("/") && !url.startsWith("//")) {
+      const u = new URL(url, "http://etude.local");
+      return OWN.test(u.pathname) ? u.pathname + u.search : null;
+    }
     const u = new URL(url, location.href);
-    return u.origin === location.origin && OWN.test(u.pathname) ? u.pathname + u.search : null;
+    const customScheme = u.protocol === "capacitor:" || u.protocol === "ionic:" || u.origin === "null" || location.origin === "null";
+    const sameOrigin = customScheme
+      ? (location.origin !== "null" && `${u.protocol}//${u.host}` === location.origin) ||
+        (u.protocol === location.protocol && u.host === location.host)
+      : u.origin === location.origin;
+    return sameOrigin && OWN.test(u.pathname) ? u.pathname + u.search : null;
   } catch {
     return null;
   }
@@ -196,6 +206,40 @@ export function loadLocalMedia(root: HTMLElement): () => void {
 }
 
 /**
+ * Saves a Blob to disk, opening the native Share Sheet in iOS/Android apps where WKWebView
+ * ignores `<a download>`. Falls back to `<a download>` when Web Share for files isn't available,
+ * and silently ignores user cancellation (`AbortError`).
+ */
+export async function saveBlobFile(blob: Blob, filename: string): Promise<void> {
+  if (isNativeApp() && typeof navigator !== "undefined" && typeof navigator.share === "function" && typeof File !== "undefined") {
+    const file = new File([blob], filename, { type: blob.type || "application/octet-stream" });
+    let canShare = false;
+    try {
+      canShare = typeof navigator.canShare === "function" && navigator.canShare({ files: [file] });
+    } catch {
+      canShare = false;
+    }
+    if (canShare) {
+      try {
+        await navigator.share({ files: [file], title: filename });
+        return;
+      } catch (err) {
+        if ((err as { name?: string } | null)?.name === "AbortError") return;
+        throw err;
+      }
+    }
+  }
+  const url = URL.createObjectURL(blob);
+  const tmp = document.createElement("a");
+  tmp.href = url;
+  tmp.download = filename;
+  document.body.appendChild(tmp);
+  tmp.click();
+  tmp.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+/**
  * onClick for a download link to one of the app's own URLs (<a href="/api/export" download>).
  * Without a server it fetches the file from the core and saves it; with one the link works as is.
  */
@@ -205,17 +249,13 @@ export function etudeDownload(e: React.MouseEvent<HTMLAnchorElement>) {
   const path = ownPath(a.getAttribute("href"));
   if (!path) return;
   e.preventDefault();
-  void etudeFetch(path).then(async (r) => {
-    if (!r.ok) throw new Error(`${r.status}`);
-    const url = URL.createObjectURL(await r.blob());
-    const tmp = document.createElement("a");
-    tmp.href = url;
-    tmp.download = a.getAttribute("download") || path.split("/").pop() || "download";
-    document.body.appendChild(tmp);
-    tmp.click();
-    tmp.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
-  }).catch((err) => toast.error(t("media.download.saveFailed", { error: err instanceof Error ? err.message : String(err) })));
+  const filename = a.getAttribute("download") || path.split("/").pop() || "download";
+  void etudeFetch(path)
+    .then(async (r) => {
+      if (!r.ok) throw new Error(`${r.status}`);
+      await saveBlobFile(await r.blob(), filename);
+    })
+    .catch((err) => toast.error(t("media.download.saveFailed", { error: err instanceof Error ? err.message : String(err) })));
 }
 
 /** <img> that also loads the app's own URLs when there's no server. */

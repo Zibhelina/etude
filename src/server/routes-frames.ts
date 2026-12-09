@@ -183,7 +183,7 @@ export function frameRoutes(app: Hono, ctx: RouteContext) {
       const rel = normalize(c.req.path).replace(/^[\\/]+/, "");
       const full = resolve(dist, rel);
       if (rel && full.startsWith(resolve(dist) + sep) && existsSync(full) && statSync(full).isFile())
-        return withAppCsp(sendFile(c, full, { cache: rel.startsWith("assets/") ? "public, max-age=31536000, immutable" : "no-cache" }), full, appCsp);
+        return withAppCsp(sendFile(c, full, { cors: /\.(woff2?|ttf|otf)$/i.test(full), cache: rel.startsWith("assets/") ? "public, max-age=31536000, immutable" : "no-cache" }), full, appCsp);
       return withAppCsp(sendFile(c, join(dist, "index.html")), "index.html", appCsp);
     });
   }

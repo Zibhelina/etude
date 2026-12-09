@@ -480,7 +480,9 @@ function Widget({ body, bare = true }: { body: string; bare?: boolean }) {
       const height = typeof j.height === "number" && j.height > 0 ? j.height : undefined;
       const asked = j.frame === "card" || j.seamless === false ? false : j.frame === "none" || j.seamless === true ? true : null;
       const b = asked ?? (typeof j.url === "string" && !j.file && !j.html ? false : bare);
-      if (typeof j.kind === "string" && DECLARATIVE_SPEC_KINDS.has(j.kind)) return <SpecWidget spec={j} height={height} bare={asked ?? true} />;
+      // Declarative specs use `height` for the inner stage/canvas, not the total iframe height;
+      // let HtmlFrame auto-size to the full rendered widget so sliders/captions never clip or scroll.
+      if (typeof j.kind === "string" && DECLARATIVE_SPEC_KINDS.has(j.kind)) return <SpecWidget spec={j} bare={asked ?? true} />;
       if (typeof j.html === "string") return <HtmlWidget html={j.html} height={height} bare={b} />;
       if (typeof j.file === "string" && isLocalPath(j.file)) return <FileWidget src={shownUrl(host, j.file)} height={height} bare={b} />;
       if (typeof j.url === "string") return <UrlWidget url={j.url} height={height} bare={b} />;

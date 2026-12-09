@@ -178,9 +178,9 @@ Widget UI Kit tokens (auto-switching dark / light):
 const COMPONENTS_SECTION = `## Frameless Editorial HTML Classes (\`.ew-*\`)
 
 Default frameless layout (preferred whenever custom HTML/JS is needed):
-- \`.ew-frame\` — frameless \`max-width: 640px\` transparent container with top/bottom \`1px\` hairlines
+- \`.ew-frame\` — seamless full-width (\`width: 100%\`) transparent container
 - \`.ew-frame-head\` — quiet top bar with \`.ew-frame-titles\` (\`.ew-frame-title\` + optional \`.ew-frame-sub\`) on the left and \`.ew-frame-meta\` or \`.ew-tabs\` on the right
-- \`.ew-tabs\` / \`.ew-tab\` — Notion straight-underline tabs (\`aria-selected="true"\` or \`.is-active\`)
+- \`.ew-tabs\` / \`.ew-tab\` — Etude pill segmented tabs (\`aria-selected="true"\` or \`.is-active\`)
 - \`.ew-frame-stage\` — transparent stage container for \`<svg>\` or \`<canvas>\`
 - \`.ew-frame-split\` / \`.ew-frame-side\` — responsive main stage + right side panel (\`>= 520px\`)
 - \`.ew-props\` / \`.ew-prop-row\` / \`.ew-prop-key\` / \`.ew-prop-val\` — Notion property list with tabular Computer Modern values (\`.is-inline\` for horizontal strip)

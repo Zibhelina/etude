@@ -108,8 +108,8 @@ test("widgetLookCss defines Computer Modern @font-face, flat :where(button), tok
   // Also load the real web/src/components/widget-ui-kit.ts by stubbing Vite `?url` font imports.
   const hooks = registerHooks({
     resolve(specifier, context, nextResolve) {
-      if (specifier.endsWith(".woff2?url")) {
-        return { url: `data:text/javascript,export default ${JSON.stringify("/assets/" + specifier.split("/").pop()!.replace(/\?url$/, ""))};`, shortCircuit: true };
+      if (specifier.endsWith(".woff2?url") || specifier.endsWith(".woff2?inline")) {
+        return { url: `data:text/javascript,export default ${JSON.stringify("/assets/" + specifier.split("/").pop()!.replace(/\?(url|inline)$/, ""))};`, shortCircuit: true };
       }
       return nextResolve(specifier, context);
     },

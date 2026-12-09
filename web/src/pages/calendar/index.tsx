@@ -23,6 +23,7 @@ import {
   type CalendarOccurrence,
 } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
+import { EXIT_MS, usePresence, useRetainedValue } from "@/lib/motion-presence";
 import { usePhone } from "@/lib/phone";
 import { navigate } from "@/lib/router";
 import { etudeFetch } from "@/lib/transport";
@@ -188,6 +189,12 @@ export function CalendarPage() {
   const [searchHits, setSearchHits] = useState<SearchHit[]>([]);
   const [searchBusy, setSearchBusy] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
+  const searchDropdownOpen = searchOpen && searchQuery.trim().length > 0;
+  const searchPresence = usePresence(searchDropdownOpen, EXIT_MS.pop);
+  const shownSearch = useRetainedValue(
+    searchDropdownOpen ? { hits: searchHits, query: searchQuery.trim(), busy: searchBusy } : null,
+    searchPresence.mounted,
+  );
 
   // Live container width tracking so split-pane / narrow-window layouts adapt to the
   // calendar's own pane width (not window.innerWidth).
@@ -842,18 +849,24 @@ export function CalendarPage() {
               </button>
             )}
 
-            {searchOpen && searchQuery.trim().length > 0 && (
+            {searchPresence.mounted && shownSearch && (
               <>
-                <div className="fixed inset-0 z-50" onClick={() => setSearchOpen(false)} />
-                <div className="cal-search-results" role="listbox" aria-label="Search results">
-                  {searchBusy && searchHits.length === 0 ? (
+                <div
+                  className="et-modal-scrim fixed inset-0 z-50"
+                  data-state={searchPresence.state}
+                  data-closing={searchPresence.closing ? "" : undefined}
+                  onClick={() => setSearchOpen(false)}
+                  aria-hidden="true"
+                />
+                <div className="cal-search-results" role="listbox" aria-label="Search results" {...searchPresence.props}>
+                  {shownSearch.busy && shownSearch.hits.length === 0 ? (
                     <div className="px-3 py-4 text-center text-xs text-muted-foreground">Searching…</div>
-                  ) : searchHits.length === 0 ? (
+                  ) : shownSearch.hits.length === 0 ? (
                     <div className="px-3 py-4 text-center text-xs text-muted-foreground">
-                      No matches for “{searchQuery.trim()}”
+                      No matches for “{shownSearch.query}”
                     </div>
                   ) : (
-                    searchHits.map((hit) => (
+                    shownSearch.hits.map((hit) => (
                       <button
                         key={hit.key}
                         type="button"
@@ -1062,31 +1075,29 @@ export function CalendarPage() {
       </div>
 
       {/* Anchored inline Event Detail Popover */}
-      {popover && (
-        <EventPopover
-          event={popover.event}
-          anchorRect={popover.rect}
-          locale={tag}
-          calMap={calMap}
-          noteTitle={popover.event.linkedNoteId ? noteTitleMap.get(popover.event.linkedNoteId) : null}
-          onClose={() => setPopover(null)}
-          onEdit={(ev) => {
-            setPopover(null);
-            setEditorSeed({ mode: "edit", event: ev });
-          }}
-          onDuplicate={(ev) => void handleDuplicateEvent(ev)}
-          onDelete={(ev, scope) => void handleDeleteEvent(ev, scope)}
-          onOpenNote={(id) => {
-            setPopover(null);
-            navigate(`/notes?id=${encodeURIComponent(id)}`);
-          }}
-          onOpenDeck={(deck) => {
-            setPopover(null);
-            navigate(`/deck?name=${encodeURIComponent(deck)}`);
-          }}
-          isPhone={isPhone}
-        />
-      )}
+      <EventPopover
+        event={popover?.event ?? null}
+        anchorRect={popover?.rect ?? null}
+        locale={tag}
+        calMap={calMap}
+        noteTitle={popover?.event.linkedNoteId ? noteTitleMap.get(popover.event.linkedNoteId) : null}
+        onClose={() => setPopover(null)}
+        onEdit={(ev) => {
+          setPopover(null);
+          setEditorSeed({ mode: "edit", event: ev });
+        }}
+        onDuplicate={(ev) => void handleDuplicateEvent(ev)}
+        onDelete={(ev, scope) => void handleDeleteEvent(ev, scope)}
+        onOpenNote={(id) => {
+          setPopover(null);
+          navigate(`/notes?id=${encodeURIComponent(id)}`);
+        }}
+        onOpenDeck={(deck) => {
+          setPopover(null);
+          navigate(`/deck?name=${encodeURIComponent(deck)}`);
+        }}
+        isPhone={isPhone}
+      />
 
       {/* Full Event Editor Dialog */}
       <EventDialog

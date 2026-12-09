@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, ChevronRight, EyeOff, Plus, Trash2 } from "lucide-r
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { SmoothFold } from "@/components/ui/smooth-fold";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { FieldSpec } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
@@ -118,7 +119,9 @@ export function FieldsSchema({
               {(badName || dup) && (
                 <p className="px-3 pb-2 text-xs text-destructive">{dup ? t("editor.schema.duplicateName", { name: f.name }) : t("editor.schema.invalidName")}</p>
               )}
-              {expanded && <FieldDetails field={f} onChange={(nf) => set(i, nf)} />}
+              <SmoothFold open={expanded} unmountWhenClosed>
+                <FieldDetails field={f} onChange={(nf) => set(i, nf)} />
+              </SmoothFold>
             </div>
           );
         })}

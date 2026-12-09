@@ -20,6 +20,7 @@ import { AutoTextarea, FieldEditor } from "@/components/field-editor";
 import { api, ApiError, type CardType, type FieldSpec, type LeftoverReport, type SchedulerSummary, type TypeSummary } from "@/lib/api";
 import { navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
+import { useRetainedValue } from "@/lib/motion-presence";
 import { FieldsSchema } from "./fields-schema";
 import { TemplateReference } from "./reference";
 import { NewTypeDialog } from "./dialogs";
@@ -42,6 +43,7 @@ export function TypeEditor({ id }: { id: string }) {
   // Cards on faces this type no longer makes; checked in the background (it runs facesWhen per item).
   const [leftover, setLeftover] = useState<LeftoverReport | null>(null);
   const [askPrune, setAskPrune] = useState<{ cards: number; reviews: number } | null>(null);
+  const shownPrune = useRetainedValue(askPrune);
   const [schedulers, setSchedulers] = useState<SchedulerSummary[]>([]);
   useEffect(() => {
     api.schedulers().then(setSchedulers).catch(() => {});
@@ -725,22 +727,22 @@ export function TypeEditor({ id }: { id: string }) {
         </AlertDialogContent>
       </AlertDialog>
 
-      <AlertDialog open={!!askPrune} onOpenChange={(open) => !open && setAskPrune(null)}>
+      <AlertDialog open={Boolean(askPrune)} onOpenChange={(open) => !open && setAskPrune(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("editor.typeEditor.pruneTitle", { count: askPrune?.cards ?? 0, n: fmtNumber(askPrune?.cards ?? 0) })}</AlertDialogTitle>
+            <AlertDialogTitle>{t("editor.typeEditor.pruneTitle", { count: shownPrune?.cards ?? 0, n: fmtNumber(shownPrune?.cards ?? 0) })}</AlertDialogTitle>
             <AlertDialogDescription>
-              {askPrune?.reviews
+              {shownPrune?.reviews
                 ? t("editor.typeEditor.pruneDescReviews", {
-                    count: askPrune.cards,
-                    reviews: t("editor.common.reviewCount", { count: askPrune.reviews, n: fmtNumber(askPrune.reviews) }),
+                    count: shownPrune.cards,
+                    reviews: t("editor.common.reviewCount", { count: shownPrune.reviews, n: fmtNumber(shownPrune.reviews) }),
                   })
-                : t("editor.typeEditor.pruneDescNoReviews", { count: askPrune?.cards ?? 0 })}
+                : t("editor.typeEditor.pruneDescNoReviews", { count: shownPrune?.cards ?? 0 })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{t("editor.typeEditor.keepCards", { count: askPrune?.cards ?? 0 })}</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={prune}>{t("editor.typeEditor.deleteCardsAction", { count: askPrune?.cards ?? 0, n: fmtNumber(askPrune?.cards ?? 0) })}</AlertDialogAction>
+            <AlertDialogCancel>{t("editor.typeEditor.keepCards", { count: shownPrune?.cards ?? 0 })}</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={prune}>{t("editor.typeEditor.deleteCardsAction", { count: shownPrune?.cards ?? 0, n: fmtNumber(shownPrune?.cards ?? 0) })}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

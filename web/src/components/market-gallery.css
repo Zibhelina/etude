@@ -1981,6 +1981,11 @@
   animation: mk-lightbox-in 180ms ease-out;
   pointer-events: auto;
 }
+.market-lightbox[data-closing],
+.market-lightbox[data-state="closed"] {
+  animation: et-scrim-out var(--et-dur-scrim-out) var(--et-exit-fade) forwards;
+  pointer-events: none;
+}
 .market-lightbox > img {
   max-width: min(92vw, 1140px);
   max-height: 86dvh;
@@ -1988,6 +1993,19 @@
   cursor: default;
   box-shadow: 0 0 0 1px rgb(255 255 255 / 0.14), 0 4px 10px -2px rgb(0 0 0 / 0.42), 0 14px 28px -10px rgb(0 0 0 / 0.40);
   animation: mk-lightbox-img 240ms var(--et-spring) backwards;
+}
+.market-lightbox[data-closing] > img,
+.market-lightbox[data-state="closed"] > img {
+  animation: et-lightbox-img-out var(--et-dur-dialog-out) var(--et-liquid-exit) forwards;
+}
+.market-lightbox[data-closing] .market-lightbox-close,
+.market-lightbox[data-closing] .market-lightbox-arrow,
+.market-lightbox[data-closing] .market-lightbox-count,
+.market-lightbox[data-state="closed"] .market-lightbox-close,
+.market-lightbox[data-state="closed"] .market-lightbox-arrow,
+.market-lightbox[data-state="closed"] .market-lightbox-count {
+  animation: et-scrim-out 130ms var(--et-exit-fade) forwards;
+  pointer-events: none;
 }
 .market-lightbox-arrow,
 .market-lightbox-close {
@@ -2252,7 +2270,10 @@
   .mk-detail,
   .mk-trybar,
   .market-lightbox,
-  .market-lightbox > img { animation: none; }
+  .market-lightbox > img,
+  .market-lightbox-close,
+  .market-lightbox-arrow,
+  .market-lightbox-count { animation: none; }
   .mk-tabs-lens,
   .mk-tabs button,
   .mk-chips button,

@@ -6,7 +6,7 @@ import { Node, mergeAttributes, type Editor, type Range } from "@tiptap/core";
 import { ReactNodeViewRenderer, NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
 import Suggestion, { type SuggestionProps } from "@tiptap/suggestion";
 import { PluginKey } from "@tiptap/pm/state";
-import { createRoot, type Root } from "react-dom/client";
+import { createSuggestionPortal } from "@/editor/suggestion-portal";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -205,47 +205,46 @@ export const NoteLink = Node.create<NoteLinkOptions>({
           }
         },
         render: () => {
-          let host: HTMLDivElement | null = null;
-          let root: Root | null = null;
+          const portal = createSuggestionPortal("note-slash-host");
           const handle: { current: PickerHandle | null } = { current: null };
           let props: SuggestionProps<Row, Row> | null = null;
-          const place = () => {
+          const place = (host: HTMLDivElement) => {
             const r = props?.clientRect?.();
-            if (!host || !r) return;
+            if (!r) return;
             const h = host.offsetHeight || 300;
             const below = r.bottom + 6 + h < window.innerHeight;
             host.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - host.offsetWidth - 8))}px`;
             host.style.top = `${below ? r.bottom + 6 : Math.max(8, r.top - h - 6)}px`;
           };
-          const draw = () => props && root?.render(<Picker rows={props.items} query={props.query} onPick={(r) => props!.command(r)} handle={handle as any} />);
+          const schedulePlace = (host: HTMLDivElement) => {
+            requestAnimationFrame(() => {
+              if (portal.host === host) place(host);
+            });
+          };
+          const renderPicker = (p: SuggestionProps<Row, Row>) => (
+            <Picker rows={p.items} query={p.query} onPick={(r) => p.command(r)} handle={handle as any} />
+          );
           return {
             onStart(p: SuggestionProps<Row, Row>) {
               props = p;
-              host = document.createElement("div");
-              host.className = "note-slash-host";
-              document.body.appendChild(host);
-              root = createRoot(host);
-              draw();
-              requestAnimationFrame(place);
+              portal.mount(renderPicker(p), schedulePlace);
             },
             onUpdate(p: SuggestionProps<Row, Row>) {
               props = p;
-              draw();
-              requestAnimationFrame(place);
+              portal.update(renderPicker(p), schedulePlace);
             },
             onKeyDown({ event }: { event: KeyboardEvent }) {
+              if (!portal.host) return false;
               if (event.key === "Escape") {
-                host?.remove();
+                portal.close();
                 return true;
               }
               return handle.current?.key(event) ?? false;
             },
             onExit() {
-              const r = root;
-              root = null;
-              setTimeout(() => r?.unmount());
-              host?.remove();
-              host = null;
+              props = null;
+              handle.current = null;
+              portal.close();
             },
           };
         },

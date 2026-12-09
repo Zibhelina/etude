@@ -1,6 +1,7 @@
 // Minimal vertical dot rail beside the Ask chat to jump quickly across older user queries.
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "@/lib/i18n";
+import { EXIT_MS, usePresence, useRetainedValue } from "@/lib/motion-presence";
 import { pickActiveQueryIndex, type QueryRailEntry } from "./query-rail-model";
 import "./query-rail.css";
 
@@ -205,12 +206,17 @@ export const QueryRail = memo(function QueryRail({ items, scrollerRef, onBeforeJ
     [count, showTipFor],
   );
 
+  const preview = !hidden && hovered !== null ? items[hovered.index] : null;
+  const tipOpen = Boolean(preview && hovered);
+  const tipPresence = usePresence(tipOpen, EXIT_MS.tip);
+  const shownPreview = useRetainedValue(preview, tipPresence.mounted);
+  const shownHovered = useRetainedValue(preview ? hovered : null, tipPresence.mounted);
+
   if (hidden) return null;
 
-  const preview = hovered !== null ? items[hovered.index] : null;
-  const previewTime = preview?.created
+  const previewTime = shownPreview?.created
     ? (() => {
-        const ms = Date.parse(preview.created);
+        const ms = Date.parse(shownPreview.created);
         return Number.isFinite(ms) ? fmtTime(ms, { hour: "numeric", minute: "2-digit" }) : null;
       })()
     : null;
@@ -262,31 +268,32 @@ export const QueryRail = memo(function QueryRail({ items, scrollerRef, onBeforeJ
         })}
       </div>
 
-      {preview && hovered && (
+      {tipPresence.mounted && shownPreview && shownHovered && (
         <div
           role="tooltip"
           data-query-rail-tip
           className="agent-qrail-tip"
-          style={{ top: hovered.top }}
+          style={{ top: shownHovered.top }}
+          {...tipPresence.props}
         >
           <div className="agent-qrail-tip-meta">
             <span
               className="agent-qrail-tip-dot"
-              data-active={hovered.index === active ? "true" : undefined}
+              data-active={shownHovered.index === active ? "true" : undefined}
               aria-hidden="true"
             />
-            <span>{hovered.index + 1} / {count}</span>
+            <span>{shownHovered.index + 1} / {count}</span>
             {previewTime && (
               <>
                 <span aria-hidden="true">·</span>
                 <span>{previewTime}</span>
               </>
             )}
-            {hovered.index === active && (
+            {shownHovered.index === active && (
               <span className="agent-qrail-tip-now">In view</span>
             )}
           </div>
-          <div className="agent-qrail-tip-text">{preview.label}</div>
+          <div className="agent-qrail-tip-text">{shownPreview.label}</div>
         </div>
       )}
     </nav>

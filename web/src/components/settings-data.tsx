@@ -9,6 +9,7 @@ import { etudeDownload } from "@/lib/local-url";
 import { localCore, serverless } from "@/lib/native";
 import { Block, CopyValue, Section, rich } from "@/components/settings-ui";
 import { fmtNumber, useI18n } from "@/lib/i18n";
+import { useRetainedValue } from "@/lib/motion-presence";
 
 type Counts = { created: number; updated: number; unchanged: number };
 interface ImportReport {
@@ -162,6 +163,7 @@ function BrowserBackup() {
   };
 
   const [pending, setPending] = useState<File | null>(null);
+  const shownPending = useRetainedValue(pending);
   const pickBackup = () => {
     const input = document.createElement("input");
     input.type = "file";
@@ -197,10 +199,10 @@ function BrowserBackup() {
         </div>
       }
     >
-      <AlertDialog open={!!pending} onOpenChange={(open) => !open && setPending(null)}>
+      <AlertDialog open={Boolean(pending)} onOpenChange={(open) => !open && setPending(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("settings.data.backup.restoreTitle", { name: pending?.name ?? "" })}</AlertDialogTitle>
+            <AlertDialogTitle>{t("settings.data.backup.restoreTitle", { name: shownPending?.name ?? "" })}</AlertDialogTitle>
             <AlertDialogDescription>
               {t("settings.data.backup.restoreDescription")}
             </AlertDialogDescription>

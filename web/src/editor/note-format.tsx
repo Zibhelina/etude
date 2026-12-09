@@ -16,6 +16,7 @@ import { COLORS, FONTS, SIZES } from "./note-style";
 import { BLOCK_MENU_EVENT, type BlockMenuDetail } from "./note-handle";
 import { cn } from "@/lib/utils";
 import { intlLocale, useI18n } from "@/lib/i18n";
+import { EXIT_MS, usePresence, useRetainedValue, type PresenceProps } from "@/lib/motion-presence";
 
 const stop = (e: React.MouseEvent) => e.preventDefault();
 
@@ -31,7 +32,7 @@ function current(editor: Editor) {
   };
 }
 
-function Swatches({ editor, onDone }: { editor: Editor; onDone?(): void }) {
+function Swatches({ editor, onDone, presenceProps }: { editor: Editor; onDone?(): void; presenceProps?: PresenceProps }) {
   const { t } = useI18n();
   const cur = current(editor);
   const chip = (key: string, on: boolean, label: string, run: () => void, child: React.ReactNode) => (
@@ -40,7 +41,7 @@ function Swatches({ editor, onDone }: { editor: Editor; onDone?(): void }) {
     </button>
   );
   return (
-    <div className="note-fmt-pop" onMouseDown={stop}>
+    <div className="note-fmt-pop" onMouseDown={stop} {...presenceProps}>
       <div className="note-fmt-head">{t("notes.editor.format.textColour")}</div>
       <div className="note-swatches">
         {chip("color-default", !cur.color, t("notes.editor.format.defaultColour"), () => editor.chain().focus().setTextColor(null).run(), <span className="note-swatch-a">A</span>)}
@@ -87,6 +88,7 @@ export function StyleButton({ editor }: { editor: Editor }) {
   const [open, setOpen] = useState(false);
   const [up, setUp] = useState(true);
   const btn = useRef<HTMLButtonElement>(null);
+  const presence = usePresence(open, EXIT_MS.pop);
   useTick(editor);
   useEffect(() => {
     if (!open) return;
@@ -114,7 +116,8 @@ export function StyleButton({ editor }: { editor: Editor }) {
         onMouseDown={stop}
         onClick={() => {
           // Above the bar when there's room, so the picker doesn't sit on the words being styled.
-          setUp((btn.current?.getBoundingClientRect().top ?? 0) > 400);
+          // Preserve orientation during close so the exit animation stays anchored.
+          if (!open) setUp((btn.current?.getBoundingClientRect().top ?? 0) > 400);
           setOpen((o) => !o);
         }}
         className={cn("flex h-8 items-center gap-0.5 rounded-[7px] px-1.5 text-muted-foreground hover:bg-accent hover:text-foreground", open && "bg-accent text-foreground")}
@@ -122,9 +125,9 @@ export function StyleButton({ editor }: { editor: Editor }) {
         <span className="text-[14px] font-[650] leading-none" style={{ color: cur.color ? `var(--nc-${cur.color})` : undefined, background: cur.bg ? `var(--nc-${cur.bg}-bg)` : undefined, padding: "1px 2px", borderRadius: 3 }}>Aa</span>
         <ChevronDown className="size-3" />
       </button>
-      {open && (
+      {presence.mounted && (
         <div className={cn("note-fmt-wrap", up ? "is-up" : "is-down")}>
-          <Swatches editor={editor} />
+          <Swatches editor={editor} presenceProps={presence.props} />
         </div>
       )}
     </span>
@@ -210,6 +213,19 @@ function selectInside(editor: Editor, pos: number) {
   }
 }
 
+type BlockMenuSnapshot = {
+  pos: number;
+  x: number;
+  y: number;
+  node: PMNode;
+  kindOf: PMNode;
+  isItem: boolean;
+  isToggle: boolean;
+  textish: boolean;
+  turns: typeof TURN_INTO;
+  inColumns: boolean;
+};
+
 export function BlockMenu({ editor }: { editor: Editor }) {
   const { t } = useI18n();
   const [at, setAt] = useState<{ pos: number; x: number; y: number } | null>(null);
@@ -223,8 +239,30 @@ export function BlockMenu({ editor }: { editor: Editor }) {
     window.addEventListener(BLOCK_MENU_EVENT, h);
     return () => window.removeEventListener(BLOCK_MENU_EVENT, h);
   }, [editor]);
+  let liveSnap: BlockMenuSnapshot | null = null;
+  if (at && at.pos >= 0 && at.pos <= editor.state.doc.content.size) {
+    const liveNode = editor.state.doc.nodeAt(at.pos);
+    if (liveNode) {
+      const parent = editor.state.doc.resolve(at.pos).parent;
+      // A list item's grip: "Turn into" changes that item alone, and shows the kind of list it's in.
+      const isItem = liveNode.type.name === "listItem" || liveNode.type.name === "taskItem";
+      const kindOf = isItem ? parent : liveNode;
+      const isToggle = liveNode.type.name === "details";
+      const textish = isItem || isToggle || (liveNode.isTextblock && liveNode.type.name !== "codeBlock") || ["bulletList", "orderedList", "taskList", "blockquote"].includes(liveNode.type.name);
+      // Toggles turn from and into lines of text (and each other), not lists or quotes.
+      const turns = TURN_INTO.filter((turn) => turn.toggle === undefined || isToggle || (liveNode.isTextblock && !isItem));
+      const inColumns = parent.type.name === "column";
+      liveSnap = { pos: at.pos, x: at.x, y: at.y, node: liveNode, kindOf, isItem, isToggle, textish, turns, inColumns };
+    }
+  }
+  const hasLive = Boolean(liveSnap);
+
   useEffect(() => {
-    if (!at) return;
+    if (at && !hasLive) setAt(null);
+  }, [at, hasLive]);
+
+  useEffect(() => {
+    if (!hasLive) return;
     const close = (e: MouseEvent) => !box.current?.contains(e.target as globalThis.Node) && setAt(null);
     const esc = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
@@ -237,27 +275,23 @@ export function BlockMenu({ editor }: { editor: Editor }) {
       window.removeEventListener("mousedown", close);
       window.removeEventListener("keydown", esc);
     };
-  }, [at, editor]);
+  }, [hasLive, editor]);
   // Keep it on screen.
   useEffect(() => {
     const el = box.current;
-    if (!el || !at) return;
+    if (!el || !at || !hasLive) return;
     const r = el.getBoundingClientRect();
     if (r.bottom > innerHeight - 8) el.style.top = `${Math.max(8, innerHeight - 8 - r.height)}px`;
-  }, [at]);
-  if (!at) return null;
-  const node = editor.state.doc.nodeAt(at.pos);
-  if (!node) return null;
-  // A list item's grip: "Turn into" changes that item alone, and shows the kind of list it's in.
-  const isItem = node.type.name === "listItem" || node.type.name === "taskItem";
-  const kindOf = isItem ? editor.state.doc.resolve(at.pos).parent : node;
-  const isToggle = node.type.name === "details";
-  const textish = isItem || isToggle || (node.isTextblock && node.type.name !== "codeBlock") || ["bulletList", "orderedList", "taskList", "blockquote"].includes(node.type.name);
-  // Toggles turn from and into lines of text (and each other), not lists or quotes.
-  const turns = TURN_INTO.filter((t) => t.toggle === undefined || isToggle || (node.isTextblock && !isItem));
-  const inColumns = editor.state.doc.resolve(at.pos).parent.type.name === "column";
+  }, [at, hasLive]);
+
+  const bmPresence = usePresence(hasLive, EXIT_MS.pop);
+  const snap = useRetainedValue(liveSnap, bmPresence.mounted);
+
+  if (!bmPresence.mounted || !snap) return null;
+  const { pos, x, y, node, kindOf, isItem, isToggle, textish, turns, inColumns } = snap;
   const done = () => setAt(null);
   const run = (f: () => void) => () => {
+    if (!at) return;
     f();
     done();
   };
@@ -267,7 +301,7 @@ export function BlockMenu({ editor }: { editor: Editor }) {
     </button>
   );
   return createPortal(
-    <div ref={box} className="note-bm" style={{ left: at.x, top: at.y }} role="menu" aria-label={t("notes.editor.blockMenu.aria")}>
+    <div ref={box} className="note-bm" style={{ left: x, top: y }} role="menu" aria-label={t("notes.editor.blockMenu.aria")} {...bmPresence.props}>
       {textish && (
         <>
           <div className="note-fmt-head">{t("notes.editor.blockMenu.turnInto")}</div>
@@ -276,7 +310,7 @@ export function BlockMenu({ editor }: { editor: Editor }) {
               const on = turn.on(kindOf);
               const label = turn.level !== undefined ? t(turn.labelKey, { level: turn.level }) : t(turn.labelKey);
               return (
-                <button key={turn.id} type="button" title={label} aria-pressed={on} onMouseDown={stop} onClick={run(() => (selectInside(editor, at.pos), on ? undefined : isToggle || turn.toggle !== undefined ? turnToggle(editor, at.pos, node, turn) : node.isTextblock || isItem ? turnBlock(editor, turn.kind, turn.cmd, undefined, turn.then) : turn.cmd(editor.chain().focus()).run()))} className={cn("note-bm-turn", on && "is-on")}>
+                <button key={turn.id} type="button" title={label} aria-pressed={on} onMouseDown={stop} onClick={run(() => (selectInside(editor, pos), on ? undefined : isToggle || turn.toggle !== undefined ? turnToggle(editor, pos, node, turn) : node.isTextblock || isItem ? turnBlock(editor, turn.kind, turn.cmd, undefined, turn.then) : turn.cmd(editor.chain().focus()).run()))} className={cn("note-bm-turn", on && "is-on")}>
                   <span className="note-bm-glyph">{turn.glyph}</span>
                   <span className="truncate">{label}</span>
                 </button>
@@ -285,13 +319,13 @@ export function BlockMenu({ editor }: { editor: Editor }) {
           </div>
           <div className="note-fmt-head">{t("notes.editor.blockMenu.colour")}</div>
           <div className="note-swatches">
-            <button type="button" title={t("notes.editor.blockMenu.defaultColourShort")} aria-label={t("notes.editor.format.defaultColour")} onMouseDown={stop} onClick={run(() => (selectInside(editor, at.pos), editor.chain().focus().setTextColor(null).setHighlightColor(null).run()))} className="note-swatch">
+            <button type="button" title={t("notes.editor.blockMenu.defaultColourShort")} aria-label={t("notes.editor.format.defaultColour")} onMouseDown={stop} onClick={run(() => (selectInside(editor, pos), editor.chain().focus().setTextColor(null).setHighlightColor(null).run()))} className="note-swatch">
               <span className="note-swatch-a">A</span>
             </button>
             {COLORS.map((c) => {
               const colorLabel = t(`notes.editor.format.color.${c.id}`);
               return (
-                <button key={c.id} type="button" title={colorLabel} aria-label={t("notes.editor.format.colorText", { color: colorLabel })} onMouseDown={stop} onClick={run(() => (selectInside(editor, at.pos), editor.chain().focus().setTextColor(c.id).run()))} className="note-swatch">
+                <button key={c.id} type="button" title={colorLabel} aria-label={t("notes.editor.format.colorText", { color: colorLabel })} onMouseDown={stop} onClick={run(() => (selectInside(editor, pos), editor.chain().focus().setTextColor(c.id).run()))} className="note-swatch">
                   <span className="note-swatch-a" style={{ color: `var(--nc-${c.id})` }}>A</span>
                 </button>
               );
@@ -299,13 +333,13 @@ export function BlockMenu({ editor }: { editor: Editor }) {
           </div>
           <div className="note-fmt-head">{t("notes.editor.format.highlight")}</div>
           <div className="note-swatches">
-            <button type="button" title={t("notes.editor.format.noHighlight")} aria-label={t("notes.editor.format.noHighlight")} onMouseDown={stop} onClick={run(() => (selectInside(editor, at.pos), editor.chain().focus().setHighlightColor(null).run()))} className="note-swatch">
+            <button type="button" title={t("notes.editor.format.noHighlight")} aria-label={t("notes.editor.format.noHighlight")} onMouseDown={stop} onClick={run(() => (selectInside(editor, pos), editor.chain().focus().setHighlightColor(null).run()))} className="note-swatch">
               <span className="note-swatch-bg is-none" />
             </button>
             {COLORS.map((c) => {
               const hlLabel = t("notes.editor.format.colorHighlight", { color: t(`notes.editor.format.color.${c.id}`) });
               return (
-                <button key={c.id} type="button" title={hlLabel} aria-label={hlLabel} onMouseDown={stop} onClick={run(() => (selectInside(editor, at.pos), editor.chain().focus().setHighlightColor(c.id).run()))} className="note-swatch">
+                <button key={c.id} type="button" title={hlLabel} aria-label={hlLabel} onMouseDown={stop} onClick={run(() => (selectInside(editor, pos), editor.chain().focus().setHighlightColor(c.id).run()))} className="note-swatch">
                   <span className="note-swatch-bg" style={{ background: `var(--nc-${c.id}-bg)` }} />
                 </button>
               );
@@ -318,7 +352,7 @@ export function BlockMenu({ editor }: { editor: Editor }) {
               {ALIGNS.map((a) => {
                 const aLabel = t(`notes.editor.format.align.${a.id}`);
                 return (
-                  <button key={a.id} type="button" title={aLabel} aria-label={aLabel} aria-pressed={(node.attrs.textAlign ?? "left") === a.id} onMouseDown={stop} onClick={run(() => (selectInside(editor, at.pos), editor.chain().focus().setTextAlign(a.id).run()))} className={cn("note-bm-align", (node.attrs.textAlign ?? "left") === a.id && "is-on")}>
+                  <button key={a.id} type="button" title={aLabel} aria-label={aLabel} aria-pressed={(node.attrs.textAlign ?? "left") === a.id} onMouseDown={stop} onClick={run(() => (selectInside(editor, pos), editor.chain().focus().setTextAlign(a.id).run()))} className={cn("note-bm-align", (node.attrs.textAlign ?? "left") === a.id && "is-on")}>
                     <a.Icon className="size-4" />
                   </button>
                 );
@@ -334,13 +368,13 @@ export function BlockMenu({ editor }: { editor: Editor }) {
           const tr = editor.state.tr;
           const s = editor.state.schema;
           const empty = s.nodes.column.create(null, s.nodes.paragraph.create());
-          tr.replaceWith(at.pos, at.pos + node.nodeSize, s.nodes.columns.create(null, [s.nodes.column.create(null, node), empty]));
+          tr.replaceWith(pos, pos + node.nodeSize, s.nodes.columns.create(null, [s.nodes.column.create(null, node), empty]));
           editor.view.dispatch(tr);
           editor.commands.focus();
         })}
       {item(t("notes.editor.blockMenu.duplicate"), Copy, () => {
-        const tr = editor.state.tr.insert(at.pos + node.nodeSize, node.copy(node.content));
-        tr.setSelection(NodeSelection.create(tr.doc, at.pos + node.nodeSize));
+        const tr = editor.state.tr.insert(pos + node.nodeSize, node.copy(node.content));
+        tr.setSelection(NodeSelection.create(tr.doc, pos + node.nodeSize));
         editor.view.dispatch(tr);
         editor.commands.focus();
       })}
@@ -348,8 +382,8 @@ export function BlockMenu({ editor }: { editor: Editor }) {
         t("notes.editor.blockMenu.delete"),
         Trash2,
         () => {
-          const tr = editor.state.tr.delete(at.pos, at.pos + node.nodeSize);
-          const p = Math.min(at.pos, tr.doc.content.size);
+          const tr = editor.state.tr.delete(pos, pos + node.nodeSize);
+          const p = Math.min(pos, tr.doc.content.size);
           try {
             tr.setSelection(TextSelection.near(tr.doc.resolve(p)));
           } catch {}

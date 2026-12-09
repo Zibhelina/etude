@@ -8,6 +8,7 @@ import { api, isFsId, type Note, type NoteSummary, type SyncedFolder } from "@/l
 import { useEtudeSrc } from "@/lib/local-url";
 import { fmtNumber, t, useI18n } from "@/lib/i18n";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { useRetainedValue } from "@/lib/motion-presence";
 
 type Desktop = { pickFolder?: () => Promise<string | null> };
 const desktop = (): Desktop | undefined => (globalThis as { etudeDesktop?: Desktop }).etudeDesktop;
@@ -176,13 +177,15 @@ export function OpenFolderDialog({ open, onClose, onOpened }: { open: boolean; o
 /** Starting or stopping Sync for a folder on this computer: what will travel, and what stays. */
 export function FolderSyncDialog({ ask, onClose, onDone }: { ask: { kind: "on" | "off"; id: string; name: string } | null; onClose(): void; onDone(what: "on" | "off" | "ended"): void }) {
   const { t, fmtNumber } = useI18n();
+  const shownAsk = useRetainedValue(ask);
   const [est, setEst] = useState<{ files: number; bytes: number; tooBig: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
+    if (!ask) return;
     setEst(null);
     setError(null);
-    if (ask?.kind !== "on") return;
+    if (ask.kind !== "on") return;
     let live = true;
     void api.folderSyncEstimate(ask.id).then((e) => live && setEst(e), (e) => live && setError((e as Error).message));
     return () => {
@@ -205,11 +208,11 @@ export function FolderSyncDialog({ ask, onClose, onDone }: { ask: { kind: "on" |
   };
   const btn = "inline-flex h-9 items-center rounded-[10px] px-4 text-[14px] font-[600] disabled:opacity-50";
   return (
-    <Dialog open={!!ask} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="note-newfile sm:max-w-[30rem]" data-folder-sync={ask?.kind}>
-        {ask?.kind === "on" ? (
+    <Dialog open={Boolean(ask)} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="note-newfile sm:max-w-[30rem]" data-folder-sync={shownAsk?.kind}>
+        {shownAsk?.kind === "on" ? (
           <>
-            <DialogTitle className="text-[17px]">{t("notes.local.syncOnTitle", { name: ask.name })}</DialogTitle>
+            <DialogTitle className="text-[17px]">{t("notes.local.syncOnTitle", { name: shownAsk.name })}</DialogTitle>
             <DialogDescription className="text-[13px]">
               {t("notes.local.syncOnDesc")}
             </DialogDescription>
@@ -229,9 +232,9 @@ export function FolderSyncDialog({ ask, onClose, onDone }: { ask: { kind: "on" |
               <button type="button" disabled={!est || busy} onClick={() => void run("on")} className={`lib-primary ${btn}`}>{t("notes.local.syncThisFolder")}</button>
             </div>
           </>
-        ) : ask ? (
+        ) : shownAsk ? (
           <>
-            <DialogTitle className="text-[17px]">{t("notes.local.syncOffTitle", { name: ask.name })}</DialogTitle>
+            <DialogTitle className="text-[17px]">{t("notes.local.syncOffTitle", { name: shownAsk.name })}</DialogTitle>
             <DialogDescription className="text-[13px]">
               {t("notes.local.syncOffDesc")}
             </DialogDescription>

@@ -204,6 +204,5 @@ export function AppContextMenu({ path, sidebar, onSidebar, extra }: { path: stri
     window.addEventListener("contextmenu", h);
     return () => window.removeEventListener("contextmenu", h);
   }, [ref]);
-  if (!menu) return null;
-  return <PointMenu x={menu.x} y={menu.y} items={menu.items} onClose={() => setMenu(null)} />;
+  return <PointMenu open={Boolean(menu)} x={menu?.x ?? 0} y={menu?.y ?? 0} items={menu?.items ?? []} onClose={() => setMenu(null)} />;
 }

@@ -44,6 +44,8 @@ import { chatGptSignInHere, inNativeShell, saveApiKey, serverless } from "@/lib/
 import { canShowPurchases, isNativeApp } from "@/lib/platform";
 import { appPath, navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
+import type { PresenceProps } from "@/lib/motion-presence";
+import { SmoothFold } from "@/components/ui/smooth-fold";
 import { AvatarStep } from "@/components/avatar-studio";
 import { AvatarPic } from "@/components/avatar";
 import { avatarLabel, useAvatar, useMyName } from "@/lib/avatar";
@@ -133,7 +135,7 @@ const EASE_OUT = "cubic-bezier(.2,.8,.2,1)";
 /** What the column looked like right before a change, for the morph. */
 type Snap = { clone: HTMLElement; h: number; top: number; left: number; w: number; back: boolean };
 
-export function Onboarding({ onFinish, initialHref }: { onFinish(): void; initialHref?: string }) {
+export function Onboarding({ onFinish, initialHref, presenceProps }: { onFinish(): void; initialHref?: string; presenceProps?: PresenceProps }) {
   useI18n();
   // Opened through a link to somewhere in particular (a Market entry, a deck): setup ends there, not on workspace home.
   const [link] = useState(() => {
@@ -288,6 +290,7 @@ export function Onboarding({ onFinish, initialHref }: { onFinish(): void; initia
   // Keys: Enter presses the main button, 1–5 pick an answer, Escape goes back.
   const keyHandlerRef = useRef<(e: KeyboardEvent) => void>(() => {});
   keyHandlerRef.current = (e: KeyboardEvent) => {
+    if (presenceProps?.["data-closing"] !== undefined) return;
     if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
     const t = e.target as HTMLElement | null;
     if (document.querySelector("[role=dialog]") || t?.closest?.("[role=dialog]")) return;
@@ -325,7 +328,7 @@ export function Onboarding({ onFinish, initialHref }: { onFinish(): void; initia
     <MorphCtx.Provider value={morph}>
       <BackCtx.Provider value={backHandler}>
         <FootSlot.Provider value={foot}>
-          <div className="ob fixed inset-0 z-40 flex flex-col bg-background text-foreground" data-onboarding={step}>
+          <div className="ob et-modal-box fixed inset-0 z-40 flex flex-col bg-background text-foreground" data-onboarding={step} {...presenceProps}>
             <header className="mx-auto flex h-[calc(58px+env(safe-area-inset-top))] w-full max-w-[604px] shrink-0 items-center gap-3.5 px-3.5 pt-[env(safe-area-inset-top)] md:h-16 md:px-5">
               <div className="flex w-16 shrink-0">
                 {step !== "welcome" && step !== "done" && (
@@ -988,7 +991,9 @@ function KeySetup({ provider, providers, newcomer, apply, onDone }: { provider: 
           {help ? tr("settings.onboarding.hide_the_steps_547411") : tr("settings.onboarding.how_do_i_get_3e8472")}
         </button>
       )}
-      {help && <OpenRouterHowTo />}
+      <SmoothFold open={help} unmountWhenClosed>
+        <OpenRouterHowTo />
+      </SmoothFold>
       <form
         id="ob-key-form"
         className="mt-4"

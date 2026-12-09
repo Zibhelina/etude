@@ -20,6 +20,7 @@ import { canBuyInApp, inAppProductIds, storeSource } from "@/lib/storekit";
 import { AppStoreManage } from "@/components/app-store-plans";
 import { navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
+import { useRetainedValue } from "@/lib/motion-presence";
 
 const msg = (e: unknown) =>
   e instanceof Error ? translateApiError(e.message, e instanceof AccountApiError ? e.code : undefined) : translate("sync.error.requestFailed");
@@ -124,19 +125,19 @@ export function AccountSection() {
           <DataAndDeletion st={st} confirmFresh={(why, fn) => setReauth({ why, retry: fn })} onDeleted={changed} />
         </>
       )}
-      {reauth && st?.email && (
-        <ReauthDialog
-          email={st.email}
-          rpId={st.offering?.passkeys.rpId}
-          why={reauth.why}
-          onClose={() => setReauth(null)}
-          onConfirmed={async () => {
-            const r = reauth;
-            setReauth(null);
-            await guarded(r.why, r.retry, r.onError);
-          }}
-        />
-      )}
+      <ReauthDialog
+        open={Boolean(reauth && st?.email)}
+        email={st?.email ?? null}
+        rpId={st?.offering?.passkeys.rpId}
+        why={reauth?.why ?? null}
+        onClose={() => setReauth(null)}
+        onConfirmed={async () => {
+          if (!reauth) return;
+          const r = reauth;
+          setReauth(null);
+          await guarded(r.why, r.retry, r.onError);
+        }}
+      />
     </Section>
   );
 }
@@ -617,13 +618,23 @@ function DataAndDeletion({ st, confirmFresh, onDeleted }: { st: AccountStatus; c
 }
 
 /** "Confirm it's you": a fresh email code or passkey on this device, then the action runs again. */
-function ReauthDialog({ email, rpId, why, onClose, onConfirmed }: { email: string; rpId?: string; why: ReauthReason; onClose(): void; onConfirmed(): Promise<void> }) {
+function ReauthDialog({ open, email, rpId, why, onClose, onConfirmed }: { open: boolean; email: string | null; rpId?: string; why: ReauthReason | null; onClose(): void; onConfirmed(): Promise<void> }) {
   const { t } = useI18n();
+  const shownEmail = useRetainedValue(email) ?? "";
+  const shownWhy = useRetainedValue(why);
   const [sent, setSent] = useState(false);
   const [second, setSecond] = useState<string[] | null>(null);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    setSent(false);
+    setSecond(null);
+    setCode("");
+    setBusy(false);
+    setError(null);
+  }, [open]);
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
     setError(null);
@@ -636,17 +647,17 @@ function ReauthDialog({ email, rpId, why, onClose, onConfirmed }: { email: strin
     }
   };
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{t("sync.reauth.title")}</DialogTitle>
-          <DialogDescription>{t(`sync.account.reauth.reason.${why}`)}</DialogDescription>
+          <DialogDescription>{shownWhy ? t(`sync.account.reauth.reason.${shownWhy}`) : ""}</DialogDescription>
         </DialogHeader>
         {second ? (
           <SecondStep methods={second} onSubmit={async (input) => (await account.secondStep(input), await onConfirmed())} onRestart={() => (setSecond(null), setSent(false), setCode(""))} />
         ) : (
           <>
-        {sent && <TextInput label={t("sync.account.email.codeSentTo", { email })} hint={t("sync.account.reauth.codeHint")} value={code} onChange={setCode} mono autoComplete="one-time-code" inputMode="numeric" placeholder={t("sync.field.sixDigitCodePlaceholder")} />}
+        {sent && <TextInput label={t("sync.account.email.codeSentTo", { email: shownEmail })} hint={t("sync.account.reauth.codeHint")} value={code} onChange={setCode} mono autoComplete="one-time-code" inputMode="numeric" placeholder={t("sync.field.sixDigitCodePlaceholder")} />}
         {error && <Notice>{error}</Notice>}
         <DialogFooter className="gap-2">
           {passkeysHere(rpId) && (
@@ -659,9 +670,9 @@ function ReauthDialog({ email, rpId, why, onClose, onConfirmed }: { email: strin
             </Button>
           )}
           {!sent ? (
-            <Button disabled={busy} onClick={() => void run(async () => (await account.signin(email), setSent(true)))}>{t("sync.account.signin.emailCode")}</Button>
+            <Button disabled={busy || !email} onClick={() => email && void run(async () => (await account.signin(email), setSent(true)))}>{t("sync.account.signin.emailCode")}</Button>
           ) : (
-            <Button disabled={busy || !code.trim()} onClick={() => void run(async () => {
+            <Button disabled={busy || !code.trim() || !email} onClick={() => email && void run(async () => {
               const r = await account.verify(code, email);
               if (r.secondStep) return setSecond(r.secondStep.methods);
               await onConfirmed();

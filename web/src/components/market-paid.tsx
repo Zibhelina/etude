@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils";
 import { isOfficial, OfficialSeal } from "@/components/market-official";
 import { TitledCover } from "@/components/market-titled";
 import { buyerCountriesFor, countryList, countryName } from "@/lib/market-region";
+import { useRetainedValue } from "@/lib/motion-presence";
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : t("market.error.requestFailed"));
 /** Selling needs two-step sign-in (or a passkey): the server answers `two_factor_required` until the account has one. */
@@ -257,7 +258,7 @@ export function PaidDetail({ entry, signedIn, menu, notice, onBack, onChanged }:
         {entry.installed === "installed" ? t("market.state.installed") : entry.installed === "update" ? t("market.action.update") : t("market.action.install")}
       </Button>
       {entry.installed && <Button variant="outline" className="mk-big" onClick={() => navigate("/")}>{t("market.action.open")}</Button>}
-      {confirming && <DeliveryConfirmDialog name={entry.name} onClose={() => setConfirming(false)} onConfirm={() => void install(true)} />}
+      <DeliveryConfirmDialog open={confirming} name={entry.name} onClose={() => setConfirming(false)} onConfirm={() => void install(true)} />
     </>
   ) : apple?.product ? (
     <Button className="mk-big gap-1.5" disabled={!!busy} onClick={() => void buyInApp()} data-buy-in-app>
@@ -270,7 +271,7 @@ export function PaidDetail({ entry, signedIn, menu, notice, onBack, onChanged }:
         {busy ? <Loader2 className="size-4 animate-spin" /> : <ExternalLink className="size-4" />}
         {signedIn ? t("market.paid.buyWithPrice", { price: money(entry.price, entry.currency) }) : t("market.paid.signInToBuy")}
       </Button>
-      {askingRegion && regions && <BuyerRegionDialog name={entry.name} countries={regions} onClose={() => setAskingRegion(false)} onContinue={() => void buy(true)} />}
+      <BuyerRegionDialog open={Boolean(askingRegion && regions)} name={entry.name} countries={regions} onClose={() => setAskingRegion(false)} onContinue={() => void buy(true)} />
     </>
   ) : null;
   return (
@@ -462,7 +463,7 @@ export function LibraryView() {
     <section className="mk-lsec" data-library>
       {head}
       <div className="mk-panel mk-list">{body}</div>
-      {confirming && <DeliveryConfirmDialog name={confirming.name} onClose={() => setConfirming(null)} onConfirm={() => void install(confirming, true)} />}
+      <DeliveryConfirmDialog open={Boolean(confirming)} name={confirming?.name ?? null} onClose={() => setConfirming(null)} onConfirm={() => confirming && void install(confirming, true)} />
     </section>
   );
 }
@@ -589,9 +590,9 @@ export function SellingView() {
         </>
       )}
       {state.admin && <ReviewQueue server={server} />}
-      {creating && <NewListingDialog onClose={() => setCreating(false)} onCreated={() => (setCreating(false), void load())} />}
-      {versioning && <NewVersionDialog listing={versioning} onClose={() => setVersioning(null)} onDone={() => (setVersioning(null), void load())} />}
-      {editing && <EditListingDialog listing={editing} onClose={() => setEditing(null)} onDone={() => (setEditing(null), void load())} />}
+      <NewListingDialog open={creating} onClose={() => setCreating(false)} onCreated={() => (setCreating(false), void load())} />
+      <NewVersionDialog listing={versioning} onClose={() => setVersioning(null)} onDone={() => (setVersioning(null), void load())} />
+      <EditListingDialog listing={editing} onClose={() => setEditing(null)} onDone={() => (setEditing(null), void load())} />
     </div>
   );
 }
@@ -670,28 +671,42 @@ function ChangesNote({ l, busy, onEdit, onWithdraw }: { l: Listing; busy: boolea
 }
 
 /** Edit the Market page. After a listing has been on sale, the edit goes to review and buyers keep the approved page. */
-function EditListingDialog({ listing, onClose, onDone }: { listing: Listing; onClose(): void; onDone(): void }) {
+function EditListingDialog({ listing, onClose, onDone }: { listing: Listing | null; onClose(): void; onDone(): void }) {
   const { t } = useI18n();
+  const shown = useRetainedValue(listing);
   // The form starts from the changes waiting or turned down; what's sent is compared with what the server builds on:
   // the pending revision when there is one, otherwise the approved page (so a re-edit after a rejection resends them).
-  const base = listing.revision ?? listing;
-  const server = listing.revision?.status === "pending" ? listing.revision : listing;
-  const [name, setName] = useState(base.name);
-  const [description, setDescription] = useState(base.description);
-  const [tags, setTags] = useState(base.tags.join(", "));
-  const [price, setPrice] = useState(String(base.price / 100));
+  const base = shown ? (shown.revision ?? shown) : null;
+  const server = shown ? (shown.revision?.status === "pending" ? shown.revision : shown) : null;
+  const [name, setName] = useState(base?.name ?? "");
+  const [description, setDescription] = useState(base?.description ?? "");
+  const [tags, setTags] = useState(base?.tags.join(", ") ?? "");
+  const [price, setPrice] = useState(base ? String(base.price / 100) : "10");
   const [cover, setCover] = useState<{ type: string; data: string; name: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const reviewed = !!listing.liveAt;
+  useEffect(() => {
+    if (!listing) return;
+    const b = listing.revision ?? listing;
+    setName(b.name);
+    setDescription(b.description);
+    setTags(b.tags.join(", "));
+    setPrice(String(b.price / 100));
+    setCover(null);
+    setBusy(false);
+    setError(null);
+  }, [listing]);
+  const reviewed = !!shown?.liveAt;
   const cents = Math.round(Number(price) * 100);
   const tagList = tags.split(",").map((tag) => tag.trim()).filter(Boolean);
   const patch: { name?: string; description?: string; tags?: string[]; price?: number } = {};
-  if (name.trim() !== server.name) patch.name = name.trim();
-  if (description !== server.description) patch.description = description;
-  if (tagList.join(",").toLowerCase() !== server.tags.join(",")) patch.tags = tagList;
-  if (cents !== server.price) patch.price = cents;
-  const changed = name.trim() !== base.name || description !== base.description || tagList.join(",").toLowerCase() !== base.tags.join(",") || cents !== base.price || !!cover || (base !== server && Object.keys(patch).length > 0);
+  if (server) {
+    if (name.trim() !== server.name) patch.name = name.trim();
+    if (description !== server.description) patch.description = description;
+    if (tagList.join(",").toLowerCase() !== server.tags.join(",")) patch.tags = tagList;
+    if (cents !== server.price) patch.price = cents;
+  }
+  const changed = Boolean(base && server) && (name.trim() !== base!.name || description !== base!.description || tagList.join(",").toLowerCase() !== base!.tags.join(",") || cents !== base!.price || !!cover || (base !== server && Object.keys(patch).length > 0));
   const ok = name.trim().length >= 2 && Number.isFinite(cents) && cents >= 500 && changed;
   const pick = () => {
     const input = document.createElement("input");
@@ -709,6 +724,7 @@ function EditListingDialog({ listing, onClose, onDone }: { listing: Listing; onC
     input.click();
   };
   const save = async () => {
+    if (!listing) return;
     setBusy(true);
     setError(null);
     try {
@@ -723,40 +739,42 @@ function EditListingDialog({ listing, onClose, onDone }: { listing: Listing; onC
     }
   };
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-lg" data-edit-dialog>
-        <DialogHeader>
-          <DialogTitle>{t("market.selling.editTitle", { name: listing.name })}</DialogTitle>
-          <DialogDescription>
-            {reviewed
-              ? t("market.selling.editDescReviewed")
-              : t("market.selling.editDescDraft")}
-          </DialogDescription>
-        </DialogHeader>
-        <div className="flex flex-col gap-4">
-          {listing.revision?.status === "pending" && <div className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-foreground/80">{t("market.selling.editingPendingBanner", { price: money(listing.price, listing.currency) })}</div>}
-          {listing.revision?.status === "rejected" && <div className="rounded-lg border border-destructive/40 px-3 py-2 text-xs text-foreground/80">{t("market.selling.reviewerNote", { notes: listing.revision.reviewNotes })}</div>}
-          <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">{t("market.form.name")}<Input className="h-10" value={name} onChange={(e) => setName(e.target.value)} data-edit-name /></label>
-          <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">{t("market.form.description")}<Textarea rows={4} value={description} onChange={(e) => setDescription(e.target.value)} data-edit-description /></label>
-          <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">{t("market.form.tags")}<Input className="h-10" value={tags} onChange={(e) => setTags(e.target.value)} placeholder={t("market.selling.tagsPlaceholder")} /></label>
-          <div className="flex flex-wrap items-end gap-3">
-            <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">
-              {t("market.selling.priceLabel")}
-              <Input className="h-10 w-32 tabular-nums" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} data-edit-price />
-            </label>
-            <div className="pb-2.5 text-xs text-muted-foreground">{Number.isFinite(cents) && cents >= 500 ? t("market.selling.youKeep", { amount: money(cents - Math.round(cents * 0.2)) }) : t("market.selling.minPrice")}</div>
+    <Dialog open={Boolean(listing)} onOpenChange={(o) => !o && onClose()}>
+      {shown && (
+        <DialogContent className="sm:max-w-lg" data-edit-dialog>
+          <DialogHeader>
+            <DialogTitle>{t("market.selling.editTitle", { name: shown.name })}</DialogTitle>
+            <DialogDescription>
+              {reviewed
+                ? t("market.selling.editDescReviewed")
+                : t("market.selling.editDescDraft")}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-4">
+            {shown.revision?.status === "pending" && <div className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-foreground/80">{t("market.selling.editingPendingBanner", { price: money(shown.price, shown.currency) })}</div>}
+            {shown.revision?.status === "rejected" && <div className="rounded-lg border border-destructive/40 px-3 py-2 text-xs text-foreground/80">{t("market.selling.reviewerNote", { notes: shown.revision.reviewNotes })}</div>}
+            <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">{t("market.form.name")}<Input className="h-10" value={name} onChange={(e) => setName(e.target.value)} data-edit-name /></label>
+            <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">{t("market.form.description")}<Textarea rows={4} value={description} onChange={(e) => setDescription(e.target.value)} data-edit-description /></label>
+            <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">{t("market.form.tags")}<Input className="h-10" value={tags} onChange={(e) => setTags(e.target.value)} placeholder={t("market.selling.tagsPlaceholder")} /></label>
+            <div className="flex flex-wrap items-end gap-3">
+              <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">
+                {t("market.selling.priceLabel")}
+                <Input className="h-10 w-32 tabular-nums" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} data-edit-price />
+              </label>
+              <div className="pb-2.5 text-xs text-muted-foreground">{Number.isFinite(cents) && cents >= 500 ? t("market.selling.youKeep", { amount: money(cents - Math.round(cents * 0.2)) }) : t("market.selling.minPrice")}</div>
+            </div>
+            <div className="flex items-center gap-3">
+              <Button type="button" variant="outline" size="sm" className="phone:h-10 h-8" onClick={pick}>{t("market.selling.newCover")}</Button>
+              <span className="truncate text-xs text-muted-foreground">{cover ? cover.name : t("market.selling.coverHint")}</span>
+            </div>
+            {error && <div className="rounded-lg border border-destructive/40 px-3 py-2 text-sm text-destructive">{error}</div>}
           </div>
-          <div className="flex items-center gap-3">
-            <Button type="button" variant="outline" size="sm" className="phone:h-10 h-8" onClick={pick}>{t("market.selling.newCover")}</Button>
-            <span className="truncate text-xs text-muted-foreground">{cover ? cover.name : t("market.selling.coverHint")}</span>
-          </div>
-          {error && <div className="rounded-lg border border-destructive/40 px-3 py-2 text-sm text-destructive">{error}</div>}
-        </div>
-        <DialogFooter>
-          <Button variant="ghost" onClick={onClose}>{t("market.action.cancel")}</Button>
-          <Button disabled={!ok || busy} onClick={() => void save()} data-save-listing>{busy && <Loader2 className="size-4 animate-spin" />}{reviewed ? t("market.selling.sendForReview") : t("market.action.save")}</Button>
-        </DialogFooter>
-      </DialogContent>
+          <DialogFooter>
+            <Button variant="ghost" onClick={onClose}>{t("market.action.cancel")}</Button>
+            <Button disabled={!ok || busy} onClick={() => void save()} data-save-listing>{busy && <Loader2 className="size-4 animate-spin" />}{reviewed ? t("market.selling.sendForReview") : t("market.action.save")}</Button>
+          </DialogFooter>
+        </DialogContent>
+      )}
     </Dialog>
   );
 }
@@ -771,9 +789,9 @@ function Stat({ label, value, sub, tone }: { label: string; value: string; sub?:
   );
 }
 
-function NewListingDialog({ onClose, onCreated }: { onClose(): void; onCreated(): void }) {
+function NewListingDialog({ open, onClose, onCreated }: { open: boolean; onClose(): void; onCreated(): void }) {
   const { t } = useI18n();
-  const decks = useDeckNames();
+  const decks = useDeckNames(open);
   const [deck, setDeck] = useState("");
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -781,6 +799,16 @@ function NewListingDialog({ onClose, onCreated }: { onClose(): void; onCreated()
   const [cover, setCover] = useState<{ type: string; data: string; name: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    setDeck("");
+    setName("");
+    setDescription("");
+    setPrice("10");
+    setCover(null);
+    setBusy(false);
+    setError(null);
+  }, [open]);
   const cents = Math.round(Number(price) * 100);
   const ok = !!deck && Number.isFinite(cents) && cents >= 500;
   const pick = () => {
@@ -799,6 +827,7 @@ function NewListingDialog({ onClose, onCreated }: { onClose(): void; onCreated()
     input.click();
   };
   const submit = async () => {
+    if (!open) return;
     setBusy(true);
     setError(null);
     try {
@@ -812,7 +841,7 @@ function NewListingDialog({ onClose, onCreated }: { onClose(): void; onCreated()
     }
   };
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{t("market.selling.listDeck")}</DialogTitle>
@@ -850,29 +879,39 @@ function NewListingDialog({ onClose, onCreated }: { onClose(): void; onCreated()
   );
 }
 
-function useDeckNames() {
+function useDeckNames(active: boolean) {
   const [decks, setDecks] = useState<string[]>([]);
   useEffect(() => {
+    if (!active) return;
     api.decks().then((tree) => setDecks(tree.map((d: any) => d.name).filter((n: string) => n && n !== "Default"))).catch(() => {});
-  }, []);
+  }, [active]);
   return decks;
 }
 
-function NewVersionDialog({ listing, onClose, onDone }: { listing: Listing; onClose(): void; onDone(): void }) {
+function NewVersionDialog({ listing, onClose, onDone }: { listing: Listing | null; onClose(): void; onDone(): void }) {
   const { t } = useI18n();
-  const decks = useDeckNames();
+  const open = Boolean(listing);
+  const shown = useRetainedValue(listing);
+  const decks = useDeckNames(open);
   const [deck, setDeck] = useState("");
   const [changelog, setChangelog] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
-    if (!deck && decks.includes(listing.name)) setDeck(listing.name);
-  }, [decks, deck, listing.name]);
+    if (!listing) return;
+    setDeck("");
+    setChangelog("");
+    setBusy(false);
+    setError(null);
+  }, [listing]);
+  useEffect(() => {
+    if (listing && !deck && decks.includes(listing.name)) setDeck(listing.name);
+  }, [decks, deck, listing]);
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>{t("market.selling.newVersionTitle", { name: listing.name })}</DialogTitle>
+          <DialogTitle>{t("market.selling.newVersionTitle", { name: shown?.name ?? "" })}</DialogTitle>
           <DialogDescription>{t("market.selling.newVersionDesc")}</DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-4">
@@ -889,6 +928,7 @@ function NewVersionDialog({ listing, onClose, onDone }: { listing: Listing; onCl
         <DialogFooter>
           <Button variant="ghost" onClick={onClose}>{t("market.action.cancel")}</Button>
           <Button disabled={!deck || busy} data-upload-version onClick={async () => {
+            if (!listing) return;
             setBusy(true);
             setError(null);
             try {
@@ -946,31 +986,35 @@ function ReviewQueue({ server }: { server: string }) {
  * Stripe Checkout can't limit that, and the server refunds a payment from anywhere else, so the buyer says where they
  * are first. "Somewhere else" explains why and doesn't open checkout.
  */
-function BuyerRegionDialog({ name, countries, onClose, onContinue }: { name: string; countries: string[]; onClose(): void; onContinue(): void }) {
+function BuyerRegionDialog({ open, name, countries, onClose, onContinue }: { open: boolean; name: string; countries: string[] | null; onClose(): void; onContinue(): void }) {
   const { t, locale } = useI18n();
+  const shownCountries = useRetainedValue(countries) ?? [];
   const [where, setWhere] = useState("");
+  useEffect(() => {
+    if (open) setWhere("");
+  }, [open]);
   const outside = where === "other";
   const label = (c: string) => countryName(c, locale).replace(/^the /, "");
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-md" data-region-dialog>
         <DialogHeader>
           <DialogTitle>{t("market.paid.regionTitle", { name })}</DialogTitle>
-          <DialogDescription>{t("market.paid.regionDesc", { countries: countryList(countries, "or", locale) })}</DialogDescription>
+          <DialogDescription>{t("market.paid.regionDesc", { countries: countryList(shownCountries, "or", locale) })}</DialogDescription>
         </DialogHeader>
         <label className="grid gap-1.5 text-sm">
           <span>{t("market.paid.regionPrompt")}</span>
           <Select value={where} onValueChange={setWhere}>
             <SelectTrigger data-region-select><SelectValue placeholder={t("market.paid.regionPlaceholder")} /></SelectTrigger>
             <SelectContent>
-              {countries.map((c) => <SelectItem key={c} value={c}>{label(c)}</SelectItem>)}
+              {shownCountries.map((c) => <SelectItem key={c} value={c}>{label(c)}</SelectItem>)}
               <SelectItem value="other">{t("market.paid.regionOther")}</SelectItem>
             </SelectContent>
           </Select>
         </label>
         {outside && (
           <p className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm" data-region-outside>
-            {t("market.paid.regionOutside", { countries: countryList(countries, "and", locale) })}
+            {t("market.paid.regionOutside", { countries: countryList(shownCountries, "and", locale) })}
           </p>
         )}
         <DialogFooter>
@@ -987,20 +1031,23 @@ function BuyerRegionDialog({ name, countries, onClose, onContinue }: { name: str
  * once it is, they can no longer cancel where the law allows that (EU/UK right of withdrawal). The text comes from the
  * server (marketRules.immediateAccess), with a built-in copy as the fallback. The server won't hand out the deck before.
  */
-function DeliveryConfirmDialog({ name, onClose, onConfirm }: { name: string; onClose(): void; onConfirm(): void }) {
+function DeliveryConfirmDialog({ open, name, onClose, onConfirm }: { open: boolean; name: string | null; onClose(): void; onConfirm(): void }) {
   const { t } = useI18n();
+  const shownName = useRetainedValue(name) ?? "";
   const [ok, setOk] = useState(false);
   const [text, setText] = useState(IMMEDIATE_ACCESS_TEXT);
   useEffect(() => {
+    if (!open) return;
+    setOk(false);
     let live = true;
     account.status().then((st) => { const copy = st.offering?.marketRules?.immediateAccess?.text; if (live && copy) setText(copy); }).catch(() => {});
     return () => { live = false; };
-  }, []);
+  }, [open]);
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-md" data-delivery-dialog>
         <DialogHeader>
-          <DialogTitle>{t("market.delivery.title", { name })}</DialogTitle>
+          <DialogTitle>{t("market.delivery.title", { name: shownName })}</DialogTitle>
           <DialogDescription>{t("market.delivery.description")}</DialogDescription>
         </DialogHeader>
         <label className="flex cursor-pointer items-start gap-2.5 text-sm" data-immediate-access>

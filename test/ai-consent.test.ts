@@ -251,5 +251,5 @@ test("at launch the iPhone app asks only about providers that are set up, not ag
   assert.match(read("web/src/App.tsx"), /<AiConsentAtLaunch enabled=\{onboardingChecked && !onboarding && !sawOnboarding\.current && path !== "\/embed"\} \/>/);
   const consent = read("web/src/components/ai-consent.tsx");
   assert.match(consent, /if \(!enabled \|\| checked\.current \|\| !asksAiConsent\(\)\) return;/);
-  assert.match(consent, /onCancel=\{\(\) => \(keepLater\(ids\), setIds\(null\)\)\}/);
+  assert.match(consent, /onCancel=\{\(\) => \{\s*if \(!ids\) return;\s*keepLater\(ids\);\s*setIds\(null\);\s*\}\}/);
 });

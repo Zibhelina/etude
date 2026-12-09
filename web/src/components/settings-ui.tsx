@@ -3,6 +3,7 @@ import { Fragment, createContext, useContext, useEffect, useId, useState, type R
 import { Check, ChevronRight, Copy } from "lucide-react";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
+import { SmoothFold } from "@/components/ui/smooth-fold";
 import { Switch } from "@/components/ui/switch";
 import { useI18n, type TranslateFn } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -114,7 +115,9 @@ export function Disclosure({ id, title, open: forced, defaultOpen, children }: {
         <ChevronRight className={cn("size-4 transition-transform duration-200", shown && "rotate-90")} />
         {title}
       </button>
-      {shown && <div className="mt-2 flex flex-col gap-7">{children}</div>}
+      <SmoothFold open={shown} unmountWhenClosed>
+        <div className="flex flex-col gap-7 pt-2">{children}</div>
+      </SmoothFold>
     </div>
   );
 }

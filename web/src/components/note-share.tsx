@@ -6,6 +6,8 @@ import { Check, ChevronDown, Eye, Lock, Users } from "lucide-react";
 import { toast } from "sonner";
 import { navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
+import { EXIT_MS, prefersReducedMotion } from "@/lib/motion-presence";
+import { SmoothFold } from "@/components/ui/smooth-fold";
 import { useAvatar } from "@/lib/avatar";
 import { isPhone } from "@/lib/device";
 import { fmtDateTime, fmtNumber, t, useI18n } from "@/lib/i18n";
@@ -248,11 +250,79 @@ export const waitingKeyText = () => t("notes.share.waitingKey");
 export function ShareInvites({ invites, waiting = [], onAccept, onDecline }: { invites: ShareInvite[]; waiting?: LocalSpace[]; onAccept(i: ShareInvite): Promise<void>; onDecline(i: ShareInvite): Promise<void> }) {
   const { t } = useI18n();
   const [busy, setBusy] = useState<string | null>(null);
-  if (!invites.length && !waiting.length) return null;
+  const [leaving, setLeaving] = useState<Map<string, { invite: ShareInvite; index: number }>>(() => new Map());
+  const [dismissed, setDismissed] = useState<Set<string>>(() => new Set());
+  const timers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+
+  const finishLeave = useCallback((id: string) => {
+    const timer = timers.current.get(id);
+    if (timer !== undefined) {
+      clearTimeout(timer);
+      timers.current.delete(id);
+    }
+    setDismissed((prev) => (prev.has(id) ? prev : new Set(prev).add(id)));
+    setLeaving((prev) => {
+      if (!prev.has(id)) return prev;
+      const next = new Map(prev);
+      next.delete(id);
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    setDismissed((prev) => {
+      if (!prev.size) return prev;
+      const present = new Set(invites.map((i) => i.memberId));
+      let changed = false;
+      const next = new Set<string>();
+      for (const id of prev) {
+        if (present.has(id)) next.add(id);
+        else changed = true;
+      }
+      return changed ? next : prev;
+    });
+  }, [invites]);
+
+  useEffect(() => {
+    const map = timers.current;
+    return () => {
+      for (const timer of map.values()) clearTimeout(timer);
+      map.clear();
+    };
+  }, []);
+
+  const displayInvites = useMemo(() => {
+    const live = invites.filter((i) => !dismissed.has(i.memberId));
+    if (!leaving.size) return live;
+    const liveIds = new Set(live.map((i) => i.memberId));
+    const missing = [...leaving.values()]
+      .filter((entry) => !liveIds.has(entry.invite.memberId))
+      .sort((a, b) => a.index - b.index);
+    if (!missing.length) return live;
+    const merged = [...live];
+    for (const entry of missing) {
+      merged.splice(Math.min(entry.index, merged.length), 0, entry.invite);
+    }
+    return merged;
+  }, [invites, leaving, dismissed]);
+
+  if (!displayInvites.length && !waiting.length) return null;
   const run = async (i: ShareInvite, f: (i: ShareInvite) => Promise<void>) => {
+    const index = Math.max(0, displayInvites.findIndex((item) => item.memberId === i.memberId));
     setBusy(i.memberId);
     try {
       await f(i);
+      if (prefersReducedMotion()) {
+        setDismissed((prev) => (prev.has(i.memberId) ? prev : new Set(prev).add(i.memberId)));
+      } else {
+        setLeaving((prev) => new Map(prev).set(i.memberId, { invite: i, index }));
+        const prevTimer = timers.current.get(i.memberId);
+        if (prevTimer !== undefined) clearTimeout(prevTimer);
+        timers.current.set(
+          i.memberId,
+          setTimeout(() => finishLeave(i.memberId), EXIT_MS.pop + 32),
+        );
+      }
     } catch (e) {
       toast.error(shareMessage(e));
     } finally {
@@ -262,24 +332,37 @@ export function ShareInvites({ invites, waiting = [], onAccept, onDecline }: { i
   const waitingLabel = waitingKeyText();
   return (
     <div className="share-invites" role="region" aria-label={t("notes.share.invitesAria")}>
-      {invites.map((i) => (
-        <div key={i.memberId} className="share-invite">
-          <div className="share-invite-text">
-            <Users className="share-invite-icon" aria-hidden />
-            <p>
-              {renderSlots(t("notes.share.inviteText", { owner: "\0owner\0", name: "\0name\0" }), {
-                owner: <strong>{personName(i.owner)}</strong>,
-                name: <strong>{i.name?.trim() || t("notes.share.aFolder")}</strong>,
-              })}
-              <span className="share-invite-role"> · {roleLabel(i.role)}</span>
-            </p>
+      {displayInvites.map((i) => {
+        const closing = leaving.has(i.memberId);
+        return (
+          <div
+            key={i.memberId}
+            className="share-invite"
+            data-state={closing ? "closed" : "open"}
+            data-closing={closing ? "" : undefined}
+            aria-hidden={closing || undefined}
+            inert={closing || undefined}
+            onAnimationEnd={(e) => {
+              if (closing && e.target === e.currentTarget) finishLeave(i.memberId);
+            }}
+          >
+            <div className="share-invite-text">
+              <Users className="share-invite-icon" aria-hidden />
+              <p>
+                {renderSlots(t("notes.share.inviteText", { owner: "\0owner\0", name: "\0name\0" }), {
+                  owner: <strong>{personName(i.owner)}</strong>,
+                  name: <strong>{i.name?.trim() || t("notes.share.aFolder")}</strong>,
+                })}
+                <span className="share-invite-role"> · {roleLabel(i.role)}</span>
+              </p>
+            </div>
+            <div className="share-invite-acts">
+              <button type="button" disabled={busy === i.memberId || closing} onClick={() => void run(i, onDecline)} className="share-quiet">{t("notes.share.decline")}</button>
+              <button type="button" disabled={busy === i.memberId || closing} onClick={() => void run(i, onAccept)} className="lib-primary share-accept">{t("notes.share.accept")}</button>
+            </div>
           </div>
-          <div className="share-invite-acts">
-            <button type="button" disabled={busy === i.memberId} onClick={() => void run(i, onDecline)} className="share-quiet">{t("notes.share.decline")}</button>
-            <button type="button" disabled={busy === i.memberId} onClick={() => void run(i, onAccept)} className="lib-primary share-accept">{t("notes.share.accept")}</button>
-          </div>
-        </div>
-      ))}
+        );
+      })}
       {waiting.map((s) => (
         <div key={s.id} className="share-invite is-waiting" title={waitingLabel}>
           <div className="share-invite-text">
@@ -396,7 +479,7 @@ function ActivityStrip({ activity, members, myEmail }: { activity: ShareActivity
         <ChevronDown className={cn("size-3.5 transition-transform duration-150", !open && "-rotate-90")} />
         {t("notes.share.activity.heading")} <span className="share-activity-sum">{t("notes.share.activity.editsIn14Days", { count: total, n: fmtNumber(total) })}</span>
       </button>
-      {open && (
+      <SmoothFold open={open} unmountWhenClosed>
         <ul className="share-activity-list">
           {rows.map(({ a, m, days }) => {
             const n = days.reduce((x, y) => x + y, 0);
@@ -417,7 +500,7 @@ function ActivityStrip({ activity, members, myEmail }: { activity: ShareActivity
           })}
           <li className="share-activity-axis" aria-hidden><span><span>{t("notes.share.activity.twoWeeksAgo")}</span><span>{t("notes.share.activity.today")}</span></span></li>
         </ul>
-      )}
+      </SmoothFold>
     </div>
   );
 }

@@ -20,6 +20,7 @@ import {
   type TtsCatalog,
 } from "@/lib/voice-dictation";
 import { cn } from "@/lib/utils";
+import { EXIT_MS, usePresence } from "@/lib/motion-presence";
 
 type SttTab = "local" | "direct" | "openrouter";
 
@@ -56,6 +57,7 @@ export function VoiceDictationDialog({
   onStart(modelId: string): void;
   onClose(): void;
 }) {
+  const presence = usePresence(open, EXIT_MS.modal);
   const [catalog, setCatalog] = useState<SttCatalog | null>(null);
   const [loading, setLoading] = useState(false);
   const [tab, setTab] = useState<SttTab>(() => tabOfModel(selectedModel));
@@ -156,7 +158,7 @@ export function VoiceDictationDialog({
     }
   };
 
-  if (!open || typeof document === "undefined") return null;
+  if (!presence.mounted || typeof document === "undefined") return null;
 
   const effectiveModel =
     (tab === "local"
@@ -183,12 +185,20 @@ export function VoiceDictationDialog({
       role="dialog"
       aria-modal="true"
       aria-label="Voice dictation"
+      aria-hidden={presence.closing || undefined}
+      inert={presence.closing || undefined}
       data-voice-dialog
     >
-      <div className="fixed inset-0 bg-black/55 backdrop-blur-sm" onClick={onClose} />
       <div
-        className="relative z-10 flex max-h-[82vh] w-full max-w-[440px] flex-col overflow-hidden rounded-[22px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] shadow-[var(--et-glass-shadow-lg)]"
+        className="et-modal-scrim fixed inset-0 bg-black/55 backdrop-blur-sm"
+        data-state={presence.state}
+        data-closing={presence.closing ? "" : undefined}
+        onClick={onClose}
+      />
+      <div
+        className="et-modal-box relative z-10 flex max-h-[82vh] w-full max-w-[440px] flex-col overflow-hidden rounded-[22px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] shadow-[var(--et-glass-shadow-lg)]"
         onClick={(e) => e.stopPropagation()}
+        {...presence.props}
       >
         <div className="flex shrink-0 items-center justify-between gap-2 px-5 pt-4 pb-3">
           <div>
@@ -517,6 +527,7 @@ export function ReadAloudDialog({
   onSave(modelId: string, voice: string | null): void;
   onClose(): void;
 }) {
+  const presence = usePresence(open, EXIT_MS.modal);
   const [catalog, setCatalog] = useState<TtsCatalog | null>(null);
   const [loading, setLoading] = useState(false);
   const [filter, setFilter] = useState("");
@@ -586,7 +597,7 @@ export function ReadAloudDialog({
     }
   };
 
-  if (!open || typeof document === "undefined") return null;
+  if (!presence.mounted || typeof document === "undefined") return null;
 
   const hasKey = !!catalog?.hasKey;
   const ready = draftModel === DEVICE_TTS_ID || hasKey;
@@ -597,12 +608,20 @@ export function ReadAloudDialog({
       role="dialog"
       aria-modal="true"
       aria-label="Read aloud"
+      aria-hidden={presence.closing || undefined}
+      inert={presence.closing || undefined}
       data-tts-dialog
     >
-      <div className="fixed inset-0 bg-black/55 backdrop-blur-sm" onClick={onClose} />
       <div
-        className="relative z-10 flex max-h-[82vh] w-full max-w-[440px] flex-col overflow-hidden rounded-[22px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] shadow-[var(--et-glass-shadow-lg)]"
+        className="et-modal-scrim fixed inset-0 bg-black/55 backdrop-blur-sm"
+        data-state={presence.state}
+        data-closing={presence.closing ? "" : undefined}
+        onClick={onClose}
+      />
+      <div
+        className="et-modal-box relative z-10 flex max-h-[82vh] w-full max-w-[440px] flex-col overflow-hidden rounded-[22px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] shadow-[var(--et-glass-shadow-lg)]"
         onClick={(e) => e.stopPropagation()}
+        {...presence.props}
       >
         <div className="flex shrink-0 items-center justify-between gap-2 px-5 pt-4 pb-3">
           <div>

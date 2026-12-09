@@ -12,6 +12,7 @@ import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator,
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { download } from "@/components/type-editor/starter";
+import { useRetainedValue } from "@/lib/motion-presence";
 
 const enc = encodeURIComponent;
 
@@ -83,6 +84,7 @@ export function CoursesSection({
 }) {
   const { t: tr, fmtNumber: fn } = useI18n();
   const [removing, setRemoving] = useState<InstalledCourseInfo | null>(null);
+  const shownRemoving = useRetainedValue(removing);
   const [busy, setBusy] = useState(false);
 
   if (!courses.length) return null;
@@ -246,12 +248,12 @@ export function CoursesSection({
         </div>
       </section>
 
-      <Dialog open={!!removing} onOpenChange={(o) => !o && setRemoving(null)}>
+      <Dialog open={Boolean(removing)} onOpenChange={(o) => !o && setRemoving(null)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>{tr("decks.courses.removeTitle", { name: removing?.manifest.name ?? "" })}</DialogTitle>
+            <DialogTitle>{tr("decks.courses.removeTitle", { name: shownRemoving?.manifest.name ?? "" })}</DialogTitle>
             <DialogDescription>
-              {removing?.source === "market" ? tr("decks.courses.removeBodyMarket") : tr("decks.courses.removeBody")}
+              {shownRemoving?.source === "market" ? tr("decks.courses.removeBodyMarket") : tr("decks.courses.removeBody")}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

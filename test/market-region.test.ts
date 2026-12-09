@@ -27,7 +27,7 @@ test("buying a creator's deck asks for the billing country before checkout, and 
   const src = read("web/src/components/market-paid.tsx");
   const en = JSON.parse(read("i18n/locales/en.json")) as Record<string, string>;
   assert.match(src, /if \(regions && !regionConfirmed\) return setAskingRegion\(true\);/);
-  assert.ok(src.includes("<BuyerRegionDialog name={entry.name} countries={regions} onClose={() => setAskingRegion(false)} onContinue={() => void buy(true)} />"));
+  assert.ok(src.includes("<BuyerRegionDialog open={Boolean(askingRegion && regions)} name={entry.name} countries={regions} onClose={() => setAskingRegion(false)} onContinue={() => void buy(true)} />"));
   assert.match(src, /<SelectItem value="other">\{t\("market\.paid\.regionOther"\)\}<\/SelectItem>/);
   assert.equal(en["market.paid.regionOther"], "Somewhere else");
   assert.match(src, /disabled=\{!where \|\| outside\}/);

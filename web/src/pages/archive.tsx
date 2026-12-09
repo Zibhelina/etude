@@ -15,6 +15,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { fmtDate as formatDate, fmtNumber, fmtPercent, t as tr, useI18n } from "@/lib/i18n";
+import { EXIT_MS, usePresence, useRetainedValue } from "@/lib/motion-presence";
 
 const enc = encodeURIComponent;
 const n = (x: number) => fmtNumber(x);
@@ -165,6 +166,11 @@ export function ArchivePage() {
     setSel(next);
   };
   const openDeck = list?.find((d) => d.name === open) ?? null;
+  const shownSheetDeck = useRetainedValue(openDeck);
+  const drawer = !phone && Boolean(openDeck);
+  const drawerPresence = usePresence(drawer, EXIT_MS.drawer);
+  const shownDrawerDeck = useRetainedValue(drawer ? openDeck : null, drawerPresence.mounted);
+  const shownDeleting = useRetainedValue(deleting);
 
   // Esc closes the drawer (or stops selecting).
   useEffect(() => {
@@ -176,7 +182,6 @@ export function ArchivePage() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open, selecting]);
-  const drawer = !phone && !!openDeck;
 
   return (
     <div className="transition-[padding] duration-200" style={{ paddingRight: drawer ? DRAWER_W : 0 }}>
@@ -252,66 +257,71 @@ export function ArchivePage() {
       )}
 
       {phone && (
-        <Sheet open={!!openDeck} onOpenChange={(o) => !o && setOpen(null)}>
+        <Sheet open={Boolean(openDeck)} onOpenChange={(o) => !o && setOpen(null)}>
           <SheetContent side="bottom" className="max-h-[88dvh] overflow-y-auto rounded-t-3xl px-5 pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
-            {openDeck && (
+            {shownSheetDeck && (
               <>
                 <div className="flex items-center gap-3.5 pr-8">
-                  <DeckIcon icon={openDeck.icon} size={52} className="lib-art" />
+                  <DeckIcon icon={shownSheetDeck.icon} size={52} className="lib-art" />
                   <div className="min-w-0">
-                    <SheetTitle className="lib-title text-[1.45rem] leading-tight font-semibold">{leafOf(openDeck.name)}</SheetTitle>
+                    <SheetTitle className="lib-title text-[1.45rem] leading-tight font-semibold">{leafOf(shownSheetDeck.name)}</SheetTitle>
                     <SheetDescription className="text-[14px]">
-                      {parentOf(openDeck.name)
-                        ? t("decks.archive.inParentCards", { parent: leafOf(parentOf(openDeck.name)), cards: cardsTxt(openDeck.cards) })
-                        : cardsTxt(openDeck.cards)}
+                      {parentOf(shownSheetDeck.name)
+                        ? t("decks.archive.inParentCards", { parent: leafOf(parentOf(shownSheetDeck.name)), cards: cardsTxt(shownSheetDeck.cards) })
+                        : cardsTxt(shownSheetDeck.cards)}
                     </SheetDescription>
                   </div>
                 </div>
-                <div className="mt-4"><Body d={openDeck} busy={busy} onRestore={() => restore([openDeck])} onDelete={() => setDeleting([openDeck])} /></div>
+                <div className="mt-4"><Body d={shownSheetDeck} busy={busy} onRestore={() => openDeck && restore([openDeck])} onDelete={() => openDeck && setDeleting([openDeck])} /></div>
               </>
             )}
           </SheetContent>
         </Sheet>
       )}
 
-      {!phone && openDeck && (
-        <aside className="archive-drawer fixed inset-y-0 z-30 overflow-y-auto bg-background px-6 pt-6 pb-36" style={{ width: DRAWER_W, right: "var(--agent-offset, 0px)" }} aria-label={leafOf(openDeck.name)}>
+      {drawerPresence.mounted && shownDrawerDeck && (
+        <aside
+          {...drawerPresence.props}
+          className="archive-drawer fixed inset-y-0 z-30 overflow-y-auto bg-background px-6 pt-6 pb-36"
+          style={{ width: DRAWER_W, right: "var(--agent-offset, 0px)" }}
+          aria-label={leafOf(shownDrawerDeck.name)}
+        >
           <div className="mb-4 flex items-center gap-3.5">
-            <DeckIcon icon={openDeck.icon} size={60} className="lib-art" />
+            <DeckIcon icon={shownDrawerDeck.icon} size={60} className="lib-art" />
             <div className="min-w-0 flex-1">
-              {parentOf(openDeck.name) && <div className="truncate text-[13.5px] text-muted-foreground">{leafOf(parentOf(openDeck.name))} ›</div>}
-              <h2 className="lib-title text-[1.5rem] leading-tight font-semibold">{leafOf(openDeck.name)}</h2>
+              {parentOf(shownDrawerDeck.name) && <div className="truncate text-[13.5px] text-muted-foreground">{leafOf(parentOf(shownDrawerDeck.name))} ›</div>}
+              <h2 className="lib-title text-[1.5rem] leading-tight font-semibold">{leafOf(shownDrawerDeck.name)}</h2>
               <div className="mt-0.5 text-[14px] text-muted-foreground">
-                {openDeck.subdecks.length
+                {shownDrawerDeck.subdecks.length
                   ? t("decks.archive.cardsAndSubdecks", {
-                      cards: cardsTxt(openDeck.cards),
-                      subdecks: t("decks.common.subdecksCount", { count: openDeck.subdecks.length, n: n(openDeck.subdecks.length) }),
+                      cards: cardsTxt(shownDrawerDeck.cards),
+                      subdecks: t("decks.common.subdecksCount", { count: shownDrawerDeck.subdecks.length, n: n(shownDrawerDeck.subdecks.length) }),
                     })
-                  : cardsTxt(openDeck.cards)}
+                  : cardsTxt(shownDrawerDeck.cards)}
               </div>
             </div>
-            <button className="flex size-9 shrink-0 items-center justify-center self-start rounded-full text-muted-foreground hover:bg-accent hover:text-foreground" onClick={() => setOpen(null)} aria-label={t("decks.common.close")} title={t("decks.archive.closeTitle")}><X className="size-4" /></button>
+            <button className="flex size-9 shrink-0 items-center justify-center self-start rounded-full text-muted-foreground hover:bg-accent hover:text-foreground" onClick={() => openDeck && setOpen(null)} aria-label={t("decks.common.close")} title={t("decks.archive.closeTitle")}><X className="size-4" /></button>
           </div>
-          <Body d={openDeck} busy={busy} onRestore={() => restore([openDeck])} onDelete={() => setDeleting([openDeck])} />
+          <Body d={shownDrawerDeck} busy={busy} onRestore={() => openDeck && restore([openDeck])} onDelete={() => openDeck && setDeleting([openDeck])} />
         </aside>
       )}
 
-      <AlertDialog open={!!deleting} onOpenChange={(o) => !o && !busy && setDeleting(null)}>
+      <AlertDialog open={Boolean(deleting)} onOpenChange={(o) => !o && !busy && setDeleting(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {deleting?.length === 1
-                ? t("decks.archive.deleteOneTitle", { name: leafOf(deleting[0].name) })
-                : t("decks.archive.deleteManyTitle", { count: deleting?.length ?? 0, n: n(deleting?.length ?? 0) })}
+              {shownDeleting?.length === 1
+                ? t("decks.archive.deleteOneTitle", { name: leafOf(shownDeleting[0].name) })
+                : t("decks.archive.deleteManyTitle", { count: shownDeleting?.length ?? 0, n: n(shownDeleting?.length ?? 0) })}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {t("decks.archive.deleteBody", { cards: cardsTxt((deleting ?? []).reduce((a, d) => a + d.cards, 0)) })}
+              {t("decks.archive.deleteBody", { cards: cardsTxt((shownDeleting ?? []).reduce((a, d) => a + d.cards, 0)) })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={busy}>{t("decks.common.cancel")}</AlertDialogCancel>
             <AlertDialogAction variant="destructive" disabled={busy} onClick={(e) => { e.preventDefault(); void remove(); }}>
-              {t("decks.archive.deleteConfirm", { cards: cardsTxt((deleting ?? []).reduce((a, d) => a + d.cards, 0)) })}
+              {t("decks.archive.deleteConfirm", { cards: cardsTxt((shownDeleting ?? []).reduce((a, d) => a + d.cards, 0)) })}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

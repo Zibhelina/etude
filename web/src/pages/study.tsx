@@ -1,5 +1,5 @@
 import { autoSync } from "@/lib/sync";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { flushSync } from "react-dom";
 import { ArrowLeftToLine, EyeOff, FastForward, Flag, Loader2, Maximize2, MessageSquareText, Minimize2, MoreHorizontal, Pause, Pencil, Plus, RotateCcw, Undo2, X as XIcon } from "lucide-react";
 import { toast } from "sonner";
@@ -11,6 +11,7 @@ import { ChatGptReauthNotice, isChatGptReauthError } from "@/components/settings
 import { api, relative, type Counts, type LearnerSummary, type Rating, type Scope, type StudyCard } from "@/lib/api";
 import { agentApi } from "@/lib/agent";
 import { cn } from "@/lib/utils";
+import { EXIT_MS, usePresence } from "@/lib/motion-presence";
 import { appPath, navigate } from "@/lib/router";
 import { usePhone } from "@/lib/phone";
 import { KEYBOARD_LIFT_EVENT } from "@/lib/device";
@@ -88,6 +89,7 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
   const fun = useFunMode();
   const [tools, setTools] = useState(false);
   const [plus, setPlus] = useState(false);
+  const plusPresence = usePresence(plus, EXIT_MS.pop);
   // Focus mode: only the card, for cards that fill the screen (games). Remembered per browser.
   const [focus, setFocus] = useState(() => { try { return localStorage.getItem(FOCUS_KEY) === "1"; } catch { return false; } });
   useEffect(() => { try { localStorage.setItem(FOCUS_KEY, focus ? "1" : "0"); } catch { /* storage blocked */ } }, [focus]);
@@ -1052,8 +1054,12 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
             <div className="st-row">
               {phone && !hideTop && (
                 <div className="relative shrink-0">
-                  {plus && (
-                    <div className="et-glass-popover absolute bottom-[calc(100%+0.6rem)] left-0 z-20 w-60 rounded-[22px] p-1.5">
+                  {plusPresence.mounted && (
+                    <div
+                      className="et-pop et-glass-popover absolute bottom-[calc(100%+0.6rem)] left-0 z-20 w-60 rounded-[22px] p-1.5"
+                      style={{ "--et-pop-y": "6px", "--et-exit-y": "6px" } as CSSProperties}
+                      {...plusPresence.props}
+                    >
                       {[
                         { id: "scratchpad", label: t("study.action.scratchpad"), icon: Pencil, hl: true, onClick: () => { setPlus(false); sk.setOn(true); } },
                         { id: "prev", label: t("study.action.previousCard"), icon: ArrowLeftToLine, onClick: () => { setPlus(false); undo(); } },
@@ -1112,7 +1118,15 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
         </Slot>
       )}
       {phone && card && <SketchLayer sk={sk} />}
-      {phone && plus && <div className="fixed inset-0 z-[9] bg-background/60" onClick={() => setPlus(false)} />}
+      {phone && plusPresence.mounted && (
+        <div
+          className="et-modal-scrim fixed inset-0 z-[9] bg-background/60"
+          data-state={plusPresence.state}
+          data-closing={plusPresence.closing ? "" : undefined}
+          onClick={() => setPlus(false)}
+          aria-hidden="true"
+        />
+      )}
       {phone && card && (
         <ActionSheet
           open={tools}

@@ -14,6 +14,8 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { SmoothFold } from "@/components/ui/smooth-fold";
+import { EXIT_MS, usePresence, useRetainedValue } from "@/lib/motion-presence";
 import type { CalendarEditScope, CalendarInfo, CalendarOccurrence } from "@/lib/api";
 import {
   describeRRule,
@@ -23,8 +25,8 @@ import {
 } from "./calendar-utils";
 
 interface EventPopoverProps {
-  event: CalendarOccurrence;
-  anchorRect: DOMRect;
+  event: CalendarOccurrence | null;
+  anchorRect: DOMRect | null;
   locale: string;
   calMap: Map<string, CalendarInfo>;
   noteTitle?: string | null;
@@ -52,15 +54,24 @@ export function EventPopover({
   isPhone,
 }: EventPopoverProps) {
   const cardRef = useRef<HTMLDivElement>(null);
+  const open = Boolean(event && anchorRect);
+  const presence = usePresence(open, EXIT_MS.pop);
+  const shownEvent = useRetainedValue(event, presence.mounted);
+  const shownAnchor = useRetainedValue(anchorRect, presence.mounted);
+  const shownNoteTitle = useRetainedValue(open ? (noteTitle ?? null) : null, presence.mounted);
   const [confirmScope, setConfirmScope] = useState(false);
   const [pos, setPos] = useState<{ left: number; top: number }>(() => ({
-    left: Math.max(12, Math.min(window.innerWidth - 344, anchorRect.right + 10)),
-    top: Math.max(12, Math.min(window.innerHeight - 300, anchorRect.top)),
+    left: anchorRect ? Math.max(12, Math.min(window.innerWidth - 344, anchorRect.right + 10)) : 12,
+    top: anchorRect ? Math.max(12, Math.min(window.innerHeight - 300, anchorRect.top)) : 12,
   }));
+
+  useEffect(() => {
+    if (open) setConfirmScope(false);
+  }, [open, event?.id, event?.startAt]);
 
   useLayoutEffect(() => {
     const el = cardRef.current;
-    if (!el) return;
+    if (!open || !el || !shownAnchor) return;
     const w = el.offsetWidth;
     const h = el.offsetHeight;
     const vw = window.innerWidth;
@@ -70,14 +81,15 @@ export function EventPopover({
       setPos({ left: Math.max(12, Math.round((vw - w) / 2)), top: Math.max(12, Math.min(vh - h - 84, Math.round((vh - h) / 2))) });
       return;
     }
-    let left = anchorRect.right + 10;
-    if (left + w > vw - 12) left = anchorRect.left - w - 10;
-    if (left < 12) left = Math.max(12, Math.min(vw - w - 12, anchorRect.left));
-    const top = Math.max(12, Math.min(vh - h - 12, anchorRect.top));
+    let left = shownAnchor.right + 10;
+    if (left + w > vw - 12) left = shownAnchor.left - w - 10;
+    if (left < 12) left = Math.max(12, Math.min(vw - w - 12, shownAnchor.left));
+    const top = Math.max(12, Math.min(vh - h - 12, shownAnchor.top));
     setPos({ left, top });
-  }, [anchorRect, confirmScope]);
+  }, [open, shownAnchor, confirmScope]);
 
   useEffect(() => {
+    if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.stopPropagation();
@@ -86,21 +98,30 @@ export function EventPopover({
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [onClose]);
+  }, [open, onClose]);
 
-  const color = eventColor(event, calMap);
-  const cal = calMap.get(event.calendarId);
-  const repeatText = describeRRule(event.rrule, locale);
+  if (!presence.mounted || !shownEvent) return null;
+
+  const color = eventColor(shownEvent, calMap);
+  const cal = calMap.get(shownEvent.calendarId);
+  const repeatText = describeRRule(shownEvent.rrule, locale);
 
   return (
     <>
-      <div className="fixed inset-0 z-[65]" onClick={onClose} aria-hidden="true" />
+      <div
+        className="et-modal-scrim fixed inset-0 z-[65]"
+        data-state={presence.state}
+        data-closing={presence.closing ? "" : undefined}
+        onClick={onClose}
+        aria-hidden="true"
+      />
       <div
         ref={cardRef}
         className="cal-popover-card"
         style={{ left: pos.left, top: pos.top }}
         role="dialog"
-        aria-label={event.title}
+        aria-label={shownEvent.title}
+        {...presence.props}
       >
         {/* Top actions */}
         <div className="mb-2 flex items-start justify-between gap-3">
@@ -111,9 +132,9 @@ export function EventPopover({
             />
             <div className="min-w-0">
               <h3 className="break-words text-[15px] font-semibold leading-snug text-foreground">
-                {event.title}
+                {shownEvent.title}
               </h3>
-              {event.status === "tentative" && (
+              {shownEvent.status === "tentative" && (
                 <span className="mt-1 inline-block rounded border border-dashed border-[var(--cal-hairline)] px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
                   Tentative
                 </span>
@@ -124,7 +145,7 @@ export function EventPopover({
             <button
               type="button"
               className="cal-icon-btn !h-7 !w-7"
-              onClick={() => onEdit(event)}
+              onClick={() => onEdit(shownEvent)}
               title="Edit event"
               aria-label="Edit event"
             >
@@ -133,7 +154,7 @@ export function EventPopover({
             <button
               type="button"
               className="cal-icon-btn !h-7 !w-7"
-              onClick={() => onDuplicate(event)}
+              onClick={() => onDuplicate(shownEvent)}
               title="Duplicate event"
               aria-label="Duplicate event"
             >
@@ -143,8 +164,8 @@ export function EventPopover({
               type="button"
               className="cal-icon-btn !h-7 !w-7 hover:!text-destructive"
               onClick={() => {
-                if (event.isRecurring) setConfirmScope((v) => !v);
-                else onDelete(event, "all");
+                if (shownEvent.isRecurring) setConfirmScope((v) => !v);
+                else onDelete(shownEvent, "all");
               }}
               title="Delete event"
               aria-label="Delete event"
@@ -164,35 +185,37 @@ export function EventPopover({
         </div>
 
         {/* Inline 3-option scope prompt when deleting a recurring event */}
-        {confirmScope && (
-          <div className="mb-3 rounded-lg border border-[var(--cal-hairline)] bg-card p-2.5">
-            <p className="mb-2 text-xs font-medium text-foreground">Delete recurring event</p>
-            <div className="flex flex-col gap-1">
-              {(
-                [
-                  ["this", "This event"],
-                  ["following", "This and following"],
-                  ["all", "All events"],
-                ] as const
-              ).map(([scope, label]) => (
-                <Button
-                  key={scope}
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 justify-start px-2 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
-                  onClick={() => onDelete(event, scope)}
-                >
-                  {label}
-                </Button>
-              ))}
+        <SmoothFold open={confirmScope} unmountWhenClosed>
+          <div className="pb-3">
+            <div className="rounded-lg border border-[var(--cal-hairline)] bg-card p-2.5">
+              <p className="mb-2 text-xs font-medium text-foreground">Delete recurring event</p>
+              <div className="flex flex-col gap-1">
+                {(
+                  [
+                    ["this", "This event"],
+                    ["following", "This and following"],
+                    ["all", "All events"],
+                  ] as const
+                ).map(([scope, label]) => (
+                  <Button
+                    key={scope}
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 justify-start px-2 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
+                    onClick={() => onDelete(shownEvent, scope)}
+                  >
+                    {label}
+                  </Button>
+                ))}
+              </div>
             </div>
           </div>
-        )}
+        </SmoothFold>
 
         {/* Details */}
         <div className="flex flex-col gap-2 text-xs text-muted-foreground">
           <div className="cal-tabular pl-5 text-[12.5px] text-foreground/90">
-            {formatEventWhen(event, locale)}
+            {formatEventWhen(shownEvent, locale)}
           </div>
 
           {repeatText && (
@@ -202,38 +225,38 @@ export function EventPopover({
             </div>
           )}
 
-          {event.isOverride && !repeatText && (
+          {shownEvent.isOverride && !repeatText && (
             <div className="flex items-center gap-2">
               <Repeat className="size-3.5 shrink-0 opacity-75" />
               <span>Modified occurrence</span>
             </div>
           )}
 
-          {event.location && (
+          {shownEvent.location && (
             <div className="flex items-start gap-2">
               <MapPin className="mt-0.5 size-3.5 shrink-0 opacity-75" />
-              <span className="break-words text-foreground/85">{event.location}</span>
+              <span className="break-words text-foreground/85">{shownEvent.location}</span>
             </div>
           )}
 
-          {event.url && (
+          {shownEvent.url && (
             <div className="flex items-center gap-2">
               <ExternalLink className="size-3.5 shrink-0 opacity-75" />
               <a
-                href={event.url}
+                href={shownEvent.url}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="truncate text-primary hover:underline"
               >
-                {event.url.replace(/^https?:\/\//i, "")}
+                {shownEvent.url.replace(/^https?:\/\//i, "")}
               </a>
             </div>
           )}
 
-          {event.reminders.length > 0 && (
+          {shownEvent.reminders.length > 0 && (
             <div className="flex items-start gap-2">
               <Bell className="mt-0.5 size-3.5 shrink-0 opacity-75" />
-              <span>{event.reminders.map(formatReminderLabel).join(", ")}</span>
+              <span>{shownEvent.reminders.map(formatReminderLabel).join(", ")}</span>
             </div>
           )}
 
@@ -249,34 +272,34 @@ export function EventPopover({
             </div>
           )}
 
-          {(event.linkedDeck || (event.linkedNoteId && !isPhone)) && (
+          {(shownEvent.linkedDeck || (shownEvent.linkedNoteId && !isPhone)) && (
             <div className="mt-1 flex flex-wrap gap-1.5 pl-5">
-              {event.linkedDeck && (
+              {shownEvent.linkedDeck && (
                 <button
                   type="button"
                   className="inline-flex h-6 items-center gap-1.5 rounded-md border border-[var(--cal-hairline)] bg-card px-2 text-[11px] font-medium text-foreground transition-colors hover:bg-[var(--cal-hover)]"
-                  onClick={() => onOpenDeck(event.linkedDeck!)}
+                  onClick={() => onOpenDeck(shownEvent.linkedDeck!)}
                 >
                   <BookOpen className="size-3 text-primary" />
-                  <span className="max-w-[180px] truncate">{event.linkedDeck}</span>
+                  <span className="max-w-[180px] truncate">{shownEvent.linkedDeck}</span>
                 </button>
               )}
-              {event.linkedNoteId && !isPhone && (
+              {shownEvent.linkedNoteId && !isPhone && (
                 <button
                   type="button"
                   className="inline-flex h-6 items-center gap-1.5 rounded-md border border-[var(--cal-hairline)] bg-card px-2 text-[11px] font-medium text-foreground transition-colors hover:bg-[var(--cal-hover)]"
-                  onClick={() => onOpenNote(event.linkedNoteId!)}
+                  onClick={() => onOpenNote(shownEvent.linkedNoteId!)}
                 >
                   <FileText className="size-3 text-primary" />
-                  <span className="max-w-[180px] truncate">{noteTitle || "Open linked note"}</span>
+                  <span className="max-w-[180px] truncate">{shownNoteTitle || "Open linked note"}</span>
                 </button>
               )}
             </div>
           )}
 
-          {event.description.trim() && (
+          {shownEvent.description.trim() && (
             <p className="mt-1 max-h-28 overflow-y-auto whitespace-pre-wrap break-words border-t border-[var(--cal-hairline)] pt-2 text-[12px] leading-relaxed text-foreground/85">
-              {event.description}
+              {shownEvent.description}
             </p>
           )}
         </div>

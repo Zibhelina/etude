@@ -1,7 +1,7 @@
 // The phone shell ("Score", see docs/mobile-design.md): a floating tab pill with the Ask circle beside it,
 // the big serif page title that folds into a slim bar on scroll, and the bottom action sheet.
 // Only phones get it (lib/device.ts), at any width; a narrow desktop window keeps the sidebar.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { LibraryIcon, MarketIcon, StatsIcon } from "@/components/nav-icons";
 import { MyAvatar } from "@/components/avatar";
 import { Logo } from "@/components/logo";
@@ -9,6 +9,7 @@ import { useMinimiFaces } from "@/components/minimi-faces";
 import { useMinimiFace } from "@/lib/minimi-face";
 import { navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
+import { EXIT_MS, usePresence } from "@/lib/motion-presence";
 import { useI18n } from "@/lib/i18n";
 
 // Browse and Card types open from the Library's magnifier, so they light the Library tab. "You" is your picture alone.
@@ -158,25 +159,56 @@ export type SheetAction = { label: React.ReactNode; icon?: React.ComponentType<{
  */
 export function ActionSheet({ open, onClose, title, description, groups }: { open: boolean; onClose(): void; title?: React.ReactNode; description?: React.ReactNode; groups: SheetAction[][] }) {
   const { t } = useI18n();
+  const presence = usePresence(open, EXIT_MS.drawer);
   const [drag, setDrag] = useState(0);
+  const [exitDragY, setExitDragY] = useState(0);
   const start = useRef<number | null>(null);
   useEffect(() => {
     if (!open) return;
     setDrag(0);
+    setExitDragY(0);
     const h = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
   }, [open, onClose]);
-  if (!open) return null;
+  if (!presence.mounted) return null;
   return (
-    <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label={typeof title === "string" ? title : t("shell.phone.actionsAria")}>
-      <div className="score-scrim absolute inset-0" onClick={onClose} />
+    <div
+      className="fixed inset-0 z-50"
+      role="dialog"
+      aria-modal="true"
+      aria-label={typeof title === "string" ? title : t("shell.phone.actionsAria")}
+      data-state={presence.state}
+      data-closing={presence.closing ? "" : undefined}
+      aria-hidden={presence.closing || undefined}
+      inert={presence.closing || undefined}
+    >
+      <div
+        className="score-scrim absolute inset-0"
+        data-state={presence.state}
+        data-closing={presence.closing ? "" : undefined}
+        onClick={onClose}
+      />
       <div
         className="score-sheet absolute inset-x-0 bottom-0 rounded-t-[1.75rem] border-t bg-card px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]"
-        style={{ transform: drag ? `translateY(${drag}px)` : undefined, transition: drag ? "none" : undefined }}
+        data-state={presence.state}
+        data-closing={presence.closing ? "" : undefined}
+        onAnimationEnd={presence.onAnimationEnd}
+        style={
+          presence.closing
+            ? ({ "--sheet-y": `${exitDragY}px` } as CSSProperties)
+            : { transform: drag ? `translateY(${drag}px)` : undefined, transition: drag ? "none" : undefined }
+        }
         onPointerDown={(e) => { if ((e.target as HTMLElement).closest("[data-grab]")) start.current = e.clientY; }}
         onPointerMove={(e) => { if (start.current != null) setDrag(Math.max(0, e.clientY - start.current)); }}
-        onPointerUp={() => { if (drag > 80) onClose(); start.current = null; setDrag(0); }}
+        onPointerUp={() => {
+          if (drag > 80) {
+            setExitDragY(drag);
+            onClose();
+          }
+          start.current = null;
+          setDrag(0);
+        }}
         onPointerCancel={() => { start.current = null; setDrag(0); }}
       >
         <div data-grab className="flex touch-none justify-center pt-2.5 pb-3"><span className="h-1 w-9 rounded-full bg-foreground/20" /></div>

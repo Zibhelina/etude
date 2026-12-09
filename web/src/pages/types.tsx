@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils";
 import { useHScroll } from "@/lib/hscroll";
 import { PhoneBrowseNav } from "@/components/phone-shell";
 import { fmtNumber, t as defaultT, useI18n } from "@/lib/i18n";
+import { useRetainedValue } from "@/lib/motion-presence";
 
 /** `/types` is the gallery, `/types/<id>` a type's page, `/types/<id>?edit=1` its editor. */
 export function TypesPage({ id }: { id: string | null }) {
@@ -72,6 +73,7 @@ function TypeLibrary() {
   const [moving, setMoving] = useState<MoveTarget | null>(null);
   const [folderDialog, setFolderDialog] = useState<FolderDialog | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
+  const shownDeleting = useRetainedValue(deleting);
   const [dropAt, setDropAt] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [searching, setSearching] = useState(false);
@@ -372,15 +374,15 @@ function TypeLibrary() {
       <ImportTypesDialog open={importing} onOpenChange={setImporting} types={all} onDone={reload} />
       <MoveDialog target={moving} folders={folders} onOpenChange={(o) => !o && setMoving(null)} onMoveType={moveType} onMoveFolder={moveFolder} />
       <FolderNameDialog state={folderDialog} folders={folders} onOpenChange={(o) => !o && setFolderDialog(null)} onDone={async () => { await reload(); }} />
-      <AlertDialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(null)}>
+      <AlertDialog open={Boolean(deleting)} onOpenChange={(o) => !o && setDeleting(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{tr("editor.types.deleteFolderTitle", { name: deleting ? leaf(deleting) : "" })}</AlertDialogTitle>
+            <AlertDialogTitle>{tr("editor.types.deleteFolderTitle", { name: shownDeleting ? leaf(shownDeleting) : "" })}</AlertDialogTitle>
             <AlertDialogDescription>
-              {deleting && deepCount(deleting) > 0
-                ? parentOf(deleting)
-                  ? tr("editor.types.deleteFolderDescParent", { count: deepCount(deleting), n: fmtNumber(deepCount(deleting)), parent: leaf(parentOf(deleting)) })
-                  : tr("editor.types.deleteFolderDescNoParent", { count: deepCount(deleting), n: fmtNumber(deepCount(deleting)) })
+              {shownDeleting && deepCount(shownDeleting) > 0
+                ? parentOf(shownDeleting)
+                  ? tr("editor.types.deleteFolderDescParent", { count: deepCount(shownDeleting), n: fmtNumber(deepCount(shownDeleting)), parent: leaf(parentOf(shownDeleting)) })
+                  : tr("editor.types.deleteFolderDescNoParent", { count: deepCount(shownDeleting), n: fmtNumber(deepCount(shownDeleting)) })
                 : tr("editor.types.deleteFolderDescEmpty")}
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -388,8 +390,9 @@ function TypeLibrary() {
             <AlertDialogCancel>{tr("editor.common.cancel")}</AlertDialogCancel>
             <AlertDialogAction
               onClick={async () => {
+                if (!deleting) return;
                 try {
-                  await api.deleteTypeFolder(deleting!);
+                  await api.deleteTypeFolder(deleting);
                   await reload();
                 } catch (e) {
                   toast.error((e as Error).message);

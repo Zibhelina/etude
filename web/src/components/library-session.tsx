@@ -1,10 +1,11 @@
 // The top of the Library: today's session (what's due and from where), the compact "done for today"
 // panel once it's all done, and a full-screen celebration on every fifth day of a streak, shown once.
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUpRight, Check, FastForward, Play, Sprout, Upload } from "lucide-react";
 import type { DeckNode, Stats } from "@/lib/api";
 import { navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
+import { EXIT_MS, usePresence, useRetainedValue } from "@/lib/motion-presence";
 import { useFunMode } from "@/lib/fun";
 import { fmtNumber, t as tr, useI18n } from "@/lib/i18n";
 import { Mark } from "@/components/phone-shell";
@@ -552,23 +553,49 @@ export function useMilestone(stats: Stats | null, allDone: boolean) {
   return { show, close };
 }
 
-export function StreakCelebration({ stats, onClose }: { stats: Stats; onClose(): void }) {
+export function StreakCelebration({ open, stats, onClose }: { open?: boolean; stats: Stats | null; onClose(): void }) {
   const { t, fmtNumber: fn } = useI18n();
   const fun = useFunMode();
-  const n = stats.streak;
+  const controlled = open !== undefined;
+  const [localOpen, setLocalOpen] = useState(true);
+  const isOpen = controlled ? Boolean(open && stats) : localOpen && Boolean(stats);
+  const presence = usePresence(isOpen, EXIT_MS.modal);
+  const shown = useRetainedValue(isOpen ? stats : null, presence.mounted);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  const finishedRef = useRef(false);
+  const dismiss = useCallback(() => {
+    if (controlled) closeRef.current();
+    else setLocalOpen(false);
+  }, [controlled]);
   useEffect(() => {
+    if (!controlled && !localOpen && !presence.mounted && !finishedRef.current) {
+      finishedRef.current = true;
+      closeRef.current();
+    }
+  }, [controlled, localOpen, presence.mounted]);
+  useEffect(() => {
+    if (!isOpen) return;
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape" || e.key === "Enter" || e.key === " ") {
         e.preventDefault();
-        onClose();
+        dismiss();
       }
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [onClose]);
+  }, [isOpen, dismiss]);
   const confetti = useMemo(() => Array.from({ length: 26 }, (_, i) => ({ x: (i * 37) % 100, d: (i % 7) * 120, r: (i * 53) % 360, c: i % 5 })), []);
+  if (!presence.mounted || !shown) return null;
+  const n = shown.streak;
   return (
-    <div role="dialog" aria-modal="true" aria-label={t("decks.session.dayStreakAria", { count: n, n: fn(n) })} className="lib-celebrate fixed inset-0 z-[60] grid place-items-center overflow-y-auto bg-background">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={t("decks.session.dayStreakAria", { count: n, n: fn(n) })}
+      className="lib-celebrate fixed inset-0 z-[60] grid place-items-center overflow-y-auto bg-background"
+      {...presence.props}
+    >
       <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
         {confetti.map((p, i) => <b key={i} className="lib-confetti" style={{ left: `${p.x}%`, animationDelay: `${p.d}ms`, ["--r" as string]: `${p.r}deg`, background: `var(--lib-confetti-${p.c})` }} />)}
       </div>
@@ -589,9 +616,9 @@ export function StreakCelebration({ stats, onClose }: { stats: Stats; onClose():
           <b className="lib-pop text-[4.4rem] leading-none font-extrabold tracking-[-0.04em] text-[var(--lib-streak)] tabular sm:text-[5.25rem]">{fn(n)}</b>
         </div>
         <div className="mb-5 text-[20px] font-bold text-[var(--lib-streak-ink)]">{t("decks.session.dayStreakLabel")}</div>
-        <WeekDots stats={stats} size="lg" />
+        <WeekDots stats={shown} size="lg" />
         <p className="mt-6 mb-7 text-[15px] leading-relaxed text-balance text-muted-foreground">{t("decks.session.streakBody", { count: n, n: fn(n) })}</p>
-        <PrimaryButton className="h-[3.25rem] w-full max-w-[21rem] text-[17px]" onClick={onClose}>{t("decks.session.continue")}</PrimaryButton>
+        <PrimaryButton className="h-[3.25rem] w-full max-w-[21rem] text-[17px]" onClick={dismiss}>{t("decks.session.continue")}</PrimaryButton>
       </div>
     </div>
   );

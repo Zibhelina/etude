@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { FACES, faceSrc, setMinimiFace, useMinimiFaceId, type FaceId } from "@/lib/minimi-face";
+import { EXIT_MS, prefersReducedMotion } from "@/lib/motion-presence";
 import { cn } from "@/lib/utils";
 import { t, useI18n } from "@/lib/i18n";
 
@@ -64,15 +65,48 @@ function swallowNextClick() {
 export function useMinimiFaces() {
   const [st, setSt] = useState<State>(null);
   const [hot, setHot] = useState<number | null>(null);
+  const [closingSnap, setClosingSnap] = useState<{ st: NonNullable<State>; pos: [number, number][]; hot: number | null } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const live = useRef<State>(null);
   live.current = st;
+  const hotRef = useRef<number | null>(null);
+  hotRef.current = hot;
   const pos = st?.phase === "open" ? layout(st.a) : [];
   const posRef = useRef(pos);
   posRef.current = pos;
 
+  const cancelClose = () => {
+    if (closeTimer.current !== null) {
+      clearTimeout(closeTimer.current);
+      closeTimer.current = null;
+    }
+    setClosingSnap(null);
+  };
+
+  useEffect(() => {
+    return () => {
+      clearTimeout(timer.current);
+      if (closeTimer.current !== null) clearTimeout(closeTimer.current);
+    };
+  }, []);
+
   const close = () => {
     clearTimeout(timer.current);
+    const cur = live.current;
+    if (cur?.phase === "open" && !prefersReducedMotion()) {
+      if (closeTimer.current !== null) clearTimeout(closeTimer.current);
+      setClosingSnap({ st: cur, pos: posRef.current, hot: hotRef.current });
+      setSt(null);
+      setHot(null);
+      const closeMs = Math.max(EXIT_MS.faces, (FACES.length - 1) * 5 + 220 + 20);
+      closeTimer.current = setTimeout(() => {
+        closeTimer.current = null;
+        setClosingSnap(null);
+      }, closeMs);
+      return;
+    }
+    cancelClose();
     setSt(null);
     setHot(null);
   };
@@ -92,6 +126,7 @@ export function useMinimiFaces() {
 
   const onPointerDown = (e: React.PointerEvent<HTMLElement>) => {
     if (e.button > 0 || live.current) return;
+    cancelClose();
     const a = anchorOf(e.currentTarget);
     const sx = e.clientX, sy = e.clientY;
     setSt({ a, phase: "press", held: true });
@@ -138,12 +173,19 @@ export function useMinimiFaces() {
     return () => removeEventListener("keydown", k);
   }, [st?.phase]);
 
-  const openAt = (el: Element) => setSt({ a: anchorOf(el), phase: "open", held: false });
-  const node = st ? createPortal(<Fan st={st} pos={pos} hot={hot} onPick={pick} onClose={close} />, document.body) : null;
+  const openAt = (el: Element) => {
+    cancelClose();
+    setSt({ a: anchorOf(el), phase: "open", held: false });
+  };
+  const renderSt = st ?? closingSnap?.st ?? null;
+  const renderPos = st ? pos : closingSnap?.pos ?? [];
+  const renderHot = st ? hot : closingSnap?.hot ?? null;
+  const closing = !st && Boolean(closingSnap);
+  const node = renderSt ? createPortal(<Fan st={renderSt} pos={renderPos} hot={renderHot} closing={closing} onPick={pick} onClose={close} />, document.body) : null;
   return { onPointerDown, onContextMenu: (e: React.MouseEvent) => e.preventDefault(), openAt, node, open: st?.phase === "open" };
 }
 
-function Fan({ st, pos, hot, onPick, onClose }: { st: NonNullable<State>; pos: [number, number][]; hot: number | null; onPick(i: number): void; onClose(): void }) {
+function Fan({ st, pos, hot, closing, onPick, onClose }: { st: NonNullable<State>; pos: [number, number][]; hot: number | null; closing: boolean; onPick(i: number): void; onClose(): void }) {
   const { t } = useI18n();
   const cur = useMinimiFaceId();
   const [out, setOut] = useState(false);
@@ -156,9 +198,15 @@ function Fan({ st, pos, hot, onPick, onClose }: { st: NonNullable<State>; pos: [
   const { a } = st;
   const still = reduced();
   return (
-    <div data-minimi-faces className="minimi-faces">
+    <div
+      data-minimi-faces
+      data-closing={closing ? "" : undefined}
+      aria-hidden={closing || undefined}
+      inert={closing || undefined}
+      className="minimi-faces"
+    >
       {/* backdrop-filter set inline: the CSS minifier keeps only the -webkit- copy, which Chrome ignores. */}
-      {open && <div className={cn("mf-scrim", out && "on")} onClick={onClose} aria-hidden style={out ? { backdropFilter: "blur(3px)", WebkitBackdropFilter: "blur(3px)" } : undefined} />}
+      {open && <div className={cn("mf-scrim", out && !closing && "on")} onClick={closing ? undefined : onClose} aria-hidden style={out && !closing ? { backdropFilter: "blur(3px)", WebkitBackdropFilter: "blur(3px)" } : undefined} />}
       {/* The hold ring: only while pressing, gone once the fan is out (so no stray dot is left on him). */}
       {st.phase === "press" && !still && (
         <svg className="mf-hold" style={{ left: a.x - a.r - 5, top: a.y - a.r - 5, width: a.r * 2 + 10, height: a.r * 2 + 10 }} viewBox="0 0 100 100" aria-hidden>
@@ -171,6 +219,9 @@ function Fan({ st, pos, hot, onPick, onClose }: { st: NonNullable<State>; pos: [
           <div role="listbox" aria-label={t("agent.minimi.facePickerAria")} className="contents">
             {FACES.map((id: FaceId, i) => {
               const [x, y] = pos[i];
+              const dx = a.x - x;
+              const dy = a.y - y;
+              const outDelay = (FACES.length - 1 - i) * 5;
               return (
                 <button
                   key={id}
@@ -178,15 +229,22 @@ function Fan({ st, pos, hot, onPick, onClose }: { st: NonNullable<State>; pos: [
                   role="option"
                   aria-selected={id === cur}
                   aria-label={t(`agent.minimi.face.${id}`)}
-                  autoFocus={id === cur && !st.held}
-                  onClick={() => onPick(i)}
+                  autoFocus={id === cur && !st.held && !closing}
+                  onClick={() => !closing && onPick(i)}
                   className={cn("mf-face", id === cur && "is-on", hot === i && "is-hot")}
                   style={{
                     left: x - FACE / 2,
                     top: y - FACE / 2,
-                    transform: out || still ? "none" : `translate(${a.x - x}px, ${a.y - y}px) scale(.3)`,
-                    opacity: out || still ? 1 : 0,
-                    transitionDelay: still ? "0ms" : `${i * 14}ms`,
+                    transform: closing
+                      ? `translate3d(${dx}px, ${dy}px, 0) scale(0.35)`
+                      : out || still
+                        ? "none"
+                        : `translate(${dx}px, ${dy}px) scale(.3)`,
+                    opacity: closing ? 0 : out || still ? 1 : 0,
+                    transitionDelay: still ? "0ms" : closing ? `${outDelay}ms` : `${i * 14}ms`,
+                    ["--mf-dx" as string]: `${dx}px`,
+                    ["--mf-dy" as string]: `${dy}px`,
+                    ["--mf-out-delay" as string]: still ? "0ms" : `${outDelay}ms`,
                   }}
                 >
                   <img src={faceSrc(id)} alt="" draggable={false} />

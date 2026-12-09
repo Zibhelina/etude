@@ -3,7 +3,7 @@
 import { Extension, type Editor, type Range } from "@tiptap/core";
 import Suggestion, { type SuggestionProps } from "@tiptap/suggestion";
 import { PluginKey } from "@tiptap/pm/state";
-import { createRoot, type Root } from "react-dom/client";
+import { createSuggestionPortal } from "@/editor/suggestion-portal";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { t as tr, useI18n } from "@/lib/i18n";
@@ -179,47 +179,46 @@ export const SlashCommand = Extension.create({
         items: ({ query }: { query: string }) => filterSlash(query),
         command: ({ editor, range, props }: { editor: Editor; range: Range; props: SlashItem }) => props.run(editor, range),
         render: () => {
-          let host: HTMLDivElement | null = null;
-          let root: Root | null = null;
+          const portal = createSuggestionPortal("note-slash-host");
           const handle: { current: MenuHandle | null } = { current: null };
           let props: SuggestionProps<SlashItem, SlashItem> | null = null;
-          const place = () => {
+          const place = (host: HTMLDivElement) => {
             const r = props?.clientRect?.();
-            if (!host || !r) return;
+            if (!r) return;
             const h = host.offsetHeight || 300;
             const below = r.bottom + 6 + h < window.innerHeight;
             host.style.left = `${Math.min(r.left, window.innerWidth - host.offsetWidth - 8)}px`;
             host.style.top = `${below ? r.bottom + 6 : Math.max(8, r.top - h - 6)}px`;
           };
-          const draw = () => props && root?.render(<Menu items={props.items} onPick={(i) => props!.command(i)} handle={handle as any} />);
+          const schedulePlace = (host: HTMLDivElement) => {
+            requestAnimationFrame(() => {
+              if (portal.host === host) place(host);
+            });
+          };
+          const renderMenu = (p: SuggestionProps<SlashItem, SlashItem>) => (
+            <Menu items={p.items} onPick={(i) => p.command(i)} handle={handle as any} />
+          );
           return {
             onStart(p: SuggestionProps<SlashItem, SlashItem>) {
               props = p;
-              host = document.createElement("div");
-              host.className = "note-slash-host";
-              document.body.appendChild(host);
-              root = createRoot(host);
-              draw();
-              requestAnimationFrame(place);
+              portal.mount(renderMenu(p), schedulePlace);
             },
             onUpdate(p: SuggestionProps<SlashItem, SlashItem>) {
               props = p;
-              draw();
-              requestAnimationFrame(place);
+              portal.update(renderMenu(p), schedulePlace);
             },
             onKeyDown({ event }: { event: KeyboardEvent }) {
+              if (!portal.host) return false;
               if (event.key === "Escape") {
-                host?.remove();
+                portal.close();
                 return true;
               }
               return handle.current?.key(event) ?? false;
             },
             onExit() {
-              const r = root;
-              root = null;
-              setTimeout(() => r?.unmount());
-              host?.remove();
-              host = null;
+              props = null;
+              handle.current = null;
+              portal.close();
             },
           };
         },

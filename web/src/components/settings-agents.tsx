@@ -15,6 +15,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Switch } from "@/components/ui/switch";
+import { SmoothFold } from "@/components/ui/smooth-fold";
 import { Block, Card, Field, GroupLabel, REVEAL_EVENT, rich } from "@/components/settings-ui";
 import { t as translate, useI18n } from "@/lib/i18n";
 import { AgentAvatar } from "@/components/agent-avatar";
@@ -244,7 +245,9 @@ function AgentCard({ p, isDefault, models, hermes }: { p: ProfileView; isDefault
             <span className="min-w-0 flex-1 truncate text-muted-foreground">{t("settings.agents.look.toggleSubtitle")}</span>
             <ChevronRight className={cn("size-4 shrink-0 text-muted-foreground transition-transform", lookOpen && "rotate-90")} />
           </button>
-          {lookOpen && <LookEditor p={p} />}
+          <SmoothFold open={lookOpen} unmountWhenClosed>
+            <LookEditor p={p} />
+          </SmoothFold>
         </div>
       </Card>
     </div>
@@ -648,8 +651,8 @@ function HarnessBrain({
         >
           {t("settings.agents.harness.customToggle")}
         </button>
-        {customOpen && (
-          <div className="mt-2 flex flex-col gap-2.5">
+        <SmoothFold open={customOpen} unmountWhenClosed>
+          <div className="flex flex-col gap-2.5 pt-2">
             <Field label={t("settings.agents.harness.customCommandLabel")} hint={t("settings.agents.harness.customCommandHint")}>
               <Input
                 aria-label={t("settings.agents.harness.commandAria")}
@@ -689,7 +692,7 @@ function HarnessBrain({
               />
             </Field>
           </div>
-        )}
+        </SmoothFold>
       </div>
     </div>
   );

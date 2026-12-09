@@ -11,6 +11,7 @@ import read from "@/assets/minimi/read.webp";
 import down from "@/assets/minimi/down.webp";
 import look from "@/assets/minimi/look.webp";
 import { cn } from "@/lib/utils";
+import { usePresence } from "@/lib/motion-presence";
 
 import { useMinimiFaces } from "@/components/minimi-faces";
 import { PointMenu } from "@/components/point-menu";
@@ -97,6 +98,7 @@ export function MinimiCorner({ onOpen, shortcut, rightOffset = "0px", talking = 
     setSizeState(v);
   };
   const [resizing, setResizing] = useState(false);
+  const resizePresence = usePresence(resizing, 180);
   const [grip, setGrip] = useState(false);
   const faces = useMinimiFaces();
   useEffect(() => {
@@ -364,27 +366,26 @@ export function MinimiCorner({ onOpen, shortcut, rightOffset = "0px", talking = 
           </>
         )}
       </button>
-      {resizing && (
+      {resizePresence.mounted && (
         <>
-          <span aria-hidden className="minimi-frame pointer-events-none absolute inset-0 rounded-xl" />
-          <span role="slider" aria-label={t("agent.minimi.sizeSliderAria", { name })} aria-valuemin={MIN_S * 100} aria-valuemax={MAX_S * 100} aria-valuenow={Math.round(size * 100)} tabIndex={-1} onPointerDown={onGripDown} className="minimi-grip absolute" />
-          <span className="minimi-size pointer-events-none absolute left-1/2 rounded-full bg-popover px-2 py-0.5 text-[11.5px] font-medium whitespace-nowrap text-popover-foreground tabular-nums shadow-sm ring-1 ring-border">{fmtFixedPercent(size, 0)}</span>
+          <span aria-hidden data-state={resizePresence.state} data-closing={resizePresence.closing ? "" : undefined} onAnimationEnd={resizePresence.onAnimationEnd} className="minimi-frame pointer-events-none absolute inset-0 rounded-xl" />
+          <span role="slider" aria-label={t("agent.minimi.sizeSliderAria", { name })} aria-valuemin={MIN_S * 100} aria-valuemax={MAX_S * 100} aria-valuenow={Math.round(size * 100)} tabIndex={-1} data-state={resizePresence.state} data-closing={resizePresence.closing ? "" : undefined} onPointerDown={onGripDown} className="minimi-grip absolute" />
+          <span data-state={resizePresence.state} data-closing={resizePresence.closing ? "" : undefined} className="minimi-size pointer-events-none absolute left-1/2 rounded-full bg-popover px-2 py-0.5 text-[11.5px] font-medium whitespace-nowrap text-popover-foreground tabular-nums shadow-sm ring-1 ring-border">{fmtFixedPercent(size, 0)}</span>
         </>
       )}
       {!body && faces.node}
-      {menu && (
-        <PointMenu
-          x={menu.x}
-          y={menu.y}
-          onClose={() => setMenu(null)}
-          items={[
-            { label: t("agent.minimi.menu.resize"), onSelect: () => setResizing(true) },
-            ...(Math.abs(size - 1) > 0.005 ? [{ label: t("agent.minimi.menu.originalSize"), onSelect: () => (resizeTo(1), saveSize(1), stopResize()) }] : []),
-            "sep" as const,
-            { label: t("agent.minimi.menu.hide", { name }), onSelect: hide },
-          ]}
-        />
-      )}
+      <PointMenu
+        open={Boolean(menu)}
+        x={menu?.x ?? 0}
+        y={menu?.y ?? 0}
+        onClose={() => setMenu(null)}
+        items={[
+          { label: t("agent.minimi.menu.resize"), onSelect: () => setResizing(true) },
+          ...(Math.abs(size - 1) > 0.005 ? [{ label: t("agent.minimi.menu.originalSize"), onSelect: () => (resizeTo(1), saveSize(1), stopResize()) }] : []),
+          "sep" as const,
+          { label: t("agent.minimi.menu.hide", { name }), onSelect: hide },
+        ]}
+      />
     </div>
   );
 }

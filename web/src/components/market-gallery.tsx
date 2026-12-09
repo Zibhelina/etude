@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, Maximize2, Pause, Play, X } from "lucide-rea
 import { api, type MarketEntry } from "@/lib/api";
 import { EtudeImg, useEtudeSrc } from "@/lib/local-url";
 import { cn } from "@/lib/utils";
+import { EXIT_MS, usePresence, useRetainedValue, type PresenceResult } from "@/lib/motion-presence";
 import { HArrows, useHScroll } from "@/lib/hscroll";
 import { isPhone } from "@/lib/device";
 import { useI18n } from "@/lib/i18n";
@@ -117,6 +118,8 @@ function Gallery({ name, slides, cover }: { name: string; slides: Slide[]; cover
   const { t, fmtNumber } = useI18n();
   const row = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState<number | null>(null);
+  const lbPresence = usePresence(zoom !== null, EXIT_MS.modal);
+  const shownZoom = useRetainedValue(zoom, lbPresence.mounted);
   const shots = slides.map((s, j) => (s.kind === "image" ? j : -1)).filter((j) => j >= 0);
   const hs = useHScroll(row, { dep: slides.length });
   return (
@@ -144,17 +147,31 @@ function Gallery({ name, slides, cover }: { name: string; slides: Slide[]; cover
         )}
       </div>
       <HArrows edge={hs.edge} page={hs.page} label={t("market.gallery.arrowLabel")} className="inset" />
-      {zoom !== null && <Lightbox srcs={shots.map((j) => (slides[j] as { src: string }).src)} start={shots.indexOf(zoom)} name={name} onClose={() => setZoom(null)} onMove={() => {}} />}
+      {lbPresence.mounted && shownZoom != null && (
+        <Lightbox
+          srcs={shots.map((j) => (slides[j] as { src: string }).src)}
+          start={shots.indexOf(shownZoom)}
+          name={name}
+          open={zoom !== null}
+          presence={lbPresence}
+          onClose={() => setZoom(null)}
+          onMove={() => {}}
+        />
+      )}
     </section>
   );
 }
 
 /** Full-size screenshot viewer: ← → to move, Esc or a click outside to close. */
-function Lightbox({ srcs, start, name, onClose, onMove }: { srcs: string[]; start: number; name: string; onClose(): void; onMove(i: number): void }) {
+function Lightbox({ srcs, start, name, open, presence, onClose, onMove }: { srcs: string[]; start: number; name: string; open: boolean; presence: PresenceResult; onClose(): void; onMove(i: number): void }) {
   const { t, fmtNumber } = useI18n();
   const [i, setI] = useState(Math.max(0, start));
+  useEffect(() => {
+    if (open && start >= 0) setI(start);
+  }, [open, start]);
   useEffect(() => onMove(i), [i]);
   useEffect(() => {
+    if (!open) return;
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); onClose(); }
       else if (e.key === "ArrowRight") setI((x) => Math.min(srcs.length - 1, x + 1));
@@ -162,10 +179,20 @@ function Lightbox({ srcs, start, name, onClose, onMove }: { srcs: string[]; star
     };
     window.addEventListener("keydown", key, true);
     return () => window.removeEventListener("keydown", key, true);
-  }, [srcs.length, onClose]);
+  }, [open, srcs.length, onClose]);
   return createPortal(
-    <div className="market-lightbox" role="dialog" aria-modal="true" aria-label={t("market.gallery.lightboxLabel", { name, current: fmtNumber(i + 1), total: fmtNumber(srcs.length) })} onClick={onClose}>
-      <EtudeImg src={srcs[i]} alt={t("market.gallery.screenshotAlt", { name, n: fmtNumber(i + 1) })} onClick={(e) => e.stopPropagation()} />
+    <div
+      className="market-lightbox"
+      role="dialog"
+      aria-modal="true"
+      aria-label={t("market.gallery.lightboxLabel", { name, current: fmtNumber(i + 1), total: fmtNumber(srcs.length) })}
+      data-state={presence.state}
+      data-closing={presence.closing ? "" : undefined}
+      aria-hidden={presence.closing || undefined}
+      inert={presence.closing || undefined}
+      onClick={onClose}
+    >
+      <EtudeImg src={srcs[i]} alt={t("market.gallery.screenshotAlt", { name, n: fmtNumber(i + 1) })} onClick={(e) => e.stopPropagation()} onAnimationEnd={presence.onAnimationEnd} />
       <button type="button" className="market-lightbox-close" aria-label={t("market.action.close")} onClick={(e) => { e.stopPropagation(); onClose(); }}><X className="size-5" /></button>
       {srcs.length > 1 && (
         <>

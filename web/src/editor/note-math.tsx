@@ -8,6 +8,7 @@ import katex from "katex";
 import "katex/dist/katex.min.css";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
+import { EXIT_MS, usePresence } from "@/lib/motion-presence";
 
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
@@ -34,18 +35,26 @@ function MathView({ node, updateAttributes, selected, editor, getPos, deleteNode
   const [editing, setEditing] = useState(() => editable && !latex);
   const [draft, setDraft] = useState(latex);
   const box = useRef<HTMLTextAreaElement>(null);
+  const editingRef = useRef(editing);
+  editingRef.current = editing;
+  const editPresence = usePresence(Boolean(editing && editable), block ? 0 : EXIT_MS.pop);
   useEffect(() => setDraft(latex), [latex]);
   useEffect(() => {
     if (!editable) setEditing(false);
   }, [editable]);
   useEffect(() => {
-    if (editing && editable) requestAnimationFrame(() => {
-      box.current?.focus();
-      box.current?.setSelectionRange(box.current.value.length, box.current.value.length);
-    });
+    if (editing && editable) {
+      const raf = requestAnimationFrame(() => {
+        box.current?.focus();
+        box.current?.setSelectionRange(box.current.value.length, box.current.value.length);
+      });
+      return () => cancelAnimationFrame(raf);
+    }
   }, [editing, editable]);
   const shown = useMemo(() => render(editing && editable ? draft : latex, block), [editing, editable, draft, latex, block]);
   const done = (move: "after" | "stay" = "after") => {
+    if (!editingRef.current) return;
+    editingRef.current = false;
     if (!editor.isEditable) {
       setEditing(false);
       return;
@@ -70,12 +79,13 @@ function MathView({ node, updateAttributes, selected, editor, getPos, deleteNode
         onMouseDown={(e) => {
           if (!editor.isEditable) return;
           e.preventDefault();
+          editingRef.current = true;
           setEditing(true);
         }}
         dangerouslySetInnerHTML={{ __html: shown.html }}
       />
-      {editing && editable && (
-        <span className="note-math-edit" contentEditable={false}>
+      {editPresence.mounted && (
+        <span className="note-math-edit" contentEditable={false} {...editPresence.props}>
           <textarea
             ref={box}
             value={draft}

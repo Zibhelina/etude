@@ -7,6 +7,7 @@ import { presenceLabel, presenceStore, reportPresence } from "@/lib/presence";
 import { cssZoom } from "@/lib/pane-zoom";
 import type { SharePerson } from "@/lib/share";
 import { useI18n } from "@/lib/i18n";
+import { EXIT_MS, prefersReducedMotion } from "@/lib/motion-presence";
 
 /** Excalidraw's default white (or nothing) means "the page's background": the board stays see-through. */
 const pageBg = (c: unknown) => (!c || c === "#ffffff" || c === "#fff" || c === "#121212" ? "transparent" : String(c));
@@ -113,13 +114,54 @@ function StyleButton({ feed, dark }: { feed: StyleFeed; dark: boolean }) {
   const [open, setOpen] = useState(false);
   const [sw, setSw] = useState<Swatch>({ stroke: "#1e1e1e", fill: "transparent" });
   const [at, setAt] = useState<{ x: number; y: number; below: boolean } | null>(null);
+  const wasOpenRef = useRef(false);
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   feed.swatch = (s) => setSw((o) => (o.stroke === s.stroke && o.fill === s.fill ? o : s));
   feed.popup = () => setOpen(true);
 
   useEffect(() => {
     const board = ref.current?.parentElement;
-    board?.classList.toggle("exc-styles-open", open);
+    if (!board) return;
+    if (closeTimerRef.current !== null) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+    if (open) {
+      wasOpenRef.current = true;
+      board.classList.remove("exc-styles-closing");
+      board.classList.add("exc-styles-open");
+      return;
+    }
+    board.classList.remove("exc-styles-open");
+    if (!wasOpenRef.current) return;
+    wasOpenRef.current = false;
+    if (prefersReducedMotion()) {
+      board.classList.remove("exc-styles-closing");
+      return;
+    }
+    const menuLeft = board.querySelector<HTMLElement>(".excalidraw .App-menu__left");
+    const finish = () => {
+      if (closeTimerRef.current !== null) {
+        clearTimeout(closeTimerRef.current);
+        closeTimerRef.current = null;
+      }
+      menuLeft?.removeEventListener("animationend", onEnd);
+      board.classList.remove("exc-styles-closing");
+    };
+    const onEnd = (e: AnimationEvent) => {
+      if (e.target === menuLeft) finish();
+    };
+    board.classList.add("exc-styles-closing");
+    menuLeft?.addEventListener("animationend", onEnd);
+    closeTimerRef.current = setTimeout(finish, EXIT_MS.pop + 32);
+    return () => {
+      menuLeft?.removeEventListener("animationend", onEnd);
+      if (closeTimerRef.current !== null) {
+        clearTimeout(closeTimerRef.current);
+        closeTimerRef.current = null;
+      }
+    };
   }, [open]);
   useEffect(() => {
     ref.current?.parentElement?.classList.toggle("exc-style-below", !!at?.below);
@@ -158,7 +200,7 @@ function StyleButton({ feed, dark }: { feed: StyleFeed; dark: boolean }) {
     return () => {
       cancelAnimationFrame(frame); ro.disconnect(); mo.disconnect();
       board.removeEventListener("pointerdown", close, true); board.removeEventListener("keydown", esc, true);
-      board.classList.remove("exc-styles-open", "exc-style-below");
+      board.classList.remove("exc-styles-open", "exc-styles-closing", "exc-style-below");
     };
   }, []);
 

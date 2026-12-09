@@ -7,6 +7,7 @@ import { NoteIcon, NoteIconPicker } from "@/editor/note-icon";
 import { hexToHsv, hsvToHex, useDrag, type Hsv } from "@/components/accent-wheel";
 import { accentText } from "../../../../src/core/themes.ts";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
+import { SmoothFold } from "@/components/ui/smooth-fold";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { cn } from "@/lib/utils";
 import { t, useI18n } from "@/lib/i18n";
@@ -18,7 +19,7 @@ import { AgentAvatar } from "@/components/agent-avatar";
 import { profileFrom, useAgentProfiles } from "@/lib/agent-profiles";
 import { WebTabIcon, isWebTab, useWebTabs, webTitle } from "@/lib/web-tabs";
 import { GROUP_COLORS, groupOf, groupTint, isPinned, type GroupColor, type PaneNode, type TabGroup } from "@/lib/note-layout";
-import { display, isFile, isWeb } from "./helpers";
+import { display, isFile, isWeb, tabDisplay } from "./helpers";
 import type { MenuEntry } from "./tree";
 
 /** What a tab group's label does: rename, recolour, fold, dissolve, close. */
@@ -190,7 +191,9 @@ export function TabGroupChip({ g, act, shown }: { g: TabGroup; act: GroupActions
           {/* Any other colour: the rainbow opens a small mixer. */}
           <button type="button" role="radio" aria-checked={own} aria-label={t("notes.tabs.customColor")} title={t("notes.tabs.customColor")} data-color="own" aria-expanded={mixing || own} onClick={() => setMixing(true)} className={cn("note-tab-swatch is-own", own && "is-on")} style={own ? groupStyle(g.color) : undefined} />
         </div>
-        {(mixing || own) && <GroupColorMixer value={own ? g.color : "#5b93f0"} onChange={(hex) => act.edit(g.id, { color: hex as GroupColor })} />}
+        <SmoothFold open={Boolean(mixing || own)} unmountWhenClosed>
+          <GroupColorMixer value={own ? g.color : "#5b93f0"} onChange={(hex) => act.edit(g.id, { color: hex as GroupColor })} />
+        </SmoothFold>
         <div className="mt-2 flex flex-col border-t border-border pt-1.5">
           <button type="button" className="achat-act" onClick={() => (act.setEditing(null), act.ungroup(g.id))}>{t("notes.tabs.ungroup")}</button>
           <button type="button" className="achat-act" onClick={() => (act.setEditing(null), act.close(g.id))}>{t("notes.tabs.closeGroup")}</button>
@@ -267,7 +270,7 @@ export function NoteTabs({ pane, node, groupAct, iconAct, tabs, all, current, on
     const web = isWebTab(tid) ? webs[tid] : undefined;
     const screen = isScreenTab(tid) ? (screens[tid] ?? "/") : null;
     const n = by.get(tid) ?? { id: tid, title: screen ? screenTitle(screen) : chat ? chat.title || t("notes.tabs.newChat") : web || isWebTab(tid) ? webTitle(web) : t("notes.tabs.newTab"), kind: "page" as const, icon: null };
-    return { tid, n, title: display(n), pinned, chat, web, screen };
+    return { tid, n, title: tabDisplay(n), pinned, chat, web, screen };
   };
 
   const resolveMeta = (tid: string): TabAnimMeta => {

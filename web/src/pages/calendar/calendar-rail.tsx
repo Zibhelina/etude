@@ -20,6 +20,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { CalendarInfo } from "@/lib/api";
+import { EXIT_MS, usePresence } from "@/lib/motion-presence";
 import { MiniMonth } from "./mini-month";
 import {
   EXAM_COLOR,
@@ -83,6 +84,7 @@ export function CalendarRail({
   const [miniYear, setMiniYear] = useState(anchor.getFullYear());
   const [miniMonth, setMiniMonth] = useState(anchor.getMonth());
   const fileRef = useRef<HTMLInputElement>(null);
+  const backdropPresence = usePresence(open, EXIT_MS.modal);
 
   useEffect(() => {
     setMiniYear(anchor.getFullYear());
@@ -100,7 +102,14 @@ export function CalendarRail({
 
   return (
     <>
-      {open && <div className="cal-rail-backdrop" onClick={onCloseMobile} aria-hidden="true" />}
+      {backdropPresence.mounted && (
+        <div
+          className="cal-rail-backdrop"
+          onClick={onCloseMobile}
+          {...backdropPresence.props}
+          aria-hidden="true"
+        />
+      )}
       <aside className="cal-rail" data-open={open} aria-label="Calendars sidebar">
         <MiniMonth
           year={miniYear}

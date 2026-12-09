@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import type { CalendarEditScope, CalendarInfo } from "@/lib/api";
 import { CALENDAR_SWATCHES } from "./calendar-utils";
+import { useRetainedValue } from "@/lib/motion-presence";
 
 /* ----------------------------------------------------- Create / Edit Calendar */
 
@@ -308,12 +309,13 @@ interface DeleteCalendarDialogProps {
 }
 
 export function DeleteCalendarDialog({ calendar, onCancel, onConfirm }: DeleteCalendarDialogProps) {
+  const shownCal = useRetainedValue(calendar);
   const [busy, setBusy] = useState(false);
   return (
-    <Dialog open={calendar !== null} onOpenChange={(v) => !v && onCancel()}>
+    <Dialog open={Boolean(calendar)} onOpenChange={(v) => !v && onCancel()}>
       <DialogContent className="sm:max-w-[380px]">
         <DialogHeader>
-          <DialogTitle className="text-[15px] font-semibold">Delete “{calendar?.name}”?</DialogTitle>
+          <DialogTitle className="text-[15px] font-semibold">Delete “{shownCal?.name ?? ""}”?</DialogTitle>
           <DialogDescription className="text-xs">
             This removes the calendar and all of its events from your local collection.
           </DialogDescription>

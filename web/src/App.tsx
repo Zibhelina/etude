@@ -57,6 +57,7 @@ import { isScreenPath } from "@/lib/screen-tabs";
 import { isChatTab } from "@/lib/agent-dock";
 import { ScreenDataKey } from "@/components/screen-view";
 import { useI18n } from "@/lib/i18n";
+import { EXIT_MS, usePresence } from "@/lib/motion-presence";
 import { screenFromPath, trackScreen } from "@/lib/telemetry";
 
 /** First-run setup: shown when the collection has no decks and setup wasn't finished or skipped, or on request. */
@@ -340,6 +341,9 @@ export function App() {
   // Bumped after the assistant changed something, so the page remounts and reloads its data.
   const [dataKey, setDataKey] = useState(0);
   const [onboarding, setOnboarding, onboardingChecked] = useOnboarding(path === "/embed");
+  const panelPresence = usePresence(agent.open, EXIT_MS.drawer);
+  const miniPresence = usePresence(agent.mini, 245);
+  const onboardingPresence = usePresence(onboarding, EXIT_MS.modal);
   // A launch that showed first-run setup asked there already: no AI consent sheet after it.
   const sawOnboarding = useRef(false);
   if (onboarding) sawOnboarding.current = true;
@@ -466,7 +470,7 @@ export function App() {
           data-shell-root
           className="flex min-h-dvh"
           data-agent-open={agent.open}
-          style={{ "--agent-offset": agent.open ? `${agent.width}px` : "0px", } as React.CSSProperties}
+          style={{ "--agent-offset": panelPresence.mounted ? `${agent.width}px` : "0px" } as React.CSSProperties}
         >
           {!phone && <Sidebar path={onNotes && isChatTab(params.get("id")) ? "/agents" : path} mode={sbMode} onMode={setSbMode} />}
           {!phone && sbMode === "none" && <SidebarEdge onMode={setSbMode} />}
@@ -481,8 +485,10 @@ export function App() {
             )}
           </main>
           </ScreenDataKey.Provider>
-          {agent.open ? (
+          {panelPresence.mounted ? (
             <AgentPanel
+              closing={panelPresence.closing}
+              presenceProps={panelPresence.props}
               onProfile={setChatWith}
               width={agent.width}
               setWidth={agent.setWidth}
@@ -495,8 +501,9 @@ export function App() {
           ) : phone ? null : minimiOff || path === "/course" ? null : seated ? (
             <>
               <MinimiCorner key={lead.body === "minimi" ? "minimi" : lead.id} profile={lead} onOpen={() => agent.setMini((m) => !m)} shortcut={AGENT_SHORTCUT} talking={agent.mini} />
-              {agent.mini && (
+              {miniPresence.mounted && (
                 <MinimiChat
+                  presenceProps={miniPresence.props}
                   onProfile={setChatWith}
                   onClose={() => agent.setMini(false)}
                   onExpand={() => agent.setOpen(true)}
@@ -513,9 +520,10 @@ export function App() {
           {phone && <PhoneTabBar path={path} updateDot={updateDot} fun={fun} onAsk={() => agent.setOpen(true)} />}
         </div>
       )}
-      {onboarding && (
+      {onboardingPresence.mounted && (
         <Onboarding
           initialHref={launchHref}
+          presenceProps={onboardingPresence.props}
           onFinish={() => {
             setOnboarding(false);
             setDataKey((k) => k + 1);

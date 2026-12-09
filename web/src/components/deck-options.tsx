@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { SmoothFold } from "@/components/ui/smooth-fold";
 import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { fmtDateTime, fmtFixed, fmtList, fmtNumber, fmtPercent, t as tr, useI18n } from "@/lib/i18n";
 import { useReportTypeLabel } from "@/lib/report-type-label";
@@ -927,7 +928,7 @@ function WeightsGroup({ deck, value, inherited, source, dirty, onChange, onReset
         <h3 className="text-sm font-medium">{t("decks.options.weightsHeading")}</h3>
         <span className="ml-auto text-xs text-muted-foreground">{value ? t("decks.options.weightsCustom") : t("decks.options.weightsDefaults")}</span>
       </button>
-      {open && (
+      <SmoothFold open={open} unmountWhenClosed>
         <div className="rounded-[22px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] px-4 py-4 sm:px-5">
           <div className="mb-3 flex flex-wrap items-center gap-x-2.5 gap-y-1">
             <span className="text-sm font-medium">{labelOf("weights")}</span>
@@ -976,7 +977,7 @@ function WeightsGroup({ deck, value, inherited, source, dirty, onChange, onReset
             {result && <OptimizeReport result={result} onUse={() => { onChange(result.weights); setResult(null); toast.success(result.source.kind === "preset" ? t("decks.options.weightsInDraftPresetToast") : t("decks.options.weightsInDraftDeckToast")); }} />}
           </div>
         </div>
-      )}
+      </SmoothFold>
     </section>
   );
 }

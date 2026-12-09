@@ -9,6 +9,8 @@ import type { Node as PMNode } from "@tiptap/pm/model";
 import { ArrowDown, ArrowUp, CaseSensitive, ChevronRight, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
+import { EXIT_MS, usePresence, useRetainedValue } from "@/lib/motion-presence";
+import { SmoothFold } from "@/components/ui/smooth-fold";
 
 type Hit = { from: number; to: number };
 type FindState = { query: string; caseSensitive: boolean; hits: Hit[]; index: number; deco: DecorationSet };
@@ -112,7 +114,8 @@ export function findShortcut(e: KeyboardEvent): "find" | "replace" | null {
 }
 
 /** The bar at the top right of the page. `mode` says what it opened with; a new `ask` opens it again (focus, select). */
-export function FindBar({ editor, dock, mode, ask, onClose }: {
+export function FindBar({ open = true, editor, dock, mode, ask, onClose }: {
+  open?: boolean;
   editor: Editor;
   dock: HTMLElement;
   mode: "find" | "replace";
@@ -120,42 +123,76 @@ export function FindBar({ editor, dock, mode, ask, onClose }: {
   onClose(): void;
 }) {
   const { t, fmtNumber } = useI18n();
+  const presence = usePresence(open, EXIT_MS.bar);
   const [query, setQuery] = useState(() => findState(editor.state).query || lastQuery);
   const [replacing, setReplacing] = useState(mode === "replace");
   const [replacement, setReplacement] = useState(lastReplacement);
   const [, tick] = useState(0);
   const findInput = useRef<HTMLInputElement>(null);
   const replaceInput = useRef<HTMLInputElement>(null);
+  const wasOpen = useRef(false);
   const editable = editor.isEditable;
   const s = findState(editor.state);
   // The field to put the cursor in once it's on screen (before the next key, so none lands in the page).
   const want = useRef<"find" | "replace" | null>(null);
   useLayoutEffect(() => {
-    const input = want.current === "replace" ? replaceInput.current : want.current === "find" ? findInput.current : null;
+    if (!open) {
+      want.current = null;
+      return;
+    }
+    const target = want.current;
+    const input = target === "replace" ? replaceInput.current : target === "find" ? findInput.current : null;
     if (!input) return;
-    want.current = null;
-    input.focus();
-    input.select();
+    const tryFocus = () => {
+      if (want.current !== target) return true;
+      if (!input.isConnected || input.closest("[inert]")) return false;
+      want.current = null;
+      input.focus();
+      input.select();
+      return true;
+    };
+    if (tryFocus()) return;
+    let raf = 0;
+    let tries = 0;
+    const step = () => {
+      if (tryFocus() || ++tries > 6) return;
+      raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
   });
 
   // Each ask: the selection (one line of it) becomes the search, and the field is ready to type over.
   useLayoutEffect(() => {
+    if (!open) {
+      wasOpen.current = false;
+      return;
+    }
+    const opening = !wasOpen.current;
+    wasOpen.current = true;
     const { from, to, empty } = editor.state.selection;
     const picked = empty ? "" : editor.state.doc.textBetween(from, to, "\n");
-    const q = picked && !picked.includes("\n") && picked.length <= 200 ? picked : query;
+    const baseQuery = opening ? (findState(editor.state).query || lastQuery) : query;
+    const q = picked && !picked.includes("\n") && picked.length <= 200 ? picked : baseQuery;
     if (q !== query) setQuery(q);
+    if (opening && replacement !== lastReplacement) setReplacement(lastReplacement);
     setFind(editor, { query: q, at: from });
     if (mode === "replace" && editable) setReplacing(true);
+    else if (opening) setReplacing(false);
     want.current = mode === "replace" && editable && q ? "replace" : "find";
     tick((n) => n + 1);
     show();
-  }, [ask]);
+  }, [open, ask]);
   useEffect(() => {
+    if (!open) return;
     const h = () => tick((n) => n + 1);
     editor.on("transaction", h);
     return () => void editor.off("transaction", h);
-  }, [editor]);
+  }, [open, editor]);
   // Gone with the bar: the highlights.
+  useEffect(() => {
+    if (!open && !editor.isDestroyed && findState(editor.state).query) setFind(editor, { query: "" });
+  }, [open, editor]);
   useEffect(() => () => void (!editor.isDestroyed && setFind(editor, { query: "" })), [editor]);
   useEffect(() => void (lastQuery = query), [query]);
   useEffect(() => void (lastReplacement = replacement), [replacement]);
@@ -167,6 +204,7 @@ export function FindBar({ editor, dock, mode, ask, onClose }: {
     show();
   };
   const close = (select: boolean) => {
+    if (!open) return;
     const h = s.hits[s.index];
     onClose();
     if (select && h) editor.chain().setTextSelection(h).focus().run();
@@ -196,10 +234,18 @@ export function FindBar({ editor, dock, mode, ask, onClose }: {
       tick((n) => n + 1);
     }
   };
-  const count = !query ? "" : s.hits.length ? t("notes.editor.find.matchCount", { current: fmtNumber(s.index + 1), total: `${fmtNumber(s.hits.length)}${s.hits.length >= MAX_HITS ? "+" : ""}` }) : t("notes.editor.find.noResults");
+  const liveCount = open
+    ? {
+        text: !query ? "" : s.hits.length ? t("notes.editor.find.matchCount", { current: fmtNumber(s.index + 1), total: `${fmtNumber(s.hits.length)}${s.hits.length >= MAX_HITS ? "+" : ""}` }) : t("notes.editor.find.noResults"),
+        none: Boolean(query && !s.hits.length),
+      }
+    : null;
+  const shownCount = useRetainedValue(liveCount, presence.mounted);
+
+  if (!presence.mounted) return null;
 
   return createPortal(
-    <div className="note-find" role="search" aria-label={t("notes.editor.find.barAria")} onMouseDown={(e) => e.target instanceof HTMLInputElement || e.preventDefault()}>
+    <div className="note-find et-bar" role="search" aria-label={t("notes.editor.find.barAria")} onMouseDown={(e) => e.target instanceof HTMLInputElement || e.preventDefault()} {...presence.props}>
       <div className="note-find-row">
         {editable ? (
           <button type="button" className="note-find-btn" aria-label={replacing ? t("notes.editor.find.hideReplaceAria") : t("notes.editor.find.showReplaceAria")} aria-expanded={replacing} onClick={() => setReplacing((r) => !r)}>
@@ -216,7 +262,7 @@ export function FindBar({ editor, dock, mode, ask, onClose }: {
           onChange={(e) => (setQuery(e.target.value), setFind(editor, { query: e.target.value }), show())}
           onKeyDown={(e) => keys(e, () => go(e.shiftKey ? -1 : 1))}
         />
-        <span className={cn("note-find-count", query && !s.hits.length && "is-none")} aria-live="polite">{count}</span>
+        <span className={cn("note-find-count", shownCount?.none && "is-none")} aria-live="polite">{shownCount?.text ?? ""}</span>
         <button type="button" className={cn("note-find-btn", s.caseSensitive && "is-on")} aria-pressed={s.caseSensitive} aria-label={t("notes.editor.find.matchCase")} title={t("notes.editor.find.matchCase")} onClick={() => (setFind(editor, { caseSensitive: !s.caseSensitive }), show())}>
           <CaseSensitive className="size-4" />
         </button>
@@ -224,7 +270,7 @@ export function FindBar({ editor, dock, mode, ask, onClose }: {
         <button type="button" className="note-find-btn" aria-label={t("notes.editor.find.nextMatchAria")} title={t("notes.editor.find.nextTitle", { shortcut: "Enter" })} disabled={!s.hits.length} onClick={() => go(1)}><ArrowDown className="size-3.5" /></button>
         <button type="button" className="note-find-btn" aria-label={t("notes.editor.common.close")} title={t("notes.editor.common.closeEsc", { key: "Esc" })} onClick={() => close(false)}><X className="size-3.5" /></button>
       </div>
-      {replacing && editable && (
+      <SmoothFold open={Boolean(replacing && editable)} unmountWhenClosed>
         <div className="note-find-row">
           <span className="w-[26px] shrink-0" />
           <input
@@ -240,7 +286,7 @@ export function FindBar({ editor, dock, mode, ask, onClose }: {
           <button type="button" className="note-find-text" disabled={!s.hits.length} title={t("notes.editor.find.replaceOneTitle", { shortcut: "Enter" })} onClick={replaceOne}>{t("notes.editor.find.replace")}</button>
           <button type="button" className="note-find-text" disabled={!s.hits.length} title={t("notes.editor.find.replaceAllTitle", { shortcut: `${/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘+⌥" : "Ctrl+Alt"}+Enter` })} onClick={replaceAll}>{t("notes.editor.find.replaceAll")}</button>
         </div>
-      )}
+      </SmoothFold>
     </div>,
     dock,
   );

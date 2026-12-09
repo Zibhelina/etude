@@ -25,8 +25,22 @@
   max-height: min(62vh, 340px);
   overflow-y: auto;
   overflow-x: visible;
-  padding: 6px 2px;
+  padding: 20px 8px 20px 28px;
+  margin-right: -6px;
   scrollbar-width: none;
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+
+.agent-qrail[data-tight="true"] .agent-qrail-track {
+  padding: 16px 6px 16px 20px;
+  margin-right: -4px;
+}
+
+.agent-qrail-track:hover,
+.agent-qrail-track:focus-within,
+.agent-qrail:focus-within .agent-qrail-track {
+  opacity: 1;
 }
 
 .agent-qrail-track::-webkit-scrollbar {
@@ -128,8 +142,8 @@
 /* Floating query preview tooltip positioned beside the hovered/focused pip. */
 .agent-qrail-tip {
   position: absolute;
-  right: calc(100% + 10px);
-  transform: translateY(-50%);
+  right: calc(100% - 12px);
+  translate: 0 -50%;
   width: max-content;
   max-width: min(268px, 60vw);
   padding: 7px 11px;
@@ -142,6 +156,12 @@
     0 1px 3px rgb(0 0 0 / 0.14);
   pointer-events: none;
   animation: agent-qrail-tip-in 120ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.agent-qrail-tip[data-closing],
+.agent-qrail-tip[data-state="closed"] {
+  animation: agent-qrail-tip-out 135ms var(--et-liquid-exit, cubic-bezier(0.32, 0.08, 0.24, 1)) forwards;
+  pointer-events: none;
 }
 
 .agent-qrail-tip-meta {
@@ -198,11 +218,26 @@
 @keyframes agent-qrail-tip-in {
   from {
     opacity: 0;
-    transform: translateY(-50%) translateX(4px);
+    transform: translate3d(4px, 0, 0);
   }
   to {
     opacity: 1;
-    transform: translateY(-50%) translateX(0);
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes agent-qrail-tip-out {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  25% {
+    opacity: 0.9;
+    animation-timing-function: var(--et-exit-fade, cubic-bezier(0.25, 0.1, 0.25, 1));
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(4px, 0, 0);
   }
 }
 
@@ -224,6 +259,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .agent-qrail-track,
   .agent-qrail-pip,
   .agent-qrail-tip,
   [data-agent-user].agent-query-flash > div:last-child {

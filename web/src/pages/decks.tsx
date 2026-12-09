@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ArrowUpLeft, ArrowUpToLine, BarChart3, CalendarClock, ChevronRight, FastForward, FolderInput, GripVertical, Pencil, Play, Plus, Search, SlidersHorizontal, Smile, Upload, Eye } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -8,6 +8,7 @@ import { CoursesSection } from "@/components/library-courses";
 import { navigate } from "@/lib/router";
 import { cssZoom } from "@/lib/pane-zoom";
 import { cn } from "@/lib/utils";
+import { EXIT_MS, usePresence, useRetainedValue } from "@/lib/motion-presence";
 import { EmptyState, Page } from "@/components/page";
 import { childrenOf, clashes, leafOf, moveDeck, MoveDeckDialog, parentOf } from "@/components/move-deck";
 import { usePhone } from "@/lib/phone";
@@ -149,6 +150,9 @@ function DesktopDecks() {
     return drop.kind === "into" || drop.index === childrenOf(all, drop.parent).indexOf(name);
   };
   const blocked = (name: string, drop: Drop) => drop.parent !== parentOf(name) && clashes(all, name, drop.parent);
+  const dragStatus = drag?.drop && !isNoop(drag.name, drag.drop) ? { name: drag.name, drop: drag.drop } : null;
+  const dragStatusPresence = usePresence(Boolean(dragStatus), EXIT_MS.bar);
+  const shownDragStatus = useRetainedValue(dragStatus, dragStatusPresence.mounted);
 
   const dragCleanup = useRef<(() => void) | null>(null);
   useEffect(() => () => dragCleanup.current?.(), []);
@@ -406,23 +410,30 @@ function DesktopDecks() {
           <span className="truncate">{leafOf(drag.name)}</span>
         </div>
       )}
-      {drag?.drop && !isNoop(drag.name, drag.drop) && (
-        <div aria-live="polite" className={cn("et-glass-pill pointer-events-none fixed bottom-[calc(var(--tabbar-h,0px)+1rem)] left-1/2 z-50 -translate-x-1/2 rounded-full px-4 py-1.5 text-xs", blocked(drag.name, drag.drop) && "border-destructive/50 text-destructive")}>
-          {blocked(drag.name, drag.drop)
-            ? drag.drop.parent
-              ? t("decks.list.dropClashInParent", { parent: leafOf(drag.drop.parent), name: leafOf(drag.name) })
-              : t("decks.list.dropClashAtTopLevel", { name: leafOf(drag.name) })
-            : drag.drop.parent === parentOf(drag.name)
-              ? t("decks.list.dropReorder")
-              : drag.drop.parent
-                ? rich(t("decks.list.dropInto", { parent: "\0" }), <span className="font-medium">{leafOf(drag.drop.parent)}</span>)
-                : t("decks.list.dropToTopLevel")}
+      {dragStatusPresence.mounted && shownDragStatus && (
+        <div className="pointer-events-none fixed bottom-[calc(var(--tabbar-h,0px)+1rem)] left-1/2 z-50 -translate-x-1/2">
+          <div
+            aria-live="polite"
+            className={cn("et-bar et-glass-pill rounded-full px-4 py-1.5 text-xs whitespace-nowrap", blocked(shownDragStatus.name, shownDragStatus.drop) && "border-destructive/50 text-destructive")}
+            style={{ "--et-bar-y": "6px" } as CSSProperties}
+            {...dragStatusPresence.props}
+          >
+            {blocked(shownDragStatus.name, shownDragStatus.drop)
+              ? shownDragStatus.drop.parent
+                ? t("decks.list.dropClashInParent", { parent: leafOf(shownDragStatus.drop.parent), name: leafOf(shownDragStatus.name) })
+                : t("decks.list.dropClashAtTopLevel", { name: leafOf(shownDragStatus.name) })
+              : shownDragStatus.drop.parent === parentOf(shownDragStatus.name)
+                ? t("decks.list.dropReorder")
+                : shownDragStatus.drop.parent
+                  ? rich(t("decks.list.dropInto", { parent: "\0" }), <span className="font-medium">{leafOf(shownDragStatus.drop.parent)}</span>)
+                  : t("decks.list.dropToTopLevel")}
+          </div>
         </div>
       )}
       <MoveDeckDialog deck={moving} decks={all} onOpenChange={(o) => !o && setMoving(null)} onMoved={(n) => after(n)} />
       <NewDeckDialog open={creating} onOpenChange={setCreating} onDone={reload} />
       <ChangeIconDialog deck={iconFor?.name ?? null} icon={iconFor?.icon ?? null} counts={iconFor} open={!!iconFor} onOpenChange={(o) => !o && setIconFor(null)} onSaved={() => reload()} />
-      {milestone.show && stats && <StreakCelebration stats={stats} onClose={milestone.close} />}
+      <StreakCelebration open={milestone.show && Boolean(stats)} stats={stats} onClose={milestone.close} />
     </Page>
   );
 }

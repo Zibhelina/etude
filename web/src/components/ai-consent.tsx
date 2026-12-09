@@ -15,6 +15,7 @@ import { isIOSApp } from "@/lib/platform";
 import { launchAsks, putOffList } from "@/lib/consent-launch";
 import { aiProviderName } from "@/components/settings-model";
 import { Block } from "@/components/settings-ui";
+import { useRetainedValue } from "@/lib/motion-presence";
 
 /** Whether the person is asked before anything goes to an AI provider: only in the iPhone app. */
 export const asksAiConsent = () => isIOSApp();
@@ -36,16 +37,17 @@ const fine = (ids: string[]) =>
     : translate("settings.ai.consent.fineDirect", { count: ids.length });
 
 /** The one dialog: who, what, and Not now / I agree. `intro` comes before the sentence (the launch sheet says why it asks). */
-function ConsentDialog({ ids, intro, onAgree, onCancel }: { ids: string[]; intro?: string; onAgree(): void; onCancel(): void }) {
+function ConsentDialog({ open, ids, intro, onAgree, onCancel }: { open: boolean; ids: string[] | null; intro?: string; onAgree(): void; onCancel(): void }) {
   const { t } = useI18n();
+  const shownIds = useRetainedValue(ids) ?? [];
   return (
-    <Dialog open onOpenChange={(o) => !o && onCancel()}>
-      <DialogContent className="sm:max-w-md" data-ai-consent={ids.join(" ")}>
+    <Dialog open={open} onOpenChange={(o) => !o && onCancel()}>
+      <DialogContent className="sm:max-w-md" data-ai-consent={shownIds.join(" ")}>
         <DialogHeader>
-          <DialogTitle>{t("settings.ai.consent.dialogTitle", { providers: names(ids) })}</DialogTitle>
-          <DialogDescription>{intro ? `${intro} ` : ""}{consentSentence(ids)}</DialogDescription>
+          <DialogTitle>{t("settings.ai.consent.dialogTitle", { providers: names(shownIds) })}</DialogTitle>
+          <DialogDescription>{intro ? `${intro} ` : ""}{consentSentence(shownIds)}</DialogDescription>
         </DialogHeader>
-        <p className="text-[13px] leading-relaxed text-muted-foreground">{fine(ids)}</p>
+        <p className="text-[13px] leading-relaxed text-muted-foreground">{fine(shownIds)}</p>
         <DialogFooter>
           <Button variant="ghost" onClick={onCancel} data-ai-not-now>{t("settings.ai.consent.notNow")}</Button>
           <Button onClick={onAgree} data-ai-agree>{t("settings.ai.consent.agree")}</Button>
@@ -88,11 +90,13 @@ export function useAiConsent() {
     await load();
     return ok;
   };
-  const dialog = asking && (
+  const dialog = (
     <ConsentDialog
-      ids={asking.ids}
+      open={Boolean(asking)}
+      ids={asking?.ids ?? null}
       onCancel={() => setAsking(null)}
       onAgree={() => {
+        if (!asking) return;
         const { ids, action } = asking;
         setAsking(null);
         // Saved first, so what the action sends finds the OK there.
@@ -153,13 +157,20 @@ export function AiConsentAtLaunch({ enabled }: { enabled: boolean }) {
       () => {},
     );
   }, [enabled]);
-  if (!ids) return null;
   return (
     <ConsentDialog
+      open={Boolean(ids)}
       ids={ids}
       intro={t("settings.ai.consent.launchIntro")}
-      onCancel={() => (keepLater(ids), setIds(null))}
-      onAgree={() => void recordConsent(ids).then(() => setIds(null))}
+      onCancel={() => {
+        if (!ids) return;
+        keepLater(ids);
+        setIds(null);
+      }}
+      onAgree={() => {
+        if (!ids) return;
+        void recordConsent(ids).then(() => setIds(null));
+      }}
     />
   );
 }

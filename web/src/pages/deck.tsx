@@ -26,6 +26,7 @@ import { DeckList } from "@/components/phone-decks";
 import { Mark, PhoneTitle } from "@/components/phone-shell";
 import { useDeckActions } from "@/components/deck-actions";
 import { trackEvent } from "@/lib/telemetry";
+import { useRetainedValue } from "@/lib/motion-presence";
 
 const enc = encodeURIComponent;
 
@@ -231,6 +232,7 @@ function DeckCards({ deck, hasChildren, active, onChanged }: { deck: string; has
   const { params } = useLocation();
   const replaceRoute = useReplaceRoute();
   const [selected, setSelected] = useState<string | null>(() => params.get("item"));
+  const shownSelected = useRetainedValue(selected);
   const [checked, setChecked] = useState<Set<string>>(new Set());
   const [creating, setCreating] = useState(false);
   const [decks, setDecks] = useState<string[]>([]);
@@ -383,25 +385,27 @@ function DeckCards({ deck, hasChildren, active, onChanged }: { deck: string; has
         </EmptyState>
       )}
 
-      <Sheet open={!!selected} onOpenChange={(o) => !o && open(null)}>
+      <Sheet open={Boolean(selected)} onOpenChange={(o) => !o && open(null)}>
         <SheetContent side="right" showCloseButton={false} className="w-full gap-0 overflow-y-auto p-0 sm:max-w-none lg:w-[min(56rem,calc(100vw-8rem))]">
           <SheetTitle className="sr-only">{t("decks.detail.editCardTitle")}</SheetTitle>
           <SheetDescription className="sr-only">{t("decks.detail.editCardDescription")}</SheetDescription>
-          {selected && (
+          {shownSelected && (
             <div className="pb-[env(safe-area-inset-bottom)]">
               <ItemEditor
-                key={selected}
-                id={selected}
+                key={shownSelected}
+                id={shownSelected}
                 closeAlways
-                onBack={() => open(null)}
+                onBack={() => selected && open(null)}
                 decks={decks}
                 tags={tags}
-                onSaved={changed}
+                onSaved={() => selected && changed()}
                 onDeleted={() => {
+                  if (!selected) return;
                   open(null);
                   changed();
                 }}
                 onDuplicate={(newId) => {
+                  if (!selected) return;
                   open(newId);
                   changed();
                 }}

@@ -255,6 +255,13 @@ html:not(.dark) .cal-view-tab[data-active="true"] {
   backdrop-filter: blur(18px) saturate(140%);
   -webkit-backdrop-filter: blur(18px) saturate(140%);
   z-index: 60;
+  animation: et-pop-in var(--et-dur-pop-in) var(--et-liquid-spring) backwards;
+}
+
+.cal-search-results[data-closing],
+.cal-search-results[data-state="closed"] {
+  animation: et-pop-out var(--et-dur-pop-out) var(--et-liquid-exit) forwards;
+  pointer-events: none;
 }
 
 .cal-search-row {
@@ -1441,6 +1448,14 @@ html:not(.dark) .cal-span-bar {
   background: color-mix(in oklab, var(--popover) 96%, var(--foreground) 2%);
   border: 1px solid color-mix(in oklab, var(--foreground) 12%, transparent);
   box-shadow: var(--et-glass-shadow);
+  transform-origin: top center;
+  animation: et-pop-in var(--et-dur-pop-in) var(--et-liquid-spring) backwards;
+}
+
+.cal-popover-card[data-closing],
+.cal-popover-card[data-state="closed"] {
+  animation: et-pop-out var(--et-dur-pop-out) var(--et-liquid-exit) forwards;
+  pointer-events: none;
 }
 
 html:not(.dark) .cal-popover-card {
@@ -1573,6 +1588,13 @@ html.dark .cal-native-input {
     inset: 0;
     background: rgb(0 0 0 / 0.38);
     z-index: 35;
+    animation: et-scrim-in var(--et-dur-scrim-in) var(--et-liquid-quick) both;
+  }
+
+  .cal-rail-backdrop[data-closing],
+  .cal-rail-backdrop[data-state="closed"] {
+    animation: et-scrim-out var(--et-dur-scrim-out) var(--et-exit-fade) forwards;
+    pointer-events: none;
   }
 
   .cal-rail-more {
@@ -1805,5 +1827,11 @@ html.dark .cal-native-input {
   .cal-swatch-btn,
   .cal-mini-day {
     transition: none !important;
+  }
+
+  .cal-popover-card,
+  .cal-search-results,
+  .cal-rail-backdrop {
+    animation: none !important;
   }
 }

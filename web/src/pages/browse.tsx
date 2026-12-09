@@ -20,6 +20,7 @@ import { cn } from "@/lib/utils";
 import { track } from "@/lib/telemetry";
 import { useScreenLines } from "@/lib/screen";
 import { fmtDateTime, fmtFixedPercent, fmtNumber, useI18n } from "@/lib/i18n";
+import { EXIT_MS, usePresence, useRetainedValue } from "@/lib/motion-presence";
 
 const PAGE = 200;
 /** iPad widths, landscape included, and narrower desktop windows (phones have their own Browse). */
@@ -233,6 +234,13 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
   const [moveOpen, setMoveOpen] = useState(false);
   const [tagOpen, setTagOpen] = useState(false);
   const [confirm, setConfirm] = useState<null | "delete" | "reset">(null);
+  const shownConfirm = useRetainedValue(confirm ? { kind: confirm, count: checked.size } : null);
+  const desktopDrawerOpen = !phone && Boolean(selected);
+  const drawerPresence = usePresence(desktopDrawerOpen, EXIT_MS.drawer);
+  const shownDrawerId = useRetainedValue(desktopDrawerOpen ? selected : null, drawerPresence.mounted);
+  const bulkOpen = selecting && checked.size > 0;
+  const bulkPresence = usePresence(bulkOpen, EXIT_MS.bar);
+  const shownBulkCount = useRetainedValue(bulkOpen ? checked.size : null, bulkPresence.mounted) ?? 0;
   const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   // The card drawer's width: dragged by its left edge, remembered per device size, double-click resets.
@@ -625,7 +633,7 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
     </div>
   );
 
-  const desktopFilterBar = selecting && checked.size > 0 ? (
+  const desktopFilterBar = bulkPresence.mounted ? (
     <div className="mb-3">{bulkBar()}</div>
   ) : (
     <div className="browse-filter-bar">
@@ -637,8 +645,8 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
   function bulkBar() {
     const btn = cn("inline-flex shrink-0 items-center gap-1.5 rounded-full whitespace-nowrap transition-colors hover:bg-[rgb(127_127_127/0.25)]", phone ? "p-2" : tablet ? "px-2 py-1.5" : "px-2.5 py-1.5");
     return (
-      <div className={cn("browse-fi flex items-center rounded-full bg-foreground py-1 pr-2 pl-4 text-[13px] font-semibold text-background", phone ? "fixed inset-x-3 bottom-[calc(var(--tabbar-h)+12px)] z-30 min-h-14 gap-0 rounded-full shadow-[0_12px_30px_rgb(0_0_0/0.25)]" : cn("min-h-[34px]", tablet ? "gap-0" : "gap-1"))}>
-        <b className="mr-auto pr-2 whitespace-nowrap tabular">{t("editor.bulk.selectedCount", { n: fmtNumber(checked.size) })}</b>
+      <div {...bulkPresence.props} className={cn("browse-fi flex items-center rounded-full bg-foreground py-1 pr-2 pl-4 text-[13px] font-semibold text-background", phone ? "fixed inset-x-3 bottom-[calc(var(--tabbar-h)+12px)] z-30 min-h-14 gap-0 rounded-full shadow-[0_12px_30px_rgb(0_0_0/0.25)]" : cn("min-h-[34px]", tablet ? "gap-0" : "gap-1"))}>
+        <b className="mr-auto pr-2 whitespace-nowrap tabular">{t("editor.bulk.selectedCount", { n: fmtNumber(shownBulkCount) })}</b>
         <button type="button" className={btn} onClick={() => setMoveOpen(true)} title={t("editor.common.move")}><FolderInput className="size-4" /></button>
         <button type="button" className={btn} onClick={() => setTagOpen(true)} title={t("editor.common.tags")}><Tag className="size-4" /></button>
         <button type="button" className={btn} onClick={() => bulkSuspend(true)} title={t("editor.common.suspend")}><Pause className="size-4" /></button>
@@ -675,15 +683,21 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
       <NewItemDialog open={creating} onOpenChange={setCreating} decks={deckNames} types={types} defaultDeck={deckF || undefined} onCreated={(id) => { setSelected(id); changed(); }} />
       <MoveDialog open={moveOpen} onOpenChange={setMoveOpen} decks={deckNames} onMove={bulkMove} />
       <TagDialog open={tagOpen} onOpenChange={setTagOpen} tags={tags} onApply={bulkTag} />
-      <AlertDialog open={!!confirm} onOpenChange={(o) => !o && setConfirm(null)}>
+      <AlertDialog open={Boolean(confirm)} onOpenChange={(o) => !o && setConfirm(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{confirm === "delete" ? t("editor.browse.deleteCardsTitle", { count: checked.size, n: fmtNumber(checked.size) }) : t("editor.browse.resetCardsTitle", { count: checked.size, n: fmtNumber(checked.size) })}</AlertDialogTitle>
-            <AlertDialogDescription>{confirm === "delete" ? t("editor.bulk.deleteDesc") : t("editor.browse.resetCardsDesc")}</AlertDialogDescription>
+            <AlertDialogTitle>
+              {shownConfirm?.kind === "delete"
+                ? t("editor.browse.deleteCardsTitle", { count: shownConfirm.count, n: fmtNumber(shownConfirm.count) })
+                : t("editor.browse.resetCardsTitle", { count: shownConfirm?.count ?? 0, n: fmtNumber(shownConfirm?.count ?? 0) })}
+            </AlertDialogTitle>
+            <AlertDialogDescription>{shownConfirm?.kind === "delete" ? t("editor.bulk.deleteDesc") : t("editor.browse.resetCardsDesc")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t("editor.common.cancel")}</AlertDialogCancel>
-            <AlertDialogAction variant={confirm === "delete" ? "destructive" : "default"} onClick={() => (confirm === "delete" ? bulkDelete() : bulkReset())}>{confirm === "delete" ? t("editor.common.delete") : t("editor.common.startOver")}</AlertDialogAction>
+            <AlertDialogAction variant={shownConfirm?.kind === "delete" ? "destructive" : "default"} onClick={() => confirm && (confirm === "delete" ? bulkDelete() : bulkReset())}>
+              {shownConfirm?.kind === "delete" ? t("editor.common.delete") : t("editor.common.startOver")}
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -724,19 +738,28 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
       </div>
     );
 
-  const editor = selected && (
+  const renderEditor = (id: string, interactive: boolean) => (
     <ItemEditor
-      key={selected}
-      id={selected}
+      key={id}
+      id={id}
       gutter={!phone}
       closeX={!phone}
-      onBack={() => setSelected(null)}
+      onBack={() => interactive && setSelected(null)}
       decks={deckNames}
       tags={tags}
-      onDirtyChange={(d) => setDirtyId(d ? selected : null)}
-      onSaved={changed}
-      onDeleted={() => { setSelected(null); changed(); }}
-      onDuplicate={(newId) => { setSelected(newId); setCursor(newId); changed(); }}
+      onDirtyChange={(d) => interactive && setDirtyId(d ? id : null)}
+      onSaved={() => interactive && changed()}
+      onDeleted={() => {
+        if (!interactive) return;
+        setSelected(null);
+        changed();
+      }}
+      onDuplicate={(newId) => {
+        if (!interactive) return;
+        setSelected(newId);
+        setCursor(newId);
+        changed();
+      }}
     />
   );
 
@@ -755,10 +778,10 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
               {loaded && !items.length && !error && noMatch}
               {more}
             </div>
-            {selecting && checked.size > 0 && bulkBar()}
+            {bulkPresence.mounted && bulkBar()}
           </section>
         )}
-        {selected && <section className="relative min-h-0 min-w-0 flex-1 overflow-y-auto" id="browse-inspector">{editor}</section>}
+        {selected && <section className="relative min-h-0 min-w-0 flex-1 overflow-y-auto" id="browse-inspector">{renderEditor(selected, true)}</section>}
         {dialogs}
       </div>
     );
@@ -849,7 +872,7 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
           {more}
         </div>
       </section>
-      {selected && (
+      {desktopDrawerOpen && (
         <div
           role="separator"
           aria-orientation="vertical"
@@ -864,9 +887,16 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
           style={{ right: drawerW - 6 }}
         />
       )}
-      {selected && (
-        <aside ref={drawerRef} className="browse-drawer absolute inset-y-0 right-0 z-20 overflow-y-auto bg-background" style={{ width: drawerW }} id="browse-inspector" aria-label={t("editor.browse.cardPanelAria")}>
-          {editor}
+      {drawerPresence.mounted && shownDrawerId && (
+        <aside
+          ref={drawerRef}
+          {...drawerPresence.props}
+          className="browse-drawer absolute inset-y-0 right-0 z-20 overflow-y-auto bg-background"
+          style={{ width: drawerW }}
+          id="browse-inspector"
+          aria-label={t("editor.browse.cardPanelAria")}
+        >
+          {renderEditor(shownDrawerId, !drawerPresence.closing)}
           {/* Room to scroll the last field clear of the corner Minimi / Ask bubble. */}
           <div aria-hidden className="h-24" />
         </aside>

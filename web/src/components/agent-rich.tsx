@@ -19,6 +19,7 @@ import { widgetLookCss } from "./widget-ui-kit";
 
 export { richSegments };
 import { cn } from "@/lib/utils";
+import { EXIT_MS, usePresence, useRetainedValue } from "@/lib/motion-presence";
 import { currentLocale, fmtFixedPercent, fmtNumber as formatNumber, useI18n } from "@/lib/i18n";
 
 /** Where the reply is: its chat (for files it names) and how a widget talks back. */
@@ -66,9 +67,12 @@ function localImages(text: string, host: RichHost): string {
 
 // ------------------------------------------------------------------ the pieces
 
-export function Zoom({ src, alt, onClose }: { src: string; alt: string; onClose(): void }) {
+export function Zoom({ open = true, src, alt, onClose }: { open?: boolean; src: string; alt: string; onClose(): void }) {
   const { t } = useI18n();
+  const presence = usePresence(open, EXIT_MS.modal);
+  const shown = useRetainedValue(open ? { src, alt } : null, presence.mounted);
   useEffect(() => {
+    if (!open) return;
     const h = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       e.preventDefault();
@@ -77,11 +81,26 @@ export function Zoom({ src, alt, onClose }: { src: string; alt: string; onClose(
     };
     window.addEventListener("keydown", h, true);
     return () => window.removeEventListener("keydown", h, true);
-  }, [onClose]);
+  }, [open, onClose]);
+  if (!presence.mounted || !shown) return null;
   // On the page itself: the chat panel slides with a transform, which would pin a fixed layer inside it.
   return createPortal(
-    <div role="dialog" data-state="open" aria-label={alt || t("agent.rich.pictureAria")} className="fixed inset-0 z-[80] flex items-center justify-center overflow-hidden bg-black/80 p-6" onClick={(e) => (e.stopPropagation(), onClose())}>
-      <EtudeImg src={src} alt={alt} className="max-h-[calc(100dvh-3rem)] max-w-[calc(100vw-3rem)] min-h-0 min-w-0 rounded-lg object-contain" />
+    <div
+      role="dialog"
+      data-state={presence.state}
+      data-closing={presence.closing ? "" : undefined}
+      aria-hidden={presence.closing || undefined}
+      inert={presence.closing || undefined}
+      aria-label={shown.alt || t("agent.rich.pictureAria")}
+      className="et-modal-scrim fixed inset-0 z-[80] flex items-center justify-center overflow-hidden bg-black/80 p-6"
+      onClick={(e) => (e.stopPropagation(), onClose())}
+    >
+      <EtudeImg
+        src={shown.src}
+        alt={shown.alt}
+        onAnimationEnd={presence.onAnimationEnd}
+        className="et-modal-box max-h-[calc(100dvh-3rem)] max-w-[calc(100vw-3rem)] min-h-0 min-w-0 rounded-lg object-contain"
+      />
       <button type="button" aria-label={t("agent.close")} className="absolute top-4 right-4 grid size-9 place-items-center rounded-full bg-white/10 text-white hover:bg-white/20">
         <X className="size-4" />
       </button>
@@ -104,7 +123,7 @@ function Picture({ src, alt, sticker = false }: { src: string; alt: string; stic
       <button type="button" className="achat-picture" onClick={() => setZoom(true)} aria-label={alt ? t("agent.rich.openNamedAria", { name: alt }) : t("agent.rich.openPictureAria")}>
         <EtudeImg src={src} alt={alt} onError={() => setGone(true)} />
       </button>
-      {zoom && <Zoom src={src} alt={alt} onClose={() => setZoom(false)} />}
+      <Zoom open={zoom} src={src} alt={alt} onClose={() => setZoom(false)} />
     </>
   );
 }

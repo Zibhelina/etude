@@ -38,6 +38,7 @@ import { applyView, viewNow } from "@/lib/view-remote";
 import { chatTabId, dock } from "@/lib/agent-dock";
 import { chatToPanel } from "@/components/agent-panel";
 import { PlacePicker, canPlaceLive, type Place } from "@/components/place-picker";
+import { EXIT_MS, prefersReducedMotion, usePresence, useRetainedValue } from "@/lib/motion-presence";
 import { usePluginCommands, type PluginCommand } from "@/lib/plugins";
 import { t, useI18n } from "@/lib/i18n";
 
@@ -380,6 +381,17 @@ function FinderPanel({ first, onClose }: { first: string; onClose(): void }) {
   /** The place is drawn on the Notebook itself, so the box steps aside. */
   const live = !!placing && canPlaceLive();
   const [closing, setClosing] = useState(false);
+  const closingRef = useRef(false);
+  const finishedRef = useRef(false);
+  const closeTimerRef = useRef<number | null>(null);
+  const pendingThenRef = useRef<(() => void) | undefined>(undefined);
+  const placingKeyRef = useRef(0);
+  const wasPlacingRef = useRef(false);
+  if (placing && !wasPlacingRef.current) placingKeyRef.current++;
+  wasPlacingRef.current = Boolean(placing);
+  const livePlacing = Boolean(live && placing && !closing);
+  const livePlacePresence = usePresence(livePlacing, EXIT_MS.bar);
+  const retainedLivePlace = useRetainedValue(livePlacing ? placing : null, livePlacePresence.mounted);
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
   // Hover only moves the selection once the mouse really moves, so the list scrolling under a still pointer doesn't.
@@ -622,13 +634,38 @@ function FinderPanel({ first, onClose }: { first: string; onClose(): void }) {
     list.current?.querySelector(`[data-i="${active}"]`)?.scrollIntoView({ block: "nearest" });
   }, [active]);
 
+  useEffect(() => {
+    return () => {
+      if (closeTimerRef.current !== null) {
+        window.clearTimeout(closeTimerRef.current);
+        closeTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  const finishClose = () => {
+    if (finishedRef.current) return;
+    finishedRef.current = true;
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+    const then = pendingThenRef.current;
+    pendingThenRef.current = undefined;
+    onClose();
+    then?.();
+  };
+
   const close = (then?: () => void) => {
-    if (closing) return;
+    if (closingRef.current) return;
+    closingRef.current = true;
+    pendingThenRef.current = then;
     setClosing(true);
-    window.setTimeout(() => {
-      onClose();
-      then?.();
-    }, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 120);
+    if (prefersReducedMotion()) {
+      finishClose();
+      return;
+    }
+    closeTimerRef.current = window.setTimeout(finishClose, EXIT_MS.modal + 32);
   };
   const goPage = (n: NoteSummary) => close(() => navigate(`/notes?id=${enc(n.id)}`));
   /** Tab on a page: pick where it opens. */
@@ -856,16 +893,34 @@ function FinderPanel({ first, onClose }: { first: string; onClose(): void }) {
       data-deck-finder=""
       data-closing={closing || undefined}
       data-placing-live={live || undefined}
+      aria-hidden={closing || undefined}
+      inert={closing || undefined}
       className="deck-finder fixed inset-0 z-[60] flex justify-center px-4"
       onMouseDown={(e) => !live && !(e.target as HTMLElement).closest(".deck-finder-box") && close()}
       onKeyDown={onKey}
       onMouseMove={() => (pointerMoved.current = true)}
     >
-      {live && placing && (
-        <PlacePicker live what={placing.what} panel={placing.panel} initial={placing.initial} slot={placing.slot} titleOf={titleOf} onPick={placed} onBack={() => (setPlacing(null), requestAnimationFrame(() => input.current?.focus()))} />
+      {livePlacePresence.mounted && retainedLivePlace && (
+        <PlacePicker
+          key={placingKeyRef.current}
+          live
+          open={livePlacing}
+          what={retainedLivePlace.what}
+          panel={retainedLivePlace.panel}
+          initial={retainedLivePlace.initial}
+          slot={retainedLivePlace.slot}
+          titleOf={titleOf}
+          onPick={placed}
+          onBack={() => (setPlacing(null), requestAnimationFrame(() => input.current?.focus()))}
+        />
       )}
       <div className="deck-finder-veil" aria-hidden style={{ backdropFilter: "blur(14px) saturate(0.9)", WebkitBackdropFilter: "blur(14px) saturate(0.9)" }} />
-      <div className="deck-finder-box et-glass-dialog relative flex max-h-[min(600px,74dvh)] w-full max-w-[640px] flex-col self-start overflow-hidden rounded-[24px] text-popover-foreground">
+      <div
+        className="deck-finder-box et-glass-dialog relative flex max-h-[min(600px,74dvh)] w-full max-w-[640px] flex-col self-start overflow-hidden rounded-[24px] text-popover-foreground"
+        onAnimationEnd={(e) => {
+          if (closingRef.current && e.target === e.currentTarget) finishClose();
+        }}
+      >
         <label className="flex h-14 shrink-0 items-center gap-3 px-4.5">
           {effectiveScope === "commands" ? (
             <Terminal className="size-5 shrink-0 text-primary" aria-hidden />

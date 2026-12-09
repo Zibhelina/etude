@@ -3,6 +3,7 @@ import { useState } from "react";
 import { BookOpen, ChevronRight } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { SmoothFold } from "@/components/ui/smooth-fold";
 import { renderRich } from "./starter";
 
 const ROWS: { sectionKey: string; items: [string, string][] }[] = [
@@ -53,7 +54,7 @@ export function TemplateReference({ className }: { className?: string }) {
         <span className="flex-1">{t("editor.reference.toggle")}</span>
         <ChevronRight className={cn("size-4 transition-transform", open && "rotate-90")} />
       </button>
-      {open && (
+      <SmoothFold open={open} unmountWhenClosed>
         <div className="flex flex-col gap-4 border-t px-3 py-4 text-[13px]">
           {ROWS.map((s) => (
             <div key={s.sectionKey} className="flex flex-col gap-1.5">
@@ -74,7 +75,7 @@ export function TemplateReference({ className }: { className?: string }) {
             })}
           </p>
         </div>
-      )}
+      </SmoothFold>
     </div>
   );
 }

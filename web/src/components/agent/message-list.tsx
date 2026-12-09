@@ -15,6 +15,7 @@ import {
   synthesizeSpeech,
 } from "@/lib/voice-dictation";
 import { Button } from "@/components/ui/button";
+import { SmoothFold as UiSmoothFold } from "@/components/ui/smooth-fold";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useI18n } from "@/lib/i18n";
 import { agentProfileNote } from "@/lib/agent-profile-note";
@@ -431,7 +432,7 @@ export const AttachmentChip = memo(function AttachmentChip({ a, conv, onRemove }
             <X className="size-3" />
           </button>
         )}
-        {zoom && <Zoom src={src} alt={a.name} onClose={() => setZoom(false)} />}
+        <Zoom open={zoom} src={src} alt={a.name} onClose={() => setZoom(false)} />
       </span>
     );
   return (
@@ -1178,13 +1179,13 @@ export function PlanBar({ entries }: { entries: PlanEntry[] }) {
       <div className="h-0.5 bg-border/50">
         <div className="h-full bg-primary/70 transition-[width] duration-300" style={{ width: `${total ? (done / total) * 100 : 0}%` }} />
       </div>
-      {open && (
+      <UiSmoothFold open={open} unmountWhenClosed>
         <ol className="flex max-h-56 flex-col gap-1 overflow-auto px-3 py-2 text-[12.5px]">
           {entries.map((e, i) => (
             <PlanStep key={i} e={e} live />
           ))}
         </ol>
-      )}
+      </UiSmoothFold>
     </div>
   );
 }
@@ -1239,8 +1240,8 @@ export function ConfirmCard({ item, onAnswer }: { item: ToolItem; onAnswer(item:
         <Chevron open={open} />
         {t("agent.confirm.details")}
       </button>
-      {open && (
-        <div className="mt-1.5 flex flex-col gap-1.5">
+      <UiSmoothFold open={open} unmountWhenClosed>
+        <div className="flex flex-col gap-1.5 pt-1.5">
           {affected ? (
             <div className="rounded-lg bg-muted px-2.5 py-1.5 text-xs">
               <div className="text-foreground/80">{affected.label}</div>
@@ -1257,7 +1258,7 @@ export function ConfirmCard({ item, onAnswer }: { item: ToolItem; onAnswer(item:
           )}
           <code className="block rounded-lg bg-muted px-2.5 py-1.5 font-mono text-[11.5px] break-all text-foreground/90">{label}</code>
         </div>
-      )}
+      </UiSmoothFold>
       <div className="mt-3 flex justify-end gap-2">
         <Button size="sm" variant="ghost" disabled={sent} onClick={() => (setSent(true), onAnswer(item, false))}>
           {t("agent.confirm.cancel")}
@@ -1289,7 +1290,11 @@ export function PermissionCard({ item, onAnswer }: { item: ToolItem; onAnswer(it
             <Chevron open={open} />
             {t("agent.confirm.details")}
           </button>
-          {open && <pre className="mt-1.5 max-h-40 overflow-auto rounded-lg bg-muted px-2 py-1.5 font-mono text-[11px] break-words whitespace-pre-wrap text-foreground/80">{item.preview}</pre>}
+          <UiSmoothFold open={open} unmountWhenClosed>
+            <div className="pt-1.5">
+              <pre className="max-h-40 overflow-auto rounded-lg bg-muted px-2 py-1.5 font-mono text-[11px] break-words whitespace-pre-wrap text-foreground/80">{item.preview}</pre>
+            </div>
+          </UiSmoothFold>
         </>
       )}
       <div className="mt-3 flex flex-wrap justify-end gap-2">

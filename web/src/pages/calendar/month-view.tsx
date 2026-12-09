@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ChevronRight, MapPin, Plus, Repeat, X } from "lucide-react";
 import type { AgendaItem, CalendarInfo, CalendarOccurrence } from "@/lib/api";
+import { EXIT_MS, usePresence, useRetainedValue } from "@/lib/motion-presence";
 import {
   EXAM_COLOR,
   TASK_COLOR,
@@ -146,11 +147,13 @@ export function MonthView({
     return { spanItems: spans, timedByDay: timed, allByDay: all };
   }, [events, agendaItems, overlays.exams, overlays.tasks, calMap]);
 
-  const overflowItems = overflow ? allByDay.get(overflow.day) ?? [] : [];
-  const overflowPos = overflow
+  const overflowPresence = usePresence(Boolean(overflow), EXIT_MS.pop);
+  const shownOverflow = useRetainedValue(overflow, overflowPresence.mounted);
+  const overflowItems = shownOverflow ? allByDay.get(shownOverflow.day) ?? [] : [];
+  const overflowPos = shownOverflow
     ? {
-        left: Math.max(12, Math.min(window.innerWidth - 280, overflow.rect.left)),
-        top: Math.max(12, Math.min(window.innerHeight - 280, overflow.rect.bottom + 4)),
+        left: Math.max(12, Math.min(window.innerWidth - 280, shownOverflow.rect.left)),
+        top: Math.max(12, Math.min(window.innerHeight - 280, shownOverflow.rect.bottom + 4)),
       }
     : null;
 
@@ -568,26 +571,33 @@ export function MonthView({
       </div>
 
       {/* Overflow popover for "+N more" */}
-      {overflow && overflowPos && (
+      {overflowPresence.mounted && shownOverflow && overflowPos && (
         <>
-          <div className="fixed inset-0 z-[65]" onClick={() => setOverflow(null)} />
+          <div
+            className="et-modal-scrim fixed inset-0 z-[65]"
+            data-state={overflowPresence.state}
+            data-closing={overflowPresence.closing ? "" : undefined}
+            onClick={() => setOverflow(null)}
+            aria-hidden="true"
+          />
           <div
             className="cal-popover-card !w-[268px] !p-3"
             style={{ left: overflowPos.left, top: overflowPos.top }}
             role="dialog"
-            aria-label={`Events on ${overflow.day}`}
+            aria-label={`Events on ${shownOverflow.day}`}
+            {...overflowPresence.props}
           >
             <div className="mb-2 flex items-center justify-between">
               <button
                 type="button"
                 className="text-xs font-semibold text-foreground hover:underline"
                 onClick={() => {
-                  const target = fromDayKey(overflow.day);
+                  const target = fromDayKey(shownOverflow.day);
                   setOverflow(null);
                   onSelectDay(target);
                 }}
               >
-                {new Intl.DateTimeFormat(tag, { weekday: "short", month: "short", day: "numeric" }).format(fromDayKey(overflow.day))}
+                {new Intl.DateTimeFormat(tag, { weekday: "short", month: "short", day: "numeric" }).format(fromDayKey(shownOverflow.day))}
               </button>
               <button type="button" className="cal-icon-btn !h-6 !w-6" onClick={() => setOverflow(null)} aria-label="Close">
                 <X className="size-3.5" />

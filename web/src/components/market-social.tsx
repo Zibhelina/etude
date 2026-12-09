@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
 import { isIOSApp } from "@/lib/platform";
+import { useRetainedValue } from "@/lib/motion-presence";
 
 /** Whether comments show here: everywhere but the iPhone app (see the top of this file). */
 export const showComments = () => !isIOSApp();
@@ -255,7 +256,14 @@ function CommentList({ k, signedIn, onCount }: CommentsProps) {
         </ul>
       )}
       {next && <Button variant="outline" size="sm" className="mt-3 text-foreground" onClick={() => void load(next)}>{t("market.social.showOlder")}</Button>}
-      {reporting && <ReportDialog c={reporting} onClose={() => setReporting(null)} onReported={() => { setList((l) => l?.filter((x) => x.id !== reporting.id) ?? null); setReporting(null); }} />}
+      <ReportDialog
+        c={reporting}
+        onClose={() => setReporting(null)}
+        onReported={() => {
+          if (reporting) setList((l) => l?.filter((x) => x.id !== reporting.id) ?? null);
+          setReporting(null);
+        }}
+      />
     </section>
   );
 }
@@ -317,11 +325,18 @@ const REASONS = [
   { value: "Something else", key: "market.social.reportReason.other" },
 ] as const;
 
-function ReportDialog({ c, onClose, onReported }: { c: MarketComment; onClose(): void; onReported(): void }) {
+function ReportDialog({ c, onClose, onReported }: { c: MarketComment | null; onClose(): void; onReported(): void }) {
   const { t } = useI18n();
+  const shown = useRetainedValue(c);
   const [reason, setReason] = useState<string>(REASONS[0].value);
   const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!c) return;
+    setReason(REASONS[0].value);
+    setBusy(false);
+  }, [c]);
   const send = async () => {
+    if (!c) return;
     setBusy(true);
     try {
       await social.report(c.id, reason);
@@ -333,11 +348,11 @@ function ReportDialog({ c, onClose, onReported }: { c: MarketComment; onClose():
     }
   };
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
+    <Dialog open={Boolean(c)} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
           <DialogTitle>{t("market.social.reportTitle")}</DialogTitle>
-          <DialogDescription>{t("market.social.reportDesc", { author: c.author })}</DialogDescription>
+          <DialogDescription>{t("market.social.reportDesc", { author: shown?.author ?? "" })}</DialogDescription>
         </DialogHeader>
         <div className="mk-reasons" role="radiogroup" aria-label={t("market.social.reportReasonAria")}>
           {REASONS.map((r) => (

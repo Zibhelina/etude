@@ -9,6 +9,7 @@ import { Composer, LiveView, MessageView, YouContext, askName, openAiSettings, u
 import { useFunMode } from "@/lib/fun";
 import { MINIMI_PROFILE_ID } from "@/lib/agent-profiles";
 import { cn } from "@/lib/utils";
+import type { PresenceProps } from "@/lib/motion-presence";
 import { useI18n } from "@/lib/i18n";
 import { agentProfileNote } from "@/lib/agent-profile-note";
 
@@ -72,9 +73,9 @@ function IconButton({ label, tip, onClick, disabled, children }: { label: string
   );
 }
 
-export function MinimiChat({ onClose, onExpand, onChanged, onProfile }: { onClose(): void; onExpand(): void; onChanged(final: boolean): void; onProfile?(id: string | null): void }) {
+export function MinimiChat({ onClose, onExpand, onChanged, onProfile, presenceProps }: { onClose(): void; onExpand(): void; onChanged(final: boolean): void; onProfile?(id: string | null): void; presenceProps?: PresenceProps }) {
   const { t } = useI18n();
-  const chat = useAgentChat({ onClose, onChanged, takeAsk: false });
+  const chat = useAgentChat({ onClose, onChanged, takeAsk: false, active: presenceProps?.["data-closing"] === undefined });
   // The corner shows whoever this chat is with, while it's open (App.tsx).
   useEffect(() => onProfile?.(chat.profile.id), [chat.profile.id]);
   const { conv, profile, live, busy, scroller, fileInput, stick, openConv, addFiles, answer, undo, removeConv, notConfigured, messages, empty, suggest } = chat;
@@ -98,6 +99,7 @@ export function MinimiChat({ onClose, onExpand, onChanged, onProfile }: { onClos
         e.preventDefault();
         addFiles([...e.dataTransfer.files]);
       }}
+      {...presenceProps}
     >
       {chat.consentDialog}
       {/* backdrop-filter set inline: the CSS minifier keeps only the -webkit- copy, which Chrome ignores. */}

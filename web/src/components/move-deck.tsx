@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { api, type DeckNode } from "@/lib/api";
 import { t, useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { useRetainedValue } from "@/lib/motion-presence";
 
 export const parentOf = (name: string) => name.split("::").slice(0, -1).join("::");
 export const leafOf = (name: string) => name.split("::").at(-1)!;
@@ -65,6 +66,7 @@ export function MoveDeckDialog({ deck, decks, onOpenChange, onMoved }: {
   onMoved(newName: string): void;
 }) {
   const { t: tr } = useI18n();
+  const shown = useRetainedValue(deck);
   const [pick, setPick] = useState("");
   const [fresh, setFresh] = useState("");
   const [busy, setBusy] = useState(false);
@@ -74,17 +76,16 @@ export function MoveDeckDialog({ deck, decks, onOpenChange, onMoved }: {
     setFresh("");
     setBusy(false);
   }, [deck]);
-  if (!deck) return null;
 
-  const current = parentOf(deck);
-  const options = decks.filter((d) => !inside(d.name, deck));
+  const current = shown ? parentOf(shown) : "";
+  const options = shown ? decks.filter((d) => !inside(d.name, shown)) : [];
   const freshName = fresh.replace(/::/g, " ").trim();
   const dest = freshName ? (pick ? `${pick}::${freshName}` : freshName) : pick;
-  const taken = !freshName && dest !== current && clashes(decks, deck, dest);
+  const taken = Boolean(shown) && !freshName && dest !== current && clashes(decks, shown!, dest);
   const exists = freshName && decks.some((d) => d.name.toLowerCase() === dest.toLowerCase());
 
   const go = async () => {
-    if (dest === current || taken || busy) return;
+    if (!deck || dest === current || taken || busy) return;
     setBusy(true);
     if (freshName && !exists) {
       try {
@@ -108,56 +109,58 @@ export function MoveDeckDialog({ deck, decks, onOpenChange, onMoved }: {
   };
 
   return (
-    <Dialog open onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md" onOpenAutoFocus={(e) => e.preventDefault()}>
-        <DialogHeader>
-          <DialogTitle>{tr("decks.move.title", { name: leafOf(deck) })}</DialogTitle>
-          <DialogDescription>{tr("decks.move.description")}</DialogDescription>
-        </DialogHeader>
-        <div className="flex max-h-72 flex-col gap-0.5 overflow-y-auto rounded-xl border bg-card/40 p-1.5" role="listbox" aria-label={tr("decks.common.decks")}>
-          {[null, ...options].map((d) => {
-            const f = d?.name ?? "";
-            const chosen = pick === f;
-            const blocked = f !== current && clashes(decks, deck, f);
-            return (
-              <button
-                key={f || "(top)"}
-                ref={f === current ? (el) => el?.scrollIntoView({ block: "nearest" }) : undefined}
-                role="option"
-                aria-selected={chosen}
-                className={cn(
-                  "flex min-h-10 shrink-0 items-center gap-2.5 rounded-lg pr-2.5 text-left text-sm outline-none transition-colors hover:bg-accent/60 focus-visible:ring-1 focus-visible:ring-ring",
-                  chosen && "bg-accent font-medium",
-                  blocked && "text-muted-foreground",
-                )}
-                style={{ paddingLeft: `${0.625 + (d ? d.depth : 0)}rem` }}
-                onClick={() => setPick(f)}
-              >
-                {d ? <Layers className={cn("size-4 shrink-0", chosen ? "text-highlight" : "text-muted-foreground")} /> : <ArrowUpToLine className={cn("size-4 shrink-0", chosen ? "text-highlight" : "text-muted-foreground")} />}
-                <span className="min-w-0 flex-1 truncate">{d ? leafOf(f) : tr("decks.move.topLevelOption")}</span>
-                {f === current && <span className="shrink-0 text-xs font-normal text-muted-foreground">{tr("decks.move.hereNow")}</span>}
-                {blocked && <span className="shrink-0 text-xs font-normal text-muted-foreground">{tr("decks.move.hasClash", { name: leafOf(deck) })}</span>}
-                <Check className={cn("size-4 shrink-0 text-highlight", !chosen && "invisible")} />
-              </button>
-            );
-          })}
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <span className="text-[13px] text-muted-foreground">{pick ? renderNewDeckInside() : tr("decks.move.newDeckTopLevel")}</span>
-          <Input value={fresh} onChange={(e) => setFresh(e.target.value)} onKeyDown={(e) => e.key === "Enter" && go()} placeholder={tr("decks.move.newDeckNamePlaceholder")} className="h-10" aria-label={tr("decks.move.newDeckNamePlaceholder")} />
-        </div>
-        {taken && (
-          <p className="text-[13px] text-destructive">
-            {pick ? tr("decks.move.clashInParent", { parent: leafOf(pick), name: leafOf(deck) }) : tr("decks.move.clashAtTopLevel", { name: leafOf(deck) })}
-          </p>
-        )}
-        <DialogFooter>
-          <Button onClick={go} disabled={dest === current || taken || busy} className="h-10 gap-1.5 sm:h-9">
-            <FolderInput className="size-4" />
-            {freshName ? tr("decks.move.moveIntoNew", { name: freshName }) : dest ? tr("decks.move.moveInto", { name: leafOf(dest) }) : tr("decks.common.makeOwnDeck")}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
+    <Dialog open={Boolean(deck)} onOpenChange={onOpenChange}>
+      {shown && (
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md" onOpenAutoFocus={(e) => e.preventDefault()}>
+          <DialogHeader>
+            <DialogTitle>{tr("decks.move.title", { name: leafOf(shown) })}</DialogTitle>
+            <DialogDescription>{tr("decks.move.description")}</DialogDescription>
+          </DialogHeader>
+          <div className="flex max-h-72 flex-col gap-0.5 overflow-y-auto rounded-xl border bg-card/40 p-1.5" role="listbox" aria-label={tr("decks.common.decks")}>
+            {[null, ...options].map((d) => {
+              const f = d?.name ?? "";
+              const chosen = pick === f;
+              const blocked = f !== current && clashes(decks, shown, f);
+              return (
+                <button
+                  key={f || "(top)"}
+                  ref={f === current ? (el) => el?.scrollIntoView({ block: "nearest" }) : undefined}
+                  role="option"
+                  aria-selected={chosen}
+                  className={cn(
+                    "flex min-h-10 shrink-0 items-center gap-2.5 rounded-lg pr-2.5 text-left text-sm outline-none transition-colors hover:bg-accent/60 focus-visible:ring-1 focus-visible:ring-ring",
+                    chosen && "bg-accent font-medium",
+                    blocked && "text-muted-foreground",
+                  )}
+                  style={{ paddingLeft: `${0.625 + (d ? d.depth : 0)}rem` }}
+                  onClick={() => setPick(f)}
+                >
+                  {d ? <Layers className={cn("size-4 shrink-0", chosen ? "text-highlight" : "text-muted-foreground")} /> : <ArrowUpToLine className={cn("size-4 shrink-0", chosen ? "text-highlight" : "text-muted-foreground")} />}
+                  <span className="min-w-0 flex-1 truncate">{d ? leafOf(f) : tr("decks.move.topLevelOption")}</span>
+                  {f === current && <span className="shrink-0 text-xs font-normal text-muted-foreground">{tr("decks.move.hereNow")}</span>}
+                  {blocked && <span className="shrink-0 text-xs font-normal text-muted-foreground">{tr("decks.move.hasClash", { name: leafOf(shown) })}</span>}
+                  <Check className={cn("size-4 shrink-0 text-highlight", !chosen && "invisible")} />
+                </button>
+              );
+            })}
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <span className="text-[13px] text-muted-foreground">{pick ? renderNewDeckInside() : tr("decks.move.newDeckTopLevel")}</span>
+            <Input value={fresh} onChange={(e) => setFresh(e.target.value)} onKeyDown={(e) => e.key === "Enter" && go()} placeholder={tr("decks.move.newDeckNamePlaceholder")} className="h-10" aria-label={tr("decks.move.newDeckNamePlaceholder")} />
+          </div>
+          {taken && (
+            <p className="text-[13px] text-destructive">
+              {pick ? tr("decks.move.clashInParent", { parent: leafOf(pick), name: leafOf(shown) }) : tr("decks.move.clashAtTopLevel", { name: leafOf(shown) })}
+            </p>
+          )}
+          <DialogFooter>
+            <Button onClick={go} disabled={dest === current || taken || busy} className="h-10 gap-1.5 sm:h-9">
+              <FolderInput className="size-4" />
+              {freshName ? tr("decks.move.moveIntoNew", { name: freshName }) : dest ? tr("decks.move.moveInto", { name: leafOf(dest) }) : tr("decks.common.makeOwnDeck")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      )}
     </Dialog>
   );
 }

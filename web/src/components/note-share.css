@@ -18,7 +18,9 @@
 .share-invites { display: flex; flex-direction: column; gap: 8px; margin: 2px 6px 10px; }
 .sb-pages .share-invites { margin: 2px 0 8px; }
 .share-invite { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: 18px; background: var(--et-tile-bg); border: 1px solid var(--et-tile-border); box-shadow: none; animation: share-in 0.28s var(--et-spring); }
+.share-invite[data-closing], .share-invite[data-state="closed"] { animation: share-out var(--et-dur-pop-out) var(--et-liquid-exit) forwards; pointer-events: none; }
 @keyframes share-in { from { opacity: 0; transform: translateY(-4px); } }
+@keyframes share-out { 0% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); } 30% { opacity: 0.92; animation-timing-function: var(--et-exit-fade); } 100% { opacity: 0; transform: translate3d(0, -4px, 0) scale(0.98); } }
 @media (prefers-reduced-motion: reduce) { .share-invite { animation: none; } }
 .share-invite.is-waiting { border-style: dashed; box-shadow: none; color: var(--muted-foreground); }
 .share-invite-text { display: flex; gap: 8px; align-items: flex-start; }

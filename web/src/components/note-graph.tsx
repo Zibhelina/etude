@@ -10,6 +10,7 @@ import { api, type NoteGraph } from "@/lib/api";
 import { navigate } from "@/lib/router";
 import { fmtDate, t, useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { EXIT_MS, prefersReducedMotion, usePresence } from "@/lib/motion-presence";
 
 export const NOTE_GRAPH_EVENT = "etude:note-graph";
 export const openNoteGraph = () => window.dispatchEvent(new Event(NOTE_GRAPH_EVENT));
@@ -107,6 +108,7 @@ function NoteGraphView({ onClose }: { onClose(): void }) {
   const [err, setErr] = useState<string | null>(null);
   const [st, setSt] = useState<GraphSettings>(loadSettings);
   const [panel, setPanel] = useState(false);
+  const panelPresence = usePresence(panel, EXIT_MS.drawer);
   const [q, setQ] = useState("");
   const [closing, setClosing] = useState(false);
   const [narrow, setNarrow] = useState(() => matchMedia("(max-width: 639px)").matches);
@@ -148,9 +150,23 @@ function NoteGraphView({ onClose }: { onClose(): void }) {
   const kick = useRef<() => void>(() => {});
   const redraw = useRef<() => void>(() => {});
 
+  const closingRef = useRef(false);
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (closeTimerRef.current !== null) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  }, []);
+
   const close = () => {
+    if (closingRef.current) return;
+    closingRef.current = true;
     setClosing(true);
-    setTimeout(onClose, 140);
+    closeTimerRef.current = setTimeout(() => {
+      closeTimerRef.current = null;
+      onClose();
+    }, prefersReducedMotion() ? 0 : EXIT_MS.modal);
   };
 
   useEffect(() => {
@@ -733,8 +749,8 @@ function NoteGraphView({ onClose }: { onClose(): void }) {
 
           {!panel && <div className="pointer-events-none absolute right-4 bottom-4 hidden text-[11.5px] text-muted-foreground lg:block">{t("notes.graph.hint")}</div>}
 
-          {panel && (
-            <aside className="ng-panel absolute inset-x-2 bottom-2 flex max-h-[62%] flex-col overflow-y-auto rounded-[16px] border border-border bg-background/95 p-4 backdrop-blur sm:inset-x-auto sm:top-2 sm:right-3 sm:bottom-auto sm:max-h-[calc(100%-20px)] sm:w-[300px]" aria-label={t("notes.graph.settingsAria")}>
+          {panelPresence.mounted && (
+            <aside className="ng-panel absolute inset-x-2 bottom-2 flex max-h-[62%] flex-col overflow-y-auto rounded-[16px] border border-border bg-background/95 p-4 backdrop-blur sm:inset-x-auto sm:top-2 sm:right-3 sm:bottom-auto sm:max-h-[calc(100%-20px)] sm:w-[300px]" aria-label={t("notes.graph.settingsAria")} {...panelPresence.props}>
               <Section title={t("notes.graph.section.show")}>
                 <Row label={t("notes.graph.arrows")} hint={t("notes.graph.arrowsHint")}>
                   <Switch on={st.arrows} onChange={(v) => set({ arrows: v })} label={t("notes.graph.arrows")} />

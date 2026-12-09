@@ -37,6 +37,7 @@ import { track, trackEvent } from "@/lib/telemetry";
 import { notifyPluginsChanged } from "@/lib/plugins";
 import { isOfficial, OfficialSeal } from "@/components/market-official";
 import { TitledCover } from "@/components/market-titled";
+import { useRetainedValue } from "@/lib/motion-presence";
 
 const KIND_KEY: Record<MarketKind, string> = { theme: "market.kind.theme", deck: "market.kind.deck", type: "market.kind.type", plugin: "market.kind.plugin", course: "market.kind.course" };
 const FILTER_KEY: Record<Filter, string> = { all: "market.filter.all", deck: "market.filter.decks", course: "market.filter.courses", type: "market.filter.types", theme: "market.filter.themes", plugin: "market.filter.plugins" };
@@ -584,7 +585,7 @@ export function MarketPage() {
       ) : (
         body
       )}
-      {publishing && <PublishDialog repo={repo} onClose={() => setPublishing(false)} />}
+      <PublishDialog open={publishing} repo={repo} onClose={() => setPublishing(false)} />
     </Page>
   );
 }
@@ -1444,8 +1445,9 @@ function TypePreview({ file }: { file: MarketFile | null }) {
 
 // ------------------------------------------------------------------ publish
 
-function PublishDialog({ repo, onClose }: { repo: string; onClose(): void }) {
+function PublishDialog({ open, repo, onClose }: { open: boolean; repo: string; onClose(): void }) {
   const { t } = useI18n();
+  const shownRepo = useRetainedValue(repo || null) ?? repo;
   const [kind, setKind] = useState<MarketKind>("deck");
   const [options, setOptions] = useState<Record<MarketKind, { value: string; label: string }[]> | null>(null);
   const [ref, setRef] = useState("");
@@ -1461,6 +1463,20 @@ function PublishDialog({ repo, onClose }: { repo: string; onClose(): void }) {
   const [done, setDone] = useState<PublishResult | null>(null);
 
   useEffect(() => {
+    if (!open) return;
+    setKind("deck");
+    setOptions(null);
+    setRef("");
+    setName("");
+    setDescription("");
+    setTags("");
+    setVersion("1");
+    setAuthor("");
+    setGh(null);
+    setPreview(null);
+    setProblem(null);
+    setSending(false);
+    setDone(null);
     let live = true;
     api.publishStatus().then((s) => live && setGh(s)).catch(() => live && setGh({ ok: false, reason: t("market.publish.ghCheckFailed") }));
     Promise.all([
@@ -1488,7 +1504,7 @@ function PublishDialog({ repo, onClose }: { repo: string; onClose(): void }) {
     return () => {
       live = false;
     };
-  }, [t]);
+  }, [open, t]);
 
   useEffect(() => {
     setRef("");
@@ -1500,7 +1516,7 @@ function PublishDialog({ repo, onClose }: { repo: string; onClose(): void }) {
 
   // Check the submission as it's filled in, so problems show before anything is sent.
   useEffect(() => {
-    if (!ref) return;
+    if (!open || !ref) return;
     let live = true;
     const timer = setTimeout(async () => {
       try {
@@ -1518,7 +1534,7 @@ function PublishDialog({ repo, onClose }: { repo: string; onClose(): void }) {
       live = false;
       clearTimeout(timer);
     };
-  }, [kind, ref, name, description, tags, version, author]);
+  }, [open, kind, ref, name, description, tags, version, author]);
 
   const send = async () => {
     setSending(true);
@@ -1545,9 +1561,9 @@ function PublishDialog({ repo, onClose }: { repo: string; onClose(): void }) {
 
   const list = options?.[kind] ?? [];
 
-  if (done) {
-    return (
-      <Dialog open onOpenChange={(o) => !o && onClose()}>
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      {done ? (
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{t("market.publish.doneTitle")}</DialogTitle>
@@ -1564,90 +1580,86 @@ function PublishDialog({ repo, onClose }: { repo: string; onClose(): void }) {
             </Button>
           </DialogFooter>
         </DialogContent>
-      </Dialog>
-    );
-  }
+      ) : (
+        <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{t("market.publish.title")}</DialogTitle>
+            <DialogDescription>
+              {withSlot(t("market.publish.desc", { repo: "\0" }), <span className="text-foreground">{shownRepo}</span>)}
+            </DialogDescription>
+          </DialogHeader>
 
-  return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>{t("market.publish.title")}</DialogTitle>
-          <DialogDescription>
-            {withSlot(t("market.publish.desc", { repo: "\0" }), <span className="text-foreground">{repo}</span>)}
-          </DialogDescription>
-        </DialogHeader>
+          <div className="flex flex-col gap-4">
+            <ToggleGroup type="single" variant="outline" value={kind} onValueChange={(v) => v && setKind(v as MarketKind)} className="w-full">
+              {(["deck", "course", "type", "theme"] as MarketKind[]).map((k) => {
+                const Icon = KIND_ICON[k];
+                return (
+                  <ToggleGroupItem key={k} value={k} className="flex-1 gap-1.5 text-[13px]">
+                    <Icon className="size-4" /> {kindLabel(k)}
+                  </ToggleGroupItem>
+                );
+              })}
+            </ToggleGroup>
 
-        <div className="flex flex-col gap-4">
-          <ToggleGroup type="single" variant="outline" value={kind} onValueChange={(v) => v && setKind(v as MarketKind)} className="w-full">
-            {(["deck", "course", "type", "theme"] as MarketKind[]).map((k) => {
-              const Icon = KIND_ICON[k];
-              return (
-                <ToggleGroupItem key={k} value={k} className="flex-1 gap-1.5 text-[13px]">
-                  <Icon className="size-4" /> {kindLabel(k)}
-                </ToggleGroupItem>
-              );
-            })}
-          </ToggleGroup>
-
-          <Field label={kindLabel(kind)} hint={list.length === 0 && options ? (kind === "theme" ? t("market.publish.emptyTheme") : kind === "course" ? t("market.publish.emptyCourse") : kind === "type" ? t("market.publish.emptyType") : t("market.publish.emptyDeck")) : undefined}>
-            <Select value={ref} onValueChange={setRef} disabled={!list.length}>
-              <SelectTrigger className="h-10 w-full"><SelectValue placeholder={options ? t("market.publish.chooseOne") : t("market.publish.loading")} /></SelectTrigger>
-              <SelectContent>
-                {list.map((o) => <SelectItem key={o.value} value={o.value}><span className="whitespace-pre">{o.label}</span></SelectItem>)}
-              </SelectContent>
-            </Select>
-          </Field>
-
-          <Field label={t("market.form.name")} hint={t("market.publish.nameHint")}>
-            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={preview?.entry.name} className="h-10" />
-          </Field>
-          <Field label={t("market.form.description")}>
-            <Textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder={preview?.entry.description || t("market.publish.descriptionPlaceholder")} rows={3} />
-          </Field>
-          <div className="grid grid-cols-[1fr_auto] gap-3">
-            <Field label={t("market.form.tags")} hint={t("market.publish.tagsHint")}>
-              <Input value={tags} onChange={(e) => setTags(e.target.value)} placeholder={t("market.publish.tagsPlaceholder")} className="h-10" />
+            <Field label={kindLabel(kind)} hint={list.length === 0 && options ? (kind === "theme" ? t("market.publish.emptyTheme") : kind === "course" ? t("market.publish.emptyCourse") : kind === "type" ? t("market.publish.emptyType") : t("market.publish.emptyDeck")) : undefined}>
+              <Select value={ref} onValueChange={setRef} disabled={!list.length}>
+                <SelectTrigger className="h-10 w-full"><SelectValue placeholder={options ? t("market.publish.chooseOne") : t("market.publish.loading")} /></SelectTrigger>
+                <SelectContent>
+                  {list.map((o) => <SelectItem key={o.value} value={o.value}><span className="whitespace-pre">{o.label}</span></SelectItem>)}
+                </SelectContent>
+              </Select>
             </Field>
-            <Field label={t("market.detail.version")}>
-              <Input value={version} onChange={(e) => setVersion(e.target.value)} className="h-10 w-20" />
+
+            <Field label={t("market.form.name")} hint={t("market.publish.nameHint")}>
+              <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={preview?.entry.name} className="h-10" />
             </Field>
+            <Field label={t("market.form.description")}>
+              <Textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder={preview?.entry.description || t("market.publish.descriptionPlaceholder")} rows={3} />
+            </Field>
+            <div className="grid grid-cols-[1fr_auto] gap-3">
+              <Field label={t("market.form.tags")} hint={t("market.publish.tagsHint")}>
+                <Input value={tags} onChange={(e) => setTags(e.target.value)} placeholder={t("market.publish.tagsPlaceholder")} className="h-10" />
+              </Field>
+              <Field label={t("market.detail.version")}>
+                <Input value={version} onChange={(e) => setVersion(e.target.value)} className="h-10 w-20" />
+              </Field>
+            </div>
+            <Field label={t("market.publish.creditAs")} hint={gh?.ok ? t("market.publish.creditHint", { login: gh.login }) : undefined}>
+              <Input value={author} onChange={(e) => setAuthor(e.target.value)} placeholder={gh?.login ?? t("market.publish.creditPlaceholder")} className="h-10" />
+            </Field>
+
+            {problem && <p className="rounded-md border border-destructive/30 px-3 py-2 text-[13px] text-destructive">{problem}</p>}
+            {preview && (
+              <p className="text-[13px] text-muted-foreground">
+                {withSlot(t("market.publish.addsFile", { path: "\0", size: kb(preview.bytes) }), <code className="text-foreground">{preview.path}</code>)}
+              </p>
+            )}
+            {gh && !gh.ok && (
+              <p className="rounded-md border px-3 py-2 text-[13px] text-muted-foreground">
+                {t("market.publish.ghMissing", { reason: gh.reason })}
+              </p>
+            )}
           </div>
-          <Field label={t("market.publish.creditAs")} hint={gh?.ok ? t("market.publish.creditHint", { login: gh.login }) : undefined}>
-            <Input value={author} onChange={(e) => setAuthor(e.target.value)} placeholder={gh?.login ?? t("market.publish.creditPlaceholder")} className="h-10" />
-          </Field>
 
-          {problem && <p className="rounded-md border border-destructive/30 px-3 py-2 text-[13px] text-destructive">{problem}</p>}
-          {preview && (
-            <p className="text-[13px] text-muted-foreground">
-              {withSlot(t("market.publish.addsFile", { path: "\0", size: kb(preview.bytes) }), <code className="text-foreground">{preview.path}</code>)}
-            </p>
-          )}
-          {gh && !gh.ok && (
-            <p className="rounded-md border px-3 py-2 text-[13px] text-muted-foreground">
-              {t("market.publish.ghMissing", { reason: gh.reason })}
-            </p>
-          )}
-        </div>
-
-        <DialogFooter className="sticky -bottom-[calc(1.25rem+env(safe-area-inset-bottom))] -mx-5 -mb-[calc(1.25rem+env(safe-area-inset-bottom))] gap-2 border-t bg-background/95 px-5 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] backdrop-blur sm:-bottom-6 sm:-mx-6 sm:-mb-6 sm:px-6 sm:pb-6">
-          <Button variant="ghost" onClick={onClose}>{t("market.action.cancel")}</Button>
-          {preview && (
-            <Button variant="outline" className="gap-1.5" onClick={saveFile}>
-              <Download className="size-4" /> {t("market.publish.saveFile")}
-            </Button>
-          )}
-          {gh && !gh.ok && preview ? (
-            <Button className="gap-1.5" asChild>
-              <a href={preview.manualUrl} target="_blank" rel="noreferrer"><ExternalLink className="size-4" /> {t("market.publish.addOnGithub")}</a>
-            </Button>
-          ) : (
-            <Button className="gap-1.5" disabled={!preview || sending || !gh?.ok} onClick={send}>
-              {sending ? <Loader2 className="size-4 animate-spin" /> : <GitPullRequest className="size-4" />} {t("market.publish.openPr")}
-            </Button>
-          )}
-        </DialogFooter>
-      </DialogContent>
+          <DialogFooter className="sticky -bottom-[calc(1.25rem+env(safe-area-inset-bottom))] -mx-5 -mb-[calc(1.25rem+env(safe-area-inset-bottom))] gap-2 border-t bg-background/95 px-5 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] backdrop-blur sm:-bottom-6 sm:-mx-6 sm:-mb-6 sm:px-6 sm:pb-6">
+            <Button variant="ghost" onClick={onClose}>{t("market.action.cancel")}</Button>
+            {preview && (
+              <Button variant="outline" className="gap-1.5" onClick={saveFile}>
+                <Download className="size-4" /> {t("market.publish.saveFile")}
+              </Button>
+            )}
+            {gh && !gh.ok && preview ? (
+              <Button className="gap-1.5" asChild>
+                <a href={preview.manualUrl} target="_blank" rel="noreferrer"><ExternalLink className="size-4" /> {t("market.publish.addOnGithub")}</a>
+              </Button>
+            ) : (
+              <Button className="gap-1.5" disabled={!preview || sending || !gh?.ok} onClick={send}>
+                {sending ? <Loader2 className="size-4 animate-spin" /> : <GitPullRequest className="size-4" />} {t("market.publish.openPr")}
+              </Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      )}
     </Dialog>
   );
 }

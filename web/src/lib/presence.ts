@@ -5,6 +5,15 @@ import { useEffect, useState } from "react";
 import { shareApi, type SharePerson } from "./share";
 import { etudeFetch } from "./transport";
 
+export {
+  EXIT_MS,
+  prefersReducedMotion,
+  usePresence,
+  useRetainedValue,
+  type PresenceProps,
+  type PresenceResult,
+} from "./motion-presence";
+
 export type PresenceReport = { note: string | null; sel?: SharePerson["sel"]; block?: number[] | null; typing?: boolean };
 
 // ---------------------------------------------------------------- telling the server what's open here

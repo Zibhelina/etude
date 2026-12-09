@@ -13,6 +13,8 @@ import { api, type FeedbackKind, type FeedbackPayload } from "@/lib/api";
 import { currentLocale, useI18n } from "@/lib/i18n";
 import { trackEvent } from "@/lib/telemetry";
 import { cn } from "@/lib/utils";
+import { useRetainedValue } from "@/lib/motion-presence";
+import { SmoothFold } from "@/components/ui/smooth-fold";
 
 export interface FeedbackCardContext {
   cardId: number;
@@ -43,24 +45,41 @@ export function FeedbackHost() {
     window.addEventListener(OPEN, h);
     return () => window.removeEventListener(OPEN, h);
   }, []);
-  if (!req) return null;
-  return <FeedbackDialog req={req} onClose={() => setReq(null)} />;
+  return <FeedbackDialog open={Boolean(req)} req={req} onClose={() => setReq(null)} />;
 }
 
 const KIND_ICON: Record<FeedbackKind, LucideIcon> = { content: Flag, translation: Languages, bug: Bug, idea: Lightbulb };
 
-export function FeedbackDialog({ req, onClose }: { req: FeedbackRequest; onClose(): void }) {
+function defaultFeedbackKind(req: FeedbackRequest | null): FeedbackKind {
+  const kinds: FeedbackKind[] = req?.card ? ["content", "translation", "bug"] : ["bug", "idea"];
+  return req?.kind && kinds.includes(req.kind) ? req.kind : kinds[0];
+}
+
+export function FeedbackDialog({ open, req, onClose }: { open?: boolean; req: FeedbackRequest | null; onClose(): void }) {
   const { t } = useI18n();
-  const card = req.card;
+  const isOpen = open ?? Boolean(req);
+  const shownReq = useRetainedValue(req) ?? {};
+  const card = shownReq.card;
   const kinds: FeedbackKind[] = card ? ["content", "translation", "bug"] : ["bug", "idea"];
-  const [kind, setKind] = useState<FeedbackKind>(req.kind && kinds.includes(req.kind) ? req.kind : kinds[0]);
+  const [kind, setKind] = useState<FeedbackKind>(() => defaultFeedbackKind(req));
   const [message, setMessage] = useState("");
   const [contact, setContact] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<FeedbackPayload | null>(null);
   const [showSent, setShowSent] = useState(false);
-  const screen = req.screen ?? (card ? "study" : "settings");
+  const screen = shownReq.screen ?? (card ? "study" : "settings");
+
+  useEffect(() => {
+    if (!isOpen || !req) return;
+    setKind(defaultFeedbackKind(req));
+    setMessage("");
+    setContact("");
+    setSending(false);
+    setError(null);
+    setPreview(null);
+    setShowSent(false);
+  }, [isOpen, req]);
 
   const input = useMemo(
     () => ({ kind, message: message.trim().length >= 3 ? message : "…".repeat(3), contact: contact.trim() || undefined, cardId: card?.cardId, side: card?.side, screen, locale: currentLocale() }),
@@ -68,7 +87,7 @@ export function FeedbackDialog({ req, onClose }: { req: FeedbackRequest; onClose
   );
 
   useEffect(() => {
-    if (!showSent) return;
+    if (!isOpen || !showSent) return;
     let live = true;
     const id = setTimeout(() => {
       api.feedbackPreview({ ...input, contact: undefined }).then((r) => live && setPreview(r.sent), () => live && setPreview(null));
@@ -77,13 +96,13 @@ export function FeedbackDialog({ req, onClose }: { req: FeedbackRequest; onClose
       live = false;
       clearTimeout(id);
     };
-  }, [showSent, input]);
+  }, [isOpen, showSent, input]);
 
   const emailOk = !contact.trim() || /^[^\s@<>"']{1,64}@[^\s@<>"']{1,180}\.[a-z]{2,24}$/i.test(contact.trim());
   const canSend = message.trim().length >= 3 && emailOk && !sending;
 
   const send = async () => {
-    if (!canSend) return;
+    if (!canSend || !isOpen) return;
     setSending(true);
     setError(null);
     try {
@@ -102,7 +121,7 @@ export function FeedbackDialog({ req, onClose }: { req: FeedbackRequest; onClose
   const fieldEntries = preview?.card ? Object.entries(preview.card.fields) : [];
 
   return (
-    <Dialog open onOpenChange={(o) => !o && !sending && onClose()}>
+    <Dialog open={isOpen} onOpenChange={(o) => !o && !sending && onClose()}>
       <DialogContent className="gap-5 sm:max-w-lg" data-feedback-dialog={card ? "card" : "app"}>
         <DialogHeader>
           <DialogTitle>{card ? t("feedback.cardTitle") : t("feedback.appTitle")}</DialogTitle>
@@ -162,7 +181,7 @@ export function FeedbackDialog({ req, onClose }: { req: FeedbackRequest; onClose
             <ChevronRight className={cn("size-4 transition-transform", showSent && "rotate-90")} />
             {t("feedback.whatIsSent")}
           </button>
-          {showSent && (
+          <SmoothFold open={showSent} unmountWhenClosed>
             <div className="grid gap-2 border-t px-3.5 py-3 text-[12px] text-muted-foreground" data-feedback-preview>
               <p>{card ? t("feedback.sentCard") : t("feedback.sentApp")}</p>
               {preview && (
@@ -186,7 +205,7 @@ export function FeedbackDialog({ req, onClose }: { req: FeedbackRequest; onClose
               )}
               <p>{t("feedback.notSent")}</p>
             </div>
-          )}
+          </SmoothFold>
         </div>
 
         {error && <p className="text-[13px] text-danger" role="alert">{error}</p>}

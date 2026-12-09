@@ -1,5 +1,5 @@
 // "Ask Etude": the assistant's launcher and side panel. The panel pushes the page on desktop and is a full-screen sheet on phones.
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { ControlPicker, ContextRing, folderBase, FolderPicker, PermissionPicker, PILL, useLocalProgress, type SessionFacts } from "@/components/agent-controls";
 import { VoiceDictationDialog } from "@/components/voice-dictation-dialog";
@@ -25,6 +25,8 @@ import { appPath, navigate } from "@/lib/router";
 import { inAskPanel, tabShortcut } from "@/lib/tab-keys";
 import { refreshTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
+import { EXIT_MS, usePresence, useRetainedValue, type PresenceProps } from "@/lib/motion-presence";
+import { SmoothFold } from "@/components/ui/smooth-fold";
 import { isNativeApp } from "@/lib/platform";
 import { useNarrow, usePhone } from "@/lib/device";
 import { track, trackEvent } from "@/lib/telemetry";
@@ -39,6 +41,10 @@ import { ChatSidebar } from "@/components/chat-sidebar";
 import { SidebarIcon } from "@/components/sidebar-icon";
 import { QueryRail } from "@/components/agent/query-rail";
 import { buildQueryRailEntries } from "@/components/agent/query-rail-model";
+import { ComposerSpellField, type ComposerSpellFieldHandle, type SpellAcceptFlash } from "@/components/agent/spell-suggest";
+import { applyComposerCorrection } from "@/lib/composer-spellcheck";
+import { useComposerSpellcheck } from "@/lib/spell-client";
+import { useSpellPrefs } from "@/lib/spell-prefs";
 import { SHOW_CHATS_EVENT } from "@/lib/sidebar-slot";
 import { announceChat, CHAT_CHANGED_EVENT, CHAT_REQUEST_EVENT, takeChatRequest, type ChatChange, dock, dockNode, notebookSide, panelSide, registerPanel, useDock, type DockedChat } from "@/lib/agent-dock";
 import { t, useI18n } from "@/lib/i18n";
@@ -1280,9 +1286,11 @@ export function DockHost({ onChanged }: { onChanged(final: boolean): void }) {
 }
 
 /** The side panel: chats in tabs. Each tab is a chat of its own, and they can all be working at once. */
-export function AgentPanel({ width, setWidth, onClose, onChanged, onProfile }: { width: number; setWidth(w: number): void; onClose(): void; onChanged(final: boolean): void; /** Who the tab in front is with. */ onProfile?(id: string): void }) {
+export function AgentPanel({ width, setWidth, onClose, onChanged, onProfile, closing = false, presenceProps }: { width: number; setWidth(w: number): void; onClose(): void; onChanged(final: boolean): void; /** Who the tab in front is with. */ onProfile?(id: string): void; closing?: boolean; presenceProps?: PresenceProps }) {
   const { t } = useI18n();
   const phone = usePhone();
+  const closingRef = useRef(closing);
+  closingRef.current = closing;
   // The tab made for what another screen asked (askEtude).
   const askTab = useRef<string | null>(null);
   const [state, setState] = useState(() => {
@@ -1304,8 +1312,10 @@ export function AgentPanel({ width, setWidth, onClose, onChanged, onProfile }: {
   const strip = useRef<HTMLDivElement>(null);
   const activeRef = useRef(active);
   activeRef.current = active;
+  const pendingResetRef = useRef<string | null>(null);
 
   useEffect(() => {
+    if (pendingResetRef.current) return;
     localStorage.setItem(TABS_KEY, JSON.stringify(state));
     const conv = tabs.find((t) => t.key === active)?.conv;
     if (conv) localStorage.setItem(CONV_KEY, conv);
@@ -1351,10 +1361,27 @@ export function AgentPanel({ width, setWidth, onClose, onChanged, onProfile }: {
   // Closed by hand (×, middle click, the menu, Alt+W): the only tab left takes the panel with it, like a window's
   // last tab. The panel opens again on a blank chat. A chat that leaves for the Notebook keeps the panel open.
   const closeByHand = (key: string) => {
+    if (closingRef.current) return;
     const last = tabsRef.current.length <= 1 && tabsRef.current[0]?.key === key;
+    if (last) {
+      // Keep the closing tab intact while the panel slides out instead of flashing a fresh blank greeting mid-exit.
+      pendingResetRef.current = key;
+      const fresh = { key: tabKey(), conv: null };
+      localStorage.setItem(TABS_KEY, JSON.stringify({ tabs: [fresh], active: fresh.key }));
+      localStorage.removeItem(CONV_KEY);
+      onClose();
+      return;
+    }
     close(key);
-    if (last) onClose();
   };
+  // If the user reopens the panel before the slide-out finishes unmounting it, complete the deferred reset now.
+  useEffect(() => {
+    if (!closing && pendingResetRef.current) {
+      const key = pendingResetRef.current;
+      pendingResetRef.current = null;
+      close(key);
+    }
+  }, [closing, close]);
   const byHand = useRef(closeByHand);
   byHand.current = closeByHand;
   const onConv = useCallback((key: string, conv: string | null) => setState((s) => (s.tabs.some((t) => t.key === key && t.conv !== conv) ? { ...s, tabs: s.tabs.map((t) => (t.key === key ? { ...t, conv } : t)) } : s)), []);
@@ -1428,6 +1455,7 @@ export function AgentPanel({ width, setWidth, onClose, onChanged, onProfile }: {
   // the panel, or on a screen with no tabs of its own (everything but the Notebook).
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
+      if (closingRef.current) return;
       const k = tabShortcut(e);
       if (k && (inAskPanel() || !location.pathname.startsWith("/notes"))) {
         e.preventDefault();
@@ -1502,6 +1530,7 @@ export function AgentPanel({ width, setWidth, onClose, onChanged, onProfile }: {
         phone ? "agent-sheet-in fixed inset-x-0 top-0 z-50 h-dvh pt-[env(safe-area-inset-top)]" : cramped ? "agent-panel-in fixed top-0 right-0 z-40 h-dvh max-w-full bg-background shadow-[-1px_0_0_var(--et-hairline),-4px_0_12px_-2px_rgb(0_0_0/0.22),-10px_0_20px_-8px_rgb(0_0_0/0.18)]" : "agent-panel-in sticky top-0 h-dvh shrink-0",
       )}
       style={phone ? (vv ? { height: vv.h, top: vv.top } : undefined) : { width: shown }}
+      {...presenceProps}
     >
       {!phone && <div onPointerDown={startResize} onDoubleClick={() => setWidth(428)} data-agent-resize className="absolute inset-y-0 -left-1 z-10 w-2 cursor-col-resize" aria-hidden />}
       <div className="mt-2 flex h-10 shrink-0 items-center gap-1 px-3 phone:mt-1" data-agent-tabs>
@@ -1556,7 +1585,7 @@ export function AgentPanel({ width, setWidth, onClose, onChanged, onProfile }: {
       </div>
       <div className="relative flex min-h-0 flex-1 flex-col">
         {tabs.map((t) => (
-          <ChatTab key={t.key} tab={t} active={t.key === active} ask={askTab.current === t.key} phone={phone} onClose={onClose} onChanged={onChanged} onMeta={onMeta} onConv={onConv} onPick={onPick} onDeleted={onDeleted} onOpenNew={openInTab} />
+          <ChatTab key={t.key} tab={t} active={t.key === active} closing={closing} ask={askTab.current === t.key} phone={phone} onClose={onClose} onChanged={onChanged} onMeta={onMeta} onConv={onConv} onPick={onPick} onDeleted={onDeleted} onOpenNew={openInTab} />
         ))}
       </div>
     </div>
@@ -1581,9 +1610,11 @@ function useChatSidebar(): [boolean, (open: boolean) => void] {
 }
 
 /** One tab of the panel: a chat of its own, which keeps working while another tab is in front. */
-const ChatTab = memo(function ChatTab({ tab, active, ask, phone, docked = false, onClose, onChanged, onMeta, onConv, onPick, onDeleted, onOpenNew }: {
+const ChatTab = memo(function ChatTab({ tab, active, closing = false, ask, phone, docked = false, onClose, onChanged, onMeta, onConv, onPick, onDeleted, onOpenNew }: {
   tab: PanelTab;
   active: boolean;
+  /** The host Ask panel is playing its slide-out exit animation: keep visual layout intact, disable hotkeys/input. */
+  closing?: boolean;
   /** Open among the Notebook's pages instead of in the panel: it's always drawn, its pane decides if it's seen. */
   docked?: boolean;
   /** Made for something another screen asked: it takes that as its first message. */
@@ -1600,8 +1631,9 @@ const ChatTab = memo(function ChatTab({ tab, active, ask, phone, docked = false,
   onOpenNew?(conv: string): void;
 }) {
   const { t } = useI18n();
+  const interactive = active && !closing;
   const store = useMemo<ConvStore>(() => ({ get: () => tab.conv, set: (id) => onConv(tab.key, id) }), [tab.key]); // eslint-disable-line react-hooks/exhaustive-deps
-  const chat = useAgentChat({ onClose, onChanged, takeAsk: ask ? "mount" : false, store, active, lastWith: false });
+  const chat = useAgentChat({ onClose, onChanged, takeAsk: ask ? "mount" : false, store, active: interactive, lastWith: false });
   const { convs, conv, profile, profiles, busy, live, scroller, logRef, fileInput, stick, lastScrollTop, openConv, addFiles, answer, undo, removeConv, touchConv, pickProfile, notConfigured, messages, empty, suggest, loadList } = chat;
   const queryItems = useMemo(() => buildQueryRailEntries(messages, live?.user), [messages, live?.user]);
   const stopStick = useCallback(() => {
@@ -1686,7 +1718,7 @@ const ChatTab = memo(function ChatTab({ tab, active, ask, phone, docked = false,
   }, [sideOpen, conv?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   // Ctrl+Shift+S opens and closes it from inside this chat.
   useEffect(() => {
-    if (!active && !docked) return;
+    if (!interactive && !docked) return;
     const h = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || !e.shiftKey || e.altKey || e.code !== "KeyS") return;
       const a = document.activeElement;
@@ -1700,14 +1732,17 @@ const ChatTab = memo(function ChatTab({ tab, active, ask, phone, docked = false,
     };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
-  }, [active, side, docked]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [interactive, side, docked]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const bgPresence = usePresence(chat.bgTasks.length > 0, EXIT_MS.bar);
+  const shownBgTasks = useRetainedValue(chat.bgTasks.length > 0 ? chat.bgTasks : null, bgPresence.mounted) ?? [];
 
   const [coinFlipping, setCoinFlipping] = useState(false);
   const quietEmpty = !notConfigured && empty && (!(profile?.banner && profile.available) || coinFlipping);
   const emptyToday = useAgentToday(quietEmpty);
   useLayoutEffect(() => {
-    if (panel.current) panel.current.inert = !active && !docked;
-  }, [active, docked]);
+    if (panel.current) panel.current.inert = !interactive && !docked;
+  }, [interactive, docked]);
 
   return (
     <ProfileContext.Provider value={profile}>
@@ -1789,12 +1824,16 @@ const ChatTab = memo(function ChatTab({ tab, active, ask, phone, docked = false,
             <TooltipContent side="bottom">{t("agent.chats")} <span className="opacity-60">Ctrl+Shift+S</span></TooltipContent>
           </Tooltip>
           <div className="min-w-0 flex-1" />
-          {chat.bgTasks.length > 0 && <BackgroundTasksBar tasks={chat.bgTasks} />}
+          {bgPresence.mounted && shownBgTasks.length > 0 && (
+            <div className="et-bar" style={{ "--et-bar-y": "6px" } as CSSProperties} {...bgPresence.props}>
+              <BackgroundTasksBar tasks={shownBgTasks} />
+            </div>
+          )}
         </div>
       ) : (
-        chat.bgTasks.length > 0 && (
-          <div className="achat-bg-float" data-chat-bar>
-            <BackgroundTasksBar tasks={chat.bgTasks} />
+        bgPresence.mounted && shownBgTasks.length > 0 && (
+          <div className="achat-bg-float et-bar" style={{ "--et-bar-y": "6px" } as CSSProperties} data-chat-bar {...bgPresence.props}>
+            <BackgroundTasksBar tasks={shownBgTasks} />
           </div>
         )
       )}
@@ -2000,19 +2039,23 @@ function SelectionReplyPill({
     };
   }, [logRef, scrollerRef]);
 
-  if (!pop) return null;
+  const selPresence = usePresence(Boolean(pop), EXIT_MS.pop);
+  const shownPop = useRetainedValue(pop, selPresence.mounted);
+
+  if (!selPresence.mounted || !shownPop) return null;
   return createPortal(
     <div
       data-agent-sel-reply
-      className={cn("achat-sel-reply", pop.flip && "is-below")}
-      style={{ left: pop.x, top: pop.y }}
+      className={cn("achat-sel-reply", shownPop.flip && "is-below")}
+      style={{ left: shownPop.x, top: shownPop.y }}
       onMouseDown={(e) => e.preventDefault()}
+      {...selPresence.props}
     >
       <button
         type="button"
         className="achat-sel-reply-btn"
         onClick={() => {
-          const picked = pop.text;
+          const picked = shownPop.text;
           setPop(null);
           window.getSelection()?.removeAllRanges();
           replyRef.current(picked);
@@ -2110,6 +2153,95 @@ export function Composer({ chat, phone: _phone, compact = false, below = false, 
   const fun = useFunMode();
   const [sttModel, setSttModel] = useState<string | null>(() => getSavedSttModel());
   const [voiceState, setVoiceState] = useState<"idle" | "recording" | "transcribing">("idle");
+  const [caret, setCaret] = useState(0);
+  const [composerFocused, setComposerFocused] = useState(false);
+  const [hasSelection, setHasSelection] = useState(false);
+  const [composing, setComposing] = useState(false);
+  const [dismissedSpell, setDismissedSpell] = useState<Set<string>>(() => new Set());
+  const [acceptFlash, setAcceptFlash] = useState<SpellAcceptFlash | null>(null);
+  const pendingCaretRef = useRef<number | null>(null);
+  const spellStageRef = useRef<ComposerSpellFieldHandle>(null);
+  const lastAcceptedRef = useRef<{ original: string; suggestion: string; start: number; end: number } | null>(null);
+  const applyingSpellRef = useRef(false);
+  const flashIdRef = useRef(0);
+  useEffect(() => {
+    if (!text) {
+      setDismissedSpell((prev) => (prev.size ? new Set() : prev));
+      setAcceptFlash(null);
+      lastAcceptedRef.current = null;
+    }
+  }, [text]);
+  useEffect(() => {
+    if (!acceptFlash) return;
+    const reduced =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const timer = setTimeout(() => setAcceptFlash(null), reduced ? 220 : 420);
+    return () => clearTimeout(timer);
+  }, [acceptFlash]);
+  useLayoutEffect(() => {
+    const pos = pendingCaretRef.current;
+    if (pos === null) return;
+    pendingCaretRef.current = null;
+    const el = input.current;
+    if (!el) return;
+    el.focus();
+    el.setSelectionRange(pos, pos);
+  }, [text, input]);
+  const spellPrefs = useSpellPrefs();
+  const spellSuppressed = !composerFocused || !!notConfigured || voiceState !== "idle" || slash.open || hasSelection || composing || !spellPrefs.enabled;
+  const spellCorrection = useComposerSpellcheck({
+    text,
+    caret,
+    active: !spellSuppressed,
+    dismissed: dismissedSpell,
+  });
+  const acceptSpell = useCallback(() => {
+    if (!spellCorrection) return;
+    const { text: nextText, caret: nextCaret } = applyComposerCorrection(text, caret, spellCorrection);
+    const nextEnd = spellCorrection.start + spellCorrection.suggestion.length;
+    spellStageRef.current?.captureGhost("accept");
+    lastAcceptedRef.current = {
+      original: spellCorrection.original.toLowerCase(),
+      suggestion: spellCorrection.suggestion,
+      start: spellCorrection.start,
+      end: nextEnd,
+    };
+    pendingCaretRef.current = nextCaret;
+    flashIdRef.current += 1;
+    setAcceptFlash({ start: spellCorrection.start, end: nextEnd, id: flashIdRef.current });
+
+    const el = input.current;
+    let replaced = false;
+    if (el) {
+      applyingSpellRef.current = true;
+      try {
+        el.focus();
+        el.setSelectionRange(spellCorrection.start, spellCorrection.end);
+        if (typeof document.execCommand === "function") {
+          const ok = document.execCommand("insertText", false, spellCorrection.suggestion);
+          replaced = ok && el.value === nextText;
+        }
+      } finally {
+        applyingSpellRef.current = false;
+      }
+    }
+    if (!replaced) {
+      setText(nextText);
+    }
+    setCaret(nextCaret);
+    setHasSelection(false);
+  }, [spellCorrection, text, caret, setText, input]);
+  const dismissSpell = useCallback(() => {
+    if (!spellCorrection) return;
+    spellStageRef.current?.captureGhost("dismiss");
+    const key = spellCorrection.original.toLowerCase();
+    setDismissedSpell((prev) => {
+      const next = new Set(prev);
+      next.add(key);
+      return next;
+    });
+  }, [spellCorrection]);
   const [voiceAction, setVoiceAction] = useState<"stop" | "send">("stop");
   const [voiceBars, setVoiceBars] = useState<number[]>(EMPTY_VOICE_BARS);
   const [voiceDialogOpen, setVoiceDialogOpen] = useState(false);
@@ -2415,15 +2547,98 @@ export function Composer({ chat, phone: _phone, compact = false, below = false, 
   const focusOnBlank = (e: React.MouseEvent) => e.target === e.currentTarget && input.current?.focus();
   const labelName = askName(profile, fun);
 
+  const syncSelection = (el: HTMLTextAreaElement) => {
+    const s = el.selectionStart ?? el.value.length;
+    const e = el.selectionEnd ?? s;
+    setCaret(s);
+    setHasSelection(s !== e);
+  };
+
+  const textareaBaseClass = cn(
+    "achat-input block min-w-0 flex-1 max-h-52 w-full resize-none bg-transparent text-[14.5px] leading-[21px] text-foreground outline-none placeholder:text-muted-foreground/80 [field-sizing:content] phone:text-base",
+    !below && "achat-card-input",
+  );
+
   const textareaEl = (
     <textarea
       ref={input}
       value={text}
       rows={1}
+      spellCheck={false}
       disabled={!!notConfigured}
-      onChange={(e) => setText(e.target.value)}
+      onFocus={(e) => {
+        setComposerFocused(true);
+        syncSelection(e.currentTarget);
+      }}
+      onBlur={() => {
+        setComposerFocused(false);
+        setHasSelection(false);
+        setComposing(false);
+      }}
+      onSelect={(e) => {
+        if (!applyingSpellRef.current) syncSelection(e.currentTarget);
+      }}
+      onCompositionStart={() => setComposing(true)}
+      onCompositionEnd={(e) => {
+        setComposing(false);
+        syncSelection(e.currentTarget);
+      }}
+      onChange={(e) => {
+        const nextVal = e.target.value;
+        const selStart = e.target.selectionStart ?? nextVal.length;
+        const selEnd = e.target.selectionEnd ?? selStart;
+        setComposerFocused(true);
+        if (!applyingSpellRef.current) {
+          const inputType = (e.nativeEvent as InputEvent | undefined)?.inputType;
+          if (inputType === "historyUndo" && lastAcceptedRef.current) {
+            const last = lastAcceptedRef.current;
+            const restored = nextVal.slice(last.start, last.start + last.original.length).toLowerCase();
+            if (restored === last.original) {
+              setDismissedSpell((prev) => {
+                if (prev.has(last.original)) return prev;
+                const next = new Set(prev);
+                next.add(last.original);
+                return next;
+              });
+              lastAcceptedRef.current = null;
+              setAcceptFlash(null);
+            }
+          }
+          if (acceptFlash) {
+            if (
+              selStart < acceptFlash.end ||
+              nextVal.slice(0, acceptFlash.end) !== text.slice(0, acceptFlash.end)
+            ) {
+              setAcceptFlash(null);
+            }
+          }
+        }
+        setText(nextVal);
+        if (!applyingSpellRef.current) {
+          setCaret(selStart);
+          setHasSelection(selStart !== selEnd);
+        }
+      }}
       onKeyDown={(e) => {
         if (slash.onKeyDown(e)) return;
+        if (
+          e.key === "Tab" &&
+          !e.shiftKey &&
+          !e.ctrlKey &&
+          !e.metaKey &&
+          !e.altKey &&
+          !e.nativeEvent.isComposing &&
+          spellCorrection
+        ) {
+          e.preventDefault();
+          acceptSpell();
+          return;
+        }
+        if (e.key === "Escape" && spellCorrection) {
+          e.preventDefault();
+          dismissSpell();
+          return;
+        }
         if (e.key === "Escape" && quote && !text.trim()) {
           e.preventDefault();
           setQuote(null);
@@ -2443,34 +2658,50 @@ export function Composer({ chat, phone: _phone, compact = false, below = false, 
       }}
       placeholder={busy ? `Steer ${labelName}…` : t("agent.composer.placeholder", { name: labelName })}
       aria-label={t("agent.composer.messageAria")}
-      className={cn(
-        "achat-input block min-w-0 flex-1 max-h-52 w-full resize-none bg-transparent text-[14.5px] leading-[21px] text-foreground outline-none placeholder:text-muted-foreground/80 [field-sizing:content] phone:text-base",
-        !below && "achat-card-input",
-        voiceState !== "idle" && "pointer-events-none opacity-0",
-      )}
+      className={cn(textareaBaseClass, voiceState !== "idle" && "pointer-events-none opacity-0")}
     />
   );
 
-  const quoteBar = quote ? (
-    <div data-agent-quote className="achat-quote-wrap">
-      <div className="achat-quote-bar">
-        <CornerDownRight className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" strokeWidth={1.9} aria-hidden="true" />
-        <Markdown className="achat-quote-md min-w-0 flex-1 line-clamp-2">{quote}</Markdown>
-        <button
-          type="button"
-          aria-label="Clear quote"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => {
-            setQuote(null);
-            input.current?.focus();
-          }}
-          className="achat-quote-x"
-        >
-          <X className="size-3.5" strokeWidth={2} />
-        </button>
-      </div>
-    </div>
-  ) : null;
+  const spellFieldEl = (
+    <ComposerSpellField
+      ref={spellStageRef}
+      textareaRef={input}
+      textareaClassName={textareaBaseClass}
+      text={text}
+      correction={spellCorrection}
+      acceptFlash={acceptFlash}
+      suppressed={spellSuppressed}
+      onAccept={acceptSpell}
+    >
+      {textareaEl}
+    </ComposerSpellField>
+  );
+
+  const shownQuote = useRetainedValue(quote);
+  const quoteBar = (
+    <SmoothFold open={Boolean(quote)} unmountWhenClosed>
+      {shownQuote && (
+        <div data-agent-quote className="achat-quote-wrap">
+          <div className="achat-quote-bar">
+            <CornerDownRight className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" strokeWidth={1.9} aria-hidden="true" />
+            <Markdown className="achat-quote-md min-w-0 flex-1 line-clamp-2">{shownQuote}</Markdown>
+            <button
+              type="button"
+              aria-label="Clear quote"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                setQuote(null);
+                input.current?.focus();
+              }}
+              className="achat-quote-x"
+            >
+              <X className="size-3.5" strokeWidth={2} />
+            </button>
+          </div>
+        </div>
+      )}
+    </SmoothFold>
+  );
 
   if (below) {
     return (
@@ -2495,7 +2726,7 @@ export function Composer({ chat, phone: _phone, compact = false, below = false, 
           )}
           <div className="flex items-end gap-0.5 px-1.5 py-1.5" onClick={focusOnBlank}>
             {attachButton}
-            {textareaEl}
+            {spellFieldEl}
             {sendButton}
           </div>
         </div>
@@ -2525,7 +2756,7 @@ export function Composer({ chat, phone: _phone, compact = false, below = false, 
           </div>
         )}
         <div className="relative" onClick={focusOnBlank}>
-          {textareaEl}
+          {spellFieldEl}
           <div className={cn("achat-card-bar", voiceState !== "idle" && "pointer-events-none opacity-0")} onClick={focusOnBlank}>
             <div className="achat-card-primary" onClick={focusOnBlank}>
               {attachButton}

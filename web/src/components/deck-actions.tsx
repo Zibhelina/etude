@@ -9,10 +9,12 @@ import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu";
+import { useRetainedValue } from "@/lib/motion-presence";
 
 export function useDeckActions(onChanged: () => void) {
   const { t, fmtNumber } = useI18n();
   const [deleting, setDeleting] = useState<{ name: string; items: number; cards: number } | null>(null);
+  const shownDeleting = useRetainedValue(deleting);
   const [busy, setBusy] = useState(false);
 
   const archive = async (name: string, archived: boolean) => {
@@ -75,12 +77,12 @@ export function useDeckActions(onChanged: () => void) {
   };
 
   const deleteDialog = (
-    <AlertDialog open={!!deleting} onOpenChange={(open) => !open && !busy && setDeleting(null)}>
+    <AlertDialog open={Boolean(deleting)} onOpenChange={(open) => !open && !busy && setDeleting(null)}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{deleting ? t("decks.actions.deleteTitle", { name: leafOf(deleting.name) }) : t("decks.actions.deleteTitleFallback")}</AlertDialogTitle>
+          <AlertDialogTitle>{shownDeleting ? t("decks.actions.deleteTitle", { name: leafOf(shownDeleting.name) }) : t("decks.actions.deleteTitleFallback")}</AlertDialogTitle>
           <AlertDialogDescription>
-            {t("decks.actions.deleteBody", { count: deleting?.cards ?? 0, n: fmtNumber(deleting?.cards ?? 0) })}
+            {t("decks.actions.deleteBody", { count: shownDeleting?.cards ?? 0, n: fmtNumber(shownDeleting?.cards ?? 0) })}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

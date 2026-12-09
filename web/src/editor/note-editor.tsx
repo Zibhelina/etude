@@ -67,6 +67,7 @@ import { languageName } from "./highlight";
 import { dropEmptyText } from "../../../src/core/doc-clean.ts";
 import type { NoteDoc } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { EXIT_MS, usePresence, useRetainedValue } from "@/lib/motion-presence";
 
 const renderPseudoMath: PseudoMathRender = (latex) => {
   try {
@@ -351,21 +352,24 @@ function useCodeRun() {
 
 function RunOutput({ state, onClear }: { state: RunState; onClear(): void }) {
   const { t, fmtNumber } = useI18n();
-  if (!state.running && !state.done) return null;
-  const empty = !state.parts.length;
-  const duration = state.done
-    ? state.done.ms < 1000
-      ? t("notes.editor.code.durationMs", { n: fmtNumber(state.done.ms) })
-      : t("notes.editor.code.durationSeconds", { n: fmtNumber(state.done.ms / 1000, state.done.ms < 10_000 ? { minimumFractionDigits: 1, maximumFractionDigits: 1 } : { maximumFractionDigits: 0 }) })
+  const output = state.running || state.done ? state : null;
+  const outPresence = usePresence(Boolean(output), EXIT_MS.pop);
+  const shown = useRetainedValue(output, outPresence.mounted);
+  if (!outPresence.mounted || !shown) return null;
+  const empty = !shown.parts.length;
+  const duration = shown.done
+    ? shown.done.ms < 1000
+      ? t("notes.editor.code.durationMs", { n: fmtNumber(shown.done.ms) })
+      : t("notes.editor.code.durationSeconds", { n: fmtNumber(shown.done.ms / 1000, shown.done.ms < 10_000 ? { minimumFractionDigits: 1, maximumFractionDigits: 1 } : { maximumFractionDigits: 0 }) })
     : "";
   return (
-    <div className={cn("note-run-out", state.done && !state.done.ok && "is-error")} contentEditable={false} aria-live="polite">
+    <div className={cn("note-run-out", shown.done && !shown.done.ok && "is-error")} contentEditable={false} aria-live="polite" {...outPresence.props}>
       <div className="note-run-head">
         <span className="flex items-center gap-1.5">
-          {state.running ? <Loader2 className="size-3 animate-spin" /> : state.done?.ok ? <Check className="size-3 text-[var(--success)]" /> : <X className="size-3 text-[var(--danger)]" />}
-          {state.running ? state.status || t("notes.editor.code.running") : state.done?.ok ? t("notes.editor.code.ranIn", { duration }) : t("notes.editor.code.error")}
+          {shown.running ? <Loader2 className="size-3 animate-spin" /> : shown.done?.ok ? <Check className="size-3 text-[var(--success)]" /> : <X className="size-3 text-[var(--danger)]" />}
+          {shown.running ? shown.status || t("notes.editor.code.running") : shown.done?.ok ? t("notes.editor.code.ranIn", { duration }) : t("notes.editor.code.error")}
         </span>
-        {!state.running && (
+        {!shown.running && (
           <button type="button" onClick={onClear} className="note-run-clear" title={t("notes.editor.code.clearOutputTitle")}>
             {t("notes.editor.common.clear")}
           </button>
@@ -373,12 +377,12 @@ function RunOutput({ state, onClear }: { state: RunState; onClear(): void }) {
       </div>
       {!empty && (
         <div className="note-run-body">
-          {state.parts.map((p, i) =>
+          {shown.parts.map((p, i) =>
             p.kind === "image" ? <img key={i} src={p.src} alt={t("notes.editor.code.plotAlt")} className="note-run-img" /> : <div key={i} className={cn("note-run-text", p.stream === "err" && "is-err", p.stream === "result" && "is-result")}>{p.text.replace(/\n$/, "")}</div>,
           )}
         </div>
       )}
-      {empty && state.done?.ok && <div className="note-run-none">{t("notes.editor.code.noOutput")}</div>}
+      {empty && shown.done?.ok && <div className="note-run-none">{t("notes.editor.code.noOutput")}</div>}
     </div>
   );
 }
@@ -785,10 +789,11 @@ export function NoteEditor({ doc, onChange, editorRef, onEscapeUp, onSubmit, pla
         const tr = editor.state.tr.replace(start, a, next.slice(start, b)).setMeta(EXTERNAL, true).setMeta("addToHistory", false);
         editor.view.dispatch(tr);
       },
-      find: (mode) => findDock && setFind((f) => ({ mode, ask: (f?.ask ?? 0) + 1 })),
+      find: (mode) => findDock && setFind({ mode, ask: ++findAsk.current }),
     };
     return () => void (editorRef.current = null);
   }, [editor, editorRef]);
+  const findAsk = useRef(0);
   const [find, setFind] = useState<{ mode: "find" | "replace"; ask: number } | null>(null);
   // Ctrl/⌘+F and Ctrl+H: from anywhere on this page, or from outside any page when this was the page typed in last.
   useEffect(() => {
@@ -806,7 +811,7 @@ export function NoteEditor({ doc, onChange, editorRef, onEscapeUp, onSubmit, pla
       const elsewhere = !!a?.closest?.(".note-page, input, textarea, [contenteditable='true'], [role='dialog'], .cm-editor");
       if (!mine && (elsewhere || lastFocused !== editor || !editor.view.dom.isConnected || !(editor.view.dom as HTMLElement).offsetParent)) return;
       e.preventDefault();
-      setFind((f) => ({ mode, ask: (f?.ask ?? 0) + 1 }));
+      setFind({ mode, ask: ++findAsk.current });
     };
     window.addEventListener("keydown", key);
     return () => {
@@ -831,7 +836,16 @@ export function NoteEditor({ doc, onChange, editorRef, onEscapeUp, onSubmit, pla
       <TableControls editor={editor} />
       <ColumnsBar editor={editor} />
       <BlockMenu editor={editor} />
-      {find && findDock?.current && <FindBar editor={editor} dock={findDock.current} mode={find.mode} ask={find.ask} onClose={() => setFind(null)} />}
+      {findDock?.current && (
+        <FindBar
+          open={Boolean(find)}
+          editor={editor}
+          dock={findDock.current}
+          mode={find?.mode ?? "find"}
+          ask={find?.ask ?? 0}
+          onClose={() => setFind(null)}
+        />
+      )}
       <EditorContent
         editor={editor}
         className="note-editor"

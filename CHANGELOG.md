@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.8.9
+
+- **Seamless Ask widget UI & full-width auto-height:** stopped declarative widget specs from locking the outer iframe to their inner canvas height (eliminating clipped controls and inner scrollbars), removed the 640px width cap so widgets fill the chat/note column edge-to-edge, matched Manim WebGL2 canvas backgrounds seamlessly to the active theme's `--background`, and refreshed default widget chrome with Etude pill segmented tabs, filled `--primary` range sliders, rounded matte control docks, and zero stacked horizontal borders.
+- **Reliable Computer Modern & inline math formatting:** inlined KaTeX Computer Modern `.woff2` fonts in the Widget UI Kit (plus CORS headers on static font assets) so opaque sandboxed iframes always load real Computer Modern instead of falling back to system serif, and formatted inline equations, subscripts, superscripts, primes, and SVG axis ticks (`10^6`, `log10`, `f'(x0)`, `z = a sin(kx) cos(ky)`) cleanly across all widget kinds.
+
 ## 3.8.8
 
 - **Zero-setup declarative Ask widgets & Manim-TS WebGL2 engine:** added built-in declarative JSON widget rendering across desktop, web edition, and mobile (`tree`, `graph`, `plane`, `trace`, `plot`, `surface3d`, `equation`, and `manim`), pairing a lightweight lazy runtime for trees, DAGs, code traces, and charts with an on-demand Manim-TS WebGL2 runtime featuring GPU Bezier curves, interactive 2D planes and sliders, offline MathJax vector equation morphs (`TransformMatchingTex` + `FlashAround`), and interactive two-pass translucent 3D surfaces (`Surface3D` + `SurfaceMesh`) with automatic dark/light theme sync and `widget_ui` schema validation.

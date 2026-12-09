@@ -187,10 +187,28 @@ export interface PresetConfig {
    */
   newPerFace: Record<string, number | null>;
   reviewsPerDay: number;
-  newOrder: "added" | "random" | "deck";
-  reviewOrder: "due" | "retrievability" | "random";
+  newOrder: "added" | "added-desc" | "random" | "deck";
+  reviewOrder: "due" | "retrievability" | "retrievability-desc" | "random";
   /** Show new cards between reviews ("mix"), before them, or after them. */
   newMix: "mix" | "first" | "last";
+  /** When false, remaining new cards today cannot exceed remaining review budget. */
+  newCardsIgnoreReviewLimit: boolean;
+  /** Deck-only temporary daily limit override for one study day (YYYY-MM-DD). Never inherited by subdecks. */
+  todayLimits?: { day: string; newPerDay?: number | null; reviewsPerDay?: number | null } | null;
+  /** Number of review lapses before a card is flagged as a leech (0 disables leech detection). */
+  leechThreshold: number;
+  /** What happens when a card becomes a leech: tag only, or tag and suspend. */
+  leechAction: "tag" | "suspend";
+  /** Maximum answer time recorded per review, in seconds (0 = uncapped). */
+  maxAnswerSeconds: number;
+  /** Automatically play audio on cards in this deck. */
+  audioAutoplay: boolean;
+  /** Ignore reviews older than this ISO date/timestamp when optimizing FSRS weights. */
+  optimizeIgnoreBefore?: string | null;
+  /** Per-weekday workload multipliers for Sun=0..Sat=6, each in [0, 1] (null = normal every day). */
+  easyDays?: number[] | null;
+  /** Spread scheduled reviews across lighter days within the FSRS fuzz window. */
+  enableLoadBalance: boolean;
   /** Exam mode: no card is scheduled past this moment minus `deadlineMargin` hours. */
   deadline?: string | null;
   deadlineMargin: number;
@@ -261,6 +279,15 @@ export const DEFAULT_PRESET: PresetConfig = {
   newOrder: "added",
   reviewOrder: "due",
   newMix: "mix",
+  newCardsIgnoreReviewLimit: true,
+  todayLimits: null,
+  leechThreshold: 8,
+  leechAction: "tag",
+  maxAnswerSeconds: 60,
+  audioAutoplay: true,
+  optimizeIgnoreBefore: null,
+  easyDays: null,
+  enableLoadBalance: false,
   deadline: null,
   deadlineMargin: 12,
   autoRate: { good: 0.95, hard: 0.5 },

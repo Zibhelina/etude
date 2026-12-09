@@ -161,6 +161,46 @@ export interface Settings {
   newPerDay: number;
   /** Default maximum due reviews scheduled per study day for decks that don't set their own limit. */
   reviewsPerDay: number;
+  /** Default FSRS desired retention for decks that don't set their own. */
+  desiredRetention: number;
+  /** Default learning steps for decks that don't set their own. */
+  learningSteps: string[];
+  /** Default relearning steps for decks that don't set their own. */
+  relearningSteps: string[];
+  /** Default new-card ordering for decks that don't set their own. */
+  newOrder: PresetConfig["newOrder"];
+  /** Default review-card ordering for decks that don't set their own. */
+  reviewOrder: PresetConfig["reviewOrder"];
+  /** Default new/review interleaving for decks that don't set their own. */
+  newMix: PresetConfig["newMix"];
+  /** Default bury-new-siblings setting for decks that don't set their own. */
+  burySiblings: boolean;
+  /** Default bury-review-siblings setting for decks that don't set their own. */
+  buryReviewSiblings: boolean;
+  /** Default setting for whether new cards ignore the remaining review limit. */
+  newCardsIgnoreReviewLimit: boolean;
+  /** Default lapse count at which a card is marked as a leech (0 disables). */
+  leechThreshold: number;
+  /** Default leech action ("tag" or "suspend"). */
+  leechAction: PresetConfig["leechAction"];
+  /** Default maximum recorded answer duration in seconds (0 = uncapped). */
+  maxAnswerSeconds: number;
+  /** Default audio autoplay setting for decks that don't set their own. */
+  audioAutoplay: boolean;
+  /** Show scheduled interval labels on Again/Hard/Good/Easy buttons during study. */
+  showButtonIntervals: boolean;
+  /** Show remaining card counts during study. */
+  showRemainingCount: boolean;
+  /** Show an elapsed answer timer during study. */
+  showCardTimer: boolean;
+  /** Allow Space/Enter to reveal/answer cards in study mode. */
+  spaceAnswersCard: boolean;
+  /** Interrupt playing card audio when advancing or answering. */
+  audioInterruptOnAnswer: boolean;
+  /** Hide extra chrome during study for a minimal review screen. */
+  minimalReviewChrome: boolean;
+  /** Motion preference: follow OS ("system"), force reduced ("on"), or full motion ("off"). */
+  reduceMotion: "system" | "on" | "off";
   /** Selected theme id: a built-in (see src/core/themes.ts) or one of `themes`. */
   theme: string;
   /** Custom themes. */
@@ -213,7 +253,55 @@ export interface Onboarding {
   level: (typeof ONBOARDING_LEVELS)[number];
 }
 
-export const DEFAULT_SETTINGS: Settings = { ai: DEFAULT_AI, dayStartHour: 4, learnAheadMinutes: 20, newPerDay: DEFAULT_PRESET.newPerDay, reviewsPerDay: DEFAULT_PRESET.reviewsPerDay, theme: DEFAULT_THEME, themes: [], market: { url: "", repo: "" }, typePrefs: {}, onboarding: { done: false, level: "standard" }, privacy: DEFAULT_PRIVACY, fun: true, minimi: "", minimiFace: MINIMI_FACE_DEFAULT, accent: DEFAULT_ACCENT, avatar: null, banner: null, name: "", vim: false, sounds: true, holiday: "off", holidayDecor: "none", holidaySnow: false, agentProfiles: [MINIMI_PROFILE], agentProfile: MINIMI_PROFILE_ID, hiddenAuthors: {}, aiConsent: {} };
+export const DEFAULT_SETTINGS: Settings = {
+  ai: DEFAULT_AI,
+  dayStartHour: 4,
+  learnAheadMinutes: 20,
+  newPerDay: DEFAULT_PRESET.newPerDay,
+  reviewsPerDay: DEFAULT_PRESET.reviewsPerDay,
+  desiredRetention: DEFAULT_PRESET.desiredRetention,
+  learningSteps: [...DEFAULT_PRESET.learningSteps],
+  relearningSteps: [...DEFAULT_PRESET.relearningSteps],
+  newOrder: DEFAULT_PRESET.newOrder,
+  reviewOrder: DEFAULT_PRESET.reviewOrder,
+  newMix: DEFAULT_PRESET.newMix,
+  burySiblings: DEFAULT_PRESET.burySiblings,
+  buryReviewSiblings: DEFAULT_PRESET.buryReviewSiblings,
+  newCardsIgnoreReviewLimit: DEFAULT_PRESET.newCardsIgnoreReviewLimit,
+  leechThreshold: DEFAULT_PRESET.leechThreshold,
+  leechAction: DEFAULT_PRESET.leechAction,
+  maxAnswerSeconds: DEFAULT_PRESET.maxAnswerSeconds,
+  audioAutoplay: DEFAULT_PRESET.audioAutoplay,
+  showButtonIntervals: true,
+  showRemainingCount: true,
+  showCardTimer: false,
+  spaceAnswersCard: true,
+  audioInterruptOnAnswer: true,
+  minimalReviewChrome: false,
+  reduceMotion: "system",
+  theme: DEFAULT_THEME,
+  themes: [],
+  market: { url: "", repo: "" },
+  typePrefs: {},
+  onboarding: { done: false, level: "standard" },
+  privacy: DEFAULT_PRIVACY,
+  fun: true,
+  minimi: "",
+  minimiFace: MINIMI_FACE_DEFAULT,
+  accent: DEFAULT_ACCENT,
+  avatar: null,
+  banner: null,
+  name: "",
+  vim: false,
+  sounds: true,
+  holiday: "off",
+  holidayDecor: "none",
+  holidaySnow: false,
+  agentProfiles: [MINIMI_PROFILE],
+  agentProfile: MINIMI_PROFILE_ID,
+  hiddenAuthors: {},
+  aiConsent: {},
+};
 
 const plainRecord = (v: unknown): Record<string, string> => (v && typeof v === "object" && !Array.isArray(v) ? { ...(v as Record<string, string>) } : {});
 
@@ -340,6 +428,10 @@ export interface StudyCard {
   showVerdict: boolean;
   /** The card fills one screen, like a game (the type's `fitScreen`): study shows it in focus mode. */
   fitScreen: boolean;
+  /** Whether audio on this card should play automatically (resolved from deck/preset/settings). */
+  audioAutoplay: boolean;
+  /** Maximum answer timer/recording cap in seconds for this card (0 = uncapped). */
+  maxAnswerSeconds: number;
   generated: boolean;
   /** One-line plain-text label (for lists and summaries). */
   title: string;
@@ -737,6 +829,8 @@ export class Etude {
     return {
       ...DEFAULT_SETTINGS,
       ...s,
+      learningSteps: Array.isArray(s.learningSteps) ? [...s.learningSteps] : [...DEFAULT_SETTINGS.learningSteps],
+      relearningSteps: Array.isArray(s.relearningSteps) ? [...s.relearningSteps] : [...DEFAULT_SETTINGS.relearningSteps],
       ai: { ...DEFAULT_AI, ...(s.ai ?? {}) },
       market: { ...DEFAULT_SETTINGS.market, ...(s.market ?? {}) },
       typePrefs: { ...(s.typePrefs ?? {}) },
@@ -802,6 +896,26 @@ export class Etude {
     if (!(next.dayStartHour >= 0 && next.dayStartHour < 24)) throw new EtudeError("dayStartHour must be 0 to 23");
     if (!(typeof next.newPerDay === "number" && Number.isInteger(next.newPerDay) && next.newPerDay >= 0)) throw new EtudeError("newPerDay must be a whole number, 0 or more");
     if (!(typeof next.reviewsPerDay === "number" && Number.isInteger(next.reviewsPerDay) && next.reviewsPerDay >= 0)) throw new EtudeError("reviewsPerDay must be a whole number, 0 or more");
+    const presetErrors = sched.validateConfig({
+      desiredRetention: next.desiredRetention,
+      learningSteps: next.learningSteps,
+      relearningSteps: next.relearningSteps,
+      newOrder: next.newOrder,
+      reviewOrder: next.reviewOrder,
+      newMix: next.newMix,
+      burySiblings: next.burySiblings,
+      buryReviewSiblings: next.buryReviewSiblings,
+      newCardsIgnoreReviewLimit: next.newCardsIgnoreReviewLimit,
+      leechThreshold: next.leechThreshold,
+      leechAction: next.leechAction,
+      maxAnswerSeconds: next.maxAnswerSeconds,
+      audioAutoplay: next.audioAutoplay,
+    });
+    if (presetErrors.length) throw new EtudeError(presetErrors.join("; "));
+    for (const k of ["showButtonIntervals", "showRemainingCount", "showCardTimer", "spaceAnswersCard", "audioInterruptOnAnswer", "minimalReviewChrome"] as const) {
+      if (typeof next[k] !== "boolean") throw new EtudeError(`${k} must be true or false`);
+    }
+    if (!["system", "on", "off"].includes(next.reduceMotion)) throw new EtudeError("reduceMotion must be system, on or off");
     const effort = next.ai.agent?.effort;
     if (effort !== undefined && !AGENT_EFFORTS.includes(effort)) throw new EtudeError(`ai.agent.effort must be one of ${AGENT_EFFORTS.join(", ")}`);
     try {
@@ -1390,10 +1504,12 @@ export class Etude {
 
   /** Start of the current study day, in local time. `hour`: the day's start, for a caller that already read it. */
   dayStart(at = now(), hour = this.settings().dayStartHour): Date {
-    const d = new Date(at);
-    d.setHours(hour, 0, 0, 0);
-    if (d > at) d.setDate(d.getDate() - 1);
-    return d;
+    return sched.studyDayStart(at, hour);
+  }
+
+  /** Local YYYY-MM-DD key for the study day containing `at`. */
+  studyDay(at = now(), hour = this.settings().dayStartHour): string {
+    return sched.studyDayKey(this.dayStart(at, hour));
   }
 
   /** Start of the study day after the one `at` is in: a review card due before it is due today. */
@@ -2286,14 +2402,30 @@ export class Etude {
     this.db.run("DELETE FROM presets WHERE id = ?", id);
   }
 
-  /** Collection-wide scheduling defaults: built-in defaults layered with Settings' daily limits. */
+  /** Collection-wide scheduling defaults: built-in defaults layered with Settings' scheduling knobs. */
   defaultPreset(): PresetConfig {
     return sched.resolveConfig(this.defaultPresetLayer());
   }
 
   private defaultPresetLayer(): Partial<PresetConfig> {
     const s = this.settings();
-    return { newPerDay: s.newPerDay, reviewsPerDay: s.reviewsPerDay };
+    return {
+      newPerDay: s.newPerDay,
+      reviewsPerDay: s.reviewsPerDay,
+      desiredRetention: s.desiredRetention,
+      learningSteps: [...s.learningSteps],
+      relearningSteps: [...s.relearningSteps],
+      newOrder: s.newOrder,
+      reviewOrder: s.reviewOrder,
+      newMix: s.newMix,
+      burySiblings: s.burySiblings,
+      buryReviewSiblings: s.buryReviewSiblings,
+      newCardsIgnoreReviewLimit: s.newCardsIgnoreReviewLimit,
+      leechThreshold: s.leechThreshold,
+      leechAction: s.leechAction,
+      maxAnswerSeconds: s.maxAnswerSeconds,
+      audioAutoplay: s.audioAutoplay,
+    };
   }
 
   /** Settings for a deck: defaults, then each ancestor's preset and own overrides, root first. */
@@ -2333,12 +2465,13 @@ export class Etude {
         if (p) {
           const parsed = parse<Partial<PresetConfig>>(p.config, {});
           if (!own) delete parsed.home;
+          delete parsed.todayLimits;
           layers.push(parsed);
         }
       }
       if (!(own && opts.excludeOwn)) {
         const parsed = parse<Partial<PresetConfig>>(r.config, {});
-        if (!own) delete parsed.home;
+        if (!own) { delete parsed.home; delete parsed.todayLimits; }
         layers.push(parsed);
       }
     }
@@ -2977,8 +3110,18 @@ export class Etude {
     // Review cards are due by study day, like Anki's: one due at any time today (or earlier) is in today's queue
     // from the start of the day. Learning cards keep their exact time (minutes), and new cards their set date.
     const hour = this.settings().dayStartHour;
-    const dayStart = iso(this.dayStart(t, hour));
+    const dayStartDate = this.dayStart(t, hour);
+    const dayStart = iso(dayStartDate);
+    const todayKey = sched.studyDayKey(dayStartDate);
     const tomorrowIso = iso(this.nextDayStart(t, hour));
+    const activeTodayLimits = cfg.todayLimits && cfg.todayLimits.day === todayKey ? cfg.todayLimits : null;
+    if (activeTodayLimits) {
+      cfg = {
+        ...cfg,
+        ...(activeTodayLimits.newPerDay != null ? { newPerDay: activeTodayLimits.newPerDay } : {}),
+        ...(activeTodayLimits.reviewsPerDay != null ? { reviewsPerDay: activeTodayLimits.reviewsPerDay } : {}),
+      };
+    }
     const done = src
       ? src.answers(deck!).reduce((n, r) => ((n.new += +(r.state === 0)), (n.rev += +(r.state === 2)), n), { new: 0, rev: 0 })
       : this.db.get(
@@ -3032,16 +3175,23 @@ export class Etude {
       credited = skip.size;
       if (skip.size) reviews = reviews.filter((c) => !skip.has(c.id));
     }
-    if (cfg.reviewOrder === "retrievability") {
-      // Cards on a script scheduler have no predicted recall; they sort after the weakest FSRS cards, by due.
+    if (cfg.reviewOrder === "retrievability" || cfg.reviewOrder === "retrievability-desc") {
+      // Cards on a script scheduler have no predicted recall; they sort after FSRS cards, by due.
       const cfgs = new Map<string, PresetConfig>();
       const cfgOf = (c: (typeof reviews)[number]) => {
         const key = `${c.deck}\0${c.type}`;
         if (!cfgs.has(key)) cfgs.set(key, this.cardConfig(c.deck, c.type));
         return cfgs.get(key)!;
       };
-      const R = new Map(reviews.map((c) => [c.id, this.scriptFor(cfgOf(c)) ? 2 : (sched.retrievability(c, t, cfgOf(c)) ?? 1)]));
-      reviews.sort((a, b) => R.get(a.id)! - R.get(b.id)!);
+      const desc = cfg.reviewOrder === "retrievability-desc";
+      const R = new Map(reviews.map((c) => [c.id, this.scriptFor(cfgOf(c)) ? null : (sched.retrievability(c, t, cfgOf(c)) ?? 1)]));
+      reviews.sort((a, b) => {
+        const ra = R.get(a.id)!, rb = R.get(b.id)!;
+        if (ra === null && rb === null) return a.due.localeCompare(b.due);
+        if (ra === null) return 1;
+        if (rb === null) return -1;
+        return (desc ? rb - ra : ra - rb) || a.due.localeCompare(b.due);
+      });
     } else if (cfg.reviewOrder === "random") {
       const day = dayStart.slice(0, 10);
       reviews.sort((a, b) => hashString(day + a.id) - hashString(day + b.id));
@@ -3055,7 +3205,8 @@ export class Etude {
           dayStart,
           ...limits.params,
         );
-    reviews = reviews.slice(0, Math.max(0, cfg.reviewsPerDay - answered.filter((r) => r.state === 2).length));
+    const doneRevToday = answered.filter((r) => r.state === 2).length;
+    reviews = reviews.slice(0, Math.max(0, cfg.reviewsPerDay - doneRevToday));
 
     // A new card given a later due date (setDue) waits until then.
     let news = rows.filter((c) => c.state === 0 && c.due <= nowIso);
@@ -3063,14 +3214,19 @@ export class Etude {
       const day = dayStart.slice(0, 10);
       news.sort((a, b) => hashString(day + a.id) - hashString(day + b.id));
     } else if (cfg.newOrder === "deck") news.sort((a, b) => a.deck.localeCompare(b.deck) || a.ord - b.ord || a.id - b.id);
+    else if (cfg.newOrder === "added-desc") news.sort((a, b) => b.ord - a.ord || b.id - a.id);
     else news.sort((a, b) => a.ord - b.ord || a.id - b.id);
     news = gate(news);
     // Adaptive decks: the day's pace, quick checks after a placement (on top of the limits), and the level frontier.
     let firsts = answered.filter((r) => r.state === 0);
     let quick: typeof news = [];
     if (root) ({ cfg, news, quick, firsts } = this.adaptive.newCards(root, cfg, news, firsts));
+    if (activeTodayLimits?.newPerDay != null) cfg = { ...cfg, newPerDay: activeTodayLimits.newPerDay };
     news = this.leadFirst(news);
     let room = Math.max(0, cfg.newPerDay - firsts.length);
+    if (!cfg.newCardsIgnoreReviewLimit) {
+      room = Math.min(room, Math.max(0, cfg.reviewsPerDay - doneRevToday - reviews.length - firsts.length));
+    }
     if (Object.keys(cfg.newPerFace).length) {
       // Faces with their own limit take what's left of it today, in the same order; the rest share newPerDay.
       const left = new Map(Object.entries(cfg.newPerFace).map(([face, n]) => [face, n ?? Infinity]));
@@ -3216,6 +3372,7 @@ export class Etude {
     const adapt = this.adaptContext(cardId, asOf, opts);
     const p = this.prepare(c.item_id, c.face, s, adapt);
     const def = this.type(c.type);
+    const cfg = this.cardConfig(c.deck, c.type);
     const market = marketDeckFor(this, c.deck);
     return {
       cardId: c.id,
@@ -3229,10 +3386,12 @@ export class Etude {
       state: c.state,
       seed: s,
       view: p.view,
-      ...this.previewFor(c, this.cardConfig(c.deck, c.type), now()),
+      ...this.previewFor(c, cfg, now()),
       grader: p.selfGraded ? "self" : def.grader.kind,
       showVerdict: def.showVerdict !== false,
       fitScreen: def.fitScreen === true,
+      audioAutoplay: cfg.audioAutoplay,
+      maxAnswerSeconds: cfg.maxAnswerSeconds,
       generated: typeof p.fields.generator === "string" || typeof parse<Record<string, unknown>>(this.db.get("SELECT fields FROM items WHERE id = ?", c.item_id)!.fields, {}).generator === "string",
       title: this.titleOf(c.type, p.fields),
       progress: parse(c.sched_state ?? null, null),
@@ -3767,24 +3926,98 @@ export class Etude {
       grade = parse<Grade>(a.grade, {} as Grade);
     }
     const score = grade?.score ?? null;
+    const durationMs =
+      opts.durationMs == null
+        ? null
+        : cfg.maxAnswerSeconds > 0
+          ? Math.min(opts.durationMs, cfg.maxAnswerSeconds * 1000)
+          : opts.durationMs;
     return this.db.tx(() => {
       let dueAfter = c.due;
+      let nextLapses = c.lapses;
       if (!opts.practice && script) {
         const created = this.db.get("SELECT created FROM items WHERE id = ?", c.item_id)?.created;
-        const out = this.runScheduler(script, cfg, { ...c, created }, { rating: rating || null, score, verdict: grade?.verdict ?? null, details: grade?.details ?? null, ms: opts.durationMs ?? null, at: iso(t) }, t);
+        const out = this.runScheduler(script, cfg, { ...c, created }, { rating: rating || null, score, verdict: grade?.verdict ?? null, details: grade?.details ?? null, ms: durationMs, at: iso(t) }, t);
         dueAfter = out.due;
+        nextLapses = c.lapses + (rating === 1 ? 1 : 0);
         const days = (a: string | null, b: string) => (a ? Math.max(0, (new Date(b).getTime() - new Date(a).getTime()) / 86400_000) : 0);
         this.db.run(
           "UPDATE cards SET state = 2, due = ?, elapsed_days = ?, scheduled_days = ?, reps = reps + 1, lapses = lapses + ?, last_review = ?, sched_state = ? WHERE id = ?",
           out.due, days(c.last_review, iso(t)), days(iso(t), out.due), rating === 1 ? 1 : 0, iso(t), json(out.state), cardId,
         );
       } else if (!opts.practice) {
-        const { next } = sched.schedule(c, rating as Rating, t, cfg);
+        const { next, dueUncapped } = sched.schedule(c, rating as Rating, t, cfg);
+        const hasEasyDays = Array.isArray(cfg.easyDays) && cfg.easyDays.length === 7 && cfg.easyDays.some((w) => w < 1);
+        if (next.state === 2 && next.scheduled_days >= 2 && (cfg.enableLoadBalance || hasEasyDays) && next.due === dueUncapped) {
+          const dayStartHour = this.settings().dayStartHour;
+          const countsByDay = new Map<string, number>();
+          if (cfg.enableLoadBalance) {
+            const baseDay = this.dayStart(t, dayStartHour);
+            const baseDays = Math.round(next.scheduled_days);
+            const delta = Math.max(
+              baseDays < 3 ? 0 : baseDays < 7 ? 1 : Math.max(1, Math.min(Math.round(baseDays * 0.05), 14)),
+              hasEasyDays ? 2 : 0,
+            );
+            const winStart = new Date(baseDay);
+            winStart.setDate(winStart.getDate() + Math.max(1, baseDays - delta));
+            const winEnd = new Date(baseDay);
+            winEnd.setDate(winEnd.getDate() + Math.min(Math.max(1, Math.floor(cfg.maximumInterval)), baseDays + delta) + 1);
+            const dueRows = this.db.all<{ due: string }>(
+              `SELECT c.due FROM cards c JOIN items i ON i.id = c.item_id JOIN decks d ON d.id = i.deck_id
+               WHERE c.state = 2 AND c.suspended = 0 AND i.archived = 0 AND d.archived = 0
+                 AND c.id != ? AND c.due >= ? AND c.due < ?`,
+              cardId,
+              iso(winStart),
+              iso(winEnd),
+            );
+            for (const r of dueRows) {
+              const k = sched.studyDayKey(this.dayStart(new Date(r.due), dayStartHour));
+              countsByDay.set(k, (countsByDay.get(k) ?? 0) + 1);
+            }
+          }
+          const chosen = sched.pickBalancedInterval(
+            next.scheduled_days,
+            t,
+            cfg.maximumInterval,
+            cfg.deadline,
+            cfg.deadlineMargin,
+            dayStartHour,
+            countsByDay,
+            cfg.easyDays,
+            cfg.enableLoadBalance,
+          );
+          if (chosen !== next.scheduled_days) {
+            const shifted = new Date(t);
+            shifted.setDate(shifted.getDate() + chosen);
+            next.due = sched.capToDeadline(shifted, t, cfg).toISOString();
+            next.scheduled_days = chosen;
+          }
+        }
         dueAfter = next.due;
+        nextLapses = next.lapses;
         this.db.run(
           "UPDATE cards SET state = ?, due = ?, stability = ?, difficulty = ?, elapsed_days = ?, scheduled_days = ?, reps = ?, lapses = ?, learning_steps = ?, last_review = ?, sched_state = NULL WHERE id = ?",
           next.state, next.due, next.stability, next.difficulty, next.elapsed_days, next.scheduled_days, next.reps, next.lapses, next.learning_steps, next.last_review, cardId,
         );
+      }
+      let leech: { action: PresetConfig["leechAction"]; lapses: number } | undefined;
+      if (!opts.practice && c.state === 2 && nextLapses > c.lapses && cfg.leechThreshold > 0) {
+        const step = Math.max(1, Math.floor(cfg.leechThreshold / 2));
+        if (nextLapses >= cfg.leechThreshold && (nextLapses - cfg.leechThreshold) % step === 0) {
+          const itemRow = this.db.get<{ tags: string }>("SELECT tags FROM items WHERE id = ?", c.item_id);
+          if (itemRow) {
+            const tags = parse<string[]>(itemRow.tags, []);
+            if (!tags.includes("leech")) {
+              tags.push("leech");
+              this.db.run("UPDATE items SET tags = ?, updated = ? WHERE id = ?", json(tags), iso(t), c.item_id);
+              this.db.run("INSERT OR IGNORE INTO item_tags (item_id, tag) VALUES (?, ?)", c.item_id, "leech");
+            }
+          }
+          if (cfg.leechAction === "suspend") {
+            this.db.run("UPDATE cards SET suspended = 1 WHERE id = ?", cardId);
+          }
+          leech = { action: cfg.leechAction, lapses: nextLapses };
+        }
       }
       if (!opts.practice) {
         // Learning siblings are never buried: their steps are under a day (a longer step makes the card a review).
@@ -3797,11 +4030,16 @@ export class Etude {
       const rid = Number(
         this.db.run(
           "INSERT INTO reviews (card_id, attempt_id, ts, rating, state, card_before, due_after, duration_ms, score, practice) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-          cardId, opts.attemptId ?? null, iso(t), rating, c.state, json(before), dueAfter, opts.durationMs ?? null, score, Number(!!opts.practice),
+          cardId, opts.attemptId ?? null, iso(t), rating, c.state, json(before), dueAfter, durationMs, score, Number(!!opts.practice),
         ).lastInsertRowid,
       );
       if (opts.attemptId) this.db.run("UPDATE attempts SET review_id = ? WHERE id = ?", rid, opts.attemptId);
-      return { reviewId: rid, due: dueAfter, state: opts.practice ? c.state : this.db.get("SELECT state FROM cards WHERE id = ?", cardId)!.state };
+      return {
+        reviewId: rid,
+        due: dueAfter,
+        state: opts.practice ? c.state : this.db.get("SELECT state FROM cards WHERE id = ?", cardId)!.state,
+        ...(leech ? { leech } : {}),
+      };
     });
   }
 
@@ -3823,8 +4061,8 @@ export class Etude {
       if (!r.practice) {
         const b = parse<CardRow>(r.card_before, {} as CardRow);
         this.db.run(
-          "UPDATE cards SET state = ?, due = ?, stability = ?, difficulty = ?, elapsed_days = ?, scheduled_days = ?, reps = ?, lapses = ?, learning_steps = ?, last_review = ?, sched_state = ? WHERE id = ?",
-          b.state, b.due, b.stability, b.difficulty, b.elapsed_days, b.scheduled_days, b.reps, b.lapses, b.learning_steps, b.last_review, b.sched_state ?? null, r.card_id,
+          "UPDATE cards SET state = ?, due = ?, stability = ?, difficulty = ?, elapsed_days = ?, scheduled_days = ?, reps = ?, lapses = ?, learning_steps = ?, last_review = ?, sched_state = ?, suspended = ? WHERE id = ?",
+          b.state, b.due, b.stability, b.difficulty, b.elapsed_days, b.scheduled_days, b.reps, b.lapses, b.learning_steps, b.last_review, b.sched_state ?? null, b.suspended ?? 0, r.card_id,
         );
         const item = this.db.get("SELECT item_id FROM cards WHERE id = ?", r.card_id)!.item_id;
         this.db.run("UPDATE cards SET buried_until = NULL WHERE item_id = ? AND id != ?", item, r.card_id);
@@ -3890,7 +4128,11 @@ export class Etude {
             // The day counts rate() keeps for a script's card.
             const days = (a: string | null, b: string) => (a ? Math.max(0, (Date.parse(b) - Date.parse(a)) / 86400_000) : 0);
             row = {...row,state:2,due:out.due,elapsed_days:days(row.last_review,r.ts),scheduled_days:days(r.ts,out.due),reps:row.reps+1,lapses:row.lapses+(r.rating===1?1:0),last_review:r.ts,sched_state:json(out.state)};
-          } else row = {...row,...sched.schedule(row,r.rating || sched.suggestRating(r.score,cfg) || 3,new Date(r.ts),cfg).next};
+          } else {
+            const at = new Date(r.ts);
+            const { next, dueUncapped } = sched.schedule(row, r.rating || sched.suggestRating(r.score, cfg) || 3, at, cfg);
+            row = { ...row, ...sched.applyEasyDays(next, dueUncapped, at, cfg, dayStartHour, true) };
+          }
           history.push({at:r.ts,rating:r.rating || null,score:r.score});
           if (history.length > 100) history = history.slice(-50);
         }
@@ -3914,6 +4156,7 @@ export class Etude {
     let n = 0;
     // In a synced collection, follow the sync replay: tied reviews in sync-id order, and history from a card's reset on.
     const synced = !!this.db.get("SELECT 1 FROM sqlite_master WHERE name='sync_control'");
+    const dayStartHour = this.settings().dayStartHour;
     this.db.tx(() => {
       for (const c of cards) {
         const reset: string | null = synced ? (c.sync_reset ?? null) : null;
@@ -3944,7 +4187,7 @@ export class Etude {
         } else {
           // A drill's unrated answers count as the rating their score suggests.
           const rated = reviews.map((r) => ({ ts: r.ts, rating: r.rating >= 1 ? r.rating : (sched.suggestRating(r.score, cfg) ?? 3) }));
-          const s = sched.replay(rated, start, cfg, sched.cardKey(c as CardRow));
+          const s = sched.replay(rated, start, cfg, sched.cardKey(c as CardRow), { dayStartHour });
           this.db.run(
             "UPDATE cards SET state = ?, due = ?, stability = ?, difficulty = ?, elapsed_days = ?, scheduled_days = ?, reps = ?, lapses = ?, learning_steps = ?, last_review = ?, sched_state = NULL WHERE id = ?",
             s.state, s.due, s.stability, s.difficulty, s.elapsed_days, s.scheduled_days, s.reps, s.lapses, s.learning_steps, s.last_review, c.id,
@@ -4003,15 +4246,16 @@ export class Etude {
     if (!decks.length) throw new EtudeError(`no FSRS deck takes its weights from ${source.kind === "preset" ? `preset "${source.id}"` : `deck "${source.name}"`}`);
     const ids = decks.map((d) => d.id);
     const marks = ids.map(() => "?").join(", ");
+    const cfg = "deck" in target ? this.configFor(this.deck(target.deck).name) : this.configFor(decks[0].name);
+    const ignoreBeforeMs = cfg.optimizeIgnoreBefore ? Date.parse(new Date(cfg.optimizeIgnoreBefore).toISOString()) : null;
     const reviews = this.db
       .all<{ card_id: number; ts: string; rating: number; state: number; duration_ms: number | null; deck: string; type: string }>(
         `SELECT r.card_id, r.ts, r.rating, r.state, r.duration_ms, d.name AS deck, i.type FROM reviews r JOIN cards c ON c.id = r.card_id JOIN items i ON i.id = c.item_id JOIN decks d ON d.id = i.deck_id WHERE r.practice = 0 AND i.deck_id IN (${marks}) ORDER BY r.card_id, r.ts`,
         ...ids,
       )
-      .filter((r) => onFsrs(r.deck, r.type))
+      .filter((r) => onFsrs(r.deck, r.type) && (ignoreBeforeMs === null || Date.parse(r.ts) >= ignoreBeforeMs))
       .map((r) => ({ cardId: r.card_id, ts: r.ts, rating: r.rating, state: r.state, durationMs: r.duration_ms }));
     if (reviews.length < MIN_REVIEWS) throw new EtudeError(`optimizing needs at least ${MIN_REVIEWS} reviews; ${decks.length === 1 ? "this deck has" : `these ${decks.length} decks have`} ${reviews.length}`);
-    const cfg = this.configFor(decks[0].name);
     let fit;
     try {
       fit = await fitWeights(reviews, {

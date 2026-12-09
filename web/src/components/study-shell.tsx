@@ -18,6 +18,7 @@ import sitLegR from "@/assets/minimi/sit-legR.webp";
 import sitNeutral from "@/assets/minimi/sit-up-n.webp";
 import sitRight from "@/assets/minimi/sit-up-R.webp";
 import { useHolidayArt } from "@/lib/holiday";
+import { prefersReducedMotion } from "@/lib/reduce-motion";
 
 /** Translate only unchanged built-in types; custom and edited type identifiers stay as they are. */
 export function useStudyTypeLabel() {
@@ -38,7 +39,7 @@ export function useStudyTypeLabel() {
 
 /** The face Minimi wears right now (a snapshot; components that need live updates use useMinimiFace). */
 export const minimiFace = () => faceSrc(minimiFaceId());
-export const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+export const reducedMotion = () => prefersReducedMotion();
 export const modKey = () => (typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl");
 
 /** Where the card sits below what you're studying: the card's deck with the studied deck's path removed.
@@ -449,14 +450,14 @@ export function AskTab({ fun, onClick }: { fun: boolean; onClick(): void }) {
 }
 
 /** Rating style A: outlined keys with the real interval, a ring in the colour of the highlighted one. */
-export function Ratings({ card, selected, practice, onRate }: { card: StudyCard; selected: Rating; practice?: boolean; onRate(r: Rating): void }) {
+export function Ratings({ card, selected, practice, showIntervals = true, onRate }: { card: StudyCard; selected: Rating; practice?: boolean; showIntervals?: boolean; onRate(r: Rating): void }) {
   const { t } = useI18n();
   return (
     <div className="st-rt" role="group" aria-label={t("study.rating.groupAria")}>
       {([1, 2, 3, 4] as Rating[]).map((r) => (
         <button key={r} className={cn("st-rb", `r${r}`, selected === r && "sel")} onClick={() => onRate(r)} aria-keyshortcuts={String(r)}>
           <span className="nm">{ratingLabel(r)}</span>
-          <small>{practice ? t("study.rating.practice") : humanInterval(card.intervals[r])}</small>
+          {(practice || showIntervals) && <small>{practice ? t("study.rating.practice") : humanInterval(card.intervals[r])}</small>}
           <kbd>{r}</kbd>
         </button>
       ))}
@@ -464,13 +465,13 @@ export function Ratings({ card, selected, practice, onRate }: { card: StudyCard;
   );
 }
 
-export function Suggestion({ suggested, extra }: { suggested: Rating | null; extra?: ReactNode }) {
+export function Suggestion({ suggested, extra, showSpaceHint = true }: { suggested: Rating | null; extra?: ReactNode; showSpaceHint?: boolean }) {
   const { t } = useI18n();
   return (
     <div className="st-sugg">
       <span>
         {suggested ? splitSlot(t("study.rating.suggests", { rating: "\0" }), <b>{ratingLabel(suggested)}</b>) : t("study.rating.howDidItGo")}
-        <span className="st-kbd">&nbsp;· {t("study.rating.spaceHint")}</span>
+        {showSpaceHint && <span className="st-kbd">&nbsp;· {t("study.rating.spaceHint")}</span>}
         {extra}
       </span>
     </div>

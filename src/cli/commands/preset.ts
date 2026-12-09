@@ -56,7 +56,11 @@ command({
       base = { ...e.deck(ctx.flags["from-deck"]).resolved };
       if (base.weights == null) delete base.weights;
       if (base.deadline == null) delete base.deadline;
+      delete base.todayLimits;
     } else if (ctx.flags.apply) throw new CliError("--apply needs --from-deck");
+    if (ctx.args.pairs.some((pair: string) => pair.split("=")[0].trim().split(".")[0] === "todayLimits")) {
+      throw new CliError("todayLimits is deck-only (use `etude deck set <deck> --today ...`)", "validation");
+    }
     const config = applyConfigPairs(base, ctx.args.pairs, resolveConfig(base));
     const preset = e.savePreset({ id, name: ctx.flags.name ?? id, config });
     const out: Record<string, unknown> = { preset };
@@ -88,6 +92,9 @@ command({
     const e = ctx.e;
     const p = e.preset(ctx.args.id);
     if (!ctx.args.pairs.length && ctx.flags.name === undefined) throw new CliError("give key=value pairs or --name");
+    if (ctx.args.pairs.some((pair: string) => pair.split("=")[0].trim().split(".")[0] === "todayLimits")) {
+      throw new CliError("todayLimits is deck-only (use `etude deck set <deck> --today ...`)", "validation");
+    }
     const config = applyConfigPairs(p.config, ctx.args.pairs, resolveConfig(p.config));
     const preset = e.savePreset({ id: p.id, name: ctx.flags.name ?? p.name, config });
     const decks = users(e, p.id).map((u: any) => u.deck);

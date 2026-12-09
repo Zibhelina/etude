@@ -115,6 +115,21 @@ function configValue(key: string, raw: string): unknown {
     if (Number.isNaN(d.getTime())) throw new CliError(`deadline: bad date "${raw}"`, "validation");
     return d.toISOString();
   }
+  if (key === "optimizeIgnoreBefore") {
+    if (v === null || raw.trim() === "" || /^(none|null)$/i.test(raw.trim())) return null;
+    const s = String(v).trim();
+    if (Number.isNaN(new Date(s).getTime())) throw new CliError(`optimizeIgnoreBefore: bad date "${raw}"`, "validation");
+    return s;
+  }
+  if (key === "easyDays") {
+    if (v === null || raw.trim() === "" || /^(none|null)$/i.test(raw.trim())) return null;
+    if (typeof v === "string") return v.split(/[\s,]+/).filter(Boolean).map(Number);
+    return v;
+  }
+  if (key === "todayLimits") {
+    if (v === null || raw.trim() === "" || /^(none|null)$/i.test(raw.trim())) return null;
+    return v;
+  }
   if (key === "weights" && (v === null || /^(none|null|default)$/i.test(raw.trim()))) return null;
   return v;
 }
@@ -178,8 +193,9 @@ export function configSources(e: Etude, deckName: string) {
         continue;
       }
       const own = i === parts.length;
+      if (!own && (k === "home" || k === "todayLimits")) continue;
       const p = d.presetId ? presets.get(d.presetId) : undefined;
-      if (p && p.config[k] !== undefined) s = own ? { kind: "preset", preset: p.id } : { kind: "parent-preset", deck: name, preset: p.id };
+      if (p && k !== "todayLimits" && p.config[k] !== undefined) s = own ? { kind: "preset", preset: p.id } : { kind: "parent-preset", deck: name, preset: p.id };
       if (d.config[k] !== undefined) s = own ? { kind: "deck", deck: name } : { kind: "parent", deck: name };
     }
     sources[k] = s;

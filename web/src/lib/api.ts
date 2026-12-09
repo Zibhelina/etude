@@ -35,9 +35,18 @@ export interface PresetConfig {
   /** A face's own daily limit for new cards, within newPerDay. `null` drops an inherited one. */
   newPerFace: Record<string, number | null>;
   reviewsPerDay: number;
-  newOrder: "added" | "random" | "deck";
-  reviewOrder: "due" | "retrievability" | "random";
+  newOrder: "added" | "added-desc" | "random" | "deck";
+  reviewOrder: "due" | "retrievability" | "retrievability-desc" | "random";
   newMix: "mix" | "first" | "last";
+  newCardsIgnoreReviewLimit: boolean;
+  todayLimits?: { day: string; newPerDay?: number | null; reviewsPerDay?: number | null } | null;
+  leechThreshold: number;
+  leechAction: "tag" | "suspend";
+  maxAnswerSeconds: number;
+  audioAutoplay: boolean;
+  optimizeIgnoreBefore?: string | null;
+  easyDays?: number[] | null;
+  enableLoadBalance: boolean;
   deadline?: string | null;
   deadlineMargin: number;
   autoRate: { good: number; hard: number };
@@ -310,6 +319,8 @@ export interface StudyCard {
   showVerdict: boolean;
   /** The card fills one screen, like a game (the type's `fitScreen`): study shows it in focus mode. */
   fitScreen: boolean;
+  audioAutoplay: boolean;
+  maxAnswerSeconds: number;
   generated: boolean;
   title: string;
   /** Adaptive decks: when the learner estimates were taken; sent back on submit. */
@@ -1046,7 +1057,7 @@ export const api = {
     }),
   feedback: (attemptId: number) => call<{ feedback: string; model?: string; ms?: number }>("POST", "/api/study/feedback", { attemptId }),
   rate: (cardId: number, rating: Rating | 0, opts: { attemptId?: number; durationMs?: number; practice?: boolean } = {}) =>
-    call<{ reviewId: number; due: string; state: number }>("POST", "/api/study/rate", { cardId, rating, ...opts }),
+    call<{ reviewId: number; due: string; state: number; leech?: { action: "tag" | "suspend"; lapses: number } }>("POST", "/api/study/rate", { cardId, rating, ...opts }),
   watchList: (s: Scope) => call<{ cards: WatchEntry[] }>("GET", `/api/watch/list${qs({ deck: s.deck, q: s.q })}`),
   watchCard: (cardId: number, seed?: number) => call<{ card: StudyCard; demo: { answer: unknown; grade: Grade | null } }>("GET", `/api/watch/card/${cardId}${qs({ seed })}`),
   watchGrade: (cardId: number, seed: number, answer: unknown) => call<{ grade: Grade; key: Record<string, unknown> }>("POST", "/api/watch/grade", { cardId, seed, answer }),

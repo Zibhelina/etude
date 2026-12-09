@@ -5200,3 +5200,13 @@ body.kb-dragging, body.kb-dragging * { cursor: grabbing !important; user-select:
 .note-pane[data-zoom] > :is(.screen-study, .screen-fill) { height: calc((100dvh - 48px) / var(--pane-zoom)); }
 .notes-split.is-multi .note-pane[data-zoom] > :is(.screen-study, .screen-fill) { height: calc(100% - 48px / var(--pane-zoom)); }
 .note-pane > .screen-body:not(.screen-study):not(.screen-fill) { min-height: calc(100dvh - 48px); }
+
+/* Explicit Reduce motion preference (Settings → Appearance → Reduce motion: On). */
+html[data-reduce-motion="on"] *,
+html[data-reduce-motion="on"] *::before,
+html[data-reduce-motion="on"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}

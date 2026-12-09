@@ -5,6 +5,7 @@ import "./agent-type.css";
 import "./lib/plugin-ui.css";
 import { App } from "./App";
 import { startThemeSync } from "@/lib/theme";
+import { startReduceMotion } from "@/lib/reduce-motion";
 import { startAppZoom } from "@/lib/app-zoom";
 import { I18nProvider, startI18n } from "@/lib/i18n";
 import { startStoreKit } from "@/lib/storekit";
@@ -21,6 +22,8 @@ applyDevice();
 
 // index.html already applied the cached theme; this confirms it with the server.
 startThemeSync();
+// Motion preference (Settings → Appearance → Reduce motion).
+startReduceMotion();
 // Device-local global zoom level (Settings → Appearance → Zoom).
 startAppZoom();
 // Interface language (Settings → Appearance → Language), updates <html lang> and Electron menus.

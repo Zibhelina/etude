@@ -39,6 +39,10 @@ export interface CardFrameHandle {
   stage(height: number | null): void;
   /** The iframe itself, to measure where the card sits. */
   frameElement(): HTMLIFrameElement | null;
+  /** Play (or replay) `<audio>` elements inside the card sequentially. `scope: "answer"` skips front-side audio. */
+  playAudio(opts?: { scope?: "all" | "answer"; skipSrcs?: string[] }): void;
+  /** Stop any playing audio inside the card frame. */
+  stopAudio(): void;
 }
 
 /** The card's one text field, as the app shows it instead at the bottom of a phone screen (runtime/dock.js). */
@@ -98,6 +102,8 @@ interface Props {
   /** A `snapshot()` of the frame this one replaces: the card animates from it once mounted. */
   morphFrom?: unknown[] | null;
   onMounted?(): void;
+  /** Front-side `<audio>` source URLs reported after the question renders (for answer-side autoplay deduplication). */
+  onAudioSrcs?(srcs: string[]): void;
   onSize?(height: number): void;
   /** The card animated into its result; `leaving` when some pieces went away (new ones then wait a beat). */
   onMorph?(leaving: boolean): void;
@@ -283,6 +289,8 @@ export const CardFrame = forwardRef<CardFrameHandle, Props>(function CardFrame(p
     // The card's content is the frame's height less the 4px the frame adds to it (see "size").
     stage: (height) => post({ type: "dock-stage", height: height === null ? null : Math.max(0, height - 4) }),
     frameElement: () => iframe.current,
+    playAudio: (opts) => post({ type: "audio", action: "play", ...(opts?.scope ? { scope: opts.scope } : {}), ...(opts?.skipSrcs ? { skipSrcs: opts.skipSrcs } : {}) }),
+    stopAudio: () => post({ type: "audio", action: "stop" }),
   }), [post]);
 
   useEffect(() => {
@@ -335,6 +343,9 @@ export const CardFrame = forwardRef<CardFrameHandle, Props>(function CardFrame(p
             iframe.current?.focus({ preventScroll: true });
             post({ type: "focus" });
           }
+          break;
+        case "audio-srcs":
+          if (Array.isArray(msg.srcs)) p.onAudioSrcs?.(msg.srcs.filter((s: unknown): s is string => typeof s === "string"));
           break;
         case "size":
           if (typeof msg.height === "number") {

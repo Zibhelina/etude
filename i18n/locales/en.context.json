@@ -27801,5 +27801,358 @@
   "settings.page.reviewsPerDayDescription": {
     "description": "Helper text in Settings -> Study under Maximum reviews per day.",
     "kind": "sentence"
+  },
+  "settings.validation.desiredRetention": {
+    "description": "Validation error in Settings when desired retention is outside 51%–99%.",
+    "kind": "error"
+  },
+  "settings.appearance.reduceMotion.title": {
+    "description": "Row label in Settings -> Appearance for reducing animations and motion.",
+    "kind": "label"
+  },
+  "settings.appearance.reduceMotion.description": {
+    "description": "Helper text under Reduce motion in Settings -> Appearance.",
+    "kind": "sentence"
+  },
+  "settings.appearance.reduceMotion.system": {
+    "description": "Option label: follow the operating system's reduced motion setting.",
+    "kind": "label"
+  },
+  "settings.appearance.reduceMotion.on": {
+    "description": "Option label: always reduce motion.",
+    "kind": "label"
+  },
+  "settings.appearance.reduceMotion.off": {
+    "description": "Option label: keep full motion.",
+    "kind": "label"
+  },
+  "settings.shortcuts.study.replayAudio": {
+    "description": "Keyboard shortcut description in Settings -> Keyboard for replaying card audio during study.",
+    "kind": "label"
+  },
+  "settings.page.newCardsIgnoreReviewLimitTitle": {
+    "description": "Row label in Settings -> Study for letting new cards ignore the daily review limit.",
+    "kind": "label"
+  },
+  "settings.page.newCardsIgnoreReviewLimitDescription": {
+    "description": "Helper text explaining that turning this off pauses new cards when the daily review limit is full.",
+    "kind": "sentence"
+  },
+  "settings.page.reviewScreenGroup": {
+    "description": "Group heading in Settings -> Study for review screen display and input preferences.",
+    "kind": "heading"
+  },
+  "settings.page.showButtonIntervalsTitle": {
+    "description": "Row label in Settings -> Study for showing interval labels on rating buttons.",
+    "kind": "label"
+  },
+  "settings.page.showButtonIntervalsDescription": {
+    "description": "Helper text under Show next review intervals.",
+    "kind": "sentence"
+  },
+  "settings.page.showRemainingCountTitle": {
+    "description": "Row label in Settings -> Study for showing remaining card counts in the study header.",
+    "kind": "label"
+  },
+  "settings.page.showRemainingCountDescription": {
+    "description": "Helper text under Show remaining card count.",
+    "kind": "sentence"
+  },
+  "settings.page.showCardTimerTitle": {
+    "description": "Row label in Settings -> Study for showing an elapsed timer per card.",
+    "kind": "label"
+  },
+  "settings.page.showCardTimerDescription": {
+    "description": "Helper text under Show card timer.",
+    "kind": "sentence"
+  },
+  "settings.page.spaceAnswersCardTitle": {
+    "description": "Row label in Settings -> Study for allowing Space and Enter to rate revealed cards.",
+    "kind": "label"
+  },
+  "settings.page.spaceAnswersCardDescription": {
+    "description": "Helper text under Spacebar and Enter answer card.",
+    "kind": "sentence"
+  },
+  "settings.page.audioInterruptOnAnswerTitle": {
+    "description": "Row label in Settings -> Study for stopping card audio when flipping or advancing.",
+    "kind": "label"
+  },
+  "settings.page.audioInterruptOnAnswerDescription": {
+    "description": "Helper text under Interrupt audio when answering.",
+    "kind": "sentence"
+  },
+  "settings.page.minimalReviewChromeTitle": {
+    "description": "Row label in Settings -> Study for starting study in focus/minimal mode.",
+    "kind": "label"
+  },
+  "settings.page.minimalReviewChromeDescription": {
+    "description": "Helper text under Minimal review screen.",
+    "kind": "sentence"
+  },
+  "settings.page.studyDefaultsDisclosure": {
+    "description": "Disclosure button label in Settings -> Study revealing default FSRS, ordering, leech, and audio settings.",
+    "kind": "label"
+  },
+  "settings.page.studyDefaultsFsrsGroup": {
+    "description": "Group heading inside Settings -> Study defaults for FSRS and learning steps.",
+    "kind": "heading"
+  },
+  "settings.page.studyDefaultsOrderGroup": {
+    "description": "Group heading inside Settings -> Study defaults for card ordering and sibling burying.",
+    "kind": "heading"
+  },
+  "settings.page.studyDefaultsLeechesAudioGroup": {
+    "description": "Group heading inside Settings -> Study defaults for leeches, timers, and audio.",
+    "kind": "heading"
+  },
+  "settings.page.studyDefaultsNote": {
+    "description": "Footnote below Settings -> Study default FSRS group explaining deck-level overrides.",
+    "kind": "sentence"
+  },
+  "settings.page.desiredRetentionDescription": {
+    "description": "Helper text under default Desired retention in Settings -> Study.",
+    "kind": "sentence"
+  },
+  "settings.page.learningStepsDescription": {
+    "description": "Helper text under default Learning steps in Settings -> Study.",
+    "kind": "sentence"
+  },
+  "settings.page.relearningStepsDescription": {
+    "description": "Helper text under default Relearning steps in Settings -> Study.",
+    "kind": "sentence"
+  },
+  "settings.page.newOrderDescription": {
+    "description": "Helper text under default New card order in Settings -> Study.",
+    "kind": "sentence"
+  },
+  "settings.page.reviewOrderDescription": {
+    "description": "Helper text under default Review order in Settings -> Study.",
+    "kind": "sentence"
+  },
+  "settings.page.newMixDescription": {
+    "description": "Helper text under default New and review mix in Settings -> Study.",
+    "kind": "sentence"
+  },
+  "settings.page.burySiblingsDescription": {
+    "description": "Helper text under default Bury new siblings in Settings -> Study.",
+    "kind": "sentence"
+  },
+  "settings.page.buryReviewSiblingsDescription": {
+    "description": "Helper text under default Bury review siblings in Settings -> Study.",
+    "kind": "sentence"
+  },
+  "settings.page.leechThresholdDescription": {
+    "description": "Helper text under default Leech threshold in Settings -> Study.",
+    "kind": "sentence"
+  },
+  "settings.page.leechActionDescription": {
+    "description": "Helper text under default Leech action in Settings -> Study.",
+    "kind": "sentence"
+  },
+  "settings.page.maxAnswerSecondsDescription": {
+    "description": "Helper text under default Maximum answer timer in Settings -> Study.",
+    "kind": "sentence"
+  },
+  "settings.page.audioAutoplayDescription": {
+    "description": "Helper text under default Autoplay card audio in Settings -> Study.",
+    "kind": "sentence"
+  },
+  "decks.options.label.newCardsIgnoreReviewLimit": {
+    "description": "Setting label for whether new cards ignore the daily review limit.",
+    "kind": "label"
+  },
+  "decks.options.label.todayLimits": {
+    "description": "Setting label for temporary today-only daily limit overrides.",
+    "kind": "label"
+  },
+  "decks.options.label.leechThreshold": {
+    "description": "Setting label for lapse threshold before flagging a card as a leech.",
+    "kind": "label"
+  },
+  "decks.options.label.leechAction": {
+    "description": "Setting label for action taken when a card becomes a leech.",
+    "kind": "label"
+  },
+  "decks.options.label.maxAnswerSeconds": {
+    "description": "Setting label for maximum recorded answer time in seconds.",
+    "kind": "label"
+  },
+  "decks.options.label.audioAutoplay": {
+    "description": "Setting label for automatically playing audio on cards.",
+    "kind": "label"
+  },
+  "decks.options.label.optimizeIgnoreBefore": {
+    "description": "Setting label for ignoring reviews older than a given date during FSRS optimization.",
+    "kind": "label"
+  },
+  "decks.options.label.easyDays": {
+    "description": "Setting label for weekday workload reduction (Easy days).",
+    "kind": "label"
+  },
+  "decks.options.label.enableLoadBalance": {
+    "description": "Setting label for spreading scheduled reviews across lighter days (Load balance).",
+    "kind": "label"
+  },
+  "decks.options.loadBalanceHelp": {
+    "description": "Helper sentence under Load balance switch in Deck Options.",
+    "kind": "sentence"
+  },
+  "decks.options.easyDaysHelp": {
+    "description": "Helper sentence under Easy days weekday selector in Deck Options.",
+    "kind": "sentence"
+  },
+  "decks.options.easyDaysNormal": {
+    "description": "Easy days workload level: normal full review load.",
+    "kind": "label"
+  },
+  "decks.options.easyDaysReduced": {
+    "description": "Easy days workload level: reduced (half) review load.",
+    "kind": "label"
+  },
+  "decks.options.easyDaysMinimum": {
+    "description": "Easy days workload level: minimum review load.",
+    "kind": "label"
+  },
+  "decks.options.easyDayAria": {
+    "description": "Accessible label and tooltip for one weekday button in Easy days.",
+    "kind": "label",
+    "vars": {
+      "day": "Short weekday name",
+      "level": "Workload level (Normal, Reduced, or Minimum)"
+    }
+  },
+  "decks.options.weekday.0": {
+    "description": "Short weekday label for Sunday in Easy days picker.",
+    "kind": "label",
+    "maxChars": 6
+  },
+  "decks.options.weekday.1": {
+    "description": "Short weekday label for Monday in Easy days picker.",
+    "kind": "label",
+    "maxChars": 6
+  },
+  "decks.options.weekday.2": {
+    "description": "Short weekday label for Tuesday in Easy days picker.",
+    "kind": "label",
+    "maxChars": 6
+  },
+  "decks.options.weekday.3": {
+    "description": "Short weekday label for Wednesday in Easy days picker.",
+    "kind": "label",
+    "maxChars": 6
+  },
+  "decks.options.weekday.4": {
+    "description": "Short weekday label for Thursday in Easy days picker.",
+    "kind": "label",
+    "maxChars": 6
+  },
+  "decks.options.weekday.5": {
+    "description": "Short weekday label for Friday in Easy days picker.",
+    "kind": "label",
+    "maxChars": 6
+  },
+  "decks.options.weekday.6": {
+    "description": "Short weekday label for Saturday in Easy days picker.",
+    "kind": "label",
+    "maxChars": 6
+  },
+  "decks.options.optimizeIgnoreBeforeHelp": {
+    "description": "Helper text under Ignore reviews before date picker in FSRS weights section.",
+    "kind": "sentence"
+  },
+  "decks.options.newCardsIgnoreReviewLimitHelp": {
+    "description": "Helper sentence under New cards ignore review limit in Deck Options.",
+    "kind": "sentence"
+  },
+  "decks.options.todayLimitsTitle": {
+    "description": "Row label in Deck Options -> Daily limits for today-only temporary overrides.",
+    "kind": "label"
+  },
+  "decks.options.todayLimitsHelp": {
+    "description": "Helper sentence explaining today-only limits apply only to this deck and never save to presets.",
+    "kind": "sentence"
+  },
+  "decks.options.todayLimitsActive": {
+    "description": "Badge shown when a today-only daily limit override is currently active.",
+    "kind": "label"
+  },
+  "decks.options.todayLimitsNewLabel": {
+    "description": "Input label for today's temporary new-card limit.",
+    "kind": "label"
+  },
+  "decks.options.todayLimitsReviewsLabel": {
+    "description": "Input label for today's temporary review limit.",
+    "kind": "label"
+  },
+  "decks.options.todayLimitsSavedToast": {
+    "description": "Toast confirmation after saving today-only limits for a deck.",
+    "kind": "toast"
+  },
+  "decks.options.todayLimitsClearedToast": {
+    "description": "Toast confirmation after clearing today-only limits for a deck.",
+    "kind": "toast"
+  },
+  "decks.options.newOrderNewest": {
+    "description": "Option in New card order dropdown: newest added cards first.",
+    "kind": "label"
+  },
+  "decks.options.reviewOrderStrongest": {
+    "description": "Option in Review order dropdown: highest recall / retrievability cards first.",
+    "kind": "label"
+  },
+  "decks.options.groupLeechesAudioTitle": {
+    "description": "Group heading in Deck Options for leeches, timers, and audio settings.",
+    "kind": "heading"
+  },
+  "decks.options.groupLeechesAudioDesc": {
+    "description": "Group description under Leeches, timers & audio in Deck Options.",
+    "kind": "sentence"
+  },
+  "decks.options.leechThresholdHelp": {
+    "description": "Helper sentence under Leech threshold in Deck Options.",
+    "kind": "sentence"
+  },
+  "decks.options.leechActionHelp": {
+    "description": "Helper sentence under Leech action in Deck Options.",
+    "kind": "sentence"
+  },
+  "decks.options.leechActionTag": {
+    "description": "Option in Leech action dropdown: only add the leech tag.",
+    "kind": "label"
+  },
+  "decks.options.leechActionSuspend": {
+    "description": "Option in Leech action dropdown: tag as leech and suspend the card.",
+    "kind": "label"
+  },
+  "decks.options.maxAnswerSecondsHelp": {
+    "description": "Helper sentence under Maximum answer timer in Deck Options.",
+    "kind": "sentence"
+  },
+  "decks.options.audioAutoplayHelp": {
+    "description": "Helper sentence under Autoplay card audio in Deck Options.",
+    "kind": "sentence"
+  },
+  "decks.options.suffixLapses": {
+    "description": "Unit suffix inside the Leech threshold numeric input.",
+    "kind": "label"
+  },
+  "study.timer.aria": {
+    "description": "Accessible label for the elapsed card timer shown in the study header.",
+    "kind": "label"
+  },
+  "study.leech.tagged": {
+    "description": "Toast shown during study when a card reaches the leech threshold and is tagged.",
+    "kind": "toast",
+    "vars": {
+      "n": "Formatted number of lapses"
+    }
+  },
+  "study.leech.suspended": {
+    "description": "Toast shown during study when a card reaches the leech threshold and is suspended.",
+    "kind": "toast",
+    "vars": {
+      "n": "Formatted number of lapses"
+    }
   }
 }

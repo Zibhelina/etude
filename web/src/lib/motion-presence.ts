@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { AnimationEventHandler } from "react";
+import { prefersReducedMotion } from "@/lib/reduce-motion";
+
+export { prefersReducedMotion };
 
 export const EXIT_MS = {
   tip: 160,
@@ -10,14 +13,6 @@ export const EXIT_MS = {
   fold: 215,
   faces: 300,
 } as const;
-
-export function prefersReducedMotion(): boolean {
-  return (
-    typeof window !== "undefined" &&
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches
-  );
-}
 
 const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 

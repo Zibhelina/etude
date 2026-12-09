@@ -1,7 +1,7 @@
 import { normDeck } from "../../core/engine.ts";
 import { resolveConfig } from "../../core/scheduler.ts";
 import { command, group, CliError } from "../registry.ts";
-import { textInput } from "../input.ts";
+import { looseValue, splitPair, textInput } from "../input.ts";
 import { applyConfigPairs, configSources, diffConfig, needsReschedule, optimizeCommand, unsetConfigKeys, CONFIG_KEYS, OPTIMIZE_DESCRIPTION, OPTIMIZE_FLAGS, OPTIMIZE_OUTPUT } from "../common.ts";
 
 group({ name: "deck", summary: "Decks: the tree, settings inheritance, presets, description and grading instructions", defaultVerb: "list" });
@@ -262,6 +262,7 @@ command({
   ],
   flags: [
     { name: "to-preset", type: "boolean", description: "Write the values into the deck's preset instead (every deck using it changes) and drop this deck's own overrides of those keys, like “Save to preset” in the app." },
+    { name: "today", type: "boolean", description: "Set temporary daily limits for today's study day only (newPerDay and/or reviewsPerDay; never inherited by subdecks)." },
     RESCHEDULE_FLAG,
   ],
   writes: true,
@@ -269,6 +270,7 @@ command({
   examples: [
     'etude deck set "Networks" deadline=2026-10-23T16:30:00-07:00 desiredRetention=0.92 --reschedule',
     'etude deck set "Spanish" newPerDay=30 learningSteps="1m 10m 1h"',
+    'etude deck set "Spanish" --today newPerDay=40 reviewsPerDay=300',
     'etude deck set "Networks" newPerDay=40 --to-preset',
     'etude deck set "Typing" scheduler=drill schedulerOptions.perDay=3',
     'etude deck set "German" newPerFace.t1=5 newPerFace.t3=2',
@@ -279,7 +281,22 @@ command({
     const d = e.deck(ctx.args.deck);
     let after;
     const out: Record<string, unknown> = { deck: d.name };
-    if (ctx.flags["to-preset"]) {
+    if (ctx.flags.today && ctx.flags["to-preset"]) {
+      throw new CliError("--today cannot be combined with --to-preset (today's limits belong only to this deck)", "validation");
+    }
+    if (ctx.flags.today) {
+      const todayStr = e.studyDay();
+      const nextToday = d.config.todayLimits?.day === todayStr ? { ...d.config.todayLimits } : { day: todayStr };
+      for (const p of ctx.args.pairs) {
+        const [k, raw] = splitPair(p, "key=value");
+        if (k !== "newPerDay" && k !== "reviewsPerDay") {
+          throw new CliError(`--today only accepts newPerDay and reviewsPerDay (got "${k}")`, "validation");
+        }
+        const v = looseValue(raw);
+        nextToday[k] = v === null || raw.trim() === "" || /^(none|null)$/i.test(raw.trim()) ? null : (v as number);
+      }
+      after = e.updateDeck(d.name, { config: { ...d.config, todayLimits: nextToday } });
+    } else if (ctx.flags["to-preset"]) {
       if (!d.presetId) {
         const parts = d.name.split("::");
         const owner = parts.slice(0, -1).map((_, i) => parts.slice(0, parts.length - 1 - i).join("::")).map((n) => e.deck(n)).find((p) => p.presetId);
@@ -307,18 +324,24 @@ command({
   summary: "Remove this deck's own overrides so the values are inherited again.",
   args: [
     { name: "deck", description: "Deck name.", required: true },
-    { name: "keys", description: "Setting names. Omit with --all.", variadic: true },
+    { name: "keys", description: "Setting names. Omit with --all or --today.", variadic: true },
   ],
-  flags: [{ name: "all", type: "boolean", description: "Remove every override." }, RESCHEDULE_FLAG],
+  flags: [
+    { name: "all", type: "boolean", description: "Remove every override." },
+    { name: "today", type: "boolean", description: "Clear temporary today-only daily limits (todayLimits)." },
+    RESCHEDULE_FLAG,
+  ],
   writes: true,
   dryRun: true,
-  examples: ['etude deck unset "Networks" deadline', 'etude deck unset "Networks" --all'],
+  examples: ['etude deck unset "Networks" deadline', 'etude deck unset "Spanish" --today', 'etude deck unset "Networks" --all'],
   output: "{ deck, removed, config, changed }",
   run(ctx) {
     const e = ctx.e;
     const d = e.deck(ctx.args.deck);
-    const keys: string[] = ctx.flags.all ? Object.keys(d.config) : ctx.args.keys;
-    if (!keys.length && !ctx.flags.all) throw new CliError("name the settings to reset, or --all");
+    const keys: string[] = ctx.flags.all
+      ? Object.keys(d.config)
+      : [...ctx.args.keys, ...(ctx.flags.today ? ["todayLimits"] : [])];
+    if (!keys.length && !ctx.flags.all) throw new CliError("name the settings to reset, --today, or --all");
     const { config, removed } = unsetConfigKeys(d.config, keys);
     const after = e.updateDeck(d.name, { config });
     const changed = diffConfig(d.resolved, after.resolved);

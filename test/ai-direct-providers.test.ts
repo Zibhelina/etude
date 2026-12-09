@@ -11,7 +11,7 @@ import { aiProviderId, aiProviderName, ALL_PROVIDER_KEY_ENVS } from "../src/core
 import { agentFor, type AssistantContent } from "../src/core/agent.ts";
 import { isModelRef } from "../src/core/agent-profiles.ts";
 import { createApp } from "../src/server/app.ts";
-import { keyVars, matchPreset, normalize, presetAi, validate, type AiSettings as WebAiSettings } from "../web/src/components/settings-model.ts";
+import { draftOf, keyVars, matchPreset, normalize, presetAi, validate, type AiSettings as WebAiSettings } from "../web/src/components/settings-model.ts";
 
 async function startServer(handler: (req: IncomingMessage, body: string, res: ServerResponse) => void) {
   const server = createServer(async (req, res) => {
@@ -313,16 +313,16 @@ test("settings-model presets, matchPreset, keyVars, and validation cover Anthrop
   assert.equal(anth.feedback?.kind, "anthropic");
   assert.equal(matchPreset(anth, base), "anthropic");
   assert.deepEqual(keyVars(anth).map((k) => k.name), ["ANTHROPIC_API_KEY"]);
-  assert.deepEqual(validate({ ai: anth, dayStartHour: 4, learnAheadMinutes: 20, newPerDay: 20, reviewsPerDay: 200 }), {});
+  assert.deepEqual(validate(draftOf({ ai: anth, dayStartHour: 4, learnAheadMinutes: 20, newPerDay: 20, reviewsPerDay: 200 })), {});
 
   const gem = presetAi("gemini", base, base);
   assert.equal(matchPreset(gem, base), "gemini");
   assert.deepEqual(keyVars(gem).map((k) => k.name), ["GEMINI_API_KEY"]);
-  assert.deepEqual(validate({ ai: gem, dayStartHour: 4, learnAheadMinutes: 20, newPerDay: 20, reviewsPerDay: 200 }), {});
+  assert.deepEqual(validate(draftOf({ ai: gem, dayStartHour: 4, learnAheadMinutes: 20, newPerDay: 20, reviewsPerDay: 200 })), {});
 
   const loc = presetAi("local", base, base);
   assert.equal(matchPreset(loc, base), "local");
   assert.deepEqual(keyVars(loc), []);
-  const norm = normalize({ ai: { ...anth, localUrl: "   " }, dayStartHour: 4, learnAheadMinutes: 20, newPerDay: 20, reviewsPerDay: 200 });
+  const norm = normalize(draftOf({ ai: { ...anth, localUrl: "   " }, dayStartHour: 4, learnAheadMinutes: 20, newPerDay: 20, reviewsPerDay: 200 }));
   assert.equal(norm.ai.localUrl, undefined);
 });

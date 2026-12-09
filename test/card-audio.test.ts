@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
-import { affected, cardAudio } from "../runtime/audio.js";
+import { affected, cardAudio, markFrontAudio, selectCardAudio } from "../runtime/audio.js";
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
@@ -357,4 +357,79 @@ test("an element the card routes through its own AudioContext, an explicit cross
   await video.play();
   assert.equal(video.getAttribute("crossorigin"), null);
   assert.equal(f.contexts[1].routed.length, 0);
+});
+
+test("answer audio filtering skips front <audio> across basic reveals, Anki <hr id='answer'>, multiset repeats, and backFrame", () => {
+  // 1. Single-frame basic reveal: front audio marked with data-etude-front-audio="1", answer audio appended
+  {
+    const f = frame();
+    const card = f.doc.getElementById("card");
+    card.innerHTML = `<div class="prose"><audio src="/media/front.mp3"></audio></div>`;
+    const frontSrcs = markFrontAudio(card);
+    assert.deepEqual(frontSrcs, ["http://127.0.0.1:3000/media/front.mp3"]);
+    assert.equal(card.querySelector("audio").getAttribute("data-etude-front-audio"), "1");
+
+    // Answer appended with no audio -> scope="answer" plays nothing, scope="all" (R replay) plays front
+    card.insertAdjacentHTML("beforeend", `<div class="e-reveal"><div class="prose">Answer text</div></div>`);
+    assert.deepEqual(selectCardAudio(card, { scope: "answer", frontSrcs }), []);
+    assert.equal(selectCardAudio(card, { scope: "all", frontSrcs }).length, 1);
+
+    // Answer appended with its own audio -> scope="answer" plays only the answer audio
+    card.querySelector(".e-reveal").insertAdjacentHTML("beforeend", `<audio src="/media/back.mp3"></audio>`);
+    const answerEls = selectCardAudio(card, { scope: "answer", frontSrcs });
+    assert.deepEqual(
+      answerEls.map((el: any) => el.getAttribute("src")),
+      ["/media/back.mp3"],
+    );
+  }
+
+  // 2. Anki-style reveal: innerHTML replaced with {{FrontSide}}<hr id="answer">{{Back}}
+  {
+    const f = frame();
+    const card = f.doc.getElementById("card");
+    card.innerHTML = `<div id="anki-face"><audio src="/media/a.mp3"></audio></div>`;
+    const frontSrcs = markFrontAudio(card);
+
+    // Replace innerHTML (simulating Anki's show(answerHtml)): front audio + <hr id="answer"> + back audio
+    card.innerHTML = `<div id="anki-face"><audio src="/media/a.mp3"></audio><hr id="answer"><audio src="/media/b.mp3"></audio></div>`;
+    assert.deepEqual(
+      selectCardAudio(card, { scope: "answer", frontSrcs }).map((el: any) => el.getAttribute("src")),
+      ["/media/b.mp3"],
+    );
+
+    // When back only repeats {{FrontSide}} with [a.mp3], nothing replays
+    card.innerHTML = `<div id="anki-face"><audio src="/media/a.mp3"></audio><hr id="answer"><p>Done</p></div>`;
+    assert.deepEqual(selectCardAudio(card, { scope: "answer", frontSrcs }), []);
+    assert.equal(selectCardAudio(card, { scope: "all", frontSrcs }).length, 1);
+  }
+
+  // 3. Custom template without <hr id="answer">: multiset count comparison + two-faced backFrame skipSrcs
+  {
+    const f = frame();
+    const card = f.doc.getElementById("card");
+    // Front had [a.mp3]; backFrame receives skipSrcs=["http://127.0.0.1:3000/media/a.mp3"]
+    const skipSrcs = ["http://127.0.0.1:3000/media/a.mp3"];
+
+    // Back has [a.mp3, b.mp3] -> only b.mp3 plays
+    card.innerHTML = `<audio src="/media/a.mp3"></audio><audio src="/media/b.mp3"></audio>`;
+    assert.deepEqual(
+      selectCardAudio(card, { scope: "answer", skipSrcs }).map((el: any) => el.getAttribute("src")),
+      ["/media/b.mp3"],
+    );
+
+    // Back only repeats [a.mp3] -> nothing replays
+    card.innerHTML = `<audio src="/media/a.mp3"></audio>`;
+    assert.deepEqual(selectCardAudio(card, { scope: "answer", skipSrcs }), []);
+
+    // Back has [a.mp3, a.mp3] (FrontSide + intentional answer audio with same src) -> plays once
+    card.innerHTML = `<audio src="/media/a.mp3"></audio><audio src="/media/a.mp3"></audio>`;
+    assert.equal(selectCardAudio(card, { scope: "answer", skipSrcs }).length, 1);
+
+    // .front container and <source src> child are handled cleanly
+    card.innerHTML = `<div class="front"><audio><source src="/media/q.mp3"></audio></div><div class="back"><audio><source src="/media/ans.mp3"></audio></div>`;
+    assert.deepEqual(
+      selectCardAudio(card, { scope: "answer" }).map((el: any) => el.querySelector("source").getAttribute("src")),
+      ["/media/ans.mp3"],
+    );
+  }
 });

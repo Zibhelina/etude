@@ -8,7 +8,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { CardFrame, type CardFrameHandle, type CardResult, type DockField } from "@/components/card-frame";
 import { AnswerRetry } from "@/components/answer-retry";
 import { ChatGptReauthNotice, isChatGptReauthError } from "@/components/settings-chatgpt";
-import { api, relative, type Counts, type LearnerSummary, type Rating, type Scope, type StudyCard } from "@/lib/api";
+import { api, peekSettings, relative, type Counts, type LearnerSummary, type Rating, type Scope, type StudyCard } from "@/lib/api";
 import { agentApi } from "@/lib/agent";
 import { cn } from "@/lib/utils";
 import { EXIT_MS, usePresence } from "@/lib/motion-presence";
@@ -33,6 +33,34 @@ type Phase = "loading" | "answer" | "grading" | "result" | "done";
 const FOCUS_KEY = "etude.study.focus";
 // A card type made to fill the screen (`fitScreen`, a game) opens in focus mode, unless the learner left it there.
 const FIT_KEY = "etude.study.fitScreen";
+
+interface StudyPrefs {
+  showButtonIntervals: boolean;
+  showRemainingCount: boolean;
+  showCardTimer: boolean;
+  spaceAnswersCard: boolean;
+  audioInterruptOnAnswer: boolean;
+  minimalReviewChrome: boolean;
+}
+
+const studyPrefsOf = (s: any): StudyPrefs => ({
+  showButtonIntervals: s?.showButtonIntervals !== false,
+  showRemainingCount: s?.showRemainingCount !== false,
+  showCardTimer: s?.showCardTimer === true,
+  spaceAnswersCard: s?.spaceAnswersCard !== false,
+  audioInterruptOnAnswer: s?.audioInterruptOnAnswer !== false,
+  minimalReviewChrome: s?.minimalReviewChrome === true,
+});
+
+const readStoredFocus = () => {
+  try {
+    return localStorage.getItem(FOCUS_KEY) === "1";
+  } catch {
+    return false;
+  }
+};
+
+const formatTimer = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
 
 // On a phone, focus mode runs the card edge to edge; this strip under it holds the leave-focus button,
 // so the button never covers the card.
@@ -90,11 +118,37 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
   const [tools, setTools] = useState(false);
   const [plus, setPlus] = useState(false);
   const plusPresence = usePresence(plus, EXIT_MS.pop);
-  // Focus mode: only the card, for cards that fill the screen (games). Remembered per browser.
-  const [focus, setFocus] = useState(() => { try { return localStorage.getItem(FOCUS_KEY) === "1"; } catch { return false; } });
-  useEffect(() => { try { localStorage.setItem(FOCUS_KEY, focus ? "1" : "0"); } catch { /* storage blocked */ } }, [focus]);
+  const [studyPrefs, setStudyPrefs] = useState<StudyPrefs>(() => studyPrefsOf(peekSettings()));
+  const studyPrefsRef = useRef(studyPrefs);
+  studyPrefsRef.current = studyPrefs;
+  useEffect(() => {
+    let live = true;
+    const refresh = () => {
+      api
+        .settings()
+        .then((s) => live && setStudyPrefs(studyPrefsOf(s)))
+        .catch(() => {});
+    };
+    refresh();
+    window.addEventListener("focus", refresh);
+    return () => {
+      live = false;
+      window.removeEventListener("focus", refresh);
+    };
+  }, []);
+  // Focus mode: only the card, for cards that fill the screen (games) or minimal review chrome.
+  const focusManualRef = useRef(false);
+  const [focus, setFocus] = useState(() => readStoredFocus() || studyPrefs.minimalReviewChrome);
+  useEffect(() => {
+    if (!focusManualRef.current) {
+      setFocus(readStoredFocus() || studyPrefs.minimalReviewChrome);
+    }
+  }, [studyPrefs.minimalReviewChrome]);
   const [fitFocus, setFitFocus] = useState(() => { try { return localStorage.getItem(FIT_KEY) !== "0"; } catch { return true; } });
   useEffect(() => { try { localStorage.setItem(FIT_KEY, fitFocus ? "1" : "0"); } catch { /* storage blocked */ } }, [fitFocus]);
+  const [elapsedSec, setElapsedSec] = useState(0);
+  const autoplayedFrontKeyRef = useRef<string | null>(null);
+  const frontAudioSrcsRef = useRef<string[]>([]);
   const rootRef = useRef<HTMLDivElement>(null);
   const mainRef = useRef<HTMLElement>(null);
   const scroller = () => studyScroller(rootRef.current);
@@ -211,7 +265,9 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
     setFlip(null);
     setFlipping(false);
     setLateVerdict(false);
+    setElapsedSec(0);
     flipPending.current = false;
+    frontAudioSrcsRef.current = [];
     conv.current = null;
   };
 
@@ -293,9 +349,19 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
     }
   }, []);
 
+  // Tick the card timer once per second while on the question side, stopping when flipped/answered.
+  useEffect(() => {
+    if (!studyPrefs.showCardTimer || phase !== "answer" || !card) return;
+    const sync = () => setElapsedSec(Math.max(0, Math.floor((Date.now() - shownAt.current) / 1000)));
+    sync();
+    const id = window.setInterval(sync, 500);
+    return () => window.clearInterval(id);
+  }, [studyPrefs.showCardTimer, phase, card?.cardId, card?.seed, retry?.count]);
+
   const onSubmit = useCallback(async (answer: unknown) => {
     if (!card || busy.current) return;
     busy.current = true;
+    setElapsedSec(Math.max(0, Math.floor((Date.now() - shownAt.current) / 1000)));
     setPhase("grading");
     try {
       const r = await api.submit(card, answer, practice);
@@ -310,11 +376,17 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
       const res: CardResult = { grade: r.grade, key: r.key, answer };
       setResult(res);
       setAttemptId(r.attemptId);
+      if (studyPrefsRef.current.audioInterruptOnAnswer) {
+        frame.current?.stopAudio();
+      }
+      const skipSrcs = frontAudioSrcsRef.current;
       if (flipPending.current) {
         flipPending.current = false;
-        await flipOverRef.current(res);
+        const turned = await flipOverRef.current(res);
+        if (card.audioAutoplay) (turned ? backFrame.current : frame.current)?.playAudio({ scope: "answer", skipSrcs });
       } else {
         frame.current?.showResult(res, { morph: card.showVerdict !== false });
+        if (card.audioAutoplay) frame.current?.playAudio({ scope: "answer", skipSrcs });
       }
       holdCard();
       setPhase("result");
@@ -345,11 +417,15 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
   const bare = focused && !!card && phase !== "done" && phase !== "loading";
   const fitsScreen = !!card?.fitScreen;
   const leaveFocus = useCallback(() => {
+    focusManualRef.current = true;
     setFocus(false);
+    try { localStorage.setItem(FOCUS_KEY, "0"); } catch {}
     if (fitsScreen) setFitFocus(false);
   }, [fitsScreen]);
   const enterFocus = () => {
+    focusManualRef.current = true;
     setFocus(true);
+    try { localStorage.setItem(FOCUS_KEY, "1"); } catch {}
     setFitFocus(true);
   };
   // Where the live card's frame starts once it fills the screen. The column is centred while the card is
@@ -368,12 +444,13 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
     setDock(null);
     setDockText("");
     setTyping(false);
+    frontAudioSrcsRef.current = [];
   }, [currentKey]);
   // Self-graded cards get a back face to turn over to; with reduced motion the answer just goes on.
   const twoFaced = paper && !reducedMotion();
 
   /** Puts the result on the back face and turns the card over to it. */
-  const flipOver = async (res: CardResult) => {
+  const flipOver = async (res: CardResult): Promise<boolean> => {
     const key = currentKey;
     const sized = () => new Promise<void>((ok) => {
       backSized.current = () => ok();
@@ -383,6 +460,7 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
     backSized.current = null;
     if (!turned) frame.current?.showResult(res);
     setFlipping(false);
+    return turned;
   };
 
   const flipOverRef = useRef(flipOver);
@@ -410,6 +488,10 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
   const rate = useCallback(async (rating: Rating | 0) => {
     if (!card || phase !== "result" || busy.current) return;
     busy.current = true;
+    if (studyPrefsRef.current.audioInterruptOnAnswer) {
+      frame.current?.stopAudio();
+      backFrame.current?.stopAudio();
+    }
     // The card flies off to the left while the next one is fetched; the next rises off the deck.
     const el = currentKey ? cardEls.current.get(currentKey) : null;
     const motion = !!el && !!currentKey && !reducedMotion() && !bare;
@@ -439,7 +521,14 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
     }
     setExiting(true);
     try {
-      await Promise.all([rated, motion ? sleep(NEXT_AFTER_MS) : null]);
+      const [rateRes] = await Promise.all([rated, motion ? sleep(NEXT_AFTER_MS) : null]);
+      if (rateRes.leech) {
+        toast.warning(
+          t(rateRes.leech.action === "suspend" ? "study.leech.suspended" : "study.leech.tagged", {
+            n: fmtNumber(rateRes.leech.lapses),
+          }),
+        );
+      }
       lastCard.current = card.cardId;
       await load(card.cardId);
     } catch (e) {
@@ -449,7 +538,7 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
     } finally {
       busy.current = false;
     }
-  }, [card, phase, attemptId, practice, load, currentKey, paper, bare]);
+  }, [card, phase, attemptId, practice, load, currentKey, paper, bare, t, fmtNumber]);
 
   // Start the fly-off once the leaving card is pinned where it was.
   useLayoutEffect(() => {
@@ -467,6 +556,10 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
   const undo = useCallback(async () => {
     if (busy.current) return;
     busy.current = true;
+    if (studyPrefsRef.current.audioInterruptOnAnswer) {
+      frame.current?.stopAudio();
+      backFrame.current?.stopAudio();
+    }
     try {
       const r = await api.undo();
       if (!r) return toast(t("study.toast.nothingToUndo"));
@@ -491,6 +584,10 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
   const again = useCallback(async () => {
     if (!card || phase !== "result" || busy.current) return;
     busy.current = true;
+    if (studyPrefsRef.current.audioInterruptOnAnswer) {
+      frame.current?.stopAudio();
+      backFrame.current?.stopAudio();
+    }
     try {
       await api.rate(card.cardId, 0, { attemptId: attemptId ?? undefined, durationMs: Date.now() - shownAt.current, practice });
       const [c, cnt] = await Promise.all([api.card(card.cardId), api.counts(scope)]);
@@ -531,6 +628,10 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
   const setAside = useCallback(async (how: "bury" | "suspend", note: boolean) => {
     if (!card || busy.current || (phase !== "answer" && phase !== "result")) return;
     busy.current = true;
+    if (studyPrefsRef.current.audioInterruptOnAnswer) {
+      frame.current?.stopAudio();
+      backFrame.current?.stopAudio();
+    }
     const shown = card.cardId;
     try {
       const r = how === "bury" ? await api.buryCards([shown], note) : await api.suspendCards([shown], note);
@@ -752,27 +853,32 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
       if (key === "@" || key === "!") return void setAside("suspend", key === "!");
     }
     if ((key === "Undo" || key.toLowerCase() === "u") && (phase === "answer" || phase === "result" || phase === "done")) return void undo();
+    if (key.toLowerCase() === "r" && (phase === "answer" || (phase === "result" && card?.scheduler.ratings !== false))) {
+      const target = phase === "result" && flip?.key === currentKey && flip.side === "back" ? backFrame.current : frame.current;
+      target?.playAudio({ scope: "all" });
+      return;
+    }
     if (phase === "answer") {
       if (key === "Mod+Enter" || ((key === " " || key === "Enter") && card?.grader === "self")) reveal();
       return;
     }
     if (phase === "result") {
       if (card && !card.scheduler.ratings) {
-        if (key === " " || key === "Enter" || key === "Mod+Enter") rate(0);
+        if (key === "Mod+Enter" || ((key === " " || key === "Enter") && studyPrefs.spaceAnswersCard)) rate(0);
         else if (key.toLowerCase() === "r") again();
         return;
       }
       if (key === "1" || key === "2" || key === "3" || key === "4") rate(Number(key) as Rating);
-      else if (key === " " || key === "Enter" || key === "Mod+Enter") {
+      else if (key === "Mod+Enter" || ((key === " " || key === "Enter") && studyPrefs.spaceAnswersCard)) {
         const s = result?.grade.suggested ?? 3;
         rate(s);
       }
     }
-  }, [phase, card, reveal, rate, result, undo, setAside, again, chatting, backToRating, flipping, leaveFocus]);
+  }, [phase, card, reveal, rate, result, undo, setAside, again, chatting, backToRating, flipping, leaveFocus, flip, currentKey, studyPrefs.spaceAnswersCard]);
 
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
-      if (e.repeat && (["u", "U", "=", "-", "@", "!"].includes(e.key) || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z"))) return;
+      if (e.repeat && (["u", "U", "r", "R", "=", "-", "@", "!"].includes(e.key) || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z"))) return;
       const t = e.target as HTMLElement;
       if (t?.closest("input, textarea, [contenteditable]")) return;
       if (e.key === " " && t?.closest("button")) e.preventDefault();
@@ -894,6 +1000,13 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
           return r;
         } : undefined}
         onSubmit={live ? onSubmit : undefined}
+        onAudioSrcs={live ? (srcs) => { frontAudioSrcsRef.current = srcs; } : undefined}
+        onMounted={live ? () => {
+          if (c.audioAutoplay && autoplayedFrontKeyRef.current !== key) {
+            autoplayedFrontKeyRef.current = key;
+            frame.current?.playAudio({ scope: "all" });
+          }
+        } : undefined}
         onMorph={live ? setLateVerdict : undefined}
         onReady={live ? setReady : undefined}
         dock={live && phone && c.grader !== "self"}
@@ -935,9 +1048,14 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
       {!bare && !hideTop && (
         <StudyTop title={title} crumb={deckPath} onBack={() => navigate("/")}>
           {card && phase !== "done" && <span className="st-tag max-md:hidden">{typeLabel(card.type)}</span>}
+          {studyPrefs.showCardTimer && card && phase !== "done" && phase !== "loading" && (
+            <span className="tabular text-[13px] font-medium text-muted-foreground" aria-label={t("study.timer.aria")}>
+              {formatTimer(card.maxAnswerSeconds > 0 ? Math.min(elapsedSec, card.maxAnswerSeconds) : elapsedSec)}
+            </span>
+          )}
           {counts && (
             <div className="st-prog">
-              {total > 0 && (phone ? <Tally n={counts.new} l={counts.learning} r={counts.review} className="text-[12px]" /> : tallyTip)}
+              {studyPrefs.showRemainingCount && total > 0 && (phone ? <Tally n={counts.new} l={counts.learning} r={counts.review} className="text-[12px]" /> : tallyTip)}
               <Track value={done + total ? done / (done + total) : 0} />
             </div>
           )}
@@ -1110,8 +1228,8 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
             </div>
           ) : (
             <>
-              <Suggestion suggested={suggested} />
-              <Ratings card={card} selected={(suggested ?? 3) as Rating} practice={practice} onRate={rate} />
+              <Suggestion suggested={suggested} showSpaceHint={studyPrefs.spaceAnswersCard} />
+              <Ratings card={card} selected={(suggested ?? 3) as Rating} practice={practice} showIntervals={studyPrefs.showButtonIntervals} onRate={rate} />
             </>
           )}
           {phase === "result" && !card.scheduler.ratings && !chatting && <div className="st-sugg st-kbd">{t("study.drill.savedNote")}</div>}

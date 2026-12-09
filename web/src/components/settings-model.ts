@@ -104,6 +104,25 @@ export interface SettingsDraft {
   learnAheadMinutes: number;
   newPerDay: number;
   reviewsPerDay: number;
+  desiredRetention: number;
+  learningSteps: string[];
+  relearningSteps: string[];
+  newOrder: "added" | "added-desc" | "random" | "deck";
+  reviewOrder: "due" | "retrievability" | "retrievability-desc" | "random";
+  newMix: "mix" | "first" | "last";
+  burySiblings: boolean;
+  buryReviewSiblings: boolean;
+  newCardsIgnoreReviewLimit: boolean;
+  leechThreshold: number;
+  leechAction: "tag" | "suspend";
+  maxAnswerSeconds: number;
+  audioAutoplay: boolean;
+  showButtonIntervals: boolean;
+  showRemainingCount: boolean;
+  showCardTimer: boolean;
+  spaceAnswersCard: boolean;
+  audioInterruptOnAnswer: boolean;
+  minimalReviewChrome: boolean;
 }
 
 /** First-run setup. `level` only changes what setup itself offers. */
@@ -129,12 +148,31 @@ export interface TestResult {
   feedbackError?: string;
 }
 
-export const draftOf = (s: SettingsResponse | SettingsDraft): SettingsDraft => ({
+export const draftOf = (s: Partial<SettingsResponse | SettingsDraft> & { ai: AiSettings; dayStartHour: number; learnAheadMinutes: number }): SettingsDraft => ({
   ai: structuredClone(s.ai),
   dayStartHour: s.dayStartHour,
   learnAheadMinutes: s.learnAheadMinutes,
   newPerDay: s.newPerDay ?? 20,
   reviewsPerDay: s.reviewsPerDay ?? 200,
+  desiredRetention: s.desiredRetention ?? 0.9,
+  learningSteps: Array.isArray(s.learningSteps) ? [...s.learningSteps] : ["1m", "10m"],
+  relearningSteps: Array.isArray(s.relearningSteps) ? [...s.relearningSteps] : ["10m"],
+  newOrder: s.newOrder ?? "added",
+  reviewOrder: s.reviewOrder ?? "due",
+  newMix: s.newMix ?? "mix",
+  burySiblings: s.burySiblings ?? true,
+  buryReviewSiblings: s.buryReviewSiblings ?? false,
+  newCardsIgnoreReviewLimit: s.newCardsIgnoreReviewLimit ?? true,
+  leechThreshold: s.leechThreshold ?? 8,
+  leechAction: s.leechAction ?? "tag",
+  maxAnswerSeconds: s.maxAnswerSeconds ?? 60,
+  audioAutoplay: s.audioAutoplay ?? true,
+  showButtonIntervals: s.showButtonIntervals ?? true,
+  showRemainingCount: s.showRemainingCount ?? true,
+  showCardTimer: s.showCardTimer ?? false,
+  spaceAnswersCard: s.spaceAnswersCard ?? true,
+  audioInterruptOnAnswer: s.audioInterruptOnAnswer ?? true,
+  minimalReviewChrome: s.minimalReviewChrome ?? false,
 });
 
 /** The decision provider "llm" grades with the chat model, same as having none. */
@@ -297,6 +335,15 @@ export function validate(d: SettingsDraft): Errors {
   if (!(Number.isInteger(d.learnAheadMinutes) && d.learnAheadMinutes >= 0 && d.learnAheadMinutes <= 1440)) e.learnAheadMinutes = "Whole minutes from 0 to 1440";
   if (!(Number.isInteger(d.newPerDay) && d.newPerDay >= 0)) e.newPerDay = "A whole number, 0 or more";
   if (!(Number.isInteger(d.reviewsPerDay) && d.reviewsPerDay >= 0)) e.reviewsPerDay = "A whole number, 0 or more";
+  if (d.desiredRetention !== undefined && !(typeof d.desiredRetention === "number" && Number.isFinite(d.desiredRetention) && d.desiredRetention > 0.5 && d.desiredRetention < 1)) {
+    e.desiredRetention = "Between 51% and 99%";
+  }
+  if (d.leechThreshold !== undefined && !(Number.isInteger(d.leechThreshold) && d.leechThreshold >= 0)) {
+    e.leechThreshold = "A whole number, 0 or more";
+  }
+  if (d.maxAnswerSeconds !== undefined && !(Number.isInteger(d.maxAnswerSeconds) && d.maxAnswerSeconds >= 0)) {
+    e.maxAnswerSeconds = "A whole number, 0 or more";
+  }
   return e;
 }
 

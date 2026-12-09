@@ -20,6 +20,7 @@ const GROUPS: { id: string; titleKey: string; descriptionKey?: string; rows: Row
       { keys: ["Space", "Enter"], whatKey: "settings.shortcuts.study.showAnswer" },
       { keys: ["1–4"], whatKey: "settings.shortcuts.study.rate" },
       { keys: ["Space", "Enter"], whatKey: "settings.shortcuts.study.takeSuggested" },
+      { keys: ["R"], whatKey: "settings.shortcuts.study.replayAudio" },
       { keys: ["="], whatKey: "settings.shortcuts.study.buryNote" },
       { keys: ["-"], whatKey: "settings.shortcuts.study.buryCard" },
       { keys: ["!"], whatKey: "settings.shortcuts.study.suspendNote" },

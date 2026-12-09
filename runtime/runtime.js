@@ -3,7 +3,7 @@
 import { marked } from "./vendor/marked.js";
 import katex from "./vendor/katex.js";
 import math from "./mathexpr.js";
-import { cardAudio } from "./audio.js";
+import { cardAudio, markFrontAudio, selectCardAudio } from "./audio.js";
 import { installDock } from "./dock.js";
 import { applyCardI18n } from "./i18n.js";
 
@@ -612,8 +612,8 @@ function forwardKeys() {
     }
     if (typing) return;
     const result = document.body.dataset.mode === "result";
-    if (e.repeat && ["u", "U", "=", "-", "@", "!"].includes(e.key)) return;
-    const keys = result ? ["1", "2", "3", "4", " ", "Enter", "u", "U", "=", "-", "@", "!"] : [" ", "Enter", "u", "U", "=", "-", "@", "!"];
+    if (e.repeat && ["u", "U", "r", "R", "=", "-", "@", "!"].includes(e.key)) return;
+    const keys = result ? ["1", "2", "3", "4", " ", "Enter", "u", "U", "r", "R", "=", "-", "@", "!"] : [" ", "Enter", "u", "U", "r", "R", "=", "-", "@", "!"];
     if (!keys.includes(e.key)) return;
     // Let the card's own handlers run first; forward only keys the card didn't use.
     setTimeout(() => {
@@ -649,6 +649,65 @@ export function boot(main, templateHtml, assets) {
   // their way (the app says so), a collection image that isn't here yet shows a card saying so instead of a broken
   // image, and the images and sounds that failed ask again when files arrive.
   let mediaPending = false;
+  let audioPlayToken = 0;
+  let frontAudioSrcs = [];
+  const stopCardAudio = () => {
+    audioPlayToken++;
+    audio.stop?.();
+    for (const el of document.querySelectorAll("audio")) {
+      try {
+        el.pause();
+        el.currentTime = 0;
+      } catch {}
+    }
+  };
+  const playCardAudio = async (opts = {}) => {
+    const scope = opts.scope === "answer" ? "answer" : "all";
+    const root = document.querySelector("#card") ?? document.body;
+    const els = selectCardAudio(root, {
+      scope,
+      frontSrcs: frontAudioSrcs,
+      skipSrcs: Array.isArray(opts.skipSrcs) ? opts.skipSrcs : undefined,
+    });
+    if (!els.length) return;
+    stopCardAudio();
+    const token = audioPlayToken;
+    for (const el of els) {
+      if (token !== audioPlayToken) return;
+      try {
+        el.currentTime = 0;
+      } catch {}
+      const outcome = await new Promise((resolve) => {
+        const cleanup = () => {
+          el.removeEventListener("ended", onEnd);
+          el.removeEventListener("error", onErr);
+          el.removeEventListener("pause", onPause);
+        };
+        const onEnd = () => { cleanup(); resolve("ended"); };
+        const onErr = () => { cleanup(); resolve("error"); };
+        const onPause = () => { if (!el.ended) { cleanup(); resolve("paused"); } };
+        el.addEventListener("ended", onEnd, { once: true });
+        el.addEventListener("error", onErr, { once: true });
+        el.addEventListener("pause", onPause);
+        Promise.resolve(el.play())
+          .then(() => {
+            if (token !== audioPlayToken) {
+              try {
+                el.pause();
+                el.currentTime = 0;
+              } catch {}
+              cleanup();
+              resolve("stopped");
+            }
+          })
+          .catch(() => {
+            cleanup();
+            resolve("error");
+          });
+      });
+      if (token !== audioPlayToken || outcome === "paused" || outcome === "stopped") return;
+    }
+  };
   const AWAITING = "data-etude-awaiting";
   const ownMedia = (u) => {
     try {
@@ -750,8 +809,14 @@ export function boot(main, templateHtml, assets) {
       api.root.replaceChildren(tpl.content);
       applyCardI18n(api.root, api.t);
       watchCodeBlocks(api.root);
+      frontAudioSrcs = [];
+      window.__etudeFrontAudioSrcs = frontAudioSrcs;
       const showResult = api._result;
       api._result = (result, opts = {}) => {
+        if (api.mode !== "result") {
+          frontAudioSrcs = markFrontAudio(api.root);
+          window.__etudeFrontAudioSrcs = frontAudioSrcs;
+        }
         dock?.stop();
         // Leaves before the result goes on, so the change can be animated (see morph()).
         const before = opts.morph !== false && api.morph !== false && !motionReduced() ? morphLeaves(api.root) : null;
@@ -775,6 +840,11 @@ export function boot(main, templateHtml, assets) {
       } catch (err) {
         api.root.insertAdjacentHTML("beforeend", `<pre class="e-error">${escapeHtml(err?.stack ?? err)}</pre>`);
         send("error", { message: String(err?.message ?? err) });
+      }
+      if (!msg.result && (msg.mode ?? "answer") !== "result") {
+        frontAudioSrcs = markFrontAudio(api.root);
+        window.__etudeFrontAudioSrcs = frontAudioSrcs;
+        send("audio-srcs", { srcs: frontAudioSrcs });
       }
       dock?.check();
       observeSize();
@@ -800,6 +870,10 @@ export function boot(main, templateHtml, assets) {
     else if (msg.type === "midi-message") api?._midiMessage(msg);
     else if (msg.type === "media") retryMedia();
     else if (msg.type === "media-state") setMediaPending(!!msg.pending);
+    else if (msg.type === "audio") {
+      if (msg.action === "stop") stopCardAudio();
+      else if (msg.action === "play" || msg.action === "replay") void playCardAudio({ scope: msg.scope, skipSrcs: msg.skipSrcs });
+    }
   });
   forwardKeys();
   watchFields();

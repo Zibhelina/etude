@@ -267,5 +267,104 @@ export function cardAudio(win = globalThis, { webAudio = affected(win) } = {}) {
     scan(doc.documentElement);
   }
 
-  return { play, install };
+  return {
+    play,
+    stop: () => stopCurrent?.(),
+    install,
+  };
+}
+
+const FRONT_AUDIO_ATTR = "data-etude-front-audio";
+
+function normalizeAudioUrl(url, baseURI) {
+  const trimmed = String(url ?? "").trim();
+  if (!trimmed) return "";
+  try {
+    return new URL(trimmed, baseURI || "http://localhost/").href;
+  } catch {
+    return trimmed;
+  }
+}
+
+/** Normalized source URL for an `<audio>` element (`src`, `<source src>`, or `data-etude-src`), or `""`. */
+export function audioSrc(el, baseURI) {
+  if (!el) return "";
+  const sourceEl = el.querySelector?.("source[data-etude-src], source[src]");
+  const raw =
+    el.getAttribute?.("data-etude-src") ||
+    el.getAttribute?.("src") ||
+    sourceEl?.getAttribute?.("data-etude-src") ||
+    sourceEl?.getAttribute?.("src") ||
+    el.currentSrc ||
+    el.src ||
+    "";
+  return normalizeAudioUrl(raw, baseURI || el.ownerDocument?.baseURI);
+}
+
+/**
+ * Marks all `<audio>` elements currently inside `root` as front-side audio (`data-etude-front-audio="1"`)
+ * and returns their normalized source URLs (preserving multiplicity).
+ */
+export function markFrontAudio(root) {
+  if (!root?.querySelectorAll) return [];
+  const baseURI = root.ownerDocument?.baseURI;
+  const srcs = [];
+  for (const el of root.querySelectorAll("audio")) {
+    el.setAttribute(FRONT_AUDIO_ATTR, "1");
+    const s = audioSrc(el, baseURI);
+    if (s) srcs.push(s);
+  }
+  return srcs;
+}
+
+/**
+ * Selects `<audio>` elements inside `root` to play.
+ * When `scope === "answer"`, skips front-side audio:
+ * - elements marked `data-etude-front-audio="1"`,
+ * - elements inside `.front`,
+ * - elements appearing before `<hr id="answer">`,
+ * - elements whose source URL is still accounted for in the front's `<audio>` multiset.
+ */
+export function selectCardAudio(root, { scope = "all", frontSrcs = [], skipSrcs } = {}) {
+  if (!root?.querySelectorAll) return [];
+  const els = [...root.querySelectorAll("audio")];
+  if (scope !== "answer") return els;
+  const baseURI = root.ownerDocument?.baseURI;
+
+  const countMap = (list) => {
+    const m = new Map();
+    if (!Array.isArray(list)) return m;
+    for (const raw of list) {
+      const s = normalizeAudioUrl(raw, baseURI);
+      if (s) m.set(s, (m.get(s) ?? 0) + 1);
+    }
+    return m;
+  };
+  const skip = countMap(frontSrcs);
+  for (const [k, v] of countMap(skipSrcs)) {
+    skip.set(k, Math.max(skip.get(k) ?? 0, v));
+  }
+
+  const answerHr = root.querySelector("hr#answer");
+  const beforeAnswerHr = (el) => Boolean(answerHr && el !== answerHr && (el.compareDocumentPosition(answerHr) & 4));
+  const consume = (src) => {
+    if (!src) return;
+    const rem = skip.get(src) ?? 0;
+    if (rem > 0) skip.set(src, rem - 1);
+  };
+
+  const out = [];
+  for (const el of els) {
+    const src = audioSrc(el, baseURI);
+    if (el.getAttribute(FRONT_AUDIO_ATTR) === "1" || el.closest?.(".front") || beforeAnswerHr(el)) {
+      consume(src);
+      continue;
+    }
+    if (src && (skip.get(src) ?? 0) > 0) {
+      consume(src);
+      continue;
+    }
+    out.push(el);
+  }
+  return out;
 }

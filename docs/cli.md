@@ -1023,7 +1023,7 @@ etude deck instructions "Networks" --file notes.md
 
 Override settings on this deck (they win over its preset and parents).
 
-Values are JSON when they parse, text otherwise. Steps accept "1m 10m" or '["1m","10m"]'. Dates accept anything Date can read. Keys: desiredRetention, learningSteps, relearningSteps, maximumInterval, enableFuzz, enableShortTerm, newPerDay, newPerFace, reviewsPerDay, newOrder, reviewOrder, newMix, deadline, deadlineMargin, autoRate, autoApply, burySiblings, buryReviewSiblings, mode, scheduler, schedulerOptions, adaptiveChallenge, adaptivePace, targetSuccess, minutesPerDay, newPerDayMin, newPerDayMax, levels, levelAdvanceAt, levelMix, quickChecksPerDay, prerequisites, masteryStreak, masteryShare, conceptsInProgress, implicitReviews, weights; also autoRate.good and autoRate.hard, and newPerFace.<face>=N for a face's own new-card limit (null drops an inherited one; see `etude deck faces`).
+Values are JSON when they parse, text otherwise. Steps accept "1m 10m" or '["1m","10m"]'. Dates accept anything Date can read. Keys: desiredRetention, learningSteps, relearningSteps, maximumInterval, enableFuzz, enableShortTerm, newPerDay, newPerFace, reviewsPerDay, newOrder, reviewOrder, newMix, newCardsIgnoreReviewLimit, todayLimits, leechThreshold, leechAction, maxAnswerSeconds, audioAutoplay, optimizeIgnoreBefore, easyDays, enableLoadBalance, deadline, deadlineMargin, autoRate, autoApply, burySiblings, buryReviewSiblings, mode, scheduler, schedulerOptions, adaptiveChallenge, adaptivePace, targetSuccess, minutesPerDay, newPerDayMin, newPerDayMax, levels, levelAdvanceAt, levelMix, quickChecksPerDay, prerequisites, masteryStreak, masteryShare, conceptsInProgress, implicitReviews, weights; also autoRate.good and autoRate.hard, and newPerFace.<face>=N for a face's own new-card limit (null drops an inherited one; see `etude deck faces`).
 
 ```
 etude deck set <deck> <pairs...> [flags]
@@ -1039,6 +1039,7 @@ etude deck set <deck> <pairs...> [flags]
 | Flag | Type | Description |
 | --- | --- | --- |
 | `--to-preset` | boolean | Write the values into the deck's preset instead (every deck using it changes) and drop this deck's own overrides of those keys, like “Save to preset” in the app. |
+| `--today` | boolean | Set temporary daily limits for today's study day only (newPerDay and/or reviewsPerDay; never inherited by subdecks). |
 | `--reschedule` | boolean | Replay the deck's review history with the new settings afterwards (what the app offers after changing retention, steps or a deadline). |
 | `--dry-run` | boolean | Show what would change without writing anything. |
 
@@ -1047,6 +1048,7 @@ Output: { deck, config (own overrides), changed: { key: { from, to } } (effectiv
 ```sh
 etude deck set "Networks" deadline=2026-10-23T16:30:00-07:00 desiredRetention=0.92 --reschedule
 etude deck set "Spanish" newPerDay=30 learningSteps="1m 10m 1h"
+etude deck set "Spanish" --today newPerDay=40 reviewsPerDay=300
 etude deck set "Networks" newPerDay=40 --to-preset
 etude deck set "Typing" scheduler=drill schedulerOptions.perDay=3
 etude deck set "German" newPerFace.t1=5 newPerFace.t3=2
@@ -1067,11 +1069,12 @@ etude deck unset <deck> [keys...] [flags]
 | Argument | Description |
 | --- | --- |
 | `deck` | Deck name. |
-| `keys...` (optional) | Setting names. Omit with --all. |
+| `keys...` (optional) | Setting names. Omit with --all or --today. |
 
 | Flag | Type | Description |
 | --- | --- | --- |
 | `--all` | boolean | Remove every override. |
+| `--today` | boolean | Clear temporary today-only daily limits (todayLimits). |
 | `--reschedule` | boolean | Replay the deck's review history with the new settings afterwards (what the app offers after changing retention, steps or a deadline). |
 | `--dry-run` | boolean | Show what would change without writing anything. |
 
@@ -1079,6 +1082,7 @@ Output: { deck, removed, config, changed }
 
 ```sh
 etude deck unset "Networks" deadline
+etude deck unset "Spanish" --today
 etude deck unset "Networks" --all
 ```
 
@@ -1255,7 +1259,7 @@ etude preset create net --from-deck "Networks" --apply
 
 Change settings in a preset. Every deck using it is affected.
 
-Keys: desiredRetention, learningSteps, relearningSteps, maximumInterval, enableFuzz, enableShortTerm, newPerDay, newPerFace, reviewsPerDay, newOrder, reviewOrder, newMix, deadline, deadlineMargin, autoRate, autoApply, burySiblings, buryReviewSiblings, mode, scheduler, schedulerOptions, adaptiveChallenge, adaptivePace, targetSuccess, minutesPerDay, newPerDayMin, newPerDayMax, levels, levelAdvanceAt, levelMix, quickChecksPerDay, prerequisites, masteryStreak, masteryShare, conceptsInProgress, implicitReviews, weights; also autoRate.good / autoRate.hard. Use `--name` to rename.
+Keys: desiredRetention, learningSteps, relearningSteps, maximumInterval, enableFuzz, enableShortTerm, newPerDay, newPerFace, reviewsPerDay, newOrder, reviewOrder, newMix, newCardsIgnoreReviewLimit, todayLimits, leechThreshold, leechAction, maxAnswerSeconds, audioAutoplay, optimizeIgnoreBefore, easyDays, enableLoadBalance, deadline, deadlineMargin, autoRate, autoApply, burySiblings, buryReviewSiblings, mode, scheduler, schedulerOptions, adaptiveChallenge, adaptivePace, targetSuccess, minutesPerDay, newPerDayMin, newPerDayMax, levels, levelAdvanceAt, levelMix, quickChecksPerDay, prerequisites, masteryStreak, masteryShare, conceptsInProgress, implicitReviews, weights; also autoRate.good / autoRate.hard. Use `--name` to rename.
 
 ```
 etude preset set <id> [pairs...] [flags]
@@ -6241,7 +6245,7 @@ etude settings get ai.feedback.model
 
 Change settings with dotted key=value pairs (JSON values when they parse).
 
-Examples of keys: dayStartHour, learnAheadMinutes, newPerDay (default new cards per day for decks without their own limit; whole number, 0 or more), reviewsPerDay (default maximum reviews per day for decks without their own limit; whole number, 0 or more), ai.autoFeedback (ai-graded|wrong-or-partial|always|never), ai.language, ai.decision (null disables the decision model), ai.decision.model, ai.feedback.model, ai.feedback.url, ai.feedback.apiKeyEnv, ai.vision, onboarding.level (simple|standard|tinker), onboarding.done, fun (true shows Minimi, the mascot; false keeps the plain ε), minimi (Minimi's personality in your words, the same text as his profile's in `etude agents`; empty keeps his usual one), agentProfiles and agentProfile (who you talk to in Ask and the default one; easier with `etude agents`), minimiFace (the face he wears: deadpan, wink, proud, smug, hi, wand, close, curious, reading, sleepy, shocked or thinking), accent (the app's accent over any theme: green, teal, blue, violet, pink, red, orange, amber, graphite, a #rrggbb color, or null for the theme's own), avatar (your picture: {kind:"char",id}, {kind:"emoji",e,bg}, {kind:"photo",media}, or null for your initial; see `etude settings avatar`), banner (the cover behind your picture: a preset id like sky or night, image:files/<sha>.<ext>[:y], or null to match your picture; see `etude settings banner`), name (your name in the app, up to 40 characters; empty uses the account's), vim (true turns on Vim keys in Notes' file editor), sounds (false silences the pop when you tick a to-do and the chime when a list is done), holiday (auto puts Minimi in his Christmas outfit with the extras from Nov 15 to Jan 6; on or off forces it), holidayDecor (none, few for a garland and a holly sprig on today's session, or cozy for a warm glow too), holidaySnow (true lets a few slow flakes fall outside the study screen), ai.agents (the external agents Ask Etude can use over ACP: a JSON list of { id, name, command, args, env?, cwd? }; only you can set it, never the assistant or `etude mcp`). API keys themselves live in the environment or $ETUDE_HOME/.env (see `etude settings key set`), never in settings.
+Examples of keys: dayStartHour, learnAheadMinutes, newPerDay (default new cards per day for decks without their own limit; whole number, 0 or more), reviewsPerDay (default maximum reviews per day for decks without their own limit; whole number, 0 or more), desiredRetention (default FSRS target retention, 0.5–1), learningSteps (default learning steps, e.g. "1m 10m" or '["1m","10m"]'), relearningSteps (default relearning steps, e.g. "10m"), newOrder (added|added-desc|random|deck), reviewOrder (due|retrievability|retrievability-desc|random), newMix (mix|first|last), burySiblings (true|false), buryReviewSiblings (true|false), newCardsIgnoreReviewLimit (true|false), leechThreshold (whole number, 0 disables), leechAction (tag|suspend), maxAnswerSeconds (whole number, 0 uncapped), audioAutoplay (true|false), showButtonIntervals (true|false), showRemainingCount (true|false), showCardTimer (true|false), spaceAnswersCard (true|false), audioInterruptOnAnswer (true|false), minimalReviewChrome (true|false), reduceMotion (system|on|off), ai.autoFeedback (ai-graded|wrong-or-partial|always|never), ai.language, ai.decision (null disables the decision model), ai.decision.model, ai.feedback.model, ai.feedback.url, ai.feedback.apiKeyEnv, ai.vision, onboarding.level (simple|standard|tinker), onboarding.done, fun (true shows Minimi, the mascot; false keeps the plain ε), minimi (Minimi's personality in your words, the same text as his profile's in `etude agents`; empty keeps his usual one), agentProfiles and agentProfile (who you talk to in Ask and the default one; easier with `etude agents`), minimiFace (the face he wears: deadpan, wink, proud, smug, hi, wand, close, curious, reading, sleepy, shocked or thinking), accent (the app's accent over any theme: green, teal, blue, violet, pink, red, orange, amber, graphite, a #rrggbb color, or null for the theme's own), avatar (your picture: {kind:"char",id}, {kind:"emoji",e,bg}, {kind:"photo",media}, or null for your initial; see `etude settings avatar`), banner (the cover behind your picture: a preset id like sky or night, image:files/<sha>.<ext>[:y], or null to match your picture; see `etude settings banner`), name (your name in the app, up to 40 characters; empty uses the account's), vim (true turns on Vim keys in Notes' file editor), sounds (false silences the pop when you tick a to-do and the chime when a list is done), holiday (auto puts Minimi in his Christmas outfit with the extras from Nov 15 to Jan 6; on or off forces it), holidayDecor (none, few for a garland and a holly sprig on today's session, or cozy for a warm glow too), holidaySnow (true lets a few slow flakes fall outside the study screen), ai.agents (the external agents Ask Etude can use over ACP: a JSON list of { id, name, command, args, env?, cwd? }; only you can set it, never the assistant or `etude mcp`). API keys themselves live in the environment or $ETUDE_HOME/.env (see `etude settings key set`), never in settings.
 
 ```
 etude settings set <pairs...> [flags]
@@ -6261,7 +6265,9 @@ Output: { changed: { key: { from, to } }, settings }
 
 ```sh
 etude settings set dayStartHour=4
-etude settings set newPerDay=30 reviewsPerDay=250
+etude settings set newPerDay=30 reviewsPerDay=250 desiredRetention=0.88
+etude settings set showCardTimer=true minimalReviewChrome=true reduceMotion=on
+etude settings set leechThreshold=6 leechAction=suspend maxAnswerSeconds=90
 etude settings set ai.feedback.model=deepseek/deepseek-v4.1-flash-1017
 etude settings set ai.decision=null
 etude settings set accent=blue

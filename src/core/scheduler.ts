@@ -129,11 +129,34 @@ export function emptyCard(now: Date) {
 }
 
 /** Rebuilds a card's state from its review log, e.g. after changing a preset. `key` is the card's (`cardKey`). */
-export function replay(reviews: { ts: string; rating: number }[], created: Date, cfg: PresetConfig, key: string) {
+export function replay(
+  reviews: { ts: string; rating: number }[],
+  created: Date,
+  cfg: PresetConfig,
+  key: string,
+  opts?: { dayStartHour?: number; utc?: boolean },
+) {
   let card: KeyedCard = { ...toFsrs({ ...emptyCard(created), id: 0, item_id: "", face: "", suspended: 0, buried_until: null }), key };
   const f = engine(cfg);
   for (const r of [...reviews].sort((a, b) => a.ts.localeCompare(b.ts))) {
-    card = { ...f.next(card, new Date(r.ts), r.rating as FsrsGrade).card, key };
+    const at = new Date(r.ts);
+    card = { ...f.next(card, at, r.rating as FsrsGrade).card, key };
+    if (opts?.dayStartHour !== undefined) {
+      const dueUncapped = card.due.toISOString();
+      const capped = capToDeadline(card.due, at, cfg).toISOString();
+      const shifted = applyEasyDays(
+        { state: card.state, scheduled_days: card.scheduled_days, due: capped },
+        dueUncapped,
+        at,
+        cfg,
+        opts.dayStartHour,
+        opts.utc,
+      );
+      if (shifted.scheduled_days !== card.scheduled_days) {
+        card.due = new Date(shifted.due);
+        card.scheduled_days = shifted.scheduled_days;
+      }
+    }
   }
   const now = new Date();
   card.due = capToDeadline(card.due, now, cfg);
@@ -163,15 +186,162 @@ export function suggestRating(score: number | null, cfg: PresetConfig): Rating |
   return 1;
 }
 
+/** Start of the study day containing `at`, in local time (or UTC when `utc` is true). */
+export function studyDayStart(at: Date, dayStartHour: number, utc = false): Date {
+  const d = new Date(at);
+  if (utc) {
+    d.setUTCHours(dayStartHour, 0, 0, 0);
+    if (d > at) d.setUTCDate(d.getUTCDate() - 1);
+  } else {
+    d.setHours(dayStartHour, 0, 0, 0);
+    if (d > at) d.setDate(d.getDate() - 1);
+  }
+  return d;
+}
+
+/** YYYY-MM-DD key for a Date (typically a `studyDayStart`), in local time (or UTC when `utc` is true). */
+export function studyDayKey(d: Date, utc = false): string {
+  if (utc) return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`;
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/**
+ * Picks an integer review interval (in days) around `scheduledDays` within FSRS-style fuzz bounds,
+ * shifting away from easy days (lower weekday weight) and/or balancing due counts across lighter days.
+ */
+export function pickBalancedInterval(
+  scheduledDays: number,
+  nowDate: Date,
+  maxInterval: number,
+  deadlineIso: string | null | undefined,
+  deadlineMarginHours: number,
+  dayStartHour: number,
+  countsByDay: Map<string, number>,
+  easyDays: number[] | null | undefined,
+  loadBalance: boolean,
+  utc = false,
+): number {
+  const base = Math.round(scheduledDays);
+  const hasEasyDays = Array.isArray(easyDays) && easyDays.length === 7 && easyDays.some((w) => w < 1);
+  if (base < 2 || (!loadBalance && !hasEasyDays)) return scheduledDays;
+
+  let delta = base < 3 ? 0 : base < 7 ? 1 : Math.max(1, Math.min(Math.round(base * 0.05), 14));
+  if (hasEasyDays) delta = Math.max(delta, 2);
+  if (delta <= 0) return scheduledDays;
+
+  const maxInt = Math.max(1, Math.floor(maxInterval));
+  const lo = Math.max(1, base - delta);
+  let hi = Math.min(maxInt, base + delta);
+
+  if (deadlineIso) {
+    const deadline = new Date(deadlineIso);
+    if (!Number.isNaN(deadline.getTime()) && deadline > nowDate) {
+      const latest = new Date(deadline.getTime() - deadlineMarginHours * 3600_000);
+      if (latest <= nowDate) return scheduledDays;
+      const maxByDeadline = Math.floor((latest.getTime() - nowDate.getTime()) / 86400_000);
+      if (maxByDeadline < 1) return scheduledDays;
+      hi = Math.min(hi, maxByDeadline);
+    }
+  }
+  if (hi < lo) return Math.min(base, Math.max(1, hi));
+
+  const baseDay = studyDayStart(nowDate, dayStartHour, utc);
+  const candidates: { d: number; w: number; count: number; dist: number }[] = [];
+  for (let d = lo; d <= hi; d++) {
+    const target = new Date(baseDay);
+    if (utc) target.setUTCDate(target.getUTCDate() + d);
+    else target.setDate(target.getDate() + d);
+    const dayKey = studyDayKey(target, utc);
+    const dow = utc ? target.getUTCDay() : target.getDay();
+    const w = hasEasyDays ? easyDays![dow] : 1;
+    candidates.push({ d, w, count: countsByDay.get(dayKey) ?? 0, dist: Math.abs(d - base) });
+  }
+  const allZero = candidates.every((c) => c.w === 0);
+
+  let best = candidates[0];
+  let bestScore = Infinity;
+  for (const c of candidates) {
+    const penalty = !allZero && c.w === 0 ? 1e9 : 0;
+    const score = loadBalance ? penalty + (c.count + 1) / Math.max(c.w, 0.01) : penalty + (1 - c.w);
+    if (score < bestScore - 1e-12 || (Math.abs(score - bestScore) <= 1e-12 && c.dist < best.dist)) {
+      best = c;
+      bestScore = score;
+    }
+  }
+  return best.d;
+}
+
+/**
+ * Deterministic `easyDays` shifting (no live collection counts, `loadBalance = false`) for replay paths.
+ * Canonical sync replay passes `utc = true`; local `reschedule()` passes `utc = false`.
+ */
+export function applyEasyDays<T extends { state: number; scheduled_days: number; due: string }>(
+  next: T,
+  dueUncapped: string,
+  at: Date,
+  cfg: PresetConfig,
+  dayStartHour: number,
+  utc = false,
+): T {
+  const hasEasyDays = Array.isArray(cfg.easyDays) && cfg.easyDays.length === 7 && cfg.easyDays.some((w) => w < 1);
+  if (next.state !== 2 || next.scheduled_days < 2 || !hasEasyDays || next.due !== dueUncapped) return next;
+  const chosen = pickBalancedInterval(
+    next.scheduled_days,
+    at,
+    cfg.maximumInterval,
+    cfg.deadline,
+    cfg.deadlineMargin,
+    dayStartHour,
+    new Map(),
+    cfg.easyDays,
+    false,
+    utc,
+  );
+  if (chosen === next.scheduled_days) return next;
+  const shifted = new Date(at);
+  if (utc) shifted.setUTCDate(shifted.getUTCDate() + chosen);
+  else shifted.setDate(shifted.getDate() + chosen);
+  return { ...next, due: capToDeadline(shifted, at, cfg).toISOString(), scheduled_days: chosen };
+}
+
 export function validateConfig(c: Partial<PresetConfig>): string[] {
   const e: string[] = [];
-  if (c.desiredRetention !== undefined && !(c.desiredRetention > 0.5 && c.desiredRetention < 1)) e.push("desiredRetention must be between 0.5 and 1");
+  if (c.desiredRetention !== undefined && !(typeof c.desiredRetention === "number" && Number.isFinite(c.desiredRetention) && c.desiredRetention > 0.5 && c.desiredRetention < 1)) e.push("desiredRetention must be between 0.5 and 1");
   for (const k of ["learningSteps", "relearningSteps"] as const)
-    if (c[k] !== undefined && (!Array.isArray(c[k]) || !c[k]!.every((s) => /^\d+(\.\d+)?[mhd]$/.test(s)))) e.push(`${k} must look like ["1m", "10m", "1d"]`);
+    if (c[k] !== undefined && (!Array.isArray(c[k]) || !c[k]!.every((s) => typeof s === "string" && /^\d+(\.\d+)?[mhd]$/.test(s)))) e.push(`${k} must look like ["1m", "10m", "1d"]`);
   for (const k of ["newPerDay", "reviewsPerDay", "maximumInterval", "deadlineMargin"] as const)
-    if (c[k] !== undefined && !(Number.isFinite(c[k]) && (c[k] as number) >= 0)) e.push(`${k} must be a non-negative number`);
+    if (c[k] !== undefined && !(typeof c[k] === "number" && Number.isFinite(c[k]) && (c[k] as number) >= 0)) e.push(`${k} must be a non-negative number`);
   if (c.weights !== undefined && c.weights !== null && (!Array.isArray(c.weights) || ![17, 19, 21].includes(c.weights.length)))
     e.push("weights must have 17, 19 or 21 numbers");
+  if (c.newOrder !== undefined && !["added", "added-desc", "random", "deck"].includes(c.newOrder))
+    e.push('newOrder must be "added", "added-desc", "random" or "deck"');
+  if (c.reviewOrder !== undefined && !["due", "retrievability", "retrievability-desc", "random"].includes(c.reviewOrder))
+    e.push('reviewOrder must be "due", "retrievability", "retrievability-desc" or "random"');
+  if (c.newMix !== undefined && !["mix", "first", "last"].includes(c.newMix))
+    e.push('newMix must be "mix", "first" or "last"');
+  for (const k of ["leechThreshold", "maxAnswerSeconds"] as const)
+    if (c[k] !== undefined && !(typeof c[k] === "number" && Number.isInteger(c[k]) && (c[k] as number) >= 0)) e.push(`${k} must be a non-negative integer`);
+  if (c.leechAction !== undefined && c.leechAction !== "tag" && c.leechAction !== "suspend")
+    e.push('leechAction must be "tag" or "suspend"');
+  if (c.optimizeIgnoreBefore !== undefined && c.optimizeIgnoreBefore !== null && (typeof c.optimizeIgnoreBefore !== "string" || Number.isNaN(new Date(c.optimizeIgnoreBefore).getTime())))
+    e.push("optimizeIgnoreBefore must be null or a valid ISO date");
+  if (
+    c.easyDays !== undefined &&
+    c.easyDays !== null &&
+    (!Array.isArray(c.easyDays) ||
+      c.easyDays.length !== 7 ||
+      !c.easyDays.every((v) => typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1) ||
+      !c.easyDays.some((v) => v > 0))
+  )
+    e.push("easyDays must be null or 7 numbers between 0 and 1 (Sun..Sat) with at least one above 0");
+  if (c.todayLimits !== undefined && c.todayLimits !== null) {
+    const tl = c.todayLimits as any;
+    const validLimit = (v: unknown) => v === undefined || v === null || (typeof v === "number" && Number.isInteger(v) && v >= 0);
+    const validDay = typeof tl?.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(tl.day) && !Number.isNaN(new Date(`${tl.day}T00:00:00Z`).getTime());
+    if (!tl || typeof tl !== "object" || Array.isArray(tl) || !validDay || !validLimit(tl.newPerDay) || !validLimit(tl.reviewsPerDay)) {
+      e.push("todayLimits must be null or { day: YYYY-MM-DD, newPerDay?, reviewsPerDay? } with non-negative integers");
+    }
+  }
   if (c.deadline && Number.isNaN(new Date(c.deadline).getTime())) e.push("deadline must be an ISO date");
   if (c.mode !== undefined && c.mode !== "study" && c.mode !== "watch") e.push('mode must be "study" or "watch"');
   if (c.home !== undefined && c.home !== "queue" && c.home !== "catalog") {
@@ -195,7 +365,8 @@ export function validateConfig(c: Partial<PresetConfig>): string[] {
       Object.entries(c.newPerFace).some(([face, n]) => !/^[\w-]+$/.test(face) || (n !== null && !(typeof n === "number" && Number.isFinite(n) && n >= 0))))
   )
     e.push("newPerFace must map face names to non-negative numbers (null drops an inherited limit)");
-  for (const k of ["adaptiveChallenge", "adaptivePace", "prerequisites", "implicitReviews"] as const) if (c[k] !== undefined && typeof c[k] !== "boolean") e.push(`${k} must be true or false`);
+  for (const k of ["adaptiveChallenge", "adaptivePace", "prerequisites", "implicitReviews", "burySiblings", "buryReviewSiblings", "newCardsIgnoreReviewLimit", "audioAutoplay", "enableLoadBalance"] as const)
+    if (c[k] !== undefined && typeof c[k] !== "boolean") e.push(`${k} must be true or false`);
   if (c.targetSuccess !== undefined && c.targetSuccess !== null && !(typeof c.targetSuccess === "number" && c.targetSuccess >= 0.5 && c.targetSuccess <= 0.99)) e.push("targetSuccess must be between 0.5 and 0.99, or null to follow desiredRetention");
   for (const k of ["minutesPerDay", "newPerDayMin", "newPerDayMax", "quickChecksPerDay"] as const)
     if (c[k] !== undefined && !(typeof c[k] === "number" && Number.isFinite(c[k]) && (c[k] as number) >= 0)) e.push(`${k} must be a non-negative number`);

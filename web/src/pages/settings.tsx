@@ -1,8 +1,11 @@
-import { currentLocale, fmtHour, t as tr, useI18n } from "@/lib/i18n";
+import { currentLocale, fmtHour, fmtPercent, t as tr, useI18n } from "@/lib/i18n";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BookOpen, Bug, ChevronLeft, ChevronRight, Clock, Database, Globe, Info, Keyboard, Lightbulb, Loader2, Mail, MessageSquareCheck, Palette, Puzzle, RotateCcw, Save, Search, Shield, UserRound, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Slider } from "@/components/ui/slider";
+import { StepsInput } from "@/components/deck-steps-input";
 import { MyAvatar } from "@/components/avatar";
 import { ProfileHeader } from "@/components/profile-header";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -31,7 +34,7 @@ import { CONTACT_EMAIL, contactMail } from "@/lib/contact";
 import { openFeedback } from "@/components/feedback-dialog";
 import { currentTheme, THEME_EVENT } from "@/lib/theme";
 import { themeLabel } from "@/lib/theme-label";
-import { Block, Group, NumberField, REVEAL_EVENT, SettingsPageContext, rich, translateSettingsError } from "@/components/settings-ui";
+import { BigSwitch, Block, Disclosure, Group, NumberField, REVEAL_EVENT, SettingsPageContext, rich, translateSettingsError } from "@/components/settings-ui";
 import { draftOf, matchPreset, normalize, validate, type SettingsDraft, type SettingsResponse } from "@/components/settings-model";
 
 // Desktop shows every section on one scrolling page with a table of contents; iPad (or a narrow window) shows
@@ -71,6 +74,25 @@ const INDEX: { g: GroupId; label: string; words: string; fold?: string }[] = [
   { g: "study", label: "Learn-ahead limit", words: "learn ahead early learning cards minutes" },
   { g: "study", label: "New cards per day", words: "new cards daily limit default 20 per day quota" },
   { g: "study", label: "Maximum reviews per day", words: "maximum reviews daily limit default 200 per day cap" },
+  { g: "study", label: "New cards ignore review limit", words: "new cards ignore review limit cap backlog pause daily" },
+  { g: "study", label: "Show next review intervals", words: "show next review intervals buttons again hard good easy hide" },
+  { g: "study", label: "Show remaining card count", words: "show remaining card count header tally new learning review hide" },
+  { g: "study", label: "Show card timer", words: "show card timer elapsed stopwatch time answer" },
+  { g: "study", label: "Spacebar and Enter answer card", words: "spacebar enter answer card shortcut keyboard rate" },
+  { g: "study", label: "Interrupt audio when answering", words: "interrupt audio stop sound when answering flip next card" },
+  { g: "study", label: "Minimal review screen", words: "minimal review screen focus mode distraction free hide header chrome" },
+  { g: "study", label: "Desired retention", words: "fsrs desired retention target recall percent default", fold: "study-defaults" },
+  { g: "study", label: "Learning steps", words: "fsrs learning steps minutes new cards default", fold: "study-defaults" },
+  { g: "study", label: "Relearning steps", words: "fsrs relearning steps lapses again default", fold: "study-defaults" },
+  { g: "study", label: "New card order", words: "new card order added newest deck random", fold: "study-defaults" },
+  { g: "study", label: "Review order", words: "review order due retrievability recall backlog random", fold: "study-defaults" },
+  { g: "study", label: "New and review mix", words: "new review mix spread first last order", fold: "study-defaults" },
+  { g: "study", label: "Bury new siblings", words: "bury new siblings related cards same note", fold: "study-defaults" },
+  { g: "study", label: "Bury review siblings", words: "bury review siblings related cards same note", fold: "study-defaults" },
+  { g: "study", label: "Leech threshold", words: "leech threshold lapses stubborn difficult cards", fold: "study-defaults" },
+  { g: "study", label: "Leech action", words: "leech action tag suspend stubborn cards", fold: "study-defaults" },
+  { g: "study", label: "Maximum answer timer", words: "maximum answer timer seconds cap duration stats", fold: "study-defaults" },
+  { g: "study", label: "Autoplay card audio", words: "autoplay card audio sound play automatically", fold: "study-defaults" },
   { g: "ai", label: "Who grades your answers", words: "provider openrouter openai chatgpt local ollama preset quick setup" },
   { g: "ai", label: "API keys", words: "key token openrouter openai" },
   { g: "ai", label: "ChatGPT plan", words: "chatgpt plus pro sign in" },
@@ -84,6 +106,7 @@ const INDEX: { g: GroupId; label: string; words: string; fold?: string }[] = [
   { g: "appearance", label: "Theme", words: "theme dark light mode system night snow paper midnight colour color" },
   { g: "appearance", label: "Accent color", words: "accent color colour highlight primary button tint brand" },
   { g: "appearance", label: "Sounds", words: "sound audio pop chime todo to-do tick check mute quiet" },
+  { g: "appearance", label: "Reduce motion", words: "reduce motion animations transitions flips accessibility system" },
   { g: "appearance", label: "Language", words: "language idioma locale translation english portuguese spanish french german japanese korean chinese auto" },
   { g: "appearance", label: "Typing suggestions", words: "typing suggestions spellcheck spelling autocorrect accents diacritics cedilla tab writing languages ignored words dictionary portuguese spanish french german" },
   { g: "appearance", label: "Zoom", words: "zoom scale size text interface display magnification bigger smaller" },
@@ -123,6 +146,25 @@ const SEARCH_LABEL_KEYS: Record<string, string> = {
   "Learn-ahead limit": "settings.search.aaed19ecbc",
   "New cards per day": "settings.page.newPerDayTitle",
   "Maximum reviews per day": "settings.page.reviewsPerDayTitle",
+  "New cards ignore review limit": "settings.page.newCardsIgnoreReviewLimitTitle",
+  "Show next review intervals": "settings.page.showButtonIntervalsTitle",
+  "Show remaining card count": "settings.page.showRemainingCountTitle",
+  "Show card timer": "settings.page.showCardTimerTitle",
+  "Spacebar and Enter answer card": "settings.page.spaceAnswersCardTitle",
+  "Interrupt audio when answering": "settings.page.audioInterruptOnAnswerTitle",
+  "Minimal review screen": "settings.page.minimalReviewChromeTitle",
+  "Desired retention": "decks.options.label.desiredRetention",
+  "Learning steps": "decks.options.label.learningSteps",
+  "Relearning steps": "decks.options.label.relearningSteps",
+  "New card order": "decks.options.label.newOrder",
+  "Review order": "decks.options.label.reviewOrder",
+  "New and review mix": "decks.options.label.newMix",
+  "Bury new siblings": "decks.options.label.burySiblings",
+  "Bury review siblings": "decks.options.label.buryReviewSiblings",
+  "Leech threshold": "decks.options.label.leechThreshold",
+  "Leech action": "decks.options.label.leechAction",
+  "Maximum answer timer": "decks.options.label.maxAnswerSeconds",
+  "Autoplay card audio": "decks.options.label.audioAutoplay",
   "Who grades your answers": "settings.search.eef31012a2",
   "API keys": "settings.search.98aae89721",
   "ChatGPT plan": "settings.search.17db35179c",
@@ -136,6 +178,7 @@ const SEARCH_LABEL_KEYS: Record<string, string> = {
   "Theme": "settings.search.efb52e7172",
   "Accent color": "settings.search.baeefbad50",
   "Sounds": "settings.search.6f305c4b18",
+  "Reduce motion": "settings.appearance.reduceMotion.title",
   "Language": "settings.search.a4fe65264e",
   "Typing suggestions": "settings.spelling.title",
   "Zoom": "settings.search.509c517ede",
@@ -591,7 +634,265 @@ export function SettingsPage() {
                   />
                 }
               />
+              <Block
+                title={tr("settings.page.newCardsIgnoreReviewLimitTitle")}
+                description={tr("settings.page.newCardsIgnoreReviewLimitDescription")}
+                aside={
+                  <BigSwitch
+                    checked={draft.newCardsIgnoreReviewLimit}
+                    onCheckedChange={(v) => setDraft({ ...draft, newCardsIgnoreReviewLimit: v })}
+                    aria-label={tr("settings.page.newCardsIgnoreReviewLimitTitle")}
+                  />
+                }
+              />
             </Group>
+            <Group title={tr("settings.page.reviewScreenGroup")}>
+              <Block
+                title={tr("settings.page.showButtonIntervalsTitle")}
+                description={tr("settings.page.showButtonIntervalsDescription")}
+                aside={
+                  <BigSwitch
+                    checked={draft.showButtonIntervals}
+                    onCheckedChange={(v) => setDraft({ ...draft, showButtonIntervals: v })}
+                    aria-label={tr("settings.page.showButtonIntervalsTitle")}
+                  />
+                }
+              />
+              <Block
+                title={tr("settings.page.showRemainingCountTitle")}
+                description={tr("settings.page.showRemainingCountDescription")}
+                aside={
+                  <BigSwitch
+                    checked={draft.showRemainingCount}
+                    onCheckedChange={(v) => setDraft({ ...draft, showRemainingCount: v })}
+                    aria-label={tr("settings.page.showRemainingCountTitle")}
+                  />
+                }
+              />
+              <Block
+                title={tr("settings.page.showCardTimerTitle")}
+                description={tr("settings.page.showCardTimerDescription")}
+                aside={
+                  <BigSwitch
+                    checked={draft.showCardTimer}
+                    onCheckedChange={(v) => setDraft({ ...draft, showCardTimer: v })}
+                    aria-label={tr("settings.page.showCardTimerTitle")}
+                  />
+                }
+              />
+              <Block
+                title={tr("settings.page.spaceAnswersCardTitle")}
+                description={tr("settings.page.spaceAnswersCardDescription")}
+                aside={
+                  <BigSwitch
+                    checked={draft.spaceAnswersCard}
+                    onCheckedChange={(v) => setDraft({ ...draft, spaceAnswersCard: v })}
+                    aria-label={tr("settings.page.spaceAnswersCardTitle")}
+                  />
+                }
+              />
+              <Block
+                title={tr("settings.page.audioInterruptOnAnswerTitle")}
+                description={tr("settings.page.audioInterruptOnAnswerDescription")}
+                aside={
+                  <BigSwitch
+                    checked={draft.audioInterruptOnAnswer}
+                    onCheckedChange={(v) => setDraft({ ...draft, audioInterruptOnAnswer: v })}
+                    aria-label={tr("settings.page.audioInterruptOnAnswerTitle")}
+                  />
+                }
+              />
+              <Block
+                title={tr("settings.page.minimalReviewChromeTitle")}
+                description={tr("settings.page.minimalReviewChromeDescription")}
+                aside={
+                  <BigSwitch
+                    checked={draft.minimalReviewChrome}
+                    onCheckedChange={(v) => setDraft({ ...draft, minimalReviewChrome: v })}
+                    aria-label={tr("settings.page.minimalReviewChromeTitle")}
+                  />
+                }
+              />
+            </Group>
+            <Disclosure id="study-defaults" title={tr("settings.page.studyDefaultsDisclosure")}>
+              <Group title={tr("settings.page.studyDefaultsFsrsGroup")} note={tr("settings.page.studyDefaultsNote")}>
+                <Block
+                  title={tr("decks.options.label.desiredRetention")}
+                  description={tr("settings.page.desiredRetentionDescription")}
+                  stackAside
+                  aside={
+                    <div className="w-full sm:w-56">
+                      <div className="flex items-center gap-3">
+                        <Slider
+                          min={0.7}
+                          max={0.99}
+                          step={0.01}
+                          value={[draft.desiredRetention]}
+                          onValueChange={([v]) => setDraft({ ...draft, desiredRetention: Math.round(v * 100) / 100 })}
+                          aria-label={tr("decks.options.label.desiredRetention")}
+                          className="flex-1 py-2"
+                        />
+                        <span className="tabular w-11 text-right text-sm font-medium">{fmtPercent(draft.desiredRetention, { maximumFractionDigits: 0 })}</span>
+                      </div>
+                      <div className="tabular -mt-1 flex justify-between pr-14 text-[11px] text-muted-foreground"><span>70%</span><span>99%</span></div>
+                      {shown.desiredRetention && <p className="mt-1 text-xs text-destructive">{translateSettingsError(shown.desiredRetention, tr)}</p>}
+                    </div>
+                  }
+                />
+                <Block
+                  title={tr("decks.options.label.learningSteps")}
+                  description={tr("settings.page.learningStepsDescription")}
+                >
+                  <StepsInput
+                    value={draft.learningSteps}
+                    onChange={(v) => setDraft({ ...draft, learningSteps: v })}
+                    ariaLabel={tr("decks.options.label.learningSteps")}
+                  />
+                </Block>
+                <Block
+                  title={tr("decks.options.label.relearningSteps")}
+                  description={tr("settings.page.relearningStepsDescription")}
+                >
+                  <StepsInput
+                    value={draft.relearningSteps}
+                    onChange={(v) => setDraft({ ...draft, relearningSteps: v })}
+                    ariaLabel={tr("decks.options.label.relearningSteps")}
+                  />
+                </Block>
+              </Group>
+              <Group title={tr("settings.page.studyDefaultsOrderGroup")}>
+                <Block
+                  title={tr("decks.options.label.newOrder")}
+                  description={tr("settings.page.newOrderDescription")}
+                  stackAside
+                  aside={
+                    <Select value={draft.newOrder} onValueChange={(v) => setDraft({ ...draft, newOrder: v as SettingsDraft["newOrder"] })}>
+                      <SelectTrigger className="phone:h-10 h-9 w-full sm:w-56" aria-label={tr("decks.options.label.newOrder")}><SelectValue /></SelectTrigger>
+                      <SelectContent align="end">
+                        <SelectItem value="added">{tr("decks.options.newOrderAdded")}</SelectItem>
+                        <SelectItem value="added-desc">{tr("decks.options.newOrderNewest")}</SelectItem>
+                        <SelectItem value="deck">{tr("decks.options.newOrderDeck")}</SelectItem>
+                        <SelectItem value="random">{tr("decks.options.orderRandom")}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  }
+                />
+                <Block
+                  title={tr("decks.options.label.reviewOrder")}
+                  description={tr("settings.page.reviewOrderDescription")}
+                  stackAside
+                  aside={
+                    <Select value={draft.reviewOrder} onValueChange={(v) => setDraft({ ...draft, reviewOrder: v as SettingsDraft["reviewOrder"] })}>
+                      <SelectTrigger className="phone:h-10 h-9 w-full sm:w-56" aria-label={tr("decks.options.label.reviewOrder")}><SelectValue /></SelectTrigger>
+                      <SelectContent align="end">
+                        <SelectItem value="due">{tr("decks.options.reviewOrderDue")}</SelectItem>
+                        <SelectItem value="retrievability">{tr("decks.options.reviewOrderWeakest")}</SelectItem>
+                        <SelectItem value="retrievability-desc">{tr("decks.options.reviewOrderStrongest")}</SelectItem>
+                        <SelectItem value="random">{tr("decks.options.orderRandom")}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  }
+                />
+                <Block
+                  title={tr("decks.options.label.newMix")}
+                  description={tr("settings.page.newMixDescription")}
+                  stackAside
+                  aside={
+                    <Select value={draft.newMix} onValueChange={(v) => setDraft({ ...draft, newMix: v as SettingsDraft["newMix"] })}>
+                      <SelectTrigger className="phone:h-10 h-9 w-full sm:w-56" aria-label={tr("decks.options.label.newMix")}><SelectValue /></SelectTrigger>
+                      <SelectContent align="end">
+                        <SelectItem value="mix">{tr("decks.options.newMixSpread")}</SelectItem>
+                        <SelectItem value="first">{tr("decks.options.newMixFirst")}</SelectItem>
+                        <SelectItem value="last">{tr("decks.options.newMixLast")}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  }
+                />
+                <Block
+                  title={tr("decks.options.label.burySiblings")}
+                  description={tr("settings.page.burySiblingsDescription")}
+                  aside={
+                    <BigSwitch
+                      checked={draft.burySiblings}
+                      onCheckedChange={(v) => setDraft({ ...draft, burySiblings: v })}
+                      aria-label={tr("decks.options.label.burySiblings")}
+                    />
+                  }
+                />
+                <Block
+                  title={tr("decks.options.label.buryReviewSiblings")}
+                  description={tr("settings.page.buryReviewSiblingsDescription")}
+                  aside={
+                    <BigSwitch
+                      checked={draft.buryReviewSiblings}
+                      onCheckedChange={(v) => setDraft({ ...draft, buryReviewSiblings: v })}
+                      aria-label={tr("decks.options.label.buryReviewSiblings")}
+                    />
+                  }
+                />
+              </Group>
+              <Group title={tr("settings.page.studyDefaultsLeechesAudioGroup")}>
+                <Block
+                  title={tr("decks.options.label.leechThreshold")}
+                  description={tr("settings.page.leechThresholdDescription")}
+                  stackAside
+                  aside={
+                    <NumberField
+                      label={tr("decks.options.label.leechThreshold")}
+                      hideLabel
+                      min={0}
+                      className="sm:w-36"
+                      suffix={tr("decks.options.suffixLapses")}
+                      value={draft.leechThreshold}
+                      error={translateSettingsError(shown.leechThreshold, tr)}
+                      onChange={(v) => setDraft({ ...draft, leechThreshold: v })}
+                    />
+                  }
+                />
+                <Block
+                  title={tr("decks.options.label.leechAction")}
+                  description={tr("settings.page.leechActionDescription")}
+                  stackAside
+                  aside={
+                    <Select value={draft.leechAction} onValueChange={(v) => setDraft({ ...draft, leechAction: v as SettingsDraft["leechAction"] })}>
+                      <SelectTrigger className="phone:h-10 h-9 w-full sm:w-56" aria-label={tr("decks.options.label.leechAction")}><SelectValue /></SelectTrigger>
+                      <SelectContent align="end">
+                        <SelectItem value="tag">{tr("decks.options.leechActionTag")}</SelectItem>
+                        <SelectItem value="suspend">{tr("decks.options.leechActionSuspend")}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  }
+                />
+                <Block
+                  title={tr("decks.options.label.maxAnswerSeconds")}
+                  description={tr("settings.page.maxAnswerSecondsDescription")}
+                  stackAside
+                  aside={
+                    <NumberField
+                      label={tr("decks.options.label.maxAnswerSeconds")}
+                      hideLabel
+                      min={0}
+                      className="sm:w-36"
+                      suffix="s"
+                      value={draft.maxAnswerSeconds}
+                      error={translateSettingsError(shown.maxAnswerSeconds, tr)}
+                      onChange={(v) => setDraft({ ...draft, maxAnswerSeconds: v })}
+                    />
+                  }
+                />
+                <Block
+                  title={tr("decks.options.label.audioAutoplay")}
+                  description={tr("settings.page.audioAutoplayDescription")}
+                  aside={
+                    <BigSwitch
+                      checked={draft.audioAutoplay}
+                      onCheckedChange={(v) => setDraft({ ...draft, audioAutoplay: v })}
+                      aria-label={tr("decks.options.label.audioAutoplay")}
+                    />
+                  }
+                />
+              </Group>
+            </Disclosure>
           </>
         );
       case "ai":

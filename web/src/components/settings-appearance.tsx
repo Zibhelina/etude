@@ -24,6 +24,7 @@ import { useMinimiFaces } from "@/components/minimi-faces";
 import { useMinimiFace } from "@/lib/minimi-face";
 import { setFunMode, useFunMode } from "@/lib/fun";
 import { playSound, setSounds, useSounds } from "@/lib/sounds";
+import { setReduceMotion, useReduceMotion, type ReduceMotionPref } from "@/lib/reduce-motion";
 import { APP_ZOOM_MAX, APP_ZOOM_MIN, APP_ZOOM_PRESETS, stepAppZoom, useAppZoom } from "@/lib/app-zoom";
 import { AgendaIcon, AgentsIcon, ArchiveIcon, BrowseIcon, LibraryIcon, MarketIcon, NotesIcon, StatsIcon, TypesIcon } from "@/components/nav-icons";
 import {
@@ -336,6 +337,7 @@ export function AppearanceSection() {
 
       {!editing && <WorkspaceSidebarBlock />}
       {!editing && <SoundsBlock />}
+      {!editing && <ReduceMotionBlock />}
       {!editing && <LanguageBlock />}
       {!editing && <TypingSuggestionsBlock />}
       {!editing && <ZoomBlock />}
@@ -752,6 +754,60 @@ function SoundsBlock() {
       title={t("settings.appearance.sounds.title")}
       description={t("settings.appearance.sounds.description")}
       aside={<BigSwitch id="sounds" checked={on} onCheckedChange={flip} aria-label={t("settings.appearance.sounds.title")} />}
+    />
+  );
+}
+
+/** Reduce motion: follow OS ("system"), force reduced ("on"), or keep full motion ("off"). Saved with the collection. */
+function ReduceMotionBlock() {
+  const { t } = useI18n();
+  const pref = useReduceMotion();
+  const pick = async (next: ReduceMotionPref) => {
+    if (next === pref) return;
+    const prev = pref;
+    try {
+      await setReduceMotion(next);
+    } catch (e) {
+      setReduceMotion(prev, { save: false });
+      toast.error(t("settings.common.couldNotSave"), { description: (e as Error).message });
+    }
+  };
+  const opts: { id: ReduceMotionPref; label: string }[] = [
+    { id: "system", label: t("settings.appearance.reduceMotion.system") },
+    { id: "on", label: t("settings.appearance.reduceMotion.on") },
+    { id: "off", label: t("settings.appearance.reduceMotion.off") },
+  ];
+  return (
+    <Block
+      title={t("settings.appearance.reduceMotion.title")}
+      description={t("settings.appearance.reduceMotion.description")}
+      stackAside
+      aside={
+        <div
+          role="radiogroup"
+          aria-label={t("settings.appearance.reduceMotion.title")}
+          className="inline-flex items-center rounded-full border border-[var(--et-tile-border)] bg-[var(--et-tile-elevated)] p-0.5"
+        >
+          {opts.map((o) => {
+            const active = pref === o.id;
+            return (
+              <button
+                key={o.id}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                onClick={() => void pick(o.id)}
+                className={cn(
+                  "h-8 rounded-full px-3 text-[12.5px] font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+                  active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {o.label}
+              </button>
+            );
+          })}
+        </div>
+      }
     />
   );
 }

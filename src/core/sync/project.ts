@@ -36,13 +36,77 @@ const itemTags = (r: Row) => Object.keys(r.tags ?? {}).filter(t => r.tags[t] ===
 function applySettings(e: Etude, r: Row) {
   // Provider URLs, key names and the Market catalog stay this device's own, and theme CSS is sanitized again.
   const incoming = safeSettings(clean(r.value));
-  for (const k of ["themes","theme","dayStartHour","learnAheadMinutes","newPerDay","reviewsPerDay","typePrefs","fun","minimi","minimiFace","accent","avatar","banner","name","vim","sounds","holiday","holidayDecor","holidaySnow","agentProfiles","agentProfile","hiddenAuthors"]) {
+  const boolKeys = new Set([
+    "fun",
+    "burySiblings",
+    "buryReviewSiblings",
+    "newCardsIgnoreReviewLimit",
+    "audioAutoplay",
+    "showButtonIntervals",
+    "showRemainingCount",
+    "showCardTimer",
+    "spaceAnswersCard",
+    "audioInterruptOnAnswer",
+    "minimalReviewChrome",
+  ]);
+  const nonNegIntKeys = new Set(["newPerDay", "reviewsPerDay", "leechThreshold", "maxAnswerSeconds"]);
+  for (const k of [
+    "themes",
+    "theme",
+    "dayStartHour",
+    "learnAheadMinutes",
+    "newPerDay",
+    "reviewsPerDay",
+    "desiredRetention",
+    "learningSteps",
+    "relearningSteps",
+    "newOrder",
+    "reviewOrder",
+    "newMix",
+    "burySiblings",
+    "buryReviewSiblings",
+    "newCardsIgnoreReviewLimit",
+    "leechThreshold",
+    "leechAction",
+    "maxAnswerSeconds",
+    "audioAutoplay",
+    "showButtonIntervals",
+    "showRemainingCount",
+    "showCardTimer",
+    "spaceAnswersCard",
+    "audioInterruptOnAnswer",
+    "minimalReviewChrome",
+    "reduceMotion",
+    "typePrefs",
+    "fun",
+    "minimi",
+    "minimiFace",
+    "accent",
+    "avatar",
+    "banner",
+    "name",
+    "vim",
+    "sounds",
+    "holiday",
+    "holidayDecor",
+    "holidaySnow",
+    "agentProfiles",
+    "agentProfile",
+    "hiddenAuthors",
+  ]) {
     if (!(k in incoming)) continue;
     const v = incoming[k];
     if (k === "learnAheadMinutes" && !(typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 24 * 60)) continue;
     if (k === "dayStartHour" && !(typeof v === "number" && Number.isInteger(v))) continue;
-    if ((k === "newPerDay" || k === "reviewsPerDay") && !(typeof v === "number" && Number.isInteger(v) && v >= 0)) continue;
-    if (k === "fun" && typeof v !== "boolean") continue;
+    if (nonNegIntKeys.has(k) && !(typeof v === "number" && Number.isInteger(v) && v >= 0)) continue;
+    if (k === "desiredRetention" && !(typeof v === "number" && Number.isFinite(v) && v > 0.5 && v < 1)) continue;
+    if ((k === "learningSteps" || k === "relearningSteps") && (!Array.isArray(v) || !v.every((s) => typeof s === "string" && /^\d+(\.\d+)?[mhd]$/.test(s)))) continue;
+    if (k === "newOrder" && !["added", "added-desc", "random", "deck"].includes(v as string)) continue;
+    if (k === "reviewOrder" && !["due", "retrievability", "retrievability-desc", "random"].includes(v as string)) continue;
+    if (k === "newMix" && !["mix", "first", "last"].includes(v as string)) continue;
+    if (k === "leechAction" && v !== "tag" && v !== "suspend") continue;
+    if (k === "reduceMotion" && !["system", "on", "off"].includes(v as string)) continue;
+    if (boolKeys.has(k) && typeof v !== "boolean") continue;
     if ((k === "minimi" || k === "name") && typeof v !== "string") continue;
     try { e.updateSettings({[k]:v}); } catch { /* an invalid value from another device is ignored */ }
   }
@@ -350,10 +414,20 @@ export function projectDirty(e: Etude) {
     }
 
     if (dirty.get("settings")!.has("settings")) {
-      const r = rowFor(db, "settings", "settings"), day = e.settings().dayStartHour;
+      const r = rowFor(db, "settings", "settings");
+      const prev = e.settings();
       if (r) applySettings(e, r);
-      // Script schedulers see study days, which start at this hour.
-      if (moved("settings", "settings") || e.settings().dayStartHour !== day) replayAll = true;
+      const cur = e.settings();
+      // Script schedulers see study days (dayStartHour); FSRS cards inheriting defaults see retention and steps.
+      if (
+        moved("settings", "settings") ||
+        cur.dayStartHour !== prev.dayStartHour ||
+        cur.desiredRetention !== prev.desiredRetention ||
+        JSON.stringify(cur.learningSteps) !== JSON.stringify(prev.learningSteps) ||
+        JSON.stringify(cur.relearningSteps) !== JSON.stringify(prev.relearningSteps)
+      ) {
+        replayAll = true;
+      }
     }
     if (dirty.get("notes")!.size) projectNotes(e, sorted("notes"), null);
     for (const key of sorted("agent_conversations")) {

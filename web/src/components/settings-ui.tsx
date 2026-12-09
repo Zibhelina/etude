@@ -43,6 +43,7 @@ const VALIDATION_KEYS: Record<string, string> = {
   "A whole hour from 0 to 23": "settings.validation.dayStartHour",
   "Whole minutes from 0 to 1440": "settings.validation.learnAheadMinutes",
   "A whole number, 0 or more": "settings.validation.nonNegativeInt",
+  "Between 51% and 99%": "settings.validation.desiredRetention",
 };
 
 /** Maps validation errors returned by pure settings-model.ts to localized strings. */

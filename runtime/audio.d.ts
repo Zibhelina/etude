@@ -6,4 +6,7 @@ export interface Sound {
   finished: Promise<boolean>;
 }
 export function affected(win: any): boolean;
-export function cardAudio(win?: any, opts?: { webAudio?: boolean }): { play(url: unknown): Sound; install(): void };
+export function cardAudio(win?: any, opts?: { webAudio?: boolean }): { play(url: unknown): Sound; stop(): void; install(): void };
+export function audioSrc(el: any, baseURI?: string): string;
+export function markFrontAudio(root: any): string[];
+export function selectCardAudio(root: any, opts?: { scope?: "all" | "answer"; frontSrcs?: string[]; skipSrcs?: string[] }): any[];

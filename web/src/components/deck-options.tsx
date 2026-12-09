@@ -15,7 +15,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { StepsInput } from "@/components/deck-steps-input";
-import { api, type DeckDetail, type DeckFace, type DeckNode, type OptimizeResult, type PresetConfig, type Preset, type SchedulerSummary } from "@/lib/api";
+import { api, peekSettings, type DeckDetail, type DeckFace, type DeckNode, type OptimizeResult, type PresetConfig, type Preset, type SchedulerSummary } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 export type DeckFull = DeckDetail;
@@ -59,6 +59,14 @@ function toLocalInput(iso: string | null | undefined): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
+function localStudyDay(dayStartHour: number): string {
+  const now = new Date();
+  const d = new Date(now);
+  d.setHours(dayStartHour, 0, 0, 0);
+  if (d > now) d.setDate(d.getDate() - 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
 export function formatDeadline(iso: string): string {
   return fmtDateTime(iso, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 }
@@ -80,6 +88,16 @@ export function DeckOptions({ deck, decks, presets, onChanged }: { deck: DeckFul
   useEffect(() => {
     api.deckFaces(deck.name).then(setFaces, () => setFaces([]));
   }, [deck.name]);
+  const [dayStartHour, setDayStartHour] = useState<number>(() => {
+    const s = peekSettings();
+    return typeof s?.dayStartHour === "number" ? s.dayStartHour : 4;
+  });
+  useEffect(() => {
+    api.settings().then((s: any) => {
+      if (typeof s?.dayStartHour === "number") setDayStartHour(s.dayStartHour);
+    }).catch(() => {});
+  }, []);
+  const todayKey = localStudyDay(dayStartHour);
 
   const preset = presets.find((p) => p.id === deck.presetId) ?? null;
   const usage = (id: string) => decks.filter((d) => d.presetId === id);
@@ -161,6 +179,7 @@ export function DeckOptions({ deck, decks, presets, onChanged }: { deck: DeckFul
     if (!preset) return;
     const config: Partial<PresetConfig> = { ...preset.config };
     for (const k of changed) {
+      if (k === "todayLimits") continue;
       if (same(draft[k], deck.presetBase[k])) delete config[k];
       else (config as any)[k] = draft[k];
     }
@@ -426,6 +445,13 @@ export function DeckOptions({ deck, decks, presets, onChanged }: { deck: DeckFul
           t("decks.options.maxIntervalHelp"),
         )}
         {row("enableFuzz", <Switch checked={value("enableFuzz")} onCheckedChange={(v) => set("enableFuzz", v)} aria-label={labelOf("enableFuzz")} />, t("decks.options.fuzzHelp"), { inline: true })}
+        {row("enableLoadBalance", <Switch checked={value("enableLoadBalance")} onCheckedChange={(v) => set("enableLoadBalance", v)} aria-label={labelOf("enableLoadBalance")} />, t("decks.options.loadBalanceHelp"), { inline: true })}
+        {row(
+          "easyDays",
+          <EasyDaysPicker value={value("easyDays") ?? null} onChange={(v) => set("easyDays", v)} />,
+          t("decks.options.easyDaysHelp"),
+          { wide: true },
+        )}
       </Group>
 
       <Group title={t("decks.options.groupStepsTitle")} description={t("decks.options.groupStepsDesc")}>
@@ -449,17 +475,30 @@ export function DeckOptions({ deck, decks, presets, onChanged }: { deck: DeckFul
         )}
         {faces.length > 1 && faces.map(faceRow)}
         {row("reviewsPerDay", <NumberField value={value("reviewsPerDay")} min={0} onChange={(v) => set("reviewsPerDay", v)} suffix={t("decks.options.suffixCards", { count: value("reviewsPerDay") })} ariaLabel={labelOf("reviewsPerDay")} />, t("decks.options.reviewsPerDayHelp"))}
+        {row(
+          "newCardsIgnoreReviewLimit",
+          <Switch checked={value("newCardsIgnoreReviewLimit")} onCheckedChange={(v) => set("newCardsIgnoreReviewLimit", v)} aria-label={labelOf("newCardsIgnoreReviewLimit")} />,
+          t("decks.options.newCardsIgnoreReviewLimitHelp"),
+          { inline: true },
+        )}
+        <TodayLimitsRow
+          deck={deck}
+          todayKey={todayKey}
+          resolvedNew={value("newPerDay")}
+          resolvedReviews={value("reviewsPerDay")}
+          onChanged={onChanged}
+        />
       </Group>
 
       <Group title={t("decks.options.groupOrderTitle")} description={t("decks.options.groupOrderDesc")}>
         {row(
           "newOrder",
-          <ChoiceSelect value={value("newOrder")} onChange={(v) => set("newOrder", v as PresetConfig["newOrder"])} options={[["added", t("decks.options.newOrderAdded")], ["deck", t("decks.options.newOrderDeck")], ["random", t("decks.options.orderRandom")]]} ariaLabel={labelOf("newOrder")} />,
+          <ChoiceSelect value={value("newOrder")} onChange={(v) => set("newOrder", v as PresetConfig["newOrder"])} options={[["added", t("decks.options.newOrderAdded")], ["added-desc", t("decks.options.newOrderNewest")], ["deck", t("decks.options.newOrderDeck")], ["random", t("decks.options.orderRandom")]]} ariaLabel={labelOf("newOrder")} />,
           t("decks.options.newOrderHelp"),
         )}
         {row(
           "reviewOrder",
-          <ChoiceSelect value={value("reviewOrder")} onChange={(v) => set("reviewOrder", v as PresetConfig["reviewOrder"])} options={[["due", t("decks.options.reviewOrderDue")], ["retrievability", t("decks.options.reviewOrderWeakest")], ["random", t("decks.options.orderRandom")]]} ariaLabel={labelOf("reviewOrder")} />,
+          <ChoiceSelect value={value("reviewOrder")} onChange={(v) => set("reviewOrder", v as PresetConfig["reviewOrder"])} options={[["due", t("decks.options.reviewOrderDue")], ["retrievability", t("decks.options.reviewOrderWeakest")], ["retrievability-desc", t("decks.options.reviewOrderStrongest")], ["random", t("decks.options.orderRandom")]]} ariaLabel={labelOf("reviewOrder")} />,
           t("decks.options.reviewOrderHelp"),
         )}
         {row(
@@ -474,6 +513,30 @@ export function DeckOptions({ deck, decks, presets, onChanged }: { deck: DeckFul
         )}
         {row("burySiblings", <Switch checked={value("burySiblings")} onCheckedChange={(v) => set("burySiblings", v)} aria-label={labelOf("burySiblings")} />, t("decks.options.burySiblingsHelp"), { inline: true })}
         {row("buryReviewSiblings", <Switch checked={value("buryReviewSiblings")} onCheckedChange={(v) => set("buryReviewSiblings", v)} aria-label={labelOf("buryReviewSiblings")} />, t("decks.options.buryReviewSiblingsHelp"), { inline: true })}
+      </Group>
+
+      <Group title={t("decks.options.groupLeechesAudioTitle")} description={t("decks.options.groupLeechesAudioDesc")}>
+        {row(
+          "leechThreshold",
+          <NumberField value={value("leechThreshold")} min={0} onChange={(v) => set("leechThreshold", Math.max(0, Math.round(v)))} suffix={t("decks.options.suffixLapses")} ariaLabel={labelOf("leechThreshold")} />,
+          t("decks.options.leechThresholdHelp"),
+        )}
+        {row(
+          "leechAction",
+          <ChoiceSelect value={value("leechAction")} onChange={(v) => set("leechAction", v as PresetConfig["leechAction"])} options={[["tag", t("decks.options.leechActionTag")], ["suspend", t("decks.options.leechActionSuspend")]]} ariaLabel={labelOf("leechAction")} />,
+          t("decks.options.leechActionHelp"),
+        )}
+        {row(
+          "maxAnswerSeconds",
+          <NumberField value={value("maxAnswerSeconds")} min={0} onChange={(v) => set("maxAnswerSeconds", Math.max(0, Math.round(v)))} suffix="s" ariaLabel={labelOf("maxAnswerSeconds")} />,
+          t("decks.options.maxAnswerSecondsHelp"),
+        )}
+        {row(
+          "audioAutoplay",
+          <Switch checked={value("audioAutoplay")} onCheckedChange={(v) => set("audioAutoplay", v)} aria-label={labelOf("audioAutoplay")} />,
+          t("decks.options.audioAutoplayHelp"),
+          { inline: true },
+        )}
       </Group>
 
       <Group title={t("decks.options.groupAdaptiveTitle")} description={t("decks.options.groupAdaptiveDesc")}>
@@ -580,6 +643,11 @@ export function DeckOptions({ deck, decks, presets, onChanged }: { deck: DeckFul
         dirty={"weights" in draft}
         onChange={(w) => set("weights", (w ?? (deck.inherited.weights ? null : undefined)) as PresetConfig["weights"])}
         onReset={deck.config.weights !== undefined ? () => resetKeys(["weights"]) : undefined}
+        ignoreBefore={value("optimizeIgnoreBefore") ?? null}
+        ignoreBeforeSource={source("optimizeIgnoreBefore")}
+        ignoreBeforeDirty={"optimizeIgnoreBefore" in draft}
+        onIgnoreBeforeChange={(d) => set("optimizeIgnoreBefore", d)}
+        onIgnoreBeforeReset={deck.config.optimizeIgnoreBefore !== undefined ? () => resetKeys(["optimizeIgnoreBefore"]) : undefined}
       />}
 
       {changed.length > 0 && (
@@ -611,6 +679,7 @@ export function DeckOptions({ deck, decks, presets, onChanged }: { deck: DeckFul
           // The new preset captures what this deck uses now; its own overrides move into it.
           const config: Partial<PresetConfig> = { ...deck.resolved, ...draft };
           if (config.weights == null) delete config.weights;
+          delete config.todayLimits;
           await api.savePreset(id, name, config);
           await api.updateDeck(deck.name, { presetId: id, config: {} });
           toast.success(t("decks.options.createdPresetToast", { name }));
@@ -885,7 +954,204 @@ function ChoiceSelect({ value, onChange, options, ariaLabel }: { value: string; 
   );
 }
 
-function WeightsGroup({ deck, value, inherited, source, dirty, onChange, onReset }: { deck: string; value: number[] | null; inherited: number[] | null; source: Source; dirty: boolean; onChange(w: number[] | null): void; onReset?: () => void }) {
+function EasyDaysPicker({ value, onChange }: { value: number[] | null; onChange(v: number[] | null): void }) {
+  const { t } = useI18n();
+  const weights = Array.isArray(value) && value.length === 7 ? value : [1, 1, 1, 1, 1, 1, 1];
+  const levelOf = (w: number): "normal" | "reduced" | "minimum" => (w <= 0.01 ? "minimum" : w < 0.99 ? "reduced" : "normal");
+  const levelLabel = (lvl: "normal" | "reduced" | "minimum") =>
+    lvl === "minimum" ? t("decks.options.easyDaysMinimum") : lvl === "reduced" ? t("decks.options.easyDaysReduced") : t("decks.options.easyDaysNormal");
+  const cycle = (i: number) => {
+    const next = [...weights];
+    const lvl = levelOf(next[i]);
+    if (lvl === "normal") next[i] = 0.5;
+    else if (lvl === "reduced") {
+      // Never allow all 7 weekdays to reach 0 (at least one weekday must stay above 0).
+      const hasOtherActive = next.some((w, idx) => idx !== i && w > 0.01);
+      next[i] = hasOtherActive ? 0 : 1;
+    } else next[i] = 1;
+    onChange(next.every((w) => w >= 0.99) ? null : next);
+  };
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="grid grid-cols-7 gap-1.5" role="group" aria-label={labelOf("easyDays")}>
+        {[0, 1, 2, 3, 4, 5, 6].map((dayIdx) => {
+          const day = t(`decks.options.weekday.${dayIdx}`);
+          const lvl = levelOf(weights[dayIdx]);
+          const tip = t("decks.options.easyDayAria", { day, level: levelLabel(lvl) });
+          return (
+            <button
+              key={dayIdx}
+              type="button"
+              onClick={() => cycle(dayIdx)}
+              aria-label={tip}
+              title={tip}
+              className={cn(
+                "flex h-10 flex-col items-center justify-center rounded-xl border text-xs font-medium transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+                lvl === "normal" && "border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] text-foreground hover:bg-[var(--et-tile-elevated)]",
+                lvl === "reduced" && "border-warning/50 bg-warning/15 text-warning hover:bg-warning/20",
+                lvl === "minimum" && "border-highlight/50 bg-highlight/15 text-highlight hover:bg-highlight/20",
+              )}
+            >
+              <span>{day}</span>
+              <span className="text-[10px] leading-none opacity-80">{lvl === "minimum" ? "0" : lvl === "reduced" ? "½" : "·"}</span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+        <span className="inline-flex items-center gap-1"><span className="size-2 rounded-full border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)]" aria-hidden />{t("decks.options.easyDaysNormal")}</span>
+        <span className="inline-flex items-center gap-1"><span className="size-2 rounded-full bg-warning/70" aria-hidden />{t("decks.options.easyDaysReduced")}</span>
+        <span className="inline-flex items-center gap-1"><span className="size-2 rounded-full bg-highlight/70" aria-hidden />{t("decks.options.easyDaysMinimum")}</span>
+      </div>
+    </div>
+  );
+}
+
+/** Deck-only temporary daily limit override for the current study day. Saved directly to this deck, never to a preset. */
+function TodayLimitsRow({ deck, todayKey, resolvedNew, resolvedReviews, onChanged }: { deck: DeckFull; todayKey: string; resolvedNew: number; resolvedReviews: number; onChanged(): Promise<void> | void }) {
+  const { t } = useI18n();
+  const saved = deck.config.todayLimits?.day === todayKey ? deck.config.todayLimits : null;
+  const [newText, setNewText] = useState(saved?.newPerDay != null ? String(saved.newPerDay) : "");
+  const [revText, setRevText] = useState(saved?.reviewsPerDay != null ? String(saved.reviewsPerDay) : "");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    setNewText(saved?.newPerDay != null ? String(saved.newPerDay) : "");
+    setRevText(saved?.reviewsPerDay != null ? String(saved.reviewsPerDay) : "");
+  }, [saved?.day, saved?.newPerDay, saved?.reviewsPerDay, deck.name]);
+
+  const parseOpt = (raw: string): number | null | "invalid" => {
+    const s = raw.trim();
+    if (!s) return null;
+    if (!/^\d+$/.test(s)) return "invalid";
+    return Number(s);
+  };
+  const parsedNew = parseOpt(newText);
+  const parsedRev = parseOpt(revText);
+  const invalid = parsedNew === "invalid" || parsedRev === "invalid";
+  const dirty = !invalid && (parsedNew !== (saved?.newPerDay ?? null) || parsedRev !== (saved?.reviewsPerDay ?? null));
+
+  const save = async () => {
+    if (invalid) return;
+    setBusy(true);
+    try {
+      const config: Partial<PresetConfig> = { ...deck.config };
+      if (parsedNew === null && parsedRev === null) {
+        delete config.todayLimits;
+      } else {
+        config.todayLimits = { day: todayKey, newPerDay: parsedNew, reviewsPerDay: parsedRev };
+      }
+      await api.updateDeck(deck.name, { config });
+      toast.success(parsedNew === null && parsedRev === null ? t("decks.options.todayLimitsClearedToast") : t("decks.options.todayLimitsSavedToast"));
+      await onChanged();
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const clear = async () => {
+    setBusy(true);
+    try {
+      const config: Partial<PresetConfig> = { ...deck.config };
+      delete config.todayLimits;
+      await api.updateDeck(deck.name, { config });
+      toast.success(t("decks.options.todayLimitsClearedToast"));
+      await onChanged();
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="grid gap-3 px-4 py-4 sm:px-5 md:grid-cols-[minmax(0,1fr)_22rem] md:items-start md:gap-8">
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+          <span className="text-sm font-medium">{t("decks.options.todayLimitsTitle")}</span>
+          {saved && (
+            <span className="inline-flex h-5 items-center rounded-full border border-highlight/40 bg-highlight/10 px-2 text-[11px] leading-none text-highlight">
+              {t("decks.options.todayLimitsActive")}
+            </span>
+          )}
+        </div>
+        <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">{t("decks.options.todayLimitsHelp")}</p>
+      </div>
+      <div className="min-w-0 flex flex-col gap-2">
+        <div className="grid grid-cols-2 gap-2.5">
+          <div>
+            <Label className="mb-1 text-xs text-muted-foreground">{t("decks.options.todayLimitsNewLabel")}</Label>
+            <Input
+              inputMode="numeric"
+              value={newText}
+              placeholder={String(resolvedNew)}
+              aria-label={t("decks.options.todayLimitsNewLabel")}
+              aria-invalid={parsedNew === "invalid" || undefined}
+              onChange={(e) => setNewText(e.target.value)}
+              className="tabular h-9"
+            />
+          </div>
+          <div>
+            <Label className="mb-1 text-xs text-muted-foreground">{t("decks.options.todayLimitsReviewsLabel")}</Label>
+            <Input
+              inputMode="numeric"
+              value={revText}
+              placeholder={String(resolvedReviews)}
+              aria-label={t("decks.options.todayLimitsReviewsLabel")}
+              aria-invalid={parsedRev === "invalid" || undefined}
+              onChange={(e) => setRevText(e.target.value)}
+              className="tabular h-9"
+            />
+          </div>
+        </div>
+        {(dirty || saved) && (
+          <div className="flex flex-wrap items-center gap-2">
+            {dirty && (
+              <Button size="sm" className="h-8" disabled={busy || invalid} onClick={save}>
+                {t("decks.options.apply")}
+              </Button>
+            )}
+            {saved && (
+              <Button variant="ghost" size="sm" className="h-8 gap-1 text-muted-foreground" disabled={busy} onClick={clear}>
+                <X className="size-3.5" />{t("decks.options.clear")}
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function WeightsGroup({
+  deck,
+  value,
+  inherited,
+  source,
+  dirty,
+  onChange,
+  onReset,
+  ignoreBefore,
+  ignoreBeforeSource,
+  ignoreBeforeDirty,
+  onIgnoreBeforeChange,
+  onIgnoreBeforeReset,
+}: {
+  deck: string;
+  value: number[] | null;
+  inherited: number[] | null;
+  source: Source;
+  dirty: boolean;
+  onChange(w: number[] | null): void;
+  onReset?: () => void;
+  ignoreBefore: string | null;
+  ignoreBeforeSource: Source;
+  ignoreBeforeDirty: boolean;
+  onIgnoreBeforeChange(v: string | null): void;
+  onIgnoreBeforeReset?: () => void;
+}) {
   const { t, fmtNumber: fn } = useI18n();
   const [open, setOpen] = useState(false);
   const [optimizing, setOptimizing] = useState(false);
@@ -964,6 +1230,30 @@ function WeightsGroup({ deck, value, inherited, source, dirty, onChange, onReset
             </Button>
           </div>
           <div className="mt-4 border-t pt-4">
+            <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="text-sm font-medium">{labelOf("optimizeIgnoreBefore")}</span>
+                  {ignoreBeforeDirty ? <EditedTag /> : <SourceTag source={ignoreBeforeSource} />}
+                  {onIgnoreBeforeReset && !ignoreBeforeDirty && <ResetButton onClick={onIgnoreBeforeReset} />}
+                </div>
+                <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">{t("decks.options.optimizeIgnoreBeforeHelp")}</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <Input
+                  type="date"
+                  value={ignoreBefore ? ignoreBefore.slice(0, 10) : ""}
+                  onChange={(e) => onIgnoreBeforeChange(e.target.value ? e.target.value : null)}
+                  aria-label={labelOf("optimizeIgnoreBefore")}
+                  className="h-9 w-40"
+                />
+                {ignoreBefore && (
+                  <Button variant="ghost" size="sm" className="h-9 gap-1 px-2 text-muted-foreground" onClick={() => onIgnoreBeforeChange(null)}>
+                    <X className="size-3.5" />{t("decks.options.clear")}
+                  </Button>
+                )}
+              </div>
+            </div>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0 flex-1">
                 <span className="block text-sm font-medium">{t("decks.options.optimize")}</span>

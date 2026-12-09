@@ -92,16 +92,20 @@ test("App Store review invariants: no external AI purchase steering, iOS restore
   assert.match(paid, /window\.addEventListener\(ACCOUNT_EVENT, onChange\)/);
   assert.ok((paid.match(/data-restore-purchases/g) ?? []).length >= 3, "Restore Purchases in PaidDetail (with & without product) and LibraryView");
 
-  // 3. Free accounts can buy AI credits in Account & Sync, and iOS account deletion always reminds about Apple subscriptions
-  assert.match(account, /isNativeApp\(\) && storePacks\.length > 0 && \(\s*<AppStoreCreditPacks/);
+  // 3. Free accounts can buy AI credits in Account & Sync (without duplicating SyncSection for active subscribers),
+  // Selling decks is hidden on native apps, and iOS account deletion always reminds about Apple subscriptions.
+  assert.match(account, /!active && isNativeApp\(\) && storePacks\.length > 0 && \(\s*<AppStoreCreditPacks/);
+  assert.match(account, /st\.offering\?\.market && !isNativeApp\(\) && <SellingLink \/>/);
   assert.match(account, /st\.billing\?\.source === "apple" \|\| \(isIOSApp\(\) && !st\.billing\?\.source\)/);
 
   // 4. No beta disclaimer in Notes
   assert.doesNotMatch(notes, /notes\.empty\.betaNote/);
 
-  // 5. Desktop leaks hidden on native/phone + AI consent in settings-agents
+  // 5. Desktop leaks hidden on native/phone + AI consent in settings-agents + visible theme export errors
   assert.match(app, /if \(phone && path === "\/agents"\) navigate\("\/ask", \{ replace: true \}\)/);
   assert.match(appearance, /!editing && !phone && <WorkspaceSidebarBlock \/>/);
+  assert.doesNotMatch(appearance, /saveBlobFile[\s\S]{0,120}\.catch\(\(\) => \{\}\)/);
+  assert.match(appearance, /saveBlobFile[\s\S]{0,160}toast\.error\(/);
   assert.match(shortcuts, /g\.id !== "anywhere"/);
   assert.match(settings, /canShowPurchases\(\) \|\| e\.label !== "Selling decks"/);
   assert.match(ai, /\(!isNativeApp\(\) \|\| p\.id !== "local"\)/);
@@ -109,4 +113,17 @@ test("App Store review invariants: no external AI purchase steering, iOS restore
   assert.match(agents, /consent\.confirm\(\["chatgpt"\]/);
   assert.match(agents, /consent\.confirm\(\[row\.host\]/);
   assert.match(voice, /const allowLocal = !isNativeApp\(\);/);
+});
+
+test("StoreKit / Play Billing transactions invalidate the account.status() cache and refresh Settings views", () => {
+  const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+  const accountClient = read("web/src/lib/account.ts");
+  const settings = read("web/src/pages/settings.tsx");
+
+  assert.match(accountClient, /window\.addEventListener\("etude:storekit", invalidateAccountStatusCache\);/);
+  assert.match(accountClient, /appleTransaction: \(jws: string\) => mutate<import\("\.\/storekit"\)\.AppleResult>\("POST", "\/api\/account\/billing\/apple\/transaction", \{ jws \}\)/);
+  assert.match(accountClient, /googlePurchase: \(purchaseToken: string\) => mutate<import\("\.\/storekit"\)\.GoogleResult>\("POST", "\/api\/account\/billing\/google\/purchase", \{ purchaseToken \}\)/);
+  assert.match(accountClient, /googleCredits: \(productId: string, purchaseToken: string\) => mutate<[\s\S]{0,160}>\("POST", "\/api\/account\/billing\/google\/credits", \{ productId, purchaseToken \}\)/);
+  assert.match(sync, /window\.addEventListener\(ACCOUNT_EVENT, h\);\s*window\.addEventListener\(STOREKIT_EVENT, h\);/);
+  assert.match(settings, /window\.addEventListener\(ACCOUNT_EVENT, onChange\);\s*window\.addEventListener\(STOREKIT_EVENT, onChange\);/);
 });

@@ -4,10 +4,12 @@ import { createPortal } from "react-dom";
 import { ControlPicker, ContextRing, folderBase, FolderPicker, PermissionPicker, PILL, useLocalProgress, type SessionFacts } from "@/components/agent-controls";
 import { VoiceDictationDialog } from "@/components/voice-dictation-dialog";
 import {
+  getSavedLocalSttUrl,
   getSavedSttModel,
   RECOMMENDED_STT_IDS,
   saveSttModel,
   startVoiceRecording,
+  sttProviderId,
   transcribeAudio,
   type ActiveRecording,
 } from "@/lib/voice-dictation";
@@ -2246,6 +2248,7 @@ export function Composer({ chat, phone: _phone, compact = false, below = false, 
   const [voiceBars, setVoiceBars] = useState<number[]>(EMPTY_VOICE_BARS);
   const [voiceDialogOpen, setVoiceDialogOpen] = useState(false);
   const [voiceStartOnPick, setVoiceStartOnPick] = useState(false);
+  const voiceConsent = useAiConsent();
   const activeRecRef = useRef<ActiveRecording | null>(null);
   const lastBarTickRef = useRef(0);
   const textRef = useRef(text);
@@ -2282,13 +2285,7 @@ export function Composer({ chat, phone: _phone, compact = false, below = false, 
     return () => window.removeEventListener("keydown", onEsc);
   }, [voiceState, cancelDictation]);
 
-  const startDictation = useCallback(async (modelOverride?: string) => {
-    const chosen = modelOverride || sttModel;
-    if (!chosen) {
-      setVoiceStartOnPick(true);
-      setVoiceDialogOpen(true);
-      return;
-    }
+  const beginRecording = useCallback(async () => {
     if (voiceState !== "idle") return;
     try {
       lastBarTickRef.current = 0;
@@ -2305,23 +2302,27 @@ export function Composer({ chat, phone: _phone, compact = false, below = false, 
     } catch (e) {
       toast.error("Couldn't start dictation", { description: (e as Error).message || "Microphone access was denied." });
     }
-  }, [sttModel, voiceState, input]);
+  }, [voiceState, input]);
 
-  const finishDictation = useCallback(async (autoSend = false) => {
-    const rec = activeRecRef.current;
-    if (!rec) return;
-    activeRecRef.current = null;
-    setVoiceAction(autoSend ? "send" : "stop");
+  const startDictation = useCallback((modelOverride?: string, confirmed = false) => {
+    const chosen = modelOverride || sttModel;
+    if (!chosen) {
+      setVoiceStartOnPick(true);
+      setVoiceDialogOpen(true);
+      return;
+    }
+    if (voiceState !== "idle") return;
+    const provider = confirmed ? null : sttProviderId(chosen, getSavedLocalSttUrl());
+    if (provider) {
+      voiceConsent.confirm([provider], () => void beginRecording());
+      return;
+    }
+    void beginRecording();
+  }, [sttModel, voiceState, voiceConsent, beginRecording]);
+
+  const transcribePayload = useCallback(async (payload: { data: string; format: string }, chosen: string, autoSend: boolean) => {
     setVoiceState("transcribing");
     try {
-      const payload = await rec.stop();
-      if (!payload) {
-        setVoiceState("idle");
-        setVoiceBars(EMPTY_VOICE_BARS);
-        toast("Didn't catch any audio");
-        return;
-      }
-      const chosen = sttModel || RECOMMENDED_STT_IDS[0];
       const transcript = await transcribeAudio({ ...payload, model: chosen });
       setVoiceState("idle");
       setVoiceBars(EMPTY_VOICE_BARS);
@@ -2339,6 +2340,11 @@ export function Composer({ chat, phone: _phone, compact = false, below = false, 
     } catch (e) {
       setVoiceState("idle");
       setVoiceBars(EMPTY_VOICE_BARS);
+      const provider = asksAiConsent() ? consentProvider(e) : null;
+      if (provider) {
+        voiceConsent.confirm([provider], () => void transcribePayload(payload, chosen, autoSend), true);
+        return;
+      }
       const err = e as Error & { needsKey?: boolean };
       if (err.needsKey) {
         toast.error("Add your OpenRouter API key to dictate");
@@ -2357,7 +2363,24 @@ export function Composer({ chat, phone: _phone, compact = false, below = false, 
         });
       }
     }
-  }, [sttModel, setText, input, busy, suggest]);
+  }, [setText, input, busy, suggest, voiceConsent]);
+
+  const finishDictation = useCallback(async (autoSend = false) => {
+    const rec = activeRecRef.current;
+    if (!rec) return;
+    activeRecRef.current = null;
+    setVoiceAction(autoSend ? "send" : "stop");
+    setVoiceState("transcribing");
+    const payload = await rec.stop().catch(() => null);
+    if (!payload) {
+      setVoiceState("idle");
+      setVoiceBars(EMPTY_VOICE_BARS);
+      toast("Didn't catch any audio");
+      return;
+    }
+    const chosen = sttModel || RECOMMENDED_STT_IDS[0];
+    await transcribePayload(payload, chosen, autoSend);
+  }, [sttModel, transcribePayload]);
 
   const toggleDictation = useCallback(() => {
     if (voiceState === "recording") {
@@ -2868,9 +2891,10 @@ export function Composer({ chat, phone: _phone, compact = false, below = false, 
         selectedModel={sttModel}
         startOnPick={voiceStartOnPick}
         onSelectModel={handleSelectSttModel}
-        onStart={(id) => void startDictation(id)}
+        onStart={(id) => startDictation(id, true)}
         onClose={() => setVoiceDialogOpen(false)}
       />
+      {voiceConsent.dialog}
     </div>
   );
 }

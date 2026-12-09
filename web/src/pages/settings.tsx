@@ -23,6 +23,7 @@ import { CleanupSection } from "@/components/settings-cleanup";
 import { ShortcutsSection } from "@/components/settings-shortcuts";
 import { SyncSection } from "@/components/settings-sync";
 import { ACCOUNT_EVENT, AccountSection } from "@/components/settings-account";
+import { STOREKIT_EVENT } from "@/lib/storekit";
 import { DesktopSection } from "@/components/settings-desktop";
 import { ActivitySection, HiddenAuthorsSection, PrivacySection } from "@/components/settings-privacy";
 import { PluginsSection } from "@/components/settings-plugins";
@@ -331,7 +332,11 @@ export function SettingsPage() {
     void get(false);
     const onChange = () => void get(true);
     window.addEventListener(ACCOUNT_EVENT, onChange);
-    return () => window.removeEventListener(ACCOUNT_EVENT, onChange);
+    window.addEventListener(STOREKIT_EVENT, onChange);
+    return () => {
+      window.removeEventListener(ACCOUNT_EVENT, onChange);
+      window.removeEventListener(STOREKIT_EVENT, onChange);
+    };
   }, []);
   useEffect(() => {
     const h = () => setTheme(currentTheme());

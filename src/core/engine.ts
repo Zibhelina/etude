@@ -1376,7 +1376,11 @@ export class Etude {
         : p.kind === "etude-cloud"
           ? (cloudSignedIn ??= this.etudeCloudSignedIn())
           : !p.apiKeyEnv || !!process.env[p.apiKeyEnv];
-    const ids = [...new Set([...grading, ...assistant].map(aiProviderId).filter((x): x is string => !!x))];
+    const configuredIds = [...grading, ...assistant].map(aiProviderId).filter((x): x is string => !!x);
+    const agreedIds = Object.entries(s.aiConsent)
+      .filter(([id, when]) => !!id.trim() && !!when)
+      .map(([id]) => id);
+    const ids = [...new Set([...configuredIds, ...agreedIds])];
     const uses = (id: string) => [...(grading.some((p) => aiProviderId(p) === id) ? ["grading" as const] : []), ...(assistant.some((p) => aiProviderId(p) === id) ? ["assistant" as const] : [])];
     const ready = (id: string) => [...grading, ...assistant].some((p) => aiProviderId(p) === id && live(p));
     return { required: this.requireAiConsent, providers: ids.map((id) => ({ id, name: aiProviderName(id), for: uses(id), ready: ready(id), agreed: s.aiConsent[id] ?? null })), agreed: s.aiConsent };

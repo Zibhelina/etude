@@ -40,7 +40,7 @@ import {
   useSidebarPrefs,
   type SidebarRoute,
 } from "@/lib/sidebar-prefs";
-import { PSEUDO_LOCALE, fmtFixedPercent, fmtNumber, localeInfo, useI18n, type LocalePreference, type TranslateFn } from "@/lib/i18n";
+import { PSEUDO_LOCALE, fmtFixedPercent, fmtNumber, localeInfo, t as translate, useI18n, type LocalePreference, type TranslateFn } from "@/lib/i18n";
 import {
   preloadSpellLanguages,
   retrySpellLanguage,
@@ -92,7 +92,9 @@ const stripMeta = (t: Theme & { builtin?: boolean; selected?: boolean }): Theme 
 };
 
 function download(name: string, data: unknown) {
-  void saveBlobFile(new Blob([JSON.stringify(data, null, 2) + "\n"], { type: "application/json" }), name).catch(() => {});
+  void saveBlobFile(new Blob([JSON.stringify(data, null, 2) + "\n"], { type: "application/json" }), name).catch((e) => {
+    toast.error(translate("media.download.saveFailed", { error: e instanceof Error ? e.message : String(e) }));
+  });
 }
 
 const ACCENT_LABEL_KEYS: Record<string, string> = {

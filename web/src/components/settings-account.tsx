@@ -126,7 +126,7 @@ export function AccountSection() {
           <Passkeys rpId={st.offering?.passkeys.rpId} guarded={guarded} />
           <TwoStep email={st.me!.email} guarded={guarded} />
           <Devices guarded={guarded} onSelfRevoked={changed} />
-          {st.offering?.market && <SellingLink />}
+          {st.offering?.market && !isNativeApp() && <SellingLink />}
           <DataAndDeletion st={st} confirmFresh={(why, fn) => setReauth({ why, retry: fn })} onDeleted={changed} />
         </>
       )}
@@ -419,7 +419,7 @@ function SubscriptionBlock({ st, onChanged }: { st: AccountStatus; onChanged(): 
           </span>
         </p>
       )}
-      {isNativeApp() && storePacks.length > 0 && (
+      {!active && isNativeApp() && storePacks.length > 0 && (
         <AppStoreCreditPacks packs={storePacks} onBought={onChanged} />
       )}
       {purchases && active && storeManageNote(b) && <p className="text-xs text-muted-foreground">{localizedStoreSource(b, t)}</p>}

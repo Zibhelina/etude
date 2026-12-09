@@ -6,6 +6,7 @@ import { Ban, Check, ChevronDown, ChevronRight, Circle, CircleDot, Copy, CornerD
 import { toast } from "sonner";
 import { PickerSearch, SmoothFold, ThoughtRow } from "@/components/agent-controls";
 import { ReadAloudDialog } from "@/components/voice-dictation-dialog";
+import { asksAiConsent, consentProvider } from "@/components/ai-consent";
 import {
   DEVICE_TTS_ID,
   getSavedTtsModel,
@@ -657,6 +658,9 @@ function ReplyActionsRow({
         const err = e as Error & { needsKey?: boolean };
         if (err.needsKey) {
           toast.error("Add your OpenRouter API key for AI voices");
+          setSpeakOnSave(true);
+          setTtsOpen(true);
+        } else if (asksAiConsent() && consentProvider(e)) {
           setSpeakOnSave(true);
           setTtsOpen(true);
         } else {

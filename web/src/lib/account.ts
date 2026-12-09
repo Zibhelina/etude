@@ -219,6 +219,7 @@ let statusCache: { at: number; value: AccountStatus } | null = null;
 
 export function invalidateAccountStatusCache() {
   statusCache = null;
+  statusInflight = null;
 }
 
 export function peekAccountStatus(): AccountStatus | null {
@@ -227,11 +228,12 @@ export function peekAccountStatus(): AccountStatus | null {
 
 if (typeof window !== "undefined") {
   window.addEventListener("etude:account", invalidateAccountStatusCache);
+  window.addEventListener("etude:storekit", invalidateAccountStatusCache);
 }
 
 function mutate<T>(method: string, path: string, body?: unknown): Promise<T> {
   return call<T>(method, path, body).then((r) => {
-    statusCache = null;
+    invalidateAccountStatusCache();
     return r;
   });
 }
@@ -242,7 +244,7 @@ export const account = {
     if (!opts?.fresh && statusInflight) return statusInflight;
     const p = call<AccountStatus>("GET", "/api/account")
       .then((value) => {
-        statusCache = { at: Date.now(), value };
+        if (statusInflight === p) statusCache = { at: Date.now(), value };
         return value;
       })
       .finally(() => {
@@ -297,13 +299,13 @@ export const account = {
   /** iOS app: the App Store products and the appAccountToken to buy them with. */
   appleInfo: () => call<{ productIds: string[]; productTiers?: Record<string, { tier: SyncTier; interval: "monthly" | "yearly" }>; creditPacks?: Record<string, CreditPackId>; appAccountToken: string; decks?: { listing: string; slug: string; name: string; productId: string }[] }>("GET", "/api/account/billing/apple"),
   /** iOS app: hands a signed App Store transaction (JWS) to the Sync server. */
-  appleTransaction: (jws: string) => call<import("./storekit").AppleResult>("POST", "/api/account/billing/apple/transaction", { jws }),
+  appleTransaction: (jws: string) => mutate<import("./storekit").AppleResult>("POST", "/api/account/billing/apple/transaction", { jws }),
   /** Android app: the Play subscription, base plans and the obfuscatedAccountId to buy with. */
   googleInfo: () => call<{ productIds: string[]; basePlans: string[]; basePlanTiers?: Record<string, { tier: SyncTier; interval: "monthly" | "yearly" }>; creditPacks?: Record<string, CreditPackId>; obfuscatedAccountId: string }>("GET", "/api/account/billing/google"),
   /** Android app: hands a Play purchase token to the Sync server, which checks it with Google. */
-  googlePurchase: (purchaseToken: string) => call<import("./storekit").GoogleResult>("POST", "/api/account/billing/google/purchase", { purchaseToken }),
+  googlePurchase: (purchaseToken: string) => mutate<import("./storekit").GoogleResult>("POST", "/api/account/billing/google/purchase", { purchaseToken }),
   /** Android app: hands a consumable credit pack purchase token to the Sync server. */
-  googleCredits: (productId: string, purchaseToken: string) => call<{ ok: boolean; result: string; consume: boolean; pack: CreditPackId; credits: number; wallet?: AiWallet }>("POST", "/api/account/billing/google/credits", { productId, purchaseToken }),
+  googleCredits: (productId: string, purchaseToken: string) => mutate<{ ok: boolean; result: string; consume: boolean; pack: CreditPackId; credits: number; wallet?: AiWallet }>("POST", "/api/account/billing/google/credits", { productId, purchaseToken }),
   market: () => call<{ entries: PaidEntry[]; server: string }>("GET", "/api/account/market"),
   buy: (listing: string) => call<{ url: string; price: number; fee: number }>("POST", "/api/account/market/checkout", { listing }),
   library: () => call<{ library: LibraryItem[]; revoked?: RevokedItem[]; changes?: { removed: string[]; unlocked: string[] } }>("GET", "/api/account/library"),

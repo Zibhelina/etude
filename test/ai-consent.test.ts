@@ -253,3 +253,115 @@ test("at launch the iPhone app asks only about providers that are set up, not ag
   assert.match(consent, /if \(!enabled \|\| checked\.current \|\| !asksAiConsent\(\)\) return;/);
   assert.match(consent, /onCancel=\{\(\) => \{\s*if \(!ids\) return;\s*keepLater\(ids\);\s*setIds\(null\);\s*\}\}/);
 });
+
+test("STT and TTS routes require AI consent on iOS before reading keys or calling remote providers", async (t) => {
+  const { e } = await setup(t);
+  const sent: string[] = [];
+  t.mock.method(globalThis, "fetch", async (url: unknown) => {
+    sent.push(String(url));
+    if (String(url).includes("/audio/speech")) {
+      return new Response(new Uint8Array([1, 2, 3]), { status: 200, headers: { "content-type": "audio/mpeg" } });
+    }
+    if (String(url).includes("generativelanguage.googleapis.com")) {
+      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: "hello gemini" }] } }] }), { headers: { "content-type": "application/json" } });
+    }
+    return new Response(JSON.stringify({ text: "hello transcript" }), { headers: { "content-type": "application/json" } });
+  });
+
+  const envVars = ["OPENROUTER_API_KEY", "OPENAI_API_KEY", "GROQ_API_KEY", "GEMINI_API_KEY"] as const;
+  const savedEnv = Object.fromEntries(envVars.map((k) => [k, process.env[k]]));
+  for (const k of envVars) process.env[k] = "test-key";
+  t.after(() => {
+    for (const k of envVars) {
+      if (savedEnv[k] === undefined) delete process.env[k];
+      else process.env[k] = savedEnv[k];
+    }
+  });
+
+  const app = createApp(e);
+  const post = (path: string, body: unknown) =>
+    app.request(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+
+  const cases = [
+    { path: "/api/agent/stt/transcribe", body: { data: "AAAA", format: "wav", model: "elevenlabs/scribe-v2" }, provider: "openrouter.ai", name: "OpenRouter" },
+    { path: "/api/agent/stt/transcribe", body: { data: "AAAA", format: "wav", model: "direct:groq/whisper-large-v3-turbo" }, provider: "api.groq.com", name: "Groq" },
+    { path: "/api/agent/stt/transcribe", body: { data: "AAAA", format: "wav", model: "direct:openai/whisper-1" }, provider: "api.openai.com", name: "OpenAI" },
+    { path: "/api/agent/stt/transcribe", body: { data: "AAAA", format: "wav", model: "direct:gemini/gemini-2.5-flash" }, provider: "generativelanguage.googleapis.com", name: "Google Gemini" },
+    { path: "/api/agent/tts/speak", body: { text: "Hello world", model: "elevenlabs/eleven-v4-turbo" }, provider: "openrouter.ai", name: "OpenRouter" },
+  ];
+
+  // Blocked with 409 ai_consent before any outbound fetch.
+  for (const tc of cases) {
+    const res = await post(tc.path, tc.body);
+    assert.equal(res.status, 409, `${tc.path} (${tc.provider})`);
+    const json = (await res.json()) as { error: string; code: string; provider: string };
+    assert.equal(json.code, "ai_consent");
+    assert.equal(json.provider, tc.provider);
+    assert.match(json.error, new RegExp(tc.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+  }
+  assert.deepEqual(sent, [], "not one outbound STT/TTS request before consent");
+
+  // Once agreed, each remote STT/TTS provider proceeds.
+  for (const tc of cases) {
+    e.agreeToAi(tc.provider);
+    const res = await post(tc.path, tc.body);
+    assert.equal(res.status, 200, `${tc.path} (${tc.provider}) after agree`);
+  }
+  assert.equal(sent.length, cases.length);
+
+  // Withdrawing consent blocks STT and TTS again immediately.
+  e.withdrawAiConsent("openrouter.ai");
+  assert.equal((await post("/api/agent/stt/transcribe", cases[0].body)).status, 409);
+  assert.equal((await post("/api/agent/tts/speak", cases[4].body)).status, 409);
+  assert.equal(sent.length, cases.length);
+
+  // Outside iOS (requireAiConsent = false), STT/TTS work without recorded consent.
+  const desktop = await setup(t, undefined, false);
+  const desktopApp = createApp(desktop.e);
+  const dRes = await desktopApp.request("/api/agent/tts/speak", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ text: "Hi", model: "elevenlabs/eleven-v4-turbo" }),
+  });
+  assert.equal(dRes.status, 200);
+});
+
+test("aiConsentStatus exposes any extra agreed host so it can be reviewed and withdrawn in Settings", async (t) => {
+  const { e } = await setup(t);
+  const { launchAsks } = await import("../web/src/lib/consent-launch.ts");
+  e.agreeToAi("llm.custom.test");
+  e.agreeToAi("api.groq.com");
+
+  const st = e.aiConsentStatus();
+  const byId = new Map(st.providers.map((p) => [p.id, p]));
+  assert.ok(byId.has("api.example.com"), "configured grading provider stays listed");
+  assert.ok(byId.get("llm.custom.test")?.agreed, "extra agreed custom host is listed");
+  assert.deepEqual(byId.get("llm.custom.test")?.for, []);
+  assert.equal(byId.get("llm.custom.test")?.ready, false);
+  assert.equal(byId.get("api.groq.com")?.name, "Groq");
+  assert.ok(byId.get("api.groq.com")?.agreed, "extra agreed STT provider is listed");
+  assert.deepEqual(launchAsks(st, []), ["api.example.com"], "already-agreed extra hosts aren't re-asked at launch");
+
+  const app = createApp(e);
+  const withdrawn = (await (
+    await app.request("/api/ai/consent/withdraw", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ provider: "llm.custom.test" }),
+    })
+  ).json()) as { providers: { id: string }[]; agreed: Record<string, string> };
+  assert.equal(withdrawn.agreed["llm.custom.test"], undefined);
+  assert.equal(withdrawn.providers.some((p) => p.id === "llm.custom.test"), false);
+  assert.equal(withdrawn.providers.some((p) => p.id === "api.groq.com"), true);
+
+  // UI wiring: VoiceDictationDialog & ReadAloudDialog ask consent, and AiConsentBlocks merges extra agreed hosts.
+  const read = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+  const voiceDialog = read("web/src/components/voice-dictation-dialog.tsx");
+  assert.ok((voiceDialog.match(/useAiConsent\(\)/g) ?? []).length >= 2, "VoiceDictationDialog and ReadAloudDialog wire useAiConsent");
+  assert.match(voiceDialog, /consent\.confirm\(\[activeKeyHost\]/);
+  assert.match(voiceDialog, /consent\.confirm\(\[provider\], finishCommit\)/);
+  assert.match(voiceDialog, /consent\.confirm\(\["openrouter\.ai"\], \(\) => void saveKey\(\)\)/);
+  assert.ok((voiceDialog.match(/\{consent\.dialog\}/g) ?? []).length >= 2);
+  const consentUi = read("web/src/components/ai-consent.tsx");
+  assert.match(consentUi, /Object\.entries\(st\?\.agreed \?\? \{\}\)/);
+});

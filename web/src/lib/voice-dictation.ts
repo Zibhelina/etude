@@ -3,6 +3,7 @@
 // and sends base64 audio through Etude's /api/agent/stt/transcribe route (works on desktop server & iOS worker).
 import { api } from "@/lib/api";
 import { etudeFetch } from "@/lib/transport";
+import { aiProviderId } from "../../../src/core/ai-providers.ts";
 
 export interface SttModel {
   id: string;
@@ -67,6 +68,18 @@ export function saveSttModel(id: string | null) {
 
 export const isLocalSttModel = (id: string | null | undefined) => !!id && id.startsWith("local/");
 export const isDirectSttModel = (id: string | null | undefined) => !!id && id.startsWith("direct:");
+
+/** Remote AI provider id that a speech-to-text model sends audio to, or null when nothing leaves this machine. */
+export function sttProviderId(model: string | null | undefined, localUrl?: string): string | null {
+  if (!model || model === "local/voxtype") return null;
+  if (model === "local/custom") {
+    return aiProviderId({ kind: "openai-chat", url: localUrl?.trim() || getSavedLocalSttUrl() });
+  }
+  if (model.startsWith("direct:groq/")) return "api.groq.com";
+  if (model.startsWith("direct:openai/")) return "api.openai.com";
+  if (model.startsWith("direct:gemini/")) return "generativelanguage.googleapis.com";
+  return "openrouter.ai";
+}
 
 export function getSavedLocalSttUrl(): string {
   try {
@@ -164,15 +177,17 @@ export async function transcribeAudio(opts: { data: string; format: string; mode
     body: JSON.stringify(payload),
   });
   const text = await res.text();
-  let json: { text?: string; error?: string; needsKey?: boolean } | null = null;
+  let json: { text?: string; error?: string; needsKey?: boolean; code?: string; provider?: string } | null = null;
   try {
     json = JSON.parse(text);
   } catch {
     json = null;
   }
   if (!res.ok) {
-    const err = new Error(json?.error || `Transcription failed (${res.status})`) as Error & { needsKey?: boolean };
+    const err = new Error(json?.error || `Transcription failed (${res.status})`) as Error & { needsKey?: boolean; code?: string; provider?: string };
     if (json?.needsKey) err.needsKey = true;
+    if (json?.code) err.code = json.code;
+    if (json?.provider) err.provider = json.provider;
     throw err;
   }
   return typeof json?.text === "string" ? json.text.trim() : "";
@@ -532,14 +547,16 @@ export async function synthesizeSpeech(opts: { text: string; model: string; voic
   });
   if (!res.ok) {
     const raw = await res.text();
-    let json: { error?: string; needsKey?: boolean } | null = null;
+    let json: { error?: string; needsKey?: boolean; code?: string; provider?: string } | null = null;
     try {
       json = JSON.parse(raw);
     } catch {
       json = null;
     }
-    const err = new Error(json?.error || `Read aloud failed (${res.status})`) as Error & { needsKey?: boolean };
+    const err = new Error(json?.error || `Read aloud failed (${res.status})`) as Error & { needsKey?: boolean; code?: string; provider?: string };
     if (json?.needsKey) err.needsKey = true;
+    if (json?.code) err.code = json.code;
+    if (json?.provider) err.provider = json.provider;
     throw err;
   }
   return await res.blob();

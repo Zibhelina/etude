@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, Cpu, Globe, KeyRound, Loader2, Mic, RotateCw, Search, Server, Volume2, X } from "lucide-react";
 import { toast } from "sonner";
+import { useAiConsent } from "@/components/ai-consent";
 import { saveApiKey } from "@/lib/native";
 import { isNativeApp } from "@/lib/platform";
 import {
@@ -16,6 +17,7 @@ import {
   RECOMMENDED_TTS_IDS,
   saveLocalSttModel,
   saveLocalSttUrl,
+  sttProviderId,
   type SttCatalog,
   type SttKeys,
   type TtsCatalog,
@@ -26,9 +28,9 @@ import { EXIT_MS, usePresence } from "@/lib/motion-presence";
 type SttTab = "local" | "direct" | "openrouter";
 
 const DIRECT_PROVIDERS = [
-  { id: "groq" as const, label: "Groq", env: "GROQ_API_KEY", placeholder: "gsk_…", hint: "Fast Whisper v3 Turbo (free tier)" },
-  { id: "openai" as const, label: "OpenAI", env: "OPENAI_API_KEY", placeholder: "sk-…", hint: "GPT-4o Transcribe & Whisper" },
-  { id: "gemini" as const, label: "Gemini", env: "GEMINI_API_KEY", placeholder: "AIza…", hint: "Gemini 2.5 Flash audio" },
+  { id: "groq" as const, label: "Groq", env: "GROQ_API_KEY", host: "api.groq.com", placeholder: "gsk_…", hint: "Fast Whisper v3 Turbo (free tier)" },
+  { id: "openai" as const, label: "OpenAI", env: "OPENAI_API_KEY", host: "api.openai.com", placeholder: "sk-…", hint: "GPT-4o Transcribe & Whisper" },
+  { id: "gemini" as const, label: "Gemini", env: "GEMINI_API_KEY", host: "generativelanguage.googleapis.com", placeholder: "AIza…", hint: "Gemini 2.5 Flash audio" },
 ];
 
 function tabOfModel(id: string | null, allowLocal: boolean): SttTab {
@@ -60,6 +62,7 @@ export function VoiceDictationDialog({
   onClose(): void;
 }) {
   const presence = usePresence(open, EXIT_MS.modal);
+  const consent = useAiConsent();
   const allowLocal = !isNativeApp();
   const [catalog, setCatalog] = useState<SttCatalog | null>(null);
   const [loading, setLoading] = useState(false);
@@ -103,7 +106,7 @@ export function VoiceDictationDialog({
     setKeyDraft("");
     void load();
     const esc = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" && !e.defaultPrevented) onClose();
     };
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
@@ -144,6 +147,8 @@ export function VoiceDictationDialog({
 
   const activeKeyEnv =
     tab === "openrouter" ? "OPENROUTER_API_KEY" : tab === "direct" ? directProviderMeta.env : null;
+  const activeKeyHost =
+    tab === "openrouter" ? "openrouter.ai" : tab === "direct" ? directProviderMeta.host : null;
   const activeKeyConnected =
     tab === "openrouter" ? keys.openrouter : tab === "direct" ? keys[activeDirectProvider] : true;
   const activeKeyPlaceholder =
@@ -151,7 +156,7 @@ export function VoiceDictationDialog({
   const activeKeyLabel =
     tab === "openrouter" ? "OpenRouter" : directProviderMeta.label;
 
-  const handleSaveKey = async () => {
+  const saveKey = async () => {
     const v = keyDraft.trim();
     if (!v || !activeKeyEnv) return;
     setSavingKey(true);
@@ -168,6 +173,11 @@ export function VoiceDictationDialog({
     }
   };
 
+  const handleSaveKey = () => {
+    if (!keyDraft.trim() || !activeKeyEnv) return;
+    consent.confirm([activeKeyHost], () => void saveKey());
+  };
+
   if (!presence.mounted || typeof document === "undefined") return null;
 
   const effectiveModel =
@@ -179,7 +189,7 @@ export function VoiceDictationDialog({
 
   const ready = tab === "local" ? !!effectiveModel : activeKeyConnected;
 
-  const commit = () => {
+  const finishCommit = () => {
     if (effectiveModel === "local/custom") {
       saveLocalSttUrl(localUrl);
       saveLocalSttModel(localModel);
@@ -189,7 +199,15 @@ export function VoiceDictationDialog({
     if (startOnPick) onStart(effectiveModel);
   };
 
-  return createPortal(
+  const commit = () => {
+    const provider = sttProviderId(effectiveModel, localUrl);
+    if (provider) consent.confirm([provider], finishCommit);
+    else finishCommit();
+  };
+
+  return (
+    <>
+      {createPortal(
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4"
       role="dialog"
@@ -520,7 +538,10 @@ export function VoiceDictationDialog({
         </div>
       </div>
     </div>,
-    document.body,
+        document.body,
+      )}
+      {consent.dialog}
+    </>
   );
 }
 
@@ -540,6 +561,7 @@ export function ReadAloudDialog({
   onClose(): void;
 }) {
   const presence = usePresence(open, EXIT_MS.modal);
+  const consent = useAiConsent();
   const [catalog, setCatalog] = useState<TtsCatalog | null>(null);
   const [loading, setLoading] = useState(false);
   const [filter, setFilter] = useState("");
@@ -564,7 +586,7 @@ export function ReadAloudDialog({
     setDraftVoice(selectedVoice);
     void load();
     const esc = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" && !e.defaultPrevented) onClose();
     };
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
@@ -591,7 +613,7 @@ export function ReadAloudDialog({
     return list.filter((m) => m.name.toLowerCase().includes(q) || m.id.toLowerCase().includes(q));
   }, [catalog?.models, filter]);
 
-  const handleSaveKey = async () => {
+  const saveKey = async () => {
     const v = keyDraft.trim();
     if (!v) return;
     setSavingKey(true);
@@ -609,12 +631,29 @@ export function ReadAloudDialog({
     }
   };
 
+  const handleSaveKey = () => {
+    if (!keyDraft.trim()) return;
+    consent.confirm(["openrouter.ai"], () => void saveKey());
+  };
+
   if (!presence.mounted || typeof document === "undefined") return null;
 
   const hasKey = !!catalog?.hasKey;
   const ready = draftModel === DEVICE_TTS_ID || hasKey;
 
-  return createPortal(
+  const finishSave = () => {
+    onSave(draftModel, effectiveVoice);
+    onClose();
+  };
+
+  const commit = () => {
+    if (draftModel === DEVICE_TTS_ID) finishSave();
+    else consent.confirm(["openrouter.ai"], finishSave);
+  };
+
+  return (
+    <>
+      {createPortal(
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4"
       role="dialog"
@@ -801,10 +840,7 @@ export function ReadAloudDialog({
           <button
             type="button"
             disabled={!ready}
-            onClick={() => {
-              onSave(draftModel, effectiveVoice);
-              onClose();
-            }}
+            onClick={commit}
             className="inline-flex h-9 items-center gap-1.5 rounded-full bg-foreground px-4 text-[13px] font-semibold text-background transition-opacity hover:opacity-90 disabled:opacity-35"
           >
             <Volume2 className="size-3.5" strokeWidth={2.1} />
@@ -813,6 +849,9 @@ export function ReadAloudDialog({
         </div>
       </div>
     </div>,
-    document.body,
+        document.body,
+      )}
+      {consent.dialog}
+    </>
   );
 }

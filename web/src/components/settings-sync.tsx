@@ -182,7 +182,11 @@ export function SyncSection() {
       });
     };
     window.addEventListener(ACCOUNT_EVENT, h);
-    return () => window.removeEventListener(ACCOUNT_EVENT, h);
+    window.addEventListener(STOREKIT_EVENT, h);
+    return () => {
+      window.removeEventListener(ACCOUNT_EVENT, h);
+      window.removeEventListener(STOREKIT_EVENT, h);
+    };
   }, [load, loadAccount]);
 
   // Fill the forms once from the server, without overwriting anything being typed.

@@ -7,6 +7,7 @@ import { closeSync, openSync, readFileSync, readSync, statSync, unlinkSync, writ
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EtudeError, type Etude } from "../core/engine.ts";
+import { aiProviderId, aiProviderName } from "../core/ai.ts";
 import { HARNESS_PRESETS, type HarnessPresetId } from "../core/agent-profiles.ts";
 import { agentFor, AgentError, AGENT_MAX_ATTACHMENT_BYTES, cleanView, type AgentEvent } from "../core/agent.ts";
 import { probeLocalProgress } from "../core/local-progress.ts";
@@ -295,6 +296,17 @@ export function agentRoutes(app: Hono, etude: Etude) {
     return c.json(agent.undo(c.req.param("id"), b.messageId ? Number(b.messageId) : undefined));
   });
 
+  const remoteConsentNeeded = (url: string, what: "audio" | "text") => {
+    if (!etude.requireAiConsent) return null;
+    const provider = aiProviderId({ kind: "openai-chat", url });
+    if (!provider || etude.settings().aiConsent[provider]) return null;
+    const name = aiProviderName(provider);
+    return {
+      provider,
+      message: `Etude needs your OK before it sends your ${what} to ${name}. Agree when the app asks, or in Settings → AI grading.`,
+    };
+  };
+
   // Speech-to-text dictation via local offline engines (when installed, e.g. voxtype) or OpenRouter (/api/v1/audio/transcriptions).
   let voxtypeChecked: boolean | null = null;
   const hasVoxtype = () => {
@@ -467,6 +479,8 @@ export function agentRoutes(app: Hono, etude: Etude) {
       if (parsedUrl.protocol !== "http:" || !["127.0.0.1", "localhost", "::1"].includes(parsedUrl.hostname)) {
         return c.json({ error: "Local server URL must be http://127.0.0.1 or http://localhost." }, 400);
       }
+      const customConsent = remoteConsentNeeded(parsedUrl.toString(), "audio");
+      if (customConsent) return c.json({ error: customConsent.message, code: "ai_consent", provider: customConsent.provider }, 409);
       try {
         const r = await transcribeMultipart(parsedUrl.toString(), localModel);
         if (!r.ok) return c.json({ error: r.error }, r.status >= 400 && r.status < 600 ? (r.status as 400) : 502);
@@ -478,26 +492,35 @@ export function agentRoutes(app: Hono, etude: Etude) {
     }
 
     if (model.startsWith("direct:groq/")) {
+      const url = "https://api.groq.com/openai/v1/audio/transcriptions";
+      const need = remoteConsentNeeded(url, "audio");
+      if (need) return c.json({ error: need.message, code: "ai_consent", provider: need.provider }, 409);
       const apiKey = process.env.GROQ_API_KEY?.trim();
       if (!apiKey) return c.json({ error: "Groq API key (GROQ_API_KEY) is not configured.", needsKey: true }, 400);
-      const r = await transcribeMultipart("https://api.groq.com/openai/v1/audio/transcriptions", model.slice("direct:groq/".length), apiKey);
+      const r = await transcribeMultipart(url, model.slice("direct:groq/".length), apiKey);
       if (!r.ok) return c.json({ error: r.error }, r.status >= 400 && r.status < 600 ? (r.status as 400) : 502);
       return c.json({ text: r.text });
     }
 
     if (model.startsWith("direct:openai/")) {
+      const url = "https://api.openai.com/v1/audio/transcriptions";
+      const need = remoteConsentNeeded(url, "audio");
+      if (need) return c.json({ error: need.message, code: "ai_consent", provider: need.provider }, 409);
       const apiKey = process.env.OPENAI_API_KEY?.trim();
       if (!apiKey) return c.json({ error: "OpenAI API key (OPENAI_API_KEY) is not configured.", needsKey: true }, 400);
-      const r = await transcribeMultipart("https://api.openai.com/v1/audio/transcriptions", model.slice("direct:openai/".length), apiKey);
+      const r = await transcribeMultipart(url, model.slice("direct:openai/".length), apiKey);
       if (!r.ok) return c.json({ error: r.error }, r.status >= 400 && r.status < 600 ? (r.status as 400) : 502);
       return c.json({ text: r.text });
     }
 
     if (model.startsWith("direct:gemini/")) {
+      const gModel = encodeURIComponent(model.slice("direct:gemini/".length));
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${gModel}:generateContent`;
+      const need = remoteConsentNeeded(url, "audio");
+      if (need) return c.json({ error: need.message, code: "ai_consent", provider: need.provider }, 409);
       const apiKey = process.env.GEMINI_API_KEY?.trim();
       if (!apiKey) return c.json({ error: "Gemini API key (GEMINI_API_KEY) is not configured.", needsKey: true }, 400);
-      const gModel = encodeURIComponent(model.slice("direct:gemini/".length));
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${gModel}:generateContent`, {
+      const res = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
         body: JSON.stringify({
@@ -526,6 +549,9 @@ export function agentRoutes(app: Hono, etude: Etude) {
       return c.json({ text });
     }
 
+    const openRouterUrl = "https://openrouter.ai/api/v1/audio/transcriptions";
+    const need = remoteConsentNeeded(openRouterUrl, "audio");
+    if (need) return c.json({ error: need.message, code: "ai_consent", provider: need.provider }, 409);
     const key = process.env.OPENROUTER_API_KEY?.trim();
     if (!key) {
       if (hasVoxtype()) {
@@ -536,7 +562,7 @@ export function agentRoutes(app: Hono, etude: Etude) {
       return c.json({ error: "OpenRouter API key is not configured.", needsKey: true }, 400);
     }
 
-    const res = await fetch("https://openrouter.ai/api/v1/audio/transcriptions", {
+    const res = await fetch(openRouterUrl, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${key}`,
@@ -629,13 +655,16 @@ export function agentRoutes(app: Hono, etude: Etude) {
   });
 
   app.post("/api/agent/tts/speak", async (c) => {
+    const b = await body<{ text?: unknown; model?: unknown; voice?: unknown }>(c);
+    const rawInput = typeof b.text === "string" ? b.text.trim() : "";
+    if (!rawInput) throw new EtudeError("text is required", 400);
+    const url = "https://openrouter.ai/api/v1/audio/speech";
+    const need = remoteConsentNeeded(url, "text");
+    if (need) return c.json({ error: need.message, code: "ai_consent", provider: need.provider }, 409);
     const key = process.env.OPENROUTER_API_KEY?.trim();
     if (!key) {
       return c.json({ error: "OpenRouter API key is not configured.", needsKey: true }, 400);
     }
-    const b = await body<{ text?: unknown; model?: unknown; voice?: unknown }>(c);
-    const rawInput = typeof b.text === "string" ? b.text.trim() : "";
-    if (!rawInput) throw new EtudeError("text is required", 400);
     const input = rawInput.slice(0, 12_000);
     const model = typeof b.model === "string" && b.model.trim() ? b.model.trim() : "elevenlabs/eleven-v4-turbo";
     const voice = typeof b.voice === "string" && b.voice.trim() ? b.voice.trim() : undefined;
@@ -647,7 +676,7 @@ export function agentRoutes(app: Hono, etude: Etude) {
     };
     if (voice) payload.voice = voice;
 
-    const res = await fetch("https://openrouter.ai/api/v1/audio/speech", {
+    const res = await fetch(url, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${key}`,

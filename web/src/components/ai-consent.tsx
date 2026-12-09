@@ -100,7 +100,14 @@ export function useAiConsent() {
         const { ids, action } = asking;
         setAsking(null);
         // Saved first, so what the action sends finds the OK there.
-        void recordConsent(ids).then((ok) => (ok && action(), load()));
+        void recordConsent(ids).then((ok) => {
+          if (ok) {
+            const now = new Date().toISOString();
+            setAgreed((prev) => ({ ...(prev ?? {}), ...Object.fromEntries(ids.map((id) => [id, now])) }));
+            action();
+          }
+          void load();
+        });
       }}
     />
   );
@@ -205,9 +212,15 @@ function ConsentList({ savedAi }: { savedAi: unknown }) {
       setBusy(null);
     }
   };
+  const listed = st?.providers ?? [];
+  const seen = new Set(listed.map((p) => p.id));
+  const extra = Object.entries(st?.agreed ?? {})
+    .filter(([id, when]) => !!id.trim() && !!when && !seen.has(id))
+    .map(([id, agreed]) => ({ id, name: aiProviderName(id), for: [] as ("grading" | "assistant")[], ready: false, agreed }));
+  const rows = [...listed, ...extra];
   return (
     <>
-      {(st?.providers ?? []).map((p) => (
+      {rows.map((p) => (
         <Block
           key={p.id}
           title={p.agreed ? t("settings.ai.consent.sendingToTitle", { name: p.name }) : t("settings.ai.consent.dialogTitle", { providers: p.name })}

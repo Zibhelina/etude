@@ -156,6 +156,23 @@ test("acp: the agent's slash commands are offered, and one goes alone as the mes
   e.close();
 });
 
+test("acp: /btw is Etude's; a side chat's first prompt carries the main chat in a block of its own, before the question", async () => {
+  const { e, a, received } = await setup();
+  const conv = chat(e, a, "fake");
+  await a.send(conv.id, { text: "say the plan is to study verbs" });
+  assert.ok((await a.controls(conv.id)).commands?.some((c) => c.name === "btw" && c.hint === "<question>"));
+  const side = a.openSideChat(conv.id);
+  const c = (await a.send(side.id, { text: "say side answer" })).content as AssistantContent;
+  assert.equal(c.text, "side answer");
+  const pr = received().filter((x) => x.method === "session/prompt").at(-1);
+  const texts = pr.params.prompt.map((b: any) => b.text);
+  assert.match(texts[0], /<etude-context>/);
+  assert.match(texts[1], /<side-chat>[\s\S]*User: say the plan is to study verbs[\s\S]*the plan is to study verbs/);
+  assert.equal(texts.at(-1), "say side answer");
+  assert.notEqual(received().filter((x) => x.method === "session/new").length, 1, "the side chat has a session of its own");
+  e.close();
+});
+
 test("acp: the mode is a picker; modes that act without asking need Allow everything", async () => {
   const { e, a, received } = await setup();
   const conv = chat(e, a, "fake");

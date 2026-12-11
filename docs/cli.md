@@ -592,6 +592,7 @@ These work on every command, before or after the command words.
 - **agent**: The in-app assistant: ask it to change your collection, list and manage its conversations (`etude agent` alone runs `list`)
   - [`agent ask`](#agent-ask) Send a message to the assistant and wait for its reply. It can run Etude commands on the collection.
   - [`agent edit`](#agent-edit) Rewrite one of your messages and send it again: the conversation goes back to just before it, and the assistant answers the new words.
+  - [`agent btw`](#agent-btw) Ask something on the side of a conversation: a new side chat that knows the conversation as it is now (even mid-reply) answers, and the conversation itself isn't touched.
   - [`agent list`](#agent-list) Conversations with the assistant, newest first.
   - [`agent show`](#agent-show) One conversation with all its messages, the commands run and their output.
   - [`agent cwd`](#agent-cwd) Set or clear the working folder for a conversation with an external agent.
@@ -9465,6 +9466,35 @@ Output: { conversation, profile, cwd?, reply, commands: [{ command, status, exit
 
 ```sh
 etude agent edit 1a2b3c4d 42 "make it 20 cards, not 10"
+```
+
+### etude agent btw
+
+<a id="agent-btw"></a>
+
+Ask something on the side of a conversation: a new side chat that knows the conversation as it is now (even mid-reply) answers, and the conversation itself isn't touched.
+
+The side chat is a conversation of its own, with the same profile, model and working folder; continue it with `etude agent ask -c <id>`. Destructive commands are denied unless --yes is given.
+
+```
+etude agent btw <id> <question...> [flags]
+```
+
+*writes*
+
+| Argument | Description |
+| --- | --- |
+| `id` | The main conversation. |
+| `question...` | What to ask. |
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `-y, --yes` | boolean | Allow destructive commands without asking. |
+
+Output: { conversation, from, reply, model, ms, error? }
+
+```sh
+etude agent btw 1a2b3c4d "what are you doing right now?"
 ```
 
 ### etude agent list

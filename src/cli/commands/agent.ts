@@ -86,6 +86,31 @@ command({
   },
 });
 
+command({
+  name: "agent btw",
+  summary: "Ask something on the side of a conversation: a new side chat that knows the conversation as it is now (even mid-reply) answers, and the conversation itself isn't touched.",
+  description: "The side chat is a conversation of its own, with the same profile, model and working folder; continue it with `etude agent ask -c <id>`. Destructive commands are denied unless --yes is given.",
+  args: [
+    { name: "id", description: "The main conversation.", required: true },
+    { name: "question", description: "What to ask.", required: true, variadic: true },
+  ],
+  flags: [{ name: "yes", type: "boolean", short: "y", description: "Allow destructive commands without asking." }],
+  writes: true,
+  examples: ['etude agent btw 1a2b3c4d "what are you doing right now?"'],
+  output: "{ conversation, from, reply, model, ms, error? }",
+  async run(ctx) {
+    const a = agentFor(ctx.e);
+    try {
+      const side = a.openSideChat(ctx.args.id);
+      const msg = await a.send(side.id, { text: ctx.args.question.join(" "), autoConfirm: ctx.flags.yes ? true : "deny" });
+      const c = msg.content as AssistantContent;
+      return { conversation: side.id, from: ctx.args.id, reply: c.text, model: c.model, ms: c.ms, ...(c.error ? { error: c.error } : {}) };
+    } catch (e) {
+      throw agentError(e);
+    }
+  },
+});
+
 function replyOut(conv: Conversation, msg: AgentMessage) {
   const c = msg.content as AssistantContent;
   return {
@@ -101,6 +126,7 @@ function replyOut(conv: Conversation, msg: AgentMessage) {
     ...(c.error ? { error: c.error } : {}),
   };
 }
+
 
 command({
   name: "agent list",

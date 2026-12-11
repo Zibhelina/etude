@@ -105,6 +105,14 @@ export interface ChatControls {
 export interface UserContent {
   text: string;
   attachments: Attachment[];
+  /** The first message of a side chat (/btw): the chat it was asked beside. */
+  btw?: { from: string; title: string };
+}
+
+/** `/btw <question>`: the question ("" for a bare /btw); null for any other message. */
+export function btwQuestion(text: string): string | null {
+  const m = /^\/btw(?:\s+([\s\S]*))?$/i.exec(text.trim());
+  return m ? (m[1] ?? "").trim() : null;
 }
 
 export interface AssistantContent {
@@ -251,6 +259,9 @@ export const agentApi = {
   confirm: (turn: string, callId: string, allow: boolean, optionId?: string) => call("POST", `/api/agent/turns/${enc(turn)}/confirm`, { callId, allow, ...(optionId ? { optionId } : {}) }),
   look: (turn: string, callId: string, r: { text?: string; image?: string; width?: number; height?: number; error?: string }) => call("POST", `/api/agent/turns/${enc(turn)}/look`, { callId, ...r }),
   stop: (turn: string) => call("POST", `/api/agent/turns/${enc(turn)}/stop`, {}),
+  /** /btw: a side chat beside `conv`, asked `text` right away; follow its turn like any running one. */
+  btw: (conv: string, body: { text: string; model?: string | null; effort?: string; controls?: Record<string, string>; page?: string; view?: unknown }) =>
+    call<{ turnId: string; conversation: Conversation; userMessage: Message }>("POST", `/api/agent/conversations/${enc(conv)}/btw`, body),
   /** Words for the reply being written; `steered` is false when its agent can't take them mid-reply. */
   steer: (turn: string, text: string, attachments: string[] = []) => call<{ steered: boolean }>("POST", `/api/agent/turns/${enc(turn)}/steer`, { text, attachments }),
   permission: () => call<{ permission: Permission }>("GET", "/api/agent/permission"),

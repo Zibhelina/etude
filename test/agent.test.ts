@@ -623,7 +623,7 @@ test("compact: /compact summarizes the chat; later turns hear the summary instea
   try {
     const a = agentFor(e);
     const conv = a.createConversation("custom:fake-chat");
-    assert.deepEqual((await a.controls(conv.id)).commands?.map((c) => c.name), ["clear", "compact"]);
+    assert.deepEqual((await a.controls(conv.id)).commands?.map((c) => c.name), ["clear", "compact", "btw"]);
     await a.send(conv.id, { text: "I want to learn Spanish verbs, remember that" });
     const c = (await a.send(conv.id, { text: "/compact keep the language" })).content as AssistantContent;
     assert.equal(fake.titleBodies.length, 0, "/compact doesn't trigger retitle");
@@ -730,6 +730,68 @@ test("clear: /clear starts the chat over for the model; the messages before it a
   } finally {
     e.close();
     await fake.close();
+  }
+});
+
+test("btw: a side chat knows the main chat as it is (even mid-reply), and the main chat hears nothing of it", async () => {
+  const bodies: any[] = [];
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  let mainCalls = 0;
+  const server = createServer(async (req, res) => {
+    let raw = "";
+    for await (const c of req) raw += c;
+    const body = JSON.parse(raw || "{}");
+    const all = JSON.stringify(body.messages ?? []);
+    if (/name chat conversations/.test(body.messages?.[0]?.content ?? "")) return res.end(`data: ${JSON.stringify({ choices: [{ delta: { content: "Chat" } }] })}\n\ndata: [DONE]\n\n`);
+    bodies.push(body);
+    const side = all.includes("<side-chat>");
+    if (!side && ++mainCalls === 2) await held;
+    const text = side ? "It was looking up news." : mainCalls === 1 ? "Headlines: rain in Lisbon." : "More news.";
+    res.writeHead(200, { "Content-Type": "text/event-stream" });
+    res.write(`data: ${JSON.stringify({ model: "fake-chat", choices: [{ delta: { content: text } }] })}\n\n`);
+    res.write(`data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: "stop" }] })}\n\ndata: [DONE]\n\n`);
+    res.end();
+  });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const { e } = await collection({ kind: "openai-chat", url: `${base}/v1/chat/completions`, model: "fake-chat" });
+  try {
+    const a = agentFor(e);
+    const main = a.createConversation("custom:fake-chat");
+    await a.send(main.id, { text: "search today's news" });
+
+    // Idle: the side chat hears the main chat and that its last reply had finished.
+    const side = a.openSideChat(main.id);
+    assert.equal(side.profile, main.profile);
+    const r = (await a.send(side.id, { text: "what was it doing?" })).content as AssistantContent;
+    assert.equal(r.text, "It was looking up news.");
+    const first = JSON.stringify(bodies.at(-1).messages);
+    assert.match(first, /<side-chat>[\s\S]*User: search today's news[\s\S]*Headlines: rain in Lisbon[\s\S]*its last reply had finished[\s\S]*what was it doing\?/);
+    const shown = a.conversation(side.id).messages[0].content as any;
+    assert.equal(shown.text, "what was it doing?");
+    assert.deepEqual(shown.btw, { from: main.id, title: a.conversation(main.id).title }, "the app gets where it came from, not the copy");
+
+    // A follow-up still has the main chat behind it.
+    await a.send(side.id, { text: "and before that?" });
+    assert.match(JSON.stringify(bodies.at(-1).messages), /Headlines: rain in Lisbon[\s\S]*and before that\?/);
+
+    // Mid-reply: the side chat hears what the main chat is doing right now.
+    const going = a.send(main.id, { text: "now the weather" });
+    while (!a.runningTurn(main.id)) await new Promise((r) => setTimeout(r, 5));
+    const side2 = a.openSideChat(main.id);
+    await a.send(side2.id, { text: "status?" });
+    assert.match(JSON.stringify(bodies.at(-1).messages), /User: now the weather[\s\S]*still working on its reply/);
+    release();
+    await going;
+    const mains = bodies.map((b) => JSON.stringify(b.messages)).filter((m) => !m.includes("<side-chat>"));
+    assert.equal(mains.length, 2);
+    assert.ok(mains.every((m) => !m.includes("what was it doing") && !m.includes("status?")), "the main chat never hears the side questions");
+    assert.equal(a.conversation(main.id).messages.length, 4);
+  } finally {
+    release();
+    e.close();
+    await new Promise<void>((r) => server.close(() => r()));
   }
 });
 

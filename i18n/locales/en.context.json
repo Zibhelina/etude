@@ -17120,6 +17120,26 @@
     "description": "Description of Etude's own /clear command in the slash-command menu: the chat starts over for the assistant.",
     "kind": "sentence"
   },
+  "agent.slash.builtin.btw": {
+    "description": "Description of Etude's own /btw command in the slash-command menu: asks a side question in a new chat beside the current one, which knows the current chat but doesn't interrupt it.",
+    "kind": "sentence"
+  },
+  "agent.btw.empty": {
+    "description": "Toast when the user sends /btw with no question after it.",
+    "kind": "sentence"
+  },
+  "agent.btw.noChat": {
+    "description": "Toast when the user sends /btw in a new chat that has no messages yet, so there's nothing to ask about.",
+    "kind": "sentence"
+  },
+  "agent.btw.failed": {
+    "description": "Error toast title when the side chat for /btw couldn't be created or started.",
+    "kind": "sentence"
+  },
+  "agent.btw.placeholder": {
+    "description": "Placeholder in the message box of a side chat opened with /btw, inviting a follow-up question.",
+    "kind": "placeholder"
+  },
   "agent.tool.verb.reading": {
     "description": "Leading verb on a live tool row while reading an attachment or screen.",
     "kind": "status",

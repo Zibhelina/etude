@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.8.12
+
+- **Ask live-markdown composer & fullscreen editor mode:** upgraded the Ask prompt input to Etude's live CodeMirror 6 Markdown engine (inline formatting, headings, lists, code blocks, callouts, and live KaTeX math as you type), added an automatic expand button and `Ctrl/⌘+Shift+E` shortcut for a distraction-free centered fullscreen editor with floating glass controls, and wired mobile-friendly keyboard and touch handling across desktop, web, and mobile.
+- **Ask `/btw` side chats, message editing & background task tracking (#211, #212, #213):** added `/btw <question>` to spin up a context-aware side chat beside an active or idle conversation without interrupting it, copy/edit actions on your own messages that rewind the thread cleanly, and incremental tracking of Claude Code background commands, watchers/monitors, and async subagents.
+
 ## 3.8.11
 
 - **Eliminated desktop/browser infinite loading hangs (HTTP/1.1 connection pool starvation):** multiplexed live agent turns, external-agent background tasks, and window remote view commands over a single zero-dependency RFC 6455 WebSocket (`/api/ws`) per window with safe non-blocking HTTP fallbacks, keeping Chromium's 6-connection HTTP/1.1 pool completely free even with many open chat tabs, multiple windows, and parallel streaming replies.

@@ -222,6 +222,7 @@ export function agentRoutes(app: Hono, etude: Etude) {
           : undefined,
       page: typeof b.page === "string" ? b.page : undefined,
       view: cleanView(b.view),
+      replace: Number.isInteger(b.replace) && b.replace > 0 ? (b.replace as number) : undefined,
     };
     // Async mode (used with /api/ws): starts the turn and frees the HTTP/1.1 connection immediately after `start`.
     if (b.async === true || c.req.query("async") === "1") {

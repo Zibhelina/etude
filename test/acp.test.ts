@@ -454,6 +454,24 @@ test("acp: without loadSession an old chat starts fresh and says so in one line"
   e.close();
 });
 
+test("acp: an edit opens a new session that gets only the messages before it, with no note about it", async () => {
+  const { e, a, received } = await setup();
+  const conv = chat(e, a, "fake");
+  await a.send(conv.id, { text: "keep this" });
+  await a.send(conv.id, { text: "drop this" });
+  const first = a.conversation(conv.id).acpSession;
+  const target = a.conversation(conv.id).messages[2];
+  const c = (await a.send(conv.id, { text: "hello", replace: target.id })).content as AssistantContent;
+  assert.equal(c.text, "Hello!", "no new-session line before the reply");
+  assert.equal(received().filter((x) => x.method === "session/new").length, 2);
+  assert.notEqual(a.conversation(conv.id).acpSession, first);
+  const sent = JSON.stringify(received().filter((x) => x.method === "session/prompt").at(-1).params.prompt);
+  assert.ok(sent.includes("keep this"), "the earlier messages go as text");
+  assert.ok(!sent.includes("drop this"), "the edited-away message doesn't");
+  assert.deepEqual(a.conversation(conv.id).messages.map((m) => (m.content as any).text), ["keep this", "echo: keep this", "hello", "Hello!"]);
+  e.close();
+});
+
 test("acp: the agent's own title wins over the configured name; a missing command fails plainly", async () => {
   const { e, a } = await setup({ FAKE_ACP_TITLE: "Tutor" });
   const conv = chat(e, a, "fake");

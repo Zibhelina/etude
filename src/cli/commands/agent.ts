@@ -1,4 +1,4 @@
-import { agentFor, AgentError, type AgentEvent, type AssistantContent } from "../../core/agent.ts";
+import { agentFor, AgentError, type AgentEvent, type AgentMessage, type AssistantContent, type Conversation, type UserContent } from "../../core/agent.ts";
 import { command, group, CliError } from "../registry.ts";
 
 group({ name: "agent", summary: "The in-app assistant: ask it to change your collection, list and manage its conversations", defaultVerb: "list" });
@@ -37,24 +37,70 @@ command({
         if (e.type === "tool_start" && e.item.tool === "etude_run") ctx.note(`→ ${e.item.label}`);
         if (e.type === "tool_end" && e.item.status !== "done") ctx.note(`  ${e.item.status}${e.item.exit ? ` (exit ${e.item.exit})` : ""}`);
       });
-      const c = msg.content as AssistantContent;
-      return {
-        conversation: conv.id,
-        profile: conv.profile,
-        ...(conv.cwd ? { cwd: conv.cwd } : {}),
-        reply: c.text,
-        commands: c.items.filter((i) => i.type === "tool" && i.tool === "etude_run").map((i: any) => ({ command: i.label, status: i.status, exit: i.exit ?? null })),
-        changed: c.changed,
-        canUndo: msg.canUndo,
-        model: c.model,
-        ms: c.ms,
-        ...(c.error ? { error: c.error } : {}),
-      };
+      return replyOut(conv, msg);
     } catch (e) {
       throw agentError(e);
     }
   },
 });
+
+command({
+  name: "agent edit",
+  summary: "Rewrite one of your messages and send it again: the conversation goes back to just before it, and the assistant answers the new words.",
+  description:
+    "The message and everything after it are removed from the conversation (an external agent starts a new session that gets the earlier messages as text). The message's attachments go again unless --attach is given. Changes the assistant made to the collection stay; use `etude agent undo` first to put them back.",
+  args: [
+    { name: "id", description: "Conversation id.", required: true },
+    { name: "message", description: "The user message to edit (see `agent show`).", required: true },
+    { name: "text", description: "The new words.", required: true, variadic: true },
+  ],
+  flags: [
+    { name: "model", type: "string", short: "m", description: "Model ref for a profile whose brain is a model (see `agent ask`).", placeholder: "REF" },
+    { name: "attach", type: "string", multiple: true, description: "Attach these files instead of the message's own. Repeat for several.", placeholder: "FILE" },
+    { name: "yes", type: "boolean", short: "y", description: "Allow destructive commands without asking." },
+  ],
+  writes: true,
+  examples: ['etude agent edit 1a2b3c4d 42 "make it 20 cards, not 10"'],
+  output: "{ conversation, profile, cwd?, reply, commands: [{ command, status, exit }], changed, canUndo, model, ms, error? }",
+  async run(ctx) {
+    const a = agentFor(ctx.e);
+    try {
+      const conv = a.conversation(ctx.args.id);
+      const id = Number(ctx.args.message);
+      const old = conv.messages.find((m) => m.id === id);
+      if (!old) throw new CliError(`message ${ctx.args.message} isn't in this conversation`, "not_found");
+      if (old.role !== "user") throw new CliError("only your own messages can be edited", "validation");
+      let ids = ((old.content as UserContent).attachments ?? []).map((x) => x.id);
+      if (ctx.flags.attach?.length) {
+        ids = [];
+        for (const f of ctx.flags.attach) ids.push((await a.addAttachmentFile(conv.id, f)).id);
+      }
+      const msg = await a.send(conv.id, { text: ctx.args.text.join(" "), attachments: ids, model: ctx.flags.model ?? undefined, autoConfirm: ctx.flags.yes ? true : "deny", replace: id }, (e: AgentEvent) => {
+        if (e.type === "tool_start" && e.item.tool === "etude_run") ctx.note(`→ ${e.item.label}`);
+        if (e.type === "tool_end" && e.item.status !== "done") ctx.note(`  ${e.item.status}${e.item.exit ? ` (exit ${e.item.exit})` : ""}`);
+      });
+      return replyOut(conv, msg);
+    } catch (e) {
+      throw agentError(e);
+    }
+  },
+});
+
+function replyOut(conv: Conversation, msg: AgentMessage) {
+  const c = msg.content as AssistantContent;
+  return {
+    conversation: conv.id,
+    profile: conv.profile,
+    ...(conv.cwd ? { cwd: conv.cwd } : {}),
+    reply: c.text,
+    commands: c.items.filter((i) => i.type === "tool" && i.tool === "etude_run").map((i: any) => ({ command: i.label, status: i.status, exit: i.exit ?? null })),
+    changed: c.changed,
+    canUndo: msg.canUndo,
+    model: c.model,
+    ms: c.ms,
+    ...(c.error ? { error: c.error } : {}),
+  };
+}
 
 command({
   name: "agent list",

@@ -646,6 +646,71 @@ test("compact: /compact summarizes the chat; later turns hear the summary instea
   }
 });
 
+test("edit: a message sent with replace takes the chat back to just before it; the model hears only what's left", async () => {
+  const fake = await fakeModel("chat", [{ text: "Hi Ana." }, { text: "Pineapple." }, { text: "Mango, then." }, { text: "Hello again." }]);
+  const { e } = await collection({ kind: "openai-chat", url: `${fake.base}/v1/chat/completions`, model: "fake-chat" });
+  try {
+    const a = agentFor(e);
+    const conv = a.createConversation("custom:fake-chat");
+    await a.send(conv.id, { text: "my name is Ana" });
+    await a.send(conv.id, { text: "my favourite fruit is pineapple" });
+    const second = a.conversation(conv.id).messages[2];
+    assert.equal(second.role, "user");
+
+    const reply = await a.send(conv.id, { text: "my favourite fruit is mango", replace: second.id });
+    assert.equal((reply.content as AssistantContent).text, "Mango, then.");
+    const msgs = a.conversation(conv.id).messages;
+    assert.equal(msgs.length, 4, "the old message and its reply are gone");
+    assert.equal((msgs[2].content as any).text, "my favourite fruit is mango");
+    const sent = JSON.stringify(fake.bodies[2].messages);
+    assert.ok(sent.includes("my name is Ana") && sent.includes("mango"));
+    assert.ok(!sent.includes("pineapple") && !sent.includes("Pineapple"), "the edited-away turn isn't sent again");
+
+    await assert.rejects(a.send(conv.id, { text: "x", replace: msgs[1].id }), /only the user's own messages/);
+    await assert.rejects(a.send(conv.id, { text: "x", replace: 99999 }), /isn't in this conversation/);
+    assert.equal(a.conversation(conv.id).messages.length, 4, "a refused edit changes nothing");
+
+    // Editing the first message starts over, and an automatic title follows the new words.
+    await a.send(conv.id, { text: "hello there", replace: msgs[0].id });
+    const after = a.conversation(conv.id);
+    assert.equal(after.messages.length, 2);
+    assert.equal(after.title, "hello there");
+  } finally {
+    e.close();
+    await fake.close();
+  }
+});
+
+test("edit: over HTTP and with `agent edit`", async () => {
+  const fake = await fakeModel("chat", [{ text: "One." }, { text: "Two." }, { text: "Three." }]);
+  const { dir, e } = await collection({ kind: "openai-chat", url: `${fake.base}/v1/chat/completions`, model: "fake-chat" });
+  let open = true;
+  try {
+    const a = agentFor(e);
+    const conv = a.createConversation("custom:fake-chat");
+    await a.send(conv.id, { text: "first" });
+    const app = createApp(e);
+    const res = await app.request(`/api/agent/conversations/${conv.id}/messages`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: "first, edited", replace: a.conversation(conv.id).messages[0].id }) });
+    assert.match(await res.text(), /event: done/);
+    const msgs = a.conversation(conv.id).messages;
+    assert.deepEqual(msgs.map((m) => m.role), ["user", "assistant"]);
+    assert.equal((msgs[0].content as any).text, "first, edited");
+    e.close();
+    open = false;
+
+    const sink = { out: "", err: "" };
+    const io = { stdout: (s: string) => (sink.out += s), stderr: (s: string) => (sink.err += s), stdin: () => "", isTTY: false, env: { ETUDE_HOME: dir } };
+    assert.equal(await run(["agent", "edit", conv.id, String(msgs[0].id), "first,", "again"], io), 0, sink.err);
+    assert.equal(JSON.parse(sink.out).reply, "Three.");
+    sink.out = "";
+    await run(["agent", "show", conv.id], io);
+    assert.deepEqual(JSON.parse(sink.out).messages.map((m: any) => m.content.text), ["first, again", "Three."]);
+  } finally {
+    if (open) e.close();
+    await fake.close();
+  }
+});
+
 test("clear: /clear starts the chat over for the model; the messages before it aren't sent again", async () => {
   const fake = await fakeModel("chat", [{ text: "Noted, you like Spanish." }, { text: "Fresh start." }]);
   const { e } = await collection({ kind: "openai-chat", url: `${fake.base}/v1/chat/completions`, model: "fake-chat" });

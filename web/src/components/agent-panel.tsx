@@ -22,7 +22,7 @@ import { RichContext } from "@/components/agent-rich";
 import { Markdown } from "@/components/markdown";
 import { extractRangeText, formatQuotedMessage, rangeHasKatex } from "@/lib/selection-text";
 import { Logo } from "@/components/logo";
-import { agentApi, agentKeptSession, permissionStore, type AgentEvent, type AssistantContent, type Attachment, type BackgroundTask, type ChatControls, type ContextUse, type Conversation, type Message, type ModelGroup, type ToolItem } from "@/lib/agent";
+import { agentApi, agentKeptSession, permissionStore, type AgentEvent, type AssistantContent, type Attachment, type BackgroundTask, type ChatControls, type ContextUse, type Conversation, type Message, type ModelGroup, type ToolItem, type UserContent } from "@/lib/agent";
 import { appPath, navigate } from "@/lib/router";
 import { notifyEtudeAiQuotaExhausted } from "@/lib/ai-quota-toast";
 import { inAskPanel, tabShortcut } from "@/lib/tab-keys";
@@ -1038,7 +1038,8 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
     await deliver(msg, done, { raw, quoted });
   };
 
-  const deliver = async (msg: string, done: Attachment[], draft?: { raw: string; quoted: string | null }) => {
+  /** An edit of one of the user's messages: the chat goes back to just before it and the new words go in its place. The composer keeps its draft. */
+  const deliver = async (msg: string, done: Attachment[], draft?: { raw: string; quoted: string | null }, replace?: number) => {
     let id: string;
     try {
       id = await ensureConv(true);
@@ -1047,9 +1048,11 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
       return;
     }
     if (!mounted.current) return;
-    setText("");
-    setQuote(null);
-    setAtts([]);
+    if (replace === undefined) {
+      setText("");
+      setQuote(null);
+      setAtts([]);
+    }
     stick.current = true;
     const state: Live = { turnId: null, user: null, items: [], changed: false, error: null, conv: id };
     setLive({ ...state });
@@ -1061,6 +1064,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
     let ended = false;
     const onEvent = (e: AgentEvent) => {
       if (e.type === "done") ended = true;
+      if (e.type === "start" && replace !== undefined) setConv((c) => (c && c.id === id ? { ...c, messages: c.messages.filter((m) => m.id < replace) } : c));
       handle(e);
     };
     const sentPicks = profile.brain.kind === "external" && Object.keys(picksRef.current).length ? { ...picksRef.current } : null;
@@ -1075,6 +1079,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
           ...(profile.brain.kind === "model" ? (picks.effort ? { effort: picks.effort } : {}) : sentPicks ? { controls: sentPicks } : {}),
           page: appPath() + location.search,
           view: currentView(),
+          ...(replace !== undefined ? { replace } : {}),
         },
         onEvent,
         ctl.signal,
@@ -1089,13 +1094,15 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
       if (!state.turnId) {
         if (sending.current === state) sending.current = null;
         setLive(null);
-        setText(draft ? draft.raw : msg);
-        if (draft?.quoted) setQuote(draft.quoted);
+        if (replace === undefined) {
+          setText(draft ? draft.raw : msg);
+          if (draft?.quoted) setQuote(draft.quoted);
+        }
         // The iPhone app: its provider wasn't agreed to, so nothing went. Ask; I agree sends it, Not now keeps the draft.
         const provider = asksAiConsent() ? consentProvider(e) : null;
         if (provider) {
-          setAtts(done);
-          consent.confirm([provider], () => void deliver(msg, done), true);
+          if (replace === undefined) setAtts(done);
+          consent.confirm([provider], () => void deliver(msg, done, undefined, replace), true);
           return;
         }
         toast.error(t("agent.error.couldNotStart"), { description: (e as Error).message });
@@ -1132,6 +1139,15 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
     }
     return null;
   };
+
+  const editRef = useRef<(m: Message, msg: string) => boolean>(() => false);
+  editRef.current = (m, msg) => {
+    if (busy || !ready || m.role !== "user" || !msg.trim()) return false;
+    void deliver(msg.trim(), (m.content as UserContent).attachments ?? [], undefined, m.id);
+    return true;
+  };
+  /** Sends an edited message in place of `m`. False when it can't go now (a reply is still running). */
+  const edit = useCallback((m: Message, msg: string) => editRef.current(m, msg), []);
 
   const stop = useCallback(async () => {
     const turnId = liveRef.current?.turnId;
@@ -1251,7 +1267,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
   }, []);
 
   const cwd = conv ? (conv.cwd ?? null) : (profile.brain.kind === "external" ? pendingCwd : null);
-  return { phone, convs, conv, models, model: shownModel, profile, profiles, pickProfile, showModel, unavailable, text, setText, quote, setQuote, replyTo, atts, setAtts, live, busy, bgTasks, ready, scroller, logRef, input, fileInput, stick, lastScrollTop, scrollToBottom, openConv, pickModel, cwd, pickCwd, recentFolders, addFiles, send, stop, steer, canSteer, answer, undo, rename, removeConv, touchConv, notConfigured, messages, empty, canSend, suggest, loadList, controls, commands, askCommands, pickControl, usage, reloadModels, reloadControls, consentDialog: consent.dialog };
+  return { phone, convs, conv, models, model: shownModel, profile, profiles, pickProfile, showModel, unavailable, text, setText, quote, setQuote, replyTo, atts, setAtts, live, busy, bgTasks, ready, scroller, logRef, input, fileInput, stick, lastScrollTop, scrollToBottom, openConv, pickModel, cwd, pickCwd, recentFolders, addFiles, send, stop, steer, canSteer, answer, undo, edit, rename, removeConv, touchConv, notConfigured, messages, empty, canSend, suggest, loadList, controls, commands, askCommands, pickControl, usage, reloadModels, reloadControls, consentDialog: consent.dialog };
 }
 
 /** A chat that was open in the Notebook goes back to the side panel as a tab; the panel opens if it was closed. */
@@ -1638,7 +1654,7 @@ const ChatTab = memo(function ChatTab({ tab, active, closing = false, ask, phone
   const interactive = active && !closing;
   const store = useMemo<ConvStore>(() => ({ get: () => tab.conv, set: (id) => onConv(tab.key, id) }), [tab.key]); // eslint-disable-line react-hooks/exhaustive-deps
   const chat = useAgentChat({ onClose, onChanged, takeAsk: ask ? "mount" : false, store, active: interactive, lastWith: false });
-  const { convs, conv, profile, profiles, busy, live, scroller, logRef, fileInput, stick, lastScrollTop, openConv, addFiles, answer, undo, removeConv, touchConv, pickProfile, notConfigured, messages, empty, suggest, loadList } = chat;
+  const { convs, conv, profile, profiles, busy, live, scroller, logRef, fileInput, stick, lastScrollTop, openConv, addFiles, answer, undo, edit, removeConv, touchConv, pickProfile, notConfigured, messages, empty, suggest, loadList } = chat;
   const queryItems = useMemo(() => buildQueryRailEntries(messages, live?.user), [messages, live?.user]);
   const stopStick = useCallback(() => {
     stick.current = false;
@@ -1890,7 +1906,7 @@ const ChatTab = memo(function ChatTab({ tab, active, closing = false, ask, phone
                   }}
                 >
                   {messages.map((m, i) => (
-                    <MessageView key={m.id} m={m} conv={conv!.id} last={i === messages.length - 1 && !live} onUndo={undo} />
+                    <MessageView key={m.id} m={m} conv={conv!.id} last={i === messages.length - 1 && !live} onUndo={undo} onEdit={busy ? undefined : edit} />
                   ))}
                   {live && (
                     <>

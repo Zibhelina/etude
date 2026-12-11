@@ -29,6 +29,14 @@ function Part({ className, strokeWidth = 1.8, children }: P & { children: React.
   );
 }
 
+/** A geometric rounded house: Home. */
+export const HomeIcon = ({ className, strokeWidth }: P) => (
+  <Glyph className={className} strokeWidth={strokeWidth}>
+    <path d="M3 10.5 12 3l9 7.5" />
+    <path d="M5 9.5V19a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9.5" />
+  </Glyph>
+);
+
 /** Books on a shelf, the last one leaning. */
 export const LibraryIcon = ({ className, strokeWidth }: P) => (
   <Layers className={className}>
@@ -159,7 +167,8 @@ export const StudyIcon = (p: P) => (
 export function screenIcon(route: string, className?: string) {
   const path = new URL(route, "http://x").pathname;
   const I =
-    path === "/browse" ? BrowseIcon
+    path === "/start" ? HomeIcon
+    : path === "/browse" ? BrowseIcon
     : path === "/stats" ? StatsIcon
     : path === "/agenda" || path === "/calendar" ? AgendaIcon
     : path === "/archive" ? ArchiveIcon

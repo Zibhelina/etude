@@ -12,7 +12,8 @@ import { SidebarUpdate } from "@/components/update-bar";
 import { SidebarChatsPanel } from "@/components/chat-sidebar";
 import { fmtDate, fmtNumber, t, useI18n } from "@/lib/i18n";
 import { ACCOUNT_EVENT } from "@/components/settings-account";
-import { AgendaIcon, AgentsIcon, ArchiveIcon, BrowseIcon, LibraryIcon, NotesIcon, MarketIcon, SettingsIcon, StatsIcon, TypesIcon } from "@/components/nav-icons";
+import { AgendaIcon, AgentsIcon, ArchiveIcon, BrowseIcon, HomeIcon, LibraryIcon, NotesIcon, MarketIcon, SettingsIcon, StatsIcon, TypesIcon } from "@/components/nav-icons";
+import { refreshSidebarDueBadge, useSidebarDueBadge } from "@/lib/home";
 import { openScreen, type ScreenOpen } from "@/lib/screen-tabs";
 import { account } from "@/lib/account";
 import { useMyName } from "@/lib/avatar";
@@ -52,6 +53,7 @@ export const NAV_GROUPS: { label: string; labelKey: string; items: Item[] }[] = 
     label: "Study",
     labelKey: "shell.nav.group.study",
     items: [
+      { to: "/start", label: "Home", labelKey: "shell.nav.home", icon: HomeIcon, match: (p) => p === "/start" },
       { to: "/", label: "Library", labelKey: "shell.nav.library", icon: LibraryIcon, match: (p) => p === "/" || p === "/deck" },
       { to: "/notes", label: "Notebook", labelKey: "shell.nav.notebook", icon: NotesIcon, match: (p) => p === "/notes" },
       { to: "/agents", label: "Agents", labelKey: "shell.nav.agents", icon: AgentsIcon, match: (p) => p === "/agents" },
@@ -126,6 +128,13 @@ export function Sidebar({ path, mode, onMode }: { path: string; mode: "open" | "
   const width = useSidebarWidth();
   const pagesOpen = useNotesPagesOpen();
   const prefs = useSidebarPrefs();
+  const libraryBadge = useSidebarDueBadge();
+  useEffect(() => {
+    refreshSidebarDueBadge();
+    const onFocus = () => refreshSidebarDueBadge();
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, []);
   const hiddenSet = useMemo(() => new Set<SidebarRoute>(prefs.hidden), [prefs.hidden]);
   const visibleGroups = useMemo(
     () =>
@@ -711,6 +720,11 @@ export function Sidebar({ path, mode, onMode }: { path: string; mode: "open" | "
                   >
                     <n.icon className="size-5 shrink-0" />
                     <span className="sb-fade sb-slide flex-1 text-left">{itemLabel}</span>
+                    {n.to === "/" && libraryBadge && (
+                      <span className="sb-fade ml-auto text-[11.5px] font-medium text-muted-foreground tabular-nums" data-sidebar-due-badge>
+                        {libraryBadge}
+                      </span>
+                    )}
                     {n.beta && <span className="sb-fade sb-beta">{t("shell.sidebar.beta")}</span>}
                   </button>
                 </div>

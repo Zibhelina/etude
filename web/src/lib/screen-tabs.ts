@@ -61,6 +61,7 @@ export const screenOf = (route: string) => {
 };
 
 const NAMES: Record<string, string> = {
+  "/start": "shell.nav.home",
   "/": "shell.nav.library",
   "/archive": "shell.nav.archive",
   "/browse": "shell.nav.browse",

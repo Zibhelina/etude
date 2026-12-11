@@ -4,6 +4,7 @@
 import { useSyncExternalStore } from "react";
 
 export const SIDEBAR_ROUTES = [
+  "/start",
   "/",
   "/notes",
   "/agents",
@@ -17,7 +18,7 @@ export const SIDEBAR_ROUTES = [
 
 export type SidebarRoute = (typeof SIDEBAR_ROUTES)[number];
 
-export const WORKSPACE_HOME_CHOICES = ["/", "/notes", "/agents", "/agenda"] as const;
+export const WORKSPACE_HOME_CHOICES = ["/start", "/", "/notes", "/agents", "/agenda"] as const;
 export type WorkspaceHomeChoice = (typeof WORKSPACE_HOME_CHOICES)[number];
 
 export type SidebarGroupId = "study" | "make";
@@ -30,6 +31,7 @@ export interface SidebarItemMeta {
 }
 
 export const SIDEBAR_ITEMS: readonly SidebarItemMeta[] = [
+  { route: "/start", label: "Home", labelKey: "shell.nav.home", group: "study" },
   { route: "/", label: "Library", labelKey: "shell.nav.library", group: "study" },
   { route: "/notes", label: "Notebook", labelKey: "shell.nav.notebook", group: "study" },
   { route: "/agents", label: "Agents", labelKey: "shell.nav.agents", group: "study" },
@@ -68,7 +70,7 @@ export const WORKSPACE_PRESETS: readonly WorkspacePreset[] = [
     onboardingTitle: "Study (Full suite)",
     onboardingHint: "Flashcards, notes, AI agents, calendar, and stats together.",
     visible: SIDEBAR_ROUTES,
-    home: "/",
+    home: "/start",
   },
   {
     id: "agents",
@@ -119,6 +121,7 @@ export const WORKSPACE_PRESETS_BY_ID: Readonly<Record<WorkspacePresetId, Workspa
 export const SIDEBAR_HIDDEN_KEY = "etude.sidebar.hidden";
 export const WORKSPACE_MODE_KEY = "etude.workspace.mode";
 export const WORKSPACE_HOME_KEY = "etude.workspace.home";
+export const WORKSPACE_HOME_MIGRATED_KEY = "etude.workspace.homeMigratedV1";
 
 export interface SidebarPrefs {
   readonly hidden: readonly SidebarRoute[];
@@ -350,9 +353,49 @@ export function setWorkspaceHome(route: SidebarRoute): boolean {
   return commit({ ...snapshot, home: route });
 }
 
-/** Shows all 9 sidebar items and resets workspace mode to "study" with home "/". */
+/** Shows all sidebar items and resets workspace mode to "study" with home "/start". */
 export function resetSidebarItems(): void {
-  commit({ hidden: [], mode: "study", home: "/" });
+  commit({ hidden: [], mode: "study", home: "/start" });
+}
+
+/** Alias matching DESIGN-SPEC §2.3 for resetting sidebar/workspace prefs to fresh Study defaults. */
+export const resetSidebarPrefs = resetSidebarItems;
+
+/**
+ * One-time migration protecting existing seasoned Desktop installs from an unexpected start-page hijack.
+ * If this is an existing Desktop install (without an explicit `etude.workspace.home`), pin `home = "/"`
+ * and mark `etude.workspace.homeMigratedV1 = "1"`. Fresh installs and Mobile always keep `home = "/start"`.
+ */
+export function migrateExistingDesktopHome(opts: { phone?: boolean; hasExistingData?: boolean } = {}): boolean {
+  if (opts.phone) return false;
+  if (safeGet(WORKSPACE_HOME_MIGRATED_KEY) === "1") return false;
+  const explicitHome = safeGet(WORKSPACE_HOME_KEY);
+  if (explicitHome && isSidebarRoute(explicitHome)) {
+    safeSet(WORKSPACE_HOME_MIGRATED_KEY, "1");
+    return false;
+  }
+  const hasPersistedDesktopState =
+    safeGet(WORKSPACE_MODE_KEY) !== null ||
+    safeGet(SIDEBAR_HIDDEN_KEY) !== null ||
+    safeGet("etude.sidebar.collapsed") !== null ||
+    safeGet("etude.sidebar.mode") !== null;
+  if (!hasPersistedDesktopState && !opts.hasExistingData) {
+    return false;
+  }
+  const hidden = parseHidden(safeGet(SIDEBAR_HIDDEN_KEY));
+  const hiddenSet = new Set<SidebarRoute>(hidden);
+  const pinnedHome: SidebarRoute = hiddenSet.has("/") ? firstVisibleRoute(hidden) : "/";
+  safeSet(WORKSPACE_HOME_KEY, pinnedHome);
+  safeSet(WORKSPACE_HOME_MIGRATED_KEY, "1");
+  syncSidebarPrefsFromStorage();
+  return true;
+}
+
+/** Marks the one-time desktop home migration complete (called once a fresh install is confirmed). */
+export function markDesktopHomeMigrationDone(): void {
+  if (safeGet(WORKSPACE_HOME_MIGRATED_KEY) !== "1") {
+    safeSet(WORKSPACE_HOME_MIGRATED_KEY, "1");
+  }
 }
 
 /**

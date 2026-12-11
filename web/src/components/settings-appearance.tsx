@@ -26,7 +26,7 @@ import { setFunMode, useFunMode } from "@/lib/fun";
 import { playSound, setSounds, useSounds } from "@/lib/sounds";
 import { setReduceMotion, useReduceMotion, type ReduceMotionPref } from "@/lib/reduce-motion";
 import { APP_ZOOM_MAX, APP_ZOOM_MIN, APP_ZOOM_PRESETS, stepAppZoom, useAppZoom } from "@/lib/app-zoom";
-import { AgendaIcon, AgentsIcon, ArchiveIcon, BrowseIcon, LibraryIcon, MarketIcon, NotesIcon, StatsIcon, TypesIcon } from "@/components/nav-icons";
+import { AgendaIcon, AgentsIcon, ArchiveIcon, BrowseIcon, HomeIcon, LibraryIcon, MarketIcon, NotesIcon, StatsIcon, TypesIcon } from "@/components/nav-icons";
 import {
   SIDEBAR_ITEMS,
   SIDEBAR_ITEM_BY_ROUTE,
@@ -597,6 +597,7 @@ function FunBlock() {
 }
 
 const SIDEBAR_ROUTE_ICON: Record<SidebarRoute, React.ComponentType<{ className?: string }>> = {
+  "/start": HomeIcon,
   "/": LibraryIcon,
   "/notes": NotesIcon,
   "/agents": AgentsIcon,
@@ -614,7 +615,7 @@ function WorkspaceSidebarBlock() {
   const prefs = useSidebarPrefs();
   const hiddenSet = useMemo(() => new Set<SidebarRoute>(prefs.hidden), [prefs.hidden]);
   const visibleCount = SIDEBAR_ITEMS.length - hiddenSet.size;
-  const isDefault = prefs.hidden.length === 0 && prefs.mode === "study" && prefs.home === "/";
+  const isDefault = prefs.hidden.length === 0 && prefs.mode === "study" && prefs.home === "/start";
   const activePreset = prefs.mode === "custom" ? null : WORKSPACE_PRESETS_BY_ID[prefs.mode];
   const labelFor = (route: SidebarRoute) => {
     const meta = SIDEBAR_ITEM_BY_ROUTE[route];

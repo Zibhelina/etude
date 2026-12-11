@@ -765,6 +765,14 @@ export interface Scope {
   ahead?: boolean;
   /** Placement on an adaptive deck, by session: only probes that find the learner's level. */
   placement?: string;
+  /** Warm-up mode for returning learners: pauses new cards and orders by descending retrievability. */
+  warmup?: boolean;
+  /** Optional cap on review cards served in this queue. */
+  limit?: number;
+  /** Pause new cards for this session. */
+  noNew?: boolean;
+  /** Review sort override. */
+  order?: "retrievability";
 }
 
 export interface OptimizeResult {
@@ -1040,9 +1048,34 @@ export const api = {
   buryCards: (cardIds: number[], note: boolean) => call<{ count: number; cardIds: number[] }>("POST", "/api/cards-bulk", { action: note ? "bury-note" : "bury", cardIds }),
   suspendCards: (cardIds: number[], note: boolean) => call<{ count: number; cardIds: number[] }>("POST", "/api/cards-bulk", { action: note ? "suspend-note" : "suspend", cardIds }),
 
-  counts: (s: Scope) => call<Counts>("GET", `/api/study/counts${qs({ deck: s.deck, q: s.q, ahead: s.ahead ? 1 : undefined })}`),
+  counts: (s: Scope) =>
+    call<Counts>(
+      "GET",
+      `/api/study/counts${qs({
+        deck: s.deck,
+        q: s.q,
+        ahead: s.ahead ? 1 : undefined,
+        mode: s.warmup ? "warmup" : undefined,
+        limit: s.limit,
+        noNew: s.noNew ? 1 : undefined,
+        order: s.order,
+      })}`,
+    ),
   next: (s: Scope, exclude?: number) =>
-    call<{ card: StudyCard | null; counts: Counts }>("GET", `/api/study/next${qs({ deck: s.deck, q: s.q, ahead: s.ahead ? 1 : undefined, placement: s.placement || undefined, exclude })}`),
+    call<{ card: StudyCard | null; counts: Counts }>(
+      "GET",
+      `/api/study/next${qs({
+        deck: s.deck,
+        q: s.q,
+        ahead: s.ahead ? 1 : undefined,
+        placement: s.placement || undefined,
+        mode: s.warmup ? "warmup" : undefined,
+        limit: s.limit,
+        noNew: s.noNew ? 1 : undefined,
+        order: s.order,
+        exclude,
+      })}`,
+    ),
   card: (cardId: number, seed?: number) => call<StudyCard>("GET", `/api/study/card/${cardId}${qs({ seed })}`),
   submit: (card: Pick<StudyCard, "cardId" | "seed" | "asOf" | "placement">, answer: unknown, practice = false) =>
     call<{ attemptId: number | null; grade: Grade; key: Record<string, unknown>; wantsFeedback: boolean; retry: { hint: string; view: Record<string, unknown> } | null }>("POST", "/api/study/submit", {

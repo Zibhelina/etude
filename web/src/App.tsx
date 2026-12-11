@@ -7,6 +7,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { navigate, navScroll, useLocation } from "@/lib/router";
 import { cn } from "@/lib/utils";
 import { SidebarEdge, Sidebar } from "@/components/sidebar";
+import { StartPage } from "@/pages/start";
 import { DecksPage } from "@/pages/decks";
 import { StudyPage } from "@/pages/study";
 import { WatchPage } from "@/pages/watch";
@@ -52,7 +53,9 @@ import { isNativeApp } from "@/lib/platform";
 import { TooSmall, useTooSmall } from "@/components/too-small";
 import { reportShell, setShellHandler } from "@/lib/view-remote";
 import { setNotesPagesOpen, SHOW_CHATS_EVENT, useNotesPagesOpen } from "@/lib/sidebar-slot";
-import { applySidebarItemsPatch, applyWorkspacePreset, getSidebarPrefs, getWorkspaceHome, useSidebarPrefs, WORKSPACE_PRESETS_BY_ID } from "@/lib/sidebar-prefs";
+import { applySidebarItemsPatch, applyWorkspacePreset, getSidebarPrefs, getWorkspaceHome, markDesktopHomeMigrationDone, migrateExistingDesktopHome, useSidebarPrefs, WORKSPACE_PRESETS_BY_ID } from "@/lib/sidebar-prefs";
+import { useHomeDwell } from "@/lib/dwell";
+import { refreshSidebarDueBadge } from "@/lib/home";
 import { isScreenPath } from "@/lib/screen-tabs";
 import { isChatTab } from "@/lib/agent-dock";
 import { ScreenDataKey } from "@/components/screen-view";
@@ -61,7 +64,7 @@ import { EXIT_MS, usePresence } from "@/lib/motion-presence";
 import { screenFromPath, trackScreen } from "@/lib/telemetry";
 
 /** First-run setup: shown when the collection has no decks and setup wasn't finished or skipped, or on request. */
-function useOnboarding(skip: boolean) {
+function useOnboarding(skip: boolean, phone: boolean) {
   const [open, setOpen] = useState(false);
   // Whether the collection answered whether setup shows: until then nothing else asks for attention at launch.
   const [checked, setChecked] = useState(false);
@@ -70,12 +73,20 @@ function useOnboarding(skip: boolean) {
     let live = true;
     api
       .onboarding()
-      .then((o) => live && (o.show && setOpen(true), setChecked(true)))
+      .then((o) => {
+        if (!live) return;
+        if (!phone) {
+          if (o.done && !o.show) migrateExistingDesktopHome({ phone: false, hasExistingData: true });
+          else if (o.show) markDesktopHomeMigrationDone();
+        }
+        if (o.show) setOpen(true);
+        setChecked(true);
+      })
       .catch(() => live && setChecked(true));
     return () => {
       live = false;
     };
-  }, [skip]);
+  }, [skip, phone]);
   useEffect(() => {
     const h = () => setOpen(true);
     window.addEventListener(ONBOARDING_EVENT, h);
@@ -86,7 +97,7 @@ function useOnboarding(skip: boolean) {
 
 const COLLAPSED_KEY = "etude.sidebar.collapsed";
 /** Pages that only show the collection, so a sync that brought changes can reload them safely. */
-const RELOAD_ON_SYNC = new Set(["/", "/archive", "/deck", "/home", "/stats", "/agenda", "/calendar", "/more"]);
+const RELOAD_ON_SYNC = new Set(["/start", "/", "/archive", "/deck", "/home", "/stats", "/agenda", "/calendar", "/more"]);
 
 const typing = (t: EventTarget | null) => {
   const el = t as HTMLElement | null;
@@ -212,6 +223,7 @@ export function App() {
   const [launchHref] = useState(() => path + (params.size ? `?${params}` : "") + (hash || ""));
   const fun = useFunMode();
   const phone = usePhone();
+  if (!initialHomeDone) migrateExistingDesktopHome({ phone });
   const workspaceHome = getWorkspaceHome();
   const resolvedHome = phone && workspaceHome === "/agents" ? "/ask" : workspaceHome;
   const pendingHome =
@@ -259,6 +271,44 @@ export function App() {
   useEffect(() => {
     trackScreen(screenFromPath(path));
   }, [path]);
+  // Readwise-style >=10s dwell tracking for decks and notes so accidental clicks never pollute Home.
+  const dwellTarget = (() => {
+    if (path === "/deck" || path === "/study" || path === "/watch") {
+      const deckName = params.get("name") ?? params.get("deck");
+      return deckName ? { kind: "deck" as const, id: deckName } : null;
+    }
+    if (path === "/notes") {
+      const noteId = params.get("id");
+      if (noteId && !noteId.startsWith("fs:") && !isChatTab(noteId)) {
+        return { kind: "page" as const, id: noteId };
+      }
+    }
+    return null;
+  })();
+  useHomeDwell(dwellTarget?.kind ?? null, dwellTarget?.id ?? null);
+  // Global desktop `G` then `H` chord (600ms window) navigates to Home (`/start`). Never bound on native mobile.
+  useEffect(() => {
+    if (phone || isNativeApp()) return;
+    let gAt = 0;
+    const onChord = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+      if (typing(e.target)) return;
+      if (document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"]')) return;
+      const k = e.key.toLowerCase();
+      const nowMs = Date.now();
+      if (k === "g") {
+        gAt = nowMs;
+      } else if (k === "h" && gAt > 0 && nowMs - gAt <= 600) {
+        gAt = 0;
+        e.preventDefault();
+        navigate("/start");
+      } else {
+        gAt = 0;
+      }
+    };
+    window.addEventListener("keydown", onChord);
+    return () => window.removeEventListener("keydown", onChord);
+  }, [phone]);
   // Optional user-opted-in plugin Home screen override (suspended immediately in Safe Mode or via ?library=1;
   // yields to an initial workspace-home redirect so startup doesn't double-redirect).
   useEffect(() => {
@@ -346,7 +396,10 @@ export function App() {
   const updateDot = useUpdateDot();
   // Bumped after the assistant changed something, so the page remounts and reloads its data.
   const [dataKey, setDataKey] = useState(0);
-  const [onboarding, setOnboarding, onboardingChecked] = useOnboarding(path === "/embed");
+  useEffect(() => {
+    if (dataKey > 0) refreshSidebarDueBadge();
+  }, [dataKey]);
+  const [onboarding, setOnboarding, onboardingChecked] = useOnboarding(path === "/embed", phone);
   const panelPresence = usePresence(agent.open, EXIT_MS.drawer);
   const miniPresence = usePresence(agent.mini, 245);
   const onboardingPresence = usePresence(onboarding, EXIT_MS.modal);
@@ -434,8 +487,14 @@ export function App() {
     const card = params.get("card") ? Number(params.get("card")) : undefined;
     const ahead = params.get("ahead") === "1";
     const placement = (deck && params.get("placement")) || undefined;
-    page = <StudyPage key={`${deck}|${q}|${card}|${ahead}|${placement}`} scope={{ deck, q, ahead, placement }} startCard={card} title={deck ? deck.split("::").pop()! : q ? t("shell.study.searchTitle", { query: q }) : t("shell.study.allCards")} />;
-  } else if (path === "/deck") page = <DeckPage key={params.get("name")} name={params.get("name") ?? ""} />;
+    const warmup = params.get("mode") === "warmup" || undefined;
+    const rawLimit = params.get("limit");
+    const limit = rawLimit != null && rawLimit !== "" && Number.isFinite(Number(rawLimit)) ? Math.max(0, Math.floor(Number(rawLimit))) : undefined;
+    const noNew = params.get("noNew") === "1" || warmup || undefined;
+    const order = params.get("order") === "retrievability" ? ("retrievability" as const) : undefined;
+    page = <StudyPage key={`${deck}|${q}|${card}|${ahead}|${placement}|${warmup}|${limit}|${noNew}|${order}`} scope={{ deck, q, ahead, placement, warmup, limit, noNew, order }} startCard={card} title={deck ? deck.split("::").pop()! : q ? t("shell.study.searchTitle", { query: q }) : t("shell.study.allCards")} />;
+  } else if (path === "/start") page = <StartPage />;
+  else if (path === "/deck") page = <DeckPage key={params.get("name")} name={params.get("name") ?? ""} />;
   else if (path === "/home") page = <DeckHomePage key={params.get("deck")} name={params.get("deck") ?? ""} />;
   else if (path === "/browse") page = <BrowsePage initialQuery={params.get("q") ?? ""} openItem={params.get("item")} />;
   else if (path.startsWith("/types")) page = <TypesPage id={path.split("/")[2] ? safeDecodeURIComponent(path.split("/")[2]) : null} />;

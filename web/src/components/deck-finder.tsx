@@ -32,6 +32,7 @@ import { isNativeApp } from "@/lib/platform";
 import { navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
 import { DeckBadge } from "@/components/deck-icon";
+import { HomeIcon } from "@/components/nav-icons";
 import { toast } from "sonner";
 import { WEB_HOME, canWebTabs, isWebTab, webTabs, webTitle } from "@/lib/web-tabs";
 import { applyView, viewNow } from "@/lib/view-remote";
@@ -229,6 +230,16 @@ function buildCommands(pluginCommands: PluginCommand[] = []): Command[] {
       quick: true,
       run: pc.run,
     })),
+    {
+      id: "home",
+      label: t("home.finder.goToHome"),
+      also: "home start inicio foyer dashboard",
+      hint: screenHint,
+      shortcut: isNativeApp() ? undefined : "G H",
+      icon: HomeIcon,
+      quick: true,
+      run: go("/start"),
+    },
     {
       id: "chat",
       label: t("decks.finder.cmdNewChat"),

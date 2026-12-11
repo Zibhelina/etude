@@ -4,6 +4,7 @@
 import { createContext, useContext } from "react";
 import { LocationContext } from "@/lib/router";
 import { screenOf } from "@/lib/screen-tabs";
+import { StartPage } from "@/pages/start";
 import { DecksPage } from "@/pages/decks";
 import { StudyPage } from "@/pages/study";
 import { WatchPage } from "@/pages/watch";
@@ -36,8 +37,14 @@ function page(route: string, t: ReturnType<typeof useI18n>["t"]): React.ReactNod
     const card = params.get("card") ? Number(params.get("card")) : undefined;
     const ahead = params.get("ahead") === "1";
     const placement = (deck && params.get("placement")) || undefined;
-    return <StudyPage key={`s|${deck}|${q}|${card}|${ahead}|${placement}`} scope={{ deck, q, ahead, placement }} startCard={card} title={title} />;
+    const warmup = params.get("mode") === "warmup" || undefined;
+    const rawLimit = params.get("limit");
+    const limit = rawLimit != null && rawLimit !== "" && Number.isFinite(Number(rawLimit)) ? Math.max(0, Math.floor(Number(rawLimit))) : undefined;
+    const noNew = params.get("noNew") === "1" || warmup || undefined;
+    const order = params.get("order") === "retrievability" ? ("retrievability" as const) : undefined;
+    return <StudyPage key={`s|${deck}|${q}|${card}|${ahead}|${placement}|${warmup}|${limit}|${noNew}|${order}`} scope={{ deck, q, ahead, placement, warmup, limit, noNew, order }} startCard={card} title={title} />;
   }
+  if (path === "/start") return <StartPage key="start" />;
   if (path === "/deck") return <DeckPage key={`d|${params.get("name")}`} name={params.get("name") ?? ""} />;
   if (path === "/home") return <DeckHomePage key={`h|${deck}`} name={deck ?? ""} />;
   if (path === "/browse") return <BrowsePage key="browse" initialQuery={q ?? ""} openItem={params.get("item")} />;

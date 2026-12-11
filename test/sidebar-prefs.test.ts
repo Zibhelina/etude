@@ -4,6 +4,7 @@ import {
   SIDEBAR_HIDDEN_KEY,
   SIDEBAR_ROUTES,
   WORKSPACE_HOME_KEY,
+  WORKSPACE_HOME_MIGRATED_KEY,
   WORKSPACE_MODE_KEY,
   WORKSPACE_PRESETS,
   WORKSPACE_PRESETS_BY_ID,
@@ -15,8 +16,11 @@ import {
   getWorkspaceHome,
   getWorkspaceMode,
   isSidebarItemVisible,
+  markDesktopHomeMigrationDone,
   matchWorkspacePreset,
+  migrateExistingDesktopHome,
   resetSidebarItems,
+  resetSidebarPrefs,
   setSidebarItemVisible,
   setWorkspaceHome,
   subscribeSidebarPrefs,
@@ -58,11 +62,12 @@ describe("sidebar-prefs store", () => {
     syncSidebarPrefsFromStorage();
   });
 
-  it("starts with all 9 items visible, study mode, and root home", () => {
+  it("starts with all 10 items visible, study mode, and /start home", () => {
+    assert.equal(SIDEBAR_ROUTES[0], "/start");
     assert.deepEqual(getHiddenSidebarRoutes(), []);
     assert.deepEqual(getVisibleSidebarRoutes(), [...SIDEBAR_ROUTES]);
     assert.equal(getWorkspaceMode(), "study");
-    assert.equal(getWorkspaceHome(), "/");
+    assert.equal(getWorkspaceHome(), "/start");
     for (const route of SIDEBAR_ROUTES) {
       assert.equal(isSidebarItemVisible(route), true, `${route} should be visible`);
     }
@@ -89,7 +94,7 @@ describe("sidebar-prefs store", () => {
       assert.equal(isSidebarItemVisible("/market"), false);
       assert.deepEqual(JSON.parse(store.getItem(SIDEBAR_HIDDEN_KEY)!), ["/market"]);
       assert.equal(store.getItem(WORKSPACE_MODE_KEY), "custom");
-      assert.equal(store.getItem(WORKSPACE_HOME_KEY), "/");
+      assert.equal(store.getItem(WORKSPACE_HOME_KEY), "/start");
 
       // Idempotent call does not re-emit.
       assert.equal(setSidebarItemVisible("/market", false), false);
@@ -133,7 +138,7 @@ describe("sidebar-prefs store", () => {
   it("applies all 5 workspace presets with exact visible routes and home", () => {
     assert.equal(WORKSPACE_PRESETS.length, 5);
     const expected: Record<string, { visible: SidebarRoute[]; home: SidebarRoute }> = {
-      study: { visible: [...SIDEBAR_ROUTES], home: "/" },
+      study: { visible: [...SIDEBAR_ROUTES], home: "/start" },
       agents: { visible: ["/notes", "/agents"], home: "/agents" },
       calendar: { visible: ["/notes", "/agenda"], home: "/agenda" },
       flashcards: { visible: ["/", "/browse", "/stats", "/market"], home: "/" },
@@ -166,7 +171,7 @@ describe("sidebar-prefs store", () => {
 
     // Toggling from scratch into flashcards preset snaps automatically.
     resetSidebarItems();
-    for (const r of ["/notes", "/agents", "/agenda", "/archive", "/types"] as SidebarRoute[]) {
+    for (const r of ["/start", "/notes", "/agents", "/agenda", "/archive", "/types"] as SidebarRoute[]) {
       setSidebarItemVisible(r, false);
     }
     assert.equal(getWorkspaceMode(), "flashcards");
@@ -184,10 +189,10 @@ describe("sidebar-prefs store", () => {
     assert.equal(getWorkspaceHome(), "/notes");
     assert.equal(store.getItem(WORKSPACE_HOME_KEY), "/notes");
 
-    // From study mode (home "/"), hiding "/" falls back to "/notes" (first visible in canonical order).
+    // From study mode (home "/start"), hiding "/start" falls back to "/" (first visible in canonical order).
     resetSidebarItems();
-    assert.equal(setSidebarItemVisible("/", false), true);
-    assert.equal(getWorkspaceHome(), "/notes");
+    assert.equal(setSidebarItemVisible("/start", false), true);
+    assert.equal(getWorkspaceHome(), "/");
 
     // From flashcards (visible: /, /browse, /stats, /market), hiding "/" falls back to "/browse".
     applyWorkspacePreset("flashcards");
@@ -201,17 +206,17 @@ describe("sidebar-prefs store", () => {
     assert.equal(getWorkspaceHome(), "/stats");
   });
 
-  it("resets all 9 items, study mode, and root home", () => {
+  it("resets all 10 items, study mode, and /start home", () => {
     applyWorkspacePreset("calendar");
     setSidebarItemVisible("/stats", true);
     assert.equal(getWorkspaceMode(), "custom");
     assert.equal(getWorkspaceHome(), "/agenda");
 
-    resetSidebarItems();
-    assert.deepEqual(getSidebarPrefs(), { hidden: [], mode: "study", home: "/" });
+    resetSidebarPrefs();
+    assert.deepEqual(getSidebarPrefs(), { hidden: [], mode: "study", home: "/start" });
     assert.deepEqual(JSON.parse(store.getItem(SIDEBAR_HIDDEN_KEY)!), []);
     assert.equal(store.getItem(WORKSPACE_MODE_KEY), "study");
-    assert.equal(store.getItem(WORKSPACE_HOME_KEY), "/");
+    assert.equal(store.getItem(WORKSPACE_HOME_KEY), "/start");
   });
 
   it("degrades gracefully on corrupt, unknown, or all-hidden localStorage values", () => {
@@ -219,7 +224,7 @@ describe("sidebar-prefs store", () => {
     store.setItem(WORKSPACE_MODE_KEY, "nonsense");
     store.setItem(WORKSPACE_HOME_KEY, "/nonexistent");
     syncSidebarPrefsFromStorage();
-    assert.deepEqual(getSidebarPrefs(), { hidden: [], mode: "study", home: "/" });
+    assert.deepEqual(getSidebarPrefs(), { hidden: [], mode: "study", home: "/start" });
 
     store.setItem(SIDEBAR_HIDDEN_KEY, JSON.stringify({ not: "an array" }));
     syncSidebarPrefsFromStorage();
@@ -232,7 +237,7 @@ describe("sidebar-prefs store", () => {
     syncSidebarPrefsFromStorage();
     assert.deepEqual(getHiddenSidebarRoutes(), ["/market"]);
     assert.equal(getWorkspaceMode(), "custom");
-    assert.equal(getWorkspaceHome(), "/");
+    assert.equal(getWorkspaceHome(), "/start");
 
     // Attempting to hide every single route via storage still preserves Library ("/").
     store.setItem(SIDEBAR_HIDDEN_KEY, JSON.stringify([...SIDEBAR_ROUTES]));
@@ -262,6 +267,41 @@ describe("sidebar-prefs store", () => {
     assert.deepEqual(getVisibleSidebarRoutes(), ["/agenda"]);
 
     applySidebarItemsPatch({ reset: true });
-    assert.deepEqual(getSidebarPrefs(), { hidden: [], mode: "study", home: "/" });
+    assert.deepEqual(getSidebarPrefs(), { hidden: [], mode: "study", home: "/start" });
+  });
+
+  it("preserves '/' on one-time upgrade for seasoned desktop installs while keeping '/start' for fresh and mobile installs", () => {
+    // Fresh desktop install (no prior keys, no existing data): stays on "/start".
+    assert.equal(migrateExistingDesktopHome({ phone: false }), false);
+    assert.equal(getWorkspaceHome(), "/start");
+    markDesktopHomeMigrationDone();
+    assert.equal(store.getItem(WORKSPACE_HOME_MIGRATED_KEY), "1");
+
+    // Existing seasoned desktop user (had sidebar.collapsed or workspace.mode without explicit home): pins "/".
+    store.clear();
+    store.setItem("etude.sidebar.collapsed", "1");
+    syncSidebarPrefsFromStorage();
+    assert.equal(migrateExistingDesktopHome({ phone: false }), true);
+    assert.equal(getWorkspaceHome(), "/");
+    assert.equal(store.getItem(WORKSPACE_HOME_KEY), "/");
+    assert.equal(store.getItem(WORKSPACE_HOME_MIGRATED_KEY), "1");
+
+    // Subsequent runs are idempotent and honor user choice to switch back to "/start".
+    assert.equal(setWorkspaceHome("/start"), true);
+    assert.equal(migrateExistingDesktopHome({ phone: false, hasExistingData: true }), false);
+    assert.equal(getWorkspaceHome(), "/start");
+
+    // Existing desktop install detected asynchronously via completed onboarding / existing data: pins "/".
+    store.clear();
+    syncSidebarPrefsFromStorage();
+    assert.equal(migrateExistingDesktopHome({ phone: false, hasExistingData: true }), true);
+    assert.equal(getWorkspaceHome(), "/");
+
+    // Mobile installs never pin "/" during migration (always land on "/start").
+    store.clear();
+    store.setItem(WORKSPACE_MODE_KEY, "study");
+    syncSidebarPrefsFromStorage();
+    assert.equal(migrateExistingDesktopHome({ phone: true, hasExistingData: true }), false);
+    assert.equal(getWorkspaceHome(), "/start");
   });
 });

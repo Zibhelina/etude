@@ -158,6 +158,8 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
   const frame = useRef<CardFrameHandle>(null);
   const shownAt = useRef(Date.now());
   const lastCard = useRef<number | undefined>(undefined);
+  // Tracks distinct review cards started in a warm-up session so the session completes cleanly at `scope.limit`.
+  const warmupReviewedIds = useRef<Set<number>>(new Set());
   const busy = useRef(false);
   const studyRef = useRef({
     started: false,
@@ -282,7 +284,11 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
     resetCard();
     setReady(true);
     try {
-      const r = await api.next(scope, exclude);
+      const effectiveScope: Scope =
+        scope.warmup && scope.limit != null
+          ? { ...scope, limit: Math.max(0, scope.limit - warmupReviewedIds.current.size) }
+          : scope;
+      const r = await api.next(effectiveScope, exclude);
       setCounts(r.counts);
       setCard(r.card);
       setPractice(false);
@@ -507,6 +513,7 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
     const motion = !!el && !!currentKey && !reducedMotion() && !bare;
     const dur = Date.now() - shownAt.current;
     const st = studyRef.current;
+    if (scope.warmup && card.state === 2) warmupReviewedIds.current.add(card.cardId);
     st.cardsDone++;
     st.lastRating = rating;
     st.lastCardMs = dur;

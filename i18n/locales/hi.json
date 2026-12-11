@@ -4001,6 +4001,7 @@
     "one": "{n} पृष्ठभूमि प्रक्रिया",
     "other": "{n} पृष्ठभूमि प्रक्रियाएँ"
   },
+  "agent.bgTasks.monitor": "निगरानी",
   "agent.bgTasks.subagent": "सबएजेंट",
   "agent.empty.noDecks": "अभी तक कोई डेक नहीं है। मुझे कोई फ़ाइल दें और मैं आपका पहला डेक बना दूँगा।",
   "agent.empty.cardsCount": {

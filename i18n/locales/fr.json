@@ -4238,6 +4238,7 @@
     "many": "{n} processus en arrière-plan",
     "other": "{n} processus en arrière-plan"
   },
+  "agent.bgTasks.monitor": "Surveillance",
   "agent.bgTasks.subagent": "Sous-agent",
   "agent.empty.noDecks": "Aucun paquet pour l’instant. Donnez-moi un fichier et je créerai le premier.",
   "agent.empty.cardsCount": {

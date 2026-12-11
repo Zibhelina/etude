@@ -478,7 +478,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
       .catch(() => {});
   }, [permission]);
 
-  // Watch live background tasks (ACP background tool calls, Hermes subagents & shell jobs) for any open external chat.
+  // Watch live background tasks (ACP background tool calls, Hermes subagents & shell jobs, Claude Code background commands & monitors) for any open external chat.
   const isExternalChat = profile.brain.kind === "external";
   const bgTasks = convId && isExternalChat && bgState.convId === convId ? bgState.tasks : [];
   useEffect(() => {

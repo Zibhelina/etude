@@ -3764,6 +3764,7 @@
   "agent.bgTasks.count": {
     "other": "{n} proses latar belakang"
   },
+  "agent.bgTasks.monitor": "Pemantau",
   "agent.bgTasks.subagent": "Subagen",
   "agent.empty.noDecks": "Belum ada dek. Berikan file, saya akan buatkan dek pertama Anda.",
   "agent.empty.cardsCount": {

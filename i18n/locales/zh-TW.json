@@ -3764,6 +3764,7 @@
   "agent.bgTasks.count": {
     "other": "{n} 個背景程序"
   },
+  "agent.bgTasks.monitor": "監看",
   "agent.bgTasks.subagent": "子代理",
   "agent.empty.noDecks": "尚無牌組。給我一個檔案，我就能幫你建立第一個牌組。",
   "agent.empty.cardsCount": {

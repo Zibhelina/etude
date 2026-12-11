@@ -4001,6 +4001,7 @@
     "one": "{n} background process",
     "other": "{n} background processes"
   },
+  "agent.bgTasks.monitor": "Watcher",
   "agent.bgTasks.subagent": "Subagent",
   "agent.empty.noDecks": "No decks yet. Give me a file and I’ll make your first one.",
   "agent.empty.cardsCount": {

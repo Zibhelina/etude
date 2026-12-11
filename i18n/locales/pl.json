@@ -4475,6 +4475,7 @@
     "many": "{n} procesów w tle",
     "other": "{n} procesu w tle"
   },
+  "agent.bgTasks.monitor": "Obserwator",
   "agent.bgTasks.subagent": "Podagent",
   "agent.empty.noDecks": "Nie masz jeszcze talii. Daj mi plik, a utworzę twoją pierwszą.",
   "agent.empty.cardsCount": {

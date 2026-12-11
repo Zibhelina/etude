@@ -1,5 +1,5 @@
-// Home route (`/start`) dispatcher. Public Desktop/Web renders <DesktopHome />;
-// private mobile (`frontier/main`) swaps in <PhoneHome /> when `phone` is true.
+// Home route (`/start`) dispatcher. Desktop/Web renders <DesktopHome />;
+// mobile builds swap in <PhoneHome /> when `phone` is true.
 import { usePhone } from "@/lib/phone";
 import { DesktopHome } from "@/components/desktop-home";
 

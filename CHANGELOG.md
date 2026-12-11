@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.8.13
+
+- **New Home screen (`/start`) & local study summary engine:** added a unified open-canvas Home screen across desktop, web, and mobile powered by a local `/api/home` summary engine, featuring a single-click session hero and progress tick bar, keyboard-hinted utility bar (`N`, `C`, `Ctrl/⌘+J`), non-destructive FSRS backlog spreading with undo, a 15-card warmup study queue, real pinned and recent Notebook previews, dwell-based visit tracking, sidebar preset migration, and English and Brazilian Portuguese translations (with 18-locale key parity).
+- **Onboarding, Market & Ask polish:** added an empty Library launchpad, `?filter=free` Market filtering, refined onboarding copy, Ask starter chips, and mobile Home navigation (split floating dock, omni-search drawer, and `/ask` exit chrome).
+- **Website overhaul (`etude.study`):** redesigned the English and Brazilian Portuguese landing pages with a refreshed practice desk, interactive FSRS memory demo, upgraded mini-games, a live workspace preview mirroring Etude's modern Home UI and themes, and a revamped Market gallery.
+
 ## 3.8.12
 
 - **Ask live-markdown composer & fullscreen editor mode:** upgraded the Ask prompt input to Etude's live CodeMirror 6 Markdown engine (inline formatting, headings, lists, code blocks, callouts, and live KaTeX math as you type), added an automatic expand button and `Ctrl/⌘+Shift+E` shortcut for a distraction-free centered fullscreen editor with floating glass controls, and wired mobile-friendly keyboard and touch handling across desktop, web, and mobile.

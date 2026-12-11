@@ -239,8 +239,7 @@ export function App() {
     !initialHomeDone &&
     !awaitingDesktopMigration &&
     bareRoot &&
-    resolvedHome !== "/" &&
-    !(phone && resolvedHome === "/notes")
+    resolvedHome !== "/"
       ? resolvedHome
       : null;
   useLayoutEffect(() => {
@@ -264,7 +263,7 @@ export function App() {
   const byDefault = profileFrom(profiles, null);
   const talking = chatWith ? profileFrom(profiles, chatWith) : null;
   const lead = talking && hasBody(talking) ? talking : byDefault;
-  const seated = hasBody(lead);
+  const seated = path !== "/start" && hasBody(lead);
   const funRef = useRef({ fun: seated, phone, minimiOff });
   funRef.current = { fun: seated, phone, minimiOff };
   // With Minimi put away, ⌘J opens the side panel: his mini chat would have nobody to sit beside.
@@ -275,11 +274,9 @@ export function App() {
   useEffect(() => void loadFunMode(), []);
   useEffect(() => void loadHoliday(), []);
   useEffect(() => void loadMinimiFace(), []);
-  // Notes isn't on phones yet (it needs screens of its own): an old link to it opens the Library.
   // On phone layout, /agents maps cleanly to /ask so the Agents preset never dead-ends.
   useEffect(() => {
-    if (phone && path === "/notes") navigate("/", { replace: true });
-    else if (phone && path === "/agents") navigate("/ask", { replace: true });
+    if (phone && path === "/agents") navigate("/ask", { replace: true });
   }, [phone, path]);
   useEffect(() => {
     trackScreen(screenFromPath(path));
@@ -520,7 +517,7 @@ export function App() {
     page = ps ? <PluginScreenPage key={`${ps.pluginId}:${ps.screenId}`} pluginId={ps.pluginId} screenId={ps.screenId} /> : <DecksPage key={path} archived={false} />;
   }
   // The Notebook stays mounted (hidden) on the other screens, so its pages keep showing in the sidebar.
-  else if (path === "/notes") page = null;
+  else if (path === "/notes") page = phone ? <NotesPage id={params.get("id")} deferTutorial={!onboardingChecked || onboarding} /> : null;
   else if (path === "/more") page = <MorePage />;
   else page = <DecksPage key={path} archived={path === "/archive"} />;
 
@@ -534,7 +531,7 @@ export function App() {
           sidebar={fullStudy ? null : sbMode}
           onSidebar={setSbMode}
           extra={(x, y) =>
-            minimiOff && !agent.open && !studying
+            minimiOff && path !== "/start" && !agent.open && !studying
               ? [seated ? { label: t("shell.context.showAgent", { name: lead.name }), onSelect: () => (placeMinimiAt(x, y), setMinimiHidden(false)) } : { label: t("shell.context.showAskButton"), onSelect: () => setMinimiHidden(false) }]
               : []
           }
@@ -575,7 +572,7 @@ export function App() {
                 if (final) setDataKey((k) => k + 1);
               }}
             />
-          ) : phone ? null : minimiOff || path === "/course" ? null : seated ? (
+          ) : phone ? null : minimiOff || path === "/start" || path === "/course" ? null : seated ? (
             <>
               <MinimiCorner key={lead.body === "minimi" ? "minimi" : lead.id} profile={lead} onOpen={() => agent.setMini((m) => !m)} shortcut={AGENT_SHORTCUT} talking={agent.mini} />
               {miniPresence.mounted && (
@@ -594,7 +591,7 @@ export function App() {
           ) : (
             <AgentLauncher profile={lead} onOpen={() => agent.setOpen(true)} />
           )}
-          {phone && <PhoneTabBar path={path} updateDot={updateDot} fun={fun} onAsk={() => agent.setOpen(true)} />}
+          {phone && <PhoneTabBar path={path} updateDot={updateDot} fun={fun && path !== "/start"} onAsk={() => agent.setOpen(true)} />}
         </div>
       )}
       {onboardingPresence.mounted && (

@@ -2,6 +2,8 @@
 import { useSyncExternalStore } from "react";
 import { jsonFetch } from "./http";
 import { withBase } from "./router";
+import type { HomeRecentItem } from "./home-notes";
+export type { HomeRecentItem } from "./home-notes";
 
 export type HomeState = "blank" | "early" | "seasoned" | "caught_up" | "returning";
 
@@ -19,68 +21,6 @@ export interface HomeDeckRow {
   cards: number;
   mode?: "study" | "watch";
 }
-
-export type HomeRecentItem =
-  | {
-      kind: "deck";
-      id: string;
-      name: string;
-      leaf: string;
-      icon: string | null;
-      due: number;
-      cards: number;
-      progressPct: number;
-      estimatedMinutes: number;
-      mode?: "study" | "watch";
-      updatedAt: string;
-      createdToday?: boolean;
-    }
-  | {
-      kind: "course";
-      id: string;
-      title: string;
-      progressLabel: string;
-      progressPct: number;
-      updatedAt: string;
-    }
-  | {
-      kind: "page";
-      id: string;
-      title: string;
-      icon: string | null;
-      heading?: string | null;
-      excerpt: string;
-      mathPreview?: string | null;
-      updatedAt: string;
-      createdToday?: boolean;
-    }
-  | {
-      kind: "canvas";
-      id: string;
-      title: string;
-      icon: string | null;
-      itemCount: number;
-      updatedAt: string;
-      createdToday?: boolean;
-    }
-  | {
-      kind: "pdf";
-      id: string;
-      title: string;
-      currentPage: number;
-      totalPages: number | null;
-      updatedAt: string;
-      createdToday?: boolean;
-    }
-  | {
-      kind: "chat";
-      id: string;
-      title: string;
-      preview: string;
-      createdCardsCount?: number;
-      updatedAt: string;
-      createdToday?: boolean;
-    };
 
 export type HomeUpcomingItem =
   | { kind: "exam"; id: string; date: string; daysUntil: number; title: string; deck: string; unseen: number; cards: number }

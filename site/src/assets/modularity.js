@@ -321,7 +321,7 @@ export function initArchitecture(root, PT = false) {
     <div class="wrap">
       <div class="arch-head">
         <h2 class="sec-h2 arch-h2">${esc(copy.heading)}</h2>
-        <div class="arch-pillars" data-arch-pillars>
+        <div class="arch-pillars" data-rail data-arch-pillars>
           ${copy.pillars
             .map(
               (p) => `

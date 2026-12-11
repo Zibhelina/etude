@@ -78,3 +78,42 @@
     else if (m.type === "demo-do") { await run(m.step); parent.postMessage({ etude: 1, type: "demo-ack", id: m.id }, "*"); }
   });
 })();
+
+// Public showcase templates without runtime translation keys still use literal UI labels.
+addEventListener("message", function onInit(event) {
+  const msg = event.data;
+  if (event.source !== parent || msg?.etude !== 1 || msg.type !== "init") return;
+  removeEventListener("message", onInit);
+  if (!msg.labels) return;
+  const words = new Map(Object.entries(msg.labels ?? {}));
+  const exclude = "script,style,svg,code,pre,.w,.cm-editor,.katex,textarea,[contenteditable]";
+  function translate(node) {
+    if (node.nodeType === Node.TEXT_NODE) {
+      const text = node.data.trim();
+      const value = words.get(text) ?? text
+        .replace(/^(\d+) key(s?)$/, "$1 tecla$2")
+        .replace(/^(\d+) minutes$/, "$1 minutos")
+        .replace(/^(\d+) answered$/, "$1 respostas")
+        .replace(/^(\d+) of (\d+) balanced$/, "$1 de $2 em equilíbrio")
+        .replace(/^(1 [A-Z][a-z]?) short$/, "Falta $1")
+        .replace(/^(\d+ [A-Z][a-z]?) short$/, "Faltam $1")
+        .replace(/^(1 [A-Z][a-z]?) extra$/, "Sobra $1")
+        .replace(/^(\d+ [A-Z][a-z]?) extra$/, "Sobram $1");
+      if (value !== text) node.data = node.data.replace(text, () => value);
+    } else if (node.nodeType === Node.ELEMENT_NODE && !node.matches(exclude)) {
+      for (const attr of ["placeholder", "aria-label", "title"]) {
+        const value = words.get(node.getAttribute(attr));
+        if (value) node.setAttribute(attr, value);
+      }
+      node.childNodes.forEach(translate);
+    }
+  }
+  const card = document.querySelector("#card");
+  if (!card) return;
+  translate(card);
+  new MutationObserver(records => {
+    for (const record of records) {
+      if (!record.target.closest(exclude)) record.addedNodes.forEach(translate);
+    }
+  }).observe(card, { childList: true, subtree: true });
+});

@@ -12,6 +12,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { cardFrame } from "../src/server/frame.ts";
 import { fieldDefaults, loadTypeDir } from "../src/core/types.ts";
+import { builtinTheme, DEFAULT_ACCENT } from "../src/core/themes.ts";
 import { checkPublicContent } from "./public-content.ts";
 import { buildDocsSite, type BuiltDocsResult } from "./docs-build.ts";
 
@@ -478,6 +479,10 @@ ${html}</div>
     mkdirSync(locDir, { recursive: true });
     const safeJson = (obj: unknown) => JSON.stringify(obj).replace(/</g, "\\u003c");
     const i18nScript = `<script id="site-i18n" type="application/json">${safeJson(s)}</script>`;
+    const cardLocale = join(root, "i18n/locales", loc + ".json");
+    const cardStrings = existsSync(cardLocale)
+      ? Object.fromEntries(Object.entries(JSON.parse(readFileSync(cardLocale, "utf8"))).filter(([key]) => key.startsWith("card.")))
+      : {};
     const locFooter = localizedFooter(s);
     for (const [f, slug] of [["index.html", "index"], ["download.html", "download"]] as const) {
       const srcPath = join(siteLocalesDir, loc, f);
@@ -486,7 +491,8 @@ ${html}</div>
       if (!/<footer class="footer">[\s\S]*?<\/footer>/.test(html)) throw new Error(`${loc}/${f}: no footer to replace`);
       const swapped = html.replace(/<footer class="footer">[\s\S]*?<\/footer>/, () => locFooter);
       html = rewritePagePaths(swapped, 1, 0);
-      html = html.replace("</head>", `${i18nScript}\n</head>`);
+      const strings = slug === "index" ? `<script id="site-i18n" type="application/json">${safeJson({ ...s, cardStrings })}</script>` : i18nScript;
+      html = html.replace("</head>", () => `${strings}\n</head>`);
       html = injectSeoAndLang(html, slug, loc, s.nav?.languageAria ?? "Language", slug === "index" ? homeSchemas(loc) : []);
       writeFileSync(join(locDir, f), html);
     }
@@ -701,7 +707,8 @@ const FACE: Record<string, string> = { "geo.country.jpn": "locate", "geo.country
 
 // In the repertoire the card has most of the content width; keep tall visuals compact and harmonize
 // micro-UI (circular map controls, bold readable map prompt, scoped map pill, refined inline blanks & underlines).
-const galleryFit = `<style>body{font-size:14.5px!important;line-height:1.5!important}#card{gap:0.82rem!important}.prose{font-size:0.95rem!important}.prose p{margin:0.35em 0!important}.ch-board svg{max-width:17.5rem!important}.uc-stage{max-width:240px!important}.gw-svg{max-width:255px!important;max-height:205px!important}.pl-stage{max-width:265px!important}.st-staff svg{max-width:18rem!important}.cm-svg{height:255px!important}canvas{max-height:225px!important}body[data-mode=result] .ch-board svg{max-width:14rem!important}.cm-stage{border-radius:14px!important}.cm-zoom{gap:0.34rem!important;right:0.55rem!important;top:0.55rem!important}.cm-zoom button{width:2rem!important;height:2rem!important;border-radius:999px!important;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:background-color 0.14s,transform 0.14s}.cm-zoom button:hover{transform:scale(1.06)}.cm-eyebrow{font-size:1.12rem!important;font-weight:700!important;letter-spacing:-0.025em!important;text-transform:none!important;color:var(--foreground)!important;line-height:1.22!important}[data-face="locate"] .cm-eyebrow{font-size:0.72rem!important;font-weight:600!important;letter-spacing:0.07em!important;text-transform:uppercase!important;color:var(--muted-foreground)!important}.cm-ask,.e-prompt,.e-q{font-weight:700!important;letter-spacing:-0.022em!important}.cm-input{border-radius:999px!important;padding:0.62rem 1.15rem!important;font-size:0.94rem!important;border:1px solid color-mix(in oklab,var(--foreground) 14%,transparent)!important;background:color-mix(in oklab,var(--foreground) 3%,transparent)!important;transition:border-color 0.16s,box-shadow 0.16s}.cm-input:focus{border-color:var(--highlight)!important;box-shadow:0 0 0 3px color-mix(in oklab,var(--highlight) 20%,transparent)!important}.cm-hint{font-size:0.76rem!important;opacity:0.72}.blank .e-input{border:0!important;border-bottom:1.5px solid color-mix(in oklab,var(--foreground) 30%,transparent)!important;border-radius:5px 5px 1px 1px!important;background:color-mix(in oklab,var(--foreground) 6%,transparent)!important;padding:1px 8px!important;min-width:2.6em;font:500 0.8em/1.35 var(--font-sans)!important;transition:border-color 0.15s,background-color 0.15s}.blank .e-input:focus{border-bottom-color:var(--highlight)!important;background:color-mix(in oklab,var(--highlight) 12%,transparent)!important;box-shadow:none!important;outline:none!important}#answer.e-input{border:0!important;border-bottom:1.5px solid color-mix(in oklab,var(--foreground) 22%,transparent)!important;border-radius:0!important;background:transparent!important;padding:0.45rem 0.2rem!important;box-shadow:none!important;transition:border-color 0.16s}#answer.e-input:focus{border-bottom-color:var(--highlight)!important;box-shadow:none!important;outline:none!important}</style>`;
+const galleryFit = `<style>${readFileSync(join(here, "src/assets/card-preview.css"), "utf8")}
+body{font-size:14.5px!important;line-height:1.5!important}#card{gap:0.82rem!important}.prose{font-size:0.95rem!important}.prose p{margin:0.35em 0!important}.ch-board svg{max-width:17.5rem!important}.uc-stage{max-width:240px!important}.gw-svg{max-width:255px!important;max-height:205px!important}.pl-stage{max-width:265px!important}.st-staff svg{max-width:18rem!important}.cm-svg{height:255px!important}canvas{max-height:225px!important}body[data-mode=result] .ch-board svg{max-width:14rem!important}.cm-stage{border-radius:14px!important}.cm-zoom{gap:0.34rem!important;right:0.55rem!important;top:0.55rem!important}.cm-zoom button{width:2rem!important;height:2rem!important;border-radius:999px!important;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:background-color 0.14s,transform 0.14s}.cm-zoom button:hover{transform:scale(1.06)}.cm-eyebrow{font-size:1.12rem!important;font-weight:700!important;letter-spacing:-0.025em!important;text-transform:none!important;color:var(--foreground)!important;line-height:1.22!important}[data-face="locate"] .cm-eyebrow{font-size:0.72rem!important;font-weight:600!important;letter-spacing:0.07em!important;text-transform:uppercase!important;color:var(--muted-foreground)!important}.cm-ask,.e-prompt,.e-q{font-weight:700!important;letter-spacing:-0.022em!important}.cm-input{border-radius:999px!important;padding:0.62rem 1.15rem!important;font-size:0.94rem!important;border:1px solid color-mix(in oklab,var(--foreground) 14%,transparent)!important;background:color-mix(in oklab,var(--foreground) 3%,transparent)!important;transition:border-color 0.16s,box-shadow 0.16s}.cm-input:focus{border-color:var(--highlight)!important;box-shadow:0 0 0 3px color-mix(in oklab,var(--highlight) 20%,transparent)!important}.cm-hint{font-size:0.76rem!important;opacity:0.72}.blank .e-input{border:0!important;border-bottom:1.5px solid color-mix(in oklab,var(--foreground) 30%,transparent)!important;border-radius:5px 5px 1px 1px!important;background:color-mix(in oklab,var(--foreground) 6%,transparent)!important;padding:1px 8px!important;min-width:2.6em;font:500 0.8em/1.35 var(--font-sans)!important;transition:border-color 0.15s,background-color 0.15s}.blank .e-input:focus{border-bottom-color:var(--highlight)!important;background:color-mix(in oklab,var(--highlight) 12%,transparent)!important;box-shadow:none!important;outline:none!important}#answer.e-input{border:0!important;border-bottom:1.5px solid color-mix(in oklab,var(--foreground) 22%,transparent)!important;border-radius:0!important;background:transparent!important;padding:0.45rem 0.2rem!important;box-shadow:none!important;transition:border-color 0.16s}#answer.e-input:focus{border-bottom-color:var(--highlight)!important;box-shadow:none!important;outline:none!important}</style>`;
 // A card focuses its first input when it mounts. Down here that would pull the keyboard (and on a
 // phone, the on-screen keyboard) into a card the visitor only scrolled past, so focus waits until
 // the page says they picked it.
@@ -789,12 +796,32 @@ const SCHEDULERS = {
   monday: /```js\n(\/\/ Next Monday[\s\S]*?)```/.exec(schedDoc)?.[1] ?? "",
 };
 if (!SCHEDULERS.monday) throw new Error("couldn't find the every-monday example in docs/schedulers.md");
+const previewThemes = ["midnight", "snow", "night", "graphite", "dusk", "daylight", "paper"].map(id => {
+  const { name, scheme, vars } = builtinTheme(id)!;
+  const accent = id === "midnight" ? DEFAULT_ACCENT : vars["--highlight"];
+  const onAccent = scheme === "light" ? "#ffffff" : "#0c1112";
+  return [
+    name,
+    vars["--background"],
+    vars["--foreground"],
+    vars["--sidebar"],
+    accent,
+    vars["--card"],
+    vars["--muted-foreground"],
+    vars["--border"],
+    vars["--accent"],
+    vars["--new"],
+    vars["--learn"],
+    vars["--review"],
+    onAccent,
+  ];
+});
 const derivative = itemById("showcase.math.derivative")!;
 const generator = { code: derivative.fields.generator as string, html: highlight(derivative.fields.generator, "js") };
 
 writeFileSync(
   join(out, "data.js"),
-  `// Generated by site/build.ts.\nexport const PRELUDE = ${JSON.stringify(prelude)};\nexport const DEMOS = ${JSON.stringify(demos)};\nexport const TYPE_FILES = ${JSON.stringify(files)};\nexport const GENERATOR = ${JSON.stringify(generator)};\nexport const GALLERY = ${JSON.stringify(gallery)};\nexport const SCHEDULERS = ${JSON.stringify(SCHEDULERS)};\n`,
+  `// Generated by site/build.ts.\nexport const PRELUDE = ${JSON.stringify(prelude)};\nexport const DEMOS = ${JSON.stringify(demos)};\nexport const TYPE_FILES = ${JSON.stringify(files)};\nexport const GENERATOR = ${JSON.stringify(generator)};\nexport const GALLERY = ${JSON.stringify(gallery)};\nexport const SCHEDULERS = ${JSON.stringify(SCHEDULERS)};\nexport const PREVIEW_THEMES = ${JSON.stringify(previewThemes)};\n`,
 );
 
 // The hero's tab strip is in the HTML from the start, so the window isn't empty before the script runs.
@@ -844,18 +871,20 @@ if (fastCache && existsSync(join(fastCache, "live")) && existsSync(join(fastCach
   }
   const versions = new Map<string, string>();
   for (const rel of [
-    "data.js", "assets/site.css", "assets/orbit.css", "assets/modularity.css", "assets/mobile.css", "assets/pages.css", "assets/docs.css", "assets/site.js", "assets/orbit.js", "assets/modularity.js", "assets/minigames.js",
-    "assets/games/game-mst.js", "assets/games/game-optics.js", "assets/games/game-glider.js",
+    "data.js", "assets/site.css", "assets/showcase.css", "assets/modularity.css", "assets/mobile.css", "assets/pages.css", "assets/docs.css", "assets/site.js", "assets/showcase.js", "assets/modularity.js", "assets/minigames.js",
     "assets/page.js", "assets/docs.js", "assets/download.js", "assets/demo-driver.js", "assets/og.png", "favicon.svg", "favicon.ico", "favicon-48x48.png", "favicon-192x192.png", "apple-touch-icon.png", "icon-512.png",
     "assets/video/yt-tour-poster.webp", "assets/video/etude-tour.mp4", "assets/video/etude-tour.webm",
   ]) {
     if (existsSync(join(out, rel))) versions.set(rel, hashOf(rel));
   }
+  const boardV = hashOf("assets/games/board.js");
   const mgPath = join(out, "assets/minigames.js");
   if (existsSync(mgPath)) {
     let mgSrc = readFileSync(mgPath, "utf8");
     for (const mod of ["game-mst.js", "game-optics.js", "game-glider.js"]) {
-      const v = versions.get(`assets/games/${mod}`);
+      const game = join(out, "assets/games", mod);
+      writeFileSync(game, readFileSync(game, "utf8").replaceAll('"./board.js"', `"./board.js?v=${boardV}"`));
+      const v = hashOf(`assets/games/${mod}`);
       if (v) mgSrc = mgSrc.replaceAll(`"./games/${mod}"`, `"./games/${mod}?v=${v}"`);
     }
     writeFileSync(mgPath, mgSrc);
@@ -863,7 +892,7 @@ if (fastCache && existsSync(join(fastCache, "live")) && existsSync(join(fastCach
   }
   if (existsSync(siteJsPath)) {
     let sjs = readFileSync(siteJsPath, "utf8");
-    for (const mod of ["minigames.js", "orbit.js", "modularity.js"]) {
+    for (const mod of ["minigames.js", "showcase.js", "modularity.js"]) {
       const v = versions.get(`assets/${mod}`);
       if (v) sjs = sjs.replaceAll(`"./${mod}"`, `"./${mod}?v=${v}"`);
     }
@@ -891,6 +920,7 @@ if (fastCache && existsSync(join(fastCache, "live")) && existsSync(join(fastCach
     }
   }
   if (existsSync(join(out, "frames"))) htmlDirs.push(join(out, "frames"));
+  if (existsSync(join(out, "frames/gallery"))) htmlDirs.push(join(out, "frames/gallery"));
   for (const dir of htmlDirs) {
     for (const f of readdirSync(dir)) {
       if (!f.endsWith(".html")) continue;

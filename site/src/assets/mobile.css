@@ -13,7 +13,6 @@
 .cmp-mobile-tabs,
 .cmp-expand-btn,
 .plans-jump,
-.own-dots,
 .arch-dots,
 .arch-mob-conduit,
 .arch-mob-pause,
@@ -351,134 +350,6 @@
     padding: 0;
     border: 0;
     margin: 0;
-  }
-
-  /* ----- Act 2 (#practice): Underlined Subject tabs + wrapped Card Type chips ----- */
-  .ex-playground {
-    gap: 1rem;
-  }
-  .ex-rail {
-    gap: 0.78rem;
-    padding-bottom: 0.9rem;
-    border-bottom: 1px solid var(--divider);
-  }
-  .ex-rail-group {
-    gap: 0.35rem;
-  }
-  .ex-rail-label {
-    font-size: 0.68rem;
-    font-weight: 620;
-    letter-spacing: 0.07em;
-    opacity: 0.78;
-  }
-
-  .ex-rail .pill-tabs {
-    gap: 1.15rem;
-    border-bottom: 1px solid var(--divider);
-    padding-top: 0;
-    padding-bottom: 0;
-  }
-  .ex-rail .pill-tabs button {
-    border: 0;
-    border-bottom: 2px solid transparent;
-    border-radius: 0;
-    background: transparent;
-    color: var(--muted-foreground);
-    min-height: 2.75rem;
-    padding: 0.5rem 0 0.62rem;
-    margin-bottom: -1px;
-    font-size: 0.87rem;
-    font-weight: 500;
-    letter-spacing: -0.01em;
-    transition: color 0.16s var(--ease), border-color 0.18s var(--ease);
-  }
-  .ex-rail .pill-tabs button:hover {
-    background: transparent;
-    color: var(--foreground);
-  }
-  .ex-rail .pill-tabs button[aria-selected="true"] {
-    background: transparent;
-    color: var(--foreground);
-    border-bottom-color: var(--brand);
-    font-weight: 620;
-  }
-
-  .ex-rail .ex-chips {
-    display: flex;
-    flex-wrap: wrap;
-    overflow: visible;
-    width: 100%;
-    max-width: 100%;
-    margin-inline: 0;
-    padding: 0;
-    gap: 0.5rem;
-    -webkit-mask-image: none;
-    mask-image: none;
-  }
-  .ex-rail .ex-chip {
-    position: relative;
-    flex: 0 1 auto;
-    white-space: nowrap;
-    min-height: 2.35rem;
-    padding: 0.38rem 0.78rem;
-    border-radius: 10px;
-    border: 1px solid var(--border);
-    background: var(--surface);
-    color: var(--secondary-ink);
-    font-size: 0.82rem;
-    font-weight: 520;
-    letter-spacing: -0.008em;
-    transition: background-color 0.15s var(--ease), color 0.15s var(--ease), border-color 0.15s var(--ease), transform 0.14s var(--ease);
-  }
-  .ex-rail .ex-chip::after {
-    content: "";
-    position: absolute;
-    inset: -4px -2px;
-  }
-  .ex-rail .ex-chip:active {
-    transform: scale(0.97);
-  }
-  .ex-rail .ex-chip[aria-selected="true"] {
-    background: var(--foreground);
-    border-color: transparent;
-    color: var(--background);
-    font-weight: 600;
-  }
-
-  .ex-desc {
-    display: none;
-  }
-  .ex-body {
-    padding: 0.1rem 0 0.25rem;
-    min-height: 12rem;
-  }
-  .ex-foot {
-    margin-top: 0.35rem;
-    padding: 0.55rem 0 0;
-    border-top: 0;
-    gap: 0.6rem;
-  }
-  .ex-foot .btn {
-    min-height: 2.75rem;
-    height: 2.75rem;
-    padding: 0 1.15rem;
-    border-radius: var(--radius-pill);
-    font-size: 0.86rem;
-    font-weight: 580;
-  }
-  .ex-foot .btn-ghost {
-    border-color: transparent;
-    color: var(--secondary-ink);
-    padding: 0 0.75rem;
-  }
-  .ex-foot .btn-primary:disabled {
-    background: color-mix(in oklab, var(--brand) 68%, var(--card));
-    color: #ffffff;
-    border-color: transparent;
-  }
-  [data-theme="dark"] .ex-foot .btn-primary:disabled {
-    background: color-mix(in oklab, var(--brand) 58%, var(--card));
-    color: #0e1416;
   }
 
   /* ----- Act 3 (#memory): Crisp Health/Linear FSRS widget + graded specimen card ----- */
@@ -1153,20 +1024,6 @@
     color: var(--muted-foreground);
   }
 
-  /* ----- FULL-BLEED UNDERLINED TAB RAILS & SINGLE-ROW CHIP STRIP (Practice & Market) ----- */
-  .ex-rail-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    clip-path: inset(50%);
-    white-space: nowrap;
-    border: 0;
-  }
-  .ex-rail .pill-tabs,
   .market-head-row .pill-tabs {
     width: calc(100% + 2.5rem);
     max-width: calc(100% + 2.5rem);
@@ -1182,44 +1039,6 @@
     -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 18px), transparent 100%);
     mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 18px), transparent 100%);
   }
-  .ex-playground {
-    gap: 0.85rem;
-  }
-  .ex-rail {
-    gap: 0.55rem;
-    padding-bottom: 0.6rem;
-  }
-  .ex-rail-group {
-    gap: 0;
-  }
-  .ex-rail .ex-chips {
-    display: flex;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-    width: calc(100% + 2.5rem);
-    max-width: calc(100% + 2.5rem);
-    margin-inline: -1.25rem;
-    padding: 0.1rem 2rem 0.1rem 1.25rem;
-    scroll-padding-inline: 1.25rem;
-    gap: 0.42rem;
-    -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 26px), transparent 100%);
-    mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 26px), transparent 100%);
-  }
-  .ex-rail .ex-chips::-webkit-scrollbar { display: none; }
-  .ex-rail .ex-chip {
-    flex: none;
-    white-space: nowrap;
-    min-height: 2.18rem;
-    padding: 0.28rem 0.78rem;
-    border-radius: 999px;
-  }
-  .ex-foot {
-    margin-top: 0.15rem;
-    padding-top: 0.35rem;
-  }
-
   /* ----- ACT 3 (#memory): 2-Tab Mobile Switcher ----- */
   .mem-mobile-tabs {
     display: grid;
@@ -1804,95 +1623,6 @@
     background: var(--brand);
   }
 
-  /* ----- ACT 4C (#customizable): Calm Hairline Peek Carousel + Centered Dots ----- */
-  .own-grid {
-    display: flex;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    scroll-snap-type: x mandatory;
-    scrollbar-width: none;
-    margin-top: 0.85rem;
-    margin-inline: -1.25rem;
-    padding: 0.1rem 1.25rem 0.3rem;
-    scroll-padding-inline: 1.25rem;
-    gap: 0.75rem;
-  }
-  .own-grid::-webkit-scrollbar { display: none; }
-  .own-card {
-    flex: none;
-    width: 82vw;
-    max-width: 20rem;
-    scroll-snap-align: start;
-    padding: 1rem 1.05rem 1.05rem;
-    gap: 0.42rem;
-    border-radius: 16px;
-    border: 1px solid var(--border);
-    background: var(--card);
-    box-shadow: none;
-  }
-  [data-theme="dark"] .own-card {
-    background: #0a0b0d;
-    border-color: rgba(255, 255, 255, 0.08);
-  }
-  .own-card h3 {
-    font-size: 1.04rem;
-    font-weight: 600;
-    line-height: 1.24;
-    color: var(--foreground);
-  }
-  .own-card p {
-    font-size: 0.9rem;
-    line-height: 1.54;
-    color: var(--secondary-ink);
-  }
-  .own-dots {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.4rem;
-    margin-top: 0.7rem;
-  }
-  .own-dot {
-    position: relative;
-    width: 6px;
-    height: 6px;
-    padding: 0;
-    border: 0;
-    border-radius: 99px;
-    background: var(--border-strong);
-    cursor: pointer;
-    transition: width 0.26s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s var(--ease);
-  }
-  .own-dot::after {
-    content: "";
-    position: absolute;
-    inset: -14px -9px;
-  }
-  .own-dot[aria-current="true"] {
-    width: 22px;
-    background: var(--brand);
-  }
-  .own-principle {
-    margin-top: 0.85rem;
-    padding: 0.78rem 0.95rem;
-    border-radius: 14px;
-    gap: 0.3rem;
-    flex-direction: column;
-    align-items: flex-start;
-  }
-  .own-principle p {
-    flex: none;
-    width: 100%;
-    font-size: 0.9rem;
-    line-height: 1.54;
-  }
-  .own-principle-meta {
-    white-space: normal;
-    font-size: 0.76rem;
-    color: var(--muted-foreground);
-  }
-
   /* ----- ACT 5 (#market): Notion Screen 2 Dramatic Tall Carousel + Right-Aligned <- -> Controls ----- */
   .gallery-rail {
     margin-inline: -1.25rem;
@@ -1903,7 +1633,7 @@
   .gal-card {
     width: 78vw;
     max-width: 19rem;
-    height: 20rem;
+    height: 23.5rem;
     border-radius: 20px;
     transition: transform 0.18s var(--ease);
   }
@@ -3033,7 +2763,6 @@
     width: calc(100% + 0.5rem);
     max-width: calc(100% + 0.5rem);
   }
-  .ex-rail .pill-tabs,
   .market-head-row .pill-tabs {
     width: calc(100% + 2rem);
     max-width: calc(100% + 2rem);
@@ -3041,16 +2770,8 @@
     padding: 0 1.75rem 0 1rem;
     scroll-padding-inline: 1rem;
   }
-  .ex-rail .ex-chips {
-    width: calc(100% + 2rem);
-    max-width: calc(100% + 2rem);
-    margin-inline: -1rem;
-    padding: 0.1rem 1.75rem 0.1rem 1rem;
-    scroll-padding-inline: 1rem;
-  }
   .tri-cols,
   #architecture .arch-pillars,
-  .own-grid,
   .gallery-rail,
   .market-grid,
   .cmp-links,
@@ -3082,7 +2803,6 @@
   .hero-cta .btn-lg,
   .gal-card,
   .gal-dot,
-  .own-dot,
   .arch-dot,
   .arch-mob-pause,
   #architecture .arch-stage .arch-node,

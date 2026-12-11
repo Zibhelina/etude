@@ -22,7 +22,7 @@
 <link rel="preload" href="runtime/vendor/fonts/KaTeX_Math-Italic.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="runtime/vendor/katex.css">
 <link rel="stylesheet" href="assets/site.css">
-<link rel="stylesheet" href="assets/orbit.css">
+<link rel="stylesheet" href="assets/showcase.css">
 <link rel="stylesheet" href="assets/modularity.css">
 <link rel="stylesheet" href="assets/mobile.css">
 <script>(function(){try{var t=localStorage.getItem("etude.site.theme");if(t==="dark"||t==="light"){document.documentElement.dataset.theme=t;var m=document.getElementById("meta-theme");if(m)m.content=t==="dark"?"#0d0e10":"#ffffff";}}catch(e){}})();</script>
@@ -145,46 +145,42 @@
     <div class="wrap">
       <div class="sec-head-left">
         <div>
-          <h2 class="sec-h2">Practice right on the card.<br>Try 28 of them live.</h2>
-          <p class="sec-lead">Pick a subject below to try playable pianos, chess boards, world maps, equations, and code right in your browser.</p>
+          <h2 class="sec-h2">Practice right on the card.</h2>
+          <p class="sec-lead">Play a chord, find a checkmate or solve an equation. Try 30 live cards.</p>
         </div>
       </div>
 
-      <div class="ex-playground" data-examples>
+      <div class="ex-playground" data-examples id="stage">
         <div class="ex-stage">
-          <div class="ex-body">
+          <div class="ex-bar">
+            <button type="button" class="ex-picker" aria-haspopup="dialog" aria-controls="card-menu">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3h5v5H3zM12 3h5v5h-5zM3 12h5v5H3zM12 12h5v5h-5z"/></svg>
+              <span data-current></span>
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m6 8 4 4 4-4"/></svg>
+            </button>
+            <span class="ex-count"></span>
+            <button type="button" data-step="-1" aria-label="Previous card"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m12 5-5 5 5 5"/></svg></button>
+            <button type="button" data-step="1" aria-label="Next card"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m8 5 5 5-5 5"/></svg></button>
+          </div>
+          <div class="ex-body stage-body">
             <div class="rep-loader ex-loader" aria-hidden="true">
-              <div class="sk"><i class="sk-eyebrow"></i><i class="sk-line"></i><i class="sk-line short"></i><i class="sk-block"></i></div>
+              <div class="sk"><i class="sk-line"></i><i class="sk-block"></i></div>
             </div>
           </div>
           <div class="ex-foot">
-            <button type="button" class="btn btn-ghost ex-next-btn" data-ex-next>Another example <span aria-hidden="true">↻</span></button>
+            <button type="button" class="btn btn-ghost ex-next-btn" data-ex-next>Another example</button>
             <div class="verdict ex-verdict" aria-live="polite"></div>
-            <button type="button" class="btn btn-primary ex-check-btn" data-ex-check disabled>Check <kbd>⌘↵</kbd></button>
+            <button type="button" class="btn btn-primary ex-check-btn" data-ex-check data-check disabled>Check <kbd>⌘↵</kbd></button>
           </div>
+          <div class="ex-ratings" hidden></div>
         </div>
-
-        <aside class="ex-rail" aria-label="Card picker">
-          <div class="ex-rail-group">
-            <p class="ex-rail-label">Subject</p>
-            <div class="pill-tabs" role="tablist" aria-label="Subjects">
-              <button type="button" role="tab" data-subject="maps" aria-selected="true">Maps &amp; Science</button>
-              <button type="button" role="tab" data-subject="math" aria-selected="false">Math</button>
-              <button type="button" role="tab" data-subject="music" aria-selected="false">Music</button>
-              <button type="button" role="tab" data-subject="chess" aria-selected="false">Chess &amp; Speed</button>
-              <button type="button" role="tab" data-subject="code" aria-selected="false">Code</button>
-              <button type="button" role="tab" data-subject="languages" aria-selected="false">Languages &amp; Proofs</button>
-            </div>
-          </div>
-          <div class="ex-rail-group">
-            <p class="ex-rail-label">Card type</p>
-            <div class="ex-chips" data-ex-chips role="tablist" aria-label="Card types"></div>
-          </div>
-          <p class="ex-desc" data-ex-desc></p>
-        </aside>
+        <dialog id="card-menu" aria-labelledby="card-menu-title">
+          <header><h3 id="card-menu-title">Choose a card</h3><button type="button" aria-label="Close">×</button></header>
+          <div class="ex-index"></div>
+        </dialog>
       </div>
 
-      <div class="tri-cols">
+      <div class="tri-cols" data-rail>
         <div class="tri-col">
           <h3>Fresh problems every time</h3>
           <p>Cards can swap in new numbers, angles, or chords on every review, so you learn the skill instead of memorizing one example.</p>
@@ -219,12 +215,12 @@
         <article class="mem-col" id="exam">
           <div>
             <h3>Exam scheduling</h3>
-            <p class="spot-desc">Pulls late reviews forward so your whole deck peaks on test day.</p>
+            <p class="spot-desc">Move the exam date to see when this card comes back.</p>
           </div>
           <div class="exam-box">
             <div class="exam-top">
-              <label for="days">Exam in <b data-days>18</b> days</label>
-              <input class="slider" id="days" type="range" min="7" max="45" value="18">
+              <label for="days">Exam in <b data-days>14</b> days</label>
+              <input class="slider" id="days" type="range" min="7" max="45" value="14">
             </div>
             <div class="exam-chart" data-chart></div>
             <div class="exam-legend">
@@ -243,12 +239,12 @@
         <article class="mem-col" id="ai-demo">
           <div>
             <h3>Open-answer grading</h3>
-            <p class="spot-desc">Partial credit for written proofs and explanations.</p>
+            <p class="spot-desc">See how one missing step changes the grade.</p>
           </div>
           <div class="homework">
             <div class="hw-q" data-prompt></div>
-            <div class="hw-a"><span class="hw-tag">Your answer</span><div data-answer></div></div>
-            <div class="hw-grade">
+            <div class="hw-a"><span class="hw-tag">Your answer</span><button type="button" data-base-case aria-pressed="false"></button><div data-answer></div></div>
+            <div class="hw-grade" aria-live="polite">
               <span class="stamp" data-verdict>Partly right</span>
               <span class="hw-score tabular" data-score>—</span>
               <span class="meter"><i data-meter></i></span>
@@ -272,7 +268,7 @@
 
       <div class="mg-showcase" data-minigames>
         <div class="mg-sidebar">
-          <div class="mg-tabs" role="tablist" aria-label="AI-generated mini-game examples">
+          <div class="mg-tabs" data-rail role="tablist" aria-label="AI-generated mini-game examples">
             <button type="button" role="tab" class="mg-tab" data-mg-tab="mst" aria-selected="true">
               <span class="mg-tab-head">
                 <span class="mg-tab-name">Archipelago MST</span>
@@ -321,7 +317,7 @@
         <div class="mg-stage" data-mg-stage></div>
       </div>
 
-      <div class="tri-cols">
+      <div class="tri-cols" data-rail>
         <div class="tri-col">
           <h3>Slides to mini-games in seconds</h3>
           <p>Drop a lecture PDF, chapter, or study sheet into Ask and embed interactive mini-games right inside your notes or decks.</p>
@@ -347,42 +343,37 @@
       <div class="sec-head-left">
         <div>
           <h2 class="sec-h2">Simple on day one.<br>Yours to reshape forever.</h2>
-          <p class="sec-lead">Start studying in seconds with zero setup, then adapt the workspace, visual styling, and engines as your needs grow — without ever losing your files or your workflow to an update.</p>
+          <p class="sec-lead">Try a smaller sidebar, change the theme or open the files behind a deck.</p>
         </div>
         <a class="textlink" href="docs/quickstart">Read Quick Start <span aria-hidden="true">→</span></a>
       </div>
 
-      <div class="own-grid">
-        <article class="own-card">
-          <p class="own-eyebrow">01 · Zero-friction onboarding</p>
-          <h3>Starts as simple as you want</h3>
-          <p>Open the full offline app at <a href="app/">etude.study/app</a> with no account and no install, or launch desktop onboarding with <strong>5 workspace presets</strong> (<em>Simple Flashcards</em>, <em>Note-Taking</em>, <em>Calendar</em>, <em>AI Agents</em>, or <em>Full Study</em>) and <strong>3 comfort levels</strong> (<em>Simple</em>, <em>Standard</em>, <em>Tinker</em>). Every step is skippable, and the UI ships in <strong>18 languages</strong>.</p>
-        </article>
-
-        <article class="own-card">
-          <p class="own-eyebrow">02 · Interface &amp; layout control</p>
-          <h3>Make it your personal space</h3>
-          <p>Right-click any sidebar item to hide screens you don't use (non-destructive). Pick from <strong>7 built-in themes</strong>, edit CSS variables live, remap keyboard shortcuts, or restyle layouts and screens with <strong>Interface Studio</strong> UI plugins — protected by one-key <strong>Safe Mode</strong> (<code>Ctrl+Shift+Alt+0</code>) and <code>prefers-reduced-motion</code> support.</p>
-        </article>
-
-        <article class="own-card">
-          <p class="own-eyebrow">03 · Optional AI without the setup wall</p>
-          <h3>AI removes busywork, never required</h3>
-          <p>AI stays off by default. Turn it on when you want to draft decks from a PDF or grade open proofs: free accounts include <strong>1,000 welcome credits</strong> (+ 100/mo), or connect your existing ChatGPT Plus/Pro account, your own API key, or local Ollama with zero Etude markup.</p>
-        </article>
-
-        <article class="own-card">
-          <p class="own-eyebrow">04 · Local ownership &amp; user direction</p>
-          <h3>Never trapped by a service or an update</h3>
-          <p>Your decks and notes live on your own machine as SQLite and plain Markdown / <code>.etude</code> files, immune to cloud shutdowns. Unlike traditional software where a forced redesign leaves you stuck accepting it, every Etude layer — sidebar, themes, layouts, card types, and schedulers (<code>schedule.js</code>) — stays user-swappable under <strong>AGPL-3.0</strong>.</p>
-        </article>
-      </div>
-
-      <div class="own-dots" data-own-dots aria-label="Customization highlights"></div>
-
-      <div class="own-principle">
-        <p><strong>Design principle:</strong> Etude ships updates to widen flexibility, access, and user customization — never to narrow them or lock you in.</p>
-        <span class="own-principle-meta">42 public releases (v2.0.0 → v3.8.10)</span>
+      <div class="workspace" data-workspace>
+        <div class="ws-controls">
+          <div class="ws-modes" role="group" aria-label="Workspace preview">
+            <button type="button" data-mode="simple" aria-pressed="true">Day one</button>
+            <button type="button" data-mode="layout" aria-pressed="false">Appearance</button>
+            <button type="button" data-mode="ai" aria-pressed="false">Optional AI</button>
+            <button type="button" data-mode="files" aria-pressed="false">Local files</button>
+          </div>
+          <div class="ws-options" data-panel="simple">
+            <p>Study offline at <a href="app/">etude.study/app</a> without an account or install. On desktop, choose from five presets.</p>
+            <label>Workspace preset<select data-preset></select></label>
+          </div>
+          <div class="ws-options" data-panel="layout" hidden>
+            <p>Try seven built-in themes. Change layouts in Interface Studio and recover with Safe Mode.</p>
+            <div class="ws-swatches" role="group" aria-label="Themes"></div>
+            <label><input type="checkbox" data-sidebar checked> Show sidebar</label>
+          </div>
+          <div class="ws-options" data-panel="ai" hidden>
+            <p>Off by default. Start with 1,000 welcome credits on a free account, or use ChatGPT, an API key or local Ollama.</p>
+            <label><input type="checkbox" role="switch" data-ai-switch> Preview Ask Etude</label>
+          </div>
+          <div class="ws-options" data-panel="files" hidden>
+            <p>Decks stay in SQLite. Keep notes as Markdown or .etude files. Even the scheduler is editable. Open source under AGPL-3.0.</p>
+          </div>
+        </div>
+        <div class="ws-window"></div>
       </div>
     </div>
   </section>
@@ -400,64 +391,76 @@
 
       <!-- 6 Painterly Cards — clicking opens a LIVE GLASS PRACTICE MODAL right here! -->
       <div data-gallery>
-        <div class="gallery-rail" data-gal-rail>
+        <div class="gallery-rail" data-rail data-gal-rail>
           <button type="button" class="gal-card" data-try-subject="math" data-try-label="Math">
             <img class="gal-bg" src="assets/art/gallery-math.webp" alt="" width="960" height="960" loading="lazy">
             <div class="gal-scrim"></div>
-            <div class="gal-title">Math <span>Interactive</span></div>
+            <div class="gal-title">Math</div>
+            <div class="specimen" aria-hidden="true"></div>
             <div class="gal-foot">
-              <p>Drag unit circles, plot roots, and check equations right as you type.</p>
-              <span class="gal-cta-pill">▶ Try a card</span>
+              <p>Drag to 60° on the unit circle.</p>
+              <small>Angles · Equations · Plotting</small>
+              <span class="gal-cta-pill">Try a card <span aria-hidden="true">→</span></span>
             </div>
           </button>
 
           <button type="button" class="gal-card" data-try-subject="music" data-try-label="Music">
             <img class="gal-bg" src="assets/art/gallery-music.webp" alt="" width="960" height="960" loading="lazy">
             <div class="gal-scrim"></div>
-            <div class="gal-title">Music <span>Live audio</span></div>
+            <div class="gal-title">Music</div>
+            <div class="specimen" aria-hidden="true"></div>
             <div class="gal-foot">
-              <p>Build chords on a live keyboard and train your ear with real audio.</p>
-              <span class="gal-cta-pill">▶ Try a card</span>
+              <p>Play C major in any inversion.</p>
+              <small>Chords · Ear training · Sight-reading</small>
+              <span class="gal-cta-pill">Try a card <span aria-hidden="true">→</span></span>
             </div>
           </button>
 
           <button type="button" class="gal-card" data-try-subject="maps" data-try-label="Maps & Science">
             <img class="gal-bg" src="assets/art/gallery-med.webp" alt="" width="960" height="960" loading="lazy">
             <div class="gal-scrim"></div>
-            <div class="gal-title">Maps &amp; Science <span>Hands-on</span></div>
+            <div class="gal-title">Maps &amp; Science</div>
+            <div class="specimen" aria-hidden="true"></div>
             <div class="gal-foot">
-              <p>Find countries on zoomable maps, tap all 118 elements, and balance equations.</p>
-              <span class="gal-cta-pill">▶ Try a card</span>
+              <p>Find iron on a blank periodic table.</p>
+              <small>Elements · Maps · Balancing</small>
+              <span class="gal-cta-pill">Try a card <span aria-hidden="true">→</span></span>
             </div>
           </button>
 
           <button type="button" class="gal-card" data-try-subject="code" data-try-label="Code">
             <img class="gal-bg" src="assets/art/gallery-code.webp" alt="" width="960" height="960" loading="lazy">
             <div class="gal-scrim"></div>
-            <div class="gal-title">Code <span>Live tests</span></div>
+            <div class="gal-title">Code</div>
+            <div class="specimen" aria-hidden="true"></div>
             <div class="gal-foot">
-              <p>Write functions against live tests, hunt down bugs, or trace algorithms step by step.</p>
-              <span class="gal-cta-pill">▶ Try a card</span>
+              <p>Convert Roman numerals to integers.</p>
+              <small>Test cases · Debugging · Graphs</small>
+              <span class="gal-cta-pill">Try a card <span aria-hidden="true">→</span></span>
             </div>
           </button>
 
           <button type="button" class="gal-card" data-try-subject="languages" data-try-label="Languages">
             <img class="gal-bg" src="assets/art/gallery-lang.webp" alt="" width="960" height="960" loading="lazy">
             <div class="gal-scrim"></div>
-            <div class="gal-title">Languages <span>Draw &amp; AI</span></div>
+            <div class="gal-title">Languages</div>
+            <div class="specimen" aria-hidden="true"></div>
             <div class="gal-foot">
-              <p>Draw kanji by hand, or write open explanations that AI reads and grades.</p>
-              <span class="gal-cta-pill">▶ Try a card</span>
+              <p>Write “water” in four strokes.</p>
+              <small>Kanji · Fill in the blanks · AI feedback</small>
+              <span class="gal-cta-pill">Try a card <span aria-hidden="true">→</span></span>
             </div>
           </button>
 
           <button type="button" class="gal-card" data-try-subject="chess" data-try-label="Chess & Speed">
             <img class="gal-bg" src="assets/art/gallery-chess.webp" alt="" width="960" height="960" loading="lazy">
             <div class="gal-scrim"></div>
-            <div class="gal-title">Chess &amp; Speed <span>Timed</span></div>
+            <div class="gal-title">Chess &amp; Speed</div>
+            <div class="specimen" aria-hidden="true"></div>
             <div class="gal-foot">
-              <p>Spot checkmates on a real board, plus timed mental math and typing sprints.</p>
-              <span class="gal-cta-pill">▶ Try a card</span>
+              <p>Find the smothered mate in one.</p>
+              <small>Tactics · Mental math · Typing</small>
+              <span class="gal-cta-pill">Try a card <span aria-hidden="true">→</span></span>
             </div>
           </button>
         </div>
@@ -479,7 +482,7 @@
             <h2 class="sec-h2">Share, collaborate, and earn<br>with Etude Market.</h2>
             <p class="sec-lead" data-market-count>Ready to install in one click inside the app.</p>
           </div>
-          <div class="pill-tabs" role="tablist" aria-label="Market catalog">
+          <div class="pill-tabs" data-rail role="tablist" aria-label="Market catalog">
             <button type="button" role="tab" data-kind="deck" aria-selected="true">Decks</button>
             <button type="button" role="tab" data-kind="course" aria-selected="false">Courses</button>
             <button type="button" role="tab" data-kind="type" aria-selected="false">Card types</button>
@@ -487,7 +490,7 @@
             <button type="button" role="tab" data-kind="theme" aria-selected="false">Themes</button>
           </div>
         </div>
-        <div class="market-grid" data-market-grid></div>
+        <div class="market-grid" data-rail data-market-grid></div>
         <div class="market-foot">
           <span class="fineprint">Share your own decks, courses, card types, plugins, or themes straight from Etude.</span>
           <a class="textlink" href="https://github.com/Zibhelina/etude-market">Explore full catalog <span aria-hidden="true">→</span></a>
@@ -604,7 +607,7 @@
       </div>
       <button type="button" class="cmp-expand-btn" data-cmp-expand aria-expanded="false">Show all 9 comparisons</button>
 
-      <div class="cmp-links" aria-label="Detailed comparisons">
+      <div class="cmp-links" data-rail aria-label="Detailed comparisons">
         <a class="cmp-chip" href="vs/anki">Etude vs Anki <span aria-hidden="true">→</span></a>
         <a class="cmp-chip" href="vs/remnote">Etude vs RemNote <span aria-hidden="true">→</span></a>
         <a class="cmp-chip" href="vs/quizlet">Etude vs Quizlet <span aria-hidden="true">→</span></a>
@@ -636,7 +639,7 @@
         <button type="button" role="tab" data-plan-jump="3" aria-selected="false">Max</button>
       </div>
 
-      <div class="plans-grid">
+      <div class="plans-grid" data-rail>
         <article class="plan-card">
           <div class="plan-top">
             <h3>Free</h3>

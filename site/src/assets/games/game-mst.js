@@ -1,617 +1,12 @@
-// ARCHIPELAGO MST — Hand-Painted Maritime Cartography Puzzle (Kruskal's Minimum Spanning Tree)
-// Self-contained ES module: export function mountGame(container, { pt, assetBase }) -> cleanup()
+import { board } from "./board.js";
 
-const STYLE_ID = "gm-mst-style";
-
-const CSS = `
-.gm-mst-root {
-  --parchment-top: #f7efdc;
-  --parchment-bot: #e9d9b7;
-  --ink: #2c1e12;
-  --ink-muted: #6c553b;
-  --brass: #b88433;
-  --brass-dark: #7d5418;
-  --emerald: #26734d;
-  --coral: #c94732;
-  position: relative;
-  width: 100%;
-  box-sizing: border-box;
-  border-radius: 16px;
-  overflow: hidden;
-  background: linear-gradient(180deg, #1b4a56 0%, #0e3d4a 100%);
-  border: 2px solid #9d7132;
-  box-shadow:
-    0 14px 36px rgba(15, 32, 38, 0.26),
-    inset 0 1px 0 rgba(255, 241, 206, 0.45);
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  color: var(--ink);
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.gm-mst-root *, .gm-mst-root *::before, .gm-mst-root *::after {
-  box-sizing: border-box;
-}
-
-/* --- Top Nautical Parchment & Brass Ribbon --- */
-.gm-mst-ribbon {
-  position: relative;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 12px;
-  padding: 9px 14px;
-  background:
-    radial-gradient(ellipse at 18% 0%, rgba(255, 252, 242, 0.85), transparent 60%),
-    linear-gradient(180deg, var(--parchment-top) 0%, var(--parchment-bot) 100%);
-  border-bottom: 2px solid var(--brass);
-  box-shadow:
-    inset 0 -1px 0 rgba(255, 247, 224, 0.7),
-    0 3px 10px rgba(8, 36, 44, 0.22);
-  z-index: 3;
-}
-
-.gm-mst-ribbon::before,
-.gm-mst-ribbon::after {
-  content: "";
-  position: absolute;
-  top: 50%;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  transform: translateY(-50%);
-  background: radial-gradient(circle at 35% 35%, #f5dc99, #8d5f1d);
-  box-shadow: 0 1px 1px rgba(44, 30, 18, 0.35);
-  pointer-events: none;
-}
-.gm-mst-ribbon::before { left: 5px; }
-.gm-mst-ribbon::after { right: 5px; }
-
-.gm-mst-brand {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  min-width: 0;
-  padding-left: 4px;
-}
-
-.gm-mst-crest {
-  width: 30px;
-  height: 30px;
-  flex: 0 0 auto;
-  border-radius: 50%;
-  background: radial-gradient(circle at 32% 28%, #f8e1a2 0%, #c68e35 65%, #7e5316 100%);
-  border: 1.5px solid #6b4512;
-  box-shadow: inset 0 1px 2px rgba(255, 250, 232, 0.75), 0 2px 4px rgba(44, 30, 18, 0.25);
-  display: grid;
-  place-items: center;
-  color: #3a230b;
-}
-
-.gm-mst-title-group {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-}
-
-.gm-mst-kicker {
-  font-size: 9.5px;
-  font-weight: 700;
-  letter-spacing: 0.13em;
-  text-transform: uppercase;
-  color: var(--brass-dark);
-  line-height: 1.1;
-}
-
-.gm-mst-level-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.gm-mst-level-title {
-  margin: 0;
-  font-family: "Fraunces", "Palatino Linotype", "Book Antiqua", Georgia, serif;
-  font-size: 16px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  color: var(--ink);
-  line-height: 1.15;
-  white-space: nowrap;
-}
-
-.gm-mst-level-dots {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.gm-mst-dot {
-  appearance: none;
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  min-width: 32px;
-  min-height: 32px;
-  padding: 0;
-  border-radius: 50%;
-  border: 1px solid rgba(125, 84, 24, 0.45);
-  background: rgba(255, 250, 238, 0.78);
-  color: var(--ink-muted);
-  font-family: "Fraunces", Georgia, serif;
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 1;
-  cursor: pointer;
-  touch-action: manipulation;
-  transition: transform 0.14s ease, background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
-}
-
-.gm-mst-dot:hover {
-  background: #fff8e6;
-  border-color: var(--brass);
-  transform: translateY(-1px);
-}
-
-.gm-mst-dot[data-active="true"] {
-  background: linear-gradient(180deg, #cf983e 0%, #9b6a1e 100%);
-  color: #fffaf0;
-  border-color: #6b4512;
-  box-shadow: inset 0 1px 0 rgba(255, 243, 209, 0.55);
-}
-
-.gm-mst-dot[data-solved="true"]::after {
-  content: "★";
-  position: absolute;
-  top: -2px;
-  right: -2px;
-  color: #ffe28a;
-  font-size: 9px;
-  line-height: 1;
-}
-.gm-mst-dot[data-solved="true"]:not([data-active="true"])::after {
-  color: #b77e1d;
-}
-
-/* --- Brass Ledger & Controls --- */
-.gm-mst-hud {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding-right: 4px;
-}
-
-.gm-mst-ledger {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 5px 10px;
-  border-radius: 9px;
-  background: linear-gradient(180deg, #fdf8eb 0%, #f1e3c4 100%);
-  border: 1.5px solid rgba(145, 99, 32, 0.58);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 1px 2px rgba(44, 30, 18, 0.12);
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.gm-mst-ledger-icon {
-  display: inline-flex;
-  align-items: center;
-  color: var(--brass-dark);
-}
-
-.gm-mst-ledger-val {
-  font-family: "Fraunces", "Palatino Linotype", Georgia, serif;
-  font-weight: 700;
-  font-size: 13.5px;
-  color: var(--ink);
-}
-
-.gm-mst-ledger-sub {
-  font-size: 11px;
-  color: var(--ink-muted);
-  font-weight: 600;
-}
-
-.gm-mst-ledger[data-state="optimal"] {
-  background: linear-gradient(180deg, #e7f6ec 0%, #cdebd7 100%);
-  border-color: #2f8558;
-}
-.gm-mst-ledger[data-state="optimal"] .gm-mst-ledger-val,
-.gm-mst-ledger[data-state="optimal"] .gm-mst-ledger-icon {
-  color: #1f6440;
-}
-
-.gm-mst-ledger[data-state="over"] {
-  background: linear-gradient(180deg, #fdece5 0%, #f8d4c8 100%);
-  border-color: #c94732;
-}
-.gm-mst-ledger[data-state="over"] .gm-mst-ledger-val,
-.gm-mst-ledger[data-state="over"] .gm-mst-ledger-icon {
-  color: #a9321e;
-}
-
-.gm-mst-btn {
-  appearance: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  min-height: 32px;
-  padding: 0 10px;
-  border-radius: 8px;
-  border: 1.5px solid rgba(133, 90, 29, 0.55);
-  background: linear-gradient(180deg, #fcf6e7 0%, #ead8b2 100%);
-  color: var(--ink);
-  font-size: 12px;
-  font-weight: 650;
-  cursor: pointer;
-  touch-action: manipulation;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.78), 0 1px 2px rgba(44, 30, 18, 0.14);
-  transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
-}
-
-.gm-mst-btn:hover:not(:disabled) {
-  background: linear-gradient(180deg, #fffaf0 0%, #f3e4c2 100%);
-  border-color: var(--brass-dark);
-  transform: translateY(-1px);
-}
-
-.gm-mst-btn:active:not(:disabled) {
-  transform: translateY(0);
-}
-
-.gm-mst-btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-.gm-mst-btn-icon {
-  min-width: 32px;
-  padding: 0;
-}
-
-.gm-mst-btn[data-muted="true"] {
-  color: var(--ink-muted);
-  background: linear-gradient(180deg, #efe5cf 0%, #dfd0af 100%);
-}
-
-/* --- Canvas Stage --- */
-.gm-mst-stage {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 16 / 9.4;
-  background: #256e78;
-  overflow: hidden;
-  line-height: 0;
-}
-
-.gm-mst-canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-  cursor: default;
-  touch-action: manipulation;
-}
-
-/* --- Floating Cartographer Banner (Cycle Warning / Over-Budget) --- */
-.gm-mst-banner {
-  position: absolute;
-  left: 50%;
-  bottom: 12px;
-  transform: translate(-50%, 14px);
-  max-width: calc(100% - 24px);
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 14px;
-  border-radius: 11px;
-  background: linear-gradient(180deg, #fdf6e6 0%, #f0e0be 100%);
-  border: 1.5px solid var(--brass);
-  box-shadow: 0 8px 24px rgba(10, 34, 42, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.85);
-  color: var(--ink);
-  font-size: 12.5px;
-  font-weight: 600;
-  line-height: 1.3;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.22s ease, transform 0.22s cubic-bezier(0.2, 0.9, 0.25, 1);
-  z-index: 4;
-}
-
-.gm-mst-banner[data-visible="true"] {
-  opacity: 1;
-  transform: translate(-50%, 0);
-}
-
-.gm-mst-banner[data-kind="cycle"] {
-  background: linear-gradient(180deg, #fff2ed 0%, #fad8cc 100%);
-  border-color: #c94732;
-  color: #6a1d10;
-}
-
-.gm-mst-banner[data-kind="over"] {
-  background: linear-gradient(180deg, #fff7e6 0%, #f7e3b5 100%);
-  border-color: #b7791f;
-  color: #55350a;
-}
-
-.gm-mst-banner-dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  flex: 0 0 auto;
-  background: var(--brass);
-}
-.gm-mst-banner[data-kind="cycle"] .gm-mst-banner-dot {
-  background: #d8432b;
-  box-shadow: 0 0 0 3px rgba(216, 67, 43, 0.22);
-}
-.gm-mst-banner[data-kind="over"] .gm-mst-banner-dot {
-  background: #c78117;
-  box-shadow: 0 0 0 3px rgba(199, 129, 23, 0.22);
-}
-
-/* --- Sculpted Victory Wax-Seal Stamp --- */
-.gm-mst-victory {
-  position: absolute;
-  left: 50%;
-  bottom: 10px;
-  transform: translate(-50%, 18px) scale(0.94);
-  width: min(490px, calc(100% - 22px));
-  padding: 10px 15px;
-  border-radius: 13px;
-  background:
-    radial-gradient(ellipse at 50% 0%, rgba(255, 252, 238, 0.95), transparent 70%),
-    linear-gradient(180deg, #fbf3de 0%, #ecd9ae 100%);
-  border: 2px solid #b57f28;
-  box-shadow:
-    0 14px 34px rgba(8, 30, 38, 0.48),
-    0 0 0 3px rgba(246, 217, 140, 0.28),
-    inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.3s ease, transform 0.34s cubic-bezier(0.2, 0.95, 0.28, 1.05);
-  z-index: 5;
-  line-height: 1.3;
-}
-
-.gm-mst-victory[data-visible="true"] {
-  opacity: 1;
-  transform: translate(-50%, 0) scale(1);
-  pointer-events: auto;
-}
-
-.gm-mst-stamp-badge {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.gm-mst-stamp-seal {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-family: "Fraunces", "Palatino Linotype", Georgia, serif;
-  font-size: 13.5px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  color: #1f5e3e;
-  text-transform: uppercase;
-}
-
-.gm-mst-stamp-star {
-  display: inline-grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #ffe696, #c68824);
-  color: #4b2d06;
-  font-size: 11px;
-  box-shadow: 0 1px 3px rgba(44, 30, 18, 0.28);
-  flex: 0 0 auto;
-}
-
-.gm-mst-stamp-sub {
-  font-size: 12px;
-  color: #5b432a;
-  font-weight: 500;
-}
-
-.gm-mst-next-btn {
-  appearance: none;
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 38px;
-  padding: 8px 14px;
-  border-radius: 10px;
-  border: 1.5px solid #6b4310;
-  background: linear-gradient(180deg, #d79e3f 0%, #a56e1d 100%);
-  color: #fffbf0;
-  font-family: "Fraunces", "Palatino Linotype", Georgia, serif;
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-  touch-action: manipulation;
-  box-shadow: inset 0 1px 0 rgba(255, 241, 198, 0.65), 0 3px 8px rgba(44, 30, 18, 0.28);
-  transition: transform 0.14s ease, filter 0.14s ease;
-  white-space: nowrap;
-}
-
-.gm-mst-next-btn:hover {
-  filter: brightness(1.07);
-  transform: translateY(-1px);
-}
-
-/* --- Subtle Cartographer's Footer Strip --- */
-.gm-mst-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 7px 14px;
-  background: linear-gradient(180deg, #efe2c4 0%, #e4d2ac 100%);
-  border-top: 1.5px solid rgba(154, 108, 41, 0.55);
-  font-size: 11.5px;
-  color: var(--ink-muted);
-}
-
-.gm-mst-hint {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-  font-weight: 500;
-  line-height: 1.35;
-}
-
-.gm-mst-hint-key {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 1px 6px;
-  border-radius: 5px;
-  background: rgba(255, 250, 238, 0.85);
-  border: 1px solid rgba(145, 99, 32, 0.4);
-  font-family: "Fraunces", Georgia, serif;
-  font-size: 10.5px;
-  font-weight: 700;
-  color: var(--ink);
-  flex: 0 0 auto;
-}
-
-.gm-mst-rule-tag {
-  font-family: "Fraunces", Georgia, serif;
-  font-style: italic;
-  font-size: 11.5px;
-  color: #6b4e2b;
-  white-space: nowrap;
-}
-
-/* --- Responsive Mobile Craft (390px phone+) --- */
-@media (max-width: 560px) {
-  .gm-mst-ribbon {
-    padding: 8px 10px;
-    gap: 6px;
-  }
-  .gm-mst-ribbon::before,
-  .gm-mst-ribbon::after {
-    display: none;
-  }
-  .gm-mst-brand {
-    padding-left: 0;
-    width: 100%;
-    gap: 7px;
-  }
-  .gm-mst-crest {
-    width: 26px;
-    height: 26px;
-  }
-  .gm-mst-kicker {
-    display: none;
-  }
-  .gm-mst-title-group {
-    flex: 1 1 auto;
-  }
-  .gm-mst-level-row {
-    width: 100%;
-    justify-content: space-between;
-  }
-  .gm-mst-level-title {
-    font-size: 14.5px;
-  }
-  .gm-mst-dot {
-    width: 32px;
-    height: 32px;
-    min-width: 32px;
-    min-height: 32px;
-    font-size: 11px;
-  }
-  .gm-mst-hud {
-    width: 100%;
-    justify-content: space-between;
-    padding-right: 0;
-    gap: 5px;
-  }
-  .gm-mst-ledger {
-    padding: 5px 8px;
-    font-size: 11.5px;
-    gap: 4px;
-  }
-  .gm-mst-ledger-sub {
-    display: none;
-  }
-  .gm-mst-ledger-val {
-    font-size: 13px;
-  }
-  .gm-mst-btn {
-    min-height: 36px;
-    min-width: 36px;
-    padding: 0 9px;
-  }
-  .gm-mst-btn-icon {
-    min-width: 36px;
-  }
-  .gm-mst-btn-label {
-    display: none;
-  }
-  .gm-mst-stage {
-    aspect-ratio: 4 / 4.25;
-    min-height: 360px;
-  }
-  .gm-mst-banner {
-    bottom: 8px;
-    padding: 7px 11px;
-    font-size: 11.5px;
-  }
-  .gm-mst-victory {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 8px;
-    bottom: 8px;
-    padding: 10px 12px;
-  }
-  .gm-mst-next-btn {
-    justify-content: center;
-    min-height: 44px;
-    font-size: 13px;
-  }
-  .gm-mst-footer {
-    padding: 7px 10px;
-    font-size: 11px;
-  }
-  .gm-mst-rule-tag {
-    display: none;
-  }
-}
-`;
-
-// 6 handcrafted alpha-keyed Ghibli island sprites with custom warm-light anchor points (normalized to sprite box)
 const ISLAND_SPRITE_META = [
   { file: "mst-island-0.webp", ratio: 311 / 360, glowX: -0.08, glowY: -0.34, scaleBias: 1.02 }, // 0: Stone Lighthouse Cove
-  { file: "mst-island-1.webp", ratio: 300 / 360, glowX: 0.03, glowY: -0.10, scaleBias: 1.04 },  // 1: Wooden Windmill & Wheat Isle
-  { file: "mst-island-2.webp", ratio: 248 / 360, glowX: 0.06, glowY: -0.06, scaleBias: 1.08 },  // 2: Terracotta Harbor Village
-  { file: "mst-island-3.webp", ratio: 306 / 359, glowX: -0.04, glowY: -0.24, scaleBias: 1.00 }, // 3: Mossy Watchtower & Cherry Tree
-  { file: "mst-island-4.webp", ratio: 256 / 360, glowX: 0.04, glowY: -0.28, scaleBias: 1.06 },  // 4: Sailboat Dock & Lantern Pier
-  { file: "mst-island-5.webp", ratio: 300 / 360, glowX: 0.10, glowY: -0.28, scaleBias: 1.04 },  // 5: Cliffside Observatory Dome
+  { file: "mst-island-1.webp", ratio: 300 / 360, glowX: 0.03, glowY: -0.1, scaleBias: 1.04 }, // 1: Wooden Windmill & Wheat Isle
+  { file: "mst-island-2.webp", ratio: 248 / 360, glowX: 0.06, glowY: -0.06, scaleBias: 1.08 }, // 2: Terracotta Harbor Village
+  { file: "mst-island-3.webp", ratio: 306 / 359, glowX: -0.04, glowY: -0.24, scaleBias: 1.0 }, // 3: Mossy Watchtower & Cherry Tree
+  { file: "mst-island-4.webp", ratio: 256 / 360, glowX: 0.04, glowY: -0.28, scaleBias: 1.06 }, // 4: Sailboat Dock & Lantern Pier
+  { file: "mst-island-5.webp", ratio: 300 / 360, glowX: 0.1, glowY: -0.28, scaleBias: 1.04 }, // 5: Cliffside Observatory Dome
 ];
 
 // Verified planar levels with normalized coordinates (nx, ny in 0..1) and exact Kruskal optimal MST sums (14, 16, 18)
@@ -623,12 +18,12 @@ export const MST_LEVELS = [
     titlePt: "I · Baía Esmeralda",
     optimal: 14,
     nodes: [
-      { id: "A", nx: 0.12, ny: 0.50, sprite: 0, scale: 1.00, flip: false },
+      { id: "A", nx: 0.12, ny: 0.5, sprite: 0, scale: 1.0, flip: false },
       { id: "B", nx: 0.37, ny: 0.21, sprite: 1, scale: 0.98, flip: false },
-      { id: "C", nx: 0.37, ny: 0.79, sprite: 2, scale: 1.00, flip: false },
-      { id: "D", nx: 0.64, ny: 0.21, sprite: 3, scale: 1.00, flip: false },
+      { id: "C", nx: 0.37, ny: 0.79, sprite: 2, scale: 1.0, flip: false },
+      { id: "D", nx: 0.64, ny: 0.21, sprite: 3, scale: 1.0, flip: false },
       { id: "E", nx: 0.64, ny: 0.79, sprite: 4, scale: 0.98, flip: false },
-      { id: "F", nx: 0.88, ny: 0.50, sprite: 5, scale: 1.02, flip: false },
+      { id: "F", nx: 0.88, ny: 0.5, sprite: 5, scale: 1.02, flip: false },
     ],
     edges: [
       { u: 0, v: 1, w: 3 },
@@ -651,10 +46,10 @@ export const MST_LEVELS = [
     nodes: [
       { id: "A", nx: 0.13, ny: 0.48, sprite: 4, scale: 0.98, flip: false },
       { id: "B", nx: 0.35, ny: 0.19, sprite: 0, scale: 0.98, flip: false },
-      { id: "C", nx: 0.72, ny: 0.20, sprite: 5, scale: 1.00, flip: false },
-      { id: "D", nx: 0.50, ny: 0.51, sprite: 2, scale: 1.02, flip: false },
+      { id: "C", nx: 0.72, ny: 0.2, sprite: 5, scale: 1.0, flip: false },
+      { id: "D", nx: 0.5, ny: 0.51, sprite: 2, scale: 1.02, flip: false },
       { id: "E", nx: 0.32, ny: 0.82, sprite: 1, scale: 0.98, flip: false },
-      { id: "F", nx: 0.86, ny: 0.69, sprite: 3, scale: 1.00, flip: false },
+      { id: "F", nx: 0.86, ny: 0.69, sprite: 3, scale: 1.0, flip: false },
     ],
     edges: [
       { u: 0, v: 1, w: 5 },
@@ -676,13 +71,13 @@ export const MST_LEVELS = [
     titlePt: "III · Atol da Coroa",
     optimal: 18,
     nodes: [
-      { id: "A", nx: 0.11, ny: 0.50, sprite: 0, scale: 0.95, flip: false },
+      { id: "A", nx: 0.11, ny: 0.5, sprite: 0, scale: 0.95, flip: false },
       { id: "B", nx: 0.32, ny: 0.19, sprite: 1, scale: 0.94, flip: false },
       { id: "C", nx: 0.32, ny: 0.81, sprite: 2, scale: 0.96, flip: false },
-      { id: "D", nx: 0.50, ny: 0.50, sprite: 5, scale: 1.02, flip: false },
+      { id: "D", nx: 0.5, ny: 0.5, sprite: 5, scale: 1.02, flip: false },
       { id: "E", nx: 0.69, ny: 0.19, sprite: 3, scale: 0.95, flip: false },
       { id: "F", nx: 0.69, ny: 0.81, sprite: 4, scale: 0.95, flip: false },
-      { id: "G", nx: 0.89, ny: 0.50, sprite: 0, scale: 0.95, flip: true },
+      { id: "G", nx: 0.89, ny: 0.5, sprite: 0, scale: 0.95, flip: true },
     ],
     edges: [
       { u: 0, v: 1, w: 5 },
@@ -734,9 +129,7 @@ export function createUnionFind(n) {
 
 export function computeKruskalMST(level) {
   const uf = createUnionFind(level.nodes.length);
-  const sorted = level.edges
-    .map((e, ei) => ({ ...e, ei }))
-    .sort((a, b) => a.w - b.w || a.ei - b.ei);
+  const sorted = level.edges.map((e, ei) => ({ ...e, ei })).sort((a, b) => a.w - b.w || a.ei - b.ei);
   const chosen = [];
   let weight = 0;
   for (const e of sorted) {
@@ -1003,48 +396,30 @@ function drawCover(ctx, img, w, h) {
 export function mountGame(container, { pt = false, assetBase = "assets/games/" } = {}) {
   if (!container) return () => {};
 
-  if (!document.getElementById(STYLE_ID)) {
-    const style = document.createElement("style");
-    style.id = STYLE_ID;
-    style.dataset.gm = "mst";
-    style.textContent = CSS;
-    document.head.appendChild(style);
-  }
-
   const T = pt
     ? {
-        kicker: "Arquipélago · Kruskal MST",
-        optimal: "ótimo",
-        timber: "madeiras",
-        islands: "ilhas",
         undo: "Desfazer",
         reset: "Limpar",
         mute: "Silenciar",
         unmute: "Ativar som",
-        hintTap: "Toque em qualquer rota pontilhada para construir uma ponte. Toque de novo para remover.",
-        ruleTag: "Regra de Kruskal: menor custo, zero ciclos",
-        cycleMsg: (chain, w) => `Ciclo bloqueado! ${chain} já estão ligadas — economize ${w} madeiras!`,
-        overMsg: (cost, opt) => `Todas as ilhas ligadas (${cost} madeiras), mas o ótimo é ${opt}! Toque numa ponte cara para trocar.`,
-        stampTitle: (opt) => `AGM ÓTIMA ★ · ${opt} MADEIRAS`,
-        stampSub: (n) => `${n} ilhas ligadas pelo menor custo de Kruskal!`,
-        nextBtn: "Próximo Arquipélago →",
-        replayBtn: "Navegar de Novo ↻",
+        hintTap: "Toque nos custos para ligar todas as ilhas pelo menor valor.",
+        cycleMsg: (chain, w) => `${chain} já liga as ilhas. A ponte de custo ${w} fecharia um ciclo.`,
+        overMsg: (cost, opt) => `Custo de ${cost} para ligar as ilhas. Troque uma ponte para chegar a ${opt}.`,
+        stampTitle: (opt) => `CUSTO MÍNIMO ★ · ${opt}`,
+        stampSub: (n) => `Você conectou as ${n} ilhas.`,
+        nextBtn: "Próximo mapa →",
+        replayBtn: "Jogar de novo ↻",
       }
     : {
-        kicker: "Archipelago · Kruskal MST",
-        optimal: "optimal",
-        timber: "timber",
-        islands: "islands",
         undo: "Undo",
         reset: "Reset",
         mute: "Mute",
         unmute: "Unmute",
-        hintTap: "Tap any dotted sea route to build a timber bridge. Tap again to dismantle.",
-        ruleTag: "Kruskal's rule: cheapest spans, zero cycles",
-        cycleMsg: (chain, w) => `Cycle! ${chain} are already linked — save ${w} timber!`,
-        overMsg: (cost, opt) => `All islands linked (${cost} timber), but optimal MST is ${opt}! Tap a pricey bridge to swap.`,
+        hintTap: "Tap a cost to add or remove a bridge. Connect every island.",
+        cycleMsg: (chain, w) => `Cycle blocked · ${chain} already connects these islands. Saved ${w} timber.`,
+        overMsg: (cost, opt) => `Connected for ${cost} timber. Swap out a bridge to reach ${opt}.`,
         stampTitle: (opt) => `OPTIMAL MST ★ · ${opt} TIMBER`,
-        stampSub: (n) => `All ${n} islands linked at minimum Kruskal cost!`,
+        stampSub: (n) => `All ${n} islands linked at minimum cost.`,
         nextBtn: "Next Archipelago →",
         replayBtn: "Sail Again ↻",
       };
@@ -1052,109 +427,16 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
   const base = assetBase.endsWith("/") ? assetBase : `${assetBase}/`;
   const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
 
-  container.innerHTML = `
-    <div class="gm-mst-root" data-gm-mst>
-      <header class="gm-mst-ribbon">
-        <div class="gm-mst-brand">
-          <div class="gm-mst-crest" aria-hidden="true">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none">
-              <circle cx="12" cy="12" r="9.5" stroke="currentColor" stroke-width="1.5" opacity="0.65"/>
-              <path d="M12 2.5L14.2 9.8L21.5 12L14.2 14.2L12 21.5L9.8 14.2L2.5 12L9.8 9.8L12 2.5Z" fill="currentColor"/>
-              <circle cx="12" cy="12" r="2.2" fill="#f7e3a8"/>
-            </svg>
-          </div>
-          <div class="gm-mst-title-group">
-            <span class="gm-mst-kicker">${T.kicker}</span>
-            <div class="gm-mst-level-row">
-              <h3 class="gm-mst-level-title" data-el="title"></h3>
-              <div class="gm-mst-level-dots" data-el="dots" role="tablist">
-                ${MST_LEVELS.map(
-                  (lv, i) =>
-                    `<button type="button" class="gm-mst-dot" data-lv="${i}" aria-label="${pt ? lv.titlePt : lv.titleEn}">${lv.numeral}</button>`
-                ).join("")}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="gm-mst-hud">
-          <div class="gm-mst-ledger" data-el="timber-ledger" title="${T.timber}">
-            <span class="gm-mst-ledger-icon" aria-hidden="true">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-                <path d="M4 7h16M4 12h16M4 17h16M7 5v14M17 5v14"/>
-              </svg>
-            </span>
-            <span class="gm-mst-ledger-val" data-el="timber-val">0 / 14</span>
-            <span class="gm-mst-ledger-sub">${T.optimal}</span>
-          </div>
-
-          <div class="gm-mst-ledger" data-el="islands-ledger" title="${T.islands}">
-            <span class="gm-mst-ledger-icon" aria-hidden="true">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="12" cy="5" r="2.5"/>
-                <path d="M12 7.5v12M5 13c0 4.5 3.1 7 7 7s7-2.5 7-7"/>
-                <path d="M8 10h8"/>
-              </svg>
-            </span>
-            <span class="gm-mst-ledger-val" data-el="islands-val">0 / 6</span>
-          </div>
-
-          <button type="button" class="gm-mst-btn" data-action="undo" aria-label="${T.undo}" title="${T.undo}">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M9 14L4 9l5-5"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/>
-            </svg>
-            <span class="gm-mst-btn-label">${T.undo}</span>
-          </button>
-
-          <button type="button" class="gm-mst-btn" data-action="reset" aria-label="${T.reset}" title="${T.reset}">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>
-            </svg>
-            <span class="gm-mst-btn-label">${T.reset}</span>
-          </button>
-
-          <button type="button" class="gm-mst-btn gm-mst-btn-icon" data-action="mute" aria-label="${T.mute}" title="${T.mute}">
-            <svg data-el="vol-on" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.8 5.5a9 9 0 0 1 0 13"/>
-            </svg>
-            <svg data-el="vol-off" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="display:none">
-              <path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M22 9l-6 6M16 9l6 6"/>
-            </svg>
-          </button>
-        </div>
-      </header>
-
-      <div class="gm-mst-stage" data-el="stage">
-        <canvas class="gm-mst-canvas"></canvas>
-
-        <div class="gm-mst-banner" data-el="banner" role="status" aria-live="polite">
-          <span class="gm-mst-banner-dot"></span>
-          <span data-el="banner-text"></span>
-        </div>
-
-        <div class="gm-mst-victory" data-el="victory" role="status" aria-live="polite">
-          <div class="gm-mst-stamp-badge">
-            <div class="gm-mst-stamp-seal">
-              <span class="gm-mst-stamp-star">★</span>
-              <span data-el="stamp-title"></span>
-            </div>
-            <div class="gm-mst-stamp-sub" data-el="stamp-sub"></div>
-          </div>
-          <button type="button" class="gm-mst-next-btn" data-action="next"></button>
-        </div>
-      </div>
-
-      <footer class="gm-mst-footer">
-        <span class="gm-mst-hint">
-          <span class="gm-mst-hint-key">★</span>
-          <span>${T.hintTap}</span>
-        </span>
-        <span class="gm-mst-rule-tag">${T.ruleTag}</span>
-      </footer>
-    </div>
-  `;
-
-  const root = container.querySelector("[data-gm-mst]");
+  const root = board(
+    container,
+    "mst",
+    MST_LEVELS,
+    pt,
+    T,
+    `<span data-el="timber-ledger">${pt ? "Custo" : "Cost"} <b data-el="timber-val"></b></span>
+    <span data-el="islands-ledger">${pt ? "Pontes" : "Bridges"} <b data-el="islands-val"></b></span>`,
+    `<span>${T.hintTap}</span><span class="gm-mst-rule-tag"></span>`
+  );
   const stageEl = root.querySelector('[data-el="stage"]');
   const canvas = root.querySelector("canvas");
   const ctx = canvas.getContext("2d");
@@ -1174,9 +456,12 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
   const muteBtn = root.querySelector('[data-action="mute"]');
   const volOnIcon = root.querySelector('[data-el="vol-on"]');
   const volOffIcon = root.querySelector('[data-el="vol-off"]');
-  const dotBtns = [...root.querySelectorAll(".gm-mst-dot")];
+  const dotBtns = [...root.querySelectorAll("[data-lv]")];
 
   const audio = createAudioEngine();
+  const rule = root.querySelector(".gm-mst-rule-tag");
+  let bargain = -1;
+  let celebration = 0;
 
   // ---- Responsive Canvas Sizing (True CSS px + capped DPR <= 2) ----
   let cw = 840;
@@ -1207,17 +492,17 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
 
   // ---- Ambient Sea Life (normalized coords) ----
   const shimmers = Array.from({ length: 24 }, (_, i) => ({
-    nx: 0.05 + (((i * 173) % 900) / 1000),
-    ny: 0.06 + (((i * 97) % 880) / 1000),
+    nx: 0.05 + ((i * 173) % 900) / 1000,
+    ny: 0.06 + ((i * 97) % 880) / 1000,
     w: 10 + (i % 4) * 4,
     phase: i * 0.9,
     speed: 1.2 + (i % 5) * 0.25,
   }));
 
   const boats = [
-    { nx: 0.50, ny: 0.36, rx: 0.05, ry: 0.045, phase: 0.3, speed: 0.22, tint: "#fff5df" },
+    { nx: 0.5, ny: 0.36, rx: 0.05, ry: 0.045, phase: 0.3, speed: 0.22, tint: "#fff5df" },
     { nx: 0.23, ny: 0.72, rx: 0.042, ry: 0.04, phase: 2.1, speed: -0.18, tint: "#fde7c4" },
-    { nx: 0.78, ny: 0.28, rx: 0.038, ry: 0.035, phase: 4.4, speed: 0.20, tint: "#fff7e8" },
+    { nx: 0.78, ny: 0.28, rx: 0.038, ry: 0.035, phase: 4.4, speed: 0.2, tint: "#fff7e8" },
   ];
 
   // ---- Game State ----
@@ -1244,10 +529,8 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
 
   function layoutScale() {
     const compact = cw < 520;
-    const baseIslandW = compact
-      ? Math.max(58, Math.min(76, cw * 0.19))
-      : Math.max(82, Math.min(116, cw * 0.125));
-    const medR = compact ? 16.5 : 17.5;
+    const baseIslandW = compact ? Math.max(52, Math.min(78, cw * 0.174)) : Math.max(82, Math.min(132, cw * 0.155));
+    const medR = compact ? 12.5 : 15.5;
     const trim = baseIslandW * 0.34;
     return { compact, baseIslandW, medR, trim };
   }
@@ -1255,9 +538,9 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
   function recomputeLayout() {
     const lv = currentLevel();
     const { compact, trim } = layoutScale();
-    const padX = compact ? Math.max(24, cw * 0.06) : Math.max(38, cw * 0.055);
-    const padTop = compact ? Math.max(34, ch * 0.09) : Math.max(36, ch * 0.08);
-    const padBot = compact ? Math.max(46, ch * 0.12) : Math.max(46, ch * 0.10);
+    const padX = compact ? cw * 0.02 : cw * 0.026;
+    const padTop = compact ? ch * 0.03 : ch * 0.055;
+    const padBot = compact ? ch * 0.04 : ch * 0.055;
     const innerW = Math.max(120, cw - padX * 2);
     const innerH = Math.max(120, ch - padTop - padBot);
 
@@ -1270,7 +553,7 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
   }
 
   function resizeCanvas() {
-    const rect = stageEl.getBoundingClientRect();
+    const rect = { width: stageEl.clientWidth, height: stageEl.clientHeight };
     if (!rect.width || !rect.height) return;
     cw = rect.width;
     ch = rect.height;
@@ -1318,9 +601,7 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
   }
 
   function spawnBridgeSplashes(curve, isRemove = false) {
-    const pal = isRemove
-      ? ["#f7f2e3", "#b8edf0", "#c99555"]
-      : ["#ffffff", "#d5f4f5", "#e2b169", "#c88d48"];
+    const pal = isRemove ? ["#f7f2e3", "#b8edf0", "#c99555"] : ["#ffffff", "#d5f4f5", "#e2b169", "#c88d48"];
     [0.2, 0.5, 0.8].forEach((t) => {
       const p = quadPoint(curve.ax, curve.ay, curve.cx, curve.cy, curve.bx, curve.by, t);
       spawnSplash(p.x, p.y, isRemove ? 4 : 6, pal);
@@ -1359,12 +640,18 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
       totalCost += e.w;
     });
 
-    const comps = uf.countComponents();
-    const linked = builtEdges.size === 0 ? 0 : n - comps + 1;
-    const allConnected = comps === 1;
+    const allConnected = uf.countComponents() === 1;
+    // Kruskal chooses a minimum-cost edge crossing two current components.
+    bargain = -1;
+    lv.edges.forEach(({ u, v, w }, i) => {
+      if (uf.find(u) !== uf.find(v) && (bargain < 0 || w < lv.edges[bargain].w)) bargain = i;
+    });
+    const hint = lv.edges[bargain];
+    rule.textContent = hint ? `Kruskal → ${lv.nodes[hint.u].id}–${lv.nodes[hint.v].id} · ${hint.w}` : "";
+    if (!allConnected) victoryGlow = celebration = 0;
 
     timberValEl.textContent = `${totalCost} / ${lv.optimal}`;
-    islandsValEl.textContent = `${linked} / ${n}`;
+    islandsValEl.textContent = `${builtEdges.size} / ${n - 1}`;
     undoBtn.disabled = history.length === 0;
     resetBtn.disabled = builtEdges.size === 0;
 
@@ -1377,6 +664,7 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
         updateDots();
         hideBanner();
         victoryGlow = 1;
+        celebration = 2.6;
         stampTitleEl.textContent = T.stampTitle(lv.optimal);
         stampSubEl.textContent = T.stampSub(n);
         nextBtn.textContent = levelIdx < MST_LEVELS.length - 1 ? T.nextBtn : T.replayBtn;
@@ -1405,6 +693,7 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
     dotBtns.forEach((btn) => {
       const idx = Number(btn.dataset.lv);
       btn.dataset.active = String(idx === levelIdx);
+      btn.setAttribute("aria-pressed", btn.dataset.active);
       btn.dataset.solved = String(solvedLevels.has(idx));
     });
   }
@@ -1423,7 +712,7 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
     particles = [];
     ripples = [];
     fireflies = [];
-    titleEl.textContent = pt ? lv.titlePt : lv.titleEn;
+    titleEl.textContent = (pt ? lv.titlePt : lv.titleEn).split(" · ").at(-1);
     victoryEl.dataset.visible = "false";
     hideBanner();
     updateDots();
@@ -1462,7 +751,7 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
         ? found.nodePath.map((ni) => lv.nodes[ni].id).join("–")
         : `${lv.nodes[edge.u].id}–${lv.nodes[edge.v].id}`;
 
-      cycleFlash = { rejectedEi: ei, loopEdges, life: 1.25, maxLife: 1.25 };
+      cycleFlash = { rejectedEi: ei, loopEdges, path: found.nodePath, life: 2.4, maxLife: 2.4 };
       if (!reducedMotion) shakeMag = 4.0;
       spawnRipple(curve.mid.x, curve.mid.y, "rgba(235, 82, 58, 0.85)", 42);
       spawnSplash(curve.mid.x, curve.mid.y, 9, ["#ff6e54", "#ffb570", "#fff0db"]);
@@ -1583,7 +872,7 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
   }
 
   function onKeyDown(ev) {
-    if (!document.body.contains(root) || !inView) return;
+    if (!root.contains(document.activeElement) || !inView) return;
     const tag = document.activeElement?.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA") return;
     if ((ev.key === "z" || ev.key === "Z") && (ev.metaKey || ev.ctrlKey || !ev.shiftKey)) {
@@ -1613,7 +902,7 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
 
   canvas.addEventListener("pointermove", onPointerMove);
   canvas.addEventListener("pointerleave", onPointerLeave);
-  canvas.addEventListener("pointerdown", onPointerDown);
+  canvas.addEventListener("click", onPointerDown);
   undoBtn.addEventListener("click", onUndoClick);
   resetBtn.addEventListener("click", onResetClick);
   muteBtn.addEventListener("click", onMuteClick);
@@ -1659,11 +948,75 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
       ctx.restore();
     }
 
-    // Fine antique brass nautical chart inner border
+    // Two drifting wave fields produce narrow caustic bands in the shallows.
     ctx.save();
-    ctx.strokeStyle = "rgba(242, 217, 157, 0.30)";
-    ctx.lineWidth = 1.2;
-    ctx.strokeRect(9.5, 9.5, cw - 19, ch - 19);
+    ctx.globalCompositeOperation = "screen";
+    for (let j = 0; j < 36; j++) {
+      const x = ((j * 173 + time * 4) % (cw + 150)) - 100;
+      const y = (j * 97) % ch;
+      ctx.lineWidth = 1 + Math.cos(j + time) * 0.6;
+      ctx.strokeStyle = "rgba(192,252,224,.22)";
+      ctx.beginPath();
+      for (let k = 0; k <= 12; k++) {
+        const dy = 3 * Math.sin(k * 0.7 + time + j) + 5 * Math.sin(k * 0.4 - time * 0.8);
+        ctx.lineTo(x + k * 7, y + dy);
+      }
+      ctx.stroke();
+    }
+    const sun = ctx.createRadialGradient(cw * 0.8, 0, 2, cw * 0.8, 0, cw * 0.65);
+    sun.addColorStop(0, "#ffe5a072");
+    sun.addColorStop(1, "#9affd100");
+    ctx.fillStyle = sun;
+    ctx.fillRect(0, 0, cw, ch);
+    ctx.restore();
+  }
+
+  function drawGulls(time) {
+    ctx.save();
+    ctx.strokeStyle = "#fffae8";
+    ctx.lineWidth = 1.6;
+    ctx.shadowColor = "#113c45aa";
+    ctx.shadowOffsetY = 3;
+    for (let i = 0; i < 5; i++) {
+      const x = ((time * 19 + i * 18) % (cw + 80)) - 40;
+      const y = ch * 0.11 + Math.sin(x / 71) * 11 + Math.abs(2 - i) * 10;
+      const wing = 2 + Math.sin(i + time * 4) * 2.5;
+      ctx.beginPath();
+      ctx.moveTo(x - 6, y - wing);
+      ctx.quadraticCurveTo(x - 2, y - 4, x, y);
+      ctx.quadraticCurveTo(x + 2, y - 4, x + 6, y - wing);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function traceLoop() {
+    const { path, life, maxLife } = cycleFlash;
+    const progress = 1 - life / maxLife;
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    const edges = [...cycleFlash.loopEdges];
+    for (let i = 0; i < path.length; i++) {
+      const a = layoutNodes[path[i]],
+        b = layoutNodes[path[(i + 1) % path.length]];
+      const c = edgeCurves[edges[i]];
+      if (i === 0) ctx.moveTo(a.x, a.y);
+      ctx.quadraticCurveTo(c.cx, c.cy, b.x, b.y);
+    }
+    ctx.closePath();
+    ctx.lineWidth = 12;
+    ctx.strokeStyle = "#d516414d";
+    ctx.stroke();
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = "#bd1438";
+    ctx.stroke();
+    ctx.setLineDash([14, 16]);
+    ctx.lineDashOffset = -progress * 184;
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = "#ffe2d4";
+    ctx.stroke();
     ctx.restore();
   }
 
@@ -1721,9 +1074,10 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
   function drawCandidateRoute(ei, curve, time) {
     const isHover = hoverEdge === ei;
     const isCycleRejected = cycleFlash && cycleFlash.rejectedEi === ei;
-    const wobble = isCycleRejected && !reducedMotion
-      ? Math.sin((1 - cycleFlash.life / cycleFlash.maxLife) * Math.PI * 8) * 3.8 * (cycleFlash.life / cycleFlash.maxLife)
-      : 0;
+    const wobble =
+      isCycleRejected && !reducedMotion
+        ? Math.sin((1 - cycleFlash.life / cycleFlash.maxLife) * Math.PI * 8) * 3.8 * (cycleFlash.life / cycleFlash.maxLife)
+        : 0;
 
     ctx.save();
     if (wobble) ctx.translate(wobble, wobble * 0.35);
@@ -1738,7 +1092,7 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
     ctx.stroke();
 
     if (isCycleRejected) {
-      const pulse = 0.55 + 0.45 * Math.sin(time * 26);
+      const pulse = 0.55 + 0.45 * Math.sin(time * 9);
       ctx.beginPath();
       ctx.moveTo(curve.ax, curve.ay);
       ctx.quadraticCurveTo(curve.cx, curve.cy, curve.bx, curve.by);
@@ -1759,11 +1113,7 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
     ctx.beginPath();
     ctx.moveTo(curve.ax, curve.ay);
     ctx.quadraticCurveTo(curve.cx, curve.cy, curve.bx, curve.by);
-    ctx.strokeStyle = isCycleRejected
-      ? "#ff624a"
-      : isHover
-      ? "#ffe28a"
-      : "rgba(250, 242, 220, 0.86)";
+    ctx.strokeStyle = isCycleRejected ? "#ff624a" : isHover ? "#ffe28a" : "rgba(250, 242, 220, 0.86)";
     ctx.lineWidth = isCycleRejected ? 3.3 : isHover ? 3.1 : 2.3;
     ctx.lineCap = "round";
     ctx.setLineDash([6, 7]);
@@ -1780,11 +1130,11 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
     const wobble = inCycle && !reducedMotion ? Math.sin((1 - cycleFrac) * Math.PI * 8) * 3.4 * cycleFrac : 0;
 
     const p = Math.min(1, Math.max(0.02, progress));
-    const eased = 1 - Math.pow(1 - p, 3);
+    const eased = 1 - (1 - p) ** 2;
 
     const halfW = cw < 520 ? 6.8 : 8.2;
     const plankStep = cw < 520 ? 6.5 : 7.4;
-    const totalPlanks = Math.max(4, Math.floor((curve.span * eased) / plankStep));
+    const totalPlanks = Math.max(4, Math.ceil(curve.span / plankStep));
 
     ctx.save();
     if (wobble) ctx.translate(wobble, wobble * 0.4);
@@ -1815,7 +1165,7 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
         else ctx.lineTo(pt.x, pt.y);
       }
       if (inCycle) {
-        const pulse = 0.55 + 0.45 * Math.sin(time * 26);
+        const pulse = 0.55 + 0.45 * Math.sin(time * 9);
         ctx.strokeStyle = `rgba(255, 86, 62, ${(0.62 * pulse * cycleFrac).toFixed(3)})`;
         ctx.lineWidth = halfW * 2 + 12;
       } else if (isHover) {
@@ -1851,8 +1201,8 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
     // Individual wooden planks with tactile spring-pop drop-in wave
     const plankTones = ["#d6a465", "#c48e4f", "#ce995a", "#bc8546"];
     for (let i = 0; i <= totalPlanks; i++) {
-      const frac = i / Math.max(1, totalPlanks);
-      const t = frac * eased;
+      const t = i / totalPlanks;
+      if (t > eased) break;
       const pt = quadPoint(curve.ax, curve.ay, curve.cx, curve.cy, curve.bx, curve.by, t);
       const tg = quadTangent(curve.ax, curve.ay, curve.cx, curve.cy, curve.bx, curve.by, t);
       const ang = Math.atan2(tg.y, tg.x);
@@ -1861,14 +1211,15 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
       const pop = p < 0.99 && !reducedMotion ? 1 + Math.sin(leadDist * Math.PI) * 0.24 : 1;
 
       ctx.save();
-      ctx.translate(pt.x, pt.y);
-      ctx.rotate(ang);
+      const lift = reducedMotion ? 0 : 13 * Math.pow(Math.max(0, 1 - (p - t * 0.76) * 5), 2);
+      ctx.translate(pt.x, pt.y - lift);
+      ctx.rotate(ang + lift * 0.015);
       ctx.scale(pop, pop);
       ctx.fillStyle = inCycle ? "#e98a6f" : plankTones[i % plankTones.length];
       ctx.strokeStyle = "#533116";
       ctx.lineWidth = 0.85;
       ctx.beginPath();
-      ctx.roundRect(-2.4, -halfW, 4.8, halfW * 2, 1.1);
+      ctx.roundRect(-plankStep * 0.46, -halfW, plankStep * 0.92, halfW * 2, 1.1);
       ctx.fill();
       ctx.stroke();
 
@@ -1901,103 +1252,36 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
     ctx.restore();
   }
 
-  function drawWeightMedallion(ei, edge, curve, isBuilt) {
-    const { medR } = layoutScale();
-    const hoverAmt = edgeHoverAmt[ei];
-    const inCycle = cycleFlash && cycleFlash.loopEdges.has(ei);
-    const cycleFrac = inCycle ? cycleFlash.life / cycleFlash.maxLife : 0;
-    const wobble = inCycle && !reducedMotion ? Math.sin((1 - cycleFrac) * Math.PI * 8) * 3.4 * cycleFrac : 0;
-
-    const baseR = isBuilt ? medR - 1.8 : medR;
-    const scale = 1 + hoverAmt * 0.14;
-    const cx = curve.mid.x + wobble;
-    const cy = curve.mid.y + wobble * 0.35;
-
+  function drawWeightMedallion(ei, edge, curve, built, time) {
+    const active = cycleFlash?.loopEdges.has(ei);
+    const r = layoutScale().medR - (built ? 1.5 : 0);
+    const scale = 1 + edgeHoverAmt[ei] * 0.14 + (built ? Math.sin(edgeProgress[ei] * Math.PI) * 0.22 : 0);
     ctx.save();
-    ctx.translate(cx, cy);
+    ctx.translate(curve.mid.x, curve.mid.y);
     ctx.scale(scale, scale);
-
-    ctx.fillStyle = "rgba(8, 38, 46, 0.38)";
-    ctx.beginPath();
-    ctx.arc(0, 2.8, baseR + 1.1, 0, Math.PI * 2);
-    ctx.fill();
-
-    if (hoverAmt > 0.02) {
-      ctx.fillStyle = isBuilt
-        ? `rgba(244, 152, 114, ${(0.34 * hoverAmt).toFixed(3)})`
-        : `rgba(255, 224, 134, ${(0.42 * hoverAmt).toFixed(3)})`;
+    if (bargain === ei && !cycleFlash) {
       ctx.beginPath();
-      ctx.arc(0, 0, baseR + 5.5, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.arc(0, 0, r + 5 + 2 * Math.sin(3 * time), 0, Math.PI * 2);
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#fff1ac";
+      ctx.stroke();
     }
-
-    const ringGrad = ctx.createLinearGradient(-baseR, -baseR, baseR, baseR);
-    if (inCycle) {
-      ringGrad.addColorStop(0, "#ff9782");
-      ringGrad.addColorStop(1, "#a72716");
-    } else if (isBuilt) {
-      ringGrad.addColorStop(0, "#f5db96");
-      ringGrad.addColorStop(1, "#8f6019");
-    } else {
-      ringGrad.addColorStop(0, "#e9c473");
-      ringGrad.addColorStop(1, "#875c1d");
-    }
-    ctx.fillStyle = ringGrad;
     ctx.beginPath();
-    ctx.arc(0, 0, baseR, 0, Math.PI * 2);
+    ctx.arc(0, 2, r + 1, 0, Math.PI * 2);
+    ctx.fillStyle = "#06344085";
     ctx.fill();
-
-    const innerR = baseR - 2.4;
-    const faceGrad = ctx.createRadialGradient(-3, -3, 1.5, 0, 0, innerR);
-    if (inCycle) {
-      faceGrad.addColorStop(0, "#ffe4dc");
-      faceGrad.addColorStop(1, "#e8644c");
-    } else if (isBuilt) {
-      faceGrad.addColorStop(0, "#3d9467");
-      faceGrad.addColorStop(1, "#1e5c3c");
-    } else {
-      faceGrad.addColorStop(0, "#fffdf5");
-      faceGrad.addColorStop(1, "#ecdcb9");
-    }
-    ctx.fillStyle = faceGrad;
     ctx.beginPath();
-    ctx.arc(0, 0, innerR, 0, Math.PI * 2);
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fillStyle = active ? "#be1739" : built ? "#165351" : "#fffae9";
+    ctx.strokeStyle = built || active ? "#ffecae" : "#90653d";
+    ctx.lineWidth = 1.6;
     ctx.fill();
-
-    ctx.strokeStyle = isBuilt ? "rgba(246, 225, 165, 0.55)" : "rgba(150, 102, 36, 0.38)";
-    ctx.lineWidth = 0.85;
-    ctx.beginPath();
-    ctx.arc(0, 0, innerR - 2.0, 0, Math.PI * 2);
     ctx.stroke();
-
-    ctx.font = `700 ${isBuilt ? 13.5 : 15}px "Fraunces", "Palatino Linotype", Georgia, serif`;
+    ctx.font = "700 14px Inter, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillStyle = inCycle ? "#4b0d06" : isBuilt ? "#fff9e8" : "#2b1c10";
-    ctx.fillText(String(edge.w), 0, 0.7);
-
-    if (isBuilt && !solved && hoverAmt > 0.25) {
-      ctx.save();
-      ctx.globalAlpha = hoverAmt;
-      ctx.fillStyle = "#c4422c";
-      ctx.strokeStyle = "#fff4df";
-      ctx.lineWidth = 1.3;
-      ctx.beginPath();
-      ctx.arc(baseR * 0.72, -baseR * 0.72, 5.8, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.strokeStyle = "#fff9ee";
-      ctx.lineWidth = 1.4;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.moveTo(baseR * 0.72 - 2.1, -baseR * 0.72 - 2.1);
-      ctx.lineTo(baseR * 0.72 + 2.1, -baseR * 0.72 + 2.1);
-      ctx.moveTo(baseR * 0.72 + 2.1, -baseR * 0.72 - 2.1);
-      ctx.lineTo(baseR * 0.72 - 2.1, -baseR * 0.72 + 2.1);
-      ctx.stroke();
-      ctx.restore();
-    }
-
+    ctx.fillStyle = built || active ? "#fff" : "#393027";
+    ctx.fillText(edge.w, 0, 0.5);
     ctx.restore();
   }
 
@@ -2013,27 +1297,27 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
     ctx.save();
 
     // 1. Shallow reef & warm bathymetric contact shadow under island base
-    const reefGrad = ctx.createRadialGradient(node.x, node.y + drawH * 0.10, drawW * 0.10, node.x, node.y + drawH * 0.10, drawW * 0.58);
+    const reefGrad = ctx.createRadialGradient(node.x, node.y + drawH * 0.1, drawW * 0.1, node.x, node.y + drawH * 0.1, drawW * 0.58);
     reefGrad.addColorStop(0, "rgba(10, 44, 52, 0.44)");
     reefGrad.addColorStop(0.62, "rgba(96, 214, 206, 0.20)");
     reefGrad.addColorStop(1, "rgba(96, 214, 206, 0)");
     ctx.fillStyle = reefGrad;
     ctx.beginPath();
-    ctx.ellipse(node.x, node.y + drawH * 0.10, drawW * 0.56, drawH * 0.36, 0, 0, Math.PI * 2);
+    ctx.ellipse(node.x, node.y + drawH * 0.1, drawW * 0.56, drawH * 0.36, 0, 0, Math.PI * 2);
     ctx.fill();
 
     // 2. Soft animated coastal ripple rings around island shoreline
-    for (let ring = 0; ring < 2; ring++) {
-      const phase = reducedMotion ? (ring === 0 ? 0.38 : 0.72) : (time * 0.48 + idx * 0.37 + ring * 0.5) % 1;
-      const rx = drawW * (0.42 + phase * 0.13);
-      const ry = drawH * (0.26 + phase * 0.09);
-      const alpha = Math.sin(phase * Math.PI) * 0.42;
+    for (let ring = 0; ring < 3; ring++) {
+      const phase = reducedMotion ? (ring === 0 ? 0.38 : 0.72) : (time * 0.48 + idx * 0.37 + ring / 3) % 1;
+      const rx = drawW * (0.39 + phase * 0.27);
+      const ry = drawH * (0.22 + phase * 0.18);
+      const alpha = Math.sin(phase * Math.PI) * 0.65;
       ctx.strokeStyle = `rgba(244, 253, 252, ${alpha.toFixed(3)})`;
-      ctx.lineWidth = 1.8 - phase * 0.8;
+      ctx.lineWidth = 3 - phase * 2;
       ctx.setLineDash([10, 7, 5, 8]);
       ctx.lineDashOffset = idx * 14 + ring * 18;
       ctx.beginPath();
-      ctx.ellipse(node.x, node.y + drawH * 0.10, rx, ry, 0, 0, Math.PI * 2);
+      ctx.ellipse(node.x, node.y + drawH * 0.1, rx, ry, 0, 0, Math.PI * 2);
       ctx.stroke();
     }
     ctx.setLineDash([]);
@@ -2043,10 +1327,32 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
       ctx.save();
       ctx.translate(node.x, spriteY);
       if (node.flip) ctx.scale(-1, 1);
-      ctx.shadowColor = "rgba(10, 36, 46, 0.44)";
-      ctx.shadowBlur = compact ? 7 : 11;
-      ctx.shadowOffsetY = compact ? 4 : 6;
-      ctx.drawImage(spriteEntry.img, -drawW * 0.5, -drawH * 0.5, drawW, drawH);
+      if (node.sprite === 1) {
+        // Clip the stationary sails and mount the rotor on the painted mill.
+        ctx.scale(drawW / 360, drawH / 300);
+        ctx.translate(-180, -150);
+        ctx.save();
+        ctx.clip(new Path2D("M0 154H150L165 77L205 42L240 88L226 153H360V300H0Z"));
+        ctx.drawImage(spriteEntry.img, 0, 0);
+        ctx.restore();
+        ctx.translate(172, 81);
+        ctx.rotate(time * 0.74);
+        for (let blade = 0; blade < 4; blade++) {
+          ctx.rotate(Math.PI / 2);
+          ctx.fillStyle = "#f6d89f";
+          ctx.strokeStyle = "#704424";
+          ctx.lineWidth = 4;
+          ctx.fillRect(17, -6, 61, 16);
+          ctx.strokeRect(17, -6, 61, 16);
+          ctx.fillStyle = "#754624";
+          ctx.fillRect(0, -7, 84, 5);
+          ctx.fillRect(39, -6, 2, 16);
+          ctx.fillRect(58, -6, 2, 16);
+        }
+        ctx.beginPath();
+        ctx.arc(0, 0, 8, 0, Math.PI * 2);
+        ctx.fill();
+      } else ctx.drawImage(spriteEntry.img, -drawW * 0.5, -drawH * 0.5, drawW, drawH);
       ctx.restore();
     } else {
       ctx.fillStyle = "#5c9e52";
@@ -2068,37 +1374,16 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
     ctx.arc(lx, ly, glowR, 0, Math.PI * 2);
     ctx.fill();
 
-    // 5. Cream-and-Brass Harbor Nameplate Badge
-    const bx = node.x;
-    const by = node.y + drawH * 0.38;
-    const bw = compact ? 24 : 27;
-    const bh = compact ? 18 : 20;
-
-    ctx.save();
-    ctx.translate(bx, by);
-    ctx.fillStyle = "rgba(7, 36, 44, 0.42)";
+    const by = node.y + drawH * 0.41;
     ctx.beginPath();
-    ctx.roundRect(-bw * 0.5, -bh * 0.5 + 2.2, bw, bh, 6);
+    ctx.roundRect(node.x - 11, by - 8, 22, 17, 5);
+    ctx.fillStyle = isLinked ? "#075246" : "#103b42e0";
     ctx.fill();
-
-    const plaqueGrad = ctx.createLinearGradient(0, -bh * 0.5, 0, bh * 0.5);
-    plaqueGrad.addColorStop(0, isLinked ? "#f7fbe8" : "#fdf7e7");
-    plaqueGrad.addColorStop(1, isLinked ? "#d9eed4" : "#ead7ae");
-    ctx.fillStyle = plaqueGrad;
-    ctx.strokeStyle = isLinked ? "#2c7c52" : "#9c6c24";
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.roundRect(-bw * 0.5, -bh * 0.5, bw, bh, 6);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.font = `700 ${compact ? 11.5 : 12.5}px "Fraunces", "Palatino Linotype", Georgia, serif`;
+    ctx.font = '600 11px "JetBrains Mono", monospace';
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillStyle = isLinked ? "#184c32" : "#2c1d10";
-    ctx.fillText(node.id, 0, 0.6);
-    ctx.restore();
-
+    ctx.fillStyle = "#fff7dc";
+    ctx.fillText(node.id, node.x, by);
     ctx.restore();
   }
 
@@ -2158,6 +1443,7 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
       ctx.translate((Math.random() - 0.5) * shakeMag * 2, (Math.random() - 0.5) * shakeMag * 1.4);
     }
 
+    if (reducedMotion) time = 0;
     drawOceanBackdrop(time);
     drawSailboats(time);
 
@@ -2168,17 +1454,17 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
       if (builtEdges.has(i)) drawTimberBridge(i, edgeCurves[i], edgeProgress[i], time);
     }
 
-    const sortedIslands = layoutNodes
-      .map((node, idx) => ({ node, idx }))
-      .sort((a, b) => a.node.y - b.node.y);
+    if (cycleFlash) traceLoop();
+    const sortedIslands = layoutNodes.map((node, idx) => ({ node, idx })).sort((a, b) => a.node.y - b.node.y);
     for (const { node, idx } of sortedIslands) {
       drawIsland(node, idx, linkedNodes.has(idx), time);
     }
 
     for (let i = 0; i < lv.edges.length; i++) {
-      drawWeightMedallion(i, lv.edges[i], edgeCurves[i], builtEdges.has(i));
+      drawWeightMedallion(i, lv.edges[i], edgeCurves[i], builtEdges.has(i), time);
     }
 
+    drawGulls(time);
     drawEffects();
     ctx.restore();
   }
@@ -2200,7 +1486,7 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
 
     for (let i = 0; i < lv.edges.length; i++) {
       if (builtEdges.has(i)) {
-        edgeProgress[i] = reducedMotion ? 1 : Math.min(1, edgeProgress[i] + dt * 3.8);
+        edgeProgress[i] = reducedMotion ? 1 : Math.min(1, edgeProgress[i] + dt * 2.45);
       } else {
         edgeProgress[i] = reducedMotion ? 0 : Math.max(0, edgeProgress[i] - dt * 6);
       }
@@ -2242,6 +1528,15 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
     }
 
     if (solved) {
+      if (celebration > 0 && !reducedMotion) {
+        const beat = Math.floor(celebration * 4);
+        celebration -= dt;
+        if (Math.floor(celebration * 4) !== beat) {
+          const node = layoutNodes[beat % lv.nodes.length];
+          spawnRipple(node.x, node.y, "#fff0af", 70);
+          spawnSplash(node.x, node.y - 16, 14, ["#ffcf72", "#fffaca", "#bcf5ea"]);
+        }
+      }
       victoryGlow = Math.min(1, victoryGlow + dt * 2.2);
       if (!reducedMotion) {
         fireflyAccum += dt;
@@ -2313,7 +1608,7 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
     document.removeEventListener("visibilitychange", onVisChange);
     canvas.removeEventListener("pointermove", onPointerMove);
     canvas.removeEventListener("pointerleave", onPointerLeave);
-    canvas.removeEventListener("pointerdown", onPointerDown);
+    canvas.removeEventListener("click", onPointerDown);
     undoBtn.removeEventListener("click", onUndoClick);
     resetBtn.removeEventListener("click", onResetClick);
     muteBtn.removeEventListener("click", onMuteClick);

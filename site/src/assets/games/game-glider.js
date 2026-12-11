@@ -1,539 +1,4 @@
-// ORIGAMI GLIDER — Alto's Odyssey × Calculus Curve & Tangent Sculpting (f(x), f'(x), Inflection)
-// Self-contained ES module: export function mountGame(container, { pt, assetBase }) -> cleanup()
-
-const STYLE_ID = "gm-gl-style";
-
-const CSS = `
-.gm-gl-root {
-  --dusk-bg: #131926;
-  --dusk-hi: #1a2234;
-  --apricot: #f2b880;
-  --apricot-dim: rgba(242, 184, 128, 0.34);
-  --cream: #f7efe2;
-  --muted: #a9b2c4;
-  --mint: #6fe3cf;
-  --teal: #2eb8a6;
-  --coral: #f07b6b;
-  position: relative;
-  width: 100%;
-  box-sizing: border-box;
-  border-radius: 16px;
-  overflow: hidden;
-  background: var(--dusk-bg);
-  border: 1.5px solid rgba(242, 184, 128, 0.34);
-  box-shadow:
-    0 16px 38px rgba(8, 12, 24, 0.42),
-    inset 0 1px 0 rgba(255, 240, 220, 0.18);
-  font-family: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  color: var(--cream);
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.gm-gl-root *, .gm-gl-root *::before, .gm-gl-root *::after {
-  box-sizing: border-box;
-}
-
-/* --- Dusk Glass Top Strip --- */
-.gm-gl-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 12px;
-  padding: 9px 14px;
-  background: linear-gradient(180deg, rgba(27, 35, 53, 0.96) 0%, rgba(19, 25, 38, 0.98) 100%);
-  border-bottom: 1px solid rgba(242, 184, 128, 0.24);
-  position: relative;
-  z-index: 4;
-}
-
-.gm-gl-brand {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  min-width: 0;
-}
-
-.gm-gl-crest {
-  width: 30px;
-  height: 30px;
-  flex: 0 0 auto;
-  border-radius: 9px;
-  background: linear-gradient(145deg, rgba(111, 227, 207, 0.18), rgba(242, 184, 128, 0.12));
-  border: 1px solid rgba(111, 227, 207, 0.42);
-  display: grid;
-  place-items: center;
-  color: var(--mint);
-}
-
-.gm-gl-title-group {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-}
-
-.gm-gl-kicker {
-  font-size: 9.5px;
-  font-weight: 650;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--apricot);
-  opacity: 0.88;
-  line-height: 1.1;
-}
-
-.gm-gl-level-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.gm-gl-level-title {
-  margin: 0;
-  font-family: "Fraunces", "Palatino Linotype", Georgia, serif;
-  font-size: 15.5px;
-  font-weight: 650;
-  letter-spacing: -0.01em;
-  color: var(--cream);
-  line-height: 1.15;
-  white-space: nowrap;
-}
-
-.gm-gl-dots {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.gm-gl-dot {
-  appearance: none;
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  min-width: 32px;
-  min-height: 32px;
-  padding: 0;
-  border-radius: 50%;
-  border: 1px solid rgba(242, 184, 128, 0.3);
-  background: rgba(255, 248, 236, 0.04);
-  color: var(--muted);
-  font-family: "Fraunces", Georgia, serif;
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 1;
-  cursor: pointer;
-  touch-action: manipulation;
-  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.12s ease;
-}
-
-.gm-gl-dot:hover {
-  border-color: var(--apricot);
-  color: var(--cream);
-  transform: translateY(-1px);
-}
-
-.gm-gl-dot[data-active="true"] {
-  background: linear-gradient(180deg, rgba(242, 184, 128, 0.28), rgba(212, 146, 92, 0.18));
-  border-color: var(--apricot);
-  color: #fff6e8;
-}
-
-.gm-gl-dot[data-solved="true"]::after {
-  content: "★";
-  position: absolute;
-  top: -2px;
-  right: -2px;
-  color: #ffd78a;
-  font-size: 9px;
-  line-height: 1;
-}
-
-/* --- HUD Pills & Launch Button --- */
-.gm-gl-hud {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.gm-gl-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 5px 9px;
-  border-radius: 8px;
-  background: rgba(255, 248, 238, 0.05);
-  border: 1px solid rgba(242, 184, 128, 0.24);
-  font-size: 11.5px;
-  font-weight: 550;
-  font-variant-numeric: tabular-nums;
-  color: #e9e2d6;
-  white-space: nowrap;
-}
-
-.gm-gl-math {
-  font-family: "Times New Roman", "STIX Two Text", Georgia, serif;
-  font-style: italic;
-  font-size: 13px;
-  color: var(--apricot);
-}
-
-.gm-gl-val {
-  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11.5px;
-  font-weight: 650;
-  color: var(--cream);
-}
-
-.gm-gl-pill[data-state="crit"] {
-  background: rgba(111, 227, 207, 0.14);
-  border-color: rgba(111, 227, 207, 0.55);
-}
-.gm-gl-pill[data-state="crit"] .gm-gl-val {
-  color: var(--mint);
-}
-
-.gm-gl-pill[data-state="ready"] {
-  background: rgba(242, 184, 128, 0.16);
-  border-color: rgba(242, 184, 128, 0.62);
-}
-.gm-gl-pill[data-state="ready"] .gm-gl-val {
-  color: #ffe0a8;
-}
-
-.gm-gl-launch {
-  appearance: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 32px;
-  padding: 0 13px;
-  border-radius: 9px;
-  border: 1px solid rgba(255, 224, 172, 0.72);
-  background: linear-gradient(180deg, #efb97b 0%, #c98648 100%);
-  color: #1a120a;
-  font-size: 12px;
-  font-weight: 750;
-  cursor: pointer;
-  touch-action: manipulation;
-  box-shadow: 0 3px 12px rgba(239, 185, 123, 0.28);
-  transition: transform 0.13s ease, filter 0.14s ease, box-shadow 0.2s ease;
-}
-
-.gm-gl-launch:hover:not(:disabled) {
-  filter: brightness(1.07);
-  transform: translateY(-1px);
-}
-
-.gm-gl-launch[data-ready="true"] {
-  background: linear-gradient(180deg, #7be8d4 0%, #39b5a3 100%);
-  border-color: #bbf6ea;
-  box-shadow: 0 0 18px rgba(111, 227, 207, 0.48);
-}
-
-.gm-gl-launch:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-
-.gm-gl-btn {
-  appearance: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 32px;
-  min-width: 32px;
-  padding: 0 9px;
-  border-radius: 8px;
-  border: 1px solid rgba(242, 184, 128, 0.26);
-  background: rgba(255, 248, 238, 0.05);
-  color: var(--cream);
-  font-size: 12px;
-  cursor: pointer;
-  touch-action: manipulation;
-  transition: background 0.14s ease, border-color 0.14s ease;
-}
-
-.gm-gl-btn:hover {
-  background: rgba(242, 184, 128, 0.14);
-  border-color: var(--apricot);
-}
-
-.gm-gl-btn[data-muted="true"] {
-  color: var(--muted);
-  opacity: 0.72;
-}
-
-/* --- Sky Canvas Stage & Scroll-Safe Anchor Handles --- */
-.gm-gl-stage {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 16 / 9.4;
-  background: #1b2840;
-  overflow: hidden;
-  line-height: 0;
-}
-
-.gm-gl-canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-  touch-action: pan-y;
-}
-
-.gm-gl-handles {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  z-index: 3;
-}
-
-.gm-gl-handle {
-  position: absolute;
-  width: 52px;
-  height: 52px;
-  margin: 0;
-  padding: 0;
-  transform: translate(-50%, -50%);
-  border: none;
-  border-radius: 50%;
-  background: transparent;
-  cursor: ns-resize;
-  pointer-events: auto;
-  touch-action: none;
-  outline: none;
-}
-
-.gm-gl-handle:focus-visible {
-  box-shadow: 0 0 0 2.5px #ffe2a8;
-}
-
-/* --- Floating Flight Feedback / Victory Toast --- */
-.gm-gl-toast {
-  position: absolute;
-  left: 50%;
-  bottom: 12px;
-  transform: translate(-50%, 14px);
-  max-width: calc(100% - 22px);
-  padding: 8px 14px;
-  border-radius: 11px;
-  background: rgba(19, 25, 38, 0.94);
-  border: 1.5px solid rgba(240, 123, 107, 0.65);
-  box-shadow: 0 10px 28px rgba(6, 9, 18, 0.55);
-  color: #fde8e2;
-  font-size: 12px;
-  font-weight: 550;
-  line-height: 1.35;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.24s ease, transform 0.24s ease;
-  z-index: 5;
-}
-
-.gm-gl-toast[data-visible="true"] {
-  opacity: 1;
-  transform: translate(-50%, 0);
-}
-
-.gm-gl-victory {
-  position: absolute;
-  left: 50%;
-  bottom: 12px;
-  transform: translate(-50%, 16px) scale(0.96);
-  width: min(468px, calc(100% - 22px));
-  padding: 10px 14px;
-  border-radius: 12px;
-  background: linear-gradient(180deg, rgba(24, 34, 52, 0.96) 0%, rgba(16, 22, 35, 0.97) 100%);
-  border: 1.5px solid rgba(111, 227, 207, 0.68);
-  box-shadow: 0 14px 36px rgba(5, 8, 18, 0.62), 0 0 22px rgba(111, 227, 207, 0.16);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.28s ease, transform 0.3s cubic-bezier(0.2, 0.95, 0.28, 1.05);
-  z-index: 6;
-  line-height: 1.3;
-}
-
-.gm-gl-victory[data-visible="true"] {
-  opacity: 1;
-  transform: translate(-50%, 0) scale(1);
-  pointer-events: auto;
-}
-
-.gm-gl-vic-title {
-  font-family: "Fraunces", Georgia, serif;
-  font-size: 13.5px;
-  font-weight: 700;
-  color: var(--mint);
-}
-
-.gm-gl-vic-sub {
-  font-size: 11.5px;
-  color: #d0d7e4;
-}
-
-.gm-gl-next {
-  appearance: none;
-  flex: 0 0 auto;
-  min-height: 38px;
-  padding: 8px 14px;
-  border-radius: 9px;
-  border: 1px solid #bbf6ea;
-  background: linear-gradient(180deg, #7be8d4 0%, #39b5a3 100%);
-  color: #0e1e1d;
-  font-weight: 750;
-  font-size: 12.5px;
-  cursor: pointer;
-  touch-action: manipulation;
-  white-space: nowrap;
-}
-
-/* --- Footer with Synchronized Derivative Sparkline f'(x) --- */
-.gm-gl-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 7px 14px;
-  background: #101622;
-  border-top: 1px solid rgba(242, 184, 128, 0.20);
-  font-size: 11.5px;
-  color: var(--muted);
-}
-
-.gm-gl-hint {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-  line-height: 1.35;
-}
-
-.gm-gl-spark-wrap {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  flex: 0 0 auto;
-  padding: 3px 8px;
-  border-radius: 8px;
-  background: rgba(255, 248, 238, 0.04);
-  border: 1px solid rgba(242, 184, 128, 0.22);
-}
-
-.gm-gl-spark-label {
-  font-family: "Times New Roman", Georgia, serif;
-  font-style: italic;
-  font-size: 12.5px;
-  color: var(--apricot);
-  white-space: nowrap;
-}
-
-.gm-gl-spark {
-  display: block;
-  width: 116px;
-  height: 28px;
-}
-
-@media (max-width: 560px) {
-  .gm-gl-bar {
-    padding: 8px 10px;
-    gap: 6px;
-  }
-  .gm-gl-brand {
-    width: 100%;
-    gap: 7px;
-  }
-  .gm-gl-crest {
-    width: 26px;
-    height: 26px;
-  }
-  .gm-gl-kicker {
-    display: none;
-  }
-  .gm-gl-title-group {
-    flex: 1 1 auto;
-  }
-  .gm-gl-level-row {
-    width: 100%;
-    justify-content: space-between;
-  }
-  .gm-gl-level-title {
-    font-size: 14.5px;
-  }
-  .gm-gl-dot {
-    width: 32px;
-    height: 32px;
-    min-width: 32px;
-    min-height: 32px;
-    font-size: 11px;
-  }
-  .gm-gl-hud {
-    width: 100%;
-    flex-wrap: nowrap;
-    justify-content: space-between;
-    gap: 4px;
-  }
-  .gm-gl-pill {
-    padding: 4px 6px;
-    font-size: 11px;
-    gap: 3px;
-  }
-  .gm-gl-ring-label {
-    display: none;
-  }
-  .gm-gl-launch {
-    min-height: 34px;
-    padding: 0 10px;
-    font-size: 12px;
-    gap: 4px;
-  }
-  .gm-gl-btn {
-    min-height: 34px;
-    min-width: 34px;
-    padding: 0 6px;
-  }
-  .gm-gl-stage {
-    aspect-ratio: 4 / 4.2;
-    min-height: 360px;
-  }
-  .gm-gl-victory {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 8px;
-    bottom: 8px;
-  }
-  .gm-gl-next {
-    min-height: 44px;
-    text-align: center;
-  }
-  .gm-gl-footer {
-    flex-wrap: wrap;
-    padding: 7px 10px;
-    gap: 6px;
-    font-size: 11px;
-  }
-  .gm-gl-spark-wrap {
-    width: 100%;
-    gap: 12px;
-    padding: 4px 10px;
-  }
-  .gm-gl-spark {
-    flex: 1 1 auto;
-    width: auto;
-    min-width: 180px;
-  }
-}
-`;
+import { board } from "./board.js";
 
 // ---- Exact C² Natural Cubic Spline Solver ----
 // Given sorted knots [{x, y}, ...], computes segment polynomials S_i(t) = a + b*t + c*t^2 + d*t^3
@@ -544,9 +9,7 @@ export function buildNaturalSpline(knots) {
 
   const alpha = new Array(n + 1).fill(0);
   for (let i = 1; i < n; i++) {
-    alpha[i] =
-      (3 / h[i]) * (knots[i + 1].y - knots[i].y) -
-      (3 / h[i - 1]) * (knots[i].y - knots[i - 1].y);
+    alpha[i] = (3 / h[i]) * (knots[i + 1].y - knots[i].y) - (3 / h[i - 1]) * (knots[i].y - knots[i - 1].y);
   }
 
   const l = new Array(n + 1).fill(1);
@@ -614,13 +77,13 @@ export const GLIDER_LEVELS = [
     ],
     rings: [
       { x: 0.26, y: 0.44, tol: 0.068 },
-      { x: 0.50, y: 0.61, tol: 0.068 },
+      { x: 0.5, y: 0.61, tol: 0.068 },
       { x: 0.74, y: 0.69, tol: 0.068 },
     ],
     ridgeBase: 0.14,
     ridgePeaks: [
-      { x: 0.50, amp: 0.30, sig: 0.11 },
-      { x: 0.80, amp: 0.16, sig: 0.10 },
+      { x: 0.5, amp: 0.3, sig: 0.11 },
+      { x: 0.8, amp: 0.16, sig: 0.1 },
     ],
     hintEn: "Raise both anchors so the positive slope f'(x) > 0 clears the ridge and threads all 3 rings.",
     hintPt: "Eleve os pontos para que a inclinação f'(x) > 0 supere a montanha e atravesse os 3 anéis.",
@@ -634,21 +97,21 @@ export const GLIDER_LEVELS = [
     end: { x: 0.93, y: 0.36 },
     anchors: [
       { x: 0.29, startY: 0.34 },
-      { x: 0.50, startY: 0.42 },
+      { x: 0.5, startY: 0.42 },
       { x: 0.71, startY: 0.36 },
     ],
     rings: [
       { x: 0.29, y: 0.58, tol: 0.068 },
-      { x: 0.50, y: 0.76, tol: 0.068, critical: true },
+      { x: 0.5, y: 0.76, tol: 0.068, critical: true },
       { x: 0.71, y: 0.58, tol: 0.068 },
     ],
     ridgeBase: 0.13,
     ridgePeaks: [
-      { x: 0.50, amp: 0.44, sig: 0.085 },
-      { x: 0.20, amp: 0.12, sig: 0.08 },
+      { x: 0.5, amp: 0.44, sig: 0.085 },
+      { x: 0.2, amp: 0.12, sig: 0.08 },
     ],
-    hintEn: "Raise the crest so the flat tangent f'(x) = 0 passes cleanly through the summit ring.",
-    hintPt: "Eleve a crista para que a tangente horizontal f'(x) = 0 passe pelo anel do cume.",
+    hintEn: "Raise the crest so the flat tangent f′(x) ≈ 0 passes cleanly through the summit ring.",
+    hintPt: "Eleve a crista para que a tangente horizontal f′(x) ≈ 0 passe pelo anel do cume.",
   },
   {
     id: 2,
@@ -659,7 +122,7 @@ export const GLIDER_LEVELS = [
     end: { x: 0.93, y: 0.76 },
     anchors: [
       { x: 0.29, startY: 0.58 },
-      { x: 0.50, startY: 0.48 },
+      { x: 0.5, startY: 0.48 },
       { x: 0.71, startY: 0.46 },
     ],
     rings: [
@@ -680,16 +143,13 @@ export const GLIDER_LEVELS = [
 
 // Pure evaluation helper (used both live and in Node verification!)
 export function evaluateGliderCurve(level, anchorYs) {
-  const knots = [
-    level.start,
-    ...level.anchors.map((a, i) => ({ x: a.x, y: anchorYs[i] })),
-    level.end,
-  ];
+  const knots = [level.start, ...level.anchors.map((a, i) => ({ x: a.x, y: anchorYs[i] })), level.end];
   const spline = buildNaturalSpline(knots);
 
   const ringHits = level.rings.map((r) => {
     const ev = spline.evalAt(r.x);
-    return Math.abs(ev.y - r.y) <= r.tol;
+    // Allow small pointer errors when aiming for a horizontal tangent.
+    return Math.abs(ev.y - r.y) <= r.tol && (!r.critical || Math.abs(ev.dy) <= 0.08);
   });
 
   // Sample ridge clearance & critical points along domain
@@ -847,17 +307,8 @@ function drawCover(ctx, img, w, h) {
 export function mountGame(container, { pt = false, assetBase = "assets/games/" } = {}) {
   if (!container) return () => {};
 
-  if (!document.getElementById(STYLE_ID)) {
-    const style = document.createElement("style");
-    style.id = STYLE_ID;
-    style.dataset.gm = "glider";
-    style.textContent = CSS;
-    document.head.appendChild(style);
-  }
-
   const T = pt
     ? {
-        kicker: "Cálculo · Tangentes & Inflexão",
         rings: "Anéis",
         launch: "Voar",
         flying: "Voando…",
@@ -865,16 +316,14 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
         mute: "Silenciar",
         unmute: "Ativar som",
         hint: "Arraste os pontos brilhantes na curva f(x) para atravessar os anéis e toque em Voar.",
-        spark: "f'(x)",
         solvedTitle: "SANTUÁRIO ALCANÇADO ★",
-        solvedSub: (n) => `Todos os ${n} anéis atravessados seguindo a curva suave f(x).`,
-        next: "Próximo Pico →",
-        replay: "Voar de Novo ↻",
+        solvedSub: (n) => `Você passou pelos ${n} anéis.`,
+        next: "Próximo pico →",
+        replay: "Voar de novo ↻",
         clipMsg: "O tsuru tocou a montanha! Eleve a curva acima da crista.",
         anchorLabel: (i) => `Ponto de controle ${i + 1}`,
       }
     : {
-        kicker: "Calculus · Tangents & Inflection",
         rings: "Rings",
         launch: "Launch",
         flying: "Gliding…",
@@ -882,9 +331,8 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
         mute: "Mute",
         unmute: "Unmute",
         hint: "Drag the glowing anchors to sculpt f(x) through every wind-ring, then tap Launch.",
-        spark: "f'(x)",
         solvedTitle: "PEAK SANCTUARY REACHED ★",
-        solvedSub: (n) => `All ${n} wind-rings threaded cleanly along your sculpted f(x).`,
+        solvedSub: (n) => `Your curve cleared all ${n} rings.`,
         next: "Next Peak →",
         replay: "Glide Again ↻",
         clipMsg: "Clipped the mountain ridge! Raise the anchor above the silhouette.",
@@ -894,93 +342,17 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
   const base = assetBase.endsWith("/") ? assetBase : `${assetBase}/`;
   const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
 
-  container.innerHTML = `
-    <div class="gm-gl-root" data-gm-gl>
-      <header class="gm-gl-bar">
-        <div class="gm-gl-brand">
-          <div class="gm-gl-crest" aria-hidden="true">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none">
-              <path d="M3 14.5L11.5 11L21 5.5L14.5 13.5L19 17.5L11 15L6.5 19.5L8 14.2L3 14.5Z" fill="#6fe3cf" stroke="#f7efe2" stroke-width="1.1" stroke-linejoin="round"/>
-            </svg>
-          </div>
-          <div class="gm-gl-title-group">
-            <span class="gm-gl-kicker">${T.kicker}</span>
-            <div class="gm-gl-level-row">
-              <h3 class="gm-gl-level-title" data-el="title"></h3>
-              <div class="gm-gl-dots" role="tablist">
-                ${GLIDER_LEVELS.map(
-                  (lv, i) =>
-                    `<button type="button" class="gm-gl-dot" data-lv="${i}" aria-label="${pt ? lv.titlePt : lv.titleEn}">${lv.numeral}</button>`
-                ).join("")}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="gm-gl-hud">
-          <div class="gm-gl-pill" data-el="slope-pill">
-            <span class="gm-gl-math">f'(x)</span>
-            <span>=</span>
-            <span class="gm-gl-val" data-el="slope-val">+0.00</span>
-          </div>
-          <div class="gm-gl-pill" data-el="ring-pill" title="${T.rings}">
-            <svg width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <ellipse cx="8" cy="8" rx="3.4" ry="6.2" stroke="#f2b880" stroke-width="1.6"/>
-            </svg>
-            <span class="gm-gl-ring-label">${T.rings}:</span>
-            <span class="gm-gl-val" data-el="ring-val">0/3</span>
-          </div>
-
-          <button type="button" class="gm-gl-launch" data-action="launch">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M5 3.5l15 8.5-15 8.5V3.5z"/>
-            </svg>
-            <span data-el="launch-label">${T.launch}</span>
-          </button>
-
-          <button type="button" class="gm-gl-btn" data-action="reset" aria-label="${T.reset}" title="${T.reset}">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>
-            </svg>
-          </button>
-
-          <button type="button" class="gm-gl-btn" data-action="mute" aria-label="${T.mute}" title="${T.mute}">
-            <svg data-el="vol-on" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.8 5.5a9 9 0 0 1 0 13"/>
-            </svg>
-            <svg data-el="vol-off" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none">
-              <path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M22 9l-6 6M16 9l6 6"/>
-            </svg>
-          </button>
-        </div>
-      </header>
-
-      <div class="gm-gl-stage" data-el="stage">
-        <canvas class="gm-gl-canvas" data-el="main-canvas"></canvas>
-        <div class="gm-gl-handles" data-el="handles"></div>
-
-        <div class="gm-gl-toast" data-el="toast" role="status" aria-live="polite"></div>
-
-        <div class="gm-gl-victory" data-el="victory" role="status" aria-live="polite">
-          <div>
-            <div class="gm-gl-vic-title">${T.solvedTitle}</div>
-            <div class="gm-gl-vic-sub" data-el="vic-sub"></div>
-          </div>
-          <button type="button" class="gm-gl-next" data-action="next"></button>
-        </div>
-      </div>
-
-      <footer class="gm-gl-footer">
-        <span class="gm-gl-hint">${T.hint}</span>
-        <div class="gm-gl-spark-wrap">
-          <span class="gm-gl-spark-label">${T.spark}</span>
-          <canvas class="gm-gl-spark" data-el="spark-canvas"></canvas>
-        </div>
-      </footer>
-    </div>
-  `;
-
-  const root = container.querySelector("[data-gm-gl]");
+  const root = board(
+    container,
+    "gl",
+    GLIDER_LEVELS,
+    pt,
+    T,
+    `<span data-el="slope-pill">f′(x) = <b data-el="slope-val"></b></span>
+    <span data-el="ring-pill">${T.rings} <b data-el="ring-val"></b></span>
+    <button type="button" data-action="launch"><span data-el="launch-label"></span> ↗</button>`,
+    `<span>${T.hint}</span><div class="game-spark">f′(x)<canvas data-el="spark-canvas"></canvas></div>`
+  );
   const stageEl = root.querySelector('[data-el="stage"]');
   const canvas = root.querySelector('[data-el="main-canvas"]');
   const ctx = canvas.getContext("2d");
@@ -1002,7 +374,7 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
   const victoryEl = root.querySelector('[data-el="victory"]');
   const vicSubEl = root.querySelector('[data-el="vic-sub"]');
   const nextBtn = root.querySelector('[data-action="next"]');
-  const dotBtns = [...root.querySelectorAll(".gm-gl-dot")];
+  const dotBtns = [...root.querySelectorAll("[data-lv]")];
 
   const audio = createGliderAudio();
 
@@ -1051,14 +423,76 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
   let flight = null; // { t, duration, stopX, trail, collectedRings: Set, outcome: 'win'|'clip'|'miss' }
   let solved = false;
   let toastTimer = 0;
+  let bank = 0,
+    bankSpeed = 0,
+    combo = 0;
+  const layers = [];
+  // Fixed scenery is painted at display resolution only when the field resizes.
+  function buildRange(layer) {
+    const ridge = document.createElement("canvas");
+    ridge.width = Math.ceil(cw * 1.3 * dpr);
+    ridge.height = Math.ceil(ch * dpr);
+    const g = ridge.getContext("2d");
+    g.scale(dpr, dpr);
+    const width = cw * 1.3;
+    const high = layer === 0 ? 0.53 : 0.68;
+    const points = Array.from({ length: 161 }, (_, i) => {
+      const x = i / 160;
+      const height =
+        high +
+        0.076 * Math.sin(x * 17 + layer * 3) +
+        0.047 * Math.sin(x * 34.2) +
+        0.024 * Math.sin(x * 87 + layer) +
+        0.012 * Math.sin(i * 7.67);
+      return [x * width, ch * height];
+    });
+    g.beginPath();
+    g.moveTo(0, ch);
+    for (const [x, y] of points) g.lineTo(x, y);
+    g.lineTo(width, ch);
+    g.closePath();
+    const wash = g.createLinearGradient(0, ch * 0.34, 0, ch);
+    wash.addColorStop(0, layer ? "#424968" : "#777a93");
+    wash.addColorStop(0.52, layer ? "#343b59" : "#ab8991");
+    wash.addColorStop(1, "#1b243b");
+    g.fillStyle = wash;
+    g.fill();
+    g.save();
+    g.clip();
+    for (let i = 0; i < points.length - 1; i++) {
+      const [x, y] = points[i],
+        [x2, y2] = points[i + 1];
+      g.fillStyle = y2 > y ? "#ffe5c02a" : "#18274221";
+      g.beginPath();
+      g.moveTo(x, y);
+      g.lineTo(x2, y2);
+      g.lineTo(x - 20, y + 45 + 23 * Math.sin(i));
+      g.lineTo(x - 36, y + 88);
+      g.fill();
+    }
+    g.restore();
+    if (layer) {
+      g.fillStyle = "#39415b";
+      for (let i = 0; i < 320; i++) {
+        const [x, y] = points[Math.floor(i / 2)];
+        const tree = 5 + Math.cos(i * 11) * 4;
+        g.beginPath();
+        g.moveTo(x - 2, y + 8);
+        g.lineTo(x, y - tree);
+        g.lineTo(x + 3, y + 8);
+        g.fill();
+      }
+    }
+    return ridge;
+  }
   let motes = [];
   let ringBursts = [];
   let handleBtns = [];
 
-  // Gentle Alto's Odyssey twilight wind wisps drifting across the sky
+  // Twilight wind
   const windWisps = Array.from({ length: 7 }, (_, i) => ({
     nx: ((i * 197) % 1000) / 1000,
-    ny: 0.14 + (((i * 131) % 620) / 1000),
+    ny: 0.14 + ((i * 131) % 620) / 1000,
     len: 36 + (i % 3) * 18,
     spd: 0.035 + (i % 4) * 0.012,
     alpha: 0.08 + (i % 3) * 0.04,
@@ -1106,6 +540,7 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
     dotBtns.forEach((btn) => {
       const idx = Number(btn.dataset.lv);
       btn.dataset.active = String(idx === levelIdx);
+      btn.setAttribute("aria-pressed", btn.dataset.active);
       btn.dataset.solved = String(solvedLevels.has(idx));
     });
   }
@@ -1128,6 +563,7 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
       btn.type = "button";
       btn.className = "gm-gl-handle";
       btn.setAttribute("role", "slider");
+      btn.setAttribute("aria-orientation", "vertical");
       btn.setAttribute("aria-label", T.anchorLabel(i));
       btn.setAttribute("aria-valuemin", "0.16");
       btn.setAttribute("aria-valuemax", "0.88");
@@ -1200,6 +636,11 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
     const lv = currentLevel();
     evalState = evaluateGliderCurve(lv, anchorYs);
 
+    if (playLockSound) {
+      solved = false;
+      hideToast();
+      victoryEl.dataset.visible = "false";
+    }
     if (playLockSound && evalState.hitCount > prevHitCount) {
       audio.playLock();
     }
@@ -1225,11 +666,12 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
     activeAnchor = Math.floor(lv.anchors.length / 2);
     draggingIdx = -1;
     flight = null;
+    combo = bank = bankSpeed = 0;
     solved = false;
     motes = [];
     ringBursts = [];
     prevHitCount = 0;
-    titleEl.textContent = pt ? lv.titlePt : lv.titleEn;
+    titleEl.textContent = (pt ? lv.titlePt : lv.titleEn).split(" · ").at(-1);
     launchLabelEl.textContent = T.launch;
     launchBtn.disabled = false;
     victoryEl.dataset.visible = "false";
@@ -1246,15 +688,13 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
     victoryEl.dataset.visible = "false";
     solved = false;
 
-    const outcome = !evalState.clearOfRidge
-      ? "clip"
-      : evalState.allRingsHit
-      ? "win"
-      : "miss";
+    const outcome = !evalState.clearOfRidge ? "clip" : evalState.allRingsHit ? "win" : "miss";
     const stopX = outcome === "clip" ? evalState.clippedAt.x : lv.end.x;
     const fracSpan = (stopX - lv.start.x) / (lv.end.x - lv.start.x);
-    const duration = reducedMotion ? 0.35 : Math.max(0.7, 2.05 * fracSpan);
+    const duration = reducedMotion ? 0.35 : Math.max(0.7, 3.1 * fracSpan);
 
+    combo = bankSpeed = 0;
+    bank = Math.atan2(-evalState.spline.evalAt(lv.start.x).dy * (ch - padTop - padBot), cw - padX * 2);
     flight = {
       t: 0,
       duration,
@@ -1301,7 +741,7 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
   }
 
   function resizeCanvas() {
-    const rect = stageEl.getBoundingClientRect();
+    const rect = { width: stageEl.clientWidth, height: stageEl.clientHeight };
     if (!rect.width || !rect.height) return;
     cw = rect.width;
     ch = rect.height;
@@ -1313,6 +753,8 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
     canvas.width = Math.round(cw * dpr);
     canvas.height = Math.round(ch * dpr);
 
+    layers[0] = buildRange(0);
+    layers[1] = buildRange(1);
     const sRect = sparkCanvas.getBoundingClientRect();
     if (sRect.width && sRect.height) {
       sparkCanvas.width = Math.round(sRect.width * dpr);
@@ -1390,7 +832,7 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
   nextBtn.addEventListener("click", onNextClick);
 
   // ---- Drawing Routines ----
-  function drawSkyBackdrop() {
+  function drawSkyBackdrop(time, pan) {
     if (skyReady) {
       drawCover(ctx, skyImg, cw, ch);
       // Subtle upper indigo veil for crisp cream curve legibility
@@ -1409,17 +851,47 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
       ctx.fillRect(0, 0, cw, ch);
     }
 
-    // Subtle cartographic coordinate grid hairlines + Alto's Odyssey twilight wind wisps
     ctx.save();
-    ctx.strokeStyle = "rgba(247, 239, 226, 0.06)";
-    ctx.lineWidth = 1;
-    for (let i = 1; i <= 4; i++) {
-      const p = toScreen(0, i * 0.2);
-      ctx.beginPath();
-      ctx.moveTo(padX, p.y);
-      ctx.lineTo(cw - padX, p.y);
-      ctx.stroke();
+    const mx = cw * 0.19 - pan * 6,
+      my = ch * 0.18;
+    const light = ctx.createRadialGradient(mx, my, 3, mx, my, 75);
+    light.addColorStop(0, "#ffdfac88");
+    light.addColorStop(1, "#ffdfaa00");
+    ctx.fillStyle = light;
+    ctx.fillRect(mx - 75, my - 75, 150, 150);
+    ctx.fillStyle = "#fff3d6";
+    ctx.beginPath();
+    ctx.arc(mx, my, cw < 500 ? 11 : 16, 0, Math.PI * 2);
+    ctx.fill();
+    for (let i = 0; i < 96; i++) {
+      const x = (i * 83.33) % cw;
+      const y = (i * 33.49) % (ch * 0.42);
+      ctx.globalAlpha = 0.46 + 0.35 * Math.cos(i + time * 2.25);
+      ctx.fillRect(x, y, 1 + (i % 3) * 0.25, 1 + (i % 3) * 0.25);
+      if (i % 16 === 0) {
+        ctx.fillRect(x - 2, y, 6, 1);
+        ctx.fillRect(x, y - 2, 1, 6);
+      }
     }
+    ctx.globalAlpha = 1;
+    layers.forEach((range, i) => {
+      ctx.drawImage(range, -cw * (0.12 + pan * (i + 0.5) * 0.054) + Math.sin(time * 0.15 + i) * 3, 0, cw * 1.3, ch);
+      const mistY = ch * (0.59 + 0.15 * i);
+      const fog = ctx.createLinearGradient(0, mistY - 40, 0, mistY + 32);
+      fog.addColorStop(0, "#ffe1ca00");
+      fog.addColorStop(0.55, "#ffd2ad38");
+      fog.addColorStop(1, "#f0c1a000");
+      ctx.fillStyle = fog;
+      ctx.fillRect(0, mistY - 40, cw, 72);
+      for (let n = 0; n < 4; n++) {
+        const dx = ((time * (4 + i * 3) + n * cw * 0.42) % (cw + 180)) - 90;
+        const dy = mistY + 14 * Math.sin(n * 9 + time * 0.4);
+        ctx.beginPath();
+        ctx.ellipse(dx, dy, 80, 6, 0, 0, Math.PI * 2);
+        ctx.fillStyle = "#fff9f00d";
+        ctx.fill();
+      }
+    });
     if (!reducedMotion) {
       for (const w of windWisps) {
         const wx = w.nx * cw;
@@ -1461,10 +933,22 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
     ctx.fillStyle = rg;
     ctx.fill();
 
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = "#0e1628ad";
+    ctx.beginPath();
+    for (let i = 0; i < 100; i++) {
+      const x = (i * cw) / 100;
+      const y = ch * (0.96 + 0.038 * Math.sin(i * 0.13));
+      const height = 5 + 14 * (1 + Math.sin(i * 47)) * (0.7 + 0.3 * Math.cos(i * 0.5));
+      ctx.moveTo(x - 6, ch);
+      ctx.lineTo(x, y - height);
+      ctx.lineTo(x + 6, ch);
+    }
+    ctx.fill();
+    ctx.restore();
     // Subtle moonlit apricot-cream rim highlight on the ridge silhouette
-    ctx.strokeStyle = evalState?.clearOfRidge
-      ? "rgba(242, 194, 148, 0.38)"
-      : "rgba(240, 123, 107, 0.65)";
+    ctx.strokeStyle = evalState?.clearOfRidge ? "rgba(242, 194, 148, 0.38)" : "rgba(240, 123, 107, 0.65)";
     ctx.lineWidth = 1.6;
     ctx.beginPath();
     for (let i = 0; i <= steps; i++) {
@@ -1478,24 +962,82 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
     ctx.restore();
   }
 
+  function crag(p, sign) {
+    ctx.save();
+    ctx.translate(p.x, p.y + 8);
+    ctx.scale(sign, 1);
+    const h = ch - p.y;
+    const face = (color, points) => {
+      ctx.beginPath();
+      for (const [x, y] of points) ctx.lineTo(x, y);
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+    };
+    face("#111a30", [
+      [-110, 6],
+      [-55, -3],
+      [-19, 1],
+      [13, 0],
+      [10, 17],
+      [3, 21],
+      [6, 46],
+      [-1, 50],
+      [8, h * 0.68],
+      [17, h],
+      [-110, h],
+    ]);
+    face("#243451", [
+      [-24, 0],
+      [13, 0],
+      [9, 16],
+      [-6, 22],
+      [-15, h * 0.7],
+    ]);
+    face("#192841", [
+      [-6, 22],
+      [3, 21],
+      [6, 46],
+      [-1, 50],
+      [8, h * 0.68],
+      [-14, h],
+    ]);
+    face("#384564", [
+      [13, 0],
+      [9, 16],
+      [-2, 18],
+      [2, 2],
+    ]);
+    face("#c1a296", [
+      [-50, -2],
+      [-20, -1],
+      [14, -2],
+      [12, 1],
+      [-8, 3],
+    ]);
+    for (const [x, y] of [
+      [-47, 40],
+      [-37, 27],
+      [-28, 16],
+    ]) {
+      for (let j = 0; j < 3; j++)
+        face("#101d32", [
+          [x, -y + j * y * 0.24],
+          [x - y * 0.19, -y * 0.5 + j * y * 0.24],
+          [x + y * 0.19, -y * 0.5 + j * y * 0.24],
+        ]);
+    }
+    ctx.restore();
+  }
+
   function drawLaunchAndSanctuary(time) {
     const lv = currentLevel();
     const startP = toScreen(lv.start.x, lv.start.y);
     const endP = toScreen(lv.end.x, lv.end.y);
 
-    // Left Launch Cliff platform
+    crag(startP, 1);
+    crag(endP, -1);
     ctx.save();
-    ctx.fillStyle = "#192336";
-    ctx.strokeStyle = "rgba(242, 184, 128, 0.48)";
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.moveTo(0, startP.y + 8);
-    ctx.lineTo(startP.x + 12, startP.y + 8);
-    ctx.lineTo(startP.x - 4, ch);
-    ctx.lineTo(0, ch);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
 
     // Right Peak Sanctuary glowing shrine lantern
     const glowR = 26 + (reducedMotion ? 0 : Math.sin(time * 2.5) * 4);
@@ -1507,19 +1049,6 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
     ctx.arc(endP.x, endP.y - 4, glowR, 0, Math.PI * 2);
     ctx.fill();
 
-    // Sanctuary stone pillar & curved torii/pagoda roof
-    ctx.fillStyle = "#1a2538";
-    ctx.strokeStyle = solved ? "#6fe3cf" : "#f2b880";
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.moveTo(endP.x - 14, endP.y + 8);
-    ctx.lineTo(cw, endP.y + 8);
-    ctx.lineTo(cw, ch);
-    ctx.lineTo(endP.x - 4, ch);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
     // Delicate torii gate silhouette
     ctx.strokeStyle = solved ? "#8cf0de" : "#f7cfa0";
     ctx.lineWidth = 2;
@@ -1529,6 +1058,8 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
     ctx.lineTo(endP.x - 8, endP.y - 12);
     ctx.moveTo(endP.x + 8, endP.y + 7);
     ctx.lineTo(endP.x + 8, endP.y - 12);
+    ctx.moveTo(endP.x - 10, endP.y - 6);
+    ctx.lineTo(endP.x + 10, endP.y - 6);
     ctx.moveTo(endP.x - 13, endP.y - 13);
     ctx.quadraticCurveTo(endP.x, endP.y - 10, endP.x + 13, endP.y - 13);
     ctx.stroke();
@@ -1543,12 +1074,22 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
       const p = toScreen(ring.x, ring.y);
       const aligned = evalState.ringHits[i];
       const collected = flight?.collectedRings.has(i);
-      const rOuter = cw < 520 ? 15 : 18;
+      const rOuter = (ch - padTop - padBot) * ring.tol;
       const pulse = reducedMotion ? 0 : Math.sin(time * 3 + i * 1.1) * 1.6;
 
-      if (aligned || collected) {
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.fillStyle = aligned ? "#62fbd6" : "#ffc161";
+      for (let k = 0; k < 14; k++) {
+        const a = time * (1.5 + i * 0.17) + k * 2.4;
+        const dist = 1 + (k % 5) * 0.11;
+        ctx.globalAlpha = (1 - k / 15) * 0.78;
+        ctx.fillRect(p.x + Math.cos(a) * rOuter * 0.56 * dist, p.y + Math.sin(a) * rOuter * dist, 2, 2);
+      }
+      ctx.restore();
+      {
         const g = ctx.createRadialGradient(p.x, p.y, 2, p.x, p.y, rOuter * 1.9);
-        g.addColorStop(0, collected ? "rgba(111, 227, 207, 0.55)" : "rgba(255, 218, 134, 0.42)");
+        g.addColorStop(0, aligned ? "rgba(111, 227, 207, 0.66)" : "rgba(255, 197, 96, 0.38)");
         g.addColorStop(1, "rgba(255, 218, 134, 0)");
         ctx.fillStyle = g;
         ctx.beginPath();
@@ -1557,11 +1098,7 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
       }
 
       // Vertical elliptical wind-ring (side-view brass hoop)
-      ctx.strokeStyle = collected
-        ? "#6fe3cf"
-        : aligned
-        ? "#ffe09a"
-        : "rgba(242, 184, 128, 0.72)";
+      ctx.strokeStyle = collected ? "#6fe3cf" : aligned ? "#9effdf" : "#ffda94";
       ctx.lineWidth = aligned || collected ? 2.6 : 1.9;
       ctx.beginPath();
       ctx.ellipse(p.x, p.y, rOuter * 0.48, rOuter + pulse * 0.4, 0, 0, Math.PI * 2);
@@ -1586,7 +1123,7 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
         ctx.font = 'italic 600 11px "Times New Roman", Georgia, serif';
         ctx.textAlign = "center";
         ctx.fillStyle = aligned ? "#9cf2e2" : "rgba(247, 239, 226, 0.72)";
-        ctx.fillText("f'(x) = 0", p.x, p.y - rOuter - 12);
+        ctx.fillText("f′(x) ≈ 0", p.x, p.y - rOuter - 12);
       }
     });
     ctx.restore();
@@ -1611,11 +1148,20 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
       if (i === 0) ctx.moveTo(p.x, p.y);
       else ctx.lineTo(p.x, p.y);
     }
-    ctx.strokeStyle = evalState.canSucceed
-      ? "rgba(111, 227, 207, 0.25)"
-      : "rgba(242, 184, 128, 0.20)";
+    ctx.strokeStyle = evalState.canSucceed ? "rgba(111, 227, 207, 0.25)" : "rgba(242, 184, 128, 0.20)";
     ctx.lineWidth = 9;
     ctx.stroke();
+
+    if (!reducedMotion) {
+      for (let i = 0; i < 16; i++) {
+        const x = x0 + (x1 - x0) * ((i / 16 + time * 0.065) % 1);
+        const p = toScreen(x, evalState.spline.evalAt(x).y);
+        ctx.fillStyle = "#fffdec";
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
 
     // Main sculpted curve f(x), coloring any ridge-clipping segment coral!
     for (let i = 0; i < steps; i++) {
@@ -1627,11 +1173,7 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
       const pB = toScreen(mxB, evB.y);
       const clip = evA.y < ridgeHeight(lv, mxA) + 0.025 || evB.y < ridgeHeight(lv, mxB) + 0.025;
 
-      ctx.strokeStyle = clip
-        ? "#f07b6b"
-        : evalState.canSucceed
-        ? "#9ef3e4"
-        : "#f7e7cc";
+      ctx.strokeStyle = clip ? "#f07b6b" : evalState.canSucceed ? "#9ef3e4" : "#f7e7cc";
       ctx.lineWidth = clip ? 3.0 : 2.6;
       ctx.beginPath();
       ctx.moveTo(pA.x, pA.y);
@@ -1639,7 +1181,7 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
       ctx.stroke();
     }
 
-    // Highlight critical points (f'(x) = 0) directly on curve
+    // Highlight critical points (f′(x) ≈ 0) directly on curve
     for (const cx of evalState.criticalXs) {
       const ev = evalState.spline.evalAt(cx);
       const p = toScreen(cx, ev.y);
@@ -1655,12 +1197,22 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
       : lv.anchors[Math.min(activeAnchor, lv.anchors.length - 1)].x;
     const evT = evalState.spline.evalAt(tx);
     const pT = toScreen(tx, evT.y);
-    const dxMath = 0.085;
+    const dxMath = cw < 520 ? 0.12 : 0.105;
     const pLeft = toScreen(tx - dxMath, evT.y - evT.dy * dxMath);
     const pRight = toScreen(tx + dxMath, evT.y + evT.dy * dxMath);
     const isZeroSlope = Math.abs(evT.dy) < 0.08;
 
-    ctx.strokeStyle = isZeroSlope ? "#6fe3cf" : "rgba(255, 224, 156, 0.90)";
+    ctx.fillStyle = "#9aefe525";
+    ctx.beginPath();
+    ctx.moveTo(pT.x, pT.y);
+    ctx.lineTo(pRight.x, pT.y);
+    ctx.lineTo(pRight.x, pRight.y);
+    ctx.fill();
+    ctx.setLineDash([3, 3]);
+    ctx.strokeStyle = "#9aefe59c";
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.strokeStyle = isZeroSlope ? "#6fe3cf" : "#ffe09c";
     ctx.lineWidth = 1.75;
     ctx.setLineDash([5, 4]);
     ctx.beginPath();
@@ -1700,6 +1252,10 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
       ctx.fillText(label, lx, ly + 0.5);
     }
 
+    if (flight) {
+      ctx.restore();
+      return;
+    }
     // Draw glowing brass-and-cream draggable control anchors
     lv.anchors.forEach((a, i) => {
       const p = toScreen(a.x, anchorYs[i]);
@@ -1761,7 +1317,7 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
   // Crisp Folded Origami Tsuru (Etude signature teal, mint & warm paper white!)
   function drawOrigamiTsuru(x, y, angleRad, time, flying) {
     const flap = reducedMotion ? 0 : Math.sin(time * (flying ? 14 : 4)) * (flying ? 5.5 : 2.2);
-    const sc = cw < 520 ? 0.92 : 1.08;
+    const sc = cw < 520 ? 1.08 : 1.52;
 
     ctx.save();
     ctx.translate(x, y);
@@ -1811,8 +1367,10 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
     ctx.fillStyle = "#6fe3cf";
     ctx.beginPath();
     ctx.moveTo(8, -1);
-    ctx.lineTo(19, -5);
-    ctx.lineTo(15, 1.5);
+    ctx.lineTo(17, -12);
+    ctx.lineTo(23, -6);
+    ctx.lineTo(17, -8);
+    ctx.lineTo(12, 1.5);
     ctx.closePath();
     ctx.fill();
 
@@ -1820,9 +1378,21 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
     ctx.fillStyle = "#dffaf3";
     ctx.beginPath();
     ctx.moveTo(-4, 1);
-    ctx.lineTo(-7, -15 + flap);
+    ctx.lineTo(-12, -19 + flap);
     ctx.lineTo(7, 0);
     ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#8bd6cd";
+    ctx.beginPath();
+    ctx.moveTo(-12, -19 + flap);
+    ctx.lineTo(0, 1);
+    ctx.lineTo(-5, 1);
+    ctx.fill();
+    ctx.fillStyle = "#4d9698";
+    ctx.beginPath();
+    ctx.moveTo(-11, 3);
+    ctx.lineTo(5, 6);
+    ctx.lineTo(1, 2);
     ctx.fill();
 
     ctx.restore();
@@ -1834,7 +1404,7 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
     const hScale = ch - padTop - padBot;
 
     if (flight) {
-      // Twin silky Alto's Odyssey paper-wind wingtip ribbons
+      // Wingtip ribbons
       if (flight.trail.length > 2) {
         ctx.save();
         ctx.lineCap = "round";
@@ -1846,9 +1416,7 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
             const waveA = Math.sin(time * 9 + i * 0.45 + offset) * (1 - frac) * 3.2;
             const waveB = Math.sin(time * 9 + (i + 1) * 0.45 + offset) * (1 - frac) * 3.2;
             ctx.strokeStyle =
-              offset < 0
-                ? `rgba(176, 246, 236, ${(frac * 0.62).toFixed(3)})`
-                : `rgba(255, 236, 196, ${(frac * 0.56).toFixed(3)})`;
+              offset < 0 ? `rgba(176, 246, 236, ${(frac * 0.62).toFixed(3)})` : `rgba(255, 236, 196, ${(frac * 0.56).toFixed(3)})`;
             ctx.lineWidth = 0.9 + frac * 2.1;
             ctx.beginPath();
             ctx.moveTo(a.x + a.nx * (offset + waveA), a.y + a.ny * (offset + waveA));
@@ -1864,8 +1432,16 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
       const ev = evalState.spline.evalAt(curX);
       const p = toScreen(curX, ev.y);
       // Screen-space angle: note screen Y is inverted (-dy)
-      const angle = Math.atan2(-ev.dy * hScale, wScale);
-      drawOrigamiTsuru(p.x, p.y, angle, time, true);
+      drawOrigamiTsuru(p.x, p.y, bank, time, true);
+      if (combo > 0) {
+        ctx.save();
+        ctx.font = '600 14px "JetBrains Mono", monospace';
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#dcfff4";
+        ctx.globalAlpha = Math.min(1, combo * 4);
+        ctx.fillText("×" + flight.collectedRings.size, p.x, p.y - 35 - 14 * (1 - combo));
+        ctx.restore();
+      }
     } else {
       // Perched at launch cliff (or resting peacefully at Sanctuary if solved!)
       const mx = solved ? lv.end.x : lv.start.x;
@@ -1916,7 +1492,7 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
     sCtx.clearRect(0, 0, sw, sh);
 
     const midY = sh * 0.5;
-    // Dashed zero line f'(x) = 0
+    // Dashed zero line f′(x) ≈ 0
     sCtx.strokeStyle = "rgba(247, 239, 226, 0.22)";
     sCtx.lineWidth = 1;
     sCtx.setLineDash([2, 3]);
@@ -1969,13 +1545,25 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
   function renderFrame(time) {
     if (!cw || !ch || !evalState) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    drawSkyBackdrop();
+    if (reducedMotion) time = 0;
+    const progress = flight && !reducedMotion ? flight.t / flight.duration : 0;
+    const lift = Math.sin(progress * Math.PI);
+    drawSkyBackdrop(time, (progress - 0.5) * 2 * lift);
+    ctx.save();
+    if (lift) {
+      const zoom = 1 + 0.17 * lift;
+      const focus = cw * (0.22 + 0.56 * progress);
+      ctx.translate(focus, ch * 0.5);
+      ctx.scale(zoom, zoom);
+      ctx.translate(-focus, -ch * 0.5);
+    }
     drawMountainRidge();
     drawLaunchAndSanctuary(time);
     drawWindRings(time);
     drawSplineAndTangent(time);
     drawFlightAndTsuru(time);
     drawMotes();
+    ctx.restore();
   }
 
   // ---- IntersectionObserver + Visibility-Gated Loop ----
@@ -2013,6 +1601,10 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
       const wScale = cw - padX * 2;
       const hScale = ch - padTop - padBot;
       const ang = Math.atan2(-ev.dy * hScale, wScale);
+      // Critically damped pitch follows the screen-space tangent.
+      bankSpeed += ((ang - bank) * 196 - 28 * bankSpeed) * dt;
+      bank = reducedMotion ? ang : bank + bankSpeed * dt;
+      combo = Math.max(0, combo - dt * 1.75);
       const nx = -Math.sin(ang);
       const ny = Math.cos(ang);
 
@@ -2026,6 +1618,7 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
       lv.rings.forEach((ring, idx) => {
         if (!flight.collectedRings.has(idx) && evalState.ringHits[idx] && curX >= ring.x) {
           flight.collectedRings.add(idx);
+          combo = 1;
           const rp = toScreen(ring.x, ring.y);
           spawnMotes(rp.x, rp.y, "#ffe09a", 14);
           spawnRingBurst(rp.x, rp.y, "rgba(111, 227, 207, 0.9)");

@@ -1,428 +1,4 @@
-// PRISM OBSERVATORY — Antique Brass & Slate Optics Puzzle (Reflection & Crystal Beam-Splitters)
-// Self-contained ES module: export function mountGame(container, { pt, assetBase }) -> cleanup()
-
-const STYLE_ID = "gm-opt-style";
-
-const CSS = `
-.gm-opt-root {
-  --slate-bg: #141920;
-  --slate-hi: #1b222c;
-  --slate-card: #1d2530;
-  --brass: #d8b36a;
-  --brass-dim: rgba(216, 179, 106, 0.34);
-  --brass-soft: rgba(216, 179, 106, 0.14);
-  --ink: #f4efe3;
-  --ink-muted: #a69d8b;
-  --emerald: #5fd1a5;
-  position: relative;
-  width: 100%;
-  box-sizing: border-box;
-  border-radius: 16px;
-  overflow: hidden;
-  background: var(--slate-bg);
-  border: 1.5px solid rgba(216, 179, 106, 0.45);
-  box-shadow:
-    0 16px 38px rgba(6, 10, 16, 0.42),
-    inset 0 1px 0 rgba(244, 224, 178, 0.22);
-  font-family: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  color: var(--ink);
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.gm-opt-root *, .gm-opt-root *::before, .gm-opt-root *::after {
-  box-sizing: border-box;
-}
-
-/* --- Top Charcoal & Antique Brass Instrument Bar --- */
-.gm-opt-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px 8px;
-  padding: 9px 12px;
-  background: linear-gradient(180deg, #1b222c 0%, #141920 100%);
-  border-bottom: 1px solid var(--brass-dim);
-  position: relative;
-  z-index: 3;
-}
-
-.gm-opt-brand {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  min-width: 0;
-}
-
-.gm-opt-crest {
-  width: 30px;
-  height: 30px;
-  flex: 0 0 auto;
-  border-radius: 9px;
-  background: linear-gradient(155deg, rgba(216, 179, 106, 0.22), rgba(216, 179, 106, 0.06));
-  border: 1px solid rgba(216, 179, 106, 0.5);
-  display: grid;
-  place-items: center;
-  color: var(--brass);
-}
-
-.gm-opt-title-group {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-}
-
-.gm-opt-kicker {
-  font-size: 9.5px;
-  font-weight: 650;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--brass);
-  opacity: 0.85;
-  line-height: 1.1;
-}
-
-.gm-opt-level-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.gm-opt-level-title {
-  margin: 0;
-  font-family: "Fraunces", "Palatino Linotype", Georgia, serif;
-  font-size: 15.5px;
-  font-weight: 650;
-  letter-spacing: -0.01em;
-  color: var(--ink);
-  line-height: 1.15;
-  white-space: nowrap;
-}
-
-.gm-opt-dots {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.gm-opt-dot {
-  appearance: none;
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  min-width: 32px;
-  min-height: 32px;
-  padding: 0;
-  border-radius: 50%;
-  border: 1px solid var(--brass-dim);
-  background: rgba(255, 250, 238, 0.04);
-  color: var(--ink-muted);
-  font-family: "Fraunces", Georgia, serif;
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 1;
-  cursor: pointer;
-  touch-action: manipulation;
-  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.12s ease;
-}
-
-.gm-opt-dot:hover {
-  border-color: var(--brass);
-  color: var(--ink);
-  transform: translateY(-1px);
-}
-
-.gm-opt-dot[data-active="true"] {
-  background: linear-gradient(180deg, rgba(216, 179, 106, 0.28), rgba(180, 138, 62, 0.22));
-  border-color: var(--brass);
-  color: #fff6df;
-}
-
-.gm-opt-dot[data-solved="true"]::after {
-  content: "★";
-  position: absolute;
-  top: -2px;
-  right: -2px;
-  color: #ffd67a;
-  font-size: 9px;
-  line-height: 1;
-}
-
-/* --- Telemetry & Controls --- */
-.gm-opt-hud {
-  display: flex;
-  align-items: center;
-  flex-wrap: nowrap;
-  gap: 5px;
-}
-
-.gm-opt-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 7px;
-  border-radius: 8px;
-  background: rgba(255, 248, 232, 0.045);
-  border: 1px solid rgba(216, 179, 106, 0.28);
-  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11px;
-  font-weight: 550;
-  font-variant-numeric: tabular-nums;
-  color: #e9dec5;
-  white-space: nowrap;
-}
-
-.gm-opt-pill-accent {
-  color: #ffd67a;
-  font-weight: 650;
-}
-
-.gm-opt-pill[data-state="lit"] {
-  background: rgba(255, 214, 122, 0.14);
-  border-color: rgba(255, 214, 122, 0.62);
-  color: #fff3d1;
-}
-
-.gm-opt-btn {
-  appearance: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  min-height: 32px;
-  padding: 0 10px;
-  border-radius: 8px;
-  border: 1px solid var(--brass-dim);
-  background: rgba(255, 248, 232, 0.055);
-  color: var(--ink);
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  touch-action: manipulation;
-  transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
-}
-
-.gm-opt-btn:hover {
-  background: rgba(216, 179, 106, 0.16);
-  border-color: var(--brass);
-  transform: translateY(-1px);
-}
-
-.gm-opt-btn-icon {
-  min-width: 32px;
-  padding: 0;
-}
-
-.gm-opt-btn[data-muted="true"] {
-  color: var(--ink-muted);
-  opacity: 0.72;
-}
-
-/* --- Optical Bench Canvas Stage --- */
-.gm-opt-stage {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 16 / 9.4;
-  background: #141920;
-  overflow: hidden;
-  line-height: 0;
-}
-
-.gm-opt-canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-  cursor: default;
-  touch-action: manipulation;
-}
-
-/* --- Solved Overlay Bar --- */
-.gm-opt-victory {
-  position: absolute;
-  left: 50%;
-  bottom: 12px;
-  transform: translate(-50%, 16px) scale(0.96);
-  width: min(460px, calc(100% - 22px));
-  padding: 10px 14px;
-  border-radius: 12px;
-  background: linear-gradient(180deg, rgba(28, 35, 45, 0.96) 0%, rgba(18, 23, 30, 0.97) 100%);
-  border: 1.5px solid rgba(255, 214, 122, 0.72);
-  box-shadow: 0 14px 36px rgba(4, 7, 12, 0.62), 0 0 24px rgba(255, 214, 122, 0.16);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.28s ease, transform 0.3s cubic-bezier(0.2, 0.95, 0.28, 1.05);
-  z-index: 5;
-  line-height: 1.3;
-}
-
-.gm-opt-victory[data-visible="true"] {
-  opacity: 1;
-  transform: translate(-50%, 0) scale(1);
-  pointer-events: auto;
-}
-
-.gm-opt-vic-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.gm-opt-vic-title {
-  font-family: "Fraunces", Georgia, serif;
-  font-size: 13.5px;
-  font-weight: 700;
-  color: #ffd67a;
-  letter-spacing: 0.03em;
-}
-
-.gm-opt-vic-sub {
-  font-size: 11.5px;
-  color: #cfc6b4;
-}
-
-.gm-opt-next {
-  appearance: none;
-  flex: 0 0 auto;
-  min-height: 38px;
-  padding: 8px 14px;
-  border-radius: 9px;
-  border: 1px solid #f0cf88;
-  background: linear-gradient(180deg, #dfb867 0%, #b48636 100%);
-  color: #171208;
-  font-weight: 700;
-  font-size: 12.5px;
-  cursor: pointer;
-  touch-action: manipulation;
-  white-space: nowrap;
-  transition: filter 0.14s ease, transform 0.12s ease;
-}
-
-.gm-opt-next:hover {
-  filter: brightness(1.08);
-  transform: translateY(-1px);
-}
-
-/* --- Footer --- */
-.gm-opt-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 7px 14px;
-  background: #11161d;
-  border-top: 1px solid rgba(216, 179, 106, 0.22);
-  font-size: 11.5px;
-  color: var(--ink-muted);
-}
-
-.gm-opt-hint {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  line-height: 1.35;
-}
-
-.gm-opt-hint-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #ffd67a;
-  box-shadow: 0 0 8px rgba(255, 214, 122, 0.7);
-  flex: 0 0 auto;
-}
-
-.gm-opt-law {
-  font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 11px;
-  color: var(--brass);
-  white-space: nowrap;
-}
-
-@media (max-width: 560px) {
-  .gm-opt-bar {
-    padding: 8px 10px;
-    gap: 6px;
-  }
-  .gm-opt-brand {
-    width: 100%;
-    gap: 7px;
-  }
-  .gm-opt-crest {
-    width: 26px;
-    height: 26px;
-  }
-  .gm-opt-kicker {
-    display: none;
-  }
-  .gm-opt-title-group {
-    flex: 1 1 auto;
-  }
-  .gm-opt-level-row {
-    width: 100%;
-    justify-content: space-between;
-  }
-  .gm-opt-level-title {
-    font-size: 14.5px;
-  }
-  .gm-opt-dot {
-    width: 32px;
-    height: 32px;
-    min-width: 32px;
-    min-height: 32px;
-    font-size: 11px;
-  }
-  .gm-opt-hud {
-    width: 100%;
-    flex-wrap: nowrap;
-    justify-content: space-between;
-    gap: 5px;
-  }
-  .gm-opt-pill {
-    padding: 5px 7px;
-    font-size: 10.5px;
-  }
-  .gm-opt-btn {
-    min-height: 36px;
-    min-width: 36px;
-    padding: 0 9px;
-  }
-  .gm-opt-btn-label {
-    display: none;
-  }
-  .gm-opt-stage {
-    aspect-ratio: 4 / 3.9;
-    min-height: 360px;
-  }
-  .gm-opt-victory {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 8px;
-    bottom: 8px;
-  }
-  .gm-opt-next {
-    min-height: 44px;
-    text-align: center;
-  }
-  .gm-opt-footer {
-    padding: 7px 10px;
-    font-size: 11px;
-  }
-  .gm-opt-law {
-    display: none;
-  }
-}
-`;
+import { board } from "./board.js";
 
 // Grid Directions: 0 = E (+1,0), 1 = S (0,+1), 2 = W (-1,0), 3 = N (0,-1)
 const DIRS = [
@@ -468,13 +44,18 @@ export const OPTICS_LEVELS = [
     cols: 7,
     rows: 5,
     emitter: { c: 0, r: 2, dir: 0 },
-    pillars: [{ c: 3, r: 2 }],
-    splitters: [],
+    pillars: [],
+    splitters: [{ c: 2, r: 2 }],
     mirrors: [
-      { c: 2, r: 2, startRot: 1 }, // '\' initially sends beam South; 2 taps -> '/' (3) sends North
-      { c: 2, r: 0, startRot: 2 }, // '|' initially blocks; 1 tap -> '/' (3) sends East to lantern
+      { c: 2, r: 0, startRot: 3 },
+      { c: 2, r: 4, startRot: 1 },
+      { c: 5, r: 4, startRot: 1 },
     ],
-    lanterns: [{ c: 5, r: 0 }],
+    lanterns: [
+      { c: 6, r: 0, tint: "red" },
+      { c: 4, r: 2, tint: "green" },
+      { c: 5, r: 2, tint: "blue" },
+    ],
   },
   {
     id: 1,
@@ -525,7 +106,7 @@ export const OPTICS_LEVELS = [
 ];
 
 // Pure ray-tracing solver for a level and array of mirror rotations
-export function traceOptics(level, mirrorRots) {
+export function traceOptics(level, mirrorRots, prismTurn = 0) {
   const { cols, rows, emitter, pillars, splitters, mirrors, lanterns } = level;
   const key = (c, r) => `${c},${r}`;
 
@@ -549,7 +130,7 @@ export function traceOptics(level, mirrorRots) {
   while (queue.length && guard < 64) {
     guard++;
     const ray = queue.shift();
-    const stateKey = `${ray.c},${ray.r},${ray.dir}`;
+    const stateKey = `${ray.c},${ray.r},${ray.dir},${ray.tint}`;
     if (visited.has(stateKey) || ray.depth > 28) continue;
     visited.add(stateKey);
 
@@ -591,7 +172,8 @@ export function traceOptics(level, mirrorRots) {
 
       // Hit celestial lantern
       if (lanternMap.has(k)) {
-        litLanterns.add(lanternMap.get(k));
+        const target = lanternMap.get(k);
+        if (!lanterns[target].tint || lanterns[target].tint === ray.tint) litLanterns.add(target);
         segments.push({ c1: ray.c, r1: ray.r, c2: nc, r2: nr, tint: ray.tint, dir: ray.dir, ended: "lantern" });
         break;
       }
@@ -600,10 +182,13 @@ export function traceOptics(level, mirrorRots) {
       if (splitterSet.has(k)) {
         hitSplitters.add(k);
         segments.push({ c1: ray.c, r1: ray.r, c2: nc, r2: nr, tint: ray.tint, dir: ray.dir, ended: "splitter" });
-        const dLeft = (ray.dir + 3) % 4;
-        const dRight = (ray.dir + 1) % 4;
-        queue.push({ c: nc, r: nr, dir: dLeft, tint: "prismA", depth: ray.depth + 1 });
-        queue.push({ c: nc, r: nr, dir: dRight, tint: "prismB", depth: ray.depth + 1 });
+        // A three-way dichroic splitter. Turning the mount swaps the exit ports.
+        if (ray.tint === "gold") {
+          for (const [i, tint] of ["red", "green", "blue"].entries()) {
+            const dir = (ray.dir + 3 + (((i + prismTurn) % 3 + 3) % 3)) % 4;
+            queue.push({ c: nc, r: nr, dir, tint, depth: ray.depth + 1 });
+          }
+        }
         break;
       }
 
@@ -739,40 +324,26 @@ function drawCover(ctx, img, w, h) {
 export function mountGame(container, { pt = false, assetBase = "assets/games/" } = {}) {
   if (!container) return () => {};
 
-  if (!document.getElementById(STYLE_ID)) {
-    const style = document.createElement("style");
-    style.id = STYLE_ID;
-    style.dataset.gm = "optics";
-    style.textContent = CSS;
-    document.head.appendChild(style);
-  }
-
   const T = pt
     ? {
-        kicker: "Observatório · Óptica",
         bounces: "Reflexões",
-        lanterns: "Lanternas",
         reset: "Limpar",
         mute: "Silenciar",
         unmute: "Ativar som",
-        hint: "Toque em qualquer espelho de latão para girar 45° e guiar o feixe até as lanternas.",
-        law: "Lei da Reflexão: θᵢ = θᵣ",
+        hint: "Toque ou arraste os espelhos para iluminar os cristais.",
         solvedTitle: "FEIXE ALINHADO ★",
-        solvedSub: (b) => `Todas as lanternas acesas com ${b} reflexões perfeitas.`,
-        next: "Próximo Prisma →",
+        solvedSub: (b) => `Todos os cristais acesos · ${b} reflexões`,
+        next: "Próximo nível →",
         replay: "Recomeçar ↻",
       }
     : {
-        kicker: "Observatory · Optics",
         bounces: "Bounces",
-        lanterns: "Lanterns",
         reset: "Reset",
         mute: "Mute",
         unmute: "Unmute",
-        hint: "Tap any brass mirror to rotate it 45° and guide the golden beam into the lanterns.",
-        law: "Law of Reflection: θᵢ = θᵣ",
+        hint: "Tap or drag the mirrors to light every crystal.",
         solvedTitle: "BEAM ALIGNED ★",
-        solvedSub: (b) => `All celestial lanterns ignited in ${b} crisp reflections.`,
+        solvedSub: (b) => `All crystals lit · ${b} reflections`,
         next: "Next Puzzle →",
         replay: "Play Again ↻",
       };
@@ -780,76 +351,16 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
   const base = assetBase.endsWith("/") ? assetBase : `${assetBase}/`;
   const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
 
-  container.innerHTML = `
-    <div class="gm-opt-root" data-gm-opt>
-      <header class="gm-opt-bar">
-        <div class="gm-opt-brand">
-          <div class="gm-opt-crest" aria-hidden="true">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
-              <polygon points="12,3 21,19 3,19"/>
-              <line x1="2" y1="13" x2="9" y2="11" stroke="#ffd67a"/>
-              <line x1="15" y1="11" x2="22" y2="14" stroke="#9be3d8"/>
-            </svg>
-          </div>
-          <div class="gm-opt-title-group">
-            <span class="gm-opt-kicker">${T.kicker}</span>
-            <div class="gm-opt-level-row">
-              <h3 class="gm-opt-level-title" data-el="title"></h3>
-              <div class="gm-opt-dots" role="tablist">
-                ${OPTICS_LEVELS.map(
-                  (lv, i) =>
-                    `<button type="button" class="gm-opt-dot" data-lv="${i}" aria-label="${pt ? lv.titlePt : lv.titleEn}">${lv.numeral}</button>`
-                ).join("")}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="gm-opt-hud">
-          <div class="gm-opt-pill" data-el="bounce-pill">${T.bounces}: <span class="gm-opt-pill-accent" data-el="bounces">0</span></div>
-          <div class="gm-opt-pill" data-el="lantern-pill">${T.lanterns}: <span class="gm-opt-pill-accent" data-el="lanterns">0/1</span></div>
-
-          <button type="button" class="gm-opt-btn" data-action="reset" aria-label="${T.reset}" title="${T.reset}">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>
-            </svg>
-            <span class="gm-opt-btn-label">${T.reset}</span>
-          </button>
-
-          <button type="button" class="gm-opt-btn gm-opt-btn-icon" data-action="mute" aria-label="${T.mute}" title="${T.mute}">
-            <svg data-el="vol-on" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.8 5.5a9 9 0 0 1 0 13"/>
-            </svg>
-            <svg data-el="vol-off" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none">
-              <path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M22 9l-6 6M16 9l6 6"/>
-            </svg>
-          </button>
-        </div>
-      </header>
-
-      <div class="gm-opt-stage" data-el="stage">
-        <canvas class="gm-opt-canvas"></canvas>
-
-        <div class="gm-opt-victory" data-el="victory" role="status" aria-live="polite">
-          <div class="gm-opt-vic-copy">
-            <div class="gm-opt-vic-title" data-el="vic-title">${T.solvedTitle}</div>
-            <div class="gm-opt-vic-sub" data-el="vic-sub"></div>
-          </div>
-          <button type="button" class="gm-opt-next" data-action="next"></button>
-        </div>
-      </div>
-
-      <footer class="gm-opt-footer">
-        <span class="gm-opt-hint">
-          <span class="gm-opt-hint-dot"></span>
-          <span>${T.hint}</span>
-        </span>
-        <span class="gm-opt-law" data-el="angle-pill">θᵢ = θᵣ = 45°</span>
-      </footer>
-    </div>
-  `;
-
-  const root = container.querySelector("[data-gm-opt]");
+  const root = board(
+    container,
+    "opt",
+    OPTICS_LEVELS,
+    pt,
+    T,
+    `<span>${T.bounces} <b data-el="bounces"></b></span>
+    <span data-el="lantern-pill">${pt ? "Cristais" : "Crystals"} <b data-el="lanterns"></b></span>`,
+    `<span>${T.hint}</span><span data-el="angle-pill"></span>`
+  );
   const stageEl = root.querySelector('[data-el="stage"]');
   const canvas = root.querySelector("canvas");
   const ctx = canvas.getContext("2d");
@@ -865,7 +376,7 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
   const muteBtn = root.querySelector('[data-action="mute"]');
   const volOnIcon = root.querySelector('[data-el="vol-on"]');
   const volOffIcon = root.querySelector('[data-el="vol-off"]');
-  const dotBtns = [...root.querySelectorAll(".gm-opt-dot")];
+  const dotBtns = [...root.querySelectorAll("[data-lv]")];
 
   const audio = createOpticsAudio();
 
@@ -892,6 +403,11 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
   let mirrorRots = [];
   let mirrorVisualAng = []; // animated smooth angle in radians
   let hoverMirror = -1;
+  let prismTurn = 0,
+    prismAngle = 0,
+    drag = null,
+    charge = [];
+  const colors = { gold: "#ffcb64", red: "#ff4056", green: "#3bffc1", blue: "#428eff" };
   let trace = null;
   let solved = false;
   let pulseWave = 0; // celebratory golden light pulse on solve
@@ -924,7 +440,7 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
   }
 
   function resizeCanvas() {
-    const rect = stageEl.getBoundingClientRect();
+    const rect = { width: stageEl.clientWidth, height: stageEl.clientHeight };
     if (!rect.width || !rect.height) return;
     cw = rect.width;
     ch = rect.height;
@@ -962,6 +478,7 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
     dotBtns.forEach((btn) => {
       const idx = Number(btn.dataset.lv);
       btn.dataset.active = String(idx === levelIdx);
+      btn.setAttribute("aria-pressed", btn.dataset.active);
       btn.dataset.solved = String(solvedLevels.has(idx));
     });
   }
@@ -969,18 +486,12 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
   function recomputeTrace(playAudio = false) {
     const lv = currentLevel();
     const prevLit = trace ? trace.litLanterns.size : 0;
-    trace = traceOptics(lv, mirrorRots);
+    trace = traceOptics(lv, mirrorRots, prismTurn);
 
     // Update telemetry HUD
     const has45 = trace.bounces.some((b) => b.angleDeg === 45);
     const has0 = trace.bounces.some((b) => b.angleDeg === 0);
-    anglePillEl.textContent = has45
-      ? "θᵢ = θᵣ = 45°"
-      : has0
-      ? "θᵢ = θᵣ = 0°"
-      : trace.hitSplitters.size > 0
-      ? "Δθ = ±90°"
-      : "θᵢ = θᵣ";
+    anglePillEl.textContent = has45 ? "θᵢ = θᵣ = 45°" : has0 ? "θᵢ = θᵣ = 0°" : trace.hitSplitters.size > 0 ? "Δθ = ±90°" : "θᵢ = θᵣ";
 
     bouncesEl.textContent = String(trace.bounces.length);
     lanternsEl.textContent = `${trace.litLanterns.size}/${lv.lanterns.length}`;
@@ -1022,6 +533,14 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
   function loadLevel(idx) {
     levelIdx = ((idx % OPTICS_LEVELS.length) + OPTICS_LEVELS.length) % OPTICS_LEVELS.length;
     const lv = currentLevel();
+    prismTurn = prismAngle = 0;
+    charge = lv.lanterns.map(() => 0);
+    drag = null;
+    root.querySelector("footer span").textContent = lv.splitters.length
+      ? pt
+        ? "Gire os espelhos e o prisma para acender os cristais."
+        : "Turn mirrors and the prism to light the crystals."
+      : T.hint;
     mirrorRots = lv.mirrors.map((m) => m.startRot);
     mirrorVisualAng = lv.mirrors.map((m) => m.startRot * (Math.PI / 4));
     hoverMirror = -1;
@@ -1029,7 +548,7 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
     pulseWave = 0;
     sparks = [];
     shockwaves = [];
-    titleEl.textContent = pt ? lv.titlePt : lv.titleEn;
+    titleEl.textContent = (pt ? lv.titlePt : lv.titleEn).split(" · ").at(-1);
     victoryEl.dataset.visible = "false";
     updateDots();
     recomputeGrid();
@@ -1037,9 +556,15 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
     renderFrame(performance.now() * 0.001);
   }
 
-  function rotateMirror(idx) {
+  function rotateMirror(idx, delta = 1) {
     const lv = currentLevel();
-    mirrorRots[idx] = (mirrorRots[idx] + 1) % 4;
+    if (idx === lv.mirrors.length) {
+      prismTurn += delta;
+      audio.playRotate(((prismTurn % 3) + 3) % 3);
+      recomputeTrace(true);
+      return;
+    }
+    mirrorRots[idx] = (((mirrorRots[idx] + delta) % 4) + 4) % 4;
     // Advance target visual angle monotonically clockwise (+45°)
     if (reducedMotion) {
       mirrorVisualAng[idx] = mirrorRots[idx] * (Math.PI / 4);
@@ -1072,8 +597,9 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
     const hitR = Math.max(cellSize * (isTouch ? 0.56 : 0.48), isTouch ? 26 : 22);
     let best = -1;
     let bestD = Infinity;
-    for (let i = 0; i < lv.mirrors.length; i++) {
-      const m = lv.mirrors[i];
+    const optics = [...lv.mirrors, ...lv.splitters];
+    for (let i = 0; i < optics.length; i++) {
+      const m = optics[i];
       const p = cellCenter(m.c, m.r);
       const d = Math.hypot(px - p.x, py - p.y);
       if (d <= hitR && d < bestD) {
@@ -1085,26 +611,41 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
   }
 
   function onPointerMove(ev) {
-    if (ev.pointerType === "touch") return;
+    if (drag && drag.id === ev.pointerId) {
+      const { x, y, hit } = drag;
+      if (Math.hypot(ev.clientX - x, ev.clientY - y) < 7 && !drag.moved) return;
+      drag.moved = true;
+      const delta = Math.round((ev.clientX - x - (ev.clientY - y)) / Math.min(35, cellSize * 0.52));
+      if (delta !== drag.step) {
+        rotateMirror(hit, delta - drag.step);
+        drag.step = delta;
+      }
+      return;
+    }
     const rect = canvas.getBoundingClientRect();
-    const hit = pickMirror(ev.clientX - rect.left, ev.clientY - rect.top, false);
-    hoverMirror = hit;
-    canvas.style.cursor = hit >= 0 ? "pointer" : "default";
+    hoverMirror = pickMirror(ev.clientX - rect.left, ev.clientY - rect.top, ev.pointerType === "touch");
+    canvas.style.cursor = hoverMirror >= 0 ? "grab" : "default";
   }
-
   function onPointerLeave() {
     hoverMirror = -1;
     canvas.style.cursor = "default";
   }
-
   function onPointerDown(ev) {
-    if (ev.button !== undefined && ev.button !== 0) return;
-    const rect = canvas.getBoundingClientRect();
-    const hit = pickMirror(ev.clientX - rect.left, ev.clientY - rect.top, ev.pointerType === "touch");
-    if (hit >= 0) {
-      rotateMirror(hit);
-    }
+    if (ev.button !== 0 || drag) return;
+    onPointerMove(ev);
+    if (hoverMirror < 0) return;
+    drag = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, hit: hoverMirror, step: 0 };
+    canvas.setPointerCapture(ev.pointerId);
+    canvas.style.cursor = "grabbing";
   }
+  function release(ev) {
+    if (ev.pointerId !== drag?.id) return;
+    if (ev.type === "pointerup" && !drag.moved) rotateMirror(drag.hit);
+    drag = null;
+    onPointerLeave();
+  }
+  canvas.addEventListener("pointerup", release);
+  canvas.addEventListener("pointercancel", release);
 
   const onResetClick = () => resetLevel();
   const onMuteClick = () => toggleMute();
@@ -1157,128 +698,84 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
     // Fine perimeter brass bench frame around the grid
     ctx.strokeStyle = "rgba(216, 179, 106, 0.22)";
     ctx.lineWidth = 1;
-    ctx.strokeRect(
-      gridOriginX + 0.5,
-      gridOriginY + 0.5,
-      cellSize * lv.cols - 1,
-      cellSize * lv.rows - 1
-    );
+    ctx.strokeRect(gridOriginX + 0.5, gridOriginY + 0.5, cellSize * lv.cols - 1, cellSize * lv.rows - 1);
     ctx.restore();
   }
 
   function drawBeams(time) {
     if (!trace) return;
     ctx.save();
-    ctx.lineCap = "round";
-
-    for (const seg of trace.segments) {
-      const p1 = cellCenter(seg.c1, seg.r1);
-      const p2 = cellCenter(seg.c2, seg.r2);
-
-      const outerGlow =
-        seg.tint === "prismA"
-          ? "rgba(148, 224, 206, 0.22)"
-          : seg.tint === "prismB"
-          ? "rgba(255, 212, 128, 0.24)"
-          : "rgba(255, 206, 102, 0.24)";
-      const midGlow =
-        seg.tint === "prismA"
-          ? "rgba(212, 246, 232, 0.55)"
-          : "rgba(255, 218, 128, 0.62)";
-      const coreColor = "#fff6d6";
-
-      // Wide ambient golden glow
-      ctx.strokeStyle = outerGlow;
-      ctx.lineWidth = Math.max(12, cellSize * 0.20) + (pulseWave * 8);
-      ctx.beginPath();
-      ctx.moveTo(p1.x, p1.y);
-      ctx.lineTo(p2.x, p2.y);
-      ctx.stroke();
-
-      // Focused beam halo
-      ctx.strokeStyle = midGlow;
-      ctx.lineWidth = Math.max(5.5, cellSize * 0.085);
-      ctx.beginPath();
-      ctx.moveTo(p1.x, p1.y);
-      ctx.lineTo(p2.x, p2.y);
-      ctx.stroke();
-
-      // Crisp incandescent core
-      ctx.strokeStyle = coreColor;
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      ctx.moveTo(p1.x, p1.y);
-      ctx.lineTo(p2.x, p2.y);
-      ctx.stroke();
-
-      // Subtle animated photons gliding along the ray
-      if (!reducedMotion) {
-        const len = Math.hypot(p2.x - p1.x, p2.y - p1.y);
-        const count = Math.max(1, Math.floor(len / 68));
-        for (let i = 0; i < count; i++) {
-          const t = ((time * 0.95 + i / count) % 1);
-          const px = p1.x + (p2.x - p1.x) * t;
-          const py = p1.y + (p2.y - p1.y) * t;
-          ctx.fillStyle = "#fffdf2";
-          ctx.beginPath();
-          ctx.arc(px, py, 2.3, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-    }
-
-    // Delicate 45° Law of Reflection geometric angle marks + luminous specular bounce star-flares!
-    let labeled45 = false;
-    for (const b of trace.bounces) {
-      const p = cellCenter(b.c, b.r);
-      const flare = reducedMotion ? 1 : 0.82 + 0.28 * Math.sin(time * 9 + b.c * 2.1 + b.r);
-
-      // Luminous specular 4-point star glint at every active bounce
+    ctx.globalCompositeOperation = "lighter";
+    for (const segment of trace.segments) {
+      const a = cellCenter(segment.c1, segment.r1);
+      const b = cellCenter(segment.c2, segment.r2);
+      const length = Math.hypot(b.x - a.x, b.y - a.y);
+      const tint = colors[segment.tint];
       ctx.save();
-      ctx.translate(p.x, p.y);
-      const g = ctx.createRadialGradient(0, 0, 0.5, 0, 0, 14 * flare);
-      g.addColorStop(0, "rgba(255, 253, 236, 0.92)");
-      g.addColorStop(0.42, "rgba(255, 214, 122, 0.45)");
-      g.addColorStop(1, "rgba(255, 200, 90, 0)");
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(0, 0, 14 * flare, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.strokeStyle = "rgba(255, 250, 224, 0.72)";
-      ctx.lineWidth = 1.1;
-      const arm = 8.5 * flare;
-      ctx.beginPath();
-      ctx.moveTo(-arm, 0);
-      ctx.lineTo(arm, 0);
-      ctx.moveTo(0, -arm);
-      ctx.lineTo(0, arm);
-      ctx.stroke();
-
-      if (b.angleDeg === 45) {
-        const normAng = b.rot === 1 ? -Math.PI / 4 : Math.PI / 4;
-        const nl = cellSize * 0.36;
-        ctx.strokeStyle = "rgba(255, 224, 146, 0.36)";
-        ctx.lineWidth = 1;
-        ctx.setLineDash([3, 3]);
-        ctx.beginPath();
-        ctx.moveTo(-Math.cos(normAng) * nl, -Math.sin(normAng) * nl);
-        ctx.lineTo(Math.cos(normAng) * nl, Math.sin(normAng) * nl);
-        ctx.stroke();
-        ctx.setLineDash([]);
-
-        if (!labeled45 && cellSize >= 56) {
-          labeled45 = true;
-          ctx.font = '600 9.5px "JetBrains Mono", ui-monospace, monospace';
-          ctx.fillStyle = "rgba(255, 224, 146, 0.78)";
-          ctx.textAlign = "center";
-          ctx.fillText("45°", 0, -cellSize * 0.44);
-        }
+      ctx.translate(a.x, a.y);
+      ctx.rotate((segment.dir * Math.PI) / 2);
+      // Transverse irradiance profile, with a cool white core.
+      const scatter = ctx.createLinearGradient(0, -38, 0, 38);
+      for (const [at, alpha] of [
+        [0, "00"],
+        [0.28, "16"],
+        [0.43, "48"],
+        [0.48, "b0"],
+        [0.5, "ff"],
+        [0.52, "b0"],
+        [0.57, "48"],
+        [0.72, "16"],
+        [1, "00"],
+      ]) {
+        scatter.addColorStop(at, tint + alpha);
+      }
+      ctx.fillStyle = scatter;
+      ctx.fillRect(0, -38, length, 76);
+      ctx.fillStyle = "#fff9";
+      ctx.fillRect(0, -0.85, length, 1.7);
+      for (let i = 0; i < 12; i++) {
+        const x = (time * 0.35 + i * 0.382) % 1;
+        ctx.fillStyle = tint + "ce";
+        ctx.fillRect(length * x, Math.sin(time * 3 + i * 10) * 5, 1.7, 1.3);
       }
       ctx.restore();
     }
-
+    for (let i = 0; i < 90; i++) {
+      const x = ((i * 0.618 + time * 0.004) % 1) * cw;
+      const y = ((i * 0.271 + 0.024 * Math.sin(time * 0.45 + i) + 1) % 1) * ch;
+      ctx.globalAlpha = 0.27 + 0.2 * Math.sin(time * 1.4 + i * 3);
+      ctx.fillStyle = i % 2 ? "#d3edff" : "#ffcf85";
+      ctx.fillRect(x, y, 1 + (i % 3) * 0.38, 1 + (i % 3) * 0.38);
+    }
     ctx.restore();
+  }
+
+  function reflectionGuide() {
+    for (const b of trace.bounces) {
+      if (!b.angleDeg) continue;
+      const p = cellCenter(b.c, b.r);
+      const incoming = DIRS[(b.inDir + 2) % 4],
+        outgoing = DIRS[b.outDir];
+      const normal = Math.atan2(incoming.dr + outgoing.dr, incoming.dc + outgoing.dc);
+      const radius = cellSize * 0.52;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(normal);
+      ctx.strokeStyle = "#ffe4a8bc";
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(radius * 1.5, 0);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.arc(0, 0, radius, side * 0.05, side * 0.74, side < 0);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
   }
 
   function drawEmitter(em, time) {
@@ -1390,57 +887,49 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
 
   function drawSplitter(sp, isHit, time) {
     const p = cellCenter(sp.c, sp.r);
-    const r = Math.min(27, cellSize * 0.36);
-    const shimmer = reducedMotion ? 0.5 : 0.5 + 0.5 * Math.sin(time * 3.5);
-
+    const r = cellSize * 0.47;
     ctx.save();
     ctx.translate(p.x, p.y);
-
-    // Subtle prismatic glow when active
-    const haloR = r * (isHit ? 1.85 : 1.25);
-    const hg = ctx.createRadialGradient(0, 0, 2, 0, 0, haloR);
-    hg.addColorStop(0, isHit ? "rgba(176, 240, 224, 0.45)" : "rgba(176, 220, 214, 0.16)");
-    hg.addColorStop(0.55, isHit ? "rgba(255, 218, 134, 0.22)" : "rgba(216, 179, 106, 0.06)");
-    hg.addColorStop(1, "rgba(176, 240, 224, 0)");
-    ctx.fillStyle = hg;
+    ctx.rotate(prismAngle);
+    const active = hoverMirror === currentLevel().mirrors.length;
+    ctx.fillStyle = active ? "#f7d99738" : "#1c2c454d";
     ctx.beginPath();
-    ctx.arc(0, 0, haloR, 0, Math.PI * 2);
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
     ctx.fill();
-
-    // Brass compass ring seat
-    ctx.strokeStyle = "rgba(216, 179, 106, 0.42)";
-    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = active ? "#fff8d4" : "#ffde9e";
+    ctx.lineWidth = 1.3;
     ctx.beginPath();
-    ctx.arc(0, 0, r * 0.92, 0, Math.PI * 2);
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
     ctx.stroke();
-
-    // Translucent crystal diamond
-    const cg = ctx.createLinearGradient(-r, -r, r, r);
-    cg.addColorStop(0, isHit ? "#f4fffb" : "#cde8e4");
-    cg.addColorStop(0.45, isHit ? "#9de2d5" : "#6ea8a6");
-    cg.addColorStop(1, isHit ? "#f5d488" : "#44646c");
-    ctx.fillStyle = cg;
-    ctx.strokeStyle = "#fff5dc";
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(0, -r * 0.96);
-    ctx.lineTo(r * 0.96, 0);
-    ctx.lineTo(0, r * 0.96);
-    ctx.lineTo(-r * 0.96, 0);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    // Inner prism facets
-    ctx.strokeStyle = `rgba(255, 255, 255, ${(0.45 + shimmer * 0.25).toFixed(2)})`;
-    ctx.lineWidth = 1.1;
-    ctx.beginPath();
-    ctx.moveTo(0, -r * 0.96);
-    ctx.lineTo(0, r * 0.96);
-    ctx.moveTo(-r * 0.96, 0);
-    ctx.lineTo(r * 0.96, 0);
-    ctx.stroke();
-
+    for (let i = 0; i < 30; i++) {
+      ctx.rotate(Math.PI / 15);
+      ctx.fillStyle = i % 10 ? "#f7d997aa" : "#fff1c6";
+      ctx.fillRect(-0.65, r, 1.3, i % 10 ? 2.5 : 5);
+    }
+    ctx.rotate(-Math.PI / 2);
+    for (const color of ["#ff6280", "#97ffe5", "#739fff"]) {
+      const glass = ctx.createLinearGradient(0, 0, r * 0.25, r * 0.43);
+      glass.addColorStop(0, "#ffffff");
+      glass.addColorStop(0.36, color);
+      glass.addColorStop(0.71, isHit ? color + "a6" : "#63768b");
+      glass.addColorStop(1, "#e8fbff");
+      ctx.fillStyle = glass;
+      ctx.strokeStyle = "#ffffffe0";
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(r * 0.95, 0);
+      ctx.lineTo(-r * 0.475, r * 0.823);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(r * 0.95, 0);
+      ctx.lineTo(r * 0.2375, r * 0.4115);
+      ctx.fillStyle = "#fff5";
+      ctx.fill();
+      ctx.rotate((2 * Math.PI) / 3);
+    }
     ctx.restore();
   }
 
@@ -1455,11 +944,7 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
 
     // Subtle interactive gimbal ring (always tappable)
     ctx.fillStyle = isHover ? "rgba(216, 179, 106, 0.16)" : "rgba(20, 26, 34, 0.72)";
-    ctx.strokeStyle = isHover
-      ? "#ffe196"
-      : isHit
-      ? "rgba(255, 214, 122, 0.78)"
-      : "rgba(216, 179, 106, 0.44)";
+    ctx.strokeStyle = isHover ? "#ffe196" : isHit ? "rgba(255, 214, 122, 0.78)" : "rgba(216, 179, 106, 0.44)";
     ctx.lineWidth = isHover ? 2.2 : 1.5;
     ctx.beginPath();
     ctx.arc(0, 0, r, 0, Math.PI * 2);
@@ -1477,6 +962,11 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
       ctx.stroke();
     }
 
+    for (let i = 0; i < 32; i++) {
+      ctx.rotate(Math.PI / 16);
+      ctx.fillStyle = i % 4 ? "#efd79a7a" : "#ffe997";
+      ctx.fillRect(r + 2, -0.6, i % 4 ? 2 : 5, 1.2);
+    }
     // Active pulse ring if struck by light
     if (isHit && !reducedMotion) {
       const pr = r + 3 + Math.sin(time * 4 + idx) * 1.8;
@@ -1522,67 +1012,47 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
     ctx.restore();
   }
 
-  function drawLantern(l, isLit, time) {
+  function drawLantern(l, index, time) {
     const p = cellCenter(l.c, l.r);
-    const r = Math.min(26, cellSize * 0.35);
-    const pulse = reducedMotion ? 0.5 : 0.5 + 0.5 * Math.sin(time * 4.2);
-
+    const q = charge[index];
+    const tone = colors[l.tint ?? "gold"];
+    const r = Math.min(24, cellSize * 0.3);
     ctx.save();
     ctx.translate(p.x, p.y);
-
-    if (isLit) {
-      const glowR = r * (2.15 + pulse * 0.25 + pulseWave * 0.6);
-      const gg = ctx.createRadialGradient(0, 0, r * 0.15, 0, 0, glowR);
-      gg.addColorStop(0, "rgba(255, 248, 210, 0.92)");
-      gg.addColorStop(0.4, "rgba(255, 210, 102, 0.46)");
-      gg.addColorStop(1, "rgba(255, 196, 80, 0)");
-      ctx.fillStyle = gg;
-      ctx.beginPath();
-      ctx.arc(0, 0, glowR, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // Ornate outer astrolabe lantern ring
-    ctx.strokeStyle = isLit ? "#ffe39a" : "rgba(216, 179, 106, 0.55)";
-    ctx.lineWidth = isLit ? 2.4 : 1.7;
+    const bloom = ctx.createRadialGradient(0, 0, 1, 0, 0, r * (2 + q + 2 * pulseWave));
+    bloom.addColorStop(0, tone);
+    bloom.addColorStop(0.45, tone + "55");
+    bloom.addColorStop(1, tone + "00");
+    ctx.globalCompositeOperation = "lighter";
+    ctx.globalAlpha = 0.26 + 0.74 * q;
+    ctx.fillStyle = bloom;
+    ctx.fillRect(-5 * r, -5 * r, 10 * r, 10 * r);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = "source-over";
+    ctx.strokeStyle = tone;
+    ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.arc(0, 0, r * 0.92, 0, Math.PI * 2);
+    ctx.arc(0, 0, r * 1.31, 0, Math.PI * 2);
     ctx.stroke();
-
-    // 4 cardinal brass finials
-    for (let i = 0; i < 4; i++) {
-      const a = (i * Math.PI) / 2;
-      ctx.fillStyle = isLit ? "#ffe6a6" : "#b89048";
-      ctx.beginPath();
-      ctx.arc(Math.cos(a) * r * 0.92, Math.sin(a) * r * 0.92, 2.5, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // Glass lantern bulb
-    const bg = ctx.createRadialGradient(-2, -2, 1, 0, 0, r * 0.65);
-    if (isLit) {
-      bg.addColorStop(0, "#ffffff");
-      bg.addColorStop(0.5, "#ffe08a");
-      bg.addColorStop(1, "#d59632");
-    } else {
-      bg.addColorStop(0, "#3d4652");
-      bg.addColorStop(1, "#1b212a");
-    }
-    ctx.fillStyle = bg;
     ctx.beginPath();
-    ctx.arc(0, 0, r * 0.62, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Inner star sigil
-    ctx.strokeStyle = isLit ? "rgba(120, 74, 12, 0.42)" : "rgba(216, 179, 106, 0.32)";
-    ctx.lineWidth = 1.1;
-    ctx.beginPath();
-    ctx.moveTo(0, -r * 0.36);
-    ctx.lineTo(0, r * 0.36);
-    ctx.moveTo(-r * 0.36, 0);
-    ctx.lineTo(r * 0.36, 0);
+    ctx.arc(0, 0, r * 1.31, -Math.PI / 2, Math.PI * (2 * q - 0.5));
+    ctx.strokeStyle = "#fff6dd";
+    ctx.lineWidth = 2.4;
     ctx.stroke();
-
+    ctx.translate(0, Math.sin(time * 2 + index) * 1.5);
+    for (let i = 0; i < 6; i++) {
+      const a = (i * Math.PI) / 3;
+      ctx.beginPath();
+      ctx.moveTo(-0.16 * r, 0.1 * r);
+      for (const v of [a, a + Math.PI / 3]) ctx.lineTo(Math.sin(v) * r * 0.8, Math.cos(v) * r);
+      ctx.closePath();
+      ctx.fillStyle = i % 2 ? tone : "#eefaff";
+      ctx.globalAlpha = 0.32 + q * 0.58;
+      ctx.fill();
+      ctx.strokeStyle = "#ffffffb8";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
     ctx.restore();
   }
 
@@ -1618,8 +1088,10 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
     const lv = currentLevel();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
+    if (reducedMotion) time = 0;
     drawTableBackdrop();
     drawBeams(time);
+    reflectionGuide();
 
     for (const pl of lv.pillars) drawPillar(pl);
     for (const sp of lv.splitters) {
@@ -1629,7 +1101,7 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
       drawMirror(m, idx, trace?.hitMirrors.has(idx), time);
     });
     lv.lanterns.forEach((l, idx) => {
-      drawLantern(l, trace?.litLanterns.has(idx), time);
+      drawLantern(l, idx, time);
     });
     drawEmitter(lv.emitter, time);
     drawSparks();
@@ -1647,6 +1119,12 @@ export function mountGame(container, { pt = false, assetBase = "assets/games/" }
     const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
     lastTs = now;
     const time = now * 0.001;
+
+    prismAngle += ((prismTurn * Math.PI * 2) / 3 - prismAngle) * (reducedMotion ? 1 : Math.min(1, dt * 16));
+    charge.forEach((q, i) => {
+      const target = trace.litLanterns.has(i) ? 1 : 0;
+      charge[i] += (target - q) * (reducedMotion ? 1 : Math.min(1, dt * 5));
+    });
 
     // Smooth shortest-arc / clockwise spring animation for mirrors
     for (let i = 0; i < mirrorRots.length; i++) {

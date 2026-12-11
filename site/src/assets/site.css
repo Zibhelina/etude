@@ -523,42 +523,7 @@ html.theme-fading .homework {
   background: var(--foreground); color: var(--background); border-color: transparent; font-weight: 560;
 }
 
-.ex-playground {
-  display: grid; gap: 1.75rem 2.75rem; align-items: start;
-}
-@media (min-width: 960px) {
-  .ex-playground {
-    grid-template-columns: minmax(0, 1fr) 19.5rem;
-    gap: 0 2.75rem;
-  }
-}
-.ex-stage {
-  display: flex; flex-direction: column; min-width: 0;
-  background: transparent; border: 0; border-radius: 0; box-shadow: none;
-}
-.ex-rail {
-  display: flex; flex-direction: column; gap: 1.35rem; min-width: 0;
-  order: -1;
-}
-@media (min-width: 960px) {
-  .ex-rail {
-    order: 0;
-    position: sticky; top: 5.2rem;
-    padding-left: 2.25rem;
-    border-left: 1px solid var(--divider);
-  }
-}
-.ex-rail-group { display: flex; flex-direction: column; gap: 0.55rem; }
-.ex-rail-label {
-  font-size: 0.72rem; font-weight: 620; letter-spacing: 0.06em;
-  text-transform: uppercase; color: var(--muted-foreground); margin: 0;
-}
-.ex-rail .pill-tabs { gap: 0.35rem; }
-.ex-rail .pill-tabs button { padding: 0.36rem 0.78rem; font-size: 0.81rem; }
 .ex-chips { display: flex; flex-wrap: wrap; gap: 0.28rem; }
-@media (min-width: 960px) {
-  .ex-rail .ex-chips { flex-direction: column; flex-wrap: nowrap; gap: 0.18rem; }
-}
 .ex-chip {
   text-align: left;
   padding: 0.42rem 0.78rem; border-radius: 10px; border: 1px solid transparent;
@@ -568,80 +533,6 @@ html.theme-fading .homework {
 .ex-chip:hover { background: var(--surface); color: var(--foreground); }
 .ex-chip[aria-selected="true"] {
   background: var(--surface); color: var(--foreground); border-color: var(--border); font-weight: 580;
-}
-.ex-desc { margin: 0; font-size: 0.84rem; line-height: 1.52; color: var(--muted-foreground); }
-#practice { padding-top: clamp(2.1rem, 3.6vw, 3.1rem); }
-#practice .sec-head-left { margin-bottom: clamp(1rem, 1.8vw, 1.35rem); }
-.ex-body { position: relative; padding: 0; min-height: 14rem; }
-.ex-body iframe { display: block; width: 100%; border: 0; background: transparent; transition: height 0.3s var(--ease), opacity 0.24s var(--ease); }
-.ex-body iframe.loading { opacity: 0; pointer-events: none; }
-.ex-body iframe.leaving { opacity: 0.25; pointer-events: none; }
-.ex-body iframe.leaving.gone { opacity: 0; }
-.ex-foot {
-  margin-top: 0.2rem;
-  padding: 0.5rem 2px 0;
-  border-top: 0;
-  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0.75rem 1rem;
-}
-.ex-foot .verdict { justify-content: center; text-align: center; }
-.ex-foot .ex-check-btn { justify-self: end; }
-.ex-foot .btn {
-  height: 2.45rem;
-  padding: 0 1.2rem;
-  border-radius: var(--radius-pill);
-  font-size: 0.86rem;
-  font-weight: 560;
-}
-.ex-foot .btn-ghost {
-  background: transparent;
-  border-color: transparent;
-  color: var(--muted-foreground);
-}
-.ex-foot .btn-ghost:hover {
-  background: var(--surface);
-  border-color: transparent;
-  color: var(--foreground);
-}
-.ex-foot .btn-primary {
-  background: var(--brand);
-  color: #ffffff;
-  border-color: transparent;
-  font-weight: 600;
-}
-[data-theme="dark"] .ex-foot .btn-primary {
-  color: #101517;
-}
-.ex-foot .btn-primary:hover:not(:disabled) {
-  filter: brightness(1.06);
-}
-.ex-foot .btn-primary kbd {
-  background: rgba(255, 255, 255, 0.16);
-  border-color: transparent;
-  color: inherit;
-}
-[data-theme="dark"] .ex-foot .btn-primary kbd {
-  background: rgba(16, 21, 23, 0.14);
-}
-.ex-foot .btn-primary:disabled {
-  background: color-mix(in oklab, var(--brand) 68%, var(--card));
-  color: #ffffff;
-  border-color: transparent;
-  opacity: 1;
-  box-shadow: none;
-  cursor: default;
-}
-[data-theme="dark"] .ex-foot .btn-primary:disabled {
-  background: color-mix(in oklab, var(--brand) 56%, var(--card));
-  color: #0f1517;
-}
-.ex-foot .btn-primary:disabled kbd {
-  background: rgba(255, 255, 255, 0.14);
-  border-color: transparent;
-  color: inherit;
-  opacity: 0.82;
-}
-[data-theme="dark"] .ex-foot .btn-primary:disabled kbd {
-  background: rgba(15, 21, 23, 0.13);
 }
 .verdict { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; font-size: 0.88rem; }
 .verdict .v { font-weight: 620; color: var(--foreground); }
@@ -1640,18 +1531,6 @@ html.theme-fading .homework {
   /* Hide desktop keyboard hints on touch/narrow viewports */
   .btn kbd { display: none; }
 
-  /* Playground (#practice): compact Subject + Card Type horizontal rails cleanly ABOVE live card */
-  .ex-playground { gap: 1.15rem; }
-  .ex-rail {
-    gap: 0.85rem;
-    padding-bottom: 1rem;
-    border-bottom: 1px solid var(--divider);
-    min-width: 0;
-    max-width: 100%;
-  }
-  .ex-rail-group { gap: 0.42rem; min-width: 0; max-width: 100%; }
-  .ex-rail .pill-tabs,
-  .ex-rail .ex-chips,
   .market-head-row .pill-tabs,
   .mg-tabs,
   .shots-tabs {
@@ -1663,13 +1542,10 @@ html.theme-fading .homework {
     scrollbar-width: none;
     scroll-snap-type: x proximity;
   }
-  .ex-rail .pill-tabs::-webkit-scrollbar,
-  .ex-rail .ex-chips::-webkit-scrollbar,
   .market-head-row .pill-tabs::-webkit-scrollbar,
   .mg-tabs::-webkit-scrollbar,
   .shots-tabs::-webkit-scrollbar { display: none; }
 
-  .ex-rail .pill-tabs button,
   .market-head-row .pill-tabs button {
     flex: none;
     scroll-snap-align: start;
@@ -1677,26 +1553,6 @@ html.theme-fading .homework {
     padding: 0.45rem 0.95rem;
     font-size: 0.84rem;
   }
-  .ex-rail .ex-chips { gap: 0.38rem; }
-  .ex-rail .ex-chip {
-    flex: none;
-    white-space: nowrap;
-    scroll-snap-align: start;
-    min-height: 2.4rem;
-    padding: 0.42rem 0.9rem;
-    border-radius: var(--radius-pill);
-    border-color: var(--border);
-    background: var(--card);
-    font-size: 0.83rem;
-  }
-  .ex-rail .ex-chip[aria-selected="true"] {
-    background: var(--brand-soft);
-    border-color: var(--brand-border);
-    color: var(--foreground);
-    font-weight: 600;
-  }
-  .ex-desc { font-size: 0.84rem; line-height: 1.48; }
-  .ex-body { padding: 0.15rem 0 0.5rem; min-height: 17.5rem; }
   .ex-foot { padding: 0.75rem 0 0; gap: 0.65rem; }
 
   /* Memory Engine (#memory): full-width touch slider + clean divider between columns */
@@ -2033,8 +1889,6 @@ html.theme-fading .homework {
   .tri-col p { font-size: 0.91rem; line-height: 1.54; }
 
   /* Full-bleed edge-to-edge scroll-snap rails with subtle right-edge fade hint */
-  .ex-rail .pill-tabs,
-  .ex-rail .ex-chips,
   .market-head-row .pill-tabs,
   .mg-tabs,
   .shots-tabs {
@@ -2361,100 +2215,6 @@ html.theme-fading .homework {
 .home-faq-grid .faq a:hover {
   color: var(--brand);
   text-decoration-color: var(--brand);
-}
-
-/* ------------------------------------------- ACT 4C: APPROACHABLE & YOURS TO SHAPE */
-.own-grid {
-  display: grid;
-  gap: 1.1rem;
-  margin-top: clamp(1.8rem, 3.2vw, 2.4rem);
-}
-@media (min-width: 780px) {
-  .own-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1.25rem;
-  }
-}
-.own-card {
-  display: flex;
-  flex-direction: column;
-  gap: 0.65rem;
-  padding: clamp(1.35rem, 2.4vw, 1.75rem);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--card);
-  transition: border-color 0.18s var(--ease), background-color 0.18s var(--ease);
-}
-.own-card:hover {
-  border-color: var(--border-strong);
-}
-.own-card .own-eyebrow {
-  margin: 0;
-  font-family: var(--font-mono);
-  font-size: 0.74rem;
-  font-weight: 560;
-  letter-spacing: 0.02em;
-  color: var(--brand);
-}
-.own-card h3 {
-  font-size: 1.12rem;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  line-height: 1.28;
-}
-.own-card p {
-  margin: 0;
-  font-size: 0.94rem;
-  line-height: 1.62;
-  color: var(--secondary-ink);
-  text-wrap: pretty;
-}
-.own-card a {
-  color: var(--foreground);
-  text-decoration: underline;
-  text-decoration-color: var(--brand-border);
-  text-underline-offset: 3px;
-}
-.own-card a:hover {
-  color: var(--brand);
-  text-decoration-color: var(--brand);
-}
-.own-card code {
-  font-size: 0.84em;
-  padding: 0.08em 0.36em;
-  border-radius: 4px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  color: var(--foreground);
-}
-.own-principle {
-  margin-top: 1.25rem;
-  padding: 1.15rem clamp(1.25rem, 2.4vw, 1.65rem);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem 2rem;
-}
-.own-principle p {
-  margin: 0;
-  flex: 1 1 30rem;
-  font-size: 0.93rem;
-  line-height: 1.6;
-  color: var(--secondary-ink);
-}
-.own-principle strong {
-  color: var(--foreground);
-  font-weight: 600;
-}
-.own-principle-meta {
-  font-family: var(--font-mono);
-  font-size: 0.76rem;
-  color: var(--muted-foreground);
-  white-space: nowrap;
 }
 
 /* -------------------------------------------------- SCROLL CHOREOGRAPHY & READING HAIRLINE */

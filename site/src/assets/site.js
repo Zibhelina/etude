@@ -1,13 +1,8 @@
-// Etude website runtime — powers the real Etude v3.5.5 screenshot showcases (Hero + Agents),
-// live 28-card embedded Etude card runtime (Playground + instant Glass Practice Modal on gallery cards),
-// live FSRS-6 exam deadline curve, AI proof grader, 5-modality Etude Market shelf (Decks, Courses,
-// Card types, Plugins, upgraded Themes), live Light/Dark theme sync, and billing switcher.
-
 import katex from "../runtime/vendor/katex.js";
 import math from "../runtime/mathexpr.js";
-import { PRELUDE, GALLERY } from "../data.js";
+import { PRELUDE, GALLERY, SCHEDULERS, PREVIEW_THEMES } from "../data.js";
 import { initMiniGames } from "./minigames.js";
-import { initOrbit } from "./orbit.js";
+import { initWorkspace, drawSpecimens } from "./showcase.js";
 import { initArchitecture } from "./modularity.js";
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -30,7 +25,6 @@ if (SITE_I18N?.repertoire) {
   }
 }
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const tex = (s, display = false) => katex.renderToString(s, { throwOnError: false, displayMode: display, output: "html" });
@@ -241,42 +235,8 @@ $$("[data-theme-set]").forEach((b) => {
   }
 }
 
-// Act 4C (#customizable): 4-dot progress indicator synced with horizontal peek carousel
-{
-  const rail = $("#customizable .own-grid");
-  const dotsWrap = $("[data-own-dots]");
-  if (rail && dotsWrap) {
-    const cards = $$(".own-card", rail);
-    if (cards.length > 1) {
-      const dots = cards.map((card, idx) => {
-        const d = document.createElement("button");
-        d.type = "button";
-        d.className = "own-dot";
-        d.setAttribute("aria-label", card.querySelector("h3")?.textContent?.trim() || String(idx + 1));
-        if (idx === 0) d.setAttribute("aria-current", "true");
-        d.addEventListener("click", () => {
-          rail.scrollTo({ left: card.offsetLeft - rail.offsetLeft, behavior: reduced ? "auto" : "smooth" });
-        });
-        dotsWrap.appendChild(d);
-        return d;
-      });
-      let raf = 0;
-      rail.addEventListener("scroll", () => {
-        if (raf) return;
-        raf = requestAnimationFrame(() => {
-          raf = 0;
-          const left = rail.scrollLeft;
-          let best = 0, bestDist = Infinity;
-          cards.forEach((c, i) => {
-            const dist = Math.abs((c.offsetLeft - rail.offsetLeft) - left);
-            if (dist < bestDist) { bestDist = dist; best = i; }
-          });
-          dots.forEach((d, i) => d.setAttribute("aria-current", String(i === best)));
-        });
-      }, { passive: true });
-    }
-  }
-}
+initWorkspace($("[data-workspace]"), PT, SCHEDULERS.drill, PREVIEW_THEMES);
+drawSpecimens($("[data-gallery]"), PT, tex);
 
 // Act 5B (#compare): 1-vs-1 mobile competitor picker + 4-row default disclosure + data-label fallback
 {
@@ -472,16 +432,19 @@ function frameSwapper(body, loader) {
 
 const byType = new Map((GALLERY ?? []).map((e) => [e.type, e]));
 const SUBJECTS = {
-  maps: ["country-map", "element", "balance", "timeline"],
-  math: ["unit-circle", "math", "plot", "numeric", "estimate"],
+  chess: ["chess", "sprint", "typing"],
+  math: ["math", "unit-circle", "plot", "numeric", "estimate"],
   music: ["chord", "staff", "interval"],
-  chess: ["chess", "flippy", "sprint", "typing"],
-  code: ["bug-hunt", "code", "regex", "graph-walk", "bits"],
-  languages: ["draw", "cloze", "typed", "match", "free"],
+  maps: ["element", "country-map", "balance", "timeline", "color", "order"],
+  code: ["code", "bug-hunt", "regex", "graph-walk", "bits", "flippy"],
+  languages: ["draw", "cloze", "typed", "match", "free", "basic", "mcq"],
 };
+const subjectNames = SJ.subjects ?? { chess: "Chess & Speed", math: "Math", music: "Music", maps: "Maps & Science", code: "Code", languages: "Languages & Proofs" };
+// Match the opening examples to the gallery artwork. Subsequent examples use fresh seeds.
+const openingSeeds = { chord: 54, "unit-circle": 19 };
 
 function createCardRunner(box, { seamless = false } = {}) {
-  const chips = $("[data-ex-chips]", box), descEl = $("[data-ex-desc]", box);
+  const chips = $("[data-ex-chips]", box), ratings = $(".ex-ratings", box);
   const body = $("[data-ex-body]", box) ?? $(".ex-body", box), loader = $("[data-ex-loader]", box) ?? $(".ex-loader", box);
   const checkBtn = $("[data-ex-check]", box), nextBtn = $("[data-ex-next]", box), verdictEl = $("[data-ex-verdict]", box) ?? $(".ex-verdict", box);
   const coarse = matchMedia("(pointer: coarse)").matches;
@@ -491,67 +454,91 @@ function createCardRunner(box, { seamless = false } = {}) {
   const variantIdx = new Map();
   let cur = null;
   let loadWatch = null;
-  let flipOutTimer = null;
-  let flipInTimer = null;
-  let flipSafety = null;
-  const stageEl = $(".ex-stage", box);
-  let flipPhase = "idle"; // "idle" | "out" | "waiting"
+  const stage = $(".ex-stage", box);
+  const types = Object.values(SUBJECTS).flat().filter(t => byType.has(t));
+  const picker = $(".ex-picker", box);
+  const menu = $("#card-menu", box);
 
-  function runFlipIn() {
-    if (!stageEl || flipPhase === "idle") return;
-    clearTimeout(flipOutTimer);
-    clearTimeout(flipInTimer);
-    clearTimeout(flipSafety);
-    flipPhase = "idle";
-    stageEl.classList.remove("is-flip-out");
-    stageEl.classList.add("is-flip-in-start");
-    void stageEl.offsetWidth;
-    stageEl.classList.remove("is-flip-in-start");
-    stageEl.classList.add("is-flip-in");
-    flipInTimer = setTimeout(() => stageEl.classList.remove("is-flip-in"), 360);
+  function step(delta) {
+    const at = types.indexOf(cur?.type);
+    openType(types[(at + delta + types.length) % types.length]);
   }
 
-  function triggerFlipOut() {
-    if (!stageEl || reduced || !cur) return;
-    clearTimeout(flipOutTimer);
-    clearTimeout(flipInTimer);
-    clearTimeout(flipSafety);
-    flipPhase = "out";
-    stageEl.classList.remove("is-flip-in-start", "is-flip-in");
-    void stageEl.offsetWidth;
-    stageEl.classList.add("is-flip-out");
-    flipOutTimer = setTimeout(() => {
-      if (flipPhase === "out") flipPhase = "waiting";
-    }, 155);
-    flipSafety = setTimeout(() => {
-      if (flipPhase !== "idle") runFlipIn();
-    }, 680);
+  if (menu) {
+    $(".ex-index", menu).innerHTML = Object.entries(SUBJECTS).map(([sub, group]) =>
+      `<div role="tablist" aria-label="${esc(subjectNames[sub])}"><strong>${esc(subjectNames[sub])}</strong>` +
+      group.filter(t => byType.has(t)).map(t =>
+        `<button type="button" class="stage-tab" role="tab" data-ex-type="${t}" aria-selected="false">${esc(byType.get(t).label)}</button>`
+      ).join("") + "</div>"
+    ).join("");
+    picker.addEventListener("click", () => {
+      menu.showModal();
+      $("[aria-selected=true]", menu)?.focus();
+    });
+    menu.addEventListener("click", e => {
+      if (e.target === menu || e.target.closest("header button")) menu.close();
+    });
+    menu.addEventListener("keydown", e => {
+      const delta = { ArrowLeft: -1, ArrowRight: 1, ArrowDown: 1, ArrowUp: -1 }[e.key];
+      if (!delta) return;
+      e.preventDefault();
+      const tabs = $$(".stage-tab", menu);
+      tabs[(tabs.indexOf(document.activeElement) + delta + tabs.length) % tabs.length].focus();
+    });
+    $$("[data-step]", box).forEach(b => b.addEventListener("click", () => step(Number(b.dataset.step))));
+    ratings.addEventListener("click", e => {
+      const rating = e.target.closest(".rate");
+      if (rating?.dataset.r === "1") openType(cur.type, { fresh: true });
+      else if (rating) step(1);
+    });
+    // Sympathetic waves respond to notes selected in the live frame.
+    const waves = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    waves.setAttribute("class", "ex-waves");
+    waves.setAttribute("aria-hidden", "true");
+    waves.setAttribute("viewBox", "0 0 1200 300");
+    waves.innerHTML = Array.from({ length: 26 }, (_, i) =>
+      `<path d="M0 150 C120 ${i * 13 - 130} 145 ${440 - i * 10} 300 150 H900 C1055 ${i * 10 - 140} 1080 ${430 - i * 13} 1200 150"/>`
+    ).join("");
+    box.prepend(waves);
   }
-
-  function finishFlipIn() {
-    if (!stageEl || reduced || flipPhase === "idle") return;
-    if (flipPhase === "out") {
-      clearTimeout(flipOutTimer);
-      flipOutTimer = setTimeout(runFlipIn, 125);
-    } else if (flipPhase === "waiting") {
-      runFlipIn();
-    }
-  }
+  const shortcut = $("kbd", checkBtn);
+  if (shortcut && !/Mac|iPhone|iPad/.test(navigator.platform)) shortcut.textContent = "Ctrl ↵";
 
   const post = (msg) => cur?.frame.contentWindow?.postMessage({ etude: 1, ...msg }, "*");
 
-  function openType(type, { fresh = false, focus = false, flip = true } = {}) {
+  function shortcutCheck() {
+    if (cur.phase === "answer" && !checkBtn.hidden && !checkBtn.disabled) post({ type: "collect" });
+    else if (cur.phase === "result") openType(cur.type, { fresh: true, focus: true });
+  }
+
+  // Pointer interaction can leave focus in the parent document.
+  addEventListener("keydown", e => {
+    if (!cur || e.repeat || e.key !== "Enter" || !(e.metaKey || e.ctrlKey)) return;
+    if (!box.open && ($("dialog[open]") || !menu || (!box.contains(e.target) && e.target !== document.body))) return;
+    const bounds = cur.frame.getBoundingClientRect();
+    if (bounds.top >= innerHeight || bounds.bottom <= 0) return;
+    e.preventDefault();
+    shortcutCheck();
+  });
+
+  function openType(type, { fresh = false, focus = false } = {}) {
     clearTimeout(loadWatch);
     const entry = byType.get(type);
     if (!entry) return;
-    if (flip && cur) triggerFlipOut();
     let k = variantIdx.get(type) ?? 0;
     if (fresh && entry.items.length > 1) k = (k + 1) % entry.items.length;
     variantIdx.set(type, k);
     const item = entry.items[k];
-    const seed = (Math.random() * 2 ** 32) >>> 0;
-    if (chips) $$("[data-ex-type]", chips).forEach((b) => b.setAttribute("aria-selected", String(b.dataset.exType === type)));
-    if (descEl) descEl.textContent = entry.desc;
+    const seed = (!fresh && openingSeeds[type]) || (Math.random() * 2 ** 32) >>> 0;
+    $$("[data-ex-type]", box).forEach(b => b.setAttribute("aria-selected", String(b.dataset.exType === type)));
+    if (menu) {
+      const sub = Object.keys(SUBJECTS).find(k => SUBJECTS[k].includes(type));
+      $("[data-current]", picker).innerHTML = `<b>${esc(subjectNames[sub])}</b> ${esc(entry.label)}`;
+      $(".ex-count", box).textContent = `${String(types.indexOf(type) + 1).padStart(2, "0")} / ${types.length}`;
+      ratings.hidden = true;
+      box.dataset.card = type;
+      box.classList.remove("has-notes");
+    }
     if (verdictEl) verdictEl.innerHTML = "";
     if (checkBtn) {
       checkBtn.hidden = !!entry.auto;
@@ -559,16 +546,41 @@ function createCardRunner(box, { seamless = false } = {}) {
       if (checkBtn.firstChild) checkBtn.firstChild.textContent = `${CHECK[entry.grader] ?? (CHECK.default ?? "Check")} `;
     }
     if (nextBtn) {
-      nextBtn.innerHTML = `${entry.auto ? (SJ.playAgain ?? "Play again") : (AGAIN[entry.again] ?? SJ.anotherCard ?? "Another example")} <span aria-hidden="true">↻</span>`;
+      nextBtn.innerHTML = `${entry.auto ? (SJ.playAgain ?? "Play again") : (AGAIN[entry.again] ?? SJ.anotherCard ?? "Another example")} <svg aria-hidden="true" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M16 8a6.5 6.5 0 1 0 .2 4M16 3v5h-5"/></svg>`;
       nextBtn.classList.remove("btn-primary");
       nextBtn.classList.add("btn-ghost");
     }
     let prep;
     try { prep = prepare({ id: item.id, fields: item.fields, prepare: entry.prepare, private: entry.private }, seed, item.face ?? "main"); }
     catch (e) { if (verdictEl) verdictEl.textContent = sf(SJ.prepareError ?? "Couldn't load the card: {message}", { message: e.message }); return; }
+    if (PT && SJ.prompts?.[item.id]) prep.view.prompt = SJ.prompts[item.id];
+    if (PT && SJ.explanations[item.id]) prep.key.explanation = SJ.explanations[item.id];
+    if (PT && SJ.references[item.id]) prep.key.reference = SJ.references[item.id];
+    if (PT && type === "basic") Object.assign(prep.key, SJ.sky);
+    if (PT && type === "country-map") {
+      // The map uses the English region id while the answer label comes from the key.
+      prep.key.country = SJ.cardUi[prep.key.country] ?? prep.key.country;
+    }
+    if (PT && type === "element" && prep.key.names) {
+      const local = SJ.elementNames[item.fields.name];
+      if (local) {
+        prep.key.names.unshift(local);
+        prep.key.tile.name = local;
+      }
+    }
+    if (PT && type === "cloze") {
+      for (const options of prep.key.answers) {
+        if (options.includes("5")) options.push("cinco");
+        if (options.includes("7")) options.push("sete");
+      }
+    }
+    if (PT && type === "chord") {
+      prep.view.name = prep.view.name.replace(/ (.+)$/, (_, quality) => " " + (SJ.qualities[quality] ?? quality));
+      prep.key.explanation = prep.view.size === 3 ? SJ.triads : SJ.sevenths;
+    }
     const old = cur?.frame;
     const frame = document.createElement("iframe");
-    frame.title = sf(SJ.cardFrameTitle ?? "{name} card", { name: entry.name });
+    frame.title = sf(SJ.cardFrameTitle ?? "{name} card", { name: entry.label });
     frame.setAttribute("sandbox", SANDBOX);
     frame.dataset.seamless = seamless ? "1" : "0";
     frame.className = "loading";
@@ -589,14 +601,11 @@ function createCardRunner(box, { seamless = false } = {}) {
     swap.add(frame);
   }
 
-  function openSubject(sub, { focus = false, flip = true } = {}) {
-    const types = (SUBJECTS[sub] ?? []).filter((t) => byType.has(t));
-    if (!types.length) return;
-    $$("[data-subject]", box).forEach((b) => b.setAttribute("aria-selected", String(b.dataset.subject === sub)));
-    if (chips) {
-      chips.innerHTML = types.map((t, i) => `<button role="tab" type="button" class="ex-chip" aria-selected="${i === 0}" data-ex-type="${esc(t)}">${esc(byType.get(t).label)}</button>`).join("");
-    }
-    openType(types[0], { focus, flip });
+  function openSubject(sub) {
+    const group = SUBJECTS[sub].filter(t => byType.has(t));
+    if (!group.length) return;
+    chips.innerHTML = group.map(t => `<button role="tab" type="button" class="ex-chip" data-ex-type="${t}">${esc(byType.get(t).label)}</button>`).join("");
+    openType(sub === "math" ? "unit-circle" : group[0]);
   }
 
   function onSubmit(answer) {
@@ -629,7 +638,13 @@ function createCardRunner(box, { seamless = false } = {}) {
     post({ type: "result", result: { grade: g, key: prep.key, answer } });
     if (verdictEl) verdictEl.innerHTML = line;
     if (checkBtn) checkBtn.hidden = true;
-    if (nextBtn) nextBtn.classList.replace("btn-ghost", "btn-primary");
+    if (ratings && g.score != null && !entry.quiet) {
+      const labels = SJ.rating ?? { 1: "Again", 2: "Hard", 3: "Good", 4: "Easy" };
+      ratings.innerHTML = `<span>${PT ? "Como foi?" : "How was it?"}</span>` + Object.entries(labels).map(([r, label]) =>
+        `<button type="button" class="rate${Number(r) === g.suggested ? " suggested" : ""}" data-r="${r}">${label}</button>`
+      ).join("");
+      ratings.hidden = false;
+    }
   }
 
   addEventListener("message", (e) => {
@@ -638,38 +653,27 @@ function createCardRunner(box, { seamless = false } = {}) {
     if (!msg || msg.etude !== 1) return;
     if (msg.type === "loaded") {
       if (cur.focus && !coarse) post({ type: "rep-focus" });
-      post({ type: "init", view: cur.prep.view, mode: "answer", answer: null, result: null, theme: theme(seamless) });
+      post({ type: "init", view: cur.prep.view, mode: "answer", answer: null, result: null,
+        locale: document.documentElement.lang, strings: SITE_I18N?.cardStrings, labels: SJ.cardUi, theme: theme(seamless) });
     } else if (msg.type === "mounted") {
       clearTimeout(loadWatch);
       cur.phase = "answer";
       swap.mounted(cur.frame);
-      finishFlipIn();
+      if (stage && !reduced) cur.frame.animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 240 });
       if (checkBtn) checkBtn.disabled = !cur.ready;
     } else if (msg.type === "size" && typeof msg.height === "number") {
       const naturalH = Math.max(160, Math.min(msg.height + 4, 2400));
       cur.frame.style.height = `${naturalH}px`;
-      if (box.classList.contains("is-orbital") && window.matchMedia("(min-width: 960px)").matches) {
-        const availH = body.clientHeight;
-        if (availH > 180 && naturalH > availH) {
-          const s = Math.max(0.66, Math.min(1, (availH - 2) / naturalH));
-          cur.frame.style.transform = `scale(${s.toFixed(4)})`;
-          cur.frame.style.marginBottom = `${Math.round(-naturalH * (1 - s))}px`;
-        } else {
-          cur.frame.style.transform = "";
-          cur.frame.style.marginBottom = "";
-        }
-      } else {
-        cur.frame.style.transform = "";
-        cur.frame.style.marginBottom = "";
-      }
     } else if (msg.type === "ready-state") {
       cur.ready = !!msg.ready;
+      if (cur.type === "chord") box.classList.toggle("has-notes", cur.ready);
       if (cur.phase === "answer" && checkBtn) checkBtn.disabled = !cur.ready;
     } else if (msg.type === "submit") {
       onSubmit(msg.answer);
     } else if (msg.type === "key" && msg.key === "Mod+Enter") {
-      if (cur.phase === "answer") post({ type: "collect" });
-      else if (cur.phase === "result") openType(cur.type, { fresh: true, focus: true });
+      shortcutCheck();
+    } else if (msg.type === "key" && msg.key === "Escape" && box.open) {
+      box.close();
     } else if (msg.type === "error" && verdictEl) {
       verdictEl.textContent = sf(SJ.cardError ?? "Card error: {message}", { message: msg.message });
     }
@@ -678,56 +682,55 @@ function createCardRunner(box, { seamless = false } = {}) {
   checkBtn?.addEventListener("click", () => cur?.phase === "answer" && post({ type: "collect" }));
   nextBtn?.addEventListener("click", () => cur && openType(cur.type, { fresh: true, focus: false }));
   box.addEventListener("click", (e) => {
-    const s = e.target.closest("[data-subject]");
-    if (s) { scrollPillIntoView(s); openSubject(s.dataset.subject, { focus: false }); return; }
     const c = e.target.closest("[data-ex-type]");
-    if (c) {
-      scrollPillIntoView(c);
-      if (c.dataset.exType !== cur?.type) openType(c.dataset.exType, { focus: false });
-    }
+    if (!c) return;
+    if (menu) {
+      menu.close();
+      stage.scrollIntoView({ block: "nearest", behavior: reduced ? "instant" : "smooth" });
+    } else scrollPillIntoView(c);
+    openType(c.dataset.exType);
   });
 
-  return {
-    openSubject,
-    openType,
-    isBusy: () => cur?.phase === "result" || cur?.phase === "grading",
-    clear: () => { cur = null; swap.clear(); },
-  };
+  return { openSubject, openType, clear: () => { clearTimeout(loadWatch); cur = null; swap.clear(); } };
 }
 
-// --------------------------------------------------- ACT 2: REAL SEAMLESS PLAYGROUND
-{
-  const box = $("[data-examples]");
-  if (box && GALLERY?.length) {
-    const runner = createCardRunner(box, { seamless: true });
-    initOrbit(box, runner, PT);
-    whenVisible(box, () => runner.openSubject("maps", { flip: false }), "0px 0px 80% 0px");
-  }
+const playground = $("[data-examples]");
+if (playground && GALLERY?.length) {
+  const runner = createCardRunner(playground, { seamless: true });
+  whenVisible(playground, () => {
+    if (!playground.dataset.card) runner.openType("chord");
+  }, "0px 0px 80% 0px");
 }
 
-// --------------------------------------------------- ACT 3: AI GRADING SAMPLE
+// Compare the recorded partial answer with the same proof including its missing step.
 const ai = $("#ai-demo");
 if (ai) {
-  fetch(`${SITE_ROOT}assets/ai-sample.json`).then((r) => r.json()).then((s) => {
-    const promptEl = $("[data-prompt]", ai), answerEl = $("[data-answer]", ai), modelEl = $("[data-model]", ai);
-    if (promptEl) promptEl.innerHTML = md(s.prompt.replace(/\n\nWrite it the way[\s\S]*$/, ""));
-    if (answerEl) answerEl.innerHTML = md(s.answer);
-    if (modelEl) modelEl.innerHTML = sf(SJ.aiRealGrade ?? "Real AI feedback from Etude — catches missing steps, awards partial credit, and adapts your next review.", { model: esc(s.model.split("/").pop()), ms: s.ms });
-    whenVisible(ai, async () => {
-      const verdictEl = $("[data-verdict]", ai), scoreEl = $("[data-score]", ai), meter = $("[data-meter]", ai), fb = $("[data-feedback]", ai);
-      if (!verdictEl || !scoreEl || !meter || !fb) return;
-      verdictEl.textContent = VERDICT[s.verdict] ?? s.verdict;
-      scoreEl.textContent = `${Math.round(s.score * 100)}%`;
-      requestAnimationFrame(() => (meter.style.width = `${Math.round(s.score * 100)}%`));
-      const parts = s.feedback.replace(/"([^"]+)"/g, "$1").split(/(\$[^$\n]+?\$|\*\*[^*]+\*\*)/).filter(Boolean);
-      for (const p of parts) {
-        if (p.startsWith("$") || p.startsWith("**")) { fb.insertAdjacentHTML("beforeend", md(p)); if (!reduced) await sleep(35); continue; }
-        const node = document.createTextNode("");
-        fb.appendChild(node);
-        for (const ch of p) { node.data += ch; if (!reduced) await sleep(7); }
-      }
-    });
-  }).catch(() => {});
+  const toggle = $("[data-base-case]", ai);
+  const sample = SJ.induction ?? {
+    prompt: "Prove by induction for every $n \\ge 1$",
+    step: "Assume the formula holds for $n$. Adding $n+1$ gives",
+    add: "Add the base case",
+    missing: "The induction step works. Where does the proof start?",
+    complete: "You proved the first case and the step from $n$ to $n+1$. The formula holds for every $n \\ge 1$.",
+  };
+  $("[data-prompt]", ai).innerHTML = md(sample.prompt) + tex(String.raw`\sum_{k=1}^{n} k = \frac{n(n+1)}{2}`, true);
+  $("[data-answer]", ai).innerHTML = md(sample.step) + tex(String.raw`\frac{n(n+1)}{2}+(n+1)=\frac{(n+1)(n+2)}{2}`, true);
+  function grade(complete) {
+    toggle.setAttribute("aria-pressed", String(complete));
+    toggle.innerHTML = complete
+      ? `<span>−</span> ${tex(String.raw`n=1,\quad 1=\frac{1\cdot 2}{2}`)}`
+      : `<span>+</span> ${sample.add}`;
+    toggle.setAttribute("aria-label", complete ? (PT ? "Remover o caso base" : "Remove the base case") : sample.add);
+    const pct = complete ? "100%" : "50%";
+    $("[data-verdict]", ai).textContent = complete ? VERDICT.correct : VERDICT.partial;
+    $("[data-score]", ai).textContent = pct;
+    $("[data-meter]", ai).style.width = pct;
+    const feedback = $("[data-feedback]", ai);
+    feedback.innerHTML = md(complete ? sample.complete : sample.missing);
+    if (!reduced) feedback.animate([{ opacity: .3 }, { opacity: 1 }], 320);
+  }
+  toggle.addEventListener("click", () => grade(toggle.getAttribute("aria-pressed") !== "true"));
+  grade(false);
 }
 
 // --------------------------------------------------- ACT 3: FSRS EXAM CURVE
@@ -746,9 +749,9 @@ if (exam) {
       return latest > now ? (half < latest ? half : latest) : half;
     };
     const t0 = Date.UTC(2026, 10, 2, 17);
-    function study(D, withDeadline, startDay) {
+    function study(D, withDeadline) {
       const examAt = t0 + D * DAY - 8 * H;
-      let now = new Date(t0 + startDay * DAY), card = createEmptyCard(now);
+      let now = new Date(t0), card = createEmptyCard(now);
       const reviews = [];
       for (let g = 0; g < 80; g++) {
         card = f.next(card, now, Rating.Good).card;
@@ -759,75 +762,66 @@ if (exam) {
         if (next >= examAt) break;
         now = new Date(next);
       }
-      return { reviews, examAt, recall: f.get_retrievability(card, new Date(examAt), false) };
+      return { reviews, examAt, recall: recall(reviews.at(-1), examAt) };
     }
     const slider = $("#days", exam), chart = $("[data-chart]", exam);
-    // Smooth continuous FSRS power-law forgetting curve (no jagged integer-day staircase!)
-    const DECAY = 0.2, FACTOR = Math.pow(0.9, -1 / DECAY) - 1;
-    const R = (card, t) => {
-      const last = card.last_review instanceof Date ? card.last_review.getTime() : t;
-      const elapsed = Math.max(0, (t - last) / DAY);
-      const s = Math.max(0.05, Number(card.stability) || 1);
-      return Math.pow(1 + (FACTOR * elapsed) / s, -DECAY);
-    };
-    const pct = (r) => `${(Math.floor(Math.min(r, 0.999) * 1000) / 10).toFixed(1)}%`;
+    const recall = (review, time) => f.forgetting_curve((time - review.t) / DAY, review.card.stability);
+    const pct = r => r.toLocaleString(PT ? "pt-BR" : "en", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 });
     function draw(D, off, on) {
-      const W = Math.max(260, Math.round(chart.clientWidth || 480)), small = W < 440;
-      const Ht = small ? 180 : 206, L = small ? 36 : 42, Rt = 14, T = 14, B = 28;
-      const span = D * DAY;
-      let lo = 1;
-      for (const run of [off, on]) for (let i = 0; i <= 100; i++) { const t = run.reviews[0].t + ((run.examAt - run.reviews[0].t) * i) / 100; lo = Math.min(lo, R(run.reviews.findLast((r) => r.t <= t).card, t)); }
-      const ystep = lo > 0.85 ? 0.02 : lo > 0.7 ? 0.05 : 0.1, ymin = Math.max(0, Math.floor((lo - 0.015) / ystep) * ystep);
-      const x = (t) => L + ((t - t0) / span) * (W - L - Rt);
-      const y = (r) => T + (1 - (Math.max(ymin, r) - ymin) / (1 - ymin)) * (Ht - T - B);
-      const ptsOf = (run) => {
-        const pts = [];
-        for (let i = 0; i <= 260; i++) {
-          const t = run.reviews[0].t + ((run.examAt - run.reviews[0].t) * i) / 260;
-          const last = run.reviews.findLast((r) => r.t <= t);
-          pts.push([x(t), y(R(last.card, t))]);
-        }
-        return pts;
-      };
-      const toPath = (pts) => pts.map(([px, py], i) => `${i ? "L" : "M"}${px.toFixed(1)},${py.toFixed(1)}`).join("");
-      const onPts = ptsOf(on), offPts = ptsOf(off);
-      const onPath = toPath(onPts);
-      const onArea = `${onPath}L${onPts.at(-1)[0].toFixed(1)},${(Ht - B).toFixed(1)}L${onPts[0][0].toFixed(1)},${(Ht - B).toFixed(1)}Z`;
-      const dots = (run, cls) => {
-        const days = new Map();
-        for (const r of run.reviews) days.set(Math.round((r.t - t0) / DAY), r);
-        return [...days.values()].map((r) => `<circle class="${cls}" cx="${x(r.t).toFixed(1)}" cy="${y(R(r.card, r.t + 1000)).toFixed(1)}" r="3.8"/>`).join("");
-      };
-      let g = "";
-      for (let r = ymin; r <= 1.0001; r += ystep) g += `<line class="grid" x1="${L}" x2="${W - Rt}" y1="${y(r)}" y2="${y(r)}"/><text x="${L - 7}" y="${y(r) + 4}" text-anchor="end">${Math.round(r * 100)}%</text>`;
+      const w = Math.round(chart.clientWidth);
+      if (!w) return;
+      const h = w < 400 ? 202 : 226, left = 40, right = w - 22, top = 40, bottom = h - 28;
+      const x = t => left + (t - t0) / (on.examAt - t0) * (right - left);
+      const y = r => top + (1 - r) / 0.16 * (bottom - top);
+      const path = run => run.reviews.map((review, i) => {
+        const end = run.reviews[i + 1]?.t ?? run.examAt;
+        const steps = Math.ceil((x(end) - x(review.t)) / 4);
+        return Array.from({ length: steps + 1 }, (_, j) => {
+          const t = review.t + (end - review.t) * j / steps;
+          return `${i || j ? "L" : "M"}${x(t).toFixed(2)},${y(recall(review, t)).toFixed(2)}`;
+        }).join("");
+      }).join("");
+      let grid = "";
+      for (let v = 84; v <= 100; v += 4) {
+        const py = y(v / 100);
+        grid += `<path class="grid" d="M${left} ${py} H${right}"/><text x="${left-8}" y="${py+4}" text-anchor="end">${v}%</text>`;
+      }
       const step = D <= 14 ? 2 : D <= 30 ? 5 : 10;
-      const ex = x(on.examAt);
-      for (let d = 0; d < D; d += step) if (ex - x(t0 + d * DAY) > 36) g += `<text x="${x(t0 + d * DAY)}" y="${Ht - 6}" text-anchor="middle">${d === 0 ? esc(SJ.examDay0 ?? "day 0") : d}</text>`;
-      g += `<line class="examline" x1="${ex}" x2="${ex}" y1="${T}" y2="${Ht - B}"/><text x="${ex}" y="${Ht - 6}" text-anchor="middle" style="fill:var(--foreground);font-weight:600">${esc(SJ.examLabel ?? "exam")}</text>`;
-      g += `<path class="c-on-area" d="${onArea}"/><path class="c-on" d="${onPath}"/><path class="c-off" d="${toPath(offPts)}"/>` + dots(on, "d-on") + dots(off, "d-off");
-      chart.innerHTML = `<svg viewBox="0 0 ${W} ${Ht}" width="${W}" height="${Ht}" role="img" aria-label="Predicted recall over time">${g}</svg>`;
+      for (let d = 0; d < D; d += step) {
+        const px = x(t0 + d * DAY);
+        if (right - px > 38) grid += `<text x="${px}" y="${h - 6}" text-anchor="middle">${d || SJ.examDay0 || "day 0"}</text>`;
+      }
+      const line = path(on), lastX = x(on.reviews.at(-1).t);
+      const dots = on.reviews.filter((r,i) => !i || r.t - on.reviews[i-1].t > H).map(r =>
+        `<circle class="d-on" cx="${x(r.t)}" cy="${top}" r="4"/>`).join("");
+      chart.innerHTML = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${SJ.recallPlot ?? "Predicted recall over time"}">
+        <defs><linearGradient id="recall-fill" x2="0" y2="1"><stop stop-color="var(--brand)" stop-opacity=".24"/><stop offset="1" stop-color="var(--brand)" stop-opacity=".015"/></linearGradient></defs>
+        ${grid}
+        <path fill="url(#recall-fill)" d="${line}V${bottom}H${left}Z"/>
+        <path class="examline" d="M${right} ${top}V${bottom}"/>
+        <text x="${right}" y="${h-6}" text-anchor="middle" class="peak">${SJ.examLabel ?? "exam"}</text>
+        <path class="c-off" d="${path(off)}"/>
+        <circle class="d-off" cx="${right}" cy="${y(off.recall)}" r="3.5"/>
+        <path class="c-on" d="${line}"/>${dots}
+        <circle cx="${lastX}" cy="${top}" r="10" fill="var(--brand-soft)"/>
+        <path d="M${lastX} ${top-6}v-16h-12" stroke="var(--brand)" fill="none"/>
+        <text class="peak" x="${lastX-18}" y="22" text-anchor="end">${SJ.peak ?? "Last review"} · ${SJ.day ?? "day"} ${Math.round((on.reviews.at(-1).t - t0) / DAY)}</text>
+      </svg>`;
     }
     let last = null;
     function render() {
       const D = Number(slider.value);
       slider.style.setProperty("--p", `${((D - Number(slider.min)) / (Number(slider.max) - Number(slider.min))) * 100}%`);
       $("[data-days]", exam).textContent = String(D);
-      const off = study(D, false, 0), on = study(D, true, 0);
+      const off = study(D, false), on = study(D, true);
       last = [D, off, on];
-      draw(D, off, on);
-      const count = (run) => new Set(run.reviews.map((r) => Math.round((r.t - t0) / DAY))).size;
+      draw(...last);
       const nextDay = Math.ceil((off.reviews.at(-1).card.due.getTime() - t0) / DAY);
-      const lastOn = Math.max(...on.reviews.map((r) => Math.round((r.t - t0) / DAY)));
-      $("[data-last-off]", exam).innerHTML = sf(SJ.examReviewsOff ?? "Standard · day {nextDay}{after}", { count: count(off), nextDay, after: nextDay > D ? (SJ.examAfter ?? ` (<span class="after">after</span>)`) : "" });
-      $("[data-last-on]", exam).innerHTML = sf(SJ.examReviewsOn ?? "Exam mode · day {lastOn}", { count: count(on), lastOn });
-      let rOff = 0, rOn = 0;
-      for (let i = 0; i < 40; i++) {
-        const s = Math.floor((i * D * 0.6) / 40);
-        rOff += study(D, false, s).recall;
-        rOn += study(D, true, s).recall;
-      }
-      $("[data-recall-off]", exam).textContent = pct(rOff / 40);
-      $("[data-recall-on]", exam).textContent = pct(rOn / 40);
+      const lastOn = Math.round((on.reviews.at(-1).t - t0) / DAY);
+      $("[data-last-off]", exam).textContent = sf(SJ.examReviewsOff ?? "Standard · day {nextDay}", { nextDay });
+      $("[data-last-on]", exam).textContent = sf(SJ.examReviewsOn ?? "Exam mode · day {lastOn}", { lastOn });
+      $("[data-recall-off]", exam).textContent = pct(off.recall);
+      $("[data-recall-on]", exam).textContent = pct(on.recall);
     }
     new ResizeObserver(() => last && draw(...last)).observe(chart);
     slider.addEventListener("input", render);
@@ -1313,8 +1307,8 @@ $$("[data-yt-embed]").forEach((box) => {
   if (!reduced) {
     // 1. Tag editorial headings, stages, and staggered card groups across all acts (EN & PT-BR)
     $$(".section .sec-head-left, .arch-head, .market-head, .plans-footnote").forEach((el) => markReveal(el, "up", 0));
-    $$(".orb-arena, .mg-showcase, .arch-canvas, .market-panel, .cta .wrap").forEach((el) => markReveal(el, "stage", 70));
-    $$("#practice .ex-rail, .gallery-controls").forEach((el) => markReveal(el, "up", 110));
+    $$(".ex-playground, .workspace, .mg-showcase, .arch-canvas, .market-panel, .cta .wrap").forEach((el) => markReveal(el, "stage", 70));
+    $$(".gallery-controls").forEach((el) => markReveal(el, "up", 110));
     $$(".memory-grid > .mem-col").forEach((el, i) => markReveal(el, "stage", i * 110));
     $$(".tri-cols").forEach((grid) => $$(".tri-col", grid).forEach((el, i) => markReveal(el, "up", i * 85)));
     $$(".arch-pillars").forEach((grid) => $$(".arch-pillar", grid).forEach((el, i) => markReveal(el, "up", i * 85)));

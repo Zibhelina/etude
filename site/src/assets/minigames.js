@@ -1,9 +1,3 @@
-// Live playable bespoke indie mini-games for Act 4 ("Turn your studies into mini-games.")
-// Each game is a self-contained, zero-MCQ tactile ES module under ./games/:
-//   1. game-mst.js    — ARCHIPELAGO MST (Studio Ghibli maritime Kruskal bridge puzzle)
-//   2. game-optics.js — PRISM OBSERVATORY (antique brass & slate reflection + prism puzzle)
-//   3. game-glider.js — ORIGAMI GLIDER (Alto's Odyssey twilight Calculus curve & tangent sculpting)
-
 import { mountGame as mountMST } from "./games/game-mst.js";
 import { mountGame as mountOptics } from "./games/game-optics.js";
 import { mountGame as mountGlider } from "./games/game-glider.js";
@@ -36,6 +30,7 @@ export function initMiniGames(root, PT = false) {
     tabs.forEach((t) => {
       const on = t.dataset.mgTab === kind;
       t.setAttribute("aria-selected", String(on));
+      t.tabIndex = on ? 0 : -1;
       if (on && mobileCap) {
         const prompt = t.querySelector(".mg-tab-prompt")?.textContent ?? "";
         const src = t.querySelector(".mg-tab-src")?.textContent ?? "";
@@ -56,19 +51,28 @@ export function initMiniGames(root, PT = false) {
       mountObserver.disconnect();
       mountObserver = null;
     }
-    try {
-      cleanup();
-    } catch {}
+    cleanup();
     cleanup = () => {};
     activeKind = kind;
     pendingKind = kind;
     syncTabUI(kind);
 
     const teardown = MOUNTERS[kind](stage, { pt: PT, assetBase });
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      stage.firstElementChild.animate([{ opacity: 0.65 }, { opacity: 1 }], { duration: 240 });
+    }
     if (typeof teardown === "function") cleanup = teardown;
   }
 
-  tabs.forEach((t) => {
+  tabs.forEach((t, i) => {
+    t.addEventListener("keydown", (e) => {
+      const delta = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[e.key];
+      if (!delta) return;
+      e.preventDefault();
+      const next = tabs[(i + delta + tabs.length) % tabs.length];
+      next.focus({ preventScroll: true });
+      next.click();
+    });
     t.addEventListener("click", () => {
       const kind = t.dataset.mgTab;
       if (MOUNTERS[kind]) mountKind(kind);

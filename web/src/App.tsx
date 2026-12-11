@@ -215,6 +215,8 @@ function useMedia(q: string) {
 
 // Redirect bare "/" to the configured workspace home at most once per app startup.
 let initialHomeDone = false;
+// Snapshot pre-existing localStorage once on first render before mount effects write defaults like etude.sidebar.mode.
+let syncHomeMigrationChecked = false;
 
 export function App() {
   const { t } = useI18n();
@@ -224,7 +226,10 @@ export function App() {
   const fun = useFunMode();
   const phone = usePhone();
   const [onboarding, setOnboarding, onboardingChecked] = useOnboarding(path === "/embed", phone);
-  if (!initialHomeDone) migrateExistingDesktopHome({ phone });
+  if (!syncHomeMigrationChecked) {
+    syncHomeMigrationChecked = true;
+    migrateExistingDesktopHome({ phone });
+  }
   const bareRoot = path === "/" && params.size === 0 && !hash;
   const awaitingDesktopMigration =
     !initialHomeDone && bareRoot && !onboardingChecked && needsAsyncDesktopHomeMigration({ phone });

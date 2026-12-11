@@ -385,6 +385,14 @@ export interface StudyScope {
    * session (any text); a new session starts afresh and the latest one is the one that counts.
    */
   placement?: string | boolean;
+  /** Warm-up mode for returning learners: pauses new cards, orders due reviews by descending retrievability, and caps the session batch. */
+  warmup?: boolean;
+  /** Cap the number of review cards returned in the queue (used by warmup sessions). */
+  limit?: number;
+  /** Pause new cards for this session. */
+  noNew?: boolean;
+  /** Override review ordering ("retrievability" sorts highest FSRS retrievability first). */
+  order?: "retrievability";
 }
 
 export type WeightsSource = { kind: "preset"; id: string } | { kind: "deck"; name: string } | { kind: "defaults" };
@@ -3092,7 +3100,7 @@ export class Etude {
    * queue reads its own; the queue it builds is the same either way.
    */
   queue(scope: StudyScope, src?: QueueSource) {
-    if (src && (!scope.deck || scope.query || scope.placement || scope.ahead)) src = undefined;
+    if (src && (!scope.deck || scope.query || scope.placement || scope.ahead || scope.warmup || scope.noNew || scope.limit != null || scope.order)) src = undefined;
     const t = src?.at ?? now();
     const { where, params, cfg: scopeCfg, deck } = this.scopeWhere(scope);
     let cfg = scopeCfg;
@@ -3179,7 +3187,8 @@ export class Etude {
       credited = skip.size;
       if (skip.size) reviews = reviews.filter((c) => !skip.has(c.id));
     }
-    if (cfg.reviewOrder === "retrievability" || cfg.reviewOrder === "retrievability-desc") {
+    const orderByRetrievabilityDesc = scope.warmup || scope.order === "retrievability" || cfg.reviewOrder === "retrievability-desc";
+    if (orderByRetrievabilityDesc || cfg.reviewOrder === "retrievability") {
       // Cards on a script scheduler have no predicted recall; they sort after FSRS cards, by due.
       const cfgs = new Map<string, PresetConfig>();
       const cfgOf = (c: (typeof reviews)[number]) => {
@@ -3187,7 +3196,7 @@ export class Etude {
         if (!cfgs.has(key)) cfgs.set(key, this.cardConfig(c.deck, c.type));
         return cfgs.get(key)!;
       };
-      const desc = cfg.reviewOrder === "retrievability-desc";
+      const desc = orderByRetrievabilityDesc;
       const R = new Map(reviews.map((c) => [c.id, this.scriptFor(cfgOf(c)) ? null : (sched.retrievability(c, t, cfgOf(c)) ?? 1)]));
       reviews.sort((a, b) => {
         const ra = R.get(a.id)!, rb = R.get(b.id)!;
@@ -3210,10 +3219,15 @@ export class Etude {
           ...limits.params,
         );
     const doneRevToday = answered.filter((r) => r.state === 2).length;
-    reviews = reviews.slice(0, Math.max(0, cfg.reviewsPerDay - doneRevToday));
+    if (scope.limit != null && Number.isFinite(scope.limit)) {
+      const cap = Math.max(0, Math.floor(scope.limit));
+      reviews = reviews.slice(0, scope.warmup ? cap : Math.min(cap, Math.max(0, cfg.reviewsPerDay - doneRevToday)));
+    } else {
+      reviews = reviews.slice(0, Math.max(0, cfg.reviewsPerDay - doneRevToday));
+    }
 
     // A new card given a later due date (setDue) waits until then.
-    let news = rows.filter((c) => c.state === 0 && c.due <= nowIso);
+    let news = scope.warmup || scope.noNew ? [] : rows.filter((c) => c.state === 0 && c.due <= nowIso);
     if (cfg.newOrder === "random") {
       const day = dayStart.slice(0, 10);
       news.sort((a, b) => hashString(day + a.id) - hashString(day + b.id));

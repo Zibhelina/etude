@@ -1,0 +1,416 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, it } from "node:test";
+import { Etude } from "../src/core/engine.ts";
+import {
+  DEFAULT_DAILY_REVIEW_GOAL,
+  FREE_MARKET_ALLOWLIST,
+  HOME_MIN_DWELL_MS,
+  buildHomeSummary,
+  recordHomeVisit,
+  spreadBacklog,
+  undoSpreadBacklog,
+} from "../src/core/home.ts";
+import { agentFor } from "../src/core/agent.ts";
+import { drain, install as installSync } from "../src/core/sync/log.ts";
+import { createApp } from "../src/server/app.ts";
+
+async function openTemp() {
+  const dir = mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), "etude-home-test-"));
+  const e = await Etude.open(join(dir, "etude.db"), { home: dir });
+  return {
+    e,
+    dir,
+    cleanup() {
+      e.close();
+      rmSync(dir, { recursive: true, force: true });
+    },
+  };
+}
+
+describe("Home summary lifecycle states", () => {
+  it("resolves blank state on an empty collection and ignores un-interacted Showcase watch deck", async () => {
+    const { e, cleanup } = await openTemp();
+    try {
+      const s0 = buildHomeSummary(e);
+      assert.equal(s0.state, "blank");
+      assert.equal(s0.progress.totalDecks, 0);
+      assert.equal(s0.progress.totalNotes, 0);
+      assert.equal(s0.progress.totalChats, 0);
+      assert.deepEqual(s0.upcoming, []);
+      assert.deepEqual(
+        s0.discovery.freeMarketDecks.map((d) => d.slug),
+        FREE_MARKET_ALLOWLIST.map((d) => d.slug),
+      );
+
+      // Bundled watch-mode Showcase with 0 attempts stays blank.
+      e.ensureDeck("Etude Showcase");
+      e.updateDeck("Etude Showcase", { config: { mode: "watch" } });
+      e.upsertItem({ id: "sc.1", type: "basic", deck: "Etude Showcase", fields: { front: "Hi", back: "There" } });
+      const s1 = buildHomeSummary(e);
+      assert.equal(s1.state, "blank");
+    } finally {
+      cleanup();
+    }
+  });
+
+  it("resolves early state and notes-only sub-case cleanly", async () => {
+    const { e, cleanup } = await openTemp();
+    try {
+      const note = e.notes.create({ title: "Eigenvalues Summary" });
+      e.notes.update(note.id, {
+        doc: {
+          type: "doc",
+          content: [
+            { type: "heading", attrs: { level: 1 }, content: [{ type: "text", text: "Spectral Theorem" }] },
+            { type: "paragraph", content: [{ type: "text", text: "Every real symmetric matrix is orthogonally diagonalizable." }] },
+          ],
+        },
+      });
+      const notesOnly = buildHomeSummary(e);
+      assert.equal(notesOnly.state, "early");
+      assert.equal(notesOnly.progress.totalCards, 0);
+      assert.equal(notesOnly.progress.totalNotes, 1);
+      assert.equal(notesOnly.progress.latestNote?.id, note.id);
+      assert.ok(notesOnly.jumpBackIn.some((item) => item.kind === "page" && item.id === note.id));
+      assert.ok(!notesOnly.discovery.unactivatedPillars.includes("notes"));
+
+      // Adding a study deck with due cards moves into early study state.
+      e.upsertItem({ id: "la.1", type: "basic", deck: "Linear Algebra", fields: { front: "det(I)", back: "1" } });
+      const earlyStudy = buildHomeSummary(e);
+      assert.equal(earlyStudy.state, "early");
+      assert.equal(earlyStudy.today.dueNew, 1);
+      assert.equal(earlyStudy.today.dueTotal, 1);
+      assert.equal(earlyStudy.today.topDecks.length, 1);
+      assert.equal(earlyStudy.today.topDecks[0].name, "Linear Algebra");
+    } finally {
+      cleanup();
+    }
+  });
+
+  it("resolves caught_up state when study cards exist and nothing is due today", async () => {
+    const { e, cleanup } = await openTemp();
+    try {
+      const now = new Date("2026-12-10T18:00:00Z");
+      e.upsertItem({ id: "bio.1", type: "basic", deck: "Biology 101", fields: { front: "ATP", back: "Energy" } });
+      const card = e.db.get<{ id: number }>("SELECT id FROM cards WHERE item_id = 'bio.1'")!;
+      const tomorrow = new Date(now.getTime() + 24 * 3600_000).toISOString();
+      e.db.run(
+        "UPDATE cards SET state = 2, due = ?, stability = 6, difficulty = 5, reps = 2, last_review = ? WHERE id = ?",
+        tomorrow,
+        now.toISOString(),
+        card.id,
+      );
+
+      const s = buildHomeSummary(e, { now });
+      assert.equal(s.state, "caught_up");
+      assert.equal(s.today.dueTotal, 0);
+      assert.equal(s.today.tomorrowDue, 1);
+      assert.equal(s.today.tomorrowDecks.length, 1);
+      assert.equal(s.today.tomorrowDecks[0].name, "Biology 101");
+    } finally {
+      cleanup();
+    }
+  });
+
+  it("resolves seasoned state when 3+ pillars are active and surfaces upcoming 7-day timeline", async () => {
+    const { e, cleanup } = await openTemp();
+    try {
+      const now = new Date("2026-12-10T18:00:00Z");
+      e.updateSettings({ name: "Alex" });
+      e.ensureDeck("Linear Algebra");
+      const examDate = new Date(now.getTime() + 2 * 86_400_000).toISOString();
+      e.updateDeck("Linear Algebra", { config: { deadline: examDate } });
+      e.upsertItem({ id: "la.1", type: "basic", deck: "Linear Algebra", fields: { front: "A = QLQ^T", back: "Spectral" } });
+      e.db.run("UPDATE cards SET due = ? WHERE item_id = 'la.1'", now.toISOString());
+
+      e.notes.create({ title: "Lecture Notes" });
+      const agent = agentFor(e);
+      const conv = agent.createConversation("custom:test");
+      e.db.run(
+        "INSERT INTO agent_messages (conversation_id, role, content, created, undone) VALUES (?, 'user', ?, ?, 0)",
+        conv.id,
+        JSON.stringify({ text: "Turn these theorems into flashcards." }),
+        now.toISOString(),
+      );
+
+      const s = buildHomeSummary(e, { now });
+      assert.equal(s.state, "seasoned");
+      assert.equal(s.greetingName, "Alex");
+      assert.ok(s.progress.activatedPillars.length >= 3);
+      assert.equal(s.upcoming.length, 1);
+      assert.equal(s.upcoming[0].kind, "exam");
+      assert.ok(s.jumpBackIn.some((i) => i.kind === "chat" && i.id === conv.id));
+    } finally {
+      cleanup();
+    }
+  });
+
+  it("resolves returning state on > 2x daily goal overdue OR >= 4 days away with >= 15 overdue", async () => {
+    const { e, cleanup } = await openTemp();
+    try {
+      const now = new Date("2026-12-10T18:00:00Z");
+      const fiveDaysAgo = new Date(now.getTime() - 5 * 86_400_000).toISOString();
+      const twoDaysAgo = new Date(now.getTime() - 2 * 86_400_000).toISOString();
+
+      for (let i = 0; i < 20; i++) {
+        const deck = i % 2 === 0 ? "Linear Algebra" : "Japanese N3";
+        e.upsertItem({ id: `r.${i}`, type: "basic", deck, fields: { front: `Q${i}`, back: `A${i}` } });
+        const card = e.db.get<{ id: number }>("SELECT id FROM cards WHERE item_id = ?", `r.${i}`)!;
+        e.db.run(
+          "UPDATE cards SET state = 2, due = ?, stability = ?, difficulty = 5, reps = 3, last_review = ? WHERE id = ?",
+          twoDaysAgo,
+          i + 2,
+          fiveDaysAgo,
+          card.id,
+        );
+        if (i === 0) {
+          e.db.run(
+            "INSERT INTO reviews (card_id, ts, rating, state, card_before, due_after, practice) VALUES (?, ?, 3, 2, '{}', ?, 0)",
+            card.id,
+            fiveDaysAgo,
+            twoDaysAgo,
+          );
+        }
+      }
+
+      const s = buildHomeSummary(e, { now });
+      assert.equal(s.state, "returning");
+      assert.equal(s.today.overdueReview, 20);
+      assert.equal(s.today.daysSinceLastReview, 5);
+      const warmupSum = s.today.warmupDecks.reduce((acc, d) => acc + d.due, 0);
+      assert.equal(warmupSum, 15, "warm-up deck composition sums strictly to 15");
+
+      // Also test threshold > 2 * dailyReviewGoal even when reviewed yesterday.
+      const yesterday = new Date(now.getTime() - 86_400_000).toISOString();
+      for (let i = 20; i < DEFAULT_DAILY_REVIEW_GOAL * 2 + 5; i++) {
+        e.upsertItem({ id: `r.${i}`, type: "basic", deck: "Biology 101", fields: { front: `Q${i}`, back: `A${i}` } });
+        const card = e.db.get<{ id: number }>("SELECT id FROM cards WHERE item_id = ?", `r.${i}`)!;
+        e.db.run(
+          "UPDATE cards SET state = 2, due = ?, stability = 4, difficulty = 5, reps = 2, last_review = ? WHERE id = ?",
+          twoDaysAgo,
+          yesterday,
+          card.id,
+        );
+      }
+      const card0 = e.db.get<{ id: number }>("SELECT id FROM cards WHERE item_id = 'r.0'")!;
+      e.db.run(
+        "INSERT INTO reviews (card_id, ts, rating, state, card_before, due_after, practice) VALUES (?, ?, 3, 2, '{}', ?, 0)",
+        card0.id,
+        yesterday,
+        twoDaysAgo,
+      );
+      const s2 = buildHomeSummary(e, { now });
+      assert.equal(s2.state, "returning");
+      assert.ok(s2.today.overdueReview > DEFAULT_DAILY_REVIEW_GOAL * 2);
+    } finally {
+      cleanup();
+    }
+  });
+});
+
+describe("Dwell filter and sync-log quarantine", () => {
+  it("ignores < 10s passive visits, accepts >= 10s visits, and emits zero sync-log entries", async () => {
+    const { e, cleanup } = await openTemp();
+    try {
+      installSync(e.db);
+      const t0 = new Date("2026-12-10T10:00:00Z");
+      const t1 = new Date("2026-12-10T11:00:00Z");
+      const t2 = new Date("2026-12-10T12:00:00Z");
+
+      const n1 = e.notes.create({ title: "Note One" });
+      const n2 = e.notes.create({ title: "Note Two" });
+      e.db.run("UPDATE notes SET updated = ?, created = ? WHERE id = ?", t0.toISOString(), t0.toISOString(), n1.id);
+      e.db.run("UPDATE notes SET updated = ?, created = ? WHERE id = ?", t1.toISOString(), t1.toISOString(), n2.id);
+
+      // Drain prior sync changes from note creation.
+      drain(e.db);
+      const eventsBefore = e.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM sync_events")!.n;
+      const regsBefore = e.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM sync_registers")!.n;
+
+      // Passive 3s visit on Note One is rejected and does not displace Note Two.
+      const shortVisit = recordHomeVisit(e, { kind: "page", id: n1.id, dwellMs: 3000, now: t2 });
+      assert.equal(shortVisit.recorded, false);
+      const before = buildHomeSummary(e, { now: t2 });
+      const pageBefore = before.jumpBackIn.find((x) => x.kind === "page");
+      assert.equal(pageBefore?.id, n2.id);
+
+      // Genuine >= 10s visit on Note One promotes it AND produces zero sync changes!
+      const longVisit = recordHomeVisit(e, { kind: "page", id: n1.id, dwellMs: HOME_MIN_DWELL_MS, now: t2 });
+      assert.equal(longVisit.recorded, true);
+      const outboxAfter = e.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM sync_outbox")!.n;
+      drain(e.db);
+      const eventsAfter = e.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM sync_events")!.n;
+      const regsAfter = e.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM sync_registers")!.n;
+      assert.equal(outboxAfter, 0, "local_home_visits must NEVER trigger sync_outbox");
+      assert.equal(eventsAfter, eventsBefore, "local_home_visits must NEVER emit sync_events");
+      assert.equal(regsAfter, regsBefore, "local_home_visits must NEVER write sync_registers");
+
+      const after = buildHomeSummary(e, { now: t2 });
+      const pageAfter = after.jumpBackIn.find((x) => x.kind === "page");
+      assert.equal(pageAfter?.id, n1.id);
+    } finally {
+      cleanup();
+    }
+  });
+});
+
+describe("Non-destructive spread-backlog and study warmup queue", () => {
+  it("spreads overdue cards across N days by descending retrievability without touching FSRS stability/difficulty/reps/lapses and supports undo", async () => {
+    const { e, cleanup } = await openTemp();
+    try {
+      const now = new Date("2026-12-10T18:00:00Z");
+      const overdue = new Date(now.getTime() - 5 * 86_400_000).toISOString();
+      const lastRev = new Date(now.getTime() - 10 * 86_400_000).toISOString();
+
+      const ids: number[] = [];
+      for (let i = 0; i < 21; i++) {
+        e.upsertItem({ id: `sp.${i}`, type: "basic", deck: "Algorithms", fields: { front: `Q${i}`, back: `A${i}` } });
+        const card = e.db.get<{ id: number }>("SELECT id FROM cards WHERE item_id = ?", `sp.${i}`)!;
+        ids.push(card.id);
+        e.db.run(
+          "UPDATE cards SET state = 2, due = ?, stability = ?, difficulty = ?, reps = ?, lapses = ?, last_review = ? WHERE id = ?",
+          overdue,
+          2 + i * 1.5,
+          5.2,
+          4,
+          1,
+          lastRev,
+          card.id,
+        );
+      }
+
+      const beforeRows = e.db.all<any>("SELECT id, due, stability, difficulty, reps, lapses FROM cards ORDER BY id");
+      const res = spreadBacklog(e, { days: 7, now });
+      assert.equal(res.count, 21);
+      assert.equal(res.days, 7);
+      assert.ok(res.token.length > 0);
+
+      const afterRows = e.db.all<any>("SELECT id, due, stability, difficulty, reps, lapses FROM cards ORDER BY id");
+      for (let i = 0; i < beforeRows.length; i++) {
+        assert.equal(afterRows[i].stability, beforeRows[i].stability, "stability untouched");
+        assert.equal(afterRows[i].difficulty, beforeRows[i].difficulty, "difficulty untouched");
+        assert.equal(afterRows[i].reps, beforeRows[i].reps, "reps untouched");
+        assert.equal(afterRows[i].lapses, beforeRows[i].lapses, "lapses untouched");
+      }
+
+      // Highest-stability (highest retrievability) card stays due earliest (today), lowest-stability lands latest.
+      const easiestDue = afterRows[afterRows.length - 1].due;
+      const hardestDue = afterRows[0].due;
+      assert.ok(easiestDue < hardestDue, "easiest recovery stays today, hardest spread further out");
+
+      // Distinct spread days should cover all 7 days.
+      const distinctDays = new Set(afterRows.map((r) => r.due.slice(0, 10)));
+      assert.equal(distinctDays.size, 7);
+
+      // Undo restores exact previous due dates.
+      const undone = undoSpreadBacklog(e, { token: res.token });
+      assert.equal(undone.restored, 21);
+      const restoredRows = e.db.all<any>("SELECT id, due FROM cards ORDER BY id");
+      assert.deepEqual(
+        restoredRows.map((r) => r.due),
+        beforeRows.map((r) => r.due),
+      );
+    } finally {
+      cleanup();
+    }
+  });
+
+  it("warmup study queue pauses new cards, limits to 15, and orders by highest retrievability first", async () => {
+    const { e, cleanup } = await openTemp();
+    try {
+      const now = new Date();
+      const overdue = new Date(now.getTime() - 3 * 86_400_000).toISOString();
+      const lastRev = new Date(now.getTime() - 8 * 86_400_000).toISOString();
+
+      // Add 5 new cards + 20 overdue review cards with ascending stability.
+      for (let i = 0; i < 5; i++) {
+        e.upsertItem({ id: `new.${i}`, type: "basic", deck: "Physics", fields: { front: `N${i}`, back: `A${i}` } });
+      }
+      const revCardIds: number[] = [];
+      for (let i = 0; i < 20; i++) {
+        e.upsertItem({ id: `rev.${i}`, type: "basic", deck: "Physics", fields: { front: `R${i}`, back: `A${i}` } });
+        const card = e.db.get<{ id: number }>("SELECT id FROM cards WHERE item_id = ?", `rev.${i}`)!;
+        revCardIds.push(card.id);
+        e.db.run(
+          "UPDATE cards SET state = 2, due = ?, stability = ?, difficulty = 5, reps = 3, last_review = ? WHERE id = ?",
+          overdue,
+          1 + i * 2,
+          lastRev,
+          card.id,
+        );
+      }
+
+      const q = e.queue({ warmup: true, limit: 15, noNew: true, order: "retrievability" });
+      assert.equal(q.news.length, 0, "new cards paused in warm-up");
+      assert.equal(q.reviews.length, 15, "capped to 15 warm-up cards");
+      // Highest stability (revCardIds[19]) has highest retrievability and comes first.
+      assert.equal(q.reviews[0].id, revCardIds[19]);
+      assert.equal(q.reviews[14].id, revCardIds[5]);
+
+      // HTTP endpoint parity for warmup & home routes.
+      const app = createApp(e);
+      const resNext = await app.request("/api/study/next?mode=warmup&limit=15&noNew=1&order=retrievability");
+      assert.equal(resNext.status, 200);
+      const bodyNext = await resNext.json();
+      assert.equal(bodyNext.card.cardId, revCardIds[19]);
+      assert.equal(bodyNext.counts.new, 0);
+      assert.equal(bodyNext.counts.review, 15);
+
+      const resHome = await app.request("/api/home");
+      assert.equal(resHome.status, 200);
+      const bodyHome = await resHome.json();
+      assert.equal(typeof bodyHome.state, "string");
+    } finally {
+      cleanup();
+    }
+  });
+});
+
+describe("Performance and extreme-content caps", () => {
+  it("computes GET /api/home within budget and caps lists on 5,000 cards / 50 decks / 100 notes", async () => {
+    const { e, cleanup } = await openTemp();
+    try {
+      const nowIso = new Date().toISOString();
+      e.db.tx(() => {
+        for (let d = 0; d < 50; d++) {
+          const deckName = `Subject ${d} ` + "X".repeat(60);
+          e.db.run("INSERT INTO decks (name) VALUES (?)", deckName);
+          const deckId = e.db.get<{ id: number }>("SELECT id FROM decks WHERE name = ?", deckName)!.id;
+          for (let c = 0; c < 100; c++) {
+            const itemId = `perf.${d}.${c}`;
+            e.db.run(
+              "INSERT INTO items (id, type, deck_id, fields, created, updated) VALUES (?, 'basic', ?, '{}', ?, ?)",
+              itemId,
+              deckId,
+              nowIso,
+              nowIso,
+            );
+            e.db.run(
+              "INSERT INTO cards (item_id, face, state, due, stability, difficulty, reps) VALUES (?, 'main', 0, ?, 0, 0, 0)",
+              itemId,
+              nowIso,
+            );
+          }
+        }
+      });
+      for (let n = 0; n < 100; n++) {
+        e.notes.create({ title: `Note ${n}` });
+      }
+
+      const t0 = performance.now();
+      const summary = buildHomeSummary(e);
+      const elapsedMs = performance.now() - t0;
+
+      assert.ok(summary.today.topDecks.length <= 4, "topDecks capped at 4");
+      assert.ok(summary.today.extraDueDecksCount >= 46, "reports remaining decks count");
+      assert.ok(summary.jumpBackIn.length <= 4, "jumpBackIn capped at 4");
+      assert.ok(summary.upcoming.length <= 5, "upcoming capped at 5");
+      assert.ok(elapsedMs < 200, `expected fast summary build, took ${elapsedMs.toFixed(1)}ms`);
+    } finally {
+      cleanup();
+    }
+  });
+});

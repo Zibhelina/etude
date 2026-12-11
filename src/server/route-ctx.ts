@@ -86,10 +86,18 @@ export function publicBase(c: Context): string {
 }
 
 export function scopeOf(c: Context): StudyScope {
+  const mode = c.req.query("mode");
+  const rawLimit = c.req.query("limit");
+  const parsedLimit = rawLimit !== undefined && rawLimit !== "" ? Number(rawLimit) : undefined;
+  const order = c.req.query("order");
   return {
     deck: c.req.query("deck") || undefined,
     query: c.req.query("q") || undefined,
     ahead: c.req.query("ahead") === "1" || undefined,
     placement: c.req.query("placement") || undefined,
+    warmup: mode === "warmup" || undefined,
+    limit: parsedLimit !== undefined && Number.isFinite(parsedLimit) && parsedLimit >= 0 ? Math.floor(parsedLimit) : undefined,
+    noNew: c.req.query("noNew") === "1" || mode === "warmup" || undefined,
+    order: order === "retrievability" ? "retrievability" : undefined,
   };
 }

@@ -4,10 +4,39 @@ import { EtudeError, type Etude } from "../core/engine.ts";
 import type { Rating } from "../core/model.ts";
 import { agentFor } from "../core/agent.ts";
 import { activityFor } from "../core/activity.ts";
+import { buildHomeSummary, recordHomeVisit, spreadBacklog, undoSpreadBacklog } from "../core/home.ts";
 import { body } from "./http.ts";
 import { scopeOf } from "./route-ctx.ts";
 
 export function studyRoutes(app: Hono, etude: Etude) {
+  // --------------------------------------------------------------- home
+  app.get("/api/home", (c) => c.json(buildHomeSummary(etude), 200, { "Cache-Control": "no-store" }));
+  app.post("/api/home/visit", async (c) => {
+    const b = await body(c);
+    return c.json(
+      recordHomeVisit(etude, {
+        kind: String(b.kind ?? ""),
+        id: String(b.id ?? ""),
+        dwellMs: typeof b.dwellMs === "number" ? b.dwellMs : Number(b.dwellMs ?? 0),
+        mutated: !!b.mutated,
+      }),
+    );
+  });
+  app.post("/api/home/spread-backlog", async (c) => {
+    const b = await body(c);
+    const days = b.days !== undefined ? Number(b.days) : 7;
+    return c.json(spreadBacklog(etude, { days }));
+  });
+  app.post("/api/home/spread-backlog/undo", async (c) => {
+    const b = await body(c);
+    return c.json(
+      undoSpreadBacklog(etude, {
+        token: typeof b.token === "string" ? b.token : undefined,
+        previous: Array.isArray(b.previous) ? b.previous : undefined,
+      }),
+    );
+  });
+
   // --------------------------------------------------------------- study
   app.get("/api/decks/:name/home", (c) => c.json(etude.deckHome(decodeURIComponent(c.req.param("name"))), 200, { "Cache-Control": "no-store" }));
   app.get("/api/study/counts", (c) => c.json(etude.counts(scopeOf(c))));

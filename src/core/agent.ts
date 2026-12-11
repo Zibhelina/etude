@@ -61,6 +61,7 @@ import {
   type PlanEntry,
   type ScreenView,
   type SendInput,
+  type SideOrigin,
   type UserContent,
 } from "./agent-types.ts";
 export { AgentError, AGENT_PERMISSIONS } from "./agent-types.ts";
@@ -83,6 +84,7 @@ export type {
   PlanEntry,
   ScreenView,
   SendInput,
+  SideOrigin,
   UserContent,
 } from "./agent-types.ts";
 import {
@@ -94,8 +96,10 @@ import {
   lastPart,
   packDeck,
   permissionText,
+  sideNote,
   splitArgs,
   steerNote,
+  transcriptLines,
   truncate,
 } from "./agent-labels.ts";
 export { acpDangerous, changeLabel, cleanView, commandLine, consequence, packDeck } from "./agent-labels.ts";
@@ -112,9 +116,15 @@ type HermesSnapshot = ReturnType<typeof import("./hermes-tasks.ts").hermesBackgr
 
 /** Etude's own slash commands, for a chat with a model. */
 const CLEAR_COMMAND: ChatCommand = { name: "clear", description: "Start over: the earlier messages stay on screen but leave the context", builtin: true };
-const MODEL_COMMANDS: ChatCommand[] = [CLEAR_COMMAND, { name: "compact", description: "Summarize the chat so far, so it takes less of the model's context", hint: "[what to keep]", builtin: true }];
-/** An agent's own commands plus Etude's /clear, unless the agent has a /clear of its own. */
-const withClear = (commands: AcpCommand[]): ChatCommand[] => (commands.some((c) => c.name === "clear") ? commands : [...commands, CLEAR_COMMAND]);
+const BTW_COMMAND: ChatCommand = { name: "btw", description: "Ask something on the side, in a chat beside this one that knows it, without interrupting it", hint: "<question>", builtin: true };
+const MODEL_COMMANDS: ChatCommand[] = [CLEAR_COMMAND, { name: "compact", description: "Summarize the chat so far, so it takes less of the model's context", hint: "[what to keep]", builtin: true }, BTW_COMMAND];
+/** An agent's own commands plus Etude's /clear (unless the agent has a /clear of its own) and /btw (always Etude's). */
+const withClear = (commands: AcpCommand[]): ChatCommand[] => [...commands.filter((c) => c.name !== "btw"), ...(commands.some((c) => c.name === "clear") ? [] : [CLEAR_COMMAND]), BTW_COMMAND];
+/** `/btw <question>`: the question, or "" for a bare /btw. Null for any other message. */
+export function btwQuestion(text: string): string | null {
+  const m = /^\/btw(?:\s+([\s\S]*))?$/i.exec(text.trim());
+  return m ? (m[1] ?? "").trim() : null;
+}
 /** Modes that let an external agent act without asking (Claude Code's bypassPermissions/dontAsk, Codex full-auto/full-access). */
 const UNASKED_MODE = /bypass|yolo|full[-_ ]?access|full[-_ ]?auto|dont[-_ ]?ask|dangerous/i;
 /** Diffs kept per step, and the characters kept of each text. */
@@ -374,6 +384,14 @@ interface TurnStream {
   over: boolean;
 }
 
+/** A message as the app and the CLI see it: a side chat's copy of the main chat stays on the server. */
+function shownMessage(m: AgentMessage): AgentMessage {
+  const c = m.content as UserContent;
+  if (m.role !== "user" || !c.btw?.context) return m;
+  const { context: _c, ...btw } = c.btw;
+  return { ...m, content: { ...c, btw } };
+}
+
 const agents = new WeakMap<Etude, Agent>();
 
 export function agentFor(etude: Etude): Agent {
@@ -532,7 +550,55 @@ export class Agent {
   conversation(id: string): Conversation & { messages: AgentMessage[] } {
     const row = this.store.get("SELECT * FROM agent_conversations WHERE id = ?", id);
     if (!row) throw new AgentError(`no conversation "${id}"`, 404);
-    return { ...this.conv(row), messages: this.messages(id) };
+    return { ...this.conv(row), messages: this.messages(id).map(shownMessage) };
+  }
+
+  /**
+   * A side chat (/btw) beside `parentId`: same profile, model and folder, and its first message carries the main chat
+   * as it is now (its messages, and the reply being written, if any). The main chat isn't touched.
+   */
+  openSideChat(parentId: string): Conversation {
+    const parent = this.conversation(parentId);
+    const side = this.createConversation(parent.model, parent.profile, parent.cwd ?? null);
+    const origin: SideOrigin = { from: parent.id, title: parent.title, context: this.sideContext(parent.id) };
+    this.store.setKv(`btw:${side.id}`, JSON.stringify(origin));
+    return side;
+  }
+
+  /** The main chat as text for a side chat: what was said (since any /clear or /compact), and what the reply being written has done so far. */
+  private sideContext(convId: string): string {
+    const who = this.profileOf(this.conversation(convId).profile).name || "Assistant";
+    const lines = transcriptLines(this.history(convId), who, 40_000);
+    const turn = [...this.turns.values()].find((t) => t.conversationId === convId);
+    const out: string[] = [];
+    if (lines.length) out.push(`<main-chat>\n${lines.join("\n\n")}\n</main-chat>`);
+    if (turn) {
+      const steps: string[] = [];
+      let said = "";
+      for (const it of turn.items ?? []) {
+        if (it.type === "text") said += it.text;
+        else if (it.type === "tool") steps.push(`- ${it.label || it.tool}${it.summary ? `: ${it.summary}` : ""} (${it.status === "done" ? "done" : it.status === "running" ? "running now" : it.status})`);
+        else if (it.type === "plan") steps.push(`- plan: ${it.entries.map((e) => `${e.content} [${e.status}]`).join("; ")}`);
+        else if (it.type === "steer") steps.push(`- the user added: ${it.text}`);
+      }
+      const doing = [
+        `${who} was still working on its reply to the last user message when the side question was asked.`,
+        steps.length ? `Steps so far:\n${steps.slice(-30).join("\n")}` : "No steps yet.",
+        said.trim() ? `Written so far:\n${truncate(said.trim(), 6000)}` : "",
+      ].filter(Boolean);
+      out.push(`<main-chat-now>\n${doing.join("\n\n")}\n</main-chat-now>`);
+    } else if (lines.length) out.push(`<main-chat-now>\nThe main chat was idle: its last reply had finished.\n</main-chat-now>`);
+    return out.join("\n\n");
+  }
+
+  /** Where a side chat came from, waiting for its first message; taken (once) as that message is saved. */
+  private pendingOrigin(convId: string): SideOrigin | null {
+    try {
+      const j = JSON.parse(this.store.kv(`btw:${convId}`) ?? "null");
+      return j && typeof j.from === "string" ? { from: j.from, title: String(j.title ?? ""), context: String(j.context ?? "") } : null;
+    } catch {
+      return null;
+    }
   }
 
   /**
@@ -659,6 +725,7 @@ export class Agent {
     this.store.run("DELETE FROM agent_conversations WHERE id = ?", id);
     this.store.setKv(`compact:${id}`, null);
     this.store.setKv(`cleared:${id}`, null);
+    this.store.setKv(`btw:${id}`, null);
     rmSync(join(this.attachmentDir, id), { recursive: true, force: true });
     const agentSession = await this.dropAgentSession(row.acp_agent, row.acp_session);
     return agentSession ? { deleted: id, agentSession } : { deleted: id };
@@ -1737,6 +1804,7 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
 
   /** The user's message for the model. Small text files and short PDFs go inline, so no read step is needed. */
   private userText(c: UserContent, convId?: string): string {
+    if (c.btw) return `${sideNote(c.btw)}\n\n${this.userText({ text: c.text, attachments: c.attachments }, convId)}`;
     if (!c.attachments?.length) return c.text;
     let budget = INLINE_BUDGET;
     const lines: string[] = [];
@@ -1879,9 +1947,11 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
       }
 
       history = this.history(convId);
-      userContent = { text, attachments: metas };
+      const origin = conv.messages.length ? null : this.pendingOrigin(convId);
+      userContent = { text, attachments: metas, ...(origin ? { btw: origin } : {}) };
       const t = now();
       uid = Number(this.store.run("INSERT INTO agent_messages (conversation_id, role, content, created) VALUES (?, 'user', ?, ?)", convId, JSON.stringify(userContent), t).lastInsertRowid);
+      if (origin) this.store.setKv(`btw:${convId}`, null);
       if (!conv.title || restart) this.store.run("UPDATE agent_conversations SET title = ? WHERE id = ?", (text || metas[0]?.name || "New chat").replace(/\s+/g, " ").slice(0, 60), convId);
       this.store.run("UPDATE agent_conversations SET updated = ? WHERE id = ?", t, convId);
 
@@ -1892,7 +1962,7 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
     }
     emit = this.recordTurn(turn.id, emit);
     try {
-      emit({ type: "start", turnId: turn.id, conversation: this.conv(this.store.get("SELECT * FROM agent_conversations WHERE id = ?", convId)), userMessage: this.message(this.store.get("SELECT * FROM agent_messages WHERE id = ?", uid)) });
+      emit({ type: "start", turnId: turn.id, conversation: this.conv(this.store.get("SELECT * FROM agent_conversations WHERE id = ?", convId)), userMessage: shownMessage(this.message(this.store.get("SELECT * FROM agent_messages WHERE id = ?", uid))) });
 
       const items: AgentItem[] = [];
       turn.items = items;
@@ -2036,7 +2106,7 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
           }, () => snapshot, () => {
             changed = true;
             emit({ type: "changed" });
-          });
+          }, userContent.btw ? sideNote(userContent.btw) : undefined);
           modelName = r.name;
           finalText = r.text;
           usage = r.usage;
@@ -2196,6 +2266,8 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
     beforeWrite: () => string,
     snapshotFile: () => string | null,
     onChanged: () => void,
+    /** A side chat's first message: the main chat it was asked beside. */
+    side?: string,
   ): Promise<{ text: string; name: string; stopped?: boolean; error?: string; usage?: ContextUse }> {
     const { acpAvailable, etudeMcpServer } = await import("./acp.ts");
     if (!acpAvailable()) throw new AgentError("external agents run only in the desktop app or with a local Etude server", 409);
@@ -2246,6 +2318,7 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
     const caps = init.agentCapabilities?.promptCapabilities ?? {};
     const prompt: any[] = slash ? [{ type: "text", text: words }] : [{ type: "text", text: this.acpContext(input.page, mcp[0].name, profile, input.view, open.customCwd) }];
     if (before) prompt.push({ type: "text", text: before });
+    if (side && !slash) prompt.push({ type: "text", text: side });
     if (words && !slash) prompt.push({ type: "text", text: words });
     for (const a of atts) {
       const uri = pathToFileURL(a.path).href;

@@ -107,9 +107,19 @@ export interface ChatControls {
   commands?: ChatCommand[];
 }
 
+/** Where a side chat (/btw) came from: the main chat, and what it looked like when the question was asked. */
+export interface SideOrigin {
+  from: string;
+  title: string;
+  /** The main chat as text, for the brain; left out of what the app gets. */
+  context?: string;
+}
+
 export interface UserContent {
   text: string;
   attachments: Omit<AttachmentMeta, "path">[];
+  /** The first message of a side chat (/btw). */
+  btw?: SideOrigin;
 }
 
 export interface AssistantContent {

@@ -18,11 +18,11 @@ import { ArrowUp, ChevronLeft, ChevronsRight, CornerDownRight, CornerUpRight, Lo
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { RichContext } from "@/components/agent-rich";
+import { OPEN_NOTE_EVENT, RichContext, type OpenNoteDetail } from "@/components/agent-rich";
 import { Markdown } from "@/components/markdown";
 import { extractRangeText, formatQuotedMessage, rangeHasKatex } from "@/lib/selection-text";
 import { Logo } from "@/components/logo";
-import { agentApi, agentKeptSession, permissionStore, type AgentEvent, type AssistantContent, type Attachment, type BackgroundTask, type ChatControls, type ContextUse, type Conversation, type Message, type ModelGroup, type ToolItem, type UserContent } from "@/lib/agent";
+import { agentApi, agentKeptSession, btwQuestion, permissionStore, type AgentEvent, type AssistantContent, type Attachment, type BackgroundTask, type ChatControls, type ContextUse, type Conversation, type Message, type ModelGroup, type ToolItem, type UserContent } from "@/lib/agent";
 import { appPath, navigate } from "@/lib/router";
 import { notifyEtudeAiQuotaExhausted } from "@/lib/ai-quota-toast";
 import { inAskPanel, tabShortcut } from "@/lib/tab-keys";
@@ -49,7 +49,7 @@ import { applyComposerCorrection } from "@/lib/composer-spellcheck";
 import { useComposerSpellcheck } from "@/lib/spell-client";
 import { useSpellPrefs } from "@/lib/spell-prefs";
 import { SHOW_CHATS_EVENT } from "@/lib/sidebar-slot";
-import { announceChat, CHAT_CHANGED_EVENT, CHAT_REQUEST_EVENT, takeChatRequest, type ChatChange, dock, dockNode, notebookSide, panelSide, registerPanel, useDock, type DockedChat } from "@/lib/agent-dock";
+import { announceChat, CHAT_CHANGED_EVENT, CHAT_REQUEST_EVENT, chatTabId, takeChatRequest, type ChatChange, dock, dockNode, notebookSide, panelSide, registerPanel, useDock, type DockedChat } from "@/lib/agent-dock";
 import { t, useI18n } from "@/lib/i18n";
 import {
   AGENT_SHORTCUT,
@@ -278,7 +278,9 @@ function rememberRecentFolder(path: string): string[] {
   return next;
 }
 
-export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_CONV, active = true, lastWith = true }: {
+export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_CONV, active = true, lastWith = true, onSide }: {
+  /** Shows a side chat (/btw) asked beside `from`; without it, the side chat opens in the side panel. */
+  onSide?(side: Conversation, from: string): void;
   /** A new chat starts with whoever you talked to last (Minimi's mini chat, beside that one in the corner); false starts it with the default profile (a new tab). */
   lastWith?: boolean;
   onClose(): void;
@@ -836,10 +838,38 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
 
   // Steer: words typed while the reply is being written go to the model after the step it's on.
   const steerAtts = atts.filter((a): a is Attachment => !("uploading" in a));
-  const canSteer = busy && (!!text.trim() || steerAtts.length > 0) && !atts.some((a) => "uploading" in a) && !!live?.turnId && !live.lost;
+  // `/btw <question>` goes to a side chat instead, even while a reply is being written.
+  const sideQuestion = btwQuestion(text);
+  const onSideRef = useRef(onSide);
+  onSideRef.current = onSide;
+  const askSide = async () => {
+    const q = btwQuestion(text) ?? "";
+    const parent = convRef.current;
+    if (!q) return void toast(t("agent.btw.empty"));
+    if (!parent) return void toast(t("agent.btw.noChat"));
+    const raw = text;
+    setText("");
+    try {
+      const r = await agentApi.btw(parent.id, {
+        text: q,
+        ...(profile.brain.kind === "model" ? { model, ...(picks.effort ? { effort: picks.effort } : {}) } : {}),
+        page: appPath() + location.search,
+        view: currentView(),
+      });
+      announceChat({ conv: r.conversation });
+      if (onSideRef.current) onSideRef.current(r.conversation, parent.id);
+      else chatToPanel({ key: tabKey(), conv: r.conversation.id });
+    } catch (e) {
+      if (!mounted.current) return;
+      setText(raw);
+      toast.error(t("agent.btw.failed"), { description: (e as Error).message });
+    }
+  };
+  const canSteer = sideQuestion === null && busy && (!!text.trim() || steerAtts.length > 0) && !atts.some((a) => "uploading" in a) && !!live?.turnId && !live.lost;
   // Words an agent couldn't take mid-reply: they go as the next message, unless the box changed meanwhile.
   const afterReply = useRef<string | null>(null);
   const steer = async () => {
+    if (sideQuestion !== null) return askSide();
     const raw = text.trim();
     const quoted = quote;
     const msg = quoted ? formatQuotedMessage(quoted, raw) : raw;
@@ -1029,6 +1059,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
   };
 
   const send = async () => {
+    if (sideQuestion !== null) return askSide();
     if (busy) return steer();
     const raw = text.trim();
     const quoted = quote;
@@ -1267,7 +1298,9 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
   }, []);
 
   const cwd = conv ? (conv.cwd ?? null) : (profile.brain.kind === "external" ? pendingCwd : null);
-  return { phone, convs, conv, models, model: shownModel, profile, profiles, pickProfile, showModel, unavailable, text, setText, quote, setQuote, replyTo, atts, setAtts, live, busy, bgTasks, ready, scroller, logRef, input, fileInput, stick, lastScrollTop, scrollToBottom, openConv, pickModel, cwd, pickCwd, recentFolders, addFiles, send, stop, steer, canSteer, answer, undo, edit, rename, removeConv, touchConv, notConfigured, messages, empty, canSend, suggest, loadList, controls, commands, askCommands, pickControl, usage, reloadModels, reloadControls, consentDialog: consent.dialog };
+  // A side chat (/btw): where it was asked.
+  const sideOf = (conv?.messages[0]?.content as UserContent | undefined)?.btw ?? (live?.user?.content as UserContent | undefined)?.btw ?? null;
+  return { sideQuestion, sideOf, phone, convs, conv, models, model: shownModel, profile, profiles, pickProfile, showModel, unavailable, text, setText, quote, setQuote, replyTo, atts, setAtts, live, busy, bgTasks, ready, scroller, logRef, input, fileInput, stick, lastScrollTop, scrollToBottom, openConv, pickModel, cwd, pickCwd, recentFolders, addFiles, send, stop, steer, canSteer, answer, undo, edit, rename, removeConv, touchConv, notConfigured, messages, empty, canSend, suggest, loadList, controls, commands, askCommands, pickControl, usage, reloadModels, reloadControls, consentDialog: consent.dialog };
 }
 
 /** A chat that was open in the Notebook goes back to the side panel as a tab; the panel opens if it was closed. */
@@ -1653,7 +1686,23 @@ const ChatTab = memo(function ChatTab({ tab, active, closing = false, ask, phone
   const { t } = useI18n();
   const interactive = active && !closing;
   const store = useMemo<ConvStore>(() => ({ get: () => tab.conv, set: (id) => onConv(tab.key, id) }), [tab.key]); // eslint-disable-line react-hooks/exhaustive-deps
-  const chat = useAgentChat({ onClose, onChanged, takeAsk: ask ? "mount" : false, store, active: interactive, lastWith: false });
+  // A side chat (/btw): in the Notebook, a tab beside this chat (a new pane on its right when it's alone); in the panel, a tab of its own.
+  const onSide = useCallback(
+    (side: Conversation, from: string) => {
+      if (docked) {
+        const key = tabKey();
+        dock.add({ key, conv: side.id }, { title: side.title, profile: side.profile, busy: true });
+        const detail: OpenNoteDetail = { note: chatTabId(key), side: "right", conv: from, mode: "tab" };
+        window.dispatchEvent(new CustomEvent(OPEN_NOTE_EVENT, { detail }));
+        if (detail.handled) return;
+        dock.remove(key);
+      }
+      if (onOpenNew) onOpenNew(side.id);
+      else chatToPanel({ key: tabKey(), conv: side.id });
+    },
+    [docked, onOpenNew],
+  );
+  const chat = useAgentChat({ onClose, onChanged, takeAsk: ask ? "mount" : false, store, active: interactive, lastWith: false, onSide });
   const { convs, conv, profile, profiles, busy, live, scroller, logRef, fileInput, stick, lastScrollTop, openConv, addFiles, answer, undo, edit, removeConv, touchConv, pickProfile, notConfigured, messages, empty, suggest, loadList } = chat;
   const queryItems = useMemo(() => buildQueryRailEntries(messages, live?.user), [messages, live?.user]);
   const stopStick = useCallback(() => {
@@ -2454,7 +2503,7 @@ export function Composer({ chat, phone: _phone, compact = false, below = false, 
     [controls, external],
   );
   const filePicker = <input ref={fileInput} type="file" multiple hidden accept={NATIVE_ATTACH} onChange={(e) => (addFiles([...(e.target.files ?? [])]), (e.target.value = ""))} />;
-  const actionMode: "steer" | "stop" | "send" = canSteer ? "steer" : busy ? "stop" : "send";
+  const actionMode: "steer" | "stop" | "send" = canSteer ? "steer" : busy && chat.sideQuestion === null ? "stop" : "send";
   const showPrimary = canSteer || busy || canSend;
   const primaryAria =
     actionMode === "steer"
@@ -2697,7 +2746,7 @@ export function Composer({ chat, phone: _phone, compact = false, below = false, 
           addFiles(files);
         }
       }}
-      placeholder={busy ? `Steer ${labelName}…` : t("agent.composer.placeholder", { name: labelName })}
+      placeholder={busy ? `Steer ${labelName}…` : chat.sideOf ? t("agent.btw.placeholder") : t("agent.composer.placeholder", { name: labelName })}
       aria-label={t("agent.composer.messageAria")}
       className={cn(textareaBaseClass, voiceState !== "idle" && "pointer-events-none opacity-0")}
     />

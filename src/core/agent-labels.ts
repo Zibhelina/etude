@@ -69,19 +69,30 @@ export function splitArgs(s: string): string[] {
 }
 
 /** The chat so far as text for an agent that starts a new session in it: the newest messages, up to about 60k characters. */
-export function formatTranscript(earlier: LlmMessage[], who: string): string {
+/** The user and assistant messages as text, oldest first: the newest ones, up to about `max` characters. */
+export function transcriptLines(earlier: LlmMessage[], who: string, max = 60_000): string[] {
   const lines: string[] = [];
   let size = 0;
   for (let i = earlier.length - 1; i >= 0; i--) {
     const m = earlier[i];
     if ((m.role !== "user" && m.role !== "assistant") || typeof m.content !== "string" || !m.content.trim()) continue;
     const line = `${m.role === "user" ? "User" : who}: ${m.content.trim()}`;
-    if (size + line.length > 60_000 && lines.length) break;
-    lines.unshift(line.length > 60_000 ? line.slice(0, 60_000) + " …" : line);
+    if (size + line.length > max && lines.length) break;
+    lines.unshift(line.length > max ? line.slice(0, max) + " …" : line);
     size += line.length;
   }
+  return lines;
+}
+
+export function formatTranscript(earlier: LlmMessage[], who: string): string {
+  const lines = transcriptLines(earlier, who);
   if (!lines.length) return "";
   return `<earlier-in-this-chat>\nThis chat already has messages from before this session (with you as ${who}, possibly in another harness or model). Here they are, oldest first, so you can continue from them:\n\n${lines.join("\n\n")}\n</earlier-in-this-chat>`;
+}
+
+/** What a side chat's brain hears with its first message: why it's there, and the main chat as it was. */
+export function sideNote(origin: { title: string; context?: string }): string {
+  return `<side-chat>\nThe user opened this chat with /btw from their main chat${origin.title ? ` ("${origin.title}")` : ""} to ask something on the side. The main chat goes on by itself; nothing said here reaches it. Answer from the main chat's context below, short and direct. Don't take over or continue the main chat's task, and don't change the collection or any files unless the user asks for it here.\n\n${origin.context || "(The main chat had no messages yet.)"}\n</side-chat>`;
 }
 
 // ------------------------------------------------------------ plain words

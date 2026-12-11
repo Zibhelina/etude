@@ -203,6 +203,70 @@ export function agentRoutes(app: Hono, etude: Etude) {
     if (size > SHOWN_MAX_WHOLE) throw new EtudeError("that file is too big to open here", 413);
     return c.body(readFileSync(m.path), 200, headers);
   });
+  // A message's fields as the app sends them.
+  const sendInputOf = (b: any) => ({
+    text: String(b.text ?? ""),
+    attachments: Array.isArray(b.attachments) ? b.attachments.map(String) : [],
+    model: b.model ?? undefined,
+    effort: typeof b.effort === "string" ? b.effort : undefined,
+    controls:
+      b.controls && typeof b.controls === "object"
+        ? (Object.fromEntries(Object.entries(b.controls).filter(([, v]) => typeof v === "string").slice(0, 8)) as Record<string, string>)
+        : undefined,
+    page: typeof b.page === "string" ? b.page : undefined,
+    view: cleanView(b.view),
+    replace: Number.isInteger(b.replace) && b.replace > 0 ? (b.replace as number) : undefined,
+  });
+  // Starts a turn and answers as soon as it has begun; the app follows it over /api/ws.
+  const startTurn = async (id: string, sendInput: ReturnType<typeof sendInputOf>) => {
+    let resolveStart!: (ev: Extract<AgentEvent, { type: "start" }>) => void;
+    let rejectStart!: (err: unknown) => void;
+    let settled = false;
+    const started = new Promise<Extract<AgentEvent, { type: "start" }>>((res, rej) => {
+      resolveStart = res;
+      rejectStart = rej;
+    });
+    void agent
+      .send(id, sendInput, (e) => {
+        if (!settled && e.type === "start") {
+          settled = true;
+          resolveStart(e);
+        }
+      })
+      .catch((err) => {
+        if (!settled) {
+          settled = true;
+          rejectStart(err);
+        } else {
+          console.error("[agent] async turn failed after start:", err);
+        }
+      })
+      .finally(() => {
+        if (!settled) {
+          settled = true;
+          rejectStart(new AgentError("turn ended before starting", 500));
+        }
+      });
+    const startEv = await started;
+    return { turnId: startEv.turnId, conversation: startEv.conversation, userMessage: startEv.userMessage };
+  };
+  // /btw: a side chat beside this one, that knows it as it is now (even mid-reply), and its first question already going.
+  app.post("/api/agent/conversations/:id/btw", async (c) => {
+    const id = c.req.param("id");
+    const b = await body(c);
+    agent.conversation(id);
+    const text = String(b.text ?? "").trim();
+    if (!text) throw new AgentError("write a question after /btw");
+    const need = agent.consentNeeded(id, null);
+    if (need) return c.json({ error: need.message, code: "ai_consent", provider: need.provider }, 409);
+    const side = agent.openSideChat(id);
+    try {
+      return c.json(await startTurn(side.id, { ...sendInputOf(b), text, attachments: [], replace: undefined }));
+    } catch (e) {
+      await agent.deleteConversation(side.id).catch(() => {});
+      throw e;
+    }
+  });
   app.post("/api/agent/conversations/:id/messages", async (c) => {
     const id = c.req.param("id");
     const b = await body(c);
@@ -211,52 +275,9 @@ export function agentRoutes(app: Hono, etude: Etude) {
     // The iPhone app: a provider not agreed to yet gets nothing; the app asks and sends the same message again.
     const need = agent.consentNeeded(id, typeof b.model === "string" ? b.model : null);
     if (need) return c.json({ error: need.message, code: "ai_consent", provider: need.provider }, 409);
-    const sendInput = {
-      text: String(b.text ?? ""),
-      attachments: Array.isArray(b.attachments) ? b.attachments.map(String) : [],
-      model: b.model ?? undefined,
-      effort: typeof b.effort === "string" ? b.effort : undefined,
-      controls:
-        b.controls && typeof b.controls === "object"
-          ? (Object.fromEntries(Object.entries(b.controls).filter(([, v]) => typeof v === "string").slice(0, 8)) as Record<string, string>)
-          : undefined,
-      page: typeof b.page === "string" ? b.page : undefined,
-      view: cleanView(b.view),
-      replace: Number.isInteger(b.replace) && b.replace > 0 ? (b.replace as number) : undefined,
-    };
+    const sendInput = sendInputOf(b);
     // Async mode (used with /api/ws): starts the turn and frees the HTTP/1.1 connection immediately after `start`.
-    if (b.async === true || c.req.query("async") === "1") {
-      let resolveStart!: (ev: Extract<AgentEvent, { type: "start" }>) => void;
-      let rejectStart!: (err: unknown) => void;
-      let settled = false;
-      const started = new Promise<Extract<AgentEvent, { type: "start" }>>((res, rej) => {
-        resolveStart = res;
-        rejectStart = rej;
-      });
-      void agent
-        .send(id, sendInput, (e) => {
-          if (!settled && e.type === "start") {
-            settled = true;
-            resolveStart(e);
-          }
-        })
-        .catch((err) => {
-          if (!settled) {
-            settled = true;
-            rejectStart(err);
-          } else {
-            console.error("[agent] async turn failed after start:", err);
-          }
-        })
-        .finally(() => {
-          if (!settled) {
-            settled = true;
-            rejectStart(new AgentError("turn ended before starting", 500));
-          }
-        });
-      const startEv = await started;
-      return c.json({ turnId: startEv.turnId, conversation: startEv.conversation, userMessage: startEv.userMessage });
-    }
+    if (b.async === true || c.req.query("async") === "1") return c.json(await startTurn(id, sendInput));
     return streamSSE(c, async (sse) => {
       const queue: AgentEvent[] = [];
       let wake: (() => void) | null = null;

@@ -54,7 +54,7 @@ try {
   await page.getByText("Skip", { exact: true }).click({ timeout: 4000 }).catch(() => {});
   await panel.waitFor();
   const shot = (name: string) => page.screenshot({ path: join(SHOTS, `${name}.png`) });
-  const box = () => panel.locator("[data-agent-tab=on] textarea[aria-label=Message]");
+  const box = () => panel.locator("[data-agent-tab=on] [data-agent-input][aria-label=Message]");
   const say = async (text: string) => {
     await box().fill(`say ${text}`);
     await box().press("Enter");

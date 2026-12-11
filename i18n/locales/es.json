@@ -4122,6 +4122,8 @@
   "agent.composer.sendAria": "Enviar",
   "agent.composer.placeholder": "Pregunta a {name}…",
   "agent.composer.messageAria": "Mensaje",
+  "agent.composer.expandAria": "Expandir editor",
+  "agent.composer.collapseAria": "Contraer editor",
   "agent.attach.tooLarge": "{name} supera los 50 MB",
   "agent.attach.pastedImage": "imagen pegada",
   "agent.attach.failed": "No se pudo adjuntar {name}",

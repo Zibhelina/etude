@@ -11,10 +11,31 @@ import type { InlineContext, MarkdownConfig } from "@lezer/markdown";
 import type { SyntaxNodeRef } from "@lezer/common";
 import { createMarkdownEditor, mdNodes, type Katex, type MdBuild } from "./markdown-editor";
 import { loadVim, replaceKeymap, saveOf, type FileEditorHandle } from "./file-editor";
+import { isPseudocode, renderPseudocodeHtml, renderPseudocodeLineHtml, tokenizePseudocodeLine, type PseudoMathRender } from "./pseudocode";
 import { safeDecodeURIComponent } from "@/lib/http";
 import { t } from "@/lib/i18n";
 
-export interface MarkdownFileOptions {
+export interface RichMarkdownOptions {
+  katex?: Katex;
+  /** A link was clicked: a [[wiki]] target, a path in the folder, or a web address. */
+  onLink?(link: { kind: "wiki" | "href"; target: string }, newTab: boolean): void;
+  /** Require Ctrl/⌘+click (or middle-click) to follow links; plain click places the cursor for editing. */
+  modClickLinks?: boolean;
+  /** Where a picture named in the file loads from (null: it can't be shown here). */
+  imageUrl?(target: string): string | null;
+  /** A table's Markdown as safe HTML. */
+  renderTable?(markdown: string): string;
+  /** A `<details>` block's Markdown/HTML as safe HTML (defaults to `renderTable`). */
+  renderDetails?(markdown: string): string;
+  /** The file's name as a title above the text, the way a page has one (left out: no title is drawn). Asked each time it's drawn. */
+  title?: () => string;
+  /** The title was changed. */
+  onTitle?(title: string): void;
+  /** Only treat leading `--- ... ---` as YAML frontmatter when it holds valid `key: value` lines (avoids false positives on horizontal rules). */
+  strictFrontmatter?: boolean;
+}
+
+export interface MarkdownFileOptions extends RichMarkdownOptions {
   value: string;
   katex: Katex;
   vim?: boolean;
@@ -23,22 +44,20 @@ export interface MarkdownFileOptions {
   /** Ctrl/⌘+S, and :w in Vim. */
   onSave?(): void;
   onVimMode?(mode: string | null): void;
-  /** A link was clicked: a [[wiki]] target, a path in the folder, or a web address. */
-  onLink?(link: { kind: "wiki" | "href"; target: string }, newTab: boolean): void;
-  /** Where a picture named in the file loads from (null: it can't be shown here). */
-  imageUrl?(target: string): string | null;
-  /** A table's Markdown as safe HTML. */
-  renderTable?(markdown: string): string;
-  /** The file's name as a title above the text, the way a page has one (left out: no title is drawn). Asked each time it's drawn. */
-  title?: () => string;
-  /** The title was changed. */
-  onTitle?(title: string): void;
 }
 
 // ---------------------------------------------------------------- grammar
 
-const BANG = 33, HASH = 35, PERCENT = 37, EQUALS = 61, OPEN = 91, CLOSE = 93, NEWLINE = 10;
+const BANG = 33, HASH = 35, PERCENT = 37, LT = 60, EQUALS = 61, OPEN = 91, CLOSE = 93, NEWLINE = 10;
 const HighlightDelim = { resolve: "Highlight", mark: "HighlightMark" };
+const INLINE_HTML_DELIMS: Record<string, { resolve: string; mark: string }> = {
+  u: { resolve: "InlineUnderline", mark: "InlineHtmlMark" },
+  mark: { resolve: "InlineMark", mark: "InlineHtmlMark" },
+  sub: { resolve: "InlineSub", mark: "InlineHtmlMark" },
+  sup: { resolve: "InlineSup", mark: "InlineHtmlMark" },
+  kbd: { resolve: "InlineKbd", mark: "InlineHtmlMark" },
+};
+const INLINE_HTML_RE = /^<(\/?)(u|mark|sub|sup|kbd)>/i;
 
 /** `[[…]]` from `pos`, where the opening brackets are: the end of the closing ones, or -1. */
 function wikiEnd(cx: InlineContext, pos: number): number {
@@ -51,9 +70,36 @@ function wikiEnd(cx: InlineContext, pos: number): number {
 }
 const tagChar = (c: number) => (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c === 95 || c === 45 || c === 47 || c > 127;
 
-const noteSyntax: MarkdownConfig = {
-  defineNodes: [{ name: "WikiLink" }, { name: "WikiEmbed" }, { name: "WikiMark" }, { name: "Highlight" }, { name: "HighlightMark" }, { name: "NoteComment" }, { name: "HashTag" }],
+export const noteSyntax: MarkdownConfig = {
+  defineNodes: [
+    { name: "WikiLink" },
+    { name: "WikiEmbed" },
+    { name: "WikiMark" },
+    { name: "Highlight" },
+    { name: "HighlightMark" },
+    { name: "NoteComment" },
+    { name: "HashTag" },
+    { name: "InlineUnderline" },
+    { name: "InlineMark" },
+    { name: "InlineSub" },
+    { name: "InlineSup" },
+    { name: "InlineKbd" },
+    { name: "InlineHtmlMark" },
+  ],
   parseInline: [
+    {
+      name: "InlineHtmlTag",
+      before: "HTMLTag",
+      parse(cx, next, pos) {
+        if (next !== LT) return -1;
+        const m = INLINE_HTML_RE.exec(cx.slice(pos, Math.min(cx.end, pos + 10)));
+        if (!m) return -1;
+        const delim = INLINE_HTML_DELIMS[m[2].toLowerCase()];
+        if (!delim) return -1;
+        const closing = m[1] === "/";
+        return cx.addDelimiter(delim, pos, pos + m[0].length, !closing, closing);
+      },
+    },
     {
       name: "WikiEmbed",
       before: "Image",
@@ -235,6 +281,125 @@ class HtmlWidget extends WidgetType {
   }
 }
 
+class DetailsWidget extends WidgetType {
+  constructor(readonly html: string) {
+    super();
+  }
+  eq(o: DetailsWidget) {
+    return o.html === this.html;
+  }
+  toDOM(view: EditorView) {
+    const box = document.createElement("div");
+    box.className = "cm-md-block";
+    const el = document.createElement("div");
+    el.className = "cm-md-details prose-etude";
+    el.innerHTML = this.html;
+    for (const a of el.querySelectorAll("a[href]")) {
+      const href = a.getAttribute("href") ?? "";
+      a.removeAttribute("href");
+      if (href.startsWith(WIKI_HREF)) a.setAttribute("data-md-wiki", safeDecodeURIComponent(href.slice(WIKI_HREF.length)));
+      else a.setAttribute("data-md-href", href);
+      a.classList.add("cm-md-link");
+    }
+    for (const det of el.querySelectorAll("details")) {
+      det.addEventListener("toggle", () => view.requestMeasure());
+    }
+    box.appendChild(el);
+    return box;
+  }
+  ignoreEvent(event: Event) {
+    return Boolean((event.target as Element | null)?.closest?.("summary"));
+  }
+}
+
+function makePseudoMath(katex: Katex): PseudoMathRender {
+  return (latex: string) => {
+    if (katex.renderToString) {
+      try {
+        return {
+          html: katex.renderToString(latex, { displayMode: false, throwOnError: true, strict: "ignore", trust: false, maxSize: 50, maxExpand: 500 }),
+          error: null,
+        };
+      } catch (e) {
+        return {
+          html: katex.renderToString(latex, { displayMode: false, throwOnError: false, strict: "ignore", trust: false }),
+          error: (e as Error).message.replace(/^KaTeX parse error: /, ""),
+        };
+      }
+    }
+    const span = document.createElement("span");
+    try {
+      katex.render(latex, span, { displayMode: false, throwOnError: true, strict: "ignore", trust: false, maxSize: 50, maxExpand: 500 });
+      return { html: span.innerHTML, error: null };
+    } catch (e) {
+      katex.render(latex, span, { displayMode: false, throwOnError: false, strict: "ignore", trust: false });
+      return { html: span.innerHTML, error: (e as Error).message.replace(/^KaTeX parse error: /, "") };
+    }
+  };
+}
+
+class PseudocodeWidget extends WidgetType {
+  constructor(readonly code: string, readonly katex: Katex) {
+    super();
+  }
+  eq(o: PseudocodeWidget) {
+    return o.code === this.code;
+  }
+  toDOM() {
+    const box = document.createElement("div");
+    box.className = "cm-md-block";
+    const card = document.createElement("div");
+    card.className = "cm-md-pseudo note-pseudo-view";
+    const label = document.createElement("span");
+    label.className = "cm-md-pseudo-label";
+    label.textContent = "Pseudocode";
+    card.appendChild(label);
+    const body = document.createElement("div");
+    body.className = "note-pseudo-rows";
+    body.innerHTML = renderPseudocodeHtml(this.code, makePseudoMath(this.katex)).html;
+    card.appendChild(body);
+    box.appendChild(card);
+    return box;
+  }
+  ignoreEvent() {
+    return false;
+  }
+}
+
+class PseudocodeLiveLineWidget extends WidgetType {
+  constructor(readonly lineNum: number, readonly lineText: string, readonly katex: Katex) {
+    super();
+  }
+  eq(o: PseudocodeLiveLineWidget) {
+    return o.lineNum === this.lineNum && o.lineText === this.lineText;
+  }
+  toDOM() {
+    const box = document.createElement("div");
+    box.className = "cm-md-block cm-md-pseudo-live-box";
+    const bar = document.createElement("div");
+    bar.className = "note-pseudo-live";
+    const { html, error } = renderPseudocodeLineHtml(tokenizePseudocodeLine(this.lineText), makePseudoMath(this.katex));
+    const ln = document.createElement("span");
+    ln.className = "note-pseudo-ln";
+    ln.textContent = String(this.lineNum);
+    const code = document.createElement("span");
+    code.className = "note-pseudo-code";
+    code.innerHTML = html;
+    bar.append(ln, code);
+    if (error) {
+      const err = document.createElement("span");
+      err.className = "note-pseudo-live-err";
+      err.textContent = error;
+      bar.appendChild(err);
+    }
+    box.appendChild(bar);
+    return box;
+  }
+  ignoreEvent() {
+    return false;
+  }
+}
+
 class PropsWidget extends WidgetType {
   constructor(readonly rows: [string, string][]) {
     super();
@@ -335,8 +500,8 @@ function tableSource(src: string, image: (target: string) => string | null): str
 }
 const CALLOUT = /^(\s*>\s*)\[!([A-Za-z-]+)\]([+-]?)[ \t]*/;
 
-/** The page's side padding, and how far each level of a list steps in. */
-const GUTTER = "32px";
+/** The page's side padding (CSS custom property so compact composers and full pages share exact layout math), and how far each level of a list steps in. */
+const GUTTER = "var(--md-gutter, 32px)";
 const INDENT_EM = 1.5;
 /**
  * How wide a list marker and the space after it are drawn, in em: a bullet, "12." by its digits, a to-do's box.
@@ -347,14 +512,58 @@ const markWidth = (ordered: boolean, chars: number, task: boolean) => (task || !
 const CODE_NODES = new Set(["FencedCode", "CodeBlock", "CodeText", "HTMLBlock", "CommentBlock", "ProcessingInstructionBlock"]);
 
 /** Where the properties block ends (after its closing ---), or 0 when the file doesn't start with one. */
-function propsEnd(cx: MdBuild): number {
+function propsEnd(cx: MdBuild, strict = false): number {
   const doc = cx.doc;
   if (doc.lines < 2 || doc.line(1).text.trimEnd() !== "---") return 0;
+  let hasKey = false;
   for (let n = 2; n <= Math.min(doc.lines, 200); n++) {
     const t = doc.line(n).text.trimEnd();
-    if (t === "---" || t === "...") return doc.line(n).to;
+    if (t === "---" || t === "...") return !strict || hasKey ? doc.line(n).to : 0;
+    if (strict) {
+      if (!t || /^(?:#|>|```|~~~)/.test(t)) return 0;
+      if (/^[A-Za-z0-9_ -]+:\s*/.test(t)) hasKey = true;
+    }
   }
   return 0;
+}
+
+/** Finds top-level `<details>…</details>` blocks outside code fences and frontmatter. */
+function findDetailsBlocks(doc: MdBuild["doc"], afterPos: number): [number, number][] {
+  const out: [number, number][] = [];
+  let fence: string | null = null;
+  let openFrom = -1;
+  let depth = 0;
+  for (let n = 1; n <= doc.lines; n++) {
+    const line = doc.line(n);
+    if (line.from < afterPos) continue;
+    const text = line.text;
+    const fm = /^ {0,3}(`{3,}|~{3,})/.exec(text);
+    if (fm) {
+      if (!fence) fence = fm[1][0].repeat(fm[1].length);
+      else if (text.trimStart().startsWith(fence[0].repeat(fence.length)) && /^\s*(`{3,}|~{3,})\s*$/.test(text)) fence = null;
+      continue;
+    }
+    if (fence) continue;
+    const opens = (text.match(/<details(?:\s[^>]*)?>/gi) ?? []).length;
+    const closes = (text.match(/<\/details>/gi) ?? []).length;
+    if (depth === 0 && opens > 0 && /^ {0,3}<details(?:\s[^>]*)?>/i.test(text)) {
+      openFrom = line.from;
+      depth = opens - closes;
+      if (depth <= 0) {
+        out.push([openFrom, line.to]);
+        openFrom = -1;
+        depth = 0;
+      }
+    } else if (depth > 0) {
+      depth += opens - closes;
+      if (depth <= 0) {
+        out.push([openFrom, line.to]);
+        openFrom = -1;
+        depth = 0;
+      }
+    }
+  }
+  return out;
 }
 
 /** `key: value` lines as rows; a list under a key joins its items. Anything deeper shows as written. */
@@ -369,21 +578,34 @@ function propRows(lines: string[]): [string, string][] {
   return rows;
 }
 
-function drawing(opts: MarkdownFileOptions) {
+export function richMarkdownDrawing(opts: RichMarkdownOptions) {
   const ends = new WeakMap<object, number>();
-  const image = (target: string) => (/^(https?:|data:image\/)/i.test(target) ? target : opts.imageUrl?.(target) ?? null);
+  let skippedRanges: [number, number][] = [];
+  const image = (target: string) => (/^(https?:|data:image\/|\/(?!\/))/i.test(target) ? target : opts.imageUrl?.(target) ?? null);
+  const renderDetails = opts.renderDetails ?? opts.renderTable;
   return (node: SyntaxNodeRef, cx: MdBuild): boolean | void => {
     const { from, to, name } = node;
     const doc = cx.doc;
     if (name === "Document") {
-      const end = propsEnd(cx);
+      const end = propsEnd(cx, opts.strictFrontmatter);
       ends.set(doc, end);
+      skippedRanges = [];
       if (opts.title) cx.push(Decoration.widget({ widget: new TitleWidget(opts.title(), cx.state.readOnly, opts.onTitle), block: true, side: -1 }).range(0));
+      if (renderDetails) {
+        for (const [df, dt] of findDetailsBlocks(doc, end)) {
+          if (!cx.touches(df, dt)) {
+            skippedRanges.push([df, dt]);
+            cx.push(Decoration.replace({ widget: new DetailsWidget(renderDetails(tableSource(doc.sliceString(df, dt), image))), block: true }).range(df, dt));
+          }
+        }
+      }
       // An empty line between two blocks is the space between them, as tall as a page leaves there. In code it's code.
+      // Never shrink the first/last line, an empty document's placeholder line, or the line holding the cursor.
       const tree = syntaxTree(cx.state);
       for (let n = 1; n <= doc.lines; n++) {
         const line = doc.line(n);
-        if (line.length || line.from < end) continue;
+        if (line.length || line.from < end || n === 1 || n === doc.lines || cx.lineActive(line.from)) continue;
+        if (skippedRanges.some(([a, b]) => line.from >= a && line.to <= b)) continue;
         let inCode = false;
         for (let at: { name: string; parent: unknown } | null = tree.resolveInner(line.from, 1); at; at = at.parent as typeof at) if (CODE_NODES.has(at.name)) inCode = true;
         if (!inCode) cx.push(Decoration.line({ class: "cm-md-blank" }).range(line.from));
@@ -397,9 +619,56 @@ function drawing(opts: MarkdownFileOptions) {
       } else for (let n = 1; n <= last.number; n++) cx.push(Decoration.line({ class: `cm-md-fm${n === 1 ? " cm-md-fm-first" : n === last.number ? " cm-md-fm-last" : ""}` }).range(doc.line(n).from));
       return;
     }
-    // Inside the properties block nothing is Markdown (its last line would read as a heading's underline).
+    // Inside the properties block or collapsed <details> nothing is decorated separately.
     if (from < (ends.get(doc) ?? 0)) return false;
+    if (skippedRanges.some(([a, b]) => from >= a && to <= b)) return false;
     switch (name) {
+      case "FencedCode": {
+        if (!opts.katex) return;
+        let info = "";
+        for (let c = node.node.firstChild; c; c = c.nextSibling) if (c.name === "CodeInfo") info = doc.sliceString(c.from, c.to).trim();
+        if (!isPseudocode(info)) return;
+        const first = doc.lineAt(from), last = doc.lineAt(to);
+        const closed = last.number > first.number && /^\s*(`{3,}|~{3,})\s*$/.test(last.text);
+        const bodyLines: string[] = [];
+        const bodyLast = closed ? last.number - 1 : last.number;
+        for (let n = first.number + 1; n <= bodyLast; n++) bodyLines.push(doc.line(n).text);
+        const code = bodyLines.join("\n");
+        if (!cx.touches(first.from, last.to)) {
+          cx.push(Decoration.replace({ widget: new PseudocodeWidget(code, opts.katex), block: true }).range(first.from, last.to));
+          return false;
+        }
+        if (cx.focused) {
+          const curLine = doc.lineAt(cx.state.selection.main.head);
+          if (curLine.number > first.number && curLine.number <= bodyLast) {
+            const toks = tokenizePseudocodeLine(curLine.text);
+            if (toks.some((tk) => tk.kind === "math")) {
+              cx.push(Decoration.widget({ widget: new PseudocodeLiveLineWidget(curLine.number - first.number, curLine.text, opts.katex), block: true, side: 1 }).range(last.to));
+            }
+          }
+        }
+        return;
+      }
+      case "InlineUnderline":
+        cx.push(Decoration.mark({ class: "cm-md-u" }).range(from, to));
+        return;
+      case "InlineMark":
+        cx.push(Decoration.mark({ class: "cm-md-hl" }).range(from, to));
+        return;
+      case "InlineSub":
+        cx.push(Decoration.mark({ class: "cm-md-sub" }).range(from, to));
+        return;
+      case "InlineSup":
+        cx.push(Decoration.mark({ class: "cm-md-sup" }).range(from, to));
+        return;
+      case "InlineKbd":
+        cx.push(Decoration.mark({ class: "cm-md-kbd" }).range(from, to));
+        return;
+      case "InlineHtmlMark": {
+        const p = node.node.parent;
+        cx.push(p && !cx.touches(p.from, p.to) ? hide.range(from, to) : Decoration.mark({ class: "cm-md-mark" }).range(from, to));
+        return;
+      }
       case "WikiLink": {
         const inner = doc.sliceString(from + 2, to - 2);
         const bar = inner.indexOf("|");
@@ -544,14 +813,11 @@ function drawing(opts: MarkdownFileOptions) {
 
 // ---------------------------------------------------------------- look
 
-// The look of a page (index.css, .note-sheet and .note-prose), measure for measure, so a Markdown file and a page
-// read the same: the same column, sizes, list marks, to-do boxes, quote, code, table and links.
+// The look of a page (index.css, .note-sheet and .note-prose), measure for measure, so a Markdown file, a page,
+// and the Ask composer read the same: the same sizes, list marks, to-do boxes, quote, code, pseudocode, table, callouts and links.
 const MUTED_MARK = "color-mix(in oklab, var(--muted-foreground) 70%, transparent)";
 const tint = (v: string, pct: number) => `color-mix(in oklab, var(${v}) ${pct}%, var(--background))`;
-const pageTheme = EditorView.theme({
-  "&": { height: "100%", fontSize: "16.5px" },
-  ".cm-scroller": { overflow: "auto", fontFamily: "var(--font-sans)", lineHeight: "1.7" },
-  ".cm-content": { maxWidth: "720px", margin: "0 auto", padding: "40px 0 30vh", fontFamily: "var(--font-sans)", lineHeight: "1.7" },
+export const richMarkdownTheme = EditorView.theme({
   ".cm-line": { padding: `0 ${GUTTER}` },
   // Nothing drawn in the editor has a top or bottom margin: the editor measures boxes and can't see margins, and a
   // click or an arrow key below one would land lines away. Space around a block is padding.
@@ -565,6 +831,10 @@ const pageTheme = EditorView.theme({
   ".cm-md-h4": { fontSize: "1.05em", paddingTop: "0.4em" },
   ".cm-md-h5, .cm-md-h6": { fontSize: "0.95em", color: "var(--muted-foreground)", paddingTop: "0.3em" },
   ".cm-md-strong": { fontWeight: "650" },
+  ".cm-md-u": { textDecoration: "underline", textUnderlineOffset: "2.5px" },
+  ".cm-md-sub": { fontSize: "0.78em", verticalAlign: "sub", lineHeight: "0" },
+  ".cm-md-sup": { fontSize: "0.78em", verticalAlign: "super", lineHeight: "0" },
+  ".cm-md-kbd": { fontFamily: "var(--font-mono)", fontSize: "0.82em", padding: "0.08em 0.38em", borderRadius: "5px", border: "1px solid var(--border)", backgroundColor: "var(--muted)", boxShadow: "inset 0 -1px 0 color-mix(in oklab, var(--foreground) 10%, transparent)" },
   ".cm-md-link": { color: "var(--foreground)", textDecoration: "underline", textDecorationColor: "color-mix(in oklab, var(--foreground) 35%, transparent)", textUnderlineOffset: "3px" },
   ".cm-md-link *, [data-md-href] *": { color: "inherit" },
   ".cm-md-wiki": { fontWeight: "550", textDecorationColor: "color-mix(in oklab, var(--foreground) 30%, transparent)", textDecorationThickness: "1px" },
@@ -605,6 +875,12 @@ const pageTheme = EditorView.theme({
   ".cm-md-props-val": { minWidth: "0", overflowWrap: "anywhere" },
   ".cm-md-table-view": { overflowX: "auto" },
   ".cm-md-table-view table, .cm-md-table-view > *": { margin: "0" },
+  ".cm-md-details > *": { margin: "0" },
+  ".cm-md-details details": { borderRadius: "10px", border: "1px solid var(--border)", padding: "8px 12px", backgroundColor: "color-mix(in oklab, var(--foreground) 2.5%, transparent)" },
+  ".cm-md-details summary": { cursor: "pointer", fontWeight: "600", listStylePosition: "outside", marginLeft: "1em" },
+  ".cm-md-pseudo": { position: "relative", paddingTop: "2.1em", paddingBottom: "0.75em" },
+  ".cm-md-pseudo-label": { position: "absolute", top: "7px", left: "12px", fontFamily: "var(--font-sans)", fontSize: "11.5px", fontWeight: "500", color: "var(--muted-foreground)", letterSpacing: "0", pointerEvents: "none" },
+  ".cm-md-pseudo-live-box": { paddingTop: "0", paddingBottom: "0.35em" },
   // A code block is a page's: the same box, the language named small in its top corner.
   ".cm-md-cb": { fontFamily: "var(--font-mono)", fontSize: "0.86em", lineHeight: "1.6", backgroundColor: "var(--muted)", marginLeft: GUTTER, marginRight: GUTTER, paddingLeft: "1.1em !important", paddingRight: "1.1em !important" },
   ".cm-md-cb-first": { borderTopLeftRadius: "10px", borderTopRightRadius: "10px", paddingTop: "0.5em" },
@@ -613,23 +889,30 @@ const pageTheme = EditorView.theme({
   ".cm-md-cb-fence.cm-md-cb-last": { fontSize: "0.3em", lineHeight: "1", paddingBottom: "1em" },
   ".cm-md-cb-label": { fontFamily: "var(--font-sans)", fontWeight: "500", color: "var(--muted-foreground)", letterSpacing: "0" },
   ".cm-md-math-preview": { margin: `0 ${GUTTER}` },
+});
+
+export const pageLayoutTheme = EditorView.theme({
+  "&": { height: "100%", fontSize: "16.5px", "--md-gutter": "32px" },
+  ".cm-scroller": { overflow: "auto", fontFamily: "var(--font-sans)", lineHeight: "1.7" },
+  ".cm-content": { maxWidth: "720px", margin: "0 auto", padding: "40px 0 30vh", fontFamily: "var(--font-sans)", lineHeight: "1.7" },
   ".cm-panels-top": { borderBottom: "1px solid color-mix(in oklab, var(--border) 70%, transparent)", background: "var(--background)" },
   ".cm-fat-cursor": { background: "color-mix(in oklab, var(--foreground) 70%, transparent) !important", color: "var(--background) !important" },
   "&:not(.cm-focused) .cm-fat-cursor": { display: "none !important", background: "none !important", outline: "none !important" },
 });
 
-/** Ctrl/⌘+B, I, E: the marks go around the selection, or come off when they're already there. Nothing selected: an empty pair to type in. */
-function toggleMark(mark: string) {
+/** Ctrl/⌘+B, I, E, U: the marks go around the selection, or come off when they're already there. Nothing selected: an empty pair to type in. */
+function togglePair(open: string, close = open) {
   return (view: EditorView): boolean => {
     if (view.state.readOnly) return false;
-    const n = mark.length;
+    const o = open.length;
+    const c = close.length;
     view.dispatch(
       view.state.changeByRange((r) => {
         const doc = view.state.doc;
         const inside = doc.sliceString(r.from, r.to);
-        if (inside.length >= 2 * n && inside.startsWith(mark) && inside.endsWith(mark)) return { changes: [{ from: r.from, to: r.from + n }, { from: r.to - n, to: r.to }], range: EditorSelection.range(r.from, r.to - 2 * n) };
-        if (r.from >= n && doc.sliceString(r.from - n, r.from) === mark && doc.sliceString(r.to, r.to + n) === mark) return { changes: [{ from: r.from - n, to: r.from }, { from: r.to, to: r.to + n }], range: EditorSelection.range(r.from - n, r.to - n) };
-        return { changes: [{ from: r.from, insert: mark }, { from: r.to, insert: mark }], range: EditorSelection.range(r.from + n, r.to + n) };
+        if (inside.length >= o + c && inside.startsWith(open) && inside.endsWith(close)) return { changes: [{ from: r.from, to: r.from + o }, { from: r.to - c, to: r.to }], range: EditorSelection.range(r.from, r.to - o - c) };
+        if (r.from >= o && doc.sliceString(r.from - o, r.from) === open && doc.sliceString(r.to, r.to + c) === close) return { changes: [{ from: r.from - o, to: r.from }, { from: r.to, to: r.to + c }], range: EditorSelection.range(r.from - o, r.to - o) };
+        return { changes: [{ from: r.from, insert: open }, { from: r.to, insert: close }], range: EditorSelection.range(r.from + o, r.to + o) };
       }),
       { scrollIntoView: true, userEvent: "input" },
     );
@@ -646,21 +929,22 @@ function inList(run: (view: EditorView) => boolean) {
     return run(view);
   };
 }
-const editKeys = keymap.of([
-  { key: "Mod-b", preventDefault: true, run: toggleMark("**") },
-  { key: "Mod-i", preventDefault: true, run: toggleMark("*") },
-  { key: "Mod-e", preventDefault: true, run: toggleMark("`") },
+export const markdownEditKeys = keymap.of([
+  { key: "Mod-b", preventDefault: true, run: togglePair("**") },
+  { key: "Mod-i", preventDefault: true, run: togglePair("*") },
+  { key: "Mod-e", preventDefault: true, run: togglePair("`") },
+  { key: "Mod-u", preventDefault: true, run: togglePair("<u>", "</u>") },
   { key: "Tab", run: inList(indentMore) },
   { key: "Shift-Tab", run: inList(indentLess) },
 ]);
 
-/** A plain click follows a link drawn as a link; with its markup showing (the cursor is in it), Ctrl/⌘+click does. */
-function linkClicks(opts: MarkdownFileOptions): Extension {
+/** A plain click follows a link drawn as a link; with its markup showing (or when `modClickLinks` is set), Ctrl/⌘+click does. */
+export function markdownLinkClicks(opts: Pick<RichMarkdownOptions, "onLink" | "modClickLinks">): Extension {
   const follow = (e: MouseEvent, newTab: boolean): boolean => {
     const el = (e.target as Element | null)?.closest?.<HTMLElement>("[data-md-wiki],[data-md-href]");
     if (!el || !opts.onLink) return false;
     const mod = e.ctrlKey || e.metaKey;
-    if (el.hasAttribute("data-md-raw") && !mod && !newTab) return false;
+    if ((opts.modClickLinks || el.hasAttribute("data-md-raw")) && !mod && !newTab) return false;
     e.preventDefault();
     const wiki = el.getAttribute("data-md-wiki");
     opts.onLink(wiki !== null ? { kind: "wiki", target: wiki } : { kind: "href", target: el.getAttribute("data-md-href") ?? "" }, newTab || mod);
@@ -687,12 +971,13 @@ export function createMarkdownFileEditor(parent: HTMLElement, opts: MarkdownFile
       // Vim has to see keys before the other keymaps do.
       Prec.highest(vimC.of([])),
       Prec.highest(keymap.of([{ key: "Mod-s", preventDefault: true, run: () => (save(), true) }])),
-      mdNodes.of(drawing(opts)),
-      Prec.high(editKeys),
+      mdNodes.of(richMarkdownDrawing(opts)),
+      Prec.high(markdownEditKeys),
       search({ top: true }),
       keymap.of([...replaceKeymap, ...searchKeymap]),
-      linkClicks(opts),
-      Prec.highest(pageTheme),
+      markdownLinkClicks(opts),
+      Prec.highest(richMarkdownTheme),
+      Prec.highest(pageLayoutTheme),
       EditorView.contentAttributes.of({ "aria-label": t("notes.editor.markdown.ariaLabel") }),
     ],
   });

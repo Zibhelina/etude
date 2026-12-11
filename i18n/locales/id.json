@@ -3662,6 +3662,8 @@
   "agent.composer.sendAria": "Kirim",
   "agent.composer.placeholder": "Tanya {name}…",
   "agent.composer.messageAria": "Pesan",
+  "agent.composer.expandAria": "Perluas editor",
+  "agent.composer.collapseAria": "Ciutkan editor",
   "agent.attach.tooLarge": "{name} melebihi 50 MB",
   "agent.attach.pastedImage": "gambar tempelan",
   "agent.attach.failed": "Tidak dapat melampirkan {name}",

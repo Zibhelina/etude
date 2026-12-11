@@ -52,7 +52,7 @@ try {
   const shot = (name: string) => page.screenshot({ path: join(SHOTS, `${name}.png`) });
   const docked = page.locator(".note-chat-host [data-agent-docked]");
   const turn = async (scope: any, text: string) => {
-    const box = scope.locator("textarea[aria-label=Message]");
+    const box = scope.locator("[data-agent-input][aria-label=Message]");
     await box.fill(text);
     await box.press("Enter");
   };
@@ -110,14 +110,14 @@ try {
   // ---- a turn that's still running and a half-typed message both survive the tab moving to the left.
   await turn(docked, "wait");
   await docked.locator("button[aria-label=Stop]").waitFor();
-  await docked.locator("textarea[aria-label=Message]").fill("half typed");
+  await docked.locator("[data-agent-input][aria-label=Message]").fill("half typed");
   const Q = await paneBox(pagePane);
   await drag(await mid(chatTab), { x: Q.x + 50, y: Q.y + Q.height / 2 });
   assert.ok((await paneBox(chatPane)).x < (await paneBox(pagePane)).x, "chat on the left");
-  assert.equal(await docked.locator("textarea[aria-label=Message]").inputValue(), "half typed");
+  assert.equal((await docked.locator("[data-agent-input][aria-label=Message]").textContent())?.trim(), "half typed");
   // With words in the box the button is Steer; emptied, it's Stop again.
   await docked.locator("button[aria-label=Steer]").waitFor();
-  await docked.locator("textarea[aria-label=Message]").fill("");
+  await docked.locator("[data-agent-input][aria-label=Message]").fill("");
   await docked.locator("button[aria-label=Stop]").click();
   await done(docked);
   await shot("3-left");

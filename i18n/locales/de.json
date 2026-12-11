@@ -3892,6 +3892,8 @@
   "agent.composer.sendAria": "Senden",
   "agent.composer.placeholder": "Frag {name}…",
   "agent.composer.messageAria": "Nachricht",
+  "agent.composer.expandAria": "Editor erweitern",
+  "agent.composer.collapseAria": "Editor verkleinern",
   "agent.attach.tooLarge": "{name} ist größer als 50 MB",
   "agent.attach.pastedImage": "eingefügtes Bild",
   "agent.attach.failed": "{name} konnte nicht angehängt werden",

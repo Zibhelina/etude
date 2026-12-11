@@ -3662,6 +3662,8 @@
   "agent.composer.sendAria": "傳送",
   "agent.composer.placeholder": "詢問 {name}…",
   "agent.composer.messageAria": "訊息",
+  "agent.composer.expandAria": "展開編輯器",
+  "agent.composer.collapseAria": "收合編輯器",
   "agent.attach.tooLarge": "{name} 超過 50 MB",
   "agent.attach.pastedImage": "貼上的圖片",
   "agent.attach.failed": "無法附加 {name}",

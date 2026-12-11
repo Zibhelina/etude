@@ -3662,6 +3662,8 @@
   "agent.composer.sendAria": "Gửi",
   "agent.composer.placeholder": "Hỏi {name}…",
   "agent.composer.messageAria": "Tin nhắn",
+  "agent.composer.expandAria": "Mở rộng trình soạn thảo",
+  "agent.composer.collapseAria": "Thu gọn trình soạn thảo",
   "agent.attach.tooLarge": "{name} lớn hơn 50 MB",
   "agent.attach.pastedImage": "ảnh đã dán",
   "agent.attach.failed": "Không thể đính kèm {name}",

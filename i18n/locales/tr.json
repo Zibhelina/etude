@@ -3892,6 +3892,8 @@
   "agent.composer.sendAria": "Gönder",
   "agent.composer.placeholder": "Sor: {name}…",
   "agent.composer.messageAria": "Mesaj",
+  "agent.composer.expandAria": "Düzenleyiciyi genişlet",
+  "agent.composer.collapseAria": "Düzenleyiciyi daralt",
   "agent.attach.tooLarge": "{name} 50 MB'tan büyük",
   "agent.attach.pastedImage": "yapıştırılan görsel",
   "agent.attach.failed": "{name} eklenemedi",

@@ -2564,6 +2564,307 @@ html:not(.dark) .achat-spell-flash {
 .achat-sel-reply-btn:hover { background: var(--accent); }
 .achat-composer.is-below .achat-input { min-height: 32px; padding: 5.5px 6px; transition: none; }
 .achat-composer.is-card .achat-card-input { min-height: 40px; padding: 12px 15px 4px; transition: none; }
+.achat-cm-stage {
+  display: block;
+  min-width: 0;
+  flex: 1 1 0%;
+  width: 100%;
+}
+.achat-cm-host {
+  min-width: 0;
+  width: 100%;
+}
+.achat-composer.is-card .achat-cm-host {
+  border-radius: 22px 22px 0 0;
+  overflow: hidden;
+}
+.achat-composer.is-card:has(.achat-atts, .achat-quote-wrap) .achat-cm-host {
+  margin-top: 6px;
+  border-radius: 0;
+}
+.achat-cm-stage:not(.achat-fs-editor) .cm-editor {
+  height: auto;
+  width: 100%;
+  background: transparent;
+}
+.achat-cm-stage:not(.achat-fs-editor) .cm-scroller {
+  scrollbar-width: none;
+}
+.achat-cm-stage:not(.achat-fs-editor) .cm-scroller::-webkit-scrollbar {
+  display: none;
+}
+.achat-cm-stage .cm-content {
+  min-width: 0;
+}
+.achat-cm-stage.has-expand:not(.is-below) .cm-line:first-child {
+  padding-right: 40px;
+}
+[data-device="phone"] .achat-cm-stage:not(.achat-fs-editor) .cm-editor {
+  font-size: 16px;
+}
+.achat-cm-stage .achat-spell-mark {
+  color: inherit;
+}
+.achat-cm-stage .achat-spell-mark.is-hover {
+  background-color: color-mix(in oklab, var(--highlight) 10%, transparent);
+  background-image: linear-gradient(to top, color-mix(in oklab, var(--highlight) 92%, transparent) 1.5px, transparent 1.5px);
+}
+html:not(.dark) .achat-cm-stage .achat-spell-mark.is-hover {
+  background-color: color-mix(in oklab, var(--highlight) 12%, transparent);
+  background-image: linear-gradient(to top, color-mix(in oklab, var(--highlight) 90%, var(--foreground) 18%) 1.5px, transparent 1.5px);
+}
+.achat-cm-stage .achat-spell-flash {
+  color: inherit;
+}
+.achat-expand-btn {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  z-index: 6;
+  display: grid;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--card) 78%, transparent);
+  color: var(--muted-foreground);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: background-color 140ms ease, color 140ms ease, transform 160ms var(--et-liquid-snappy);
+  animation: achat-expand-in 150ms var(--et-spring) backwards;
+}
+.achat-composer.is-card.has-expand-btn .achat-atts,
+.achat-composer.is-card.has-expand-btn .achat-quote-wrap {
+  padding-right: 44px;
+}
+.achat-expand-btn:hover {
+  background: color-mix(in oklab, var(--foreground) 9%, var(--card));
+  color: var(--foreground);
+}
+.achat-expand-btn:active {
+  transform: scale(0.93);
+}
+.achat-expand-btn.is-below {
+  position: static;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.achat-expand-btn.is-below:hover {
+  background: color-mix(in oklab, var(--foreground) 8%, transparent);
+}
+@keyframes achat-expand-in {
+  from {
+    opacity: 0;
+    scale: 0.88;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+.achat-fs-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  background: var(--background);
+  color: var(--foreground);
+  padding-top: env(safe-area-inset-top);
+  animation: achat-fs-in 170ms var(--et-liquid-spring) backwards;
+}
+@keyframes achat-fs-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.achat-fs-collapse {
+  position: absolute;
+  top: max(18px, calc(env(safe-area-inset-top) + 12px));
+  right: 20px;
+  z-index: 12;
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted-foreground);
+  transition: background-color 140ms ease, color 140ms ease, transform 140ms var(--et-liquid-snappy);
+}
+.achat-fs-collapse:hover {
+  background: color-mix(in oklab, var(--foreground) 8%, transparent);
+  color: var(--foreground);
+}
+.achat-fs-collapse:active {
+  transform: scale(0.93);
+}
+.achat-fs-body {
+  position: relative;
+  display: flex;
+  min-height: 0;
+  flex: 1 1 0%;
+  flex-direction: column;
+  overflow: hidden;
+}
+.achat-fs-meta {
+  position: relative;
+  z-index: 3;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 48px 32px 4px;
+  flex-shrink: 0;
+}
+.achat-fs-meta .achat-quote-wrap {
+  padding: 0;
+}
+.achat-fs-editor {
+  position: relative;
+  min-height: 0;
+  flex: 1 1 0%;
+  width: 100%;
+  overflow: hidden;
+}
+.achat-fs-editor::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 2;
+  height: 40px;
+  pointer-events: none;
+  background: linear-gradient(to bottom, var(--background) 18%, transparent);
+}
+.achat-fs-overlay.has-meta .achat-fs-editor::before {
+  height: 24px;
+}
+.achat-fs-editor .cm-editor {
+  height: 100%;
+}
+.achat-fs-overlay.has-meta .achat-fs-editor .cm-content {
+  padding-top: 18px !important;
+}
+.achat-fs-dock {
+  position: absolute;
+  right: 20px;
+  bottom: max(20px, env(safe-area-inset-bottom));
+  z-index: 12;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  border: 1px solid var(--et-glass-border);
+  background: var(--et-glass-bg-strong);
+  box-shadow: var(--et-glass-shadow);
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  transition: width 220ms var(--et-liquid-spring), box-shadow 180ms ease;
+}
+.achat-fs-overlay[data-kb-open] .achat-fs-dock {
+  bottom: 10px;
+}
+.achat-fs-dock.is-voice {
+  width: min(360px, calc(100vw - 32px));
+  padding: 5px 6px;
+}
+.achat-fs-dock [data-agent-slash-menu] {
+  left: auto;
+  right: 0;
+  width: min(340px, calc(100vw - 32px));
+}
+.achat-cm-stage .cm-md-table-view,
+.achat-cm-stage .cm-md-pseudo,
+.achat-cm-stage .cm-md-math-block {
+  -webkit-overflow-scrolling: touch;
+}
+@media (pointer: coarse) {
+  .achat-expand-btn:not(.is-below) {
+    width: 32px;
+    height: 32px;
+    top: 7px;
+    right: 7px;
+  }
+  .achat-expand-btn::after {
+    content: "";
+    position: absolute;
+    inset: -6px;
+  }
+  .achat-fs-collapse {
+    width: 38px;
+    height: 38px;
+    background: color-mix(in oklab, var(--card) 72%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+}
+[data-device="phone"] .achat-expand-btn:not(.is-below) {
+  width: 32px;
+  height: 32px;
+  top: 7px;
+  right: 7px;
+}
+[data-device="phone"] .achat-cm-stage.has-expand:not(.is-below) .cm-line:first-child {
+  padding-right: 44px;
+}
+[data-device="phone"] .achat-composer.is-card.has-expand-btn .achat-atts,
+[data-device="phone"] .achat-composer.is-card.has-expand-btn .achat-quote-wrap {
+  padding-right: 48px;
+}
+[data-device="phone"] .achat-fs-collapse {
+  top: max(12px, calc(env(safe-area-inset-top) + 8px));
+  right: 14px;
+  width: 38px;
+  height: 38px;
+  background: color-mix(in oklab, var(--card) 72%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+[data-device="phone"] .achat-fs-meta {
+  padding: 52px 16px 4px;
+}
+[data-device="phone"] .achat-fs-dock {
+  right: 14px;
+  bottom: max(14px, env(safe-area-inset-bottom));
+}
+[data-device="phone"] .achat-fs-overlay[data-kb-open] .achat-fs-dock {
+  bottom: 10px;
+}
+[data-device="phone"] .achat-fs-editor .cm-editor {
+  --md-gutter: 16px !important;
+  font-size: 16px !important;
+}
+[data-device="phone"] .achat-fs-editor .cm-content {
+  padding-top: 52px !important;
+}
+[data-device="phone"] .achat-fs-overlay.has-meta .achat-fs-editor .cm-content {
+  padding-top: 14px !important;
+}
+@media (max-width: 640px) {
+  .achat-fs-collapse { top: max(12px, calc(env(safe-area-inset-top) + 8px)); right: 14px; }
+  .achat-fs-meta { padding: 52px 16px 4px; }
+  .achat-fs-dock { right: 14px; bottom: max(14px, env(safe-area-inset-bottom)); }
+  .achat-fs-editor .cm-editor { --md-gutter: 16px !important; font-size: 16px !important; }
+  .achat-fs-editor .cm-content { padding-top: 52px !important; }
+  .achat-fs-overlay.has-meta .achat-fs-editor .cm-content { padding-top: 14px !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .achat-expand-btn,
+  .achat-fs-overlay {
+    animation: none;
+  }
+}
 .achat-card-bar { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 2px 8px 8px; }
 .achat-card-primary { display: flex; min-width: 0; flex: 1 1 auto; align-items: center; gap: 2px; }
 .achat-card-primary .achat-pill { min-width: 0; padding: 0 7px 0 9px; gap: 4px; }

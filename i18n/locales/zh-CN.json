@@ -3662,6 +3662,8 @@
   "agent.composer.sendAria": "发送",
   "agent.composer.placeholder": "向 {name} 提问…",
   "agent.composer.messageAria": "消息",
+  "agent.composer.expandAria": "展开编辑器",
+  "agent.composer.collapseAria": "收起编辑器",
   "agent.attach.tooLarge": "{name} 超过 50 MB",
   "agent.attach.pastedImage": "粘贴的图片",
   "agent.attach.failed": "无法添加 {name}",

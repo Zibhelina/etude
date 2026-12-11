@@ -3662,6 +3662,8 @@
   "agent.composer.sendAria": "보내기",
   "agent.composer.placeholder": "{name}에게 물어보기…",
   "agent.composer.messageAria": "메시지",
+  "agent.composer.expandAria": "편집기 확장",
+  "agent.composer.collapseAria": "편집기 축소",
   "agent.attach.tooLarge": "{name} 파일이 50MB를 넘어요",
   "agent.attach.pastedImage": "붙여넣은 이미지",
   "agent.attach.failed": "{name} 파일을 첨부하지 못했어요",

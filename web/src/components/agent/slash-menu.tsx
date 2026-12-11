@@ -45,8 +45,9 @@ export function useSlashMenu({ commands, text, setText, run, focus }: { commands
   };
 
   /** Handles the keys the menu uses; true when it took the key. */
-  const onKeyDown = (e: React.KeyboardEvent): boolean => {
-    if (!open || e.nativeEvent.isComposing) return false;
+  const onKeyDown = (e: KeyboardEvent | React.KeyboardEvent): boolean => {
+    const composing = "nativeEvent" in e ? e.nativeEvent.isComposing : e.isComposing;
+    if (!open || composing) return false;
     const take = () => {
       e.preventDefault();
       e.stopPropagation();

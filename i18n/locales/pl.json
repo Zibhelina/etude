@@ -4352,6 +4352,8 @@
   "agent.composer.sendAria": "Wyślij",
   "agent.composer.placeholder": "Zapytaj {name}…",
   "agent.composer.messageAria": "Wiadomość",
+  "agent.composer.expandAria": "Rozwiń edytor",
+  "agent.composer.collapseAria": "Zwiń edytor",
   "agent.attach.tooLarge": "Plik {name} przekracza 50 MB",
   "agent.attach.pastedImage": "wklejony obraz",
   "agent.attach.failed": "Nie udało się załączyć {name}",

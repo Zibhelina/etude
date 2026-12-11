@@ -16,6 +16,7 @@ import { editorTheme, leaveModEnter, type EditorHandle } from "./code-editor";
 /** The parts of KaTeX the editor needs; passed in so card frames can share the copy they already load. */
 export interface Katex {
   render(tex: string, el: HTMLElement, opts: Record<string, unknown>): void;
+  renderToString?(tex: string, opts?: Record<string, unknown>): string;
 }
 
 export interface MarkdownEditorOptions {
@@ -29,6 +30,8 @@ export interface MarkdownEditorOptions {
   minLines?: number;
   katex: Katex;
   onChange?(value: string): void;
+  /** Custom Mod-Enter handler (defaults to swallowing Mod-Enter so host submit takes it). */
+  onModEnter?(view: EditorView): boolean;
   extensions?: Extension[];
   /** More Markdown grammar (the file editor adds [[links]], ==marks== and the like); drawn by `mdNodes` handlers. */
   syntax?: MarkdownConfig[];
@@ -451,7 +454,7 @@ export function createMarkdownEditor(parent: HTMLElement, opts: MarkdownEditorOp
     state: EditorState.create({
       doc: opts.value ?? "",
       extensions: [
-        leaveModEnter,
+        opts.onModEnter ? Prec.highest(keymap.of([{ key: "Mod-Enter", run: (v) => opts.onModEnter!(v) }])) : leaveModEnter,
         history(),
         drawSelection(),
         EditorView.lineWrapping,

@@ -138,7 +138,7 @@ try {
   await sleep(200);
   assert.equal(await side.count(), 0);
   // Ctrl+Shift+S from the composer.
-  await panel.locator("textarea").first().click();
+  await panel.locator("[data-agent-input]").first().click();
   await page.keyboard.press("Control+Shift+S");
   await side.waitFor();
   assert.deepEqual(errors, []);

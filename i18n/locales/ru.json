@@ -4352,6 +4352,8 @@
   "agent.composer.sendAria": "Отправить",
   "agent.composer.placeholder": "Спросить {name}…",
   "agent.composer.messageAria": "Сообщение",
+  "agent.composer.expandAria": "Развернуть редактор",
+  "agent.composer.collapseAria": "Свернуть редактор",
   "agent.attach.tooLarge": "Файл {name} превышает 50 МБ",
   "agent.attach.pastedImage": "картинка из буфера",
   "agent.attach.failed": "Не удалось прикрепить {name}",

@@ -3662,6 +3662,8 @@
   "agent.composer.sendAria": "送信",
   "agent.composer.placeholder": "{name}に質問…",
   "agent.composer.messageAria": "メッセージ",
+  "agent.composer.expandAria": "エディターを拡大",
+  "agent.composer.collapseAria": "エディターを縮小",
   "agent.attach.tooLarge": "{name}は 50 MB を超えています",
   "agent.attach.pastedImage": "貼り付けた画像",
   "agent.attach.failed": "{name}を添付できませんでした",

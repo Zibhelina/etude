@@ -70,7 +70,7 @@ try {
   const shows = (t: string) => chatPage.locator("[data-agent-scroll]").getByText(t).count();
 
   // A reply on its way in the chat in front.
-  const box = chatPage.locator("textarea").first();
+  const box = chatPage.locator("[data-agent-input]").first();
   await box.fill("slow");
   await box.press("Enter");
   await chatPage.getByText("Halfway there.").first().waitFor({ timeout: 8000 });

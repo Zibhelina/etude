@@ -141,7 +141,7 @@ try {
   // ================= Steer
   const panel = page.locator("[data-agent-panel] [data-agent-tab=on]");
   await panel.waitFor();
-  const box = panel.locator("textarea[aria-label=Message]");
+  const box = panel.locator("[data-agent-input][aria-label=Message]");
   await box.fill("work");
   await box.press("Enter");
   const stop = panel.locator("button[aria-label=Stop]");
@@ -184,7 +184,7 @@ try {
   await panel.getByText("Changed course: this one").waitFor();
   await panel.locator("button[aria-label=Stop]").waitFor({ state: "detached" });
   assert.equal(await panel.locator("[data-agent-steer-files] [data-agent-att=image]").count(), 1, "the picture shows where it was steered");
-  assert.equal(await panel.locator("textarea[aria-label=Message] ~ * [data-agent-att=image], [data-agent-composer] [data-agent-att=image]").count(), 0, "and left the box");
+  assert.equal(await panel.locator("[data-agent-composer] [data-agent-att=image]").count(), 0, "and left the box");
   await shot("6c-steered-picture");
 
   // A steer that came after the turn's last step runs as a follow-up: each answer shows once, outside the fold.

@@ -3892,6 +3892,8 @@
   "agent.composer.sendAria": "भेजें",
   "agent.composer.placeholder": "{name} से पूछें…",
   "agent.composer.messageAria": "संदेश",
+  "agent.composer.expandAria": "एडिटर बड़ा करें",
+  "agent.composer.collapseAria": "एडिटर छोटा करें",
   "agent.attach.tooLarge": "{name} 50 MB से बड़ा है",
   "agent.attach.pastedImage": "चिपकाया गया चित्र",
   "agent.attach.failed": "{name} संलग्न नहीं हो सका",

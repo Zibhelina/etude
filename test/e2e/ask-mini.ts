@@ -47,7 +47,7 @@ try {
   await page.locator("[data-minimi]").first().click({ timeout: 8000 }).catch(() => page.keyboard.press("Control+j"));
   const mini = page.locator("[data-minimi-chat]");
   await mini.waitFor();
-  const box = mini.locator("textarea[aria-label=Message]");
+  const box = mini.locator("[data-agent-input][aria-label=Message]");
   const say = async (text: string) => {
     await box.fill(text);
     await box.press("Enter");

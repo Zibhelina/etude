@@ -58,7 +58,7 @@ try {
   await panel.waitFor();
   const shot = (name: string) => page.screenshot({ path: join(SHOTS, `${name}.png`) });
   const on = panel.locator("[data-agent-tab=on]");
-  const box = () => on.locator("textarea[aria-label=Message]");
+  const box = () => on.locator("[data-agent-input][aria-label=Message]");
   const ended = () => on.locator("button[aria-label=Stop]").waitFor({ state: "detached", timeout: 20000 });
 
   // Before the first message: the agent lists its commands a moment after its session opens, and "/" shows them.

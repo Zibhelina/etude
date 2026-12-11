@@ -16280,6 +16280,14 @@
     "description": "Accessible label for the chat message textarea.",
     "kind": "aria"
   },
+  "agent.composer.expandAria": {
+    "description": "Accessible label and tooltip for the button that expands the Ask composer into fullscreen mode.",
+    "kind": "aria"
+  },
+  "agent.composer.collapseAria": {
+    "description": "Accessible label and tooltip for the button that exits fullscreen Ask composer mode.",
+    "kind": "aria"
+  },
   "agent.attach.tooLarge": {
     "description": "Error toast when an attached file exceeds the 50 MB size limit.",
     "kind": "toast",

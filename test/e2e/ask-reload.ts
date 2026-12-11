@@ -50,7 +50,7 @@ try {
   await page.getByText("Skip", { exact: true }).click({ timeout: 2500 }).catch(() => {});
   const panel = page.locator("[data-agent-panel] [data-agent-tab=on]");
   await panel.waitFor();
-  const box = panel.locator("textarea[aria-label=Message]");
+  const box = panel.locator("[data-agent-input][aria-label=Message]");
   await box.fill("slow");
   await box.press("Enter");
   await panel.getByText("Halfway there.").waitFor();

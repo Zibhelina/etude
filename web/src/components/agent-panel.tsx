@@ -14,7 +14,7 @@ import {
   type ActiveRecording,
 } from "@/lib/voice-dictation";
 import { localizedModelControl } from "@/lib/agent-control-labels";
-import { ArrowUp, ChevronLeft, ChevronsRight, CornerDownRight, CornerUpRight, Loader2, Mic, Plus, Square, X } from "lucide-react";
+import { ArrowUp, ChevronLeft, ChevronsRight, CornerDownRight, CornerUpRight, Loader2, Maximize2, Mic, Minimize2, Plus, Square, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -44,7 +44,8 @@ import { ChatSidebar } from "@/components/chat-sidebar";
 import { SidebarIcon } from "@/components/sidebar-icon";
 import { QueryRail } from "@/components/agent/query-rail";
 import { buildQueryRailEntries } from "@/components/agent/query-rail-model";
-import { ComposerSpellField, type ComposerSpellFieldHandle, type SpellAcceptFlash } from "@/components/agent/spell-suggest";
+import { type ComposerSpellFieldHandle, type SpellAcceptFlash } from "@/components/agent/spell-suggest";
+import { ComposerEditor, type ComposerEditorHandle } from "@/components/agent/composer-editor";
 import { applyComposerCorrection } from "@/lib/composer-spellcheck";
 import { useComposerSpellcheck } from "@/lib/spell-client";
 import { useSpellPrefs } from "@/lib/spell-prefs";
@@ -354,7 +355,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
   const openSeq = useRef(0);
   const scroller = useRef<HTMLDivElement>(null);
   const logRef = useRef<HTMLDivElement>(null);
-  const input = useRef<HTMLTextAreaElement>(null);
+  const input = useRef<ComposerEditorHandle>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const stick = useRef(true);
   const lastScrollTop = useRef(0);
@@ -2209,7 +2210,7 @@ function ComposerControlsBar({
 }
 
 /** The message box: clean input pill with attachments, mic and send inside, and a scrollable faded control strip below. */
-export function Composer({ chat, phone: _phone, compact = false, below = false, active: _active = true, onDelete }: { chat: ReturnType<typeof useAgentChat>; phone: boolean; /** Narrow (the mini chat): the pills shrink to their icons when there are several. */ compact?: boolean; /** Compact mini-chat variant (no mic button, send hides when empty). */ below?: boolean; /** Whether this chat tab is currently in front. */ active?: boolean; onDelete?(): void }) {
+export function Composer({ chat, phone, compact = false, below = false, active: _active = true, onDelete }: { chat: ReturnType<typeof useAgentChat>; phone: boolean; /** Narrow (the mini chat): the pills shrink to their icons when there are several. */ compact?: boolean; /** Compact mini-chat variant (no mic button, send hides when empty). */ below?: boolean; /** Whether this chat tab is currently in front. */ active?: boolean; onDelete?(): void }) {
   const { t } = useI18n();
   const { conv, models, model, profile, pickProfile, showModel, text, setText, quote, setQuote, atts, setAtts, busy, input, fileInput, pickModel, cwd, pickCwd, recentFolders, addFiles, send, stop, steer, canSteer, suggest, rename, notConfigured, messages, canSend, controls, commands, askCommands, pickControl, usage, reloadModels, reloadControls, live } = chat;
   useEffect(() => {
@@ -2222,17 +2223,25 @@ export function Composer({ chat, phone: _phone, compact = false, below = false, 
   const fun = useFunMode();
   const [sttModel, setSttModel] = useState<string | null>(() => getSavedSttModel());
   const [voiceState, setVoiceState] = useState<"idle" | "recording" | "transcribing">("idle");
+  const [expanded, setExpanded] = useState(false);
+  const [canExpand, setCanExpand] = useState(false);
+  const [fsHost, setFsHost] = useState<HTMLDivElement | null>(null);
+  const [fsDragging, setFsDragging] = useState(false);
+  const fsVv = useVisualViewport(phone && expanded);
+  const fsKbOpen = Boolean(phone && fsVv && typeof window !== "undefined" && fsVv.h < window.innerHeight - 100);
   const [caret, setCaret] = useState(0);
   const [composerFocused, setComposerFocused] = useState(false);
   const [hasSelection, setHasSelection] = useState(false);
   const [composing, setComposing] = useState(false);
   const [dismissedSpell, setDismissedSpell] = useState<Set<string>>(() => new Set());
   const [acceptFlash, setAcceptFlash] = useState<SpellAcceptFlash | null>(null);
-  const pendingCaretRef = useRef<number | null>(null);
   const spellStageRef = useRef<ComposerSpellFieldHandle>(null);
   const lastAcceptedRef = useRef<{ original: string; suggestion: string; start: number; end: number } | null>(null);
   const applyingSpellRef = useRef(false);
   const flashIdRef = useRef(0);
+  useEffect(() => {
+    if (!_active) setExpanded(false);
+  }, [_active]);
   useEffect(() => {
     if (!text) {
       setDismissedSpell((prev) => (prev.size ? new Set() : prev));
@@ -2248,15 +2257,6 @@ export function Composer({ chat, phone: _phone, compact = false, below = false, 
     const timer = setTimeout(() => setAcceptFlash(null), reduced ? 220 : 420);
     return () => clearTimeout(timer);
   }, [acceptFlash]);
-  useLayoutEffect(() => {
-    const pos = pendingCaretRef.current;
-    if (pos === null) return;
-    pendingCaretRef.current = null;
-    const el = input.current;
-    if (!el) return;
-    el.focus();
-    el.setSelectionRange(pos, pos);
-  }, [text, input]);
   const spellPrefs = useSpellPrefs();
   const spellSuppressed = !composerFocused || !!notConfigured || voiceState !== "idle" || slash.open || hasSelection || composing || !spellPrefs.enabled;
   const spellCorrection = useComposerSpellcheck({
@@ -2276,26 +2276,18 @@ export function Composer({ chat, phone: _phone, compact = false, below = false, 
       start: spellCorrection.start,
       end: nextEnd,
     };
-    pendingCaretRef.current = nextCaret;
     flashIdRef.current += 1;
     setAcceptFlash({ start: spellCorrection.start, end: nextEnd, id: flashIdRef.current });
 
     const el = input.current;
-    let replaced = false;
     if (el) {
       applyingSpellRef.current = true;
       try {
-        el.focus();
-        el.setSelectionRange(spellCorrection.start, spellCorrection.end);
-        if (typeof document.execCommand === "function") {
-          const ok = document.execCommand("insertText", false, spellCorrection.suggestion);
-          replaced = ok && el.value === nextText;
-        }
+        el.replaceRange(spellCorrection.start, spellCorrection.end, spellCorrection.suggestion);
       } finally {
         applyingSpellRef.current = false;
       }
-    }
-    if (!replaced) {
+    } else {
       setText(nextText);
     }
     setCaret(nextCaret);
@@ -2466,11 +2458,32 @@ export function Composer({ chat, phone: _phone, compact = false, below = false, 
   const handlePrimarySubmit = useCallback(() => {
     if (voiceState === "recording") cancelDictation();
     if (canSteer) {
+      setExpanded(false);
       void steer();
     } else if (canSend) {
+      setExpanded(false);
       void send();
     }
   }, [canSteer, canSend, voiceState, cancelDictation, steer, send]);
+
+  useEffect(() => {
+    if (!expanded) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.isComposing) return;
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        setExpanded(false);
+        return;
+      }
+      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault();
+        handlePrimarySubmit();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [expanded, handlePrimarySubmit]);
 
   // What the ring's card says about this chat.
   const external = profile.brain.kind === "external";
@@ -2594,9 +2607,12 @@ export function Composer({ chat, phone: _phone, compact = false, below = false, 
               <TooltipContent>{sttModel ? "Dictate (right-click to change voice model)" : "Set up voice dictation"}</TooltipContent>
             </Tooltip>
   );
+  const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
+  const expandShortcut = isMac ? "⌘⇧E" : "Ctrl+Shift+E";
+  const sendShortcut = isMac ? "⌘↵" : "Ctrl+↵";
   // One persistent circular primary action button across Send / Stop / Steer.
   const sendButton = (
-            <Tooltip disabled={!canSteer}>
+            <Tooltip disabled={!canSteer && !expanded}>
               <TooltipTrigger asChild>
                 <button
                   type="button"
@@ -2631,140 +2647,132 @@ export function Composer({ chat, phone: _phone, compact = false, below = false, 
                   </span>
                 </button>
               </TooltipTrigger>
-              <TooltipContent>{t("agent.composer.steerTip", { name: profile.name })}</TooltipContent>
+              <TooltipContent>
+                {canSteer ? t("agent.composer.steerTip", { name: profile.name }) : <>{primaryAria} <span className="opacity-60">{sendShortcut}</span></>}
+              </TooltipContent>
             </Tooltip>
   );
   const focusOnBlank = (e: React.MouseEvent) => e.target === e.currentTarget && input.current?.focus();
   const labelName = askName(profile, fun);
+  const showExpandButton = canExpand && voiceState === "idle" && !expanded;
+  const hasTopMeta = Boolean(quote) || atts.length > 0;
 
-  const syncSelection = (el: HTMLTextAreaElement) => {
-    const s = el.selectionStart ?? el.value.length;
-    const e = el.selectionEnd ?? s;
-    setCaret(s);
-    setHasSelection(s !== e);
-  };
-
-  const textareaBaseClass = cn(
-    "achat-input block min-w-0 flex-1 max-h-52 w-full resize-none bg-transparent text-[14.5px] leading-[21px] text-foreground outline-none placeholder:text-muted-foreground/80 [field-sizing:content] phone:text-base",
-    !below && "achat-card-input",
+  const handleEditorChange = useCallback(
+    (nextVal: string, meta: { from: number; to: number; isUndo: boolean }) => {
+      setComposerFocused(true);
+      if (!applyingSpellRef.current) {
+        if (meta.isUndo && lastAcceptedRef.current) {
+          const last = lastAcceptedRef.current;
+          const restored = nextVal.slice(last.start, last.start + last.original.length).toLowerCase();
+          if (restored === last.original) {
+            setDismissedSpell((prev) => {
+              if (prev.has(last.original)) return prev;
+              const next = new Set(prev);
+              next.add(last.original);
+              return next;
+            });
+            lastAcceptedRef.current = null;
+            setAcceptFlash(null);
+          }
+        }
+        if (acceptFlash) {
+          if (meta.from < acceptFlash.end || nextVal.slice(0, acceptFlash.end) !== textRef.current.slice(0, acceptFlash.end)) {
+            setAcceptFlash(null);
+          }
+        }
+      }
+      setText(nextVal);
+      if (!applyingSpellRef.current) {
+        setCaret(meta.from);
+        setHasSelection(meta.from !== meta.to);
+      }
+    },
+    [acceptFlash, setText],
   );
 
-  const textareaEl = (
-    <textarea
+  const handleEditorSelection = useCallback((sel: { from: number; to: number }) => {
+    if (applyingSpellRef.current) return;
+    setCaret(sel.from);
+    setHasSelection(sel.from !== sel.to);
+  }, []);
+
+  const handleEditorFocus = useCallback((focused: boolean) => {
+    setComposerFocused(focused);
+    if (!focused) {
+      setHasSelection(false);
+      setComposing(false);
+    }
+  }, []);
+
+  const handleEditorEscape = useCallback(() => {
+    if (expanded) {
+      setExpanded(false);
+      return true;
+    }
+    if (quote && !textRef.current.trim()) {
+      setQuote(null);
+      return true;
+    }
+    return false;
+  }, [expanded, quote, setQuote]);
+
+  const toggleExpand = useCallback(() => {
+    setExpanded((v) => !v);
+  }, []);
+
+  const expandButton = showExpandButton ? (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          aria-label={t("agent.composer.expandAria")}
+          data-agent-composer-expand
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={(e) => {
+            e.stopPropagation();
+            setExpanded(true);
+          }}
+          className={cn("achat-expand-btn outline-ring focus-visible:outline-2", below && "is-below")}
+        >
+          <Maximize2 className="size-[13.5px]" strokeWidth={2} />
+        </button>
+      </TooltipTrigger>
+      <TooltipContent>
+        {t("agent.composer.expandAria")} <span className="opacity-60">{expandShortcut}</span>
+      </TooltipContent>
+    </Tooltip>
+  ) : null;
+
+  const editorEl = (
+    <ComposerEditor
       ref={input}
       value={text}
-      rows={1}
-      spellCheck={false}
-      disabled={!!notConfigured}
-      onFocus={(e) => {
-        setComposerFocused(true);
-        syncSelection(e.currentTarget);
-      }}
-      onBlur={() => {
-        setComposerFocused(false);
-        setHasSelection(false);
-        setComposing(false);
-      }}
-      onSelect={(e) => {
-        if (!applyingSpellRef.current) syncSelection(e.currentTarget);
-      }}
-      onCompositionStart={() => setComposing(true)}
-      onCompositionEnd={(e) => {
-        setComposing(false);
-        syncSelection(e.currentTarget);
-      }}
-      onChange={(e) => {
-        const nextVal = e.target.value;
-        const selStart = e.target.selectionStart ?? nextVal.length;
-        const selEnd = e.target.selectionEnd ?? selStart;
-        setComposerFocused(true);
-        if (!applyingSpellRef.current) {
-          const inputType = (e.nativeEvent as InputEvent | undefined)?.inputType;
-          if (inputType === "historyUndo" && lastAcceptedRef.current) {
-            const last = lastAcceptedRef.current;
-            const restored = nextVal.slice(last.start, last.start + last.original.length).toLowerCase();
-            if (restored === last.original) {
-              setDismissedSpell((prev) => {
-                if (prev.has(last.original)) return prev;
-                const next = new Set(prev);
-                next.add(last.original);
-                return next;
-              });
-              lastAcceptedRef.current = null;
-              setAcceptFlash(null);
-            }
-          }
-          if (acceptFlash) {
-            if (
-              selStart < acceptFlash.end ||
-              nextVal.slice(0, acceptFlash.end) !== text.slice(0, acceptFlash.end)
-            ) {
-              setAcceptFlash(null);
-            }
-          }
-        }
-        setText(nextVal);
-        if (!applyingSpellRef.current) {
-          setCaret(selStart);
-          setHasSelection(selStart !== selEnd);
-        }
-      }}
-      onKeyDown={(e) => {
-        if (slash.onKeyDown(e)) return;
-        if (
-          e.key === "Tab" &&
-          !e.shiftKey &&
-          !e.ctrlKey &&
-          !e.metaKey &&
-          !e.altKey &&
-          !e.nativeEvent.isComposing &&
-          spellCorrection
-        ) {
-          e.preventDefault();
-          acceptSpell();
-          return;
-        }
-        if (e.key === "Escape" && spellCorrection) {
-          e.preventDefault();
-          dismissSpell();
-          return;
-        }
-        if (e.key === "Escape" && quote && !text.trim()) {
-          e.preventDefault();
-          setQuote(null);
-          return;
-        }
-        if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-          e.preventDefault();
-          handlePrimarySubmit();
-        }
-      }}
-      onPaste={(e) => {
-        const files = [...e.clipboardData.files];
-        if (files.length) {
-          e.preventDefault();
-          addFiles(files);
-        }
-      }}
+      onChange={handleEditorChange}
+      onSelectionChange={handleEditorSelection}
+      onFocusChange={handleEditorFocus}
+      onCompositionChange={setComposing}
+      onSubmit={handlePrimarySubmit}
+      onPasteFiles={addFiles}
+      onSlashKeyDown={slash.onKeyDown}
+      onEscape={handleEditorEscape}
+      onToggleExpand={toggleExpand}
+      onCanExpandChange={setCanExpand}
+      expanded={expanded}
+      phone={phone}
+      fullscreenHost={fsHost}
+      hasExpandBtn={showExpandButton && !hasTopMeta}
       placeholder={busy ? `Steer ${labelName}…` : chat.sideOf ? t("agent.btw.placeholder") : t("agent.composer.placeholder", { name: labelName })}
-      aria-label={t("agent.composer.messageAria")}
-      className={cn(textareaBaseClass, voiceState !== "idle" && "pointer-events-none opacity-0")}
-    />
-  );
-
-  const spellFieldEl = (
-    <ComposerSpellField
-      ref={spellStageRef}
-      textareaRef={input}
-      textareaClassName={textareaBaseClass}
-      text={text}
-      correction={spellCorrection}
+      ariaLabel={t("agent.composer.messageAria")}
+      disabled={!!notConfigured}
+      hidden={voiceState !== "idle"}
+      compactStyle={below ? "below" : "card"}
+      spellCorrection={spellCorrection}
       acceptFlash={acceptFlash}
-      suppressed={spellSuppressed}
-      onAccept={acceptSpell}
-    >
-      {textareaEl}
-    </ComposerSpellField>
+      spellSuppressed={spellSuppressed}
+      onAcceptSpell={acceptSpell}
+      onDismissSpell={dismissSpell}
+      spellStageRef={spellStageRef}
+    />
   );
 
   const shownQuote = useRetainedValue(quote);
@@ -2793,6 +2801,188 @@ export function Composer({ chat, phone: _phone, compact = false, below = false, 
     </SmoothFold>
   );
 
+  const voiceBarEl = voiceState !== "idle" ? (
+    <div
+      data-voice-bar
+      className={cn(
+        "z-10 flex items-center gap-2.5 rounded-2xl",
+        expanded ? "flex-1" : "absolute inset-x-2.5 inset-y-2",
+      )}
+      onClick={(e) => e.stopPropagation()}
+    >
+      <button
+        type="button"
+        aria-label="Cancel dictation"
+        disabled={voiceState === "transcribing"}
+        onClick={(e) => {
+          e.stopPropagation();
+          cancelDictation();
+        }}
+        className="grid size-8 shrink-0 place-items-center rounded-full bg-foreground/[0.11] text-foreground transition-colors hover:bg-foreground/[0.18] disabled:opacity-40"
+      >
+        <X className="size-[16px]" strokeWidth={2.1} />
+      </button>
+      <div
+        className="flex h-6 min-w-0 flex-1 items-center justify-end gap-[3px] overflow-hidden px-1"
+        style={{
+          WebkitMaskImage: "linear-gradient(90deg, transparent 0%, rgb(0 0 0 / 0.25) 2.5%, rgb(0 0 0 / 0.72) 5%, #000 8%, #000 92%, rgb(0 0 0 / 0.72) 95%, rgb(0 0 0 / 0.25) 97.5%, transparent 100%)",
+          maskImage: "linear-gradient(90deg, transparent 0%, rgb(0 0 0 / 0.25) 2.5%, rgb(0 0 0 / 0.72) 5%, #000 8%, #000 92%, rgb(0 0 0 / 0.72) 95%, rgb(0 0 0 / 0.25) 97.5%, transparent 100%)",
+        }}
+        aria-hidden="true"
+      >
+        {voiceBars.map((lvl, idx) => {
+          const h =
+            voiceState === "transcribing"
+              ? 4 + Math.round((Math.sin(idx * 0.6) + 1) * 2.5)
+              : Math.max(4, Math.min(20, Math.round(4 + lvl * 18)));
+          return (
+            <span
+              key={idx}
+              className={cn(
+                "w-[2.5px] shrink-0 rounded-full transition-[height,opacity] duration-75",
+                voiceState === "transcribing"
+                  ? "animate-pulse bg-foreground/55"
+                  : lvl > 0.08
+                    ? "bg-foreground/90"
+                    : "bg-foreground/45",
+              )}
+              style={{ height: h }}
+            />
+          );
+        })}
+      </div>
+      <div className="flex shrink-0 items-center gap-1.5">
+        <button
+          type="button"
+          aria-label="Stop and transcribe to composer"
+          disabled={voiceState === "transcribing"}
+          onClick={(e) => {
+            e.stopPropagation();
+            void finishDictation(false);
+          }}
+          className="grid size-8 shrink-0 place-items-center rounded-full bg-foreground/[0.11] text-foreground transition-colors hover:bg-foreground/[0.18] disabled:opacity-50"
+        >
+          {voiceState === "transcribing" && voiceAction === "stop" ? (
+            <Loader2 className="size-4 animate-spin" />
+          ) : (
+            <Square className="size-3 fill-current" />
+          )}
+        </button>
+        <button
+          type="button"
+          aria-label="Transcribe and send"
+          disabled={voiceState === "transcribing"}
+          onClick={(e) => {
+            e.stopPropagation();
+            void finishDictation(true);
+          }}
+          style={{ color: sendText }}
+          className="grid size-8 shrink-0 place-items-center rounded-full bg-highlight transition-opacity hover:brightness-105 disabled:opacity-50"
+        >
+          {voiceState === "transcribing" && voiceAction === "send" ? (
+            <Loader2 className="size-4 animate-spin" />
+          ) : (
+            <ArrowUp className="size-[17px]" strokeWidth={2.2} />
+          )}
+        </button>
+      </div>
+    </div>
+  ) : null;
+
+  const fullscreenModal = expanded && typeof document !== "undefined"
+    ? createPortal(
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={t("agent.composer.messageAria")}
+          data-state="open"
+          data-agent-composer-fullscreen
+          data-kb-open={fsKbOpen ? "" : undefined}
+          style={phone && fsVv ? { height: fsVv.h, top: fsVv.top, bottom: "auto" } : undefined}
+          className={cn("achat-fs-overlay", hasTopMeta && "has-meta", fsDragging && "outline-2 -outline-offset-2 outline-ring/60")}
+          onDragOver={(e) => {
+            if (e.dataTransfer.types.includes("Files")) {
+              e.preventDefault();
+              setFsDragging(true);
+            }
+          }}
+          onDragLeave={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node)) setFsDragging(false);
+          }}
+          onDrop={(e) => {
+            e.preventDefault();
+            setFsDragging(false);
+            if (e.dataTransfer.files.length) addFiles([...e.dataTransfer.files]);
+          }}
+        >
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                aria-label={t("agent.composer.collapseAria")}
+                data-agent-composer-collapse
+                onClick={() => setExpanded(false)}
+                className="achat-fs-collapse outline-ring focus-visible:outline-2"
+              >
+                <Minimize2 className="size-[15px]" strokeWidth={2} />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="left">
+              {t("agent.composer.collapseAria")} <span className="opacity-60">Esc</span>
+            </TooltipContent>
+          </Tooltip>
+
+          <div
+            className="achat-fs-body"
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget) {
+                e.preventDefault();
+                input.current?.focusEnd();
+              }
+            }}
+          >
+            {hasTopMeta && (
+              <div className="achat-fs-meta">
+                {quoteBar}
+                {atts.length > 0 && (
+                  <div data-agent-atts className="achat-atts px-0 pt-2">
+                    {atts.map((a) => (
+                      <AttachmentChip key={"key" in a ? a.key : a.id} a={a} conv={conv?.id} onRemove={"id" in a ? () => setAtts((x) => x.filter((y) => !("id" in y) || y.id !== a.id)) : undefined} />
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+            <div
+              ref={setFsHost}
+              data-agent-composer-fs-host
+              className="achat-fs-editor achat-cm-stage note-md-editor"
+              onMouseDown={(e) => {
+                if (e.target === e.currentTarget) {
+                  e.preventDefault();
+                  input.current?.focusEnd();
+                }
+              }}
+            />
+          </div>
+
+          <div className={cn("achat-fs-dock", voiceState !== "idle" && "is-voice")}>
+            {slash.menu}
+            {voiceState !== "idle" ? (
+              voiceBarEl
+            ) : (
+              <>
+                {attachButton}
+                {!below && micButton}
+                {sendButton}
+              </>
+            )}
+          </div>
+        </div>,
+        document.body,
+      )
+    : null;
+
   if (below) {
     return (
       <div className="achat-composer-below">
@@ -2805,22 +2995,24 @@ export function Composer({ chat, phone: _phone, compact = false, below = false, 
           }}
         >
           {filePicker}
-          {slash.menu}
-          {quoteBar}
-          {atts.length > 0 && (
+          {!expanded && slash.menu}
+          {!expanded && quoteBar}
+          {!expanded && atts.length > 0 && (
             <div data-agent-atts className="achat-atts">
               {atts.map((a) => (
                 <AttachmentChip key={"key" in a ? a.key : a.id} a={a} conv={conv?.id} onRemove={"id" in a ? () => setAtts((x) => x.filter((y) => !("id" in y) || y.id !== a.id)) : undefined} />
               ))}
             </div>
           )}
-          <div className="flex items-end gap-0.5 px-1.5 py-1.5" onClick={focusOnBlank}>
+          <div className="relative flex items-end gap-0.5 px-1.5 py-1.5" onClick={focusOnBlank}>
             {attachButton}
-            {spellFieldEl}
+            {editorEl}
+            {expandButton}
             {sendButton}
           </div>
         </div>
         <ComposerControlsBar left={miniLeftOptions} right={rightMetaOptions} hasLeft onBlankClick={focusOnBlank} />
+        {fullscreenModal}
       </div>
     );
   }
@@ -2830,15 +3022,16 @@ export function Composer({ chat, phone: _phone, compact = false, below = false, 
       {planBar}
       <div
         data-agent-composer
-        className="mchat-pill achat-composer is-card relative"
+        className={cn("mchat-pill achat-composer is-card relative", showExpandButton && "has-expand-btn")}
         onClick={(e) => {
           if (e.target === e.currentTarget) input.current?.focus();
         }}
       >
         {filePicker}
-        {slash.menu}
-        {quoteBar}
-        {atts.length > 0 && (
+        {!expanded && slash.menu}
+        {expandButton}
+        {!expanded && quoteBar}
+        {!expanded && atts.length > 0 && (
           <div data-agent-atts className="achat-atts">
             {atts.map((a) => (
               <AttachmentChip key={"key" in a ? a.key : a.id} a={a} conv={conv?.id} onRemove={"id" in a ? () => setAtts((x) => x.filter((y) => !("id" in y) || y.id !== a.id)) : undefined} />
@@ -2846,7 +3039,7 @@ export function Composer({ chat, phone: _phone, compact = false, below = false, 
           </div>
         )}
         <div className="relative" onClick={focusOnBlank}>
-          {spellFieldEl}
+          {editorEl}
           <div className={cn("achat-card-bar", voiceState !== "idle" && "pointer-events-none opacity-0")} onClick={focusOnBlank}>
             <div className="achat-card-primary" onClick={focusOnBlank}>
               {attachButton}
@@ -2866,93 +3059,11 @@ export function Composer({ chat, phone: _phone, compact = false, below = false, 
               {sendButton}
             </div>
           </div>
-          {voiceState !== "idle" && (
-            <div
-              data-voice-bar
-              className="absolute inset-x-2.5 inset-y-2 z-10 flex items-center gap-2.5 rounded-2xl"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <button
-                type="button"
-                aria-label="Cancel dictation"
-                disabled={voiceState === "transcribing"}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  cancelDictation();
-                }}
-                className="grid size-8 shrink-0 place-items-center rounded-full bg-foreground/[0.11] text-foreground transition-colors hover:bg-foreground/[0.18] disabled:opacity-40"
-              >
-                <X className="size-[16px]" strokeWidth={2.1} />
-              </button>
-              <div
-                className="flex h-6 min-w-0 flex-1 items-center justify-end gap-[3px] overflow-hidden px-1"
-                style={{
-                  WebkitMaskImage: "linear-gradient(90deg, transparent 0%, rgb(0 0 0 / 0.25) 2.5%, rgb(0 0 0 / 0.72) 5%, #000 8%, #000 92%, rgb(0 0 0 / 0.72) 95%, rgb(0 0 0 / 0.25) 97.5%, transparent 100%)",
-                  maskImage: "linear-gradient(90deg, transparent 0%, rgb(0 0 0 / 0.25) 2.5%, rgb(0 0 0 / 0.72) 5%, #000 8%, #000 92%, rgb(0 0 0 / 0.72) 95%, rgb(0 0 0 / 0.25) 97.5%, transparent 100%)",
-                }}
-                aria-hidden="true"
-              >
-                {voiceBars.map((lvl, idx) => {
-                  const h =
-                    voiceState === "transcribing"
-                      ? 4 + Math.round((Math.sin(idx * 0.6) + 1) * 2.5)
-                      : Math.max(4, Math.min(20, Math.round(4 + lvl * 18)));
-                  return (
-                    <span
-                      key={idx}
-                      className={cn(
-                        "w-[2.5px] shrink-0 rounded-full transition-[height,opacity] duration-75",
-                        voiceState === "transcribing"
-                          ? "animate-pulse bg-foreground/55"
-                          : lvl > 0.08
-                            ? "bg-foreground/90"
-                            : "bg-foreground/45",
-                      )}
-                      style={{ height: h }}
-                    />
-                  );
-                })}
-              </div>
-              <div className="flex shrink-0 items-center gap-1.5">
-                <button
-                  type="button"
-                  aria-label="Stop and transcribe to composer"
-                  disabled={voiceState === "transcribing"}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    void finishDictation(false);
-                  }}
-                  className="grid size-8 shrink-0 place-items-center rounded-full bg-foreground/[0.11] text-foreground transition-colors hover:bg-foreground/[0.18] disabled:opacity-50"
-                >
-                  {voiceState === "transcribing" && voiceAction === "stop" ? (
-                    <Loader2 className="size-4 animate-spin" />
-                  ) : (
-                    <Square className="size-3 fill-current" />
-                  )}
-                </button>
-                <button
-                  type="button"
-                  aria-label="Transcribe and send"
-                  disabled={voiceState === "transcribing"}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    void finishDictation(true);
-                  }}
-                  style={{ color: sendText }}
-                  className="grid size-8 shrink-0 place-items-center rounded-full bg-highlight transition-opacity hover:brightness-105 disabled:opacity-50"
-                >
-                  {voiceState === "transcribing" && voiceAction === "send" ? (
-                    <Loader2 className="size-4 animate-spin" />
-                  ) : (
-                    <ArrowUp className="size-[17px]" strokeWidth={2.2} />
-                  )}
-                </button>
-              </div>
-            </div>
-          )}
+          {!expanded && voiceBarEl}
         </div>
       </div>
       <ComposerControlsBar left={sessionLeftOptions} right={rightMetaOptions} hasLeft={hasSessionLeft} onBlankClick={focusOnBlank} dimmed={voiceState !== "idle"} />
+      {fullscreenModal}
       <VoiceDictationDialog
         open={voiceDialogOpen}
         selectedModel={sttModel}

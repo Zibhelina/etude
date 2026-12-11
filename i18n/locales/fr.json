@@ -4122,6 +4122,8 @@
   "agent.composer.sendAria": "Envoyer",
   "agent.composer.placeholder": "Demander à {name}…",
   "agent.composer.messageAria": "Message",
+  "agent.composer.expandAria": "Agrandir l’éditeur",
+  "agent.composer.collapseAria": "Réduire l’éditeur",
   "agent.attach.tooLarge": "{name} dépasse 50 Mo",
   "agent.attach.pastedImage": "image collée",
   "agent.attach.failed": "Impossible de joindre {name}",

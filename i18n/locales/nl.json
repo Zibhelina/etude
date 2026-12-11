@@ -4001,6 +4001,7 @@
     "one": "{n} achtergrondproces",
     "other": "{n} achtergrondprocessen"
   },
+  "agent.bgTasks.monitor": "Bewaker",
   "agent.bgTasks.subagent": "Subagent",
   "agent.empty.noDecks": "Nog geen sets. Geef me een bestand, dan maak ik je eerste.",
   "agent.empty.cardsCount": {

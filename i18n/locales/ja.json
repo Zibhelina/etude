@@ -3764,6 +3764,7 @@
   "agent.bgTasks.count": {
     "other": "{n}件のバックグラウンドプロセス"
   },
+  "agent.bgTasks.monitor": "監視",
   "agent.bgTasks.subagent": "サブエージェント",
   "agent.empty.noDecks": "まだデッキがありません。ファイルを渡していただければ、最初のデッキを作成します。",
   "agent.empty.cardsCount": {

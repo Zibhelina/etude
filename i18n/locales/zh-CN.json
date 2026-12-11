@@ -3764,6 +3764,7 @@
   "agent.bgTasks.count": {
     "other": "{n} 个后台进程"
   },
+  "agent.bgTasks.monitor": "监视",
   "agent.bgTasks.subagent": "子智能体",
   "agent.empty.noDecks": "还没有牌组。发给我一个文件，我来帮你制作第一个牌组。",
   "agent.empty.cardsCount": {

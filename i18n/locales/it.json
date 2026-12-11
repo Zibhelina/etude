@@ -4238,6 +4238,7 @@
     "many": "{n} processi in background",
     "other": "{n} processi in background"
   },
+  "agent.bgTasks.monitor": "Monitor",
   "agent.bgTasks.subagent": "Sottoagente",
   "agent.empty.noDecks": "Ancora nessun mazzo. Dammi un file e creo il primo.",
   "agent.empty.cardsCount": {

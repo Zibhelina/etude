@@ -106,6 +106,10 @@ export const AGENT_MAX_TOOL_CALLS = 25;
 export const AGENT_COMPACT_AT = 400_000;
 /** Messages kept as they are when a chat is compacted on its own (the latest exchanges). */
 const COMPACT_KEEP = 6;
+
+type TaskRow = { acp_agent: string; acp_session: string; cwd?: string | null };
+type HermesSnapshot = ReturnType<typeof import("./hermes-tasks.ts").hermesBackgroundSessions>;
+
 /** Etude's own slash commands, for a chat with a model. */
 const CLEAR_COMMAND: ChatCommand = { name: "clear", description: "Start over: the earlier messages stay on screen but leave the context", builtin: true };
 const MODEL_COMMANDS: ChatCommand[] = [CLEAR_COMMAND, { name: "compact", description: "Summarize the chat so far, so it takes less of the model's context", hint: "[what to keep]", builtin: true }];
@@ -397,9 +401,10 @@ export class Agent {
   private acp: AcpPool | null = null;
   private acpLoading: Promise<AcpPool> | null = null;
   private hermesTasksMod: typeof import("./hermes-tasks.ts") | null = null;
+  private claudeTasksMod: typeof import("./claude-tasks.ts") | null = null;
   /** Subscribers watching background tasks for a conversation, keyed by convId. */
   private taskSubs = new Map<string, Set<(tasks: BackgroundTask[]) => void>>();
-  /** Single shared poller for external agents whose background tasks live in their own store (Hermes). */
+  /** Single shared poller for external agents whose background tasks live in their own store (Hermes, Claude Code). */
   private taskPollTimer: ReturnType<typeof setInterval> | null = null;
   private taskLastJson = new Map<string, string>();
   /** For tests: replaces OpenRouter's model list URL. */
@@ -420,9 +425,10 @@ export class Agent {
       this.cutTurns();
     });
     if (acpAvailable()) {
-      void import("./hermes-tasks.ts")
-        .then((m) => {
-          this.hermesTasksMod = m;
+      void Promise.all([import("./hermes-tasks.ts"), import("./claude-tasks.ts")])
+        .then(([hermes, claude]) => {
+          this.hermesTasksMod = hermes;
+          this.claudeTasksMod = claude;
           for (const convId of this.taskSubs.keys()) this.pushTasksToSubs(convId);
         })
         .catch(() => {});
@@ -1064,43 +1070,54 @@ export class Agent {
 
   /** Background processes currently running for a conversation's external agent session. */
   backgroundTasks(convId: string): BackgroundTask[] {
-    const row = this.store.get("SELECT acp_agent, acp_session FROM agent_conversations WHERE id = ?", convId) as { acp_agent?: string; acp_session?: string } | undefined;
+    const row = this.store.get("SELECT acp_agent, acp_session, cwd FROM agent_conversations WHERE id = ?", convId) as TaskRow | undefined;
     if (!row?.acp_agent || !row?.acp_session) return [];
+    return this.externalTasks(row, new Map(this.agentDefs().map((d) => [d.id, d])), new Map());
+  }
+
+  /**
+   * The ACP pool's in-flight tool calls plus the work an agent keeps in its own store (Hermes' state files, Claude
+   * Code's transcript). `hermesCache` lets a batch read each Hermes profile once.
+   */
+  private externalTasks(row: TaskRow, defs: Map<string, AcpAgentDef>, hermesCache: Map<string, HermesSnapshot>): BackgroundTask[] {
     const fromAcp = this.acp ? this.acp.backgroundTasks(row.acp_agent, row.acp_session) : [];
-    const def = this.agentDefs().find((a) => a.id === row.acp_agent);
-    const fromHermes = def && this.hermesTasksMod ? this.hermesTasksMod.hermesBackgroundTasks(def, row.acp_session) : [];
-    if (!fromHermes.length) return fromAcp;
-    if (!fromAcp.length) return fromHermes;
+    const def = defs.get(row.acp_agent);
+    let extra: BackgroundTask[] = [];
+    const hermes = this.hermesTasksMod;
+    const claude = this.claudeTasksMod;
+    if (def && hermes?.isHermesAgent(def)) {
+      const dir = hermes.hermesProfileDir(def);
+      let snap = hermesCache.get(dir);
+      if (!snap) {
+        snap = hermes.hermesBackgroundSessions(def);
+        hermesCache.set(dir, snap);
+      }
+      if (hermes.hermesHasBackgroundTask(snap, row.acp_session)) extra = hermes.hermesBackgroundTasks(def, row.acp_session);
+    } else if (def && claude?.isClaudeAgent(def)) {
+      // A Claude Code task lives only as long as the agent process that opened the session.
+      const since = this.acp?.sessionOpened(row.acp_agent, row.acp_session);
+      if (since != null) extra = claude.claudeBackgroundTasks(def, row.acp_session, row.cwd, since);
+    }
+    if (!extra.length) return fromAcp;
+    if (!fromAcp.length) return extra;
     const seen = new Set(fromAcp.map((t) => t.id));
-    return [...fromAcp, ...fromHermes.filter((t) => !seen.has(t.id))];
+    return [...fromAcp, ...extra.filter((t) => !seen.has(t.id))];
   }
 
   /** Conversation IDs currently running background tasks, queried in a single batched pass. */
   backgroundConversationIds(): string[] {
     const rows = this.store.all(
-      "SELECT id, acp_agent, acp_session FROM agent_conversations WHERE acp_agent IS NOT NULL AND acp_session IS NOT NULL ORDER BY updated DESC",
-    ) as { id: string; acp_agent: string; acp_session: string }[];
+      "SELECT id, acp_agent, acp_session, cwd FROM agent_conversations WHERE acp_agent IS NOT NULL AND acp_session IS NOT NULL ORDER BY updated DESC",
+    ) as (TaskRow & { id: string })[];
     if (!rows.length) return [];
     const defs = new Map(this.agentDefs().map((d) => [d.id, d]));
-    const hermesMod = this.hermesTasksMod;
-    const hermesCache = new Map<string, ReturnType<NonNullable<typeof hermesMod>["hermesBackgroundSessions"]>>();
+    const hermesCache = new Map<string, HermesSnapshot>();
     const out: string[] = [];
     for (const row of rows) {
       if (!row.acp_agent || !row.acp_session) continue;
-      if (this.acp && this.acp.backgroundTasks(row.acp_agent, row.acp_session).length > 0) {
-        out.push(row.id);
-        continue;
-      }
-      if (!hermesMod) continue;
-      const def = defs.get(row.acp_agent);
-      if (!def || !hermesMod.isHermesAgent(def)) continue;
-      const dir = hermesMod.hermesProfileDir(def);
-      let snap = hermesCache.get(dir);
-      if (!snap) {
-        snap = hermesMod.hermesBackgroundSessions(def);
-        hermesCache.set(dir, snap);
-      }
-      if (hermesMod.hermesHasBackgroundTask(snap, row.acp_session)) out.push(row.id);
+      try {
+        if (this.externalTasks(row, defs, hermesCache).length > 0) out.push(row.id);
+      } catch {}
     }
     return out;
   }
@@ -1155,7 +1172,7 @@ export class Agent {
     }
   }
 
-  /** Batched Hermes/ACP background-task check: reads each Hermes profile's state at most once per tick. */
+  /** Batched background-task check: reads each Hermes profile's state at most once per tick. */
   private pollWatchedTasks() {
     const ids = [...this.taskSubs.keys()];
     if (!ids.length) {
@@ -1163,34 +1180,12 @@ export class Agent {
       return;
     }
     const defs = new Map(this.agentDefs().map((d) => [d.id, d]));
-    const hermesMod = this.hermesTasksMod;
-    const hermesCache = new Map<string, ReturnType<NonNullable<typeof hermesMod>["hermesBackgroundSessions"]>>();
+    const hermesCache = new Map<string, HermesSnapshot>();
     for (const convId of ids) {
       let cur: BackgroundTask[] = [];
       try {
-        const row = this.store.get("SELECT acp_agent, acp_session FROM agent_conversations WHERE id = ?", convId) as { acp_agent?: string; acp_session?: string } | undefined;
-        if (row?.acp_agent && row?.acp_session) {
-          const fromAcp = this.acp ? this.acp.backgroundTasks(row.acp_agent, row.acp_session) : [];
-          const def = defs.get(row.acp_agent);
-          let fromHermes: BackgroundTask[] = [];
-          if (def && hermesMod && hermesMod.isHermesAgent(def)) {
-            const dir = hermesMod.hermesProfileDir(def);
-            let snap = hermesCache.get(dir);
-            if (!snap) {
-              snap = hermesMod.hermesBackgroundSessions(def);
-              hermesCache.set(dir, snap);
-            }
-            if (hermesMod.hermesHasBackgroundTask(snap, row.acp_session)) {
-              fromHermes = hermesMod.hermesBackgroundTasks(def, row.acp_session);
-            }
-          }
-          if (!fromHermes.length) cur = fromAcp;
-          else if (!fromAcp.length) cur = fromHermes;
-          else {
-            const seen = new Set(fromAcp.map((t) => t.id));
-            cur = [...fromAcp, ...fromHermes.filter((t) => !seen.has(t.id))];
-          }
-        }
+        const row = this.store.get("SELECT acp_agent, acp_session, cwd FROM agent_conversations WHERE id = ?", convId) as TaskRow | undefined;
+        if (row?.acp_agent && row?.acp_session) cur = this.externalTasks(row, defs, hermesCache);
       } catch {
         cur = [];
       }

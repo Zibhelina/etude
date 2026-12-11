@@ -225,9 +225,9 @@ export const BackgroundTasksBar = memo(function BackgroundTasksBar({ tasks }: { 
                 <div key={task.id} className="flex items-start gap-2 text-[12.5px] leading-snug">
                   <Loader2 className="mt-0.5 size-3 shrink-0 animate-spin text-primary/85" aria-hidden />
                   <span className="min-w-0 flex-1 break-words text-foreground/88">
-                    {task.kind === "subagent" && (
+                    {(task.kind === "subagent" || task.kind === "monitor") && (
                       <span className="mr-1.5 rounded-full bg-muted px-1.5 py-0.5 text-[10.5px] font-medium text-muted-foreground">
-                        {t("agent.bgTasks.subagent")}
+                        {t(task.kind === "monitor" ? "agent.bgTasks.monitor" : "agent.bgTasks.subagent")}
                       </span>
                     )}
                     {task.title}

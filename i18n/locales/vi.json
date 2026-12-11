@@ -3764,6 +3764,7 @@
   "agent.bgTasks.count": {
     "other": "{n} tác vụ chạy ngầm"
   },
+  "agent.bgTasks.monitor": "Theo dõi",
   "agent.bgTasks.subagent": "Tác nhân con",
   "agent.empty.noDecks": "Chưa có bộ thẻ nào. Đưa mình một tệp, mình sẽ tạo bộ thẻ đầu tiên cho bạn.",
   "agent.empty.cardsCount": {

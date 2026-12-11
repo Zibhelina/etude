@@ -4475,6 +4475,7 @@
     "many": "{n} фонових процесів",
     "other": "{n} фонового процесу"
   },
+  "agent.bgTasks.monitor": "Спостерігач",
   "agent.bgTasks.subagent": "Субагент",
   "agent.empty.noDecks": "Колод ще немає. Надішліть файл, і я створю вашу першу колоду.",
   "agent.empty.cardsCount": {

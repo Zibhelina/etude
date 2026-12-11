@@ -4238,6 +4238,7 @@
     "many": "{n} procesos en segundo plano",
     "other": "{n} procesos en segundo plano"
   },
+  "agent.bgTasks.monitor": "Monitor",
   "agent.bgTasks.subagent": "Subagente",
   "agent.empty.noDecks": "Aún no tienes mazos. Dame un archivo y crearé el primero.",
   "agent.empty.cardsCount": {

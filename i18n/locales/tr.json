@@ -4001,6 +4001,7 @@
     "one": "{n} arka plan işlemi",
     "other": "{n} arka plan işlemi"
   },
+  "agent.bgTasks.monitor": "İzleyici",
   "agent.bgTasks.subagent": "Alt ajan",
   "agent.empty.noDecks": "Henüz deste yok. Bir dosya verin, ilk destenizi oluşturayım.",
   "agent.empty.cardsCount": {

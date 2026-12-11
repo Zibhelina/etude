@@ -235,6 +235,8 @@ export class AcpConnection {
   private loadDrain = new Map<string, () => void>();
   /** Sessions this process created or loaded, so a chat can keep using its own. */
   readonly sessions = new Set<string>();
+  /** When each session was first opened in this process; background work from before then ended with the last one. */
+  readonly sessionOpened = new Map<string, number>();
   /** Each open session's pickers and context use, kept current from what the agent sends. */
   readonly sessionInfo = new Map<string, AcpSessionInfo>();
   /** In-flight tool calls per session; ones still running after a turn ends become visible background tasks. */
@@ -453,6 +455,7 @@ export class AcpConnection {
     const r = await this.request<{ sessionId: string; configOptions?: unknown; modes?: unknown }>("session/new", { cwd, mcpServers }, 120_000);
     if (!r?.sessionId) throw new AcpError(`${this.def.name} didn't return a session`);
     this.sessions.add(r.sessionId);
+    if (!this.sessionOpened.has(r.sessionId)) this.sessionOpened.set(r.sessionId, Date.now());
     this.sessionInfo.set(r.sessionId, { ...this.sessionInfo.get(r.sessionId), options: cleanOptions(r.configOptions), modes: cleanModes(r.modes) });
     return r.sessionId;
   }
@@ -465,8 +468,10 @@ export class AcpConnection {
       sawReplay = true;
     });
     try {
+      const opened = Date.now();
       const r = await this.request<{ configOptions?: unknown; modes?: unknown } | null>("session/load", { sessionId, cwd, mcpServers }, 120_000);
       this.sessions.add(sessionId);
+      if (!this.sessionOpened.has(sessionId)) this.sessionOpened.set(sessionId, opened);
       this.sessionInfo.set(sessionId, { ...this.sessionInfo.get(sessionId), options: cleanOptions(r?.configOptions), modes: cleanModes(r?.modes) });
       // Some agents (e.g. Antigravity `agy acp`) answer `session/load` while historical `session/update`
       // notifications are still flushing on stdout. Wait for replay updates to go quiet before leaving `loading`,
@@ -715,6 +720,7 @@ export class AcpConnection {
     this.child = null;
     this.started = null;
     this.sessions.clear();
+    this.sessionOpened.clear();
     this.sessionInfo.clear();
     this.clearAllTasks();
     untrack(this);
@@ -812,6 +818,11 @@ export class AcpPool {
   /** Background tasks currently running for an agent's session, without starting the agent. */
   backgroundTasks(agentId: string, sessionId: string): AcpBackgroundTask[] {
     return this.peek(agentId)?.backgroundTasks(sessionId) ?? [];
+  }
+
+  /** When a running agent first opened a session, or null when it isn't running or hasn't opened it. */
+  sessionOpened(agentId: string, sessionId: string): number | null {
+    return this.peek(agentId)?.sessionOpened.get(sessionId) ?? null;
   }
 
   /** The running connection for an agent, started if needed; restarted when its definition changed. */

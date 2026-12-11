@@ -4001,6 +4001,7 @@
     "one": "{n} Hintergrundprozess",
     "other": "{n} Hintergrundprozesse"
   },
+  "agent.bgTasks.monitor": "Beobachter",
   "agent.bgTasks.subagent": "Subagent",
   "agent.empty.noDecks": "Noch keine Stapel. Gib mir eine Datei, dann erstelle ich deinen ersten.",
   "agent.empty.cardsCount": {

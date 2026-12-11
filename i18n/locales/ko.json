@@ -3764,6 +3764,7 @@
   "agent.bgTasks.count": {
     "other": "백그라운드 프로세스 {n}개"
   },
+  "agent.bgTasks.monitor": "감시",
   "agent.bgTasks.subagent": "하위 에이전트",
   "agent.empty.noDecks": "아직 덱이 없어요. 파일을 주시면 첫 번째 덱을 만들어 드릴게요.",
   "agent.empty.cardsCount": {

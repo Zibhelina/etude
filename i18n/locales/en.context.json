@@ -16736,6 +16736,11 @@
       "n": "Formatted number of active background processes"
     }
   },
+  "agent.bgTasks.monitor": {
+    "description": "Small tag badge shown beside a background task that watches something (a log, a CI run) and wakes the agent on each event.",
+    "kind": "badge",
+    "maxChars": 14
+  },
   "agent.bgTasks.subagent": {
     "description": "Small tag badge shown beside a background subagent task.",
     "kind": "badge",

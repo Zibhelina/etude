@@ -211,12 +211,17 @@ export function ChatSidebar({ convs, profiles, active, current, overlay, embedde
   useEffect(() => {
     if (runningProp) return;
     let on = true;
+    let busy = false;
     const tick = () => {
-      if (document.visibilityState !== "visible") return;
+      if (busy || document.visibilityState !== "visible") return;
+      busy = true;
       void agentApi
         .list()
         .then((r) => on && setRunning((prev) => (sameRunning(prev, r.running) ? prev : r.running)))
-        .catch(() => {});
+        .catch(() => {})
+        .finally(() => {
+          busy = false;
+        });
     };
     tick();
     const timer = window.setInterval(tick, 4000);
@@ -549,15 +554,22 @@ export function SidebarChatsPanel({
 
   useEffect(() => {
     let alive = true;
-    const load = () =>
-      agentApi
+    let busy = false;
+    const load = () => {
+      if (busy) return;
+      busy = true;
+      void agentApi
         .list()
         .then((r) => {
           if (!alive) return;
           setConvs((prev) => (sameConvs(prev, r.conversations) ? prev : r.conversations));
           setRunning((prev) => (sameRunning(prev, r.running) ? prev : r.running));
         })
-        .catch(() => {});
+        .catch(() => {})
+        .finally(() => {
+          busy = false;
+        });
+    };
     void load();
     if (!isShown) return () => { alive = false; };
     const poll = () => {
@@ -692,15 +704,22 @@ export function NotesChats({ active, onOpen, onNewWith, onOpenNew, noPeople = fa
   const [running, setRunning] = useState<string[]>([]);
   useEffect(() => {
     let on = true;
-    const load = () =>
-      agentApi
+    let busy = false;
+    const load = () => {
+      if (busy) return;
+      busy = true;
+      void agentApi
         .list()
         .then((r) => {
           if (!on) return;
           setConvs((prev) => (sameConvs(prev, r.conversations) ? prev : r.conversations));
           setRunning((prev) => (sameRunning(prev, r.running) ? prev : r.running));
         })
-        .catch(() => {});
+        .catch(() => {})
+        .finally(() => {
+          busy = false;
+        });
+    };
     const poll = () => {
       if (document.visibilityState === "visible") void load();
     };

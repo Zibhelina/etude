@@ -3,7 +3,9 @@
 // the Notebook page does its tabs and panes. Until the Notebook is on screen, a command for it waits here and the
 // app goes to the Notebook.
 import { api, type ViewCommand, type ViewShell } from "@/lib/api";
+import { isRealtimeConnected, onRealtimeState, subscribeView } from "@/lib/realtime";
 import { navigate } from "@/lib/router";
+import { isLocal } from "@/lib/transport";
 
 type Handler = (cmd: ViewCommand) => Promise<void> | void;
 let handler: Handler | null = null;
@@ -57,6 +59,7 @@ function claim() {
 }
 
 const report = () => {
+  if (isLocal()) return;
   if (heard && mine()) void api.viewState({ route, panes, shell, applied, failed }).catch(() => {});
 };
 
@@ -84,7 +87,7 @@ async function run(c: ViewCommand & { seq: number }) {
 
 /** Starts listening, once, for the life of the app. */
 export function startViewRemote() {
-  if (started || typeof window === "undefined") return;
+  if (started || typeof window === "undefined" || isLocal()) return;
   started = true;
   if (document.hasFocus() || owner() === null) claim();
   window.addEventListener("focus", claim);
@@ -98,29 +101,80 @@ export function startViewRemote() {
   window.addEventListener("storage", (e) => {
     if (e.key === OWNER_KEY && e.newValue === null) claim();
   });
-  void (async () => {
-    let seq = 0;
-    for (;;) {
-      try {
-        seq = (await api.viewCommands()).seq;
-        break;
-      } catch {
-        await new Promise((r) => setTimeout(r, 5000));
+  let seq: number | null = null;
+  let queue: Promise<void> = Promise.resolve();
+  const handleOwner = (remoteOwner: string | null | undefined) => {
+    if (remoteOwner !== undefined) serverOwner = remoteOwner;
+    // Nobody holds it (the server restarted, or the window that did went quiet): the one in front takes it.
+    if (remoteOwner === null && document.hasFocus()) claim();
+  };
+  const applyBatch = (nextSeq: number, commands: (ViewCommand & { seq: number })[], remoteOwner?: string | null) => {
+    handleOwner(remoteOwner);
+    const fresh = commands.filter((c) => c.seq > (seq ?? -1));
+    seq = Math.max(seq ?? 0, nextSeq);
+    if (!fresh.length) return;
+    queue = queue.then(async () => {
+      for (const c of fresh) await run(c);
+    });
+  };
+
+  // Primary channel: multiplexed WebSocket (/api/ws), consuming 0 HTTP/1.1 connection slots.
+  subscribeView({
+    getAfter: () => seq,
+    onInit: (s, remoteOwner) => {
+      seq = seq === null ? s : Math.max(seq, s);
+      handleOwner(remoteOwner);
+    },
+    onCommands: (s, commands, remoteOwner) => applyBatch(s, commands, remoteOwner),
+  });
+
+  // Fallback when WS is unavailable (e.g. proxy blocking upgrades or offline): non-blocking short poll
+  // (`wait=0`) with an in-flight guard — NEVER holds an HTTP/1.1 socket open for 20 s.
+  let fallbackTimer: ReturnType<typeof setInterval> | null = null;
+  let fallbackDelay: ReturnType<typeof setTimeout> | null = null;
+  let polling = false;
+  const pollOnce = async () => {
+    if (polling || isRealtimeConnected()) return;
+    if (document.visibilityState !== "visible" && !mine()) return;
+    polling = true;
+    try {
+      const r = seq === null ? await api.viewCommands() : await api.viewCommands(seq, { wait: 0 });
+      if (seq === null) {
+        seq = r.seq;
+        handleOwner(r.owner);
+      } else {
+        applyBatch(r.seq, r.commands, r.owner);
       }
+    } catch {
+      // Offline or restarting: next tick retries.
+    } finally {
+      polling = false;
     }
-    for (;;) {
-      try {
-        const r = await api.viewCommands(seq);
-        if (r.owner !== undefined) serverOwner = r.owner;
-        // Nobody holds it (the server restarted, or the window that did went quiet): the one in front takes it.
-        if (r.owner === null && document.hasFocus()) claim();
-        for (const c of r.commands) if (c.seq > seq) await run(c);
-        seq = Math.max(seq, r.seq);
-      } catch {
-        await new Promise((r) => setTimeout(r, 3000));
-      }
+  };
+  const stopFallback = () => {
+    if (fallbackDelay) {
+      clearTimeout(fallbackDelay);
+      fallbackDelay = null;
     }
-  })();
+    if (fallbackTimer) {
+      clearInterval(fallbackTimer);
+      fallbackTimer = null;
+    }
+  };
+  const startFallback = () => {
+    if (isRealtimeConnected() || fallbackTimer) return;
+    void pollOnce();
+    fallbackTimer = setInterval(() => void pollOnce(), 1500);
+  };
+  onRealtimeState((connected) => {
+    if (connected) stopFallback();
+    else startFallback();
+  });
+  // Give the initial WS handshake a moment before starting the HTTP fallback poller.
+  fallbackDelay = setTimeout(() => {
+    fallbackDelay = null;
+    if (!isRealtimeConnected()) startFallback();
+  }, 600);
   // Still here: an app that goes quiet is taken as closed.
   setInterval(() => {
     if (owner() === me) stamp();

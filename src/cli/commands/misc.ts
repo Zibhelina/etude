@@ -24,15 +24,17 @@ command({
   async run(ctx) {
     const { serve } = await import("@hono/node-server");
     const { createApp } = await import("../../server/app.ts");
+    const { attachRealtimeWs } = await import("../../server/realtime.ts");
     const port = ctx.flags.port ?? Number(process.env.ETUDE_PORT ?? 4610);
     const host = ctx.flags.host ?? process.env.ETUDE_HOST ?? "127.0.0.1";
     const token = ctx.flags.token ?? process.env.ETUDE_TOKEN;
     if (host !== "127.0.0.1" && host !== "localhost" && !token) throw new CliError("refusing to listen beyond localhost without --token");
     const dist = ctx.flags.web ? resolve(ctx.flags.web) : join(ROOT, "web", "dist");
     let server: ReturnType<typeof serve>;
+    let detachRealtime: (() => void) | null = null;
     const allowHosts = [...(ctx.flags["allow-host"] ?? []), ...(process.env.ETUDE_ALLOW_HOSTS ?? "").split(",")].map((h: string) => h.trim()).filter(Boolean);
     const localOnly = host === "127.0.0.1" || host === "localhost";
-    const app = createApp(ctx.e, { token, allowHosts, localOnly, webDist: ctx.flags.dev ? null : existsSync(dist) ? dist : null, onRestart: () => restart(server, ctx) });
+    const app = createApp(ctx.e, { token, allowHosts, localOnly, webDist: ctx.flags.dev ? null : existsSync(dist) ? dist : null, onRestart: () => restart(server, ctx, detachRealtime) });
     // Anonymous error reports and usage counts (Settings → Privacy) go out only from the desktop app's engine, or when
     // ETUDE_TELEMETRY=1 asks for it. A plain `etude serve` (an agent, a script, a server) sends nothing.
     const { startTelemetry, telemetryAllowed } = await import("../../core/telemetry.ts");
@@ -42,6 +44,7 @@ command({
     server = serve({ fetch: app.fetch, port, hostname: host }, (info) => {
       ctx.note(`etude ${ctx.flags.dev ? "api (dev) " : ""}on http://${host}:${info.port}  db ${ctx.dbPath}`);
     });
+    detachRealtime = attachRealtimeWs(server, ctx.e, { token, allowHosts, localOnly });
     // Stopped from outside (systemd, Ctrl+C): close the collection first, so a reply still being written is saved as
     // far as it got and the agents it started stop with us.
     for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"] as const)
@@ -70,7 +73,7 @@ command({
  * ETUDE_SUPERVISED), exit with EX_TEMPFAIL and let it restart us; otherwise free the port and run the
  * same command again in the foreground, staying around only to pass on its exit code.
  */
-function restart(server: { close(cb?: () => void): unknown; closeAllConnections?(): void }, ctx: { e: { close(): void }; note(m: string): void }) {
+function restart(server: { close(cb?: () => void): unknown; closeAllConnections?(): void }, ctx: { e: { close(): void }; note(m: string): void }, detachRealtime?: (() => void) | null) {
   ctx.note("etude updated; restarting");
   const supervised = !!(process.env.INVOCATION_ID || process.env.ETUDE_SUPERVISED);
   let once = false;
@@ -86,6 +89,7 @@ function restart(server: { close(cb?: () => void): unknown; closeAllConnections?
     for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.on(sig, () => child.kill(sig));
     child.on("exit", (code, sig) => process.exit(code ?? (sig ? 1 : 0)));
   };
+  detachRealtime?.();
   server.closeAllConnections?.();
   server.close(done);
   // Don't wait forever on a connection that won't close.

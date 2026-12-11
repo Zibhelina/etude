@@ -912,8 +912,15 @@ export function peekSettings<T = any>(): T | null {
 }
 
 export const api = {
-  notes: (archived = false) => call<NoteSummary[]>("GET", `/api/notes${qs({ archived: archived ? 1 : undefined })}`),
-  viewCommands: (after?: number) => call<{ seq: number; commands: (ViewCommand & { seq: number })[]; owner?: string | null }>("GET", `/api/view/commands${qs({ after })}`),
+  notes: (archived = false, opts?: { signal?: AbortSignal }) => call<NoteSummary[]>("GET", `/api/notes${qs({ archived: archived ? 1 : undefined })}`, undefined, undefined, opts?.signal),
+  viewCommands: (after?: number, opts?: { wait?: number; signal?: AbortSignal }) =>
+    call<{ seq: number; commands: (ViewCommand & { seq: number })[]; owner?: string | null }>(
+      "GET",
+      `/api/view/commands${qs({ after, wait: opts?.wait })}`,
+      undefined,
+      undefined,
+      opts?.signal,
+    ),
   /** This window was used last, of all the windows on every computer showing this collection. */
   viewOwner: (who: string) => call<{ owner: string }>("PUT", "/api/view/owner", { who }),
   viewState: (state: { route: string; panes: unknown[]; applied?: number; shell?: ViewShell; failed?: { seq: number; error: string } }) => call<{ ok: true }>("PUT", "/api/view/state", state),
@@ -946,7 +953,7 @@ export const api = {
   notesTutorial: (ifNew = false) => call<{ added: boolean; reason?: "seen" | "exists"; root: string | null; start: string | null; notes: number; items: number }>("POST", "/api/notes/tutorial", { ifNew }),
   deleteNote: (id: string) => call<{ ids: string[] }>("DELETE", `/api/notes/${encodeURIComponent(id)}`),
   // Folders on this computer, open in the Notebook (the desktop app and `etude serve`).
-  folders: () => call<{ available: boolean; folders: LocalFolder[] }>("GET", "/api/folders"),
+  folders: (opts?: { signal?: AbortSignal }) => call<{ available: boolean; folders: LocalFolder[] }>("GET", "/api/folders", undefined, undefined, opts?.signal),
   openFolder: (path: string, opts: { name?: string; trash?: string; hidden?: boolean } = {}) => call<LocalFolder>("POST", "/api/folders", { path, ...opts }),
   editFolder: (id: string, patch: { name?: string; trash?: string; hidden?: boolean }) => call<LocalFolder>("PATCH", `/api/folders/${encodeURIComponent(id)}`, patch),
   closeFolder: (id: string) => call<LocalFolder>("DELETE", `/api/folders/${encodeURIComponent(id)}`),
@@ -976,7 +983,7 @@ export const api = {
   restoreFromTrash: (id: string, trashed: string) => call<NoteSummary>("POST", "/api/folders/restore", { id, trashed }),
   uploadMedia: (file: File) => call<StoredMedia>("POST", `/api/media${qs({ name: file.name })}`, undefined, file),
   importMedia: (path: string) => call<StoredMedia>("POST", "/api/media/import", { path }),
-  decks: (archived = false) => call<DeckNode[]>("GET", `/api/decks${qs({ archived: archived ? 1 : undefined })}`),
+  decks: (archived = false, opts?: { signal?: AbortSignal }) => call<DeckNode[]>("GET", `/api/decks${qs({ archived: archived ? 1 : undefined })}`, undefined, undefined, opts?.signal),
   archive: () => call<ArchivedDeck[]>("GET", "/api/decks/archive"),
   deckUsage: (name: string) => call<{ items: number; cards: number }>("GET", `/api/deck/usage${qs({ name })}`),
   setDeckArchived: (name: string, archived: boolean) => call<{ decks: string[]; archived: boolean }>("POST", `/api/deck/archive${qs({ name })}`, { archived, subdecks: true }),

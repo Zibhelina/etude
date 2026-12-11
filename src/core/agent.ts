@@ -366,6 +366,7 @@ interface Turn {
 interface TurnStream {
   log: AgentEvent[];
   subs: Set<(e: AgentEvent) => void>;
+  endSubs: Set<() => void>;
   over: boolean;
 }
 
@@ -398,8 +399,9 @@ export class Agent {
   private hermesTasksMod: typeof import("./hermes-tasks.ts") | null = null;
   /** Subscribers watching background tasks for a conversation, keyed by convId. */
   private taskSubs = new Map<string, Set<(tasks: BackgroundTask[]) => void>>();
-  /** Polling timers for external agents whose background tasks live in their own store (Hermes). */
-  private taskPollers = new Map<string, ReturnType<typeof setInterval>>();
+  /** Single shared poller for external agents whose background tasks live in their own store (Hermes). */
+  private taskPollTimer: ReturnType<typeof setInterval> | null = null;
+  private taskLastJson = new Map<string, string>();
   /** For tests: replaces OpenRouter's model list URL. */
   openRouterModelsUrl = "https://openrouter.ai/api/v1/models";
 
@@ -410,8 +412,11 @@ export class Agent {
     this.attachmentDir = join(etude.home, "agent-attachments");
     // A reply still being written when the collection closes (the server restarts) is kept as far as it got.
     etude.onClose(() => {
-      for (const t of this.taskPollers.values()) clearInterval(t);
-      this.taskPollers.clear();
+      if (this.taskPollTimer) {
+        clearInterval(this.taskPollTimer);
+        this.taskPollTimer = null;
+      }
+      this.taskLastJson.clear();
       this.cutTurns();
     });
     if (acpAvailable()) {
@@ -1101,50 +1106,82 @@ export class Agent {
         return [];
       }
     };
-    send(safeTasks(), true);
-    // Hermes keeps async subagents and background shell processes in its own state.db / processes.json
-    // rather than leaving ACP tool calls open, so poll lightly while a client is watching an external-agent chat.
-    const isExternal = (() => {
-      try {
-        const conv = this.conversation(convId);
-        return this.profileOf(conv.profile).brain.kind === "external";
-      } catch {
-        return false;
-      }
-    })();
-    if (isExternal && acpAvailable() && !this.taskPollers.has(convId)) {
-      let prev = JSON.stringify(safeTasks());
-      const timer = setInterval(() => {
-        if (!this.taskSubs.has(convId)) {
-          clearInterval(timer);
-          this.taskPollers.delete(convId);
-          return;
-        }
-        const cur = safeTasks();
-        const json = JSON.stringify(cur);
-        if (json === prev) return;
-        prev = json;
-        this.pushTasksToSubs(convId, cur);
-      }, 2000);
-      timer.unref?.();
-      this.taskPollers.set(convId, timer);
-    }
+    const initial = safeTasks();
+    this.taskLastJson.set(convId, JSON.stringify(initial));
+    send(initial, true);
+    this.syncTaskPoller();
     return () => {
       set!.delete(on);
       if (set!.size === 0) {
         this.taskSubs.delete(convId);
-        const t = this.taskPollers.get(convId);
-        if (t) {
-          clearInterval(t);
-          this.taskPollers.delete(convId);
-        }
+        this.taskLastJson.delete(convId);
+        this.syncTaskPoller();
       }
     };
+  }
+
+  /** Starts or stops the single shared background-task poller across all watched external conversations. */
+  private syncTaskPoller() {
+    if (this.taskSubs.size > 0 && acpAvailable()) {
+      if (this.taskPollTimer) return;
+      this.taskPollTimer = setInterval(() => this.pollWatchedTasks(), 2500);
+      this.taskPollTimer.unref?.();
+    } else if (this.taskPollTimer) {
+      clearInterval(this.taskPollTimer);
+      this.taskPollTimer = null;
+    }
+  }
+
+  /** Batched Hermes/ACP background-task check: reads each Hermes profile's state at most once per tick. */
+  private pollWatchedTasks() {
+    const ids = [...this.taskSubs.keys()];
+    if (!ids.length) {
+      this.syncTaskPoller();
+      return;
+    }
+    const defs = new Map(this.agentDefs().map((d) => [d.id, d]));
+    const hermesMod = this.hermesTasksMod;
+    const hermesCache = new Map<string, ReturnType<NonNullable<typeof hermesMod>["hermesBackgroundSessions"]>>();
+    for (const convId of ids) {
+      let cur: BackgroundTask[] = [];
+      try {
+        const row = this.store.get("SELECT acp_agent, acp_session FROM agent_conversations WHERE id = ?", convId) as { acp_agent?: string; acp_session?: string } | undefined;
+        if (row?.acp_agent && row?.acp_session) {
+          const fromAcp = this.acp ? this.acp.backgroundTasks(row.acp_agent, row.acp_session) : [];
+          const def = defs.get(row.acp_agent);
+          let fromHermes: BackgroundTask[] = [];
+          if (def && hermesMod && hermesMod.isHermesAgent(def)) {
+            const dir = hermesMod.hermesProfileDir(def);
+            let snap = hermesCache.get(dir);
+            if (!snap) {
+              snap = hermesMod.hermesBackgroundSessions(def);
+              hermesCache.set(dir, snap);
+            }
+            if (hermesMod.hermesHasBackgroundTask(snap, row.acp_session)) {
+              fromHermes = hermesMod.hermesBackgroundTasks(def, row.acp_session);
+            }
+          }
+          if (!fromHermes.length) cur = fromAcp;
+          else if (!fromAcp.length) cur = fromHermes;
+          else {
+            const seen = new Set(fromAcp.map((t) => t.id));
+            cur = [...fromAcp, ...fromHermes.filter((t) => !seen.has(t.id))];
+          }
+        }
+      } catch {
+        cur = [];
+      }
+      const json = JSON.stringify(cur);
+      if (this.taskLastJson.get(convId) === json) continue;
+      this.taskLastJson.set(convId, json);
+      this.pushTasksToSubs(convId, cur);
+    }
   }
 
   private pushTasksToSubs(convId: string, tasks = this.backgroundTasks(convId)) {
     const subs = this.taskSubs.get(convId);
     if (!subs) return;
+    this.taskLastJson.set(convId, JSON.stringify(tasks));
     for (const fn of subs) {
       try {
         fn(tasks);
@@ -1371,15 +1408,22 @@ export class Agent {
    * `replay` true, then each new event, ending with `done`. A look already answered isn't replayed. Null when the turn
    * is over and gone; call the returned function to stop listening.
    */
-  follow(turnId: string, on: (e: AgentEvent, replay: boolean) => void): (() => void) | null {
+  follow(turnId: string, on: (e: AgentEvent, replay: boolean) => void, onEnd?: () => void): (() => void) | null {
     const s = this.streams.get(turnId);
     if (!s) return null;
     const looks = this.turns.get(turnId)?.looks;
     for (const e of s.log) if (e.type !== "look" || looks?.has(e.id)) on(e, true);
-    if (s.over) return () => {};
+    if (s.over) {
+      onEnd?.();
+      return () => {};
+    }
     const sub = (e: AgentEvent) => on(e, false);
     s.subs.add(sub);
-    return () => void s.subs.delete(sub);
+    if (onEnd) s.endSubs.add(onEnd);
+    return () => {
+      s.subs.delete(sub);
+      if (onEnd) s.endSubs.delete(onEnd);
+    };
   }
 
   /** False once a turn has nothing more to say: it sent `done`, or it died without it. */
@@ -1392,13 +1436,20 @@ export class Agent {
     const s = this.streams.get(turnId);
     if (!s || s.over) return;
     s.over = true;
+    const enders = [...s.endSubs];
     s.subs.clear();
+    s.endSubs.clear();
+    for (const fn of enders) {
+      try {
+        fn();
+      } catch {}
+    }
     setTimeout(() => this.streams.delete(turnId), 60_000).unref?.();
   }
 
   /** Records a turn's events as they go out, so `follow` can replay them. */
   private recordTurn(turnId: string, emit: (e: AgentEvent) => void): (e: AgentEvent) => void {
-    const s: TurnStream = { log: [], subs: new Set(), over: false };
+    const s: TurnStream = { log: [], subs: new Set(), endSubs: new Set(), over: false };
     this.streams.set(turnId, s);
     return (e) => {
       const last = s.log[s.log.length - 1];
@@ -2074,6 +2125,12 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
       if (error) emit({ type: "error", error });
       emit({ type: "done", message: saved });
       return saved;
+    } catch (err) {
+      // Ensure async/WebSocket followers still see the failure reason before finishStream closes the turn.
+      try {
+        emit({ type: "error", error: (err as Error)?.message ?? String(err) });
+      } catch {}
+      throw err;
     } finally {
       this.turns.delete(turn.id);
       this.finishStream(turn.id);

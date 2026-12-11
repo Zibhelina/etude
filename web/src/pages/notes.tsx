@@ -413,7 +413,7 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, multi, zoom, s
           }
           setLoadingSlow(false);
           setLoadError(null);
-          if (saver.has(noteId)) return;
+          if (cached && saver.has(noteId)) return;
           ctx.cacheNote(fresh);
           if (!cached) {
             setNote(fresh);
@@ -1232,8 +1232,10 @@ export function NotesPage({
     if (isLocal()) return;
     let last: string | null = null;
     let live = true;
+    let checking = false;
     const check = async () => {
-      if (document.visibilityState !== "visible") return;
+      if (checking || document.visibilityState !== "visible") return;
+      checking = true;
       try {
         const { stamp } = await api.notesTreeStamp();
         if (!live) return;
@@ -1249,6 +1251,8 @@ export function NotesPage({
         heldSeen.current = new Set((now.held ?? []).map((h) => h.syncId));
       } catch {
         // Offline: the next look says so.
+      } finally {
+        checking = false;
       }
     };
     void check();

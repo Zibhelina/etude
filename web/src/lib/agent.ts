@@ -1,7 +1,8 @@
 // Client for the in-app assistant: conversations, attachments, and the streamed turn.
-import { apiToken, etudeFetch } from "./transport";
+import { apiToken, etudeFetch, isLocal } from "./transport";
 import { safeJsonParse } from "./http";
 import { translateApiError } from "./i18n";
+import { ensureRealtimeReady, isRealtimeConnected, subscribeTasks, subscribeTurn } from "./realtime";
 
 export interface Attachment {
   id: string;
@@ -219,11 +220,20 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 }
 
 const enc = encodeURIComponent;
+type ConvListResponse = { conversations: Conversation[]; running: string[]; background?: string[] };
+let listInflight: Promise<ConvListResponse> | null = null;
 
 export const agentApi = {
   models: (force = false) => call<{ configured: boolean; default: string | null; groups: ModelGroup[] }>("GET", `/api/agent/models${force ? "?force=1" : ""}`),
   localProgress: (model?: string | null) => call<LocalProgress>("GET", `/api/agent/local-progress${model ? `?model=${enc(model)}` : ""}`),
-  list: () => call<{ conversations: Conversation[]; running: string[]; background?: string[] }>("GET", "/api/agent/conversations"),
+  list: () => {
+    if (listInflight) return listInflight;
+    const p = call<ConvListResponse>("GET", "/api/agent/conversations").finally(() => {
+      if (listInflight === p) listInflight = null;
+    });
+    listInflight = p;
+    return p;
+  },
   get: (id: string) => call<Conversation & { messages: Message[]; running: string | null; tasks?: BackgroundTask[] }>("GET", `/api/agent/conversations/${enc(id)}`),
   create: (model: string | null, profile?: string | null, cwd?: string | null) =>
     call<Conversation>("POST", "/api/agent/conversations", { model, ...(profile ? { profile } : {}), ...(cwd ? { cwd } : {}) }),
@@ -264,6 +274,36 @@ export const agentApi = {
     on: (e: AgentEvent) => void,
     signal?: AbortSignal,
   ): Promise<void> {
+    // Prefer multiplexed WebSocket streaming so parallel agent turns consume 0 HTTP/1.1 pool slots.
+    if (!isLocal() && (isRealtimeConnected() || (await ensureRealtimeReady(150)))) {
+      const res = await etudeFetch(`/api/agent/conversations/${enc(conv)}/messages`, {
+        method: "POST",
+        headers: headers(),
+        body: JSON.stringify({ ...body, async: true }),
+        signal,
+      });
+      if (!res.ok) {
+        const data = safeJsonParse<AgentErrorData>(await res.text());
+        throw agentHttpError(res, data);
+      }
+      if ((res.headers.get("content-type") ?? "").includes("text/event-stream") && res.body) {
+        await readEvents(res.body, on, signal);
+        return;
+      }
+      const started = safeJsonParse<{ turnId?: string; conversation?: Conversation; userMessage?: Message }>(await res.text());
+      if (!started?.turnId || !started.conversation || !started.userMessage) {
+        throw new Error("unexpected response starting agent turn");
+      }
+      if (signal?.aborted) return;
+      on({ type: "start", turnId: started.turnId, conversation: started.conversation, userMessage: started.userMessage });
+      if (signal?.aborted) return;
+      const reason = await subscribeTurn(started.turnId, { fresh: true }, (e) => on(e), signal);
+      if (reason === "disconnected") {
+        // Signal mid-turn disconnect to callers: Study surfaces the error; AgentPanel enters savedAfterBreak/resume.
+        throw new Error("realtime stream disconnected");
+      }
+      return;
+    }
     const res = await etudeFetch(`/api/agent/conversations/${enc(conv)}/messages`, { method: "POST", headers: headers(), body: JSON.stringify(body), signal });
     if (!res.ok || !res.body) {
       const data = safeJsonParse<AgentErrorData>(await res.text());
@@ -277,6 +317,10 @@ export const agentApi = {
    * true, then the rest live. False when the turn is already over.
    */
   async follow(turn: string, on: (e: AgentEvent, replay: boolean) => void, signal?: AbortSignal): Promise<boolean> {
+    if (!isLocal() && (isRealtimeConnected() || (await ensureRealtimeReady(150)))) {
+      const reason = await subscribeTurn(turn, { fresh: false }, on, signal);
+      return reason !== "missing";
+    }
     const res = await etudeFetch(`/api/agent/turns/${enc(turn)}/events`, { headers: headers(false), signal });
     if (res.status === 404) return false;
     if (!res.ok || !res.body) {
@@ -286,17 +330,17 @@ export const agentApi = {
     await readEvents(res.body, (e) => on(e, !!(e as { replay?: boolean }).replay), signal);
     return true;
   },
-  /** Streams live updates to a conversation's background processes until aborted. */
-  async watchTasks(convId: string, on: (tasks: BackgroundTask[]) => void, signal?: AbortSignal): Promise<void> {
-    const res = await etudeFetch(`/api/agent/conversations/${enc(convId)}/tasks/events`, { headers: headers(false), signal });
-    if (!res.ok || !res.body) return;
-    await readEvents(
-      res.body,
-      (e) => {
-        if (e.type === "tasks" && Array.isArray(e.tasks)) on(e.tasks);
-      },
-      signal,
-    );
+  /** Streams live updates to a conversation's background processes until aborted (multiplexed over /api/ws). */
+  watchTasks(convId: string, on: (tasks: BackgroundTask[]) => void, signal?: AbortSignal): Promise<void> {
+    if (signal?.aborted || isLocal()) return Promise.resolve();
+    return new Promise<void>((resolve) => {
+      const unsub = subscribeTasks(convId, on);
+      const stop = () => {
+        unsub();
+        resolve();
+      };
+      if (signal) signal.addEventListener("abort", stop, { once: true });
+    });
   },
 };
 

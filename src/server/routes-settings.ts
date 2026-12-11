@@ -13,6 +13,7 @@ import { bundledPlugin, bundledPlugins, describePermission, pluginsFor, type Plu
 import { coursesFor, packageFromHtml, type CoursePackage } from "../core/courses.ts";
 import { body, mimeEssence, readBody } from "./http.ts";
 import { scopeOf, VERSION } from "./route-ctx.ts";
+import { getViewOwner, setViewOwner } from "./view-owner.ts";
 
 /** Largest .apkg upload accepted. */
 const MAX_ANKI_UPLOAD = 2 * 1024 ** 3;
@@ -55,13 +56,12 @@ export function settingsRoutes(app: Hono, etude: Etude) {
   // for commands to open, close or focus a note. No `after`: just the newest number, to start from.
   // Of all the windows showing this collection (several on one computer, or on several computers through one
   // engine), the one used last carries out the commands; it says so here and renews it while it's open.
-  let viewOwner: { who: string; at: number } | null = null;
-  const owner = () => (viewOwner && Date.now() - viewOwner.at < 60_000 ? viewOwner.who : null);
+  const owner = () => getViewOwner(etude);
   app.put("/api/view/owner", async (c) => {
     const b = await body(c);
     const who = typeof b.who === "string" ? b.who.slice(0, 40) : "";
     if (!who) return c.json({ error: "who is a window id" }, 400);
-    viewOwner = { who, at: Date.now() };
+    setViewOwner(etude, who);
     return c.json({ owner: who });
   });
   app.get("/api/view/commands", async (c) => {
@@ -69,7 +69,13 @@ export function settingsRoutes(app: Hono, etude: Etude) {
     const raw = c.req.query("after");
     if (raw === undefined) return c.json({ seq: viewCommandsAfter(dir, Infinity).seq, commands: [], owner: owner() });
     const after = Number(raw) || 0;
-    const until = Date.now() + 20_000;
+    const rawWait = c.req.query("wait");
+    const waitMs = rawWait === undefined ? 20_000 : Math.max(0, Math.min(20_000, Number(rawWait) || 0));
+    if (waitMs === 0) {
+      const r = viewCommandsAfter(dir, after);
+      return c.json({ ...r, owner: owner() }, 200, { "Cache-Control": "no-store" });
+    }
+    const until = Date.now() + waitMs;
     let stamp = -1;
     while (true) {
       const now = viewQueueStamp(dir);

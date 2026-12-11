@@ -367,12 +367,17 @@ interface FinderSection {
   more?: { count: number; onClick(): void };
 }
 
+// Stale-while-revalidate snapshot so Ctrl/⌘K renders immediately on repeat opens while fresh data loads.
+let cachedDecks: DeckNode[] | null = null;
+let cachedPages: NoteSummary[] | null = null;
+let cachedFolders: Map<string, string> | null = null;
+
 function FinderPanel({ first, onClose }: { first: string; onClose(): void }) {
   const { t: tr, locale, fmtNumber } = useI18n();
   const phone = isPhone();
-  const [decks, setDecks] = useState<DeckNode[] | null>(null);
-  const [pages, setPages] = useState<NoteSummary[]>([]);
-  const [folders, setFolders] = useState<Map<string, string>>(() => new Map());
+  const [decks, setDecks] = useState<DeckNode[] | null>(() => cachedDecks);
+  const [pages, setPages] = useState<NoteSummary[] | null>(() => cachedPages);
+  const [folders, setFolders] = useState<Map<string, string>>(() => cachedFolders ?? new Map());
   const [q, setQ] = useState(first);
   const [scope, setScope] = useState<Scope>(() => (first.trimStart().startsWith(">") ? "commands" : "all"));
   const [active, setActive] = useState(0);
@@ -399,17 +404,50 @@ function FinderPanel({ first, onClose }: { first: string; onClose(): void }) {
 
   useEffect(() => {
     let alive = true;
-    api.decks().then((d) => alive && setDecks(d)).catch(() => alive && setDecks([]));
+    const ctl = new AbortController();
+    const timeout = window.setTimeout(() => ctl.abort(), 10_000);
+    api
+      .decks(false, { signal: ctl.signal })
+      .then((d) => {
+        cachedDecks = d;
+        if (alive) setDecks(d);
+      })
+      .catch(() => {
+        if (alive) setDecks((cur) => cur ?? []);
+      });
     // Notes isn't on phones yet, so the finder lists only decks and commands there.
-    if (!phone) api.notes().then((n) => alive && setPages(n)).catch(() => {});
+    if (!phone) {
+      api
+        .notes(false, { signal: ctl.signal })
+        .then((n) => {
+          cachedPages = n;
+          if (alive) setPages(n);
+        })
+        .catch(() => {
+          if (alive) setPages((cur) => cur ?? []);
+        });
+    }
     // Folders on this computer, open in the Notebook: their names, to say where a file found in one is.
-    if (!phone && !isLocal()) api.folders().then((f) => alive && setFolders(new Map(f.folders.map((x) => [x.id, x.name]))), () => {});
+    if (!phone && !isLocal()) {
+      api
+        .folders({ signal: ctl.signal })
+        .then(
+          (f) => {
+            const map = new Map(f.folders.map((x) => [x.id, x.name]));
+            cachedFolders = map;
+            if (alive) setFolders(map);
+          },
+          () => {},
+        );
+    }
     const prev = document.activeElement as HTMLElement | null;
     const html = document.documentElement;
     const overflow = html.style.overflow;
     html.style.overflow = "hidden";
     return () => {
       alive = false;
+      window.clearTimeout(timeout);
+      ctl.abort();
       html.style.overflow = overflow;
       prev?.focus?.({ preventScroll: true });
     };
@@ -463,10 +501,11 @@ function FinderPanel({ first, onClose }: { first: string; onClose(): void }) {
 
   const pageResults = useMemo<PageHit<NoteSummary>[]>(() => {
     if (phone) return [];
-    if (!query) return recentPages(pages, 10);
-    const byTitle = findPages(pages, query, 30);
+    const list = pages ?? [];
+    if (!query) return recentPages(list, 10);
+    const byTitle = findPages(list, query, 30);
     const have = new Set(byTitle.map((h) => h.n.id));
-    const paths = pagePaths(pages);
+    const paths = pagePaths(list);
     const diskPath = (n: NoteSummary) => [folders.get(n.local!.folder) ?? "", ...n.local!.path.split("/").slice(0, -1)].filter(Boolean).join(" › ");
     const byText =
       inText.q === query
@@ -687,7 +726,7 @@ function FinderPanel({ first, onClose }: { first: string; onClose(): void }) {
         ? tr("decks.finder.cmdNewTab")
         : isWebTab(id)
           ? webTitle(webTabs.get(id))
-          : pages.find((n) => n.id === id)?.title.trim() || tr("decks.finder.untitled");
+          : (pages ?? []).find((n) => n.id === id)?.title.trim() || tr("decks.finder.untitled");
   const goDeck = (d: DeckNode, study: boolean) => {
     const to = !study
       ? `/deck?name=${enc(d.name)}`
@@ -991,15 +1030,22 @@ function FinderPanel({ first, onClose }: { first: string; onClose(): void }) {
         <div className="h-px shrink-0 bg-[var(--et-hairline)]" />
 
         <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
-          {count > 0 ? `${count}` : query ? tr("decks.finder.noMatch", { query }) : ""}
+          {count > 0
+            ? `${count}`
+            : query && ((effectiveScope === "pages" ? pages !== null : decks !== null) || effectiveScope === "commands")
+              ? tr("decks.finder.noMatch", { query })
+              : ""}
         </div>
 
         {placing && !live ? (
           <PlacePicker what={placing.what} panel={placing.panel} initial={placing.initial} slot={placing.slot} titleOf={titleOf} onPick={placed} onBack={() => (setPlacing(null), requestAnimationFrame(() => input.current?.focus()))} />
         ) : (
           <div ref={list} id="deck-finder-list" role="listbox" aria-label={tr("decks.finder.findDeckAria")} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
-            {decks === null && effectiveScope !== "commands" ? (
-              <div className="px-3 py-6 text-center text-sm text-muted-foreground">{tr("decks.finder.loadingDecks")}</div>
+            {(decks === null && (effectiveScope === "decks" || (effectiveScope === "all" && !count))) ||
+            (pages === null && !phone && effectiveScope === "pages" && !count) ? (
+              <div className="px-3 py-6 text-center text-sm text-muted-foreground">
+                {effectiveScope === "pages" ? tr("decks.common.loading") : tr("decks.finder.loadingDecks")}
+              </div>
             ) : !count ? (
               <div className="px-3 py-8 text-center text-sm text-muted-foreground">
                 {query
@@ -1009,31 +1055,36 @@ function FinderPanel({ first, onClose }: { first: string; onClose(): void }) {
                   : tr("decks.finder.noDecksYet")}
               </div>
             ) : (
-              sections.map((section, si) => {
-                const headingId = `deck-finder-sec-${section.id}`;
-                const rendered = section.items.map((item, idx) => renderItem(item, flatCursor++, idx));
-                return (
-                  <div key={section.id} role="group" aria-labelledby={headingId}>
-                    <div className={cn("flex items-center justify-between px-2.5 pb-1", si === 0 ? "pt-1.5" : "pt-3")}>
-                      <span id={headingId} className="text-[11.5px] font-semibold tracking-wide text-muted-foreground uppercase">
-                        {section.title}
-                      </span>
-                      {section.more && (
-                        <button
-                          type="button"
-                          className="inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[11.5px] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                          onMouseDown={(e) => e.preventDefault()}
-                          onClick={section.more.onClick}
-                        >
-                          <span>{tr("decks.common.all")} ({fmtNumber(section.more.count)})</span>
-                          <ChevronRight className="size-3" aria-hidden />
-                        </button>
-                      )}
+              <>
+                {sections.map((section, si) => {
+                  const headingId = `deck-finder-sec-${section.id}`;
+                  const rendered = section.items.map((item, idx) => renderItem(item, flatCursor++, idx));
+                  return (
+                    <div key={section.id} role="group" aria-labelledby={headingId}>
+                      <div className={cn("flex items-center justify-between px-2.5 pb-1", si === 0 ? "pt-1.5" : "pt-3")}>
+                        <span id={headingId} className="text-[11.5px] font-semibold tracking-wide text-muted-foreground uppercase">
+                          {section.title}
+                        </span>
+                        {section.more && (
+                          <button
+                            type="button"
+                            className="inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[11.5px] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                            onMouseDown={(e) => e.preventDefault()}
+                            onClick={section.more.onClick}
+                          >
+                            <span>{tr("decks.common.all")} ({fmtNumber(section.more.count)})</span>
+                            <ChevronRight className="size-3" aria-hidden />
+                          </button>
+                        )}
+                      </div>
+                      {rendered}
                     </div>
-                    {rendered}
-                  </div>
-                );
-              })
+                  );
+                })}
+                {decks === null && effectiveScope === "all" && (
+                  <div className="px-3 py-2 text-center text-xs text-muted-foreground">{tr("decks.finder.loadingDecks")}</div>
+                )}
+              </>
             )}
           </div>
         )}

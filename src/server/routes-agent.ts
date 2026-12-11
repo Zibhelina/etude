@@ -89,6 +89,20 @@ export function agentRoutes(app: Hono, etude: Etude) {
     const id = c.req.param("id");
     return c.json({ ...agent.conversation(id), running: agent.runningTurn(id), tasks: agent.backgroundTasks(id) });
   });
+  app.get("/api/agent/tasks", (c) => {
+    const raw = c.req.query("ids") ?? "";
+    const ids = [...new Set(raw.split(",").map((s) => s.trim()).filter(Boolean))].slice(0, 50);
+    const tasks: Record<string, ReturnType<typeof agent.backgroundTasks>> = {};
+    for (const id of ids) {
+      try {
+        agent.conversation(id);
+        tasks[id] = agent.backgroundTasks(id);
+      } catch {
+        // Ignore unknown or deleted conversations.
+      }
+    }
+    return c.json({ tasks }, 200, { "Cache-Control": "no-store" });
+  });
   app.get("/api/agent/conversations/:id/tasks", (c) => {
     const id = c.req.param("id");
     agent.conversation(id);
@@ -197,6 +211,51 @@ export function agentRoutes(app: Hono, etude: Etude) {
     // The iPhone app: a provider not agreed to yet gets nothing; the app asks and sends the same message again.
     const need = agent.consentNeeded(id, typeof b.model === "string" ? b.model : null);
     if (need) return c.json({ error: need.message, code: "ai_consent", provider: need.provider }, 409);
+    const sendInput = {
+      text: String(b.text ?? ""),
+      attachments: Array.isArray(b.attachments) ? b.attachments.map(String) : [],
+      model: b.model ?? undefined,
+      effort: typeof b.effort === "string" ? b.effort : undefined,
+      controls:
+        b.controls && typeof b.controls === "object"
+          ? (Object.fromEntries(Object.entries(b.controls).filter(([, v]) => typeof v === "string").slice(0, 8)) as Record<string, string>)
+          : undefined,
+      page: typeof b.page === "string" ? b.page : undefined,
+      view: cleanView(b.view),
+    };
+    // Async mode (used with /api/ws): starts the turn and frees the HTTP/1.1 connection immediately after `start`.
+    if (b.async === true || c.req.query("async") === "1") {
+      let resolveStart!: (ev: Extract<AgentEvent, { type: "start" }>) => void;
+      let rejectStart!: (err: unknown) => void;
+      let settled = false;
+      const started = new Promise<Extract<AgentEvent, { type: "start" }>>((res, rej) => {
+        resolveStart = res;
+        rejectStart = rej;
+      });
+      void agent
+        .send(id, sendInput, (e) => {
+          if (!settled && e.type === "start") {
+            settled = true;
+            resolveStart(e);
+          }
+        })
+        .catch((err) => {
+          if (!settled) {
+            settled = true;
+            rejectStart(err);
+          } else {
+            console.error("[agent] async turn failed after start:", err);
+          }
+        })
+        .finally(() => {
+          if (!settled) {
+            settled = true;
+            rejectStart(new AgentError("turn ended before starting", 500));
+          }
+        });
+      const startEv = await started;
+      return c.json({ turnId: startEv.turnId, conversation: startEv.conversation, userMessage: startEv.userMessage });
+    }
     return streamSSE(c, async (sse) => {
       const queue: AgentEvent[] = [];
       let wake: (() => void) | null = null;
@@ -206,7 +265,7 @@ export function agentRoutes(app: Hono, etude: Etude) {
         wake?.();
       };
       const turn = agent
-        .send(id, { text: String(b.text ?? ""), attachments: Array.isArray(b.attachments) ? b.attachments.map(String) : [], model: b.model ?? undefined, effort: typeof b.effort === "string" ? b.effort : undefined, controls: b.controls && typeof b.controls === "object" ? Object.fromEntries(Object.entries(b.controls).filter(([, v]) => typeof v === "string").slice(0, 8)) as Record<string, string> : undefined, page: typeof b.page === "string" ? b.page : undefined, view: cleanView(b.view) }, push)
+        .send(id, sendInput, push)
         .catch((e) => push({ type: "error", error: (e as Error).message }))
         .finally(() => {
           finished = true;
@@ -243,10 +302,18 @@ export function agentRoutes(app: Hono, etude: Etude) {
     const id = c.req.param("turn");
     const queue: { e: AgentEvent; replay: boolean }[] = [];
     let wake: (() => void) | null = null;
-    const stopFollowing = agent.follow(id, (e, replay) => {
-      queue.push({ e, replay });
-      wake?.();
-    });
+    let ended = false;
+    const stopFollowing = agent.follow(
+      id,
+      (e, replay) => {
+        queue.push({ e, replay });
+        wake?.();
+      },
+      () => {
+        ended = true;
+        wake?.();
+      },
+    );
     if (!stopFollowing) throw new AgentError("that turn is over", 404);
     return streamSSE(c, async (sse) => {
       let gone = false;
@@ -262,7 +329,7 @@ export function agentRoutes(app: Hono, etude: Etude) {
             await sse.writeSSE({ event: e.type, data: JSON.stringify(replay ? { ...e, replay } : e) });
             if (e.type === "done") return;
           }
-          if (gone) return;
+          if (gone || ended) return;
           // A ping every 15 s; a turn that died without `done` ends the stream on the second quiet one.
           const woke = await new Promise<boolean>((r) => {
             const t = setTimeout(() => r(false), 15_000);

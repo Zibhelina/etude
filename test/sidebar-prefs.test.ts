@@ -19,6 +19,7 @@ import {
   markDesktopHomeMigrationDone,
   matchWorkspacePreset,
   migrateExistingDesktopHome,
+  needsAsyncDesktopHomeMigration,
   resetSidebarItems,
   resetSidebarPrefs,
   setSidebarItemVisible,
@@ -303,5 +304,35 @@ describe("sidebar-prefs store", () => {
     syncSidebarPrefsFromStorage();
     assert.equal(migrateExistingDesktopHome({ phone: true, hasExistingData: true }), false);
     assert.equal(getWorkspaceHome(), "/start");
+  });
+
+  it("defers initial desktop '/' redirect until async onboarding confirms seasoned vs fresh install", () => {
+    // 1. Fresh localStorage on desktop: sync migration returns false and async migration is still pending.
+    assert.equal(migrateExistingDesktopHome({ phone: false }), false);
+    assert.equal(needsAsyncDesktopHomeMigration({ phone: false }), true);
+    assert.equal(needsAsyncDesktopHomeMigration({ phone: true }), false, "mobile never defers");
+
+    // 2. Async onboarding reports seasoned install (done && !show) -> pins '/' and clears pending state.
+    assert.equal(migrateExistingDesktopHome({ phone: false, hasExistingData: true }), true);
+    assert.equal(needsAsyncDesktopHomeMigration({ phone: false }), false);
+    assert.equal(getWorkspaceHome(), "/");
+    assert.equal(store.getItem(WORKSPACE_HOME_KEY), "/");
+    assert.equal(store.getItem(WORKSPACE_HOME_MIGRATED_KEY), "1");
+
+    // 3. Fresh localStorage on desktop where async onboarding reports a brand-new install -> marks done, keeps '/start'.
+    store.clear();
+    syncSidebarPrefsFromStorage();
+    assert.equal(migrateExistingDesktopHome({ phone: false }), false);
+    assert.equal(needsAsyncDesktopHomeMigration({ phone: false }), true);
+    markDesktopHomeMigrationDone();
+    assert.equal(needsAsyncDesktopHomeMigration({ phone: false }), false);
+    assert.equal(getWorkspaceHome(), "/start");
+    assert.equal(store.getItem(WORKSPACE_HOME_KEY), null);
+
+    // 4. Desktop with explicit workspace home already saved never defers.
+    store.clear();
+    store.setItem(WORKSPACE_HOME_KEY, "/notes");
+    syncSidebarPrefsFromStorage();
+    assert.equal(needsAsyncDesktopHomeMigration({ phone: false }), false);
   });
 });

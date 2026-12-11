@@ -255,6 +255,35 @@ describe("Dwell filter and sync-log quarantine", () => {
       cleanup();
     }
   });
+
+  it("promotes canvases and PDFs in Jump Back In when >= 10s dwell is recorded under page:<id>", async () => {
+    const { e, cleanup } = await openTemp();
+    try {
+      const t0 = new Date("2026-12-10T10:00:00Z");
+      const t1 = new Date("2026-12-10T11:00:00Z");
+      const t2 = new Date("2026-12-10T12:00:00Z");
+
+      const c1 = e.notes.create({ title: "Older Canvas", kind: "canvas" });
+      const c2 = e.notes.create({ title: "Newer Canvas", kind: "canvas" });
+      e.db.run("UPDATE notes SET updated = ?, created = ? WHERE id = ?", t0.toISOString(), t0.toISOString(), c1.id);
+      e.db.run("UPDATE notes SET updated = ?, created = ? WHERE id = ?", t1.toISOString(), t1.toISOString(), c2.id);
+
+      const before = buildHomeSummary(e, { now: t2 });
+      const canvasBefore = before.jumpBackIn.find((x) => x.kind === "canvas");
+      assert.equal(canvasBefore?.id, c2.id);
+
+      // App.tsx records /notes?id=<id> dwell under kind "page" for both pages and canvases.
+      const visit = recordHomeVisit(e, { kind: "page", id: c1.id, dwellMs: HOME_MIN_DWELL_MS, now: t2 });
+      assert.equal(visit.recorded, true);
+
+      const after = buildHomeSummary(e, { now: t2 });
+      const canvasAfter = after.jumpBackIn.find((x) => x.kind === "canvas");
+      assert.equal(canvasAfter?.id, c1.id);
+      assert.equal(canvasAfter?.updatedAt, t2.toISOString());
+    } finally {
+      cleanup();
+    }
+  });
 });
 
 describe("Non-destructive spread-backlog and study warmup queue", () => {

@@ -487,7 +487,7 @@ export function DesktopHome() {
   const progressPct = progressTotal > 0 ? Math.min(100, Math.round((summary.today.done / progressTotal) * 100)) : 0;
 
   return (
-    <main className="home-root" aria-labelledby="home-greeting" data-home-state={st}>
+    <div className="home-root" data-home-state={st}>
       <div className="home-scroll">
         <div className="home-col">
           {/* Greeting header */}
@@ -1169,6 +1169,6 @@ export function DesktopHome() {
           void load();
         }}
       />
-    </main>
+    </div>
   );
 }

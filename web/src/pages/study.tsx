@@ -315,7 +315,7 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
     } catch (e) {
       toast.error((e as Error).message);
     }
-  }, [scope.deck, scope.q, scope.ahead, scope.placement]);
+  }, [scope.deck, scope.q, scope.ahead, scope.placement, scope.warmup, scope.limit, scope.noNew, scope.order]);
 
   useEffect(() => {
     if (!startCard) {
@@ -513,7 +513,6 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
     const motion = !!el && !!currentKey && !reducedMotion() && !bare;
     const dur = Date.now() - shownAt.current;
     const st = studyRef.current;
-    if (scope.warmup && card.state === 2) warmupReviewedIds.current.add(card.cardId);
     st.cardsDone++;
     st.lastRating = rating;
     st.lastCardMs = dur;
@@ -531,7 +530,10 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
       },
     });
     const rated = api.rate(card.cardId, rating, { attemptId: attemptId ?? undefined, durationMs: dur, practice });
-    rated.then(() => emitPluginReview({ cardId: card.cardId, rating, deck: card.deck, durationMs: dur }), () => {}); // handled below; this keeps a fast failure from being reported as unhandled during the beat
+    rated.then(() => {
+      if (scope.warmup && card.state === 2) warmupReviewedIds.current.add(card.cardId);
+      emitPluginReview({ cardId: card.cardId, rating, deck: card.deck, durationMs: dur });
+    }, () => {}); // handled below; this keeps a fast failure from being reported as unhandled during the beat
     if (motion) await sleep(RATE_BEAT_MS);
     if (motion && el && currentKey) {
       setLeaving({ key: currentKey, card, rect: fixedRect(el), paper, done: false });
@@ -555,7 +557,7 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
     } finally {
       busy.current = false;
     }
-  }, [card, phase, attemptId, practice, load, currentKey, paper, bare, t, fmtNumber]);
+  }, [card, phase, attemptId, practice, load, currentKey, paper, bare, scope.warmup, scope.limit, scope.noNew, scope.order, t, fmtNumber]);
 
   // Start the fly-off once the leaving card is pinned where it was.
   useLayoutEffect(() => {
@@ -580,8 +582,13 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
     try {
       const r = await api.undo();
       if (!r) return toast(t("study.toast.nothingToUndo"));
+      warmupReviewedIds.current.delete(r.cardId);
+      const effectiveScope: Scope =
+        scope.warmup && scope.limit != null
+          ? { ...scope, limit: Math.max(0, scope.limit - warmupReviewedIds.current.size) }
+          : scope;
       const c = await api.card(r.cardId);
-      const cnt = await api.counts(scope);
+      const cnt = await api.counts(effectiveScope);
       setCounts(cnt);
       setCard(c);
       resetCard();
@@ -595,7 +602,7 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
     } finally {
       busy.current = false;
     }
-  }, [scope.deck, scope.q, scope.ahead]);
+  }, [scope.deck, scope.q, scope.ahead, scope.placement, scope.warmup, scope.limit, scope.noNew, scope.order]);
 
   /** A drill: record this result, then go straight into another run of the same card. */
   const again = useCallback(async () => {

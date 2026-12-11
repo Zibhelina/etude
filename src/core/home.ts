@@ -316,10 +316,17 @@ export function spreadBacklog(etude: Etude, opts: { days?: number; now?: Date } 
         due: c.due,
         ...(syncInstalled ? { syncDue: c.sync_due ?? null, syncDueAt: c.sync_due_at ?? null } : {}),
       });
-      // Bucket 0 stays due today; buckets 1..days-1 land on subsequent study days.
+      // Bucket 0 stays due today; buckets 1..days-1 land on subsequent study days (DST-safe local calendar arithmetic).
       const bucket = Math.floor((idx * days) / total);
-      const targetMs = dayStartDate.getTime() + bucket * 86_400_000 + 60_000;
-      const nextDue = new Date(targetMs).toISOString();
+      const nextDue = new Date(
+        dayStartDate.getFullYear(),
+        dayStartDate.getMonth(),
+        dayStartDate.getDate() + bucket,
+        dayStartDate.getHours(),
+        1,
+        0,
+        0,
+      ).toISOString();
       etude.db.run("UPDATE cards SET due = ? WHERE id = ?", nextDue, c.id);
       if (syncInstalled) {
         etude.db.run("UPDATE cards SET sync_due = ?, sync_due_at = ? WHERE id = ?", nextDue, stampIso, c.id);
@@ -895,8 +902,7 @@ export function buildHomeSummary(etude: Etude, opts: { now?: Date } = {}): HomeS
 
     const rankedNotes = noteRows
       .map((n) => {
-        const visitKey = `${n.kind}:${n.id}`;
-        const v = visits.get(visitKey);
+        const v = visits.get(`${n.kind}:${n.id}`) ?? visits.get(`page:${n.id}`);
         const rankTs = v && v.visitedAt > n.updated ? v.visitedAt : n.updated;
         return { n, rankTs, createdToday: n.created >= dayStartIso };
       })

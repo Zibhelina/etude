@@ -429,7 +429,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
 
   useEffect(() => {
     loadList();
-    openConv(asked && takeAsk ? null : kept.current.get());
+    openConv((asked || askedPrefill) && takeAsk ? null : kept.current.get());
     agentApi
       .models()
       .then((m) => setModels(m))
@@ -1552,6 +1552,7 @@ export function AgentPanel({ width, setWidth, onClose, onChanged, onProfile, clo
         const target = askedPrefill.convId;
         const existing = tabsRef.current.find((tab) => tab.conv === target);
         if (existing) {
+          askedPrefill = null;
           show(existing.key);
           return;
         }

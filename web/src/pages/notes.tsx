@@ -1207,8 +1207,9 @@ export function NotesPage({
   // The first time Notes opens on a collection it gets the tutorial (once: archived or deleted, it stays gone).
   const seeded = useRef<{ root: string; start: string | null } | null>(null);
   const tutorialTried = useRef(false);
+  const onNotesScreen = route === null;
   useEffect(() => {
-    if (deferTutorial) {
+    if (deferTutorial || !onNotesScreen) {
       void reload().catch(() => {});
       return;
     }
@@ -1219,7 +1220,7 @@ export function NotesPage({
       .then((r) => void (r.added && r.root && (seeded.current = { root: r.root, start: r.start })), () => {})
       .then(reload)
       .catch((e) => toast.error((e as Error).message));
-  }, [deferTutorial, reload]);
+  }, [deferTutorial, onNotesScreen, reload]);
   // A canvas made from a page's /canvas block shows up in the tree.
   useEffect(() => {
     const h = () => void reload().catch(() => {});

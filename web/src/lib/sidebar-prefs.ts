@@ -391,6 +391,19 @@ export function migrateExistingDesktopHome(opts: { phone?: boolean; hasExistingD
   return true;
 }
 
+/**
+ * True on desktop when neither `homeMigratedV1` nor an explicit `workspace.home` is persisted yet,
+ * meaning startup must wait for `api.onboarding()` before redirecting `/` to `/start` so an existing
+ * seasoned install with empty localStorage can still pin `"/"`.
+ */
+export function needsAsyncDesktopHomeMigration(opts: { phone?: boolean } = {}): boolean {
+  if (opts.phone) return false;
+  if (safeGet(WORKSPACE_HOME_MIGRATED_KEY) === "1") return false;
+  const explicitHome = safeGet(WORKSPACE_HOME_KEY);
+  if (explicitHome && isSidebarRoute(explicitHome)) return false;
+  return true;
+}
+
 /** Marks the one-time desktop home migration complete (called once a fresh install is confirmed). */
 export function markDesktopHomeMigrationDone(): void {
   if (safeGet(WORKSPACE_HOME_MIGRATED_KEY) !== "1") {

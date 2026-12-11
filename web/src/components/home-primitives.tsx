@@ -592,7 +592,7 @@ export function HomeErrorBlock({
 }) {
   const { t } = useI18n();
   return (
-    <main className="home-root" aria-labelledby="home-error-heading">
+    <div className="home-root">
       <div className="home-scroll">
         <div className="home-col pt-10">
           <HomeEmblem kind="error" className="mb-4" />
@@ -613,6 +613,6 @@ export function HomeErrorBlock({
           </div>
         </div>
       </div>
-    </main>
+    </div>
   );
 }

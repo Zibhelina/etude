@@ -53,7 +53,7 @@ import { isNativeApp } from "@/lib/platform";
 import { TooSmall, useTooSmall } from "@/components/too-small";
 import { reportShell, setShellHandler } from "@/lib/view-remote";
 import { setNotesPagesOpen, SHOW_CHATS_EVENT, useNotesPagesOpen } from "@/lib/sidebar-slot";
-import { applySidebarItemsPatch, applyWorkspacePreset, getSidebarPrefs, getWorkspaceHome, markDesktopHomeMigrationDone, migrateExistingDesktopHome, useSidebarPrefs, WORKSPACE_PRESETS_BY_ID } from "@/lib/sidebar-prefs";
+import { applySidebarItemsPatch, applyWorkspacePreset, getSidebarPrefs, getWorkspaceHome, markDesktopHomeMigrationDone, migrateExistingDesktopHome, needsAsyncDesktopHomeMigration, useSidebarPrefs, WORKSPACE_PRESETS_BY_ID } from "@/lib/sidebar-prefs";
 import { useHomeDwell } from "@/lib/dwell";
 import { refreshSidebarDueBadge } from "@/lib/home";
 import { isScreenPath } from "@/lib/screen-tabs";
@@ -77,7 +77,7 @@ function useOnboarding(skip: boolean, phone: boolean) {
         if (!live) return;
         if (!phone) {
           if (o.done && !o.show) migrateExistingDesktopHome({ phone: false, hasExistingData: true });
-          else if (o.show) markDesktopHomeMigrationDone();
+          else markDesktopHomeMigrationDone();
         }
         if (o.show) setOpen(true);
         setChecked(true);
@@ -223,18 +223,26 @@ export function App() {
   const [launchHref] = useState(() => path + (params.size ? `?${params}` : "") + (hash || ""));
   const fun = useFunMode();
   const phone = usePhone();
+  const [onboarding, setOnboarding, onboardingChecked] = useOnboarding(path === "/embed", phone);
   if (!initialHomeDone) migrateExistingDesktopHome({ phone });
+  const bareRoot = path === "/" && params.size === 0 && !hash;
+  const awaitingDesktopMigration =
+    !initialHomeDone && bareRoot && !onboardingChecked && needsAsyncDesktopHomeMigration({ phone });
   const workspaceHome = getWorkspaceHome();
   const resolvedHome = phone && workspaceHome === "/agents" ? "/ask" : workspaceHome;
   const pendingHome =
-    !initialHomeDone && path === "/" && params.size === 0 && !hash && resolvedHome !== "/" && !(phone && resolvedHome === "/notes")
+    !initialHomeDone &&
+    !awaitingDesktopMigration &&
+    bareRoot &&
+    resolvedHome !== "/" &&
+    !(phone && resolvedHome === "/notes")
       ? resolvedHome
       : null;
   useLayoutEffect(() => {
-    if (initialHomeDone) return;
+    if (initialHomeDone || awaitingDesktopMigration) return;
     initialHomeDone = true;
     if (pendingHome) navigate(pendingHome, { replace: true });
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [awaitingDesktopMigration, pendingHome]);
   const small = useTooSmall();
   // Fun mode on desktop and iPad: ⌘J and a tap on Minimi open his mini chat; the side panel is one click away from it.
   const minimiOff = useMinimiHidden();
@@ -312,14 +320,14 @@ export function App() {
   // Optional user-opted-in plugin Home screen override (suspended immediately in Safe Mode or via ?library=1;
   // yields to an initial workspace-home redirect so startup doesn't double-redirect).
   useEffect(() => {
-    if (pendingHome) return;
+    if (pendingHome || awaitingDesktopMigration) return;
     if (isNativeApp() || pluginUi.safeMode || !pluginUi.homeScreen) return;
     if (path !== "/" || params.has("library")) return;
     const { pluginId, screenId } = pluginUi.homeScreen;
     const sum = pluginUi.summaries.find((s) => s.pluginId === pluginId);
     if (!sum || !sum.screens.some((s) => s.id === screenId)) return;
     navigate(`/plugin/${encodeURIComponent(pluginId)}/${encodeURIComponent(screenId)}`, { replace: true });
-  }, [pendingHome, path, params, pluginUi.safeMode, pluginUi.homeScreen, pluginUi.summaries]);
+  }, [pendingHome, awaitingDesktopMigration, path, params, pluginUi.safeMode, pluginUi.homeScreen, pluginUi.summaries]);
   const studying = path === "/study" || path === "/watch";
   // Desktops: every screen (Library, Browse, a study session…) is a tab among the Notebook's panes. Phones keep
   // their screens one at a time, and a study session fills the phone.
@@ -399,7 +407,6 @@ export function App() {
   useEffect(() => {
     if (dataKey > 0) refreshSidebarDueBadge();
   }, [dataKey]);
-  const [onboarding, setOnboarding, onboardingChecked] = useOnboarding(path === "/embed", phone);
   const panelPresence = usePresence(agent.open, EXIT_MS.drawer);
   const miniPresence = usePresence(agent.mini, 245);
   const onboardingPresence = usePresence(onboarding, EXIT_MS.modal);
@@ -463,7 +470,7 @@ export function App() {
       });
     }
   }, [route, sbMode, pagesOpen, agent.open, phone, sidebarPrefs]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (pendingHome) return null;
+  if (pendingHome || awaitingDesktopMigration) return null;
   if (path === "/embed") {
     const deck = params.get("deck") ?? undefined;
     const q = params.get("q") ?? undefined;
@@ -545,7 +552,7 @@ export function App() {
             {phone && <ScreenSwap path={path} page={page} />}
             {!phone && (
               <div hidden={!onNotes && !inTabs} className="page-in et-screen-in">
-                <NotesPage id={onNotes ? notesId.current : null} route={inTabs ? route : null} active={onNotes || inTabs} deferTutorial={!onboardingChecked || onboarding} />
+                <NotesPage id={onNotes ? notesId.current : null} route={inTabs ? route : null} active={onNotes || inTabs} deferTutorial={!onboardingChecked || onboarding || !onNotes} />
               </div>
             )}
           </main>

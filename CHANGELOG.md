@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.8.11
+
+- **Eliminated desktop/browser infinite loading hangs (HTTP/1.1 connection pool starvation):** multiplexed live agent turns, external-agent background tasks, and window remote view commands over a single zero-dependency RFC 6455 WebSocket (`/api/ws`) per window with safe non-blocking HTTP fallbacks, keeping Chromium's 6-connection HTTP/1.1 pool completely free even with many open chat tabs, multiple windows, and parallel streaming replies.
+- **Command palette & Notebook responsiveness:** added stale-while-revalidate caching and request abort/timeout handling to the command palette (`Ctrl/⌘K`) so matched commands and pages render immediately instead of blocking behind "Loading your decks…", added in-flight guards to Notebook tree/folder and chat-list pollers, consolidated server background-task polling into one batched pass, and skipped server view polling in serverless browser/mobile builds.
+
 ## 3.8.10
 
 - **Etude AI onboarding, default model & Free-tier polish (#207, #208, #210):** set the default hosted Etude AI chat model to `meta/muse-ember-1.1`, added a highlighted **Etude AI (recommended)** onboarding path with integrated account sign-in, hid raw credit counts on the Free tier while surfacing a compact out-of-quota toast linking to Plans in Settings, and added an end-of-setup Settings note and desktop/web community invite step.

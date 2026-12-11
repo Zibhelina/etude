@@ -489,9 +489,12 @@ test("HTTP API endpoints, review forecast, and CLI verbs", async (t) => {
       body: method === "GET" ? undefined : JSON.stringify(json ?? {}),
     });
 
-  // Seed one studied card due tomorrow for forecast check.
+  // Seed one studied card due tomorrow (local noon) for forecast check.
+  const tomorrow = new Date(Date.now() + 86_400_000);
+  const tomorrowDay = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, "0")}-${String(tomorrow.getDate()).padStart(2, "0")}`;
+  const tomorrowIso = new Date(tomorrow.getFullYear(), tomorrow.getMonth(), tomorrow.getDate(), 12, 0, 0).toISOString();
   e.upsertItem({ id: "cal.card.1", type: "basic", deck: "Physics", fields: { front: "F?", back: "ma" } });
-  e.db.run("UPDATE cards SET state = 2, due = ? WHERE item_id = 'cal.card.1'", "2026-12-09T18:00:00.000Z");
+  e.db.run("UPDATE cards SET state = 2, due = ? WHERE item_id = 'cal.card.1'", tomorrowIso);
 
   const cals = (await (await req("GET", "/api/calendars")).json()) as any[];
   assert.equal(cals.length, 1);
@@ -513,10 +516,13 @@ test("HTTP API endpoints, review forecast, and CLI verbs", async (t) => {
   assert.equal(created.title, "Sprint Planning");
 
   const listed = (await (
-    await req("GET", "/api/calendar/events?start=2026-12-01&end=2026-12-31&forecast=1")
+    await req("GET", "/api/calendar/events?start=2026-12-01&end=2026-12-31")
   ).json()) as any;
   assert.equal(listed.events.length, 3);
-  assert.equal(listed.forecast["2026-12-09"], 1);
+  const forecastRes = (await (
+    await req("GET", `/api/calendar/events?start=${tomorrowDay}&end=${tomorrowDay}&forecast=1`)
+  ).json()) as any;
+  assert.equal(forecastRes.forecast[tomorrowDay], 1);
 
   // Scoped PATCH via HTTP API
   await req("PATCH", `/api/calendar/events/${created.id}`, {

@@ -2335,6 +2335,7 @@ export function Composer({ chat, phone, compact = false, below = false, active: 
   useEffect(() => {
     if (voiceState !== "recording") return;
     const onEsc = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
       if (e.key === "Escape") {
         e.preventDefault();
         cancelDictation();
@@ -2388,6 +2389,7 @@ export function Composer({ chat, phone, compact = false, below = false, active: 
       if (transcript) {
         const combined = textRef.current.trim() ? `${textRef.current.trimEnd()} ${transcript}` : transcript;
         if (autoSend && !busy) {
+          setExpanded(false);
           suggest(combined);
         } else {
           setText(combined);
@@ -2471,6 +2473,13 @@ export function Composer({ chat, phone, compact = false, below = false, active: 
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing) return;
       if (e.key === "Escape") {
+        if (
+          voiceDialogOpen ||
+          voiceState === "recording" ||
+          document.querySelector("[data-voice-dialog], [role=dialog][data-state=open]:not([data-agent-composer-fullscreen])")
+        ) {
+          return;
+        }
         e.preventDefault();
         e.stopPropagation();
         setExpanded(false);
@@ -2483,7 +2492,7 @@ export function Composer({ chat, phone, compact = false, below = false, active: 
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [expanded, handlePrimarySubmit]);
+  }, [expanded, voiceDialogOpen, voiceState, handlePrimarySubmit]);
 
   // What the ring's card says about this chat.
   const external = profile.brain.kind === "external";
@@ -2706,6 +2715,13 @@ export function Composer({ chat, phone, compact = false, below = false, active: 
 
   const handleEditorEscape = useCallback(() => {
     if (expanded) {
+      if (
+        voiceDialogOpen ||
+        voiceState === "recording" ||
+        document.querySelector("[data-voice-dialog], [role=dialog][data-state=open]:not([data-agent-composer-fullscreen])")
+      ) {
+        return false;
+      }
       setExpanded(false);
       return true;
     }
@@ -2714,7 +2730,7 @@ export function Composer({ chat, phone, compact = false, below = false, active: 
       return true;
     }
     return false;
-  }, [expanded, quote, setQuote]);
+  }, [expanded, voiceDialogOpen, voiceState, quote, setQuote]);
 
   const toggleExpand = useCallback(() => {
     setExpanded((v) => !v);

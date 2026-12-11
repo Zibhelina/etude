@@ -2669,7 +2669,7 @@ html:not(.dark) .achat-cm-stage .achat-spell-mark.is-hover {
 .achat-fs-overlay {
   position: fixed;
   inset: 0;
-  z-index: 80;
+  z-index: 50;
   display: flex;
   flex-direction: column;
   background: var(--background);

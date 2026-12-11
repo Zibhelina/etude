@@ -715,10 +715,12 @@ export function ComposerEditor({
         EditorView.updateListener.of((u) => {
           const sel = u.state.selection.main;
           if (u.docChanged) {
-            const isUndo = u.transactions.some((tr) => tr.isUserEvent("undo"));
-            cbRef.current.onChange(u.state.doc.toString(), { from: sel.from, to: sel.to, isUndo });
+            if (!syncingRef.current) {
+              const isUndo = u.transactions.some((tr) => tr.isUserEvent("undo"));
+              cbRef.current.onChange(u.state.doc.toString(), { from: sel.from, to: sel.to, isUndo });
+            }
             requestAnimationFrame(() => checkExpandable());
-          } else if (u.selectionSet) {
+          } else if (u.selectionSet && !syncingRef.current) {
             cbRef.current.onSelectionChange?.({ from: sel.from, to: sel.to });
           }
           if (u.geometryChanged) {
@@ -739,6 +741,10 @@ export function ComposerEditor({
       ro?.disconnect();
       if (ghostTimerRef.current !== null) clearTimeout(ghostTimerRef.current);
       if (scrollTimerRef.current !== null) clearTimeout(scrollTimerRef.current);
+      if (reparentRafRef.current) {
+        cancelAnimationFrame(reparentRafRef.current);
+        reparentRafRef.current = 0;
+      }
       h.destroy();
       handleRef.current = null;
       viewRef.current = null;
@@ -747,14 +753,20 @@ export function ComposerEditor({
   }, []);
 
   // Sync external value changes (clear on send, slash-command fill, dictation, askEtude).
+  const syncingRef = useRef(false);
   useEffect(() => {
     const v = viewRef.current;
     if (!v) return;
     if (v.state.doc.toString() !== value) {
-      v.dispatch({
-        changes: { from: 0, to: v.state.doc.length, insert: value },
-        selection: { anchor: value.length },
-      });
+      syncingRef.current = true;
+      try {
+        v.dispatch({
+          changes: { from: 0, to: v.state.doc.length, insert: value },
+          selection: { anchor: value.length },
+        });
+      } finally {
+        syncingRef.current = false;
+      }
       requestAnimationFrame(() => checkExpandable());
     }
   }, [value, checkExpandable]);
@@ -775,15 +787,14 @@ export function ComposerEditor({
   }, [disabled]);
 
   // Reparent the persistent EditorView DOM between inline pill and fullscreen portal without losing history or cursor.
-  const prevExpandedRef = useRef(expanded);
+  const reparentRafRef = useRef(0);
   useLayoutEffect(() => {
     const v = viewRef.current;
     if (!v) return;
     const target = expanded && fullscreenHost ? fullscreenHost : inlineHostRef.current;
-    const changedMode = prevExpandedRef.current !== expanded;
-    prevExpandedRef.current = expanded;
+    const moved = Boolean(target && v.dom.parentElement !== target);
 
-    if (target && v.dom.parentElement !== target) {
+    if (moved && target) {
       target.appendChild(v.dom);
     }
     v.dispatch({
@@ -794,12 +805,14 @@ export function ComposerEditor({
     });
     v.requestMeasure();
     checkExpandable();
-    if (changedMode) {
-      requestAnimationFrame(() => {
-        v.requestMeasure();
-        if (expanded) v.focus();
-      });
-    }
+    if (!moved) return;
+    if (reparentRafRef.current) cancelAnimationFrame(reparentRafRef.current);
+    reparentRafRef.current = requestAnimationFrame(() => {
+      reparentRafRef.current = 0;
+      if (viewRef.current !== v) return;
+      v.requestMeasure();
+      v.focus();
+    });
   }, [expanded, fullscreenHost, compactStyle, phone, themeFor, attrsFor, checkExpandable]);
 
   // Push spellcheck marks into CodeMirror decorations.
@@ -848,7 +861,7 @@ export function ComposerEditor({
       const x = Math.round(Math.max(4, Math.min(wordLeft - TEXT_INSET_X, stageEl.clientWidth - popW - 4)));
       let side: "top" | "bottom" = "top";
       let y = Math.round(wordTop - popH - 5);
-      if (stageRect.top + y * scale < 8) {
+      if (y < 4 || stageRect.top + y * scale < 8) {
         side = "bottom";
         y = Math.round(wordBottom + 5);
       }

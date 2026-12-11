@@ -2,7 +2,7 @@
 // folded work rows, tool groups/rows, navigation rows, confirmation/permission cards,
 // background tasks bar, empty state, attachment chips, and the model picker.
 import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Ban, Check, ChevronDown, ChevronRight, Circle, CircleDot, Copy, CornerDownRight, FileText, ImageIcon, Layers, ListChecks, Loader2, Package, RotateCcw, Sparkles, Volume2, VolumeX, X } from "lucide-react";
+import { Ban, Check, ChevronDown, ChevronRight, Circle, CircleDot, Copy, CornerDownRight, FileText, ImageIcon, Layers, ListChecks, Loader2, Package, Pencil, RotateCcw, Sparkles, Volume2, VolumeX, X } from "lucide-react";
 import { toast } from "sonner";
 import { PickerSearch, SmoothFold, ThoughtRow } from "@/components/agent-controls";
 import { ReadAloudDialog } from "@/components/voice-dictation-dialog";
@@ -23,7 +23,7 @@ import { agentProfileNote } from "@/lib/agent-profile-note";
 import { Command, CommandEmpty, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
 import { citations, RichBlock, RichContext, RichMarkdown, SourceList, Zoom, richSegments } from "@/components/agent-rich";
 import { Markdown } from "@/components/markdown";
-import { splitQuotedMessage } from "@/lib/selection-text";
+import { formatQuotedMessage, splitQuotedMessage } from "@/lib/selection-text";
 import { Logo } from "@/components/logo";
 import { useMinimiFace } from "@/lib/minimi-face";
 import { useAskWelcome } from "@/lib/use-ask-welcome";
@@ -510,14 +510,121 @@ function UserBubbleText({ text, you, steer }: { text: string; you: boolean; stee
   );
 }
 
-function UserMessageView({ m, conv, launch }: { m: Message; conv: string; launch?: boolean }) {
+const userActionCls = "grid size-7 shrink-0 place-items-center rounded-md transition-colors outline-ring hover:bg-accent/70 hover:text-foreground focus-visible:outline-2";
+
+/** Copy and edit under one of the user's messages, shown on hover (always on touch). */
+function UserActionsRow({ text, onEdit }: { text: string; onEdit?(): void }) {
+  const { t } = useI18n();
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1600);
+    } catch {
+      toast.error(t("agent.message.copyFailed"));
+    }
+  };
+  return (
+    <div
+      data-agent-user-actions
+      className={cn(
+        "-mr-1 -mt-1 flex min-h-7 items-center gap-0.5 text-xs text-muted-foreground transition-opacity",
+        !copied && "opacity-0 group-focus-within/user:opacity-100 group-hover/user:opacity-100 pointer-coarse:opacity-100",
+      )}
+    >
+      <button type="button" onClick={() => void copy()} title={copied ? t("agent.message.copied") : t("agent.message.copy")} aria-label={copied ? t("agent.message.copied") : t("agent.message.copy")} data-agent-user-copy className={userActionCls}>
+        {copied ? <Check className="size-3.5 text-primary" strokeWidth={2.2} /> : <Copy className="size-3.5" strokeWidth={1.85} />}
+      </button>
+      {onEdit && (
+        <button type="button" onClick={onEdit} title={t("agent.message.edit")} aria-label={t("agent.message.edit")} data-agent-user-edit className={userActionCls}>
+          <Pencil className="size-3.5" strokeWidth={1.85} />
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** The user's message as an editable box. Sending takes the chat back to just before it; a quote it answered stays. */
+function UserEditBox({ text, onCancel, onSend }: { text: string; onCancel(): void; onSend(text: string): void }) {
+  const { t } = useI18n();
+  const parts = useMemo(() => splitQuotedMessage(text), [text]);
+  const [draft, setDraft] = useState(parts ? parts.body : text);
+  const box = useRef<HTMLTextAreaElement>(null);
+  const fit = () => {
+    const el = box.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 320)}px`;
+  };
+  useLayoutEffect(() => {
+    fit();
+    const el = box.current;
+    if (!el) return;
+    el.focus();
+    el.setSelectionRange(el.value.length, el.value.length);
+  }, []);
+  const words = draft.trim();
+  const changed = words && (parts ? formatQuotedMessage(parts.quote, words) : words) !== text.trim();
+  const send = () => {
+    if (!words) return;
+    if (!changed) return onCancel();
+    onSend(parts ? formatQuotedMessage(parts.quote, words) : words);
+  };
+  return (
+    <div data-agent-user-editing className="flex w-full max-w-[85%] flex-col gap-2 rounded-[20px] bg-[var(--et-user-bg)] px-3.5 py-2.5 text-[var(--et-user-ink)]">
+      {parts && (
+        <div className="achat-user-quote">
+          <CornerDownRight className="mt-0.5 size-3.5 shrink-0 opacity-65" aria-hidden="true" />
+          <Markdown className="achat-quote-md min-w-0 flex-1 whitespace-normal">{parts.quote}</Markdown>
+        </div>
+      )}
+      <textarea
+        ref={box}
+        value={draft}
+        rows={1}
+        aria-label={t("agent.message.editAria")}
+        onChange={(e) => {
+          setDraft(e.target.value);
+          fit();
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            e.preventDefault();
+            e.stopPropagation();
+            onCancel();
+          } else if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+            e.preventDefault();
+            send();
+          }
+        }}
+        className="w-full resize-none bg-transparent text-sm leading-normal outline-none [overflow-wrap:anywhere]"
+      />
+      <div className="flex items-center justify-end gap-1.5">
+        <Button type="button" size="sm" variant="ghost" className="h-7 rounded-full px-3" onClick={onCancel}>
+          {t("agent.message.editCancel")}
+        </Button>
+        <Button type="button" size="sm" className="h-7 rounded-full px-3" disabled={!words} onClick={send}>
+          {t("agent.message.editSend")}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function UserMessageView({ m, conv, launch, onEdit }: { m: Message; conv: string; launch?: boolean; onEdit?(m: Message, text: string): boolean }) {
   const bubble = useContext(BubbleContext);
   const you = useContext(YouContext) || bubble;
   const c = m.content as UserContent;
   const [anim, finishAnim] = useOneShotLaunch(!!launch, `u:${m.id}`);
+  const [editing, setEditing] = useState(false);
+  // A reply that started meanwhile (onEdit gone) closes the box; what was typed there isn't kept.
+  useEffect(() => {
+    if (!onEdit) setEditing(false);
+  }, [onEdit]);
   return (
     <div
-      className={cn(anim && "agent-user-launch", "flex flex-col items-end gap-1.5")}
+      className={cn(anim && "agent-user-launch", "group/user flex flex-col items-end gap-1.5")}
       onAnimationEnd={anim ? finishAnim : undefined}
       data-agent-user
       data-agent-msg-id={String(m.id)}
@@ -529,7 +636,14 @@ function UserMessageView({ m, conv, launch }: { m: Message; conv: string; launch
           ))}
         </div>
       )}
-      {c.text && <UserBubbleText text={c.text} you={you} />}
+      {editing && onEdit ? (
+        <UserEditBox text={c.text ?? ""} onCancel={() => setEditing(false)} onSend={(text) => onEdit(m, text) && setEditing(false)} />
+      ) : (
+        <>
+          {c.text && <UserBubbleText text={c.text} you={you} />}
+          {c.text && <UserActionsRow text={c.text} onEdit={onEdit ? () => setEditing(true) : undefined} />}
+        </>
+      )}
     </div>
   );
 }
@@ -800,8 +914,8 @@ function AssistantMessageView({ m, conv, last, onUndo }: { m: Message; conv: str
   );
 }
 
-export const MessageView = memo(function MessageView({ m, conv, last, launch, onUndo }: { m: Message; conv: string; last?: boolean; launch?: boolean; groups?: ModelGroup[]; onUndo?(m: Message): void }) {
-  if (m.role === "user") return <UserMessageView m={m} conv={conv} launch={launch} />;
+export const MessageView = memo(function MessageView({ m, conv, last, launch, onUndo, onEdit }: { m: Message; conv: string; last?: boolean; launch?: boolean; groups?: ModelGroup[]; onUndo?(m: Message): void; onEdit?(m: Message, text: string): boolean }) {
+  if (m.role === "user") return <UserMessageView m={m} conv={conv} launch={launch} onEdit={onEdit} />;
   return <AssistantMessageView m={m} conv={conv} last={last} onUndo={onUndo} />;
 });
 

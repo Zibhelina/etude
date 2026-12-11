@@ -16817,6 +16817,34 @@
     "description": "Visible user message sent to the assistant when clicking 'Make a card type'.",
     "kind": "sentence"
   },
+  "agent.message.copy": {
+    "description": "Hover button under one of the user's own messages in the assistant chat: copies the message text.",
+    "kind": "button"
+  },
+  "agent.message.copied": {
+    "description": "Tooltip on the copy button just after the user's message was copied.",
+    "kind": "tooltip"
+  },
+  "agent.message.copyFailed": {
+    "description": "Error toast when copying the user's message to the clipboard fails.",
+    "kind": "toast"
+  },
+  "agent.message.edit": {
+    "description": "Hover button under one of the user's own messages in the assistant chat: opens it for editing. Sending the edit takes the chat back to that message and the assistant answers again.",
+    "kind": "button"
+  },
+  "agent.message.editAria": {
+    "description": "Accessible label of the text box where the user edits one of their own chat messages.",
+    "kind": "aria-label"
+  },
+  "agent.message.editCancel": {
+    "description": "Button that closes the message editor without changing anything.",
+    "kind": "button"
+  },
+  "agent.message.editSend": {
+    "description": "Button that sends the edited message; the chat goes back to that point and the assistant replies again.",
+    "kind": "button"
+  },
   "agent.undo.done": {
     "description": "Success toast shown after undoing changes made by an assistant reply.",
     "kind": "toast"

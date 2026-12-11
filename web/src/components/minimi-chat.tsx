@@ -78,7 +78,7 @@ export function MinimiChat({ onClose, onExpand, onChanged, onProfile, presencePr
   const chat = useAgentChat({ onClose, onChanged, takeAsk: false, active: presenceProps?.["data-closing"] === undefined });
   // The corner shows whoever this chat is with, while it's open (App.tsx).
   useEffect(() => onProfile?.(chat.profile.id), [chat.profile.id]);
-  const { conv, profile, live, busy, scroller, fileInput, stick, openConv, addFiles, answer, undo, removeConv, notConfigured, messages, empty, suggest } = chat;
+  const { conv, profile, live, busy, scroller, fileInput, stick, openConv, addFiles, answer, undo, edit, removeConv, notConfigured, messages, empty, suggest } = chat;
   const richHost = useMemo(() => ({ conv: conv?.id ?? "", send: suggest }), [conv?.id, suggest]);
   const fun = useFunMode();
   const minimi = profile.id === MINIMI_PROFILE_ID;
@@ -148,7 +148,7 @@ export function MinimiChat({ onClose, onExpand, onChanged, onProfile, presencePr
             <RichContext.Provider value={richHost}>
             <div className="flex flex-col gap-2.5">
               {messages.map((m, i) => (
-                <MessageView key={m.id} m={m} conv={conv!.id} last={i === messages.length - 1 && !live} onUndo={undo} />
+                <MessageView key={m.id} m={m} conv={conv!.id} last={i === messages.length - 1 && !live} onUndo={undo} onEdit={busy ? undefined : edit} />
               ))}
               {live && (
                 <>

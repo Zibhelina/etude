@@ -654,15 +654,38 @@ export class Agent {
     this.store.setKv(`compact:${id}`, null);
     this.store.setKv(`cleared:${id}`, null);
     rmSync(join(this.attachmentDir, id), { recursive: true, force: true });
-    const def = row.acp_agent && row.acp_session ? this.agentDefs().find((a) => a.id === row.acp_agent) : undefined;
-    if (!def || !acpAvailable()) return { deleted: id };
+    const agentSession = await this.dropAgentSession(row.acp_agent, row.acp_session);
+    return agentSession ? { deleted: id, agentSession } : { deleted: id };
+  }
+
+  /** Deletes a session no chat uses anymore from the agent's own history, when the agent keeps one (Hermes). */
+  private async dropAgentSession(agentId: string | null | undefined, sessionId: string | null | undefined): Promise<{ id: string; deleted: boolean; error?: string } | undefined> {
+    const def = agentId && sessionId ? this.agentDefs().find((a) => a.id === agentId) : undefined;
+    if (!def || !sessionId || !acpAvailable()) return undefined;
     const { deleteAgentSession, sessionDeleteCommand } = await import("./acp.ts");
     // Another chat on the same session (none should be) keeps it.
-    if (!sessionDeleteCommand(def, row.acp_session) || this.store.get("SELECT 1 AS x FROM agent_conversations WHERE acp_session = ?", row.acp_session)) return { deleted: id };
-    this.acp?.peek(def.id)?.sessions.delete(row.acp_session);
-    for (const [k, v] of this.spare) if (v.sessionId === row.acp_session) this.spare.delete(k);
-    const r = await deleteAgentSession(def, row.acp_session);
-    return { deleted: id, agentSession: { id: row.acp_session, ...r } };
+    if (!sessionDeleteCommand(def, sessionId) || this.store.get("SELECT 1 AS x FROM agent_conversations WHERE acp_session = ?", sessionId)) return undefined;
+    this.acp?.peek(def.id)?.sessions.delete(sessionId);
+    for (const [k, v] of this.spare) if (v.sessionId === sessionId) this.spare.delete(k);
+    return { id: sessionId, ...(await deleteAgentSession(def, sessionId)) };
+  }
+
+  /**
+   * Takes a chat back to just before one of the user's messages: it and everything after it go, with a summary or a
+   * /clear that reached past it. An external agent's session goes too, so its next message opens a new one that gets
+   * what's left as text. Changes made to the collection stay.
+   */
+  private rewind(convId: string, messageId: number) {
+    const row = this.store.get("SELECT role FROM agent_messages WHERE id = ? AND conversation_id = ?", messageId, convId) as { role: string } | undefined;
+    if (!row) throw new AgentError("that message isn't in this conversation", 404);
+    if (row.role !== "user") throw new AgentError("only the user's own messages can be edited");
+    this.store.run("DELETE FROM agent_messages WHERE conversation_id = ? AND id >= ?", convId, messageId);
+    if (this.clearedAt(convId) >= messageId) this.store.setKv(`cleared:${convId}`, null);
+    if ((this.compaction(convId)?.upTo ?? 0) >= messageId) this.store.setKv(`compact:${convId}`, null);
+    const s = this.store.get("SELECT acp_agent, acp_session FROM agent_conversations WHERE id = ?", convId) as { acp_agent: string | null; acp_session: string | null } | undefined;
+    if (!s?.acp_session) return;
+    this.store.run("UPDATE agent_conversations SET acp_session = NULL WHERE id = ?", convId);
+    void this.dropAgentSession(s.acp_agent, s.acp_session).catch(() => {});
   }
 
   /** Names a conversation by hand; automatic titles stop for it. */
@@ -1853,12 +1876,18 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
       if (need) throw Object.assign(new AgentError(need.message, 409), { code: "ai_consent", provider: need.provider });
       if (pick && pick !== conv.model) this.setConversationModel(convId, pick);
       if (agentDef && model !== conv.model) this.store.run("UPDATE agent_conversations SET model = ? WHERE id = ?", model, convId);
+      // An edit of the first message starts the chat over, so an automatic title follows the new words.
+      let restart = false;
+      if (input.replace !== undefined) {
+        this.rewind(convId, input.replace);
+        restart = conv.autoTitle && !this.store.get("SELECT 1 AS x FROM agent_messages WHERE conversation_id = ? LIMIT 1", convId);
+      }
 
       history = this.history(convId);
       userContent = { text, attachments: metas };
       const t = now();
       uid = Number(this.store.run("INSERT INTO agent_messages (conversation_id, role, content, created) VALUES (?, 'user', ?, ?)", convId, JSON.stringify(userContent), t).lastInsertRowid);
-      if (!conv.title) this.store.run("UPDATE agent_conversations SET title = ? WHERE id = ?", (text || metas[0]?.name || "New chat").replace(/\s+/g, " ").slice(0, 60), convId);
+      if (!conv.title || restart) this.store.run("UPDATE agent_conversations SET title = ? WHERE id = ?", (text || metas[0]?.name || "New chat").replace(/\s+/g, " ").slice(0, 60), convId);
       this.store.run("UPDATE agent_conversations SET updated = ? WHERE id = ?", t, convId);
 
       turn = { id: randomUUID().slice(0, 12), conversationId: convId, abort: new AbortController(), pending: new Map(), looks: new Map() };
@@ -2195,7 +2224,8 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
     // A new session in a chat that already has messages (another harness picked, or a session the agent couldn't
     // load): the agent gets the conversation so far as text with this message, so it carries on from it.
     const before = fresh && !slash ? this.transcript(earlier, profile.name) : "";
-    if (before) {
+    // After an edit, the new session is how the chat went back, not news worth a line.
+    if (before && input.replace === undefined) {
       const harness = harnessesOf(profile.brain).find((h) => h.agent === def.id)?.name;
       const note = harness ? `_${profile.name} carries on in ${harness}, in a new session that gets the earlier messages as text._\n\n` : `_${name} picks this chat up in a new session, with the earlier messages as text._\n\n`;
       items.push({ type: "text", text: note });

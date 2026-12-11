@@ -591,6 +591,7 @@ These work on every command, before or after the command words.
   - [`plugin uninstall`](#plugin-uninstall) Uninstall a plugin and remove its collection storage (user-only).
 - **agent**: The in-app assistant: ask it to change your collection, list and manage its conversations (`etude agent` alone runs `list`)
   - [`agent ask`](#agent-ask) Send a message to the assistant and wait for its reply. It can run Etude commands on the collection.
+  - [`agent edit`](#agent-edit) Rewrite one of your messages and send it again: the conversation goes back to just before it, and the assistant answers the new words.
   - [`agent list`](#agent-list) Conversations with the assistant, newest first.
   - [`agent show`](#agent-show) One conversation with all its messages, the commands run and their output.
   - [`agent cwd`](#agent-cwd) Set or clear the working folder for a conversation with an external agent.
@@ -9432,6 +9433,38 @@ etude agent ask "make a deck from these notes" --attach notes.md
 etude agent ask -c 1a2b3c4d "now move it under Languages"
 etude agent ask --profile tutor --cwd ~/Projects/my-app "inspect this repo"
 etude agent ask --model openrouter:deepseek/deepseek-v4.1-flash-1017 "switch to the Nord theme"
+```
+
+### etude agent edit
+
+<a id="agent-edit"></a>
+
+Rewrite one of your messages and send it again: the conversation goes back to just before it, and the assistant answers the new words.
+
+The message and everything after it are removed from the conversation (an external agent starts a new session that gets the earlier messages as text). The message's attachments go again unless --attach is given. Changes the assistant made to the collection stay; use `etude agent undo` first to put them back.
+
+```
+etude agent edit <id> <message> <text...> [flags]
+```
+
+*writes*
+
+| Argument | Description |
+| --- | --- |
+| `id` | Conversation id. |
+| `message` | The user message to edit (see `agent show`). |
+| `text...` | The new words. |
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `-m, --model <REF>` | string | Model ref for a profile whose brain is a model (see `agent ask`). |
+| `--attach <FILE> (repeatable)` | string | Attach these files instead of the message's own. Repeat for several. |
+| `-y, --yes` | boolean | Allow destructive commands without asking. |
+
+Output: { conversation, profile, cwd?, reply, commands: [{ command, status, exit }], changed, canUndo, model, ms, error? }
+
+```sh
+etude agent edit 1a2b3c4d 42 "make it 20 cards, not 10"
 ```
 
 ### etude agent list

@@ -246,4 +246,6 @@ export interface SendInput {
   effort?: AgentEffort;
   /** Approve every confirmation without asking (CLI --yes). */
   autoConfirm?: boolean | "deny";
+  /** An edit: this user message and everything after it go first, and the new message takes its place. */
+  replace?: number;
 }

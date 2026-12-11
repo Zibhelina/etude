@@ -2,20 +2,23 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { ArrowUpLeft, ArrowUpToLine, BarChart3, CalendarClock, ChevronRight, FastForward, FolderInput, GripVertical, Pencil, Play, Plus, Search, SlidersHorizontal, Smile, Upload, Eye } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { relative, type DeckNode } from "@/lib/api";
+import { api, relative, type DeckNode } from "@/lib/api";
 import { safeJsonParse } from "@/lib/http";
 import { CoursesSection } from "@/components/library-courses";
 import { navigate } from "@/lib/router";
 import { cssZoom } from "@/lib/pane-zoom";
 import { cn } from "@/lib/utils";
 import { EXIT_MS, usePresence, useRetainedValue } from "@/lib/motion-presence";
-import { EmptyState, Page } from "@/components/page";
+import { Page } from "@/components/page";
 import { childrenOf, clashes, leafOf, moveDeck, MoveDeckDialog, parentOf } from "@/components/move-deck";
 import { usePhone } from "@/lib/phone";
 import { PhoneDecks } from "@/components/phone-decks";
 import { DeckContextMenu, type DeckMenuEntry, useDeckActions } from "@/components/deck-actions";
 import { ChangeIconDialog, DeckBadge } from "@/components/deck-icon";
-import { DonePanel, isStarterLibrary, SessionCard, StarterShelf, StreakCelebration, useMilestone } from "@/components/library-session";
+import { DonePanel, SessionCard, StreakCelebration, useMilestone } from "@/components/library-session";
+import { HomeCoverShelf } from "@/components/home-primitives";
+import { announceDataChange } from "@/components/agent-panel";
+import type { HomeSummary } from "@/lib/home";
 import { ArchivePage } from "@/pages/archive";
 import { ArchiveLink, useArchiveCount } from "@/components/archive-link";
 import { FINDER_KEY, openDeckFinder } from "@/components/deck-finder";
@@ -261,16 +264,13 @@ function DesktopDecks() {
       <LibraryHeader onImport={reload} onNew={() => setCreating(true)} hasDecks={!!decks?.length} />
 
       {decks && decks.length === 0 && courses.length === 0 && (
-        <EmptyState title={t("decks.list.emptyTitle")} action={<><ImportButton onDone={reload} /><Button size="sm" className="gap-1.5" onClick={() => setCreating(true)}><Plus className="size-4" />{t("decks.common.newDeck")}</Button></>}>
-          {t("decks.list.emptyBody")}
-        </EmptyState>
+        <EmptyLibraryLaunchpad onImport={pickImport} onNewDeck={() => setCreating(true)} onChanged={reload} />
       )}
       {!decks && <div className="et-shimmer h-56 rounded-[24px]" />}
 
       {decks && decks.length > 0 && (
         <div className="@container" data-loaded-fade>
           {allDone ? <DonePanel decks={decks} stats={stats} /> : due > 0 ? <SessionCard decks={decks} stats={stats} /> : null}
-          {isStarterLibrary(decks, courses.length) && <StarterShelf onImport={pickImport} />}
         </div>
       )}
 
@@ -435,6 +435,101 @@ function DesktopDecks() {
       <ChangeIconDialog deck={iconFor?.name ?? null} icon={iconFor?.icon ?? null} counts={iconFor} open={!!iconFor} onOpenChange={(o) => !o && setIconFor(null)} onSaved={() => reload()} />
       <StreakCelebration open={milestone.show && Boolean(stats)} stats={stats} onClose={milestone.close} />
     </Page>
+  );
+}
+
+/** Focused, zero-dead-end Deck Launchpad when the user has 0 decks and 0 courses (Spec §6.2). */
+const EMPTY_FREE_PICKS: HomeSummary["discovery"]["freeMarketDecks"] = [
+  { slug: "countries-of-the-world", title: "Countries of the World", hook: "Interactive map", artKey: "countries", coverUrl: null, installed: false },
+  { slug: "periodic-table", title: "Periodic Table", hook: "Symbols and groups", artKey: "periodic", coverUrl: null, installed: false },
+  { slug: "morse-code-letters", title: "Morse Code", hook: "Listen and tap", artKey: "morse", coverUrl: null, installed: false },
+];
+
+function EmptyLibraryLaunchpad({ onImport, onNewDeck, onChanged }: { onImport(): void; onNewDeck(): void; onChanged(): void }) {
+  const { t } = useI18n();
+  const [installingSlug, setInstallingSlug] = useState<string | null>(null);
+  const [tourBusy, setTourBusy] = useState(false);
+
+  const installPick = async (deck: HomeSummary["discovery"]["freeMarketDecks"][number]) => {
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      toast.info(t("home.market.offlineNotice"));
+      return;
+    }
+    setInstallingSlug(deck.slug);
+    try {
+      const res = await api.marketInstall(deck.slug, "deck");
+      announceDataChange();
+      onChanged();
+      const installedName = res.ids?.[0] ?? deck.title;
+      toast.success(t("home.market.installedToast", { title: deck.title }), {
+        action: { label: t("home.market.open"), onClick: () => navigate(`/deck?name=${enc(installedName)}`) },
+      });
+    } catch (e) {
+      toast.error(t("home.market.installFailed"), { description: e instanceof Error ? e.message : undefined });
+    } finally {
+      setInstallingSlug(null);
+    }
+  };
+
+  const launchShowcase = async () => {
+    if (tourBusy) return;
+    setTourBusy(true);
+    try {
+      const pack = JSON.parse((await import("../../../examples/showcase.pack.json?raw")).default);
+      await api.importPack(pack);
+      announceDataChange();
+      onChanged();
+      navigate(`/watch?deck=${enc("Etude Showcase")}`);
+    } catch (e) {
+      toast.error(t("settings.onboarding.showcaseFailed"), { description: e instanceof Error ? e.message.slice(0, 240) : undefined });
+    } finally {
+      setTourBusy(false);
+    }
+  };
+
+  return (
+    <section className="py-6" aria-labelledby="decks-empty-heading" data-loaded-fade>
+      <h2 id="decks-empty-heading" className="text-[24px] leading-[1.2] font-semibold tracking-[-0.025em] text-foreground">
+        {t("decks.empty.title")}
+      </h2>
+      <p className="mt-2 max-w-[36rem] text-[15px] leading-relaxed text-muted-foreground">
+        {t("decks.empty.body")}
+      </p>
+
+      <div className="mt-7">
+        <HomeCoverShelf
+          decks={EMPTY_FREE_PICKS}
+          installingSlug={installingSlug}
+          onSelect={(d) => void installPick(d)}
+          columns={3}
+        />
+      </div>
+
+      <div className="mt-7 flex flex-wrap items-center gap-2.5">
+        <Button onClick={() => navigate("/market?kind=deck&filter=free")} className="rounded-full px-5">
+          {t("decks.empty.exploreFreeMarket")}
+        </Button>
+        <Button variant="outline" onClick={onImport} className="gap-2 rounded-full px-4">
+          <Upload className="size-4" />
+          {t("decks.empty.importAnki")}
+        </Button>
+        <Button variant="ghost" onClick={onNewDeck} className="gap-1.5 rounded-full px-4">
+          <Plus className="size-4" />
+          {t("decks.empty.newBlankDeck")}
+        </Button>
+      </div>
+
+      <div className="mt-4">
+        <button
+          type="button"
+          disabled={tourBusy}
+          onClick={() => void launchShowcase()}
+          className="text-[13.5px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+        >
+          {t("decks.empty.tryShowcase")}
+        </button>
+      </div>
+    </section>
   );
 }
 

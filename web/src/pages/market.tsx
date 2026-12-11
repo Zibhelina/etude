@@ -136,12 +136,14 @@ export function MarketPage() {
   }, []);
   const { params } = useLocation();
   const filter = (params.get("kind") as Filter) || "all";
+  const freeOnly = params.get("filter") === "free";
   const sortParam = params.get("sort");
   const sort: MarketSort = isMarketSort(sortParam) ? sortParam : DEFAULT_MARKET_SORT;
-  /** The list's address: ?kind= and ?sort= when they aren't the defaults. */
-  const listUrl = (f: Filter, s: MarketSort) => {
+  /** The list's address: ?kind=, ?filter=free, and ?sort= when they aren't the defaults. */
+  const listUrl = (f: Filter, s: MarketSort, free = freeOnly) => {
     const q = new URLSearchParams();
     if (f !== "all") q.set("kind", f);
+    if (free) q.set("filter", "free");
     if (s !== DEFAULT_MARKET_SORT) q.set("sort", s);
     return q.size ? `/market?${q}` : "/market";
   };
@@ -226,8 +228,8 @@ export function MarketPage() {
     return data.entries.find((e) => e.kind === k && e.id === id) ?? null;
   }, [data, want]);
   const openPaid = useMemo(() => (want?.startsWith("paid/") ? paid.entries.find((e) => e.listing === want.slice(5)) ?? null : null), [paid.entries, want]);
-  // Coming soon decks only where purchases may be shown: the store apps don't list them at all.
-  const soon = useMemo<Soon[]>(() => (canShowPurchases() ? (data?.comingSoon ?? []).map((e): Soon => ({ paid: false, soon: true, key: `soon/${e.id}`, e: { ...e, author: "Etude", installed: null } })) : []), [data]);
+  // Coming soon decks only where purchases may be shown and not filtered to free-only.
+  const soon = useMemo<Soon[]>(() => (canShowPurchases() && !freeOnly ? (data?.comingSoon ?? []).map((e): Soon => ({ paid: false, soon: true, key: `soon/${e.id}`, e: { ...e, author: "Etude", installed: null } })) : []), [data, freeOnly]);
   const openSoon = useMemo(() => (want?.startsWith("soon/") ? soon.find((x) => x.e.id === want.slice(5))?.e ?? null : null), [soon, want]);
   // Keys are the ?entry= value: kind/id, paid/<listing> or soon/<id>.
   const open = (it: AnyItem) => navigate(`/market?entry=${it.key}`);
@@ -259,11 +261,11 @@ export function MarketPage() {
   );
   const noticeFor = (author: string | null) => (author && isHidden(author) ? <HiddenNotice author={author} onShow={() => void showAuthor(author)} /> : null);
 
-  // ---- what Discover shows (phones stay plugin-free)
+  // ---- what Discover shows (phones stay plugin-free; ?filter=free strictly excludes paid listings)
   const items = useMemo<Item[]>(() => [
-    ...paid.entries.map((e): Item => ({ paid: true, key: `paid/${e.listing}`, e })),
+    ...(freeOnly ? [] : paid.entries.map((e): Item => ({ paid: true, key: `paid/${e.listing}`, e }))),
     ...(data?.entries ?? []).filter((e) => !isNativeApp() || e.kind !== "plugin").map((e): Item => ({ paid: false, key: `${e.kind}/${e.id}`, e })),
-  ].filter((it) => !(data?.hiddenAuthors ?? []).some((a) => sameAuthor(a, it.e.author))), [paid.entries, data]);
+  ].filter((it) => !(data?.hiddenAuthors ?? []).some((a) => sameAuthor(a, it.e.author))), [paid.entries, data, freeOnly]);
   const kindOf = (it: AnyItem): MarketKind => (it.paid ? "deck" : it.e.kind);
   const counts = useMemo(() => {
     const c = { all: 0, theme: 0, deck: 0, type: 0, plugin: 0, course: 0 } as Record<Filter, number>;
@@ -455,6 +457,17 @@ export function MarketPage() {
                   {t(FILTER_KEY[f])}
                 </button>
               ))}
+              {freeOnly && (
+                <button
+                  type="button"
+                  aria-pressed="true"
+                  onClick={() => navigate(listUrl(filter, sort, false), { replace: true })}
+                  className="inline-flex items-center gap-1"
+                >
+                  <span>{t("home.market.freeOnlyChip")}</span>
+                  <X className="size-3" aria-hidden="true" />
+                </button>
+              )}
             </div>
 
             {error ? (

@@ -75,7 +75,6 @@ import {
   AttachmentChip,
   BackgroundTasksBar,
   EmptyState,
-  EmptyStateLinks,
   LiveView,
   MessageView,
   ModelPicker,
@@ -96,11 +95,18 @@ const NATIVE_ATTACH = isNativeApp() ? "image/*,application/pdf,text/*,.md,.csv,.
 
 // Other screens can hand Ask Etude a request (e.g. "make a card type that..."): it opens a new conversation and sends it.
 const ASK_EVENT = "etude:ask";
+// Home and starter actions open Ask and prefill the composer (or focus a conversation) without ever auto-sending.
+const ASK_PREFILL_EVENT = "etude:ask-prefill";
 const OPEN_EVENT = "etude:agent-open";
 let asked: string | null = null;
+let askedPrefill: { text: string; convId?: string | null } | null = null;
 export function askEtude(text: string) {
   asked = text;
   window.dispatchEvent(new Event(ASK_EVENT));
+}
+export function prefillAskEtude(text: string, opts?: { convId?: string | null }) {
+  askedPrefill = { text, convId: opts?.convId ?? null };
+  window.dispatchEvent(new Event(ASK_PREFILL_EVENT));
 }
 
 /**
@@ -165,10 +171,12 @@ export function useAgentPanel(preferMini: () => boolean = () => false) {
     window.addEventListener("keydown", h);
     const ask = () => setOpen(true);
     window.addEventListener(ASK_EVENT, ask);
+    window.addEventListener(ASK_PREFILL_EVENT, ask);
     window.addEventListener(OPEN_EVENT, ask);
     return () => {
       window.removeEventListener("keydown", h);
       window.removeEventListener(ASK_EVENT, ask);
+      window.removeEventListener(ASK_PREFILL_EVENT, ask);
       window.removeEventListener(OPEN_EVENT, ask);
     };
   }, []);
@@ -812,24 +820,46 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
   const ready = atts.every((a) => !("uploading" in a));
 
   // A request handed over by another screen (askEtude): a fresh conversation, sent once a model is known.
+  // A prefill handover (prefillAskEtude): opens the target conversation (or a blank chat) and fills the composer WITHOUT auto-sending.
   const autoSend = useRef(false);
   useEffect(() => {
     if (!takeAsk) return;
     const take = () => {
-      if (asked == null) return;
-      openSeq.current++;
-      setConv(null);
-      setBgState({ convId: "", tasks: [] });
-      kept.current.set(null);
-      setText(asked);
-      asked = null;
-      autoSend.current = true;
-      requestAnimationFrame(() => input.current?.focus());
+      if (asked != null) {
+        openSeq.current++;
+        setConv(null);
+        setBgState({ convId: "", tasks: [] });
+        kept.current.set(null);
+        setText(asked);
+        asked = null;
+        autoSend.current = true;
+        requestAnimationFrame(() => input.current?.focus());
+        return;
+      }
+      if (askedPrefill != null) {
+        const req = askedPrefill;
+        askedPrefill = null;
+        autoSend.current = false;
+        if (req.convId) {
+          void openConv(req.convId);
+        } else {
+          openSeq.current++;
+          setConv(null);
+          setBgState({ convId: "", tasks: [] });
+          kept.current.set(null);
+        }
+        if (req.text) setText(req.text);
+        requestAnimationFrame(() => input.current?.focus());
+      }
     };
     take();
     if (takeAsk === "mount") return;
     window.addEventListener(ASK_EVENT, take);
-    return () => window.removeEventListener(ASK_EVENT, take);
+    window.addEventListener(ASK_PREFILL_EVENT, take);
+    return () => {
+      window.removeEventListener(ASK_EVENT, take);
+      window.removeEventListener(ASK_PREFILL_EVENT, take);
+    };
   }, []);
   useEffect(() => {
     if (!autoSend.current || !text.trim() || !models || busy) return;
@@ -1249,7 +1279,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
   const empty = !messages.length && !live;
   const canSend = (!!text.trim() || atts.length > 0) && ready && !notConfigured && !unavailable;
 
-  // A suggestion fills the composer, then sends on the next render (so `send` sees the text, even if it matched `text`).
+  // A suggestion fills the composer, then sends on the next render (used by slash commands, voice, and rich actions).
   const pendingSend = useRef<string | null>(null);
   const [sendSeq, setSendSeq] = useState(0);
   const busyRef = useRef(busy);
@@ -1259,6 +1289,12 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
     setText(t);
     pendingSend.current = t;
     setSendSeq((n) => n + 1);
+  }, []);
+  // Starter chips prefill the composer ONLY with zero auto-send.
+  const prefill = useCallback((prompt: string) => {
+    if (busyRef.current) return;
+    setText(prompt);
+    requestAnimationFrame(() => input.current?.focus());
   }, []);
   useEffect(() => {
     if (pendingSend.current !== null && text === pendingSend.current) {
@@ -1301,7 +1337,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
   const cwd = conv ? (conv.cwd ?? null) : (profile.brain.kind === "external" ? pendingCwd : null);
   // A side chat (/btw): where it was asked.
   const sideOf = (conv?.messages[0]?.content as UserContent | undefined)?.btw ?? (live?.user?.content as UserContent | undefined)?.btw ?? null;
-  return { sideQuestion, sideOf, phone, convs, conv, models, model: shownModel, profile, profiles, pickProfile, showModel, unavailable, text, setText, quote, setQuote, replyTo, atts, setAtts, live, busy, bgTasks, ready, scroller, logRef, input, fileInput, stick, lastScrollTop, scrollToBottom, openConv, pickModel, cwd, pickCwd, recentFolders, addFiles, send, stop, steer, canSteer, answer, undo, edit, rename, removeConv, touchConv, notConfigured, messages, empty, canSend, suggest, loadList, controls, commands, askCommands, pickControl, usage, reloadModels, reloadControls, consentDialog: consent.dialog };
+  return { sideQuestion, sideOf, phone, convs, conv, models, model: shownModel, profile, profiles, pickProfile, showModel, unavailable, text, setText, quote, setQuote, replyTo, atts, setAtts, live, busy, bgTasks, ready, scroller, logRef, input, fileInput, stick, lastScrollTop, scrollToBottom, openConv, pickModel, cwd, pickCwd, recentFolders, addFiles, send, stop, steer, canSteer, answer, undo, edit, rename, removeConv, touchConv, notConfigured, messages, empty, canSend, suggest, prefill, loadList, controls, commands, askCommands, pickControl, usage, reloadModels, reloadControls, consentDialog: consent.dialog };
 }
 
 /** A chat that was open in the Notebook goes back to the side panel as a tab; the panel opens if it was closed. */
@@ -1349,9 +1385,18 @@ export function AgentPanel({ width, setWidth, onClose, onChanged, onProfile, clo
   const askTab = useRef<string | null>(null);
   const [state, setState] = useState(() => {
     const s = savedTabs();
-    if (asked != null) {
+    if (asked != null || askedPrefill != null) {
+      const targetConv = askedPrefill?.convId ?? null;
       const cur = s.tabs.find((t) => t.key === s.active)!;
-      if (cur.conv) {
+      if (targetConv) {
+        const existing = s.tabs.find((t) => t.conv === targetConv);
+        if (existing) {
+          s.active = existing.key;
+        } else {
+          s.tabs.push({ key: tabKey(), conv: targetConv });
+          s.active = s.tabs[s.tabs.length - 1].key;
+        }
+      } else if (cur.conv) {
         s.tabs.push({ key: tabKey(), conv: null });
         s.active = s.tabs[s.tabs.length - 1].key;
       }
@@ -1498,12 +1543,28 @@ export function AgentPanel({ width, setWidth, onClose, onChanged, onProfile, clo
     close(t.key);
   };
 
-  // Something asked from another screen while the panel is open: a tab of its own.
+  // Something asked or prefilled from another screen while the panel is open: a tab of its own (or focus existing chat).
   useEffect(() => {
     const h = () => asked != null && add(true);
+    const hp = () => {
+      if (!askedPrefill) return;
+      if (askedPrefill.convId) {
+        const target = askedPrefill.convId;
+        const existing = tabsRef.current.find((tab) => tab.conv === target);
+        if (existing) {
+          show(existing.key);
+          return;
+        }
+      }
+      add(true);
+    };
     window.addEventListener(ASK_EVENT, h);
-    return () => window.removeEventListener(ASK_EVENT, h);
-  }, [add]);
+    window.addEventListener(ASK_PREFILL_EVENT, hp);
+    return () => {
+      window.removeEventListener(ASK_EVENT, h);
+      window.removeEventListener(ASK_PREFILL_EVENT, hp);
+    };
+  }, [add, show]);
 
   // Alt+1…9 picks a tab, Alt+T opens one, Alt+W closes the one in front. Ctrl+T / Ctrl+W do the same when you're in
   // the panel, or on a screen with no tabs of its own (everything but the Notebook).
@@ -1704,7 +1765,7 @@ const ChatTab = memo(function ChatTab({ tab, active, closing = false, ask, phone
     [docked, onOpenNew],
   );
   const chat = useAgentChat({ onClose, onChanged, takeAsk: ask ? "mount" : false, store, active: interactive, lastWith: false, onSide });
-  const { convs, conv, profile, profiles, busy, live, scroller, logRef, fileInput, stick, lastScrollTop, openConv, addFiles, answer, undo, edit, removeConv, touchConv, pickProfile, notConfigured, messages, empty, suggest, loadList } = chat;
+  const { convs, conv, profile, profiles, busy, live, scroller, logRef, fileInput, stick, lastScrollTop, openConv, addFiles, answer, undo, edit, removeConv, touchConv, pickProfile, notConfigured, messages, empty, suggest, prefill, loadList } = chat;
   const queryItems = useMemo(() => buildQueryRailEntries(messages, live?.user), [messages, live?.user]);
   const stopStick = useCallback(() => {
     stick.current = false;
@@ -1935,7 +1996,7 @@ const ChatTab = memo(function ChatTab({ tab, active, closing = false, ask, phone
             </div>
           ) : empty ? (
             <div className="mx-auto flex w-full max-w-[608px] flex-1 flex-col">
-              <EmptyState onPick={suggest} onFile={() => fileInput.current?.click()} today={emptyToday} seedKey={conv?.id ?? "new"} onPickProfile={pickProfile} flipping={coinFlipping} onFlipChange={setCoinFlipping} />
+              <EmptyState onPick={prefill} onFile={() => fileInput.current?.click()} today={emptyToday} seedKey={conv?.id ?? "new"} onPickProfile={pickProfile} flipping={coinFlipping} onFlipChange={setCoinFlipping} />
             </div>
           ) : (
             <RichContext.Provider value={host}>
@@ -1977,6 +2038,31 @@ const ChatTab = memo(function ChatTab({ tab, active, closing = false, ask, phone
         )}
       </div>
 
+      {quietEmpty && (
+        <div
+          data-ask-starter-chips
+          className="mx-auto flex w-full max-w-[608px] flex-wrap items-center justify-center gap-2 px-4 pb-3 phone:px-3.5"
+        >
+          {([
+            "agent.starter.notesToCards",
+            "agent.starter.quizWeak",
+            "agent.starter.explainVisual",
+          ] as const).map((key) => {
+            const label = t(key);
+            return (
+              <button
+                key={key}
+                type="button"
+                data-suggestion
+                onClick={() => prefill(label)}
+                className="inline-flex min-h-[34px] max-w-full items-center rounded-full border border-[var(--et-tile-border)] bg-background px-3.5 py-1.5 text-[13px] font-medium text-foreground/85 transition-colors outline-ring hover:border-foreground/25 hover:bg-accent hover:text-foreground focus-visible:outline-2 pointer-coarse:min-h-[40px]"
+              >
+                <span className="truncate">{label}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
       <div
         data-agent-composer-wrap
         className={cn(
@@ -1988,11 +2074,7 @@ const ChatTab = memo(function ChatTab({ tab, active, closing = false, ask, phone
       >
         <Composer chat={chat} phone={phone} active={active} onDelete={conv ? () => remove(conv.id) : undefined} />
       </div>
-      {quietEmpty && (
-        <div className="mt-2.5 min-h-0 flex-[1.15_1_auto] shrink-0">
-          <EmptyStateLinks onPick={suggest} onFile={() => fileInput.current?.click()} today={emptyToday} />
-        </div>
-      )}
+      {quietEmpty && <div className="mt-2.5 min-h-0 flex-[1.15_1_auto] shrink-0" />}
       </div>
       </div>
     </div>

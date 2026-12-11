@@ -1,7 +1,7 @@
 // The top of the Library: today's session (what's due and from where), the compact "done for today"
 // panel once it's all done, and a full-screen celebration on every fifth day of a streak, shown once.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUpRight, Check, FastForward, Play, Sprout, Upload } from "lucide-react";
+import { Check, FastForward, Play, Sprout } from "lucide-react";
 import type { DeckNode, Stats } from "@/lib/api";
 import { navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
@@ -10,7 +10,6 @@ import { useFunMode } from "@/lib/fun";
 import { fmtNumber, t as tr, useI18n } from "@/lib/i18n";
 import { Mark } from "@/components/phone-shell";
 import { DeckIcon } from "@/components/deck-icon";
-import { MarketIcon, NotesIcon } from "@/components/nav-icons";
 import { hasPicture } from "@/lib/deck-icons";
 import { leafOf } from "@/components/move-deck";
 import cheer from "@/assets/library/minimi-cheer.webp";
@@ -133,18 +132,7 @@ function SessionRings({ n, l, r, className, stroke = 3.4, center }: { n: number;
   );
 }
 
-const STARTER_HIDE_KEY = "etude.starterShelfHidden";
-const STARTER_MAX_CARDS = 25;
-const STARTER_MAX_TOP_DECKS = 2;
-
-/** True when a library is still small enough that onboarding shortcuts are more useful than a full deck breakdown. */
-export function isStarterLibrary(decks: DeckNode[] | null, coursesCount = 0) {
-  if (!decks || decks.length === 0 || coursesCount > 0) return false;
-  const names = new Set(decks.map((d) => d.name));
-  const top = decks.filter((d) => !names.has(d.name.split("::").slice(0, -1).join("::")));
-  const totalCards = top.reduce((a, d) => a + d.cards, 0);
-  return top.length <= STARTER_MAX_TOP_DECKS && totalCards < STARTER_MAX_CARDS;
-}
+const COMPACT_SESSION_MAX_CARDS = 25;
 
 /** Single segmented ring for compact sessions: only draws arcs for states that actually have cards due. */
 function CompactRing({ n, l, r, due }: { n: number; l: number; r: number; due: number }) {
@@ -204,8 +192,8 @@ function SessionBars({ decks, stats }: { decks: DeckNode[]; stats: Stats | null 
   const done = stats?.today.reviews ?? t.done;
   const total = done + due;
   const activeKinds = (t.n > 0 ? 1 : 0) + (t.l > 0 ? 1 : 0) + (t.r > 0 ? 1 : 0);
-  const compact = from.length <= 1 && (totalCards < STARTER_MAX_CARDS || (activeKinds === 1 && done === 0));
-  const isFirstSession = done === 0 && (stats?.streak ?? 0) === 0 && totalCards < STARTER_MAX_CARDS;
+  const compact = from.length <= 1 && (totalCards < COMPACT_SESSION_MAX_CARDS || (activeKinds === 1 && done === 0));
+  const isFirstSession = done === 0 && (stats?.streak ?? 0) === 0 && totalCards < COMPACT_SESSION_MAX_CARDS;
 
   if (compact) {
     const singleDeck = from[0] ? leafOf(from[0].name) : null;
@@ -314,86 +302,6 @@ function SessionBars({ decks, stats }: { decks: DeckNode[]; stats: Stats | null 
             ) : undefined
           }
         />
-      </div>
-    </section>
-  );
-}
-
-// ------------------------------------------------------------------ starter onboarding shelf
-
-/** Dismissible 3-tile onboarding shelf shown below the hero while the user's library is still tiny. */
-export function StarterShelf({ onImport }: { onImport(): void }) {
-  const { t } = useI18n();
-  const [hidden, setHidden] = useState(() => {
-    try {
-      return localStorage.getItem(STARTER_HIDE_KEY) === "1";
-    } catch {
-      return false;
-    }
-  });
-  if (hidden) return null;
-  const dismiss = () => {
-    setHidden(true);
-    try {
-      localStorage.setItem(STARTER_HIDE_KEY, "1");
-    } catch {
-      // ignore storage errors
-    }
-  };
-  const tiles = [
-    {
-      key: "market",
-      icon: MarketIcon,
-      title: t("decks.starter.marketTitle"),
-      desc: t("decks.starter.marketDesc"),
-      onClick: () => navigate("/market"),
-    },
-    {
-      key: "import",
-      icon: Upload,
-      title: t("decks.starter.importTitle"),
-      desc: t("decks.starter.importDesc"),
-      onClick: onImport,
-    },
-    {
-      key: "notes",
-      icon: NotesIcon,
-      title: t("decks.starter.notesTitle"),
-      desc: t("decks.starter.notesDesc"),
-      onClick: () => navigate("/notes"),
-    },
-  ] as const;
-
-  return (
-    <section aria-label={t("decks.starter.title")} className="mt-5" data-loaded-fade>
-      <div className="mb-2.5 flex items-center justify-between">
-        <span className="score-kicker font-semibold">{t("decks.starter.title")}</span>
-        <button
-          type="button"
-          onClick={dismiss}
-          className="rounded-md px-1.5 py-0.5 text-[12.5px] font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
-        >
-          {t("decks.starter.hide")}
-        </button>
-      </div>
-      <div className="grid grid-cols-1 gap-2.5 @min-[36rem]:grid-cols-3">
-        {tiles.map(({ key, icon: Icon, title, desc, onClick }) => (
-          <button
-            key={key}
-            type="button"
-            onClick={onClick}
-            className="lib-panel group flex flex-col gap-3 rounded-[20px] p-4 text-left transition-[background-color,border-color,transform] duration-150 hover:border-foreground/15 hover:bg-foreground/[0.04] active:scale-[0.99]"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <Icon className="size-[19px] text-muted-foreground transition-colors group-hover:text-foreground" strokeWidth={1.8} />
-              <ArrowUpRight className="size-4 text-muted-foreground opacity-45 transition-[color,opacity,transform] duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-foreground group-hover:opacity-100" />
-            </div>
-            <div>
-              <div className="text-[14px] leading-snug font-semibold text-foreground">{title}</div>
-              <div className="mt-1 text-[12.5px] leading-[1.4] text-muted-foreground">{desc}</div>
-            </div>
-          </button>
-        ))}
       </div>
     </section>
   );

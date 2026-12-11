@@ -55,7 +55,7 @@ import { avatarLabel, useAvatar, useMyName } from "@/lib/avatar";
 import { useFunMode } from "@/lib/fun";
 import { track, trackEvent } from "@/lib/telemetry";
 import { BackCtx, FootSlot, Foot, Ghost, MorphCtx, Note, Option, Options, Primary, Problem, Steps, Title, fieldClass, useMorph } from "@/components/onboarding-ui";
-import { AgendaIcon, AgentsIcon, ArchiveIcon, BrowseIcon, LibraryIcon, MarketIcon, NotesIcon, StatsIcon, StudyIcon, TypesIcon } from "@/components/nav-icons";
+import { AgendaIcon, AgentsIcon, ArchiveIcon, BrowseIcon, HomeIcon, LibraryIcon, MarketIcon, NotesIcon, StatsIcon, StudyIcon, TypesIcon } from "@/components/nav-icons";
 import { SIDEBAR_ITEMS, SIDEBAR_ITEM_BY_ROUTE, WORKSPACE_PRESETS, WORKSPACE_PRESETS_BY_ID, applyWorkspacePreset, getWorkspaceHome, getWorkspaceMode, type SidebarRoute, type WorkspacePresetId } from "@/lib/sidebar-prefs";
 import cheer from "@/assets/library/minimi-cheer.webp";
 import { holidayArt } from "@/lib/holiday";
@@ -78,6 +78,7 @@ const AUDIENCE_ICON: Record<WorkspacePresetId, React.ComponentType<{ className?:
 };
 
 const PREVIEW_ROUTE_ICON: Record<SidebarRoute, React.ComponentType<{ className?: string }>> = {
+  "/start": HomeIcon,
   "/": LibraryIcon,
   "/notes": NotesIcon,
   "/agents": AgentsIcon,
@@ -434,9 +435,9 @@ function Welcome({ fun, onStart, onSignIn }: { fun: boolean; onStart(): void; on
     <>
       <Logo className="size-[84px]" />
       <Wordmark className="mt-3 block text-[38px] leading-none" />
-      <h1 className="ob-serif mt-5 text-[28px] leading-[1.15] text-balance md:mt-[22px] md:text-[34px]">{tr("settings.onboarding.flashcards_that_check_your_26a31f")}</h1>
+      <h1 className="ob-serif mt-5 text-[28px] leading-[1.15] text-balance md:mt-[22px] md:text-[34px]">{tr("settings.onboarding.welcomeHeadlineV2")}</h1>
       <p className="mt-2.5 max-w-[26rem] text-[14px] leading-normal text-pretty text-muted-foreground md:text-[15px]">
-        {tr("settings.onboarding.etude_schedules_your_reviews_5c4c31")}
+        {tr("settings.onboarding.welcomeBodyV2")}
       </p>
       <Foot ghost={<Ghost onClick={onSignIn}>{tr("settings.onboarding.i_already_use_etude_9a73cd")}</Ghost>}>
         <Primary onClick={onStart}>{tr("settings.onboarding.get_started_61e8d4")}</Primary>
@@ -1605,15 +1606,17 @@ function landingFor(audience: WorkspacePresetId, syncOnly: boolean, phone: boole
   const rawLandingRoute = syncOnly ? getWorkspaceHome() : preset.home;
   const landingRoute = phone && rawLandingRoute === "/agents" ? "/ask" : rawLandingRoute;
   const landingLabel =
-    landingRoute === "/ask"
-      ? tr("settings.onboarding.openAsk")
-      : landingRoute === "/agents"
-        ? tr("settings.onboarding.openAgents")
-        : landingRoute === "/agenda"
-          ? tr("settings.onboarding.openCalendar")
-          : landingRoute === "/notes"
-            ? tr("settings.onboarding.openNotebook")
-            : tr("settings.onboarding.go_to_my_decks_d65c7c");
+    landingRoute === "/start"
+      ? tr("settings.onboarding.openHome")
+      : landingRoute === "/ask"
+        ? tr("settings.onboarding.openAsk")
+        : landingRoute === "/agents"
+          ? tr("settings.onboarding.openAgents")
+          : landingRoute === "/agenda"
+            ? tr("settings.onboarding.openCalendar")
+            : landingRoute === "/notes"
+              ? tr("settings.onboarding.openNotebook")
+              : tr("settings.onboarding.go_to_my_decks_d65c7c");
   return { landingRoute, landingLabel };
 }
 

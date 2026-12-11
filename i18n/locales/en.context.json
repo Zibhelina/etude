@@ -28503,5 +28503,724 @@
   "settings.onboarding.community.open": {
     "description": "Short action label on the right side of the Discord invite card.",
     "kind": "button"
+  },
+  "shell.nav.home": {
+    "description": "Sidebar and tab label for the Home screen (/start)",
+    "kind": "label",
+    "maxChars": 14
+  },
+  "shell.dock.home": {
+    "description": "Short 1-word mobile floating dock label for Home",
+    "kind": "label",
+    "maxChars": 10
+  },
+  "shell.dock.decks": {
+    "description": "Short 1-word mobile floating dock label for Decks",
+    "kind": "label",
+    "maxChars": 10
+  },
+  "shell.dock.notes": {
+    "description": "Short 1-word mobile floating dock label for Notes",
+    "kind": "label",
+    "maxChars": 10
+  },
+  "shell.dock.more": {
+    "description": "Short 1-word mobile floating dock label for More",
+    "kind": "label",
+    "maxChars": 10
+  },
+  "shell.dock.askLabel": {
+    "description": "Short label inside the mobile floating Ask orb",
+    "kind": "label",
+    "maxChars": 8
+  },
+  "shell.dock.askAria": {
+    "description": "Accessible label for the mobile floating Ask button",
+    "kind": "aria"
+  },
+  "settings.onboarding.welcomeHeadlineV2": {
+    "description": "Onboarding welcome screen headline introducing the full Etude suite",
+    "kind": "heading"
+  },
+  "settings.onboarding.welcomeBodyV2": {
+    "description": "Onboarding welcome screen supporting paragraph",
+    "kind": "body"
+  },
+  "settings.onboarding.openHome": {
+    "description": "Final onboarding primary button label when landing on Home (/start)",
+    "kind": "button"
+  },
+  "decks.empty.title": {
+    "description": "Empty Library launchpad headline",
+    "kind": "heading"
+  },
+  "decks.empty.body": {
+    "description": "Empty Library launchpad subline",
+    "kind": "body"
+  },
+  "decks.empty.exploreFreeMarket": {
+    "description": "Primary button on empty Library launchpad opening free Market decks",
+    "kind": "button"
+  },
+  "decks.empty.importAnki": {
+    "description": "Secondary button on empty Library launchpad importing Anki or pack files",
+    "kind": "button"
+  },
+  "decks.empty.newBlankDeck": {
+    "description": "Ghost button on empty Library launchpad creating an empty deck",
+    "kind": "button"
+  },
+  "decks.empty.tryShowcase": {
+    "description": "Quiet link on empty Library launchpad launching the interactive Showcase tour",
+    "kind": "button"
+  },
+  "agent.starter.notesToCards": {
+    "description": "Empty Ask starter chip that prefills the composer to convert notes into flashcards",
+    "kind": "button"
+  },
+  "agent.starter.quizWeak": {
+    "description": "Empty Ask starter chip that prefills the composer to quiz missed material",
+    "kind": "button"
+  },
+  "agent.starter.explainVisual": {
+    "description": "Empty Ask starter chip that prefills the composer for a visual explanation",
+    "kind": "button"
+  },
+  "home.finder.goToHome": {
+    "description": "Command palette action to navigate to the Home screen",
+    "kind": "label"
+  },
+  "home.header.search": {
+    "description": "Quiet search trigger label on Home when sidebar is collapsed",
+    "kind": "button"
+  },
+  "home.header.optionsAria": {
+    "description": "Accessible label for Home overflow menu button",
+    "kind": "aria"
+  },
+  "home.menu.defaultStartScreen": {
+    "description": "Overflow menu item opening start screen settings",
+    "kind": "menu"
+  },
+  "home.menu.runInteractiveTour": {
+    "description": "Overflow menu item launching the Showcase tour",
+    "kind": "menu"
+  },
+  "home.greeting.welcome": {
+    "description": "Day-0 greeting headline on Home",
+    "kind": "heading"
+  },
+  "home.greeting.morning": {
+    "description": "Morning greeting on Home when user name is not set",
+    "kind": "heading"
+  },
+  "home.greeting.morningNamed": {
+    "description": "Morning greeting on Home with user display name",
+    "kind": "heading",
+    "vars": {
+      "name": "User display name"
+    }
+  },
+  "home.greeting.afternoon": {
+    "description": "Afternoon greeting on Home when user name is not set",
+    "kind": "heading"
+  },
+  "home.greeting.afternoonNamed": {
+    "description": "Afternoon greeting on Home with user display name",
+    "kind": "heading",
+    "vars": {
+      "name": "User display name"
+    }
+  },
+  "home.greeting.evening": {
+    "description": "Evening greeting on Home when user name is not set",
+    "kind": "heading"
+  },
+  "home.greeting.eveningNamed": {
+    "description": "Evening greeting on Home with user display name",
+    "kind": "heading",
+    "vars": {
+      "name": "User display name"
+    }
+  },
+  "home.blank.suiteSubtitle": {
+    "description": "One-line suite framing under the Day-0 greeting",
+    "kind": "body"
+  },
+  "home.blank.headline": {
+    "description": "Day-0 Hero headline",
+    "kind": "heading"
+  },
+  "home.blank.body": {
+    "description": "Day-0 Hero body copy",
+    "kind": "body"
+  },
+  "home.blank.cta": {
+    "description": "Day-0 primary pill CTA launching Showcase in Watch mode",
+    "kind": "button"
+  },
+  "home.blank.startFromScratch": {
+    "description": "Day-0 quiet secondary action",
+    "kind": "button"
+  },
+  "home.blank.startHere": {
+    "description": "Day-0 right-column pathway section heading",
+    "kind": "label"
+  },
+  "home.blank.pathMarketTitle": {
+    "description": "Day-0 pathway title for browsing free Market decks",
+    "kind": "label"
+  },
+  "home.blank.pathMarketDesc": {
+    "description": "Day-0 pathway subtitle for free Market decks",
+    "kind": "body"
+  },
+  "home.blank.pathNotesTitle": {
+    "description": "Day-0 pathway title for notes and Ask",
+    "kind": "label"
+  },
+  "home.blank.pathNotesDesc": {
+    "description": "Day-0 pathway subtitle for notes and Ask",
+    "kind": "body"
+  },
+  "home.blank.pathImportTitle": {
+    "description": "Day-0 pathway title for Anki import",
+    "kind": "label"
+  },
+  "home.blank.pathImportDesc": {
+    "description": "Day-0 pathway subtitle for Anki import",
+    "kind": "body"
+  },
+  "home.blank.tile3d": {
+    "description": "Showcase ribbon tile label: 3D",
+    "kind": "label"
+  },
+  "home.blank.tileChess": {
+    "description": "Showcase ribbon tile label: Chess",
+    "kind": "label"
+  },
+  "home.blank.tilePiano": {
+    "description": "Showcase ribbon tile label: Piano",
+    "kind": "label"
+  },
+  "home.blank.tileCode": {
+    "description": "Showcase ribbon tile label: Code",
+    "kind": "label"
+  },
+  "home.blank.tileMap": {
+    "description": "Showcase ribbon tile label: Map",
+    "kind": "label"
+  },
+  "home.blank.tileDraw": {
+    "description": "Showcase ribbon tile label: Draw",
+    "kind": "label"
+  },
+  "home.blank.moreTypesInTour": {
+    "description": "Caption below +26 in the Day-0 Showcase ribbon",
+    "kind": "label"
+  },
+  "home.hero.earlyKicker": {
+    "description": "Hero section kicker in early state",
+    "kind": "label"
+  },
+  "home.hero.seasonedKicker": {
+    "description": "Hero section kicker in seasoned state",
+    "kind": "label"
+  },
+  "home.hero.cardsWord": {
+    "description": "Unit word beside the large due-card metric",
+    "kind": "label",
+    "vars": {
+      "count": "Number of cards due"
+    }
+  },
+  "home.hero.dueLabel": {
+    "description": "Inline FSRS due review label",
+    "kind": "label"
+  },
+  "home.hero.learningLabel": {
+    "description": "Inline FSRS learning label",
+    "kind": "label"
+  },
+  "home.hero.newLabel": {
+    "description": "Inline FSRS new cards label",
+    "kind": "label"
+  },
+  "home.hero.reviewedToday": {
+    "description": "Caption beside the hairline progress bar",
+    "kind": "label",
+    "vars": {
+      "count": "Numeric count",
+      "n": "Formatted count"
+    }
+  },
+  "home.hero.startCta": {
+    "description": "Primary Hero CTA when 0 cards done today",
+    "kind": "button"
+  },
+  "home.hero.continueCta": {
+    "description": "Primary Hero CTA when >=1 card done today",
+    "kind": "button"
+  },
+  "home.hero.upNext": {
+    "description": "Heading for the due deck list on Home",
+    "kind": "label"
+  },
+  "home.hero.moreDecks": {
+    "description": "Footnote below Up next when more than 4 decks have due cards",
+    "kind": "label",
+    "vars": {
+      "count": "Remaining deck count",
+      "n": "Formatted count"
+    }
+  },
+  "home.actions.note": {
+    "description": "Quick action to create a new Note",
+    "kind": "button"
+  },
+  "home.actions.card": {
+    "description": "Quick action to create a new Card",
+    "kind": "button"
+  },
+  "home.actions.ask": {
+    "description": "Quick action to open Ask panel",
+    "kind": "button"
+  },
+  "home.notesOnly.kicker": {
+    "description": "Hero kicker for notes-only workspaces with 0 cards",
+    "kind": "label"
+  },
+  "home.notesOnly.headline": {
+    "description": "Hero headline for notes-only workspaces with 0 cards",
+    "kind": "heading"
+  },
+  "home.notesOnly.body": {
+    "description": "Hero body for notes-only workspaces with 0 cards",
+    "kind": "body"
+  },
+  "home.notesOnly.openLatestNote": {
+    "description": "Primary CTA for notes-only Hero",
+    "kind": "button"
+  },
+  "home.notesOnly.newNote": {
+    "description": "Primary CTA for Ask-only Hero with no notes yet",
+    "kind": "button"
+  },
+  "home.notesOnly.turnIntoCards": {
+    "description": "Quiet action link in notes-only Hero prefilling Ask",
+    "kind": "button"
+  },
+  "home.caughtUp.headlineDone": {
+    "description": "Caught-up Hero headline when cards were reviewed today",
+    "kind": "heading"
+  },
+  "home.caughtUp.headlineIdle": {
+    "description": "Caught-up Hero headline when 0 cards were reviewed today",
+    "kind": "heading"
+  },
+  "home.caughtUp.reviewedCount": {
+    "description": "Muted second line of caught-up headline",
+    "kind": "heading",
+    "vars": {
+      "count": "Cards reviewed today",
+      "n": "Formatted count"
+    }
+  },
+  "home.caughtUp.tomorrowScheduled": {
+    "description": "Subline in caught-up Hero showing tomorrow's count",
+    "kind": "body",
+    "vars": {
+      "count": "Cards due tomorrow",
+      "n": "Formatted count"
+    }
+  },
+  "home.caughtUp.tomorrowEmpty": {
+    "description": "Subline in caught-up Hero when 0 cards due tomorrow",
+    "kind": "body"
+  },
+  "home.caughtUp.practiceAhead": {
+    "description": "Caught-up quiet text action to practice ahead",
+    "kind": "button"
+  },
+  "home.caughtUp.openRecentNote": {
+    "description": "Caught-up quiet text action to open most recent note",
+    "kind": "button"
+  },
+  "home.caughtUp.playUntouchedDeck": {
+    "description": "Caught-up quiet text action to open an untouched deck",
+    "kind": "button"
+  },
+  "home.caughtUp.tomorrowLabel": {
+    "description": "Heading for tomorrow's deck list in caught-up state",
+    "kind": "label"
+  },
+  "home.returning.headlineA": {
+    "description": "First line of returning-learner Hero headline",
+    "kind": "heading"
+  },
+  "home.returning.headlineB": {
+    "description": "Second line of returning-learner Hero headline",
+    "kind": "heading"
+  },
+  "home.returning.body": {
+    "description": "Compassionate returning-learner Hero body",
+    "kind": "body",
+    "vars": {
+      "overdue": "Formatted overdue review count",
+      "decks": "Formatted deck count"
+    }
+  },
+  "home.returning.cta": {
+    "description": "Primary CTA for returning state",
+    "kind": "button"
+  },
+  "home.returning.spreadAction": {
+    "description": "Secondary action to non-destructively spread overdue backlog over 7 days",
+    "kind": "button"
+  },
+  "home.returning.triageAction": {
+    "description": "Secondary action to open deck triage dialog",
+    "kind": "button"
+  },
+  "home.returning.warmupLabel": {
+    "description": "Heading for the 15-card warm-up deck breakdown",
+    "kind": "label"
+  },
+  "home.returning.warmupMinutes": {
+    "description": "Estimated time caption on the 15-card warm-up list",
+    "kind": "label"
+  },
+  "home.returning.warmupFootnote": {
+    "description": "Calm footnote beneath the warm-up deck list",
+    "kind": "body"
+  },
+  "home.returning.spreadDialogTitle": {
+    "description": "Spread backlog confirmation dialog title",
+    "kind": "heading"
+  },
+  "home.returning.spreadDialogBody": {
+    "description": "Spread backlog confirmation dialog body",
+    "kind": "body",
+    "vars": {
+      "overdue": "Formatted overdue review count"
+    }
+  },
+  "home.returning.spreadDialogConfirm": {
+    "description": "Confirm button in spread backlog dialog",
+    "kind": "button"
+  },
+  "home.returning.spreadDoneToast": {
+    "description": "Toast confirmation after spreading overdue backlog",
+    "kind": "toast",
+    "vars": {
+      "count": "Number of cards spread",
+      "n": "Formatted count",
+      "days": "Formatted days"
+    }
+  },
+  "home.returning.spreadUndoneToast": {
+    "description": "Toast after undoing backlog spread",
+    "kind": "toast"
+  },
+  "home.returning.undo": {
+    "description": "Undo action button on spread toast",
+    "kind": "button"
+  },
+  "home.returning.triageDialogTitle": {
+    "description": "Title of the returning triage decks dialog",
+    "kind": "heading"
+  },
+  "home.returning.triageDialogBody": {
+    "description": "Subtitle of the returning triage decks dialog",
+    "kind": "body"
+  },
+  "home.returning.triageCounts": {
+    "description": "Per-deck due and new counts in triage dialog",
+    "kind": "label",
+    "vars": {
+      "review": "Formatted due count",
+      "newCount": "Formatted new count"
+    }
+  },
+  "home.returning.pauseNewToday": {
+    "description": "Button to pause a deck's new cards for today",
+    "kind": "button"
+  },
+  "home.returning.pausedNewToast": {
+    "description": "Toast after pausing new cards for a deck today",
+    "kind": "toast",
+    "vars": {
+      "deck": "Deck leaf name"
+    }
+  },
+  "home.returning.studyDeck": {
+    "description": "Button to study a specific deck from triage dialog",
+    "kind": "button"
+  },
+  "home.notebook.title": {
+    "description": "Section heading for recent notebook paper sheet and canvas sketch",
+    "kind": "label"
+  },
+  "home.notebook.canvasItems": {
+    "description": "Subtitle beneath a canvas sketch preview",
+    "kind": "label",
+    "vars": {
+      "count": "Canvas item count",
+      "n": "Formatted count"
+    }
+  },
+  "home.notebook.pdfPage": {
+    "description": "Page tag on PDF sheet preview",
+    "kind": "label",
+    "vars": {
+      "current": "Formatted page number"
+    }
+  },
+  "home.notebook.pdfPageOf": {
+    "description": "Page tag with total pages on PDF sheet preview",
+    "kind": "label",
+    "vars": {
+      "current": "Formatted current page",
+      "total": "Formatted total pages"
+    }
+  },
+  "home.ask.lastConversation": {
+    "description": "Kicker above the italic Ask whisper quote",
+    "kind": "label"
+  },
+  "home.ask.madeCardsToday": {
+    "description": "Metadata suffix when an Ask conversation created flashcards today",
+    "kind": "label",
+    "vars": {
+      "count": "Cards created today",
+      "n": "Formatted count"
+    }
+  },
+  "home.upcoming.title": {
+    "description": "Section heading for the 7-day calendar timeline",
+    "kind": "label"
+  },
+  "home.upcoming.today": {
+    "description": "Relative day label for today",
+    "kind": "label"
+  },
+  "home.upcoming.tomorrow": {
+    "description": "Relative day label for tomorrow",
+    "kind": "label"
+  },
+  "home.upcoming.unseenCards": {
+    "description": "Exam row detail showing unseen cards remaining",
+    "kind": "label",
+    "vars": {
+      "count": "Unseen card count",
+      "n": "Formatted count"
+    }
+  },
+  "home.upcoming.cardsTotal": {
+    "description": "Exam row detail showing total cards when all are seen",
+    "kind": "label",
+    "vars": {
+      "count": "Total card count",
+      "n": "Formatted count"
+    }
+  },
+  "home.upcoming.boardMeta": {
+    "description": "Kanban task row subtitle",
+    "kind": "label",
+    "vars": {
+      "board": "Kanban board title"
+    }
+  },
+  "home.upcoming.practice": {
+    "description": "Right-aligned link label on exam timeline rows",
+    "kind": "button"
+  },
+  "home.upcoming.sourceEvent": {
+    "description": "Right-aligned source label on calendar event rows",
+    "kind": "label"
+  },
+  "home.upcoming.sourceTask": {
+    "description": "Right-aligned source label on kanban task rows",
+    "kind": "label"
+  },
+  "home.discovery.alsoInEtude": {
+    "description": "Section heading for unactivated pillars in early state",
+    "kind": "label"
+  },
+  "home.discovery.hide": {
+    "description": "Button to collapse discovery suggestions",
+    "kind": "button"
+  },
+  "home.discovery.pillarNotesTitle": {
+    "description": "Unactivated pillar row title for Notebook",
+    "kind": "label"
+  },
+  "home.discovery.pillarNotesDesc": {
+    "description": "Unactivated pillar row description for Notebook",
+    "kind": "body"
+  },
+  "home.discovery.pillarCalendarTitle": {
+    "description": "Unactivated pillar row title for Calendar",
+    "kind": "label"
+  },
+  "home.discovery.pillarCalendarDesc": {
+    "description": "Unactivated pillar row description for Calendar",
+    "kind": "body"
+  },
+  "home.discovery.pillarAskTitle": {
+    "description": "Unactivated pillar row title for Ask",
+    "kind": "label"
+  },
+  "home.discovery.pillarAskDesc": {
+    "description": "Unactivated pillar row description for Ask",
+    "kind": "body"
+  },
+  "home.discovery.pillarTypesTitle": {
+    "description": "Unactivated pillar row title for Custom Card Types",
+    "kind": "label"
+  },
+  "home.discovery.pillarTypesDesc": {
+    "description": "Unactivated pillar row description for Custom Card Types",
+    "kind": "body"
+  },
+  "home.market.title": {
+    "description": "Section heading for the 4 free Market decks shelf",
+    "kind": "label"
+  },
+  "home.market.seeAll": {
+    "description": "Link to /market?kind=deck&filter=free",
+    "kind": "button"
+  },
+  "home.market.free": {
+    "description": "Free tag under Market cover tile",
+    "kind": "label"
+  },
+  "home.market.freeOnlyChip": {
+    "description": "Active filter chip in Market when ?filter=free is set",
+    "kind": "label"
+  },
+  "home.market.install": {
+    "description": "Install action text under Market cover tile",
+    "kind": "button"
+  },
+  "home.market.installing": {
+    "description": "Busy text while installing a free Market deck",
+    "kind": "label"
+  },
+  "home.market.open": {
+    "description": "Action text under an already-installed free Market deck",
+    "kind": "button"
+  },
+  "home.market.installedToast": {
+    "description": "Success toast after installing a free Market deck from Home",
+    "kind": "toast",
+    "vars": {
+      "title": "Deck title"
+    }
+  },
+  "home.market.installFailed": {
+    "description": "Error toast when installing a free Market deck fails",
+    "kind": "toast"
+  },
+  "home.market.offlineNotice": {
+    "description": "Calm offline notice when tapping Install while offline",
+    "kind": "toast"
+  },
+  "home.market.deck.countries.title": {
+    "description": "Free Market deck cover title",
+    "kind": "label"
+  },
+  "home.market.deck.countries.hook": {
+    "description": "Free Market deck cover subtitle",
+    "kind": "label"
+  },
+  "home.market.deck.periodic.title": {
+    "description": "Free Market deck cover title",
+    "kind": "label"
+  },
+  "home.market.deck.periodic.hook": {
+    "description": "Free Market deck cover subtitle",
+    "kind": "label"
+  },
+  "home.market.deck.morse.title": {
+    "description": "Free Market deck cover title",
+    "kind": "label"
+  },
+  "home.market.deck.morse.hook": {
+    "description": "Free Market deck cover subtitle",
+    "kind": "label"
+  },
+  "home.market.deck.flippy.title": {
+    "description": "Free Market deck cover title",
+    "kind": "label"
+  },
+  "home.market.deck.flippy.hook": {
+    "description": "Free Market deck cover subtitle",
+    "kind": "label"
+  },
+  "home.footer.exploreFreeMarket": {
+    "description": "Quiet footer link to free Market decks",
+    "kind": "button"
+  },
+  "home.footer.interactiveShowcase": {
+    "description": "Quiet footer link launching the Showcase tour",
+    "kind": "button"
+  },
+  "home.footer.showSuggestions": {
+    "description": "Quiet footer toggle to reveal discovery shelf",
+    "kind": "button"
+  },
+  "home.footer.hideSuggestions": {
+    "description": "Menu toggle to hide discovery shelf",
+    "kind": "button"
+  },
+  "home.time.justNow": {
+    "description": "Relative edit timestamp under 2 minutes",
+    "kind": "label"
+  },
+  "home.time.editedMinutesAgo": {
+    "description": "Relative edit timestamp in minutes",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted minutes"
+    }
+  },
+  "home.time.editedHoursAgo": {
+    "description": "Relative edit timestamp in hours",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted hours"
+    }
+  },
+  "home.time.editedYesterday": {
+    "description": "Relative edit timestamp for yesterday",
+    "kind": "label"
+  },
+  "home.time.editedDaysAgo": {
+    "description": "Relative edit timestamp in days",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted days"
+    }
+  },
+  "home.error.title": {
+    "description": "Home error recovery headline",
+    "kind": "heading"
+  },
+  "home.error.body": {
+    "description": "Home error recovery supporting body",
+    "kind": "body"
+  },
+  "home.error.tryAgain": {
+    "description": "Home error recovery retry CTA",
+    "kind": "button"
+  },
+  "home.error.openLibrary": {
+    "description": "Home error recovery link to Library",
+    "kind": "button"
+  },
+  "home.error.openNotebook": {
+    "description": "Home error recovery link to Notebook",
+    "kind": "button"
   }
 }

@@ -413,6 +413,7 @@ export function ComposerEditor({
     onDismissSpell,
     expanded,
     phone,
+    placeholder,
     hasSpell: Boolean(validCorrection),
   });
   cbRef.current = {
@@ -430,6 +431,7 @@ export function ComposerEditor({
     onDismissSpell,
     expanded,
     phone,
+    placeholder,
     hasSpell: Boolean(validCorrection),
   };
 
@@ -564,13 +566,14 @@ export function ComposerEditor({
   );
 
   const attrsFor = useCallback(
-    (isPhone: boolean) =>
+    (isPhone: boolean, placeholderText: string) =>
       EditorView.contentAttributes.of({
         role: "textbox",
         spellcheck: isPhone ? "true" : "false",
         autocorrect: isPhone ? "on" : "off",
         autocapitalize: isPhone ? "sentences" : "off",
         ...(isPhone ? { enterkeyhint: "enter" } : {}),
+        ...(placeholderText ? { "aria-placeholder": placeholderText } : {}),
         "data-agent-input": "",
       }),
     [],
@@ -622,8 +625,8 @@ export function ComposerEditor({
         spellDecoField,
         modeComp.of(themeFor(cbRef.current.expanded, compactStyle, cbRef.current.phone)),
         Prec.highest(richMarkdownTheme),
-        attrComp.of(attrsFor(cbRef.current.phone)),
-        EditorView.domEventHandlers({
+        attrComp.of(attrsFor(cbRef.current.phone, placeholder)),
+        Prec.highest(EditorView.domEventHandlers({
           keydown(e, view) {
             if (e.isComposing || e.keyCode === 229) return false;
             if (cbRef.current.onSlashKeyDown?.(e)) return true;
@@ -708,7 +711,7 @@ export function ComposerEditor({
             cbRef.current.onFocusChange?.(false);
             return false;
           },
-        }),
+        })),
         EditorView.updateListener.of((u) => {
           const sel = u.state.selection.main;
           if (u.docChanged) {
@@ -758,7 +761,10 @@ export function ComposerEditor({
 
   useEffect(() => {
     handleRef.current?.setPlaceholder(placeholder);
-  }, [placeholder]);
+    viewRef.current?.dispatch({
+      effects: attrCompRef.current.reconfigure(attrsFor(phone, placeholder)),
+    });
+  }, [placeholder, phone, attrsFor]);
 
   useEffect(() => {
     handleRef.current?.setAriaLabel(ariaLabel);
@@ -783,7 +789,7 @@ export function ComposerEditor({
     v.dispatch({
       effects: [
         modeCompRef.current.reconfigure(themeFor(expanded && Boolean(fullscreenHost), compactStyle, phone)),
-        attrCompRef.current.reconfigure(attrsFor(phone)),
+        attrCompRef.current.reconfigure(attrsFor(phone, cbRef.current.placeholder)),
       ],
     });
     v.requestMeasure();

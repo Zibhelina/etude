@@ -69,7 +69,13 @@ try {
     assert.equal(await panel.getByText("Halfway there.").count(), 1, "the words so far stay while the server is away");
     assert.equal(await panel.locator("[data-agent-user]").count(), 1, "and so does the question");
   }
-  assert.equal(await box.inputValue(), "", "the question isn't put back in the box as if it never went");
+  const boxText = (loc: any) =>
+    loc.evaluate((el: HTMLElement) => {
+      const clone = el.cloneNode(true) as HTMLElement;
+      clone.querySelectorAll(".cm-placeholder").forEach((n) => n.remove());
+      return clone.textContent?.trim() ?? "";
+    });
+  assert.equal(await boxText(box), "", "the question isn't put back in the box as if it never went");
   await shot("1-server-away");
 
   // ================= it comes back: the reply is saved as far as it got, marked as cut short, and Stop is gone

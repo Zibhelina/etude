@@ -112,8 +112,8 @@ try {
     { docked: docked1, layout: layout1 },
   );
   await p1.goto(`${base}/notes?id=chat%3Ac0`);
-  await p1.locator("[data-agent-docked=c0] textarea[aria-label=Message]").waitFor({ timeout: 8000 });
-  await p1.locator("[data-agent-docked=c4] textarea[aria-label=Message]").waitFor({ timeout: 8000 });
+  await p1.locator("[data-agent-docked=c0] [data-agent-input][aria-label=Message]").waitFor({ timeout: 8000 });
+  await p1.locator("[data-agent-docked=c4] [data-agent-input][aria-label=Message]").waitFor({ timeout: 8000 });
 
   // Open a SECOND window in the SAME BrowserContext (sharing the exact 6-connection pool!).
   const p2 = await ctx.newPage();
@@ -128,10 +128,10 @@ try {
   assert.equal(longPollUrls.length, 0, `expected 0 blocking /api/view/commands long-polls, saw: ${longPollUrls.join(", ")}`);
 
   // Start TWO slow streaming agent turns simultaneously in window 1 while all 8 external chats are open!
-  await p1.locator("[data-agent-docked=c0] textarea[aria-label=Message]").fill("slow");
-  await p1.locator("[data-agent-docked=c0] textarea[aria-label=Message]").press("Enter");
-  await p1.locator("[data-agent-docked=c4] textarea[aria-label=Message]").fill("slow");
-  await p1.locator("[data-agent-docked=c4] textarea[aria-label=Message]").press("Enter");
+  await p1.locator("[data-agent-docked=c0] [data-agent-input][aria-label=Message]").fill("slow");
+  await p1.locator("[data-agent-docked=c0] [data-agent-input][aria-label=Message]").press("Enter");
+  await p1.locator("[data-agent-docked=c4] [data-agent-input][aria-label=Message]").fill("slow");
+  await p1.locator("[data-agent-docked=c4] [data-agent-input][aria-label=Message]").press("Enter");
 
   await p1.locator("[data-agent-docked=c0]").getByText("Halfway there.").waitFor({ timeout: 8000 });
   await p1.locator("[data-agent-docked=c4]").getByText("Halfway there.").waitFor({ timeout: 8000 });

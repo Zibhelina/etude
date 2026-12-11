@@ -88,12 +88,12 @@ try {
   assert.ok(!(await tabs()).includes(ids.other), "Ctrl+W closes the next tab in front");
   // In the Ask panel.
   const nb = await tabs();
-  await page.locator("[data-agent-panel] textarea[aria-label=Message]:visible").first().click();
+  await page.locator("[data-agent-panel] [data-agent-input][aria-label=Message]:visible").first().click();
   await page.keyboard.press("Control+t");
   await sleep(300);
   assert.equal(await askTabs(), a0 + 1, "Ctrl+T in the panel adds an Ask tab");
   assert.deepEqual(await tabs(), nb, "the Notebook is untouched");
-  await page.locator("[data-agent-panel] textarea[aria-label=Message]:visible").first().click();
+  await page.locator("[data-agent-panel] [data-agent-input][aria-label=Message]:visible").first().click();
   await page.keyboard.press("Control+w");
   await sleep(300);
   assert.equal(await askTabs(), a0, "Ctrl+W in the panel closes the Ask tab in front");

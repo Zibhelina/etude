@@ -159,7 +159,13 @@ try {
   await box.press("Enter");
   await panel.getByText("Changed course: use the blue one").waitFor();
   await panel.locator("button[aria-label=Stop]").waitFor({ state: "detached" });
-  assert.equal(await box.inputValue(), "");
+  const boxText = (loc: any) =>
+    loc.evaluate((el: HTMLElement) => {
+      const clone = el.cloneNode(true) as HTMLElement;
+      clone.querySelectorAll(".cm-placeholder").forEach((n) => n.remove());
+      return clone.textContent?.trim() ?? "";
+    });
+  assert.equal(await boxText(box), "");
   assert.equal(await panel.locator("[data-agent-steer]").innerText(), "use the blue one");
   assert.equal(await panel.getByText("Steer queued").count(), 0);
   await shot("6-steered");

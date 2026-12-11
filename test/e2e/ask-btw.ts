@@ -59,8 +59,14 @@ try {
   await page.locator("[data-pane]").first().waitFor();
   const shot = (name: string) => page.screenshot({ path: join(SHOTS, `${name}.png`) });
   const chats = page.locator(".note-chat-host [data-agent-docked]");
+  const boxText = (loc: any) =>
+    loc.evaluate((el: HTMLElement) => {
+      const clone = el.cloneNode(true) as HTMLElement;
+      clone.querySelectorAll(".cm-placeholder").forEach((n) => n.remove());
+      return clone.textContent?.trim() ?? "";
+    });
   const turn = async (scope: any, text: string) => {
-    const box = scope.locator("textarea[aria-label=Message]");
+    const box = scope.locator("[data-agent-input][aria-label=Message]");
     await box.fill(text);
     await box.press("Enter");
   };
@@ -72,7 +78,7 @@ try {
   const main = chats.first();
   await main.waitFor();
   await turn(main, "say Here are today's headlines.");
-  await main.getByText("Here are today's headlines.").last().waitFor();
+  await main.locator("[data-agent-scroll]").getByText("Here are today's headlines.", { exact: true }).last().waitFor();
   await done(main);
   assert.equal(await page.locator("[data-pane]").count(), 1, "the chat is alone");
   const P = (await page.locator("[data-pane]").first().boundingBox())!;
@@ -80,7 +86,7 @@ try {
   // ---- mid-reply, /btw: the menu offers it, Enter opens a side chat on the right; the main reply goes on.
   await turn(main, "slow");
   await main.getByText("Halfway there.").last().waitFor();
-  const box = main.locator("textarea[aria-label=Message]");
+  const box = main.locator("[data-agent-input][aria-label=Message]");
   await box.fill("/bt");
   await page.locator("[data-slash-command=btw]").waitFor();
   await shot("0-menu");
@@ -92,8 +98,8 @@ try {
   await page.locator("[data-pane]").nth(1).waitFor();
   assert.equal(await page.locator("[data-pane]").count(), 2, "a pane of its own");
   const side = page.locator("[data-pane]").nth(1).locator("[data-agent-docked]");
-  await side.getByText("It is reading the deck, halfway there.").last().waitFor();
-  assert.equal(await box.inputValue(), "", "the main box is cleared");
+  await side.locator("[data-agent-scroll]").getByText("It is reading the deck, halfway there.", { exact: true }).last().waitFor();
+  assert.equal(await boxText(box), "", "the main box is cleared");
   assert.ok((await main.locator("button[aria-label=Stop]").count()) > 0, "the main reply is still going");
   const sideBox = (await page.locator("[data-pane]").nth(1).boundingBox())!;
   assert.ok(sideBox.x > P.x + 100, "on the right");
@@ -103,7 +109,8 @@ try {
   const heard = prompts().at(-1)!;
   assert.match(heard, /<side-chat>[\s\S]*Here are today's headlines\.[\s\S]*User: slow[\s\S]*Reading the deck[\s\S]*Halfway there\./);
   assert.match(heard, /---\nsay It is reading the deck, halfway there\.$/);
-  assert.equal(await side.locator("textarea[aria-label=Message]").getAttribute("placeholder"), "Ask a follow-up question");
+  assert.equal(await side.locator("[data-agent-input][aria-label=Message]").getAttribute("aria-placeholder"), "Ask a follow-up question");
+  assert.equal((await side.locator("[data-agent-input][aria-label=Message] .cm-placeholder").textContent())?.trim(), "Ask a follow-up question");
 
   // The main reply ends on its own, and never heard the side question.
   await main.getByText("All the way there.").last().waitFor({ timeout: 20000 });
@@ -113,13 +120,13 @@ try {
 
   // ---- a follow-up in the side chat goes on in its own session.
   await turn(side, "say Follow-up answered.");
-  await side.getByText("Follow-up answered.").last().waitFor();
+  await side.locator("[data-agent-scroll]").getByText("Follow-up answered.", { exact: true }).last().waitFor();
   await done(side);
   assert.ok(!prompts().at(-1)!.includes("<side-chat>"), "the follow-up reuses the side chat's session");
 
   // ---- a second /btw: a tab beside the first, in the same pane.
   await turn(main, "/btw say Second side question.");
-  await page.getByText("Second side question.").last().waitFor();
+  await page.locator("[data-agent-scroll]").getByText("Second side question.", { exact: true }).last().waitFor();
   assert.equal(await page.locator("[data-pane]").count(), 2, "no third pane");
   assert.equal(await page.locator("[data-pane]").nth(1).locator(".note-tab[data-tab^='chat:']").count(), 2, "two side tabs");
   await shot("3-second-side");
@@ -130,7 +137,7 @@ try {
 
   // ---- from the side panel: a tab there, in front.
   await turn(on, "say Panel chat.");
-  await on.getByText("Panel chat.").last().waitFor();
+  await on.locator("[data-agent-scroll]").getByText("Panel chat.", { exact: true }).last().waitFor();
   await done(on);
   await turn(on, "/btw say From the panel.");
   await panel.locator("[role=tab]").nth(1).waitFor({ timeout: 8000 });

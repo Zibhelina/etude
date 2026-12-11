@@ -80,9 +80,15 @@ try {
   await box().fill("/hel");
   assert.equal(await menu.locator("[data-slash-command]").count(), 1);
   await shot("1-slash-menu");
+  const boxText = (loc: any) =>
+    loc.evaluate((el: HTMLElement) => {
+      const clone = el.cloneNode(true) as HTMLElement;
+      clone.querySelectorAll(".cm-placeholder").forEach((n) => n.remove());
+      return clone.textContent ?? "";
+    });
   await box().press("Tab");
-  assert.equal(await box().inputValue(), "/help ");
-  assert.equal(await menu.count(), 0, "the menu closes once the command is written out");
+  assert.equal(await boxText(box()), "/help ");
+  await menu.waitFor({ state: "detached", timeout: 2000 });
   await box().pressSequentially("decks");
   await box().press("Enter");
   await on.getByText("helped (1 block)").waitFor({ timeout: 15000 });
@@ -91,7 +97,7 @@ try {
   await box().fill("/");
   await menu.waitFor();
   await box().press("Escape");
-  assert.equal(await menu.count(), 0);
+  await menu.waitFor({ state: "detached", timeout: 2000 });
   assert.ok(await panel.isVisible(), "Esc closed only the menu");
   await box().fill("");
 

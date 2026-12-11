@@ -50,7 +50,7 @@ try {
   await page.getByText("Skip", { exact: true }).click({ timeout: 2500 }).catch(() => {});
   const panel = page.locator("[data-agent-panel] [data-agent-tab=on]");
   await panel.waitFor();
-  const box = panel.locator("textarea[aria-label=Message]");
+  const box = panel.locator("[data-agent-input][aria-label=Message]");
   const say = async (text: string, reply: string) => {
     await box.fill(text);
     await box.press("Enter");
@@ -64,7 +64,7 @@ try {
   const users = panel.locator("[data-agent-user]");
   const second = users.nth(1);
   const actions = second.locator("[data-agent-user-actions]");
-  await panel.locator("textarea[aria-label=Message]").hover();
+  await panel.locator("[data-agent-input][aria-label=Message]").hover();
   assert.equal(await actions.evaluate((el: HTMLElement) => getComputedStyle(el).opacity), "0", "hidden without hover");
   await second.hover();
   await sleep(250);
@@ -98,7 +98,7 @@ try {
   assert.equal(await panel.getByText("drop this", { exact: true }).count(), 0);
   assert.equal(await panel.getByText("echo: drop this", { exact: true }).count(), 0, "and the old reply is gone");
   assert.equal(await panel.getByText("echo: keep this", { exact: true }).count(), 1, "what came before stays");
-  assert.equal(await box.inputValue(), "a draft");
+  assert.equal((await box.textContent())?.trim(), "a draft");
 
   // The server agrees after a reload.
   await page.reload();

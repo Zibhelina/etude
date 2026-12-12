@@ -9,6 +9,7 @@ import "katex/dist/katex.min.css";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
 import { EXIT_MS, usePresence } from "@/lib/motion-presence";
+import { BLOCK_BOX_ATTRS, useFlexibleBlockResize } from "./note-block-resize";
 
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
@@ -111,6 +112,120 @@ function MathView({ node, updateAttributes, selected, editor, getPos, deleteNode
   );
 }
 
+function MathBlockView(props: NodeViewProps) {
+  const { node, updateAttributes, selected, editor, getPos, deleteNode } = props;
+  const { t } = useI18n();
+  const editable = editor.isEditable;
+  const latex = String(node.attrs.latex ?? "");
+  const [editing, setEditing] = useState(() => editable && !latex);
+  const [draft, setDraft] = useState(latex);
+  const box = useRef<HTMLTextAreaElement>(null);
+  const editingRef = useRef(editing);
+  editingRef.current = editing;
+  const editPresence = usePresence(Boolean(editing && editable), 0);
+  const resize = useFlexibleBlockResize({
+    editor,
+    getPos,
+    attrs: node.attrs,
+    updateAttributes,
+    editable,
+    minWidth: 160,
+  });
+
+  useEffect(() => setDraft(latex), [latex]);
+  useEffect(() => {
+    if (!editable) setEditing(false);
+  }, [editable]);
+  useEffect(() => {
+    if (editing && editable) {
+      const raf = requestAnimationFrame(() => {
+        box.current?.focus();
+        box.current?.setSelectionRange(box.current.value.length, box.current.value.length);
+      });
+      return () => cancelAnimationFrame(raf);
+    }
+  }, [editing, editable]);
+
+  const shown = useMemo(() => render(editing && editable ? draft : latex, true), [editing, editable, draft, latex]);
+  const done = (move: "after" | "stay" = "after") => {
+    if (!editingRef.current) return;
+    editingRef.current = false;
+    if (!editor.isEditable) {
+      setEditing(false);
+      return;
+    }
+    if (!draft.trim()) {
+      deleteNode();
+      editor.commands.focus();
+      return;
+    }
+    updateAttributes({ latex: draft });
+    setEditing(false);
+    if (move === "after" && typeof getPos === "function") {
+      const pos = getPos();
+      if (typeof pos === "number") editor.chain().focus().setTextSelection(pos + node.nodeSize).run();
+    }
+  };
+
+  return (
+    <NodeViewWrapper
+      ref={resize.wrapRef}
+      as="div"
+      className={cn("note-block-wrap note-math-block", (selected || editing) && "is-on", resize.resizing && "is-resizing")}
+      data-align={resize.align}
+      data-latex={latex}
+    >
+      <div
+        ref={resize.frameRef}
+        className={cn("note-block-frame note-math-frame", (selected || editing) && "is-on", resize.resizing && "is-resizing")}
+        style={resize.frameStyle}
+      >
+        <span
+          className={cn("note-math-out", shown.error && editing && "has-error")}
+          contentEditable={false}
+          onMouseDown={(e) => {
+            if (!editor.isEditable) return;
+            if ((e.target as HTMLElement | null)?.closest?.(".note-block-rs")) return;
+            e.preventDefault();
+            editingRef.current = true;
+            setEditing(true);
+          }}
+          dangerouslySetInnerHTML={{ __html: shown.html }}
+        />
+        {editPresence.mounted && (
+          <span className="note-math-edit" contentEditable={false} {...editPresence.props}>
+            <textarea
+              ref={box}
+              value={draft}
+              rows={Math.min(8, Math.max(2, draft.split("\n").length))}
+              spellCheck={false}
+              placeholder="\\int_0^1 x^2 \\, dx"
+              aria-label="LaTeX"
+              onChange={(e) => setDraft(e.target.value)}
+              onBlur={() => done("stay")}
+              onKeyDown={(e) => {
+                e.stopPropagation();
+                if (e.key === "Escape" || (e.key === "Enter" && !e.shiftKey && !e.altKey)) {
+                  e.preventDefault();
+                  done();
+                }
+              }}
+            />
+            <span className="note-math-hint">
+              {shown.error ? (
+                <span className="text-[var(--danger)]">{shown.error}</span>
+              ) : (
+                t("notes.editor.math.blockHint", { enter: "Enter", shiftEnter: "Shift+Enter" })
+              )}
+            </span>
+          </span>
+        )}
+        {resize.handles}
+      </div>
+    </NodeViewWrapper>
+  );
+}
+
 const common = {
   atom: true,
   selectable: true,
@@ -150,6 +265,15 @@ export const MathBlock = Node.create({
   ...common,
   name: "mathBlock",
   group: "block",
+  addAttributes() {
+    return {
+      latex: { default: "" },
+      ...BLOCK_BOX_ATTRS,
+    };
+  },
+  addNodeView() {
+    return ReactNodeViewRenderer(MathBlockView);
+  },
   parseHTML: () => [{ tag: "div[data-math-block]", getAttrs: (el) => ({ latex: (el as HTMLElement).dataset.latex ?? "" }) }],
   renderHTML: ({ node, HTMLAttributes }) => ["div", mergeAttributes(HTMLAttributes, { "data-math-block": "", "data-latex": node.attrs.latex }), `$$${node.attrs.latex}$$`],
   renderText: ({ node }) => `$$${node.attrs.latex}$$`,

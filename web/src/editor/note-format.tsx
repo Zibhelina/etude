@@ -14,6 +14,9 @@ import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { AlignCenter, AlignJustify, AlignLeft, AlignRight, ChevronDown, Columns2, Copy, Trash2 } from "lucide-react";
 import { COLORS, FONTS, SIZES } from "./note-style";
 import { BLOCK_MENU_EVENT, type BlockMenuDetail } from "./note-handle";
+import { IMAGE_WIDTH_PRESETS, normalizeImageWidth, presetWidthPx } from "./image-resize-math";
+import { RESIZABLE_BLOCK_TYPES } from "./note-block-resize";
+import { cssZoom } from "@/lib/pane-zoom";
 import { cn } from "@/lib/utils";
 import { intlLocale, useI18n } from "@/lib/i18n";
 import { EXIT_MS, usePresence, useRetainedValue, type PresenceProps } from "@/lib/motion-presence";
@@ -224,6 +227,7 @@ type BlockMenuSnapshot = {
   textish: boolean;
   turns: typeof TURN_INTO;
   inColumns: boolean;
+  colW: number;
 };
 
 export function BlockMenu({ editor }: { editor: Editor }) {
@@ -252,7 +256,12 @@ export function BlockMenu({ editor }: { editor: Editor }) {
       // Toggles turn from and into lines of text (and each other), not lists or quotes.
       const turns = TURN_INTO.filter((turn) => turn.toggle === undefined || isToggle || (liveNode.isTextblock && !isItem));
       const inColumns = parent.type.name === "column";
-      liveSnap = { pos: at.pos, x: at.x, y: at.y, node: liveNode, kindOf, isItem, isToggle, textish, turns, inColumns };
+      const dom = editor.view.nodeDOM(at.pos);
+      const colW =
+        dom && dom.nodeType === 1
+          ? (dom as HTMLElement).getBoundingClientRect().width / (cssZoom(dom as HTMLElement) || 1) || 720
+          : 720;
+      liveSnap = { pos: at.pos, x: at.x, y: at.y, node: liveNode, kindOf, isItem, isToggle, textish, turns, inColumns, colW };
     }
   }
   const hasLive = Boolean(liveSnap);
@@ -288,7 +297,7 @@ export function BlockMenu({ editor }: { editor: Editor }) {
   const snap = useRetainedValue(liveSnap, bmPresence.mounted);
 
   if (!bmPresence.mounted || !snap) return null;
-  const { pos, x, y, node, kindOf, isItem, isToggle, textish, turns, inColumns } = snap;
+  const { pos, x, y, node, kindOf, isItem, isToggle, textish, turns, inColumns, colW } = snap;
   const done = () => setAt(null);
   const run = (f: () => void) => () => {
     if (!at) return;
@@ -363,37 +372,79 @@ export function BlockMenu({ editor }: { editor: Editor }) {
           <div className="note-bm-sep" />
         </>
       )}
-      {node.type.name === "image" && (
-        <>
-          <div className="note-fmt-head">{t("notes.editor.blockMenu.align")}</div>
-          <div className="note-bm-aligns">
-            {ALIGNS.slice(0, 3).map((a) => {
-              const aLabel = t(`notes.editor.format.align.${a.id}`);
-              const cur = node.attrs.align ?? "left";
-              return (
-                <button
-                  key={a.id}
-                  type="button"
-                  title={aLabel}
-                  aria-label={aLabel}
-                  aria-pressed={cur === a.id}
-                  onMouseDown={stop}
-                  onClick={run(() => {
-                    const tr = editor.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, align: a.id === "left" ? null : a.id });
-                    tr.setSelection(NodeSelection.create(tr.doc, pos));
-                    editor.view.dispatch(tr);
-                    editor.view.focus();
+      {(node.type.name === "image" || RESIZABLE_BLOCK_TYPES.has(node.type.name)) && (() => {
+        const isResizableBlock = RESIZABLE_BLOCK_TYPES.has(node.type.name);
+        const curAlign = node.attrs.align ?? "left";
+        const savedW = normalizeImageWidth(node.attrs.width);
+        const curPct = savedW != null ? Math.round((Math.min(colW, savedW) / Math.max(1, colW)) * 100) : 100;
+        const minW = node.type.name === "mathBlock" ? 160 : 180;
+        const patchNode = (patch: Record<string, unknown>) => {
+          if (pos < 0 || pos >= editor.state.doc.content.size) return;
+          const live = editor.state.doc.nodeAt(pos);
+          if (!live || live.type !== node.type) return;
+          const tr = editor.state.tr.setNodeMarkup(pos, undefined, { ...live.attrs, ...patch });
+          try {
+            tr.setSelection(NodeSelection.create(tr.doc, pos));
+          } catch {}
+          editor.view.dispatch(tr);
+          editor.view.focus();
+          window.dispatchEvent(new Event("etude:note-img-layout"));
+        };
+        return (
+          <>
+            <div className="note-fmt-head">{t("notes.editor.blockMenu.align")}</div>
+            <div className="note-bm-aligns">
+              {ALIGNS.slice(0, 3).map((a) => {
+                const aLabel = t(`notes.editor.format.align.${a.id}`);
+                return (
+                  <button
+                    key={a.id}
+                    type="button"
+                    title={aLabel}
+                    aria-label={aLabel}
+                    aria-pressed={curAlign === a.id}
+                    onMouseDown={stop}
+                    onClick={run(() => patchNode({ align: a.id === "left" ? null : a.id }))}
+                    className={cn("note-bm-align", curAlign === a.id && "is-on")}
+                  >
+                    <a.Icon className="size-4" />
+                  </button>
+                );
+              })}
+            </div>
+            {isResizableBlock && (
+              <>
+                <div className="note-fmt-head">{t("notes.editor.format.sizeHeading")}</div>
+                <div className="note-bm-aligns">
+                  {IMAGE_WIDTH_PRESETS.map((pct) => {
+                    const label = t("notes.editor.image.widthPercent", { percent: pct });
+                    const active = Math.abs(curPct - pct) <= 2;
+                    return (
+                      <button
+                        key={pct}
+                        type="button"
+                        title={label}
+                        aria-label={label}
+                        aria-pressed={active}
+                        onMouseDown={stop}
+                        onClick={run(() => {
+                          const rawW = presetWidthPx(pct, colW, null);
+                          const nextW = rawW == null ? null : Math.min(Math.round(colW), Math.max(minW, rawW));
+                          patchNode({ width: nextW });
+                        })}
+                        className={cn("note-bm-align text-[12px] font-medium tabular-nums", active && "is-on")}
+                      >
+                        {pct}%
+                      </button>
+                    );
                   })}
-                  className={cn("note-bm-align", cur === a.id && "is-on")}
-                >
-                  <a.Icon className="size-4" />
-                </button>
-              );
-            })}
-          </div>
-          <div className="note-bm-sep" />
-        </>
-      )}
+                </div>
+              </>
+            )}
+            <div className="note-bm-sep" />
+          </>
+        );
+      })()}
       {!inColumns && !isItem && node.type.name !== "columns" &&
         item(t("notes.editor.blockMenu.twoColumns"), Columns2, () => {
           const tr = editor.state.tr;

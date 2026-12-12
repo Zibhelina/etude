@@ -316,7 +316,7 @@ function NoteImageView({ node, updateAttributes, selected, editor, getPos }: Nod
           index: myColIndex,
           contentWidths: colEls.map((c, idx) => {
             if (idx === myColIndex) return w0;
-            const f = c.querySelector<HTMLElement>(".note-img-frame");
+            const f = c.querySelector<HTMLElement>(".note-img-frame, .note-block-frame");
             return f ? f.getBoundingClientRect().width / z : null;
           }),
         }

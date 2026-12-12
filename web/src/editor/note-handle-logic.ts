@@ -13,6 +13,124 @@ export type Target =
   | { kind: "sideCol"; pos: number; side: "left" | "right" }
   | { kind: "sideBlock"; pos: number; side: "left" | "right" };
 
+export interface RectLike {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+/** Block types resolved directly by DOM bounding box (atom, framed, or resizable blocks) so ProseMirror's
+ * text-oriented `posAtCoords` never misattributes them to an enclosing `columns` row or misses margin space. */
+export const GEOMETRY_BLOCK_TYPES = new Set([
+  "image",
+  "mathBlock",
+  "codeBlock",
+  "callout",
+  "noteCard",
+  "noteCards",
+  "canvasEmbed",
+  "kanbanEmbed",
+  "portal",
+  "htmlEmbed",
+  "noteVideo",
+  "notePdf",
+  "horizontalRule",
+  "card",
+  "cards",
+  "canvas",
+  "kanban",
+  "embed",
+]);
+
+export function isGeometryBlock(node: PMNode): boolean {
+  return node.isAtom || GEOMETRY_BLOCK_TYPES.has(node.type.name) || node.attrs?.width != null;
+}
+
+/** Geometry-based block resolver for both hover grip lookup (`pad = true`) and drag targeting (`pad = false`).
+ * Resolves exact child blocks inside `columns` rows (preventing atom nodes like `mathBlock` from falling back to
+ * the enclosing `columns` row) as well as top-level atom, framed, or resized blocks. */
+export function resolveBlockGeometryAtPoint(
+  doc: PMNode,
+  rectOf: (pos: number) => RectLike | null,
+  x: number,
+  y: number,
+  opts?: { pad?: boolean; zoom?: number; docBox?: RectLike | null },
+): { pos: number; node: PMNode } | null {
+  const pad = opts?.pad ?? true;
+  const z = opts?.zoom ?? 1;
+  const docBox = opts?.docBox ?? null;
+  const padLeft = 28 * z;
+  const padRight = 4 * z;
+  let paddedLeft: { pos: number; node: PMNode } | null = null;
+  let paddedRight: { pos: number; node: PMNode } | null = null;
+
+  let p = 0;
+  for (let i = 0; i < doc.childCount; i++) {
+    const child = doc.child(i);
+    if (child.type.name === "columns") {
+      const rowRect = rectOf(p);
+      if (rowRect && y >= rowRect.top && y <= rowRect.bottom) {
+        if (x < rowRect.left + 2) return { pos: p, node: child };
+        let rowPadLeft: { pos: number; node: PMNode } | null = null;
+        let rowPadRight: { pos: number; node: PMNode } | null = null;
+        let nearestInCol: { pos: number; node: PMNode; dist: number } | null = null;
+        let cp = p + 1;
+        for (let ci = 0; ci < child.childCount; ci++) {
+          const col = child.child(ci);
+          const colRect = rectOf(cp);
+          const inThisColX = colRect ? x >= colRect.left && x <= colRect.right : false;
+          let bp = cp + 1;
+          for (let bi = 0; bi < col.childCount; bi++) {
+            const b = col.child(bi);
+            const r = rectOf(bp);
+            if (r) {
+              if (y >= r.top && y <= r.bottom) {
+                if (x >= r.left && x <= r.right) return { pos: bp, node: b };
+                if (pad) {
+                  if (x >= r.left - padLeft && x < r.left) {
+                    if (!rowPadLeft) rowPadLeft = { pos: bp, node: b };
+                  } else if (x > r.right && x <= r.right + padRight) {
+                    if (!rowPadRight) rowPadRight = { pos: bp, node: b };
+                  }
+                }
+              } else if (inThisColX) {
+                const dist = y < r.top ? r.top - y : y - r.bottom;
+                if ((!pad || dist <= 8 * z) && (!nearestInCol || dist < nearestInCol.dist)) {
+                  nearestInCol = { pos: bp, node: b, dist };
+                }
+              }
+            }
+            bp += b.nodeSize;
+          }
+          cp += col.nodeSize;
+        }
+        if (rowPadLeft) return rowPadLeft;
+        if (rowPadRight) return rowPadRight;
+        if (nearestInCol) return { pos: nearestInCol.pos, node: nearestInCol.node };
+      }
+    } else if (isGeometryBlock(child)) {
+      const r = rectOf(p);
+      if (r && y >= r.top && y <= r.bottom) {
+        if (x >= r.left && x <= r.right) return { pos: p, node: child };
+        if (pad) {
+          if (x >= r.left - padLeft && x < r.left) {
+            if (!paddedLeft) paddedLeft = { pos: p, node: child };
+          } else if (x > r.right && x <= r.right + padRight) {
+            if (!paddedRight) paddedRight = { pos: p, node: child };
+          } else if (docBox && x >= docBox.left - padLeft && x <= docBox.right + padRight) {
+            if (!paddedRight) paddedRight = { pos: p, node: child };
+          }
+        } else if (docBox && x >= docBox.left && x <= docBox.right) {
+          if (!paddedRight) paddedRight = { pos: p, node: child };
+        }
+      }
+    }
+    p += child.nodeSize;
+  }
+  return paddedLeft ?? paddedRight;
+}
+
 export const isEmptyParagraph = (n: PMNode | null | undefined): boolean =>
   !!n && n.type.name === "paragraph" && n.content.size === 0;
 

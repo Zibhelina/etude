@@ -2,7 +2,9 @@
 // change the kind. "/" → Callout, or "> [!tip]" from Obsidian when importing.
 import { Node, mergeAttributes } from "@tiptap/core";
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
+import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
+import { BLOCK_BOX_ATTRS, useFlexibleBlockResize } from "./note-block-resize";
 
 export const CALLOUTS = [
   { kind: "note", icon: "💡", label: "Note" },
@@ -18,36 +20,56 @@ declare module "@tiptap/core" {
   }
 }
 
-function CalloutView({ node, updateAttributes, editor }: NodeViewProps) {
+function CalloutView({ node, updateAttributes, editor, getPos }: NodeViewProps) {
   const { t } = useI18n();
   const editable = editor.isEditable;
   const kind = String(node.attrs.kind ?? "note");
   const at = Math.max(0, CALLOUTS.findIndex((c) => c.kind === kind));
   const c = CALLOUTS[at];
   const label = t(`notes.editor.callout.kind.${c.kind}`);
+  const resize = useFlexibleBlockResize({
+    editor,
+    getPos,
+    attrs: node.attrs,
+    updateAttributes,
+    editable,
+    minWidth: 180,
+  });
   return (
-    <NodeViewWrapper className="note-callout" data-kind={c.kind}>
-      {editable ? (
-        <button
-          type="button"
-          contentEditable={false}
-          className="note-callout-icon"
-          title={t("notes.editor.callout.changeTitle", { kind: label })}
-          aria-label={t("notes.editor.callout.changeAria", { kind: label })}
-          onMouseDown={(e) => {
-            e.preventDefault();
-            if (!editor.isEditable) return;
-            updateAttributes({ kind: CALLOUTS[(at + 1) % CALLOUTS.length].kind });
-          }}
-        >
-          {c.icon}
-        </button>
-      ) : (
-        <span contentEditable={false} className="note-callout-icon" aria-label={label}>
-          {c.icon}
-        </span>
-      )}
-      <NodeViewContent className="note-callout-body" />
+    <NodeViewWrapper
+      ref={resize.wrapRef}
+      className={cn("note-block-wrap note-callout-wrap", resize.resizing && "is-resizing")}
+      data-align={resize.align}
+    >
+      <div
+        ref={resize.frameRef}
+        className={cn("note-block-frame note-callout", resize.resizing && "is-resizing")}
+        data-kind={c.kind}
+        style={resize.frameStyle}
+      >
+        {editable ? (
+          <button
+            type="button"
+            contentEditable={false}
+            className="note-callout-icon"
+            title={t("notes.editor.callout.changeTitle", { kind: label })}
+            aria-label={t("notes.editor.callout.changeAria", { kind: label })}
+            onMouseDown={(e) => {
+              e.preventDefault();
+              if (!editor.isEditable) return;
+              updateAttributes({ kind: CALLOUTS[(at + 1) % CALLOUTS.length].kind });
+            }}
+          >
+            {c.icon}
+          </button>
+        ) : (
+          <span contentEditable={false} className="note-callout-icon" aria-label={label}>
+            {c.icon}
+          </span>
+        )}
+        <NodeViewContent className="note-callout-body" />
+        {resize.handles}
+      </div>
     </NodeViewWrapper>
   );
 }
@@ -58,7 +80,10 @@ export const Callout = Node.create({
   content: "block+",
   defining: true,
   addAttributes() {
-    return { kind: { default: "note" } };
+    return {
+      kind: { default: "note" },
+      ...BLOCK_BOX_ATTRS,
+    };
   },
   parseHTML: () => [{ tag: "div[data-callout]", getAttrs: (el) => ({ kind: (el as HTMLElement).dataset.callout || "note" }) }],
   renderHTML: ({ node, HTMLAttributes }) => ["div", mergeAttributes(HTMLAttributes, { "data-callout": node.attrs.kind }), 0],

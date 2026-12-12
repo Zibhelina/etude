@@ -128,6 +128,8 @@ export interface ColumnResizeInput {
   targetWidth: number;
   direction: "left" | "right";
   minColWidth?: number;
+  /** Minimum width of the resized content block (defaults to IMAGE_MIN_WIDTH). */
+  minContentWidth?: number;
   /**
    * When true, the dragged handle sits directly on the column boundary facing `direction`
    * (e.g. left handle of a left-aligned image in colIndex > 0, or right handle of a right-aligned
@@ -164,9 +166,11 @@ export function computeColumnResize(input: ColumnResizeInput): ColumnResizeResul
   } = input;
   const n = colWidths.length;
   const minW = Math.max(1, input.minColWidth ?? COLUMN_MIN_WIDTH);
+  const minContentRaw = Math.max(1, input.minContentWidth ?? IMAGE_MIN_WIDTH);
   if (n < 2 || colIndex < 0 || colIndex >= n) {
     const col = Math.max(minW, colWidths[colIndex] ?? minW);
-    const w = Math.max(IMAGE_MIN_WIDTH, Math.min(col, targetWidth));
+    const minContent = Math.min(col, minContentRaw);
+    const w = Math.max(minContent, Math.min(col, targetWidth));
     return { colWidths: colWidths.slice(), changed: false, effectiveColumnWidth: col, imageWidth: w };
   }
 
@@ -174,6 +178,7 @@ export function computeColumnResize(input: ColumnResizeInput): ColumnResizeResul
   const usable = next.reduce((a, b) => a + b, 0);
   const equal = usable / n;
   const curCol = next[colIndex];
+  const minContent = Math.min(curCol, minContentRaw);
 
   // Strictly same-side neighbors only: a left drag never touches right columns and vice versa.
   const sideNeighbors: number[] = [];
@@ -185,13 +190,13 @@ export function computeColumnResize(input: ColumnResizeInput): ColumnResizeResul
 
   if (sideNeighbors.length === 0) {
     const w = dividerTrack
-      ? Math.max(IMAGE_MIN_WIDTH, Math.min(curCol, startWidth ?? curCol))
-      : Math.max(IMAGE_MIN_WIDTH, Math.min(curCol, targetWidth));
+      ? Math.max(minContent, Math.min(curCol, startWidth ?? curCol))
+      : Math.max(minContent, Math.min(curCol, targetWidth));
     return { colWidths: next, changed: false, effectiveColumnWidth: curCol, imageWidth: w };
   }
 
   if (dividerTrack) {
-    const w0 = Math.max(IMAGE_MIN_WIDTH, Math.min(curCol, startWidth ?? curCol));
+    const w0 = Math.max(minContent, Math.min(curCol, startWidth ?? curCol));
     const delta = targetWidth - w0;
     if (delta > 0.5) {
       let need = delta;
@@ -211,11 +216,11 @@ export function computeColumnResize(input: ColumnResizeInput): ColumnResizeResul
         colWidths: next,
         changed: gained > 0.5,
         effectiveColumnWidth: next[colIndex],
-        imageWidth: Math.max(IMAGE_MIN_WIDTH, Math.min(next[colIndex], w0 + gained)),
+        imageWidth: Math.max(minContent, Math.min(next[colIndex], w0 + gained)),
       };
     }
     if (delta < -0.5) {
-      const maxShrink = Math.max(0, Math.min(w0 - IMAGE_MIN_WIDTH, curCol - minW));
+      const maxShrink = Math.max(0, Math.min(w0 - minContent, curCol - Math.max(minW, minContent)));
       const giveTotal = Math.min(maxShrink, -delta);
       if (giveTotal > 0.5) {
         next[colIndex] = curCol - giveTotal;
@@ -236,7 +241,7 @@ export function computeColumnResize(input: ColumnResizeInput): ColumnResizeResul
           colWidths: next,
           changed: true,
           effectiveColumnWidth: next[colIndex],
-          imageWidth: Math.max(IMAGE_MIN_WIDTH, w0 - giveTotal),
+          imageWidth: Math.max(minContent, w0 - giveTotal),
         };
       }
     }
@@ -271,13 +276,13 @@ export function computeColumnResize(input: ColumnResizeInput): ColumnResizeResul
       colWidths: next,
       changed,
       effectiveColumnWidth: next[colIndex],
-      imageWidth: Math.min(next[colIndex], Math.max(IMAGE_MIN_WIDTH, wantCol)),
+      imageWidth: Math.min(next[colIndex], Math.max(minContent, wantCol)),
     };
   }
 
   const fillsColBefore = startWidth == null || startWidth >= curCol - 2;
   if (allowRestoreOnShrink && fillsColBefore && targetWidth < curCol - 0.5 && curCol > equal + 0.5) {
-    const floorCol = Math.max(minW, Math.min(curCol, equal));
+    const floorCol = Math.max(Math.max(minW, minContent), Math.min(curCol, equal));
     const nextMyCol = Math.max(floorCol, targetWidth);
     let give = curCol - nextMyCol;
     if (give > 0.5) {
@@ -299,7 +304,7 @@ export function computeColumnResize(input: ColumnResizeInput): ColumnResizeResul
         colWidths: next,
         changed: true,
         effectiveColumnWidth: next[colIndex],
-        imageWidth: Math.max(IMAGE_MIN_WIDTH, Math.min(next[colIndex], targetWidth)),
+        imageWidth: Math.max(minContent, Math.min(next[colIndex], targetWidth)),
       };
     }
   }
@@ -308,7 +313,7 @@ export function computeColumnResize(input: ColumnResizeInput): ColumnResizeResul
     colWidths: next,
     changed: false,
     effectiveColumnWidth: curCol,
-    imageWidth: Math.max(IMAGE_MIN_WIDTH, Math.min(curCol, targetWidth)),
+    imageWidth: Math.max(minContent, Math.min(curCol, targetWidth)),
   };
 }
 
@@ -729,6 +734,158 @@ export function computeResizedWidth(input: ResizeInput): ResizeResult {
   const s = res.snappedTo;
   const snappedTo = s === "25%" || s === "50%" || s === "75%" || s === "100%" || s === "natural" ? s : null;
   return { width: res.width, percent: res.percent, snappedTo };
+}
+
+export type BlockResizeEdge = "left" | "right" | "bottom";
+
+export interface BlockResizeInput {
+  edge: BlockResizeEdge;
+  align: ImageAlign;
+  startWidth: number;
+  startHeight: number;
+  /** Pointer deltas already divided by cssZoom. */
+  dx: number;
+  dy: number;
+  columnWidth: number;
+  rowColumns?: RowColumnsContext | null;
+  minWidth?: number;
+  minHeight?: number;
+  maxHeight?: number;
+  snap?: boolean;
+}
+
+export interface BlockResizeResult {
+  width: number;
+  height: number | null;
+  percent: number;
+  /** Updated column pixel widths if inside a columns row and widths changed, else null. */
+  columnWidths: number[] | null;
+  effectiveColumnWidth: number;
+  snappedTo: string | null;
+}
+
+/** Flexible resize calculator for non-image blocks (equations, code blocks, callouts):
+ * supports left/center/right alignment, 1:1 column divider tracking / borrowing, soft preset snapping,
+ * and optional scrollable bottom-edge height resizing. */
+export function computeBlockResize(input: BlockResizeInput): BlockResizeResult {
+  const {
+    edge,
+    align,
+    startWidth,
+    startHeight,
+    dx,
+    dy,
+    rowColumns = null,
+    minWidth = 160,
+    minHeight = 80,
+    maxHeight = IMAGE_MAX_HEIGHT,
+    snap = true,
+  } = input;
+
+  const col = Math.max(IMAGE_MIN_WIDTH, input.columnWidth);
+  const w0 = Math.max(1, startWidth);
+  const h0 = Math.max(1, startHeight);
+
+  if (edge === "bottom") {
+    const minH = Math.max(40, Math.round(minHeight));
+    const maxH = Math.max(minH, Math.round(maxHeight));
+    const width = Math.max(IMAGE_MIN_WIDTH, Math.round(w0));
+    const height = Math.max(minH, Math.min(maxH, Math.round(h0 + dy)));
+    return {
+      width,
+      height,
+      percent: Math.max(1, Math.min(100, Math.round((width / Math.max(1, col)) * 100))),
+      columnWidths: null,
+      effectiveColumnWidth: col,
+      snappedTo: null,
+    };
+  }
+
+  const effMinW = Math.max(IMAGE_MIN_WIDTH, Math.min(Math.round(col), Math.round(minWidth)));
+  const hasRow = Boolean(rowColumns && rowColumns.widths.length >= 2);
+  const direction: "left" | "right" = edge;
+  const hasSideNeighbor = Boolean(
+    hasRow &&
+      rowColumns &&
+      (direction === "left" ? rowColumns.index > 0 : rowColumns.index < rowColumns.widths.length - 1),
+  );
+  const isPinnedSide =
+    (align === "left" && edge === "left") ||
+    (align === "right" && edge === "right");
+  const dividerTrack = isPinnedSide && hasSideNeighbor;
+  const isImmovablePinned = isPinnedSide && !hasSideNeighbor;
+
+  if (isImmovablePinned) {
+    const width = Math.max(effMinW, Math.min(Math.round(col), Math.round(w0)));
+    return {
+      width,
+      height: null,
+      percent: Math.max(1, Math.min(100, Math.round((width / Math.max(1, col)) * 100))),
+      columnWidths: null,
+      effectiveColumnWidth: col,
+      snappedTo: null,
+    };
+  }
+
+  let sideSpare = 0;
+  if (hasSideNeighbor && rowColumns) {
+    if (direction === "left") {
+      for (let i = rowColumns.index - 1; i >= 0; i--) sideSpare += Math.max(0, rowColumns.widths[i] - COLUMN_MIN_WIDTH);
+    } else {
+      for (let i = rowColumns.index + 1; i < rowColumns.widths.length; i++) {
+        sideSpare += Math.max(0, rowColumns.widths[i] - COLUMN_MIN_WIDTH);
+      }
+    }
+  }
+
+  const minW = dividerTrack
+    ? Math.max(effMinW, Math.round(w0 - Math.max(0, Math.min(w0 - effMinW, col - Math.max(COLUMN_MIN_WIDTH, effMinW)))))
+    : effMinW;
+  const maxW = dividerTrack
+    ? Math.max(w0, w0 + sideSpare)
+    : Math.max(col, col + sideSpare);
+  const allowRestore = align !== "center" && w0 >= col - 2;
+
+  const signed = edge === "right" ? dx : -dx;
+  const rawW = computeRawWidth(w0, signed, align, col, hasSideNeighbor);
+  const targets = snap
+    ? widthSnapTargets(col, minW, maxW, w0, null, rowColumns, direction, dividerTrack, hasSideNeighbor, allowRestore)
+    : [];
+  const snapped = snapValue(rawW, minW, maxW, targets);
+  const targetWidth = Math.max(minW, Math.min(Math.round(maxW), Math.round(snapped.value)));
+
+  if (hasSideNeighbor && rowColumns) {
+    const colRes = computeColumnResize({
+      colWidths: rowColumns.widths,
+      colIndex: rowColumns.index,
+      targetWidth,
+      direction,
+      minColWidth: COLUMN_MIN_WIDTH,
+      minContentWidth: effMinW,
+      dividerTrack,
+      startWidth: w0,
+      allowRestoreOnShrink: allowRestore,
+    });
+    const width = Math.max(effMinW, Math.round(colRes.imageWidth));
+    return {
+      width,
+      height: null,
+      percent: Math.max(1, Math.min(100, Math.round((width / Math.max(1, colRes.effectiveColumnWidth)) * 100))),
+      columnWidths: colRes.changed ? colRes.colWidths : null,
+      effectiveColumnWidth: colRes.effectiveColumnWidth,
+      snappedTo: snapped.snappedTo,
+    };
+  }
+
+  const width = Math.max(effMinW, Math.min(Math.round(col), targetWidth));
+  return {
+    width,
+    height: null,
+    percent: Math.max(1, Math.min(100, Math.round((width / Math.max(1, col)) * 100))),
+    columnWidths: null,
+    effectiveColumnWidth: col,
+    snappedTo: snapped.snappedTo,
+  };
 }
 
 /** Pixel width to persist for a quick-bar percentage preset (returns null for 100% when the image naturally fills the column). */

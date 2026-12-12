@@ -8,7 +8,7 @@ import { NodeSelection, Plugin, PluginKey, Selection, TextSelection } from "@tip
 import { Fragment, type Node as PMNode } from "@tiptap/pm/model";
 import type { EditorView } from "@tiptap/pm/view";
 import { extendTo, groupAt, moveGroup, type Units } from "./note-blocksel";
-import { isEmptyParagraph, isNoOpTarget, moved, trailingEmptyStart, type Target } from "./note-handle-logic";
+import { isEmptyParagraph, isNoOpTarget, moved, resolveBlockGeometryAtPoint, trailingEmptyStart, type Target } from "./note-handle-logic";
 import { cssZoom } from "@/lib/pane-zoom";
 import { scrollerOf, startDragScroll } from "./drag-scroll";
 import { I18N_EVENT, t } from "@/lib/i18n";
@@ -86,9 +86,9 @@ function itemAt(view: EditorView, x: number, y: number): { pos: number; dom: HTM
 export function blockAt(view: EditorView, x: number, y: number): { pos: number; dom: HTMLElement } | null {
   const box = view.dom.getBoundingClientRect();
   if (y < box.top || y > box.bottom) return null;
-  // Direct hit on an image block (including the empty horizontal space beside a resized image).
-  const imgHit = imageBlockAtPoint(view, x, y);
-  if (imgHit) return { pos: imgHit.pos, dom: imgHit.dom };
+  // Geometry-based hit-testing for columns (all child blocks including atoms) and top-level atom/framed/resized blocks.
+  const geomHit = blockGeometryAtPoint(view, x, y, true);
+  if (geomHit) return { pos: geomHit.pos, dom: geomHit.dom };
   // Probe a little inside the text column so the gutter on the left still finds the block beside it.
   const hit = view.posAtCoords({ left: Math.min(Math.max(x, box.left + 24), box.right - 8), top: y });
   if (!hit) return null;
@@ -149,40 +149,25 @@ function imageBlockAtFrame(view: EditorView, frame: HTMLElement): { pos: number;
   return found;
 }
 
-/** Locate an image block (top-level or inside a column) whose bounding box covers (x, y).
- * When `pad` is true (hover grip lookup), also matches the left grip gutter beside the image without
- * stealing exact hits from a neighboring column. */
-function imageBlockAtPoint(view: EditorView, x: number, y: number, pad = true): { pos: number; dom: HTMLElement; node: PMNode } | null {
-  const doc = view.state.doc;
-  let exact: { pos: number; dom: HTMLElement; node: PMNode } | null = null;
-  let padded: { pos: number; dom: HTMLElement; node: PMNode } | null = null;
-  const check = (node: PMNode, pos: number) => {
-    if (node.type.name !== "image") return;
+/** Locate a block (child inside a `columns` row, the `columns` row from its far-left gutter, or a top-level
+ * atom/framed/resized block) whose bounding box covers `(x, y)`. When `pad` is true (hover grip lookup), also
+ * matches the 28px left grip gutter without stealing exact hits from a neighboring column. */
+export function blockGeometryAtPoint(
+  view: EditorView,
+  x: number,
+  y: number,
+  pad = true,
+): { pos: number; dom: HTMLElement; node: PMNode } | null {
+  const z = cssZoom(view.dom) || 1;
+  const docBox = view.dom.getBoundingClientRect();
+  const rectOf = (pos: number) => {
     const dom = view.nodeDOM(pos) as HTMLElement | null;
-    if (!dom) return;
-    const r = dom.getBoundingClientRect();
-    if (y < r.top || y > r.bottom) return;
-    if (x >= r.left && x <= r.right) exact = { pos, dom, node };
-    else if (pad && !padded && x >= r.left - 28 && x <= r.right + 4) padded = { pos, dom, node };
+    return dom && dom.nodeType === 1 ? dom.getBoundingClientRect() : null;
   };
-  let p = 0;
-  doc.forEach((child) => {
-    if (exact) return;
-    if (child.type.name === "image") check(child, p);
-    else if (child.type.name === "columns") {
-      let cp = p + 1;
-      child.forEach((col) => {
-        let bp = cp + 1;
-        col.forEach((b) => {
-          if (!exact && b.type.name === "image") check(b, bp);
-          bp += b.nodeSize;
-        });
-        cp += col.nodeSize;
-      });
-    }
-    p += child.nodeSize;
-  });
-  return exact ?? padded;
+  const hit = resolveBlockGeometryAtPoint(view.state.doc, rectOf, x, y, { pad, zoom: z, docBox });
+  if (!hit) return null;
+  const dom = view.nodeDOM(hit.pos) as HTMLElement | null;
+  return dom && dom.nodeType === 1 ? { pos: hit.pos, dom, node: hit.node } : null;
 }
 
 /** Top-level block whose vertical band holds `y`, or the nearest top-level block when `y` falls in a gap
@@ -257,8 +242,8 @@ function columnEdgeOrGapAt(view: EditorView, x: number, y: number): { col: { pos
 function blockAtForDrag(view: EditorView, x: number, y: number): { pos: number; dom: HTMLElement } | null {
   const box = view.dom.getBoundingClientRect();
   const probeX = Math.min(Math.max(x, box.left + 8), box.right - 8);
-  const imgHit = imageBlockAtPoint(view, probeX, y, false);
-  if (imgHit) return { pos: imgHit.pos, dom: imgHit.dom };
+  const geomHit = blockGeometryAtPoint(view, probeX, y, false);
+  if (geomHit) return { pos: geomHit.pos, dom: geomHit.dom };
   if (y >= box.top && y <= box.bottom) {
     const hit = view.posAtCoords({ left: probeX, top: y });
     if (hit) {
@@ -398,10 +383,13 @@ function targetAt(view: EditorView, x: number, y: number, src: Moving): { tgt: T
         return { tgt, line: { left: side === "left" ? cr.left - 14 : cr.right + 11, top: cr.top, width: 3, height: cr.height } };
       }
     } else if (node.type.name !== "columns" && b.pos !== src.pos && !isEmptyParagraph(node)) {
-      const frame = node.type.name === "image" ? b.dom.querySelector<HTMLElement>(".note-img-frame") : null;
+      const frame = b.dom.querySelector<HTMLElement>(
+        ":scope > .note-img-frame, :scope > .note-block-frame, :scope > .note-img-block > .note-img-frame, :scope > .note-block-wrap > .note-block-frame",
+      );
       if (frame) {
         const fr = frame.getBoundingClientRect();
-        const fZone = Math.min(110, Math.max(36, fr.width * 0.28));
+        const isNarrowed = fr.width < r.width - 16;
+        const fZone = node.type.name === "image" || isNarrowed ? Math.min(110, Math.max(36, fr.width * 0.28)) : textZone(fr.width);
         const side = x < fr.left + fZone ? "left" : x > fr.right - fZone ? "right" : null;
         if (side) {
           const lineLeft =
@@ -600,6 +588,15 @@ export const BlockHandle = Extension.create({
             }
             if (hideTimer) clearTimeout(hideTimer);
             if (el.contains(e.target as globalThis.Node) || e.target === colGrip || colGrip.contains(e.target as globalThis.Node)) return;
+            // While sliding horizontally from an active block onto its ⋮⋮ grip (including Column 1 blocks whose grip
+            // sits left of the columns row), keep targeting that block instead of snapping to the enclosing row.
+            if (at && el.classList.contains("is-on") && at.dom.isConnected) {
+              const ar = at.dom.getBoundingClientRect();
+              const z = cssZoom(host) || 1;
+              if (e.clientY >= ar.top && e.clientY <= ar.bottom && e.clientX >= ar.left - 30 * z && e.clientX <= ar.left + 2) {
+                return;
+              }
+            }
             const b = itemAt(view, e.clientX, e.clientY) ?? blockAt(view, e.clientX, e.clientY);
             if (b) {
               if (at?.pos !== b.pos || at.dom !== b.dom || !el.classList.contains("is-on")) place(b);
@@ -777,7 +774,7 @@ export const BlockHandle = Extension.create({
             // block/column pipeline as the ⋮⋮ grip, never falling through to ProseMirror's native drag.
             const target = e.target as HTMLElement | null;
             if (
-              target?.closest?.(".note-img-rs, .note-img-rs-corner") ||
+              target?.closest?.(".note-img-rs, .note-img-rs-corner, .note-block-rs") ||
               document.body.classList.contains("note-resizing-img") ||
               document.body.classList.contains("note-panning-img")
             ) {

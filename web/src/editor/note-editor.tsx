@@ -13,6 +13,7 @@ import { ListTurn } from "./note-list-turn";
 import { DividerDashes } from "./note-divider";
 import Placeholder from "@tiptap/extension-placeholder";
 import { ImageBar, NoteImage } from "./note-image";
+import { BLOCK_BOX_WITH_HEIGHT_ATTRS, useFlexibleBlockResize } from "./note-block-resize";
 import { NoteLink, type NoteLinkOptions } from "./note-link";
 import { MathBlock, MathInline } from "./note-math";
 import { Callout } from "./note-callout";
@@ -95,9 +96,21 @@ function CodeBlockView({ node, updateAttributes, editor, getPos }: NodeViewProps
   const code = node.textContent;
   const lines = useMemo(() => code.split("\n"), [code]);
   const wrapRef = useRef<HTMLDivElement>(null);
+  const codeSurfaceRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<HTMLDivElement>(null);
   const nodeRef = useRef(node);
   nodeRef.current = node;
+  const resize = useFlexibleBlockResize({
+    editor,
+    getPos,
+    attrs: node.attrs,
+    updateAttributes,
+    editable: editor.isEditable,
+    minWidth: 180,
+    allowHeight: true,
+    minHeight: 80,
+    heightTargetRef: codeSurfaceRef,
+  });
 
   const inspectSelection = () => {
     if (!pseudo || !editor.isEditable || typeof getPos !== "function") return { inside: false, line: 0 };
@@ -204,104 +217,136 @@ function CodeBlockView({ node, updateAttributes, editor, getPos }: NodeViewProps
     editor.commands.blur();
   };
 
+  const codeSurfaceStyle =
+    resize.displayHeight != null ? { height: `${resize.displayHeight}px` } : undefined;
+
   return (
-    <NodeViewWrapper ref={wrapRef} as="div" className={cn("note-code", runs && "is-runnable", pseudo && "is-pseudo", pseudo && !pseudoEditing && "is-preview")}>
-      <div className="note-code-lang" contentEditable={false}>
-        {edit ? (
-          <input
-            autoFocus
-            defaultValue={lang}
-            placeholder={t("notes.editor.code.languagePlaceholder")}
-            aria-label={t("notes.editor.code.languageAria")}
-            onBlur={(e) => {
-              updateAttributes({ language: canonicalLanguage(e.currentTarget.value) });
-              setEdit(false);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === "Escape") {
-                e.preventDefault();
-                e.currentTarget.blur();
-              }
-            }}
-          />
-        ) : (
-          <button type="button" onClick={() => editor.isEditable && setEdit(true)}>{lang ? languageName(lang) : t("notes.editor.code.plainText")}</button>
-        )}
-      </div>
-      {runs && (
-        <div className="note-code-run" contentEditable={false}>
-          {run.state.running ? (
-            <button type="button" className="note-run-btn is-stop" onClick={run.stop} title={t("notes.editor.code.stop")}>
-              <Square className="size-2.5 fill-current" /> {t("notes.editor.code.stop")}
-            </button>
-          ) : (
-            <button type="button" className="note-run-btn" onClick={() => run.start(runs, code)} disabled={!code.trim()} title={t("notes.editor.code.runTitle", { shortcut: `${MOD}+Enter` })}>
-              <Play className="size-3 fill-current" /> {t("notes.editor.code.run")}
-            </button>
-          )}
-        </div>
-      )}
-      {pseudo && editor.isEditable && (
-        <div className="note-code-run note-pseudo-actions" contentEditable={false}>
-          {pseudoEditing ? (
-            <button type="button" className="note-run-btn" onMouseDown={(e) => e.preventDefault()} onClick={exitPseudo} title={t("notes.editor.code.renderPseudocodeTitle", { shortcut: `Esc / ${MOD}+Enter` })}>
-              <Eye className="size-3" /> {t("notes.editor.code.preview")}
-            </button>
-          ) : (
-            <button type="button" className="note-run-btn note-pseudo-edit-btn" onMouseDown={(e) => e.preventDefault()} onClick={() => openAtLine(0)} title={t("notes.editor.code.editPseudocodeTitle")}>
-              <Pencil className="size-3" /> {t("notes.editor.common.edit")}
-            </button>
-          )}
-        </div>
-      )}
-      {pseudo && !pseudoEditing && (
+    <NodeViewWrapper
+      ref={(el: HTMLDivElement | null) => {
+        wrapRef.current = el;
+        resize.wrapRef.current = el;
+      }}
+      as="div"
+      className={cn("note-block-wrap note-code-wrap", resize.resizing && "is-resizing")}
+      data-align={resize.align}
+    >
+      <div
+        ref={resize.frameRef}
+        className={cn("note-block-frame", resize.resizing && "is-resizing")}
+        style={resize.frameStyle}
+      >
         <div
-          ref={viewRef}
-          className={cn("note-pseudo-view", !code && "is-empty")}
-          contentEditable={false}
-          onClick={(e) => {
-            const sel = window.getSelection();
-            if (sel && !sel.isCollapsed && viewRef.current?.contains(sel.anchorNode)) return;
-            const row = (e.target as HTMLElement | null)?.closest<HTMLElement>("[data-line]");
-            openAtLine(row ? Number(row.dataset.line) : lines.length - 1);
-          }}
+          ref={codeSurfaceRef}
+          style={codeSurfaceStyle}
+          className={cn(
+            "note-code",
+            runs && "is-runnable",
+            pseudo && "is-pseudo",
+            pseudo && !pseudoEditing && "is-preview",
+            resize.displayHeight != null && "has-height",
+          )}
         >
-          {code ? (
-            <div className="note-pseudo-rows" dangerouslySetInnerHTML={{ __html: rendered?.html ?? "" }} />
-          ) : (
-            <div className="note-pseudo-rows">
-              <div className="note-pseudo-row" data-line="0">
-                <span className="note-pseudo-ln" aria-hidden="true">1</span>
-                <span className="note-pseudo-code note-pseudo-placeholder">{t("notes.editor.code.pseudocodePlaceholder")}</span>
-              </div>
+          <div className="note-code-lang" contentEditable={false}>
+            {edit ? (
+              <input
+                autoFocus
+                defaultValue={lang}
+                placeholder={t("notes.editor.code.languagePlaceholder")}
+                aria-label={t("notes.editor.code.languageAria")}
+                onBlur={(e) => {
+                  updateAttributes({ language: canonicalLanguage(e.currentTarget.value) });
+                  setEdit(false);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === "Escape") {
+                    e.preventDefault();
+                    e.currentTarget.blur();
+                  }
+                }}
+              />
+            ) : (
+              <button type="button" onClick={() => editor.isEditable && setEdit(true)}>{lang ? languageName(lang) : t("notes.editor.code.plainText")}</button>
+            )}
+          </div>
+          {runs && (
+            <div className="note-code-run" contentEditable={false}>
+              {run.state.running ? (
+                <button type="button" className="note-run-btn is-stop" onClick={run.stop} title={t("notes.editor.code.stop")}>
+                  <Square className="size-2.5 fill-current" /> {t("notes.editor.code.stop")}
+                </button>
+              ) : (
+                <button type="button" className="note-run-btn" onClick={() => run.start(runs, code)} disabled={!code.trim()} title={t("notes.editor.code.runTitle", { shortcut: `${MOD}+Enter` })}>
+                  <Play className="size-3 fill-current" /> {t("notes.editor.code.run")}
+                </button>
+              )}
             </div>
           )}
+          {pseudo && editor.isEditable && (
+            <div className="note-code-run note-pseudo-actions" contentEditable={false}>
+              {pseudoEditing ? (
+                <button type="button" className="note-run-btn" onMouseDown={(e) => e.preventDefault()} onClick={exitPseudo} title={t("notes.editor.code.renderPseudocodeTitle", { shortcut: `Esc / ${MOD}+Enter` })}>
+                  <Eye className="size-3" /> {t("notes.editor.code.preview")}
+                </button>
+              ) : (
+                <button type="button" className="note-run-btn note-pseudo-edit-btn" onMouseDown={(e) => e.preventDefault()} onClick={() => openAtLine(0)} title={t("notes.editor.code.editPseudocodeTitle")}>
+                  <Pencil className="size-3" /> {t("notes.editor.common.edit")}
+                </button>
+              )}
+            </div>
+          )}
+          {pseudo && !pseudoEditing && (
+            <div
+              ref={viewRef}
+              className={cn("note-pseudo-view", !code && "is-empty")}
+              contentEditable={false}
+              onClick={(e) => {
+                const sel = window.getSelection();
+                if (sel && !sel.isCollapsed && viewRef.current?.contains(sel.anchorNode)) return;
+                const row = (e.target as HTMLElement | null)?.closest<HTMLElement>("[data-line]");
+                openAtLine(row ? Number(row.dataset.line) : lines.length - 1);
+              }}
+            >
+              {code ? (
+                <div className="note-pseudo-rows" dangerouslySetInnerHTML={{ __html: rendered?.html ?? "" }} />
+              ) : (
+                <div className="note-pseudo-rows">
+                  <div className="note-pseudo-row" data-line="0">
+                    <span className="note-pseudo-ln" aria-hidden="true">1</span>
+                    <span className="note-pseudo-code note-pseudo-placeholder">{t("notes.editor.code.pseudocodePlaceholder")}</span>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+          {pseudo ? (
+            <div className="note-pseudo-edit-wrap">
+              <div className="note-pseudo-gutter" contentEditable={false} aria-hidden="true">
+                {lines.map((_, i) => (
+                  <div key={i} className={i === activeLine && pseudoEditing ? "is-active" : undefined}>{i + 1}</div>
+                ))}
+              </div>
+              <pre>
+                <NodeViewContent<"code"> as="code" />
+              </pre>
+            </div>
+          ) : (
+            <pre>
+              <NodeViewContent<"code"> as="code" />
+            </pre>
+          )}
+          {liveLine && (
+            <div className="note-pseudo-live" contentEditable={false} aria-live="polite">
+              <span className="note-pseudo-ln" aria-hidden="true">{liveLine.index + 1}</span>
+              <span className="note-pseudo-code" dangerouslySetInnerHTML={{ __html: liveLine.html }} />
+              {liveLine.error && <span className="note-pseudo-live-err">{liveLine.error}</span>}
+            </div>
+          )}
+          {resize.bottomHandle}
         </div>
-      )}
-      {pseudo ? (
-        <div className="note-pseudo-edit-wrap">
-          <div className="note-pseudo-gutter" contentEditable={false} aria-hidden="true">
-            {lines.map((_, i) => (
-              <div key={i} className={i === activeLine && pseudoEditing ? "is-active" : undefined}>{i + 1}</div>
-            ))}
-          </div>
-          <pre>
-            <NodeViewContent<"code"> as="code" />
-          </pre>
-        </div>
-      ) : (
-        <pre>
-          <NodeViewContent<"code"> as="code" />
-        </pre>
-      )}
-      {liveLine && (
-        <div className="note-pseudo-live" contentEditable={false} aria-live="polite">
-          <span className="note-pseudo-ln" aria-hidden="true">{liveLine.index + 1}</span>
-          <span className="note-pseudo-code" dangerouslySetInnerHTML={{ __html: liveLine.html }} />
-          {liveLine.error && <span className="note-pseudo-live-err">{liveLine.error}</span>}
-        </div>
-      )}
-      {runs && <RunOutput state={run.state} onClear={run.clear} />}
+        {runs && <RunOutput state={run.state} onClear={run.clear} />}
+        {resize.sideHandles}
+        {resize.badge}
+      </div>
     </NodeViewWrapper>
   );
 }
@@ -387,6 +432,12 @@ function RunOutput({ state, onClear }: { state: RunState; onClear(): void }) {
 }
 
 const CodeBlockWithLang = CodeBlock.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      ...BLOCK_BOX_WITH_HEIGHT_ATTRS,
+    };
+  },
   addNodeView() {
     return ReactNodeViewRenderer(CodeBlockView);
   },

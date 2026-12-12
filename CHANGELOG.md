@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.8.16
+
+- **Ask & Etudex empty state:** restored the decluttered One Question empty chat layout (68 px agent coin with primary accent ring, single centered prompt, and quiet dot-separated starter links below the composer) with updated translations across all 18 locales.
+- **Agent coin wrap-around:** skipped unconfigured profiles when cycling via the empty-state agent coin or banner so clicking past the last configured agent wraps smoothly back to the first ready agent instead of opening the AI setup launchpad.
+- **Settings profile header:** restored the full-bleed banner, overlapping profile picture, inline editable display name, and live sync status at the top of Settings across desktop, split, and phone layouts while keeping Study first.
+
 ## 3.8.15
 
 - **Desktop packaging fix:** bundled `skill/` and the Etudim widget CSS/runtime modules (`web/src/lib/widget-ui-css.ts`, `web/src/lib/etude-widgets-runtime.ts`) into packaged desktop installers and added a packaged skill smoke check.

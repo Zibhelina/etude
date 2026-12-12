@@ -218,7 +218,8 @@ html[data-etude-ui-hide-tab-bar="1"] .screen-study {
 html[data-etude-ui-nav-order="1"] .shell-sb [data-nav-group] {
   display: contents;
 }
-html[data-etude-ui-nav-order="1"] .shell-sb .sb-group {
+html[data-etude-ui-nav-order="1"] .shell-sb .sb-group,
+html[data-etude-ui-nav-order="1"] .shell-sb .sb-spacer {
   display: none;
 }
 

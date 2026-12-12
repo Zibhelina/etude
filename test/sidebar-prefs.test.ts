@@ -1,30 +1,44 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import {
+  DEFAULT_SIDEBAR_LAYOUT,
   SIDEBAR_HIDDEN_KEY,
   SIDEBAR_ITEM_BY_ROUTE,
+  SIDEBAR_LAYOUT_KEY,
   SIDEBAR_ROUTES,
   WORKSPACE_HOME_KEY,
   WORKSPACE_HOME_MIGRATED_KEY,
   WORKSPACE_MODE_KEY,
   WORKSPACE_PRESETS,
   WORKSPACE_PRESETS_BY_ID,
+  addSidebarLabel,
+  addSidebarSpacer,
   applySidebarItemsPatch,
   applyWorkspacePreset,
+  convertSpacerToLabel,
   getHiddenSidebarRoutes,
+  getSidebarLayout,
   getSidebarPrefs,
+  getVisibleSidebarEntries,
   getVisibleSidebarRoutes,
   getWorkspaceHome,
   getWorkspaceMode,
+  isDefaultSidebarLayout,
   isSidebarItemVisible,
   markDesktopHomeMigrationDone,
   matchWorkspacePreset,
   migrateExistingDesktopHome,
+  moveSidebarEntry,
   needsAsyncDesktopHomeMigration,
+  removeSidebarEntry,
+  renameSidebarLabel,
   resetSidebarItems,
+  resetSidebarLayout,
   resetSidebarPrefs,
   setSidebarItemVisible,
   setWorkspaceHome,
+  sidebarEntryKey,
+  subscribeSidebarLayout,
   subscribeSidebarPrefs,
   syncSidebarPrefsFromStorage,
   toggleSidebarItem,
@@ -342,5 +356,97 @@ describe("sidebar-prefs store", () => {
     assert.equal(WORKSPACE_PRESETS_BY_ID.agents.label, "Etudex");
     assert.equal(WORKSPACE_PRESETS_BY_ID.agents.shortLabel, "Etudex");
     assert.equal(WORKSPACE_PRESETS_BY_ID.agents.onboardingTitle, "Etudex");
+  });
+
+  it("starts with a flat default layout without labels or spacers and supports reordering & custom grouping", () => {
+    assert.equal(isDefaultSidebarLayout(), true);
+    assert.deepEqual(getSidebarLayout(), DEFAULT_SIDEBAR_LAYOUT);
+    assert.equal(getSidebarLayout().every((e) => e.type === "route"), true);
+    assert.equal(store.getItem(SIDEBAR_LAYOUT_KEY), null);
+
+    let layoutCalls = 0;
+    const unsub = subscribeSidebarLayout(() => layoutCalls++);
+    try {
+      // Move /agents before /start (top).
+      assert.equal(moveSidebarEntry("route:/agents", "route:/start"), true);
+      assert.equal(layoutCalls, 1);
+      assert.equal(isDefaultSidebarLayout(), false);
+      assert.equal(getVisibleSidebarRoutes()[0], "/agents");
+      assert.equal(getVisibleSidebarRoutes()[1], "/start");
+      assert.ok(store.getItem(SIDEBAR_LAYOUT_KEY));
+
+      const findLabel = (id: string) =>
+        getSidebarLayout().find((e): e is Extract<typeof e, { type: "label" }> => e.type === "label" && e.id === id);
+
+      // Add a label above /types and a spacer above /stats.
+      const lblId = addSidebarLabel("  Tools  ", "route:/types");
+      const spcId = addSidebarSpacer("route:/stats");
+      const entries = getSidebarLayout();
+      assert.equal(findLabel(lblId)?.text, "Tools");
+      assert.equal(entries.some((e) => e.type === "spacer" && e.id === spcId), true);
+      assert.equal(entries[entries.findIndex((e) => sidebarEntryKey(e) === lblId) + 1]?.type, "route");
+
+      // Rename label and convert spacer to label in-place.
+      assert.equal(renameSidebarLabel(lblId, "Build"), true);
+      assert.equal(findLabel(lblId)?.text, "Build");
+      const convertedId = convertSpacerToLabel(spcId, "Insights");
+      assert.ok(convertedId);
+      assert.equal(getSidebarLayout().some((e) => e.type === "spacer" && e.id === spcId), false);
+      assert.equal(findLabel(convertedId!)?.text, "Insights");
+
+      // Hiding a route omits it from visible entries while keeping its custom slot when restored.
+      assert.equal(setSidebarItemVisible("/agents", false), true);
+      assert.equal(getVisibleSidebarEntries().some((e) => e.type === "route" && e.route === "/agents"), false);
+      assert.equal(setSidebarItemVisible("/agents", true), true);
+      assert.equal(getVisibleSidebarRoutes()[0], "/agents");
+
+      // Remove custom labels cleanly; route entries cannot be removed.
+      assert.equal(removeSidebarEntry("route:/start"), false);
+      assert.equal(removeSidebarEntry(lblId), true);
+      assert.equal(removeSidebarEntry(convertedId!), true);
+
+      // Reset layout preserves visibility; resetSidebarItems resets everything.
+      assert.equal(setSidebarItemVisible("/market", false), true);
+      resetSidebarLayout();
+      assert.equal(isDefaultSidebarLayout(), true);
+      assert.deepEqual(getHiddenSidebarRoutes(), ["/market"]);
+      assert.equal(store.getItem(SIDEBAR_LAYOUT_KEY), null);
+
+      addSidebarSpacer("route:/browse");
+      assert.equal(isDefaultSidebarLayout(), false);
+      resetSidebarItems();
+      assert.equal(isDefaultSidebarLayout(), true);
+      assert.deepEqual(getHiddenSidebarRoutes(), []);
+    } finally {
+      unsub();
+    }
+  });
+
+  it("normalizes corrupt or partial stored sidebar layouts without losing canonical routes", () => {
+    store.setItem(SIDEBAR_LAYOUT_KEY, "{broken json");
+    syncSidebarPrefsFromStorage();
+    assert.equal(isDefaultSidebarLayout(), true);
+
+    store.setItem(
+      SIDEBAR_LAYOUT_KEY,
+      JSON.stringify([
+        { type: "route", route: "/notes" },
+        { type: "route", route: "/notes" }, // duplicate
+        { type: "route", route: "/unknown" }, // unknown
+        { type: "label", id: "lbl-1", text: "  Focus  " },
+        { type: "label", id: "lbl-1", text: "Dup" }, // duplicate id
+        { type: "label", id: "lbl-empty", text: "   " }, // blank mid-edit reload artifact
+        { type: "label", id: "route:/start", text: "Collision" }, // reserved route: prefix
+        { type: "spacer", id: "route:/notes" }, // reserved route: prefix
+        { type: "spacer", id: "spc-1" },
+      ]),
+    );
+    syncSidebarPrefsFromStorage();
+    const layout = getSidebarLayout();
+    assert.equal(layout[0]?.type === "route" && layout[0].route, "/notes");
+    assert.equal(layout[1]?.type === "label" && layout[1].text, "Focus");
+    assert.equal(layout[2]?.type === "spacer" && layout[2].id, "spc-1");
+    assert.equal(layout.some((e) => e.type !== "route" && (e.id === "lbl-empty" || e.id.startsWith("route:"))), false);
+    assert.equal(layout.filter((e) => e.type === "route").length, SIDEBAR_ROUTES.length);
   });
 });

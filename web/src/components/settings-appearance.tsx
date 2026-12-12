@@ -34,9 +34,11 @@ import {
   WORKSPACE_PRESETS,
   WORKSPACE_PRESETS_BY_ID,
   applyWorkspacePreset,
+  isDefaultSidebarLayout,
   resetSidebarItems,
   setSidebarItemVisible,
   setWorkspaceHome,
+  useSidebarLayout,
   useSidebarPrefs,
   type SidebarRoute,
 } from "@/lib/sidebar-prefs";
@@ -613,9 +615,11 @@ const SIDEBAR_ROUTE_ICON: Record<SidebarRoute, React.ComponentType<{ className?:
 function WorkspaceSidebarBlock() {
   const { t } = useI18n();
   const prefs = useSidebarPrefs();
+  const layout = useSidebarLayout();
   const hiddenSet = useMemo(() => new Set<SidebarRoute>(prefs.hidden), [prefs.hidden]);
   const visibleCount = SIDEBAR_ITEMS.length - hiddenSet.size;
-  const isDefault = prefs.hidden.length === 0 && prefs.mode === "study" && prefs.home === "/start";
+  const layoutCustomized = !isDefaultSidebarLayout(layout);
+  const isDefault = prefs.hidden.length === 0 && prefs.mode === "study" && prefs.home === "/start" && !layoutCustomized;
   const activePreset = prefs.mode === "custom" ? null : WORKSPACE_PRESETS_BY_ID[prefs.mode];
   const labelFor = (route: SidebarRoute) => {
     const meta = SIDEBAR_ITEM_BY_ROUTE[route];
@@ -637,12 +641,12 @@ function WorkspaceSidebarBlock() {
           )}
         </span>
       }
-      description="Choose a workspace preset or pick which items appear in the desktop sidebar."
+      description="Choose a workspace preset, pick which items appear, or drag items in the sidebar to reorder and group them."
       stackAside
       aside={
         <Button variant="outline" size="sm" className="phone:h-10 gap-1.5 h-8" disabled={isDefault} onClick={resetSidebarItems}>
           <RotateCcw className="size-3.5" />
-          Reset to show all
+          {layoutCustomized ? "Reset sidebar" : "Reset to show all"}
         </Button>
       }
     >

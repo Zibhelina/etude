@@ -465,9 +465,6 @@ function AudienceStep({ audience, onChange, onNext }: { audience: WorkspacePrese
     return meta.labelKey ? tr(meta.labelKey) : meta.label;
   };
   const tabNames = active.visible.map(labelFor);
-  const studyItems = SIDEBAR_ITEMS.filter((i) => i.group === "study");
-  const makeItems = SIDEBAR_ITEMS.filter((i) => i.group === "make");
-  const hasMake = makeItems.some((i) => visibleSet.has(i.route));
   const homeLabel = labelFor(active.home);
 
   return (
@@ -543,11 +540,8 @@ function AudienceStep({ audience, onChange, onNext }: { audience: WorkspacePrese
                 <span className="text-[11.5px] font-medium tracking-[-0.02em] text-foreground/90">etude</span>
               </div>
 
-              <div className="flex min-h-0 flex-1 flex-col">
-                <div className="px-1.5 pt-1 pb-1 text-[9px] font-medium tracking-[0.09em] text-muted-foreground uppercase">
-                  {tr("shell.nav.group.study")}
-                </div>
-                {studyItems.map((item) => {
+              <div className="flex min-h-0 flex-1 flex-col pt-0.5">
+                {SIDEBAR_ITEMS.map((item) => {
                   const Icon = PREVIEW_ROUTE_ICON[item.route];
                   const shown = visibleSet.has(item.route);
                   const isHome = active.home === item.route;
@@ -574,47 +568,6 @@ function AudienceStep({ audience, onChange, onNext }: { audience: WorkspacePrese
                     </div>
                   );
                 })}
-
-                <div
-                  className={cn(
-                    "grid transition-[grid-template-rows,opacity] duration-200 ease-out",
-                    hasMake ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
-                  )}
-                  aria-hidden={!hasMake || undefined}
-                >
-                  <div className="overflow-hidden">
-                    <div className="px-1.5 pt-2.5 pb-1 text-[9px] font-medium tracking-[0.09em] text-muted-foreground uppercase">
-                      {tr("shell.nav.group.make")}
-                    </div>
-                    {makeItems.map((item) => {
-                      const Icon = PREVIEW_ROUTE_ICON[item.route];
-                      const shown = visibleSet.has(item.route);
-                      const isHome = active.home === item.route;
-                      return (
-                        <div
-                          key={item.route}
-                          className={cn(
-                            "grid transition-[grid-template-rows,opacity] duration-200 ease-out",
-                            shown ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
-                          )}
-                          aria-hidden={!shown || undefined}
-                        >
-                          <div className="overflow-hidden">
-                            <div
-                              className={cn(
-                                "my-px flex h-[23px] items-center gap-1.5 rounded-[6px] px-1.5 text-[11px] leading-none transition-colors duration-150",
-                                isHome ? "bg-sidebar-accent font-medium text-foreground" : "font-normal text-muted-foreground",
-                              )}
-                            >
-                              <Icon className={cn("size-[12px] shrink-0", isHome ? "text-foreground" : "text-muted-foreground")} />
-                              <span className="truncate">{labelFor(item.route)}</span>
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
               </div>
 
               <div className="mt-2 flex items-center gap-1.5 border-t border-border/60 px-1 pt-2">

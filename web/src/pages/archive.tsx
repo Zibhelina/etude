@@ -8,6 +8,8 @@ import { navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
 import { usePhone } from "@/lib/phone";
 import { Page } from "@/components/page";
+import { Button } from "@/components/ui/button";
+import "./collection-empty.css";
 import { leafOf, parentOf } from "@/components/move-deck";
 import { DeckIcon } from "@/components/deck-icon";
 import { hasPicture } from "@/lib/deck-icons";
@@ -187,7 +189,7 @@ export function ArchivePage() {
     <div className="transition-[padding] duration-200" style={{ paddingRight: drawer ? DRAWER_W : 0 }}>
     <Page className={cn("max-w-[60rem]", selecting && "pb-28")}>
       <header className="mb-6">
-        <button onClick={() => navigate("/")} className="-ml-2 mb-1 inline-flex h-9 items-center gap-1 rounded-full px-2.5 text-[15px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"><ChevronLeft className="size-4" />{t("decks.common.library")}</button>
+        {!!list?.length && <button onClick={() => navigate("/?library=1")} className="-ml-2 mb-1 inline-flex h-11 items-center gap-1 rounded-full px-2.5 text-[15px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"><ChevronLeft className="size-4" />{t("decks.common.decks")}</button>}
         <h1 className="lib-title text-[2rem] leading-[1.1] font-semibold">{t("decks.common.archive")}</h1>
         {list && list.length > 0 && (
           <p className="mt-2 max-w-[36rem] text-[15px] leading-relaxed text-pretty text-muted-foreground">
@@ -241,7 +243,7 @@ export function ArchivePage() {
       )}
       {list && list.length > 0 && <p className="mt-8 text-center text-[13.5px] text-muted-foreground/80">{t("decks.archive.reassurance")}</p>}
 
-      {selecting && (
+      {selecting && !!list?.length && (
         <div className="fixed inset-x-0 bottom-[calc(var(--tabbar-h,0px)+1rem)] z-40 flex justify-center px-4">
           <div className="et-glass-popover flex w-full max-w-[34rem] items-center gap-2 rounded-full p-2 pl-4" role="toolbar" aria-label={t("decks.archive.selectedToolbarAria")}>
             <span className="min-w-0 flex-1 truncate text-[14.5px] font-medium">
@@ -334,14 +336,11 @@ export function ArchivePage() {
 function ArchiveEmpty() {
   const { t } = useI18n();
   return (
-    <section className="flex flex-col items-center px-6 py-16 text-center">
-      <div className="relative mb-6 h-16 w-24" aria-hidden>
-        <span className="absolute inset-x-3 top-0 h-12 rotate-[-6deg] rounded-lg border bg-card" />
-        <span className="absolute inset-x-1 top-2 h-12 rotate-[4deg] rounded-lg border bg-card" />
-        <span className="absolute inset-x-0 top-4 flex h-12 items-center justify-center rounded-lg border bg-card text-muted-foreground"><ArchiveRestore className="size-6" /></span>
+    <section className="collection-empty">
+      <h2>{t("decks.archive.emptyTitle")}</h2>
+      <div className="collection-empty-actions">
+        <Button onClick={() => navigate("/?library=1")}><ChevronLeft aria-hidden />{t("shell.errorBoundary.backToDecks")}</Button>
       </div>
-      <h2 className="lib-title text-[1.5rem] font-semibold">{t("decks.archive.emptyTitle")}</h2>
-      <p className="mt-2 max-w-[24rem] text-[15px] leading-relaxed text-pretty text-muted-foreground">{t("decks.archive.emptyBody")}</p>
     </section>
   );
 }

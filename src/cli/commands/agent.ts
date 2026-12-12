@@ -5,8 +5,22 @@ group({ name: "agent", summary: "The in-app assistant: ask it to change your col
 
 const agentError = (e: unknown) => {
   if (!(e instanceof AgentError)) return e;
-  return new CliError(e.message, e.status === 404 ? "not_found" : e.status === 409 ? "conflict" : "validation");
+  return new CliError(e.message, e.status === 404 ? "not_found" : e.status === 409 ? "conflict" : "validation", e.code ? { code: e.code, provider: e.provider } : undefined);
 };
+
+command({
+  name: "agent readiness",
+  summary: "Check whether the assistant can answer without contacting a provider or starting an external agent.",
+  flags: [
+    { name: "conversation", type: "string", short: "c", description: "Use this conversation's profile and model.", placeholder: "ID" },
+    { name: "profile", type: "string", short: "p", description: "Profile for a new chat (default: the default profile).", placeholder: "ID" },
+    { name: "model", type: "string", short: "m", description: "Model ref to check instead of the selected model.", placeholder: "REF" },
+    { name: "harness", type: "string", description: "Harness id for an external profile.", placeholder: "ID" },
+  ],
+  examples: ["etude agent readiness", "etude agent readiness --profile tutor"],
+  output: "{ status: off | unconfigured | ready | unavailable | error, reason? }",
+  run: (ctx) => agentFor(ctx.e).readiness(ctx.flags.conversation, ctx.flags.profile, ctx.flags.model, ctx.flags.harness),
+});
 
 command({
   name: "agent ask",
@@ -28,6 +42,7 @@ command({
   async run(ctx) {
     const a = agentFor(ctx.e);
     try {
+      a.assertEnabled();
       const cwdArg = ctx.flags.cwd !== undefined ? (["", "none", "null"].includes(String(ctx.flags.cwd).trim()) ? null : String(ctx.flags.cwd)) : undefined;
       let conv = ctx.flags.conversation ? a.conversation(ctx.flags.conversation) : a.createConversation(ctx.flags.model ?? null, ctx.flags.profile ?? null, cwdArg ?? null);
       if (ctx.flags.conversation && cwdArg !== undefined) conv = { ...conv, ...a.setConversationCwd(conv.id, cwdArg) };
@@ -65,6 +80,7 @@ command({
   async run(ctx) {
     const a = agentFor(ctx.e);
     try {
+      a.assertEnabled();
       const conv = a.conversation(ctx.args.id);
       const id = Number(ctx.args.message);
       const old = conv.messages.find((m) => m.id === id);

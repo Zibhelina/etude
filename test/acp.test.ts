@@ -27,7 +27,7 @@ async function setup(env: Record<string, string> = {}) {
   const dir = mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), "etude-acp-"));
   const e = await Etude.open(join(dir, "etude.db"), { home: dir });
   const log = join(dir, "agent.jsonl");
-  e.updateSettings({ ai: { ...e.settings().ai, agents: [{ id: "fake", name: "Fakey", command: process.execPath, args: [FAKE], env: { FAKE_ACP_LOG: log, ...env } }] } });
+  e.updateSettings({ ai: { ...e.settings().ai, assistantEnabled: true, agents: [{ id: "fake", name: "Fakey", command: process.execPath, args: [FAKE], env: { FAKE_ACP_LOG: log, ...env } }] } });
   const a = agentFor(e);
   const received = () => (existsSync(log) ? readFileSync(log, "utf8").trim().split("\n").map((l) => JSON.parse(l)) : []);
   return { dir, e, a, received };
@@ -962,7 +962,7 @@ test("hermes background tasks (batched): matches single-conversation semantics a
   const etudeDir = join(root, "etude");
   mkdirSync(etudeDir, { recursive: true });
   e = await Etude.open(join(etudeDir, "etude.db"), { home: etudeDir });
-  e.updateSettings({ ai: { ...e.settings().ai, agents: [def, emptyDef] } });
+  e.updateSettings({ ai: { ...e.settings().ai, assistantEnabled: true, agents: [def, emptyDef] } });
   const a = agentFor(e);
   // Wait for Agent's async hermes-tasks module import to settle
   assert.ok(await waitFor(() => a.backgroundTasks("nonexistent").length === 0 && (a as any).hermesTasksMod !== null, 2000));

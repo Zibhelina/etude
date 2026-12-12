@@ -118,11 +118,12 @@ test("generated items vary by seed and replay exactly", async () => {
   assert.ok(!("answers" in e.prepare("n.typed", "main", 1).view));
 });
 
-test("AI grading failure falls back to self-rating, not an error", async () => {
+test("no configured grader means self-review without an error", async () => {
   const { e } = await setup();
   const r = await e.submit(cardOf(e, "n.free"), 1, "because");
   assert.equal(r.grade.verdict, "ungraded");
-  assert.ok(r.grade.grader.error);
+  assert.equal(r.grade.selfReview, true);
+  assert.equal(r.grade.grader.error, undefined);
 });
 
 test("study queue, rating, undo", async () => {

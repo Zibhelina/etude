@@ -1,0 +1,40 @@
+/* Keep personal details and optional connections in the page's reading flow. */
+[data-settings-mode] :is([data-group="profile"], [data-group="account"]) > :is(h1, h2) {
+  margin-bottom: 16px;
+}
+.settings-profile-row,
+.settings-sync-toggle,
+.settings-back-home {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 44px;
+  font-size: 15px;
+  line-height: 1.45;
+  text-align: start;
+  font-weight: 540;
+  overflow-wrap: anywhere;
+}
+.settings-profile-row,
+.settings-sync-toggle {
+  width: 100%;
+  padding: 14px 4px;
+  border-top: 1px solid var(--et-hairline);
+}
+.settings-profile-row:hover,
+.settings-sync-toggle:hover,
+.settings-back-home:hover {
+  color: var(--highlight);
+}
+:is(.settings-profile-row, .settings-sync-toggle, .settings-back-home):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+  border-radius: 10px;
+}
+.settings-sync-toggle[aria-expanded="true"] svg { transform: rotate(90deg); }
+.settings-sync-local { margin-bottom: 14px; color: var(--muted-foreground); }
+.settings-back-home { gap: 6px; color: var(--muted-foreground); }
+html[data-device="phone"] [data-group="account"] form :is(button, input) {
+  min-height: 44px;
+}
+html[data-device="phone"] [data-group="account"] input { font-size: 16px; }

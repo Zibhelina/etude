@@ -1,0 +1,38 @@
+/* Web keyboards don't consistently resize the layout viewport. Cover editable controls,
+   the native keyboard flag (index.css), portalled dialogs, action sheets and Ask. */
+body:has(:is(input:not([readonly], [type=checkbox], [type=radio], [type=range], [type=button], [type=submit]), textarea:not([readonly]), [contenteditable]:not([contenteditable=false]), [role=textbox]):focus,
+         :is([role=dialog], [role=alertdialog], dialog[open]):not([hidden], [aria-hidden=true], [data-state=closed]),
+         [data-shell-root][data-agent-open=true]) [data-shell-tabs] { display: none; }
+
+.phone-nav {
+  position: fixed; inset: auto 0 max(12px, env(safe-area-inset-bottom)); z-index: 30;
+  padding-inline: max(14px, env(safe-area-inset-left)) max(14px, env(safe-area-inset-right));
+  pointer-events: none;
+}
+.phone-nav::before {
+  content: ""; position: fixed; inset: auto 0 0; height: calc(114px + env(safe-area-inset-bottom));
+  background: linear-gradient(to top, var(--background) 48%, color-mix(in oklab, var(--background) 96%, transparent) 72%, transparent);
+}
+.phone-nav-pill {
+  position: relative; margin-inline: auto; max-width: 440px; height: 58px; padding: 4px;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-radius: 9999px;
+  background: color-mix(in oklab, var(--card) 89%, transparent); border: 1px solid var(--et-glass-border);
+  backdrop-filter: blur(28px) saturate(180%); -webkit-backdrop-filter: blur(28px) saturate(180%);
+  box-shadow: var(--et-glass-shadow-lg); pointer-events: auto;
+}
+.phone-nav-slider {
+  position: absolute; inset: 4px auto 4px 4px; width: calc((100% - 8px) / 4); border-radius: 9999px;
+  background: color-mix(in oklab, var(--foreground) 9%, transparent); pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-reduce-motion=on]) .phone-nav-slider { transition: transform 340ms var(--et-liquid-spring); }
+}
+.phone-nav button {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  min-width: 0; gap: 2px; border-radius: inherit; color: color-mix(in oklab, var(--muted-foreground) 76%, var(--foreground));
+  font: 550 .7rem/1.1 var(--font-sans); letter-spacing: -.01em;
+}
+.phone-nav button[aria-current] { color: var(--foreground); font-weight: 650; }
+.phone-nav button:focus-visible { outline: 2px solid var(--ring); }
+.phone-nav button > span:last-of-type { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.phone-nav button i { position: absolute; right: calc(50% - 18px); top: 5px; width: 9px; height: 9px; border-radius: 50%; }

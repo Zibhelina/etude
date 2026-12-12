@@ -12,7 +12,7 @@ async function setup(t: TestContext) {
   const path = join(dir, "etude.db");
   const e = await Etude.open(path, { home: dir });
   t.after(() => { e.close(); rmSync(dir, { recursive: true, force: true }); });
-  e.updateSettings({ ai: { ...e.settings().ai, feedback: { kind: "openai-chat", model: "edit-test", url: "http://provider.test/chat" } } });
+  e.updateSettings({ ai: { ...e.settings().ai, assistantEnabled: true, gradingEnabled: true, feedback: { kind: "openai-chat", model: "edit-test", url: "http://127.0.0.1:9/chat" } } });
   e.upsertItem({ id: "q.1", type: "basic", deck: "D", tags: ["original"], source: "A book", notes: "Private notes", fields: { front: "What is a router?", back: "A network-layer packet switch." } });
   const cardId = e.item("q.1").cards[0].id;
   e.rate(cardId, 3);
@@ -45,7 +45,7 @@ test("AI edits propose validated content without changing the item, cards or his
   assert.equal(r.cost, 0.002);
   assert.deepEqual(snapshot(), before);
   assert.equal(requests.length, 1);
-  assert.equal(requests[0].url, "http://provider.test/chat");
+  assert.equal(requests[0].url, "http://127.0.0.1:9/chat");
   const prompt = JSON.parse(requests[0].body.messages[1].content);
   assert.equal(prompt.instruction, "Make the answer clearer");
   assert.deepEqual(prompt.fields, e.item("q.1").fields);

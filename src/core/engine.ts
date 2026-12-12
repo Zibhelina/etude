@@ -54,12 +54,12 @@ import { fitWeights, MIN_REVIEWS, OptimizerMissing, type Fit } from "./optimize.
 import type { Learner } from "./learner.ts";
 import { Adaptive, annotateVariants, placementSession, variantPrior, type AdaptContext } from "./adaptive.ts";
 import { Prereqs } from "./prereqs.ts";
-import { deckParts, hashString, interleave, parse, sameAuthor } from "./util.ts";
+import { canonicalJson, deckParts, hashString, interleave, parse, sameAuthor } from "./util.ts";
 import { compile, isMediaRef, itemSearchText, QueryError, stripHtml, type Compiled } from "./query.ts";
 import { ACP_PRESETS, checkAgents, type AcpAgentDef } from "./acp-agents.ts";
 import { checkProfile, checkProfiles, cleanCwd, clipFiles, clipProblem, HARNESS_PRESETS, isModelRef, MINIMI_PROFILE, MINIMI_PROFILE_ID, pickToBrain, ProfileError, profileId, viaLabel, viaOf, type AgentClips, type AgentProfile, type HarnessPresetId } from "./agent-profiles.ts";
 import { AGENT_EFFORTS, aiEditFields, aiFeedback, aiProviderId, aiProviderName, aiVerdict, AiError, DEFAULT_AI, type AiSettings, type ChatProvider, type GradingContext } from "./ai.ts";
-import { AI_PROVIDER_ID } from "./ai-providers.ts";
+import { AI_PROVIDER_ID, isLocalUrl } from "./ai-providers.ts";
 import {
   beginChatGptLogin,
   chatGptEndpoints,
@@ -375,7 +375,11 @@ export interface LeftoverReport {
   faces: { type: string; typeName: string; face: string; cards: number; reviews: number }[];
 }
 
+type ItemInput = Partial<Item> & Pick<Item, "id" | "type" | "deck" | "fields">;
+
 export interface StudyScope {
+  /** Queue only: intersect after scheduling and daily limits. An empty list selects nothing. */
+  allowedCardIds?: number[];
   deck?: string;
   query?: string;
   /** Study ahead: nothing has to be due. Every card in the scope is in the queue, soonest due first, with no daily limits. Ratings are real reviews. */
@@ -414,6 +418,8 @@ export interface OptimizeResult {
   applied: boolean;
   rescheduled?: number;
 }
+
+type StudyGrade = Grade & { selfReview?: true; noAi?: true };
 
 export interface StudyCard {
   cardId: number;
@@ -823,7 +829,14 @@ export class Etude {
 
   // ---------------------------------------------------------------- settings
 
+  /** Legacy collections retain the previous opt-out behavior, even when empty. */
+  settingsDefaults(): Settings {
+    const legacy = !this.db.isFreshInstall;
+    return { ...DEFAULT_SETTINGS, fun: legacy, ai: { ...DEFAULT_AI, assistantEnabled: legacy, gradingEnabled: legacy, floatingAsk: legacy } };
+  }
+
   settings(): Settings {
+    const defaults = this.settingsDefaults();
     const s = this.db.setting<Partial<Settings>>("settings", {});
     const minimi = typeof s.minimi === "string" ? s.minimi : "";
     let profiles: AgentProfile[];
@@ -837,11 +850,11 @@ export class Etude {
     const mb = profiles[0].brain;
     if (mb.kind === "model" && mb.model === null && mb.effort === undefined && isModelRef(old?.model)) profiles[0] = { ...profiles[0], brain: { kind: "model", model: old.model, ...(old.effort ? { effort: old.effort } : {}) } };
     return {
-      ...DEFAULT_SETTINGS,
+      ...defaults,
       ...s,
       learningSteps: Array.isArray(s.learningSteps) ? [...s.learningSteps] : [...DEFAULT_SETTINGS.learningSteps],
       relearningSteps: Array.isArray(s.relearningSteps) ? [...s.relearningSteps] : [...DEFAULT_SETTINGS.relearningSteps],
-      ai: { ...DEFAULT_AI, ...(s.ai ?? {}) },
+      ai: { ...defaults.ai, ...(s.ai ?? {}) },
       market: { ...DEFAULT_SETTINGS.market, ...(s.market ?? {}) },
       typePrefs: { ...(s.typePrefs ?? {}) },
       onboarding: { ...DEFAULT_SETTINGS.onboarding, ...(s.onboarding ?? {}) },
@@ -926,6 +939,9 @@ export class Etude {
       if (typeof next[k] !== "boolean") throw new EtudeError(`${k} must be true or false`);
     }
     if (!["system", "on", "off"].includes(next.reduceMotion)) throw new EtudeError("reduceMotion must be system, on or off");
+    for (const key of ["assistantEnabled", "gradingEnabled", "floatingAsk"] as const) {
+      if (typeof next.ai[key] !== "boolean") throw new EtudeError(`ai.${key} must be true or false`);
+    }
     const effort = next.ai.agent?.effort;
     if (effort !== undefined && !AGENT_EFFORTS.includes(effort)) throw new EtudeError(`ai.agent.effort must be one of ${AGENT_EFFORTS.join(", ")}`);
     try {
@@ -1369,6 +1385,24 @@ export class Etude {
    */
   requireAiConsent = false;
 
+  /** Local evidence only. Never contact a provider to decide whether to offer AI. */
+  providerReady(p: ChatProvider | null | undefined, images = false): boolean {
+    if (!p || (images && p.vision === false)) return false;
+    if (p.kind === "etude-cloud") return this.etudeCloudSignedIn();
+    if (!p.model?.trim()) return false;
+    if (p.kind === "chatgpt") return this.chatgptSignedIn();
+    const url = p.url ?? (p.kind === "anthropic" ? "https://api.anthropic.com/v1/messages" : "");
+    if (!URL.canParse(url) || !/^https?:$/.test(new URL(url).protocol)) return false;
+    return p.apiKeyEnv ? !!process.env[p.apiKeyEnv]?.trim() : isLocalUrl(url);
+  }
+
+  gradingReady(p: ChatProvider | null | undefined, images = false): boolean {
+    const s = this.settings();
+    if (s.ai.gradingEnabled === false || !this.providerReady(p, images)) return false;
+    const id = aiProviderId(p);
+    return !this.requireAiConsent || !id || (Object.hasOwn(s.aiConsent, id) && !!s.aiConsent[id]);
+  }
+
   /**
    * Who AI grading sends cards and answers to with these settings, and Ask (`ask`: the provider its default profile
    * uses, from src/core/agent.ts), with what each is for, whether it can send now (`ready`: its key is set, or ChatGPT
@@ -1392,7 +1426,10 @@ export class Etude {
       .map(([id]) => id);
     const ids = [...new Set([...configuredIds, ...agreedIds])];
     const uses = (id: string) => [...(grading.some((p) => aiProviderId(p) === id) ? ["grading" as const] : []), ...(assistant.some((p) => aiProviderId(p) === id) ? ["assistant" as const] : [])];
-    const ready = (id: string) => [...grading, ...assistant].some((p) => aiProviderId(p) === id && live(p));
+    // The launch consent dialog must never prompt for disabled capabilities, even with ambient keys.
+    const ready = (id: string) =>
+      (s.ai.gradingEnabled !== false && grading.some((p) => aiProviderId(p) === id && live(p))) ||
+      (s.ai.assistantEnabled !== false && assistant.some((p) => aiProviderId(p) === id && live(p)));
     return { required: this.requireAiConsent, providers: ids.map((id) => ({ id, name: aiProviderName(id), for: uses(id), ready: ready(id), agreed: s.aiConsent[id] ?? null })), agreed: s.aiConsent };
   }
 
@@ -2252,6 +2289,27 @@ export class Etude {
 
   // ----------------------------------------------------------- decks/presets
 
+  /** A picker selection identifies a deck, not permission to merge by name. null stages a new path. */
+  private checkDestination(name: string, expected: number | null, retry?: string) {
+    const parts = deckParts(name);
+    for (let i = 1; i <= parts.length; i++) {
+      const path = parts.slice(0, i).join("::");
+      const row = this.db.get("SELECT id, archived FROM decks WHERE name = ? COLLATE NOCASE", path);
+      if (row?.archived) throw new EtudeError("Deck is archived", 409);
+      if (i < parts.length || (row?.id ?? null) === expected) continue;
+      // An acknowledged or retried first item is allowed to find its own newly-created deck.
+      if (row && expected === null && retry && this.db.get("SELECT 1 FROM items WHERE id = ? AND deck_id = ?", retry, row.id)) continue;
+      throw new EtudeError("Deck changed. Choose the destination again.", 409);
+    }
+  }
+
+  createDeck(name: string): number {
+    return this.db.tx(() => {
+      this.checkDestination(name, null);
+      return this.ensureDeck(name);
+    });
+  }
+
   ensureDeck(name: string): number {
     if (String(name ?? "").includes("\u0000")) throw new EtudeError("deck name cannot contain NUL bytes");
     const parts = deckParts(name);
@@ -2721,7 +2779,10 @@ export class Etude {
     const before = structuredClone(input);
     const def = this.type(item.type);
     try {
-      const proposal = await aiEditFields(this.settings().ai, def, before, instruction.trim(), this.aiRun());
+      const ai = this.settings().ai;
+      if (ai.assistantEnabled === false) throw new EtudeError("AI assistant is off", 403);
+      this.requireGradingProvider(ai.feedback);
+      const proposal = await aiEditFields(ai, def, before, instruction.trim(), this.aiRun());
       const allowed = new Set([...def.fields.map((f) => f.name), ...Object.keys(before), "generator"]);
       let fields = { ...before };
       for (const [name, value] of Object.entries(proposal.changes)) {
@@ -2743,8 +2804,30 @@ export class Etude {
     }
   }
 
+  /** The draft ID doubles as a retry key. Acquire the write lock before checking ownership or creating deck paths. */
+  createItem(input: ItemInput & { createOnly?: boolean; expectedDeckId?: number | null }): { itemId: string; deck: string; deckId?: number; cardIds: number[]; created: boolean } {
+    if (input.createOnly !== undefined && input.createOnly !== true) throw new EtudeError("createOnly must be true; use item edit to update");
+    if (typeof input.id !== "string" || !ITEM_ID.test(input.id)) throw new EtudeError("invalid item id");
+    if (typeof input.type !== "string" || typeof input.deck !== "string") throw new EtudeError("type and deck must be strings");
+    if (!input.fields || typeof input.fields !== "object" || Array.isArray(input.fields)) throw new EtudeError("fields must be an object");
+    if (input.tags !== undefined && (!Array.isArray(input.tags) || !input.tags.every((t) => typeof t === "string"))) throw new EtudeError("tags must be an array of strings");
+    if ((input.source !== undefined && typeof input.source !== "string") || (input.notes !== undefined && typeof input.notes !== "string")) throw new EtudeError("source and notes must be strings");
+    if (input.archived !== undefined && typeof input.archived !== "boolean") throw new EtudeError("archived must be a boolean");
+    return this.db.tx(() => {
+      if (input.expectedDeckId !== undefined) this.checkDestination(input.deck, input.expectedDeckId, input.id);
+      const result = this.writeItem(input, { createOnly: true });
+      const { deck, deckId } = this.db.get<{ deck: string; deckId: number }>("SELECT d.name AS deck, d.id AS deckId FROM items i JOIN decks d ON d.id = i.deck_id WHERE i.id = ?", input.id)!;
+      const cardIds = this.db.all<{ id: number }>("SELECT id FROM cards WHERE item_id = ? ORDER BY id", input.id).map((c) => c.id);
+      return { itemId: input.id, deck, ...(input.expectedDeckId !== undefined ? { deckId } : {}), cardIds, created: result === "created" };
+    });
+  }
+
   /** Creates or updates one item. Returns what happened. */
-  upsertItem(input: Partial<Item> & { id: string; type: string; deck: string; fields: Record<string, unknown> }, opts: { ord?: number } = {}): "created" | "updated" | "unchanged" {
+  upsertItem(input: ItemInput, opts: { ord?: number } = {}): "created" | "updated" | "unchanged" {
+    return this.writeItem(input, { ord: opts.ord });
+  }
+
+  private writeItem(input: ItemInput, opts: { ord?: number; createOnly?: boolean }): "created" | "updated" | "unchanged" {
     if (!input.id || !ITEM_ID.test(input.id)) throw new EtudeError(`invalid item id "${input.id}"`);
     const def = this.type(input.type);
     const fields = { ...fieldDefaults(def), ...(input.fields ?? {}) };
@@ -2766,11 +2849,13 @@ export class Etude {
         );
         result = "created";
       } else {
-        const same = old.type === next.type && old.deck_id === next.deck_id && old.fields === next.fields && old.tags === next.tags && old.source === next.source && old.notes === next.notes && old.archived === next.archived;
+        const sameFields = old.fields === next.fields || (opts.createOnly && canonicalJson(JSON.parse(old.fields)) === canonicalJson(fields));
+        const same = old.type === next.type && old.deck_id === next.deck_id && sameFields && old.tags === next.tags && old.source === next.source && old.notes === next.notes && old.archived === next.archived;
         if (same) {
           result = "unchanged";
           return;
         }
+        if (opts.createOnly) throw new EtudeError(`item "${input.id}" already exists with different content`, 409);
         this.db.run(
           "UPDATE items SET type = ?, deck_id = ?, fields = ?, tags = ?, source = ?, notes = ?, archived = ?, updated = ?, title = ?, search = ? WHERE id = ?",
           next.type, next.deck_id, next.fields, next.tags, next.source, next.notes, next.archived, ts, title, search, input.id,
@@ -3251,6 +3336,20 @@ export class Etude {
    * queue reads its own; the queue it builds is the same either way.
    */
   queue(scope: StudyScope, src?: QueueSource) {
+    const ids = scope.allowedCardIds;
+    if (ids === undefined) return this.scheduledQueue(scope, src);
+    if (!Array.isArray(ids) || ids.length > 1000 || !ids.every((id) => Number.isSafeInteger(id) && id > 0)) {
+      throw new EtudeError("allowedCardIds must be an array of at most 1000 positive integer card ids");
+    }
+    const allowed = new Set(ids);
+    // Intersect the finished piles, including placement and study-ahead, so even next's fallback stays in scope.
+    const q = this.scheduledQueue(scope, src, allowed);
+    const included = (card: QueueRow) => allowed.has(card.id);
+    return { ...q, learning: q.learning.filter(included), reviews: q.reviews.filter(included), news: q.news.filter(included) };
+  }
+
+  /** `reportIds` scopes only the summary, never the candidates or daily-limit accounting. */
+  private scheduledQueue(scope: StudyScope, src?: QueueSource, reportIds?: Set<number>) {
     if (src && (!scope.deck || scope.query || scope.placement || scope.ahead || scope.warmup || scope.noNew || scope.limit != null || scope.order)) src = undefined;
     const t = src?.at ?? now();
     const { where, params, cfg: scopeCfg, deck } = this.scopeWhere(scope);
@@ -3285,12 +3384,20 @@ export class Etude {
         ...(activeTodayLimits.reviewsPerDay != null ? { reviewsPerDay: activeTodayLimits.reviewsPerDay } : {}),
       };
     }
+    // Progress for this session only. The independent `answered` query below charges the entire daily budget.
     const done = src
-      ? src.answers(deck!).reduce((n, r) => ((n.new += +(r.state === 0)), (n.rev += +(r.state === 2)), n), { new: 0, rev: 0 })
+      ? src.answers(deck!).reduce((n, r) => {
+          if (!reportIds || reportIds.has(r.id)) {
+            n.new += +(r.state === 0);
+            n.rev += +(r.state === 2);
+          }
+          return n;
+        }, { new: 0, rev: 0 })
       : this.db.get(
-          `SELECT SUM(r.state = 0) AS new, SUM(r.state = 2) AS rev FROM reviews r JOIN cards c ON c.id = r.card_id JOIN items i ON i.id = c.item_id JOIN decks d ON d.id = i.deck_id WHERE r.practice = 0 AND r.ts >= ? AND ${where}`,
+          `SELECT SUM(r.state = 0) AS new, SUM(r.state = 2) AS rev FROM reviews r JOIN cards c ON c.id = r.card_id JOIN items i ON i.id = c.item_id JOIN decks d ON d.id = i.deck_id WHERE r.practice = 0 AND r.ts >= ? AND ${where}${reportIds ? " AND c.id IN (SELECT value FROM json_each(?))" : ""}`,
           dayStart,
           ...params,
+          ...(reportIds ? [json([...reportIds])] : []),
         )!;
     const doneNew = Number(done.new ?? 0), doneRev = Number(done.rev ?? 0);
     const nowIso = iso(t);
@@ -3314,8 +3421,9 @@ export class Etude {
     const gate = <T extends CardRow & { ord: number; deck: string }>(news: T[]): T[] => {
       if (!gated || !news.length) return news;
       const plan = this.prereqs.plan(news, onDeck, gateRoot, gateRoot ? cfg : this.configFor(news.find((c) => onDeck(c.deck))?.deck ?? news[0].deck));
-      locked = plan.locked.size;
-      unlockWith = plan.lockedBy.slice(0, 3);
+      locked = reportIds ? [...plan.locked].filter((id) => reportIds.has(id)).length : plan.locked.size;
+      // The plan's reasons are ranked across the whole deck. Don't suggest unrelated concepts.
+      if (locked === plan.locked.size) unlockWith = plan.lockedBy.slice(0, 3);
       const open = news.filter((c) => !plan.locked.has(c.id) && !plan.held.has(c.id));
       return gateRoot ? plan.sortNew(open) : open;
     };
@@ -3335,7 +3443,7 @@ export class Etude {
     if (gated && cfg.implicitReviews) {
       // A passing answer to a card that needs this card's concept, after it fell due, stands in for its review.
       const skip = this.prereqs.credited(reviews, onDeck, cfg, nowIso);
-      credited = skip.size;
+      credited = reportIds ? [...skip].filter((id) => reportIds.has(id)).length : skip.size;
       if (skip.size) reviews = reviews.filter((c) => !skip.has(c.id));
     }
     const orderByRetrievabilityDesc = scope.warmup || scope.order === "retrievability" || cfg.reviewOrder === "retrievability-desc";
@@ -3416,7 +3524,7 @@ export class Etude {
 
     // A review card due on a later day comes up when that day starts.
     const nextLater = rows
-      .filter((c) => (c.state === 2 ? !reviewDue(c) : c.state !== 0 ? c.due > aheadIso : c.due > nowIso))
+      .filter((c) => (!reportIds || reportIds.has(c.id)) && (c.state === 2 ? !reviewDue(c) : c.state !== 0 ? c.due > aheadIso : c.due > nowIso))
       .map((c) => (c.state === 2 && this.dueByDay(c.deck, c.type, byDay) ? iso(this.dayStart(new Date(c.due), hour)) : c.due))
       .reduce<string | null>((m, due) => (!m || due < m ? due : m), null);
     return { learning, reviews, news, doneNew, doneRev, cfg, nowIso, nextLater, ahead: false, locked, credited, unlockWith };
@@ -3588,12 +3696,13 @@ export class Etude {
     cardId: number,
     seed: number,
     answer: unknown,
-    opts: { durationMs?: number; practice?: boolean; asOf?: string } = {},
-  ): Promise<{ attemptId: number | null; reviewId: number | null; grade: Grade; progress: unknown; due: string; state: number; retry?: { hint: string; view: Record<string, unknown> } | null }> {
-    const sub = await this.submit(cardId, seed, answer, { practice: opts.practice, asOf: opts.asOf });
-    if (sub.retry || sub.attemptId == null) {
+    opts: { durationMs?: number; practice?: boolean; asOf?: string; noAi?: boolean } = {},
+  ): Promise<{ attemptId: number | null; reviewId: number | null; grade: StudyGrade; key?: Record<string, unknown>; progress: unknown; due: string; state: number; retry?: { hint: string; view: Record<string, unknown> } | null }> {
+    const sub = await this.submit(cardId, seed, answer, opts);
+    if (sub.retry || sub.attemptId == null || sub.grade.selfReview) {
+      // No implicit Good for a response that still needs the learner's rating.
       const c = this.cardWithDeck(cardId);
-      return { attemptId: null, reviewId: null, grade: sub.grade, progress: parse(c.sched_state ?? null, null), due: c.due, state: c.state, retry: sub.retry };
+      return { attemptId: sub.attemptId, reviewId: null, grade: sub.grade, ...(sub.grade.selfReview ? { key: sub.key } : {}), progress: parse(c.sched_state ?? null, null), due: c.due, state: c.state, retry: sub.retry };
     }
     const c = this.cardWithDeck(cardId);
     const cfg = this.cardConfig(c.deck, c.type);
@@ -3872,9 +3981,34 @@ export class Etude {
     return "partial";
   }
 
+  /** Match aiFeedback and aiVerdict: only an explicitly vision-capable feedback model doubles as a drawing grader. */
+  private feedbackProvider(ai: AiSettings, images: boolean): ChatProvider | null {
+    if (!images) return ai.feedback;
+    return ai.vision ?? (ai.feedback?.kind === "etude-cloud" || ai.feedback?.vision ? ai.feedback : null);
+  }
+
+  private verdictProvider(ai: AiSettings, images: boolean, retry: boolean): ChatProvider | null {
+    const d = ai.decision;
+    if (images || retry || !d || d.kind === "llm") return this.feedbackProvider(ai, images);
+    // Decisions use the same credentials and consent scope as chat at the same endpoint.
+    if (d.kind === "etude-cloud") return { ...d, kind: "etude-cloud" };
+    return { ...d, kind: "openai-chat", model: d.model ?? "", url: d.url ?? "" };
+  }
+
+  /** Direct requests (unlike automatic grading) should explain why they cannot run. */
+  private requireGradingProvider(p: ChatProvider | null, images = false) {
+    if (this.gradingReady(p, images)) return;
+    const s = this.settings();
+    if (s.ai.gradingEnabled === false) throw new EtudeError("AI grading is off", 403);
+    if (!p) throw new EtudeError("no language model configured");
+    const id = aiProviderId(p);
+    if (this.requireAiConsent && id && !s.aiConsent[id]) throw new EtudeError(`Etude needs your OK before it sends cards and answers to ${aiProviderName(id)}.`, 403);
+    throw new EtudeError("AI grading is unavailable", 409);
+  }
+
   /** Grades an answer and stores the attempt, or, when the grader asks for another try, stores nothing and returns its hint. Scheduling waits for `rate`. */
-  async submit(cardId: number, seed: number, answer: unknown, opts: { practice?: boolean; asOf?: string; placement?: string | boolean } = {}) {
-    const { grade, prep, adapt } = await this.grade(cardId, seed, answer, { asOf: opts.asOf, placement: opts.placement });
+  async submit(cardId: number, seed: number, answer: unknown, opts: { noAi?: boolean; practice?: boolean; asOf?: string; placement?: string | boolean } = {}) {
+    const { grade, prep, adapt } = await this.grade(cardId, seed, answer, opts);
     if (grade.retry) {
       const c = this.cardWithDeck(cardId);
       const field = prep.retry?.hintField;
@@ -3903,8 +4037,10 @@ export class Etude {
         : auto === "wrong-or-partial" || (hosted && auto === "ai-graded")
           ? grade.verdict !== "correct"
           : true;
-    const wantsFeedback = !quiet && !grade.feedback && grade.grader.kind === "ai" && !grade.grader.error && aiWants;
-    return { attemptId: id, grade, key: prep.key, wantsFeedback: wantsFeedback || (!quiet && auto === "always" && !grade.feedback), retry: null };
+    const images = !!(stored && typeof stored === "object" && "image" in stored && stored.image);
+    const wantsFeedback = !quiet && !grade.noAi && !grade.selfReview && !grade.feedback && !grade.grader.error &&
+      (auto === "always" || (grade.grader.kind === "ai" && aiWants)) && this.gradingReady(this.feedbackProvider(ai, images), images);
+    return { attemptId: id, grade, key: prep.key, wantsFeedback, retry: null };
   }
 
   /** Grades an answer against a card variant without storing anything. */
@@ -3913,7 +4049,7 @@ export class Etude {
     seed: number,
     answer: unknown,
     opts: { noAi?: boolean; asOf?: string; placement?: string | boolean } = {},
-  ): Promise<{ grade: Grade; prep: Prepared & { fields: Record<string, unknown> }; adapt: AdaptContext | null }> {
+  ): Promise<{ grade: StudyGrade; prep: Prepared & { fields: Record<string, unknown> }; adapt: AdaptContext | null }> {
     const c = this.cardWithDeck(cardId);
     const def = this.type(c.type);
     const cfg = this.configFor(c.deck);
@@ -3922,7 +4058,7 @@ export class Etude {
     const adapt = this.adaptContext(cardId, asOf, { placement: opts.placement });
     const prep = this.prepare(c.item_id, c.face, seed, adapt);
     const g = def.grader;
-    let grade: Grade;
+    let grade: StudyGrade;
     const t0 = Date.now();
     const scripted = () => {
       const out = runScript<{ score?: number | null; details?: unknown; feedback?: string; defer?: boolean; retry?: unknown }>((g as { code: string }).code, {
@@ -3947,27 +4083,36 @@ export class Etude {
             const score = scriptOut.score == null ? null : Math.max(0, Math.min(1, Number(scriptOut.score)));
             grade = { score, verdict: this.verdictOf(score), feedback: scriptOut.feedback, details: scriptOut.details, suggested: sched.suggestRating(score, cfg), grader: { kind: "script", ms: Date.now() - t0 } };
           }
-        } else if (opts.noAi) {
-          grade = { score: null, verdict: "ungraded", suggested: null, grader: { kind: "ai" } };
         } else {
-          const ctx = this.gradingContext(c, prep, answer);
-          const v = await aiVerdict(this.settings().ai, ctx, this.aiRun({ vision: !!(g as { vision?: boolean }).vision }));
-          grade = {
-            score: v.retry ? null : v.score,
-            verdict: v.verdict,
-            feedback: v.feedback,
-            confidence: v.confidence,
-            suggested: v.retry ? null : v.verdict === "correct" ? 3 : v.verdict === "partial" ? 2 : 1,
-            grader: { kind: "ai", model: v.model, ms: v.ms, cost: v.cost },
-            ...(v.retry ? { retry: { hint: retryHint(v.retry.hint, prep.retry) } } : {}),
-          };
+          const ai = this.settings().ai;
+          const images = ("vision" in g && !!g.vision) || !!(answer && typeof answer === "object" && "image" in answer && answer.image);
+          if (opts.noAi || !this.gradingReady(this.verdictProvider(ai, images, !!prep.retry?.when), images)) {
+            grade = { score: null, verdict: "ungraded", suggested: null, grader: { kind: "self" }, selfReview: true };
+          } else {
+            const ctx = this.gradingContext(c, prep, answer);
+            // A failed decision can fall back to chat. Never hand it an unavailable or unconsented fallback.
+            const settings = !images && ai.decision && !this.gradingReady(ai.feedback) ? { ...ai, feedback: null } : ai;
+            const v = await aiVerdict(settings, ctx, this.aiRun({ vision: images }));
+            grade = {
+              score: v.retry ? null : v.score,
+              verdict: v.verdict,
+              feedback: v.feedback,
+              confidence: v.confidence,
+              suggested: v.retry ? null : v.verdict === "correct" ? 3 : v.verdict === "partial" ? 2 : 1,
+              grader: { kind: "ai", model: v.model, ms: v.ms, cost: v.cost },
+              ...(v.retry ? { retry: { hint: retryHint(v.retry.hint, prep.retry) } } : {}),
+            };
+          }
         }
       }
     } catch (e) {
       if (!(e instanceof ScriptError || e instanceof AiError || e instanceof EtudeError)) throw e;
       // Grading failed: let the learner rate themselves rather than lose the answer.
-      grade = { score: null, verdict: "ungraded", suggested: null, grader: { kind: g.kind, error: (e as Error).message } };
+      grade = { score: null, verdict: "ungraded", suggested: null, grader: { kind: g.kind, error: e.message } };
+      if (e instanceof AiError) grade.selfReview = true;
     }
+    // Keep the per-attempt opt-out even for script grades: feedback is a separate request.
+    if (opts.noAi) grade.noAi = true;
     if (prep.adaptive) {
       grade.adaptive = prep.adaptive;
       // A quick check answered right on first sight was already known: suggest Easy.
@@ -3986,11 +4131,12 @@ export class Etude {
   }
 
   /** Writes AI feedback for an attempt (on demand, or right after an AI verdict). */
-  async feedback(attemptId: number) {
+  async feedback(attemptId: number, opts: { noAi?: boolean } = {}) {
     const a = this.db.get("SELECT * FROM attempts WHERE id = ?", attemptId);
     if (!a) throw new EtudeError(`unknown attempt ${attemptId}`, 404);
-    const grade = parse<Grade>(a.grade, {} as Grade);
+    const grade = parse<StudyGrade>(a.grade, {} as StudyGrade);
     if (grade.feedback) return { feedback: grade.feedback, cached: true };
+    if (opts.noAi || grade.noAi || grade.selfReview) throw new EtudeError("AI feedback is off for this attempt", 403);
     const c = this.cardWithDeck(a.card_id);
     const adapt = grade.adaptive ? this.adaptContext(a.card_id, grade.adaptive.asOf, { placement: grade.adaptive.placement }) : null;
     const prep = this.prepare(c.item_id, c.face, a.seed, adapt);
@@ -4002,7 +4148,9 @@ export class Etude {
     ctx.score = grade.score;
     let out;
     try {
-      out = await aiFeedback(this.settings().ai, ctx, this.aiRun());
+      const ai = this.settings().ai;
+      this.requireGradingProvider(this.feedbackProvider(ai, !!ctx.answerImage), !!ctx.answerImage);
+      out = await aiFeedback(ai, ctx, this.aiRun());
     } catch (e) {
       if (e instanceof AiError) throw new EtudeError(`feedback failed: ${e.message}`, 502);
       throw e;
@@ -4027,7 +4175,8 @@ export class Etude {
     const ai = this.settings().ai;
     const out: Record<string, unknown> = {};
     try {
-      const v = await aiVerdict(ai, ctx, this.aiRun());
+      this.requireGradingProvider(this.verdictProvider(ai, false, false));
+      const v = await aiVerdict(this.gradingReady(ai.feedback) ? ai : { ...ai, feedback: null }, ctx, this.aiRun());
       out.verdict = v;
       ctx.verdict = v.verdict;
       ctx.score = v.score;
@@ -4035,6 +4184,7 @@ export class Etude {
       out.verdictError = (e as Error).message;
     }
     try {
+      this.requireGradingProvider(ai.feedback);
       out.feedback = await aiFeedback(ai, ctx, this.aiRun());
     } catch (e) {
       out.feedbackError = (e as Error).message;
@@ -4215,17 +4365,18 @@ export class Etude {
    * Undoes the most recent review made on this device: the card returns to exactly its previous state. Reviews that came from
    * another device through sync are left alone, even when they arrived after this device's own.
    */
-  undo(): { cardId: number; itemId: string } | null {
-    // In a synced collection a review's `/card_id` register never changes, so its stamp names the device that made it. A review
-    // without registers hasn't been synced yet, so it was made here.
-    const synced = !!this.db.get("SELECT 1 FROM sqlite_master WHERE name='sync_control'");
-    const r = synced
-      ? this.db.get(
-          "SELECT r.* FROM reviews r WHERE NOT EXISTS (SELECT 1 FROM sync_registers g WHERE g.tbl='reviews' AND g.key=r.sync_id AND g.field='/card_id' AND json_extract(g.stamp,'$[2]')<>(SELECT device FROM sync_control WHERE id=1)) ORDER BY r.id DESC LIMIT 1",
-        )
-      : this.db.get("SELECT * FROM reviews ORDER BY id DESC LIMIT 1");
-    if (!r) return null;
+  undo(expectedReviewId?: number): { cardId: number; itemId: string } | null {
     return this.db.tx(() => {
+      // In a synced collection a review's `/card_id` register never changes, so its stamp names the device that made it. A review
+      // without registers hasn't been synced yet, so it was made here.
+      const synced = !!this.db.get("SELECT 1 FROM sqlite_master WHERE name='sync_control'");
+      const r = synced
+        ? this.db.get(
+            "SELECT r.* FROM reviews r WHERE NOT EXISTS (SELECT 1 FROM sync_registers g WHERE g.tbl='reviews' AND g.key=r.sync_id AND g.field='/card_id' AND json_extract(g.stamp,'$[2]')<>(SELECT device FROM sync_control WHERE id=1)) ORDER BY r.id DESC LIMIT 1",
+          )
+        : this.db.get("SELECT * FROM reviews ORDER BY id DESC LIMIT 1");
+      if (expectedReviewId !== undefined && r?.id !== expectedReviewId) throw new EtudeError("The latest review has changed", 409);
+      if (!r) return null;
       const itemId = this.db.get("SELECT item_id FROM cards WHERE id = ?", r.card_id)!.item_id as string;
       // The graded answer goes with its rating: an undone answer didn't happen.
       this.db.run("DELETE FROM attempts WHERE review_id = ? OR id = ?", r.id, r.attempt_id ?? -1);
@@ -4579,6 +4730,9 @@ export class Etude {
   private buildDeckTree(archived: boolean) {
     const decks = this.orderedDecks(archived);
     const t = now();
+    // Recognize bundled cards by provenance, including after a deck rename. Names alone are user data.
+    const examples = this.db.all<{ name: string }>(`SELECT DISTINCT d.name FROM items i JOIN decks d ON i.deck_id = d.id
+      WHERE i.id GLOB 'notes-tutorial.*' AND i.source GLOB 'note:*'`);
     // Read once on the first deck with cards: every deck's counts come from it.
     let src: QueueSource | undefined;
     const totals = new Map(
@@ -4596,7 +4750,8 @@ export class Etude {
       }
       const counts = cards ? this.counts({ deck: d.name }, (src ??= this.queueSource())) : { new: 0, learning: 0, learningSoon: 0, review: 0, doneToday: 0, nextDue: null, locked: 0, credited: 0 };
       const cfg = this.configFor(d.name);
-      return { ...this.deckFromRow(d), depth: deckParts(d.name).length - 1, cards, unseen, ...counts, deadline: cfg.deadline ?? null, mode: cfg.mode, home: this.resolveDeckHome(d.name).kind, at: iso(t) };
+      const bundled = examples.some(({ name }) => name === d.name || name.startsWith(prefix));
+      return { ...this.deckFromRow(d), ...(bundled ? { examples: true } : {}), depth: deckParts(d.name).length - 1, cards, unseen, ...counts, deadline: cfg.deadline ?? null, mode: cfg.mode, home: this.resolveDeckHome(d.name).kind, at: iso(t) };
     });
   }
 

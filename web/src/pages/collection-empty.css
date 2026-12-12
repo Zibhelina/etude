@@ -1,0 +1,54 @@
+/* A single, unboxed next step on the collection canvas. */
+.collection-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: clamp(2rem, 9vh, 6rem) 0;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.collection-empty h2 {
+  max-width: 25ch;
+  font-size: clamp(1.5rem, 4cqw, 2.125rem);
+  font-weight: 540;
+  letter-spacing: -.038em;
+  line-height: 1.16;
+  text-wrap: balance;
+}
+.collection-empty p {
+  margin-top: .75rem;
+  color: var(--muted-foreground);
+  font-size: 1rem;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+.collection-empty-actions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .625rem;
+  margin-top: 1.5rem;
+  max-width: 100%;
+}
+.collection-empty-actions > button {
+  height: auto;
+  min-height: 2.875rem;
+  max-width: 100%;
+  padding: .625rem 1.25rem;
+  border-radius: 9999px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+  font-size: .9375rem;
+  box-shadow: none;
+}
+.collection-empty-actions > button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+.browse-blank .collection-empty-actions { margin-top: .75rem; }
+.stats-page .collection-empty { padding-block: clamp(2.5rem, 10vh, 6rem); }
+.stats-page .collection-empty + .stats-flow:empty { display: none; }
+/* The receipt owns the exact saved-card Study action until the user leaves Stats. */
+.stats-page > .deck-entry-receipt:has(.cc-receipt) + .stats-flow > .collection-empty { display: none; }

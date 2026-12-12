@@ -1,0 +1,38 @@
+.st-guide-line { display: flex; align-items: center; justify-content: center; gap: 4px; max-width: 100%; }
+.st-guide-line .st-sugg, .st-guide-recall { text-wrap: balance; overflow-wrap: anywhere; }
+.st-guide-line .st-sugg, .st-guide-recall, .st-guide-caption { font-size: .9rem; line-height: 1.4; text-align: center; }
+.st-guide-caption { color: var(--foreground); font-weight: 470; overflow-wrap: anywhere; }
+.st-guide-help { display: grid; place-items: center; width: 44px; height: 44px; flex: none; border-radius: 9999px; color: var(--muted-foreground); cursor: pointer; }
+.st-guide-help:is(:hover, [aria-expanded=true]) { color: var(--foreground); background: var(--et-input-bg); }
+.st-guide-glossary { max-width: calc(100vw - 24px); max-height: var(--radix-popover-content-available-height); overflow: auto; overflow-wrap: anywhere; }
+.st-guide-glossary dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; margin-top: 14px; }
+.st-guide-glossary dt { font-weight: 600; }
+.st-guide-glossary dd { color: var(--muted-foreground); }
+.st-guide-host { padding-bottom: var(--guide-height, 10rem); }
+.st-guide-host .st-guide-leave { bottom: calc(var(--guide-height, 10rem) + 4px); }
+.st-guide-host .st-slot { container-type: inline-size; }
+.st-guide-host .st-rb { overflow-wrap: anywhere; justify-content: center; }
+.st-guide-host .st-rb small { font-size: .8rem; }
+.st-guide-host .st-rb .nm { max-width: 100%; }
+.st-guide-host .st-rb:focus-visible, .st-guide-help:focus-visible, .st-batch-end button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.st-batch-end { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 48px 20px max(48px, env(safe-area-inset-bottom)); text-align: center; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.st-batch-end h2 { max-width: 640px; font-size: clamp(1.8rem, 4vw, 2.5rem); font-weight: 550; letter-spacing: -.04em; line-height: 1.15; text-wrap: balance; }
+.st-batch-end p { max-width: 440px; color: var(--muted-foreground); text-wrap: balance; }
+.st-batch-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 14px; }
+.st-batch-actions button { height: auto; min-height: 48px; padding-block: 10px; white-space: normal; flex: none; max-width: 100%; }
+.st-batch-undo { display: inline-flex; gap: 8px; justify-content: center; align-items: center; min-height: 44px; padding-inline: 16px; cursor: pointer; color: var(--muted-foreground); }
+.st-batch-undo:hover { color: var(--foreground); }
+@container (max-width: 620px) {
+  .st-guide-host .st-rt { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .st-guide-host .st-rb { padding-block: 7px; gap: 1px; }
+}
+@media (hover: none) {
+  .st-guide-host kbd, .st-guide-host .st-kbd { display: none; }
+}
+@media (max-width: 540px) {
+  .st-batch-actions { flex-direction: column; width: 100%; max-width: 320px; }
+}
+@media (max-height: 540px) {
+  .st-guide-host .st-slot { position: static; }
+  .st-guide-host { padding-bottom: 0; }
+}

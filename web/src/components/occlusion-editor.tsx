@@ -1,7 +1,10 @@
 // The image occlusion editor: pick an image, draw boxes over the parts to hide, label them.
 // Each box (or group of boxes) becomes its own card. Coordinates are stored as fractions of the image.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Copy, Group, Hand, ImageUp, Loader2, Maximize, Redo2, SquareDashed, Trash2, Undo2, Ungroup, ZoomIn, ZoomOut } from "lucide-react";
+import { Copy, Group, Hand, ImageUp, Loader2, Maximize, Plus, Redo2, SquareDashed, Trash2, Undo2, Ungroup, ZoomIn, ZoomOut } from "lucide-react";
+import { isPhone } from "@/lib/device";
+import { Switch } from "@/components/ui/switch";
+import "./occlusion-editor.css";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,7 +25,7 @@ export interface OcclusionBox {
   label?: string;
   group?: string;
 }
-type Snap = { image: string; boxes: OcclusionBox[] };
+type Snap = { image: string; boxes: OcclusionBox[]; mode: string };
 type Patch = Partial<{ image: string; boxes: OcclusionBox[]; mode: string }>;
 type Rect = { x: number; y: number; w: number; h: number };
 
@@ -30,7 +33,8 @@ const MIN = 0.004;
 const MAX_Z = 10;
 const r4 = (v: number) => Math.round(v * 10000) / 10000;
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
-const faceOf = (b: OcclusionBox) => String(b.group || b.id).replace(/[^\w-]+/g, "-").replace(/^-+|-+$/g, "");
+const faceOf = (b: OcclusionBox) => String(b.group || b.id || "").replace(/[^\w-]+/g, "-").replace(/^-+|-+$/g, "");
+const hasLabel = (b: OcclusionBox) => String(b.label ?? "").split("|").some((s) => s.trim());
 const isTyping = (t: EventTarget | null) => t instanceof HTMLElement && (t.matches("input, textarea, select") || t.isContentEditable);
 
 /** The cards an item will have: one per box, or per group. Same rule as the type's facesWhen. */
@@ -38,6 +42,7 @@ export function occlusionFaces(boxes: OcclusionBox[]) {
   const out: { face: string; boxes: OcclusionBox[] }[] = [];
   for (const b of boxes) {
     const f = faceOf(b);
+    if (!f) continue;
     const e = out.find((o) => o.face === f);
     if (e) e.boxes.push(b);
     else out.push({ face: f, boxes: [b] });
@@ -45,24 +50,12 @@ export function occlusionFaces(boxes: OcclusionBox[]) {
   return out;
 }
 
-const clean = (boxes: OcclusionBox[]) =>
-  boxes.map((b) => {
-    const o: OcclusionBox = { id: b.id, x: r4(b.x), y: r4(b.y), w: r4(b.w), h: r4(b.h), label: b.label ?? "" };
-    if (b.group) o.group = b.group;
-    return o;
-  });
+// Never recycle deleted faces: their old scheduling history can still exist.
+const newId = (prefix: "b" | "g") => prefix + Array.from(crypto.getRandomValues(new Uint32Array(2)), (n) => n.toString(36)).join("-");
 
-function nextId(boxes: OcclusionBox[], prefix = "b") {
-  let n = 1;
-  const ids = new Set(boxes.map((b) => b.id));
-  while (ids.has(`${prefix}${n}`)) n++;
-  return `${prefix}${n}`;
-}
-function nextGroup(boxes: OcclusionBox[]) {
-  let n = 1;
-  const used = new Set(boxes.flatMap((b) => [b.group, b.id]));
-  while (used.has(`g${n}`)) n++;
-  return `g${n}`;
+function bounded(rect: Rect): Rect {
+  const w = r4(Math.max(MIN, clamp01(rect.w))), h = r4(Math.max(MIN, clamp01(rect.h)));
+  return { w, h, x: r4(Math.min(1 - w, clamp01(rect.x))), y: r4(Math.min(1 - h, clamp01(rect.y))) };
 }
 
 function Tip({ label, children }: { label: string; children: React.ReactElement }) {
@@ -82,7 +75,11 @@ export function OcclusionEditor({ image, boxes: propBoxes, mode, onChange, onPen
   const [sel, setSel] = useState<string[]>([]);
   const [past, setPast] = useState<Snap[]>([]);
   const [future, setFuture] = useState<Snap[]>([]);
-  const [tool, setTool] = useState<"draw" | "pan">("draw");
+  const coarse = isPhone() || (typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches);
+  const [tool, setTool] = useState<"draw" | "move">(coarse ? "move" : "draw");
+  const [typing, setTyping] = useState<string[]>([]);
+  const pausedLabels = useRef(new Map<string, string>());
+  const editingLabel = useRef<string | null>(null);
   const [space, setSpace] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [dragOver, setDragOver] = useState(false);
@@ -96,46 +93,71 @@ export function OcclusionEditor({ image, boxes: propBoxes, mode, onChange, onPen
   const canvas = useRef<HTMLDivElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const labelRefs = useRef(new Map<string, HTMLInputElement>());
-  const latest = useRef({ image, boxes });
-  latest.current = { image, boxes };
+  const uploadActive = useRef(false);
+  const expectedImage = useRef(image);
+  const latest = useRef({ image, boxes, mode });
+  latest.current = { image, boxes, mode };
+
+  // A fresh row after Add & next must never undo into the previous item.
+  useLayoutEffect(() => {
+    if (image === expectedImage.current) return;
+    expectedImage.current = image;
+    pausedLabels.current.clear();
+    setPast([]);
+    setFuture([]);
+    setTyping([]);
+    setSel([]);
+    setTool(coarse ? "move" : "draw");
+    setView({ z: 1, tx: 0, ty: 0 });
+    setNatural(null);
+    setBroken(false);
+  }, [image, coarse]);
 
   // ------------------------------------------------------------ history
-  const commit = useCallback((next: Partial<Snap>, extra: Patch = {}) => {
+  const commit = useCallback((next: Patch) => {
     const cur = latest.current;
-    setPast((p) => [...p.slice(-99), { image: cur.image, boxes: cur.boxes }]);
+    setPast((p) => [...p.slice(-99), cur]);
     setFuture([]);
-    onChange({ ...(next.boxes ? { boxes: clean(next.boxes) } : {}), ...(next.image !== undefined ? { image: next.image } : {}), ...extra });
+    if (next.image !== undefined) expectedImage.current = next.image;
+    onChange(next);
   }, [onChange]);
-  const undo = useCallback(() => {
-    setPast((p) => {
-      if (!p.length) return p;
-      const prev = p[p.length - 1];
-      setFuture((f) => [{ image: latest.current.image, boxes: latest.current.boxes }, ...f]);
-      onChange({ image: prev.image, boxes: prev.boxes });
-      return p.slice(0, -1);
-    });
-  }, [onChange]);
-  const redo = useCallback(() => {
-    setFuture((f) => {
-      if (!f.length) return f;
-      const next = f[0];
-      setPast((p) => [...p, { image: latest.current.image, boxes: latest.current.boxes }]);
-      onChange({ image: next.image, boxes: next.boxes });
-      return f.slice(1);
-    });
-  }, [onChange]);
+  const restore = (snap: Snap) => {
+    setSel((ids) => ids.filter((id) => snap.boxes.some((b) => b.id === id)));
+    setTyping([]);
+    expectedImage.current = snap.image;
+    onChange(snap);
+  };
+  const undo = () => {
+    if (!past.length) return;
+    setPast(past.slice(0, -1));
+    setFuture([latest.current, ...future]);
+    restore(past[past.length - 1]);
+  };
+  const redo = () => {
+    if (!future.length) return;
+    setFuture(future.slice(1));
+    setPast([...past, latest.current]);
+    restore(future[0]);
+  };
 
   // ------------------------------------------------------------ image
+  useEffect(() => () => {
+    if (uploadActive.current) onPendingChange?.(false);
+    uploadActive.current = false;
+  }, []);
   const upload = useCallback(async (file: File) => {
+    if (uploadActive.current) return;
     if (!/^image\//.test(file.type) && !/\.(png|jpe?g|gif|webp|avif|svg|bmp)$/i.test(file.name)) {
       toast.error(t("editor.occlusion.notAnImage"), { description: file.name });
       return;
     }
     const named = file.name && file.name !== "image.png" ? file : new File([file], `occlusion-${Date.now().toString(36)}.${(file.type.split("/")[1] || "png").replace("jpeg", "jpg").replace("svg+xml", "svg")}`, { type: file.type });
+    uploadActive.current = true;
     setUploading(true);
     onPendingChange?.(true);
     try {
       const m = await api.uploadMedia(named);
+      if (!uploadActive.current || latest.current.image !== image) return;
       setBroken(false);
       setNatural(null);
       setView({ z: 1, tx: 0, ty: 0 });
@@ -143,13 +165,17 @@ export function OcclusionEditor({ image, boxes: propBoxes, mode, onChange, onPen
     } catch (e) {
       toast.error(t("editor.occlusion.uploadFailed"), { description: (e as Error).message });
     } finally {
-      setUploading(false);
-      onPendingChange?.(false);
+      if (uploadActive.current) {
+        uploadActive.current = false;
+        setUploading(false);
+        onPendingChange?.(false);
+      }
     }
-  }, [commit, onPendingChange, t]);
+  }, [commit, image, onPendingChange, t]);
 
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
+      if (e.defaultPrevented || !root.current?.getClientRects().length || root.current.closest("[inert], [aria-hidden=true]")) return;
       const file = Array.from(e.clipboardData?.files ?? []).find((f) => /^image\//.test(f.type));
       if (!file) return;
       // Pasting into another field (a markdown header, say) belongs to that field.
@@ -221,7 +247,7 @@ export function OcclusionEditor({ image, boxes: propBoxes, mode, onChange, onPen
   };
 
   const onPointerDown = (e: React.PointerEvent) => {
-    if (!image || broken) return;
+    if (!image || broken || uploading) return;
     if (e.pointerType === "mouse" && e.button !== 0 && e.button !== 1) return;
     root.current?.focus({ preventScroll: true });
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
@@ -231,7 +257,8 @@ export function OcclusionEditor({ image, boxes: propBoxes, mode, onChange, onPen
     const t = e.target as HTMLElement;
     const handle = t.closest<HTMLElement>("[data-handle]")?.dataset.handle;
     const boxId = t.closest<HTMLElement>("[data-box]")?.dataset.box;
-    if (e.button === 1 || space || tool === "pan") {
+    if (e.button === 1 || space || (tool === "move" && !handle && !boxId)) {
+      if (tool === "move" && view.z === 1 && !space) setSel([]);
       drag.current = { kind: "pan", cx: e.clientX, cy: e.clientY, tx: view.tx, ty: view.ty, id: e.pointerId };
       return;
     }
@@ -287,18 +314,42 @@ export function OcclusionEditor({ image, boxes: propBoxes, mode, onChange, onPen
         dx = Math.min(1 - b.x - b.w, Math.max(-b.x, dx));
         dy = Math.min(1 - b.y - b.h, Math.max(-b.y, dy));
       }
-      if (Math.abs(dx) + Math.abs(dy) > 0.0005) d.moved = true;
-      setLive(d.start.map((b) => (d.ids.includes(b.id) ? { ...b, x: b.x + dx, y: b.y + dy } : b)));
+      if (!d.moved && Math.hypot(dx * size.W, dy * size.H) * view.z < (coarse ? 4 : 1)) return;
+      d.moved = true;
+      setLive(d.start.map((b) => (d.ids.includes(b.id) ? { ...b, ...bounded({ ...b, x: b.x + dx, y: b.y + dy }) } : b)));
     } else if (d.kind === "resize") {
       const s = d.start;
       let x1 = s.x, y1 = s.y, x2 = s.x + s.w, y2 = s.y + s.h;
-      if (d.dir.includes("w")) x1 = p.x;
-      if (d.dir.includes("e")) x2 = p.x;
-      if (d.dir.includes("n")) y1 = p.y;
-      if (d.dir.includes("s")) y2 = p.y;
-      const r: Rect = { x: Math.min(x1, x2), y: Math.min(y1, y2), w: Math.max(MIN, Math.abs(x2 - x1)), h: Math.max(MIN, Math.abs(y2 - y1)) };
+      // A finger rarely lands on the handle's exact center. Use deltas to avoid a jump.
+      if (d.dir.includes("w")) x1 = Math.min(x2 - MIN, x1 + p.x - d.x0);
+      if (d.dir.includes("e")) x2 = Math.max(x1 + MIN, x2 + p.x - d.x0);
+      if (d.dir.includes("n")) y1 = Math.min(y2 - MIN, y1 + p.y - d.y0);
+      if (d.dir.includes("s")) y2 = Math.max(y1 + MIN, y2 + p.y - d.y0);
+      const r = bounded({ x: x1, y: y1, w: Math.min(1, x2) - Math.max(0, x1), h: Math.min(1, y2) - Math.max(0, y1) });
       setLive(boxes.map((b) => (b.id === s.id ? { ...b, ...r } : b)));
     }
+  };
+
+  const addCover = (rect?: Rect) => {
+    const id = newId("b");
+    // Place within the visible area even after zooming. Stagger consecutive taps.
+    const step = (boxes.length % 4) * 0.065;
+    const next = rect ?? {
+      x: (0.34 - step - view.tx / size.W) / view.z, y: (0.39 + step - view.ty / size.H) / view.z,
+      w: 0.32 / view.z, h: 0.22 / view.z,
+    };
+    commit({ boxes: [...boxes, { id, ...bounded(next), label: "" }] });
+    setSel([id]);
+    if (coarse || !rect) setTool("move");
+    root.current?.focus({ preventScroll: true });
+  };
+
+  const cancelDrag = (e: React.PointerEvent) => {
+    if (!pointers.current.has(e.pointerId)) return;
+    pointers.current.clear();
+    drag.current = null;
+    setLive(null);
+    setDraft(null);
   };
 
   const onPointerUp = (e: React.PointerEvent) => {
@@ -322,10 +373,7 @@ export function OcclusionEditor({ image, boxes: propBoxes, mode, onChange, onPen
       setDraft(null);
       // Too small to be meant (a click on the image): just clears the selection.
       if (!r || r.w * size.W * view.z < 6 || r.h * size.H * view.z < 6) return;
-      const id = nextId(boxes);
-      commit({ boxes: [...boxes, { id, ...r, label: "" }] });
-      setSel([id]);
-      if (!matchMedia("(pointer: coarse)").matches) requestAnimationFrame(() => labelRefs.current.get(id)?.focus({ preventScroll: true }));
+      addCover(r);
     } else if (d.kind === "move" || d.kind === "resize") {
       const next = live;
       setLive(null);
@@ -366,42 +414,61 @@ export function OcclusionEditor({ image, boxes: propBoxes, mode, onChange, onPen
   const duplicate = useCallback(() => {
     if (!sel.length) return;
     const add: OcclusionBox[] = [];
-    let all = boxes;
     const groupMap = new Map<string, string>();
     for (const b of boxes.filter((x) => sel.includes(x.id))) {
-      const id = nextId(all);
+      const id = newId("b");
       let group: string | undefined;
       if (b.group) {
-        if (!groupMap.has(b.group)) groupMap.set(b.group, nextGroup([...all, ...add]));
+        if (!groupMap.has(b.group)) groupMap.set(b.group, newId("g"));
         group = groupMap.get(b.group);
       }
       const nb = { ...b, id, x: Math.min(1 - b.w, b.x + 0.02), y: Math.min(1 - b.h, b.y + 0.02), label: "", group };
       if (!group) delete nb.group;
       add.push(nb);
-      all = [...all, nb];
     }
     commit({ boxes: [...boxes, ...add] });
     setSel(add.map((b) => b.id));
   }, [sel, boxes, commit]);
   const group = useCallback(() => {
-    if (sel.length < 2) return;
+    if (new Set(boxes.filter((b) => sel.includes(b.id)).map(faceOf)).size < 2) return;
     const existing = boxes.find((b) => sel.includes(b.id) && b.group)?.group;
-    const g = existing ?? nextGroup(boxes);
+    const g = existing ?? newId("g");
     commit({ boxes: boxes.map((b) => (sel.includes(b.id) ? { ...b, group: g } : b)) });
   }, [sel, boxes, commit]);
   const ungroup = useCallback(() => {
     commit({ boxes: boxes.map((b) => (sel.includes(b.id) ? (({ group: _, ...rest }) => rest)(b) : b)) });
   }, [sel, boxes, commit]);
-  const nudge = useCallback((dx: number, dy: number) => {
-    if (!sel.length) return;
-    commit({ boxes: boxes.map((b) => (sel.includes(b.id) ? { ...b, x: clamp01(Math.min(1 - b.w, b.x + dx)), y: clamp01(Math.min(1 - b.h, b.y + dy)) } : b)) });
-  }, [sel, boxes, commit]);
+  const nudge = (dx: number, dy: number, resize: boolean) => {
+    commit({ boxes: boxes.map((b) => {
+      if (!sel.includes(b.id)) return b;
+      const rect = resize ? { ...b, w: Math.min(1 - b.x, b.w + dx), h: Math.min(1 - b.y, b.h + dy) }
+        : { ...b, x: b.x + dx, y: b.y + dy };
+      return { ...b, ...bounded(rect) };
+    }) });
+  };
   const setLabel = (id: string, label: string) => {
-    // Typing a label is one undo step per field focus, not per keystroke.
-    onChange({ boxes: clean(boxes.map((b) => (b.id === id ? { ...b, label } : b))) });
+    // One undo step per typing session, not per keystroke or an empty focus.
+    const patch = { boxes: boxes.map((b) => b.id === id ? { ...b, label } : b) };
+    if (editingLabel.current === id) onChange(patch);
+    else commit(patch);
+    editingLabel.current = id;
+  };
+  const toggleTyped = (group: OcclusionBox[], enabled: boolean) => {
+    // The stock grader uses the union of labels on one face. No extra field on disk.
+    const ids = group.map((b) => b.id);
+    setTyping((cur) => enabled ? [...new Set([...cur, ...ids])] : cur.filter((id) => !ids.includes(id)));
+    setSel(ids);
+    const next = boxes.map((b) => {
+      if (!ids.includes(b.id)) return b;
+      if (!enabled) pausedLabels.current.set(b.id, b.label ?? "");
+      return { ...b, label: enabled ? pausedLabels.current.get(b.id) ?? "" : "" };
+    });
+    if (next.some((b, i) => (b.label ?? "") !== (boxes[i].label ?? ""))) commit({ boxes: next });
+    if (enabled) requestAnimationFrame(() => labelRefs.current.get(ids[0])?.focus());
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.nativeEvent.isComposing || (e.key === " " && (e.target as HTMLElement).closest("button"))) return;
     const mod = e.ctrlKey || e.metaKey;
     const k = e.key.toLowerCase();
     if (mod && k === "z" && !isTyping(e.target)) {
@@ -417,7 +484,10 @@ export function OcclusionEditor({ image, boxes: propBoxes, mode, onChange, onPen
       return;
     }
     if (isTyping(e.target)) {
-      if (e.key === "Escape") (e.target as HTMLElement).blur();
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        root.current?.focus({ preventScroll: true });
+      }
       return;
     }
     if (mod && k === "d") {
@@ -438,7 +508,7 @@ export function OcclusionEditor({ image, boxes: propBoxes, mode, onChange, onPen
       e.preventDefault();
       const step = (e.shiftKey ? 10 : 1) / Math.max(1, size.W * view.z);
       const stepY = (e.shiftKey ? 10 : 1) / Math.max(1, size.H * view.z);
-      nudge(e.key === "ArrowLeft" ? -step : e.key === "ArrowRight" ? step : 0, e.key === "ArrowUp" ? -stepY : e.key === "ArrowDown" ? stepY : 0);
+      nudge(e.key === "ArrowLeft" ? -step : e.key === "ArrowRight" ? step : 0, e.key === "ArrowUp" ? -stepY : e.key === "ArrowDown" ? stepY : 0, e.altKey);
     } else if (e.key === "Escape") {
       if (sel.length) {
         e.stopPropagation();
@@ -459,12 +529,12 @@ export function OcclusionEditor({ image, boxes: propBoxes, mode, onChange, onPen
   const faces = occlusionFaces(shown);
   const number = new Map<string, number>();
   faces.forEach((f, i) => f.boxes.forEach((b) => number.set(b.id, i + 1)));
-  const unlabeled = faces.filter((f) => !f.boxes.some((b) => (b.label ?? "").trim())).length;
   const selGrouped = boxes.some((b) => sel.includes(b.id) && b.group);
-  const panning = tool === "pan" || space;
+  const canGroup = faces.filter((f) => f.boxes.some((b) => sel.includes(b.id))).length > 1;
+  const moving = tool === "move" || space;
   const z = view.z;
   const one = sel.length === 1 ? shown.find((b) => b.id === sel[0]) : undefined;
-  const coarse = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+  const handles = coarse ? ["nw", "se"] : ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
 
   // ------------------------------------------------------------ render
   if (!image) {
@@ -483,13 +553,14 @@ export function OcclusionEditor({ image, boxes: propBoxes, mode, onChange, onPen
         >
           {uploading ? <Loader2 className="size-6 animate-spin" /> : <ImageUp className="size-7" />}
           <div className="text-sm">
-            {renderRich(t, "editor.occlusion.dropPrompt", {}, {
+            {coarse ? t("editor.occlusion.dropHere") : renderRich(t, "editor.occlusion.dropPrompt", {}, {
               drop: <span className="font-medium text-foreground">{t("editor.occlusion.dropHere")}</span>,
               shortcut: <kbd className="rounded border px-1 font-mono text-[11px]">Ctrl V</kbd>,
             })}
           </div>
-          <Button variant="outline" size="sm" disabled={uploading} onClick={() => fileInput.current?.click()}>{t("editor.occlusion.chooseImage")}</Button>
-          <p className="max-w-sm text-xs">{t("editor.occlusion.emptyHint")}</p>
+          <Button type="button" variant="outline" size="sm" disabled={uploading} onClick={() => fileInput.current?.click()}>{t("editor.occlusion.chooseImage")}</Button>
+          {future.length > 0 && <Button type="button" size="sm" variant="ghost" onClick={redo}><Redo2 />{t("editor.occlusion.redoAria")}</Button>}
+          {!coarse && <p className="max-w-sm text-xs">{t("editor.occlusion.emptyHint")}</p>}
         </div>
         <input ref={fileInput} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = ""; }} />
       </div>
@@ -498,37 +569,44 @@ export function OcclusionEditor({ image, boxes: propBoxes, mode, onChange, onPen
 
   return (
     <div ref={root} tabIndex={-1} className="flex flex-col gap-3 outline-none" onKeyDown={onKeyDown} onKeyUp={onKeyUp} data-occlusion-editor>
-      <div className="flex flex-wrap items-center gap-1">
-        <div className="flex rounded-md border p-0.5">
-          <Tip label={t("editor.occlusion.drawBoxes")}><Button type="button" size="icon-sm" variant="ghost" aria-pressed={!panning} className={cn("size-7", !panning && "bg-accent text-foreground")} onClick={() => setTool("draw")} aria-label={t("editor.occlusion.drawBoxes")}><SquareDashed /></Button></Tip>
-          <Tip label={t("editor.occlusion.moveImageTip")}><Button type="button" size="icon-sm" variant="ghost" aria-pressed={panning} className={cn("size-7", panning && "bg-accent text-foreground")} onClick={() => setTool("pan")} aria-label={t("editor.occlusion.moveImageAria")}><Hand /></Button></Tip>
+      <div className="occlusion-tools">
+        <div className="occlusion-mode">
+          <Button type="button" size="sm" variant="ghost" aria-pressed={moving} onClick={() => setTool("move")}><Hand />{t("visualCard.move")}</Button>
+          <Button type="button" size="sm" variant="ghost" aria-pressed={!moving} onClick={() => setTool("draw")}><SquareDashed />{t("visualCard.draw")}</Button>
         </div>
-        <Tip label={t("editor.occlusion.undoTip")}><Button type="button" size="icon-sm" variant="ghost" disabled={!past.length} onClick={undo} aria-label={t("editor.common.undo")}><Undo2 /></Button></Tip>
+        <Button type="button" variant="secondary" size="sm" onClick={() => addCover()} disabled={broken || uploading || !size.W || !size.H}>
+          <Plus />{t("visualCard.addCover")}
+        </Button>
+        <Tip label={t("editor.occlusion.undoTip")}><Button type="button" size="sm" variant="ghost" disabled={!past.length} onClick={undo}><Undo2 />{t("editor.common.undo")}</Button></Tip>
         <Tip label={t("editor.occlusion.redoTip")}><Button type="button" size="icon-sm" variant="ghost" disabled={!future.length} onClick={redo} aria-label={t("editor.occlusion.redoAria")}><Redo2 /></Button></Tip>
         <span className="mx-1 h-5 w-px bg-border" />
-        <Tip label={t("editor.occlusion.groupTip")}><Button type="button" size="sm" variant="ghost" className="h-8 gap-1.5 px-2" disabled={sel.length < 2} onClick={group}><Group /><span className="hidden sm:inline">{t("editor.occlusion.group")}</span></Button></Tip>
-        <Tip label={t("editor.occlusion.ungroupTip")}><Button type="button" size="sm" variant="ghost" className="h-8 gap-1.5 px-2" disabled={!selGrouped} onClick={ungroup}><Ungroup /><span className="hidden sm:inline">{t("editor.occlusion.ungroup")}</span></Button></Tip>
+        <Tip label={t("editor.occlusion.groupTip")}><Button type="button" size="sm" variant="ghost" aria-label={t("editor.occlusion.group")} className="h-8 gap-1.5 px-2" disabled={!canGroup} onClick={group}><Group /><span>{t("editor.occlusion.group")}</span></Button></Tip>
+        <Tip label={t("editor.occlusion.ungroupTip")}><Button type="button" size="sm" variant="ghost" aria-label={t("editor.occlusion.ungroup")} className="h-8 gap-1.5 px-2" disabled={!selGrouped} onClick={ungroup}><Ungroup /><span>{t("editor.occlusion.ungroup")}</span></Button></Tip>
         <Tip label={t("editor.occlusion.duplicateTip")}><Button type="button" size="icon-sm" variant="ghost" disabled={!sel.length} onClick={duplicate} aria-label={t("editor.common.duplicate")}><Copy /></Button></Tip>
         <Tip label={t("editor.occlusion.deleteTip")}><Button type="button" size="icon-sm" variant="ghost" disabled={!sel.length} onClick={remove} aria-label={t("editor.occlusion.deleteBoxAria")}><Trash2 /></Button></Tip>
-        <span className="mx-1 hidden h-5 w-px bg-border sm:block" />
-        <Tip label={t("editor.occlusion.zoomOutTip")}><Button type="button" size="icon-sm" variant="ghost" disabled={z <= 1} onClick={() => zoomAt(z / 1.4, size.W / 2, size.H / 2)} aria-label={t("editor.occlusion.zoomOutAria")}><ZoomOut /></Button></Tip>
-        <button type="button" className="h-8 min-w-12 rounded-md px-1 text-xs tabular text-muted-foreground hover:text-foreground" onClick={() => setView({ z: 1, tx: 0, ty: 0 })} title={t("editor.occlusion.fitTip")}>{fmtFixedPercent(z, 0)}</button>
-        <Tip label={t("editor.occlusion.zoomInTip")}><Button type="button" size="icon-sm" variant="ghost" disabled={z >= MAX_Z} onClick={() => zoomAt(z * 1.4, size.W / 2, size.H / 2)} aria-label={t("editor.occlusion.zoomInAria")}><ZoomIn /></Button></Tip>
-        <Tip label={t("editor.occlusion.fitImageTip")}><Button type="button" size="icon-sm" variant="ghost" className="hidden sm:inline-flex" disabled={z <= 1} onClick={() => setView({ z: 1, tx: 0, ty: 0 })} aria-label={t("editor.occlusion.fitAria")}><Maximize /></Button></Tip>
+        <div className="occlusion-zoom">
+          <Tip label={t("editor.occlusion.zoomOutTip")}><Button type="button" size="icon-sm" variant="ghost" disabled={z <= 1} onClick={() => zoomAt(z / 1.4, size.W / 2, size.H / 2)} aria-label={t("editor.occlusion.zoomOutAria")}><ZoomOut /></Button></Tip>
+          <button type="button" className="h-8 min-w-12 rounded-md px-1 text-xs tabular text-muted-foreground hover:text-foreground" onClick={() => setView({ z: 1, tx: 0, ty: 0 })} title={t("editor.occlusion.fitTip")}>{fmtFixedPercent(z, 0)}</button>
+          <Tip label={t("editor.occlusion.zoomInTip")}><Button type="button" size="icon-sm" variant="ghost" disabled={z >= MAX_Z} onClick={() => zoomAt(z * 1.4, size.W / 2, size.H / 2)} aria-label={t("editor.occlusion.zoomInAria")}><ZoomIn /></Button></Tip>
+          <Tip label={t("editor.occlusion.fitImageTip")}><Button type="button" size="icon-sm" variant="ghost" className="hidden sm:inline-flex" disabled={z <= 1} onClick={() => setView({ z: 1, tx: 0, ty: 0 })} aria-label={t("editor.occlusion.fitAria")}><Maximize /></Button></Tip>
+        </div>
         <div className="flex-1" />
-        <span className="text-sm tabular" data-occlusion-count>{t("editor.common.cardCount", { count: faces.length, n: fmtNumber(faces.length) })}</span>
+        <span className="text-sm tabular-nums" role="status" data-occlusion-count>
+          {t("visualCard.coverCount", { count: shown.length, n: fmtNumber(shown.length) })} · {t("editor.common.cardCount", { count: faces.length, n: fmtNumber(faces.length) })}
+        </span>
       </div>
 
-      <div className="grid gap-3 @container lg:grid-cols-[minmax(0,1fr)_19rem]">
+      <div className="occlusion-layout">
         <div className="flex min-w-0 flex-col gap-2">
           <div ref={wrap} className="w-full">
             <div
-              className={cn("relative mx-auto touch-none select-none overflow-hidden rounded-md border bg-muted/40", panning ? "cursor-grab active:cursor-grabbing" : "cursor-crosshair", dragOver && "border-highlight")}
-              style={{ width: size.W || "100%", height: size.H || 240 }}
+              className={cn("relative mx-auto select-none overflow-hidden rounded-md bg-muted/40", moving ? "cursor-grab active:cursor-grabbing" : "cursor-crosshair", dragOver && "outline outline-highlight")}
+              style={{ width: size.W || "100%", height: size.H || 240, touchAction: moving && z === 1 ? "pan-y" : "none" }}
               onPointerDown={onPointerDown}
               onPointerMove={onPointerMove}
               onPointerUp={onPointerUp}
-              onPointerCancel={onPointerUp}
+              onPointerCancel={cancelDrag}
+              onLostPointerCapture={cancelDrag}
               onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
               onDragLeave={() => setDragOver(false)}
               onDrop={(e) => { e.preventDefault(); setDragOver(false); const f = Array.from(e.dataTransfer.files)[0]; if (f) upload(f); }}
@@ -553,7 +631,7 @@ export function OcclusionEditor({ image, boxes: propBoxes, mode, onChange, onPen
                     <div
                       key={b.id}
                       data-box={b.id}
-                      className={cn("absolute rounded-[2px]", on ? "bg-highlight/45" : "bg-[rgb(71_85_105/0.62)] hover:bg-[rgb(71_85_105/0.75)]", panning ? "" : "cursor-move")}
+                      className={cn("absolute rounded-[2px]", on ? "bg-highlight/45" : "bg-[rgb(71_85_105/0.62)] hover:bg-[rgb(71_85_105/0.75)]", space ? "" : "cursor-move")}
                       style={{
                         // Fixed, theme-independent fills: the image underneath is the same in every theme.
                         left: `${b.x * 100}%`, top: `${b.y * 100}%`, width: `${b.w * 100}%`, height: `${b.h * 100}%`,
@@ -573,14 +651,14 @@ export function OcclusionEditor({ image, boxes: propBoxes, mode, onChange, onPen
                     </div>
                   );
                 })}
-                {one && !panning && ["nw", "n", "ne", "e", "se", "s", "sw", "w"].map((h) => {
+                {one && !space && handles.map((h) => {
                   const x = h.includes("w") ? one.x : h.includes("e") ? one.x + one.w : one.x + one.w / 2;
                   const y = h.includes("n") ? one.y : h.includes("s") ? one.y + one.h : one.y + one.h / 2;
                   return (
                     <div
                       key={h}
                       data-handle={h}
-                      className="absolute flex size-6 items-center justify-center pointer-coarse:size-9"
+                      className="absolute flex size-6 items-center justify-center"
                       style={{ left: `${x * 100}%`, top: `${y * 100}%`, transform: `translate(-50%, -50%) scale(${1 / z})`, cursor: `${h}-resize` }}
                     >
                       <span className="size-2 rounded-[2px] border border-highlight bg-white pointer-coarse:size-3" />
@@ -595,28 +673,31 @@ export function OcclusionEditor({ image, boxes: propBoxes, mode, onChange, onPen
           </div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             <span>
-              {!shown.length ? t("editor.occlusion.hintEmpty") : coarse ? t("editor.occlusion.hintCoarse") : t("editor.occlusion.hintFine")}
+              {moving ? t("visualCard.moveHint") : !shown.length ? t("editor.occlusion.hintEmpty") : coarse ? t("editor.occlusion.hintCoarse") : t("editor.occlusion.hintFine")}
+              {!coarse && <span className="sr-only">{t("visualCard.resizeHint")}</span>}
             </span>
             <div className="flex-1" />
-            <button type="button" className="hover:text-foreground" onClick={() => fileInput.current?.click()}>{t("editor.occlusion.replaceImage")}</button>
+            <button type="button" className="hover:text-foreground" disabled={uploading} onClick={() => fileInput.current?.click()}>{t("editor.occlusion.replaceImage")}</button>
             <input ref={fileInput} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = ""; }} />
           </div>
         </div>
 
         <div className="flex min-w-0 flex-col gap-2">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-medium text-muted-foreground">{t("editor.occlusion.onEachCard")}</span>
             <div className="flex-1" />
             <div className="flex rounded-md border p-0.5 text-xs" role="radiogroup" aria-label={t("editor.occlusion.modeAria")}>
               {([["hide-all", t("editor.occlusion.hideAll"), t("editor.occlusion.hideAllTip")], ["hide-one", t("editor.occlusion.hideOne"), t("editor.occlusion.hideOneTip")]] as const).map(([v, l, tip]) => (
-                <button key={v} type="button" role="radio" aria-checked={(mode || "hide-all") === v} title={tip} onClick={() => onChange({ mode: v })} className={cn("h-6 rounded px-2 pointer-coarse:h-8", (mode || "hide-all") === v ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground")}>{l}</button>
+                <button key={v} type="button" role="radio" aria-checked={(mode || "hide-all") === v} title={tip} onClick={() => { if ((mode || "hide-all") !== v) commit({ mode: v }); }} className={cn("h-6 rounded px-2 pointer-coarse:h-8", (mode || "hide-all") === v ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground")}>{l}</button>
               ))}
             </div>
           </div>
           {faces.length === 0 && <p className="rounded-md border border-dashed px-3 py-4 text-center text-xs text-muted-foreground">{t("editor.occlusion.noBoxes")}</p>}
-          <div className="flex flex-col gap-1.5 lg:max-h-[min(70vh,900px)] lg:overflow-y-auto lg:pr-0.5" data-occlusion-list>
+          <div className="flex flex-col gap-1.5" data-occlusion-list>
             {faces.map((f, i) => {
               const on = f.boxes.some((b) => sel.includes(b.id));
+              const labeled = f.boxes.some(hasLabel);
+              const checked = labeled || f.boxes.some((b) => typing.includes(b.id));
               return (
                 <div
                   key={f.face}
@@ -641,31 +722,36 @@ export function OcclusionEditor({ image, boxes: propBoxes, mode, onChange, onPen
                     {i + 1}
                   </button>
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
-                    {f.boxes.map((b, j) => (
+                    <label className="occlusion-check">
+                      <Switch size="sm" checked={checked} onCheckedChange={(v) => toggleTyped(f.boxes, v)} />
+                      {t("visualCard.checkTyped")}
+                    </label>
+                    {checked && f.boxes.map((b, j) => (
                       <Input
                         key={b.id}
                         ref={(el) => { if (el) labelRefs.current.set(b.id, el); else labelRefs.current.delete(b.id); }}
                         className="h-8 text-sm pointer-coarse:h-10"
                         value={b.label ?? ""}
-                        placeholder={j === 0 ? t("editor.occlusion.labelPlaceholderFirst") : t("editor.occlusion.labelPlaceholderOther")}
+                        placeholder={j === 0 ? t("visualCard.answer") : t("visualCard.alsoAccept")}
                         onFocus={() => {
                           setSel(f.boxes.map((x) => x.id));
-                          setPast((p) => [...p.slice(-99), { image, boxes }]);
-                          setFuture([]);
+                          setTyping((cur) => [...new Set([...cur, b.id])]);
                         }}
+                        onBlur={() => { editingLabel.current = null; }}
                         onChange={(e) => setLabel(b.id, e.target.value)}
                         onKeyDown={(e) => {
-                          if (e.key === "Enter") {
+                          if (e.key === "Enter" && !e.nativeEvent.isComposing && !e.ctrlKey && !e.metaKey) {
                             e.preventDefault();
-                            const ids = faces.flatMap((x) => x.boxes.map((y) => y.id));
+                            const ids = faces.flatMap((x) => x.boxes.map((y) => y.id)).filter((id) => labelRefs.current.has(id));
                             const nx = ids[ids.indexOf(b.id) + 1];
                             if (nx) labelRefs.current.get(nx)?.focus();
                             else (e.target as HTMLInputElement).blur();
                           }
                         }}
-                        aria-label={t("editor.occlusion.labelAria", { number: i + 1 })}
+                        aria-label={t("visualCard.coverLabel", { cover: fmtNumber(j + 1), card: fmtNumber(i + 1) })}
                       />
                     ))}
+                    {checked && !labeled && <p className="text-xs text-muted-foreground" data-occlusion-hint>{t("visualCard.reveal")}</p>}
                     {f.boxes.length > 1 && <span className="px-0.5 text-xs text-muted-foreground">{t("editor.occlusion.groupedBoxes", { count: f.boxes.length, n: fmtNumber(f.boxes.length) })}</span>}
                   </div>
                   <Button type="button" size="icon-sm" variant="ghost" className="size-8 shrink-0 text-muted-foreground" aria-label={t("editor.occlusion.deleteBoxNumAria", { number: i + 1 })} onClick={() => { commit({ boxes: boxes.filter((b) => !f.boxes.some((x) => x.id === b.id)) }); setSel([]); }}><Trash2 className="size-3.5" /></Button>
@@ -673,11 +759,6 @@ export function OcclusionEditor({ image, boxes: propBoxes, mode, onChange, onPen
               );
             })}
           </div>
-          {unlabeled > 0 && (
-            <p className="text-xs text-muted-foreground" data-occlusion-hint>
-              {t("editor.occlusion.unlabeledHint", { count: unlabeled })}
-            </p>
-          )}
         </div>
       </div>
     </div>

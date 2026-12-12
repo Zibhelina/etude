@@ -1,6 +1,6 @@
 // Starting points and small helpers for authoring card types.
 import { Fragment, createElement, type ReactNode } from "react";
-import type { CardType } from "@/lib/api";
+import type { CardType, TypeSummary } from "@/lib/api";
 import { t as defaultT, type TranslateParams } from "@/lib/i18n";
 import { saveBlobFile } from "@/lib/local-url";
 
@@ -24,22 +24,83 @@ export const BUILTIN_TYPE_IDS = new Set([
 
 type TranslateLike = (key: string, params?: TranslateParams) => string;
 
+/** A replacement can keep a shipped ID but change everything, including the grader. */
+export function isStockType(type: { builtin?: boolean; edited?: boolean }) {
+  return type.builtin === true && !type.edited;
+}
+
+export function typeOrigin(type: TypeSummary, t: TranslateLike = defaultT) {
+  if (type.edited) return t("editor.typeEditor.kind.editedBuiltin");
+  return isStockType(type) ? t("editor.types.builtIn") : t("editor.typeEditor.kind.custom");
+}
+
+export function checkingLabel(type: TypeSummary, t: TranslateLike = defaultT) {
+  switch (type.grader) {
+    case "self": return t("cardGrouping.self");
+    case "script": return isStockType(type) && type.id === "occlusion" ? t("cardGrouping.labels") : t("cardGrouping.local");
+    case "ai": return t("cardGrouping.ai");
+    case "hybrid": return isStockType(type) && type.id === "code" ? t("cardGrouping.tests") : t("cardGrouping.hybrid");
+    default: return type.grader ?? "";
+  }
+}
+
+/** Same order and claims in the composer and the gallery. Never sort the caller's array. */
+export function cardTypeGroups(types: TypeSummary[], t: TranslateLike = defaultT) {
+  const stock = new Map(types.filter(isStockType).map((type) => [type.id, type]));
+  const yours = types.filter((type) => !isStockType(type)).sort((a, b) => b.items - a.items || a.name.localeCompare(b.name));
+  const take = (...ids: string[]) => ids.flatMap((id) => {
+    const type = stock.get(id);
+    stock.delete(id);
+    return type ? [type] : [];
+  });
+  const local = (types: TypeSummary[]) => types.every((type) => type.grader === "self" || type.grader === "script") ? t("cardGrouping.noAi") : undefined;
+  const core = take("basic", "cloze", "mcq", "occlusion", "typed");
+  const stem = take("match", "order", "numeric", "math");
+  const open = take("free", "draw");
+  const code = take("code");
+  return [
+    { key: "core", title: t("cardGrouping.core"), sub: local(core), types: core },
+    { key: "stem", title: t("cardGrouping.stem"), sub: local(stem), types: stem },
+    { key: "open", title: t("cardGrouping.open"), sub: open.every((type) => type.grader === "ai" || type.grader === "hybrid") ? t("cardGrouping.aiAvailable") : undefined, types: open },
+    { key: "code", title: t("editor.builtinType.code.name"), types: code },
+    { key: "other", title: t("editor.types.builtIn"), types: [...stock.values()] },
+    { key: "yours", title: t("editor.types.yours"), types: yours },
+  ].filter((group) => group.types.length);
+}
+
 export function builtinTypeName(
   type: { id: string; name: string; builtin?: boolean; edited?: boolean },
   translate: TranslateLike = defaultT,
 ): string {
-  if (BUILTIN_TYPE_IDS.has(type.id) && type.builtin && !type.edited) {
+  if (BUILTIN_TYPE_IDS.has(type.id) && isStockType(type)) {
+    if (type.id === "cloze") return translate("cardGrouping.cloze");
+    if (type.id === "typed") return translate("cardGrouping.typed");
     return translate(`editor.builtinType.${type.id}.name`);
   }
   return type.name;
+}
+
+export function cardTypeExample(type: { id: string; builtin?: boolean; edited?: boolean }, t: TranslateLike = defaultT) {
+  if (!isStockType(type)) return "";
+  switch (type.id) {
+    case "basic": return t("cardGrouping.basicExample");
+    case "cloze": return t("cardGrouping.clozeExample");
+    case "mcq": return t("cardGrouping.mcqExample");
+    case "occlusion": return t("cardGrouping.occlusionExample");
+    case "typed": return t("cardGrouping.typedExample");
+    default: return "";
+  }
 }
 
 export function builtinTypeDesc(
   type: { id: string; description?: string; builtin?: boolean; edited?: boolean },
   translate: TranslateLike = defaultT,
 ): string {
-  if (BUILTIN_TYPE_IDS.has(type.id) && type.builtin && !type.edited) {
-    return translate(`editor.builtinType.${type.id}.description`);
+  if (BUILTIN_TYPE_IDS.has(type.id) && isStockType(type)) {
+    if (type.id === "free") return translate("cardGrouping.freeDescription");
+    if (type.id === "draw") return translate("cardGrouping.drawDescription");
+    if (type.id === "code") return translate("cardGrouping.codeDescription");
+    return cardTypeExample(type, translate) || translate(`editor.builtinType.${type.id}.description`);
   }
   return type.description ?? "";
 }

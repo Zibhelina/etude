@@ -183,12 +183,42 @@
 }
 
 .cal-new-btn {
-  height: 34px;
+  min-height: 44px;
+  height: auto;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
   padding-inline: 15px;
   gap: 5px;
   font-size: 13px;
   font-weight: 550;
 }
+
+.cal-more { margin-inline-start: auto; }
+.cal-first {
+  flex: none;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  column-gap: 12px;
+  min-height: 44px;
+  padding: 4px 16px;
+  border-bottom: 1px solid var(--cal-hairline);
+  color: var(--muted-foreground);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.cal-first button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 10px;
+  gap: 6px;
+  border-radius: 10px;
+  color: var(--foreground);
+  font-weight: 520;
+}
+.cal-first button:hover { background: var(--cal-hover); }
 
 /* Search field and results share a stacking context above the dismiss target. */
 .cal-search-wrap {
@@ -1811,11 +1841,8 @@ html.dark .cal-native-input {
 
   .cal-search-wrap[data-mobile-open="true"] {
     display: block;
-    position: absolute;
-    left: 10px;
-    right: 10px;
-    top: calc(100% + 6px);
-    width: auto;
+    flex-basis: 100%;
+    order: 1;
     z-index: 55;
     border-radius: 999px;
     box-shadow: var(--et-glass-shadow);
@@ -1833,9 +1860,7 @@ html.dark .cal-native-input {
     width: 100%;
     max-width: 100%;
   }
-}
 
-@container cal-shell (max-width: 740px) {
   .cal-toolbar {
     flex-wrap: wrap;
     padding: 8px 10px;
@@ -1848,13 +1873,22 @@ html.dark .cal-native-input {
 
   .cal-toolbar-right {
     width: 100%;
+    flex-wrap: wrap;
     justify-content: space-between;
     gap: 6px;
   }
 
   .cal-view-switch {
-    flex: 1;
+    flex: 1 0 auto;
+    max-width: 100%;
+    flex-wrap: wrap;
   }
+
+  .cal-new-btn { margin-inline-start: auto; }
+  .cal-heading { white-space: normal; overflow-wrap: anywhere; }
+  .cal-search-input { font-size: 16px; }
+  .cal-toolbar-left .cal-mobile-search-btn { margin-inline-start: auto; }
+  .cal-more { margin-inline-start: 0; }
 
   .cal-view-switch .cal-view-tab {
     flex: 1;
@@ -1884,8 +1918,7 @@ html.dark .cal-native-input {
     margin-left: 6px;
   }
 
-  .cal-view-label-full,
-  .cal-new-label {
+  .cal-view-label-full {
     display: none;
   }
 
@@ -1893,10 +1926,18 @@ html.dark .cal-native-input {
     display: inline;
   }
 
-  .cal-new-btn {
-    width: 36px;
-    padding-inline: 0;
-  }
+  .cal-new-btn { padding-inline: 12px; }
+}
+
+@container cal-shell (max-width: 360px) {
+  .cal-toolbar-left { flex-wrap: wrap; }
+  .cal-heading { order: 1; flex-basis: 100%; margin-inline-start: 10px; }
+}
+
+[data-device="phone"] .cal-shell .cal-toolbar button,
+[data-device="phone"] .cal-shell .cal-agenda-tools button:not([role="switch"]) {
+  min-width: 44px;
+  min-height: 44px;
 }
 
 /* Content width excludes the docked rail. */

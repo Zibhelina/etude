@@ -43,7 +43,7 @@ async function setup(steps: Parameters<typeof fakeModel>[0]) {
   const fake = await fakeModel(steps);
   const dir = mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), "etude-guard-"));
   const e = await Etude.open(join(dir, "etude.db"), { home: dir });
-  e.updateSettings({ ai: { ...e.settings().ai, feedback: { kind: "openai-chat", url: `${fake.base}/v1/chat/completions`, model: "m" } as any, decision: null } });
+  e.updateSettings({ ai: { ...e.settings().ai, assistantEnabled: true, feedback: { kind: "openai-chat", url: `${fake.base}/v1/chat/completions`, model: "m" } as any, decision: null } });
   return { fake, dir, e };
 }
 

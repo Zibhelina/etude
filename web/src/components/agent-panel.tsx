@@ -1,5 +1,6 @@
 // "Ask Etude": the assistant's launcher and side panel. The panel pushes the page on desktop and is a full-screen sheet on phones.
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { api, type TypeSummary } from "@/lib/api";
 import { createPortal } from "react-dom";
 import { ControlPicker, ContextRing, folderBase, FolderPicker, PermissionPicker, PILL, useLocalProgress, type SessionFacts } from "@/components/agent-controls";
 import { VoiceDictationDialog } from "@/components/voice-dictation-dialog";
@@ -22,7 +23,7 @@ import { RichContext } from "@/components/agent-rich";
 import { Markdown } from "@/components/markdown";
 import { extractRangeText, formatQuotedMessage, rangeHasKatex } from "@/lib/selection-text";
 import { Logo } from "@/components/logo";
-import { agentApi, agentKeptSession, btwQuestion, permissionStore, type AgentEvent, type AssistantContent, type Attachment, type BackgroundTask, type ChatControls, type ContextUse, type Conversation, type Message, type ModelGroup, type ToolItem, type UserContent } from "@/lib/agent";
+import { agentApi, agentKeptSession, btwQuestion, permissionStore, useAgentReadiness, type AgentEvent, type AssistantContent, type Attachment, type BackgroundTask, type ChatControls, type ContextUse, type Conversation, type Message, type ModelGroup, type ToolItem, type UserContent } from "@/lib/agent";
 import { appPath, navigate } from "@/lib/router";
 import { isWorkbenchPath } from "@/lib/workbench-nav";
 import { holdReload } from "@/lib/live-reload";
@@ -56,6 +57,7 @@ import { useSpellPrefs } from "@/lib/spell-prefs";
 import { SHOW_CHATS_EVENT } from "@/lib/sidebar-slot";
 import { announceChat, CHAT_CHANGED_EVENT, CHAT_REQUEST_EVENT, takeChatRequest, type ChatChange, dock, dockNode, etudexSide, registerPanel, useDock, type DockedChat } from "@/lib/agent-dock";
 import {
+  announceDataChange,
   ASK_EVENT,
   ASK_PREFILL_EVENT,
   chatToPanel,
@@ -322,6 +324,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
   // Scoped to the conversation that owns them, so tasks from one chat can never leak into a new or switched chat.
   const [bgState, setBgState] = useState<{ convId: string; tasks: BackgroundTask[] }>({ convId: "", tasks: [] });
   const openSeq = useRef(0);
+  const [opening, setOpening] = useState(() => !!store.get());
   const scroller = useRef<HTMLDivElement>(null);
   const logRef = useRef<HTMLDivElement>(null);
   const input = useRef<ComposerEditorHandle>(null);
@@ -356,6 +359,8 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
 
   const openConv = useCallback(async (id: string | null) => {
     const seq = ++openSeq.current;
+    setOpening(!!id);
+    setPicks({});
     leaveReply(id);
     setQuote(null);
     if (!id) {
@@ -385,22 +390,37 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
       setConv(null);
       setBgState({ convId: "", tasks: [] });
       kept.current.set(null);
+    } finally {
+      if (seq === openSeq.current) setOpening(false);
     }
   }, []);
 
   useEffect(() => {
     loadList();
     openConv((peekAsked() || peekAskedPrefill()) && takeAsk ? null : kept.current.get());
-    agentApi
-      .models()
-      .then((m) => setModels(m))
-      .catch(() => setModels({ configured: false, default: null, groups: [] }));
   }, []);
 
-  // What this chat (or, before it exists, this profile) lets you pick. The first time ever, that starts the agent to ask.
   const convId = conv?.id ?? null;
+  // Keep the actual ID even if a profile was removed: never warm a fallback on its behalf.
+  const harness = !convId ? picks.harness : undefined;
+  const readiness = useAgentReadiness(opening ? null : { conversation: convId, profile: conv?.profile || nextProfile || profile.id, model, harness });
+  const connected = readiness.status === "ready";
+  const connectedRef = useRef(connected);
+  connectedRef.current = connected;
+  useEffect(() => {
+    if (!connected || profile.brain.kind !== "model") {
+      setModels(null);
+      return;
+    }
+    let current = true;
+    void agentApi.models().then((m) => { if (current) setModels(m); }, () => { if (current) setModels(null); });
+    return () => { current = false; };
+  }, [connected, profile.brain.kind]);
+
+  // Reading controls can start an external agent. Wait for this exact target to be ready.
   const controlsMounted = useRef(false);
   useEffect(() => {
+    if (!connected) return;
     const first = !controlsMounted.current;
     controlsMounted.current = true;
     if (convId && skipControlsFor.current === convId) {
@@ -412,8 +432,6 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
     const seq = ++controlsSeq.current;
     setOffered(null);
     setUsage(null);
-    if (!convId) setPicks((prev) => (Object.keys(prev).length ? {} : prev));
-    const harness = convId ? picksRef.current.harness : undefined;
     const run = () => {
       agentApi
         .controls(convId, profile.id, true, harness, ac.signal)
@@ -432,7 +450,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
       ac.abort();
       if (t != null) window.clearTimeout(t);
     };
-  }, [convId, profile.id]);
+  }, [connected, convId, profile.id, harness]);
 
   // Refresh an external agent's pickers when Ask's permission level changes (modes that skip asking appear/disappear).
   const permission = useSyncExternalStore(permissionStore.subscribe, permissionStore.get);
@@ -440,7 +458,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
   useEffect(() => {
     if (prevPermission.current === permission) return;
     prevPermission.current = permission;
-    if (profileBrainKindRef.current !== "external") return;
+    if (!connected || profileBrainKindRef.current !== "external") return;
     const seq = ++controlsSeq.current;
     const forConv = convRef.current?.id ?? null;
     const forProfile = profileRef.current;
@@ -456,7 +474,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
   const isExternalChat = profile.brain.kind === "external";
   const bgTasks = convId && isExternalChat && bgState.convId === convId ? bgState.tasks : [];
   useEffect(() => {
-    if (!convId || !isExternalChat) {
+    if (!connected || !convId || !isExternalChat) {
       setBgState((prev) => (prev.convId === "" && prev.tasks.length === 0 ? prev : { convId: "", tasks: [] }));
       return;
     }
@@ -486,11 +504,11 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
       ctl.abort();
       if (timer) clearTimeout(timer);
     };
-  }, [convId, isExternalChat]);
+  }, [connected, convId, isExternalChat]);
 
   // Following a turn that went on without this window: what it did so far, then the rest live, with stop and steer.
   useEffect(() => {
-    if (!resume) return;
+    if (!connected || !resume) return;
     const ctl = new AbortController();
     const state: Live = { turnId: resume.turn, user: null, items: [], changed: false, error: null, conv: resume.conv };
     setLive({ ...state });
@@ -532,7 +550,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
       cancelRefresh();
       if (!ended && mounted.current) setLive((l) => (l?.turnId === state.turnId && !l.user ? null : l));
     };
-  }, [resume]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [connected, resume]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useLayoutEffect(() => {
     if (active && stick.current) scrollToBottom();
@@ -632,6 +650,8 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
   /** Talk to someone else: a new chat with that profile. The old one stays in the history. */
   const pickProfile = useCallback((id: string) => {
     openSeq.current++;
+    setOpening(false);
+    setPicks({});
     setNextProfile(id);
     leaveReply(null);
     setConv(null);
@@ -645,17 +665,11 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
 
   /** Picks a value in one of the chat's pickers. Before the chat exists (and for a model's effort) it waits for the next message. */
   const pickControl = useCallback(async (id: string, value: string, confirmed = false) => {
+    if (!connectedRef.current) return;
     const curConv = convRef.current;
     // Another harness before the chat's first message: its own pickers (model, effort) replace the last one's.
     if (id === "harness" && !curConv) {
-      const seq = ++controlsSeq.current;
       setPicks({ harness: value });
-      try {
-        const c = await agentApi.controls(null, profileRef.current, true, value);
-        if (seq === controlsSeq.current) setOffered(c);
-      } catch (e) {
-        toast.error((e as Error).message);
-      }
       return;
     }
     if (!curConv || profileBrainKindRef.current !== "external" || liveRef.current) return setPicks((p) => ({ ...p, [id]: value }));
@@ -690,7 +704,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
 
   // Flush effort/control picks queued while a reply was streaming once the turn finishes.
   useEffect(() => {
-    if (live || !conv?.id || profile.brain.kind !== "external") return;
+    if (!connected || live || !conv?.id || profile.brain.kind !== "external") return;
     const entries = Object.entries(picksRef.current);
     if (!entries.length) return;
     const targetId = conv.id;
@@ -724,7 +738,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
     return () => {
       cancelled = true;
     };
-  }, [live, conv?.id, profile.brain.kind]);
+  }, [connected, live, conv?.id, profile.brain.kind]);
   /** Asks again what can be picked: the providers' model lists, and an agent's choices (it restarts to read them). */
   const reloadModels = useCallback(async () => setModels(await agentApi.models(true)), []);
   const reloadControls = useCallback(async () => {
@@ -740,7 +754,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
   // none known asks again (at most every few seconds), and only the commands are taken from the answer.
   const commandsAsked = useRef(0);
   const askCommands = () => {
-    if (profile.brain.kind !== "external" || commands.some((c) => !c.builtin) || !offered || Date.now() - commandsAsked.current < 3000) return;
+    if (!connectedRef.current || profile.brain.kind !== "external" || commands.some((c) => !c.builtin) || !offered || Date.now() - commandsAsked.current < 3000) return;
     commandsAsked.current = Date.now();
     const forConv = convId;
     const forProfile = profile.id;
@@ -766,7 +780,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
   }, []);
 
   const addFiles = async (files: File[]) => {
-    if (!files.length) return;
+    if (!connected || !files.length) return;
     let id: string;
     try {
       id = await ensureConv();
@@ -803,6 +817,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
       const pendingAsk = takeAsked();
       if (pendingAsk != null) {
         openSeq.current++;
+        setOpening(false);
         setConv(null);
         setBgState({ convId: "", tasks: [] });
         kept.current.set(null);
@@ -818,6 +833,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
           void openConv(req.convId);
         } else {
           openSeq.current++;
+          setOpening(false);
           setConv(null);
           setBgState({ convId: "", tasks: [] });
           kept.current.set(null);
@@ -836,10 +852,11 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
     };
   }, []);
   useEffect(() => {
-    if (!autoSend.current || !text.trim() || !models || busy) return;
+    if (!autoSend.current || readiness.status === "loading") return;
+    // An Ask handed off while disconnected remains a draft, even if the user enables AI later.
     autoSend.current = false;
-    if (models.configured) send();
-  }, [text, models, busy]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (connected && text.trim() && !busy) void send();
+  }, [text, readiness.status, busy]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Steer: words typed while the reply is being written go to the model after the step it's on.
   const steerAtts = atts.filter((a): a is Attachment => !("uploading" in a));
@@ -874,6 +891,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
   // Words an agent couldn't take mid-reply: they go as the next message, unless the box changed meanwhile.
   const afterReply = useRef<string | null>(null);
   const steer = async () => {
+    if (!connectedRef.current) return;
     if (sideQuestion !== null) return askSide();
     const raw = text.trim();
     const quoted = quote;
@@ -1076,6 +1094,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
   };
 
   const send = async () => {
+    if (!connectedRef.current) return;
     if (sideQuestion !== null) return askSide();
     if (busy) return steer();
     const raw = text.trim();
@@ -1088,6 +1107,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
 
   /** An edit of one of the user's messages: the chat goes back to just before it and the new words go in its place. The composer keeps its draft. */
   const deliver = async (msg: string, done: Attachment[], draft?: { raw: string; quoted: string | null }, replace?: number) => {
+    if (!connectedRef.current) return;
     let id: string;
     try {
       id = await ensureConv(true);
@@ -1190,7 +1210,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
 
   const editRef = useRef<(m: Message, msg: string) => boolean>(() => false);
   editRef.current = (m, msg) => {
-    if (busy || !ready || m.role !== "user" || !msg.trim()) return false;
+    if (!connected || busy || !ready || m.role !== "user" || !msg.trim()) return false;
     void deliver(msg.trim(), (m.content as UserContent).attachments ?? [], undefined, m.id);
     return true;
   };
@@ -1204,7 +1224,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
 
   const answer = useCallback(async (item: ToolItem, allow: boolean, optionId?: string) => {
     const turnId = liveRef.current?.turnId;
-    if (!turnId) return;
+    if (!connectedRef.current || !turnId) return;
     try {
       await agentApi.confirm(turnId, item.id, allow, optionId);
     } catch (e) {
@@ -1256,7 +1276,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
   };
 
   // An external agent needs no AI provider; a profile whose agent isn't on this device can't answer here.
-  const notConfigured = models && !models.configured && profile.brain.kind === "model";
+  const notConfigured = !connected;
   const unavailable = !profile.available;
   const showModel = profile.brain.kind === "model";
   const fallback = models?.default?.startsWith("agent:") ? null : (models?.default ?? null);
@@ -1271,14 +1291,14 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
   const busyRef = useRef(busy);
   busyRef.current = busy;
   const suggest = useCallback((t: string) => {
-    if (busyRef.current) return;
+    if (!connectedRef.current || busyRef.current) return;
     setText(t);
     pendingSend.current = t;
     setSendSeq((n) => n + 1);
   }, []);
   // Starter chips prefill the composer ONLY with zero auto-send.
   const prefill = useCallback((prompt: string) => {
-    if (busyRef.current) return;
+    if (!connectedRef.current || busyRef.current) return;
     setText(prompt);
     requestAnimationFrame(() => input.current?.focus());
   }, []);
@@ -1323,7 +1343,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
   const cwd = conv ? (conv.cwd ?? null) : (profile.brain.kind === "external" ? pendingCwd : null);
   // A side chat (/btw): where it was asked.
   const sideOf = (conv?.messages[0]?.content as UserContent | undefined)?.btw ?? (live?.user?.content as UserContent | undefined)?.btw ?? null;
-  return { sideQuestion, sideOf, phone, convs, conv, models, model: shownModel, profile, profiles, pickProfile, showModel, unavailable, text, setText, quote, setQuote, replyTo, atts, setAtts, live, busy, bgTasks, ready, scroller, logRef, input, fileInput, stick, lastScrollTop, scrollToBottom, openConv, pickModel, cwd, pickCwd, recentFolders, addFiles, send, stop, steer, canSteer, answer, undo, edit, rename, removeConv, touchConv, notConfigured, messages, empty, canSend, suggest, prefill, loadList, controls, commands, askCommands, pickControl, usage, reloadModels, reloadControls, consentDialog: consent.dialog };
+  return { readiness, sideQuestion, sideOf, phone, convs, conv, models, model: shownModel, profile, profiles, pickProfile, showModel, unavailable, text, setText, quote, setQuote, replyTo, atts, setAtts, live, busy, bgTasks, ready, scroller, logRef, input, fileInput, stick, lastScrollTop, scrollToBottom, openConv, pickModel, cwd, pickCwd, recentFolders, addFiles, send, stop, steer, canSteer, answer, undo, edit, rename, removeConv, touchConv, notConfigured, messages, empty, canSend, suggest, prefill, loadList, controls, commands, askCommands, pickControl, usage, reloadModels, reloadControls, consentDialog: connected ? consent.dialog : null };
 }
 
 const noop = () => {};
@@ -2011,7 +2031,7 @@ const ChatTab = memo(function ChatTab({ tab, active, closing = false, ask, phone
   const stopStick = useCallback(() => {
     stick.current = false;
   }, [stick]);
-  const host = useMemo(() => ({ conv: conv?.id ?? "", send: suggest, docked: !!docked }), [conv?.id, suggest, docked]); // eslint-disable-line react-hooks/exhaustive-deps
+  const host = useMemo(() => ({ conv: conv?.id ?? "", send: notConfigured ? undefined : suggest, docked: !!docked }), [conv?.id, suggest, docked, notConfigured]); // eslint-disable-line react-hooks/exhaustive-deps
   const title = conv?.title || "";
   useEffect(() => onMeta(tab.key, { title, profile: profile.id, busy: busy || chat.bgTasks.length > 0 }), [tab.key, title, profile.id, busy, chat.bgTasks.length]); // eslint-disable-line react-hooks/exhaustive-deps
   // Coming to the front: its history catches up with the other tabs (composer stays passive unless it has a draft).
@@ -2156,7 +2176,7 @@ const ChatTab = memo(function ChatTab({ tab, active, closing = false, ask, phone
         dragging && "outline-2 -outline-offset-2 outline-ring/60",
       )}
       onDragOver={(e) => {
-        if (e.dataTransfer.types.includes("Files")) {
+        if (!notConfigured && e.dataTransfer.types.includes("Files")) {
           e.preventDefault();
           setDragging(true);
         }
@@ -2251,20 +2271,12 @@ const ChatTab = memo(function ChatTab({ tab, active, closing = false, ask, phone
             setScrolled(el.scrollTop > 4);
           }}
         >
-          {notConfigured ? (
-            <div className="mt-auto flex flex-col items-start gap-3 pb-2">
-              <Logo tile className="size-12 rounded-[14px]" />
-              <p className="text-[17px] font-semibold tracking-tight">{t("agent.notConfigured.title")}</p>
-              <p className="text-[13px] text-muted-foreground">{t("agent.notConfigured.body")}</p>
-              <Button size="sm" variant="outline" onClick={openAiSettings}>
-                {t("agent.settingsAi")}
-              </Button>
-            </div>
-          ) : empty ? (
+          {empty && !notConfigured && (
             <div className="mx-auto flex w-full max-w-[608px] flex-1 flex-col">
               <EmptyState onPick={prefill} onFile={() => fileInput.current?.click()} today={emptyToday} seedKey={conv?.id ?? "new"} onPickProfile={pickProfile} flipping={coinFlipping} onFlipChange={setCoinFlipping} />
             </div>
-          ) : (
+          )}
+          {!empty && (
             <RichContext.Provider value={host}>
             <YouContext.Provider value>
                 <div
@@ -2282,7 +2294,7 @@ const ChatTab = memo(function ChatTab({ tab, active, closing = false, ask, phone
                     e.clipboardData.setData("text/plain", clean);
                   }}
                 >
-                  <StaticMessageHistory messages={messages} convId={conv!.id} hasLive={!!live} busy={busy} onUndo={undo} onEdit={edit} />
+                  <StaticMessageHistory messages={messages} convId={conv!.id} hasLive={!!live} busy={busy || notConfigured} onUndo={undo} onEdit={edit} />
                   {live && (
                     <>
                       {live.user && <MessageView m={live.user} conv={conv?.id ?? ""} launch />}
@@ -2293,11 +2305,12 @@ const ChatTab = memo(function ChatTab({ tab, active, closing = false, ask, phone
             </YouContext.Provider>
             </RichContext.Provider>
           )}
+          <AgentLaunchpad chat={chat} onSetup={() => { if (phone) onClose(); openAiSettings(); }} />
         </div>
         {!notConfigured && !empty && active && (
           <SelectionReplyPill logRef={logRef} scrollerRef={scroller} onReply={chat.replyTo} />
         )}
-        {!notConfigured && !empty && active && queryItems.length >= 2 && (
+        {!empty && active && queryItems.length >= 2 && (
           <QueryRail items={queryItems} scrollerRef={scroller} onBeforeJump={stopStick} />
         )}
       </div>
@@ -2327,7 +2340,7 @@ const ChatTab = memo(function ChatTab({ tab, active, closing = false, ask, phone
           })}
         </div>
       )}
-      <div
+      {!notConfigured && <div
         data-agent-composer-wrap
         className={cn(
           "mx-auto w-full shrink-0 px-4 phone:px-3.5",
@@ -2337,7 +2350,7 @@ const ChatTab = memo(function ChatTab({ tab, active, closing = false, ask, phone
         )}
       >
         <Composer chat={chat} phone={phone} active={active} onDelete={conv ? () => remove(conv.id) : undefined} />
-      </div>
+      </div>}
       {quietEmpty && <div className="mt-2.5 min-h-0 flex-[1.15_1_auto] shrink-0" />}
       </div>
       </div>
@@ -2345,6 +2358,59 @@ const ChatTab = memo(function ChatTab({ tab, active, closing = false, ask, phone
     </ProfileContext.Provider>
   );
 });
+
+const LazyNewItemDialog = lazy(() => import("@/components/item-editor").then((m) => ({ default: m.NewItemDialog })));
+
+/** Keep history and the unsent chat draft in place. Opening the manual editor never creates a chat. */
+function AgentLaunchpad({ chat, onSetup }: { chat: ReturnType<typeof useAgentChat>; onSetup(): void }) {
+  const { t } = useI18n();
+  const { readiness, empty, profiles, profile, pickProfile } = chat;
+  const [loading, setLoading] = useState(false);
+  const [editor, setEditor] = useState<{ decks: string[]; types: TypeSummary[] } | null>(null);
+  const [editorOpen, setEditorOpen] = useState(false);
+  const makeCard = async () => {
+    setLoading(true);
+    try {
+      const [decks, types] = await Promise.all([api.decks(), api.types()]);
+      setEditor({ decks: decks.filter((d) => !d.archived).map((d) => d.name), types });
+      setEditorOpen(true);
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setLoading(false);
+    }
+  };
+  const { status } = readiness;
+  const retryable = status === "error" || status === "unavailable";
+  const button = "h-auto min-h-11 max-w-full rounded-full px-4 py-2 whitespace-normal";
+  return (
+    <>
+      {status !== "ready" && (
+        <div data-agent-readiness={status} className={cn("mx-auto flex w-full shrink-0 flex-col items-center text-center", empty ? "my-auto max-w-sm gap-4 py-6" : "mt-6 max-w-[608px] gap-2 border-t pt-4")}>
+          {status === "loading" ? (
+            <span role="status" className="text-sm text-muted-foreground">{t("decks.common.loading")}</span>
+          ) : (
+            <>
+              {empty && <Logo className="size-11" />}
+              <p role="status" className={cn("text-pretty", empty ? "text-base leading-6" : "text-sm text-muted-foreground")}>{t("wave1.optionalAi")}</p>
+              <div className="flex w-full flex-wrap items-center justify-center gap-2">
+                {retryable && <Button className={button} onClick={readiness.retry}>{t(status === "error" ? "settings.spelling.retry" : "wave1.reconnect")}</Button>}
+                <Button variant={retryable ? "ghost" : "default"} className={button} onClick={onSetup}>{t("wave1.setupAi")}</Button>
+                <Button variant="outline" className={button} disabled={loading} onClick={makeCard}>{t("wave1.makeCard")}</Button>
+              </div>
+              {status !== "off" && profiles.profiles.length > 1 && <AgentSwitcher current={profile} onPick={pickProfile} className="min-h-11" />}
+            </>
+          )}
+        </div>
+      )}
+      {editor && (
+        <Suspense fallback={null}>
+          <LazyNewItemDialog open={editorOpen} {...editor} onOpenChange={setEditorOpen} onCreated={announceDataChange} />
+        </Suspense>
+      )}
+    </>
+  );
+}
 
 const EMPTY_VOICE_BARS = new Array<number>(96).fill(0);
 
@@ -2556,7 +2622,11 @@ function ComposerControlsBar({
 }
 
 /** The message box: clean input pill with attachments, mic and send inside, and a scrollable faded control strip below. */
-export function Composer({ chat, phone, compact = false, below = false, active: _active = true, onDelete }: { chat: ReturnType<typeof useAgentChat>; phone: boolean; /** Narrow (the mini chat): the pills shrink to their icons when there are several. */ compact?: boolean; /** Compact mini-chat variant (no mic button, send hides when empty). */ below?: boolean; /** Whether this chat tab is currently in front. */ active?: boolean; onDelete?(): void }) {
+export function Composer(props: React.ComponentProps<typeof ReadyComposer>) {
+  return props.chat.notConfigured ? null : <ReadyComposer {...props} />;
+}
+
+function ReadyComposer({ chat, phone, compact = false, below = false, active: _active = true, onDelete }: { chat: ReturnType<typeof useAgentChat>; phone: boolean; /** Narrow (the mini chat): the pills shrink to their icons when there are several. */ compact?: boolean; /** Compact mini-chat variant (no mic button, send hides when empty). */ below?: boolean; /** Whether this chat tab is currently in front. */ active?: boolean; onDelete?(): void }) {
   const { t } = useI18n();
   const { conv, models, model, profile, pickProfile, showModel, text, setText, quote, setQuote, atts, setAtts, busy, input, fileInput, pickModel, cwd, pickCwd, recentFolders, addFiles, send, stop, steer, canSteer, suggest, rename, notConfigured, messages, canSend, controls, commands, askCommands, pickControl, usage, reloadModels, reloadControls, live } = chat;
   useEffect(() => {

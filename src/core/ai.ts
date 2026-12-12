@@ -79,6 +79,10 @@ export function chatProviderKeyEnv(p: ChatProvider | null | undefined): string |
 }
 
 export interface AiSettings {
+  /** Device-local capabilities, independent of saved providers and profiles. */
+  assistantEnabled?: boolean;
+  gradingEnabled?: boolean;
+  floatingAsk?: boolean;
   decision: DecisionProvider | null;
   feedback: ChatProvider | null;
   /** Used for drawings and image answers; defaults to `feedback` when it supports vision. */

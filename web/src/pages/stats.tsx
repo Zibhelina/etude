@@ -2,8 +2,11 @@
 // the chart under it. Memory and today first, then habits, the forecast, the forgetting curve and weak spots;
 // quieter sections after. Each scheduler gets its own page: FSRS has a memory model, a rated script
 // (Leitner) has due dates and ratings but no recall, a drill is measured by its runs.
-import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
-import { Activity, BookOpen, CalendarDays, ChartColumn, ChartLine, Check, ChevronDown, Clock3, FileCode, FileText, Globe, Layers, Library, MessageCircle, Play, Shapes, SquareKanban, Store, Target, Timer, TrendingDown, type LucideIcon } from "lucide-react";
+import { Fragment, useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { studyRemainingCounts } from "@/lib/study-counts";
+import { Activity, BookOpen, CalendarDays, ChartColumn, ChartLine, Check, ChevronDown, Clock3, FileCode, FileText, Globe, Layers, Library, MessageCircle, Play, Plus, Shapes, SquareKanban, Target, Timer, TrendingDown, type LucideIcon } from "lucide-react";
+import { useDeckComposer } from "./deck-helpers";
+import "./collection-empty.css";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -43,27 +46,17 @@ const studyUrl = (deck?: string, extra = "") => (deck ? `/study?deck=${encodeURI
 export function StatsPage({ deck }: { deck?: string }) {
   // Usage count (only when the person turned usage stats on).
   useEffect(() => track("stats.open"), []);
-  const [stats, setStats] = useState<Stats | null>(null);
-  const [decks, setDecks] = useState<DeckNode[]>([]);
+  const [snapshot, setSnapshot] = useState<{ deck?: string; stats: Stats & { hasStudyHistory?: boolean }; decks: DeckNode[] }>();
   const [error, setError] = useState<string | null>(null);
-
+  const [revision, setRevision] = useState(0);
+  const reload = () => setRevision((n) => n + 1);
+  const { composer, start } = useDeckComposer(reload, deck);
   useEffect(() => {
     let alive = true;
-    api.decks().then((list) => alive && setDecks(list)).catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, []);
-  useEffect(() => {
-    let alive = true;
-    setStats(null);
     setError(null);
-    api
-      .stats({ deck }, WEEKS * 7)
-      .then((s) => {
-        if (!alive) return;
-        setStats(s);
-        setError(null);
+    Promise.all([api.stats({ deck }, WEEKS * 7), api.decks()])
+      .then(([stats, decks]) => {
+        if (alive) setSnapshot({ deck, stats, decks });
       })
       .catch((e) => {
         if (!alive) return;
@@ -74,15 +67,32 @@ export function StatsPage({ deck }: { deck?: string }) {
     return () => {
       alive = false;
     };
-  }, [deck]);
+  }, [deck, revision]);
 
-  const empty = stats ? stats.schedulers.reduce((a, x) => a + x.cards, 0) === 0 : false;
+  const stats = snapshot?.deck === deck ? snapshot?.stats : undefined;
+  const decks = snapshot?.decks ?? [];
+  const scoped = decks.filter((d) => !d.archived && (!deck || d.name === deck));
+  // Scheduler totals omit suspended cards. Deck counts include those but never archived cards.
+  const active = stats?.schedulers.some((s) => s.cards > 0);
+  const hasCards = active || scoped.some((d) => d.cards > 0);
+  // Only a positive, scoped queue count warrants a study link. Forecast and unseen ignore limits.
+  const ready = scoped.find((d) => d.mode === "study" && studyRemainingCounts(d).total > 0);
+  const suspendedHistory = !active && scoped.some((d) => d.cards > d.unseen);
+  const empty = !active || stats?.hasStudyHistory === false;
   return (
     <div className="stats-page @container mx-auto w-full max-w-[1104px] px-[clamp(18px,4vw,52px)] pt-9 pb-24 phone:pt-[calc(1rem+env(safe-area-inset-top))]">
-      <Header deck={deck} decks={decks} hideScope={empty && !deck} />
-      {error && !stats && <div className="border-t px-6 py-12 text-center text-muted-foreground">{error}</div>}
-      {!stats && !error && <Loading />}
-      {stats && <Body stats={stats} deck={deck} />}
+      <Header deck={deck} decks={decks} hideScope={!deck && !hasCards} />
+      {composer}
+      {error ? (
+        <div role="alert" className="border-t px-6 py-12 text-center text-muted-foreground">
+          {error} <Button variant="outline" onClick={reload}>{t("compose.retry")}</Button>
+        </div>
+      ) : !stats ? <Loading /> : empty ? (
+        <Stack>
+          <EmptyState hasCards={hasCards} paused={suspendedHistory} studyDeck={ready?.name} onMake={() => start()} />
+          {!deck && <div className="stats-flow !py-0" data-activity-stats><ActivityStats onlyRecorded /></div>}
+        </Stack>
+      ) : <Body stats={stats} deck={deck} />}
     </div>
   );
 }
@@ -327,56 +337,28 @@ type StatsTab = "overview" | "memory" | "drills" | "activity";
 
 function Body({ stats: s, deck }: { stats: Stats; deck?: string }) {
   const d = useMemo(() => derive(s), [s]);
-  const allCards = s.schedulers.reduce((a, x) => a + x.cards, 0);
   const kind = s.scheduler ? (s.schedulers.find((x) => x.id === s.scheduler)?.kind ?? (s.scheduler === "fsrs" ? "fsrs" : null)) : null;
-
-  if (allCards === 0) {
-    return (
-      <Stack>
-        <EmptyState />
-        {!deck && (
-          <div className="stats-flow !py-0" data-activity-stats>
-            <ActivityStats />
-          </div>
-        )}
-      </Stack>
-    );
-  }
   if (kind === "rated") return <RatedBody stats={s} d={d} deck={deck!} summary={s.schedulers[0]} />;
   if (s.scheduler && s.scheduler !== "fsrs") return <DrillBody stats={s} d={d} deck={deck!} />;
   return <FsrsBody stats={s} d={d} deck={deck} />;
 }
 
-function EmptyState() {
+function EmptyState({ hasCards, paused, studyDeck, onMake }: { hasCards: boolean; paused: boolean; studyDeck?: string; onMake(): void }) {
   const { t } = useI18n();
+  const deckId = useId();
   return (
-    <section className="stats-pair items-center">
-      <div>
-        <h2 className="stats-heading mb-3 text-[34px] leading-tight">{t("stats.empty.heading")}</h2>
-        <p className="mb-[18px] max-w-[520px] text-[15px] leading-normal text-muted-foreground">{t("stats.empty.body")}</p>
-        <ul className="mb-[22px] flex flex-col gap-[9px] text-[14.5px]">
-          {[
-            [Library, t("stats.empty.stepAddDeck")],
-            [Play, t("stats.empty.stepStudyDaily")],
-            [CalendarDays, t("stats.empty.stepComeBack")],
-          ].map(([Icon, text], i) => {
-            const I = Icon as typeof Library;
-            return (
-              <li key={i} className="flex items-center gap-2.5">
-                <I className="size-4 shrink-0 text-muted-foreground" />
-                {text as string}
-              </li>
-            );
-          })}
-        </ul>
-        <div className="flex flex-wrap gap-2.5">
-          <Button className="stats-cta" onClick={() => navigate("/market")}><Store className="size-[18px]" />{t("stats.empty.browseMarket")}</Button>
-          <Button variant="outline" className="h-11 rounded-full px-6 text-[15px] font-medium" onClick={() => navigate("/")}>{t("stats.empty.goToDecks")}</Button>
-        </div>
+    <section className="collection-empty" data-stats-empty>
+      <h2>{t(paused ? "stats.empty.paused" : hasCards ? "stats.empty.firstReview" : "stats.empty.heading")}</h2>
+      {!paused && <p>{t(hasCards ? "stats.empty.firstReviewBody" : "stats.empty.body")}</p>}
+      <div className="collection-empty-actions">
+        {!hasCards && <Button onClick={onMake}><Plus aria-hidden />{t("deckEntry.make")}</Button>}
+        {studyDeck ? (
+          <Button onClick={() => navigate(studyUrl(studyDeck))} aria-describedby={deckId}><Play aria-hidden />{t("stats.empty.studyNow")}</Button>
+        ) : (
+          <Button variant={hasCards ? "default" : "outline"} onClick={() => navigate("/?library=1")}>{t("stats.empty.openDecks")}</Button>
+        )}
       </div>
-      <div aria-hidden className="hidden h-40 items-end justify-center gap-2 @min-[760px]:flex">
-        {[20, 34, 28, 50, 38, 60, 44].map((v, i) => <span key={i} className="w-7 rounded-t-md bg-primary/50" style={{ height: `${v}%` }} />)}
-      </div>
+      {studyDeck && <p id={deckId} dir="auto">{studyDeck}</p>}
     </section>
   );
 }
@@ -1453,9 +1435,11 @@ const actWhen = (iso: string, today: string) => {
 const openActivity = (t: ActivitySummary["top"][number]) => navigate(`/notes?id=${encodeURIComponent(t.kind === "chat" ? `chat:${t.ref}` : t.ref)}`);
 
 /** Your own time and writing in the app, when Activity is on (or was). Nothing shows for the deck pages. */
-function ActivityStats() {
+function ActivityStats({ onlyRecorded = false }: { onlyRecorded?: boolean }) {
   const { t } = useI18n();
-  const [range, setRange] = useState(30);
+  // Before the first review, show recorded activity but no setup prompt. Start with
+  // the longest available range so a quiet month doesn't hide earlier writing.
+  const [range, setRange] = useState(onlyRecorded ? 90 : 30);
   const [a, setA] = useState<ActivitySummary | null>(null);
   const [all, setAll] = useState(false);
   const narrow = useNarrow();
@@ -1465,8 +1449,9 @@ function ActivityStats() {
     return () => void (live = false);
   }, [range]);
   if (!a) return null;
-  const any = a.totals.ms > 0 || a.totals.typed > 0 || a.totals.pasted > 0;
-  if (!a.on && !any) return <ActivityInvite />;
+  const any = a.totals.ms > 0 || a.totals.typed > 0 || a.totals.pasted > 0 || a.totals.deleted > 0;
+  if (onlyRecorded && !any && a.days.length === 90) return null;
+  if (!onlyRecorded && !a.on && !any) return <ActivityInvite />;
 
   const days = a.days;
   const n = days.length;
@@ -1582,7 +1567,7 @@ function ActivityStats() {
               : t("stats.activity.noWritingYet")
           }
         >
-          <Bars
+          {a.totals.words > 0 && <Bars
             label={t("stats.activity.writeChartAria", { count: n, n: num(n) })}
             values={days.map((d) => d.words)}
             labels={days.map((_, i) => lab(i))}
@@ -1594,7 +1579,7 @@ function ActivityStats() {
               days[i].words ? t("stats.count.words", { count: days[i].words, n: num(days[i].words) }) : t("stats.activity.noWriting"),
               ...(days[i].typed ? [t("stats.activity.charsTypedCount", { count: days[i].typed, n: num(days[i].typed) })] : []),
             ]}
-          />
+          />}
           <p className="mt-3 text-[13px] leading-[1.45] text-pretty">
             {a.totals.typed
               ? rich(

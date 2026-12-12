@@ -170,12 +170,13 @@ export function AskSettings({ saved }: { saved: SettingsResponse }) {
   const [adding, setAdding] = useState(false);
   const loadModels = (force = false) => agentApi.models(force).then(setModels, () => setModels({ configured: false, default: null, groups: [] }));
   useEffect(() => {
+    if (saved.ai.assistantEnabled === false) return;
     void loadModels();
     if (!isNativeApp()) void profilesApi.hermes().then(setHermes);
     const onKeys = () => void loadModels(true);
     window.addEventListener(AI_KEYS_EVENT, onKeys);
     return () => window.removeEventListener(AI_KEYS_EVENT, onKeys);
-  }, []);
+  }, [saved.ai.assistantEnabled]);
   return (
     <>
       <div id="ai-agents" className="scroll-mt-24" data-agents-section data-settings-title aria-label={t("settings.agents.title")}>

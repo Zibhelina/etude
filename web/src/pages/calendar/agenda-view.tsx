@@ -1,7 +1,8 @@
 // Agenda view combining local calendar events, deck Exam deadlines,
 // and Kanban Board tasks, with filters, past toggle, and .ics export.
 import { memo, useEffect, useMemo, useState } from "react";
-import { ChevronRight, Download, MapPin, Plus, Repeat } from "lucide-react";
+import { ChevronRight, Download, MapPin, Repeat } from "lucide-react";
+import { useI18n } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { agendaDay } from "@/lib/agenda";
@@ -45,7 +46,7 @@ interface AgendaViewProps {
   onOpenAgendaItem: (item: AgendaItem) => void;
   onExportCalendarIcs: () => void;
   onExportAgendaIcs: (kind?: "exam" | "task") => void;
-  onNewEvent: () => void;
+  loaded: boolean;
   isPhone: boolean;
 }
 
@@ -61,9 +62,10 @@ export const AgendaView = memo(function AgendaView({
   onOpenAgendaItem,
   onExportCalendarIcs,
   onExportAgendaIcs,
-  onNewEvent,
+  loaded,
   isPhone,
 }: AgendaViewProps) {
+  const { t } = useI18n();
   const [filter, setFilter] = useState<Filter>("all");
   const tag = safeTag(locale);
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -185,22 +187,13 @@ export const AgendaView = memo(function AgendaView({
         </div>
 
         {groups.length === 0 ? (
-          <div className="flex flex-col items-center justify-center gap-2.5 px-6 py-16 text-center">
-            <p className="text-sm font-medium text-foreground">Nothing scheduled here</p>
-            <p className="max-w-sm text-xs text-muted-foreground">
-              {filter === "exam"
-                ? "Add a deadline in a deck's options to track upcoming exams."
-                : filter === "task"
-                  ? "Give a Kanban board card a due date to see it here."
-                  : "Create an event, import an .ics file, or add exam deadlines and board due dates."}
-            </p>
-            {(filter === "all" || filter === "event") && (
-              <Button size="sm" className="mt-2 h-8 gap-1.5 text-xs" onClick={onNewEvent}>
-                <Plus className="size-3.5" />
-                New event
-              </Button>
-            )}
-          </div>
+          loaded && (
+            <div role="status" className="flex flex-col items-center gap-2.5 px-6 py-16 text-center">
+              <p className="text-base font-medium text-foreground">{t("calendar.emptyAgenda")}</p>
+              {filter === "exam" && <p className="text-sm text-muted-foreground">Add a deadline in a deck's options to track upcoming exams.</p>}
+              {filter === "task" && <p className="text-sm text-muted-foreground">Give a Kanban board card a due date to see it here.</p>}
+            </div>
+          )
         ) : (
           groups.map((g) => (
             <section key={g.id} data-group={g.id}>

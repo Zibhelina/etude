@@ -30,7 +30,14 @@ async function setup(t: TestContext, feedback: Record<string, unknown> = { kind:
     e.close();
     rmSync(home, { recursive: true, force: true });
   });
-  e.updateSettings({ ai: { ...e.settings().ai, decision: null, feedback: feedback as any, autoFeedback: "never" } });
+  if (feedback.kind === "openai-chat" && !feedback.apiKeyEnv && aiProviderId(feedback as any)) {
+    const key = "ETUDE_TEST_CONSENT_MODEL_KEY";
+    const before = process.env[key];
+    process.env[key] = "test";
+    t.after(() => void (before === undefined ? delete process.env[key] : (process.env[key] = before)));
+    feedback = { ...feedback, apiKeyEnv: key };
+  }
+  e.updateSettings({ ai: { ...e.settings().ai, assistantEnabled: true, gradingEnabled: true, decision: null, feedback: feedback as any, autoFeedback: "never" } });
   e.upsertItem({ id: "q.1", type: "free", deck: "D", fields: { prompt: "What does HTTP stand for?", reference: "HyperText Transfer Protocol" } });
   return { e, home, cardId: e.item("q.1").cards[0].id };
 }
@@ -80,7 +87,8 @@ test("in the iPhone app, grading sends nothing to a provider until you agree, th
   const sent = provider(t);
   const r = await e.submit(cardId, 1, "hypertext transfer protocol");
   assert.equal(r.grade.verdict, "ungraded", "the learner rates themselves instead");
-  assert.match(r.grade.grader.error ?? "", /needs your OK before it sends cards and answers to api\.example\.com/);
+  assert.equal(r.grade.selfReview, true);
+  assert.equal(r.grade.grader.error, undefined);
   const test1 = await e.testAi();
   assert.match(String(test1.verdictError), /needs your OK/);
   assert.match(String(test1.feedbackError), /needs your OK/);
@@ -138,25 +146,15 @@ test("consent is checked, stays on this device, and only the user gives it", asy
   assert.ok(JSON.parse(mine.join("")).agreed["api.example.com"]);
 });
 
-test("the iPhone app asks once per provider before the first answer goes (first-run setup's own buttons, then key saves, ChatGPT sign-in, the test); nothing shows anywhere else", () => {
+test("the iPhone app asks once per provider before the first answer goes (key saves, ChatGPT sign-in, the test); nothing shows anywhere else", () => {
   const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
   const ai = read("web/src/components/settings-ai.tsx");
   assert.match(ai, /consent\.confirm\(providersForKey\(ai, name\)/);
   assert.match(ai, /consent\.confirm\(aiProvidersOf\(saved\.ai\)/);
   assert.match(ai, /<AiConsentBlocks savedAi=\{saved\.ai\} \/>/);
   assert.match(read("web/src/components/settings-chatgpt.tsx"), /consent\.confirm\(\["chatgpt"\], \(\) => void signIn\(\)\)/);
-  // First-run setup asks in the step itself: the connect buttons say they agree and record the OK, with no dialog.
-  const onboarding = read("web/src/components/onboarding.tsx");
-  assert.doesNotMatch(onboarding, /consent\.confirm\(|consent\.dialog/);
-  assert.equal(onboarding.match(/consent\.agree\(/g)?.length, 6, "Etude AI setup, ChatGPT sign-in, Agree and test after an earlier sign-in, a pasted key, native no-account Etude AI, a server elsewhere");
   const catalog = JSON.parse(read("i18n/locales/en.json"));
-  for (const [key, label] of [["settings.onboarding.agreeContinueChatGpt", "Agree and continue with ChatGPT"], ["settings.onboarding.agree_and_test_c97a0e", "Agree and test"]]) {
-    assert.ok(onboarding.includes(key), key);
-    assert.equal(catalog[key], label);
-  }
-  assert.match(onboarding, /\{value === true && asksAiConsent\(\) && \(/, "the AI step says what AI sees, in the iPhone app");
-  // Skipping AI ("No AI", Later) goes on without recording anything.
-  assert.match(onboarding, /if \(wantsAi\) go\("accounts"\);\n\s*else afterAi\("off"\);/);
+  assert.doesNotMatch(read("web/src/App.tsx"), /LazyOnboarding|ONBOARDING_EVENT|consent\.agree/);
   const consent = read("web/src/components/ai-consent.tsx");
   assert.equal(catalog["settings.ai.consent.whatIsSent"], "your cards and answers, your messages to the assistant and what it reads in Etude (open pages, the card on screen, selected text, pictures of the screen)");
   assert.equal(catalog["settings.ai.consent.sentence"], "Etude sends {what} from this device to {providers}.");
@@ -249,7 +247,7 @@ test("at launch the iPhone app asks only about providers that are set up, not ag
 
   // The app shows it once the collection said whether setup shows, never during or right after setup, and only on the iPhone.
   const read = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
-  assert.match(read("web/src/App.tsx"), /<AiConsentAtLaunch enabled=\{onboardingChecked && !onboarding && !sawOnboarding\.current && path !== "\/embed"\} \/>/);
+  assert.match(read("web/src/App.tsx"), /<AiConsentAtLaunch enabled=\{collectionReady && path !== "\/embed"\} \/>/);
   const consent = read("web/src/components/ai-consent.tsx");
   assert.match(consent, /if \(!enabled \|\| checked\.current \|\| !asksAiConsent\(\)\) return;/);
   assert.match(consent, /onCancel=\{\(\) => \{\s*if \(!ids\) return;\s*keepLater\(ids\);\s*setIds\(null\);\s*\}\}/);

@@ -20,7 +20,6 @@ import {
   type ChatProvider,
 } from "./ai.ts";
 import {
-  ALL_PROVIDER_KEY_ENVS,
   DIRECT_PROVIDERS,
   directProviderById,
   directProviderForUrl,
@@ -144,6 +143,20 @@ export const AGENT_DENY = ["serve", "update", "mcp", "settings chatgpt login", "
 // ------------------------------------------------------------------ store
 
 const now = () => new Date().toISOString();
+
+/** Check PATH or an explicit path without launching the program. */
+function hasBin(cmd: string, path = process.env.PATH ?? "", cwd = homedir()): boolean {
+  const dirs = /[\\/]/.test(cmd) ? [cwd] : path.split(delimiter).filter(Boolean);
+  const exe = process.platform === "win32" ? [`${cmd}.exe`, `${cmd}.cmd`, cmd] : [cmd];
+  return dirs.some((dir) => exe.some((x) => {
+    try {
+      const s = statSync(resolve(cwd, dir, x));
+      return s.isFile() && (process.platform === "win32" || (s.mode & 0o111) !== 0);
+    } catch {
+      return false;
+    }
+  }));
+}
 
 class Store {
   readonly sql: SqlConnection;
@@ -614,6 +627,7 @@ export class Agent {
    * as it is now (its messages, and the reply being written, if any). The main chat isn't touched.
    */
   openSideChat(parentId: string): Conversation {
+    this.assertEnabled();
     const parent = this.conversationMeta(parentId);
     const side = this.createConversation(parent.model, parent.profile, parent.cwd ?? null);
     const origin: SideOrigin = { from: parent.id, title: parent.title, context: this.sideContext(parent.id) };
@@ -732,21 +746,7 @@ export class Agent {
   hermes(): { installed: boolean; available: boolean; profiles: string[]; presets: Record<"hermes" | "antigravity" | "claude" | "codex" | "gemini", boolean> } {
     const none = { hermes: false, antigravity: false, claude: false, codex: false, gemini: false };
     if (!acpAvailable()) return { installed: false, available: false, profiles: [], presets: none };
-    const dirs = (process.env.PATH ?? "").split(delimiter).filter(Boolean);
-    const hasBin = (cmd: string) => {
-      const exe = process.platform === "win32" ? [`${cmd}.exe`, `${cmd}.cmd`, cmd] : [cmd];
-      return dirs.some((dir) =>
-        exe.some((x) => {
-          // statSync, not accessSync: the in-browser engine's fs shim has no accessSync (and never gets here).
-          try {
-            const s = statSync(join(dir, x));
-            return s.isFile() && (process.platform === "win32" || (s.mode & 0o111) !== 0);
-          } catch {
-            return false;
-          }
-        }),
-      );
-    };
+
     const installed = hasBin("hermes");
     const presets = {
       hermes: installed,
@@ -790,7 +790,7 @@ export class Agent {
   /** Deletes a session no chat uses anymore from the agent's own history, when the agent keeps one (Hermes). */
   private async dropAgentSession(agentId: string | null | undefined, sessionId: string | null | undefined): Promise<{ id: string; deleted: boolean; error?: string } | undefined> {
     const def = agentId && sessionId ? this.agentDefs().find((a) => a.id === agentId) : undefined;
-    if (!def || !sessionId || !acpAvailable()) return undefined;
+    if (!def || !sessionId || !acpAvailable() || this.etude.settings().ai.assistantEnabled === false) return undefined;
     const { deleteAgentSession, sessionDeleteCommand } = await import("./acp.ts");
     // Another chat on the same session (none should be) keeps it.
     if (!sessionDeleteCommand(def, sessionId) || this.store.get("SELECT 1 AS x FROM agent_conversations WHERE acp_session = ?", sessionId)) return undefined;
@@ -884,6 +884,7 @@ export class Agent {
 
   /** A model ref as a provider. Refs: `etude:<id>`, `chatgpt:<slug>`, `anthropic:<id>`, `openai:<id>`, `gemini:<id>`, `groq:<id>`, `deepseek:<id>`, `xai:<id>`, `openrouter:<id>`, `local:<id>`, `custom:<id>`; null means the feedback provider. */
   resolveModel(ref: string | null | undefined): ChatProvider {
+    this.assertEnabled();
     const ai = this.etude.settings().ai;
     const fb = ai.feedback;
     const r = ref ?? ai.agent?.model ?? null;
@@ -1054,6 +1055,7 @@ export class Agent {
   async models(force = false): Promise<{ configured: boolean; default: string | null; groups: ModelGroup[] }> {
     const ai = this.etude.settings().ai;
     const fb = ai.feedback;
+    if (ai.assistantEnabled === false) return { configured: false, default: null, groups: [] };
     // External agents aren't models to pick: they're the brains of agent profiles (settings.agentProfiles).
     if (!force && this.modelCache && Date.now() - this.modelCache.at < 10 * 60_000) return { configured: this.configured(), default: this.defaultChatModel() ?? this.feedbackRef(), groups: [...this.modelCache.groups] };
     const tasks: Promise<ModelGroup | null>[] = [];
@@ -1342,11 +1344,55 @@ export class Agent {
     this.acp?.closeAll();
   }
 
+  assertEnabled(): void {
+    if (this.etude.settings().ai.assistantEnabled === false) {
+      throw Object.assign(new AgentError("The assistant is off. Enable it in Settings → AI to continue.", 409), { code: "assistant_off" });
+    }
+  }
+
+  /** Check the same selection as send(), without listing models, opening a session or exposing configuration. */
+  readiness(convId?: string | null, profileId?: string | null, model?: string | null, harness?: string | null): {
+    status: "off" | "unconfigured" | "ready" | "unavailable" | "error";
+    reason?: string;
+  } {
+    try {
+      if (this.etude.settings().ai.assistantEnabled === false) return { status: "off" };
+      const conv = convId ? this.conversationMeta(convId) : null;
+      const selected = conv?.profile ?? profileId;
+      if (selected && !this.etude.agentProfiles().profiles.some((p) => p.id === selected)) {
+        return { status: "unavailable", reason: "profile" };
+      }
+      const { agentDef, provider } = this.brainFor(conv ?? { profile: profileId, model: null }, harness ? `agent:${harness}` : model);
+      if (agentDef) {
+        if (!acpAvailable() || (harness && harness !== agentDef.id)) return { status: "unavailable", reason: "agent" };
+        try {
+          const cwd = agentDef.cwd ? this.checkCwd(agentDef.cwd) : homedir();
+          if (conv?.cwd) this.checkCwd(conv.cwd);
+          if (!hasBin(agentDef.command, agentDef.env?.PATH, cwd)) return { status: "unavailable", reason: "agent" };
+        } catch {
+          return { status: "unavailable", reason: "folder" };
+        }
+      } else {
+        if (!this.etude.providerReady(provider)) return { status: "unconfigured", reason: "provider" };
+        if (this.consentFor(provider)) return { status: "unavailable", reason: "ai_consent" };
+      }
+      return { status: "ready" };
+    } catch (e) {
+      if (e instanceof AgentError) {
+        if (e.status === 404) return { status: "unavailable", reason: "not_found" };
+        if (e.status === 409) return { status: "unconfigured", reason: "provider" };
+      }
+      return { status: "error", reason: "configuration" };
+    }
+  }
+
   configured(): boolean {
+    // The model picker can also discover a local server before a model is selected.
     const ai = this.etude.settings().ai;
-    if (ai.feedback || ai.agent?.model || ai.agents?.length || ai.localUrl?.trim()) return true;
-    if (ALL_PROVIDER_KEY_ENVS.some((k) => !!process.env[k]?.trim())) return true;
-    return chatGptStatus(this.etude.home).signedIn || !!accountFor(this.etude).token();
+    const { status } = this.readiness();
+    if (status !== "unconfigured" || ai.feedback || !isLocalUrl(ai.localUrl)) return status === "ready";
+    const { brain } = this.profileOf(null);
+    return brain.kind === "model" && !brain.model && !this.defaultChatModel();
   }
 
   // ------------------------------------------------------------ attachments
@@ -1626,6 +1672,7 @@ export class Agent {
    * tool result), without the turn stopping. False when the turn is over or its agent can't take words mid-reply.
    */
   async steer(turnId: string, text: string, attachments: string[] = []): Promise<boolean> {
+    this.assertEnabled();
     const t = this.turns.get(turnId);
     const words = String(text ?? "").trim();
     if (!t || (!words && !attachments.length) || t.abort.signal.aborted || !t.onSteer) return false;
@@ -1637,6 +1684,7 @@ export class Agent {
     } catch {
       return false;
     }
+    this.assertEnabled();
     return t.onSteer(words, atts);
   }
 
@@ -1657,7 +1705,8 @@ export class Agent {
     const p = this.turns.get(turnId)?.pending.get(callId);
     if (!p) return false;
     if (optionId !== undefined && !p.item.options?.some((o) => o.id === optionId)) return false;
-    p.resolve(allow, optionId);
+    if (this.etude.settings().ai.assistantEnabled === false) p.resolve(false);
+    else p.resolve(allow, optionId);
     return true;
   }
 
@@ -1848,6 +1897,7 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
     }
     let chat = lines.join("\n\n");
     if (chat.length > 240_000) chat = `…\n${chat.slice(-240_000)}`;
+    this.assertCanSend(provider);
     const r = await llmTurn({
       provider,
       home: this.etude.home,
@@ -1901,6 +1951,7 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
       .join("\n")
       .slice(-4000);
     try {
+      this.assertCanSend(provider);
       const r = await llmTurn({
         provider,
         home: this.etude.home,
@@ -1950,6 +2001,12 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
     return { provider: id, name, message: `Etude needs your OK before it sends your messages to ${name}. Agree when the app asks, or in Settings → AI grading.` };
   }
 
+  private assertCanSend(provider: ChatProvider | null) {
+    this.assertEnabled();
+    const need = this.consentFor(provider);
+    if (need) throw Object.assign(new AgentError(need.message, 409), { code: "ai_consent", provider: need.provider });
+  }
+
   /** In the iPhone app: the provider a message in this chat would go to, when the person hasn't agreed to it yet. */
   consentNeeded(convId: string, model?: string | null) {
     if (!this.etude.requireAiConsent) return null;
@@ -1969,6 +2026,7 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
 
   /** Runs one user turn to the end. Events go to `emit`; the returned promise resolves with the saved reply. */
   async send(convId: string, input: SendInput, emit: (e: AgentEvent) => void = () => {}): Promise<AgentMessage> {
+    this.assertEnabled();
     const conv = this.conversationMeta(convId);
     if (this.isBusy(convId)) throw new AgentError("the agent is still working on this conversation", 409);
     // Reserve the conversation synchronously before any `await` (e.g. PDF preparation) so concurrent turns can't race.
@@ -1998,8 +2056,7 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
       provider = brain.provider;
       const pick = brain.pick;
       // In the iPhone app, nothing goes to a provider the person hasn't agreed to: not the message, not the title.
-      const need = this.consentFor(provider);
-      if (need) throw Object.assign(new AgentError(need.message, 409), { code: "ai_consent", provider: need.provider });
+      this.assertCanSend(provider);
       if (pick && pick !== conv.model) this.setConversationModel(convId, pick);
       if (agentDef && model !== conv.model) this.store.run("UPDATE agent_conversations SET model = ? WHERE id = ?", model, convId);
       // An edit of the first message starts the chat over, so an automatic title follows the new words.
@@ -2190,6 +2247,7 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
         }
         for (let round = 0; provider && !compactCmd && !clearCmd && !stopped && round < AGENT_MAX_TOOL_CALLS + 2; round++) {
           let textItem: { type: "text"; text: string } | null = null;
+          this.assertCanSend(provider);
           const res = await llmTurn({
             provider,
             home: this.etude.home,
@@ -2228,6 +2286,7 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
           const shots: string[] = [];
           const runOne = async (call: ToolCall): Promise<string> => {
             if (turn.abort.signal.aborted) throw new AiError("stopped");
+            this.assertEnabled();
             // Keeping the plan current isn't work: it doesn't count toward the limit.
             if (call.name !== "plan") calls++;
             if (calls > AGENT_MAX_TOOL_CALLS) return `Tool-call limit (${AGENT_MAX_TOOL_CALLS}) reached for this message. Stop and tell the user what is done and what is left.`;
@@ -2399,6 +2458,7 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
       const opt = this.safeOptions(sessionOptionsOf(conn.sessionInfo.get(sid))).find((o) => o.id === id);
       if (!opt || opt.currentValue === value || !opt.options.some((o) => o.value === value)) continue;
       // Picked by hand before sending, so a switch the agent asks about (a costly one) is the person's choice: yes.
+      this.assertEnabled();
       await conn.setOption(sid, id, String(value), async (req) => {
         const yes = (req.options ?? []).find((o) => o.kind === "allow_once") ?? (req.options ?? []).find((o) => String(o.kind).startsWith("allow"));
         return yes ? { outcome: "selected", optionId: yes.optionId } : { outcome: "cancelled" };
@@ -2570,7 +2630,7 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
     };
 
     const onPermission = async (req: AcpPermissionRequest): Promise<AcpPermissionOutcome> => {
-      if (settled || signal.aborted) return { outcome: "cancelled" };
+      if (settled || signal.aborted || this.etude.settings().ai.assistantEnabled === false) return { outcome: "cancelled" };
       const options = (req.options ?? []).map((o) => ({ id: String(o.optionId), name: String(o.name ?? o.optionId), kind: String(o.kind ?? "") }));
       const allowOpt = options.find((o) => o.kind === "allow_once") ?? options.find((o) => o.kind.startsWith("allow"));
       const rejectOpt = options.find((o) => o.kind === "reject_once") ?? options.find((o) => o.kind.startsWith("reject"));
@@ -2656,6 +2716,7 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
         }
       };
     });
+    this.assertEnabled();
     const promptRun = conn.prompt(sid, prompt, { onUpdate, onPermission });
     let r: { stopReason: string };
     try {
@@ -2690,7 +2751,9 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
   private async acpSession(def: AcpAgentDef, convId: string): Promise<{ conn: AcpConnection; init: Awaited<ReturnType<AcpConnection["start"]>>; sessionId: string; fresh: boolean; customCwd?: string }> {
     const { agentCwd, etudeMcpServer } = await import("./acp.ts");
     const conn: AcpConnection = (await this.pool()).get(def);
+    this.assertEnabled();
     const init = await conn.start();
+    this.assertEnabled();
     const mcp = [etudeMcpServer(this.etude.path, this.etude.home)];
     const row = this.store.get("SELECT acp_agent, acp_session, cwd FROM agent_conversations WHERE id = ?", convId) ?? {};
     const customCwd = typeof row.cwd === "string" && row.cwd.trim() ? agentCwd({ cwd: row.cwd }) : undefined;
@@ -2717,6 +2780,7 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
       this.spare.delete(def.id);
       sessionId = waiting.sessionId;
     } else {
+      this.assertEnabled();
       sessionId = await conn.newSession(cwd, mcp);
     }
     this.store.run("UPDATE agent_conversations SET acp_agent = ?, acp_session = ? WHERE id = ?", def.id, sessionId, convId);
@@ -2767,6 +2831,7 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
    * the reasoning effort (the model has its own picker).
    */
   async controls(convId: string | null, profileId?: string | null, warm = false, harness?: string | null): Promise<ChatControls> {
+    if (warm) this.assertEnabled();
     const c = await this.agentControls(convId, profileId, warm, harness);
     const conv = convId ? this.conversationMeta(convId) : null;
     const profile = this.profileOf(conv ? conv.profile : (profileId ?? undefined));
@@ -2800,6 +2865,7 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
       const { acpAvailable, agentCwd, etudeMcpServer } = await import("./acp.ts");
       if (acpAvailable()) {
         const c: AcpConnection = (await this.pool()).get(def);
+        this.assertEnabled();
         await c.start();
         const warmCwd = typeof row.cwd === "string" && row.cwd.trim() ? agentCwd({ cwd: row.cwd }) : agentCwd(def);
         const inflight = this.warming.get(c)?.get(warmCwd);
@@ -2819,6 +2885,7 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
           let opening = pending.get(warmCwd);
           if (!opening) {
             opening = (async () => {
+              this.assertEnabled();
               const opened = await c.newSession(warmCwd, [etudeMcpServer(this.etude.path, this.etude.home)]);
               this.spare.set(def.id, { sessionId: opened, cwd: warmCwd });
               // Agents list their slash commands just after the session opens (Claude Code, Hermes): wait a moment for them.
@@ -2844,6 +2911,7 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
    * started anew; that waits until none of its chats is writing a reply, since they all share the one process.
    */
   async refreshControls(convId: string | null, profileId?: string | null): Promise<ChatControls> {
+    this.assertEnabled();
     const conv = convId ? this.conversationMeta(convId) : null;
     const profile = this.profileOf(conv ? conv.profile : (profileId ?? undefined));
     if (profile.brain.kind !== "external") return this.controls(convId, profileId);
@@ -2874,6 +2942,7 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
    * asks first (Hermes before a model switch that re-reads a large context at the new model's price), the pick fails
    * with code "confirm_pick" and the agent's warning; `confirmed` sends it again, answering yes. */
   async setControl(convId: string, id: string, value: string, confirmed = false): Promise<ChatControls> {
+    this.assertEnabled();
     const conv = this.conversationMeta(convId);
     if (this.isBusy(convId)) throw new AgentError("wait for the reply to finish, then change it", 409);
     const profile = this.profileOf(conv.profile);
@@ -2897,6 +2966,7 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
       throw new AgentError(unasked ? `"${value}" lets ${this.agentName(def)} act without asking; set Ask's permissions to Allow everything first` : `"${value}" isn't one of ${opt.name.toLowerCase()}'s choices`, 400);
     }
     let warning: string | null = null;
+    this.assertEnabled();
     try {
       await conn.setOption(sessionId, id, value, async (req) => {
         const options = req.options ?? [];
@@ -3192,6 +3262,7 @@ Today: ${new Date().toISOString().slice(0, 10)}${page || view ? `\n${this.viewTe
       item.status = "running";
     }
     emit({ type: "tool_start", item });
+    this.assertEnabled();
     if (writes) beforeWrite();
     const target = writes && cmd!.name === "pack import" ? packDeck(stdin) : "";
     const targetExisted = !!target && !!this.etude.db.get("SELECT 1 FROM decks WHERE name = ?", target);

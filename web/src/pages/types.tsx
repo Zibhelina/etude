@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronRight, Copy, Download, FolderInput, FolderOpen, FolderPlus, MoreHorizontal, Plus, Search, Upload, X } from "lucide-react";
+import { ArrowLeftRight, Calculator, ChevronRight, CodeXml, Copy, Download, FolderInput, FolderOpen, FolderPlus, GalleryVerticalEnd, ListChecks, ListOrdered, MoreHorizontal, PenLine, PenTool, Plus, Search, Sigma, SquareDashed, SquareDashedMousePointer, TextCursorInput, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/logo";
@@ -12,7 +12,7 @@ import { ImportTypesDialog, NewTypeDialog, type Start } from "@/components/type-
 import { FolderMenu, FolderNameDialog, MoveDialog, leaf, parentOf, within, type FolderDialog, type MoveTarget } from "@/components/type-editor/folders";
 import { TypeThumb } from "@/components/type-editor/type-card";
 import { ACTS, actOf } from "@/components/type-editor/acts";
-import { builtinTypeDesc, builtinTypeName, download, exportShape, graderLabel, readPending, renderRich } from "@/components/type-editor/starter";
+import { builtinTypeDesc, builtinTypeName, cardTypeGroups, checkingLabel, download, exportShape, isStockType, readPending, renderRich, typeOrigin } from "@/components/type-editor/starter";
 import { faceSrc, minimiFaceId } from "@/lib/minimi-face";
 import { api, type TypeSummary } from "@/lib/api";
 import { useFunMode } from "@/lib/fun";
@@ -20,7 +20,7 @@ import { navigate, useLocation } from "@/lib/router";
 import { cn } from "@/lib/utils";
 import { useHScroll } from "@/lib/hscroll";
 import { PhoneBrowseNav } from "@/components/phone-shell";
-import { fmtNumber, t as defaultT, useI18n } from "@/lib/i18n";
+import { fmtNumber, useI18n } from "@/lib/i18n";
 import { useRetainedValue } from "@/lib/motion-presence";
 
 /** `/types` is the gallery, `/types/<id>` a type's page, `/types/<id>?edit=1` its editor. */
@@ -46,18 +46,16 @@ const BUILT_IN = "@built";
 const NO_FOLDER = "@none";
 
 type Chip = "all" | "built" | "yours";
-type Grouping = "act" | "folder";
+type Grouping = "format" | "act" | "folder";
 type Group = { key: string; title: string; sub?: string; folder?: string; types: TypeSummary[] };
 type DragProps = { draggable: boolean; onDragStart(e: React.DragEvent): void; onDragEnd(): void };
 type DropProps = { onDragOver(e: React.DragEvent): void; onDragLeave(e: React.DragEvent): void; onDrop(e: React.DragEvent): void };
 
 const byUse = (a: TypeSummary, b: TypeSummary) => b.items - a.items || a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
 // Yours first, then the built-ins: the ones you made are what you came for.
-const yoursFirst = (a: TypeSummary, b: TypeSummary) => Number(a.shipped && !a.edited) - Number(b.shipped && !b.edited) || byUse(a, b);
+const yoursFirst = (a: TypeSummary, b: TypeSummary) => Number(isStockType(a)) - Number(isStockType(b)) || byUse(a, b);
 const ancestors = (path: string) => path.split("::").map((_, i, parts) => parts.slice(0, i + 1).join("::"));
-const isDrill = (t: TypeSummary) => t.scheduler === "drill" || (!t.showVerdict && actOf(t) === "games");
-/** What's worth saying about how a type is checked: drills, and graders other than a script. */
-const howLabel = (item: TypeSummary, translate = defaultT) => (isDrill(item) ? translate("editor.types.drill") : item.grader !== "script" ? graderLabel(item.grader, translate) : "");
+const isDrill = (t: TypeSummary) => t.scheduler === "drill";
 
 function TypeLibrary() {
   const { t: tr, locale } = useI18n();
@@ -69,7 +67,11 @@ function TypeLibrary() {
   const [importing, setImporting] = useState(false);
   const [query, setQuery] = useState("");
   const [chip, setChip] = useState<Chip>("all");
-  const [grouping, setGroupingState] = useState<Grouping>(() => (params.get("folder") != null || localStorage.getItem(GROUP_KEY) === "folder" ? "folder" : "act"));
+  const [grouping, setGroupingState] = useState<Grouping>(() => {
+    const saved = localStorage.getItem(GROUP_KEY);
+    if (params.get("folder") != null || saved === "folder") return "folder";
+    return saved === "act" ? "act" : "format";
+  });
   const [moving, setMoving] = useState<MoveTarget | null>(null);
   const [folderDialog, setFolderDialog] = useState<FolderDialog | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
@@ -116,8 +118,8 @@ function TypeLibrary() {
     return [...s].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
   }, [stored, types]);
   const deepCount = (folder: string) => all.filter((t) => t.folder && within(t.folder, folder)).length;
-  const builtCount = all.filter((t) => t.shipped).length;
-  const yours = all.filter((t) => !t.shipped);
+  const builtCount = all.filter(isStockType).length;
+  const yours = all.filter((t) => !isStockType(t));
 
   // A link to a folder (the editor used to send you back to one) opens that folder's group.
   const linked = params.get("folder");
@@ -195,7 +197,7 @@ function TypeLibrary() {
   // ------------------------------------------------------------ what shows
   const q = query.trim().toLowerCase();
   const shown = all
-    .filter((t) => (chip === "built" ? t.shipped : chip === "yours" ? !t.shipped : true))
+    .filter((t) => chip === "all" || isStockType(t) === (chip === "built"))
     .filter(
       (t) =>
         !q ||
@@ -208,6 +210,7 @@ function TypeLibrary() {
     );
 
   const groups: Group[] = useMemo(() => {
+    if (grouping === "format") return cardTypeGroups(shown, tr);
     if (grouping === "act")
       return ACTS.map((a) => ({
         key: a.id,
@@ -217,7 +220,7 @@ function TypeLibrary() {
       })).filter((g) => g.types.length);
     const by = new Map<string, TypeSummary[]>();
     for (const t of shown) {
-      const k = t.folder || (t.shipped ? BUILT_IN : NO_FOLDER);
+      const k = t.folder || (isStockType(t) ? BUILT_IN : NO_FOLDER);
       by.set(k, [...(by.get(k) ?? []), t]);
     }
     // Empty folders still show, so there's somewhere to drop.
@@ -298,13 +301,13 @@ function TypeLibrary() {
             </button>
           ))}
         </div>
-        <div className="flex items-center gap-2 text-sm text-muted-foreground lg:ml-auto max-lg:w-full">
+        <div className="flex max-w-full items-center gap-2 text-sm text-muted-foreground lg:ml-auto max-lg:w-full">
           {!yoursEmpty && (
             <>
               <span className="max-sm:hidden">{tr("editor.types.groupBy")}</span>
-              <div className="flex rounded-full border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] p-1" role="radiogroup" aria-label={tr("editor.types.groupBy")}>
-                {([["act", tr("editor.types.groupAct")], ["folder", tr("editor.types.groupFolder")]] as const).map(([k, label]) => (
-                  <button key={k} role="radio" aria-checked={grouping === k} onClick={() => setGrouping(k)} className={cn("h-8 rounded-full px-3.5 text-[13.5px] font-semibold transition-colors", grouping === k ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
+              <div className="flex min-w-0 items-center rounded-full border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] p-1" role="radiogroup" aria-label={tr("editor.types.groupBy")}>
+                {([["format", tr("cardGrouping.format")], ["act", tr("editor.types.groupAct")], ["folder", tr("editor.types.groupFolder")]] as const).map(([k, label]) => (
+                  <button key={k} role="radio" aria-checked={grouping === k} onClick={() => setGrouping(k)} className={cn("min-h-8 min-w-0 rounded-full px-2.5 py-1 text-[13.5px] leading-tight font-semibold wrap-anywhere transition-colors pointer-coarse:min-h-11", grouping === k ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
                     {label}
                   </button>
                 ))}
@@ -416,7 +419,7 @@ function TypeLibrary() {
 /** Fun mode: Minimi sums up what you've made and offers to write the next one. */
 function MinimiLine({ types, onDescribe }: { types: TypeSummary[]; onDescribe(): void }) {
   const { t: tr } = useI18n();
-  const mine = types.filter((t) => !t.shipped);
+  const mine = types.filter((t) => !isStockType(t));
   // "Mostly piano and networks": the two folders holding most of your types.
   const counts = new Map<string, number>();
   for (const t of mine) if (t.folder) counts.set(t.folder.split("::")[0], (counts.get(t.folder.split("::")[0]) ?? 0) + 1);
@@ -494,9 +497,9 @@ function GroupSection(p: {
   const hs = useHScroll(row, { dep: sideways });
   return (
     <section data-group={p.id} className={cn("mt-9 scroll-mt-6 rounded-2xl transition-shadow", p.dropping && "shadow-[0_0_0_2px_var(--ring)]")} {...p.drop}>
-      <div className="mb-3 flex min-h-8 items-center gap-2.5" {...p.dragHandle}>
-        <h2 className="types-kicker">{p.title}</h2>
-        {p.count !== undefined && <span className="text-[13.5px] text-muted-foreground/80">{fmtNumber(p.count)}{p.sub ? <span className="max-sm:hidden"> · {p.sub}</span> : null}</span>}
+      <div className="mb-3 flex min-h-8 flex-wrap items-center gap-x-2.5 gap-y-1" {...p.dragHandle}>
+        <h2 className="types-kicker wrap-anywhere">{p.title}</h2>
+        {p.count !== undefined && <span className="tabular text-[13.5px] text-muted-foreground">{fmtNumber(p.count)}{p.sub && <span> · {p.sub}</span>}</span>}
         {p.menu}
         <span className="flex-1" />
         {p.onToggle && (
@@ -521,25 +524,38 @@ function GroupSection(p: {
   );
 }
 
+// An unused stock type has no sample fields: rendering its template can show a blank or “undefined”.
+const formatIcons: Record<string, typeof GalleryVerticalEnd> = {
+  basic: GalleryVerticalEnd, cloze: SquareDashed, mcq: ListChecks, occlusion: SquareDashedMousePointer, typed: TextCursorInput,
+  match: ArrowLeftRight, order: ListOrdered, numeric: Calculator, math: Sigma, free: PenLine, draw: PenTool, code: CodeXml,
+};
+
 function Tile({ t, drag, onMove, onDuplicate, onExport }: { t: TypeSummary; drag?: DragProps; onMove(): void; onDuplicate(): void; onExport(): void }) {
   const { t: tr } = useI18n();
-  const how = howLabel(t, tr);
+  const Icon = isStockType(t) && !t.items ? formatIcons[t.id] : null;
+  const how = checkingLabel(t, tr);
   const name = builtinTypeName(t, tr);
   const desc = builtinTypeDesc(t, tr);
   const go = () => navigate(`/types/${encodeURIComponent(t.id)}`);
   return (
     <div data-type={t.id} className="types-tile group relative flex min-w-0 flex-col overflow-hidden rounded-[22px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] max-sm:w-[15rem] max-sm:shrink-0 max-sm:snap-start" {...drag}>
       <button className="flex min-w-0 flex-1 flex-col text-left outline-none" onClick={go} aria-label={tr("editor.types.openTileAria", { name })}>
-        <TypeThumb t={t} className="types-thumb h-[11.75rem] max-sm:h-[11rem]" />
-        <div className="types-tile-body flex flex-1 flex-col px-4 pt-3 pb-3.5">
-          <div className="flex min-w-0 items-center gap-2 pr-7">
-            <span className="min-w-0 break-words text-[16px] font-semibold leading-snug">{name}</span>
-            {t.edited ? <span className="types-badge">{tr("editor.types.yours")}</span> : t.shipped && <span className="types-badge">{tr("editor.types.builtIn")}</span>}
+        {Icon ? (
+          <div className="types-thumb types-well flex min-h-32 flex-col items-center justify-center gap-3 px-4 py-5 text-center">
+            <Icon className="size-7 text-muted-foreground" strokeWidth={1.5} aria-hidden />
+            <span className="line-clamp-3 text-sm leading-snug text-balance">{desc}</span>
           </div>
-          <p className="types-desc mt-1 line-clamp-2 text-[14.5px] leading-snug text-muted-foreground">{desc}</p>
-          <div className="mt-auto flex items-center gap-1.5 pt-2.5 text-[13.5px] text-muted-foreground">
-            {t.items ? <b className="tabular font-medium text-foreground/80">{tr("editor.common.itemCount", { count: t.items, n: fmtNumber(t.items) })}</b> : <span>{tr("editor.types.notUsedYetLower")}</span>}
-            {how && <><span aria-hidden>·</span><span>{how}</span></>}
+        ) : <TypeThumb t={t} className="types-thumb h-[11.75rem] max-sm:h-[11rem]" />}
+        <div className="types-tile-body flex flex-1 flex-col px-4 pt-3 pb-3.5">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <span className="min-w-0 text-[16px] font-semibold leading-snug wrap-anywhere">{name}</span>
+            <span className="types-badge max-w-full truncate">{typeOrigin(t, tr)}</span>
+          </div>
+          {!Icon && <p className="types-desc mt-1 line-clamp-2 text-[14.5px] leading-snug wrap-anywhere text-muted-foreground">{desc}</p>}
+          <div className="mt-auto pt-2.5 pr-7 text-[13.5px] text-muted-foreground">
+            <div className="font-medium text-foreground/80">{how}</div>
+            {t.items ? <span className="tabular">{tr("editor.common.itemCount", { count: t.items, n: fmtNumber(t.items) })}</span> : <span>{tr("editor.types.notUsedYetLower")}</span>}
+            {isDrill(t) && <> · {tr("editor.types.drill")}</>}
           </div>
         </div>
       </button>

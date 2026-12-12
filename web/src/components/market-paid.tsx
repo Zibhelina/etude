@@ -285,7 +285,7 @@ export function PaidDetail({ entry, signedIn, menu, notice, onBack, onChanged }:
         {busy ? <Loader2 className="size-4 animate-spin" /> : entry.installed === "installed" ? <Check className="size-4" /> : <Download className="size-4" />}
         {entry.installed === "installed" ? t("market.state.installed") : entry.installed === "update" ? t("market.action.update") : t("market.action.install")}
       </Button>
-      {entry.installed && <Button variant="outline" className="mk-big" onClick={() => navigate("/")}>{t("market.action.open")}</Button>}
+      {entry.installed && <Button variant="outline" className="mk-big" onClick={() => navigate("/?library=1")}>{t("market.action.open")}</Button>}
       <DeliveryConfirmDialog open={confirming} name={entry.name} onClose={() => setConfirming(false)} onConfirm={() => void install(true)} />
     </>
   ) : apple?.product ? (
@@ -533,7 +533,7 @@ export function LibraryView() {
           </small>
         </div>
         <div className="mk-li-acts">
-          {l.installed && <button type="button" className="mk-get ghost" onClick={() => navigate("/")}>{t("market.action.open")}</button>}
+          {l.installed && <button type="button" className="mk-get ghost" onClick={() => navigate("/?library=1")}>{t("market.action.open")}</button>}
           {l.installed !== "installed" && (
             <button type="button" className="mk-get" disabled={busy === l.listing} onClick={() => void install(l)} data-install={l.slug}>
               {busy === l.listing ? <Loader2 className="size-4 animate-spin" /> : l.installed === "update" ? <RefreshCw className="size-3.5" /> : <Download className="size-3.5" />}

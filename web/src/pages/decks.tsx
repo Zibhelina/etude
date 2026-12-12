@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ArrowUpLeft, ArrowUpToLine, BarChart3, CalendarClock, ChevronRight, FastForward, FolderInput, GripVertical, Pencil, Play, Plus, Search, SlidersHorizontal, Smile, Upload, Eye } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { api, relative, type DeckNode } from "@/lib/api";
+import { relative, type DeckNode } from "@/lib/api";
 import { safeJsonParse } from "@/lib/http";
 import { CoursesSection } from "@/components/library-courses";
 import { navigate } from "@/lib/router";
@@ -16,13 +15,10 @@ import { PhoneDecks } from "@/components/phone-decks";
 import { DeckContextMenu, type DeckMenuEntry, useDeckActions } from "@/components/deck-actions";
 import { ChangeIconDialog, DeckBadge } from "@/components/deck-icon";
 import { DonePanel, SessionCard, StreakCelebration, useMilestone } from "@/components/library-session";
-import { HomeCoverShelf } from "@/components/home-primitives";
-import { announceDataChange } from "@/lib/agent-events";
-import type { HomeSummary } from "@/lib/home";
 import { ArchivePage } from "@/pages/archive";
 import { ArchiveLink, useArchiveCount } from "@/components/archive-link";
 import { FINDER_KEY, openDeckFinder } from "@/components/deck-finder";
-import { DeckCounts, ImportButton, NewDeckDialog, todayKicker, useImportPicker, useLibrary } from "@/pages/deck-helpers";
+import { DeckCounts, EmptyDecks, NewDeckDialog, todayKicker, useDeckComposer, useImportPicker, useLibrary } from "@/pages/deck-helpers";
 import { useI18n } from "@/lib/i18n";
 
 export { DeckCounts, ImportButton, NewDeckDialog, todayKicker, useImportPicker, useLibrary } from "@/pages/deck-helpers";
@@ -54,7 +50,7 @@ export function DecksPage({ archived = false }: { archived?: boolean }) {
 function DesktopDecks() {
   const { t, fmtNumber } = useI18n();
   const archived = useArchiveCount();
-  const { decks, courses, stats, reload } = useLibrary();
+  const { decks, courses, stats, reload, afterSave } = useLibrary();
   const [collapsed, setCollapsed] = useState<Set<string>>(() => {
     try {
       const parsed = safeJsonParse<unknown>(localStorage.getItem("etude.collapsed"));
@@ -67,6 +63,7 @@ function DesktopDecks() {
   const [iconFor, setIconFor] = useState<DeckNode | null>(null);
   const deckActions = useDeckActions(reload);
   const pickImport = useImportPicker(reload);
+  const { composer, start } = useDeckComposer(afterSave);
 
   const toggle = (name: string) => {
     const next = new Set(collapsed);
@@ -341,10 +338,8 @@ function DesktopDecks() {
   return (
     <Page className="flex max-w-[52rem] flex-col min-h-[calc(100dvh-3rem)]">
       <LibraryHeader onImport={reload} onNew={() => setCreating(true)} hasDecks={!!decks?.length} />
-
-      {decks && decks.length === 0 && courses.length === 0 && (
-        <EmptyLibraryLaunchpad onImport={pickImport} onNewDeck={() => setCreating(true)} onChanged={reload} />
-      )}
+      {composer}
+      {decks?.length === 0 && <EmptyDecks onMake={() => start()} onNew={() => setCreating(true)} onImport={pickImport} />}
       {!decks && <div className="et-shimmer h-56 rounded-[24px]" />}
 
       {decks && decks.length > 0 && (
@@ -450,15 +445,16 @@ function DesktopDecks() {
                     <div className="ml-auto flex shrink-0 items-center gap-3.5">
                       {note && <span className="hidden text-[12px] whitespace-nowrap text-muted-foreground/75 tabular sm:inline">{note}</span>}
                       <DeckCounts d={d} className="shrink-0 justify-end" />
-                      <button
-                        className={cn("lib-play flex size-[34px] shrink-0 items-center justify-center rounded-full transition-[transform,background-color,color] active:scale-90 disabled:opacity-40", !w && !(watch && d.cards) && "dim")}
-                        disabled={!d.cards}
-                        onClick={study}
-                        title={!watch && !w && d.cards ? t("decks.list.practiceAheadTitle") : undefined}
-                        aria-label={watch ? t("decks.list.watchDeckAria", { name }) : w || !d.cards ? t("decks.list.practiceDeckAria", { name }) : t("decks.list.practiceAheadDeckAria", { name })}
-                      >
-                        {watch ? <Eye className="size-3.5" /> : w || !d.cards ? <Play className="size-3 translate-x-px fill-current" /> : <FastForward className="size-3.5" />}
-                      </button>
+                      {d.cards > 0 ? (
+                        <button
+                          className={cn("lib-play flex size-[34px] shrink-0 items-center justify-center rounded-full transition-[transform,background-color,color] active:scale-90", !w && !watch && "dim")}
+                          onClick={study}
+                          title={!watch && !w ? t("decks.list.practiceAheadTitle") : undefined}
+                          aria-label={watch ? t("decks.list.watchDeckAria", { name }) : w ? t("decks.list.practiceDeckAria", { name }) : t("decks.list.practiceAheadDeckAria", { name })}
+                        >
+                          {watch ? <Eye className="size-3.5" /> : w ? <Play className="size-3 translate-x-px fill-current" /> : <FastForward className="size-3.5" />}
+                        </button>
+                      ) : <ChevronRight aria-hidden className="mx-[9px] size-4 text-muted-foreground" />}
                     </div>
                   </div>
                 </DeckContextMenu>
@@ -518,101 +514,6 @@ function DesktopDecks() {
   );
 }
 
-/** Focused, zero-dead-end Deck Launchpad when the user has 0 decks and 0 courses (Spec §6.2). */
-const EMPTY_FREE_PICKS: HomeSummary["discovery"]["freeMarketDecks"] = [
-  { slug: "countries-of-the-world", title: "Countries of the World", hook: "Interactive map", artKey: "countries", coverUrl: null, installed: false },
-  { slug: "periodic-table", title: "Periodic Table", hook: "Symbols and groups", artKey: "periodic", coverUrl: null, installed: false },
-  { slug: "morse-code-letters", title: "Morse Code", hook: "Listen and tap", artKey: "morse", coverUrl: null, installed: false },
-];
-
-function EmptyLibraryLaunchpad({ onImport, onNewDeck, onChanged }: { onImport(): void; onNewDeck(): void; onChanged(): void }) {
-  const { t } = useI18n();
-  const [installingSlug, setInstallingSlug] = useState<string | null>(null);
-  const [tourBusy, setTourBusy] = useState(false);
-
-  const installPick = async (deck: HomeSummary["discovery"]["freeMarketDecks"][number]) => {
-    if (typeof navigator !== "undefined" && navigator.onLine === false) {
-      toast.info(t("home.market.offlineNotice"));
-      return;
-    }
-    setInstallingSlug(deck.slug);
-    try {
-      const res = await api.marketInstall(deck.slug, "deck");
-      announceDataChange();
-      onChanged();
-      const installedName = res.ids?.[0] ?? deck.title;
-      toast.success(t("home.market.installedToast", { title: deck.title }), {
-        action: { label: t("home.market.open"), onClick: () => navigate(`/deck?name=${enc(installedName)}`) },
-      });
-    } catch (e) {
-      toast.error(t("home.market.installFailed"), { description: e instanceof Error ? e.message : undefined });
-    } finally {
-      setInstallingSlug(null);
-    }
-  };
-
-  const launchShowcase = async () => {
-    if (tourBusy) return;
-    setTourBusy(true);
-    try {
-      const pack = JSON.parse((await import("../../../examples/showcase.pack.json?raw")).default);
-      await api.importPack(pack);
-      announceDataChange();
-      onChanged();
-      navigate(`/watch?deck=${enc("Etude Showcase")}`);
-    } catch (e) {
-      toast.error(t("settings.onboarding.showcaseFailed"), { description: e instanceof Error ? e.message.slice(0, 240) : undefined });
-    } finally {
-      setTourBusy(false);
-    }
-  };
-
-  return (
-    <section className="py-6" aria-labelledby="decks-empty-heading" data-loaded-fade>
-      <h2 id="decks-empty-heading" className="text-[24px] leading-[1.2] font-semibold tracking-[-0.025em] text-foreground">
-        {t("decks.empty.title")}
-      </h2>
-      <p className="mt-2 max-w-[36rem] text-[15px] leading-relaxed text-muted-foreground">
-        {t("decks.empty.body")}
-      </p>
-
-      <div className="mt-7">
-        <HomeCoverShelf
-          decks={EMPTY_FREE_PICKS}
-          installingSlug={installingSlug}
-          onSelect={(d) => void installPick(d)}
-          columns={3}
-        />
-      </div>
-
-      <div className="mt-7 flex flex-wrap items-center gap-2.5">
-        <Button onClick={() => navigate("/market?kind=deck&filter=free")} className="rounded-full px-5">
-          {t("decks.empty.exploreFreeMarket")}
-        </Button>
-        <Button variant="outline" onClick={onImport} className="gap-2 rounded-full px-4">
-          <Upload className="size-4" />
-          {t("decks.empty.importAnki")}
-        </Button>
-        <Button variant="ghost" onClick={onNewDeck} className="gap-1.5 rounded-full px-4">
-          <Plus className="size-4" />
-          {t("decks.empty.newBlankDeck")}
-        </Button>
-      </div>
-
-      <div className="mt-4">
-        <button
-          type="button"
-          disabled={tourBusy}
-          onClick={() => void launchShowcase()}
-          className="text-[13.5px] font-medium text-muted-foreground transition-colors hover:text-foreground"
-        >
-          {t("decks.empty.tryShowcase")}
-        </button>
-      </div>
-    </section>
-  );
-}
-
 /** Date, title, and the page's actions: search the decks, import, new deck. */
 function LibraryHeader({ onImport, onNew, hasDecks }: { onImport(): void; onNew(): void; hasDecks: boolean }) {
   const { t } = useI18n();
@@ -622,17 +523,17 @@ function LibraryHeader({ onImport, onNew, hasDecks }: { onImport(): void; onNew(
       {/* Keeps its width: on a narrow window the buttons go under the title instead of squeezing it. */}
       <div className="min-w-[11rem] flex-1">
         <div className="score-kicker font-semibold whitespace-nowrap">{todayKicker()}</div>
-        <h1 className="lib-title mt-1.5 text-[2rem] leading-[1.1] font-semibold">{t("decks.common.library")}</h1>
+        <h1 className="lib-title mt-1.5 text-[2rem] leading-[1.1] font-semibold">{t("decks.common.decks")}</h1>
       </div>
-      <div className="flex items-center gap-2">
-        {hasDecks && (
+      {hasDecks && (
+        <div className="flex items-center gap-2">
           <button className="flex size-10 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground" onClick={() => openDeckFinder()} aria-label={t("decks.finder.findDeckAria")} title={t("decks.list.findDeckTitle", { shortcut: FINDER_KEY })}>
             <Search className="size-[18px]" />
           </button>
-        )}
-        <button onClick={pick} className="lib-raised inline-flex h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold"><Upload className="size-4" />{t("decks.common.import")}</button>
-        <button onClick={onNew} className="lib-raised inline-flex h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold"><Plus className="size-4" />{t("decks.common.newDeck")}</button>
-      </div>
+          <button onClick={pick} className="lib-raised inline-flex h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold"><Upload className="size-4" />{t("decks.common.import")}</button>
+          <button onClick={onNew} className="lib-raised inline-flex h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold"><Plus className="size-4" />{t("decks.common.newDeck")}</button>
+        </div>
+      )}
     </header>
   );
 }

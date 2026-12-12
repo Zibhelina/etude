@@ -10,7 +10,7 @@ import { fmtNumber, t as tr, useI18n } from "@/lib/i18n";
 import { useLongPress } from "@/lib/phone";
 import { childrenOf, clashes, leafOf, moveDeck, MoveDeckDialog, parentOf } from "@/components/move-deck";
 import { ActionSheet, PhoneIconButton, PhoneTitle, type SheetAction } from "@/components/phone-shell";
-import { DeckCounts, NewDeckDialog, todayKicker, useImportPicker, useLibrary } from "@/pages/deck-helpers";
+import { DeckCounts, EmptyDecks, NewDeckDialog, todayKicker, useDeckComposer, useImportPicker, useLibrary } from "@/pages/deck-helpers";
 import { DeckMenu, type DeckMenuEntry, useDeckActions } from "@/components/deck-actions";
 import { ArchiveLink, useArchiveCount } from "@/components/archive-link";
 import { ChangeIconDialog, DeckBadge } from "@/components/deck-icon";
@@ -28,11 +28,12 @@ export function practiceUrl(d: DeckNode) {
 
 export function PhoneDecks() {
   const { t, fmtNumber: fn } = useI18n();
-  const { decks, courses, stats, reload } = useLibrary();
+  const { decks, courses, stats, reload, afterSave } = useLibrary();
   const archivedCount = useArchiveCount();
   const [creating, setCreating] = useState(false);
   const [adding, setAdding] = useState(false);
   const pickFile = useImportPicker(reload);
+  const { composer, start } = useDeckComposer(afterSave);
 
   const all = decks ?? [];
   const names = new Set(all.map((d) => d.name));
@@ -46,31 +47,22 @@ export function PhoneDecks() {
     <div className="flex min-h-[calc(100dvh-var(--tabbar-h,0px)-2.5rem)] flex-col pb-4">
       <PhoneTitle
         kicker={todayKicker()}
-        title={t("decks.common.library")}
+        title={t("decks.common.decks")}
         className="lib-phone-title pb-4"
-        actions={
+        actions={all.length > 0 && (
           <>
-            {all.length > 0 && <PhoneIconButton label={t("decks.phone.browseCardsAria")} onClick={() => navigate("/browse")}><Search /></PhoneIconButton>}
+            <PhoneIconButton label={t("decks.phone.browseCardsAria")} onClick={() => navigate("/browse")}><Search /></PhoneIconButton>
             <PhoneIconButton label={t("decks.phone.addAria")} onClick={() => setAdding(true)}><Plus /></PhoneIconButton>
           </>
-        }
+        )}
       />
+      {composer}
 
       {decks && top.length > 0 && (
         <div className="@container mx-5">{allDone ? <DonePanel decks={all} stats={stats} phone /> : due > 0 ? <SessionCard decks={all} stats={stats} phone /> : null}</div>
       )}
 
-      {decks && decks.length === 0 && courses.length === 0 && (
-        <div className="mx-5 mt-4 rounded-3xl border border-dashed px-6 py-12 text-center">
-          <div className="lib-title text-2xl font-semibold">{t("decks.phone.emptyTitle")}</div>
-          <p className="mx-auto mt-2 max-w-64 text-[14px] text-muted-foreground">{t("decks.phone.emptyBody")}</p>
-          <div className="mt-6 flex flex-col gap-2">
-            <button onClick={() => setCreating(true)} className="lib-primary h-12 rounded-xl text-[15px] font-semibold">{t("decks.common.newDeck")}</button>
-            <button onClick={pickFile} className="h-12 rounded-xl border bg-card text-[15px]">{t("decks.common.importFile")}</button>
-          </div>
-        </div>
-      )}
-
+      {decks?.length === 0 && <EmptyDecks onMake={() => start()} onNew={() => setCreating(true)} onImport={pickFile} />}
       {!decks && <div className="mx-5 mt-2 h-44 animate-pulse rounded-2xl bg-muted/50" />}
 
       {top.length > 0 && (
@@ -137,7 +129,7 @@ export function DeckList({ decks, parent, label, aside, onChanged }: { decks: De
     const i = sibs.indexOf(d.name);
     const w = work(d);
     const watch = d.mode === "watch";
-    const first: SheetAction[] = watch
+    const first: SheetAction[] = !d.cards || d.archived ? [] : watch
       ? [{ label: t("decks.phone.watchTour"), icon: Eye, onClick: () => navigate(practiceUrl(d)), disabled: !d.cards }]
       : [
           w ? { label: t("decks.common.practice"), icon: Play, hint: fn(w), onClick: () => navigate(practiceUrl(d)) } : null,
@@ -145,7 +137,7 @@ export function DeckList({ decks, parent, label, aside, onChanged }: { decks: De
         ].filter(Boolean) as SheetAction[];
     const gp = parentOf(parentOf(d.name));
     return [
-      first,
+      ...(first.length ? [first] : []),
       [
         { label: t("decks.common.rename"), icon: Pencil, onClick: () => navigate(`/deck?name=${enc(d.name)}&rename=1`) },
         { label: t("decks.common.changeIcon"), icon: Smile, onClick: () => setIconFor(d) },

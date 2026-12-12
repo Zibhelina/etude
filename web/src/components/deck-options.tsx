@@ -71,7 +71,13 @@ export function formatDeadline(iso: string): string {
   return fmtDateTime(iso, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 }
 
-export function DeckOptions({ deck, decks, presets, onChanged }: { deck: DeckFull; decks: DeckNode[]; presets: Preset[]; onChanged(): Promise<void> | void }) {
+export function DeckOptions({ deck, decks, presets, onChanged, renderInstructions }: {
+  deck: DeckFull;
+  decks: DeckNode[];
+  presets: Preset[];
+  onChanged(): Promise<void> | void;
+  renderInstructions(canAdd: boolean): ReactNode;
+}) {
   const { t, locale, fmtNumber: fn } = useI18n();
   const typeLabel = useReportTypeLabel();
   const [draft, setDraft] = useState<Partial<PresetConfig>>({});
@@ -86,18 +92,28 @@ export function DeckOptions({ deck, decks, presets, onChanged }: { deck: DeckFul
   }, []);
   const [faces, setFaces] = useState<DeckFace[]>([]);
   useEffect(() => {
-    api.deckFaces(deck.name).then(setFaces, () => setFaces([]));
-  }, [deck.name]);
+    let active = true;
+    api.deckFaces(deck.name).then((rows) => { if (active) setFaces(rows); }, () => { if (active) setFaces([]); });
+    return () => { active = false; };
+  }, [deck]);
   const [dayStartHour, setDayStartHour] = useState<number>(() => {
     const s = peekSettings();
     return typeof s?.dayStartHour === "number" ? s.dayStartHour : 4;
   });
+  const [gradingTypes, setGradingTypes] = useState<Set<string>>(new Set());
   useEffect(() => {
-    api.settings().then((s: any) => {
+    let active = true;
+    api.settings({ fresh: true }).then(async (s) => {
+      if (!active) return;
       if (typeof s?.dayStartHour === "number") setDayStartHour(s.dayStartHour);
+      if (s?.ai?.gradingEnabled !== true) return setGradingTypes(new Set());
+      const types = await api.types();
+      if (active) setGradingTypes(new Set(types.filter((type) => type.grader === "ai" || type.grader === "hybrid").map((type) => type.id)));
     }).catch(() => {});
-  }, []);
+    return () => { active = false; };
+  }, [deck]);
   const todayKey = localStudyDay(dayStartHour);
+  const todayNew = deck.config.todayLimits?.day === todayKey ? deck.config.todayLimits.newPerDay : null;
 
   const preset = presets.find((p) => p.id === deck.presetId) ?? null;
   const usage = (id: string) => decks.filter((d) => d.presetId === id);
@@ -316,8 +332,8 @@ export function DeckOptions({ deck, decks, presets, onChanged }: { deck: DeckFul
         : t("decks.options.rescheduleBody")
     : "";
 
-  return (
-    <div className="flex flex-col gap-6">
+  const advancedScheduling = (
+    <div className="mt-3 flex flex-col gap-6">
       {/* Preset */}
       <div className="rounded-[22px] border border-[var(--et-tile-border)] bg-[var(--et-tile-bg)] p-4 sm:p-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
@@ -468,11 +484,6 @@ export function DeckOptions({ deck, decks, presets, onChanged }: { deck: DeckFul
       </>}
 
       <Group title={t("decks.options.groupLimitsTitle")} description={t("decks.options.groupLimitsDesc")}>
-        {row(
-          "newPerDay",
-          <NumberField value={value("newPerDay")} min={0} onChange={(v) => set("newPerDay", v)} suffix={t("decks.options.suffixCards", { count: value("newPerDay") })} ariaLabel={labelOf("newPerDay")} />,
-          value("adaptivePace") ? t("decks.options.newPerDayAdaptiveHelp") : t("decks.options.newPerDayHelp"),
-        )}
         {faces.length > 1 && faces.map(faceRow)}
         {row("reviewsPerDay", <NumberField value={value("reviewsPerDay")} min={0} onChange={(v) => set("reviewsPerDay", v)} suffix={t("decks.options.suffixCards", { count: value("reviewsPerDay") })} ariaLabel={labelOf("reviewsPerDay")} />, t("decks.options.reviewsPerDayHelp"))}
         {row(
@@ -649,6 +660,32 @@ export function DeckOptions({ deck, decks, presets, onChanged }: { deck: DeckFul
         onIgnoreBeforeChange={(d) => set("optimizeIgnoreBefore", d)}
         onIgnoreBeforeReset={deck.config.optimizeIgnoreBefore !== undefined ? () => resetKeys(["optimizeIgnoreBefore"]) : undefined}
       />}
+    </div>
+  );
+
+  const watch = value("mode") === "watch";
+  return (
+    <div className="flex flex-col gap-6">
+      <Group title={watch ? t("decks.options.modeWatch") : t("cardGrouping.schedules")}>
+        {row(
+          "newPerDay",
+          <NumberField value={value("newPerDay")} min={0} onChange={(v) => set("newPerDay", v)} suffix={t("decks.options.suffixCards", { count: value("newPerDay") })} ariaLabel={labelOf("newPerDay")} />,
+          <>
+            {watch ? t("decks.options.modeHelp") : value("adaptivePace") ? t("decks.options.newPerDayAdaptiveHelp") : t("decks.options.newPerDayHelp")}
+            {todayNew != null && !watch && <span className="tabular mt-1 block text-foreground">{t("cardGrouping.today", { n: fn(todayNew) })}</span>}
+          </>,
+        )}
+      </Group>
+
+      <details className="group/scheduling border-t border-[var(--et-hairline)]">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 py-2 text-sm font-medium">
+          <ChevronDown className="size-4 shrink-0 -rotate-90 text-muted-foreground group-open/scheduling:rotate-0" aria-hidden />
+          {t("cardGrouping.advancedScheduling")}
+        </summary>
+        {advancedScheduling}
+      </details>
+
+      {renderInstructions(faces.some((face) => face.types.some((type) => gradingTypes.has(type.id))))}
 
       {changed.length > 0 && (
         <div className="sticky bottom-4 z-10 phone:bottom-[calc(4.5rem+env(safe-area-inset-bottom))]">

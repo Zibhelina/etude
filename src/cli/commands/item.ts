@@ -156,6 +156,8 @@ command({
     { name: "notes", type: "string", description: "Private notes (`-` reads stdin)." },
     { name: "notes-file", type: "string", description: "Read notes from a file.", placeholder: "PATH" },
     { name: "upsert", type: "boolean", description: "Update the item when the id exists with different content." },
+    { name: "expected-deck", type: "string", description: "With --create-only, require this deck id or `new` to avoid a name conflict. Returns deckId too." },
+    { name: "create-only", type: "boolean", description: "Create atomically and return the card ids. Reuse --id to retry without overwriting. Incompatible with --upsert." },
   ],
   dynamicFlags: true,
   writes: true,
@@ -166,7 +168,7 @@ command({
     'etude item add --type mcq --deck Quiz --fields-file q.json',
     'cat prompt.md | etude item add --type free --deck Essays --prompt - --reference-file ref.md',
   ],
-  output: "{ result: created|updated|unchanged, item: { id, type, deck, tags, title, cards: [{ cardId, face, state, due }] } }",
+  output: "{ result: created|updated|unchanged, item: { id, type, deck, tags, title, cards: [{ cardId, face, state, due }] } }; with --create-only: { itemId, deck, cardIds: number[], created: boolean }",
   run(ctx) {
     const e = ctx.e;
     const def = e.type(ctx.flags.type);
@@ -177,6 +179,15 @@ command({
     const id = ctx.flags.id ?? newItemId(e, deck, def.id, fields);
     const notes = textInput(ctx, ctx.flags.notes ?? (props.notes as string), ctx.flags["notes-file"]) ?? "";
     const input = { id, type: def.id, deck, fields, tags, source: ctx.flags.source ?? (props.source as string) ?? "", notes };
+    const target = ctx.flags["expected-deck"];
+    if (target !== undefined && !ctx.flags["create-only"]) throw new CliError("--expected-deck needs --create-only");
+    if (ctx.flags["create-only"]) {
+      if (ctx.flags.upsert) throw new CliError("--create-only and --upsert cannot be combined");
+      if (target === undefined) return e.createItem(input);
+      if (target === "new") return e.createItem({ ...input, expectedDeckId: null });
+      if (!/^[1-9]\d*$/.test(target) || !Number.isSafeInteger(Number(target))) throw new CliError("--expected-deck needs a positive id or new");
+      return e.createItem({ ...input, expectedDeckId: Number(target) });
+    }
     const exists = !!e.db.get("SELECT 1 FROM items WHERE id = ?", id);
     if (exists && !ctx.flags.upsert) {
       // Same content is fine (idempotent); different content needs --upsert.

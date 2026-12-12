@@ -4,6 +4,7 @@ import type { Etude } from "./engine.ts";
 import type { Db } from "./db.ts";
 import { EtudeError } from "./errors.ts";
 import { installedEntries } from "./market.ts";
+import { accountFor } from "./account.ts";
 import type { CardRow, PresetConfig } from "./model.ts";
 import * as sched from "./scheduler.ts";
 import { deckParts, parse } from "./util.ts";
@@ -135,6 +136,20 @@ export type HomeUpcomingItem =
   | { kind: "task"; id: string; date: string; daysUntil: number; title: string; noteId: string; boardTitle: string };
 
 export interface HomeSummary {
+  /** Collection origin, not an inference from the current contents. */
+  isFreshInstall: boolean;
+  writableEmptyDecks: { count: number; soleName: string | null };
+  hasStudyCards: boolean;
+  hasNotes: boolean;
+  hasCalendarEvents: boolean;
+  hasArchive: boolean;
+  hasHistory: boolean;
+  accountSignedIn: boolean;
+  lead: "entry" | "study" | "notes" | "agenda" | "watch" | "course" | "archive";
+  studyDeck: string | null;
+  watchDeck: string | null;
+  course: { id: string; name: string } | null;
+  canStudyAhead: boolean;
   state: HomeState;
   generatedAt: string;
   greetingName: string | null;
@@ -576,13 +591,15 @@ export function buildHomeSummary(etude: Etude, opts: { now?: Date } = {}): HomeS
   const todayCalDay = localDay(t);
 
   const db = etude.db;
+  // Read the local sign-in bit, never the account service or user details.
+  const accountSignedIn = !!accountFor(etude).token();
   const cacheable = !opts.now;
   const dbStamp = cacheable ? db.changeStamp() : "";
   if (cacheable) {
     const hit = homeSummaryCache.get(etude);
     const elapsed = t.getTime() - (hit?.at ?? 0);
     if (hit && hit.stamp === dbStamp && hit.dayKey === todayKey && elapsed >= 0 && elapsed < HOME_CACHE_MS) {
-      return hit.summary;
+      return hit.summary.accountSignedIn === accountSignedIn ? hit.summary : { ...hit.summary, accountSignedIn };
     }
   }
   const hasVisits = hasTable(db, "local_home_visits");
@@ -611,6 +628,32 @@ export function buildHomeSummary(etude: Etude, opts: { now?: Date } = {}): HomeS
     deckMode.set(d.name, cfg.mode);
     if (cfg.deadline) hasExamDeadline = true;
   }
+
+  // A quiet queue is not an empty collection. Include suspended, buried and locked
+  // cards here, and don't suggest a parent whose descendants already have content.
+  const occupied = new Set<string>();
+  const studyNames: string[] = [];
+  let watchDeck: string | null = null;
+  for (const { deck_id } of db.all<{ deck_id: number }>(
+    `SELECT DISTINCT i.deck_id FROM items i WHERE i.archived = 0
+       AND EXISTS (SELECT 1 FROM cards c WHERE c.item_id = i.id)`,
+  )) {
+    const deck = deckById.get(deck_id);
+    if (!deck) continue;
+    if (deckMode.get(deck.name) === "study") studyNames.push(deck.name);
+    else watchDeck ??= deck.name;
+    let name = deck.name;
+    while (name && !occupied.has(name)) {
+      occupied.add(name);
+      name = name.slice(0, Math.max(0, name.lastIndexOf("::")));
+    }
+  }
+  const hasStudyCards = studyNames.length > 0;
+  const studyDeck = studyNames.length === 1 ? studyNames[0] : null;
+  // The live deck tree shares queue calculation with Study, including prerequisites,
+  // per-face and adaptive limits. Historical projections use the supplied clock.
+  const live = new Map((opts.now ? [] : etude.deckTree()).map((d) => [d.name, d]));
+  const empty = deckRows.filter((d) => deckMode.get(d.name) === "study" && !occupied.has(d.name) && !live.get(d.name)?.examples);
 
   const cardAgg = db.all<{
     deck_id: number;
@@ -677,7 +720,7 @@ export function buildHomeSummary(etude: Etude, opts: { now?: Date } = {}): HomeS
     const parts = deckParts(name);
     for (let i = 1; i <= parts.length; i++) {
       const candidate = parts.slice(0, i).join("::");
-      if (deckByName.has(candidate)) return candidate;
+      if (deckByName.has(candidate) && deckMode.get(candidate) === deckMode.get(name)) return candidate;
     }
     return name;
   };
@@ -778,12 +821,16 @@ export function buildHomeSummary(etude: Etude, opts: { now?: Date } = {}): HomeS
     const revLimit = activeLimits?.reviewsPerDay ?? cfg.reviewsPerDay;
     const newLimit = activeLimits?.newPerDay ?? cfg.newPerDay;
 
-    const revCap = Math.min(r.rawReview, Math.max(0, revLimit - r.doneRev));
+    const queue = live.get(r.name);
+    if (queue) r.dueLearning = queue.learningSoon;
+    // Tree eligibility can narrow this queue, not reinstate a parent's spent allowance
+    // when the reviewed child has since been suspended or buried.
+    const revCap = Math.min(queue?.review ?? r.rawReview, Math.max(0, revLimit - r.doneRev));
     let newRoom = Math.max(0, newLimit - r.doneNew);
     if (!cfg.newCardsIgnoreReviewLimit) {
       newRoom = Math.min(newRoom, Math.max(0, revLimit - r.doneRev - revCap - r.doneNew));
     }
-    const newCap = Math.min(r.rawNew, newRoom);
+    const newCap = Math.min(queue?.new ?? r.rawNew, newRoom);
     const totalDue = revCap + r.dueLearning + newCap;
     r.cappedDue = totalDue;
 
@@ -886,16 +933,24 @@ export function buildHomeSummary(etude: Etude, opts: { now?: Date } = {}): HomeS
     ? !!db.get("SELECT 1 FROM calendar_events WHERE status != 'cancelled' LIMIT 1")
     : false;
 
-  // Exclude un-interacted bundled "Etude Showcase" watch deck from blank-state detection.
-  const hasAnyAttempt = !!db.get("SELECT 1 FROM attempts LIMIT 1") || lastReviewTs !== null;
-  const userDecksCount = [...roots.values()].filter((r) => {
-    if (r.mode === "watch" && r.name === "Etude Showcase" && !hasAnyAttempt) return false;
-    return true;
-  }).length;
+  const userDecksCount = roots.size;
+  const hasArchive = !!db.get("SELECT 1 FROM decks WHERE archived = 1 LIMIT 1");
+  const hasHistory = hasArchive || lastReviewTs !== null || totalChats > 0 || visits.size > 0 ||
+    !!db.get("SELECT 1 FROM attempts LIMIT 1") || !!db.get("SELECT 1 FROM items WHERE archived = 1 LIMIT 1") ||
+    (hasNotesTable && !!db.get("SELECT 1 FROM notes WHERE archived = 1 LIMIT 1"));
+  const hasNotes = totalNotes > 0 || (hasNotesTable && !!db.get("SELECT 1 FROM notes WHERE archived = 0 AND pinned IS NOT NULL LIMIT 1")) ||
+    (hasTable(db, "local_marks") && !!db.get("SELECT 1 FROM local_marks WHERE pinned IS NOT NULL OR opened IS NOT NULL LIMIT 1"));
+  const installed = hasTable(db, "courses") && db.get<{ id: string; manifest: string }>(
+    "SELECT id, manifest FROM courses ORDER BY last_opened DESC, installed_at DESC LIMIT 1",
+  );
+  const course = installed ? { id: installed.id, name: parse<{ name?: string }>(installed.manifest, {}).name || installed.id } : null;
+  // Keep these destinations independent of the due list, install age and the seven-day preview.
+  const lead: HomeSummary["lead"] = hasStudyCards ? "study" : empty.length ? "entry" : hasNotes ? "notes"
+    : hasCalendarEvents || hasExamDeadline ? "agenda" : watchDeck ? "watch" : course ? "course" : hasArchive ? "archive" : "entry";
 
   const activatedPillars: ("decks" | "notes" | "ask" | "calendar" | "types")[] = [];
   if (userDecksCount > 0) activatedPillars.push("decks");
-  if (totalNotes > 0) activatedPillars.push("notes");
+  if (hasNotes) activatedPillars.push("notes");
   if (totalChats > 0) activatedPillars.push("ask");
   if (hasExamDeadline || hasCalendarEvents) activatedPillars.push("calendar");
   if (hasCustomTypes) activatedPillars.push("types");
@@ -903,15 +958,13 @@ export function buildHomeSummary(etude: Etude, opts: { now?: Date } = {}): HomeS
   // 4. Deterministic 5-state priority resolution (DESIGN-SPEC §5).
   const dailyReviewGoal = DEFAULT_DAILY_REVIEW_GOAL;
   let state: HomeState;
-  if (userDecksCount === 0 && totalNotes === 0 && totalChats === 0) {
+  if (lead === "entry" && !empty.length) {
     state = "blank";
-  } else if (
-    overdueReview > 2 * dailyReviewGoal ||
-    (daysSinceLastReview !== null && daysSinceLastReview >= 4 && overdueReview >= 15)
-  ) {
-    state = "returning";
-  } else if (totalStudyCards > 0 && dueTotal === 0) {
+  } else if (hasStudyCards && dueTotal === 0) {
     state = "caught_up";
+  } else if (dueReview >= 15 && (overdueReview > 2 * dailyReviewGoal ||
+    (daysSinceLastReview !== null && daysSinceLastReview >= 4 && overdueReview >= 15))) {
+    state = "returning";
   } else if (activeDays >= 7 || activatedPillars.length >= 3) {
     state = "seasoned";
   } else {
@@ -1022,7 +1075,7 @@ export function buildHomeSummary(etude: Etude, opts: { now?: Date } = {}): HomeS
 
     if (rankedNotes.length > 0) {
       const top = rankedNotes[0].n;
-      latestNote = { id: top.id, title: top.title || "Untitled" };
+      latestNote = { id: top.id, title: top.title };
     }
 
     // Prefer up to 1 page/pdf sheet + 1 canvas sketch (matching the v2 Notebook pair grammar).
@@ -1279,6 +1332,19 @@ export function buildHomeSummary(etude: Etude, opts: { now?: Date } = {}): HomeS
 
   const summary: HomeSummary = {
     state,
+    isFreshInstall: db.isFreshInstall,
+    writableEmptyDecks: { count: empty.length, soleName: empty.length === 1 ? empty[0].name : null },
+    hasStudyCards,
+    hasNotes,
+    lead,
+    hasArchive,
+    hasHistory,
+    accountSignedIn,
+    studyDeck,
+    watchDeck,
+    course,
+    canStudyAhead: state === "caught_up" && [...live.values()].some((d) => d.mode === "study" && d.nextDue !== null),
+    hasCalendarEvents,
     generatedAt: nowIso,
     greetingName,
     today: {

@@ -368,8 +368,8 @@ These work on every command, before or after the command words.
   - [`view panel`](#view-panel) Open or close the Ask side panel.
   - [`view sidebar-items`](#view-sidebar-items) Inspect or change which desktop sidebar items are visible on the open window (at least one item always stays visible).
   - [`view workspace`](#view-workspace) Show the current workspace focus preset, or switch to study, agents (Etudex), calendar, flashcards, or notes.
-  - [`view home`](#view-home) Inspect or set the default startup home route (home/start -> /start, library -> /, notes -> /notes, etudex/agents -> /agents, agenda/calendar -> /agenda).
-  - [`view go`](#view-go) Go to another screen of the app: home (/start), library (/), notes, etudex (/agents), calendar, agenda, study (with ?deck=…), browse, stats, archive, types, market, settings, or any path.
+  - [`view home`](#view-home) Inspect or set the default startup home route (home/start -> /start, decks/library -> /, notes -> /notes, etudex/agents -> /agents, agenda/calendar -> /agenda).
+  - [`view go`](#view-go) Go to another screen of the app: home (/start), decks/library (/), notes, etudex (/agents), calendar, agenda, study (with ?deck=…), browse, stats, archive, types, market, settings, or any path.
 - **type**: Card types: fields, template (HTML/CSS/JS), prepare script and grader (`etude type` alone runs `list`)
   - [`type list`](#type-list) Card types with their grader, item count and whether they are shipped, edited or custom.
   - [`type decks`](#type-decks) Where a type is used: each deck holding its items (archived ones left out), with item and card counts, most cards first.
@@ -453,7 +453,7 @@ These work on every command, before or after the command words.
   - [`settings banner get`](#settings-banner-get) Your banner (the cover behind your picture) and the colours and patterns it can be. null matches your picture.
   - [`settings banner set`](#settings-banner-set) Set your banner: a preset, an image of your own, or match (follow your picture).
   - [`settings test-ai`](#settings-test-ai) Grade a fixed sample answer with the configured providers, to check keys and models. Costs a fraction of a cent.
-  - [`settings onboarding`](#settings-onboarding) Whether first-run setup would show (not done and no decks yet), and the comfort level picked there.
+  - [`settings onboarding`](#settings-onboarding) Read legacy setup status for older clients.
   - [`settings consent list`](#settings-consent-list) Who AI grading and Ask send to with the current settings, and whether you agreed to each. Only the iPhone app asks.
   - [`settings consent agree`](#settings-consent-agree) Agree to send to an AI provider: cards and answers for grading, messages for Ask. Only the iPhone app asks for it.
   - [`settings consent withdraw`](#settings-consent-withdraw) Take back your OK for an AI provider: in the iPhone app nothing more goes to it until you agree again.
@@ -597,6 +597,7 @@ These work on every command, before or after the command words.
   - [`plugin permissions`](#plugin-permissions) Grant or revoke permissions for an installed plugin (user-only).
   - [`plugin uninstall`](#plugin-uninstall) Uninstall a plugin and remove its collection storage (user-only).
 - **agent**: The in-app assistant: ask it to change your collection, list and manage its conversations (`etude agent` alone runs `list`)
+  - [`agent readiness`](#agent-readiness) Check whether the assistant can answer without contacting a provider or starting an external agent.
   - [`agent ask`](#agent-ask) Send a message to the assistant and wait for its reply. It can run Etude commands on the collection.
   - [`agent edit`](#agent-edit) Rewrite one of your messages and send it again: the conversation goes back to just before it, and the assistant answers the new words.
   - [`agent btw`](#agent-btw) Ask something on the side of a conversation: a new side chat that knows the conversation as it is now (even mid-reply) answers, and the conversation itself isn't touched.
@@ -734,6 +735,7 @@ etude deck create <deck> [flags]
 
 | Flag | Type | Description |
 | --- | --- | --- |
+| `--create-only` | boolean | Reject an existing deck or an archived parent instead of merging. |
 | `--preset <VALUE>` | string | Use this preset. |
 | `--description <VALUE>` | string | Markdown description (`-` reads stdin). |
 | `--description-file <PATH>` | string | Read the description from a file (`-` for stdin). |
@@ -1587,11 +1589,13 @@ etude item add [flags]
 | `--notes <VALUE>` | string | Private notes (`-` reads stdin). |
 | `--notes-file <PATH>` | string | Read notes from a file. |
 | `--upsert` | boolean | Update the item when the id exists with different content. |
+| `--expected-deck <VALUE>` | string | With --create-only, require this deck id or `new` to avoid a name conflict. Returns deckId too. |
+| `--create-only` | boolean | Create atomically and return the card ids. Reuse --id to retry without overwriting. Incompatible with --upsert. |
 | `--dry-run` | boolean | Show what would change without writing anything. |
 
 Any other `--<field> VALUE` or `--<field>-file PATH` sets that field of the item (see `etude type show <type>` for field names).
 
-Output: { result: created|updated|unchanged, item: { id, type, deck, tags, title, cards: [{ cardId, face, state, due }] } }
+Output: { result: created|updated|unchanged, item: { id, type, deck, tags, title, cards: [{ cardId, face, state, due }] } }; with --create-only: { itemId, deck, cardIds: number[], created: boolean }
 
 ```sh
 etude item add --deck "Spanish" --front "el perro" --back "the dog" -t vocab
@@ -3118,7 +3122,7 @@ etude note import board.excalidraw
 
 Add the Notes tutorial: a folder of pages that shows what Notes can do, each with a short Try it yourself, and the deck Notes::Notes showcase with its cards.
 
-Notes adds it by itself the first time it opens on a collection, once: archiving or deleting it doesn't bring it back. Without --if-new this adds a fresh copy at the top level (its cards keep their history). --if-new does what opening Notes does: adds it only if this collection has never had it.
+Adds the examples on request or returns the existing tutorial's folder and start page. Opening Notes never imports examples.
 
 ```
 etude note tutorial [flags]
@@ -3128,7 +3132,7 @@ etude note tutorial [flags]
 
 | Flag | Type | Description |
 | --- | --- | --- |
-| `--if-new` | boolean | Only if this collection has never had it (what opening Notes does). |
+| `--if-new` | boolean | Legacy automatic request; does nothing. Omit this flag to add examples. |
 | `--dry-run` | boolean | Show what would change without writing anything. |
 
 Output: { added, reason?: seen|exists, root, start, notes, items }
@@ -4538,15 +4542,20 @@ etude view sidebar-items [flags]
 | `--show <ROUTE> (repeatable)` | string | Show this sidebar route or screen name (repeatable; e.g. /start, /agents, calendar, notes). |
 | `--hide <ROUTE> (repeatable)` | string | Hide this sidebar route or screen name (repeatable; e.g. /start, /market, types). |
 | `--only <ROUTES>` | string | Comma-separated sidebar routes or names to keep visible; hides all others. |
+| `--compact-navigation <on\|off>` | string | Opt into compact navigation or return to the classic shell. Use alone. |
+| `--show-all <on\|off>` | string | Temporarily show every sidebar tool or restore previous visibility. Editing the expanded layout keeps it. Use alone. |
 | `--reset` | boolean | Show all 10 sidebar items and reset workspace mode to study. |
 
-Output: { visible, hidden, mode, home } (plus { done, note? } when updated)
+Output: { visible, hidden, mode, home, compactNavigation?, showAllTools? } (plus { done, note? } when updated)
 
 ```sh
 etude view sidebar-items
 etude view sidebar-items --hide=/market --hide=/types
 etude view sidebar-items --show=/agenda --hide=/archive
 etude view sidebar-items --only=/agents,/notes
+etude view sidebar-items --compact-navigation=on
+etude view sidebar-items --show-all=on
+etude view sidebar-items --show-all=off
 etude view sidebar-items --reset
 ```
 
@@ -4583,7 +4592,7 @@ etude view workspace study
 
 <a id="view-home"></a>
 
-Inspect or set the default startup home route (home/start -> /start, library -> /, notes -> /notes, etudex/agents -> /agents, agenda/calendar -> /agenda).
+Inspect or set the default startup home route (home/start -> /start, decks/library -> /, notes -> /notes, etudex/agents -> /agents, agenda/calendar -> /agenda).
 
 ```
 etude view home [route] [flags]
@@ -4593,7 +4602,7 @@ etude view home [route] [flags]
 
 | Argument | Description |
 | --- | --- |
-| `route` (optional) | Startup home: home (/start), library (/), notes (/notes), etudex/agents (/agents), or agenda (/agenda). Leave out to inspect the current startup home. |
+| `route` (optional) | Startup home: home (/start), decks/library (/), notes (/notes), etudex/agents (/agents), or agenda (/agenda). Leave out to inspect the current startup home. |
 
 | Flag | Type | Description |
 | --- | --- | --- |
@@ -4613,7 +4622,7 @@ etude view home agenda
 
 <a id="view-go"></a>
 
-Go to another screen of the app: home (/start), library (/), notes, etudex (/agents), calendar, agenda, study (with ?deck=…), browse, stats, archive, types, market, settings, or any path.
+Go to another screen of the app: home (/start), decks/library (/), notes, etudex (/agents), calendar, agenda, study (with ?deck=…), browse, stats, archive, types, market, settings, or any path.
 
 ```
 etude view go <route>
@@ -5338,6 +5347,7 @@ etude study counts [flags]
 | --- | --- | --- |
 | `--deck <NAME>` | string | Limit to this deck and its subdecks. |
 | `--query <SEARCH>` | string | Limit to cards matching a search (see `Search language`). Also `--q`. |
+| `--card-ids <ID,ID,...>` | string | Only these comma-separated card ids from the eligible queue, after daily limits (at most 1000). |
 | `--ahead` | boolean | Study ahead: nothing has to be due. Every card in the scope, soonest due first, no daily limits; ratings are real reviews. |
 | `--warmup` | boolean | Review-only warm-up queue ordered by highest FSRS retrievability first (skips new cards). |
 | `--no-new` | boolean | Skip new cards and return only learning and review cards. |
@@ -5370,6 +5380,7 @@ etude study next [flags]
 | --- | --- | --- |
 | `--deck <NAME>` | string | Limit to this deck and its subdecks. |
 | `--query <SEARCH>` | string | Limit to cards matching a search (see `Search language`). Also `--q`. |
+| `--card-ids <ID,ID,...>` | string | Only these comma-separated card ids from the eligible queue, after daily limits (at most 1000). |
 | `--ahead` | boolean | Study ahead: nothing has to be due. Every card in the scope, soonest due first, no daily limits; ratings are real reviews. |
 | `--warmup` | boolean | Review-only warm-up queue ordered by highest FSRS retrievability first (skips new cards). |
 | `--no-new` | boolean | Skip new cards and return only learning and review cards. |
@@ -5434,6 +5445,7 @@ etude study submit <ref> [flags]
 | Flag | Type | Description |
 | --- | --- | --- |
 | `--seed <N>` | number | The seed from `study next`/`study card`. Required, so the grade matches what was shown. |
+| `--no-ai` | boolean | Use only local graders and skip AI feedback. If a model would be needed, save the answer for self-review. |
 | `-a, --answer <VALUE>` | string | The learner's answer, verbatim (`-` reads stdin). Parsed as JSON when it starts with `[`, `{` or `"` (`["1.2"]` for numeric parts, `["o0"]` for mcq); anything else is kept as typed. --text forces text. |
 | `--answer-file <PATH>` | string | Read the answer from a file (`-` for stdin). |
 | `--text` | boolean | Treat the answer as plain text even if it looks like JSON. |
@@ -5521,6 +5533,7 @@ etude study answer <ref> [flags]
 | Flag | Type | Description |
 | --- | --- | --- |
 | `--seed <N>` | number | The seed the card was shown with. |
+| `--no-ai` | boolean | Use only local graders and skip AI feedback. If a model would be needed, save the answer for self-review. |
 | `-a, --answer <VALUE>` | string | The learner's answer, verbatim (`-` reads stdin). Parsed as JSON when it starts with `[`, `{` or `"` (`["1.2"]` for numeric parts, `["o0"]` for mcq); anything else is kept as typed. --text forces text. |
 | `--answer-file <PATH>` | string | Read the answer from a file (`-` for stdin). |
 | `--text` | boolean | Treat the answer as plain text even if it looks like JSON. |
@@ -5554,6 +5567,7 @@ etude study undo [flags]
 
 | Flag | Type | Description |
 | --- | --- | --- |
+| `--expected-review <N>` | number | Only undo if this is still the latest review id on this device. |
 | `--dry-run` | boolean | Show what would change without writing anything. |
 
 Output: { undone: { cardId, itemId } | null }
@@ -6435,7 +6449,7 @@ etude settings get ai.feedback.model
 
 Change settings with dotted key=value pairs (JSON values when they parse).
 
-Examples of keys: dayStartHour, learnAheadMinutes, newPerDay (default new cards per day for decks without their own limit; whole number, 0 or more), reviewsPerDay (default maximum reviews per day for decks without their own limit; whole number, 0 or more), desiredRetention (default FSRS target retention, 0.5–1), learningSteps (default learning steps, e.g. "1m 10m" or '["1m","10m"]'), relearningSteps (default relearning steps, e.g. "10m"), newOrder (added|added-desc|random|deck), reviewOrder (due|retrievability|retrievability-desc|random), newMix (mix|first|last), burySiblings (true|false), buryReviewSiblings (true|false), newCardsIgnoreReviewLimit (true|false), leechThreshold (whole number, 0 disables), leechAction (tag|suspend), maxAnswerSeconds (whole number, 0 uncapped), audioAutoplay (true|false), showButtonIntervals (true|false), showRemainingCount (true|false), showCardTimer (true|false), spaceAnswersCard (true|false), audioInterruptOnAnswer (true|false), minimalReviewChrome (true|false), reduceMotion (system|on|off), ai.autoFeedback (ai-graded|wrong-or-partial|always|never), ai.language, ai.decision (null disables the decision model), ai.decision.model, ai.feedback.model, ai.feedback.url, ai.feedback.apiKeyEnv, ai.vision, onboarding.level (simple|standard|tinker), onboarding.done, fun (true shows Minimi, the mascot; false keeps the plain ε), minimi (Minimi's personality in your words, the same text as his profile's in `etude agents`; empty keeps his usual one), agentProfiles and agentProfile (who you talk to in Ask and the default one; easier with `etude agents`), minimiFace (the face he wears: deadpan, wink, proud, smug, hi, wand, close, curious, reading, sleepy, shocked or thinking), accent (the app's accent over any theme: green, teal, blue, violet, pink, red, orange, amber, graphite, a #rrggbb color, or null for the theme's own), avatar (your picture: {kind:"char",id}, {kind:"emoji",e,bg}, {kind:"photo",media}, or null for your initial; see `etude settings avatar`), banner (the cover behind your picture: a preset id like sky or night, image:files/<sha>.<ext>[:y], or null to match your picture; see `etude settings banner`), name (your name in the app, up to 40 characters; empty uses the account's), vim (true turns on Vim keys in Notes' file editor), sounds (false silences the pop when you tick a to-do and the chime when a list is done), holiday (auto puts Minimi in his Christmas outfit with the extras from Nov 15 to Jan 6; on or off forces it), holidayDecor (none, few for a garland and a holly sprig on today's session, or cozy for a warm glow too), holidaySnow (true lets a few slow flakes fall outside the study screen), ai.agents (the external agents Ask Etude can use over ACP: a JSON list of { id, name, command, args, env?, cwd? }; only you can set it, never the assistant or `etude mcp`). API keys themselves live in the environment or $ETUDE_HOME/.env (see `etude settings key set`), never in settings.
+Examples of keys: dayStartHour, learnAheadMinutes, newPerDay (default new cards per day for decks without their own limit; whole number, 0 or more), reviewsPerDay (default maximum reviews per day for decks without their own limit; whole number, 0 or more), desiredRetention (default FSRS target retention, 0.5–1), learningSteps (default learning steps, e.g. "1m 10m" or '["1m","10m"]'), relearningSteps (default relearning steps, e.g. "10m"), newOrder (added|added-desc|random|deck), reviewOrder (due|retrievability|retrievability-desc|random), newMix (mix|first|last), burySiblings (true|false), buryReviewSiblings (true|false), newCardsIgnoreReviewLimit (true|false), leechThreshold (whole number, 0 disables), leechAction (tag|suspend), maxAnswerSeconds (whole number, 0 uncapped), audioAutoplay (true|false), showButtonIntervals (true|false), showRemainingCount (true|false), showCardTimer (true|false), spaceAnswersCard (true|false), audioInterruptOnAnswer (true|false), minimalReviewChrome (true|false), reduceMotion (system|on|off), ai.assistantEnabled, ai.gradingEnabled and ai.floatingAsk (independent true|false switches; off on new collections, changing them preserves providers), ai.autoFeedback (ai-graded|wrong-or-partial|always|never), ai.language, ai.decision (null disables the decision model), ai.decision.model, ai.feedback.model, ai.feedback.url, ai.feedback.apiKeyEnv, ai.vision, onboarding.level (simple|standard|tinker), onboarding.done, fun (true shows Minimi, the mascot; false keeps the plain ε), minimi (Minimi's personality in your words, the same text as his profile's in `etude agents`; empty keeps his usual one), agentProfiles and agentProfile (who you talk to in Ask and the default one; easier with `etude agents`), minimiFace (the face he wears: deadpan, wink, proud, smug, hi, wand, close, curious, reading, sleepy, shocked or thinking), accent (the app's accent over any theme: green, teal, blue, violet, pink, red, orange, amber, graphite, a #rrggbb color, or null for the theme's own), avatar (your picture: {kind:"char",id}, {kind:"emoji",e,bg}, {kind:"photo",media}, or null for your initial; see `etude settings avatar`), banner (the cover behind your picture: a preset id like sky or night, image:files/<sha>.<ext>[:y], or null to match your picture; see `etude settings banner`), name (your name in the app, up to 40 characters; empty uses the account's), vim (true turns on Vim keys in Notes' file editor), sounds (false silences the pop when you tick a to-do and the chime when a list is done), holiday (auto puts Minimi in his Christmas outfit with the extras from Nov 15 to Jan 6; on or off forces it), holidayDecor (none, few for a garland and a holly sprig on today's session, or cozy for a warm glow too), holidaySnow (true lets a few slow flakes fall outside the study screen), ai.agents (the external agents Ask Etude can use over ACP: a JSON list of { id, name, command, args, env?, cwd? }; only you can set it, never the assistant or `etude mcp`). API keys themselves live in the environment or $ETUDE_HOME/.env (see `etude settings key set`), never in settings.
 
 ```
 etude settings set <pairs...> [flags]
@@ -6455,6 +6469,7 @@ Output: { changed: { key: { from, to } }, settings }
 
 ```sh
 etude settings set dayStartHour=4
+etude settings set ai.assistantEnabled=true ai.floatingAsk=true ai.gradingEnabled=false
 etude settings set newPerDay=30 reviewsPerDay=250 desiredRetention=0.88
 etude settings set showCardTimer=true minimalReviewChrome=true reduceMotion=on
 etude settings set leechThreshold=6 leechAction=suspend maxAnswerSeconds=90
@@ -6608,9 +6623,9 @@ Output: { verdict?, verdictError?, feedback?, feedbackError? }
 
 <a id="settings-onboarding"></a>
 
-Whether first-run setup would show (not done and no decks yet), and the comfort level picked there.
+Read legacy setup status for older clients.
 
-Setup shows only while onboarding.done is false and the collection has no decks; a collection with decks is marked done when this is read, so existing users never see it. Settings → About → Run setup again opens it on any collection. The level (simple|standard|tinker) only changes what setup offers.
+The current app opens the workspace directly. For compatibility, show reports whether legacy setup would appear (not done and no decks); reading this status with existing decks marks it done. The stored level is simple, standard or tinker. These fields never grant consent or select a workspace layout.
 
 ```
 etude settings onboarding
@@ -9587,6 +9602,32 @@ etude plugin uninstall pomodoro --yes
 ## agent
 
 The in-app assistant: ask it to change your collection, list and manage its conversations.
+
+### etude agent readiness
+
+<a id="agent-readiness"></a>
+
+Check whether the assistant can answer without contacting a provider or starting an external agent.
+
+```
+etude agent readiness [flags]
+```
+
+*read-only*
+
+| Flag | Type | Description |
+| --- | --- | --- |
+| `-c, --conversation <ID>` | string | Use this conversation's profile and model. |
+| `-p, --profile <ID>` | string | Profile for a new chat (default: the default profile). |
+| `-m, --model <REF>` | string | Model ref to check instead of the selected model. |
+| `--harness <ID>` | string | Harness id for an external profile. |
+
+Output: { status: off | unconfigured | ready | unavailable | error, reason? }
+
+```sh
+etude agent readiness
+etude agent readiness --profile tutor
+```
 
 ### etude agent ask
 

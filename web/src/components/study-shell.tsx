@@ -2,7 +2,8 @@
 // the result layer (verdict, Minimi's feedback, the follow-up chat) and the bottom strip whose one main
 // button changes its verb. Styles are the `st-*` block in index.css.
 import { forwardRef, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, Loader2, Plus, SendHorizontal } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Loader2, Plus, SendHorizontal } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Markdown } from "@/components/markdown";
 import { ChatGptReauthNotice, isChatGptReauthError } from "@/components/settings-chatgpt";
 import { api, humanInterval, type Rating, type StudyCard, type TypeSummary } from "@/lib/api";
@@ -79,11 +80,11 @@ export function ratingLabel(r: Rating): string {
 }
 
 /** "Etude Showcase › Week 1 › Recall": the studied deck as the back button, the card's subdeck path beside it. */
-export function StudyTop({ title, crumb, onBack, children }: { title: string; crumb?: string[]; onBack(): void; children?: ReactNode }) {
+export function StudyTop({ title, crumb, onBack, backLabel, children }: { title: string; crumb?: string[]; onBack(): void; backLabel?: string; children?: ReactNode }) {
   const { t } = useI18n();
   return (
     <header className="st-top">
-      <button className="st-back" onClick={onBack} title={t("study.backToLibrary")} aria-label={t("study.backAria", { title })}>
+      <button className="st-back" onClick={onBack} title={backLabel ?? t("study.backToLibrary")} aria-label={backLabel ?? t("study.backAria", { title })}>
         <ChevronLeft className="size-4" strokeWidth={2} />
         <span>{title}</span>
       </button>
@@ -471,14 +472,34 @@ export function AskTab({ fun, onClick }: { fun: boolean; onClick(): void }) {
   );
 }
 
+const captions: Record<Rating, string> = { 1: "reviewGuide.again", 2: "reviewGuide.hard", 3: "reviewGuide.good", 4: "reviewGuide.easy" };
+
+export function RatingHelp() {
+  const { t } = useI18n();
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button className="st-guide-help" aria-label={t("reviewGuide.help")}><CircleHelp className="size-[18px]" /></button>
+      </PopoverTrigger>
+      <PopoverContent side="top" collisionPadding={12} className="st-guide-glossary text-sm" aria-label={t("reviewGuide.help")}>
+        <p>{t("reviewGuide.prompt")}</p>
+        <dl>{([1, 2, 3, 4] as Rating[]).map((rating) => (
+          <div key={rating} className="contents"><dt>{ratingLabel(rating)}</dt><dd>{t(captions[rating])}</dd></div>
+        ))}</dl>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 /** Rating style A: outlined keys with the real interval, a ring in the colour of the highlighted one. */
-export function Ratings({ card, selected, practice, showIntervals = true, onRate }: { card: StudyCard; selected: Rating; practice?: boolean; showIntervals?: boolean; onRate(r: Rating): void }) {
+export function Ratings({ card, selected, practice, guide, showIntervals = true, onRate }: { card: StudyCard; selected: Rating | null; practice?: boolean; guide?: boolean; showIntervals?: boolean; onRate(r: Rating): void }) {
   const { t } = useI18n();
   return (
     <div className="st-rt" role="group" aria-label={t("study.rating.groupAria")}>
       {([1, 2, 3, 4] as Rating[]).map((r) => (
         <button key={r} className={cn("st-rb", `r${r}`, selected === r && "sel")} onClick={() => onRate(r)} aria-keyshortcuts={String(r)}>
           <span className="nm">{ratingLabel(r)}</span>
+          {guide && <span className="st-guide-caption">{t(captions[r])}</span>}
           {(practice || showIntervals) && <small>{practice ? t("study.rating.practice") : humanInterval(card.intervals[r])}</small>}
           <kbd>{r}</kbd>
         </button>

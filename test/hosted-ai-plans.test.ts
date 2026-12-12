@@ -206,6 +206,7 @@ describe("hosted Etude AI & tiered Sync plans", () => {
     const etude = await Etude.open(":memory:", { home: dir });
     try {
       writeFileSync(join(dir, "account.json"), JSON.stringify({ server: mock.url, token: "tok_chat", deviceKey: "dev_chat" }));
+      etude.updateSettings({ ai: { ...etude.settings().ai, assistantEnabled: true } });
       const ag = agentFor(etude);
       const listed = await ag.models(true);
       const etudeGroup = listed.groups.find((g) => g.provider === "etude");
@@ -266,7 +267,7 @@ describe("hosted Etude AI & tiered Sync plans", () => {
     try {
       writeFileSync(join(dir, "account.json"), JSON.stringify({ server: mock.url, token: "tok_auto" }));
       // Even when autoFeedback stays "ai-graded", hosted AI suppresses auto-feedback on correct answers.
-      etude.updateSettings({ ai: { ...hostedSettings(mock.url), autoFeedback: "ai-graded" } });
+      etude.updateSettings({ ai: { ...hostedSettings(mock.url), gradingEnabled: true, autoFeedback: "ai-graded" } });
       etude.upsertItem({ id: "t.france", type: "free", deck: "Test", fields: { prompt: "Capital of France?", reference: "Paris" } });
       const cards = etude.db.all("SELECT id FROM cards WHERE item_id = ?", "t.france") as { id: number }[];
       assert.equal(cards.length, 1);

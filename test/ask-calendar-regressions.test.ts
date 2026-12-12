@@ -25,6 +25,7 @@ async function openTempEtude(t: TestContext, opts: { requireAiConsent?: boolean;
   const dir = mkdtempSync(join(tmpdir(), "etude-bh-ask-cal-"));
   const dbPath = join(dir, "etude.db");
   const e = await Etude.open(dbPath, { home: dir, requireAiConsent: opts.requireAiConsent ?? false });
+  e.updateSettings({ ai: { ...e.settings().ai, assistantEnabled: true } });
   if (opts.feedback !== undefined) {
     e.updateSettings({ ai: { ...e.settings().ai, decision: null, feedback: opts.feedback, autoFeedback: "never" } });
   }

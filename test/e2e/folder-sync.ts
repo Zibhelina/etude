@@ -158,7 +158,7 @@ try {
   const theirs = b.folderSync.mark(b.folders.idOf(dirB2) ?? `fs:${b.folders.open(dirB2, { name: "From the laptop" }).id}`);
   assert.equal(theirs.name, "From the laptop");
   await round();
-  await page.locator("[data-app-sidebar], aside, nav").getByText("Notebook", { exact: true }).first().click({ button: "right" });
+  await page.locator("[data-app-sidebar], aside, nav").getByText("Notes", { exact: true }).first().click({ button: "right" });
   await page.getByRole("menuitem", { name: "Open a folder from this computer…" }).click();
   const offered = page.locator("[data-synced-elsewhere]");
   await offered.waitFor({ timeout: 5000 });

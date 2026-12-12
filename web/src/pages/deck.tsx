@@ -9,9 +9,9 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Markdown } from "@/components/markdown";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
-import { BulkBar, CheckBox, groupItems, ItemEditor, ItemRow, NewItemDialog, OrderSelect, SearchHints } from "@/components/item-editor";
+import { BulkBar, CheckBox, groupItems, ItemEditor, ItemRow, OrderSelect, SearchHints } from "@/components/item-editor";
 import { DeckOptions, formatDeadline, type DeckFull } from "@/components/deck-options";
-import { api, type DeckNode, type LearnerSummary, type Preset, type SearchRow, type TypeSummary } from "@/lib/api";
+import { api, type DeckNode, type LearnerSummary, type Preset, type SearchRow } from "@/lib/api";
 import { SkinButton, SkinCard, SkinDialog } from "@/components/deck-skin";
 import { skinUrl } from "@/lib/deck-skins";
 import { etudeDownload, useEtudeSrc } from "@/lib/local-url";
@@ -19,7 +19,7 @@ import { fmtNumber, t as tr, useI18n } from "@/lib/i18n";
 import { navigate, useLocation, useReplaceRoute } from "@/lib/router";
 import { cn } from "@/lib/utils";
 import { Block, Breadcrumb, EmptyState, LinkRow, Page, Section } from "@/components/page";
-import { DeckCounts } from "@/pages/decks";
+import { DeckCounts, useDeckComposer } from "@/pages/deck-helpers";
 import { ChangeIconDialog, DeckIcon } from "@/components/deck-icon";
 import { hasPicture } from "@/lib/deck-icons";
 import { childrenOf, clashes, leafOf, moveDeck, MoveDeckDialog, parentOf } from "@/components/move-deck";
@@ -48,7 +48,8 @@ const DECK_TABS: ["overview" | "cards" | "options" | "manage", string][] = [
 export function DeckPage({ name }: { name: string }) {
   const { t } = useI18n();
   const [deck, setDeck] = useState<DeckFull | null>(null);
-  const [decks, setDecks] = useState<DeckNode[]>([]);
+  const [allDecks, setDecks] = useState<DeckNode[]>([]);
+  const decks = useMemo(() => allDecks.filter((node) => node.archived === deck?.archived), [allDecks, deck?.archived]);
   const [presets, setPresets] = useState<Preset[]>([]);
   const [tags, setTags] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -78,15 +79,18 @@ export function DeckPage({ name }: { name: string }) {
           .catch(() => {}),
       );
 
+  const reloadSeq = useRef(0);
   const reload = async () => {
+    const seq = ++reloadSeq.current;
     try {
       const [d, all, p] = await Promise.all([api.deck(name), api.decks(true), api.presets()]);
+      if (seq !== reloadSeq.current) return;
       setDeck(d);
-      setDecks(all.filter((node) => node.archived === d.archived));
+      setDecks(all);
       setPresets(p);
       setError(null);
     } catch (e) {
-      setError((e as Error).message);
+      if (seq === reloadSeq.current) setError((e as Error).message);
     }
   };
   useEffect(() => {
@@ -102,102 +106,154 @@ export function DeckPage({ name }: { name: string }) {
   const node = decks.find((d) => d.name === deck?.name);
   const children = useMemo(() => (deck ? decks.filter((d) => d.name.startsWith(deck.name + "::")) : []), [decks, deck?.name]);
 
-  if (error)
-    return (
-      <Page>
-        <EmptyState title={t("decks.detail.openErrorTitle")} action={<Button variant="outline" size="sm" onClick={() => navigate("/")}>{t("decks.detail.backToDecks")}</Button>}>{error}</EmptyState>
-      </Page>
-    );
-  if (!deck)
-    return (
-      <Page>
-        <div className="et-shimmer h-4 w-40 rounded-full" />
-        <div className="et-shimmer mt-4 h-8 w-72 rounded-xl" />
-        <div className="et-shimmer mt-8 h-28 rounded-[24px]" />
-      </Page>
-    );
+  const [created, setCreated] = useState(0);
+  const changed = () => { void reload(); void loadTags(); };
+  const { composer, start, open } = useDeckComposer(() => {
+    setCreated((n) => n + 1);
+    changed();
+  }, deck?.name);
+  // A Study handoff is a one-shot intent, not a tab or a persistent route.
+  const add = params.get("add") === "1";
+  useEffect(() => {
+    if (!add || !deck) return;
+    const next = new URLSearchParams(params);
+    next.delete("add");
+    replaceRoute(`/deck?${next}`);
+    if (!deck.archived) start();
+  }, [add, deck, params, replaceRoute, start]);
+
+  const Container = phone ? "div" : Page;
+  const page = (body: React.ReactNode) => <Container>{composer}{body}</Container>;
+  if (error && !deck) return page(
+    <EmptyState title={t("decks.detail.openErrorTitle")} action={<Button variant="outline" size="sm" onClick={() => navigate("/?library=1")}>{t("decks.detail.backToDecks")}</Button>}>{error}</EmptyState>,
+  );
+  if (!deck) return page(
+    <div className="phone:px-5">
+      <div className="et-shimmer h-4 w-40 rounded-full" />
+      <div className="et-shimmer mt-4 h-8 w-72 rounded-xl" />
+      <div className="et-shimmer mt-8 h-28 rounded-[24px]" />
+    </div>,
+  );
 
   const parts = deck.name.split("::");
   const work = node ? node.new + node.learning + node.review : 0;
   const back = parts.length > 1 ? parts.slice(0, -1).join("::") : "";
-  const breadcrumb = <Breadcrumb items={[{ label: deck.archived ? t("decks.common.archive") : t("decks.common.library"), onClick: () => navigate(deck.archived ? "/archive" : "/") }, ...parts.slice(0, -1).map((p, i) => ({ label: p, onClick: () => navigate(`/deck?name=${enc(parts.slice(0, i + 1).join("::"))}`) }))]} />;
+  const breadcrumb = <Breadcrumb items={[{ label: deck.archived ? t("decks.common.archive") : t("decks.common.decks"), onClick: () => navigate(deck.archived ? "/archive" : "/?library=1") }, ...parts.slice(0, -1).map((p, i) => ({ label: p, onClick: () => navigate(`/deck?name=${enc(parts.slice(0, i + 1).join("::"))}`) }))]} />;
   const updateSkin = (skin: string | null) => setDeck((d) => d && { ...d, config: { ...d.config, skin } });
-  const overviewText = (
+  const empty = node?.cards === 0;
+  const firstCard = empty && !deck.archived && (
+    <section className="deck-entry">
+      <h2>{t("deckEntry.start")}</h2>
+      <div className="deck-entry-actions">
+        <Button onClick={() => start()}><Plus />{t("deckEntry.first")}</Button>
+        <Button variant="outline" onClick={() => start("paste")}>{t("deckEntry.paste")}</Button>
+      </div>
+    </section>
+  );
+  const description = (
+    <TextSection
+      title={t("decks.detail.descriptionTitle")}
+      empty={t("decks.detail.descriptionEmpty")}
+      value={deck.description}
+      markdown
+      onSave={async (description) => {
+        await api.updateDeck(deck.name, { description });
+        await reload();
+      }}
+    />
+  );
+  const overviewText = (!empty || deck.description.trim()) && description;
+  const cardsTab = empty ? firstCard || <p>{t("decks.detail.noCardsTitle")}</p> : (
+    <DeckCards
+      deck={deck.name}
+      hasChildren={children.length > 0}
+      active={tab === "cards" && !open}
+      created={created}
+      onAdd={deck.archived ? undefined : () => start()}
+      onChanged={changed}
+    />
+  );
+  const optionsTab = (
+    <DeckOptions deck={deck} decks={decks} presets={presets} onChanged={reload}
+      renderInstructions={(canAdd) => {
+        const sources = allDecks.filter((d) => deck.name.startsWith(d.name + "::") && d.instructions.trim());
+        if (deck.instructions.trim() || canAdd) sources.unshift(deck);
+        if (!sources.length) return null;
+        return (
+          <details className="group/advanced">
+            <summary className="flex cursor-pointer list-none items-center gap-2 py-2 text-sm font-medium">
+              <ChevronRight className="size-4 group-open/advanced:rotate-90" />{t("wave1.advanced")}
+            </summary>
+            <div className="mt-4 space-y-5">
+              <h3 className="font-semibold">{t("wave1.aiGrading")}</h3>
+              {sources.map((source) => (
+                <TextSection
+                  key={source.id}
+                  title={sources.length > 1 || source.id !== deck.id ? source.name : t("decks.detail.instructionsTitle")}
+                  help={children.length || source.id !== deck.id ? t("deckEntry.instructionsWithSubdecks") : t("deckEntry.instructions")}
+                  empty={t("decks.detail.instructionsEmpty")}
+                  value={source.instructions}
+                  mono
+                  onSave={async (instructions) => {
+                    await api.updateDeck(source.name, { instructions });
+                    await reload();
+                  }}
+                />
+              ))}
+            </div>
+          </details>
+        );
+      }}
+    />
+  );
+  const manageTab = (
+    <div className="space-y-6">
+      {!overviewText && description}
+      <DangerZone deck={deck} decks={decks} hasChildren={children.length > 0} onMoved={(to) => navigate(`/deck?name=${enc(to)}&tab=manage`, { replace: true })} />
+    </div>
+  );
+  const header = (
     <>
-          <TextSection
-            title={t("decks.detail.descriptionTitle")}
-            empty={t("decks.detail.descriptionEmpty")}
-            value={deck.description}
-            markdown
-            onSave={async (description) => {
-              await api.updateDeck(deck.name, { description });
-              await reload();
-            }}
-          />
-          <TextSection
-            title={t("decks.detail.instructionsTitle")}
-            help={children.length ? t("decks.detail.instructionsHelpWithSubdecks") : t("decks.detail.instructionsHelp")}
-            empty={t("decks.detail.instructionsEmpty")}
-            value={deck.instructions}
-            mono
-            onSave={async (instructions) => {
-              await api.updateDeck(deck.name, { instructions });
-              await reload();
-            }}
-          />
+      <Header breadcrumb={breadcrumb} deck={deck} node={node} work={work} tags={tags} onSkinChange={updateSkin} phone={phone} subdecks={childrenOf(decks, deck.name).length} onChanged={reload} onRenamed={(to) => navigate(`/deck?name=${enc(to)}`, { replace: true })} />
+      {error && <p role="alert" className="mt-3 text-sm text-danger">{error}</p>}
     </>
   );
-  const cardsTab = (
-          <DeckCards
-            deck={deck.name}
-            hasChildren={children.length > 0}
-            active={tab === "cards"}
-            onChanged={() => {
-              reload();
-              loadTags();
-            }}
-          />
-  );
-  const optionsTab = <DeckOptions deck={deck} decks={decks} presets={presets} onChanged={reload} />;
-  const manageTab = <DangerZone deck={deck} decks={decks} hasChildren={children.length > 0} onMoved={(to) => navigate(`/deck?name=${enc(to)}&tab=manage`, { replace: true })} />;
 
   if (phone)
-    return (
-      <div>
+    return page(
+      <>
         <PhoneTitle
-          back={{ label: deck.archived ? t("decks.common.archive") : back ? leafOf(back) : t("decks.common.library"), onClick: () => navigate(deck.archived ? "/archive" : back ? `/deck?name=${enc(back)}` : "/") }}
+          back={{ label: deck.archived ? t("decks.common.archive") : back ? leafOf(back) : t("decks.common.decks"), onClick: () => navigate(deck.archived ? "/archive" : back ? `/deck?name=${enc(back)}` : "/?library=1") }}
           kicker={parts.length > 2 ? parts.slice(0, -2).join(" › ") : undefined}
           title={leafOf(deck.name)}
           className="pb-1 [&_h1]:hidden"
         />
         <div className="px-5">
-          <Header deck={deck} node={node} work={work} tags={tags} onSkinChange={updateSkin} phone subdecks={childrenOf(decks, deck.name).length} onChanged={reload} onRenamed={(to) => navigate(`/deck?name=${enc(to)}`, { replace: true })} onAddCards={tab === "cards" ? undefined : () => switchTab("cards")} />
+          {header}
         </div>
         <Tabs value={tab} onValueChange={switchTab} className="mt-7">
           <div className="sticky top-[calc(3rem+env(safe-area-inset-top))] z-10 border-b bg-background/95 px-5 backdrop-blur">
-            <TabsList variant="line" className="h-11 w-full justify-start gap-5 bg-transparent p-0">
+            <TabsList variant="line" className="h-11 w-full justify-start gap-5 overflow-x-auto rounded-none border-0 bg-transparent p-0">
               {DECK_TABS.map(([id, key]) => (
-                <TabsTrigger key={id} value={id} className="h-11 flex-none rounded-none border-0 px-0 text-[15px] shadow-none after:!bottom-0 after:bg-foreground data-[state=active]:bg-transparent data-[state=active]:shadow-none">{t(key)}</TabsTrigger>
+                <TabsTrigger key={id} value={id} className="h-11 flex-none rounded-none border-0 border-b-2 px-0 text-[15px] data-[state=active]:border-primary data-[state=active]:bg-transparent dark:data-[state=active]:bg-transparent">{t(key)}</TabsTrigger>
               ))}
             </TabsList>
           </div>
           <TabsContent value="overview" className="mt-0 flex flex-col gap-8 pb-4">
+            {firstCard && <div className="px-5 pt-4">{firstCard}</div>}
             {children.length > 0 && <DeckList decks={decks} parent={deck.name} label={t("decks.detail.subdecks")} onChanged={reload} />}
-            <div className="flex flex-col gap-8 px-5">
-              {overviewText}
-            </div>
+            {overviewText && <div className="px-5">{overviewText}</div>}
           </TabsContent>
           <TabsContent value="cards" className="mt-4 px-4">{cardsTab}</TabsContent>
           <TabsContent value="options" className="mt-6 px-4">{optionsTab}</TabsContent>
           <TabsContent value="manage" className="mt-6 px-4">{manageTab}</TabsContent>
         </Tabs>
-      </div>
+      </>,
     );
 
-  return (
-    <Page>
-      <Header breadcrumb={breadcrumb} deck={deck} node={node} work={work} tags={tags} onSkinChange={updateSkin} onChanged={reload} onRenamed={(to) => navigate(`/deck?name=${enc(to)}`, { replace: true })} onAddCards={tab === "cards" ? undefined : () => switchTab("cards")} />
-
+  return page(
+    <>
+      {header}
       <Tabs value={tab} onValueChange={switchTab} className="mt-8">
         <TabsList className="w-full sm:w-auto">
           {DECK_TABS.map(([id, key]) => (
@@ -206,6 +262,7 @@ export function DeckPage({ name }: { name: string }) {
         </TabsList>
 
         <TabsContent value="overview" className="mt-6 flex flex-col gap-8">
+          {firstCard}
           {children.length > 0 && <Subdecks parent={deck.name} decks={children} />}
           {overviewText}
         </TabsContent>
@@ -222,14 +279,14 @@ export function DeckPage({ name }: { name: string }) {
           {manageTab}
         </TabsContent>
       </Tabs>
-    </Page>
+    </>,
   );
 }
 
 const CARDS_PAGE = 200;
 
 /** Every card in the deck and its subdecks, with the same rows, filters and editor as Browse. */
-function DeckCards({ deck, hasChildren, active, onChanged }: { deck: string; hasChildren: boolean; active: boolean; onChanged(): void }) {
+function DeckCards({ deck, hasChildren, active, created, onAdd, onChanged }: { deck: string; hasChildren: boolean; active: boolean; created: number; onAdd?(): void; onChanged(): void }) {
   const { t, fmtNumber: fn } = useI18n();
   const [query, setQuery] = useState("");
   const [order, setOrder] = useState("relevance");
@@ -242,10 +299,8 @@ function DeckCards({ deck, hasChildren, active, onChanged }: { deck: string; has
   const [selected, setSelected] = useState<string | null>(() => params.get("item"));
   const shownSelected = useRetainedValue(selected);
   const [checked, setChecked] = useState<Set<string>>(new Set());
-  const [creating, setCreating] = useState(false);
   const [decks, setDecks] = useState<string[]>([]);
   const [tags, setTags] = useState<string[]>([]);
-  const [types, setTypes] = useState<TypeSummary[]>([]);
   const searchRef = useRef<HTMLInputElement>(null);
 
   const scoped = query.trim() ? `deck:"${deck}" (${query.trim()})` : `deck:"${deck}"`;
@@ -315,16 +370,15 @@ function DeckCards({ deck, hasChildren, active, onChanged }: { deck: string; has
       clearTimeout(t);
       runSeq.current++;
     };
-  }, [run]);
+  }, [run, created]);
   // A selection made under another search would act on cards that are no longer listed.
   useEffect(() => setChecked(new Set()), [query]);
 
   const reloadMeta = () => {
     api.decks().then((d) => setDecks(d.map((x) => x.name)));
     api.tags().then((t) => setTags(t.map((x) => x.tag)));
-    api.types().then(setTypes);
   };
-  useEffect(reloadMeta, []);
+  useEffect(reloadMeta, [created]);
 
   const open = (id: string | null) => {
     setSelected(id);
@@ -355,7 +409,6 @@ function DeckCards({ deck, hasChildren, active, onChanged }: { deck: string; has
 
   const items = useMemo(() => groupItems(rows), [rows]);
   const allChecked = items.length > 0 && items.every((r) => checked.has(r.itemId));
-  const emptyDeck = total === 0 && !query.trim();
 
   return (
     <div className="flex flex-col gap-3">
@@ -377,12 +430,11 @@ function DeckCards({ deck, hasChildren, active, onChanged }: { deck: string; has
               </button>
             )}
           </div>
-          <Button variant="outline" className="h-10 gap-1.5 px-3.5" onClick={() => setCreating(true)} aria-label={t("decks.detail.addCard")}><Plus className="size-4" /><span className="hidden min-[420px]:inline">{t("decks.detail.addShort")}</span></Button>
+          {onAdd && <Button variant="outline" className="h-10 gap-1.5 px-3.5" onClick={onAdd} aria-label={t("decks.detail.addCard")}><Plus className="size-4" /><span className="hidden min-[420px]:inline">{t("decks.detail.addShort")}</span></Button>}
         </div>
-        {!emptyDeck && <SearchHints onPick={(h) => setQuery((q) => (q ? `${q} ${h}` : h))} />}
+        <SearchHints onPick={(h) => setQuery((q) => (q ? `${q} ${h}` : h))} />
       </div>
 
-      {!emptyDeck && (
         <Section>
           <div className="flex min-h-11 items-center gap-2.5 border-b border-[var(--et-hairline)] px-3 text-xs text-muted-foreground sm:px-4">
             <CheckBox checked={allChecked} label={t("decks.detail.selectAll")} onClick={() => setChecked(allChecked ? new Set() : new Set(items.map((r) => r.itemId)))} />
@@ -440,13 +492,6 @@ function DeckCards({ deck, hasChildren, active, onChanged }: { deck: string; has
             </button>
           )}
         </Section>
-      )}
-
-      {emptyDeck && (
-        <EmptyState title={t("decks.detail.noCardsTitle")} action={<Button size="sm" className="gap-1.5" onClick={() => setCreating(true)}><Plus className="size-4" />{t("decks.detail.addCard")}</Button>}>
-          {t("decks.detail.noCardsBody")}
-        </EmptyState>
-      )}
 
       <Sheet open={Boolean(selected)} onOpenChange={(o) => !o && open(null)}>
         <SheetContent side="right" showCloseButton={false} className="w-full gap-0 overflow-y-auto p-0 sm:max-w-none lg:w-[min(56rem,calc(100vw-8rem))]">
@@ -477,13 +522,11 @@ function DeckCards({ deck, hasChildren, active, onChanged }: { deck: string; has
           )}
         </SheetContent>
       </Sheet>
-
-      <NewItemDialog open={creating} onOpenChange={setCreating} decks={decks} types={types} defaultDeck={deck} onCreated={(id) => { open(id); changed(); }} />
     </div>
   );
 }
 
-function Header({ deck, node, work, tags, breadcrumb, onSkinChange, onRenamed, onAddCards, onChanged, phone, subdecks = 0 }: { deck: DeckFull; node?: DeckNode; work: number; tags: string[]; breadcrumb?: React.ReactNode; onSkinChange(skin: string | null): void; onRenamed(to: string): void; onAddCards?(): void; onChanged(): void; phone?: boolean; subdecks?: number }) {
+function Header({ deck, node, work, tags, breadcrumb, onSkinChange, onRenamed, onChanged, phone, subdecks = 0 }: { deck: DeckFull; node?: DeckNode; work: number; tags: string[]; breadcrumb?: React.ReactNode; onSkinChange(skin: string | null): void; onRenamed(to: string): void; onChanged(): void; phone?: boolean; subdecks?: number }) {
   const { t, fmtNumber: fn } = useI18n();
   const [iconOpen, setIconOpen] = useState(false);
   const [skinOpen, setSkinOpen] = useState(false);
@@ -524,7 +567,7 @@ function Header({ deck, node, work, tags, breadcrumb, onSkinChange, onRenamed, o
 
   const deadline = deck.resolved.deadline && new Date(deck.resolved.deadline) > new Date() ? deck.resolved.deadline : null;
   const phoneMeta = [
-    t("decks.common.cardsCount", { count: node?.cards ?? 0, n: fn(node?.cards ?? 0) }),
+    ...(node?.cards ? [t("decks.common.cardsCount", { count: node.cards, n: fn(node.cards) })] : []),
     ...(subdecks ? [t("decks.common.subdecksCount", { count: subdecks, n: fn(subdecks) })] : []),
     ...(node?.doneToday ? [t("decks.detail.doneTodayPart", { n: fn(node.doneToday) })] : []),
   ].join(" · ");
@@ -579,7 +622,7 @@ function Header({ deck, node, work, tags, breadcrumb, onSkinChange, onRenamed, o
             <PhoneDeckHero deck={deck} node={node} work={work} card={card} addSkin={addSkin} meta={phoneMeta} onRename={() => setEditing(true)} onIcon={() => setIconOpen(true)} />
           )}
         </div>
-        <div className={cn(
+        {!!node?.cards && <div className={cn(
           "deck-practice mt-5 flex flex-col gap-5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between",
           phone ? "mt-4" : "lib-panel rounded-[24px] px-6 py-5",
         )}>
@@ -601,7 +644,7 @@ function Header({ deck, node, work, tags, breadcrumb, onSkinChange, onRenamed, o
           </div>
           <div className="flex flex-wrap gap-2">
             {deck.archived ? <span className="inline-flex items-center gap-2 py-2 text-sm text-muted-foreground"><Archive className="size-4" />{t("decks.detail.archivedBadge")}</span> : deck.resolved.mode === "watch" ? (
-              <Button size="lg" className={cn("flex-1 gap-2 px-6 sm:flex-none", phone && "h-[3.25rem] rounded-full text-[16px] pointer-coarse:h-[3.25rem]")} disabled={!node?.cards} title={t("decks.detail.watchTitle")} onClick={() => navigate(`/watch?deck=${enc(deck.name)}`)}>
+              <Button size="lg" className={cn("flex-1 gap-2 px-6 sm:flex-none", phone && "h-[3.25rem] rounded-full text-[16px] pointer-coarse:h-[3.25rem]")} title={t("decks.detail.watchTitle")} onClick={() => navigate(`/watch?deck=${enc(deck.name)}`)}>
                 <Eye className="size-4" />{t("decks.common.watch")}
               </Button>
             ) : (
@@ -611,9 +654,9 @@ function Header({ deck, node, work, tags, breadcrumb, onSkinChange, onRenamed, o
                     <Library className="size-4" />{t("decks.detail.openHome")}
                   </Button>
                 )}
-                <CustomStudy deck={deck.name} tags={tags} disabled={!node?.cards} phone={phone} adaptive={deck.resolved.adaptiveChallenge || deck.resolved.adaptivePace} />
-                {work || !node?.cards ? (
-                  <Button size="lg" className={cn("flex-1 gap-2 px-6 sm:flex-none", phone && "h-[3.25rem] rounded-full text-[16px] font-semibold pointer-coarse:h-[3.25rem]")} disabled={!work} onClick={() => navigate(`/study?deck=${enc(deck.name)}`)}>
+                <CustomStudy deck={deck.name} tags={tags} phone={phone} adaptive={deck.resolved.adaptiveChallenge || deck.resolved.adaptivePace} />
+                {work ? (
+                  <Button size="lg" className={cn("flex-1 gap-2 px-6 sm:flex-none", phone && "h-[3.25rem] rounded-full text-[16px] font-semibold pointer-coarse:h-[3.25rem]")} onClick={() => navigate(`/study?deck=${enc(deck.name)}`)}>
                     <Play className="size-4 fill-current" />{phone && work ? t("decks.detail.studyCount", { n: fn(work) }) : t("decks.common.practice")}
                   </Button>
                 ) : (
@@ -624,17 +667,12 @@ function Header({ deck, node, work, tags, breadcrumb, onSkinChange, onRenamed, o
               </>
             )}
           </div>
-        </div>
-
+        </div>}
       </div>
-      {phone && !card && <p className="mt-3 text-center text-[13.5px] text-muted-foreground tabular">{phoneMeta}</p>}
+      {deck.archived && !node?.cards && <p className="mt-4 text-sm text-muted-foreground">{t("decks.detail.archivedBadge")}</p>}
+      {phone && !card && phoneMeta && <p className="mt-3 text-center text-[13.5px] text-muted-foreground tabular">{phoneMeta}</p>}
       {!deck.archived && deadline && <Countdown deadline={deadline} margin={deck.resolved.deadlineMargin} />}
-      {!deck.archived && deck.resolved.mode !== "watch" && (deck.resolved.adaptiveChallenge || deck.resolved.adaptivePace) && <AdaptiveSummary deck={deck.name} hasNew={(node?.new ?? 0) > 0} />}
-      {node && node.cards === 0 && onAddCards && (
-        <Section className="mt-6">
-          <Block title={t("decks.detail.emptyBannerTitle")} description={t("decks.detail.emptyBannerBody")} aside={<Button size="sm" onClick={onAddCards}>{t("decks.detail.addCards")}</Button>} stackAside />
-        </Section>
-      )}
+      {!!node?.cards && !deck.archived && deck.resolved.mode !== "watch" && (deck.resolved.adaptiveChallenge || deck.resolved.adaptivePace) && <AdaptiveSummary deck={deck.name} hasNew={(node?.new ?? 0) > 0} />}
       {!deck.archived && !work && node && node.cards > 0 && (
         <p className="mt-4 text-sm text-muted-foreground">
           {node.nextDue ? t("decks.detail.nothingDueNext", { when: relativeShort(node.nextDue) }) : t("decks.detail.nothingDueCustom")}
@@ -648,7 +686,7 @@ function Header({ deck, node, work, tags, breadcrumb, onSkinChange, onRenamed, o
 function PhoneDeckHero({ deck, node, work, card, addSkin, meta, onRename, onIcon }: { deck: DeckFull; node?: DeckNode; work: number; card: React.ReactNode; addSkin: React.ReactNode; meta: string; onRename(): void; onIcon(): void }) {
   const { t, fmtNumber: fn } = useI18n();
   const watch = deck.resolved.mode === "watch";
-  const counts = watch ? (
+  const counts = !node?.cards ? null : watch ? (
     <span className="text-[14px] text-muted-foreground">{t("decks.detail.tourSummary", { count: node?.cards ?? 0, n: fn(node?.cards ?? 0) })}</span>
   ) : node ? (
     <DeckCounts d={node} className="text-[13.5px]" note={!work && node.nextDue ? t("decks.detail.nextShort", { when: relativeShort(node.nextDue) }) : undefined} />
@@ -667,7 +705,7 @@ function PhoneDeckHero({ deck, node, work, card, addSkin, meta, onRename, onIcon
             </div>
           </div>
           {counts && <div className="mt-2">{counts}</div>}
-          <p className="mt-1.5 text-[12.5px] text-muted-foreground tabular">{meta}</p>
+          {meta && <p className="mt-1.5 text-[12.5px] text-muted-foreground tabular">{meta}</p>}
         </div>
       </div>
     );
@@ -686,7 +724,7 @@ function PhoneDeckHero({ deck, node, work, card, addSkin, meta, onRename, onIcon
       <div className={cn("flex items-center gap-3", hasPicture(deck.icon) && "mt-3")}>
         <h1 className="lib-title min-w-0 flex-1 text-[1.9rem] leading-[1.12] font-semibold break-words">{leafOf(deck.name)}</h1>
       </div>
-      <div className="mt-2">{counts}</div>
+      {counts && <div className="mt-2">{counts}</div>}
     </div>
   );
 }
@@ -745,7 +783,7 @@ function Countdown({ deadline, margin }: { deadline: string; margin: number }) {
   );
 }
 
-function CustomStudy({ deck, tags, disabled, phone, adaptive }: { deck: string; tags: string[]; disabled?: boolean; phone?: boolean; adaptive?: boolean }) {
+function CustomStudy({ deck, tags, phone, adaptive }: { deck: string; tags: string[]; phone?: boolean; adaptive?: boolean }) {
   const { t, fmtNumber: fn } = useI18n();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
@@ -794,7 +832,7 @@ function CustomStudy({ deck, tags, disabled, phone, adaptive }: { deck: string; 
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="lg" className={cn("flex-1 gap-1.5 px-4 sm:flex-none", phone && "h-[3.25rem] flex-none rounded-full px-4 text-[15px] pointer-coarse:h-[3.25rem]")} disabled={disabled}>{phone ? t("decks.detail.customShort") : t("decks.detail.customStudy")}<ChevronDown className="size-4" /></Button>
+          <Button variant="outline" size="lg" className={cn("flex-1 gap-1.5 px-4 sm:flex-none", phone && "h-[3.25rem] flex-none rounded-full px-4 text-[15px] pointer-coarse:h-[3.25rem]")}>{phone ? t("decks.detail.customShort") : t("decks.detail.customStudy")}<ChevronDown className="size-4" /></Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-64 sm:w-64" collisionPadding={16}>
           <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">{t("decks.detail.customMenuLabel")}</DropdownMenuLabel>
@@ -961,7 +999,7 @@ function DangerZone({ deck, decks, hasChildren, onMoved }: { deck: DeckFull; dec
   const [moving, setMoving] = useState(false);
   const parent = parentOf(deck.name);
   const topClash = !!parent && clashes(decks, deck.name, "");
-  const deckActions = useDeckActions(() => navigate(deck.archived ? "/archive" : "/"));
+  const deckActions = useDeckActions(() => navigate(deck.archived ? "/archive" : "/?library=1"));
   return (
     <div className="flex flex-col gap-8">
       <Section title={t("decks.detail.manageElsewhere")}>

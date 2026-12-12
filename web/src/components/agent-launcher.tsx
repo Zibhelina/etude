@@ -5,6 +5,8 @@ import { toast } from "sonner";
 import { AgentAvatar } from "@/components/agent-avatar";
 import { Logo } from "@/components/logo";
 import { PointMenu } from "@/components/point-menu";
+import { useAgentReadiness } from "@/lib/agent";
+import { api } from "@/lib/api";
 import { AGENT_SHORTCUT, ASK_EVENT, ASK_PREFILL_EVENT, OPEN_EVENT, OPEN_KEY, WIDTH_KEY } from "@/lib/agent-events";
 import { MINIMI_PROFILE_ID, type ProfileView } from "@/lib/agent-profiles";
 import { useFunMode } from "@/lib/fun";
@@ -17,17 +19,44 @@ import { track, trackEvent } from "@/lib/telemetry";
 import { cn } from "@/lib/utils";
 import { isEtudexPath } from "@/lib/workbench-nav";
 
+/** The device-local hide is independent: the context menu can undo that, not an AI policy choice. */
+export function useAgentLauncher(profile: string) {
+  const [wanted, setWanted] = useState(false);
+  useEffect(() => {
+    let request = 0;
+    const load = (event?: Event) => {
+      const id = ++request;
+      if (event && event.type !== "focus") setWanted(false);
+      void api.settings({ fresh: !!event }).then(
+        (s) => { if (id === request) setWanted(s.ai.assistantEnabled !== false && s.ai.floatingAsk !== false); },
+        () => { if (id === request) setWanted(false); },
+      );
+    };
+    load();
+    window.addEventListener("focus", load);
+    window.addEventListener("etude:ai-settings-changed", load);
+    return () => {
+      request++;
+      window.removeEventListener("focus", load);
+      window.removeEventListener("etude:ai-settings-changed", load);
+    };
+  }, []);
+  return useAgentReadiness(wanted ? { profile } : null).status === "ready";
+}
+
 /**
  * Open state and width, shared by the launcher, the panel and the layout. `mini` is Minimi's small chat beside him
  * (Fun mode, desktop and iPad); `preferMini` says when ⌘J should open that one instead of the side panel.
  */
-export function useAgentPanel(preferMini: () => boolean = () => false) {
+export function useAgentPanel(preferMini: () => boolean = () => false, canOpen: () => boolean = () => true) {
   const [open, setOpenRaw] = useState(() => localStorage.getItem(OPEN_KEY) === "1");
   const [mini, setMini] = useState(false);
   const openNow = useRef(open);
   openNow.current = open;
   const prefer = useRef(preferMini);
   prefer.current = preferMini;
+  const allowed = useRef(canOpen);
+  allowed.current = canOpen;
   const setOpen = useCallback((v: boolean | ((o: boolean) => boolean)) => {
     setOpenRaw((o) => {
       const next = typeof v === "function" ? v(o) : v;
@@ -52,10 +81,17 @@ export function useAgentPanel(preferMini: () => boolean = () => false) {
     const h = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "j") {
         // Inside full-screen Etudex (/agents), the redundant right sidebar is suppressed; never mutate agent.open invisibly.
-        if (isEtudexPath(appPath())) return;
+        if (isEtudexPath(appPath()) || e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+        if ((e.target as HTMLElement | null)?.closest?.(".excalidraw")) return;
+        if (document.querySelector("[role=dialog], [role=alertdialog]")) return;
+        if (openNow.current) {
+          e.preventDefault();
+          setOpen(false);
+          return;
+        }
+        if (!allowed.current()) return;
         e.preventDefault();
-        if (openNow.current) setOpen(false);
-        else if (prefer.current()) setMini((m) => !m);
+        if (prefer.current()) setMini((m) => !m);
         else setOpen(true);
       }
     };

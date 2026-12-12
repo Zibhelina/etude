@@ -1,68 +1,80 @@
-// Phone only: the fifth tab. The places you visit less (card types, the Market, Settings) plus the
-// import and the update, so the tab bar can stay at four tabs and the ε.
-import { useEffect } from "react";
-import { Blocks, ChevronRight, CircleArrowUp, Settings, Store } from "lucide-react";
-import { navigate } from "@/lib/router";
-import { usePhone } from "@/lib/phone";
-import { PhoneTitle } from "@/components/phone-shell";
-import { Logo, Wordmark } from "@/components/logo";
+import { useEffect, useRef } from "react";
+import { ChevronRight, CircleArrowUp, CloudAlert } from "lucide-react";
+import { SettingsIcon } from "@/components/nav-icons";
+import { useMoreTools } from "@/components/more-tools";
 import { useUpdater } from "@/components/update-bar";
-import { ImportButton } from "@/pages/decks";
+import { OPEN_EVENT } from "@/lib/agent-events";
 import { useI18n } from "@/lib/i18n";
+import { usePhone } from "@/lib/phone";
+import { appPath, navigate } from "@/lib/router";
+import { shellDestination } from "@/lib/shell-navigation";
+import { useSidebarPrefs } from "@/lib/sidebar-prefs";
+import { useSyncProblem } from "@/lib/use-sync-problem";
 
+/** A real destination, including for old bookmarks and independent screen tabs. */
 export function MorePage() {
-  const { t, fmtNumber } = useI18n();
+  const { t } = useI18n();
   const phone = usePhone();
-  // The phone's last tab is You now (Settings with your profile on top), Card types sit in Browse and the
-  // Market has its own tab, so an old link to /more lands on Settings everywhere.
+  const { hidden } = useSidebarPrefs();
+  const { behind } = useUpdater();
+  const problem = useSyncProblem();
+  const page = useRef<HTMLElement>(null);
+  const { tools, actions, dialog, invoker } = useMoreTools(phone ? [] : hidden, (route) => {
+    // Open the phone's existing Ask sheet over More, not a redirect through Decks.
+    if (phone && route === "/agents") window.dispatchEvent(new Event(OPEN_EVENT));
+    else navigate(shellDestination(route));
+  });
+
   useEffect(() => {
-    navigate("/settings", { replace: true });
+    if (!phone || appPath() !== "/more") return;
+    // Back from a tool restores its row. Direct links never pop the user out of Etude.
+    const rows = page.current?.querySelectorAll<HTMLButtonElement>("[data-more-action]");
+    const last = Array.from(rows ?? []).find((el) => el.dataset.moreAction === history.state?.moreAction);
+    (last ?? page.current?.querySelector("h1"))?.focus();
+    const escape = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || e.isComposing || appPath() !== "/more") return;
+      if (document.querySelector('[role=dialog], [role=alertdialog], [role=menu], [data-agent-panel]')) return;
+      e.preventDefault();
+      if (history.state?.fromDock) history.back();
+      else navigate("/start", { replace: true });
+    };
+    window.addEventListener("keydown", escape);
+    return () => window.removeEventListener("keydown", escape);
   }, [phone]);
-  const { st, behind } = useUpdater();
-  const rows = [
-    { icon: Blocks, label: t("shell.nav.cardTypes"), sub: t("shell.more.cardTypesSub"), to: "/types" },
-    { icon: Store, label: "Market", sub: t("shell.more.marketSub"), to: "/market" },
-    { icon: Settings, label: t("shell.nav.settings"), sub: behind ? t("shell.more.updateReady") : t("shell.more.settingsSub"), to: "/settings", dot: behind > 0 },
-  ];
+
   return (
-    <div className="pb-6">
-      <PhoneTitle title={t("shell.more.title")} />
-      <div className="score-list">
-        {rows.map((r) => (
-          <button key={r.to} onClick={() => navigate(r.to)} className="flex min-h-[4.25rem] w-full items-center gap-4 px-5 text-left">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl border bg-card"><r.icon className="size-[18px] text-muted-foreground" /></span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-[16px]">{r.label}</span>
-              <span className="block truncate text-[13px] text-muted-foreground">{r.sub}</span>
-            </span>
-            {r.dot && <span className="size-2 rounded-full bg-highlight" aria-label={t("shell.update.availableAria")} />}
-            <ChevronRight className="size-4 shrink-0 text-muted-foreground/70" />
+    <section ref={page} className="more-page" data-more-page>
+      <h1 tabIndex={-1} className="outline-none">{t("shell.more.title")}</h1>
+      <nav aria-label={t("shell.more.title")} onClickCapture={(event) => {
+        const id = (event.target as Element).closest<HTMLElement>("[data-more-action]")?.dataset.moreAction;
+        if (id && phone) history.replaceState({ ...history.state, moreAction: id }, "");
+      }}>
+        {tools.map(({ id, label, icon, hint, select }) => (
+          <button type="button" key={id} data-more-action={id} className="more-row" onClick={select} aria-label={label} aria-description={hint ?? undefined}>
+            {icon}<span className="flex-1">{label}{hint && <small>{hint}</small>}</span><ChevronRight />
           </button>
         ))}
-      </div>
-
-      <div className="mt-8 px-5">
-        <div className="score-kicker mb-3">{t("shell.more.importHeading")}</div>
-        <ImportButton onDone={() => navigate("/")} phone />
-        <p className="mt-2 text-[13px] text-muted-foreground">{t("shell.more.importHelp")}</p>
-      </div>
-
-      {behind > 0 && st && (
-        <button onClick={() => navigate("/settings")} className="mx-5 mt-8 flex w-[calc(100%-2.5rem)] items-center gap-3 rounded-2xl border bg-card px-4 py-3.5 text-left">
-          <CircleArrowUp className="size-5 shrink-0 text-highlight" />
-          <span className="min-w-0 flex-1 text-[15px]">{st.kind === "git" ? t("shell.more.updateGit", { count: behind, n: fmtNumber(behind) }) : t("shell.update.versionOut", { version: st.latest ?? "" })}</span>
-          <ChevronRight className="size-4 text-muted-foreground" />
+        <div className="more-divider" />
+        {actions.map(({ id, label, icon, select }) => (
+          <button type="button" key={id} ref={id === "help" ? invoker : undefined} data-more-action={id} className="more-row" onClick={select}>
+            {icon}<span className="flex-1">{label}</span><ChevronRight />
+          </button>
+        ))}
+        <button type="button" className="more-row" data-more-action="settings" onClick={() => navigate("/settings")}>
+          <SettingsIcon className="size-5" /><span className="flex-1">{t("shell.nav.settings")}</span><ChevronRight />
         </button>
-      )}
-
-      <div className="mt-12 flex items-center gap-3 px-5 text-muted-foreground">
-        <Logo tile className="size-9 shrink-0 rounded-[9px]" />
-        <div className="min-w-0 text-[13px] leading-snug">
-          <Wordmark className="text-[1.05rem] text-foreground" />
-          <div>{st?.version ? t("shell.more.version", { version: st.version }) : t("shell.more.tagline")}</div>
-        </div>
-      </div>
-    </div>
+        {problem && (
+          <button type="button" className="more-row" data-more-action="sync" onClick={() => navigate("/settings#sync")}>
+            <CloudAlert /><span className="flex-1">{t(problem)}</span><ChevronRight />
+          </button>
+        )}
+        {behind > 0 && (
+          <button type="button" className="more-row" data-more-action="update" onClick={() => navigate("/settings#about")}>
+            <CircleArrowUp /><span className="flex-1">{t("shell.more.updateReady")}</span><ChevronRight />
+          </button>
+        )}
+      </nav>
+      {dialog}
+    </section>
   );
 }
-

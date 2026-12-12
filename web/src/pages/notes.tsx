@@ -1,10 +1,10 @@
 // Notes (beta): a tree of pages on the left, the open page on the right. Every change saves on its own
 // (a short pause after you stop typing, and when you leave the page). On a phone the tree is the list
 // screen and a page opens on its own.
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
-import { ChevronRight, Code2, FileCode2, FilePlus2, FolderInput, FolderPlus, GraduationCap, PenTool, Plus, RotateCw, SquareKanban } from "lucide-react";
+import { ChevronRight, Code2, FileCode2, FilePlus2, FolderInput, FolderPlus, PenTool, Plus, RotateCw, SquareKanban } from "lucide-react";
 import { EtudeLoadingScreen } from "@/components/etude-logo-fold";
 import type { NoteLinkOptions, PageRef } from "@/editor/note-link";
 import { isLocal } from "@/lib/transport";
@@ -12,7 +12,7 @@ import { jsonFetch } from "@/lib/http";
 import { fmtFixedPercent, fmtNumber, t as tr, useI18n } from "@/lib/i18n";
 import { NoteSaver, type SaveHooks as SaverHooks, type SaveState } from "@/lib/note-saver";
 import { api, ApiError, isFsId, type FolderStamps, type ViewTarget, type ViewCommand, type CanvasScene, type KanbanBoard, type Note, type NoteDoc, type NoteLook, type NoteSummary } from "@/lib/api";
-import { addBeforeNavigate, appPath, navigate, registerScreenPaneNavigator } from "@/lib/router";
+import { addBeforeNavigate, navigate, registerScreenPaneNavigator } from "@/lib/router";
 import { usePhone } from "@/lib/phone";
 import type { NoteEditorHandle } from "@/editor/note-editor";
 import { merge3, mergeDocs } from "../../../src/core/doc-merge.ts";
@@ -41,7 +41,7 @@ import {
   planCloseLastTab,
   shouldShowPaneTabs,
 } from "@/lib/workbench-nav";
-import { NoteStart, isStartTab, newStartTab, startShortcut } from "@/components/note-start";
+import { FirstNote, NoteStart, isStartTab, newStartTab, startShortcut, type StartActions } from "@/components/note-start";
 import { reportView, setViewHandler } from "@/lib/view-remote";
 import { OPEN_NOTE_EVENT, type OpenNoteDetail } from "@/components/agent-rich";
 import { isChatTab } from "@/lib/agent-dock";
@@ -101,12 +101,6 @@ import {
 export { titleHint } from "./notes/views";
 
 const SAVE_MS = 600;
-
-function renderSlots(template: string, slots: Record<string, React.ReactNode>): React.ReactNode {
-  return template.split(/(\0[a-z]+\0)/g).map((p, i) =>
-    p.startsWith("\0") && p.endsWith("\0") ? <Fragment key={i}>{slots[p.slice(1, -1)]}</Fragment> : p,
-  );
-}
 
 // ---------------------------------------------------------------- saving
 
@@ -251,6 +245,37 @@ type PaneCtx = {
   setPinned(ids: string[], on: boolean): Promise<void>;
   createFromStart(pane: string, title: string, newTab: boolean): Promise<void>;
 };
+
+// No database notes, but the open-folders request failed. Don't guess that the notebook is empty.
+function RetryNotebook({ reload }: { reload(): Promise<void> }) {
+  return (
+    <div className="notes-empty">
+      <button type="button" className="inline-flex min-h-11 items-center gap-2 px-4 text-sm" onClick={() => void reload().catch((e) => toast.error((e as Error).message))}>
+        <RotateCw className="size-4" />{tr("market.action.tryAgain")}
+      </button>
+    </div>
+  );
+}
+
+function startActions(ctx: PaneCtx, pane: string): StartActions {
+  return {
+    chat: () => {
+      if (!openScreen("/agents", "new")) navigate("/agents", { top: true });
+    },
+    // Replace the invoking tab. An untitled page starts with focus in its title editor.
+    page: () => ctx.createFromStart(pane, "", false),
+    canvas: () => void ctx.add(null, "canvas"),
+    board: () => void ctx.add(null, "kanban"),
+    file: ctx.newFile,
+    folder: () => void ctx.addFolder(null),
+    pdf: () => ctx.pickPdf(null),
+    tutorial: ctx.addTutorial,
+    importMd: ctx.importMd,
+    importVault: ctx.importVault,
+    openFolder: ctx.openFolder,
+    web: canWebTabs() ? () => ctx.pick(pane, webTabs.create(WEB_HOME), "replace") : undefined,
+  };
+}
 
 /** One open page and its own top bar, editor and saving. With one pane it scrolls with the window, as before. */
 function NotePane({ pane, noteId, tabs, ctx, focused, activePane, workbenchActive, multi, zoom, drawer, strip, plus }: {
@@ -1008,43 +1033,25 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, workbenchActiv
                 </div>
               }
             />
+          ) : (!noteId || isStartTab(noteId)) && ctx.startList?.length === 0 ? (
+            <FirstNote bar={fallbackTop} actions={startActions(ctx, pane)} />
           ) : isStartTab(noteId) ? (
-            list ? (
+            ctx.startList ? (
               <NoteStart
                 key={noteId}
-                list={ctx.startList ?? list}
+                list={ctx.startList}
                 phone={phone}
-                autoFocus={workbenchActive}
-                bar={
-                  <div className="note-topbar">
-                    {drawer}
-                    {strip}
-                    {plus}
-                    <span />
-                  </div>
-                }
+                autoFocus={workbenchActive && activePane}
+                bar={fallbackTop}
                 onOpen={(oid, tab) => ctx.pick(pane, oid, tab ?? "replace")}
                 onCreate={(title, nt) => void ctx.createFromStart(pane, title, nt)}
                 onPin={(n, on) => void ctx.setPinned([n.id], on)}
-                actions={{
-                  chat: () => {
-                    if (!openScreen("/agents", "new")) navigate("/agents", { top: true });
-                  },
-                  page: () => void ctx.add(null),
-                  canvas: () => void ctx.add(null, "canvas"),
-                  file: ctx.newFile,
-                  folder: () => void ctx.addFolder(null),
-                  pdf: () => ctx.pickPdf(null),
-                  importMd: ctx.importMd,
-                  importVault: ctx.importVault,
-                  openFolder: ctx.openFolder,
-                  // A web page where the New tab was, like a browser's.
-                  web: canWebTabs() ? () => ctx.pick(pane, webTabs.create(WEB_HOME), "replace") : undefined,
-                }}
+                actions={startActions(ctx, pane)}
               />
             ) : (
-              <article className="note-page" data-note-loading>
+              <article className="note-page" data-note-loading={!list ? "" : undefined}>
                 {fallbackTop}
+                {list && <RetryNotebook reload={ctx.reload} />}
               </article>
             )
           ) : shown && shown.local && shown.kind === "file" && shown.content === null ? (
@@ -1188,29 +1195,6 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, workbenchActiv
                 <EtudeLoadingScreen size={88} label={tr("decks.common.loading")} className="min-h-[calc(100dvh-96px)] p-6 pb-12" />
               ) : null}
             </article>
-          ) : list && list.length === 0 ? (
-            <div className="notes-empty">
-              <div className="text-[2.4rem]" aria-hidden>📝</div>
-              <h1 className="note-empty-title">{tr("notes.empty.title")}</h1>
-              <p className="max-w-sm text-[14px] text-muted-foreground">
-                {renderSlots(tr("notes.empty.body", { slash: "\0slash\0", link: "\0link\0", hash: "\0hash\0" }), {
-                  slash: <kbd>/</kbd>,
-                  link: <kbd>[[</kbd>,
-                  hash: <kbd>#</kbd>,
-                })}
-              </p>
-              <div className="mt-2 flex flex-wrap justify-center gap-2">
-                <button type="button" onClick={() => void ctx.add(null)} className="lib-raised inline-flex h-10 items-center gap-2 rounded-[10px] px-4 text-[14px] font-[600]">
-                  <FilePlus2 className="size-4" /> {tr("notes.menu.newPage")}
-                </button>
-                <button type="button" onClick={ctx.importVault} className="lib-raised inline-flex h-10 items-center gap-2 rounded-[10px] px-4 text-[14px] font-[600]">
-                  <FolderInput className="size-4" /> {tr("notes.empty.importVault")}
-                </button>
-                <button type="button" onClick={ctx.addTutorial} className="lib-raised inline-flex h-10 items-center gap-2 rounded-[10px] px-4 text-[14px] font-[600]">
-                  <GraduationCap className="size-4" /> {tr("notes.menu.tutorial")}
-                </button>
-              </div>
-            </div>
           ) : (
             <article className="note-page">{fallbackTop}</article>
           )}
@@ -1230,12 +1214,9 @@ let revealedPage: string | null = null;
 export function NotesPage({
   id,
   active = true,
-  deferTutorial = false,
 }: {
   id: string | null;
   active?: boolean;
-  /** Wait until first-run onboarding check completes so tutorial deck import does not suppress onboarding. */
-  deferTutorial?: boolean;
 }) {
   const { t: tr, fmtNumber } = useI18n();
   const activeRef = useRef(active);
@@ -1251,7 +1232,7 @@ export function NotesPage({
   const [disk, setDisk] = useState<Disk>({ roots: [], dirs: {} });
   const diskRef = useRef(disk);
   diskRef.current = disk;
-  const [diskOk, setDiskOk] = useState(false);
+  const [diskOk, setDiskOk] = useState<boolean | null>(() => isLocal() ? false : null);
   const [folderDialog, setFolderDialog] = useState(false);
   // Starting or stopping Sync for a folder on this computer.
   const [syncAsk, setSyncAsk] = useState<{ kind: "on" | "off"; id: string; name: string } | null>(null);
@@ -1408,7 +1389,8 @@ export function NotesPage({
     const run = (async () => {
       const dirs = target && isFsId(target) ? fsAncestors(target) : [];
       const [notes] = await Promise.all([api.notes(), reloadDisk(dirs).catch(() => {})]);
-      setList(notes);
+      // A chat tab belongs to Etudex, never to the notebook tree or its start-page count.
+      setList(notes.filter((n) => !isChatTab(n.id)));
     })();
     if (!target) {
       reloadInFlight.current = run;
@@ -1420,33 +1402,11 @@ export function NotesPage({
   }, [reloadDisk]);
   const reload = useCallback(() => reloadFor(), [reloadFor]);
   const dirtyWhileBackground = useRef(false);
-  // The first time Notes opens on a collection it gets the tutorial (once: archived or deleted, it stays gone).
-  const seeded = useRef<{ root: string; start: string | null } | null>(null);
-  const tutorialTried = useRef(false);
   useEffect(() => {
-    if (!hasTreeDemand) return;
-    if (deferTutorial || !active) {
-      if (!listRef.current || dirtyWhileBackground.current) {
-        dirtyWhileBackground.current = false;
-        void reload().catch(() => {});
-      }
-      return;
-    }
-    if (tutorialTried.current) {
-      if (!listRef.current || dirtyWhileBackground.current) {
-        dirtyWhileBackground.current = false;
-        void reload().catch(() => {});
-      }
-      return;
-    }
-    tutorialTried.current = true;
+    if (!hasTreeDemand || (listRef.current && !dirtyWhileBackground.current)) return;
     dirtyWhileBackground.current = false;
-    void api
-      .notesTutorial(true)
-      .then((r) => void (r.added && r.root && (seeded.current = { root: r.root, start: r.start })), () => {})
-      .then(reload)
-      .catch((e) => toast.error((e as Error).message));
-  }, [deferTutorial, active, hasTreeDemand, reload]);
+    void reload().catch((e) => toast.error((e as Error).message));
+  }, [hasTreeDemand, reload]);
   // A canvas made from a page's /canvas block shows up in the tree.
   useEffect(() => {
     const h = () => {
@@ -1531,11 +1491,11 @@ export function NotesPage({
   }, []);
   // What the start page shows cards for: the tree's rows, and the pinned and lately opened files it doesn't list.
   const startList = useMemo(() => {
-    if (!list) return null;
+    if (!list || (!list.length && diskOk === null)) return null;
     const have = new Set(list.map((n) => n.id));
     const extra = marked.filter((n) => !have.has(n.id));
     return extra.length ? [...list, ...extra] : list;
-  }, [list, marked]);
+  }, [list, marked, diskOk]);
   const listRef = useRef(list);
   listRef.current = list;
 
@@ -1717,16 +1677,6 @@ export function NotesPage({
       return openIn(x, x.focus, effectiveId, mode);
     });
   }, [id, list, phone, active, captureAllScrolls]);
-  // Just added: its folder unfolds and Start here opens, unless the address asked for something else: another page,
-  // or a screen (a link to a Market entry or a deck opened for the first time goes where it points).
-  useEffect(() => {
-    const s = seeded.current;
-    if (!s || !list) return;
-    seeded.current = null;
-    setOpen(s.root, true);
-    const at = appPath() + location.search + location.hash;
-    if (!id && s.start && (at === "/" || at === "/notes")) navigate(`/notes?id=${encodeURIComponent(s.start)}`, { replace: true, top: true });
-  }, [list]);
   const lastActive = useRef(current);
   // …and the address follows the focused pane's tab ONLY while Notebook is active (never hijacking Etudex or App Room URLs).
   useEffect(() => {
@@ -2251,16 +2201,17 @@ export function NotesPage({
     el.addEventListener("pointercancel", up);
   };
 
-  // A fresh copy of the tutorial, on demand (right-click Notes, or the empty Notes page).
+  const [tutorialAsk, setTutorialAsk] = useState(false);
   const addTutorial = useCallback(async () => {
     const t = toast.loading(tr("notes.tutorial.adding"));
     try {
-      const r = await api.notesTutorial(false);
+      const r = await api.notesTutorial();
       if (!phone) setNotesPagesOpen(true);
       await reload();
       if (r.root) setOpen(r.root, true);
       if (r.start) navigate(`/notes?id=${encodeURIComponent(r.start)}`);
-      toast.success(tr("notes.tutorial.added"), { id: t, description: tr("notes.tutorial.addedDesc") });
+      if (r.added) toast.success(tr("notes.tutorial.added"), { id: t, description: tr("notes.tutorial.addedDesc") });
+      else toast.dismiss(t);
     } catch (e) {
       toast.error(tr("notes.tutorial.addError", { error: (e as Error).message }), { id: t });
     }
@@ -2985,14 +2936,14 @@ export function NotesPage({
       else if (a === "import-md") fileInput.current?.click();
       else if (a === "import-vault") folderInput.current?.click();
       else if (a === "open-folder") setFolderDialog(true);
-      else if (a === "tutorial") void addTutorial();
+      else if (a === "tutorial") setTutorialAsk(true);
       else if (a === "fold-all") {
         localStorage.setItem(OPEN_KEY, "[]");
         setOpenSet(new Set());
       }
     });
     return () => registerNotesActions(null);
-  }, [add, addFolder, addTutorial]);
+  }, [add, addFolder]);
 
   // A page dragged out of the sidebar onto the pages opens there: in a pane's tabs, its middle, or at an edge as a new pane.
   const outside = phone
@@ -3541,7 +3492,7 @@ export function NotesPage({
     reload,
     importVault: () => folderInput.current?.click(),
     openFolder: diskOk ? () => setFolderDialog(true) : undefined,
-    addTutorial: () => void addTutorial(),
+    addTutorial: () => setTutorialAsk(true),
     importMd: () => fileInput.current?.click(),
     pickPdf,
     newFile: () => setNewFileIn(null),
@@ -3575,6 +3526,18 @@ export function NotesPage({
           toast.success(tr("notes.toast.openedFolder", { name }), { description: synced ? tr("notes.toast.openedFolderSyncedDesc") : tr("notes.toast.openedFolderLocalDesc") });
         }}
       />
+      <AlertDialog open={tutorialAsk} onOpenChange={setTutorialAsk}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{tr("notes.menu.tutorial")}</AlertDialogTitle>
+            <AlertDialogDescription>{tr("wave1.examplesConfirm")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{tr("notes.common.cancel")}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void addTutorial()}>{tr("wave1.addExamples")}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <AlertDialog open={!!deleteAsk?.open} onOpenChange={(o) => !o && setDeleteAsk((d) => d && { ...d, open: false })}>
         <AlertDialogContent data-delete-ask>
           <AlertDialogHeader>
@@ -3667,7 +3630,9 @@ export function NotesPage({
       />
       {sidebarTree}
       {dnd.overlay}
-      {showTree && (
+      {showTree && list && !startList && <RetryNotebook reload={reload} />}
+      {showTree && startList?.length === 0 && <FirstNote bar={invites} actions={startActions(ctx, "phone")} />}
+      {showTree && !!startList?.length && (
         <aside className="notes-tree" aria-label={tr("notes.pagesAria")}>
           <div className="notes-tree-head">
             <span className="flex items-center gap-2 font-[650]">
@@ -3682,7 +3647,7 @@ export function NotesPage({
                   <DropdownMenuItem onSelect={() => folderInput.current?.click()}>{tr("notes.menu.importVault")}</DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => fileInput.current?.click()}>{tr("notes.menu.importFiles")}</DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => pickPdf(null)}>{tr("notes.menu.addPdf")}</DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => void addTutorial()}>{tr("notes.menu.tutorial")}</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => setTutorialAsk(true)}>{tr("notes.menu.tutorial")}</DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
               <button type="button" onClick={() => void add(null, "canvas")} aria-label={tr("notes.menu.newCanvas")} title={tr("notes.menu.newCanvas")} className="note-row-act is-visible">
@@ -3763,9 +3728,11 @@ export function NotesPage({
                 </ContextMenuTrigger>
                 <ContextMenuContent className="w-48" onCloseAutoFocus={(e) => e.preventDefault()}>
                   <ContextMenuItem onSelect={() => newTab(p.id)}>{tr("notes.tabs.newTab")}</ContextMenuItem>
-                  <ContextMenuItem onSelect={() => {
-                    if (!openScreen("/agents", "new")) navigate("/agents", { top: true });
-                  }}>{tr("agent.newChat")}</ContextMenuItem>
+                  {!!startList?.length && (
+                    <ContextMenuItem onSelect={() => {
+                      if (!openScreen("/agents", "new")) navigate("/agents", { top: true });
+                    }}>{tr("agent.newChat")}</ContextMenuItem>
+                  )}
                   <ContextMenuSeparator />
                   <ContextMenuItem onSelect={() => void add(null)}>{tr("shell.sidebar.notes.newPage")}</ContextMenuItem>
                   <ContextMenuItem onSelect={() => void add(null, "canvas")}>{tr("shell.sidebar.notes.newCanvas")}</ContextMenuItem>

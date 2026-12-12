@@ -1,8 +1,8 @@
 // Third-party AI (App Review 5.1.2(i)), in the iPhone app only: before Etude sends anything to an AI provider (cards and
 // answers for grading, messages for Ask), the person agrees to it, once per provider, by name. One OK covers both. There
 // the engine sends nothing to a provider missing from settings.aiConsent (requireAiConsent, set by
-// src/browser/worker-core.ts). It's asked up front: in first-run setup, where the connect buttons are the agreement
-// (onboarding.tsx), and once at launch for AI set up before this was asked (AiConsentAtLaunch). The dialogs on a key
+// src/browser/worker-core.ts). It's asked once at launch for AI set up before this was asked (AiConsentAtLaunch).
+// The dialogs on a key
 // save, ChatGPT sign-in, the test and an Ask message (agent-panel.tsx), and Settings → AI grading, are the fallback.
 // Everywhere else nothing here shows and every action runs at once.
 import { useCallback, useEffect, useRef, useState } from "react";

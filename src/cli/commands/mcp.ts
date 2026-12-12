@@ -909,7 +909,8 @@ command({
       const flagPart = ddIdx === -1 ? inv.argv : inv.argv.slice(0, ddIdx);
       if (flagPart.some((x) => x === "--db" || x.startsWith("--db="))) return { text: "--db can't be used here: the server works on its own collection", isError: true };
       const cmd = resolveCommand(inv.argv);
-      if (cmd && DENY.some((d) => cmd.name === d || cmd.name.startsWith(d + " "))) return { text: `\`etude ${cmd.name}\` isn't available over MCP`, isError: true };
+      // Only the non-secret local capability check is safe here, never nested chat or agent control.
+      if (cmd && cmd.name !== "agent readiness" && DENY.some((d) => cmd.name === d || cmd.name.startsWith(d + " "))) return { text: `\`etude ${cmd.name}\` isn't available over MCP`, isError: true };
       const isHelp = wantsHelp(inv.argv, cmd ?? undefined);
       let parsed: ReturnType<typeof parseInvocation> = null;
       if (cmd && !isHelp) {

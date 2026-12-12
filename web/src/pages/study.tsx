@@ -1,4 +1,10 @@
-import { autoSync } from "@/lib/sync";
+import { autoSync, STATUS_EVENT, type SyncSeen } from "@/lib/sync";
+import { homeApi, refreshSidebarDueBadge } from "@/lib/home";
+import { batchDeckUrl, batchEligible, batchNext, forgetReview, guideReviews, lastReviewId, readBatch, rememberReview, reviewed, saveBatch, type StudyBatch } from "@/lib/study-batch";
+import { DISCORD_INVITE, GoldenTicket, hasSeenGoldenTicket, markGoldenTicketSeen } from "@/components/golden-ticket";
+import { openOutside } from "@/lib/account";
+import { canShowPurchases } from "@/lib/platform";
+import "./study-batch.css";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { flushSync } from "react-dom";
 import { ArrowLeftToLine, EyeOff, FastForward, Flag, Loader2, Maximize2, MessageSquareText, Minimize2, MoreHorizontal, Pause, Pencil, Plus, RotateCcw, Undo2, X as XIcon } from "lucide-react";
@@ -12,10 +18,10 @@ import { ChatGptReauthNotice, isChatGptReauthError } from "@/components/settings
 import { notifyEtudeAiQuotaExhausted } from "@/lib/ai-quota-toast";
 import { api, peekSettings, relative, type Counts, type LearnerSummary, type Rating, type Scope, type StudyCard } from "@/lib/api";
 import { studyRemainingCounts } from "@/lib/study-counts";
-import { agentApi } from "@/lib/agent";
+import { agentApi, useAgentReadiness } from "@/lib/agent";
 import { cn } from "@/lib/utils";
 import { EXIT_MS, usePresence } from "@/lib/motion-presence";
-import { appPath, navigate } from "@/lib/router";
+import { appPath, navigate, useLocation } from "@/lib/router";
 import { usePhone } from "@/lib/phone";
 import { KEYBOARD_LIFT_EVENT } from "@/lib/device";
 import { useFunMode } from "@/lib/fun";
@@ -25,7 +31,7 @@ import { track, trackEvent } from "@/lib/telemetry";
 import { emitPluginReview } from "@/lib/plugins";
 import { currentView, useScreenLines } from "@/lib/screen";
 import {
-  AnswerField, AskTab, CardStage, cardEyebrow, fixedRect, flyOff, studyScroller, turnOver, useGlide, useStudyTypeLabel, Composer, crumbPath, shownVerdict, Eyebrow, Feedback, IconButton, modKey, PinnedPrompt, Ratings, reducedMotion, Slot, splitSlot, StickyPrompt, StudyTop, Suggestion, Thread, Track, useSwapIn, Verdict,
+  AnswerField, AskTab, CardStage, cardEyebrow, fixedRect, flyOff, studyScroller, turnOver, useGlide, useStudyTypeLabel, Composer, crumbPath, shownVerdict, Eyebrow, Feedback, IconButton, modKey, PinnedPrompt, RatingHelp, Ratings, reducedMotion, Slot, splitSlot, StickyPrompt, StudyTop, Suggestion, Thread, Track, useSwapIn, Verdict,
   type ChatMsg, type FlipSide,
 } from "@/components/study-shell";
 import { useI18n } from "@/lib/i18n";
@@ -102,8 +108,46 @@ interface Leaving {
   done: boolean;
 }
 
-export function StudyPage({ scope, title, startCard }: { scope: Scope; title: string; startCard?: number }) {
+type StudyProps = { scope: Scope; title: string; startCard?: number };
+
+export function StudyPage(props: StudyProps) {
+  const { path, params } = useLocation();
+  // An outgoing Study screen can stay mounted through the room transition.
+  if (path !== "/study") return null;
+  const token = params.get("batch");
+  if (token === null) return <StudySession key="ordinary" {...props} />;
+  return <BatchSession key={token} deck={props.scope.deck} title={props.title} token={token} />;
+}
+
+function BatchSession({ deck, token, title }: { deck?: string; token: string; title: string }) {
+  const { t } = useI18n();
+  const [batch] = useState(() => readBatch(token, deck));
+  if (!batch || batch.deck !== deck) return (
+    <main className="st-batch-end min-h-dvh">
+      <h2 role="alert">{t("reviewGuide.expired")}</h2>
+      <button className="st-pri" onClick={() => navigate(batchDeckUrl(deck ?? ""), { replace: true })}>{deck ? t("reviewGuide.openDeck") : t("study.backToLibrary")}</button>
+    </main>
+  );
+  return <StudySession scope={{ deck, allowedCardIds: batch.cardIds }} title={title} batch={batch} />;
+}
+
+function StudySession({ scope, title, startCard, batch }: StudyProps & { batch?: StudyBatch }) {
   const { t, fmtNumber } = useI18n();
+  const [failed, setFailed] = useState(false);
+  const [guideActive, setGuideActive] = useState(() => {
+    const rows = guideReviews();
+    return rows ? rows.length < 2 : !!batch?.firstReview;
+  });
+  useEffect(() => {
+    if (guideReviews() || batch?.firstReview) return;
+    let live = true;
+    // Direct Study (including imported decks) has no composer hint. Don't reset returning users.
+    void homeApi.summary().then((home) => {
+      if (live && !guideReviews() && home.today.daysSinceLastReview === null) setGuideActive(true);
+    }).catch(() => {});
+    return () => { live = false; };
+  }, [batch]);
+  const exit = useCallback(() => navigate(batch ? batchDeckUrl(batch.deck) : "/?library=1", { replace: !!batch }), [batch]);
   const typeLabel = useStudyTypeLabel();
   // Usage count (only when the person turned usage stats on).
   useEffect(() => track("study.session"), []);
@@ -121,6 +165,9 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
   const [tools, setTools] = useState(false);
   const [plus, setPlus] = useState(false);
   const plusPresence = usePresence(plus, EXIT_MS.pop);
+  const assistant = useAgentReadiness();
+  const [feedbackReady, setFeedbackReady] = useState(false);
+  const [noAi, setNoAi] = useState(false);
   const [studyPrefs, setStudyPrefs] = useState<StudyPrefs>(() => studyPrefsOf(peekSettings()));
   const studyPrefsRef = useRef(studyPrefs);
   studyPrefsRef.current = studyPrefs;
@@ -129,14 +176,20 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
     const refresh = () => {
       api
         .settings()
-        .then((s) => live && setStudyPrefs(studyPrefsOf(s)))
-        .catch(() => {});
+        .then((s) => {
+          if (!live) return;
+          setStudyPrefs(studyPrefsOf(s));
+          setFeedbackReady(s.feedbackReady === true);
+          setNoAi(s.ai?.gradingEnabled === false);
+        })
+        .catch(() => live && setFeedbackReady(false));
     };
     refresh();
-    window.addEventListener("focus", refresh);
+    const events = ["focus", "etude:ai-settings-changed", "etude:ai-consent", "etude:ai-keys-changed"];
+    for (const event of events) window.addEventListener(event, refresh);
     return () => {
       live = false;
-      window.removeEventListener("focus", refresh);
+      for (const event of events) window.removeEventListener(event, refresh);
     };
   }, []);
   // Focus mode: only the card, for cards that fill the screen (games) or minimal review chrome.
@@ -293,7 +346,10 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
     conv.current = null;
   };
 
-  const applyNextResult = useCallback((r: { card: StudyCard | null; counts: Counts }) => {
+  const applyNextResult = useCallback((r: { card: StudyCard | null; counts: Counts | null }) => {
+    setFailed(false);
+    const guide = guideReviews();
+    if (guide) setGuideActive(guide.length < 2);
     setCounts(r.counts);
     setCard(r.card);
     setPractice(false);
@@ -319,21 +375,64 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
     scrollPage(0);
   }, []);
 
+  const fetchNext = useCallback((exclude?: number) => {
+    if (batch) return batchNext(batch, exclude);
+    const effectiveScope = scope.warmup && scope.limit != null
+      ? { ...scope, limit: Math.max(0, scope.limit - warmupReviewedIds.current.size) }
+      : scope;
+    return api.next(effectiveScope, exclude);
+  }, [batch, scope.deck, scope.q, scope.ahead, scope.placement, scope.warmup, scope.limit, scope.noNew, scope.order]);
+
+  const loadFailed = useCallback((e: unknown) => {
+    resetCard();
+    setCard(null);
+    setCounts(null);
+    setPhase("loading");
+    setFailed(true);
+    if (!batch) toast.error((e as Error).message);
+  }, [batch]);
   const load = useCallback(async (exclude?: number) => {
+    setFailed(false);
     setPhase("loading");
     resetCard();
+    setCard(null);
     setReady(true);
+    const gen = cardGenRef.current;
     try {
-      const effectiveScope: Scope =
-        scope.warmup && scope.limit != null
-          ? { ...scope, limit: Math.max(0, scope.limit - warmupReviewedIds.current.size) }
-          : scope;
-      const r = await api.next(effectiveScope, exclude);
-      applyNextResult(r);
+      const next = await fetchNext(exclude ?? (batch ? batch.history.at(-1)?.cardId : undefined));
+      if (gen === cardGenRef.current) applyNextResult(next);
     } catch (e) {
-      toast.error((e as Error).message);
+      if (gen === cardGenRef.current) loadFailed(e);
     }
-  }, [scope.deck, scope.q, scope.ahead, scope.placement, scope.warmup, scope.limit, scope.noNew, scope.order, applyNextResult]);
+  }, [batch, fetchNext, applyNextResult, loadFailed]);
+
+  // Recheck a live card without discarding its typed answer or revealing a new variant on focus.
+  useEffect(() => {
+    if (!batch || failed || phase === "loading" || phase === "grading") return;
+    let live = true;
+    const refresh = async () => {
+      if (busy.current) return;
+      if (!card) {
+        const next = await batchNext(batch);
+        if (live && !busy.current) applyNextResult(next);
+      } else if (!await batchEligible(batch, card.cardId) && live && !busy.current) {
+        await load();
+      }
+    };
+    const check = () => {
+      const rows = guideReviews();
+      if (rows) setGuideActive(rows.length < 2);
+      void refresh().catch(() => {});
+    };
+    const synced = (e: Event) => { if ((e as CustomEvent<SyncSeen>).detail?.received) check(); };
+    window.addEventListener("focus", check);
+    window.addEventListener(STATUS_EVENT, synced);
+    return () => {
+      live = false;
+      window.removeEventListener("focus", check);
+      window.removeEventListener(STATUS_EVENT, synced);
+    };
+  }, [batch, phase, failed, card, load, applyNextResult]);
 
   useEffect(() => {
     if (!startCard) {
@@ -394,12 +493,12 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
   }, [studyPrefs.showCardTimer, phase, card?.cardId, card?.seed, retry?.count]);
 
   const onSubmit = useCallback(async (answer: unknown) => {
-    if (!card || busy.current) return;
+    if (!card || busy.current || phase !== "answer") return;
     busy.current = true;
     setElapsedSec(Math.max(0, Math.floor((Date.now() - shownAt.current) / 1000)));
     setPhase("grading");
     try {
-      const r = await api.submit(card, answer, practice);
+      const r = await api.submit(card, answer, practice, noAi);
       if (r.retry) {
         flipPending.current = false;
         setFlipping(false);
@@ -427,7 +526,7 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
       setPhase("result");
       if (r.grade.feedback && card.showVerdict !== false) setFeedback({ text: r.grade.feedback });
       else if (r.wantsFeedback && r.attemptId !== null) askFeedback(r.attemptId);
-      if (r.grade.grader.error) {
+      if (r.grade.grader.error && !r.grade.selfReview) {
         if (notifyEtudeAiQuotaExhausted(r.grade.grader.error)) {
           // Compact toast with link to Plans already shown.
         } else if (isChatGptReauthError(r.grade.grader.error)) {
@@ -448,7 +547,7 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
     } finally {
       busy.current = false;
     }
-  }, [card, practice, askFeedback]);
+  }, [card, phase, practice, askFeedback, noAi]);
 
   const focused = focus || (!!card?.fitScreen && fitFocus);
   const bare = focused && !!card && phase !== "done" && phase !== "loading";
@@ -522,6 +621,15 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
     frame.current?.collect(anyway === true);
   }, [card, phase, ready, twoFaced, currentKey, flipping]);
 
+  const recordReview = useCallback((c: StudyCard, receipt: { reviewId: number; due: string }, rated: boolean) => {
+    const review = { cardId: c.cardId, reviewId: receipt.reviewId };
+    rememberReview(review, rated && guideActive);
+    if (batch) {
+      batch.history.push({ ...review, continuing: batch.continuing, due: receipt.due ?? null });
+      saveBatch(batch);
+    }
+  }, [batch, guideActive]);
+
   const rate = useCallback(async (rating: Rating | 0) => {
     if (!card || phase !== "result" || busy.current) return;
     busy.current = true;
@@ -534,26 +642,31 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
     const motion = !!el && !!currentKey && !reducedMotion() && !bare;
     const dur = Date.now() - shownAt.current;
     const st = studyRef.current;
-    st.cardsDone++;
-    st.lastRating = rating;
-    st.lastCardMs = dur;
-    if (rating === 1) st.againCount++;
-    trackEvent("card.answered", {
-      screen: "study",
-      deckName: card.deck,
-      props: {
-        card_index: Math.max(0, st.cardsShown - 1),
-        rating,
-        answer_ms: dur,
-        used_hint: !!retry,
-        used_ai_grade: result?.grade?.grader?.kind === "ai",
-        used_ai_feedback: !!feedback?.text,
-      },
-    });
-    const rated = api.rate(card.cardId, rating, { attemptId: attemptId ?? undefined, durationMs: dur, practice });
-    // Overlap next-card fetching with the card exit animation: start requesting the next card the instant
-    // rate() resolves instead of stalling 50ms + 230ms before calling load().
-    const nextPromise = rated.then(async (rateRes) => {
+    try {
+      if (batch && !await batchEligible(batch, card.cardId)) {
+        await load();
+        return;
+      }
+      // Never detach the live answer frame until persistence succeeds. A retry after
+      // this point loads the next queue only; it must not submit the rating twice.
+      const rateRes = await api.rate(card.cardId, rating, { attemptId: attemptId ?? undefined, durationMs: dur, practice });
+      recordReview(card, rateRes, !!rating && !practice);
+      st.cardsDone = batch ? reviewed(batch).size : st.cardsDone + 1;
+      st.lastRating = rating;
+      st.lastCardMs = dur;
+      if (rating === 1) st.againCount++;
+      trackEvent("card.answered", {
+        screen: "study",
+        deckName: card.deck,
+        props: {
+          card_index: Math.max(0, st.cardsShown - 1),
+          rating,
+          answer_ms: dur,
+          used_hint: !!retry,
+          used_ai_grade: result?.grade?.grader?.kind === "ai",
+          used_ai_feedback: !!feedback?.text,
+        },
+      });
       if (scope.warmup && card.state === 2) warmupReviewedIds.current.add(card.cardId);
       emitPluginReview({ cardId: card.cardId, rating, deck: card.deck, durationMs: dur });
       if (rateRes.leech) {
@@ -564,34 +677,18 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
         );
       }
       lastCard.current = card.cardId;
-      const effectiveScope: Scope =
-        scope.warmup && scope.limit != null
-          ? { ...scope, limit: Math.max(0, scope.limit - warmupReviewedIds.current.size) }
-          : scope;
-      try {
-        const next = await api.next(effectiveScope, card.cardId);
-        return { ok: true as const, next };
-      } catch (nextErr) {
-        return { ok: false as const, nextErr };
+      // Fetch during the fly-off, keeping a failed load distinct from a failed rating.
+      const next = fetchNext(card.cardId).then((value) => ({ value }), (error) => ({ error }));
+      if (motion) {
+        await sleep(RATE_BEAT_MS);
+        setLeaving({ key: currentKey, card, rect: fixedRect(el), paper, done: false });
       }
-    });
-    // Keep a fast rate() failure from surfacing as unhandled during RATE_BEAT_MS before Promise.all awaits it.
-    nextPromise.catch(() => {});
-    if (motion) await sleep(RATE_BEAT_MS);
-    if (motion && el && currentKey) {
-      setLeaving({ key: currentKey, card, rect: fixedRect(el), paper, done: false });
-    }
-    setExiting(true);
-    try {
-      const [res] = await Promise.all([nextPromise, motion ? sleep(NEXT_AFTER_MS) : null]);
-      if (!res.ok) {
-        toast.error((res.nextErr as Error).message);
-        setExiting(false);
-        return;
-      }
+      setExiting(true);
+      const [res] = await Promise.all([next, motion ? sleep(NEXT_AFTER_MS) : null]);
+      if ("error" in res) return loadFailed(res.error);
       resetCard();
       setReady(true);
-      applyNextResult(res.next);
+      applyNextResult(res.value);
     } catch (e) {
       toast.error((e as Error).message);
       setLeaving(null);
@@ -599,7 +696,7 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
     } finally {
       busy.current = false;
     }
-  }, [card, phase, attemptId, practice, applyNextResult, currentKey, paper, bare, scope.deck, scope.q, scope.ahead, scope.placement, scope.warmup, scope.limit, scope.noNew, scope.order, t, fmtNumber]);
+  }, [card, phase, attemptId, practice, applyNextResult, currentKey, paper, bare, scope.warmup, t, fmtNumber, batch, load, fetchNext, loadFailed, recordReview, result, feedback, retry]);
 
   // Start the fly-off once the leaving card is pinned where it was.
   useLayoutEffect(() => {
@@ -622,10 +719,31 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
       backFrame.current?.stopAudio();
     }
     try {
-      const r = await api.undo();
+      const previous = batch?.history.at(-1);
+      const last = lastReviewId();
+      if (batch && !previous) return;
+      // The server's Undo targets the device's most recent review. Don't undo a
+      // known intervening review from another pane or an earlier session.
+      if (previous && last !== previous.reviewId) return toast(t("reviewGuide.undoChanged"));
+      const r = await api.undo(previous?.reviewId);
       if (!r) return toast(t("study.toast.nothingToUndo"));
+      if (batch && previous) {
+        if (previous.cardId !== r.cardId) return toast(t("reviewGuide.undoChanged"));
+        batch.history.pop();
+        batch.continuing = previous.continuing;
+        saveBatch(batch);
+        studyRef.current.cardsDone = reviewed(batch).size;
+      }
+      forgetReview(r.cardId, last, batch?.history.at(-1)?.reviewId);
+      const rows = guideReviews();
+      if (rows) setGuideActive(rows.length < 2);
+      if (batch) {
+        toast(t("study.toast.undidRating"));
+        await load();
+        return;
+      }
       warmupReviewedIds.current.delete(r.cardId);
-      const effectiveScope: Scope =
+      const effectiveScope =
         scope.warmup && scope.limit != null
           ? { ...scope, limit: Math.max(0, scope.limit - warmupReviewedIds.current.size) }
           : scope;
@@ -644,7 +762,7 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
     } finally {
       busy.current = false;
     }
-  }, [scope.deck, scope.q, scope.ahead, scope.placement, scope.warmup, scope.limit, scope.noNew, scope.order]);
+  }, [batch, load, scope.deck, scope.q, scope.ahead, scope.placement, scope.warmup, scope.limit, scope.noNew, scope.order]);
 
   /** A drill: record this result, then go straight into another run of the same card. */
   const again = useCallback(async () => {
@@ -655,7 +773,8 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
       backFrame.current?.stopAudio();
     }
     try {
-      await api.rate(card.cardId, 0, { attemptId: attemptId ?? undefined, durationMs: Date.now() - shownAt.current, practice });
+      const receipt = await api.rate(card.cardId, 0, { attemptId: attemptId ?? undefined, durationMs: Date.now() - shownAt.current, practice });
+      recordReview(card, receipt, false);
       const [c, cnt] = await Promise.all([api.card(card.cardId), api.counts(scope)]);
       setCounts(cnt);
       setCard(c);
@@ -669,7 +788,7 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
     } finally {
       busy.current = false;
     }
-  }, [card, phase, attemptId, practice, scope.deck, scope.q, scope.ahead]);
+  }, [batch, load, recordReview, card, phase, attemptId, practice, scope.deck, scope.q, scope.ahead]);
 
   /** Same card, a new random variant, as practice: logged but doesn't move the schedule. */
   const anotherVariant = useCallback(async () => {
@@ -713,6 +832,7 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
             busy.current = true;
             try {
               await api.bulkCards(how === "bury" ? "unbury" : "unsuspend", r.cardIds);
+              if (batch) return await load();
               const [c, cnt] = await Promise.all([api.card(shown), api.counts(scope)]);
               setCard(c);
               setCounts(cnt);
@@ -737,7 +857,7 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
   }, [card, phase, load, scope.deck, scope.q, scope.ahead]);
 
   // ---------------------------------------------------------------- the follow-up chat
-  const hasAsk = phase === "result" && !!feedback?.text && !bare && !exiting;
+  const hasAsk = assistant.status === "ready" && phase === "result" && !!feedback?.text && !bare && !exiting;
   const headerH = () => rootRef.current?.querySelector<HTMLElement>(".st-top")?.offsetHeight ?? 64;
   const scrollY = () => scroller()?.scrollTop ?? window.scrollY;
   const viewTop = () => scroller()?.getBoundingClientRect().top ?? 0;
@@ -967,7 +1087,7 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
     if (phase === "result") {
       if (card && !card.scheduler.ratings) {
         if (key === "Mod+Enter" || ((key === " " || key === "Enter") && studyPrefs.spaceAnswersCard)) rate(0);
-        else if (key.toLowerCase() === "r") again();
+        else if (key.toLowerCase() === "r" && !batch) again();
         return;
       }
       if (key === "1" || key === "2" || key === "3" || key === "4") rate(Number(key) as Rating);
@@ -986,12 +1106,12 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
       if (e.repeat && (["u", "U", "r", "R", "=", "-", "@", "!"].includes(e.key) || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z"))) return;
       const t = e.target as HTMLElement | null;
       if (t?.closest("input, textarea, select, [contenteditable], [data-agent-panel], [data-minimi-chat], .cm-editor, .excalidraw")) return;
-      if (e.key === " " && t?.closest("button")) e.preventDefault();
+      if ((e.key === " " || e.key === "Enter") && t?.closest("button")) return;
       if (e.key === "Escape") {
         e.preventDefault();
         if (chatting) backToRating();
         else if (focused) leaveFocus();
-        else navigate("/");
+        else exit();
         return;
       }
       if ((e.ctrlKey || e.metaKey) && e.key === "Enter") return onKey("Mod+Enter");
@@ -1006,12 +1126,24 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
     };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
-  }, [onKey, focused, leaveFocus, chatting, backToRating]);
+  }, [onKey, focused, leaveFocus, chatting, backToRating, exit]);
 
   const suggested = result?.grade.suggested ?? null;
   const remaining = studyRemainingCounts(counts);
   const total = remaining.total;
-  const done = counts?.doneToday ?? 0;
+  const done = batch ? reviewed(batch).size : (counts?.doneToday ?? 0);
+  const guide = guideActive && !practice && !!card?.scheduler.ratings;
+  const showRatings = phase === "result" && !!card?.scheduler.ratings && !chatting && !(phone && sk.on);
+  // Reserve the measured strip: two rows and translated captions have no fixed height.
+  useLayoutEffect(() => {
+    const root = rootRef.current, slot = slotRef.current;
+    if (!root || !slot || !showRatings) return;
+    const measure = () => root.style.setProperty("--guide-height", `${slot.offsetHeight + 16}px`);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(slot);
+    return () => { observer.disconnect(); root.style.removeProperty("--guide-height"); };
+  }, [showRatings]);
   // In focus mode the header and the card's badges go, and the bottom bar only shows when it has
   // something to press: not while grading, nor while a card that submits by itself keeps Check disabled.
   // A card whose field is down there keeps the bar: the field is in it.
@@ -1129,8 +1261,19 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
         view={c.view}
         progress={c.progress}
         onRecord={live ? async (answer, durationMs) => {
-          const r = await api.recordRun(c.cardId, c.seed, answer, { durationMs: durationMs ?? Date.now() - shownAt.current, practice, asOf: c.asOf });
-          if (live) setCard((cur) => (cur && cur.cardId === c.cardId ? { ...cur, progress: r.progress } : cur));
+          const r = await api.recordRun(c.cardId, c.seed, answer, { durationMs: durationMs ?? Date.now() - shownAt.current, practice, asOf: c.asOf, noAi });
+          if (r.grade.selfReview && r.key) {
+            const res = { grade: r.grade, key: r.key, answer };
+            setAttemptId(r.attemptId);
+            setResult(res);
+            frame.current?.showResult(res);
+            setPhase("result");
+          }
+          if (r.reviewId !== null) {
+            recordReview(c, { reviewId: r.reviewId, due: r.due }, c.scheduler.ratings && !practice);
+            if (batch) await load(c.cardId);
+          }
+          if (!batch || r.reviewId === null) setCard((cur) => (cur && cur.cardId === c.cardId ? { ...cur, progress: r.progress } : cur));
           autoSync();
           return r;
         } : undefined}
@@ -1178,25 +1321,33 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
   return (
     <div
       ref={rootRef}
-      className={cn("flex min-h-dvh w-full flex-col", showBar && !(phase === "loading" && !card) ? "pb-[calc(9.5rem+env(safe-area-inset-bottom))]" : "pb-6", (bare || hideTop) && "pt-[env(safe-area-inset-top)]", bare && phone && !showBar && "pb-0", pin && "min-h-0 pb-0 pt-[calc(env(safe-area-inset-top)+64px)]", sk.on && "overflow-x-clip")}
+      className={cn("flex min-h-dvh w-full flex-col", showRatings ? "st-guide-host" : showBar && !(phase === "loading" && !card) && !(batch && phase === "done") ? "pb-[calc(9.5rem+env(safe-area-inset-bottom))]" : "pb-6", (bare || hideTop) && "pt-[env(safe-area-inset-top)]", bare && phone && !showBar && "pb-0", pin && "min-h-0 pb-0 pt-[calc(env(safe-area-inset-top)+64px)]", sk.on && "overflow-x-clip")}
     >
       {pin && <PinnedPrompt kicker={pin.kicker} kickerColor={pin.kickerColor} question={pin.question} onHide={() => dockInput.current?.blur()} />}
       {!bare && !hideTop && (
-        <StudyTop title={title} crumb={deckPath} onBack={() => navigate("/")}>
+        <StudyTop title={title} crumb={deckPath} onBack={exit} backLabel={batch ? t("reviewGuide.openDeck") : undefined}>
           {card && phase !== "done" && <span className="st-tag max-md:hidden">{typeLabel(card.type)}</span>}
           {studyPrefs.showCardTimer && card && phase !== "done" && phase !== "loading" && (
             <span className="tabular text-[13px] font-medium text-muted-foreground" aria-label={t("study.timer.aria")}>
               {formatTimer(card.maxAnswerSeconds > 0 ? Math.min(elapsedSec, card.maxAnswerSeconds) : elapsedSec)}
             </span>
           )}
-          {counts && (
+          {counts && batch && phase !== "done" && studyPrefs.showRemainingCount && (
+            <div className="st-prog">
+              {batch.continuing ? <Tally n={remaining.new} l={remaining.learning} r={remaining.review} /> : <>
+                <span aria-label={t("reviewGuide.progress", { done: fmtNumber(done), total: fmtNumber(done + total) })}>{fmtNumber(done)} / {fmtNumber(done + total)}</span>
+                <Track value={done / Math.max(1, done + total)} />
+              </>}
+            </div>
+          )}
+          {counts && !batch && (
             <div className="st-prog">
               {studyPrefs.showRemainingCount && total > 0 && (phone ? <Tally n={remaining.new} l={remaining.learning} r={remaining.review} className="text-[12px]" /> : tallyTip)}
               <Track value={done + total ? done / (done + total) : 0} />
             </div>
           )}
-          <div className="flex items-center gap-0.5">
-            <IconButton label={t("study.action.undoRating")} title={t("study.action.undoRatingTitle", { shortcut: `${modKey()} Z` })} disabled={phase === "loading" || phase === "grading"} onClick={undo}>
+          {!(batch && !card) && <div className="flex items-center gap-0.5">
+            <IconButton label={t("study.action.undoRating")} title={t("study.action.undoRatingTitle", { shortcut: `${modKey()} Z` })} disabled={phase === "loading" || phase === "grading" || (!!batch && !batch.history.length)} onClick={undo}>
               <Undo2 className="size-5" strokeWidth={1.8} />
             </IconButton>
             {card && !phone && (
@@ -1230,7 +1381,7 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
                 </DropdownMenuContent>
               </DropdownMenu>
             )}
-          </div>
+          </div>}
         </StudyTop>
       )}
       {stickyPrompt && (
@@ -1243,12 +1394,36 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
         />
       )}
 
-      {phase === "done" && (scope.placement ? <PlacementDone deck={scope.deck ?? ""} /> : <Done counts={counts} scope={scope} />)}
+      {batch && (failed || phase === "done") && (
+        <BatchEnd batch={batch} counts={counts} failed={failed} onExit={exit} onUndo={undo} onLoad={() => {
+          if (busy.current) return;
+          if (!failed) {
+            batch.continuing = true;
+            saveBatch(batch);
+          }
+          void load(batch.history.at(-1)?.cardId);
+        }} />
+      )}
+      {!batch && failed && <div className="st-batch-end"><button className="st-pri" onClick={() => load()}>{t("reviewGuide.retry")}</button></div>}
+      {!batch && phase === "done" && (scope.placement ? <PlacementDone deck={scope.deck ?? ""} /> : <Done counts={counts} scope={scope} />)}
 
       {(stageCards.length > 0 || (card && phase !== "done")) && (
         <main ref={mainRef} style={phone ? sketchTransform(sk.view, mainRef.current) : undefined} className={cn("st-stage", bare && "st-bare")}>
           <div className={cn("st-col", bare && "w-full max-w-3xl")}>
+            {guide && card?.grader === "self" && phase === "answer" && <p className="st-guide-recall" role="status">{t("reviewGuide.recall")}</p>}
             {retry && phase === "answer" && <AnswerRetry hint={retry.hint} />}
+            {phase === "result" && result?.grade.selfReview && (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-lg font-semibold" role="status">{t("wave1.compare")}</h2>
+                <button
+                  type="button"
+                  className="text-xs font-medium text-muted-foreground underline underline-offset-4 transition-colors hover:text-foreground"
+                  onClick={() => navigate("/settings#ai")}
+                >
+                  {t("wave1.setupAi")}
+                </button>
+              </div>
+            )}
             {stageCards}
 
             {card && phase === "result" && result && currentKey !== leaving?.key && (
@@ -1259,6 +1434,12 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
                     {result.grade.adaptive?.reason && <span>{t("study.result.pickedForYou", { reason: result.grade.adaptive.reason })}</span>}
                     {verdictShown && result.grade.grader.kind === "ai" && result.grade.grader.model && <span className="truncate">{t("study.result.gradedBy", { model: result.grade.grader.model.split("/").pop() ?? "" })}</span>}
                   </div>
+                )}
+                {result.grade.selfReview && result.grade.grader.error && (
+                  <details className="text-sm text-muted-foreground">
+                    <summary className="cursor-pointer">{t("agent.confirm.details")}</summary>
+                    <p className="break-words">{result.grade.grader.error.slice(0, 300)}</p>
+                  </details>
                 )}
                 {feedback?.loading && (
                   <div className="st-rise flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" /> {fun ? t("study.feedback.writingFun") : t("study.feedback.writing")}</div>
@@ -1271,14 +1452,14 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
                     <div className="text-sm text-danger">{t("study.feedback.failed", { error: feedback.error })}</div>
                   ))}
                 {hasAsk && <Thread msgs={chat} fun={fun} />}
-                {(!feedback && attemptId && card.showVerdict !== false) || card.generated || card.source ? (
+                {(feedbackReady && !result.grade.selfReview && !feedback && attemptId && card.showVerdict !== false) || (card.generated && !batch) || card.source ? (
                   <div className="st-rise flex flex-wrap items-center gap-2">
-                    {!feedback && attemptId && card.showVerdict !== false && (
+                    {feedbackReady && !result.grade.selfReview && !feedback && attemptId && card.showVerdict !== false && (
                       <button className="st-chip inline-flex items-center gap-1.5" onClick={() => askFeedback(attemptId)}>
                         <MessageSquareText className="size-4" /> {card.grader === "self" ? t("study.feedback.explainCard") : t("study.feedback.explainAnswer")}
                       </button>
                     )}
-                    {card.generated && (
+                    {card.generated && !batch && (
                       <button className="st-chip inline-flex items-center gap-1.5" onClick={anotherVariant}>
                         <RotateCcw className="size-4" /> {t("study.action.tryAnotherVariant")}
                       </button>
@@ -1300,7 +1481,7 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
           title={t("study.action.leaveFocusTitle", { key: "Esc" })}
           className={cn(
             "et-glass-pill fixed right-[max(1rem,env(safe-area-inset-right))] z-30 flex size-10 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground",
-            showBar ? "bottom-[calc(6.5rem+env(safe-area-inset-bottom))] sm:bottom-[calc(7.5rem+env(safe-area-inset-bottom))]" : phone ? "bottom-[max(0.5rem,env(safe-area-inset-bottom))]" : "bottom-[max(1rem,env(safe-area-inset-bottom))]",
+            showRatings ? "st-guide-leave" : showBar ? "bottom-[calc(6.5rem+env(safe-area-inset-bottom))] sm:bottom-[calc(7.5rem+env(safe-area-inset-bottom))]" : phone ? "bottom-[max(0.5rem,env(safe-area-inset-bottom))]" : "bottom-[max(1rem,env(safe-area-inset-bottom))]",
           )}
         >
           <Minimize2 className="size-4" />
@@ -1325,7 +1506,7 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
                     >
                       {[
                         { id: "scratchpad", label: t("study.action.scratchpad"), icon: Pencil, hl: true, onClick: () => { setPlus(false); sk.setOn(true); } },
-                        { id: "prev", label: t("study.action.previousCard"), icon: ArrowLeftToLine, onClick: () => { setPlus(false); undo(); } },
+                        ...(!batch || batch.history.length ? [{ id: "prev", label: t("study.action.previousCard"), icon: ArrowLeftToLine, onClick: () => { setPlus(false); undo(); } }] : []),
                         { id: "suspend", label: t("study.action.suspend"), icon: Pause, onClick: () => { setPlus(false); setAside("suspend", false); } },
                         { id: "more", label: t("study.action.moreActions"), icon: MoreHorizontal, onClick: () => { setPlus(false); setTools(true); } },
                       ].map((a) => (
@@ -1362,9 +1543,9 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
             </div>
           ) : !card.scheduler.ratings ? (
             <div className="st-row">
-              <button className="st-sec" onClick={again}>
+              {!batch && <button className="st-sec" onClick={again}>
                 <RotateCcw className="size-4" /> {t("study.drill.goAgain")} <kbd>R</kbd>
-              </button>
+              </button>}
               <button className="st-pri" onClick={() => rate(0)}>
                 {t("study.next")}
                 <span className="text-sm font-normal opacity-80">{practice ? t("study.rating.practice") : card.scheduler.next ? (new Date(card.scheduler.next).getTime() <= Date.now() + 60_000 ? t("study.drill.againToday") : t("study.drill.backRelative", { when: relative(card.scheduler.next) })) : ""}</span>
@@ -1373,8 +1554,13 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
             </div>
           ) : (
             <>
-              <Suggestion suggested={suggested} showSpaceHint={studyPrefs.spaceAnswersCard} />
-              <Ratings card={card} selected={(suggested ?? 3) as Rating} practice={practice} showIntervals={studyPrefs.showButtonIntervals} onRate={rate} />
+              <div className="st-guide-line">
+                {result?.grade.selfReview ? <div className="st-sugg">{t("wave1.closeness")}</div>
+                  : guide ? <div className="st-sugg" role="status">{t("reviewGuide.prompt")}</div>
+                  : <Suggestion suggested={suggested} showSpaceHint={studyPrefs.spaceAnswersCard} />}
+                {!guide && <RatingHelp />}
+              </div>
+              <Ratings card={card} guide={guide} selected={guide || result?.grade.selfReview ? null : (suggested ?? 3) as Rating} practice={practice} showIntervals={studyPrefs.showButtonIntervals} onRate={rate} />
             </>
           )}
           {phase === "result" && !card.scheduler.ratings && !chatting && <div className="st-sugg st-kbd">{t("study.drill.savedNote")}</div>}
@@ -1397,7 +1583,7 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
           title={card.deck.split("::").pop()}
           description={card.generated ? t("study.sheet.typeVariant", { type: typeLabel(card.type) }) : typeLabel(card.type)}
           groups={[
-            [{ label: t("study.action.undoRating"), icon: Undo2, onClick: undo }],
+            ...(!batch || batch.history.length ? [[{ label: t("study.action.undoRating"), icon: Undo2, onClick: undo }]] : []),
             [
               { label: t("study.action.buryCardShort"), icon: EyeOff, hint: t("study.action.untilTomorrow"), onClick: () => setAside("bury", false) },
               { label: t("study.action.buryNote"), icon: EyeOff, onClick: () => setAside("bury", true) },
@@ -1412,10 +1598,51 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
           ]}
         />
       )}
-      {phase === "loading" && !card && (
+      {phase === "loading" && !card && !failed && (
         <EtudeLoadingScreen size={96} className={cn("flex-1", !bare && !hideTop && "pb-[54px]")} />
       )}
     </div>
+  );
+}
+
+function BatchEnd({ batch, counts, failed, onExit, onUndo, onLoad }: {
+  batch: StudyBatch; counts: Counts | null; failed: boolean; onExit(): void; onUndo(): void; onLoad(): void;
+}) {
+  const { t, fmtNumber, fmtDateTime } = useI18n();
+  const n = reviewed(batch).size;
+  const single = batch.cardIds.length === 1;
+  const due = single && n ? batch.history.at(-1)?.due : null;
+  const again = !failed && n > 0 && !single && studyRemainingCounts(counts).total > 0;
+  const [showTicket] = useState(() => !!batch.firstReview && !failed && n > 0 && canShowPurchases() && !hasSeenGoldenTicket());
+  useEffect(() => {
+    refreshSidebarDueBadge();
+    if (n) void autoSync();
+  }, [n]);
+  useEffect(() => {
+    if (showTicket) markGoldenTicketSeen();
+  }, [showTicket]);
+  return (
+    <main className="st-batch-end">
+      <h2 role="status">{!n ? t("reviewGuide.saved", { count: batch.cardIds.length })
+        : single ? t("reviewGuide.reviewed", { deck: batch.deck })
+        : t("reviewGuide.studied", { count: n, n: fmtNumber(n), deck: batch.deck })}</h2>
+      {failed ? <p role="alert">{t("reviewGuide.failed")}</p> : !n ? <>
+        <p>{t("reviewGuide.ready", { saved: fmtNumber(batch.cardIds.length), ready: fmtNumber(0) })}</p>
+        <p>{t("reviewGuide.none")}</p>
+      </> : again ? <p>{t("reviewGuide.againReady")}</p> : null}
+      {due && Number.isFinite(Date.parse(due)) && <p><time dateTime={due}>{t("reviewGuide.nextDue", { when: fmtDateTime(due, { dateStyle: "medium", timeStyle: "short" }) })}</time></p>}
+      <div className="st-batch-actions">
+        {failed || again ? <button className="st-pri" onClick={onLoad}>{t(failed ? "reviewGuide.retry" : "reviewGuide.continue")}</button>
+          : single && n > 0 ? <button className="st-pri" onClick={() => navigate(batchDeckUrl(batch.deck, true), { replace: true })}>{t("reviewGuide.add")}</button> : null}
+        <button className={failed || again || (single && n) ? "st-sec" : "st-pri"} onClick={onExit}>{t(failed || !n ? "reviewGuide.openDeck" : "reviewGuide.done")}</button>
+      </div>
+      {n > 0 && <button className="st-batch-undo" onClick={onUndo}><Undo2 className="size-4" />{t("study.toast.undo")}</button>}
+      {showTicket && (
+        <div className="mt-8 w-full max-w-[520px]">
+          <GoldenTicket onOpen={() => openOutside(DISCORD_INVITE)} />
+        </div>
+      )}
+    </main>
   );
 }
 
@@ -1491,7 +1718,7 @@ function Done({ counts, scope }: { counts: Counts | null; scope: Scope }) {
         </p>
       )}
       <div className="mt-5 flex flex-wrap justify-center gap-3">
-        <button className="st-sec" onClick={() => navigate("/")}>{t("study.backToLibrary")}</button>
+        <button className="st-sec" onClick={() => navigate("/?library=1")}>{t("study.backToLibrary")}</button>
         {!scope.ahead && counts?.nextDue && (
           <button className="st-pri" onClick={() => navigate(aheadUrl())} title={t("study.done.practiceAheadTitle")}>
             <FastForward className="size-4" />{t("study.done.practiceAhead")}

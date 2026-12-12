@@ -1,0 +1,35 @@
+.cloze-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  min-width: 0;
+}
+.cloze-document {
+  border: 1px solid var(--et-tile-border);
+  border-radius: 12px;
+  background: var(--et-input-bg);
+}
+.cloze-document:focus-within { border-color: var(--primary); }
+.cloze-document .cm-content { min-height: 6.5em; }
+.cloze-editor[data-source="false"] .cm-content { font: 400 16px/1.9 var(--font-sans); }
+.cloze-chip {
+  display: inline-block;
+  max-width: 100%;
+  padding-inline: .45em;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  border: 1px solid color-mix(in oklab, var(--primary) 42%, transparent);
+  background: color-mix(in oklab, var(--primary) 15%, transparent);
+  color: var(--foreground);
+  font: 550 1em/1.55 var(--font-sans);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.cloze-chip:is(:hover, :focus-visible) { border-color: var(--primary); }
+.cloze-chip:focus-visible { outline: 2px solid var(--ring); }
+.cloze-blank-dialog label { display: grid; gap: 6px; font-size: 14px; font-weight: 510; }
+.cloze-blank-dialog input { font-weight: 400; }
+@media (pointer: coarse), (max-width: 600px) {
+  :is(.cloze-editor, .cloze-blank-dialog) :is(input, button) { min-height: 44px; min-width: 44px; }
+  .cloze-blank-dialog input { font-size: 16px; }
+}

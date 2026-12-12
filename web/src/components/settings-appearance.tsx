@@ -36,8 +36,12 @@ import {
   applyWorkspacePreset,
   isDefaultSidebarLayout,
   resetSidebarItems,
+  setCompactNavigation,
+  setShowAllTools,
   setSidebarItemVisible,
   setWorkspaceHome,
+  useCompactNavigation,
+  useShowAllTools,
   useSidebarLayout,
   useSidebarPrefs,
   type SidebarRoute,
@@ -337,6 +341,7 @@ export function AppearanceSection() {
         />
       )}
 
+      {!editing && <NavigationBlock phone={phone} />}
       {!editing && !phone && <WorkspaceSidebarBlock />}
       {!editing && <SoundsBlock />}
       {!editing && <ReduceMotionBlock />}
@@ -610,6 +615,28 @@ const SIDEBAR_ROUTE_ICON: Record<SidebarRoute, React.ComponentType<{ className?:
   "/types": TypesIcon,
   "/market": MarketIcon,
 };
+
+function NavigationBlock({ phone }: { phone: boolean }) {
+  const { t } = useI18n();
+  const compact = useCompactNavigation();
+  const showAll = useShowAllTools();
+  return (
+    <>
+      <Block
+        title={<label id="navigation" className="scroll-mt-24" htmlFor="compact-navigation">{t("settings.appearance.navigation.compact")}</label>}
+        description={t("settings.appearance.navigation.compactHint")}
+        aside={<BigSwitch id="compact-navigation" checked={compact} onCheckedChange={setCompactNavigation} />}
+      />
+      {!phone && (
+        <Block
+          title={<label htmlFor="show-all-tools">{t("settings.appearance.navigation.showAll")}</label>}
+          description={t("settings.appearance.navigation.showAllHint")}
+          aside={<BigSwitch id="show-all-tools" checked={showAll} onCheckedChange={setShowAllTools} />}
+        />
+      )}
+    </>
+  );
+}
 
 /** Desktop sidebar presets, per-item visibility toggles, and default start screen. */
 function WorkspaceSidebarBlock() {

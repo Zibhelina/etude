@@ -1,0 +1,29 @@
+.more-page {
+  width: min(100%, 600px); margin-inline: auto;
+  padding: calc(28px + env(safe-area-inset-top)) 16px 16px;
+}
+.more-page h1 {
+  margin: 0 10px 16px; font: 550 2rem/1.12 var(--font-sans); letter-spacing: -.042em;
+}
+.more-row {
+  display: flex; align-items: center; gap: 14px; width: 100%; min-height: 48px;
+  padding: 10px; border-radius: 12px; text-align: start; font-weight: 500; letter-spacing: -.015em;
+  overflow-wrap: anywhere;
+}
+.more-row:is(:hover, :active) { background: var(--et-hairline); }
+.more-row:focus-visible, .more-popover [role^=menuitem]:focus-visible {
+  outline: 2px solid var(--ring); outline-offset: -2px;
+}
+.more-row > svg, .more-popover [role=menuitem] > svg { width: 19px; height: 19px; stroke-width: 1.8; }
+.more-row > :is(svg, .size-5) { flex-shrink: 0; color: var(--muted-foreground); }
+.more-row small { display: block; font-size: .8125rem; line-height: 1.35; font-weight: 450; color: var(--muted-foreground); }
+.more-divider { margin-block: 8px; border-top: 1px solid var(--et-hairline); }
+.more-popover { width: min(19rem, calc(100vw - 24px)); }
+.more-popover [role^=menuitem] { min-height: 44px; gap: 12px; overflow-wrap: anywhere; }
+.more-popover [aria-current=page] { background: var(--et-hairline); font-weight: 600; }
+.more-popover [role=menuitemcheckbox] { padding-left: 2.625rem; }
+.more-popover [role=menuitemcheckbox] > span:first-child {
+  width: 18px; height: 18px; left: 11px; border: 1px solid var(--muted-foreground); border-radius: 5px;
+}
+.shell-sb[data-compact-nav] .sb-item { min-height: 44px; }
+.shell-sb .sb-more { order: 9999; }

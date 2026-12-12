@@ -59,7 +59,7 @@ test("setEnvKey refuses bad names and values with line breaks", () => {
   for (const reserved of ["PATH", "ETUDE_HOME", "NODE_OPTIONS", "ETUDE_CLOUD_URL", "SOMETHING"]) assert.throws(() => setEnvKey(dir, reserved, "v", {}), /API key name/, reserved);
 });
 
-test("onboarding: shown on an empty collection, settable, and silently done once decks exist", async () => {
+test("legacy setup API retains its old flags, independent of direct entry", async () => {
   const e = await open(home());
   try {
     assert.deepEqual(e.settings().onboarding, { done: false, level: "standard" });
@@ -88,6 +88,29 @@ test("onboarding: shown on an empty collection, settable, and silently done once
   }
 });
 
+test("only one local window can initialize navigation; reopens and old collections cannot reseed it", async () => {
+  const dir = home();
+  const e = await open(dir);
+  try {
+    const app = createApp(e);
+    const claim = async (host: string) => (await app.request("/api/settings/navigation/claim", {
+      method: "POST", headers: { host, "content-type": "application/json" }, body: "{}",
+    })).json();
+    assert.equal(e.db.navigationPending, true);
+    assert.equal((await claim("remote.ts.net")).claimed, false);
+    const results = await Promise.all([claim("localhost"), claim("localhost")]);
+    assert.equal(results.filter((r) => r.claimed).length, 1);
+    assert.equal(e.db.navigationPending, false);
+    assert.equal(e.db.isFreshInstall, true);
+    assert.equal(e.onboardingStatus().done, false);
+  } finally { e.close(); }
+  const reopened = await open(dir);
+  try {
+    assert.equal(reopened.db.claimNavigationDefaults(), false);
+    assert.equal(reopened.settings().ai.assistantEnabled, false);
+  } finally { reopened.close(); }
+});
+
 test("server: /api/onboarding and /api/settings/key never echo the key, and keep the host and origin guards", async () => {
   const dir = home();
   const e = await open(dir);
@@ -96,7 +119,7 @@ test("server: /api/onboarding and /api/settings/key never echo the key, and keep
     const app = createApp(e);
     const h = { host: "127.0.0.1:4610", "content-type": "application/json" };
     const ob = await (await app.request("/api/onboarding", { headers: h })).json();
-    assert.equal(ob.show, true);
+    assert.deepEqual(ob, { done: false, level: "standard", show: true, decks: 0 });
 
     const res = await app.request("/api/settings/key", { method: "POST", headers: h, body: JSON.stringify({ name: "TEST_ONBOARD_API_KEY", value: SECRET }) });
     assert.equal(res.status, 200);

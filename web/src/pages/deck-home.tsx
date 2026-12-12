@@ -262,7 +262,7 @@ export function DeckHomePage({ name }: { name: string }) {
   if (error) {
     return (
       <Page>
-        <EmptyState title={tr("decks.home.openErrorTitle")} action={<Button variant="outline" size="sm" onClick={() => navigate("/")}>{tr("decks.detail.backToDecks")}</Button>}>
+        <EmptyState title={tr("decks.home.openErrorTitle")} action={<Button variant="outline" size="sm" onClick={() => navigate("/?library=1")}>{tr("decks.detail.backToDecks")}</Button>}>
           {error}
         </EmptyState>
       </Page>
@@ -280,7 +280,7 @@ export function DeckHomePage({ name }: { name: string }) {
 
   const parts = data.deck.name.split("::");
   const crumbs = [
-    { label: tr("decks.common.decks"), onClick: () => navigate("/") },
+    { label: tr("decks.common.decks"), onClick: () => navigate("/?library=1") },
     ...parts.slice(0, -1).map((p, i) => {
       const target = parts.slice(0, i + 1).join("::");
       return {

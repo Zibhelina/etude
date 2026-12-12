@@ -14,6 +14,8 @@ import {
   undoSpreadBacklog,
 } from "../src/core/home.ts";
 import { agentFor } from "../src/core/agent.ts";
+import { accountFor } from "../src/core/account.ts";
+import { coursesFor, packageFromHtml } from "../src/core/courses.ts";
 import { drain, install as installSync } from "../src/core/sync/log.ts";
 import { createApp } from "../src/server/app.ts";
 import { run } from "../src/cli/run.ts";
@@ -32,7 +34,7 @@ async function openTemp() {
 }
 
 describe("Home summary lifecycle states", () => {
-  it("resolves blank state on an empty collection and ignores un-interacted Showcase watch deck", async () => {
+  it("leads with the composer when empty and preserves watch content regardless of its name", async () => {
     const { e, cleanup } = await openTemp();
     try {
       const s0 = buildHomeSummary(e);
@@ -46,12 +48,16 @@ describe("Home summary lifecycle states", () => {
         FREE_MARKET_ALLOWLIST.map((d) => d.slug),
       );
 
-      // Bundled watch-mode Showcase with 0 attempts stays blank.
+      assert.equal(s0.lead, "entry");
+      assert.equal(s0.hasHistory, false);
+      assert.equal(s0.accountSignedIn, false);
       e.ensureDeck("Etude Showcase");
       e.updateDeck("Etude Showcase", { config: { mode: "watch" } });
       e.upsertItem({ id: "sc.1", type: "basic", deck: "Etude Showcase", fields: { front: "Hi", back: "There" } });
       const s1 = buildHomeSummary(e);
-      assert.equal(s1.state, "blank");
+      assert.equal(s1.lead, "watch");
+      assert.equal(s1.watchDeck, "Etude Showcase");
+      assert.equal(s1.today.dueTotal, 0);
     } finally {
       cleanup();
     }
@@ -72,6 +78,7 @@ describe("Home summary lifecycle states", () => {
       });
       const notesOnly = buildHomeSummary(e);
       assert.equal(notesOnly.state, "early");
+      assert.equal(notesOnly.lead, "notes");
       assert.equal(notesOnly.progress.totalCards, 0);
       assert.equal(notesOnly.progress.totalNotes, 1);
       assert.equal(notesOnly.progress.latestNote?.id, note.id);
@@ -89,6 +96,97 @@ describe("Home summary lifecycle states", () => {
     } finally {
       cleanup();
     }
+  });
+
+  it("keeps quiet days, empty destinations, and archived work distinct across refreshes", async () => {
+    const { e, cleanup } = await openTemp();
+    try {
+      e.ensureDeck("Spanish");
+      const first = buildHomeSummary(e);
+      assert.equal(first.lead, "entry");
+      assert.equal(first.writableEmptyDecks.soleName, "Spanish");
+      e.ensureDeck("French");
+      assert.deepEqual(buildHomeSummary(e).writableEmptyDecks, { count: 2, soleName: null });
+      e.upsertItem({ id: "word", type: "basic", deck: "Spanish", fields: { front: "cat", back: "gato" } });
+      const current = buildHomeSummary(e);
+      assert.equal(current.lead, "study");
+      assert.equal(current.studyDeck, "Spanish");
+      assert.equal(current.today.dueNew, 1);
+      e.updateDeck("Spanish", { config: { newPerDay: 0 } });
+      const capped = buildHomeSummary(e);
+      assert.equal(capped.state, "caught_up");
+      assert.equal(capped.canStudyAhead, false);
+      e.setSuspended(e.item("word").cards.map((c) => c.id), true);
+      const suspended = buildHomeSummary(e);
+      assert.equal(suspended.state, "caught_up");
+      assert.equal(suspended.lead, "study");
+      assert.equal(suspended.studyDeck, "Spanish");
+      assert.equal(suspended.canStudyAhead, false);
+      e.setDeckArchived("Spanish", true);
+      e.setDeckArchived("French", true);
+      const archived = buildHomeSummary(e);
+      assert.equal(archived.lead, "archive");
+      assert.equal(archived.hasHistory, true);
+      assert.equal(archived.studyDeck, null);
+    } finally { cleanup(); }
+  });
+
+  it("recognizes chat history without inventing a note and plans beyond the preview week", async () => {
+    const { e, cleanup } = await openTemp();
+    try {
+      const conv = agentFor(e).createConversation("custom:test");
+      e.db.run("INSERT INTO agent_messages (conversation_id, role, content, created, undone) VALUES (?, 'user', '{}', ?, 0)", conv.id, new Date().toISOString());
+      const chat = buildHomeSummary(e);
+      assert.equal(chat.lead, "entry");
+      assert.equal(chat.hasHistory, true);
+      assert.equal(chat.hasNotes, false);
+      e.calendar.createEvent({ calendarId: e.calendar.listCalendars()[0].id, startAt: "2038-06-01", allDay: true, title: "Future plan" });
+      const planned = buildHomeSummary(e, { now: new Date("2038-01-01T12:00:00Z") });
+      assert.equal(planned.lead, "agenda");
+      assert.deepEqual(planned.upcoming, []);
+    } finally { cleanup(); }
+  });
+
+  it("refreshes local account state without exporting credentials or waiting for a collection write", async (t) => {
+    const { e, cleanup } = await openTemp();
+    try {
+      const initial = buildHomeSummary(e);
+      const token = t.mock.method(accountFor(e), "token", () => "fixture-only");
+      const signedIn = buildHomeSummary(e);
+      assert.equal(signedIn.accountSignedIn, true);
+      assert.equal(signedIn.generatedAt, initial.generatedAt);
+      assert.equal(JSON.stringify(signedIn).includes("fixture-only"), false);
+      token.mock.restore();
+      assert.equal(buildHomeSummary(e).accountSignedIn, false);
+    } finally { cleanup(); }
+  });
+
+  it("retains unvisited courses and pinned folders even without any study decks", async () => {
+    const { e, cleanup } = await openTemp();
+    try {
+      coursesFor(e).install(packageFromHtml("<!doctype html><title>Orbits</title><p>Begin</p>", { id: "orbits" }));
+      const course = buildHomeSummary(e);
+      assert.equal(course.lead, "course");
+      assert.deepEqual(course.course, { id: "orbits", name: "Orbits" });
+      const folder = e.notes.create({ title: "Projects", kind: "folder" });
+      e.notes.pin(folder.id);
+      const pinned = buildHomeSummary(e);
+      assert.equal(pinned.lead, "notes");
+      assert.equal(pinned.hasNotes, true);
+      assert.deepEqual(pinned.course, course.course);
+    } finally { cleanup(); }
+  });
+
+  it("keeps prerequisite-locked cards out of the live Study count", async () => {
+    const { e, cleanup } = await openTemp();
+    try {
+      for (const [id, tags] of [["a", ["concept::m::a"]], ["b", ["concept::m::b", "needs::m::a"]]] as const) {
+        e.upsertItem({ id, deck: "Basics", type: "basic", fields: { front: id, back: "answer" }, tags: [...tags] });
+      }
+      e.updateDeck("Basics", { config: { prerequisites: true } });
+      assert.equal(e.counts({ deck: "Basics" }).locked, 1);
+      assert.equal(buildHomeSummary(e).today.dueNew, 1);
+    } finally { cleanup(); }
   });
 
   it("resolves caught_up state when study cards exist and nothing is due today", async () => {

@@ -11,6 +11,24 @@ const display = (value: unknown) => value === undefined ? t("editor.aiEdit.notSe
 
 export function ItemAiEdit({ id, fields, specs, onApply }: { id: string; fields: Record<string, unknown>; specs: FieldSpec[]; onApply(fields: Record<string, unknown>): void }) {
   const { t } = useI18n();
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let revision = 0;
+    const refresh = (event?: Event) => {
+      const request = ++revision;
+      if (event && event.type !== "focus") setReady(false);
+      api.settings({ fresh: true }).then((s) => {
+        if (request === revision) setReady(s.itemEditReady === true);
+      }, () => {});
+    };
+    const events = ["focus", "etude:ai-settings-changed", "etude:ai-consent", "etude:ai-keys-changed"];
+    for (const event of events) window.addEventListener(event, refresh);
+    refresh();
+    return () => {
+      ++revision;
+      for (const event of events) window.removeEventListener(event, refresh);
+    };
+  }, []);
   const [open, setOpen] = useState(false);
   const [instruction, setInstruction] = useState("");
   const [busy, setBusy] = useState(false);
@@ -57,6 +75,7 @@ export function ItemAiEdit({ id, fields, specs, onApply }: { id: string; fields:
 
   const stale = !!proposal && JSON.stringify(fields) !== JSON.stringify(before);
 
+  if (!ready) return null;
   return (
     <>
       <Button variant="ghost" size="sm" className="-mr-2 gap-1.5 font-semibold text-muted-foreground hover:text-foreground" onClick={() => changeOpen(true)}><Sparkles className="size-4" />{t("editor.aiEdit.improve")}</Button>

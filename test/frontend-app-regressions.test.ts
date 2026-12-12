@@ -609,7 +609,11 @@ describe("Frontend regression invariants across Home v2, Ask, Study, Calendar, P
     assert.match(browse, /rootRef\.current\?\.closest\("\.notes-split\.is-multi \.note-pane:not\(\.is-focus\)"\)/);
 
     const stats = readWeb("pages/stats.tsx");
-    assert.equal((stats.match(/let alive = true;/g) ?? []).length >= 4, true);
+    // Stats and the deck picker share one request lifecycle; reject stale data for both together.
+    assert.match(stats, /if \(alive\) setSnapshot\(\{ deck, stats, decks \}\)/);
+    assert.match(stats, /if \(alive\) setMap\(m\)/);
+    assert.match(stats, /if \(alive\) setSummary\(s\)/);
+    assert.equal((stats.match(/alive = false;/g) ?? []).length, 3);
 
     const deck = readWeb("pages/deck.tsx");
     assert.match(deck, /const runSeq = useRef\(0\);/);

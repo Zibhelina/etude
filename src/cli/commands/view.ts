@@ -35,6 +35,7 @@ const SIDEBAR_ROUTE_ALIASES: Record<string, SidebarRoute> = {
   home: "/start",
   "/": "/",
   library: "/",
+  decks: "/",
   "/notes": "/notes",
   notes: "/notes",
   notebook: "/notes",
@@ -66,6 +67,7 @@ const HOME_ROUTE_ALIASES: Record<string, WorkspaceHomeChoice> = {
   home: "/start",
   "/": "/",
   library: "/",
+  decks: "/",
   "/notes": "/notes",
   notes: "/notes",
   notebook: "/notes",
@@ -91,7 +93,7 @@ function flagList(v: unknown): string[] {
   return (Array.isArray(v) ? v : [v]).map((x) => String(x));
 }
 
-function sidebarSnapshot(s: ViewState | null): { visible: SidebarRoute[]; hidden: SidebarRoute[]; mode: WorkspaceMode; home: SidebarRoute } {
+function sidebarSnapshot(s: ViewState | null) {
   const hiddenSet = new Set<SidebarRoute>();
   for (const r of s?.shell?.sidebarHidden ?? []) {
     if ((SIDEBAR_ROUTES as readonly string[]).includes(r)) hiddenSet.add(r);
@@ -102,7 +104,8 @@ function sidebarSnapshot(s: ViewState | null): { visible: SidebarRoute[]; hidden
   const rawHome = s?.shell?.workspaceHome;
   const fallbackHome: SidebarRoute = !hiddenSet.has("/start") ? "/start" : (visible[0] ?? "/");
   const home: SidebarRoute = rawHome && (SIDEBAR_ROUTES as readonly string[]).includes(rawHome) && !hiddenSet.has(rawHome) ? rawHome : fallbackHome;
-  return { visible, hidden, mode, home };
+  const { compactNavigation, showAllTools } = s?.shell ?? {};
+  return { visible, hidden, mode, home, compactNavigation, showAllTools };
 }
 
 function dir(ctx: Ctx) {
@@ -461,6 +464,8 @@ command({
     { name: "show", type: "string", multiple: true, description: "Show this sidebar route or screen name (repeatable; e.g. /start, /agents, calendar, notes).", placeholder: "ROUTE" },
     { name: "hide", type: "string", multiple: true, description: "Hide this sidebar route or screen name (repeatable; e.g. /start, /market, types).", placeholder: "ROUTE" },
     { name: "only", type: "string", description: "Comma-separated sidebar routes or names to keep visible; hides all others.", placeholder: "ROUTES" },
+    { name: "compact-navigation", type: "string", description: "Opt into compact navigation or return to the classic shell. Use alone.", values: ["on", "off"], placeholder: "on|off" },
+    { name: "show-all", type: "string", description: "Temporarily show every sidebar tool or restore previous visibility. Editing the expanded layout keeps it. Use alone.", values: ["on", "off"], placeholder: "on|off" },
     { name: "reset", type: "boolean", description: "Show all 10 sidebar items and reset workspace mode to study." },
   ],
   writes: true,
@@ -469,9 +474,12 @@ command({
     "etude view sidebar-items --hide=/market --hide=/types",
     "etude view sidebar-items --show=/agenda --hide=/archive",
     "etude view sidebar-items --only=/agents,/notes",
+    "etude view sidebar-items --compact-navigation=on",
+    "etude view sidebar-items --show-all=on",
+    "etude view sidebar-items --show-all=off",
     "etude view sidebar-items --reset",
   ],
-  output: "{ visible, hidden, mode, home } (plus { done, note? } when updated)",
+  output: "{ visible, hidden, mode, home, compactNavigation?, showAllTools? } (plus { done, note? } when updated)",
   async run(ctx) {
     const reset = !!ctx.flags.reset;
     const show = [...new Set(flagList(ctx.flags.show).map(sidebarRoute))];
@@ -489,12 +497,18 @@ command({
     if (hasOnly && (show.length || hide.length)) throw new CliError("--only cannot be combined with --show or --hide");
     if (hasOnly && (!only || only.length === 0)) throw new CliError("--only needs at least one sidebar route (at least one item must stay visible)");
 
-    const cur = liveState(ctx);
-    if (!reset && !hasOnly && !show.length && !hide.length) {
-      return sidebarSnapshot(cur);
+    const compact = ctx.flags["compact-navigation"];
+    const all = ctx.flags["show-all"];
+    const toggle = compact !== undefined ? "compactNavigation" : all !== undefined ? "showAllTools" : null;
+    if (toggle && (reset || hasOnly || show.length || hide.length || (compact !== undefined && all !== undefined))) {
+      throw new CliError("use --compact-navigation or --show-all alone");
     }
-
-    if (!reset && !hasOnly) {
+    const cur = liveState(ctx);
+    if (toggle && typeof cur.shell?.[toggle] !== "boolean") {
+      throw new CliError("the open app does not report navigation controls; update it first", "conflict");
+    }
+    if (!toggle && !reset && !hasOnly) {
+      if (!show.length && !hide.length) return sidebarSnapshot(cur);
       const nextHidden = new Set<SidebarRoute>(sidebarSnapshot(cur).hidden);
       for (const r of show) nextHidden.delete(r);
       for (const r of hide) nextHidden.add(r);
@@ -503,11 +517,14 @@ command({
       }
     }
 
-    const cmd: ViewCommand = reset
-      ? { action: "sidebar-items", reset: true }
-      : only
-        ? { action: "sidebar-items", only }
-        : { action: "sidebar-items", ...(show.length ? { show } : {}), ...(hide.length ? { hide } : {}) };
+    const cmd: ViewCommand = {
+      action: "sidebar-items",
+      ...(toggle ? { [toggle]: (compact ?? all) === "on" } : {}),
+      ...(reset ? { reset: true } : {}),
+      ...(only ? { only } : {}),
+      ...(show.length ? { show } : {}),
+      ...(hide.length ? { hide } : {}),
+    };
     const res = await send(ctx, cmd);
     const snap = sidebarSnapshot(res.view);
     return { done: res.done, ...(res.note ? { note: res.note } : {}), ...snap };
@@ -543,8 +560,8 @@ command({
 
 command({
   name: "view home",
-  summary: "Inspect or set the default startup home route (home/start -> /start, library -> /, notes -> /notes, etudex/agents -> /agents, agenda/calendar -> /agenda).",
-  args: [{ name: "route", description: "Startup home: home (/start), library (/), notes (/notes), etudex/agents (/agents), or agenda (/agenda). Leave out to inspect the current startup home." }],
+  summary: "Inspect or set the default startup home route (home/start -> /start, decks/library -> /, notes -> /notes, etudex/agents -> /agents, agenda/calendar -> /agenda).",
+  args: [{ name: "route", description: "Startup home: home (/start), decks/library (/), notes (/notes), etudex/agents (/agents), or agenda (/agenda). Leave out to inspect the current startup home." }],
   flags: [{ name: "go", type: "boolean", description: "Also navigate the open window to that home route right now." }],
   writes: true,
   examples: ["etude view home", "etude view home start", "etude view home library --go", "etude view home notes", "etude view home agenda"],
@@ -560,7 +577,7 @@ command({
     }
     const home = HOME_ROUTE_ALIASES[raw];
     if (!home) {
-      throw new CliError(`startup home is one of ${WORKSPACE_HOME_CHOICES.join(", ")} (or home, start, library, notes, etudex, agents, agenda, calendar)`);
+      throw new CliError(`startup home is one of ${WORKSPACE_HOME_CHOICES.join(", ")} (or home, start, decks, library, notes, notebook, etudex, agents, agenda, calendar)`);
     }
     const curSnap = sidebarSnapshot(cur);
     if (curSnap.hidden.includes(home)) {
@@ -574,7 +591,7 @@ command({
 
 command({
   name: "view go",
-  summary: "Go to another screen of the app: home (/start), library (/), notes, etudex (/agents), calendar, agenda, study (with ?deck=…), browse, stats, archive, types, market, settings, or any path.",
+  summary: "Go to another screen of the app: home (/start), decks/library (/), notes, etudex (/agents), calendar, agenda, study (with ?deck=…), browse, stats, archive, types, market, settings, or any path.",
   args: [{ name: "route", description: "A screen name (home, start, library, notes, etudex, …) or a path like /study?deck=Networking.", required: true }],
   writes: true,
   examples: ["etude view go home", "etude view go start", "etude view go library", "etude view go stats", "etude view go agents", "etude view go calendar", "etude view go notes", 'etude view go "/browse?q=tag:week3"'],
@@ -585,7 +602,7 @@ command({
     const route =
       lower === "home" || lower === "start" || lower === "/start"
         ? "/start"
-        : lower === "library"
+        : lower === "library" || lower === "decks"
           ? "/"
           : lower === "calendar" || lower === "/calendar" || lower === "agenda"
             ? "/agenda"

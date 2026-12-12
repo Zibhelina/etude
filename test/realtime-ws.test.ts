@@ -33,6 +33,7 @@ async function startTestServer(
     e.updateSettings({
       ai: {
         ...e.settings().ai,
+        assistantEnabled: true,
         agents: [{ id: "fake", name: "Fakey", command: process.execPath, args: [join(ROOT, "test/fixtures/fake-acp-agent.mjs")] }],
       },
     });

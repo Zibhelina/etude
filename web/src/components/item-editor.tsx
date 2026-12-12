@@ -8,13 +8,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { TagInput } from "./tag-input";
 import { FieldEditor } from "@/components/field-editor";
 import { ItemAiEdit } from "@/components/item-ai-edit";
 import { EtudeLoadingScreen } from "@/components/etude-logo-fold";
 import { ItemPreview } from "@/components/item-preview";
 import { HistoryPanel, MemoryPanel } from "@/components/item-memory";
-import { builtinTypeDesc, builtinTypeName, renderRich } from "@/components/type-editor/starter";
-import { api, humanInterval, relative, type CardType, type ItemDetail, type SearchRow, type TypeSummary } from "@/lib/api";
+import { builtinTypeName, renderRich } from "@/components/type-editor/starter";
+import { api, humanInterval, relative, type CardType, type ItemDetail, type SearchRow } from "@/lib/api";
 import { useFunMode } from "@/lib/fun";
 import { t, useI18n } from "@/lib/i18n";
 import { navigate } from "@/lib/router";
@@ -359,7 +360,7 @@ export function ItemEditor({ id, decks, tags, onSaved, onDeleted, onDuplicate, o
     while (existing.has(`${item.id}-${n}`)) n++;
     const newId = `${item.id}-${n}`;
     try {
-      await api.saveItem(newId, { type: item.type, ...draft });
+      await api.createItem(newId, { type: item.type, ...draft });
       toast.success(t("editor.item.duplicatedToast"));
       onDuplicate(newId);
     } catch (e) {
@@ -440,7 +441,7 @@ export function ItemEditor({ id, decks, tags, onSaved, onDeleted, onDuplicate, o
             <ItemAiEdit key={item.id} id={item.id} fields={draft.fields} specs={type.fields} onApply={(fields) => setDraft((current) => current && { ...current, fields })} />
           </div>
           <div className="browse-fields">
-            <FieldEditor key={item.id} fields={type.fields} value={draft.fields} onChange={(fields) => setDraft((current) => current && { ...current, fields })} onMediaPendingChange={setMediaPending} />
+            <FieldEditor key={item.id} type={type} fields={type.fields} value={draft.fields} onChange={(fields) => setDraft((current) => current && { ...current, fields })} onMediaPendingChange={setMediaPending} />
           </div>
           <div className="mt-1 grid gap-3.5 @xl:grid-cols-2">
             <div className="flex min-w-0 flex-col gap-1.5">
@@ -516,121 +517,9 @@ export function DeckInput({ value, decks, onChange }: { value: string; decks: st
   );
 }
 
-export function TagInput({ value, known, onChange }: { value: string[]; known: string[]; onChange(v: string[]): void }) {
-  const { t } = useI18n();
-  const [text, setText] = useState("");
-  const id = useMemo(() => `tags-${Math.random().toString(36).slice(2)}`, []);
-  const add = (tagText: string) => {
-    const tag = tagText.trim().replace(/\s+/g, "-");
-    if (tag && !value.includes(tag)) onChange([...value, tag]);
-    setText("");
-  };
-  return (
-    <div className="flex min-h-9 flex-wrap items-center gap-1.5 rounded-md border bg-transparent px-2 py-1.5 focus-within:border-ring">
-      {value.map((tag) => (
-        <span key={tag} className="flex items-center gap-1 rounded bg-secondary px-1.5 py-0.5 font-mono text-xs">
-          {tag}
-          <button onClick={() => onChange(value.filter((x) => x !== tag))} className="text-muted-foreground hover:text-foreground" aria-label={t("editor.tagInput.removeAria", { tag })}><X className="size-3" /></button>
-        </span>
-      ))}
-      <input
-        data-inline-input
-        list={id}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === "," || e.key === " ") {
-            e.preventDefault();
-            add(text);
-          } else if (e.key === "Backspace" && !text && value.length) onChange(value.slice(0, -1));
-        }}
-        onBlur={() => text && add(text)}
-        className="min-w-24 flex-1 bg-transparent font-mono text-xs outline-none placeholder:text-muted-foreground"
-        placeholder={value.length ? "" : t("editor.tagInput.placeholder")}
-      />
-      <datalist id={id}>{known.map((tag) => <option key={tag} value={tag} />)}</datalist>
-    </div>
-  );
-}
-
-export function NewItemDialog({ open, onOpenChange, decks, types, onCreated, defaultDeck }: { open: boolean; onOpenChange(o: boolean): void; decks: string[]; types: TypeSummary[]; onCreated(id: string): void; defaultDeck?: string }) {
-  const { t } = useI18n();
-  const [type, setType] = useState("basic");
-  const [deck, setDeck] = useState("");
-  const [id, setId] = useState("");
-  const [def, setDef] = useState<CardType | null>(null);
-  const [fields, setFields] = useState<Record<string, unknown>>({});
-  const [mediaPending, setMediaPending] = useState(false);
-  const [tags, setTags] = useState<string[]>([]);
-  useEffect(() => {
-    if (open) api.type(type).then(setDef);
-  }, [type, open]);
-  useEffect(() => {
-    if (open && !deck && (defaultDeck || decks.length)) setDeck(defaultDeck || decks[0]);
-  }, [open, decks]);
-  const occlusion = !!def?.fields.some((f) => f.editor === "occlusion");
-  const create = async () => {
-    if (mediaPending) return;
-    const problem = occlusionProblem(def, fields);
-    if (problem) return toast.error(problem);
-    const slug = deck.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "card";
-    const itemId = id.trim() || `${slug}.${Date.now().toString(36)}`;
-    try {
-      await api.saveItem(itemId, { type, deck, fields, tags });
-      onOpenChange(false);
-      setFields({});
-      setId("");
-      onCreated(itemId);
-      toast.success(t("editor.newItem.addedToast"));
-    } catch (e) {
-      toast.error((e as Error).message);
-    }
-  };
-  const desc = def ? builtinTypeDesc(def, t) : "";
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={cn("max-h-[90dvh] overflow-y-auto", occlusion ? "sm:max-w-[min(72rem,calc(100vw-2rem))]" : "sm:max-w-2xl")}>
-        <DialogHeader><DialogTitle>{t("editor.newItem.title")}</DialogTitle></DialogHeader>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="flex flex-col gap-1.5">
-            <label className="text-sm font-medium">{t("editor.common.type")}</label>
-            <Select value={type} disabled={mediaPending} onValueChange={(v) => { setType(v); setFields({}); }}>
-              <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
-              <SelectContent>{types.map((item) => <SelectItem key={item.id} value={item.id}>{builtinTypeName(item, t)}</SelectItem>)}</SelectContent>
-            </Select>
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <label className="text-sm font-medium">{t("editor.common.deck")}</label>
-            <DeckInput value={deck} decks={decks} onChange={setDeck} />
-          </div>
-        </div>
-        {desc && <p className="-mt-1 text-xs text-muted-foreground">{desc}</p>}
-        {/* An image occlusion note starts on the image: tags come after the boxes. */}
-        {!occlusion && (
-          <div className="flex flex-col gap-1.5">
-            <label className="text-sm font-medium">{t("editor.common.tags")}</label>
-            <TagInput value={tags} known={[]} onChange={setTags} />
-          </div>
-        )}
-        {def && def.id === type && <div className="border-t pt-4"><FieldEditor key={type} fields={def.fields} value={fields} onChange={setFields} onMediaPendingChange={setMediaPending} /></div>}
-        {occlusion && (
-          <div className="flex flex-col gap-1.5">
-            <label className="text-sm font-medium">{t("editor.common.tags")}</label>
-            <TagInput value={tags} known={[]} onChange={setTags} />
-          </div>
-        )}
-        <div className="flex flex-col gap-1.5">
-          <label className="text-sm font-medium">{t("editor.newItem.idLabel")} <span className="font-normal text-muted-foreground">{t("editor.newItem.idHint")}</span></label>
-          <Input value={id} onChange={(e) => setId(e.target.value)} placeholder={t("editor.newItem.idPlaceholder")} className="font-mono text-[13px]" />
-        </div>
-        <DialogFooter className={cn(occlusion && "sticky -bottom-6 -mx-6 -mb-6 border-t bg-background px-6 py-3")}>
-          {occlusion && <span className="mr-auto self-center text-xs text-muted-foreground">{Array.isArray(fields.boxes) && fields.boxes.length ? t("editor.newItem.occlusionReady") : t("editor.newItem.occlusionEmpty")}</span>}
-          <Button disabled={mediaPending} onClick={create} className="gap-1.5"><Check className="size-4" />{t("editor.newItem.addButton")}</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
+export { TagInput };
+export { NewItemDialog, CompactComposer, BatchReceipt } from "./card-composer";
+export type { CompactComposerProps, ComposerHandle } from "./card-composer";
 
 export function MoveDialog({ open, onOpenChange, decks, onMove }: { open: boolean; onOpenChange(o: boolean): void; decks: string[]; onMove(d: string): void }) {
   const { t } = useI18n();

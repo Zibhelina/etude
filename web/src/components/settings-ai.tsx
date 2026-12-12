@@ -99,6 +99,11 @@ export function AiSection({ ai, saved, errors, onChange }: { ai: AiSettings; sav
   return (
     <Section id="ai" title={t("settings.ai.title")} bare>
       <div className="flex flex-col gap-7">
+        <Group>
+          <Block title={t("wave1.assistant")} aside={<BigSwitch aria-label={t("wave1.assistant")} checked={ai.assistantEnabled !== false} onCheckedChange={(assistantEnabled) => set({ assistantEnabled })} />} />
+          <Block title={t("wave1.grading")} aside={<BigSwitch aria-label={t("wave1.grading")} checked={ai.gradingEnabled !== false} onCheckedChange={(gradingEnabled) => set({ gradingEnabled })} />} />
+          <Block title={t("wave1.floatingAsk")} aside={<BigSwitch aria-label={t("wave1.floatingAsk")} disabled={ai.assistantEnabled === false} checked={ai.floatingAsk !== false} onCheckedChange={(floatingAsk) => set({ floatingAsk })} />} />
+        </Group>
         <Group title={t("settings.ai.whoGrades")}>
           <div role="radiogroup" aria-label={t("settings.ai.whoGrades")} data-settings-row className="settings-block relative first:rounded-t-[14px] last:rounded-b-[14px]">
             <span data-settings-title className="sr-only">{t("settings.ai.quickSetup")}</span>
@@ -187,9 +192,11 @@ export function AiSection({ ai, saved, errors, onChange }: { ai: AiSettings; sav
           </Block>
         </Group>
 
-        <Group title={t("settings.ai.tryIt")}>
-          <TestBlock ai={ai} saved={saved} />
-        </Group>
+        {ai.gradingEnabled !== false && saved.ai.gradingEnabled !== false && (
+          <Group title={t("settings.ai.tryIt")}>
+            <TestBlock ai={ai} saved={saved} />
+          </Group>
+        )}
 
         <Disclosure id="ai-endpoints" title={t("settings.ai.endpoints.title")} open={endpointError} defaultOpen={!preset && !fbGpt && !fbEtude}>
           <Group
@@ -391,7 +398,7 @@ export function AiSection({ ai, saved, errors, onChange }: { ai: AiSettings; sav
           </Group>
         </Disclosure>
 
-        <AskSettings saved={saved} />
+        {ai.assistantEnabled !== false && <AskSettings saved={saved} />}
       </div>
     </Section>
   );

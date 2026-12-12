@@ -29,15 +29,12 @@ test("Manage subscription: only a website (Polar) subscription has a portal", ()
   assert.match(storeManageNote({ source: "apple" }) ?? "", /Apple account/);
 });
 
-test("Checkout flow: opens tab synchronously via openOutsideAsync in Settings and keeps subscriptions out of onboarding", () => {
-  const onboarding = readFileSync(new URL("../web/src/components/onboarding.tsx", import.meta.url), "utf8");
+test("Checkout flow: opens tab synchronously via openOutsideAsync in Settings without any first-run checkout", () => {
   const en = JSON.parse(readFileSync(new URL("../i18n/locales/en.json", import.meta.url), "utf8")) as Record<string, string>;
   assert.match(sync, /openOutsideAsync\(/);
   assert.match(sync, /data-checkout-link/);
   assert.match(sync, /canShowPurchases\(\)[\s\S]{0,200}sync\.setup\.leadWithPricing/);
   assert.match(en["sync.setup.leadWithPricing"] ?? "", /US\$5\/month or US\$40\/year/);
-  assert.doesNotMatch(onboarding, /account\.checkout\(/);
-  assert.doesNotMatch(onboarding, /AppStorePlans/);
 });
 
 test("Store plans: read the server's tier and credit-pack maps as it sends them", async () => {
@@ -60,7 +57,6 @@ test("Store plans: read the server's tier and credit-pack maps as it sends them"
 
 test("App Store review invariants: no external AI purchase steering, iOS restore & credits, clean native surfaces", () => {
   const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
-  const onboarding = read("web/src/components/onboarding.tsx");
   const agents = read("web/src/components/settings-agents.tsx");
   const chatgpt = read("web/src/components/settings-chatgpt.tsx");
   const account = read("web/src/components/settings-account.tsx");
@@ -76,11 +72,6 @@ test("App Store review invariants: no external AI purchase steering, iOS restore
   const shortcuts = read("web/src/components/settings-shortcuts.tsx");
 
   // 1. No external AI purchase steering or coupon/perk Discord links on store apps
-  assert.match(onboarding, /if \(purchases\) \{\s*return \(\s*<GuidedOpenRouter/);
-  assert.match(onboarding, /\{purchases && \(\s*<Note>[\s\S]*openRouterCost[\s\S]*openAiCost/);
-  assert.match(onboarding, /!result\?\.ok && purchases \? <Ghost href=/);
-  assert.match(onboarding, /onNext=\{!syncOnly && canShowPurchases\(\) \? \(\) => go\("community"\) : undefined\}/);
-  assert.match(onboarding, /step === "community" && canShowPurchases\(\) && <CommunityStep/);
   assert.match(agents, /\{canShowPurchases\(\) && \([\s\S]*settings\.agents\.providers\.getKey/);
   assert.match(chatgpt, /signedIn && status && canShowPurchases\(\) \?/);
 

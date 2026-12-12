@@ -50,7 +50,7 @@ export type ViewCommand =
   /** Another screen of the app: /notes, /study?deck=…, /browse, /stats, /settings… */
   | { action: "go"; route: string }
   /** Show, hide, keep only specific routes, or reset all desktop sidebar items (min-1 visible guard). */
-  | { action: "sidebar-items"; show?: SidebarRoute[]; hide?: SidebarRoute[]; only?: SidebarRoute[]; reset?: boolean }
+  | { action: "sidebar-items"; show?: SidebarRoute[]; hide?: SidebarRoute[]; only?: SidebarRoute[]; reset?: boolean; compactNavigation?: boolean; showAllTools?: boolean }
   /** Switch the desktop workspace preset, optionally navigating to its home route. */
   | { action: "workspace"; preset: WorkspacePresetId; go?: boolean }
   /** Set the default startup home route, optionally navigating there right now. */
@@ -90,6 +90,8 @@ export interface ViewShell {
   pages: boolean;
   panel: boolean;
   sidebarHidden?: SidebarRoute[];
+  compactNavigation?: boolean;
+  showAllTools?: boolean;
   workspaceMode?: WorkspaceMode;
   workspaceHome?: SidebarRoute;
 }

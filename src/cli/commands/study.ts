@@ -6,6 +6,7 @@ import { DECK_FLAG, FACE_FLAG, QUERY_FLAG, oneCard, scopeOf, stateName } from ".
 
 group({ name: "study", summary: "Studying: the queue, presenting a card, submitting answers, ratings, undo" });
 
+const CARD_IDS_FLAG = { name: "card-ids", type: "string" as const, placeholder: "ID,ID,...", description: "Only these comma-separated card ids from the eligible queue, after daily limits (at most 1000)." };
 const AHEAD_FLAG = { name: "ahead", type: "boolean" as const, description: "Study ahead: nothing has to be due. Every card in the scope, soonest due first, no daily limits; ratings are real reviews." };
 const WARMUP_FLAG = { name: "warmup", type: "boolean" as const, description: "Review-only warm-up queue ordered by highest FSRS retrievability first (skips new cards)." };
 const NO_NEW_FLAG = { name: "no-new", type: "boolean" as const, description: "Skip new cards and return only learning and review cards." };
@@ -15,6 +16,7 @@ const PLACEMENT_FLAG = { name: "placement", type: "string" as const, description
 const AS_OF_FLAG = { name: "as-of", type: "string" as const, description: "The card's `asOf` from `study next`/`study card` (adaptive decks), so the grade matches the variant shown.", placeholder: "ISO" };
 const PRACTICE_FLAG = { name: "practice", type: "boolean" as const, description: "Practice only: the review is logged but the card's schedule doesn't move (like “another variant” in the app)." };
 const ANSWER_FLAGS = [
+  { name: "no-ai", type: "boolean" as const, description: "Use only local graders and skip AI feedback. If a model would be needed, save the answer for self-review." },
   { name: "answer", type: "string" as const, short: "a", description: "The learner's answer, verbatim (`-` reads stdin). Parsed as JSON when it starts with `[`, `{` or `\"` (`[\"1.2\"]` for numeric parts, `[\"o0\"]` for mcq); anything else is kept as typed. --text forces text.", placeholder: "VALUE" },
   { name: "answer-file", type: "string" as const, description: "Read the answer from a file (`-` for stdin).", placeholder: "PATH" },
   { name: "text", type: "boolean" as const, description: "Treat the answer as plain text even if it looks like JSON." },
@@ -66,7 +68,7 @@ function answerFormat(c: EngineCard, ctx: Ctx): string {
     case "cloze":
       return `a JSON array with one string per blank (${(v.blanks ?? []).length} blank${(v.blanks ?? []).length === 1 ? "" : "s"}), in order`;
     case "free":
-      return "free text (AI-graded)";
+      return "free text; compare with the reference and self-rate if ungraded";
     case "draw":
       return 'a drawing: {"image":"data:image/png;base64,..."}; in chat, prefer a written description graded by the learner rating themselves';
   }
@@ -95,15 +97,24 @@ function answerOf(ctx: Ctx, required = true): unknown {
 
 
 
+function queueScope(ctx: Ctx) {
+  if (ctx.flags.limit !== undefined && ctx.flags.limit < 0) throw new CliError("--limit must be a non-negative number");
+  const ids: string | undefined = ctx.flags["card-ids"];
+  const allowedCardIds = ids?.split(",").map((s) => {
+    if (!/^\d+$/.test(s.trim())) throw new CliError("--card-ids expects comma-separated positive integers", "validation");
+    return Number(s);
+  });
+  return { ...scopeOf(ctx.flags), allowedCardIds };
+}
+
 command({
   name: "study counts",
   summary: "Today's queue for a scope: new, learning, review, done today, next due.",
-  flags: [DECK_FLAG, QUERY_FLAG, AHEAD_FLAG, WARMUP_FLAG, NO_NEW_FLAG, QUEUE_LIMIT_FLAG, ORDER_FLAG],
+  flags: [DECK_FLAG, QUERY_FLAG, CARD_IDS_FLAG, AHEAD_FLAG, WARMUP_FLAG, NO_NEW_FLAG, QUEUE_LIMIT_FLAG, ORDER_FLAG],
   examples: ['etude study counts --deck "Networks"', 'etude study counts --deck "Networks" --ahead', "etude study counts --warmup --limit 15"],
   output: "{ new, learning, learningSoon, review, doneToday, nextDue }",
   run(ctx) {
-    if (ctx.flags.limit !== undefined && ctx.flags.limit < 0) throw new CliError("--limit must be a non-negative number");
-    return ctx.e.counts(scopeOf(ctx.flags));
+    return ctx.e.counts(queueScope(ctx));
   },
 });
 
@@ -112,13 +123,12 @@ command({
   summary: "The next card to study in a scope, with its view and how to answer it. Private fields are never included.",
   description:
     "Use `view` to present the card (render its markdown for the learner). Keep `cardId` and `seed`: submit with them so the answer is graded against exactly this variant. On adaptive decks also keep `asOf` and pass it as `--as-of`. Respects daily limits and the preset's ordering; `--exclude` skips the card just answered. With `--ahead`, nothing has to be due: every card in the scope comes up, soonest due first. With `--warmup`, new cards are skipped and due reviews are ordered by highest FSRS retrievability first (combine with `--limit 15` for a quick warm-up). With `--no-new`, only learning and review cards come up. With `--placement` (adaptive decks), only placement probes come up, and `card` is null once the level is found.",
-  flags: [DECK_FLAG, QUERY_FLAG, AHEAD_FLAG, WARMUP_FLAG, NO_NEW_FLAG, QUEUE_LIMIT_FLAG, ORDER_FLAG, PLACEMENT_FLAG, { name: "exclude", type: "number", description: "Card id to avoid repeating right away." }],
+  flags: [DECK_FLAG, QUERY_FLAG, CARD_IDS_FLAG, AHEAD_FLAG, WARMUP_FLAG, NO_NEW_FLAG, QUEUE_LIMIT_FLAG, ORDER_FLAG, PLACEMENT_FLAG, { name: "exclude", type: "number", description: "Card id to avoid repeating right away." }],
   examples: ['etude study next --deck "Networks"', 'etude study next --query "tag:delay is:due"', 'etude study next --deck "Networks" --ahead', "etude study next --warmup --limit 15", 'etude study next --deck "Course" --placement 2026-10-27'],
   output: "{ card: { cardId, itemId, face, seed, type, deck, tags, state, title, grader, view, answerFormat, intervals, asOf?, placement?: session, quickCheck? } | null, counts }",
   run(ctx) {
     if (ctx.flags.placement && !ctx.flags.deck) throw new CliError("--placement needs --deck");
-    if (ctx.flags.limit !== undefined && ctx.flags.limit < 0) throw new CliError("--limit must be a non-negative number");
-    const r = ctx.e.next({ ...scopeOf(ctx.flags), placement: ctx.flags.placement || undefined }, { exclude: ctx.flags.exclude });
+    const r = ctx.e.next({ ...queueScope(ctx), placement: ctx.flags.placement || undefined }, { exclude: ctx.flags.exclude });
     return { card: r.card ? presented(r.card, ctx) : null, counts: r.counts };
   },
 });
@@ -155,9 +165,9 @@ command({
     if (ctx.flags.seed === undefined) throw new CliError("--seed is required (from `study next` or `study card`)");
     const cardId = oneCard(ctx, ctx.args.ref);
     const answer = shaped(ctx, cardId, ctx.flags.seed, answerOf(ctx));
-    const r = await ctx.e.submit(cardId, ctx.flags.seed, answer, { practice: ctx.flags.practice, asOf: ctx.flags["as-of"], placement: ctx.flags.placement });
+    const r = await ctx.e.submit(cardId, ctx.flags.seed, answer, { noAi: ctx.flags["no-ai"], practice: ctx.flags.practice, asOf: ctx.flags["as-of"], placement: ctx.flags.placement });
     const out: Record<string, unknown> = { attemptId: r.attemptId, cardId, answer, grade: r.grade, suggested: r.grade.suggested ? { rating: r.grade.suggested, name: RATING_NAMES[r.grade.suggested] } : null, key: r.key, wantsFeedback: r.wantsFeedback, retry: r.retry };
-    if (ctx.flags.feedback && r.attemptId !== null && !r.grade.feedback) {
+    if (ctx.flags.feedback && !ctx.flags["no-ai"] && !r.grade.selfReview && r.attemptId !== null && !r.grade.feedback) {
       try {
         out.feedback = (await ctx.e.feedback(r.attemptId)).feedback;
       } catch (e) {
@@ -227,7 +237,7 @@ command({
     if (ctx.flags.seed === undefined) throw new CliError("--seed is required");
     const cardId = oneCard(ctx, ctx.args.ref);
     const answer = shaped(ctx, cardId, ctx.flags.seed, answerOf(ctx, false));
-    const r = await ctx.e.submit(cardId, ctx.flags.seed, answer, { practice: ctx.flags.practice, asOf: ctx.flags["as-of"], placement: ctx.flags.placement });
+    const r = await ctx.e.submit(cardId, ctx.flags.seed, answer, { noAi: ctx.flags["no-ai"], practice: ctx.flags.practice, asOf: ctx.flags["as-of"], placement: ctx.flags.placement });
     const base = { attemptId: r.attemptId, cardId, answer, grade: r.grade, key: r.key, retry: r.retry };
     if (r.retry) return { ...base, rated: null, needsRating: false };
     if (!ctx.e.cardSchedule(cardId).scheduler.ratings) {
@@ -248,8 +258,9 @@ command({
   description: "In a synced collection, reviews that came from your other devices are left alone, even when they arrived after this device's last one.",
   writes: true,
   dryRun: true,
+  flags: [{ name: "expected-review", type: "number", description: "Only undo if this is still the latest review id on this device." }],
   output: "{ undone: { cardId, itemId } | null }",
-  run: (ctx) => ({ undone: ctx.e.undo() }),
+  run: (ctx) => ({ undone: ctx.e.undo(ctx.flags["expected-review"]) }),
 });
 
 command({

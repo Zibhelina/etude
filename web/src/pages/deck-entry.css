@@ -1,0 +1,33 @@
+.deck-entry {
+  display: grid;
+  justify-items: start;
+  gap: 1.25rem;
+  padding-block: clamp(1.25rem, 5vw, 3rem);
+  overflow-wrap: anywhere;
+}
+.deck-entry h2 {
+  font-size: clamp(1.375rem, 3vw, 1.75rem);
+  font-weight: 540;
+  line-height: 1.2;
+  letter-spacing: -.035em;
+  text-wrap: balance;
+}
+.deck-entry-actions { display: flex; flex-wrap: wrap; gap: .625rem; }
+.deck-entry-actions > button {
+  max-width: 100%;
+  height: auto;
+  min-height: 2.875rem;
+  padding: .625rem 1.125rem;
+  border-radius: 9999px;
+  white-space: normal;
+  line-height: 1.35;
+}
+html[data-device="phone"] .deck-entry-actions { width: 100%; }
+html[data-device="phone"] .deck-entry-actions > button { flex: 1 1 auto; font-size: .9375rem; }
+html[data-device="phone"] .deck-entry-actions > button:first-child { flex-basis: 100%; }
+.deck-entry-receipt:empty { display: none; }
+.deck-entry-receipt { margin-block: .75rem; }
+html[data-device="phone"] .deck-entry-receipt { padding-inline: 1.25rem; }
+html[data-device="phone"] .deck-entry-receipt:first-child:not(:empty) { padding-top: env(safe-area-inset-top); }
+.browse-page > .deck-entry-browse-receipt:not(:empty) { max-height: 30dvh; overflow-y: auto; }
+.browse-page > .deck-entry-browse-receipt:empty { display: none; }

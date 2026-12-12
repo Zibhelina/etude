@@ -762,8 +762,8 @@ command({
   name: "note tutorial",
   summary: "Add the Notes tutorial: a folder of pages that shows what Notes can do, each with a short Try it yourself, and the deck Notes::Notes showcase with its cards.",
   description:
-    "Notes adds it by itself the first time it opens on a collection, once: archiving or deleting it doesn't bring it back. Without --if-new this adds a fresh copy at the top level (its cards keep their history). --if-new does what opening Notes does: adds it only if this collection has never had it.",
-  flags: [{ name: "if-new", type: "boolean", description: "Only if this collection has never had it (what opening Notes does)." }],
+    "Adds the examples on request or returns the existing tutorial's folder and start page. Opening Notes never imports examples.",
+  flags: [{ name: "if-new", type: "boolean", description: "Legacy automatic request; does nothing. Omit this flag to add examples." }],
   writes: true,
   dryRun: "self",
   examples: ["etude note tutorial", "etude note tutorial --if-new"],

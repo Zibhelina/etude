@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import katex from "katex";
 import "katex/dist/katex.min.css";
-import { Code2, SquareKanban, FileCode2, FilePlus2, FileText, Folder, FolderInput, FolderPlus, Globe, PenTool, Pin, Plus, Search } from "lucide-react";
+import { Code2, Ellipsis, SquareKanban, FileCode2, FilePlus2, FileText, Folder, FolderInput, FolderPlus, Globe, PenTool, Pin, Plus, Search } from "lucide-react";
 import { api, type NoteDoc, type NotePreview, type NoteSummary } from "@/lib/api";
 import { useEtudeSrc } from "@/lib/local-url";
 import { fmtDate, fmtNumber, t, useI18n } from "@/lib/i18n";
@@ -16,7 +16,8 @@ import { fileLanguage } from "@/editor/file-editor";
 import { NoteIcon } from "@/editor/note-icon";
 import { Preview as CanvasPreview } from "@/editor/note-canvas";
 import { pdfFirstPage } from "@/editor/note-embed";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AgentsIcon } from "@/components/nav-icons";
 import { openDeckFinder } from "@/components/deck-finder";
 import { buildCrumbs, display } from "@/pages/notes/helpers";
@@ -399,17 +400,82 @@ export function NotePreviewCard({ note, preview, where, dragProps, onOpen, onPin
 
 export interface StartActions {
   chat?(): void;
-  page(): void;
+  page(): Promise<void>;
+  board(): void;
   canvas(): void;
   file(): void;
   folder(): void;
   pdf(): void;
+  tutorial(): void;
   importMd(): void;
   importVault(): void;
   /** Open a folder from this computer, shown as it is (the desktop app and `etude serve`). */
   openFolder?: () => void;
   /** A web page in this tab (the desktop app only; without it there's no Web button). */
   web?(): void;
+}
+
+function StartMenus({ actions, first = false }: { actions: StartActions; first?: boolean }) {
+  const { t } = useI18n();
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button type="button" className="ns-act" title={t("notes.start.importTooltip")}>
+            <span className="ns-act-ic" aria-hidden><FolderInput className="size-4" /></span>
+            <span className={first ? undefined : "truncate"}>{t(first ? "notes.start.importNotes" : "notes.start.import")}</span>
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="center" className="w-64 [&_[role=menuitem]]:min-h-11">
+          <DropdownMenuItem onSelect={actions.importMd}>{t("notes.start.importFiles")}</DropdownMenuItem>
+          <DropdownMenuItem onSelect={actions.importVault}>{t("notes.start.importVault")}</DropdownMenuItem>
+          {actions.openFolder && <DropdownMenuItem onSelect={actions.openFolder}>{t("notes.start.openFolderNoImport")}</DropdownMenuItem>}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button type="button" className="ns-act" aria-label={t("editor.common.more")}><Ellipsis className="size-4" /></button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="min-w-48 [&_[role=menuitem]]:min-h-11">
+          {first && (
+            <>
+              <DropdownMenuItem onSelect={actions.canvas}><PenTool />{t("notes.kind.canvas")}</DropdownMenuItem>
+              <DropdownMenuItem onSelect={actions.file}><FileCode2 />{t("notes.kind.file")}</DropdownMenuItem>
+              <DropdownMenuItem onSelect={actions.folder}><FolderPlus />{t("notes.kind.folder")}</DropdownMenuItem>
+              <DropdownMenuItem onSelect={actions.pdf}><FileText />{t("notes.kind.pdf")}</DropdownMenuItem>
+              {actions.web && <DropdownMenuItem onSelect={actions.web}><Globe />{t("notes.kind.web")}</DropdownMenuItem>}
+            </>
+          )}
+          <DropdownMenuItem onSelect={actions.board}><SquareKanban />{t("notes.start.board")}</DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onSelect={actions.tutorial}>{t("notes.menu.tutorial")}</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </>
+  );
+}
+
+export function FirstNote({ actions, bar }: { actions: StartActions; bar: ReactNode }) {
+  const { t } = useI18n();
+  const [creating, setCreating] = useState(false);
+  return (
+    <article className="note-page ns-first">
+      {bar}
+      <div className="ns-first-in">
+        <h1>{t("notes.start.firstTitle")}</h1>
+        <p>{t("notes.start.firstBody")}</p>
+        <div className="ns-first-actions">
+          <Button type="button" size="lg" disabled={creating} onClick={() => {
+            setCreating(true);
+            void actions.page().finally(() => setCreating(false));
+          }}>
+            <Plus aria-hidden />{t("notes.menu.newPage")}
+          </Button>
+          <StartMenus actions={actions} first />
+        </div>
+      </div>
+    </article>
+  );
 }
 
 export function NoteStart({ bar, list, phone, autoFocus = true, onOpen, onCreate, onPin, actions }: {
@@ -629,19 +695,7 @@ export function NoteStart({ bar, list, phone, autoFocus = true, onOpen, onCreate
                 {act(t("notes.kind.folder"), <FolderPlus className="size-4" />, actions.folder)}
                 {act(t("notes.kind.pdf"), <FileText className="size-4" />, actions.pdf)}
                 {actions.web && act(t("notes.kind.web"), <Globe className="size-4" />, actions.web)}
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <button type="button" className="ns-act" title={t("notes.start.importTooltip")}>
-                      <span className="ns-act-ic" aria-hidden><FolderInput className="size-4" /></span>
-                      <span className="truncate">{t("notes.start.import")}</span>
-                    </button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="center" className="w-64">
-                    <DropdownMenuItem onSelect={actions.importMd}>{t("notes.start.importFiles")}</DropdownMenuItem>
-                    <DropdownMenuItem onSelect={actions.importVault}>{t("notes.start.importVault")}</DropdownMenuItem>
-                    {actions.openFolder && <DropdownMenuItem onSelect={actions.openFolder}>{t("notes.start.openFolderNoImport")}</DropdownMenuItem>}
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                <StartMenus actions={actions} />
               </div>
 
               {nothing ? (

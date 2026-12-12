@@ -87,6 +87,13 @@ try {
   assert.ok((await rows()).some((r: string) => r.includes("Lecture one")), `the last page opened is offered: ${await rows()}`);
   await shot("0-before-typing");
 
+  // The former destinations remain searchable without relabeling the command or changing its ID.
+  for (const [alias, id, label] of [["library", "go-library", "Go to Decks"], ["notebook", "go-notes", "Go to Notes"]]) {
+    await type(alias);
+    const command = finder.locator(`[data-command="${id}"]`);
+    assert.ok((await command.textContent()).includes(label), `${alias} finds ${label}`);
+  }
+
   // By title, by letters in order, without accents, by the folder above it.
   await type("lect");
   let r = await rows();

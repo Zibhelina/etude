@@ -63,6 +63,8 @@ export function agentsSettingRefusal(key: string): string | null {
   if (PROFILE_KEYS.some((p) => k === p || k.startsWith(`${p}.`) || k.startsWith(`${p}[`)))
     return `the assistant can't change "${k}": who you talk to in Ask (agent profiles, their personality and pictures) can only be changed by the user, in Settings → AI → Agents or with \`etude agents\`.`;
   // Whether cards may go to an AI provider is the user's OK to give (App Store 5.1.2(i)).
+  if (/^ai\.(assistantEnabled|gradingEnabled|floatingAsk)(?:$|[.\[])/.test(k))
+    return `the assistant can't change "${k}": only the user can choose AI capabilities in Settings or with the etude CLI.`;
   if (k === "aiConsent" || k.startsWith("aiConsent.") || k.startsWith("aiConsent["))
     return `the assistant can't change "${k}": only the user agrees to send cards to an AI provider, in Settings → AI grading or with \`etude settings consent\`.`;
   return null;

@@ -1,6 +1,18 @@
 import { ArrowUpRight } from "lucide-react";
 import { Logo } from "@/components/logo";
-import { t as tr } from "@/lib/i18n";
+import { useI18n } from "@/lib/i18n";
+import "./golden-ticket.css";
+
+export const DISCORD_INVITE = "https://discord.gg/zJzT8MQVc";
+const SEEN_KEY = "etude.goldenTicket.seen";
+
+export function hasSeenGoldenTicket(): boolean {
+  try { return localStorage.getItem(SEEN_KEY) === "1"; } catch { return false; }
+}
+
+export function markGoldenTicketSeen(): void {
+  try { localStorage.setItem(SEEN_KEY, "1"); } catch {}
+}
 
 // Track against the stationary wrapper so the tilt doesn't move its own hit target.
 function trackFoil(surface: HTMLDivElement | null) {
@@ -117,8 +129,9 @@ function DiscordMark() {
 }
 
 export function GoldenTicket({ onOpen }: { onOpen(): void }) {
+  const { t } = useI18n();
   // On narrow screens the middle dot becomes a line break.
-  const [invite, ...perks] = tr("settings.onboarding.community.discordHint").split(" · ");
+  const [invite, ...perks] = t("settings.onboarding.community.discordHint").split(" · ");
 
   return (
     <div className="ob-ticket-surface" ref={trackFoil}>
@@ -126,20 +139,20 @@ export function GoldenTicket({ onOpen }: { onOpen(): void }) {
         <div className="ob-ticket-face">
           <Corners />
           <Engraving />
-          <p className="ob-ticket-edition">{tr("settings.onboarding.community.eyebrow")}</p>
-          <h1 className="ob-ticket-title">{tr("settings.onboarding.community.title")}</h1>
-          <p className="ob-ticket-lead">{tr("settings.onboarding.community.lead")}</p>
+          <p className="ob-ticket-edition">{t("settings.onboarding.community.eyebrow")}</p>
+          <h2 className="ob-ticket-title">{t("settings.onboarding.community.title")}</h2>
+          <p className="ob-ticket-lead">{t("settings.onboarding.community.lead")}</p>
         </div>
         <button type="button" className="ob-ticket-stub" onClick={onOpen}>
           <Corners />
           <span className="ob-ticket-details">
-            <span className="ob-ticket-community"><DiscordMark />{tr("settings.onboarding.community.discordTitle")}</span>
+            <span className="ob-ticket-community"><DiscordMark />{t("settings.onboarding.community.discordTitle")}</span>
             <span className="ob-ticket-hint">
               {invite}
               {perks.length > 0 && <span className="ob-ticket-perks"><span> · </span>{perks.join(" · ")}</span>}
             </span>
           </span>
-          <span className="ob-ticket-open">{tr("settings.onboarding.community.open")} <ArrowUpRight size={16} aria-hidden="true" /></span>
+          <span className="ob-ticket-open">{t("settings.onboarding.community.open")} <ArrowUpRight size={16} aria-hidden="true" /></span>
         </button>
         <div className="ob-ticket-light" aria-hidden="true" />
       </div>

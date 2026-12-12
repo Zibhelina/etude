@@ -102,7 +102,7 @@ export function AccountSection() {
     <Section
       id="account"
       title={t("sync.account.title")}
-      description={t("sync.account.description")}
+      description={signedIn ? t("sync.account.description") : undefined}
     >
       {!st && !loadError && (
         <Block>
@@ -160,6 +160,7 @@ function SignIn({ st, onDone }: { st: AccountStatus; onDone(): Promise<void> }) 
   // Two-step sign-in: the email code went through, the authenticator (or a recovery code) is next.
   const [second, setSecond] = useState<string[] | null>(null);
   const run = async (name: string, fn: () => Promise<void>) => {
+    if (busy) return;
     setBusy(name);
     setError(null);
     try {
@@ -234,7 +235,9 @@ function SignIn({ st, onDone }: { st: AccountStatus; onDone(): Promise<void> }) 
           </div>
         </form>
       )}
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t pt-3 text-xs text-muted-foreground">
+      {!sent && <details className="border-t pt-2 text-sm text-muted-foreground" open={st.server !== "https://sync.etude.study" || undefined}>
+        <summary className="cursor-pointer py-2 hover:text-foreground">{t("sync.account.server.label")}</summary>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         {!editServer ? (
           <>
             <span>{t("sync.field.server")}</span>
@@ -243,7 +246,7 @@ function SignIn({ st, onDone }: { st: AccountStatus; onDone(): Promise<void> }) 
           </>
         ) : (
           <form className="flex w-full flex-col gap-2 sm:flex-row sm:items-end" onSubmit={(e) => (e.preventDefault(), void run("server", async () => {
-            await account.setServer(server);
+            await account.setServer(server.trim());
             setEditServer(false);
             await onDone();
           }))}>
@@ -251,7 +254,8 @@ function SignIn({ st, onDone }: { st: AccountStatus; onDone(): Promise<void> }) 
             <Button type="submit" size="sm" variant="outline" className="phone:h-10 h-9" disabled={!!busy}>{t("sync.action.save")}</Button>
           </form>
         )}
-      </div>
+        </div>
+      </details>}
     </Block>
   );
 }

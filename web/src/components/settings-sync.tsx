@@ -3,7 +3,7 @@
 // encryption, and Sync now / Manage / Sign out.
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { Check, CircleAlert, Copy, ExternalLink, Loader2, Lock, LogOut, RefreshCw, ShieldCheck } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, CircleAlert, Copy, ExternalLink, Loader2, Lock, LogOut, RefreshCw, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
@@ -11,13 +11,14 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { fmtDate, fmtDateTime, fmtFixedPercent, fmtNumber, fmtUsd, localizedStoreSafeMessage, t as translate, translateApiError, useI18n } from "@/lib/i18n";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Block, Field, Section } from "@/components/settings-ui";
+import { Block, Field, REVEAL_EVENT, Section } from "@/components/settings-ui";
 import { relative } from "@/lib/api";
 import { jsonFetch } from "@/lib/http";
 import { isLocal } from "@/lib/transport";
 import { shareStatus } from "@/lib/sync";
 import { cn } from "@/lib/utils";
-import { ACCOUNT_EVENT, SecondStep } from "@/components/settings-account";
+import { navigate } from "@/lib/router";
+import { ACCOUNT_EVENT, AccountSection, SecondStep } from "@/components/settings-account";
 import { account, AccountApiError, bytes, openOutsideAsync, walletQuota, walletWarning80, type AccountStatus, type CreditPackId, type SyncTier } from "@/lib/account";
 import { hasWebPortal, storeManageNote } from "@/lib/billing-ui";
 import { canShowPurchases, desktopApp, isNativeApp } from "@/lib/platform";
@@ -102,7 +103,7 @@ async function callSync<T>(method: "GET" | "POST", path: string, body?: Record<s
   return data as T;
 }
 
-export function SyncSection() {
+export function SyncSection({ direct = false }: { direct?: boolean }) {
   const { t } = useI18n();
   const [status, setStatus] = useState<SyncStatus | null>(null);
   const [acct, setAcct] = useState<AccountStatus | null>(null);
@@ -140,6 +141,22 @@ export function SyncSection() {
   const [confirmUnprotect, setConfirmUnprotect] = useState(false);
   const [recoveryFor, setRecoveryFor] = useState<"setup" | "protect">("setup");
   const [advanced, setAdvanced] = useState(false);
+  const [showAccount, setShowAccount] = useState(direct);
+  useEffect(() => {
+    if (direct) setShowAccount(true);
+  }, [direct]);
+  useEffect(() => {
+    const reveal = (event: Event) => {
+      const fold = (event as CustomEvent<string>).detail;
+      if (fold === "signin") setShowAccount(true);
+      if (fold === "other-sync" && status?.configured !== true) {
+        setOtherEmail(true);
+        setAdvanced(true);
+      }
+    };
+    window.addEventListener(REVEAL_EVENT, reveal);
+    return () => window.removeEventListener(REVEAL_EVENT, reveal);
+  }, [status?.configured]);
   const [acctLoaded, setAcctLoaded] = useState(false);
   const seeded = useRef(false);
   const suggested = useRef<string | null>(null);
@@ -308,7 +325,6 @@ export function SyncSection() {
     window.dispatchEvent(new Event(ACCOUNT_EVENT));
   };
 
-  /** The first step in one go: connect to the server (or folder), then send the code. */
   /** Sync with the account already signed in on this device: same server, same sign-in, no email code. */
   const startWithAccount = async () => {
     if (busy || !acct?.signedIn) return;
@@ -319,6 +335,7 @@ export function SyncSection() {
     }
   };
 
+  /** Connect to a server (or folder), then send the code for cloud sync. */
   const start = async () => {
     if (busy || !status) return;
     if (!status.configured) {
@@ -497,7 +514,8 @@ export function SyncSection() {
       setRecoveryConfirmed(false);
       setCopied(false);
       setEmail("");
-      if (s.server) setServer(s.server);
+      setFolder("");
+      setServer(s.server ?? acct?.server ?? DEFAULT_SERVER);
     }
   };
 
@@ -606,12 +624,19 @@ export function SyncSection() {
     window.dispatchEvent(new Event(ACCOUNT_EVENT));
   }, [loadAccount]);
 
-  return (
+  const destinationFields = (
+    <div className="flex flex-col gap-4 text-sm">
+      {!folder.trim() && <TextInput label={t("sync.field.server")} value={server} onChange={setServer} placeholder={DEFAULT_SERVER} mono autoComplete="url" hint={t("sync.setup.serverHint")} />}
+      {!isLocal() && !isNativeApp() && <TextInput label={t("sync.setup.folderLabel")} value={folder} onChange={setFolder} placeholder="/home/you/Etude" mono autoComplete="off" hint={t("sync.setup.folderHint")} action={<ChooseFolder onPick={setFolder} />} />}
+    </div>
+  );
+  const syncPanel = (
     <Section
-      id="sync"
+      key="sync"
+      id="sync-status"
       title={t("sync.title")}
       description={
-        flow === "ready"
+        flow === "ready" || !status?.configured
           ? undefined
           : endToEnd
             ? t("sync.description.endToEnd")
@@ -642,7 +667,7 @@ export function SyncSection() {
 
       {status && flow !== "ready" && flow !== "recovery" && (
         <Block>
-          {!changing && !viaAccountSignin && !waitingForAccountOnEmail && <StepBar steps={steps} current={flow === "loading" ? "plan" : flow} passwordLabel={serverVault || (newVault && status.passwordOptional) ? t("sync.step.start") : t("sync.step.password")} />}
+          {!changing && !viaAccountSignin && !waitingForAccountOnEmail && !folderSetup && (status.configured || acctSignedIn) && <StepBar steps={steps} current={flow === "loading" ? "plan" : flow} passwordLabel={serverVault || (newVault && status.passwordOptional) ? t("sync.step.start") : t("sync.step.password")} />}
 
           {waitingForAccountOnEmail && (
             <div className="flex flex-col gap-3">
@@ -651,29 +676,12 @@ export function SyncSection() {
             </div>
           )}
 
-          {viaAccountSignin && (
-            <div className="flex flex-col gap-4" data-sync-step="account-signin">
-              <StepTitle title={t("sync.setup.title")} lead={t("sync.setup.signInAccountLead")} />
-              <div className="flex flex-wrap items-center gap-2">
-                {status.configured ? (
-                  <Button type="button" variant="outline" size="sm" className="phone:h-10 h-8" disabled={!!busy} onClick={() => void signOut()}>
-                    {t("sync.setup.changeServer")}
-                  </Button>
-                ) : (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="phone:h-10 h-8"
-                    onClick={() => {
-                      setOtherEmail(true);
-                      setAdvanced(true);
-                    }}
-                  >
-                    {!isLocal() && !isNativeApp() ? t("sync.setup.ownServerOrFolder") : t("sync.setup.ownServer")}
-                  </Button>
-                )}
-              </div>
+          {viaAccountSignin && status.configured && (
+            <div className="flex flex-col items-start gap-4" data-sync-step="account-signin">
+              {problem && <Notice>{problem}</Notice>}
+              <Button type="button" variant="outline" size="sm" className="phone:h-10 h-8" disabled={!!busy} onClick={() => void signOut()}>
+                {t("sync.setup.changeServer")}
+              </Button>
             </div>
           )}
 
@@ -704,7 +712,7 @@ export function SyncSection() {
                 void start();
               }}
             >
-              <StepTitle
+              {(status.configured || acctSignedIn) && <StepTitle
                 title={reauth ? t("sync.reauth.title") : t("sync.setup.title")}
                 lead={
                   changing
@@ -717,22 +725,18 @@ export function SyncSection() {
                           ? t("sync.setup.leadWithPricing")
                           : t("sync.setup.leadSimple")
                 }
-              />
+              />}
               {(!status.configured ? !folder.trim() : status.kind === "cloud") && (
                 <TextInput label={t("sync.field.email")} type="email" value={email} onChange={setEmail} autoComplete="email" inputMode="email" placeholder={t("sync.field.emailPlaceholder")} />
               )}
-              {!status.configured && (
-                <details className="group text-sm" open={advanced} onToggle={(e) => setAdvanced((e.target as HTMLDetailsElement).open)}>
+              {!status.configured && (acctSignedIn ? (
+                <details className="group text-sm" open={advanced} onToggle={(e) => setAdvanced(e.currentTarget.open)}>
                   <summary className="cursor-pointer select-none text-muted-foreground hover:text-foreground">
-                    {!isLocal() && !isNativeApp() ? t("sync.setup.ownServerOrFolder") : t("sync.setup.ownServer")}
+                    {t("settings.page.otherSync")}
                   </summary>
-                  <div className="mt-3 flex flex-col gap-4">
-                    <p className="text-muted-foreground">{isNativeApp() ? t("sync.setup.nativeIntro") : t("sync.setup.advancedIntro")}</p>
-                    <TextInput label={t("sync.field.server")} value={server} onChange={setServer} placeholder={DEFAULT_SERVER} mono autoComplete="url" hint={t("sync.setup.serverHint")} />
-                    {!isLocal() && !isNativeApp() && <TextInput label={t("sync.setup.folderLabel")} value={folder} onChange={setFolder} placeholder="/home/you/Etude" mono autoComplete="off" hint={t("sync.setup.folderHint")} action={<ChooseFolder onPick={setFolder} />} />}
-                  </div>
+                  {destinationFields}
                 </details>
-              )}
+              ) : destinationFields)}
               {problem && <Notice>{problem}</Notice>}
               <div className="flex flex-wrap items-center gap-2">
                 <Button type="submit" size="sm" className="phone:h-10 gap-1.5 h-8" disabled={!!busy}>
@@ -1346,6 +1350,46 @@ export function SyncSection() {
         </>
       )}
     </Section>
+  );
+
+  // An existing connection (including a folder without an Etude account) always
+  // keeps its real status, errors, and unlock/recovery controls in view.
+  const local = status && !status.configured && !acctSignedIn;
+  const needsSignIn = viaAccountSignin && status?.configured;
+  const accountPanel = <AccountSection key="account" />;
+  return (
+    <div className="flex scroll-mt-24 flex-col gap-4" id="sync">
+      {direct && !recoveryKey && (
+        <div>
+          <button type="button" className="settings-back-home" onClick={() => navigate("/start")}>
+            <ChevronLeft className="size-4" /> {t("settings.page.backHome")}
+          </button>
+        </div>
+      )}
+      {local ? (
+        <div>
+          <p className="settings-sync-local">{t(isLocal() && !isNativeApp() ? "settings.page.savedBrowser" : "settings.page.savedDevice")}</p>
+          <button type="button" data-settings-title className="settings-sync-toggle" aria-expanded={showAccount} onClick={() => setShowAccount(!showAccount)}>
+            <ChevronRight className="size-4 shrink-0" /> {t("settings.page.syncAcross")}
+          </button>
+          {showAccount && <div className="pb-4">{accountPanel}</div>}
+          <button type="button" data-settings-title className="settings-sync-toggle" aria-expanded={otherEmail} disabled={!!busy} onClick={() => {
+            setOtherEmail(!otherEmail);
+            setAdvanced(true);
+            setError(null);
+          }}>
+            <ChevronRight className="size-4 shrink-0" /> {t("settings.page.otherSync")}
+          </button>
+          {otherEmail && syncPanel}
+        </div>
+      ) : (
+        <>
+          {needsSignIn && accountPanel}
+          {syncPanel}
+          {!needsSignIn && (status || loadError) && accountPanel}
+        </>
+      )}
+    </div>
   );
 }
 

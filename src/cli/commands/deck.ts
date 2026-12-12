@@ -55,6 +55,7 @@ command({
   summary: "Create a deck (and any missing parents).",
   args: [{ name: "deck", description: "Full deck path, e.g. `Course::Unit 1`.", required: true }],
   flags: [
+    { name: "create-only", type: "boolean", description: "Reject an existing deck or an archived parent instead of merging." },
     { name: "preset", type: "string", description: "Use this preset." },
     { name: "description", type: "string", description: "Markdown description (`-` reads stdin)." },
     { name: "description-file", type: "string", description: "Read the description from a file (`-` for stdin).", placeholder: "PATH" },
@@ -71,7 +72,8 @@ command({
     const name = normDeck(ctx.args.deck);
     if (!name) throw new CliError("deck name is empty");
     const existed = !!e.db.get("SELECT 1 FROM decks WHERE name = ? COLLATE NOCASE", name);
-    e.ensureDeck(name);
+    if (ctx.flags["create-only"]) e.createDeck(name);
+    else e.ensureDeck(name);
     const patch: Record<string, unknown> = {};
     if (ctx.flags.preset) patch.presetId = ctx.flags.preset;
     const desc = textInput(ctx, ctx.flags.description, ctx.flags["description-file"]);

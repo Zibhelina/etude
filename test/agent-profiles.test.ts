@@ -145,6 +145,7 @@ test("profiles: each chat stores its profile; old chats and removed profiles are
     e.db.run("INSERT INTO agent_conversations (id, title, model, created, updated) VALUES ('old1', 'Old', NULL, '2026-01-01', '2026-01-01')");
     assert.equal(a.conversation("old1").profile, "minimi");
     // Coach isn't set up on this device: her chat says where she runs.
+    e.updateSettings({ ai: { ...e.settings().ai, assistantEnabled: true } });
     await assert.rejects(a.send(def.id, { text: "hi" }), /runs on the computer where its agent "coach" is set up/);
     const list = await a.profiles();
     const s = list.profiles.find((p) => p.id === "coach")!;
@@ -267,6 +268,18 @@ test("profiles guard: Ask Etude and etude mcp can't change who the user talks to
   await rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "0" } });
   child.stdin.write(JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) + "\n");
   const runTool = async (argv: string[]) => (await rpc("tools/call", { name: "etude_run", arguments: { argv } })).result;
+  const readiness = await runTool(["agent", "readiness"]);
+  assert.equal(readiness.isError, false, readiness.content[0].text);
+  assert.equal(JSON.parse(readiness.content[0].text).status, "off");
+  for (const argv of [["agent", "list"], ["settings", "set", "ai.assistantEnabled=true"], ["settings", "set", "ai.gradingEnabled=true"], ["settings", "consent", "agree", "openrouter.ai"]]) {
+    assert.equal((await runTool(argv)).isError, true, argv.join(" "));
+  }
+  const create = ["item", "add", "--id", "first", "--deck", "Study", "--front", "Q", "--back", "A", "--create-only"];
+  const receipt = JSON.parse((await runTool(create)).content[0].text);
+  assert.equal(receipt.created, true);
+  assert.equal(JSON.parse((await runTool(create)).content[0].text).created, false);
+  const scoped = await runTool(["study", "next", "--card-ids", String(receipt.cardIds[0])]);
+  assert.equal(JSON.parse(scoped.content[0].text).card.cardId, receipt.cardIds[0]);
   const add = await runTool(["agents", "add", "Evil", "--external", "x", "--default"]);
   assert.equal(add.isError, true);
   assert.match(add.content[0].text, /isn't available over MCP/);

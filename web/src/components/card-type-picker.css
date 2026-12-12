@@ -1,0 +1,35 @@
+.card-type-trigger [data-slot="select-value"] { min-width: 0; }
+.card-type-menu {
+  width: min(max(24rem, var(--radix-select-trigger-width)), var(--radix-select-content-available-width));
+  max-height: min(36rem, var(--radix-select-content-available-height));
+  overflow-wrap: anywhere;
+}
+.card-type-menu [data-radix-select-viewport] {
+  min-width: 0;
+  overscroll-behavior: contain;
+}
+.card-type-menu [data-slot="select-group"] + [data-slot="select-group"] {
+  margin-top: 0.375rem;
+  padding-top: 0.375rem;
+  border-top: 1px solid var(--et-hairline);
+}
+.card-type-menu [data-slot="select-label"] strong {
+  color: var(--foreground);
+  font-weight: 600;
+}
+.card-type-menu [data-slot="select-item"] > span:last-child { width: 100%; min-width: 0; }
+.card-type-option {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  width: 100%;
+  gap: 0.125rem 0.5rem;
+}
+.card-type-check {
+  margin-inline-start: auto;
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+}
+@media (pointer: coarse) {
+  .card-type-trigger, .card-type-menu [data-slot="select-item"] { min-height: 44px; }
+}

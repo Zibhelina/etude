@@ -32,8 +32,8 @@ export interface SidebarItemMeta {
 
 export const SIDEBAR_ITEMS: readonly SidebarItemMeta[] = [
   { route: "/start", label: "Home", labelKey: "shell.nav.home", group: "study" },
-  { route: "/", label: "Library", labelKey: "shell.nav.library", group: "study" },
-  { route: "/notes", label: "Notebook", labelKey: "shell.nav.notebook", group: "study" },
+  { route: "/", label: "Decks", labelKey: "shell.nav.library", group: "study" },
+  { route: "/notes", label: "Notes", labelKey: "shell.nav.notebook", group: "study" },
   { route: "/agents", label: "Etudex", labelKey: "shell.nav.agents", group: "study" },
   { route: "/browse", label: "Browse", labelKey: "shell.nav.browse", group: "study" },
   { route: "/stats", label: "Stats", labelKey: "shell.nav.stats", group: "study" },
@@ -120,6 +120,8 @@ export const WORKSPACE_PRESETS_BY_ID: Readonly<Record<WorkspacePresetId, Workspa
 
 export const SIDEBAR_HIDDEN_KEY = "etude.sidebar.hidden";
 export const SIDEBAR_LAYOUT_KEY = "etude.sidebar.layout";
+export const COMPACT_NAVIGATION_KEY = "etude.sidebar.compactNavigation";
+export const SHOW_ALL_TOOLS_KEY = "etude.sidebar.showAllTools";
 export const WORKSPACE_MODE_KEY = "etude.workspace.mode";
 export const WORKSPACE_HOME_KEY = "etude.workspace.home";
 export const WORKSPACE_HOME_MIGRATED_KEY = "etude.workspace.homeMigratedV1";
@@ -333,7 +335,28 @@ function samePrefs(a: SidebarPrefs, b: SidebarPrefs): boolean {
   return true;
 }
 
-let snapshot: SidebarPrefs = readPrefsFromStorage();
+// The saved workspace is the visibility snapshot. Neither a temporary expansion nor
+// opting into the compact defaults rewrites the user's preset, home or layout.
+// After an explicit edit, keep the new shell (including its phone dock) but use
+// the edited workspace instead of projecting the three default routes.
+type Navigation = "classic" | "compact" | "customized";
+function readNavigation(): Navigation {
+  const value = safeGet(COMPACT_NAVIGATION_KEY);
+  return value === "compact" || value === "customized" ? value : "classic";
+}
+
+function displayedPrefs(): SidebarPrefs {
+  const { home } = workspace;
+  if (showAllTools) return { hidden: [], mode: navigation === "compact" ? "custom" : workspace.mode, home };
+  if (navigation !== "compact") return workspace;
+  const hidden = SIDEBAR_ROUTES.filter((r) => r !== "/start" && r !== "/" && r !== "/notes" && r !== home);
+  return { hidden, mode: "custom", home };
+}
+
+let workspace = readPrefsFromStorage();
+let navigation = readNavigation();
+let showAllTools = safeGet(SHOW_ALL_TOOLS_KEY) === "1";
+let snapshot: SidebarPrefs = displayedPrefs();
 let layoutSnapshot: readonly SidebarLayoutEntry[] = parseLayout(safeGet(SIDEBAR_LAYOUT_KEY));
 const listeners = new Set<() => void>();
 const layoutListeners = new Set<() => void>();
@@ -346,42 +369,80 @@ function emitLayout(): void {
   for (const fn of layoutListeners) fn();
 }
 
-function commit(next: SidebarPrefs, persist = true): boolean {
-  if (persist) {
-    safeSet(SIDEBAR_HIDDEN_KEY, JSON.stringify(next.hidden));
-    safeSet(WORKSPACE_MODE_KEY, next.mode);
-    safeSet(WORKSPACE_HOME_KEY, next.home);
-  }
-  if (samePrefs(snapshot, next)) return false;
+function publish(nextNavigation: Navigation, expanded: boolean): boolean {
+  const changed = navigation !== nextNavigation || showAllTools !== expanded;
+  navigation = nextNavigation;
+  showAllTools = expanded;
+  const next = displayedPrefs();
+  if (!changed && samePrefs(snapshot, next)) return false;
   snapshot = next;
   emit();
   return true;
 }
 
-function commitLayout(nextRaw: readonly SidebarLayoutEntry[], persist = true): boolean {
-  const next = normalizeSidebarLayout(nextRaw);
-  if (persist) {
-    if (sameLayout(next, DEFAULT_SIDEBAR_LAYOUT)) {
-      try {
-        getStorage()?.removeItem(SIDEBAR_LAYOUT_KEY);
-      } catch {}
-    } else {
-      safeSet(SIDEBAR_LAYOUT_KEY, JSON.stringify(next));
-    }
+function saveNavigation(next: Navigation, expanded: boolean): boolean {
+  if (next !== navigation) safeSet(COMPACT_NAVIGATION_KEY, next);
+  if (expanded !== showAllTools) safeSet(SHOW_ALL_TOOLS_KEY, expanded ? "1" : "0");
+  return publish(next, expanded);
+}
+
+export const getCompactNavigation = (): boolean => navigation !== "classic";
+export const getShowAllTools = (): boolean => showAllTools;
+
+export function setCompactNavigation(value: boolean): void {
+  if (value !== getCompactNavigation()) saveNavigation(value ? "compact" : "classic", false);
+}
+
+export function setShowAllTools(value: boolean): void {
+  if (value !== showAllTools) saveNavigation(navigation, value);
+}
+
+/** App owns the one-time database claim. Recheck device choices made while it was pending. */
+export function seedCompactNavigation(isFreshInstall: boolean): void {
+  if (!isFreshInstall || getCompactNavigation() || showAllTools || !isDefaultSidebarLayout()) return;
+  const storage = getStorage();
+  if (!storage) return;
+  try {
+    const keys = [COMPACT_NAVIGATION_KEY, SHOW_ALL_TOOLS_KEY, SIDEBAR_HIDDEN_KEY, SIDEBAR_LAYOUT_KEY,
+      WORKSPACE_HOME_KEY, WORKSPACE_MODE_KEY, "etude.sidebar.collapsed", "etude.sidebar.width"];
+    if (keys.some((key) => storage.getItem(key) !== null)) return;
+    // App writes "open" on mount, even before the database has answered.
+    const mode = storage.getItem("etude.sidebar.mode");
+    if (mode !== null && mode !== "open") return;
+  } catch {
+    return;
   }
+  setCompactNavigation(true);
+}
+
+function commit({ hidden, home }: Pick<SidebarPrefs, "hidden" | "home">): boolean {
+  workspace = { hidden, home, mode: matchWorkspacePreset(hidden) ?? "custom" };
+  safeSet(SIDEBAR_HIDDEN_KEY, JSON.stringify(workspace.hidden));
+  safeSet(WORKSPACE_MODE_KEY, workspace.mode);
+  safeSet(WORKSPACE_HOME_KEY, workspace.home);
+  return saveNavigation(getCompactNavigation() ? "customized" : "classic", false);
+}
+
+function commitLayout(nextRaw: readonly SidebarLayoutEntry[]): boolean {
+  const next = normalizeSidebarLayout(nextRaw);
   if (sameLayout(layoutSnapshot, next)) return false;
+  if (sameLayout(next, DEFAULT_SIDEBAR_LAYOUT)) {
+    try {
+      getStorage()?.removeItem(SIDEBAR_LAYOUT_KEY);
+    } catch {}
+  } else {
+    safeSet(SIDEBAR_LAYOUT_KEY, JSON.stringify(next));
+  }
   layoutSnapshot = next;
+  if (showAllTools) commit(snapshot);
   emitLayout();
   return true;
 }
 
 /** Re-reads sidebar preferences and layout from localStorage (used by cross-tab sync and tests). */
 export function syncSidebarPrefsFromStorage(): void {
-  const next = readPrefsFromStorage();
-  if (!samePrefs(snapshot, next)) {
-    snapshot = next;
-    emit();
-  }
+  workspace = readPrefsFromStorage();
+  publish(readNavigation(), safeGet(SHOW_ALL_TOOLS_KEY) === "1");
   const nextLayout = parseLayout(safeGet(SIDEBAR_LAYOUT_KEY));
   if (!sameLayout(layoutSnapshot, nextLayout)) {
     layoutSnapshot = nextLayout;
@@ -396,6 +457,8 @@ if (win && typeof win.addEventListener === "function") {
       e.key == null ||
       e.key === SIDEBAR_HIDDEN_KEY ||
       e.key === SIDEBAR_LAYOUT_KEY ||
+      e.key === COMPACT_NAVIGATION_KEY ||
+      e.key === SHOW_ALL_TOOLS_KEY ||
       e.key === WORKSPACE_MODE_KEY ||
       e.key === WORKSPACE_HOME_KEY
     ) {
@@ -476,9 +539,8 @@ export function setSidebarItemVisible(route: SidebarRoute, visible: boolean): bo
     hiddenSet.delete(route);
   }
   const hidden = SIDEBAR_ROUTES.filter((r) => hiddenSet.has(r));
-  const mode: WorkspaceMode = matchWorkspacePreset(hidden) ?? "custom";
   const home: SidebarRoute = hiddenSet.has(snapshot.home) ? firstVisibleRoute(hidden) : snapshot.home;
-  return commit({ hidden, mode, home });
+  return commit({ hidden, home });
 }
 
 /** Toggles a single desktop sidebar route. Returns false if blocked by the min-1 visible item guard. */
@@ -492,7 +554,7 @@ export function applyWorkspacePreset(presetId: WorkspacePresetId): void {
   const preset = WORKSPACE_PRESETS_BY_ID[presetId];
   if (!preset) return;
   const hidden = hiddenForPreset(presetId);
-  commit({ hidden, mode: preset.id, home: preset.home });
+  commit({ hidden, home: preset.home });
 }
 
 /** Updates the default landing route (must be a currently visible sidebar route). */
@@ -607,7 +669,7 @@ export function resetSidebarLayout(): void {
 
 /** Shows all sidebar items and resets workspace mode to "study", home "/start", and default flat layout. */
 export function resetSidebarItems(): void {
-  commit({ hidden: [], mode: "study", home: "/start" });
+  commit({ hidden: [], home: "/start" });
   commitLayout(DEFAULT_SIDEBAR_LAYOUT);
 }
 
@@ -673,7 +735,19 @@ export function applySidebarItemsPatch(patch: {
   hide?: readonly string[];
   only?: readonly string[];
   reset?: boolean;
+  compactNavigation?: boolean;
+  showAllTools?: boolean;
 }): SidebarPrefs {
+  if (patch.compactNavigation !== undefined || patch.showAllTools !== undefined) {
+    if (patch.reset || patch.only || patch.show?.length || patch.hide?.length ||
+        (patch.compactNavigation !== undefined && patch.showAllTools !== undefined)) {
+      throw new Error("use one navigation toggle at a time");
+    }
+    if (typeof patch.compactNavigation === "boolean") setCompactNavigation(patch.compactNavigation);
+    else if (typeof patch.showAllTools === "boolean") setShowAllTools(patch.showAllTools);
+    else throw new Error("expected a boolean navigation toggle");
+    return snapshot;
+  }
   if (patch.reset) {
     resetSidebarItems();
     return snapshot;
@@ -698,12 +772,14 @@ export function applySidebarItemsPatch(patch: {
     }
   }
   const hidden = SIDEBAR_ROUTES.filter((r) => hiddenSet.has(r));
-  const mode: WorkspaceMode = matchWorkspacePreset(hidden) ?? "custom";
   const home: SidebarRoute = hiddenSet.has(snapshot.home) ? firstVisibleRoute(hidden) : snapshot.home;
-  commit({ hidden, mode, home });
+  if (!patch.only && samePrefs(snapshot, { ...snapshot, hidden })) return snapshot;
+  commit({ hidden, home });
   return snapshot;
 }
 
+export const useCompactNavigation = (): boolean => useSyncExternalStore(subscribeSidebarPrefs, getCompactNavigation);
+export const useShowAllTools = (): boolean => useSyncExternalStore(subscribeSidebarPrefs, getShowAllTools);
 export const useSidebarPrefs = (): SidebarPrefs => useSyncExternalStore(subscribeSidebarPrefs, getSidebarPrefs);
 export const useSidebarLayout = (): readonly SidebarLayoutEntry[] => useSyncExternalStore(subscribeSidebarLayout, getSidebarLayout);
 export const useHiddenSidebarRoutes = (): readonly SidebarRoute[] => useSyncExternalStore(subscribeSidebarPrefs, getHiddenSidebarRoutes);

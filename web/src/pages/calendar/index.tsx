@@ -6,13 +6,17 @@ import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useSta
 import {
   ChevronLeft,
   ChevronRight,
+  Ellipsis,
   PanelLeft,
   Plus,
   Search,
+  Upload,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { homeApi } from "@/lib/home";
 import {
   api,
   type Agenda,
@@ -153,7 +157,9 @@ type SearchHit =
   | { kind: "agenda"; key: string; title: string; subtitle: string; color: string; date: Date; item: AgendaItem };
 
 export function CalendarPage() {
-  const { locale } = useI18n();
+  const { locale, t } = useI18n();
+  const importRef = useRef<HTMLInputElement>(null);
+  const chooseIcs = useCallback(() => importRef.current?.click(), []);
   const isPhone = usePhone();
   const tag = safeTag(locale);
 
@@ -403,6 +409,24 @@ export function CalendarPage() {
     [events, visibleIdSet],
   );
   const agendaItems = agenda?.items ?? [];
+
+  // A quiet week (or a hidden calendar) doesn't mean the collection has never been used.
+  // Home checks all dates. Only ask when the unfiltered calendar and overlays look empty.
+  const maybeUnused = view !== "agenda" && !!agenda && !loadError && !events.length && !agendaItems.length &&
+    calendars.length === 1 && calendars[0].isDefault && calendars[0].visible && calendars[0].source === "local";
+  const [unusedAt, setUnusedAt] = useState<number | null>(null);
+  useEffect(() => {
+    if (!maybeUnused) {
+      setUnusedAt(null);
+      return;
+    }
+    let live = true;
+    void homeApi.summary().then(({ hasCalendarEvents }) => {
+      if (live && hasCalendarEvents === false) setUnusedAt(reloadTick);
+    }).catch(() => {}); // Unknown: keep the ordinary grid.
+    return () => { live = false; };
+  }, [maybeUnused, reloadTick]);
+  const showHint = maybeUnused && unusedAt === reloadTick;
 
   // Mini-month event dots around the active anchor's month.
   useEffect(() => {
@@ -851,6 +875,35 @@ export function CalendarPage() {
           )}
 
           <h1 className="cal-heading cal-tabular" title={heading}>{heading}</h1>
+
+          <button
+            type="button"
+            className="cal-icon-btn cal-mobile-search-btn"
+            data-active={mobileSearchOpen}
+            aria-expanded={mobileSearchOpen}
+            onClick={() => {
+              setMobileSearchOpen((v) => !v);
+              window.setTimeout(() => searchRef.current?.focus(), 0);
+            }}
+            aria-label="Search events"
+            title="Search events (/)"
+          >
+            <Search className="size-4" />
+          </button>
+          {isPhone && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button type="button" className="cal-icon-btn cal-more" aria-label={t("editor.common.more")}>
+                  <Ellipsis className="size-5" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem className="min-h-11" onSelect={chooseIcs}>
+                  <Upload />{t("calendar.importIcs")}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
         </div>
 
         <div className="cal-toolbar-right">
@@ -867,22 +920,6 @@ export function CalendarPage() {
               {showWeekends ? "Weekends" : "Mon–Fri"}
             </button>
           )}
-
-          {/* Compact search trigger (shown via container query when pane is <= 880px) */}
-          <button
-            type="button"
-            className="cal-icon-btn cal-mobile-search-btn"
-            data-active={mobileSearchOpen}
-            aria-expanded={mobileSearchOpen}
-            onClick={() => {
-              setMobileSearchOpen((v) => !v);
-              window.setTimeout(() => searchRef.current?.focus(), 0);
-            }}
-            aria-label="Search events"
-            title="Search events (/)"
-          >
-            <Search className="size-4" />
-          </button>
 
           {/* Live search box */}
           <div className="cal-search-wrap" data-mobile-open={mobileSearchOpen}>
@@ -1017,19 +1054,24 @@ export function CalendarPage() {
             ))}
           </div>
 
-          {/* Primary + New button */}
           <Button
             size="sm"
             className="cal-new-btn rounded-full"
-            onClick={() => setEditorSeed({ mode: "create" })}
-            aria-label="New event"
-            title="New event (C or N)"
+            onClick={handleNewEvent}
+            aria-keyshortcuts="C N"
+            title={isPhone ? undefined : `${t("calendar.newEvent")} (C / N)`}
           >
-            <Plus className="size-3.5" />
-            <span className="cal-new-label">New</span>
+            <Plus className="size-3.5" aria-hidden />
+            <span>{t("calendar.newEvent")}</span>
           </Button>
         </div>
       </header>
+
+      <input ref={importRef} type="file" accept=".ics,text/calendar" hidden onChange={(e) => {
+        const file = e.currentTarget.files?.[0];
+        e.currentTarget.value = "";
+        if (file) void handleImportFile(file);
+      }} />
 
       {/* Main split body: collapsible left rail + active calendar view */}
       <div className="cal-body">
@@ -1057,7 +1099,8 @@ export function CalendarPage() {
           onDeleteCalendar={(c) => setDeletingCal(c)}
           onSyncCalendar={(c) => void handleSyncCalendar(c)}
           onExportCalendar={(c) => void handleExportCalendar(c)}
-          onImportFile={(f) => void handleImportFile(f)}
+          onImportFile={chooseIcs}
+          showImport={!isPhone && !showHint}
           onToggleOverlay={toggleOverlay}
           onToggleWeekends={toggleWeekends}
         />
@@ -1070,6 +1113,16 @@ export function CalendarPage() {
           aria-labelledby={`${panelId}-${view}`}
           tabIndex={-1}
         >
+          {showHint && (
+            <div className="cal-first">
+              <span>{t("calendar.firstHint")}</span>
+              {!isPhone && (
+                <button type="button" onClick={chooseIcs}>
+                  <Upload className="size-4" aria-hidden />{t("calendar.importIcs")}
+                </button>
+              )}
+            </div>
+          )}
           {loadError && calendars.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
               <p className="text-sm text-muted-foreground">{loadError}</p>
@@ -1164,7 +1217,7 @@ export function CalendarPage() {
               onOpenAgendaItem={openAgendaItem}
               onExportCalendarIcs={() => void handleExportCalendar(undefined)}
               onExportAgendaIcs={(k) => void handleExportAgendaIcs(k)}
-              onNewEvent={handleNewEvent}
+              loaded={!!agenda && !loadError}
               isPhone={isPhone}
             />
           )}

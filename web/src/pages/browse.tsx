@@ -23,6 +23,7 @@ import { useScreenLines } from "@/lib/screen";
 import { fmtDateTime, fmtFixedPercent, fmtNumber, useI18n } from "@/lib/i18n";
 import { EXIT_MS, usePresence, useRetainedValue } from "@/lib/motion-presence";
 import { startDragResize } from "@/lib/drag-resize";
+import "./collection-empty.css";
 
 const PAGE = 200;
 const DESKTOP_ROW = 68;
@@ -196,7 +197,8 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
   const [reverse, setReverse] = useState(false);
   const [rows, setRows] = useState<SearchRow[]>([]);
   const [total, setTotal] = useState(0);
-  const [loaded, setLoaded] = useState(false);
+  const [resultQuery, setResultQuery] = useState<string | null>(null);
+  const [onlyArchived, setOnlyArchived] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(openItem);
   const [cursor, setCursor] = useState<string | null>(openItem);
@@ -315,7 +317,12 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
         offset += r.rows.length;
         if (r.rows.length < chunk || offset >= r.total) break;
       }
+      // Blank Browse excludes individually archived items. Don't hide the way back to them.
+      const archived = !q.trim() && !totalCount && (await api.search("is:archived", { limit: 0 })).total > 0;
       if (runSeq.current !== seq) return;
+      setOnlyArchived(archived);
+      setResultQuery(q);
+      if (!q.trim()) setLibrary(totalCount);
       // Never apply a bulk action to invisible items left over from a different result set.
       const visible = new Set(collected.map((r) => r.itemId));
       setChecked((current) => current.size ? new Set([...current].filter((id) => visible.has(id))) : current);
@@ -326,8 +333,6 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
     } catch (e) {
       if (runSeq.current !== seq) return;
       setError((e as Error).message);
-    } finally {
-      if (runSeq.current === seq) setLoaded(true);
     }
   }, [fullQuery, order, reverse]);
   const loadMore = useCallback(async () => {
@@ -387,7 +392,7 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
     api.decks().then(setDecks).catch(() => {});
     api.tags().then((t) => setTags(t.map((x) => x.tag))).catch(() => {});
     api.types().then(setTypes).catch(() => {});
-    api.search("", { limit: 1 }).then((r) => setLibrary(r.total)).catch(() => {});
+    api.search("", { limit: 0 }).then((r) => setLibrary(r.total)).catch(() => {});
   }, []);
   useEffect(() => reloadMeta(), [reloadMeta]);
   const changed = () => { refresh(); reloadMeta(); };
@@ -579,7 +584,12 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
     } catch (e) { fail(e); }
   };
 
-  const empty = library === 0 && !rows.length && !fullQuery;
+  // Only the current unfiltered response can prove the collection is empty. A previous
+  // zero is not evidence while a different search is debouncing or after a failed request.
+  const loaded = resultQuery === fullQuery;
+  const zero = loaded && !error && total === 0;
+  const empty = zero && !fullQuery.trim() && !onlyArchived;
+  const showTools = !empty && (resultQuery !== null || !!fullQuery || !!error);
   const clear = () => {
     setQuery(""); setChips(new Set()); setDeckF(""); setTypeF("");
     searchRef.current?.focus();
@@ -706,7 +716,7 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
           </span>
         )}
       </div>
-      {!empty && (
+      {showTools && (
         <div className="browse-actions">
           {(items.length > 0 || selecting) && (
             <button type="button" className="browse-tool" aria-label={selecting ? t("editor.common.done") : t("editor.common.select")} data-active={selecting || undefined} onClick={() => selecting ? endSelect() : setSelecting(true)}>
@@ -745,12 +755,21 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
     </div>
   );
 
-  const noMatch = (
+  const noMatch = onlyArchived ? (
     <div className="browse-blank">
-      <SearchX size={32} strokeWidth={1.4} />
+      <h2>{t("editor.browse.onlyArchived")}</h2>
+      <div className="collection-empty-actions">
+        <Button variant="outline" onClick={() => setQuery("is:archived")}>{t("editor.browse.showArchived")}</Button>
+      </div>
+    </div>
+  ) : (
+    <div className="browse-blank">
+      <SearchX size={32} strokeWidth={1.4} aria-hidden />
       <h2>{t("editor.browse.noMatchTitle")}</h2>
-      <span>{query ? (filtered ? t("editor.browse.noMatchQueryAndFilters", { query }) : t("editor.browse.noMatchQuery", { query })) : t("editor.browse.noMatchFilters")}</span>
-      <Button variant="outline" className="mt-2.5 min-h-11" onClick={clear}>{t("editor.browse.clearSearchAndFilters")}</Button>
+      <span>{query.trim() ? (filtered ? t("editor.browse.noMatchQueryAndFilters", { query }) : t("editor.browse.noMatchQuery", { query })) : t("editor.browse.noMatchFilters")}</span>
+      <div className="collection-empty-actions">
+        <Button variant="outline" onClick={clear}>{t(filtered ? (query.trim() ? "editor.browse.clearSearchAndFilters" : "editor.browse.clearFilters") : "editor.common.clearSearch")}</Button>
+      </div>
     </div>
   );
   const more = total > rows.length && (
@@ -760,7 +779,6 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
   );
   const dialogs = (
     <>
-      <NewItemDialog open={creating} onOpenChange={setCreating} decks={deckNames} types={types} defaultDeck={deckF || undefined} onCreated={(id) => { setSelected(id); changed(); }} />
       <MoveDialog open={moveOpen} onOpenChange={setMoveOpen} decks={deckNames} onMove={bulkMove} />
       <TagDialog open={tagOpen} onOpenChange={setTagOpen} tags={tags} onApply={bulkTag} />
       <AlertDialog open={Boolean(confirm)} onOpenChange={(o) => !o && setConfirm(null)}>
@@ -822,13 +840,19 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
   const topSpacerH = virtStart * rowHeight;
   const bottomSpacerH = Math.max(0, (items.length - virtEnd) * rowHeight);
 
+  // Manage → Browse supplies an exact deck search rather than the filter chip.
+  const scope = /^deck:(?:"([^"]+)"|([^\s()"]+))$/i.exec(query.trim());
+  const defaultDeck = deckF || (scope && deckNames.find((name) => name === (scope[1] ?? scope[2]))) || undefined;
   const fullInspector = phone ? !!selected : !split && drawerPresence.mounted;
   return (
     <div ref={rootRef} className={cn(H, "browse-root relative flex min-w-0 overflow-hidden")}>
       <section className="browse-page" inert={fullInspector} data-selecting={selecting || undefined} style={{ "--row-h": `${rowHeight}px` } as React.CSSProperties}>
         {phone && <PhoneBrowseNav current="cards" />}
         {header}
-        {!empty && filters}
+        <div className="deck-entry-browse-receipt">
+          <NewItemDialog open={creating} onOpenChange={setCreating} decks={deckNames} types={types} defaultDeck={defaultDeck} onCreated={changed} />
+        </div>
+        {showTools && filters}
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         <div ref={listRef} className="browse-tw">
           {empty ? (
@@ -836,12 +860,12 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
               <Blank />
               <h2>{t("editor.browse.emptyTitle")}</h2>
               <span>{t("editor.browse.emptyDesc")}</span>
-              <div className="mt-3 flex flex-wrap justify-center gap-3">
-                <button className="browse-new-btn" onClick={() => setCreating(true)}><Plus size={16} />{t("editor.browse.newCard")}</button>
-                <button className="browse-tool" onClick={importFile}><Upload size={16} />{t("editor.common.import")}</button>
+              <div className="collection-empty-actions">
+                <Button onClick={() => setCreating(true)}><Plus aria-hidden />{t("editor.browse.newCard")}</Button>
+                <Button variant="outline" onClick={importFile}><Upload aria-hidden />{t("editor.common.import")}</Button>
               </div>
             </div>
-          ) : loaded && !items.length && !error ? noMatch : (
+          ) : zero ? noMatch : !items.length ? null : (
             <table className="w-full table-fixed border-separate border-spacing-0">
               <thead>
                 <tr>

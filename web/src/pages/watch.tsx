@@ -229,7 +229,7 @@ export function WatchPage({ scope, title }: { scope: Scope; title: string }) {
       if (field && !(arrow && !(field.isContentEditable ? field.textContent : field.value))) return;
       if (e.key === "Escape") {
         e.preventDefault();
-        navigate("/");
+        navigate("/?library=1");
         return;
       }
       if (e.key === "ArrowRight") return next();
@@ -328,7 +328,7 @@ export function WatchPage({ scope, title }: { scope: Scope; title: string }) {
 
   return (
     <div ref={rootRef} className={cn("flex min-h-dvh w-full flex-col", !(phase === "loading" && !card) && "pb-[calc(9.5rem+env(safe-area-inset-bottom))]")}>
-      <StudyTop title={title} crumb={crumbPath(entry?.deck, scope.deck)} onBack={() => navigate("/")}>
+      <StudyTop title={title} crumb={crumbPath(entry?.deck, scope.deck)} onBack={() => navigate("/?library=1")}>
         {card && phase !== "done" && phase !== "empty" && <span className="st-tag max-md:hidden">{typeLabel(card.type)}</span>}
         {total > 0 && phase !== "done" && (
           <div className="st-prog">
@@ -348,7 +348,7 @@ export function WatchPage({ scope, title }: { scope: Scope; title: string }) {
         <div className="st-rise flex flex-1 flex-col items-center justify-center gap-3 px-6 py-24 text-center">
           <h2 className="st-serif text-4xl font-semibold tracking-tight">{t("study.watch.emptyTitle")}</h2>
           <p className="max-w-sm text-muted-foreground">{t("study.watch.emptyDescription")}</p>
-          <button className="st-sec mt-4" onClick={() => navigate("/")}>{t("study.backToLibrary")}</button>
+          <button className="st-sec mt-4" onClick={() => navigate("/?library=1")}>{t("study.backToLibrary")}</button>
         </div>
       )}
 
@@ -358,7 +358,7 @@ export function WatchPage({ scope, title }: { scope: Scope; title: string }) {
           <p className="max-w-sm text-muted-foreground">{t("study.watch.doneDescription", { count: total, n: fmtNumber(total) })}</p>
           <div className="mt-5 flex flex-wrap justify-center gap-3">
             <button className="st-sec !max-w-full !flex-none" onClick={() => load(0)}><RotateCcw className="size-4" />{t("study.watch.watchAgain")}</button>
-            <button className="st-pri" onClick={() => navigate("/")}>{t("study.backToLibrary")}</button>
+            <button className="st-pri" onClick={() => navigate("/?library=1")}>{t("study.backToLibrary")}</button>
           </div>
         </div>
       )}

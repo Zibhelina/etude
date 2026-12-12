@@ -216,7 +216,7 @@ try {
   await sleep(250);
   const settingsY = await page.evaluate(() => Math.round(window.scrollY));
   assert.ok(settingsY >= 200, `Settings scrolled down (${settingsY})`);
-  await page.locator('[data-shell-sidebar] button[aria-label="Notebook"]').first().click();
+  await page.locator('[data-shell-sidebar] button[aria-label="Notes"]').first().click();
   await page.locator("[data-pane] .ProseMirror h2", { hasText: "Alpha Section 32" }).first().waitFor();
   await sleep(400);
   const afterScreenTop = await page.evaluate(() => {

@@ -79,7 +79,7 @@ export function ScreenView({ route, top }: { route: string; top: React.ReactNode
       {top}
       {/* A study session scrolls inside a paint-contained shell, so its fixed bottom bar stays pinned to the bottom of this pane while the inner box scrolls under it. */}
       {/* Keep Settings mounted across background ScreenDataKey bumps so syncs or Ask turns don't flash skeletons or discard scroll/drafts. */}
-      <div key={screen === "/settings" ? screen : `${screen}:${data}`} className={cn("screen-body page-in", study && "screen-study", fill && "screen-fill")} data-screen={screen}>
+      <div key={screen === "/settings" || screen === "/start" ? screen : `${screen}:${data}`} className={cn("screen-body page-in", study && "screen-study", fill && "screen-fill")} data-screen={screen}>
         <Suspense fallback={null}>
           {study ? <div className="screen-study-scroll" data-study-scroll>{page(route, t)}</div> : page(route, t)}
         </Suspense>

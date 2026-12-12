@@ -1,14 +1,18 @@
 // Shared Library helpers and dialogs used by both desktop (`decks.tsx`) and phone (`phone-decks.tsx`) views,
 // kept separate to avoid a circular dependency between those modules.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Upload } from "lucide-react";
+import { FolderPlus, Plus, Upload } from "lucide-react";
+import { NewItemDialog } from "@/components/item-editor";
+import { navigate } from "@/lib/router";
+import { archivedPath, samePath } from "@/lib/composer";
+import "./deck-entry.css";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Mark } from "@/components/phone-shell";
 import { api, type DeckNode, type InstalledCourseInfo, type LibraryStats, type Stats } from "@/lib/api";
-import { isIOSApp } from "@/lib/platform";
+import { pickImportFiles } from "@/components/anki-import-button";
 import { cn } from "@/lib/utils";
 import { fmtDate, fmtNumber, t, useI18n } from "@/lib/i18n";
 
@@ -51,7 +55,9 @@ export function useLibrary() {
     window.addEventListener("focus", onFocus);
     return () => window.removeEventListener("focus", onFocus);
   }, [reload]);
-  return { decks, courses, stats, reload };
+  // A read already in flight can predate a save. Follow it with a fresh snapshot.
+  const afterSave = () => { void (inflightRef.current ? inflightRef.current.then(reload) : reload()); };
+  return { decks, courses, stats, reload, afterSave };
 }
 
 /** The date over the title, like "Thursday, Nov 5". */
@@ -94,30 +100,80 @@ export function DeckCounts({ d, note, className }: { d: DeckNode; note?: string;
   );
 }
 
+/** Keep a single draft and its receipt alive while the page changes underneath it. */
+export function useDeckComposer(onCreated: () => void, defaultDeck?: string) {
+  const [open, setOpen] = useState(false);
+  const [tab, setTab] = useState<"single" | "paste">("single");
+  const start = useCallback((initial: "single" | "paste" = "single") => {
+    setTab(initial);
+    setOpen(true);
+  }, []);
+  const composer = (
+    <div className="deck-entry-receipt">
+      <NewItemDialog open={open} onOpenChange={setOpen} defaultDeck={defaultDeck} initialTab={tab} onCreated={onCreated} />
+    </div>
+  );
+  return { composer, start, open };
+}
+
+export function EmptyDecks({ onMake, onNew, onImport }: { onMake(): void; onNew(): void; onImport(): void }) {
+  const { t } = useI18n();
+  return (
+    <section className="deck-entry phone:mx-5">
+      <h2>{t("deckEntry.start")}</h2>
+      <div className="deck-entry-actions">
+        <Button onClick={onMake}><Plus />{t("deckEntry.make")}</Button>
+        <Button variant="outline" onClick={onNew}><FolderPlus />{t("decks.common.newDeck")}</Button>
+        <Button variant="ghost" onClick={onImport}><Upload />{t("decks.common.import")}</Button>
+      </div>
+    </section>
+  );
+}
+
 export function NewDeckDialog({ open, onOpenChange, onDone }: { open: boolean; onOpenChange(o: boolean): void; onDone(): void }) {
   const { t: tr } = useI18n();
   const [name, setName] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
   const create = async () => {
-    if (!name.trim()) return;
+    if (busy || !name.trim()) return;
+    const parts = name.split("::").map((part) => part.trim());
+    if (parts.some((part) => !part)) return setError(tr("deckEntry.invalidName"));
+    const path = parts.join("::");
+    setBusy(true);
     try {
-      await api.createDeck(name.trim());
+      // Explain conflicts inline. The atomic write also checks for races with other windows.
+      const existing = await api.decks(true);
+      if (archivedPath(path, existing)) return setError(tr("deckEntry.archived"));
+      if (existing.some((d) => samePath(d.name, path))) return setError(tr("deckEntry.exists"));
+      const created = await api.createDeck(path, true);
       onOpenChange(false);
       setName("");
+      setError("");
       onDone();
+      navigate(`/deck?name=${encodeURIComponent(created.name)}`);
     } catch (e) {
-      toast.error((e as Error).message);
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
     }
   };
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{tr("decks.common.newDeck")}</DialogTitle>
-          <DialogDescription>{tr("decks.newDialog.description")}</DialogDescription>
-        </DialogHeader>
-        <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && create()} placeholder={tr("decks.newDialog.namePlaceholder")} aria-label={tr("decks.newDialog.namePlaceholder")} />
+    <Dialog open={open} onOpenChange={(next) => {
+      if (busy) return;
+      if (!next) { setError(""); setName(""); }
+      onOpenChange(next);
+    }}>
+      <DialogContent aria-describedby={undefined}>
+        <DialogHeader><DialogTitle>{tr("decks.common.newDeck")}</DialogTitle></DialogHeader>
+        <label className="grid gap-2 text-sm font-medium">
+          {tr("decks.newDialog.namePlaceholder")}
+          <Input autoFocus value={name} disabled={busy} aria-invalid={!!error} onChange={(e) => { setName(e.target.value); setError(""); }}
+            onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing && !e.repeat) void create(); }} />
+        </label>
+        {error && <p role="alert" className="text-sm text-danger">{error}</p>}
         <DialogFooter>
-          <Button onClick={create} disabled={!name.trim()}>{tr("decks.common.create")}</Button>
+          <Button onClick={create} disabled={busy || !name.trim()}>{tr("decks.common.create")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -136,61 +192,27 @@ export function ImportButton({ onDone, phone }: { onDone(): void; phone?: boolea
   );
 }
 
-/** Opens a file picker and imports every pack or Anki file chosen, with a toast per file. */
 export function useImportPicker(onDone: () => void) {
-  const pick = () => {
-    const input = document.createElement("input");
-    input.type = "file";
-    // iOS Safari and WKWebView grey out .apkg/.colpkg when accept lists unknown extensions, so leave accept open on iOS.
-    const ios = isIOSApp() || (typeof navigator !== "undefined" && (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)));
-    if (!ios) input.accept = ".json,.apkg,.colpkg,.html,.htm,application/json,text/html";
-    input.multiple = true;
-    input.onchange = async () => {
-      for (const f of Array.from(input.files ?? [])) {
-        try {
-          if (/\.(apkg|colpkg)$/i.test(f.name)) {
-            const r = await api.importAnki(f);
-            const parts = [
-              t("decks.import.itemsSummary", {
-                created: fmtNumber(r.items.created),
-                updated: fmtNumber(r.items.updated),
-                unchanged: fmtNumber(r.items.unchanged),
-              }),
-              t("decks.common.cardsCount", { count: r.cards, n: fmtNumber(r.cards) }),
-              t("decks.import.reviewsCount", { count: r.reviews, n: fmtNumber(r.reviews) }),
-              ...(r.media.files ? [t("decks.import.mediaPart", { n: fmtNumber(r.media.files) })] : []),
-              ...(r.skipped.length ? [t("decks.import.skippedPart", { n: fmtNumber(r.skipped.length) })] : []),
-            ];
-            toast.success(t("decks.import.importedTitle", { file: f.name }), { description: parts.join(" · ") });
-          } else if (/\.(html|htm)$/i.test(f.name)) {
-            const r = await api.importCourse({ html: await f.text(), filename: f.name });
-            toast.success(t(r.status === "updated" ? "decks.import.updatedCourse" : "decks.import.importedCourse", { name: r.course.manifest.name }));
-          } else {
-            const parsed = JSON.parse(await f.text());
-            if ((parsed?.manifest?.etude === "course/1" && typeof parsed?.html === "string") || (parsed?.etudeMarket === 1 && parsed?.kind === "course")) {
-              const r = await api.importCourse(parsed);
-              toast.success(t(r.status === "updated" ? "decks.import.updatedCourse" : "decks.import.importedCourse", { name: r.course.manifest.name }));
-            } else {
-              const r = await api.importPack(parsed);
-              const assetCount = (r.assets?.created ?? 0) + (r.assets?.updated ?? 0);
-              const parts = [
-                t("decks.import.itemsSummary", {
-                  created: fmtNumber(r.items.created),
-                  updated: fmtNumber(r.items.updated),
-                  unchanged: fmtNumber(r.items.unchanged),
-                }),
-                ...(assetCount ? [t("decks.import.assetFilesCount", { count: assetCount, n: fmtNumber(assetCount) })] : []),
-              ];
-              toast.success(t("decks.import.importedTitle", { file: f.name }), { description: parts.join(" · ") });
-            }
-          }
-        } catch (e) {
-          toast.error(t("decks.import.failedTitle", { file: f.name }), { description: (e as Error).message.slice(0, 400) });
-        }
-      }
-      onDone();
-    };
-    input.click();
-  };
-  return pick;
+  return () => pickImportFiles(onDone, importPackOrCourse);
+}
+
+async function importPackOrCourse(file: File) {
+  const html = /\.(html|htm)$/i.test(file.name);
+  const parsed = html ? { html: await file.text(), filename: file.name } : JSON.parse(await file.text());
+  if (html || (parsed?.manifest?.etude === "course/1" && typeof parsed?.html === "string") || (parsed?.etudeMarket === 1 && parsed?.kind === "course")) {
+    const r = await api.importCourse(parsed);
+    toast.success(t(r.status === "updated" ? "decks.import.updatedCourse" : "decks.import.importedCourse", { name: r.course.manifest.name }));
+    return;
+  }
+  const r = await api.importPack(parsed);
+  const assetCount = (r.assets?.created ?? 0) + (r.assets?.updated ?? 0);
+  const parts = [
+    t("decks.import.itemsSummary", {
+      created: fmtNumber(r.items.created),
+      updated: fmtNumber(r.items.updated),
+      unchanged: fmtNumber(r.items.unchanged),
+    }),
+    ...(assetCount ? [t("decks.import.assetFilesCount", { count: assetCount, n: fmtNumber(assetCount) })] : []),
+  ];
+  toast.success(t("decks.import.importedTitle", { file: file.name }), { description: parts.join(" · ") });
 }

@@ -27,6 +27,7 @@ import { useMarketStats } from "@/lib/market-social";
 import { HArrows, nearestIndex, useHScroll } from "@/lib/hscroll";
 import { applyTheme, currentTheme, setPreviewing, type Theme } from "@/lib/theme";
 import { navigate, useLocation } from "@/lib/router";
+import { announceDataChange } from "@/lib/agent-events";
 import { cn } from "@/lib/utils";
 import { serverless } from "@/lib/native";
 import { LibraryView, PaidDetail, prefetchPaidGallery, SellingView, usePaidIndex } from "@/components/market-paid";
@@ -84,8 +85,10 @@ function itemMeta(it: AnyItem): string {
 }
 function openInstalledEntry(e: MarketEntry) {
   const s = s_(e);
-  if (e.kind === "deck") navigate(`/deck?name=${encodeURIComponent(s.decks[0])}`);
-  else if (e.kind === "course") navigate(`/course?id=${encodeURIComponent(e.installedIds[0] ?? e.id)}`);
+  if (e.kind === "deck") {
+    const name = e.installedIds[0] ?? s.decks[0];
+    navigate(name ? `/deck?name=${encodeURIComponent(name)}` : "/?library=1");
+  } else if (e.kind === "course") navigate(`/course?id=${encodeURIComponent(e.installedIds[0] ?? e.id)}`);
   else if (e.kind === "plugin") navigate("/settings#plugins");
   else if (e.kind === "theme") navigate("/settings#appearance");
   else navigate(`/types/${encodeURIComponent(s.types[0].id)}`);
@@ -232,8 +235,9 @@ export function MarketPage() {
   const soon = useMemo<Soon[]>(() => (canShowPurchases() && !freeOnly ? (data?.comingSoon ?? []).map((e): Soon => ({ paid: false, soon: true, key: `soon/${e.id}`, e: { ...e, author: "Etude", installed: null } })) : []), [data, freeOnly]);
   const openSoon = useMemo(() => (want?.startsWith("soon/") ? soon.find((x) => x.e.id === want.slice(5))?.e ?? null : null), [soon, want]);
   // Keys are the ?entry= value: kind/id, paid/<listing> or soon/<id>.
-  const open = (it: AnyItem) => navigate(`/market?entry=${it.key}`);
-  const leaveDetail = () => navigate(listUrl(filter, sort));
+  const list = listUrl(filter, sort);
+  const open = useCallback((it: AnyItem) => navigate(`${list}${list.includes("?") ? "&" : "?"}entry=${it.key}`), [list]);
+  const leaveDetail = () => navigate(list);
 
   // ---- authors you hid: left out of every list here (Discover, shelves, search); Yours and a direct link still reach them.
   const hiddenAuthors = data?.hiddenAuthors ?? [];
@@ -349,7 +353,7 @@ export function MarketPage() {
   const handleQuickAction = useCallback(async (it: AnyItem) => {
     if (isSoon(it)) return void open(it);
     if (it.paid) {
-      if (it.e.installed === "installed") return void navigate("/");
+      if (it.e.installed === "installed") return void navigate("/?library=1");
       return void open(it);
     }
     const f = it.e;
@@ -373,7 +377,7 @@ export function MarketPage() {
     } finally {
       setBusyKey(null);
     }
-  }, [load, reloadStats, t]);
+  }, [load, reloadStats, t, open]);
 
   // "/" searches; Esc takes a theme off, then leaves an entry's page.
   useEffect(() => {
@@ -393,7 +397,7 @@ export function MarketPage() {
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [tab, detail, trying, takeOff, filter]);
+  }, [tab, detail, trying, takeOff, list]);
 
   const tryBar = trying && (
     <div className="mk-trybar" role="status" data-tryon={trying.id}>
@@ -510,8 +514,15 @@ export function MarketPage() {
             {error ? (
               <section className="mk-panel mk-none">
                 <h3 className="mk-serif">{t("market.error.offlineTitle")}</h3>
-                <p>{t("market.error.offlineBody", { error })}</p>
-                <div className="flex flex-wrap items-center gap-3"><Button variant="outline" onClick={() => load(true)}>{t("market.action.tryAgain")}</Button><Button variant="ghost" onClick={() => setTab("library")}>{t("market.error.seeWhatYouHave")}</Button></div>
+                <p role="alert">{t("market.error.offlineBody", { error })}</p>
+                <div className="flex flex-wrap items-center gap-3">
+                  <Button size="lg" variant="outline" disabled={refreshing} onClick={() => load(true)}>{t("market.action.retry")}</Button>
+                  {freeOnly ? (
+                    <Button size="lg" variant="ghost" onClick={() => navigate("/start")}>{t("market.action.back")}</Button>
+                  ) : (
+                    <Button variant="ghost" onClick={() => setTab("library")}>{t("market.error.seeWhatYouHave")}</Button>
+                  )}
+                </div>
               </section>
             ) : !data ? (
               <div className="space-y-8" aria-busy="true">
@@ -571,7 +582,8 @@ export function MarketPage() {
                     </div>
                     <div className="mk-list-grid">
                       {shown.map((it) => (
-                        <AppStoreRow key={it.key} it={it} busy={busyKey === it.key} onOpen={() => open(it)} onQuickAction={() => void handleQuickAction(it)} divider />
+                        <AppStoreRow key={it.key} it={it} busy={busyKey === it.key} onOpen={() => open(it)}
+                          onQuickAction={freeOnly && kindOf(it) === "deck" ? undefined : () => void handleQuickAction(it)} divider />
                       ))}
                     </div>
                   </>
@@ -616,7 +628,7 @@ export function MarketPage() {
         <section className="mk-panel mk-none">
           <h3 className="mk-serif">{t("market.notFound.title")}</h3>
           <p>{t("market.notFound.body")}</p>
-          <Button variant="outline" onClick={() => navigate("/market")}>{t("market.notFound.back")}</Button>
+          <Button variant="outline" onClick={leaveDetail}>{t("market.notFound.back")}</Button>
         </section>
       ) : want && !detail && !error ? (
         <div className="space-y-6" aria-busy="true">
@@ -743,7 +755,7 @@ function RowActionPill({ it, busy, onAction, tone = "surface" }: { it: AnyItem; 
 }
 
 /** One App Store list row: 56px squircle + title & 1-line subtitle + right pill CTA. */
-function AppStoreRow({ it, busy, onOpen, onQuickAction, divider }: { it: AnyItem; busy: boolean; onOpen(): void; onQuickAction(): void; divider?: boolean }) {
+function AppStoreRow({ it, busy, onOpen, onQuickAction, divider }: { it: AnyItem; busy: boolean; onOpen(): void; onQuickAction?(): void; divider?: boolean }) {
   const showSeal = !isSoon(it) && (it.paid ? isOfficial(it.e.author, it.e.soldBy) : it.e.kind !== "theme" && official(it.e.author));
   const subtitle = isSoon(it) ? it.e.tagline || itemMeta(it) : firstSentence(it.e.description, 72) || itemMeta(it);
   return (
@@ -766,14 +778,11 @@ function AppStoreRow({ it, busy, onOpen, onQuickAction, divider }: { it: AnyItem
           </div>
           <p className="mk-as-row-sub">{subtitle}</p>
         </div>
-        <RowActionPill
-          it={it}
-          busy={busy}
-          onAction={(e) => {
-            e.stopPropagation();
-            onQuickAction();
-          }}
-        />
+        {onQuickAction ? (
+          <RowActionPill it={it} busy={busy} onAction={(e) => { e.stopPropagation(); onQuickAction(); }} />
+        ) : (
+          <span className="mk-row-cta">{t("market.action.details")}</span>
+        )}
       </div>
     </div>
   );
@@ -1282,6 +1291,10 @@ function EntryDetail({ entry, all, repo, inUse, trying, signedIn, menu, notice, 
   const { t } = useI18n();
   const [file, setFile] = useState<MarketFile | null>(null);
   const [busy, setBusy] = useState<null | "install" | "use">(null);
+  const [installError, setInstallError] = useState<string | null>(null);
+  const { params } = useLocation();
+  const starter = entry.kind === "deck" && params.get("filter") === "free";
+  const actionsRef = useRef<HTMLDivElement>(null);
   const s = s_(entry);
   const sKey = `${entry.kind}/${entry.id}`;
   const [stats, setStats] = useEntryStats(sKey);
@@ -1291,6 +1304,8 @@ function EntryDetail({ entry, all, repo, inUse, trying, signedIn, menu, notice, 
   }, [entry.kind, entry.id, t]);
 
   const install = async (use = false) => {
+    if (busy) return;
+    const from = location.href;
     setBusy(use ? "use" : "install");
     try {
       const r = await api.marketInstall(entry.id, entry.kind, { use });
@@ -1315,25 +1330,35 @@ function EntryDetail({ entry, all, repo, inUse, trying, signedIn, menu, notice, 
                   ? t("market.toast.itemsAndTypesReport", { count: updated, created: fmtNumber(created), updated: fmtNumber(updated), types: t("market.count.cardTypes", { count: typesCreated, n: fmtNumber(typesCreated) }) })
                   : t("market.toast.itemsReport", { count: updated, created: fmtNumber(created), updated: fmtNumber(updated) }),
       });
-      onInstalled();
+      setInstallError(null);
+      if (entry.kind === "deck") announceDataChange();
+      // Respect a Back while downloading. Deck Overview decides whether to offer Study or Watch.
+      if (starter && location.href === from && actionsRef.current?.isConnected) {
+        openInstalledEntry({ ...entry, installedIds: r.ids });
+      } else {
+        onInstalled();
+      }
     } catch (e) {
-      toast.error(t("market.toast.installFailed"), { description: (e as Error).message });
+      if (starter) setInstallError((e as Error).message || t("market.error.requestFailed"));
+      else toast.error(t("market.toast.installFailed"), { description: (e as Error).message });
     } finally {
       setBusy(null);
     }
   };
 
-  const goTo = () => {
-    if (entry.kind === "deck") navigate(`/deck?name=${encodeURIComponent(s.decks[0])}`);
-    else if (entry.kind === "course") navigate(`/course?id=${encodeURIComponent(entry.installedIds[0] ?? entry.id)}`);
-    else if (entry.kind === "type") navigate(`/types/${encodeURIComponent(s.types[0].id)}`);
-    else if (entry.kind === "plugin") navigate("/settings#plugins");
-    else navigate("/settings#appearance");
-  };
+  const goTo = () => openInstalledEntry(entry);
 
   const spin = <Loader2 className="size-4 animate-spin" />;
   let actions: React.ReactNode;
-  if (entry.kind === "theme") {
+  if (starter && installError) {
+    actions = (
+      <>
+        <p role="alert" className="basis-full text-sm text-danger [overflow-wrap:anywhere]">{t("market.toast.installFailed")} {installError}</p>
+        <Button size="lg" disabled={!!busy} onClick={() => install(false)}>{busy && spin}{t("market.action.retry")}</Button>
+        <Button size="lg" variant="ghost" onClick={onBack}>{t("market.action.back")}</Button>
+      </>
+    );
+  } else if (entry.kind === "theme") {
     actions = (
       <>
         {inUse ? (
@@ -1363,7 +1388,7 @@ function EntryDetail({ entry, all, repo, inUse, trying, signedIn, menu, notice, 
   } else {
     actions = (
       <Button className="mk-big gap-2" disabled={!!busy} onClick={() => install(false)} data-install={entry.id}>
-        {busy ? spin : <Download className="size-4" />}{t("market.action.getIt")}<span className="rounded-full bg-primary-foreground/20 px-2 py-0.5 text-[12px] font-semibold opacity-90">{t("market.state.free")}</span>
+        {busy ? spin : <Download className="size-4" />}{starter ? t("market.action.install") : t("market.action.getIt")}<span aria-hidden={starter} className="rounded-full bg-primary-foreground/20 px-2 py-0.5 text-[12px] font-semibold opacity-90">{t("market.state.free")}</span>
       </Button>
     );
   }
@@ -1401,7 +1426,7 @@ function EntryDetail({ entry, all, repo, inUse, trying, signedIn, menu, notice, 
       gallery={<MarketGallery entry={entry} cover={entry.kind === "theme" ? <div className="mk-theme-big"><ThemeMiniature theme={s.theme} /></div> : entry.cover ? <TitledEntryCover entry={entry} /> : <Cover entry={entry} />} />}
       actions={
         <>
-          <div className="mk-actions">{actions}</div>
+          <div ref={actionsRef} className="mk-actions">{actions}</div>
           <Votes k={sKey} stats={stats} setStats={setStats} signedIn={signedIn} />
           {entry.kind === "theme" && !entry.installed && <Button variant="link" className="h-auto basis-full justify-start p-0 text-xs text-muted-foreground" disabled={!!busy} onClick={() => install(false)}>{t("market.detail.installThemeQuiet")}</Button>}
           {entry.kind === "theme" && <p className="mk-fine">{t("market.detail.themeTryNote")}</p>}

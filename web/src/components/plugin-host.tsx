@@ -1,5 +1,6 @@
 // Hosts enabled plugins inside sandboxed iframes (hidden controllers + draggable floating views).
 // Desktop + Web only (never mounted on iOS/Android native apps).
+import { shortcutBlocked } from "@/lib/shortcut-blocked";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { GripHorizontal, Maximize2, Minimize2, ShieldAlert, X } from "lucide-react";
@@ -324,7 +325,7 @@ export function PluginHost() {
         toast(nowSafe ? "Interface plugins paused (Safe Mode)" : "Interface plugins resumed");
         return;
       }
-      if (e.defaultPrevented) return;
+      if (shortcutBlocked(e)) return;
       if (e.key === "Escape") {
         const fsIds = Object.values(floatingRef.current)
           .filter((f) => f.fullscreen)

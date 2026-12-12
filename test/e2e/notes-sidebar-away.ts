@@ -58,7 +58,7 @@ try {
   await shot("1-notebook");
 
   // Another screen: the pages, and the open folder, are still there.
-  await page.locator('[data-shell-sidebar] button[aria-label="Library"], [data-shell-sidebar] button[aria-label="Decks"]').first().click();
+  await page.locator('[data-shell-sidebar] button[aria-label="Decks"]').first().click();
   await page.waitForFunction(() => location.pathname !== "/notes");
   await sleep(500);
   assert.ok(await row("f").isVisible(), "the folder row stays in the sidebar");

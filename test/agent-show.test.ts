@@ -21,7 +21,7 @@ const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 async function setup() {
   const dir = mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), "etude-show-"));
   const e = await Etude.open(join(dir, "etude.db"), { home: dir });
-  e.updateSettings({ ai: { ...e.settings().ai, agents: [{ id: "fake", name: "Fakey", command: process.execPath, args: [FAKE] }] } });
+  e.updateSettings({ ai: { ...e.settings().ai, assistantEnabled: true, agents: [{ id: "fake", name: "Fakey", command: process.execPath, args: [FAKE] }] } });
   e.addAgentProfile({ id: "p-fake", name: "Fakey", brain: { kind: "external", agent: "fake" } });
   const a = agentFor(e);
   return { dir, e, a };

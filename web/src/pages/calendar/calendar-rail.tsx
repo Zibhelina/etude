@@ -1,5 +1,6 @@
 // Collapsible left calendar rail: mini-month picker, My calendars, Etude overlays, .ics import/export.
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useEffect, useState } from "react";
+import { useI18n } from "@/lib/i18n";
 import {
   AlertCircle,
   Check,
@@ -51,7 +52,8 @@ interface CalendarRailProps {
   onDeleteCalendar: (cal: CalendarInfo) => void;
   onSyncCalendar: (cal: CalendarInfo) => void;
   onExportCalendar: (cal?: CalendarInfo) => void;
-  onImportFile: (file: File) => void;
+  onImportFile: () => void;
+  showImport: boolean;
   onToggleOverlay: (key: keyof OverlayPrefs) => void;
   onToggleWeekends: () => void;
 }
@@ -78,12 +80,13 @@ export const CalendarRail = memo(function CalendarRail({
   onSyncCalendar,
   onExportCalendar,
   onImportFile,
+  showImport,
   onToggleOverlay,
   onToggleWeekends,
 }: CalendarRailProps) {
+  const { t } = useI18n();
   const [miniYear, setMiniYear] = useState(anchor.getFullYear());
   const [miniMonth, setMiniMonth] = useState(anchor.getMonth());
-  const fileRef = useRef<HTMLInputElement>(null);
   const backdropPresence = usePresence(open, EXIT_MS.modal);
 
   useEffect(() => {
@@ -149,9 +152,9 @@ export const CalendarRail = memo(function CalendarRail({
                   Subscribe via URL
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={() => fileRef.current?.click()}>
+                <DropdownMenuItem onSelect={onImportFile}>
                   <Upload className="mr-2 size-3.5" />
-                  Import .ics file
+                  {t("calendar.importIcs")}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -301,25 +304,12 @@ export const CalendarRail = memo(function CalendarRail({
 
         {/* Footer actions */}
         <div className="cal-rail-footer">
-          <input
-            ref={fileRef}
-            type="file"
-            accept=".ics,text/calendar"
-            className="hidden"
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) onImportFile(f);
-              e.target.value = "";
-            }}
-          />
-          <button
-            type="button"
-            className="cal-rail-action"
-            onClick={() => fileRef.current?.click()}
-          >
-            <Upload className="size-3.5" />
-            Import .ics
-          </button>
+          {showImport && (
+            <button type="button" className="cal-rail-action" onClick={onImportFile}>
+              <Upload className="size-3.5" />
+              {t("calendar.importIcs")}
+            </button>
+          )}
           <button
             type="button"
             className="cal-rail-action"

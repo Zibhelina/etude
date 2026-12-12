@@ -41,7 +41,7 @@ import { chatToPanel } from "@/lib/agent-events";
 import { PlacePicker, canPlaceLive, type Place } from "@/components/place-picker";
 import { EXIT_MS, prefersReducedMotion, usePresence, useRetainedValue } from "@/lib/motion-presence";
 import { usePluginCommands, type PluginCommand } from "@/lib/plugins";
-import { t, useI18n } from "@/lib/i18n";
+import { currentLocale, t, useI18n } from "@/lib/i18n";
 
 /** Other parts of the app (a search button, a menu) can open it with this event. */
 export const DECK_FINDER_EVENT = "etude:deck-finder";
@@ -163,7 +163,7 @@ export function DeckFinder({ enabled }: { enabled: boolean }) {
       // In a canvas Ctrl/⌘+K adds a link to a shape.
       if ((e.target as HTMLElement | null)?.closest?.(".excalidraw")) return;
       // Browse and a deck's page use ⌘K for their own search; they run first and claim the key.
-      if (e.defaultPrevented || !enabledRef.current) return;
+      if (!enabledRef.current || e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (document.querySelector("[role=dialog]:not([data-deck-finder]), [role=alertdialog]")) return;
       e.preventDefault();
       setFirst("");
@@ -214,7 +214,29 @@ interface CommandHit {
 const fail = (e: unknown) => toast.error((e as Error)?.message || t("decks.finder.commandFailed"));
 const where = (p: Extract<Place, { pane: number }>) => ({ where: p.zone, beside: { pane: p.pane }, ...(p.zone === "tab" && p.before !== undefined ? { before: p.before } : {}) }) as const;
 
+// Search-only: keep the former translated commands and inflected screen names discoverable after the rename.
+const formerNames: Record<string, [string, string]> = {
+  de: ["Zur Bibliothek", "Zum Notizbuch"],
+  es: ["Ir a Biblioteca", "Ir a Cuaderno"],
+  fr: ["Aller à la Bibliothèque", "Aller au Carnet"],
+  hi: ["लाइब्रेरी पर जाएँ", "नोटबुक पर जाएँ"],
+  id: ["Buka Perpustakaan", "Buka Notebook"],
+  it: ["Vai a Libreria", "Vai a Taccuino"],
+  ja: ["ライブラリへ移動", "ノートブックへ移動"],
+  ko: ["라이브러리로 이동", "노트로 이동"],
+  nl: ["Naar Bibliotheek gaan", "Naar Notitieboek gaan"],
+  pl: ["Biblioteka Przejdź do Biblioteki", "Przejdź do Notatnika"],
+  "pt-BR": ["Ir para Biblioteca", "Ir para Caderno"],
+  ru: ["Библиотека Перейти в Библиотеку", "Перейти в Блокнот"],
+  tr: ["Kitaplık'a git", "Not Defteri'ne git"],
+  uk: ["Бібліотека Перейти до бібліотеки", "Перейти до нотатника"],
+  vi: ["Đi tới Thư viện", "Đi tới Sổ tay"],
+  "zh-CN": ["资料库 前往资料库", "笔记本 前往笔记本"],
+  "zh-TW": ["牌組庫 前往牌組庫", "筆記本 前往筆記本"],
+};
+
 function buildCommands(pluginCommands: PluginCommand[] = []): Command[] {
+  const [oldDecks, oldNotes] = formerNames[currentLocale()] ?? ["", ""];
   const shell = viewNow().shell;
   const go = (route: string) => () => void applyView({ action: "go", route }).catch(fail);
   const screenHint = t("decks.finder.hintScreen");
@@ -300,8 +322,8 @@ function buildCommands(pluginCommands: PluginCommand[] = []): Command[] {
         ]
       : []),
     { id: "go-settings", label: t("decks.finder.cmdGoSettings"), also: "settings preferences options configuracoes", hint: screenHint, icon: Settings, quick: true, run: go("/settings") },
-    { id: "go-library", label: t("decks.finder.cmdGoLibrary"), also: "library decks home biblioteca", hint: screenHint, icon: Layers, run: go("/") },
-    { id: "go-notes", label: t("decks.finder.cmdGoNotebook"), also: "notebook notes pages caderno notas", hint: screenHint, icon: BookOpen, run: go("/notes") },
+    { id: "go-library", label: t("decks.finder.cmdGoLibrary"), also: `library decks home biblioteca ${oldDecks} ${t("shell.nav.library")}`, hint: screenHint, icon: Layers, run: go("/?library=1") },
+    { id: "go-notes", label: t("decks.finder.cmdGoNotebook"), also: `notebook notes pages caderno notas ${oldNotes} ${t("shell.nav.notebook")}`, hint: screenHint, icon: BookOpen, run: go("/notes") },
     { id: "go-etudex", label: "Go to Etudex", also: "etudex agents chat ai assistant agentes conversa", hint: screenHint, icon: AgentsIcon, run: go("/agents") },
     { id: "go-browse", label: t("decks.finder.cmdGoBrowse"), also: "browse cards search explorar", hint: screenHint, icon: Search, run: go("/browse") },
     { id: "go-stats", label: t("decks.finder.cmdGoStats"), also: "stats statistics charts estatisticas", hint: screenHint, icon: BarChart3, run: go("/stats") },

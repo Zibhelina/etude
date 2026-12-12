@@ -1,4 +1,5 @@
 // Client for the in-app assistant: conversations, attachments, and the streamed turn.
+import { useCallback, useEffect, useState } from "react";
 import { apiToken, etudeFetch, isLocal } from "./transport";
 import { safeJsonParse } from "./http";
 import { translateApiError } from "./i18n";
@@ -235,6 +236,59 @@ async function call<T>(method: string, path: string, body?: unknown, signal?: Ab
 const enc = encodeURIComponent;
 type ConvListResponse = { conversations: Conversation[]; running: string[]; background?: string[] };
 let listInflight: Promise<ConvListResponse> | null = null;
+
+export interface AgentTarget {
+  conversation?: string | null;
+  profile?: string | null;
+  model?: string | null;
+  harness?: string | null;
+}
+
+export interface AgentReadiness {
+  status: "loading" | "off" | "unconfigured" | "ready" | "unavailable" | "error";
+  reason?: string;
+}
+
+const readinessEvents = ["etude:ai-settings-changed", "etude:ai-keys-changed", "etude:ai-consent", "etude:agent-profiles"];
+
+/** A null target defers the check (e.g. until a restored conversation loads); {} checks the default assistant. */
+export function useAgentReadiness(target: AgentTarget | null = {}) {
+  const params = new URLSearchParams();
+  for (const key of ["conversation", "profile", "model", "harness"] as const) {
+    const value = target?.[key];
+    if (value) params.set(key, value);
+  }
+  const query = target === null ? null : params.toString();
+  const [revision, setRevision] = useState(0);
+  const retry = useCallback(() => setRevision((n) => n + 1), []);
+  const [result, setResult] = useState<{ query: string; revision: number; value: AgentReadiness }>();
+  useEffect(() => {
+    if (query === null) return;
+    let current: AbortController | undefined;
+    const check = () => {
+      current?.abort();
+      const ctl = (current = new AbortController());
+      const save = (value: AgentReadiness) => {
+        if (!ctl.signal.aborted) setResult({ query, revision, value });
+      };
+      void call<AgentReadiness>("GET", `/api/agent/readiness${query ? `?${query}` : ""}`, undefined, ctl.signal)
+        .then((r) => save(["off", "unconfigured", "ready", "unavailable", "error"].includes(r?.status) ? r : { status: "error" }))
+        .catch(() => save({ status: "error" }));
+    };
+    check();
+    // Revalidate silently on focus, but revoke the previous result immediately for policy changes.
+    window.addEventListener("focus", check);
+    for (const event of readinessEvents) window.addEventListener(event, retry);
+    return () => {
+      current?.abort();
+      window.removeEventListener("focus", check);
+      for (const event of readinessEvents) window.removeEventListener(event, retry);
+    };
+  }, [query, revision, retry]);
+  // Never lend the last profile's permission to a different target for even one render.
+  const value: AgentReadiness = result && result.query === query && result.revision === revision ? result.value : { status: "loading" };
+  return { ...value, retry };
+}
 
 export const agentApi = {
   models: (force = false) => call<{ configured: boolean; default: string | null; groups: ModelGroup[] }>("GET", `/api/agent/models${force ? "?force=1" : ""}`),

@@ -61,11 +61,12 @@ export function collectionRoutes(app: Hono, etude: Etude) {
     const pdfs = Array.isArray(b.pdfs) ? b.pdfs.filter((f: any) => typeof f?.path === "string" && typeof f?.file === "string").map((f: any) => ({ path: String(f.path), file: String(f.file) })) : [];
     return c.json(etude.notes.importMarkdown(files, { parentId: b.parentId ?? null, media, pdfs }));
   });
-  // The Notes tutorial: { ifNew: true } when Notes opens (added once per collection), {} from the menu (a fresh copy).
+  // Old clients post ifNew on activation. Only an explicit request may import examples.
   app.post("/api/notes/tutorial", async (c) => {
     const b = await body(c);
+    if (b?.ifNew !== undefined && b.ifNew !== false) return c.json({ added: false, reason: "seen", root: null, start: null, notes: 0, items: 0 });
     const { addNotesTutorial } = await import("../core/notes-tutorial.ts");
-    return c.json(await addNotesTutorial(etude, { ifNew: b?.ifNew === true }));
+    return c.json(await addNotesTutorial(etude));
   });
   app.get("/api/notes/:id", (c) => c.json(etude.notes.get(c.req.param("id"))));
   // When the page last changed, so an open editor can notice a save made somewhere else without reading the whole page.
@@ -139,7 +140,8 @@ export function collectionRoutes(app: Hono, etude: Etude) {
     if (typeof b.name !== "string") throw new EtudeError("deck name must be a string", 400);
     if (b.name.includes("\0")) throw new EtudeError("deck name cannot contain NUL bytes", 400);
     if (b.name.length > 500) throw new EtudeError("deck name is too long (500 characters at most)", 400);
-    etude.ensureDeck(b.name);
+    if (b.createOnly === true) etude.createDeck(b.name);
+    else etude.ensureDeck(b.name);
     return c.json(etude.deck(b.name));
   });
   app.post("/api/decks/order", async (c) => {
@@ -244,9 +246,12 @@ export function collectionRoutes(app: Hono, etude: Etude) {
     const offset = Number.isFinite(parsedOffset) ? Math.max(0, Math.floor(parsedOffset)) : 0;
     return c.json(etude.search(c.req.query("q") ?? "", { limit, offset, order: c.req.query("order"), reverse: c.req.query("reverse") === "1" }));
   });
+  app.post("/api/items", async (c) => c.json(etude.createItem(await body(c))));
   app.get("/api/items/:id", (c) => c.json(etude.item(c.req.param("id"))));
   app.put("/api/items/:id", async (c) => {
     const b = await body(c);
+    if (b.createOnly !== undefined && typeof b.createOnly !== "boolean") throw new EtudeError("createOnly must be a boolean");
+    if (b.createOnly) return c.json(etude.createItem({ ...b, id: c.req.param("id") }));
     const result = etude.upsertItem({ ...b, id: c.req.param("id") });
     return c.json({ result, item: etude.item(c.req.param("id")) });
   });

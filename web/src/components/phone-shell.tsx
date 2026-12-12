@@ -1,8 +1,11 @@
-// The phone shell ("Score", see docs/mobile-design.md): a floating tab pill with the Ask circle beside it,
-// the big serif page title that folds into a slim bar on scroll, and the bottom action sheet.
-// Only phones get it (lib/device.ts), at any width; a narrow desktop window keeps the sidebar.
+// Only phones get the dock (lib/device.ts), at any width; a narrow desktop window keeps the sidebar.
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { LibraryIcon, MarketIcon, StatsIcon } from "@/components/nav-icons";
+import { HomeIcon, LibraryIcon, MarketIcon, MoreIcon, NotesIcon, StatsIcon } from "@/components/nav-icons";
+import { DOCK_ROUTES, dockIndex, shellDestination } from "@/lib/shell-navigation";
+import { useCompactNavigation } from "@/lib/sidebar-prefs";
+import { useSyncProblem } from "@/lib/use-sync-problem";
+import { preloadRoute } from "@/lib/lazy-pages";
+import "./phone-navigation.css";
 import { MyAvatar } from "@/components/avatar";
 import { Logo } from "@/components/logo";
 import { useMinimiFaces } from "@/components/minimi-faces";
@@ -12,20 +15,68 @@ import { cn } from "@/lib/utils";
 import { EXIT_MS, usePresence } from "@/lib/motion-presence";
 import { useI18n } from "@/lib/i18n";
 
-// Browse and Card types open from the Library's magnifier, so they light the Library tab. "You" is your picture alone.
+// In the original dock, Browse and Card types light the Decks tab. "You" is your picture alone.
 const TABS = [
-  { to: "/", label: "Library", labelKey: "shell.nav.library", icon: LibraryIcon, match: (p: string) => p === "/" || p === "/deck" || p === "/archive" || p === "/browse" || p.startsWith("/types") },
+  { to: "/", label: "Decks", labelKey: "shell.nav.library", icon: LibraryIcon, match: (p: string) => p === "/" || p === "/deck" || p === "/archive" || p === "/browse" || p.startsWith("/types") },
   { to: "/stats", label: "Stats", labelKey: "shell.nav.stats", icon: StatsIcon, match: (p: string) => p === "/stats" },
   { to: "/market", label: "Market", icon: MarketIcon, match: (p: string) => p === "/market" },
   { to: "/settings", label: "You", labelKey: "shell.nav.you", icon: null, match: (p: string) => p === "/settings" || p === "/more" },
 ];
 
-/**
- * The tab island: a floating pill with the tabs (icon over a short label, the current one lifted onto
- * its own chip; You is just your picture, ringed when you're on it) and the Ask circle beside it, Minimi's face in Fun mode. The page fades out to the background
- * just above the island and stays solid behind it, so nothing scrolling underneath shows through the gaps.
- */
-export function PhoneTabBar({ path, updateDot, fun, onAsk }: { path: string; updateDot: boolean; fun?: boolean; onAsk(): void }) {
+interface TabBarProps { path: string; updateDot: boolean; fun?: boolean; onAsk?(): void }
+
+export function PhoneTabBar(props: TabBarProps) {
+  const compact = useCompactNavigation();
+  return compact ? <CompactDock {...props} /> : <LegacyDock {...props} />;
+}
+
+const dockLabels = ["shell.nav.home", "shell.nav.library", "shell.nav.notebook", "shell.more.title"];
+const dockIcons = [HomeIcon, LibraryIcon, NotesIcon, MoreIcon];
+
+function CompactDock({ path, updateDot }: TabBarProps) {
+  const { t } = useI18n();
+  const problem = useSyncProblem();
+  const active = dockIndex(path);
+  const trigger = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (path !== "/more") return;
+    const restore = () => trigger.current?.focus({ preventScroll: true });
+    window.addEventListener("popstate", restore, true);
+    return () => window.removeEventListener("popstate", restore, true);
+  }, [path]);
+  return (
+    <nav aria-label={t("shell.nav.mainAria")} data-shell-tabs data-phone-dock className="phone-nav desktop:hidden">
+      <div className="phone-nav-pill">
+        <span aria-hidden className="phone-nav-slider" style={{ transform: `translate3d(${active * 100}%, 0, 0)` }} />
+        {DOCK_ROUTES.map((route, i) => {
+          const more = route === "/more";
+          const Icon = dockIcons[i];
+          const label = t(dockLabels[i]);
+          const alert = more && (problem ? t(problem) : updateDot ? t("shell.update.availableAria") : null);
+          return (
+            <button
+              type="button" key={route} ref={more ? trigger : undefined} data-dock-tab={route === "/" ? "decks" : route.slice(1)}
+              aria-current={active === i ? "page" : undefined} aria-label={alert ? `${label} · ${alert}` : label}
+              onFocus={() => preloadRoute(route)} onPointerEnter={() => preloadRoute(route)}
+              onClick={() => {
+                if (more && path === "/more") return;
+                navigate(shellDestination(route));
+                if (more) history.replaceState({ ...history.state, fromDock: true }, "");
+              }}
+            >
+              <Icon className="size-[22px]" />
+              <span>{label}</span>
+              {alert && <i aria-hidden data-update-dot={updateDot || undefined} className={problem ? "bg-warning" : "bg-highlight"} />}
+            </button>
+          );
+        })}
+      </div>
+    </nav>
+  );
+}
+
+/** Upgrades retain the original tab island and optional, readiness-gated Ask launcher. */
+function LegacyDock({ path, updateDot, fun, onAsk }: TabBarProps) {
   const { t } = useI18n();
   const face = useMinimiFace();
   const faces = useMinimiFaces();
@@ -39,7 +90,7 @@ export function PhoneTabBar({ path, updateDot, fun, onAsk }: { path: string; upd
               return (
                 <button
                   key={tab.to}
-                  onClick={() => navigate(tab.to)}
+                  onClick={() => navigate(shellDestination(tab.to))}
                   aria-current={on ? "page" : undefined}
                   aria-label={t("shell.phone.youAndSettingsAria")}
                   data-tab-you
@@ -55,7 +106,7 @@ export function PhoneTabBar({ path, updateDot, fun, onAsk }: { path: string; upd
             return (
               <button
                 key={tab.to}
-                onClick={() => navigate(tab.to)}
+                onClick={() => navigate(shellDestination(tab.to))}
                 aria-current={on ? "page" : undefined}
                 aria-label={tabLabel}
                 className={cn(
@@ -71,10 +122,10 @@ export function PhoneTabBar({ path, updateDot, fun, onAsk }: { path: string; upd
             );
           })}
         </div>
-        <button onClick={onAsk} {...(fun ? { onPointerDown: faces.onPointerDown, onContextMenu: faces.onContextMenu } : {})} aria-label={fun ? t("shell.phone.askMinimiAria") : t("shell.phone.askEtudeAria")} data-agent-launcher className="score-capsule touch-none select-none [-webkit-touch-callout:none] flex size-[58px] shrink-0 items-center justify-center overflow-hidden rounded-full border transition-transform active:scale-95">
+        {onAsk && <button onClick={onAsk} {...(fun ? { onPointerDown: faces.onPointerDown, onContextMenu: faces.onContextMenu } : {})} aria-label={fun ? t("shell.phone.askMinimiAria") : t("shell.phone.askEtudeAria")} data-agent-launcher className="score-capsule touch-none select-none [-webkit-touch-callout:none] flex size-[58px] shrink-0 items-center justify-center overflow-hidden rounded-full border transition-transform active:scale-95">
           {fun ? <img src={face} alt="" className="size-full object-cover" draggable={false} /> : <Logo className="size-[28px]" />}
-        </button>
-        {faces.node}
+        </button>}
+        {onAsk && faces.node}
       </div>
     </nav>
   );
@@ -283,7 +334,7 @@ export function PhoneBrowseNav({ current }: { current: "cards" | "types" }) {
   const tabs = [["cards", t("shell.phone.browseTabCards"), "/browse"], ["types", t("shell.nav.cardTypes"), "/types"]] as const;
   return (
     <div className="desktop:hidden" data-browse-nav>
-      <button onClick={() => navigate("/")} className="-ml-2 flex h-10 items-center gap-0.5 rounded-full pr-2 text-[15px] font-semibold text-muted-foreground active:text-foreground">
+      <button onClick={() => navigate(shellDestination("/"))} className="-ml-2 flex h-10 items-center gap-0.5 rounded-full pr-2 text-[15px] font-semibold text-muted-foreground active:text-foreground">
         <ChevronLeftIcon />
         {t("shell.nav.library")}
       </button>

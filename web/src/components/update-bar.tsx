@@ -1,5 +1,5 @@
-// Updates. When this install is behind GitHub, a button sits at the bottom of the sidebar (a dot on Settings in the
-// phone tab bar); when it's current nothing shows. Settings → About has the status and "Check for updates".
+// Routine updates live in Settings → About. Only an install in progress or an urgent
+// update needs a persistent affordance in the shell.
 // The CLI is `etude update [--check]`. In the desktop app the app's own updater speaks instead (kind "desktop").
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { ArrowDownToLine, Check, CircleArrowUp, Loader2, RefreshCw } from "lucide-react";
@@ -29,8 +29,17 @@ const headline = (st: UpdateStatus) =>
       ? t("shell.update.versionReady", { version: st.latest ?? "" })
       : t("shell.update.versionOut", { version: st.latest ?? "" });
 
+// Older bridges omit these optional flags. A ready download alone isn't urgent.
+function urgency(st: DesktopUpdateState | UpdateStatus) {
+  return {
+    required: "required" in st && st.required === true,
+    security: "security" in st && st.security === true,
+  };
+}
+
 function fromDesktop(d: DesktopUpdateState): Extract<UpdateStatus, { kind: "desktop" }> {
   return {
+    ...urgency(d),
     kind: "desktop",
     mode: d.mode as "self" | "link" | "system",
     version: d.version,
@@ -51,7 +60,7 @@ async function fetchStatus(force: boolean): Promise<UpdateStatus> {
   if (d.mode === "self") return fromDesktop(d);
   if (d.checked || d.latest || d.error) return fromDesktop(d);
   const st = await api.updateStatus(true, force);
-  return { kind: "desktop", mode: d.mode, version: d.version || st.version, latest: st.kind === "package" ? st.latest : null, ready: false, percent: null, url: DOWNLOAD, canRestart: false, checked: st.checked, ...(st.checkError ? { checkError: st.checkError } : {}) };
+  return { ...urgency(st), kind: "desktop", mode: d.mode, version: d.version || st.version, latest: st.kind === "package" ? st.latest : null, ready: false, percent: null, url: DOWNLOAD, canRestart: false, checked: st.checked, ...(st.checkError ? { checkError: st.checkError } : {}) };
 }
 
 // One status for the whole app, so the sidebar, the tab bar and Settings agree and GitHub is asked once.
@@ -227,12 +236,17 @@ function UpdateDetails({ st, onUpdate }: { st: UpdateStatus; onUpdate(): void })
 /** Accent-tinted surface for the sidebar button: theme tokens only, no gradient. */
 const TINT = "bg-sidebar-accent/70 text-foreground";
 
-/** Bottom of the sidebar, only while this install is behind. Collapsed: an icon with an accent dot. */
+function urgent(st: UpdateStatus | null) {
+  if (!st) return false;
+  const flags = urgency(st);
+  return flags.required || flags.security;
+}
+
 export function SidebarUpdate({ collapsed }: { collapsed: boolean }) {
   const { t, fmtNumber } = useI18n();
   const { st, busy, behind, phase } = useUpdater();
   const [open, setOpen] = useState(false);
-  if (!st || (!behind && !busy)) return null;
+  if (!st || (!busy && !(behind && urgent(st)))) return null;
   const label = busy ? (phase === "updating" ? t("shell.update.updating") : t("shell.update.restarting")) : st.kind === "git" ? t("shell.update.updateEtude") : headline(st);
   const aria = busy ? label : st.kind === "git" ? t("shell.update.gitAvailableAria", { count: st.behind, n: fmtNumber(st.behind) }) : label;
   const button = (
@@ -279,10 +293,10 @@ export function SidebarUpdate({ collapsed }: { collapsed: boolean }) {
   );
 }
 
-/** True while there's an update to install or one is running; the phone tab bar puts a dot on Settings. */
+/** Match the sidebar on phones. */
 export function useUpdateDot() {
-  const { behind, busy } = useUpdater();
-  return behind > 0 || busy;
+  const { st, behind, busy } = useUpdater();
+  return busy || (behind > 0 && urgent(st));
 }
 
 /** Settings → About: whether Etude is current, and "Check for updates" / "Review update". */

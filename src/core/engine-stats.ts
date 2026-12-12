@@ -444,6 +444,10 @@ export function computeStats(host: StatsHost, scope: StudyScope = {}, days = 30)
   const rvFrom = `FROM reviews r JOIN cards c ON c.id = r.card_id JOIN items i ON i.id = c.item_id JOIN decks d ON d.id = i.deck_id`;
   const windowStart = since < since30 ? since : since30;
   const rv = host.db.all(`SELECT r.ts, r.rating, r.state, r.duration_ms, d.name AS deck, i.type ${rvFrom} WHERE r.ts >= ? AND r.practice = 0 AND ${where}`, iso(windowStart), ...params);
+  // A quiet window isn't a first visit. Imports may keep scheduling without a log;
+  // resetting a card does the opposite. Count unrated runs, but not practice ratings.
+  const hasStudyHistory = rv.length > 0 || everything.some((c) => c.reps > 0 || !!c.last_review)
+    || !!host.db.get(`SELECT 1 ${rvFrom} WHERE r.practice = 0 AND ${where} LIMIT 1`, ...params);
   // Pass rates only count rated reviews; a drill's answers (rating 0) are runs, measured in its own metrics.
   // Retention is FSRS's: a script scheduler's pass rate is reported per scheduler.
   const byDay = new Map<string, { reviews: number; again: number; runs: number; ms: number }>();
@@ -652,6 +656,8 @@ export function computeStats(host: StatsHost, scope: StudyScope = {}, days = 30)
   const schedulers = schedulerSummary(everything, rv, kindOf, t, sinceIso, dayAt(1));
 
   return {
+    /** Any study history in this scope, independent of the activity window. */
+    hasStudyHistory,
     /** FSRS cards by state (a script scheduler's cards are in `schedulers`). */
     cards: states,
     /** Pass rate on review-state cards over the whole window. */

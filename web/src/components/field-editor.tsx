@@ -1,7 +1,10 @@
 // Edits an item's fields from its type's schema. Common JSON shapes get real forms;
 // anything else falls back to a JSON editor, so every type stays editable.
-import { useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, Check, EyeOff, MoreVertical, Plus, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { ArrowDown, ArrowUp, Check, ChevronRight, EyeOff, MoreVertical, Plus, Trash2, X } from "lucide-react";
+import { ClozeEditor } from "@/components/cloze-editor";
+import { guidedKind, isChoice, type Choice } from "@/lib/guided-fields";
+import "./field-editor.css";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,7 +12,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { CodeEditor } from "@/components/code-editor";
 import { AnyCodeEditor, LiveMarkdown } from "@/components/live-editor";
-import type { FieldSpec } from "@/lib/api";
+import type { CardType, FieldSpec } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { MediaPasteProvider } from "@/components/media-paste";
 import { MediaTextInput, useMediaInput } from "@/components/media-input";
@@ -27,21 +30,37 @@ function codeLanguage(spec: FieldSpec, fields: Fields, specs: FieldSpec[]): stri
   return typeof v === "string" ? v : "";
 }
 
-export function FieldEditor({ fields: specs, value, onChange, onMediaPendingChange }: { fields: FieldSpec[]; value: Fields; onChange(v: Fields): void; onMediaPendingChange?(pending: boolean): void }) {
-  const { t } = useI18n();
+interface FieldEditorProps {
+  fields: FieldSpec[];
+  value: Fields;
+  onChange(v: Fields): void;
+  onMediaPendingChange?(pending: boolean): void;
+  type?: CardType;
+  composer?: boolean;
+  compact?: boolean;
+  advanced?: ReactNode;
+  developer?: ReactNode;
+  advancedCount?: number;
+}
+
+export function FieldEditor({ fields: specs, value, onChange, onMediaPendingChange, type, composer, compact, advanced, developer, advancedCount = 0 }: FieldEditorProps) {
+  const { t, fmtNumber } = useI18n();
   const latest = useRef(value);
   latest.current = value;
-  const set = (name: string, v: unknown) => {
-    const next = { ...latest.current };
-    if (v === undefined || v === "") delete next[name];
-    else next[name] = v;
-    latest.current = next;
-    onChange(next);
-  };
-  const generator = typeof value.generator === "string";
-  // An occlusion editor owns its sibling `image` and `mode` fields: they're edited on the image itself.
-  const occlusion = specs.find((f) => f.editor === "occlusion");
-  const owned = new Set(occlusion ? ["image", "mode"].filter((n) => specs.some((f) => f.name === n)) : []);
+  const kind = type && guidedKind({ ...type, fields: specs });
+  // Count jobs, not fields: even the same canvas can receive another drop before its first upload completes.
+  const pending = useRef(0);
+  const report = useRef(onMediaPendingChange);
+  report.current = onMediaPendingChange;
+  const track = useCallback((busy: boolean) => {
+    const previous = pending.current;
+    pending.current = Math.max(0, previous + (busy ? 1 : -1));
+    if ((previous === 0) !== (pending.current === 0)) report.current?.(pending.current > 0);
+  }, []);
+  useEffect(() => () => { if (pending.current) report.current?.(false); }, []);
+  const set = (name: string, v: unknown) => patch({ [name]: v });
+  const occlusion = (!type || kind === "occlusion") && specs.find((f) => f.editor === "occlusion");
+  const owned = new Set(occlusion ? ["image", "mode"] : kind === "mcq" ? ["multiple"] : []);
   const patch = (p: Record<string, unknown>) => {
     const next = { ...latest.current };
     for (const [k, v] of Object.entries(p)) {
@@ -51,27 +70,72 @@ export function FieldEditor({ fields: specs, value, onChange, onMediaPendingChan
     latest.current = next;
     onChange(next);
   };
-  return (
-    <MediaPasteProvider onPendingChange={onMediaPendingChange}><div className="flex flex-col gap-5">
-      {specs.filter((f) => !owned.has(f.name)).map((f) =>
-        f.editor === "occlusion" ? (
-          <div key={f.name} className="flex flex-col gap-1.5">
-            <OcclusionEditor
-              image={String(value.image ?? "")}
-              boxes={(Array.isArray(value[f.name]) ? value[f.name] : []) as OcclusionBox[]}
-              mode={String(value.mode ?? "")}
-              onChange={(p) => patch({ ...(p.image !== undefined ? { image: p.image } : {}), ...(p.boxes !== undefined ? { [f.name]: p.boxes } : {}), ...(p.mode !== undefined ? { mode: p.mode === "hide-all" ? undefined : p.mode } : {}) })}
-              onPendingChange={onMediaPendingChange}
-            />
-          </div>
-        ) : (
-          <FieldRow key={f.name} spec={f}>
-            <FieldInput spec={f} value={value[f.name]} language={f.kind === "code" ? codeLanguage(f, value, specs) : undefined} onChange={(v) => set(f.name, v)} />
-          </FieldRow>
-        ),
-      )}
+  const renderField = (spec: FieldSpec) => {
+    const { name } = spec;
+    const v = value[name];
+    const update = (next: unknown) => set(name, next);
+    if (spec === occlusion) return (
+      <div key={name} data-field={name}>
+        <div data-field="image">
+          <OcclusionEditor image={String(value.image ?? "")} mode={String(value.mode ?? "")}
+            boxes={(Array.isArray(v) ? v : []) as OcclusionBox[]}
+            onChange={(p) => patch({ ...(p.image !== undefined ? { image: p.image } : {}), ...(p.boxes !== undefined ? { [name]: p.boxes } : {}), ...(p.mode !== undefined ? { mode: p.mode === "hide-all" ? undefined : p.mode } : {}) })}
+            onPendingChange={track} />
+        </div>
+      </div>
+    );
+    if (kind === "cloze" && name === "text") return <div key={name} data-field={name}><ClozeEditor value={String(v ?? "")} onChange={update} /></div>;
+    if (kind && ["front", "back", "prompt"].includes(name)) {
+      const answer = name === "back";
+      const label = answer ? t("cardFields.answer") : t("cardFields.question");
+      return (
+        <div key={name} data-field={name} className="cf-side">
+          <div className="cf-label">{label}</div>
+          <LiveMarkdown imageTools ariaLabel={label} value={String(v ?? "")} onChange={update} minLines={compact ? 1 : 2}
+            placeholder={answer ? t("cardFields.answerExample") : t("cardFields.questionExample")} />
+        </div>
+      );
+    }
+    if (kind === "mcq" && name === "options" && (v === undefined || (Array.isArray(v) && v.every(isChoice)))) {
+      return <GuidedChoices key={name} options={v ?? []} multiple={value.multiple as boolean | undefined} patch={patch} />;
+    }
+    if (kind === "typed" && name === "answers" && (v === undefined || (Array.isArray(v) && v.every((a) => typeof a === "string")))) {
+      return <AcceptedAnswers key={name} value={v ?? []} onChange={update} />;
+    }
+    if (kind === "typed" && name === "match") return (
+      <label key={name} data-field={name} className="cf-list"><span className="cf-label">{t("cardFields.match")}</span>
+        <select className="cf-select" value={String(v ?? "loose")} onChange={(e) => update(e.target.value === "loose" ? undefined : e.target.value)}>
+          <option value="loose">{t("cardFields.loose")}</option>
+          <option value="exact">{t("cardFields.exact")}</option>
+          <option value="regex">{t("cardFields.regex")}</option>
+          {typeof v === "string" && !["loose", "exact", "regex"].includes(v) && <option value={v}>{v}</option>}
+        </select>
+      </label>
+    );
+    if (kind === "mcq" && name === "shuffle") return (
+      <label key={name} data-field={name} className="cf-toggle"><input type="checkbox" checked={v !== false} onChange={(e) => update(e.target.checked ? undefined : false)} />{t("cardFields.shuffle")}</label>
+    );
+    const labels: Record<string, string> = { extra: t("cardFields.extra"), explanation: t("cardFields.explanation"), header: t("cardFields.header"), placeholder: t("cardFields.placeholder") };
+    if (kind && labels[name]) return (
+      <div key={name} data-field={name} className="cf-list">
+        <span className="cf-label">{labels[name]}</span>
+        {spec.kind === "markdown" ? <LiveMarkdown ariaLabel={labels[name]} value={String(v ?? "")} onChange={update} />
+          : <Input aria-label={labels[name]} value={String(v ?? "")} onChange={(e) => update(e.target.value)} />}
+      </div>
+    );
+    return (
+      <FieldRow key={name} spec={spec}>
+        <FieldInput spec={spec} value={v} language={spec.kind === "code" ? codeLanguage(spec, value, specs) : undefined} onChange={update} />
+      </FieldRow>
+    );
+  };
+  const visible = specs.filter((f) => !owned.has(f.name));
+  const hidden = visible.filter((f) => (composer || compact) && !f.required && (kind || f.name === "extra" || f.name === "explanation"));
+  const notes = hidden.filter((f) => f.name === "extra" || f.name === "explanation");
+  const count = advancedCount + Number(value.generator !== undefined) + hidden.filter((f) => value[f.name] !== undefined && value[f.name] !== f.default).length;
+  const generator = (
       <FieldRow spec={{ name: "generator", kind: "code", label: t("editor.fields.generatorLabel"), description: t("editor.fields.generatorDesc") }}>
-        {generator || value.generator !== undefined ? (
+        {value.generator !== undefined ? (
           <div className="flex flex-col gap-2">
             <CodeEditor lang="js" value={String(value.generator ?? "")} onChange={(v) => set("generator", v)} minHeight={140} />
             <Button variant="ghost" size="sm" className="self-start text-muted-foreground" onClick={() => set("generator", undefined)}>{t("editor.fields.removeGenerator")}</Button>
@@ -82,14 +146,104 @@ export function FieldEditor({ fields: specs, value, onChange, onMediaPendingChan
           </Button>
         )}
       </FieldRow>
-    </div></MediaPasteProvider>
+  );
+  return (
+    <MediaPasteProvider onPendingChange={track}>
+      <div className={cn("cf-fields", compact && "is-compact")}>
+        {visible.filter((f) => !hidden.includes(f)).map(renderField)}
+        {!compact && (composer ? (
+          <details>
+            <summary className="cf-summary"><ChevronRight />{t("cardFields.advanced")}{count > 0 && <span className="cf-count">({fmtNumber(count)})</span>}</summary>
+            <div className="cf-stack">
+              {notes.map(renderField)}
+              {advanced}
+              {hidden.filter((f) => !notes.includes(f)).map(renderField)}
+              <details>
+                <summary className="cf-summary"><ChevronRight />{t("cardFields.developer")}</summary>
+                <div className="cf-stack">{generator}{developer}</div>
+              </details>
+            </div>
+          </details>
+        ) : generator)}
+      </div>
+    </MediaPasteProvider>
+  );
+}
+
+function AcceptedAnswers({ value, onChange }: { value: string[]; onChange(v: string[] | undefined): void }) {
+  const { t, fmtNumber } = useI18n();
+  const answers = value.length ? value : [""];
+  const list = useRef<HTMLDivElement>(null);
+  return (
+    <div className="cf-list" data-field="answers" ref={list}>
+      <div className="cf-label">{t("cardFields.accepted")}</div>
+      {answers.map((answer, i) => (
+        <div key={i} className="cf-line">
+          <Input value={answer} aria-label={t("cardFields.answerNumber", { n: fmtNumber(i + 1) })} placeholder={i === 0 ? t("cardFields.answerExample") : undefined}
+            onChange={(e) => onChange(answers.length === 1 && !e.target.value ? undefined : answers.with(i, e.target.value))} />
+          {answers.length > 1 && <button type="button" className="cf-remove" aria-label={t("cardFields.removeAnswer", { n: fmtNumber(i + 1) })} onClick={() => onChange(answers.filter((_, k) => k !== i))}><X /></button>}
+        </div>
+      ))}
+      <button className="cf-add" type="button" onClick={() => {
+        onChange([...answers, ""]);
+        requestAnimationFrame(() => list.current?.querySelectorAll("input")[answers.length]?.focus());
+      }}><Plus />{t("cardFields.another")}</button>
+    </div>
+  );
+}
+
+function GuidedChoices({ options, multiple, patch }: { options: Choice[]; multiple?: boolean; patch(v: Fields): void }) {
+  const { t, fmtNumber } = useI18n();
+  const group = useId();
+  const list = useRef<HTMLDivElement>(null);
+  const rows = options.slice();
+  while (rows.length < 2) rows.push({ text: "" });
+  const several = multiple ?? rows.filter((o) => o.correct).length > 1;
+  return (
+    <div className="cf-list" data-field="options" ref={list}>
+      <div className="cf-label">{t("cardFields.options")}</div>
+      {rows.map((o, i) => {
+        const n = fmtNumber(i + 1);
+        const update = (changes: Partial<Choice>) => patch({ options: rows.with(i, { ...o, ...changes }) });
+        return (
+          <div className="cf-option" key={i}>
+            <div className="cf-line">
+              <label className="cf-mark" title={t("cardFields.correct", { n })}>
+                <input type={several ? "checkbox" : "radio"} name={group} checked={!!o.correct} aria-label={t("cardFields.correct", { n })}
+                  onChange={(e) => several ? update({ correct: e.target.checked }) : patch({ options: rows.map((row, j) => ({ ...row, correct: j === i })) })} />
+              </label>
+              <LiveMarkdown value={o.text} onChange={(text) => update({ text })} minLines={1} ariaLabel={t("cardFields.option", { n })} placeholder={t("cardFields.option", { n })} />
+              {rows.length > 2 && <button type="button" className="cf-remove" aria-label={t("cardFields.removeOption", { n })} onClick={() => patch({ options: rows.filter((_, j) => i !== j) })}><X /></button>}
+            </div>
+            {o.why != null ? (
+              <Input value={o.why} aria-label={t("cardFields.optionExplanation", { n })} placeholder={t("cardFields.explanation")} onChange={(e) => update({ why: e.target.value })} />
+            ) : (
+              <button type="button" className="cf-why" onClick={(e) => {
+                const row = e.currentTarget.parentElement;
+                update({ why: "" });
+                requestAnimationFrame(() => row?.querySelector<HTMLInputElement>(":scope > input")?.focus());
+              }}>{t("cardFields.addExplanation")}</button>
+            )}
+          </div>
+        );
+      })}
+      <button className="cf-add" type="button" onClick={() => {
+        patch({ options: [...rows, { text: "" }] });
+        requestAnimationFrame(() => list.current?.querySelectorAll<HTMLElement>(".cm-content")[rows.length]?.focus());
+      }}><Plus />{t("cardFields.addOption")}</button>
+      <label className="cf-toggle" data-field="multiple"><input type="checkbox" checked={several} onChange={(e) => {
+        // Preserve text, explanations and the first correct choice when switching back to radio mode.
+        const first = rows.findIndex((o) => o.correct);
+        patch(e.target.checked ? { multiple: true } : { multiple: false, options: rows.map((o, i) => ({ ...o, correct: i === first })) });
+      }} />{t("cardFields.several")}</label>
+    </div>
   );
 }
 
 function FieldRow({ spec, children }: { spec: FieldSpec; children: React.ReactNode }) {
   const { t } = useI18n();
   return (
-    <div className="flex flex-col gap-1.5">
+    <div data-field={spec.name} className="flex flex-col gap-1.5">
       <div className="flex items-baseline gap-2">
         <label className="text-sm font-medium">{spec.label ?? spec.name}</label>
         {spec.required && <span className="text-xs text-muted-foreground">{t("editor.fields.requiredBadge")}</span>}
@@ -107,7 +261,13 @@ function FieldRow({ spec, children }: { spec: FieldSpec; children: React.ReactNo
 
 function FieldInput({ spec, value, onChange, language }: { spec: FieldSpec; value: unknown; onChange(v: unknown): void; language?: string }) {
   const { t } = useI18n();
-  if (spec.editor === "choices") return <ChoicesEditor value={(value as any[]) ?? []} onChange={onChange} />;
+  if (value != null && (spec.editor || spec.kind === "list") && (
+    !Array.isArray(value) || (spec.editor === "choices" && !value.every(isChoice)) ||
+    (spec.editor === "pairs" && !value.every((p) => Array.isArray(p) && p.length === 2 && p.every((x) => typeof x === "string"))) ||
+    (spec.editor === "parts" && !value.every((p) => p && typeof p.label === "string" && typeof p.answer === "number")) ||
+    (spec.kind === "list" && !value.every((item) => typeof item === "string"))
+  )) return <JsonInput value={value} onChange={onChange} />;
+  if (spec.editor === "choices") return <ChoicesEditor value={(value as Choice[]) ?? []} onChange={onChange} />;
   if (spec.editor === "pairs") return <PairsEditor value={(value as any[]) ?? []} onChange={onChange} />;
   if (spec.editor === "parts") return <PartsEditor value={value as any[] | undefined} onChange={onChange} />;
   switch (spec.kind) {
@@ -143,6 +303,7 @@ export function AutoTextarea({ value, onChange, mono, placeholder, className, me
       placeholder={placeholder}
       onChange={(e) => media.change(e.target.value)}
       onPaste={media.paste}
+      onDrop={media.drop}
       className={cn("field-sizing-content min-h-16 resize-y", mono && "font-mono text-[13px]", className)}
     />
   );

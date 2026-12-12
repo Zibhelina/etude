@@ -1,4 +1,5 @@
 // Typed client for the Etude API.
+import type { ItemReceipt } from "./composer";
 import { jsonFetch } from "./http";
 import { withBase } from "./router";
 import { apiToken, withApiToken } from "./transport";
@@ -12,6 +13,9 @@ export type Verdict = "correct" | "partial" | "incorrect" | "ungraded";
 export interface Grade {
   score: number | null;
   verdict: Verdict;
+  /** Compare the submitted response with the key and ask the learner to rate it. */
+  selfReview?: true;
+  noAi?: true;
   feedback?: string;
   details?: unknown;
   suggested: Rating | null;
@@ -240,6 +244,8 @@ export interface DeckHomeData {
 }
 
 export interface DeckNode {
+  /** Contains bundled example cards. Never infer this from a translated deck name. */
+  examples?: boolean;
   id: number;
   name: string;
   presetId: string | null;
@@ -701,7 +707,7 @@ export type ViewCommand =
   | { action: "pages"; open: boolean }
   | { action: "panel"; open: boolean }
   | { action: "go"; route: string }
-  | { action: "sidebar-items"; show?: string[]; hide?: string[]; only?: string[]; reset?: boolean }
+  | { action: "sidebar-items"; show?: string[]; hide?: string[]; only?: string[]; reset?: boolean; compactNavigation?: boolean; showAllTools?: boolean }
   | { action: "workspace"; preset: "study" | "agents" | "calendar" | "flashcards" | "notes"; go?: boolean }
   | { action: "workspace-home"; home: string; go?: boolean };
 export type ViewShell = {
@@ -709,6 +715,8 @@ export type ViewShell = {
   pages: boolean;
   panel: boolean;
   sidebarHidden?: string[];
+  compactNavigation?: boolean;
+  showAllTools?: boolean;
   workspaceMode?: "study" | "agents" | "calendar" | "flashcards" | "notes" | "custom";
   workspaceHome?: string;
 };
@@ -762,6 +770,8 @@ export interface AnkiImportReport {
 }
 
 export interface Scope {
+  /** Only these cards from the normal queue. An empty list means none. */
+  allowedCardIds?: number[];
   deck?: string;
   q?: string;
   /** Study ahead: nothing has to be due. */
@@ -922,6 +932,19 @@ export function peekSettings<T = any>(): T | null {
   return (lastSettingsSnapshot as T) ?? null;
 }
 
+type ItemWrite = { type: string; deck: string; fields: Record<string, unknown>; tags?: string[]; source?: string; notes?: string; archived?: boolean };
+export type { ItemReceipt };
+
+function createItem(id: string, item: ItemWrite & { expectedDeckId?: number | null }) {
+  return call<ItemReceipt>("POST", "/api/items", { ...item, id, createOnly: true });
+}
+
+function saveItem(id: string, item: ItemWrite & { createOnly: true }): Promise<ItemReceipt>;
+function saveItem(id: string, item: ItemWrite & { tags: string[]; createOnly?: false }): Promise<{ result: string; item: ItemDetail }>;
+function saveItem(id: string, item: ItemWrite & { createOnly?: boolean }) {
+  return item.createOnly ? createItem(id, item) : call<{ result: string; item: ItemDetail }>("PUT", `/api/items/${encodeURIComponent(id)}`, item);
+}
+
 export const api = {
   notes: (archived = false, opts?: { signal?: AbortSignal }) => call<NoteSummary[]>("GET", `/api/notes${qs({ archived: archived ? 1 : undefined })}`, undefined, undefined, opts?.signal),
   viewCommands: (after?: number, opts?: { wait?: number; signal?: AbortSignal }) =>
@@ -961,7 +984,7 @@ export const api = {
   pinnedNotes: () => call<NoteSummary[]>("GET", "/api/notes/pinned"),
   recentNotes: (limit = 10) => call<NoteSummary[]>("GET", `/api/notes/recent${qs({ limit })}`),
   notePreviews: (ids: string[]) => call<NotePreview[]>("GET", `/api/notes/previews${qs({ ids: ids.join(",") })}`),
-  notesTutorial: (ifNew = false) => call<{ added: boolean; reason?: "seen" | "exists"; root: string | null; start: string | null; notes: number; items: number }>("POST", "/api/notes/tutorial", { ifNew }),
+  notesTutorial: () => call<{ added: boolean; reason?: "exists"; root: string | null; start: string | null; notes: number; items: number }>("POST", "/api/notes/tutorial", {}),
   deleteNote: (id: string) => call<{ ids: string[] }>("DELETE", `/api/notes/${encodeURIComponent(id)}`),
   // Folders on this computer, open in the Notebook (the desktop app and `etude serve`).
   folders: (opts?: { signal?: AbortSignal }) => call<{ available: boolean; folders: LocalFolder[] }>("GET", "/api/folders", undefined, undefined, opts?.signal),
@@ -1003,7 +1026,7 @@ export const api = {
   deckTags: (deck: string) => call<{ tags: string[] }>("GET", `/api/decks/${encodeURIComponent(deck)}/tags`),
   /** The faces of the cards in a deck and its subdecks, with the types that make each and how many are new. */
   deckFaces: (name: string) => call<DeckFace[]>("GET", `/api/deck/faces${qs({ name })}`),
-  createDeck: (name: string) => call("POST", "/api/decks", { name }),
+  createDeck: (name: string, createOnly = false) => call<DeckDetail>("POST", "/api/decks", { name, createOnly }),
   reorderDecks: (parent: string, order: string[]) => call<{ order: string[] }>("POST", "/api/decks/order", { parent, order }),
   moveDeck: (name: string, parent: string, index?: number) => call<DeckNode>("POST", "/api/decks/move", { name, parent, index }),
   updateDeck: (name: string, patch: Partial<{ name: string; presetId: string | null; config: DeckNode["config"]; description: string; instructions: string; archived: boolean; icon: string | null; skin: string | null }>) =>
@@ -1042,8 +1065,8 @@ export const api = {
 
   search: (q: string, opts: { limit?: number; offset?: number; order?: string; reverse?: boolean } = {}) => call<{ total: number; rows: SearchRow[] }>("GET", `/api/items${qs({ q, ...opts, reverse: opts.reverse ? 1 : undefined })}`),
   item: (id: string) => call<ItemDetail>("GET", `/api/items/${encodeURIComponent(id)}`),
-  saveItem: (id: string, item: { type: string; deck: string; fields: Record<string, unknown>; tags: string[]; source?: string; notes?: string; archived?: boolean }) =>
-    call<{ result: string; item: ItemDetail }>("PUT", `/api/items/${encodeURIComponent(id)}`, item),
+  createItem,
+  saveItem,
   suggestItemEdit: (id: string, instruction: string, fields: Record<string, unknown>) => call<ItemEditProposal>("POST", `/api/items/${encodeURIComponent(id)}/ai-edit`, { instruction, fields }),
   previewItem: (id: string, seed: number, face = "main") => call<{ view: Record<string, unknown>; key: Record<string, unknown>; seed: number }>("POST", `/api/items/${encodeURIComponent(id)}/preview`, { seed, face }),
   bulkItems: (action: string, ids: string[], extra: Record<string, unknown> = {}) => call("POST", "/api/items-bulk", { action, ids, ...extra }),
@@ -1052,8 +1075,9 @@ export const api = {
   buryCards: (cardIds: number[], note: boolean) => call<{ count: number; cardIds: number[] }>("POST", "/api/cards-bulk", { action: note ? "bury-note" : "bury", cardIds }),
   suspendCards: (cardIds: number[], note: boolean) => call<{ count: number; cardIds: number[] }>("POST", "/api/cards-bulk", { action: note ? "suspend-note" : "suspend", cardIds }),
 
-  counts: (s: Scope) =>
-    call<Counts>(
+  counts: (s: Scope) => s.allowedCardIds !== undefined
+    ? call<Counts>("POST", "/api/study/counts", s)
+    : call<Counts>(
       "GET",
       `/api/study/counts${qs({
         deck: s.deck,
@@ -1065,8 +1089,9 @@ export const api = {
         order: s.order,
       })}`,
     ),
-  next: (s: Scope, exclude?: number) =>
-    call<{ card: StudyCard | null; counts: Counts }>(
+  next: (s: Scope, exclude?: number) => s.allowedCardIds !== undefined
+    ? call<{ card: StudyCard | null; counts: Counts }>("POST", "/api/study/next", { ...s, exclude })
+    : call<{ card: StudyCard | null; counts: Counts }>(
       "GET",
       `/api/study/next${qs({
         deck: s.deck,
@@ -1081,20 +1106,22 @@ export const api = {
       })}`,
     ),
   card: (cardId: number, seed?: number) => call<StudyCard>("GET", `/api/study/card/${cardId}${qs({ seed })}`),
-  submit: (card: Pick<StudyCard, "cardId" | "seed" | "asOf" | "placement">, answer: unknown, practice = false) =>
+  submit: (card: Pick<StudyCard, "cardId" | "seed" | "asOf" | "placement">, answer: unknown, practice = false, noAi = false) =>
     call<{ attemptId: number | null; grade: Grade; key: Record<string, unknown>; wantsFeedback: boolean; retry: { hint: string; view: Record<string, unknown> } | null }>("POST", "/api/study/submit", {
       cardId: card.cardId,
       seed: card.seed,
       answer,
       practice,
+      noAi,
       asOf: card.asOf,
       placement: card.placement,
     }),
-  recordRun: (cardId: number, seed: number, answer: unknown, opts: { durationMs?: number; practice?: boolean; asOf?: string } = {}) =>
-    call<{ attemptId: number | null; reviewId: number | null; grade: Grade; progress: unknown; due: string; state: number }>("POST", "/api/study/record", {
+  recordRun: (cardId: number, seed: number, answer: unknown, opts: { durationMs?: number; practice?: boolean; asOf?: string; noAi?: boolean } = {}) =>
+    call<{ attemptId: number | null; reviewId: number | null; grade: Grade; key?: Record<string, unknown>; progress: unknown; due: string; state: number }>("POST", "/api/study/record", {
       cardId,
       seed,
       answer,
+      noAi: opts.noAi,
       durationMs: opts.durationMs,
       practice: !!opts.practice,
       asOf: opts.asOf,
@@ -1105,7 +1132,7 @@ export const api = {
   watchList: (s: Scope) => call<{ cards: WatchEntry[] }>("GET", `/api/watch/list${qs({ deck: s.deck, q: s.q })}`),
   watchCard: (cardId: number, seed?: number) => call<{ card: StudyCard; demo: { answer: unknown; grade: Grade | null } }>("GET", `/api/watch/card/${cardId}${qs({ seed })}`),
   watchGrade: (cardId: number, seed: number, answer: unknown) => call<{ grade: Grade; key: Record<string, unknown> }>("POST", "/api/watch/grade", { cardId, seed, answer }),
-  undo: () => call<{ cardId: number; itemId: string } | null>("POST", "/api/study/undo", {}),
+  undo: (expectedReviewId?: number) => call<{ cardId: number; itemId: string } | null>("POST", "/api/study/undo", { expectedReviewId }),
   reschedule: (s: { deck?: string; query?: string }) => call<{ rescheduled: number }>("POST", "/api/reschedule", s),
   optimizeWeights: (deck: string) => call<OptimizeResult>("POST", "/api/optimize", { deck }),
 
@@ -1191,6 +1218,7 @@ export const api = {
   saveSettings: (patch: unknown) =>
     call<any>("PATCH", "/api/settings", patch).then((r) => {
       invalidateApiCache("settings", "telemetry");
+      window.dispatchEvent(new Event("etude:ai-settings-changed"));
       return r;
     }),
   /** Writes one API key to $ETUDE_HOME/.env on the server; the reply never carries the key. Empty removes it. */
@@ -1199,6 +1227,7 @@ export const api = {
       invalidateApiCache("settings");
       return r;
     }),
+  claimNavigationDefaults: () => call<{ claimed: boolean }>("POST", "/api/settings/navigation/claim", {}),
   onboarding: () => call<{ done: boolean; level: "simple" | "standard" | "tinker"; show: boolean; decks: number }>("GET", "/api/onboarding"),
   chatgptStatus: () => dedupeGet<any>("chatgptStatus", 2000, () => call<any>("GET", "/api/chatgpt/status")),
   chatgptLogin: (opts?: { restart?: boolean }) =>

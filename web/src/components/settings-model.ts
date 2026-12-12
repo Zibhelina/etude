@@ -85,6 +85,10 @@ export const isChatGpt = (p: ChatProvider | null | undefined): p is ChatGptProvi
 export const isEtudeCloud = (p: ChatProvider | null | undefined): p is EtudeCloudProvider => p?.kind === "etude-cloud";
 
 export interface AiSettings {
+  /** Device-local capabilities, independent of saved providers and profiles. */
+  assistantEnabled?: boolean;
+  gradingEnabled?: boolean;
+  floatingAsk?: boolean;
   decision: DecisionProvider | null;
   feedback: ChatProvider | null;
   vision: ChatProvider | null;
@@ -133,6 +137,9 @@ export interface Onboarding {
 }
 
 export interface SettingsResponse extends SettingsDraft {
+  isFreshInstall: boolean;
+  itemEditReady: boolean;
+  feedbackReady: boolean;
   onboarding?: Onboarding;
   keyStatus: Record<string, boolean>;
   dbPath: string;
@@ -182,6 +189,9 @@ export type PresetId = "etude" | "openrouter" | "anthropic" | "openai" | "gemini
 
 export function presetAi(id: PresetId, defaults: AiSettings, current: AiSettings): AiSettings {
   const keep = {
+    assistantEnabled: current.assistantEnabled,
+    gradingEnabled: current.gradingEnabled,
+    floatingAsk: current.floatingAsk,
     autoFeedback: current.autoFeedback,
     language: current.language,
     localUrl: current.localUrl,

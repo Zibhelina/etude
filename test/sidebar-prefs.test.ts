@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import {
+  COMPACT_NAVIGATION_KEY,
   DEFAULT_SIDEBAR_LAYOUT,
+  SHOW_ALL_TOOLS_KEY,
   SIDEBAR_HIDDEN_KEY,
   SIDEBAR_ITEM_BY_ROUTE,
   SIDEBAR_LAYOUT_KEY,
@@ -16,7 +18,9 @@ import {
   applySidebarItemsPatch,
   applyWorkspacePreset,
   convertSpacerToLabel,
+  getCompactNavigation,
   getHiddenSidebarRoutes,
+  getShowAllTools,
   getSidebarLayout,
   getSidebarPrefs,
   getVisibleSidebarEntries,
@@ -35,6 +39,9 @@ import {
   resetSidebarItems,
   resetSidebarLayout,
   resetSidebarPrefs,
+  seedCompactNavigation,
+  setCompactNavigation,
+  setShowAllTools,
   setSidebarItemVisible,
   setWorkspaceHome,
   sidebarEntryKey,
@@ -88,6 +95,141 @@ describe("sidebar-prefs store", () => {
       assert.equal(isSidebarItemVisible(route), true, `${route} should be visible`);
     }
     assert.equal(isSidebarItemVisible("/settings"), true, "unknown routes stay visible");
+  });
+
+  it("seeds only a claimed, uncustomized workspace and keeps the new dock through expansion and reload", () => {
+    seedCompactNavigation(false);
+    assert.equal(store.getItem(COMPACT_NAVIGATION_KEY), null);
+    assert.equal(getCompactNavigation(), false);
+    assert.equal(getShowAllTools(), false);
+    assert.equal(SIDEBAR_ITEM_BY_ROUTE["/"].label, "Decks");
+    assert.equal(SIDEBAR_ITEM_BY_ROUTE["/"].labelKey, "shell.nav.library");
+    assert.equal(SIDEBAR_ITEM_BY_ROUTE["/notes"].label, "Notes");
+    assert.equal(SIDEBAR_ITEM_BY_ROUTE["/notes"].labelKey, "shell.nav.notebook");
+
+    // Both writes can precede the async claim on a genuinely new desktop.
+    markDesktopHomeMigrationDone();
+    store.setItem("etude.sidebar.mode", "open");
+    seedCompactNavigation(true);
+    assert.equal(getCompactNavigation(), true);
+    assert.deepEqual(getVisibleSidebarRoutes(), ["/start", "/", "/notes"]);
+    assert.equal(getWorkspaceHome(), "/start");
+    setShowAllTools(true);
+    setShowAllTools(true);
+    seedCompactNavigation(true);
+    syncSidebarPrefsFromStorage();
+    assert.equal(getCompactNavigation(), true);
+    assert.equal(getShowAllTools(), true);
+    assert.deepEqual(getVisibleSidebarRoutes(), SIDEBAR_ROUTES);
+    setShowAllTools(false);
+    syncSidebarPrefsFromStorage();
+    assert.deepEqual(getVisibleSidebarRoutes(), ["/start", "/", "/notes"]);
+    setCompactNavigation(false);
+    seedCompactNavigation(true);
+    assert.equal(getCompactNavigation(), false);
+    assert.deepEqual(getVisibleSidebarRoutes(), SIDEBAR_ROUTES);
+  });
+
+  it("does not seed over partial, invalid or late-arriving local choices", () => {
+    for (const [key, value] of [
+      [WORKSPACE_MODE_KEY, "study"], [WORKSPACE_HOME_KEY, "/"], [SIDEBAR_HIDDEN_KEY, "[]"],
+      [SIDEBAR_LAYOUT_KEY, "bad"], [SHOW_ALL_TOOLS_KEY, "0"], ["etude.sidebar.mode", "rail"],
+      ["etude.sidebar.collapsed", "1"], ["etude.sidebar.width", "280"],
+    ]) {
+      store.clear();
+      store.setItem(key, value);
+      seedCompactNavigation(true);
+      assert.equal(store.getItem(COMPACT_NAVIGATION_KEY), null, key);
+      assert.equal(store.getItem(key), value);
+    }
+    store.clear();
+    addSidebarLabel("Library");
+    seedCompactNavigation(true);
+    assert.equal(getCompactNavigation(), false);
+  });
+
+  it("restores a preset, custom home, order, headers and spacers without rewriting them", () => {
+    applyWorkspacePreset("calendar");
+    setWorkspaceHome("/notes");
+    moveSidebarEntry("route:/agenda", "route:/start");
+    addSidebarLabel("Notebook", "route:/notes");
+    addSidebarSpacer("route:/agenda");
+    const prior = getSidebarPrefs();
+    const layout = getSidebarLayout();
+    const saved = () => [WORKSPACE_HOME_KEY, WORKSPACE_MODE_KEY, SIDEBAR_HIDDEN_KEY, SIDEBAR_LAYOUT_KEY].map((k) => store.getItem(k));
+    const before = saved();
+    seedCompactNavigation(true);
+    assert.equal(getCompactNavigation(), false);
+    setShowAllTools(true);
+    assert.deepEqual(getVisibleSidebarEntries(), layout);
+    assert.equal(getWorkspaceHome(), "/notes");
+    assert.equal(getWorkspaceMode(), "calendar");
+    assert.deepEqual(saved(), before);
+    syncSidebarPrefsFromStorage();
+    setShowAllTools(false);
+    assert.deepEqual(getSidebarPrefs(), prior);
+    setCompactNavigation(true);
+    assert.deepEqual(getVisibleSidebarRoutes(), ["/start", "/", "/notes"]);
+    setCompactNavigation(false);
+    assert.deepEqual(getSidebarPrefs(), prior);
+    assert.deepEqual(getSidebarLayout(), layout);
+    assert.deepEqual(saved(), before);
+  });
+
+  it("ignores no-op or rejected changes while expanded and reacts to other tabs and storage clear", () => {
+    applyWorkspacePreset("agents");
+    const before = getSidebarPrefs();
+    setShowAllTools(true);
+    assert.throws(() => applySidebarItemsPatch({ compactNavigation: true, showAllTools: true }));
+    assert.throws(() => applySidebarItemsPatch({ showAllTools: false, only: ["/notes"] }));
+    assert.throws(() => applySidebarItemsPatch({ hide: SIDEBAR_ROUTES }));
+    applySidebarItemsPatch({ show: ["/start"] });
+    assert.equal(setWorkspaceHome("/agents"), false);
+    assert.equal(moveSidebarEntry("route:/start", "route:/"), false);
+    assert.equal(getShowAllTools(), true);
+    const seen: boolean[] = [];
+    const unsub = subscribeSidebarPrefs(() => seen.push(getShowAllTools()));
+    try {
+      store.setItem(SHOW_ALL_TOOLS_KEY, "0");
+      syncSidebarPrefsFromStorage();
+      assert.deepEqual(getSidebarPrefs(), before);
+      store.setItem(SHOW_ALL_TOOLS_KEY, "1");
+      syncSidebarPrefsFromStorage();
+      assert.deepEqual(getVisibleSidebarRoutes(), SIDEBAR_ROUTES);
+      store.clear();
+      syncSidebarPrefsFromStorage();
+      assert.equal(getCompactNavigation(), false);
+      assert.deepEqual(seen, [false, true, false]);
+    } finally {
+      unsub();
+    }
+  });
+
+  it("adopts edits made while expanded instead of restoring stale visibility", () => {
+    seedCompactNavigation(true);
+    for (const edit of [
+      () => setSidebarItemVisible("/market", false),
+      () => applySidebarItemsPatch({ hide: ["/types"] }),
+      () => setWorkspaceHome("/agents"),
+      () => moveSidebarEntry("route:/notes", "route:/start"),
+      () => addSidebarLabel("Library"),
+      () => addSidebarSpacer(),
+      () => resetSidebarLayout(),
+      () => applyWorkspacePreset("study"),
+      () => resetSidebarItems(),
+    ]) {
+      applyWorkspacePreset("calendar");
+      setShowAllTools(true);
+      edit();
+      assert.equal(getShowAllTools(), false, String(edit));
+      assert.equal(getCompactNavigation(), true);
+      const current = getSidebarPrefs();
+      assert.notEqual(current.mode, "calendar");
+      assert.ok(!current.hidden.includes(current.home));
+      setShowAllTools(false);
+      syncSidebarPrefsFromStorage();
+      assert.deepEqual(getSidebarPrefs(), current);
+    }
   });
 
   it("works safely when localStorage is unavailable", () => {

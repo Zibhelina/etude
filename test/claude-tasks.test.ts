@@ -109,7 +109,7 @@ test("claude tasks: a chat shows its Claude Code session's background work only 
   mkdirSync(cwd);
   const e = await Etude.open(join(dir, "etude.db"), { home: dir });
   try {
-    e.updateSettings({ ai: { ...e.settings().ai, agents: [{ id: "cc", name: "Claude Code", command: process.execPath, args: [FAKE], preset: "claude", cwd, env: { CLAUDE_CONFIG_DIR: config } }] } });
+    e.updateSettings({ ai: { ...e.settings().ai, assistantEnabled: true, agents: [{ id: "cc", name: "Claude Code", command: process.execPath, args: [FAKE], preset: "claude", cwd, env: { CLAUDE_CONFIG_DIR: config } }] } });
     e.addAgentProfile({ id: "p-cc", name: "cc", brain: { kind: "external", agent: "cc" } });
     const a = agentFor(e);
     const conv = a.createConversation(null, "p-cc");

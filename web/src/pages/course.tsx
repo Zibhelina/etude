@@ -250,7 +250,7 @@ export function CoursePage({ id }: { id: string }) {
     try {
       await api.removeCourse(course.id);
       toast.success(t("decks.courses.removedSuccess", { name: course.manifest.name }));
-      navigate("/");
+      navigate("/?library=1");
     } catch (e) {
       toast.error(t("decks.courses.removeError"), { description: (e as Error).message });
     } finally {
@@ -263,7 +263,7 @@ export function CoursePage({ id }: { id: string }) {
       <div className="mx-auto flex max-w-lg flex-col items-start gap-4 px-6 py-16">
         <h1 className="lib-title text-2xl font-semibold">{t("decks.course.notAvailable")}</h1>
         <p className="text-sm text-muted-foreground">{error}</p>
-        <Button variant="outline" onClick={() => navigate("/")}>
+        <Button variant="outline" onClick={() => navigate("/?library=1")}>
           <ArrowLeft className="mr-1.5 size-4" /> {t("decks.course.backToLibrary")}
         </Button>
       </div>
@@ -275,7 +275,7 @@ export function CoursePage({ id }: { id: string }) {
       <header className="flex h-12 shrink-0 items-center gap-2 border-b border-[var(--et-hairline)] bg-[var(--et-glass-bg)] px-3 backdrop-blur-xl">
         <button
           type="button"
-          onClick={() => navigate("/")}
+          onClick={() => navigate("/?library=1")}
           className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-foreground/85 transition-colors hover:bg-accent hover:text-foreground"
         >
           <ArrowLeft className="size-4" />

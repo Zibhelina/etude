@@ -1,0 +1,45 @@
+import { useEffect, useMemo, useState } from "react";
+import { api, type ItemReceipt } from "@/lib/api";
+import { receiptGroups } from "@/lib/composer";
+import { useI18n } from "@/lib/i18n";
+import { navigate } from "@/lib/router";
+import { studyRemainingCounts } from "@/lib/study-counts";
+import { startBatch } from "@/lib/study-batch";
+
+export function BatchReceipt({ saved, onAddMore }: { saved: ItemReceipt[]; onAddMore(deck: string): void }) {
+  const groups = useMemo(() => receiptGroups(saved), [saved]);
+  return <>{groups.map((group) => <Receipt key={`${group.deck}:${group.cardIds[0]}`} {...group} onAddMore={onAddMore} />)}</>;
+}
+
+function Receipt({ deck, cardIds, onAddMore }: { deck: string; cardIds: number[]; onAddMore(deck: string): void }) {
+  const { t, fmtNumber } = useI18n();
+  const [ready, setReady] = useState<number | null>(null);
+  const [retry, setRetry] = useState(0);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let revision = 0;
+    const refresh = () => {
+      const seq = ++revision;
+      api.counts({ deck, allowedCardIds: cardIds }).then((c) => {
+        if (revision !== seq) return;
+        setFailed(false); setReady(studyRemainingCounts(c).total);
+      }).catch(() => { if (revision === seq) setFailed(true); });
+    };
+    refresh();
+    window.addEventListener("focus", refresh);
+    return () => { revision++; window.removeEventListener("focus", refresh); };
+  }, [deck, cardIds, retry]);
+  const n = cardIds.length;
+  return <div className="cc-receipt">
+    <div role="status"><strong>{t("compose.added", { count: n, n: fmtNumber(n), deck })}</strong>
+      {ready !== null && ready < n && <p>{t("reviewGuide.ready", { saved: fmtNumber(n), ready: fmtNumber(ready) })}</p>}
+      {ready === 0 && <p>{t("reviewGuide.none")}</p>}
+    </div>
+    {failed ? <button onClick={() => setRetry(retry + 1)}>{t("compose.retry")}</button>
+      : ready !== null && ready > 0 && <button className="cc-primary" onClick={() => {
+        try { startBatch(deck, cardIds, false); } catch { setFailed(true); }
+      }}>{t("compose.studyThese", { n: fmtNumber(ready), count: ready })}</button>}
+    {(failed || ready === 0) && <button onClick={() => navigate(`/deck?name=${encodeURIComponent(deck)}`)}>{t("notes.editor.cards.openDeck")}</button>}
+    <button onClick={() => onAddMore(deck)}>{t("compose.moreCards")}</button>
+  </div>;
+}

@@ -150,6 +150,56 @@ test("etude view shows the app's reason when it can't carry a command out", asyn
   }
 });
 
+test("view sidebar-items: reversible navigation controls reach the sidebar store", async () => {
+  const prefs = await import("../web/src/lib/sidebar-prefs.ts");
+  const s = scratch();
+  const dir = viewDir(s.home, s.db);
+  let seen = 0;
+  const report = () => writeViewState(dir, {
+    route: "/start", panes: [], applied: seen,
+    shell: {
+      sidebar: "open", pages: true, panel: false, sidebarHidden: [...prefs.getHiddenSidebarRoutes()],
+      workspaceHome: prefs.getWorkspaceHome(), workspaceMode: prefs.getWorkspaceMode(),
+      compactNavigation: prefs.getCompactNavigation(), showAllTools: prefs.getShowAllTools(),
+    },
+  });
+  const items = (...args: string[]) => cli(s.home, s.db, ["view", "sidebar-items", ...args]);
+  const app = setInterval(() => {
+    for (const c of viewCommandsAfter(dir, seen).commands) {
+      assert.equal(c.action, "sidebar-items");
+      prefs.applySidebarItemsPatch(c);
+      seen = c.seq;
+      report();
+    }
+  }, 25);
+  try {
+    writeViewState(dir, { route: "/start", panes: [], shell: { sidebar: "open", pages: true, panel: false } });
+    assert.notEqual((await items("--compact-navigation=on")).code, 0, "old shell cannot silently acknowledge a new flag");
+    report();
+    for (const args of [["--compact-navigation=maybe"], ["--show-all=on", "--reset"], ["--compact-navigation=off", "--show-all=off"], ["--compact-navigation=on", "--hide=home"]]) {
+      assert.notEqual((await items(...args)).code, 0);
+    }
+    assert.equal((await items("--compact")).json.compactNavigation, false, "global compact JSON flag is still read-only");
+    assert.equal(seen, 0);
+    const compact = await items("--compact-navigation=on");
+    assert.equal(compact.code, 0, compact.err);
+    assert.equal(compact.json.compactNavigation, true);
+    assert.deepEqual(compact.json.visible, ["/start", "/", "/notes"]);
+    const all = await items("--show-all=on");
+    assert.equal(all.code, 0, all.err);
+    assert.equal(all.json.showAllTools, true);
+    assert.deepEqual(all.json.visible, SIDEBAR_ROUTES);
+    assert.equal((await items()).json.compactNavigation, true);
+    assert.deepEqual((await items("--show-all=off")).json.hidden, compact.json.hidden);
+    assert.equal((await items("--compact-navigation=off")).json.compactNavigation, false);
+    assert.deepEqual((await items("--only=decks,notebook")).json.visible, ["/", "/notes"]);
+  } finally {
+    clearInterval(app);
+    prefs.syncSidebarPrefsFromStorage();
+    s.done();
+  }
+});
+
 test("etude view sidebar-items, workspace, home, show snapshot, and go aliases", async () => {
   assert.equal(SIDEBAR_ROUTES.length, 10);
   assert.equal(SIDEBAR_ROUTES[0], "/start");
@@ -305,7 +355,7 @@ test("etude view sidebar-items, workspace, home, show snapshot, and go aliases",
       assert.notEqual(badWs.code, 0);
 
       // view go aliases: home/start -> /start, library -> /, agents, calendar, agenda.
-      for (const [arg, want] of [["home", "/start"], ["start", "/start"], ["library", "/"], ["agents", "/agents"], ["calendar", "/agenda"], ["agenda", "/agenda"]] as const) {
+      for (const [arg, want] of [["home", "/start"], ["start", "/start"], ["library", "/"], ["decks", "/"], ["notebook", "/notes"], ["agents", "/agents"], ["calendar", "/agenda"], ["agenda", "/agenda"]] as const) {
         const g = await cli(s.home, s.db, ["view", "go", arg]);
         assert.equal(g.code, 0, g.err);
         assert.equal(route, want);

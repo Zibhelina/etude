@@ -21,8 +21,13 @@ const SHOWN_MAX_WHOLE = 256 * 1024 * 1024;
 export function agentRoutes(app: Hono, etude: Etude) {
   const agent = agentFor(etude);
 
+  app.get("/api/agent/readiness", (c) => {
+    const { conversation, profile, model, harness } = c.req.query();
+    return c.json(agent.readiness(conversation || null, profile || null, model || null, harness || null), 200, { "Cache-Control": "no-store" });
+  });
   app.get("/api/agent/models", async (c) => c.json(await agent.models(c.req.query("force") === "1")));
   app.get("/api/agent/local-progress", async (c) => {
+    agent.assertEnabled();
     const ai = etude.settings().ai;
     const localUrl = ai?.localUrl?.trim() || (ai?.feedback?.kind === "openai-chat" ? ai.feedback.url : undefined);
     c.header("Cache-Control", "no-store");
@@ -241,6 +246,7 @@ export function agentRoutes(app: Hono, etude: Etude) {
   };
   // /btw: a side chat beside this one, that knows it as it is now (even mid-reply), and its first question already going.
   app.post("/api/agent/conversations/:id/btw", async (c) => {
+    agent.assertEnabled();
     const id = c.req.param("id");
     const b = await body(c);
     agent.conversationMeta(id);
@@ -257,6 +263,7 @@ export function agentRoutes(app: Hono, etude: Etude) {
     }
   });
   app.post("/api/agent/conversations/:id/messages", async (c) => {
+    agent.assertEnabled();
     const id = c.req.param("id");
     const b = await body(c);
     agent.conversationMeta(id);
@@ -455,6 +462,7 @@ export function agentRoutes(app: Hono, etude: Etude) {
   let sttCache: { at: number; models: { id: string; name: string }[] } | null = null;
 
   app.get("/api/agent/stt/models", async (c) => {
+    agent.assertEnabled();
     const keys = {
       openrouter: !!process.env.OPENROUTER_API_KEY?.trim(),
       openai: !!process.env.OPENAI_API_KEY?.trim(),
@@ -489,6 +497,7 @@ export function agentRoutes(app: Hono, etude: Etude) {
   });
 
   app.post("/api/agent/stt/transcribe", async (c) => {
+    agent.assertEnabled();
     const b = await body<{ data?: unknown; format?: unknown; model?: unknown; localUrl?: unknown; localModel?: unknown }>(c);
     const data = typeof b.data === "string" ? b.data.trim() : "";
     const model = typeof b.model === "string" && b.model.trim() ? b.model.trim() : "elevenlabs/scribe-v2";
@@ -692,6 +701,7 @@ export function agentRoutes(app: Hono, etude: Etude) {
   let ttsCache: { at: number; models: { id: string; name: string; voices: string[] }[] } | null = null;
 
   app.get("/api/agent/tts/models", async (c) => {
+    agent.assertEnabled();
     const hasKey = !!process.env.OPENROUTER_API_KEY?.trim();
     const now = Date.now();
     if (!ttsCache || now - ttsCache.at > 10 * 60 * 1000) {
@@ -735,6 +745,7 @@ export function agentRoutes(app: Hono, etude: Etude) {
   });
 
   app.post("/api/agent/tts/speak", async (c) => {
+    agent.assertEnabled();
     const b = await body<{ text?: unknown; model?: unknown; voice?: unknown }>(c);
     const rawInput = typeof b.text === "string" ? b.text.trim() : "";
     if (!rawInput) throw new EtudeError("text is required", 400);

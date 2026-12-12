@@ -139,6 +139,7 @@ test("Anthropic Messages API streaming tool loop works end-to-end in Ask Etude",
   e.updateSettings({
     ai: {
       ...e.settings().ai,
+      assistantEnabled: true,
       decision: null,
       feedback: {
         kind: "anthropic",
@@ -220,6 +221,7 @@ test("Agent resolves direct and local model refs and discovers live local models
   e.updateSettings({
     ai: {
       ...e.settings().ai,
+      assistantEnabled: true,
       decision: null,
       feedback: null,
       localUrl: `${srv.base}/v1/chat/completions`,

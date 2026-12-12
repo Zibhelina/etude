@@ -1,6 +1,6 @@
 // Settings, themes, media, cleanup, packs/Anki import-export, view remote, ChatGPT plan, telemetry, plugins, and courses API routes.
 import type { Context, Hono } from "hono";
-import { DEFAULT_SETTINGS, EtudeError, type Etude } from "../core/engine.ts";
+import { EtudeError, type Etude } from "../core/engine.ts";
 import { MAX_MEDIA_BYTES, mediaType } from "../core/media.ts";
 import { chatProviderKeyEnv } from "../core/ai.ts";
 import { ALL_PROVIDER_KEY_ENVS, isLocalUrl, LOCAL_SERVER_PRESETS, modelsUrlForChatUrl, normalizeChatCompletionsUrl } from "../core/ai-providers.ts";
@@ -133,7 +133,11 @@ export function settingsRoutes(app: Hono, etude: Etude) {
       dbPath: etude.path,
       mediaDir: etude.mediaDir,
       version: VERSION,
-      defaults: DEFAULT_SETTINGS,
+      defaults: etude.settingsDefaults(),
+      isFreshInstall: etude.db.isFreshInstall,
+      navigationPending: etude.db.navigationPending,
+      feedbackReady: etude.gradingReady(s.ai.feedback),
+      itemEditReady: s.ai.assistantEnabled !== false && etude.gradingReady(s.ai.feedback),
     });
   });
   app.get("/api/defaults", (c) => c.json(etude.defaultPreset()));
@@ -258,6 +262,8 @@ export function settingsRoutes(app: Hono, etude: Etude) {
     if (rawFwd && !isLoopbackHost(rawFwd)) return false;
     return isLoopbackHost(requestHost(c));
   };
+  // Device-local first launch only. Remote windows never take the local workspace's one-shot claim.
+  app.post("/api/settings/navigation/claim", (c) => c.json({ claimed: (String(process.platform) === "browser" || localBrowser(c)) && etude.db.claimNavigationDefaults() }));
   const cancelActiveLogin = () => {
     const prev = login;
     login = null;

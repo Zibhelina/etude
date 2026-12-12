@@ -28,6 +28,20 @@ export type HomeUpcomingItem =
   | { kind: "task"; id: string; date: string; daysUntil: number; title: string; noteId: string; boardTitle: string };
 
 export interface HomeSummary {
+  /** Collection origin, not an inference from the current contents. */
+  isFreshInstall: boolean;
+  writableEmptyDecks: { count: number; soleName: string | null };
+  hasStudyCards: boolean;
+  hasNotes: boolean;
+  hasCalendarEvents: boolean;
+  hasArchive: boolean;
+  hasHistory: boolean;
+  accountSignedIn: boolean;
+  lead: "entry" | "study" | "notes" | "agenda" | "watch" | "course" | "archive";
+  studyDeck: string | null;
+  watchDeck: string | null;
+  course: { id: string; name: string } | null;
+  canStudyAhead: boolean;
   state: HomeState;
   generatedAt: string;
   greetingName: string | null;

@@ -5,6 +5,22 @@
 @media (prefers-reduced-motion: reduce) { .ns-in { animation: none; } }
 .ns-tabname { display: flex; min-width: 0; align-items: center; gap: 7px; padding: 0 4px; font-size: 13px; color: var(--muted-foreground); }
 
+/* The first page starts on the canvas, without a shelf or search field. */
+.ns-first { width: 100%; min-width: 0; container-type: inline-size; }
+.ns-first-in { width: min(560px, 100% - 32px); margin-inline: auto; padding-block: clamp(48px, 15vh, 160px) 96px; overflow-wrap: anywhere; }
+.ns-first h1 { margin: 0; font: 550 clamp(30px, 6cqi, 40px)/1.12 var(--font-sans); letter-spacing: -.042em; text-wrap: balance; }
+.ns-first p { margin-top: 12px; font-size: 16px; line-height: 1.55; color: var(--muted-foreground); }
+.ns-first-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 26px; }
+.ns-first-actions button { min-width: 44px; min-height: 48px; max-width: 100%; height: auto; white-space: normal; }
+.ns-first-actions button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.ns-first-actions .ns-act { padding: 10px 12px; font-size: 15px; color: var(--foreground); }
+.ns-first-actions .ns-act:active { transform: none; }
+@container (max-width: 440px) {
+  .ns-first-actions > :first-child { width: 100%; }
+  .ns-first-actions .ns-act:last-child { margin-inline-start: auto; }
+}
+[data-device="phone"] .ns-first { padding-top: env(safe-area-inset-top); }
+
 /* the box */
 .ns-hero { margin: 0 0 26px; text-align: center; }
 .ns-title { margin: 0; font-family: var(--font-sans); font-size: 3.4rem; line-height: 1.04; font-weight: 660; letter-spacing: -0.035em; color: var(--foreground); }

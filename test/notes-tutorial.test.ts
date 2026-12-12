@@ -22,9 +22,9 @@ async function collection(t: { after(fn: () => void): void }) {
 const tops = (e: Etude) => e.notes.list().filter((n) => n.parentId === null).map((n) => n.title);
 const nodes = (d: DocNode, type: string): DocNode[] => [...(d.type === type ? [d] : []), ...(d.content ?? []).flatMap((c) => nodes(c, type))];
 
-test("notes tutorial: added once on first open, with its pages, links, media, pins and cards", async (t) => {
+test("notes tutorial: explicit import, with its pages, links, media, pins and cards", async (t) => {
   const { e } = await collection(t);
-  const r = await addNotesTutorial(e, { ifNew: true });
+  const r = await addNotesTutorial(e);
   assert.equal(r.added, true);
   assert.equal(r.notes, 16);
   assert.equal(r.items, 6);
@@ -58,63 +58,88 @@ test("notes tutorial: added once on first open, with its pages, links, media, pi
   assert.equal(e.notes.list().length, 16);
 });
 
-test("notes tutorial: archived or deleted, it doesn't come back; asked for, a fresh copy comes", async (t) => {
-  const { e } = await collection(t);
-  const first = await addNotesTutorial(e, { ifNew: true });
-  e.notes.setArchived(first.root!, true);
-  assert.equal((await addNotesTutorial(e, { ifNew: true })).added, false);
-  assert.deepEqual(tops(e), []);
-  e.notes.setArchived(first.root!, false);
-  e.notes.delete(first.root!);
-  assert.equal(e.notes.list().length, 0);
-  assert.equal((await addNotesTutorial(e, { ifNew: true })).added, false);
-  assert.equal(e.notes.list().length, 0);
+function snapshot(e: Etude) {
+  void e.notes;
+  return ["notes", "decks", "items", "cards", "reviews"].map((table) => e.db.all(`SELECT * FROM ${table}`))
+    .concat([e.db.all("SELECT * FROM meta WHERE key LIKE 'notes_tutorial%'")]);
+}
 
-  // On demand: a whole new copy, and the six cards keep their ids (no duplicates).
-  const again = await addNotesTutorial(e);
-  assert.equal(again.added, true);
-  assert.notEqual(again.root, first.root);
-  assert.equal(e.notes.list().length, 16);
-  assert.equal(e.db.get("SELECT COUNT(*) AS n FROM items WHERE id LIKE 'notes-tutorial.%'")!.n, 6);
-  const twice = await addNotesTutorial(e);
-  assert.equal(twice.added, true);
-  assert.deepEqual(tops(e), ["Notes showcase", "Notes showcase"]);
-  assert.equal(e.db.get("SELECT COUNT(*) AS n FROM items WHERE id LIKE 'notes-tutorial.%'")!.n, 6);
+test("notes tutorial: automatic requests never seed or mark fresh or mixed collections", async (t) => {
+  const { e, dir } = await collection(t);
+  const app = createApp(e);
+  for (const mixed of [false, true]) {
+    if (mixed) {
+      const root = e.notes.create({ title: "Notes showcase", kind: "folder" });
+      e.notes.create({ title: "Start here", parentId: root.id });
+    }
+    const before = snapshot(e);
+    assert.equal((await addNotesTutorial(e, { ifNew: true })).added, false);
+    for (const ifNew of [true, true, "true"]) {
+      const res = await app.request("/api/notes/tutorial", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ifNew }) });
+      assert.equal((await res.json()).added, false);
+    }
+    assert.deepEqual(snapshot(e), before);
+    assert.equal(existsSync(join(dir, "media", "files")), false);
+  }
 });
 
-test("notes tutorial: an existing user gets it once on update; one who already has the folder doesn't get a second", async (t) => {
+test("notes tutorial: verify legacy examples by content, not titles, and leave mixed trees and edits alone", async (t) => {
   const { e } = await collection(t);
-  // An existing collection (pages already, no flag) gets it the first time the new version opens Notes.
-  e.notes.create({ title: "My course" });
-  assert.equal((await addNotesTutorial(e, { ifNew: true })).added, true);
-  assert.deepEqual(tops(e), ["My course", "Notes showcase"]);
+  const mine = e.notes.create({ title: "Notes showcase", kind: "folder" });
+  const page = e.notes.create({ title: "Start here", parentId: mine.id });
+  e.db.run("INSERT INTO meta (key, value) VALUES (?, '1')", NOTES_TUTORIAL_FLAG);
+  const first = await addNotesTutorial(e);
+  assert.notEqual(first.start, page.id);
+  assert.notEqual(first.root, mine.id);
+  e.notes.update(first.start!, { title: "My edited title" });
+  e.notes.create({ title: "Personal page", parentId: first.root });
+  e.db.run("DELETE FROM meta WHERE key = 'notes_tutorial_location'");
+  const before = snapshot(e);
+  assert.deepEqual(await addNotesTutorial(e), { added: false, reason: "exists", root: first.root, start: first.start, notes: 0, items: 0 });
+  assert.deepEqual(snapshot(e), before);
+  e.notes.update(first.start!, { doc: e.notes.get(page.id).doc });
+  const edited = snapshot(e);
+  await assert.rejects(addNotesTutorial(e), /already exist/);
+  assert.deepEqual(snapshot(e), edited);
+});
 
-  const other = await collection(t);
-  other.e.notes.create({ title: "Notes showcase", kind: "folder" });
-  assert.deepEqual(await addNotesTutorial(other.e, { ifNew: true }), { added: false, reason: "exists", root: null, start: null, notes: 0, items: 0 });
-  assert.ok(other.e.db.get("SELECT 1 FROM meta WHERE key = ?", NOTES_TUTORIAL_FLAG));
-  assert.equal(other.e.notes.list().length, 1);
+test("notes tutorial: never restore archived examples or overwrite orphaned cards", async (t) => {
+  const { e } = await collection(t);
+  const first = await addNotesTutorial(e);
+  e.notes.setArchived(first.root!, true);
+  const archived = snapshot(e);
+  await assert.rejects(addNotesTutorial(e), /already exist/);
+  assert.deepEqual(snapshot(e), archived);
+  e.notes.setArchived(first.root!, false);
+  e.notes.delete(first.root!);
+  const deleted = snapshot(e);
+  await assert.rejects(addNotesTutorial(e), /already exist/);
+  assert.deepEqual(snapshot(e), deleted);
 });
 
 test("notes tutorial: a dry run writes nothing, not even the flag", async (t) => {
   const { e, dir } = await collection(t);
-  const r = await addNotesTutorial(e, { ifNew: true, dryRun: true });
+  const r = await addNotesTutorial(e, { dryRun: true });
   assert.equal(r.added, true);
   assert.equal(r.dryRun, true);
   assert.equal(e.notes.list().length, 0);
   assert.equal(e.db.get("SELECT 1 FROM meta WHERE key = ?", NOTES_TUTORIAL_FLAG), undefined);
   assert.equal(existsSync(join(dir, "media", "files")), false);
-  assert.equal((await addNotesTutorial(e, { ifNew: true })).added, true);
+  assert.equal((await addNotesTutorial(e)).added, true);
 });
 
-test("notes tutorial: the HTTP route seeds once and adds on demand", async (t) => {
+test("notes tutorial: simultaneous explicit HTTP requests share one import", async (t) => {
   const { e } = await collection(t);
   const app = createApp(e);
   const post = async (body: unknown) => (await app.request("/api/notes/tutorial", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })).json();
-  assert.equal((await post({ ifNew: true })).added, true);
-  assert.equal((await post({ ifNew: true })).reason, "seen");
-  assert.equal((await post({})).added, true);
-  assert.equal(e.notes.list().filter((n) => n.parentId === null).length, 2);
+  const results = await Promise.all([post({}), post({ ifNew: false })]);
+  assert.equal(results.filter((r) => r.added).length, 1);
+  assert.equal(results[0].start, results[1].start);
+  assert.equal(e.notes.list().length, 16);
+  e.notes.update(results[0].start, { doc: { type: "doc", content: [{ type: "paragraph" }] } });
+  const before = snapshot(e);
+  assert.equal((await post({})).start, results[0].start);
+  assert.deepEqual(snapshot(e), before);
 });
 
 test("notes tutorial: etude note tutorial from the command line", async (t) => {
@@ -125,14 +150,14 @@ test("notes tutorial: etude note tutorial from the command line", async (t) => {
     const code = await run(args, { stdout: (s) => (out += s), stderr: () => {}, stdin: () => "", isTTY: false, env: { ETUDE_HOME: dir } });
     return { code, json: JSON.parse(out) };
   };
-  assert.equal((await cli(["note", "tutorial", "--if-new", "--dry-run"])).json.dryRun, true);
+  assert.equal((await cli(["note", "tutorial", "--dry-run"])).json.dryRun, true);
   assert.deepEqual((await cli(["note", "list"])).json, []);
-  const r = await cli(["note", "tutorial", "--if-new"]);
+  const r = await cli(["note", "tutorial"]);
   assert.equal(r.code, 0);
   assert.equal(r.json.added, true);
   assert.equal((await cli(["note", "tutorial", "--if-new"])).json.reason, "seen");
-  assert.equal((await cli(["note", "tutorial"])).json.added, true);
-  assert.equal((await cli(["note", "list"])).json.length, 32);
+  assert.equal((await cli(["note", "tutorial"])).json.start, r.json.start);
+  assert.equal((await cli(["note", "list"])).json.length, 16);
 });
 
 test("notes tutorial: the bundle carries nothing from a personal collection and stays small", async () => {

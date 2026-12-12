@@ -77,7 +77,7 @@ try {
   await page.getByRole("button", { name: "Stats", exact: true }).first().click();
   await page.waitForURL(/\/stats/);
   await sleep(400);
-  await page.getByRole("button", { name: "Notebook", exact: true }).first().click();
+  await page.getByRole("button", { name: "Notes", exact: true }).first().click();
   await page.locator("[data-pane] .note-title").first().waitFor();
   await sleep(500);
   assert.deepEqual(await tabs(), before.tabs, "the same page tabs, no New tab or screen tab added");
@@ -111,7 +111,7 @@ try {
   // …and after visiting another App Room and returning to the Workbench.
   await page.getByRole("button", { name: "Stats", exact: true }).first().click();
   await page.waitForURL(/\/stats/);
-  await page.getByRole("button", { name: "Notebook", exact: true }).first().click();
+  await page.getByRole("button", { name: "Notes", exact: true }).first().click();
   await page.locator("[data-pane] .note-title").first().waitFor();
   await sleep(600);
   assert.equal(await row(ids.inside).count(), 0, "still folded after a visit to Stats");

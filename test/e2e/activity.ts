@@ -1,4 +1,4 @@
-// Activity (Settings → Privacy → Activity) in the real app: off at first (Stats invites, the window sends nothing),
+// Activity (Settings → Privacy → Activity) in the real app: off at first (Stats stays quiet, the window sends nothing),
 // turned on in Settings, then typing in a page and a Markdown file on disk, time in each, and Stats showing them by
 // name; no text reaches the table; turning it off with Delete stops and removes it. `etude serve` on a scratch
 // collection, driven in Chromium. Not part of `npm test`. From an etude2 worktree:
@@ -86,10 +86,16 @@ try {
     last = page.url();
   }
 
-  // 1. Off: Stats invites, and typing sends nothing.
-  await page.goto(`${base}/stats`);
-  await page.locator("[data-activity-invite]").waitFor();
-  await shot("1-stats-invite");
+  // 1. Off: no chart or setup prompt before the first review, and typing sends nothing.
+  const checkBlank = async () => {
+    const summary = page.waitForResponse((r: { url(): string }) => r.url().includes("/api/activity/summary"));
+    await page.goto(`${base}/stats`);
+    await page.locator("[data-stats-empty]").waitFor();
+    await (await summary).finished();
+    assert.equal(await page.locator("[data-activity-invite], [data-activity-top], .stats-chart").count(), 0);
+  };
+  await checkBlank();
+  await shot("1-stats-empty");
   await typeIn(pageA, " Nothing counts yet.");
   await leave();
   assert.deepEqual(posts, [], "nothing was sent while Activity was off");
@@ -166,8 +172,7 @@ try {
   await leave();
   assert.equal(posts.length, before, "nothing was sent after turning it off");
   assert.equal((await status()).rows, 0);
-  await page.goto(`${base}/stats`);
-  await page.locator("[data-activity-invite]").waitFor();
+  await checkBlank();
 
   assert.deepEqual(errors, []);
   console.log("ok: activity e2e, shots in", SHOTS);

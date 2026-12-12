@@ -1,5 +1,6 @@
+import { shortcutBlocked } from "@/lib/shortcut-blocked";
 import { autoSync, MEDIA_EVENT, setMediaPending, STATUS_EVENT, syncStatus, type SyncSeen } from "@/lib/sync";
-import { Fragment, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Activity, Fragment, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { toast } from "sonner";
 import { tabShortcut } from "@/lib/tab-keys";
@@ -12,7 +13,7 @@ import { DecksPage } from "@/pages/decks";
 import { CalendarReminders } from "@/pages/calendar/use-reminders";
 import { parsePluginScreenRoute } from "@/lib/plugin-screen-route";
 import { AGENT_SHORTCUT, WITH_KEY, announceDataChange } from "@/lib/agent-events";
-import { AgentLauncher, useAgentPanel } from "@/components/agent-launcher";
+import { AgentLauncher, useAgentLauncher, useAgentPanel } from "@/components/agent-launcher";
 import { MinimiCorner, placeMinimiAt } from "@/components/minimi";
 import { AppContextMenu } from "@/components/app-context-menu";
 import { setMinimiHidden, useMinimiHidden } from "@/lib/minimi-hidden";
@@ -24,7 +25,7 @@ import { loadMinimiFace } from "@/lib/minimi-face";
 import { useUpdateDot } from "@/components/update-bar";
 import { PhoneTabBar } from "@/components/phone-shell";
 import { usePhone } from "@/lib/phone";
-import { ONBOARDING_EVENT } from "@/lib/onboarding-event";
+import { isLocal } from "@/lib/transport";
 import { AiConsentAtLaunch } from "@/components/ai-consent";
 import { FeedbackHost } from "@/components/feedback-dialog";
 import { api } from "@/lib/api";
@@ -40,7 +41,7 @@ import { TooSmallHost } from "@/components/too-small";
 import { pulseShellMotion } from "@/lib/shell-motion";
 import { reportShell, setShellHandler } from "@/lib/view-remote";
 import { setNotesPagesOpen, SHOW_CHATS_EVENT, TOGGLE_DRAWER_EVENT, useDockedDrawer, useNotesPagesOpen, useNotesSlot } from "@/lib/sidebar-slot";
-import { applySidebarItemsPatch, applyWorkspacePreset, getSidebarPrefs, getWorkspaceHome, markDesktopHomeMigrationDone, migrateExistingDesktopHome, needsAsyncDesktopHomeMigration, setWorkspaceHome, useSidebarPrefs, WORKSPACE_HOME_CHOICES, WORKSPACE_PRESETS_BY_ID, type WorkspaceHomeChoice } from "@/lib/sidebar-prefs";
+import { getCompactNavigation, getShowAllTools, seedCompactNavigation, useCompactNavigation, useShowAllTools, applySidebarItemsPatch, applyWorkspacePreset, getSidebarPrefs, getWorkspaceHome, markDesktopHomeMigrationDone, migrateExistingDesktopHome, needsAsyncDesktopHomeMigration, setWorkspaceHome, useSidebarPrefs, WORKSPACE_HOME_CHOICES, WORKSPACE_PRESETS_BY_ID, type WorkspaceHomeChoice } from "@/lib/sidebar-prefs";
 import { useHomeDwell } from "@/lib/dwell";
 import { refreshSidebarDueBadge } from "@/lib/home";
 import { isScreenTab } from "@/lib/screen-tabs";
@@ -65,7 +66,6 @@ import {
   LazyMorePage,
   LazyNoteGraphHost,
   LazyNotesPage,
-  LazyOnboarding,
   LazyPluginScreenPage,
   LazySettingsPage,
   LazyStatsPage as StatsPage,
@@ -74,46 +74,37 @@ import {
   LazyWatchPage,
 } from "@/lib/lazy-pages";
 
-/** First-run setup: shown when the collection has no decks and setup wasn't finished or skipped, or on request. */
-function useOnboarding(skip: boolean, phone: boolean) {
-  const [open, setOpen] = useState(false);
-  // Whether the collection answered whether setup shows: until then nothing else asks for attention at launch.
-  const [checked, setChecked] = useState(false);
+/** Startup migration is independent of what Home displays and whether this device has AI consent. */
+function useCollectionLaunch(skip: boolean, phone: boolean) {
+  const [ready, setReady] = useState(false);
   useEffect(() => {
     if (skip) return;
     let live = true;
-    api
-      .onboarding()
-      .then((o) => {
-        if (!live) return;
-        if (!phone) {
-          if (o.done && !o.show) migrateExistingDesktopHome({ phone: false, hasExistingData: true });
-          else markDesktopHomeMigrationDone();
-        }
-        if (o.show) setOpen(true);
-        setChecked(true);
-      })
-      .catch(() => live && setChecked(true));
-    return () => {
-      live = false;
-    };
+    async function launch() {
+      // Preserve the historical desktop landing page, even after a browser storage reset.
+      const migration = needsAsyncDesktopHomeMigration({ phone }) ? api.onboarding() : null;
+      const [settings, legacy] = await Promise.allSettled([api.settings(), migration]);
+      if (!live) return;
+      if (legacy.status === "fulfilled" && legacy.value) {
+        if (legacy.value.done && !legacy.value.show) migrateExistingDesktopHome({ hasExistingData: true });
+        else markDesktopHomeMigrationDone();
+      }
+      setReady(true);
+      if (settings.status !== "fulfilled" || settings.value.isFreshInstall !== true || settings.value.navigationPending !== true) return;
+      if (!isLocal() && !/^(localhost|127\.\d+\.\d+\.\d+|\[::1\])$/i.test(location.hostname)) return;
+      // One atomic claim across windows. Recheck local customization *after* the server answers.
+      const claim = await api.claimNavigationDefaults().catch(() => null);
+      if (claim?.claimed) seedCompactNavigation(true);
+    }
+    void launch();
+    return () => { live = false; };
   }, [skip, phone]);
-  useEffect(() => {
-    const h = () => setOpen(true);
-    window.addEventListener(ONBOARDING_EVENT, h);
-    return () => window.removeEventListener(ONBOARDING_EVENT, h);
-  }, []);
-  return [open, setOpen, checked] as const;
+  return ready;
 }
 
 const COLLAPSED_KEY = "etude.sidebar.collapsed";
 /** Pages that only show the collection, so a sync that brought changes can reload them safely. */
 const RELOAD_ON_SYNC = new Set(["/start", "/", "/archive", "/deck", "/home", "/stats", "/agenda", "/calendar", "/more"]);
-
-const typing = (t: EventTarget | null) => {
-  const el = t as HTMLElement | null;
-  return !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || !!el.closest?.("[contenteditable=true], .cm-editor, iframe, .excalidraw"));
-};
 
 const NARROW = "(max-width: 1279px)";
 /** A desktop window this narrow shows the icon rail, whatever the sidebar was left as (it's still a desktop). Just under the iPad mini's 744, so tablets keep the sidebar they had. */
@@ -166,16 +157,29 @@ const ScreenSwap = memo(function ScreenSwap({ path, page, dataKey = 0, roomMode 
   );
 });
 
+/** Retain a pane-local, in-memory draft across detours without leaving its effects or shortcuts active. */
+const HomeHost = memo(function HomeHost({ active, onEntry }: { active: boolean; onEntry(entry: boolean): void }) {
+  const [visited, setVisited] = useState(active);
+  if (active && !visited) setVisited(true);
+  useLayoutEffect(() => {
+    if (active) window.scrollTo(0, 0);
+  }, [active]);
+  if (!visited) return null;
+  return (
+    <Activity mode={active ? "visible" : "hidden"}>
+      <div data-app-room="/start"><StartPage onEntry={onEntry} /></div>
+    </Activity>
+  );
+});
+
 /** Memoized workbench hosts so toggling sidebar/chrome state never re-renders mounted Notebook or Etudex trees.
  *  Each workbench mounts lazily on first visit (or Notebook drawer open) and stays mounted afterward so switching stays instant. */
 const NotesWorkbenchHost = memo(function NotesWorkbenchHost({
   id,
   active,
-  deferTutorial,
 }: {
   id: string | null;
   active: boolean;
-  deferTutorial: boolean;
 }) {
   const dockedDrawer = useDockedDrawer();
   const notesSlot = useNotesSlot();
@@ -191,7 +195,7 @@ const NotesWorkbenchHost = memo(function NotesWorkbenchHost({
       inert={!active || undefined}
     >
       <Suspense fallback={null}>
-        <LazyNotesPage id={id} active={active} deferTutorial={deferTutorial} />
+        <LazyNotesPage id={id} active={active} />
       </Suspense>
     </div>
   );
@@ -260,14 +264,12 @@ const RouteHost = memo(function RouteHost({
   dataKey,
   phone,
   roomMode,
-  deferNotesTutorial,
 }: {
   path: string;
   search: string;
   dataKey: number;
   phone: boolean;
   roomMode: "scroll" | "study" | "fill";
-  deferNotesTutorial: boolean;
 }) {
   const { t } = useI18n();
   const page = useMemo(() => {
@@ -291,7 +293,6 @@ const RouteHost = memo(function RouteHost({
       const order = params.get("order") === "retrievability" ? ("retrievability" as const) : undefined;
       return <LazyStudyPage key={`${deck}|${q}|${card}|${ahead}|${placement}|${warmup}|${limit}|${noNew}|${order}`} scope={{ deck, q, ahead, placement, warmup, limit, noNew, order }} startCard={card} title={deck ? deck.split("::").pop()! : q ? t("shell.study.searchTitle", { query: q }) : t("shell.study.allCards")} />;
     }
-    if (path === "/start") return <StartPage />;
     if (path === "/deck") return <LazyDeckPage key={params.get("name")} name={params.get("name") ?? ""} />;
     if (path === "/home") return <LazyDeckHomePage key={params.get("deck")} name={params.get("deck") ?? ""} />;
     if (path === "/browse") return <LazyBrowsePage initialQuery={params.get("q") ?? ""} openItem={params.get("item")} />;
@@ -305,10 +306,10 @@ const RouteHost = memo(function RouteHost({
       const ps = parsePluginScreenRoute(path);
       return ps ? <LazyPluginScreenPage key={`${ps.pluginId}:${ps.screenId}`} pluginId={ps.pluginId} screenId={ps.screenId} /> : <DecksPage key={path} archived={false} />;
     }
-    if (path === "/notes") return phone ? <LazyNotesPage id={params.get("id")} deferTutorial={deferNotesTutorial} /> : null;
+    if (path === "/notes") return phone ? <LazyNotesPage id={params.get("id")} /> : null;
     if (path === "/more") return <LazyMorePage />;
     return <DecksPage key={path} archived={path === "/archive"} />;
-  }, [path, search, phone, deferNotesTutorial, t]);
+  }, [path, search, phone, t]);
 
   return (
     <Suspense fallback={null}>
@@ -335,6 +336,8 @@ const ShellReporter = memo(function ShellReporter({
 }) {
   const pagesOpen = useNotesPagesOpen();
   const sidebarPrefs = useSidebarPrefs();
+  const compactNavigation = useCompactNavigation();
+  const showAllTools = useShowAllTools();
   const shellRef = useRef({ setSbMode, setPanelOpen, route, sidebar, pages: pagesOpen, panel });
   shellRef.current = { setSbMode, setPanelOpen, route, sidebar, pages: pagesOpen, panel };
   useEffect(() => {
@@ -346,6 +349,8 @@ const ShellReporter = memo(function ShellReporter({
         pages: s.pages,
         panel: s.panel,
         sidebarHidden: [...p.hidden],
+        compactNavigation: getCompactNavigation(),
+        showAllTools: getShowAllTools(),
         workspaceMode: p.mode,
         workspaceHome: p.home,
       });
@@ -356,7 +361,7 @@ const ShellReporter = memo(function ShellReporter({
       else if (c.action === "panel") shellRef.current.setPanelOpen(c.open);
       else if (c.action === "go") navigate(c.route, { top: true });
       else if (c.action === "sidebar-items") {
-        applySidebarItemsPatch({ show: c.show, hide: c.hide, only: c.only, reset: c.reset });
+        applySidebarItemsPatch(c);
         pushPrefs();
       } else if (c.action === "workspace") {
         if (!(c.preset in WORKSPACE_PRESETS_BY_ID)) throw new Error(`unknown workspace preset "${String(c.preset)}"`);
@@ -386,11 +391,13 @@ const ShellReporter = memo(function ShellReporter({
         pages: pagesOpen,
         panel,
         sidebarHidden: [...sidebarPrefs.hidden],
+        compactNavigation,
+        showAllTools,
         workspaceMode: sidebarPrefs.mode,
         workspaceHome: sidebarPrefs.home,
       });
     }
-  }, [disabled, route, sidebar, pagesOpen, panel, sidebarPrefs]);
+  }, [disabled, route, sidebar, pagesOpen, panel, sidebarPrefs, compactNavigation, showAllTools]);
   return null;
 });
 
@@ -412,16 +419,18 @@ const readMode = (): SidebarMode => {
 function useSidebar(auto: boolean) {
   const [mode, setMode] = useState<SidebarMode>(readMode);
   const [peek, setPeek] = useState(false);
-  useEffect(() => localStorage.setItem(MODE_KEY, mode), [mode]);
+
   useEffect(() => setPeek(false), [auto]);
   const set = useRef((_m: SidebarMode) => {});
   set.current = (m) => {
     if (m !== shownRef.current) pulseShellMotion(220);
-    if (!auto) return setMode(m);
+    if (!auto) { localStorage.setItem(MODE_KEY, m); return setMode(m); }
     // Squeezed: open only peeks; the rail and none are real choices.
     if (m === "open") return setPeek(true);
     setPeek(false);
-    setMode(m === "rail" && mode === "open" ? "open" : m);
+    const next = m === "rail" && mode === "open" ? "open" : m;
+    localStorage.setItem(MODE_KEY, next);
+    setMode(next);
   };
   const setStable = useCallback((m: SidebarMode) => set.current(m), []);
   const shownRef = useRef<SidebarMode>(mode);
@@ -429,16 +438,16 @@ function useSidebar(auto: boolean) {
   shownRef.current = shown;
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement | null;
       // Ctrl+T / Ctrl+W belong to the Notebook's and Ask's tabs (even in a canvas); never let the window close.
       if (tabShortcut(e)) e.preventDefault();
       // Not inside a canvas: Excalidraw uses Ctrl/⌘+[ and ] to move shapes back and forward.
-      if (t?.closest?.(".excalidraw")) return;
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+      if ((e.target as HTMLElement | null)?.closest?.(".excalidraw")) return;
       const mod = (e.ctrlKey || e.metaKey) && !e.altKey;
       const bracket = e.code === "BracketLeft" ? "[" : e.code === "BracketRight" ? "]" : e.key === "[" || e.key === "]" ? e.key : null;
       // A bare [ or ] outside a text field, like Linear and Notion, only while the sidebar is on screen
       // (not in a study session, a dialog or on a phone).
-      const bare = !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !e.defaultPrevented && !typing(t) && !document.querySelector("[role=dialog]") && !!document.querySelector<HTMLElement>("[data-shell-sidebar]");
+      const bare = !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !shortcutBlocked(e) && !!document.querySelector<HTMLElement>("[data-shell-sidebar]");
       if (bracket && !e.shiftKey && (mod || bare)) {
         e.preventDefault();
         set.current(bracket === "[" ? "rail" : "open");
@@ -469,24 +478,25 @@ function useMedia(q: string) {
 
 // Redirect bare "/" to the configured workspace home at most once per app startup.
 let initialHomeDone = false;
-// Snapshot pre-existing localStorage once on first render before mount effects write defaults like etude.sidebar.mode.
+// Check pre-existing desktop preferences once, before any startup migration.
 let syncHomeMigrationChecked = false;
 
 export function App() {
   const { t } = useI18n();
   const { path, params, hash } = useLocation();
   const pluginUi = usePluginUiState();
-  const [launchHref] = useState(() => path + (params.size ? `?${params}` : "") + (hash || ""));
   const fun = useFunMode();
   const phone = usePhone();
-  const [onboarding, setOnboarding, onboardingChecked] = useOnboarding(path === "/embed", phone);
-  if (!syncHomeMigrationChecked) {
+  const collectionReady = useCollectionLaunch(path === "/embed", phone);
+  if (path !== "/embed" && !syncHomeMigrationChecked) {
     syncHomeMigrationChecked = true;
     migrateExistingDesktopHome({ phone });
   }
   const bareRoot = path === "/" && params.size === 0 && !hash;
+  const pluginLaunch = useRef(bareRoot);
+  if (!bareRoot) pluginLaunch.current = false;
   const awaitingDesktopMigration =
-    !initialHomeDone && bareRoot && !onboardingChecked && needsAsyncDesktopHomeMigration({ phone });
+    !initialHomeDone && bareRoot && !collectionReady && needsAsyncDesktopHomeMigration({ phone });
   const workspaceHome = getWorkspaceHome();
   const resolvedHome = phone && isEtudexPath(workspaceHome) ? "/ask" : workspaceHome;
   const pendingHome =
@@ -516,11 +526,16 @@ export function App() {
   const byDefault = profileFrom(profiles, null);
   const talking = chatWith ? profileFrom(profiles, chatWith) : null;
   const lead = talking && hasBody(talking) ? talking : byDefault;
-  const seated = hasBody(lead);
-  const funRef = useRef({ fun: seated, phone, minimiOff });
-  funRef.current = { fun: seated, phone, minimiOff };
+  const [entry, setEntry] = useState(true);
+  const canLaunch = useAgentLauncher(lead.id) && !(path === "/start" && entry);
+  const seated = canLaunch && hasBody(lead);
+  const funRef = useRef({ fun: seated, phone, minimiOff, canLaunch });
+  funRef.current = { fun: seated, phone, minimiOff, canLaunch };
   // With Minimi put away, ⌘J opens the side panel: his mini chat would have nobody to sit beside.
-  const agent = useAgentPanel(() => funRef.current.fun && !funRef.current.phone && !funRef.current.minimiOff && !studyingRef.current);
+  const agent = useAgentPanel(
+    () => funRef.current.fun && !funRef.current.phone && !funRef.current.minimiOff && !studyingRef.current,
+    () => funRef.current.canLaunch,
+  );
   const onNotes = !phone && isNotesPath(path);
   const onEtudex = !phone && isEtudexPath(path);
   const onWorkbench = onNotes || onEtudex;
@@ -573,8 +588,7 @@ export function App() {
     let gAt = 0;
     const onChord = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
-      if (typing(e.target)) return;
-      if (document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"]')) return;
+      if (shortcutBlocked(e)) { gAt = 0; return; }
       const k = e.key.toLowerCase();
       const nowMs = Date.now();
       if (k === "g") {
@@ -595,12 +609,12 @@ export function App() {
   useEffect(() => {
     if (pendingHome || awaitingDesktopMigration) return;
     if (isNativeApp() || pluginUi.safeMode || !pluginUi.homeScreen) return;
-    if (path !== "/" || params.has("library")) return;
+    if (!pluginLaunch.current || !bareRoot) return;
     const { pluginId, screenId } = pluginUi.homeScreen;
     const sum = pluginUi.summaries.find((s) => s.pluginId === pluginId);
     if (!sum || !sum.screens.some((s) => s.id === screenId)) return;
     navigate(`/plugin/${encodeURIComponent(pluginId)}/${encodeURIComponent(screenId)}`, { replace: true, top: true });
-  }, [pendingHome, awaitingDesktopMigration, path, params, pluginUi.safeMode, pluginUi.homeScreen, pluginUi.summaries]);
+  }, [pendingHome, awaitingDesktopMigration, bareRoot, pluginUi.safeMode, pluginUi.homeScreen, pluginUi.summaries]);
   const studying = path === "/study" || path === "/watch";
   const fullStudy = studying && phone;
   const notesId = useRef<string | null>(null);
@@ -675,7 +689,7 @@ export function App() {
     if (dataKey > 0) refreshSidebarDueBadge();
   }, [dataKey]);
   const panelPresence = usePresence(showAgentPanel, EXIT_MS.drawer);
-  const launcherVisible = !agent.open && !onEtudex && !phone && !minimiOff && path !== "/course" && !seated;
+  const launcherVisible = canLaunch && !agent.open && !onEtudex && !phone && !minimiOff && path !== "/course" && !seated;
   const launcherPresence = usePresence(launcherVisible, 160);
   const shellRendered = !pendingHome && !awaitingDesktopMigration && path !== "/embed" && !fullStudy;
   const shellHydratedRef = useRef(false);
@@ -683,10 +697,6 @@ export function App() {
     if (shellRendered) shellHydratedRef.current = true;
   }, [shellRendered]);
   const miniPresence = usePresence(agent.mini && !onEtudex, 245);
-  const onboardingPresence = usePresence(onboarding, EXIT_MS.modal);
-  // A launch that showed first-run setup asked there already: no AI consent sheet after it.
-  const sawOnboarding = useRef(false);
-  if (onboarding) sawOnboarding.current = true;
   // Your picture: read once, and again when a sync brought changes (another device may have picked a new one).
   useEffect(() => void loadAvatar(), [dataKey]);
   const search = params.toString();
@@ -713,15 +723,11 @@ export function App() {
     announceDataChange();
     if (final) setDataKey((k) => k + 1);
   }, []);
-  const handleOnboardingFinish = useCallback(() => {
-    setOnboarding(false);
-    setDataKey((k) => k + 1);
-  }, [setOnboarding]);
-  const contextExtraRef = useRef({ minimiOff, studying, seated, leadName: lead.name, t });
-  contextExtraRef.current = { minimiOff, studying, seated, leadName: lead.name, t };
+  const contextExtraRef = useRef({ canLaunch, minimiOff, studying, seated, leadName: lead.name, t });
+  contextExtraRef.current = { canLaunch, minimiOff, studying, seated, leadName: lead.name, t };
   const handleContextExtra = useCallback((x: number, y: number) => {
     const s = contextExtraRef.current;
-    if (s.studying) return [];
+    if (s.studying || !s.canLaunch) return [];
     return s.minimiOff
       ? [
           s.seated
@@ -748,7 +754,6 @@ export function App() {
       </TooltipProvider>
     );
   }
-  const deferNotesTutorial = !onboardingChecked || onboarding;
 
   return (
     <TooltipProvider delayDuration={300}>
@@ -777,7 +782,6 @@ export function App() {
           dataKey={0}
           phone={phone}
           roomMode="scroll"
-          deferNotesTutorial={deferNotesTutorial}
         />
       ) : (
         <div
@@ -791,7 +795,6 @@ export function App() {
           {/* Room under the last row for the corner Minimi or ε, and on a phone for the tab island and its fade. */}
           <ScreenDataKey.Provider value={dataKey}>
           <main
-            key={phone ? dataKey : 0}
             className={cn(
               "min-w-0 flex-1",
               phone
@@ -803,21 +806,20 @@ export function App() {
                   : "pb-32",
             )}
           >
-            {(phone || !onWorkbench) && (
+            <HomeHost active={path === "/start"} onEntry={setEntry} />
+            {path !== "/start" && (phone || !onWorkbench) && (
               <RouteHost
                 path={path}
                 search={search}
-                dataKey={phone ? 0 : dataKey}
+                dataKey={dataKey}
                 phone={phone}
                 roomMode={phone ? "scroll" : desktopRoomMode}
-                deferNotesTutorial={deferNotesTutorial}
               />
             )}
             {!phone && (
               <NotesWorkbenchHost
                 id={onNotes ? notesId.current : null}
                 active={onNotes}
-                deferTutorial={deferNotesTutorial || !onNotes}
               />
             )}
             {!phone && <EtudexWorkbenchHost active={onEtudex} />}
@@ -853,7 +855,7 @@ export function App() {
               )}
             </>
           )}
-          {!onEtudex && launcherPresence.mounted && (
+          {canLaunch && !onEtudex && launcherPresence.mounted && (
             <AgentLauncher
               profile={lead}
               closing={launcherPresence.closing}
@@ -862,25 +864,16 @@ export function App() {
               onOpen={handleAgentOpen}
             />
           )}
-          {phone && <PhoneTabBar path={path} updateDot={updateDot} fun={fun && path !== "/start"} onAsk={handleAgentOpen} />}
+          {phone && <PhoneTabBar path={path} updateDot={updateDot} fun={fun && path !== "/start"} onAsk={canLaunch && !minimiOff ? handleAgentOpen : undefined} />}
         </div>
-      )}
-      {onboardingPresence.mounted && (
-        <Suspense fallback={null}>
-          <LazyOnboarding
-            initialHref={launchHref}
-            presenceProps={onboardingPresence.props}
-            onFinish={handleOnboardingFinish}
-          />
-        </Suspense>
       )}
       {path !== "/embed" && <LazyDockHostGate workbenchActive={onWorkbench} onChanged={handleDataChanged} />}
       {path !== "/embed" && <AvatarDialogHost />}
       {path !== "/embed" && <FeedbackHost />}
-      {/* The iPhone app: AI set up before it asked for an OK gets asked once, after setup and once the collection is ready. */}
-      <AiConsentAtLaunch enabled={onboardingChecked && !onboarding && !sawOnboarding.current && path !== "/embed"} />
+      {/* The iPhone app: AI set up before it asked for an OK gets asked once, once the collection is ready. */}
+      <AiConsentAtLaunch enabled={collectionReady && path !== "/embed"} />
       {/* Ctrl/⌘K: find a deck. Browse and a deck's page keep the key for their own card search. */}
-      <DeckFinder enabled={!studying && path !== "/embed" && path !== "/browse" && path !== "/deck" && !onboarding} />
+      <DeckFinder enabled={!studying && path !== "/embed" && path !== "/browse" && path !== "/deck"} />
       {path !== "/embed" && !phone && <LazyNoteGraphGate />}
       {path !== "/embed" && <CalendarReminders />}
       {path !== "/embed" && !isNativeApp() && <PluginHost />}

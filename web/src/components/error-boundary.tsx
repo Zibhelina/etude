@@ -22,7 +22,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
           <h1 className="text-lg font-semibold tracking-tight">{t("shell.errorBoundary.title")}</h1>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{t("shell.errorBoundary.body")}</p>
           <div className="mt-5 flex justify-center gap-2">
-            <button type="button" className="h-9 rounded-md border px-4 text-sm hover:bg-accent" onClick={() => location.assign(`${BASE}/`)}>
+            <button type="button" className="h-9 rounded-md border px-4 text-sm hover:bg-accent" onClick={() => location.assign(`${BASE}/?library=1`)}>
               {t("shell.errorBoundary.backToDecks")}
             </button>
             <button type="button" className="h-9 rounded-md bg-primary px-4 text-sm text-primary-foreground" onClick={() => location.reload()}>

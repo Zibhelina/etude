@@ -1,6 +1,6 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
 import {
-  AlertCircle, ArrowUpRight, AudioLines, Binary, ChevronRight, Download, FileText, FlaskConical,
+  AlertCircle, ArrowUpRight, AudioLines, Binary, ChevronRight, FileText, FlaskConical,
   Folder, Globe2, MessageSquare, PenTool, Pin, SquareKanban,
 } from "lucide-react";
 import { artUrl, parseDeckIcon } from "@/lib/deck-icons";
@@ -279,8 +279,8 @@ export function HomeHand({ decks, deckCount, title, tomorrow, reviews, onSelect 
   const [focused, setFocused] = useState<string>();
   const cards = decks.slice(0, 4);
   const extra = deckCount - cards.length;
-  const caption = tomorrow ? title : extra > 0
-    ? `+${t("editor.common.deckCount", { count: extra, n: fmtNumber(extra) })}` : null;
+  const caption = [tomorrow && title, cards.map((deck) => deck.name).join(" · "),
+    extra > 0 && `+${t("editor.common.deckCount", { count: extra, n: fmtNumber(extra) })}`].filter(Boolean).join(" · ");
   const active = cards.find((deck) => deck.id === (hovered ?? focused));
   const count = (deck: HomeDeckRow) => t(reviews ? "editor.common.reviewCount" : "home.upcoming.cardsTotal",
     { count: deck.due, n: fmtNumber(deck.due) });
@@ -323,7 +323,7 @@ export function HomeHand({ decks, deckCount, title, tomorrow, reviews, onSelect 
       </div>
       <div className="home-readout" aria-live="polite" aria-atomic="true">
         <span key={active?.id ?? "rest"} className="home-caption">
-          {active ? <><span className="truncate">{active.leaf}</span> · {count(active)}</> : caption}
+          {active ? <><span className="truncate">{active.name}</span> · {count(active)}</> : <span className="truncate" title={caption}>{caption}</span>}
         </span>
       </div>
     </div>
@@ -540,34 +540,6 @@ export function HomePathList({ rows }: { rows: HomePathRow[] }) {
   );
 }
 
-// Samples from the tour, drawn as a single stack so they share one clear destination.
-export function HomeShowcase() {
-  return (
-    <svg className="home-showcase" viewBox="0 0 310 172" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true">
-      <g transform="rotate(-14 80 86)">
-        <rect x="26" y="24" width="106" height="126" rx="10" fill="var(--background)" />
-        <g transform="translate(79 85)">
-          {[0, 60, 120].map((angle) => <ellipse key={angle} rx="36" ry="13" transform={`rotate(${angle})`} />)}
-          <circle r="4" fill="currentColor" />
-        </g>
-      </g>
-      <g transform="rotate(14 230 86)">
-        <rect x="178" y="24" width="106" height="126" rx="10" fill="var(--background)" />
-        <rect x="196" y="63" width="70" height="48" rx="3" />
-        <path d="M210 63v48m14-48v48m14-48v48m14-48v48" />
-        <path d="M206 63h8v28h-8zM220 63h8v28h-8zM248 63h8v28h-8z" fill="currentColor" />
-      </g>
-      <g stroke="var(--foreground)">
-        <rect x="99" y="10" width="112" height="132" rx="10" fill="var(--card)" />
-        <path d="m155 41 31 17.5v35L155 111l-31-17.5v-35z" />
-        <path d="m124 58.5 31 18 31-18m-31 18V111" />
-        <path d="M155 41v35.5l31 17m-31-17-31 17" strokeDasharray="3 4" opacity=".55" />
-        <circle cx="155" cy="76.5" r="4" fill="var(--foreground)" />
-      </g>
-    </svg>
-  );
-}
-
 const MARKET_ART_META: Record<"countries" | "periodic" | "morse" | "flippy", { art: string; tint: string; titleKey: string; hookKey: string }> = {
   countries: { art: "flags", tint: "#3f74d8", titleKey: "home.market.deck.countries.title", hookKey: "home.market.deck.countries.hook" },
   periodic: { art: "elements", tint: "#8b5cf6", titleKey: "home.market.deck.periodic.title", hookKey: "home.market.deck.periodic.hook" },
@@ -578,13 +550,11 @@ const MARKET_ART_META: Record<"countries" | "periodic" | "morse" | "flippy", { a
 /** Borderless cover shelf for the 4 verified 100% free Market decks (static bundled art, zero iframes). */
 export function HomeCoverShelf({
   decks,
-  installingSlug,
   onSelect,
   columns = 4,
   compact = false,
 }: {
   decks: HomeSummary["discovery"]["freeMarketDecks"];
-  installingSlug: string | null;
   onSelect(deck: HomeSummary["discovery"]["freeMarketDecks"][number]): void;
   columns?: 3 | 4;
   compact?: boolean;
@@ -596,19 +566,13 @@ export function HomeCoverShelf({
         const meta = MARKET_ART_META[deck.artKey];
         const title = t(meta.titleKey);
         const Icon = { countries: Globe2, periodic: FlaskConical, morse: AudioLines, flippy: Binary }[deck.artKey];
-        const isInstalling = installingSlug === deck.slug;
         const src = deck.coverUrl || artUrl(meta.art);
-        const statusLabel = isInstalling
-          ? t("home.market.installing")
-          : deck.installed
-            ? t("home.market.open")
-            : t("home.market.install");
+        const statusLabel = t(deck.installed && deck.deckName ? "home.market.open" : "home.entry.inspect");
         return (
           <button
             key={deck.slug}
             type="button"
             className={compact ? "home-item home-offer" : "home-cover-item"}
-            disabled={isInstalling}
             onClick={() => onSelect(deck)}
             aria-label={`${title}: ${statusLabel}`}
           >
@@ -620,7 +584,6 @@ export function HomeCoverShelf({
                   <span className="home-meta">{t(meta.hookKey)}</span>
                 </span>
                 <span className="home-install">
-                  {!deck.installed && !isInstalling && <Download size={14} aria-hidden="true" />}
                   {statusLabel}
                 </span>
               </>

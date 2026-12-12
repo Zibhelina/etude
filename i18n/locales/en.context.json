@@ -788,15 +788,14 @@
     "maxChars": 16
   },
   "study.backToLibrary": {
-    "description": "Button or tooltip that navigates from Study or Watch mode back to the deck library.",
-    "kind": "button",
-    "maxChars": 24
+    "description": "Study navigation. Back to Decks",
+    "kind": "label"
   },
   "study.backAria": {
-    "description": "Accessible label for the top-left back button in Study and Watch headers showing the deck/session title.",
-    "kind": "aria",
+    "description": "Study navigation. Back to Decks from {title}",
+    "kind": "label",
     "vars": {
-      "title": "Current deck or study session title"
+      "title": "Study session title"
     }
   },
   "study.showAnswer": {
@@ -1833,11 +1832,11 @@
     "maxChars": 10
   },
   "stats.empty.heading": {
-    "description": "Main headline on the Stats page when the collection has zero cards.",
-    "kind": "heading"
+    "description": "Study statistics. Your progress starts with one review.",
+    "kind": "sentence"
   },
   "stats.empty.body": {
-    "description": "Introductory paragraph explaining what the Stats page will show once the user studies.",
+    "description": "Study statistics. Study a card to see your activity here.",
     "kind": "sentence"
   },
   "stats.empty.stepAddDeck": {
@@ -1858,9 +1857,8 @@
     "maxChars": 24
   },
   "stats.empty.goToDecks": {
-    "description": "Secondary button on the empty Stats screen returning to the decks list.",
-    "kind": "button",
-    "maxChars": 20
+    "description": "Study statistics. Go to Decks",
+    "kind": "label"
   },
   "stats.unstudied.question": {
     "description": "Section heading when the user has cards in their collection or deck but has not reviewed any yet.",
@@ -2590,8 +2588,8 @@
     "kind": "tooltip"
   },
   "stats.library.question": {
-    "description": "Section heading for the card state breakdown.",
-    "kind": "heading"
+    "description": "Study statistics. What's in your decks?",
+    "kind": "sentence"
   },
   "stats.library.answer": {
     "description": "Lead sentence showing how many cards out of the total are still new. Preserve <b>...</b> tags.",
@@ -3675,9 +3673,8 @@
     "maxChars": 22
   },
   "market.action.openInLibrary": {
-    "description": "Primary button on an installed deck's detail page opening it in the Library.",
-    "kind": "button",
-    "maxChars": 22
+    "description": "Market deck and course catalogue. Open in Decks",
+    "kind": "label"
   },
   "market.action.openCourse": {
     "description": "Primary button on an installed course's detail page opening the course.",
@@ -3811,8 +3808,8 @@
     }
   },
   "market.toast.inLibrary": {
-    "description": "Toast description after installing a deck or course from the Featured carousel.",
-    "kind": "toast"
+    "description": "Market deck and course catalogue. You'll find it in Decks.",
+    "kind": "sentence"
   },
   "market.toast.themeOn": {
     "description": "Success toast title after activating a Market theme.",
@@ -3877,8 +3874,8 @@
     "kind": "toast"
   },
   "market.toast.courseInLibrary": {
-    "description": "Toast description after installing a course.",
-    "kind": "toast"
+    "description": "Market deck and course catalogue. You'll find it in Decks under Courses.",
+    "kind": "sentence"
   },
   "market.toast.pluginPaused": {
     "description": "Toast description when an updated plugin is paused pending permission review.",
@@ -4082,11 +4079,11 @@
     "maxChars": 24
   },
   "market.shelf.decksSub": {
-    "description": "Subtitle under the Decks section on the Market Discover tab.",
+    "description": "Market deck and course catalogue. Install one and it shows up in Decks.",
     "kind": "sentence"
   },
   "market.shelf.coursesSub": {
-    "description": "Subtitle under the Courses shelf on the Market Discover tab.",
+    "description": "Market deck and course catalogue. Interactive step-by-step courses that appear in Decks and follow your theme.",
     "kind": "sentence"
   },
   "market.shelf.paidDecksTitle": {
@@ -4599,7 +4596,7 @@
     "kind": "sentence"
   },
   "market.publish.emptyCourse": {
-    "description": "Field hint in Publish dialog when the user has no imported courses.",
+    "description": "Market deck and course catalogue. Import an HTML or Course Kit course into Decks first.",
     "kind": "sentence"
   },
   "market.publish.emptyType": {
@@ -4935,8 +4932,8 @@
     }
   },
   "market.paid.purchasedToastDesc": {
-    "description": "Toast description after buying a deck telling the user how to install it.",
-    "kind": "toast"
+    "description": "Market deck and course catalogue. Install it here or from the Yours tab in the Market.",
+    "kind": "sentence"
   },
   "market.paid.pendingToast": {
     "description": "Toast title when an App Store purchase is awaiting Ask to Buy / approval.",
@@ -4959,8 +4956,8 @@
     "kind": "toast"
   },
   "market.paid.checkoutDesc": {
-    "description": "Toast description explaining that the deck appears in Library after payment.",
-    "kind": "toast"
+    "description": "Market deck and course catalogue. Once you pay, the deck appears in the Yours tab in the Market.",
+    "kind": "sentence"
   },
   "market.paid.openCheckout": {
     "description": "Toast action button opening the payment checkout URL.",
@@ -5698,9 +5695,8 @@
     "maxChars": 16
   },
   "decks.common.library": {
-    "description": "Main Library page heading and back/breadcrumb link pointing to the Library.",
-    "kind": "heading",
-    "maxChars": 20
+    "description": "Decks page, archive or import dialog. Decks",
+    "kind": "label"
   },
   "decks.common.decks": {
     "description": "Section heading, breadcrumb item, and accessible label for the list of decks.",
@@ -6223,14 +6219,14 @@
     "kind": "toast"
   },
   "decks.icon.descriptionForDeck": {
-    "description": "Dialog subtitle in ChangeIconDialog when editing a specific deck.",
+    "description": "Decks page, archive or import dialog. For {name}. It appears next to the deck on the Decks page.",
     "kind": "sentence",
     "vars": {
-      "name": "Short name of the deck"
+      "name": "Deck name"
     }
   },
   "decks.icon.descriptionGeneric": {
-    "description": "Fallback dialog subtitle in ChangeIconDialog.",
+    "description": "Decks page, archive or import dialog. It appears next to the deck on the Decks page.",
     "kind": "sentence"
   },
   "decks.icon.previewAria": {
@@ -7272,11 +7268,11 @@
     }
   },
   "decks.courses.removeBody": {
-    "description": "Confirmation dialog description for removing a locally imported course.",
+    "description": "Decks page, archive or import dialog. This removes the course and its saved progress from Decks.",
     "kind": "sentence"
   },
   "decks.courses.removeBodyMarket": {
-    "description": "Confirmation dialog description for removing a course installed from the Market.",
+    "description": "Decks page, archive or import dialog. This removes the course and its saved progress from Decks. You can install it again from the Market anytime.",
     "kind": "sentence"
   },
   "decks.course.noneSelected": {
@@ -7296,9 +7292,8 @@
     "kind": "heading"
   },
   "decks.course.backToLibrary": {
-    "description": "Button on the Course error screen returning to the Library.",
-    "kind": "button",
-    "maxChars": 24
+    "description": "Decks page, archive or import dialog. Back to Decks",
+    "kind": "label"
   },
   "decks.course.optionsAria": {
     "description": "Accessible label for the overflow menu button in the Course player top bar.",
@@ -7318,9 +7313,8 @@
     "kind": "heading"
   },
   "decks.detail.backToDecks": {
-    "description": "Button on Deck and Deck Home error screens returning to the Library.",
-    "kind": "button",
-    "maxChars": 22
+    "description": "Decks page, archive or import dialog. Back to Decks",
+    "kind": "label"
   },
   "decks.detail.descriptionTitle": {
     "description": "Section heading for a deck's Markdown description on the Overview tab.",
@@ -8030,11 +8024,11 @@
     }
   },
   "decks.archive.emptyTitle": {
-    "description": "Empty state heading when no decks are archived.",
-    "kind": "heading"
+    "description": "Decks page, archive or import dialog. Decks you archive appear here.",
+    "kind": "sentence"
   },
   "decks.archive.emptyBody": {
-    "description": "Empty state explanation on the Archive page.",
+    "description": "Decks page, archive or import dialog. Done with a deck for now? Archive it from its menu in Decks. It waits here with all its history.",
     "kind": "sentence"
   },
   "decks.archive.selectDeckAria": {
@@ -8323,12 +8317,12 @@
     "kind": "menu"
   },
   "decks.finder.cmdGoLibrary": {
-    "description": "Command palette navigation entry going to the Library screen.",
-    "kind": "menu"
+    "description": "Decks page, archive or import dialog. Go to Decks",
+    "kind": "label"
   },
   "decks.finder.cmdGoNotebook": {
-    "description": "Command palette navigation entry going to the Notebook screen.",
-    "kind": "menu"
+    "description": "Decks page, archive or import dialog. Go to Notes",
+    "kind": "label"
   },
   "decks.finder.cmdGoBrowse": {
     "description": "Command palette navigation entry going to the Browse screen.",
@@ -8376,8 +8370,8 @@
     }
   },
   "decks.finder.sectionNotebook": {
-    "description": "Quick finder section heading for Notebook search matches.",
-    "kind": "heading"
+    "description": "Decks page, archive or import dialog. Notes",
+    "kind": "label"
   },
   "decks.finder.sectionJumpBackIn": {
     "description": "Quick finder section heading for recently opened Notebook pages before typing.",
@@ -10909,7 +10903,7 @@
     "maxChars": 24
   },
   "sync.account.devices.description": {
-    "description": "Description of the signed-in devices list.",
+    "description": "Account and sync settings. Everything signed in to this account. Signing a device out immediately stops Sync and access to purchased decks on that device.",
     "kind": "sentence"
   },
   "sync.account.devices.thisDevice": {
@@ -15303,14 +15297,12 @@
     "maxChars": 16
   },
   "shell.nav.library": {
-    "description": "Primary navigation item for the Library (decks list) in desktop sidebar and phone tab bar.",
-    "kind": "tab",
-    "maxChars": 16
+    "description": "Workspace navigation, More menu or Help dialog. Decks",
+    "kind": "label"
   },
   "shell.nav.notebook": {
-    "description": "Primary navigation item for the Notebook (Etude Notes) in the desktop sidebar.",
-    "kind": "tab",
-    "maxChars": 16
+    "description": "Workspace navigation, More menu or Help dialog. Notes",
+    "kind": "label"
   },
   "shell.nav.agents": {
     "description": "Primary navigation item for Agents in the desktop sidebar, and section heading in the chat sidebar.",
@@ -15353,8 +15345,8 @@
     "maxChars": 12
   },
   "shell.sidebar.homeAria": {
-    "description": "Accessible label for the Etude wordmark button at the top of the sidebar that navigates to Library.",
-    "kind": "aria"
+    "description": "Workspace navigation, More menu or Help dialog. Etude, go to your home screen",
+    "kind": "label"
   },
   "shell.sidebar.show": {
     "description": "Tooltip and accessible label for the button that expands the collapsed icon rail into the full sidebar.",
@@ -15777,9 +15769,8 @@
     "maxChars": 24
   },
   "shell.context.openNotebook": {
-    "description": "Right-click context menu item to navigate to the Notebook screen.",
-    "kind": "menu",
-    "maxChars": 28
+    "description": "Workspace navigation, More menu or Help dialog. Open Notes",
+    "kind": "label"
   },
   "shell.context.openSidebar": {
     "description": "Right-click context menu item to expand the sidebar.",
@@ -21679,8 +21670,8 @@
     "kind": "label"
   },
   "notes.sidebar.empty": {
-    "description": "Notes interface, sidebar; used in web/src/pages/notes.tsx.",
-    "kind": "label"
+    "description": "Notes workspace. No pages yet. Right-click Notes to make one.",
+    "kind": "sentence"
   },
   "notes.tree.empty": {
     "description": "Notes interface, tree; used in web/src/pages/notes.tsx.",
@@ -22207,7 +22198,7 @@
     "kind": "label"
   },
   "notes.menu.tutorial": {
-    "description": "Notes interface, menu; used in web/src/pages/notes.tsx.",
+    "description": "Notes workspace. Example pages",
     "kind": "label"
   },
   "notes.toast.maxPagesSplit": {
@@ -22463,7 +22454,7 @@
     "kind": "label"
   },
   "settings.shortcuts.study.backToDecks": {
-    "description": "Settings interface, shortcuts study; used in web/src/components/settings-shortcuts.tsx.",
+    "description": "Settings, navigation or optional account controls. Back to Decks",
     "kind": "label"
   },
   "settings.shortcuts.group.insideCards": {
@@ -26021,8 +26012,8 @@
     "kind": "heading"
   },
   "settings.section.ai": {
-    "description": "Settings navigation section name.",
-    "kind": "heading"
+    "description": "Settings, navigation or optional account controls. AI tools",
+    "kind": "label"
   },
   "settings.section.appearance": {
     "description": "Settings navigation section name.",
@@ -28565,8 +28556,8 @@
     "kind": "button"
   },
   "settings.onboarding.openNotebook": {
-    "description": "Primary finish button when landing on Notebook.",
-    "kind": "button"
+    "description": "Settings, navigation or optional account controls. Open Notes",
+    "kind": "label"
   },
   "settings.onboarding.syncLeadWorkspace": {
     "description": "Lead sentence on onboarding Sync step for non-study workspaces.",
@@ -28690,8 +28681,8 @@
     "kind": "button"
   },
   "decks.empty.title": {
-    "description": "Empty Library launchpad headline",
-    "kind": "heading"
+    "description": "Decks page, archive or import dialog. Ready for your first deck",
+    "kind": "label"
   },
   "decks.empty.body": {
     "description": "Empty Library launchpad subline",
@@ -28815,7 +28806,7 @@
     "kind": "body"
   },
   "home.blank.pathNotesTitle": {
-    "description": "Day-0 pathway title for notes and Ask",
+    "description": "Home, direct flashcard entry or workspace shortcut. Open Notes",
     "kind": "label"
   },
   "home.blank.pathNotesDesc": {
@@ -29355,12 +29346,12 @@
     "kind": "button"
   },
   "home.error.openLibrary": {
-    "description": "Home error recovery link to Library",
-    "kind": "button"
+    "description": "Home, direct flashcard entry or workspace shortcut. Open Decks",
+    "kind": "label"
   },
   "home.error.openNotebook": {
-    "description": "Home error recovery link to Notebook",
-    "kind": "button"
+    "description": "Home, direct flashcard entry or workspace shortcut. Open Notes",
+    "kind": "label"
   },
   "home.returning.noNew": {
     "description": "Reminder that a warm-up only includes reviews",
@@ -29424,5 +29415,1083 @@
   "settings.desktop.mcp.tutorSkillHint": {
     "description": "Hint beneath the optional skill install command explaining --target codex and that etude mcp already exposes etudim and the etude-tutor MCP prompt/resource.",
     "kind": "hint"
+  },
+  "wave1.examplesConfirm": {
+    "kind": "dialog",
+    "description": "Confirmation before importing example pages and six practice cards. Decks is the navigation label."
+  },
+  "wave1.addExamples": {
+    "kind": "button",
+    "description": "Action to import the example content."
+  },
+  "wave1.optionalAi": {
+    "kind": "sentence",
+    "description": "Explains that studying and creating cards do not require Etudex."
+  },
+  "wave1.setupAi": {
+    "kind": "button",
+    "description": "Opens AI configuration."
+  },
+  "wave1.makeCard": {
+    "kind": "button",
+    "description": "Starts creating a single study card."
+  },
+  "wave1.reconnect": {
+    "kind": "button",
+    "description": "Retries a disconnected connection."
+  },
+  "wave1.assistant": {
+    "kind": "label",
+    "description": "Switch for the Etudex assistant."
+  },
+  "wave1.grading": {
+    "kind": "label",
+    "description": "Switch for automatic grading and feedback from AI."
+  },
+  "wave1.floatingAsk": {
+    "kind": "label",
+    "description": "Switch for the floating button labeled Ask."
+  },
+  "wave1.compare": {
+    "kind": "button",
+    "description": "Reveals the reference answer for manual comparison."
+  },
+  "wave1.closeness": {
+    "kind": "heading",
+    "description": "Asks the learner to assess how closely their answer matched the reference."
+  },
+  "wave1.advanced": {
+    "kind": "label",
+    "description": "Label for additional settings."
+  },
+  "wave1.aiGrading": {
+    "kind": "label",
+    "description": "Short name for grading by AI."
+  },
+  "wave1.yourAnswer": {
+    "kind": "label",
+    "description": "Labels the learner’s response during comparison."
+  },
+  "wave1.reference": {
+    "kind": "label",
+    "description": "Labels the expected answer during comparison."
+  },
+  "compose.title": {
+    "kind": "label",
+    "description": "Card creation and saved batch receipt: Add cards"
+  },
+  "compose.myCards": {
+    "kind": "label",
+    "description": "Card creation and saved batch receipt: My cards"
+  },
+  "compose.single": {
+    "kind": "label",
+    "description": "Card creation and saved batch receipt: Single"
+  },
+  "compose.paste": {
+    "kind": "label",
+    "description": "Card creation and saved batch receipt: Paste list"
+  },
+  "compose.type": {
+    "kind": "label",
+    "description": "Card creation and saved batch receipt: Card type"
+  },
+  "compose.more": {
+    "kind": "label",
+    "description": "Card creation and saved batch receipt: More options"
+  },
+  "compose.study": {
+    "kind": "label",
+    "description": "Card creation and saved batch receipt: Save & study"
+  },
+  "compose.next": {
+    "kind": "label",
+    "description": "Card creation and saved batch receipt: Add & next"
+  },
+  "compose.finish": {
+    "kind": "label",
+    "description": "Card creation and saved batch receipt: Finish"
+  },
+  "compose.saveFinish": {
+    "kind": "label",
+    "description": "Card creation and saved batch receipt: Add & finish"
+  },
+  "compose.edit": {
+    "kind": "label",
+    "description": "Card creation and saved batch receipt: Edit last"
+  },
+  "compose.pin": {
+    "kind": "label",
+    "description": "Card creation and saved batch receipt: Keep tags for the next card"
+  },
+  "compose.choose": {
+    "kind": "label",
+    "description": "Card creation and saved batch receipt: Choose a deck"
+  },
+  "compose.find": {
+    "kind": "label",
+    "description": "Card creation and saved batch receipt: Find or name a deck"
+  },
+  "compose.create": {
+    "kind": "label",
+    "description": "Card creation and saved batch receipt: + Create “{name}”",
+    "vars": {
+      "name": "Name entered by the user"
+    }
+  },
+  "compose.archived": {
+    "kind": "label",
+    "description": "Card creation and saved batch receipt: This deck is archived. Choose another name."
+  },
+  "compose.changed": {
+    "kind": "label",
+    "description": "Card creation and saved batch receipt: This deck changed. Choose a destination again."
+  },
+  "compose.discard": {
+    "kind": "label",
+    "description": "Card creation and saved batch receipt: Discard draft?"
+  },
+  "compose.discardBody": {
+    "kind": "label",
+    "description": "Card creation and saved batch receipt: Unsaved drafts will be lost. Cards you’ve already added will stay in your decks."
+  },
+  "compose.discardAction": {
+    "kind": "label",
+    "description": "Card creation and saved batch receipt: Discard draft"
+  },
+  "compose.keep": {
+    "kind": "label",
+    "description": "Card creation and saved batch receipt: Keep editing"
+  },
+  "compose.added": {
+    "kind": "label",
+    "description": "Card creation and saved batch receipt: {n} cards added to {deck}",
+    "vars": {
+      "n": "Formatted number",
+      "deck": "Full deck path"
+    }
+  },
+  "compose.addList": {
+    "kind": "label",
+    "description": "Card creation and saved batch receipt: Add {n} cards",
+    "vars": {
+      "n": "Formatted number"
+    }
+  },
+  "compose.studyThese": {
+    "kind": "label",
+    "description": "Card creation and saved batch receipt: Study these {n} cards →",
+    "vars": {
+      "n": "Formatted number"
+    }
+  },
+  "compose.moreCards": {
+    "kind": "label",
+    "description": "Card creation and saved batch receipt: Add more"
+  },
+  "compose.retry": {
+    "kind": "label",
+    "description": "Card creation and saved batch receipt: Retry"
+  },
+  "compose.savedRetry": {
+    "kind": "label",
+    "description": "Card creation and saved batch receipt: Card saved · Retry study"
+  },
+  "compose.fixRows": {
+    "kind": "label",
+    "description": "Card creation and saved batch receipt: Complete or remove the highlighted rows."
+  },
+  "compose.watch": {
+    "kind": "label",
+    "description": "Card creation and saved batch receipt: Choose a study deck instead of a watch deck."
+  },
+  "reviewGuide.recall": {
+    "kind": "label",
+    "description": "First reviews and scoped study: Try to remember the answer."
+  },
+  "reviewGuide.prompt": {
+    "kind": "label",
+    "description": "First reviews and scoped study: How well did you remember? This sets when you’ll see it again."
+  },
+  "reviewGuide.again": {
+    "kind": "label",
+    "description": "First reviews and scoped study: I missed it"
+  },
+  "reviewGuide.hard": {
+    "kind": "label",
+    "description": "First reviews and scoped study: Right, with effort"
+  },
+  "reviewGuide.good": {
+    "kind": "label",
+    "description": "First reviews and scoped study: I got it"
+  },
+  "reviewGuide.easy": {
+    "kind": "label",
+    "description": "First reviews and scoped study: Knew it instantly"
+  },
+  "reviewGuide.help": {
+    "kind": "label",
+    "description": "First reviews and scoped study: What do these mean?"
+  },
+  "reviewGuide.reviewed": {
+    "kind": "label",
+    "description": "First reviews and scoped study: 1 card reviewed · Saved in {deck}",
+    "vars": {
+      "deck": "Full deck path"
+    }
+  },
+  "reviewGuide.nextDue": {
+    "kind": "label",
+    "description": "First reviews and scoped study: Next review: {when}",
+    "vars": {
+      "when": "Scheduled date and time"
+    }
+  },
+  "reviewGuide.add": {
+    "kind": "label",
+    "description": "First reviews and scoped study: Add another card"
+  },
+  "reviewGuide.studied": {
+    "kind": "label",
+    "description": "First reviews and scoped study: You studied {n} {deck} cards",
+    "vars": {
+      "n": "Formatted number",
+      "deck": "Full deck path"
+    }
+  },
+  "reviewGuide.againReady": {
+    "kind": "label",
+    "description": "First reviews and scoped study: Some cards are ready again."
+  },
+  "reviewGuide.continue": {
+    "kind": "label",
+    "description": "First reviews and scoped study: Continue reviewing"
+  },
+  "reviewGuide.done": {
+    "kind": "label",
+    "description": "First reviews and scoped study: Done"
+  },
+  "reviewGuide.openDeck": {
+    "kind": "label",
+    "description": "First reviews and scoped study: Open deck"
+  },
+  "reviewGuide.saved": {
+    "kind": "label",
+    "description": "First reviews and scoped study: Cards saved"
+  },
+  "reviewGuide.failed": {
+    "kind": "label",
+    "description": "First reviews and scoped study: Study couldn’t load. Your saved cards are safe."
+  },
+  "reviewGuide.retry": {
+    "kind": "label",
+    "description": "First reviews and scoped study: Retry study"
+  },
+  "reviewGuide.expired": {
+    "kind": "label",
+    "description": "First reviews and scoped study: This study session is no longer available."
+  },
+  "reviewGuide.ready": {
+    "kind": "label",
+    "description": "First reviews and scoped study: {saved} saved · {ready} ready now",
+    "vars": {
+      "saved": "Number of saved cards",
+      "ready": "Number of eligible cards"
+    }
+  },
+  "reviewGuide.none": {
+    "kind": "label",
+    "description": "First reviews and scoped study: No saved cards are ready right now. Check the deck’s schedule, limits and prerequisites."
+  },
+  "reviewGuide.progress": {
+    "kind": "label",
+    "description": "First reviews and scoped study: {done} of {total} reviewed",
+    "vars": {
+      "done": "Distinct reviewed card count",
+      "total": "Total card count"
+    }
+  },
+  "reviewGuide.undoChanged": {
+    "kind": "label",
+    "description": "First reviews and scoped study: The latest review has changed. Open the deck to check it."
+  },
+  "deckEntry.start": {
+    "kind": "label",
+    "description": "Empty deck and new deck entry: Start with a word or question."
+  },
+  "deckEntry.make": {
+    "kind": "label",
+    "description": "Empty deck and new deck entry: Make a flashcard"
+  },
+  "deckEntry.first": {
+    "kind": "label",
+    "description": "Empty deck and new deck entry: Add your first card"
+  },
+  "deckEntry.paste": {
+    "kind": "label",
+    "description": "Empty deck and new deck entry: Paste a list"
+  },
+  "deckEntry.exists": {
+    "kind": "label",
+    "description": "Empty deck and new deck entry: A deck with this name already exists. Choose another name."
+  },
+  "deckEntry.archived": {
+    "kind": "label",
+    "description": "Empty deck and new deck entry: This name is in the Archive. Choose another name or restore the deck from the Archive."
+  },
+  "deckEntry.invalidName": {
+    "kind": "label",
+    "description": "Empty deck and new deck entry: Enter a deck name."
+  },
+  "deckEntry.instructions": {
+    "kind": "label",
+    "description": "Empty deck and new deck entry: When AI grading is on, these instructions apply to AI-graded answers in this deck. They combine with parent deck, tag and card instructions."
+  },
+  "deckEntry.instructionsWithSubdecks": {
+    "kind": "label",
+    "description": "Empty deck and new deck entry: When AI grading is on, these instructions apply to AI-graded answers in this deck and its subdecks. They combine with parent deck, tag and card instructions."
+  },
+  "cardFields.question": {
+    "kind": "label",
+    "description": "Guided flashcard fields: Question"
+  },
+  "cardFields.answer": {
+    "kind": "label",
+    "description": "Guided flashcard fields: Answer"
+  },
+  "cardFields.questionExample": {
+    "kind": "placeholder",
+    "description": "Guided flashcard fields: e.g. What does gato mean?"
+  },
+  "cardFields.answerExample": {
+    "kind": "placeholder",
+    "description": "Guided flashcard fields: e.g. Cat"
+  },
+  "cardFields.advanced": {
+    "kind": "label",
+    "description": "Guided flashcard fields: Advanced"
+  },
+  "cardFields.developer": {
+    "kind": "label",
+    "description": "Guided flashcard fields: Developer & import"
+  },
+  "cardFields.extra": {
+    "kind": "label",
+    "description": "Guided flashcard fields: After-answer notes"
+  },
+  "cardFields.explanation": {
+    "kind": "label",
+    "description": "Guided flashcard fields: Explanation"
+  },
+  "cardFields.header": {
+    "kind": "label",
+    "description": "Guided flashcard fields: Text above the image"
+  },
+  "cardFields.addImage": {
+    "kind": "label",
+    "description": "Guided flashcard fields: Add image to {field}",
+    "vars": {
+      "field": "Card field label"
+    }
+  },
+  "cardFields.replace": {
+    "kind": "label",
+    "description": "Guided flashcard fields: Replace"
+  },
+  "cardFields.remove": {
+    "kind": "label",
+    "description": "Guided flashcard fields: Remove"
+  },
+  "cardFields.source": {
+    "kind": "label",
+    "description": "Guided flashcard fields: Edit Markdown source"
+  },
+  "cardFields.options": {
+    "kind": "label",
+    "description": "Guided flashcard fields: Options"
+  },
+  "cardFields.correct": {
+    "kind": "label",
+    "description": "Guided flashcard fields: Mark option {n} as correct",
+    "vars": {
+      "n": "Formatted number"
+    }
+  },
+  "cardFields.option": {
+    "kind": "label",
+    "description": "Guided flashcard fields: Option {n}",
+    "vars": {
+      "n": "Formatted number"
+    }
+  },
+  "cardFields.addOption": {
+    "kind": "label",
+    "description": "Guided flashcard fields: Option"
+  },
+  "cardFields.several": {
+    "kind": "label",
+    "description": "Guided flashcard fields: Allow several answers"
+  },
+  "cardFields.addExplanation": {
+    "kind": "label",
+    "description": "Guided flashcard fields: Add explanation"
+  },
+  "cardFields.optionExplanation": {
+    "kind": "label",
+    "description": "Guided flashcard fields: Explanation for option {n}",
+    "vars": {
+      "n": "Formatted number"
+    }
+  },
+  "cardFields.removeOption": {
+    "kind": "label",
+    "description": "Guided flashcard fields: Remove option {n}",
+    "vars": {
+      "n": "Formatted number"
+    }
+  },
+  "cardFields.shuffle": {
+    "kind": "label",
+    "description": "Guided flashcard fields: Shuffle options"
+  },
+  "cardFields.accepted": {
+    "kind": "label",
+    "description": "Guided flashcard fields: Accepted answer"
+  },
+  "cardFields.answerNumber": {
+    "kind": "label",
+    "description": "Guided flashcard fields: Accepted answer {n}",
+    "vars": {
+      "n": "Formatted number"
+    }
+  },
+  "cardFields.another": {
+    "kind": "label",
+    "description": "Guided flashcard fields: Another answer"
+  },
+  "cardFields.removeAnswer": {
+    "kind": "label",
+    "description": "Guided flashcard fields: Remove answer {n}",
+    "vars": {
+      "n": "Formatted number"
+    }
+  },
+  "cardFields.match": {
+    "kind": "label",
+    "description": "Guided flashcard fields: Answer matching"
+  },
+  "cardFields.loose": {
+    "kind": "label",
+    "description": "Guided flashcard fields: Flexible"
+  },
+  "cardFields.exact": {
+    "kind": "label",
+    "description": "Guided flashcard fields: Exact"
+  },
+  "cardFields.regex": {
+    "kind": "label",
+    "description": "Guided flashcard fields: Regular expression"
+  },
+  "cardFields.placeholder": {
+    "kind": "label",
+    "description": "Guided flashcard fields: Answer box placeholder"
+  },
+  "cardFields.questionError": {
+    "kind": "label",
+    "description": "Guided flashcard fields: Add a question."
+  },
+  "cardFields.answerError": {
+    "kind": "label",
+    "description": "Guided flashcard fields: Add an answer."
+  },
+  "cardFields.blankError": {
+    "kind": "label",
+    "description": "Guided flashcard fields: Make a blank and give it an answer."
+  },
+  "cardFields.acceptedError": {
+    "kind": "label",
+    "description": "Guided flashcard fields: Fill in each accepted answer or remove empty rows."
+  },
+  "cardFields.regexError": {
+    "kind": "label",
+    "description": "Guided flashcard fields: Check the regular expressions in your accepted answers."
+  },
+  "cardFields.optionsError": {
+    "kind": "label",
+    "description": "Guided flashcard fields: Add at least two options and fill in each one."
+  },
+  "cardFields.correctError": {
+    "kind": "label",
+    "description": "Guided flashcard fields: Select the correct answer or allow several answers."
+  },
+  "cardFields.imageError": {
+    "kind": "label",
+    "description": "Guided flashcard fields: Add an image."
+  },
+  "cardFields.coverError": {
+    "kind": "label",
+    "description": "Guided flashcard fields: Add a cover inside the image."
+  },
+  "cardFields.generatorError": {
+    "kind": "label",
+    "description": "Guided flashcard fields: Enter generator code or remove the generator."
+  },
+  "cardFields.requiredError": {
+    "kind": "label",
+    "description": "Guided flashcard fields: Fill in {field}.",
+    "vars": {
+      "field": "Card field label"
+    }
+  },
+  "cardFields.invalidError": {
+    "kind": "label",
+    "description": "Guided flashcard fields: Check the value of {field}.",
+    "vars": {
+      "field": "Card field label"
+    }
+  },
+  "visualCard.text": {
+    "kind": "label",
+    "description": "Cloze and image cover controls: Text with blanks"
+  },
+  "visualCard.example": {
+    "kind": "label",
+    "description": "Cloze and image cover controls: Write a sentence, then select the words to hide."
+  },
+  "visualCard.makeBlank": {
+    "kind": "label",
+    "description": "Cloze and image cover controls: Make blank"
+  },
+  "visualCard.insertBlank": {
+    "kind": "label",
+    "description": "Cloze and image cover controls: Insert blank"
+  },
+  "visualCard.editBlank": {
+    "kind": "label",
+    "description": "Cloze and image cover controls: Edit blank"
+  },
+  "visualCard.editAnswer": {
+    "kind": "label",
+    "description": "Cloze and image cover controls: Edit blank: {answer}",
+    "vars": {
+      "answer": "Selected blank text"
+    }
+  },
+  "visualCard.answer": {
+    "kind": "label",
+    "description": "Cloze and image cover controls: Answer"
+  },
+  "visualCard.hint": {
+    "kind": "label",
+    "description": "Cloze and image cover controls: Hint"
+  },
+  "visualCard.alsoAccept": {
+    "kind": "label",
+    "description": "Cloze and image cover controls: Also accept"
+  },
+  "visualCard.removeAlternative": {
+    "kind": "label",
+    "description": "Cloze and image cover controls: Remove alternative {n}",
+    "vars": {
+      "n": "Formatted number"
+    }
+  },
+  "visualCard.restore": {
+    "kind": "label",
+    "description": "Cloze and image cover controls: Restore text"
+  },
+  "visualCard.source": {
+    "kind": "label",
+    "description": "Cloze and image cover controls: Source"
+  },
+  "visualCard.sourceOnly": {
+    "kind": "label",
+    "description": "Cloze and image cover controls: This text uses formatting that can only be edited in Source."
+  },
+  "visualCard.selectionError": {
+    "kind": "label",
+    "description": "Cloze and image cover controls: Select plain text without other blanks or special separators."
+  },
+  "visualCard.syntaxError": {
+    "kind": "label",
+    "description": "Cloze and image cover controls: Use one line per answer, without braces, vertical bars or double colons."
+  },
+  "visualCard.move": {
+    "kind": "label",
+    "description": "Cloze and image cover controls: Move"
+  },
+  "visualCard.draw": {
+    "kind": "label",
+    "description": "Cloze and image cover controls: Draw"
+  },
+  "visualCard.addCover": {
+    "kind": "label",
+    "description": "Cloze and image cover controls: Add cover"
+  },
+  "visualCard.moveHint": {
+    "kind": "label",
+    "description": "Cloze and image cover controls: Drag a cover to move it or a corner to resize it. Select the numbers below to group covers."
+  },
+  "visualCard.checkTyped": {
+    "kind": "label",
+    "description": "Cloze and image cover controls: Check a typed answer"
+  },
+  "visualCard.reveal": {
+    "kind": "label",
+    "description": "Cloze and image cover controls: Without an answer, you’ll reveal the image and rate yourself."
+  },
+  "visualCard.coverCount": {
+    "kind": "label",
+    "description": "Cloze and image cover controls: {n} covers",
+    "vars": {
+      "n": "Formatted number"
+    }
+  },
+  "visualCard.coverLabel": {
+    "kind": "label",
+    "description": "Cloze and image cover controls: Answer for cover {cover} on card {card}",
+    "vars": {
+      "cover": "Cover number",
+      "card": "Face number"
+    }
+  },
+  "visualCard.resizeHint": {
+    "kind": "label",
+    "description": "Cloze and image cover controls: Use arrow keys to move a selection. Hold Alt to resize a cover."
+  },
+  "cardGrouping.format": {
+    "kind": "label",
+    "description": "Card type gallery, picker and scheduling: Format"
+  },
+  "cardGrouping.core": {
+    "kind": "label",
+    "description": "Card type gallery, picker and scheduling: Core flashcards"
+  },
+  "cardGrouping.stem": {
+    "kind": "label",
+    "description": "Card type gallery, picker and scheduling: Interactive & STEM"
+  },
+  "cardGrouping.open": {
+    "kind": "label",
+    "description": "Card type gallery, picker and scheduling: Open responses"
+  },
+  "cardGrouping.noAi": {
+    "kind": "label",
+    "description": "Card type gallery, picker and scheduling: No AI needed"
+  },
+  "cardGrouping.aiAvailable": {
+    "kind": "label",
+    "description": "Card type gallery, picker and scheduling: AI grading available"
+  },
+  "cardGrouping.cloze": {
+    "kind": "label",
+    "description": "Card type gallery, picker and scheduling: Fill in the blank"
+  },
+  "cardGrouping.typed": {
+    "kind": "label",
+    "description": "Card type gallery, picker and scheduling: Type answer"
+  },
+  "cardGrouping.self": {
+    "kind": "label",
+    "description": "Card type gallery, picker and scheduling: Self-review"
+  },
+  "cardGrouping.local": {
+    "kind": "label",
+    "description": "Card type gallery, picker and scheduling: Local check"
+  },
+  "cardGrouping.labels": {
+    "kind": "label",
+    "description": "Card type gallery, picker and scheduling: Local check or self-review"
+  },
+  "cardGrouping.ai": {
+    "kind": "label",
+    "description": "Card type gallery, picker and scheduling: Self-review or AI grading"
+  },
+  "cardGrouping.tests": {
+    "kind": "label",
+    "description": "Card type gallery, picker and scheduling: Local tests · AI optional"
+  },
+  "cardGrouping.hybrid": {
+    "kind": "label",
+    "description": "Card type gallery, picker and scheduling: Local check · AI optional"
+  },
+  "cardGrouping.basicExample": {
+    "kind": "label",
+    "description": "Card type gallery, picker and scheduling: Capital of France? → Paris"
+  },
+  "cardGrouping.clozeExample": {
+    "kind": "label",
+    "description": "Card type gallery, picker and scheduling: The capital of France is ___."
+  },
+  "cardGrouping.mcqExample": {
+    "kind": "label",
+    "description": "Card type gallery, picker and scheduling: Which is a planet? Mars or the Moon?"
+  },
+  "cardGrouping.occlusionExample": {
+    "kind": "label",
+    "description": "Card type gallery, picker and scheduling: Cover a label on a map and recall the place."
+  },
+  "cardGrouping.typedExample": {
+    "kind": "label",
+    "description": "Card type gallery, picker and scheduling: Type the past tense of “go”."
+  },
+  "cardGrouping.freeDescription": {
+    "kind": "label",
+    "description": "Card type gallery, picker and scheduling: Write in your own words, then compare with a reference or use AI grading."
+  },
+  "cardGrouping.drawDescription": {
+    "kind": "label",
+    "description": "Card type gallery, picker and scheduling: Sketch a diagram or equation, then compare it with the answer or use AI grading."
+  },
+  "cardGrouping.codeDescription": {
+    "kind": "label",
+    "description": "Card type gallery, picker and scheduling: Run JavaScript tests locally. For other answers, compare with a reference or use AI grading."
+  },
+  "cardGrouping.schedules": {
+    "kind": "label",
+    "description": "Card type gallery, picker and scheduling: Etude schedules reviews for you"
+  },
+  "cardGrouping.today": {
+    "kind": "label",
+    "description": "Card type gallery, picker and scheduling: Today’s limit: {n}",
+    "vars": {
+      "n": "Formatted number"
+    }
+  },
+  "cardGrouping.advancedScheduling": {
+    "kind": "label",
+    "description": "Card type gallery, picker and scheduling: Advanced scheduling"
+  },
+  "pasteGrid.instructions": {
+    "kind": "label",
+    "description": "Paste list editor and preview: Paste two tab-separated columns from a spreadsheet or Quizlet, one card per line."
+  },
+  "pasteGrid.question": {
+    "kind": "label",
+    "description": "Paste list editor and preview: Front"
+  },
+  "pasteGrid.answer": {
+    "kind": "label",
+    "description": "Paste list editor and preview: Back"
+  },
+  "pasteGrid.rowQuestion": {
+    "kind": "label",
+    "description": "Paste list editor and preview: Front {n}",
+    "vars": {
+      "n": "Formatted number"
+    }
+  },
+  "pasteGrid.rowAnswer": {
+    "kind": "label",
+    "description": "Paste list editor and preview: Back {n}",
+    "vars": {
+      "n": "Formatted number"
+    }
+  },
+  "pasteGrid.remove": {
+    "kind": "label",
+    "description": "Paste list editor and preview: Remove row {n}",
+    "vars": {
+      "n": "Formatted number"
+    }
+  },
+  "pasteGrid.add": {
+    "kind": "label",
+    "description": "Paste list editor and preview: Add row"
+  },
+  "pasteGrid.missingFront": {
+    "kind": "label",
+    "description": "Paste list editor and preview: Add a question."
+  },
+  "pasteGrid.missingBack": {
+    "kind": "label",
+    "description": "Paste list editor and preview: Add an answer."
+  },
+  "pasteGrid.emptyRow": {
+    "kind": "label",
+    "description": "Paste list editor and preview: Fill in this row or remove it."
+  },
+  "pasteGrid.ambiguous": {
+    "kind": "label",
+    "description": "Paste list editor and preview: More than two columns. Remove extra tabs or split this row."
+  },
+  "pasteGrid.showFront": {
+    "kind": "label",
+    "description": "Paste list editor and preview: Show front"
+  },
+  "pasteGrid.face": {
+    "kind": "label",
+    "description": "Paste list editor and preview: Card {n} of {total}",
+    "vars": {
+      "n": "Formatted number",
+      "total": "Total card count"
+    }
+  },
+  "pasteGrid.emptyPreview": {
+    "kind": "label",
+    "description": "Paste list editor and preview: Your card will appear here."
+  },
+  "pasteGrid.incompletePreview": {
+    "kind": "label",
+    "description": "Paste list editor and preview: Complete the fields to preview this card."
+  },
+  "home.entry.first": {
+    "description": "Home, direct flashcard entry or workspace shortcut. Make your first flashcard",
+    "kind": "label"
+  },
+  "home.entry.addTo": {
+    "description": "Home, direct flashcard entry or workspace shortcut. Add a card to {deck}",
+    "kind": "label",
+    "vars": {
+      "deck": "Full path of the sole writable deck"
+    }
+  },
+  "home.entry.intro": {
+    "description": "Home, direct flashcard entry or workspace shortcut. Write both sides, then test yourself. No account or AI needed.",
+    "kind": "sentence"
+  },
+  "home.entry.existing": {
+    "description": "Home, direct flashcard entry or workspace shortcut. I already use Etude",
+    "kind": "label"
+  },
+  "home.entry.sync": {
+    "description": "Home, direct flashcard entry or workspace shortcut. Sign in to Sync",
+    "kind": "label"
+  },
+  "home.entry.free": {
+    "description": "Home, direct flashcard entry or workspace shortcut. Browse free starter decks",
+    "kind": "label"
+  },
+  "home.entry.write": {
+    "description": "Home, direct flashcard entry or workspace shortcut. Write a note",
+    "kind": "label"
+  },
+  "home.entry.continue": {
+    "description": "Home, direct flashcard entry or workspace shortcut. Continue writing",
+    "kind": "label"
+  },
+  "home.entry.archive": {
+    "description": "Home, direct flashcard entry or workspace shortcut. Open Archive",
+    "kind": "label"
+  },
+  "home.entry.agenda": {
+    "description": "Home, direct flashcard entry or workspace shortcut. Open Agenda",
+    "kind": "label"
+  },
+  "home.entry.course": {
+    "description": "Home, direct flashcard entry or workspace shortcut. Open course",
+    "kind": "label"
+  },
+  "home.entry.inspect": {
+    "description": "Home, direct flashcard entry or workspace shortcut. View deck",
+    "kind": "label"
+  },
+  "settings.appearance.navigation.compact": {
+    "description": "Settings, navigation or optional account controls. Compact navigation",
+    "kind": "label"
+  },
+  "settings.appearance.navigation.compactHint": {
+    "description": "Settings, navigation or optional account controls. Keep Home, Decks and Notes handy. Find other tools in More.",
+    "kind": "sentence"
+  },
+  "settings.appearance.navigation.showAll": {
+    "description": "Settings, navigation or optional account controls. Show all tools",
+    "kind": "label"
+  },
+  "settings.appearance.navigation.showAllHint": {
+    "description": "Settings, navigation or optional account controls. Turn this off to restore your sidebar. Editing it while expanded saves the new layout.",
+    "kind": "sentence"
+  },
+  "shell.sidebar.pinNotes": {
+    "description": "Workspace navigation, More menu or Help dialog. Pin Notes sidebar",
+    "kind": "label"
+  },
+  "shell.sidebar.pin": {
+    "description": "Workspace navigation, More menu or Help dialog. Pin sidebar",
+    "kind": "label"
+  },
+  "shell.more.customize": {
+    "description": "Workspace navigation, More menu or Help dialog. Customize navigation",
+    "kind": "label"
+  },
+  "shell.more.showAll": {
+    "description": "Workspace navigation, More menu or Help dialog. Show all tools",
+    "kind": "label"
+  },
+  "shell.more.assistant": {
+    "description": "Workspace navigation, More menu or Help dialog. Optional AI assistant",
+    "kind": "label"
+  },
+  "shell.more.help": {
+    "description": "Workspace navigation, More menu or Help dialog. Help",
+    "kind": "label"
+  },
+  "shell.more.docs": {
+    "description": "Workspace navigation, More menu or Help dialog. Etude guides",
+    "kind": "label"
+  },
+  "shell.more.cli": {
+    "description": "Workspace navigation, More menu or Help dialog. CLI documentation",
+    "kind": "label"
+  },
+  "shell.more.community": {
+    "description": "Workspace navigation, More menu or Help dialog. Etude Discord community",
+    "kind": "label"
+  },
+  "shell.more.tour": {
+    "description": "Workspace navigation, More menu or Help dialog. Interactive tour",
+    "kind": "label"
+  },
+  "shell.more.tourDisclosure": {
+    "description": "Workspace navigation, More menu or Help dialog. This adds the Etude Showcase deck to Decks.",
+    "kind": "sentence"
+  },
+  "shell.more.tourConfirm": {
+    "description": "Workspace navigation, More menu or Help dialog. Add & open",
+    "kind": "label"
+  },
+  "shell.more.tourConflict": {
+    "description": "Workspace navigation, More menu or Help dialog. The tour conflicts with existing or archived material. Nothing was imported. Check Decks and Archive before trying again.",
+    "kind": "sentence"
+  },
+  "shell.more.tourFailed": {
+    "description": "Workspace navigation, More menu or Help dialog. Couldn’t open Etude Showcase",
+    "kind": "label"
+  },
+  "settings.section.profile": {
+    "description": "Settings, navigation or optional account controls. Profile",
+    "kind": "label"
+  },
+  "settings.page.navigation": {
+    "description": "Settings, navigation or optional account controls. Customize navigation",
+    "kind": "label"
+  },
+  "settings.page.savedDevice": {
+    "description": "Settings, navigation or optional account controls. Saved on this device",
+    "kind": "label"
+  },
+  "settings.page.savedBrowser": {
+    "description": "Settings, navigation or optional account controls. Saved in this browser",
+    "kind": "label"
+  },
+  "settings.page.syncAcross": {
+    "description": "Settings, navigation or optional account controls. Sync across devices",
+    "kind": "label"
+  },
+  "settings.page.otherSync": {
+    "description": "Settings, navigation or optional account controls. Other sync options",
+    "kind": "label"
+  },
+  "settings.page.backHome": {
+    "description": "Settings, navigation or optional account controls. Back to Home",
+    "kind": "label"
+  },
+  "settings.page.saveStudy": {
+    "description": "Settings, navigation or optional account controls. Save study settings",
+    "kind": "label"
+  },
+  "settings.page.aiUnsaved": {
+    "description": "Settings, navigation or optional account controls. AI settings still need attention. Your edits are here when you’re ready.",
+    "kind": "sentence"
+  },
+  "settings.page.profileSummary": {
+    "description": "Settings, navigation or optional account controls. Name, picture and banner",
+    "kind": "label"
+  },
+  "settings.page.accountSummary": {
+    "description": "Settings, navigation or optional account controls. Sign-in and sync options",
+    "kind": "label"
+  },
+  "editor.browse.clearFilters": {
+    "description": "Browse search results. Clear filters",
+    "kind": "label"
+  },
+  "editor.browse.onlyArchived": {
+    "description": "Browse search results. All your cards are archived.",
+    "kind": "sentence"
+  },
+  "editor.browse.showArchived": {
+    "description": "Browse search results. Show archived cards",
+    "kind": "label"
+  },
+  "stats.empty.firstReview": {
+    "description": "Study statistics. Ready for your first review?",
+    "kind": "sentence"
+  },
+  "stats.empty.firstReviewBody": {
+    "description": "Study statistics. Your study time will appear here.",
+    "kind": "sentence"
+  },
+  "stats.empty.openDecks": {
+    "description": "Study statistics. Open Decks",
+    "kind": "label"
+  },
+  "stats.empty.studyNow": {
+    "description": "Study statistics. Study now",
+    "kind": "label"
+  },
+  "stats.empty.paused": {
+    "description": "Study statistics. All cards are suspended.",
+    "kind": "sentence"
+  },
+  "notes.start.firstTitle": {
+    "description": "Notes workspace. Write your first note.",
+    "kind": "sentence"
+  },
+  "notes.start.firstBody": {
+    "description": "Notes workspace. A page can hold text, pictures and cards.",
+    "kind": "sentence"
+  },
+  "notes.start.importNotes": {
+    "description": "Notes workspace. Import notes",
+    "kind": "label"
+  },
+  "notes.start.board": {
+    "description": "Notes workspace. Board",
+    "kind": "label"
+  },
+  "calendar.newEvent": {
+    "description": "Agenda calendar toolbar and empty views. New event",
+    "kind": "label"
+  },
+  "calendar.firstHint": {
+    "description": "Agenda calendar toolbar and empty views. Choose a time to plan a study session.",
+    "kind": "sentence"
+  },
+  "calendar.importIcs": {
+    "description": "Agenda calendar toolbar and empty views. Import .ics",
+    "kind": "label"
+  },
+  "calendar.emptyAgenda": {
+    "description": "Agenda calendar toolbar and empty views. Nothing planned yet.",
+    "kind": "sentence"
+  },
+  "decks.import.ankiScheduling": {
+    "description": "Decks page, archive or import dialog. Import Anki scheduling and review history",
+    "kind": "label"
+  },
+  "decks.import.ankiConflicts": {
+    "description": "Decks page, archive or import dialog. Matching notes will be updated. Cards you’ve already reviewed in Etude keep their progress.",
+    "kind": "sentence"
+  },
+  "decks.import.ankiInvalid": {
+    "description": "Decks page, archive or import dialog. Choose a non-empty .apkg or .colpkg file.",
+    "kind": "sentence"
+  },
+  "decks.import.pickerFailed": {
+    "description": "Decks page, archive or import dialog. Couldn’t open the file picker. Check file access and try again.",
+    "kind": "sentence"
+  },
+  "decks.import.importing": {
+    "description": "Decks page, archive or import dialog. Importing…",
+    "kind": "label"
+  },
+  "market.action.retry": {
+    "description": "Market deck and course catalogue. Retry",
+    "kind": "label"
+  },
+  "market.action.back": {
+    "description": "Market deck and course catalogue. Back",
+    "kind": "label"
   }
 }

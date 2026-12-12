@@ -241,6 +241,7 @@ test("telemetry: AcpError returns 409 without queueing a core.error crash report
     e.updateSettings({
       ai: {
         ...e.settings().ai,
+        assistantEnabled: true,
         agents: [{ id: "missing-cli", name: "Missing", command: "etude-definitely-not-installed-cli-xyz", args: [] }],
       },
     });

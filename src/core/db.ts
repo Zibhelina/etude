@@ -169,7 +169,14 @@ export class Db {
   constructor(sql: SqlConnection) {
     this.sql = sql;
     this.sql.exec("PRAGMA foreign_keys = ON;");
-    this.sql.exec(SCHEMA);
+    // Check before CREATE IF NOT EXISTS: an empty or partially migrated collection is not an install.
+    if (this.get("SELECT 1 FROM sqlite_master LIMIT 1")) this.sql.exec(SCHEMA);
+    else this.tx(() => {
+      // Another window may have initialized this file while we waited for the write lock.
+      const fresh = !this.get("SELECT 1 FROM sqlite_master LIMIT 1");
+      this.sql.exec(SCHEMA);
+      if (fresh) this.run("INSERT INTO meta (key, value) VALUES ('fresh_install', '1'), ('navigation_pending', '1')");
+    });
     ensureCalendarSchema(this);
     // Columns added after a table first shipped.
     if (!this.all("PRAGMA table_info(decks)").some((c) => c.name === "position")) this.sql.exec("ALTER TABLE decks ADD COLUMN position INTEGER");
@@ -201,6 +208,19 @@ export class Db {
 
   run(query: string, ...params: SqlValue[]) {
     return this.use(query, (s) => s.run(...params));
+  }
+
+  get isFreshInstall(): boolean {
+    return !!this.get("SELECT 1 FROM meta WHERE key = 'fresh_install' AND value = '1'");
+  }
+
+  /** Local only. Clearing browser storage or reopening an empty file cannot claim it again. */
+  get navigationPending(): boolean {
+    return this.isFreshInstall && !!this.get("SELECT 1 FROM meta WHERE key = 'navigation_pending'");
+  }
+
+  claimNavigationDefaults(): boolean {
+    return this.isFreshInstall && !!this.run("DELETE FROM meta WHERE key = 'navigation_pending'").changes;
   }
 
   /** Compiled statements by SQL text, least recently used first. Some SQL is built per call, so the map is capped. */

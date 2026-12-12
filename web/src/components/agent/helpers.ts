@@ -73,7 +73,7 @@ export async function refreshPage(onChanged: (final: boolean) => void, final: bo
     const name = new URLSearchParams(location.search).get("name") ?? "";
     const decks = await api.decks().catch(() => null);
     if (decks && !decks.some((d) => d.name === name)) {
-      navigate("/", { top: true });
+      navigate("/?library=1", { top: true });
       return;
     }
   }
@@ -190,6 +190,7 @@ export function pageLabel(path: string): { verb: string; name: string } {
   if (u.pathname.startsWith("/types/")) return { verb: t("agent.nav.verb.openedCardType"), name: safeDecodeURIComponent(u.pathname.slice(7)) };
   const pages: Record<string, string> = {
     "/": t("agent.nav.page.decks"),
+    "/notes": t("shell.nav.notebook"),
     "/types": t("shell.nav.cardTypes"),
     "/market": "Market",
     "/stats": t("shell.nav.stats"),

@@ -1,12 +1,27 @@
 // Study, watch, reschedule, optimize, stats, agenda, and activity routes.
 import type { Hono } from "hono";
-import { EtudeError, type Etude } from "../core/engine.ts";
+import { EtudeError, type Etude, type StudyScope } from "../core/engine.ts";
 import type { Rating } from "../core/model.ts";
 import { agentFor } from "../core/agent.ts";
 import { activityFor } from "../core/activity.ts";
 import { buildHomeSummary, recordHomeVisit, spreadBacklog, undoSpreadBacklog } from "../core/home.ts";
 import { body } from "./http.ts";
 import { scopeOf } from "./route-ctx.ts";
+
+/** POST is for bounded batches. A missing list must never silently select the whole collection. */
+function batchScope(b: StudyScope & { q?: string; mode?: string; exclude?: number }): StudyScope {
+  if (b.allowedCardIds === undefined) throw new EtudeError("allowedCardIds is required");
+  for (const key of ["deck", "q", "query"] as const) {
+    if (b[key] !== undefined && typeof b[key] !== "string") throw new EtudeError(`${key} must be a string`);
+  }
+  for (const key of ["ahead", "warmup", "noNew"] as const) {
+    if (b[key] !== undefined && typeof b[key] !== "boolean") throw new EtudeError(`${key} must be a boolean`);
+  }
+  if (b.placement !== undefined && typeof b.placement !== "string" && typeof b.placement !== "boolean") throw new EtudeError("invalid placement");
+  if (b.limit !== undefined && (!Number.isFinite(b.limit) || b.limit < 0)) throw new EtudeError("invalid limit");
+  if (b.exclude !== undefined && (!Number.isSafeInteger(b.exclude) || b.exclude <= 0)) throw new EtudeError("invalid exclude");
+  return { ...b, query: b.q ?? b.query, warmup: b.warmup || b.mode === "warmup" };
+}
 
 export function studyRoutes(app: Hono, etude: Etude) {
   // --------------------------------------------------------------- home
@@ -47,12 +62,17 @@ export function studyRoutes(app: Hono, etude: Etude) {
     }
     return c.json(etude.deckHome(name), 200, { "Cache-Control": "no-store" });
   });
+  app.post("/api/study/counts", async (c) => c.json(etude.counts(batchScope(await body(c)))));
+  app.post("/api/study/next", async (c) => {
+    const b = await body(c);
+    return c.json(etude.next(batchScope(b), { exclude: b.exclude }));
+  });
   app.get("/api/study/counts", (c) => c.json(etude.counts(scopeOf(c))));
   app.get("/api/study/next", (c) => c.json(etude.next(scopeOf(c), { exclude: c.req.query("exclude") ? Number(c.req.query("exclude")) : undefined })));
   app.get("/api/study/card/:cardId", (c) => c.json(etude.present(Number(c.req.param("cardId")), c.req.query("seed") ? Number(c.req.query("seed")) : undefined)));
   app.post("/api/study/submit", async (c) => {
     const b = await body(c);
-    return c.json(await etude.submit(Number(b.cardId), Number(b.seed), b.answer ?? null, { practice: !!b.practice, asOf: typeof b.asOf === "string" ? b.asOf : undefined, placement: typeof b.placement === "string" ? b.placement : !!b.placement }));
+    return c.json(await etude.submit(Number(b.cardId), Number(b.seed), b.answer ?? null, { noAi: !!b.noAi, practice: !!b.practice, asOf: typeof b.asOf === "string" ? b.asOf : undefined, placement: typeof b.placement === "string" ? b.placement : !!b.placement }));
   });
   app.post("/api/study/record", async (c) => {
     const b = await body(c);
@@ -61,21 +81,30 @@ export function studyRoutes(app: Hono, etude: Etude) {
     if (!Number.isInteger(cardId) || cardId <= 0) throw new EtudeError("cardId must be a positive integer");
     if (!Number.isInteger(seed)) throw new EtudeError("seed must be an integer");
     const durationMs = typeof b.durationMs === "number" && Number.isFinite(b.durationMs) ? Math.max(0, Math.round(b.durationMs)) : undefined;
-    return c.json(await etude.recordRun(cardId, seed, b.answer ?? null, { durationMs, practice: !!b.practice, asOf: typeof b.asOf === "string" ? b.asOf : undefined }));
+    return c.json(await etude.recordRun(cardId, seed, b.answer ?? null, { durationMs, noAi: !!b.noAi, practice: !!b.practice, asOf: typeof b.asOf === "string" ? b.asOf : undefined }));
   });
-  app.post("/api/study/feedback", async (c) => c.json(await etude.feedback(Number((await body(c)).attemptId))));
+  app.post("/api/study/feedback", async (c) => {
+    const b = await body(c);
+    return c.json(await etude.feedback(Number(b.attemptId), { noAi: !!b.noAi }));
+  });
   app.post("/api/study/rate", async (c) => {
     const b = await body(c);
     return c.json(etude.rate(Number(b.cardId), Number(b.rating ?? 0) as Rating | 0, { attemptId: b.attemptId ? Number(b.attemptId) : undefined, durationMs: b.durationMs, practice: !!b.practice }));
   });
-  app.post("/api/study/undo", (c) => c.json(etude.undo()));
+  app.post("/api/study/undo", async (c) => {
+    const b = c.req.raw.body ? await body(c) : {};
+    if (b.expectedReviewId !== undefined && (!Number.isSafeInteger(b.expectedReviewId) || b.expectedReviewId <= 0)) {
+      throw new EtudeError("expectedReviewId must be a positive integer");
+    }
+    return c.json(etude.undo(b.expectedReviewId));
+  });
 
   // ------------------------------------------- watch, reschedule, weights
   app.get("/api/watch/list", (c) => c.json({ cards: etude.watchList(scopeOf(c)) }));
   app.get("/api/watch/card/:cardId", (c) => c.json(etude.watchCard(Number(c.req.param("cardId")), c.req.query("seed") ? Number(c.req.query("seed")) : undefined)));
   app.post("/api/watch/grade", async (c) => {
     const b = await body(c);
-    return c.json(await etude.watchGrade(Number(b.cardId), Number(b.seed), b.answer, { ai: !!b.ai }));
+    return c.json(await etude.watchGrade(Number(b.cardId), Number(b.seed), b.answer, { ai: !!b.ai && !b.noAi }));
   });
   app.post("/api/reschedule", async (c) => c.json(etude.reschedule(await body(c))));
   app.post("/api/optimize", async (c) => {

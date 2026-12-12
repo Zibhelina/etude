@@ -4,7 +4,12 @@
 // Collapsed it folds to a rail of icons, in one motion (see Sidebar). Only desktops (the desktop app, browsers, iPad) get it, at any width; phones get the tab island.
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, ChevronLeft, ChevronRight, FilePlus2, FolderPlus, Pin, Waypoints } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, CloudAlert, FilePlus2, FolderPlus, Pin, Waypoints } from "lucide-react";
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { useMoreTools } from "@/components/more-tools";
+import { MoreIcon } from "@/components/nav-icons";
+import { moreActive, shellDestination, shellSection } from "@/lib/shell-navigation";
+import { useSyncProblem } from "@/lib/use-sync-problem";
 import { toast } from "sonner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { SidebarIcon } from "@/components/sidebar-icon";
@@ -52,6 +57,9 @@ import {
   resetSidebarItems,
   resetSidebarLayout,
   setSidebarItemVisible,
+  setShowAllTools,
+  useCompactNavigation,
+  useShowAllTools,
   sidebarEntryKey,
   toggleSidebarItem,
   useSidebarLayout,
@@ -73,12 +81,12 @@ export const NAV_GROUPS: { label: string; labelKey: string; items: Item[] }[] = 
     labelKey: "shell.nav.group.study",
     items: [
       { to: "/start", label: "Home", labelKey: "shell.nav.home", icon: HomeIcon, match: (p) => p === "/start" },
-      { to: "/", label: "Library", labelKey: "shell.nav.library", icon: LibraryIcon, match: (p) => p === "/" || p === "/deck" },
-      { to: "/notes", label: "Notebook", labelKey: "shell.nav.notebook", icon: NotesIcon, match: (p) => p === "/notes" },
+      { to: "/", label: "Decks", labelKey: "shell.nav.library", icon: LibraryIcon, match: (p) => shellSection(p) === "/" },
+      { to: "/notes", label: "Notes", labelKey: "shell.nav.notebook", icon: NotesIcon, match: (p) => p === "/notes" },
       { to: "/agents", label: "Etudex", labelKey: "shell.nav.agents", icon: AgentsIcon, match: (p) => p === "/agents" || p === "/etudex" },
       { to: "/browse", label: "Browse", labelKey: "shell.nav.browse", icon: BrowseIcon, match: (p) => p === "/browse" },
       { to: "/stats", label: "Stats", labelKey: "shell.nav.stats", icon: StatsIcon, match: (p) => p === "/stats" },
-      { to: "/agenda", label: "Calendar", labelKey: "shell.nav.agenda", icon: AgendaIcon, match: (p) => p === "/agenda" || p === "/calendar" },
+      { to: "/agenda", label: "Agenda", labelKey: "shell.nav.agenda", icon: AgendaIcon, match: (p) => p === "/agenda" || p === "/calendar" },
       { to: "/archive", label: "Archive", labelKey: "shell.nav.archive", icon: ArchiveIcon, match: (p) => p === "/archive" },
     ],
   },
@@ -188,6 +196,8 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
   const width = useSidebarWidth();
   const prefs = useSidebarPrefs();
   const layout = useSidebarLayout();
+  const compact = useCompactNavigation();
+  const showAll = useShowAllTools();
   const libraryBadge = useSidebarDueBadge();
   const wbStatus = useWorkbenchStatus();
   const onNotes = isNotesPath(path);
@@ -676,17 +686,10 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
 
   useEffect(() => () => clearTimers(), [clearTimers]);
 
-  // Automatically close any active Notebook / Agents drawer if its sidebar route is hidden.
+  // Hiding a shortcut removes its hover anchor, not the independently docked room.
   useEffect(() => {
-    if (hiddenSet.has("/notes")) {
-      if (docked === "notes") closeDock();
-      if (peek === "notes") closePeek();
-    }
-    if (hiddenSet.has("/agents")) {
-      if (docked === "agents") closeDock();
-      if (peek === "agents") closePeek();
-    }
-  }, [hiddenSet, docked, peek, closeDock, closePeek]);
+    if (peek && hiddenSet.has(peek === "notes" ? "/notes" : "/agents")) closePeek();
+  }, [hiddenSet, peek, closePeek]);
 
   // Keep sidebar-slot's docked-drawer store and CSS --sb-offset in sync with live sidebar + docked drawer geometry.
   useEffect(() => {
@@ -759,8 +762,8 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
               <div className="flex shrink-0 items-center gap-2 px-3.5 pt-3.5 pb-2.5">
                 <button
                   type="button"
-                  aria-label={isDocked ? t("shell.sidebar.notes.hidePages") : "Pin Notebook sidebar"}
-                  title={isDocked ? t("shell.sidebar.notes.hidePages") : "Pin sidebar"}
+                  aria-label={isDocked ? t("shell.sidebar.notes.hidePages") : t("shell.sidebar.pinNotes")}
+                  title={isDocked ? t("shell.sidebar.notes.hidePages") : t("shell.sidebar.pin")}
                   onClick={isDocked ? closeDock : () => dockDrawer("notes")}
                   className="grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/[0.07] hover:text-foreground outline-ring focus-visible:outline-2"
                 >
@@ -828,7 +831,7 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
             onClose={isDocked ? closeDock : closePeek}
             onHeaderAction={isDocked ? closeDock : () => dockDrawer("agents")}
             headerIcon={isDocked ? <ChevronLeft className="size-[18px]" strokeWidth={1.9} /> : <Pin className="size-[16px]" />}
-            headerActionLabel={isDocked ? t("agent.sidebar.closeSidebarAria") : "Pin sidebar"}
+            headerActionLabel={isDocked ? t("agent.sidebar.closeSidebarAria") : t("shell.sidebar.pin")}
             closeOnPick={!isDocked}
           />
         </div>
@@ -964,6 +967,16 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
   }, []);
 
   const layoutCustomized = !isDefaultSidebarLayout(layout);
+  const go = (route: SidebarRoute, intent: SidebarClickIntent = "plain") => {
+    closePeek();
+    const action = planSidebarClick({ route, intent, currentPath: path });
+    if (action.kind === "toggle-drawer") return toggleDock(action.drawer);
+    if (route === "/notes" && dockedRef.current === "agents") dockDrawer("notes");
+    else if (route === "/agents" && dockedRef.current === "notes") dockDrawer("agents");
+    if (action.kind === "open-screen-side" && openScreen(action.route, "side")) return;
+    if ((action.kind === "open-start" || action.kind === "open-new-chat") && openScreen(route, action.mode)) return;
+    navigate(shellDestination(route), { top: true });
+  };
 
   return (
     <>
@@ -973,6 +986,7 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
       ref={sidebarRef}
       aria-label={t("shell.nav.mainAria")}
       data-shell-sidebar
+      data-compact-nav={compact || undefined}
       data-collapsed={collapsed || undefined}
       data-none={none || undefined}
       inert={none || undefined}
@@ -989,7 +1003,7 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
         />
       )}
       <div className="relative mb-3.5 h-10 shrink-0">
-        <button {...hide} onClick={() => navigate(prefs.home || "/", { top: true })} aria-label={t("shell.sidebar.homeAria")} className="sb-fade absolute inset-y-0 left-0 flex w-[144px] items-center rounded-[12px] pl-2.5 text-left outline-ring focus-visible:outline-2">
+        <button {...hide} onClick={() => navigate(shellDestination(prefs.home), { top: true })} aria-label={t("shell.sidebar.homeAria")} className="sb-fade absolute inset-y-0 left-0 flex w-[144px] items-center rounded-[12px] pl-2.5 text-left outline-ring focus-visible:outline-2">
           <Wordmark withMark className="text-[1.35rem] leading-none whitespace-nowrap" markClassName="size-[26px] shrink-0" />
         </button>
         <Tooltip>
@@ -1163,36 +1177,7 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
                 : isAgents && !onEtudex && wbStatus.openChats > 0
                   ? `${itemLabel} · ${wbStatus.openChats}`
                   : itemLabel;
-          const syncDrawerForRoute = (target: string) => {
-            if (target === "/notes" && dockedRef.current === "agents") dockDrawer("notes");
-            else if ((target === "/agents" || target === "/etudex") && dockedRef.current === "notes") dockDrawer("agents");
-          };
-          const runNav = (intent: SidebarClickIntent) => {
-            closePeek();
-            const action = planSidebarClick({ route: n.to, intent, currentPath: path });
-            if (action.kind === "navigate") {
-              syncDrawerForRoute(action.to);
-              navigate(action.to, { top: true });
-              return;
-            }
-            if (action.kind === "toggle-drawer") {
-              toggleDock(action.drawer);
-              return;
-            }
-            if (action.kind === "open-start") {
-              syncDrawerForRoute("/notes");
-              if (!openScreen("/notes", action.mode)) navigate("/notes", { top: true });
-              return;
-            }
-            if (action.kind === "open-new-chat") {
-              syncDrawerForRoute("/agents");
-              if (!openScreen("/agents", action.mode)) navigate("/agents", { top: true });
-              return;
-            }
-            if (action.kind === "open-screen-side") {
-              if (!openScreen(action.route, "side")) navigate(action.route, { top: true });
-            }
-          };
+          const runNav = (intent: SidebarClickIntent) => go(entry.route, intent);
           const button = (
             <div
               ref={(el) => {
@@ -1343,11 +1328,15 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
             </div>
           );
         })}
+        {!none && (compact || showAll || hiddenSet.size > 0) && (
+          <SidebarMore path={path} collapsed={collapsed} hidden={prefs.hidden} showAll={showAll} go={go} closePeek={closePeek} />
+        )}
       </nav>
 
       <div className="flex shrink-0 flex-col gap-2 pt-4">
         <SidebarUpdate collapsed={collapsed} />
-        <ProfileRow collapsed={collapsed} settingsOn={path === "/settings"} />
+        {compact ? <CompactFooter collapsed={collapsed} settingsOn={path === "/settings"} />
+          : <ProfileRow collapsed={collapsed} settingsOn={path === "/settings"} />}
       </div>
     </aside>
       </ContextMenuTrigger>
@@ -1438,6 +1427,98 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
     </>
   );
 });
+
+function SidebarMore({ collapsed, path, hidden, showAll, go, closePeek }: {
+  collapsed: boolean;
+  path: string;
+  hidden: readonly SidebarRoute[];
+  showAll: boolean;
+  go(route: SidebarRoute): void;
+  closePeek(): void;
+}) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const { tools, actions, invoker, help, dialog } = useMoreTools(hidden, go);
+  const label = t("shell.more.title");
+  const active = moreActive(path, hidden);
+  useEffect(() => setOpen(false), [path]);
+  return (
+    <>
+      <DropdownMenu open={open} onOpenChange={(next) => {
+        if (next) closePeek();
+        setOpen(next);
+      }}>
+        <Tip show={collapsed && !open} label={label}>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button" ref={invoker} data-sidebar-more data-track="nav.more" aria-label={label}
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "sb-item sb-more flex h-11 w-full shrink-0 items-center gap-3 rounded-[12px] px-4 text-[14.5px] whitespace-nowrap outline-ring hover:bg-sidebar-accent hover:text-foreground focus-visible:outline-2",
+                active || open ? "bg-sidebar-accent font-medium text-foreground" : "text-muted-foreground",
+              )}
+            >
+              <MoreIcon className="size-5 shrink-0" />
+              <span className="sb-fade sb-slide flex-1 text-left">{label}</span>
+              <ChevronRight aria-hidden className="sb-fade size-3.5 shrink-0" />
+            </button>
+          </DropdownMenuTrigger>
+        </Tip>
+        <DropdownMenuContent
+          className="more-popover" side="right" sideOffset={10} align="start" collisionPadding={12} loop
+          aria-label={label} onCloseAutoFocus={(e) => { if (help) e.preventDefault(); }}
+        >
+          {tools.map(({ id, label, icon, hint, select }) => (
+            <DropdownMenuItem key={id} data-more-action={id} onSelect={select} textValue={label}
+              aria-label={label} aria-description={hint ?? undefined} aria-current={shellSection(path) === id ? "page" : undefined}>
+              {icon}<span>{label}{hint && <span className="block text-xs text-muted-foreground">{hint}</span>}</span>
+            </DropdownMenuItem>
+          ))}
+          <DropdownMenuSeparator />
+          {actions.map(({ id, label, icon, select }) => (
+            <DropdownMenuItem key={id} data-more-action={id} onSelect={select}>{icon}{label}</DropdownMenuItem>
+          ))}
+          <DropdownMenuSeparator />
+          <DropdownMenuCheckboxItem checked={showAll} onCheckedChange={(v) => setShowAllTools(v === true)}>
+            {t("shell.more.showAll")}
+          </DropdownMenuCheckboxItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {dialog}
+    </>
+  );
+}
+
+function CompactFooter({ collapsed, settingsOn }: { collapsed: boolean; settingsOn: boolean }) {
+  const { t } = useI18n();
+  const problem = useSyncProblem();
+  const label = t("shell.nav.settings");
+  const row = "sb-item flex min-h-11 w-full shrink-0 items-center gap-3 rounded-[12px] px-4 text-left text-[14.5px] outline-ring hover:bg-sidebar-accent hover:text-foreground focus-visible:outline-2";
+  return (
+    <>
+      {problem && (
+        <Tip show={collapsed} label={t(problem)}>
+          <button type="button" className={cn(row, "text-warning")} aria-label={t(problem)} onClick={() => navigate("/settings#sync", { top: true })}>
+            <CloudAlert className="size-5 shrink-0" />
+            <span role="status" className="sb-fade sb-slide">{t(problem)}</span>
+          </button>
+        </Tip>
+      )}
+      <Tip show={collapsed} label={label}>
+        <button type="button" aria-label={label} aria-current={settingsOn ? "page" : undefined}
+          className={cn(row, "whitespace-nowrap", settingsOn ? "bg-sidebar-accent font-medium text-foreground" : "text-muted-foreground")}
+          onPointerEnter={() => preloadRoute("/settings")} onFocus={() => preloadRoute("/settings")}
+          onClick={(e) => {
+            if ((e.metaKey || e.ctrlKey) && e.shiftKey && openScreen("/settings", "side")) return;
+            navigate("/settings", { top: true });
+          }}>
+          <SettingsIcon className="size-5 shrink-0" />
+          <span className="sb-fade sb-slide">{label}</span>
+        </button>
+      </Tip>
+    </>
+  );
+}
 
 /** With no sidebar, the window's left edge: hover shows a sliver, a click brings the rail back. */
 export function SidebarEdge({ onMode }: { onMode(m: "open" | "rail" | "none"): void }) {
@@ -1682,7 +1763,7 @@ function ScreenMenu({
   children: React.ReactElement;
 }) {
   const { t } = useI18n();
-  const go = (how: ScreenOpen) => void (openScreen(to, how) || navigate(to, { top: true }));
+  const go = (how: ScreenOpen) => void (openScreen(to, how) || navigate(shellDestination(to), { top: true }));
   return (
     <ContextMenu onOpenChange={(open) => open && onOpenMenu()}>
       <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>

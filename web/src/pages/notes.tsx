@@ -4,7 +4,8 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
-import { ChevronRight, Code2, FileCode2, FilePlus2, FolderInput, FolderPlus, GraduationCap, Loader2, MoreHorizontal, PenTool, Plus, RotateCw, SquareKanban } from "lucide-react";
+import { ChevronRight, Code2, FileCode2, FilePlus2, FolderInput, FolderPlus, GraduationCap, MoreHorizontal, PenTool, Plus, RotateCw, SquareKanban } from "lucide-react";
+import { EtudeLoadingScreen } from "@/components/etude-logo-fold";
 import type { NoteLinkOptions, PageRef } from "@/editor/note-link";
 import { isLocal } from "@/lib/transport";
 import { jsonFetch } from "@/lib/http";
@@ -1128,12 +1129,7 @@ function NotePane({ pane, noteId, tabs, ctx, focused, activePane, multi, zoom, s
                   </button>
                 </div>
               ) : loadingSlow ? (
-                <div className="notes-empty">
-                  <div className="inline-flex items-center gap-2 text-[13.5px] text-muted-foreground">
-                    <Loader2 className="size-4 animate-spin" />
-                    <span>{tr("decks.common.loading")}</span>
-                  </div>
-                </div>
+                <EtudeLoadingScreen size={88} label={tr("decks.common.loading")} className="min-h-[calc(100dvh-96px)] p-6 pb-12" />
               ) : null}
             </article>
           ) : list && list.length === 0 ? (

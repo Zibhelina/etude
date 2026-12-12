@@ -6,6 +6,7 @@ import { Loader2, MessageSquareText, RotateCcw, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CardFrame, type CardFrameHandle, type CardResult } from "@/components/card-frame";
 import { AnswerRetry } from "@/components/answer-retry";
+import { EtudeLoadingScreen } from "@/components/etude-logo-fold";
 import { Markdown } from "@/components/markdown";
 import { api, humanInterval, type Counts, type Rating, type Scope, type StudyCard } from "@/lib/api";
 import { studyRemainingCounts } from "@/lib/study-counts";
@@ -57,19 +58,28 @@ function useHostBridge() {
   useEffect(() => {
     document.documentElement.classList.add("embed");
     if (new URLSearchParams(location.search).get("host") === "note") document.documentElement.classList.add("embed-note");
-    const report = () => toHost({ type: "resize", height: Math.ceil(document.body.getBoundingClientRect().height) });
-    const ro = new ResizeObserver(report);
+    let lastHeight = -1;
+    const report = (force = false) => {
+      const height = Math.ceil(document.body.getBoundingClientRect().height);
+      if (!force && height === lastHeight) return;
+      lastHeight = height;
+      toHost({ type: "resize", height });
+    };
+    const ro = new ResizeObserver(() => report());
     ro.observe(document.body);
-    const mo = new MutationObserver(report);
+    const mo = new MutationObserver((records) => {
+      if (records.every((r) => r.target instanceof SVGElement)) return;
+      report();
+    });
     mo.observe(document.body, { childList: true, subtree: true, attributes: true });
     const onMsg = (e: MessageEvent) => {
       if (e.source !== host || e.data?.lotus !== 1) return;
-      if (e.data.type === "resize-request") report();
+      if (e.data.type === "resize-request") report(true);
       if (e.data.type === "theme") applyHostTheme(e.data.theme);
     };
     window.addEventListener("message", onMsg);
     toHost({ type: "theme-request" });
-    report();
+    report(true);
     return () => {
       ro.disconnect();
       mo.disconnect();
@@ -293,7 +303,7 @@ export function EmbedStudy({ scope, limit, cardId, title }: { scope: Scope; limi
         )}
       </div>
 
-      {phase === "loading" && !card && <div className="flex justify-center py-8 text-muted-foreground"><Loader2 className="size-5 animate-spin" /></div>}
+      {phase === "loading" && !card && <EtudeLoadingScreen size={72} className="py-12" />}
 
       {phase === "error" ? (
         <div role="alert" className="flex flex-col gap-3 rounded-xl border border-destructive/40 p-4 text-sm">

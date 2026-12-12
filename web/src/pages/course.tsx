@@ -10,6 +10,7 @@ import { navigate } from "@/lib/router";
 import { pageScheme, THEME_EVENT } from "@/lib/theme";
 import { etudeFetch, isLocal } from "@/lib/transport";
 import { Button } from "@/components/ui/button";
+import { EtudeLoadingScreen } from "@/components/etude-logo-fold";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { download } from "@/components/type-editor/starter";
@@ -331,7 +332,7 @@ export function CoursePage({ id }: { id: string }) {
             className="block size-full border-0 bg-background"
           />
         ) : (
-          <div className="grid size-full place-items-center text-sm text-muted-foreground">{t("decks.course.loading")}</div>
+          <EtudeLoadingScreen size={96} label={t("decks.course.loading")} className="size-full pb-10" />
         )}
       </div>
 

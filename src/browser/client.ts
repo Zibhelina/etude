@@ -244,6 +244,7 @@ function takeCollection(release: () => Promise<void>): Promise<void> {
 
 /** Covers the page: the collection is open in another tab. */
 function showCover(movedAway: boolean, useHere: () => void): HTMLElement {
+  document.querySelector(".et-boot")?.remove();
   const el = document.createElement("div");
   el.setAttribute("role", "dialog");
   el.setAttribute("aria-modal", "true");
@@ -264,6 +265,7 @@ function showCover(movedAway: boolean, useHere: () => void): HTMLElement {
 
 /** Covers the page: this window has no storage for the collection. */
 export function showStorageCover(problem: StorageProblem): HTMLElement {
+  document.querySelector(".et-boot")?.remove();
   const el = document.createElement("div");
   el.setAttribute("role", "dialog");
   el.setAttribute("aria-modal", "true");

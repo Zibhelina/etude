@@ -12,9 +12,17 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <!-- External so the app can run under script-src 'self' (see src/server/app.ts APP_CSP). -->
     <script src="/theme-boot.js"></script>
+    <style>
+      .et-boot { position: fixed; inset: 0; margin: 0; display: grid; place-items: center; opacity: 0; animation: et-boot-in 180ms ease 90ms forwards; }
+      #etude-boot-fold { width: 112px; height: 112px; display: grid; place-items: center; }
+      #etude-boot-fold svg { display: block; width: 112px; height: 112px; }
+      @keyframes et-boot-in { to { opacity: 1; } }
+      @media (prefers-reduced-motion: reduce) { .et-boot { animation: none; opacity: 1; } }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="et-boot" aria-hidden="true"><div id="etude-boot-fold"></div></div></div>
+    <script src="/etude-logo-fold.js"></script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

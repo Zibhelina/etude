@@ -10,6 +10,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { FieldEditor } from "@/components/field-editor";
 import { ItemAiEdit } from "@/components/item-ai-edit";
+import { EtudeLoadingScreen } from "@/components/etude-logo-fold";
 import { ItemPreview } from "@/components/item-preview";
 import { HistoryPanel, MemoryPanel } from "@/components/item-memory";
 import { builtinTypeDesc, builtinTypeName, renderRich } from "@/components/type-editor/starter";
@@ -326,7 +327,7 @@ export function ItemEditor({ id, decks, tags, onSaved, onDeleted, onDuplicate, o
     return () => window.removeEventListener("keydown", h);
   }, [dirty, save]);
 
-  if (!item || !draft || !type) return <div className="flex h-full min-h-60 items-center justify-center text-muted-foreground"><Loader2 className="animate-spin" /></div>;
+  if (!item || !draft || !type) return <EtudeLoadingScreen size={88} className="h-full min-h-[60dvh]" />;
 
   const allSuspended = item.cards.every((c) => c.suspended);
   const archive = async () => {

@@ -10,6 +10,7 @@ import { fmtNumber, useI18n } from "@/lib/i18n";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { EtudeLoadingScreen } from "@/components/etude-logo-fold";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -357,7 +358,7 @@ export function TypeEditor({ id }: { id: string }) {
         <Button variant="outline" onClick={() => navigate("/types")}><ArrowLeft className="size-4" />{t("editor.typeEditor.allCardTypes")}</Button>
       </div>
     );
-  if (!draft) return <div className="flex h-[60dvh] items-center justify-center text-muted-foreground"><Loader2 className="animate-spin" /></div>;
+  if (!draft) return <EtudeLoadingScreen size={96} className="min-h-[calc(100dvh-4rem)]" />;
 
   const set = (patch: Partial<CardType>) => setDraft({ ...draft, ...patch });
   const grader = draft.grader as Grader;

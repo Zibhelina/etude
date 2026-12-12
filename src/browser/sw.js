@@ -15,7 +15,7 @@ const SHELL = `${BASE}/`;
 const PRECACHE = /*__PRECACHE__*/ [];
 
 self.addEventListener("install", (event) => {
-  const urls = [...new Set([SHELL, `${BASE}/csp-boot.js`, `${BASE}/theme-boot.js`, ...PRECACHE])];
+  const urls = [...new Set([SHELL, `${BASE}/csp-boot.js`, `${BASE}/theme-boot.js`, `${BASE}/etude-logo-fold.js`, ...PRECACHE])];
   // Do not force skipWaiting() on update so open tabs on the previous build keep their controller and cached chunks.
   // On first install (no active controller), the worker activates automatically without skipWaiting().
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(urls)));

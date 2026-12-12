@@ -13,6 +13,20 @@ addEventListener("DOMContentLoaded", () => {
     const el = document.getElementById(id);
     if (el && q.get(id)) el.textContent = q.get(id);
   }
+  if (document.body.classList.contains("is-starting") && window.EtudeLogoFold?.createEtudeLogoFold) {
+    const mark = document.querySelector(".mark");
+    if (mark) {
+      mark.textContent = "";
+      window.EtudeLogoFold.createEtudeLogoFold(mark, {
+        mode: "loop",
+        size: 112,
+        speed: 1.05,
+        theme: document.documentElement.classList.contains("light") ? "light" : "dark",
+        autoplay: true,
+        respectReducedMotion: true,
+      });
+    }
+  }
   document.getElementById("retry")?.addEventListener("click", () => window.etudeDesktop?.retry());
   document.getElementById("logs")?.addEventListener("click", () => window.etudeDesktop?.showLogs());
 });

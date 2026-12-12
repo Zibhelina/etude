@@ -1198,7 +1198,7 @@ test("P2-18: vite injects core precache assets into sw.js and sw.js avoids break
   assert.equal(skipWaitingCalled, false, "install must not skipWaiting automatically");
   const newCacheName = [...store.keys()].find((k) => k !== "etude-web-previous")!;
   const newCache = store.get(newCacheName)!;
-  for (const url of ["/app/", "/app/csp-boot.js", "/app/theme-boot.js", ...precache]) {
+  for (const url of ["/app/", "/app/csp-boot.js", "/app/theme-boot.js", "/app/etude-logo-fold.js", ...precache]) {
     assert.ok(newCache.has(url), `expected precached URL: ${url}`);
   }
 

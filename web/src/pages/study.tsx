@@ -7,6 +7,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { CardFrame, type CardFrameHandle, type CardPrompt, type CardResult, type DockField } from "@/components/card-frame";
 import { AnswerRetry } from "@/components/answer-retry";
+import { EtudeLoadingScreen } from "@/components/etude-logo-fold";
 import { ChatGptReauthNotice, isChatGptReauthError } from "@/components/settings-chatgpt";
 import { notifyEtudeAiQuotaExhausted } from "@/lib/ai-quota-toast";
 import { api, peekSettings, relative, type Counts, type LearnerSummary, type Rating, type Scope, type StudyCard } from "@/lib/api";
@@ -1152,7 +1153,7 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
   return (
     <div
       ref={rootRef}
-      className={cn("flex min-h-dvh w-full flex-col", showBar ? "pb-[calc(9.5rem+env(safe-area-inset-bottom))]" : "pb-6", (bare || hideTop) && "pt-[env(safe-area-inset-top)]", bare && phone && !showBar && "pb-0", pin && "min-h-0 pb-0 pt-[calc(env(safe-area-inset-top)+64px)]", sk.on && "overflow-x-clip")}
+      className={cn("flex min-h-dvh w-full flex-col", showBar && !(phase === "loading" && !card) ? "pb-[calc(9.5rem+env(safe-area-inset-bottom))]" : "pb-6", (bare || hideTop) && "pt-[env(safe-area-inset-top)]", bare && phone && !showBar && "pb-0", pin && "min-h-0 pb-0 pt-[calc(env(safe-area-inset-top)+64px)]", sk.on && "overflow-x-clip")}
     >
       {pin && <PinnedPrompt kicker={pin.kicker} kickerColor={pin.kickerColor} question={pin.question} onHide={() => dockInput.current?.blur()} />}
       {!bare && !hideTop && (
@@ -1387,7 +1388,7 @@ export function StudyPage({ scope, title, startCard }: { scope: Scope; title: st
         />
       )}
       {phase === "loading" && !card && (
-        <div className="flex flex-1 items-center justify-center text-muted-foreground"><Loader2 className="animate-spin" /></div>
+        <EtudeLoadingScreen size={96} className={cn("flex-1", !bare && !hideTop && "pb-[54px]")} />
       )}
     </div>
   );

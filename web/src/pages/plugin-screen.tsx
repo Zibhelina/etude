@@ -8,6 +8,7 @@ import { PLUGINS_EVENT } from "@/lib/plugins";
 import { registerPluginScreenFrame, setPluginSafeMode, usePluginUiState } from "@/lib/plugin-ui";
 import { usePluginFrameSrc } from "@/components/plugin-host";
 import { Button } from "@/components/ui/button";
+import { EtudeLoadingScreen } from "@/components/etude-logo-fold";
 import { useI18n } from "@/lib/i18n";
 
 export function parsePluginScreenRoute(pathname: string): { pluginId: string; screenId: string } | null {
@@ -111,9 +112,7 @@ export function PluginScreenPage({ pluginId, screenId }: { pluginId: string; scr
       </header>
 
       {loading ? (
-        <div className="grid flex-1 place-items-center text-sm text-muted-foreground">
-          {t("settings.plugins.loading")}
-        </div>
+        <EtudeLoadingScreen size={96} label={t("settings.plugins.loading")} className="flex-1 pb-10" />
       ) : !plugin ? (
         <div className="grid flex-1 place-items-center p-6">
           <div className="flex max-w-sm flex-col items-center gap-3 rounded-xl border border-border bg-card p-6 text-center">

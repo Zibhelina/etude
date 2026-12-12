@@ -7,6 +7,7 @@ import { flushSync } from "react-dom";
 import { ArrowRight, ChevronLeft, ChevronRight, Loader2, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { CardFrame, type CardFrameHandle, type CardResult } from "@/components/card-frame";
+import { EtudeLoadingScreen } from "@/components/etude-logo-fold";
 import { api, type Grade, type Scope, type StudyCard, type WatchEntry } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { navigate } from "@/lib/router";
@@ -326,7 +327,7 @@ export function WatchPage({ scope, title }: { scope: Scope; title: string }) {
   };
 
   return (
-    <div ref={rootRef} className="flex min-h-dvh w-full flex-col pb-[calc(9.5rem+env(safe-area-inset-bottom))]">
+    <div ref={rootRef} className={cn("flex min-h-dvh w-full flex-col", !(phase === "loading" && !card) && "pb-[calc(9.5rem+env(safe-area-inset-bottom))]")}>
       <StudyTop title={title} crumb={crumbPath(entry?.deck, scope.deck)} onBack={() => navigate("/")}>
         {card && phase !== "done" && phase !== "empty" && <span className="st-tag max-md:hidden">{typeLabel(card.type)}</span>}
         {total > 0 && phase !== "done" && (
@@ -413,7 +414,7 @@ export function WatchPage({ scope, title }: { scope: Scope; title: string }) {
         </Slot>
       )}
       {phase === "loading" && !card && (
-        <div className="flex flex-1 items-center justify-center text-muted-foreground"><Loader2 className="animate-spin" /></div>
+        <EtudeLoadingScreen size={96} className="flex-1 pb-[54px]" />
       )}
     </div>
   );

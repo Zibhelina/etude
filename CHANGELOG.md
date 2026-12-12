@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.8.14
+
+- **Direct-entry onboarding & frictionless no-AI flashcard composer:** redesigned the Day-1 experience so new users can build and review real cards immediately without configuring AI, added guided card, cloze, image-occlusion, and paste-list editors with scoped first-review queues, removed automatic tutorial deck imports, and refreshed the early-user invite card.
+- **Home, Stats & Browse redesigns:** upgraded Home with the Morning Desk collector deck fan, MiniMonth calendar, and Notebook preview shelf; rebuilt Stats on an open editorial canvas with tick recall scales and refined charts; and redesigned Browse with a catalogue layout, recall tick meters, and a split inspector.
+- **Deck skins & customizable sidebar:** added optional deck skins featuring 12 muted engraved styles, 20 stylized artworks, and custom image upload across all 18 locales, alongside customizable desktop sidebar ordering, labels, and spacing with separate Notebook and Etudex rooms.
+- **Local ACP agent detection, Etude Tutor & CLI/MCP controls:** added one-click desktop local agent auto-detection and ACP connect in Etudex and Settings, shipped the optional `etude-tutor` skill, `Etudim` tool, MCP prompts/resources, and `home`/warmup CLI controls, and fixed Ask agent coin interactions and warm ACP session deduplication.
+- **Notebook, Calendar & performance optimizations:** added interactive image resizing, free-crop, 1:1 pan, flexible column widths, resizable math/code/callout blocks, refined Calendar popovers, folding origami crane loading screens, and faster server/web performance via optimized SQLite queries, gzip, GPU-composited sidebars, lazy Ask tabs, and route code-splitting.
+- **Hardening & website redesign (`etude.study`):** hardened security guards, CSP, Electron frame isolation, FSRS scheduling, CRDT/OPFS sync, and 18-locale parity, and redesigned `etude.study` across desktop, tablet, and mobile with interactive demos, rotary theme dial, and Market preview.
+
 ## 3.8.13
 
 - **New Home screen (`/start`) & local study summary engine:** added a unified open-canvas Home screen across desktop, web, and mobile powered by a local `/api/home` summary engine, featuring a single-click session hero and progress tick bar, keyboard-hinted utility bar (`N`, `C`, `Ctrl/⌘+J`), non-destructive FSRS backlog spreading with undo, a 15-card warmup study queue, real pinned and recent Notebook previews, dwell-based visit tracking, sidebar preset migration, and English and Brazilian Portuguese translations (with 18-locale key parity).

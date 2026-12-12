@@ -170,8 +170,6 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
   // - Pin inside the peek header (or Ctrl+Shift+S): docks side-by-side beside the main sidebar without overlapping.
   type DrawerKind = SidebarDrawerKind;
   const [docked, setDocked] = useState<DrawerKind | null>(null);
-  const [dockMounted, setDockMounted] = useState<DrawerKind | null>(null);
-  const [dockVisible, setDockVisible] = useState(false);
 
   const [peek, setPeek] = useState<DrawerKind | null>(null);
   const [peekMounted, setPeekMounted] = useState<DrawerKind | null>(null);
@@ -267,8 +265,10 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
     (kind: DrawerKind) => {
       clearTimers();
       anchorRef.current = null;
-      pulseShellMotion(220);
+      pulseShellMotion(180);
       setPeek(null);
+      setPeekMounted(null);
+      setPeekVisible(false);
       maybeFoldForNarrowDock();
       setDocked(kind);
     },
@@ -279,8 +279,10 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
     (kind: DrawerKind) => {
       clearTimers();
       anchorRef.current = null;
-      pulseShellMotion(220);
+      pulseShellMotion(180);
       setPeek(null);
+      setPeekMounted(null);
+      setPeekVisible(false);
       const closing = dockedRef.current === kind;
       if (closing) {
         setDocked(null);
@@ -497,18 +499,6 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
     };
   }, [peek, cancelPeekClose, cancelPeekOpen, schedulePeekClose, hasOpenOverlay, isInOverlay]);
 
-  // Animated mount/unmount for docked drawer: layout width reserves once on mount; inner card glides on GPU.
-  useEffect(() => {
-    if (docked) {
-      setDockMounted(docked);
-      const raf = requestAnimationFrame(() => setDockVisible(true));
-      return () => cancelAnimationFrame(raf);
-    }
-    setDockVisible(false);
-    const timer = window.setTimeout(() => setDockMounted(null), 150);
-    return () => window.clearTimeout(timer);
-  }, [docked]);
-
   // Animated mount/unmount for floating hover peek.
   useEffect(() => {
     if (peek) {
@@ -548,8 +538,8 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
   }, []);
 
   useLayoutEffect(() => {
-    updateShellOffset(shown, dockMounted ? drawerWidth : 0);
-  }, [shown, dockMounted, drawerWidth, updateShellOffset]);
+    updateShellOffset(shown, docked ? drawerWidth : 0);
+  }, [shown, docked, drawerWidth, updateShellOffset]);
 
   // Ctrl+Shift+S from a docked chat or topbar drawer toggle toggles the corresponding docked drawer.
   useEffect(() => {
@@ -703,7 +693,7 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
           collapsed={collapsed}
           width={width}
           onToggle={onToggle}
-          onLiveWidth={(w) => updateShellOffset(w, dockMounted ? drawerWidthRef.current : 0)}
+          onLiveWidth={(w) => updateShellOffset(w, dockedRef.current ? drawerWidthRef.current : 0)}
         />
       )}
       <div className="relative mb-3.5 h-10 shrink-0">
@@ -916,17 +906,16 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
       </ContextMenuContent>
     </ContextMenu>
 
-    {/* Docked (clicked/pinned) drawer: reserves final flex width once; inner card glides on GPU. */}
-    {dockMounted && (
+    {/* Docked (clicked/pinned) drawer: commits layout width synchronously on click so tabs shift immediately. */}
+    {docked && (
       <div
         ref={dockSlotRef}
-        data-sidebar-dock={dockMounted}
+        data-sidebar-dock={docked}
         style={{ ["--drawer-w" as string]: `${drawerWidth}px` }}
-        className={cn("sb-dock-slot hidden desktop:flex", dockVisible && "is-open")}
-        aria-hidden={!dockVisible || undefined}
+        className="sb-dock-slot is-open hidden desktop:flex"
       >
         <div className="sb-dock-card">
-          {renderDrawerBody(dockMounted, true)}
+          {renderDrawerBody(docked, true)}
         </div>
         <DrawerResizeGrip
           targetRef={dockSlotRef}
@@ -940,7 +929,7 @@ export const Sidebar = memo(function Sidebar({ path, mode, onMode }: { path: str
     )}
 
     {/* Hover-peek drawer: floats cleanly BELOW the top tab bar and stays open until cursor actually leaves. */}
-    {peekMounted && !dockMounted &&
+    {peekMounted && !docked &&
       createPortal(
         <div
           ref={peekRef}

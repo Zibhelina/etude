@@ -666,12 +666,7 @@ button.et-card:active,
   pointer-events: none;
 }
 [data-slot="tabs-trigger"] {
-  transition: transform 320ms var(--et-liquid-snappy), background-color 180ms ease, color 160ms ease;
-}
-[data-slot="tabs-trigger"]:active:not(:disabled) {
-  transform: scale(0.96);
-  transition-duration: 100ms;
-  transition-timing-function: var(--et-liquid-quick);
+  transition: background-color 140ms ease, color 140ms ease;
 }
 [data-slot="tabs-content"][data-state="active"] {
   animation: et-tab-enter 280ms var(--et-liquid-spring) backwards;
@@ -1520,9 +1515,8 @@ body.minimi-resizing, body.minimi-resizing * { cursor: nwse-resize !important; u
 /* Tabs: chats side by side in the panel (agent-panel.tsx). The one in front is a card; the rest are quiet. */
 .achat-tabs { scrollbar-width: none; padding: 3px 1px; scroll-padding-right: 36px; }
 .achat-tabs::-webkit-scrollbar { display: none; }
-.achat-tab { position: relative; display: flex; flex: 0 1 9.5rem; min-width: 2.75rem; height: 32px; align-items: center; border-radius: 8px; color: var(--muted-foreground); transition: transform 300ms var(--et-liquid-quick), background-color 160ms ease, color 160ms ease; }
+.achat-tab { position: relative; display: flex; flex: 0 1 9.5rem; min-width: 2.75rem; height: 32px; align-items: center; border-radius: 8px; color: var(--muted-foreground); }
 .achat-tab:hover { background: color-mix(in oklab, var(--foreground) 3.5%, transparent); color: var(--foreground); }
-.achat-tab:active { transform: scale(0.97); transition-duration: 100ms; }
 .achat-tab.is-on { flex-shrink: 0; background: color-mix(in oklab, var(--foreground) 5.5%, transparent); color: var(--foreground); border: 0; box-shadow: none; }
 .dark .achat-tab.is-on { box-shadow: none; }
 .achat-tab-main { display: flex; min-width: 0; flex: 1; height: 100%; align-items: center; gap: 6px; padding: 0 10px; border-radius: 8px; font-size: 12.5px; font-weight: 560; text-align: left; }
@@ -1615,8 +1609,8 @@ body.minimi-resizing, body.minimi-resizing * { cursor: nwse-resize !important; u
 .csb.is-embedded .csb-nav-row { gap: 12px; }
 .csb.is-embedded .csb-label { padding-left: 16px; }
 .csb.is-embedded .csb-empty { padding-left: 16px; }
-/* Docked (clicked/pinned) Notebook/Agents drawer: reserves final flex width once (zero continuous width reflow)
-   and slides the fixed-width inner card smoothly on the GPU compositor with transform + opacity. */
+/* Docked (clicked/pinned) Notebook/Agents drawer: commits layout width synchronously on click
+   so tabs and workspace reposition immediately; inner card enters on GPU with transform + opacity. */
 .sb-dock-slot {
   position: sticky;
   top: 0;
@@ -1624,13 +1618,8 @@ body.minimi-resizing, body.minimi-resizing * { cursor: nwse-resize !important; u
   flex: none;
   width: var(--drawer-w, 292px);
   overflow: hidden;
-  pointer-events: none;
-  background: var(--background);
-  transition: none;
-}
-.sb-dock-slot.is-open {
-  width: var(--drawer-w, 292px);
   pointer-events: auto;
+  background: var(--background);
   transition: none;
 }
 .sb-dock-slot[data-resizing],
@@ -1646,19 +1635,12 @@ body.minimi-resizing, body.minimi-resizing * { cursor: nwse-resize !important; u
   border-radius: 22px;
   border: 1px solid var(--et-tile-border);
   background: var(--et-tile-bg);
-  opacity: 0;
-  transform: translate3d(-16px, 0, 0);
   transform-origin: left center;
-  transition:
-    transform 140ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    opacity 120ms ease;
+  animation: sb-dock-card-in 140ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 }
-.sb-dock-slot.is-open > .sb-dock-card {
-  opacity: 1;
-  transform: translate3d(0, 0, 0);
-  transition:
-    transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    opacity 150ms ease;
+@keyframes sb-dock-card-in {
+  from { opacity: 0; transform: translate3d(-12px, 0, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
 /* Floating hover-peek Calm Liquid Glass drawer for Notebook and Agents: sits cleanly below the tab strip. */
@@ -5024,9 +5006,8 @@ body.note-dragging .note-row:hover:not(.is-drop-into) { background: transparent;
 .note-tabs.fade-r { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), rgb(0 0 0 / 0.82) calc(100% - 28px), rgb(0 0 0 / 0.45) calc(100% - 17px), rgb(0 0 0 / 0.12) calc(100% - 7px), transparent 100%); mask-image: linear-gradient(to right, #000 calc(100% - 40px), rgb(0 0 0 / 0.82) calc(100% - 28px), rgb(0 0 0 / 0.45) calc(100% - 17px), rgb(0 0 0 / 0.12) calc(100% - 7px), transparent 100%); }
 .note-tabs.fade-l { -webkit-mask-image: linear-gradient(to right, transparent 0%, rgb(0 0 0 / 0.12) 7px, rgb(0 0 0 / 0.45) 17px, rgb(0 0 0 / 0.82) 28px, #000 40px); mask-image: linear-gradient(to right, transparent 0%, rgb(0 0 0 / 0.12) 7px, rgb(0 0 0 / 0.45) 17px, rgb(0 0 0 / 0.82) 28px, #000 40px); }
 .note-tabs.fade-l.fade-r { -webkit-mask-image: linear-gradient(to right, transparent 0%, rgb(0 0 0 / 0.12) 7px, rgb(0 0 0 / 0.45) 17px, rgb(0 0 0 / 0.82) 28px, #000 40px, #000 calc(100% - 40px), rgb(0 0 0 / 0.82) calc(100% - 28px), rgb(0 0 0 / 0.45) calc(100% - 17px), rgb(0 0 0 / 0.12) calc(100% - 7px), transparent 100%); mask-image: linear-gradient(to right, transparent 0%, rgb(0 0 0 / 0.12) 7px, rgb(0 0 0 / 0.45) 17px, rgb(0 0 0 / 0.82) 28px, #000 40px, #000 calc(100% - 40px), rgb(0 0 0 / 0.82) calc(100% - 28px), rgb(0 0 0 / 0.45) calc(100% - 17px), rgb(0 0 0 / 0.12) calc(100% - 7px), transparent 100%); }
-.note-tab { position: relative; display: flex; flex: 0 0 180px; width: 180px; align-items: center; gap: 7px; height: 32px; padding: 0 30px 0 10px; font-size: 13px; color: var(--muted-foreground); border-radius: 8px; cursor: default; user-select: none; transition: transform 300ms var(--et-liquid-quick), background-color 160ms ease, color 160ms ease; }
+.note-tab { position: relative; display: flex; flex: 0 0 180px; width: 180px; align-items: center; gap: 7px; height: 32px; padding: 0 30px 0 10px; font-size: 13px; color: var(--muted-foreground); border-radius: 8px; cursor: default; user-select: none; }
 .note-tab:hover { color: var(--foreground); background: color-mix(in oklab, var(--foreground) 3.5%, transparent); }
-.note-tab:active:not(.is-dragging) { transform: scale(0.97); transition-duration: 100ms; }
 .note-tab.is-on { color: var(--foreground); background: color-mix(in oklab, var(--foreground) 5.5%, transparent); font-weight: 600; }
 .note-tab:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .note-tab-icon { display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 16px; height: 16px; }

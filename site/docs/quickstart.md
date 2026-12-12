@@ -4,7 +4,7 @@ description: Install Etude on macOS, Windows, Linux, the web, or from source, cr
 section: Start here
 order: 2
 schema: howto
-last-updated: 2026-12-08
+last-updated: 2026-12-12
 ---
 
 Install Etude on your computer or open it directly in the browser with no account required, create a deck, and finish your first spaced-repetition review in under two minutes. Your collection stays offline on your own device by default.
@@ -39,7 +39,7 @@ To install the `etude` command globally on your `PATH`, either use **Settings �
 
 ## 2. Choose your workspace & create your first deck
 
-On first launch, Etude lets you pick a **workspace preset** (*Simple Flashcards*, *Note-Taking*, *Calendar*, *AI Agents*, or *Full Study*) and a **comfort level** (*Simple*, *Standard*, or *Tinker*) — every step is skippable, and you can hide or restore any sidebar screen later by right-clicking it (non-destructive). You can also switch between **18 interface languages**, **7 built-in themes**, custom CSS, or declarative UI plugins (**Interface Studio**, with `Ctrl+Shift+Alt+0` Safe Mode) in **Settings → Appearance**.
+On first launch, Etude lets you pick a **workspace preset** (`study` Full Study, `flashcards` Simple Flashcards, `notes` Note-Taking, `calendar` Calendar, or `agents` AI Agents) and a **comfort level** (*Simple*, *Standard*, or *Tinker*) — every step is skippable. The desktop sidebar holds **10 customizable items** starting with **Home / Morning Desk (`/start`)** (showing today's due/overdue/warm-up counts, Jump Back In recents, and 7-day upcoming schedule), and you can pick any of **5 startup home screens** (`/start`, `/`, `/notes`, `/agents`, or `/agenda`) or right-click any sidebar screen to hide or restore it non-destructively. You can also switch between **18 interface languages**, **9 built-in themes** (`midnight` default, `system`, `snow`, `night`, `graphite`, `dusk`, `contrast`, `daylight`, `paper`), custom CSS, or declarative UI plugins (**Interface Studio**, with `Ctrl+Shift+Alt+0` Safe Mode) in **Settings → Appearance**.
 
 In the app, open **Library**, click **New deck** (use `::` for subdecks, such as `Spanish::Basics` or `Networks::Delay`), then click **Add** to create a card. Pick any of the 12 built-in [card types](card-types) — for example `basic` (front/back), `cloze` (fill-in-the-blank), `numeric` (auto-graded numbers with units), `math` (algebraic equivalence), or `code`.
 
@@ -86,7 +86,8 @@ etude study next --deck "Networks::Delay"
 
 Click **Notebook** in the sidebar to keep lecture notes, diagrams, boards, and PDFs alongside your decks:
 
-- **Create rich pages inside your collection:** Click **New page** (or press `/` inside any page) to insert headings, to-dos, callouts, toggles, tables, 2–3 column layouts, KaTeX equations, runnable Python/JS code, numbered pseudocode, Excalidraw canvases, Kanban boards, PDFs, or live embedded flashcards (`/cards` and `/create-card`). Fresh collections include a guided tutorial folder (re-addable anytime with `etude note tutorial`).
+- **Create rich pages inside your collection:** Click **New page** (or press `/` inside any page) to insert headings, tri-state to-dos (`- [/]` partial), callouts, toggles, tables, side-by-side columns (drag any block beside another), resizable & alignable images (`![alt|320](src)`), KaTeX equations, runnable Python/JS code, numbered pseudocode, Excalidraw canvases, Kanban boards, PDFs, or live embedded flashcards (`/cards` and `/create-card`). Fresh collections include a guided tutorial folder (re-addable anytime with `etude note tutorial`).
+- **Plan your week in Local Calendar:** Open **Calendar** (`/agenda`) for Day/Week/Month/Year views, recurring RFC 5545 events with IANA timezones, daily FSRS due-card forecasts, and `.ics` import/export.
 - **Open an existing folder from disk (desktop & `etude serve`):** Right-click **Notebook** → **Open a folder from this computer…** or run:
 
 ```sh
@@ -129,5 +130,5 @@ etude settings test-ai
 ## Next steps
 
 - Learn how decks, items, cards, types, and schedulers fit together in [Core Concepts & Architecture](concepts).
-- Tune FSRS-6 retention and set exam dates in [Spaced Repetition (FSRS-6) & Exam Deadlines](scheduling).
-- Connect Claude Code, Codex, Cursor, or another MCP client in [MCP Server](mcp).
+- Tune collection-wide FSRS-6 defaults, Easy Days, and exam dates in [Spaced Repetition (FSRS-6) & Exam Deadlines](scheduling).
+- Connect Claude Code, Codex, Cursor, or another MCP client with the 19-tool [MCP Server](mcp).

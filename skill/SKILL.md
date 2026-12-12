@@ -24,10 +24,10 @@ Read `docs/cli.md` in the repo for the full reference and recipes. Don't guess f
 
 - **Item**: one piece of content with a `type`, `fields`, a deck, tags, `source` and `notes`. Ids are stable strings (`net.w1.dtrans-1`); choose readable ones.
 - **Card**: each item has one card per face of its type (usually just `main`). Cards carry the FSRS state (new, learning, review, relearning), due date, stability and difficulty. A deck can use another scheduler (`etude scheduler list`): on one without ratings (`drill`), submit and then `study rate <card> next`, or use `study answer`. Card commands take numeric `cardId`s or item ids.
-- **Deck**: a tree named with `::` (`"Networks::Week 1"`). Settings resolve as built-in defaults → parent decks → the deck's preset → the deck's own overrides. `etude deck show <deck>` reports each value and where it comes from.
-- **Preset**: named settings shared by several decks (retention, steps, daily limits, an exam `deadline`).
+- **Deck**: a tree named with `::` (`"Networks::Week 1"`). Settings resolve as collection defaults (`etude settings` / `etude preset defaults`) → parent decks → the deck's preset → the deck's own overrides. `etude deck show <deck>` reports each value and where it comes from.
+- **Preset**: named settings shared by several decks (retention, steps, daily limits, Easy Days, load balance, an exam `deadline`).
 - **Tag**: hierarchical with `::`. `tag:a::b` matches `a::b` and everything below it. Tags and decks can carry AI grading instructions.
-- **Type**: fields schema, template, an optional `prepare` script, and a grader (`self`, `script`, `ai`, `hybrid`). **Private fields** (answers, references) stay hidden from the learner until they submit. Built-ins: `basic`, `typed`, `numeric`, `mcq`, `order`, `match`, `cloze`, `free`, `draw`. Run `etude type show <id> --fields-only` for field names.
+- **Type**: fields schema, template, an optional `prepare` script, and a grader (`self`, `script`, `ai`, `hybrid`). **Private fields** (answers, references) stay hidden from the learner until they submit. All 12 built-ins: `basic`, `typed`, `cloze`, `mcq`, `match`, `order`, `numeric`, `math`, `code`, `free`, `draw`, `occlusion`. Run `etude type show <id> --fields-only` for field names.
 - **Generated items**: a `generator` field (sandboxed JS with a seeded `rng`) makes new numbers on every review. The `seed` picks the variant.
 - **Grading**: script graders return a score, and the preset's `autoRate` thresholds turn it into a suggested rating. AI graders use a decision model for the verdict and a language model for feedback. Instructions are read most specific first: the item's rubric, its tags (deepest first), the deck and its parents, then the type.
 - **Search** (used by `--query`, `item list`, `card list`): `deck:"X"`, `tag:a::b`, `type:numeric`, `id:pre.*`, `is:new|due|review|suspended|buried|archived|leftover` (leftover: cards on faces their type no longer makes), `prop:lapses>=3`, `rated:7:1`, free words (any field, ignoring case), `field:word` (one field by name, e.g. `front:router`; `field:` alone finds it empty), `-neg`, `OR`, parentheses. With free words, results come best match first (title equal to or starting with the word).
@@ -82,9 +82,54 @@ etude deck set "Course" adaptivePace=true adaptiveChallenge=true   # optional: p
 
 **Themes.** `etude theme list`, then `etude theme set paper`. Make one with `etude theme create sea --from midnight --var highlight="oklch(0.7 0.12 210)" --use`, and change it later with `theme edit` (variables, scheme, `--css-file`). `theme export`/`import` move themes between collections.
 
+**Home & Backlog.** Inspect today's Morning Desk snapshot, spread overdue reviews non-destructively (leaving FSRS stability/history intact), or launch a warm-up queue:
+
+```sh
+etude home summary                                    # state, due/overdue/warmup counts, Jump Back In, 7-day upcoming
+etude home spread-backlog --days 7 --dry-run          # preview spreading overdue reviews (highest retrievability first)
+etude home spread-backlog --days 7                    # returns undoToken; undo with `etude home undo-spread [token]`
+etude study next --warmup                             # review-only warm-up queue (highest retrievability first)
+etude study next --deck "Networks" --no-new --limit 25
+```
+
+**Calendar & Agenda.** Manage local SQLite calendars, recurring RRULE events, `.ics` exports, and the unified exam/task agenda:
+
+```sh
+etude calendar list
+etude calendar events --start 2026-10-01 --end 2026-10-31 --forecast
+etude calendar add "Midterm review" --start 2026-10-20T14:00:00-07:00 --end 2026-10-20T15:30:00-07:00 --deck "Networks"
+etude calendar update <event-id> --title "Final review" --scope this --occurrence <key>
+etude calendar remove <event-id> --yes
+etude calendar export --calendar Study                # RFC 5545 .ics text
+etude agenda list                                     # deck exam deadlines + open Kanban due dates
+```
+
+**View remote.** Inspect or control the open desktop/web app window (tabs, panes, sidebar items, workspace presets, default startup home):
+
+```sh
+etude view show
+etude view open "Algorithms/Week 1" --where right     # open beside the focused pane
+etude view go home                                    # home/start (/start), library (/), notes, agents, calendar, agenda, stats...
+etude view workspace study --go                       # presets: study, agents, calendar, flashcards, notes
+etude view sidebar-items --hide /market               # customize the 10 desktop sidebar items (--show/--hide/--only/--reset)
+etude view home start --go                            # set default startup screen: start, library, notes, agents, agenda
+```
+
+**Local folders, Courses, Plugins, Widgets & Ask.**
+
+```sh
+etude folder list                                     # open disk folders; use `fs:` ids or paths in `folder` and `note` commands
+etude folder read "Vault/Journal/Monday.md" --lines
+etude course list                                     # interactive HTML / Course Kit packages (`course import|show|export|delete`)
+etude plugin list                                     # read-only plugin inspection (`plugin show <id>`, `plugin validate-ui`)
+etude agent search "linear algebra"                   # search Ask chats; also `agent edit`, `agent btw`, `agent cwd`, `agent tasks`
+```
+
+When authoring ```` ```widget ```` blocks in Ask replies, call the `widget_ui` MCP tool (or `etude_help("widget")`) for declarative JSON specs (`tree`, `graph`, `plane`, `trace`, `plot`, `surface3d`, `equation`, `manim`) and the frameless `.ew-*` HTML kit, and validate specs with `widget_ui(validate=...)` before sending.
+
 ## Notes (the Notebook)
 
-Notes are pages, folders, code files, web files, kanban boards, canvases and PDFs in a tree of their own. Any note can be named by its id, the first 8 characters of it, its title, or its path (`Fall 2026/CMPT 307/Week 1`).
+Notes are pages, folders, code files, web files, kanban boards, canvases and PDFs in a tree of their own. Any note can be named by its id, the first 8 characters of it, its title, its path (`Fall 2026/Algorithms/Week 1`), or a local-folder `fs:` id or path inside an open folder.
 
 - Find: `etude note tree`, `etude note search <words>`. Read: `etude note read <note>` (a page as Markdown; `--blocks` numbers its blocks).
 - Change a page with the smallest edit: `etude note patch <page> --old "…" --new "…"` (find-and-replace on its Markdown; only the blocks it touches are rewritten) and `etude note append <page> --md "…" [--under "Heading" | --top | --at N]`. For columns, toggles, portals, colours and other things Markdown can't say, `etude note block <page> <n>` prints a block as JSON and `--set`, `--to`, `--delete` change it.

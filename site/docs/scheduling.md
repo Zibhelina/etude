@@ -1,13 +1,13 @@
 ---
 title: Spaced Repetition (FSRS-6) & Exam Deadlines
-description: How Etude schedules reviews with FSRS-6, exam-date deadline pull-in, preset inheritance, weight optimization, prerequisites, and pluggable drill or Leitner schedulers.
+description: How Etude schedules reviews with FSRS-6, collection-wide defaults, Easy Days & load balancing, today-only limits, leech handling, exam-date deadline pull-in, warmup queues, non-destructive backlog spreading, weight optimization, and pluggable schedulers.
 section: Study & Cards
 order: 7
 schema: article
-last-updated: 2026-12-08
+last-updated: 2026-12-12
 ---
 
-Etude schedules decks with **FSRS-6** (via `ts-fsrs`) by default, adds **exam-date deadline pull-in** so no card is left unreviewed past test day, and lets you swap FSRS per deck for `drill`, `leitner`, or your own JavaScript scheduler. All scheduling settings resolve through a transparent inheritance chain from defaults down to individual decks.
+Etude schedules decks with **FSRS-6** (via `ts-fsrs`) by default, adds **exam-date deadline pull-in** so no card is left unreviewed past test day, supports **Easy Days**, **load balancing**, **today-only limits**, **warmup queues**, and **non-destructive backlog spreading**, and lets you swap FSRS per deck for `drill`, `leitner`, or your own JavaScript scheduler. All scheduling settings resolve through a transparent inheritance chain from collection-wide defaults down to individual decks.
 
 ## FSRS-6 defaults and core parameters
 
@@ -21,11 +21,34 @@ When a deck uses `scheduler: "fsrs"`, Etude applies FSRS-6 with 21 published def
 | `maximumInterval` | `36500` | Maximum interval in days. |
 | `enableFuzz` | `true` | Deterministic fuzz seeded by `<cardKey>:<reviewNumber>` (no wall clock or floating-point drift across devices). |
 | `enableShortTerm` | `true` | Enables FSRS-6 short-term memory stability adjustments. |
+| `easyDays` | `null` | Optional 7-number array (`[Sun, Mon, Tue, Wed, Thu, Fri, Sat]`) of workload multipliers in `0..1` (at least one `> 0`) to shift scheduled reviews away from lighter weekdays or weekends. |
+| `enableLoadBalance` | `false` | Spreads newly scheduled reviews within the FSRS fuzz window toward quieter upcoming days. |
 | `weights` | 21 default weights | Accepts custom 17-, 19-, or 21-weight arrays (or fitted via FSRS Optimize). |
+| `optimizeIgnoreBefore` | `null` | Optional ISO date string; reviews recorded before this timestamp are excluded when fitting FSRS weights with `optimize`. |
 | `newPerDay` / `reviewsPerDay` | `20` / `200` | Daily limits across a deck and its subdecks. Per-face limits can be set via `newPerFace` (e.g. `newPerFace.t1=5`). |
-| `newOrder` / `reviewOrder` / `newMix` | `added` / `due` / `mix` | `newOrder`: `added \| random \| deck`; `reviewOrder`: `due \| retrievability \| random`; `newMix`: `mix \| first \| last`. |
+| `newCardsIgnoreReviewLimit` | `true` | When `true`, hitting `reviewsPerDay` does not block your daily `newPerDay` quota. |
+| `todayLimits` | `null` *(deck-only)* | Temporary today-only `{ day, newPerDay?, reviewsPerDay? }` override set via `etude deck set <deck> --today newPerDay=40` and cleared automatically tomorrow (or with `etude deck unset <deck> --today`). |
+| `newOrder` / `reviewOrder` / `newMix` | `added` / `due` / `mix` | `newOrder`: `added \| added-desc \| random \| deck`; `reviewOrder`: `due \| retrievability \| retrievability-desc \| random`; `newMix`: `mix \| first \| last`. |
 | `burySiblings` / `buryReviewSiblings` | `true` / `false` | Hides other new (or review) faces of the same item until the next study day. |
+| `leechThreshold` / `leechAction` | `8` / `tag` | Automatic leech detection after `leechThreshold` lapses (`0` disables): `tag` adds the `leech` tag; `suspend` tags and suspends the card. |
+| `maxAnswerSeconds` / `audioAutoplay` | `60` / `true` | Caps recorded per-card answer duration in review stats (`0` uncapped) and controls automatic audio playback when a card renders. |
 | `autoRate` / `autoApply` | `{ good: 0.95, hard: 0.5 }` / `false` | Maps a grader score (`0..1`) to suggested rating (**Good** `>= 0.95`, **Hard** `>= 0.5`, else **Again**). Set `autoApply=true` to commit without confirmation. |
+
+### Review experience & queue controls
+
+Collection-wide **Settings → Study** (and `etude settings set`) also govern how active review sessions feel:
+
+- **Display & input controls:** `showButtonIntervals` (next-interval labels on rating buttons), `showRemainingCount` (remaining queue counters, including cards waiting inside your `learnAheadMinutes` window), `showCardTimer`, `spaceAnswersCard`, `audioInterruptOnAnswer`, `minimalReviewChrome` (distraction-free review chrome), and `reduceMotion` (`system | on | off`).
+- **Sticky question pinning:** On tall cards (long derivations, multi-part prompts, or reading passages), Etude automatically pins the prompt header while you scroll through the answer and feedback.
+- **Warm-up sessions (`--warmup`):** Start a confidence-building, review-only warm-up queue ordered by highest FSRS retrievability first (skipping new cards) from **Home / Morning Desk** or the CLI (`etude study next --warmup --limit 15`, `etude study counts --warmup --limit 15`).
+- **Non-destructive backlog spreading:** Coming back after a break? Spread due and overdue review cards evenly across `2`–`30` days (highest retrievability first) without altering FSRS stability, difficulty, reps, or lapses—and undo anytime if you change your mind:
+
+```sh
+# Preview spreading your backlog across 7 days, apply it, or undo it cleanly
+etude home spread-backlog --days 7 --dry-run
+etude home spread-backlog --days 7
+etude home undo-spread
+```
 
 ## Exam-date deadline scheduling
 
@@ -64,21 +87,21 @@ etude preset unset midterm deadline
 ```
 
 > [!TIP]
-> Every deck deadline automatically appears in [Agenda](courses-and-agenda#agenda) and exports to iCalendar (`.ics`).
+> Every deck deadline automatically appears in [Calendar & Agenda](courses-and-agenda#agenda) and exports to iCalendar (`.ics`).
 
 ## Preset inheritance chain
 
 Effective deck settings resolve in layers, where later layers override earlier ones:
 
-1. **Built-in defaults** (`DEFAULT_PRESET`, viewable with `etude preset defaults`).
+1. **Collection-wide FSRS & daily-limit defaults** (configured in **Settings → Study** or `etude settings set` on top of built-in `DEFAULT_PRESET`, viewable with `etude preset defaults` — covers `newPerDay`, `reviewsPerDay`, `desiredRetention`, `learningSteps`, `relearningSteps`, `newOrder`, `reviewOrder`, `newMix`, `burySiblings`, `buryReviewSiblings`, `newCardsIgnoreReviewLimit`, `leechThreshold`, `leechAction`, `maxAnswerSeconds`, and `audioAutoplay`).
 2. **Ancestor decks** from the root down to the parent: for each ancestor, its attached preset, then its own deck overrides.
 3. **The deck's own preset** (if attached via `etude deck preset <deck> <presetId>`).
-4. **The deck's own overrides** (`etude deck set <deck> key=value`).
+4. **The deck's own overrides** (`etude deck set <deck> key=value`, including deck-only `--today` temporary limits).
 
 Two special rules apply:
 
 - **Key-by-key merging:** `schedulerOptions` and `newPerFace` merge individual keys across layers (setting a face to `null` drops an inherited limit).
-- **`home` never inherits:** A deck's custom Deck Home (`"queue"`, `"catalog"`, `{"type": "<id>"}`, or custom template) applies only to that deck and never cascades down to subdecks.
+- **`home` and `todayLimits` never inherit:** A deck's custom Deck Home (`"queue"`, `"catalog"`, `{"type": "<id>"}`, or custom template) and temporary `todayLimits` apply only to that deck and never cascade down to subdecks.
 - **Card-type base scheduler:** If a card type declares `"scheduler"` (like `typing` or `flippy` declaring `"drill"`), its cards automatically use that scheduler whenever no deck or preset layer explicitly overrides `scheduler`. Once any deck layer sets `scheduler` (even explicitly to `"fsrs"`), the deck layer wins.
 
 Inspect where every single setting on a deck comes from at any time:
@@ -89,7 +112,7 @@ etude deck show "Networks::Delay"
 
 ## FSRS weight optimization
 
-Once a preset (or a deck with its own `weights` override) has accumulated at least **`400` reviews** (`MIN_REVIEWS = 400`), you can fit personalized FSRS-6 weights to your actual recall history using `fsrs-rs` (via the optional `@open-spaced-repetition/binding` package, the same optimizer Anki uses):
+Once a preset (or a deck with its own `weights` override) has accumulated at least **`400` reviews** (`MIN_REVIEWS = 400`), you can fit personalized FSRS-6 weights to your actual recall history using `fsrs-rs` (via the optional `@open-spaced-repetition/binding` package, the same optimizer Anki uses). Set `optimizeIgnoreBefore` on a preset or deck if you want to exclude older review history from before a change in study habits:
 
 ```sh
 # Evaluate fit without saving (reports review count, log loss, and RMSE before/after)
@@ -104,7 +127,7 @@ etude deck optimize "Networks" --apply --reschedule
 
 ## Rescheduling after configuration changes
 
-Changing `desiredRetention`, `learningSteps`, `relearningSteps`, `maximumInterval`, `weights`, `deadline`, or `scheduler` affects future reviews by default. To apply the new settings to existing cards by replaying their review log from scratch, pass `--reschedule` on preset/deck commands or run:
+Changing `desiredRetention`, `learningSteps`, `relearningSteps`, `maximumInterval`, `weights`, `deadline`, `easyDays`, or `scheduler` affects future reviews by default. To apply the new settings to existing cards by replaying their review log from scratch, pass `--reschedule` on preset/deck commands or run:
 
 ```sh
 etude card reschedule --deck "Networks"

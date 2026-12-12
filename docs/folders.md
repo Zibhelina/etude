@@ -35,7 +35,7 @@ The Markdown editor understands what a folder of notes uses on top of plain Mark
 
 ## Pages as files
 
-A page made in a folder is a file with a name, `Reading list.etude`, and the sidebar and tabs list it by that name. Inside is JSON: a format number, its kind, its own title, its icon and look, and its body: a page's document tree (the same tree `etude note show` prints for a page in the collection), a canvas's drawing in Excalidraw's element format, or a board's columns and cards. A page or board shows only the title it was given. Until it has one, the file's name shows faintly where the title goes: Tab (or → at the end) takes it, and typing anything else makes that the title. A title is saved in the file (`"title"`, left out when there is none) and never renames it; Rename in the sidebar renames the file and keeps the title. A note moved out of the collection into a folder keeps its title as its own, and a page brought back into the collection comes back under its title. Pictures put on a page or a canvas are kept in the collection's media, not beside the file. A canvas drawn from a page that is a file (`/canvas`) is made beside it.
+A page made in a folder is a file with a name, `Reading list.etude`, and the sidebar lists it by that name. Inside is JSON: a format number, its kind, its own title, its icon and look, and its body: a page's document tree (the same tree `etude note show` prints for a page in the collection), a canvas's drawing in Excalidraw's element format, or a board's columns and cards. A page or board shows only the title it was given (tabs display the saved `"title"` when present and fall back to the file name without `.etude`). Until it has one, the file's name shows faintly where the title goes: Tab (or → at the end) takes it, and typing anything else makes that the title. A title is saved in the file (`"title"`, left out when there is none) and never renames it; Rename in the sidebar renames the file and keeps the title. A note moved out of the collection into a folder keeps its title as its own, and a page brought back into the collection comes back under its title. Pictures put on a page or a canvas are kept in the collection's media, not beside the file. A canvas drawn from a page that is a file (`/canvas`) is made beside it.
 
 A `.etude` file Etude can't read as a page (it isn't JSON, or a newer Etude wrote it) opens as its text and says why.
 
@@ -74,7 +74,7 @@ The start page's search and `etude folder search <words>` look in the open folde
 
 ## From the command line
 
-Every file can be named as `Folder name/path/inside`, by its path on disk, or by its id (`fs:…`, as `folder ls` prints).
+Every file can be named as `Folder name/path/inside`, by its path on disk, or by its id (`fs:…`, as `folder ls` prints). The same `fs:` ids and paths inside open folders also work directly in `etude note` commands (`note read`, `note patch`, `note append`, `note block`, `note portal`, `note canvas add|edit|delete|batch`) and the corresponding `notes_*` MCP tools (`notes_read`, `notes_patch`, `notes_append`, `notes_block`, `notes_canvas` including atomic `batch` ops).
 
 ```sh
 etude folder ls Vault/Journal

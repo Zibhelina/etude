@@ -1,10 +1,10 @@
 ---
 title: Core Concepts & Architecture
-description: Understand Etude's data model, card lifecycle, separation between card types and schedulers, Notebook and plugin architecture, and where files live on disk.
+description: Understand Etude's data model, card lifecycle, separation between card types and schedulers, Morning Desk, Local Calendar, Notebook, declarative UI plugins, and where files live on disk.
 section: Start here
 order: 3
 schema: article
-last-updated: 2026-12-08
+last-updated: 2026-12-12
 ---
 
 Etude separates three concerns that traditional flashcard apps tangle together: **what** you practice (an *item*), **how** you answer and get graded (a *card type* and its *grader*), and **when** it comes back (the deck's *scheduler*). Because each layer is independent, any interactive card type can run on FSRS-6, Leitner boxes, a daily drill, or your own scheduling script without rewriting the card.
@@ -24,8 +24,10 @@ Etude separates three concerns that traditional flashcard apps tangle together: 
 | **Scheduler** | Decides when a card returns and what state persists across runs. Built-in choices are `fsrs` (default), `drill`, and `leitner`; custom schedulers are folders containing `scheduler.json` and `schedule.js`. |
 | **Pack** | An idempotent single-file JSON format (`etude: "pack/1"`) bundling presets, decks, custom types, custom schedulers, and items. Re-importing matches items by `id`, updating content in place while preserving review history. |
 | **Market** | A Git-backed catalog of community decks, courses, card types, plugins, and themes installable from the app or `etude market`. |
-| **Notebook** | A tree of 7 note kinds (`page`, `folder`, `canvas`, `pdf`, `file`, `web`, `kanban`) stored in the collection alongside live local folders opened straight from disk. |
-| **Plugins** | Desktop and web extensions running in sandboxed iframes (`sandbox="allow-scripts"`) with strict CSP headers and explicit, revocable permissions (such as the bundled Pomodoro plugin). |
+| **Home (Morning Desk)** | The `/start` daily workspace snapshot (`etude home`, `home_summary` MCP tool) showing learner state, today's due/overdue/warm-up counts, Jump Back In recent notes/decks/chats, 7-day upcoming schedule, and non-destructive backlog spreading. |
+| **Notebook** | A tree of 7 note kinds (`page`, `folder`, `canvas`, `pdf`, `file`, `web`, `kanban`) with interactive image resize/align, direct side-by-side columns, and tri-state to-dos stored in the collection alongside live local folders opened straight from disk. |
+| **Local Calendar** | Local-first SQLite calendars and recurring RFC 5545 `RRULE` events (with IANA timezone/DST support, Day/Week/Month/Year views, FSRS due-card forecasts, note/deck links, `.ics` import/export, and desktop subscriptions) alongside the unified Agenda timeline. |
+| **Plugins** | Desktop and web extensions running in sandboxed iframes (`sandbox="allow-scripts"`) with strict CSP headers, explicit revocable permissions, declarative `ui.style` sanitized CSS, `ui.layout` shell overrides, `ui.screen` full-screen views, the bundled **Interface Studio** starter, and `Ctrl+Shift+Alt+0` Safe Mode. |
 | **Courses** | Self-contained interactive HTML courses (`etude: "course/1"`, up to 16 MiB) displayed in Library, served in a sandboxed iframe with live theme sync and SQLite progress persistence. |
 
 ## End-to-end card lifecycle
@@ -83,10 +85,10 @@ A card type can declare a default `"scheduler"` (for instance, `typing` and `fli
 
 Etude's core engine (`src/core/`) has no HTTP dependency and runs identically across four surfaces:
 
-- **Desktop app (Electron):** Bundles the Node/Hono local server (`src/server/`) and React/Vite UI (`web/`), or attaches to an existing `etude serve` process or remote instance (`ETUDE_REMOTE`).
+- **Desktop app (Electron):** Bundles the Node/Hono local server (`src/server/`, including the multiplexed `/api/ws` WebSocket) and React/Vite UI (`web/`), with 10 customizable sidebar items, 5 workspace presets, 5 startup home choices, and 9 built-in themes (`midnight` default), or attaches to an existing `etude serve` process or remote instance (`ETUDE_REMOTE`).
 - **Web app (`etude.study/app/`):** Runs the exact same core engine and Hono routes inside a Web Worker backed by SQLite WebAssembly (`@sqlite.org/sqlite-wasm`) and OPFS — no backend server needed.
-- **CLI (`etude`):** Opens the SQLite database directly in WAL mode (so you can run CLI commands while the desktop app or `etude serve` is open).
-- **MCP server (`etude mcp`):** Exposes Notebook and engine tools over stdio using the same direct WAL-mode database access.
+- **CLI (`etude`):** Opens the SQLite database directly in WAL mode (381 visible commands across 32 groups, so you can run CLI commands while the desktop app or `etude serve` is open).
+- **MCP server (`etude mcp`):** Exposes 19 structured tools (15 in `--core`, 9 in `--read-only`) over stdio for Home, Notebook, Local Calendar, read-only plugin info, declarative JSON + Manim-TS Widget UI Kit, and the full CLI using the same direct WAL-mode database access.
 
 ## Where data lives on disk
 

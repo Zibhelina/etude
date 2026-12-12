@@ -123,9 +123,9 @@ If a plugin stylesheet or layout ever makes Etude hard to use, pause every inter
 
 While Safe Mode is active, all plugin `<style>` tags, `data-etude-ui-*` layout attributes, and custom home-screen redirects are suspended, and a persistent recovery bar stays pinned at the bottom of the window with **Open Plugins** and **Exit Safe Mode** actions. You can also clear all runtime overrides at once with **Reset all interface styles**.
 
-### Bundled starter: Interface Studio
+### Pre-installed starter: Interface Studio
 
-Etude ships a free bundled **Interface Studio** plugin (`examples/plugins/interface-studio/`), installable from **Settings -> Plugins** (never auto-enabled):
+Etude ships a free bundled **Interface Studio** plugin (`examples/plugins/interface-studio/`) that is pre-installed and enabled by default once per new collection (and stays disabled or uninstalled if you turn it off or remove it in **Settings -> Plugins**):
 
 - **Presets**: 6 one-click visual presets (*Default Etude*, *Minimal Focus*, *Right Sidebar*, *Brutalist Sharp*, *Editorial Paper*, *Compact Power*) with wireframe thumbnails.
 - **Layout**: sidebar side and width, density, corner radii, surface treatment, `Aa` font-pairing tiles, and quiet chrome visibility toggles.

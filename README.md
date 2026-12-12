@@ -33,19 +33,19 @@ Classic flashcards test recognition: you see the front, think of the back, flip 
 | Math answers | Shown, never checked | Typed with live rendering, graded by equivalence (`x(x+1)` = `x^2+x`) |
 | Notes and courses | A separate app | Built-in Notebook (pages, canvases, Kanban, PDFs, disk folders) and Courses |
 | Exam dates | Intervals ignore them | Deadlines pull every card in before the exam and show up in Agenda |
-| Automation | Add-ons, or editing the database | 366 CLI commands with JSON output, plus `etude mcp` and in-app agents |
+| Automation | Add-ons, or editing the database | 381 CLI commands across 32 groups with JSON output, plus 19 MCP tools (`etude mcp`) and in-app agents |
 
 ## How Etude compares
 
 | Feature | Etude | Anki | RemNote | Quizlet | Notion | Obsidian |
 |---|---|---|---|---|---|---|
 | Primary role | Flashcards, local notes & AI agents | Spaced-repetition flashcards | Outliner notes & flashcards | Quick vocab sets | Cloud workspace & wikis | Local Markdown vault |
-| Cards & grading | 28+ programmable HTML/CSS/JS types; script & AI grading | HTML templates; self-rating | Basic, cloze & occlusion; self-rating | Term/definition & games | None native | Via community plugins |
-| Spaced repetition | **FSRS-6** default, exam deadlines & pluggable schedulers | FSRS (opt-in) & SM-2 | FSRS & SM-2 (exam mode on Pro) | Adaptive Learn (not long-term SRS) | None native | Via community plugins |
-| Note-taking | Clean block pages, math, code, canvas, Kanban, PDFs | None | Outliner + PDFs (3 free) | None | Rich blocks & databases | Plain Markdown & canvas |
-| Onboarding & UI | 5 workspace presets (*Simple Flashcards* to *Full Study*), hide any tab, 7 themes + Interface Studio UI plugins (Safe Mode), 18 languages | Steep setup; UI tweaks require add-ons | Fixed outliner UI | Fast start, ads on free tier, zero customization | Fixed cloud UI | CSS snippets & themes |
+| Cards & grading | 32 built-in & showcase programmable HTML/CSS/JS types; script & AI grading | HTML templates; self-rating | Basic, cloze & occlusion; self-rating | Term/definition & games | None native | Via community plugins |
+| Spaced repetition | **FSRS-6** default, exam deadlines, Easy Days, load balance & pluggable schedulers | FSRS (opt-in) & SM-2 | FSRS & SM-2 (exam mode on Pro) | Adaptive Learn (not long-term SRS) | None native | Via community plugins |
+| Note-taking | Clean block pages, math, code, canvas, Kanban, PDFs, local Calendar | None | Outliner + PDFs (3 free) | None | Rich blocks & databases | Plain Markdown & canvas |
+| Onboarding & UI | Home Morning Desk (`/start`), 5 workspace presets, hide any of 10 sidebar items, 9 themes + Interface Studio UI plugins (Safe Mode), 18 languages | Steep setup; UI tweaks require add-ons | Fixed outliner UI | Fast start, ads on free tier, zero customization | Fixed cloud UI | CSS snippets & themes |
 | Storage & privacy | Local SQLite + plain disk folders; optional E2E Sync | Local SQLite; AnkiWeb (not E2E) | Cloud-first with offline cache | Cloud-only | Cloud-first with cached pages | Local Markdown; optional E2E Sync |
-| AI & automation | Built-in Ask, ACP, `etude mcp`, 366 CLI commands, free BYOK | Third-party add-ons | Built-in AI on paid plans | Built-in AI on Plus plans | Notion AI on Business ($20/mo+) | Third-party plugins |
+| AI & automation | Built-in Ask, ACP, `etude mcp` (19 tools / 15 `--core`), 381 CLI commands, free BYOK | Third-party add-ons | Built-in AI on paid plans | Built-in AI on Plus plans | Notion AI on Business ($20/mo+) | Third-party plugins |
 | Sharing & import | Market, JSON packs, links, shared folders & `.apkg` import | Huge AnkiWeb deck library | Shared decks & docs | Huge library of user sets | Real-time team sharing | Paid Publish or folder sync |
 | License | **AGPL-3.0** (open source) | AGPL-3.0 desktop/Android | Proprietary | Proprietary | Proprietary | Proprietary |
 | Core pricing | Free forever; optional Sync + AI from $5/mo | Free desktop/Android; $24.99 iOS | Free tier; Pro $8–10/mo, AI $18–20/mo | Free (capped); Plus ~$8–10/mo | Free tier; Plus $10–12/mo, Business $20–24/mo | Free core; Sync $4–10/mo |
@@ -57,8 +57,8 @@ Classic flashcards test recognition: you see the front, think of the back, flip 
 You never need to write HTML/JS, configure templates, or self-host a server to use Etude:
 
 - **Instant start for everyday flashcards:** Open [etude.study/app](https://etude.study/app/) with zero account or install the native desktop app. First-run onboarding offers **5 workspace presets** (*Simple Flashcards*, *Note-Taking*, *Calendar*, *AI Agents*, or *Full Study*) and **3 comfort levels** (*Simple*, *Standard*, *Tinker*) — every step is skippable, and built-in `basic`, `cloze`, `typed`, and `occlusion` cards work out of the box for languages, medicine, anatomy, and general study.
-- **Zero-clutter interface in 18 languages:** Right-click any sidebar item to hide screens you don't use (non-destructive). Even if you want a custom interactive card or mini-game, Ask Etude can generate it from plain English so non-technical learners never touch code.
-- **Make it your personal space without lock-in:** Customize across **7 built-in themes**, a live CSS editor, remappable shortcuts, and declarative UI plugins (**Interface Studio** for custom styles, layouts, and screens) protected by one-key **Safe Mode** (`Ctrl+Shift+Alt+0`). Your data lives locally in SQLite and plain Markdown / `.etude` files, immune to cloud shutdowns — and Etude's core update principle is widening flexibility and user control rather than forcing rigid redesigns (36 public releases shipped in 6 weeks from `v2.0.0` to `v3.8.4`, AGPL-3.0).
+- **Zero-clutter interface in 18 languages:** Right-click any of the **10 desktop sidebar items** (starting with `/start` Home) to hide screens you don't use (non-destructive), and choose any of **5 startup home screens** (`/start`, `/`, `/notes`, `/agents`, `/agenda`). Even if you want a custom interactive card or mini-game, Ask Etude can generate it from plain English so non-technical learners never touch code.
+- **Make it your personal space without lock-in:** Customize across **9 built-in themes** (`midnight` default, `system`, `snow`, `night`, `graphite`, `dusk`, `contrast`, `daylight`, `paper`), a live CSS editor, remappable shortcuts, and declarative UI plugins (**Interface Studio** pre-installed for `ui.style`, `ui.layout`, and `ui.screen`) protected by one-key **Safe Mode** (`Ctrl+Shift+Alt+0`). Your data lives locally in SQLite and plain Markdown / `.etude` files, immune to cloud shutdowns — and Etude's core update principle is widening flexibility and user control rather than forcing rigid redesigns (45 public releases shipped from `v2.0.0` through `v3.8.13`, AGPL-3.0).
 
 ## With AI or without it
 
@@ -145,18 +145,19 @@ These are some of the first decks:
 
 The Market also carries Morse code, the Showcase, single card types, courses, plugins and community themes including Catppuccin, Gruvbox, Nord, Tokyo Night, Rosé Pine and Dracula.
 
-## Notebook, local folders, Courses and Agenda
+## Home, Notebook, Calendar, local folders and Courses
 
-Etude includes a full workspace alongside your decks so notes, boards, PDFs and exercises live next to the cards they produce.
+Etude includes a daily Morning Desk and full study workspace alongside your decks so focus queues, schedules, notes, boards, PDFs and exercises live next to the cards they produce.
 
 ![Kanban board in Notebook with card covers, labels, due dates, checklists and column limits](docs/screenshots/kanban.png)
 
-- **Rich block pages.** Edit with `/` commands and Markdown shortcuts: headings, to-dos, callouts, toggles, tables, multi-column layouts, `$math$` and `$$` equations (KaTeX), syntax-highlighted code blocks, **Pseudocode mode** (numbered lines with inline KaTeX math), runnable Python (Pyodide) and JavaScript blocks, live sandboxed HTML widgets, embedded flashcards (`/cards`, `/create-card`), `[[wiki links]]`, backlinks and an interactive note graph.
-- **Canvases, Kanban boards, PDFs and files.** Draw on Excalidraw canvases (standalone or embedded), organize tasks on Kanban boards with card sheets, due dates, labels and column limits (exportable to Obsidian Kanban Markdown), read PDFs with chapter outlines and thumbnails, edit plain code/text files (with optional Vim bindings), and embed live web files, canvases or boards inside any page with `/portal`.
-- **Tabs, split panes and zoom.** Open notes, chats and desktop screens (Library, Browse, Stats, Market, Settings, Study, Courses) as tabs, organize them into colored tab groups, split up to four panes side by side, and zoom panes independently.
+- **Home / Morning Desk (`/start`).** Start each day with a calm daily focus summary: due/overdue counts, interactive deck fan, MiniMonth calendar, Jump Back In Notebook preview shelf, review-only **warm-up queue** (`study next --warmup`), and **non-destructive backlog spreading** (`etude home spread-backlog` / `undo-spread`) that redistributes overdue cards across days without touching FSRS stability or history.
+- **Local SQLite Calendar & Agenda.** Manage local calendars and recurring RFC 5545 `RRULE` events with per-event IANA timezones, `.ics` import/export and external feed subscriptions, linked notes/decks, daily FSRS due-card forecasts, and a unified **Agenda** of exam deadlines and Kanban card due dates (`etude calendar`, `etude agenda list`).
+- **Rich block pages.** Edit with `/` commands and Markdown shortcuts: headings, tri-state to-dos (`- [ ]` open, `- [/]` partial/in-progress, `- [x]` done), callouts, toggles, tables, drag-to-arrange **side-by-side columns**, **resizable & alignable images** (`left` / `center` / `right`, `![alt|320](src)`), `$math$` and `$$` equations (KaTeX), syntax-highlighted code blocks, **Pseudocode mode** (numbered lines with inline KaTeX math), runnable Python (Pyodide) and JavaScript blocks, live sandboxed HTML widgets, embedded flashcards (`/cards`, `/create-card`), `[[wiki links]]`, backlinks and an interactive note graph.
+- **Canvases, Kanban boards, PDFs and files.** Draw on Excalidraw canvases (standalone, embedded, or edited atomically via `note canvas batch`), organize tasks on Kanban boards with card sheets, due dates, labels and column limits (exportable to Obsidian Kanban Markdown), read PDFs with chapter outlines and thumbnails, edit plain code/text files (with optional Vim bindings), and embed live web files, canvases or boards inside any page with `/portal`.
+- **Tabs, split panes and zoom.** Open notes, chats and desktop screens (Home, Library, Browse, Stats, Calendar, Market, Settings, Study, Courses) as tabs, organize them into colored tab groups, split up to four panes side by side, and zoom panes independently.
 - **Local folders on disk.** Open any existing folder (such as an Obsidian vault) in place without copying or importing. Markdown, code, PDFs and HTML stay in their native formats on disk, native Etude pages save as `.etude` files beside them, outside edits merge live, and Sync can carry local folders across devices. See [docs/folders.md](docs/folders.md).
 - **Courses.** Import standalone HTML or Course Kit (`course/1`) packages into your Library alongside decks, run them in a sandboxed viewer with live theme sync and saved local progress, and manage them with `etude course`.
-- **Agenda.** View all deck exam deadlines and Kanban card due dates together in one place (or via `etude agenda list`).
 - **Built-in Notebook tutorial.** Fresh collections include a guided Notes showcase folder (re-addable anytime with `etude note tutorial`).
 
 ## Sync and shared notes
@@ -168,13 +169,13 @@ Etude includes a full workspace alongside your decks so notes, boards, PDFs and 
 
 ![Ask Etude: Quiet Presence assistant with voice dictation, thinking level controls and quick actions](docs/screenshots/ask.png)
 
-- **In-app Ask panel.** Press `Ctrl+J` (`⌘+J` on Mac) or click the corner launcher to chat with Etude or your own agent profiles. Agents can run Etude commands, attach images/PDFs/Anki packages, dictate prompts by voice (local offline or cloud STT), read replies aloud (TTS), stream rich replies (interactive HTML widgets, charts, inline reviewable flashcards and side-by-side layouts), accept mid-turn **Steer** instructions, and take automatic collection snapshots so any reply that changed data can be undone in one click. Destructive actions wait for your confirmation according to your permission level (`ask`, `dangerous` or `allow`).
-- **Bring your own computer agent (ACP).** Connect Hermes, Antigravity (`agy acp`), Claude Code, Codex, Gemini CLI or any custom Agent Client Protocol command directly inside Ask, complete with live tool steps, permission prompts and background-task tracking. See [docs/agent.md](docs/agent.md).
-- **MCP server.** Run `etude mcp` (for example `claude mcp add etude -- etude mcp`) to expose your collection, decks and Notebook directly to external MCP clients — even while the Etude desktop app is open. See [docs/mcp.md](docs/mcp.md).
+- **In-app Ask panel.** Press `Ctrl+J` (`⌘+J` on Mac) or click the corner launcher to chat with Etude or your own agent profiles. Write in a live-markdown CodeMirror 6 composer with a fullscreen page editor (`Ctrl/⌘+Shift+E`), offline 18-locale typing corrector, message **Edit & rewind** (`etude agent edit`), non-disruptive **`/btw` side chats**, mid-turn **Steer**, voice dictation (local offline or cloud STT) and read-aloud TTS, and automatic collection undo snapshots. Rich replies support **declarative JSON & Manim-TS WebGL2 widgets** (`tree`, `graph`, `plane`, `trace`, `plot`, `surface3d`, `equation`, `manim`), frameless `.ew-*` HTML widgets, charts, inline ```` ```answer ```` LaTeX cards, reviewable flashcards, and side-by-side layouts. Destructive actions wait for your confirmation according to your permission level (`ask`, `dangerous` or `allow`).
+- **Bring your own computer agent (ACP).** Connect Hermes, Antigravity (`agy acp`), Claude Code, Codex, Gemini CLI or any custom Agent Client Protocol command directly inside Ask, complete with per-chat working folders, live tool steps, permission prompts, and **Claude Code & Hermes background-task tracking** (`etude agent tasks`). See [docs/agent.md](docs/agent.md).
+- **MCP server.** Run `etude mcp` (for example `claude mcp add etude -- etude mcp`, or `--core` for the compact 15-tool profile) to expose 19 MCP tools for Home, notes, calendars, read-only plugin inspection, widgets, and the full CLI directly to external MCP clients — even while the Etude desktop app is open. See [docs/mcp.md](docs/mcp.md).
 
 ## Plugins
 
-Plugins extend Etude on desktop and web (mobile stays plugin-free). Every plugin runs inside a sandboxed iframe (`sandbox="allow-scripts"`) with a strict Content-Security-Policy and explicit, revocable permissions, managed through Settings → Plugins or `etude plugin`. Pomodoro ships as a bundled starter plugin. See [docs/plugins.md](docs/plugins.md).
+Plugins extend Etude on desktop and web (mobile stays plugin-free). Every plugin runs inside a sandboxed iframe (`sandbox="allow-scripts"`) with a strict Content-Security-Policy and explicit, revocable permissions, managed through Settings → Plugins or `etude plugin`. **Interface Studio** ships pre-installed for declarative `ui.style` safe CSS, `ui.layout` shell overrides, and `ui.screen` custom views (protected by one-key Safe Mode `Ctrl+Shift+Alt+0`), alongside the bundled Pomodoro starter plugin. See [docs/plugins.md](docs/plugins.md).
 
 ## What you can do with it
 
@@ -194,15 +195,15 @@ Plugins extend Etude on desktop and web (mobile stays plugin-free). Every plugin
 - **Programmable card types.** Twelve built-in types ship as editable files: basic, typed answer, cloze, numeric, multiple choice, match, order, free answer, math, code, drawing and image occlusion. Custom types are written the same way, organized in folders, can bundle shared assets (3D models, maps, data), and edit in the app with a live preview.
 - **Four kinds of grader.** `self` (you rate), `script` (checked by code, with partial credit and optional retry hints), `ai` (a decision model plus feedback) and `hybrid` (a script that hands the cases it can't decide to the AI). Grading instructions cascade from the item's rubric through its tags, decks and type.
 - **AI providers you choose.** Use Etude's hosted AI option, sign in with your ChatGPT Plus or Pro plan, or add an API key. The API defaults use OpenRouter (`liquid/d1-ultra` for verdicts, a fast chat model for feedback and a vision model for drawings), and any OpenAI-compatible endpoint works, including local llama.cpp or Ollama. AI stays off until you enable it.
-- **FSRS-6 scheduling & pluggable schedulers.** Learning steps, fuzz, per-deck daily limits, new and review ordering, sibling burying, suggested ratings, exam deadlines, practice ahead, undo, history replay and built-in **FSRS Optimize**. Swap FSRS per deck for `drill`, `leitner`, or your own `schedule.js`, plus adaptive drills and prerequisite gating (`concept::` / `needs::`).
-- **Deck tree, Deck Homes and Search.** Drag decks to nest or reorder, inherit presets down the tree, attach custom Deck Home pages, and query anything with the unified search language across Browse, filtered study and CLI.
-- **Notebook, Local Folders, Courses and Agenda.** Rich pages, Excalidraw canvases, Kanban boards, PDFs, plain code/Markdown files, live portals, disk folders, Course Kit packages and unified deadline views.
-- **End-to-end encrypted Sync and Shared Spaces.** Offline-first sync (Etude Sync or folder sync) plus live collaborative shared Notebook folders.
-- **Ask Etude, external ACP agents and MCP.** Customizable agent profiles, model or local-agent brains, mid-turn steering, rich interactive replies, collection undo snapshots and `etude mcp`.
-- **Sandboxed Plugins.** Desktop and web extensions with explicit permissions and bundled Pomodoro.
+- **FSRS-6 scheduling & pluggable schedulers.** Collection-wide FSRS defaults (`etude settings`), **Easy Days** weekday multipliers, **Load Balance**, **Today-only daily limits** (`--today`), automatic **Leech** tagging/suspension (`leechThreshold` / `leechAction`), learning steps, fuzz, new and review ordering, sibling burying, suggested ratings, exam deadlines, warm-up queues, non-destructive backlog spreading, practice ahead, undo, history replay, review UX options (`maxAnswerSeconds`, `audioAutoplay`, `audioInterruptOnAnswer`, `minimalReviewChrome`, `reduceMotion`), and built-in **FSRS Optimize** (with `optimizeIgnoreBefore`). Swap FSRS per deck for `drill`, `leitner`, or your own `schedule.js`, plus adaptive drills and prerequisite gating (`concept::` / `needs::`).
+- **Home, Deck tree, Deck Homes and Search.** Daily Morning Desk (`/start`), drag-to-nest decks, inherit presets down the tree, attach custom Deck Home pages, and query anything with the unified search language across Browse, filtered study and CLI.
+- **Notebook, Calendar, Local Folders and Courses.** Rich pages with tri-state to-dos and resizable/alignable images, Excalidraw canvases, Kanban boards, PDFs, plain code/Markdown files, live portals, local SQLite Calendar with RRULE and `.ics` sync, disk folders, Course Kit packages and unified Agenda views.
+- **End-to-end encrypted Sync and Shared Spaces.** Offline-first sync (Etude Sync or folder sync, including Notebook and Ask chats) plus live collaborative shared Notebook folders.
+- **Ask Etude, external ACP agents and MCP.** Customizable agent profiles, model or local-agent brains, `/btw` side chats, message edit/rewind, mid-turn steering, live-markdown fullscreen composer, declarative JSON + Manim-TS widgets, Claude Code & Hermes background tasks, collection undo snapshots, and `etude mcp` (19 tools / 15 in `--core`).
+- **Sandboxed Plugins.** Desktop and web extensions with explicit permissions, pre-installed **Interface Studio** (`ui.style`, `ui.layout`, `ui.screen`, Safe Mode `Ctrl+Shift+Alt+0`), and bundled Pomodoro.
 - **Statistics and opt-in Activity.** Recall now against target, true retention, streaks, forgetting curve, memory strength, 24-hour study clock, exam forecast, recall per tag, per-scheduler metrics and optional local-only Activity time/typing stats (`etude activity`, off by default and never synced).
-- **Themes, languages and zoom.** Nine built-in themes (`midnight` default, `system`, `snow`, `night`, `graphite`, `dusk`, `contrast`, `daylight`, `paper`), nine preset accent colors (plus custom hex), custom CSS themes, **18 interface languages**, and global plus per-pane zoom.
-- **Complete CLI and Packs.** 366 CLI commands with stable JSON output, machine-readable `etude commands` catalog, `--dry-run` on 118 write commands, idempotent JSON Packs, Anki `.apkg`/`.colpkg` import ([docs/anki.md](docs/anki.md)), one-click GitHub updates (`etude update`) and the [Market](docs/market.md).
+- **Themes, languages and zoom.** Nine built-in themes (`midnight` default, `system`, `snow`, `night`, `graphite`, `dusk`, `contrast`, `daylight`, `paper`), nine preset accent colors (plus custom hex), custom CSS themes, **18 interface languages**, `reduceMotion`, and global plus per-pane zoom.
+- **Complete CLI and Packs.** 381 CLI commands across 32 groups with stable JSON output, machine-readable `etude commands` catalog, `--dry-run` on 124 write commands, idempotent JSON Packs, Anki `.apkg`/`.colpkg` import ([docs/anki.md](docs/anki.md)), one-click GitHub updates (`etude update`) and the [Market](docs/market.md).
 
 ## Quick start
 
@@ -358,40 +359,45 @@ etude <group> <verb> [args] [flags]
   deck      the tree, settings inheritance, presets, descriptions and grading instructions
   preset    named settings shared by several decks
   item      the content behind one or more cards
+  occlusion image occlusion cards: cover parts of an image, one card per box or group
   card      per-card scheduling: suspend, bury, reset, due dates, reschedule
   media     copy images, audio and video into the collection's media folder
   tag       hierarchical labels, with grading instructions
   type      card types: fields, template, prepare script, assets and grader
   scheduler who decides when a card comes back: FSRS, a drill, Leitner boxes or your own script
-  study     the queue, presenting a card, submitting answers, ratings, undo
-  stats     overview, forecast, recall per tag, weak cards
+  study     the queue, presenting a card, submitting answers, ratings, undo, warmup
+  home      Morning Desk daily snapshot, non-destructive backlog spreading, and recent visits
+  stats     overview, forecast, recall per tag, weak cards, adaptive skills
   agenda    unified view of deck exam deadlines and Kanban due dates
+  calendar  local-first calendars, recurring RRULE events, and .ics import/export/subscriptions
   note      Notebook pages, folders, blocks, canvases, Kanban boards, PDFs and tutorial
   folder    open, browse, edit, patch and sync local folders on disk
   course    import, inspect, export and manage standalone or Course Kit packages
-  plugin    install, check, enable and manage sandboxed plugins and permissions
+  plugin    install, check, enable and manage sandboxed plugins, UI validation and permissions
   sync      end-to-end encrypted cross-device Sync (cloud or shared folder)
   share     encrypted shared Notebook folders, invites, roles and presence
   account   Etude account sign-in, passkeys, two-step auth, devices and data export
-  agent     Ask Etude conversations, prompts, models and undo snapshots
+  agent     Ask Etude conversations, prompts, edit, /btw, cwd, search, tasks, models and undo
   agents    agent profiles, brains (model or external ACP), permissions and defaults
-  view      control tabs, panes, tab groups, sidebar, zoom and active screen in the open app
+  view      control tabs, panes, tab groups, sidebar items, workspace presets, home, zoom and screens
   activity  opt-in local-only time and typing statistics
-  settings  AI providers and models, day start, learn-ahead, ChatGPT sign-in
+  settings  AI providers and models, FSRS defaults, day start, review UX, ChatGPT sign-in
   theme     app colors and custom CSS
   pack      import, export, check, new
   anki      import an .apkg or .colpkg collection
-  market    browse, install and publish themes, decks, card types, courses and plugins
+  market    browse, install, vote, comment and publish themes, decks, card types, courses and plugins
   db        backups, integrity, schema version
+  feedback  send card content, translation, bug or idea reports
 
-  mcp       expose your collection and Notebook over Model Context Protocol (stdio)
+  mcp       expose your collection, Home, Notebook and Calendar over Model Context Protocol (stdio)
   serve     run the web app and HTTP API
   update    update this copy from GitHub
   search    find cards with the search language
   commands  every command as JSON: args, flags, defaults, examples, whether it writes
+  version   print the current Etude version
 ```
 
-Etude ships **366 CLI commands** with JSON output on stdout, structured `{"error", "code"}` errors on stderr with distinct exit codes, and `--dry-run` on 118 write commands (check `etude commands` for per-command flags). [docs/cli.md](docs/cli.md) has recipes and the full reference.
+Etude ships **381 CLI commands across 32 groups** with JSON output on stdout, structured `{"error", "code"}` errors on stderr with distinct exit codes, and `--dry-run` on 124 write commands (check `etude commands` for per-command flags). [docs/cli.md](docs/cli.md) has recipes and the full reference.
 
 Agents that use Etude should read [skill/SKILL.md](skill/SKILL.md). It can be dropped into an agent's skills folder as is.
 
@@ -444,7 +450,7 @@ src/core/     the engine, no HTTP: SQLite store (node:sqlite or WASM), FSRS and 
               folders, Sync, shared spaces, plugins, courses, Ask/ACP agents and packs
 src/server/   Hono HTTP API, strict CSRF/CSP middleware, card/plugin/course frame documents,
               static assets for the web app
-src/cli/      the etude CLI (366 commands) and stdio MCP server
+src/cli/      the etude CLI (381 commands across 32 groups) and stdio MCP server (19 tools)
 src/browser/  serverless WebAssembly build (SQLite WASM + worker running the same Hono API
               for etude.study/app and mobile shells)
 runtime/      runtime.js, mathexpr.js and card.css loaded inside every card frame

@@ -1,13 +1,13 @@
 ---
 title: Local HTTP API & Embeds
-description: Reference for Etude's local HTTP API (127.0.0.1:4610), bearer authentication, DNS rebinding and CSRF guards, domain-grouped endpoints, and the /embed flashcard widget with its lotus: 1 postMessage protocol.
+description: Reference for Etude's local HTTP API (127.0.0.1:4610), multiplexed /api/ws WebSocket, bearer authentication, DNS rebinding and CSRF guards, Home, Calendar, Study, Ask, and Plugin endpoints, plus the /embed flashcard widget.
 section: Reference
 order: 22
 schema: article
-last-updated: 2026-12-08
+last-updated: 2026-12-12
 ---
 
-`etude serve` runs a local Hono HTTP server that powers the web UI, desktop app, and integrations over JSON REST endpoints. It binds strictly to **`127.0.0.1:4610`** by default, requires an explicit bearer token before binding to any non-loopback interface, and exposes an `/embed` study widget route for embedding live flashcards in external dashboards, docs, or chat clients.
+`etude serve` runs a local Hono HTTP server that powers the web UI, desktop app, and integrations over JSON REST endpoints and a multiplexed realtime WebSocket (`/api/ws`). It binds strictly to **`127.0.0.1:4610`** by default, requires an explicit bearer token before binding to any non-loopback interface, and exposes an `/embed` study widget route for embedding live flashcards in external dashboards, docs, or chat clients.
 
 ## Server binding, authentication & request rules
 
@@ -25,14 +25,23 @@ etude serve --allow-host study.example.com --token "$ETUDE_TOKEN"
 ```
 
 - **Environment variables:** `ETUDE_HOST` (default `127.0.0.1`), `ETUDE_PORT` (default `4610`), `ETUDE_TOKEN`, `ETUDE_ALLOW_HOSTS`, `ETUDE_DB`, `ETUDE_HOME`.
-- **Bearer authentication:** When `--token` / `ETUDE_TOKEN` is set, every `/api/*` request must include `Authorization: Bearer <token>` (or `?token=<token>`, which the web UI strips from the address bar immediately). Unauthenticated requests receive `401`. Note that `/frame/*`, `/runtime/*`, `/type-assets/*`, and `/media/*` are served without token auth so sandboxed opaque-origin iframes can load them.
+- **Bearer authentication:** When `--token` / `ETUDE_TOKEN` is set, every `/api/*` request (including `/api/ws` upgrades) must include `Authorization: Bearer <token>` (or `?token=<token>`, which the web UI strips from the address bar immediately). Unauthenticated requests receive `401`. Note that `/frame/*`, `/runtime/*`, `/type-assets/*`, and `/media/*` are served without token auth so sandboxed opaque-origin iframes can load them.
 - **DNS rebinding protection:** Without a remote token, Etude only answers `Host` headers matching `localhost`, `*.localhost`, `127.x.x.x`, `[::1]`, `*.ts.net` (Tailscale MagicDNS), or explicitly allowed names (`--allow-host`). Other hostnames receive `421`. On localhost, this check stays active even when `--token` is set.
-- **CSRF & `Content-Type` enforcement:** Every mutating `/api/*` request (`POST`, `PUT`, `PATCH`, `DELETE`) must send `Content-Type: application/json` (else `415`)—except binary `application/octet-stream` uploads on `POST /api/anki/import`, `POST /api/media`, and `POST /api/agent/conversations/:id/attachments`. Any `Origin: null` or cross-origin non-loopback `Origin` header is rejected with `403`.
+- **CSRF & `Content-Type` enforcement:** Every mutating `/api/*` request (`POST`, `PUT`, `PATCH`, `DELETE`) must send `Content-Type: application/json` (else `415`)—except binary `application/octet-stream` uploads on `POST /api/anki/import`, `POST /api/media`, and `POST /api/agent/conversations/:id/attachments`. Any `Origin: null` or cross-origin non-loopback `Origin` header is rejected with `403` (including on `/api/ws` upgrades to prevent cross-site WebSocket hijacking).
 - **Headers & TLS:** Every response sets `Referrer-Policy: no-referrer`. Etude speaks plain HTTP; place a TLS reverse proxy (Caddy, Nginx, Tailscale Serve) in front for remote access. The server respects `X-Forwarded-Proto` and `X-Forwarded-Host` when constructing frame URLs.
 
 ## Endpoint reference
 
-All endpoints return JSON (except raw file exports, `.ics`, media/assets, HTML frames, and SSE streams).
+All endpoints return JSON (except raw file exports, `.ics`, media/assets, HTML frames, SSE streams, and WebSocket upgrades).
+
+### Home (Morning Desk)
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/home` | Morning Desk daily snapshot (`state`, today's due/overdue/warm-up counts & decks, Jump Back In recents, upcoming 7-day exams/events/tasks, progress) |
+| `POST` | `/api/home/visit` | Record a Jump Back In visit (`{ kind, id, dwellMs?, mutated? }`; passive visits under 10 s ignored unless `mutated: true`) |
+| `POST` | `/api/home/spread-backlog` | Non-destructively spread due/overdue reviews across `days` (`2`–`30`, default `7`) without altering FSRS state; returns `undoToken` |
+| `POST` | `/api/home/spread-backlog/undo` | Restore original due timestamps from a backlog spread (`{ token? }`) |
 
 ### Decks & presets
 
@@ -59,17 +68,20 @@ All endpoints return JSON (except raw file exports, `.ics`, media/assets, HTML f
 | `GET`, `PUT` | `/api/tags` | List tags and tag metadata; update tag instructions/description |
 | `POST` | `/api/tags/rename` | Rename a tag prefix across items |
 
-### Study, watch, stats, agenda & activity
+### Study, watch, stats, calendar, agenda & activity
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| `GET` | `/api/study/counts`, `/api/study/next`, `/api/study/card/:cardId` | Queue counts, next due card, or specific card |
+| `GET` | `/api/study/counts`, `/api/study/next`, `/api/study/card/:cardId` | Queue counts, next due card, or specific card. Query params on `counts`/`next`: `deck`, `q`, `ahead=1`, `placement`, `mode=warmup`, `limit`, `noNew=1`, `order=retrievability` |
 | `POST` | `/api/study/submit`, `/api/study/record` | Grade an answer (or record a multi-run game attempt) |
 | `POST` | `/api/study/feedback`, `/api/study/rate`, `/api/study/undo` | Request on-demand AI feedback, record rating (`1`–`4` / `0`), undo latest review |
 | `GET`, `POST` | `/api/watch/list`, `/api/watch/card/:cardId`, `/api/watch/grade` | Watch-mode tour cards and demo grading |
 | `POST` | `/api/reschedule`, `/api/optimize` | Replay history after scheduler change; optimize FSRS weights |
 | `GET` | `/api/stats`, `/api/stats/skills`, `/api/stats/concepts` | Study overview/retention/metrics, adaptive skills, prerequisite concept graph |
-| `GET` | `/api/agenda`, `/api/agenda.ics` | Upcoming study workload and deadlines (JSON or iCalendar feed) |
+| `GET`, `POST`, `PATCH`, `DELETE` | `/api/calendars`, `/api/calendars/:id`, `/api/calendars/:id/sync` | List, create (local or external `.ics` subscription via `source: "subscription"` + `sourceUrl`), update, delete, or refresh subscribed calendars (sync is desktop server only) |
+| `GET`, `POST`, `PATCH`, `DELETE` | `/api/calendar/events`, `/api/calendar/events/:id` | List expanded recurring occurrences (`?start=&end=&calendars=&q=&includeCancelled=1&forecast=1`), create, fetch, update, or delete events (`scope=this\|following\|all`, `occurrenceKey`) |
+| `POST`, `GET` | `/api/calendar/import`, `/api/calendar/export.ics` | Idempotent `.ics` import (`{ ics, calendarId?, calendarName?, color? }`) and `.ics` download (`?calendarId=`) |
+| `GET` | `/api/agenda`, `/api/agenda.ics` | Upcoming study workload, exam deadlines, and Kanban due dates (JSON or iCalendar feed) |
 | `GET`, `PATCH`, `POST`, `DELETE` | `/api/activity`, `/api/activity/summary` | Local activity log preferences, recording, clearing, and summary |
 
 ### Notebook & local folders
@@ -118,15 +130,17 @@ All endpoints return JSON (except raw file exports, `.ics`, media/assets, HTML f
 | `GET`, `POST` | `/api/chatgpt/status`, `/api/chatgpt/login`, `/api/chatgpt/cancel`, `/api/chatgpt/logout` | Manage ChatGPT Plus/Pro OAuth session |
 | `GET`, `PUT`, `DELETE` | `/api/themes`, `/api/themes/:id`, `/api/theme` | Manage custom themes and active theme selection |
 
-### Courses, plugins & Market
+### Courses, plugins, Market & feedback
 
 | Method | Path | Purpose |
 | --- | --- | --- |
 | `GET`, `POST`, `DELETE` | `/api/courses`, `/api/courses/:id`, `/api/courses/import`, `/api/courses/:id/export` | List, inspect, import, export, or delete interactive courses |
 | `GET`, `PUT`, `DELETE` | `/api/courses/:id/progress` | Persist or reset course progress state |
 | `GET`, `POST`, `PATCH`, `DELETE` | `/api/plugins`, `/api/plugins/install`, `/api/plugins/install-bundled`, `/api/plugins/:id` | Install, enable/disable, update permissions, or uninstall plugins |
+| `GET` | `/api/plugins/:id/styles` | Return sanitized manifest `ui.style` stylesheets for an installed plugin |
 | `GET`, `PUT`, `POST` | `/api/plugins/:id/kv`, `/api/plugins/:id/kv/:key`, `/api/plugins/:id/events` | Per-plugin KV storage and append-only event log |
 | `GET`, `POST` | `/api/market`, `/api/market/entry/:kind/:id`, `/api/market/install`, `/api/market/forget`, `/api/market/publish`, `/api/market/coming-soon`, `/api/market/hidden-authors` | Browse, install, publish, and manage Market entries (covers & media served via `/api/market/cover/...` and `/api/market/media/...`) |
+| `POST` | `/api/feedback` | Submit bug reports, ideas, or Market deck content/translation reports |
 | `GET`, `POST` | `/api/app-build`, `/api/update` | App version/build info and update checks |
 
 ### Sync, sharing & account
@@ -137,12 +151,13 @@ All endpoints return JSON (except raw file exports, `.ics`, media/assets, HTML f
 | `GET`, `POST`, `PATCH`, `DELETE` | `/api/share`, `/api/share/note/:id`, `/api/share/sync`, `/api/share/auto`, `/api/share/:space/invite`, `/api/share/:space/members/:member`, `/api/share/:space/accept`, `/api/share/:space/decline`, `/api/share/:space/leave`, `/api/share/:space`, `/api/share/presence`, `/api/share/:space/activity` | End-to-end encrypted shared Notebook spaces, presence, and activity |
 | `GET`, `POST`, `PUT`, `PATCH`, `DELETE` | `/api/account`, `/api/account/signin`, `/api/account/verify`, `/api/account/second-factor`, `/api/account/signout`, `/api/account/two-factor`, `/api/account/authenticator`, `/api/account/passkeys/*`, `/api/account/devices/*`, `/api/account/email/*`, `/api/account/export`, `/api/account/delete`, `/api/account/billing/*`, `/api/account/ai/*`, `/api/account/market/*`, `/api/account/library/*`, `/api/account/creator/*`, `/api/account/listings/*` | Local proxy to `etude-cloud` for account auth, 2FA/passkeys, devices, Sync billing & credits, and paid Market |
 
-### View control, Ask agent & sandboxed frames
+### Realtime WebSocket, view control, Ask agent & sandboxed frames
 
 | Method | Path | Purpose |
 | --- | --- | --- |
+| `GET` *(WS)* | `/api/ws` | Multiplexed realtime WebSocket carrying view remote commands (`view.sub`), background task updates (`tasks.sub`), and live agent turn streams (`turn.sub`) over one socket per window |
 | `PUT`, `GET` | `/api/view/owner`, `/api/view/commands`, `/api/view/state` | Live UI window/pane control backing `etude view` and `notes_view` |
-| `GET`, `POST`, `PUT`, `PATCH`, `DELETE` | `/api/agent/models`, `/api/agent/profiles/*`, `/api/agent/conversations/*`, `/api/agent/conversations/:id/messages` *(SSE)*, `/api/agent/conversations/:id/attachments`, `/api/agent/conversations/:id/shown`, `/api/agent/conversations/:id/undo`, `/api/agent/turns/:turn/{confirm,stop,steer,events}`, `/api/agent/permission`, `/api/agent/controls`, `/api/agent/cwd/check`, `/api/agent/stt/*`, `/api/agent/tts/*` | Ask Etude conversations, SSE turn streaming, confirmations, steering, undo, ACP controls, and STT/TTS |
+| `GET`, `POST`, `PUT`, `PATCH`, `DELETE` | `/api/agent/models`, `/api/agent/local-progress`, `/api/agent/profiles/*`, `/api/agent/conversations/*`, `/api/agent/conversations/search`, `/api/agent/conversations/:id/messages` *(SSE)*, `/api/agent/conversations/:id/btw`, `/api/agent/conversations/:id/attachments`, `/api/agent/conversations/:id/shown`, `/api/agent/conversations/:id/undo`, `/api/agent/tasks`, `/api/agent/conversations/:id/tasks`, `/api/agent/conversations/:id/tasks/events` *(SSE)*, `/api/agent/turns/:turn/{confirm,look,stop,steer,events}`, `/api/agent/permission`, `/api/agent/controls`, `/api/agent/cwd/check`, `/api/agent/stt/models`, `/api/agent/stt/transcribe`, `/api/agent/tts/models`, `/api/agent/tts/speak` | Ask Etude conversations, search, `/btw` side chats, SSE turn streaming, background tasks (Claude Code & Hermes), local model progress, confirmations, steering, undo, ACP controls, and STT/TTS |
 | `GET` | `/frame/:type`, `/frame-home/:name`, `/frame-plugin/:id/{main,view/:view}`, `/frame-course/:id`, `/frame-doc/:id`, `/type-assets/:type/:name`, `/media/*` | Sandboxed HTML frames, card runtime, content-hashed type assets, and collection media |
 
 ## The `/embed` flashcard widget & `lotus: 1` protocol
@@ -181,6 +196,6 @@ Any external app, chat client, or Notebook portal can embed an interactive, chro
 
 ## Related docs
 
-- [Security, Privacy & Data Flow](security) — auth, DNS rebinding, CSRF, and CSP details
+- [Security, Privacy & Data Flow](security) — auth, DNS rebinding, CSRF, CSWSH, and CSP details
 - [Ask Etude & External Agents (ACP)](ask-and-acp) — `::card{}` and `::cards{}` embeds inside chat
 - [MCP Server (etude mcp)](mcp) — driving Etude over stdio without running the HTTP server

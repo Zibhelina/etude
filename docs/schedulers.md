@@ -176,4 +176,6 @@ You see `gcd` first. Once it graduates, `inv` opens, then `rsa`.
 
 ## What stays FSRS-only
 
-Some features only make sense with FSRS and skip decks on another scheduler: the weights optimizer, exam deadlines, desired retention and learning steps, recall predictions, the forgetting curve, memory strength and true retention. Daily limits and ordering still apply to every scheduler.
+Some features only make sense with FSRS and skip decks on another scheduler: the weights optimizer (with optional `optimizeIgnoreBefore` date cutoff to ignore older review history), exam deadlines, desired retention, learning steps, **Easy Days** (`easyDays`: 7 Sun–Sat multipliers in `[0, 1]` that shift reviews away from lighter days), **Load Balance** (`enableLoadBalance`: spreads reviews within the fuzz window toward quieter upcoming days), recall predictions, the forgetting curve, memory strength and true retention.
+
+Collection-wide defaults for FSRS and study behavior (including `newPerDay`, `reviewsPerDay`, `desiredRetention`, `learningSteps`, `relearningSteps`, `newOrder`, `reviewOrder`, `newMix`, `burySiblings`, `buryReviewSiblings`, `newCardsIgnoreReviewLimit`, `leechThreshold`/`leechAction`, `maxAnswerSeconds`, and `audioAutoplay`) live in `etude settings` as the base layer below parent decks, presets and deck overrides. Daily limits, temporary today-only overrides (`todayLimits` via `etude deck set <deck> --today`), automatic leech handling (`leechThreshold` and `leechAction`: `tag` or `suspend`), and ordering still apply to every scheduler.

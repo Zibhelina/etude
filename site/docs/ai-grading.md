@@ -4,7 +4,7 @@ description: How Etude's optional AI and hybrid grading work, the instruction ca
 section: AI & Agents
 order: 15
 schema: article
-last-updated: 2026-12-08
+last-updated: 2026-12-12
 ---
 
 AI grading in Etude is **100% optional and off by default**. Deterministic types (`typed`, `numeric`, `mcq`, `order`, `match`, `cloze`, `math`, JavaScript `code` tests, and `occlusion`) always grade locally with zero network traffic. When you opt in, Etude can grade open-ended written explanations (`free`), arbitrary programming languages (`code`), handwritten drawings (`draw`), and `hybrid` fallback answers using your choice of **Etude AI hosted credits**, your **ChatGPT Plus/Pro plan**, **OpenRouter**, **6 direct API providers**, or a **100% private local LLM server**.
@@ -39,7 +39,7 @@ Etude supports **10+ AI backends** across hosted credits, OAuth plans, aggregato
 
 | Provider | Protocol (`kind`) | Auth / Env var | Endpoint | Default model | Notes |
 | --- | --- | --- | --- | --- | --- |
-| **Etude AI (hosted)** | `etude-cloud` | Signed-in Etude account (`account.json`) | `https://sync.etude.study/v1/ai/*` | `deepseek/deepseek-v4.1-flash-1017` | Uses free welcome/monthly credits, Sync plan credits, or prepaid packs. Routes through Etude's server to OpenRouter to meter credits (cards/answers are not stored). |
+| **Etude AI (hosted)** | `etude-cloud` | Signed-in Etude account (`account.json`) | `https://sync.etude.study/v1/ai/*` | `deepseek/deepseek-v4.1-flash-1017` (grading), `meta/muse-ember-1.1` (Ask chat) | Uses free welcome/monthly credits, Sync plan credits, or prepaid packs. Routes through Etude's server to OpenRouter to meter credits (cards/answers are not stored). |
 | **ChatGPT Plus / Pro** | `chatgpt` | OAuth PKCE (`etude settings chatgpt login`) | `https://api.openai.com/v1/responses` | `gpt-6.1-sol` (or account catalog) | Uses your existing ChatGPT subscription directly; tokens saved to `$ETUDE_HOME/chatgpt.json` (`0600`). |
 | **OpenRouter** | `openai-chat` + `openrouter-decisions` | `OPENROUTER_API_KEY` | `https://openrouter.ai/api/v1/chat/completions` & `/api/alpha/decisions` | `deepseek/deepseek-v4.1-flash-1017` / `liquid/d1-ultra` | Supports fast typed decision verdicts plus hundreds of chat/vision models. |
 | **Anthropic** | `anthropic` | `ANTHROPIC_API_KEY` | `https://api.anthropic.com/v1/messages` | `claude-sonnet-4-6` | Direct Anthropic Messages API (also supports Claude Opus 4.6, Haiku 4.5, vision). |
@@ -61,7 +61,7 @@ Etude supports **10+ AI backends** across hosted credits, OAuth plans, aggregato
 - **Secrets never enter SQLite or Sync:** Settings store only environment variable *names* (such as `OPENROUTER_API_KEY` or `ANTHROPIC_API_KEY`), never raw secret values. `etude settings set` explicitly refuses keys matching `apiKey`, `secret`, or `token` unless the name ends in `Env`.
 - **Owner-only `.env` file:** Keys saved through Settings or `etude settings key set` are stored in `$ETUDE_HOME/.env` with `0600` permissions (never returned by the HTTP API or CLI `settings get`, which only reports boolean `keyStatus`).
 - **ChatGPT OAuth storage:** `etude settings chatgpt login` runs a standard PKCE loopback flow on `127.0.0.1`, verifies the RS256 ID token against OpenAI's JWKS, and writes tokens atomically to `$ETUDE_HOME/chatgpt.json` (`0600`)—or iOS Keychain / Android Keystore on mobile. Rotating refresh tokens replace old ones automatically, and `logout` revokes the session with OpenAI. For headless servers, you can adopt a token file with `etude settings chatgpt import <file>`.
-- **Per-provider consent:** On iOS (and inspectable anywhere via `etude settings consent list`), Etude tracks explicit per-provider consent (`settings.aiConsent`) before sending cards or messages to any non-local host. Local loopback URLs (`localhost`, `127.x.x.x`, `::1`) never require consent. Consent stays local to the device and cannot be modified by Ask Etude or `etude mcp`.
+- **Per-provider consent:** On mobile (and inspectable anywhere via `etude settings consent list`), Etude tracks explicit per-provider consent (`settings.aiConsent`) before sending cards, chat messages, or mobile voice STT/TTS audio and text to any non-local host. Local loopback URLs (`localhost`, `127.x.x.x`, `::1`) never require consent. Consent stays local to the device and cannot be modified by Ask Etude or `etude mcp`.
 - **Feedback language:** By default `ai.language` is `"the language the card is written in"`. Set it to any language (`etude settings set ai.language="Portuguese"`) to receive consistent feedback regardless of card language.
 
 ## Configuring and testing AI from the CLI

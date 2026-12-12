@@ -4,7 +4,7 @@
 
 The value a deck uses is resolved in this order, each layer overriding the one before:
 
-1. Built-in defaults (`etude preset defaults`)
+1. Collection-wide defaults (`etude settings`, falling back to built-in `etude preset defaults`)
 2. Parent decks (their resolved settings)
 3. The deck's preset
 4. The deck's own overrides
@@ -15,7 +15,9 @@ etude deck show "Networks::Week 1"   # resolved, inherited, presetBase, own conf
 
 | Goal | Command |
 | --- | --- |
+| Change collection-wide defaults | `etude settings set newPerDay=30 desiredRetention=0.88` |
 | Change one deck only | `etude deck set <deck> key=value...` |
+| Change today-only limits for one deck | `etude deck set <deck> --today newPerDay=40 reviewsPerDay=300` (`deck unset <deck> --today` clears) |
 | Change every deck using its preset | `etude deck set <deck> key=value --to-preset` or `etude preset set <id> key=value` |
 | Reset a deck value to inherited | `etude deck unset <deck> key...` (`--all` for every override) |
 | Attach or detach a preset | `etude deck preset <deck> <id\|none>` (`--clear-overrides` so the preset fully applies) |
@@ -31,12 +33,20 @@ etude deck show "Networks::Week 1"   # resolved, inherited, presetBase, own conf
 | `relearningSteps` | `["10m"]` | steps after a lapse |
 | `maximumInterval` | 36500 | days |
 | `newPerDay` / `reviewsPerDay` | 20 / 200 | daily limits, counted across the deck and its subdecks; on an adaptive deck, across all of it, whichever subdeck is studied |
+| `todayLimits` | null | deck-only temporary limits for today (`etude deck set <deck> --today newPerDay=… reviewsPerDay=…`, cleared with `deck unset <deck> --today`) |
+| `newCardsIgnoreReviewLimit` | true | whether new cards still appear after `reviewsPerDay` is reached |
 | `newPerFace` | `{}` | a face's own new-card limit within `newPerDay`, by face name: `newPerFace.t1=5`; `0` holds a face back, `null` drops an inherited limit. `etude deck faces <deck>` lists the faces |
-| `newOrder` | added | added \| random \| deck |
-| `reviewOrder` | due | due \| retrievability \| random |
-| `newMix` | mix | new cards mixed, first or last |
+| `newOrder` | added | `added` \| `added-desc` \| `random` \| `deck` |
+| `reviewOrder` | due | `due` \| `retrievability` \| `retrievability-desc` \| `random` |
+| `newMix` | mix | new cards `mix`, `first` or `last` |
 | `deadline` | null | exam mode: an ISO date-time with offset, e.g. `2026-10-23T16:30:00-07:00` |
 | `deadlineMargin` | 12 | hours before the deadline that nothing may be due after |
+| `easyDays` | null | 7 weekday multipliers (Sun–Sat, each `0..1`, at least one `> 0`) to shift FSRS reviews away from lighter days |
+| `enableLoadBalance` | false | spread FSRS reviews within the fuzz window toward quieter upcoming days |
+| `optimizeIgnoreBefore` | null | ISO date cutoff: ignore older reviews when running `preset optimize` / `deck optimize` |
+| `leechThreshold` / `leechAction` | 8 / `tag` | automatic leech handling after N lapses (`0` disables); `tag` adds the `leech` tag, `suspend` tags and suspends the card |
+| `maxAnswerSeconds` | 60 | cap recorded per-card answer time (`0` uncapped) |
+| `audioAutoplay` | true | automatically play front/answer card audio during study |
 | `autoRate.good` / `autoRate.hard` | 0.95 / 0.5 | score thresholds for the suggested rating |
 | `autoApply` | false | the app applies the suggested rating without asking |
 | `burySiblings` | true | once a card is reviewed, the item's other new faces wait until tomorrow |
@@ -102,11 +112,21 @@ etude card list 'deck:X rated:7:1' --order lapses  # failed in the last week
 etude card list 'deck:X is:review' --order difficulty  # hardest first
 ```
 
-Leeches: tag them first (`etude item tag --query 'deck:X prop:lapses>=4' -t leech`) so they can be found again, then suspend them or rewrite them. Rewriting usually helps more: split the item, add an explanation, or change the type.
+Leeches: automatic leech handling (`leechThreshold`, default `8`, and `leechAction`: `tag` or `suspend`) tags (and optionally suspends) cards as they cross the threshold. You can also tag weak cards manually (`etude item tag --query 'deck:X prop:lapses>=4' -t leech`) and suspend or rewrite them — rewriting usually helps more: split the item, add an explanation, or change the type.
 
-## Study scopes
+## Backlogs, warm-up & study scopes
 
 `study next`, `study counts` and `stats` take `--deck` and `--query`. A query narrows the deck's queue (custom study): `etude study next --deck X --query 'tag:http'`. Daily limits still apply. To go past them for extra practice, use `study card <id>` with `--practice` when submitting or rating.
+
+For returning learners or large backlogs, use non-destructive backlog spreading and warm-up queues:
+
+```sh
+etude home spread-backlog --days 7 --dry-run          # preview spreading overdue reviews (highest retrievability first)
+etude home spread-backlog --days 7                    # leaves FSRS stability/difficulty/history untouched; returns undoToken
+etude home undo-spread [token]                        # restore untouched cards' original due timestamps
+etude study next --warmup                             # review-only warm-up queue (highest FSRS retrievability first)
+etude study next --deck X --no-new --limit 25 --order retrievability
+```
 
 ## Adaptive decks
 

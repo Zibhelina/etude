@@ -27,6 +27,8 @@ The directory form: `type.json` (id, name, description, faces, fields, grader ki
 - Use `std.looseEqual`, `std.parseNumber` and `std.within` instead of writing your own normalization.
 - Scripts run in QuickJS with no I/O and time limits (500 ms prepare and generators, 1 s grading).
 - Card frames are sandboxed iframes. The card script talks to the app through the runtime API described in `docs/types.md`, not through network calls.
-- Play recordings and sound effects with `etude.play(url)`, not `new Audio()`: in Chromium, `<audio>` in card frames can freeze when Study swaps cards (see Sound in `docs/types.md`).
+- Play recordings and sound effects with `etude.play(url)`, not `new Audio()`: in Chromium, `<audio>` in card frames can freeze when Study swaps cards (see Sound in `docs/types.md`). At study time, the app honors `audioAutoplay` and `audioInterruptOnAnswer` and replays the card's audio when the learner presses `R` outside an input.
+- Long cards get automatic sticky question pinning (`runtime/dock.js`): once the learner scrolls past the top prompt, the study screen pins a compact question header at the top so the prompt stays readable over long choices or answer boxes.
+- Decks can replace the default study-queue landing page with a custom **Deck Home** (`DeckHomeSpec`: `"queue"`, `"catalog"`, `{ "type": "<id>" }`, or a custom template) via `etude deck home "<deck>"` (`--mode catalog`, `--type <id>`, or `--template-file`); deck homes are per-deck and never inherited by subdecks.
 - Editing a built-in makes it the user's own version (`edited: true`). `etude type reset <id> --yes` restores the shipped one. Custom types can be deleted only when no items use them.
 - Test with real items too: `etude type preview <id> --item <item-id>` and `etude type test-grade <id> --item <item-id> --answer ...`.

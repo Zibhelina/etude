@@ -1,6 +1,6 @@
 # Market
 
-The **Market** tab lists themes, decks and card types other people shared. It reads a public GitHub repository, [Zibhelina/etude-market](https://github.com/Zibhelina/etude-market), so browsing and installing need no account.
+The **Market** tab lists themes, decks, card types, courses and plugins other people shared. The free catalog reads a public GitHub repository, [Zibhelina/etude-market](https://github.com/Zibhelina/etude-market) (`etude market list`), so browsing and installing need no account; paid creator decks live in the separate cloud catalog (`etude account market`, see [Account](account.md)).
 
 ## Installing
 
@@ -8,19 +8,27 @@ Open an entry and press **Install**:
 
 - a **theme** becomes one of your custom themes (**Install and use** also selects it);
 - a **deck** is imported as a pack, with the custom card types it uses;
-- a **card type** is imported with a few example cards. Its detail page runs the card live first, so you can try it before installing.
+- a **card type** is imported with a few example cards. Its detail page runs the card live first, so you can try it before installing;
+- a **course** (`--kind course`) is imported into your Library as an interactive Course package (`etude course`);
+- a **plugin** (`--kind plugin`) is verified and installed into **Settings → Plugins** (user-only; Ask Etude and `etude mcp` cannot install plugins).
 
 Installing again updates the entry in place. Items match by id, so a deck update changes content and keeps your scheduling. When the market has a newer version, the entry shows **Update**.
 
 With [Sync](sync.md), a deck you deleted, on this device or another, can't come back under the same item ids. The Market shows it as not installed once none of its items is left, and installing it again gives them fresh ids (`<id>.r1`, then `.r2` after another delete), the same on every device. The install record keeps the map, so later updates change those items, and `etude market install` lists them as `remap`. Without Sync nothing changes: a deleted deck still shows as installed, and installing it again brings back the same ids.
 
 ```sh
-etude market list --kind type
+etude market list --kind type --sort popular     # popular | liked | new | name
+etude market list --kind course --sort new
 etude market show typing-test
 etude market install typing-test --dry-run
 etude market install typing-test
 etude market installed
+etude account market                             # paid creator listings (separate from the free catalog)
 ```
+
+## Ratings, comments, hiding authors and feedback
+
+Signed-in users can view stats (`etude market stats`), vote (`market vote`), comment (`market comments`, `market comment`, `market comment-edit`, `market comment-delete`), report entries (`market report`), or block accounts (`market block`, `market unblock`, `market blocks`). Locally, `etude market hide-author <author>` / `show-author` / `hidden-authors` hides an author's entries from your catalog (pass `--all` to `market list` to include hidden authors). To report a wrong or mistranslated Market card, an app bug, or an idea directly from the app or terminal, use `etude feedback send --kind content|translation|bug|idea`.
 
 ## Entry previews
 

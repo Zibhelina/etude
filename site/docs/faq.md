@@ -4,7 +4,7 @@ description: Direct answers to common questions about Etude: whether it is hard 
 section: Start here
 order: 5
 schema: faq
-last-updated: 2026-12-08
+last-updated: 2026-12-12
 ---
 
 Direct, honest answers about how easy Etude is to use, whether you need any technical background, what is free, how it compares to other study apps, and how privacy and Sync behave.
@@ -13,7 +13,7 @@ Direct, honest answers about how easy Etude is to use, whether you need any tech
 
 ### Is Etude hard to use?
 
-No. Etude is built to feel simple, calm, and intuitive from the first minute — you install a normal desktop app (macOS, Windows, or Linux) or open [etude.study/app/](../app/) straight in your browser with no account, click **New deck**, add a card, and start reviewing. You never need to hunt for add-ons, read a manual, or tweak algorithm settings just to study. On first launch, Etude asks what you want to focus on (**5 workspace presets:** *Simple Flashcards*, *Note-Taking*, *Calendar*, *AI Agents*, or *Full Study*) and your comfort level (*Simple*, *Standard*, *Tinker*), and every step is skippable. Pick *Simple Flashcards* and everything else stays hidden until you want it; you can also right-click any sidebar item anytime to hide screens you do not use, or switch between **18 interface languages**.
+No. Etude is built to feel simple, calm, and intuitive from the first minute — you install a normal desktop app (macOS, Windows, or Linux) or open [etude.study/app/](../app/) straight in your browser with no account, land on **Home / Morning Desk (`/start`)**, click **New deck**, add a card, and start reviewing. You never need to hunt for add-ons, read a manual, or tweak algorithm settings just to study. On first launch, Etude asks what you want to focus on (**5 workspace presets:** *Full Study*, *Simple Flashcards*, *Note-Taking*, *Calendar*, or *AI Agents*) and your comfort level (*Simple*, *Standard*, *Tinker*), and every step is skippable. Pick *Simple Flashcards* and everything else stays hidden until you want it; you can also customize which of the **10 desktop sidebar items** appear, pick any of **5 startup home screens** (`/start`, `/`, `/notes`, `/agents`, `/agenda`), or switch between **18 interface languages** and **9 built-in themes** (`midnight` default).
 
 ### Do I need to know how to code (or use the terminal) to use Etude?
 
@@ -40,7 +40,7 @@ For most everyday students who want an app that simply works out of the box, yes
 
 ### Do I need to configure FSRS or tweak complex settings before studying?
 
-No. **FSRS-6** is already turned on by default with proven settings so you can start reviewing immediately. If you have an upcoming test, simply pick the exam date on your deck and Etude automatically paces your reviews so every card peaks before test day — no math, no filtered decks, and no manual tuning required.
+No. **FSRS-6** is already turned on by default with proven settings (plus optional collection-wide FSRS defaults, **Easy Days**, load balancing, warm-up queues, and non-destructive backlog spreading whenever you want them) so you can start reviewing immediately. If you have an upcoming test, simply pick the exam date on your deck and Etude automatically paces your reviews so every card peaks before test day — no math, no filtered decks, and no manual tuning required.
 
 ### Do I have to use AI, create an account, or self-host a server?
 
@@ -57,8 +57,8 @@ Yes, it is genuinely free and open source (**GNU Affero General Public License v
 Etude is built so you are **never locked in**, even if the website disappeared tomorrow:
 
 - **Local files you own forever:** Your decks live in a standard local SQLite file (`~/.etude/etude.db`) with one-click open JSON export, and local Notebook folders stay as ordinary plain Markdown (`.md`) and `.etude` files right on your disk (readable in Obsidian, VS Code, or any text editor). Nothing is trapped in a proprietary cloud.
-- **Open source (AGPL-3.0) with active velocity:** The complete source code — including the Sync server — is public on GitHub under AGPL-3.0, with **36 public releases shipped in 6 weeks** (`v2.0.0` through `v3.8.4`), 1,000+ automated tests, and public changelogs.
-- **No forced destructive redesigns:** Every layer is user-swappable: 5 workspace presets, right-click sidebar hiding, 7 built-in themes, a live CSS editor, remappable shortcuts, declarative UI plugins (**Interface Studio** with one-key **Safe Mode** `Ctrl+Shift+Alt+0` or `?safe-ui=1`), editable card types, pluggable schedulers (`fsrs`, `drill`, `leitner`, or `schedule.js`), and any AI provider (or none). Etude's core update principle is widening user flexibility and ownership rather than forcing one rigid workflow.
+- **Open source (AGPL-3.0) with active velocity:** The complete source code — including the Sync server — is public on GitHub under AGPL-3.0, with **45 public tagged releases shipped in 7 weeks** (`v2.0.0` through `v3.8.13`), 1,000+ automated tests, and public changelogs.
+- **No forced destructive redesigns:** Every layer is user-swappable: **5 workspace presets**, **5 startup home choices**, right-click hiding across **10 sidebar items**, **9 built-in themes** (`midnight` default), a live CSS editor, remappable shortcuts, declarative UI plugins (**Interface Studio** for `ui.style`, `ui.layout`, and `ui.screen` with one-key **Safe Mode** `Ctrl+Shift+Alt+0` or `?safe-ui=1`), editable card types, pluggable schedulers (`fsrs`, `drill`, `leitner`, or `schedule.js`), and any AI provider (or none). Etude's core update principle is widening user flexibility and ownership rather than forcing one rigid workflow.
 
 ### What platforms does Etude support — and can I use it on iPhone or Android for free?
 
@@ -68,7 +68,7 @@ Etude ships native desktop installers for **macOS** (Apple Silicon and Intel), *
 
 ### How does Etude compare to Anki?
 
-Etude uses the same **FSRS-6** algorithm (via `ts-fsrs` and `fsrs-rs` optimization) and imports Anki `.apkg`/`.colpkg` decks with history, while lowering the day-one barrier with a clean interface in 18 languages, 5 workspace presets (including *Simple Flashcards*), instant zero-account browser use, right-click sidebar simplification, 7 built-in themes + Interface Studio UI plugins (with Safe Mode), programmable interactive card types (math equivalence, code tests, generators, piano, chess, maps), exam-date deadline pull-in, optional AI grading, a built-in Notebook and local Calendar, 356+ CLI commands, and MCP. **Where Anki still wins:** Anki has a 15-year catalog of massive shared decks (like AnKing), legacy add-ons, free centralized AnkiWeb sync, and mature native iOS/Android apps. See the full [Etude vs Anki](../vs/anki) breakdown.
+Etude uses the same **FSRS-6** algorithm (via `ts-fsrs` and `fsrs-rs` optimization) and imports Anki `.apkg`/`.colpkg` decks with history, while lowering the day-one barrier with **Home / Morning Desk (`/start`)**, a clean interface in **18 languages**, **5 workspace presets** (including *Simple Flashcards*), instant zero-account browser use, right-click sidebar simplification, **9 built-in themes** + **Interface Studio** UI plugins (with Safe Mode), collection-wide FSRS defaults + Easy Days + non-destructive backlog spreading, programmable interactive card types (math equivalence, code tests, generators, piano, chess, maps), exam-date deadline pull-in, optional AI grading, a built-in Notebook (with interactive image resize/align, direct side-by-side columns, and tri-state to-dos) and **local SQLite Calendar**, **381 CLI commands across 32 groups**, and a **19-tool MCP server**. **Where Anki still wins:** Anki has a 15-year catalog of massive shared decks (like AnKing), legacy add-ons, free centralized AnkiWeb sync, and mature native iOS/Android apps. See the full [Etude vs Anki](../vs/anki) breakdown.
 
 ### How does Etude compare to RemNote?
 
@@ -76,7 +76,7 @@ Both combine notes and spaced repetition, but Etude is open source (AGPL-3.0), l
 
 ### How does Etude compare to Notion?
 
-Etude gives you a clean, Notion-style block editor (toggles, callouts, 2–3 column layouts, tables, KaTeX math, runnable code, Kanban boards, PDFs) stored locally on your own disk with built-in FSRS-6 flashcards and no subscription required. **Where Notion still wins:** Real-time multi-user team wikis, relational databases with complex linked views, and company-wide workspace administration. See [Etude vs Notion](../vs/notion).
+Etude gives you a clean, Notion-style block editor (toggles, callouts, interactive image resize & alignment, direct side-by-side column drag, tri-state `- [/]` to-dos, tables, KaTeX math, runnable code, Kanban boards, PDFs) stored locally on your own disk with built-in FSRS-6 flashcards, a local Calendar, and no subscription required. **Where Notion still wins:** Real-time multi-user team wikis, relational databases with complex linked views, and company-wide workspace administration. See [Etude vs Notion](../vs/notion).
 
 ### How does Etude compare to Obsidian?
 
@@ -140,6 +140,6 @@ Yes. Any item can include a sandboxed JavaScript `fields.generator` that runs wi
 
 Etude offers three native integration layers:
 
-1. **MCP server (`etude mcp`):** Connects Claude Code (`claude mcp add etude -- etude mcp`), Codex, Claude Desktop, Cursor, Windsurf, Zed, and VS Code over stdio with direct Notebook tools (`notes_read`, `notes_patch`, `notes_canvas`, `notes_kanban`, `notes_view`, etc.) plus `etude_run` for the entire CLI — even while the desktop app is open.
-2. **CLI (`etude`):** 356 commands with structured JSON stdout, `--dry-run` on 116 write commands, and a machine-readable `etude commands` schema.
-3. **In-app Ask & ACP (`Ctrl+J` / `⌘+J`):** Chat with built-in Ask Etude or plug in external computer agents over the Agent Client Protocol (Hermes, Antigravity, Claude Code, Codex, Gemini CLI, or any custom command) with live tool permissions and one-click collection undo snapshots.
+1. **MCP server (`etude mcp`):** Connects Claude Code (`claude mcp add etude -- etude mcp`), Codex, Claude Desktop, Cursor, Windsurf, Zed, and VS Code over stdio with **19 structured tools** (**15** in `--core` / `ETUDE_MCP_PROFILE=core`, **9** in `--read-only`): `home_summary`, Notebook tools (`notes_read`, `notes_patch`, `notes_canvas`, `notes_kanban`, `notes_view`, etc.), local Calendar (`calendar_read`, `calendar_write`), read-only plugin inspection (`plugins_info`), Widget UI Kit (`widget_ui`), plus `etude_help` and `etude_run` for the entire CLI — even while the desktop app is open.
+2. **CLI (`etude`):** **381 visible commands** (394 total) across **32 groups** with structured JSON stdout, `--dry-run` on **124** write commands, and a machine-readable `etude commands` schema.
+3. **In-app Ask & ACP (`Ctrl+J` / `⌘+J`):** Chat with built-in Ask Etude (featuring declarative JSON + **Manim-TS WebGL2** widgets, `/btw` side chats, CodeMirror 6 live-markdown composer, and Ask chat Sync) or plug in external computer agents over the Agent Client Protocol (Hermes, Antigravity, Claude Code, Codex, Gemini CLI, or any custom command) with live tool permissions, Claude Code & Hermes background task tracking, and one-click collection undo snapshots.

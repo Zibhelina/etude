@@ -8,34 +8,48 @@ Notes for coding agents. Two different jobs:
 ## Layout
 
 ```
-src/core/      engine.ts (every operation), model.ts, scheduler.ts (FSRS-6, deadlines), schedulers.ts (script schedulers; built-ins in schedulers/), optimize.ts (FSRS weights
-               from review history), query.ts (search language), sandbox.ts (QuickJS), ai.ts (grading providers),
-               types.ts (type loading/validation), adaptive.ts (adaptive decks: estimates, pace, levels, placement;
-               the math in learner.ts), util.ts (small shared helpers)
-src/server/    app.ts: the HTTP API the web app uses. Each route maps to an engine call.
+src/core/      engine.ts (core operations), model.ts, scheduler.ts (FSRS-6, deadlines, Easy Days, load balance),
+               schedulers.ts (script schedulers; built-ins in schedulers/), optimize.ts (FSRS weights from review
+               history), query.ts (search language), sandbox.ts (QuickJS), ai.ts & ai-providers.ts (grading &
+               model providers), types.ts (type loading/validation), adaptive.ts & learner.ts (adaptive decks),
+               home.ts (Morning Desk snapshot & backlog spreading), notes.ts / notes-edit.ts / notes-md.ts /
+               notes-schema.ts / kanban.ts / canvas-edit.ts / folders.ts (Notebook & local disk folders),
+               calendar.ts / calendar-ics.ts / calendar-schema.ts / calendar-time.ts / agenda.ts (Calendar & Agenda),
+               agent.ts / agent-guard.ts / agent-llm.ts / agent-profiles.ts / agent-show.ts / acp.ts /
+               claude-tasks.ts / hermes-tasks.ts (Ask Etude & ACP), plugins.ts / plugin-css.ts / plugin-layout.ts
+               (sandboxed plugins & UI validators), widget-spec-schema.ts / widget-spec-eval.ts / widget-ui-guide.ts
+               (declarative JSON widgets), courses.ts, market.ts, view-remote.ts, sync/, share/, anki/, util.ts
+src/server/    app.ts (Hono app & security middleware), modular routes-*.ts (collection, study, settings, market,
+               calendar, agent, frames), account.ts, sync.ts, share.ts, folders.ts, ws.ts (RFC 6455 /api/ws),
+               realtime.ts (live subscriptions & broadcasts), view-owner.ts
 src/cli/       main.ts → run.ts (parsing, errors, dry run); registry.ts (command table);
-               commands/<group>.ts (one file per noun); help.ts; pack-check.ts
+               commands/<group>.ts (one file per noun, plus mcp.ts stdio MCP server); help.ts; pack-check.ts
+src/browser/   serverless WebAssembly build (SQLite WASM + worker running the same Hono API)
 web/           React + Tailwind + shadcn/ui (Vite). Pages in web/src/pages, API client in web/src/lib/api.ts
 desktop/       the Electron app (own package.json): app.ts (window, menus, permissions, links), engine.ts (runs
                `etude serve` in a utility process with a per-launch token), find.ts (reuse or start), shell-env.ts,
                updates.ts (electron-updater, or a link, or the system), command.ts (the etude command), integrate.ts,
                preload.cjs (window.etudeDesktop, top frame only), pages/ (starting and error screens), bin/ (the
                etude launchers), build.ts (stages the app, runs electron-builder), smoke.ts, build/, aur/PKGBUILD
-runtime/       runtime.js and card.css, loaded inside every card frame
-types/         built-in card types, one directory each (same format as `etude type export`)
-docs/          packs.md, types.md, cli.md (the command reference is generated; see below)
-skill/         the portable agent skill for using Etude
+runtime/       runtime.js, dock.js, audio.js, mathexpr.js, card.css and code.css loaded inside every card frame
+types/         the 12 built-in card types, one directory each (same format as `etude type export`)
+schedulers/    built-in script schedulers (drill, leitner)
+i18n/          interface translations across 18 locales (i18n/locales/)
+site/          public website (etude.study): build.ts, docs-build.ts, site/docs/, legal/, compare/, locales/, src/
+docs/          architecture and feature guides, plus generated cli.md (see below)
+skill/         the portable agent skill and references for using Etude
 scripts/       check-pack.ts, gen-cli-docs.ts
-test/          node:test suites
+test/          node:test unit suites and Playwright E2E scripts (test/e2e/)
 ```
 
 ## Commands
 
 ```sh
 npm test                                  # node --test "test/**/*.test.ts"
-npm run typecheck                         # tsc for the server/CLI and for web/
+npm run typecheck                         # tsc for the server/CLI, web/, and src/browser/
 node src/cli/main.ts <group> <verb> ...   # the CLI from source (Node runs .ts directly)
 node scripts/gen-cli-docs.ts              # regenerate docs/cli.md after changing any command
+npm run site                              # build the public website & docs (runs site/build.ts & site/docs-build.ts)
 ETUDE_HOME=$(mktemp -d) node src/cli/main.ts ...   # scratch collection
 npm run desktop                           # the desktop app from source (installs Electron into desktop/ once)
 npm --prefix desktop run typecheck        # the desktop code needs Electron's types, so it's checked apart
@@ -44,7 +58,7 @@ node desktop/build.ts && node desktop/smoke.ts   # installers for this system in
 
 ## Conventions
 
-- **New operations go in the engine** (`src/core/engine.ts`) and are exposed by the server and the CLI. Anything the UI can do needs a CLI command. Add it to `src/cli/commands/<group>.ts` with a summary, args, flags, examples, `writes`/`dryRun`/`confirm` and an `output` shape, then regenerate `docs/cli.md`. `test/cli-docs.test.ts` fails when the docs are stale.
+- **New operations go in the engine** (`src/core/engine.ts`) and are exposed by the server and the CLI. Anything the UI can do needs a CLI command. Add it to `src/cli/commands/<group>.ts` with a summary, args, flags, examples, `writes`/`dryRun`/`confirm` and an `output` shape, then regenerate `docs/cli.md` with `node scripts/gen-cli-docs.ts` (`test/cli-docs.test.ts` fails when the docs are stale). When changing public website docs under `site/docs/`, rebuild with `npm run site` (`site/docs-build.ts` compiles the docs pages).
 - CLI output is JSON with stable keys. Errors are `CliError` with a code (`usage`, `not_found`, `validation`, `conflict`, `external`, `sync_required`). Don't print anything else on stdout.
 - Keep dependencies light: use the Node stdlib (`node:sqlite`, `util.parseArgs`, `node:test`) before adding a package.
 - Card templates run in sandboxed iframes (`allow-scripts`, opaque origin) and user scripts run in QuickJS. Don't give either more access. Private fields stay on the server until an answer is submitted.

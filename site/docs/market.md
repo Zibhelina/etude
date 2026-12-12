@@ -4,7 +4,7 @@ description: Browse, preview, install, and publish decks, interactive courses, c
 section: Sync & Sharing
 order: 14
 schema: article
-last-updated: 2026-12-08
+last-updated: 2026-12-12
 ---
 
 Etude Market is the built-in catalog for discovering and installing community **decks**, **courses**, **card types**, **plugins**, and **themes**. The free catalog is a public GitHub repository ([Zibhelina/etude-market](https://github.com/Zibhelina/etude-market)) requiring no account to browse or install; signed-in accounts can also like, comment, purchase paid decks, and sell their own decks.
@@ -23,7 +23,7 @@ Every Market entry has a `kind` corresponding to its folder in the catalog repos
 
 ## Browsing, previews & one-click installation
 
-In the app, open the **Market** tab to search, filter by kind, or sort by **Popular** (downloads), **Liked**, **New** (latest update), or **Name**. Each entry opens a product detail page with compact metadata, a swipeable screenshot/video gallery (up to 12 WebP/PNG/JPG/MP4/WebM files per entry, max 12 MiB each), full description, community likes/comments, and an **Install** or **Update** button.
+In the app, open the **Market** tab to search, filter by kind or free-only (`?filter=free`, which strictly excludes paid listings), or sort by **Popular** (downloads, the default), **Liked**, **New** (latest update), or **Name** (`popular|liked|new|name`). Each entry opens a product detail page with compact metadata, a swipeable screenshot/video gallery (up to 12 WebP/PNG/JPG/MP4/WebM files per entry, max 12 MiB each), full description, community likes/comments, and an **Install** or **Update** button.
 
 - **Idempotent updates:** Items match by stable ID, so updating an installed deck refreshes card content and keeps every FSRS review and schedule intact.
 - **Reinstalling deleted decks with Sync:** If you delete a Market deck on a synced collection, Etude marks it as not installed once its items are gone. Reinstalling assigns deterministic remapped IDs (`<id>.r1`, `<id>.r2`, …) recorded in the install receipt so later updates still apply cleanly and every synced device agrees.
@@ -49,13 +49,14 @@ etude market install typing-test
 etude market install dusk-rose --kind theme --use
 etude market install --file ./my-deck.json
 
-# Manage installed entries and community feedback
+# Manage installed entries, community feedback, and card/app reports
 etude market installed
 etude market forget typing-test              # stop tracking updates; keeps local content
 etude market stats deck/countries-of-the-world
 etude market vote deck/countries-of-the-world like
 etude market comments deck/countries-of-the-world
 etude market comment deck/countries-of-the-world "Clear examples!"
+etude feedback send --kind translation --card 812 "Clarify the secondary meaning on the back"
 ```
 
 ## Publishing free community entries

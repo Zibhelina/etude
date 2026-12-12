@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.8.17
+
+- **Market top bar polish:** aligned the Market heading, search pill (with `/` shortcut hint and full-pill focus), utility actions, tabular count badge, and editorial underline category rail across desktop, tablet, and phone while keeping the hero carousel and shelves intact.
+- **Card types gallery upgrade:** moved Import and New type inline with the editorial heading (keeping New type as the sole primary accent CTA), introduced underline scope tabs and a neutral grouping control, refreshed matte specimen cards with hairline-separated previews and clean metadata footers, and fixed mouse swipe scrolling cancelling native drag-and-drop in Folder view.
+- **Archive upgrade:** integrated Sort and Select into the editorial header bar, replaced flat bars with 24-tick recall meters, added two-line deck titles and clean fallback artwork, and redesigned the Archive detail drawer and phone sheet with a refined forgetting curve and hairline vitals.
+- **Home agenda clock:** passed the reference clock to the agenda builder when assembling the upcoming timeline on Home.
+
 ## 3.8.16
 
 - **Ask & Etudex empty state:** restored the decluttered One Question empty chat layout (68 px agent coin with primary accent ring, single centered prompt, and quiet dot-separated starter links below the composer) with updated translations across all 18 locales.
